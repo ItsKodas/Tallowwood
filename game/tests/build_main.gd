@@ -39,10 +39,22 @@ func close_main() -> void:
 		Input.action_release(action)
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
+	remove_folder(TEST_FOLDER)
 	Session.folder = _folder_was
 	Session.state = _was[0]
 	Session.me = _was[1]
 	Session.world = _was[2]
+
+
+# A folder and everything in it, so a test leaves nothing in the user folder.
+func remove_folder(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	for sub in DirAccess.get_directories_at(path):
+		remove_folder(path.path_join(sub))
+	DirAccess.remove_absolute(path)
 
 
 func press(key: Key) -> void:

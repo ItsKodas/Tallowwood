@@ -2,14 +2,13 @@ extends "res://tests/build_main.gd"
 
 # The game asks for actions, not keys: a key moved in Settings moves what it does, and a mouse button can do any of them.
 
-# Keys anywhere in view/ are only the fixed ones. Ctrl, Shift, Alt and Meta are modifiers, Z is only for Ctrl+Z, and Tab,
-# Up and Down are only the console's and the notice box's.
-const FIXED := ["KEY_ESCAPE", "KEY_ENTER", "KEY_KP_ENTER", "KEY_F11", "KEY_QUOTELEFT", "KEY_CTRL", "KEY_SHIFT", "KEY_ALT", "KEY_META"]
-const FIXED_IN := {
-	"res://view/main.gd": ["KEY_Z"],
-	"res://view/around/console.gd": ["KEY_TAB", "KEY_UP", "KEY_DOWN"],
-	"res://view/notice.gd": ["KEY_TAB", "KEY_UP", "KEY_DOWN"],
-}
+# Keys anywhere in view/ are only the fixed ones. Ctrl, Shift, Alt and Meta are only ever asked whether they're held, Z
+# is only in main's Ctrl+Z, and Tab, Up and Down are only the console's and the notice box's.
+const FIXED := ["KEY_ESCAPE", "KEY_ENTER", "KEY_KP_ENTER", "KEY_F11", "KEY_QUOTELEFT"]
+const MODIFIERS := ["KEY_CTRL", "KEY_SHIFT", "KEY_ALT", "KEY_META"]
+const TYPING := ["KEY_TAB", "KEY_UP", "KEY_DOWN"]
+const TYPED_IN := ["res://view/around/console.gd", "res://view/notice.gd"]
+const MAIN := "res://view/main.gd"
 
 
 func bind(id: String, binding: Dictionary) -> void:
@@ -23,6 +22,16 @@ func let_go(key: Key) -> void:
 	event.physical_keycode = key
 	event.pressed = false
 	main._input(event)
+	main._unhandled_input(event)
+
+
+# Ctrl and the key in Z's place, printed something else, as on AZERTY.
+func press_ctrl_on(physical: Key, printed: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = printed
+	event.physical_keycode = physical
+	event.ctrl_pressed = true
+	event.pressed = true
 	main._unhandled_input(event)
 
 
@@ -94,6 +103,21 @@ func test_defaults_still_work(t):
 	t.eq(main._wanted_turn, posmod(was - by, Iso.TURNS), "to the left")
 	press_ctrl(KEY_Z)
 	t.eq([main.panel == null, main._to_bed == null], [true, true], "Ctrl+Z doesn't sleep")
+	close_main()
+
+
+# On AZERTY the key in Z's place prints W, so Ctrl on it isn't the Ctrl+Z guard's. It still never sleeps.
+func test_ctrl_on_sleep_key_never_sleeps(t):
+	await open_main()
+	press_ctrl_on(KEY_Z, KEY_W)
+	t.eq([main.panel == null, main._to_bed == null], [true, true], "Ctrl and the Z place doesn't ask to sleep")
+	press(KEY_Z)
+	t.ok(main.panel is SleepPanel, "the Z place alone asks")
+	press_ctrl_on(KEY_Z, KEY_W)
+	var asleep: bool = main.folks.is_asleep() or main._to_bed != null
+	t.ok(main.panel is SleepPanel, "and Ctrl on it leaves the asking open")
+	t.ok(not asleep, "without going to bed")
+	main.close_panel()
 	close_main()
 
 
@@ -206,6 +230,10 @@ func test_mouse4_use_facing_moves_chat_on(t):
 
 func test_middle_still_opens_expressions_and_map_keeps_middle_drag(t):
 	await open_main()
+	# A window as big as a player's, so the HUD sits where it does in the game, not over the map.
+	var size_was := main.get_window().size
+	main.get_window().size = Vector2i(1280, 720)
+	await frames(3)
 	var at := middle_of_screen()
 	main._pointer = at
 	button(MOUSE_BUTTON_MIDDLE, true, at)
@@ -215,9 +243,12 @@ func test_middle_still_opens_expressions_and_map_keeps_middle_drag(t):
 	main.toggle_map()
 	await frames()
 	button(MOUSE_BUTTON_MIDDLE, true, at)
-	t.eq(main._wheel, null, "the map keeps the middle button to drag")
+	t.eq(main._wheel, null, "the map keeps the middle button")
+	t.ok(main.map._is_dragging, "to drag")
 	button(MOUSE_BUTTON_MIDDLE, false, at)
+	t.ok(not main.map._is_dragging, "and lets go")
 	main.map.close()
+	main.get_window().size = size_was
 	close_main()
 
 
@@ -304,10 +335,40 @@ func test_no_hard_coded_keys(t):
 		for i in lines.size():
 			for found in keys.search_all(lines[i]):
 				var key := found.get_string()
-				if not named.has(key) and not FIXED.has(key) and not FIXED_IN.get(path, []).has(key):
+				if not named.has(key) and not _allowed(path, lines[i], key):
 					bad.append("%s:%d %s" % [path, i + 1, key])
 	t.ok(files.size() > 50, "it read the view scripts: %d" % files.size())
 	t.eq(bad, [], "keys are asked for by action")
+
+
+func test_scan_rule_on_sample_lines(t):
+	var console := "res://view/around/console.gd"
+	var other := "res://view/hands.gd"
+	t.ok(_allowed(other, "if event.keycode == KEY_ESCAPE:", "KEY_ESCAPE"), "Esc anywhere")
+	t.ok(_allowed(MAIN, "if event is InputEventKey and event.ctrl_pressed and event.keycode == KEY_Z:", "KEY_Z"), "Z in main's Ctrl+Z")
+	t.ok(not _allowed(MAIN, "if event.physical_keycode == KEY_Z:", "KEY_Z"), "not Z without Ctrl")
+	t.ok(not _allowed(other, "if event.ctrl_pressed and event.keycode == KEY_Z:", "KEY_Z"), "nor Ctrl+Z outside main")
+	t.ok(_allowed(console, "KEY_TAB:", "KEY_TAB"), "Tab in the console")
+	t.ok(not _allowed(other, "if event.physical_keycode == KEY_UP:", "KEY_UP"), "not Up elsewhere")
+	t.ok(_allowed(other, "return Input.is_key_pressed(KEY_SHIFT)", "KEY_SHIFT"), "Shift held, asked")
+	t.ok(_allowed(MAIN, "var is_looking: bool = event is InputEventKey and (event.physical_keycode in [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META] or Keys.is_camera(event))", "KEY_ALT"), "main's looking modifiers")
+	t.ok(not _allowed(other, "if event.physical_keycode == KEY_SHIFT:", "KEY_SHIFT"), "not Shift pressed as a key")
+	t.ok(not _allowed(MAIN, "if event.physical_keycode == KEY_SHIFT:", "KEY_SHIFT"), "not even in main")
+	t.ok(not _allowed(other, "if Input.is_key_pressed(KEY_CTRL) and event.physical_keycode == KEY_SHIFT:", "KEY_SHIFT"), "nor beside a held Ctrl")
+	t.ok(not _allowed(other, "if event.physical_keycode == KEY_K:", "KEY_K"), "nor any other key")
+
+
+# Whether a key named on this line of this file is one of the fixed ones, used as the rule says.
+func _allowed(path: String, line: String, key: String) -> bool:
+	if FIXED.has(key):
+		return true
+	if key == "KEY_Z":
+		return path == MAIN and line.contains("ctrl_pressed")
+	if TYPING.has(key):
+		return TYPED_IN.has(path)
+	if MODIFIERS.has(key):
+		return line.contains("Input.is_key_pressed(%s)" % key) or (path == MAIN and line.contains("var is_looking"))
+	return false
 
 
 func _scripts(folder: String) -> Array:

@@ -139,21 +139,26 @@ func test_capture_swallows_esc_enter_tab_and_mouse(t):
 	t.ok(main.around._menu != null and main.around._settings == panel, "and closes nothing")
 	t.ok(page.is_waiting(), "still waiting")
 	var focus := main.get_viewport().gui_get_focus_owner()
-	_press(KEY_TAB)
+	_send(_key(KEY_TAB))
+	var tab_kept := main.get_viewport().is_input_handled()
+	_send(_key(KEY_TAB, false))
 	await frames(1)
 	t.eq(Keys.bindings("craft")[0], {"key": KEY_TAB}, "Tab can be had")
-	t.eq(main.get_viewport().gui_get_focus_owner(), focus, "and moved no focus")
+	t.ok(tab_kept, "and went no further, so it moved no focus")
+	t.eq(main.get_viewport().gui_get_focus_owner(), focus, "nor did anything else")
 	t.eq(Keys.bindings("backpack")[0], {"key": KEY_C}, "Backpack took C")
 	cap.pressed.emit()
 	var back: ChunkyButton = panel.find_children("*", "ChunkyButton", true, false).filter(func(button): return button.parts == [{"words": "Back"}])[0]
 	var backed := []
 	back.pressed.connect(func(): backed.append(true))
 	_send(_mouse(MOUSE_BUTTON_XBUTTON1, _middle_of(back)))
+	var mouse_kept := main.get_viewport().is_input_handled()
 	_send(_mouse(MOUSE_BUTTON_XBUTTON1, _middle_of(back), false))
 	await frames(1)
 	t.eq(Keys.bindings("craft")[0], {"mouse": MOUSE_BUTTON_XBUTTON1}, "Mouse 4 is Craft")
 	t.eq(page.cap_for("craft", 0).parts, [{"key": "Mouse 4"}], "and says so")
-	t.eq(backed, [], "the button under the pointer wasn't pressed")
+	t.ok(mouse_kept, "Mouse 4 went no further than capture")
+	t.eq(backed, [], "so the button under the pointer wasn't pressed")
 	t.ok(main.around._settings == panel, "Settings is still open")
 	_done()
 
@@ -193,6 +198,7 @@ func test_swap_lights_the_other_row(t):
 	t.eq(page.cap_for("phone", 0).parts, [{"key": "C"}], "Phone took C")
 	t.ok(page.is_lit("phone"), "and its row lights")
 	t.ok(not page.is_lit("craft"), "not the one I changed")
+	t.eq(_panel()._help.text, "Phone is now C", "and the strip says what moved")
 	page._process(ControlsPage.LIT_SECONDS + 0.1)
 	t.ok(not page.is_lit("phone"), "for a few seconds")
 	_done()
@@ -220,6 +226,28 @@ func test_right_click_empties_spare(t):
 	t.eq(Keys.bindings("backpack").size(), 1, "Backpack has only Tab")
 	t.eq(page.cap_for("backpack", 1).parts, [{"words": "+"}], "the spare says +")
 	t.ok(not page.is_waiting(), "and nothing waits")
+	_done()
+
+
+# A spare scrolled out of sight is still under the tabs or Back. A right click there while waiting leaves it alone.
+func test_right_click_leaves_hidden_spare(t):
+	var page := await _open()
+	var panel := _panel()
+	panel._scroll.at_most = 120.0
+	await frames(2)
+	panel._scroll.scroll_vertical = 100000
+	await frames(2)
+	var spare := page.cap_for("backpack", 1)
+	var at := _middle_of(spare)
+	var hidden := not panel._scroll.get_global_rect().has_point(at)
+	page.cap_for("craft", 0).pressed.emit()
+	_send(_mouse(MOUSE_BUTTON_RIGHT, at))
+	_send(_mouse(MOUSE_BUTTON_RIGHT, at, false))
+	await frames(1)
+	t.ok(hidden, "Backpack's spare is out of sight: %s" % at)
+	t.eq(Keys.bindings("backpack").size(), 2, "and keeps I")
+	t.eq(Keys.cap("craft"), "C", "Craft keeps C")
+	page.cancel()
 	_done()
 
 
@@ -258,8 +286,10 @@ func test_reset_all_needs_two_clicks(t):
 	t.eq(Keys.cap("craft"), "C", "the second puts every key back")
 	t.eq(page.reset_all.parts, [{"words": "Reset all"}], "and it says Reset all again")
 	page.reset_all.pressed.emit()
+	t.eq(_panel()._help.text, ControlsPage.SURE_SAY, "the strip asks too")
 	page._process(ControlsPage.SURE_SECONDS + 0.1)
 	t.eq(page.reset_all.parts, [{"words": "Reset all"}], "Sure? goes after a few seconds")
+	t.eq(_panel()._help.text, "", "and so does what the strip said")
 	_done()
 
 

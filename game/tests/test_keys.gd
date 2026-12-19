@@ -58,6 +58,13 @@ func test_number_row_shows_digits(t):
 	t.eq(Keys.label({"key": KEY_KP_ADD}), "Num+", "")
 
 
+# Headless can't ask the keyboard what's printed: the US marks, never Minus or Equal.
+func test_minus_and_equal_fall_back_to_marks(t):
+	t.eq(Keys.label({"key": KEY_MINUS}), "-", "")
+	t.eq(Keys.label({"key": KEY_EQUAL}), "=", "")
+	t.ok(Keys._printable("-") and Keys._printable("="), "the font draws both")
+
+
 func test_label_falls_back_to_us_name_for_letters_the_font_lacks(t):
 	t.eq(Keys.label({"key": KEY_Q}), "Q", "")
 	t.ok(not Keys._printable("ß"), "ß isn't drawn")

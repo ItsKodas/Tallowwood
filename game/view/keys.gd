@@ -348,7 +348,9 @@ static func label(binding: Dictionary) -> String:
 		return {MOUSE_BUTTON_MIDDLE: "Middle", MOUSE_BUTTON_XBUTTON1: "Mouse 4", MOUSE_BUTTON_XBUTTON2: "Mouse 5"}.get(binding["mouse"], "Mouse %d" % binding["mouse"])
 	var key: Key = binding["key"]
 	var named := {KEY_SPACE: "Space", KEY_TAB: "Tab", KEY_SHIFT: "Shift", KEY_BACKSPACE: "Backspace", KEY_DELETE: "Del", KEY_KP_ADD: "Num+", KEY_KP_SUBTRACT: "Num-",
-		KEY_UP: "Up", KEY_DOWN: "Down", KEY_LEFT: "Left", KEY_RIGHT: "Right", KEY_MINUS: "-", KEY_EQUAL: "="}
+		KEY_UP: "Up", KEY_DOWN: "Down", KEY_LEFT: "Left", KEY_RIGHT: "Right"}
+	# What's printed on these differs by keyboard. Where I can't tell, the US marks, never their names.
+	var marks := {KEY_MINUS: "-", KEY_EQUAL: "="}
 	if named.has(key):
 		return named[key]
 	if key >= KEY_0 and key <= KEY_9:
@@ -357,10 +359,12 @@ static func label(binding: Dictionary) -> String:
 		return "Num%d" % (key - KEY_KP_0)
 	# The letter printed on this keyboard's key, if the pixel font can draw it. Else the US name.
 	if DisplayServer.get_name() != "headless":
-		var printed := OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(key))
+		var code := DisplayServer.keyboard_get_label_from_physical(key)
+		# A mark's code is the character itself, as get_keycode_string would spell out its name.
+		var printed := char(code) if marks.has(key) and code > KEY_SPACE and code < KEY_SPECIAL else OS.get_keycode_string(code)
 		if printed != "" and _printable(printed):
 			return printed
-	return OS.get_keycode_string(key)
+	return marks.get(key, OS.get_keycode_string(key))
 
 
 static func _printable(text: String) -> bool:

@@ -229,6 +229,17 @@ func test_esc_panel_waits_at_the_left_behind_settings(t):
 	close_main()
 
 
+# The start of the day's card, or any other, never reads through Settings. The other panels look as they did.
+func test_nothing_reads_through_settings(t):
+	await open_main()
+	var panel := await _open_settings()
+	t.eq(Brush.inside_of(panel.fill, panel.solid).a, 1.0, "Settings is solid")
+	t.eq(panel.fill, Brush.DARK, "in the same colour")
+	var menu: EscMenu = main.around._menu
+	t.near(Brush.inside_of(menu.fill, menu.solid).a, Brush.SEE_THROUGH, "the Esc panel still shows the world a little")
+	close_main()
+
+
 func _open_menu_only() -> EscMenu:
 	main.around.press_esc()
 	await frames(3)

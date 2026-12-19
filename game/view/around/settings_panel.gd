@@ -47,6 +47,8 @@ func _init(parts: Dictionary) -> void:
 	_folder = parts.get("folder", "")
 	_settings_path = parts.get("settings_path", ViewSettings.SETTINGS_FILE)
 	super([_body], 18.0)
+	# No card behind it, like the start of the day's, reads through.
+	solid = true
 	_content.custom_minimum_size.x = WIDTH
 	_help.at_least = WIDTH
 	_help.custom_minimum_size.y = Brush.words_size("Mg", -1.0, Brush.WORDS - 1).y

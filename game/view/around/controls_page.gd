@@ -9,6 +9,7 @@ const WAITING := "Press a key"
 const CLASH := "%s is also %s"
 const SURE := "Sure?"
 const SURE_SAY := "Click again to reset everything"
+const MOVED := "%s is now %s"
 const DEFAULT := "  Default: %s"
 # How long a row moved by another stays lit, and how long Reset all waits for the second click.
 const LIT_SECONDS := 3.0
@@ -35,6 +36,8 @@ var reset_all: ChunkyButton
 var fixed_title: PixelLabel
 
 var _help: Callable
+# What I last put in the strip.
+var _said := ""
 # {"id", "slot"} of the cap waiting for a key, or empty.
 var _waiting := {}
 # id -> [main cap, spare cap]; the hotbar's have only a main.
@@ -140,6 +143,8 @@ func _process(delta: float) -> void:
 		_sure_left -= delta
 		if _sure_left <= 0.0:
 			reset_all.parts = [{"words": "Reset all"}]
+			if _said == SURE_SAY:
+				_say("")
 
 
 # Before anything else hears it: while a cap waits, every key and button press is mine.
@@ -164,7 +169,7 @@ func _input(event: InputEvent) -> void:
 	var binding := Keys.binding_from(event)
 	if binding.is_empty():
 		var why := Keys.refusal(event)
-		_help.call(why if why != "" else Keys.FIXED_SAY)
+		_say(why if why != "" else Keys.FIXED_SAY)
 		return
 	var id: String = _waiting["id"]
 	var slot: int = _waiting["slot"]
@@ -174,8 +179,14 @@ func _input(event: InputEvent) -> void:
 	for other: String in got["moved"]:
 		_lit[other] = LIT_SECONDS
 	_refresh()
-	if not _say_clash(before, [id]):
-		_help.call(_tip(id))
+	# A clash matters more than what moved.
+	if _say_clash(before, [id]):
+		return
+	var moved: Array[String] = got["moved"]
+	if not moved.is_empty() and not Keys.bindings(moved[0]).is_empty():
+		_say(MOVED % [_name(moved[0]), Keys.label(Keys.bindings(moved[0])[0])])
+	else:
+		_say(_tip(id))
 
 
 func _wait(id: String, slot: int) -> void:
@@ -188,13 +199,23 @@ func _empty(id: String) -> void:
 	_refresh()
 
 
-# The spare cap the pointer is on, if any.
+# The spare cap the pointer is on, if any. One scrolled out of sight isn't, though it's still under the tabs or Back.
 func _spare_at(at: Vector2) -> Cap:
+	var scroll := _scroll()
+	if scroll != null and not scroll.get_global_rect().has_point(at):
+		return null
 	for id in _caps:
 		var spare := cap_for(id, 1)
 		if spare != null and spare.is_visible_in_tree() and spare.get_global_rect().has_point(at):
 			return spare
 	return null
+
+
+func _scroll() -> ChunkyScroll:
+	var up := get_parent()
+	while up != null and not up is ChunkyScroll:
+		up = up.get_parent()
+	return up
 
 
 # Says the first clash that wasn't there before, naming the one that isn't mine. True if there was one.
@@ -207,7 +228,7 @@ func _say_clash(before: Array, mine: Array) -> bool:
 		var shared: Array = Keys.bindings(me).filter(func(binding): return _held_by(other, binding))
 		if shared.is_empty():
 			continue
-		_help.call(CLASH % [Keys.label(shared[0]), _name(other)])
+		_say(CLASH % [Keys.label(shared[0]), _name(other)])
 		return true
 	return false
 
@@ -234,13 +255,13 @@ func _tip(id: String) -> String:
 func _enter(id: String) -> void:
 	_over += 1
 	if _waiting.is_empty():
-		_help.call(_tip(id))
+		_say(_tip(id))
 
 
 func _enter_fixed(tip: String) -> void:
 	_over += 1
 	if _waiting.is_empty():
-		_help.call(tip)
+		_say(tip)
 
 
 func _leave() -> void:
@@ -250,7 +271,12 @@ func _leave() -> void:
 
 func _clear_help() -> void:
 	if _over == 0 and _waiting.is_empty():
-		_help.call("")
+		_say("")
+
+
+func _say(words: String) -> void:
+	_said = words
+	_help.call(words)
 
 
 func _pointed(part: Control, on_enter: Callable) -> void:
@@ -450,7 +476,7 @@ func _press_reset_all() -> void:
 	if _sure_left <= 0.0:
 		_sure_left = SURE_SECONDS
 		reset_all.parts = [{"words": SURE}]
-		_help.call(SURE_SAY)
+		_say(SURE_SAY)
 		return
 	_sure_left = 0.0
 	reset_all.parts = [{"words": "Reset all"}]
@@ -458,7 +484,7 @@ func _press_reset_all() -> void:
 	Keys.reset_all()
 	_refresh()
 	if not _say_clash(before, Keys.ACTIONS.map(func(action): return action["id"])):
-		_help.call("")
+		_say("")
 
 
 # A row that lights up when another moved its key.

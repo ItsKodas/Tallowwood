@@ -1683,9 +1683,14 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				hands.pick_next(1)
 
 
+# The sleep key, but not with Ctrl: on some keyboards that's where Ctrl+Z is, and undo never goes to bed.
+func _is_sleep(event: InputEvent) -> bool:
+	return event.is_action_pressed("sleep") and not (event is InputEventKey and event.ctrl_pressed)
+
+
 func _hear_key(event: InputEvent) -> void:
 	if folks.is_asleep():
-		if event.is_action_pressed("sleep"):
+		if _is_sleep(event):
 			Session.ask("get_up")
 		return
 	# Any key but the Camera ones, or Ctrl, Shift and Alt by themselves, stops me going to bed. Sleep only does that.
@@ -1749,7 +1754,8 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("stop"):
 		hands.stop()
 	elif event.is_action_pressed("sleep"):
-		sleep()
+		if _is_sleep(event):
+			sleep()
 	elif event.is_action_pressed("turn_left"):
 		turn_camera(-1)
 	elif event.is_action_pressed("turn_right"):
