@@ -1269,6 +1269,27 @@ func test_del_over_ten_asks_and_enter_says_yes(t):
 	finish()
 
 
+# Take down on a mouse button: asked, the same button says yes, and doesn't ask again.
+func test_a_mouse_button_take_down_says_yes(t):
+	await begin()
+	InputMap.action_add_event("delete_picked", Keys.event_for({"mouse": MOUSE_BUTTON_XBUTTON1}))
+	await ask_about_twelve()
+	t.ok(main.panel is TakeDownPanel, "the panel asks")
+	for is_down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_XBUTTON1
+		event.pressed = is_down
+		event.position = main._pointer
+		event.global_position = main._pointer
+		main.get_viewport().push_input(event)
+	await frames(1)
+	tell()
+	t.eq(kinds().size(), 12, "Mouse 4 takes them down")
+	t.ok(main.panel == null, "and it closes, not asking again")
+	Keys.start()
+	finish()
+
+
 func test_a_fresh_del_says_yes_and_esc_keeps_them(t):
 	await begin()
 	var here := await ask_about_twelve()

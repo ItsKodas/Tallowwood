@@ -1710,6 +1710,10 @@ func _route(event: InputEvent) -> void:
 		if hands.mode == Hands.HANGING and folks.keys.are_free():
 			hands.undo_hanging()
 		return
+	# Take down given a mouse button: asked about taking down, the button says yes, as Del would.
+	if panel is TakeDownPanel and event is InputEventMouseButton and event.is_action_pressed("delete_picked"):
+		panel.sure.emit()
+		return
 	if build_mode.is_on:
 		if folks.keys.are_free_but(build_mode) and event.is_action_pressed("delete_picked") and hands.has_selection():
 			hands.delete_selection()
