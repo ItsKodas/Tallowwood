@@ -14,6 +14,7 @@ const ABOUT := "One fee covers a whole pallet, and a truck brings it to the road
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
 const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
+const PAIR := "A fryer and a hotbox go together. Without a hotbox, fried food comes out two at a time and goes cold in about a minute."
 const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then hold the seeds and click it."
 
 # Who I'm looking at, or "" for the list of everyone.
@@ -55,6 +56,8 @@ func show_all() -> void:
 	add_child(_coming)
 	add_child(PhonePanel.words(ABOUT))
 	for who in Pages.BUSINESSES:
+		if who in Pages.HIDDEN:
+			continue
 		add_child(BusinessRow.new(who, show_one.bind(who)))
 	refresh()
 
@@ -69,6 +72,8 @@ func show_one(who: String) -> void:
 	add_child(PhonePanel.words(kind.about))
 	if who == "seeds":
 		add_child(PhonePanel.words(SEEDS_NEED))
+	if note(who) != "":
+		add_child(PhonePanel.words(note(who)))
 	for item in kind.sells:
 		add_child(_row(item, kind.sells[item]))
 	for how in [Pages.STANDARD, Pages.EXPRESS]:
@@ -100,10 +105,10 @@ func _clear() -> void:
 
 
 func _row(item: String, price: int) -> Control:
-	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label("$%d each" % price, Brush.WORDS - 1, Chunky.FAINT)], 0)
+	var words := Chunky.stack([Chunky.label(Things.ITEMS[item].name), Chunky.label(each(item, price), Brush.WORDS - 1, Chunky.FAINT)], 0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := KeepBox.new()
-	box.most = Bag.stack_of(item) * Pages.STACKS
+	box.most = Bag.stack_of(item) * Pages.STACKS / Pages.pack_of(item)
 	box.is_shared = false
 	box.hide_tips()
 	_boxes[item] = box
@@ -113,8 +118,21 @@ func _row(item: String, price: int) -> Control:
 	return Chunky.stack([Chunky.row([icon, words, box], 8), PhonePanel.words(about(item), Brush.WORDS - 2)], 2)
 
 
+# What one box click costs: each, or for a pack.
+static func each(item: String, price: int) -> String:
+	return "$%d for %d" % [price, Pages.pack_of(item)] if Pages.pack_of(item) > 1 else "$%d each" % price
+
+
+# Under what someone sells, if there's something to say.
+static func note(who: String) -> String:
+	return PAIR if who == "catering" else ""
+
+
 # What's worth knowing about something before buying it.
 static func about(item: String) -> String:
+	var special := {"fryer": "Fries 1 to 4 at a time. Set it down anywhere", "hotbox": "Keeps fried food hot. Set it down anywhere", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
+	if special.has(item):
+		return special[item]
 	var what := Garden.crop_of(item)
 	if what == "":
 		return "Drivers pay $%d" % Things.ITEMS[item].price if Things.ITEMS[item].has("price") else ("Plays the radio. Set it down anywhere" if item == "wireless" else "For building with")
@@ -129,7 +147,7 @@ func goods() -> Dictionary:
 	var out := {}
 	for item in _boxes:
 		if _boxes[item].many > 0:
-			out[item] = _boxes[item].many
+			out[item] = _boxes[item].many * Pages.pack_of(item)
 	return out
 
 

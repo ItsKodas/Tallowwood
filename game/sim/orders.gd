@@ -57,7 +57,7 @@ func order(name: String, from: String, goods: Dictionary, way: String) -> String
 	if not Pages.BUSINESSES.has(from) or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
 		return Homestead.NONSENSE
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
-	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS):
+	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
 		return Homestead.NONSENSE
 	if Pages.stacks(goods) > Pages.STACKS:
 		return TOO_MUCH % [Pages.stacks(goods), Pages.STACKS]

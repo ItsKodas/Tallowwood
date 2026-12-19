@@ -12,12 +12,17 @@ const MOST_ORDERS := 6
 const OPENS := 7.0
 const SHUTS := 21.0
 
+# Left off the phone until the fryer can fry. Their pages work all the same, for whoever reaches them.
+const HIDDEN := ["butcher", "catering"]
+# Some things only come in packs: the price is for a pack, and an order is a whole number of them.
+const PACKS := {"wings": 4}
+
 const STANDARD := "standard"
 const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
 	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "righto": "Lovely. They'll be on the truck.", "icon": "tomatoes",
-		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4},
+		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
 	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "righto": "Righto. I'll pick you out some nice ones.", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},
@@ -35,8 +40,14 @@ const BUSINESSES := {
 		"sells": {"day_pack": 40, "hiking_pack": 100},
 		"standard": {"days": 1, "hour": 10.0, "fee": 15}, "express": {"hours": 3.0, "fee": 35}},
 	"veg": {"name": "Kerr's Fruit & Veg", "short": "Kerr's", "about": "Fresh every morning. Well, most mornings.", "phone": "5550 0151", "righto": "No worries. Fresh as we can get it.", "icon": "lettuces",
-		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4},
+		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4, "potatoes": 6},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
+	"butcher": {"name": "Hollis Butchery & Deli", "short": "Hollis's", "about": "Good meat, cut to order. Ask about the snags.", "phone": "5550 0157", "righto": "Righto. Wrapped and on the truck.", "icon": "wings",
+		"sells": {"wings": 26},
+		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
+	"catering": {"name": "Hillcrest Catering", "short": "Hillcrest", "about": "Kitchen gear for cafés and servos. If it fries, we sell it.", "phone": "5550 0195", "righto": "Good choice. It'll come on a pallet.", "icon": "fryer",
+		"sells": {"fryer": 60, "hotbox": 80},
+		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
 	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
@@ -72,8 +83,13 @@ static func fee(from: String, way: String) -> int:
 	return BUSINESSES[from][way].fee
 
 
+# How many come in what's paid for once.
+static func pack_of(item: String) -> int:
+	return PACKS.get(item, 1)
+
+
 static func price(from: String, goods: Dictionary) -> int:
-	return goods.keys().reduce(func(sum, item): return sum + goods[item] * BUSINESSES[from].sells[item], 0)
+	return goods.keys().reduce(func(sum, item): return sum + goods[item] / pack_of(item) * BUSINESSES[from].sells[item], 0)
 
 
 # How much of a pallet it takes.

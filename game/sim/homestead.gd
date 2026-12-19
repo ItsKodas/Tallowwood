@@ -1619,6 +1619,8 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	Bag.take_from(bar, slot, 1)
 	set_person(name, {"bar": bar})
 	build.left = 0
+	if Things.BUILDS[build.what].has("slots"):
+		build.slots = Bag.empty(Things.BUILDS[build.what].slots)
 	if build.what == "wireless":
 		build.merge(RadioDial.fields({}))
 	build.by = name
