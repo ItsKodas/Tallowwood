@@ -8,8 +8,9 @@ version, and the title screen says which one you've got.
 - Lots of cars can use your car parks at once now. Each books the lane ahead so nobody meets head on, takes its turn,
   waits for people in the way (with a toot), and keeps left until just before turning into a space. Drivers walk round
   parked cars, and the ambulance stops clear of driveways.
-- Characters have their own place on the title screen: a CHARACTERS sign beside New, Load and Co-op. Make up to six, change
-  them and delete them there. Exit moved to the top left corner.
+- Characters have their own place on the title screen. Make up to six, change them and delete them there.
+- The title screen has two rows: New, Load and Co-op big along the bottom, and Characters, Settings and Exit smaller under
+  them.
 - New, Co-op and Load say who you're Playing as, with a Change button. Load shows "New here" for a land that character
   hasn't been in. Joining with no character makes one first, then goes straight in.
 - A character is the same person in every land, yours or a friend's. Their name and body come with them. Their clothes,
@@ -30,8 +31,11 @@ version, and the title screen says which one you've got.
   walks through a wall to bed any more, and everyone playing sees you get in the same side.
 - Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you'd
   put Tab on something yourself, it stays there and the phone keeps P.
-- The phone has a back arrow, a home button and Close along the bottom, and the Back buttons at the top of apps are
-  gone.
+- The phone has a bigger back arrow and home button, and Close along the bottom, and the Back buttons at the top of apps
+  are gone. Turned sideways they run down the side: Back at the top, Home in the middle and Close at the bottom.
+- Backspace goes back a screen on the phone. It's Phone back in Settings → Controls.
+- H picks the Off hand, beside the hotbar, and with it picked a click on nothing turns the flashlight on or off. The
+  Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
   you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
 

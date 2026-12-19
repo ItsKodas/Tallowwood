@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# The Off hand: a flashlight, or the plates being carried. H turns the flashlight on and off.
+# The Off hand: a flashlight, or the plates being carried. With the Off hand picked, a click turns the flashlight on and off.
 
 
 func put(what: String, cell: Vector2i, extra := {}) -> int:

@@ -174,7 +174,7 @@ func _empty_clear() -> Dictionary:
 
 func test_hotbar_flashlight_and_delete_follow(t):
 	await open_main()
-	_bind("flashlight", KEY_Y)
+	_bind("off_hand", KEY_Y)
 	_bind("hotbar_3", KEY_T)
 	_bind("delete_picked", KEY_BACKSPACE)
 	Keys.version += 1
@@ -191,7 +191,7 @@ func test_hotbar_flashlight_and_delete_follow(t):
 	hud.show_state(Session.state, Session.me, 0)
 	t.eq(numbers[2], "T", "hotbar 3's corner says my key")
 	t.eq(numbers[0], "1", "and the others stay")
-	t.eq(light, ["0 Y"], "the off hand says my Off hand key and my Flashlight key")
+	t.eq(light, ["Y"], "the off hand says my Off hand key")
 	t.eq(hud.bar.keys[2], "3", "and back to 3 once the keys are put back")
 	t.ok(said.begins_with("Backspace: "), "the delete note says my key: %s" % said)
 	t.eq(nothing, "Nothing here for Backspace", "so does the empty note")
