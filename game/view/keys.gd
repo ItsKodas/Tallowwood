@@ -38,6 +38,7 @@ const ACTIONS := [
 	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
+	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
@@ -57,8 +58,9 @@ const ACTIONS := [
 	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's selected, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
-# Pairs that may share a key: both are Shift, held for different things.
-const SHARED := [["walk", "place_freely"]]
+# Pairs that may share a key. Walk and Place freely are both Shift, held for different things. Phone back is only heard with
+# the phone open, and Undo a string only while hanging one, which the phone being open stops.
+const SHARED := [["walk", "place_freely"], ["undo_string", "phone_back"]]
 # The keys nobody can bind: Esc, Enter, the keypad's Enter, the backtick, and the modifiers.
 const FIXED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_QUOTELEFT, KEY_CTRL, KEY_ALT, KEY_META]
 const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]

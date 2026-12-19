@@ -28,8 +28,9 @@ version, and the title screen says which one you've got.
   walks through a wall to bed any more, and everyone playing sees you get in the same side.
 - Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you'd
   put Tab on something yourself, it stays there and the phone keeps P.
-- The phone has a back arrow, a home button and Close along the bottom, and the Back buttons at the top of apps are
-  gone.
+- The phone has a big back arrow, a big home button and Close along the bottom, and the Back buttons at the top of apps
+  are gone. Turned sideways they run down the side: Back at the top, Home in the middle and Close at the bottom.
+- Backspace goes back a screen on the phone. It's Phone back in Settings → Controls.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
   you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
 

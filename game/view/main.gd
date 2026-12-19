@@ -1809,6 +1809,10 @@ func _hear_key(event: InputEvent) -> void:
 		_to_bed = null
 		if event.is_action_pressed("sleep"):
 			return
+	# Back one screen on the phone, ahead of Undo a string on the same key.
+	if panel is PhonePanel and event.is_action_pressed("phone_back"):
+		panel.go_back()
+		return
 	# Takes back the string I've just hung, and never goes to bed.
 	if hands.mode == Hands.HANGING and event.is_action_pressed("undo_string"):
 		hands.undo_hanging()
