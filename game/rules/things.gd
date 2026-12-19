@@ -62,7 +62,7 @@ const ITEMS := {
 	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7, "tags": ["Meal"]},
 	"pumpkin_wrap": {"name": "Pumpkin and tomato wraps", "one": "pumpkin and tomato wrap", "price": 8, "tags": ["Meal"]},
 	"fruit_cup": {"name": "Fruit cups", "one": "fruit cup", "price": 9, "tags": ["Meal"]},
-	"rotten_food": {"name": "Rotten food", "tags": ["Food"]},
+	"rotten_food": {"name": "Rotten food", "tags": ["Waste"]},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]

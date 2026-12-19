@@ -51,7 +51,7 @@ static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
 
 # The slot with this many in it, keeping its other fields. A stack that takes goods keeps the older stamp: an empty like is
 # fresh today, so it never makes the stack older.
-static func _with(slot: Dictionary, count: int, like: Dictionary) -> Dictionary:
+static func with_count(slot: Dictionary, count: int, like: Dictionary) -> Dictionary:
 	var out: Dictionary = slot.duplicate()
 	out.count = count
 	if Ages.is_food(slot.item) and not like.is_empty():
@@ -92,7 +92,7 @@ static func put(slots: Array, item: String, many: int, like: Dictionary = {}) ->
 			var moved := mini(stack_of(item) - already, many)
 			if moved > 0:
 				if wants_started:
-					slots[i] = _with(slots[i], already + moved, like)
+					slots[i] = with_count(slots[i], already + moved, like)
 				else:
 					var fresh := {"item": item, "count": moved}
 					if food:
@@ -147,7 +147,7 @@ static func take(slots: Array, item: String, many: int, took: Array = []) -> int
 
 static func take_from(slots: Array, slot: int, many: int) -> int:
 	var taken := mini(slots[slot].count, many)
-	slots[slot] = null if taken == slots[slot].count else _with(slots[slot], slots[slot].count - taken, {})
+	slots[slot] = null if taken == slots[slot].count else with_count(slots[slot], slots[slot].count - taken, {})
 	return taken
 
 
@@ -178,7 +178,7 @@ static func shift(slots: Array, from: int, to: int) -> void:
 	if same_stack(slots[to], slots[from].item, stamp_of(slots[from])):
 		var moved := mini(stack_of(slots[to].item) - slots[to].count, slots[from].count)
 		if moved > 0:
-			slots[to] = _with(slots[to], slots[to].count + moved, stamp_of(slots[from]))
+			slots[to] = with_count(slots[to], slots[to].count + moved, stamp_of(slots[from]))
 			take_from(slots, from, moved)
 		return
 	var other: Variant = slots[to]

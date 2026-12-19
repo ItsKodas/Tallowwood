@@ -15,6 +15,8 @@ const BREAD := Color("f0d9a8")
 const SNAGS := [Color("8a4a2c"), Color("7a3f25")]
 const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
+const ROT := Color("6f7a4a")
+const ROT_MOULD := Color("8a9a62")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -323,6 +325,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)
 			blocks.box(at, size * Vector3(0.3, 0.98, 1.0), Paint.STALK)
+		"rotten_food":
+			blocks.lump(at + off * 0.5, size * Vector3(0.9, 0.7, 0.9), ROT.darkened(0.12 * (number % 2)), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.3, size * Vector3(0.4, 0.1, 0.4), ROT_MOULD)
 		"gravel":
 			blocks.lump(at + off, size * Vector3(0.95, 0.8, 0.95), Paint.STONES[number % 3], 5)
 		_:

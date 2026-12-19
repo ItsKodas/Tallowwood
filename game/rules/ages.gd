@@ -124,6 +124,8 @@ static func words(slot: Dictionary, in_fridge := false) -> String:
 	if Dishes.is_dish(item):
 		if in_fridge and day_of(slot) >= today:
 			return "Keep it in a fridge. Good till tomorrow night."
+		if in_fridge:
+			return "Made yesterday. Goes off tonight."
 		return "Goes off tonight unless it's in a fridge."
 	if not LIVES.has(item):
 		return ""

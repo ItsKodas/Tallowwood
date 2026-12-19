@@ -80,7 +80,7 @@ static func _put_in_rows(rows: Array, ends: Array, item: String, many: int, like
 				var moved := mini(Bag.stack_of(item) - already, many)
 				if moved > 0:
 					if wants_started:
-						slots[i] = Bag._with(slots[i], already + moved, like)
+						slots[i] = Bag.with_count(slots[i], already + moved, like)
 					else:
 						var fresh := {"item": item, "count": moved}
 						if food:

@@ -75,6 +75,7 @@ var _columns: int
 var _pressed := -1
 var _pressed_at := Vector2.ZERO
 var _under := -1
+var _hour := -1
 
 
 func _init(columns: int) -> void:
@@ -86,6 +87,17 @@ func _init(columns: int) -> void:
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()
+
+
+# Food crosses into "use it today" and "on the turn" as the clock runs, so the look and the words follow it.
+func _process(_delta: float) -> void:
+	var hour := floori(Ages.now)
+	if hour == _hour:
+		return
+	_hour = hour
+	queue_redraw()
+	if _under >= 0 and _under < slots.size():
+		_look_at(_under)
 
 
 func fit_to(count: int) -> void:

@@ -7,7 +7,8 @@ func test_every_storable_item_and_dish_has_known_tags(t):
 	for item in Things.STORABLE + Dishes.ALL:
 		var tags := Storing.tags_of(item)
 		t.ok(not tags.is_empty(), "%s has tags" % item)
-		t.ok(tags.all(func(tag): return tag in Storing.TAGS), "%s only has known tags" % item)
+		# Waste (rotten food) has no chip yet, so no crate can be set up for it.
+		t.ok(tags.all(func(tag): return tag in Storing.TAGS or tag == "Waste"), "%s only has known tags" % item)
 	t.eq(Storing.tags_of("nonsense"), [], "an unknown item has none")
 
 

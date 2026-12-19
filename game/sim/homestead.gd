@@ -1872,7 +1872,7 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		# Onto a full stack: nothing to do, so it goes back.
 		if moved <= 0:
 			return NONSENSE
-		b[to] = Bag._with(other, other.count + moved, like)
+		b[to] = Bag.with_count(other, other.count + moved, like)
 		Bag.take_from(a, from, moved)
 	else:
 		b[to] = a[from]
@@ -1997,7 +1997,11 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	# Food comes out a plate at a time, into your hands.
 	if state.builds[id].what == "fridge":
 		var slots_now: Array = state.builds[id].slots
-		return kitchen.take_plate(name, id, slots_now[slot].item) if slot >= 0 and slot < slots_now.size() and slots_now[slot] != null else GONE
+		if slot < 0 or slot >= slots_now.size() or slots_now[slot] == null:
+			return GONE
+		# Only dishes come out a plate at a time; anything else (rotten food, say) goes the ordinary way.
+		if Dishes.is_dish(slots_now[slot].item):
+			return kitchen.take_plate(name, id, slots_now[slot].item)
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	# Two people taking from a stockpile at once shouldn't both ask for the same stack.
 	if Things.is_stockpile(state.builds[id].what) and slot >= 0 and slot < slots.size() and slots[slot] == null:
