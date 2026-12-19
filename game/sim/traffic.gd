@@ -1608,6 +1608,16 @@ func _look_again(shopper: Dictionary) -> void:
 var _others: Array = []
 
 
+# Someone back under a new name: whoever's chatting with them, and whoever they rang, knows it.
+func rename(from: String, to: String) -> void:
+	for shopper in shoppers:
+		if shopper.get("chatting", "") == from:
+			shopper.chatting = to
+	for vehicle in vehicles:
+		if vehicle.get("by", "") == from:
+			vehicle.by = to
+
+
 # Everyone who stands somewhere at the stop, as stepping round needs them.
 func crowd_others() -> Array:
 	if _others.is_empty():

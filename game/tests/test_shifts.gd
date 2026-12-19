@@ -323,7 +323,7 @@ func test_moves_are_saved_and_go_to_someone_joining(t):
 	var saved := land.saved()
 	var back := Homestead.new(saved.state, saved.today)
 	t.eq(back.state.moves, land.state.moves, "kept")
-	var welcome := {"player": JO, "position": Vector2.ZERO, "facing": 0.0, "state": back.state, "party": "", "steam_host": ""}
+	var welcome := {"player": JO, "position": Vector2.ZERO, "facing": 0.0, "state": back.state, "party": "", "steam_host": "", "is_new": false}
 	var heard: Dictionary = Messages.open(Messages.pack("welcome", welcome), Messages.FROM_HOST)
 	t.eq(heard.state.moves, land.state.moves, "in the state a friend joining is sent")
 	var file := {"format": Session.SAVE_FORMAT, "saved_at": 0.0, "state": saved.state, "today": saved.today, "places": {SAM: {}, JO: {}}, "tokens": {SAM: "a", JO: "b"}}

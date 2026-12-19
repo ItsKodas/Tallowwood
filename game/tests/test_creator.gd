@@ -123,3 +123,48 @@ func test_an_old_look_opens(t):
 		if not RestTalk.TODAY.has(field):
 			t.eq(creator.look[field], Looks.CHOICES[field][0], field)
 	made[0].free()
+
+
+# The clothes page is the first outfit, and says so at its top.
+func test_outfit_page_says_what_it_is(t):
+	var made := _creator(Looks.clean({"name": "Sam"}))
+	var creator: Creator = made[1]
+	t.eq(Creator.CLOTHES, "Outfit", "the tab's word")
+	t.ok(creator._pages.has("Outfit"), "the page is called Outfit")
+	var says := false
+	for child in creator._pages["Outfit"].find_children("*", "PixelLabel", true, false):
+		if child.text == Creator.OUTFIT_LINE:
+			says = true
+	t.ok(says, "the line is on that page")
+	t.eq(Creator.OUTFIT_LINE, "What you wear the first time you visit a save. Each save keeps its own after that.", "the words")
+	made[0].free()
+
+
+# Nothing or only what nobody can see is no name.
+func test_a_blank_name_is_no_name(t):
+	var field := LineEdit.new()
+	for blank in ["", "   ", "\u200b"]:
+		field.text = blank
+		t.ok(not Creator.has_name(field), "'%s' is no name" % blank)
+	field.text = "Jo"
+	t.ok(Creator.has_name(field), "Jo is a name")
+	field.free()
+
+
+# The window can change size in the same frame the maker's taken away, before it's freed: nothing goes wrong.
+func test_resized_as_it_goes(t):
+	var window := _tree().root
+	for when in ["after it's taken away", "while it's fitting"]:
+		var made := _creator(Looks.clean({"name": "Sam"}))
+		var creator: Creator = made[1]
+		await _frames()
+		# Twice in one frame, as dragging the window's edge does.
+		if when == "while it's fitting":
+			window.size_changed.emit()
+			window.size_changed.emit()
+		made[0].remove_child(creator)
+		creator.queue_free()
+		window.size_changed.emit()
+		await _frames()
+		t.ok(not is_instance_valid(creator), "gone %s" % when)
+		made[0].free()

@@ -1,0 +1,123 @@
+class_name People
+extends RefCounted
+
+# Players by name. A player's name is kept all over state, as a key or a value, so renaming one goes field by field, and only
+# where the field means a player: a staff member can have a player's name in an old save.
+#
+# Anything new that keeps a player's name goes in rename too. test_rename's whole-game sweep looks for any that doesn't.
+
+# In state, keyed by a player's name. Players and staff share prepping.
+const KEYED := ["contacts", "heard", "work", "heading", "carrying"]
+const KEYED_IN_PHONE := ["swapped", "rang"]
+const KEYED_IN_REPORT := ["drew", "built", "praised"]
+const LISTS_IN_REPORT := ["has_paid", "passed_out", "stored_for"]
+# In state, each holding things with a player's name as their by.
+const BY := ["plans", "wanted", "marks", "roofs", "builds", "strings", "soil", "orders", "zones"]
+const PIECES := ["floors", "walls"]
+
+
+# Moves everything in state that holds the player from over to to, on every PC. Does nothing unless from is a player and to
+# isn't, so having it twice does no harm.
+static func rename(state: Dictionary, from: String, to: String) -> void:
+	var people: Variant = state.get("people")
+	if from == to or not people is Dictionary or not people.has(from) or people.has(to):
+		return
+	# Players go by where they are in the list, so the list stays in the same order.
+	rekey(people, from, to)
+	var person: Variant = people[to]
+	if person is Dictionary and person.get("look") is Dictionary:
+		people[to] = person.merged({"look": person.look.merged({"name": to}, true)}, true)
+	# Someone on staff with the same name is in these too, and it can't be told which is which. Only from an old save, and
+	# both are cleared whenever it's opened.
+	var is_staff: bool = state.get("staff", {}).has(from)
+	for field in KEYED + ([] if is_staff else ["prepping"]):
+		rekey(state.get(field), from, to)
+	var phone: Variant = state.get("phone")
+	if phone is Dictionary:
+		for field in KEYED_IN_PHONE:
+			rekey(phone.get(field), from, to)
+		_swap_values(phone.get("callers"), from, to)
+	var report: Variant = state.get("report")
+	if report is Dictionary:
+		for field in KEYED_IN_REPORT:
+			rekey(report.get(field), from, to)
+		for field in LISTS_IN_REPORT:
+			if report.get(field) is Array:
+				report[field] = swapped(report[field], from, to)
+	# Every job at a workbench, or by hand, knows who asked for it: what's made goes to them.
+	var work: Variant = state.get("work")
+	if work is Dictionary:
+		for who in work:
+			var jobs: Variant = work[who].get("jobs") if work[who] is Dictionary else null
+			if jobs is Array and jobs.any(func(job): return job is Dictionary and job.get("by") == from):
+				work[who] = work[who].merged({"jobs": jobs.map(func(job): return _with(job, "by", from, to))}, true)
+	for field in BY:
+		var all: Variant = state.get(field)
+		if all is Dictionary:
+			for key in all:
+				all[key] = _with(all[key], "by", from, to)
+	var builds: Variant = state.get("builds")
+	if builds is Dictionary:
+		for id in builds:
+			var build: Variant = builds[id]
+			if not build is Dictionary:
+				continue
+			build = _with(build, "tuned_by", from, to)
+			if not is_staff:
+				build = _with(build, "served_by", from, to)
+			if build.get("takes") is Dictionary and build.takes.get("by") == from:
+				build = build.merged({"takes": _with(build.takes, "by", from, to)}, true)
+			builds[id] = build
+	for field in PIECES:
+		var pieces: Variant = state.get(field)
+		if pieces is Dictionary:
+			for at in pieces:
+				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
+	_swap_values(state.get("no_parking"), from, to)
+	var regulars: Variant = state.get("regulars")
+	if regulars is Dictionary:
+		for id in regulars:
+			var regular: Variant = regulars[id]
+			if regular is Dictionary and regular.get("heard_by") is Array:
+				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
+
+
+# The name someone who's been here will have when they're back under the name they bring: the same if it's what they're
+# called here, or as near to it as nobody else here has. Never a player's, a staff member's or waiting's, the name of someone
+# asking for work. A host opening a save has nobody asking yet.
+static func name_back(state: Dictionary, here: String, brought: String, waiting := "") -> String:
+	if brought == here:
+		return here
+	var taken: Array = state.get("people", {}).keys().filter(func(name): return name != here) + state.get("staff", {}).keys()
+	if waiting != "":
+		taken.append(waiting)
+	return Looks.unused_name(brought, taken)
+
+
+# A dictionary's key from changed to to, in the same place among the others. Nothing changes unless from's there and to isn't.
+static func rekey(list: Variant, from: Variant, to: Variant) -> void:
+	if not list is Dictionary or not list.has(from) or list.has(to):
+		return
+	var before: Dictionary = list.duplicate()
+	list.clear()
+	for key in before:
+		list[to if typeof(key) == typeof(from) and key == from else key] = before[key]
+
+
+# A copy of a list of names, with from as to.
+static func swapped(names: Array, from: String, to: String) -> Array:
+	return names.map(func(name): return to if name is String and name == from else name)
+
+
+static func _swap_values(list: Variant, from: String, to: String) -> void:
+	if list is Dictionary:
+		for key in list:
+			if list[key] is String and list[key] == from:
+				list[key] = to
+
+
+# A copy of one, with field as to if it was from, or the same one if it wasn't.
+static func _with(one: Variant, field: String, from: String, to: String) -> Variant:
+	if one is Dictionary and one.get(field) is String and one[field] == from:
+		return one.merged({field: to}, true)
+	return one

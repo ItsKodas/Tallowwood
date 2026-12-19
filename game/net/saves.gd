@@ -58,11 +58,16 @@ static func token(folder: String) -> String:
 	var saved: Variant = read(folder + TOKEN_FILE).get("token")
 	if is_token(saved):
 		return saved
-	var new_token := Crypto.new().generate_random_bytes(TOKEN_BYTES).hex_encode()
+	var new_token := new_token()
 	var error := write(folder + TOKEN_FILE, {"token": new_token})
 	if error != OK:
 		push_warning("Couldn't save this PC's token: %s" % error_string(error))
 	return new_token
+
+
+# A fresh secret: 16 random bytes as 32 hex characters.
+static func new_token() -> String:
+	return Crypto.new().generate_random_bytes(TOKEN_BYTES).hex_encode()
 
 
 static func is_token(value: Variant) -> bool:

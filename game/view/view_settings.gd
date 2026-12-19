@@ -112,6 +112,18 @@ static func save_build_top_down(top_down: bool, path := SETTINGS_FILE) -> void:
 	_keep("build_top_down", top_down, path)
 
 
+# Follow me, in build mode: the camera stays on my character.
+static func load_build_follow(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "build_follow", false) == true
+
+
+static func save_build_follow(follows: bool, path := SETTINGS_FILE) -> void:
+	_keep("build_follow", follows, path)
+
+
 # Build mode's old Camera keys choice, kept here before it moved to keys.cfg as Swap with walking: true for "wasd" (WASD
 # moved the view, the arrows walked), false for "arrows", null if it was never picked. Only read to copy it over once.
 static func load_camera_keys(path := SETTINGS_FILE) -> Variant:

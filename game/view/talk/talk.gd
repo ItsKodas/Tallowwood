@@ -75,6 +75,13 @@ func _init(look: Dictionary, name: String, lines: Array, other := {}) -> void:
 	_next()
 
 
+# Someone's been renamed. It's never me while I'm in, as names only change on arriving, but if it were, lines would call me
+# by the new name.
+func renamed(from: String, to: String) -> void:
+	if _names.get(Chats.ME) == from:
+		_names[Chats.ME] = to
+
+
 func _ready() -> void:
 	get_window().size_changed.connect(_place)
 	_place()

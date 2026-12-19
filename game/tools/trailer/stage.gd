@@ -272,6 +272,10 @@ static func clean_up() -> void:
 	for file in [Saves.TOKEN_FILE, Door.FILE]:
 		if FileAccess.file_exists(SAVES + file):
 			DirAccess.remove_absolute(SAVES + file)
+	# The characters this PC made, and the copies kept beside it.
+	for file in [Characters.FILE, Characters.FILE + Characters.OLD, Characters.FILE + Saves.NEW]:
+		if FileAccess.file_exists(SAVES + file):
+			DirAccess.remove_absolute(SAVES + file)
 	# Deepest first. Removing a folder that isn't empty does nothing.
 	for inside: String in [Session.EARLIER + Session.OLDER, Session.EARLIER, ""]:
 		if DirAccess.dir_exists_absolute(SAVES + inside):

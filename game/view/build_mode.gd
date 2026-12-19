@@ -21,6 +21,8 @@ var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
 var top_down := false
+# Follow me: the camera stays on my character as it walks, until I pan away.
+var follows := false
 
 var _main: Main
 # Where the right button went down, or null while it's up.
@@ -35,6 +37,7 @@ func _init(main: Main) -> void:
 	_main = main
 	is_build = ViewSettings.load_build_side(main.settings_path)
 	top_down = ViewSettings.load_build_top_down(main.settings_path)
+	follows = ViewSettings.load_build_follow(main.settings_path)
 
 
 # Only awake, on my feet, and not talking or behind the Esc menu.
@@ -66,6 +69,7 @@ func open() -> void:
 	_main.tray.show_counts(_main.tray_counts())
 	set_side(is_build)
 	pick_tool(PLACE)
+	_main.tray.show_follow(follows)
 	opened.emit()
 
 
@@ -136,6 +140,16 @@ func pick(what: String, is_piece: bool) -> void:
 		_main.hands.start_placing(what)
 
 
+# Follow me on or off. On, the camera goes straight back to me.
+func set_follow(on: bool) -> void:
+	if on != follows:
+		ViewSettings.save_build_follow(on, _main.settings_path)
+	follows = on
+	_main.tray.show_follow(on)
+	if on:
+		eye = _main.folks.spot
+
+
 func toggle_top_down() -> void:
 	top_down = not top_down
 	ViewSettings.save_build_top_down(top_down, _main.settings_path)
@@ -188,11 +202,16 @@ func step(seconds: float) -> void:
 		return
 	var keys := pan_keys()
 	if keys != Vector2.ZERO and _main.folks.keys.are_free_but(self):
+		# Panning away lets go of me.
+		if follows:
+			set_follow(false)
 		eye += Iso.map_direction(keys) * PAN_SPEED * seconds
 		# Moving the camera round counts as being here, however long the key's held.
 		_main.worker.touched()
 	if is_walking():
 		_main.worker.touched()
+	if follows:
+		eye = _main.folks.spot
 	eye = eye.clamp(MapView.AREA.position, MapView.AREA.end)
 
 
@@ -226,6 +245,8 @@ func slide_right(at: Vector2, is_down: bool) -> void:
 	if not _is_panning and at.distance_to(_right_from) <= Hands.DRAGS_FROM:
 		return
 	_is_panning = true
+	if follows:
+		set_follow(false)
 	var ground: Callable = _main.hands.ground_under
 	eye += ground.call(_right_at) - ground.call(at)
 	_right_at = at

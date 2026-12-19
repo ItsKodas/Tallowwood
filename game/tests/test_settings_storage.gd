@@ -78,8 +78,12 @@ func test_open_router_defaults_on_and_saves(t) -> void:
 
 func test_save_port_keeps_the_rest(t) -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
-	var look := Looks.clean({"name": "Sam", "gender": "female"})
-	Remembered.save(FOLDER, look, "1.2.3.4", "pw", "24680")
+	# A name and look kept by a build from before characters: only read now, never written.
+	var before := ConfigFile.new()
+	before.set_value(Remembered.PART, "name", "Sam")
+	before.set_value(Remembered.PART, "gender", "female")
+	before.save(FOLDER + Remembered.FILE)
+	Remembered.save(FOLDER, "1.2.3.4", "pw", "24680")
 	Remembered.save_port(FOLDER, "24700")
 	var kept := Remembered.read(FOLDER)
 	DirAccess.remove_absolute(FOLDER + Remembered.FILE)

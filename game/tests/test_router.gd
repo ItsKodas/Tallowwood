@@ -233,7 +233,10 @@ func test_addresses(t) -> void:
 func test_what_is_remembered(t) -> void:
 	var folder := "user://test_remembered/"
 	DirAccess.make_dir_recursive_absolute(folder)
-	Remembered.save(folder, Looks.clean({"name": "Koda"}), "203.0.113.5:30000", "pies at dusk", "30001")
+	var old := ConfigFile.new()
+	old.set_value(Remembered.PART, "name", "Koda")
+	old.save(folder + Remembered.FILE)
+	Remembered.save(folder, "203.0.113.5:30000", "pies at dusk", "30001")
 	var back := Remembered.read(folder)
 	t.eq([back.look.name, back.address, back.password, back.port], ["Koda", "203.0.113.5:30000", "pies at dusk", "30001"], "")
 	DirAccess.remove_absolute(folder + Remembered.FILE)

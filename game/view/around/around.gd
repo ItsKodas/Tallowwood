@@ -21,7 +21,9 @@ const OPEN_AGAIN_SECONDS := 5.0
 const DISCORD_SECONDS := 1.0
 const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
-const NAME_FIRST := "Choose a name, then press Join."
+const NAME_FIRST := "Make your character, then press Join."
+# With the character's name, for a joiner the host made someone new for, when this PC has other characters too.
+const FIRST_TIME := "First time here as %s."
 const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
 const BAD_STEAM_JOIN := "That Steam invite didn't say which game. Ask for a new one."
 
@@ -33,7 +35,7 @@ var _is_new := false
 var notice := Notice.new()
 var console: Console
 var news := News.new()
-# "title", "opening", "morning" or "", and what it's made of.
+# "title", "opening", "characters", "morning" or "", and what it's made of.
 var showing := ""
 var screen: Control = null
 # The one I host on.
@@ -52,6 +54,15 @@ var _way := Opening.COOP
 var _way_in := ""
 var _password := ""
 var _asked_look := {}
+# The token of the character I host or join as, beside _asked_look. "" is this PC's first.
+var _asked_token := ""
+# Where the Characters screen goes back to: "title", or the way in it was opened from. Never "characters".
+var _back_from_characters := "title"
+# Whether the Characters screen opens straight into the maker, for someone with nobody to play as yet.
+var _makes_first := false
+# What was in the address and port boxes, {address, port}, just as it was typed, while I'm on the Characters screen
+# after Change. It goes back in the boxes when I come back, then it's {} again.
+var _typed := {}
 var _is_kept := true
 # Only while friends are expected and can't get in yet.
 var _is_stuck := false
@@ -60,7 +71,10 @@ var _early_asleep := 0
 var _until_open := 0.0
 # A Join from Discord, kept until there's a moment to act on it.
 var _held_join := {}
-# Joining by Steam: {host, party}, or {} for a code or address. Kept while a name's being chosen first, and for Try again.
+# A Join that came with nobody to play as, while the maker's open for it: {from: "discord", code} with a tidy code, or
+# {from: "steam", way} with Steam's {host, party}. Its Done is Join. {} the rest of the time.
+var _waiting_join := {}
+# Joining by Steam: {host, party}, or {} for a code or address. Kept for Try again.
 var _steam_way := {}
 var _discord_where := ""
 var _discord_since := 0
@@ -104,16 +118,63 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: 
 	Session.lost_host.connect(_on_lost_host)
 
 
-# The title screen.
+# The title screen. Anything half typed is forgotten.
 func open() -> void:
+	_typed = {}
+	_waiting_join = {}
 	_leave_for("title")
 
 
-# What comes after it, for the way I picked. Also where I end up when something goes wrong on the way in.
+# What comes after it, for the way I picked. Also where I end up when something goes wrong on the way in. With nobody to
+# play as yet, the maker comes first, and Done goes on to the way.
 func open_way(way := _way) -> void:
 	_way = way
 	_steam_way = {}
-	_leave_for("opening")
+	_waiting_join = {}
+	if _playing().is_empty():
+		_back_from_characters = way
+		_makes_first = true
+		_leave_for("characters")
+	else:
+		_leave_for("opening")
+
+
+# The Characters screen, with the list. back is where it goes back to: "title", or the way in it was opened from.
+func _open_characters(back: String) -> void:
+	_back_from_characters = back
+	_makes_first = false
+	_swap("characters")
+
+
+# Change, from New, Co-op or Load. What's in the boxes is kept just as it is, for when I come back.
+func _change_character() -> void:
+	_typed = {"address": (screen as Opening).address(), "port": (screen as Opening).port()}
+	_open_characters(_way)
+
+
+# Play as, Back, or Done when the maker came first: back where I came from, as whoever's played as now. With nobody left,
+# that's the title.
+func _leave_characters() -> void:
+	if _back_from_characters == "title" or _playing().is_empty():
+		open()
+	else:
+		_way = _back_from_characters
+		_swap("opening")
+
+
+# The character played as, or {} with nobody yet. The very first time, the saves are searched for whoever played on
+# this PC before.
+func _playing() -> Dictionary:
+	return Characters.playing(Characters.read(Session.folder, Session.saves))
+
+
+# Every token of this PC's characters, live and deleted, and this PC's first, which is never anyone else's.
+func _mine() -> Array:
+	var out := Characters.tokens(Characters.read(Session.folder))
+	var first := Saves.token(Session.folder)
+	if not first in out:
+		out.append(first)
+	return out
 
 
 func _leave_for(wanted: String) -> void:
@@ -217,7 +278,10 @@ func _swap(wanted: String) -> void:
 		screen.queue_free()
 	showing = wanted
 	_main.show_title(wanted == "title")
-	_main.show_stage(wanted == "opening")
+	_main.show_stage(wanted in ["opening", "characters"])
+	# Before any screen that shows who I play as, so it's them, and Session knows.
+	if wanted in ["title", "opening", "characters"]:
+		_playing()
 	screen = _make(wanted)
 	if screen != null:
 		add_child(screen)
@@ -230,17 +294,31 @@ func _make(wanted: String) -> Control:
 		"title":
 			var title := TitleScreen.new(_main.title, not Session.saves().is_empty() or Session.skipped > 0)
 			title.chosen.connect(open_way)
+			title.characters_pressed.connect(_open_characters.bind("title"))
 			title.exit_pressed.connect(_main.close_game)
 			title.settings_pressed.connect(open_settings)
 			return title
 		"opening":
-			var out := Opening.new(_main.stage, _way, Remembered.read(Session.folder), Session.saves(), Session.skipped)
+			var last_time := Remembered.read(Session.folder)
+			# Back from the Characters screen, with what was typed just as it was.
+			last_time.merge(_typed, true)
+			_typed = {}
+			var data := Characters.read(Session.folder)
+			var live: Array = data.characters.map(func(c): return c.token)
+			var out := Opening.new(_main.stage, _way, last_time, Session.saves(), Session.skipped, Characters.playing(data), live)
+			out.change_pressed.connect(_change_character)
 			out.host_pressed.connect(func(): _host({}))
 			out.join_pressed.connect(_join_typed_address)
 			out.carry_on_pressed.connect(_host)
 			out.rename_pressed.connect(_rename)
 			out.delete_pressed.connect(_delete)
 			out.back_pressed.connect(_back_to_title)
+			return out
+		"characters":
+			var out := CharactersScreen.new(_main.stage, Session.folder, _makes_first, "Done" if _waiting_join.is_empty() else "Join", notice.say)
+			out.left.connect(func(_played): _leave_characters())
+			out.made.connect(_on_made)
+			out.cancelled.connect(open)
 			return out
 		"morning":
 			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
@@ -262,6 +340,9 @@ func _process(delta: float) -> void:
 		if _main.steam != null:
 			_main.steam.show_now(SteamWire.presence_for(steam_now()))
 	_act_on_join()
+	# A Join that waits for me to finish on the Characters screen says so there.
+	if screen is CharactersScreen:
+		(screen as CharactersScreen).join_waits = not _held_join.is_empty()
 	if router != null:
 		router.want(Session.port() if Session.has_codes() else 0)
 	if not Session.is_host():
@@ -303,13 +384,11 @@ func _process(delta: float) -> void:
 # Hosting and joining.
 
 func _host(save: Dictionary) -> void:
-	# Every save keeps its own me. What I typed and picked last is only for places I haven't been, and for any choice a
-	# save from before there was that choice never had.
-	var look := (screen as Opening).look_in(save) if not save.is_empty() else {}
-	if look.is_empty():
-		if not _knows_who_i_am():
-			return
-		look = (screen as Opening).look()
+	# Whoever I play as brings their whole look, every time. A save only keeps their clothes, and the host puts those back on.
+	if not _knows_who_i_am():
+		return
+	var character := _playing()
+	var look := Characters.look_of(character)
 	var wanted := PcAddresses.port_from((screen as Opening).port())
 	if wanted == 0:
 		notice.say(ConnectWords.BAD_PORT, {"OK": func(): pass})
@@ -325,6 +404,8 @@ func _host(save: Dictionary) -> void:
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 		return
 	_remember()
+	_asked_look = look
+	_asked_token = character.token
 	_main.load_land("Growing the bush" if save.is_empty() else "Going home", _start.bind(look, save))
 
 
@@ -354,11 +435,12 @@ func _delete(save: Dictionary) -> void:
 			notice.say(CANT_DELETE, {"OK": func(): pass})}, 0)
 
 
+# As the character in _asked_token. A save played only by this PC's characters is still played alone.
 func _start(look: Dictionary, save: Dictionary) -> void:
-	var with_friends: bool = _way == Opening.COOP or save.get("state", {}).get("people", {}).size() > 1
-	if with_friends and _way != Opening.COOP and not host(look, save):
+	var with_friends: bool = _way == Opening.COOP or not Session.friends_in(save.get("tokens", {}), _mine()).is_empty()
+	if with_friends and _way != Opening.COOP and not host(look, save, true, _asked_token):
 		with_friends = false
-	if not Session.is_in() and not host(look, save, with_friends):
+	if not Session.is_in() and not host(look, save, with_friends, _asked_token):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 
 
@@ -368,12 +450,13 @@ func _read_router_switch() -> void:
 		router.asks_router = ViewSettings.load_open_router(_main.settings_path)
 
 
-# False if this PC can't.
-func host(look: Dictionary, save := {}, is_open := true) -> bool:
+# False if this PC can't. token is the character's, and "" is this PC's first.
+func host(look: Dictionary, save := {}, is_open := true, token := "") -> bool:
 	_asked_look = look
+	_asked_token = token
 	_is_new = save.is_empty()
 	_read_router_switch()
-	return Session.host(look, save, port, is_open) == OK
+	return Session.host(look, save, port, is_open, token) == OK
 
 
 # What I typed is still there if I only pressed the wrong button. A blank name or half an address doesn't replace a good one.
@@ -385,85 +468,76 @@ func _back_to_title() -> void:
 # What's in the boxes, for when the page is made again. Nothing that's empty or wrong.
 func _keep_typed() -> void:
 	var before := Remembered.read(Session.folder)
-	var look := (screen as Opening).look()
-	if look.name == "":
-		look.name = before.look.name
 	var typed := (screen as Opening).address().strip_edges()
 	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
-	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
+	Remembered.save(Session.folder, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
 
 
 func _join_typed_address() -> void:
 	if not _knows_who_i_am():
 		return
+	var character := _playing()
+	var look := Characters.look_of(character)
 	var typed := (screen as Opening).address()
-	# A Join from Steam that waited for a name.
-	if typed.strip_edges() == "" and not _steam_way.is_empty():
-		join_by_steam(_steam_way, (screen as Opening).look())
-		return
 	var tidy := JoinCode.tidy(typed)
 	if tidy == "":
 		notice.say(ConnectWords.NO_WAY_IN if typed.strip_edges() == "" else ConnectWords.BAD_WAY_IN, {"OK": func(): pass})
 		return
 	_remember()
 	if JoinCode.read(tidy).is_empty():
-		_ask_password(tidy, (screen as Opening).look())
+		_ask_password(tidy, look, character.token)
 	else:
-		join(tidy, (screen as Opening).look())
+		join(tidy, look, character.token)
 
 
 # Only for an IP address. Nothing typed asks again.
-func _ask_password(address: String, look: Dictionary) -> void:
+func _ask_password(address: String, look: Dictionary, token: String) -> void:
 	var before := Remembered.read(Session.folder)
 	notice.ask(ConnectWords.ASK_PASSWORD, before.password, Door.LONGEST, {"Join": func():
 		if notice.typed().strip_edges() == "":
-			_ask_password(address, look)
+			_ask_password(address, look, token)
 			return
-		Remembered.save(Session.folder, before.look, before.address, notice.typed(), before.port)
-		join(address, look, notice.typed()), "Back": func():
+		Remembered.save(Session.folder, before.address, notice.typed(), before.port)
+		join(address, look, token, notice.typed()), "Back": func():
 		# There's nothing behind it after losing the host.
 		if showing != "opening":
 			open_way()})
 
 
-# way_in is a tidy code or address. Only an address needs the password.
-func join(way_in: String, look: Dictionary, password := "") -> void:
+# way_in is a tidy code or address. Only an address needs the password. token is the character's.
+func join(way_in: String, look: Dictionary, token: String, password := "") -> void:
 	_way = Opening.COOP
 	_steam_way = {}
 	_way_in = way_in
 	_password = password
 	_asked_look = look
+	_asked_token = token
 	_main.load_land("Finding your friends", _try_to_join)
 
 
-# way is {host, party} from SteamWire.read_connect.
-func join_by_steam(way: Dictionary, look: Dictionary) -> void:
+# way is {host, party} from SteamWire.read_connect. token is the character's.
+func join_by_steam(way: Dictionary, look: Dictionary, token: String) -> void:
 	_way = Opening.COOP
 	_way_in = ""
 	_password = ""
 	_steam_way = way
 	_asked_look = look
+	_asked_token = token
 	_main.load_land("Finding your friends", _try_to_join)
 
 
 func _try_to_join() -> void:
 	notice.say(ConnectWords.TRYING, {"Cancel": open_way})
 	if not _steam_way.is_empty():
-		if Session.join_steam(_steam_way.host, _asked_look, _steam_way.party) != OK:
+		if Session.join_steam(_steam_way.host, _asked_look, _steam_way.party, _asked_token) != OK:
 			_on_could_not_join(Session.CANT_REACH)
 		return
 	var code := JoinCode.read(_way_in)
 	var parts := PcAddresses.parts(_way_in) if code.is_empty() else code
-	var error := Session.join(parts.address, _asked_look, parts.port, Door.PASSWORD, _password) if code.is_empty() else Session.join(parts.address, _asked_look, parts.port, Door.CODE, code.key)
+	var error := Session.join(parts.address, _asked_look, parts.port, Door.PASSWORD, _password, _asked_token) if code.is_empty() else Session.join(parts.address, _asked_look, parts.port, Door.CODE, code.key, _asked_token)
 	if error != OK:
 		_on_could_not_join(Session.CANT_REACH)
-
-
-# From what I came as. The color doesn't count, because that can be someone else's already.
-func _looks_different() -> bool:
-	var now: Dictionary = Session.state.people[Session.me].look
-	return Looks.clean(_asked_look).keys().any(func(field): return not field in ["name", "color"] and _asked_look.get(field, now[field]) != now[field])
 
 
 # Trying the same wrong thing again won't help.
@@ -472,13 +546,23 @@ func _on_could_not_join(why: String) -> void:
 	if why in [Session.NOT_FRIEND, Session.STALE]:
 		again = {}
 	elif why == Session.WRONG:
-		again = {"Type it again": _ask_password.bind(_way_in, _asked_look)} if JoinCode.read(_way_in).is_empty() else {}
+		again = {"Type it again": _ask_password.bind(_way_in, _asked_look, _asked_token)} if JoinCode.read(_way_in).is_empty() else {}
 	var choices := again.merged({"Back": open_way})
-	notice.say(ConnectWords.advice(why, _way_in, not _steam_way.is_empty()), choices)
+	var words := ConnectWords.advice(why, _way_in, not _steam_way.is_empty())
+	# The host lets in anyone who's been there before, who might have been one of my others.
+	if why == Session.NOT_FRIEND and _has_others():
+		words += " " + ConnectWords.ANOTHER_CHARACTER
+	notice.say(words, choices)
 
 
+# Whether this PC has more than one character, so whoever I'm playing as might not be the one a friend knows.
+func _has_others() -> bool:
+	return Characters.read(Session.folder).characters.size() > 1
+
+
+# Whether there's anyone to play as.
 func _knows_who_i_am() -> bool:
-	if (screen as Opening).look().name == "":
+	if _playing().is_empty():
 		notice.say(ConnectWords.NO_NAME, {"OK": func(): pass})
 		return false
 	return true
@@ -487,7 +571,7 @@ func _knows_who_i_am() -> bool:
 func _remember() -> void:
 	var typed := (screen as Opening).address()
 	var tidy := JoinCode.tidy(typed)
-	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), Remembered.read(Session.folder).password, (screen as Opening).port().strip_edges())
+	Remembered.save(Session.folder, tidy if tidy != "" else typed.strip_edges(), Remembered.read(Session.folder).password, (screen as Opening).port().strip_edges())
 
 
 # What Session says.
@@ -497,11 +581,13 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 	close_menu()
 	_is_kept = true
 	_swap("")
+	# So playing as the wrong one is never silent.
+	if Session.is_in() and not Session.is_host() and Session.is_new_here and _has_others():
+		news.say(FIRST_TIME % _asked_look.name, SOON)
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
-	elif Session.is_in() and not Session.is_host() and _looks_different():
-		news.say("You look how you did last time you were here.", SOON)
-	var has_friends: bool = _way != Opening.COOP and Session.state.people.size() > 1
+	# Only people from other PCs: a save played by two of mine is still played alone.
+	var has_friends: bool = _way != Opening.COOP and not Session.friends_in(Session.tokens(), _mine()).is_empty()
 	if Session.is_host() and has_friends and not Session.is_open():
 		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
 		_is_stuck = true
@@ -547,6 +633,10 @@ func _on_changed(change: Dictionary) -> void:
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
+		# The one renamed knows already.
+		"renamed":
+			if change.to != Session.me:
+				news.say("%s is %s now." % [change.from, change.to])
 		"went":
 			news.say("%s has gone." % change.name, News.SECONDS, News.WENT)
 			if router != null:
@@ -626,7 +716,8 @@ func _act_on_join() -> void:
 	if _held_join.is_empty() or notice.visible or _main.loading.visible or arrival != null:
 		return
 	var held := _held_join
-	if showing in ["title", "opening"]:
+	# The maker's open for an earlier one, so this one takes its place.
+	if showing in ["title", "opening"] or (showing == "characters" and not _waiting_join.is_empty()):
 		_held_join = {}
 		_join_held(held)
 	elif Session.is_in() and showing == "":
@@ -644,35 +735,55 @@ func _join_held(held: Dictionary) -> void:
 		_join_from_discord(held.text)
 
 
-# The same as from Discord, but by Steam. Someone with no name yet chooses one, then presses Join with the address box
-# left as it was.
+# The same as from Discord, but by Steam.
 func _join_from_steam(connect: String) -> void:
 	var way := SteamWire.read_connect(connect)
 	if way.is_empty():
 		notice.say(BAD_STEAM_JOIN, {"OK": func(): pass})
 		return
-	var look: Dictionary = (screen as Opening).look() if screen is Opening else Remembered.read(Session.folder).look
-	if look.name != "":
-		join_by_steam(way, look)
-		return
-	if not (screen is Opening and _way == Opening.COOP):
-		open_way(Opening.COOP)
-	_steam_way = way
-	notice.say(NAME_FIRST, {"OK": func(): pass})
+	var character := _playing()
+	if character.is_empty():
+		_make_first({"from": "steam", "way": way})
+	else:
+		join_by_steam(way, Characters.look_of(character), character.token)
 
 
-# Straight in as who I am on the screen, or was last time, or the Co-op screen with the code in if I've never had a name.
-# A character half made on the screen stays as it is.
+# Straight in as the character played as, or, with nobody yet, the maker first.
 func _join_from_discord(code: String) -> void:
 	var tidy := JoinCode.tidy(code)
 	if JoinCode.read(tidy).is_empty():
 		notice.say(BAD_DISCORD_JOIN, {"OK": func(): pass})
 		return
-	var look: Dictionary = (screen as Opening).look() if screen is Opening else Remembered.read(Session.folder).look
-	if look.name != "":
-		join(tidy, look)
+	var character := _playing()
+	if character.is_empty():
+		_make_first({"from": "discord", "code": tidy})
+	else:
+		join(tidy, Characters.look_of(character), character.token)
+
+
+# Someone with nobody to play as makes them first, and the maker's Join goes straight in with waiting. Not through
+# open_way, which would forget it. Cancel goes to the title and drops it. If the maker's already open for an earlier
+# one, waiting takes its place.
+func _make_first(waiting: Dictionary) -> void:
+	var is_open := showing == "characters" and not _waiting_join.is_empty()
+	_waiting_join = waiting
+	if is_open:
 		return
-	if not (screen is Opening and _way == Opening.COOP):
-		open_way(Opening.COOP)
-	(screen as Opening).set_address(tidy)
+	_back_from_characters = "title"
+	_makes_first = true
+	_leave_for("characters")
 	notice.say(NAME_FIRST, {"OK": func(): pass})
+
+
+# Done in the maker that came first: on to the way I picked, or straight into a Join that was waiting, as the one just
+# made.
+func _on_made() -> void:
+	var waiting := _waiting_join
+	_waiting_join = {}
+	var character := _playing()
+	if waiting.is_empty() or character.is_empty():
+		_leave_characters()
+	elif waiting.from == "steam":
+		join_by_steam(waiting.way, Characters.look_of(character), character.token)
+	else:
+		join(waiting.code, Characters.look_of(character), character.token)

@@ -14,7 +14,9 @@ const PASSWORD_IS_FOR := "The password is for joining by IP address. If you chan
 const PASSWORD_CHANGED := "Done. Old join codes don't work any more, so send the new one."
 const PRESS_CHANGE := "Press Change to use this password."
 const BAD_PORT := "The port has to be a number from %d to %d. Leave it empty for the usual one, %d." % [PcAddresses.LOWEST_PORT, PcAddresses.HIGHEST_PORT, Session.PORT]
-const NO_NAME := "Type your name first, so the others know who you are."
+const NO_NAME := "Make your character first: press Change."
+# After NOT_FRIEND, when this PC has more than one character. The host lets in anyone who's been there before.
+const ANOTHER_CHARACTER := "You might be known there as another of your characters."
 const LOST_HOST := "Lost the connection to the host. Wait a few seconds, then press Try again. If the host's game closed, ask the host to press Load and carry on first."
 const HOST_FINISHED := "The host has closed the game. Thanks for playing!"
 # Once the router has answered, while playing.

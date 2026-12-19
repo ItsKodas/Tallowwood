@@ -74,7 +74,7 @@ func _join(api: Object, app: SteamApp) -> void:
 	land.resize(BIG_BYTES)
 	for i in BIG_BYTES:
 		land[i] = randi() % 256
-	var welcome := {"player": "Sam", "position": Vector2.ZERO, "facing": 0.0, "state": {"bytes": land}, "party": "", "steam_host": ""}
+	var welcome := {"player": "Sam", "position": Vector2.ZERO, "facing": 0.0, "state": {"bytes": land}, "party": "", "steam_host": "", "is_new": false}
 	var started := Time.get_ticks_msec()
 	host.send([2], "welcome", welcome)
 	host.send([2], "places", {"places": PackedFloat32Array([1.0, 2.0, 3.0, 4.0])})
