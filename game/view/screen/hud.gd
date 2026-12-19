@@ -102,18 +102,15 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 		off_hand.slots = shown
 	# Warm while the flashlight's on. The bright edge is for the picked box, as on the hotbar.
 	off_hand.modulate = Color(1.0, 1.0, 1.0, 0.5) if shown[0] == null else LIGHT_ON if off != null and person.get("light_on", false) else Color.WHITE
-	# The key that picks the box, and the flashlight's key while there's a light in it.
-	var words := [Keys.cap("off_hand")]
-	if off != null and plates.is_empty():
-		words.append(Keys.cap("flashlight"))
-	var keys := [" ".join(words)]
+	# The key that picks the box.
+	var keys := [Keys.cap("off_hand")]
 	if off_hand.keys != keys:
 		off_hand.keys = keys
 		off_hand.queue_redraw()
 	off_hand.chosen = 0 if is_off_hand else -1
 
 
-# slot is the hotbar's picked box, or -1 while the Off hand is picked, which 0 does.
+# slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]

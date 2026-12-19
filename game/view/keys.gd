@@ -21,7 +21,6 @@ const ACTIONS := [
 	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Hold {place_freely} to put comforts off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
 	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Hold it to put comforts, like benches, off the grid", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "stop", "group": "Hands", "name": "Stop", "tip": "Stop what you're doing", "keys": [{"key": KEY_X}], "heard": [ON_FOOT]},
-	{"id": "flashlight", "group": "Hands", "name": "Flashlight", "tip": "Turn the flashlight on and off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT]},
 	{"id": "private_seat", "group": "Hands", "name": "Let visitors sit here", "tip": "Let visitors sit on a seat, or keep it for you", "keys": [{"key": KEY_G}], "heard": [ON_FOOT]},
 	{"id": "expressions", "group": "Hands", "name": "Expressions", "tip": "Hold it to pick an expression to show", "keys": [{"mouse": MOUSE_BUTTON_MIDDLE}], "heard": [ON_FOOT, BUILD]},
 	{"id": "undo_string", "group": "Hands", "name": "Undo a string", "tip": "Take back the last string you ran", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
@@ -34,10 +33,11 @@ const ACTIONS := [
 	{"id": "hotbar_7", "group": "Hands", "name": "Hotbar 7", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_7}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
-	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar", "keys": [{"key": KEY_0}], "heard": [ON_FOOT, MAP]},
+	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar. Click on nothing with it to turn the flashlight on or off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT, MAP]},
 	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
+	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
@@ -57,14 +57,19 @@ const ACTIONS := [
 	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's selected, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
-# Pairs that may share a key: both are Shift, held for different things.
-const SHARED := [["walk", "place_freely"]]
+# Pairs that may share a key. Walk and Place freely are both Shift, held for different things. Phone back is only heard with
+# the phone open, and Undo a string only while hanging one, which the phone being open stops.
+const SHARED := [["walk", "place_freely"], ["undo_string", "phone_back"]]
 # The keys nobody can bind: Esc, Enter, the keypad's Enter, the backtick, and the modifiers.
 const FIXED := [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_QUOTELEFT, KEY_CTRL, KEY_ALT, KEY_META]
 const BINDABLE_BUTTONS := [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]
 const FIXED_SAY := "That key's fixed"
 # 2: Tab moved from the backpack to the phone. A file from before is read as it would have been then (_from_before_tab).
-const VERSION := 2
+# 3: the Off hand moved from 0 to H, and the Flashlight key went: a click with the Off hand turns it on (_from_before_h).
+const VERSION := 3
+# Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
+# one back, so it's kept for that.
+const RETIRED := ["flashlight"]
 
 static var kept_in := "user://keys.cfg"
 # Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes. On for
@@ -300,6 +305,8 @@ static func load_from(path: String) -> void:
 			if value is bool:
 				build_swap = value
 				_swap_kept = true
+		elif entry in RETIRED and _file_version <= VERSION:
+			continue
 		elif _now.has(entry):
 			if _usable(value):
 				_now[entry] = value.duplicate(true)
@@ -310,6 +317,8 @@ static func load_from(path: String) -> void:
 			_unknown[entry] = value
 	if _file_version < 2:
 		_from_before_tab()
+	if _file_version < 3:
+		_from_before_h()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -322,6 +331,17 @@ static func _from_before_tab() -> void:
 	var tab := {"key": KEY_TAB}
 	if ACTIONS.any(func(action): return heard_together("phone", action["id"]) and _holds(action["id"], tab)):
 		_now["phone"] = [{"key": KEY_P}]
+
+
+# Before version 3, the Off hand was 0 and H was the flashlight's. An Off hand not in the file takes H, unless something
+# else heard with it was given H, which keeps it, and then the Off hand stays on 0. An Off hand that was changed is left as
+# it was set.
+static func _from_before_h() -> void:
+	if _now["off_hand"] != defaults("off_hand"):
+		return
+	var h := {"key": KEY_H}
+	if ACTIONS.any(func(action): return heard_together("off_hand", action["id"]) and _holds(action["id"], h)):
+		_now["off_hand"] = [{"key": KEY_0}]
 
 
 # Writes only the actions that aren't at their defaults, and the entries I didn't know.

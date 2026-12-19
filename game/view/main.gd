@@ -1471,6 +1471,11 @@ func _what_now() -> Array:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
 		return [{"words": "Right click the ground to put it down"}]
+	# The Off hand picked, with the flashlight in it: a click lights it.
+	var me: Dictionary = state.people[Session.me]
+	var off: Variant = me.get("off_hand")
+	if panel == null and hands.is_off_hand and off != null and off.item == "flashlight":
+		return [{"words": "Click to turn the flashlight %s" % ("off" if me.get("light_on", false) else "on")}]
 	return []
 
 
@@ -1809,6 +1814,10 @@ func _hear_key(event: InputEvent) -> void:
 		_to_bed = null
 		if event.is_action_pressed("sleep"):
 			return
+	# Back one screen on the phone, ahead of Undo a string on the same key.
+	if panel is PhonePanel and event.is_action_pressed("phone_back"):
+		panel.go_back()
+		return
 	# Takes back the string I've just hung, and never goes to bed.
 	if hands.mode == Hands.HANGING and event.is_action_pressed("undo_string"):
 		hands.undo_hanging()
@@ -1847,9 +1856,6 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("place_freely"):
 		if hands.can_tilt():
 			hands.toggle_grid()
-	elif event.is_action_pressed("flashlight"):
-		# Whatever's in the Off hand: the flashlight on or off.
-		Session.ask("light")
 	elif event.is_action_pressed("private_seat"):
 		# Whether visitors may sit there.
 		var seat := hands.seat_beside()
