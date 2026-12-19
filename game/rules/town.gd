@@ -1,0 +1,208 @@
+class_name Town
+extends RefCounted
+
+# Tallowwood's main street, as fixed data in the stop's own format. It's never in the shared state: layout() builds it once for
+# everyone. It's drawn at local cells 0..SIZE, and the host keeps people in town at OFFSET plus their place in it.
+
+# Where a person is: at the stop, in the cab, or in town. A person with no where is at the stop.
+const STOP := "stop"
+const RIDING := "riding"
+const IN_TOWN := "town"
+
+const NAME := "Tallowwood"
+# Local cells, inside Plot.SIZE so the shader maps hold it.
+const SIZE := Vector2i(64, 40)
+# The host's town is this far along from the stop, so every reach, serving and blocking check at the stop is too far.
+const OFFSET := Vector2(1000.0, 0.0)
+const RIDING_SPOT := Vector2(-500.0, 0.0)
+# The cab at the town rank, facing along +x.
+const RANK := Vector2(12.0, 19.0)
+# One for each player, on the north footpath beside the rank, as Plot.START_SPOTS.
+const ARRIVES: Array[Vector2] = [
+	Vector2(11.5, 17.4), Vector2(13.0, 17.4), Vector2(10.0, 17.4), Vector2(14.5, 17.4), Vector2(8.5, 17.4),
+	Vector2(11.5, 16.7), Vector2(13.0, 16.7), Vector2(10.0, 16.7), Vector2(14.5, 16.7), Vector2(8.5, 16.7),
+]
+# Open from OPENS to SHUTS, in hours of the day.
+const OPENS := 9.0
+const SHUTS := 17.0
+
+# Builds here are numbered from this, their own numbering and never the stop's.
+const FIRST_ID := 1000000
+
+const SHOPS := {
+	"lornas": {"name": "Lorna's Signs & Neon", "short": "Lorna's", "rect": Rect2i(18, 8, 8, 8), "keeper": "Lorna",
+		"hellos": ["Have a look around, love.", "Mind the cords, they're live.", "Everything's lit up for you to see."]},
+	"berts": {"name": "Bert's Old Wares", "short": "Bert's", "rect": Rect2i(28, 7, 10, 9), "keeper": "Bert",
+		"hellos": ["G'day. Everything's got a story.", "Have a squiz. No rush.", "Some of this lot's older than me."]},
+}
+# Where each shop's door is, along its front.
+const DOORS := {"lornas": 21, "berts": 32}
+# Shopfronts with no door that opens. Step 2 opens three of them as Ray's, Col's and Dot's, so keep their rects.
+const FACADES := [
+	{"rect": Rect2i(4, 8, 12, 8), "words": "BANK"},
+	{"rect": Rect2i(40, 8, 8, 8), "words": "NEWSAGENCY", "neon": "kookaburra"},
+	{"rect": Rect2i(50, 8, 10, 8), "words": "HABERDASHERY"},
+]
+
+# The street, which TownGround draws. Rows of cells along x.
+const BITUMEN := Rect2i(0, 18, 64, 6)
+const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
+const SIGN := Vector2(2.0, 21.0)
+const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
+const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
+
+# What Lorna shows, in display order: four shelves along the north wall, two on the east wall, then two tables.
+const LORNAS_SHOWS: Array[String] = ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos"]
+# A display is two tiles long and one deep, like the radio's table.
+const DISPLAY := Vector2i(2, 1)
+
+static var _layout := {}
+static var _blocked: Obstacles = null
+
+
+static func to_sim(local: Vector2) -> Vector2:
+	return local + OFFSET
+
+
+static func to_local(sim: Vector2) -> Vector2:
+	return sim - OFFSET
+
+
+static func is_town_spot(sim: Vector2) -> bool:
+	return Rect2(OFFSET, Vector2(SIZE)).has_point(sim)
+
+
+# Where anyone in town can stand, in local cells.
+static func can_walk(local: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, Vector2(SIZE)).has_point(local)
+
+
+static func is_open(hour: float) -> bool:
+	return OPENS <= hour and hour < SHUTS
+
+
+# The shop whose floor has this spot, or "".
+static func shop_at(local: Vector2) -> String:
+	for key in SHOPS:
+		if SHOPS[key].rect.has_point(Vector2i(local.floor())):
+			return key
+	return ""
+
+
+# The ids of the display builds in a shop, in slot order for Bert's.
+static func displays(shop: String) -> Array[int]:
+	var out: Array[int] = []
+	var builds: Dictionary = layout().builds
+	for id: int in builds:
+		if builds[id].get("shop", "") == shop:
+			out.append(id)
+	out.sort_custom(func(a: int, b: int) -> bool: return builds[a].get("slot", a) < builds[b].get("slot", b))
+	return out
+
+
+# The shop's counter build.
+static func counter(shop: String) -> int:
+	var builds: Dictionary = layout().builds
+	for id: int in builds:
+		if builds[id].what == "counter" and shop_at(Vector2(Plot.middle_of(builds[id]))) == shop:
+			return id
+	return -1
+
+
+# Where its keeper stands, behind the counter.
+static func keeper_spot(shop: String) -> Vector2:
+	var build: Dictionary = layout().builds[counter(shop)]
+	return Plot.middle_of(build) - Vector2(Plot.side_way("front", build.turn)) * 0.85
+
+
+# The tiles of a display or a counter. A display's size is the same for both kinds, so this works before they're in Things.
+static func area_of(build: Dictionary) -> Rect2i:
+	if build.what == "counter":
+		return Plot.area(build)
+	return Rect2i(build.cell, Vector2i(DISPLAY.y, DISPLAY.x) if build.turn % 2 == 1 else DISPLAY)
+
+
+# The row of tiles in front of it, where people stand.
+static func front_cells(build: Dictionary) -> Array[Vector2i]:
+	var rect := area_of(build)
+	return Plot.cells(Rect2i(rect.position + Plot.side_way("front", build.turn) * rect.size, rect.size))
+
+
+static func layout() -> Dictionary:
+	if _layout.is_empty():
+		_layout = _make()
+	return _layout
+
+
+# What nobody can walk through in town.
+static func blocked() -> Obstacles:
+	if _blocked == null:
+		_blocked = Plot.blocked(layout())
+		for gum in GUMS:
+			_blocked.grown[Vector2i(gum.floor())] = "gum"
+	return _blocked
+
+
+# What TownGround draws that isn't in layout().
+static func street() -> Dictionary:
+	var verandahs: Array[Rect2i] = []
+	var facades := []
+	for key in SHOPS:
+		var rect: Rect2i = SHOPS[key].rect
+		verandahs.append(Rect2i(rect.position.x, 16, rect.size.x, 2))
+	for facade in FACADES:
+		verandahs.append(Rect2i(facade.rect.position.x, 16, facade.rect.size.x, 2))
+		facades.append(facade.duplicate())
+	return {"bitumen": BITUMEN, "footpaths": FOOTPATHS.duplicate(), "verandahs": verandahs, "facades": facades, "sign": SIGN,
+		"gums": GUMS.duplicate()}
+
+
+static func _make() -> Dictionary:
+	var out := {"floors": {}, "walls": {}, "roofs": {}, "builds": {}, "wild": {}, "soil": {}, "plans": {}, "wanted": {}, "strings": {}}
+	var next := [FIRST_ID]
+	for key in SHOPS:
+		_building(out, SHOPS[key].rect, DOORS[key])
+	for facade in FACADES:
+		_building(out, facade.rect, -1)
+	# Lorna's.
+	var shows := LORNAS_SHOWS
+	for i in 4:
+		_add(out, next, "town_shelf", Vector2i(18 + i * 2, 8), 2, {"shop": "lornas", "shows": shows[i]})
+	_add(out, next, "town_shelf", Vector2i(25, 10), 3, {"shop": "lornas", "shows": shows[4]})
+	_add(out, next, "town_shelf", Vector2i(25, 12), 3, {"shop": "lornas", "shows": shows[5]})
+	_add(out, next, "town_table", Vector2i(18, 11), 2, {"shop": "lornas", "shows": shows[6]})
+	_add(out, next, "town_table", Vector2i(20, 11), 2, {"shop": "lornas", "shows": shows[7]})
+	_add(out, next, "counter", Vector2i(23, 13), 2, {})
+	# Bert's: three shelves on the north wall, three tables.
+	for i in 3:
+		_add(out, next, "town_shelf", Vector2i(29 + i * 3, 7), 2, {"shop": "berts", "slot": i})
+	for i in 3:
+		_add(out, next, "town_table", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
+	_add(out, next, "counter", Vector2i(36, 13), 2, {})
+	for cell in BENCHES:
+		_add(out, next, "bench", cell, 0, {})
+	return out
+
+
+static func _add(out: Dictionary, next: Array, what: String, cell: Vector2i, turn: int, more: Dictionary) -> void:
+	var build := {"what": what, "cell": cell, "turn": turn, "left": 0}
+	build.merge(more)
+	out.builds[next[0]] = build
+	next[0] += 1
+
+
+# Floor, roof and walls round a rect. Its front is the south side, along y 16. door is the x of its door, or -1 for none.
+static func _building(out: Dictionary, rect: Rect2i, door: int) -> void:
+	for cell in Plot.cells(rect):
+		out.floors[cell] = {"what": "timber_floor", "drew": "", "built": ""}
+		out.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": ""}
+		for side in Plot.SIDES:
+			if rect.has_point(cell + side):
+				continue
+			var what := "timber_wall"
+			if side == Vector2i.DOWN:
+				if cell.x == door:
+					what = "door"
+				elif cell.x != rect.position.x and cell.x != rect.end.x - 1:
+					what = "timber_glass_window"
+			out.walls[Edges.between(cell, cell + side)] = {"what": what, "drew": "", "built": ""}
