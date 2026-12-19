@@ -84,9 +84,15 @@ var version: String = ProjectSettings.get_setting("application/config/version")
 var test_speed := 1.0
 # While I'm in the menu. Time only stops if nobody else could be here.
 var wants_pause := false
+# The character I play as, for look_in and stored_look_in. "" is this PC's first, Saves.token(folder).
+var my_token := ""
+# Whether the host made someone new for me when I came in.
+var is_new_here := false
 
 var _link: Link = null
 var _my_look := {}
+# The character this game is played as: given to host, join or join_steam, and never kept past leave.
+var _my_token := ""
 # For joining: {kind, secret}. See Door.
 var _secret := {}
 # Shared by everyone in this game, for Discord.
@@ -150,8 +156,8 @@ func my_bar() -> Array:
 
 
 # Starts new land, or carries on from a save. Only lets others in if is_open, or once open_up() is called, so playing alone
-# needs no connection at all.
-func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
+# needs no connection at all. token is the character's, and "" is this PC's first.
+func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := "") -> Error:
 	leave()
 	if not keep_unopened(save):
 		return ERR_FILE_CANT_WRITE
@@ -178,7 +184,9 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true) -> Error:
 	state = world.state
 	_door = Door.read(folder)
 	_waits.save = SAVE_SECONDS
-	me = _let_in(Link.HOST, Saves.token(folder), Looks.clean(look))
+	_my_token = _token_or_first(token)
+	is_new_here = not _is_known(_my_token)
+	me = _let_in(Link.HOST, _my_token, Looks.clean(look))
 	world.take_changes()
 	joined.emit(_places[me].position, _places[me].facing)
 	return OK
@@ -264,8 +272,8 @@ func port() -> int:
 
 
 # An error means the address can't be used at all. Otherwise joined or could_not_join follows.
-# kind and secret are for Door.proof.
-func join(address: String, look: Dictionary, port: int, kind: String, secret: String) -> Error:
+# kind and secret are for Door.proof. token is the character's, and "" is this PC's first.
+func join(address: String, look: Dictionary, port: int, kind: String, secret: String, token := "") -> Error:
 	leave()
 	var link := _new_link()
 	var error := link.join(address.strip_edges(), port)
@@ -273,6 +281,7 @@ func join(address: String, look: Dictionary, port: int, kind: String, secret: St
 		return error
 	_link = link
 	_my_look = Looks.clean(look)
+	_my_token = _token_or_first(token)
 	_secret = {"kind": kind, "secret": secret}
 	_join_seconds_left = JOIN_SECONDS
 	_is_answered = false
@@ -281,7 +290,7 @@ func join(address: String, look: Dictionary, port: int, kind: String, secret: St
 
 # Through Steam's relays to the host's Steam account. party is from the invite or Join. As with join, an error means it
 # can't be tried at all, and otherwise joined or could_not_join follows.
-func join_steam(host_id: int, look: Dictionary, party: String) -> Error:
+func join_steam(host_id: int, look: Dictionary, party: String, token := "") -> Error:
 	leave()
 	if steam == null or not steam.is_on():
 		return ERR_UNAVAILABLE
@@ -291,10 +300,16 @@ func join_steam(host_id: int, look: Dictionary, party: String) -> Error:
 		return error
 	_link = link
 	_my_look = Looks.clean(look)
+	_my_token = _token_or_first(token)
 	_secret = {"kind": Door.STEAM, "secret": party}
 	_join_seconds_left = JOIN_SECONDS
 	_is_answered = false
 	return OK
+
+
+# A character's token, with "" meaning this PC's first.
+func _token_or_first(token: String) -> String:
+	return token if token != "" else Saves.token(folder)
 
 
 func leave() -> void:
@@ -305,6 +320,8 @@ func leave() -> void:
 	_link = null
 	world = null
 	me = ""
+	_my_token = ""
+	is_new_here = false
 	state = {}
 	_save_path = ""
 	_tokens = {}
@@ -401,18 +418,19 @@ static func fitted_traffic(traffic: Dictionary) -> Dictionary:
 	return out
 
 
-func _tell_changes() -> void:
+# Every waiting change, to everyone but whoever's just being welcomed, who has them already.
+func _tell_changes(welcomed := Link.HOST) -> void:
 	var link := _link
 	var changes := world.take_changes()
 	for from in range(0, changes.size(), MOST_CHANGES_AT_ONCE):
-		_tell_everyone("changes", {"changes": changes.slice(from, from + MOST_CHANGES_AT_ONCE)})
+		_tell_everyone("changes", {"changes": changes.slice(from, from + MOST_CHANGES_AT_ONCE)}, welcomed)
 	for change in changes:
 		if _link == link:
 			changed.emit(change)
 
 
-func _tell_everyone(kind: String, body: Dictionary) -> void:
-	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST), kind, body)
+func _tell_everyone(kind: String, body: Dictionary, but := Link.HOST) -> void:
+	_link.send(_peer_of.values().filter(func(peer): return peer != Link.HOST and peer != but), kind, body)
 
 
 # Everyone's, as plain numbers, because it goes out so often. People and things go by where they are in their lists, which
@@ -442,18 +460,50 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 	return out
 
 
+# For the host: names in tokens ({name: token}) whose token isn't one of mine, so someone on another PC.
+static func friends_in(tokens: Dictionary, mine: Array) -> Array:
+	return tokens.keys().filter(func(name): return not tokens[name] in mine)
+
+
+# For the host: who's played here as which character, {name: token}.
+func tokens() -> Dictionary:
+	return _tokens.duplicate()
+
+
+# Whether this character has been here before.
+func _is_known(token: String) -> bool:
+	var before: Variant = _tokens.find_key(token)
+	return before != null and state.people.has(before)
+
+
+# What someone new who wants this name is called: never a player's, a staff member's, or the name of someone asking for
+# work, so nobody can be taken for anyone else.
+func _new_name(wanted: String) -> String:
+	var taken: Array = state.people.keys() + state.get("staff", {}).keys()
+	var applicant: Variant = state.get("applicant", {}).get("name")
+	if applicant is String:
+		taken.append(applicant)
+	return Looks.unused_name(wanted, taken)
+
+
 # Lets them in under the name they had before, or a new one, and gives the name.
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
-	var player: String = Looks.unused_name(look.name, state.people.keys()) if before == null else before
-	# Whoever comes back is who they were here, whatever they've made somewhere else since. Only what this world never
-	# had for them, from before there were those choices, comes from what they've brought.
+	# Still here on a connection that's going: properly away first, with nothing carried and nowhere to go.
+	if before != null and _peer_of.has(before):
+		_link.cut(_peer_of[before])
+		_peer_of.erase(before)
+		world.go_away(before)
+	var player: String = _new_name(look.name) if before == null else before
+	# Whoever comes back brings their body, and is dressed as they were here, whatever they've worn somewhere else since.
+	# Clothes this world never had for them, from before there were those choices, come from what they've brought.
 	var is_back: bool = state.people.has(player)
 	if is_back:
 		var stored: Variant = state.people[player].look
-		look = Looks.clean(Looks.fill_from(stored, look) if stored is Dictionary else look)
-	if _peer_of.has(player):
-		_link.cut(_peer_of[player])
+		var kept: Dictionary = Looks.fill_from(stored, look) if stored is Dictionary else look.duplicate()
+		for field in Looks.BODY:
+			kept[field] = look[field]
+		look = Looks.clean(kept)
 	# Their own color, even if somebody here has taken it since and they're going without it for now.
 	var own: String = state.people[player].get("own_color", look.color) if is_back else look.color
 	look.merge({"name": player, "color": _free_color(player, own, is_back)}, true)
@@ -532,9 +582,15 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 		_refuse(peer, why)
 		return
 	_strangers.erase(peer)
+	var is_new := not _is_known(stranger.hello.token)
 	var player := _let_in(peer, stranger.hello.token, Looks.clean(stranger.hello.get("look")))
-	# Changes still waiting go to them as well. They're already in this, and having them twice does no harm.
-	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host()})
+	# Changes still waiting go to everyone else now. They're already in what the newcomer's sent, and a change older than
+	# that could undo something in it.
+	var link := _link
+	_tell_changes(peer)
+	if _link != link:
+		return
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host(), "is_new": is_new})
 
 
 # Why they can't come in whatever they know, or "".
@@ -669,15 +725,16 @@ func saves() -> Array[Dictionary]:
 	return out
 
 
-# What I look like in a save, or {} if this PC has never played it.
+# What I look like in a save, as the character in my_token, or {} if they've never played it.
 func look_in(save: Dictionary) -> Dictionary:
 	var look := stored_look_in(save)
 	return Looks.clean(look) if not look.is_empty() else {}
 
 
-# My look in a save just as it was kept, which may be from before some of today's choices. {} if this PC has never played it.
+# My look in a save just as it was kept, which may be from before some of today's choices. {} if the character in
+# my_token has never played it.
 func stored_look_in(save: Dictionary) -> Dictionary:
-	var name: Variant = save.get("tokens", {}).find_key(Saves.token(folder))
+	var name: Variant = save.get("tokens", {}).find_key(_token_or_first(my_token))
 	var look: Variant = save.state.people.get(name, {}).get("look") if name != null else null
 	return look if look is Dictionary else {}
 
@@ -790,7 +847,7 @@ func _on_opened(peer: int) -> void:
 		else:
 			_strangers[peer] = {"seconds": STRANGER_SECONDS}
 	else:
-		_link.send([Link.HOST], "hello", {"version": version, "token": Saves.token(folder), "look": _my_look})
+		_link.send([Link.HOST], "hello", {"version": version, "token": _my_token, "look": _my_look})
 
 
 func _on_closed(peer: int, on_purpose: bool) -> void:
@@ -854,6 +911,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"welcome":
 			_party = body.party
 			_steam_host = body.steam_host
+			is_new_here = body.is_new
 			state = body.state
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}
