@@ -238,7 +238,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		old_lines = OldShops.convert(state)
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
-		old_lines.append(OldShops.OWED_DOWN)
+		old_lines.append(OldShops.down_line(state))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
@@ -977,7 +977,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			change({"do": "day_started", "by": name})
 			# Room may have been made since the old signs came down.
 			if OldShops.put_owed(state, func(id: int, build: Dictionary) -> void: change({"do": "build", "id": id, "build": build})):
-				today.get_or_add("news", []).append(OldShops.OWED_DOWN)
+				today.get_or_add("news", []).append(OldShops.down_line(state))
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE

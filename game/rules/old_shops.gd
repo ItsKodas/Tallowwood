@@ -11,6 +11,7 @@ const BOXES_NOW := "Each shop that sold from the road sign has an honesty box no
 const NO_ROOM_FOR_A_BOX := "No room for an honesty box in %s. Its wood is on the pallet by the sign."
 const ONE_SIGN_OWED := "There's one road sign now. The others came down."
 const NO_ROOM_FOR_A_BOX_OWED := "No room for an honesty box in %s."
+const SOME_DOWN := "Some of what was owed from the old signs is on a pallet by the road now. The rest goes down once there's space."
 const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the road. What's owed goes down once there's space."
 const OWED_DOWN := "What was owed from the old signs is on a pallet by the road now."
 const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
@@ -28,6 +29,7 @@ static func convert(state: Dictionary) -> Array:
 	var goods := {}
 	var signs := _ids_of(state, SIGN)
 	var old_sells := _sign_lists(state, signs)
+	var has_extras := false
 	var kept: int = 0 if signs.is_empty() else signs[0]
 	var x: float = Plot.SIZE.x * ROAD_MIDDLE
 	if kept != 0:
@@ -35,11 +37,9 @@ static func convert(state: Dictionary) -> Array:
 		for extra in signs.slice(1):
 			_add(goods, Things.BUILDS[SIGN].cost)
 			Homestead.apply(state, {"do": "build", "id": extra, "build": null})
-		if signs.size() > 1:
-			lines.append(ONE_SIGN_NOW)
+		has_extras = signs.size() > 1
 	else:
 		_add(goods, Things.BUILDS[SIGN].cost)
-		lines.append(NEED_A_SIGN)
 	# Each zone that sold from a sign.
 	var zones := {}
 	# {zone: where its first sign was}
@@ -85,8 +85,9 @@ static func convert(state: Dictionary) -> Array:
 	_put_on_a_pallet(state, goods, x, applied(state))
 	var is_owed: bool = state.has("owed_goods")
 	# What the lines say about a pallet has to be true.
-	if is_owed and ONE_SIGN_NOW in lines:
-		lines[lines.find(ONE_SIGN_NOW)] = ONE_SIGN_OWED
+	var first := NEED_A_SIGN if kept == 0 else (ONE_SIGN_OWED if is_owed else ONE_SIGN_NOW) if has_extras else ""
+	if first != "":
+		lines.push_front(first)
 	for name in no_room:
 		lines.append((NO_ROOM_FOR_A_BOX_OWED if is_owed else NO_ROOM_FOR_A_BOX) % name)
 	if is_owed:
@@ -225,6 +226,11 @@ static func put_owed(state: Dictionary, put: Callable) -> bool:
 		return false
 	Zones.builds_changed()
 	return true
+
+
+# What to say after put_owed went down: all of it, or some.
+static func down_line(state: Dictionary) -> String:
+	return SOME_DOWN if state.has("owed_goods") else OWED_DOWN
 
 
 # Puts a build straight into the state, as a load does.

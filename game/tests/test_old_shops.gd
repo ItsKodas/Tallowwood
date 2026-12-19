@@ -257,3 +257,19 @@ func test_an_unfinished_board_sets_no_menu(t):
 	reopen_old()
 	t.eq(land.state.builds[counter].till.items, [], "")
 	t.eq(land.state.builds[counter].till.is_open, false, "")
+
+
+func test_a_partly_placed_debt_says_so(t):
+	start()
+	clear_land()
+	land.state.owed_goods = {"wood": 1000}
+	# Room for one pallet, and then the land fills up.
+	var put := func(id: int, build: Dictionary) -> void:
+		Homestead.apply(land.state, {"do": "build", "id": id, "build": build})
+		for cell in Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+			land.state.wild[cell] = "boulder"
+	t.ok(OldShops.put_owed(land.state, put), "some went down")
+	t.ok(land.state.has("owed_goods"), "some is still owed")
+	t.eq(OldShops.down_line(land.state), OldShops.SOME_DOWN, "")
+	land.state.erase("owed_goods")
+	t.eq(OldShops.down_line(land.state), OldShops.OWED_DOWN, "")
