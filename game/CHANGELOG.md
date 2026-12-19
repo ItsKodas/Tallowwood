@@ -20,6 +20,9 @@ version, and the title screen says which one you've got.
 - Build mode has a Follow me switch beside Top-down: while it's on, the camera stays on you as you walk. Panning away
   switches it off, and it remembers how you left it.
 
+- Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
+  you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
+
 ## 0.6.0 (19 December 2026)
 
 - The Esc menu is short now: Keep playing, Settings, Invite friends, and Save and leave. Settings opens in the middle

@@ -506,9 +506,9 @@ func _reset_group(group: String) -> void:
 	var ids := Keys.ACTIONS.filter(func(action): return action["group"] == group).map(func(action): return action["id"])
 	var before := Keys.clashes()
 	Keys.reset(ids)
-	# Build mode's Reset turns Swap with walking off too.
-	if group == "Build mode" and Keys.build_swap:
-		Keys.set_build_swap(false)
+	# Build mode's Reset puts Swap with walking back as well.
+	if group == "Build mode" and Keys.build_swap != Keys.SWAP_DEFAULT:
+		Keys.set_build_swap(Keys.SWAP_DEFAULT)
 	_refresh()
 	_say_clash(before, ids)
 
@@ -524,8 +524,8 @@ func _press_reset_all() -> void:
 	reset_all.parts = [{"words": "Reset all"}]
 	var before := Keys.clashes()
 	Keys.reset_all()
-	if Keys.build_swap:
-		Keys.set_build_swap(false)
+	if Keys.build_swap != Keys.SWAP_DEFAULT:
+		Keys.set_build_swap(Keys.SWAP_DEFAULT)
 	_refresh()
 	if not _say_clash(before, Keys.ACTIONS.map(func(action): return action["id"])):
 		_say("")
