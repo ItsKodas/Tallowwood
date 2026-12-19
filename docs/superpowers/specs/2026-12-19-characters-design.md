@@ -222,7 +222,7 @@ the middle of a write. Then "missing" is `not FileAccess.file_exists()`, never `
 file also reads as `{}`.
 
 - **Damaged:** kept aside as `characters_unopened` (a second damaged one as `characters_unopened_2`, and so on, never
-  written over), and `characters.old` is read instead. If that's
+  written over), and `characters.old` is read instead and written straight back as `characters`. If that's
   damaged too, it's as if the file were missing, and the Characters screen says once "Some characters couldn't be
   read."
 - **Missing** (the first time this version runs, or both damaged): see below.

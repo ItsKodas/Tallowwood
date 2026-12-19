@@ -95,6 +95,11 @@ The input classes most likely to bite, with the task whose tests pin them:
     character is `{"id", "token", "name", "look"}` as stored. `find_saves` is `Session.saves`-like (returns saves with
     `tokens` and `state`), only called when migrating from a save (spec, "This PC's token goes to the first character",
     step 2). Unknown fields in the file are kept in what's returned and written back.
+    - A rebuild (no file) is only **written** when `find_saves` was given; without it, `read` returns the rebuild
+      without writing. `Around` calls `Characters.read(Session.folder, Session.saves)` before it makes any screen,
+      so the full rebuild always happens first.
+    - When `characters` is damaged and `characters.old` is read instead, `.old` is written straight back as
+      `characters`, so the next launch doesn't think the file is missing.
   - `static func playing(data: Dictionary) -> Dictionary`: the character played as, or `{}`.
   - `static func look_of(character: Dictionary) -> Dictionary`: `Looks.clean(look)` with `name` set: the whole look to
     send.
@@ -106,8 +111,8 @@ The input classes most likely to bite, with the task whose tests pin them:
   - `static func change(folder: String, id: String, name: String, look: Dictionary) -> Error`
   - `static func remove(folder: String, id: String) -> Error`: its token goes into `retired`; if it was played as,
     the first left is.
-  - `static func play_as(folder: String, id: String) -> Error`: for a newer file, kept in memory only (a static var)
-    and `OK`.
+  - `static func play_as(folder: String, id: String) -> Error`: for a newer file, kept in memory only (a static
+    dictionary keyed by folder) and `OK`.
 - Every write goes through one private `_write(folder, data)` that copies the current file to `characters.old`
   first, and refuses (returns `ERR_UNAUTHORIZED`) when `is_newer`.
 
@@ -127,8 +132,11 @@ The input classes most likely to bite, with the task whose tests pin them:
   - `test_deleting`: delete the one played as → the first left is played as, and its token is in `retired`; delete the
     last → `characters == []`; a new `add` then doesn't get the retired PC token.
   - `test_damaged_file_is_kept_aside`: write garbage to `characters` and a good `characters.old` → read gives
-    `.old`'s characters, `characters_unopened` holds the garbage; a second garbage file goes to
-    `characters_unopened_2`.
+    `.old`'s characters, `characters_unopened` holds the garbage, `lost` is false; read again → the same characters,
+    with no rebuild from the cfg; a second garbage file goes to `characters_unopened_2`. Both `characters` and
+    `.old` garbage → `lost` is true.
+  - `test_reading_without_saves_doesnt_write`: no file, cfg without a name, `read(folder)` with no `find_saves` → no
+    `characters` file is written.
   - `test_crash_mid_write_loses_nothing`: only `characters.new` exists (whole) → its characters come back, no
     migration.
   - `test_unknown_choices_are_kept`: a character whose stored look has `hair = "mohawk"` → still there, the stored
@@ -208,16 +216,16 @@ The input classes most likely to bite, with the task whose tests pin them:
 - Test: `game/tests/test_title.gd`
 
 **Interfaces:**
-- Produces: `TitleScreen.chosen` also emits `Opening.CHARACTERS` (`const CHARACTERS := "characters"` in `Opening`).
-  Tooltip "Make and change your characters".
+- Produces: `TitleScreen.characters_pressed` (a signal of its own, not `chosen`, which goes to `Around.open_way`).
+  Tooltip "Make and change your characters". Task 7 connects it; until then `Around` leaves it unconnected.
 
 - [ ] **Step 1: Write the failing tests** in `test_title.gd`:
   - `test_every_sign_can_be_written`: add "CHARACTERS", in both `SignButton.BIG` and `SignButton.SMALL` letters.
   - `test_the_signs_fit_every_window`: build a `TitleView` and a `TitleScreen` at 740×620, 1280×720, 1920×1080 and
     3840×2160 (each at every UI size the creator test uses), with a newer-version button shown, and check that no two of
-    the four signs, Exit, the newer-version button and the music button's corner (the top right `MusicButton.MARGIN`
-    box of its button size) overlap, and that every sign is inside the window.
-  - `test_characters_sign_says_where_it_goes`: pressing it emits `chosen` with `Opening.CHARACTERS`.
+    the four signs, Exit, the newer-version button, the music button and its open drop-down (`MusicButton` at top
+    right, opened), the credit and the version (when shown) overlap, and that every sign is inside the window.
+  - `test_characters_sign_says_where_it_goes`: pressing it emits `characters_pressed`, and not `chosen`.
 - [ ] **Step 2: Run** `test_title.gd` and see them fail.
 - [ ] **Step 3: Implement** the layout from the spec's "The title screen": New, Load and Co-op about 75 wide with big
   letters; CHARACTERS with the small letters on a big-height board about 96 wide; the row centred with about 5 between;
@@ -278,6 +286,8 @@ The input classes most likely to bite, with the task whose tests pin them:
     emits `made`, Cancel emits `cancelled`.
   - `test_newer_file_only_plays`: a `format: 2` file shows the "These characters were made by a newer version." line
     and no New, Change or Delete.
+  - `test_lost_characters_are_said_once`: with `lost` true from `Characters.read`, the screen shows "Some characters
+    couldn't be read." the first time it's made, and not the second (a static flag per folder).
 - [ ] **Step 2: Run** the import, then the test, and see it fail.
 - [ ] **Step 3: Implement** to the spec's "The Characters screen" and "Making or changing a character".
 - [ ] **Step 4: Run** `test_characters_screen.gd` and `test_creator.gd`: all pass.
@@ -287,7 +297,7 @@ The input classes most likely to bite, with the task whose tests pin them:
 
 **Files:**
 - Modify: `game/view/around/opening.gd`, `game/view/around/around.gd`, `game/view/around/save_button.gd`,
-  `game/view/main.gd` (`show_stage` is also up for `"characters"`)
+  (in `_swap`, `_main.show_stage(...)` is also true for `"characters"`)
 - Test: `game/tests/test_opening.gd` (new), `game/tests/test_steam_join.gd`, `game/tests/test_discord_join.gd`
 
 **Interfaces:**
@@ -299,10 +309,18 @@ The input classes most likely to bite, with the task whose tests pin them:
     the way in. `signal change_pressed`. `look()` returns `Characters.look_of(character)`.
   - `Opening.look_in(save)` uses the character's token; `SaveButton` gets the about line starting "New here" for a
     save the character isn't in, "New here. Sam's in this one." when another of `mine` is.
-  - `Around`: `showing` can be `"characters"`. `_typed := {"address": "", "port": ""}` keeps raw text across Change.
-    `_back_from_characters` is `"title"` or the way to go back to. Every `_host`, `join`, `join_by_steam` passes
-    `Characters.look_of(playing)` and its token. `_host(save)` never sends `look_in(save)`. Whenever a screen is made,
-    `Session.my_token` is set from the character played as.
+  - `Around`: `showing` can be `"characters"`. `TitleScreen.characters_pressed` opens it with its own handler;
+    `_way` is never `"characters"`. `_back_from_characters` is `"title"` or the way to go back to.
+  - `_typed := {"address": "", "port": ""}` holds the raw text only while on the Characters screen after Change: it's
+    filled when Change is pressed, passed back in through `last_time` when the Opening is made again, then cleared.
+    `open()` and `_back_to_title` clear it, so the title still drops a half-typed address as `_keep_typed` does.
+  - `_asked_token` sits beside `_asked_look` and is passed on every `host`, `join`, `join_steam`, including "Try
+    again" and after a lost host. Every one passes `Characters.look_of(playing)` and its token. `_host(save)` never
+    sends `look_in(save)`.
+  - `Characters.read(Session.folder, Session.saves)` runs before any screen is made, and `Session.my_token` is set
+    from the character played as.
+  - Tests that build a whole `Main` set `Session.folder` to a folder of their own and put it back after, including
+    the updated `test_steam_join.gd` and `test_discord_join.gd`, so no characters file lands in the shared folder.
 
 - [ ] **Step 1: Write the failing tests** in `test_opening.gd` (whole `Main`, as `test_steam_join.gd` builds it, with
   `Session.folder` set to a test folder and put back):
@@ -313,10 +331,14 @@ The input classes most likely to bite, with the task whose tests pin them:
   - `test_deleting_the_last_goes_to_the_title`: from Co-op, Change, delete the only character, Back → the title.
   - `test_load_shows_who_youd_be`: a save holding character A, played as B → the button's line starts "New here" and
     says "A's in this one"; played as A → no "New here", and pointing at it wears A's body with the save's hat.
-  - `test_hosting_sends_the_character`: Start on New → `Session.state.people[Session.me].look` has the character's
-    body and first outfit, and `Session.tokens()[Session.me]` is the character's token.
+  - `test_hosting_sends_the_character`: Start on New, then call `around._start(look, {})` yourself (loading never
+    finishes in tests; see `_loaded()` in `test_steam_join.gd`) → `Session.state.people[Session.me].look` has the
+    character's body and first outfit, and `Session.tokens()[Session.me]` is the character's token.
   - `test_solo_save_with_two_of_mine_stays_closed`: a save holding A and B (both this PC's), loaded as A → hosted
-    closed, and after `Around._on_joined` no NOT_OPEN news and `_is_stuck` false.
+    closed, and after `Around._on_joined` no NOT_OPEN news and `_is_stuck` false. The same with B deleted (its token
+    in `retired`).
+  - `test_back_to_the_title_forgets_half_typing`: type "12.3", Back to the title, Co-op again → the box has what was
+    there before, not "12.3".
   - Update `test_steam_join.gd` and `test_discord_join.gd`: they set a character in the test folder instead of typing
     into `Opening._name`; `test_steam_join_needs_a_name_first` becomes the Task 8 test.
 - [ ] **Step 2: Run** them and see them fail.
@@ -339,7 +361,8 @@ The input classes most likely to bite, with the task whose tests pin them:
 - [ ] **Step 1: Write the failing tests:**
   - `test_steam_join_with_no_character` (in `test_steam_join.gd`): empty folder, `on_steam_join` from the title →
     Characters screen in maker mode with a Join button and the NAME_FIRST notice; Done → loading "Finding your
-    friends" by Steam with the made character's token.
+    friends" by Steam, and `around._asked_token` is the made character's token (with no Steam in tests, `join_steam`
+    itself returns early, so check `Around`).
   - `test_discord_join_with_no_character` (in `test_discord_join.gd`): the same by Discord, with the code kept.
   - `test_join_waits_on_the_characters_screen`: a Discord Join while in the list waits; Play as → it joins.
   - `test_cancel_drops_the_waiting_join`: maker mode for a join, Cancel → the title, and `_waiting_join == {}`.
@@ -373,6 +396,9 @@ The input classes most likely to bite, with the task whose tests pin them:
   - `Session._let_in`: when someone's back and the brought name isn't their name here, `wanted =
     Looks.unused_name(brought, other people + staff + applicant)`; if `wanted` differs, rename before `arrive()`.
   - News "%s is %s now." on every PC but the renamed player's.
+  - `Opening.look_in(save)` and the save button show the name the character will have there: the character's own
+    name, unless it's taken by someone else in that save (then `Looks.unused_name` of it, as the host would).
+    Test `test_load_shows_the_name_youll_have` in `test_opening.gd`.
 
 - [ ] **Step 1: Write the failing tests** in `test_rename.gd`:
   - `test_every_field_moves`: a `state` built by hand with "Zed" in every field the spec's list names (people, look
@@ -386,12 +412,15 @@ The input classes most likely to bite, with the task whose tests pin them:
     `prepping` entry and `served_by` stay.
   - `test_whole_game_sweep` (with `hosting`/`joining` from a shared helper, or built in `test_session.gd`): three
     players plan, mark, hang lights, order, craft at a bench and by hand, hire, take a contact, carry, prep, sleep in
-    a bed and sit; save; one leaves and comes back with a new name "Quill" → no "Zed" anywhere in the saved state,
+    a bed and sit, every one of these done through the real code (`world.request(...)`, `Session.ask`, or the
+    Homestead and helper functions the game calls), never by writing names into `state` by hand, since the point is to
+    find fields the list doesn't know; save; one leaves and comes back with a new name "Quill" → no "Zed" anywhere in the saved state,
     `today`, `tokens`, `places`, the host's `_spots`, `_swung`, `_came_late`, Crowd and Traffic; the save still passes
     `_is_usable`; the renamed player's crafting is still in `work` after hosting the save again.
   - In `test_session.gd`: `test_a_new_name_renames_everywhere` (replaces Task 3's keep-the-old-one test);
     `test_sam_2_stays_while_sam_is_taken`; `test_two_arrivals_in_one_step` (Sam renamed Samuel, then a friend arriving
-    as "Sam" in the same step → every PC's `state.people` equal to the host's); `test_reconnect_and_rename_leaves_no_ghost`;
+    as "Sam" in the same step: call the host's `_hear_knock` for both before one host `step()`, or deliver both knocks
+    before it steps → every PC's `state.people` equal to the host's); `test_reconnect_and_rename_leaves_no_ghost`;
     `test_a_late_joiner_gets_the_renamed_state`.
 - [ ] **Step 2: Run** them and see them fail.
 - [ ] **Step 3: Implement.** Re-check the spec's list against the code at the time of building (search for `"by"`,
