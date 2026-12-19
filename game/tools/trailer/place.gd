@@ -214,8 +214,6 @@ static func grow(stage, step: String, ago := 0) -> Array:
 			for what in PICNIC:
 				for cell in PICNIC[what]:
 					ids.append(stage.put(what, cell))
-			# Travellers can stop for a rest, now there's somewhere to sit.
-			Session.world.set_build(find("sign"), {"rests": true})
 		"lights":
 			var posts := []
 			for cell in POSTS:

@@ -58,6 +58,7 @@ const CLEAR_IT := "Clear the land there first."
 const SOMEONE_THERE := "Someone's standing there."
 const NOT_ENOUGH := "You don't have enough to build that."
 const BY_THE_ROAD := "A sign goes right beside the highway."
+const ONE_SIGN := "There's already a road sign."
 const NOT_EMPTY := "Empty it first."
 const FINISH_IT := "Finish building it first."
 const DUG := "That's dug for planting. Put it somewhere else."
@@ -175,6 +176,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for build in state.builds.values():
 		if build.get("what") == "wireless":
 			build.merge(RadioDial.fields(build), true)
+		# The REST AREA board went: the sign shows it by itself.
+		if build.get("what") == "sign":
+			build.erase("rests")
 	Tops.drop_bad(state)
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
@@ -788,8 +792,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching_near":
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
-		"rest_board":
-			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
@@ -1154,6 +1156,8 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if Tops.rides(build):
 		return why_not_on(in_state, build, moving)
 	var what: String = build.what
+	if what == "sign" and _is_another_sign(in_state, build, moving):
+		return ONE_SIGN
 	var is_anywhere := build.has("at")
 	if is_anywhere and not Plot.box_of(build).corners().all(func(corner): return Plot.is_land(Vector2i(corner.floor()))):
 		return NOT_CLEAR
@@ -1218,6 +1222,17 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	if Things.is_solid_build(what) and spots.any(func(spot): return Plot.box_of(build).far_from(spot) < Walking.ELBOW):
 		return SOMEONE_THERE
 	return ""
+
+
+# One road sign per plot: another one built, half-built or planned, other than the one being moved, or the plan this is.
+static func _is_another_sign(in_state: Dictionary, build: Dictionary, moving: int) -> bool:
+	for id: int in in_state.builds:
+		if id != moving and in_state.builds[id].what == "sign":
+			return true
+	for plan: Dictionary in in_state.wanted.values():
+		if plan.what == "sign" and not same_place(plan, build):
+			return true
+	return false
 
 
 # The same, using what's on each tile as kept on this PC: for what's asked every frame while placing.
@@ -2030,17 +2045,6 @@ func _why_not_near_storage(name: String, id: int) -> String:
 # What "Put everything in" and the overnight tidy-up leave with someone: what they're working with, and backpacks.
 static func stays_on_you(item: String) -> bool:
 	return Things.is_a_tool(item) or item in Things.PACKS
-
-
-# The REST AREA board under a sign.
-func _rest_board(name: String, id: int, is_up: bool) -> String:
-	if not state.builds.has(id) or state.builds[id].what != "sign" or state.builds[id].left > 0:
-		return GONE
-	var off := why_not_reach(name, state.builds[id])
-	if off != "":
-		return off
-	set_build(id, {"rests": is_up})
-	return ""
 
 
 # What a till sells. Anyone, from anywhere.

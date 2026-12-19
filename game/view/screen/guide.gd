@@ -44,7 +44,7 @@ static func next(state: Dictionary) -> Array:
 	if signs.is_empty():
 		return [{"icon": "sign"}] + _build("a sign beside the highway")
 	if not builds.any(func(build): return Tills.is_till(state, build) and build.get("left", 0) <= 0):
-		return [{"icon": "sign"}] + _build("an honesty box near your storage")
+		return [{"icon": Tills.BOX}] + _build("an honesty box near your storage")
 	if Homestead.on_offer(state).is_empty():
 		if _is_kept_back(state):
 			return [{"icon": "crate"}, {"words": "Store more than you're keeping, or keep less"}]

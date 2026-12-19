@@ -1,0 +1,106 @@
+extends "res://tests/kitchen_land.gd"
+
+# One road sign per plot, which everyone reads: hungry drivers decide there, the switch on it opens and closes the place,
+# and REST AREA shows under it whenever there's a free seat somewhere nice.
+
+
+func test_one_road_sign_per_plot(t):
+	start()
+	clear_land()
+	var first := build(SAM, "sign", Vector2i(20, 1))
+	give(SAM, Things.BUILDS.sign.cost)
+	land._spots[SAM] = Vector2(41.0, 2.5)
+	land._time += 1.0
+	t.eq(land.request(SAM, "place", {"what": "sign", "cell": Vector2i(40, 1), "turn": 0}), Homestead.ONE_SIGN, "")
+	var moved: Dictionary = land.state.builds[first].merged({"cell": Vector2i(40, 1)})
+	t.eq(Homestead.why_not_there(land.state, moved, [], first), "", "moving the one you have is fine")
+
+func test_a_planned_sign_counts(t):
+	start()
+	clear_land()
+	land.state.wanted[land.state.next_id] = {"what": "sign", "cell": Vector2i(20, 1), "turn": 0, "by": SAM}
+	t.eq(Homestead.why_not_there(land.state, {"what": "sign", "cell": Vector2i(40, 1), "turn": 0}, []), Homestead.ONE_SIGN, "")
+
+func test_a_planned_sign_can_be_built(t):
+	start()
+	clear_land()
+	var plan: int = land.state.next_id
+	t.eq(land.request(SAM, "want", {"what": "sign", "cell": Vector2i(20, 1), "turn": 0}), "", "")
+	t.eq(land.request(SAM, "want", {"what": "sign", "cell": Vector2i(40, 1), "turn": 0}), Homestead.ONE_SIGN, "one plan is enough")
+	give(SAM, Things.BUILDS.sign.cost)
+	land._spots[SAM] = Vector2(21.0, 2.5)
+	land._time += 1.0
+	t.eq(land.request(SAM, "start", {"id": plan}), "", "its own plan is no second sign")
+	t.eq(land.state.builds.values().filter(func(b): return b.what == "sign").size(), 1, "")
+
+func test_one_sign_can_never_wait(t):
+	t.ok(not Homestead.ONE_SIGN in Carpentry.CAN_WAIT, "")
+
+func test_no_hungry_driver_stops_without_a_sign(t):
+	kitchen()
+	land.change({"do": "build", "id": sign, "build": null})
+	land.traffic.add_hungry(["garden_salad"])
+	drive(60.0)
+	t.eq(land.today.stopped, 0, "")
+
+func test_hungry_drivers_decide_at_the_sign(t):
+	kitchen()
+	var car := land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
+	t.eq(car.get("ordered", ""), "garden_salad", "chosen when they decided")
+	t.eq(land.state.builds[counter].ticket.dish, "garden_salad", "")
+
+func test_nobody_new_stops_while_closed(t):
+	kitchen()
+	land.request(SAM, "open_up", {"is_closed": true})
+	land.traffic.add_hungry(["garden_salad"])  # add_hungry skips _send_hungry: _think_about_eating must say no too
+	drive(60.0)
+	t.eq([land.today.stopped, land.traffic.shoppers.size()], [0, 0], "hungry drivers obey the switch now")
+
+func test_resting_drivers_still_stop_while_closed(t):
+	kitchen()
+	land.traffic.lively = false
+	land.state.hour = 21.0
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "bench", "cell": Vector2i(22, 3), "turn": 0, "left": 0, "by": SAM}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "campfire", "cell": Vector2i(22, 5), "turn": 0, "left": 0, "by": SAM}})
+	land.request(SAM, "open_up", {"is_closed": true})
+	var car := land.traffic.add(true, "car")
+	car.rests = true
+	drive_until(func(): return land.traffic.shoppers.any(func(s): return s.doing == "sitting"))
+	t.eq(land.today.stopped, 1, "")
+
+func test_rest_area_shows_whenever_theres_a_free_good_seat(t):
+	kitchen()
+	land.state.hour = 21.0
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "bench", "cell": Vector2i(22, 3), "turn": 0, "left": 0, "by": SAM}})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "campfire", "cell": Vector2i(22, 5), "turn": 0, "left": 0, "by": SAM}})
+	drive(1.5)
+	t.eq(land.state.rest_open, true, "no board, no switch")
+	land.change({"do": "build", "id": sign, "build": null})
+	drive(1.5)
+	t.eq(land.state.rest_open, false, "no sign, no rest area")
+
+func test_someone_queueing_is_served_after_closing(t):
+	kitchen()
+	land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return land.traffic.shoppers.any(func(s): return s.doing == "queued"))
+	land.request(SAM, "open_up", {"is_closed": true})
+	drive(20.0)
+	t.ok(land.state.builds[counter].get("ticket") != null, "still taken")
+	t.eq(land.today.get("gave_up", 0), 0, "")
+
+func test_a_list_change_after_deciding_still_gets_their_dish(t):
+	kitchen()
+	var car := land.traffic.add_hungry(["garden_salad"])
+	drive_until(func(): return car.get("ordered", "") != "")
+	land.request(SAM, "till_sells", {"id": counter, "what": "garden_salad", "is_on": false})
+	drive_until(func(): return land.state.builds[counter].get("ticket") != null)
+	t.eq(land.state.builds[counter].ticket.dish, "garden_salad", "")
+
+func test_an_old_rest_board_is_forgotten(t):
+	start()
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "sign", "cell": Vector2i(20, 1), "turn": 0, "left": 0, "by": SAM, "rests": true}})
+	var loaded := Homestead.new(land.state.duplicate(true), land.today.duplicate(true))
+	t.ok(not loaded.state.builds[id].has("rests"), "")
+	t.eq(land.request(SAM, "rest_board", {"id": id, "is_up": true}), Homestead.NONSENSE, "no board to put up")

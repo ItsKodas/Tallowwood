@@ -712,6 +712,7 @@ func test_a_hungry_driver_turned_away_while_a_car_moves(t):
 	strip_full()
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
+	put("sign", Vector2i(28, 0))
 	put("counter", Vector2i(31, 2), 0, {"till": Tills.only(["garden_salad"])})
 	var first := land.traffic.add_hungry(["garden_salad"])
 	t.ok(until(first, Traffic.TURNING_IN), "the first turns in, doing %d" % first.doing)
@@ -728,8 +729,7 @@ func rest_far_from_the_car_park(room: int) -> Dictionary:
 	roomy()
 	land.state.hour = 21.0
 	land.stand(SAM, Vector2(71.0, 1.5))
-	var sign := build(SAM, "sign", Vector2i(70, 0))
-	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
+	build(SAM, "sign", Vector2i(70, 0))
 	put("bench", Vector2i(72, 3))
 	put("campfire", Vector2i(72, 5))
 	land.traffic.step(1.1)
@@ -810,8 +810,7 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	roomy()
 	land.state.hour = 21.0
 	land.stand(SAM, Vector2(29.0, 1.5))
-	var sign := build(SAM, "sign", Vector2i(28, 0))
-	t.eq(land.request(SAM, "rest_board", {"id": sign, "is_up": true}), "", "the board's up")
+	t.ok(build(SAM, "sign", Vector2i(28, 0)) != 0, "the sign's up")
 	put("bench", Vector2i(30, 3))
 	put("campfire", Vector2i(30, 5))
 	land.traffic.step(1.1)

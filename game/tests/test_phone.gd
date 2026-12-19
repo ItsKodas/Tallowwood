@@ -10,13 +10,11 @@ func drive_all(seconds: float) -> void:
 		land.staff.step(0.05)
 
 
-# A kitchen with a REST AREA sign and a bench, and someone sitting on it. Sam and Jo are both beside them.
+# A kitchen (with its road sign) and a bench, and someone sitting on it. Sam and Jo are both beside them.
 func sat_visitor() -> Dictionary:
 	kitchen([SAM, JO])
 	land.state.hour = 21.0
 	land._spots[SAM] = Plot.START_SPOTS[0] + PLAYS_AT
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
 	build(SAM, "bench", Vector2i(22, 6))
 	build(SAM, "campfire", Vector2i(22, 8))
 	land.traffic.add(true, "car").rests = true

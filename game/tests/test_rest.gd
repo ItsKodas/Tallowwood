@@ -6,14 +6,13 @@ func drive(seconds: float) -> void:
 		land.traffic.step(0.05)
 
 
-# A sign with the REST AREA board up, a bench, and a fire in front of it, late at night. Gives the bench's id.
+# A road sign, a bench, and a fire in front of it, late at night. Gives the bench's id.
 func rest_stop(with_fire := true) -> int:
 	start([SAM, JO])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
 	land.state.hour = 21.0
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	t_ok = land.request(SAM, "rest_board", {"id": sign, "is_up": true}) == ""
+	t_ok = build(SAM, "sign", Vector2i(20, 1)) != 0
 	var bench := build(SAM, "bench", Vector2i(22, 6))
 	if with_fire:
 		build(SAM, "campfire", Vector2i(22, 8))
@@ -55,7 +54,7 @@ func test_what_makes_a_good_spot(t):
 
 func test_someone_stops_for_a_rest_and_sits_by_the_fire(t):
 	var bench := rest_stop()
-	t.ok(t_ok, "the board's up")
+	t.ok(t_ok, "the sign's up")
 	land.traffic.step(1.1)
 	t.eq(land.state.rest_open, true, "it's a promise while there's a good free seat")
 	resting()

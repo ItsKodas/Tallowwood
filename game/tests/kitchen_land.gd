@@ -27,7 +27,9 @@ func put(what: String, cell: Vector2i, extra := {}) -> int:
 	return id
 
 
-# A prep table with a fridge beside it, a counter in front that sells a garden salad (and a menu board by it), and a crate of produce.
+# A road sign, a prep table with a fridge beside it, a counter in front that sells a garden salad (and a menu board by it),
+# and a crate of produce. Every walker at one speed.
+var sign := 0
 var table := 0
 var fridge := 0
 var counter := 0
@@ -39,11 +41,13 @@ func kitchen(names := [SAM]) -> void:
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
 	land.traffic._until_hungry = 1e9
+	land.traffic.lively = false
 	land.state.hour = 12.0
 	table = put("prep_table", Vector2i(20, 9))
 	fridge = put("fridge", Vector2i(20, 10))
 	counter = put("counter", Vector2i(23, 8), {"till": only(["garden_salad"])})
 	board = put("menu_board", Vector2i(25, 7), {"menu": ["garden_salad"], "is_open": true})
+	sign = put("sign", Vector2i(20, 1))
 	give(SAM, {"lettuces": 4, "tomatoes": 4, "radishes": 4})
 	land._spots[SAM] = Vector2(21.0, 8.6)
 

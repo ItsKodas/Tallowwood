@@ -286,19 +286,29 @@ func _index(id: int, build: Dictionary, is_in: bool) -> void:
 # The lines the road sign shows, top first: the place's name, or with none OPEN or CLOSED; under a name, CLOSED while
 # we're closed; then REST AREA while there's a free seat somewhere nice, open or closed.
 static func sign_says(state: Dictionary) -> Array:
+	return sign_rows(state).map(func(row: Dictionary) -> String: return row.text)
+
+
+# The same, as {text, kind}, kind "name", "open", "closed" or "rest", so a place named OPEN is still drawn as a name.
+static func sign_rows(state: Dictionary) -> Array:
 	var name: String = state.get("place_name", "")
 	var is_closed: bool = state.get("is_closed", false)
-	var out := [name if name != "" else "CLOSED" if is_closed else "OPEN"]
-	if name != "" and is_closed:
-		out.append("CLOSED")
+	var closed := {"text": "CLOSED", "kind": "closed"}
+	var out := []
+	if name != "":
+		out.append({"text": name, "kind": "name"})
+		if is_closed:
+			out.append(closed)
+	else:
+		out.append(closed if is_closed else {"text": "OPEN", "kind": "open"})
 	if state.get("rest_open", false):
-		out.append("REST AREA")
+		out.append({"text": "REST AREA", "kind": "rest"})
 	return out
 
 
 # What each sign says.
 func show_signs(state: Dictionary) -> void:
-	var lines := sign_says(state)
+	var lines := sign_rows(state)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.build.what != "sign":
@@ -555,10 +565,10 @@ func _paint_sign(one: Dictionary) -> void:
 	if is_unfinished:
 		return
 	for i in lines.size():
-		var line: String = lines[i]
+		var row: Dictionary = lines[i]
 		var face := MeshInstance3D.new()
 		face.mesh = QuadMesh.new()
-		if line == "REST AREA":
+		if row.kind == "rest":
 			face.mesh.size = Vector2(1.38, 0.3)
 			face.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
 			face.position = Vector3(0.0, 0.34, -0.1)
@@ -567,9 +577,8 @@ func _paint_sign(one: Dictionary) -> void:
 			face.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED))
 			face.position = Vector3(0.0, 0.76, -0.1)
 		else:
-			var plate: Dictionary = OPEN if line == "OPEN" else CLOSED if line == "CLOSED" else {}
-			var picture: StandardMaterial3D = Blocks.keep("sign %s" % line, _plate_paint.bind(plate)) if not plate.is_empty() \
-				else Blocks.keep("sign name %s" % line, _name_paint.bind(line))
+			var picture: StandardMaterial3D = _name_picture(row.text) if row.kind == "name" \
+				else Blocks.keep("sign %s" % row.kind, _plate_paint.bind(OPEN if row.kind == "open" else CLOSED))
 			var wide := Vector2(picture.albedo_texture.get_size())
 			var dot := minf(SIGN_LINE / wide.y, SIGN_WIDE / wide.x)
 			face.mesh.size = wide * dot
@@ -579,6 +588,16 @@ func _paint_sign(one: Dictionary) -> void:
 		face.rotation.y = PI
 		one.node.add_child(face)
 		one.faces.append(face)
+
+
+# The place's name as painted, kept only while it's the name: {words: material}.
+static var _names := {}
+
+
+static func _name_picture(words: String) -> StandardMaterial3D:
+	if not _names.has(words):
+		_names = {words: _name_paint(words)}
+	return _names[words]
 
 
 # The place's name in the game's letters, painted on the board.
