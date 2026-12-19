@@ -383,7 +383,8 @@ func lie(high: float, is_quiet := false, how := "ground") -> void:
 		_lying = 1.0
 	if high < 0.0 and _lies >= 0.0 and not is_quiet:
 		manner.then("stretch")
-	if high >= 0.0 or _lying == 0.0:
+	# Knocked flat, they stay that way until they're up again, even falling asleep there.
+	if high >= 0.0 and not (_lie_how == "fall" and _lying > 0.0) or _lying == 0.0:
 		_lie_how = how
 	if high >= 0.0:
 		_lie_on = high

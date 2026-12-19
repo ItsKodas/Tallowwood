@@ -117,7 +117,25 @@ func test_walled_all_round(t):
 		var feet := Vector2i(feet_of(build).round())
 		for side in [across(build), across(build, false), feet, -feet]:
 			wall(build, side)
-		t.ok(way(build).side.is_equal_approx(Vector2(across(build))), "%s: the nearer long side anyway" % label))
+		var got := way(build)
+		t.ok(got.get("is_straight", false), "%s: no side free, so straight in" % label)
+		t.eq(got.stand, mine(build), "%s: from where I am" % label))
+
+
+# In an alcove, walled along both long sides with a crate at the foot, coming from the head end: straight to the nearest
+# edge there's no wall in front of, from where they are, never round to a walled side.
+func test_alcove(t):
+	each(t, func(t, build, label):
+		var feet := feet_of(build)
+		wall(build, across(build))
+		wall(build, across(build, false))
+		put("crate", 0, Vector2i((Plot.middle_of(build) + feet * 1.5).floor()))
+		var from := Plot.middle_of(build) - feet * 1.6
+		var blocked := Plot.blocked(land.state)
+		var got := ToBed.way_in(build, from, blocked)
+		t.ok(got.get("is_straight", false), "%s: straight in" % label)
+		t.eq(got.stand, from, "%s: from where I am" % label)
+		t.ok(Edges.is_clear(from, got.edge, blocked.edges), "%s: no wall between me and where I sit" % label))
 
 
 # Wherever it chooses, there's room to stand and no wall between there and the bed.
@@ -133,3 +151,25 @@ func test_stand_is_free_and_clear(t):
 			var got := way(build)
 			t.ok(Walking.is_free(got.stand, blocked), "%s, walls %s: room to stand at %s" % [label, walls, got.stand])
 			t.ok(Edges.is_clear(got.stand, Plot.middle_of(build), blocked.edges), "%s, walls %s: no wall in the way" % [label, walls]))
+
+
+# Swags side by side: a swag isn't solid, but nobody stands on the next one to get into theirs.
+func test_not_from_the_next_swag(t):
+	for turn in 4:
+		begin()
+		var mine_one := put("swag", turn)
+		var next: Vector2i = Plot.cells(Plot.area(mine_one))[0] + across(mine_one)
+		put("swag", turn, next)
+		var got := ToBed.way_in(mine_one, mine(mine_one), Plot.blocked(land.state), ToBed.beds_of(land.state))
+		t.ok(got.side.is_equal_approx(-Vector2(across(mine_one))), "turned %d: the side away from the other swag, got %s" % [turn, got.side])
+
+
+# Coming at it end on, a little either side of the middle line as each PC draws them: the same side every time.
+func test_end_on_is_always_the_same_side(t):
+	each(t, func(t, build, label):
+		var feet := feet_of(build)
+		var sides := []
+		for off in [-0.08, -0.01, 0.0, 0.01, 0.08]:
+			var from: Vector2 = Plot.middle_of(build) + feet * 1.6 + Vector2(across(build)) * off
+			sides.append(ToBed.way_in(build, from, Plot.blocked(land.state)).side)
+		t.ok(sides.all(func(side): return side.is_equal_approx(sides[0])), "%s: %s" % [label, sides]))

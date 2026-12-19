@@ -27,6 +27,12 @@ func head_of(person: Person) -> float:
 	return (person.transform * person._body.transform * person._chest.transform * person._neck.transform * person._head.transform).origin.y
 
 
+func limbs_whole(person: Person) -> bool:
+	return (person._arms + person._legs).all(func(limb):
+		var basis: Basis = limb.lower.transform.basis
+		return basis.is_finite() and basis.determinant() > 0.5 and basis.y.length() <= Limb.STRETCH + 0.01)
+
+
 func test_ground_down_and_up(t):
 	var person := someone()
 	person.lie(0.0)
@@ -70,6 +76,7 @@ func test_bed_stays_on_the_mattress(t):
 		step(person)
 		seconds += STEP
 		t.ok(hips_of(person) >= 0.42, "on the mattress going down, %.2f s: %.2f" % [seconds, hips_of(person)])
+		t.ok(limbs_whole(person), "arms and legs whole going down, %.2f s" % seconds)
 	t.ok(seconds > 1.2 and seconds < 1.4, "lies back in about 1.3 s: %.2f" % seconds)
 	person.lie(-1.0, true, "bed")
 	seconds = 0.0
@@ -78,6 +85,7 @@ func test_bed_stays_on_the_mattress(t):
 		seconds += STEP
 		t.ok(hips_of(person) >= 0.42, "on the mattress getting up, %.2f s: %.2f" % [seconds, hips_of(person)])
 		t.ok(head_of(person) >= 0.42, "head above the mattress, %.2f s: %.2f" % [seconds, head_of(person)])
+		t.ok(limbs_whole(person), "arms and legs whole getting up, %.2f s" % seconds)
 	t.ok(seconds > 1.0 and seconds < 1.2, "sits up in about 1.1 s: %.2f" % seconds)
 	person.free()
 

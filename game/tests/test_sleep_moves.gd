@@ -165,3 +165,73 @@ func test_ground_no_spin_and_no_sliding(t):
 	t.ok(jumps[0] < 0.5, "no spin getting up: at most %.2f a step" % jumps[0])
 	t.near(angle_difference(main.folks.facing, lay), 0.0, "facing the way I lay")
 	close_main()
+
+
+# A friend lying on the ground, as I see them: they lie across my screen, and getting up they turn smoothly round to the
+# way they're heard facing, never in a snap.
+func test_friend_gets_up_off_the_ground_smoothly(t):
+	await open_main()
+	clear_land()
+	land.arrive(JO, Looks.clean({"name": JO, "gender": "female"}))
+	land.stand(JO, main.folks.spot + Vector2(2.0, 0.0))
+	tell()
+	var heard := [2.0]
+	var hear := func():
+		if main.folks.person_of(JO) != null:
+			main.folks.hear(JO, {"position": land._spots[JO], "facing": heard[0], "held": "", "work": ""})
+	until(func(): return main.folks.person_of(JO) != null and main.folks.person_of(JO).visible, 2.0, hear)
+	var jo: Person = main.folks.person_of(JO)
+	ask(JO, "lie_down", {"bed": 0})
+	until(func(): return jo.lying() >= 1.0, 3.0, hear)
+	# On her own PC she's turned to the way she lay on hers.
+	heard[0] = -1.0
+	ask(JO, "get_up")
+	var was := [jo.aim()]
+	var jumps := [0.0]
+	until(func(): return jo.lying() <= 0.0 and absf(angle_difference(jo.aim(), PI / 2.0 - -1.0)) < 0.1 and not main.folks._lay.has(JO), 4.0, func():
+		hear.call()
+		jumps[0] = maxf(jumps[0], absf(angle_difference(was[0], jo.aim())))
+		was[0] = jo.aim())
+	# Turning round all at once would be a step of 2.1.
+	t.ok(jumps[0] < 0.8, "no snap getting up: at most %.2f a step" % jumps[0])
+	t.ok(not main.folks._lay.has(JO), "up and done")
+	close_main()
+
+
+# Off to bed while still getting up off the ground: up first, then round to it and in, and out of it again properly.
+func test_to_bed_while_getting_up(t):
+	await open_main()
+	var id := walled_bed()
+	ask(SAM, "lie_down", {"bed": 0})
+	until(func(): return me().lying() >= 1.0, 3.0)
+	ask(SAM, "get_up")
+	until(func(): return me().lying() < 0.6, 2.0)
+	ask(SAM, "lie_down", {"bed": id})
+	t.eq(t_said, "", "allowed back to bed")
+	t.ok(where(me()).distance_to(Plot.middle_of(land.state.builds[id])) > 0.9, "not in the bed at once: %s" % where(me()))
+	until(func(): return main.folks._bedding.get(SAM, {}).get("done", false), 8.0)
+	t.ok(main.folks._bedding.get(SAM, {}).get("done", false), "got into it")
+	t.ok(not main.folks._lay.has(SAM), "not lying on the ground any more")
+	t.ok(where(me()).is_equal_approx(main.folks._bedding.get(SAM, {}).get("lies_at", Vector2.INF)), "lying where a bed sleeper lies")
+	ask(SAM, "get_up")
+	until(func(): return not main.folks._bedding.has(SAM), 4.0)
+	until(func(): return me().lying() <= 0.0, 2.0)
+	t.eq(me()._lie_how, "bed", "got up out of a bed")
+	for i in 20:
+		main.folks.step(STEP)
+	t.ok(me()._head.position.y + me()._neck.position.y + me()._chest.position.y > 1.0, "standing on the floor, not on a mattress that isn't there")
+	close_main()
+
+
+# Woken on the way round to bed, they stay where they'd got to.
+func test_woken_on_the_way(t):
+	await open_main()
+	var id := walled_bed()
+	ask(SAM, "lie_down", {"bed": id})
+	until(func(): return where(me()).distance_to(main.folks.spot) > 0.5, 3.0)
+	var got_to := where(me())
+	ask(SAM, "get_up")
+	main.folks.step(STEP)
+	t.ok(not main.folks._bedding.has(SAM), "not going to bed")
+	t.ok(main.folks.spot.distance_to(got_to) < 0.1, "still there: %s, got to %s" % [main.folks.spot, got_to])
+	close_main()
