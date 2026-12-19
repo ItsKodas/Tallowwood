@@ -551,13 +551,22 @@ func test_moved_news_drops_jobs_where_it_was(t):
 	t.eq(jobs.list, [], "")
 
 
-# Waiting on a planned move tries again now and then, whatever held it up, except not being able to get there.
+# Waiting on a planned move tries again now and then, whatever held it up, except not being able to get there, but only
+# once my character's not on another job. News of the land wakes it only for what's in the way on the land.
 func test_a_held_up_move_tries_again(t):
 	begin()
 	var jobs := Jobs.new()
 	jobs.list.assign([
 		move_job(5).merged({"why": Homestead.SITTING, "in_budget": true, "serial": 1}),
 		move_job(6).merged({"why": Jobs.CANT_GET_THERE, "in_budget": true, "serial": 2}),
+		floor_job(Vector2i(10, ROW)).merged({"why": "", "in_budget": true, "serial": 3}),
 	])
+	jobs.wake(land.state, "land", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), [Homestead.SITTING, "", ""], "the land's no reason for a seat to be free")
+	jobs.list[1].why = Jobs.CANT_GET_THERE
 	jobs.wake(land.state, "timer", null, true)
-	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE], "")
+	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, ""], "")
+	t.eq(jobs.next(land.state, SAM, false, 3), 2, "the floor I'm on comes first")
+	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when I'm on nothing")
+	jobs.wake_all()
+	t.eq(jobs.next(land.state, SAM, false, 3), 0, "back in build mode, everything goes in order")

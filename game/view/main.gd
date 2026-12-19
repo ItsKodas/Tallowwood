@@ -612,7 +612,7 @@ func _on_changed(change: Dictionary) -> void:
 	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
 		_crosses.changed()
 	_tray_is_old = true
-	worker.heard(change, build_mode.is_on)
+	worker.heard(change, build_mode.is_on, hands.is_build_side)
 	hands.forget_catches()
 	Hands.heard(change)
 	_land_sounds.hear(change)

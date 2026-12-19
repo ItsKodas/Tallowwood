@@ -4,7 +4,8 @@ extends RefCounted
 # The list of jobs my character works through in build mode, in the order it'll do them. Only my own PC has it. Each job is
 # kept by where it is, and whether it's done is read from the land, never from what the host answered.
 # A job is {kind, place, why, in_budget, serial}. why is "" unless it's waiting, and in_budget is whether it's still done once
-# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for.
+# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for. A planned
+# move woken to try again can also have later: it waits till my character's not on another job.
 
 # Build a planned floor, wall, door or window. place: {at}.
 const PIECE := "piece"
@@ -25,6 +26,9 @@ const SHIFT := "shift"
 
 # How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
 const STAND_IN := 0.5
+# How far my character keeps from both ends of a planned move it's working at: further than the host counts anyone as in
+# the way of what lands, so it never holds up its own move.
+const CLEAR_OF_MOVE := Walking.ELBOW + 0.1
 
 # Waiting reasons of my own, and the words on the job sheet.
 const CANT_GET_THERE := "Can't get there"
@@ -158,6 +162,8 @@ func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int
 			continue
 		if job.kind in _PIECES and taken.has(job.place.at) and (job.serial != doing or taken[job.place.at].any(func(name): return name < me)):
 			continue
+		if job.get("later", false) and doing >= 0 and job.serial != doing:
+			continue
 		return i
 	return -1
 
@@ -244,6 +250,14 @@ static func end_rect(state: Dictionary, job: Dictionary) -> Rect2i:
 		return Rect2i()
 	var ends := Shifts.ends_of(state, state.moves[job.place.move])
 	return ends[end] if not ends.is_empty() else Rect2i()
+
+
+# Whether my character standing here is clear of both ends of a planned move, so it's never in the way of what lands.
+static func is_clear_of_move(state: Dictionary, job: Dictionary, spot: Vector2) -> bool:
+	var move: Dictionary = state.get("moves", {}).get(job.place.move, {})
+	if move.is_empty():
+		return true
+	return Shifts.ends_of(state, move).all(func(rect): return Plot.far_from(spot, rect) >= CLEAR_OF_MOVE)
 
 
 # Jobs pointing at what a planned move has just moved, by where it was: every job there goes, so nobody's character takes
@@ -344,19 +358,28 @@ func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> voi
 				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
 					job.why = ""
 			"land":
-				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE or job.kind == SHIFT:
-					job.why = ""
+				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE:
+					_try_again(job)
 			# A move held up once the work's done, by someone where it lands, a seat in use or a parked car, tries
 			# again now and then, as a build with someone in the way does.
 			"timer":
 				if job.why in _LAND_REASONS or job.kind == SHIFT and job.why != CANT_GET_THERE:
-					job.why = ""
+					_try_again(job)
+
+
+# A planned move that's held up tries again only once my character's free, so a long wait never pulls it off other jobs,
+# back and forth.
+static func _try_again(job: Dictionary) -> void:
+	job.why = ""
+	if job.kind == SHIFT:
+		job.later = true
 
 
 # Back in build mode, everything tries again, since anything could have changed while I was away.
 func wake_all() -> void:
 	for job in list:
 		job.why = ""
+		job.erase("later")
 
 
 # As I step out of build mode: down the list in order, each job counted against what I have and the storage near it right

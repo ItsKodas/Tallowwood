@@ -705,3 +705,59 @@ func test_a_move_held_up_waits_and_tries_again(t):
 	land.staff.walkers.clear()
 	work(20.0, true, func(): return not land.state.moves.has(id))
 	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "then it goes")
+
+
+# On the Plan side, a move I plan is left for whoever does it: it doesn't go on my jobs.
+func test_a_move_planned_on_the_plan_side_isnt_my_job(t):
+	begin()
+	var crate := put_crate(Vector2i(16, 8))
+	var sam := hire(SAM)
+	plan_move(SAM, crate, Vector2i(0, 6))
+	for change in land.take_changes():
+		sam[0].heard(change, true, false)
+	t.eq(sam[0].jobs.list, [], "")
+
+
+# A move held up by someone sitting on it waits without pulling my character away from the floors after it, again and
+# again: it's tried again once there's nothing else to do.
+func test_a_held_up_move_doesnt_pull_me_off_other_jobs(t):
+	begin()
+	var bench := put_crate(Vector2i(20, 8))
+	land.state.builds[bench].what = "bench"
+	var sam := hire(SAM)
+	var id := plan_move(SAM, bench, Vector2i(0, 3))
+	land.take_changes()
+	land.state.visitors_on = {bench: [0]}
+	sam[0].add(Jobs.SHIFT, {"move": id}, sam[2].spot)
+	for x in 6:
+		draw("timber_floor", Edges.of_cell(Vector2i(26 + x * 2, 16)))
+	give(SAM, {"planks": 20})
+	piece_jobs(sam[0], sam[2].spot)
+	var shift_serial: int = sam[0].jobs.list[0].serial
+	var seen := {"held": false, "back": false}
+	work(40.0, true, func():
+		var job: Dictionary = sam[0].jobs.list[0] if not sam[0].jobs.list.is_empty() else {}
+		if not seen.held and not job.is_empty() and job.why == Homestead.SITTING:
+			seen.held = true
+		elif seen.held and sam[0]._serial == shift_serial and not land.state.plans.is_empty():
+			seen.back = true
+		return land.state.plans.is_empty())
+	t.ok(seen.held, "held up by someone sitting")
+	t.ok(not seen.back, "never back to it while there were floors to lay")
+	t.eq(land.state.plans.size(), 0, "the floors went down")
+	t.ok(land.state.moves.has(id), "the move still waits")
+
+
+# Standing just off where it lands, but close enough to be in the way, my character steps clear rather than holding up its
+# own move.
+func test_never_holds_up_its_own_move(t):
+	begin()
+	var crate := put_crate(Vector2i(20, 8))
+	var id := plan_move(SAM, crate, Vector2i(2, 0))
+	land.take_changes()
+	land.stand(SAM, Vector2(21.9, 8.5))
+	var sam := hire(SAM)
+	sam[0].add(Jobs.SHIFT, {"move": id}, sam[2].spot)
+	work(20.0, true, func(): return not land.state.moves.has(id))
+	t.ok(not land.state.moves.has(id), "moved: %s" % [sam[0].jobs.list.map(func(job): return job.why)])
+	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "")

@@ -227,8 +227,9 @@ func _settle() -> void:
 
 
 # News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
-# arriving goes on the list.
-func heard(change: Dictionary, in_build: bool) -> void:
+# arriving goes on the list. on_build_side: in build mode, I'm on the Build side, not Plan, where a move is left for whoever
+# does it.
+func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
 		"plans":
@@ -240,7 +241,7 @@ func heard(change: Dictionary, in_build: bool) -> void:
 				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
 		# A move I've just planned in Build goes on my jobs. Only its planning is new: every swing at it is news too.
 		"move_plan":
-			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build:
+			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build and on_build_side:
 				add(Jobs.SHIFT, {"move": change.id}, _body.spot)
 		# What's moved has gone from where it was, and something else may have moved in there.
 		"moved":
@@ -269,6 +270,7 @@ func heard(change: Dictionary, in_build: bool) -> void:
 				for one in jobs.list:
 					if one.kind == Jobs.SHIFT and one.place.move == change.id:
 						one.why = ""
+						one.erase("later")
 
 
 # I've taken over: stop at once, and keep the list for when I'm back in build mode.
@@ -316,6 +318,7 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 
 func _start(state: Dictionary, job: Dictionary) -> void:
 	_let_go()
+	job.erase("later")
 	_serial = job.serial
 	_find_way(state, job, _goals(state, job))
 	_head_for(state, job)
@@ -329,7 +332,14 @@ func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 	_route = null
-	_is_there = goals.has(Vector2i(_body.spot.floor()))
+	var cell := Vector2i(_body.spot.floor())
+	_is_there = goals.has(cell)
+	# At a planned move, somewhere in the tile isn't enough: right by where it lands, my character's in its way.
+	if _is_there and job.kind == Jobs.SHIFT and not Jobs.is_clear_of_move(state, job, _body.spot):
+		_is_there = false
+		var way: Array[Vector2] = [_body.spot, Vector2(cell) + Vector2.ONE * 0.5]
+		_route = Route.new(way)
+		return
 	if _is_there:
 		return
 	_route = Route.find(_body.spot, goals, _blocked.call())
