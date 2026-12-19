@@ -44,6 +44,7 @@ version, and the title screen says which one you've got.
 - Making food by hand: a click sends a piece into the bowl, or the finished serving onto the pile, in a quick hop that
   lands with a bounce, and it's heard as it lands. Clicks roll a wrap smoothly, and the rolled part now sits on the flat
   part, staying in the middle as it rolls, instead of floating above it.
+- Tab opens your backpack and phone together; the phone has back, home and close along the bottom.
 
 ## 0.5.0 (18 December 2026)
 

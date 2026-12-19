@@ -77,7 +77,8 @@ func _init(open_on := HOME) -> void:
 	_screen.fill = GLASS
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
+	# Its cap names Tab, the key that opens the whole pocket. P closes it too.
+	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
 	back_button.tooltip_text = "Back"
 	home_button.tooltip_text = "Home"
 	_back_end.add_child(back_button)

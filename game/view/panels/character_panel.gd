@@ -1,9 +1,9 @@
 class_name CharacterPanel
 extends ChunkyPanel
 
-# What Tab opens: me, with what I'm wearing, and my backpack beside me. Crafting is on C.
+# The left of what Tab opens: me, with what I'm wearing, and my backpack under me. Crafting is on C. The phone beside it
+# has the Close.
 
-signal closed
 signal crafting_pressed
 
 const ME := Vector2(78.0, 200.0)
@@ -16,7 +16,7 @@ const WORN_CELLS := Vector2i(19, 19)
 # The pictures in the clothes boxes, a little smaller than they are in the big boxes they were drawn for.
 const WORN_PICTURE := 0.8
 # The least tall I get when the window is short, and the most tall otherwise (ME).
-const ME_LEAST := 80.0
+const ME_LEAST := 64.0
 
 var pack_row := SlotRow.new(COLUMNS)
 var back_slot: WearSlot
@@ -34,6 +34,9 @@ var _hint: PixelLabel
 # How much of the window the screen has. Set by whoever places it; while it's empty I'm my full height.
 var room := Vector2.ZERO:
 	set(value):
+		# Main places it every frame, and fitting re-wraps the hint, so only a change is fitted.
+		if value == room:
+			return
 		room = value
 		if is_node_ready():
 			_fit()
@@ -44,7 +47,6 @@ func _init(folks: Folks) -> void:
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pack_row.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
 	var crafting := ChunkyButton.new([{"words": "Crafting"}, Keys.part("craft")], func(): crafting_pressed.emit())
 	crafting.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# A longer name is trimmed, never widens the column.
@@ -52,7 +54,7 @@ func _init(folks: Folks) -> void:
 	title.size_flags_horizontal = Control.SIZE_FILL
 	_hint = Chunky.paragraph("Drag things around. Hold Shift and click a stack to send it across.", 100.0, Brush.WORDS - 1, Chunky.FAINT)
 	_grid_room = Chunky.stack([pack_row], 0)
-	_column = Chunky.stack([title, _myself(), _worn, _grid_room, _hint, Chunky.row([crafting, close], 8)], 6)
+	_column = Chunky.stack([title, _myself(), _worn, _grid_room, _hint, crafting], 6)
 	super([_column])
 	refresh()
 

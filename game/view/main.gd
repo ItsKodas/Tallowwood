@@ -69,7 +69,9 @@ var _radios: Radios
 var _in_hands := []
 var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
-var panel: ChunkyPanel = null
+var panel: Control = null
+# Whether the backpack and its worn box take drops: only while the pocket's column shows.
+var _pack_targeted := false
 # The plan of the whole place from above. Hidden until M.
 var map := MapView.new()
 var build_mode: BuildMode
@@ -262,7 +264,7 @@ func _ready() -> void:
 		hands.pick_off_hand())
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
 	hud.bar.quick_clicked.connect(func(slot):
-		if panel is CharacterPanel:
+		if panel is PocketPanel and panel.pack_shows():
 			_send_across("bar", slot)
 		else:
 			_on_slot_clicked(slot, false))
@@ -994,33 +996,51 @@ func _pick_post() -> void:
 		_sounds.play("tick")
 
 
-# P opens it where I left it. app opens it at that app, or goes to it if it's open.
+# P opens my pocket with the phone where I left it, sideways or not. app opens it at that app, or goes to it if it's open.
 func toggle_phone(app := "") -> void:
-	if panel is PhonePanel and app != "" and panel.app != app:
-		panel.show_app(app)
-	elif panel is PhonePanel:
+	var phone := _phone()
+	if phone != null and app != "" and phone.app != app:
+		phone.show_app(app)
+	elif panel is PocketPanel:
 		close_panel()
 	elif not folks.is_asleep():
-		hands.stop()
-		var phone := PhonePanel.new(app if app != "" else PhonePanel.last_app)
-		# Choosing where someone on staff works.
-		phone.pick.connect(func(name):
-			close_panel()
-			_picking_post = name)
-		_open(phone)
+		open_pocket(app if app != "" else PhonePanel.last_app)
+
+
+# The phone in my open pocket, or null.
+func _phone() -> PhonePanel:
+	return panel.phone if panel is PocketPanel else null
+
+
+# Me, my backpack and my phone, open at app.
+func open_pocket(app: String) -> void:
+	hands.stop()
+	var pocket := PocketPanel.new(folks, app)
+	var me := pocket.column
+	me.crafting_pressed.connect(open_crafting)
+	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
+	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
+	# Choosing where someone on staff works.
+	pocket.pick.connect(func(name):
+		close_panel()
+		_picking_post = name)
+	_open(pocket)
+	_keep_pack_targets()
 
 
 # The world's Set up: the phone, sideways on Storage, with that one picked.
 func _set_up(id: int) -> void:
 	close_panel()
 	toggle_phone(PhonePanel.STORAGE)
-	if panel is PhonePanel and panel.storage() != null:
-		panel.storage().pick([id])
+	var phone := _phone()
+	if phone != null and phone.storage() != null:
+		phone.storage().pick([id])
 
 
 # The Storage app's map, while it's open on the phone, or null.
 func _storage_map() -> StorageMap:
-	return panel.storage().map if panel is PhonePanel and panel.storage() != null else null
+	var phone := _phone()
+	return phone.storage().map if phone != null and phone.storage() != null else null
 
 
 # While Storage is open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
@@ -1029,7 +1049,7 @@ func _keep_storage_map() -> void:
 	var storing := _storage_map()
 	if storing == null:
 		return
-	panel.storage().spots_from = _storage_spots
+	_phone().storage().spots_from = _storage_spots
 	if map.visible or build_mode.is_on:
 		folks.keys.give_back(storing)
 	else:
@@ -1047,27 +1067,23 @@ func _storage_spots() -> Array:
 	return out
 
 
-# E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
+# Tab (sits false): shows me, my backpack and my phone, and closes them, upright or sideways. sits: sits me down beside a
+# seat first, and closes anything else that's open.
 func toggle_character(sits := true) -> void:
 	if sits and panel == null and hands.mode == "" and not folks.is_seated():
 		var seat := hands.seat_beside()
 		if seat != 0:
 			sit_on(seat, false)
 			return
-	if panel == null or not sits and not panel is CharacterPanel:
+	if panel == null or not sits and not panel is PocketPanel:
 		open_character()
 	else:
 		close_panel()
 
 
+# Always with the backpack showing: the phone's on the last app if that's upright, and otherwise home.
 func open_character() -> void:
-	hands.stop()
-	var me := CharacterPanel.new(folks)
-	me.crafting_pressed.connect(open_crafting)
-	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
-	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
-	_open(me)
-	drag.targets = _slot_targets() + [{"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
+	open_pocket(PhonePanel.HOME if PhonePanel.last_app in PhonePanel.SIDEWAYS else PhonePanel.last_app)
 
 
 # C, or the button on the character screen.
@@ -1084,7 +1100,7 @@ func open_crafting() -> void:
 	_open(CraftPanel.new(folks, hands))
 
 
-# Where a dragged stack can go without the character screen open: the hotbar and the Off hand.
+# Where a dragged stack can go without the backpack showing: the hotbar and the Off hand.
 func _slot_targets() -> Array:
 	return [{"list": "bar", "row": hud.bar}, {"list": "off", "row": hud.off_hand}]
 
@@ -1113,9 +1129,11 @@ func _hear_drop(action: String, why: String) -> void:
 		drag.wait_for_change()
 
 
-# Ctrl + click on the character screen: the stack flies to the other list.
+# Ctrl + click with my backpack showing: the stack flies to the other list.
 func _send_across(list: String, slot: int) -> void:
-	var me := panel as CharacterPanel
+	if not (panel is PocketPanel and panel.pack_shows()):
+		return
+	var me: CharacterPanel = panel.column
 	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
 	var to: SlotRow = me.pack_row if list == "bar" else hud.bar
 	var stack: Variant = from.slots[slot]
@@ -1195,7 +1213,7 @@ func end_talk() -> void:
 		talk = null
 
 
-func _open(with: ChunkyPanel) -> void:
+func _open(with: Control) -> void:
 	take_over()
 	close_panel()
 	panel = with
@@ -1206,9 +1224,10 @@ func _open(with: ChunkyPanel) -> void:
 
 
 func close_panel() -> void:
-	if panel is CharacterPanel:
+	if panel is PocketPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
+		_pack_targeted = false
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
@@ -1223,25 +1242,20 @@ func _place_panel() -> void:
 	if panel is PrepStrip:
 		_place_strip()
 		return
-	# A sideways phone goes under the clock in the corner, so it never covers it.
-	var top := hud.corner().end.y if panel is PhonePanel and panel.is_sideways else 0.0
-	var room := Vector2(size.x, hud.top_of_bar() - top)
-	if panel is PhonePanel:
-		panel.room = room - Vector2.ONE * Hud.MARGIN
-	elif panel is CharacterPanel:
-		panel.room = room - Vector2.ONE * Hud.MARGIN
-	panel.reset_size()
-	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
-	if panel is CharacterPanel:
+	# A sideways phone goes under the clock in the corner, so it never covers it.
+	if panel is PocketPanel:
+		panel.place(Rect2(0.0, 0.0, size.x, hud.top_of_bar()), hud.corner().end.y)
+		_keep_pack_targets()
 		return
+	var room := Vector2(size.x, hud.top_of_bar())
+	panel.reset_size()
+	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO)
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
 	if panel is CraftPanel or panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
 		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
 			close_panel()
-		return
-	if panel is PhonePanel:
 		return
 	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
 	if panel is SleepPanel:
@@ -1253,6 +1267,20 @@ func _place_panel() -> void:
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
+
+
+# The backpack and its worn box take drops only while the pocket's column shows. If it hides mid-drag, what's dragged goes
+# back first.
+func _keep_pack_targets() -> void:
+	var shows: bool = panel is PocketPanel and panel.pack_shows()
+	if shows == _pack_targeted:
+		return
+	if not shows:
+		drag.settle()
+	_pack_targeted = shows
+	drag.targets = _slot_targets()
+	if shows:
+		drag.targets += [{"list": "pack", "row": panel.column.pack_row}, {"list": "back", "slot": panel.column.back_slot}]
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table

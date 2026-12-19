@@ -217,7 +217,7 @@ func test_phone_back_after_a_call(t):
 	t.ok(main.talk != null, "the call shows")
 	main.talk.finished.emit()
 	await tree.process_frame
-	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.CONTACTS, "back on Contacts after")
+	t.ok(main.panel is PocketPanel and main.panel.phone.app == PhonePanel.CONTACTS, "back on Contacts after")
 	main.close_panel()
 	Session.changed.emit(call)
 	await tree.process_frame
@@ -700,7 +700,7 @@ func test_reopening_comes_back_sideways(t):
 		await tree.process_frame
 	main.toggle_phone(PhonePanel.STORAGE)
 	await tree.process_frame
-	t.ok(main.panel is PhonePanel and main.panel.is_sideways, "Storage, sideways")
+	t.ok(main.panel is PocketPanel and main.panel.phone.is_sideways, "Storage, sideways")
 	var p := InputEventKey.new()
 	p.physical_keycode = KEY_P
 	p.pressed = true
@@ -710,15 +710,15 @@ func test_reopening_comes_back_sideways(t):
 	main._hear_key(p)
 	for frame in 3:
 		await tree.process_frame
-	t.ok(main.panel is PhonePanel, "P opens it again")
-	t.eq(main.panel.app, PhonePanel.STORAGE, "on Storage")
-	t.ok(main.panel.is_sideways, "sideways")
+	t.ok(main.panel is PocketPanel, "P opens it again")
+	t.eq(main.panel.phone.app, PhonePanel.STORAGE, "on Storage")
+	t.ok(main.panel.phone.is_sideways, "sideways")
 	# Between the clock in the corner and the hotbar.
 	var top := main.hud.corner().end.y
 	var room := Vector2(main.size.x, main.hud.top_of_bar() - top) - Vector2.ONE * Hud.MARGIN
 	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(room)
-	t.ok(is_near(main.panel.size, wide), "%s, near %s" % [main.panel.size, wide])
-	var phone_rect: Rect2 = main.panel.get_global_rect()
+	t.ok(is_near(main.panel.phone.size, wide), "%s, near %s" % [main.panel.phone.size, wide])
+	var phone_rect: Rect2 = main.panel.phone.get_global_rect()
 	t.ok(Rect2(0.0, top, main.size.x, main.hud.top_of_bar() - top).encloses(phone_rect), "under the clock and above the hotbar: %s" % phone_rect)
 	t.ok(not phone_rect.intersects(main.hud.corner()), "the clock shows: %s" % main.hud.corner())
 	main.close_panel()
@@ -778,10 +778,10 @@ func test_no_back_at_the_top(t):
 	leave_session()
 
 
-func test_close_names_the_phone_key(t):
+func test_close_names_the_backpack_key(t):
 	in_session()
 	var phone: PhonePanel = await shown(PhonePanel.new())
-	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("phone")], "Close and its key")
+	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("backpack")], "Close and the key that opens the screen")
 	var shut := [0]
 	phone.closed.connect(func(): shut[0] += 1)
 	phone.close_button.pressed.emit()
