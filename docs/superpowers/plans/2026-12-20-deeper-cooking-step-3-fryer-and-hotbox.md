@@ -693,12 +693,16 @@ and how to undo it.
     `Dishes.plates_in`, ~1456);
   - `game/view/screen/hud.gd` (the plates box carries the soonest-cold plate and draws the wisp while it's hot; its
     words are `Hot.plate_words`);
+  - `game/view/screen/slot_row.gd` (`var warm := {}`, the shown plate's `{cold_at, dries}`, set by the HUD: when set,
+    the stage, the wisp and the hover words use `Hot.plate_is_hot` / `Hot.plate_words`, and the row redraws each cook
+    second; a hot dish with no `hot` and no `warm` shows no words rather than "Gone cold");
   - `game/view/person_look.gd` (the plates: a paper bag of chips, a box of wings);
   - `game/view/person.gd` or `game/view/folks.gd` (steam over someone holding a hot plate).
 - Test: `game/tests/test_hot_plates.gd`
 
 **Interfaces:**
-- Consumes: Task 9's `Hot`, Task 2's `Ages.cook_now`.
+- Consumes: Task 9's `Hot`, Task 2's `Ages.cook_now`. Every count of a hot dish in a hotbox uses `Hot.hot_count(slots, dish)` (Task 9), never `Bag.count`, which
+  still counts dried stacks until Ageing rots them.
 - Produces:
   - The person field `warm: Array` of `{"dish": String, "cold_at": float, "dries": float}` (`cold_at` on the cook clock;
     `dries` in game hours, only for plates from a hotbox). One entry for each hot dish in `plates`; missing means `[]`.
@@ -916,7 +920,7 @@ and how to undo it.
 - Test: `game/tests/test_staff_fryer.gd`
 
 **Interfaces:**
-- Consumes: `Dishes.plates_in`, `Hot`, `Kitchen.plate_out`.
+- Consumes: `Dishes.plates_in`, `Hot` (counts of hot dishes in hotboxes use `Hot.hot_count`, never `Bag.count`), `Kitchen.plate_out`.
 - Produces:
   - `static func plates_for_counter(state: Dictionary, counter: Dictionary, dish: String) -> Array` in `Kitchen`:
     storage of the kinds `Dishes.plates_in(dish)` names, by `fridges_for_counter`'s zone and distance rule. A hotbox
