@@ -67,8 +67,9 @@ why; the owner agreed with the summary of the idea and didn't correct it.)*
 - **The till becomes a chore one friend is stuck with.** Serving is quick, staff take it over, and the honesty box covers
   quiet shops.
 - **It looks like PlateUp or Overcooked.** See "Games close to this".
-- **Y becomes a screen someone has to live in.** A crew that never opens Y still sells the goods in its crates and
-  shelves and serves meals, with every till working from its starting list; setting things up in Y earns more, but is
+- **Y becomes a screen someone has to live in.** A crew that never opens Y still sells: goods through honesty boxes and
+  produce counters, meals at counters with a kitchen, every till working from its starting list. (A café's own crates
+  don't sell goods until someone adds them in Y, on purpose.) setting things up in Y earns more, but is
   never needed. A test checks that a fresh counter, bell and honesty box each sell with nobody touching Y. *(After
   review; the fix check found a fixed 90% figure couldn't hold once serving earns more than the box.)*
 
@@ -191,10 +192,12 @@ the server stands.
   - an **honesty box** starts on **Everything here**: every good (`Things.GOODS`, never dishes) in its zone's shop
     storage, as far as keep back allows. It works like a storage's "Anything" chip: picking a single thing turns it off;
     turning it back on clears the single things;
-  - a **counter or bell** starts with **every dish** if a fridge or prep table is in its zone, so a till by the produce
-    never draws hungry drivers it can't feed; and with **Everything here** for goods if there's **no** prep table in its
-    zone, so a produce counter sells straight away but a café counter never sells its own ingredients by surprise.
-    *(after the fix check)*
+  - a **counter or bell** starts on **Every dish** and **Everything here**, two chips like the box's, and both are
+    worked out live from the zone as it is now *(after the fix checks)*: Every dish means the dishes, only while a
+    fridge or prep table is in the zone, so a till by the produce never draws hungry drivers it can't feed; Everything
+    here means the goods in the zone's crates and shelves, only while **no** prep table is in the zone, so a produce
+    counter sells straight away but a café counter never sells its own ingredients, even if the prep table came after
+    the counter. Picking any single thing turns the matching chip off.
   - A till whose list is empty says so in Y ("Sells nothing yet").
 - **The build preview** of a till outlines the shop storage it will sell from, so nobody puts a box down beside a
   friend's crates by surprise. *(after review)*
@@ -223,15 +226,17 @@ or honesty box". An honesty box is not a serving spot: a box-only zone has no ki
 2. They walk to shop storage in that zone holding it, stand a moment, and pick it up; you see them carrying it, as
    shoppers already do. How many stays as today.
 3. **Where they pay** *(after review and the fix check)*: a counter or bell in the zone that sells it and **someone could
-   serve**, if one has room in its queue. Someone could serve means a player is in the zone, or a staff member on shift
-   whose job covers that till (Counter at it, or Whatever's needed in that zone) is free to come. They queue there, and
+   serve**, if one has room in its queue. Someone could serve means a player is within a few steps of the till (starting
+   figure: 6 tiles, so a solo player gardening at the far end of a big zone doesn't count), or a staff member on shift
+   whose job covers that till (Counter at it, or Whatever's needed in that zone) is free to come: not in the middle of a
+   lot at a prep table or carrying a plate to someone. *(after the fix checks)* They queue there, and
    the ding and the staff call-back bring someone. Only when nobody could serve do they use the honesty box; with no box
    either, they queue at the counter anyway and the ding calls whoever is near. So the owner's "served whenever there's a
    counter" holds whenever anyone is around to serve, and the box takes over only while everyone's away.
 4. **At a counter or bell** they queue. At the front, a player behind it presses F (no plate needed for goods), or staff
    serve them after the usual moment. **"Anything else?"** *(after review)*: a served driver sometimes adds **one unit**
    of another of their wants that this till sells and the zone can spare (starting figure: 1 in 4), so serving is worth
-   a little more than the box (about 1.2 to 1.4 times), not so much that the box feels like losing. They pay for all of
+   a little more than the box (about 1.15 to 1.3 times, less as the crew grows), not so much that the box feels like losing. They pay for all of
    it, the ca-ching plays, and they head back to their car (or sit a while, as today).
 5. **At an honesty box** they stand a moment, drop the cash in, and go. The sale counts in today's takings when the cash
    goes in; the wallet gets it when the box is emptied.
@@ -338,8 +343,9 @@ and never on a new game. *(after the code review)*
 - **Menu boards:** a counter's dishes are those of the boards that served it, and it's Open if any of them was. A counter
   or bell with no board was closed, and stays closed with an empty list. Boards stay, as decoration until step 3.
 - **Stockpiles** in zones stop selling. A zone that sold something from a stockpile and has no crate or rack taking it
-  gets a **free crate** set to take that item, placed as the box is, and the morning card names it, so a solo save with
-  no staff keeps selling once someone moves some in. *(after the fix check)*
+  gets a **free crate** set to take that item, placed as the box is, and the morning card says plainly: "Stockpiles
+  don't sell now. Put wood in the new crate by the stall to sell it." Nothing sells until someone moves some in, and
+  the card says so. *(after the fix check)*
 - **Staff** keep their jobs and posts.
 - Zones made before zones existed are still worked out from old signs first, then converted. A zone that grew from a sign
   and now has no till keeps its tiles, sells nothing, and says so.
@@ -473,13 +479,13 @@ it.** Today that's "a fridge" and "the prep table".
 - **What it does** *(owner: more likely to buy; the mechanism my call, after the balance review)*: a passing driver who
   wasn't going to stop may stop for a lit promoted thing (starting figure: 1 in 12 for each, so three lit things bring in
   about a third more goods stops in a well-stocked place, and more where little is on offer). They come for that thing,
-  with their usual other wants too, so "Anything else?" can apply. *(after the fix check)*
+  with their usual other wants too, so "Anything else?" can apply. *(after the fix check)* Drivers who were already
+  stopping are unaffected, so promotion is about which three things to push, not a solved "promote the dearest".
 - **A promoted dish** draws less, since every passing car could be hungry: it raises how many hungry drivers come an hour
-  by a fifth for each lit dish (starting figure), rather than pulling from all traffic. *(after the fix check: at 1 in
-  12, three promoted dishes would have nearly doubled meals at dusk)*
+  by a tenth for each lit dish (starting figure: three lit dishes, about a third more), rather than pulling from all
+  traffic. *(after the fix checks: at 1 in 12, and then at a fifth each, three promoted dishes with the menu board
+  nearly doubled meals at dusk)*
 - Goods on an Everything here list count as sold, so they can be promoted. *(after the fix check)*
-  Drivers who were already stopping are unaffected, so promotion is about which three things to push, not a solved
-  "promote the dearest".
 - Promoted things can be changed any time in Y. *(my call: the game plan's "repaint only at the Last Table" waits until
   the Last Table is built; then it's worth trying again)*
 
@@ -493,7 +499,8 @@ it.** Today that's "a fridge" and "the prep table".
   - a goods driver being served at a till that also sells the board's meal may add it to the same visit, with no second
     queue (starting figure: 1 in 10). They become a hungry customer at the front: a ticket for the meal, served with the
     plate like anyone else (or on the Orders list at a Take orders only till), and they eat at a seat afterwards; if
-    it's out, they just pay for their goods and go *(after the fix check)*;
+    it's out, they just pay for their goods and go. Their ring carries on as it was; they stay at the front while the
+    plate comes, as a hungry customer does today *(after the fix checks)*;
   - a resting driver, or a goods driver who paid elsewhere, who walks within a few tiles of a menu board may decide to
     order its meal (starting figure: 1 in 20), if its till is open and the meal isn't out. They join the queue like a
     hungry driver.
@@ -580,7 +587,7 @@ From the code review, so the plan starts from the code as it is:
 | Found | Changed |
 |---|---|
 | A counter nobody's at took sales away from the honesty box, so a solo player in the garden lost most dusk sales (balance, scope) | Drivers queue at a counter when someone could serve it (a player in the zone, or staff on shift free to come); while nobody could, they use the box |
-| The honesty box beat serving: 87% with no work, against 100% for constant attention (balance) | "Anything else?" at a counter sometimes adds one more unit (1 in 4 after the fix check, so serving is worth about 1.2 to 1.4 times the box) |
+| The honesty box beat serving: 87% with no work, against 100% for constant attention (balance) | "Anything else?" at a counter sometimes adds one more unit (1 in 4 after the fix check, so serving is worth about 1.15 to 1.3 times the box) |
 | Promotion's "half again as likely to stop" had no base chance; one reading added nothing, the other nearly doubled stops; "buy promoted first" made it a solved choice (balance, builder) | Promotion brings in drivers who weren't stopping, 1 in 12 per lit thing; no "buy first" |
 | Menu board temptation added about 40% more meals, mostly at dusk, and a second queue (balance) | Tempted at the till they're already at, with no second queue; after the fix check 1 in 10 there and 1 in 20 elsewhere, both within the parking cap, about a fifth more meals |
 | Take orders only always earned less (balance) | A $1 tip at the table, and taking an order needs no plate |
@@ -599,7 +606,7 @@ From the code review, so the plan starts from the code as it is:
 | The first routing fix meant staff were never called, since drivers skipped any counter nobody was standing at (fix check) | "Someone could serve" counts staff on shift free to come and players in the zone |
 | A fixed "90% without Y" couldn't hold once serving earns more (fix check) | The anti-goal now says every fresh till sells with nobody touching Y; counters by produce start on Everything here |
 | Old saves that sold from stockpiles would stop selling, and new crews would be puzzled by stockpiles not selling (fix check) | A free crate in old saves; the till card and Storage note say when goods are only in a stockpile |
-| Three promoted dishes nearly doubled dusk meals (fix check) | A promoted dish raises hungry drivers an hour by a fifth each |
+| Three promoted dishes nearly doubled dusk meals (fix check) | A promoted dish raises hungry drivers an hour by a tenth each |
 
 **Left for the owner:**
 
