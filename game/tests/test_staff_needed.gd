@@ -2,6 +2,8 @@ extends "res://tests/stocking_land.gd"
 
 # Whatever's needed: serves anyone waiting at a till in their zone that nobody's serving, then restocks, then preps.
 
+# These keep to the clock, so they run on their own at the end of a full run.
+const RUN_ALONE := ["test_four_hands_step_quickly_on_a_full_land", "test_a_cold_step_does_one_slow_look"]
 const AWAY := Vector2(5.5, 30.5)
 
 
