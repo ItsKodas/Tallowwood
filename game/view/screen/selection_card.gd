@@ -1,0 +1,168 @@
+class_name SelectionCard
+extends Control
+
+# A small card in the holding card's corner that says what's selected, and has the one button for it: take it down, mark it
+# to come down, clear its marks or call off a move. Greyed, with the reason as its tooltip, when the button would do nothing.
+
+signal pressed
+
+const ROOM := 8.0
+const GAP := 8.0
+const KEY := "Del"
+# What the pictures that aren't builds are drawn from, in the same chunky pixels as the other icons.
+const ICONS := {
+	"roof": """
+....rrr....
+..rrrrrrr..
+.rrrrrrrrr.
+rrrrRRRRrrr
+rrRRRRRRRRr
+RRRRRRRRRRR
+...........
+...........
+...........
+...........
+...........""",
+	"soil": """
+...........
+...........
+...........
+...........
+..B.BB..B..
+.BBBBBBBBB.
+BBbBBbBBbBB
+bbbbbbbbbbb
+BbbBbbbBbbB
+bbbbbbbbbbb
+...........""",
+	"move": """
+.....w.....
+....www....
+...wwwww...
+.....w.....
+.w...w...w.
+wwwwwwwwwww
+.w...w...w.
+.....w.....
+...wwwww...
+....www....
+.....w.....""",
+}
+
+var _name := ""
+var _words := ""
+var _icon := ""
+var _shot: Texture2D
+var _button := ChunkyButton.new([])
+
+
+func _init() -> void:
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_button.pressed.connect(func(): pressed.emit())
+	add_child(_button)
+
+
+func _ready() -> void:
+	get_window().size_changed.connect(_fit)
+	_fit()
+
+
+# card is what Selection.card gives: name, what (a build or piece), icon, button, greyed. {} hides it.
+func show_for(card: Dictionary) -> void:
+	_name = card.get("name", "")
+	visible = _name != ""
+	_words = card.get("button", "")
+	_icon = card.get("icon", "")
+	_shot = null
+	var what: String = card.get("what", "")
+	if visible and what != "" and _icon == "":
+		_shot = BuildShot.of(what, self)
+	_button.parts = [{"words": _words}, {"key": KEY}]
+	var why: String = card.get("greyed", "")
+	_button.disabled = why != ""
+	_button.tooltip_text = why
+	_fit()
+
+
+func name_text() -> String:
+	return _name
+
+
+func button_text() -> String:
+	return _words
+
+
+func is_greyed() -> bool:
+	return _button.disabled
+
+
+func why_greyed() -> String:
+	return _button.tooltip_text
+
+
+# Pressing the button, for tests (a greyed one does nothing, as with the mouse).
+func press() -> void:
+	if not _button.disabled:
+		_button.pressed.emit()
+
+
+func button_rect() -> Rect2:
+	return Rect2(_button.position, _button.size)
+
+
+func _each() -> float:
+	return BuildTray.Tile.each_of(self)
+
+
+func _picture() -> Vector2:
+	return Vector2(BuildShot.CELLS) * _each()
+
+
+func _words_size() -> Vector2:
+	return Brush.words_size(_name)
+
+
+func _get_minimum_size() -> Vector2:
+	if _name == "":
+		return Vector2.ZERO
+	var picture := _picture()
+	var words := _words_size()
+	var top := Vector2(picture.x + GAP + words.x, maxf(picture.y, words.y))
+	var button := _button.get_combined_minimum_size()
+	return (Vector2(maxf(top.x, button.x), top.y + GAP / 2.0 + button.y) + Vector2(ROOM, ROOM) * 2.0).ceil()
+
+
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	update_minimum_size()
+	size = get_combined_minimum_size()
+	_button.size = _button.get_combined_minimum_size()
+	_button.position = Vector2(ROOM, size.y - ROOM - _button.size.y).round()
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _name == "":
+		return
+	var brush := Brush.new(self)
+	brush.box(Rect2(Vector2.ZERO, size), Brush.DARK, Brush.LIGHT)
+	var picture := _picture()
+	var corner := Vector2(ROOM, ROOM)
+	if _icon != "":
+		var icon := _icon_texture()
+		var big := icon.get_size() * maxf(floorf(picture.y / icon.get_size().y), 1.0)
+		draw_texture_rect(icon, Rect2(Brush.snapped_on(self, corner + ((picture - big) / 2.0).round()), big), false)
+	elif _shot != null:
+		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, corner), picture), false)
+	var words := _words_size()
+	var top := ROOM + maxf(picture.y - words.y, 0.0) / 2.0
+	Brush.write(self, _name, Vector2(ROOM + picture.x + GAP, top + Brush.line_up(Brush.WORDS)), Brush.LIGHT)
+
+
+func _icon_texture() -> Texture2D:
+	if not ICONS.has(_icon):
+		return Icons.texture(_icon)
+	return Icons.kept.get_or_add("selection " + _icon, Icons.make(ICONS[_icon].strip_edges().split("\n")))
