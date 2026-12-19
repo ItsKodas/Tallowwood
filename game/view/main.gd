@@ -1525,14 +1525,43 @@ func _input(event: InputEvent) -> void:
 		worker.touched()
 	if event is InputEventMouse:
 		_pointer = event.position
-	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
+	if event.is_action_released("turn"):
 		_stop_spinning()
-	if event is InputEventKey and event.physical_keycode == KEY_F and not event.pressed:
+	if event.is_action_released("use_facing"):
 		let_go_of_f()
 	if event is InputEventMouseButton and event.pressed:
 		Clicks.remember()
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE and not event.pressed:
+	if event.is_action_released("expressions"):
 		close_wheel(true)
+	# A mouse button given an action does it as its key would, even with the pointer over a panel.
+	if event is InputEventMouseButton and _takes_button(event):
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			_route(event)
+
+
+# The middle button and the two side ones, when they're one of the actions heard here. The big map and the storage map
+# keep the middle button to drag, and a chat hears Use ahead and Use facing itself.
+func _takes_button(event: InputEventMouseButton) -> bool:
+	if not event.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2] or not _is_listening():
+		return false
+	if event.button_index == MOUSE_BUTTON_MIDDLE and (map.visible or _storage_map() != null):
+		return false
+	var action := Keys.action_for(event, _places())
+	return action != "" and not (talk != null and action in ["use_ahead", "use_facing"])
+
+
+# Where the keys are heard now.
+func _places() -> Array:
+	if build_mode.is_on:
+		return [Keys.BUILD]
+	if map.visible:
+		return [Keys.MAP]
+	return [Keys.ON_FOOT]
+
+
+func _is_listening() -> bool:
+	return Session.is_in() and not around.has_menu() and not around.notice.visible
 
 
 # The mouse goes back to what it was holding, or that would jump to wherever it's got to.
@@ -1569,23 +1598,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			around.press_esc()
 		return
-	if not Session.is_in() or around.has_menu() or around.notice.visible:
+	if not _is_listening():
 		return
 	if event is InputEventMouseButton:
 		_hear_mouse(event)
-	elif event is InputEventKey and event.pressed and not event.echo and build_mode.is_on:
-		if folks.keys.are_free_but(build_mode) and event.keycode == KEY_DELETE and hands.selection() != Rect2i():
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_route(event)
+
+
+# A key, or a mouse button given an action, to whoever has the keys now.
+func _route(event: InputEvent) -> void:
+	if not _is_listening():
+		return
+	# Ctrl+Z is undo to people, so it comes first, wherever I am, and never does what's on Z: it takes back the string I've
+	# just hung, or nothing. It's the key printed Z, whatever keyboard.
+	if event is InputEventKey and event.ctrl_pressed and event.keycode == KEY_Z:
+		if hands.mode == Hands.HANGING and folks.keys.are_free():
+			hands.undo_hanging()
+		return
+	if build_mode.is_on:
+		if folks.keys.are_free_but(build_mode) and event.is_action_pressed("delete_picked") and hands.selection() != Rect2i():
 			hands.delete_selection()
 		elif folks.keys.are_free_but(build_mode):
 			build_mode.hear_key(event)
-	elif event is InputEventKey and event.pressed and not event.echo and map.visible:
+	elif map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
-	elif event is InputEventKey and event.pressed and not event.echo and _storage_map() != null:
-		# Only walking is the map's: P and the rest still work.
+	elif _storage_map() != null:
+		# Only walking is the map's: the phone and the rest still work.
 		if folks.keys.are_free_but(_storage_map()):
 			_hear_key(event)
-	elif event is InputEventKey and event.pressed and not event.echo and folks.keys.are_free():
+	elif folks.keys.are_free():
 		_hear_key(event)
 
 
@@ -1623,9 +1666,6 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				pass
 			elif event.pressed and panel == null and not folks.is_asleep():
 				hands.put_in_at_pointer()
-		MOUSE_BUTTON_MIDDLE:
-			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
-				open_wheel()
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when build_mode.is_on:
 			# Not over the tray or the jobs list: a list that's scrolled as far as it goes lets the wheel through.
 			if event.pressed and _hands_free():
@@ -1640,104 +1680,112 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				hands.pick_slot(hands.slot + 1)
 
 
-func _hear_key(event: InputEventKey) -> void:
+func _hear_key(event: InputEvent) -> void:
 	if folks.is_asleep():
-		if event.physical_keycode == KEY_Z:
+		if event.is_action_pressed("sleep"):
 			Session.ask("get_up")
 		return
-	# Any key but turning and zooming the picture, or Ctrl, Shift and Alt by themselves, stops me going to bed. Z only does that.
-	var is_looking := event.physical_keycode in [KEY_Q, KEY_E, KEY_MINUS, KEY_KP_SUBTRACT, KEY_EQUAL, KEY_KP_ADD, KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META]
+	# Any key but the Camera ones, or Ctrl, Shift and Alt by themselves, stops me going to bed. Sleep only does that.
+	var is_looking: bool = event is InputEventKey and (event.physical_keycode in [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META] or Keys.is_camera(event))
 	if _to_bed != null and not is_looking:
 		_to_bed = null
-		if event.physical_keycode == KEY_Z:
+		if event.is_action_pressed("sleep"):
 			return
-	# Backspace or Ctrl+Z takes back the string I've just hung, and never goes to bed.
-	if hands.mode == Hands.HANGING and (event.physical_keycode == KEY_BACKSPACE or event.physical_keycode == KEY_Z and event.ctrl_pressed):
+	# Takes back the string I've just hung, and never goes to bed.
+	if hands.mode == Hands.HANGING and event.is_action_pressed("undo_string"):
 		hands.undo_hanging()
 		return
-	match event.physical_keycode:
-		KEY_TAB, KEY_I:
-			toggle_character(false)
-		KEY_C:
-			toggle_crafting()
-		KEY_F:
-			take_over()
-			# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
-			if panel is StoragePanel:
-				f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
-			elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
-				sit_on(hands.seat_beside(), false)
-			elif not panel is RoofPanel and _toggle_roofs():
-				pass
-			elif panel != null:
-				close_panel()
-			elif hands.usable() != 0:
-				if Session.state.builds[hands.usable()].what == "fridge":
-					open_build(hands.usable(), Things.STACK)
-				elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
-					Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
-				elif _can_hold_f_at(Session.state.builds[hands.usable()]):
-					f_hold = {"id": hands.usable(), "held": 0.0, "in_panel": false}
-				else:
-					open_build(hands.usable(), Things.STACK)
+	if event.is_action_pressed("backpack"):
+		toggle_character(false)
+	elif event.is_action_pressed("craft"):
+		toggle_crafting()
+	elif event.is_action_pressed("use_facing"):
+		take_over()
+		# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
+		if panel is StoragePanel:
+			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
+		elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
+			sit_on(hands.seat_beside(), false)
+		elif not panel is RoofPanel and _toggle_roofs():
+			pass
+		elif panel != null:
+			close_panel()
+		elif hands.usable() != 0:
+			if Session.state.builds[hands.usable()].what == "fridge":
+				open_build(hands.usable(), Things.STACK)
+			elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
+				Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
+			elif _can_hold_f_at(Session.state.builds[hands.usable()]):
+				f_hold = {"id": hands.usable(), "held": 0.0, "in_panel": false}
 			else:
-				hands.point_out_front()
-		KEY_R:
-			if panel is RoofPanel:
-				panel.turn_it()
-			else:
-				hands.start_spinning()
-		KEY_SHIFT:
-			if hands.can_tilt():
-				hands.toggle_grid()
-		KEY_H:
-			# Whatever's in the Off hand: the flashlight on or off.
-			Session.ask("light")
-		KEY_G:
-			# Whether visitors may sit there.
-			var seat := hands.seat_beside()
-			if seat != 0 and panel == null:
-				Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
-		KEY_B:
-			build_mode.toggle()
-		KEY_M:
-			toggle_map()
-		KEY_P:
-			toggle_phone()
-		KEY_X:
-			hands.stop()
-		KEY_Z:
-			# Ctrl+Z is undo to people, never bed.
-			if not event.ctrl_pressed:
-				sleep()
-		KEY_Q:
-			turn_camera(-1)
-		KEY_E:
-			turn_camera(1)
-		KEY_MINUS, KEY_KP_SUBTRACT:
-			screen.zoom(-1)
-		KEY_EQUAL, KEY_KP_ADD:
-			screen.zoom(1)
-		_:
-			var number: int = event.physical_keycode - KEY_1
-			if number >= 0 and number < Things.BAR:
-				take_over()
-				hands.pick_slot(number)
+				open_build(hands.usable(), Things.STACK)
+		else:
+			hands.point_out_front()
+	elif event.is_action_pressed("turn"):
+		if panel is RoofPanel:
+			panel.turn_it()
+		else:
+			hands.start_spinning()
+	elif event.is_action_pressed("place_freely"):
+		if hands.can_tilt():
+			hands.toggle_grid()
+	elif event.is_action_pressed("flashlight"):
+		# Whatever's in the Off hand: the flashlight on or off.
+		Session.ask("light")
+	elif event.is_action_pressed("private_seat"):
+		# Whether visitors may sit there.
+		var seat := hands.seat_beside()
+		if seat != 0 and panel == null:
+			Session.ask("private", {"id": seat, "is_private": not Session.state.builds[seat].get("is_private", false)})
+	elif event.is_action_pressed("build_mode"):
+		build_mode.toggle()
+	elif event.is_action_pressed("map"):
+		toggle_map()
+	elif event.is_action_pressed("phone"):
+		toggle_phone()
+	elif event.is_action_pressed("stop"):
+		hands.stop()
+	elif event.is_action_pressed("sleep"):
+		sleep()
+	elif event.is_action_pressed("turn_left"):
+		turn_camera(-1)
+	elif event.is_action_pressed("turn_right"):
+		turn_camera(1)
+	elif event.is_action_pressed("zoom_out"):
+		screen.zoom(-1)
+	elif event.is_action_pressed("zoom_in"):
+		screen.zoom(1)
+	elif event.is_action_pressed("expressions"):
+		open_wheel_if_free()
+	elif _hotbar_slot(event) >= 0:
+		take_over()
+		hands.pick_slot(_hotbar_slot(event))
 
 
 # While the map's open, WASD looks around it, so only these do anything. The hotbar still works.
-func _hear_map_key(event: InputEventKey) -> void:
-	match event.physical_keycode:
-		KEY_M:
-			toggle_map()
-		KEY_B:
-			map.close()
-			build_mode.open()
-		_:
-			var number: int = event.physical_keycode - KEY_1
-			if number >= 0 and number < Things.BAR:
-				take_over()
-				hands.pick_slot(number)
+func _hear_map_key(event: InputEvent) -> void:
+	if event.is_action_pressed("map"):
+		toggle_map()
+	elif event.is_action_pressed("build_mode"):
+		map.close()
+		build_mode.open()
+	elif _hotbar_slot(event) >= 0:
+		take_over()
+		hands.pick_slot(_hotbar_slot(event))
+
+
+# Which hotbar slot it picks, or -1.
+func _hotbar_slot(event: InputEvent) -> int:
+	for slot in Things.BAR:
+		if event.is_action_pressed("hotbar_%d" % (slot + 1)):
+			return slot
+	return -1
+
+
+# The expressions wheel, while my hands are free on the land and I'm awake.
+func open_wheel_if_free() -> void:
+	if panel == null and _has_mouse() and not folks.is_asleep():
+		open_wheel()
 
 
 # Storage and pallets, but not piles, which F picks up.

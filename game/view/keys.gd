@@ -128,6 +128,11 @@ static func walk_caps() -> String:
 	return (caps[0] + caps[1] + caps[2] + caps[3]) if one else " ".join(caps)
 
 
+# Whether it's one of the Camera actions' keys: turning, zooming or names, which only look.
+static func is_camera(event: InputEvent) -> bool:
+	return event is InputEventKey and ACTIONS.any(func(action): return action["group"] == "Camera" and event.is_action(action["id"]))
+
+
 static func action_for(event: InputEvent, places: Array) -> String:
 	for action in ACTIONS:
 		if action["heard"].any(func(place): return places.has(place)) and event.is_action(action["id"]):
