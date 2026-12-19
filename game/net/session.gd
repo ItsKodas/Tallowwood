@@ -177,11 +177,12 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 		_save_path = save.path
 		if save.get("format", SAVE_FORMAT) < SAVE_FORMAT:
 			_put_mornings_away()
+	state = world.state
+	# Food ages by the land's clock from the start, before anything is put away for those who are away.
+	Ages.set_clock(state)
+	if not save.is_empty():
 		for name in world.state.people:
 			world.go_away(name)
-	state = world.state
-	# Food ages by the land's clock from the start.
-	Ages.set_clock(state)
 	_door = Door.read(folder)
 	_waits.save = SAVE_SECONDS
 	_my_token = _token_or_first(token)
