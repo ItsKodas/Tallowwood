@@ -486,7 +486,8 @@ func _new_name(wanted: String) -> String:
 	return Looks.unused_name(wanted, taken)
 
 
-# Lets them in under the name they had before, or a new one, and gives the name.
+# Lets them in under the name they had before, the name they've brought if they've changed it since, or a new one, and gives
+# the name.
 func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	var before: Variant = _tokens.find_key(token)
 	# Still here on a connection that's going: properly away first, with nothing carried and nowhere to go.
@@ -499,6 +500,12 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	# Clothes this world never had for them, from before there were those choices, come from what they've brought.
 	var is_back: bool = state.people.has(player)
 	if is_back:
+		# And their name, unless somebody else has it here. Everything they did here is theirs under it.
+		var applicant: Variant = state.get("applicant", {}).get("name")
+		var wanted := People.name_back(state, player, look.name, applicant if applicant is String else "")
+		if wanted != player:
+			_rename(player, wanted)
+			player = wanted
 		var stored: Variant = state.people[player].look
 		var kept: Dictionary = Looks.fill_from(stored, look) if stored is Dictionary else look.duplicate()
 		for field in Looks.BODY:
@@ -519,6 +526,13 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
 	return player
+
+
+# Everywhere someone's known by name, on every PC and in what only the host keeps. They're always away when it happens.
+func _rename(from: String, to: String) -> void:
+	world.rename_person(from, to)
+	for list in [_tokens, _places, _peer_of]:
+		People.rekey(list, from, to)
 
 
 # Someone new leaves the colors of everyone who's ever been here alone, for when they're back, until that's all of them.

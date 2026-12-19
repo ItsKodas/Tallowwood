@@ -584,6 +584,10 @@ func _on_changed(change: Dictionary) -> void:
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
+		# The one renamed knows already.
+		"renamed":
+			if change.to != Session.me:
+				news.say("%s is %s now." % [change.from, change.to])
 		"went":
 			news.say("%s has gone." % change.name, News.SECONDS, News.WENT)
 			if router != null:

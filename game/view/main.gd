@@ -718,6 +718,13 @@ func _on_changed(change: Dictionary) -> void:
 			_float_goods(change.gives, Edges.middle(change.at))
 		"person":
 			folks.change(change.name)
+		# Whatever was kept under the old name goes. The next change about them shows them again.
+		"renamed":
+			folks.forget(change.from)
+			_hiding.forget(change.from)
+			_overlay.forget(change.from)
+			if talk != null:
+				talk.renamed(change.from, change.to)
 		"hit":
 			_show_hit(change)
 		"tap":

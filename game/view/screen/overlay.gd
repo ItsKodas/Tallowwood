@@ -57,6 +57,11 @@ func say_over(id: Variant, words: String) -> void:
 	_sayings[id] = {"words": words, "left": SAYS_FOR}
 
 
+# A friend's been renamed: what they were saying goes with the old name.
+func forget(id: Variant) -> void:
+	_sayings.erase(id)
+
+
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
 # it starts instead, for a few that start close together.
 func float_up(icon: String, text: String, at: Vector2, step := -1) -> void:

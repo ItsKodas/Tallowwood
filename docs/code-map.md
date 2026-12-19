@@ -46,6 +46,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops` and `Garden` are the rules for those systems.
 - `OldLand` grows land from before the plot got bigger. See Saves below.
+- `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
+  goes in `People.rename` too: `test_rename`'s whole-game sweep looks for any name it missed.
 
 ### `sim/`: the world, on the host
 
@@ -308,7 +310,9 @@ from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't go
 **What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
 to 1 MB). The host refuses if the land is too big to send. After that the joiner gets `changes`, `places` (everyone's
 position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. A joiner whose token
-the host knows comes back as the same person, with their own name and look.
+the host knows comes back as the same person, with their own clothes there. If their character's been renamed since,
+they're renamed there too (`Homestead.rename_person`, one `renamed` change), unless someone else has the name. Changes
+waiting at the welcome go to everyone else first, so nobody gets a change older than their welcome.
 
 **Versions must match exactly.** The host compares `hello.version` with its own `config/version`. Any difference is
 refused with "You've got an older version", even if the joiner's is newer. `hello` and `refused` stay first in

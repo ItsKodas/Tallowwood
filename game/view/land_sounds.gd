@@ -205,6 +205,10 @@ func hear(news: Dictionary) -> void:
 				_sounds.play("knock")
 		"went":
 			_sounds.play("car_door", 0.5)
+		# What's kept under the old name starts again under the new one.
+		"renamed":
+			for list in [_steps, _until_stroke, _until_chop, _strokes, _asleep]:
+				list.erase(news.from)
 		"person":
 			var is_asleep: bool = state.people[news.name].asleep
 			if _asleep.get(news.name, is_asleep) != is_asleep and _folks.places().has(news.name):

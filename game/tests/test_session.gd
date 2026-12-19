@@ -1,131 +1,6 @@
-extends RefCounted
+extends "res://tests/playing_together.gd"
 
 # Several PCs playing together, each a Session of its own, over a real connection on this one.
-
-const SESSION := preload("res://net/session.gd")
-const STEP := 0.05
-
-static var FOLDER := "user://test_session_%d/" % OS.get_process_id()
-static var _next_port := 27100 + OS.get_process_id() / 4 % 220 * 100
-
-var _port := 0
-var _sessions := []
-var _seen := {}
-# Pretend Steam accounts, made when a test wants them.
-var _net: Object = null
-var _steam_apps := []
-
-
-func _init() -> void:
-	_next_port += 1
-	_port = _next_port
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for session in _sessions:
-			session.leave()
-			session.free()
-		for app in _steam_apps:
-			app.free()
-		_remove(FOLDER)
-
-
-static func _remove(folder: String) -> void:
-	if DirAccess.dir_exists_absolute(folder):
-		for inner in DirAccess.get_directories_at(folder):
-			_remove(folder + inner + "/")
-		for file in DirAccess.get_files_at(folder):
-			DirAccess.remove_absolute(folder + file)
-		DirAccess.remove_absolute(folder)
-
-
-# As if on this person's own PC. The same owner again is the same PC.
-func pc(owner: String) -> Node:
-	var session := SESSION.new()
-	session.folder = FOLDER + owner + "/"
-	DirAccess.make_dir_recursive_absolute(session.folder)
-	_sessions.append(session)
-	var seen := {"why": [], "lost": 0, "answers": [], "traffic": 0, "places": {}, "was_on_purpose": null}
-	_seen[session] = seen
-	session.could_not_join.connect(func(why): seen.why.append(why))
-	session.lost_host.connect(func(was_on_purpose):
-		seen.lost += 1
-		seen.was_on_purpose = was_on_purpose)
-	session.player_moved.connect(func(player, place): seen.places[player] = place)
-	session.answered.connect(func(_action, why): seen.answers.append(why))
-	session.traffic_moved.connect(func(_traffic): seen.traffic += 1)
-	return session
-
-
-func run(seconds: float) -> void:
-	for i in ceili(seconds / STEP):
-		for session in _sessions:
-			session.step(STEP)
-		OS.delay_msec(2)
-
-
-# With the day started, as most tests want it going.
-func hosting(owner := "Sam", save := {}) -> Node:
-	var out := pc(owner)
-	out.host({"name": owner}, save, _port)
-	begin(out)
-	return out
-
-
-# As if someone had pressed Start day. Most tests aren't about the place's name, so it's left as it is.
-func begin(host: Node) -> void:
-	if host.state.get("awaits_start", false):
-		host.world.change({"do": "day_started", "by": host.me})
-
-
-# token is the character's, or "" for this PC's first.
-func joining(owner: String, name := owner, token := "") -> Node:
-	var out := pc(owner)
-	let_in(out, name, token)
-	return out
-
-
-# With the key from whoever's hosting, as a join code has.
-func let_in(friend: Node, name: String, token := "") -> void:
-	rejoin(friend, {"name": name}, token)
-
-
-# With a whole look.
-func rejoin(friend: Node, look: Dictionary, token := "") -> void:
-	friend.join("127.0.0.1", look, _port, Door.CODE, _sessions.filter(func(session): return session.is_host())[0]._door.key, token)
-	run(1.0)
-
-
-# As if on this person's PC, signed in to Steam as id.
-func steam_pc(owner: String, id: int) -> Node:
-	if _net == null:
-		_net = preload("res://tests/fake_steam_net.gd").new()
-	var app := SteamApp.new()
-	app.start(_net.app(id))
-	_steam_apps.append(app)
-	var out := pc(owner)
-	out.steam = app
-	return out
-
-
-# Hosting on Steam as 765, with 766 as a Steam friend.
-func steam_hosting() -> Node:
-	var out := steam_pc("Sam", 765)
-	out.steam._api.relations = {766: SteamApp.FRIEND}
-	out.host({"name": "Sam"}, {}, _port)
-	begin(out)
-	return out
-
-
-func steam_join(friend: Node, host: Node, name: String) -> void:
-	friend.join_steam(765, {"name": name}, host.party())
-	run(1.0)
-
-
-# Right next to it, with whatever's on this cell gone and this there instead.
-func set_up(host: Node, cell: Vector2i, what: String) -> void:
-	host.world.change({"do": "wild", "cell": cell, "what": what})
 
 
 func test_someone_joins_midway_and_sees_the_same(t):
@@ -672,13 +547,123 @@ func test_another_character_is_someone_else(t):
 	t.eq(sam.state.people.keys(), ["Sam", "Jo", "Jo 2"], "")
 
 
-func test_a_new_name_keeps_the_old_one_for_now(t):
+# Everyone's state the same as the host's, as far as what goes on by itself every moment allows.
+func same_as_host(t, host: Node, others: Array, note: String) -> void:
+	for session in [host] + others:
+		session.state.hour = 0.0
+		for work in session.state.work.values():
+			work.left = 0.0
+	for session in others:
+		t.eq(session.state.people.keys(), host.state.people.keys(), "%s: %s's people" % [note, session.me])
+		t.ok(session.state == host.state, "%s: %s's the same as the host" % [note, session.me])
+
+
+func test_a_new_name_renames_everywhere(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var al := joining("Al")
+	t.eq(sam.world.request("Jo", "no_parking", {"from": 3, "to": 4, "is_on": true}), "", "Jo marks no parking")
+	run(0.3)
+	var heard := {sam: [], al: [], jo: []}
+	for session in heard:
+		session.changed.connect(func(change): heard[session].append(change))
+	jo.leave()
+	run(0.5)
+	let_in(jo, "Joanne")
+	run(0.5)
+	t.eq([jo.me, jo.is_new_here], ["Joanne", false], "back, under the new name")
+	t.eq(sam.state.people.keys(), ["Sam", "Joanne", "Al"], "in the same place among everyone")
+	t.eq(sam.state.people.Joanne.look.name, "Joanne", "")
+	t.eq([sam.tokens().has("Jo"), sam.tokens().has("Joanne"), sam._places.has("Jo"), sam._places.has("Joanne")], [false, true, false, true], "")
+	var marked: Array = sam.state.no_parking.values()
+	t.ok(not marked.is_empty() and marked.all(func(by): return by == "Joanne"), "what Jo did is Joanne's: %s" % [marked])
+	var renamed := {"do": "renamed", "from": "Jo", "to": "Joanne"}
+	t.eq([heard[sam].count(renamed), heard[al].count(renamed)], [1, 1], "everyone else hears it")
+	t.eq(heard[jo].count(renamed), 0, "Joanne's PC has it already")
+	same_as_host(t, sam, [jo, al], "")
+	sam.save()
+	t.eq(sam.saves()[0].tokens.keys(), ["Sam", "Joanne", "Al"], "and saved")
+
+
+func test_sam_2_stays_while_sam_is_taken(t):
+	var al := hosting("Al")
+	var jo := joining("Jo", "Sam")
+	var bo := joining("Bo", "Sam")
+	t.eq([jo.me, bo.me], ["Sam", "Sam 2"], "")
+	bo.leave()
+	run(0.5)
+	let_in(bo, "Sam")
+	t.eq(bo.me, "Sam 2", "while somebody else is Sam")
+	jo.leave()
+	run(0.5)
+	let_in(jo, "Joanne")
+	bo.leave()
+	run(0.5)
+	let_in(bo, "Sam")
+	t.eq([jo.me, bo.me], ["Joanne", "Sam"], "Sam once it's free")
+	t.eq(al.state.people.keys(), ["Al", "Joanne", "Sam"], "")
+	run(0.5)
+	same_as_host(t, al, [jo, bo], "")
+
+
+# Sam back as Samuel, and Mia, whose character is called Sam, let in one after the other before the host's next step. Mia
+# takes the name Sam's just left.
+func test_two_arrivals_in_one_step(t):
+	var al := hosting("Al")
+	var sam := joining("Sam")
+	sam.leave()
+	run(0.5)
+	var mia := pc("Mia")
+	sam.join("127.0.0.1", {"name": "Samuel"}, _port, Door.CODE, al._door.key)
+	mia.join("127.0.0.1", {"name": "Sam"}, _port, Door.CODE, al._door.key)
+	var at_door := func(name: String) -> Variant:
+		for peer in al._strangers:
+			if al._strangers[peer].get("hello", {}).get("look", {}).get("name") == name and al._strangers[peer].has("salt"):
+				return peer
+		return null
+	# Each stops once it's at the door, so neither knocks before the other's there.
+	for i in 400:
+		al.step(STEP)
+		if at_door.call("Samuel") == null:
+			sam.step(STEP)
+		if at_door.call("Sam") == null:
+			mia.step(STEP)
+		if at_door.call("Samuel") != null and at_door.call("Sam") != null:
+			break
+		OS.delay_msec(2)
+	for name in ["Samuel", "Sam"]:
+		var peer: int = at_door.call(name)
+		al._hear_knock(peer, {"kind": Door.CODE, "proof": Door.proof(Door.CODE, al._door.key, al._strangers[peer].salt)})
+	al.step(STEP)
+	run(1.5)
+	t.eq([sam.me, mia.me], ["Samuel", "Sam"], "")
+	t.eq(al.state.people.keys(), ["Al", "Samuel", "Sam"], "")
+	same_as_host(t, al, [sam, mia], "")
+
+
+func test_reconnect_and_rename_leaves_no_ghost(t):
+	var sam := hosting()
+	var jo := joining("Jo")
+	var al := joining("Al")
+	# The same PC again, renamed, before the old connection's noticed as gone.
+	var again := joining("Jo", "Joanne")
+	run(1.0)
+	t.eq([again.me, sam.state.people.keys()], ["Joanne", ["Sam", "Joanne", "Al"]], "")
+	t.ok(not again.state.people.has("Jo"), "no Jo left behind on Joanne's PC")
+	t.eq([_seen[jo].lost, jo.is_in()], [1, false], "the old connection's gone")
+	same_as_host(t, sam, [again, al], "")
+
+
+func test_a_late_joiner_gets_the_renamed_state(t):
 	var sam := hosting()
 	var jo := joining("Jo")
 	jo.leave()
 	run(0.5)
 	let_in(jo, "Joanne")
-	t.eq([jo.me, sam.state.people.keys(), sam.state.people.Jo.look.name], ["Jo", ["Sam", "Jo"], "Jo"], "")
+	var bo := joining("Bo")
+	run(1.0)
+	t.eq(bo.state.people.keys(), ["Sam", "Joanne", "Bo"], "")
+	same_as_host(t, sam, [jo, bo], "")
 
 
 func test_back_on_a_new_connection_is_sent_away_first(t):
@@ -750,11 +735,11 @@ func test_the_host_plays_as_a_character(t):
 	t.ok(mine != Saves.token(sam.folder), "not this PC's first")
 	sam.leave()
 	var save: Dictionary = sam.saves()[0]
-	t.eq(sam.host({"name": "Someone"}, save, _port, false, mine), OK, "")
-	t.eq([sam.me, sam.state.people.keys(), sam.is_new_here], ["Mia", ["Mia"], false], "the same one again")
+	t.eq(sam.host({"name": "Mia Rose"}, save, _port, false, mine), OK, "")
+	t.eq([sam.me, sam.state.people.keys(), sam.is_new_here], ["Mia Rose", ["Mia Rose"], false], "the same one again, renamed")
 	sam.leave()
-	sam.host({"name": "Mia"}, sam.saves()[0], _port, false)
-	t.eq([sam.me, sam.is_new_here], ["Mia 2", true], "another character is someone else")
+	sam.host({"name": "Mia Rose"}, sam.saves()[0], _port, false)
+	t.eq([sam.me, sam.is_new_here], ["Mia Rose 2", true], "another character is someone else")
 
 
 # A welcomed PC never gets changes older than its welcome: it already has them. Everyone else does, and the host hears

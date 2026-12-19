@@ -387,6 +387,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.work[change.who] = change.work
 		"person":
 			to.people[change.name] = change.person
+		# Someone back under a new name, everywhere they were known by the old one. See People.
+		"renamed":
+			People.rename(to, change.from, change.to)
 		"clock":
 			to.hour = change.hour
 		"money":
@@ -607,6 +610,25 @@ func go_away(name: String) -> void:
 		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
 		change({"do": "went", "name": name})
 	_spots.erase(name)
+
+
+# For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
+# the host keeps. Nothing happens if the old name's nobody's or the new one's somebody's.
+func rename_person(from: String, to: String) -> void:
+	if not state.people.has(from) or state.people.has(to):
+		return
+	change({"do": "renamed", "from": from, "to": to})
+	for list in ["been_here", "has_paid"]:
+		if today.get(list) is Array:
+			today[list] = People.swapped(today[list], from, to)
+	# Today's credits are tonight's report.
+	for list in People.KEYED_IN_REPORT:
+		People.rekey(today.get(list), from, to)
+	for list in [_spots, _swung, _came_late]:
+		People.rekey(list, from, to)
+	rescue.rename(from, to)
+	crowd.rename(from, to, traffic.shoppers + staff.walkers)
+	traffic.rename(from, to)
 
 
 func stand(name: String, spot: Vector2) -> void:

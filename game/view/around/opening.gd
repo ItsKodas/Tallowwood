@@ -189,7 +189,9 @@ func _show_saves(saves: Array, from: int) -> void:
 		if new_here != "":
 			about = new_here + " " + about
 		var button := SaveButton.new(Session.name_of(save), about, look() if there.is_empty() else there, is_same(save, saves[0]))
-		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "With %s" % ", ".join(save.state.people.keys())
+		# Under the name I'll have there.
+		var names: Array = save.state.people.keys() if there.is_empty() else People.swapped(save.state.people.keys(), _name_in(save, _character.get("token", "")), there.name)
+		button.tooltip_text = ("The last save can't be opened, so this is from before it. " if save.is_earlier else "") + (new_here + " " if new_here != "" else "") + "With %s" % ", ".join(names)
 		button.pressed.connect(carry_on_pressed.emit.bind(save))
 		button.pointed_at.connect(_wear.bind(save))
 		var rename := ChunkyButton.new([{"icon": "pencil"}], rename_pressed.emit.bind(save))
@@ -212,15 +214,18 @@ func _wear(save: Dictionary) -> void:
 
 
 # Who I'd be carrying on in a save: my body, with the clothes it kept for me and anything it never had from my first
-# outfit. {} if the one played as has never been there.
+# outfit, and the name I'll have there. {} if the one played as has never been there.
 func look_in(save: Dictionary) -> Dictionary:
-	var stored: Variant = save.state.people.get(_name_in(save, _character.get("token", "")), {}).get("look")
+	var here := _name_in(save, _character.get("token", ""))
+	var stored: Variant = save.state.people.get(here, {}).get("look")
 	if not stored is Dictionary:
 		return {}
 	var mine := look()
 	var out := Looks.fill_from(stored, mine)
 	for field in Looks.BODY:
 		out[field] = mine[field]
+	# As the host works it out: my own name, unless someone else there has it. Nobody's asking for work as a save opens.
+	out.name = People.name_back(save.state, here, mine.name)
 	return Looks.clean(out)
 
 

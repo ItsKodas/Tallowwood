@@ -253,6 +253,50 @@ func test_load_shows_who_youd_be(t):
 	await _end(main)
 
 
+# Renamed since, Ann is shown as she'll be there: with her new name, or as near as is free in that save.
+func test_load_shows_the_name_youll_have(t):
+	_use_folder()
+	var ann := _add("Ann", "female", "long", "none")
+	var bob := _add("Bob", "male", "buzz", "cap")
+	_save_with([ann, bob])
+	Characters.change(_folder, ann.id, "Annie", Characters.look_of(ann))
+	Characters.play_as(_folder, ann.id)
+	var main := await _begin()
+	var around := main.around
+	around.open_way(Opening.LOAD)
+	await _frames()
+	var save: Dictionary = Session.saves()[0]
+	var opening: Opening = around.screen
+	t.eq(opening.look_in(save).name, "Annie", "her new name")
+	var button: SaveButton = _save_buttons(opening)[0]
+	t.eq(button.tooltip_text, "With Annie, Bob", "")
+	Characters.change(_folder, ann.id, "bob", Characters.look_of(ann))
+	around.open_way(Opening.LOAD)
+	await _frames()
+	opening = around.screen
+	t.eq(opening.look_in(save).name, "bob 2", "Bob's there already")
+	t.eq(_save_buttons(opening)[0].tooltip_text, "With bob 2, Bob", "")
+	Characters.change(_folder, ann.id, "Ann", Characters.look_of(ann))
+	around.open_way(Opening.LOAD)
+	await _frames()
+	t.eq((around.screen as Opening).look_in(save).name, "Ann", "the same as before")
+	await _end(main)
+
+
+# Everyone hears who someone is now, except whoever it is, and nothing's left drawn under the old name.
+func test_friends_hear_of_a_rename(t):
+	_use_folder()
+	var main := await _begin()
+	main.folks._met[["Jo", SAM]] = 0.0
+	main._overlay.say_over("Jo", "G'day")
+	for change in [{"do": "renamed", "from": "Jo", "to": "Joanne"}, {"do": "renamed", "from": "Sammy", "to": SAM}]:
+		Session.changed.emit(change)
+	await _frames()
+	t.eq(main.around.news.showing().filter(func(line): return line.contains(" now.")), ["Jo is Joanne now."], "not for my own")
+	t.eq([main.folks._met.size(), main._overlay._sayings.has("Jo")], [0, false], "forgotten")
+	await _end(main)
+
+
 func test_hosting_sends_the_character(t):
 	_use_folder()
 	var sam := _add("Sam", "male", "buzz", "cap")
