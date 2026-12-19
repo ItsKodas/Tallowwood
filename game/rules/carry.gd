@@ -26,11 +26,11 @@ static func room_in(person: Dictionary) -> int:
 
 
 # The slot of one list where some of this would go first, or -1 if there's no room: a stack of the same thing, then an empty slot.
-static func landing(person: Dictionary, list: String, item: String) -> int:
+static func landing(person: Dictionary, list: String, item: String, like: Dictionary = {}) -> int:
 	var slots: Array = person[list]
 	var end: int = slots.size() if list == "bar" else room_in(person)
 	for i in end:
-		if slots[i] != null and slots[i].item == item and slots[i].count < Bag.stack_of(item):
+		if Bag.same_stack(slots[i], item, like) and slots[i].count < Bag.stack_of(item):
 			return i
 	for i in end:
 		if slots[i] == null:
@@ -39,8 +39,8 @@ static func landing(person: Dictionary, list: String, item: String) -> int:
 
 
 # How many more of something would go in.
-static func room_for(person: Dictionary, item: String) -> int:
-	return Bag.room_for(person.bar, item) + Bag.room_for(person.pack.slice(0, room_in(person)), item)
+static func room_for(person: Dictionary, item: String, like: Dictionary = {}) -> int:
+	return Bag.room_for(person.bar, item, like) + Bag.room_for(person.pack.slice(0, room_in(person)), item, like)
 
 
 static func everything(person: Dictionary) -> Array:
@@ -53,29 +53,39 @@ static func count(person: Dictionary, item: String) -> int:
 
 # First onto stacks of the same thing, in the hotbar and then the backpack. Then into empty hotbar slots, then empty backpack
 # slots. Gives back how many didn't fit.
-static func put(person: Dictionary, item: String, many: int) -> int:
-	return _put_in_rows([person.bar, person.pack], [person.bar.size(), room_in(person)], item, many)
+static func put(person: Dictionary, item: String, many: int, like: Dictionary = {}) -> int:
+	return _put_in_rows([person.bar, person.pack], [person.bar.size(), room_in(person)], item, many, like)
 
 
 # Only into one of them: "bar" or "pack".
-static func put_in(person: Dictionary, list: String, item: String, many: int) -> int:
-	return _put_in_rows([person[list]], [person.bar.size() if list == "bar" else room_in(person)], item, many)
+static func put_in(person: Dictionary, list: String, item: String, many: int, like: Dictionary = {}) -> int:
+	return _put_in_rows([person[list]], [person.bar.size() if list == "bar" else room_in(person)], item, many, like)
 
 
-# ends is how many slots of each row can be filled.
-static func _put_in_rows(rows: Array, ends: Array, item: String, many: int) -> int:
+# ends is how many slots of each row can be filled. Stacks of the same day first; a stack that takes goods keeps the older stamp.
+static func _put_in_rows(rows: Array, ends: Array, item: String, many: int, like: Dictionary = {}) -> int:
+	var food := Ages.is_food(item)
 	for wants_started in [true, false]:
 		for r in rows.size():
 			var slots: Array = rows[r]
 			for i in ends[r]:
 				if many <= 0:
 					return 0
-				if (slots[i] != null) != wants_started or (wants_started and slots[i].item != item):
+				if wants_started:
+					if not Bag.same_stack(slots[i], item, like):
+						continue
+				elif slots[i] != null:
 					continue
 				var already: int = slots[i].count if wants_started else 0
 				var moved := mini(Bag.stack_of(item) - already, many)
 				if moved > 0:
-					slots[i] = {"item": item, "count": already + moved}
+					if wants_started:
+						slots[i] = Bag._with(slots[i], already + moved, like)
+					else:
+						var fresh := {"item": item, "count": moved}
+						if food:
+							fresh.merge(Bag.stamp_of(like))
+						slots[i] = fresh
 					many -= moved
 	return many
 
@@ -89,16 +99,16 @@ static func fits(person: Dictionary, goods: Dictionary) -> bool:
 	return true
 
 
-# From the backpack first, so what's in hand goes last. Says how many it got.
-static func take(person: Dictionary, item: String, many: int) -> int:
-	var taken := Bag.take(person.pack, item, many)
-	return taken + Bag.take(person.bar, item, many - taken)
+# From the backpack first, so what's in hand goes last. Says how many it got. Adds a record to took for each stack, as Bag.take does.
+static func take(person: Dictionary, item: String, many: int, took: Array = []) -> int:
+	var taken := Bag.take(person.pack, item, many, took)
+	return taken + Bag.take(person.bar, item, many - taken, took)
 
 
 # Moves up to this many from a slot of storage into what someone carries, and says how many went.
 static func pour_in(from: Array, slot: int, person: Dictionary, many: int) -> int:
 	var wanted := mini(from[slot].count, many)
-	var moved := wanted - put(person, from[slot].item, wanted)
+	var moved := wanted - put(person, from[slot].item, wanted, Bag.stamp_of(from[slot]))
 	if moved > 0:
 		Bag.take_from(from, slot, moved)
 	return moved

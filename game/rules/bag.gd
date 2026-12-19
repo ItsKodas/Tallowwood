@@ -33,26 +33,78 @@ static func is_empty(slots: Array) -> bool:
 	return slots.all(func(slot): return slot == null)
 
 
-# Puts in what fits, onto started stacks first, and gives back how many didn't.
-static func put(slots: Array, item: String, many: int) -> int:
+# The slot's day, off and at, and nothing else.
+static func stamp_of(slot: Dictionary) -> Dictionary:
+	var out := {}
+	for key in ["day", "off", "at"]:
+		if slot.has(key):
+			out[key] = slot[key]
+	return out
+
+
+# True if this slot holds the item and, for food, of the same day as like (a stamp; {} is fresh today).
+static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
+	if slot == null or slot.item != item:
+		return false
+	return not Ages.is_food(item) or Ages.day_of(slot) == Ages.day_of(like)
+
+
+# The slot with this many in it, keeping its other fields. A stack that takes goods keeps the older stamp: an empty like is
+# fresh today, so it never makes the stack older.
+static func _with(slot: Dictionary, count: int, like: Dictionary) -> Dictionary:
+	var out: Dictionary = slot.duplicate()
+	out.count = count
+	if Ages.is_food(slot.item) and not like.is_empty():
+		var worse := Ages.older(stamp_of(slot), like)
+		for key in worse:
+			out[key] = worse[key]
+	return out
+
+
+# The worst stamp of all the records Bag.take gave, or {} for none.
+static func oldest(took: Array) -> Dictionary:
+	var out := {}
+	var any := false
+	var stamped := false
+	for record in took:
+		var stamp := stamp_of(record)
+		stamped = stamped or not stamp.is_empty()
+		if stamp.is_empty():
+			stamp = {"day": Ages.today}
+		out = stamp if not any else Ages.older(out, stamp)
+		any = true
+	return out if stamped else {}
+
+
+# Puts in what fits, onto started stacks of the same day first, and gives back how many didn't. like is the stamp of what goes in.
+static func put(slots: Array, item: String, many: int, like: Dictionary = {}) -> int:
+	var food := Ages.is_food(item)
 	for wants_started in [true, false]:
 		for i in slots.size():
 			if many <= 0:
 				return 0
-			if (slots[i] != null) != wants_started or (wants_started and slots[i].item != item):
+			if wants_started:
+				if not same_stack(slots[i], item, like):
+					continue
+			elif slots[i] != null:
 				continue
 			var already: int = slots[i].count if wants_started else 0
 			var moved := mini(stack_of(item) - already, many)
 			if moved > 0:
-				slots[i] = {"item": item, "count": already + moved}
+				if wants_started:
+					slots[i] = _with(slots[i], already + moved, like)
+				else:
+					var fresh := {"item": item, "count": moved}
+					if food:
+						fresh.merge(stamp_of(like))
+					slots[i] = fresh
 				many -= moved
 	return many
 
 
-# True if all of goods, {item: count}, fits at once.
 # How many more of something would go in.
-static func room_for(slots: Array, item: String) -> int:
-	return slots.reduce(func(sum, slot): return sum + (stack_of(item) if slot == null else stack_of(item) - slot.count if slot.item == item else 0), 0)
+static func room_for(slots: Array, item: String, like: Dictionary = {}) -> int:
+	return slots.reduce(func(sum, slot): return sum + (stack_of(item) if slot == null else stack_of(item) - slot.count if same_stack(slot, item, like) else 0), 0)
 
 
 static func fits(slots: Array, goods: Dictionary) -> bool:
@@ -63,18 +115,39 @@ static func fits(slots: Array, goods: Dictionary) -> bool:
 	return true
 
 
-# Takes up to this many, from the last slots first, and says how many it got.
-static func take(slots: Array, item: String, many: int) -> int:
-	var taken := 0
+# Takes up to this many and says how many it got. Food goes oldest first, then from the last slots; anything else from the last
+# slots. Adds a {count, ...stamp} record to took for each stack it took from.
+static func take(slots: Array, item: String, many: int, took: Array = []) -> int:
+	var order := []
 	for i in range(slots.size() - 1, -1, -1):
-		if slots[i] != null and slots[i].item == item and taken < many:
-			taken += take_from(slots, i, many - taken)
+		if slots[i] != null and slots[i].item == item:
+			order.append(i)
+	if Ages.is_food(item):
+		order.sort_custom(func(a, b):
+			var da := Ages.day_of(slots[a])
+			var db := Ages.day_of(slots[b])
+			if da != db:
+				return da < db
+			var oa: float = slots[a].get("off", INF)
+			var ob: float = slots[b].get("off", INF)
+			if oa != ob:
+				return oa < ob
+			return a > b)
+	var taken := 0
+	for i in order:
+		if taken >= many:
+			break
+		var record := stamp_of(slots[i])
+		var got := take_from(slots, i, many - taken)
+		record["count"] = got
+		took.append(record)
+		taken += got
 	return taken
 
 
 static func take_from(slots: Array, slot: int, many: int) -> int:
 	var taken := mini(slots[slot].count, many)
-	slots[slot] = null if taken == slots[slot].count else {"item": slots[slot].item, "count": slots[slot].count - taken}
+	slots[slot] = null if taken == slots[slot].count else _with(slots[slot], slots[slot].count - taken, {})
 	return taken
 
 
@@ -82,7 +155,7 @@ static func take_from(slots: Array, slot: int, many: int) -> int:
 static func pour(from: Array, slot: int, to: Array, many: int) -> int:
 	var item: String = from[slot].item
 	var wanted := mini(from[slot].count, many)
-	var moved := wanted - put(to, item, wanted)
+	var moved := wanted - put(to, item, wanted, stamp_of(from[slot]))
 	if moved > 0:
 		take_from(from, slot, moved)
 	return moved
@@ -98,14 +171,14 @@ static func pour_like(from: Array, slot: int, to: Array, many: int) -> int:
 	return out
 
 
-# Swaps two slots of a row, or tops up the second if they hold the same thing.
+# Swaps two slots of a row, or tops up the second if they hold the same thing from the same day.
 static func shift(slots: Array, from: int, to: int) -> void:
 	if from == to or slots[from] == null:
 		return
-	if slots[to] != null and slots[to].item == slots[from].item:
+	if same_stack(slots[to], slots[from].item, stamp_of(slots[from])):
 		var moved := mini(stack_of(slots[to].item) - slots[to].count, slots[from].count)
 		if moved > 0:
-			slots[to] = {"item": slots[to].item, "count": slots[to].count + moved}
+			slots[to] = _with(slots[to], slots[to].count + moved, stamp_of(slots[from]))
 			take_from(slots, from, moved)
 		return
 	var other: Variant = slots[to]
