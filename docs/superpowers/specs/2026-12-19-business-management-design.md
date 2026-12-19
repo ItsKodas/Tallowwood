@@ -118,7 +118,8 @@ The owner said to write it up this way after seeing these.
 - **One per plot.** *(owner)* The build menu refuses a second one, planned or built: "There's already a road sign." It
   still goes by the road, as today.
 - **Required for anyone to stop and buy.** With no finished road sign, drivers drive past. Nothing has to be listed on it.
-  *(owner)*
+  *(owner)* That includes hungry drivers, who today decide at a counter without any sign: they now decide at the road
+  sign, as goods drivers do. *(my call, after the builder check: one rule for everyone)*
 - **Open and closed for the whole plot.** *(owner)* `state.is_closed` stays one switch, set from Y's Sign tab or by
   clicking the sign (F), which opens Y on the Sign tab. *(my call)* While closed:
   - nobody stops to buy: no goods drivers, no hungry drivers, and no rung contacts, as today;
@@ -147,7 +148,13 @@ the server stands.
 - **Each counter and bell has an Open switch** in Y, on by default. *(my call: today a menu board can close one counter
   while the rest stay open, so a solo cook can stop taking orders without closing the whole plot. The road sign still
   closes everything.)*
-- New counters and bells start with an empty list and say so in Y ("Sells nothing yet"). *(my call)*
+- **What a new till starts with** *(my call, after the builder check)*, so a crew that never opens Y still sells:
+  - an **honesty box** starts on **Everything here**: every good in its zone's storage that's to spare (keep back still
+    counts). It works like a storage's "Anything" chip: picking any single thing turns it off, and turning it back on
+    clears the single things;
+  - a **counter or bell** starts with **every dish**, and no goods, so a café counter never sells its own ingredients by
+    surprise. Goods are added in Y.
+  - A till whose list is empty says so in Y ("Sells nothing yet").
 
 **The honesty box** is new:
 
@@ -280,6 +287,9 @@ Storage. Clicking a Help Wanted sign opens Y on the Staff tab.
 
 Old saves load and keep selling what they sold. *(my calls throughout)*
 
+- **No road sign** (a café-only plot can have none today): nobody would stop, so the save gets the sign's materials (5
+  wood, 2 sticks) on a pallet by the road, and the morning card says once: "Drivers need a road sign now. Put one up by
+  the road." *(my call, after the builder check: placing a sign for the crew could land somewhere they don't want it)*
 - **Several road signs:** the oldest stays the road sign. The others are taken down, and their wood and sticks go to the
   back store (as a pallet beside the road sign if there's no room). The morning card says so once.
 - **What signs sold:** each zone that had a selling sign gets a **free honesty box**, placed on a free tile next to where
@@ -305,12 +315,19 @@ Old saves load and keep selling what they sold. *(my calls throughout)*
 
 ## Step 2: Restaurant service
 
+**When it's built** *(my call, after the builder check)*: step 2 is planned once the hot food design is approved, because
+hot dishes may wait somewhere other than a fridge (a warmer, the stove) and be made somewhere other than a prep table.
+Step 2 reads both through one small question each dish answers: **where are its ready plates, and which station makes
+it.** Today that's "a fridge" and "the prep table". Step 1 doesn't depend on the hot food design and goes first.
+
 ### Take orders only
 
 - A switch on each counter and bell in Y: **Take and serve** (today's behaviour) or **Take orders only**. *(owner)*
 - **At a Take orders only till**, the customer at the front orders one dish. The server (a player pressing F, or counter
   staff) takes it, and it goes on the **Orders list**. They don't pay yet. *(my call: they pay when the food reaches
   them, as today, so a meal that never comes costs them nothing)*
+- **Goods at a Take orders only till** are served and paid at the till as usual; only dishes go on the Orders list.
+  *(my call, after the builder check)*
 - They then go and wait *(owner)*:
   - **ordered inside a building** (the till's queue is on a building's floor): the best free seat in that building, or,
     with none, elsewhere as below;
@@ -331,7 +348,7 @@ Old saves load and keep selling what they sold. *(my calls throughout)*
   - **Out of it:** neither.
 - At most six lines show, then "+3 more". *(my call)* Words only, in pixel letters; no strip of ticket cards and no
   timers on the list (the timers are over the customers). *(my call, to stay away from PlateUp and Overcooked)*
-- It's part of the saved world (`state.orders`), so friends joining midway see it. Orders come off when served, given
+- It's part of the saved world (a new field; `state.orders` is already taken by phone deliveries), so friends joining midway see it. Orders come off when served, given
   up on, or when the day ends.
 
 ### Markers for orders
@@ -380,9 +397,13 @@ Old saves load and keep selling what they sold. *(my calls throughout)*
   on the sign under its name, as its three lines do today, in pixel letters.
 - A promoted thing only lights up while it's on offer (on an open till's list with stock), as the sign's lines light up
   today. *(my call)*
-- **What it does** *(owner: more likely to buy)*: drivers passing who want a promoted thing are more likely to stop, and a
-  driver who stops is more likely to buy a promoted thing first. The figures are for the balance reviewers; starting
-  figures: half again as likely to stop for it, and three times as likely to pick it first. *(my call)*
+- **What it does** *(owner: more likely to buy)*. Today a passing driver always stops if any of their wants is on offer,
+  so there's no stop chance to raise. Instead *(my call, after the builder check, so no save earns less than now)*:
+  - a passing driver who reads the sign may **add a promoted thing to their wants** (starting figure: 1 in 4 for each
+    lit promoted thing), so more of them stop;
+  - a driver who stops buys a promoted thing **first** if it's among their wants.
+  - Hungry drivers work the same way with a promoted dish.
+  The balance reviewers set the final figure.
 
 ### The menu board
 
