@@ -5,6 +5,21 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Drivers pay at tills now: counters, service bells, and the new honesty box (4 wood, in Selling). Each till has its own
+  list of what it sells; a new one sells what's in its zone's crates and shelves, and a counter by a kitchen sells
+  every dish too. Zones grow from tills, not the road sign.
+- Goods buyers queue at a counter when someone's around to serve: press F, no plate needed, and sometimes they ask for
+  one more thing. With nobody around they pay at the honesty box, though not everyone pays in full. Empty it with F;
+  what's left goes into the wallet at the end of the day.
+- There's one road sign, and nobody stops without it. It shows the place's name and REST AREA when there's a free seat
+  at a good spot. Hungry drivers decide at the sign too, and stay away while the place is closed.
+- Stockpiles never sell: staff carry from them into crates and shelves in the zone.
+- Y opens Business: what each till sells and keeps back, its Open switch, staff, the sign, and today's takings. The
+  phone's Business app, the sign's panel and the menu board's panel are gone; menu boards are decoration for now.
+- A ring over everyone queueing shows how long they'll wait.
+- Opening a land from before this, it keeps selling: one road sign stays (the rest come down onto a pallet), each shop
+  that sold from the sign gets an honesty box, counters keep their menus, and goods that sold from a stockpile get a
+  crate. The morning card says what changed.
 - Lots of cars can use your car parks at once now. Each books the lane ahead so nobody meets head on, takes its turn,
   waits for people in the way (with a toot), and keeps left until just before turning into a space. Drivers walk round
   parked cars, and the ambulance stops clear of driveways.

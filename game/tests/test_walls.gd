@@ -93,7 +93,8 @@ func test_the_way_out_is_never_through_a_wall(t):
 func shop_inside() -> int:
 	var id: int = land.state.next_id
 	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(22, 9), "turn": 0, "left": 0, "slots": [{"item": "wood", "count": 20}, null, null, null]}})
-	land.change({"do": "build", "id": id + 1, "build": {"what": "sign", "cell": Vector2i(18, 1), "turn": 0, "left": 0, "sells": ["wood"]}})
+	land.change({"do": "build", "id": id + 1, "build": {"what": "sign", "cell": Vector2i(18, 1), "turn": 0, "left": 0}})
+	till_selling(["wood"], Vector2i(23, 8))
 	return id
 
 
@@ -122,7 +123,7 @@ func test_drivers_use_the_door(t):
 				crossed.append(now)
 			last = now
 	t.eq(crossed, [], "never through a wall")
-	t.ok(land.state.money > 0, "they bought some")
+	t.ok(paid() > 0, "they bought some")
 
 
 func test_with_no_door_they_leave(t):
@@ -130,7 +131,7 @@ func test_with_no_door_they_leave(t):
 	shop_inside()
 	wait_for_shopper()
 	drive(60.0)
-	t.eq([land.state.money, land.today.no_way, land.traffic.vehicles.size()], [0, 1, 0], "and it counts for the morning report")
+	t.eq([paid(), land.today.no_way, land.traffic.vehicles.size()], [0, 1, 0], "and it counts for the morning report")
 
 
 func test_walled_in_while_shopping(t):
@@ -154,5 +155,5 @@ func test_built_in_front_of_a_driver(t):
 		drive(0.05)
 	put(door, WALL)
 	drive(90.0)
-	t.ok(land.state.money > 0, "they went round to the other door")
+	t.ok(paid() > 0, "they went round to the other door")
 	t.eq(land.traffic.vehicles.size(), 0, "and left")

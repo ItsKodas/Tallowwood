@@ -221,7 +221,7 @@ func _say_short() -> void:
 	_short_at = now
 	var words := Stocking.note(Session.state, zone) if zone != 0 else ""
 	short_note.text = words if words != "" else " "
-	short_note.color = SignPanel.ink_for(words)
+	short_note.color = Stocking.ink_for(words)
 
 
 func _standing(ids: Array) -> Array:

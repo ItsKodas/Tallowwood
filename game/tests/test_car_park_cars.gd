@@ -75,15 +75,16 @@ func drive(seconds: float) -> void:
 		land.traffic.step(0.05)
 
 
-# Without wiping the land: a crate of stock on free grass, and a sign by the road selling it. Gives the crate's id.
+# Without wiping the land: a crate of stock on free grass, an honesty box beside it selling it, and a sign by the road.
+# Gives the crate's id.
 func stock_up(sells: Array, stock: Dictionary, crate_at := Vector2i(27, 2), sign_at := Vector2i(28, 0)) -> int:
 	land.stand(SAM, Vector2(crate_at) + Vector2(0.5, 1.5))
 	var crate := build(SAM, "crate", crate_at)
 	give(SAM, stock)
 	land.request(SAM, "store_all", {"id": crate})
 	land.stand(SAM, Vector2(sign_at) + Vector2(1.0, 1.5))
-	var sign := build(SAM, "sign", sign_at)
-	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	build(SAM, "sign", sign_at)
+	till_selling(sells, crate_at + Vector2i(1, 0))
 	return crate
 
 
@@ -438,7 +439,7 @@ func test_the_driver_gets_out_behind_the_car_and_comes_back(t):
 	t.ok(was_parked, "it parked in a space")
 	t.eq(first, door, "the driver got out at its door")
 	t.ok(map().lanes.has(Vector2i(door.floor())), "in the lane behind it, at %s" % door)
-	t.eq(land.state.money, 16, "four at 4 each")
+	t.eq(paid(), 16, "four at 4 each")
 	t.eq([land.traffic.vehicles.size(), land.traffic.shoppers.size()], [0, 0], "and drove off")
 	t.eq(land.state.in_spaces, {}, "leaving the space empty")
 
@@ -646,8 +647,7 @@ func rest_far_from_the_car_park(room: int) -> Dictionary:
 	roomy()
 	land.state.hour = 21.0
 	land.stand(SAM, Vector2(71.0, 1.5))
-	var sign := build(SAM, "sign", Vector2i(70, 0))
-	land.request(SAM, "rest_board", {"id": sign, "is_up": true})
+	build(SAM, "sign", Vector2i(70, 0))
 	put("bench", Vector2i(72, 3))
 	put("campfire", Vector2i(72, 5))
 	land.traffic.step(1.1)
@@ -728,8 +728,7 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	roomy()
 	land.state.hour = 21.0
 	land.stand(SAM, Vector2(29.0, 1.5))
-	var sign := build(SAM, "sign", Vector2i(28, 0))
-	t.eq(land.request(SAM, "rest_board", {"id": sign, "is_up": true}), "", "the board's up")
+	t.ok(build(SAM, "sign", Vector2i(28, 0)) != 0, "the sign's up")
 	put("bench", Vector2i(30, 3))
 	put("campfire", Vector2i(30, 5))
 	land.traffic.step(1.1)
@@ -743,8 +742,7 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	t.eq(land.state.in_spaces, {}, "")
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	var counter := put("counter", Vector2i(31, 2))
-	put("menu_board", Vector2i(33, 1), 0, {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(31, 2), 0, {"till": Tills.only(["garden_salad"])})
 	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
 	var hungry := land.traffic.add_hungry(["garden_salad"])
 	var ate := until_gone(hungry, Dishes.PATIENCE + Dishes.PATIENCE_SEAT + 90.0)
@@ -2589,13 +2587,15 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 	dusk_by_the_counter(t)
 
 
-# With this luck and these ids, before EDGES_OUT_AFTER, a car leaving waited 69 s at the road's edge for a gap the dusk
-# traffic seldom left, and the car park stood still behind it for 30 s, to 226 s.
+# With this luck and these ids, a car leaving waits at the road's edge for a gap the dusk traffic seldom leaves, past
+# EDGES_OUT_AFTER (asserted), where before that rule it waited 69 s and the car park stood still behind it for 30 s.
 func test_a_dusk_where_a_leaver_waits_for_the_road(t):
 	dusk_by_the_counter(t, LEAVER_LUCK, 1072561)
 
 
 const LEAVER_LUCK := 1
+const HUNGRY_UNTIL := 150.0
+const END_BY := 480.0
 
 
 # A busy dusk, with an open counter beside the car park and five players about, for 240 s: the rules hold, and every car
@@ -2608,8 +2608,7 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 		land.stand(name, Vector2(42.5, 20.5))
 	land.stand(SAM, Vector2(43.5, 20.5))
 	pave(Vector2i(40, 10), Vector2i(41, 15))
-	var counter := put("counter", Vector2i(42, 12))
-	put("menu_board", Vector2i(42, 10), 0, {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(42, 12), 0, {"till": Tills.only(["garden_salad"])})
 	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
 	land.state.hour = 18.5
 	land.traffic._until_next = [1.0, 2.5]
@@ -2631,10 +2630,18 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 	var in_space := {}
 	var at_edge := {}
 	var time := 0.0
-	while time < 480.0:
+	# Nobody serves the counter, so a diner who came just before 240 s waits out all their patience, up to
+	# PATIENCE + PATIENCE_SEAT + PATIENCE_BACK for each one ahead, then walks back and leaves. From HUNGRY_UNTIL no one new
+	# decides to eat (cars on the road that haven't are put off), so the queue stops growing, and the last diner has had all
+	# their patience run out well before END_BY. Traffic goes on to 240 s.
+	while time < END_BY:
+		if time >= HUNGRY_UNTIL:
+			land.traffic._until_hungry = 1e9
+			for one in land.traffic.vehicles:
+				if not one.has("hungry_for"):
+					one.hungry = []
 		if time >= 240.0:
 			land.traffic._until_next = [1e9, 1e9]
-			land.traffic._until_hungry = 1e9
 		land.traffic.step(0.05)
 		time += 0.05
 		invariants(watch)
@@ -2660,6 +2667,8 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0,
 		in_space.values().max() if not in_space.is_empty() else 0.0, at_edge.values().max() if not at_edge.is_empty() else 0.0, time])
 	t.ok(visits.size() >= 5, "cars came: %d (%s)" % [visits.size(), again])
+	if ids > 0:
+		t.ok(at_edge.values().max() >= Traffic.EDGES_OUT_AFTER, "a leaver waited out EDGES_OUT_AFTER at the road's edge: %.1f s (%s)" % [at_edge.values().max(), again])
 	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left (%s)" % again)
 	t.eq(land.state.in_spaces, {}, "the spaces are empty (%s)" % again)
 	t.eq(watch.get("bad", {}), {}, "the rules held (%s)" % again)

@@ -71,14 +71,15 @@ func test_it_draws_as_bundles_inside_its_footprint(t):
 	t.ok(bundles._points.size() != mound._points.size(), "its own look")
 
 
-func test_sticks_from_it_go_on_sale(t):
+func test_sticks_in_it_never_sell(t):
 	start([SAM])
 	clear_land()
 	land.traffic._until_next = [1e9, 1e9]
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	t.eq(land.request(SAM, "paint", {"id": sign, "sells": ["sticks"]}), "", "")
+	build(SAM, "sign", Vector2i(20, 1))
+	var box := till_selling(["sticks"], Vector2i(22, 3))
 	land.stand(SAM, Vector2(25.5, 6.5))
 	var pile := build(SAM, "sticks_stockpile", Vector2i(24, 4))
 	give(SAM, {"sticks": 30})
 	land.request(SAM, "store_matching", {"id": pile})
-	t.eq(Homestead.on_offer(land.state), {"sticks": [pile]}, "the sticks are for sale, as the other stockpiles' goods are")
+	t.eq([Zones.zone_of(land.state, pile), Bag.count(land.state.builds[pile].slots, "sticks")], [Zones.zone_of(land.state, box), 30], "in the shop")
+	t.eq(Homestead.on_offer(land.state), {}, "but a stockpile never sells, as the other stockpiles don't")

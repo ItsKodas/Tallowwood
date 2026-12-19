@@ -227,17 +227,17 @@ func test_an_old_counter_still_fetches_from_its_fridge(t):
 	t.ok(land.traffic._has_nearby(land.state.builds[counter], "garden_salad"), "")
 
 
-func test_a_fridge_on_a_signs_room_still_serves_a_counter_13_away(t):
+func test_a_fridge_on_a_tills_room_still_serves_a_counter_13_away(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
-	# On a tile of the sign's room, so in its zone.
+	var box := put(Tills.BOX, Vector2i(41, 0))
+	# On a tile of the box's room, so in its zone.
 	var fridge := put("fridge", Vector2i(40, 2))
-	# 15 from the sign, straight back from the road.
+	# 15 from the box, straight back from the road.
 	var counter := put("counter", Vector2i(41, 15))
 	var table := put("prep_table", Vector2i(40, 10))
 	t.eq(snappedf(Plot.middle_of(land.state.builds[fridge]).distance_to(Plot.middle_of(land.state.builds[counter])), 1.0), 13.0, "13 away")
-	t.ok(zone_of(counter) != zone_of(sign), "the counter starts its own zone")
-	t.eq([zone_of(fridge), zone_of(table)], [zone_of(sign), zone_of(counter)], "the fridge stays in the sign's")
+	t.ok(zone_of(counter) != zone_of(box), "the counter starts its own zone")
+	t.eq([zone_of(fridge), zone_of(table)], [zone_of(box), zone_of(counter)], "the fridge stays in the box's")
 	give(SAM, SALAD)
 	t.eq(prep_at(table), "", "")
 	prepped(table)
@@ -248,11 +248,9 @@ func test_a_fridge_on_a_signs_room_still_serves_a_counter_13_away(t):
 
 func test_prep_staff_make_only_their_zones_menu(t):
 	begin()
-	var counter := put("counter", Vector2i(30, 20))
-	var other := put("counter", Vector2i(44, 20))
-	put("menu_board", Vector2i(32, 19), {"menu": ["garden_salad"], "is_open": true})
-	put("menu_board", Vector2i(46, 19), {"menu": ["fruit_cup"], "is_open": true})
-	t.eq([Dishes.menu_at(land.state, counter), Dishes.menu_at(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
+	var counter := put("counter", Vector2i(30, 20), {"till": only(["garden_salad"])})
+	var other := put("counter", Vector2i(44, 20), {"till": only(["fruit_cup"])})
+	t.eq([Tills.menu(land.state, counter), Tills.menu(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
 	var table := put("prep_table", Vector2i(24, 20))
 	var fridge := put("fridge", Vector2i(24, 22))
 	var shelves := put("shelves", Vector2i(26, 17))
@@ -267,18 +265,17 @@ func test_prep_staff_make_only_their_zones_menu(t):
 
 func test_a_table_in_a_zone_with_no_counter_works_as_today(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
-	# On a tile of the sign's room.
+	var box := put(Tills.BOX, Vector2i(41, 0))
+	# On a tile of the box's room.
 	var table := put("prep_table", Vector2i(40, 3))
 	var crate := put("crate", Vector2i(44, 5))
 	stock(crate, SALAD)
-	var counter := put("counter", Vector2i(41, 15))
-	put("menu_board", Vector2i(43, 14), {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(41, 15), {"till": only(["garden_salad"])})
 	# 9.5 from the table, in the counter's zone.
 	var fridge := put("fridge", Vector2i(40, 13))
-	t.eq([zone_of(table), zone_of(crate)], [zone_of(sign), zone_of(sign)], "")
+	t.eq([zone_of(table), zone_of(crate)], [zone_of(box), zone_of(box)], "")
 	t.eq(zone_of(fridge), zone_of(counter), "")
-	t.ok(zone_of(counter) != zone_of(sign), "")
+	t.ok(zone_of(counter) != zone_of(box), "")
 	t.eq(Staff.wanted_dish(land, "Kim", land.state.builds[table]), "garden_salad", "every menu")
 	t.eq(prep_at(table), "", "")
 	prepped(table)
@@ -307,13 +304,13 @@ func test_outside_every_zone_the_kitchen_works_as_today(t):
 
 func test_building_takes_from_the_back_store_first(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
+	var box := put(Tills.BOX, Vector2i(41, 0))
 	var shop := put("crate", Vector2i(43, 5))
-	# 12 from the sign.
+	# 12 from the box.
 	var back := put("crate", Vector2i(53, 5))
 	stock(shop, {"wood": 10})
 	stock(back, {"wood": 10})
-	t.eq([zone_of(shop), zone_of(back)], [zone_of(sign), 0], "")
+	t.eq([zone_of(shop), zone_of(back)], [zone_of(box), 0], "")
 	land._spots[SAM] = Vector2(47.5, 5.5)
 	t.eq(land.request(SAM, "place", {"what": "crate", "cell": Vector2i(47, 7), "turn": 0}), "", "")
 	t.eq([count(back, "wood"), count(shop, "wood")], [4, 10], "the back store pays, though it's further")
@@ -323,17 +320,17 @@ func test_building_takes_from_the_back_store_first(t):
 
 func test_a_bench_still_fills_its_own_stockpile_in_a_zone(t):
 	begin()
-	var sign := put("sign", Vector2i(40, 0))
-	# On a tile of the sign's room.
+	var box := put(Tills.BOX, Vector2i(41, 0))
+	# On a tile of the box's room.
 	var bench := put("workbench", Vector2i(40, 3))
 	var pile := put("planks_stockpile", Vector2i(42, 3))
 	var shelves := put("shelves", Vector2i(40, 4))
 	var shop := put("crate", Vector2i(38, 2))
-	# 11.5 from the sign and 11 from the bench.
+	# 11.5 from the box and 11 from the bench.
 	var back := put("crate", Vector2i(52, 4))
 	stock(shop, {"wood": 10})
 	stock(back, {"wood": 10})
-	t.eq([zone_of(bench), zone_of(pile), zone_of(shelves), zone_of(shop), zone_of(back)], [zone_of(sign), zone_of(sign), zone_of(sign), zone_of(sign), 0], "")
+	t.eq([zone_of(bench), zone_of(pile), zone_of(shelves), zone_of(shop), zone_of(back)], [zone_of(box), zone_of(box), zone_of(box), zone_of(box), 0], "")
 	land._spots[SAM] = Vector2(39.4, 3.5)
 	t.eq(land.request(SAM, "make", {"id": bench, "item": "planks", "many": 2}), "", "")
 	t.eq([count(back, "wood"), count(shop, "wood")], [8, 10], "paid from the back store")

@@ -163,12 +163,12 @@ func test_strays_line(t):
 	leave_session()
 
 
-# One picked says which shop it's in. A fridge goes by the zone it cooks for, so one on a sign's room is in the back store
-# until there's a counter in the zone.
+# One picked says which shop it's in. A fridge goes by the zone it cooks for, so one on an honesty box's room is in the
+# back store until there's a counter in the zone.
 func test_title_says_which_shop(t):
 	in_session()
-	put("sign", AT + Vector2i(0, 10))
-	t.eq(land.state.zones.size(), 1, "a zone grew round the sign")
+	put(Tills.BOX, AT + Vector2i(1, 10))
+	t.eq(land.state.zones.size(), 1, "a zone grew round the honesty box")
 	var zone: int = land.state.zones.keys()[0]
 	var name: String = land.state.zones[zone].name
 	var crate := put("crate", AT + Vector2i(3, 10))

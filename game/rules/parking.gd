@@ -430,14 +430,14 @@ static func has_room_for(state: Dictionary, kind: String) -> bool:
 
 
 # Only what's by the road changes the count: a copy of the state with just that, so counting doesn't go over a whole car
-# park for every spot. What sells counts wherever it is, for the sign, and so does anything placed anywhere.
+# park for every spot. The road sign counts wherever it is, and so does anything placed anywhere.
 static func _roadside(state: Dictionary) -> Dictionary:
 	var near := {}
 	var ids: Array = state.builds.keys()
 	var builds: Array = state.builds.values()
 	for i in ids.size():
 		var build: Dictionary = builds[i]
-		if build.has("sells") or not build.has("cell") or build.cell.y < BEHIND_ROWS:
+		if build.what == "sign" or not build.has("cell") or build.cell.y < BEHIND_ROWS:
 			near[ids[i]] = build
 	var out := state.duplicate()
 	out.builds = near
@@ -526,13 +526,13 @@ static func _count(state: Dictionary) -> int:
 	return parked.size()
 
 
-# The painted sign drivers read first: the furthest along the road, since they come from that end. Or where everyone first
+# The finished sign drivers read first: the furthest along the road, since they come from that end. Or where everyone first
 # came in.
 static func _sign_x(state: Dictionary) -> float:
 	var out := Plot.START.x
 	var found := false
 	for build: Dictionary in state.builds.values():
-		if build.has("sells") and build.get("left", 1) <= 0 and not build.sells.is_empty():
+		if build.what == "sign" and build.get("left", 1) <= 0:
 			var at := Plot.middle(Plot.area(build)).x
 			if not found or at > out:
 				out = at

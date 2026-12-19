@@ -6,16 +6,17 @@ extends "res://tests/stocking_land.gd"
 var _time := 0.0
 
 
-func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
-	var id := put("sign", cell, {"sells": [item]})
+# An honesty box in the shop that lists just this.
+func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
+	var id := till_selling([item], cell)
 	assert(Zones.zone_of(land.state, id) == zone)
 	return id
 
 
-# A sign short of pumpkins, and 60 in the back store.
+# A box short of pumpkins, and 60 in the back store.
 func pumpkin_shop() -> void:
 	shop()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	fill(back, {"pumpkins": 60})
 
 
@@ -139,7 +140,7 @@ func test_a_full_crate_sends_goods_to_the_zones_other_storage(t):
 # shop's other Anything crate. The wood goes back.
 func test_a_fill_never_goes_in_storage_open_to_anything(t):
 	shop()
-	put("sign", Vector2i(24, 4), {"sells": ["stone"]})
+	till_selling(["stone"], Vector2i(24, 4))
 	var wood_crate := put("crate", Vector2i(26, 10))
 	t.eq(Zones.zone_of(land.state, wood_crate), zone, "")
 	land.set_build(wood_crate, {"takes": {"tags": ["Wood"], "items": []}})
@@ -360,7 +361,7 @@ func test_a_leg_that_takes_too_long_ends(t):
 
 func test_two_stockers_never_take_the_same_goods(t):
 	shop()
-	sign_selling("tomatoes")
+	box_selling("tomatoes")
 	fill(crate_in, {"wood": 20})
 	fill(back, {"tomatoes": 30})
 	stocker("Mo")

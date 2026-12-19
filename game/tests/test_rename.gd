@@ -314,9 +314,7 @@ func test_whole_game_sweep(t):
 	_beside(bed)
 	t.eq(_ask("lie_down", {"bed": bed}), "", "lies down")
 	t.eq(_ask("get_up", {}), "", "")
-	# A chat with someone resting.
-	_beside(road_sign)
-	t.eq(_ask("rest_board", {"id": road_sign, "is_up": true}), "", "puts up the rest area")
+	# A chat with someone resting: the road sign shows REST AREA by itself.
 	w.change({"do": "clock", "hour": 21.0})
 	w.traffic.add(true, "car").rests = true
 	var resting := {}

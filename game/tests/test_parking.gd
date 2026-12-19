@@ -17,8 +17,8 @@ func open_up(sells: Array, stock: Dictionary) -> int:
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, stock)
 	land.request(SAM, "store_all", {"id": crate})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": sells})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(sells, Vector2i(22, 3))
 	return crate
 
 
@@ -124,7 +124,7 @@ func test_count_without_bays_is_what_really_fits(t):
 func test_count_changes_with_the_first_bay(t):
 	start()
 	clear_land()
-	put("sign", Vector2i(20, 1), 0, {"sells": ["wood"]})
+	put("sign", Vector2i(20, 1))
 	for x in range(2, 42, 2):
 		if x != 20:
 			put("crate", Vector2i(x, 1))
@@ -273,8 +273,8 @@ func test_bays_turn_smoothly(t):
 		land.traffic._until_next = [1e9, 1e9]
 		var crate := build(SAM, "crate", Vector2i(24, 3))
 		land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
-		var sign := build(SAM, "sign", Vector2i(20, 1))
-		land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+		build(SAM, "sign", Vector2i(20, 1))
+		till_selling(["wood"], Vector2i(22, 3))
 		var bay := put_bay("long_bay", 26, "anyone")
 		var vehicle := land.traffic.add(true, kind, ["wood"] if kind != "truck" else [])
 		if kind == "truck":
@@ -439,7 +439,8 @@ func test_with_no_bays_cars_still_stop_by_the_sign(t):
 	land.traffic._until_next = [1e9, 1e9]
 	var crate := put("crate", Vector2i(30, 3))
 	land.set_build(crate, {"slots": [{"item": "wood", "count": 20}, null, null, null]})
-	var sign := put("sign", Vector2i(21, 1), 0, {"sells": ["wood"]})
+	var sign := put("sign", Vector2i(21, 1))
+	till_selling(["wood"], Vector2i(31, 3))
 	var by: float = Plot.middle(Plot.area(land.state.builds[sign])).x
 	var car := land.traffic.add(true, "car", ["wood"])
 	until_parked(car)

@@ -6,16 +6,17 @@ extends "res://tests/stocking_land.gd"
 var _time := 0.0
 
 
-func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
-	var id := put("sign", cell, {"sells": [item]})
+# An honesty box in the shop that lists just this.
+func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
+	var id := till_selling([item], cell)
 	assert(Zones.zone_of(land.state, id) == zone)
 	return id
 
 
-# A sign short of pumpkins, and 60 in the back store.
+# A box short of pumpkins, and 60 in the back store.
 func pumpkin_shop() -> void:
 	shop()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	fill(back, {"pumpkins": 60})
 
 
@@ -115,7 +116,7 @@ func sources_of(item: String) -> int:
 
 func test_a_save_mid_trip_loses_nothing(t):
 	shop()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var shelves := put("shelves", Vector2i(60, 44))
 	fill(shelves, {"pumpkins": 60})
 	# Room for two stacks.
@@ -186,7 +187,7 @@ func test_a_save_at_any_moment_counts_the_same(t):
 	# A helper at the counter, called back with goods in their arms.
 	shop()
 	land._spots[SAM] = Vector2(5.5, 30.5)
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	out_back(Vector2i(33, 8), {"pumpkins": 40})
 	var kim := worker("counter", counter)
 	var helped := []
@@ -248,7 +249,7 @@ func test_a_save_puts_goods_beside_a_full_or_gone_source(t):
 	t.eq(piles_of("pumpkins"), [], "none live")
 
 	shop()
-	sign_selling("pumpkins")
+	box_selling("pumpkins")
 	var pallet := loose("pallet", Vector2i(60, 44), "pumpkins", 40)
 	var at := Plot.middle_of(land.state.builds[pallet])
 	stocker()
@@ -322,10 +323,10 @@ func test_saving_beside_a_boxed_in_source_is_quick(t):
 func test_a_shift_ends_with_nothing_lost(t):
 	pumpkin_shop()
 	# Another shop, selling wood, with a crate that would take pumpkins.
-	var sign := put("sign", Vector2i(40, 24), {"sells": ["wood"]})
+	var box := till_selling(["wood"], Vector2i(40, 24))
 	var other := put("crate", Vector2i(41, 24))
 	var theirs := Zones.zone_of(land.state, other)
-	t.ok(theirs != 0 and theirs != zone and theirs == Zones.zone_of(land.state, sign), "another shop")
+	t.ok(theirs != 0 and theirs != zone and theirs == Zones.zone_of(land.state, box), "another shop")
 	stocker()
 	t.ok(until(is_carrying, 60.0), "")
 	var carried := loaded(mo())
@@ -347,7 +348,7 @@ func test_a_shift_ends_with_nothing_lost(t):
 # Stocker carries wood out of the back store to fill the wood crate. Gives the wood crate.
 func wood_fill() -> int:
 	shop()
-	put("sign", Vector2i(24, 4), {"sells": ["stone"]})
+	till_selling(["stone"], Vector2i(24, 4))
 	var wood_crate := put("crate", Vector2i(26, 10))
 	assert(Zones.zone_of(land.state, wood_crate) == zone)
 	land.set_build(wood_crate, {"takes": {"tags": ["Wood"], "items": []}})

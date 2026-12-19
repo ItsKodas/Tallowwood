@@ -47,7 +47,6 @@ func setup(stage) -> void:
 	Place.build_all(stage)
 	Place.stock()
 	_counter = Place.find("counter")
-	Session.world.set_build(Place.find("sign"), {"rests": true})
 	stage.put("bench", BENCH)
 	stage.put("campfire", CAMPFIRE)
 	Session.world.set_person("Jo", {"plates": PLATES.duplicate()})

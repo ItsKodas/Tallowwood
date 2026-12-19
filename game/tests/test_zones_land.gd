@@ -149,7 +149,7 @@ func test_painting_a_rectangle_takes_tiles_from_another_zone(t):
 
 
 # A paint that takes another zone's tiles is heard for that zone too, so a friend's shop never loses tiles, or goes,
-# without a word: "Jo changed Shop 1", or "Jo deleted Shop 3" when it took the zone's last sign.
+# without a word: "Jo changed Shop 1", or "Jo deleted Shop 3" when it took the zone's last till.
 func test_a_zone_losing_tiles_to_a_paint_is_heard(t):
 	begin()
 	make()
@@ -160,14 +160,14 @@ func test_a_zone_losing_tiles_to_a_paint_is_heard(t):
 	var changes := zone_changes()
 	t.eq(changes.map(func(one): return Main.zone_line(one, SAM)), ["Jo changed Shop 1", "Jo changed Shop 2"], "both zones are heard")
 	t.eq([tiles(1), tiles(2), kept()], [rect(Vector2i(10, 10), Vector2i(11, 11)), rect(Vector2i(12, 10), Vector2i(13, 11)), []], "")
-	var sign := put("sign", Vector2i(40, 0))
-	t.eq(Zones.zone_of(land.state, sign), 3, "a shop of its own")
-	var own := Zones.cell_of(land.state, land.state.builds[sign])
+	var box := put(Tills.BOX, Vector2i(41, 0))
+	t.eq(Zones.zone_of(land.state, box), 3, "a shop of its own")
+	var own := Zones.cell_of(land.state, land.state.builds[box])
 	zone_changes()
 	t.eq(paint(2, own, own, true, JO), "", "")
 	changes = zone_changes()
-	t.eq(changes.map(func(one): return Main.zone_line(one, SAM)), ["Jo changed Shop 2", "Jo deleted Shop 3"], "a zone that went with its last sign")
-	t.eq([land.state.zones.has(3), Zones.zone_of(land.state, sign)], [false, 2], "")
+	t.eq(changes.map(func(one): return Main.zone_line(one, SAM)), ["Jo changed Shop 2", "Jo deleted Shop 3"], "a zone that went with its last till")
+	t.eq([land.state.zones.has(3), Zones.zone_of(land.state, box)], [false, 2], "")
 	# Another PC, given the changes, ends up where the host is.
 	var other := land.state.duplicate(true)
 	t.eq(paint(1, Vector2i(11, 10), Vector2i(12, 11), true, SAM), "", "")

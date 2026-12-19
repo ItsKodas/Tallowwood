@@ -63,8 +63,7 @@ func test_building_uses_it(t):
 func test_it_is_not_storage(t):
 	begin({})
 	build(SAM, "sign", Vector2i(20, 1))
-	var sign: int = land.state.next_id - 1
-	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	till_selling(["wood"], Vector2i(22, 3))
 	give(SAM, {"wood": 12})
 	var slot: int = range(Things.BAR).filter(func(i): return land.state.people[SAM].bar[i] != null and land.state.people[SAM].bar[i].item == "wood")[0]
 	t.eq(drop(HERE, 12, slot), "", "")

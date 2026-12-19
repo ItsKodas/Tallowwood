@@ -95,3 +95,40 @@ func all_of(item: String) -> int:
 	for one in land.state.builds.values():
 		sum += Bag.count(one.get("slots", []), item)
 	return sum
+
+
+# A finished till that sells these, or Everything here with none. Gives its id. Everyone who pays at an honesty box
+# pays in full, so the takings come out the same every run.
+func till_selling(items: Array, cell: Vector2i, what := Tills.BOX) -> int:
+	land.traffic.box_roll = 0.0
+	var id: int = land.state.next_id
+	var till := {"items": items.duplicate(), "every_dish": false, "everything": items.is_empty(), "is_open": true}
+	var build := {"what": what, "cell": cell, "turn": 0, "left": 0, "by": SAM, "till": till}
+	if what == Tills.BOX:
+		build.merge({"coins": 0, "notes": []})
+	land.change({"do": "build", "id": id, "build": build})
+	return id
+
+
+# What drivers have paid: the wallet, and every honesty box's coins.
+func paid() -> int:
+	var boxes: Array = land.state.builds.values().filter(func(build): return Tills.is_box(build))
+	return land.state.money + boxes.reduce(func(sum, box): return sum + box.get("coins", 0), 0)
+
+
+# Traffic on its own. Lands with more going on (a kitchen, staff) drive those too, with the same name.
+func drive(seconds: float) -> void:
+	for i in int(seconds / 0.05):
+		land.traffic.step(0.05)
+
+
+# Drives a little at a time until done says so. If most seconds pass first, it's an error (so the test fails), and false.
+func drive_until(done: Callable, most := 120.0) -> bool:
+	var waited := 0.0
+	while not done.call():
+		if waited >= most:
+			push_error("drive_until: still not done after %.1f s" % most)
+			return false
+		drive(0.05)
+		waited += 0.05
+	return true

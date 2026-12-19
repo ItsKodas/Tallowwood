@@ -148,9 +148,9 @@ func test_a_friend_keeps_some_back_and_it_is_saved(t):
 	var jo := joining("Jo")
 	var spot: Vector2 = jo._places["Jo"].position
 	jo.move(spot, 0.0, "", "")
-	sam.world.change({"do": "build", "id": 50, "build": {"what": "sign", "cell": Vector2i(spot.floor()) + Vector2i(0, -2), "turn": 0, "left": 0, "sells": ["wood"]}})
+	sam.world.change({"do": "build", "id": 50, "build": {"what": "sign", "cell": Vector2i(spot.floor()) + Vector2i(0, -2), "turn": 0, "left": 0}})
 	run(0.5)
-	jo.ask("keep", {"id": 50, "item": "wood", "many": 12})
+	jo.ask("keep", {"item": "wood", "many": 12})
 	run(0.5)
 	t.eq([sam.state.keeps, jo.state.keeps], [{"wood": 12}, {"wood": 12}], "the same for both")
 	sam.leave()

@@ -425,8 +425,8 @@ func open_up() -> void:
 	var crate := build(SAM, "crate", Vector2i(24, 3))
 	give(SAM, {"wood": 10})
 	land.request(SAM, "store_all", {"id": crate})
-	var sign := build(SAM, "sign", Vector2i(20, 1))
-	land.request(SAM, "paint", {"id": sign, "sells": ["wood"]})
+	build(SAM, "sign", Vector2i(20, 1))
+	till_selling(["wood"], Vector2i(22, 3))
 
 
 func test_spaces_dont_change_the_roadside_count(t):
@@ -720,7 +720,7 @@ func biggest_land() -> void:
 			land.state.builds[id] = {"what": "car_space", "cell": Vector2i(x, top), "turn": 0, "left": 0}
 			land.state.builds[id + 1] = {"what": "car_space", "cell": Vector2i(x, top + 4), "turn": 2, "left": 0}
 			id += 2
-	land.state.builds[id] = {"what": "sign", "cell": Vector2i(40, 0), "turn": 0, "left": 0, "sells": ["wood"]}
+	land.state.builds[id] = {"what": "sign", "cell": Vector2i(40, 0), "turn": 0, "left": 0}
 	land.state.builds = land.state.builds.duplicate()
 	LaneMap.changed()
 	Parking.builds_changed()
