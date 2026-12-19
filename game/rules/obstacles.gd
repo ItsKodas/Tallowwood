@@ -18,6 +18,17 @@ var shut := {}
 var paths := {}
 # {cell: what} for the trees, rocks and the rest that grow on their own tiles and keep travellers and staff off them.
 var grown := {}
+# Cars parked in car spaces, kept apart from the rest since they come and go all day: {space: Box}, and how many of them keep
+# people out of each tile and edge. near is {cell: [space]} for the tiles with some of them within a person's reach of each
+# car, so walkers only look at the cars they could bump into.
+var car_boxes := {}
+var car_covered := {}
+var car_shut := {}
+var car_near := {}
+# {space: [covered, shut, near]} for each car, so it's taken away just as it was put.
+var _car_keeps := {}
+# Counts every car parking or leaving.
+var _cars_changed := 0
 
 
 # Everywhere a search for a way went without finding it, so it got everywhere it could: {cell: true} for each. With what
@@ -33,27 +44,82 @@ static var _known := {}
 
 func add_box(id: int, box: Box) -> void:
 	boxes[id] = box
+	var keeps := _known_of(box)
+	covered.merge(keeps[0])
+	shut.merge(keeps[1])
+
+
+# A car's parked in this space.
+func park(space: int, box: Box) -> void:
+	unpark(space)
+	var keeps := _known_of(box)
+	car_boxes[space] = box
+	_car_keeps[space] = keeps
+	_count(car_covered, keeps[0], 1)
+	_count(car_shut, keeps[1], 1)
+	for cell in keeps[2]:
+		if car_near.has(cell):
+			car_near[cell].append(space)
+		else:
+			car_near[cell] = [space]
+	_cars_changed += 1
+
+
+# The car in this space has gone, if there was one.
+func unpark(space: int) -> void:
+	if not car_boxes.has(space):
+		return
+	var keeps: Array = _car_keeps[space]
+	_count(car_covered, keeps[0], -1)
+	_count(car_shut, keeps[1], -1)
+	for cell in keeps[2]:
+		var near: Array = car_near[cell]
+		near.erase(space)
+		if near.is_empty():
+			car_near.erase(cell)
+	car_boxes.erase(space)
+	_car_keeps.erase(space)
+	_cars_changed += 1
+
+
+static func _count(counts: Dictionary, keys: Dictionary, by: int) -> void:
+	for key in keys:
+		var many: int = counts.get(key, 0) + by
+		if many > 0:
+			counts[key] = many
+		else:
+			counts.erase(key)
+
+
+static func _known_of(box: Box) -> Array:
 	var key := [box.middle, box.half, box.angle]
 	if not _known.has(key):
 		if _known.size() >= MOST_KNOWN:
 			_known.clear()
 		_known[key] = _keeps_out_of(box)
-	covered.merge(_known[key][0])
-	shut.merge(_known[key][1])
+	return _known[key]
 
 
+# The tiles it keeps people out of, the edges they can't get across, and the tiles with some of them within a person's
+# reach of it, whoever's standing there could bump into it.
 static func _keeps_out_of(box: Box) -> Array:
 	var covered := {}
 	var shut := {}
+	var near: Array[Vector2i] = []
 	for cell in box.around(1):
 		var middle := Vector2(cell) + Vector2.ONE * 0.5
-		if box.far_from(middle) < Walking.ELBOW:
+		var far := box.far_from(middle)
+		if far < Walking.ELBOW:
 			covered[cell] = true
+		# Some of the tile is in reach for sure when its middle's this near, and none of it when its middle's further than
+		# half its corner to corner. In between, it's worked out.
+		if far < Walking.ELBOW + 0.5 or far < Walking.ELBOW + Box.SLACK + 0.71 and box.overlaps(Box.of_rect(Rect2(cell, Vector2.ONE).grow(Walking.ELBOW + Box.SLACK))):
+			near.append(cell)
 		for side in [Vector2i.RIGHT, Vector2i.DOWN]:
 			var way := Rect2(middle, Vector2(side)).grow(Walking.ELBOW * 0.8)
 			if box.overlaps(Box.of_rect(way)):
 				shut[Edges.between(cell, cell + side)] = true
-	return [covered, shut]
+	return [covered, shut, near]
 
 
 # All anyone can get to from here, if a search from somewhere they can get to went everywhere. Otherwise null.
@@ -76,11 +142,11 @@ func explored(reached: Dictionary) -> void:
 
 
 func _sizes() -> Array:
-	return [cells.size(), edges.size(), grown.size(), covered.size(), shut.size()]
+	return [cells.size(), edges.size(), grown.size(), covered.size(), shut.size(), _cars_changed]
 
 
 func is_taken(cell: Vector2i) -> bool:
-	return cells.has(cell) or covered.has(cell) or grown.has(cell)
+	return cells.has(cell) or covered.has(cell) or grown.has(cell) or car_covered.has(cell)
 
 
 # Whether someone can go from one tile to one beside it, across a corner too. Across a corner, both ways round it have to be
@@ -98,7 +164,7 @@ func is_open(from: Vector2i, to: Vector2i) -> bool:
 	if cells.has(to) or grown.has(to):
 		return false
 	var edge := Edges.between(from, to)
-	return not edges.has(edge) and not shut.has(edge)
+	return not edges.has(edge) and not shut.has(edge) and not car_shut.has(edge)
 
 
 # [Box, round] for each thing that's grown near a spot that someone could bump into from there.

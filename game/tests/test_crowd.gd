@@ -274,3 +274,14 @@ func test_round_a_corner_they_look_ahead(t):
 			aside = maxf(aside, leader.get("aside", Vector2.ZERO).length())
 	t.eq(held, 0.0, "the one in front never held up")
 	t.ok(aside < 0.01, "nor stepped aside: %s" % aside)
+
+
+func test_walkers_see_a_turned_car_turned(t):
+	var boxes := Crowd._boxes_of([{"x": 30.0, "y": 12.0, "kind": "car", "facing": PI / 2.0}])
+	t.eq(boxes.size(), 1, "one box")
+	var corners: Array[Vector2] = boxes[0].corners()
+	var xs := corners.map(func(one): return one.x)
+	var ys := corners.map(func(one): return one.y)
+	t.ok(is_equal_approx(ys.max() - ys.min(), 3.0), "3.0 long along y: %s" % [corners])
+	t.ok(is_equal_approx(xs.max() - xs.min(), 2.0 * Traffic.HALF_WIDE), "and as wide as a car along x")
+	t.eq(Crowd._boxes_of([{"x": 30.0, "y": 12.0, "kind": "car", "facing": PI / 2.0, "doing": Traffic.IN_SPACE}]), [], "one in a space is left to the car layer")
