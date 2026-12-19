@@ -75,12 +75,9 @@ static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
 	return set_up + open + rest
 
 
-# What's in it that it doesn't want. A fridge only ever holds dishes, so it has none. Rotten food is never one: it stays put until
-# a bin run takes it.
+# What's in it that it doesn't want. Rotten food is never one: it stays put until a bin run takes it.
 static func strays(build: Dictionary) -> Array:
 	var out := []
-	if build.what == "fridge":
-		return out
 	for slot in build.get("slots", []):
 		if slot != null and slot.item != Ages.ROTTEN and not wants(build, slot.item) and not slot.item in out:
 			out.append(slot.item)

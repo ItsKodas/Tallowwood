@@ -2587,7 +2587,8 @@ func _look_after_the_absent() -> Array:
 
 
 # Pours what's in these rows into finished storage anywhere on the land that takes it and has room, the storage that wants
-# it most first. What stays on you stays. The rows are changed in place.
+# it most first, never a fridge for anything but a dish (an overnight lettuce must not fill a kitchen's fridge and stop prep).
+# What stays on you stays. The rows are changed in place.
 func _store_anywhere(rows: Array) -> void:
 	var ids := []
 	var copies := {}
@@ -2601,7 +2602,10 @@ func _store_anywhere(rows: Array) -> void:
 		for i in bar.size():
 			if bar[i] == null or stays_on_you(bar[i].item):
 				continue
+			var is_dish := Dishes.is_dish(bar[i].item)
 			for id in Storing.wanting_first(state, ids, bar[i].item):
+				if state.builds[id].what == "fridge" and not is_dish:
+					continue
 				if takes(state.builds[id].what, bar[i].item):
 					Bag.pour(bar, i, copies[id], bar[i].count)
 					if bar[i] == null:
@@ -2700,6 +2704,10 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 func saved() -> Dictionary:
 	var copy := state.duplicate(true)
 	var loads := staff.put_plates_in(copy)
+	var rotted := loads.size()
 	loads.append_array(staff.trips.carried())
 	Trips.put_back_in(copy, state, loads)
-	return {"state": copy, "today": today.duplicate(true)}
+	var kept := today.duplicate(true)
+	if rotted > 0:
+		kept.rotted = kept.get("rotted", 0) + rotted
+	return {"state": copy, "today": kept}

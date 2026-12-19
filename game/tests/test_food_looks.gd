@@ -11,7 +11,7 @@ func _reset() -> void:
 func _row(slot: Variant, in_fridge := false) -> SlotRow:
 	var row := SlotRow.new(4)
 	row.slots = [slot]
-	row.in_fridge = in_fridge
+	row.place = "fridge" if in_fridge else ""
 	return row
 
 

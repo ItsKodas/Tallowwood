@@ -315,3 +315,56 @@ func test_a_save_keeps_the_plate(t):
 	saved = land.saved().state
 	t.eq([everywhere(SALAD, saved), everywhere(ROTTEN, saved)], [0, 1], "rotten food in the save")
 	t.eq(rotten_piles(saved), [1], "on a pile")
+
+
+# The storage panel tells its row whether it's in a shop's zone, so only the back store's marks shout.
+func test_the_panel_knows_a_shop_crate(t):
+	shop()
+	var was := [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = SAM
+	Session.world = land
+	var in_shop := StoragePanel.new(crate_in)
+	var out_back := StoragePanel.new(back)
+	var flags := [in_shop._slots.in_shop, out_back._slots.in_shop]
+	in_shop.free()
+	out_back.free()
+	Session.state = was[0]
+	Session.me = was[1]
+	Session.world = was[2]
+	t.eq(flags, [true, false], "a shop's crate, and one out the back")
+
+
+# Someone away overnight: their lettuces go to a crate or a pile, never into an unset kitchen fridge, which would crowd out prep.
+func test_the_absent_dont_fill_fridges(t):
+	shop()
+	t.eq(land.state.builds[fridge].get("takes"), null, "the fridge is unset")
+	var bar: Array = Bag.empty(Things.BAR)
+	bar[0] = {"item": "lettuces", "count": 6}
+	land.set_person(SAM, {"bar": bar})
+	land.go_away(SAM)
+	land._look_after_the_absent()
+	t.eq(count(fridge, "lettuces"), 0, "none in the fridge")
+	t.eq(everywhere("lettuces"), 6, "all of them kept somewhere")
+	t.eq(count(crate_in, "lettuces") + count(back, "lettuces"), 6, "in the crates")
+
+
+# A plate in their hands at a save goes to the counter's other fridge before any far one, and a lost one counts as rotten.
+func test_a_save_tries_the_counters_fridges(t):
+	shop()
+	land._spots[SAM] = AWAY
+	var other := put("fridge", Vector2i(26, 12))
+	t.ok(other in Kitchen.fridges_for_counter(land.state, land.state.builds[counter]), "the counter's")
+	# A far fridge nearer to them than the counter's other one.
+	var near := put("fridge", Vector2i(5, 31))
+	t.ok(not near in Kitchen.fridges_for_counter(land.state, land.state.builds[counter]), "not the counter's")
+	var walker := holding_a_plate()
+	walker.at = Vector2(5.5, 30.5)
+	land.change({"do": "build", "id": fridge, "build": null})
+	var saved: Dictionary = land.saved()
+	t.eq([Bag.count(saved.state.builds[other].slots, SALAD), Bag.count(saved.state.builds[near].slots, SALAD)], [1, 0], "the counter's fridge first")
+	t.eq(saved.today.get("rotted", 0), 0, "none rotten")
+	land.change({"do": "build", "id": other, "build": null})
+	land.change({"do": "build", "id": near, "build": null})
+	saved = land.saved()
+	t.eq([everywhere(ROTTEN, saved.state), saved.today.get("rotted", 0), land.today.get("rotted", 0)], [1, 1, 0], "rotten in the save's day, not the live one")

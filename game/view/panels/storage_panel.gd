@@ -60,6 +60,7 @@ func _init(build_id: int) -> void:
 		_heap = Things.BUILDS[build.what].only[0]
 	_slots = SlotRow.new(4)
 	_slots.place = Ages.place_of(build.what)
+	_slots.in_shop = Zones.zone_of(Session.state, id) != 0
 	_slots.fit_to(build.slots.size())
 	_slots.clicked.connect(func(slot, is_right):
 		var stack: Variant = _slots.slots[slot]

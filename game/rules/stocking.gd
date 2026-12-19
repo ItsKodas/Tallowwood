@@ -1198,7 +1198,7 @@ static func shop_storage(state: Dictionary) -> Dictionary:
 
 # A trip taking rotten food to a bin, with zone 0 and one drop of kind "bin", or {}. From rotten stacks in any finished
 # storage (fridges and stockpiles too), piles and pallets, less what's held at each, nearest from first, up to limits'
-# [stacks, things, stops] as plan's; never from one skipped or someone's carrying, and with only ({id: true}, as survey's),
+# [stacks, _, stops] (the middle one, things, isn't read here); never from one skipped or someone's carrying, and with only ({id: true}, as survey's),
 # only from those. Into the bin nearest the last pick-up (a tie to the lower id), never one skipped or carried. With within
 # above 0, the sources and the bin are all within that many tiles of post. No bin, no run: rotten food stays where it is.
 static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Variant = null,

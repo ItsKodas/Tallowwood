@@ -490,49 +490,57 @@ func _put_back(walker: Dictionary) -> bool:
 	var dish: String = walker.carries
 	var is_old: bool = walker.get("is_old", false)
 	walker.carries = ""
-	var from: int = walker.get("from", 0)
-	if _plate_into(from, dish, is_old):
-		return true
-	var tried := {from: true}
-	var counter: Dictionary = state.builds.get(_counter_of(walker), {})
-	if not counter.is_empty():
-		for id: int in Kitchen.fridges_for_counter(state, counter):
-			if not tried.has(id) and _plate_into(id, dish, is_old):
-				return true
-			tried[id] = true
-	var at: Vector2 = walker.at
-	var far := {}
-	for id: int in state.builds:
-		if not tried.has(id) and state.builds[id].what == "fridge":
-			far[id] = at.distance_to(Plot.middle_of(state.builds[id]))
-	var rest := far.keys()
-	rest.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-	for id: int in rest:
+	for id: int in plate_order(state, walker):
 		if _plate_into(id, dish, is_old):
 			return true
 	return false
 
 
+# Where a plate in their hands tries, in order: the fridge it came from, the counter's other fridges, then every other fridge on
+# the land, nearest first (a tie to the lower id). Not whether each would take it: see plate_in.
+static func plate_order(state: Dictionary, walker: Dictionary) -> Array:
+	var from: int = walker.get("from", 0)
+	var out := [from]
+	var counter: Dictionary = state.builds.get(counter_of(state, walker), {})
+	if not counter.is_empty():
+		for id: int in Kitchen.fridges_for_counter(state, counter):
+			if not id in out:
+				out.append(id)
+	var at: Vector2 = walker.at
+	var far := {}
+	for id: int in state.builds:
+		if not id in out and state.builds[id].what == "fridge":
+			far[id] = at.distance_to(Plot.middle_of(state.builds[id]))
+	var rest := far.keys()
+	rest.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	out.append_array(rest)
+	return out
+
+
+# What a plate into this fridge of the state's makes of its slots ({slots, ...} as Kitchen.plate_in), or {} when it won't go: it's
+# not a finished fridge, isn't set for the dish, someone's carrying it, or it's full.
+static func plate_in(state: Dictionary, id: int, dish: String, is_old: bool) -> Dictionary:
+	var fridge: Dictionary = state.builds.get(id, {})
+	if fridge.get("what", "") != "fridge" or fridge.get("left", 0) > 0 or not fridge.has("slots") or not Storing.wants(fridge, dish) \
+			or Homestead.carried_by(state, id) != "":
+		return {}
+	return Kitchen.plate_in(fridge, dish, is_old)
+
+
 # The counter the plate in their hands was fetched for: the one they set off from, or else the one they work at. 0 for none.
-func _counter_of(walker: Dictionary) -> int:
+static func counter_of(state: Dictionary, walker: Dictionary) -> int:
 	if walker.has("counter"):
 		return walker.counter
-	var state := _home().state
 	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
 	return Dishes.spot_for(state, one.post) if one.get("job", "") == "counter" else 0
 
 
 # A plate into this fridge, if it's a finished one on the land, set for the dish, with room. Gives whether it went in.
 func _plate_into(id: int, dish: String, is_old: bool) -> bool:
-	var home := _home()
-	var fridge: Dictionary = home.state.builds.get(id, {})
-	if fridge.get("what", "") != "fridge" or fridge.get("left", 0) > 0 or not fridge.has("slots") or not Storing.wants(fridge, dish) \
-			or Homestead.carried_by(home.state, id) != "":
-		return false
-	var into := Kitchen.plate_in(fridge, dish, is_old)
+	var into := plate_in(_home().state, id, dish, is_old)
 	if into.is_empty():
 		return false
-	home.set_build(id, into)
+	_home().set_build(id, into)
 	return true
 
 
@@ -567,25 +575,12 @@ func put_plates_in(copy: Dictionary) -> Array:
 		if dish == "":
 			continue
 		var is_old: bool = walker.get("is_old", false)
-		var from: int = walker.get("from", 0)
-		var ids: Array = [from]
 		var at: Vector2 = walker.at
-		var far := {}
-		for id: int in copy.builds:
-			if id != from and copy.builds[id].what == "fridge":
-				far[id] = at.distance_to(Plot.middle_of(copy.builds[id]))
-		var rest := far.keys()
-		rest.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-		ids.append_array(rest)
 		var went := false
-		for id: int in ids:
-			var fridge: Dictionary = copy.builds.get(id, {})
-			if fridge.get("what", "") != "fridge" or fridge.get("left", 0) > 0 or not fridge.has("slots") \
-					or not Storing.wants(fridge, dish) or Homestead.carried_by(copy, id) != "":
-				continue
-			var into := Kitchen.plate_in(fridge, dish, is_old)
+		for id: int in plate_order(copy, walker):
+			var into := plate_in(copy, id, dish, is_old)
 			if not into.is_empty():
-				fridge.slots = into.slots
+				copy.builds[id].slots = into.slots
 				went = true
 				break
 		if not went:

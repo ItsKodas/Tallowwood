@@ -53,11 +53,10 @@ func test_words_name_the_place(t):
 
 func test_in_fridge_is_the_fridge_place(t):
 	var row := SlotRow.new(4)
-	row.in_fridge = true
-	t.eq(row.place, "fridge", "set")
+	row.place = "fridge"
 	t.ok(row.in_fridge, "get")
-	row.in_fridge = false
-	t.eq(row.place, "", "cleared")
+	row.place = ""
+	t.ok(not row.in_fridge, "hands aren't a fridge")
 	row.place = "shelf"
 	t.ok(not row.in_fridge, "a shelf isn't a fridge")
 	row.free()
@@ -72,16 +71,19 @@ func test_storage_panel_sets_the_place(t):
 	Session.me = me
 	Session.world = land
 	var got := {}
+	var shop_flags := {}
 	for what in ["crate", "fridge"]:
 		var id: int = land.state.next_id
 		land.change({"do": "build", "id": id, "build": {"what": what, "cell": Vector2i(Plot.START) + Vector2i(1, 0), "turn": 0, "left": 0, "slots": Bag.empty(Things.BUILDS[what].slots)}})
 		var panel := StoragePanel.new(id)
 		got[what] = panel._slots.place
+		shop_flags[what] = panel._slots.in_shop
 		panel.free()
 	Session.state = was[0]
 	Session.me = was[1]
 	Session.world = was[2]
 	t.eq(got, {"crate": "shelf", "fridge": "fridge"}, "a crate keeps on a shelf")
+	t.eq(shop_flags, {"crate": false, "fridge": false}, "in no zone, the back store")
 	t.eq(SlotRow.new(4).place, "", "the hotbar's")
 
 
@@ -106,3 +108,24 @@ func test_draw_draws_the_mark(t):
 	t.eq(row.marked.size() % 2, 0, "two a draw")
 	view.queue_free()
 	await tree.process_frame
+
+
+func test_the_mark_shouts_only_in_the_back_store(t):
+	_reset()
+	var lettuce := {"item": "lettuces", "count": 1}
+	t.eq(SlotRow.mark_of(lettuce, "shelf", true), 1, "a shop crate: faint")
+	t.eq(SlotRow.mark_of(lettuce, "shelf", false), 2, "a back-store crate: bright")
+	t.eq(SlotRow.mark_of(lettuce, "shelf"), 2, "back store by default")
+	t.ok(not Ages.words(lettuce, "shelf", true).begins_with("Keep it in a fridge."), "no prefix in a shop crate")
+	t.ok(Ages.words(lettuce, "shelf", false).begins_with("Keep it in a fridge. "), "the prefix in the back store")
+	t.ok(SlotRow.BRIGHT_MARK != StorageMap.STRAY, "its own cold colour")
+	var row := SlotRow.new(4)
+	row.place = "shelf"
+	row.slots = [lettuce]
+	row.in_shop = true
+	row._look_at(0)
+	t.ok(not row.tooltip_text.contains("Keep it in a fridge."), "the row's hover follows: %s" % row.tooltip_text)
+	row.in_shop = false
+	row._look_at(0)
+	t.ok(row.tooltip_text.contains("Keep it in a fridge."), "and in the back store: %s" % row.tooltip_text)
+	row.free()

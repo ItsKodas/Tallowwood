@@ -267,7 +267,7 @@ func _contents() -> Array:
 	var builds: Dictionary = Session.state.builds
 	var held := picked_ids.map(func(id): return builds[id].get("slots")).duplicate(true)
 	# The warnings change with the hour and with a bin going up, not only with what's in the storage.
-	held.append([_has_bin(Session.state), int(Ages.now)])
+	held.append([not Stocking.bins(Session.state).is_empty(), int(Ages.now)])
 	return held
 
 
@@ -444,16 +444,11 @@ func _fill() -> void:
 	_goes_off.visible = soon > 0
 	_goes_off.text = GOES_OFF_ONE if soon == 1 else (GOES_OFF % soon if soon > 1 else " ")
 	_rotten.visible = rotten > 0
-	_rotten.text = (ROTTEN_BIN if _has_bin(state) else ROTTEN_NO_BIN) % rotten if rotten > 0 else " "
+	_rotten.text = (ROTTEN_BIN if not Stocking.bins(state).is_empty() else ROTTEN_NO_BIN) % rotten if rotten > 0 else " "
 	_strays.visible = not strays.is_empty()
 	_strays.text = strays_words(strays) if not strays.is_empty() else " "
 	if only_button != null:
 		only_button.visible = counts.has(_only)
-
-
-# Whether there's a finished bin anywhere on the land.
-static func _has_bin(state: Dictionary) -> bool:
-	return state.builds.values().any(func(build): return build.what == "bin" and build.get("left", 0) <= 0)
 
 
 func _only_this() -> void:

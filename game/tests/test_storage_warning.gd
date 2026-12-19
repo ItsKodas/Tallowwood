@@ -133,10 +133,6 @@ func test_dish_rule(t):
 	t.eq(Ages.goes_off_soon([stack("garden_salad", 2, -1.0, 2)], "shelf"), 2, "on a shelf")
 
 
-func lines(app: StorageApp) -> Array:
-	return app.words_shown().filter(func(words): return "before tomorrow" in words or words.begins_with("%d rotten" % 0) or "rotten." in words)
-
-
 func test_app_shows_the_lines(t):
 	in_session()
 	clock_at(14.0)
