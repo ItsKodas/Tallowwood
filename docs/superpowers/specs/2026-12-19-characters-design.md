@@ -1,6 +1,7 @@
 # Characters on the title screen
 
-Status: draft for the owner's approval, 19 December 2026.
+Status: draft for the owner's approval, 19 December 2026. Reviewed by four fresh reviewers (multiplayer, old saves,
+other games and scope, broken against the code); their fixes are in.
 
 ## Why
 
@@ -93,16 +94,20 @@ change for work. Hair is body too. Both can move to clothes later if the Tab pan
 A fourth sign in the row: **New, Load, Co-op, Characters**. The sign opens the Characters screen. Its tooltip is "Make
 and change your characters".
 
-The word is **CHARACTERS** (the owner's pick, 19 December). In the big sign letters (11 wide, 3 apart) it needs about
-145 of the picture's 427 small pixels, so:
+The word is **CHARACTERS**, in the row (the owner's pick, 19 December, from a drawing to scale at the smallest window).
+The title picture is 427 small pixels wide at 1280×720 but only about 366 at the smallest window (`TitleView.COLUMNS`),
+and the top right corner has the music button. So:
 
-- The Characters sign is wider than the others, as wide as its word needs. New, Load and Co-op stay as they are.
-- The row of four fills the width along the bottom, centred.
-- **Exit moves to the top right corner,** the same small sign. The "newer version" button is top left, so they don't
-  meet.
-- `SignLetters` gets an `R` (it has `ACDEHIKLNOPSTUWX1-`).
-- Nothing overlaps at the smallest window, and the credit and version along the bottom edge still fit under the row
-  (today's `_fit` hides the version when there isn't room).
+- **New, Load and Co-op get slimmer:** about 75 wide instead of 83 (CO-OP's letters need 67), with the same big letters.
+- **CHARACTERS uses the small sign letters** (`SignButton.SMALL`'s 7×7, the size Exit uses) on a board as tall as the
+  others, about 96 wide.
+- The row of four is centred along the bottom, with about 5 between signs.
+- **Exit moves to the top left corner,** the same small sign, opposite the music button. The "newer version" button,
+  which is top left today, goes just under Exit.
+- `SignLetters` gets an `R` in both sizes (it has `ACDEHIKLNOPSTUWX1-`).
+- At the smallest window and every window up to 4K, nothing overlaps: the four signs, Exit, the newer-version button,
+  the music button and its drop-down, and the credit and version along the bottom edge (today's `_fit` already hides the
+  version when there isn't room). The builder may adjust the widths and gaps above to make that true.
 
 ### The Characters screen
 
@@ -111,8 +116,8 @@ The same stage as today's creator: your character beside the highway, big, on th
 ```
 Your characters
 [face] Sam ♂        Playing as
-[face] Mia ♀        Played 2 saves
-[face] Big Dave ♂   New
+[face] Mia ♀
+[face] Big Dave ♂
 [ + New character ]
 [Play as] [✎ Change] [🗑] [Back]
 ```
@@ -120,23 +125,31 @@ Your characters
 - Each row is a small head picture (`LookShot`), the name, and the Male or Female icon from the creator. Never "they".
 - Pointing at a row shows that character on the stage. Clicking selects it. **Play as** makes it the one you play and
   goes back to wherever you came from.
-- The faint line under each name: "Playing as" for the current one, otherwise how many saves on this PC they've been in
-  ("Played 2 saves", "Played 1 save"), or "New".
-- **+ New character** opens the maker on a surprise look, with an empty name. It's hidden once there are 6.
+- A faint "Playing as" under the current one. *(The reviewers suggested cutting a "Played 2 saves" line: it means
+  reading every save for every character, for little gain.)*
+- **+ New character** opens the maker on a surprise look, with an empty name, as a new character (`is_new` true, so
+  picking Male or Female still changes the starting hair until hair is picked). It's hidden once there are 6.
 - **Change** opens the maker for the selected character.
 - **Delete** asks first: "Delete Mia? Mia stays in the saves she's played, but you can't play her there again." (he/she
   from the character's gender.) Deleting the one you play as makes the first left the one you play as. Deleting the last
   one is allowed: New and Co-op then open the maker first.
 - **Back**, and Esc, go back to where you came from.
 
+The Characters screen is its own screen in `Around` (a new `showing` value, `"characters"`), with the stage up, like
+`"opening"`. The maker is shown inside it. Esc in the maker is Cancel; Esc in the list is Back. A Join from Discord or
+Steam that arrives while you're on the Characters screen waits until you leave it (Done, Cancel or Back), then acts.
+
 ### Making or changing a character
 
 Today's creator (`Creator`), with three changes:
 
-- The **Clothes** tab is now **First outfit**. Its tooltip: "What you wear the first time you visit a save. Each save
-  keeps its own after that."
-- Along the bottom: **Done** and **Cancel**, instead of Start, Host and Join.
-- Done with an empty name says "Choose a name first" and stays.
+- The **Clothes** tab's word becomes **Outfit** (it shows the page's name as words, and the tabs only just fit), and
+  the top of that page has a faint line: "What you wear the first time you visit a save. Each save keeps its own
+  after that."
+- Along the bottom: **Done** and **Cancel**, instead of Start, Host and Join. When a join is waiting for a character
+  (someone new, from a Discord or Steam Join), Done reads **Join** and goes straight in.
+- Done with an empty name (checked with `Looks.tidy`, since `Looks.clean("")` gives "Mate") says "Choose a name first"
+  and stays.
 
 Done saves the character to the file. Body and name changes apply in every save the next time that character arrives
 there. Cancel leaves it as it was.
@@ -153,14 +166,17 @@ The full creator is gone from New and Co-op. In its place, above the way in:
 ```
 
 Your character stands on the stage. **Change** opens the Characters screen and comes back here afterwards, with
-anything typed into the address and port boxes still there.
+exactly what was typed into the address and port boxes still there. `Around` keeps the raw text in memory for this
+(today's `_keep_typed` drops a half-typed address and a bad port on purpose, and still does when going back to the
+title).
 
-With no characters yet, pressing New or Co-op opens the maker first (with Done and Back), and Done goes on to the New or
-Co-op screen.
+With no characters yet, pressing New, Load or Co-op opens the maker first (with Done and Back), and Done goes on to that
+screen.
 
 **Load** keeps its list of saves, with the same "Playing as" row above it instead of today's name box. Pointing at a
-save shows this character as they'd be there: their body, with that save's clothes. A save they've never been in says
-**New here** on its button, and shows them in their first outfit.
+save shows this character as they'd be there, with the name they'll have there: their body, with that save's clothes.
+On a save this character has never been in, the button's line starts **New here**, it shows them in their first
+outfit, and if another of this PC's characters is in it, it says so: "New here. Sam's in this one."
 
 ## How it works
 
@@ -170,55 +186,79 @@ save shows this character as they'd be there: their body, with that save's cloth
 one file, `characters`, in `Session.folder`, written with `Saves.write` so a crash never leaves half a file:
 
 ```
-{"characters": [{"id": String, "token": String, "name": String, "look": {every Looks.CHOICES field}}, ...],
- "playing": id}
+{"format": 1,
+ "characters": [{"id": String, "token": String, "name": String, "look": {Looks fields}}, ...],
+ "playing": id,
+ "retired": [tokens of deleted characters]}
 ```
 
-- `look` holds the body and the first outfit together: a whole look, as `Looks.clean()` makes it, without the name.
+- `look` holds the body and the first outfit together, without the name. It's kept **as it was stored**, and cleaned
+  with `Looks.clean()` only when it's used, as saves do with `stored_look_in`. A character is never dropped because its
+  look has a choice this build doesn't know: an older build (the owner switches between dev and Steam builds, and both
+  use the same folder) would otherwise drop it and lose its token for good. Unknown fields in the file are kept.
 - `id` is random hex, only for telling characters apart in this file.
-- `token` is the character's secret, made like `Saves.token()` (32 random bytes, hex). Every token in the file is
-  checked with `Saves.is_token()` when read. A character with a bad token is dropped.
-- At most 6 (`Characters.MOST`). Names go through `Looks.clean()`, and an empty name is never saved.
-- Reading checks everything, as `Session._is_usable()` does for saves, and a file that can't be read is kept aside as
-  `characters_unopened`, never written over silently.
+- `token` is the character's secret: 16 random bytes as hex (`Saves.TOKEN_BYTES`), made by the same code as
+  `Saves.token()` (pull that into a `Saves.new_token()`). A character whose token fails `Saves.is_token()` is the only
+  thing ever dropped on reading.
+- At most 6 can be made (`Characters.MOST`), but a longer list is never cut on reading.
+- `retired` keeps the tokens of deleted characters, so their places in saves still count as this PC's (see Playing
+  alone with more than one character), and so slot 1's token is never handed out again.
+- `format` is 1. A build that finds a higher format reads it, but never writes it. Its Characters screen can't make,
+  change or delete, and says "These characters were made by a newer version." This is also where anything kept per
+  character across saves would go one day.
+- Written with `Saves.write`, so a crash never leaves half a file. Every write first keeps the file before as
+  `characters.old`.
 - It's in `Session.folder`, not `user://`, because it holds tokens: a `--copy=2` has its own characters, as it has its
   own token today.
 
-**From before (slot 1).** The first time this version reads the folder and there's no `characters` file:
+**Missing or damaged.** "Missing" is `not FileAccess.file_exists()`, never `Saves.read() == {}`, because a damaged file
+also reads as `{}`.
 
-- If `connection_test.cfg` has a name (`Remembered.read(folder).look.name != ""`), slot 1 is that name and look, with
-  `token = Saves.token(folder)`, this PC's token. It's the one played as.
-- Otherwise there are no characters yet.
+- **Damaged:** kept aside as `characters_unopened` (never written over), and `characters.old` is read instead. If that's
+  damaged too, it's as if the file were missing, and the Characters screen says once "Some characters couldn't be
+  read."
+- **Missing** (the first time this version runs, or both damaged): see below.
 
-Every old save and friend's game this PC has been in knows slot 1's token, so slot 1 is the same person there as
-before, with nothing converted.
+**This PC's token goes to the first character.** This PC's `token` file is how every old save and friend's game knows
+whoever played on this PC before. When there's no characters file, and the token isn't in `retired`:
 
-**`Remembered` stays** for the address, password and port. Once the `characters` file exists, it stops writing a look
-or name, so what's left in `connection_test.cfg` is always slot 1 as it was before this version. *(Builder's call: if
-it went on writing whoever is played as, a lost `characters` file would rebuild slot 1 from another character's name
-and look, with slot 1's token, and rename slot 1 in every save.)*
+1. If `connection_test.cfg` has a name, the first character is that name and look, with `token = Saves.token(folder)`.
+2. Otherwise, if a save in this folder has that token, the first character is the name and look it kept for them (the
+   newest such save). This covers someone who only ever used Load, whose cfg has no name.
+3. Otherwise there are no characters yet, and the first character anyone makes gets this PC's token.
 
-**A damaged or missing file.** Every write keeps the one before as `characters.old`. If `characters` can't be read, it's
-kept aside as `characters_unopened` and `characters.old` is tried. If that can't be read either, slot 1 is rebuilt from
-`connection_test.cfg` and this PC's token, as for someone from before; any other characters are lost, and the
-Characters screen says so once ("Some characters couldn't be read."). *(Builder's call.)*
+Slot 1 is then the same person as before in every old save and friend's game, with nothing converted.
+
+**`Remembered` keeps** the address, password and port, and stops changing the look and name. `Remembered.save` today
+writes a fresh file, so it changes to load the file that's there and set only `address`, `password` and `port`. The
+three places that call it (`Around._keep_typed`, `_ask_password` and `_remember`) stop passing a look. What's left in
+`connection_test.cfg` is always the look and name from before this version: an older build (0.5.0) still finds you, and
+the rebuild above never takes another character's name for slot 1's token.
 
 ### Steam Cloud
 
 Auto-Cloud carries files under `Godot/app_userdata/Plan Ahead`, in five rows set on Steamworks on 17 December. The
 `characters` file has to be in one of them, or a second PC gets the old token (slot 1) but none of the other
-characters. **Owner check:** whether the existing rows already cover a file called `characters` in that folder, or a new
-row is needed. The builder doesn't change Steamworks.
+characters, which can't then come back. **Owner check:** whether the existing rows already cover a file called
+`characters` (and `characters.old`) in that folder, or a new row is needed. The builder doesn't change Steamworks. Steam
+keeps one side if two PCs change the file while offline.
 
 ### Hosting and joining
 
-Nothing new goes over the wire. `hello` still carries `{version, token, look}`. The token is now the token of the
-character being played as, and `look` is their whole look (body, name and first outfit). `Session.host()` takes the
-same `look` and uses the character's token instead of `Saves.token(folder)`.
+`hello` still carries `{version, token, look}`. The token is now the character's, and `look` is their whole look
+(name, body and first outfit), always: never a look read back from a save (today `Around._host` sends
+`Opening.look_in(save)`, which would keep the old name and body; `look_in` is now only for the stage and the save
+list).
 
-- `Session` gets a `token` it uses wherever it uses `Saves.token(folder)` today (`host()`, the `hello` in
-  `_hear_host`, `stored_look_in()`). `Around` sets it from the character being played as before hosting or joining.
-  `Saves.token(folder)` itself stays: it's slot 1's token and the fallback for tests.
+- `Session.host()`, `join()` and `join_steam()` take the character's token as a parameter, beside the look, and keep it
+  for the `hello` (sent in `_on_opened`) and for `_tokens[me]`. Nothing reads a token that was set some time before.
+- `Session.my_token` is the character being played as, for `stored_look_in()` and `look_in()` on the Load list. It's
+  set from `Characters` when the game starts, and again on Play as, delete and Done.
+- `Saves.token(folder)` stays: slot 1's token, and what tests use when they don't say.
+- Every place that reads `Remembered.read(...).look` to join or host reads the character being played as instead
+  (`Around._make` for "opening", `_join_from_steam`, `_join_from_discord`).
+- The `welcome` gets `is_new` (true when the host made a new person for them). Versions must match exactly, so this
+  costs nothing. The joiner's PC uses it for the news below.
 
 In `Session._let_in(peer, token, look)`, on the host, for the look that came:
 
@@ -229,21 +269,36 @@ In `Session._let_in(peer, token, look)`, on the host, for the look that came:
   - Every `Looks.CLOTHES` field comes from what the save kept. A field the save never had (an older save) comes from
     what they brought, as `Looks.fill_from` does today.
   - Colour: as today (`own_color`, `_free_color`).
-  - Name: `wanted = Looks.unused_name(brought name, everyone else's names)`. If `wanted` isn't their name in this save,
-    they're renamed to it before `arrive()` (see Renaming). So "Sam 2", whose character is called "Sam", stays "Sam 2"
-    while someone else is "Sam" there, and becomes "Sam" once that's free.
+  - Name: if the brought name is exactly their name here, nothing changes (so an old save where a player shares a
+    name with staff isn't disturbed). Otherwise `wanted = Looks.unused_name(brought name, everyone else's names, staff
+    names and a waiting applicant's name)`, and if `wanted` isn't their name here, they're renamed to it before
+    `arrive()` (see Renaming). So "Sam 2", whose character is called "Sam", stays "Sam 2" while someone else is "Sam"
+    there, and becomes "Sam" once that's free.
+- **Someone back on a new connection** while their old one is still there: `_let_in` cuts the old connection as today,
+  and now also calls `world.go_away(player)` before anything else, so they're properly away (nothing carried, no bed,
+  seat or heading) before they're renamed. Today the cut connection's `_on_closed` can't find them, and they'd stay
+  `here`.
 
 The `welcome` then carries the new name as `player`, as it already carries a changed name today.
 
 On the joiner's PC, `Around._on_joined` says:
 
 - "You're Sam 2 here." when the name differs from the character's, as today.
+- "First time here as Mia." when `is_new` is true and this PC has more than one character, so playing as the wrong one
+  is never silent. *(The reviewers suggested a "Join as" choice before every join instead; that's a step more at the
+  start of every night, so it's not in this design. See the reviewers' notes.)*
 - Nothing about looks. "You look how you did last time you were here." goes, since your body now always comes with you.
 
 ### Renaming
 
 A rename is one change, `{"do": "renamed", "from": "Sam", "to": "Samuel"}`. `Homestead.apply()` handles it on every PC
 with a static `People.rename(state, from, to)` (new, in `rules/`), so everyone's copy of `state` ends up the same.
+
+**It must be safe to apply twice.** The arriving player's `welcome` already holds the renamed `state`, and the waiting
+changes, the rename among them, then go to them as well (`_hear_knock` says "having them twice does no harm", which is
+true of every change so far). Worse, two arrivals can be let in during one step: Sam is renamed Samuel, and a friend
+whose character is "Sam" takes the freed name, so the friend's welcome holds both. So `People.rename` does nothing unless
+`from` is in `people` and `to` isn't.
 
 `People.rename` moves every place in `state` that holds a player's name, as a key or a value, from `from` to `to`. The
 list is in the next section. A player's name and a staff member's name can be the same, so it can't search and replace
@@ -252,16 +307,18 @@ by text: it goes field by field, and only where the field means a player.
 On the host, `Homestead.rename_person(from, to)` makes the change, and also moves what only the host keeps (`today`,
 `_spots`, helpers' own records), and `Session` moves `_tokens`, `_places` and `_peer_of`.
 
-Renaming only ever happens when someone arrives, so the person being renamed is away (or being cut off for coming back
-on a new connection). Nobody is renamed while they're walking about.
+Renaming only ever happens when someone arrives, after `go_away` (see Someone back on a new connection), so the person
+being renamed is always away. Nobody is renamed while they're walking about.
 
-Everyone else in the game hears it: news on their PCs, "Sam is Samuel now.", from `Around._on_changed`. The view drops
-anything it kept under the old name (see the list).
+Everyone else in the game hears it: news on their PCs, "Sam is Samuel now.", from `Around._on_changed`, except on the
+renamed player's own PC (`change.to == Session.me`). The view drops anything it kept under the old name (see the
+list).
 
 **Keeping it complete.** A test plays a game with three players doing everything that stores a name (plans, marks,
 string lights, orders, crafting, hiring, phone contacts, carrying, prepping, sleeping in a bed, sitting), saves, renames
 one of them to a name nothing else uses, and searches the whole saved state, the host's records and `today` for the old
-name. Any left is a failure. New systems that store a player's name have to add themselves to `People.rename`, or this
+name. It matches whole keys and whole string values, never parts of text ("Sam" is inside "Samuel"), and the old name
+belongs to no staff member, applicant or stranger in that game. Any left is a failure. New systems that store a player's name have to add themselves to `People.rename`, or this
 test fails. The code map says so.
 
 ### Every place that holds a player's name
@@ -279,7 +336,8 @@ build on: anything added since goes in too.
 
 **In `state`, holding a player's name as a value:**
 
-- `.by` on `plans`, `wanted`, `marks`, `roofs`, `builds`, `builds[].takes`, `strings`, `soil`, `orders` and `zones`.
+- `.by` on `plans`, `wanted`, `marks`, `roofs`, `builds`, `builds[].takes`, `strings`, `soil`, `orders` and `zones`,
+  and on every job in `work[].jobs` (a workbench's jobs know who asked, and the tools made go to them).
 - `builds[].tuned_by`, and `builds[].served_by` (players or staff).
 - `.drew` and `.built` on `floors` and `walls`.
 - `no_parking` values, `regulars[].heard_by` (lists), `phone.callers` values.
@@ -294,7 +352,7 @@ walkers' `held_by` and `through` (`"player " + name`); `Traffic.shoppers[].chatt
 `_peer_of`.
 
 **Not players:** `staff` keys and `report.staff_left` are staff names, and `applicant.name` a stranger's. They're never
-renamed.
+renamed. A player's new name avoids them all.
 
 **On every PC's view:** `Folks` (`_people`, `_walks`, `_looks`, `_dressing`, `_sliding`, `_bedding`, `_met`), `Hiding`,
 `LandSounds`, the overlay's `_sayings` and `Talk`. Simplest is for each to forget the old name on `renamed` and let the
@@ -306,8 +364,8 @@ growing overnight.
 
 **Players and staff with the same name.** Today a joining player's name is only checked against `people`, and staff
 names avoid players'. So a player can arrive with a staff member's name, and `prepping` and `served_by` can't tell them
-apart. From now on, a player's name avoids staff names too (`Looks.unused_name` is given `people` and `staff` keys,
-on joining and on renaming). For an old save where they already clash, `People.rename` leaves `prepping` and
+apart. From now on, a new player's name, and a new name on renaming, avoids staff names and a waiting applicant's name
+too. A player who's back under the same name keeps it, even if it clashes. For an old save where they already clash, `People.rename` leaves `prepping` and
 `served_by` alone if the old name is also a staff member's. Both are cleared on load anyway, and the player is away.
 
 ### Old saves
@@ -316,6 +374,9 @@ on joining and on renaming). For an old save where they already clash, `People.r
 - The first time slot 1 comes back to an old save, its body becomes slot 1's body, which is the look this PC last
   picked. Anyone who picked different looks in different saves sees them become one. Their clothes stay as each save
   kept them. That's what the owner asked for.
+- The same goes for names: anyone whose name in a save differs from slot 1's name (say they typed "Sammy" one night) is
+  renamed there on their first return, and their friends see "Sammy is Sam now." The Load list shows the name you'll
+  have, and the release notes say so. "Sam 2"-style names from a clash stay as long as the clash does.
 - A friend who hasn't updated can't join anyway: versions must match exactly.
 - The save format stays 4. Nothing in a save changes shape: a rename only changes names, and a body only changes values.
 
@@ -326,38 +387,74 @@ first outfit, a fresh hotbar and backpack, and a starting spot, exactly as a fri
 today. The character this PC played before is still in the save, away, with all their things, until that character
 comes back.
 
-The Load list shows **New here** for such a save, so this is never a surprise. A save with someone from this PC in it
-but under another character is not otherwise marked.
+The Load list shows **New here** for such a save, and names any other of this PC's characters who's in it, so this is
+never a surprise.
+
+Each character who's been in a save stays there, away, and keeps a claim on their shirt colour (`own_color`) as anyone
+does today. With 8 colours and up to 10 players, a few stray characters in a friend's save mean newcomers share colours
+sooner. That's today's rule for anyone who visits once; this design doesn't change it.
 
 ### Playing alone with more than one character
 
-`Around._start` opens a loaded save to friends if more than one person is in it. A save played by two of this PC's
-characters would then lose its pause. From now on, only people whose token isn't one of this PC's characters count as
-friends, there and in the Load list's "With …" tooltip, which lists everyone but marks nothing. *(Builder's call.)*
+Two places decide that a loaded save is a game with friends because more than one person is in it: `Around._start`
+(open it to friends) and `Around._on_joined` (if it isn't open, warn and keep trying `open_up()`). A save played by two
+of this PC's characters would then open to the internet and lose its pause. From now on both use one `Session` helper
+that counts only people whose token isn't one of this PC's characters, live or `retired`. *(Builder's call.)*
+
+Each new character in a solo save also gets the starting tools and an empty backpack. Six characters in one save is six
+sets. Tools can't be sold, so that's left alone; anything later that counts people should count PCs.
 
 ### Joining
 
-Every way in reads the character being played as: typed address or code, Discord's Join, Steam's Join and invite. With
-no characters yet, those open the Co-op screen, which opens the maker first, and say "Make your character, then press
-Join." (today's `NAME_FIRST`, reworded).
+Every way in reads the character being played as: typed address or code, Discord's Join, Steam's Join and invite.
+
+With no characters yet, a Discord or Steam Join opens the maker, says "Make your character, then press Join." (today's
+`NAME_FIRST`, reworded), and Done reads **Join** and goes straight in. `Around` holds the waiting address or Steam way
+itself, not on the Co-op screen, and doesn't go through `open_way` (which clears `_steam_way`). Today
+`_join_from_discord` calls `(screen as Opening).set_address()` right after `open_way`, which would fail if the maker is
+showing.
+
+When the host's Steam check refuses someone who isn't the host's Steam friend (`NOT_FRIEND`) and this PC has more than
+one character, the advice adds: "You might be known there as another of your characters."
 
 ## Tests
 
 - `Looks.BODY` and `Looks.CLOTHES` together are exactly `Looks.CHOICES`, with no field in both.
-- `Characters`: reading an empty folder; making slot 1 from an old `connection_test.cfg`, with this PC's token; no slot 1
-  without a name; adding up to 6 and no more; deleting (including the one played as, and the last); a damaged file is
-  kept aside and not written over; bad tokens and bad looks dropped; a `--copy=2` folder separate.
+- `Characters`: reading an empty folder; making slot 1 from an old `connection_test.cfg`, with this PC's token; slot 1
+  from a save when the cfg has no name; the first character made taking this PC's token; adding up to 6 and no more;
+  deleting (the one played as, and the last) and `retired`; a damaged file kept aside and not written over, and
+  `characters.old` used; a look with an unknown choice kept as it was; a newer `format` read but not written; bad
+  tokens dropped; `Remembered.save` keeping the look that's there; a `--copy=2` folder separate.
 - `Session._let_in`: someone back keeps the save's clothes and colour and gets their new body; someone new gets their
-  first outfit; renaming on arrival, with "Sam 2" staying "Sam 2" while "Sam" is taken; a character new to a save is a
-  new person there and the old one stays away with their things.
-- `People.rename`: every field in the list, plus the whole-game sweep above; renaming to a name a staff member has
-  leaves the staff member alone; a joiner who arrives after a rename gets the renamed state; a second PC applying the
-  change ends up with the same state as the host.
+  first outfit; renaming on arrival, with "Sam 2" staying "Sam 2" while "Sam" is taken; someone back under the same
+  name that clashes with staff keeps it; a character new to a save is a new person there and the old one stays away
+  with their things; someone back on a new connection is sent away before being renamed; `is_new` in the welcome.
+- The "with friends" helper: a save with two of this PC's characters, live or retired, hosts closed and stays closed.
+- `People.rename`: every field in the list, plus the whole-game sweep above; applied twice does nothing the second
+  time; two arrivals in one step (Sam renamed Samuel, then a friend arriving as "Sam") leave every PC the same; a
+  joiner who arrives after a rename gets the renamed state; a second PC applying the change ends up with the same state
+  as the host; the key order of `people` is kept.
+- The flows in `Around`: Change from Co-op and back with typed text kept; a Discord and a Steam Join with no
+  characters; a Join that arrives on the Characters screen; New, Load and Co-op with no characters.
+- Tests that change because the old behaviour was the point: in `test_session.gd`,
+  `test_whoever_comes_back_looks_the_same` and `test_later_rejoins_keep_the_world_look`; `test_steam_join.gd` and
+  `test_discord_join.gd` (they use the Opening's name box); `test_creator.gd` (the constructor);
+  `test_title.gd` (the new sign word). `tools/trailer/stage.gd`'s `clean_up` also removes the characters files.
 - The Characters screen and the creator fit the smallest window at every UI size, as `test_creator.gd` checks today.
-- The title's four signs, Exit in its corner and the newer-version button don't overlap at the smallest window, and
-  every letter on the signs can be written.
+- The title's four signs, Exit in its corner, the newer-version button and the music button don't overlap at the
+  smallest window or the biggest, and every letter on the signs can be written in its size.
 - In a game window: make two characters, play a save as each, rename one and load again, and see two copies on one PC
   (`--copy=2`) join with a renamed character while a third is in the game.
+
+## Build order
+
+The reviewers pointed out that renaming everywhere is most of the risk. Build it as its own step, last, so everything
+else can be tested first:
+
+1. `Looks.BODY` and `CLOTHES`, the characters file and its migration, `Session` taking a token, and the body coming
+   with you (`_let_in`). Old saves and joining keep working, with names as today.
+2. The title sign, the Characters screen, the maker's changes, "Playing as" on New, Co-op and Load, and the join flows.
+3. Renaming everywhere: `People.rename`, the host's side, the view, the news, and the sweep test.
 
 ## Clashes with other work
 
@@ -377,11 +474,14 @@ These weren't decided by the owner. Check them while reading:
 
 - Glasses and hair go with the body, not the clothes.
 - Up to 6 characters.
-- The Characters screen's wording ("Playing as", "Played 2 saves", "New", the delete question, "New here" on Load).
-- `connection_test.cfg` stops getting a look once the characters file exists, and the characters file keeps a backup
-  (see The characters file).
-- Only people from other PCs make a loaded save a game with friends.
-- A player's name now avoids staff names too.
+- The Characters screen's wording ("Playing as", the delete question, "New here" on Load, "First time here as Mia.").
+- The Clothes tab's word becomes Outfit, with a line explaining it.
+- `connection_test.cfg` stops getting a look, the characters file keeps a backup and a format number, and this PC's
+  token goes to the first character, from the cfg or a save (see The characters file).
+- Only people from other PCs, counting deleted characters as this PC's, make a loaded save a game with friends.
+- A new name avoids staff and applicant names too; someone back under the same name keeps it.
+- Done reads Join when a Discord or Steam Join is waiting for a character.
+- No "Join as" choice before joining (see Joining).
 - Others in the game see "Sam is Samuel now." when someone arrives renamed.
 - "You look how you did last time you were here." goes.
 - The Steam Cloud rows are the owner's to check.
