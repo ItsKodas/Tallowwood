@@ -2587,13 +2587,15 @@ func test_a_dusk_with_a_counter_by_the_car_park(t):
 	dusk_by_the_counter(t)
 
 
-# With this luck and these ids, before EDGES_OUT_AFTER, a car leaving waited 69 s at the road's edge for a gap the dusk
-# traffic seldom left, and the car park stood still behind it for 30 s, to 226 s.
+# With this luck and these ids, a car leaving waits at the road's edge for a gap the dusk traffic seldom leaves, past
+# EDGES_OUT_AFTER (asserted), where before that rule it waited 69 s and the car park stood still behind it for 30 s.
 func test_a_dusk_where_a_leaver_waits_for_the_road(t):
 	dusk_by_the_counter(t, LEAVER_LUCK, 1072561)
 
 
 const LEAVER_LUCK := 1
+const HUNGRY_UNTIL := 150.0
+const END_BY := 480.0
 
 
 # A busy dusk, with an open counter beside the car park and five players about, for 240 s: the rules hold, and every car
@@ -2629,11 +2631,17 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 	var at_edge := {}
 	var time := 0.0
 	# Nobody serves the counter, so a diner who came just before 240 s waits out all their patience, up to
-	# PATIENCE + PATIENCE_SEAT + PATIENCE_BACK for each one ahead (220 s), then walks back and leaves.
-	while time < 600.0:
+	# PATIENCE + PATIENCE_SEAT + PATIENCE_BACK for each one ahead, then walks back and leaves. From HUNGRY_UNTIL no one new
+	# decides to eat (cars on the road that haven't are put off), so the queue stops growing, and the last diner has had all
+	# their patience run out well before END_BY. Traffic goes on to 240 s.
+	while time < END_BY:
+		if time >= HUNGRY_UNTIL:
+			land.traffic._until_hungry = 1e9
+			for one in land.traffic.vehicles:
+				if not one.has("hungry_for"):
+					one.hungry = []
 		if time >= 240.0:
 			land.traffic._until_next = [1e9, 1e9]
-			land.traffic._until_hungry = 1e9
 		land.traffic.step(0.05)
 		time += 0.05
 		invariants(watch)
@@ -2659,6 +2667,8 @@ func dusk_by_the_counter(t, luck := 0, ids := 0) -> void:
 		visits.size(), stopped / maxf(visits.size(), 1.0), toots(), land.traffic.pushed_through, on_road.values().max() if not on_road.is_empty() else 0.0,
 		in_space.values().max() if not in_space.is_empty() else 0.0, at_edge.values().max() if not at_edge.is_empty() else 0.0, time])
 	t.ok(visits.size() >= 5, "cars came: %d (%s)" % [visits.size(), again])
+	if ids > 0:
+		t.ok(at_edge.values().max() >= Traffic.EDGES_OUT_AFTER, "a leaver waited out EDGES_OUT_AFTER at the road's edge: %.1f s (%s)" % [at_edge.values().max(), again])
 	t.ok(not land.traffic.vehicles.any(func(one: Dictionary) -> bool: return one.has("lot")), "every car left (%s)" % again)
 	t.eq(land.state.in_spaces, {}, "the spaces are empty (%s)" % again)
 	t.eq(watch.get("bad", {}), {}, "the rules held (%s)" % again)
