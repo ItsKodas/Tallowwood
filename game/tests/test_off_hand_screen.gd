@@ -28,7 +28,7 @@ func test_the_box_shows_what_the_off_hand_holds(t):
 	t.eq([main.hud.off_hand.slots, main.hud.off_hand.modulate.a], [[null], 0.5], "faded while empty")
 	await flashlight_in_hand()
 	t.eq(main.hud.off_hand.slots, [{"item": "flashlight", "count": 1}], "")
-	t.eq([main.hud.off_hand.modulate.a, main.hud.off_hand.keys], [1.0, ["0 H"]], "full strength, with the keys that pick it and light it")
+	t.eq([main.hud.off_hand.modulate.a, main.hud.off_hand.keys], [1.0, ["H"]], "full strength, with the key that picks it")
 	main.hud.off_hand._look_at(0)
 	t.eq(main.hud.off_hand.tooltip_text, "Flashlight", "")
 	var empty: int = land.state.people[SAM].bar.find(null)
@@ -39,14 +39,22 @@ func test_the_box_shows_what_the_off_hand_holds(t):
 	close_main()
 
 
-func test_h_turns_the_flashlight_on_and_off(t):
+# H picks the Off hand, and a click on nothing turns the flashlight on or off.
+func test_h_then_a_click_turns_the_flashlight_on_and_off(t):
 	await open_main()
 	await flashlight_in_hand()
 	press(KEY_H)
 	await settle()
-	t.eq(land.state.people[SAM].light_on, true, "on")
+	t.eq(land.state.people[SAM].get("light_on", false), false, "H only picks it")
+	main.hands.press(true)
+	await settle()
+	main.hands.press(false)
+	await settle()
+	t.eq(land.state.people[SAM].light_on, true, "a click turns it on")
 	t.eq(main.hud.off_hand.modulate, Hud.LIGHT_ON, "the box glows")
-	press(KEY_H)
+	main.hands.press(true)
+	await settle()
+	main.hands.press(false)
 	await settle()
 	t.eq([land.state.people[SAM].light_on, main.hud.off_hand.modulate], [false, Color.WHITE], "and off")
 	close_main()

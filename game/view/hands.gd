@@ -126,7 +126,7 @@ static func dead_words() -> String:
 
 # Which slot of the hotbar is in my hand, unless the hammer is.
 var slot := 0
-# 0 picks the Off hand: my hands are empty, so they only pick what's ripe, and a click on nothing turns the flashlight on or
+# H picks the Off hand: my hands are empty, so they only pick what's ripe, and a click on nothing turns the flashlight on or
 # off if it's there. slot stays where it
 # was, so the wheel and 1 to 9 carry on from it.
 var is_off_hand := false

@@ -195,7 +195,7 @@ func test_phone_back_after_a_call(t):
 	t.ok(main.talk != null, "the call shows")
 	main.talk.finished.emit()
 	await tree.process_frame
-	t.ok(main.panel is PocketPanel and main.panel.phone.app == PhonePanel.CONTACTS, "back on Contacts after")
+	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.CONTACTS, "back on Contacts after")
 	main.close_panel()
 	Session.changed.emit(call)
 	await tree.process_frame
@@ -668,7 +668,7 @@ func test_reopening_comes_back_sideways(t):
 		await tree.process_frame
 	main.toggle_phone(PhonePanel.STORAGE)
 	await tree.process_frame
-	t.ok(main.panel is PocketPanel and main.panel.phone.is_sideways, "Storage, sideways")
+	t.ok(main.panel is PhonePanel and main.panel.is_sideways, "Storage, sideways")
 	var p := InputEventKey.new()
 	p.physical_keycode = KEY_P
 	p.pressed = true
@@ -678,15 +678,15 @@ func test_reopening_comes_back_sideways(t):
 	main._hear_key(p)
 	for frame in 3:
 		await tree.process_frame
-	t.ok(main.panel is PocketPanel, "P opens it again")
-	t.eq(main.panel.phone.app, PhonePanel.STORAGE, "on Storage")
-	t.ok(main.panel.phone.is_sideways, "sideways")
+	t.ok(main.panel is PhonePanel, "P opens it again")
+	t.eq(main.panel.app, PhonePanel.STORAGE, "on Storage")
+	t.ok(main.panel.is_sideways, "sideways")
 	# Between the clock in the corner and the hotbar.
 	var top := main.hud.corner().end.y
 	var room := Vector2(main.size.x, main.hud.top_of_bar() - top) - Vector2.ONE * Hud.MARGIN
 	var wide := (UiSize.LEAST_ROOM * PhonePanel.WIDE_SHARE).min(room)
-	t.ok(is_near(main.panel.phone.size, wide), "%s, near %s" % [main.panel.phone.size, wide])
-	var phone_rect: Rect2 = main.panel.phone.get_global_rect()
+	t.ok(is_near(main.panel.size, wide), "%s, near %s" % [main.panel.size, wide])
+	var phone_rect: Rect2 = main.panel.get_global_rect()
 	t.ok(Rect2(0.0, top, main.size.x, main.hud.top_of_bar() - top).encloses(phone_rect), "under the clock and above the hotbar: %s" % phone_rect)
 	t.ok(not phone_rect.intersects(main.hud.corner()), "the clock shows: %s" % main.hud.corner())
 	main.close_panel()
@@ -746,10 +746,10 @@ func test_no_back_at_the_top(t):
 	leave_session()
 
 
-func test_close_names_the_backpack_key(t):
+func test_close_names_the_phone_key(t):
 	in_session()
 	var phone: PhonePanel = await shown(PhonePanel.new())
-	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("backpack")], "Close and the key that opens the screen")
+	t.eq(phone.close_button.parts, [{"words": "Close"}, Keys.part("phone")], "Close and its key")
 	var shut := [0]
 	phone.closed.connect(func(): shut[0] += 1)
 	phone.close_button.pressed.emit()
@@ -765,4 +765,75 @@ func test_bar_tips_are_pixel_text(t):
 	t.eq(phone.back_button._make_custom_tooltip("Back").get_class(), want, "Back's tip is pixel text")
 	t.eq(phone.home_button._make_custom_tooltip("Home").get_class(), want, "Home's tip is pixel text")
 	phone.free()
+	leave_session()
+
+
+# Sideways, the bar runs the whole height of the phone: Back at the top, Home in the middle, Close at the bottom.
+func test_sideways_bar_spreads_end_to_end(t):
+	in_session()
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.STORAGE))
+	await turned(phone)
+	t.ok(phone.is_sideways, "sideways")
+	var bar := phone._bar.get_global_rect()
+	var back := phone.back_button.get_global_rect()
+	var home := phone.home_button.get_global_rect()
+	var close := phone.close_button.get_global_rect()
+	t.ok(bar.size.y >= phone._screen.size.y - 1.0, "the bar is as tall as the screen: %s, %s" % [bar.size.y, phone._screen.size.y])
+	t.ok(back.position.y - bar.position.y <= 1.0, "Back at the top: %s in %s" % [back, bar])
+	t.ok(bar.end.y - close.end.y <= 1.0, "Close at the bottom: %s in %s" % [close, bar])
+	t.ok(absf(home.get_center().y - bar.get_center().y) <= 2.0, "Home in the middle: %s in %s" % [home, bar])
+	phone.free()
+	leave_session()
+
+
+# Back and Home are drawn big both ways up, so they're easy to hit.
+func test_back_and_home_are_big(t):
+	in_session()
+	var tree: SceneTree = Engine.get_main_loop()
+	var plain := PhonePanel.ArrowButton.new(func(): pass)
+	var ring := PhonePanel.HomeButton.new(func(): pass)
+	tree.root.add_child(plain)
+	tree.root.add_child(ring)
+	for app in [PhonePanel.HOME, PhonePanel.STORAGE]:
+		var phone: PhonePanel = await shown(PhonePanel.new(app))
+		await turned(phone)
+		t.ok(phone.back_button.get_combined_minimum_size().y >= plain.get_combined_minimum_size().y * 1.3, "Back is big on %s: %s, plain %s" % [app, phone.back_button.get_combined_minimum_size(), plain.get_combined_minimum_size()])
+		t.ok(phone.home_button.get_combined_minimum_size().y >= ring.get_combined_minimum_size().y * 1.3, "Home is big on %s: %s, plain %s" % [app, phone.home_button.get_combined_minimum_size(), ring.get_combined_minimum_size()])
+		phone.free()
+	plain.free()
+	ring.free()
+	leave_session()
+
+
+# Backspace is Back while the phone's open, and on the home screen it does nothing.
+func test_backspace_goes_back(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	in_session()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await tree.process_frame
+	var back := InputEventKey.new()
+	back.physical_keycode = KEY_BACKSPACE
+	back.pressed = true
+	main._hear_key(back)
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel, "still open")
+	t.eq(main.panel.app, PhonePanel.HOME, "back to the home screen")
+	main._hear_key(back)
+	await tree.process_frame
+	t.ok(main.panel is PhonePanel, "on the home screen it stays open")
+	t.eq(main.panel.app, PhonePanel.HOME, "")
+	t.eq(Keys.clashes(), [], "Backspace is shared with Undo a string, not a clash")
+	main.free()
 	leave_session()

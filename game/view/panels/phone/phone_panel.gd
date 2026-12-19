@@ -19,6 +19,8 @@ const APPS := {
 }
 # Storage and Parking turn it sideways, so their maps have room. Every other app has it upright.
 const SIDEWAYS := [PARKING, STORAGE]
+# Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
+const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
 const TALLEST := 460.0
@@ -46,9 +48,10 @@ var _wide := Chunky.stack([], 0)
 var _glass: VBoxContainer
 var _screen: ChunkyPanel
 var _slot := Slot.new()
-# Back up one screen, Home, and Close along the bottom, or down the right side when it's sideways.
-var back_button: BaseButton = ArrowButton.new(func(): go_back())
-var home_button: BaseButton = HomeButton.new(func(): go_home())
+# Back up one screen, Home, and Close along the bottom, or down the right side when it's sideways: Back at the top, Home
+# in the middle and Close at the bottom.
+var back_button: NavButton = ArrowButton.new(func(): go_back())
+var home_button: NavButton = HomeButton.new(func(): go_home())
 var close_button: ChunkyButton
 var _bar := BoxContainer.new()
 # Back and Close each get one end of the bar, and equal room, so Home sits in the middle.
@@ -73,9 +76,10 @@ func _init(open_on := HOME) -> void:
 	_screen.fill = GLASS
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	# Its cap names Tab, the key that opens the whole pocket. P closes it too.
-	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
-	back_button.tooltip_text = "Back"
+	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
+	back_button.tooltip_text = "Back (%s)" % Keys.cap("phone_back")
+	for big: NavButton in [back_button, home_button]:
+		big.grow = BIG_BAR
 	home_button.tooltip_text = "Home"
 	_back_end.add_child(back_button)
 	_close_end.add_child(close_button)
@@ -217,12 +221,6 @@ func _room() -> Vector2:
 	return room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 
 
-# How far through its turn it's drawn this frame. Whatever places it each frame does so before my _process moves the turn
-# on, so this is where the turn will be once it has.
-func turned_this_frame() -> float:
-	return _turned if _turned >= 1.0 else minf(_turned + get_process_delta_time() / TURN_SECONDS, 1.0)
-
-
 func _process(delta: float) -> void:
 	if _turned < 1.0:
 		_turned = minf(_turned + delta / TURN_SECONDS, 1.0)
@@ -246,10 +244,11 @@ func _lay_out() -> void:
 	for part: Control in [back_button, close_button, home_button]:
 		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for part: Control in [_slot, _bar]:
-		part.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_SHRINK_CENTER
-		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER if is_sideways else Control.SIZE_FILL
+	_slot.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_SHRINK_CENTER
+	_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER if is_sideways else Control.SIZE_FILL
+	# The bar runs the whole length of the phone either way, so its ends are the phone's ends.
 	_bar.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_EXPAND_FILL
+	_bar.size_flags_vertical = Control.SIZE_FILL
 	_screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL if is_sideways else Control.SIZE_FILL
 	if not is_sideways:
 		custom_minimum_size = Vector2.ZERO
@@ -366,6 +365,13 @@ class AppTile extends BaseButton:
 class NavButton extends BaseButton:
 	const GAP := 3.0
 
+	# Each dot this many times its usual size, kept to whole pixels.
+	var grow := 1.0:
+		set(times):
+			grow = times
+			if is_inside_tree():
+				_fit()
+
 	# Each is a picture drawn once: its rows, and whether it sits in a box.
 	var _rows: Array[String] = []
 	var _boxed := false
@@ -389,8 +395,11 @@ class NavButton extends BaseButton:
 
 	func _fit() -> void:
 		var each := Brush.new(self).each
-		custom_minimum_size = (_dots() + (Vector2(GAP * 2.0, GAP) if _boxed else Vector2.ZERO)) * each
+		custom_minimum_size = _dots() * _dot(each) + (Vector2(GAP * 2.0, GAP) * each if _boxed else Vector2.ZERO)
 		queue_redraw()
+
+	func _dot(each: float) -> float:
+		return maxf(1.0, roundf(each * grow))
 
 	func _make_custom_tooltip(for_text: String) -> Object:
 		return Brush.tip(for_text)
@@ -401,7 +410,7 @@ class NavButton extends BaseButton:
 		var fill := ChunkyButton.LIT if is_hovered() and not disabled else Brush.DARK
 		if _boxed:
 			brush.box(Rect2(Vector2.ZERO, size), fill)
-		var each := brush.each
+		var each := _dot(brush.each)
 		var corner := (size - _dots() * each) / 2.0
 		for y in _rows.size():
 			for x in _rows[y].length():

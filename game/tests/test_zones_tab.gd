@@ -652,6 +652,22 @@ func test_a_zone_with_no_shop_says_so(t):
 	leave_session()
 
 
+# Tab is the phone's key. In a name it goes no further, so it never closes the phone mid-word.
+func test_tab_in_a_name_doesnt_close_the_phone(t):
+	in_session()
+	zone(1, "Cafe", [AT])
+	var phone: PhonePanel = await opened()
+	var side: ZonesSide = await picked(phone, 1)
+	var keys := KeyHolder.new()
+	phone.add_child(keys)
+	side.name_edit.grab_focus()
+	key(phone, KEY_TAB, 0)
+	t.eq(keys.heard, [], "nothing else hears Tab")
+	keys.free()
+	phone.free()
+	leave_session()
+
+
 # Takes any key nothing else did, as Main does.
 class KeyHolder extends Node:
 	var heard := []

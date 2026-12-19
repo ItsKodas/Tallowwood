@@ -2,6 +2,8 @@ extends "res://tests/playing_together.gd"
 
 # Several PCs playing together, each a Session of its own, over a real connection on this one.
 
+const CAR_PARK_CARS := preload("res://tests/test_car_park_cars.gd")
+
 
 func test_someone_joins_midway_and_sees_the_same(t):
 	var sam := hosting()
@@ -49,6 +51,58 @@ func test_a_joiner_sees_the_parked_car(t):
 		var one: Dictionary = highway._vehicles[car.id]
 		t.eq([one.doing, one.bay], [Traffic.IN_SPACE, space], "parked in its space")
 		t.ok(Vector2(one.look.position.x, one.look.position.z).distance_to(Plot.middle_of(jo.state.builds[space])) < 0.01, "in the middle of it")
+	highway.free()
+
+
+# Three cars moving in the car park and two parked when someone joins: they draw all five, the moving ones where the host
+# has them a moment before.
+func test_a_joiner_sees_every_moving_car(t):
+	var sam := hosting()
+	var layout := CAR_PARK_CARS.new()
+	layout.busy_car_park()
+	for id: int in layout.land.state.builds:
+		sam.world.change({"do": "build", "id": id, "build": layout.land.state.builds[id].duplicate(true)})
+	sam.state.next_id = layout.land.state.next_id
+	sam.world.change({"do": "no_parking", "from": 0, "to": Plot.SIZE.x - 1, "is_on": true, "by": "Sam"})
+	sam.world.traffic._until_next = [1e9, 1e9]
+	for i in 6:
+		sam.world.traffic.add(true, "car", ["wood"])
+		run(1.0)
+	var moving := func() -> Array: return sam.world.traffic.vehicles.filter(func(one: Dictionary) -> bool: return one.doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT])
+	# Until three are moving and two are parked.
+	for i in 600:
+		if moving.call().size() >= 3 and sam.state.in_spaces.size() >= 2:
+			break
+		run(STEP)
+	var jo := pc("Jo")
+	var highway := Highway.new()
+	jo.traffic_moved.connect(func(traffic): highway.hear(traffic))
+	var past := {}
+	var time := 0.0
+	var moving_at_join: Array = moving.call().map(func(one: Dictionary) -> int: return one.id)
+	var parked_at_join: Array = sam.state.in_spaces.values().map(func(one: Dictionary) -> int: return one.id)
+	let_in(jo, "Jo")
+	highway.clear()
+	highway.show_parked(jo.state.in_spaces, jo.state.builds)
+	var worst := 0.0
+	for i in 12:
+		run(STEP)
+		time += STEP
+		highway.step(STEP, 0.0)
+		for car: Dictionary in sam.world.traffic.vehicles:
+			past.get_or_add(car.id, []).append({"time": time, "at": Vector2(car.x, car.y)})
+	for id: int in moving_at_join:
+		var then: Array = past.get(id, [])
+		if then.is_empty() or not highway._vehicles.has(id):
+			continue
+		var back: Dictionary = then[maxi(0, then.size() - 1 - roundi(SmoothWalk.BEHIND_SECONDS / STEP))]
+		var look: Node3D = highway._vehicles[id].look
+		worst = maxf(worst, Vector2(look.position.x, look.position.z).distance_to(back.at))
+	print("  %d moving and %d parked with Jo in: moving ones drawn at most %.2f tiles from the host's" % [moving_at_join.size(), parked_at_join.size(), worst])
+	t.ok(moving_at_join.size() >= 3 and parked_at_join.size() >= 2, "three moving and two parked: %d, %d" % [moving_at_join.size(), parked_at_join.size()])
+	var everyone := moving_at_join + parked_at_join
+	t.ok(everyone.all(func(id: int) -> bool: return highway._vehicles.has(id)), "Jo draws them all: %d of %d" % [everyone.filter(func(id: int) -> bool: return highway._vehicles.has(id)).size(), everyone.size()])
+	t.ok(worst <= 0.6, "the moving ones within %.2f tiles of the host's" % worst)
 	highway.free()
 
 
@@ -1098,3 +1152,23 @@ func test_a_new_game_waits_until_someone_starts_the_day(t):
 	run(1.0)
 	t.eq([sam.state.awaits_start, jo.state.awaits_start], [false, false], "started for both")
 	t.ok(sam.state.hour > hour, "and the clock runs")
+
+
+# People go out as shoppers, then the rescue crew, then staff. When there are too many to send, the shoppers are the ones left out.
+func test_the_trim_keeps_staff_and_the_crew(t):
+	var fields := Traffic.SHOPPER_FIELDS
+	var people := PackedFloat32Array()
+	for i in 1500:
+		people.append_array(PackedFloat32Array([100 + i, 1.0, 2.0, 0.0, 0.0, -1.0]))
+	var tail := PackedFloat32Array()
+	for id in [Rescue.CREW_FROM + 2, Rescue.CREW_FROM + 3, 44, 45, 46]:
+		tail.append_array(PackedFloat32Array([id, 3.0, 4.0, 0.0, 0.0, -1.0]))
+	people.append_array(tail)
+	var traffic := {"vehicles": PackedFloat32Array(), "people": people, "grills": PackedFloat32Array()}
+	t.ok(Messages.pack("traffic", traffic).size() > Messages.KINDS.traffic.most_bytes, "too many to send")
+	var fitted: Dictionary = SESSION.fitted_traffic(traffic, tail.size())
+	t.ok(Messages.pack("traffic", fitted).size() <= Messages.KINDS.traffic.most_bytes, "now it fits")
+	t.eq(fitted.people.slice(fitted.people.size() - tail.size()), tail, "staff and crew all still there, at the end")
+	t.ok(fitted.people.size() > tail.size(), "and some shoppers")
+	t.eq(fitted.people.size() % fields, 0, "whole people")
+	t.eq(fitted.people.slice(0, 6 * fields), people.slice(0, 6 * fields), "the first shoppers kept")
