@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_idle_reader_holds_nothing_up", "test_idle_reader_comes_back_in_step", "test_late_reader_is_in_step", "test_pull_never_waits"]
+
 # A station's stream on its own thread, fed by fake sources: nothing here goes on the network.
 
 const RATE := 44100

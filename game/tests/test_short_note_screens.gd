@@ -1,5 +1,8 @@
 extends "res://tests/stocking_land.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_the_note_is_worked_out_only_each_half_second"]
+
 # What a shop is short of, said in the Storage app.
 
 const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0

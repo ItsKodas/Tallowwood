@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_reader_gives_up_when_told"]
+
 # How the radio reads its streams: HTTP heads and URLs, HLS playlists, MPEG-TS pieces, MP3 frames and ADTS cutting.
 # Nothing here goes past this computer: the one reader test talks to a server it opens on 127.0.0.1.
 
