@@ -426,7 +426,7 @@ The whole suite runs once, at the end of a step before merging, and the owner is
 - The whole suite: `godot --headless --path . -s tests/all.gd`. It runs `tests/run.gd` several times at once, half the
   PC's cores to start with (`-- --shards=4` for another number), each on its share of the files. Then it runs the speed
   tests on their own. Each run gets its own user folder through `APPDATA`, and its own block of ports. How long each file
-  took is kept in `%TEMP%/tallowwood-tests`, so the next run shares the files out evenly, and a file longer than
+  took is kept in `%TEMP%/tallowwood-tests/timings.json`, shared by every worktree, so the next run shares the files out evenly, and a file longer than
   a fair share is split, each part taking every so many of its tests. `-- --no-speed` leaves the
   speed tests out.
 
