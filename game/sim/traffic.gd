@@ -501,12 +501,12 @@ func _serves_at(walker: Dictionary, counter: int) -> bool:
 	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
 
 
-# Whether staff could fetch this for the counter. If not, the bell rings for one of us.
+# Whether staff could fetch this for the counter. If not, the bell rings for one of us. A hotbox counts only with a hot one.
 func _has_nearby(counter: Dictionary, dish: String) -> bool:
 	var state := _home().state
-	if _home().staff.walkers.any(func(one): return one.carries == dish):
+	if _home().staff.walkers.any(func(one): return one.carries == dish and Staff.is_servable(one)):
 		return true
-	return Kitchen.fridges_for_counter(state, counter).any(func(id): return Bag.count(state.builds[id].slots, dish) > 0)
+	return Kitchen.plates_for_counter(state, counter, dish).any(func(id): return Kitchen.holds_plate(state.builds[id], dish))
 
 
 func _give_up(shopper: Dictionary, words: String) -> void:

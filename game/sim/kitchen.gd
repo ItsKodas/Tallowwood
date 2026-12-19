@@ -182,11 +182,30 @@ static func cooks_from(state: Dictionary, table: Dictionary, among: Variant = nu
 	return _nearest_first(state, middle, own) + _back_store(state, near)
 
 
-# The fridges a counter or bell's staff fetch from: those in its zone, and the back store's within 14. Outside every zone,
-# any within 14. Not one with no slots yet, which holds nothing.
+# The fridges a counter or bell's staff fetch from: see stores_for_counter.
 static func fridges_for_counter(state: Dictionary, counter: Dictionary) -> Array:
+	return stores_for_counter(state, counter, ["fridge"])
+
+
+# Where a counter or bell's staff fetch a dish's plates from: storage of the kinds Dishes.plates_in names, by
+# stores_for_counter's rule. A hotbox only with a stack of the dish still hot.
+static func plates_for_counter(state: Dictionary, counter: Dictionary, dish: String) -> Array:
+	return stores_for_counter(state, counter, Dishes.plates_in(dish)).filter(func(id):
+		return state.builds[id].what != "hotbox" or Hot.hot_count(state.builds[id].slots, dish) > 0)
+
+
+# Whether staff could take a plate of this out of this fridge or hotbox: from a hotbox, only a hot one.
+static func holds_plate(build: Dictionary, dish: String) -> bool:
+	if build.what == "hotbox":
+		return Hot.hot_count(build.slots, dish) > 0
+	return Bag.count(build.slots, dish) > 0
+
+
+# The storage of these kinds (fridges, hotboxes) a counter or bell's staff fetch from: those in its zone, and the back
+# store's within 14. Outside every zone, any within 14. Not one with no slots yet, which holds nothing.
+static func stores_for_counter(state: Dictionary, counter: Dictionary, kinds: Array) -> Array:
 	var middle := Plot.middle_of(counter)
-	var all: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "fridge" and state.builds[id].has("slots"))
+	var all: Array = state.builds.keys().filter(func(id): return state.builds[id].what in kinds and state.builds[id].has("slots"))
 	var near := all.filter(func(id): return Plot.middle_of(state.builds[id]).distance_to(middle) < Staff.LOOKS_WITHIN)
 	var zone := Zones.zone_at(state, Zones.cell_of(state, counter))
 	if zone == 0:
@@ -328,7 +347,7 @@ func put_plates(name: String, id: int) -> String:
 				still.append(dish)
 				dried = true
 				continue
-			into = _hot_in(fridge, dish, warm[which])
+			into = hot_in(fridge, dish, warm[which])
 		else:
 			into = plate_in(fridge, dish, dish in old)
 		if into.is_empty():
@@ -359,7 +378,7 @@ static func _goes_back(warm: Array, dish: String) -> int:
 
 
 # A hot plate into a hotbox, drying when it would have: {slots} for it after, or empty when there's no room.
-static func _hot_in(hotbox: Dictionary, dish: String, plate: Dictionary) -> Dictionary:
+static func hot_in(hotbox: Dictionary, dish: String, plate: Dictionary) -> Dictionary:
 	var slots: Array = hotbox.slots.duplicate(true)
 	if Bag.put(slots, dish, 1, {"day": Ages.today, "hot": Hot.into_hotbox(plate)}) > 0:
 		return {}
