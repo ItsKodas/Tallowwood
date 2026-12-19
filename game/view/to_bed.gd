@@ -8,6 +8,11 @@ extends RefCounted
 const NEARBY := 15.0
 # How long I wait at the bed to hear back from the host, after asking to get in.
 const WAITS := 2.0
+# How far from the middle of a bed someone sits on its edge to get in, across it, or along it over the foot. And how much
+# further out they stand before they sit.
+const SITS_IN := {"swag": 0.3, "bed": 0.36}
+const FOOT := 0.85
+const STANDS_OFF := 0.48
 
 var bed := 0
 # Which way I'm facing as I walk.
@@ -101,3 +106,25 @@ func is_there() -> bool:
 
 func is_stuck() -> bool:
 	return _route.is_stuck()
+
+
+# Where someone gets into this bed or swag, coming from here: {side, edge, stand}. side is the way out from the middle, edge
+# where they sit and stand where they stand before they sit. A long side that's free, the nearer one if both are, or else
+# over the foot. Free is nothing solid where they'd stand and no wall between there and the bed. With neither, the nearer
+# long side anyway.
+static func way_in(build: Dictionary, from: Vector2, blocked: Obstacles) -> Dictionary:
+	var middle := Plot.middle_of(build)
+	var feet := Vector2.from_angle(Plot.angle_of(build) + PI / 2.0)
+	var across := feet.orthogonal()
+	if (from - middle).dot(across) < 0.0:
+		across = -across
+	var sits: float = SITS_IN.get(build.what, 0.3)
+	var ways := [_way(middle, across, sits, sits + STANDS_OFF), _way(middle, -across, sits, sits + STANDS_OFF), _way(middle, feet, FOOT, FOOT + STANDS_OFF)]
+	for way in ways:
+		if Walking.is_free(way.stand, blocked) and Edges.is_clear(way.stand, middle, blocked.edges):
+			return way
+	return ways[0]
+
+
+static func _way(middle: Vector2, side: Vector2, sits: float, stands: float) -> Dictionary:
+	return {"side": side, "edge": middle + side * sits, "stand": middle + side * stands}
