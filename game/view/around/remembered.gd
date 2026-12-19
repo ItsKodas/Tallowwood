@@ -24,10 +24,10 @@ static func read(folder: String) -> Dictionary:
 	return {"look": look, "address": str(file.get_value(PART, "address", "")), "password": str(file.get_value(PART, "password", "")), "port": str(file.get_value(PART, "port", ""))}
 
 
-static func save(folder: String, look: Dictionary, address: String, password: String, port: String) -> void:
+# Only the way in. The file that's there is loaded first, so the look and name in it never change.
+static func save(folder: String, address: String, password: String, port: String) -> void:
 	var file := ConfigFile.new()
-	for field in look:
-		file.set_value(PART, field, look[field])
+	file.load(folder + FILE)
 	file.set_value(PART, "address", address)
 	file.set_value(PART, "password", password)
 	file.set_value(PART, "port", port)

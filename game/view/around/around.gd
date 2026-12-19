@@ -338,13 +338,10 @@ func _back_to_title() -> void:
 # What's in the boxes, for when the page is made again. Nothing that's empty or wrong.
 func _keep_typed() -> void:
 	var before := Remembered.read(Session.folder)
-	var look := (screen as Opening).look()
-	if look.name == "":
-		look.name = before.look.name
 	var typed := (screen as Opening).address().strip_edges()
 	var tidy := JoinCode.tidy(typed)
 	var typed_port := (screen as Opening).port().strip_edges()
-	Remembered.save(Session.folder, look, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
+	Remembered.save(Session.folder, tidy if tidy != "" or typed == "" else before.address, before.password, typed_port if PcAddresses.port_from(typed_port) != 0 else before.port)
 
 
 func _join_typed_address() -> void:
@@ -373,7 +370,7 @@ func _ask_password(address: String, look: Dictionary) -> void:
 		if notice.typed().strip_edges() == "":
 			_ask_password(address, look)
 			return
-		Remembered.save(Session.folder, before.look, before.address, notice.typed(), before.port)
+		Remembered.save(Session.folder, before.address, notice.typed(), before.port)
 		join(address, look, notice.typed()), "Back": func():
 		# There's nothing behind it after losing the host.
 		if showing != "opening":
@@ -440,7 +437,7 @@ func _knows_who_i_am() -> bool:
 func _remember() -> void:
 	var typed := (screen as Opening).address()
 	var tidy := JoinCode.tidy(typed)
-	Remembered.save(Session.folder, (screen as Opening).look(), tidy if tidy != "" else typed.strip_edges(), Remembered.read(Session.folder).password, (screen as Opening).port().strip_edges())
+	Remembered.save(Session.folder, tidy if tidy != "" else typed.strip_edges(), Remembered.read(Session.folder).password, (screen as Opening).port().strip_edges())
 
 
 # What Session says.
