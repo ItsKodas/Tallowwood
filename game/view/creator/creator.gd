@@ -9,7 +9,9 @@ const LABEL := 92.0
 const LABEL_CELLS := 28.0
 const BODY := "Body"
 const FACE_PAGE := "Face"
-const CLOTHES := "Clothes"
+# The tab's word for the clothes page: they're the outfit worn the first time at each save.
+const CLOTHES := "Outfit"
+const OUTFIT_LINE := "What you wear the first time you visit a save. Each save keeps its own after that."
 # Which page each choice is on. Male and Female, and the name, are above the pages.
 const PAGE_OF := {
 	"skin": BODY, "build": BODY, "height": BODY, "hair": BODY, "hair_color": BODY,
@@ -163,6 +165,8 @@ var _labels: Array[Control] = []
 var _tabs := {}
 # As big as the biggest page, so nothing jumps about between them.
 var _holder := MarginContainer.new()
+# Wraps to the width of the rest of its page, so it never makes the creator wider.
+var _outfit_line := Chunky.paragraph(OUTFIT_LINE, 1.0, Brush.WORDS - 3, Chunky.FAINT)
 var _has_picked_hair := false
 var _has_picked_beard := false
 # Each is {picture, part, page, always, shown}: what it always has on, and what it had on when it was last drawn.
@@ -195,12 +199,13 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 			_row("Glasses", _pick_shots("glasses", "face", face)),
 		], 8),
 		CLOTHES: Chunky.stack([
+			_outfit_line,
 			_row("Hat", _pick_shots("hat", "head", {})),
 			_row("Shirt", _pick_shots("top", "top", {"pants": "jeans"})),
 			_row("", _pick("color", func(color): return _swatch(PlainLook.PEOPLE[color]))),
 			_row("Pants", _pick_shots("pants", "pants", {})),
 			_row("", _pick("pants_color", func(color): return _swatch(PlainLook.PANTS[color]))),
-		], 8),
+		], 2),
 	}
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for page in _pages.values():
@@ -220,7 +225,7 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 		_row("", Chunky.row(_tabs.values() + [dice], 5)),
 		_holder,
 		ends,
-	], 12)], 16.0)
+	], 8)], 12.0)
 	show_page(BODY)
 	show_look()
 
@@ -228,6 +233,11 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 func _ready() -> void:
 	get_window().size_changed.connect(_fit_pages)
 	_fit_pages()
+
+
+# Whether anything is typed that someone can see.
+static func has_name(field: LineEdit) -> bool:
+	return Looks.tidy(field.text, Looks.NAME_LETTERS) != ""
 
 
 # Words as big as the pictures, for a button on here.
@@ -240,6 +250,10 @@ func _fit_pages() -> void:
 	for room in _labels:
 		room.custom_minimum_size.x = maxf(LABEL, LABEL_CELLS * Pixels.of(self))
 	await get_tree().process_frame
+	_outfit_line.visible = false
+	_outfit_line.wraps_at = _pages[CLOTHES].get_combined_minimum_size().x
+	_outfit_line.visible = true
+	_outfit_line.fit()
 	_holder.custom_minimum_size = Vector2.ZERO
 	for page in _pages.values():
 		_holder.custom_minimum_size = _holder.custom_minimum_size.max(page.get_combined_minimum_size())
