@@ -85,7 +85,15 @@ func test_the_street(t):
 	var street := Town.street()
 	t.eq(street.facades.map(func(f): return f.words), ["BANK", "NEWSAGENCY", "HABERDASHERY"])
 	t.eq(street.gums.size(), 4)
-	t.eq(street.sign, Vector2(2.0, 21.0))
+	# The sign's on the grass across from the rank, off the road and the footpaths, and nobody walks through its posts.
+	t.eq(street.sign, Town.SIGN)
+	for post in Town.sign_posts():
+		t.ok(Town.can_walk(post) and not Rect2(Town.BITUMEN).has_point(post), "post %s" % post)
+		t.ok(Town.FOOTPATHS.all(func(path): return not Rect2(path).has_point(post)), "post %s" % post)
+		var moved := post + Vector2(-0.5, 0.0)
+		for i in 20:
+			moved = Walking.step(moved, Vector2.RIGHT, 0.1, Town.blocked())
+		t.ok(moved.x < post.x, "a post blocks walking: %s" % moved)
 	# Every verandah is over the north footpath.
 	for verandah: Rect2i in street.verandahs:
 		t.ok(verandah.position.y == 16 and verandah.size.y == 2, "verandah %s" % verandah)

@@ -40,11 +40,12 @@ func _init() -> void:
 	visible = false
 
 
-# Into town: everyone in place and dressed, and the keepers ready to say hello again.
+# Into town: everyone in place, and the keepers ready to say hello again. Each comes into view once their shape's made, one
+# shape a frame (see step), as Folks dresses a stranger.
 func arrive() -> void:
 	visible = true
 	_greeted.clear()
-	if not _people.is_empty():
+	if not _places.is_empty():
 		return
 	var builds: Dictionary = Town.layout().builds
 	for id in KEEPERS:
@@ -60,10 +61,18 @@ func arrive() -> void:
 			_places[one.id] = {"at": seat.at + Vector2.from_angle(seat.facing) * sits[1], "facing": seat.facing, "high": sits[0]}
 		else:
 			_places[one.id] = {"at": one.at, "facing": one.facing, "high": -1.0}
+
+
+# Dresses the next of them still waiting: one shape if may_make, or puts them in place once their shapes are all made.
+func _dress_one(may_make: bool) -> void:
 	for id in LOOKS:
+		if _people.has(id):
+			continue
 		var look: Dictionary = Looks.filled(LOOKS[id])
-		while not PersonLook.is_ready(look):
-			PersonLook.make_one(look)
+		if not PersonLook.is_ready(look):
+			if may_make:
+				PersonLook.make_one(look)
+			return
 		var person := Person.new()
 		person.wear(look)
 		person.sit(_places[id].high)
@@ -84,12 +93,13 @@ func locals() -> Array:
 	return LOCALS.filter(func(one): return _people.has(one.id)).map(func(one): return _people[one.id])
 
 
-# Once a frame, with where I am and the hour: they breathe and shift as anyone standing does. Gives [[who, words]] for each
-# keeper who says hello now.
-func step(seconds: float, me: Vector2, hour: float) -> Array:
+# Once a frame, with where I am and the hour: they breathe and shift as anyone standing does. may_make is whether a shape
+# may be made this frame, when nobody else has. Gives [[who, words]] for each keeper who says hello now.
+func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 	var out := []
 	if not visible:
 		return out
+	_dress_one(may_make)
 	for id in _people:
 		_people[id].stand_at(_places[id].at, _places[id].facing, seconds)
 	if not Town.is_open(hour):
@@ -106,11 +116,6 @@ func step(seconds: float, me: Vector2, hour: float) -> Array:
 # Where to write over one of them, or null for anyone else.
 func above(id: String) -> Variant:
 	return _people[id].above_head() if _people.has(id) else null
-
-
-# Everyone's spots for Hiding.
-func spots() -> Array:
-	return _people.values().map(func(person): return person.spots())
 
 
 func _bench(builds: Dictionary, cell: Vector2i) -> Dictionary:

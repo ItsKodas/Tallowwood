@@ -134,8 +134,6 @@ var _town := TownGround.new()
 var _town_folk := TownFolk.new()
 # What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
 var shown := {}
-# How long the last switch between the stop and town took to draw, in milliseconds.
-var switch_msec := 0.0
 # The rain, chased in real time. Its lightning is this PC's own luck.
 var _weather := WeatherView.new()
 var _weather_luck := RandomNumberGenerator.new()
@@ -299,6 +297,8 @@ func _ready() -> void:
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.off_hand_clicked.connect(func():
+		if _is_in_the_cab():
+			return
 		take_over()
 		hands.pick_off_hand())
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
@@ -431,7 +431,7 @@ func _process(delta: float) -> void:
 			_highway.may_make = PersonLook.made == made
 			_highway.step(delta, _sky.lamps())
 		else:
-			_step_town(delta)
+			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else []), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
@@ -751,7 +751,6 @@ func _stop_parts() -> Array:
 # I've come to the stop or to town: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
 # and Builds, with the town's ground and people round it in town.
 func show_place(where: String) -> void:
-	var started := Time.get_ticks_usec()
 	build_mode.close()
 	map.close()
 	close_panel()
@@ -773,6 +772,7 @@ func show_place(where: String) -> void:
 		_builds.show_all(shown.builds)
 		_town.show_street(Town.street())
 		_town_folk.arrive()
+		_land_sounds.clear()
 	else:
 		_town.visible = false
 		_town_folk.leave()
@@ -780,7 +780,6 @@ func show_place(where: String) -> void:
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
 	_look_at_middle()
-	switch_msec = (Time.get_ticks_usec() - started) / 1000.0
 
 
 # The camera's turn, as shown: the one I keep for the stop, or half a turn round in town.
@@ -788,11 +787,16 @@ func _shown_turn() -> int:
 	return posmod(_wanted_turn + (TOWN_TURN if folks.place == Town.IN_TOWN else 0), Iso.TURNS)
 
 
-# In town, once a frame: the neon, the verandahs over me, and the keepers saying hello.
-func _step_town(delta: float) -> void:
+# In town, once a frame: the neon, the verandahs over me, the town's people dressed and the keepers saying hello, and boots
+# on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
+func _step_town(delta: float, may_make: bool) -> void:
 	_town.step(folks.spot, _sky.lamps())
-	for hello in _town_folk.step(delta, folks.spot, Session.state.hour):
+	for hello in _town_folk.step(delta, folks.spot, Session.state.hour, may_make):
 		_overlay.say_over(hello[0], hello[1])
+	if not Town.is_open(Session.state.hour):
+		for id in TownFolk.KEEPERS:
+			_overlay.forget(id)
+	_land_sounds.step_in_town(delta, _weather, _shut)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -820,7 +824,8 @@ func _on_changed(change: Dictionary) -> void:
 		_move_looks.heard(change, Session.state)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
-	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop).
+	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
+	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN:
 		match change.do:
 			"wild":
@@ -967,7 +972,8 @@ func _on_changed(change: Dictionary) -> void:
 				# Someone who put nothing in the honesty box gets no coin.
 				if change.paid > 0:
 					_overlay.float_up("coin", "+$%d" % change.paid, change.at)
-				folks.please_near(change.at)
+				if is_here:
+					folks.please_near(change.at)
 			"says":
 				_overlay.say_over(change.id, change.words)
 			"chat":
@@ -1275,7 +1281,7 @@ func _keep_storage_map() -> void:
 
 # Everyone here and every staff walker, for the Storage map's dots.
 func _storage_spots() -> Array:
-	var out: Array = folks.all_places().values()
+	var out: Array = folks.all_places().values() if is_at_stop() else []
 	for one: Dictionary in Session.state.get("staff", {}).values() if is_at_stop() else []:
 		var above: Variant = _highway.above(one.get("look", 0))
 		if above is Vector3:
@@ -1730,6 +1736,8 @@ func _tilts() -> Array:
 # What's pressed.
 
 func _on_slot_clicked(slot: int, is_right: bool) -> void:
+	if _is_in_the_cab():
+		return
 	if panel is StoragePanel:
 		panel.put_in(slot, is_right)
 	else:
@@ -1999,11 +2007,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			if event.pressed and _hands_free():
 				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
+			if event.pressed and not _is_in_the_cab():
 				take_over()
 				hands.pick_next(-1)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
+			if event.pressed and not _is_in_the_cab():
 				take_over()
 				hands.pick_next(1)
 
@@ -2117,6 +2125,14 @@ func _hear_key(event: InputEvent) -> void:
 	elif _hotbar_slot(event) >= 0:
 		take_over()
 		hands.pick_slot(_hotbar_slot(event))
+
+
+# In the cab, my hands are on my lap: the hotbar and the Off hand say so, as their keys do.
+func _is_in_the_cab() -> bool:
+	if not folks.is_riding():
+		return false
+	hands.said.emit(Homestead.IN_THE_CAB)
+	return true
 
 
 # Away from the stop, what only works there says why not, and in the cab only the phone, the backpack, Y and the camera do

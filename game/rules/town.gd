@@ -47,7 +47,13 @@ const FACADES := [
 # The street, which TownGround draws. Rows of cells along x.
 const BITUMEN := Rect2i(0, 18, 64, 6)
 const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
-const SIGN := Vector2(2.0, 21.0)
+# The TALLOWWOOD sign's middle: on the grass across the road from the rank, where it's seen on arriving. Its board runs along
+# SIGN_ALONG, so it faces the town's camera as Main first turns it (see Main.TOWN_TURN), and its two posts are SIGN_LONG apart
+# less a little at each end.
+const SIGN := Vector2(9.5, 27.6)
+const SIGN_ALONG := Vector2(0.70710678, 0.70710678)
+const SIGN_LONG := 4.6
+const SIGN_POST := Vector2(0.1, 0.1)
 const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
 const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
 # The verandahs' timber posts stand along the kerb side of the north footpath, this far apart at most, and this big.
@@ -151,7 +157,16 @@ static func blocked() -> Obstacles:
 		var posts := posts()
 		for i in posts.size():
 			_blocked.add_box(-1 - i, Box.of(posts[i], POST))
+		var sign_posts := sign_posts()
+		for i in sign_posts.size():
+			_blocked.add_box(-1 - posts.size() - i, Box.of(sign_posts[i], SIGN_POST))
 	return _blocked
+
+
+# Where the TALLOWWOOD sign's two posts stand.
+static func sign_posts() -> Array[Vector2]:
+	var far := SIGN_LONG / 2.0 - 0.25
+	return [SIGN - SIGN_ALONG * far, SIGN + SIGN_ALONG * far]
 
 
 # Where each verandah's posts stand: at both ends of it and evenly between, no more than POSTS_EVERY apart.

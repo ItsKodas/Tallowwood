@@ -2,7 +2,7 @@ class_name TownGround
 extends Node3D
 
 # Tallowwood's main street, round the shops Houses and Builds draw from Town.layout(): the ground, the kerbs, verandahs on
-# timber posts under low iron roofs, the painted fronts above them, the newsagency's neon kookaburra in its window, the
+# timber posts under low iron roofs, the painted fronts above them, the newsagency's neon kookaburra on its front, the
 # TALLOWWOOD sign, the gums, and the bush round the town. It's all made once, the first time it's shown, since the street
 # never changes. Everything's in the town's own cells.
 
@@ -17,15 +17,20 @@ const ROOF_FRONT := 2.08
 const FRONT_TOP := 3.4
 const FRONT_MIDDLE := 3.8
 const FRONT_THICK := 0.1
-# It stands this far out from the wall, in front of a gable's trim.
-const FRONT_OUT := 0.2
+# It stands this far out from the wall, in front of a gable's eaves and trim.
+const FRONT_OUT := Roofs.EAVES + 0.1
 # The painted sign standing along the verandah's front edge, where it's seen from the street: from and to how high, and how
-# thick. The words on it are as tall as this at most, and in from its ends by this much.
+# thick. The words on it are in dots this big, or smaller to fit, in from its ends and edges by these. Where a name won't fit
+# in dots of WORDS_LEAST, its first word goes up on the false front, as big, so every name reads from the default zoom.
 const SIGN_FROM := 1.96
-const SIGN_TO := 2.72
+const SIGN_TO := 3.0
 const SIGN_THICK := 0.06
-const WORDS_HIGH := 0.56
-const WORDS_IN := 0.5
+const WORDS_DOT := 0.12
+const WORDS_LEAST := 0.11
+const WORDS_IN := 0.4
+const WORDS_EDGE := 0.1
+# Words on the false front stand clear of the verandah's roof, which hides what's under it.
+const FRONT_WORDS_FROM := 2.45
 const KERB := Vector2(0.14, 0.1)
 const IRON := [Color("9aa5ab"), Color("7f898f")]
 const RED_IRON := [Color("a4574a"), Color("87463c")]
@@ -39,9 +44,11 @@ const FRONTS := {
 	40: {"board": Color("9fb8c4"), "trim": Color("f4ecd8"), "words": Color("2c3f5a"), "iron": IRON},
 	50: {"board": Color("d8b0a4"), "trim": Color("7a3a3f"), "words": Color("6a2a33"), "iron": RED_IRON},
 }
-const SIGN_BOARD := Color("2f6b46")
-const SIGN_WORDS := Color("f4ecd8")
-const SIGN_HIGH := Vector2(1.15, 1.95)
+# A road sign's green, light enough to read as green at midday, with cream letters, on posts this high.
+const SIGN_BOARD := Color("52a774")
+const SIGN_EDGE := Color("f4ecd8")
+const SIGN_WORDS := Color("f7efd9")
+const SIGN_HIGH := Vector2(1.1, 2.0)
 # A kookaburra on a branch, in neon: h head, e eye, k beak, b body, w wing, t tail, f feet, - the branch. The eye isn't lit.
 const KOOKABURRA := [
 	"......hhhh........",
@@ -229,11 +236,16 @@ func _front(rect: Rect2i, words: String) -> void:
 	blocks.box(Vector3(middle_x, (SIGN_FROM + SIGN_TO) / 2.0, front), Vector3(width, SIGN_TO - SIGN_FROM, SIGN_THICK), look.board)
 	for high in [SIGN_FROM + 0.03, SIGN_TO - 0.03]:
 		blocks.box(Vector3(middle_x, high, front), Vector3(width + 0.04, 0.06, SIGN_THICK + 0.03), look.trim)
-	var rows := PixelFont.rows_of(words)
+	var lines := sign_lines(words, width)
+	if lines[0] != "":
+		var rows := PixelFont.rows_of(lines[0])
+		var dot := words_dot(lines[0], width, FRONT_TOP - FRONT_WORDS_FROM)
+		var top_left := Vector3(middle_x - rows[0].length() * dot / 2.0, FRONT_WORDS_FROM + rows.size() * dot, out + FRONT_THICK / 2.0 + 0.01)
+		paint(blocks, rows, {"#": look.words}, top_left, Vector3.RIGHT, Vector3.BACK, dot)
+	var rows := PixelFont.rows_of(lines[1])
 	if not rows.is_empty():
-		var wide: int = rows[0].length()
-		var dot := minf(WORDS_HIGH / rows.size(), (width - WORDS_IN * 2.0) / wide)
-		var top_left := Vector3(middle_x - wide * dot / 2.0, (SIGN_FROM + SIGN_TO) / 2.0 + rows.size() * dot / 2.0, front + SIGN_THICK / 2.0 + 0.01)
+		var dot := words_dot(lines[1], width, SIGN_TO - SIGN_FROM)
+		var top_left := Vector3(middle_x - rows[0].length() * dot / 2.0, (SIGN_FROM + SIGN_TO) / 2.0 + rows.size() * dot / 2.0, front + SIGN_THICK / 2.0 + 0.01)
 		paint(blocks, rows, {"#": look.words}, top_left, Vector3.RIGHT, Vector3.BACK, dot)
 	var node := blocks.node()
 	add_child(node)
@@ -242,6 +254,22 @@ func _front(rect: Rect2i, words: String) -> void:
 	for x in range(rect.position.x, rect.end.x + 1, 2):
 		points.append(Vector2(x, wall + depth / 2.0))
 	_covers.append([node.mesh, node.transform, points])
+
+
+# A shop's name as [on the false front, on the verandah's sign]: all on the sign if it fits there big enough, or else its first
+# word goes up on the front.
+static func sign_lines(words: String, width: float) -> Array:
+	if words_dot(words, width, SIGN_TO - SIGN_FROM) >= WORDS_LEAST or not words.contains(" "):
+		return ["", words]
+	return [words.get_slice(" ", 0), words.substr(words.find(" ") + 1)]
+
+
+# How big a dot these words are painted in, on a board this wide and high.
+static func words_dot(words: String, width: float, high: float) -> float:
+	var rows := PixelFont.rows_of(words)
+	if rows.is_empty():
+		return WORDS_DOT
+	return minf(WORDS_DOT, minf((high - WORDS_EDGE * 2.0) / rows.size(), (width - WORDS_IN * 2.0) / rows[0].length()))
 
 
 # The newsagency's neon kookaburra, on the raised middle of its false front where it's seen over the verandah, lit up at
@@ -263,23 +291,24 @@ func _kookaburra(rect: Rect2i) -> void:
 	add_child(_glow)
 
 
-# TALLOWWOOD on a green board on two posts, on the verge as the road comes into town at its west end, facing down the road
-# both ways. It stands just outside where anyone walks, so nobody walks through its posts.
-func _sign(blocks: Blocks, sign_at: Vector2) -> void:
-	var at := Vector2(minf(sign_at.x, -1.5), sign_at.y)
-	var y := float(Town.BITUMEN.end.y) + 0.6
-	var long := 3.6
-	var middle := Vector3(at.x, (SIGN_HIGH.x + SIGN_HIGH.y) / 2.0, y + long / 2.0)
-	blocks.box(middle, Vector3(0.08, SIGN_HIGH.y - SIGN_HIGH.x, long), SIGN_BOARD)
-	for end in [-1.0, 1.0]:
-		blocks.box(Vector3(at.x, SIGN_HIGH.y / 2.0, middle.z + end * (long / 2.0 - 0.25)), Vector3(0.1, SIGN_HIGH.y, 0.1), Paint.POST)
+# TALLOWWOOD in cream on a road-sign green board with a cream edge, on two posts at Town.SIGN, facing the town's camera
+# as it first turns there, so it's read as I arrive.
+func _sign(blocks: Blocks, at: Vector2) -> void:
+	var along := Vector3(Town.SIGN_ALONG.x, 0.0, Town.SIGN_ALONG.y)
+	var out := Vector3(-along.z, 0.0, along.x)
+	var turn := Basis(Vector3.UP, -atan2(along.z, along.x))
+	var long := Town.SIGN_LONG
+	var high := SIGN_HIGH.y - SIGN_HIGH.x
+	var middle := Vector3(at.x, (SIGN_HIGH.x + SIGN_HIGH.y) / 2.0, at.y)
+	blocks.box(middle - out * 0.03, Vector3(long + 0.1, high + 0.1, 0.05), SIGN_EDGE, turn)
+	blocks.box(middle, Vector3(long, high, 0.06), SIGN_BOARD, turn)
+	for post in Town.sign_posts():
+		blocks.box(Vector3(post.x, SIGN_HIGH.y / 2.0, post.y) - out * 0.08, Vector3(Town.SIGN_POST.x, SIGN_HIGH.y, Town.SIGN_POST.y), Paint.POST, turn)
 	var rows := PixelFont.rows_of(Town.NAME.to_upper())
 	var wide: int = rows[0].length()
-	var dot := minf((SIGN_HIGH.y - SIGN_HIGH.x - 0.24) / rows.size(), (long - 0.5) / wide)
-	var top := middle.y + rows.size() * dot / 2.0
-	# Read from the west, the words run along +y, and from the east along -y.
-	paint(blocks, rows, {"#": SIGN_WORDS}, Vector3(at.x - 0.05, top, middle.z - wide * dot / 2.0), Vector3.BACK, Vector3.LEFT, dot)
-	paint(blocks, rows, {"#": SIGN_WORDS}, Vector3(at.x + 0.05, top, middle.z + wide * dot / 2.0), Vector3.FORWARD, Vector3.RIGHT, dot)
+	var dot := minf((high - 0.3) / rows.size(), (long - 0.4) / wide)
+	var top_left := middle - along * (wide * dot / 2.0) + Vector3.UP * (rows.size() * dot / 2.0) + out * 0.04
+	paint(blocks, rows, {"#": SIGN_WORDS}, top_left, along, out, dot)
 
 
 # Rows of dots as flat faces, one for each run of the same letter: top_left is the first row's first dot's corner, right the

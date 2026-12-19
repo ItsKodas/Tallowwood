@@ -254,7 +254,7 @@ func hear(news: Dictionary) -> void:
 # Once a frame, while nothing's paused. shut is how far indoors I am, from 0 to 1.
 func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> void:
 	_now += seconds
-	_hear_boots()
+	_hear_boots(_highway.steps(), func(at: Vector2) -> String: return underfoot(Session.state, at))
 	_hear_work(seconds)
 	_hear_prep(seconds)
 	_hear_road()
@@ -317,16 +317,38 @@ func _hear_water(seconds: float, hour: float, wet: float) -> void:
 		_sounds.play_at("marsh_frog" if what == "pond" else "chirp", near, 1.0 if what == "pond" else CHATTER)
 
 
-func _hear_boots() -> void:
+# In town: boots, mine and friends', on the town's ground, and the weather. Nothing at the stop is heard from there.
+func step_in_town(seconds: float, weather: WeatherView, shut: float) -> void:
+	_now += seconds
+	_hear_boots({}, town_underfoot)
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
+	for name in heard:
+		_sounds.keep(name, name, heard[name])
+
+
+# What boots sound like in town: boards in the shops, the footpaths and the road like stone, gravel out the back and grass
+# everywhere else.
+static func town_underfoot(at: Vector2) -> String:
+	var cell := Vector2i(at.floor())
+	var layout := Town.layout()
+	if layout.floors.has(cell):
+		return ON_PATHS.get(layout.floors[cell].what, "step_boards")
+	if Rect2(Town.BITUMEN).has_point(at) or Town.FOOTPATHS.any(func(path): return Rect2(path).has_point(at)):
+		return "step_stone"
+	return "step_gravel" if at.y < Town.FOOTPATHS[0].position.y else "step_grass"
+
+
+# Everyone drawn here, and others (the road's people at the stop), each step they take, by what's underfoot.
+func _hear_boots(others: Dictionary, ground: Callable) -> void:
 	var walkers := _folks.steps()
-	walkers.merge(_highway.steps())
+	walkers.merge(others)
 	for who in _steps.keys():
 		if not walkers.has(who):
 			_steps.erase(who)
 	for who in walkers:
 		var one: Dictionary = walkers[who]
 		if _steps.get(who, one.steps) != one.steps:
-			_sounds.play_at(underfoot(Session.state, one.at), one.at, MY_BOOTS if who is String and who == Session.me else THEIR_BOOTS)
+			_sounds.play_at(ground.call(one.at), one.at, MY_BOOTS if who is String and who == Session.me else THEIR_BOOTS)
 		_steps[who] = one.steps
 
 

@@ -256,7 +256,8 @@ func _draw_storage_marks(brush: Brush) -> void:
 # Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
 # behind a panel, and with no icon over whoever's order is pinned up at their counter (the ticket says the same), but their ring stays.
 func ring_marks() -> Array:
-	if _main.build_mode.is_on or _main.panel != null:
+	# The queues are at the stop. From town there are none.
+	if _main.build_mode.is_on or _main.panel != null or not _main.is_at_stop():
 		return []
 	return mark_tickets(out_of(_main.queue_rings()), Session.state)
 

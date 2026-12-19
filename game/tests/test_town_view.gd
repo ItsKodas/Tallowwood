@@ -29,6 +29,23 @@ func home(spot := Plot.START) -> void:
 	await frames()
 
 
+# Until the town's people have come into view, one shape a frame.
+func town_folk_dressed() -> void:
+	for i in 900:
+		if main._town_folk.keepers().size() == 2 and main._town_folk.locals().size() == 3:
+			return
+		await frames(1)
+
+
+# An honesty box at the stop, finished, so a zone grows round it. Gives its zone.
+func box_zone(cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	var build := {"what": Tills.BOX, "cell": cell, "turn": 0, "left": 0, "by": SAM}
+	build.merge({"till": Tills.fresh(Tills.BOX), "coins": 0, "notes": []})
+	land.change({"do": "build", "id": id, "build": build})
+	return Zones.zone_of(land.state, id)
+
+
 static func dressed(state: Dictionary) -> void:
 	for name in state.people:
 		var look: Dictionary = Looks.filled(state.people[name].look)
@@ -204,14 +221,21 @@ func test_stop_changes_wait_while_in_town(t):
 	t.eq(main._houses._roofed.get_pixelv(cell).r, 0.0, "the roof map is the town's")
 	var town_roof: Vector2i = Town.SHOPS.lornas.rect.position
 	t.eq(main._houses._roofed.get_pixelv(town_roof).r, 1.0, "with Lorna's roof on it")
+	# The clock goes on while I'm in town.
 	var clock: float = Session.state.hour
+	land.state.awaits_start = false
+	land.tick(120.0)
+	tell()
+	await frames()
+	t.ok(Session.state.hour > clock + 1.9, "two hours on: %s to %s" % [clock, Session.state.hour])
 	await home()
 	t.eq(main.folks.place, Town.STOP, "")
 	t.ok(main._houses._state.walls.has(edge), "back at the stop, the wall is drawn")
 	t.eq(main._houses._roofed.get_pixelv(cell).r, 1.0, "and its roof")
 	t.eq(main._houses._roofed.get_pixelv(town_roof).r, 0.0, "")
 	t.ok(main.folks.spot == Plot.START, "home where I landed")
-	t.ok(Session.state.hour >= clock, "")
+	await frames()
+	t.ok(absf(main._sky._target - fposmod(Session.state.hour, 24.0)) < 0.01, "and the sky's at the hour it is now")
 	close_main()
 
 
@@ -234,6 +258,15 @@ func test_riding_keeps_the_stop_on_screen(t):
 	press(KEY_F)
 	press(KEY_B)
 	t.ok(said.count(Homestead.IN_THE_CAB) >= 2, "%s" % [said])
+	# Clicking the hotbar or the wheel picks nothing in the cab either.
+	var slot: int = main.hands.slot
+	main._on_slot_clicked((slot + 2) % 9, false)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	main._hear_mouse(wheel)
+	t.eq(main.hands.slot, slot, "")
+	t.ok(said.count(Homestead.IN_THE_CAB) >= 4, "%s" % [said])
 	press(KEY_TAB)
 	t.ok(main.panel is PhonePanel, "the phone")
 	close_main()
@@ -244,6 +277,7 @@ func test_keepers_say_hello(t):
 	await open_main()
 	land.state.hour = 10.0
 	await to_town()
+	await town_folk_dressed()
 	var lorna: Vector2 = Town.keeper_spot("lornas")
 	t.ok(main._town_folk.keepers().size() == 2, "Lorna and Bert")
 	t.eq(main._town_folk.locals().size(), 3, "and three locals")
@@ -259,4 +293,98 @@ func test_keepers_say_hello(t):
 	main.folks.spot = Vector2(21.5, 14.5)
 	await frames(3)
 	t.eq(says.keys(), [], "once a visit")
+	close_main()
+
+
+# Every kind of change that only draws the stop, and a sale, all at the stop cell that's the same as my town spot: in town,
+# none of it is drawn, floats up or pleases anyone, and the town stays as it was.
+func test_stop_changes_draw_nothing_in_town(t):
+	await open_main()
+	await to_town(Vector2(21.5, 20.5))
+	var spot: Vector2 = main.folks.spot
+	var cell := Vector2i(spot.floor())
+	# A real build at the stop, on that cell.
+	var id := put_build("crate", cell)
+	var edge := Edges.between(cell, cell + Vector2i.DOWN)
+	var changes := [
+		{"do": "wild", "cell": cell, "what": "gum"},
+		{"do": "soil", "cell": cell},
+		{"do": "garden", "soil": {cell: {}}, "tanks": {}},
+		{"do": "no_parking"},
+		{"do": "in_space"},
+		{"do": "string", "id": id},
+		{"do": "piece", "at": edge},
+		{"do": "plans", "what": "", "by": JO, "list": []},
+		{"do": "wanted", "id": id, "want": null},
+		{"do": "roof", "cells": [cell], "by": JO, "at": cell, "gives": {"planks": 1}},
+		{"do": "unroof", "cells": [cell], "by": JO, "at": cell, "gives": {"planks": 1}},
+		{"do": "hit", "by": SAM, "cell": cell, "what": "gum", "is_last": true, "is_first": false, "gives": {"logs": 2}},
+		{"do": "tap", "by": JO, "id": id, "is_last": false},
+		{"do": "says", "id": id, "words": "G'day"},
+		{"do": "chat_line", "by": JO, "id": id, "is_me": false, "words": "Hello"},
+		{"do": "sale", "item": "logs", "many": 1, "paid": 5, "at": spot, "by": JO},
+		{"do": "removed", "by": SAM, "what": "crate", "cell": cell, "turn": 0, "gives": {"logs": 1}},
+	]
+	tell()
+	for change in changes:
+		Session.changed.emit(change)
+	await frames()
+	t.eq(main._overlay._floating, [], "nothing floats up")
+	t.ok(not main._overlay._sayings.has(id), "nobody at the stop speaks over the town")
+	t.eq(main.folks.person_of(SAM).manner._pleased, 0.0, "a sale at the stop pleases nobody in town")
+	t.ok(main._builds._drawn.keys().all(func(drawn): return drawn >= Town.FIRST_ID), "only the town's builds")
+	t.ok(main.shown == Town.layout() and main._houses._state == Town.layout(), "the town's still drawn")
+	t.ok(not main._wild.visible and not main._fields.visible, "")
+	close_main()
+
+
+# Y in town opens on the first zone, not the one under my town spot, draws no outlines, and Show me where is refused.
+func test_business_away(t):
+	await open_main()
+	var first := box_zone(Vector2i(20, 6))
+	var mine := box_zone(Vector2i(60, 30))
+	tell()
+	t.ok(first != mine and first < mine, "two zones: %s %s" % [first, mine])
+	await to_town(Vector2(60.5, 30.5))
+	t.eq(BusinessPanel.zone_for(Session.state, main.folks.spot), mine, "at the stop, that spot is in my zone")
+	var said := []
+	main.hands.said.connect(func(text): said.append(text))
+	press(KEY_Y)
+	t.ok(main.panel is BusinessPanel, "")
+	t.eq(main.panel.zone, first, "it opens on the first zone")
+	main.panel.outline.emit(Session.state.builds.keys())
+	t.eq(main.hands.outlined, [], "no outlines on the town")
+	main.panel.pick.emit(SAM)
+	t.eq(main._picking_post, "", "")
+	t.ok(main.panel is BusinessPanel and said.has(Homestead.AWAY), "%s" % [said])
+	close_main()
+
+
+# The road's queue rings are the stop's: from town there are none, though the queue's still there.
+func test_no_queue_rings_in_town(t):
+	await open_main()
+	await to_town()
+	main._highway.rings = {77: ["coffee", 1.0, 2.0]}
+	t.eq(Overlay.out_of(main.queue_rings()).size(), 1, "")
+	t.eq(main._overlay.ring_marks(), [], "")
+	t.eq(main._storage_spots(), [], "nobody on the stop's Storage map from town")
+	close_main()
+
+
+# My boots are heard on the town's ground, and the Sleep button's gone.
+func test_footsteps_in_town(t):
+	await open_main()
+	land.state.hour = 21.0
+	await to_town(Vector2(30.5, 20.5))
+	t.ok(not main.hud._sleep.visible, "no Sleep in town")
+	main._sounds._last.clear()
+	Input.action_press("move_right")
+	await frames(60)
+	Input.action_release("move_right")
+	var heard: Array = main._sounds._last.keys()
+	t.ok(heard.any(func(name): return name.begins_with("step_")), "my boots: %s" % [heard])
+	t.ok(not heard.has("chirp") and not heard.has("marsh_frog"), "")
+	await home()
+	await frames()
+	t.ok(main.hud._sleep.visible, "Sleep's back at the stop")
 	close_main()
