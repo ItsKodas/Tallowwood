@@ -474,9 +474,10 @@ func _queues(seconds: float) -> void:
 				continue
 			front.ticketed = true
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
+			# Goods need no fetching: they're handed over from the shelf.
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
 				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false))) \
-					and _has_nearby(build, ticket))
+					and (ticket.has("item") or _has_nearby(build, ticket.dish)))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 
@@ -490,12 +491,8 @@ func _serves_at(walker: Dictionary, counter: int) -> bool:
 	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
 
 
-# Whether staff could fetch what the ticket's for, for the counter. If not, the bell rings for one of us. Goods need no
-# fetching: they're handed over from the shelf.
-func _has_nearby(counter: Dictionary, ticket: Dictionary) -> bool:
-	if ticket.has("item"):
-		return true
-	var dish: String = ticket.dish
+# Whether staff could fetch this for the counter. If not, the bell rings for one of us.
+func _has_nearby(counter: Dictionary, dish: String) -> bool:
 	var state := _home().state
 	if _home().staff.walkers.any(func(one): return one.carries == dish):
 		return true
