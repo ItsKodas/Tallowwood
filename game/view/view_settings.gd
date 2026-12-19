@@ -100,6 +100,19 @@ static func save_build_top_down(top_down: bool, path := SETTINGS_FILE) -> void:
 	_keep("build_top_down", top_down, path)
 
 
+# Which keys move build mode's camera, BuildMode.ARROWS or BuildMode.WASD; the others walk. Arrows unless WASD was picked.
+static func load_camera_keys(path := SETTINGS_FILE) -> String:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return BuildMode.ARROWS
+	var kept: Variant = file.get_value(PART, "camera_keys", BuildMode.ARROWS)
+	return BuildMode.WASD if kept is String and kept == BuildMode.WASD else BuildMode.ARROWS
+
+
+static func save_camera_keys(keys: String, path := SETTINGS_FILE) -> void:
+	_keep("camera_keys", keys, path)
+
+
 # Keeps the rest of what's there.
 static func _keep(key: String, value: Variant, path: String) -> void:
 	var file := ConfigFile.new()

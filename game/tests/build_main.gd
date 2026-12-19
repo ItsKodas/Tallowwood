@@ -30,7 +30,7 @@ func open_main() -> void:
 
 
 func close_main() -> void:
-	for action in ["move_left", "move_right", "move_up", "move_down"]:
+	for action in ["move_left", "move_right", "move_up", "move_down", "ui_left", "ui_right", "ui_up", "ui_down"]:
 		Input.action_release(action)
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")

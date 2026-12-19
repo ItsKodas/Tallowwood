@@ -11,6 +11,7 @@ const WIDTH := 400.0
 const KEY_WORDS := 340.0
 const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
 const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends can join through someone here."
+const CAMERA_KEYS_TIP := "In build mode, which keys move the view. The others walk"
 const KEYS := [
 	["WASD", "Jog. Hold Shift to walk"], ["Mouse", "Use what's in your hand. Hold to keep going"], ["Space", "Use it on what's ahead of you"], ["1-9", "Pick from the hotbar, or use the wheel"],
 	["B", "Build mode"], ["X", "Stop what you're doing"], ["Tab", "Your character and backpack. I does it too"], ["C", "Craft, by hand or at a workbench beside you"], ["R", "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid"], ["Click", "Open storage, pick up a pile, or fill the can at a pond or tank"], ["Middle click", "Hold it to pick an expression, and try a chat"], ["Right click", "Put what's in your hand in storage, or on the ground"],
@@ -29,7 +30,8 @@ var _discord: Discord
 # Null without Steam. Then there's nothing about it here.
 var _steam: SteamApp
 var _settings_path := ViewSettings.SETTINGS_FILE
-var _body := Chunky.stack([], 10)
+# Rows close enough together that every one fits the smallest window at the biggest UI size, Steam's too.
+var _body := Chunky.stack([], 8)
 
 
 func _init(music: Music, sounds: Sounds, radio: RadioVolume, night: NightBrightness, ui: UiSize, router: Router, discord: Discord = null, settings_path := ViewSettings.SETTINGS_FILE, steam: SteamApp = null) -> void:
@@ -55,6 +57,7 @@ func _show_first() -> void:
 		Chunky.row([SizeRow.named("Radio"), MusicRow.new(_radio)], 12),
 		Chunky.row([SizeRow.named("UI size"), SizeRow.new(_ui)], 12),
 		Chunky.row([SizeRow.named("Night"), NightRow.new(_night)], 12),
+		_camera_keys_row(),
 		_button([{"words": "How to play"}], func(): _show_page("How to play", _keys())),
 	]
 	if _discord != null:
@@ -83,6 +86,21 @@ func _show_first() -> void:
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite Steam friends"}], func(): _steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
 	_show(rows)
+
+
+# In build mode, the arrows move the view and WASD walks, or the other way round.
+func _camera_keys_row() -> Control:
+	var switch := ChunkyButton.new(_camera_keys_words())
+	switch.tooltip_text = CAMERA_KEYS_TIP
+	switch.pressed.connect(func() -> void:
+		var keys := BuildMode.ARROWS if ViewSettings.load_camera_keys(_settings_path) == BuildMode.WASD else BuildMode.WASD
+		ViewSettings.save_camera_keys(keys, _settings_path)
+		switch.parts = _camera_keys_words())
+	return Chunky.row([SizeRow.named("Camera keys"), switch], 12)
+
+
+func _camera_keys_words() -> Array:
+	return [{"words": "WASD" if ViewSettings.load_camera_keys(_settings_path) == BuildMode.WASD else "Arrows"}]
 
 
 func _friends_of_friends_words() -> Array:

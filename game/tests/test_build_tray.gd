@@ -87,14 +87,14 @@ func test_picking_keeps_placing(t):
 	window.size = was_size
 
 
-func test_plan_greys_move_roof_and_table_tops(t):
+func test_plan_greys_roof_and_table_tops(t):
 	var tray := make_tray(func(_item: String) -> int: return 9)
 	await frames()
+	t.eq(BuildTray.TOOLS, [BuildMode.ROOF], "Roof is the one tool left")
+	t.ok(not tray.has_method("place_switch"), "no Place and Take down switch")
 	tray.set_side(false)
-	for tool in [BuildMode.MOVE, BuildMode.ROOF]:
-		t.ok(tray.tool_button(tool).disabled, "%s can't in Plan" % tool)
-		t.eq(tray.tool_button(tool).tooltip_text, "Switch to Build", "")
-	t.ok(not tray.place_switch().disabled, "take down can")
+	t.ok(tray.tool_button(BuildMode.ROOF).disabled, "Roof can't in Plan")
+	t.eq(tray.tool_button(BuildMode.ROOF).tooltip_text, "Switch to Build", "")
 	tray.open_category("Comforts")
 	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
 	t.ok(radio.disabled, "a radio goes on a table")
@@ -102,7 +102,7 @@ func test_plan_greys_move_roof_and_table_tops(t):
 	for tile in tray.tiles().filter(func(one): return Strings.is_kind(one.what)):
 		t.ok(tile.disabled and tile.tooltip_text == "Switch to Build to hang these", "%s hangs from hooks" % tile.what)
 	tray.set_side(true)
-	t.ok(not tray.tool_button(BuildMode.MOVE).disabled and not radio.disabled, "all of them in Build")
+	t.ok(not tray.tool_button(BuildMode.ROOF).disabled and not radio.disabled, "all of them in Build")
 	var sides := []
 	tray.side_changed.connect(func(is_build): sides.append(is_build))
 	tray.side_button(false).pressed.emit()
@@ -110,25 +110,21 @@ func test_plan_greys_move_roof_and_table_tops(t):
 	tray.free()
 
 
-func test_place_switch(t):
+# Roof is a button that stays lit while it's picked, and pressing it again puts it away.
+func test_roof_button_toggles(t):
 	PieceKinds.forget()
 	var tray := make_tray(func(_item: String) -> int: return 9)
 	await frames()
 	var picked := []
 	tray.tool_picked.connect(func(tool): picked.append(tool))
 	tray.set_tool(BuildMode.PLACE)
-	t.eq(tray.place_switch().on, BuildMode.PLACE, "Place is on")
-	tray.place_switch().pressed.emit()
-	t.eq(picked, [BuildMode.TAKE_DOWN], "pressing it takes down")
-	tray.set_tool(BuildMode.TAKE_DOWN)
-	t.eq(tray.place_switch().on, BuildMode.TAKE_DOWN, "Take down is on")
-	tray.place_switch().pressed.emit()
-	t.eq(picked, [BuildMode.TAKE_DOWN, BuildMode.PLACE], "and back to Place")
-	tray.set_tool(BuildMode.MOVE)
-	t.eq(tray.place_switch().on, "", "neither is on for Move")
-	t.ok(tray.tool_button(BuildMode.MOVE).is_main, "Move is lit")
-	tray.place_switch().pressed.emit()
-	t.eq(picked.back(), BuildMode.TAKE_DOWN, "from Move it takes down")
+	t.ok(not tray.tool_button(BuildMode.ROOF).is_main, "not lit to start with")
+	tray.tool_button(BuildMode.ROOF).pressed.emit()
+	t.eq(picked, [BuildMode.ROOF], "pressing it picks Roof")
+	tray.set_tool(BuildMode.ROOF)
+	t.ok(tray.tool_button(BuildMode.ROOF).is_main, "Roof is lit")
+	tray.tool_button(BuildMode.ROOF).pressed.emit()
+	t.eq(picked, [BuildMode.ROOF, BuildMode.PLACE], "and again puts it away")
 	tray.free()
 
 
@@ -242,11 +238,6 @@ func test_holding_card(t):
 	await frames()
 	t.eq(card.name_text(), "Crate", "a crate")
 	t.eq(card.make_text(), "x2", "twelve wood is two crates")
-	tray.holding = BuildMode.TAKE_DOWN
-	await frames()
-	t.ok(card.visible, "Take down shows it too")
-	t.eq(card.name_text(), "Take down", "named")
-	t.eq(card.make_text(), "", "with no count")
 	tray.holding = "stone_wall"
 	tray.show_counts(func(_item: String) -> int: return 0)
 	t.eq(card.make_text(), "x0", "none left reads x0")
