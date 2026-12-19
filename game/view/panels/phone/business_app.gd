@@ -3,7 +3,6 @@ extends VBoxContainer
 
 # Running the place: how today's going, and who works here and what they do. Where people park has its own app.
 
-signal back
 # Click where this person on staff works.
 signal pick(name: String)
 

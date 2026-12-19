@@ -525,7 +525,7 @@ func test_storage_turns_the_phone_sideways(t):
 	t.ok(not phone._scroll.is_ancestor_of(phone.storage()), "the screen doesn't scroll: the wheel's for the map")
 	t.eq(shows(phone.storage()), 1.0, "the app shows once it's sideways")
 	t.eq(spilled(phone), [], "nothing spills out")
-	phone.storage().back.emit()
+	phone.back_button.pressed.emit()
 	t.ok(not phone.is_sideways, "Back turns it upright")
 	t.eq(phone.app, PhonePanel.HOME, "")
 	await turned(phone)
@@ -573,7 +573,7 @@ func test_parking_turns_the_phone_sideways(t):
 	for frame in 2:
 		await Engine.get_main_loop().process_frame
 	t.eq(spilled(phone), [], "nothing spills out with a bay picked")
-	app.back.emit()
+	phone.back_button.pressed.emit()
 	t.ok(not phone.is_sideways, "Back turns it upright")
 	t.eq(phone.app, PhonePanel.HOME, "")
 	await turned(phone)

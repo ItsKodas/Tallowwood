@@ -5,8 +5,6 @@ extends VBoxContainer
 # picked on the map shows in the panel beside it: what's in it, and chips for what it takes, for one or many at once. The
 # Zones tab has the shops' zones beside the same map instead.
 
-signal back
-
 # The tabs, as the map's modes.
 const STORAGE_TAB := StorageMap.STORAGE
 const ZONES_TAB := StorageMap.ZONES

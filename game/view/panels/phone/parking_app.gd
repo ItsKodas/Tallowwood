@@ -6,8 +6,6 @@ extends VBoxContainer
 # the left, with what's under the pointer on a line below it, and the panel beside it has the count, the warnings, and
 # how it works or the picked bay's buttons.
 
-signal back
-
 const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path or driveway to the road. The wheel slides along the road."
 const NO_PARKING_YET := "No parking yet. Lay driveway and car spaces from the Parking tab of the build menu."
 const NOWHERE := "%s: nowhere to stop"
