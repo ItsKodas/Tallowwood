@@ -40,6 +40,18 @@ func stocker(name := "Mo", at := Vector2(30.5, 5.5), works_in := Staff.ANYWHERE)
 	return ""
 
 
+# Someone on staff for Whatever's needed (post 0, 8 to 16), here already. Gives their walker.
+func handy(name := "Ash", works_in := Staff.ANYWHERE, at := Vector2(30.5, 5.5)) -> Dictionary:
+	_staffed += 1
+	var look := 900 + _staffed
+	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "needed", "works_in": works_in, "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.staff.arrived({"staff": name, "id": look, "door": at})
+	var walker := land.staff.walker_of(name)
+	walker.wait = 0.0
+	walker.plan_in = 0.0
+	return walker
+
+
 func count(id: int, item: String) -> int:
 	return Bag.count(land.state.builds[id].get("slots", []), item)
 

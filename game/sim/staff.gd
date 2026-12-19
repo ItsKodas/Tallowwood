@@ -118,6 +118,52 @@ static func zones_for(state: Dictionary, one: Dictionary) -> Array:
 	return [] if zone == ANYWHERE else [zone]
 
 
+# Whose job covers this till: a Counter hand whose post is it (the post decides while there is one, whatever Works in
+# says), or Whatever's needed when the till's zone is theirs. Never Prep, Stocker or an honesty box.
+static func covers(state: Dictionary, one: Dictionary, till: int) -> bool:
+	match one.get("job", ""):
+		"counter":
+			var post: int = one.get("post", 0)
+			return post != 0 and state.builds.has(post) and Dishes.spot_for(state, post) == till
+		"needed":
+			var zone := Zones.zone_of(state, till)
+			return zone != 0 and works_in(state, one) in [ANYWHERE, zone]
+	return false
+
+
+# The Counter hand who shares their post: the hand before them at the same till who is on shift now, else "". That hand keeps the till.
+static func shares_post(state: Dictionary, name: String) -> String:
+	var one: Dictionary = state.get("staff", {}).get(name, {})
+	if one.get("job", "") != "counter" or not _has_post(state, one):
+		return ""
+	var keeper := keeper_of(state, Dishes.spot_for(state, one.post), null)
+	return keeper if keeper != name else ""
+
+
+static func _has_post(state: Dictionary, one: Dictionary) -> bool:
+	return one.get("post", 0) != 0 and state.builds.has(one.post)
+
+
+# Who keeps this till: the first-hired Counter hand whose post it is, on shift and (given the walkers here) here and not
+# going home, else the first Whatever's-needed walker who has claimed it, else "". With no walkers given, only shifts count.
+static func keeper_of(state: Dictionary, till: int, walkers: Variant) -> String:
+	var here: Array = [] if walkers == null else walkers
+	for name: String in state.get("staff", {}):
+		var one: Dictionary = state.staff[name]
+		if one.get("job", "") != "counter" or not _has_post(state, one) or Dishes.spot_for(state, one.post) != till or not is_on(one, state.hour):
+			continue
+		if walkers != null:
+			var at := here.filter(func(w): return w.name == name)
+			if at.is_empty() or at[0].doing in ["home", "gone"]:
+				continue
+		return name
+	if walkers != null:
+		for w: Dictionary in here:
+			if w.get("till", 0) == till and till != 0 and w.doing not in ["home", "gone"]:
+				return w.name
+	return ""
+
+
 # The zone a Counter or Prep hand's post is in while they have one (a bell on a counter goes by the counter), else works_in.
 static func zone_shown(state: Dictionary, one: Dictionary) -> int:
 	var post_zone := _post_zone(state, one)
@@ -273,6 +319,18 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		walker.doing = "idle"
 		walker.wait = 2.0
 		return
+	if one.job == "counter" and not works(walker, post_id):
+		# Someone else works this till: lend a hand for the shop it serves instead.
+		if Dishes.is_behind(state, post, walker.at):
+			walker.doing = "aside"
+			_go_to(walker, _aside(_spot_at(walker, one, post), post))
+			walker.wait = 0.5
+			return
+		walker.doing = "idle"
+		var zone := Zones.zone_of(state, post_id)
+		_help(walker, zone if Zones.serves(state, zone) else 0, Plot.middle_of(post))
+		walker.wait = 0.5
+		return
 	var spot := _spot_at(walker, one, post)
 	if _is_player_at(one, post):
 		if state.get("prepping", {}).has(walker.name):
@@ -362,6 +420,8 @@ func _call_back(walker: Dictionary) -> void:
 	if post.is_empty():
 		return
 	if one.job == "counter":
+		if not works(walker, post_id):
+			return
 		if post.get("waiting", 0) <= 0 and post.get("ticket") == null:
 			return
 	else:
@@ -392,7 +452,7 @@ func _step_over(walker: Dictionary) -> void:
 func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 	var home := _home()
 	for name in home.state.people:
-		if not home.state.people[name].get("here", false):
+		if not home.state.people[name].get("here", false) or not home.has_spot(name):
 			continue
 		var at := home.spot_of(name)
 		if one.job == "counter" and Dishes.is_behind(home.state, post, at):
@@ -787,3 +847,42 @@ func packed() -> PackedFloat32Array:
 	for one in walkers:
 		out.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, Traffic.BOXES_CODE if not one.get("loads", []).is_empty() else Traffic.carry_code(one.carries), -1.0]))
 	return out
+
+
+# Whether this walker is working this till now: a Counter hand who keeps it, or a Whatever's-needed hand who has claimed it.
+func works(walker: Dictionary, till: int) -> bool:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	if one.is_empty() or till == 0 or not state.builds.has(till):
+		return false
+	var job: String = one.get("job", "")
+	if job == "counter":
+		if not covers(state, one, till):
+			return false
+	elif job != "needed" or walker.get("till", 0) != till:
+		return false
+	return keeper_of(state, till, walkers) == walker.name
+
+
+# Whether they're free to take something on: on shift, not leaving, hands empty, not off for a plate, not in a lot.
+func is_free(walker: Dictionary) -> bool:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	if one.is_empty():
+		return false
+	return is_on(one, state.hour) and walker.doing != "home" and walker.doing != "gone" and walker.carries == "" \
+		and walker.doing != "fetching" and not state.get("prepping", {}).has(walker.name)
+
+
+# Whether some free walker works this till, or a free Whatever's-needed one with no till of their own could.
+func could_serve(till: int) -> bool:
+	var state := _home().state
+	for walker in walkers:
+		if not is_free(walker):
+			continue
+		if works(walker, till):
+			return true
+		var one: Dictionary = state.staff[walker.name]
+		if one.get("job", "") == "needed" and walker.get("till", 0) == 0 and covers(state, one, till):
+			return true
+	return false

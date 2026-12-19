@@ -562,8 +562,8 @@ func _queues(seconds: float) -> void:
 			front.ticketed = true
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			# Goods need no fetching: they're handed over from the shelf.
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false))) \
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.is_behind(state, build, home.spot_of(one))) \
+				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter)) \
 					and (ticket.has("item") or _has_nearby(build, ticket.dish)))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
@@ -573,9 +573,7 @@ func _queues(seconds: float) -> void:
 # standing behind it doesn't serve anyone. With _queues, they serve it from behind it, or while out helping (Staff's walker
 # helping): they've been called back already.
 func _serves_at(walker: Dictionary, counter: int) -> bool:
-	var state := _home().state
-	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
-	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
+	return _home().staff.works(walker, counter)
 
 
 # Whether staff could fetch this for the counter. If not, the bell rings for one of us.
@@ -2447,8 +2445,8 @@ func has_till_for(zone: int, item: String) -> bool:
 	return false
 
 
-# Whether someone could come and serve at this counter or bell now: one of us, awake, within SERVES_WITHIN of its middle,
-# or the Counter staff whose post it is, on shift and free to come: not holding a plate, nor off to fetch one.
+# Whether someone could come and serve at this counter or bell now: one of us, awake, up and about, within SERVES_WITHIN of
+# its middle, or else staff who could (Staff.could_serve).
 func could_serve(till: int) -> bool:
 	var home := _home()
 	var state := home.state
@@ -2457,13 +2455,10 @@ func could_serve(till: int) -> bool:
 	var middle := Plot.middle_of(state.builds[till])
 	for name in state.people:
 		var person: Dictionary = state.people[name]
-		if person.get("here", false) and not person.get("asleep", false) and home._spots.get(name, Vector2.INF).distance_to(middle) <= SERVES_WITHIN:
+		if person.get("here", false) and not person.get("asleep", false) and not Rescue.is_out(person) and home.has_spot(name) \
+				and home.spot_of(name).distance_to(middle) <= SERVES_WITHIN:
 			return true
-	for walker in home.staff.walkers:
-		var one: Dictionary = state.get("staff", {}).get(walker.name, {})
-		if not one.is_empty() and Staff.is_on(one, state.hour) and _serves_at(walker, till) and walker.carries == "" and walker.doing != "fetching":
-			return true
-	return false
+	return home.staff.could_serve(till)
 
 
 static func adds_one(roll: float) -> bool:
