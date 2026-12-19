@@ -245,17 +245,31 @@ func _draw_storage_marks(brush: Brush) -> void:
 
 
 # Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
-# behind a panel.
+# behind a panel, and not over whoever's order is pinned up at their counter: the ticket says the same.
 func ring_marks() -> Array:
 	if _main.build_mode.is_on or _main.panel != null:
 		return []
+	return without_tickets(out_of(_main.queue_rings()), Session.state)
+
+
+# The marks for these rings, {id: [item, left, of]}.
+static func out_of(rings: Dictionary) -> Array:
 	var out := []
-	var rings: Dictionary = _main.queue_rings()
 	for id in rings:
 		var one: Array = rings[id]
 		if one[0] != "" and one[2] > 0.0:
 			out.append({"id": id, "icon": one[0], "share": clampf(one[1] / one[2], 0.0, 1.0)})
 	return out
+
+
+# The marks, less those for anyone whose order a counter or bell shows on its ticket.
+static func without_tickets(marks: Array, state: Dictionary) -> Array:
+	var ticketed := {}
+	for id in state.builds:
+		var ticket: Variant = state.builds[id].get("ticket")
+		if ticket != null:
+			ticketed[ticket.id] = true
+	return marks.filter(func(mark: Dictionary) -> bool: return not ticketed.has(mark.id))
 
 
 # Yellow, then red in the last quarter.
