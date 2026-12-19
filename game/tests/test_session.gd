@@ -18,6 +18,7 @@ func test_someone_joins_midway_and_sees_the_same(t):
 	run(1.5)
 	for session in [sam, jo]:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same land, the same crate and the same people")
 	t.eq(jo.people_here(), ["Sam", "Jo"], "")
 	t.ok(_seen[jo].traffic > 3, "and the same traffic")
@@ -650,6 +651,7 @@ func test_another_character_is_someone_else(t):
 func same_as_host(t, host: Node, others: Array, note: String) -> void:
 	for session in [host] + others:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 		for work in session.state.work.values():
 			work.left = 0.0
 	for session in others:
@@ -860,6 +862,7 @@ func test_changes_waiting_at_the_welcome_go_to_everyone_else(t):
 	run(1.5)
 	for session in [sam, jo, al]:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same for Jo")
 	t.ok(al.state == sam.state, "and for Al")
 

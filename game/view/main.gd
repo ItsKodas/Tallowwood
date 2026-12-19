@@ -336,6 +336,9 @@ func _process(delta: float) -> void:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	_keep_storage_map()
+	# The cook clock goes on by my frames between the host's changes, unless the game is paused or waits at dawn.
+	if not Session.is_paused() and not around.awaits_start():
+		Ages.creep(delta)
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.

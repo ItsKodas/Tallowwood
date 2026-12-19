@@ -154,7 +154,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
+		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1,
 	}, _blank_day())
 
 
@@ -170,6 +170,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.get_or_add(field, {})
 	# Mends a broken zone, and works out next_zone.
 	Zones.drop_bad(state)
+	# A save from before fryers starts the cook clock at nothing.
+	state.cook_clock = float(state.get("cook_clock", 0.0))
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -441,6 +443,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# Every PC's food ages by the clock it's been sent.
 		"clock":
 			to.hour = change.hour
+			to.cook_clock = change.get("cook", to.get("cook_clock", 0.0))
 			Ages.set_clock(to)
 		"money":
 			to.money = change.money
@@ -2443,10 +2446,12 @@ func tick(seconds: float) -> void:
 	if people_here().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	# Real seconds, whatever the night is doing: oil doesn't hurry.
+	state.cook_clock = state.get("cook_clock", 0.0) + seconds
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
-		change({"do": "clock", "hour": state.hour})
+		change({"do": "clock", "hour": state.hour, "cook": state.cook_clock})
 	orders.step(seconds)
 	var players := {}
 	for name in people_here():
@@ -2578,7 +2583,7 @@ func end_day() -> void:
 	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
-	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS})
+	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})

@@ -27,11 +27,19 @@ const TURN_HOURS := 8.0
 # The clock every PC reads: the game day, and Pages.now.
 static var today := 0
 static var now := 0.0
+# Real seconds of play, as the host last said, which fryers and hot plates run on. Never hurried at night.
+static var cook_now := 0.0
 
 
 static func set_clock(state: Dictionary) -> void:
 	today = int(state.day)
 	now = Pages.now(state)
+	cook_now = state.get("cook_clock", 0.0)
+
+
+# Between clock changes each PC keeps the cook clock going by its own frames; the next change snaps it back to the host's.
+static func creep(seconds: float) -> void:
+	cook_now += seconds
 
 
 # How many hours the item lasts at a place. A place with no row (a freezer, for now) lasts as long as a fridge.
