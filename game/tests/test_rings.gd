@@ -57,3 +57,24 @@ func test_highway_hears_rings(t):
 	highway.hear(none)
 	t.eq(highway.rings, {}, "news with no rings: nobody's queueing")
 	highway.free()
+
+
+# The ring is dots of one chunky pixel round an empty middle, whatever the window's size. At the smallest window it was
+# drawn with dots two chunky pixels wide round a circle about four across, so it showed as a solid disc.
+func test_a_ring_has_a_hole_at_every_size(t):
+	for each in [3.52, 2.4, 2.0, 1.5]:
+		var middle := Vector2(100.0, 60.0)
+		var full := Overlay.ring_dots(middle, 1.0, each)
+		t.eq(full.size(), Overlay.RING_DOTS, "%s: every dot" % each)
+		t.ok(full.all(func(dot: Rect2) -> bool: return dot.size == Vector2.ONE * each), "%s: one chunky pixel each" % each)
+		t.ok(not full.any(func(dot: Rect2) -> bool: return dot.grow(-0.01).has_point(middle)), "%s: nothing in the middle" % each)
+		var overlaps := 0
+		for i in full.size():
+			for j in range(i + 1, full.size()):
+				if full[i].grow(-0.01).intersects(full[j].grow(-0.01)):
+					overlaps += 1
+		t.eq(overlaps, 0, "%s: no dot over another" % each)
+		var wide: Rect2 = full.reduce(func(sum: Rect2, dot: Rect2) -> Rect2: return sum.merge(dot), full[0])
+		t.ok(wide.size.x >= 7.0 * each and wide.size.x <= 10.0 * each, "%s: %s wide" % [each, wide.size.x / each])
+	t.eq(Overlay.ring_dots(Vector2.ZERO, 0.2, 2.0).size(), 4, "a fifth left: four dots")
+	t.eq(Overlay.ring_dots(Vector2.ZERO, 0.0, 2.0).size(), 0, "")

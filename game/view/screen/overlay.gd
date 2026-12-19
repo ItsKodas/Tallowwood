@@ -28,10 +28,11 @@ const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
 const STORE_EDGE := Color("8a7a5a")
-# The ring of patience over someone queueing: red in its last quarter, this wide, drawn as this many dots.
+# The ring of patience over someone queueing: red in its last quarter, drawn as this many dots of one chunky pixel, this
+# many chunky pixels out from its middle (so nine across).
 const RING_RED := 0.25
-const RING_SIZE := 14.0
 const RING_DOTS := 16
+const RING_REACH := 4.0
 const SAYS_FOR := 5.0
 const SAYS_WIDTH := 220.0
 const COUNTER_NEAR := 7.0
@@ -270,14 +271,24 @@ func _draw_rings(brush: Brush) -> void:
 		var tip := _main.screen.on_screen(head)
 		var icon: Texture2D = Icons.texture(mark.icon)
 		var width := icon.get_size().x * brush.each
-		var corner := (tip - Vector2(width + RING_SIZE, icon.get_size().y * brush.each + 10.0)).round()
+		var ring := (RING_REACH * 2.0 + 1.0) * brush.each
+		var corner := (tip - Vector2(width + ring, icon.get_size().y * brush.each + 10.0)).round()
 		brush.picture(icon, corner)
-		var middle := corner + Vector2(width + RING_SIZE * 0.7, icon.get_size().y * brush.each / 2.0)
-		# A pixel-crisp arc: dots round a circle, as many as the patience left. Each dot is a plain draw_rect on purpose, on
-		# Brush's grid (two of brush.each square): Brush.box would give each dot an edge and a weave.
-		for i in range(int(ceil(RING_DOTS * mark.share))):
-			var angle := -PI / 2.0 + TAU * i / RING_DOTS
-			draw_rect(Rect2((middle + Vector2.from_angle(angle) * RING_SIZE * 0.5).round() - Vector2.ONE * brush.each, Vector2.ONE * brush.each * 2.0), ring_color(mark.share))
+		var middle := Brush.snapped_on(self, corner + Vector2(width + brush.each + ring / 2.0, icon.get_size().y * brush.each / 2.0))
+		# A pixel-crisp arc, as many dots as the patience left. Each dot is a plain draw_rect on purpose: Brush.box would give
+		# each dot an edge and a weave.
+		for dot in ring_dots(middle, mark.share, brush.each):
+			draw_rect(dot, ring_color(mark.share))
+
+
+# The dots of a ring this full, clockwise from the top: each one chunky pixel (each) square, a whole number of chunky
+# pixels from middle, so the ring keeps its hole at any size of window.
+static func ring_dots(middle: Vector2, share: float, each: float) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for i in range(int(ceil(RING_DOTS * share))):
+		var angle := -PI / 2.0 + TAU * i / RING_DOTS
+		out.append(Rect2(middle + (Vector2.from_angle(angle) * RING_REACH).round() * each, Vector2.ONE * each))
+	return out
 
 
 # What each one's making and how far along it is, or what's waiting to be taken away.
