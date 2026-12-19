@@ -5,6 +5,8 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you
+  changed your backpack's keys and kept Tab on it, your keys stay as they were.
 - The phone has a back arrow, a home button and Close along the bottom, and the Back buttons at the top of apps are
   gone.
 
