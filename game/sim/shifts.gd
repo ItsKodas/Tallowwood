@@ -45,7 +45,8 @@ func plan(name: String, args: Dictionary) -> String:
 	if why != "":
 		return why
 	var swings := Shifting.halves(Shifting.work(state, move))
-	home.change({"do": "move_plan", "id": state.next_id, "move": move.merged({"by": name, "pack": swings.x, "set_up": swings.y, "of": name_of(state, move)})})
+	# new: only this one is news of a move being planned. Every swing at it sends the move again.
+	home.change({"do": "move_plan", "id": state.next_id, "move": move.merged({"by": name, "pack": swings.x, "set_up": swings.y, "of": name_of(state, move)}), "new": true})
 	return ""
 
 

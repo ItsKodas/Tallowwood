@@ -200,8 +200,10 @@ static func name_of(state: Dictionary, job: Dictionary) -> String:
 			return CLEAR_SOIL
 		Jobs.UNPLAN:
 			return FRIENDS % place.who
-		Jobs.MOVE:
-			return MOVE % Things.BUILDS[place.what].name
+		Jobs.SHIFT:
+			# What the host named it as it was planned, by Shifts.name_of: its things never change what they are, and this
+			# never looks for one that's just gone.
+			return MOVE % state.get("moves", {}).get(place.move, {}).get("of", "")
 	return Things.BUILDS[place.what].name
 
 

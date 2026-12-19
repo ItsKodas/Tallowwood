@@ -20,9 +20,8 @@ const TAKE_PIECE := "take_piece"
 const CLEAR_SOIL := "clear_soil"
 # Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
 const UNPLAN := "unplan"
-# Carry a build somewhere out of reach: picked up, walked over and set down. place: the build's place, as place_of gives it,
-# with to, where it's going, the same way.
-const MOVE := "move"
+# Work at a planned move: packing it up where it is, then setting it up where it's going. place: {move}, the move's id.
+const SHIFT := "shift"
 
 # How far inside the host's reach my character stands, so a step to one side never puts it out of reach.
 const STAND_IN := 0.5
@@ -32,7 +31,6 @@ const CANT_GET_THERE := "Can't get there"
 const FAR_STORAGE := "%s in storage too far away: carry some"
 const WALKING := "walking"
 const BUILDING := "building"
-const CARRYING := "carrying"
 const STOPPED := "Stopped while you were away"
 const COUNTDOWN := "Stopping in %d s: move the mouse"
 # Bigger batches than this go along the rows, back and forth, rather than nearest first, which would take too long.
@@ -214,9 +212,9 @@ static func is_done(state: Dictionary, job: Dictionary) -> bool:
 			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
 		UNPLAN:
 			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
-		# There, or gone: nothing to move.
-		MOVE:
-			return _build_at(state, place.to) != 0 or _build_at(state, place) == 0
+		# Moved, or called off.
+		SHIFT:
+			return not state.get("moves", {}).has(place.move)
 	return true
 
 
@@ -225,15 +223,55 @@ static func id_of(state: Dictionary, job: Dictionary) -> int:
 	match job.kind:
 		WANT:
 			return _wanted_at(state, job.place)
-		FINISH, TAKE_DOWN, MOVE:
+		FINISH, TAKE_DOWN:
 			return _build_at(state, job.place)
 	return 0
 
 
-# Where a MOVE job's going next: where it's set down once it's carried, and where it is before.
-static func target_of(state: Dictionary, job: Dictionary) -> Dictionary:
-	var id := _build_at(state, job.place)
-	return job.place.to if id != 0 and Homestead.carried_by(state, id) != "" else job.place
+# Which end of a planned move still has work: 0 where it is, until it's all packed up, then 1 where it's going. -1 once
+# it's gone.
+static func end_of(state: Dictionary, job: Dictionary) -> int:
+	var move: Dictionary = state.get("moves", {}).get(job.place.move, {})
+	if move.is_empty():
+		return -1
+	return 0 if move.pack > 0 else 1
+
+
+# The tiles of the end of a planned move that still has work, or an empty Rect2i.
+static func end_rect(state: Dictionary, job: Dictionary) -> Rect2i:
+	var end := end_of(state, job)
+	if end < 0:
+		return Rect2i()
+	var ends := Shifts.ends_of(state, state.moves[job.place.move])
+	return ends[end] if not ends.is_empty() else Rect2i()
+
+
+# Jobs pointing at what a planned move has just moved, by where it was: every job there goes, so nobody's character takes
+# down what's moved in to where it was. moved is the host's "moved" news, heard once the builds are where they've gone. A
+# build moved on its own, not by a box, leaves nothing where it was, so prune drops those, and so does any job on
+# something that's now gone from where it was.
+func drop_moved(state: Dictionary, moved: Dictionary) -> void:
+	var was: Array[Dictionary] = []
+	for id in moved.ids:
+		if state.builds.has(id) and moved.get("off") is Vector2i:
+			was.append(Shifting.shifted(state.builds[id], -moved.off))
+	var ats := {}
+	for at in moved.ats:
+		ats[at] = true
+	var kept: Array[Dictionary] = []
+	for job in list:
+		var gone := false
+		match job.kind:
+			PIECE, TAKE_PIECE:
+				gone = ats.has(job.place.at)
+			WANT, FINISH, TAKE_DOWN:
+				gone = was.any(func(build): return _is_at(build, job.place)) or moved.ids.has(id_of(state, job))
+		if not gone:
+			kept.append(job)
+	list = kept
+	_keys.clear()
+	for job in list:
+		_keys[key_of(job)] = true
 
 
 # What it costs to do: only building something new costs anything.
@@ -306,10 +344,12 @@ func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> voi
 				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
 					job.why = ""
 			"land":
-				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE:
+				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE or job.kind == SHIFT:
 					job.why = ""
+			# A move held up once the work's done, by someone where it lands, a seat in use or a parked car, tries
+			# again now and then, as a build with someone in the way does.
 			"timer":
-				if job.why in _LAND_REASONS:
+				if job.why in _LAND_REASONS or job.kind == SHIFT and job.why != CANT_GET_THERE:
 					job.why = ""
 
 
@@ -357,8 +397,9 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 			return Vector2(place.cell) + Vector2.ONE * 0.5
 		UNPLAN:
 			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
-		MOVE:
-			return Plot.middle_of(target_of(_state, job))
+		SHIFT:
+			var rect := end_rect(_state, job)
+			return Vector2(rect.position) + Vector2(rect.size) * 0.5
 	return Plot.middle_of(place)
 
 
@@ -369,13 +410,13 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 # near is where my character is: clearing a friend's plans looks for somewhere to stand by the nearest of them still there, so
 # a long line or a wide area is cleared a stretch at a time.
 static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near := Vector2.INF) -> Dictionary:
-	if job.kind == MOVE:
-		job = {"kind": MOVE, "place": target_of(state, job)}
+	if job.kind == SHIFT:
+		return _shift_goals(state, job, blocked)
 	var place: Dictionary = job.place
-	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind in [UNPLAN, MOVE] else Homestead.REACH) - STAND_IN
+	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind == UNPLAN else Homestead.REACH) - STAND_IN
 	var at: Vector2i = Carpentry.first_for(state, place.at) if job.kind == PIECE and state.plans.has(place.at) else place.get("at", Vector2i.ZERO)
 	var own := {}
-	if job.kind in [WANT, FINISH, TAKE_DOWN, MOVE]:
+	if job.kind in [WANT, FINISH, TAKE_DOWN]:
 		for cell in Plot.cells_of(place):
 			own[cell] = true
 	elif job.kind == PIECE and Edges.is_cell(at):
@@ -405,6 +446,26 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near :
 			var spot := Vector2(cell) + Vector2.ONE * 0.5
 			if _can_reach(state, job, at, targets, spot, reach, blocked):
 				out[cell] = true
+	return out
+
+
+# In build reach of the end with work left, never on the tiles of either end, so my character is never where it lands
+# and never holds the move up itself. A big move is reached from anywhere round its edge, not only near its middle.
+static func _shift_goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dictionary:
+	var end := end_of(state, job)
+	if end < 0:
+		return {}
+	var ends := Shifts.ends_of(state, state.moves[job.place.move])
+	if ends.is_empty():
+		return {}
+	var rect: Rect2i = ends[end]
+	var reach := Homestead.BUILD_REACH - STAND_IN
+	var out := {}
+	for cell in Plot.cells(rect.grow(ceili(reach) + 1)):
+		if ends.any(func(one): return one.has_point(cell)) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+			continue
+		if Plot.far_from(Vector2(cell) + Vector2.ONE * 0.5, rect) <= reach:
+			out[cell] = true
 	return out
 
 
@@ -492,7 +553,7 @@ static func _cells_of(job: Dictionary) -> Array:
 			return [Edges.cell_of(job.place.at)] if Edges.is_cell(job.place.at) else Array(Edges.sides(job.place.at))
 		CLEAR_SOIL:
 			return [job.place.cell]
-		UNPLAN:
+		UNPLAN, SHIFT:
 			return []
 	return Array(Plot.cells_of(job.place))
 

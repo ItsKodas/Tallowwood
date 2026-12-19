@@ -364,7 +364,6 @@ func _process(delta: float) -> void:
 		_houses.open_all = build_mode.is_on
 		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
-		_wishes.show_moves(worker.jobs.list.filter(func(job): return job.kind == Jobs.MOVE).map(func(job): return job.place.to))
 		var job_spots := _job_spots()
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
@@ -444,8 +443,6 @@ func _job_spots() -> Array:
 			out.append(Edges.middle(job.place.at))
 		elif job.kind == Jobs.WANT:
 			out.append(Plot.middle_of(job.place))
-		elif job.kind == Jobs.MOVE:
-			out.append(Plot.middle_of(job.place.to))
 	return out
 
 

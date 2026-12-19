@@ -385,32 +385,21 @@ func right_click() -> void:
 		await frames(1)
 
 
-# Picked up from anywhere in Build; put down out of reach, it's a job to carry it there, with a ghost where it's going.
-func test_move_tool_carries_far_things(t):
+# Out of reach in Build, the Move tool says so, and never makes a job: planned moves do that now.
+func test_move_tool_says_too_far(t):
 	await begin()
 	var here := far_seen([Vector2i(0, 2)])
 	var far := put_build("crate", here)
 	tell()
 	main.build_mode.pick_tool(BuildMode.MOVE)
 	await frames()
-	t.ok(main.hands.reach_ring_shows(), "the ring still shows my reach")
 	point_at_cell(here)
 	await frames()
-	t.eq(main.hands.note, "Click to move it", "")
+	t.eq(main.hands.note, Hands.TOO_FAR_IN_BUILD, "")
 	await click()
-	t.eq([main.hands.mode, main.hands.moving], [Hands.MOVING, far], "taken hold of from afar")
-	point_at_cell(here + Vector2i(0, 2))
-	await frames()
-	await click()
-	t.eq(main.hands.mode, "", "put down")
-	t.eq(kinds(), [Jobs.MOVE], "a job to carry it")
-	t.eq(land.state.builds[far].cell, here, "it hasn't moved yet")
-	var job: Dictionary = main.worker.jobs.list[0] if not main.worker.jobs.list.is_empty() else {}
-	t.eq(job.get("place", {}).get("to", {}).get("cell"), here + Vector2i(0, 2), "")
-	t.eq(JobSheet.name_of(land.state, job) if not job.is_empty() else "", "Move Crate", "on the clipboard")
-	await frames()
-	t.eq(main._wishes.move_ghosts(), [job.place.to] if not job.is_empty() else [], "a ghost where it's going")
-	t.ok(Plot.middle_of(job.place.to) in main._job_spots() if not job.is_empty() else false, "with my mark on it")
+	t.eq(main.hands.mode, "", "not taken hold of")
+	t.eq(main.worker.jobs.list, [], "never a job")
+	t.eq(land.state.builds[far].cell, here, "")
 	finish()
 
 
@@ -437,58 +426,6 @@ func test_right_click_moves(t):
 	await right_click()
 	t.eq(main.hands.mode, "", "never on the Plan side")
 	t.ok(Hands.SWITCH_TO_MOVE in heard, "%s" % [heard])
-	finish()
-
-
-# My character walks over, picks it up, carries it there and sets it down. It rides along while carried.
-func test_carrying_it_there(t):
-	await begin()
-	var here := far_seen([Vector2i(0, 2)])
-	var crate := put_build("crate", here)
-	tell()
-	var to := Jobs.place_of(land.state.builds[crate]).merged({"cell": here + Vector2i(0, 2)}, true)
-	main.worker.add(Jobs.MOVE, Jobs.place_of(land.state.builds[crate]).merged({"to": to}), main.folks.spot)
-	var rode := false
-	for i in 3000:
-		await frames(1)
-		tell()
-		if land.state.get("carrying", {}).get(SAM, 0) == crate:
-			var node: Node3D = main._builds._drawn[crate].node
-			rode = rode or Vector2(node.global_position.x, node.global_position.z).distance_to(main.folks.spot) < 1.0
-		if land.state.builds[crate].cell == to.cell:
-			break
-	t.eq(land.state.builds[crate].cell, to.cell, "carried there")
-	t.ok(rode, "riding along with my character")
-	t.eq(land.state.get("carrying", {}), {}, "and set down")
-	await frames(2)
-	tell()
-	t.eq(main.worker.jobs.list, [], "the job's done")
-	finish()
-
-
-# Taking over mid-carry puts it back where it was.
-func test_taking_over_puts_it_back(t):
-	await begin()
-	var here := far_seen([Vector2i(0, 2)])
-	var crate := put_build("crate", here)
-	tell()
-	var to := Jobs.place_of(land.state.builds[crate]).merged({"cell": here + Vector2i(0, 2)}, true)
-	main.worker.add(Jobs.MOVE, Jobs.place_of(land.state.builds[crate]).merged({"to": to}), main.folks.spot)
-	for i in 3000:
-		await frames(1)
-		tell()
-		if land.state.get("carrying", {}).has(SAM):
-			break
-	t.eq(land.state.get("carrying", {}).get(SAM, 0), crate, "picked up")
-	press(KEY_B)
-	main.take_over()
-	for i in 10:
-		await frames(1)
-		tell()
-	t.eq(land.state.get("carrying", {}), {}, "put back")
-	t.eq(land.state.builds[crate].cell, here, "where it was")
-	var node: Node3D = main._builds._drawn[crate].node
-	t.ok(Vector2(node.global_position.x, node.global_position.z).distance_to(Plot.middle_of(land.state.builds[crate])) < 1.0, "and drawn there again")
 	finish()
 
 
