@@ -1708,6 +1708,9 @@ static func why_not_strings_follow(in_state: Dictionary, post: int, spot: Vector
 
 # A string of lights from one hook to another. See Strings.
 func _hang(name: String, what: String, from: Variant, to: Variant) -> String:
+	# Nothing new hangs from what's moving.
+	if Shifts.is_moving(state, from) or Shifts.is_moving(state, to):
+		return Shifting.MOVE_HERE
 	var why := Strings.why_not(state, what, from, to)
 	if why != "":
 		return why

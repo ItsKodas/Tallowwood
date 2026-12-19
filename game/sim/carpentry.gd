@@ -110,6 +110,13 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	var cells := Roofs.building(land.state, at)
 	if cells.is_empty():
 		return Roofs.NOT_CLOSED
+	# Not over floors that are moving, nor joining a roof over them, or neither roof could come off till the move's off.
+	var busy := Shifting.moving(land.state)
+	if not busy.cells.is_empty():
+		var roofs: Dictionary = land.state.roofs
+		var joined := Roofs.spread(at, func(_from, to): return cells.has(to) or roofs.has(to))
+		if joined.keys().any(func(cell): return busy.cells.has(cell)):
+			return Shifting.MOVE_HERE
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var cost := Roofs.cost(land.state, cells, of)

@@ -199,6 +199,32 @@ func test_a_planned_move_holds_its_place(t):
 	t.ok(cells.all(func(cell): return not land.state.wild.has(cell)), "")
 
 
+# A roof put on next door would join the moving shed's roof, and then neither could come off and the move couldn't go.
+func test_no_roof_joins_one_thats_moving(t):
+	begin()
+	shed()
+	room(Rect2i(AT + Vector2i(3, 0), Vector2i(3, 3)), JO)
+	t.eq(ask(SAM), "", "")
+	land.stand(JO, BY_SHED + Vector2(3.0, 0.0))
+	give(JO, {"planks": 100})
+	t.eq(land.request(JO, "roof", {"at": AT + Vector2i(4, 1), "what": "gable", "of": "planks", "turn": 0}), Shifting.MOVE_HERE, "next door's roof would touch it")
+	t.ok(not land.state.roofs.has(AT + Vector2i(4, 1)), "")
+	land.state.roofs.clear()
+	give(SAM, {"planks": 100})
+	t.eq(land.request(SAM, "roof", {"at": AT + Vector2i(1, 1), "what": "gable", "of": "planks", "turn": 0}), Shifting.MOVE_HERE, "nor a new roof over the moving shed")
+
+
+func test_no_string_hung_from_whats_moving(t):
+	begin()
+	shed()
+	t.eq(ask(SAM), "", "")
+	give(SAM, {"grass": 10})
+	var inside := Edges.between(AT + Vector2i(-1, 1), AT + Vector2i(0, 1))
+	var outside := Edges.between(AT + Vector2i(2, 1), AT + Vector2i(3, 1))
+	t.eq(land.request(SAM, "hang", {"what": "string_lights", "from": inside, "to": outside}), Shifting.MOVE_HERE, "")
+	t.ok(land.state.strings.is_empty(), "")
+
+
 func test_nothing_new_goes_on_a_moving_table(t):
 	begin()
 	var table := put({"what": "crate", "cell": Vector2i(40, 26), "turn": 0, "slots": Bag.empty(4)})
