@@ -93,10 +93,10 @@ func test_an_ambulance_stops_clear_of_a_driveway(t):
 func test_an_ambulance_still_comes_when_only_driveway_is_left(t):
 	var car := open_up()
 	cross_the_strip()
-	# Parked cars all along the strip except where the ambulance would cover a driveway.
-	for x in range(4, 47, 3):
-		if x > 14 and x < 30:
-			continue
+	# Parked cars right up to either side of the driveway, so the only room left is on it.
+	var ends: Dictionary = Parking.driveway_ends(land.state)
+	var xs := range(4, 14, 3) + range(33, int(Plot.SIZE.x) + 1, 3)
+	for x in xs:
 		var parked := land.traffic.add(true, "car")
 		parked.merge({"x": float(x), "spot": float(x), "y": Plot.LAYBY, "doing": Traffic.PARKED, "speed": 0.0}, true)
 	land.stand(SAM, Vector2(23.5, -3.95))
@@ -105,3 +105,4 @@ func test_an_ambulance_still_comes_when_only_driveway_is_left(t):
 	var ambulances: Array = land.traffic.vehicles.filter(func(one): return one.kind == "ambulance")
 	t.eq(ambulances.size(), 1, "it still comes")
 	t.ok(land.rescue.calls[0].car != 0, "and is sent")
+	t.ok(Parking.covers(ends, ambulances[0].spot, "ambulance"), "it has to stop on the driveway")

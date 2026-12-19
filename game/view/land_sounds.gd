@@ -194,7 +194,7 @@ func hear(news: Dictionary) -> void:
 		"bell":
 			_sounds.play_at("bell", news.at, 1.0, 1.0, 0.5)
 		"toot":
-			_sounds.play_at("toot", news.at, 1.2)
+			_sounds.play_at("toot", news.at, 1.2, 0.72 if news.get("kind", "car") in BIG else 1.0)
 		"made_dish":
 			_sounds.play_at("stacked", news.get("at", Vector2.ZERO))
 		"emptied":
