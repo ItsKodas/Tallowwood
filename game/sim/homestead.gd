@@ -237,6 +237,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	if state.get("has_tills") != true:
 		old_lines = OldShops.convert(state)
 		state.has_tills = true
+	OldShops.put_owed(state)
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far

@@ -13,6 +13,7 @@ const NAMING := "Waiting for the place to be named."
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
 # Until the host's named the place, there's no button: the day can't start yet.
 func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) -> void:
+	# A report with only news (from an old save) is still a first day: it has no "day" to be done.
 	if not report.has("day"):
 		var words := Chunky.paragraph(FIRST_DAY if is_named else NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 		var first := [Chunky.label("Day %d" % day, Chunky.TITLE), words]

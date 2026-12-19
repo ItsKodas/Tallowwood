@@ -8,6 +8,8 @@ const NEED_A_SIGN := "Drivers need a road sign now. Put one up by the road"
 const ONE_SIGN_NOW := "There's one road sign now. The others came down. Their wood and sticks are on a pallet by the sign."
 const PILES_DONT_SELL := "Stockpiles don't sell now. Put %s in the new crate by the stall to sell it."
 const BOXES_NOW := "Each shop that sold from the road sign has an honesty box now."
+const NO_ROOM_FOR_A_BOX := "No room for an honesty box in %s. Its wood is on the pallet by the sign."
+const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
 # How far a menu board's counter's front could be from it, as Dishes used to say.
 const MENU_WITHIN := 4.0
 const SIGN := "sign"
@@ -49,21 +51,27 @@ static func convert(state: Dictionary) -> Array:
 	var zone_ids := zones.keys()
 	zone_ids.sort()
 	var is_boxed := false
+	var no_room := []
 	for zone in zone_ids:
 		state.zones[zone].from_sign = true
 		if zones[zone].is_empty():
 			continue
-		var made := _box_for(state, zone, nears[zone], zones[zone], goods)
-		is_boxed = is_boxed or made
+		if _box_for(state, zone, nears[zone], zones[zone], goods):
+			is_boxed = true
+		else:
+			no_room.append(NO_ROOM_FOR_A_BOX % state.zones[zone].name)
 	if is_boxed:
 		lines.append(BOXES_NOW)
+	lines.append_array(no_room)
 	_boards_to_counters(state)
 	for zone in zone_ids:
 		for item in zones[zone]:
 			if _is_stuck_in_a_pile(state, zone, item):
 				var crate := {"what": "crate", "turn": 0, "left": 0, "by": "", "slots": Bag.empty(Things.BUILDS.crate.slots), "takes": {"tags": [], "items": [item]}}
 				var spot := Homestead.free_spot_near(state, crate, nears[zone], state.zones[zone].cells)
-				if not spot.is_empty():
+				if spot.is_empty():
+					lines.append(NO_ROOM_FOR_A_CRATE % [state.zones[zone].name, Things.ITEMS[item].name.to_lower()])
+				else:
 					Homestead.apply(state, {"do": "build", "id": state.next_id, "build": spot})
 					lines.append(PILES_DONT_SELL % Things.ITEMS[item].name.to_lower())
 	if kept != 0:
@@ -104,7 +112,7 @@ static func _box_for(state: Dictionary, zone: int, near: Vector2i, sells: Array,
 	var spot := Homestead.free_spot_near(state, box, near, state.zones[zone].cells)
 	if spot.is_empty():
 		_add(goods, Things.BUILDS[Tills.BOX].cost)
-		return true
+		return false
 	Homestead.apply(state, {"do": "build", "id": state.next_id, "build": spot})
 	return true
 
@@ -126,7 +134,8 @@ static func _boards_to_counters(state: Dictionary) -> void:
 		for dish in board.get("menu", []):
 			if dish is String and Things.ITEMS.has(dish) and Dishes.is_dish(dish) and not dish in list.items:
 				list.items.append(dish)
-		list.is_open = list.is_open or board.get("is_open", false) == true
+		# As menu_at had it: only a finished board that was switched on counted as open.
+		list.is_open = list.is_open or (board.get("left", 0) <= 0 and board.get("is_open", false) == true)
 	for id in lists:
 		state.builds[id].till = lists[id]
 
@@ -164,16 +173,34 @@ static func _drop_planned_signs(state: Dictionary, has_built: bool) -> void:
 		state.wanted.erase(id)
 
 
-# What was made of the signs that came down, on a pallet by the road.
+# What was made of the signs that came down, on pallets by the road: as many as it takes, each as full as it goes. What
+# can't be put down for want of room stays in state.owed_goods and goes down on a later load, so nothing is ever lost.
 static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float) -> void:
-	if goods.is_empty():
-		return
-	var slots := Bag.empty(Pages.STACKS)
-	for item in goods:
-		Bag.put(slots, item, goods[item])
-	var place := Orders.place_in(state, x, Orders.room_in(state), [])
-	if place.is_empty():
-		place = Homestead.free_spot_near(state, {"what": "pallet", "turn": 0}, Vector2i(int(x), 1))
-	if place.is_empty():
-		return
-	Homestead.apply(state, {"do": "build", "id": state.next_id, "build": place.merged({"left": 0, "slots": slots})})
+	var owed: Dictionary = state.get_or_add("owed_goods", {})
+	_add(owed, goods)
+	var left := owed.duplicate()
+	while not left.is_empty():
+		var slots := Bag.empty(Pages.STACKS)
+		var over := {}
+		for item in left:
+			var spilled := Bag.put(slots, item, left[item])
+			if spilled > 0:
+				over[item] = spilled
+		var place := Orders.place_in(state, x, Orders.room_in(state), [])
+		if place.is_empty():
+			place = Homestead.free_spot_near(state, {"what": "pallet", "turn": 0}, Vector2i(int(x), 1))
+		if place.is_empty():
+			break
+		Homestead.apply(state, {"do": "build", "id": state.next_id, "build": place.merged({"left": 0, "by": "", "slots": slots})})
+		left = over
+	owed.clear()
+	owed.merge(left)
+	if owed.is_empty():
+		state.erase("owed_goods")
+
+
+# On a later load: whatever couldn't be put down at the conversion, for want of room, goes down if there's room now.
+static func put_owed(state: Dictionary) -> void:
+	if state.get("owed_goods") is Dictionary and not state.owed_goods.is_empty():
+		_put_on_a_pallet(state, {}, Plot.SIZE.x * ROAD_MIDDLE)
+		Zones.builds_changed()

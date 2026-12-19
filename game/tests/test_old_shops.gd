@@ -156,3 +156,76 @@ func test_an_old_zone_is_not_cleared_when_it_loses_its_last_till(t):
 	land.change({"do": "build", "id": box, "build": null})
 	t.ok(land.state.zones.has(zone), "kept")
 	t.eq(Stocking.note(land.state, zone), Stocking.NO_TILL, "")
+
+
+# A zone of only what's standing in it: nowhere to put anything new.
+func tight_zone(ids: Array) -> int:
+	var cells := {}
+	for id in ids:
+		for cell in Plot.cells_of(land.state.builds[id]):
+			cells[cell] = true
+	land.state.zones[1] = {"name": "Stall", "cells": cells, "by": SAM, "is_auto": true, "is_painted": false}
+	land.state.next_zone = 2
+	Zones.changed()
+	return 1
+
+
+func test_a_zone_with_no_room_for_a_box_says_so(t):
+	start()
+	clear_land()
+	var sign := old({"what": "sign", "cell": Vector2i(20, 1), "sells": ["wood"]})
+	tight_zone([sign])
+	var lines := reopen_old()
+	t.ok(OldShops.NO_ROOM_FOR_A_BOX % "Stall" in lines, "says so")
+	t.ok(not OldShops.BOXES_NOW in lines, "and doesn't claim a box")
+	t.eq(all_of_kind("honesty_box").size(), 0, "")
+	var pallet: Dictionary = land.state.builds[all_of_kind("pallet")[0]]
+	t.eq(Bag.count(pallet.slots, "wood"), 4, "its wood is on the pallet")
+
+
+func test_a_zone_with_no_room_for_a_crate_says_so(t):
+	start()
+	clear_land()
+	var sign := old({"what": "sign", "cell": Vector2i(20, 1), "sells": ["wood"]})
+	var pile := old({"what": "wood_stockpile", "cell": Vector2i(26, 4), "slots": holding("wood_stockpile", {"wood": 40})})
+	tight_zone([sign, pile])
+	var lines := reopen_old()
+	t.ok(OldShops.NO_ROOM_FOR_A_CRATE % ["Stall", "wood"] in lines, "")
+	t.eq(all_of_kind("crate").size(), 0, "")
+
+
+func total_on_pallets(item: String) -> int:
+	var sum := 0
+	for id in all_of_kind("pallet"):
+		sum += Bag.count(land.state.builds[id].slots, item)
+	return sum
+
+
+func test_many_signs_fill_as_many_pallets_as_it_takes(t):
+	start()
+	clear_land()
+	for i in 30:
+		old({"what": "sign", "cell": Vector2i(2 + i * 2, 1), "sells": []})
+	reopen_old()
+	t.eq(total_on_pallets("wood"), 29 * 5, "no wood lost")
+	t.eq(total_on_pallets("sticks"), 29 * 2, "no sticks lost")
+	t.ok(all_of_kind("pallet").size() > 1, "more than one pallet")
+
+
+func test_goods_with_no_room_wait_for_a_later_load(t):
+	start()
+	clear_land()
+	for cell in land.state.wild.keys().duplicate() + Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+		land.state.wild[cell] = "boulder"
+	reopen_old()
+	t.eq(all_of_kind("pallet").size(), 0, "nowhere to put it")
+	t.eq(land.state.get("owed_goods"), {"wood": 5, "sticks": 2}, "kept")
+	clear_land()
+	reopen_old(true, [])
+	t.eq([total_on_pallets("wood"), total_on_pallets("sticks")], [5, 2], "down once there's room")
+	t.ok(not land.state.has("owed_goods"), "")
+
+
+func test_a_first_day_card_shows_the_news(t):
+	var card := MorningCard.new({"news": [OldShops.NEED_A_SIGN]}, 0.0, 1, true)
+	t.ok(card != null, "no report to be done")
