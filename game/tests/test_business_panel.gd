@@ -451,6 +451,27 @@ func put_rider(what: String, top: Dictionary) -> int:
 	return id
 
 
+# The Staff tab's Show me where (or Move) buttons.
+func where_buttons(panel: BusinessPanel) -> Array:
+	return panel.staff_tab.find_children("*", "ChunkyButton", true, false).filter(func(button: ChunkyButton) -> bool: return button.parts[0].get("words", "") in ["Show me where", "Move"])
+
+
+# A real click on Show me where, through the window, is Y asking to pick that person's post.
+func test_show_me_where_is_a_real_button(t):
+	in_session()
+	land.state.staff = {"Mick": {"look": 901, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, 0))
+	var picked := []
+	panel.pick.connect(func(name: String): picked.append(name))
+	var wheres := where_buttons(panel)
+	t.eq(wheres.size(), 1, "")
+	click_on(wheres[0], wheres[0].size / 2.0)
+	await frames()
+	t.eq(picked, ["Mick"], "")
+	panel.free()
+	leave_session()
+
+
 # Show me where on the Staff tab, then a click on what's drawn: a counter, a bell on a counter (which is the counter), a
 # bell on a plain table and a bell on its own. A bell's drawn up on what it stands on, so the click goes by what's drawn
 # under the pointer.
@@ -472,7 +493,11 @@ func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
 	for pair in [[on_counter, counter, "a bell on a counter is the counter"], [on_table, on_table, "a bell on a table"], [bell, bell, "a bell on its own"], [other, other, "a counter"]]:
 		main.open_business(BusinessPanel.STAFF)
 		await frames()
-		main.panel.staff_tab.pick.emit("Mick")
+		# The tab's own button. Main's window is too small headless to click it there: test_show_me_where_is_a_real_button
+		# clicks it through the window.
+		var wheres := where_buttons(main.panel)
+		t.eq(wheres.size(), 1, "")
+		wheres[0].pressed.emit()
 		t.eq([main.panel, main._picking_post], [null, "Mick"], "closed, and picking Mick's post")
 		main._pointer = main.screen.on_screen((main._builds._drawn[pair[0]].shape.global_transform * main._builds._drawn[pair[0]].shape.get_aabb()).get_center())
 		main.hands.step(0.016, main._pointer, true)
@@ -483,4 +508,54 @@ func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
 		t.eq([land.state.staff.Mick.post, main._picking_post], [pair[1], ""], pair[2])
 		click.pressed = false
 		main._hear_mouse(click)
+	await close_main()
+
+
+# A new day redraws Today with yesterday's profit, if Y's still open.
+func test_today_follows_the_morning(t):
+	in_session()
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.TODAY, 0))
+	t.eq(panel.today_tab.rows().size(), 3, "no yesterday yet")
+	land.change({"do": "morning", "report": {"day": 1, "profit": 55}})
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	var shown_words: Array = panel.today_tab.find_children("*", "PixelLabel", true, false).map(func(label: PixelLabel) -> String: return label.text)
+	t.ok("Yesterday's profit" in shown_words and "$55" in shown_words, "%s" % [shown_words])
+	panel.free()
+	leave_session()
+
+
+# Me beside it, so it's what I'd use.
+func beside(id: int) -> void:
+	var spot := Plot.middle_of(land.state.builds[id]) + Vector2(-1.0, 0.0)
+	land.stand(SAM, spot)
+	main.folks.spot = spot
+	main.folks.facing = 0.0
+
+
+# A till outside every zone sells nothing and isn't in Y, so its hint says so first: a counter past the zone cap, and an
+# honesty box whose tiles were rubbed out.
+func test_a_till_in_no_shop_says_so(t):
+	await open_main()
+	var at := Vector2i(main.folks.spot)
+	var box := put_build(Tills.BOX, at + Vector2i(1, 0))
+	land.set_build(box, {"till": Tills.fresh(Tills.BOX), "coins": 0, "notes": []})
+	var zone := Zones.zone_of(land.state, box)
+	t.ok(zone != 0, "")
+	beside(box)
+	await frames()
+	t.eq([main.hands.usable(), main._what_now()], [box, [{"words": "Nothing in it yet"}]], "in a shop")
+	var own := Zones.cell_of(land.state, land.state.builds[box])
+	t.eq(land.request(SAM, "zone_paint", {"id": zone, "from": own, "to": own, "is_on": false}), "", "")
+	t.eq(Zones.zone_of(land.state, box), 0, "rubbed out")
+	t.eq(main._what_now(), [{"words": Zones.NOT_IN_A_SHOP}, {"words": "Nothing in it yet"}], "")
+	land.change({"do": "build", "id": box, "build": null})
+	while land.state.get("zones", {}).size() < Zones.MOST:
+		assert(land.request(SAM, "zone", {"do": "make"}) == "")
+	var counter := put_build("counter", at + Vector2i(1, 6))
+	t.eq(Zones.zone_of(land.state, counter), 0, "eight zones already")
+	beside(counter)
+	await frames()
+	t.eq(main.hands.usable(), counter, "")
+	t.eq(main._what_now()[0], {"words": Zones.MAKE_ROOM}, "")
 	await close_main()

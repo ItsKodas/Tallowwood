@@ -2,9 +2,9 @@ class_name BusinessPanel
 extends ChunkyPanel
 
 # The Y screen: running the business one zone at a time, in tabs. Counters has a card for each till in the zone; Staff
-# is who works here, Sign what the road sign shows and whether we're open, and Today how the day's going. It opens on the
-# zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere. Closing it
-# tells everyone else which tills I changed, once each.
+# is who works here, Sign what the road sign shows and whether we're open, and Today how the day's going. It opens on
+# the zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere.
+# Closing it tells everyone else which tills I changed, once each.
 
 signal closed
 # The tills to outline on the land: the card under the pointer's, or [] for none.
@@ -160,6 +160,10 @@ func refresh_for(change: Dictionary) -> void:
 			today_tab.refresh()
 		"sale":
 			today_tab.refresh()
+		# A new day: yesterday's profit and what's been taken. Main closes Y at the morning card, but it's right either way.
+		"morning":
+			today_tab.refresh()
+			sign_tab.refresh()
 		"rest_open", "called":
 			sign_tab.refresh()
 		"keep":

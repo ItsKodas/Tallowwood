@@ -1522,20 +1522,12 @@ func _what_now() -> Array:
 		if serves != 0:
 			# A bell on a counter is the counter.
 			build = state.builds[serves]
-			var ticket: Variant = build.get("ticket")
-			var shut: String = Dishes.why_counter_closed(state, serves)
-			if not Dishes.is_behind(state, build, folks.spot):
-				return [{"words": "Stand behind it to serve" if shut == "" else shut}]
-			if ticket == null:
-				return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
-			if ticket.has("item"):
-				return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
-			var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
-			return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+			return _away_first(state, build, _serving_hint(state, serves, build))
 		if Parking.is_bay(build.what):
 			return [{"words": "Click to choose who parks here"}]
 		if build.what in ["donation_box", Tills.BOX]:
-			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
 		if build.what == "wireless":
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
@@ -1559,6 +1551,26 @@ func _what_now() -> Array:
 	if (panel == null or panel is BusinessPanel) and zone != 0 and state.zones.has(zone):
 		return [Keys.part("business"), {"words": state.zones[zone].name}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 	return []
+
+
+# A till outside every zone sells nothing, and Y can't show it, so its hint says so before anything else.
+static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Array:
+	var away := Zones.not_in_a_shop(state, till)
+	return ([{"words": away}] if away != "" else []) + line
+
+
+# What a counter or bell says on hover: how to serve, or why I can't.
+func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
+	var ticket: Variant = build.get("ticket")
+	var shut: String = Dishes.why_counter_closed(state, serves)
+	if not Dishes.is_behind(state, build, folks.spot):
+		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
+	if ticket == null:
+		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
+	if ticket.has("item"):
+		return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
+	var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
+	return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 
 
 # What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
