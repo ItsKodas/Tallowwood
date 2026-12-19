@@ -290,15 +290,16 @@ func test_crate_top_takes_a_radio(t):
 		t.ok(main.panel is RadioPanel, "the radio on the crate opened")
 		t.eq(_radios(land).size(), 1, "and nothing was set down")
 		main.close_panel()
-		# Moved from the crate to the table.
+		# A move planned from the crate to the table.
 		main.hands.start_moving(made[0])
 		_hover(main, Vector3(22.6, 0.75, 7.0))
 		t.eq(main.hands._to.get("on"), started[3], "over the table's top: %s" % main.hands._to)
 		t.near(main.hands._ghost.position.y, 0.79, "")
 		_click(main, Vector3(22.6, 0.75, 7.0))
 		_tell(land)
-		t.eq(land.state.builds[made[0]].get("on"), started[3], "moved onto the table")
-		t.ok(land.state.builds[made[0]].at.distance_to(Vector2(22.6, 7.0)) < 0.06, "where the mouse was")
+		var to: Dictionary = land.state.moves.values()[0].to if land.state.moves.size() == 1 else {}
+		t.eq(to.get("on"), started[3], "planned onto the table: %s" % [land.state.moves])
+		t.ok(to.get("at", Vector2.INF).distance_to(Vector2(22.6, 7.0)) < 0.06, "where the mouse was")
 	await _end(tree, main, started[2])
 
 

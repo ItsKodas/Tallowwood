@@ -119,6 +119,32 @@ func kinds() -> Array:
 	return main.worker.jobs.list.map(func(job): return job.kind)
 
 
+# What's picked out: each kind with something in it, {kind: [key]}.
+func held() -> Dictionary:
+	var out := {}
+	var got: Dictionary = main.hands.selection()
+	for kind in Selection.KINDS:
+		if not got.get(kind, []).is_empty():
+			out[kind] = got[kind]
+	return out
+
+
+func del() -> void:
+	press(KEY_DELETE)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+
+
+# Holds the button down where the pointer is and moves to here, without letting go.
+func hold_and_move_to(ground: Vector2) -> void:
+	_mouse(true)
+	await frames(1)
+	point_at(ground)
+	await frames(2)
+
+
 func places() -> Array:
 	return main.worker.jobs.list.map(func(job): return job.place.get("at", job.place.get("cell")))
 
@@ -144,13 +170,14 @@ func test_plan_never_adds_a_job(t):
 	main.build_mode.pick_tool(BuildMode.PLACE)
 	point_at_cell(near(-4, 4))
 	await click()
-	main.hands.start_taking_down()
 	var id := put_build("crate", near(-6, -1))
 	tell()
 	point_at_cell(near(-6, -1))
 	await click()
+	await del()
 	t.eq(main.worker.jobs.list, [], "never a job")
 	t.ok(land.state.plans.has(friends) and land.state.builds.has(id), "")
+	t.eq(land.state.marks.get(id), {"by": SAM}, "marked instead")
 	finish()
 
 
@@ -335,7 +362,7 @@ func test_click_on_half_built_finishes_it(t):
 	finish()
 
 
-func test_area_takedown_skips_friends_builds(t):
+func test_del_on_a_box_skips_friends_builds(t):
 	await begin()
 	# Far enough that my character's still walking when they're looked at.
 	var here := far_seen([Vector2i(1, 0)])
@@ -343,17 +370,21 @@ func test_area_takedown_skips_friends_builds(t):
 	var jos: int = land.state.next_id
 	land.change({"do": "build", "id": jos, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
 	tell()
-	main.hands.start_taking_down()
-	main.hands.pick_shape(Drafting.AREA)
-	point_at_cell(here)
-	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
+	var heard := []
+	main.hands.said.connect(func(text: String) -> void: heard.append(text))
+	await box_over(here, here + Vector2i(1, 0))
+	await del()
 	t.eq(kinds(), [Jobs.TAKE_DOWN], "only mine")
 	t.eq(main.worker.jobs.list[0].place.cell, here, "")
 	t.ok(land.state.builds.has(jos) and land.state.builds.has(mine), "")
-	main.hands.pick_shape(Drafting.PAINT)
+	# A friend's on its own, not marked: Del does nothing, and says why.
 	point_at_cell(here + Vector2i(1, 0))
 	await click()
-	t.eq(kinds(), [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "a click takes a friend's")
+	t.eq(held(), {"builds": [jos]}, "picked out")
+	await del()
+	t.eq(kinds(), [Jobs.TAKE_DOWN], "nothing more")
+	t.ok(Selection.NOT_YOURS in heard, "%s" % [heard])
+	t.eq(held(), {"builds": [jos]}, "and it stays picked out")
 	finish()
 
 
@@ -363,10 +394,8 @@ func test_clearing_a_friends_area_is_one_job(t):
 	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(3, 2))):
 		plan_floor(cell)
 	tell()
-	main.hands.start_taking_down()
-	main.hands.pick_shape(Drafting.AREA)
-	point_at_cell(near(2, 3))
-	await drag_to(Vector2(near(4, 6)) + Vector2.ONE * 0.5)
+	await box_over(near(2, 3), near(4, 6))
+	await del()
 	t.eq(kinds(), [Jobs.UNPLAN], "one job for Jo's six")
 	t.eq(main.worker.jobs.list[0].place.who, JO, "")
 	t.ok(not land.state.plans.has(mine), "my own cleared at once")
@@ -374,18 +403,8 @@ func test_clearing_a_friends_area_is_one_job(t):
 	finish()
 
 
-func right_click() -> void:
-	for is_down in [true, false]:
-		var button := InputEventMouseButton.new()
-		button.button_index = MOUSE_BUTTON_RIGHT
-		button.pressed = is_down
-		button.position = main._pointer
-		button.global_position = main._pointer
-		main._unhandled_input(button)
-		await frames(1)
-
-
-# In Plan, Take down on a friend's things, or anything built, leaves a take-down mark for everyone to see, and again clears it.
+# In Plan, picking out a friend's things, or anything built, and Del leaves a take-down mark for everyone to see, and
+# again clears it.
 func test_plan_takedown_leaves_a_mark(t):
 	await begin()
 	var here := far_seen([Vector2i(1, 0)])
@@ -394,22 +413,24 @@ func test_plan_takedown_leaves_a_mark(t):
 	var floor := plan_floor(here + Vector2i(1, 0))
 	tell()
 	main.build_mode.set_side(false)
-	main.hands.start_taking_down()
 	point_at_cell(here)
 	await click()
+	await del()
 	t.eq(land.state.marks, {jos: {"by": SAM}}, "Jo's crate marked")
 	t.ok(land.state.builds.has(jos), "and still there")
 	point_at_cell(here + Vector2i(1, 0))
 	await click()
+	await del()
 	t.eq(land.state.marks.get(floor), {"by": SAM}, "Jo's plan marked")
 	t.eq(kinds(), [], "and no jobs in Plan")
 	point_at_cell(here)
 	await click()
-	t.ok(not land.state.marks.has(jos), "a click on a mark clears it")
+	await del()
+	t.ok(not land.state.marks.has(jos), "Del on a mark clears it")
 	finish()
 
 
-# In Build, a friend's marked things come down with a take-down drag, as mine do.
+# In Build, a friend's marked things come down with Del on a box, as mine do.
 func test_build_takedown_of_a_mark_makes_a_job(t):
 	await begin()
 	var here := far_seen([Vector2i(1, 0)])
@@ -419,10 +440,8 @@ func test_build_takedown_of_a_mark_makes_a_job(t):
 	land.change({"do": "build", "id": unmarked, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
 	land.request(JO, "mark", {"ids": [jos], "ats": []})
 	tell()
-	main.hands.start_taking_down()
-	main.hands.pick_shape(Drafting.AREA)
-	point_at_cell(here)
-	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
+	await box_over(here, here + Vector2i(1, 0))
+	await del()
 	t.eq(kinds(), [Jobs.TAKE_DOWN], "only the marked one")
 	t.eq(main.worker.jobs.list[0].place.cell, here, "")
 	finish()
@@ -478,7 +497,7 @@ func test_letting_go_in_build_adds_jobs(t):
 	point_at_cell(here)
 	await drag_to(Vector2(here + Vector2i(2, 1)) + Vector2.ONE * 0.5)
 	t.eq(kinds(), [Jobs.PIECE, Jobs.PIECE, Jobs.PIECE], "all three plans")
-	t.eq(main.hands.selection(), Rect2i(here, Vector2i(3, 2)), "and the box stays")
+	t.eq(main.hands.selection().box, Rect2i(here, Vector2i(3, 2)), "and the box stays")
 	finish()
 
 
@@ -501,7 +520,7 @@ func test_del_in_plan_clears_mine_and_marks_the_rest(t):
 	t.ok(land.state.plans.has(jos), "Jo's stays")
 	t.eq(land.state.marks.keys().size(), 3, "and Jo's plan and both crates are marked")
 	t.ok(land.state.marks.has(jos) and land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
-	t.eq(main.hands.selection(), Rect2i(), "the box goes")
+	t.ok(not main.hands.has_selection(), "the box goes")
 	finish()
 
 
@@ -532,11 +551,13 @@ func test_del_in_build_takes_down_mine_and_marked(t):
 func test_esc_clears_the_box_first(t):
 	await begin()
 	var here := near(3, 3)
+	put_build("crate", here)
+	tell()
 	point_at_cell(here)
 	await drag_to(Vector2(here + Vector2i(1, 1)) + Vector2.ONE * 0.5)
-	t.ok(main.hands.selection() != Rect2i(), "a box")
+	t.ok(main.hands.has_selection(), "a box")
 	press(KEY_ESCAPE)
-	t.eq(main.hands.selection(), Rect2i(), "the box goes")
+	t.ok(not main.hands.has_selection(), "the box goes")
 	t.ok(main.build_mode.is_on, "and build mode stays")
 	press(KEY_ESCAPE)
 	t.ok(not main.build_mode.is_on, "")
@@ -552,7 +573,7 @@ func test_a_click_still_adds_one_job(t):
 	point_at_cell(here)
 	await click()
 	t.eq(kinds(), [Jobs.PIECE], "")
-	t.eq(main.hands.selection(), Rect2i(), "no box")
+	t.eq(held(), {"plans": [Edges.of_cell(here)]}, "and it's picked out, not a box")
 	finish()
 
 
@@ -564,6 +585,8 @@ func box_over(from: Vector2i, to: Vector2i) -> void:
 func test_picking_something_or_leaving_clears_the_box(t):
 	await begin()
 	var here := near(3, 3)
+	put_build("crate", here)
+	tell()
 	for step in ["tray", "tool", "leave"]:
 		if not main.build_mode.is_on:
 			press(KEY_B)
@@ -572,7 +595,7 @@ func test_picking_something_or_leaving_clears_the_box(t):
 		main.hands.stop()
 		await frames(1)
 		await box_over(here, here + Vector2i(1, 1))
-		t.ok(main.hands.selection() != Rect2i(), step)
+		t.ok(main.hands.has_selection(), step)
 		match step:
 			"tray":
 				main.build_mode.pick("timber_floor", true)
@@ -581,7 +604,7 @@ func test_picking_something_or_leaving_clears_the_box(t):
 			"leave":
 				press(KEY_B)
 		await frames(2)
-		t.eq(main.hands.selection(), Rect2i(), "gone after " + step)
+		t.ok(not main.hands.has_selection(), "gone after " + step)
 	finish()
 
 
@@ -639,13 +662,54 @@ func test_the_note_says_what_del_does(t):
 	await box_over(here, here + Vector2i(1, 0))
 	point_at_cell(here)
 	await frames(2)
-	t.eq(main.hands.note, "Del: 1 of yours goes, 1 marked to come down", "")
+	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down", "")
+	finish()
+
+
+# While picking things out the note says which side I'm on, as it does with anything else in hand.
+func test_the_note_says_which_side_while_picking(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await frames(2)
+	t.ok(main.hands.note.begins_with("Build: "), main.hands.note)
+	main.build_mode.set_side(false)
+	await frames(2)
+	t.ok(main.hands.note.begins_with("Plan: "), main.hands.note)
+	point_at_cell(here + Vector2i(0, 3))
+	await frames(2)
+	t.eq(main.hands.note, "Plan", "pointing at nothing")
+	finish()
+
+
+# Esc after pressing but before it's a drag: what was picked out goes, and letting go doesn't pick it out again.
+func test_esc_before_a_drag_starts_stays_cleared(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	t.ok(main.hands.has_selection(), "picked out")
+	_mouse(true)
+	await frames(1)
+	press(KEY_ESCAPE)
+	await frames(1)
+	t.ok(not main.hands.has_selection(), "Esc lets it go")
+	_mouse(false)
+	await frames(2)
+	t.ok(not main.hands.has_selection(), "and letting go doesn't pick it again: %s" % [held()])
+	t.ok(main.build_mode.is_on, "")
 	finish()
 
 
 func test_dragging_back_to_the_start_makes_one_cell(t):
 	await begin()
 	var here := near(3, 3)
+	put_build("crate", here)
+	tell()
 	point_at_cell(here)
 	_mouse(true)
 	await frames(1)
@@ -655,7 +719,7 @@ func test_dragging_back_to_the_start_makes_one_cell(t):
 	await frames(2)
 	_mouse(false)
 	await frames(2)
-	t.eq(main.hands.selection(), Rect2i(here, Vector2i.ONE), "")
+	t.eq(main.hands.selection().get("box"), Rect2i(here, Vector2i.ONE), "")
 	finish()
 
 
@@ -686,12 +750,14 @@ func point_at_tray() -> void:
 func test_clicking_the_tray_clears_the_box(t):
 	await begin()
 	var here := near(3, 3)
+	put_build("crate", here)
+	tell()
 	await box_over(here, here + Vector2i(1, 1))
 	point_at_tray()
 	await frames(1)
 	main.build_mode.pick("timber_floor", true)
 	await frames(2)
-	t.eq(main.hands.selection(), Rect2i(), "")
+	t.ok(not main.hands.has_selection(), "")
 	finish()
 
 
@@ -727,8 +793,344 @@ func test_del_past_the_most_marks_says_so(t):
 	var heard := []
 	main.hands.said.connect(func(text): heard.append(text))
 	await box_over(here, here + Vector2i(1, 0))
-	t.ok(main.hands.selection() != Rect2i(), "a box")
+	t.ok(main.hands.has_selection(), "a box")
 	press(KEY_DELETE)
 	await frames(1)
 	t.ok(Carpentry.TOO_MANY_MARKS in heard, "")
 	finish()
+
+
+# Picking out and moving: a click picks one thing, a box many, Del acts on what's picked, and dragging it plans a move.
+
+func test_a_click_picks_out_one_thing_of_each_kind(t):
+	await begin()
+	var here := far_seen([Vector2i(8, 0), Vector2i(0, 2)])
+	var crate := put_build("crate", here)
+	var wall := Edges.between(here + Vector2i(2, 0), here + Vector2i(2, 1))
+	land.change({"do": "piece", "at": wall, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	var plan := plan_floor(here + Vector2i(4, 0))
+	land.request(JO, "want", {"what": "crate", "cell": here + Vector2i(6, 0), "turn": 0})
+	var want: int = land.state.wanted.keys()[0]
+	land.state.soil[here + Vector2i(8, 0)] = {"what": ""}
+	tell()
+	await frames(2)
+	point_at_cell(here)
+	await click()
+	t.eq(held(), {"builds": [crate]}, "a build")
+	point_at_wall(wall)
+	await click()
+	t.eq(held(), {"pieces": [wall]}, "a wall, in place of the build")
+	point_at_cell(here + Vector2i(4, 0))
+	await click()
+	t.eq(held(), {"plans": [plan]}, "a plan")
+	point_at_cell(here + Vector2i(6, 0))
+	await click()
+	t.eq(held(), {"wants": [want]}, "a planned thing")
+	point_at_cell(here + Vector2i(8, 0))
+	await click()
+	t.eq(held(), {"soil": [here + Vector2i(8, 0)]}, "tilled soil")
+	# The wall stands in front of the tiles behind it, so it goes first.
+	land.change({"do": "piece", "at": wall, "piece": null})
+	tell()
+	await frames(2)
+	point_at_cell(here + Vector2i(0, 2))
+	await click()
+	t.eq(held(), {}, "a click on nothing clears it")
+	t.ok(not main.hands.has_selection(), "")
+	finish()
+
+
+func test_a_click_on_a_roof_picks_it(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 1)])
+	for cell in Plot.cells(Rect2i(here, Vector2i(2, 2))):
+		land.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+	await drawn_again()
+	point_at_cell(here)
+	await click()
+	t.eq(held().keys(), ["roofs"], "%s" % [held()])
+	# Anywhere on the same roof is on what's picked out.
+	var other := here + Vector2i(1, 1)
+	point_at_cell(other)
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer().get("kind"), "roofs", "")
+	t.ok("Del: " in main.hands.note, "the hover says what Del does: %s" % main.hands.note)
+	await hold_and_move_to(Vector2(other + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(Hands.SELECT_WHAT_ITS_ON in main.hands.note, main.hands.note)
+	_mouse(false)
+	await frames(2)
+	t.eq(held().keys(), ["roofs"], "still the roof, not a box: %s" % [held()])
+	point_at_cell(here)
+	await del()
+	t.eq(land.state.roofs, {}, "Del takes it off at once")
+	finish()
+
+
+# Everything drawn again as if I'd just joined, for what's put straight into the state, and back in build mode.
+func drawn_again() -> void:
+	main._on_joined(main.folks.spot, 0.0)
+	if not main.build_mode.is_on:
+		press(KEY_B)
+	main.build_mode.set_side(true)
+	await frames(2)
+
+
+# The changes that come with a selection.
+func counting_changes() -> Array:
+	var seen := [0]
+	main.hands.selection_changed.connect(func() -> void: seen[0] += 1)
+	return seen
+
+
+func test_the_selection_follows_the_land(t):
+	await begin()
+	var here := far_seen([Vector2i(1, 0)])
+	var one := put_build("crate", here)
+	var other := put_build("crate", here + Vector2i(1, 0))
+	tell()
+	var seen := counting_changes()
+	await box_over(here, here + Vector2i(1, 0))
+	t.eq(held().get("builds"), [one, other], "")
+	var was: int = seen[0]
+	land.change({"do": "build", "id": one, "build": null})
+	tell()
+	await frames(1)
+	t.eq(held().get("builds"), [other], "what's gone drops out")
+	t.ok(seen[0] > was, "and says so")
+	land.change({"do": "build", "id": other, "build": null})
+	tell()
+	await frames(1)
+	t.ok(not main.hands.has_selection(), "nothing left, nothing picked out")
+	finish()
+
+
+func test_del_on_each_kind_in_plan_and_build(t):
+	await begin()
+	var here := far_seen([Vector2i(6, 0)])
+	var crate := put_build("crate", here)
+	var plan := plan_floor(here + Vector2i(2, 0), SAM)
+	var soil := here + Vector2i(4, 0)
+	land.state.soil[soil] = {"what": ""}
+	# Nobody's: it came with the land.
+	var nobodys: int = land.state.next_id
+	land.change({"do": "build", "id": nobodys, "build": {"what": "crate", "cell": here + Vector2i(6, 0), "turn": 0, "left": 0}})
+	tell()
+	var heard := []
+	main.hands.said.connect(func(text: String) -> void: heard.append(text))
+	# Plan: mine is marked, my plan goes, and soil waits for Build.
+	main.build_mode.set_side(false)
+	point_at_cell(here)
+	await click()
+	await del()
+	t.eq(land.state.marks.get(crate), {"by": SAM}, "marked in Plan")
+	t.ok(not main.hands.has_selection(), "and let go of")
+	point_at_cell(soil)
+	await click()
+	await del()
+	t.ok(land.state.soil.has(soil) and Hands.SWITCH_TO_TAKE in heard, "soil stays in Plan: %s" % [heard])
+	t.eq(held(), {"soil": [soil]}, "and stays picked out")
+	point_at_cell(here + Vector2i(2, 0))
+	await click()
+	await del()
+	t.ok(not land.state.plans.has(plan), "my plan goes")
+	t.eq(kinds(), [], "never a job in Plan")
+	# Build: they become my jobs.
+	main.build_mode.set_side(true)
+	for cell in [here, soil, here + Vector2i(6, 0)]:
+		point_at_cell(cell)
+		await click()
+		await del()
+	t.eq(kinds(), [Jobs.TAKE_DOWN, Jobs.CLEAR_SOIL, Jobs.TAKE_DOWN], "mine, the soil and nobody's")
+	finish()
+
+
+func test_more_than_ten_to_take_down_asks_first(t):
+	await begin()
+	var here := far_seen([Vector2i(5, 1)])
+	for cell in Plot.cells(Rect2i(here, Vector2i(6, 2))):
+		put_build("crate", cell)
+	tell()
+	var asked := []
+	main.hands.asks_to_take_down.connect(func(count: int) -> void: asked.append(count))
+	await box_over(here, here + Vector2i(5, 1))
+	await del()
+	t.eq(asked, [12], "asked")
+	t.eq(kinds(), [], "and nothing yet")
+	t.ok(main.hands.has_selection(), "still picked out")
+	main.hands.confirm_take_down()
+	t.eq(kinds().size(), 12, "all of them once I'm sure")
+	t.ok(not main.hands.has_selection(), "")
+	# Plan never asks.
+	main.worker.jobs.clear()
+	main.build_mode.set_side(false)
+	await box_over(here, here + Vector2i(5, 1))
+	await del()
+	t.eq(asked, [12], "")
+	t.eq(land.state.marks.size(), 12, "all marked")
+	finish()
+
+
+func test_dragging_a_crate_plans_its_move(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	t.eq(held(), {"builds": [crate]}, "")
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(main.hands.is_dragging(), "dragging it")
+	t.ok(main.hands._ghost.visible, "its ghost follows")
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+	t.eq(land.state.moves.size(), 1, "a move planned")
+	if land.state.moves.size() == 1:
+		var move: Dictionary = land.state.moves.values()[0]
+		t.eq([move.ids, move.to.cell], [[crate], here + Vector2i(2, 0)], "")
+	t.eq(land.state.builds[crate].cell, here, "it hasn't gone yet")
+	t.eq(kinds(), [Jobs.SHIFT], "it's on my jobs")
+	t.eq(held(), {}, "and nothing's picked out")
+	t.eq(main.hands.mode, "", "")
+	finish()
+
+
+# A shed of floors and walls with a crate in it and a roof on it, at at.
+func shed(at: Vector2i) -> Rect2i:
+	var tiles := Rect2i(at, Vector2i(3, 3))
+	for cell in Plot.cells(tiles):
+		land.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+		for side in Plot.SIDES:
+			if not tiles.has_point(cell + side):
+				land.state.walls[Edges.between(cell, cell + side)] = {"what": "timber_wall", "drew": SAM, "built": SAM}
+	put_build("crate", at + Vector2i(1, 1))
+	tell()
+	await drawn_again()
+	return tiles
+
+
+func test_dragging_a_box_plans_a_group_move(t):
+	await begin()
+	var at := far_seen([Vector2i(6, 2)])
+	var tiles: Rect2i = await shed(at)
+	await frames(2)
+	await box_over(at, at + Vector2i(2, 2))
+	t.eq(main.hands.selection().box, tiles, "the shed's picked out")
+	point_at_cell(at + Vector2i(1, 1))
+	await hold_and_move_to(Vector2(at + Vector2i(5, 1)) + Vector2.ONE * 0.5)
+	t.ok(main.hands.is_dragging(), "dragging it")
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+	t.eq(land.state.moves.size(), 1, "a move planned")
+	if land.state.moves.size() == 1:
+		var move: Dictionary = land.state.moves.values()[0]
+		t.eq(move.off, Vector2i(4, 0), "")
+		t.eq(move.ats.size(), Shifting.for_box(land.state, tiles).ats.size(), "every piece")
+	t.ok(land.state.floors.has(at), "it hasn't gone yet")
+	t.eq(kinds(), [Jobs.SHIFT], "it's on my jobs")
+	t.ok(not main.hands.has_selection(), "")
+	finish()
+
+
+func test_dragging_in_plan_plans_it_for_whoever(t):
+	await begin()
+	main.build_mode.set_side(false)
+	var here := far_seen([Vector2i(2, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	_mouse(false)
+	await frames(1)
+	tell()
+	await frames(1)
+	tell()
+	t.eq(land.state.moves.size(), 1, "a move planned")
+	t.eq(land.state.moves.values()[0].get("ids") if land.state.moves.size() == 1 else [], [crate], "")
+	t.eq(kinds(), [], "but not on my jobs")
+	finish()
+
+
+func test_esc_mid_drag_calls_it_off(t):
+	await begin()
+	var here := far_seen([Vector2i(2, 0)])
+	var crate := put_build("crate", here)
+	tell()
+	point_at_cell(here)
+	await click()
+	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
+	t.ok(main.hands.is_dragging(), "dragging it")
+	press(KEY_ESCAPE)
+	await frames(1)
+	t.ok(not main.hands.is_dragging(), "called off")
+	t.ok(main.build_mode.is_on, "build mode stays")
+	t.eq(held(), {"builds": [crate]}, "and it's still picked out")
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "letting go after does nothing")
+	t.eq(held(), {"builds": [crate]}, "")
+	finish()
+
+
+func test_letting_go_where_it_started_does_nothing(t):
+	await begin()
+	var at := far_seen([Vector2i(4, 2)])
+	var tiles: Rect2i = await shed(at)
+	await frames(2)
+	await box_over(at, at + Vector2i(2, 2))
+	point_at_cell(at + Vector2i(1, 1))
+	await hold_and_move_to(Vector2(at + Vector2i(3, 1)) + Vector2.ONE * 0.5)
+	point_at_cell(at + Vector2i(1, 1))
+	await frames(2)
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves, {}, "no move")
+	t.eq(main.hands.selection().get("box"), tiles, "still picked out")
+	finish()
+
+
+func test_soil_and_a_planned_move_stay_where_they_are(t):
+	await begin()
+	var here := far_seen([Vector2i(4, 0)])
+	var soil := here + Vector2i(4, 0)
+	land.state.soil[soil] = {"what": ""}
+	var crate := put_build("crate", here)
+	tell()
+	main.build_mode.set_side(false)
+	land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "to": {"cell": here + Vector2i(2, 0), "turn": 0}})
+	tell()
+	var move: int = land.state.moves.keys()[0]
+	main.build_mode.set_side(true)
+	await frames(1)
+	point_at_cell(soil)
+	await click()
+	await hold_and_move_to(Vector2(soil + Vector2i(0, 1)) + Vector2.ONE * 0.5)
+	t.ok(Hands.SOIL_STAYS in main.hands.note, main.hands.note)
+	_mouse(false)
+	await frames(2)
+	t.eq(held(), {"soil": [soil]}, "")
+	# A planned move is picked by its outline, and in Build that puts it on my jobs.
+	point_at_cell(here + Vector2i(2, 0))
+	await click()
+	t.eq(held(), {"moves": [move]}, "the outline")
+	t.eq(kinds(), [Jobs.SHIFT], "on my jobs")
+	await hold_and_move_to(Vector2(here + Vector2i(2, 1)) + Vector2.ONE * 0.5)
+	t.ok(Hands.SELECT_WHAT_ITS_ON in main.hands.note, main.hands.note)
+	_mouse(false)
+	await frames(2)
+	tell()
+	t.eq(land.state.moves.size(), 1, "still the one")
+	await del()
+	t.eq(land.state.moves, {}, "Del calls it off")
+	finish()
+
