@@ -264,6 +264,10 @@ static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, num
 		"pineapples":
 			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.85, 0.7), color, 6)
 			blocks.tube(at + Vector3.UP * size.y * 0.25, size.y * 0.35, size.x * 0.12, size.x * 0.32, Paint.STALK, 5)
+		"potatoes":
+			# Dirty brown tubers with no stalk, a little knobbly.
+			blocks.lump(at, size * Vector3(1.0, 0.8, 0.85), color.darkened(0.08 * (number % 3)), 6)
+			blocks.lump(at + Vector3(size.x * 0.18, size.y * 0.12, 0.0), size * Vector3(0.45, 0.4, 0.4), color.lightened(0.1), 5)
 		"radishes":
 			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
 			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
@@ -322,6 +326,10 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
 			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))
 			return
+		"cut_chips":
+			# A tray of pale chips, piled up.
+			blocks.box(at + Vector3.DOWN * size.y * 0.38, size * Vector3(0.95, 0.12, 0.95), Paint.STONES[0].lightened(0.2))
+			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.8, 0.4, 0.8), Color("f0d58a").darkened(0.06 * (number % 2)), 6)
 		"grass":
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)

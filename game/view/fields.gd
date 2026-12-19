@@ -44,6 +44,7 @@ const PLACES := {
 	"strawberries": [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)],
 	"pumpkins": [Vector2.ZERO],
 	"pineapples": [Vector2(-0.24, 0.0), Vector2(0.24, 0.0)],
+	"potatoes": [Vector2(-0.26, -0.2), Vector2(0.26, -0.2), Vector2(0.0, 0.27)],
 }
 
 var _soil := {}
@@ -395,6 +396,18 @@ static func _plant(blocks: Blocks, what: String, stage: int, foot: Vector3, numb
 			var big := 0.58 if is_ripe else 0.24
 			blocks.lump(foot + Vector3.UP * big * 0.36, Vector3(big, big * 0.78, big), color if is_ripe else PALE, 8)
 			blocks.box(foot + Vector3.UP * big * 0.8, Vector3(0.07, 0.1, 0.07), Paint.STALK)
+		"potatoes":
+			# A low, bushy clump of dark leaves, taller and fuller when it's ripe, with white flowers showing on top.
+			var high := 0.34 if is_ripe else 0.2
+			var dark := LEAF.darkened(0.3)
+			blocks.lump(foot + Vector3.UP * high * 0.4, Vector3(0.4, high * 0.8, 0.38), dark, 7)
+			for i in 4:
+				var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 4.0 + number * 0.9 + 0.4) * 0.13
+				blocks.lump(foot + around + Vector3.UP * (high * 0.62 + (i % 2) * 0.06), Vector3(0.22, high * 0.6, 0.2), dark.lightened(0.08 * (i % 2)), 6)
+			if is_ripe:
+				for i in 3:
+					var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3.0 + number * 1.3) * 0.12
+					blocks.lump(foot + around + Vector3.UP * (high + 0.02), Vector3(0.1, 0.07, 0.1), Paint.CHINA, 5)
 		"pineapples":
 			for i in 6:
 				var turn := Basis(Vector3.UP, i * TAU / 6.0 + number * 0.5) * Basis(Vector3.RIGHT, 0.75)

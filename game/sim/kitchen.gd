@@ -140,7 +140,7 @@ func _finish(name: String, job: Dictionary) -> void:
 	var left: int = recipe.gives
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
 		var slots: Array = home.state.builds[id].slots.duplicate(true)
-		left = Bag.put(slots, job.dish, left)
+		left = Bag.put(slots, job.dish, left, Ages.stamp(job.dish, "fridge"))
 		home.set_build(id, {"slots": slots})
 		if left == 0:
 			break
@@ -380,6 +380,18 @@ func spoil() -> int:
 				home.set_build(id, {"slots": slots})
 		if build.get("ticket") != null:
 			home.set_build(id, {"ticket": null})
+	# Food kept by the night in anyone's bar or pack, out of a fridge, goes the first night.
+	for name in home.state.people:
+		var carry := home.carried(name)
+		var turned := false
+		for list in ["bar", "pack"]:
+			var row: Array = carry.get(list, [])
+			for i in row.size():
+				if row[i] != null and Ages.by_nights(row[i].item):
+					rotted += Ageing.rot(row, i)
+					turned = true
+		if turned:
+			home.set_carried(name, carry)
 	for name in home.state.people:
 		var plates: Array = home.state.people[name].get("plates", [])
 		if plates.is_empty():
