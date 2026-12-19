@@ -132,12 +132,13 @@ func _tabs() -> Control:
 		button.is_main = each[0] == tab
 		tab_buttons[each[0]] = button
 		row.append(button)
-	# Beside the tabs, so it costs the panels below no height. It wraps to a second line rather than being cut.
+	# Beside the tabs, so it costs the panels below no height. It wraps to a second line rather than being cut. The tabs and the
+	# note are centred in the row, so a one-line note sits level with the tabs' words and two lines use the whole height.
 	short_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	short_note.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	short_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var tall := (row[0] as Control).get_combined_minimum_size().y + GAP
 	for button: Control in row:
-		button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.append(short_note)
 	var out := Chunky.row(row, 10)
 	# As tall as the tabs and the gap under them were, or two lines of note, so the note never moves the body down.

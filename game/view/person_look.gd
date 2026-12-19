@@ -244,6 +244,8 @@ const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
 const BOX_CARD := Color("b98a55")
 const BOX_TAPE := Color("d9c08f")
+const BOX_CARD_ALT := Color("8a5f3a")
+const BOX_SEAM := Color("2e2118")
 
 
 static func _make_handful(item: String, count: int) -> Mesh:
@@ -330,12 +332,17 @@ static func _make_handful(item: String, count: int) -> Mesh:
 # Three closed cardboard boxes, one on another, each a little off square, with a strip of tape along the lid. Whatever
 # is in them stays inside, so this never reads Things.ITEMS.
 static func _boxes(blocks: Blocks) -> void:
-	var size := Vector3(0.34, 0.14, 0.24)
+	# Wider than the chest and well above the shoulders, with a dark gap between boxes and the card colour alternating, so
+	# it reads as a stack in their arms and never as a brown shirt.
+	var size := Vector3(0.44, 0.12, 0.26)
+	var step := 0.14
+	var slips := [-0.025, 0.025, -0.025]
+	var core := Vector3(size.x - 0.06, step * 3.0 - 0.02, size.z - 0.04)
+	blocks.box(Vector3(0.0, BOTTOM + core.y / 2.0, BACK + size.z / 2.0), core, BOX_SEAM)
 	for i in 3:
-		var slip := (i - 1) * 0.015
-		var at := Vector3(slip, BOTTOM + (i + 0.5) * size.y, BACK + size.z / 2.0)
-		blocks.box(at, size - Vector3(0.0, 0.01, 0.0), BOX_CARD.darkened(0.06 * (i % 2)))
-		blocks.box(at + Vector3(0.0, size.y / 2.0 - 0.005, 0.0), Vector3(0.05, 0.012, size.z + 0.004), BOX_TAPE)
+		var at := Vector3(slips[i], BOTTOM + i * step + size.y / 2.0, BACK + size.z / 2.0)
+		blocks.box(at, size, BOX_CARD if i % 2 == 0 else BOX_CARD_ALT)
+		blocks.box(at + Vector3(0.0, size.y / 2.0 - 0.005, 0.0), Vector3(0.06, 0.012, size.z + 0.004), BOX_TAPE)
 
 
 # How many go in each row of an armful, from the bottom up: a neat heap, with no more than most to a row.

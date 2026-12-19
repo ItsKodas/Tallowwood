@@ -32,3 +32,21 @@ func test_a_counter_worker_still_sends_their_plate(t):
 
 func test_boxes_make_a_handful(t):
 	t.ok(PersonLook.handful("boxes", 4) is Mesh, "a mesh")
+
+
+# Three boxes you can tell apart: the cards alternate clearly, with a dark seam far darker than either.
+func test_boxes_read_as_separate_boxes(t):
+	var a := PersonLook.BOX_CARD.get_luminance()
+	var b := PersonLook.BOX_CARD_ALT.get_luminance()
+	var seam := PersonLook.BOX_SEAM.get_luminance()
+	t.ok(a - b >= 0.12, "cards alternate: %.2f vs %.2f" % [a, b])
+	t.ok(b - seam >= 0.1, "the seam is darker than the darker card: %.2f vs %.2f" % [b, seam])
+
+
+# The stack stands wider than the torso and its top is above the shoulders, so it isn't taken for clothing.
+func test_boxes_stand_clear_of_the_body(t):
+	var box := PersonLook._make_handful("boxes", 4).get_aabb()
+	var shoulder := 0.42 + (Figure.BUILDS.male.arm.y - Figure.HIP) * PersonLook.SIZE - 0.66
+	t.ok(box.end.y > shoulder + 0.1, "top %.2f above the shoulders %.2f" % [box.end.y, shoulder])
+	t.ok(box.size.x >= PersonLook.TRUNK.x * 0.3 + 0.1, "wider than the torso: %.2f" % box.size.x)
+	t.ok(box.size.x >= 0.42, "wide enough to read: %.2f" % box.size.x)
