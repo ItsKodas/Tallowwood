@@ -198,6 +198,11 @@ const PEOPLE_SQUARES := 4.0
 var _people_in := Rect2()
 # {id: vehicle}, worked out when it's first asked for in a step, or null.
 var _by_id: Variant = null
+# {id: shopper}, for shoppers as it was when worked out, and the size it was then: worked out again when it changes, and
+# each step.
+var _shopper_by_id := {}
+var _shoppers_seen: Array = []
+var _shoppers_many := -1
 # Whether cars in car parks look out for people. Only tests turn it off, to time what looking costs.
 var sees_people := true
 # Who doesn't step out of a car's way: anyone sitting, queueing, gone, or at a barbecue.
@@ -215,6 +220,7 @@ func clear() -> void:
 	vehicles.clear()
 	_people = null
 	_by_id = null
+	_shoppers_many = -1
 	_claims.clear()
 	_wanted.clear()
 	_wanting.clear()
@@ -238,6 +244,7 @@ func step(seconds: float) -> void:
 	_in_use = null
 	_people = null
 	_by_id = null
+	_shoppers_many = -1
 	_watch_strip()
 	for vehicle in vehicles:
 		_drive(vehicle, seconds)
@@ -1653,9 +1660,18 @@ func _people_by_square(around: Rect2) -> Dictionary:
 	for name: String in home.people_here():
 		if home.has_spot(name):
 			_add_person(out, area, name, home.spot_of(name))
+	# Shoppers are most of them, so they're added here rather than one by one.
 	for one: Dictionary in shoppers:
-		if one.doing != "gone":
-			_add_person(out, area, one.id, one.at)
+		var at: Vector2 = one.at
+		if one.doing == "gone" or not area.has_point(at):
+			continue
+		var square := Vector2i(floori(at.x / PEOPLE_SQUARES), floori(at.y / PEOPLE_SQUARES))
+		var here: Variant = out.get(square)
+		if here == null:
+			out[square] = [one.id, at]
+		else:
+			here.append(one.id)
+			here.append(at)
 	for one in home.staff.walkers:
 		_add_person(out, area, one.id, one.at)
 	for call in home.rescue.calls:
@@ -1724,27 +1740,32 @@ func _people_ahead(vehicle: Dictionary, reach: float, longer := Walking.ELBOW) -
 	var facings: PackedFloat32Array = vehicle.facings
 	var first := -1
 	var in_way := []
+	var is_in := []
+	is_in.resize(near.size())
+	is_in.fill(false)
+	var wide := HALF_WIDE + SIDE_ROOM
 	for i in range(from, to + 1):
 		var at := Vector2(vehicle.x, vehicle.y) if i == from else points[i]
-		var facing: float = vehicle.facing if i == from else facings[i]
+		var forward := Vector2.from_angle(vehicle.facing if i == from else facings[i])
+		var side := forward.orthogonal()
 		var is_backwards: bool = vehicle.doing == BACKING_OUT and i < vehicle.backs
-		for one: Array in near:
-			if not one in in_way and _is_in_way(at, facing, half, is_backwards, one[1], longer):
-				in_way.append(one)
+		var back := -half - (longer if is_backwards else 0.0)
+		var front := half + (0.0 if is_backwards else longer)
+		# In its way: inside its body at that point, facing that way, lengthened by longer at the end it's going towards,
+		# and SIDE_ROOM wider each side.
+		for j in near.size():
+			if is_in[j]:
+				continue
+			var off: Vector2 = near[j][1] - at
+			if absf(off.dot(side)) > wide:
+				continue
+			var ahead := off.dot(forward)
+			if ahead >= back and ahead <= front:
+				is_in[j] = true
+				in_way.append(near[j])
 				if first < 0:
 					first = i
 	return [first, in_way, from]
-
-
-# Whether a spot's inside a body at at, facing that way, half as long as it is, lengthened by longer at the end it's going
-# towards, and SIDE_ROOM wider each side.
-static func _is_in_way(at: Vector2, facing: float, half: float, is_backwards: bool, spot: Vector2, longer: float) -> bool:
-	var forward := Vector2.from_angle(facing)
-	var to := spot - at
-	if absf(to.dot(forward.orthogonal())) > HALF_WIDE + SIDE_ROOM:
-		return false
-	var ahead := to.dot(forward)
-	return ahead >= -half - (longer if is_backwards else 0.0) and ahead <= half + (0.0 if is_backwards else longer)
 
 
 # Whether its body would come within an elbow of anyone in its way, this far along its route.
@@ -1764,9 +1785,14 @@ func _wait_for_people(vehicle: Dictionary, is_anyone: bool, seconds: float) -> v
 	if is_anyone:
 		vehicle.clear = 0.0
 		if vehicle.stopped_for == "person" and (vehicle.speed < 0.05 or is_creeping):
-			# Anyone walking it's stopped dead can't go on until it does, so they step aside straight away.
-			if vehicle.get("in_way", []).any(func(one: Array) -> bool: return one[0] is int and shopper(one[0]).get("pinned", false)):
-				_step_aside(vehicle, true)
+			# Anyone walking it's stopped dead can't go on until it does, so they step aside straight away. Asked once, they
+			# aren't asked again until they or it have moved.
+			for one: Array in vehicle.get("in_way", []):
+				if one[0] is int:
+					var them := _shopper_of(one[0])
+					if them.get("pinned", false) and them.get("asked", []) != [vehicle.id, Vector2(vehicle.x, vehicle.y), them.at]:
+						_step_aside(vehicle, true)
+						break
 			vehicle.waits = vehicle.get("waits", 0.0) + seconds
 			if vehicle.waits >= CREEPS_AFTER and not is_creeping:
 				vehicle.creeps = true
@@ -1799,10 +1825,14 @@ func _step_aside(vehicle: Dictionary, only_pinned := false) -> void:
 	for one: Array in vehicle.get("in_way", []):
 		if not one[0] is int:
 			continue
-		var them := shopper(one[0])
+		var them := _shopper_of(one[0])
 		var is_pinned: bool = not them.is_empty() and them.get("pinned", false)
 		if them.is_empty() or not them.way.is_empty() and not is_pinned or only_pinned and not is_pinned or them.doing in STAYS_PUT:
 			continue
+		if only_pinned:
+			if them.get("asked", []) == [vehicle.id, Vector2(vehicle.x, vehicle.y), them.at]:
+				continue
+			them.asked = [vehicle.id, Vector2(vehicle.x, vehicle.y), them.at]
 		var here := Vector2i(them.at.floor())
 		var best := []
 		for ring in [1, 2]:
@@ -1856,6 +1886,18 @@ static func _end_of_move(vehicle: Dictionary, i: int) -> int:
 		if moves[p] <= i and moves[p + 1] > i:
 			return moves[p + 1]
 	return i
+
+
+# The shopper with this id, or {}, as shopper() has it, without going through them all each time.
+func _shopper_of(id: int) -> Dictionary:
+	if not is_same(_shoppers_seen, shoppers) or _shoppers_many != shoppers.size():
+		_shopper_by_id = {}
+		for one in shoppers:
+			if not _shopper_by_id.has(one.id):
+				_shopper_by_id[one.id] = one
+		_shoppers_seen = shoppers
+		_shoppers_many = shoppers.size()
+	return _shopper_by_id.get(id, {})
 
 
 func _by(id: int) -> Dictionary:

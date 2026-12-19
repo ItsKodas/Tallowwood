@@ -30,6 +30,9 @@ const CLEAR_OF_VEHICLES := 0.5
 # Vehicles' bodies are kept by the squares of this many tiles a side that anyone this close to them is in.
 const BOX_SQUARES := 8.0
 const NO_BOXES := []
+# Getting no further than this from where they were in a frame, anything moving within an elbow of where they get to is
+# within CLEAR_OF_VEHICLES of where they were.
+const NEAR_ENOUGH := CLEAR_OF_VEHICLES - Walking.ELBOW - 0.01
 # Held up by someone walking for this long, they walk through too, so nobody's ever stuck.
 const GIVES_UP_AFTER := 4.0
 # How far from the middle of a cell they start curving into a turn there, and come out of it. Under half a cell, so the curve
@@ -47,7 +50,7 @@ var _given := false
 var _everyone: Variant = null
 var _everyone_from := 0
 var _boxes: Variant = null
-# Of those, the cars moving in a car park, turning in or backing out: {Box: true}.
+# Of those, the cars moving in a car park, turning in or backing out, by square as the rest: {square: [Box, ...]}.
 var _moving := {}
 
 
@@ -147,10 +150,12 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 	var is_pinned := false
 	if walks > 0.0 and not _moving.is_empty():
 		var probe := next_on_way + aside.move_toward(wanted, STEPS_ASIDE * seconds)
-		var slid := _off_moving(probe, me.at, blocked, boxes)
-		if slid != probe:
-			walks = clampf((slid - me.at).dot(ahead), 0.0, walks)
-		if walks > 0.0 and _is_into_moving(on_way.move_toward(to, walks), on_way, boxes):
+		if _is_moving_near(probe, me.at):
+			var slid := _off_moving(probe, me.at, blocked)
+			if slid != probe:
+				walks = clampf((slid - me.at).dot(ahead), 0.0, walks)
+		var next := on_way.move_toward(to, walks)
+		if walks > 0.0 and _is_moving_near(next, on_way) and _is_into_moving(next, on_way):
 			walks = 0.0
 		is_pinned = walks <= 0.0
 	# Held up by a car like that, they're as good as standing still, so it can ask them to step aside.
@@ -163,17 +168,29 @@ func next_spot(me: Dictionary, to: Vector2, speed: float, seconds: float, others
 	if not _is_clear(next_on_way + new_aside, next_on_way, blocked, boxes):
 		new_aside = aside if _is_clear(next_on_way + aside, next_on_way, blocked, boxes) else Vector2.ZERO
 	var spot := next_on_way + new_aside
-	if not _moving.is_empty():
-		spot = _off_moving(spot, me.at, blocked, boxes)
+	if _is_moving_near(spot, me.at):
+		spot = _off_moving(spot, me.at, blocked)
 		new_aside = spot - next_on_way
 	me.aside = new_aside
 	return spot
 
 
+# Whether a car turning in or backing out could be within an elbow of spot, going from from. Most walkers have none in
+# their square, and with none there, there's none within CLEAR_OF_VEHICLES of them, so none near anywhere they get to
+# close by.
+func _is_moving_near(spot: Vector2, from: Vector2) -> bool:
+	if _moving.is_empty():
+		return false
+	return _moving.has(Vector2i((from / BOX_SQUARES).floor())) or spot.distance_squared_to(from) > NEAR_ENOUGH * NEAR_ENOUGH
+
+
 # Whether spot's inside a car turning into a space or backing out, and from isn't.
-func _is_into_moving(spot: Vector2, from: Vector2, boxes: Dictionary) -> bool:
-	for box: Box in boxes.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
-		if _moving.has(box) and box.far_from(spot) <= 0.0 and box.far_from(from) > 0.0:
+func _is_into_moving(spot: Vector2, from: Vector2) -> bool:
+	for box: Box in _moving.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
+		# Further from its middle than its corners, it's outside it.
+		if box.middle.distance_squared_to(spot) > box.half.length_squared():
+			continue
+		if box.far_from(spot) <= 0.0 and box.far_from(from) > 0.0:
 			return true
 	return false
 
@@ -181,12 +198,14 @@ func _is_into_moving(spot: Vector2, from: Vector2, boxes: Dictionary) -> bool:
 # Never into a car turning into a space or backing out: going nearer one than an elbow, they slide straight away from its
 # side to an elbow from it, so they go round it. If that's not open ground, or they'd be inside it, they stay where they
 # are. A car coming at them is left to stop for them.
-func _off_moving(spot: Vector2, from: Vector2, blocked: Obstacles, boxes: Dictionary) -> Vector2:
+func _off_moving(spot: Vector2, from: Vector2, blocked: Obstacles) -> Vector2:
 	var is_slid := false
 	for again in 3:
 		var is_clear := true
-		for box: Box in boxes.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
-			if not _moving.has(box):
+		for box: Box in _moving.get(Vector2i((spot / BOX_SQUARES).floor()), NO_BOXES):
+			# Further than an elbow past its corners from its middle, it's more than an elbow from it.
+			var reach := box.half.length() + Walking.ELBOW
+			if box.middle.distance_squared_to(spot) > reach * reach:
 				continue
 			var nearest := box.nearest(spot)
 			var far := spot.distance_to(nearest)
@@ -362,7 +381,7 @@ static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes:
 
 # The vehicles' bodies, turned the way they face, by the squares that anyone within CLEAR_OF_VEHICLES of them is in:
 # {square: [Box, ...]}. Cars in spaces are left out: they're in the way already (Obstacles' cars). Those of cars turning
-# into a space or backing out go in moving too.
+# into a space or backing out go in moving too, by the same squares.
 static func _boxes_of(vehicles: Array, moving := {}) -> Dictionary:
 	var out := {}
 	for one in vehicles:
@@ -371,9 +390,10 @@ static func _boxes_of(vehicles: Array, moving := {}) -> Dictionary:
 			var reach := Vector2.ONE * (box.half.x + box.half.y + CLEAR_OF_VEHICLES)
 			var from := Vector2i(((box.middle - reach) / BOX_SQUARES).floor())
 			var to := Vector2i(((box.middle + reach) / BOX_SQUARES).floor())
+			var is_moving: bool = one.get("doing", -1) in [Traffic.TURNING_IN, Traffic.BACKING_OUT]
 			for y in range(from.y, to.y + 1):
 				for x in range(from.x, to.x + 1):
 					out.get_or_add(Vector2i(x, y), []).append(box)
-			if one.get("doing", -1) in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
-				moving[box] = true
+					if is_moving:
+						moving.get_or_add(Vector2i(x, y), []).append(box)
 	return out
