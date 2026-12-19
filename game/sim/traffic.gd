@@ -452,9 +452,7 @@ func served(id: int) -> void:
 # Nowhere to sit, so they eat it standing by the car.
 func _eat_by_car(shopper: Dictionary) -> void:
 	shopper.doing = "to_eat"
-	var door := Vector2i(_door_of(_car_of(shopper)).floor())
-	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
-	shopper.way = [door] if way == null else way
+	_way_to_door(shopper)
 
 
 # The best free seat, anywhere they can walk to, indoors too, since they've come for the food.
@@ -999,10 +997,11 @@ func _book(vehicle: Dictionary, id: int) -> void:
 	var cell := Vector2i(_home().state.builds[id].cell)
 	var way_in := CarParkRoute.way_in(map, cell)
 	var parked := CarParkRoute.parked_at(map, cell)
-	# The space's open end, which its nose is away from. The driver gets out behind it, in the lane, on its left.
+	# The space's open end, which its nose is away from. The driver gets out at its mouth, just into the lane, on its left,
+	# clear of cars passing in the lane.
 	var front := -Vector2.from_angle(parked.facing)
 	var depth: float = Things.BUILDS[Parking.SPACE].size.y
-	var door: Vector2 = parked.position + front * (depth / 2.0 + 0.6) + Vector2(LaneMap.keep_left(Vector2i(front.round()))) * 0.4
+	var door: Vector2 = parked.position + front * (depth / 2.0 + 0.3) + Vector2(LaneMap.keep_left(Vector2i(front.round()))) * 0.4
 	vehicle.merge({"lot": id, "route": way_in.points, "facings": way_in.facings, "along": way_in.along, "door": door, "spot": way_in.starts, "bay": id}, true)
 
 
@@ -1542,13 +1541,21 @@ func _car_of(shopper: Dictionary) -> Dictionary:
 func _head_back(shopper: Dictionary) -> void:
 	_chat_gone(shopper)
 	shopper.doing = "back"
-	var door := Vector2i(_door_of(_car_of(shopper)).floor())
-	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {door: true}, _home().in_the_way())
-	shopper.way = [door] if way == null else way
-	shopper.is_stuck = way == null
+	shopper.is_stuck = _way_to_door(shopper) == null
 	# Some stop for a look about first, if nobody's about to want the space.
 	if lively and has_room_to_spare():
 		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id, kind_of(shopper)))
+
+
+# The way to their car's door: to its tile, and then from the middle of it to the door itself (ends_at), so someone by
+# their car in a car park stands out of the way of cars passing in the lane. The way to the tile, or null if there's none.
+func _way_to_door(shopper: Dictionary) -> Variant:
+	var door := _door_of(_car_of(shopper))
+	var cell := Vector2i(door.floor())
+	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {cell: true}, _home().in_the_way())
+	shopper.way = ([cell] if way == null else way) + [cell]
+	shopper.ends_at = door
+	return way
 
 
 # Whether nobody's about to want a space: nothing pulling in, nothing on its way that might stop, and room for the hungry.
@@ -1594,13 +1601,21 @@ func _look_again(shopper: Dictionary) -> void:
 	if shopper.doing in GRILL_DOINGS:
 		_leave_grill(shopper)
 		return
-	if shopper.doing == "in" and builds.has(shopper.from):
-		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
+	if shopper.doing == "in":
+		if builds.has(shopper.from):
+			var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Plot.beside(builds[shopper.from], blocked), blocked)
+			if way != null:
+				shopper.way = way
+				return
+			_home().today.no_way += 1
+			_home().change({"do": "no_way", "at": shopper.at})
+	# Anywhere else, like a car parking across their way, round it to the same place, and only home if there's no way.
+	elif not shopper.way.is_empty():
+		var goal: Vector2i = shopper.way[-1]
+		var way: Variant = Plot.way(Vector2i(shopper.at.floor()), {goal: true}, blocked)
 		if way != null:
-			shopper.way = way
+			shopper.way = way if not way.is_empty() else [goal]
 			return
-		_home().today.no_way += 1
-		_home().change({"do": "no_way", "at": shopper.at})
 	_head_back(shopper)
 
 
@@ -1648,6 +1663,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		if shopper.way.is_empty():
 			return
 	var to: Vector2 = Vector2(shopper.way[0]) + Vector2.ONE * 0.5
+	# The last step, from the middle of their car's door tile to the door.
+	if shopper.way.size() == 1 and here == shopper.way[0] and shopper.has("ends_at") and Vector2i(shopper.ends_at.floor()) == here:
+		to = shopper.ends_at
 	if on_way.distance_to(to) > 0.02:
 		shopper.facing = (to - on_way).angle()
 	var speed: float = shopper.get("speed", WALK) * Moving.drift(shopper.id, walked) if lively else WALK

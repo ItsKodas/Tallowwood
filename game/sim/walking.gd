@@ -19,6 +19,8 @@ const LONGEST_STEP := 0.3
 const SLIP := 0.2
 const SLIP_LOOKS := 0.02
 const SLIP_STEPS := 5
+# No cars near.
+const NO_CARS := []
 
 
 static func step(spot: Vector2, direction: Vector2, seconds: float, blocked: Obstacles, speed := SPEED) -> Vector2:
@@ -44,6 +46,9 @@ static func _bodies_near(spot: Vector2, blocked: Obstacles) -> Array:
 	var out := blocked.bodies_near(spot)
 	for box: Box in blocked.boxes.values():
 		out.append([box, 0.0])
+	# Parked cars only from the tile they're on: any car further off is more than a tile away.
+	for space: int in blocked.car_near.get(Vector2i(spot.floor()), NO_CARS):
+		out.append([blocked.car_boxes[space], 0.0])
 	return out
 
 

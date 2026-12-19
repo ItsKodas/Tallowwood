@@ -287,9 +287,10 @@ static func _is_clear(spot: Vector2, on_way: Vector2, blocked: Obstacles, boxes:
 	return true
 
 
+# The vehicles' bodies, turned the way they face. Cars in spaces are left out: they're in the way already (Obstacles' cars).
 static func _boxes_of(vehicles: Array) -> Array:
 	var out := []
 	for one in vehicles:
-		if one.has("x") and one.has("y"):
-			out.append(Box.of(Vector2(one.x, one.y), Vector2(Traffic.LENGTHS.get(one.kind, 3.0), Traffic.HALF_WIDE * 2.0)))
+		if one.has("x") and one.has("y") and one.get("doing", -1) != Traffic.IN_SPACE:
+			out.append(Box.of(Vector2(one.x, one.y), Vector2(Traffic.LENGTHS.get(one.kind, 3.0), Traffic.HALF_WIDE * 2.0), one.get("facing", 0.0)))
 	return out
