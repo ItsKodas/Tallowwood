@@ -83,3 +83,28 @@ func test_goods_on_the_ground_are_not_storage(t):
 	await frames()
 	t.eq(main._overlay.storage_marks(), [], "")
 	close_main()
+
+
+# A kitchen's fridge only gets slots once something's put in it.
+func test_a_fridge_with_nothing_in_yet(t):
+	await open_main()
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "fridge", "cell": near(Vector2i(3, 0)), "turn": 0, "left": 0, "by": SAM}})
+	var hay := pile_of("grass_stockpile", "grass", 70, near(Vector2i(-4, 0)))
+	give(SAM, {"grass": 5})
+	await settle()
+	main.hands.pick_slot(bar_slot_of("grass"))
+	await frames()
+	t.eq(main._overlay.storage_marks(), [{"id": hay, "item": "grass", "count": 70}], "")
+	close_main()
+
+
+func test_not_while_it_is_being_built(t):
+	await open_main()
+	var hay := pile_of("grass_stockpile", "grass", 70, near(Vector2i(3, 0)))
+	land.state.builds[hay].left = 3
+	give(SAM, {"grass": 5})
+	await settle()
+	main.hands.pick_slot(bar_slot_of("grass"))
+	await frames()
+	t.eq(main._overlay.storage_marks(), [], "")
+	close_main()

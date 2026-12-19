@@ -215,7 +215,8 @@ func storage_marks() -> Array:
 		var build: Dictionary = Session.state.builds[id]
 		if not Zones.is_storage(build):
 			continue
-		var count := Bag.count(build.slots, holding.item)
+		# A kitchen's fridge has no slots until something goes in.
+		var count := Bag.count(build.get("slots", []), holding.item)
 		if count > 0 and _main.can_see(Plot.middle_of(build)):
 			out.append({"id": id, "item": holding.item, "count": count})
 	return out
