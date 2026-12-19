@@ -30,6 +30,11 @@ static func set_clock(state: Dictionary) -> void:
 	now = Pages.now(state)
 
 
+# How many hours the item lasts at a place. A place with no row (a freezer, for now) lasts as long as a fridge.
+static func life(item: String, at: String) -> float:
+	return LIVES[item].get(at, LIVES[item].fridge)
+
+
 static func is_food(item: String) -> bool:
 	return LIVES.has(item) or Dishes.is_dish(item)
 
@@ -54,7 +59,7 @@ static func stamp(item: String, at: String, day := -1) -> Dictionary:
 		return {"day": made}
 	if not LIVES.has(item):
 		return {}
-	return {"day": made, "off": now + LIVES[item][at], "at": at}
+	return {"day": made, "off": now + life(item, at), "at": at}
 
 
 # The slot's stamp, rated for a new place: the share of its life left stays the same.
@@ -67,8 +72,9 @@ static func moved(slot: Dictionary, to: String) -> Dictionary:
 	if not slot.has("off"):
 		return stamp(item, to, day_of(slot))
 	var at: String = slot.get("at", "shelf")
-	var share_left: float = (float(slot.off) - now) / LIVES[item][at]
-	return {"day": day_of(slot), "off": now + share_left * LIVES[item][to], "at": to}
+	# Food already past its off stays past it (no clamp); the host's Ageing pass turns it rotten on its next run.
+	var share_left: float = (float(slot.off) - now) / life(item, at)
+	return {"day": day_of(slot), "off": now + share_left * life(item, to), "at": to}
 
 
 # Of two stamps, the worse: the earlier day and the earlier time it goes off. The place stays the first's.
@@ -90,7 +96,7 @@ static func hours_left(slot: Dictionary) -> float:
 		return float(slot.off) - now
 	var item: String = slot.get("item", "")
 	if LIVES.has(item):
-		return LIVES[item].shelf
+		return life(item, "shelf")
 	return INF
 
 

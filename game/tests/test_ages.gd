@@ -86,3 +86,10 @@ func test_place_of(t):
 	t.eq(Ages.place_of("fridge"), "fridge", "fridge")
 	t.eq(Ages.place_of("freezer"), "freezer", "freezer")
 	t.eq(Ages.place_of("bag"), "shelf", "anything else")
+
+
+func test_a_place_with_no_row_lasts_as_long_as_a_fridge(t):
+	_clock(1, 30.0)
+	t.eq(Ages.stamp("tomatoes", "freezer").off, 30.0 + 192.0, "a freezer, for now")
+	t.eq(Ages.life("tomatoes", "shelf"), 96.0, "a known place")
+	_reset()
