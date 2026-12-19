@@ -205,6 +205,9 @@ static func heap(blocks: Blocks, item: String, pieces: int) -> void:
 					var end := Vector3(STICKS_IN_BUNDLE[j].x, STICKS_IN_BUNDLE[j].y, -long / 2.0 + luck.randf_range(-0.04, 0.04))
 					var color: Color = [Paint.TIMBER, Paint.BARK, Paint.TIMBER_SHADE][(i + j) % 3]
 					blocks.tube(at + end, long, 0.034, 0.03, color, 5, Basis(Vector3.RIGHT, PI / 2.0))
+					# Pale broken ends, so a bundle stands out from the frame it's in.
+					for tip in [end.z - 0.01, end.z + long + 0.01]:
+						blocks.box(at + Vector3(end.x, end.y, tip), Vector3(0.05, 0.05, 0.02), Paint.CUT_WOOD.darkened(0.12 * ((i + j) % 2)))
 				for tie in [-0.42, 0.42]:
 					blocks.box(at + Vector3(0.0, 0.0, tie), Vector3(0.2, 0.18, 0.05), Paint.ROPE)
 		"planks":

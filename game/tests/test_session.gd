@@ -307,8 +307,8 @@ func test_saves_from_before_the_land_grew(t):
 	t.eq(Saves.read(path).format, SESSION.SAVE_FORMAT, "")
 
 
-# A save from before the stick stockpile: its wood rack becomes one, keeping the sticks, and the wood goes on piles beside it.
-# A friend who joins gets the same land.
+# A save from before the stick stockpile: its wood rack, mostly wood, becomes a log stockpile keeping the wood, and the sticks go
+# on piles beside it. A friend who joins gets the same land.
 func test_saves_with_wood_racks(t):
 	var sam := hosting()
 	var path: String = sam._save_path
@@ -327,12 +327,12 @@ func test_saves_with_wood_racks(t):
 	Saves.write(path, old)
 	sam.host({"name": "Sam"}, sam.saves()[0], _port)
 	var pile: Dictionary = sam.state.builds[rack]
-	t.eq([pile.what, Bag.count(pile.slots, "sticks"), Bag.count(pile.slots, "wood")], ["sticks_stockpile", 12, 0], "")
-	var wood := 0
+	t.eq([pile.what, Bag.count(pile.slots, "wood"), Bag.count(pile.slots, "sticks")], ["wood_stockpile", 30, 0], "")
+	var sticks := 0
 	for build in sam.state.builds.values():
 		if build.what == "pile":
-			wood += Bag.count(build.slots, "wood")
-	t.eq(wood, 30, "the wood's on piles")
+			sticks += Bag.count(build.slots, "sticks")
+	t.eq(sticks, 12, "the sticks are on piles")
 	var jo := joining("Jo")
 	run(1.0)
 	t.ok(jo.state.builds == sam.state.builds, "Jo has the same land")

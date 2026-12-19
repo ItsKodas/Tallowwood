@@ -63,15 +63,50 @@ func test_a_rack_becomes_a_stick_stockpile_keeping_its_sticks(t):
 
 func test_its_wood_goes_on_piles_nearby(t):
 	begin()
-	var rack := put("wood_rack", AT, 0, {"wood": 45, "sticks": 10})
+	var rack := put("wood_rack", AT, 0, {"wood": 25, "sticks": 35})
 	var state := reopen().state
 	t.eq(state.builds[rack].what, "sticks_stockpile", "")
-	t.eq([Bag.count(state.builds[rack].slots, "sticks"), Bag.count(state.builds[rack].slots, "wood")], [10, 0], "only sticks in it")
-	t.eq(on_piles(state, "wood"), 45, "all the wood's on piles")
-	t.eq(everywhere(state, "wood"), 45, "and none's lost")
+	t.eq([Bag.count(state.builds[rack].slots, "sticks"), Bag.count(state.builds[rack].slots, "wood")], [35, 0], "only sticks in it")
+	t.eq(on_piles(state, "wood"), 25, "all the wood's on piles")
+	t.eq(everywhere(state, "wood"), 25, "and none's lost")
 	for build in state.builds.values():
 		if build.what == "pile":
 			t.ok(Plot.middle_of(build).distance_to(Plot.middle_of(state.builds[rack])) < 4.0, "nearby: %s" % build.cell)
+
+
+func test_a_rack_of_mostly_wood_becomes_a_log_stockpile(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"wood": 45, "sticks": 10})
+	var state := reopen().state
+	t.eq(state.builds[rack].what, "wood_stockpile", "")
+	t.eq([Bag.count(state.builds[rack].slots, "wood"), Bag.count(state.builds[rack].slots, "sticks")], [45, 0], "its wood stays in it")
+	t.eq(state.builds[rack].slots.size(), 30, "")
+	t.eq(on_piles(state, "sticks"), 10, "and the sticks are on piles")
+	t.ok(Plot.area(state.builds[rack]).encloses(Rect2i(AT, Vector2i(2, 1))), "")
+
+
+func test_as_much_of_each_is_a_stick_stockpile(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"wood": 20, "sticks": 20})
+	t.eq(reopen().state.builds[rack].what, "sticks_stockpile", "")
+
+
+# A shop zone beside a rack in the back store, where the only room left would put the stockpile's middle in the shop.
+func test_it_never_crosses_into_or_out_of_a_shop(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	put("crate", AT + Vector2i(2, -1))
+	var cells := {}
+	for cell in [AT, AT + Vector2i(0, 1), AT + Vector2i(1, 1)]:
+		cells[cell] = true
+	land.state.zones[1] = {"name": "Shop 1", "cells": cells, "by": SAM, "is_auto": false, "is_painted": true}
+	var state := reopen().state
+	t.eq(state.builds[rack].what, "wood_rack", "")
+	t.eq(Zones.zone_of(state, rack), 0, "still in the back store")
+	# Without the crate there's room on the back store's side.
+	land.state.builds.erase(land.state.next_id - 1)
+	state = reopen().state
+	t.eq([state.builds[rack].what, Zones.zone_of(state, rack)], ["sticks_stockpile", 0], "")
 
 
 func test_a_turned_rack_becomes_a_turned_stockpile(t):
@@ -183,3 +218,65 @@ func test_a_rack_turned_into_a_stockpile_can_be_used_and_taken_down(t):
 	t.eq(Bag.count(land.state.builds[rack].slots, "sticks"), 0, "all taken out")
 	t.eq(land.request(SAM, "take_down", {"id": rack}), "", "")
 	t.ok(not land.state.builds.has(rack), "and taken down")
+
+
+# Shelves are only used from the front. With crates behind the rack, the only room left would cover the shelves' front.
+func test_it_never_covers_where_something_is_used_from(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	for x in range(23, 27):
+		put("crate", Vector2i(x, 5))
+	var shelves := put("shelves", Vector2i(24, 8))
+	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+	# Turned round, they're used from the far side, so it can go.
+	land.state.builds[shelves].turn = 2
+	t.eq(reopen().state.builds[rack].what, "sticks_stockpile", "")
+
+
+func test_it_never_covers_a_counters_queue(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	for x in range(23, 27):
+		put("crate", Vector2i(x, 5))
+	# A counter below, facing up: its queue runs up across where the stockpile would go.
+	var counter := put("counter", Vector2i(24, 9))
+	t.ok(Dishes.queue_spots(land.state, land.state.builds[counter]).any(func(spot): return Vector2i(spot.floor()).y == 7), "the queue's under it")
+	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
+
+
+func test_it_never_goes_across_a_planned_wall(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	for x in range(23, 27):
+		land.change({"do": "plans", "list": [Edges.between(Vector2i(x, 6), Vector2i(x, 7)), Edges.between(Vector2i(x, 5), Vector2i(x, 6))], "what": "timber_wall", "by": SAM})
+	t.eq(land.state.plans.size(), 8, "")
+	var state := reopen().state
+	t.eq(state.builds[rack].what, "wood_rack", "")
+	t.eq(state.plans.size(), 8, "the plans are all still there")
+
+
+# Trees all round leave nowhere near for its wood, so it stays a rack with everything in it.
+func test_with_nowhere_near_for_the_rest_it_stays_a_rack(t):
+	begin()
+	var room := Rect2i(24, 5, 3, 2)
+	for cell in Plot.cells(room.grow(8)):
+		if not room.has_point(cell) and Plot.is_land(cell):
+			grow(cell, "gum")
+	var rack := put("wood_rack", AT, 0, {"sticks": 30, "wood": 25})
+	var state := reopen().state
+	t.eq(state.builds[rack].what, "wood_rack", "")
+	t.eq([Bag.count(state.builds[rack].slots, "sticks"), Bag.count(state.builds[rack].slots, "wood")], [30, 25], "")
+	t.eq(on_piles(state, "wood"), 0, "")
+
+
+# A rack on a tile rubbed out of a shop, to keep it out, never ends up with its middle on a tile that isn't.
+func test_kept_out_stays_kept_out(t):
+	begin()
+	var rack := put("wood_rack", AT, 0, {"sticks": 4})
+	var own := Zones.cell_of(land.state, land.state.builds[rack])
+	land.state.kept_out[own] = true
+	var state := reopen().state
+	t.eq([state.builds[rack].what, Zones.cell_of(state, state.builds[rack])], ["sticks_stockpile", own], "the one place whose middle is kept out too")
+	# With that place taken, every other place's middle isn't kept out.
+	put("crate", AT + Vector2i(2, -1))
+	t.eq(reopen().state.builds[rack].what, "wood_rack", "")
