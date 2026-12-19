@@ -2158,7 +2158,7 @@ func throw_in_bin(name: String, id: int) -> String:
 	if many <= 0:
 		return NOTHING_ROTTEN
 	set_carried(name, carry)
-	today.thrown_out += many
+	throw_away(many)
 	return ""
 
 
@@ -2189,8 +2189,13 @@ func throw_out(name: String, id: int) -> String:
 	if many <= 0:
 		return NOTHING_ROTTEN_IN
 	set_build(id, {"slots": slots})
-	today.thrown_out += many
+	throw_away(many)
 	return ""
+
+
+# Rotten food gone in a bin, by hand or by staff: counted for the morning.
+func throw_away(many: int) -> void:
+	today.thrown_out += many
 
 
 # Only a seat: storage sells or not by its zone.

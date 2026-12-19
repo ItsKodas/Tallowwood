@@ -254,8 +254,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 
 
 # A Stocker has no post. Every PLANS_EVERY they look for a trip, when something on the plot has changed since they last
-# looked, or it's been a while: what a shop needs, or else tidying up. With nothing to carry they wait, and after a while
-# step over by the Help Wanted sign, out of the way.
+# looked, or it's been a while: rotten food off a shop's shelves, what a shop needs, rotten food anywhere else, or else
+# tidying up, the first that gives a trip they can set off on. With nothing to carry they wait, and after a while step over
+# by the Help Wanted sign, out of the way.
 func _stock(walker: Dictionary) -> void:
 	walker.doing = "idle"
 	if walker.get("plan_in", 0.0) > 0.0:
@@ -263,10 +264,17 @@ func _stock(walker: Dictionary) -> void:
 	walker.plan_in = PLANS_EVERY
 	if _looks_again(walker):
 		var state := _home().state
-		var trip := Stocking.plan(state, walker.at, trips.held)
-		if trip.is_empty():
-			trip = Stocking.tidy(state, walker.at, trips.held)
-		if not trip.is_empty():
+		var shops := Stocking.shop_storage(state)
+		var plans := [
+			func() -> Dictionary: return Stocking.bin_run(state, walker.at, trips.held, shops) if not shops.is_empty() else {},
+			func() -> Dictionary: return Stocking.plan(state, walker.at, trips.held),
+			func() -> Dictionary: return Stocking.bin_run(state, walker.at, trips.held),
+			func() -> Dictionary: return Stocking.tidy(state, walker.at, trips.held),
+		]
+		for plan: Callable in plans:
+			var trip: Dictionary = plan.call()
+			if trip.is_empty():
+				continue
 			trips.start(walker, trip)
 			if walker.has("trip"):
 				return

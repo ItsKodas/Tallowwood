@@ -1162,6 +1162,98 @@ static func _cooks_with(state: Dictionary, places: Dictionary) -> Dictionary:
 	return out
 
 
+# Binning: rotten food out of storage and off the ground, into a wheelie bin. Only a bin run moves rotten food.
+
+# The finished wheelie bins, kept while the zones' index stays the same object (a build coming, going, moving or being
+# finished makes it again).
+static var _bins: Array = []
+static var _bins_from: Array = []
+
+
+# The finished wheelie bins, lowest id first. Read only.
+static func bins(state: Dictionary) -> Array:
+	var index := Zones.index(state)
+	if not _bins_from.is_empty() and is_same(_bins_from[0], index) and is_same(_bins_from[1], state.builds):
+		return _bins
+	var out := []
+	for id: int in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what == "bin" and build.get("left", 0) <= 0:
+			out.append(id)
+	out.sort()
+	out.make_read_only()
+	_bins = out
+	_bins_from = [index, state.builds]
+	return out
+
+
+# {id: true}: the storage of every zone with a shop, which a Stocker clears of rotten food before anything else.
+static func shop_storage(state: Dictionary) -> Dictionary:
+	var out := {}
+	for zone in _zones_stocked(state):
+		for id in Zones.storage_in(state, zone):
+			out[id] = true
+	return out
+
+
+# A trip taking rotten food to a bin, with zone 0 and one drop of kind "bin", or {}. From rotten stacks in any finished
+# storage (fridges and stockpiles too), piles and pallets, less what's held at each, nearest from first, up to limits'
+# [stacks, things, stops] as plan's; never from one skipped or someone's carrying, and with only ({id: true}, as survey's),
+# only from those. Into the bin nearest the last pick-up (a tie to the lower id), never one skipped or carried. With within
+# above 0, the sources and the bin are all within that many tiles of post. No bin, no run: rotten food stays where it is.
+static func bin_run(state: Dictionary, from: Vector2, held: Dictionary, only: Variant = null,
+		limits := [STACKS, THINGS, STOPS], post := Vector2.INF, within := 0.0) -> Dictionary:
+	var builds: Dictionary = state.builds
+	var skip: Dictionary = held.skip
+	var carried := {}
+	var carrying: Dictionary = state.get("carrying", {})
+	for name in carrying:
+		carried[carrying[name]] = true
+	var is_near := func(build: Dictionary) -> bool: return within <= 0.0 or Plot.far_from(post, Plot.area(build)) <= within
+	var open := bins(state).filter(func(id): return not skip.has(id) and not carried.has(id) and is_near.call(builds[id]))
+	if open.is_empty():
+		return {}
+	var ids := []
+	if only != null:
+		ids = only.keys()
+	else:
+		for lists: Dictionary in Zones.index(state).values():
+			ids.append_array(lists.storage)
+			ids.append_array(lists.loose)
+	# [how far from `from`, id, many], nearest first, a tie to the lower id.
+	var found := []
+	for id: int in ids:
+		var build: Dictionary = builds.get(id, {})
+		if build.is_empty() or build.get("left", 0) > 0 or skip.has(id) or carried.has(id):
+			continue
+		var many: int = Bag.count(build.get("slots", []), Ages.ROTTEN) - held.from.get(id, {}).get(Ages.ROTTEN, 0)
+		if many > 0 and is_near.call(build):
+			found.append([from.distance_to(Plot.middle_of(build)), id, many])
+	found.sort()
+	var most: int = limits[0] * Bag.stack_of(Ages.ROTTEN)
+	var trip := {"zone": 0, "pickups": [], "drops": []}
+	var total := 0
+	var last := from
+	for one: Array in found:
+		if trip.pickups.size() >= limits[2] or total >= most:
+			break
+		var many := mini(one[2], most - total)
+		trip.pickups.append({"id": one[1], "item": Ages.ROTTEN, "many": many})
+		total += many
+		last = Plot.middle_of(builds[one[1]])
+	if total <= 0:
+		return {}
+	var best := 0
+	var least := INF
+	for id: int in open:
+		var far := last.distance_to(Plot.middle_of(builds[id]))
+		if far < least:
+			best = id
+			least = far
+	trip.drops.append({"id": best, "item": Ages.ROTTEN, "many": total, "kind": "bin"})
+	return trip
+
+
 # The short note: what a shop's short of first, and where some is.
 
 # Builds the where part names a storage by, as the nearest finished one near it.
