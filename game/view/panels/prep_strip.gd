@@ -49,6 +49,10 @@ var _bump := 0.0
 var _fridge := TextureRect.new()
 # Over everything in the strip, so a serving can fly out of the board.
 var _sky := Control.new()
+# The cook trial's level bar, at the end of the step titles; null when the trial's off (see CookTrial).
+var cook: CookTrial = null
+# The lot's finished, but its last serving is still hopping onto the pile: it's sent off once it lands.
+var _done_waits := false
 
 
 func _init(build_id: int, play := Callable()) -> void:
@@ -68,8 +72,15 @@ func _init(build_id: int, play := Callable()) -> void:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
+	if CookTrial.is_on():
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		titles.add_child(gap)
+		cook = CookTrial.new()
+		titles.add_child(cook)
 	board.custom_minimum_size = BOARD_SIZE
 	board.happened.connect(_heard)
+	board.landed.connect(_landed)
 	board.maker = Session.me
 	var middle := Chunky.stack([titles, board, _words], 6)
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -95,6 +106,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	board.land_now()
 	if Session.answered.is_connected(_hear_answer):
 		Session.answered.disconnect(_hear_answer)
 	# Closing the strip frees the table, even between lots, when the host's already started the next.
@@ -140,6 +152,7 @@ func pick(dish: String) -> void:
 
 
 func stop() -> void:
+	board.land_now()
 	if steps != null or _is_at_table():
 		_end(false)
 		Session.ask("stop_prep")
@@ -158,6 +171,7 @@ func _begin(dish: String, lot: int) -> void:
 	board.steps = steps
 	_lot = lot
 	_sent_done = false
+	_done_waits = false
 
 
 func _end(was_made: bool) -> void:
@@ -166,6 +180,7 @@ func _end(was_made: bool) -> void:
 	steps = null
 	board.steps = null
 	_lot = 0
+	_done_waits = false
 	_count()
 
 
@@ -185,7 +200,7 @@ func refresh() -> void:
 			# become of mine is only looked at once they've all come.
 			_is_settling = true
 			_settle.call_deferred()
-	if steps != null and steps.is_done() and _lot > 0 and not _sent_done:
+	if steps != null and steps.is_done() and _lot > 0 and not _sent_done and not _done_waits:
 		_sent_done = true
 		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true})
 		_is_refreshing = false
@@ -306,6 +321,28 @@ func _draw_sky() -> void:
 
 func _heard(words: Array[String]) -> void:
 	for word in words:
+		if cook != null and CookTrial.XP.has(word) and CookTrial.add(word):
+			cook.shout()
+	# A click's drop, lid and stack are heard when what it sent lands.
+	_play_sounds(words.filter(func(word): return not (board.hush and word in PrepBoard.LANDING)))
+	if "done" in words and board.hush:
+		_done_waits = true
+		_show()
+	elif "done" in words:
+		refresh()
+	else:
+		_show()
+
+
+func _landed(words: Array[String]) -> void:
+	_play_sounds(words)
+	if "done" in words and _done_waits:
+		_done_waits = false
+		refresh()
+
+
+func _play_sounds(words: Array) -> void:
+	for word in words:
 		match word:
 			"cut":
 				_sound("chop", 0.35)
@@ -327,10 +364,6 @@ func _heard(words: Array[String]) -> void:
 				_sound("stacked", 0.5)
 			"done":
 				_sound("finished", 0.6)
-	if "done" in words:
-		refresh()
-	else:
-		_show()
 
 
 func _sound(name: String, loud: float) -> void:

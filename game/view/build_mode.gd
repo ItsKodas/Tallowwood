@@ -117,6 +117,7 @@ func pick_tool(picked: String) -> void:
 func pick(what: String, is_piece: bool) -> void:
 	pick_tool(PLACE)
 	if is_piece:
+		PieceKinds.remember(what)
 		_main.hands.start_drawing(what)
 	elif Strings.is_kind(what):
 		_main.hands.start_hanging(what)
@@ -150,6 +151,12 @@ func hear_key(event: InputEventKey) -> void:
 			# doesn't swap them.
 			elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
 				_main.hands.turn_it()
+		# The next kind of what I'm drawing, even part-way through a drag.
+		KEY_C:
+			if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
+				var kind := PieceKinds.next(_main.hands.what)
+				_main.hands.swap_piece(kind)
+				_main.tray.choose_kind(kind)
 		KEY_SHIFT:
 			if _main.hands.can_tilt():
 				_main.hands.toggle_grid()

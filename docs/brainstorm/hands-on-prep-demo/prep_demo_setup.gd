@@ -8,6 +8,7 @@ const SHOTS := "C:/Users/koda/AppData/Local/Temp/claude/s/528400524746/scratchpa
 var watch := false
 # Watch it work with clicks alone, no drags.
 var clicks := false
+var _shouted := false
 var main: Main
 var tree: SceneTree
 var root: Window
@@ -80,14 +81,28 @@ func run(on: SceneTree, watches: bool) -> void:
 		await _frames(3)
 		var board := strip.board
 		var steps := board.steps
+		if CookTrial.is_on():
+			board.measure_food()
 		for i in steps.foods.size():
 			for j in PrepSteps.CUTS:
-				var spot := Vector2(steps.food_x(i), 0.5)
+				# On each food's marks (the cook trial), with a few off on purpose on the first dish.
+				var spot := Vector2(steps.marks_of(i)[j], 0.5)
+				if dish == Dishes.ALL[0] and j == 1:
+					spot.x += (steps.marks_of(i)[1] - steps.marks_of(i)[0]) * (0.4 if i == 0 else -0.8)
 				board.feed_drag(spot)
 				if i == steps.foods.size() - 1 and j == 1:
+					# The knife back up, over the mark it's about to cut.
+					await _wait(PrepBoard.KNIFE_DOWN + 0.05)
 					await _shot("%s-1-chop" % dish)
 				board.feed_press(spot)
 				board.feed_release(spot)
+				if i == steps.foods.size() - 1 and j == 1:
+					await _frames(4)
+					await _shot("%s-1-rated" % dish)
+				if strip.cook != null and strip.cook._shout > 0.0 and not _shouted:
+					_shouted = true
+					await _frames(2)
+					await _shot("%s-1-level-up" % dish)
 				await _frames(4)
 		for k in steps.plates:
 			var needs: Array = PrepSteps.NEEDS[dish]
@@ -104,7 +119,11 @@ func run(on: SceneTree, watches: bool) -> void:
 					board.feed_drag(from)
 					board.feed_press(from)
 					board.feed_release(from)
-					await _frames(3)
+					if k == 0 and n == 0:
+						# Mid-hop into the bowl.
+						await _wait(PrepBoard.GLIDE * 0.4)
+						await _shot("%s-2-hop" % dish)
+					await _wait(PrepBoard.GLIDE + PrepBoard.LAND + 0.05)
 					if k == 0 and n == needs.size() - 2:
 						await _shot("%s-2-together" % dish)
 					continue
@@ -122,9 +141,11 @@ func run(on: SceneTree, watches: bool) -> void:
 				for f in PrepSteps.ROLL_CLICKS:
 					board.feed_press(PrepSteps.BOWL)
 					board.feed_release(PrepSteps.BOWL)
-					if k == 0 and f == 1:
-						await _shot("%s-2-roll" % dish)
-					await _frames(3)
+					if k == 0:
+						# Each roll once it's caught up, and the last one just before the bag goes on.
+						await _wait(0.4 if f < PrepSteps.ROLL_CLICKS - 1 else PrepBoard.ROLL_TIME / PrepSteps.ROLL_CLICKS * 0.8)
+						await _shot("%s-2-roll-%d" % [dish, f + 1])
+					await _wait(0.3)
 			elif dish == "pumpkin_wrap":
 				var left := PrepSteps.BOWL - Vector2(PrepSteps.ROLL_SPAN * 0.5, 0.0)
 				board.feed_press(left)
@@ -139,7 +160,10 @@ func run(on: SceneTree, watches: bool) -> void:
 					await _shot("%s-3-stack" % dish)
 				board.feed_press(PrepSteps.BOWL)
 				board.feed_release(PrepSteps.BOWL)
-				await _frames(3)
+				if k == 0 or k == steps.plates - 1:
+					await _wait(PrepBoard.GLIDE * 0.5)
+					await _shot("%s-3-hop%s" % [dish, "-last" if k > 0 else ""])
+				await _wait(PrepBoard.GLIDE + PrepBoard.LAND + 0.05)
 				continue
 			board.feed_press(PrepSteps.BOWL)
 			for f in 6:

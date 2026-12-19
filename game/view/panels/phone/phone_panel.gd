@@ -21,6 +21,8 @@ const APPS := {
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
 }
+# Storage and Parking turn it sideways, so their maps have room. Every other app has it upright.
+const SIDEWAYS := [PARKING, STORAGE]
 const SCREEN_WIDTH := 330.0
 # How tall the glass gets when there's room.
 const TALLEST := 460.0
@@ -36,7 +38,7 @@ const GLASS := Color("1e2a3a")
 static var last_app := HOME
 
 var app := HOME
-# Storage turns it sideways. Every other app has it upright.
+# Whether it's turned for an app in SIDEWAYS.
 var is_sideways := false
 var _clock := Chunky.label("")
 var _money := Chunky.label("")
@@ -109,7 +111,7 @@ func show_app(which: String) -> void:
 	if _shown.has_signal("back"):
 		_shown.back.connect(show_app.bind(HOME))
 	var was_sideways := is_sideways
-	is_sideways = app == STORAGE
+	is_sideways = app in SIDEWAYS
 	(_wide if is_sideways else _holder).add_child(_shown)
 	if is_sideways != was_sideways:
 		_lay_out()

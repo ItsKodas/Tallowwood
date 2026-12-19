@@ -5,6 +5,11 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Build mode: the Buildings tab has one card for each shape, with chips for its kinds. Pick a chip, or press C while
+  drawing to change kind. Place and Take down are one switch, and X flips it. A card above the tray shows what you've
+  picked, its name and how many you can build.
+- Parking turns the phone sideways too, as Storage does. The map of the road and the front of the land fills most of
+  the phone, so bays are bigger to click, and how it works, the warnings and the picked bay's buttons sit beside it.
 - Storage: a new app on the phone turns it sideways and shows the plot from above, with all your storage on it and a
   bar for how full each is. Click one, or drag a box around several, and set what they take: kinds of things like Food,
   Wood or Gear, or single items. Copy one's setup and Paste it onto others.
@@ -33,6 +38,9 @@ version, and the title screen says which one you've got.
 - Nothing staff are carrying is lost when the game saves, a shift ends or someone's let go.
 - Old saves keep selling what they sold, and anything private goes to the back store. Saves from this version don't
   open in older versions.
+- Making food by hand: a click sends a piece into the bowl, or the finished serving onto the pile, in a quick hop that
+  lands with a bounce, and it's heard as it lands. Clicks roll a wrap smoothly, and the rolled part now sits on the flat
+  part, staying in the middle as it rolls, instead of floating above it.
 
 ## 0.5.0 (18 December 2026)
 
@@ -484,6 +492,7 @@ The first release. It's an early look at the start of the game, so there's nothi
    files beside it: `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
 7. With Steam open, check it still talks to Steam: `godot --headless --path . -s tools/steam_check.gd`. Every line says
    PASS.
-8. Zip everything in `dist`, and put the zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two
-   Steam files the game still runs, just without Steam.
+8. Push `main` to GitHub (`git push origin main`, from the project folder). Then zip everything in `dist`, and put the
+   zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two Steam files the game still runs, just
+   without Steam.
 9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.

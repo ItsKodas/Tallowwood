@@ -7,7 +7,7 @@ It's an early version. Tallowwood is a gum tree that grows around the Glass Hous
 
 ## Playing
 
-1. Download the zip from [Releases](../../releases) and unzip it.
+1. Download the zip from [Releases](https://github.com/ItsKodas/Tallowwood/releases) and unzip it.
 2. Open `Tallowwood.exe`. It's for Windows. Windows may warn you because the game isn't signed. If you're happy to go on, press
    More info, then Run anyway.
 
