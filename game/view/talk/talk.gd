@@ -236,17 +236,20 @@ func _pick(choice: Dictionary) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT or _goes_on(event):
 		go_on()
 	accept_event()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo:
-		return
-	if event.physical_keycode in [KEY_SPACE, KEY_F]:
+func _unhandled_input(event: InputEvent) -> void:
+	if _goes_on(event):
 		go_on()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel"):
 		finished.emit()
 		get_viewport().set_input_as_handled()
+
+
+# Use ahead or Use facing, on a key or a mouse button.
+static func _goes_on(event: InputEvent) -> bool:
+	return event.is_action_pressed("use_ahead") or event.is_action_pressed("use_facing")

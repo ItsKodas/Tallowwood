@@ -1006,7 +1006,7 @@ func _is_by_hand(tool: String) -> bool:
 
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
-	var by_keys := Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free()
+	var by_keys := Input.is_action_pressed("use_ahead") and _folks.keys.are_free()
 	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _ground(_pointer)
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
@@ -2054,7 +2054,7 @@ func _step_setting_down(down: String, seconds: float) -> void:
 # What I'd do with anything else in my hand comes first: something to use or a door under the pointer, something still going
 # up or a plan, Space, or a swing that's already going.
 func _is_working_instead() -> bool:
-	if _swing > 0.0 or Input.is_physical_key_pressed(KEY_SPACE) and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
+	if _swing > 0.0 or Input.is_action_pressed("use_ahead") and _folks.keys.are_free() or _door_at_pointer() != null or _is_on_unbuilt():
 		return true
 	var use := _build_at_pointer(_can_use_held)
 	if use == 0:

@@ -1,0 +1,320 @@
+extends "res://tests/build_main.gd"
+
+# The game asks for actions, not keys: a key moved in Settings moves what it does, and a mouse button can do any of them.
+
+# Keys anywhere in view/ are only the fixed ones. Ctrl, Shift, Alt and Meta are modifiers, Z is only for Ctrl+Z, and Tab,
+# Up and Down are only the console's and the notice box's.
+const FIXED := ["KEY_ESCAPE", "KEY_ENTER", "KEY_KP_ENTER", "KEY_F11", "KEY_QUOTELEFT", "KEY_CTRL", "KEY_SHIFT", "KEY_ALT", "KEY_META"]
+const FIXED_IN := {
+	"res://view/main.gd": ["KEY_Z"],
+	"res://view/around/console.gd": ["KEY_TAB", "KEY_UP", "KEY_DOWN"],
+	"res://view/notice.gd": ["KEY_TAB", "KEY_UP", "KEY_DOWN"],
+}
+
+
+func bind(id: String, binding: Dictionary) -> void:
+	InputMap.action_erase_events(id)
+	InputMap.action_add_event(id, Keys.event_for(binding))
+
+
+func let_go(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = false
+	main._input(event)
+	main._unhandled_input(event)
+
+
+func press_ctrl(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.ctrl_pressed = true
+	event.pressed = true
+	main._unhandled_input(event)
+
+
+# A real button, through the viewport's own input, so it meets main, the panels and the GUI in the order the game does.
+func button(index: MouseButton, is_down: bool, at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = index
+	event.pressed = is_down
+	event.position = at
+	event.global_position = at
+	main.get_viewport().push_input(event)
+
+
+func click(index: MouseButton, at: Vector2) -> void:
+	button(index, true, at)
+	button(index, false, at)
+
+
+func middle_of_screen() -> Vector2:
+	return main.get_viewport().get_visible_rect().size / 2.0
+
+
+func wait_for_turning() -> void:
+	for frame in 600:
+		if not main._is_turning:
+			return
+		await frames(1)
+
+
+func test_defaults_still_work(t):
+	await open_main()
+	press(KEY_C)
+	t.ok(main.panel is CraftPanel, "C crafts")
+	main.close_panel()
+	press(KEY_TAB)
+	t.ok(main.panel is CharacterPanel, "Tab shows the backpack")
+	main.close_panel()
+	press(KEY_I)
+	t.ok(main.panel is CharacterPanel, "and so does I")
+	main.close_panel()
+	press(KEY_P)
+	t.ok(main.panel is PhonePanel, "P the phone")
+	main.close_panel()
+	await frames()
+	press(KEY_M)
+	t.ok(main.map.visible, "M the map")
+	press(KEY_M)
+	t.ok(not main.map.visible, "and M again shuts it")
+	press(KEY_B)
+	t.ok(main.build_mode.is_on, "B build mode")
+	press(KEY_B)
+	t.ok(not main.build_mode.is_on, "and out again")
+	press(KEY_3)
+	t.eq(main.hands.slot, 2, "3 picks the third slot")
+	var was: int = main._wanted_turn
+	var by := 2 if main.screen.is_square() else 1
+	press(KEY_Q)
+	t.ok(main._is_turning, "Q turns the view")
+	await wait_for_turning()
+	t.eq(main._wanted_turn, posmod(was - by, Iso.TURNS), "to the left")
+	press_ctrl(KEY_Z)
+	t.eq([main.panel == null, main._to_bed == null], [true, true], "Ctrl+Z doesn't sleep")
+	close_main()
+
+
+func test_rebound_craft_on_k(t):
+	await open_main()
+	bind("craft", {"key": KEY_K})
+	press(KEY_K)
+	var k_crafts: bool = main.panel is CraftPanel
+	main.close_panel()
+	press(KEY_C)
+	var c_does := main.panel != null
+	Keys.start()
+	t.ok(k_crafts, "K crafts")
+	t.ok(not c_does, "and C does nothing on foot")
+	close_main()
+
+
+func test_rebound_turn_release_stops_spinning(t):
+	await open_main()
+	bind("turn", {"key": KEY_T})
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("counter", false)
+	await frames()
+	press(KEY_R)
+	var r_spins: bool = main.hands.is_spinning
+	press(KEY_T)
+	var t_spins: bool = main.hands.is_spinning
+	let_go(KEY_R)
+	var r_lets_go := not main.hands.is_spinning
+	let_go(KEY_T)
+	var t_lets_go := not main.hands.is_spinning
+	Keys.start()
+	t.ok(not r_spins, "R does nothing now")
+	t.ok(t_spins, "T held spins it")
+	t.ok(not r_lets_go, "letting go of R doesn't stop it")
+	t.ok(t_lets_go, "letting go of T does")
+	press(KEY_B)
+	close_main()
+
+
+func test_ctrl_z_never_fires_what_is_on_z(t):
+	await open_main()
+	bind("craft", {"key": KEY_Z})
+	press_ctrl(KEY_Z)
+	var crafting: bool = main.panel is CraftPanel
+	# And in build mode, with Take down on Z.
+	bind("take_down", {"key": KEY_Z})
+	press(KEY_B)
+	press_ctrl(KEY_Z)
+	var taking_down: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
+	Keys.start()
+	t.ok(not crafting, "Ctrl+Z leaves crafting shut")
+	t.eq(main._to_bed, null, "and doesn't go to bed")
+	t.ok(main.build_mode.is_on, "build mode's open")
+	t.ok(not taking_down, "and Ctrl+Z doesn't pick Take down")
+	main.build_mode.pick_tool(BuildMode.PLACE)
+	press(KEY_B)
+	close_main()
+
+
+# Review Focus 4.
+func test_mouse4_map_closes_map(t):
+	await open_main()
+	bind("map", {"mouse": MOUSE_BUTTON_XBUTTON1})
+	main.toggle_map()
+	await frames()
+	var opened: bool = main.map.visible
+	click(MOUSE_BUTTON_XBUTTON1, middle_of_screen())
+	var closed: bool = not main.map.visible
+	Keys.start()
+	t.ok(opened, "the map's open")
+	t.ok(closed, "Mouse 4 shuts it, with the pointer over it")
+	close_main()
+
+
+# Review Focus 4.
+func test_mouse4_craft_over_panel(t):
+	await open_main()
+	bind("craft", {"mouse": MOUSE_BUTTON_XBUTTON1})
+	press(KEY_TAB)
+	await frames()
+	var backpack: bool = main.panel is CharacterPanel
+	var over: Vector2 = main.panel.get_global_rect().get_center() if main.panel != null else middle_of_screen()
+	click(MOUSE_BUTTON_XBUTTON1, over)
+	await frames()
+	var crafting: bool = main.panel is CraftPanel
+	Keys.start()
+	t.ok(backpack, "the backpack's open")
+	t.ok(crafting, "Mouse 4 over it crafts")
+	close_main()
+
+
+func test_mouse4_use_facing_moves_chat_on(t):
+	await open_main()
+	bind("use_facing", {"mouse": MOUSE_BUTTON_XBUTTON1})
+	main.start_talk(Chats.BY_MOOD.happy)
+	await frames()
+	var first: Dictionary = main.talk.line_now()
+	# Once to write it all out, and again for the next line.
+	click(MOUSE_BUTTON_XBUTTON1, middle_of_screen())
+	click(MOUSE_BUTTON_XBUTTON1, middle_of_screen())
+	await frames()
+	var now: Dictionary = main.talk.line_now() if main.talk != null else {}
+	Keys.start()
+	t.eq(now.get("says", ""), Chats.BY_MOOD.happy[1].says, "on to the second line, from %s" % first.get("says", ""))
+	main.end_talk()
+	close_main()
+
+
+func test_middle_still_opens_expressions_and_map_keeps_middle_drag(t):
+	await open_main()
+	var at := middle_of_screen()
+	main._pointer = at
+	button(MOUSE_BUTTON_MIDDLE, true, at)
+	t.ok(main._wheel != null, "the middle button opens the wheel")
+	button(MOUSE_BUTTON_MIDDLE, false, at)
+	t.eq(main._wheel, null, "and letting go shuts it")
+	main.toggle_map()
+	await frames()
+	button(MOUSE_BUTTON_MIDDLE, true, at)
+	t.eq(main._wheel, null, "the map keeps the middle button to drag")
+	button(MOUSE_BUTTON_MIDDLE, false, at)
+	main.map.close()
+	close_main()
+
+
+func test_unbound_key_stops_going_to_bed(t):
+	await open_main()
+	var going := func(): return ToBed.new({"bed": 0, "where": [], "way": [main.folks.spot]})
+	main._to_bed = going.call()
+	press(KEY_K)
+	t.eq(main._to_bed, null, "K isn't anything, and stops it")
+	main._to_bed = going.call()
+	press(KEY_Q)
+	t.ok(main._to_bed != null, "Q only turns the view")
+	main._to_bed = null
+	await wait_for_turning()
+	# Turning moved to K: K looks, and Q is just a key.
+	bind("turn_left", {"key": KEY_K})
+	main._to_bed = going.call()
+	press(KEY_K)
+	var k_looks: bool = main._to_bed != null
+	main._to_bed = going.call()
+	press(KEY_Q)
+	var q_stops: bool = main._to_bed == null
+	Keys.start()
+	main._to_bed = null
+	t.ok(k_looks, "K only turns the view now")
+	t.ok(q_stops, "and Q stops it")
+	await wait_for_turning()
+	close_main()
+
+
+func test_build_keys_by_action(t):
+	PieceKinds.forget()
+	await open_main()
+	press(KEY_B)
+	await frames()
+	main.build_mode.pick("timber_wall", true)
+	await frames()
+	press(KEY_C)
+	t.eq(main.hands.what, "stone_wall", "C swaps the kind")
+	press(KEY_X)
+	t.eq(main.build_mode.tool, BuildMode.TAKE_DOWN, "X picks Take down")
+	press(KEY_X)
+	t.eq(main.build_mode.tool, BuildMode.PLACE, "and back")
+	var box := Rect2i(Vector2i(main.folks.spot) + Vector2i(3, 3), Vector2i.ONE)
+	main.hands._box = box
+	press(KEY_DELETE)
+	t.eq(main.hands.selection(), Rect2i(), "Delete takes down what's picked")
+	# Moved: the new keys do it, and the old ones don't.
+	bind("take_down", {"key": KEY_K})
+	bind("delete_picked", {"key": KEY_BACKSPACE})
+	press(KEY_X)
+	var x_does: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
+	press(KEY_K)
+	var k_does: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
+	main.hands._box = box
+	press(KEY_DELETE)
+	var delete_does := main.hands.selection() == Rect2i()
+	press(KEY_BACKSPACE)
+	var backspace_does := main.hands.selection() == Rect2i()
+	Keys.start()
+	t.ok(not x_does, "X doesn't")
+	t.ok(k_does, "K picks Take down")
+	t.ok(not delete_does, "Delete doesn't")
+	t.ok(backspace_does, "Backspace takes it down")
+	main.build_mode.pick_tool(BuildMode.PLACE)
+	press(KEY_B)
+	PieceKinds.forget()
+	close_main()
+
+
+func test_no_hard_coded_keys(t):
+	var files := _scripts("res://view")
+	var named := {}
+	var declared := RegEx.create_from_string("const\\s+(KEY_[A-Z0-9_]+)")
+	for path in files:
+		for found in declared.search_all(FileAccess.get_file_as_string(path)):
+			named[found.get_string(1)] = true
+	var keys := RegEx.create_from_string("\\bKEY_[A-Z0-9_]+\\b")
+	var bad := []
+	for path in files:
+		if path == "res://view/keys.gd":
+			continue
+		var lines := FileAccess.get_file_as_string(path).split("\n")
+		for i in lines.size():
+			for found in keys.search_all(lines[i]):
+				var key := found.get_string()
+				if not named.has(key) and not FIXED.has(key) and not FIXED_IN.get(path, []).has(key):
+					bad.append("%s:%d %s" % [path, i + 1, key])
+	t.ok(files.size() > 50, "it read the view scripts: %d" % files.size())
+	t.eq(bad, [], "keys are asked for by action")
+
+
+func _scripts(folder: String) -> Array:
+	var out := []
+	for file in DirAccess.get_files_at(folder):
+		if file.ends_with(".gd"):
+			out.append(folder.path_join(file))
+	for sub in DirAccess.get_directories_at(folder):
+		out.append_array(_scripts(folder.path_join(sub)))
+	return out
