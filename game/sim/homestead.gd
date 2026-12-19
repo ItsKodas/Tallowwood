@@ -1070,8 +1070,8 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 
 # Where each of what's spilled would go: {item: a pile of it by my feet with room, or a clear cell there for a pile of its own}.
 # Nearest first, starting with the cell I'm on, but bare ground before flattening long grass or flowers. Anything there's
-# nowhere for is left out.
-func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
+# nowhere for is left out. likes is {item: stamp} of what's spilled (see Bag.put): food only goes on a pile of the same day.
+func _spill_spots(name: String, goods: Dictionary, likes := {}) -> Dictionary:
 	var spot: Vector2 = _spots[name]
 	var cells := Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1))
 	var off := func(cell: Vector2i) -> float: return spot.distance_squared_to(Vector2(cell) + Vector2.ONE * 0.5) + (100.0 if state.wild.has(cell) else 0.0)
@@ -1092,7 +1092,7 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 				continue
 			if piles.has(one):
 				var stack: Variant = state.builds[piles[one]].slots[0]
-				if stack != null and stack.item == item and stack.count + goods[item] <= Bag.stack_of(item):
+				if Bag.same_stack(stack, item, likes.get(item, {})) and stack.count + goods[item] <= Bag.stack_of(item):
 					out[item] = piles[one]
 					used[one] = true
 					break
@@ -1103,16 +1103,19 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 	return out
 
 
-# Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}].
-func _spill(name: String, goods: Dictionary, spots: Dictionary) -> Array:
+# Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}]. Each goes as old as likes
+# says, as for _spill_spots.
+func _spill(name: String, goods: Dictionary, spots: Dictionary, likes := {}) -> Array:
 	var out := []
 	for item in goods:
 		var where: Variant = spots[item]
 		var id: int = where if where is int else state.next_id
+		var slots: Array = state.builds[id].slots.duplicate(true) if where is int else Bag.empty(1)
+		Bag.put(slots, item, goods[item], likes.get(item, {}))
 		if where is int:
-			set_build(id, {"slots": [{"item": item, "count": state.builds[id].slots[0].count + goods[item]}]})
+			set_build(id, {"slots": slots})
 		else:
-			change({"do": "build", "id": id, "build": {"what": "pile", "cell": where, "turn": 0, "left": 0, "slots": [{"item": item, "count": goods[item]}]}})
+			change({"do": "build", "id": id, "build": {"what": "pile", "cell": where, "turn": 0, "left": 0, "slots": slots}})
 		change({"do": "placed", "by": name, "id": id})
 		out.append({"item": item, "many": goods[item], "cell": state.builds[id].cell})
 	return out
@@ -1785,7 +1788,8 @@ static func _is_there(carry: Dictionary, list: String, slot: int, item: String) 
 	return list in LISTS and slot >= 0 and slot < carry[list].size() and carry[list][slot] != null and carry[list][slot].item == item
 
 
-# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing.
+# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing (food of the same day, keeping
+# the older stamp).
 func _carry_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
 	var carry := carried(name)
 	if not _is_there(carry, from_list, from, item) or not to_list in LISTS or to < 0 or to >= carry[to_list].size():
@@ -1796,7 +1800,8 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 	if from_list == to_list and from == to:
 		return ""
 	var other: Variant = b[to]
-	var is_top_up: bool = other != null and other.item == item
+	var like := Bag.stamp_of(a[from])
+	var is_top_up := Bag.same_stack(other, item, like)
 	# Slots past the backpack can only be emptied.
 	if to >= ends[to_list] or from >= ends[from_list] and other != null and not is_top_up:
 		return NONSENSE
@@ -1805,7 +1810,7 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		# Onto a full stack: nothing to do, so it goes back.
 		if moved <= 0:
 			return NONSENSE
-		b[to] = {"item": item, "count": other.count + moved}
+		b[to] = Bag._with(other, other.count + moved, like)
 		Bag.take_from(a, from, moved)
 	else:
 		b[to] = a[from]
@@ -1854,13 +1859,14 @@ func _light(name: String) -> String:
 	return ""
 
 
-# From the hotbar to the backpack, or back: onto stacks of the same thing, then empty slots. What doesn't fit stays.
+# From the hotbar to the backpack, or back: onto stacks of the same thing (food of the same day), then empty slots. What doesn't
+# fit stays.
 func _carry_send(name: String, list: String, slot: int, item: String) -> String:
 	var carry := carried(name)
 	if not _is_there(carry, list, slot, item):
 		return NONSENSE
 	var many: int = carry[list][slot].count
-	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many)
+	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many, Bag.stamp_of(carry[list][slot]))
 	if moved == 0:
 		return NO_ROOM_THERE
 	Bag.take_from(carry[list], slot, moved)

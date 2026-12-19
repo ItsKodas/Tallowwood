@@ -1221,7 +1221,7 @@ func _send_across(list: String, slot: int) -> void:
 	if stack == null or drag.state == "dragging":
 		return
 	drag.settle()
-	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
+	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item, Bag.stamp_of(stack))
 	if lands != -1:
 		drag.send(list, from, slot, to, lands)
 	_drop_asks += 1

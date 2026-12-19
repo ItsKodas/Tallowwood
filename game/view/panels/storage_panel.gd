@@ -171,7 +171,7 @@ static func put_away(build_id: int) -> void:
 static func take_everything(build_id: int) -> void:
 	var slots: Array = Session.state.builds[build_id].slots
 	var full := range(slots.size()).filter(func(i): return slots[i] != null)
-	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], slots[i].item) > 0)
+	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], slots[i].item, Bag.stamp_of(slots[i])) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
 		var item: String = slots[i].item

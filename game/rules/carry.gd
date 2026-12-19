@@ -99,10 +99,41 @@ static func fits(person: Dictionary, goods: Dictionary) -> bool:
 	return true
 
 
-# From the backpack first, so what's in hand goes last. Says how many it got. Adds a record to took for each stack, as Bag.take does.
+# From the backpack first, so what's in hand goes last. Food goes oldest first across both, a tie going the same way. Says how
+# many it got. Adds a record to took for each stack, as Bag.take does.
 static func take(person: Dictionary, item: String, many: int, took: Array = []) -> int:
-	var taken := Bag.take(person.pack, item, many, took)
-	return taken + Bag.take(person.bar, item, many - taken, took)
+	if not Ages.is_food(item):
+		var taken := Bag.take(person.pack, item, many, took)
+		return taken + Bag.take(person.bar, item, many - taken, took)
+	# [row, slot], in the order Bag.take goes for each row: the last slots first.
+	var order := []
+	for row: Array in [person.pack, person.bar]:
+		for i in range(row.size() - 1, -1, -1):
+			if row[i] != null and row[i].item == item:
+				order.append([row, i, order.size()])
+	order.sort_custom(func(a, b):
+		var one: Dictionary = a[0][a[1]]
+		var other: Dictionary = b[0][b[1]]
+		var da := Ages.day_of(one)
+		var db := Ages.day_of(other)
+		if da != db:
+			return da < db
+		var oa: float = one.get("off", INF)
+		var ob: float = other.get("off", INF)
+		if oa != ob:
+			return oa < ob
+		return a[2] < b[2])
+	var got := 0
+	for one in order:
+		if got >= many:
+			break
+		var row: Array = one[0]
+		var record := Bag.stamp_of(row[one[1]])
+		var off := Bag.take_from(row, one[1], many - got)
+		record["count"] = off
+		took.append(record)
+		got += off
+	return got
 
 
 # Moves up to this many from a slot of storage into what someone carries, and says how many went.
