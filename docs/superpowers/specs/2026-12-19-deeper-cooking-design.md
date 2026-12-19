@@ -53,7 +53,7 @@ today's counters can't hold an order while it's cooked.
 - **All food has an age, produce included.** It expires over time and **turns into rotten food** instead of vanishing.
   Fridges make food last longer, and the hotbox keeps hot food good for longer. *(owner)*
 - **Every food shows where it should be kept and how long it has left.** *(owner)* How it shows is in "What you see on a
-  food", with one question for the owner.
+  food": stages on the food's own picture, the owner's choice.
 
 ## Goals
 
@@ -414,15 +414,13 @@ chore is met with these.)*
 
 *(owner: "food should have indicators as to where they should be kept, how long it has left, etc")*
 
-**A question for the owner.** The first draft put a thin line along the bottom of every food slot, going from green through
-yellow to red as its life ran out. The closeness reviewer found that this is Don't Starve's look, and that on hot food, whose
-line would empty in a real minute in your hands, it becomes the countdown on every order that the game plan keeps out. The
-reviewer suggested stages instead, which is what's written below. It still tells you how long food has left, in words when
-you hover. The owner chooses.
+**Stages on the food's own picture, not a line on the slot** *(owner, 19 December, choosing the closeness reviewer's fix)*.
+The first draft put a green-to-red line along every food slot. The closeness reviewer found that this is Don't Starve's look,
+and that on hot food, whose line would empty in a real minute in your hands, it becomes the countdown on every order that the
+game plan keeps out. How long food has left is still told, in words when you hover.
 
 - **Stages, not a bar.** Food shows its stage on its own picture: fresh (as drawn), "use it today" (a little dull), "on the
-  turn" (wilted, browned or spotted, as suits it), and rotten (a grey-green rotten picture). *(the closeness reviewer's fix;
-  awaiting the owner)*
+  turn" (wilted, browned or spotted, as suits it), and rotten (a grey-green rotten picture). *(owner)*
 - **Hot food steams.** A little wisp rises from a hot plate in your hands or the hotbox, and stops when it's gone cold. No
   line.
 - **A small mark in the corner of a storage slot** says where it should be kept: a fridge, a snowflake for the freezer, or a
@@ -502,7 +500,7 @@ design's Orders list is built to read it, so it's shaped by what that list needs
 Each step can be played and reviewed on its own. *(my call, split further after the scope reviewer)*
 
 1. **Food that keeps, part one.** Ages on every food, stacks by day, oldest first, rotten food and its Waste tag, the bin and
-   "throw out the rotten", the indicator the owner picks and the hover words, fridges holding 8 stacks (stacks split by day
+   "throw out the rotten", the stage pictures and the hover words, fridges holding 8 stacks (stacks split by day
    would otherwise fill a 4-stack fridge with two days of dishes), the morning card, old saves. **This is the biggest and riskiest
    step,** because it changes how every storage slot works (about 500 places in the code read or write a slot, and today's
    code rebuilds a slot from just its item and count, which would drop an age without a sound). It needs one "same stack"
@@ -559,7 +557,7 @@ food did earn as much a plate as grown food.
 | Recording quality on every stack adds a merge rule before quality's designed | Only on dishes and plates, and in the day's record |
 | At the normal zoom, a steak's colour is a blob, so players would wait for the smoke | A cue you hear and one you see for each moment |
 | One person's strip at a station would stop a friend flipping their own steak | Every moment is one click in the world; the strip is the close-up |
-| A green-to-red line on every slot is Don't Starve's look, and a countdown on hot plates | Stages on the food's picture, and steam on hot food. Awaiting the owner |
+| A green-to-red line on every slot is Don't Starve's look, and a countdown on hot plates | Stages on the food's picture, and steam on hot food. The owner chose this |
 | Turning the tray had no cue at world scale and nobody would bother by day 20 | A wind-up timer you set ahead |
 | A heat knob is set once and forgotten, and "high" is a trap | Cut |
 | Shaking with a wiggle strains wrists | Clicks or holds only |
