@@ -179,7 +179,7 @@ better": hot meals are for a quiet table, snacks and cold food for a crowd.
 | Stove | Built: 4 bricks, 2 planks | 1 tile | A pan with room for 2 steaks |
 | Oven | Built: 6 bricks, 1 glass | 1 tile | A tray of 4 things |
 | Freezer | Built: 8 planks, 2 bricks, 1 glass | 2 tiles | 8 stacks of meat (steak, wings, ham), cheese and frozen food |
-| Bin | Built: 3 planks. A wheelie bin | 1 tile | Takes rotten and burnt food, and it's gone |
+| Bin | Built: 3 planks. A wheelie bin | 1 tile | Takes any food you throw out, rotten, burnt or gone cold, and it's gone |
 | Deep fryer | Ordered: $60 from Hillcrest Catering, a new business. Set down from your hands, like the radio | 1 tile | One basket of 1 to 4 portions |
 | Microwave | Ordered: $40 from Hillcrest. Set down on a counter, table or prep table, like the bell | – | One thing |
 | Hotbox | Ordered: $80 from Hillcrest. Set down from your hands | 1 tile | 8 stacks of hot snacks |
