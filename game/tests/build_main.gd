@@ -35,9 +35,10 @@ func open_main() -> void:
 
 
 func close_main() -> void:
-	for action in ["move_left", "move_right", "move_up", "move_down"]:
+	for action in ["move_left", "move_right", "move_up", "move_down", "pan_left", "pan_right", "pan_up", "pan_down"]:
 		Input.action_release(action)
 	main.free()
+	Keys.build_swap = false
 	DirAccess.remove_absolute("user://test_view.cfg")
 	remove_folder(TEST_FOLDER)
 	Session.folder = _folder_was

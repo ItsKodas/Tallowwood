@@ -9,12 +9,21 @@ signal said(text: String)
 signal opened(id: int)
 # In build mode with Roof picked: the roof panel for the building there.
 signal roof_asked(at: Vector2i)
+# What's picked out in build mode has been picked, let go of, or trimmed as the land changed.
+signal selection_changed
+# Del in Build would take down more than Selection.ASKS_OVER things: confirm_take_down does it.
+signal asks_to_take_down(count: int)
 
-# How far the mouse goes before letting go puts it down.
+# How far the mouse goes before letting go puts it down, or a press with nothing picked is a drag rather than a click.
 const DRAGS_FROM := 18.0
+# With nothing picked, the button is down and hasn't gone far yet, is dragging out a box, or is dragging what's picked out
+# whole tiles. Waiting is a drag that's over, or called off, till the button comes up.
+const PRESSED := "pressed"
+const BOXING := "boxing"
+const SHIFTING := "shifting"
+const WAITING := "waiting"
 const NOT_A_TREE := {"low": 0.0, "high": 0.0, "wide": 0.0}
 const PLACING := "placing"
-const TAKING_DOWN := "taking down"
 # How wide the part of a see-through wall that can be pointed at is, round its edge.
 const OUTLINE := 0.16
 const DRAWING := "drawing"
@@ -40,12 +49,16 @@ const HITS_AT := Moves.LANDS
 # How much paler, or redder, what I'm placing is.
 const CAN := 0.06
 const CANT := 0.75
-const TOO_FAR_IN_BUILD := "Too far: leave build mode and walk closer"
+const TOO_FAR_IN_BUILD := "Too far: walk closer"
 const SWITCH_TO_TAKE := "Switch to Build to take this down"
-const SWITCH_TO_MOVE := "Switch to Build to move this"
 const ADD_JOB := "Click to add it to your jobs"
-const MARK_IT := "Mark it to come down"
-const UNMARK_IT := "Clear the mark"
+# Dragging what's picked out when it can't move on its own.
+const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
+const SOIL_STAYS := "Soil stays where it is"
+# Over what's picked out, so dragging it is something you find.
+const DRAG_TO_MOVE := "Drag to move"
+# How much work a move is, while it's dragged.
+const SWINGS := "%d swings of work"
 const MARK := Color("fff3c4")
 const MARK_OFF := Color("ff8a75")
 # What I'm only pointing at, from too far off to use it.
@@ -79,9 +92,7 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
-
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
-const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
@@ -101,11 +112,11 @@ const UNDER_ROOF := "Under a roof, so no rain"
 
 # How to take down what's in the way, with the key I have for build mode.
 static func dig_it_up() -> String:
-	return "Something's growing there. To dig it up, press %s, then Take down." % Keys.cap("build_mode")
+	return "Something's growing there. To dig it up, press %s, click it, then %s." % [Keys.cap("build_mode"), Keys.cap("delete_picked")]
 
 
 static func clear_dead() -> String:
-	return "To clear it, press %s, then Take down" % Keys.cap("build_mode")
+	return "To clear it, press %s, click it, then %s" % [Keys.cap("build_mode"), Keys.cap("delete_picked")]
 
 
 # What the host says of a dead crop, and how I clear it.
@@ -162,8 +173,6 @@ var is_build_side := true
 var build_tool := ""
 # My character's jobs, for what I mark in Build.
 var worker: Builder
-# In Build, what a take-down drag takes, by what was under the pointer as it started: "plans", "soil" or "built".
-var _takes := ""
 # How far my character can reach from where it stands, on the ground, while Move, Roof or something for a table is picked.
 var _ring := MeshInstance3D.new()
 
@@ -180,13 +189,43 @@ var _pointer := Vector2.ZERO
 # Where what I'm placing or moving would go, as a build.
 var _to := {}
 var _is_pressed := false
-# Build mode with nothing picked: where a box being dragged started, and the box picked out, in cells, or empty. Which side
-# it was picked on, as switching clears it.
+# Build mode with nothing picked: what's picked out, as Selection.of_box or of_one gives it, or {}. Which side it was
+# picked on, as switching lets go of it, and whether something's changed on the land since it was last looked at.
+var _held := {}
+var _held_on_build := true
+var _held_is_old := false
+# What Del would do with it, for the note: [what it was worked out for, the words].
+var _del_note := [[], ""]
+# Counts each time what's picked out changes, so the note knows to count again.
+var _held_serial := 0
+# A press with nothing picked: what the button's doing, one of the drags below or "", where it went down, on the screen and
+# the ground, and what was under it, {kind, key} or {}, and whether that's picked out.
+var _drag := ""
+var _press_at := Vector2.ZERO
+var _press_ground := Vector2.ZERO
+var _press_under := {}
+var _is_press_on_held := false
+# A box being dragged out: the tile it started on, and the box.
 var _box_from: Variant = null
 var _box := Rect2i()
-var _box_on_build := true
-# How many things are in it, counted when it changes and now and then, as counting looks through everything built.
-var _box_count := [Rect2i(), ""]
+# What's picked out going whole tiles: the move, {"ids", "ats"}, or {} if it can't go on its own, why it can't wherever
+# it goes, the tiles it covers now, and why not and the zone note for each offset, worked out once.
+var _shift := {}
+var _shift_why := ""
+var _shift_cells: Array[Vector2i] = []
+var _shift_tried := {}
+# How many swings the move being dragged would take.
+var _shift_work := 0
+# The selection whose move I've asked for: it stays picked out till the host says yes, so a refusal leaves it to try again.
+var _planning := -1
+# Where planned moves' outlines are, for finding one under the pointer: Shifting.landing, and the tiles a radio or bell is
+# going to on another table or ledge, which hold no land of their own. Worked out again only when moves, or what's in
+# them, change, and for whichever land it was worked out for.
+var _outlines := {}
+var _outlines_are_old := true
+var _outlines_for := {}
+# Moving one build as its ghost, from what's picked out.
+var _moves_held := false
 var _was_pressed := false
 var _swing := 0.0
 var _has_hit := false
@@ -206,9 +245,6 @@ var _took_hold_at := Vector2.ZERO
 var _quiet_for := {}
 # Cells I've just finished off, that the host hasn't told me about yet: {cell: seconds to leave them be}.
 var _just_hit := {}
-# What I last said about a finished building, and what it was about.
-var _told := ""
-var _told_of := []
 var _ghost := MeshInstance3D.new()
 var _mark := MeshInstance3D.new()
 # The part of a row to water that's out of my reach.
@@ -297,6 +333,8 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	ring_paint.albedo_color = MARK
 	ring_paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring.material_override = ring_paint
+	Session.changed.connect(_hear_change)
+	Session.joined.connect(func(_at, _facing) -> void: _held_is_old = true)
 	for part in [_ghost, _mark, _far_mark, _box_mark, _edge, _string_ghost, _ring]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.visible = false
@@ -347,6 +385,10 @@ func stop() -> void:
 	_lay_from = null
 	_hide_hanging()
 	drafting.stop()
+	_moves_held = false
+	_drag = ""
+	_box_from = null
+	_box = Rect2i()
 
 
 func start_placing(build: String) -> void:
@@ -358,8 +400,10 @@ func start_placing(build: String) -> void:
 	_last_placed = Vector2i(-99, -99)
 
 
-func start_moving(id: int) -> void:
+# from is where on the ground it was taken hold of, or where the pointer is.
+func start_moving(id: int, from: Variant = null) -> void:
 	var build: Dictionary = Session.state.builds[id]
+	var ground: Vector2 = _ground(_pointer) if from == null else from
 	stop()
 	mode = MOVING
 	moving = id
@@ -372,13 +416,14 @@ func start_moving(id: int) -> void:
 		turn = build.angle / 90
 		tilt = build.angle % 90
 		is_off_grid = true
-	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - _ground(_pointer)
+	_held_by = (build.at if build.has("at") else Vector2(build.cell)) - ground
 	if is_off_grid and Things.can_go_anywhere(what):
-		_held_by = Plot.middle_of(build) - _ground(_pointer)
+		_held_by = Plot.middle_of(build) - ground
 	# What rides is held by its middle, because on a top it goes where the pointer is.
 	if what in Tops.RIDERS:
 		_hold_middle()
-	_is_dragging = true
+	# Till a drag says otherwise, a click puts it down.
+	_is_dragging = false
 	_took_hold_at = _pointer
 
 
@@ -402,12 +447,6 @@ func pick_shape(shape: String) -> void:
 	drafting.shape = shape
 	if mode == DRAWING:
 		_draws_by = shape
-
-
-func start_taking_down() -> void:
-	stop()
-	drafting.shape = Drafting.PAINT
-	mode = TAKING_DOWN
 
 
 # String lights or Christmas lights: click a hook, then the next, and so on.
@@ -586,15 +625,23 @@ func press(is_down: bool) -> void:
 	_was_pressed = _was_pressed or is_down
 
 
-# The right button while moving something: puts it down.
-func grab() -> void:
-	if mode == MOVING:
-		_was_pressed = true
-
-
-# In the middle of something that can go anywhere on the screen, even behind a panel.
+# In the middle of something that can go anywhere on the screen, even behind a panel, or of a box or a move dragged with
+# nothing picked. Esc calls it off.
 func is_dragging() -> bool:
-	return mode == MOVING or drafting.is_dragging() or _row_from != null
+	return mode == MOVING or drafting.is_dragging() or _row_from != null or _drag in [BOXING, SHIFTING]
+
+
+# Esc while dragging: a box or a move is called off, and what a move was dragging stays picked out. Anything else is put
+# away. The button's then ignored till it comes up.
+func call_off_drag() -> void:
+	if _drag in [BOXING, SHIFTING] or _moves_held:
+		_box_from = null
+		_box = Rect2i()
+		if _moves_held:
+			stop()
+		_drag = WAITING
+		return
+	stop()
 
 
 # Whoever's under the pointer, the closest to the camera, or null.
@@ -622,6 +669,12 @@ func let_go() -> void:
 	_was_pressed = false
 	_row_from = null
 	drafting.stop()
+	if _drag == BOXING:
+		_let_go_of_box()
+	elif _drag in [PRESSED, SHIFTING, WAITING]:
+		_drag = ""
+	if _moves_held:
+		stop()
 
 
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
@@ -773,21 +826,25 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		one.visible = false
 	note = ""
 	cursor = Cursors.ARROW
-	# Picking from the tray or a tool, or leaving build mode, lets go of a box. The pointer's on the tray when it's picked
-	# from, so this comes first.
-	if mode != "" or not in_build:
+	# Picking from the tray or a tool, or leaving build mode, lets go of what's picked out. The pointer's on the tray when
+	# it's picked from, so this comes first. Dragging it as a ghost keeps it.
+	if mode != "" and not _moves_held or not in_build:
 		clear_selection()
 	if not is_free or _folks.is_asleep():
 		_is_pressed = false
 		_was_pressed = false
-		_is_dragging = _is_dragging and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		_is_dragging = false
 		_ghost.visible = false
 		_row_from = null
 		_lay_from = null
 		drafting.stop()
 		_stop_working()
-		# A box dragged onto the tray ends there, as if let go.
-		_let_go_of_box()
+		# A box dragged onto the tray ends there, as if let go. A move dragged there is called off.
+		if _drag == BOXING:
+			_let_go_of_box()
+		elif _drag == SHIFTING or _moves_held:
+			call_off_drag()
+		_drag = ""
 		return
 	match mode:
 		PLACING:
@@ -802,10 +859,6 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			_stop_working()
 			_step_drawing()
 			cursor = _pen()
-		TAKING_DOWN:
-			_stop_working()
-			_step_taking_down()
-			cursor = "bin"
 		HANGING:
 			_stop_working()
 			_step_hanging()
@@ -822,7 +875,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 			else:
 				_stop_setting_down()
 				_step_working(seconds)
-	if in_build and mode != "":
+	if in_build:
 		_say_which_side()
 	_ring.visible = reach_ring_shows()
 	if _ring.visible:
@@ -830,12 +883,12 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_was_pressed = false
 
 
-# Whether the ring for how far my character can reach shows: in Build, while Move or Roof is picked, or something that sits
-# on a table, which only goes down from where my character stands.
+# Whether the ring for how far my character can reach shows: in Build, while Roof is picked, or something that sits on a
+# table, which only goes down from where my character stands.
 func reach_ring_shows() -> bool:
 	if not in_build or not is_build_side:
 		return false
-	return build_tool in [BuildMode.MOVE, BuildMode.ROOF] or mode == PLACING and what in Tops.RIDERS
+	return build_tool == BuildMode.ROOF or mode == PLACING and what in Tops.RIDERS
 
 
 # Whether what I mark goes on my character's jobs.
@@ -843,84 +896,536 @@ func _adds_jobs() -> bool:
 	return in_build and is_build_side and worker != null
 
 
-# Whether what I'm moving out of reach goes on my jobs, for my character to carry.
-func _carries() -> bool:
-	return _adds_jobs()
-
-
-# In build mode with nothing picked: Place adds plans and half-built things to my jobs, Move takes hold of things from where
-# my character stands, and Roof opens the roof panel.
+# In build mode with nothing picked: a click picks out one thing, a drag picks out a box or, from what's picked out, plans
+# its move. Roof opens the roof panel instead.
 func _step_build_tool() -> void:
-	if build_tool != BuildMode.PLACE or _box_on_build != is_build_side:
-		_box_from = null
-		_box = Rect2i()
-		_box_on_build = is_build_side
-	match build_tool:
-		BuildMode.MOVE:
-			_step_move_tool()
-		BuildMode.ROOF:
-			_step_roof_tool()
-		_:
-			if _step_box():
-				return
-			if _adds_jobs():
-				_step_adding()
+	if build_tool == BuildMode.ROOF or _held_on_build != is_build_side:
+		clear_selection()
+		_held_on_build = is_build_side
+	if build_tool == BuildMode.ROOF:
+		_drag = ""
+		_step_roof_tool()
+		return
+	_step_select()
 
 
-# The box picked out, in cells, or an empty one.
-func selection() -> Rect2i:
-	return _box
+# What's picked out, as Selection.of_box or Selection.of_one gives it, less whatever's gone since, or {}.
+func selection() -> Dictionary:
+	_look_again()
+	return _held
+
+
+func has_selection() -> bool:
+	return not selection().is_empty()
 
 
 func clear_selection() -> void:
-	_box = Rect2i()
 	_box_from = null
+	_box = Rect2i()
+	# Let go of mid-press too, or letting go would pick it out again.
+	if _drag in [PRESSED, BOXING, SHIFTING]:
+		_drag = WAITING
+	_hold({})
 
 
-# Dragging a box with nothing picked. True while it's being dragged or one's picked out and the pointer's in it, so the
-# thing under the pointer isn't shown as well. A click without dragging doesn't make one.
-func _step_box() -> bool:
-	var cell := Vector2i(_ground(_pointer).floor()).clamp(Vector2i.ZERO, Plot.SIZE - Vector2i.ONE)
+func _hold(held: Dictionary) -> void:
+	_held_is_old = false
+	if held == _held:
+		return
+	_held = held
+	_held_serial += 1
+	_held_on_build = is_build_side
+	selection_changed.emit()
+
+
+# Anything picked out that's gone since something changed drops out, and with nothing left, nothing's picked out.
+func _look_again() -> void:
+	if _held_is_old and not _held.is_empty():
+		_hold(Selection.still_there(Session.state, _held))
+		# What I'd pressed on, or was dragging, has gone: the drag's over, and letting go does nothing.
+		if _held.is_empty() and (_drag == SHIFTING or _drag == PRESSED and _is_press_on_held):
+			_drag = WAITING
+			_shift_cells.clear()
+	_held_is_old = false
+
+
+# The changes that can take away something that's picked out. Anything else, and there's a lot of it, isn't looked at.
+const TAKES_AWAY := ["build", "string", "piece", "soil", "garden", "plans", "roof", "unroof", "wanted", "move_plan"]
+
+
+# The changes that can move a planned move's outline.
+const MOVES_OUTLINES := ["move_plan", "moved", "build", "piece"]
+
+
+func _hear_change(change: Dictionary) -> void:
+	if change.get("do") in TAKES_AWAY:
+		_held_is_old = true
+	if change.get("do") in MOVES_OUTLINES:
+		_outlines_are_old = true
+	# The move I asked for is planned: what was picked out for it lets go.
+	if change.get("do") == "move_plan" and change.get("new", false) and change.move is Dictionary and change.move.get("by") == Session.me:
+		_planned_it()
+
+
+func _step_select() -> void:
+	_look_again()
+	var cell := _cell_under()
 	if _was_pressed:
-		_box = Rect2i()
-		_box_from = cell
-	if _box_from != null and (cell != _box_from or _box != Rect2i()) and (_is_pressed or _was_pressed):
-		_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
-	if not _is_pressed:
-		_let_go_of_box()
-	if _box == Rect2i():
+		_drag = PRESSED
+		_press_at = _pointer
+		_press_ground = _ground(_pointer)
+		_press_under = _thing_at_pointer()
+		_is_press_on_held = _is_on_held(_press_under, cell)
+	if _drag == PRESSED and _is_pressed and _pointer.distance_to(_press_at) > DRAGS_FROM:
+		if _is_press_on_held:
+			_start_shift()
+		else:
+			clear_selection()
+			_drag = BOXING
+			_box_from = Vector2i(_press_ground.floor()).clamp(Vector2i.ZERO, Plot.SIZE - Vector2i.ONE)
+	if _drag == BOXING:
+		_step_boxing(cell)
+		return
+	if _drag == SHIFTING:
+		_step_shifting(cell)
+		return
+	# Taken hold of as a ghost just now.
+	if mode == MOVING:
+		return
+	if not _is_pressed and _drag == PRESSED:
+		_click(_press_under)
+	if not _is_pressed and _drag in [PRESSED, WAITING]:
+		_drag = ""
+	_show_held()
+	if _held.get("box", Rect2i()).has_point(cell) and _drag == "":
+		_put_mark(_held.box, MARK)
+		note = "\n".join([_del_words(Rect2i()), DRAG_TO_MOVE] if _can_drag() else [_del_words(Rect2i())])
+		return
+	_point_out_under(cell)
+
+
+func _cell_under() -> Vector2i:
+	return Vector2i(_ground(_pointer).floor()).clamp(Vector2i.ZERO, Plot.SIZE - Vector2i.ONE)
+
+
+# Whether this is on what's picked out: for a box, anywhere in it, so a house's roof or a string over it counts.
+func _is_on_held(under: Dictionary, cell: Vector2i) -> bool:
+	if _held.is_empty():
 		return false
-	var middle := Plot.middle(_box)
+	if _held.box != Rect2i():
+		return _held.box.has_point(cell)
+	if under.is_empty():
+		return false
+	# A roof is picked out by one tile of it and stands for the whole stretch.
+	if under.kind == "roofs":
+		return _held.get("roofs", []).any(func(at: Vector2i) -> bool: return Roofs.under(Session.state, at).has(under.key))
+	return _held.get(under.kind, []).has(under.key)
+
+
+# What Del would do, for the note: with box, what's in it; with Rect2i(), what's picked out. Counted again when it changes and
+# now and then, as counting looks through everything built.
+func _del_words(box: Rect2i) -> String:
+	var key := [box, _held_serial, _adds_jobs()]
+	if _del_note[0] != key or Engine.get_process_frames() % 30 == 0:
+		var held := Selection.of_box(Session.state, box) if box != Rect2i() else _held
+		_del_note = [key, Selection.describe(Selection.to_clear(Session.state, Session.me, held, _adds_jobs()))]
+	return _del_note[1]
+
+
+# The pale dots over what's picked out, which stay while the pointer's elsewhere. A string of lights has its own line.
+func _show_held() -> void:
+	if _held.is_empty():
+		return
+	if _held.box == Rect2i() and not _held.strings.is_empty():
+		var ends := Strings.ends_of(Session.state, Session.state.strings[_held.strings[0]])
+		_show_string_ghost(ends[0], ends[1], MARK)
+		return
+	_show_box(_held_rect())
+
+
+func _show_box(rect: Rect2i) -> void:
+	if rect == Rect2i():
+		return
+	var middle := Plot.middle(rect)
 	_box_mark.visible = true
 	_box_mark.position = Vector3(middle.x, 0.0, middle.y)
-	_box_mark.scale = Vector3(_box.size.x, 1.0, _box.size.y)
-	if not _box.has_point(cell) and _box_from == null:
-		return false
-	_put_mark(_box, MARK)
-	if _box_count[0] != _box or Engine.get_process_frames() % 30 == 0:
-		_box_count = [_box, Selection.describe(Selection.to_clear(Session.state, Session.me, _box, _adds_jobs()))]
-	note = _box_count[1]
-	return true
+	_box_mark.scale = Vector3(rect.size.x, 1.0, rect.size.y)
 
 
-# In Build, letting go of a box puts its plans on my jobs.
-func _let_go_of_box() -> void:
-	if _box_from == null:
+# The tiles what's picked out covers, or Rect2i() with nothing.
+func _held_rect() -> Rect2i:
+	if _held.is_empty():
+		return Rect2i()
+	if _held.box != Rect2i():
+		return _held.box
+	for kind in Selection.KINDS:
+		for key in _held[kind]:
+			return _tiles_of(kind, key)
+	return Rect2i()
+
+
+func _tiles_of(kind: String, key: Variant) -> Rect2i:
+	var state := Session.state
+	match kind:
+		"builds":
+			return Plot.area(state.builds[key])
+		"wants":
+			return Plot.area(state.wanted[key])
+		"plans", "pieces":
+			if Edges.is_cell(key):
+				return Rect2i(Edges.cell_of(key), Vector2i.ONE)
+			var sides := Edges.sides(key)
+			return Rect2i(sides[0], Vector2i.ONE).merge(Rect2i(sides[1], Vector2i.ONE))
+		"strings":
+			var ends := Strings.ends_of(state, state.strings[key])
+			var a := Vector2i(Vector2(ends[0].x, ends[0].z).floor())
+			var b := Vector2i(Vector2(ends[1].x, ends[1].z).floor())
+			return Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)
+		"roofs":
+			var rect := Rect2i(key, Vector2i.ONE)
+			for cell in Roofs.under(state, key):
+				rect = rect.merge(Rect2i(cell, Vector2i.ONE))
+			return rect
+		"soil":
+			return Rect2i(key, Vector2i.ONE)
+		"moves":
+			var ends := Shifts.ends_of(state, state.moves[key])
+			return Rect2i() if ends.is_empty() else ends[1]
+	return Rect2i()
+
+
+# What a click would pick out, looked for in the order the old Take down tool looked: a planned move's outline, a planned
+# thing, a string of lights, a roof from outside, a build, a piece or a plan of one, then tilled soil. {"kind", "key"},
+# kind one of Selection.KINDS, or {}.
+func _thing_at_pointer() -> Dictionary:
+	var state := Session.state
+	var ground := _ground(_pointer)
+	var cell := Vector2i(ground.floor())
+	var move := _move_at(ground)
+	if move != 0:
+		return {"kind": "moves", "key": move}
+	var wish := wish_at_pointer()
+	if wish != 0:
+		return {"kind": "wants", "key": wish}
+	var string := string_at_pointer()
+	if string != 0:
+		return {"kind": "strings", "key": string}
+	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
+	if roof != null and state.roofs.has(roof):
+		return {"kind": "roofs", "key": roof}
+	var found := _build_at_pointer(func(_build): return true)
+	if found > 0 and _wall_in_front(Plot.area(state.builds[found]), false, state.builds[found]) == null:
+		return {"kind": "builds", "key": found}
+	var at: Variant = piece_at_pointer(false, false, false, true)
+	if at != null:
+		return {"kind": "plans" if state.plans.has(at) else "pieces", "key": at}
+	if state.soil.has(cell) and _houses.can_point_at(cell):
+		return {"kind": "soil", "key": cell}
+	return {}
+
+
+# The planned move whose outline is here, by where it's landing, or 0.
+func _move_at(ground: Vector2) -> int:
+	if Session.state.get("moves", {}).is_empty():
+		return 0
+	var outlines := _outlines_now()
+	var cell := Vector2i(ground.floor())
+	if outlines.cells.has(cell):
+		return outlines.cells[cell]
+	for edge: Vector2i in outlines.edges:
+		if Edges.middle(edge).distance_to(ground) < RIGHT_ON:
+			return outlines.edges[edge]
+	return 0
+
+
+# Where the planned moves' outlines are: {"cells": {cell: move id}, "edges": {edge: move id}}.
+func _outlines_now() -> Dictionary:
+	var state := Session.state
+	if not _outlines_are_old and is_same(_outlines_for, state):
+		return _outlines
+	_outlines = Shifting.landing(state)
+	# What rides holds no land where it's going, but its outline's there to click.
+	for id in state.get("moves", {}):
+		var move: Dictionary = state.moves[id]
+		for one in move.ids:
+			if not state.builds.has(one):
+				continue
+			var build := Shifting.shifted(state.builds[one], move.off) if Shifting.is_group(move) else Shifting.placed(state.builds[one], move.to)
+			if Tops.rides(build):
+				for cell in Plot.cells_of(build):
+					_outlines.cells[cell] = id
+	_outlines_for = state
+	_outlines_are_old = false
+	return _outlines
+
+
+# A click picks out what's under the pointer in place of what was, and with nothing there lets go. In Build a plan, a
+# planned or half-built thing, or a planned move's outline, also goes on my jobs.
+func _click(under: Dictionary) -> void:
+	if under.is_empty():
+		clear_selection()
 		return
-	_box_from = null
-	if _box != Rect2i() and _adds_jobs():
-		worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, _box), _folks.spot)
+	_hold(Selection.still_there(Session.state, Selection.of_one(under.kind, under.key)))
+	var job := _job_of(under)
+	if not job.is_empty() and _adds_jobs():
+		worker.add(job.kind, job.place, _folks.spot)
 
 
-# Del with a box picked out: in Plan my plans go and the rest is marked to come down; in Build my plans go, friends' are
-# cleared by walking over, and my own and marked things come down.
-func delete_selection() -> void:
-	if _box == Rect2i():
+# The job a click in Build adds for this, or {}.
+func _job_of(under: Dictionary) -> Dictionary:
+	var state := Session.state
+	var key: Variant = under.key
+	match under.kind:
+		"wants":
+			if state.wanted.has(key):
+				return {"kind": Jobs.WANT, "place": Jobs.place_of(state.wanted[key])}
+		"plans":
+			if state.plans.has(key):
+				return {"kind": Jobs.PIECE, "place": {"at": key}}
+		"builds":
+			if state.builds.has(key) and state.builds[key].left > 0:
+				return {"kind": Jobs.FINISH, "place": Jobs.place_of(state.builds[key])}
+		"moves":
+			if state.get("moves", {}).has(key):
+				return {"kind": Jobs.SHIFT, "place": {"move": key}}
+	return {}
+
+
+# The thing under the pointer lit, with its name in the note, what a click would add to my jobs, or why it can't be lifted.
+# On what's picked out, what Del would do as well.
+func _point_out_under(cell: Vector2i) -> void:
+	var under := _thing_at_pointer()
+	if under.is_empty():
 		return
 	var state := Session.state
-	var out := Selection.to_clear(state, Session.me, _box, _adds_jobs())
-	if out.unplan:
-		Session.ask("unplan", {"from": _box.position * 2, "to": _box.end * 2, "mine_only": true, "my_wants": true})
+	var key: Variant = under.key
+	var color := MARK
+	var words := _name_of_one(under)
+	match under.kind:
+		"builds":
+			var build: Dictionary = state.builds[key]
+			if build.left <= 0 and in_build and is_build_side:
+				var why: String = Parking.PARKED_THERE if bays_in_use.call().has(key) else Parking.why_not_lift(state, key)
+				if why != "":
+					color = MARK_OFF
+					words = why
+			_put_mark_on(build, color)
+		"wants":
+			_put_mark_on(state.wanted[key], color)
+		"plans", "pieces":
+			_mark_piece(key, color)
+		"strings":
+			var ends := Strings.ends_of(state, state.strings[key])
+			_show_string_ghost(ends[0], ends[1], color)
+		_:
+			_put_mark(_tiles_of(under.kind, key), color)
+	if _adds_jobs() and not _job_of(under).is_empty():
+		words = ADD_JOB
+	if _is_on_held(under, cell):
+		words += "\n" + _del_words(Rect2i())
+		if _drag == "" and _can_drag():
+			words += "\n" + DRAG_TO_MOVE
+	note = words
+
+
+# Whether what's picked out is the kind that moves when it's dragged: built things and pieces, not a roof, a string, soil,
+# a planned move or only plans.
+func _can_drag() -> bool:
+	return not (_held.builds.is_empty() and _held.pieces.is_empty()) and (_held.roofs + _held.strings + _held.soil + _held.moves).is_empty()
+
+
+# One thing's name, as the selection card has it.
+func _name_of_one(under: Dictionary) -> String:
+	var state := Session.state
+	var key: Variant = under.key
+	match under.kind:
+		"builds":
+			return _name_of(state.builds[key])
+		"wants":
+			return "Plan: %s" % Things.BUILDS[state.wanted[key].what].name
+		"plans":
+			return "Plan: %s" % Things.PIECES[state.plans[key].what].name
+		"pieces":
+			return Things.PIECES[Carpentry.piece_at(state, key).what].name
+		"strings":
+			return Things.BUILDS[state.strings[key].what].name
+		"roofs":
+			return "Roof"
+		"soil":
+			var soil: Dictionary = state.soil[key]
+			return Things.ITEMS[soil.what].name if Garden.is_planted(soil) else "Tilled soil"
+	return "Move: %s" % state.moves[key].get("of", "")
+
+
+# Dragging out a box: it picks out what's in it when the button comes up.
+func _step_boxing(cell: Vector2i) -> void:
+	_box = Rect2i(cell.min(_box_from), (cell - _box_from).abs() + Vector2i.ONE)
+	_show_box(_box)
+	_put_mark(_box, MARK)
+	note = _del_words(_box)
+	if not _is_pressed:
+		_let_go_of_box()
+
+
+# Letting go of a box picks out what's in it, and in Build puts its plans on my jobs.
+func _let_go_of_box() -> void:
+	var box := _box
+	var had := _box_from != null
+	_box_from = null
+	_box = Rect2i()
+	_drag = ""
+	if not had or box == Rect2i():
+		return
+	var held := Selection.of_box(Session.state, box)
+	_hold(held if Selection.count(held) > 0 else {})
+	if _adds_jobs():
+		worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, box), _folks.spot)
+
+
+# Pressed on what's picked out and dragged: one build follows the pointer as its ghost, and anything else goes whole tiles.
+# A roof, a string, soil or a planned move picked out on its own doesn't move.
+func _start_shift() -> void:
+	var state := Session.state
+	if _held.is_empty():
+		_drag = WAITING
+		return
+	_drag = SHIFTING
+	_shift = {}
+	_shift_tried = {}
+	_shift_cells.clear()
+	var box: Rect2i = _held.box
+	if box == Rect2i() and not (_held.roofs + _held.strings + _held.moves).is_empty():
+		_shift_why = SELECT_WHAT_ITS_ON
+		return
+	if box == Rect2i() and not _held.soil.is_empty():
+		_shift_why = SOIL_STAYS
+		return
+	var move := Shifting.for_box(state, box) if box != Rect2i() else {"ids": _held.builds.duplicate(), "ats": _held.pieces.duplicate(), "plans": _held.plans, "wants": _held.wants}
+	var has_plans: bool = not move.plans.is_empty() or not move.wants.is_empty()
+	if move.ids.is_empty() and move.ats.is_empty() and has_plans:
+		_shift_why = Shifting.FINISH_FIRST
+	else:
+		_shift_why = _why_not_plan_move(move)
+	_shift = {"ids": move.ids, "ats": move.ats}
+	_shift_work = Shifting.work(state, move)
+	if move.ids.size() == 1 and move.ats.is_empty() and not has_plans:
+		start_moving(move.ids[0], _press_ground)
+		_took_hold_at = _press_at
+		_is_pressed = true
+		_is_dragging = true
+		_moves_held = true
+		return
+	var cells := {}
+	for id: int in move.ids:
+		if not Tops.rides(state.builds[id]):
+			for one in Plot.cells_of(state.builds[id]):
+				cells[one] = true
+	for at: Vector2i in move.ats:
+		if Edges.is_cell(at):
+			cells[Edges.cell_of(at)] = true
+	if cells.is_empty():
+		for one in Plot.cells(_held_rect()):
+			cells[one] = true
+	_shift_cells.assign(cells.keys())
+
+
+# What's picked out following the pointer whole tiles, pale where it can go and red where it can't, with why in the note.
+# Letting go on the tile it started from does nothing; anywhere else asks the host to plan the move.
+func _step_shifting(cell: Vector2i) -> void:
+	if _held.is_empty():
+		_drag = WAITING
+		_shift_cells.clear()
+		return
+	var off := cell - Vector2i(_press_ground.floor())
+	_show_held()
+	var why := _shift_why
+	var zone := ""
+	if why == "" and off != Vector2i.ZERO:
+		if not _shift_tried.has(off):
+			_shift_tried[off] = _why_not_shift(off)
+		why = _shift_tried[off][0]
+		zone = _shift_tried[off][1]
+	var marks := []
+	var paint := _tank_paint if why == "" else _off_paint
+	for one in _shift_cells:
+		marks.append([Rect2i(one + off, Vector2i.ONE), paint])
+	_show_tile_marks(marks)
+	note = "\n".join([why, zone, SWINGS % _shift_work if why == "" else ""].filter(func(words): return words != ""))
+	if _is_pressed:
+		return
+	_drag = ""
+	if off == Vector2i.ZERO:
+		return
+	if why != "":
+		_say(why)
+		return
+	var box: Rect2i = _held.box
+	_ask_to_plan(Shifts.box_request(Session.state, box, off) if box != Rect2i() else {"ids": _shift.ids, "ats": _shift.ats, "off": off})
+
+
+# Asks the host to plan a move of what's picked out. It lets go once the host says yes.
+func _ask_to_plan(move: Dictionary) -> void:
+	_planning = _held_serial
+	Session.ask("plan_move", move)
+
+
+# The move's planned. If what was picked out for it still is, it lets go.
+func _planned_it() -> void:
+	if _planning == _held_serial and _planning >= 0:
+		clear_selection()
+	_planning = -1
+
+
+# Why this can't be planned at all, before where it's going, as the host will see it: "" or why not.
+func _why_not_plan_move(move: Dictionary) -> String:
+	var state := Session.state
+	var why := Shifting.why_not_plan(state, Session.me, move, Shifting.moving(state))
+	if why == "" and state.get("moves", {}).values().filter(func(one): return one.by == Session.me).size() >= Shifting.MOST_EACH:
+		return Shifting.TOO_MANY
+	return why
+
+
+# [why it can't go off this far, or "", and the zone note], as the host will see it.
+func _why_not_shift(off: Vector2i) -> Array:
+	var state := Session.state
+	var move := _shift.merged({"off": off})
+	# Anyone standing where it lands only holds it up once the work's done, so they don't stop it being planned.
+	return [Shifting.why_not_land(state, Session.me, move, []), Shifting.zone_note(state, move)]
+
+
+# Del, or the card's button, on what's picked out: in Plan my plans go and the rest is marked to come down; in Build my
+# plans go, friends' are cleared by walking over, and my own, nobody's and marked things come down. Strings and roofs come
+# off and planned moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
+func delete_selection() -> void:
+	var held := selection()
+	if held.is_empty() or _drag == SHIFTING or _moves_held:
+		return
+	var out := Selection.to_clear(Session.state, Session.me, held, _adds_jobs())
+	var many := Selection.takes_down(out)
+	if _adds_jobs() and many > Selection.ASKS_OVER:
+		asks_to_take_down.emit(many)
+		return
+	_take_down(held, out)
+
+
+# Does the take-down that was asked about, on what's picked out now.
+func confirm_take_down() -> void:
+	var held := selection()
+	if not held.is_empty():
+		_take_down(held, Selection.to_clear(Session.state, Session.me, held, _adds_jobs()))
+
+
+func _take_down(held: Dictionary, out: Dictionary) -> void:
+	var state := Session.state
+	var marking: int = out.marks.ids.size() + out.marks.ats.size() + out.unmarks.ids.size() + out.unmarks.ats.size()
+	# Nothing it can do, a friend's things in Build say: it stays picked out, and the note says why.
+	if out.asks.is_empty() and out.jobs.is_empty() and marking == 0:
+		var why: String = Selection.card(state, Session.me, held, _adds_jobs(), _folks.spot).greyed
+		if why != "":
+			_say(why)
+		return
+	for ask in out.asks:
+		Session.ask(ask[0], ask[1])
 	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
 	var room := Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)
 	if room.ids.size() + room.ats.size() < out.marks.ids.size() + out.marks.ats.size():
@@ -929,10 +1434,10 @@ func delete_selection() -> void:
 		Session.ask("mark", some)
 	for some in Selection.chunks(out.unmarks):
 		Session.ask("unmark", some)
-	if _adds_jobs():
+	if _adds_jobs() and held.box != Rect2i():
 		# What letting go put on my jobs comes off, as it's coming down instead.
 		var building := {}
-		for job in Selection.to_build(state, _box):
+		for job in Selection.to_build(state, held.box):
 			building[Jobs.key_of(job)] = true
 		for i in range(worker.jobs.list.size() - 1, -1, -1):
 			if building.has(Jobs.key_of(worker.jobs.list[i])):
@@ -940,17 +1445,6 @@ func delete_selection() -> void:
 	if not out.jobs.is_empty():
 		worker.jobs.add_batch(state, out.jobs, _folks.spot)
 	clear_selection()
-	_box_count = [Rect2i(), ""]
-
-
-func _step_adding() -> void:
-	var job := _existing_job()
-	if job.is_empty():
-		_tell_of_piece()
-		return
-	note = ADD_JOB
-	if _was_pressed:
-		worker.add(job.kind, job.place, _folks.spot)
 
 
 # A plan, a planned build or something half built under the pointer, as a job, or {}.
@@ -968,22 +1462,6 @@ func _existing_job() -> Dictionary:
 		_mark_piece(at, MARK)
 		return {"kind": Jobs.PIECE, "place": {"at": at}}
 	return {}
-
-
-func _step_move_tool() -> void:
-	var id := _movable_at_pointer()
-	if id == 0:
-		return
-	var why := _why_not_take_hold(id)
-	_put_mark_on(Session.state.builds[id], MARK if why == "" else MARK_OFF)
-	note = "Click to move it" if why == "" else why
-	if not _was_pressed:
-		return
-	if why == "":
-		start_moving(id)
-		_is_dragging = false
-	else:
-		_say(why)
 
 
 func _step_roof_tool() -> void:
@@ -1026,7 +1504,7 @@ func _pen() -> String:
 # In build mode the note always says which side I'm on, and while drawing or clearing, how to make a line or an area.
 func _say_which_side() -> void:
 	var lines := ["%s: %s" % ["Build" if is_build_side else "Plan", note] if note != "" else "Build" if is_build_side else "Plan"]
-	if mode in [DRAWING, TAKING_DOWN] and drafting.wants() == Drafting.PAINT and not drafting.is_dragging():
+	if mode == DRAWING and drafting.wants() == Drafting.PAINT and not drafting.is_dragging():
 		lines.append("Shift: line, Ctrl+Shift: area")
 	note = "\n".join(lines)
 
@@ -1721,33 +2199,6 @@ func _show_edge_of(thins: Dictionary) -> void:
 		_edge.material_override.set_shader_parameter(field, thins[field])
 
 
-# Who drew what's under the pointer, and who built it.
-func _tell_of_piece() -> void:
-	var at: Variant = piece_at_pointer(false, false, false, true)
-	var wish := wish_at_pointer()
-	if wish != 0:
-		var want: Dictionary = Session.state.wanted[wish]
-		note = _plan_note(Things.BUILDS[want.what], want.by)
-		return
-	if at == null:
-		return
-	if Session.state.plans.has(at):
-		var plan: Dictionary = Session.state.plans[at]
-		note = _plan_note(Things.PIECES[plan.what], plan.by)
-		return
-	# Looked up again only when there's more or less of it, because it goes through the whole building.
-	var now := [at, Session.state.floors.size(), Session.state.walls.size()]
-	if now != _told_of:
-		_told_of = now
-		var makers := Carpentry.makers(Session.state, at)
-		_told = "Drawn by %s\nBuilt by %s" % [Things.names(makers.drew), Things.names(makers.built)]
-	note = _told
-
-
-static func _plan_note(kind: Dictionary, by: String) -> String:
-	return "%s, drawn by %s\nTakes %s" % [kind.name, by, ", ".join(kind.cost.keys().map(func(item): return Things.some(item, kind.cost[item])))]
-
-
 # Round all of a build, however it's turned.
 func _put_mark_on(build: Dictionary, color: Color) -> void:
 	_put_mark(Plot.area(build), color)
@@ -2137,56 +2588,12 @@ func _stop_setting_down() -> void:
 
 # Moving.
 
-# What the hammer would pick up from here, or 0.
-func _movable_at_pointer() -> int:
-	var id := _build_at_pointer(func(_build): return true)
-	if id == 0 or Session.state.builds[id].left > 0 or _wall_in_front(Plot.area(Session.state.builds[id]), true, Session.state.builds[id]) != null:
-		return 0
-	return id
-
-
-# In Build, my character carries what's out of reach, so only what's in the way of moving it counts.
-func _why_not_take_hold(id: int) -> String:
-	var why := _why_not_hold(id)
-	if why == CLOSER:
-		why = "" if _adds_jobs() else TOO_FAR_IN_BUILD
-	if why == "" and Homestead.carried_by(Session.state, id) not in ["", Session.me]:
-		why = Homestead.CARRIED
-	return why
-
-
-# A right click in build mode: takes hold of what's under the pointer to move it. Whether there was something.
-func take_hold_at_pointer() -> bool:
-	var id := _movable_at_pointer()
-	if id == 0:
-		return false
-	if not is_build_side:
-		_say(SWITCH_TO_MOVE)
-		return true
-	var why := _why_not_take_hold(id)
-	if why != "":
-		_say(why)
-		return true
-	start_moving(id)
-	return true
-
-
-func _why_not_hold(id: int) -> String:
-	if Plot.far_from(_folks.spot, Plot.area(Session.state.builds[id])) > Homestead.BUILD_REACH:
-		return CLOSER
-	if bays_in_use.call().has(id):
-		return Parking.PARKED_THERE
-	var lift := Parking.why_not_lift(Session.state, id)
-	if lift != "":
-		return lift
-	return Homestead.why_not_touch_seat(Session.state, id)
-
-
 static func _name_of(build: Dictionary) -> String:
 	return Things.some(build.slots[0].item, build.slots[0].count) if Things.is_pile(build.what) else Things.BUILDS[build.what].name
 
 
-# It goes down with another click, or where the button comes up if it was dragged.
+# Planning where one build goes, by its ghost: dragged from what's picked out, letting go plans its move there, or does
+# nothing back where it is. Taken hold of otherwise, a click plans it.
 func _step_moving() -> void:
 	if not Session.state.builds.has(moving):
 		stop()
@@ -2208,24 +2615,33 @@ func _step_moving() -> void:
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)
 	_ghost_paint.set_shader_parameter("amount", CAN if _why == "" else CANT)
 	_put_mark_on(_to, MARK if _why == "" else MARK_OFF)
+	note = "\n".join([_why, Shifting.zone_note(Session.state, _planned_move()), SWINGS % _shift_work if _why == "" else ""].filter(func(words): return words != ""))
 	_show_sides(build.merged(_to, true))
 	var has_dropped := false
-	if _is_dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+	if _is_dragging and not _is_pressed:
 		_is_dragging = false
-		# Walking moves it too, so a slow click isn't a drag.
-		has_dropped = not Homestead.same_place(_to, build) and _pointer.distance_to(_took_hold_at) > DRAGS_FROM
+		if Homestead.same_place(_to, build) or _pointer.distance_to(_took_hold_at) <= DRAGS_FROM:
+			stop()
+			return
+		has_dropped = true
 	if not _was_pressed and not has_dropped:
 		return
-	if _why == "" and _carries() and [build, _to].any(func(one): return Plot.far_from(_folks.spot, Plot.area(one)) > Homestead.BUILD_REACH):
-		# Out of reach: my character carries it there.
-		var to := Jobs.place_of(_to.merged({"what": build.what}, true))
-		worker.add(Jobs.MOVE, Jobs.place_of(build).merged({"to": to}), _folks.spot)
+	if _why == "":
+		_ask_to_plan(_planned_move())
 		stop()
-	elif _why == "":
-		Session.ask("move", {"id": moving}.merged(_to))
+		return
+	_say(_why)
+	if has_dropped:
 		stop()
-	else:
-		_say(_why)
+
+
+# The move of the build I've taken hold of to where its ghost is, as plan_move takes it.
+func _planned_move() -> Dictionary:
+	var to := {}
+	for field in ["cell", "turn", "at", "angle", "on", "ledge"]:
+		if _to.has(field):
+			to[field] = _to[field]
+	return {"ids": [moving], "ats": [], "to": to}
 
 
 # While placing driveway or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
@@ -2244,16 +2660,13 @@ func car_park_preview() -> Dictionary:
 	return {}
 
 
+# Why the build I've taken hold of can't be planned to go where its ghost is, or "", as the host will say. Planned from
+# anywhere, as plans are.
 func why_not_put() -> String:
-	# From where it is now as well, or it could be carried off anywhere. In Build, my character carries it instead.
-	if not _carries():
-		for rect in [Plot.area(Session.state.builds[moving]), Plot.area(_to)]:
-			if Plot.far_from(_folks.spot, rect) > Homestead.BUILD_REACH:
-				return TOO_FAR_IN_BUILD if in_build else Homestead.TOO_FAR
-	var why := Homestead.why_not_move(Session.state, moving, _to, _folks.spots())
-	if why == Homestead.SOMEONE_THERE and Homestead.why_not_move(Session.state, moving, _to, [_folks.spot]) == why:
-		return IM_THERE
-	return why
+	var move := _planned_move()
+	var why := _why_not_plan_move(move)
+	# Anyone standing where it lands only holds it up once the work's done.
+	return why if why != "" else Shifting.why_not_land(Session.state, Session.me, move, [])
 
 
 # Drawing.
@@ -2268,71 +2681,7 @@ func _step_drawing() -> void:
 	note = drafting.note
 
 
-# Taking down.
-
-func _step_taking_down() -> void:
-	if drafting.is_dragging() or drafting.wants() != Drafting.PAINT:
-		if _was_pressed and not drafting.is_dragging():
-			_takes = _takes_under_pointer()
-		drafting.takes_down = _take_down_area if _adds_jobs() else Callable()
-		drafting.clear(_ground(_pointer), _was_pressed, _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
-		note = drafting.note
-		_put_mark(drafting.clears, MARK)
-		return
-	var wish := wish_at_pointer()
-	if wish != 0:
-		var want: Dictionary = Session.state.wanted[wish]
-		if want.by == Session.me or not in_build:
-			_put_mark_on(want, MARK)
-			note = CLEAR_PLAN
-			if _was_pressed:
-				Session.ask("unwant", {"id": wish})
-		elif _adds_jobs():
-			_put_mark_on(want, MARK)
-			note = CLEAR_PLAN
-			if _was_pressed:
-				worker.add(Jobs.UNPLAN, {"rect": Rect2i(Edges.of_cell(Plot.area(want).position), Vector2i.ONE), "who": want.by}, _folks.spot)
-		else:
-			_put_mark_on(want, MARK)
-			_toggle_mark(wish)
-		return
-	var string := string_at_pointer()
-	if string != 0:
-		var one: Dictionary = Session.state.strings[string]
-		var ends := Strings.ends_of(Session.state, one)
-		var is_near := Strings.far_from(Session.state, one, _folks.spot) <= Homestead.BUILD_REACH
-		_show_string_ghost(ends[0], ends[1], MARK if is_near else MARK_OFF)
-		if _was_pressed:
-			Session.ask("unhang", {"id": string})
-		return
-	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
-	if roof != null and Session.state.roofs.has(roof):
-		_take_roof(roof)
-		return
-	var found := _build_at_pointer(func(_build): return true)
-	if found == 0 or _wall_in_front(Plot.area(Session.state.builds[found]), false, Session.state.builds[found]) != null:
-		_take_piece()
-		return
-	var build: Dictionary = Session.state.builds[found]
-	var is_near := Plot.far_from(_folks.spot, Plot.area(build)) <= Homestead.BUILD_REACH or _adds_jobs()
-	var is_parked: bool = bays_in_use.call().has(found)
-	if in_build and not is_build_side:
-		_put_mark_on(build, MARK)
-		_toggle_mark(found)
-		return
-	var lift := Parking.why_not_lift(Session.state, found)
-	_put_mark_on(build, MARK if is_near and not is_parked and lift == "" else MARK_OFF)
-	if is_parked:
-		note = Parking.PARKED_THERE
-	elif lift != "":
-		note = lift
-	elif _adds_jobs():
-		note = _name_of(build)
-		if _was_pressed:
-			worker.add(Jobs.TAKE_DOWN, Jobs.place_of(build), _folks.spot)
-	elif _was_pressed:
-		Session.ask("take_down", {"id": found})
-
+# Strings of lights.
 
 # The posts and walls within reach that a string could hang from, or within within.
 func hooks_in_reach(within := Homestead.BUILD_REACH) -> Array:
@@ -2523,138 +2872,8 @@ func _show_string_ghost(a: Vector3, b: Vector3, color: Color) -> void:
 	_string_ghost.mesh = blocks.mesh(null)
 
 
-# The whole of it comes off at once, and everything in it comes back.
-func _take_roof(at: Vector2i) -> void:
-	var cells := Roofs.under(Session.state, at)
-	var rect := Rect2i(at, Vector2i.ONE)
-	for cell in cells:
-		rect = rect.merge(Rect2i(cell, Vector2i.ONE))
-	var is_near := cells.keys().any(func(cell): return Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH)
-	_put_mark(rect, MARK if is_near else MARK_OFF)
-	note = "Take the roof off" if is_near else CLOSER
-	if _was_pressed:
-		Session.ask("unroof", {"at": at})
-
-
-func _take_piece() -> void:
-	var at: Variant = piece_at_pointer(false, false, false, true)
-	if at == null:
-		_clear_soil()
-		return
-	var is_plan: bool = Session.state.plans.has(at)
-	if in_build and (not is_plan or Session.state.plans[at].by != Session.me):
-		_take_piece_in_build(at, is_plan)
-		return
-	var is_near: bool = is_plan or Pieces.far_from(_folks.spot, at) <= Homestead.BUILD_REACH
-	_mark_piece(at, MARK if is_near else MARK_OFF)
-	note = (CLEAR_PLAN if is_plan else Things.PIECES[Carpentry.piece_at(Session.state, at).what].name) if is_near else CLOSER
-	if _was_pressed and is_plan:
-		Session.ask("unplan", {"from": at, "to": at, "mine_only": in_build})
-	elif _was_pressed:
-		Session.ask("take_piece", {"at": at})
-
-
-# In build mode, a friend's plan or anything built: in Build it's a job, and in Plan it waits for Build.
-func _take_piece_in_build(at: Vector2i, is_plan: bool) -> void:
-	if not _adds_jobs():
-		_mark_piece(at, MARK)
-		_toggle_mark(at)
-		return
-	_mark_piece(at, MARK)
-	if is_plan:
-		note = CLEAR_PLAN
-		if _was_pressed:
-			worker.add(Jobs.UNPLAN, {"rect": Rect2i(at, Vector2i.ONE), "who": Session.state.plans[at].by}, _folks.spot)
-		return
-	var what: String = Carpentry.piece_at(Session.state, at).what
-	note = Things.PIECES[what].name
-	if _was_pressed:
-		worker.add(Jobs.TAKE_PIECE, {"at": at, "what": what}, _folks.spot)
-
-
-# In Plan, Take down puts a take-down mark on it, for everyone to see, or clears the one there. key is an id or where a piece is.
-func _toggle_mark(key: Variant) -> void:
-	var state := Session.state
-	var is_marked: bool = state.get("marks", {}).has(key)
-	note = UNMARK_IT if is_marked else MARK_IT
-	if is_marked and state.marks[key].by != Session.me:
-		var thing: Dictionary = state.builds.get(key, state.wanted.get(key, {})) if key is int else {}
-		var far: float = Pieces.far_from(_folks.spot, key) if key is Vector2i else Plot.far_from(_folks.spot, Plot.area(thing))
-		if far > Homestead.BUILD_REACH:
-			note = "%s's mark. %s" % [state.marks[key].by, TOO_FAR_IN_BUILD]
-			return
-	if _was_pressed:
-		Session.ask("unmark" if is_marked else "mark", {"ids": [key] if key is int else [], "ats": [key] if key is Vector2i else []})
-
-
-# What a take-down drag starting here takes: "plans", "soil" or "built".
-func _takes_under_pointer() -> String:
-	if wish_at_pointer() != 0 or piece_at_pointer(true) != null:
-		return "plans"
-	if Session.state.soil.has(Vector2i(_ground(_pointer).floor())):
-		return "soil"
-	return "built"
-
-
-# In Build, a take-down drag let go over these tiles. My own plans clear at once. Anything else of the kind the drag started
-# on becomes jobs, all in one batch: a friend's plans are one job for each friend. Built things only if they're mine, so one
-# drag can't pull down part of someone's building, unless it's marked to come down.
-func _take_down_area(clears: Rect2i) -> void:
-	var state := Session.state
-	var me := Session.me
-	var low := clears.position * 2
-	var high := clears.end * 2
-	var batch := []
-	match _takes:
-		"plans":
-			Session.ask("unplan", {"from": low, "to": high, "mine_only": true, "my_wants": true})
-			var friends := {}
-			for at in state.plans:
-				if at == at.clamp(low, high) and state.plans[at].by != me:
-					friends[state.plans[at].by] = true
-			for id in Carpentry.wanted_in(state, low, high):
-				if state.wanted[id].by != me:
-					friends[state.wanted[id].by] = true
-			for who in friends:
-				batch.append({"kind": Jobs.UNPLAN, "place": {"rect": Rect2i(low, high - low + Vector2i.ONE), "who": who}})
-		"soil":
-			for cell in Plot.cells(clears):
-				if state.soil.has(cell):
-					batch.append({"kind": Jobs.CLEAR_SOIL, "place": {"cell": cell, "what": state.soil[cell].what}})
-		"built":
-			for id in state.builds:
-				var build: Dictionary = state.builds[id]
-				if (build.get("by", "") == me or state.get("marks", {}).has(id)) and Plot.area(build).intersects(clears):
-					batch.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(build)})
-			for at in Plot.cells(Rect2i(low, high - low + Vector2i.ONE)):
-				var piece := Carpentry.piece_at(state, at)
-				if not piece.is_empty() and (piece.get("built", "") == me or state.get("marks", {}).has(at)):
-					batch.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
-	if not batch.is_empty():
-		worker.jobs.add_batch(state, batch, _folks.spot)
-
-
 func _expect_pieces(new: Array, held: Array) -> void:
 	worker.expect(Jobs.PIECE, new.map(func(at): return {"at": at}), _folks.spot, held)
-
-
-# Back to grass, or back to bare soil if something's growing in it.
-func _clear_soil() -> void:
-	var cell := Vector2i(_ground(_pointer).floor())
-	if not Session.state.soil.has(cell) or not _houses.can_point_at(cell):
-		return
-	var soil: Dictionary = Session.state.soil[cell]
-	if in_build:
-		_put_mark(Rect2i(cell, Vector2i.ONE), MARK if _adds_jobs() else MARK_OFF)
-		note = "Let the grass grow back" if _adds_jobs() else SWITCH_TO_TAKE
-		if _was_pressed and _adds_jobs():
-			worker.add(Jobs.CLEAR_SOIL, {"cell": cell, "what": soil.what}, _folks.spot)
-		return
-	var is_near := Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH
-	_put_mark(Rect2i(cell, Vector2i.ONE), MARK if is_near else MARK_OFF)
-	note = CLOSER if not is_near else "Dig up the %s" % Things.ITEMS[soil.what].name.to_lower() if Garden.is_planted(soil) else "Let the grass grow back"
-	if _was_pressed:
-		Session.ask("clear_soil", {"cell": cell, "what": soil.what})
 
 
 func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.builds) -> int:
@@ -2769,8 +2988,10 @@ func _say(text: String) -> void:
 		said.emit(text)
 
 
-# Why something I asked for wasn't done.
-func hear_answer(why: String) -> void:
+# Why something I asked for wasn't done. A move I asked for that's planned lets go of what was picked out for it.
+func hear_answer(why: String, action := "") -> void:
+	if action == "plan_move" and why == "":
+		_planned_it()
 	if why != "":
 		_just_hit.clear()
 	if why == Farming.DEAD:

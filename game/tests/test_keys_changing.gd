@@ -251,7 +251,7 @@ func test_giving_a_spare_a_key_that_is_anothers_main(t):
 func test_build_swap_is_copied_once(t):
 	var view := "user://test_keys_changing_view.cfg"
 	var vf := ConfigFile.new()
-	vf.set_value("view", "build_swap", true)
+	vf.set_value("view", "camera_keys", "wasd")
 	vf.save(view)
 	_fresh()
 	Keys.load_build_swap_from_view(view)

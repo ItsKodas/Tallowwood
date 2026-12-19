@@ -46,12 +46,15 @@ const ACTIONS := [
 	{"id": "zoom_out", "group": "Camera", "name": "Zoom out", "tip": "Zoom. Ctrl + scroll does it too", "keys": [{"key": KEY_MINUS}, {"key": KEY_KP_SUBTRACT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "zoom_in", "group": "Camera", "name": "Zoom in", "tip": "Zoom. Ctrl + scroll does it too", "keys": [{"key": KEY_EQUAL}, {"key": KEY_KP_ADD}], "heard": [ON_FOOT, BUILD]},
 	{"id": "show_names", "group": "Camera", "name": "Show names", "tip": "Hold to see names", "keys": [{"key": KEY_N}], "heard": [ON_FOOT, BUILD]},
+	{"id": "pan_up", "group": "Build mode", "name": "Pan up", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_UP}], "heard": [BUILD]},
+	{"id": "pan_left", "group": "Build mode", "name": "Pan left", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_LEFT}], "heard": [BUILD]},
+	{"id": "pan_down", "group": "Build mode", "name": "Pan down", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_DOWN}], "heard": [BUILD]},
+	{"id": "pan_right", "group": "Build mode", "name": "Pan right", "tip": "Move the view. Swap with walking, above, swaps these and the walking keys", "keys": [{"key": KEY_RIGHT}], "heard": [BUILD]},
 	{"id": "back_to_me", "group": "Build mode", "name": "Back to me", "tip": "Bring the view back to me", "keys": [{"key": KEY_SPACE}], "heard": [BUILD]},
 	{"id": "plan_build", "group": "Build mode", "name": "Plan / Build", "tip": "Switch between planning and building", "keys": [{"key": KEY_TAB}], "heard": [BUILD]},
-	{"id": "take_down", "group": "Build mode", "name": "Take down", "tip": "Mark things to take down", "keys": [{"key": KEY_X}], "heard": [BUILD]},
 	{"id": "top_down", "group": "Build mode", "name": "Top-down", "tip": "Look straight down", "keys": [{"key": KEY_V}], "heard": [BUILD]},
 	{"id": "next_kind", "group": "Build mode", "name": "Next kind", "tip": "Switch to the next kind of thing to put down", "keys": [{"key": KEY_C}], "heard": [BUILD]},
-	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's picked", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
+	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's selected, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
 # Pairs that may share a key: both are Shift, held for different things.
@@ -63,6 +66,7 @@ const FIXED_SAY := "That key's fixed"
 const VERSION := 1
 
 static var kept_in := "user://keys.cfg"
+# Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes.
 static var build_swap := false
 # Bumped whenever a binding changes, so a screen showing them knows to redraw.
 static var version := 0
@@ -319,18 +323,26 @@ static func save(path := kept_in) -> void:
 	file.save(path)
 
 
-# Build mode used to keep a swap of its own keys in the view file. Reserved: reads it once, if keys.cfg hasn't one.
-# The name of the setting in the view file is a guess, for the build-mode task to confirm.
+# Turns Swap with walking on or off, and keeps it.
+static func set_build_swap(on: bool) -> void:
+	build_swap = on
+	_swap_kept = true
+	version += 1
+	save()
+
+
+# Build mode used to keep its Camera keys choice in the view file. Copied over once, if keys.cfg hasn't one: WASD there
+# (WASD moved the view and the arrows walked) is the swap on.
 static func load_build_swap_from_view(settings_path: String) -> void:
-	if _swap_kept or not FileAccess.file_exists(settings_path):
+	if _swap_kept:
 		return
-	var file := ConfigFile.new()
-	if file.load(settings_path) != OK:
+	var was: Variant = ViewSettings.load_camera_keys(settings_path)
+	if was == null:
 		return
-	var value = file.get_value("view", "build_swap", false)
-	if value is bool:
-		build_swap = value
-		save()
+	build_swap = was
+	_swap_kept = true
+	version += 1
+	save()
 
 
 static func event_for(binding: Dictionary) -> InputEvent:

@@ -64,6 +64,13 @@ func _plan_all(name: String, what: String, places: Array, way := 0) -> String:
 	var new := places.filter(func(at): return is_new(state, what, at, way))
 	if new.is_empty():
 		return ALREADY
+	# Nothing's drawn where a planned move is landing, or on what's moving.
+	var held := Shifts.holds(state)
+	if not held.is_empty():
+		var why: String = Shifts.why_not_draw(state, new[0], held)
+		new = new.filter(func(at): return Shifts.why_not_draw(state, at, held) == "")
+		if new.is_empty():
+			return why
 	var mine: int = state.plans.keys().filter(func(at): return state.plans[at].by == name and not at in new).size()
 	new = new.slice(0, maxi(MOST_PLANNED - mine, 0))
 	if new.is_empty():
@@ -103,6 +110,13 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	var cells := Roofs.building(land.state, at)
 	if cells.is_empty():
 		return Roofs.NOT_CLOSED
+	# Not over floors that are moving, nor joining a roof over them, or neither roof could come off till the move's off.
+	var busy := Shifting.moving(land.state)
+	if not busy.cells.is_empty():
+		var roofs: Dictionary = land.state.roofs
+		var joined := Roofs.spread(at, func(_from, to): return cells.has(to) or roofs.has(to))
+		if joined.keys().any(func(cell): return busy.cells.has(cell)):
+			return Shifting.MOVE_HERE
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var cost := Roofs.cost(land.state, cells, of)
@@ -121,6 +135,9 @@ func unroof(name: String, at: Vector2i) -> String:
 	var cells := Roofs.under(land.state, at)
 	if cells.is_empty():
 		return Homestead.GONE
+	var busy := Shifting.moving(land.state)
+	if cells.keys().any(func(cell): return busy.cells.has(cell)):
+		return Shifting.CALL_OFF_FIRST
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var gives := Roofs.worth(land.state, cells)
@@ -183,6 +200,9 @@ func want(name: String, build: Dictionary) -> String:
 		return why
 	if is_wanted_in(land.state, build):
 		return Homestead.NOT_CLEAR
+	why = Shifts.why_not_put(land.state, build)
+	if why != "":
+		return why
 	if land.state.wanted.values().filter(func(one): return one.by == name).size() >= MOST_WANTED:
 		return TOO_MANY
 	land.change({"do": "wanted", "id": land.state.next_id, "want": build.merged({"by": name})})
@@ -343,6 +363,8 @@ func take_down(name: String, at: Vector2i) -> String:
 	var piece := piece_at(land.state, at)
 	if piece.is_empty():
 		return Homestead.GONE
+	if Shifts.is_moving(land.state, at):
+		return Shifting.CALL_OFF_FIRST
 	if Pieces.far_from(land.spot_of(name), at) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
 	if Edges.is_cell(at):
@@ -511,12 +533,15 @@ func mark(name: String, ids: Array, ats: Array) -> String:
 	return why
 
 
-# My own marks clear from anywhere, and a friend's only from close by.
+# My own marks clear from anywhere, and a friend's only from close by. Not on anything in a planned move, as the move may
+# need them: that's called off first.
 func unmark(name: String, ids: Array, ats: Array) -> String:
 	var state := _home().state
 	var spot := _home().spot_of(name)
+	var busy := Shifting.moving(state)
+	var in_moves: Array = (ids + ats).filter(func(key): return state.marks.has(key) and (busy.ids.has(key) if key is int else busy.ats.has(key)))
 	var keys: Array = (ids + ats).filter(func(key):
-		if not state.marks.has(key):
+		if not state.marks.has(key) or in_moves.has(key):
 			return false
 		if state.marks[key].by == name:
 			return true
@@ -524,9 +549,9 @@ func unmark(name: String, ids: Array, ats: Array) -> String:
 		return far <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 	if not keys.is_empty():
 		_home().change({"do": "marks", "by": name, "keys": keys, "on": false})
-	elif (ids + ats).any(func(key): return state.marks.has(key)):
+	elif (ids + ats).any(func(key): return state.marks.has(key) and not in_moves.has(key)):
 		return Homestead.TOO_FAR
-	return ""
+	return Shifting.CALL_OFF_FIRST if not in_moves.is_empty() else ""
 
 
 # The keys of those that are there to mark: builds and planned builds by id, and pieces and plans by where they are.

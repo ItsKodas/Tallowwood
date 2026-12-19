@@ -21,6 +21,7 @@ const FIXED := [
 	["F11 / Alt+Enter", "full screen", "Full screen and back"],
 	["Left click", "use what's in your hand", "Use what's in your hand. Hold to keep going. Open storage, pick up a pile, or fill the can at a pond or tank"],
 	["Right click", "put it away", "Put what's in your hand in storage, or on the ground"],
+	["Right drag", "look around in build mode", "In build mode, drag with the right button to move the view"],
 	["Wheel", "the hotbar; Ctrl + wheel zooms", "Pick from the hotbar. Hold Ctrl and scroll to zoom"],
 	["Ctrl / Shift + click", "10, 100, or both for 1,000", "Click for 10 at once, Shift for 100, or both for 1,000"],
 	["Shift + drag", "a line; Ctrl + Shift an area", "Drag to draw a line or water a row. Ctrl + Shift for an area"],
@@ -28,12 +29,17 @@ const FIXED := [
 	["Ctrl + Z", "undo", "Take back the string you just hung"],
 	["Enter", "yes", "Say yes to what's asked"],
 ]
+# Build mode's one switch, at the top of its group: the walking keys move the view there, and the Pan keys walk.
+const SWAP := "Swap with walking"
+const SWAP_TIP := "In build mode, the walking keys move the view and the Pan keys walk. On foot nothing changes"
 const HOTBAR := ["hotbar_1", "hotbar_2", "hotbar_3", "hotbar_4", "hotbar_5", "hotbar_6", "hotbar_7", "hotbar_8", "hotbar_9"]
 
 # Reset all, for the Settings panel to put beside Back.
 var reset_all: ChunkyButton
 # The Fixed group's title, the last thing to scroll to.
 var fixed_title: PixelLabel
+# Swap with walking's On / Off.
+var swap: ChunkyButton
 
 var _help: Callable
 # What I last put in the strip.
@@ -92,6 +98,7 @@ func _measure() -> void:
 		wide = maxf(wide, Brush.words_size(action["name"]).x)
 	for line: Array in FIXED:
 		wide = maxf(wide, Brush.words_size(line[0], -1.0, Brush.WORDS - 1).x)
+	wide = maxf(wide, Brush.words_size(SWAP).x)
 	for name in _names:
 		name.at_least = ceilf(wide)
 	var room := ceilf(Brush.words_size("Backspace").x + Brush.KEY_PAD + ChunkyButton.PAD.x * 2.0)
@@ -292,6 +299,8 @@ func _group(group: String) -> VBoxContainer:
 	reset.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_resets[group] = reset
 	var rows: Array = [Chunky.row([title, reset], 10)]
+	if group == "Build mode":
+		rows.append(_swap_row())
 	for action in Keys.ACTIONS:
 		if action["group"] != group or action["id"] in HOTBAR.slice(1):
 			continue
@@ -314,6 +323,34 @@ func _row(id: String, name: String) -> Control:
 	_rows[id] = row
 	_pointed(row, _enter.bind(id))
 	return row
+
+
+# Swap with walking, which moves no key: it only swaps what the walking and Pan keys do in build mode.
+func _swap_row() -> Control:
+	var label := Chunky.label(SWAP)
+	_names.append(label)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swap = ChunkyButton.new(_swap_words(), _press_swap)
+	swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var slot := Chunky.row([swap])
+	_slots.append(slot)
+	var row := Row.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(label)
+	row.add_child(slot)
+	_pointed(row, _enter_fixed.bind(SWAP_TIP))
+	return row
+
+
+func _swap_words() -> Array:
+	return [{"words": "On" if Keys.build_swap else "Off"}]
+
+
+func _press_swap() -> void:
+	cancel()
+	Keys.set_build_swap(not Keys.build_swap)
+	_refresh()
+	_say(SWAP_TIP)
 
 
 # Nine small caps on one row, mains only.
@@ -427,6 +464,8 @@ func _panel() -> SettingsPanel:
 # Every cap as the keys are now: what's on it, whether it clashes, and whether it's waiting.
 func _refresh() -> void:
 	_version = Keys.version
+	if swap != null:
+		swap.parts = _swap_words()
 	var marked := {}
 	for pair: Array in Keys.clashes():
 		for i in 2:
@@ -467,6 +506,9 @@ func _reset_group(group: String) -> void:
 	var ids := Keys.ACTIONS.filter(func(action): return action["group"] == group).map(func(action): return action["id"])
 	var before := Keys.clashes()
 	Keys.reset(ids)
+	# Build mode's Reset turns Swap with walking off too.
+	if group == "Build mode" and Keys.build_swap:
+		Keys.set_build_swap(false)
 	_refresh()
 	_say_clash(before, ids)
 
@@ -482,6 +524,8 @@ func _press_reset_all() -> void:
 	reset_all.parts = [{"words": "Reset all"}]
 	var before := Keys.clashes()
 	Keys.reset_all()
+	if Keys.build_swap:
+		Keys.set_build_swap(false)
 	_refresh()
 	if not _say_clash(before, Keys.ACTIONS.map(func(action): return action["id"])):
 		_say("")

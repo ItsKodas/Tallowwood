@@ -164,17 +164,17 @@ func test_ctrl_z_never_fires_what_is_on_z(t):
 	bind("craft", {"key": KEY_Z})
 	press_ctrl(KEY_Z)
 	var crafting: bool = main.panel is CraftPanel
-	# And in build mode, with Take down on Z.
-	bind("take_down", {"key": KEY_Z})
+	# And in build mode, with Top-down on Z.
+	bind("top_down", {"key": KEY_Z})
 	press(KEY_B)
+	var was: bool = main.build_mode.top_down
 	press_ctrl(KEY_Z)
-	var taking_down: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
+	var turned: bool = main.build_mode.top_down != was
 	Keys.start()
 	t.ok(not crafting, "Ctrl+Z leaves crafting shut")
 	t.eq(main._to_bed, null, "and doesn't go to bed")
 	t.ok(main.build_mode.is_on, "build mode's open")
-	t.ok(not taking_down, "and Ctrl+Z doesn't pick Take down")
-	main.build_mode.pick_tool(BuildMode.PLACE)
+	t.ok(not turned, "and Ctrl+Z doesn't look straight down")
 	press(KEY_B)
 	close_main()
 
@@ -279,41 +279,44 @@ func test_unbound_key_stops_going_to_bed(t):
 	close_main()
 
 
+# A plan of mine in Plan, picked out, for the take-down key to clear.
+func _pick_a_plan() -> void:
+	var cell := Vector2i(main.folks.spot.floor()) + Vector2i(3, 3)
+	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [Edges.of_cell(cell)]})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	main.hands._hold(Selection.of_box(Session.state, Rect2i(cell, Vector2i.ONE)))
+
+
 func test_build_keys_by_action(t):
 	PieceKinds.forget()
 	await open_main()
 	press(KEY_B)
 	await frames()
+	main.build_mode.set_side(false)
 	main.build_mode.pick("timber_wall", true)
 	await frames()
 	press(KEY_C)
 	t.eq(main.hands.what, "stone_wall", "C swaps the kind")
 	press(KEY_X)
-	t.eq(main.build_mode.tool, BuildMode.TAKE_DOWN, "X picks Take down")
-	press(KEY_X)
-	t.eq(main.build_mode.tool, BuildMode.PLACE, "and back")
-	var box := Rect2i(Vector2i(main.folks.spot) + Vector2i(3, 3), Vector2i.ONE)
-	main.hands._box = box
+	t.eq(main.hands.what, "stone_wall", "X does nothing in build mode now")
+	main.hands.stop()
+	_pick_a_plan()
+	var picked: bool = main.hands.has_selection()
 	press(KEY_DELETE)
-	t.eq(main.hands.selection(), Rect2i(), "Delete takes down what's picked")
-	# Moved: the new keys do it, and the old ones don't.
-	bind("take_down", {"key": KEY_K})
+	t.ok(picked, "a plan picked out")
+	t.ok(not main.hands.has_selection() and Session.state.plans.is_empty(), "Delete takes down what's picked")
+	# Moved: the new key does it, and the old one doesn't.
 	bind("delete_picked", {"key": KEY_BACKSPACE})
-	press(KEY_X)
-	var x_does: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
-	press(KEY_K)
-	var k_does: bool = main.build_mode.tool == BuildMode.TAKE_DOWN
-	main.hands._box = box
+	_pick_a_plan()
 	press(KEY_DELETE)
-	var delete_does := main.hands.selection() == Rect2i()
+	var delete_does: bool = Session.state.plans.is_empty()
 	press(KEY_BACKSPACE)
-	var backspace_does := main.hands.selection() == Rect2i()
+	var backspace_does: bool = Session.state.plans.is_empty()
 	Keys.start()
-	t.ok(not x_does, "X doesn't")
-	t.ok(k_does, "K picks Take down")
 	t.ok(not delete_does, "Delete doesn't")
 	t.ok(backspace_does, "Backspace takes it down")
-	main.build_mode.pick_tool(BuildMode.PLACE)
+	main.build_mode.set_side(true)
 	press(KEY_B)
 	PieceKinds.forget()
 	close_main()

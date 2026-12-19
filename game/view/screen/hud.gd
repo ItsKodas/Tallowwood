@@ -165,12 +165,12 @@ func _show_making(state: Dictionary, me: String) -> void:
 	_making.position = Vector2(_clock.get_rect().end.x + GAP, MARGIN)
 
 
-# Ways to draw, while I'm drawing or clearing plans. A door goes in one at a time, and clearing has only one way to drag.
+# Ways to draw, while I'm drawing. A door goes in one at a time.
 func show_shapes(mode: String, what: String, shape: String) -> void:
-	_shapes.visible = mode == Hands.DRAWING and what != "door" or mode == Hands.TAKING_DOWN and not Session.state.plans.is_empty()
+	_shapes.visible = mode == Hands.DRAWING and what != "door"
 	_shapes.get_child(1).visible = mode == Hands.DRAWING
 	for i in 3:
-		_shapes.get_child(i).is_main = shape == [Drafting.PAINT, Drafting.LINE, Drafting.AREA][i] or mode == Hands.TAKING_DOWN and i == 2 and shape == Drafting.LINE
+		_shapes.get_child(i).is_main = shape == [Drafting.PAINT, Drafting.LINE, Drafting.AREA][i]
 
 
 # Moves the clock over, so the build menu doesn't cover it.
