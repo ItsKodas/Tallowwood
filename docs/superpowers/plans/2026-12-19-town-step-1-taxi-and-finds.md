@@ -58,7 +58,7 @@ and 3 are outlined at the end.
 - Tests run from `game/`, always under `timeout`:
   `timeout 900 godot_console --headless --path . -s tests/run.gd -- res://tests/<file>.gd`.
   - After adding a `class_name`, first run `timeout 300 godot_console --headless --path . --import`.
-  - The whole suite is the same command without the file. Run it before each task's commit.
+  - The whole suite: `timeout 3000 godot_console --headless --path . -s tests/run.gd -- res://tests 2700` (it takes longer than the runner's default 900 s). Run it before each task's commit.
 - Game windows go on the side monitor: `--position 4640,90`. Try-out scripts go in the scratchpad, never in git.
 - Commit the `.gd.uid` file Godot makes beside each new script.
 - Reference photos never go in git.
