@@ -56,6 +56,8 @@ const SPLASH_HIGH := 1.5
 # The fryer's oil, by its cue (see Frying.cue): how loud and how high. Busy while it's raw; thick and low when chips want a
 # shake; quiet and slow once it's cooked; and spitting as it smokes.
 const FRY_CUES := {"busy": Vector2(1.0, 1.0), "thick": Vector2(0.45, 0.8), "calm": Vector2(0.35, 1.15), "smoking": Vector2(0.55, 0.9)}
+# How many fryers' oil can be heard at once, nearest first. Smoke alarms are never cut.
+const MOST_FRYERS := 3
 # A fryer's news, and what it sounds like.
 const FRYER_NEWS := {"put_in": "put_leafy", "lower": "plunge", "shake": "basket", "lift": "lifted"}
 # The smoke alarm is full anywhere in its zone, and fades to nothing this many tiles past the zone's edge. One outside every
@@ -99,6 +101,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 func clear() -> void:
 	for list in [_steps, _until_stroke, _strokes, _doing, _asleep, _tooted, _splash]:
 		list.clear()
+	_cooked = 0.0
 
 
 # Whether a sale's heard: only when something was paid.
@@ -307,20 +310,23 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	_hear_fryers()
 
 
-# Each fryer's oil by its cue, and one smoke alarm for each zone with food about to burn in it. An alarm is kept by its zone,
-# so it goes on when the fryer it's heard from changes; outside every zone, by its fryer.
+# The nearest MOST_FRYERS fryers' oil by its cue, and one smoke alarm for each zone with food about to burn in it. An alarm
+# is kept by its zone, so it goes on when the fryer it's heard from changes; outside every zone, by its fryer.
 func _hear_fryers() -> void:
 	var state := Session.state
 	_cooked = FryerLook.steady(Ages.cook_now, _cooked)
+	var frying := []
 	for id in _builds.fryers:
 		var build: Variant = state.builds.get(id)
 		if not build is Dictionary or build.left > 0:
 			continue
 		var cue := Frying.cue(build.get("basket", {}), _cooked)
 		if cue != "":
-			var at := Plot.middle_of(build)
-			var how: Vector2 = FRY_CUES[cue]
-			_sounds.keep("fry %d" % id, "fry", _sounds.loudness(at) * how.x, how.y, at)
+			frying.append({"id": id, "cue": cue, "at": Plot.middle_of(build)})
+	frying.sort_custom(func(a, b): return a.at.distance_squared_to(_sounds.ears) < b.at.distance_squared_to(_sounds.ears))
+	for one in frying.slice(0, MOST_FRYERS):
+		var how: Vector2 = FRY_CUES[one.cue]
+		_sounds.keep("fry %d" % one.id, "fry", _sounds.loudness(one.at) * how.x, how.y, one.at)
 	for alarm in Frying.alarms(state, _builds.fryers, _cooked):
 		var key := "alarm zone %d" % alarm.zone if alarm.zone != 0 else "alarm %d" % alarm.id
 		_sounds.keep(key, "smoke_alarm", alarm_loudness(state, alarm, _sounds.ears), 1.0, alarm.at)

@@ -35,8 +35,9 @@ const TIPPED := 0.2
 const PIECES := 3
 const BUNCHED := 0.4
 # The cook clock on a PC can step back a little when the host's catches it up. Back by less than this, the view holds what it
-# had, so no cue goes back and comes again; back by more, it's a new clock.
-const STEPS_BACK := 1.0
+# had, so no cue goes back and comes again; back by more, it's a new clock. A PC creeps up to two clock changes ahead (see
+# Ages.creep) before the host's snaps it back, so a little more than that.
+const STEPS_BACK := 2.0 * Homestead.CLOCK_SECONDS + 0.5
 
 
 static func food_colour(food: String, stage: int) -> Color:

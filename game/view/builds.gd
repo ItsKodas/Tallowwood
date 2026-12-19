@@ -103,6 +103,7 @@ func show_all(builds: Dictionary) -> void:
 	_joined.clear()
 	_paths.clear()
 	fryers.clear()
+	_cooked = 0.0
 	_builds = builds
 	for id in builds:
 		if builds[id].what in BuildLook.JOINED:

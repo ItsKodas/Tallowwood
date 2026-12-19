@@ -240,6 +240,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	var post_id: int = Dishes.spot_for(state, one.post) if one.job == "counter" else one.post
 	var post: Dictionary = state.builds.get(post_id, {})
 	if post.is_empty() or post.left > 0 or not is_post_for(_home().state, one.job, post):
+		# Their counter's gone: the plate they fetched for it goes back, a hot one to its hotbox.
+		if walker.carries != "":
+			_plate_back(walker)
 		walker.doing = "idle"
 		walker.wait = 2.0
 		return

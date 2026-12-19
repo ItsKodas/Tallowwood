@@ -377,6 +377,60 @@ func test_a_small_step_back_changes_no_cue(t):
 	t.eq(FryerLook.steady(10.0, 100.0), 10.0, "a new clock is taken")
 
 
+# The cook clock, held at this: no frame creeps it on (see Ages.creep).
+func _still(at: float) -> void:
+	Ages.cook_now = at
+	Ages._said = at - 2.0 * Homestead.CLOCK_SECONDS
+
+
+# Where they're used, the fry loop and the drawn basket read the held clock: just past the shake, a snap back of 0.03 s
+# leaves both thick, though the clock alone would say busy.
+func test_a_snap_back_keeps_the_thick_cue_where_its_used(t):
+	await _open()
+	var fryer: int = await _fryer({"basket": _down(NOW - Frying.FOODS.cut_chips.shake)})
+	var sounds: Sounds = main._sounds
+	var key := "fry %d" % fryer
+	var build: Dictionary = land.state.builds[fryer]
+	_still(NOW + 0.01)
+	await frames(2)
+	sounds.ears = Plot.middle_of(build)
+	main._land_sounds._hear_fryers()
+	t.eq(Frying.cue(build.basket, Ages.cook_now), "thick", "just past the shake")
+	t.near(sounds._loops[key].player.pitch_scale, LandSounds.FRY_CUES.thick.y, "thick")
+	var thick := FryerLook.basket(build, NOW + 0.01)
+	t.ok(main._builds._drawn[fryer].basket.mesh == thick, "drawn thick")
+	_still(Ages.cook_now - 0.03)
+	t.eq(Frying.cue(build.basket, Ages.cook_now), "busy", "the clock alone says busy")
+	t.ok(thick != FryerLook.basket(build, Ages.cook_now), "and would draw it busy")
+	main._land_sounds._hear_fryers()
+	t.near(sounds._loops[key].player.pitch_scale, 0.8, "still heard thick")
+	await frames(2)
+	t.ok(main._builds._drawn[fryer].basket.mesh == thick, "still drawn thick")
+	_close()
+
+
+# Only the nearest few fryers' oil is heard, as with the road.
+func test_at_most_three_fry_loops(t):
+	await _open()
+	var start := Vector2i(Plot.START.floor())
+	var ids := []
+	for off in [Vector2i(1, 0), Vector2i(0, 2), Vector2i(-3, 0), Vector2i(-4, 2), Vector2i(5, 1)]:
+		ids.append(await _fryer({"basket": _down(NOW - 5.0)}, start + off))
+	t.eq(main._builds.fryers.size(), 5, "")
+	var sounds: Sounds = main._sounds
+	for i in 2:
+		sounds.ears = Plot.START
+		main._land_sounds._hear_fryers()
+		sounds._process(10.0)
+	var heard: Array = sounds.sounding().filter(func(key): return key.begins_with("fry "))
+	heard.sort()
+	var nearest: Array = ids.slice(0, LandSounds.MOST_FRYERS).map(func(id): return "fry %d" % id)
+	nearest.sort()
+	t.eq(LandSounds.MOST_FRYERS, 3, "")
+	t.eq(heard, nearest, "the nearest three")
+	_close()
+
+
 func test_sound_files(t):
 	for name in ["fry", "smoke_alarm", "basket-1", "basket-2", "basket-3", "plunge-1", "plunge-2", "plunge-3"]:
 		t.ok(ResourceLoader.exists("res://sounds/%s.ogg" % name), name)

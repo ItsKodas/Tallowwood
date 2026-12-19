@@ -252,6 +252,79 @@ func test_a_hot_plate_goes_to_the_counters_other_hotbox(t):
 	_reset()
 
 
+# A walker holding a plate that's gone cold has nothing the counter can sell, so the bell rings for one of us.
+func test_a_cold_plate_in_hand_is_not_nearby(t):
+	shop()
+	on_menu([CHIPS])
+	land._spots[SAM] = AWAY
+	_clocks(12.0, 100.0)
+	var box := hotbox_of([])
+	var walker := worker("counter", counter)
+	walker.merge({"carries": CHIPS, "warm": {"cold_at": 90.0, "dries": Ages.now + 8.0}, "from": box, "is_old": false, "dish": CHIPS, "counter": counter}, true)
+	var at: Dictionary = land.state.builds[counter]
+	t.ok(not land.traffic._has_nearby(at, CHIPS), "a cold one doesn't count")
+	walker.warm.cold_at = 160.0
+	t.ok(land.traffic._has_nearby(at, CHIPS), "a hot one does")
+	_reset()
+
+
+# Their counter taken away while they carry a hot plate for it: it goes back to its hotbox, not around with them.
+func test_a_hot_plate_goes_back_when_the_counter_goes(t):
+	shop()
+	on_menu([CHIPS])
+	land._spots[SAM] = AWAY
+	_clocks(12.0, 100.0)
+	var dries := Ages.now + 8.0
+	var box := hotbox_of([chips(1, dries)])
+	var walker := worker("counter", counter)
+	land.set_build(counter, {"ticket": {"id": 1, "dish": CHIPS}})
+	t.ok(until(func(): return walker.carries == CHIPS, 30.0), "fetched it")
+	land.change({"do": "build", "id": counter, "build": null})
+	t.ok(until(func(): return walker.carries == "", 10.0), "put down")
+	t.eq(walker.has("warm"), false, "")
+	var slot: Dictionary = land.state.builds[box].slots.filter(func(one): return one != null)[0]
+	t.eq([slot.item, slot.count, slot.hot], [CHIPS, 1, dries], "back in its hotbox at its dries")
+	t.eq([land.today.get("rotted", 0), everywhere(Ages.ROTTEN)], [0, 0], "nothing rotten")
+	_reset()
+
+
+# At bedtime a hot plate in someone's hands goes back to its hotbox, and dries out there overnight: rotten food, counted once.
+func test_a_hot_plate_at_bedtime_goes_back_and_rots_once(t):
+	shop()
+	land._spots[SAM] = AWAY
+	_clocks(12.0, 100.0)
+	var box := hotbox_of([])
+	var walker := worker("counter", counter)
+	walker.merge({"carries": CHIPS, "warm": {"cold_at": 160.0, "dries": Ages.now + 8.0}, "from": box, "is_old": false, "dish": CHIPS, "counter": counter}, true)
+	land.take_changes()
+	land.end_day()
+	var report: Dictionary = land.take_changes().filter(func(one): return one.do == "morning").back().report
+	t.eq(report.get("rotted", 0), 1, "counted once")
+	t.eq([count(box, CHIPS), count(box, Ages.ROTTEN), everywhere(Ages.ROTTEN)], [0, 1, 1], "rotten food, in its hotbox")
+	land.end_day()
+	t.eq(everywhere(Ages.ROTTEN), 1, "only once")
+	_reset()
+
+
+# Let go on the way back from the hotbox: the hot plate goes back before they leave.
+func test_a_hot_plate_goes_back_when_they_are_let_go(t):
+	shop()
+	on_menu([CHIPS])
+	land._spots[SAM] = AWAY
+	_clocks(12.0, 100.0)
+	var dries := Ages.now + 8.0
+	var box := hotbox_of([chips(1, dries)])
+	var walker := worker("counter", counter)
+	land.set_build(counter, {"ticket": {"id": 1, "dish": CHIPS}})
+	t.ok(until(func(): return walker.carries == CHIPS and not walker.way.is_empty(), 30.0), "on the way back with it")
+	t.eq(land.request(SAM, "let_go", {"name": "Kim"}), "", "")
+	t.ok(until(func(): return walker.carries == "", 10.0), "put down")
+	var slot: Dictionary = land.state.builds[box].slots.filter(func(one): return one != null)[0]
+	t.eq([slot.item, slot.count, slot.hot], [CHIPS, 1, dries], "back in its hotbox at its dries")
+	t.eq([land.today.get("rotted", 0), everywhere(Ages.ROTTEN)], [0, 0], "nothing rotten")
+	_reset()
+
+
 func test_a_save_keeps_the_hot_plate(t):
 	shop()
 	land._spots[SAM] = AWAY

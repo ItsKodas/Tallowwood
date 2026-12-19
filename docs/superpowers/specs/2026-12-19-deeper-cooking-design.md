@@ -301,6 +301,8 @@ the microwave's ding. Three of the moments are "click at the right time", so the
 
 - **Kept-warm dishes** (hot chips, wings, meat pies) are cooked in batches and loaded into the hotbox. They sell from there,
   as cold dishes sell from the fridge, at today's counters.
+- **A hot dish needs a hotbox in the till's zone.** "Every dish" offers one only with a hotbox there (an empty one counts), a
+  counter with none never takes hot orders, and the hotbox isn't shop storage.
 - **Cooked-to-order dishes** (steak and chips, toastie, lasagne) are cooked when ordered. The hotbox won't take them.
 - **Ordering them is the business-management design's.** What this design needs from it: a driver who orders a cooked-to-order
   dish can wait somewhere other than the front of the queue, for about **4 minutes**, and the Orders list can read each dish's

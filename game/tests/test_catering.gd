@@ -142,7 +142,7 @@ func test_delivery_rows(t):
 	leave_session()
 
 
-# Until the fryer can fry, nobody's phone lists them.
+# A hidden business is on nobody's phone, and the host refuses its orders. The test hides them on purpose.
 func test_not_on_the_phone_while_hidden(t):
 	in_session()
 	Pages.HIDDEN = ["butcher", "catering"]
