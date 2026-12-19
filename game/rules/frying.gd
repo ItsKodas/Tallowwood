@@ -1,0 +1,192 @@
+class_name Frying
+extends RefCounted
+
+# The fryer's rules. Nothing here ticks or writes: every stage, cue, alarm and next click is worked out from the stamps
+# the host put on the fryer and a time on the cook clock (Ages.cook_now), so every PC gets the same at the same clock, and
+# a view can fire a cue or an alarm when a threshold is crossed.
+#
+# A fryer build carries, both {} when empty and never null:
+#   basket: {"food", "count", "in_by", "down_at", "down_by", "shaken_by"}
+#       down_at (cook clock), down_by and shaken_by only once they've happened. No down_at means it's up.
+#   hanging: {"item", "count", "cold_at"}: lifted and waiting, a dish, burnt or rotten food.
+#   acts: how many actions it has had. last_by: who did the last.
+
+# In seconds on the cook clock from lowering. A shake of -1 means it never needs one.
+const FOODS := {
+	"cut_chips": {"makes": "hot_chips", "shake": 20.0, "cooked": 45.0, "over": 65.0, "burnt": 85.0},
+	"wings": {"makes": "chicken_wings", "shake": -1.0, "cooked": 75.0, "over": 95.0, "burnt": 115.0},
+}
+const BASKET := 4
+# The smoke alarm beeps from this long before the food burns until this long after.
+const ALARM_BEFORE := 10.0
+const ALARM_AFTER := 5.0
+# Smoke rises from overcooked until this long after it burns.
+const SMOKES_AFTER := 20.0
+# How far a hotbox can be, middle to middle, for a lifted batch to tip into it.
+const HOTBOX_WITHIN := 2.5
+
+const RAW := 0
+const COOKED := 1
+const OVERCOOKED := 2
+const BURNT := 3
+
+const SHAKE_WORDS := "Cooking. Shake it when the oil goes quiet"
+const LIFT_WORDS := "Cooking. Lift it when the bubbling calms"
+const EMPTY_WORDS := "Put cut chips or raw wings in the basket"
+
+
+static func is_down(basket: Dictionary) -> bool:
+	return basket.has("down_at")
+
+
+static func seconds_in(basket: Dictionary, now: float) -> float:
+	return now - float(basket.down_at) if is_down(basket) else 0.0
+
+
+static func _times(basket: Dictionary) -> Dictionary:
+	return FOODS.get(basket.get("food", ""), {})
+
+
+static func stage(basket: Dictionary, now: float) -> int:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket):
+		return RAW
+	var s := seconds_in(basket, now)
+	if s >= times.burnt:
+		return BURNT
+	if s >= times.over:
+		return OVERCOOKED
+	if s >= times.cooked:
+		return COOKED
+	return RAW
+
+
+static func needs_shake(basket: Dictionary) -> bool:
+	return _times(basket).get("shake", -1.0) >= 0.0
+
+
+# Chips that are still raw, past their shake time and not shaken yet.
+static func is_shake_due(basket: Dictionary, now: float) -> bool:
+	return (is_down(basket) and needs_shake(basket) and not basket.has("shaken_by") and stage(basket, now) == RAW
+		and seconds_in(basket, now) >= _times(basket).shake)
+
+
+# "" while up or empty, "busy" while raw, "thick" when a shake is due, "calm" once cooked, and "smoking" from overcooked
+# until SMOKES_AFTER has passed since it burnt.
+static func cue(basket: Dictionary, now: float) -> String:
+	if not is_down(basket) or _times(basket).is_empty():
+		return ""
+	match stage(basket, now):
+		RAW:
+			return "thick" if is_shake_due(basket, now) else "busy"
+		COOKED:
+			return "calm"
+	return "smoking" if smokes(basket, now) else ""
+
+
+static func smokes(basket: Dictionary, now: float) -> bool:
+	var at := stage(basket, now)
+	return at == OVERCOOKED or (at == BURNT and seconds_in(basket, now) < _times(basket).burnt + SMOKES_AFTER)
+
+
+# What a click would put in: the basket's food if it has one; else the hand slot's, if it can be fried; else cut chips if
+# carried; else wings if carried; else "". carries is {item: count} over the hand, bar and bag.
+static func food_to_put(held: String, carries: Dictionary, basket: Dictionary) -> String:
+	var food: String = basket.get("food", "")
+	if food != "":
+		return food
+	if FOODS.has(held):
+		return held
+	for each in ["cut_chips", "wings"]:
+		if carries.get(each, 0) > 0:
+			return each
+	return ""
+
+
+# The one click (plan call 14): "take" with food hanging; in the oil, "shake" or "lift" when due, else "wait"; with the
+# basket up, "put_in" while it isn't full and that food is carried, "lower" when it's full or none is carried, and
+# "nothing" with an empty basket and nothing to put in. Raw food can't be lifted.
+static func next(fryer: Dictionary, held: String, carries: Dictionary, now: float) -> String:
+	var hanging: Dictionary = fryer.get("hanging", {})
+	if hanging.get("count", 0) > 0:
+		return "take"
+	var basket: Dictionary = fryer.get("basket", {})
+	if is_down(basket):
+		if stage(basket, now) != RAW:
+			return "lift"
+		return "shake" if is_shake_due(basket, now) else "wait"
+	var food := food_to_put(held, carries, basket)
+	var has_more: bool = food != "" and (held == food or carries.get(food, 0) > 0)
+	if basket.get("count", 0) <= 0:
+		return "put_in" if has_more else "nothing"
+	return "put_in" if basket.count < BASKET and has_more else "lower"
+
+
+# Shown on hover and said on a click that has nothing to do.
+static func waiting_words(fryer: Dictionary, now: float) -> String:
+	var basket: Dictionary = fryer.get("basket", {})
+	if not is_down(basket):
+		return EMPTY_WORDS
+	if needs_shake(basket) and not basket.has("shaken_by") and stage(basket, now) == RAW:
+		return SHAKE_WORDS
+	return LIFT_WORDS
+
+
+# How well a batch went, 0 to 1, if it were lifted now: 0.3 off for chips that weren't shaken and 0.4 off overcooked, and 0
+# once burnt.
+static func how_well(basket: Dictionary, now: float) -> float:
+	var at := stage(basket, now)
+	if at == BURNT:
+		return 0.0
+	var well := 1.0
+	if needs_shake(basket) and not basket.has("shaken_by"):
+		well -= 0.3
+	if at == OVERCOOKED:
+		well -= 0.4
+	return clampf(well, 0.0, 1.0)
+
+
+static func is_alarming(basket: Dictionary, now: float) -> bool:
+	var times := _times(basket)
+	if times.is_empty() or not is_down(basket):
+		return false
+	var s := seconds_in(basket, now)
+	return s >= times.burnt - ALARM_BEFORE and s < times.burnt + ALARM_AFTER
+
+
+# [{"id", "at": Vector2, "zone"}], from the given fryer ids, so nothing goes through every build each frame. One for each
+# zone with an alarming fryer (its lowest id's), and one for each alarming fryer outside every zone (zone 0).
+static func alarms(state: Dictionary, fryers: Array, now: float) -> Array:
+	var ids := fryers.duplicate()
+	ids.sort()
+	var out := []
+	var zones_heard := {}
+	for id in ids:
+		var build: Variant = state.builds.get(id)
+		if not build is Dictionary or build.get("what", "") != "fryer":
+			continue
+		if not is_alarming(build.get("basket", {}), now):
+			continue
+		var zone := Zones.zone_at(state, Zones.cell_of(state, build))
+		if zone != 0:
+			if zones_heard.has(zone):
+				continue
+			zones_heard[zone] = true
+		out.append({"id": id, "at": Plot.middle_of(build), "zone": zone})
+	return out
+
+
+# Every finished hotbox within HOTBOX_WITHIN of the fryer, middle to middle, nearest first (the lower id first when two are
+# as near). Only asked on a lift, so going through the builds is fine.
+static func hotboxes_for(state: Dictionary, fryer: Dictionary) -> Array:
+	var middle := Plot.middle_of(fryer)
+	var near := []
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.what != "hotbox" or build.get("left", 0) > 0:
+			continue
+		var far := middle.distance_to(Plot.middle_of(build))
+		if far <= HOTBOX_WITHIN:
+			near.append([far, id])
+	near.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	return near.map(func(pair): return pair[1])
