@@ -17,6 +17,8 @@ func test_someone_joins_midway_and_sees_the_same(t):
 	t.eq([jo.me, jo.is_host()], ["Jo", false], "in")
 	run(1.5)
 	for session in [sam, jo]:
+		t.ok(absf(session.state.cook_clock - sam.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "the cook clock is within a change of the host's")
+	for session in [sam, jo]:
 		session.state.hour = 0.0
 		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same land, the same crate and the same people")
@@ -650,6 +652,8 @@ func test_another_character_is_someone_else(t):
 # Everyone's state the same as the host's, as far as what goes on by itself every moment allows.
 func same_as_host(t, host: Node, others: Array, note: String) -> void:
 	for session in [host] + others:
+		t.ok(absf(session.state.cook_clock - host.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "%s: the cook clock is within a change of the host's" % note)
+	for session in [host] + others:
 		session.state.hour = 0.0
 		session.state.cook_clock = 0.0
 		for work in session.state.work.values():
@@ -860,6 +864,8 @@ func test_changes_waiting_at_the_welcome_go_to_everyone_else(t):
 		t.eq(heard[who].count({"do": "came", "name": "Jo"}), 1, "%s hears Jo come" % who.me)
 	t.ok(not jos.has({"do": "came", "name": "Jo"}), "but Jo's own PC already has it")
 	run(1.5)
+	for session in [sam, jo, al]:
+		t.ok(absf(session.state.cook_clock - sam.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "the cook clock is within a change of the host's")
 	for session in [sam, jo, al]:
 		session.state.hour = 0.0
 		session.state.cook_clock = 0.0

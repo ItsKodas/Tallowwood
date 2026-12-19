@@ -336,8 +336,8 @@ func _process(delta: float) -> void:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	_keep_storage_map()
-	# The cook clock goes on by my frames between the host's changes, unless the game is paused or waits at dawn.
-	if not Session.is_paused() and not around.awaits_start():
+	# On a client the cook clock goes on by its own frames between the host's changes, unless the game is paused or waits at dawn.
+	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
 		Ages.creep(delta)
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())

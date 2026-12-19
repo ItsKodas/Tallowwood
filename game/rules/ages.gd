@@ -29,17 +29,20 @@ static var today := 0
 static var now := 0.0
 # Real seconds of play, as the host last said, which fryers and hot plates run on. Never hurried at night.
 static var cook_now := 0.0
+# What set_clock last gave it. A PC creeps no further than this and two clock changes, in case changes stop coming.
+static var _said := 0.0
 
 
 static func set_clock(state: Dictionary) -> void:
 	today = int(state.day)
 	now = Pages.now(state)
-	cook_now = state.get("cook_clock", 0.0)
+	_said = state.get("cook_clock", 0.0)
+	cook_now = _said
 
 
 # Between clock changes each PC keeps the cook clock going by its own frames; the next change snaps it back to the host's.
 static func creep(seconds: float) -> void:
-	cook_now += seconds
+	cook_now = minf(cook_now + seconds, _said + 2.0 * Homestead.CLOCK_SECONDS)
 
 
 # How many hours the item lasts at a place. A place with no row (a freezer, for now) lasts as long as a fridge.

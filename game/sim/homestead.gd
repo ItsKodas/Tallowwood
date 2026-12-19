@@ -2448,6 +2448,8 @@ func tick(seconds: float) -> void:
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	# Real seconds, whatever the night is doing: oil doesn't hurry.
 	state.cook_clock = state.get("cook_clock", 0.0) + seconds
+	# The host reads it straight off the state, so it never runs a counter of its own.
+	Ages.cook_now = state.cook_clock
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS

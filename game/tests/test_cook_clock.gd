@@ -80,11 +80,31 @@ func test_creep(t):
 	for i in 4:
 		Ages.creep(0.25)
 	t.near(Ages.cook_now - from, 1.0, "it creeps between changes")
+	Ages.creep(1.0)
+	t.ok(Ages.cook_now != land.state.cook_clock, "it has wandered off the host's")
 	land.tick(1.0)
 	var copy := land.state.duplicate(true)
 	for one in land.take_changes():
 		Homestead.apply(copy, one)
-	t.near(Ages.cook_now, land.state.cook_clock, "the next change snaps it back")
+	t.near(Ages.cook_now, copy.cook_clock, "the next change snaps it back")
+	t.near(copy.cook_clock, land.state.cook_clock, "to the host's")
+
+
+func test_creep_stops_two_seconds_on(t):
+	start()
+	land.tick(3.0)
+	Ages.set_clock(land.state)
+	var said := Ages.cook_now
+	for i in 10:
+		Ages.creep(1.0)
+	t.near(Ages.cook_now, said + 2.0 * Homestead.CLOCK_SECONDS, "no clock change, no further")
+
+
+func test_the_host_follows_its_state(t):
+	start()
+	Ages.cook_now = -99.0
+	land.tick(1.0)
+	t.near(Ages.cook_now, land.state.cook_clock, "the host's reading is the state's")
 
 
 func test_old_save(t):
