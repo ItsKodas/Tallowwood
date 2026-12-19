@@ -3,6 +3,12 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Tab opens your backpack and your phone side by side, with your clothes stacked beside you (their names show when you
+  point at them). P and the phone button open it too. The phone has a back arrow, a home button and Close along the
+  bottom, and the Back buttons at the top of apps are gone. While the phone is sideways the backpack hides.
+
 ## 0.6.0 (19 December 2026)
 
 - The Esc menu is short now: Keep playing, Settings, Invite friends, and Save and leave. Settings opens in the middle

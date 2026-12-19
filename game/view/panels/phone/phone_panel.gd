@@ -50,8 +50,15 @@ var _wide := Chunky.stack([], 0)
 var _glass: VBoxContainer
 var _screen: ChunkyPanel
 var _slot := Slot.new()
-var _close: ChunkyButton
-# The earpiece, the screen and Close, down the phone, or across it when it's sideways.
+# Back up one screen, Home, and Close along the bottom, or down the right side when it's sideways.
+var back_button: BaseButton = ArrowButton.new(func(): go_back())
+var home_button: BaseButton = HomeButton.new(func(): go_home())
+var close_button: ChunkyButton
+var _bar := BoxContainer.new()
+# Back and Close each get one end of the bar, and equal room, so Home sits in the middle.
+var _back_end := BoxContainer.new()
+var _close_end := BoxContainer.new()
+# The earpiece, the screen and the bar, down the phone, or across it when it's sideways.
 var _body := BoxContainer.new()
 # How far through a turn it is, and 1 once it's done.
 var _turned := 1.0
@@ -70,10 +77,25 @@ func _init(open_on := HOME) -> void:
 	_screen.fill = GLASS
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	_close = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
+	# Its cap names Tab, the key that opens the whole pocket. P closes it too.
+	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
+	back_button.tooltip_text = "Back"
+	home_button.tooltip_text = "Home"
+	_back_end.add_child(back_button)
+	_close_end.add_child(close_button)
+	for end: BoxContainer in [_back_end, _close_end]:
+		end.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		end.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		end.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back_end.alignment = BoxContainer.ALIGNMENT_BEGIN
+	_close_end.alignment = BoxContainer.ALIGNMENT_END
+	for part in [_back_end, home_button, _close_end]:
+		_bar.add_child(part)
+	_bar.add_theme_constant_override("separation", 10)
+	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_body.add_theme_constant_override("separation", 10)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part in [_slot, _screen, _close]:
+	for part in [_slot, _screen, _bar]:
 		_body.add_child(part)
 	super([_body], 12.0)
 	fill = BODY
@@ -90,6 +112,7 @@ func _ready() -> void:
 func show_app(which: String) -> void:
 	app = which if APPS.has(which) else HOME
 	last_app = app
+	back_button.disabled = app == HOME
 	if _shown != null:
 		_shown.get_parent().remove_child(_shown)
 		_shown.queue_free()
@@ -119,6 +142,20 @@ func show_app(which: String) -> void:
 			_turn()
 	_scroll.scroll_vertical = 0
 	refresh()
+
+
+# Up one screen: an app steps up its own pages if it has them, and otherwise it's home. Nothing to do on the home screen.
+func go_back() -> void:
+	if app == HOME:
+		return
+	if _shown.has_method("go_back"):
+		_shown.go_back()
+	else:
+		show_app(HOME)
+
+
+func go_home() -> void:
+	show_app(HOME)
 
 
 func delivery() -> DeliveryApp:
@@ -155,12 +192,12 @@ func _home_screen() -> Control:
 	return Chunky.stack([grid], 0)
 
 
-# A title, with a way back, at the top of every app.
-static func head(title: String, on_back: Callable) -> Control:
+# A title at the top of every app. The way back is on the phone's bar.
+static func head(title: String) -> Control:
 	var words := Chunky.label(title, Chunky.TITLE)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return Chunky.row([ChunkyButton.new([{"words": "Back"}], on_back), words], 10)
+	return words
 
 
 # Lines of words as wide as the screen. They don't stretch with what's beside them, so nothing that's once been wider
@@ -192,6 +229,12 @@ func _room() -> Vector2:
 	return room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 
 
+# How far through its turn it's drawn this frame. Whatever places it each frame does so before my _process moves the turn
+# on, so this is where the turn will be once it has.
+func turned_this_frame() -> float:
+	return _turned if _turned >= 1.0 else minf(_turned + get_process_delta_time() / TURN_SECONDS, 1.0)
+
+
 func _process(delta: float) -> void:
 	if _turned < 1.0:
 		_turned = minf(_turned + delta / TURN_SECONDS, 1.0)
@@ -202,16 +245,23 @@ func _process(delta: float) -> void:
 	refresh()
 
 
-# Upright, or sideways with the earpiece on the left and Close on the right. Only ever laid out one way up: words are
+# Upright, or sideways with the earpiece on the left and the bar down the right. Only ever laid out one way up: words are
 # never drawn turned.
 func _lay_out() -> void:
 	_body.vertical = not is_sideways
 	_scroll.visible = not is_sideways
 	_wide.visible = is_sideways
 	_slot.custom_minimum_size = Vector2(Slot.SIZE.y, Slot.SIZE.x) if is_sideways else Slot.SIZE
-	for part: Control in [_slot, _close]:
+	_bar.vertical = is_sideways
+	for end: BoxContainer in [_back_end, _close_end]:
+		end.vertical = is_sideways
+	for part: Control in [back_button, close_button, home_button]:
+		part.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for part: Control in [_slot, _bar]:
 		part.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_SHRINK_CENTER
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER if is_sideways else Control.SIZE_FILL
+	_bar.size_flags_horizontal = Control.SIZE_FILL if is_sideways else Control.SIZE_EXPAND_FILL
 	_screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL if is_sideways else Control.SIZE_FILL
 	if not is_sideways:
 		custom_minimum_size = Vector2.ZERO
@@ -230,7 +280,7 @@ func _turn() -> void:
 
 func _show_turn() -> void:
 	var is_turning := _turned < 1.0
-	for part: Control in [_glass, _close]:
+	for part: Control in [_glass, _bar]:
 		part.modulate.a = 0.0 if is_turning else 1.0
 	pivot_offset = size / 2.0
 	if not is_turning:
@@ -259,6 +309,17 @@ func refresh() -> void:
 		_money.text = money
 	if _shown != null and _shown.has_method("refresh"):
 		_shown.refresh()
+	_even_ends()
+
+
+# Upright, Back's end and Close's end are as wide as the wider, so Home is in the middle.
+func _even_ends() -> void:
+	var wide := 0.0
+	if not is_sideways:
+		wide = maxf(back_button.get_combined_minimum_size().x, close_button.get_combined_minimum_size().x)
+	for end: BoxContainer in [_back_end, _close_end]:
+		if not is_equal_approx(end.custom_minimum_size.x, wide):
+			end.custom_minimum_size.x = wide
 
 
 # The earpiece, at the top, or down the left side when it's sideways.
@@ -311,3 +372,67 @@ class AppTile extends BaseButton:
 		draw_texture_rect(Icons.texture(_icon), Rect2(corner, big), false)
 		var words := Brush.words_size(_name)
 		Brush.write(self, _name, Vector2((size.x - words.x) / 2.0, PAD + big.y + PAD / 2.0 + Brush.line_up()), Brush.LIGHT)
+
+
+# A small button on the bar, drawn in chunky pixels. The shapes are rows of dots: # is line, o is the inside.
+class NavButton extends BaseButton:
+	const GAP := 3.0
+
+	# Each is a picture drawn once: its rows, and whether it sits in a box.
+	var _rows: Array[String] = []
+	var _boxed := false
+
+	func _init(rows: Array[String], boxed: bool, on_press: Callable) -> void:
+		_rows = rows
+		_boxed = boxed
+		focus_mode = Control.FOCUS_NONE
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		for changed in [mouse_entered, mouse_exited, button_down, button_up]:
+			changed.connect(queue_redraw)
+		pressed.connect(on_press)
+
+	func _ready() -> void:
+		get_window().size_changed.connect(_fit)
+		_fit()
+
+	func _dots() -> Vector2:
+		return Vector2(_rows[0].length(), _rows.size())
+
+	func _fit() -> void:
+		var each := Brush.new(self).each
+		custom_minimum_size = (_dots() + (Vector2(GAP * 2.0, GAP) if _boxed else Vector2.ZERO)) * each
+		queue_redraw()
+
+	func _make_custom_tooltip(for_text: String) -> Object:
+		return Brush.tip(for_text)
+
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		self_modulate = ChunkyButton.CANT if disabled else Color.WHITE
+		var fill := ChunkyButton.LIT if is_hovered() and not disabled else Brush.DARK
+		if _boxed:
+			brush.box(Rect2(Vector2.ZERO, size), fill)
+		var each := brush.each
+		var corner := (size - _dots() * each) / 2.0
+		for y in _rows.size():
+			for x in _rows[y].length():
+				var dot := _rows[y][x]
+				if dot == ".":
+					continue
+				if dot == "o" and _boxed:
+					continue
+				var at := Brush.snapped_on(self, corner + Vector2(x, y) * each)
+				draw_rect(Rect2(at, Vector2.ONE * each), Brush.LIGHT if dot == "#" else fill)
+
+
+# The arrow that points left, always, even with the phone on its side.
+class ArrowButton extends NavButton:
+	func _init(on_press: Callable) -> void:
+		super(["...#...", "..#....", ".#.....", "#######", ".#.....", "..#....", "...#..."], true, on_press)
+
+
+# A ring.
+class HomeButton extends NavButton:
+	func _init(on_press: Callable) -> void:
+		super(["...###...", "..#ooo#..", ".#ooooo#.", "#ooooooo#", "#ooooooo#", "#ooooooo#", ".#ooooo#.", "..#ooo#..", "...###..."], false, on_press)
