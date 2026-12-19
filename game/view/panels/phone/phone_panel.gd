@@ -70,7 +70,7 @@ func _init(open_on := HOME) -> void:
 	_screen.fill = GLASS
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
-	_close = ChunkyButton.new([{"words": "Close"}, {"key": "P"}], func(): closed.emit())
+	_close = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
 	_body.add_theme_constant_override("separation", 10)
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part in [_slot, _screen, _close]:

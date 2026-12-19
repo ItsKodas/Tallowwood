@@ -9,7 +9,7 @@ func test_three_warnings_in_good_time(t):
 	tired.warned.connect(heard.append)
 	for hour in [20.0, 24.9, 25.0, 25.5, 26.0, 26.4, 26.5, 26.9]:
 		tired.step(0.1, hour, false)
-	t.eq(heard, Tiredness.WARNINGS.values(), "once each")
+	t.eq(heard, Tiredness.WARNINGS.keys().map(Tiredness.words), "once each")
 	tired.step(0.1, 6.0, false)
 	tired.step(0.1, 25.1, false)
 	t.eq(heard.size(), 4, "and again the next night")

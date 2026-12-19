@@ -34,8 +34,8 @@ var _clock := ChunkyButton.new([])
 # What I'm making by hand.
 var _making := ChunkyButton.new([])
 var _line := ChunkyButton.new([])
-var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, {"key": "Z"}], func(): sleep_pressed.emit())
-var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, {"key": "P"}], func(): pages_pressed.emit())
+var _sleep := ChunkyButton.new([{"icon": "bed"}, {"words": "Sleep"}, Keys.part("sleep")], func(): sleep_pressed.emit())
+var _pages := ChunkyButton.new([{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")], func(): pages_pressed.emit())
 var _shapes: HBoxContainer
 var _bottom: VBoxContainer
 
@@ -110,9 +110,9 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	# Orange once it matters.
 	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
 	var words := "Sleep before 3 am" if is_late else "Sleep"
-	if _sleep.is_main != is_late or _sleep.parts[1].words != words:
+	if _sleep.is_main != is_late or _sleep.parts[1].words != words or _sleep.parts[2] != Keys.part("sleep"):
 		_sleep.is_main = is_late
-		_sleep.parts = [{"icon": "bed"}, {"words": words}, {"key": "Z"}]
+		_sleep.parts = [{"icon": "bed"}, {"words": words}, Keys.part("sleep")]
 	if _clock.is_main != is_late:
 		_clock.is_main = is_late
 

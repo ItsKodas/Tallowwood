@@ -279,7 +279,7 @@ func test_no_hammer(t):
 	# X only stops.
 	press(KEY_X)
 	t.eq(main.hands.mode, "", "X takes nothing down")
-	t.ok(Hands.DIG_IT_UP.contains("press B, then Take down") and Farming.CLEAR_DEAD == "To clear it, press B, then Take down", "")
+	t.ok(Hands.dig_it_up().contains("press B, then Take down") and Hands.clear_dead() == "To clear it, press B, then Take down", "")
 	t.ok(not EscMenu.KEYS.any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
 	close_main()
 

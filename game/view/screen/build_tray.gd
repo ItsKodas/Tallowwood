@@ -87,12 +87,12 @@ func _init(shots: Node, has: Callable) -> void:
 			var side := ChunkyButton.new([icon] if is_short else [icon, {"words": "Build" if is_build else "Plan"}], func():
 				set_side(is_build)
 				side_changed.emit(is_build))
-			side.tooltip_text = "%s (Tab)" % ("Build" if is_build else "Plan")
+			side.tooltip_text = "%s (%s)" % [("Build" if is_build else "Plan"), Keys.cap("plan_build")]
 			if is_short:
 				side.pad = ICON_PAD
 			_sides.get_or_add(is_build, []).append(side)
 			(_short_sides if is_short else _long_sides).add_child(side)
-	var flip := ChunkyButton.new([{"key": "Tab"}], func():
+	var flip := ChunkyButton.new([Keys.part("plan_build")], func():
 		set_side(not _is_build)
 		side_changed.emit(_is_build))
 	flip.tooltip_text = "Plan or Build"
@@ -117,7 +117,7 @@ func _init(shots: Node, has: Callable) -> void:
 				button.pad = ICON_PAD
 			_tools.get_or_add(tool, []).append(button)
 			row.add_child(button)
-		var top_down := ChunkyButton.new([{"key": "V"}] if is_short else [{"words": "Top-down"}, {"key": "V"}], func(): top_down_pressed.emit())
+		var top_down := ChunkyButton.new([Keys.part("top_down")] if is_short else [{"words": "Top-down"}, Keys.part("top_down")], func(): top_down_pressed.emit())
 		top_down.tooltip_text = "Look straight down"
 		if is_short:
 			top_down.pad = ICON_PAD

@@ -11,19 +11,19 @@ const GROUPS := ["Moving", "Hands", "Panels", "Camera", "Build mode"]
 
 # In the order the Esc menu shows them. A binding is {"key": Key} or {"mouse": MouseButton}. "heard" is where it works.
 const ACTIONS := [
-	{"id": "move_up", "group": "Moving", "name": "Walk up", "tip": "Jog. Hold Shift to walk", "keys": [{"key": KEY_W}], "heard": [ON_FOOT, BUILD, MAP]},
-	{"id": "move_left", "group": "Moving", "name": "Walk left", "tip": "Jog. Hold Shift to walk", "keys": [{"key": KEY_A}], "heard": [ON_FOOT, BUILD, MAP]},
-	{"id": "move_down", "group": "Moving", "name": "Walk down", "tip": "Jog. Hold Shift to walk", "keys": [{"key": KEY_S}], "heard": [ON_FOOT, BUILD, MAP]},
-	{"id": "move_right", "group": "Moving", "name": "Walk right", "tip": "Jog. Hold Shift to walk", "keys": [{"key": KEY_D}], "heard": [ON_FOOT, BUILD, MAP]},
-	{"id": "walk", "group": "Moving", "name": "Walk slowly", "tip": "Jog. Hold Shift to walk", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
+	{"id": "move_up", "group": "Moving", "name": "Walk up", "tip": "Jog. Hold {walk} to walk", "keys": [{"key": KEY_W}], "heard": [ON_FOOT, BUILD, MAP]},
+	{"id": "move_left", "group": "Moving", "name": "Walk left", "tip": "Jog. Hold {walk} to walk", "keys": [{"key": KEY_A}], "heard": [ON_FOOT, BUILD, MAP]},
+	{"id": "move_down", "group": "Moving", "name": "Walk down", "tip": "Jog. Hold {walk} to walk", "keys": [{"key": KEY_S}], "heard": [ON_FOOT, BUILD, MAP]},
+	{"id": "move_right", "group": "Moving", "name": "Walk right", "tip": "Jog. Hold {walk} to walk", "keys": [{"key": KEY_D}], "heard": [ON_FOOT, BUILD, MAP]},
+	{"id": "walk", "group": "Moving", "name": "Walk slowly", "tip": "Hold it to walk, not jog", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "use_ahead", "group": "Hands", "name": "Use ahead", "tip": "Use it on what's ahead of you", "keys": [{"key": KEY_SPACE}], "heard": [ON_FOOT]},
 	{"id": "use_facing", "group": "Hands", "name": "Use facing", "tip": "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby", "keys": [{"key": KEY_F}], "heard": [ON_FOOT]},
-	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Shift puts them off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
-	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Shift puts them off the grid", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
+	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Hold {place_freely} to put comforts off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
+	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Hold it to put comforts, like benches, off the grid", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "stop", "group": "Hands", "name": "Stop", "tip": "Stop what you're doing", "keys": [{"key": KEY_X}], "heard": [ON_FOOT]},
 	{"id": "flashlight", "group": "Hands", "name": "Flashlight", "tip": "Turn the flashlight on and off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT]},
 	{"id": "private_seat", "group": "Hands", "name": "Let visitors sit here", "tip": "Let visitors sit on a seat, or keep it for you", "keys": [{"key": KEY_G}], "heard": [ON_FOOT]},
-	{"id": "expressions", "group": "Hands", "name": "Expressions", "tip": "Hold it to pick an expression, and try a chat", "keys": [{"mouse": MOUSE_BUTTON_MIDDLE}], "heard": [ON_FOOT, BUILD]},
+	{"id": "expressions", "group": "Hands", "name": "Expressions", "tip": "Hold it to pick an expression to show", "keys": [{"mouse": MOUSE_BUTTON_MIDDLE}], "heard": [ON_FOOT, BUILD]},
 	{"id": "undo_string", "group": "Hands", "name": "Undo a string", "tip": "Take back the last string you ran", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
 	{"id": "hotbar_1", "group": "Hands", "name": "Hotbar 1", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_1}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_2", "group": "Hands", "name": "Hotbar 2", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_2}], "heard": [ON_FOOT, MAP]},
@@ -34,7 +34,7 @@ const ACTIONS := [
 	{"id": "hotbar_7", "group": "Hands", "name": "Hotbar 7", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_7}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack. I does it too", "keys": [{"key": KEY_TAB}, {"key": KEY_I}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, run the business, ring people", "keys": [{"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
@@ -95,6 +95,8 @@ static func label(binding: Dictionary) -> String:
 		return named[key]
 	if key >= KEY_0 and key <= KEY_9:
 		return str(key - KEY_0)
+	if key >= KEY_KP_0 and key <= KEY_KP_9:
+		return "Num%d" % (key - KEY_KP_0)
 	# The letter printed on this keyboard's key, if the pixel font can draw it. Else the US name.
 	if DisplayServer.get_name() != "headless":
 		var printed := OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(key))
@@ -112,13 +114,39 @@ static func _printable(text: String) -> bool:
 	return text != ""
 
 
+# What the action is bound to now: what's in the input map, or the defaults before it's been filled.
+static func current(id: String) -> Array:
+	if not InputMap.has_action(id):
+		return bindings(id)
+	var out := []
+	for event in InputMap.action_get_events(id):
+		if event is InputEventKey:
+			out.append({"key": event.physical_keycode})
+		elif event is InputEventMouseButton:
+			out.append({"mouse": event.button_index})
+	return out
+
+
 static func cap(id: String) -> String:
-	var all := bindings(id)
+	var all := current(id)
 	return label(all[0]) if not all.is_empty() else ""
 
 
 static func part(id: String, hold := false) -> Dictionary:
 	return {"key": ("Hold " if hold else "") + cap(id)}
+
+
+# What hovering over an action says, with the keys it names as I have them now.
+static func tip(id: String) -> String:
+	for action in ACTIONS:
+		if action["id"] != id:
+			continue
+		var words: String = action["tip"]
+		for other in ACTIONS:
+			words = words.replace("{%s}" % other["id"], cap(other["id"]))
+		var all := current(id)
+		return words.replace("{also}", (". %s does it too" % label(all[1])) if all.size() > 1 else "")
+	return ""
 
 
 # The four walk keys side by side, as WASD: joined with spaces if any of them is more than one character.

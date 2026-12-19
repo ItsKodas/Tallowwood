@@ -79,7 +79,21 @@ const POINTS_AT_HIGHS := [3.4, 2.7, 2.1, 0.0]
 # E sits down on a seat this close.
 const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
-const DIG_IT_UP := "Something's growing there. To dig it up, press B, then Take down."
+
+# How to take down what's in the way, with the key I have for build mode.
+static func dig_it_up() -> String:
+	return "Something's growing there. To dig it up, press %s, then Take down." % Keys.cap("build_mode")
+
+
+static func clear_dead() -> String:
+	return "To clear it, press %s, then Take down" % Keys.cap("build_mode")
+
+
+# What the host says of a dead crop, and how I clear it.
+static func dead_words() -> String:
+	return Farming.DEAD + " " + clear_dead() + "."
+
+
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const CLEAR_PLAN := "Clear this plan"
 const SHOWS_SIDES_FOR := 2.0
@@ -1470,11 +1484,11 @@ func _explain_soil() -> void:
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
 	elif Garden.is_dead(soil):
-		_say(Farming.DEAD)
+		_say(dead_words())
 	elif is_can:
 		_say(Watering.NOTHING_TO_WATER)
 	elif _folks.held == Things.PICKAXE:
-		_say(DIG_IT_UP)
+		_say(dig_it_up())
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
 	elif is_seed:
@@ -1562,7 +1576,7 @@ func _tell_of_crop() -> String:
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var crop: String = Things.ITEMS[soil.what].name
 	if Garden.is_dead(soil):
-		return "Dead %s\n%s" % [crop.to_lower(), Farming.CLEAR_DEAD]
+		return "Dead %s\n%s" % [crop.to_lower(), clear_dead()]
 	var days := Garden.days_left(soil, state.day)
 	var when := "Ready to pick" if days == 0 else "Ready tomorrow" if days == 1 else "Ready in %d days" % days
 	if Garden.is_growing(soil, state.day):
@@ -2725,5 +2739,7 @@ func _say(text: String) -> void:
 func hear_answer(why: String) -> void:
 	if why != "":
 		_just_hit.clear()
+	if why == Farming.DEAD:
+		why = dead_words()
 	if why != "" and why != Homestead.NONSENSE:
 		_say(why)

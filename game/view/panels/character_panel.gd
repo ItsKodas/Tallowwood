@@ -25,9 +25,9 @@ func _init(folks: Folks) -> void:
 	_folks = folks
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Tab"}], func(): closed.emit())
+	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var crafting := ChunkyButton.new([{"words": "Crafting"}, {"key": "C"}], func(): crafting_pressed.emit())
+	var crafting := ChunkyButton.new([{"words": "Crafting"}, Keys.part("craft")], func(): crafting_pressed.emit())
 	crafting.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hint := Chunky.paragraph("Drag things around. Hold Shift and click a stack to send it across.", 190.0, Brush.WORDS - 1, Chunky.FAINT)
