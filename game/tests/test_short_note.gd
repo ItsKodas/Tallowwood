@@ -172,3 +172,21 @@ func test_goods_only_in_a_stockpile_say_so(t):
 	fill(pile, {"wood": 40})
 	t.eq(Stocking.note(land.state, zone_here), Stocking.only_in_pile("wood"), "")
 	t.eq(Stocking.only_in_pile("wood"), "Wood is only in a stockpile. Stockpiles don't sell: put some in a crate", "")
+
+
+func test_an_everything_here_till_names_a_good_only_in_a_pile(t):
+	var zone_here := painted("honesty_box")
+	land.set_build(land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "honesty_box")[0], {"till": Tills.fresh("honesty_box")})
+	var pile := put("wood_stockpile", Vector2i(26, 8))
+	fill(pile, {"wood": 40})
+	t.eq(Stocking.note(land.state, zone_here), Stocking.only_in_pile("wood"), "")
+
+
+func test_a_good_in_a_crate_and_the_pile_gives_no_pile_note(t):
+	var zone_here := painted("honesty_box")
+	var pile := put("wood_stockpile", Vector2i(26, 8))
+	fill(pile, {"wood": 40})
+	for id in land.state.builds:
+		if land.state.builds[id].what == "crate":
+			fill(id, {"wood": 5})
+	t.ok(Stocking.note(land.state, zone_here) != Stocking.only_in_pile("wood"), "")

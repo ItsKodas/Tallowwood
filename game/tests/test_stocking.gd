@@ -746,4 +746,21 @@ func test_a_stocker_carries_from_a_stockpile_in_the_zone(t):
 	t.ok(moved > 0, "carried into the crate")
 	t.eq(Bag.count(land.state.builds[pile].slots, "wood"), 40 - moved, "out of the stockpile")
 	trip_done()
-	t.ok(Bag.count(land.state.builds[pile].slots, "wood") <= 40 - moved, "nothing tidied back into it")
+	t.eq(Bag.count(land.state.builds[pile].slots, "wood"), 40 - moved, "nothing tidied back into it")
+
+
+# Another zone's stockpile is that zone's own: this zone's crate isn't stocked from it. One in the back store still is.
+func test_a_stockpile_is_used_by_its_own_zone_and_the_back_store_by_all(t):
+	shop()
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["wood"]}})
+	land.change({"do": "zone", "id": land.state.next_zone, "zone": {"name": "Shed", "cells": {Vector2i(50, 20): true, Vector2i(51, 20): true, Vector2i(52, 20): true, Vector2i(50, 21): true, Vector2i(51, 21): true, Vector2i(52, 21): true}, "by": SAM, "is_auto": false, "is_painted": true}})
+	var other := put("wood_stockpile", Vector2i(50, 20))
+	fill(other, {"wood": 40})
+	t.ok(Zones.zone_of(land.state, other) != zone and Zones.zone_of(land.state, other) != 0, "in another zone")
+	t.eq(Stocking.sources(land.state, Stocking.no_holds()).get("wood", []).size() > 0, true, "it's a source for its own zone")
+	t.eq(Stocking.plan(land.state, Vector2(30, 5), Stocking.no_holds()), {}, "nothing for this zone's crate")
+	var home := put("wood_stockpile", Vector2i(70, 40))
+	fill(home, {"wood": 40})
+	t.eq(Zones.zone_of(land.state, home), 0, "in the back store")
+	var trip := Stocking.plan(land.state, Vector2(30, 5), Stocking.no_holds())
+	t.eq(trip.get("pickups", []).map(func(p): return p.id), [home], "the back store's pile is used")

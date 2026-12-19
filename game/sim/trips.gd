@@ -451,7 +451,8 @@ func _is_player_at(build: Dictionary) -> bool:
 	return false
 
 
-# As many as are there, up to what was planned. Never dishes, and never from a shop's storage (a stockpile in a zone is a source), except marked goods when
+# As many as are there, up to what was planned. Never dishes, and never from a shop's storage, except a stockpile in the
+# trip's own zone and marked goods when
 # tidying: then only what's still marked, or on the ground.
 func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	var state := _home().state
@@ -460,7 +461,7 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 	if _kind_of(walker.trip, stop.item) == "tidy":
 		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
 			return
-	elif Zones.zone_of(state, stop.id) != 0 and not Things.is_stockpile(build.what):
+	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
 		return
 	var slots: Array = build.slots.duplicate(true)
 	var got := Bag.take(slots, stop.item, stop.many)
