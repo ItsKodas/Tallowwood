@@ -51,6 +51,10 @@ var spot := Plot.START
 var facing := -PI / 4.0
 # Nobody walks while someone else has these.
 var keys := KeySwitch.new()
+# Build mode has the keys for its camera but lets my character walk on the others: build mode while it does, or null.
+var lets_walk: Object = null
+# Whether the arrows walk instead of WASD, while build mode's camera has WASD.
+var arrows_walk := false
 # What I'm holding, from Things.ITEMS, how many, and what I'm doing, from Messages.WORK.
 var held := ""
 var held_count := 1
@@ -642,10 +646,28 @@ static func _bed_of(person: Dictionary) -> Dictionary:
 	return Session.state.builds.get(person.bed, {}) if person.asleep else {}
 
 
+# Whether the keys are mine to walk with: nobody has them, or only build mode, which lets me.
+func can_walk() -> bool:
+	return keys.are_free() or lets_walk != null and keys.are_free_but(lets_walk)
+
+
+# Where the keys I walk with point, on the screen.
+func walking_keys() -> Vector2:
+	return arrows() if arrows_walk else wasd()
+
+
+static func wasd() -> Vector2:
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+
+static func arrows() -> Vector2:
+	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+
+
 func _walk(seconds: float) -> void:
 	if is_seated():
 		# Whoever walked up to it lets go first, or they'd be straight off again.
-		var is_going := keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO
+		var is_going := can_walk() and walking_keys() != Vector2.ZERO
 		_holds_on = _holds_on and is_going
 		if not is_going or _holds_on:
 			return
@@ -653,9 +675,9 @@ func _walk(seconds: float) -> void:
 	if not Walking.is_free(spot, blocked()):
 		spot = spot.move_toward(Walking.way_out(spot, blocked()), GET_OUT_SPEED * seconds)
 		return
-	if not keys.are_free():
+	if not can_walk():
 		return
-	var direction := Iso.map_direction(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+	var direction := Iso.map_direction(walking_keys())
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))

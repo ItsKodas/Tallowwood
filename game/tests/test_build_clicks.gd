@@ -144,7 +144,7 @@ func test_plan_never_adds_a_job(t):
 	main.build_mode.pick_tool(BuildMode.PLACE)
 	point_at_cell(near(-4, 4))
 	await click()
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.start_taking_down()
 	var id := put_build("crate", near(-6, -1))
 	tell()
 	point_at_cell(near(-6, -1))
@@ -343,7 +343,7 @@ func test_area_takedown_skips_friends_builds(t):
 	var jos: int = land.state.next_id
 	land.change({"do": "build", "id": jos, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
 	tell()
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.start_taking_down()
 	main.hands.pick_shape(Drafting.AREA)
 	point_at_cell(here)
 	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
@@ -363,7 +363,7 @@ func test_clearing_a_friends_area_is_one_job(t):
 	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(3, 2))):
 		plan_floor(cell)
 	tell()
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.start_taking_down()
 	main.hands.pick_shape(Drafting.AREA)
 	point_at_cell(near(2, 3))
 	await drag_to(Vector2(near(4, 6)) + Vector2.ONE * 0.5)
@@ -385,50 +385,6 @@ func right_click() -> void:
 		await frames(1)
 
 
-# Out of reach in Build, the Move tool says so, and never makes a job: planned moves do that now.
-func test_move_tool_says_too_far(t):
-	await begin()
-	var here := far_seen([Vector2i(0, 2)])
-	var far := put_build("crate", here)
-	tell()
-	main.build_mode.pick_tool(BuildMode.MOVE)
-	await frames()
-	point_at_cell(here)
-	await frames()
-	t.eq(main.hands.note, Hands.TOO_FAR_IN_BUILD, "")
-	await click()
-	t.eq(main.hands.mode, "", "not taken hold of")
-	t.eq(main.worker.jobs.list, [], "never a job")
-	t.eq(land.state.builds[far].cell, here, "")
-	finish()
-
-
-# A right click on something takes hold of it, whatever tool's picked. Close by, it moves at once.
-func test_right_click_moves(t):
-	await begin()
-	var close := put_build("crate", near(2, 2))
-	tell()
-	main.build_mode.pick("timber_floor", true)
-	point_at_cell(near(2, 2))
-	await frames()
-	await right_click()
-	t.eq([main.hands.mode, main.hands.moving], [Hands.MOVING, close], "taken hold of")
-	point_at_cell(near(3, 3))
-	await frames(2)
-	await click()
-	t.eq(land.state.builds[close].cell, near(3, 3), "moved at once")
-	t.eq(main.worker.jobs.list, [], "never a job")
-	var heard := []
-	main.hands.said.connect(func(text: String) -> void: heard.append(text))
-	main.build_mode.set_side(false)
-	point_at_cell(near(3, 3))
-	await frames()
-	await right_click()
-	t.eq(main.hands.mode, "", "never on the Plan side")
-	t.ok(Hands.SWITCH_TO_MOVE in heard, "%s" % [heard])
-	finish()
-
-
 # In Plan, Take down on a friend's things, or anything built, leaves a take-down mark for everyone to see, and again clears it.
 func test_plan_takedown_leaves_a_mark(t):
 	await begin()
@@ -438,7 +394,7 @@ func test_plan_takedown_leaves_a_mark(t):
 	var floor := plan_floor(here + Vector2i(1, 0))
 	tell()
 	main.build_mode.set_side(false)
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.start_taking_down()
 	point_at_cell(here)
 	await click()
 	t.eq(land.state.marks, {jos: {"by": SAM}}, "Jo's crate marked")
@@ -463,7 +419,7 @@ func test_build_takedown_of_a_mark_makes_a_job(t):
 	land.change({"do": "build", "id": unmarked, "build": {"what": "crate", "cell": here + Vector2i(1, 0), "turn": 0, "left": 0, "by": JO}})
 	land.request(JO, "mark", {"ids": [jos], "ats": []})
 	tell()
-	main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+	main.hands.start_taking_down()
 	main.hands.pick_shape(Drafting.AREA)
 	point_at_cell(here)
 	await drag_to(Vector2(here + Vector2i(1, 0)) + Vector2.ONE * 0.5)
@@ -621,7 +577,7 @@ func test_picking_something_or_leaving_clears_the_box(t):
 			"tray":
 				main.build_mode.pick("timber_floor", true)
 			"tool":
-				main.build_mode.pick_tool(BuildMode.TAKE_DOWN)
+				main.build_mode.pick_tool(BuildMode.ROOF)
 			"leave":
 				press(KEY_B)
 		await frames(2)

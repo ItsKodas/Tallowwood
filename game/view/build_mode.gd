@@ -1,18 +1,21 @@
 class_name BuildMode
 extends Node
 
-# B: planning and building from above. The camera roams the land on WASD while my character stays where it is, and the
-# tray stays open until B or Esc. It never pauses the game.
+# B: planning and building from above. The camera roams the land on the arrows, or by dragging with the right button,
+# while WASD still walks my character (or the other way round, from Esc's Camera keys), and the tray stays open until B or
+# Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
 
 signal opened
 signal closed
 
+# Nothing from the tray, or something picked from it: clicking and dragging select, or put it down.
 const PLACE := "place"
-const TAKE_DOWN := "take down"
-const MOVE := "move"
 const ROOF := "roof"
 # Tiles a second the camera roams.
 const PAN_SPEED := 14.0
+# Which keys move the camera. The others walk.
+const ARROWS := "arrows"
+const WASD := "wasd"
 
 var is_on := false
 # Build, rather than Plan: my character walks over and does the jobs.
@@ -21,8 +24,16 @@ var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
 var top_down := false
+# ARROWS or WASD, read from the view settings as build mode opens, as Esc's menu can't be open while it is.
+var camera_keys := ARROWS
 
 var _main: Main
+# Where the right button went down, or null while it's up.
+var _right_from: Variant = null
+# Where the pointer was at the last pan of a right drag.
+var _right_at := Vector2.ZERO
+# Past the drag distance: it's a pan, not a click.
+var _is_panning := false
 
 
 func _init(main: Main) -> void:
@@ -49,6 +60,11 @@ func open() -> void:
 	is_on = true
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
+	camera_keys = ViewSettings.load_camera_keys(_main.settings_path)
+	_main.folks.lets_walk = self
+	_main.folks.arrows_walk = camera_keys == WASD
+	_right_from = null
+	_is_panning = false
 	_main.hands.in_build = true
 	# Anything can have changed while I was away, and the whole list is mine to do again.
 	_main.worker.jobs.clear_budget()
@@ -72,6 +88,10 @@ func close() -> void:
 		_main.worker.jobs.set_budget(Session.state, Session.me)
 	_main.tray.visible = false
 	_main.folks.keys.give_back(self)
+	_main.folks.lets_walk = null
+	_main.folks.arrows_walk = false
+	_right_from = null
+	_is_panning = false
 	closed.emit()
 
 
@@ -82,10 +102,12 @@ func toggle() -> void:
 		open()
 
 
-# Esc: what's picked goes first, then build mode.
+# Esc: what's picked goes first, then Roof, then build mode.
 func back() -> void:
 	if _main.hands.mode != "":
 		_main.hands.stop()
+	elif tool == ROOF:
+		pick_tool(PLACE)
 	else:
 		close()
 
@@ -96,21 +118,18 @@ func set_side(build: bool) -> void:
 	is_build = build
 	_main.tray.set_side(build)
 	_main.hands.is_build_side = build
-	# Move and Roof are only for Build.
-	if not build and tool in [MOVE, ROOF]:
+	# Roof is only for Build.
+	if not build and tool == ROOF:
 		pick_tool(PLACE)
 
 
 func pick_tool(picked: String) -> void:
-	if picked in [MOVE, ROOF] and not is_build:
+	if picked == ROOF and not is_build:
 		return
 	tool = picked
 	_main.tray.set_tool(picked)
 	_main.hands.build_tool = picked
-	if picked == TAKE_DOWN:
-		_main.hands.start_taking_down()
-	else:
-		_main.hands.stop()
+	_main.hands.stop()
 
 
 # Something from the tray to place, or a piece of a building to draw.
@@ -140,8 +159,6 @@ func hear_key(event: InputEventKey) -> void:
 			eye = _main.folks.spot
 		KEY_TAB:
 			set_side(not is_build)
-		KEY_X:
-			pick_tool(PLACE if tool == TAKE_DOWN else TAKE_DOWN)
 		KEY_V:
 			toggle_top_down()
 		KEY_R:
@@ -176,9 +193,55 @@ func step(seconds: float) -> void:
 	if not Session.is_in() or _main.folks.is_asleep() or _main.folks.is_out():
 		close()
 		return
-	var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var keys := pan_keys()
 	if keys != Vector2.ZERO and _main.folks.keys.are_free_but(self):
 		eye += Iso.map_direction(keys) * PAN_SPEED * seconds
 		# Moving the camera round counts as being here, however long the key's held.
 		_main.worker.touched()
+	if is_walking():
+		_main.worker.touched()
 	eye = eye.clamp(MapView.AREA.position, MapView.AREA.end)
+
+
+# Where the keys that move the camera point, on the screen.
+func pan_keys() -> Vector2:
+	return Folks.wasd() if camera_keys == WASD else Folks.arrows()
+
+
+# Whether I'm walking my character with the keys. Its jobs wait while I do, in Plan as in Build, or the two would pull it
+# different ways.
+func is_walking() -> bool:
+	return is_on and _main.folks.can_walk() and _main.folks.walking_keys() != Vector2.ZERO
+
+
+# The right button down on the land: a pan if it's dragged, a click if it isn't.
+func press_right(at: Vector2) -> void:
+	_right_from = at
+	_right_at = at
+	_is_panning = false
+
+
+# The pointer moved. Once past the drag distance from where the right button went down, the camera follows, so the ground
+# that was under the pointer stays under it. With the button up (its letting go went to a panel), the drag's over.
+func slide_right(at: Vector2, is_down: bool) -> void:
+	if _right_from == null:
+		return
+	if not is_down:
+		_right_from = null
+		_is_panning = false
+		return
+	if not _is_panning and at.distance_to(_right_from) <= Hands.DRAGS_FROM:
+		return
+	_is_panning = true
+	var ground: Callable = _main.hands.ground_under
+	eye += ground.call(_right_at) - ground.call(at)
+	_right_at = at
+	_main.worker.touched()
+
+
+# The right button came up. Whether that was a click: it went down on the land and never got as far as a pan.
+func let_go_right() -> bool:
+	var is_click := _right_from != null and not _is_panning
+	_right_from = null
+	_is_panning = false
+	return is_click

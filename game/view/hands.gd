@@ -796,7 +796,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 func reach_ring_shows() -> bool:
 	if not in_build or not is_build_side:
 		return false
-	return build_tool in [BuildMode.MOVE, BuildMode.ROOF] or mode == PLACING and what in Tops.RIDERS
+	return build_tool == BuildMode.ROOF or mode == PLACING and what in Tops.RIDERS
 
 
 # Whether what I mark goes on my character's jobs.
@@ -812,8 +812,6 @@ func _step_build_tool() -> void:
 		_box = Rect2i()
 		_box_on_build = is_build_side
 	match build_tool:
-		BuildMode.MOVE:
-			_step_move_tool()
 		BuildMode.ROOF:
 			_step_roof_tool()
 		_:

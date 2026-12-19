@@ -322,8 +322,11 @@ func _process(delta: float) -> void:
 		folks.is_thinking = panel is CraftPanel
 		_chop_while_prepping()
 		_walk_to_bed(delta)
-		if folks.keys.are_free() and Input.get_vector("move_left", "move_right", "move_up", "move_down") != Vector2.ZERO:
+		if folks.can_walk() and folks.walking_keys() != Vector2.ZERO:
 			take_over()
+		# Walking my character myself in build mode holds its jobs where they are.
+		if build_mode.is_walking():
+			worker.pause()
 		# Your character doesn't get a head start on your plans behind the morning card.
 		worker.step(delta, build_mode.is_on, around.awaits_start())
 		build_mode.step(delta)
@@ -1391,10 +1394,8 @@ func _what_now() -> Array:
 	return []
 
 
-# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or Take down, or "" for nothing.
+# What the tray's card says I'm holding: what I'm drawing, placing, hanging or moving, or "" for nothing.
 func _holding() -> String:
-	if build_mode.tool == BuildMode.TAKE_DOWN:
-		return BuildMode.TAKE_DOWN
 	if hands.mode in [Hands.DRAWING, Hands.PLACING, Hands.HANGING, Hands.MOVING]:
 		return hands.what
 	return ""
@@ -1533,6 +1534,9 @@ func _input(event: InputEvent) -> void:
 		worker.touched()
 	if event is InputEventMouse:
 		_pointer = event.position
+	# Wherever the pointer goes, even over the tray, a right drag in build mode pans.
+	if event is InputEventMouseMotion:
+		build_mode.slide_right(event.position, event.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0)
 	if event is InputEventKey and event.physical_keycode == KEY_R and not event.pressed:
 		_stop_spinning()
 	if event is InputEventKey and event.physical_keycode == KEY_F and not event.pressed:
@@ -1618,19 +1622,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
-			# In build mode a right click on something takes hold of it to move it, whatever tool's picked.
-			if event.pressed and build_mode.is_on and hands.mode != Hands.MOVING and hands.take_hold_at_pointer():
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and hands.mode == Hands.MOVING:
-				hands.grab()
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and hands.mode != "":
-				hands.stop()
-				_stopped_at = Time.get_ticks_msec()
-			elif event.pressed and Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
-				pass
-			elif event.pressed and panel == null and not folks.is_asleep():
-				hands.put_in_at_pointer()
+			# In build mode dragging pans the camera, so a click there counts as I let go, if it was never a drag.
+			if build_mode.is_on and event.pressed:
+				build_mode.press_right(event.position)
+			elif build_mode.is_on and build_mode.let_go_right() or not build_mode.is_on and event.pressed:
+				_right_click()
 		MOUSE_BUTTON_MIDDLE:
 			if event.pressed and panel == null and _has_mouse() and not folks.is_asleep():
 				open_wheel()
@@ -1646,6 +1642,20 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			if event.pressed:
 				take_over()
 				hands.pick_slot(hands.slot + 1)
+
+
+# Drops what's picked, or puts what's in my hand in storage or on the ground.
+func _right_click() -> void:
+	if hands.mode == Hands.MOVING:
+		hands.grab()
+		_stopped_at = Time.get_ticks_msec()
+	elif hands.mode != "":
+		hands.stop()
+		_stopped_at = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
+		pass
+	elif panel == null and not folks.is_asleep():
+		hands.put_in_at_pointer()
 
 
 func _hear_key(event: InputEventKey) -> void:
