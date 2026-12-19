@@ -794,6 +794,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _rest_board(name, args.id, args.is_up) if _are(args, {"id": TYPE_INT, "is_up": TYPE_BOOL}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"till_sells":
+			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"till_open":
+			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"chat":
 			return traffic.chat(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"prep":
@@ -1488,7 +1492,7 @@ func _place(name: String, build: Dictionary) -> String:
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
 	if what == "sign":
 		build.sells = []
-	if what == "donation_box":
+	if what == "donation_box" or what == Tills.BOX:
 		build.merge({"coins": 0, "notes": []})
 	if what == "wireless":
 		build.merge(RadioDial.fields({}))
@@ -2057,8 +2061,27 @@ func _rest_board(name: String, id: int, is_up: bool) -> String:
 	return ""
 
 
+# What a till sells. Anyone, from anywhere.
+func _till_sells(_name: String, id: int, what: String, is_on: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
+		return GONE
+	if not Tills.can_list(state.builds[id].what, what):
+		return Tills.NOT_SOLD_THERE
+	set_build(id, {"till": Tills.set_on(Tills.list_of(state, id), what, is_on)})
+	return ""
+
+
+func _till_open(_name: String, id: int, is_open: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
+		return GONE
+	if Tills.is_box(state.builds[id]):
+		return NONSENSE
+	set_build(id, {"till": Tills.list_of(state, id).merged({"is_open": is_open}, true)})
+	return ""
+
+
 func _empty_box(name: String, id: int) -> String:
-	if not state.builds.has(id) or state.builds[id].what != "donation_box" or state.builds[id].left > 0:
+	if not state.builds.has(id) or not state.builds[id].what in ["donation_box", Tills.BOX] or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -2067,7 +2090,7 @@ func _empty_box(name: String, id: int) -> String:
 	var coins: int = build.get("coins", 0)
 	if coins <= 0 and build.get("notes", []).is_empty():
 		return EMPTY_BOX
-	change({"do": "emptied", "by": name, "id": id, "money": coins, "notes": build.get("notes", [])})
+	change({"do": "emptied", "by": name, "id": id, "what": build.what, "money": coins, "notes": build.get("notes", [])})
 	set_build(id, {"coins": 0, "notes": []})
 	if coins > 0:
 		change({"do": "money", "money": state.money + coins})

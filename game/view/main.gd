@@ -874,7 +874,7 @@ func _on_changed(change: Dictionary) -> void:
 				for note in change.notes:
 					around.news.say("A note in the box: \"%s\"" % note, 8.0)
 			elif change.money > 0:
-				around.news.say("%s emptied the donation box: $%d" % [change.by, change.money], 5.0)
+				around.news.say("%s emptied the %s: $%d" % [change.by, Things.BUILDS[change.what].name.to_lower(), change.money], 5.0)
 		"removed":
 			folks.reach_for(change.by)
 			_float_goods(change.gives, Plot.middle_of(change))
@@ -974,7 +974,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_crafting()
 	elif Hands.is_seat(build):
 		sit_on(id, true)
-	elif build.what == "donation_box":
+	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
@@ -1483,7 +1483,7 @@ func _what_now() -> Array:
 			return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
 		if Parking.is_bay(build.what):
 			return [{"words": "Click to choose who parks here"}]
-		if build.what == "donation_box":
+		if build.what in ["donation_box", Tills.BOX]:
 			return [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 		if build.what == "wireless":
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]

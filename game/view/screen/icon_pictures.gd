@@ -683,6 +683,18 @@ ywywywywywy
 ..S.....S..
 ..S.....S..
 ...........""",
+	"honesty_box": """
+...........
+..BBBBBBB..
+..BttttttB.
+..BtyyyytB.
+..BtyBByYB.
+..BtyyyytB.
+..BtyByytB.
+..BttttttB.
+..BBBBBBBB.
+....BBB....
+....BBB....""",
 	"ute": """
 ...........
 ......uuu..
