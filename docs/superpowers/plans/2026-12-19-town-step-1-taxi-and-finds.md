@@ -91,14 +91,17 @@ and 3 are outlined at the end.
     - `Taxi.LEAVES_BY := 16.25`: the latest a cab leaves for town, so nobody arrives after 4:35 pm (*my call*)
     - `Taxi.DROPS_OFF := 3.0 / 60.0`: how long the cab home stays drawn at the stand after dropping people off (*my call*)
     - `Taxi.AFTER_EMPTY := 15.0 / 60.0`: after a cab leaves empty, nobody can ring for this long (*my call*)
-  - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-5.5, -0.45)`, on the verge just past the land's west
-    end, facing −x. Its box is x −7 to −4.
+  - **Where the cab waits at the stop:** `Taxi.STAND := Vector2(-6.5, -0.45)`, on the verge just past the land's west
+    end, facing −x. Its box, `Taxi.BOX`, is 3 long and 1.22 wide (the drawn car's width): x −8 to −5.
     - Traffic on our side drives towards x 0 (traffic.gd:1180), so cars turn in at the east end, never here.
     - It's off the layby (y −1.75), so cars and semis leaving spots 4 to 7 pass beside it, not through it.
     - Players can't walk past x 0 (`Plot.can_wander_to`, plot.gd:43; walking stops at x 0.28, walking.gd:117), so
-      reach isn't a distance. `static func Taxi.at_the_stand(spot: Vector2) -> bool`: `spot.x <= 1.0 and -2.0 <= spot.y
-      and spot.y <= 1.5`. Both `hop_in` at the stop and Hands' "[F] Hop in" use it.
-    - At x −5.5 a semi leaving spot 4 is further out on the road than at −4.5, where it missed by only 0.07 of a tile.
+      reach isn't a distance. `static func Taxi.at_the_stand(spot: Vector2) -> bool`: `-1.0 <= spot.x and spot.x <= 1.0
+      and -2.0 <= spot.y and spot.y <= 1.5`. Both `hop_in` at the stop and Hands' "[F] Hop in" use it.
+    - Hands shows "[F] Hop in", and F hops in, only when my `where` is `STOP`, the out cab is waiting, I'm
+      `at_the_stand`, and I'm facing west (within 60° of −x). Then the cab comes before `usable()` in F's order
+      (main.gd:1850-1870) and in the hint (main.gd:1452-1500); facing anywhere else, F works as it does now.
+    - A semi leaving spot 4 clears the box by about 0.5 of a tile here (0.07 at x −4.5, 0.27 at −5.5).
     - `WildLand.grow_around` (view/wild_land.gd) grows nothing on the cab's cells.
     - (*my call*, replacing the spec's "verge at the end of your land" at the east end.)
   - **Shops:** open from `Town.OPENS := 9.0` to `Town.SHUTS := 17.0`.
@@ -184,7 +187,7 @@ and 3 are outlined at the end.
     `Plot.START_SPOTS`.
   - `Town.SHOPS := {"lornas": {name, short, rect: Rect2i, keeper: String, hellos: Array[String]}, "berts": {...}}`.
   - `static func layout() -> Dictionary`, cached: `{floors, walls, roofs, builds, wild: {}, soil: {}, plans: {},
-    wanted: {}, strings: {}}`. Builds are keyed from 1, their own numbering, never the stop's. Display builds carry
+    wanted: {}, strings: {}}`. Builds are keyed from 1,000,000, their own numbering, never the stop's. Display builds carry
     `{"shop": key, "shows": item}` (Lorna's) or `{"shop": "berts", "slot": int}` (Bert's).
   - `static func blocked() -> Obstacles`, cached: `Plot.blocked(layout())`.
   - `static func to_sim(local: Vector2) -> Vector2` and `static func to_local(sim: Vector2) -> Vector2`.
@@ -461,7 +464,7 @@ Rules:
   - `Messages.KINDS.place.fields` gains `"moves": TYPE_INT` (unlisted fields are ignored).
   - `Folks.moves: int` is set from my person's `moves` (default 0) whenever Folks enters a game (`folks.enter`, on every
     join, rejoin and load, since Main is never reloaded between games), and by `go_to_place`. `Session.move`'s `moves`
-    argument defaults to Folks' value, so existing callers and tests don't change.
+    argument is `moves := 0`, and folks.gd:424 passes Folks' value, so existing callers and tests don't change.
   - On the host, a dropped place also isn't written to `_places`, so the host never flashes back for a frame.
   - The client's place message includes `"moves"`: the value Folks last applied with `go_to_place`, never the value in
     state. On the host that matters: `send_to` changes state at once, but Folks applies it only at the next
@@ -570,8 +573,9 @@ fill them by hand here.)
   - `Folks.go_to_place(where: String, landed: Vector2, moves: int) -> void`: sets `moves`; for `STOP` or `IN_TOWN`,
     switches `place` and puts my figure at `landed` in one call, snapping, never gliding; for `RIDING`, keeps `place` and
     the camera and hides my figure. Other players whose `where` changed snap too.
-  - `folks.enter` (every join, rejoin and load) sets `place = STOP` and `moves` from state, and Main shows the stop, so
-    leaving a game while in town never leaves the town on screen.
+  - `folks.enter` (every join, rejoin and load) sets `place = STOP` and `moves` from state before its `change(player)`
+    loop. `_on_joined` hides the town and sets `shown = Session.state` directly, then calls `_draw_stop()` once, so leaving
+    a game while in town never leaves the town on screen.
   - In town, `Folks.blocked()` returns `Town.blocked()` and walking is bounded by `Town.can_walk`.
   - Folks draws only players whose `where` matches its `place`. Riders are drawn nowhere.
   - `Main.shown: Dictionary`: the world being drawn, `Session.state` or `Town.layout()`. `Builds` reads ledge heights
@@ -586,11 +590,11 @@ fill them by hand here.)
       - Show `TownGround` and `TownFolk`.
     - **To `STOP`:** hide the town, `shown = Session.state`, and `_draw_stop()`.
   - **What triggers it:** in `_on_changed`, a `person` change for me that bumps my `moves` calls
-    `folks.go_to_place(where, landed, moves)`, then `show_place(where)` unless `where` is `RIDING`. The screen switches
-    only when the ride ends.
-  - **`Main._draw_stop()`** is taken out of main.gd:656-672 (`_on_joined`'s drawing), starting with `_highway.clear()`, and
-    covers everything drawn from the stop's state: houses, builds, signs, strings, lights, wild, fields, wishes, planned
-    moves, no-parking marks and pieces. `_on_joined` and the way home both call it. The way home doesn't run `empty()`,
+    `folks.go_to_place(where, landed, moves)`. `show_place(where)` runs only when `where` isn't `RIDING` and differs from
+    `folks.place` read before that call, so hopping out of a waiting cab redraws nothing. The screen switches only when
+    the ride ends.
+  - **`Main._draw_stop()`** is all of main.gd:656-672 (`_on_joined`'s drawing, including `show_parked` and
+    `_land_sounds.clear()`), taken out into one function. `_on_joined` and the way home both call it. The way home doesn't run `empty()`,
     `folks.enter` or `around.arrive()`, so the joining note isn't said again.
   - **Town build ids start at 1,000,000** in `Town.layout()`, so they never share an id with a stop build (main.gd:460,
     builds.gd:237 move builds by id).
@@ -603,6 +607,9 @@ fill them by hand here.)
     - The per-frame visibility of `_wishes` and `_move_looks` (main.gd:380-381) is also false while away.
     - Hovering and pointing only find people in my place (hands.gd:661 checks `visible` only), and `please_near` on
       sales and `_thin_spots` skip while away.
+    - `usable()`, `seat_beside()` and `bell_behind()` return nothing while away, so `_what_now()` and F never reach a stop
+      build at the same cells as my town spot.
+    - The host's own road (fed by a local signal, session.gd:394, main.gd:266) isn't stepped while the host is away.
   - **Hands stands down away from the stop.** Tools, swinging, build mode (B), the map (M), crafting (C), storage panels and
     the Last Table are off, with `Homestead.AWAY` as the hint where a key is pressed. In town, walking, the phone, the
     backpack (I), Esc and F still work. Riding, only the phone, the backpack and Esc work, and my figure doesn't move.
@@ -925,7 +932,7 @@ func test_nothing_grows_under_the_cab(t):
   - **`CabLook`:** a cream sedan with a darker stripe and a roof light reading TAXI in pixel letters. No firm livery, no
     real brand.
     - Drawn by each PC from `state.taxi`: at `STAND` while waiting or dropping off, and at `Town.RANK` always in town.
-    - Pulling up: it rolls in along the verge from x −11 to `STAND` over its final 2 s, never on the strip or road.
+    - Pulling up: it rolls in along the verge from x −12 to `STAND` over its final 2 s, never on the strip or road.
       Leaving: it rolls on west along the verge and out of sight.
   - **`RideCard`:** full screen while `where == RIDING` and the cab is `going`.
     - A still, dithered dusk-palette picture: gum trunks along the road and the TALLOWWOOD sign ahead (home: the stop's
