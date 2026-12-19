@@ -45,10 +45,10 @@ func test_h_turns_the_flashlight_on_and_off(t):
 	press(KEY_H)
 	await settle()
 	t.eq(land.state.people[SAM].light_on, true, "on")
-	t.eq(main.hud.off_hand.chosen, 0, "the box lights up")
+	t.eq(main.hud.off_hand.modulate, Hud.LIGHT_ON, "the box glows")
 	press(KEY_H)
 	await settle()
-	t.eq([land.state.people[SAM].light_on, main.hud.off_hand.chosen], [false, -1], "and off")
+	t.eq([land.state.people[SAM].light_on, main.hud.off_hand.modulate], [false, Color.WHITE], "and off")
 	close_main()
 
 
