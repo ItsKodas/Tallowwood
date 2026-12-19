@@ -1,6 +1,6 @@
 # Business Management: serving at counters, the Y screen, and signs that promote
 
-Status: **talked through with the owner on 19 December 2026, not yet approved.** The parts the owner chose are marked
+Status: **talked through with the owner on 19 December 2026, waiting for the owner's approval.** The parts the owner chose are marked
 *(owner)*. Parts marked *(my call)* are mine, for the owner to change. A builder check and four reviewers (balance and
 fun, scope and multiplayer, closeness to other games, fit with the code) read the first draft; their findings are folded
 in and listed at the end, with what was left for the owner.
@@ -69,7 +69,7 @@ why; the owner agreed with the summary of the idea and didn't correct it.)*
 - **It looks like PlateUp or Overcooked.** See "Games close to this".
 - **Y becomes a screen someone has to live in.** A crew that never opens Y still sells: goods through honesty boxes and
   produce counters, meals at counters with a kitchen, every till working from its starting list. (A café's own crates
-  don't sell goods until someone adds them in Y, on purpose.) setting things up in Y earns more, but is
+  don't sell goods until someone adds them in Y, on purpose.) Setting things up in Y earns more, but is
   never needed. A test checks that a fresh counter, bell and honesty box each sell with nobody touching Y. *(After
   review; the fix check found a fixed 90% figure couldn't hold once serving earns more than the box.)*
 
