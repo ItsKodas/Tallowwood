@@ -9,6 +9,10 @@ const ONE_SIGN_NOW := "There's one road sign now. The others came down. Their wo
 const PILES_DONT_SELL := "Stockpiles don't sell now. Put %s in the new crate by the stall to sell it."
 const BOXES_NOW := "Each shop that sold from the road sign has an honesty box now."
 const NO_ROOM_FOR_A_BOX := "No room for an honesty box in %s. Its wood is on the pallet by the sign."
+const ONE_SIGN_OWED := "There's one road sign now. The others came down."
+const NO_ROOM_FOR_A_BOX_OWED := "No room for an honesty box in %s."
+const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the road. What's owed goes down once there's space."
+const OWED_DOWN := "What was owed from the old signs is on a pallet by the road now."
 const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
 # How far a menu board's counter's front could be from it, as Dishes used to say.
 const MENU_WITHIN := 4.0
@@ -51,6 +55,7 @@ static func convert(state: Dictionary) -> Array:
 	var zone_ids := zones.keys()
 	zone_ids.sort()
 	var is_boxed := false
+	# Zone names with no room for a box.
 	var no_room := []
 	for zone in zone_ids:
 		state.zones[zone].from_sign = true
@@ -59,10 +64,9 @@ static func convert(state: Dictionary) -> Array:
 		if _box_for(state, zone, nears[zone], zones[zone], goods):
 			is_boxed = true
 		else:
-			no_room.append(NO_ROOM_FOR_A_BOX % state.zones[zone].name)
+			no_room.append(state.zones[zone].name)
 	if is_boxed:
 		lines.append(BOXES_NOW)
-	lines.append_array(no_room)
 	_boards_to_counters(state)
 	for zone in zone_ids:
 		for item in zones[zone]:
@@ -78,7 +82,15 @@ static func convert(state: Dictionary) -> Array:
 		state.builds[kept].erase("sells")
 		state.builds[kept].erase("rests")
 	_drop_planned_signs(state, kept != 0)
-	_put_on_a_pallet(state, goods, x)
+	_put_on_a_pallet(state, goods, x, applied(state))
+	var is_owed: bool = state.has("owed_goods")
+	# What the lines say about a pallet has to be true.
+	if is_owed and ONE_SIGN_NOW in lines:
+		lines[lines.find(ONE_SIGN_NOW)] = ONE_SIGN_OWED
+	for name in no_room:
+		lines.append((NO_ROOM_FOR_A_BOX_OWED if is_owed else NO_ROOM_FOR_A_BOX) % name)
+	if is_owed:
+		lines.append(NO_ROOM_FOR_A_PALLET)
 	Zones.builds_changed()
 	return lines
 
@@ -127,6 +139,9 @@ static func _boards_to_counters(state: Dictionary) -> void:
 	var boards := _ids_of(state, "menu_board")
 	for id in boards:
 		var board: Dictionary = state.builds[id]
+		# An unfinished board never set a menu.
+		if board.get("left", 0) > 0:
+			continue
 		var counter := _counter_for(state, board)
 		if counter == 0:
 			continue
@@ -134,8 +149,8 @@ static func _boards_to_counters(state: Dictionary) -> void:
 		for dish in board.get("menu", []):
 			if dish is String and Things.ITEMS.has(dish) and Dishes.is_dish(dish) and not dish in list.items:
 				list.items.append(dish)
-		# As menu_at had it: only a finished board that was switched on counted as open.
-		list.is_open = list.is_open or (board.get("left", 0) <= 0 and board.get("is_open", false) == true)
+		# Only a finished board that was switched on counted as open.
+		list.is_open = list.is_open or board.get("is_open", false) == true
 	for id in lists:
 		state.builds[id].till = lists[id]
 
@@ -175,7 +190,7 @@ static func _drop_planned_signs(state: Dictionary, has_built: bool) -> void:
 
 # What was made of the signs that came down, on pallets by the road: as many as it takes, each as full as it goes. What
 # can't be put down for want of room stays in state.owed_goods and goes down on a later load, so nothing is ever lost.
-static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float) -> void:
+static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float, put: Callable) -> void:
 	var owed: Dictionary = state.get_or_add("owed_goods", {})
 	_add(owed, goods)
 	var left := owed.duplicate()
@@ -191,7 +206,7 @@ static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float) -> 
 			place = Homestead.free_spot_near(state, {"what": "pallet", "turn": 0}, Vector2i(int(x), 1))
 		if place.is_empty():
 			break
-		Homestead.apply(state, {"do": "build", "id": state.next_id, "build": place.merged({"left": 0, "by": "", "slots": slots})})
+		put.call(state.next_id, place.merged({"left": 0, "by": "", "slots": slots}))
 		left = over
 	owed.clear()
 	owed.merge(left)
@@ -199,8 +214,19 @@ static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float) -> 
 		state.erase("owed_goods")
 
 
-# On a later load: whatever couldn't be put down at the conversion, for want of room, goes down if there's room now.
-static func put_owed(state: Dictionary) -> void:
-	if state.get("owed_goods") is Dictionary and not state.owed_goods.is_empty():
-		_put_on_a_pallet(state, {}, Plot.SIZE.x * ROAD_MIDDLE)
-		Zones.builds_changed()
+# On a later load or morning: whatever couldn't be put down at the conversion, for want of room, goes down if there's room now.
+# put is how a build goes down: Homestead.apply on a load, a change from the host in the morning. Whether any went down.
+static func put_owed(state: Dictionary, put: Callable) -> bool:
+	if not state.get("owed_goods") is Dictionary or state.owed_goods.is_empty():
+		return false
+	var before: Dictionary = state.owed_goods.duplicate()
+	_put_on_a_pallet(state, {}, Plot.SIZE.x * ROAD_MIDDLE, put)
+	if state.get("owed_goods", {}) == before:
+		return false
+	Zones.builds_changed()
+	return true
+
+
+# Puts a build straight into the state, as a load does.
+static func applied(state: Dictionary) -> Callable:
+	return func(id: int, build: Dictionary) -> void: Homestead.apply(state, {"do": "build", "id": id, "build": build})

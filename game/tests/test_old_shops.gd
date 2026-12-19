@@ -217,9 +217,11 @@ func test_goods_with_no_room_wait_for_a_later_load(t):
 	clear_land()
 	for cell in land.state.wild.keys().duplicate() + Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
 		land.state.wild[cell] = "boulder"
-	reopen_old()
+	var lines := reopen_old()
 	t.eq(all_of_kind("pallet").size(), 0, "nowhere to put it")
 	t.eq(land.state.get("owed_goods"), {"wood": 5, "sticks": 2}, "kept")
+	t.ok(OldShops.NO_ROOM_FOR_A_PALLET in lines, "says so")
+	t.ok(not OldShops.ONE_SIGN_NOW in lines, "and doesn't claim a pallet")
 	clear_land()
 	reopen_old(true, [])
 	t.eq([total_on_pallets("wood"), total_on_pallets("sticks")], [5, 2], "down once there's room")
@@ -229,3 +231,29 @@ func test_goods_with_no_room_wait_for_a_later_load(t):
 func test_a_first_day_card_shows_the_news(t):
 	var card := MorningCard.new({"news": [OldShops.NEED_A_SIGN]}, 0.0, 1, true)
 	t.ok(card != null, "no report to be done")
+
+
+func test_owed_goods_go_down_the_next_morning(t):
+	start()
+	clear_land()
+	for cell in land.state.wild.keys().duplicate() + Plot.cells(Rect2i(Vector2i.ZERO, Plot.SIZE)):
+		land.state.wild[cell] = "boulder"
+	reopen_old()
+	t.eq(all_of_kind("pallet").size(), 0, "nowhere yet")
+	clear_land()
+	land.state.place_name = "Stop"
+	land.stand(SAM, Plot.START_SPOTS[0] + PLAYS_AT)
+	t.eq(land.request(SAM, "start_day", {}), "", "")
+	t.eq([total_on_pallets("wood"), total_on_pallets("sticks")], [5, 2], "down this morning")
+	t.ok(not land.state.has("owed_goods"), "")
+	t.ok(OldShops.OWED_DOWN in land.today.news, "")
+
+
+func test_an_unfinished_board_sets_no_menu(t):
+	start()
+	clear_land()
+	var counter := old({"what": "counter", "cell": Vector2i(23, 8)})
+	old({"what": "menu_board", "cell": Vector2i(25, 7), "menu": ["garden_salad"], "is_open": true, "left": 3})
+	reopen_old()
+	t.eq(land.state.builds[counter].till.items, [], "")
+	t.eq(land.state.builds[counter].till.is_open, false, "")
