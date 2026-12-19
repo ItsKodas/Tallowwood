@@ -1,7 +1,7 @@
 # Characters on the title screen
 
 Status: draft for the owner's approval, 19 December 2026. Reviewed by four fresh reviewers (multiplayer, old saves,
-other games and scope, broken against the code); their fixes are in.
+other games and scope, broken against the code); their fixes are in, and a fifth reviewer checked the fixes.
 
 ## Why
 
@@ -137,7 +137,12 @@ Your characters
 
 The Characters screen is its own screen in `Around` (a new `showing` value, `"characters"`), with the stage up, like
 `"opening"`. The maker is shown inside it. Esc in the maker is Cancel; Esc in the list is Back. A Join from Discord or
-Steam that arrives while you're on the Characters screen waits until you leave it (Done, Cancel or Back), then acts.
+Steam that arrives while you're on the Characters screen waits until you leave it (Play as or Back), then acts. The
+exception is the maker opened for a waiting join (see Joining): its Done is Join, and its Cancel drops the waiting join
+and goes to the title.
+
+If you leave the Characters screen with no characters left (you deleted the last one), Back goes to the title, not to
+the screen you came from.
 
 ### Making or changing a character
 
@@ -170,8 +175,8 @@ exactly what was typed into the address and port boxes still there. `Around` kee
 (today's `_keep_typed` drops a half-typed address and a bad port on purpose, and still does when going back to the
 title).
 
-With no characters yet, pressing New, Load or Co-op opens the maker first (with Done and Back), and Done goes on to that
-screen.
+With no characters yet, pressing New, Load or Co-op opens the maker first (with Done and Cancel), Done goes on to that
+screen, and Cancel goes back to the title.
 
 **Load** keeps its list of saves, with the same "Playing as" row above it instead of today's name box. Pointing at a
 save shows this character as they'd be there, with the name they'll have there: their body, with that save's clothes.
@@ -204,17 +209,20 @@ one file, `characters`, in `Session.folder`, written with `Saves.write` so a cra
 - `retired` keeps the tokens of deleted characters, so their places in saves still count as this PC's (see Playing
   alone with more than one character), and so slot 1's token is never handed out again.
 - `format` is 1. A build that finds a higher format reads it, but never writes it. Its Characters screen can't make,
-  change or delete, and says "These characters were made by a newer version." This is also where anything kept per
+  change or delete, and says "These characters were made by a newer version." Play as still works, kept only in memory
+  until the game closes. This is also where anything kept per
   character across saves would go one day.
 - Written with `Saves.write`, so a crash never leaves half a file. Every write first keeps the file before as
   `characters.old`.
 - It's in `Session.folder`, not `user://`, because it holds tokens: a `--copy=2` has its own characters, as it has its
   own token today.
 
-**Missing or damaged.** "Missing" is `not FileAccess.file_exists()`, never `Saves.read() == {}`, because a damaged file
-also reads as `{}`.
+**Missing or damaged.** First `Saves.keep_only_copy(path)`, which swaps in a whole `characters.new` left by a crash in
+the middle of a write. Then "missing" is `not FileAccess.file_exists()`, never `Saves.read() == {}`, because a damaged
+file also reads as `{}`.
 
-- **Damaged:** kept aside as `characters_unopened` (never written over), and `characters.old` is read instead. If that's
+- **Damaged:** kept aside as `characters_unopened` (a second damaged one as `characters_unopened_2`, and so on, never
+  written over), and `characters.old` is read instead. If that's
   damaged too, it's as if the file were missing, and the Characters screen says once "Some characters couldn't be
   read."
 - **Missing** (the first time this version runs, or both damaged): see below.
@@ -225,7 +233,10 @@ whoever played on this PC before. When there's no characters file, and the token
 1. If `connection_test.cfg` has a name, the first character is that name and look, with `token = Saves.token(folder)`.
 2. Otherwise, if a save in this folder has that token, the first character is the name and look it kept for them (the
    newest such save). This covers someone who only ever used Load, whose cfg has no name.
-3. Otherwise there are no characters yet, and the first character anyone makes gets this PC's token.
+3. Otherwise there are no characters yet.
+
+At any time, a newly made character gets `Saves.token(folder)` if no character and nothing in `retired` holds it, and
+a fresh token otherwise.
 
 Slot 1 is then the same person as before in every old save and friend's game, with nothing converted.
 
@@ -299,6 +310,14 @@ changes, the rename among them, then go to them as well (`_hear_knock` says "hav
 true of every change so far). Worse, two arrivals can be let in during one step: Sam is renamed Samuel, and a friend
 whose character is "Sam" takes the freed name, so the friend's welcome holds both. So `People.rename` does nothing unless
 `from` is in `people` and `to` isn't.
+
+**A welcomed PC never gets changes older than its welcome.** The guard above isn't enough on its own: on a reconnect,
+`go_away` queues a `person` change for "Sam" before the rename, and `apply` for `person` adds the key if it's missing.
+Replayed after the welcome, it would put a ghost "Sam" back on the renamed player's PC, at the end of `people`, and
+everyone's positions (sent by index) would be off by one there. So `_hear_knock`, after `_let_in` and before sending the
+welcome, sends every waiting change to everyone but the new peer (and emits `changed` on the host for them), as
+`_tell_changes` does. The welcome's `state` already has them. Test: a reconnect with a rename leaves the renamed
+player's `state` the same as the host's.
 
 `People.rename` moves every place in `state` that holds a player's name, as a key or a value, from `from` to `to`. The
 list is in the next section. A player's name and a staff member's name can be the same, so it can't search and replace
@@ -399,7 +418,8 @@ sooner. That's today's rule for anyone who visits once; this design doesn't chan
 Two places decide that a loaded save is a game with friends because more than one person is in it: `Around._start`
 (open it to friends) and `Around._on_joined` (if it isn't open, warn and keep trying `open_up()`). A save played by two
 of this PC's characters would then open to the internet and lose its pause. From now on both use one `Session` helper
-that counts only people whose token isn't one of this PC's characters, live or `retired`. *(Builder's call.)*
+that counts only people whose token isn't one of this PC's characters, live or `retired`. `Around` passes this PC's
+tokens in; `Session` never reads the view's `Characters`. *(Builder's call.)*
 
 Each new character in a solo save also gets the starting tools and an empty backpack. Six characters in one save is six
 sets. Tools can't be sold, so that's left alone; anything later that counts people should count PCs.
@@ -423,7 +443,7 @@ one character, the advice adds: "You might be known there as another of your cha
 - `Characters`: reading an empty folder; making slot 1 from an old `connection_test.cfg`, with this PC's token; slot 1
   from a save when the cfg has no name; the first character made taking this PC's token; adding up to 6 and no more;
   deleting (the one played as, and the last) and `retired`; a damaged file kept aside and not written over, and
-  `characters.old` used; a look with an unknown choice kept as it was; a newer `format` read but not written; bad
+  `characters.old` used; a crash leaving only `characters.new` loses nothing; a look with an unknown choice kept as it was; a newer `format` read but not written; bad
   tokens dropped; `Remembered.save` keeping the look that's there; a `--copy=2` folder separate.
 - `Session._let_in`: someone back keeps the save's clothes and colour and gets their new body; someone new gets their
   first outfit; renaming on arrival, with "Sam 2" staying "Sam 2" while "Sam" is taken; someone back under the same
