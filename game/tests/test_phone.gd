@@ -314,7 +314,7 @@ func test_no_ringing_your_own_staff(t):
 func test_no_they_or_them(t):
 	var said := [Phone.FULL, Phone.ONE_A_DAY, Phone.NOT_TALKING, Phone.NOT_A_CONTACT, Phone.NOBODY_PICKS_UP, Phone.CLOSED, Phone.HERE, Phone.ON_THE_WAY,
 		Phone.SAID_NO, Phone.RANG, Phone.DROVE_BY, Phone.DROVE_BY_PARK, Phone.NO_SIGN, Phone.AT_THE_SIGN, Phone.WORKS_HERE, Phone.ASK, Phone.GIVES, Phone.BYE, ContactsApp.EMPTY, ContactsApp.ABOUT,
-		BusinessApp.NOBODY, BusinessApp.WAGES]
+		StaffTab.NOBODY, StaffTab.WAGES]
 	for answer in ["yes", "later", "no", "work"]:
 		said.append_array(Phone.call_lines(answer, DEB).map(func(line): return line.get("says", "")))
 	var bad := RegEx.create_from_string("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs|they're|they'll|they've)\\b")

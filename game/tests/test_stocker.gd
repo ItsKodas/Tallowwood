@@ -66,14 +66,14 @@ func test_a_stocker_behind_a_counter_doesnt_stop_the_bell(t):
 	t.ok(land._changes.any(func(one): return one.do == "bell"), "the bell rings for us")
 
 
-func test_the_business_app_shows_a_stocker(t):
+func test_the_staff_tab_shows_a_stocker(t):
 	start([SAM])
 	var was := [Session.state, Session.me, Session.world]
 	Session.state = land.state
 	Session.me = SAM
 	Session.world = land
 	land.state.staff = {"Mo": {"look": 7, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
-	var app := BusinessApp.new()
+	var app := StaffTab.new()
 	t.ok(app.job_button("Mo", "stocker").is_main, "a button for their job")
 	app.job_button("Mo", "counter").pressed.emit()
 	t.eq(land.state.staff.Mo.job, "counter", "the switch goes to the counter")

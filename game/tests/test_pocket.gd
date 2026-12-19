@@ -307,14 +307,15 @@ func test_upright_never_covers_the_clock(t):
 	await _end(tree, main, started[2])
 
 
+# Show me where is on Y's Staff tab now: it closes Y, not the pocket.
 func test_picking_a_post_closes_it(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var started: Array = await _start(tree)
 	var main: Main = started[1]
-	main.toggle_phone(PhonePanel.BUSINESS)
+	main.open_business(BusinessPanel.STAFF)
 	await _frames(tree)
-	t.ok(main.panel is PocketPanel and main.panel.phone.app == PhonePanel.BUSINESS, "on Business")
-	main.panel.phone.pick.emit("Ali")
+	t.ok(main.panel is BusinessPanel and main.panel.tab == BusinessPanel.STAFF, "on Staff")
+	main.panel.staff_tab.pick.emit("Ali")
 	t.eq([main.panel, main._picking_post], [null, "Ali"], "closed, and picking Ali's post")
 	await _end(tree, main, started[2])
 

@@ -41,18 +41,13 @@ func test_menus_go_by_zone(t):
 	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	t.eq(Stocking.menus(land.state), {}, "a closed counter adds nothing")
 	land.request(SAM, "till_open", {"id": counter, "is_open": true})
-	# A counter 5 tiles along, in a zone painted for it, and a board between the two.
+	# A counter 5 tiles along, in a zone painted for it, and a board between the two, which changes nothing.
 	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
 	var other_zone: int = land.state.next_zone - 1
 	t.eq(land.request(SAM, "zone_paint", {"id": other_zone, "from": Vector2i(28, 5), "to": Vector2i(30, 10), "is_on": true}), "", "")
 	var other := put("counter", Vector2i(28, 8), {"till": only(["fruit_cup"])})
 	t.eq(Zones.zone_of(land.state, other), other_zone, "in a zone of its own")
-	var between := put("menu_board", Vector2i(26, 7), {"menu": ["fruit_cup"], "is_open": true})
-	var near := Dishes.spots_near(land.state, land.state.builds[between])
-	near.sort()
-	t.eq(near, [counter, other], "both counters are near enough the board")
-	t.eq(Dishes.counter_for(land.state, land.state.builds[between]), other, "it's for the nearer")
-	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), counter, "the first board is still the kitchen's")
+	put("menu_board", Vector2i(26, 7), {"menu": ["fruit_cup"], "is_open": true})
 	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"], other_zone: ["fruit_cup"]}, "each under its counter's zone")
 
 

@@ -652,14 +652,13 @@ func call_off_drag() -> void:
 	stop()
 
 
-# Whoever's under the pointer, the closest to the camera, or null.
-# A finished build of one of these kinds under the mouse, or 0.
+# A finished build of one of these kinds drawn under the mouse, or 0: a bell up on a counter or table is picked by where
+# it's drawn, as a click to use it is.
 func build_at_pointer(whats: Array) -> int:
-	for id in Session.state.builds:
-		var build: Dictionary = Session.state.builds[id]
-		if build.what in whats and build.left <= 0 and Plot.area(build).grow(0.3).has_point(_pointer):
-			return id
-	return 0
+	return _build_at_pointer(func(build: Dictionary) -> bool: return build.what in whats and build.left <= 0)
+
+
+# Whoever's under the pointer, the closest to the camera, or null.
 
 
 func person_at_pointer(people: Array) -> Person:

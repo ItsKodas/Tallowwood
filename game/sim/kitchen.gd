@@ -377,18 +377,6 @@ func hand_over_goods(name: String, id: int) -> String:
 	return ""
 
 
-# A menu board's dishes, and whether it's open.
-func set_menu(name: String, id: int, menu: Array, is_open: bool) -> String:
-	var home := _home()
-	if not home.state.builds.has(id) or home.state.builds[id].what != "menu_board":
-		return Homestead.NONSENSE
-	if not menu.all(func(dish): return dish is String and Dishes.is_dish(dish)):
-		return Homestead.NONSENSE
-	home.set_build(id, {"menu": menu, "is_open": is_open})
-	home.change({"do": "menu", "by": name, "id": id})
-	return ""
-
-
 # Overnight, what's made goes off: everything outside a fridge, and in one, what was made yesterday. What's left there is
 # yesterday's in the morning. Gives how many went.
 func spoil() -> int:

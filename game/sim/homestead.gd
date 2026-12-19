@@ -841,8 +841,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
 			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
-		"menu":
-			return kitchen.set_menu(name, args.id, args.menu, args.is_open) if _are(args, {"id": TYPE_INT, "menu": TYPE_ARRAY, "is_open": TYPE_BOOL}) else NONSENSE
 		"chat_over":
 			if _are(args, {"id": TYPE_INT}):
 				traffic.chat_over(name, args.id)

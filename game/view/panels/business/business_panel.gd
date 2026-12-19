@@ -1,13 +1,16 @@
 class_name BusinessPanel
 extends ChunkyPanel
 
-# The Y screen: running the business one zone at a time, in tabs. Counters has a card for each till in the zone; Staff,
-# Sign and Today are still to come. It opens on the zone I'm standing in, or the nearest; the arrows go through the rest.
-# Everything in it works from anywhere. Closing it tells everyone else which tills I changed, once each.
+# The Y screen: running the business one zone at a time, in tabs. Counters has a card for each till in the zone; Staff
+# is who works here, Sign what the road sign shows and whether we're open, and Today how the day's going. It opens on the
+# zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere. Closing it
+# tells everyone else which tills I changed, once each.
 
 signal closed
 # The tills to outline on the land: the card under the pointer's, or [] for none.
 signal outline(ids: Array)
+# The Staff tab wants me to click where someone on staff works.
+signal pick(name: String)
 
 const COUNTERS := "Counters"
 const STAFF := "Staff"
@@ -39,8 +42,13 @@ var _open := Chunky.label("")
 var _money := ChunkyLine.new([])
 # {tab: its button}
 var _tabs := {}
+var staff_tab := StaffTab.new()
+var sign_tab := SignTab.new()
+var today_tab := TodayTab.new()
 var _list := Chunky.stack([], 8)
-var _scroll := ChunkyScroll.new(_list)
+# The cards and the other tabs, only the open one showing.
+var _body := Chunky.stack([_list, staff_tab, sign_tab, today_tab], 0)
+var _scroll := ChunkyScroll.new(_body)
 # {till: TillCard}, lowest id first.
 var _cards := {}
 # The tills the cards were drawn for.
@@ -71,6 +79,9 @@ func _init(open_tab: String, open_zone: int) -> void:
 	tabs.add_child(room_between)
 	tabs.add_child(ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit()))
 	note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	staff_tab.pick.connect(func(name: String): pick.emit(name))
+	# As wide as a card on every tab, so going between them doesn't jump.
+	_body.custom_minimum_size.x = TillCard.WIDTH
 	_scroll.at_most = LEAST_LIST
 	super([head, tabs, _scroll, note], 14.0, 10)
 	_draw_head()
@@ -110,6 +121,13 @@ func show_tab(name: String) -> void:
 	tab = name
 	for one in _tabs:
 		_tabs[one].is_main = one == tab
+	_list.visible = tab == COUNTERS
+	staff_tab.visible = tab == STAFF
+	sign_tab.visible = tab == SIGN
+	today_tab.visible = tab == TODAY
+	for each: Control in [staff_tab, sign_tab, today_tab]:
+		if each.visible:
+			each.refresh()
 	_draw_body()
 
 
@@ -138,12 +156,18 @@ func refresh_for(change: Dictionary) -> void:
 					card.show_waiting()
 		"shop", "money":
 			_draw_head()
+			sign_tab.refresh()
+			today_tab.refresh()
+		"sale":
+			today_tab.refresh()
+		"rest_open", "called":
+			sign_tab.refresh()
 		"keep":
 			for card: TillCard in _cards.values():
 				card.show_keep()
 		"staff":
-			if tab == STAFF:
-				_draw_body()
+			staff_tab.refresh()
+			today_tab.refresh()
 		"zone", "zone_name", "zone_cells", "kept_out":
 			if not zone in _zone_ids():
 				var ids := _zone_ids()

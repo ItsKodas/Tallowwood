@@ -1,6 +1,6 @@
 extends "res://tests/stocking_land.gd"
 
-# What a shop is short of, said in the Storage app and on the menu board.
+# What a shop is short of, said in the Storage app.
 
 const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
 const SHORT := "Shop 1 has all it needs."
@@ -98,14 +98,6 @@ func the_line(app: StorageApp) -> String:
 	return app.short_note.text
 
 
-func said(label: PixelLabel) -> String:
-	return label.text if label.visible else ""
-
-
-func paint(id: int, cell: Vector2i, is_on: bool) -> void:
-	assert(land.request(SAM, "zone_paint", {"id": id, "from": cell, "to": cell, "is_on": is_on}) == "")
-
-
 # A stall far from the kitchen: an honesty box selling these, in a zone of its own, with a crate beside it. Gives its
 # zone, box and crate.
 func a_stall(sells: Array, cell := Vector2i(50, 20)) -> Array:
@@ -175,43 +167,24 @@ func test_the_note_follows_a_change(t):
 	var phone := await opened()
 	var app := await picks(phone, [crate_in])
 	var short := the_line(app)
-	var menu: MenuPanel = await shown(MenuPanel.new(board))
-	t.eq(said(menu._shop), short, "")
 	fill(crate_in, FOOD)
 	var all := Stocking.ALL_IT_NEEDS % land.state.zones[zone].name
 	await wait(0.6, app)
-	t.eq([the_line(app), said(menu._shop)], [all, all], "all within 0.6 s, with no change after the fill")
-	t.eq([menu._shop.color, app.short_note.color], [Chunky.FAINT, Chunky.FAINT], "")
+	t.eq(the_line(app), all, "all within 0.6 s, with no change after the fill")
+	t.eq(app.short_note.color, Chunky.FAINT, "")
 	fill(crate_in, {})
 	await wait(0.6, app)
-	t.eq([the_line(app), said(menu._shop)], [short, short], "and back")
-	menu.free()
+	t.eq(the_line(app), short, "and back")
 	phone.free()
 	leave_session()
 
 
-func test_the_menu_board_shows_its_shops_note(t):
-	in_session()
-	var panel: MenuPanel = await shown(MenuPanel.new(board))
-	t.eq(said(panel._shop), Stocking.note(land.state, zone), "")
-	t.eq(panel._shop.color, News.COLORS[News.WARNING], "")
-	t.eq(panel._shop.wraps_at, MenuPanel.WIDTH, "")
-	var own := Zones.cell_of(land.state, land.state.builds[counter])
-	paint(zone, own, false)
-	t.eq(Zones.zone_of(land.state, counter), 0, "")
-	panel.refresh()
-	t.eq(said(panel._shop), "Not in a shop", "it still wins outside every zone")
-	panel.free()
-	leave_session()
-
-
-# Frames for this long, each one asking both screens to refresh, as a change arriving would.
-func refresh_all(seconds: float, app: StorageApp, menu: MenuPanel) -> void:
+# Frames for this long, each one asking the app to refresh, as a change arriving would.
+func refresh_all(seconds: float, app: StorageApp) -> void:
 	var tree: SceneTree = Engine.get_main_loop()
 	var end := Time.get_ticks_msec() + seconds * 1000.0
 	while Time.get_ticks_msec() < end:
 		app.refresh()
-		menu.refresh()
 		await tree.process_frame
 
 
@@ -220,30 +193,17 @@ func test_the_note_is_worked_out_only_each_half_second(t):
 	in_session()
 	var phone := await opened()
 	var app := await picks(phone, [crate_in])
-	var menu: MenuPanel = await shown(MenuPanel.new(board))
 	var short := Stocking.note(land.state, zone)
-	t.eq([the_line(app), said(menu._shop)], [short, short], "")
+	t.eq(the_line(app), short, "")
 	fill(crate_in, FOOD)
 	var all := Stocking.ALL_IT_NEEDS % land.state.zones[zone].name
-	# The phone and the panel count their own half second from when they last worked it out, a few frames ago.
-	await refresh_all(0.25, app, menu)
-	t.eq([the_line(app), said(menu._shop)], [short, short], "still the old note inside the half second")
-	await refresh_all(0.5, app, menu)
-	t.eq([the_line(app), said(menu._shop)], [all, all], "and the new one after it")
-	menu.free()
+	# The phone counts its own half second from when it last worked it out, a few frames ago.
+	await refresh_all(0.25, app)
+	t.eq(the_line(app), short, "still the old note inside the half second")
+	await refresh_all(0.5, app)
+	t.eq(the_line(app), all, "and the new one after it")
 	phone.free()
 	leave_session()
-
-
-# The panel and the words inside it fit the smallest window.
-func fits(t, panel: ChunkyPanel, room: Vector2, what: String) -> void:
-	var rect := panel.get_global_rect()
-	t.ok(Rect2(Vector2.ZERO, room).encloses(rect), "%s inside the window: %s in %s" % [what, rect, room])
-	for label: PixelLabel in panel.find_children("*", "PixelLabel", true, false):
-		if label.is_visible_in_tree():
-			var wraps := maxf(label.wraps_at, label.size.x) if label.wraps_at > 0.0 else -1.0
-			t.ok(Brush.words_size(label.text, wraps, label.font_size).x <= label.size.x + 0.5, "%s: \"%s\" isn't cut" % [what, label.text])
-			t.ok(label.get_global_rect().end.x <= rect.end.x + 0.5, "%s: \"%s\" is inside the panel" % [what, label.text])
 
 
 func test_the_widest_note_fits(t):
@@ -306,7 +266,7 @@ func test_the_widest_note_fits(t):
 	t.eq(roundi(app.short_note.size.y / Brush.words_size(" ", -1.0, StorageApp.WORDS).y), 1, "the short one's one line")
 	level(t, app, tabs, "1090x617 short")
 	phone.free()
-	# The panels, at the largest size and the usual one.
+	# The app, at the largest size and the usual one.
 	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	window.size = Vector2i(UiSize.LEAST_ROOM)
@@ -327,23 +287,6 @@ func test_the_widest_note_fits(t):
 			level(t, sized_app, sized_tabs, "step %d: %s" % [steps, words])
 		sized.free()
 		_room = ROOM
-		for words in notes:
-			var board_panel := MenuPanel.new(board)
-			tree.root.add_child(board_panel)
-			board_panel.position = Vector2(Hud.MARGIN, Hud.MARGIN)
-			var line: PixelLabel = board_panel._shop
-			# Not refreshed while the widest are measured.
-			board_panel.set_process(false)
-			line.text = words
-			line.visible = true
-			for frame in 3:
-				await tree.process_frame
-			board_panel.reset_size()
-			await tree.process_frame
-			t.eq(line.text, words, "it's the widest note that's measured")
-			t.ok(line.size.x <= line.wraps_at + 0.5, "the paragraph is no wider than its panel: %s" % words)
-			fits(t, board_panel, room, "menu board at %s: %s" % [scale, words])
-			board_panel.free()
 	window.content_scale_mode = was[0]
 	window.content_scale_factor = was[1]
 	window.size = was[2]

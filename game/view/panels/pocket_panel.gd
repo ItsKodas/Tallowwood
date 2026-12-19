@@ -6,8 +6,6 @@ extends Control
 # Both are placed by hand, never by a Container, which would undo the phone's turn.
 
 signal closed
-# Business wants me to click where someone on staff works.
-signal pick(name: String)
 
 # Between the column and the phone.
 const GAP := 16.0
@@ -26,7 +24,6 @@ func _init(folks: Folks, open_on: String) -> void:
 	column = CharacterPanel.new(folks)
 	phone = PhonePanel.new(open_on)
 	phone.closed.connect(func(): closed.emit())
-	phone.pick.connect(func(name): pick.emit(name))
 	column.visible = pack_shows()
 	_was_sideways = phone.is_sideways
 	add_child(column)

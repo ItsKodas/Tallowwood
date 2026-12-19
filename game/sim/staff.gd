@@ -96,6 +96,14 @@ static func hours_of(one: Dictionary) -> int:
 	return LONGEST if long == 0 else long
 
 
+# What today's staff cost for their hours, paid at the end of the day.
+static func day_cost(state: Dictionary) -> int:
+	var hours := 0
+	for one: Dictionary in state.get("staff", {}).values():
+		hours += hours_of(one)
+	return hours * WAGE
+
+
 func walker_of(name: String) -> Dictionary:
 	for walker in walkers:
 		if walker.name == name:

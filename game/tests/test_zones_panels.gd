@@ -1,7 +1,7 @@
 extends "res://tests/build_main.gd"
 
 # The world's panels say which shop they're in. Storage that can hold what drivers buy says its zone, with Not for sale,
-# or that it's in the back store, with Put in for the zone beside it. A menu board says when its counter's in no shop.
+# or that it's in the back store, with Put in for the zone beside it.
 
 const BOX_AT := Vector2i(21, 1)
 # On the room round the honesty box, so in its shop.
@@ -10,7 +10,6 @@ const IN_SHOP := Vector2i(22, 4)
 const BESIDE := Vector2i(28, 3)
 # Nowhere near it.
 const AWAY := Vector2i(40, 12)
-const COUNTER_AT := Vector2i(30, 30)
 const WIDE := "WWWWWWWWWWWW"
 
 var _session := []
@@ -213,48 +212,6 @@ func test_no_zone_row_on_fridges_or_plank_piles(t):
 	leave_session()
 
 
-# The visible warning on a menu board, or "" for none.
-func warning(panel: MenuPanel) -> String:
-	for label: PixelLabel in panel.find_children("*", "PixelLabel", true, false):
-		if label.is_visible_in_tree() and label.text.begins_with("Not in a shop"):
-			return label.text
-	return ""
-
-
-# A counter and a board in front of it. Gives [counter, board].
-func a_kitchen() -> Array:
-	var counter := put("counter", COUNTER_AT)
-	var board := put("menu_board", COUNTER_AT + Vector2i(2, 1), {"menu": ["garden_salad"], "is_open": true})
-	assert(Dishes.counter_for(land.state, land.state.builds[board]) == counter)
-	return [counter, board]
-
-
-func test_menu_panel_says_not_in_a_shop(t):
-	in_session()
-	var kitchen := a_kitchen()
-	var panel: MenuPanel = await shown(MenuPanel.new(kitchen[1]))
-	t.eq(warning(panel), "", "the counter's in a shop")
-	var own := Zones.cell_of(land.state, land.state.builds[kitchen[0]])
-	t.eq(land.request(SAM, "zone_paint", {"id": zone_of(kitchen[0]), "from": own, "to": own, "is_on": false}), "", "")
-	panel.refresh()
-	t.eq(warning(panel), "Not in a shop", "rubbed out")
-	var lone := put("menu_board", Vector2i(60, 40))
-	var far: MenuPanel = await shown(MenuPanel.new(lone))
-	t.eq(warning(far), "", "no counter, which it says already")
-	panel.free()
-	far.free()
-	leave_session()
-	in_session()
-	for i in Zones.MOST:
-		land.request(SAM, "zone", {"do": "make"})
-	kitchen = a_kitchen()
-	t.eq(zone_of(kitchen[0]), 0, "eight zones already")
-	var full: MenuPanel = await shown(MenuPanel.new(kitchen[1]))
-	t.eq(warning(full), "Not in a shop. 8 shops is the most.", "")
-	full.free()
-	leave_session()
-
-
 # Every line, with the widest name there can be, inside the panel and the panel inside the smallest window.
 func fits(t, panel: ChunkyPanel, what: String) -> void:
 	var rect := panel.get_global_rect()
@@ -294,15 +251,6 @@ func test_the_widest_zone_name_fits(t):
 		land.state.zones[zone].cells = was
 		Zones.changed()
 	leave_session()
-	in_session()
-	for i in Zones.MOST:
-		land.request(SAM, "zone", {"do": "make"})
-	var kitchen := a_kitchen()
-	var board: MenuPanel = await shown(MenuPanel.new(kitchen[1]))
-	t.eq(warning(board), "Not in a shop. 8 shops is the most.", "")
-	fits(t, board, "menu board")
-	board.free()
-	leave_session()
 
 
 # A friend's change to a zone, heard as a joiner hears it, changes what's open.
@@ -335,19 +283,4 @@ func test_storage_panel_follows_a_friends_paint(t):
 	await frames()
 	t.eq(row(main.panel), ["Back store", "Put in Cafe"], "rubbed out")
 	main.close_panel()
-	await frames()
-	var counter := put("counter", at + Vector2i(-3, 1))
-	var board := put("menu_board", at + Vector2i(-1, 1), {"menu": ["garden_salad"], "is_open": true})
-	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), counter, "")
-	t.ok(zone_of(counter) != 0, "")
-	land.take_changes()
-	main.open_build(board)
-	await frames()
-	t.ok(main.panel is MenuPanel, "")
-	t.eq(warning(main.panel), "", "")
-	var spot := Zones.cell_of(land.state, land.state.builds[counter])
-	t.eq(land.request(JO, "zone_paint", {"id": zone_of(counter), "from": spot, "to": spot, "is_on": false}), "", "")
-	hear_all()
-	await frames()
-	t.eq(warning(main.panel), "Not in a shop", "rubbed out")
 	close_main()

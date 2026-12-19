@@ -289,6 +289,26 @@ func test_it_fits_the_smallest_window(t):
 	leave_session()
 
 
+# Staff, Sign and Today, with two staff on long hours, a long name and big sums, in the smallest window.
+func test_every_tab_fits_the_smallest_window(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.place_name = "Glass House Mountains Truck Stop"
+	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}, "Stavros": {"look": 8, "job": "prep", "post": 0, "start": 22, "end": 6, "worked": 0.0}}
+	land.state.money = 1234567
+	land.state.report = {"day": 1, "profit": -1234}
+	land.state.takings = {"day": land.state.day, "paid": 98765}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	for name in [BusinessPanel.STAFF, BusinessPanel.SIGN, BusinessPanel.TODAY]:
+		panel.show_tab(name)
+		for frame in 3:
+			await Engine.get_main_loop().process_frame
+		t.ok(Rect2(Vector2.ZERO, Vector2(UiSize.LEAST_ROOM)).encloses(panel.get_global_rect()), "%s fits: %s" % [name, panel.get_global_rect()])
+	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$96"]], "")
+	panel.free()
+	leave_session()
+
+
 func test_arrows_go_through_the_zones(t):
 	in_session()
 	var first := zone_of(put("honesty_box", Vector2i(20, 6)))
@@ -351,3 +371,116 @@ func test_placing_a_till_outlines_what_it_would_sell_from(t):
 	main.hands.step(0.05, main._pointer, true)
 	t.eq(main.hands.outlined, [], "gone once I stop")
 	close_main()
+
+
+func test_day_cost(t):
+	t.eq(Staff.day_cost({"staff": {"A": {"start": 9.0, "end": 17.0}, "B": {"start": 9.0, "end": 13.0}}}), 72, "12 hours at $6")
+
+
+func test_the_sign_tab(t):
+	in_session()
+	land.state.place_name = "Glasshouse Stop"
+	land.state.rest_open = false
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.SIGN, 0))
+	var tab: SignTab = panel.sign_tab
+	t.eq([tab.name_words.text, tab.rest_words.text], ["Glasshouse Stop", SignTab.NO_SEAT], "")
+	land.state.rest_open = true
+	tab.refresh()
+	t.eq(tab.rest_words.text, "REST AREA", "")
+	tab.open_button.pressed.emit()
+	t.eq([asked, land.state.is_closed], [[["open_up", ""]], true], "")
+	panel.free()
+	leave_session()
+
+
+# With no place name, the sign shows only OPEN or CLOSED, and so does the tab. The button says what it'll do.
+func test_the_sign_tab_with_no_name(t):
+	in_session()
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.SIGN, 0))
+	var tab: SignTab = panel.sign_tab
+	t.eq([tab.name_words.text, tab.open_button.parts], ["OPEN", [{"words": "Close up"}]], "")
+	land.request(SAM, "open_up", {"is_closed": true})
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq([tab.name_words.text, tab.open_button.parts], ["CLOSED", [{"words": "Open up"}]], "")
+	panel.free()
+	leave_session()
+
+
+func test_the_today_tab(t):
+	in_session()
+	land.state.money = 120
+	land.state.report = {"profit": 30}
+	land.state.staff = {"Mick": {"look": 901, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.TODAY, 0))
+	t.eq(panel.today_tab.rows(), [["Money", "$120"], ["Taken today", "$0"], ["Yesterday's profit", "$30"], ["Staff today", "$48"]], "")
+	panel.free()
+	leave_session()
+
+
+func test_f_opens_y_on_the_right_tab(t):
+	await open_main()
+	var sign := put_build("sign", Vector2i(20, 1))
+	var help := put_build("help_wanted", Vector2i(30, 10))
+	var counter_here := put_build("counter", Vector2i(40, 10))
+	var board := put_build("menu_board", Vector2i(42, 9))
+	for pair in [[sign, BusinessPanel.SIGN], [help, BusinessPanel.STAFF], [board, BusinessPanel.COUNTERS]]:
+		main.open_build(pair[0])
+		await frames()
+		t.eq([main.panel is BusinessPanel, main.panel.tab], [true, pair[1]], "")
+		main.close_panel()
+	main.open_build(board)
+	t.eq(main.panel.zone, Zones.zone_of(land.state, counter_here), "the board's zone")
+	await close_main()
+
+
+func test_the_phone_has_no_business_app(t):
+	t.ok(not (PhonePanel as Script).get_script_constant_map().has("BUSINESS"), "")
+
+
+func test_the_old_requests_are_gone(t):
+	start()
+	t.eq([land.request(SAM, "menu", {"id": 1, "menu": [], "is_open": true}), land.request(SAM, "rest_board", {"id": 1, "is_up": true})],
+			[Homestead.NONSENSE, Homestead.NONSENSE], "")
+
+
+# A bell, or something else that rides on a table, as the place's put it.
+func put_rider(what: String, top: Dictionary) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": Tops.riding(what, top, 0).merged({"left": 0, "by": SAM})})
+	return id
+
+
+# Show me where on the Staff tab, then a click on what's drawn: a counter, a bell on a counter (which is the counter), a
+# bell on a plain table and a bell on its own. A bell's drawn up on what it stands on, so the click goes by what's drawn
+# under the pointer.
+func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
+	await open_main()
+	var at := Vector2i(main.folks.spot)
+	var counter := put_build("counter", at + Vector2i(1, -1))
+	var on_counter := put_rider("bell", {"on": counter, "at": Vector2(at + Vector2i(1, -1)) + Vector2(0.5, 0.5)})
+	var other := put_build("counter", at + Vector2i(-1, -1))
+	var table := put_build("picnic_table", at + Vector2i(1, 1))
+	var on_table := put_rider("bell", {"on": table, "at": Vector2(at + Vector2i(1, 1)) + Vector2(1.0, 1.0)})
+	var alone := Plot.anywhere("bell", Vector2(at + Vector2i(-1, 1)) + Vector2(0.5, 0.5), 0).merged({"left": 0, "by": SAM})
+	var bell: int = land.state.next_id
+	land.change({"do": "build", "id": bell, "build": alone})
+	land.state.staff = {"Mick": {"look": 901, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	for pair in [[on_counter, counter, "a bell on a counter is the counter"], [on_table, on_table, "a bell on a table"], [bell, bell, "a bell on its own"], [other, other, "a counter"]]:
+		main.open_business(BusinessPanel.STAFF)
+		await frames()
+		main.panel.staff_tab.pick.emit("Mick")
+		t.eq([main.panel, main._picking_post], [null, "Mick"], "closed, and picking Mick's post")
+		main._pointer = main.screen.on_screen((main._builds._drawn[pair[0]].shape.global_transform * main._builds._drawn[pair[0]].shape.get_aabb()).get_center())
+		main.hands.step(0.016, main._pointer, true)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		main._hear_mouse(click)
+		t.eq([land.state.staff.Mick.post, main._picking_post], [pair[1], ""], pair[2])
+		click.pressed = false
+		main._hear_mouse(click)
+	await close_main()

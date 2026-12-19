@@ -984,8 +984,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		storage.set_up.connect(_set_up)
 		_open(storage)
 	elif build.what == "sign":
-		# Until there's somewhere to choose more, the sign only opens and closes the place.
-		Session.ask("open_up", {"is_closed": not Session.state.is_closed})
+		open_business(BusinessPanel.SIGN)
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting()
 	elif Hands.is_seat(build):
@@ -995,13 +994,15 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
-		_open(MenuPanel.new(id))
+		# What's sold is chosen in Y now: the board opens it on its own zone.
+		var zone := Zones.zone_of(Session.state, id)
+		open_business(BusinessPanel.COUNTERS, zone if zone != 0 else BusinessPanel.zone_for(Session.state, Plot.middle_of(build)))
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
 	elif Dishes.spot_for(Session.state, id) != 0:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
-		toggle_phone(PhonePanel.BUSINESS)
+		open_business(BusinessPanel.STAFF)
 	elif build.what == "wireless":
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	elif build.what in ["tank", "pond"] and _has_can():
@@ -1121,10 +1122,6 @@ func open_pocket(app: String) -> void:
 	me.crafting_pressed.connect(open_crafting)
 	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
 	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
-	# Choosing where someone on staff works.
-	pocket.pick.connect(func(name):
-		close_panel()
-		_picking_post = name)
 	_open(pocket)
 	_keep_pack_targets()
 
@@ -1216,6 +1213,10 @@ func open_business(open_tab := "", open_zone := -1) -> void:
 	hands.stop()
 	var business := BusinessPanel.new(open_tab, open_zone if open_zone != -1 else BusinessPanel.zone_for(Session.state, folks.spot))
 	business.outline.connect(hands.show_outlines)
+	# Show me where: Y closes, and the next click on the land picks where someone on staff works.
+	business.pick.connect(func(name):
+		close_panel()
+		_picking_post = name)
 	_open(business)
 
 
@@ -1355,7 +1356,8 @@ func close_panel() -> void:
 		panel = null
 
 
-# Building and crafting stay to the left, so there's land to look at. Walking away from storage or a sign closes it.
+# Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
+# panel's for, closes it.
 func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
@@ -1513,8 +1515,9 @@ func _what_now() -> Array:
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "menu_board":
-			var why: String = Dishes.why_closed(state, build)
-			return [{"words": ("Open. " if why == "" else why + ". ") + "Click to choose the menu"}]
+			return [{"words": "Click to choose what's sold"}]
+		if build.what == "help_wanted":
+			return [{"words": "Click to see who works here"}]
 		var serves := Dishes.spot_for(state, hands.usable())
 		if serves != 0:
 			# A bell on a counter is the counter.
@@ -1545,7 +1548,7 @@ func _what_now() -> Array:
 		if build.what == "pond":
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
-			return [Keys.part("use_facing"), {"words": "Open up" if state.is_closed else "Close up"}]
+			return [Keys.part("use_facing"), {"words": "Open or close up"}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if panel is RoofPanel:
 		return []

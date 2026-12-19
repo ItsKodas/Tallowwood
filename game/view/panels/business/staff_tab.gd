@@ -1,42 +1,31 @@
-class_name BusinessApp
+class_name StaffTab
 extends VBoxContainer
 
-# Running the place: how today's going, and who works here and what they do. Where people park has its own app.
+# Y's Staff tab: who works here, what each does and when, as the phone's Business app had it.
 
 # Click where this person on staff works.
 signal pick(name: String)
 
-const WIDTH := PhonePanel.SCREEN_WIDTH
+const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, two at most."
 const JOB_NAMES := {"counter": "Counter", "prep": "Prep", "stocker": "Stocker"}
 
-var _today := Chunky.stack([], 4)
 var _staff := Chunky.stack([], 14)
 # {name: {job: the button for that job}}
 var _jobs := {}
-var _shown_today := []
 var _shown_staff := {}
 
 
 func _init() -> void:
 	add_theme_constant_override("separation", 12)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(PhonePanel.head("Business"))
-	add_child(_today)
-	add_child(Chunky.label("Staff", Brush.WORDS + 2))
 	add_child(_staff)
 	refresh()
 
 
 static func clock(hour: int) -> String:
 	return "%d %s" % [12 if hour % 12 == 0 else hour % 12, "am" if hour < 12 else "pm"]
-
-
-# What's been taken today. Sales from another day don't count.
-static func taken_today(state: Dictionary) -> int:
-	var takings: Dictionary = state.get("takings", {})
-	return takings.get("paid", 0) if takings.get("day", -1) == state.day else 0
 
 
 func job_button(name: String, job: String) -> ChunkyButton:
@@ -46,35 +35,6 @@ func job_button(name: String, job: String) -> ChunkyButton:
 func refresh() -> void:
 	if not Session.is_in():
 		return
-	_show_today()
-	_show_staff()
-
-
-func _show_today() -> void:
-	var state := Session.state
-	var report: Dictionary = state.get("report", {})
-	var now := [state.money, state.is_closed, taken_today(state), report.get("profit")]
-	if now == _shown_today:
-		return
-	_shown_today = now
-	for part in _today.get_children():
-		_today.remove_child(part)
-		part.queue_free()
-	_today.add_child(_line("Money", "$%d" % state.money))
-	_today.add_child(_line("The shop", "Closed" if state.is_closed else "Open"))
-	_today.add_child(_line("Taken today", "$%d" % taken_today(state)))
-	if report.has("profit"):
-		var profit: int = report.profit
-		_today.add_child(_line("Yesterday's profit", ("$%d" if profit >= 0 else "-$%d") % absi(profit)))
-
-
-static func _line(what: String, much: String) -> Control:
-	var words := Chunky.label(what, Brush.WORDS, Chunky.FAINT)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	return Chunky.row([words, Chunky.label(much)], 8)
-
-
-func _show_staff() -> void:
 	var staff: Dictionary = Session.state.get("staff", {}).duplicate(true)
 	for one in staff.values():
 		one.erase("worked")
@@ -86,11 +46,15 @@ func _show_staff() -> void:
 		_staff.remove_child(part)
 		part.queue_free()
 	if staff.is_empty():
-		_staff.add_child(PhonePanel.words(NOBODY, Brush.WORDS, Brush.LIGHT))
-		_staff.add_child(PhonePanel.words(WAGES % Staff.WAGE))
+		_staff.add_child(_words(NOBODY, Brush.WORDS, Brush.LIGHT))
+		_staff.add_child(_words(WAGES % Staff.WAGE))
 		return
 	for name in staff:
 		_staff.add_child(_person(name, staff[name]))
+
+
+static func _words(text: String, size := Brush.WORDS - 1, color := Chunky.FAINT) -> PixelLabel:
+	return PhonePanel.words(text, size, color, WIDTH)
 
 
 func _person(name: String, one: Dictionary) -> Control:
@@ -120,7 +84,7 @@ func _person(name: String, one: Dictionary) -> Control:
 	for line in [starts, lasts]:
 		for part in line.get_children():
 			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var paid := PhonePanel.words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])
+	var paid := _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])
 	where.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return Chunky.stack([Chunky.row([face, go], 8), job, where, starts, lasts, paid], 6)
 
