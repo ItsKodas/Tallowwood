@@ -71,7 +71,9 @@ static func build(stage, step: String, by := "") -> Array:
 			ids.append(stage.put("prep_table", PREP_TABLE))
 			ids.append(stage.put("fridge", FRIDGE))
 		"counter":
-			ids.append(stage.put("counter", COUNTER))
+			var counter: int = stage.put("counter", COUNTER)
+			Session.world.set_build(counter, {"till": _sells_only(MENU)})
+			ids.append(counter)
 		"roof":
 			Session.world.change({"do": "roof", "at": FLOOR.position, "cells": Plot.cells(FLOOR), "what": ROOF.what, "of": ROOF.of,
 					"turn": ROOF.turn, "by": by if by != "" else Session.me, "gives": {}})
@@ -195,7 +197,9 @@ static func grow(stage, step: String, ago := 0) -> Array:
 			_walls_round(stage, ROOM, room_front())
 			Session.world.change({"do": "roof", "at": FLOOR.position, "cells": Plot.cells(ROOM), "what": ROOF.what, "of": ROOF.of,
 					"turn": ROOF.turn, "by": Session.me, "gives": {}})
-			ids.append(stage.put("counter", COUNTER_TWO))
+			var counter_two: int = stage.put("counter", COUNTER_TWO)
+			Session.world.set_build(counter_two, {"till": _sells_only(MENU_TWO)})
+			ids.append(counter_two)
 			ids.append(stage.put("prep_table", PREP_TABLE_TWO))
 			ids.append(stage.put("fridge", FRIDGE_TWO))
 			var board: int = stage.put("menu_board", MENU_BOARD_TWO)
@@ -318,3 +322,8 @@ static func build_grown(stage, last_step := "lights") -> void:
 		if step == last_step:
 			break
 	stock()
+
+
+# A till that sells just these dishes.
+static func _sells_only(items: Array) -> Dictionary:
+	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}

@@ -148,7 +148,7 @@ func full_land() -> void:
 		state.zones[i + 1] = {"name": Zones.NEW_NAME % (i + 1), "cells": cells, "by": SAM, "is_auto": false, "is_painted": true}
 		var at := square.position
 		_full_land_build({"what": "sign", "cell": at + Vector2i(1, 1), "sells": ["pumpkins", "wood", "stone"]})
-		_full_land_build({"what": "counter", "cell": at + Vector2i(6, 4)})
+		_full_land_build({"what": "counter", "cell": at + Vector2i(6, 4), "till": {"items": ["pumpkin_wrap", "fruit_cup"], "every_dish": false, "everything": false, "is_open": true}})
 		_full_land_build({"what": "menu_board", "cell": at + Vector2i(8, 3), "menu": ["pumpkin_wrap", "fruit_cup"], "is_open": true})
 		_full_land_build({"what": "prep_table", "cell": at + Vector2i(3, 5)})
 		_full_land_build({"what": "fridge", "cell": at + Vector2i(3, 6), "slots": Bag.empty(Things.BUILDS.fridge.slots)})

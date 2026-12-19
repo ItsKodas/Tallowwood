@@ -64,7 +64,7 @@ func test_someone_hungry_queues_orders_and_eats(t):
 
 func test_nobody_stops_while_closed(t):
 	kitchen()
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive(40.0)
 	t.eq(land.traffic.shoppers.size(), 0, "")
@@ -214,7 +214,7 @@ func test_a_menu_board_belongs_to_the_nearest_counter(t):
 	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), counter, "")
 	var far := put("menu_board", Vector2i(35, 7), {"menu": ["fruit_cup"], "is_open": true})
 	t.eq(Dishes.counter_for(land.state, land.state.builds[far]), 0, "too far from any")
-	t.eq(Dishes.menu_at(land.state, counter), ["garden_salad"], "")
+	t.eq(Tills.menu(land.state, counter), ["garden_salad"], "")
 
 
 func test_no_customers_through_a_wall(t):
@@ -238,7 +238,10 @@ func test_why_a_board_is_closed(t):
 	t.eq(Dishes.why_closed(state, state.builds[1]), "", "open")
 	t.eq(Dishes.why_counter_closed(state, 2), "", "the counter's open too")
 	state.builds[1].is_open = false
-	t.eq(Dishes.why_counter_closed(state, 2), "Closed. Open up at a menu board", "")
+	t.eq(Dishes.why_counter_closed(state, 2), "", "a closed board doesn't close the counter")
+	state.builds[2].till = Tills.fresh("counter").merged({"is_open": false}, true)
+	t.eq(Dishes.why_counter_closed(state, 2), Dishes.SWITCHED_OFF, "switched off at the counter")
+	state.builds[2].till.is_open = true
 	state.builds[1].is_open = true
 	var inside := Vector2i(Plot.middle_of(state.builds[2]).floor())
 	var outside := Vector2i(Dishes.queue_spots(state, state.builds[2])[0].floor())

@@ -64,3 +64,56 @@ func test_emptying_an_honesty_box(t):
 	land.set_build(box, {"coins": 12, "notes": []})
 	t.eq(land.request(SAM, "empty_box", {"id": box}), "", "")
 	t.eq([land.state.money, land.state.builds[box].coins], [12, 0], "")
+
+func test_an_honesty_box_grows_a_zone_round_a_crate(t):
+	start()
+	clear_land()
+	var box := put("honesty_box", Vector2i(24, 6))
+	var crate := put("crate", Vector2i(27, 6))
+	t.ok(Zones.zone_of(land.state, box) != 0, "a zone grew from the box")
+	t.eq(Zones.zone_of(land.state, crate), Zones.zone_of(land.state, box), "and took in the crate")
+
+func test_a_box_only_zone_has_no_kitchen(t):
+	start()
+	clear_land()
+	var box := put("honesty_box", Vector2i(24, 6))
+	var fridge := put("fridge", Vector2i(26, 6))
+	t.eq(Zones.serves(land.state, Zones.zone_of(land.state, box)), false, "")
+	t.eq(Zones.kitchen_zone(land.state, land.state.builds[fridge]), 0, "")
+
+func test_everything_here_is_the_zones_crates_not_stockpiles_or_fridges(t):
+	start()
+	clear_land()
+	var box := put("honesty_box", Vector2i(24, 6))
+	var crate := put("crate", Vector2i(27, 6))
+	land.set_build(crate, {"slots": [{"item": "wood", "count": 10}, {"item": "tomatoes", "count": 3}, null, null]})
+	var pile := put("stone_stockpile", Vector2i(24, 9))
+	land.set_build(pile, {"slots": [{"item": "stone", "count": 20}]})
+	var got := Tills.sells(land.state, box)
+	got.sort()
+	t.eq(got, ["tomatoes", "wood"], "")
+	t.eq(Tills.shop_storage(land.state, Zones.zone_of(land.state, box)), [crate], "")
+
+func test_a_counters_chips_follow_the_zone(t):
+	start()
+	clear_land()
+	var counter_here := put("counter", Vector2i(24, 6))
+	var crate := put("crate", Vector2i(27, 6))
+	land.set_build(crate, {"slots": [{"item": "tomatoes", "count": 3}, null, null, null]})
+	t.eq(Tills.sells(land.state, counter_here), ["tomatoes"], "no kitchen: goods only")
+	put("fridge", Vector2i(24, 9))
+	t.eq(Tills.sells(land.state, counter_here).size(), 1 + Dishes.ALL.size(), "a fridge: every dish too")
+	put("prep_table", Vector2i(26, 10))
+	t.ok(not "tomatoes" in Tills.sells(land.state, counter_here), "a prep table: never its own ingredients")
+
+func test_a_menu_board_no_longer_decides(t):
+	kitchen()
+	land.set_build(board, {"is_open": false, "menu": []})
+	t.eq(Dishes.why_counter_closed(land.state, counter), "", "")
+	t.eq(Tills.menu(land.state, counter), ["garden_salad"], "the counter's own list")
+
+func test_switching_a_counter_off_closes_it(t):
+	kitchen()
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	t.eq(Dishes.why_counter_closed(land.state, counter), Dishes.SWITCHED_OFF, "")
+	t.eq(Tills.menu(land.state, counter), [], "")

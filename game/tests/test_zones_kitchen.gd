@@ -248,11 +248,9 @@ func test_a_fridge_on_a_signs_room_still_serves_a_counter_13_away(t):
 
 func test_prep_staff_make_only_their_zones_menu(t):
 	begin()
-	var counter := put("counter", Vector2i(30, 20))
-	var other := put("counter", Vector2i(44, 20))
-	put("menu_board", Vector2i(32, 19), {"menu": ["garden_salad"], "is_open": true})
-	put("menu_board", Vector2i(46, 19), {"menu": ["fruit_cup"], "is_open": true})
-	t.eq([Dishes.menu_at(land.state, counter), Dishes.menu_at(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
+	var counter := put("counter", Vector2i(30, 20), {"till": only(["garden_salad"])})
+	var other := put("counter", Vector2i(44, 20), {"till": only(["fruit_cup"])})
+	t.eq([Tills.menu(land.state, counter), Tills.menu(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
 	var table := put("prep_table", Vector2i(24, 20))
 	var fridge := put("fridge", Vector2i(24, 22))
 	var shelves := put("shelves", Vector2i(26, 17))
@@ -272,8 +270,7 @@ func test_a_table_in_a_zone_with_no_counter_works_as_today(t):
 	var table := put("prep_table", Vector2i(40, 3))
 	var crate := put("crate", Vector2i(44, 5))
 	stock(crate, SALAD)
-	var counter := put("counter", Vector2i(41, 15))
-	put("menu_board", Vector2i(43, 14), {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(41, 15), {"till": only(["garden_salad"])})
 	# 9.5 from the table, in the counter's zone.
 	var fridge := put("fridge", Vector2i(40, 13))
 	t.eq([zone_of(table), zone_of(crate)], [zone_of(sign), zone_of(sign)], "")

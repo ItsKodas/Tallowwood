@@ -24,7 +24,10 @@ func set_bell(args: Dictionary) -> Variant:
 	if land.state.people[SAM].bar[0] == null:
 		give(SAM, {"bell": 1})
 	var why := land.request(SAM, "set_down", {"slot": 0, "cell": Vector2i(args.at.floor()) if args.has("at") else Vector2i.ZERO, "turn": 0}.merged(args, true))
-	return land.state.next_id - 1 if why == "" else why
+	if why != "":
+		return why
+	land.set_build(land.state.next_id - 1, {"till": only(["garden_salad"])})
+	return land.state.next_id - 1
 
 
 # A kitchen with nothing to serve from: no counter, and the board somewhere new.
@@ -236,12 +239,10 @@ func test_staff_serve_at_each(t):
 		t.eq(land.state.builds[at.bell].get("served_by"), "Kim", "")
 
 
-func test_closed_without_a_board_or_with_its_front_blocked(t):
+func test_closed_when_switched_off_or_with_its_front_blocked(t):
 	var at := on_the_ground()
-	for id in land.state.builds:
-		if land.state.builds[id].what == "menu_board":
-			land.set_build(id, {"is_open": false})
-	t.eq(Dishes.why_counter_closed(land.state, at.bell), "Closed. Open up at a menu board", "")
+	land.request(SAM, "till_open", {"id": at.bell, "is_open": false})
+	t.eq(Dishes.why_counter_closed(land.state, at.bell), Dishes.SWITCHED_OFF, "")
 	t.eq(land.traffic._open_counters(), {}, "")
 	at = on_the_ground()
 	put("crate", Vector2i(24, 5))
@@ -448,7 +449,7 @@ func test_a_bell_can_take_a_counters_board(t):
 	var bell: Variant = set_bell({"at": Vector2(26.5, 8.5), "angle": 270})
 	t.eq(Dishes.counter_for(land.state, land.state.builds[board]), bell, "the nearer front wins")
 	t.eq(Dishes.spots_near(land.state, land.state.builds[board]), [bell, counter], "")
-	t.eq(Dishes.why_counter_closed(land.state, counter), "Closed. Open up at a menu board", "")
+	t.eq(Dishes.why_counter_closed(land.state, counter), "", "the counter stays open: a board no longer decides")
 	t.eq(MenuPanel.where_words(land.state, land.state.builds[board]), "Sells at the nearest bell only, not the counter.", "the board says so")
 	land.change({"do": "build", "id": bell, "build": null})
 	land.change({"do": "build", "id": board, "build": null})

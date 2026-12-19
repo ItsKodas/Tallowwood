@@ -156,7 +156,7 @@ static func fridges(state: Dictionary, table: Dictionary) -> Array:
 	var zone := Zones.kitchen_zone(state, table)
 	if zone == 0:
 		return near
-	var spots: Array = Zones.shops_in(state, zone).filter(func(id): return state.builds[id].what != "sign").map(func(id): return Plot.middle_of(state.builds[id]))
+	var spots: Array = Zones.shops_in(state, zone).filter(func(id): return Dishes.is_serving_spot(state, state.builds[id])).map(func(id): return Plot.middle_of(state.builds[id]))
 	var own := _nearest_first(state, middle, Zones.storage_in(state, zone).filter(func(id): return state.builds[id].what == "fridge"))
 	return own + _back_store(state, near).filter(func(id):
 		var at := Plot.middle_of(state.builds[id])

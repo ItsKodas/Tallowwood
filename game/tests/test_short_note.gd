@@ -12,7 +12,7 @@ func paint(cell: Vector2i, is_on: bool) -> void:
 func cafe_short_of_tomatoes() -> void:
 	shop()
 	land.change({"do": "zone_name", "by": SAM, "id": zone, "name": "Cafe"})
-	land.kitchen.set_menu(SAM, board, [], true)
+	sell(counter, [])
 	put("sign", Vector2i(24, 1), {"sells": ["tomatoes"]})
 	fill(crate_in, {"tomatoes": 14})
 
@@ -21,13 +21,13 @@ func cafe_short_of_tomatoes() -> void:
 func test_the_notes_words(t):
 	shop()
 	land.change({"do": "zone_name", "by": SAM, "id": zone, "name": "Cafe"})
-	land.kitchen.set_menu(SAM, board, [], true)
+	sell(counter, [])
 	put("sign", Vector2i(24, 1), {"sells": ["tomatoes"]})
 	fill(crate_in, {"tomatoes": 14})
 	land.state.soil[Vector2i(61, 42)] = {"what": ""}
 	fill(back, {"tomatoes": 9})
 	t.eq(Stocking.note(land.state, zone), "Cafe is short: 6 tomatoes. 9 in the crate by the garden.")
-	land.kitchen.set_menu(SAM, board, ["salad_sandwich"], true)
+	sell(counter, ["salad_sandwich"])
 	fill(crate_in, {"tomatoes": 20, "lettuces": 2})
 	pallet_of({"loaves": 4}, Vector2i(40, 30))
 	t.eq(Stocking.note(land.state, zone), "Salad sandwiches: no loaves of bread here. 4 on the pallet.")

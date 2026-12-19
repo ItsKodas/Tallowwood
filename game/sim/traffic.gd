@@ -281,7 +281,7 @@ func _open_counters() -> Dictionary:
 	var out := {}
 	for id in state.builds:
 		if Dishes.is_serving_spot(state, state.builds[id]) and Dishes.why_counter_closed(state, id) == "":
-			out[id] = Dishes.menu_at(state, id)
+			out[id] = Tills.menu(state, id)
 	return out
 
 
@@ -394,7 +394,7 @@ func _queues(seconds: float) -> void:
 		var front: Dictionary = line[0]
 		var build: Dictionary = state.builds[counter]
 		if front.doing == "queued" and build.get("ticket") == null and not front.has("ordered"):
-			var menu := Dishes.menu_at(state, counter)
+			var menu := Tills.menu(state, counter)
 			var wanted: Array = front.hungry.filter(func(dish): return dish in menu)
 			if wanted.is_empty():
 				_give_up(front, "Nothing I'm after. Never mind.")

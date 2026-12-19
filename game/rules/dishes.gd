@@ -244,6 +244,7 @@ static func spots_near(state: Dictionary, board: Dictionary) -> Array:
 	return near
 
 
+const SWITCHED_OFF := "Closed. Open it in Business"
 const FRONT_SHUT := "Closed: the counter's front is walled in"
 const BELL_FRONT_SHUT := "Closed: nowhere to queue in front"
 const BELL_BACK_SHUT := "Closed: nowhere to stand behind it"
@@ -274,8 +275,8 @@ static func why_counter_closed(state: Dictionary, id: int) -> String:
 		return _front_shut(counter)
 	if not has_room_behind(state, counter):
 		return BELL_BACK_SHUT
-	if menu_at(state, id).is_empty():
-		return "Closed. Open up at a menu board"
+	if not Tills.list_of(state, id).is_open:
+		return SWITCHED_OFF
 	return ""
 
 
@@ -286,15 +287,3 @@ static func has_room_behind(state: Dictionary, spot: Dictionary) -> bool:
 
 static func _front_shut(spot: Dictionary) -> String:
 	return BELL_FRONT_SHUT if spot.what == "bell" else FRONT_SHUT
-
-
-# What's on sale at a counter or bell: whatever's ticked on open boards for it.
-static func menu_at(state: Dictionary, counter: int) -> Array:
-	var out := []
-	for id in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what == "menu_board" and build.left <= 0 and build.get("is_open", false) and counter_for(state, build) == counter:
-			for dish in build.get("menu", []):
-				if not dish in out:
-					out.append(dish)
-	return out

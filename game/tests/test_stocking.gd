@@ -36,15 +36,15 @@ func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
 
 func test_menus_go_by_zone(t):
 	shop()
-	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"]}, "the board is under its counter's zone")
-	land.set_build(board, {"is_open": false})
-	t.eq(Stocking.menus(land.state), {}, "a closed board adds nothing")
-	land.set_build(board, {"is_open": true})
+	t.eq(Stocking.menus(land.state), {zone: ["garden_salad"]}, "the counter's list is under its zone")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	t.eq(Stocking.menus(land.state), {}, "a closed counter adds nothing")
+	land.request(SAM, "till_open", {"id": counter, "is_open": true})
 	# A counter 5 tiles along, in a zone painted for it, and a board between the two.
 	t.eq(land.request(SAM, "zone", {"do": "make"}), "", "")
 	var other_zone: int = land.state.next_zone - 1
 	t.eq(land.request(SAM, "zone_paint", {"id": other_zone, "from": Vector2i(28, 5), "to": Vector2i(30, 10), "is_on": true}), "", "")
-	var other := put("counter", Vector2i(28, 8))
+	var other := put("counter", Vector2i(28, 8), {"till": only(["fruit_cup"])})
 	t.eq(Zones.zone_of(land.state, other), other_zone, "in a zone of its own")
 	var between := put("menu_board", Vector2i(26, 7), {"menu": ["fruit_cup"], "is_open": true})
 	var near := Dishes.spots_near(land.state, land.state.builds[between])
@@ -59,8 +59,8 @@ func test_what_the_cache_hands_out_cant_be_changed(t):
 	shop()
 	t.ok(Stocking.reach(land.state, zone).is_read_only(), "reach")
 	var places := Stocking._places(land.state)
-	t.ok(places.is_read_only() and places.reach.is_read_only() and places.back.is_read_only() and places.boards.is_read_only(), "the cache")
-	t.ok(places.boards.all(func(one): return one.is_read_only()), "each board")
+	t.ok(places.is_read_only() and places.reach.is_read_only() and places.back.is_read_only() and places.serving.is_read_only(), "the cache")
+	t.ok(places.serving.all(func(one): return one.is_read_only()), "each serving spot")
 
 
 func test_reach_is_what_the_tables_cook_from(t):
@@ -189,16 +189,16 @@ func test_guarded_is_a_kitchens_stash(t):
 	t.eq(Zones.zone_of(land.state, stash), 0, "")
 	t.eq(Stocking.guarded(land.state), {stash: {"tomatoes": zone}}, "tomatoes are the kitchen's, wood isn't")
 	t.eq(Stocking.guarded(land.state).has(back), false, "a crate out of the table's reach isn't")
-	land.set_build(board, {"is_open": false})
-	t.eq(Stocking.guarded(land.state), {}, "with the board closed they're free")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	t.eq(Stocking.guarded(land.state), {}, "with the counter closed they're free")
 
 
 func test_uses_lists_menu_ingredients_and_sign_goods(t):
 	shop()
 	sign_selling("pumpkins")
 	t.eq(Stocking.uses(land.state, zone), {"lettuces": true, "tomatoes": true, "radishes": true, "pumpkins": true}, "short or not")
-	land.set_build(board, {"is_open": false})
-	t.eq(Stocking.uses(land.state, zone), {"pumpkins": true}, "a closed board's dishes aren't used")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	t.eq(Stocking.uses(land.state, zone), {"pumpkins": true}, "a closed counter's dishes aren't used")
 
 
 # Planning a trip.
@@ -206,7 +206,7 @@ func test_uses_lists_menu_ingredients_and_sign_goods(t):
 const FROM := Vector2(30.5, 5.5)
 
 var stall_crate := 0
-var other_board := 0
+var other_counter := 0
 var other_crate := 0
 
 
@@ -223,8 +223,8 @@ func stall(sells: Array, cell := Vector2i(50, 20)) -> int:
 func second_kitchen() -> int:
 	put("prep_table", Vector2i(20, 39))
 	put("fridge", Vector2i(20, 40))
-	var serves := put("counter", Vector2i(23, 38))
-	other_board = put("menu_board", Vector2i(25, 37), {"menu": ["garden_salad"], "is_open": true})
+	other_counter = put("counter", Vector2i(23, 38), {"till": only(["garden_salad"])})
+	var serves := other_counter
 	other_crate = put("crate", Vector2i(22, 41))
 	var id := Zones.zone_of(land.state, serves)
 	assert(id != 0 and id != zone and Zones.zone_of(land.state, other_crate) == id)
@@ -233,7 +233,7 @@ func second_kitchen() -> int:
 
 
 func no_menu() -> void:
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 
 
 # The trip's goods moved straight from its pick-ups to its drops, as if it had been walked.
@@ -590,7 +590,7 @@ func test_the_zone_missing_most_goes_first(t):
 	shop()
 	no_menu()
 	var kitchen_b := second_kitchen()
-	land.set_build(other_board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": other_counter, "is_open": false})
 	put("sign", Vector2i(24, 1), {"sells": ["wood"]})
 	fill(crate_in, {"wood": 15})
 	put("sign", Vector2i(24, 34), {"sells": ["stone"]})
@@ -601,8 +601,8 @@ func test_the_zone_missing_most_goes_first(t):
 	var store := put("crate", Vector2i(64, 40))
 	fill(store, {"radishes": 20})
 	t.eq(plan().zone, kitchen_b, "short 18 stone beats short 5 wood")
-	land.set_build(board, {"menu": ["fruit_cup"], "is_open": true})
-	land.set_build(other_board, {"is_open": true})
+	land.set_build(counter, {"till": only(["fruit_cup"])})
+	land.request(SAM, "till_open", {"id": other_counter, "is_open": true})
 	fill(crate_in, {"wood": 15, "pineapples": 2})
 	t.eq(Stocking.needs(land.state).filter(func(one): return one.zone == zone and one.kind == "menu").map(func(one): return [one.item, one.short]), [["strawberries", 8]], "")
 	t.eq(plan().zone, kitchen_b, "three things short beat one")

@@ -711,8 +711,7 @@ func test_a_hungry_driver_turned_away_while_a_car_moves(t):
 	strip_full()
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	put("counter", Vector2i(31, 2))
-	put("menu_board", Vector2i(33, 1), 0, {"menu": ["garden_salad"], "is_open": true})
+	put("counter", Vector2i(31, 2), 0, {"till": {"items": ["garden_salad"], "every_dish": false, "everything": false, "is_open": true}})
 	var first := land.traffic.add_hungry(["garden_salad"])
 	t.ok(until(first, Traffic.TURNING_IN), "the first turns in, doing %d" % first.doing)
 	var next := land.traffic.add_hungry(["garden_salad"])
@@ -825,8 +824,7 @@ func test_resting_and_hungry_visitors_use_spaces_too(t):
 	t.eq(land.state.in_spaces, {}, "")
 	land.state.hour = 12.0
 	land.traffic._until_hungry = 1e9
-	var counter := put("counter", Vector2i(31, 2))
-	put("menu_board", Vector2i(33, 1), 0, {"menu": ["garden_salad"], "is_open": true})
+	var counter := put("counter", Vector2i(31, 2), 0, {"till": {"items": ["garden_salad"], "every_dish": false, "everything": false, "is_open": true}})
 	t.ok(land.traffic._open_counters().has(counter), "the counter's open")
 	var hungry := land.traffic.add_hungry(["garden_salad"])
 	var ate := until_gone(hungry, Dishes.PATIENCE + Dishes.PATIENCE_SEAT + 90.0)

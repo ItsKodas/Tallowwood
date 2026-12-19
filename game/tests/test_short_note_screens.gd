@@ -282,7 +282,7 @@ func test_the_widest_note_fits(t):
 	var strawberries: String = WIDE + " is short: 20 strawberries." + BY_THE_SIGN
 	t.eq(Stocking.note(land.state, stall[0]), strawberries, "")
 	# A dish with an ingredient there's none of in the shop.
-	land.set_build(board, {"menu": ["pumpkin_wrap"]})
+	sell(counter, ["pumpkin_wrap"])
 	var none_here := Stocking.note(land.state, zone)
 	t.ok(none_here.begins_with("Pumpkin and tomato wraps: no ") and none_here.ends_with(BY_THE_SIGN), none_here)
 	# Nothing spare, with the goods in another shop.

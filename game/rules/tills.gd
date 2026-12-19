@@ -63,3 +63,71 @@ static func set_on(list: Dictionary, thing: String, is_on: bool) -> Dictionary:
 	else:
 		items.erase(thing)
 	return made
+
+
+# The finished tills in a zone, lowest id first.
+static func in_zone(state: Dictionary, zone: int) -> Array:
+	return Zones.shops_in(state, zone).filter(func(id): return is_till(state, state.builds[id]))
+
+
+# Storage that sells: finished, with slots, and not a stockpile, a fridge or goods on the ground.
+static func is_shop_storage(build: Dictionary) -> bool:
+	return Zones.is_storage(build) and build.has("slots") and not Things.is_stockpile(build.what) and build.what != "fridge" \
+		and not Things.is_loose(build.what)
+
+
+# The zone's shop storage, nearest from first (the lower id on a tie), or lowest id first without from.
+static func shop_storage(state: Dictionary, zone: int, from := Vector2.INF) -> Array:
+	if zone == 0:
+		return []
+	var out: Array = Zones.storage_in(state, zone).filter(func(id): return is_shop_storage(state.builds[id]))
+	if from != Vector2.INF:
+		out.sort_custom(func(a, b):
+			var near_a := Plot.middle_of(state.builds[a]).distance_to(from)
+			var near_b := Plot.middle_of(state.builds[b]).distance_to(from)
+			return near_a < near_b if near_a != near_b else a < b)
+	return out
+
+
+# What a till sells now: the items it lists, with, for Everything here, every good in the zone's shop storage (a box
+# always, a counter or bell only with no prep table), and for Every dish every dish (a counter or bell with a fridge or
+# prep table). Nothing for a till in no zone.
+static func sells(state: Dictionary, id: int) -> Array:
+	var build: Dictionary = state.builds.get(id, {})
+	var zone := Zones.zone_of(state, id) if not build.is_empty() else 0
+	if zone == 0:
+		return []
+	var list := list_of(state, id)
+	var is_box_here := is_box(build)
+	var added := []
+	if list.everything and (is_box_here or Zones.prep_tables_in(state, zone).is_empty()):
+		for storage in shop_storage(state, zone):
+			for slot in state.builds[storage].slots:
+				if slot != null and slot.count > 0 and slot.item in Things.GOODS and not slot.item in added:
+					added.append(slot.item)
+	if list.every_dish and not is_box_here and _has_kitchen(state, zone):
+		added.append_array(Dishes.ALL)
+	var out: Array = list.items.filter(func(item): return not item in added)
+	out.append_array(added)
+	return out
+
+
+static func _has_kitchen(state: Dictionary, zone: int) -> bool:
+	return not Zones.prep_tables_in(state, zone).is_empty() \
+		or Zones.storage_in(state, zone).any(func(id): return state.builds[id].what == "fridge")
+
+
+# The dishes a till sells, or nothing while it's shut.
+static func menu(state: Dictionary, id: int) -> Array:
+	if not is_open(state, id):
+		return []
+	return sells(state, id).filter(func(item): return Dishes.is_dish(item))
+
+
+static func is_open(state: Dictionary, id: int) -> bool:
+	var build: Dictionary = state.builds.get(id, {})
+	if build.is_empty():
+		return false
+	if is_box(build):
+		return build.left <= 0
+	return Dishes.why_counter_closed(state, id) == ""

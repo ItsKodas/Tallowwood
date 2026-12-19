@@ -506,7 +506,7 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 	var menu := []
 	var spots: Array = Zones.serving_in(state, zone) if zone != 0 else state.builds.keys().filter(func(id): return Dishes.is_serving_spot(state, state.builds[id]))
 	for id in spots:
-		for dish in Dishes.menu_at(state, id):
+		for dish in Tills.menu(state, id):
 			if not dish in menu:
 				menu.append(dish)
 	var fridges := Kitchen.fridges(state, table)

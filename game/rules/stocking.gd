@@ -49,8 +49,8 @@ static func no_holds() -> Dictionary:
 # What depends only on where things are, made again when a build comes, goes, moves or is finished, a zone changes or a wall
 # changes which building is closed in: {reach: {zone: [id]}, in_reach: {zone: {id: true}}, reached_by: {id: [zone, ...]}
 # (lowest first, for storage in any zone's reach), tables: {zone: [the middle of each prep table working for it]}, back: [id],
-# at: {back store id: its middle}, back_chunks: {Vector2i(middle / CHUNK): [back store id, ...]}, boards: [[id, serving
-# spot, zone]]}. All read only.
+# at: {back store id: its middle}, back_chunks: {Vector2i(middle / CHUNK): [back store id, ...]}, serving: [[serving
+# spot, zone]]}, the finished ones lowest first. All read only.
 static func _places(state: Dictionary) -> Dictionary:
 	var index := Zones.index(state)
 	var buildings := Homestead._buildings_in(state)
@@ -59,7 +59,6 @@ static func _places(state: Dictionary) -> Dictionary:
 		return _cache
 	# What's needed below, from the zones' index rather than every build.
 	var back := []
-	var boards := []
 	var slotless := []
 	# Finished storage, and where each is by its corner: {Vector2i(corner / CHUNK): [the place in slotted, ...]}. And
 	# serving spots, lowest first.
@@ -73,13 +72,10 @@ static func _places(state: Dictionary) -> Dictionary:
 	var builds: Dictionary = state.builds
 	for zone: int in index:
 		var lists: Dictionary = index[zone]
-		for id: int in lists.boards:
-			if builds[id].left <= 0:
-				boards.append(id)
 		for id: int in lists.shops:
 			var build: Dictionary = builds[id]
-			if build.what != "sign" and build.left <= 0:
-				serving.append(id)
+			if build.left <= 0 and Dishes.is_serving_spot(state, build):
+				serving.append([id, zone])
 		for list in [lists.storage, lists.loose]:
 			for id: int in list:
 				var build: Dictionary = builds[id]
@@ -105,9 +101,6 @@ static func _places(state: Dictionary) -> Dictionary:
 				if not build.has("slots"):
 					slotless.append(id)
 	serving.sort()
-	boards = boards.map(func(id): return [id, Dishes.counter_for(state, state.builds[id], serving)]) \
-		.filter(func(one): return one[1] != 0) \
-		.map(func(one): return [one[0], one[1], Zones.zone_of(state, one[1])])
 	var reach := {}
 	var in_reach := {}
 	var reached_by := {}
@@ -152,33 +145,32 @@ static func _places(state: Dictionary) -> Dictionary:
 		spots.make_read_only()
 		middles[zone] = spots
 	back.sort()
-	boards.sort()
 	# Handed out as they are, so nobody changes them by mistake.
-	for board in boards:
-		board.make_read_only()
+	for spot in serving:
+		spot.make_read_only()
 	for zones_of in reached_by.values():
 		zones_of.make_read_only()
 	for ids in back_chunks.values():
 		ids.make_read_only()
-	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, boards]:
+	for list in [reach, in_reach, reached_by, middles, back, at, back_chunks, serving]:
 		list.make_read_only()
 	_cache = {"reach": reach, "in_reach": in_reach, "reached_by": reached_by, "tables": middles, "back": back, "at": at,
-		"back_chunks": back_chunks, "boards": boards}
+		"back_chunks": back_chunks, "serving": serving}
 	_cache.make_read_only()
 	_made_from = [index, buildings, state.builds]
 	_slotless = slotless
 	return _cache
 
 
-# {zone: [dish, ...]}: the dishes on open boards, under the zone of the serving spot each board is for, in Dishes.ALL order.
+# {zone: [dish, ...]}: the dishes on the menus of open counters and bells, under their zone, in Dishes.ALL order.
 static func menus(state: Dictionary) -> Dictionary:
 	var out := {}
-	for board in _places(state).boards:
-		var build: Dictionary = state.builds[board[0]]
-		if not build.get("is_open", false):
+	for spot in _places(state).serving:
+		var menu := Tills.menu(state, spot[0])
+		if menu.is_empty():
 			continue
-		var dishes: Array = out.get_or_add(board[2], [])
-		for dish in build.get("menu", []):
+		var dishes: Array = out.get_or_add(spot[1], [])
+		for dish in menu:
 			if not dish in dishes:
 				dishes.append(dish)
 	for dishes in out.values():
@@ -1054,12 +1046,12 @@ static func _kept_in_reach(places: Dictionary, cooks: Dictionary, ids: Array, it
 	return out
 
 
-# {zone: {item: true}}: the ingredients of every dish on the zone's menu boards, open or closed.
+# {zone: {item: true}}: the ingredients of every dish the zone's counters and bells sell, open or closed.
 static func _cooks_with(state: Dictionary, places: Dictionary) -> Dictionary:
 	var out := {}
-	for board in places.boards:
-		var items: Dictionary = out.get_or_add(board[2], {})
-		for dish in state.builds[board[0]].get("menu", []):
+	for spot in places.serving:
+		var items: Dictionary = out.get_or_add(spot[1], {})
+		for dish in Tills.sells(state, spot[0]).filter(func(item): return Dishes.is_dish(item)):
 			for item in Dishes.RECIPES[dish].takes:
 				items[item] = true
 	return out
