@@ -219,7 +219,8 @@ func _click(tray: BuildTray, tile: Control) -> void:
 
 func test_hot_dishes_on_a_menu(t):
 	shop()
-	land.set_build(board, {"menu": ["hot_chips", "garden_salad"], "is_open": true})
+	# Set straight on the till: a hot dish can't be listed by name until Dishes.OFFERED takes it in.
+	sell(counter, ["hot_chips", "garden_salad"])
 	fill(back, {"potatoes": 20, "wings": 12, "lettuces": 20, "tomatoes": 20})
 	fill(crate_in, {"cut_chips": 8, "radishes": 20})
 	var needs := Stocking.needs(land.state)
@@ -243,11 +244,11 @@ func test_hot_dishes_on_a_menu(t):
 	land.set_build(fridge, {"slots": Bag.empty(Things.BUILDS.fridge.slots)})
 	var asked := Staff.wanted_dish(land, "Kim", land.state.builds[table])
 	t.ok(asked != "hot_chips", "never hot chips at a prep table: %s" % asked)
-	land.set_build(board, {"menu": ["hot_chips"], "is_open": true})
+	sell(counter, ["hot_chips"])
 	t.eq(Staff.wanted_dish(land, "Kim", land.state.builds[table]), "", "nothing to make for hot chips alone")
 	var wings := Stocking.needs(land.state)
 	t.ok(wings.any(func(n): return n.item == "potatoes"), "potatoes are needed for hot chips")
-	land.set_build(board, {"menu": ["chicken_wings"], "is_open": true})
+	sell(counter, ["chicken_wings"])
 	t.ok(Stocking.needs(land.state).any(func(n): return n.item == "wings") or Stocking.uses(land.state, zone).has("wings"), "wings are named")
 
 
@@ -284,7 +285,7 @@ func test_prep_strip_lists_lots(t):
 # Cut chips lying about out the back, in a crate and in a pile, are left where they are.
 func test_cut_chips_are_never_carried(t):
 	shop()
-	land.set_build(board, {"menu": ["garden_salad"], "is_open": true})
+	sell(counter, ["garden_salad"])
 	# Hot plates can't be stored, but one dropped out the back must still be left alone.
 	fill(back, {"cut_chips": 8, "hot_chips": 3, "lettuces": 20})
 	pile_of("cut_chips", 6, Vector2i(62, 40))
@@ -302,13 +303,14 @@ func test_cut_chips_are_never_carried(t):
 		t.ok(not Dishes.MADE.has(stop.item), "a tidy never picks up %s" % stop.item)
 
 
-# Until the hotbox serves, nobody can put a hot dish on a menu, and no driver wants one.
+# Until the hotbox serves, nobody can put a hot dish on a till by name, and no driver wants one.
 func test_hot_dishes_are_not_offered_yet(t):
 	kitchen()
 	t.eq(Dishes.OFFERED, Dishes.COLD, "")
-	t.eq(land.kitchen.set_menu(SAM, board, ["hot_chips"], true), Homestead.NONSENSE, "can't be put on a menu")
-	t.eq(land.state.builds[board].menu, ["garden_salad"], "the menu is as it was")
-	t.eq(land.kitchen.set_menu(SAM, board, ["garden_salad", "fruit_cup"], true), "", "a cold one can")
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true}), Tills.NOT_SOLD_THERE, "can't be put on a till")
+	t.eq(Tills.list_of(land.state, counter).items, ["garden_salad"], "the list is as it was")
+	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "fruit_cup", "is_on": true}), "", "a cold one can")
+	t.eq(Tills.list_of(land.state, counter).items, ["garden_salad", "fruit_cup"], "")
 	for i in 40:
 		var wants: Array = land.traffic.add_hungry().hungry
 		for dish in wants:

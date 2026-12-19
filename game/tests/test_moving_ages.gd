@@ -22,8 +22,9 @@ func old(item: String, many: int) -> Dictionary:
 	return {"item": item, "count": many}.merged(OLD)
 
 
-func sign_selling(item: String, cell := Vector2i(24, 4)) -> int:
-	var id := put("sign", cell, {"sells": [item]})
+# An honesty box that lists just this, in the shop's zone.
+func box_selling(item: String, cell := Vector2i(24, 4)) -> int:
+	var id := till_selling([item], cell)
 	assert(Zones.zone_of(land.state, id) == zone)
 	return id
 
@@ -53,8 +54,8 @@ func many_of(list: Array, item: String) -> int:
 func test_stocker_keeps_ages(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
-	sign_selling("tomatoes")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	box_selling("tomatoes")
 	hold_slots(back, [old("tomatoes", 30)])
 	stocker()
 	trip_done()
@@ -70,8 +71,8 @@ func test_stocker_keeps_ages(t):
 func test_stocker_room_counts_days(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
-	sign_selling("tomatoes")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	box_selling("tomatoes")
 	var stack := Bag.stack_of("tomatoes")
 	var wood := {"item": "wood", "count": Bag.stack_of("wood")}
 	var slots := []
@@ -98,7 +99,7 @@ func test_stocker_room_counts_days(t):
 func test_spilled_pile_keeps_age(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	for id in [back, crate_in]:
 		hold_slots(id, range(Things.BUILDS.crate.slots).map(func(_i): return {"item": "wood", "count": Bag.stack_of("wood")}))
 	stocker()
@@ -127,7 +128,7 @@ func test_spilled_pile_keeps_age(t):
 func test_a_spill_from_a_trip_keeps_age(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	for id in [back, crate_in]:
 		hold_slots(id, range(Things.BUILDS.crate.slots).map(func(_i): return {"item": "wood", "count": Bag.stack_of("wood")}))
 	stocker()
@@ -147,7 +148,7 @@ func test_a_spill_from_a_trip_keeps_age(t):
 func test_saved_loads_keep_ages(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
 	stocker()
 	var walker := land.staff.walker_of("Mo")
 	walker.loads = [{"item": "tomatoes", "many": 5, "from": back, "cell": Vector2i(60, 40), "like": OLD.duplicate()}]
@@ -263,8 +264,8 @@ func test_pockets_keep_ages(t):
 # day, and the far one 20 of the other. Gives the near crate.
 func _two_days_shop(on_shelf: Dictionary, near: Dictionary, far: Dictionary) -> int:
 	shop()
-	land.set_build(board, {"is_open": false})
-	sign_selling("tomatoes")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	box_selling("tomatoes")
 	var wood := {"item": "wood", "count": Bag.stack_of("wood")}
 	hold_slots(crate_in, [wood.duplicate(), wood.duplicate(), wood.duplicate(), {"item": "tomatoes", "count": 10}.merged(on_shelf)])
 	var close := out_back(Vector2i(32, 14))
@@ -304,8 +305,8 @@ func test_the_stocker_fetches_today_for_todays_room(t):
 func test_a_drop_with_no_room_is_skipped_a_while(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
-	sign_selling("tomatoes")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	box_selling("tomatoes")
 	hold_slots(back, [old("tomatoes", 20)])
 	stocker()
 	t.ok(until_carrying(), "on the way with them")
@@ -321,8 +322,8 @@ func test_a_drop_with_no_room_is_skipped_a_while(t):
 func test_a_full_drop_isnt_skipped(t):
 	_clock()
 	shop()
-	land.set_build(board, {"is_open": false})
-	sign_selling("tomatoes")
+	land.request(SAM, "till_open", {"id": counter, "is_open": false})
+	box_selling("tomatoes")
 	hold_slots(back, [old("tomatoes", 20)])
 	stocker()
 	t.ok(until_carrying(), "on the way with them")

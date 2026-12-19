@@ -51,9 +51,9 @@ func test_potatoes_grow(t):
 
 func test_potatoes_sell_for_3(t):
 	shop()
-	var sign := put("sign", Vector2i(24, 4), {"sells": ["potatoes"]})
+	var box := till_selling(["potatoes"], Vector2i(24, 4))
 	fill(crate_in, {"potatoes": 8})
-	t.eq(Zones.zone_of(land.state, sign), zone, "the sign is in the shop")
+	t.eq(Zones.zone_of(land.state, box), zone, "the honesty box is in the shop")
 	var before: int = land.state.money
 	t.eq(land.sell("potatoes", 2, crate_in, Vector2.ZERO), 2, "two sold")
 	t.eq(land.state.money - before, 6, "$3 each")

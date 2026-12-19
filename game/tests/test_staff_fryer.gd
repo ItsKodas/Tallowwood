@@ -52,8 +52,9 @@ func hotbox_of(given: Array, cell := Vector2i(24, 10)) -> int:
 	return id
 
 
+# The counter sells just these, set straight on its till: a hot dish can't be listed by name until Dishes.OFFERED takes it in.
 func on_menu(dishes: Array) -> void:
-	land.set_build(board, {"menu": dishes, "is_open": true})
+	sell(counter, dishes)
 
 
 func wanted() -> String:
@@ -270,3 +271,4 @@ func test_staff_never_work_a_fryer(t):
 	t.ok(not Staff.POSTS.has("fryer") and not Staff.POSTS.values().any(func(kinds): return "fryer" in kinds), "no fryer in POSTS")
 	for job in Staff.JOBS:
 		t.ok(not Staff.is_post_for(land.state, job, land.state.builds[fryer]), "%s: not a post" % job)
+
