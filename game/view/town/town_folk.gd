@@ -1,8 +1,8 @@
 class_name TownFolk
 extends Node3D
 
-# Tallowwood's own people, the same on every PC and never in the save: Lorna and Bert behind their counters, two locals on the
-# benches and one looking in the newsagency's window. They're figures in fixed looks, drawn as everyone is. A keeper says
+# Tallowwood's own people, the same on every PC and never in the save: Lorna, Bert, Ray, Col and Dot behind their counters,
+# two locals on the benches and one looking in Ray's window. They're figures in fixed looks, drawn as everyone is. A keeper says
 # hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open.
 #
 # Their wares too: what's on each display, drawn by TownThingsLook on top of it, with a price tag over it ("$45", or "Sold"
@@ -10,6 +10,9 @@ extends Node3D
 
 const LORNA := "town:lorna"
 const BERT := "town:bert"
+const RAY := "town:ray"
+const COL := "town:col"
+const DOT := "town:dot"
 const HELLO_WITHIN := 4.0
 # Strangers' soft shades, so they never look like one of us.
 const LOOKS := {
@@ -17,6 +20,12 @@ const LOOKS := {
 		"top": "cardigan", "color": "rose", "pants": "jeans", "pants_color": "navy", "glasses": "plain", "eyes": "round"},
 	BERT: {"gender": "male", "skin": "sand", "build": "larger", "height": "tall", "hair": "thinning", "hair_color": "white",
 		"beard": "mustache", "top": "button", "color": "stone", "pants": "cargo", "pants_color": "khaki", "nose": "broad"},
+	RAY: {"gender": "male", "skin": "ivory", "build": "regular", "height": "short", "hair": "thinning", "hair_color": "grey",
+		"glasses": "plain", "top": "cardigan", "color": "stone", "pants": "jeans", "pants_color": "charcoal"},
+	COL: {"gender": "male", "skin": "bronze", "build": "larger", "height": "tall", "hair": "short", "hair_color": "black",
+		"beard": "mustache", "hat": "cap", "top": "button", "color": "sage", "pants": "shorts", "pants_color": "khaki"},
+	DOT: {"gender": "female", "skin": "brown", "build": "larger", "height": "short", "hair": "short", "hair_color": "grey",
+		"hat": "widebrim", "top": "tee", "color": "rose", "pants": "shorts", "pants_color": "olive"},
 	"town:local 0": {"gender": "male", "skin": "brown", "build": "regular", "height": "short", "hair": "short", "hair_color": "grey",
 		"hat": "widebrim", "top": "flannel", "color": "brick", "pants": "jeans", "pants_color": "charcoal"},
 	"town:local 1": {"gender": "female", "skin": "ivory", "build": "regular", "height": "middle", "hair": "long", "hair_color": "red",
@@ -24,14 +33,14 @@ const LOOKS := {
 	"town:local 2": {"gender": "male", "skin": "bronze", "build": "larger", "height": "middle", "hair": "buzz", "hair_color": "black",
 		"hat": "cap", "top": "polo", "color": "denim", "pants": "track", "pants_color": "navy"},
 }
-const KEEPERS := {LORNA: "lornas", BERT: "berts"}
+const KEEPERS := {LORNA: "lornas", BERT: "berts", RAY: "rays", COL: "cols", DOT: "dots"}
 const SOLD := "Sold"
 # A ware's no bigger than this on a shelf or a table, across, from front to back and high: a bowser's shrunk to sit on one.
 # On a floor spot it stands full size.
 const WARE_MOST := Vector3(1.84, 1.1, 0.9)
 # A price tag's this far over the top of what it's for.
 const TAG_UP := 0.18
-# Where the locals are: on a bench, by its index in Town.BENCHES, or standing, facing the newsagency's window.
+# Where the locals are: on a bench, by its index in Town.BENCHES, or standing, facing Ray's window.
 const LOCALS := [
 	{"id": "town:local 0", "bench": 0},
 	{"id": "town:local 1", "bench": 1},
