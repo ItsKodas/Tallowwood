@@ -45,12 +45,13 @@ func _myself() -> Control:
 	_me.tooltip_text = "Drag to turn around"
 	_me.wear(look)
 	var worn := []
-	for one in [["Hat", "head", "hat"], ["Shirt", "top", "top"], ["Pants", "pants", "pants"], ["Boots", "boots", ""]]:
-		var is_empty: bool = look.get(one[2], "") == "none"
+	var filled := Looks.filled(look)
+	for one in [["Hat", "head", "hat"], ["Shirt", "top", "top"], ["Pants", "pants", "pants"], ["Shoes", "boots", "shoes"]]:
+		var is_empty: bool = filled[one[2]] == "none"
 		var shot := LookShot.new(one[1])
 		add_child(shot, false, Node.INTERNAL_MODE_FRONT)
-		shot.show_look(look)
-		worn.append(WearSlot.new(one[0], null if is_empty else shot.get_texture(), "Work boots" if one[2] == "" else Creator.NAMES[one[2]][look[one[2]]]))
+		shot.show_look(filled)
+		worn.append(WearSlot.new(one[0], null if is_empty else shot.get_texture(), Creator.NAMES[one[2]].get(filled[one[2]], "")))
 	back_slot = WearSlot.new("Backpack", null, "")
 	back_slot.cells = Vector2i(29, 29)
 	var out := Chunky.row([Chunky.stack(worn, 6), _me, Chunky.stack([back_slot], 6)], 0)

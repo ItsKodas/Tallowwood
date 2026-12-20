@@ -12,7 +12,6 @@ const TAPE := Color("d5dcd899")
 # A wide-brim hat's brown felt.
 const FELT := Color("7a5538")
 const BELT := Color("5c3b2e")
-const BOOTS := Color("a06a3c")
 const SOLE := Color("3a2a2c")
 const BUCKLE := Color("e3c56a")
 const CREAM := Color("f3ead8")
@@ -36,6 +35,18 @@ const KNEE := 0.47
 const ANKLE := 0.139
 const KNEE_OVER := 0.03
 const LEGS_OUT := {"male": 0.112, "female": 0.092}
+# Pants down to the boots. The rest leave the legs bare below them.
+const LONG_PANTS := ["jeans", "cargo", "track", "overalls", "chinos"]
+# How much looser than jeans each is round the leg.
+const LOOSE := {"cargo": 0.012, "track": 0.012}
+# What's worn round the waist instead of a belt and buckle. Drawstrings go on the first two.
+# A flannel's check: how far apart its bands are, how tall each is, and where round the body its lines go, from the front.
+const CHECK := 0.09
+const CHECK_BAND := 0.026
+const CHECK_LINES := [0.34, -0.34, 0.98, -0.98, PI / 2.0, -PI / 2.0, 2.2, -2.2, 2.8, -2.8]
+# A long sleeve's shape down the arm, from the cuff up.
+const SLEEVE := [[-0.48, 0.054, 0.06], [-0.34, 0.064, 0.07], [-0.2, 0.066, 0.074], [-0.06, 0.072, 0.08], [0.02, 0.058, 0.068]]
+const WAISTBANDS := ["track", "boardies", "overalls", "skirt", "long_skirt"]
 const LID := 0.1
 const MOUTH_DARK := Color("5a2430")
 const TEETH := Color("fbf5ea")
@@ -295,34 +306,97 @@ static func _leg(blocks: Blocks, look: Dictionary, side: float, half: String, fo
 	var skin: Color = PlainLook.skin(look)
 	var is_man: bool = look.gender == "male"
 	var thick := 1.0 if is_man else 0.9
-	var loose := 0.012 if look.pants in ["cargo", "track"] else 0.0
+	var loose: float = LOOSE.get(look.pants, 0.0)
 	var ends: Vector2 = {"": Vector2(0.0, 1.0), "thigh": Vector2(KNEE - KNEE_OVER, 1.0), "shin": Vector2(0.0, KNEE + KNEE_OVER), "boot": Vector2.ZERO}[half]
 	var add := _add_part.bind(blocks, ends, foot)
 	if half in ["", "boot"]:
-		blocks.loft([[0.0, 0.078, 0.145, 0, 0.035], [0.035, 0.08, 0.147, 0, 0.035]], SOLE, foot)
-		blocks.loft([[0.035, 0.072, 0.135, 0, 0.035], [0.085, 0.07, 0.125, 0, 0.03], [0.125, 0.068, 0.085, 0, -0.01], [0.21, 0.07, 0.08, 0, -0.01]], BOOTS, foot)
-	if look.pants == "shorts":
-		add.call([[0.2, 0.066 * thick, 0.074 * thick, 0, -0.008], [0.27, 0.068 * thick, 0.077 * thick, 0, -0.01]], CREAM)
-		add.call([[0.26, 0.058 * thick, 0.066 * thick, 0, -0.01], [0.36, 0.066 * thick, 0.08 * thick, 0, -0.014], [0.47, 0.06 * thick, 0.066 * thick], [0.6, 0.08 * thick, 0.09 * thick]], skin)
-		add.call([[0.52, 0.101 * thick, 0.112 * thick], [0.555, 0.101 * thick, 0.112 * thick]], color.darkened(0.2))
-		add.call([[0.555, 0.098 * thick, 0.11 * thick], [0.82, 0.1, 0.12, -side * 0.004]], color)
+		_shoe(blocks, look, foot)
+	if half == "boot":
 		return
+	if not look.pants in LONG_PANTS:
+		# Bare legs, from the shoe up to under whatever's worn.
+		add.call([[0.2, 0.054 * thick, 0.062 * thick, 0, -0.008], [0.36, 0.066 * thick, 0.08 * thick, 0, -0.014], [0.47, 0.06 * thick, 0.066 * thick], [0.6, 0.08 * thick, 0.09 * thick], [0.76, 0.09 * thick, 0.1 * thick]], skin)
+	match look.pants:
+		"shorts":
+			add.call([[0.52, 0.101 * thick, 0.112 * thick], [0.555, 0.101 * thick, 0.112 * thick]], color.darkened(0.2))
+			add.call([[0.555, 0.098 * thick, 0.11 * thick], [0.82, 0.1, 0.12, -side * 0.004]], color)
+			return
+		"stubbies":
+			# Short work shorts, well above the knee.
+			add.call([[0.645, 0.1 * thick, 0.112 * thick, side * 0.004], [0.67, 0.1 * thick, 0.112 * thick, side * 0.004]], color.darkened(0.2))
+			add.call([[0.67, 0.097 * thick, 0.11 * thick, side * 0.003], [0.82, 0.1, 0.12, -side * 0.004]], color)
+			return
+		"boardies":
+			# Loose to just below the knee, with a pale band round the hem and a stripe down the outside.
+			add.call([[0.45, 0.106 * thick, 0.116 * thick], [0.52, 0.106 * thick, 0.116 * thick]], color.lightened(0.3))
+			add.call([[0.52, 0.104 * thick, 0.115 * thick], [0.66, 0.104 * thick, 0.116 * thick], [0.82, 0.104, 0.122, -side * 0.004]], color)
+			add.call([[0.452, 0.012, 0.03, side * (0.104 * thick - 0.002)], [0.66, 0.012, 0.03, side * (0.104 * thick - 0.002)], [0.8, 0.012, 0.03, side * 0.098]], CREAM)
+			return
+		"skirt", "long_skirt":
+			# Half a skirt on each leg, flaring out and over to meet the other half, so it moves with the legs and lies on the lap
+			# when they sit.
+			var hem := 0.5 if look.pants == "skirt" else 0.2
+			var rows := [[0.84, 0.104, 0.124, -side * 0.006], [0.7, 0.115, 0.13, -side * 0.02], [0.5, 0.13, 0.14, -side * 0.034]]
+			if hem < 0.5:
+				rows.append([0.2, 0.15, 0.155, -side * 0.05])
+			rows.reverse()
+			rows[0] = rows[0].duplicate()
+			add.call([[hem, rows[0][1] + 0.003, rows[0][2] + 0.003, rows[0][3]], [hem + 0.03, rows[0][1] + 0.002, rows[0][2] + 0.002, rows[0][3]]], color.darkened(0.22))
+			rows[0][0] = hem + 0.03
+			add.call(rows, color)
+			return
 	if look.pants in ["jeans", "overalls"]:
 		add.call([[0.19, 0.078, 0.088, 0, -0.01], [0.225, 0.08, 0.09, 0, -0.01]], color.lightened(0.4))
 	else:
-		add.call([[0.185, 0.074, 0.084, 0, -0.01], [0.23, 0.074, 0.084, 0, -0.01]], color.darkened(0.25))
-	if is_man:
-		add.call([[0.2, 0.074 + loose, 0.084 + loose, 0, -0.005], [0.48, 0.082 + loose, 0.09 + loose], [0.84, 0.1, 0.118, -side * 0.006]], color)
-	else:
-		add.call([[0.2, 0.064 + loose, 0.074 + loose, 0, -0.005], [0.36, 0.07 + loose, 0.084 + loose, 0, -0.008], [0.48, 0.068 + loose, 0.078 + loose], [0.8, 0.1, 0.12, side * 0.002]], color)
+		add.call([[0.185, 0.074 + loose, 0.084 + loose, 0, -0.01], [0.23, 0.074 + loose, 0.084 + loose, 0, -0.01]], color.darkened(0.25))
+	var leg: Array = [[0.2, 0.074 + loose, 0.084 + loose, 0, -0.005], [0.48, 0.082 + loose, 0.09 + loose], [0.84, 0.1, 0.118, -side * 0.006]]
+	if not is_man:
+		leg = [[0.2, 0.064 + loose, 0.074 + loose, 0, -0.005], [0.36, 0.07 + loose, 0.084 + loose, 0, -0.008], [0.48, 0.068 + loose, 0.078 + loose], [0.8, 0.1, 0.12, side * 0.002]]
+	add.call(leg, color)
 	match look.pants:
 		"cargo" when half in ["", "thigh"]:
 			var out := 0.1 * thick + 0.008
 			blocks.box(foot + Vector3(side * out, 0.53, 0.005), Vector3(0.035, 0.15, 0.125), color.lightened(0.1))
 			blocks.box(foot + Vector3(side * (out + 0.004), 0.595, 0.005), Vector3(0.04, 0.04, 0.135), color.darkened(0.25))
 		"track":
-			var low := 0.076 if is_man else 0.067
-			add.call([[0.23, 0.014, 0.034, side * (low + 0.008)], [0.48, 0.014, 0.034, side * (low + 0.014)], [0.84, 0.014, 0.034, side * 0.094]], CREAM)
+			# A stripe down the outside of each leg, lying on it all the way.
+			var rows := []
+			for at in [0.23, 0.36, 0.48, 0.66, leg.back()[0]]:
+				var ring := ring_at(leg, at)
+				rows.append([at, 0.008, 0.03, side * (ring[1] - 0.003) + ring[3], ring[4]])
+			add.call(rows, CREAM)
+		"chinos":
+			# A pressed crease down the front of each leg.
+			var rows := []
+			for at in [0.23, 0.36, 0.48, 0.66, leg.back()[0] - 0.04]:
+				var ring := ring_at(leg, at)
+				rows.append([at, 0.006, 0.01, ring[3], ring[4] + ring[2] - 0.006])
+			add.call(rows, color.lightened(0.08))
+
+
+# Boots, sneakers with socks, or thongs on bare feet, from the ground up.
+static func _shoe(blocks: Blocks, look: Dictionary, foot: Vector3) -> void:
+	var color := PlainLook.shoes(look)
+	var thick := 1.0 if look.gender == "male" else 0.9
+	match look.get("shoes", "boots"):
+		"sneakers":
+			blocks.loft([[0.0, 0.074, 0.142, 0, 0.035], [0.032, 0.076, 0.144, 0, 0.035]], CREAM, foot)
+			blocks.loft([[0.032, 0.07, 0.134, 0, 0.035], [0.07, 0.066, 0.122, 0, 0.03], [0.1, 0.06, 0.082, 0, -0.004], [0.12, 0.058, 0.07, 0, -0.008]], color, foot)
+			# Laces down the front, and a pale stripe along each side.
+			blocks.box(foot + Vector3(0.0, 0.085, 0.085), Vector3(0.05, 0.016, 0.08), color.lightened(0.35) if color.get_luminance() < 0.6 else color.darkened(0.3), Basis(Vector3.RIGHT, 0.35))
+			blocks.loft([[0.045, 0.072, 0.06, 0, 0.0], [0.065, 0.069, 0.06, 0, 0.0]], CREAM if color.get_luminance() < 0.6 else color.darkened(0.25), foot)
+			blocks.loft([[0.1, 0.056 * thick, 0.064 * thick, 0, -0.008], [0.24, 0.062 * thick, 0.07 * thick, 0, -0.008]], CREAM, foot)
+		"thongs":
+			blocks.loft([[0.0, 0.07, 0.142, 0, 0.03], [0.022, 0.072, 0.144, 0, 0.03]], color, foot)
+			blocks.loft([[0.022, 0.05, 0.11, 0, 0.035], [0.05, 0.052, 0.1, 0, 0.028], [0.09, 0.05, 0.07, 0, 0.0], [0.21, 0.054 * thick, 0.062 * thick, 0, -0.008]], PlainLook.skin(look), foot)
+			# The strap, from between the toes back to either side.
+			for side in [-1.0, 1.0]:
+				blocks.box(foot + Vector3(side * 0.03, 0.05, 0.085), Vector3(0.022, 0.022, 0.09), color.darkened(0.25), Basis(Vector3.UP, -side * 0.6))
+		_:
+			blocks.loft([[0.0, 0.078, 0.145, 0, 0.035], [0.035, 0.08, 0.147, 0, 0.035]], SOLE, foot)
+			blocks.loft([[0.035, 0.072, 0.135, 0, 0.035], [0.085, 0.07, 0.125, 0, 0.03], [0.125, 0.068, 0.085, 0, -0.01], [0.21, 0.07, 0.08, 0, -0.01]], color, foot)
+			# Work socks, which only show above the boot under shorts or a skirt.
+			blocks.loft([[0.2, 0.066 * thick, 0.074 * thick, 0, -0.008], [0.27, 0.068 * thick, 0.077 * thick, 0, -0.01]], CREAM, foot)
 
 
 static func _add_part(rings: Array, color: Color, blocks: Blocks, ends: Vector2, at: Vector3) -> void:
@@ -341,9 +415,9 @@ static func _hips(blocks: Blocks, look: Dictionary) -> void:
 		blocks.loft([[0.74, 0.192, 0.126], [0.82, 0.192, 0.126], [0.9, 0.16, 0.11]], color)
 	var belt := 0.935 if is_man else 0.893
 	var around := [[belt - 0.02, 0.189, 0.122], [belt + 0.02, 0.189, 0.122]] if is_man else [[belt - 0.018, 0.164, 0.117], [belt + 0.019, 0.154, 0.11]]
-	if look.pants in ["track", "overalls"]:
+	if look.pants in WAISTBANDS:
 		blocks.loft(around, color.darkened(0.15))
-		if look.pants == "track":
+		if look.pants in ["track", "boardies"]:
 			for side in [-1.0, 1.0]:
 				blocks.box(Vector3(side * 0.014, belt - 0.03, 0.124), Vector3(0.01, 0.07, 0.014), CREAM)
 	else:
@@ -366,8 +440,11 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 			var edge := chest + 0.085
 			blocks.loft(_part(rings, rings[0][0], edge), shirt)
 			blocks.loft(_part(rings, edge, rings.back()[0]), skin)
+			# A scooped neck, stepped down to its lowest in the middle.
+			_down_front(blocks, rings, 0.0, edge - 0.035, edge + 0.004, 0.13 if is_man else 0.1, skin, 0.006)
+			_down_front(blocks, rings, 0.0, edge - 0.06, edge + 0.004, 0.075 if is_man else 0.058, skin, 0.006)
 			for side in [-1.0, 1.0]:
-				_strap(blocks, rings, side * (0.1 if is_man else 0.078), edge - 0.01, 0.05, shirt)
+				_strap(blocks, rings, side * (0.098 if is_man else 0.076), edge - 0.01, 0.04 if is_man else 0.034, shirt)
 			blocks.loft([ring_at(rings, chest - 0.2, 0.004), ring_at(rings, chest - 0.17, 0.004)], shirt.darkened(0.3))
 		"hivis":
 			var split := chest - 0.06
@@ -387,8 +464,13 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 			blocks.loft(rings, shirt)
 	match look.top:
 		"work", "flannel", "hivis", "button", "longsleeve":
+			# A collar standing round the neck, with its points lying on the chest.
+			var collar := NAVY if look.top == "hivis" else shirt.darkened(0.42 if look.top == "flannel" else 0.22)
+			blocks.loft([[neck - 0.04, wide + 0.034, wide + 0.03, 0, -0.004], [neck + 0.008, wide + 0.022, wide + 0.02, 0, -0.008]], collar)
 			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(side * 0.058, neck - 0.005, 0.068), Vector3(0.075, 0.05, 0.05), (NAVY if look.top == "hivis" else shirt.darkened(0.36)), Basis(Vector3.BACK, side * 0.6))
+				# From the side of the neck down and in, so the two make a V.
+				var at := neck - 0.04
+				blocks.box(Vector3(side * 0.04, at, _front(rings, at) + 0.004), Vector3(0.036, 0.074, 0.016), collar, Basis(Vector3.BACK, -side * 0.6))
 		"tee":
 			blocks.loft([[neck - 0.02, wide + 0.022, wide + 0.02], [neck + 0.012, wide + 0.012, wide + 0.012]], shirt.darkened(0.36))
 			blocks.loft([ring_at(rings, chest - 0.03, 0.004), ring_at(rings, chest + 0.035, 0.004)], CREAM)
@@ -431,12 +513,19 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 				blocks.box(Vector3(side * 0.09, chest + 0.04, _front(rings, chest + 0.04) - 0.001), Vector3(0.078, 0.026, 0.02), shirt.darkened(0.4))
 				blocks.box(Vector3(side * 0.09, chest + 0.03, _front(rings, chest + 0.03) + 0.01), Vector3(0.012, 0.012, 0.01), CREAM)
 	if look.top == "flannel":
-		var dark := shirt.darkened(0.42)
-		for i in 4:
-			var at := chest - 0.24 + i * 0.1
-			blocks.loft([ring_at(rings, at, 0.002), ring_at(rings, at + 0.026, 0.002)], dark)
-		for x in [-0.12, -0.055, 0.055, 0.12]:
-			_strap(blocks, rings, x * (1.0 if is_man else 0.84), rings[0][0] + 0.01, 0.02, dark)
+		# A check: dark bands round the body, each with a thin pale line above it, crossed by dark lines that go all the way
+		# round. The sleeves' bands are at the same heights. See checks().
+		var dark := shirt.darkened(0.4)
+		for at: float in checks(look):
+			blocks.loft([ring_at(rings, at, 0.003), ring_at(rings, at + CHECK_BAND, 0.003)], dark)
+			blocks.loft([ring_at(rings, at + CHECK_BAND + 0.022, 0.002), ring_at(rings, at + CHECK_BAND + 0.036, 0.002)], shirt.lightened(0.2))
+		var top: float = rings[-2][0] - 0.01
+		for around: float in CHECK_LINES:
+			var rows := []
+			for at in [rings[0][0] + 0.005] + rings.map(func(ring): return ring[0]).filter(func(high): return high > rings[0][0] + 0.006 and high < top) + [top]:
+				var ring := ring_at(rings, at, 0.002)
+				rows.append([at, 0.013, 0.013, sin(around) * ring[1], ring[4] + cos(around) * ring[2]])
+			blocks.loft(rows, dark)
 	if look.top in ["work", "flannel", "longsleeve"]:
 		for i in 3:
 			var at := chest + 0.06 - i * 0.085
@@ -458,6 +547,17 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 			_strap(blocks, rings, side * (half - 0.022), top - 0.02, 0.034, color.darkened(0.12), 0.012)
 			blocks.box(Vector3(side * (half - 0.022), top - 0.015, _front(rings, top) + 0.014), Vector3(0.03, 0.03, 0.02), BUCKLE)
 		blocks.box(Vector3(0.0, chest - 0.05, _front(rings, chest - 0.05) + 0.016), Vector3(0.1, 0.075, 0.014), color.darkened(0.2))
+
+
+# The heights of a flannel's bands, from just above the hem to the shoulders, for the body and the sleeves alike.
+static func checks(look: Dictionary) -> Array:
+	var rings: Array = TORSO[look.gender]
+	var out := []
+	var at: float = rings[0][0] + 0.035
+	while at + CHECK_BAND < rings[-2][0] - 0.01:
+		out.append(at)
+		at += CHECK
+	return out
 
 
 # The body's shape at this height, a little bigger all round.
@@ -519,13 +619,15 @@ static func arm(look: Dictionary, half := "") -> Blocks:
 	var long := 1.0 if look.gender == "male" else 0.93
 	var ring := func(y: float, wide: float, deep: float) -> Array: return [y * long, wide * thick, deep * thick]
 	add.call([ring.call(-0.62, 0.032, 0.046), ring.call(-0.55, 0.04, 0.056), ring.call(-0.49, 0.036, 0.042)], skin)
-	var sleeve := shirt.darkened(0.14)
+	# The flannel's sleeves are the same as its body, so the check lines up.
+	var sleeve := shirt if look.top == "flannel" else shirt.darkened(0.14)
 	var trim := shirt.darkened(0.36)
 	var is_short: bool = look.top in ["work", "tee", "singlet", "polo", "hivis_polo"]
 	if is_short:
 		add.call([ring.call(-0.5, 0.04, 0.044), ring.call(-0.34, 0.054, 0.058), ring.call(-0.2, 0.056, 0.06)], skin)
 	if look.top == "singlet":
-		add.call([ring.call(-0.21, 0.056, 0.06), ring.call(-0.07, 0.068, 0.074), ring.call(0.01, 0.056, 0.064), ring.call(0.035, 0.03, 0.04)], skin.darkened(0.04))
+		# The same skin as the shoulders it meets.
+		add.call([ring.call(-0.21, 0.056, 0.06), ring.call(-0.07, 0.066, 0.072), ring.call(0.01, 0.054, 0.062), ring.call(0.035, 0.03, 0.04)], skin)
 		return blocks
 	if is_short:
 		add.call([ring.call(-0.25, 0.07, 0.078), ring.call(-0.21, 0.07, 0.078)], NAVY if look.top == "hivis_polo" else trim)
@@ -535,10 +637,25 @@ static func arm(look: Dictionary, half := "") -> Blocks:
 		add.call([ring.call(-0.48, 0.054, 0.06), ring.call(-0.34, 0.064, 0.07), ring.call(-0.2, 0.066, 0.074)], NAVY if look.top == "hivis" else sleeve)
 		if look.top == "hivis":
 			add.call([ring.call(-0.35, 0.068, 0.074), ring.call(-0.3, 0.069, 0.076)], TAPE)
-	add.call([ring.call(-0.21, 0.066, 0.074), ring.call(-0.06, 0.075, 0.084), ring.call(0.02, 0.06, 0.07), ring.call(0.045, 0.03, 0.04)], sleeve)
+	add.call([ring.call(-0.21, 0.066, 0.074), ring.call(-0.06, 0.072, 0.08), ring.call(0.02, 0.058, 0.068), ring.call(0.045, 0.03, 0.04)], sleeve)
 	if look.top == "flannel":
-		for at in [-0.42, -0.32, -0.22, -0.12]:
-			add.call([ring.call(at, 0.07, 0.077), ring.call(at + 0.026, 0.07, 0.077)] if at > -0.3 else [ring.call(at, 0.065, 0.071), ring.call(at + 0.026, 0.066, 0.073)], shirt.darkened(0.45))
+		# The body's bands at the same heights, and lines down the front, back and both sides.
+		var dark := shirt.darkened(0.4)
+		var root: float = BUILDS[look.gender].arm.y
+		var reach := func(y: float, more: float) -> Array:
+			var r := ring_at(SLEEVE, y, more)
+			return ring.call(y, r[1], r[2])
+		for at: float in checks(look):
+			var y := (at - root) / long
+			if y > -0.46 and y < -0.07:
+				add.call([reach.call(y, 0.004), reach.call(y + CHECK_BAND / long, 0.004)], dark)
+				add.call([reach.call(y + (CHECK_BAND + 0.022) / long, 0.003), reach.call(y + (CHECK_BAND + 0.036) / long, 0.003)], shirt.lightened(0.2))
+		for around in [0.0, PI / 2.0, PI, -PI / 2.0]:
+			var rows := []
+			for y in [-0.46, -0.34, -0.2, -0.07]:
+				var r: Array = reach.call(y, 0.002)
+				rows.append([r[0], 0.012, 0.012, sin(around) * r[1], cos(around) * r[2]])
+			add.call(rows, dark)
 	return blocks
 
 
@@ -756,13 +873,61 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool) -
 				blocks.lump(Vector3(cos(around) * 0.1, 0.292, sin(around) * 0.105), Vector3(0.115, 0.1, 0.115), color.lightened(0.07 * (i % 2)), 6)
 			blocks.lump(Vector3(0.0, 0.325, 0.0), Vector3(0.17, 0.1, 0.17), color, 7)
 		return
-	var low := 0.1 if hair == "short" else 0.07
+	if hair == "bob":
+		_bob(blocks, color, under_hat)
+		return
+	var low := 0.1 if hair in ["short", "mullet"] else 0.07
 	blocks.loft([[low, 0.132, 0.075, 0, -0.074], [low + 0.07, 0.147, 0.105, 0, -0.048], [0.23, 0.148, 0.122, 0, -0.03]], color)
 	if not under_hat:
 		blocks.loft([[0.228, 0.148, 0.146, 0, -0.004], [0.285, 0.138, 0.14, 0, -0.002], [0.328, 0.096, 0.1, 0, -0.006]], color)
-		# A parting, with the fringe swept to one side.
-		blocks.box(Vector3(0.02, 0.238, 0.131), Vector3(0.2, 0.046, 0.032), color.lightened(0.07), Basis(Vector3.BACK, 0.17))
+		if hair == "pigtails":
+			# Parted down the middle, with the fringe to either side.
+			for side in [-1.0, 1.0]:
+				blocks.box(Vector3(side * 0.06, 0.24, 0.128), Vector3(0.11, 0.044, 0.032), color.lightened(0.07), Basis(Vector3.BACK, side * 0.22))
+		else:
+			# A parting, with the fringe swept to one side.
+			blocks.box(Vector3(0.02, 0.238, 0.131), Vector3(0.2, 0.046, 0.032), color.lightened(0.07), Basis(Vector3.BACK, 0.17))
 	match hair:
+		"shoulder":
+			# Straight, down to the shoulders, a little fuller at the ends.
+			blocks.loft([[-0.075, 0.15, 0.05, 0, -0.105], [-0.05, 0.156, 0.056, 0, -0.1], [0.06, 0.152, 0.068, 0, -0.092], [0.16, 0.15, 0.078, 0, -0.08]], color)
+			for side in [-1.0, 1.0]:
+				blocks.loft([[-0.07, 0.026, 0.046, 0, -0.026], [-0.04, 0.024, 0.05, 0, -0.018], [0.08, 0.02, 0.06, 0, -0.01], [0.22, 0.02, 0.07]], color.lightened(0.05), Vector3(side * 0.142, 0.0, 0.0))
+		"wavy":
+			# Long, in waves: every stretch a little wider or narrower than the last, and lighter and darker in turn.
+			var waves := [[-0.22, 0.12, 0.036], [-0.16, 0.152, 0.05], [-0.1, 0.136, 0.044], [-0.03, 0.162, 0.056], [0.04, 0.146, 0.052], [0.12, 0.16, 0.064], [0.2, 0.152, 0.07]]
+			for i in waves.size() - 1:
+				var a: Array = waves[i]
+				var b: Array = waves[i + 1]
+				blocks.loft([[a[0], a[1], a[2], 0, -0.108], [b[0], b[1], b[2], 0, -0.105]], color.lightened(0.06 * (i % 2)))
+			for side in [-1.0, 1.0]:
+				var strand := [[-0.17, 0.02, 0.032], [-0.11, 0.032, 0.05], [-0.05, 0.022, 0.044], [0.02, 0.032, 0.058], [0.1, 0.022, 0.06], [0.22, 0.022, 0.07]]
+				for i in strand.size() - 1:
+					var a: Array = strand[i]
+					var b: Array = strand[i + 1]
+					var out := 0.008 * (1 if i % 2 == 0 else -1)
+					blocks.loft([[a[0], a[1], a[2], side * out, -0.026], [b[0], b[1], b[2], -side * out, -0.012]], color.lightened(0.06 * ((i + 1) % 2)), Vector3(side * 0.142, 0.0, 0.0))
+		"plait":
+			# One plait down the back from the crown, its twists side to side, tied off at the end.
+			var top := 0.12 if under_hat else 0.2
+			blocks.lump(Vector3(0.0, top, -0.15), Vector3(0.1, 0.09, 0.07), color, 6)
+			var i := 0
+			var y := top - 0.04
+			while y > -0.2:
+				blocks.lump(Vector3(0.012 * (1 if i % 2 == 0 else -1), y, -0.16 - (top - y) * 0.02), Vector3(0.082 - (top - y) * 0.05, 0.062, 0.056), color.lightened(0.07 * (i % 2)), 6)
+				y -= 0.038
+				i += 1
+			blocks.lump(Vector3(0.0, y + 0.01, -0.16 - (top - y) * 0.02), Vector3(0.03, 0.022, 0.03), Color("c4432b"), 6)
+			blocks.lump(Vector3(0.0, y - 0.02, -0.16 - (top - y) * 0.02), Vector3(0.036, 0.05, 0.03), color, 6)
+		"pigtails":
+			# Two bunches, tied low behind the ears.
+			for side in [-1.0, 1.0]:
+				var tie := Vector3(side * 0.13, 0.1, -0.09)
+				blocks.lump(tie, Vector3(0.04, 0.04, 0.04), Color("c4432b"), 6)
+				blocks.loft([[-0.1, 0.018, 0.02, side * 0.03, 0.0], [0.0, 0.04, 0.04, side * 0.022, 0.0], [0.07, 0.042, 0.044, side * 0.01, 0.0], [0.1, 0.03, 0.032]], color, tie + Vector3.DOWN * 0.1)
+		"mullet":
+			# Short on top and at the sides, long at the back.
+			blocks.loft([[-0.07, 0.074, 0.03, 0, -0.118], [-0.04, 0.096, 0.04, 0, -0.112], [0.06, 0.112, 0.054, 0, -0.1], [0.14, 0.126, 0.07, 0, -0.085]], color)
 		"ponytail":
 			blocks.loft([[0.2, 0.034, 0.034, 0, -0.17], [0.235, 0.034, 0.034, 0, -0.17]], Color("c4432b"))
 			blocks.loft([[-0.14, 0.018, 0.02, 0, -0.205], [-0.04, 0.046, 0.044, 0, -0.215], [0.12, 0.054, 0.05, 0, -0.215], [0.24, 0.036, 0.034, 0, -0.18]], color)
@@ -775,6 +940,16 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool) -
 				blocks.lump(Vector3(0.0, 0.07, -0.17), Vector3(0.13, 0.12, 0.12), color.lightened(0.06), 8)
 			else:
 				blocks.lump(Vector3(0.0, 0.345, -0.07), Vector3(0.16, 0.14, 0.16), color.lightened(0.06), 8)
+
+
+# Down to the chin all round, with a straight fringe, and the ends coming forward along the jaw.
+static func _bob(blocks: Blocks, color: Color, under_hat: bool) -> void:
+	blocks.loft([[0.0, 0.142, 0.096, 0, -0.05], [0.03, 0.154, 0.112, 0, -0.04], [0.12, 0.158, 0.128, 0, -0.03], [0.21 if under_hat else 0.235, 0.152, 0.13, 0, -0.024]], color)
+	for side in [-1.0, 1.0]:
+		blocks.loft([[0.0, 0.022, 0.04, 0, 0.0], [0.04, 0.024, 0.05, 0, 0.0], [0.22, 0.02, 0.06, 0, -0.01]], color.lightened(0.05), Vector3(side * 0.146, 0.0, 0.07))
+	if not under_hat:
+		blocks.loft([[0.228, 0.15, 0.148, 0, -0.004], [0.285, 0.14, 0.142, 0, -0.002], [0.33, 0.098, 0.102, 0, -0.006]], color)
+		blocks.box(Vector3(0.0, 0.236, 0.13), Vector3(0.24, 0.05, 0.034), color.lightened(0.07))
 
 
 # Out on the land we look down on people, so their hats are tipped back, or nobody would ever see a face.

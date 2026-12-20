@@ -56,7 +56,7 @@ static func tall_of(look: Dictionary) -> float:
 # Which of someone's choices change each part's shape. Their colours never do.
 const SHAPED_BY := {
 	"chest": ["gender", "top", "pants"], "head": ["gender", "hair", "beard", "hat"], "arm": ["gender", "top"], "leg": ["gender", "pants"],
-	"boot": ["gender"],
+	"boot": ["gender", "shoes", "shoe_color"],
 }
 # What every shared shape's name in Blocks.kept starts with.
 const SHAPES := "person shape "

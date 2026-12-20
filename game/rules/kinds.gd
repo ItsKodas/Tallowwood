@@ -34,6 +34,8 @@ const SIGNATURE := {
 	"traveller": {"glasses": ["sunnies", "none"], "hat": ["bucket", "none"]},
 }
 const SIGNATURE_CHANCE := 0.8
+# Kinds who work outdoors keep their work boots on, whatever else they wear.
+const IN_BOOTS := ["farmer", "tradie"]
 # Our colours, and the softer shade a stranger wears instead.
 const SOFT := {
 	"red": "brick", "orange": "rust", "yellow": "mustard", "green": "sage", "blue": "denim", "purple": "mauve", "pink": "rose",
@@ -107,6 +109,8 @@ static func look_of(id: int, kind: String) -> Dictionary:
 		var piece: String = choices[luck.randi() % choices.size()]
 		if is_worn:
 			look[field] = piece
+	if kind in IN_BOOTS:
+		look.shoes = "boots"
 	look.color = "fluoro" if look.top in Looks.HIVIS else SOFT.get(look.color, SOFT.white)
 	if is_old(id, kind):
 		_show_age(look, luck)

@@ -11,13 +11,14 @@ const NO_NAME := "Mate"
 const CHOICES := {
 	"gender": ["male", "female"],
 	"skin": ["sand", "ivory", "honey", "bronze", "brown", "deep"],
-	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun", "thinning", "short_curly"],
+	"hair": ["short", "none", "buzz", "curly", "ponytail", "long", "bun", "thinning", "short_curly", "bob", "shoulder", "wavy", "plait",
+		"pigtails", "mullet"],
 	"hair_color": ["brown", "black", "dark_brown", "red", "blonde", "grey", "pink", "white"],
 	"beard": ["none", "stubble", "mustache", "full"],
 	"hat": ["none", "cap", "beanie", "bucket", "straw", "widebrim"],
 	"top": ["work", "tee", "singlet", "flannel", "hivis", "hoodie", "cardigan", "button", "polo", "longsleeve", "hivis_polo"],
 	"color": ["red", "orange", "yellow", "green", "blue", "purple", "pink", "white"],
-	"pants": ["jeans", "shorts", "cargo", "track", "overalls"],
+	"pants": ["jeans", "shorts", "cargo", "track", "overalls", "chinos", "stubbies", "boardies", "skirt", "long_skirt"],
 	"pants_color": ["navy", "blue", "khaki", "olive", "brown", "charcoal"],
 	"build": ["regular", "larger"],
 	"height": ["middle", "short", "tall"],
@@ -25,12 +26,16 @@ const CHOICES := {
 	"nose": ["plain", "broad", "long"],
 	"mouth": ["plain", "full", "thin"],
 	"glasses": ["none", "plain", "sunnies"],
+	"shoes": ["boots", "sneakers", "thongs"],
+	"shoe_color": ["tan", "brown", "black", "white", "red", "blue"],
 }
 # What a person is born with, and what they put on. Together they are every choice in CHOICES, each in one list only.
 const BODY: Array[String] = ["gender", "skin", "build", "height", "hair", "hair_color", "eyes", "nose", "mouth", "beard", "glasses"]
-const CLOTHES: Array[String] = ["hat", "top", "color", "pants", "pants_color"]
+const CLOTHES: Array[String] = ["hat", "top", "color", "pants", "pants_color", "shoes", "shoe_color"]
 # The tops with tape on.
 const HIVIS := ["hivis", "hivis_polo"]
+# Pants that are skirts: anyone can pick them, but a surprise only puts a woman in one.
+const SKIRTS := ["skirt", "long_skirt"]
 # How often a surprise has each of these. The rest are as likely as each other.
 const SURPRISE_GLASSES := {"none": 0.75, "plain": 0.15, "sunnies": 0.1}
 const SURPRISE_LARGER := 0.3
@@ -95,6 +100,9 @@ static func surprise(gender: String, luck: RandomNumberGenerator = null) -> Dict
 	out.gender = gender
 	if gender == "female":
 		out.beard = "none"
+	elif out.pants in SKIRTS:
+		var rest: Array = CHOICES.pants.filter(func(pants): return not pants in SKIRTS)
+		out.pants = rest[luck.randi() % rest.size()]
 	var real_hats: Array = CHOICES.hat.slice(1)
 	out.hat = "none" if luck.randf() < SURPRISE_NO_HAT else real_hats[luck.randi() % real_hats.size()]
 	out.build = "larger" if luck.randf() < SURPRISE_LARGER else "regular"
