@@ -40,3 +40,11 @@ func test_it_is_saved(t):
 	var save := land.saved()
 	land = Homestead.new(save.state, save.today)
 	t.eq(Tills.takes_orders(land.state, counter), true, "")
+
+
+func test_the_switch_works_from_town(t):
+	kitchen()
+	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	t.eq(Homestead.where_of(land.state, SAM), Town.IN_TOWN, "")
+	t.eq(land.request(SAM, "till_orders", {"id": counter, "takes_orders": true}), "", "Business (Y) works from town, as the other till buttons do")
+	t.eq(Tills.takes_orders(land.state, counter), true, "")

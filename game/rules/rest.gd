@@ -91,7 +91,8 @@ static func around(in_state: Dictionary, at: Vector2, hour: float, among: Varian
 # The one thing from town that counts near a seat, as {kind, id, worth}, or {}. It counts as what it looks like (its kind's
 # counts_as), and only while it's lit. Of those within reach, it's whichever is worth most at this hour, the nearer on a tie,
 # leaving out any kind something made within reach of the seat already is, indoors or out. So a friend's work always comes first, and money alone can't
-# make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out.
+# make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out, except that for a seat inside a
+# building only a find in that building counts (see around).
 static func town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary:
 	var made := {}
 	_made(in_state, seat, made)
