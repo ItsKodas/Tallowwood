@@ -354,6 +354,25 @@ These changes to the spec followed. Each is a call made for the owner.
   reach 1.0). The spec's "a friend always has to do the rest" is true only for town things alone. It costs about five
   times what building it would, so it's left, and the owner can tighten it.
 
+### Calls made while building step 1 (20 December 2026)
+
+The owner said "keep going with your calls" on these. Each is a call made for the owner.
+
+- **The town camera is turned half a turn from the stop's,** so the shopfronts face you. *Why:* the shops face +y.
+  *Undo:* `TOWN_TURN` to 0 in the town view.
+- **Shop names are painted on the verandah fronts,** with "LORNA'S" on the false front above and "SIGNS & NEON" on the
+  verandah. *Why:* on the walls, the verandahs hid them. *Undo:* the town ground's painted words.
+- **The neon kookaburra sits on the newsagency's front above the verandah,** not in its window. *Why:* the window can't be
+  seen from the street. *Undo:* its place in the town ground.
+- **The TALLOWWOOD sign stands on the grass across from where the cab drops you,** facing you, light road-sign green with
+  cream letters. *Why:* side-on and dark, it read as a black board. *Undo:* `Town.SIGN` and its colours.
+- **Your own and friends' footsteps play in town; the stop's radios, birds and other sounds don't.** *Undo:* the land
+  sounds while away.
+- **The mile post and the enamel SERVICE sign are two tiles wide.** *Why:* on one tile, BRISBANE and SERVICE couldn't be
+  drawn big enough to read. *Undo:* their sizes in `Things.BUILDS`.
+- **Storage takes town things only through the "Town" tag,** with no chip for each of the 23. *Why:* it keeps the
+  Storage app and pasted setups small. *Undo:* `Storing.nameable`.
+
 ## Calls I made that the owner should check
 
 - **The town starts with about eight townsfolk,** and grows as far as testing on the slowest PC allows.
