@@ -14,6 +14,9 @@ const HIGH := 190.0
 const WIDE := 1100.0
 const LIST_WIDE := 250.0
 const PASTRY_WIDE := 150.0
+# Smaller than the dishes' rows, and with no tray count (it's in the tip and the part), so both columns leave the board its
+# room in the smallest window (UiSize.LEAST_ROOM).
+const PASTRY_PAD := Vector2(4.0, 1.0)
 # The pastry rows, after the dishes: the doughs, then the shapes.
 const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll"]
 # The icon on each shape's row.
@@ -90,14 +93,14 @@ func _init(build_id: int, play := Callable()) -> void:
 	var pastries := Chunky.stack([], 4)
 	for row in PASTRY_ROWS:
 		var is_dough: bool = Pastries.DOUGHS.has(row)
-		var parts: Array = [{"icon": row}, {"words": Things.ITEMS[row].name}] if is_dough \
-			else [{"icon": Pastries.id_of(row, SHAPE_ICONS[row])}, {"words": "%s  x%d" % [PastryPart.SHAPE_WORDS[row], Pastries.SHAPES[row].tray]}]
+		var parts: Array = [{"icon": row}, {"words": Things.ITEMS[row].name, "size": Brush.WORDS - 2}] if is_dough \
+			else [{"icon": Pastries.id_of(row, SHAPE_ICONS[row])}, {"words": PastryPart.SHAPE_WORDS[row], "size": Brush.WORDS - 2}]
 		var button := ChunkyButton.new(parts, pick_pastry.bind(row))
 		var shape: Dictionary = Pastries.SHAPES.get(row, {})
 		button.tooltip_text = "A ball of %s, for one tray of pastry. Takes %s" % [Things.ITEMS[row].name.to_lower(), PastryPart._list(Pastries.DOUGHS[row])] if is_dough \
 			else "%d on a tray, with %s. Bake them in an oven" % [shape.tray, "one filling" if shape.most == 1 else "1 to %d fillings" % shape.most]
 		button.size_flags_horizontal = Control.SIZE_FILL
-		button.pad = LIST_PAD
+		button.pad = PASTRY_PAD
 		_pastry_buttons[row] = button
 		pastries.add_child(button)
 	pastries.custom_minimum_size.x = PASTRY_WIDE

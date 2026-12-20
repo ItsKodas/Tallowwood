@@ -23,7 +23,8 @@ var _crust := Pastries.BUTTER
 var _crust_picked := false
 var _counts := {}
 var _filling_buttons := {}
-var _fillings_row := Chunky.row([], 3)
+# Two rows of four, so they never need more room than the board has.
+var _fillings_grid := GridContainer.new()
 var _chosen := Chunky.row([], 3)
 var _name := Chunky.label("", Brush.WORDS)
 var _worth := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
@@ -51,23 +52,22 @@ func _init(build_id: int, play := Callable()) -> void:
 	_crust_button.tooltip_text = "Which dough it's made with. Plain crust is worth a little less"
 	_make = ChunkyButton.new([{"words": "Make tray", "size": Brush.WORDS - 1}], _make_it)
 	_make.pad = SMALL
+	_fillings_grid.columns = 4
+	_fillings_grid.add_theme_constant_override("h_separation", 3)
+	_fillings_grid.add_theme_constant_override("v_separation", 3)
+	_fillings_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for filling in Pastries.FILLINGS:
 		var button := ChunkyButton.new([{"icon": filling}], _add.bind(filling))
 		button.pad = Vector2(3.0, 3.0)
 		_filling_buttons[filling] = button
-		_fillings_row.add_child(button)
-	var gap := Control.new()
-	gap.custom_minimum_size.x = 8.0
-	_fillings_row.add_child(gap)
-	_fillings_row.add_child(_chosen)
+		_fillings_grid.add_child(button)
+	# Beside the fillings: the ones picked, then what it's worth and takes.
+	var about := Chunky.stack([_chosen, _worth, _takes], 3)
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The Make button is on the top line, so it's always in the room.
 	add_child(Chunky.row([_name, _crust_button, _make], 8))
-	for child in [_fillings_row, _worth, _takes, _found]:
-		add_child(child)
-	# The hint goes at the bottom, where the board's own hint is.
-	var room := Control.new()
-	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(room)
+	add_child(Chunky.row([_fillings_grid, about], 10))
+	add_child(_found)
 	add_child(_words)
 
 
@@ -134,7 +134,8 @@ func refresh() -> void:
 # The live preview: what it'd be called, what each is worth and what a tray takes, before anything's used.
 func _show() -> void:
 	var dough := is_dough()
-	_fillings_row.visible = not dough
+	_fillings_grid.visible = not dough
+	_chosen.visible = not dough
 	_crust_button.visible = not dough
 	_found.visible = not dough
 	_make.parts = [{"words": "Make dough" if dough else "Make tray", "size": Brush.WORDS - 1}]
