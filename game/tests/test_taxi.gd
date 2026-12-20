@@ -324,6 +324,64 @@ func test_cab_home_from_the_rank(t):
 	t.eq(land.state.taxi.home, {}, "")
 
 
+func test_hopping_out_in_town_lands_clear_of_friends(t):
+	on_land([SAM, JO], 12.0)
+	in_town(SAM, 0)
+	in_town(JO, 1)
+	land.stand(SAM, Town.to_sim(Vector2(12.2, 17.4)))
+	t.eq(hop_in_at_the_rank(JO), "", "")
+	t.eq(land.request(JO, "taxi_hop_out", {}), "", "")
+	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
+	t.ok(land.spot_of(JO).distance_to(land.spot_of(SAM)) >= 1.0, "not on Sam: %s" % Town.to_local(land.spot_of(JO)))
+	t.eq(land.spot_of(JO), Town.to_sim(Town.ARRIVES[2]), "the first spot by the rank that's clear")
+
+
+func test_a_second_trip_keeps_the_first(t):
+	on_land([SAM])
+	for trip in 2:
+		t.eq(land.request(SAM, "ring_taxi", {}), "", "")
+		pass_time(6.0)
+		t.eq(hop_in_at_the_stop(SAM), "", "")
+		t.eq(land.request(SAM, "taxi_go", {}), "", "")
+		pass_time(12.0)
+		t.eq(Homestead.where_of(land.state, SAM), Town.IN_TOWN, "trip %d" % trip)
+		if trip == 1:
+			break
+		var town: Dictionary = land.state.town.duplicate(true)
+		town.trips[SAM].coming.append("neon_star")
+		land.change({"do": "town", "town": town})
+		t.eq(hop_in_at_the_rank(SAM), "", "")
+		t.eq(land.request(SAM, "taxi_go", {}), "", "")
+		pass_time(16.0)
+		t.ok(is_on_the_land(SAM), "")
+	t.eq(land.state.town.trips, {SAM: {"carried": [], "coming": ["neon_star"]}}, "the first trip's still there")
+
+
+# Late holds and Let's go: a Coming! never makes the cab leave sooner than everyone was told.
+func test_coming_never_shortens_a_warning(t):
+	for go_at in [72.0, 85.0]:
+		cab_waiting()
+		var pulled_up: float = out().at
+		t.eq(hop_in_at_the_stop(SAM), "", "")
+		var ticks := 0
+		while now() < pulled_up + 70.0 / 60.0:
+			if ticks % 200 == 0:
+				t.eq(land.request(JO, "taxi_coming", {}), "", "held")
+			land.tick(TICK)
+			ticks += 1
+		t.eq(land.request(JO, "taxi_coming", {}), "", "Coming! at 70 s")
+		t.ok(out().holds[JO] <= pulled_up + Taxi.HOLDS_AT_MOST + 0.0001, "the hold stops where the cab would")
+		pass_until(func(): return now() >= pulled_up + go_at / 60.0, 20.0)
+		t.eq(land.request(SAM, "taxi_go", {}), "", "Let's go at %d s" % go_at)
+		var told: float = out().until
+		t.ok(told >= now() + Taxi.WARNS - 0.0001, "a full warning")
+		pass_time(1.0)
+		t.eq(land.request(JO, "taxi_coming", {}), "", "Coming! after the warning")
+		t.ok(out().until >= told - 0.0001, "until never drops: %.4f, told %.4f" % [out().until, told])
+		pass_until(func(): return out().doing != "waiting", 30.0)
+		t.ok(now() >= told - 0.0001, "it left when everyone was told")
+
+
 func test_hopping_in_at_the_rank_needs_to_be_near_it(t):
 	on_land([SAM, JO], 12.0)
 	in_town(JO, 0)
@@ -344,14 +402,18 @@ func test_cab_home_runs_after_quarter_past_four(t):
 	t.ok(land.state.taxi.home.until > now() + Taxi.HOLDS / 2.0, "held for Jo")
 
 
+# Jo's cab home is already on the road at five, with Sam left in town: Sam goes in the last cab.
 func test_last_cab_home_takes_everyone(t):
-	on_land([SAM, JO], 16.0 + 59.0 / 60.0)
+	on_land([SAM, JO], 16.0 + 48.0 / 60.0)
 	in_town(SAM, 0)
 	in_town(JO, 1)
 	var money: int = land.state.money
 	t.eq(hop_in_at_the_rank(JO), "", "")
+	t.eq(land.request(JO, "taxi_go", {}), "", "")
+	pass_time(11.0)
+	t.eq(land.state.taxi.home.doing, "going", "Jo's cab home left at 4:58")
+	t.ok(land.state.hour < Taxi.LAST_HOME, "")
 	pass_time(2.0)
-	t.eq(land.state.taxi.home.doing, "going", "the waiting cab home leaves at five")
 	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "Sam goes in the last cab")
 	t.eq([land.state.taxi.last.doing, land.state.taxi.last.riders], ["going", [SAM]], "")
 	t.eq(news("last").size(), 1, "")
@@ -359,6 +421,22 @@ func test_last_cab_home_takes_everyone(t):
 	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both home by a quarter past")
 	t.ok(land.spot_of(SAM).distance_to(land.spot_of(JO)) >= 1.0, "")
 	t.eq(land.state.money, money - 2 * Taxi.FARE, "two cabs")
+	t.eq([land.state.taxi.home, land.state.taxi.last], [{}, {}], "")
+
+
+# 4:59, Jo waiting in the cab home and Sam still in town: at five Sam's put in with Jo, and it goes, for one fare.
+func test_last_cab_home_is_the_waiting_one(t):
+	on_land([SAM, JO], 16.0 + 59.0 / 60.0)
+	in_town(SAM, 0)
+	in_town(JO, 1)
+	var money: int = land.state.money
+	t.eq(hop_in_at_the_rank(JO), "", "")
+	pass_time(2.0)
+	t.eq([land.state.taxi.home.doing, land.state.taxi.home.riders], ["going", [JO, SAM]], "Sam's in Jo's cab")
+	t.eq(land.state.taxi.last, {}, "no last cab")
+	pass_time(15.0)
+	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both home by a quarter past")
+	t.eq(land.state.money, money - Taxi.FARE, "one fare")
 	t.eq([land.state.taxi.home, land.state.taxi.last], [{}, {}], "")
 
 

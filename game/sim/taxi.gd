@@ -176,7 +176,6 @@ func hop_out(name: String) -> String:
 	var cab := cab_of(home.state, key).duplicate(true)
 	if cab.doing != "waiting":
 		return Homestead.IN_THE_CAB
-	var i: int = cab.riders.find(name)
 	cab.riders.erase(name)
 	if cab.by == name and not cab.riders.is_empty():
 		cab.by = cab.riders[0]
@@ -184,11 +183,12 @@ func hop_out(name: String) -> String:
 	if key == "out":
 		home.send_to(name, Town.STOP, _landing([]))
 	else:
-		home.send_to(name, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[i % Town.ARRIVES.size()]))
+		home.send_to(name, Town.IN_TOWN, _town_landing())
 	return ""
 
 
-# "Coming!": wait for me. It holds the cab for HOLDS, but never past HOLDS_AT_MOST after it pulled up, nor its cap.
+# "Coming!": wait for me. It holds the cab for HOLDS, but never past HOLDS_AT_MOST after it pulled up, nor its cap. Once
+# everyone's been warned it's leaving, it never makes it leave any sooner than they were told.
 func coming(name: String) -> String:
 	var home := _home()
 	var state := home.state
@@ -197,8 +197,10 @@ func coming(name: String) -> String:
 	if cab.get("doing", "") != "waiting":
 		return NO_CAB
 	var now := Pages.now(state)
-	cab.holds[name] = now + HOLDS
-	cab.until = minf(minf(maxf(cab.until, cab.holds[name]), cab.at + HOLDS_AT_MOST), _cap(key))
+	var most := minf(cab.at + HOLDS_AT_MOST, _cap(key))
+	cab.holds[name] = minf(now + HOLDS, most)
+	var until := minf(maxf(cab.until, cab.holds[name]), most)
+	cab.until = maxf(cab.until, until) if cab.warned else until
 	_put(key, cab)
 	return ""
 
@@ -259,15 +261,16 @@ func step(_seconds: float) -> void:
 	var state := _home().state
 	var now := Pages.now(state)
 	_step_out(now)
-	for key in ["home", "last"]:
-		_step_home(key, now)
 	if state.hour >= LAST_WARNING and _warned_day != state.day:
 		_warned_day = state.day
 		var away := _in_town_not_riding()
 		if not away.is_empty():
 			_home().change({"do": "taxi", "what": "last_warning", "cab": "last", "by": "", "riders": away})
+	# Before the cabs home, so one waiting until five takes everyone left in town with it.
 	if state.hour >= LAST_HOME:
 		_last_cab(now)
+	for key in ["home", "last"]:
+		_step_home(key, now)
 
 
 func _step_out(now: float) -> void:
@@ -324,7 +327,8 @@ func _arrive_in_town(cab: Dictionary) -> void:
 	var trips: Dictionary = town.get_or_add("trips", {})
 	for i in arrived.size():
 		home.send_to(arrived[i], Town.IN_TOWN, Town.to_sim(Town.ARRIVES[i % Town.ARRIVES.size()]))
-		trips[arrived[i]] = {"carried": [], "coming": []}
+		# A second trip the same day keeps what the first carried and has coming.
+		trips.get_or_add(arrived[i], {"carried": [], "coming": []})
 	if not arrived.is_empty():
 		home.change({"do": "town", "town": town})
 	_put("out", {})
@@ -344,11 +348,21 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 	home.change({"do": "taxi", "what": "home", "cab": key, "by": cab.by, "riders": arrived})
 
 
-# From five: a cab home that's waiting goes now, and anyone still in town goes in the last cab, straight away.
+# From five, anyone still in town goes home straight away, for one fare: in the cab home if one's waiting, with everyone in it,
+# or else in the last cab.
 func _last_cab(now: float) -> void:
-	if cab_of(_home().state, "home").get("doing", "") == "waiting":
-		_leave("home")
 	var away := _in_town_not_riding()
+	var waiting := cab_of(_home().state, "home")
+	if waiting.get("doing", "") == "waiting":
+		waiting = waiting.duplicate(true)
+		for name in away:
+			waiting.riders.append(name)
+			_home().send_to(name, Town.RIDING, Town.RIDING_SPOT)
+		if not waiting.by in waiting.riders and not waiting.riders.is_empty():
+			waiting.by = waiting.riders[0]
+		_put("home", waiting)
+		_leave("home")
+		return
 	if away.is_empty():
 		return
 	var cab := cab_of(_home().state, "last").duplicate(true)
@@ -401,6 +415,17 @@ func _landing(landed: Array) -> Vector2:
 		if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
 			return spot
 	return Walking.way_out(home_spot(0), blocked)
+
+
+# Somewhere to stand in town, by the rank: the first of Town.ARRIVES at least LANDS_APART from everyone in town.
+func _town_landing() -> Vector2:
+	var home := _home()
+	var others: Array = _in_town_not_riding().filter(func(name): return home.has_spot(name)).map(func(name): return home.spot_of(name))
+	for local in Town.ARRIVES:
+		var spot := Town.to_sim(local)
+		if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
+			return spot
+	return Town.to_sim(Town.ARRIVES[0])
 
 
 func _put(key: String, cab: Dictionary) -> void:
