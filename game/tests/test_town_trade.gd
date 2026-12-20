@@ -310,3 +310,30 @@ func test_opening_a_save_keeps_its_town(t):
 	old.erase("town")
 	again = Homestead.new(old, {})
 	t.eq([again.state.town.shown.size(), again.state.town.found, again.state.town.trips], [TownStock.SHOWS, {}, {}], "an old save gets a fresh town")
+
+
+func test_a_find_already_found_cannot_be_bought_again(t):
+	open_up()
+	var clock := berts(2, "find_servo_clock")
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.found["find_servo_clock"] = {"by": JO, "day": 1}
+	land.change({"do": "town", "town": town})
+	at(SAM, clock)
+	t.eq(buy(SAM, clock), TownTrade.SOLD, "a shelf change or edited save can't put it back")
+	t.eq([land.state.money, bar_count(SAM, "find_servo_clock")], [500, 0], "nothing paid or carried")
+
+
+func test_an_unknown_shelf_item_is_replaced_on_load(t):
+	var rng := RandomNumberGenerator.new()
+	var shown := ["find_cooler", "not_a_thing", "find_servo_clock", "", "old_kero_tin", "find_bowser"]
+	var state := {"day": 5, "town": {"shown": shown, "since": [1, 1, 1, 1, 1, 1], "found": {"find_cooler": {"by": SAM, "day": 2}}}}
+	TownTrade.fill_in(state, rng)
+	t.eq(state.town.shown.size(), 6, "")
+	for item in state.town.shown:
+		t.ok(item in TownStock.FINDS or item in TownStock.ORDINARY, "%s is real" % item)
+	t.ok(not state.town.shown.has("find_cooler"), "found stays found")
+	t.eq(state.town.found.keys(), ["find_cooler"], "found kept")
+	var fine := {"day": 5, "town": {"shown": ["find_cooler", "", "find_servo_clock", "old_kero_tin", "find_bowser", "find_mile_post"], "since": [1, 1, 1, 1, 1, 1], "found": {}}}
+	var before: Array = fine.town.shown.duplicate()
+	TownTrade.fill_in(fine, rng)
+	t.eq(fine.town.shown, before, "a good town, sold slot and all, isn't reset")

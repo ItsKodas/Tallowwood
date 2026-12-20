@@ -41,7 +41,8 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 		town.found = {}
 	var shown: Variant = town.get("shown")
 	var since: Variant = town.get("since")
-	if not (shown is Array and shown.size() == TownStock.SHOWS and since is Array and since.size() == TownStock.SHOWS):
+	var is_known: bool = shown is Array and shown.all(func(item): return item is String and (item == "" or item in TownStock.FINDS or item in TownStock.ORDINARY))
+	if not (is_known and shown.size() == TownStock.SHOWS and since is Array and since.size() == TownStock.SHOWS):
 		town.merge(fresh_shelves(town.found, in_state.day, luck), true)
 	if not town.get("changes_on") is int:
 		town.changes_on = in_state.day + TownStock.CHANGES_EVERY
@@ -111,6 +112,9 @@ func buy(name: String, display: int, deliver: bool) -> String:
 	var item := on_display(state, display)
 	if item == "":
 		return SOLD
+	# A shelf change, or an edited save, can't put a find that's been bought back on sale.
+	if TownStock.is_find(item) and state.town.found.has(item):
+		return SOLD
 	var price := TownStock.price(item)
 	if price > state.money:
 		return Orders.TOO_DEAR
@@ -150,3 +154,48 @@ func _on_the_pallet(name: String, item: String) -> String:
 		order.buyers.append(name)
 	land.change({"do": "order", "id": id if id != -1 else state.next_id, "order": order})
 	return ""
+
+
+# As the day ends, before the card: today's trips are forgotten, and when tomorrow is the day, a couple of Bert's shelves change.
+# Sold slots go first, then the oldest on show. Each gets a find nobody's bought and that isn't on show, or an ordinary piece if
+# there's none (a find that's on show is only taken off when there's another to put up). Gives the finds newly on show.
+func morning() -> Array:
+	var land := _home()
+	var state := land.state
+	var town: Dictionary = state.town.duplicate(true)
+	town.trips = {}
+	var tomorrow: int = state.day + 1
+	var put_up := []
+	if tomorrow >= town.changes_on:
+		var pool := []
+		for item in TownStock.FINDS:
+			if not town.found.has(item) and not town.shown.has(item):
+				pool.append(item)
+		for i in range(pool.size() - 1, 0, -1):
+			var j := land._luck.randi_range(0, i)
+			var swapped: String = pool[i]
+			pool[i] = pool[j]
+			pool[j] = swapped
+		var order := range(TownStock.SHOWS)
+		order.sort_custom(func(a: int, b: int) -> bool:
+			var a_key := [0 if town.shown[a] == "" else 1, town.since[a], a]
+			var b_key := [0 if town.shown[b] == "" else 1, town.since[b], b]
+			return a_key < b_key)
+		var swapped_in := 0
+		for slot: int in order:
+			if swapped_in == TownStock.CHANGES:
+				break
+			var is_unsold := TownStock.is_find(town.shown[slot])
+			if is_unsold and pool.is_empty():
+				continue
+			if not pool.is_empty():
+				town.shown[slot] = pool.pop_back()
+				put_up.append(town.shown[slot])
+			else:
+				var ordinary: int = town.shown.filter(func(item): return item in TownStock.ORDINARY).size()
+				town.shown[slot] = TownStock.ORDINARY[ordinary % TownStock.ORDINARY.size()]
+			town.since[slot] = tomorrow
+			swapped_in += 1
+		town.changes_on += TownStock.CHANGES_EVERY
+	land.change({"do": "town", "town": town})
+	return put_up

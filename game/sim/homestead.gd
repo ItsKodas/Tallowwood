@@ -2849,9 +2849,19 @@ func end_day() -> void:
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
+	var was_told: bool = state.town.told
+	var at_berts := town_trade.morning()
+	if not was_told:
+		var told: Dictionary = state.town.duplicate(true)
+		told.told = true
+		change({"do": "town", "town": told})
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
+	if not at_berts.is_empty():
+		report.at_berts = at_berts
+	if not was_told:
+		report.town_news = true
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})
