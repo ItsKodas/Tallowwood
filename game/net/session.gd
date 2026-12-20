@@ -17,6 +17,8 @@ signal could_not_join(why: String)
 signal lost_host(was_on_purpose: bool)
 # The host's only: false while saving isn't working.
 signal keeping_changed(is_kept: bool)
+# is_invite_only has changed.
+signal invite_only_changed
 
 const PORT := 24680
 const MOST_PLAYERS := 10
@@ -101,6 +103,11 @@ var _steam_host := ""
 var steam: SteamApp = null
 # For the host: whether someone who isn't the host's Steam friend may come in through Steam. Main sets it.
 var friends_of_friends := false
+# This PC's own choice, for when it hosts: whether friends get no Join button on anyone in the game, in Steam or Discord.
+# Invites, join codes and the address work either way. Main sets it; set_invite_only changes it.
+var invite_only := true
+# For a joiner: the host's choice. On until the host says, so nobody hands out a Join the host didn't want.
+var _host_invite_only := true
 var _join_seconds_left := 0.0
 # Whether the host's answered this try at joining, so the wait's only made longer once.
 var _is_answered := false
@@ -229,6 +236,21 @@ func steam_host() -> String:
 	return _steam_host
 
 
+# Whether this game is invite only: my own choice while I host or play alone, and the host's while I've joined someone.
+func is_invite_only() -> bool:
+	return invite_only if is_host() or me == "" else _host_invite_only
+
+
+# Mine, kept for when I host. While I host, everyone here hears it.
+func set_invite_only(on: bool) -> void:
+	if on == invite_only:
+		return
+	invite_only = on
+	if is_host() and _link != null:
+		_tell_everyone("invite_only", {"on": on})
+	invite_only_changed.emit()
+
+
 static func _new_party() -> String:
 	return Crypto.new().generate_random_bytes(8).hex_encode()
 
@@ -331,6 +353,7 @@ func leave() -> void:
 	_secret = {}
 	_party = ""
 	_steam_host = ""
+	_host_invite_only = true
 	_is_kept = true
 	_quiet = 0.0
 	for list in [_waits, _peer_of, _strangers, _wrong]:
@@ -665,6 +688,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	if _link != link:
 		return
 	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host(), "is_new": is_new})
+	_link.send([peer], "invite_only", {"on": invite_only})
 
 
 # Why they can't come in whatever they know, or "".
@@ -998,6 +1022,10 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 						player_moved.emit(player, places[player])
 		"traffic":
 			traffic_moved.emit(body)
+		"invite_only":
+			if body.on != _host_invite_only:
+				_host_invite_only = body.on
+				invite_only_changed.emit()
 
 
 func _is_time(what: String, seconds: float, every: float) -> bool:

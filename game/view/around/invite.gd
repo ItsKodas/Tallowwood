@@ -1,13 +1,15 @@
 class_name Invite
 extends ChunkyPanel
 
-# The join code to send friends, the address and password for anyone who'd rather type those, and whether the router is
-# letting them in. Opening this is also what starts letting friends join.
+# The join code to send friends, the address and password for anyone who'd rather type those, whether the router is
+# letting them in, and Invite only. Opening this is also what starts letting friends join.
 
 const WIDTH := 330.0
 const LOOK_SECONDS := 3.0
 const THANKS_SECONDS := 2.0
 const MOST_AT_HOME := 2
+const INVITE_ONLY_ON := "Invite only: On"
+const INVITE_ONLY_OFF := "Invite only: Off"
 
 # null in tests.
 var _router: Router
@@ -17,10 +19,14 @@ var _rows := Chunky.stack([], 8)
 var _password := LineEdit.new()
 var _about_password := Chunky.paragraph(ConnectWords.PASSWORD_IS_FOR, WIDTH - 90.0, Brush.WORDS - 1, Chunky.FAINT)
 var _shown := []
+var _settings_path := ViewSettings.SETTINGS_FILE
+var _invite_only := ChunkyButton.new([{"words": INVITE_ONLY_ON}])
+var _about_invite_only := Chunky.paragraph("", WIDTH - 130.0, Brush.WORDS - 1, Chunky.FAINT)
 
 
-func _init(router: Router, steam: SteamApp = null) -> void:
+func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
 	_router = router
+	_settings_path = settings_path
 	_steam = steam if steam != null and steam.is_on() else null
 	_password.text = Session.password()
 	_password.max_length = Door.LONGEST
@@ -29,7 +35,11 @@ func _init(router: Router, steam: SteamApp = null) -> void:
 	var change := ChunkyButton.new([{"words": "Change"}], _change_password)
 	change.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_about_password.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var parts: Array = [_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password])]
+	_invite_only.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_invite_only.pressed.connect(_switch_invite_only)
+	_about_invite_only.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_show_invite_only()
+	var parts: Array = [_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password]), Chunky.row([_invite_only, _about_invite_only])]
 	if _steam != null:
 		parts.push_front(ChunkyButton.new([{"icon": "ute"}, {"words": "Invite Steam friends"}], _invite_on_steam))
 	super(parts, 12.0, 8)
@@ -107,6 +117,18 @@ func _change_password() -> void:
 		_look()
 	else:
 		_about_password.text = ConnectWords.SHORT_PASSWORD
+
+
+# Kept on this PC, and Steam and Discord hear straight away.
+func _switch_invite_only() -> void:
+	Session.set_invite_only(not Session.invite_only)
+	ViewSettings.save_invite_only(Session.invite_only, _settings_path)
+	_show_invite_only()
+
+
+func _show_invite_only() -> void:
+	_invite_only.parts = [{"words": INVITE_ONLY_ON if Session.invite_only else INVITE_ONLY_OFF}]
+	_about_invite_only.text = ConnectWords.INVITE_ONLY_ON if Session.invite_only else ConnectWords.INVITE_ONLY_OFF
 
 
 # Copying gives just this, with nothing around it.

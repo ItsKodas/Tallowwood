@@ -15,11 +15,14 @@ var _router: Router
 var _steam: SteamApp
 # Off while Settings is open on top, so Enter presses that and not this.
 var hears_enter := true
+# Where Invite only is kept.
+var _settings_path := ViewSettings.SETTINGS_FILE
 var _body := Chunky.stack([], 10)
 
 
-func _init(router: Router, steam: SteamApp = null) -> void:
+func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
 	_steam = steam if steam != null and steam.is_on() else null
+	_settings_path = settings_path
 	_router = router
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
@@ -36,7 +39,7 @@ func _show_first() -> void:
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	if Session.is_host():
-		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam))))
+		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam, _settings_path))))
 	elif _steam != null and Session.steam_host() != "":
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite Steam friends"}], func(): _steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))

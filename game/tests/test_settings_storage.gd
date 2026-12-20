@@ -76,6 +76,18 @@ func test_open_router_defaults_on_and_saves(t) -> void:
 	DirAccess.remove_absolute(VIEW_FILE)
 
 
+func test_invite_only_defaults_on_and_saves(t) -> void:
+	DirAccess.remove_absolute(VIEW_FILE)
+	t.eq(ViewSettings.load_invite_only(VIEW_FILE), true, "on with nothing kept")
+	ViewSettings.save_discord(false, VIEW_FILE)
+	t.eq(ViewSettings.load_invite_only(VIEW_FILE), true, "and with other settings kept but not this")
+	ViewSettings.save_invite_only(false, VIEW_FILE)
+	t.eq([ViewSettings.load_invite_only(VIEW_FILE), ViewSettings.load_discord(VIEW_FILE)], [false, false], "kept off, and Discord as it was")
+	ViewSettings.save_invite_only(true, VIEW_FILE)
+	t.eq(ViewSettings.load_invite_only(VIEW_FILE), true, "and on again")
+	DirAccess.remove_absolute(VIEW_FILE)
+
+
 func test_save_port_keeps_the_rest(t) -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	# A name and look kept by a build from before characters: only read now, never written.

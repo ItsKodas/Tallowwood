@@ -13,6 +13,7 @@ const NAME_WIDTH := 190.0
 const ROOM := 24.0
 const DISCORD_TIP := "Whether Discord shows you playing, and friends can join from there"
 const FRIENDS_OF_FRIENDS_TIP := "Whether people who aren't your Steam friends can join through someone here."
+const INVITE_ONLY_TIP := "Whether friends can only come by invite or code, with no Join button in Steam or Discord"
 const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
@@ -200,6 +201,10 @@ func _online_rows() -> Array:
 		rows.append(_row("Friends of friends", _switch("Can join", "Can't join", func() -> bool: return Session.friends_of_friends, func() -> void:
 			Session.friends_of_friends = not Session.friends_of_friends
 			ViewSettings.save_friends_of_friends(Session.friends_of_friends, _settings_path)), FRIENDS_OF_FRIENDS_TIP, "Through Steam, while you host"))
+	if discord != null or (steam != null and steam.is_on()):
+		rows.append(_row("Invite only", _switch("On", "Off", func() -> bool: return Session.invite_only, func() -> void:
+			Session.set_invite_only(not Session.invite_only)
+			ViewSettings.save_invite_only(Session.invite_only, _settings_path)), INVITE_ONLY_TIP, "While you host"))
 	rows.append(_row("Port", _port_row(), PORT_TIP, NEXT_HOST))
 	rows.append(_row("Open it on my router", _switch("On", "Off", func() -> bool: return ViewSettings.load_open_router(_settings_path), func() -> void:
 		ViewSettings.save_open_router(not ViewSettings.load_open_router(_settings_path), _settings_path)), ROUTER_TIP, NEXT_HOST))

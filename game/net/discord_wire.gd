@@ -28,8 +28,9 @@ static func frame(op: int, body: Dictionary) -> PackedByteArray:
 	return out + json
 
 
-# now is {where: TITLE, SOLO or FRIENDS, day, here, party, code, since}. The code is the join code, and only the host
-# with room left passes one. It goes only in the secret, which Discord hands to whoever joins, never in what's shown.
+# now is {where: TITLE, SOLO or FRIENDS, day, here, party, code, since, invite_only}. The code is the join code, and only
+# the host with room left passes one. It goes only in the secret, which Discord hands to whoever joins, never in what's
+# shown. Invite only, there's no secret, so friends get no Join button.
 static func activity_for(now: Dictionary) -> Dictionary:
 	var where: String = now.get("where", TITLE)
 	var out := {
@@ -43,7 +44,7 @@ static func activity_for(now: Dictionary) -> Dictionary:
 	if where == FRIENDS and now.get("party", "") != "":
 		var here: int = clampi(now.get("here", 1), 1, MOST)
 		out.party = {"id": now.party, "size": [here, MOST]}
-		if now.get("code", "") != "" and here < MOST:
+		if now.get("code", "") != "" and here < MOST and not now.get("invite_only", false):
 			out.secrets = {"join": now.code}
 	return out
 

@@ -64,6 +64,7 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session._party = ""
 	Session._link = null
 	Session.friends_of_friends = false
+	Session.invite_only = true
 
 
 const PATH := "user://test_steam_buttons.cfg"
@@ -181,6 +182,58 @@ func test_invite_page_steam_only(t):
 	t.ok(_button(page, "Invite Steam friends") != null)
 	page.free()
 	t.eq(_button(Invite.new(null, null), "Invite Steam friends"), null, "not without Steam")
+	await _end(tree, main, started[2])
+
+
+# On the Invite page: on to start, and pressing it keeps it and tells Steam and Discord straight away.
+func test_invite_only_on_the_invite_page(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	DirAccess.remove_absolute(PATH)
+	var made := _steam(main)
+	# Out of the tree, as it opens the game when it's shown.
+	var page := Invite.new(null, made[0], PATH)
+	var switch := _button(page, Invite.INVITE_ONLY_ON)
+	t.ok(switch != null, "on to start")
+	t.ok(_words(page).has(ConnectWords.INVITE_ONLY_ON), "says what it means")
+	t.eq([main.around.steam_now().invite_only, main.around.discord_now().invite_only], [true, true])
+	main.around._until_discord = 1.0
+	switch.pressed.emit()
+	t.eq([Session.invite_only, switch.parts, ViewSettings.load_invite_only(PATH)], [false, [{"words": Invite.INVITE_ONLY_OFF}], false])
+	t.ok(_words(page).has(ConnectWords.INVITE_ONLY_OFF), "and what off means")
+	t.eq([main.around.steam_now().invite_only, main.around.discord_now().invite_only], [false, false])
+	t.ok(main.around._until_discord <= 0.0, "Steam and Discord are told on the next frame")
+	page.free()
+	page = Invite.new(null, null, PATH)
+	t.ok(_button(page, Invite.INVITE_ONLY_OFF) != null, "the same without Steam, for Discord")
+	page.free()
+	DirAccess.remove_absolute(PATH)
+	await _end(tree, main, started[2])
+
+
+# In Settings too, beside Friends of friends.
+func test_invite_only_in_settings(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	DirAccess.remove_absolute(PATH)
+	var steam: SteamApp = _steam(main)[0]
+	var menu := _menu(main, steam)
+	await tree.process_frame
+	t.ok(_words(menu).has("Invite only"))
+	var row: Control = menu._content.get_children().filter(func(one): return _words(one).has("Invite only"))[0]
+	var switch := _button(row, "On")
+	switch.mouse_entered.emit()
+	t.eq(menu._help.text, SettingsPanel.INVITE_ONLY_TIP)
+	switch.pressed.emit()
+	t.eq([Session.invite_only, switch.parts, ViewSettings.load_invite_only(PATH)], [false, [{"words": "Off"}], false])
+	menu.queue_free()
+	menu = _menu(main, null)
+	await tree.process_frame
+	t.ok(not _words(menu).has("Invite only"), "nothing to hide without Steam or Discord")
+	menu.queue_free()
+	DirAccess.remove_absolute(PATH)
 	await _end(tree, main, started[2])
 
 

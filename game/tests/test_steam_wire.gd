@@ -38,6 +38,17 @@ func test_no_join_without_a_steam_host(t) -> void:
 	t.eq(_friends(3, "").connect, "")
 
 
+# Invite only: no Join button for friends, but the party and how many are here still show, and invites still work.
+func test_invite_only_gives_no_join(t) -> void:
+	var now := {"where": "friends", "day": 4, "here": 3, "party": PARTY, "steam_host": HOST, "invite_only": true}
+	var out := SteamWire.presence_for(now)
+	t.eq(out.connect, "", "no Join button")
+	t.eq([out.steam_display, out.day, out.here, out.steam_player_group, out.steam_player_group_size], ["#Friends", "4", "3", PARTY, "3"])
+	t.eq(out.keys().size(), SteamWire.KEYS.size(), "connect's still there to clear one shown before")
+	now.invite_only = false
+	t.eq(SteamWire.presence_for(now).connect, SteamWire.connect_for(HOST, PARTY), "off, Join's as it was")
+
+
 func test_connect_never_has_an_address(t) -> void:
 	t.ok(RegEx.create_from_string("^\\+tallowwood_join \\d+:[0-9a-f]{16}$").search(_friends(3).connect) != null)
 

@@ -32,6 +32,8 @@ const KINDS := {
 	# What's said at the door. See Door.
 	"door": {"from": [FROM_HOST], "fields": {"salt": TYPE_STRING}, "most_bytes": 128},
 	"knock": {"from": [FROM_PLAYER], "fields": {"kind": TYPE_STRING, "proof": TYPE_STRING}, "most_bytes": 256, "per_second": 2},
+	# Whether the host's game is invite only. See Session.is_invite_only.
+	"invite_only": {"from": [FROM_HOST], "fields": {"on": TYPE_BOOL}, "most_bytes": 64},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2I, TYPE_PACKED_INT32_ARRAY]
