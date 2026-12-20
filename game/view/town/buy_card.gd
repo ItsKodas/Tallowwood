@@ -133,11 +133,6 @@ static func is_short(money: int, price: int, wages: int) -> bool:
 	return money - price < wages
 
 
-# What Buy says after the host's answer.
-static func button_after(why: String) -> String:
-	return TO_PALLET if why == TownTrade.FULL else BUY
-
-
 # What Buy says for many: how many for how much, for phone stock that stacks.
 static func buy_words(thing: String, count: int) -> String:
 	if TownStock.is_phone_stock(thing) and Bag.stack_of(thing) > 1:

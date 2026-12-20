@@ -121,6 +121,13 @@ func test_big_thing_comes_on_tomorrows_pallet(t):
 	t.eq(bought().back().is_coming, true, "")
 
 
+# The pallet gets what was paid for: buy only ever asks for one of a town thing today, but the count goes through.
+func test_the_pallet_gets_as_many_as_paid_for(t):
+	open_up()
+	t.eq(land.town_trade._on_the_pallet(SAM, "find_bowser", 2), "")
+	t.eq(town_orders()[0].goods, {"find_bowser": 2}, "")
+
+
 func test_full_bag_offers_the_pallet(t):
 	open_up()
 	var star := lornas("neon_star")

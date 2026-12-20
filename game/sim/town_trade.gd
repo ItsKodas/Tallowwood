@@ -221,7 +221,7 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 		return Orders.TOO_DEAR
 	var is_coming := not is_phone_stock and (deliver or TownStock.is_big(item))
 	if is_coming:
-		var why := _on_the_pallet(name, item)
+		var why := _on_the_pallet(name, item, many)
 		if why != "":
 			return why
 	else:
@@ -270,15 +270,15 @@ static func main_item(business: String, goods: Dictionary) -> String:
 	return out
 
 
-# Onto the first of today's town orders with room for it, or a new one if they're all full, unless there are MOST_PALLETS.
-func _on_the_pallet(name: String, item: String) -> String:
+# Onto the first of today's town orders with room for as many as were paid for, or a new one if they're all full, unless there are MOST_PALLETS.
+func _on_the_pallet(name: String, item: String, many: int) -> String:
 	var land := _home()
 	var state := land.state
 	var ids := todays_orders(state)
 	var new := {"from": FROM, "goods": {}, "paid": 0, "by": name, "buyers": [], "due": Pages.due(state, FROM, Pages.STANDARD), "is_out": false}
 	for id: int in ids + ([state.next_id] if ids.size() < MOST_PALLETS else []):
 		var order: Dictionary = state.orders[id].duplicate(true) if state.orders.has(id) else new
-		order.goods[item] = order.goods.get(item, 0) + 1
+		order.goods[item] = order.goods.get(item, 0) + many
 		if Pages.stacks(order.goods) > Pages.STACKS:
 			continue
 		if not name in order.buyers:

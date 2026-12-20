@@ -422,3 +422,49 @@ func test_ten_in_dots(t):  # Review Focus 3, across PCs
 	run_until(func(): return _sessions.all(agrees), 10.0)
 	for session in _sessions:
 		t.ok(agrees.call(session), "%s's PC agrees" % session.me)
+
+
+# A client's Buy whose answer is lost: the card wakes after ANSWER_WAIT, Buy is pressed again with the same ask, and the host has
+# charged once. The answer isn't dropped on the wire, only never given to the card, which is all the card could tell.
+func test_a_buy_asked_again_is_charged_once(t):
+	var sam := hosting()
+	var jo := joining(JO)
+	open_at(sam)
+	cab_waiting(sam)
+	hop_in(sam)
+	hop_in(jo)
+	sam.ask("taxi_go", {})
+	t.ok(pass_until(func(): return [sam, jo].all(func(session): return Homestead.where_of(session.state, session.me) == Town.IN_TOWN), 15.0), "")
+	sam.state.hour = 10.0
+	sam.world.change({"do": "money", "money": 500})
+	var radish := -1
+	for id in Town.displays("dots"):
+		if Town.layout().builds[id].get("shows", "") == "radish_seeds":
+			radish = id
+	var spot: Vector2 = spots_by(radish)[0]
+	walk_in_town(jo, spot)
+	run_until(func(): return sam.world.spot_of(JO) == Town.to_sim(spot))
+	var before := Carry.count(sam.state.people[JO], "radish_seeds")
+	var was := [Session.state, Session.me]
+	Session.state = jo.state
+	Session.me = JO
+	var card := BuyCard.new(radish)
+	card.wants.connect(func(which: int, deliver: bool):
+		jo.ask("buy", {"display": which, "deliver": deliver, "many": card.many, "ask": card.ask}, Main.buy_tag(which, card.ask)))
+	var ask := card.ask
+	_seen[jo].answers.clear()
+	card.buy_button.pressed.emit()
+	run_until(func(): return _seen[jo].answers.size() == 1)
+	t.eq(_seen[jo].answers, [""], "the host answered, and the card never heard it")
+	t.eq(sam.state.money, 500 - TownStock.price("radish_seeds"), "charged once")
+	card._process(BuyCard.ANSWER_WAIT)
+	t.ok(not card.is_asking and card.waiting and card.ask == ask, "awake, still the same ask")
+	card.buy_button.pressed.emit()
+	run_until(func(): return _seen[jo].answers.size() == 2)
+	t.eq(_seen[jo].answers, ["", ""], "the same answer again")
+	t.eq(Main.buy_tag(radish, ask), jo.answer_tag, "for that ask")
+	t.eq(sam.state.money, 500 - TownStock.price("radish_seeds"), "still charged once")
+	t.eq(Carry.count(sam.state.people[JO], "radish_seeds") - before, 1, "one lot in the bag")
+	card.free()
+	Session.state = was[0]
+	Session.me = was[1]

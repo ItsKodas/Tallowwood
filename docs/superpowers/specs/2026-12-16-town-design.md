@@ -132,7 +132,8 @@ brings real benefits.
 
 - **A town item has no numbers of its own.** Each counts as the same kind as the thing you can already make or order: a
   potted plant counts as a planter, bunting and neon both count as string lights, and a camp chair is a seat. It never adds
-  a new kind, so the best spot never needs a trip to town.
+  a new kind, so the best spot never needs a trip to town. (Step 2 changed bunting and potted plants: see "Calls made for
+  town step 2".)
 - **At most one town item counts near any seat** (fix check). Money alone can never make a good spot: one town item is
   worth at most 0.6 of the 1.0 a good spot needs, so a friend's planting, building or fire always has to do the rest.
 - **Awnings count for nothing,** because shade comes from the trees the Grower plants (fix check).
@@ -469,7 +470,7 @@ Each call was made for the owner, and each says how to undo it.
    as the keeper's hello; nothing is saved or sent for that. A renamed friend is named by their new name. *Undo:*
    `TownFolk.hello_for` goes back to the ordinary hellos.
 6. **Big finds stand full size on Bert's floor.** His three tables became floor spots. A big find only goes up on a
-   floor spot, and floor spots take big finds first. Lorna's boards stay shrunk on her shelves. *Undo:*
+   floor spot, and floor spots take big finds first. Lorna's boards stay shrunk on her shelves and tables. *Undo:*
    `TownTrade.fits_slot` returns true, and the floor spots go back to `town_table`.
 7. **The morning card says "Bert's got 2 new things in."** and not what they are. *Undo:* `TownWords.at_berts`.
 8. **The town goes out to players with step 3, not with step 2 alone.** *Why:* step 2 adds shops, not people, and the
@@ -494,8 +495,7 @@ Each call was made for the owner, and each says how to undo it.
 - **Call made for the owner: the back-from-town line's coming part says "and N more things".** The carried part
   normally names a single leftover kind ("a radio, a day pack and some tomato seeds"), but leaves it unnamed ("and N
   more things") when three or more kinds are coming. *Why:* with three kinds each way and a 16-letter name, the line
-  ran past the news box. *Undo:* in `town_words.gd`, `back()` passes `names_one_left` to `things()`: `true` for the
-  coming part names its leftover, and `true` always for the carried part names it every time.
+  ran past the news box. *Undo:* in `back()`, pass `true` to `things()` for both parts.
 - **Call made for the owner: Bert's counter moved two cells nearer his door,** so he greets you there like the others.
   *Why:* one cell still left him out of hello range. *Undo:* his counter's cell in `Town`.
 - **Call made for the owner: the wagon wheel is 0.88 across, not 1.0.** *Why:* the look has to sit inside its 0.9 foot.
@@ -553,6 +553,8 @@ of Bert's shelves stays there, drawn shrunk, and from then on big finds go up on
 - Only 9 whole cells are in reach of Dot's radish shelf, so ten friends buying there stand crowded.
 - The truck grille's slats are faint at stop zoom.
 - The awning's guy ropes barely show, and the frangipani almost vanishes at night.
+- Col's cap reads as a blob.
+- Price tags show over wares after hours. This predates step 2, and buying in a shut shop is refused.
 
 For the code (no owner decision needed):
 
@@ -560,6 +562,12 @@ For the code (no owner decision needed):
 - A rename makes a keeper say a memory once more.
 - A connected PC that misses `in_town` misses a `this_trip` reset. This predates step 2.
 - `test_taken_off_finds_go_back_to_the_pool` is weak. This predates step 2.
+- The doors test compares dict order.
+- `_is_floor` rebuilds the display list each time (negligible).
+- `TownWords.remembers` reads fields unguarded; `fill_in` guarantees their shape.
+- Nothing checks the keeper line with a mid-length name.
+- `_answered` isn't renamed with its player. That isn't needed: asks are random, a rename only happens on rejoin, and `go_away` clears it.
+- A phone order is remembered by its dearest item; a buy in person by the item bought.
 
 ## Calls I made that the owner should check
 

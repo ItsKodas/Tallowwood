@@ -170,12 +170,6 @@ func test_a_late_answer_goes_nowhere(t):
 	close_main()
 
 
-func test_full_bag_turns_buy_into_pallet(t):
-	t.eq(BuyCard.button_after(TownTrade.FULL), "Put it on the pallet")
-	t.eq(BuyCard.button_after(Orders.TOO_DEAR), "Buy", "")
-	t.eq(BuyCard.button_after(TownTrade.SOLD), "Buy", "")
-
-
 func test_price_tags(t):
 	start()
 	var star := lornas("neon_star")
