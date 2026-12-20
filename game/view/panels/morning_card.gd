@@ -8,6 +8,17 @@ signal closed
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
 const NAMING := "Waiting for the place to be named."
+# No taller than this: a 16:9 window's height, in the units panels are laid out in, less a little room round the edge.
+const MOST_HIGH := 680.0
+const GAP := 10
+const TIGHT_GAP := 4
+# The first notes are the most useful, so they're the last to go.
+const KEEPS_NOTES := 2
+const MORE_SOLD := "%d more things"
+
+var _report := {}
+var _sore_until := 0.0
+var _is_named := true
 
 
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
@@ -21,10 +32,50 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 			first.append(Chunky.paragraph(line, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 		super(first + ([_go(day)] if is_named else []), 18.0)
 		return
+	_report = report
+	_sore_until = sore_until
+	_is_named = is_named
+	super(_rows(notes(report).size(), report.sold.size()), 18.0)
+
+
+# Always fits the smallest window. When it's too tall the rows close up, then the least useful notes go, last first, down to
+# the first KEEPS_NOTES; then what sold folds into one line for everything past the first few; and only then the rest of the notes.
+func _ready() -> void:
+	if _report.is_empty():
+		return
+	var kept := notes(_report).size()
+	var sold: int = _report.sold.size()
+	var gap := GAP
+	while get_combined_minimum_size().y > MOST_HIGH:
+		if gap > TIGHT_GAP:
+			gap = TIGHT_GAP
+		elif kept > KEEPS_NOTES:
+			kept -= 1
+		elif sold > 1 and _report.sold.size() > 2:
+			sold = mini(sold, _report.sold.size() - 1) - 1
+		elif kept > 0:
+			kept -= 1
+		else:
+			break
+		var old := get_child(0)
+		remove_child(old)
+		old.free()
+		add_child(Chunky.stack(_rows(kept, sold), gap))
+
+
+# The rows, with the first kept of the notes, and the first sold of what sold, the rest of it on one line.
+func _rows(kept: int, sold: int) -> Array:
+	var report := _report
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
-	for item in report.sold:
+	var items: Array = report.sold.keys()
+	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]
 		rows.append(_line([{"icon": item}, {"words": sold_words(item, line.many)}], "$%d" % line.paid))
+	if sold < items.size():
+		var rest: Array = items.slice(sold).map(func(item): return report.sold[item])
+		var many: int = rest.reduce(func(sum, line): return sum + line.many, 0)
+		var paid: int = rest.reduce(func(sum, line): return sum + line.paid, 0)
+		rows.append(_line([{"icon": "coin"}, {"words": MORE_SOLD % many}], "$%d" % paid))
 	# More can come back for what was called off than was spent.
 	var spent: int = report.get("spent", 0)
 	if spent != 0:
@@ -35,10 +86,10 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
-	for note in notes(report) + ([sore_words(sore_until)] if sore_until > Day.STARTS else []):
+	for note in notes(report).slice(0, kept) + ([sore_words(_sore_until)] if _sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	rows.append(_go(report.day + 1) if is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
-	super(rows, 18.0)
+	rows.append(_go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	return rows
 
 
 # Nothing goes on until someone presses this, and then it starts for everyone.

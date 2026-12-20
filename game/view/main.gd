@@ -1099,9 +1099,12 @@ func _heard_taxi(change: Dictionary) -> void:
 		"home":
 			if where != Town.STOP:
 				return
-			for name in change.riders:
-				if name != Session.me:
-					around.news.say(TownWords.back(name, this_trip(name)), 8.0)
+			var friends: Array = change.riders.filter(func(name): return name != Session.me)
+			var trips := {}
+			for name in friends:
+				trips[name] = this_trip(name)
+			for line in TownWords.home_lines(friends, trips):
+				around.news.say(line, 8.0)
 
 
 # What a friend's bought in town since they last got there: {carried, coming}.

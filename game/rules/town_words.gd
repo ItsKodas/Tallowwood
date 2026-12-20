@@ -11,6 +11,9 @@ const LEFT := "%s went to town."
 const LAST_WARNING := "Wal's last cab goes at five."
 const LAST := "Better get you back before the trucks."
 const BACK := "%s's back from town"
+const ALL_BACK := "%s are back from town."
+# A cab home names what this many riders bought; anyone else is in one line with the rest.
+const MOST_BUYERS := 3
 const AT_BERTS := "Something new at Bert's: %s."
 const TOWN_NEWS := "Wal's Cabs runs to Tallowwood now. Ring him from your phone."
 const FOUND_BY := "Found by %s"
@@ -70,6 +73,20 @@ static func back(name: String, trip: Dictionary) -> String:
 		var some := things(coming)
 		var many := coming.size() > 1
 		out += " %s%s coming tomorrow." % [some.left(1).to_upper() + some.substr(1), " are" if many else "'s"]
+	return out
+
+
+# Everything said as a cab gets home, at most four lines, as News shows no more: a back() line for each of the first
+# MOST_BUYERS riders who bought something, then one line for everyone else, by name. trips is {name: {carried, coming}}.
+static func home_lines(riders: Array, trips: Dictionary) -> Array:
+	var buyers := riders.filter(func(name): return not trips.get(name, {}).get("carried", []).is_empty() or not trips.get(name, {}).get("coming", []).is_empty())
+	var told := buyers.slice(0, MOST_BUYERS)
+	var out := told.map(func(name): return back(name, trips[name]))
+	var rest := riders.filter(func(name): return not name in told)
+	if rest.size() == 1:
+		out.append(back(rest[0], {}))
+	elif rest.size() > 1:
+		out.append(ALL_BACK % names(rest))
 	return out
 
 

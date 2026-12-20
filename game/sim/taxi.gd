@@ -369,6 +369,9 @@ func _last_cab(now: float) -> void:
 			waiting.by = waiting.riders[0]
 		_put("home", waiting)
 		_leave("home")
+		# Those swept in hear why, as they would in the last cab.
+		if not away.is_empty():
+			_home().change({"do": "taxi", "what": "last", "cab": "home", "by": waiting.by, "riders": away})
 		return
 	if away.is_empty():
 		return

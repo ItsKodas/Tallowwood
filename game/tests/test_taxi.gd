@@ -434,6 +434,8 @@ func test_last_cab_home_is_the_waiting_one(t):
 	pass_time(2.0)
 	t.eq([land.state.taxi.home.doing, land.state.taxi.home.riders], ["going", [JO, SAM]], "Sam's in Jo's cab")
 	t.eq(land.state.taxi.last, {}, "no last cab")
+	t.eq(news("last").map(func(change): return change.riders), [[SAM]], "Sam, swept in, hears why")
+	t.eq(TownWords.taxi(news("last")[0], SAM, Town.RIDING), TownWords.LAST, "")
 	pass_time(15.0)
 	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both home by a quarter past")
 	t.eq(land.state.money, money - Taxi.FARE, "one fare")

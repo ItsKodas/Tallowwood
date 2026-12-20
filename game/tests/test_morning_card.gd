@@ -82,3 +82,45 @@ func test_a_busy_evening_fits_the_smallest_window(t):
 		card.free()
 	tree.root.content_scale_factor = was
 	await tree.process_frame
+
+
+# Every row and every note at once, Town and an ambulance included, with long names and lots sold: it still fits. The rows close
+# up, the last notes go first, and past that what sold folds into one line. What's most useful stays: the money, the first
+# notes, and how sore my back is.
+func test_everything_at_once_still_fits(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var smallest := Vector2(1090, 617)
+	var shrinks := minf(smallest.x / 1280.0, smallest.y / 720.0)
+	var was := tree.root.content_scale_factor
+	for i in 3:
+		tree.root.content_scale_factor *= shrinks / Brush.screen_scale()
+		await tree.process_frame
+	var room := smallest / shrinks - Vector2(40, 40)
+	var big := 99999
+	var long := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE"]
+	var report := {
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "wages": big,
+		"stopped": big, "no_space": big, "no_way": big, "drove_on": big, "rotted": big, "burnt": big, "thrown_out": big,
+		"news": ["%s renamed the place." % long[0]], "town_news": true, "at_berts": ["find_enamel_sign", "find_tractor_seat"],
+		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
+		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
+		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
+	}
+	for many_sold in [3, Things.GOODS.size()]:
+		report.sold = {}
+		for item in Things.GOODS.slice(0, many_sold):
+			report.sold[item] = {"many": big, "paid": big}
+		var card := MorningCard.new(report, Day.SORE_ALL_DAY)
+		tree.root.add_child(card)
+		await tree.process_frame
+		var size := card.get_combined_minimum_size()
+		t.ok(size.x <= room.x and size.y <= room.y, "with %d sold the card is %s, with %s to fit in" % [many_sold, size, room])
+		var words := _words_in(card)
+		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.news[0], TownWords.town_news()]:
+			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
+		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
+		if many_sold > 3:
+			t.ok(words.any(func(line): return line.ends_with("more things")), "the rest of what sold is one line")
+		card.free()
+	tree.root.content_scale_factor = was
+	await tree.process_frame

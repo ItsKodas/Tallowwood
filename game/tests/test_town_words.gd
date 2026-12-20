@@ -32,6 +32,24 @@ func test_back_from_town(t):
 	t.eq(TownWords.things(["old_milk_crate", "old_milk_crate", "old_enamel_jug", "old_enamel_jug"]), "2 milk crates and 2 enamel jugs")
 
 
+# A cab home never says more than News shows: three buyers' lines at most, and one for everyone else, all named.
+func test_a_full_cab_home_fits_the_news(t):
+	var trips := {}
+	for i in 5:
+		trips[LONG[i * 2]] = {"carried": ["neon_star"], "coming": []}
+	var lines := TownWords.home_lines(LONG, trips)
+	t.ok(lines.size() <= News.MOST, "%d lines" % lines.size())
+	for i in 3:
+		t.ok(TownWords.back(LONG[i * 2], trips[LONG[i * 2]]) in lines, "%s's line" % LONG[i * 2])
+	t.eq(lines[-1], "%s are back from town." % TownWords.names(LONG.filter(func(name): return not name in [LONG[0], LONG[2], LONG[4]])), "")
+	# Everyone's named: the buyers in their own lines, and the rest, up to three of them by name, then how many others.
+	t.eq(lines[-1].count(" and 4 others"), 1, "the other seven")
+	t.eq(TownWords.home_lines([SAM, JO], {SAM: {"carried": [], "coming": ["find_bowser"]}}), ["Sam's back from town. An old bowser's coming tomorrow.", "Jo's back from town."])
+	t.eq(TownWords.home_lines([SAM, JO, "Kim"], {}), ["Sam, Jo and Kim are back from town."])
+	t.eq(TownWords.home_lines([SAM], {}), ["Sam's back from town."])
+	t.eq(TownWords.home_lines([], {}), [])
+
+
 func test_whats_new_at_berts_and_the_town(t):
 	t.eq(TownWords.at_berts(["find_bowser"]), "Something new at Bert's: an old bowser.")
 	t.eq(TownWords.at_berts(["find_bowser", "find_cream_can"]), "Something new at Bert's: an old bowser and a cream can.")
@@ -238,6 +256,7 @@ func test_every_town_line_fits(t):
 		TownWords.join_note(LONG, 16.5),
 		TownWords.found_by({"town": {"found": {"find_bowser": {"by": long}}}}, "find_bowser"),
 	]
+	lines.append(TownWords.home_lines(LONG, {})[0])
 	for words in FIND_LINES:
 		lines.append(words.replace("Sam", long))
 	var one_line := Brush.words_size("W").y
