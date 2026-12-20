@@ -12,14 +12,21 @@ const ROOF_WORDS := Color("2a2438")
 const TAXI_WORDS := "TAXI"
 # As big as a car on the road.
 const SCALE := Highway.SCALE
-# It comes with the traffic, nose first: in sight for its last IN_SIGHT seconds, all the while it's coming, along the near
-# lane from FROM_X at the traffic's speed, slowing all the way. From PULLS_OFF, just past the land's west end, it eases off the road onto the verge,
-# and is on the verge by ON_THE_VERGE, before it stops at the stand. Leaving, it rolls on AWAY along the verge over LEAVES
-# seconds, out of sight. In town it rolls off along the street the same way, and the next pulls up over ROLLS_IN.
-const IN_SIGHT := Taxi.COMES * Day.SECONDS_AN_HOUR
-const FROM_X := Taxi.STAND.x + Traffic.CRUISE * IN_SIGHT / 2.0
+# It comes with the traffic, nose first, in sight for its last IN_SIGHT seconds and slowing all the way: in the near lane
+# from FROM_X, just short of the land's west end, then from PULLS_OFF easing off the road, on the verge by ON_THE_VERGE, and
+# stopped at the stand. It's never traffic, so cars can't see it: if one's in the near lane within CLEAR_BEHIND of where it
+# would start, or over its path, as it comes into sight, it keeps off the lane, from VERGE_FROM, already partly onto the
+# verge. Leaving, it rolls on AWAY along the verge over LEAVES seconds, out of sight. In town it rolls off along the street the
+# same way, and the next pulls up over ROLLS_IN.
+const IN_SIGHT := 2.0
+const FROM_X := 1.0
 const PULLS_OFF := 0.0
 const ON_THE_VERGE := Taxi.STAND.x + 1.5
+const VERGE_FROM := Vector2(-2.0, Plot.NEAR_LANE + (Taxi.STAND.y - Plot.NEAR_LANE) * 0.6)
+const CLEAR_BEHIND := 8.0
+# Half a lane's width, and a car's length past the stand.
+const LANE_HALF := 1.0
+const CLEAR_AHEAD := 2.5
 const ROLLS_IN := 2.0
 const LEAVES := 1.5
 const AWAY := 18.0
@@ -28,6 +35,9 @@ const WHEELS := [0.58, -0.58]
 const WHEEL := 0.17
 
 var _wheels: Array[MeshInstance3D] = []
+# Which pull-up was last decided, and whether it comes along the lane.
+var _lane_for := ""
+var _takes_lane := true
 var _rolled := 0.0
 var _was: Variant = null
 
@@ -53,16 +63,29 @@ func _init() -> void:
 # town pulling up, waiting and rolling on, or a cab home pulling up and dropping friends off, but never both at the stand at
 # once: while the cab to town comes or waits, the one dropping off isn't drawn. In town: one always waits at the rank, unless
 # the cab home has just left with everyone and the next hasn't pulled up yet.
-static func pose(in_state: Dictionary, now: float, place: String) -> Dictionary:
-	return _at_the_rank(in_state, now) if place == Town.IN_TOWN else _at_the_stop(in_state, now)
+# Pulling up at the stop, it comes along the near lane, or with takes_lane false keeps off it. A pose pulling up says which
+# pull-up it is, as pulling_up.
+static func pose(in_state: Dictionary, now: float, place: String, takes_lane := true) -> Dictionary:
+	return _at_the_rank(in_state, now) if place == Town.IN_TOWN else _at_the_stop(in_state, now, takes_lane)
 
 
-static func _at_the_stop(in_state: Dictionary, now: float) -> Dictionary:
+# Whether the near lane's clear for it to come along, from the cars as they're drawn: [{at, kind}, ...]. A car's nose is half
+# its length ahead of where it's drawn from, and a whole length behind covers any trailer.
+static func lane_is_clear(cars: Array) -> bool:
+	for car: Dictionary in cars:
+		var at: Vector2 = car.at
+		var long: float = VehicleLook.LONG.get(car.get("kind", ""), 0.0) * Highway.SCALE
+		if absf(at.y - Plot.NEAR_LANE) < LANE_HALF and at.x + long > Taxi.STAND.x - CLEAR_AHEAD and at.x - long / 2.0 < FROM_X + CLEAR_BEHIND:
+			return false
+	return true
+
+
+static func _at_the_stop(in_state: Dictionary, now: float, takes_lane: bool) -> Dictionary:
 	var out := Taxi.cab_of(in_state, "out")
 	match out.get("doing", ""):
 		"coming":
 			# Until it's in sight, a cab home still dropping friends off is drawn.
-			var coming := _pulling_up(_seconds(out.at - now), "out")
+			var coming := _pulling_up(_seconds(out.at - now), "out", out.at, takes_lane)
 			if not coming.is_empty():
 				return coming
 		"waiting":
@@ -79,7 +102,7 @@ static func _at_the_stop(in_state: Dictionary, now: float) -> Dictionary:
 		if cab.get("doing", "") == "going":
 			var to_go := _seconds(cab.at - now)
 			if to_go <= IN_SIGHT:
-				return _pulling_up(to_go, key)
+				return _pulling_up(to_go, key, cab.at, takes_lane)
 	return {}
 
 
@@ -100,15 +123,18 @@ static func _at_the_rank(in_state: Dictionary, now: float) -> Dictionary:
 	return _there(Town.RANK, 0.0, "home")
 
 
-# Pulling up at the stand with this many seconds to go, or {} while it's still further off: along the near lane, slowing,
-# then easing off onto the verge, nose west all the way.
-static func _pulling_up(left: float, key: String) -> Dictionary:
+# Pulling up at the stand with this many seconds to go, or {} while it's still further off: slowing, nose west all the way,
+# along the near lane then easing off onto the verge, or with takes_lane false from partly onto the verge already.
+static func _pulling_up(left: float, key: String, at: float, takes_lane: bool) -> Dictionary:
 	if left > IN_SIGHT:
 		return {}
 	var t := 1.0 - pow(maxf(left, 0.0) / IN_SIGHT, 2.0)
-	var x := lerpf(FROM_X, Taxi.STAND.x, t)
-	var off := smoothstep(PULLS_OFF, ON_THE_VERGE, x)
-	return _there(Vector2(x, lerpf(Plot.NEAR_LANE, Taxi.STAND.y, off)), PI, key)
+	var from := Vector2(FROM_X, Plot.NEAR_LANE) if takes_lane else VERGE_FROM
+	var x := lerpf(from.x, Taxi.STAND.x, t)
+	var off := smoothstep(minf(PULLS_OFF, from.x), ON_THE_VERGE, x)
+	var out := _there(Vector2(x, lerpf(from.y, Taxi.STAND.y, off)), PI, key)
+	out.pulling_up = "%s@%s" % [key, at]
+	return out
 
 
 static func _there(at: Vector2, facing: float, key: String) -> Dictionary:
@@ -118,6 +144,20 @@ static func _there(at: Vector2, facing: float, key: String) -> Dictionary:
 # Game hours as real seconds.
 static func _seconds(hours: float) -> float:
 	return hours * Day.SECONDS_AN_HOUR
+
+
+# Drawn where state has it, at now. As a pull-up comes into sight, it's decided once, from the cars drawn then, whether it
+# comes along the lane; cars is them, or a Callable that gives them.
+func follow(in_state: Dictionary, now: float, place: String, cars: Variant) -> void:
+	var where := pose(in_state, now, place, _takes_lane)
+	var pulling_up: String = where.get("pulling_up", "")
+	if pulling_up == "":
+		_lane_for = ""
+	elif pulling_up != _lane_for:
+		_lane_for = pulling_up
+		_takes_lane = lane_is_clear(cars.call() if cars is Callable else cars)
+		where = pose(in_state, now, place, _takes_lane)
+	show_pose(where)
 
 
 # Drawn there, or hidden for {}.

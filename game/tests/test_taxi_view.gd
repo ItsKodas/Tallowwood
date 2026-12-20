@@ -240,6 +240,59 @@ func test_the_cab_rolls_in_waits_and_rolls_on(t):
 	t.eq(CabLook.pose(state, at + 0.5 + 3.0 * second, Town.STOP), {}, "and out of sight")
 
 
+func test_with_no_traffic_it_comes_in_the_lane_from_just_past_the_land(t):
+	var at := 3 * 24.0 + 9.0
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	var state := a_day(9.0, {"out": cab("coming", at, at)})
+	t.ok(CabLook.lane_is_clear([]), "nothing on the road")
+	var first: Dictionary = CabLook.pose(state, at - (CabLook.IN_SIGHT - 0.001) * second, Town.STOP)
+	t.ok(absf(first.at.x - 1.0) <= 0.5, "from about x 1: %s" % [first])
+	t.near(first.at.y, Plot.NEAR_LANE, "in the near lane")
+	t.near(first.facing, PI, "nose first")
+	# Cars that aren't in its way leave the lane clear.
+	t.ok(CabLook.lane_is_clear([{"at": Vector2(3.0, Plot.FAR_LANE)}]), "one in the far lane")
+	t.ok(CabLook.lane_is_clear([{"at": Vector2(CabLook.FROM_X + CabLook.CLEAR_BEHIND + 2.0, Plot.NEAR_LANE)}]), "one well back")
+	t.ok(CabLook.lane_is_clear([{"at": Vector2(Taxi.STAND.x - 6.0, Plot.NEAR_LANE)}]), "one gone on past")
+
+
+func test_a_car_in_the_lane_keeps_the_cab_off_it(t):
+	var at := 3 * 24.0 + 9.0
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	var state := a_day(9.0, {"out": cab("coming", at, at)})
+	var behind := [{"at": Vector2(CabLook.FROM_X + 4.0, Plot.NEAR_LANE)}]
+	t.ok(not CabLook.lane_is_clear(behind), "a car a few tiles east")
+	t.ok(not CabLook.lane_is_clear([{"at": Vector2(-3.0, Plot.NEAR_LANE + 0.3)}]), "a car over its path")
+	# A semi's nose is well ahead of where it's drawn from.
+	var semi_at := CabLook.FROM_X + CabLook.CLEAR_BEHIND + 2.0
+	t.ok(CabLook.lane_is_clear([{"at": Vector2(semi_at, Plot.NEAR_LANE), "kind": "car"}]), "a car's nose there is clear")
+	t.ok(not CabLook.lane_is_clear([{"at": Vector2(semi_at, Plot.NEAR_LANE), "kind": "semi"}]), "a semi's nose isn't")
+	t.ok(not CabLook.lane_is_clear([{"at": Vector2(Taxi.STAND.x - CabLook.CLEAR_AHEAD - 2.0, Plot.NEAR_LANE), "kind": "semi"}]), "nor its trailer still over the path")
+	var was := {}
+	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0), -1, -1):
+		var now: Dictionary = CabLook.pose(state, at - (tenth / 10.0 - 0.0001) * second, Town.STOP, false)
+		t.ok(now.at.y > Plot.NEAR_LANE + CabLook.LANE_HALF, "never in the lane: %s" % [now])
+		t.near(now.facing, PI, "nose first")
+		if not was.is_empty():
+			t.ok(now.at.x < was.at.x and now.at.y >= was.at.y - 0.0001, "on towards the stand: %s then %s" % [was, now])
+		was = now
+	near_spot(t, CabLook.pose(state, at, Town.STOP, false).at, Taxi.STAND, "at the stand")
+	# The drawn cab decides as it comes into sight, and keeps to it once the car's gone by.
+	var look := CabLook.new()
+	look.follow(state, at - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, behind)
+	t.ok(look.visible and look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "on the verge from the start: %s" % look.position)
+	look.follow(state, at - 1.0 * second, Town.STOP, [])
+	t.ok(look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "still: %s" % look.position)
+	# The next one, with the road clear, comes in the lane. And a cab home pulling up goes by the same rule.
+	state.taxi.out = {}
+	state.taxi.home = cab("going", at + 1.0, at + 1.0 - Taxi.RIDE)
+	look.follow(state, at + 1.0 - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, [])
+	t.near(look.position.z, Plot.NEAR_LANE, "the cab home in the lane")
+	state.taxi.home = cab("going", at + 2.0, at + 2.0 - Taxi.RIDE)
+	look.follow(state, at + 2.0 - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, behind)
+	t.ok(look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "the cab home kept off it: %s" % look.position)
+	look.free()
+
+
 func test_the_dropping_off_cab_gives_way(t):
 	var at := 3 * 24.0 + 9.0
 	var second := 1.0 / Day.SECONDS_AN_HOUR

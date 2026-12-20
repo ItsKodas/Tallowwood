@@ -717,7 +717,7 @@ func _show_cab(delta: float) -> void:
 		_put_cab_away()
 		return
 	var state := Session.state
-	cab_look.show_pose(CabLook.pose(state, Pages.now(state), folks.place))
+	cab_look.follow(state, Pages.now(state), folks.place, _highway.heard)
 	cab_strip.show_for(state, Session.me)
 	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
 	if cab_strip.visible:
