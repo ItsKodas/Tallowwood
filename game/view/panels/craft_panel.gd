@@ -2,8 +2,9 @@ class_name CraftPanel
 extends ChunkyPanel
 
 # What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
-# of each are here, and one button makes as many as I ask. What takes a workbench is greyed unless I'm beside one, and so is
-# anything I'm short of. Under them is what's being made, and by a bench what the biggest unfinished plans still need.
+# of each are here, and one button makes as many as I ask. Only what I can make where I stand shows: what takes a workbench,
+# a mill or an oven only beside one. Anything I'm short of is greyed. Under them is what's being made, and by a bench what
+# the biggest unfinished plans still need.
 
 signal closed
 
@@ -60,6 +61,8 @@ var _big := Picture.new(BIG)
 var _words_part: VBoxContainer
 var _step_boxes := []
 var _side_box: VBoxContainer
+# The squares. What can't be made where I stand goes to the end, unseen, so the grid keeps its size and nothing under it moves.
+var _grid: GridContainer
 var _buttons: HBoxContainer
 var _buttons_or_note: MarginContainer
 var _queues: HBoxContainer
@@ -79,6 +82,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("craft")], func(): closed.emit())
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
+	_grid = grid
 	grid.columns = clampi(ceili(recipes.size() / 2.0), COLUMNS, MOST_COLUMNS)
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
@@ -293,11 +297,22 @@ func refresh() -> void:
 		bench_queue.title = "At the %s" % Things.BUILDS[Session.state.builds[_bench].what].name.to_lower()
 	for queue in [my_queue, bench_queue]:
 		queue.refresh()
+	# Only what can be made here shows: by hand, or at the bench, mill or oven I'm beside. Dashed means short of something.
+	var at := 0
 	for item in squares:
+		squares[item].is_here = _by_hand(item) or _is_at(item)
 		squares[item].is_greyed = not _can_make(item)
-	if picked == "":
-		var can: Array = squares.keys().filter(_can_make)
-		pick(squares.keys()[0] if can.is_empty() else can[0])
+		if squares[item].is_here:
+			_grid.move_child(squares[item], at)
+			at += 1
+	for item in squares:
+		if not squares[item].is_here:
+			_grid.move_child(squares[item], at)
+			at += 1
+	if picked == "" or not squares[picked].is_here:
+		var shown: Array = squares.keys().filter(func(item): return squares[item].is_here)
+		var can: Array = shown.filter(_can_make)
+		pick(shown[0] if can.is_empty() else can[0])
 	else:
 		_show_picked()
 	if is_bench:
@@ -415,6 +430,13 @@ class Square extends BaseButton:
 			if is_greyed != value:
 				is_greyed = value
 				queue_redraw()
+	# Made where I stand. One that isn't keeps its place in the grid but can't be seen or pressed.
+	var is_here := true:
+		set(value):
+			is_here = value
+			modulate.a = 1.0 if value else 0.0
+			mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
+			disabled = not value
 
 
 	func _init(what: String, is_by_hand: bool) -> void:
