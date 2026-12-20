@@ -3092,6 +3092,7 @@ func saved() -> Dictionary:
 	var rotted := loads.size()
 	loads.append_array(staff.trips.carried())
 	Trips.put_back_in(copy, state, loads)
+	staff.farm.water_back_in(copy)
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted

@@ -163,7 +163,8 @@ func test_the_harvest_is_put_away_when_they_go_home(t):
 	land.state.hour = 16.5
 	drive_quiet(1.0)
 	t.eq(loaded(walker, "radishes"), 0, "nothing goes home with them")
-	t.eq(everywhere("radishes"), gives, "on a pile, not lost")
+	var piled: Array = land.state.builds.values().filter(func(b): return Things.is_pile(b.what))
+	t.eq(piled.reduce(func(sum, b): return sum + Bag.count(b.slots, "radishes"), 0), gives, "on a pile, none lost")
 
 
 func test_a_new_job_puts_the_harvest_down(t):
@@ -188,3 +189,119 @@ func test_two_farmhands_share_the_work(t):
 	drive_quiet(90.0)
 	for x in 6:
 		t.ok(not Water.needs_water(land.state, PATCH + Vector2i(x, 0)), "watered %d" % x)
+
+
+func test_they_draw_only_what_the_dry_crops_need(t):
+	farm()
+	var water := tank(Vector2i(36, 4), 50)
+	crop(PATCH)
+	crop(PATCH + Vector2i(2, 0))
+	farmhand()
+	drive_quiet(60.0)
+	t.ok(not Water.needs_water(land.state, PATCH) and not Water.needs_water(land.state, PATCH + Vector2i(2, 0)), "both watered")
+	t.eq(land.state.builds[water].water, 48, "two tiles, two from the tank")
+
+
+# Until their can's filled. Gives whether it was.
+func until_filled(walker: Dictionary) -> bool:
+	for i in 1200:
+		drive_quiet(0.05)
+		if walker.get("water", 0) > 0:
+			return true
+	return false
+
+
+func test_tank_water_goes_back_when_they_stop(t):
+	farm()
+	var water := tank(Vector2i(36, 4), 50)
+	for x in 3:
+		crop(PATCH + Vector2i(x, 0))
+	var walker := farmhand()
+	t.ok(until_filled(walker), "")
+	t.eq([walker.water, land.state.builds[water].water], [3, 47], "")
+	t.eq(land.request(SAM, "staff_set", {"name": "Fern", "fields": {"job": "stocker"}}), "", "")
+	drive_quiet(1.0)
+	t.eq([walker.get("water", 0), land.state.builds[water].water], [0, 50], "back in the tank")
+
+
+func test_a_save_has_their_tank_water_back_in_the_tank(t):
+	farm()
+	var water := tank(Vector2i(36, 4), 50)
+	crop(PATCH)
+	var walker := farmhand()
+	t.ok(until_filled(walker), "")
+	var saved: Dictionary = land.saved().state
+	t.eq(saved.builds[water].water, 50, "in the save")
+	t.eq([walker.water, land.state.builds[water].water], [1, 49], "and they carry on with it here")
+
+
+func test_at_bedtime_tank_water_goes_back(t):
+	farm()
+	var water := tank(Vector2i(36, 4), 50)
+	crop(PATCH)
+	var walker := farmhand()
+	t.ok(until_filled(walker), "")
+	land.staff.put_goods_away()
+	t.eq(land.state.builds[water].water, 50, "")
+
+
+func test_an_anywhere_farmhand_leaves_shop_shelves_alone(t):
+	farm()
+	t.ok(Zones.zone_of(land.state, crate_in) != 0 and Storing.wants(land.state.builds[crate_in], "radishes"), "a shop crate open to anything")
+	crop(PATCH, true)
+	farmhand()
+	drive_quiet(90.0)
+	t.eq([count(crate_in, "radishes"), count(back, "radishes")], [0, Things.CROPS.radishes.gives], "out back instead")
+
+
+func test_a_shop_crate_set_up_for_it_gets_the_harvest(t):
+	farm()
+	land.set_build(crate_in, {"takes": {"tags": [], "items": ["radishes"]}})
+	crop(PATCH, true)
+	farmhand()
+	drive_quiet(90.0)
+	t.eq([count(crate_in, "radishes"), count(back, "radishes")], [Things.CROPS.radishes.gives, 0], "")
+
+
+func test_going_home_the_harvest_goes_in_the_back_store(t):
+	farm()
+	fill_everything()
+	crop(PATCH, true)
+	var walker := farmhand()
+	drive_quiet(40.0)
+	var gives: int = Things.CROPS.radishes.gives
+	t.eq(loaded(walker, "radishes"), gives, "held")
+	fill(back, {})
+	land.state.hour = 16.5
+	drive_quiet(0.05)
+	t.eq([loaded(walker, "radishes"), count(back, "radishes")], [0, gives], "in the crate out back")
+	t.eq(land.state.builds.values().filter(func(b): return Things.is_loose(b.what)).size(), 0, "no pile")
+
+
+func test_rain_means_no_watering(t):
+	farm()
+	land.state.forced_weather = {"what": "showers", "from": 0.0, "day": land.state.day}
+	var water := tank(Vector2i(36, 4), 50)
+	crop(PATCH)
+	var walker := farmhand()
+	drive_quiet(30.0)
+	t.eq(land.state.soil[PATCH].watered, land.state.day - 1, "the rain's done it")
+	t.eq([land.state.builds[water].water, walker.get("water", 0)], [50, 0], "")
+
+
+func test_one_of_us_picking_it_first(t):
+	farm()
+	crop(PATCH, true)
+	var walker := farmhand()
+	for i in 400:
+		drive_quiet(0.05)
+		if walker.get("farm", {}).get("cell") == PATCH:
+			break
+	t.eq(walker.get("farm", {}).get("cell"), PATCH, "on their way")
+	var gathered: int = land.today.gathered.get("radishes", 0)
+	land.stand(SAM, Vector2(34.5, 15.5))
+	t.eq(land.request(SAM, "tend", {"cell": PATCH, "slot": 0}), "", "")
+	drive_quiet(30.0)
+	var gives: int = Things.CROPS.radishes.gives
+	t.eq(land.today.gathered.get("radishes", 0), gathered + gives, "picked once")
+	t.eq([land.state.soil[PATCH], loaded(walker, "radishes"), everywhere("radishes")], [Garden.BARE, 0, 0], "nothing for them")

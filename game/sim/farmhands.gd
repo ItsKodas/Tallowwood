@@ -6,7 +6,9 @@ extends RefCounted
 #
 # On their walker, host only (never saved or sent): farm, {cell, id, leg} for where they're off to (a tile, or a tank, pond or
 # storage) and how long they've walked, and store_at, when to look for storage again after none had room; water, what's in
-# their can. The harvest is in loads, as a Stocker's goods are, so bedtime, a save and going home put it away as they do.
+# their can, and tank, the tank it came from (0 for a pond). They fill it only when it's empty, and only with as much as the
+# dry crops need, so it's all from one place; when they stop, tank water goes back in its tank (pond water's just tipped
+# out), and a save has it back in the tank too. The harvest is in loads, as a Stocker's goods are, so bedtime, a save and going home put it away as they do.
 
 # They pick until their arms hold this many stacks, then take it to storage.
 const ARMFUL := 2
@@ -60,10 +62,34 @@ func stop(walker: Dictionary) -> void:
 	if not walker.has("farm"):
 		return
 	walker.erase("farm")
-	walker.erase("water")
+	_pour_back(walker)
 	walker.way = []
 	_skips.erase(walker.name)
 	_home().staff.trips.put_away_now(walker)
+
+
+# What's left in their can back in the tank it came from, as far as it fits, if it's still there. Pond water's tipped out.
+func _pour_back(walker: Dictionary) -> void:
+	var home := _home()
+	var id: int = walker.get("tank", 0)
+	var water: int = walker.get("water", 0)
+	walker.erase("water")
+	walker.erase("tank")
+	var build: Dictionary = home.state.builds.get(id, {})
+	if water <= 0 or build.get("what", "") != "tank":
+		return
+	var level: int = build.get("water", 0)
+	var goes := mini(water, Water.TANK_HOLDS - level)
+	if goes > 0:
+		home.set_build(id, {"water": level + goes})
+
+
+# A save never has water in anyone's can: tank water's put back in its tank in the copy only, and they carry on with it here.
+func water_back_in(copy: Dictionary) -> void:
+	for walker: Dictionary in _home().staff.walkers:
+		var build: Variant = copy.builds.get(walker.get("tank", 0))
+		if walker.get("water", 0) > 0 and build is Dictionary and build.what == "tank":
+			build.water = mini(build.get("water", 0) + walker.water, Water.TANK_HOLDS)
 
 
 # Gives whether they found something to do. In order: a full armful to storage; a dry crop watered, or their can filled
@@ -79,14 +105,15 @@ func work(walker: Dictionary, one: Dictionary) -> bool:
 	walker.doing = "farming"
 	if is_full and can_store and _to_storage(walker, zone):
 		return true
-	var dry := _crops(walker, zone, "water")
+	var crops := _crops(walker, zone, not is_full)
+	var dry: Array = crops[0]
 	if not dry.is_empty():
 		if walker.get("water", 0) > 0:
 			if _water(walker, dry):
 				return true
-		elif _fill(walker):
+		elif _fill(walker, dry.size()):
 			return true
-	if not is_full and _pick(walker, _crops(walker, zone, "pick")):
+	if not is_full and _pick(walker, crops[1]):
 		return true
 	if can_store and _to_storage(walker, zone):
 		return true
@@ -96,29 +123,32 @@ func work(walker: Dictionary, one: Dictionary) -> bool:
 	return false
 
 
-# The tiles in their zone that want this ("water" or "pick"), nearest first, leaving out those another farmhand's going to
-# and those left out for a while.
-func _crops(walker: Dictionary, zone: int, does: String) -> Array:
+# The tiles in their zone that want water, and (with picks) those ripe to pick, nearest first: [dry, ripe], in one look
+# through the soil. Those another farmhand's going to and those left out for a while are left out.
+func _crops(walker: Dictionary, zone: int, picks: bool) -> Array:
 	var home := _home()
 	var state := home.state
 	var taken := {}
 	for other in home.staff.walkers:
 		if other != walker and other.get("farm", {}).has("cell"):
 			taken[other.farm.cell] = true
-	var out := []
+	var dry := []
+	var ripe := []
 	for cell: Vector2i in state.soil:
-		if taken.has(cell) or _is_skipped(walker, cell):
+		if taken.has(cell) or _is_skipped(walker, cell) or zone != Staff.ANYWHERE and Zones.zone_at(state, cell) != zone:
 			continue
-		var soil: Dictionary = state.soil[cell]
-		var is_it := Water.needs_water(state, cell) if does == "water" else Garden.is_ripe(soil, state.day)
-		if is_it and (zone == Staff.ANYWHERE or Zones.zone_at(state, cell) == zone):
-			out.append(cell)
+		if picks and Garden.is_ripe(state.soil[cell], state.day):
+			ripe.append(cell)
+		elif Water.needs_water(state, cell):
+			dry.append(cell)
 	var at: Vector2 = walker.at
-	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+	var nearer := func(a: Vector2i, b: Vector2i) -> bool:
 		var far_a := at.distance_squared_to(Vector2(a) + Vector2.ONE * 0.5)
 		var far_b := at.distance_squared_to(Vector2(b) + Vector2.ONE * 0.5)
-		return far_a < far_b if far_a != far_b else (a.y < b.y if a.y != b.y else a.x < b.x))
-	return out
+		return far_a < far_b if far_a != far_b else (a.y < b.y if a.y != b.y else a.x < b.x)
+	dry.sort_custom(nearer)
+	ripe.sort_custom(nearer)
+	return [dry, ripe]
 
 
 # The nearest dry tile they can reach from here gets watered, as a can does (Watering.water_row): else they walk to one.
@@ -190,8 +220,9 @@ func _walk_to_tile(walker: Dictionary, cells: Array) -> bool:
 	return false
 
 
-# Their can filled at the nearest tank with water in it, or a pond, as Watering.fill does; else they walk to it.
-func _fill(walker: Dictionary) -> bool:
+# Their can filled at the nearest tank with water in it, or a pond, as Watering.fill does, with only as much as this many dry
+# tiles need; else they walk to it.
+func _fill(walker: Dictionary, needed: int) -> bool:
 	var home := _home()
 	var state := home.state
 	var ids := []
@@ -205,11 +236,12 @@ func _fill(walker: Dictionary) -> bool:
 		var build: Dictionary = state.builds[id]
 		if _is_at(walker, build):
 			var has: int = walker.get("water", 0)
-			var gets := Water.CAN_HOLDS - has
+			var gets := mini(Water.CAN_HOLDS - has, needed)
 			if build.what == "tank":
 				gets = mini(gets, build.water)
 				home.set_build(id, {"water": build.water - gets})
 			walker.water = has + gets
+			walker.tank = id if build.what == "tank" else 0
 			home.change({"do": "poured", "by": walker.name, "id": id})
 			_face(walker, Plot.middle_of(build))
 			walker.farm.erase("id")
@@ -219,8 +251,8 @@ func _fill(walker: Dictionary) -> bool:
 
 
 # Where the harvest goes: storage set up for it first (Storing.wanting_first), then the nearest that takes it, with room.
-# Their zone's and the back store's, or anywhere's for Anywhere. Never a fridge or goods on the ground. With none, they
-# hold it and look again in TRIES_AGAIN.
+# A shop's storage only when it's set up for it: their zone's, or any zone's for Anywhere. Otherwise the back store's. Never
+# a fridge or goods on the ground. With none, they hold it and look again in TRIES_AGAIN.
 func _to_storage(walker: Dictionary, zone: int) -> bool:
 	var home := _home()
 	var state := home.state
@@ -231,7 +263,8 @@ func _to_storage(walker: Dictionary, zone: int) -> bool:
 	for in_zone: int in zones:
 		for id: int in Zones.storage_in(state, in_zone):
 			var build: Dictionary = state.builds[id]
-			if build.what == "fridge" or Things.is_loose(build.what) or not Storing.wants(build, item) or _is_skipped(walker, id) \
+			var is_wanted := Storing.wants(build, item) if in_zone == 0 else Storing.is_set_for(build, item)
+			if build.what == "fridge" or Things.is_loose(build.what) or not is_wanted or _is_skipped(walker, id) \
 					or home.staff.trips.held.skip.has(id) or Homestead.carried_by(state, id) != "" or home.staff.trips.room(state, id, item, like) <= 0:
 				continue
 			ids.append(id)

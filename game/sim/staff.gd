@@ -497,6 +497,9 @@ func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 # A Farmhand waters and picks in their zone's gardens (Farmhands). With nothing to do they look again every PLANS_EVERY,
 # and after a while step over by the Help Wanted sign, as a Stocker does.
 func _farm(walker: Dictionary, one: Dictionary) -> void:
+	# Off shift, they're on their way home.
+	if not is_on(one, _home().state.hour):
+		return
 	if walker.doing == "idle" and walker.get("plan_in", 0.0) > 0.0:
 		_step_over(walker)
 		return
@@ -892,6 +895,7 @@ func put_plates_in(copy: Dictionary) -> Array:
 # At bedtime, the goods they're carrying are put away too.
 func put_goods_away() -> void:
 	for walker in walkers:
+		farm.stop(walker)
 		trips.put_away_now(walker)
 
 
