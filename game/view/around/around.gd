@@ -116,6 +116,7 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: 
 	Session.keeping_changed.connect(_on_keeping_changed)
 	Session.could_not_join.connect(_on_could_not_join)
 	Session.lost_host.connect(_on_lost_host)
+	Session.invite_only_changed.connect(_on_invite_only_changed)
 
 
 # The title screen. Anything half typed is forgotten.
@@ -211,7 +212,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(router, _main.steam)
+		_menu = EscMenu.new(router, _main.steam, _main.settings_path, _main.discord)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		_menu.settings_pressed.connect(open_settings)
@@ -704,7 +705,7 @@ func discord_now() -> Dictionary:
 	if where != _discord_where:
 		_discord_where = where
 		_discord_since = int(Time.get_unix_time_from_system())
-	var out := {"where": where, "since": _discord_since}
+	var out := {"where": where, "since": _discord_since, "invite_only": Session.is_invite_only()}
 	if where != DiscordWire.TITLE:
 		out.day = Session.state.day
 		out.here = Session.people_here().size()
@@ -712,6 +713,11 @@ func discord_now() -> Dictionary:
 	if where == DiscordWire.FRIENDS and Session.has_codes() and router != null and router.address != "":
 		out.code = Session.join_code(router.address, router.port)
 	return out
+
+
+# Steam and Discord are told on the next frame, so a Join button goes, or comes, straight away.
+func _on_invite_only_changed() -> void:
+	_until_discord = 0.0
 
 
 # For SteamWire.presence_for: what Discord's told, and who Join points at.
