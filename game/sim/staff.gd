@@ -5,7 +5,7 @@ extends RefCounted
 # menu at a prep table, and step aside when one of us comes over.
 #
 # state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "needed"
-# (Whatever's needed), "counter", "prep" or "stocker", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
+# (Whatever's needed), "counter", "prep", "stocker" or "farmhand", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
 # paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 4
@@ -14,10 +14,10 @@ const ANYWHERE := 0
 const WAGE := 6
 const LONGEST := 8
 # In the Staff tab's order.
-const JOBS := ["needed", "counter", "prep", "stocker"]
+const JOBS := ["needed", "counter", "prep", "stocker", "farmhand"]
 # What each job is done at. A counter job's post is any serving spot (Dishes.is_serving_spot). A Stocker has no post: they go
-# where the stock is. Nor does Whatever's needed: they go where they're needed.
-const POSTS := {"needed": [], "counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": []}
+# where the stock is. Nor does Whatever's needed: they go where they're needed. Nor a Farmhand: they go where the gardens are.
+const POSTS := {"needed": [], "counter": ["counter", "bell"], "prep": ["prep_table"], "stocker": [], "farmhand": []}
 const ASKS := "Any work going?"
 const ASKS_EVERY := 25.0
 # Two game hours, then they try somewhere else.
@@ -62,6 +62,7 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 # helping still serves their counter (Traffic._queues), so it doesn't ring the bell for us.
 var walkers: Array[Dictionary] = []
 var trips: Trips
+var farm: Farmhands
 var _until_applicant := 40.0
 var _until_ask := 0.0
 var _luck := RandomNumberGenerator.new()
@@ -72,6 +73,7 @@ func _init(land: Homestead) -> void:
 	_land = weakref(land)
 	_luck.randomize()
 	trips = Trips.new(land)
+	farm = Farmhands.new(land)
 
 
 func _home() -> Homestead:
@@ -82,6 +84,7 @@ func _home() -> Homestead:
 func clear() -> void:
 	walkers.clear()
 	trips.clear()
+	farm.clear()
 	_unwanted.clear()
 	_reaches.clear()
 
@@ -234,6 +237,7 @@ func step(seconds: float) -> void:
 		elif not on and not walker.is_empty() and walker.doing != "home":
 			_go_home(walker)
 	trips.step(seconds)
+	farm.step(seconds)
 	_claim_tills()
 	for walker in walkers:
 		_work(walker, seconds)
@@ -302,6 +306,7 @@ func _go_home(walker: Dictionary) -> void:
 	_plate_back(walker)
 	_let_order_go(walker)
 	# Whatever they carry is put away before they set off, so nothing goes home with them.
+	farm.stop(walker)
 	trips.put_away_now(walker)
 	walker.erase("helping")
 	walker.doing = "home"
@@ -331,6 +336,8 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		_walk(walker, seconds)
 		if walker.has("trip"):
 			trips.walked(walker, seconds)
+		elif walker.has("farm"):
+			farm.walked(walker, seconds)
 		return
 	var state := _home().state
 	if walker.doing == "home":
@@ -347,6 +354,8 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	# A new job: what the old one had them carrying is put away at once.
 	if walker.has("trip") and walker.trip.job != one.job:
 		trips.put_away_now(walker)
+	if walker.has("farm") and one.job != "farmhand":
+		farm.stop(walker)
 	# Off Whatever's needed: the till and table they were using are let go.
 	if one.job != "needed":
 		if walker.get("till", 0) != 0:
@@ -365,6 +374,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 		return
 	if one.job == "stocker":
 		_stock(walker)
+		return
+	if one.job == "farmhand":
+		_farm(walker, one)
 		return
 	# An order they're telling or carrying is seen through before anything else.
 	if walker.get("order", 0) != 0:
@@ -480,6 +492,20 @@ func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 		func() -> Dictionary: return Stocking.bin_run(state, walker.at, trips.held, shops) if not shops.is_empty() else {},
 		func() -> Dictionary: return Stocking.bin_run(state, walker.at, trips.held, only),
 	]
+
+
+# A Farmhand waters and picks in their zone's gardens (Farmhands). With nothing to do they look again every PLANS_EVERY,
+# and after a while step over by the Help Wanted sign, as a Stocker does.
+func _farm(walker: Dictionary, one: Dictionary) -> void:
+	# Off shift, they're on their way home.
+	if not is_on(one, _home().state.hour):
+		return
+	if walker.doing == "idle" and walker.get("plan_in", 0.0) > 0.0:
+		_step_over(walker)
+		return
+	if not farm.work(walker, one):
+		walker.plan_in = PLANS_EVERY
+		_step_over(walker)
 
 
 # Whether to look for a trip: something on the plot has changed since they last looked, or it's been a while. Counts the
@@ -869,6 +895,7 @@ func put_plates_in(copy: Dictionary) -> Array:
 # At bedtime, the goods they're carrying are put away too.
 func put_goods_away() -> void:
 	for walker in walkers:
+		farm.stop(walker)
 		trips.put_away_now(walker)
 
 
