@@ -37,6 +37,25 @@ func test_the_town_on_the_card(t):
 	await tree.process_frame
 
 
+
+# Today's profit, beside the money: what's come in since dawn, less what today's staff are owed for their hours so far.
+func test_today_s_profit(t):
+	var state := {"day": 3, "hour": 12.0, "money": 500, "money_at_dawn": 420, "staff": {}}
+	t.eq(Homestead.profit_today(state), 80, "")
+	# On 9 till 5: three hours on by noon. On 10 pm till 8 am, from the night before: two hours on, from dawn.
+	state.staff = {"Bo": {"start": 9, "end": 17}, "Cy": {"start": 22, "end": 8}}
+	t.eq(Staff.cost_so_far(state), (3 + 2) * Staff.WAGE, "")
+	t.eq(Homestead.profit_today(state), 80 - 5 * Staff.WAGE, "")
+	state.hour = 1.0
+	t.eq(Staff.cost_so_far(state), (8 + 2 + 3) * Staff.WAGE, "past midnight, Cy's on again")
+	t.eq(Homestead.profit_today({"hour": 7.0, "money": 50}), 50 - 50, "an old save counts from when it's opened")
+	state.hour = 2.5
+	Homestead.apply(state, {"do": "morning", "report": {"day": 3}})
+	t.eq([state.money_at_dawn, Homestead.profit_today(state)], [500, 0], "a new day starts at nothing")
+	t.eq(Hud._profit_part({"hour": 7.0, "money": 50, "money_at_dawn": 70}), {"words": "-$20", "tint": Hud.LOSS}, "")
+	t.eq(Hud._profit_part({"hour": 7.0, "money": 90, "money_at_dawn": 70}), {"words": "+$20", "tint": Hud.PROFIT}, "")
+
+
 # Every label's and line's words on a card, in order.
 func _words_in(node: Node) -> Array:
 	var out := []

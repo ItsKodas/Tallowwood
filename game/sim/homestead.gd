@@ -198,6 +198,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
+	# A save from before today's profit was shown counts it from when it's opened.
+	state.money_at_dawn = int(state.get("money_at_dawn", state.money))
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -676,6 +678,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
 			to.report = change.report
+			# Today's profit counts from here, with last night's wages paid.
+			to.money_at_dawn = to.money
 			# Nothing goes on until someone presses Start day.
 			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
@@ -1728,6 +1732,12 @@ static func _buildings_in(in_state: Dictionary) -> Array:
 static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String, is_bench := false) -> int:
 	return storage_for(in_state, spot, is_bench).reduce(
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
+
+
+# Today's profit or loss so far: the money made since dawn, less what today's staff will be paid tonight for their hours so
+# far. At the end of the day it's near the profit on the morning card.
+static func profit_today(in_state: Dictionary) -> int:
+	return int(in_state.money) - int(in_state.get("money_at_dawn", in_state.money)) - Staff.cost_so_far(in_state)
 
 
 static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:
