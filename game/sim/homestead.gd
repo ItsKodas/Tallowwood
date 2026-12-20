@@ -221,6 +221,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
+	if not state.has("money_at_dawn"):
+		state.money_at_dawn = 0
+		state.money_at_dawn = profit_today(state)
 	# Visitors don't last past a save, nor do the cars in car spaces.
 	state.visitors_on = {}
 	state.in_spaces = {}
@@ -676,6 +680,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
 			to.report = change.report
+			# Today's profit counts from here, with last night's wages paid.
+			to.money_at_dawn = to.money
 			# Nothing goes on until someone presses Start day.
 			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
@@ -1728,6 +1734,18 @@ static func _buildings_in(in_state: Dictionary) -> Array:
 static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: String, is_bench := false) -> int:
 	return storage_for(in_state, spot, is_bench).reduce(
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
+
+
+# Today's profit or loss so far: the money made since dawn, and what's in the honesty boxes (swept up every night, so it's
+# all today's), less what today's staff will be paid tonight for their hours so far. At the end of the day it's near the
+# profit on the morning card. The wages are worked out from the shifts, so changing one moves it, as hiring and letting
+# someone go do.
+static func profit_today(in_state: Dictionary) -> int:
+	var in_boxes := 0
+	for build: Dictionary in in_state.get("builds", {}).values():
+		if Tills.is_box(build):
+			in_boxes += int(build.get("coins", 0))
+	return int(in_state.money) + in_boxes - int(in_state.get("money_at_dawn", in_state.money)) - Staff.cost_so_far(in_state)
 
 
 static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:

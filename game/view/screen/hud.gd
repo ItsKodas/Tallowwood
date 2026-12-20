@@ -13,6 +13,9 @@ signal shape_picked(shape: String)
 
 const MARGIN := 12.0
 const GAP := 8.0
+# Today's profit beside the money, up and down.
+const PROFIT := Color("9fd67a")
+const LOSS := Color("ef7a62")
 const LIGHT_ON := Color(1.0, 0.9, 0.6)
 # Between the hotbar and the lines over it.
 const STACKED := 8
@@ -135,10 +138,20 @@ static func soonest_plate(person: Dictionary) -> Dictionary:
 	return out
 
 
+# Today's profit beside the money: green when up, red when down.
+static func _profit_part(state: Dictionary) -> Dictionary:
+	var profit := Homestead.profit_today(state)
+	if profit > 0:
+		return {"words": "+$%d" % profit, "tint": PROFIT}
+	if profit < 0:
+		return {"words": "-$%d" % -profit, "tint": LOSS}
+	return {"words": "+$0"}
+
+
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
-	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
+	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
 	if _clock.parts != parts:
 		_clock.parts = parts
 	# Every time, because the window may have changed too.

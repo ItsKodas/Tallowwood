@@ -105,6 +105,22 @@ static func hours_of(one: Dictionary) -> int:
 	return LONGEST if long == 0 else long
 
 
+# What today's staff have cost so far, from their shifts since the day began. What's paid at the end of the day goes by
+# the hours they were really there, which only the host knows, so this is near it: shifts are what every PC has.
+static func cost_so_far(state: Dictionary) -> int:
+	var now := fposmod(float(state.hour) - Day.STARTS, 24.0)
+	var out := 0
+	for one: Dictionary in state.get("staff", {}).values():
+		var from := fposmod(float(one.start) - Day.STARTS, 24.0)
+		var hours := float(hours_of(one))
+		var on := 0.0
+		# A shift from before midnight that runs past dawn counts from dawn.
+		for began: float in [from, from - 24.0]:
+			on += maxf(0.0, minf(now, began + hours) - maxf(0.0, began))
+		out += roundi(on * WAGE)
+	return out
+
+
 # What today's staff cost for their hours, paid at the end of the day.
 static func day_cost(state: Dictionary) -> int:
 	var hours := 0

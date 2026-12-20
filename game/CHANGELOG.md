@@ -3,6 +3,16 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Wal's cab waits on the verge at the front of your land, as near as it can to whoever rang, clear of paths, driveways
+  and cars stopped by the road. Cars leave room for it while it's about.
+- Serve from near a counter or bell, not only the one tile behind it: the tiles either side and the row behind do too,
+  never through a wall. A bell takes F from there only when you're facing it.
+- R turns things again, B is build mode and T the backpack. If you'd kept 0.7.0's keys, they move for you.
+- Holding F puts what no storage nearby holds into storage set up for it, by its tag or by name.
+- Today's profit or loss shows beside your money: what's come in since dawn, less what today's staff are owed so far.
+
 ## 0.7.0 (20 December 2026)
 
 - Drivers pay at tills now: counters, service bells, and the new honesty box (4 wood, in Selling). Each till has its own
