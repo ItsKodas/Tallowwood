@@ -1035,7 +1035,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"taxi_go":
 			return taxi.go(name)
 		"buy":
-			return town_trade.buy(name, args.display, args.deliver) if _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) else NONSENSE
+			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
+				return NONSENSE
+			return town_trade.buy(name, args.display, args.deliver, args.get("many", 1), args.get("ask", -1))
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -1232,6 +1234,11 @@ func _head(name: String, to: Dictionary) -> String:
 
 static func _are(args: Dictionary, types: Dictionary) -> bool:
 	return types.keys().all(func(field): return typeof(args.get(field)) == types[field])
+
+
+# Fields that can be left out, but are of their type when they're there.
+static func _may_be(args: Dictionary, types: Dictionary) -> bool:
+	return types.keys().all(func(field): return not args.has(field) or typeof(args[field]) == types[field])
 
 
 func is_too_soon(name: String) -> bool:

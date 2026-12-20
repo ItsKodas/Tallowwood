@@ -163,8 +163,9 @@ var _ride_place := ""
 var _since_clock := 0.0
 # How many times a place has been drawn afresh by show_place.
 var places_shown := 0
-# How much of each friend's trip today they'd bought before they last got to town: [carried, coming]. So getting home names only
-# what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the day's start.
+# A copy of each friend's trip today as it was when they last got to town: {carried, coming}, each {item: count}. So getting
+# home names only what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the
+# day's start.
 var _trip_from := {}
 # What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
 var shown := {}
@@ -1205,8 +1206,7 @@ func _heard_taxi(change: Dictionary) -> void:
 	match change.what:
 		"in_town":
 			for name in change.riders:
-				var trip := _trip_of(name)
-				_trip_from[name] = [trip.carried.size(), trip.coming.size()]
+				_trip_from[name] = _trip_of(name).duplicate(true)
 		"home":
 			if where != Town.STOP:
 				return
@@ -1218,18 +1218,28 @@ func _heard_taxi(change: Dictionary) -> void:
 				around.news.say(line, 8.0)
 
 
-# What a friend's bought in town since they last got there: {carried, coming}.
+# What a friend's bought in town since they last got there: {carried, coming}, each {item: count}. If any count's gone down
+# since, the trips were reset overnight, so it's the whole trip.
 func this_trip(name: String) -> Dictionary:
 	var trip := _trip_of(name)
-	var from: Array = _trip_from.get(name, [0, 0])
-	if from[0] > trip.carried.size() or from[1] > trip.coming.size():
-		from = [0, 0]
-	return {"carried": trip.carried.slice(from[0]), "coming": trip.coming.slice(from[1])}
+	var from: Dictionary = _trip_from.get(name, {"carried": {}, "coming": {}})
+	for key in trip:
+		for item in from.get(key, {}):
+			if from[key][item] > trip[key].get(item, 0):
+				return trip
+	var out := {"carried": {}, "coming": {}}
+	for key in trip:
+		for item in trip[key]:
+			var many: int = trip[key][item] - from.get(key, {}).get(item, 0)
+			if many > 0:
+				out[key][item] = many
+	return out
 
 
+# A friend's trip today, {carried, coming}, each {item: count}, or both empty for none.
 func _trip_of(name: String) -> Dictionary:
 	var trip: Dictionary = Session.state.get("town", {}).get("trips", {}).get(name, {})
-	return {"carried": trip.get("carried", []), "coming": trip.get("coming", [])}
+	return {"carried": trip.get("carried", {}), "coming": trip.get("coming", {})}
 
 
 # What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.

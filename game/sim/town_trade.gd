@@ -2,16 +2,18 @@ class_name TownTrade
 extends RefCounted
 
 # Buying in Tallowwood, on the host. Lorna's displays always have what they show. Bert's six hold what's in state.town.shown,
-# and a find, once bought, is gone for good. Small things go in your bag. Big ones, and any you'd rather not carry, go on
+# and a find, once bought, is gone for good. Ray's, Col's and Dot's always have what they show too: their own town things, and
+# their phone stock at the phone's prices. Small town things go in your bag. Big ones, and any you'd rather not carry, go on
 # tomorrow's free town pallet: an order from "town", which the phone never shows, counts or cancels. When one's full, another
-# starts, up to MOST_PALLETS a day.
+# starts, up to MOST_PALLETS a day. Phone stock goes in your bag or not at all: the phone's there to have it delivered.
 #
 # state.town is {shown, since, found, changes_on, trips, told}:
 #   shown: what's on each of Bert's displays, by slot, or "" for one sold today. By morning it has an ordinary piece.
 #   since: the day each slot's item went on show.
 #   found: {item: {by, day}} for each find that's been bought, by whom and on what day.
 #   changes_on: the day a couple of Bert's shelves next change.
-#   trips: {name: {carried: [items], coming: [items]}}: what each of us bought in town today, brought home or on the pallet.
+#   trips: {name: {carried: {item: count}, coming: {item: count}}}: what each of us bought in town today, brought home or on
+#     the pallet.
 #   told: whether the morning card has said there's a town to go to.
 
 const NOT_IN_TOWN := "You're not in town."
@@ -19,6 +21,8 @@ const SHUT := "%s is shut. Opens at 9."
 const SOLD := "Someone's just bought that."
 const FULL := "No room in your bag. Put it on tomorrow's town pallet?"
 const PALLET_FULL := "Tomorrow's town pallets are full. Come back another day."
+# Phone stock that won't fit in your bag, with the shop's short name.
+const NO_ROOM := "No room in your bag. Ring %s to have it delivered."
 # How many town pallets can come the same morning: room for ten friends' big buys, but never endless.
 const MOST_PALLETS := 3
 # Where town orders are from in Pages.BUSINESSES. Only buying makes them.
@@ -27,6 +31,8 @@ const FROM := "town"
 const FLOOR := "town_floor"
 
 var _land: WeakRef
+# The host's only, never saved: each of us's last ask and its answer, {name: {ask, why}}.
+var _answered := {}
 
 
 func _init(land: Homestead) -> void:
@@ -53,8 +59,28 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 		town.changes_on = in_state.day + TownStock.CHANGES_EVERY
 	if not town.get("trips") is Dictionary:
 		town.trips = {}
+	for name in town.trips:
+		town.trips[name] = _trip_in_counts(town.trips[name])
 	if not town.get("told") is bool:
 		town.told = false
+
+
+# A trip as counts, {carried: {item: count}, coming: {item: count}}. A step-1 save's lists, one entry per item, are counted.
+static func _trip_in_counts(trip: Variant) -> Dictionary:
+	var out := {"carried": {}, "coming": {}}
+	if not trip is Dictionary:
+		return out
+	for key in out:
+		var was: Variant = trip.get(key)
+		if was is Array:
+			for item in was:
+				if item is String:
+					out[key][item] = out[key].get(item, 0) + 1
+		elif was is Dictionary:
+			for item in was:
+				if item is String and was[item] is int and was[item] > 0:
+					out[key][item] = was[item]
+	return out
 
 
 # Bert's shelves for a new or old save: finds nobody's found, in a shuffled order, then ordinary pieces in turn. Slot by
@@ -133,8 +159,19 @@ static func todays_orders(in_state: Dictionary) -> Array:
 	return out
 
 
-# Buying what's on a display. deliver puts something small on the pallet too.
-func buy(name: String, display: int, deliver: bool) -> String:
+# Buying many of what's on a display: deliver puts a small town thing on the pallet too. Phone stock only ever goes in the bag,
+# up to a stack at once. ask is the client's id for this buy, or -1 for none: the same ask again gets the first answer back
+# and buys nothing more, so a Buy resent after a lost answer is never charged twice.
+func buy(name: String, display: int, deliver: bool, many := 1, ask := -1) -> String:
+	if ask >= 0 and _answered.has(name) and _answered[name].ask == ask:
+		return _answered[name].why
+	var why := _buy(name, display, deliver, many)
+	if ask >= 0:
+		_answered[name] = {"ask": ask, "why": why}
+	return why
+
+
+func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 	var land := _home()
 	var state := land.state
 	if Homestead.where_of(state, name) != Town.IN_TOWN:
@@ -152,17 +189,25 @@ func buy(name: String, display: int, deliver: bool) -> String:
 	# A shelf change, or an edited save, can't put a find that's been bought back on sale.
 	if TownStock.is_find(item) and state.town.found.has(item):
 		return SOLD
-	var price := TownStock.price(item)
+	# Up to a stack at once, which is one of anything that doesn't stack: a radio, a pack, every town thing.
+	if many < 1 or many > Bag.stack_of(item):
+		return Homestead.NONSENSE
+	var is_phone_stock := TownStock.is_phone_stock(item)
+	if is_phone_stock and deliver:
+		return Homestead.NONSENSE
+	var price := TownStock.price(item) * many
 	if price > state.money:
 		return Orders.TOO_DEAR
-	var is_coming := deliver or TownStock.is_big(item)
+	var is_coming := not is_phone_stock and (deliver or TownStock.is_big(item))
 	if is_coming:
 		var why := _on_the_pallet(name, item)
 		if why != "":
 			return why
 	else:
 		var carried := land.carried(name)
-		if Carry.put(carried, item, 1) > 0:
+		if is_phone_stock and not Carry.fits(carried, {item: many}):
+			return NO_ROOM % Town.SHOPS[build.shop].short
+		if Carry.put(carried, item, many) > 0:
 			return FULL
 		land.set_carried(name, carried)
 	land.pay_town(price)
@@ -170,10 +215,11 @@ func buy(name: String, display: int, deliver: bool) -> String:
 	if TownStock.is_find(item):
 		town.found[item] = {"by": name, "day": state.day}
 		town.shown[build.slot] = ""
-	var trip: Dictionary = town.trips.get_or_add(name, {"carried": [], "coming": []})
-	trip["coming" if is_coming else "carried"].append(item)
+	var trip: Dictionary = town.trips.get_or_add(name, {"carried": {}, "coming": {}})
+	var counts: Dictionary = trip["coming" if is_coming else "carried"]
+	counts[item] = counts.get(item, 0) + many
 	land.change({"do": "town", "town": town})
-	land.change({"do": "town_bought", "by": name, "item": item, "is_coming": is_coming})
+	land.change({"do": "town_bought", "by": name, "item": item, "many": many, "is_coming": is_coming})
 	return ""
 
 

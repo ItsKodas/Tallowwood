@@ -40,8 +40,41 @@ func at(name: String, display: int) -> void:
 	land.send_to(name, Town.IN_TOWN, Town.to_sim(Vector2(Town.front_cells(build)[0]) + Vector2.ONE * 0.5))
 
 
-func buy(name: String, display: int, deliver := false) -> String:
-	return land.request(name, "buy", {"display": display, "deliver": deliver})
+# Asked with "many", and "ask" when it's 0 or more.
+func buy(name: String, display: int, deliver := false, many := 1, ask := -1) -> String:
+	var args := {"display": display, "deliver": deliver, "many": many}
+	if ask >= 0:
+		args.ask = ask
+	return land.request(name, "buy", args)
+
+
+# The first display in shop showing item.
+func shown_at(shop: String, item: String) -> int:
+	for id: int in Town.displays(shop):
+		if Town.layout().builds[id].get("shows", "") == item:
+			return id
+	return -1
+
+
+func count_of(name: String, item: String) -> int:
+	return Carry.count(land.state.people[name], item)
+
+
+# A full stack of stone in every bar and pack slot.
+func fill_bag(name: String) -> void:
+	var person: Dictionary = land.state.people[name]
+	var bar := Bag.empty(Things.BAR)
+	for i in bar.size():
+		bar[i] = {"item": "stone", "count": Bag.stack_of("stone")}
+	var pack := Bag.empty(Carry.slots_of(person.back))
+	for i in pack.size():
+		pack[i] = {"item": "stone", "count": Bag.stack_of("stone")}
+	land.set_person(name, {"bar": bar, "pack": pack})
+
+
+# An empty bar and pack.
+func empty_bag(name: String) -> void:
+	land.set_person(name, {"bar": Bag.empty(Things.BAR), "pack": Bag.empty(Carry.slots_of(land.state.people[name].back))})
 
 
 func town_orders() -> Array:
@@ -66,9 +99,9 @@ func test_small_thing_goes_in_your_bag(t):
 	t.eq(land.state.money, 500 - 45, "")
 	t.eq(land.today.town, 45, "counted as town spending")
 	t.eq(bar_count(SAM, "neon_star"), 1, "in Sam's bar")
-	t.eq(land.state.town.trips[SAM].carried, ["neon_star"], "")
+	t.eq(land.state.town.trips[SAM].carried, {"neon_star": 1}, "")
 	t.eq(town_orders(), [], "nothing on the pallet")
-	t.eq(bought(), [{"do": "town_bought", "by": SAM, "item": "neon_star", "is_coming": false}], "")
+	t.eq(bought(), [{"do": "town_bought", "by": SAM, "item": "neon_star", "many": 1, "is_coming": false}], "")
 	t.eq(TownTrade.on_display(land.state, star), "neon_star", "Lorna always has another")
 
 
@@ -84,7 +117,7 @@ func test_big_thing_comes_on_tomorrows_pallet(t):
 	t.eq([orders[0].paid, orders[0].by, orders[0].buyers, orders[0].goods, orders[0].is_out], [0, SAM, [SAM], {"find_bowser": 1}, false], "free")
 	t.eq(Orders.counted(land.state), 0, "not one of the phone's orders")
 	t.eq(bar_count(SAM, "find_bowser"), 0, "not in the bag")
-	t.eq(land.state.town.trips[SAM].coming, ["find_bowser"], "")
+	t.eq(land.state.town.trips[SAM].coming, {"find_bowser": 1}, "")
 	t.eq(bought().back().is_coming, true, "")
 
 
@@ -194,7 +227,7 @@ func test_a_full_pallet_starts_another(t):
 	var money: int = land.state.money
 	t.eq(buy(SAM, board), TownTrade.PALLET_FULL, "")
 	t.eq(land.state.money, money, "the last isn't paid for")
-	t.eq(land.state.town.trips[SAM].coming.size(), Pages.STACKS * TownTrade.MOST_PALLETS, "")
+	t.eq(land.state.town.trips[SAM].coming.values().reduce(func(sum, many): return sum + many, 0), Pages.STACKS * TownTrade.MOST_PALLETS, "")
 	t.eq(Orders.counted(land.state), 0, "none of them the phone's")
 
 
@@ -394,3 +427,176 @@ func test_an_unknown_shelf_item_is_replaced_on_load(t):
 	var before: Array = fine.town.shown.duplicate()
 	TownTrade.fill_in(fine, rng)
 	t.eq(fine.town.shown, before, "a good town, sold slot and all, isn't reset")
+
+
+# Ray's, Col's and Dot's phone stock: at phone prices, several at once, in your bag only, and each ask bought once.
+func test_phone_stock_at_phone_prices(t):
+	open_up()
+	var radio := shown_at("rays", "wireless")
+	at(SAM, radio)
+	t.eq(buy(SAM, radio), "")
+	t.eq(land.state.money, 460)
+	t.eq(count_of(SAM, "wireless"), 1)
+	t.eq(land.state.town.trips[SAM].carried, {"wireless": 1})
+	t.eq(town_orders(), [], "nothing on the pallet")
+
+
+func test_many_seeds_at_once(t):
+	open_up()
+	var tomato := shown_at("dots", "tomato_seeds")
+	at(SAM, tomato)
+	t.eq(buy(SAM, tomato, false, 5), "")
+	t.eq([land.state.money, count_of(SAM, "tomato_seeds"), land.state.town.trips[SAM].carried], [480, 5, {"tomato_seeds": 5}])
+	t.eq(bought().back(), {"do": "town_bought", "by": SAM, "item": "tomato_seeds", "many": 5, "is_coming": false}, "")
+
+
+func test_phone_stock_never_goes_on_the_pallet(t):  # Review Focus 1
+	open_up()
+	var tomato := shown_at("dots", "tomato_seeds")
+	at(SAM, tomato)
+	fill_bag(SAM)
+	var bag := land.carried(SAM)
+	t.eq(buy(SAM, tomato, false, 1), "No room in your bag. Ring Dot's to have it delivered.")
+	t.eq(buy(SAM, tomato, true, 1), Homestead.NONSENSE)
+	t.eq([land.state.money, land.carried(SAM), town_orders()], [500, bag, []])
+	var radio := shown_at("rays", "wireless")
+	at(SAM, radio)
+	t.eq(buy(SAM, radio), "No room in your bag. Ring Ray's to have it delivered.")
+	var pack := shown_at("cols", "day_pack")
+	at(SAM, pack)
+	t.eq(buy(SAM, pack), "No room in your bag. Ring Col's to have it delivered.")
+	t.eq(buy(SAM, pack, true), Homestead.NONSENSE)
+	t.eq([land.state.money, land.carried(SAM), town_orders(), land.state.town.trips.get(SAM, {}).get("carried", {})], [500, bag, [], {}])
+
+
+func test_the_count_is_checked(t):  # Review Focus 2
+	open_up()
+	var tomato := shown_at("dots", "tomato_seeds")
+	at(SAM, tomato)
+	for many in [0, -3, 21, 2.5, "5"]:
+		t.eq(land.request(SAM, "buy", {"display": tomato, "deliver": false, "many": many}), Homestead.NONSENSE, str(many))
+	t.eq(land.request(SAM, "buy", {"display": tomato, "deliver": false, "ask": "1"}), Homestead.NONSENSE)
+	t.eq(land.request(SAM, "buy", {"display": tomato, "deliver": false, "ask": 1.0}), Homestead.NONSENSE)
+	var radio := shown_at("rays", "wireless")
+	at(SAM, radio)
+	t.eq(buy(SAM, radio, false, 2), Homestead.NONSENSE, "one radio at a time: a stack of one")
+	var valve := shown_at("rays", "valve_radio")
+	t.eq(buy(SAM, valve, false, 2), Homestead.NONSENSE, "one town thing at a time")
+	t.eq([land.state.money, count_of(SAM, "tomato_seeds"), count_of(SAM, "wireless")], [500, 0, 0])
+	# A step-1 client asks with neither, and buys one.
+	t.eq(land.request(SAM, "buy", {"display": radio, "deliver": false}), "")
+	t.eq([land.state.money, count_of(SAM, "wireless")], [460, 1])
+
+
+func test_a_repeated_ask_buys_once(t):
+	open_up()
+	var radio := shown_at("rays", "wireless")
+	at(SAM, radio)
+	t.eq(buy(SAM, radio, false, 1, 7), "")
+	t.eq(buy(SAM, radio, false, 1, 7), "", "the same answer again")
+	t.eq([land.state.money, count_of(SAM, "wireless")], [460, 1], "charged once")
+	t.eq(buy(SAM, radio, false, 1, 8), "", "a new ask is a new buy")
+	t.eq([land.state.money, count_of(SAM, "wireless")], [420, 2])
+	# A stored refusal, not a recomputed one.
+	fill_bag(SAM)
+	t.eq(buy(SAM, radio, false, 1, 9), TownTrade.NO_ROOM % "Ray's")
+	empty_bag(SAM)
+	t.eq(buy(SAM, radio, false, 1, 9), TownTrade.NO_ROOM % "Ray's", "the first answer, not a new buy")
+	t.eq([land.state.money, count_of(SAM, "wireless")], [420, 0])
+	# A find that's gone since still gets the first answer, not SOLD.
+	var bowser := berts(0, "find_bowser")
+	at(SAM, bowser)
+	t.eq(buy(SAM, bowser, false, 1, 10), "")
+	t.eq(buy(SAM, bowser, false, 1, 10), "", "not SOLD")
+	t.eq(land.state.money, 270, "paid once")
+	# Each of us has our own asks: Jo's 10 is Jo's.
+	at(JO, radio)
+	t.eq(buy(JO, radio, false, 1, 10), "")
+	t.eq([land.state.money, count_of(JO, "wireless")], [230, 1])
+	# Without an ask, every buy is a buy.
+	t.eq(buy(JO, radio), "")
+	t.eq(buy(JO, radio), "")
+	t.eq(count_of(JO, "wireless"), 3)
+
+
+func test_too_dear_for_that_many(t):
+	open_up()
+	land.change({"do": "money", "money": 10})
+	var tomato := shown_at("dots", "tomato_seeds")
+	at(SAM, tomato)
+	t.eq(buy(SAM, tomato, false, 5), Orders.TOO_DEAR)
+	t.eq([land.state.money, count_of(SAM, "tomato_seeds"), land.state.town.trips.has(SAM)], [10, 0, false], "nothing changes")
+	t.eq(buy(SAM, tomato, false, 2), "")
+	t.eq([land.state.money, count_of(SAM, "tomato_seeds")], [2, 2])
+
+
+func test_ten_buy_seeds_in_one_tick(t):  # Review Focus 3
+	var names := []
+	for i in 10:
+		names.append("Friend%d" % i)
+	open_up(names)
+	var radish := shown_at("dots", "radish_seeds")
+	for name in names:
+		at(name, radish)
+	var answers := []
+	for i in names.size():
+		answers.append(buy(names[i], radish, false, 5, 100 + i))
+	land.tick(0.05)
+	t.eq(answers, names.map(func(_name): return ""), "")
+	t.eq(land.state.money, 450, "")
+	for name in names:
+		t.eq([count_of(name, "radish_seeds"), land.state.town.trips[name].carried], [5, {"radish_seeds": 5}], name)
+	# Again with $32: the first six are bought, the rest too dear.
+	open_up(names)
+	land.change({"do": "money", "money": 32})
+	for name in names:
+		at(name, radish)
+	answers = []
+	for i in names.size():
+		answers.append(buy(names[i], radish, false, 5, 200 + i))
+	land.tick(0.05)
+	t.eq(answers, names.map(func(name): return "" if names.find(name) < 6 else Orders.TOO_DEAR), "")
+	t.eq(land.state.money, 2, "")
+	t.eq(names.map(func(name): return count_of(name, "radish_seeds")), names.map(func(name): return 5 if names.find(name) < 6 else 0), "")
+
+
+func test_rays_cols_and_dots_own_things(t):
+	open_up()
+	var valve := shown_at("rays", "valve_radio")
+	at(SAM, valve)
+	t.eq(buy(SAM, valve), "")
+	t.eq([land.state.money, count_of(SAM, "valve_radio")], [430, 1], "in the bag")
+	var chair := shown_at("cols", "camp_chair")
+	at(SAM, chair)
+	t.eq(buy(SAM, chair), "")
+	t.eq([land.state.money, count_of(SAM, "camp_chair")], [405, 1], "in the bag")
+	var awning := shown_at("cols", "canvas_awning")
+	at(SAM, awning)
+	t.eq(buy(SAM, awning), "")
+	t.eq([land.state.money, count_of(SAM, "canvas_awning")], [345, 0], "not in the bag")
+	t.eq(town_orders().map(func(one): return one.goods), [{"canvas_awning": 1}], "on tomorrow's town pallet")
+	t.eq(land.state.town.trips[SAM], {"carried": {"valve_radio": 1, "camp_chair": 1}, "coming": {"canvas_awning": 1}}, "")
+
+
+func test_dots_shut_before_nine(t):
+	open_up()
+	var tomato := shown_at("dots", "tomato_seeds")
+	at(SAM, tomato)
+	land.state.hour = 8.5
+	t.eq(buy(SAM, tomato), "Dot's is shut. Opens at 9.")
+	var radio := shown_at("rays", "wireless")
+	at(SAM, radio)
+	land.state.hour = 17.0
+	t.eq(buy(SAM, radio), "Ray's is shut. Opens at 9.")
+	var chair := shown_at("cols", "camp_chair")
+	at(SAM, chair)
+	land.state.hour = 20.0
+	t.eq(buy(SAM, chair), "Col's is shut. Opens at 9.")
+	t.eq([land.state.money, count_of(SAM, "tomato_seeds"), count_of(SAM, "wireless"), count_of(SAM, "camp_chair")], [500, 0, 0, 0])
+
+
+func test_a_step_one_trip_becomes_counts(t):
+	var state := {"day": 5, "town": {"trips": {SAM: {"carried": ["neon_star", "neon_star"], "coming": ["find_bowser"]}, JO: {"carried": {"wireless": 1}, "coming": {}}}}}
+	TownTrade.fill_in(state, RandomNumberGenerator.new())
+	t.eq(state.town.trips[SAM], {"carried": {"neon_star": 2}, "coming": {"find_bowser": 1}})
+	t.eq(state.town.trips[JO], {"carried": {"wireless": 1}, "coming": {}}, "counts already are kept")

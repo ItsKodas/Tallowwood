@@ -91,7 +91,7 @@ func test_ring_and_ride_to_town(t):
 	t.eq(Homestead.where_of(land.state, SAM), Town.IN_TOWN)
 	t.ok(Town.is_town_spot(land.spot_of(SAM)))
 	t.eq(land.state.taxi.out, {}, "the out cab's gone")
-	t.eq(land.state.town.trips, {SAM: {"carried": [], "coming": []}}, "Sam's been to town today")
+	t.eq(land.state.town.trips, {SAM: {"carried": {}, "coming": {}}}, "Sam's been to town today")
 	t.eq(news("in_town").size(), 1, "")
 	t.eq(land.state.money, money - Taxi.FARE, "one fare")
 
@@ -395,13 +395,13 @@ func test_a_second_trip_keeps_the_first(t):
 		if trip == 1:
 			break
 		var town: Dictionary = land.state.town.duplicate(true)
-		town.trips[SAM].coming.append("neon_star")
+		town.trips[SAM].coming["neon_star"] = 1
 		land.change({"do": "town", "town": town})
 		t.eq(hop_in_at_the_rank(SAM), "", "")
 		t.eq(land.request(SAM, "taxi_go", {}), "", "")
 		pass_time(16.0)
 		t.ok(is_on_the_land(SAM), "")
-	t.eq(land.state.town.trips, {SAM: {"carried": [], "coming": ["neon_star"]}}, "the first trip's still there")
+	t.eq(land.state.town.trips, {SAM: {"carried": {}, "coming": {"neon_star": 1}}}, "the first trip's still there")
 
 
 # Late holds and Let's go: a Coming! never makes the cab leave sooner than everyone was told.

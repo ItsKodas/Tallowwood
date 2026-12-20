@@ -19,24 +19,24 @@ func test_names_read_naturally(t):
 
 
 func test_back_from_town(t):
-	t.eq(TownWords.back("Koda", {"carried": ["neon_star"], "coming": []}), "Koda's back from town with a neon star.")
-	t.eq(TownWords.back("Koda", {"carried": ["neon_star"], "coming": ["find_bowser"]}),
+	t.eq(TownWords.back("Koda", {"carried": {"neon_star": 1}, "coming": {}}), "Koda's back from town with a neon star.")
+	t.eq(TownWords.back("Koda", {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}),
 		"Koda's back from town with a neon star. An old bowser's coming tomorrow.")
-	t.eq(TownWords.back("Koda", {"carried": [], "coming": []}), "Koda's back from town.")
-	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["board_welcome", "find_mile_post"]}),
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {}}), "Koda's back from town.")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"board_welcome": 1, "find_mile_post": 1}}),
 		"Koda's back from town. A WELCOME board and an old mile post are coming tomorrow.")
-	t.eq(TownWords.back("Koda", {"carried": ["neon_leaf", "neon_star", "neon_leaf"], "coming": []}),
+	t.eq(TownWords.back("Koda", {"carried": {"neon_leaf": 2, "neon_star": 1}, "coming": {}}),
 		"Koda's back from town with 2 neon gum leaves and a neon star.")
-	t.eq(TownWords.back("Koda", {"carried": ["neon_star", "find_cream_can", "find_kero_lamp", "old_milk_crate", "old_milk_crate"], "coming": []}),
+	t.eq(TownWords.back("Koda", {"carried": {"neon_star": 1, "find_cream_can": 1, "find_kero_lamp": 1, "old_milk_crate": 2}, "coming": {}}),
 		"Koda's back from town with a neon star, a cream can and 3 more things.")
-	t.eq(TownWords.things(["old_milk_crate", "old_milk_crate", "old_enamel_jug", "old_enamel_jug"]), "2 milk crates and 2 enamel jugs")
+	t.eq(TownWords.things({"old_milk_crate": 2, "old_enamel_jug": 2}), "2 milk crates and 2 enamel jugs")
 
 
 # A cab home never says more than News shows: three buyers' lines at most, and one for everyone else, all named.
 func test_a_full_cab_home_fits_the_news(t):
 	var trips := {}
 	for i in 5:
-		trips[LONG[i * 2]] = {"carried": ["neon_star"], "coming": []}
+		trips[LONG[i * 2]] = {"carried": {"neon_star": 1}, "coming": {}}
 	var lines := TownWords.home_lines(LONG, trips)
 	t.ok(lines.size() <= News.MOST, "%d lines" % lines.size())
 	for i in 3:
@@ -44,7 +44,7 @@ func test_a_full_cab_home_fits_the_news(t):
 	t.eq(lines[-1], "%s are back from town." % TownWords.names(LONG.filter(func(name): return not name in [LONG[0], LONG[2], LONG[4]])), "")
 	# Everyone's named: the buyers in their own lines, and the rest, up to three of them by name, then how many others.
 	t.eq(lines[-1].count(" and 4 others"), 1, "the other seven")
-	t.eq(TownWords.home_lines([SAM, JO], {SAM: {"carried": [], "coming": ["find_bowser"]}}), ["Sam's back from town. An old bowser's coming tomorrow.", "Jo's back from town."])
+	t.eq(TownWords.home_lines([SAM, JO], {SAM: {"carried": {}, "coming": {"find_bowser": 1}}}), ["Sam's back from town. An old bowser's coming tomorrow.", "Jo's back from town."])
 	t.eq(TownWords.home_lines([SAM, JO, "Kim"], {}), ["Sam, Jo and Kim are back from town."])
 	t.eq(TownWords.home_lines([SAM], {}), ["Sam's back from town."])
 	t.eq(TownWords.home_lines([], {}), [])
@@ -262,8 +262,10 @@ func test_every_town_line_fits(t):
 		TownWords.taxi({"what": "left", "cab": "out", "by": long, "riders": LONG}, "x"),
 		TownWords.taxi({"what": "last_warning", "cab": "last", "by": "", "riders": LONG}, long, Town.IN_TOWN),
 		TownWords.taxi({"what": "last", "cab": "last", "by": long, "riders": LONG}, long, Town.RIDING),
-		TownWords.back(long, {"carried": ["neon_kookaburra", "find_tractor_seat", "find_servo_clock", "neon_open", "neon_open"],
-			"coming": ["board_roos", "find_enamel_sign", "find_drum_planter", "board_drive_safe"]}),
+		TownWords.back(long, {"carried": {"neon_kookaburra": 1, "find_tractor_seat": 1, "find_servo_clock": 1, "neon_open": 2},
+			"coming": {"board_roos": 1, "find_enamel_sign": 1, "find_drum_planter": 1, "board_drive_safe": 1}}),
+		TownWords.back(long, {"carried": {"strawberry_runners": 20, "pineapple_tops": 20, "seed_potatoes": 20, "lettuce_seeds": 20},
+			"coming": {"canvas_awning": 1, "pot_frangipani": 1, "bunting": 1}}),
 		TownWords.pallet(LONG) + ". Click the pallet by the road to unpack it",
 		TownWords.at_berts(["find_enamel_sign", "find_tractor_seat"]),
 		TownWords.town_news(),
@@ -293,9 +295,9 @@ func test_plural_kinds_are_some(t):
 	t.eq(TownWords._some("tomato_seeds", 20), "some tomato seeds")
 	t.eq(TownWords._some("bunting", 1), "some bunting flags")
 	t.eq(TownWords._some("neon_star", 2), "2 neon stars")
-	t.eq(TownWords.things(["radish_seeds", "radish_seeds", "neon_star"]), "some radish seeds and a neon star")
-	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["bunting"]}), "Koda's back from town. Some bunting flags are coming tomorrow.")
-	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["find_bowser"]}), "Koda's back from town. An old bowser's coming tomorrow.")
+	t.eq(TownWords.things({"radish_seeds": 2, "neon_star": 1}), "some radish seeds and a neon star")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"bunting": 1}}), "Koda's back from town. Some bunting flags are coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"find_bowser": 1}}), "Koda's back from town. An old bowser's coming tomorrow.")
 
 
 func test_the_longest_joined_bubble_fits(t):
@@ -330,3 +332,19 @@ func test_the_longest_joined_bubble_fits(t):
 	root.size = was[0]
 	root.content_scale_size = was[1]
 	await Engine.get_main_loop().process_frame
+
+
+func test_back_from_town_with_phone_stock(t):
+	t.eq(TownWords.things({"radish_seeds": 2, "wireless": 1}), "some radish seeds and a radio")
+	t.eq(TownWords.back("Koda", {"carried": {"tomato_seeds": 5, "wireless": 1}, "coming": {"canvas_awning": 1}}),
+		"Koda's back from town with some tomato seeds and a radio. A canvas awning's coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"bunting": 1}}),
+		"Koda's back from town. Some bunting flags are coming tomorrow.")
+	t.eq(TownWords.things({"wireless": 1, "day_pack": 1, "tomato_seeds": 5}), "a radio, a day pack and some tomato seeds")
+	t.eq(TownWords.things({"wireless": 1, "day_pack": 1, "tomato_seeds": 5, "radish_seeds": 3}), "a radio, a day pack and 2 more things")
+	t.eq(TownWords.things({"wireless": 1, "day_pack": 1, "neon_star": 2}), "a radio, a day pack and 2 neon stars")
+	t.eq(TownWords.things({"wireless": 1, "day_pack": 1, "neon_star": 1}), "a radio, a day pack and a neon star")
+	t.eq(TownWords.things({"wireless": 1, "day_pack": 1, "tomato_seeds": 5, "neon_star": 2}), "a radio, a day pack and 3 more things")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"canvas_awning": 2}}), "Koda's back from town. 2 canvas awnings are coming tomorrow.")
+	t.eq(TownWords.home_lines([SAM, JO], {SAM: {"carried": {"wireless": 1}, "coming": {}}, JO: {"carried": {}, "coming": {}}}),
+		["Sam's back from town with a radio.", "Jo's back from town."])

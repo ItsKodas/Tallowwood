@@ -147,7 +147,7 @@ func test_old_save_gets_fresh_shelves_and_one_note(t):
 func test_trips_are_forgotten_overnight(t):
 	on_land()
 	var town: Dictionary = land.state.town.duplicate(true)
-	town.trips[SAM] = {"carried": ["find_cooler"], "coming": []}
+	town.trips[SAM] = {"carried": {"find_cooler": 1}, "coming": {}}
 	land.change({"do": "town", "town": town})
 	sleep_through()
 	t.eq(land.state.town.trips, {}, "")

@@ -61,18 +61,18 @@ static func taxi(change: Dictionary, me: String, where := Town.STOP) -> String:
 	return ""
 
 
-# What someone's brought home, said to friends at the stop as they get out of the cab. trip is {carried, coming}: what came home
-# in their bag, and what's on tomorrow's town pallet.
+# What someone's brought home, said to friends at the stop as they get out of the cab. trip is {carried, coming}, each
+# {item: count}: what came home in their bag, and what's on tomorrow's town pallet.
 static func back(name: String, trip: Dictionary) -> String:
-	var carried: Array = trip.get("carried", [])
-	var coming: Array = trip.get("coming", [])
+	var carried: Dictionary = trip.get("carried", {})
+	var coming: Dictionary = trip.get("coming", {})
 	var out := BACK % name
 	if not carried.is_empty():
 		out += " with " + things(carried)
 	out += "."
 	if not coming.is_empty():
 		var some := things(coming)
-		var many := coming.size() > 1 or TownStock.is_plural(coming[0])
+		var many: bool = coming.values().reduce(func(sum, count): return sum + count, 0) > 1 or TownStock.is_plural(coming.keys()[0])
 		out += " %s%s coming tomorrow." % [some.left(1).to_upper() + some.substr(1), " are" if many else "'s"]
 	return out
 
@@ -80,7 +80,7 @@ static func back(name: String, trip: Dictionary) -> String:
 # Everything said as a cab gets home, at most four lines, as News shows no more: a back() line for each of the first
 # MOST_BUYERS riders who bought something, then one line for everyone else, by name. trips is {name: {carried, coming}}.
 static func home_lines(riders: Array, trips: Dictionary) -> Array:
-	var buyers := riders.filter(func(name): return not trips.get(name, {}).get("carried", []).is_empty() or not trips.get(name, {}).get("coming", []).is_empty())
+	var buyers := riders.filter(func(name): return not trips.get(name, {}).get("carried", {}).is_empty() or not trips.get(name, {}).get("coming", {}).is_empty())
 	var told := buyers.slice(0, MOST_BUYERS)
 	var out := told.map(func(name): return back(name, trips[name]))
 	var rest := riders.filter(func(name): return not name in told)
@@ -91,17 +91,18 @@ static func home_lines(riders: Array, trips: Dictionary) -> Array:
 	return out
 
 
-# Things in the order they came, each kind once with how many: "a neon star", "2 neon stars and a cream can", "an old bowser,
-# a cream can, a kerosene lamp and 2 more things".
-static func things(items: Array) -> String:
-	var counts := {}
-	for item in items:
-		counts[item] = counts.get(item, 0) + 1
+# Things in the order they came, each kind once with how many, from {item: count}: "a neon star", "2 neon stars and some
+# tomato seeds", "an old bowser, a cream can and 3 more things". A plural kind counts once among the more things. One kind
+# left over is named instead: "a radio, a day pack and some tomato seeds".
+static func things(counts: Dictionary) -> String:
 	var kinds: Array = counts.keys()
 	var parts: Array = kinds.slice(0, MOST_THINGS).map(func(item): return _some(item, counts[item]))
-	if kinds.size() > MOST_THINGS:
-		var more: int = kinds.slice(MOST_THINGS).reduce(func(sum, item): return sum + counts[item], 0)
-		parts.append("%d more %s" % [more, "thing" if more == 1 else "things"])
+	var rest: Array = kinds.slice(MOST_THINGS)
+	if rest.size() == 1:
+		parts.append(_some(rest[0], counts[rest[0]]))
+	elif rest.size() > 1:
+		var more: int = rest.reduce(func(sum, item): return sum + (1 if TownStock.is_plural(item) else counts[item]), 0)
+		parts.append("%d more things" % more)
 	if parts.size() == 1:
 		return parts[0]
 	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
