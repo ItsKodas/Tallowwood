@@ -15,6 +15,7 @@ const SURE_SECONDS := 4.0
 const SKIP := "Skip guide"
 const SURE := "Skip for everyone?"
 const DONE_LINE := "Done! %s."
+const DONE_MORE := "Done! %s, and %d more."
 const SKIPPED_LINE := "%s skipped the first-days guide."
 
 # Hide was pressed: put away on this PC until the next game.
@@ -38,6 +39,8 @@ func _init() -> void:
 	_skip = ChunkyButton.new([{"words": SKIP}], _press_skip)
 	super([_count, _title, _how, _progress, _garden, Chunky.row([_close, _hide, _skip], 8)], 12.0, 6)
 	visible = false
+	# Only the buttons take clicks: the rest of it never gets in the way of the land under it.
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 # Whether there's anything to show on this land.
@@ -61,10 +64,12 @@ func heard(change: Dictionary) -> String:
 		return SKIPPED_LINE % change.get("by", "Someone")
 	if change.get("done", false):
 		_is_finale = true
-	var passed: int = change.get("passed", 0)
-	if passed >= 1 and passed <= Tutorial.STEPS.size():
-		return DONE_LINE % Tutorial.STEPS[passed - 1].title
-	return ""
+	# Several at once, by someone who ran ahead, are one line.
+	var passed: Array = change.get("passed", []).filter(func(one): return one is int and one >= 1 and one <= Tutorial.STEPS.size())
+	if passed.is_empty():
+		return ""
+	var last: String = Tutorial.STEPS[passed[-1] - 1].title
+	return DONE_LINE % last if passed.size() == 1 else DONE_MORE % [last, passed.size() - 1]
 
 
 func show_state(state: Dictionary, corner: Rect2) -> void:
@@ -93,7 +98,7 @@ func _fill(state: Dictionary, now: float) -> void:
 	_put(_count, "First days: step %d of %d" % [step, Tutorial.STEPS.size()])
 	_put(_title, about.title)
 	_put(_how, with_keys(about.how))
-	_put(_progress, Tutorial.progress(state, step))
+	_put(_progress, with_keys(Tutorial.progress(state, step)))
 	_put(_garden, "\n".join(Tutorial.garden_lines(state, step)))
 
 

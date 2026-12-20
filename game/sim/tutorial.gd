@@ -21,6 +21,8 @@ const STONE := 4
 const WORKED := 0.5
 const KITCHEN := ["bell", "prep_table", "fridge"]
 const CROPS := ["lettuces", "tomatoes", "radishes"]
+# Bev's standard delivery: the next morning at this hour.
+static var GLASS_COMES := "%d am the next day" % int(Pages.BUSINESSES.glass.standard.hour)
 const CROP_NAMES := {"lettuces": "Lettuce", "tomatoes": "Tomato", "radishes": "Radish"}
 const SALAD := "garden_salad"
 const FINISHED := "That's the start"
@@ -45,7 +47,7 @@ static var STEPS: Array[Dictionary] = [
 	{"id": "work", "title": "Let them work",
 		"how": "New staff do whatever's needed. Click the Help Wanted sign to give them a job and hours, then watch them get to it."},
 	{"id": "kitchen", "title": "Set up a kitchen",
-		"how": "While the crops grow, build a service bell, then a prep table and a fridge near it, all from Kitchen. A fridge needs a pane of glass: order one from Bev's in your phone's Delivery app ({phone}). It's $%d, and $%d to deliver." % [Pages.BUSINESSES.glass.sells.glass, Pages.BUSINESSES.glass.standard.fee]},
+		"how": "While the crops grow, build a service bell, then a prep table and a fridge near it, all from Kitchen. A fridge needs a pane of glass: order one from Bev's in your phone's Delivery app ({phone}). It's $%d, and $%d to deliver, all paid from the wallet, and it comes at %d am the next day." % [Pages.BUSINESSES.glass.sells.glass, Pages.BUSINESSES.glass.standard.fee, int(Pages.BUSINESSES.glass.standard.hour)]},
 	{"id": "pick", "title": "Pick your crops",
 		"how": "When they're ripe, click them to pick them. You need a lettuce, a tomato and a radish."},
 	{"id": "salad", "title": "Make a garden salad",
@@ -80,7 +82,7 @@ static func step_of(state: Dictionary) -> int:
 # A save that's been tampered with, or broken, loses its guide rather than showing nonsense. Nothing is added.
 static func drop_bad(state: Dictionary) -> void:
 	var guide: Variant = state.get("tutorial")
-	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int):
+	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool):
 		state.erase("tutorial")
 
 
@@ -93,12 +95,17 @@ func step(seconds: float) -> void:
 	if _until > 0.0:
 		return
 	_until = CHECK_SECONDS
-	while is_on(home.state) and is_met(home.state, step_of(home.state)):
-		var now := step_of(home.state)
-		if now >= STEPS.size():
-			home.change({"do": "tutorial", "done": true, "passed": now})
-		else:
-			home.change({"do": "tutorial", "step": now + 1, "passed": now})
+	# One change for all of them, so there's one line saying so.
+	var passed := []
+	var now := step_of(home.state)
+	while now + passed.size() <= STEPS.size() and is_met(home.state, now + passed.size()):
+		passed.append(now + passed.size())
+	if passed.is_empty():
+		return
+	if passed[-1] >= STEPS.size():
+		home.change({"do": "tutorial", "done": true, "passed": passed})
+	else:
+		home.change({"do": "tutorial", "step": passed[-1] + 1, "passed": passed})
 
 
 # Anyone can end it, for everyone.
@@ -155,22 +162,70 @@ static func progress(state: Dictionary, step: int) -> String:
 		"gather":
 			return "Wood %d of %d, stone %d of %d" % [mini(have(state, "wood"), WOOD), WOOD, mini(have(state, "stone"), STONE), STONE]
 		"sell":
-			var still := []
-			if not _is_built(state, "sign"):
-				still.append("road sign")
-			if not _is_built(state, Tills.BOX):
-				still.append("honesty box")
-			if not state.builds.values().any(func(build): return Tills.is_shop_storage(build)):
-				still.append("crate")
-			if still.is_empty():
-				return "All built. Keep the crate stocked, and wait for a driver."
-			return "Still to build: %s" % ", ".join(still)
+			return _shop_line(state)
+		"work":
+			if state.get("staff", {}).is_empty():
+				return "Nobody works here now. Hire someone again at the Help Wanted sign."
 		"kitchen":
+			var lines := []
 			var still: Array = KITCHEN.filter(func(what): return not _is_built(state, what)).map(func(what): return Things.BUILDS[what].name.to_lower())
-			return "" if still.is_empty() else "Still to build: %s" % ", ".join(still)
+			if not still.is_empty():
+				lines.append("Still to build: %s" % ", ".join(still))
+			if not _is_built(state, "fridge") and have(state, "glass") == 0:
+				if _is_coming(state, "glass"):
+					lines.append("The glass is on its way: it comes at %s." % GLASS_COMES)
+				else:
+					lines.append("Wallet $%d of $%d for the glass. Click the honesty box to put its takings in the wallet." % [state.money, glass_cost()])
+			return "\n".join(lines)
 		"pick":
-			return ", ".join(CROPS.map(func(item): return "%s %d of 1" % [CROP_NAMES[item], mini(have(state, item), 1)]))
+			var lines := [", ".join(CROPS.map(func(item): return "%s %d of 1" % [CROP_NAMES[item], mini(have(state, item), 1)]))]
+			for item in CROPS:
+				if have(state, item) == 0 and not _is_growing(state, item):
+					lines.append("No %s growing. Plant more from Dot's seeds, or order some from Kerr's on your phone ({phone}): bought ones count." % CROP_NAMES[item].to_lower())
+			lines.append("Keep picked crops on you or in the fridge: a crate in the shop sells them.")
+			return "\n".join(lines)
+		"serve":
+			if have(state, SALAD) == 0:
+				return "Out of salads. Make more at the prep table."
+			if not Dishes.serving_spots(state).any(func(id): return Tills.menu(state, id).has(SALAD)):
+				return "Garden salad isn't on a bell's menu yet. Keep the fridge and prep table within %d tiles of the bell, with room in front of it and behind it, and Garden salad listed in Business ({business})." % int(Staff.LOOKS_WITHIN)
 	return ""
+
+
+# Where the first sale's up to: what's still to build, then whether a crate's in the box's shop with something in it.
+static func _shop_line(state: Dictionary) -> String:
+	var still := []
+	if not _is_built(state, "sign"):
+		still.append("road sign")
+	if not _is_built(state, Tills.BOX):
+		still.append("honesty box")
+	if not state.builds.values().any(func(build): return Tills.is_shop_storage(build)):
+		still.append("crate")
+	if not still.is_empty():
+		return "Still to build: %s" % ", ".join(still)
+	var boxes: Array = state.builds.keys().filter(func(id): return Tills.is_box(state.builds[id]) and state.builds[id].left <= 0)
+	if not boxes.any(func(id): return not Tills.shop_storage(state, Zones.zone_of(state, id)).is_empty()):
+		return "Put the crate within %d tiles of the honesty box, so it's in the box's shop." % int(Homestead.SELLS_WITHIN)
+	if state.get("is_closed", false):
+		return "We're closed, so nobody stops. Open up in Business ({business})."
+	if Homestead.on_offer(state).is_empty():
+		return "Put wood or stone in the crate by the box."
+	return "All set. Drivers stop in the daytime: wait for one."
+
+
+# Whether a crop of this is in the ground and alive.
+static func _is_growing(state: Dictionary, crop: String) -> bool:
+	return state.soil.values().any(func(soil): return soil.get("what", "") == crop and not Garden.is_dead(soil))
+
+
+# Whether an order on its way brings some of this.
+static func _is_coming(state: Dictionary, item: String) -> bool:
+	return state.orders.values().any(func(order): return order is Dictionary and order.get("goods", {}).has(item))
+
+
+# A pane of glass and its delivery.
+static func glass_cost() -> int:
+	return Pages.BUSINESSES.glass.sells.glass + Pages.BUSINESSES.glass.standard.fee
 
 
 # How the garden's going, from when there's something planted until the crops are picked: [] or a line or two.
@@ -182,8 +237,10 @@ static func garden_lines(state: Dictionary, step: int) -> Array:
 	var soonest := -1
 	var ripe := false
 	var dry := false
+	var dead := false
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
+		dead = dead or Garden.is_dead(soil)
 		if Garden.is_ripe(soil, state.day):
 			ripe = true
 		elif Garden.is_growing(soil, state.day):
@@ -196,6 +253,8 @@ static func garden_lines(state: Dictionary, step: int) -> Array:
 		out.append("Crops ripe in %d %s." % [soonest, "day" if soonest == 1 else "days"])
 	if dry:
 		out.append("Some crops need water today.")
+	if dead:
+		out.append("Some crops died. Dig them up and plant again.")
 	return out
 
 

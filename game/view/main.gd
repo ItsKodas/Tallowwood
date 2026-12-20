@@ -538,10 +538,11 @@ func _process(delta: float) -> void:
 	_hear_hands()
 	# The first-days guide says what to do instead, while it's going.
 	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on \
-		and not Tutorial.is_on(state)
-	# Over the morning card too, as the first step is to start the day.
+		and not guide_card.wants(state)
+	# Over the morning card too, as the first step is to start the day, and in build mode, where a lot of the steps are done. The
+	# build tray's along the bottom.
 	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
-		and not around.has_menu() and _out < 0.5 and not map.visible and not build_mode.is_on
+		and not around.has_menu() and _out < 0.5 and not map.visible
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner())
 	hud.visible = talk == null and arrival == null and _out < 0.5

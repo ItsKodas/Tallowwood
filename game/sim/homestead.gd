@@ -803,18 +803,15 @@ func arrive(name: String, look: Dictionary) -> void:
 	person.erase("landed")
 	person.get_or_add("moves", 0)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
-	# With the first-days guide, the first to arrive finds the seeds Dot left. What won't fit goes by their feet.
+	# With the first-days guide, the first to arrive finds the seeds Dot left. They always fit: it's only ever on new land, where
+	# the first to arrive has six empty slots in their hotbar and the seeds are three stacks. (Nobody's standing anywhere yet,
+	# so nothing could go by their feet.)
 	var gift := Tutorial.gift(state)
-	var spare := {}
 	for item in gift:
-		var left := Carry.put(person, item, gift[item])
-		if left > 0:
-			spare[item] = left
+		Carry.put(person, item, gift[item])
 	change({"do": "person", "name": name, "person": person})
 	if not gift.is_empty():
 		change({"do": "tutorial", "seeded": true})
-		if not spare.is_empty() and _spots.has(name):
-			spill(name, spare)
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
 		_came_late[name] = true
 	if not name in today.get_or_add("been_here", []):
