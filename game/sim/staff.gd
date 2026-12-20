@@ -205,6 +205,7 @@ func step(seconds: float) -> void:
 	var home := _home()
 	var state := home.state
 	_planned = false
+	_clock += seconds
 	_applicants(seconds)
 	for name in state.get("staff", {}):
 		var one: Dictionary = state.staff[name]
@@ -854,6 +855,14 @@ func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
 	walker.wait = 1.0
 	if home.state.get("prepping", {}).has(walker.name):
 		return
+	# What's ordered first, at any hour. The look at it is this step's slow look: on it, refused or with someone else's
+	# look had already, the step's over, and a refused one is left (_order_at) so what's wanted gets its turn.
+	if _order_at(id) != "":
+		if _planned:
+			walker.wait = 0.0
+		else:
+			_make_order(walker, id)
+		return
 	var dish := wanted_dish(home, walker.name, table) if home.state.hour < MAKES_UNTIL else ""
 	if dish != "":
 		home.kitchen.prep(walker.name, id, dish)
@@ -1358,8 +1367,16 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		walker.erase("lot")
 		walker.erase("table")
 		walker.plan_in = 0.0
+		# With orders waiting, a moment for them to be worked out again, so the plates just made are carried out before a
+		# restock takes them off somewhere.
+		if not state.get("meal_orders", {}).is_empty():
+			walker.wait = Service.RECHECKS_EVERY
+			return
 	# An order to tell or carry out, before a restock or a table.
 	if _start_order(walker, one):
+		return
+	# Then an ordered dish to make, before a restock or today's prep.
+	if _make_for_order(walker, one):
 		return
 	# Partway through the tables, one a step.
 	if walker.has("looking") and not walker.has("table"):
@@ -1397,6 +1414,14 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 			walker.facing = (Plot.middle_of(post) - walker.at).angle()
 			# What to make is a slow look too: with this step's had, next step.
 			if _planned:
+				return
+			# What's ordered, if there's something to make here, before what's wanted. Refused, it's left (_order_at).
+			if _order_at(table) != "":
+				if _make_order(walker, table):
+					walker.wait = 1.0
+					return
+				walker.erase("table")
+				walker.doing = "idle"
 				return
 			var dish := _ask(walker, post) if state.hour < MAKES_UNTIL else ""
 			if dish != "" and home.kitchen.prep(walker.name, table, dish) == "":
@@ -1764,3 +1789,147 @@ func _is_wanted_back(walker: Dictionary) -> bool:
 	if build.is_empty() or (build.get("waiting", 0) <= 0 and build.get("ticket") == null):
 		return false
 	return works(walker, till)
+
+
+# Making what's ordered. Service.make_next names the dish of the oldest Make it order a table could make. A Prep hand looks
+# at their own table first, before what's wanted; a Whatever's needed hand after taking and carrying, at the first table in
+# their Works in that has one, before a restock and today's prep. Staff never fry: only prep tables are asked, so a fried
+# order is left for one of us. Ordered dishes are made at any hour, as someone's waiting for them.
+
+# How many make looks (_make_order) have been had, for tests.
+var make_looks := 0
+# Seconds stepped, for _unmade.
+var _clock := 0.0
+# Tables where an ordered dish couldn't be made (no room in the fridges, nothing to make it from, or the table in use):
+# {id: [dish, _clock then, what the look read (_looked_at)]}. Not plan_marker, as _unwanted has it: that moves on every
+# slot change, a plate put back included, so on a busy land a refused look would be had again every time and what's wanted
+# would never get its turn (Task 7 found the same of unreachable orders).
+var _unmade := {}
+
+
+# The dish to make here for an order (Service.make_next), or "" for none. One refused here is passed over for PLANS_EVERY
+# whatever's changed, so the step after a refusal goes to what's wanted or a restock; after that, until something the look
+# read has changed, or REPLANS_AFTER has gone by.
+func _order_at(table: int) -> String:
+	var dish := _home().service.make_next(table)
+	if dish == "":
+		return ""
+	var was: Array = _unmade.get(table, [])
+	if was.is_empty() or was[0] != dish:
+		return dish
+	var age: float = _clock - was[1]
+	if age < PLANS_EVERY or (age < REPLANS_AFTER and _is_unchanged(was[2])):
+		return ""
+	_unmade.erase(table)
+	return dish
+
+
+# The step's one slow look, as _ask is: at a free table in their Works in (for a Prep hand, their post) with something to
+# make for an order (_order_at). What the table cooks from and its fridges are found through the station's list
+# (MealOrders.near_station), and the lot's made if there's room for it and enough to make it from. A Prep hand, or a
+# Whatever's needed hand at the table, starts it there and then. A Whatever's needed hand somewhere else is off to the table
+# (walker.table), where it's looked at again and started. Refused, it's remembered (_unmade). Gives whether they're on it.
+func _make_order(walker: Dictionary, table: int) -> bool:
+	var home := _home()
+	var state := home.state
+	var dish := _order_at(table)
+	if dish == "" or _planned or not Dishes.RECIPES.has(dish):
+		return false
+	_planned = true
+	make_looks += 1
+	var build: Dictionary = state.builds[table]
+	var near := MealOrders.near_station(state, table)
+	var cooks_from := Kitchen.cooks_from(state, build, null, near)
+	var fridges := Kitchen.fridges(state, build, near)
+	var read := [table] + cooks_from + fridges
+	# The station's list keeps storage with no slots yet, which holds nothing (but is read, for when it has them).
+	var has_slots := func(id): return state.builds[id].has("slots")
+	cooks_from = cooks_from.filter(has_slots)
+	fridges = fridges.filter(has_slots)
+	var recipe: Dictionary = Dishes.RECIPES[dish]
+	var can: bool = fridges.reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0) >= recipe.gives
+	for item in recipe.takes:
+		if not can or _count_in(state, walker.name, cooks_from, item) < recipe.takes[item]:
+			can = false
+			break
+	if can:
+		var one: Dictionary = state.staff[walker.name]
+		if one.job == "needed" and walker.at.distance_to(_spot_at(walker, one, build)) > 0.3:
+			walker.table = table
+			walker.erase("looking")
+			return true
+		if home.kitchen.prep(walker.name, table, dish) == "":
+			_unmade.erase(table)
+			return true
+	for id: int in _unmade.keys():
+		if not state.builds.has(id):
+			_unmade.erase(id)
+	_unmade[table] = [dish, _clock, _looked_at(read)]
+	return false
+
+
+# What a make look read, to tell whether it could come out differently now: the zones' index (anything built, moved or
+# taken down, and the zones), what's in the way (walls and floors), and each build it read as it was then.
+func _looked_at(ids: Array) -> Array:
+	var state := _home().state
+	return [Zones.index(state), _home().in_the_way(), ids, ids.map(func(id): return state.builds.get(id))]
+
+
+func _is_unchanged(was: Array) -> bool:
+	var state := _home().state
+	if not is_same(was[0], Zones.index(state)) or not is_same(was[1], _home().in_the_way()):
+		return false
+	var ids: Array = was[2]
+	var builds: Array = was[3]
+	for i in ids.size():
+		if not is_same(state.builds.get(ids[i]), builds[i]):
+			return false
+	return true
+
+
+# A Whatever's needed hand's ordered dish to make: the first free table in their Works in, nearest first, with something
+# to make for an order (_order_at). Only tables that could be some order's (its station, or in its station's kitchen zone)
+# are asked. Gives whether the step's done: the look had (on it or refused), or someone else's look had already this step.
+# One already on their way to a table with something to make goes on there.
+func _make_for_order(walker: Dictionary, one: Dictionary) -> bool:
+	var state := _home().state
+	var orders: Dictionary = state.get("meal_orders", {})
+	if orders.is_empty():
+		return false
+	var current: int = walker.get("table", 0)
+	if current != 0 and _is_table_free(walker, current) and _order_at(current) != "":
+		return false
+	var stations := {}
+	for order: Dictionary in orders.values():
+		if order.state == MealOrders.MAKE and order.by == "" and state.builds.has(order.station):
+			stations[order.station] = true
+	if stations.is_empty():
+		return false
+	var works := works_in(state, one)
+	var zones := {}
+	var tables := []
+	for station: int in stations:
+		var zone := Zones.kitchen_zone(state, state.builds[station])
+		if zone == 0:
+			tables.append(station)
+		elif not zones.has(zone):
+			zones[zone] = true
+			tables.append_array(Zones.prep_tables_in(state, zone))
+	tables = tables.filter(func(id):
+		var build: Dictionary = state.builds[id]
+		return build.what == "prep_table" and (works == ANYWHERE or Zones.kitchen_zone(state, build) == works) and _is_table_free(walker, id))
+	var at: Vector2 = walker.at
+	tables.sort_custom(func(a, b):
+		var near := at.distance_to(Plot.middle_of(state.builds[a]))
+		var far := at.distance_to(Plot.middle_of(state.builds[b]))
+		return near < far if near != far else a < b)
+	for table: int in tables:
+		if _order_at(table) == "":
+			continue
+		if not _planned and _make_order(walker, table) and walker.get("table", 0) != table:
+			walker.doing = "at_post"
+			walker.wait = 1.0
+			return true
+		walker.doing = "idle"
+		return true
+	return false

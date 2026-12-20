@@ -42,6 +42,11 @@ var _claims_since := 0.0
 var _leaning := {}
 # {customer id: the store or station the plate claimed for it came from}, for moving a claim on (bring).
 var _from := {}
+# Lots made, or stopped, since the orders were last worked out ([{id: table, dish}]), and state.prepping as last seen
+# ({name: job}). Until a pass sees a lot's plates its order still says Make it, so make_next counts it as still being made,
+# and nobody starts the same dish over in the second before the pass.
+var _just_made := []
+var _prepping_was := {}
 
 
 func _init(land: Homestead) -> void:
@@ -59,6 +64,7 @@ func _orders() -> Dictionary:
 func step(seconds: float) -> void:
 	if rests or (_orders().is_empty() and _ticketed.is_empty()):
 		return
+	_note_made()
 	_clock += seconds
 	_since += seconds
 	_claims_since += seconds
@@ -95,6 +101,9 @@ func work_out_now(adding := {}) -> void:
 	var home := _home()
 	var state := home.state
 	passes += 1
+	# What's finished by now, this pass sees the plates of.
+	_note_made()
+	_just_made.clear()
 	_since = 0.0
 	_claims_since = 0.0
 	_marker = home.plan_marker
@@ -503,3 +512,54 @@ func _follow(name: String, at: Dictionary, walking: Dictionary) -> void:
 	_set_by(best[1], name, from)
 	# The one left is worked out again.
 	poke()
+
+
+# The dish of the oldest Make it order this table could make: one made at what the table is (Dishes.made_at), for this table
+# or a table in its Zones.kitchen_zone (a table in no zone, only its own), that nobody's making at a table of that zone (or
+# at this one) already, nor has just made (_just_made). "" for none. Reads state.meal_orders and state.prepping only, besides
+# where the tables are.
+func make_next(table: int) -> String:
+	var orders := _orders()
+	if orders.is_empty():
+		return ""
+	var state := _home().state
+	var build: Dictionary = state.builds.get(table, {})
+	if build.is_empty():
+		return ""
+	_note_made()
+	var zone := Zones.kitchen_zone(state, build)
+	# {table: whether it's this one or in this zone}, worked out once a table.
+	var ours := {table: true}
+	var is_ours := func(id: int) -> bool:
+		if not ours.has(id):
+			ours[id] = zone != 0 and state.builds.has(id) and Zones.kitchen_zone(state, state.builds[id]) == zone
+		return ours[id]
+	var making := {}
+	for job: Dictionary in state.get("prepping", {}).values():
+		if is_ours.call(job.get("id", 0)):
+			making[job.get("dish", "")] = true
+	for job: Dictionary in _just_made:
+		if is_ours.call(job.id):
+			making[job.dish] = true
+	var best := 0
+	for id: int in orders:
+		var order: Dictionary = orders[id]
+		if order.state != MealOrders.MAKE or order.by != "" or making.has(order.dish) or Dishes.made_at(order.dish) != build.what:
+			continue
+		if best != 0 and (order.n > orders[best].n or order.n == orders[best].n and id > best):
+			continue
+		if is_ours.call(order.station):
+			best = id
+	return "" if best == 0 else orders[best].dish
+
+
+# Lots that have gone from state.prepping since it was last seen (made, or stopped: either way they're counted until the
+# next pass), or started over as another lot.
+func _note_made() -> void:
+	var now: Dictionary = _home().state.get("prepping", {})
+	for name: String in _prepping_was:
+		var job: Dictionary = _prepping_was[name]
+		var is_now: Dictionary = now.get(name, {})
+		if is_now.get("id", 0) != job.get("id", 0) or is_now.get("dish", "") != job.get("dish", "") or is_now.get("lot", 0) != job.get("lot", 0):
+			_just_made.append({"id": job.get("id", 0), "dish": job.get("dish", "")})
+	_prepping_was = now.duplicate()
