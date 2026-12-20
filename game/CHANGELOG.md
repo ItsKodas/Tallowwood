@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.7.0 (20 December 2026)
 
 - Drivers pay at tills now: counters, service bells, and the new honesty box (4 wood, in Selling). Each till has its own
   list of what it sells; a new one sells what's in its zone's crates and shelves, and a counter by a kitchen sells
