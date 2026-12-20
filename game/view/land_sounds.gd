@@ -503,13 +503,17 @@ func _hear_road() -> void:
 		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.6, (0.7 + 0.3 * pace) * bend, one.at)
 
 
-# Nobody stops for someone on the road, but they let them know.
+# Nobody stops for someone on the road, but they let them know: someone in their lane, near enough to be hit, and not someone
+# standing on the line between the lanes.
+const TOOT_ACROSS := Traffic.HALF_WIDE + Walking.ELBOW + 0.3
+
+
 func _toot(one: Dictionary) -> void:
 	if absf(one.speed) < Rescue.HURTS_FROM or one.kind == "ambulance" or _now - _tooted.get(one.id, -TOOTS_AGAIN) < TOOTS_AGAIN:
 		return
 	for at: Vector2 in _folks.places().values():
 		var ahead: float = (at.x - one.at.x) * one.way
-		if at.y < Plot.ROAD_EDGE and absf(at.y - one.at.y) < 1.7 and ahead > 2.0 and ahead < TOOTS_FROM:
+		if at.y < Plot.ROAD_EDGE and absf(at.y - one.at.y) < TOOT_ACROSS and ahead > 2.0 and ahead < TOOTS_FROM:
 			_tooted[one.id] = _now
 			_sounds.play_at("toot", one.at, 1.2, 0.72 if one.kind in BIG else one.own)
 			return
