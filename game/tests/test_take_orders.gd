@@ -208,6 +208,7 @@ func test_orders_end_with_the_day_and_never_load(t):
 	t.eq(loaded.state.meal_orders, {}, "the customers don't load, so nor do their orders")
 	land.end_day()
 	t.eq(land.state.meal_orders, {}, "")
+	t.eq(land.traffic.shoppers.filter(func(one): return one.has("awaits")), [], "nobody's left waiting")
 
 
 # Whoever gives up or goes home takes their order with them.
@@ -273,8 +274,8 @@ func test_a_seat_taken_while_waiting_moves_them(t):
 
 
 
-# A good spot further off beats a plain one nearer, and waiting there is longer.
-func test_a_good_spot_comes_first(t):
+# Fix round 1 ruling: the closest seating area wins. A good spot far off doesn't beat a plain table by the till.
+func test_the_nearest_seat_beats_a_good_spot_far_off(t):
 	cafe([SAM], true, true)
 	salads()
 	var good := put("picnic_table", Vector2i(34, 14))
@@ -282,8 +283,46 @@ func test_a_good_spot_comes_first(t):
 	put("birdbath", Vector2i(34, 17))
 	assert(Rest.score(land.state, Plot.middle_of(land.state.builds[good]), 12.0) >= Rest.GOOD)
 	var one := ordered()
+	t.eq([one.seat.id, one.patience_of], [seat, MealOrders.WAITS], "")
+
+
+# ...but a good spot no more than 3 tiles further off than the nearest is taken over it, and waiting there is longer.
+func test_a_good_spot_near_the_nearest_wins(t):
+	cafe([SAM], true, true)
+	salads()
+	var good := put("picnic_table", Vector2i(30, 8))
+	put("planter", Vector2i(36, 6))
+	put("birdbath", Vector2i(36, 9))
+	var middle := Plot.middle_of(land.state.builds[counter])
+	assert(Rest.score(land.state, Plot.middle_of(land.state.builds[good]), 12.0) >= Rest.GOOD)
+	assert(Rest.score(land.state, Plot.middle_of(land.state.builds[seat]), 12.0) < Rest.GOOD)
+	assert(Plot.middle_of(land.state.builds[good]).distance_to(middle) - Plot.middle_of(land.state.builds[seat]).distance_to(middle) < 2.5)
+	var one := ordered()
 	t.eq(one.seat.id, good, "")
 	t.eq([one.patience, one.patience_of], [MealOrders.WAITS + Dishes.PATIENCE_SEAT, MealOrders.WAITS + Dishes.PATIENCE_SEAT], "")
+
+
+# Fix round 1: a seat inside is a good spot only for what's in its building. A planter and a birdbath just outside the
+# wall don't count...
+func test_outdoor_comforts_dont_make_an_inside_seat_good(t):
+	cafe()
+	in_a_room_with_a_stump()
+	put("planter", Vector2i(19, 4))
+	put("birdbath", Vector2i(19, 6))
+	salads()
+	var one := ordered()
+	t.eq([one.seat.get("is_good", true), one.patience_of], [false, MealOrders.WAITS], "")
+
+
+# ...and the same inside do.
+func test_indoor_comforts_make_an_inside_seat_good(t):
+	cafe()
+	in_a_room_with_a_stump()
+	put("planter", Vector2i(25, 3))
+	put("birdbath", Vector2i(25, 5))
+	salads()
+	var one := ordered()
+	t.eq([one.seat.get("is_good", false), one.patience_of], [true, MealOrders.WAITS + Dishes.PATIENCE_SEAT], "")
 
 
 # Nobody waits on a seat behind the counter, in the kitchen, nor on one too far off: they stand.
@@ -308,3 +347,52 @@ func test_giving_up_frees_the_seat(t):
 	one.patience = 0.01
 	drive(0.1)
 	t.eq([one.doing, one.seat, land.traffic._taken_seats(), land.state.visitors_on], ["back", {}, {}, {}], "")
+
+
+# Review I1: choosing a seat on a crew's whole land, with 24 picnic tables round a counter, takes under 2 ms a pick.
+func test_choosing_a_seat_is_quick(t):
+	full_land()
+	var state := land.state
+	# Room below zone 2's square for the tables, keeping 6000 builds.
+	var cleared := 0
+	for id in state.builds.keys():
+		var cell: Vector2i = state.builds[id].cell
+		if cell.x >= 10 and cell.x <= 45 and cell.y >= 16 and cell.y <= 34 and state.builds[id].what in ["fence", "light_post", "crate", "planter"]:
+			state.builds.erase(id)
+			cleared += 1
+	for k in cleared:
+		Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"turn": 0, "left": 0, "by": SAM, "what": "fence", "cell": Vector2i(50 + k % 38, 50 + (k / 38) % 18)}})
+	var placed := 0
+	for y in range(20, 34, 4):
+		for x in range(12, 46, 4):
+			if placed < 24:
+				Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"turn": 0, "left": 0, "by": SAM, "what": "picnic_table", "cell": Vector2i(x, y)}})
+				placed += 1
+	for x in range(14, 46, 8):
+		Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"turn": 0, "left": 0, "by": SAM, "what": "planter", "cell": Vector2i(x, 22)}})
+	Zones.changed()
+	land._in_the_way = null
+	var till_id := 0
+	for id in state.builds:
+		if state.builds[id].what == "counter" and state.builds[id].cell == Vector2i(30, 10):
+			till_id = id
+	var first: Vector2 = Dishes.queue_spots(state, state.builds[till_id])[0]
+	var one := {"id": 999999, "at": first, "seat": {}, "doing": "queued", "wait": 0.0, "way": []}
+	land.in_the_way()
+	var best := 1e9
+	var cold := 0.0
+	for i in 6:
+		# Taking an order changes the till, as take_order does.
+		land.set_build(till_id, {"served_by": "Kim %d" % i})
+		one.merge({"at": first, "seat": {}, "doing": "queued"}, true)
+		var began := Time.get_ticks_usec()
+		land.traffic._wait_somewhere(one, state.builds[till_id], "counter")
+		var took := (Time.get_ticks_usec() - began) / 1000.0
+		# The first works out Rest's lists. Then best of five.
+		if i == 0:
+			cold = took
+		else:
+			best = minf(best, took)
+	print("  seat pick on a full land: %.2f ms, the first %.2f ms" % [best, cold])
+	t.ok(not one.seat.is_empty(), "a table was found")
+	t.ok(best < 2.0, "%.2f ms" % best)

@@ -31,6 +31,22 @@ const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285
 const IN_FRONT := 0.72
 # Nobody turns round to face a fire further off than this.
 const FACES_FIRE := 5.0
+# The squares of the grid of what counts round a seat are this many tiles across.
+const SQUARE := 8
+
+# Kept while the Zones index is the same, so while no build has come, gone, moved, changed what it is or been finished:
+# every build with seats, every campfire, and {square: [ids]} of every build WORTH counts, by the square its top left tile's
+# in, with the most tiles across any of them is. See _fresh. Each seat build's places, as seats gives them, are kept as
+# {id: [build, places]} while it's the very same build (set_build always makes a new one). Whether it's indoors is read as
+# it is now.
+static var _index_of: Variant = null
+static var _seat_ids := []
+static var _places := {}
+# {id: Plot.area} of each build in the grid.
+static var _areas := {}
+static var _fires := []
+static var _grid := {}
+static var _widest := 1
 
 
 static func is_night(hour: float) -> bool:
@@ -41,14 +57,23 @@ static func is_outdoors(in_state: Dictionary, cell: Vector2i) -> bool:
 	return not in_state.floors.has(cell)
 
 
-# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild.
-static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
+# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild. near, from
+# comforts_near, saves going through every build. For a seat inside a building (its tiles, as Roofs.building gives them),
+# only what's in that building counts, and nothing wild.
+static func around(in_state: Dictionary, at: Vector2, hour: float, near: Variant = null, building := {}) -> Array:
 	var side := 1 if is_night(hour) else 0
 	var found := {}
-	for id in in_state.builds:
-		var build: Dictionary = in_state.builds[id]
-		if WORTH.has(build.what) and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= WITHIN and is_outdoors(in_state, build.cell):
-			found.get_or_add(build.what, []).append([Plot.far_from(at, Plot.area(build)), id])
+	for id in in_state.builds if near == null else near:
+		var build: Dictionary = in_state.builds.get(id, {})
+		if build.is_empty() or not WORTH.has(build.what) or build.left > 0:
+			continue
+		var area: Variant = _areas.get(id) if near != null else null
+		var far := Plot.far_from(at, Plot.area(build) if area == null else area)
+		if far > WITHIN:
+			continue
+		var is_here: bool = is_outdoors(in_state, build.cell) if building.is_empty() else building.has(build.cell)
+		if is_here:
+			found.get_or_add(build.what, []).append([far, id])
 	# A string of lights counts from its middle, so one long string doesn't light up seats all over the place.
 	var strings: Dictionary = in_state.get("strings", {})
 	for id in strings:
@@ -56,13 +81,19 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 		if not Strings.is_hook(in_state, string.from) or not Strings.is_hook(in_state, string.to):
 			continue
 		var middle := Strings.middle(in_state, string)
-		if at.distance_to(middle) <= WITHIN and is_outdoors(in_state, Vector2i(middle.floor())):
+		var tile := Vector2i(middle.floor())
+		var is_here: bool = is_outdoors(in_state, tile) if building.is_empty() else building.has(tile)
+		if at.distance_to(middle) <= WITHIN and is_here:
 			found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
 	var cell := Vector2i(at.floor())
 	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
 		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
+			if not building.is_empty():
+				break
 			var one := Vector2i(x, y)
 			var what: String = in_state.wild.get(one, "")
+			if what == "":
+				continue
 			var far := Plot.far_from(at, Rect2i(one, Vector2i.ONE))
 			if what == "flowers" and far <= WITHIN:
 				found.get_or_add("flowers", []).append([far, -1])
@@ -80,22 +111,23 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 	return out
 
 
-static func score(in_state: Dictionary, at: Vector2, hour: float) -> float:
-	return around(in_state, at, hour).reduce(func(sum, one): return sum + one.worth, 0.0)
+static func score(in_state: Dictionary, at: Vector2, hour: float, near: Variant = null, building := {}) -> float:
+	return around(in_state, at, hour, near, building).reduce(func(sum, one): return sum + one.worth, 0.0)
 
 
 # Every place to sit that visitors may use: [{id, place, at, facing, front}], with front the spot to walk to first. Only
-# outdoor ones unless indoors_too, and none that are just for us.
-static func seats(in_state: Dictionary, indoors_too := false) -> Array:
+# outdoor ones unless indoors_too, and none that are just for us. ids and fires, from kept_seats, save going through every
+# build.
+static func seats(in_state: Dictionary, indoors_too := false, ids: Variant = null, fires: Variant = null) -> Array:
 	var out := []
-	for id in in_state.builds:
-		var build: Dictionary = in_state.builds[id]
-		var kind: Dictionary = Things.BUILDS.get(build.what, {})
+	for id in in_state.builds if ids == null else ids:
+		var build: Dictionary = in_state.builds.get(id, {})
+		var kind: Dictionary = Things.BUILDS.get(build.get("what", ""), {})
 		if not kind.has("seats") or build.left > 0 or build.get("is_private", false):
 			continue
 		if not indoors_too and not is_outdoors(in_state, build.cell):
 			continue
-		var is_turned := is_turned_for(in_state, build)
+		var is_turned := is_turned_for(in_state, build, fires)
 		for place in kind.seats.size():
 			var seat := Plot.seat(build, place, is_turned if not kind.has("turned") else kind.turned[place])
 			var high: Array = SITS.get(build.what, [0.3, 0.0])
@@ -105,18 +137,72 @@ static func seats(in_state: Dictionary, indoors_too := false) -> Array:
 	return out
 
 
-# Whether a seat with no back is sat on facing the other way, to face the nearest fire.
-static func is_turned_for(in_state: Dictionary, build: Dictionary) -> bool:
+# Whether a seat with no back is sat on facing the other way, to face the nearest fire. fires is every campfire's id, if
+# it's known.
+static func is_turned_for(in_state: Dictionary, build: Dictionary, fires: Variant = null) -> bool:
 	if Things.BUILDS[build.what].get("has_back", false):
 		return false
 	var middle := Plot.middle_of(build)
 	var nearest := FACES_FIRE
 	var to: Variant = null
-	for other in in_state.builds.values():
+	for other in in_state.builds.values() if fires == null else fires.map(func(id): return in_state.builds.get(id, {"what": ""})):
 		if other.what == "campfire" and other.left <= 0 and Plot.middle_of(other).distance_to(middle) < nearest:
 			nearest = Plot.middle_of(other).distance_to(middle)
 			to = Plot.middle_of(other)
 	return to != null and (to - middle).dot(Vector2.UP.rotated(Plot.angle_of(build))) < 0.0
+
+
+# Every place to sit that visitors may use, as seats gives them, without going through every build.
+static func kept_seats(in_state: Dictionary, indoors_too := false) -> Array:
+	_fresh(in_state)
+	var out := []
+	for id: int in _seat_ids:
+		var build: Dictionary = in_state.builds[id]
+		var kept: Array = _places.get(id, [null])
+		if not is_same(kept[0], build):
+			kept = [build, seats(in_state, true, [id], _fires)]
+			_places[id] = kept
+		if indoors_too or is_outdoors(in_state, build.cell):
+			out.append_array(kept[1])
+	return out
+
+
+# The builds that could count round a spot (around's near): those WORTH counts whose top left tile is in a square of the
+# grid within reach.
+static func comforts_near(in_state: Dictionary, at: Vector2) -> Array:
+	_fresh(in_state)
+	var from := Vector2i(((at - Vector2.ONE * (WITHIN + _widest)) / SQUARE).floor())
+	var to := Vector2i(((at + Vector2.ONE * WITHIN) / SQUARE).floor())
+	var out := []
+	for x in range(from.x, to.x + 1):
+		for y in range(from.y, to.y + 1):
+			out.append_array(_grid.get(Vector2i(x, y), []))
+	return out
+
+
+static func _fresh(in_state: Dictionary) -> void:
+	var index := Zones.index(in_state)
+	if is_same(_index_of, index):
+		return
+	_index_of = index
+	_seat_ids = []
+	_places = {}
+	_areas = {}
+	_fires = []
+	_grid = {}
+	_widest = 1
+	for id: int in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		var what: String = build.what
+		if what == "campfire":
+			_fires.append(id)
+		if WORTH.has(what):
+			var area := Plot.area(build)
+			_areas[id] = area
+			_widest = maxi(_widest, maxi(area.size.x, area.size.y))
+			_grid.get_or_add(Vector2i((Vector2(build.cell) / SQUARE).floor()), []).append(id)
+		if Things.BUILDS.get(what, {}).has("seats"):
+			_seat_ids.append(id)
 
 
 # What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's

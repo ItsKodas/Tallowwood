@@ -544,7 +544,7 @@ static func where_words(state: Dictionary, seat: Dictionary, kind: String) -> St
 	if not Rest.is_outdoors(state, cell):
 		return INSIDE
 	var word: String = SEAT_WORDS.get(build.get("what", ""), SEAT)
-	var around := Rest.around(state, seat.at, state.get("hour", 12.0))
+	var around := Rest.around(state, seat.at, state.get("hour", 12.0), Rest.comforts_near(state, seat.at))
 	if around.is_empty() or not NEAR_WORDS.has(around[0].kind):
 		return OUTSIDE % word
 	return BY % [word, NEAR_WORDS[around[0].kind]]

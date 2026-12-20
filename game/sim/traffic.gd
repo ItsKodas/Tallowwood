@@ -71,6 +71,8 @@ const RESTING := {"busy": 1, "other": 2}
 const SITS_FOR := Vector2(30.0, 90.0)
 const WALKS_TO_SIT := 22.0
 const SPEAKS := 0.25
+# Waiting for food, a seat at a good spot is taken over the nearest only if it's no more than this further from the till.
+const GOOD_SPOT_NEARER := 3.0
 # Someone who's just shopped may sit a while, and someone who came to rest may buy something.
 const SITS_AFTER := 0.2
 const SHOPS_AFTER := 0.3
@@ -690,6 +692,8 @@ func _give_up(shopper: Dictionary, words: String) -> void:
 
 
 # Served, so off to eat it somewhere nice, or by the car. A goods buyer has paid for what they hold, and may sit a while.
+# Task 5: someone served where they wait for food has awaits, which must go first, or they walk off to another seat (and,
+# sitting there, never get up: the "sitting" branch waits while awaits).
 func served(id: int) -> void:
 	for shopper in shoppers:
 		if shopper.id == id:
@@ -721,7 +725,7 @@ func wait_for_food(id: int, till: int) -> Dictionary:
 	one.awaits = true
 	var out := _wait_somewhere(one, build, kind)
 	var patience := MealOrders.WAITS
-	if not one.seat.is_empty() and Rest.score(state, one.seat.at, state.hour) >= Rest.GOOD:
+	if one.seat.get("is_good", false):
 		patience += Dishes.PATIENCE_SEAT
 	one.merge({"patience": patience, "patience_of": patience}, true)
 	return out
@@ -729,9 +733,10 @@ func wait_for_food(id: int, till: int) -> Dictionary:
 
 # Where someone waiting for food goes, looked for only when their order's taken or they've lost their seat. Ordered inside
 # a building (the till's first queue spot is on its floor), the free seat in that building nearest the till. Otherwise, or
-# with none there, a free seat outdoors within WALKS_TO_SIT of the till, those at a good spot first, then the nearest. With
-# none they can walk to, standing near the till (_stand_spot). Never a seat on the server's side of the till in its zone or
-# its building. With the till gone (till is {}), their order's queue_at and at stand in for it. Gives {where, seated}.
+# with none there, the free seat outdoors nearest the till, within WALKS_TO_SIT: the closest seating area, though one at a
+# good spot no more than GOOD_SPOT_NEARER further off is taken over it. With none they can walk to, standing near the till
+# (_stand_spot). Never a seat on the server's side of the till in its zone or its building. With the till gone (till is
+# {}), their order's queue_at and at stand in for it. The seat has is_good, for their patience. Gives {where, seated}.
 func _wait_somewhere(shopper: Dictionary, till: Dictionary, kind: String) -> Dictionary:
 	var home := _home()
 	var state := home.state
@@ -749,8 +754,10 @@ func _wait_somewhere(shopper: Dictionary, till: Dictionary, kind: String) -> Dic
 		shopper.erase(field)
 	var found := _seat_for(shopper, first, middle, zone)
 	if not found.is_empty():
-		shopper.merge({"seat": found[0], "way": found[1], "doing": "to_seat"}, true)
-		return {"where": MealOrders.where_words(state, found[0], kind), "seated": true}
+		# Rest keeps its seats, so theirs is a copy.
+		var seat: Dictionary = found[0].merged({"is_good": found[2] >= Rest.GOOD})
+		shopper.merge({"seat": seat, "way": found[1], "doing": "to_seat"}, true)
+		return {"where": MealOrders.where_words(state, seat, kind), "seated": true}
 	var taken := {}
 	for other in shoppers:
 		if other != shopper and other.has("stand"):
@@ -762,43 +769,68 @@ func _wait_somewhere(shopper: Dictionary, till: Dictionary, kind: String) -> Dic
 	return {"where": MealOrders.where_words(state, {}, kind), "seated": false}
 
 
-# The seat someone waiting for food goes to, and the way there, as [seat, way], or []. See _wait_somewhere.
+# The seat someone waiting for food goes to, the way there and how good a spot it is (Rest.score, for the whole seat), as
+# [seat, way, score], or []. See _wait_somewhere. Seats and what counts round them come from Rest's kept lists, and only
+# seats near the nearest are scored, each once. One way is looked for: to the seat picked, and only if that can't be got
+# to, one more, to whichever of the others is fewest steps away.
 func _seat_for(shopper: Dictionary, first: Vector2, middle: Vector2, zone: int) -> Array:
 	var state := _home().state
 	var taken := _taken_seats()
 	var out := first - middle
 	var building := Roofs.building(state, Vector2i(first.floor()))
-	var is_free := func(seat: Dictionary) -> bool:
-		if taken.has([seat.id, seat.place]):
-			return false
-		var front := Vector2i(seat.front.floor())
-		var is_ours := building.has(front) or (zone != 0 and Zones.zone_at(state, front) == zone)
-		return not is_ours or (seat.front - middle).dot(out) >= 0.0
-	var by_near := func(a: Dictionary, b: Dictionary) -> bool:
-		var near_a: float = a.at.distance_to(middle)
-		var near_b: float = b.at.distance_to(middle)
-		if absf(near_a - near_b) > 0.001:
-			return near_a < near_b
-		return a.id < b.id or a.id == b.id and a.place < b.place
+	# Free seats, nearest the till first, then the lower id and place: those inside the building, then those outdoors.
 	var lists := []
-	if not building.is_empty():
-		var inside := Rest.seats(state, true).filter(func(seat): return building.has(state.builds[seat.id].cell) and is_free.call(seat))
-		inside.sort_custom(by_near)
-		lists.append(inside)
-	var outside := Rest.seats(state).filter(func(seat): return seat.at.distance_to(middle) <= WALKS_TO_SIT and is_free.call(seat))
-	var good := outside.filter(func(seat): return Rest.score(state, seat.at, state.hour) >= Rest.GOOD)
-	var rest := outside.filter(func(seat): return not seat in good)
-	good.sort_custom(by_near)
-	rest.sort_custom(by_near)
-	lists.append(good + rest)
+	for indoors in [true, false] if not building.is_empty() else [false]:
+		var ranked := []
+		for seat: Dictionary in Rest.kept_seats(state, indoors):
+			var far := (seat.at as Vector2).distance_to(middle)
+			if (building.has(state.builds[seat.id].cell) if indoors else far <= WALKS_TO_SIT) and not taken.has([seat.id, seat.place]):
+				var front := Vector2i(seat.front.floor())
+				var is_ours := building.has(front) or (zone != 0 and Zones.zone_at(state, front) == zone)
+				if not is_ours or (seat.front - middle).dot(out) >= 0.0:
+					ranked.append([snappedf(far, 0.001), seat.id, seat.place, seat])
+		ranked.sort()
+		lists.append([ranked.map(func(one): return one[3]), building if indoors else {}])
 	var from := Vector2i(shopper.at.floor())
 	var blocked := _home().in_the_way()
-	for list: Array in lists:
-		for seat: Dictionary in list:
-			var way: Variant = Plot.way(from, {Vector2i(seat.front.floor()): true}, blocked)
-			if way != null:
-				return [seat, way]
+	for pair: Array in lists:
+		var list: Array = pair[0]
+		var inside: Dictionary = pair[1]
+		if list.is_empty():
+			continue
+		var scores := {}
+		# The nearest, or outdoors a good spot no more than GOOD_SPOT_NEARER further off, nearest first.
+		var pick: Dictionary = list[0]
+		if inside.is_empty():
+			var within: float = list[0].at.distance_to(middle) + GOOD_SPOT_NEARER
+			for seat: Dictionary in list:
+				if seat.at.distance_to(middle) > within:
+					break
+				if _seat_score(seat, inside, scores) >= Rest.GOOD:
+					pick = seat
+					break
+		var way: Variant = Plot.way(from, {Vector2i(pick.front.floor()): true}, blocked)
+		if way == null:
+			# Whichever of the rest is fewest steps away.
+			var goals := {}
+			for seat: Dictionary in list:
+				if seat != pick:
+					goals.get_or_add(Vector2i(seat.front.floor()), seat)
+			way = Plot.way(from, goals, blocked)
+			if way == null:
+				continue
+			pick = goals[from if way.is_empty() else way[-1]]
+		return [pick, way, _seat_score(pick, inside, scores)]
 	return []
+
+
+# How good a spot a seat is, for the whole seat, kept in scores by its id. Inside a building, only what's in it counts.
+func _seat_score(seat: Dictionary, building: Dictionary, scores: Dictionary) -> float:
+	if not scores.has(seat.id):
+		var state := _home().state
+		var at := Plot.middle_of(state.builds[seat.id])
+		scores[seat.id] = Rest.score(state, at, state.hour, Rest.comforts_near(state, at), building)
+	return scores[seat.id]
 
 
 # Off the seat they're on, or on their way to, so someone else can have it.
