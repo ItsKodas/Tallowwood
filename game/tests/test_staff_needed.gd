@@ -313,14 +313,15 @@ func test_claiming_is_quick_on_a_full_land(t):
 
 # The whole of Staff.step with four Whatever's-needed hands all due to plan: the claim pass, one Stocking.plan (the
 # others are turned away until the next step) and table picks. marker is reset each run, so _looks_again lets one plan
-# every time rather than only the first.
+# every time rather than only the first. The first step isn't timed: it builds the zones' index and the plan's caches,
+# about 250 ms, so it never counted and the best of five was really the best of four.
 func test_four_hands_step_quickly_on_a_full_land(t):
 	full_land()
 	land.state.hour = 12.0
 	for name in ["Ash", "Bo", "Cy", "Di"]:
 		handy(name)
 	var warm := 1 << 30
-	for i in 5:
+	for i in 6:
 		for one in land.staff.walkers:
 			one.plan_in = 0.0
 			one.marker = -1
@@ -331,11 +332,21 @@ func test_four_hands_step_quickly_on_a_full_land(t):
 		var made: int = land.staff.trips.plans_made
 		var began := Time.get_ticks_usec()
 		land.staff.step(0.05)
-		warm = mini(warm, Time.get_ticks_usec() - began)
+		if i > 0:
+			warm = mini(warm, Time.get_ticks_usec() - began)
 		t.eq(land.staff.trips.plans_made - made, 1, "one plan a step")
+	# The same plan on its own, from the same hand with the same holds, to show what's the plan and what's the rest.
+	var ash: Dictionary = land.staff.walkers[0]
+	var plan_us := 1 << 30
+	for i in 5:
+		var began := Time.get_ticks_usec()
+		Stocking.plan(land.state, ash.at, land.staff.trips.held, [])
+		plan_us = mini(plan_us, Time.get_ticks_usec() - began)
 	# The bar is twice the budget: 5 ms for a warm Stocking.plan (the spec's, as test_planning_is_quick_on_a_full_land
-	# uses) plus 1 ms for the claim pass (test_claiming_is_quick_on_a_full_land), 6 ms in all.
-	print("  four hands' step took %d us warm (budget 6 ms)" % warm)
+	# uses) plus 1 ms for the claim pass (test_claiming_is_quick_on_a_full_land), 6 ms in all. The plan is nearly all of it:
+	# timed inside the step, everything else (the claim pass, the Help Wanted look, the shop bin run, picking tables and
+	# starting the trip) came to about 0.2 ms, once the Help Wanted look stopped going through every build each step (1 ms).
+	print("  four hands' step took %d us warm (budget 6 ms), the plan alone %d us" % [warm, plan_us])
 	t.ok(warm < 12000, "warm under 12 ms: %d us" % warm)
 
 

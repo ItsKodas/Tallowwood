@@ -925,12 +925,25 @@ func _walk(walker: Dictionary, seconds: float) -> void:
 
 # Applying for work.
 
+# The finished Help Wanted sign, kept while the zones' index stays the same object (a build coming, going, moving or being
+# finished makes it again), as Stocking.bins is: _applicants asks every step, and going through every build on a big land
+# took about 1 ms a step.
+var _sign_is := 0
+var _sign_from: Array = []
+
+
 func _sign() -> int:
 	var state := _home().state
+	var index := Zones.index(state)
+	if not _sign_from.is_empty() and is_same(_sign_from[0], index) and is_same(_sign_from[1], state.builds):
+		return _sign_is
+	_sign_is = 0
 	for id in state.builds:
 		if state.builds[id].what == "help_wanted" and state.builds[id].left <= 0:
-			return id
-	return 0
+			_sign_is = id
+			break
+	_sign_from = [index, state.builds]
+	return _sign_is
 
 
 func _applicants(seconds: float) -> void:
