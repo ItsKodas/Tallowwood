@@ -423,7 +423,8 @@ func test_the_valve_radio_plays(t):
   - `TownStock.FINDS` grows to 20. The eight below are appended, in this order.
   - `Things.BUILDS["town_floor"] := {"name": "Shop floor spot", "in": "Town", "cost": {}, "hits": 2, "size":
     Vector2i(2, 1), "about": "What's for sale, standing where you can walk round it."}`.
-  - `TownThingsLook.TOPS["town_floor"] := 0.08`. The plinth is a low 2×1 block 0.08 high, four boards along x in
+  - `TownThingsLook.TOPS["town_floor"] := 0.18`. The plinth is a low 2×1 block 0.18 high (`test_town_looks` wants
+    anything seen to be over 0.15), four boards along x in
     `Paint.SLATS` and `Paint.SLATS_SHADE` in turn, with dark gaps.
   - `static func TownTrade.fits_slot(item: String, slot: int) -> bool`: true unless `item` is big and Bert's display for
     `slot` isn't a `town_floor`.
@@ -508,8 +509,8 @@ func test_fresh_shelves_leave_out_what_was_found(t):
 
 # test_town_looks.gd
 func test_the_floor_spot_is_low(t):
-	t.eq(TownThingsLook.TOPS.town_floor, 0.08)
-	t.ok(TownThingsLook.mesh("town_floor").get_aabb().end.y <= 0.081)
+	t.eq(TownThingsLook.TOPS.town_floor, 0.18)
+	t.ok(is_equal_approx(TownThingsLook.mesh("town_floor").get_aabb().end.y, 0.18))
 
 # test_town_words.gd
 func test_whats_new_at_berts_and_the_town(t):
@@ -753,7 +754,8 @@ func test_big_finds_stand_full_size_on_the_floor(t):
   - `const Town.NEON_ON := "rays"`. `Town.street()` gains `"neon": SHOPS[NEON_ON].rect`, and its `facades` is empty.
   - **The kookaburra** and its glow are children of Ray's front node in `TownGround`.
     - So `step()` hides them with the front when I'm inside Ray's.
-    - `lights()` leaves the neon out while it's hidden.
+    - `lights()` leaves the neon out unless `_glow.is_visible_in_tree()`, and places its light at
+      `_glow.global_position`, the same spot in the world as before.
   - `Town.SHOWS: Dictionary`, each shop's display items in display order:
     - `"lornas": LORNAS_SHOWS`;
     - `"rays": ["wireless", "valve_radio", "wireless", "valve_radio"]`: two shelves, then two tables;
@@ -876,7 +878,7 @@ func test_the_kookaburra_hides_inside_rays(t):
   - `view/main.gd` (`_trip_from`, `this_trip` and `_trip_of` read counts).
 - Test: `tests/test_town_trade.gd`, `tests/test_town_words.gd`, `tests/test_taxi_view.gd`.
 - Edit existing (lists become counts):
-  - `test_town_trade.gd:69`, `:72` (`town_bought` has `"many": 1`), `:87`, and `:197` (it sums the counts);
+  - `test_town_trade.gd:69`, `:71` (`town_bought` has `"many": 1`), `:87`, and `:197` (it sums the counts);
   - `test_town_words.gd`'s back, home-lines and fit tests, and its `things([...])` assertion;
   - `test_berts.gd:150` and the `test_rename.gd` fixture's trips;
   - `test_taxi.gd:94`, `:398` (`coming["neon_star"] = 1`) and `:404`;
@@ -902,7 +904,8 @@ func test_the_kookaburra_hides_inside_rays(t):
     - On `"in_town"`, `_trip_from[name] = {"carried": copy, "coming": copy}` of their trip so far.
     - `this_trip(name)` takes `from`'s count off each item's count, and drops any of 0 or less.
     - If any count in `from` is above the trip's count now (the trips were reset overnight), it gives the whole trip.
-    - `_trip_of(name)` gives `{"carried": {}, "coming": {}}` when there's no trip.
+    - `_trip_of(name)` gives `{"carried": {}, "coming": {}}` when there's no trip, and `_trip_from.get(name, …)`
+      defaults to the same empty counts.
   - **Plurals in words:**
     - A plural kind is "some tomato seeds", whatever its count.
     - In "N more things", a plural kind counts once.
@@ -1021,9 +1024,12 @@ func test_back_from_town_with_phone_stock(t):
 # test_taxi_view.gd
 func test_a_friends_trip_with_counts(t):
 	# On my PC, JO's trip is {carried: {"radish_seeds": 3}, coming: {}} when JO's "in_town" change comes. JO buys 5 more
-	# radish seeds and a radio: this_trip(JO) is {carried: {"radish_seeds": 5, "wireless": 1}, coming: {}}, and JO's
-	# "home" change puts "Jo's back from town with some radish seeds and a radio." in my news.
-	# After the overnight reset (trips {}), with _trip_from still holding 3 radish seeds: this_trip(JO) is the whole trip.
+	# radish seeds and a radio, so the trip holds 8 and a radio: this_trip(JO) is
+	# {carried: {"radish_seeds": 5, "wireless": 1}, coming: {}}, and JO's "home" change puts "Jo's back from town with
+	# some radish seeds and a radio." in my news.
+	# After the overnight reset, with _trip_from still holding 3 radish seeds, JO buys 2: fewer than 3, so this_trip(JO)
+	# is the whole trip, {carried: {"radish_seeds": 2}, coming: {}}.
+	# With no _trip_from for JO at all, this_trip(JO) is the whole trip too.
 	...
 ```
 
@@ -1191,15 +1197,17 @@ func test_an_old_town_gets_an_empty_memory(t):
     - `is_shared` is false, and its tips are hidden, as `DeliveryApp._row` has it.
     - `BuyCard.many` reads `count_box.many` directly, never waiting for `changed` (`SETTLE_SECONDS`). It's 1 with no
       count box.
+    - On each click of the count, the card redraws the Buy words, the money line and the `TOO_DEAR` check from
+      `count_box.many` straight away.
   - **Locking:** `KeepBox.is_locked: bool`. While it's true, its buttons change nothing.
   - **The Buy button:** `static func BuyCard.buy_words(thing: String, many: int) -> String`. It's "Buy %d for $%d" for
     stacking phone stock, else `BUY`.
   - **Ask ids:**
     - `BuyCard.ask: int` is made as the card opens (`randi() & 0x3fffffff`).
-    - `BuyCard.waiting: bool` is set by the first Buy, and cleared only in `hear()`, or by `look_closer` when
-      `Session.ask` returns false.
+    - `BuyCard.waiting: bool` is set by the first Buy.
+    - `func BuyCard.stop_waiting() -> void` clears `waiting`, renews the ask and unlocks the count. Only `hear()` and
+      `look_closer` (when `Session.ask` returns false) call it.
     - While `waiting`, the count is locked, `deliver` can't change, and Buy resends the same ask.
-    - Clearing `waiting` renews the ask.
     - `is_asking` only keeps Buy from being pressed twice. It wakes after `ANSWER_WAIT`, but `waiting` stays.
     - The `wants(display, deliver)` signal keeps its two arguments, and `Main.look_closer` reads `card.many` and
       `card.ask`.
@@ -1238,7 +1246,8 @@ func test_buy_words(t):
 
 func test_a_count_only_for_stacking_phone_stock(t):
 	# In town at Dot's tomato display with an empty bar: count_box is a KeepBox with many 1, least 1 and most 20; pressing
-	# down leaves it at 1; pressing up once makes card.many 2 straight away. With room for 3, most 3. With no room, most 1.
+	# down leaves it at 1; pressing up once makes card.many 2, and buy_button.parts reads "Buy 2 for $8", in the same frame,
+	# before SETTLE_SECONDS. With room for 3, most 3. With no room, most 1.
 	# At Ray's radio, and at Lorna's star, count_box is null and many is 1.
 	...
 
@@ -1262,8 +1271,22 @@ func test_buy_wakes_up_with_no_answer_and_retries_the_same_ask(t):
 	t.eq(card.ask, first, "a retry is the same ask")
 	card.hear(TownTrade.NO_ROOM % "Dot's")
 	t.ok(card.ask != first and not card.waiting and not card.count_box.is_locked, "an answer starts a new ask")
-	# A second card that wakes up: a late hear("") still emits closed.
-	# look_closer with Session.ask returning false (no host): waiting clears and the count unlocks.
+	var late := BuyCard.new(radish)
+	var is_closed := [false]
+	late.closed.connect(func(): is_closed[0] = true)
+	late._ask()
+	late._process(BuyCard.ANSWER_WAIT + 0.1)
+	late.hear("")
+	t.ok(is_closed[0], "a late answer still closes the card")
+	var refused := BuyCard.new(radish)
+	var asked := refused.ask
+	refused._ask()
+	refused.stop_waiting()
+	t.ok(not refused.waiting and not refused.count_box.is_locked and refused.ask != asked, "what look_closer does when Session.ask fails")
+
+func test_a_failed_ask_stops_waiting(t):
+	# open_main, at Dot's radish display, look_closer opens the card. Then Session.me = "" so Session.is_in() is false and
+	# Session.ask returns false (restore it after). Pressing Buy leaves card.waiting false and count_box.is_locked false.
 	...
 
 func test_buying_five_from_the_card(t):
