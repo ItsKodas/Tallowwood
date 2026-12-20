@@ -403,6 +403,7 @@ On the weakest PC in your group (we'll get its details before this step), with a
 Questions to watch for when friends play, added as each step lands.
 
 - **The town (20 December 2026):** does one keen friend buy all the finds? The owner chose to trust friends with the shared money, so this is watched, not blocked by a rule.
+- **Town step 2 (20 December 2026):** does anyone still ring Ray's, Col's or Dot's, or does everyone go to town for phone stock?
 
 ---
 

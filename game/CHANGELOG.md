@@ -75,6 +75,12 @@ version, and the title screen says which one you've got.
   come on another one the same morning.
 - Bert puts out ordinary pieces when a shelf sells, so it's never bare.
 - Drivers ask who found the old bowser.
+- Ray's Radio & Repairs, Col's Camping & Disposals and Dot's Seeds & Sprouts have opened in Tallowwood. Ray, Col and Dot
+  are behind the counter.
+- Buy their phone stock over the counter at phone prices, with no delivery fee, if it fits in your bag.
+- Ray's valve radio, Col's camp chairs, bunting and awnings, and Dot's potted plants are only sold in town.
+- Bert has eight more finds, and big ones stand on his floor.
+- The keepers remember who ordered what.
 
 ## 0.6.0 (19 December 2026)
 
