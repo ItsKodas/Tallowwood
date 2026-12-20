@@ -58,6 +58,10 @@ func test_whats_new_at_berts_and_the_town(t):
 	t.eq(TownWords.join_note(["Sam", "Jo"], 16.0), "Sam and Jo are in town, back by five.")
 	t.eq(TownWords.join_note(["Sam"], 10.0), "Sam's in town. Ring Wal's Cabs on your phone to go too.")
 	t.eq(TownWords.join_note([], 10.0), "")
+	# With Wal's cab waiting already, ringing's refused, so the note says where it is.
+	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0, true), "Sam and Jo are in town. Wal's cab is waiting by the road.")
+	t.eq(TownWords.join_note(["Sam"], 10.0, true), "Sam's in town. Wal's cab is waiting by the road.")
+	t.eq(TownWords.join_note(["Sam"], 16.0, true), "Sam's in town, back by five.", "after four, as ever")
 
 
 func test_found_by_and_the_pallet(t):
@@ -196,8 +200,9 @@ func get_up_often(shopper: Dictionary, times: int) -> Array:
 
 
 func test_find_remarks_never_replace_praise(t):
-	# JO's planted flower box and birdbath, and SAM's bowser, beside one bench: 200 visitors get up; every remark that would have
-	# praised JO still does.
+	# JO's planted flower box and birdbath, and SAM's bowser, beside one bench: 200 visitors get up over one day. Praise for JO
+	# still comes whenever it would. The bowser's noticed exactly once, after whatever else was said, never instead of it. The
+	# next day it can be noticed again.
 	rest_stop()
 	made("planter", Vector2i(22, 8), JO)
 	made("birdbath", Vector2i(20, 6), JO)
@@ -206,15 +211,25 @@ func test_find_remarks_never_replace_praise(t):
 	if shopper.is_empty():
 		return
 	var said := get_up_often(shopper, 200)
-	t.ok(said.size() > 20, "they say things: %d" % said.size())
-	var is_praise := func(words: String) -> bool: return "Jo" in words or Rest.PRAISE.planter.has(words) or Rest.PRAISE.birdbath.has(words)
-	t.eq(said.filter(func(words): return not is_praise.call(words)), [], "only praise")
-	t.eq(land.today.get("praised", {}), {JO: said.size()}, "each is JO's")
+	var is_praise := func(words: String) -> bool: return "Jo" in words or Rest.PRAISE.planter.any(func(line): return words.begins_with(line)) \
+		or Rest.PRAISE.birdbath.any(func(line): return words.begins_with(line))
+	var praise := said.filter(is_praise)
+	t.ok(praise.size() > 20, "praise still comes: %d" % praise.size())
+	var noticed := said.filter(func(words: String) -> bool: return FIND_LINES.any(func(line): return words.ends_with(line)))
+	t.eq(noticed.size(), 1, "noticed once: %s" % [noticed])
+	t.eq(said.filter(func(words): return not is_praise.call(words) and not words in FIND_LINES), [], "anything else is praise")
+	t.eq(land.today.get("praised", {}), {JO: praise.size()}, "each praise is JO's, and the find adds none")
+	t.eq(land.today.finds_noticed, ["find_bowser"], "")
+	# A new day forgets what was noticed, so it can be noticed again, and the card never mentions it.
+	land.state.hour = 23.0
+	land.end_day()
+	t.ok(not land.state.report.has("finds_noticed"), "not on the card")
+	t.ok(not land.today.has("finds_noticed"), "forgotten overnight")
 
 
 func test_finds_add_no_praise(t):
-	# A visitor gets up beside the bowser 200 times: today.praised has no new entry from it, and now and then they ask who found
-	# it, instead of a hint. JO's fire, in the night, gets them to sit; then it's gone and it's noon.
+	# A visitor gets up beside the bowser 200 times: today.praised has no new entry from it, and once that day they say something
+	# about it, as well as any hint. JO's fire, in the night, gets them to sit; then it's gone and it's noon.
 	rest_stop()
 	land.state.hour = 21.0
 	var fire := made("campfire", Vector2i(22, 8), JO)
@@ -226,10 +241,10 @@ func test_finds_add_no_praise(t):
 	land.state.hour = 12.0
 	var said := get_up_often(shopper, 200)
 	t.eq(land.today.get("praised", {}), {}, "no praise")
-	var asked := said.filter(func(words): return words in FIND_LINES)
-	t.ok(not asked.is_empty(), "someone asks about the bowser: %s" % [said])
-	t.ok(asked.size() < said.size(), "not every time: %d of %d" % [asked.size(), said.size()])
-	t.ok(said.all(func(words): return words in FIND_LINES or not "bowser" in words), "")
+	var asked := said.filter(func(words: String) -> bool: return FIND_LINES.any(func(line): return words.ends_with(line)))
+	t.eq(asked.size(), 1, "someone says something about the bowser, once: %s" % [said])
+	t.ok(said.size() > 1, "and other things besides: %d" % said.size())
+	t.ok(said.all(func(words): return FIND_LINES.any(func(line): return words.ends_with(line)) or not "bowser" in words), "")
 
 
 # Every line, with ten 16-letter names, fits News on the smallest window: no wider than a note goes, and
@@ -254,6 +269,7 @@ func test_every_town_line_fits(t):
 		TownWords.town_news(),
 		TownWords.join_note(LONG, 10.0),
 		TownWords.join_note(LONG, 16.5),
+		TownWords.join_note(LONG, 10.0, true),
 		TownWords.found_by({"town": {"found": {"find_bowser": {"by": long}}}}, "find_bowser"),
 	]
 	lines.append(TownWords.home_lines(LONG, {})[0])

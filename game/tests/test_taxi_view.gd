@@ -615,3 +615,82 @@ func run_for(seconds: float) -> void:
 		if i % 5 == 0:
 			await frames(1)
 	await frames()
+
+
+# Where a news line is drawn, on the screen.
+static func news_rects(news: News) -> Array:
+	var out := []
+	for line: Dictionary in news._lines:
+		var box := news._size_of(line)
+		out.append(Rect2(news.global_position + Vector2(news.left_of(box), news.over - line.up - box.y + News.bounce(line.age)), box))
+	return out
+
+
+# With the cab's strip up, news goes over it, never across it: over the hotbar, and over a chat's board.
+func test_news_never_covers_the_cab_strip(t):
+	await open_main()
+	var tree: SceneTree = Engine.get_main_loop()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
+	tell()
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	await run_for(6.0)
+	t.ok(main.cab_strip.visible, "the strip's up")
+	# The smallest window, at the biggest UI size, where room's shortest.
+	var window := main.get_window()
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, 8)
+	await frames(3)
+	var news: News = main.around.news
+	news.clear()
+	news.say("Jo's back from town.")
+	news.say("Jo's back from town with a neon star. An old bowser's coming tomorrow.")
+	await tree.create_timer(1.5).timeout
+	await frames(2)
+	var strip := main.cab_strip.get_global_rect()
+	t.eq(news_rects(news).size(), 2, "")
+	for rect: Rect2 in news_rects(news):
+		t.ok(not rect.intersects(strip), "over the hotbar: %s clear of %s" % [rect, strip])
+	main.start_talk(Chats.BY_MOOD.values()[0])
+	await tree.create_timer(1.0).timeout
+	await frames(2)
+	strip = main.cab_strip.get_global_rect()
+	t.ok(main.cab_strip.visible, "")
+	for rect: Rect2 in news_rects(news):
+		t.ok(not rect.intersects(strip), "in a chat: %s clear of %s" % [rect, strip])
+	main.end_talk()
+	await frames(3)
+	# In build mode the tray's over the hotbar's place: the strip's over the tray, where Coming! can be seen and pressed, and
+	# the news over the strip.
+	main.build_mode.toggle()
+	await tree.create_timer(0.5).timeout
+	await frames(3)
+	t.ok(main.build_mode.is_on and main.tray.visible, "building")
+	strip = main.cab_strip.get_global_rect()
+	t.ok(main.cab_strip.visible, "the strip's still up")
+	t.ok(strip.end.y <= main.tray.top(), "over the tray: %s, tray from %s" % [strip, main.tray.top()])
+	t.ok(strip.position.y >= 0.0, "")
+	news.say("Jo's back from town.")
+	await tree.create_timer(1.5).timeout
+	await frames(2)
+	for rect: Rect2 in news_rects(news):
+		t.ok(not rect.intersects(strip), "building: %s clear of %s" % [rect, strip])
+	main.build_mode.toggle()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	close_main()
+
+
+# Leaving a game forgets the trips I'd heard of and the cabs' own clock, so a new game with the same names starts afresh.
+func test_leaving_forgets_trips(t):
+	await open_main()
+	main._trip_from[JO] = [2, 1]
+	main._since_clock = 3.0
+	main.empty()
+	t.eq(main._trip_from, {}, "")
+	t.eq(main._since_clock, 0.0, "")
+	close_main()

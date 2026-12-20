@@ -20,6 +20,7 @@ const FOUND_BY := "Found by %s"
 const PALLET := "From town: %s"
 # Who's in town, for someone who's just joined.
 const JOIN := "%s in town. Ring Wal's Cabs on your phone to %s."
+const JOIN_WAITING := "%s in town. Wal's cab is waiting by the road."
 const JOIN_LATE := "%s in town, back by five."
 # From this hour, the note says they'll be back by five, not how to join them.
 const LATE_FROM := 16.0
@@ -143,11 +144,14 @@ static func town_news() -> String:
 	return TOWN_NEWS
 
 
-# For someone who's just joined while friends are in town: how to join them, or from four that they'll be back by five.
-static func join_note(in_town: Array, hour: float) -> String:
+# For someone who's just joined while friends are in town: how to join them, or that Wal's cab is waiting already (and can't be
+# rung), or from four that they'll be back by five.
+static func join_note(in_town: Array, hour: float, cab_waits := false) -> String:
 	if in_town.is_empty():
 		return ""
 	var who := names(in_town) + (" are" if in_town.size() > 1 else "'s")
 	if hour >= LATE_FROM:
 		return JOIN_LATE % who
+	if cab_waits:
+		return JOIN_WAITING % who
 	return JOIN % [who, "join them" if in_town.size() > 1 else "go too"]

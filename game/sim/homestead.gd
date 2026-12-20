@@ -415,6 +415,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
+			Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
@@ -855,11 +856,6 @@ func people_here() -> Array:
 # Everyone here, wherever they are: what the clock and the night go by.
 func connected() -> Array:
 	return state.people.keys().filter(func(name): return state.people[name].here)
-
-
-# Everyone here who's in town or on the way there or back.
-func in_town() -> Array:
-	return connected().filter(func(name): return where_of(state, name) != Town.STOP)
 
 
 func set_person(name: String, fields: Dictionary) -> void:
@@ -2858,6 +2854,7 @@ func end_day() -> void:
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
+	report.erase("finds_noticed")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:

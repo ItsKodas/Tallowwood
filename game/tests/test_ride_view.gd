@@ -731,3 +731,68 @@ func test_where_the_last_cab_stopped_is_forgotten(t):
 	state.taxi.out = cab("waiting", now - SECOND, now + Taxi.WAITS)
 	var poses := of_key(CabLook.poses(state, now, Town.STOP, seen), "out")
 	t.eq(poses.map(func(pose): return pose.at), [Taxi.STAND], "at the stand")
+
+
+# What I'd seen of the stop's cabs before I left is forgotten as I get back, and the town's as I get there: a cab rung while
+# I was away is never drawn where an old one stopped. What's kept by a cab and a time stays.
+func test_stale_cab_memory_goes_with_the_place(t):
+	var seen := {"to:stop:out": CabLook._behind_stand(), "clears:stop:out": INF, "gets there:stop:out": DAY + 9.0,
+		"arrived:stop:home": {"at": DAY + 9.0, "to": Taxi.STAND}, "rank filled": DAY + 9.0, "to:town:out": Town.RANK,
+		"arrived:town:out": {"at": DAY + 9.0, "to": Town.RANK}, "departs:home@75.5": 75.6, "to:home@75.7": Taxi.STAND,
+		"lane:out@75.1": true}
+	var at_stop := seen.duplicate(true)
+	Main.forget_cabs_at(at_stop, Town.STOP)
+	t.eq(at_stop.keys(), ["rank filled", "to:town:out", "arrived:town:out", "departs:home@75.5", "to:home@75.7", "lane:out@75.1"], "")
+	var in_town := seen.duplicate(true)
+	Main.forget_cabs_at(in_town, Town.IN_TOWN)
+	t.eq(in_town.keys(), ["to:stop:out", "clears:stop:out", "gets there:stop:out", "arrived:stop:home", "departs:home@75.5", "to:home@75.7", "lane:out@75.1"], "")
+	# On screen: back home from town, a cab that waits now is at the stand, whatever was seen there before.
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 9.0
+	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	tell()
+	await frames()
+	main._cabs_seen["to:stop:out"] = CabLook._behind_stand()
+	main._cabs_seen["clears:stop:out"] = INF
+	var now := Pages.now(land.state)
+	land.change({"do": "taxi_cab", "cab": "out", "taxi": cab("waiting", now, now + Taxi.WAITS, {"by": JO})})
+	land.send_to(SAM, Town.STOP, Plot.START)
+	tell()
+	await frames(3)
+	t.eq(main.folks.place, Town.STOP, "")
+	t.ok(not main._cabs_seen.has("to:stop:out"), "")
+	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.STAND, "the cab that waits is at the stand")
+	close_main()
+
+
+# A Q or E turn that's still going as the place changes under the black ends where it was meant to: the stop's turn I keep is
+# one more round, and the town's shown half a turn from it.
+func test_a_turn_across_a_place_change(t):
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 9.0
+	var kept: int = main._wanted_turn
+	main.turn_camera(1)
+	await frames(2)
+	t.ok(main._is_turning, "turning")
+	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	tell()
+	await frames(2)
+	await Engine.get_main_loop().create_timer(Main.TURN_SECONDS + 0.2).timeout
+	await frames(2)
+	t.ok(not main._is_turning, "")
+	var step := 2 if main.screen.is_square() else 1
+	t.eq(main._wanted_turn, posmod(kept + step, Iso.TURNS), "the stop's turn, one more round")
+	t.eq(Iso.turn, posmod(kept + step + Main.TOWN_TURN, Iso.TURNS), "the town's, half a turn from it")
+	t.eq(ViewSettings.load_turn(main.settings_path), main._wanted_turn, "and that's what's kept")
+	# And a turn in town, then home: the stop's as I left it, plus that turn.
+	main.turn_camera(1)
+	await Engine.get_main_loop().create_timer(Main.TURN_SECONDS + 0.2).timeout
+	await frames(2)
+	t.eq(main._wanted_turn, posmod(kept + step * 2, Iso.TURNS), "")
+	land.send_to(SAM, Town.STOP, Plot.START)
+	tell()
+	await frames(2)
+	t.eq(Iso.turn, main._wanted_turn, "home, at the stop's turn")
+	close_main()

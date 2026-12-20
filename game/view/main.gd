@@ -301,9 +301,11 @@ func _ready() -> void:
 		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
-		# Buying in town: the card hears it, in its red line, instead of the news.
-		if action == "buy" and panel is BuyCard:
-			_heard_buy(why)
+		# Buying in town: the card that asked hears it, in its red line, instead of the news. One for a card that's gone, or
+		# another display's, is nobody's now.
+		if action == "buy":
+			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display):
+				_heard_buy(why)
 			return
 		_hear_drop(action, why)
 		hands.hear_answer(why, action))
@@ -714,8 +716,10 @@ func empty() -> void:
 	end_talk()
 	hands.reset()
 	folks.clear()
-	# Whatever I was at, the next game starts at the stop.
+	# Whatever I was at, the next game starts at the stop, with no trips heard of and the cabs' clock from the host's.
 	folks.place = Town.STOP
+	_trip_from.clear()
+	_since_clock = 0.0
 	shown = {}
 	_town.visible = false
 	_town_folk.leave()
@@ -738,7 +742,7 @@ func empty() -> void:
 
 # Wal's cabs where I am, the strip while one waits, and the ride while I'm on the road, whose music is the cab's radio. The
 # strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
-# waiting.
+# waiting. In build mode it's over the build tray.
 func _show_cab(delta: float) -> void:
 	if not Session.is_in():
 		_put_cab_away()
@@ -769,7 +773,7 @@ func _show_cab(delta: float) -> void:
 	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
 	if cab_strip.visible:
 		cab_strip.reset_size()
-		var under := talk.top_of_board() if talk != null else hud.top_of_bar()
+		var under := talk.top_of_board() if talk != null else tray.top() if build_mode.is_on and tray.visible else hud.top_of_bar()
 		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, under - cab_strip.size.y - Hud.GAP).round()
 	_radios.music.cab_level = _radios.volume.level() if riding != "" else -1.0
 
@@ -871,6 +875,7 @@ func show_place(where: String) -> void:
 	_radios.stop_all()
 	_hiding.clear()
 	_overlay.clear()
+	forget_cabs_at(_cabs_seen, where)
 	if where == Town.IN_TOWN:
 		for part in _stop_parts():
 			part.visible = false
@@ -888,6 +893,14 @@ func show_place(where: String) -> void:
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
 	_look_at_middle()
+
+
+# What I'd seen of the cabs in a place, from before I was last away from it: where each was heading and when it would clear,
+# which only the place's own frames bring up to date. Anything kept by a cab and a time (with "@"), such as my own ride's, stays.
+static func forget_cabs_at(seen: Dictionary, where: String) -> void:
+	for key: String in seen.keys():
+		if not "@" in key and (":%s:" % where in key or where == Town.IN_TOWN and key == "rank filled"):
+			seen.erase(key)
 
 
 # The camera's turn, as shown: the one I keep for the stop, or half a turn round in town.
@@ -1357,9 +1370,10 @@ func above_speaker(who: Variant) -> Variant:
 	return folks.name_places().get(who)
 
 
-# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far.
+# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far. Never from the
+# cab, even as it drives off past them.
 func _chat_with(far := []) -> int:
-	if panel != null or talk != null or hands.mode != "" or not _has_mouse() or folks.is_asleep() or not is_at_stop():
+	if panel != null or talk != null or hands.mode != "" or not _has_mouse() or folks.is_asleep() or not is_at_stop() or folks.is_away():
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
@@ -1657,8 +1671,17 @@ func price_tags() -> Array:
 # A closer look at what's on a display in town, to buy it.
 func look_closer(display: int) -> void:
 	var card := BuyCard.new(display)
-	card.wants.connect(func(which: int, deliver: bool): Session.ask("buy", {"display": which, "deliver": deliver}))
+	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again.
+	card.wants.connect(func(which: int, deliver: bool):
+		if not Session.ask("buy", {"display": which, "deliver": deliver}, buy_tag(which)):
+			card.is_asking = false
+			card.buy_button.disabled = false)
 	_open(card)
+
+
+# What a buy from a display is tagged with, so its answer goes to that display's card only.
+static func buy_tag(display: int) -> String:
+	return "buy:%d" % display
 
 
 # The host's answer to Buy. Bought, the price goes up off me as money paid does, and the card closes.
@@ -1668,15 +1691,30 @@ func _heard_buy(why: String) -> void:
 	panel.hear(why)
 
 
-# The card sits in the middle, above the cab's strip while it shows, so it never covers it. It closes once I walk off, the
-# cab takes me, or I'm anywhere but town.
+# The card sits in the third of the screen away from me and the display, so it never covers me, what I'm looking at or a
+# friend beside me, and above the hotbar, or the cab's strip while it shows. Which side is chosen as it opens, and kept. It
+# closes once I walk off, the cab takes me, or I'm anywhere but town.
 func _place_buy_card() -> void:
 	if folks.place != Town.IN_TOWN or RideView.cab_of(Session.state, Session.me) != "" \
 			or not TownHands.can_keep_looking(Session.state, Session.me, folks.spot, panel.display):
 		close_panel()
 		return
+	var card: BuyCard = panel
+	if card.side == 0:
+		var shown_at := Rect2(Town.area_of(Town.layout().builds[card.display])).get_center()
+		var me := screen.on_screen(Vector3(folks.spot.x, 0.0, folks.spot.y)).x
+		var it := screen.on_screen(Vector3(shown_at.x, 0.0, shown_at.y)).x
+		card.side = 1 if (me + it) / 2.0 <= size.x / 2.0 else -1
 	var bottom := cab_strip.position.y - Hud.GAP if cab_strip.visible else hud.top_of_bar()
-	panel.position.y = maxf(0.0, roundf((bottom - panel.size.y) / 2.0))
+	card.position = buy_card_at(card.size, size, bottom, card.side)
+
+
+# Where the BuyCard goes on a screen this big, with the room above bottom: centred in the third on side (1 right, -1 left),
+# kept on the screen, and halfway down the room.
+static func buy_card_at(card: Vector2, screen_size: Vector2, bottom: float, side: int) -> Vector2:
+	var middle := screen_size.x * (5.0 / 6.0 if side > 0 else 1.0 / 6.0)
+	var x := clampf(middle - card.x / 2.0, Hud.MARGIN, maxf(Hud.MARGIN, screen_size.x - card.x - Hud.MARGIN))
+	return Vector2(roundf(x), maxf(0.0, roundf((bottom - card.y) / 2.0)))
 
 
 # Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
@@ -2595,6 +2633,9 @@ func turn_camera(by: int) -> void:
 		return
 	_is_turning = true
 	var was := Iso.turn
+	# The stop's turn, as I keep it, and what it'll be: whatever place is shown by the end.
+	var kept := posmod(_wanted_turn + by, Iso.TURNS)
+	var drawn := places_shown
 	var gone := 0.0
 	# Everything else that goes by the turn (walking, what's cut away, which way people face) changes halfway, when the
 	# view is nearer the new one.
@@ -2605,6 +2646,10 @@ func turn_camera(by: int) -> void:
 			_is_turning = false
 			_turns_waiting = 0
 			return
+		# The place changed under the cab's black: the turn's done at once, as the new place is shown.
+		if places_shown != drawn:
+			_turns_waiting = 0
+			break
 		gone += get_process_delta_time()
 		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
 		if much >= 0.5 and Iso.turn == was:
@@ -2613,7 +2658,7 @@ func turn_camera(by: int) -> void:
 		screen.glide(was + by * much)
 		_look_at_middle()
 	# Kept as the stop's turn, however it's shown here.
-	_wanted_turn = posmod(was + by - (_shown_turn() - _wanted_turn), Iso.TURNS)
+	_wanted_turn = kept
 	screen.turn_to(_shown_turn())
 	_look_at_middle()
 	ViewSettings.save_turn(_wanted_turn, settings_path)

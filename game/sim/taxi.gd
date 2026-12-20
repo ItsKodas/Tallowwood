@@ -332,8 +332,11 @@ func _arrive_in_town(cab: Dictionary) -> void:
 	var arrived: Array = cab.riders.filter(func(name): return home.state.people.get(name, {}).get("here", false) and Homestead.where_of(home.state, name) == Town.RIDING)
 	var town: Dictionary = home.state.get("town", {}).duplicate(true)
 	var trips: Dictionary = town.get_or_add("trips", {})
+	var landed: Array = []
 	for i in arrived.size():
-		home.send_to(arrived[i], Town.IN_TOWN, Town.to_sim(Town.ARRIVES[i % Town.ARRIVES.size()]))
+		var spot := _town_landing(landed, i)
+		landed.append(spot)
+		home.send_to(arrived[i], Town.IN_TOWN, spot)
 		# A second trip the same day keeps what the first carried and has coming.
 		trips.get_or_add(arrived[i], {"carried": [], "coming": []})
 	if not arrived.is_empty():
@@ -427,15 +430,17 @@ func _landing(landed: Array) -> Vector2:
 	return Walking.way_out(home_spot(0), blocked)
 
 
-# Somewhere to stand in town, by the rank: the first of Town.ARRIVES at least LANDS_APART from everyone in town.
-func _town_landing() -> Vector2:
+# Somewhere to stand in town, by the rank: the first of Town.ARRIVES at least LANDS_APART from everyone in town and from
+# those landing with them, or else the i-th.
+func _town_landing(landed := [], i := 0) -> Vector2:
 	var home := _home()
 	var others: Array = _in_town_not_riding().filter(func(name): return home.has_spot(name)).map(func(name): return home.spot_of(name))
+	others.append_array(landed)
 	for local in Town.ARRIVES:
 		var spot := Town.to_sim(local)
 		if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
 			return spot
-	return Town.to_sim(Town.ARRIVES[0])
+	return Town.to_sim(Town.ARRIVES[i % Town.ARRIVES.size()])
 
 
 func _put(key: String, cab: Dictionary) -> void:

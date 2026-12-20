@@ -85,6 +85,12 @@ func test_join_while_friends_in_town(t):
 	Session.me = KIM
 	view.main.around.news.clear()
 	view.main._on_joined(at, 0.0)
+	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Wal's cab is waiting by the road."], "with the cab waiting, nobody can ring")
+	# Once it's gone, ringing's how to join them.
+	Session.state = kim.state.duplicate(true)
+	Session.state.taxi.out = {}
+	view.main.around.news.clear()
+	view.main.around.arrive()
 	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Ring Wal's Cabs on your phone to join them."], "")
 	# From four, they'll be back by five.
 	Session.state = kim.state.duplicate(true)
@@ -272,7 +278,7 @@ func test_old_save_plays_the_same(t):
 	for name in [SAM, JO]:
 		t.eq(Homestead.where_of(sam.state, name), Town.STOP, name)
 		t.ok(is_on_the_land(sam, name), "%s on the land" % name)
-	t.eq(sam.world.in_town(), [], "")
+	t.eq(Taxi.who_is_in_town(sam.world.state), [], "")
 	run_until(func(): return again.state.town == sam.state.town)
 	t.eq(again.state.town, sam.state.town, "Jo has the same town")
 	sam.world.change({"do": "money", "money": 1000})

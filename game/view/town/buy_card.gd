@@ -1,9 +1,11 @@
 class_name BuyCard
 extends ChunkyPanel
 
-# A closer look at what's on a display in town, to buy it: its picture, its name, where Bert's things came from, the price,
-# whether it fits in your bag or comes on tomorrow's town pallet, what you've got and tonight's wages, then Buy or Leave it.
-# With no room in your bag, Buy becomes Put it on the pallet. Whatever else the host says no with shows in red.
+# A closer look at what's on a display in town, to buy it: its picture, its name, where Bert's things came from or what Lorna's
+# do, the price, whether it fits in your bag or comes on tomorrow's town pallet, what you've got and tonight's wages, then Buy
+# or Leave it. The money goes red when buying it would leave less than the wages, though Buy still works. With no room in your
+# bag, Buy becomes Put it on the pallet. Whatever else the host says no with shows in red. Buy asks once, and waits for the
+# host's answer before it can be pressed again.
 
 signal closed
 # Buy, or Put it on the pallet: deliver is whether it's to go on the pallet.
@@ -18,6 +20,7 @@ const IN_BAG := "Fits in your bag"
 const ON_PALLET := "Comes on tomorrow's town pallet, free"
 const ONE_OFF := "One of a kind. Bert won't see another."
 const MONEY := "You've got $%d. Tonight's wages: $%d."
+const MONEY_ALONE := "You've got $%d."
 const BUY := "Buy"
 const TO_PALLET := "Put it on the pallet"
 const LEAVE := "Leave it"
@@ -31,6 +34,10 @@ var buy_button: ChunkyButton
 var leave_button: ChunkyButton
 var _money: PixelLabel
 var _why: PixelLabel
+# Buy's been pressed and the host hasn't answered yet.
+var is_asking := false
+# Which side of the screen it sits on, away from me: 1 right, -1 left, or 0 until Main's placed it.
+var side := 0
 
 
 func _init(display_id: int) -> void:
@@ -40,7 +47,7 @@ func _init(display_id: int) -> void:
 	# The name and the price beside the picture, and the rest under it, Bert's line in grey.
 	var lines := lines_for(item)
 	var price := "$%d" % TownStock.price(item)
-	var story: String = TownStock.ABOUT[item].line
+	var story := story_of(item)
 	var head := Chunky.row([picture, Chunky.stack([Chunky.paragraph(lines[0], NAME_WIDTH, Chunky.TITLE),
 		Chunky.label(price, Brush.WORDS + 2, PlainLook.HIGHLIGHT)], 8)], 14)
 	var parts: Array = [head]
@@ -52,7 +59,7 @@ func _init(display_id: int) -> void:
 	_why = Chunky.paragraph("", WIDTH, Brush.WORDS - 1, PlainLook.RATINGS.poor)
 	_why.visible = false
 	parts.append(_why)
-	buy_button = ChunkyButton.new([{"words": BUY}], func(): wants.emit(display, deliver))
+	buy_button = ChunkyButton.new([{"words": BUY}], _ask)
 	buy_button.is_main = true
 	leave_button = ChunkyButton.new([{"words": LEAVE}, {"key": "Esc"}], func(): closed.emit())
 	parts.append(Chunky.row([buy_button, leave_button], 10))
@@ -60,13 +67,13 @@ func _init(display_id: int) -> void:
 	refresh()
 
 
-# The card's lines, top first: its name, Bert's line for his things, the price, where it goes, and for a find, that there's
-# no other.
+# The card's lines, top first: its name, Bert's line for his things or what Lorna's do, the price, where it goes, and for a
+# find, that there's no other.
 static func lines_for(thing: String) -> Array:
 	var out := [Things.ITEMS[thing].name]
 	var about: Dictionary = TownStock.ABOUT[thing]
-	if about.line != "":
-		out.append(about.line)
+	if story_of(thing) != "":
+		out.append(story_of(thing))
 	out.append("$%d" % about.price)
 	out.append(ON_PALLET if TownStock.is_big(thing) else IN_BAG)
 	if TownStock.is_find(thing):
@@ -74,8 +81,21 @@ static func lines_for(thing: String) -> Array:
 	return out
 
 
+# Bert's line for where it came from, or for Lorna's, what it does once it's set down (its build's about), so a neon that's
+# dark by day isn't taken for broken.
+static func story_of(thing: String) -> String:
+	var line: String = TownStock.ABOUT[thing].line
+	return line if line != "" else Things.BUILDS.get(thing, {}).get("about", "")
+
+
+# With no wages tonight, only the money.
 static func money_line(money: int, wages: int) -> String:
-	return MONEY % [money, wages]
+	return MONEY % [money, wages] if wages > 0 else MONEY_ALONE % money
+
+
+# Whether buying it would leave less than tonight's wages.
+static func is_short(money: int, price: int, wages: int) -> bool:
+	return money - price < wages
 
 
 # What Buy says after the host's answer.
@@ -84,20 +104,37 @@ static func button_after(why: String) -> String:
 
 
 # The money and wages as they are now, and if someone else bought it while I was looking, that it's sold. When it's me, the
-# host's answer closes the card, which can come just after.
+# host's answer closes the card, which can come just after. Once there's money enough, it's no longer too dear.
 func refresh() -> void:
-	_money.text = money_line(Session.state.get("money", 0), Staff.day_cost(Session.state))
+	var money: int = Session.state.get("money", 0)
+	var wages := Staff.day_cost(Session.state)
+	_money.text = money_line(money, wages)
+	_money.color = PlainLook.RATINGS.poor if is_short(money, TownStock.price(item), wages) else Chunky.FAINT
+	if says() == Orders.TOO_DEAR and money >= TownStock.price(item):
+		say("")
 	var found: Dictionary = Session.state.get("town", {}).get("found", {}).get(item, {})
 	if TownFolk.ware_of(Session.state, display) != item and found.get("by", "") != Session.me:
 		say(TownTrade.SOLD)
 		buy_button.disabled = true
 
 
-# The host's answer to Buy. Bought, it closes. No room in the bag, it offers the pallet. Anything else shows in red.
+# Buy, or Put it on the pallet: asked once, until the host answers.
+func _ask() -> void:
+	if is_asking:
+		return
+	is_asking = true
+	buy_button.disabled = true
+	wants.emit(display, deliver)
+
+
+# The host's answer to Buy. Bought, it closes. No room in the bag, it offers the pallet. Anything else shows in red, and Buy
+# can be pressed again, unless it's sold.
 func hear(why: String) -> void:
 	if why == "":
 		closed.emit()
 		return
+	is_asking = false
+	buy_button.disabled = why == TownTrade.SOLD
 	if why == TownTrade.FULL:
 		deliver = true
 		buy_button.parts = [{"words": button_after(why)}]

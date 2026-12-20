@@ -71,9 +71,9 @@ const RESTING := {"busy": 1, "other": 2}
 const SITS_FOR := Vector2(30.0, 90.0)
 const WALKS_TO_SIT := 22.0
 const SPEAKS := 0.25
-# When what they'd say is a hint or nothing, how likely they are to remark on a find near the seat instead: now and then, about
-# one in eleven getting up beside one, so a find stays something people notice, never a line every visitor says. Never instead of
-# praise for something a friend made.
+# How likely someone getting up beside a find is to say something about it too, as well as whatever else they say, never
+# instead of it. Each find is noticed at most once a day (today.finds_noticed), so it stays something people notice, never a
+# line every visitor says.
 const NOTICES_FIND := 0.35
 # Someone who's just shopped may sit a while, and someone who came to rest may buy something.
 const SITS_AFTER := 0.2
@@ -2829,20 +2829,23 @@ func _get_up(shopper: Dictionary) -> void:
 	shopper.at = seat.front
 	_seats_changed()
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
+	var words := ""
 	if _luck.randf() < SPEAKS:
-		var words := Rest.remark(state, seat.at, state.hour, _luck)
-		# A good spot's remark is praise. Anything else may give way to a word about a find, which praises nobody.
-		var is_praise := is_good and words != ""
-		if not is_praise and _luck.randf() < NOTICES_FIND:
-			var about_find := Rest.find_remark(state, seat.at, _luck)
-			if about_find != "":
-				words = about_find
-		if words != "":
-			_home().change({"do": "says", "id": shopper.id, "words": words})
+		words = Rest.remark(state, seat.at, state.hour, _luck)
+		# A good spot's remark is praise.
+		if is_good and words != "":
 			var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
-			if is_praise and not best.is_empty() and Homestead.by_of(state, best.id) != "":
+			if not best.is_empty() and Homestead.by_of(state, best.id) != "":
 				var by := Homestead.by_of(state, best.id)
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
+	# A word about a find nearby, after whatever else they say, in the same bubble. It praises nobody.
+	var find := Rest.nearest_find(state, seat.at)
+	var noticed: Array = _home().today.get_or_add("finds_noticed", [])
+	if find != "" and not find in noticed and _luck.randf() < NOTICES_FIND:
+		noticed.append(find)
+		words = (words + " " + Rest.about_find(state, find, _luck)).strip_edges()
+	if words != "":
+		_home().change({"do": "says", "id": shopper.id, "words": words})
 	if is_good:
 		_donate(seat.at)
 	if shopper.rests and _luck.randf() < SHOPS_AFTER:

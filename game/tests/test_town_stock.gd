@@ -395,3 +395,24 @@ func test_getting_up_never_credits_a_town_thing(t):
 	var praised: Dictionary = land.today.get("praised", {})
 	t.ok(not praised.has(SAM), "never SAM: %s" % praised)
 	t.ok(praised.get(JO, 0) > 0, "JO, when anyone says so: %s" % praised)
+
+
+func test_town_things_are_looked_for_only_where_there_are_some(t):
+	# A stop with no town things has none to walk through for each seat. One set down is found at once, and so it is in a save
+	# opened again and in a joiner's copy. Once it's gone, it's gone.
+	var seat := bench_seat()
+	t.eq(Rest._town_builds(land.state), [], "none at a stop with no town things")
+	var bowser := put_town("find_bowser", Vector2i(25, 6))
+	t.eq(Rest._town_builds(land.state), [], "a find that counts for nothing isn't looked for")
+	var leaf := put_town("neon_leaf", Vector2i(24, 6))
+	t.eq(Rest._town_builds(land.state), [leaf], "one set down is found at once")
+	t.eq(Rest.town_counts(land.state, seat, 21.0).get("id"), leaf, "")
+	var opened := Homestead.new(land.state.duplicate(true), land.today.duplicate(true))
+	t.eq(Rest.town_counts(opened.state, seat, 21.0).get("id"), leaf, "in a save opened again")
+	var joiners: Dictionary = land.state.duplicate(true)
+	t.ok(Rest.around(joiners, seat, 21.0).any(func(one): return one.id == leaf), "in a joiner's copy")
+	t.eq(Rest.town_counts(land.state, seat, 21.0).get("id"), leaf, "and still on the host")
+	gone(leaf)
+	t.eq(Rest._town_builds(land.state), [], "gone")
+	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "")
+	t.ok(land.state.builds.has(bowser), "")

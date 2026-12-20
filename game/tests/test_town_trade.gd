@@ -172,16 +172,65 @@ func test_buying_from_the_stop_is_refused(t):
 	t.eq(land.state.money, 500, "")
 
 
-func test_the_pallet_holds_eight(t):
+func test_a_full_pallet_starts_another(t):
+	# Eight boards fill one pallet, the ninth starts another for the same morning, and past MOST_PALLETS full it's refused.
 	open_up()
+	land.change({"do": "money", "money": 5000})
 	var board := lornas("board_welcome")
 	at(SAM, board)
 	for i in Pages.STACKS:
 		t.eq(buy(SAM, board), "", "board %d" % i)
+	t.eq(town_orders().size(), 1, "one pallet so far")
+	t.eq(buy(SAM, board), "", "the ninth")
+	var ids := TownTrade.todays_orders(land.state)
+	t.eq(ids.size(), 2, "a second pallet")
+	t.eq(land.state.orders[ids[1]].goods, {"board_welcome": 1}, "")
+	t.eq(land.state.orders[ids[1]].due, land.state.orders[ids[0]].due, "the same morning")
+	t.eq([land.state.orders[ids[1]].by, land.state.orders[ids[1]].buyers, land.state.orders[ids[1]].from], [SAM, [SAM], "town"], "")
+	# Something small still fits on the first while there's room: here there isn't, so it goes on the second.
+	for i in Pages.STACKS * (TownTrade.MOST_PALLETS - 1) - 1:
+		t.eq(buy(SAM, board), "", "")
+	t.eq(TownTrade.todays_orders(land.state).size(), TownTrade.MOST_PALLETS, "")
+	var money: int = land.state.money
 	t.eq(buy(SAM, board), TownTrade.PALLET_FULL, "")
-	t.eq(land.state.money, 500 - 35 * Pages.STACKS, "the ninth isn't paid for")
-	t.eq(town_orders().size(), 1, "")
-	t.eq(land.state.town.trips[SAM].coming.size(), Pages.STACKS, "")
+	t.eq(land.state.money, money, "the last isn't paid for")
+	t.eq(land.state.town.trips[SAM].coming.size(), Pages.STACKS * TownTrade.MOST_PALLETS, "")
+	t.eq(Orders.counted(land.state), 0, "none of them the phone's")
+
+
+func test_the_ninth_and_tenth_buyers_get_a_second_pallet(t):
+	# Ten friends each buy a board. The first eight are on one pallet and the last two on another; both come next morning,
+	# each saying who it's from, and neither counts towards the phone's six orders.
+	var names := []
+	for i in 10:
+		names.append("Friend%d" % i)
+	open_up(names)
+	land.change({"do": "money", "money": 1000})
+	var board := lornas("board_roos")
+	for name in names:
+		at(name, board)
+		t.eq(buy(name, board), "", name)
+	var ids := TownTrade.todays_orders(land.state)
+	t.eq(ids.size(), 2, "")
+	t.eq(land.state.orders[ids[0]].buyers, names.slice(0, 8), "")
+	t.eq(land.state.orders[ids[1]].buyers, names.slice(8), "the ninth and tenth")
+	t.eq(Orders.counted(land.state), 0, "")
+	for i in Pages.MOST_ORDERS:
+		t.eq(land.request(names[0], "order", {"from": "seeds", "goods": {"radish_seeds": 1}, "way": Pages.STANDARD}), "", "phone order %d" % i)
+	t.eq(Orders.counted(land.state), Pages.MOST_ORDERS, "")
+	for id: int in land.state.orders.keys():
+		if land.state.orders[id].from != "town":
+			t.eq(land.request(names[0], "cancel_order", {"id": id}), "", "")
+	for i in names.size():
+		land.send_to(names[i], Town.STOP, Plot.START_SPOTS[i] + PLAYS_AT)
+	land.take_changes()
+	land.state.day += 1
+	land.state.hour = 8.1
+	wait_for(120.0)
+	var pallets: Array = land.state.builds.values().filter(func(one): return one.what == "pallet" and one.has("from_town"))
+	t.eq(pallets.size(), 2, "both on the ground")
+	t.eq(pallets.map(func(one): return one.from_town), [names.slice(0, 8), names.slice(8)], "")
+	t.eq(land.state.orders.values().filter(func(one): return one.from == "town"), [], "")
 
 
 func test_six_phone_orders_still_go_with_a_town_pallet(t):

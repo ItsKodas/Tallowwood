@@ -137,3 +137,43 @@ func test_everything_at_once_still_fits(t):
 		card.free()
 	tree.root.content_scale_factor = was
 	await tree.process_frame
+
+
+# The smallest window at the biggest UI size has the fewest units of all: everything at once still fits, with EDGE above and
+# below, the button included. A bigger window keeps the old most.
+func test_fits_the_smallest_window_at_the_biggest_ui_size(t):
+	t.eq(MorningCard.most_high(720.0), MorningCard.MOST_HIGH, "")
+	t.eq(MorningCard.most_high(UiSize.LEAST_ROOM.y), UiSize.LEAST_ROOM.y - MorningCard.EDGE * 2.0, "")
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, 8)
+	await tree.process_frame
+	var units := window.get_visible_rect().size
+	t.near(units.y, UiSize.LEAST_ROOM.y, "617 units high")
+	var big := 99999
+	var long := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE"]
+	var report := {
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "wages": big,
+		"stopped": big, "no_space": big, "no_way": big, "drove_on": big, "rotted": big, "burnt": big, "thrown_out": big,
+		"news": ["%s renamed the place." % long[0]], "town_news": true, "at_berts": ["find_enamel_sign", "find_tractor_seat"],
+		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
+		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
+		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
+	}
+	for item in Things.GOODS:
+		report.sold[item] = {"many": big, "paid": big}
+	var card := MorningCard.new(report, Day.SORE_ALL_DAY)
+	tree.root.add_child(card)
+	await tree.process_frame
+	var size := card.get_combined_minimum_size()
+	t.ok(size.y <= units.y - MorningCard.EDGE * 2.0, "the card is %s in %s" % [size, units])
+	t.ok(size.x <= units.x, "")
+	t.eq(card.find_children("", "ChunkyButton", true, false).size(), 1, "the button's there")
+	card.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	await tree.process_frame

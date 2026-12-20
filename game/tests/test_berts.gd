@@ -152,3 +152,85 @@ func test_trips_are_forgotten_overnight(t):
 	sleep_through()
 	t.eq(land.state.town.trips, {}, "")
 	t.eq(land.state.town.found, town.found, "what's found lasts")
+
+
+# Finds nobody's bought that aren't on show: what a change day can put up.
+func pool() -> Array:
+	return TownStock.FINDS.filter(func(item): return not land.state.town.found.has(item) and not land.state.town.shown.has(item))
+
+
+func test_a_sweep_is_filled_by_morning(t):
+	# On day 1 a friend buys all six finds on show. Next morning, not a change day, every slot has an ordinary piece, three
+	# different ones first, and the finds that could go up are just as they were.
+	on_land()
+	var town: Dictionary = land.state.town.duplicate(true)
+	for slot in TownStock.SHOWS:
+		town.found[town.shown[slot]] = {"by": SAM, "day": 1}
+		town.shown[slot] = ""
+	land.change({"do": "town", "town": town})
+	var before := pool()
+	var changes_on: int = land.state.town.changes_on
+	t.ok(changes_on > land.state.day + 1, "tomorrow isn't a change day")
+	t.eq(before.size(), TownStock.FINDS.size() - TownStock.SHOWS, "")
+	var card := sleep_through()
+	var shown: Array = land.state.town.shown
+	t.eq(shown.filter(func(i): return i == ""), [], "no gap: %s" % [shown])
+	t.ok(shown.all(func(i): return i in TownStock.ORDINARY), "ordinary pieces: %s" % [shown])
+	var first_three := {}
+	for item in shown.slice(0, 3):
+		first_three[item] = true
+	t.eq(first_three.size(), 3, "three different ones before any twice: %s" % [shown])
+	t.eq(pool(), before, "no find taken from the pool")
+	t.ok(not card.has("at_berts"), "an ordinary piece isn't news")
+	t.eq(land.state.town.since, [land.state.day, land.state.day, land.state.day, land.state.day, land.state.day, land.state.day], "")
+	t.eq(land.state.town.changes_on, changes_on, "the change days keep their pace")
+
+
+func test_a_change_day_puts_finds_on_ordinary_slots(t):
+	# Two sold the day before a change day, the rest finds: the sold slots get ordinary pieces, then the change day's two finds
+	# go up on them, never in place of a find. Only finds are on the card.
+	on_land()
+	var town: Dictionary = land.state.town.duplicate(true)
+	var kept: Array = [town.shown[0], town.shown[2], town.shown[3], town.shown[5]]
+	for slot in [1, 4]:
+		town.found[town.shown[slot]] = {"by": SAM, "day": 1}
+		town.shown[slot] = ""
+	land.change({"do": "town", "town": town})
+	land.state.town.changes_on = land.state.day + 1
+	var card := sleep_through()
+	var shown: Array = land.state.town.shown
+	t.eq([shown[0], shown[2], shown[3], shown[5]], kept, "the finds on show stay")
+	t.ok(TownStock.is_find(shown[1]) and TownStock.is_find(shown[4]), "two finds on the sold slots: %s" % [shown])
+	t.eq(card.at_berts, [shown[1], shown[4]], "")
+	# A sweep on a change day: two finds and four ordinary pieces by morning.
+	land.state.awaits_start = false
+	town = land.state.town.duplicate(true)
+	for slot in TownStock.SHOWS:
+		town.found[town.shown[slot]] = {"by": SAM, "day": 2}
+		town.shown[slot] = ""
+	land.change({"do": "town", "town": town})
+	land.state.town.changes_on = land.state.day + 1
+	card = sleep_through()
+	shown = land.state.town.shown
+	t.eq(shown.filter(func(i): return TownStock.is_find(i)).size(), 2, "%s" % [shown])
+	t.eq(shown.filter(func(i): return i in TownStock.ORDINARY).size(), 4, "")
+	t.eq(card.at_berts.size(), 2, "")
+
+
+func test_new_finds_take_the_oldest_ordinary_first(t):
+	# Three ordinary pieces among three finds, one ordinary piece the oldest of all: on a change day, the two oldest ordinary
+	# pieces make way, and the finds stay, however old.
+	on_land()
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.shown[1] = "old_milk_crate"
+	town.shown[3] = "old_enamel_jug"
+	town.shown[5] = "old_kero_tin"
+	town.since = [0, 1, 0, 0, 2, 3]
+	land.change({"do": "town", "town": town})
+	var finds: Array = [town.shown[0], town.shown[2], town.shown[4]]
+	land.state.town.changes_on = land.state.day + 1
+	sleep_through()
+	var shown: Array = land.state.town.shown
+	t.eq([shown[0], shown[2], shown[4]], finds, "finds stay")
+	t.ok(TownStock.is_find(shown[1]) and TownStock.is_find(shown[3]), "on the two oldest ordinary: %s" % [shown])
+	t.eq(shown[5], "old_kero_tin", "the newest ordinary stays")

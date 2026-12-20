@@ -37,14 +37,14 @@ func test_friends_in_town_dont_make_the_stop_busier(t):
 	t.near(land.more_hands(), 1.0, "only Sam's hands at the stop")
 	t.eq(land.people_here(), [SAM], "")
 	t.eq(land.connected().size(), 2, "both still here")
-	t.eq(land.in_town(), [JO], "")
+	t.eq(Taxi.who_is_in_town(land.state), [JO], "")
 	t.eq(land.spots_here(), [Vector2(60.5, 10.5)], "only Sam's spot is at the stop")
 	t.ok(not land.traffic.could_serve(counter), "Jo can't serve from town")
 	t.eq([Homestead.where_of(land.state, JO), land.state.people[JO].landed, land.state.people[JO].moves], [Town.IN_TOWN, Town.to_sim(Town.ARRIVES[1]), 1], "")
 	t.eq(land.spot_of(JO), Town.to_sim(Town.ARRIVES[1]), "the host keeps Jo far off")
 	land.send_to(SAM, Town.RIDING, Town.RIDING_SPOT)
 	t.eq(land.people_here(), [], "nobody's at the stop")
-	t.eq(land.in_town(), [SAM, JO], "riding counts as away too")
+	t.eq(Taxi.who_is_in_town(land.state), [SAM, JO], "riding counts as away too")
 
 
 func test_the_clock_runs_with_everyone_in_town(t):
@@ -281,7 +281,7 @@ func test_the_day_ends_with_everyone_at_the_stop(t):
 	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
 	land.send_to(JO, Town.RIDING, Town.RIDING_SPOT)
 	land.end_day()
-	t.eq(land.in_town(), [], "")
+	t.eq(Taxi.who_is_in_town(land.state), [], "")
 	t.eq(land.people_here(), [SAM, JO], "")
 	t.ok([SAM, JO].all(func(name): return Plot.is_land(Vector2i(land.spot_of(name).floor()))), "both on the land")
 	t.eq(land.state.report.passed_out, [SAM, JO], "both counted as up all night, as anyone at the stop would be")

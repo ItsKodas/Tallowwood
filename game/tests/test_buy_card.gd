@@ -58,12 +58,116 @@ func stand_at(display: int) -> void:
 func test_card_reads_right(t):
 	var lines := BuyCard.lines_for("find_bowser")
 	t.eq(lines, ["Old bowser", "Off a servo that shut in '78.", "$150", "Comes on tomorrow's town pallet, free", "One of a kind. Bert won't see another."])
-	t.eq(BuyCard.lines_for("neon_star"), ["Neon star", "$45", "Fits in your bag"], "Lorna's have no story")
+	t.eq(BuyCard.lines_for("neon_star"), ["Neon star", "Lights up after dark. From Lorna's.", "$45", "Fits in your bag"], "Lorna's say what they do")
+	t.eq(BuyCard.lines_for("neon_open")[1], "Lights up while you're open. From Lorna's.", "")
+	t.eq(BuyCard.lines_for("board_roos")[1], "Painted by hand at Lorna's.", "")
+	for item in TownStock.LORNAS:
+		t.eq(BuyCard.story_of(item), Things.BUILDS[item].about, item)
 	t.eq(BuyCard.lines_for("old_kero_tin"), ["Kero tin", "Empty. Bert checked.", "$10", "Fits in your bag"], "Bert's ordinary pieces aren't one-offs")
 
 
 func test_card_shows_money_and_wages(t):
 	t.eq(BuyCard.money_line(230, 96), "You've got $230. Tonight's wages: $96.")
+	t.eq(BuyCard.money_line(355, 0), "You've got $355.", "no wages, no wages part")
+	# Red when what's left after buying it wouldn't cover the wages. Buy still works.
+	t.ok(BuyCard.is_short(230, 150, 96), "")
+	t.ok(not BuyCard.is_short(246, 150, 96), "exactly enough")
+	t.ok(not BuyCard.is_short(230, 45, 0), "")
+	t.ok(BuyCard.is_short(40, 45, 0), "")
+
+
+# The money line goes red, and back, as the money changes; Buy's never greyed for it.
+func test_money_goes_red_when_wages_would_be_short(t):
+	await open_main()
+	var bowser := berts(0, "find_bowser")
+	await to_town(front_of(bowser))
+	stand_at(bowser)
+	main.look_closer(bowser)
+	await frames()
+	var card: BuyCard = main.panel
+	t.eq(card._money.color, Chunky.FAINT, "$230 for $150, no wages")
+	land.change({"do": "money", "money": 140})
+	tell()
+	await frames()
+	t.eq(card._money.color, PlainLook.RATINGS.poor, "")
+	t.ok(not card.buy_button.disabled, "it's only a warning")
+	t.eq(card._money.text, "You've got $140.", "")
+	land.change({"do": "money", "money": 400})
+	tell()
+	await frames()
+	t.eq(card._money.color, Chunky.FAINT, "")
+	close_main()
+
+
+# A double click asks once. A refusal lets Buy be pressed again; sold, it stays greyed.
+func test_pressing_twice_asks_once(t):
+	start()
+	var was := [Session.state, Session.me]
+	Session.state = land.state
+	Session.me = SAM
+	var star := lornas("neon_star")
+	var card := BuyCard.new(star)
+	var asked := []
+	card.wants.connect(func(which: int, deliver: bool): asked.append([which, deliver]))
+	card.buy_button.pressed.emit()
+	card.buy_button.pressed.emit()
+	t.eq(asked, [[star, false]], "one ask")
+	t.ok(card.buy_button.disabled, "greyed while it waits")
+	card.hear(Orders.TOO_DEAR)
+	t.ok(not card.buy_button.disabled, "")
+	card.buy_button.pressed.emit()
+	t.eq(asked.size(), 2, "")
+	card.hear(TownTrade.FULL)
+	card.buy_button.pressed.emit()
+	t.eq(asked.back(), [star, true], "onto the pallet")
+	card.hear(TownTrade.SOLD)
+	t.ok(card.buy_button.disabled, "sold")
+	card.free()
+	Session.state = was[0]
+	Session.me = was[1]
+
+
+# On the host, two presses in one frame buy one star.
+func test_a_double_click_buys_once(t):
+	await open_main()
+	var star := lornas("neon_star")
+	await to_town(front_of(star))
+	stand_at(star)
+	main.look_closer(star)
+	await frames()
+	var card: BuyCard = main.panel
+	card.buy_button.pressed.emit()
+	card.buy_button.pressed.emit()
+	tell()
+	await frames()
+	t.eq(land.state.money, 230 - 45, "paid once")
+	t.eq(bar_count(SAM, "neon_star"), 1, "")
+	close_main()
+
+
+# An answer comes to the card that asked: one for another display's card, or once the card's gone, is dropped quietly.
+func test_a_late_answer_goes_nowhere(t):
+	await open_main()
+	var star := lornas("neon_star")
+	var leaf := lornas("neon_leaf")
+	await to_town(front_of(star))
+	stand_at(star)
+	main.look_closer(star)
+	await frames()
+	var card: BuyCard = main.panel
+	Session.answer_tag = Main.buy_tag(leaf)
+	Session.answered.emit("buy", Orders.TOO_DEAR)
+	t.eq(card.says(), "", "not this card's answer")
+	Session.answer_tag = Main.buy_tag(star)
+	Session.answered.emit("buy", Orders.TOO_DEAR)
+	t.eq(card.says(), Orders.TOO_DEAR, "this one's")
+	main.close_panel()
+	await frames()
+	var news := main.around.news.showing()
+	Session.answered.emit("buy", Orders.TOO_DEAR)
+	t.eq(main.around.news.showing(), news, "no card, nothing said")
+	Session.answer_tag = ""
+	close_main()
 
 
 func test_full_bag_turns_buy_into_pallet(t):
@@ -196,7 +300,7 @@ func test_full_bag_puts_it_on_the_pallet(t):
 	tell()
 	await frames()
 	t.eq(land.state.money, 230 - 45, "")
-	t.eq(TownTrade.todays_order(land.state) != -1, true, "on tomorrow's pallet")
+	t.eq(TownTrade.todays_orders(land.state).size(), 1, "on tomorrow's pallet")
 	t.eq(main.panel, null, "")
 	close_main()
 
@@ -344,7 +448,7 @@ func test_card_fits_the_smallest_window(t):
 	window.size = Vector2i(UiSize.LEAST_ROOM)
 	for steps in [-4, 8]:
 		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
-		for item in [longest_name, longest_line]:
+		for item in [longest_name, longest_line, "neon_open"]:
 			var display: int = berts(0, item) if TownStock.shop_of(item) == "berts" else lornas(item)
 			tell()
 			stand_at(display)
@@ -353,7 +457,46 @@ func test_card_fits_the_smallest_window(t):
 			var room := Rect2(Vector2.ZERO, Vector2(main.size.x, main.hud.top_of_bar()))
 			t.ok(main.panel is BuyCard, "")
 			t.ok(room.encloses(main.panel.get_global_rect()), "%s at %s: %s in %s" % [item, steps, main.panel.get_global_rect(), room])
+			# With the red line under the money too, the longest there is.
+			(main.panel as BuyCard).say(TownTrade.PALLET_FULL)
+			await frames(3)
+			t.ok(room.encloses(main.panel.get_global_rect()), "%s at %s with the red line: %s in %s" % [item, steps, main.panel.get_global_rect(), room])
 			main.close_panel()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	close_main()
+
+
+# The card sits in the third of the screen away from me and the display, above the hotbar, at every UI size: never over me.
+func test_the_card_sits_to_the_side(t):
+	await open_main()
+	await to_town()
+	var window := main.get_window()
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	var sides := {}
+	for steps in [-4, 0, 8]:
+		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		for display in [lornas("neon_star"), lornas("board_welcome"), berts(0, "find_bowser"), berts(5, "find_cooler")]:
+			stand_at(display)
+			await frames(3)
+			main.look_closer(display)
+			await frames(3)
+			var card: BuyCard = main.panel
+			var rect := card.get_global_rect()
+			var me := main.screen.on_screen(Vector3(main.folks.spot.x, 0.0, main.folks.spot.y))
+			var room := Rect2(Vector2.ZERO, Vector2(main.size.x, main.hud.top_of_bar()))
+			t.ok(room.encloses(rect), "on screen, above the hotbar: %s in %s" % [rect, room])
+			t.ok(me.x < rect.position.x or me.x > rect.end.x, "not over me: %s, %s" % [me, rect])
+			var middle := rect.get_center().x
+			t.ok(middle > main.size.x / 2.0 if card.side > 0 else middle < main.size.x / 2.0, "on its side: %s of %s" % [middle, main.size.x])
+			sides[card.side] = true
+			main.close_panel()
+	t.ok(not sides.has(0), "a side's always chosen")
+	t.eq(Main.buy_card_at(Vector2(360, 300), Vector2(1090, 617), 560.0, 1), Vector2(718, 130), "kept on the screen")
+	t.eq(Main.buy_card_at(Vector2(300, 300), Vector2(1800, 900), 840.0, -1), Vector2(150, 270), "the left third's middle")
 	window.content_scale_mode = was[0]
 	window.content_scale_factor = was[1]
 	window.size = was[2]

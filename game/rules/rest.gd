@@ -34,6 +34,10 @@ const IN_FRONT := 0.72
 # Nobody turns round to face a fire further off than this.
 const FACES_FIRE := 5.0
 
+# Which builds are from town and count: see _town_builds.
+static var _builds_version := 0
+static var _town_index := {}
+
 
 static func is_night(hour: float) -> bool:
 	return hour >= 19.0 or hour < 6.0
@@ -57,9 +61,11 @@ static func around(in_state: Dictionary, at: Vector2, hour: float) -> Array:
 			var worth: float = WORTH[kind][side] * COUNTS[i]
 			if worth > 0.0:
 				out.append({"kind": kind, "id": list[i][1], "worth": worth})
-	var town := _town_best(in_state, at, hour, near)
-	if not town.is_empty():
-		out.append(town)
+	# With no town things anywhere, as on most stops, there's nothing more to look for.
+	if not _town_builds(in_state).is_empty():
+		var town := _town_best(in_state, at, hour, near)
+		if not town.is_empty():
+			out.append(town)
 	out.sort_custom(func(a, b): return a.worth > b.worth)
 	return out
 
@@ -78,8 +84,10 @@ static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dic
 	var side := 1 if is_night(hour) else 0
 	var best := {}
 	var nearest := INF
-	for id in in_state.builds:
-		var build: Dictionary = in_state.builds[id]
+	for id in _town_builds(in_state):
+		var build: Variant = in_state.builds.get(id)
+		if not build is Dictionary:
+			continue
 		var kind: Dictionary = Things.BUILDS.get(build.what, {})
 		var counts: String = kind.get("counts_as", "")
 		if kind.get("in", "") != TownStock.CATEGORY or counts == "" or made.has(counts) or build.left > 0:
@@ -94,6 +102,25 @@ static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dic
 			best = {"kind": counts, "id": id, "worth": worth}
 			nearest = far
 	return best
+
+
+# A build's come, gone or changed (Homestead.apply): which builds are from town and count for something is looked at again.
+static func builds_changed() -> void:
+	_builds_version += 1
+
+
+# The ids of the town builds that count as something, in in_state's builds. Kept until a build changes, or the builds are
+# another lot (a save opened, a joiner's copy) or a different size, so a seat's score doesn't walk every build twice.
+static func _town_builds(in_state: Dictionary) -> Array:
+	var builds: Dictionary = in_state.builds
+	if _town_index.is_empty() or _town_index.version != _builds_version or not is_same(_town_index.builds, builds) or _town_index.size != builds.size():
+		var ids := []
+		for id in builds:
+			var kind: Dictionary = Things.BUILDS.get(builds[id].get("what", ""), {})
+			if kind.get("in", "") == TownStock.CATEGORY and kind.get("counts_as", "") != "":
+				ids.append(id)
+		_town_index = {"version": _builds_version, "builds": builds, "size": builds.size(), "ids": ids}
+	return _town_index.ids
 
 
 # What's made near a spot that counts: {kind: [[how far, id]]}. Only what's outdoors counts. near gets every kind
@@ -217,6 +244,11 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 # What someone says about a find near where they sat, or "" with none: the nearest finished one within WITHIN. It's only a
 # remark: a find counts for nothing, and nobody's praised for it. {the} and {a} are what it is, {by} who found it.
 static func find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGenerator) -> String:
+	return about_find(in_state, nearest_find(in_state, at), luck)
+
+
+# The nearest finished find within WITHIN of a spot, or "".
+static func nearest_find(in_state: Dictionary, at: Vector2) -> String:
 	var nearest := INF
 	var item := ""
 	for id in in_state.builds:
@@ -227,6 +259,11 @@ static func find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGen
 		if far <= WITHIN and far < nearest:
 			nearest = far
 			item = build.what
+	return item
+
+
+# One of FIND_LINES about a find, or "" for none.
+static func about_find(in_state: Dictionary, item: String, luck: RandomNumberGenerator) -> String:
 	if item == "":
 		return ""
 	var by: String = in_state.get("town", {}).get("found", {}).get(item, {}).get("by", "")

@@ -8,8 +8,10 @@ signal closed
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
 const NAMING := "Waiting for the place to be named."
-# No taller than this: a 16:9 window's height, in the units panels are laid out in, less a little room round the edge.
+# No taller than this: a 16:9 window's height, in the units panels are laid out in, less a little room round the edge. A
+# smaller window, or a bigger UI size, has fewer units, and then it's no taller than the window less EDGE above and below.
 const MOST_HIGH := 680.0
+const EDGE := 20.0
 const GAP := 10
 const TIGHT_GAP := 4
 # Notes that always stay, however full the card is: who's left, what wages came to, and the town's news.
@@ -53,7 +55,8 @@ func _ready() -> void:
 	var gone := 0
 	var sold: int = _report.sold.size()
 	var gap := GAP
-	while get_combined_minimum_size().y > MOST_HIGH:
+	var most := most_high(get_viewport_rect().size.y)
+	while get_combined_minimum_size().y > most:
 		if gone < drops.size():
 			gone += 1
 		elif sold > FOLDS_TO and _report.sold.size() > FOLDS_TO + 1:
@@ -68,6 +71,12 @@ func _ready() -> void:
 		remove_child(old)
 		old.free()
 		add_child(Chunky.stack(_rows(drops.slice(0, gone), sold), gap))
+
+
+# The most the card can be, in a window this many units high. A window always has room for UiSize.LEAST_ROOM, so less than
+# that is a window that isn't on screen yet.
+static func most_high(window_high: float) -> float:
+	return minf(MOST_HIGH, maxf(window_high, UiSize.LEAST_ROOM.y) - EDGE * 2.0)
 
 
 # Where each note that may go is in noted(), least useful first. Kinds in KEEPS never go.

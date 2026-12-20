@@ -355,6 +355,34 @@ func test_hopping_out_in_town_lands_clear_of_friends(t):
 	t.eq(land.spot_of(JO), Town.to_sim(Town.ARRIVES[2]), "the first spot by the rank that's clear")
 
 
+# Sam and Jo went first and stand where they landed, by the rank. Ali and Bo come in the next cab: each lands on a spot of
+# their own, never on Sam or Jo.
+func test_a_second_cab_lands_clear_of_the_first(t):
+	var four := [SAM, JO, "Ali", "Bo"]
+	cab_waiting(four)
+	for name in [SAM, JO]:
+		t.eq(hop_in_at_the_stop(name), "", name)
+	land.stand("Ali", Plot.START_SPOTS[2] + PLAYS_AT)
+	land.stand("Bo", Plot.START_SPOTS[3] + PLAYS_AT)
+	t.eq(land.request(SAM, "taxi_go", {}), "", "")
+	pass_until(func(): return Homestead.where_of(land.state, SAM) == Town.IN_TOWN, 30.0)
+	t.eq([land.spot_of(SAM), land.spot_of(JO)], [Town.to_sim(Town.ARRIVES[0]), Town.to_sim(Town.ARRIVES[1])], "")
+	pass_time(Taxi.AFTER_EMPTY * 60.0 + 1.0)
+	t.eq(land.request("Ali", "ring_taxi", {}), "", "")
+	pass_time(6.0)
+	for name in ["Ali", "Bo"]:
+		t.eq(hop_in_at_the_stop(name), "", name)
+	t.eq(land.request("Ali", "taxi_go", {}), "", "")
+	pass_until(func(): return Homestead.where_of(land.state, "Ali") == Town.IN_TOWN, 30.0)
+	var spots: Array = []
+	for name in four:
+		t.eq(Homestead.where_of(land.state, name), Town.IN_TOWN, name)
+		var spot := land.spot_of(name)
+		t.ok(spots.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= Taxi.LANDS_APART), "%s on their own spot: %s" % [name, Town.to_local(spot)])
+		spots.append(spot)
+	t.eq([land.spot_of("Ali"), land.spot_of("Bo")], [Town.to_sim(Town.ARRIVES[2]), Town.to_sim(Town.ARRIVES[3])], "the next clear spots")
+
+
 func test_a_second_trip_keeps_the_first(t):
 	on_land([SAM])
 	for trip in 2:
