@@ -35,6 +35,126 @@ const PICTURES := {
 .UuwuuuuuU.
 .UUUUUUUUU.
 ...........""",
+	"rotten_food": """
+...........
+...........
+....SSS....
+..SSGGSSS..
+.SGGSSGGGS.
+.SGSSGGSGS.
+.SSGGGSGSS.
+..BBBBBBB..
+...........
+...........
+...........""",
+	"potatoes": """
+...........
+..bbbb.....
+.bttbbb....
+.btbBbb....
+.bbbbbb.bbb
+..bbbb.bttb
+.......btbB
+......bbbbb
+.......bbBb
+........bb.
+...........""",
+	"seed_potatoes": """
+...g...g...
+..glg.glg..
+...Gg.gG...
+..bbbGbbb..
+.bttbbbbbb.
+.btbbBbbbb.
+.bbbbbbbtb.
+.bbBbbbbbb.
+..bbbbbbb..
+...bbbbb...
+...........""",
+	"cut_chips": """
+...........
+..w.w..w...
+.cwcwcwcw..
+.cwcwcwcw..
+.ccccccccc.
+bbbbbbbbbbb
+bttttttttb.
+btttttttttb
+bbbbbbbbbbb
+...........
+...........""",
+	"wings": """
+...........
+..pppp.....
+.pprppw....
+.pprpppw...
+.ppppppw...
+..pppp.....
+.....pppp..
+....pprppw.
+....pprppw.
+.....pppp..
+...........""",
+	"hot_chips": """
+.y.yy.y.y..
+.yYyyYyyYy.
+.yyyyyyyyy.
+.rwrwrwrwr.
+.rwrwrwrwr.
+.rwrwrwrwr.
+.rwrwrwrwr.
+.rwrwrwrwr.
+.rwrwrwrwr.
+.rrrrrrrrr.
+...........""",
+	"chicken_wings": """
+...........
+...bb.bb...
+..bBbbbBbb.
+.bbtbbbtbb.
+.bbbbBbbbb.
+.cccccccccc
+.cwwwwwwwwc
+.cwwwwwwwwc
+.cwwwwwwwwc
+.cccccccccc
+...........""",
+	"burnt_food": """
+.....S.....
+......S....
+.....S.....
+...kk.kk...
+..kBkkkBkk.
+.kBkkkkBkkk
+.kkkBkkkBkk
+.kkkkkkkkk.
+..kkBkkkk..
+...........
+...........""",
+	"fryer": """
+...........
+.SSSSSSSSS.
+.S.......S.
+.SSSSSSSSS.
+.sssssssss.
+.swwsssssS.
+.swsssssssS
+.sssssSSSsS
+.sssssSSSsS
+.SSSSSSSSS.
+.k.......k.""",
+	"hotbox": """
+...........
+.SSSSSSSSS.
+.SssssssssS
+.SsyyoyyssS
+.SsoyyyoysS
+.SsoooyoosS
+.SsRoooRosS
+.SsssssssS.
+.SSSSSSSSS.
+.S.......S.
+...........""",
 	"loaves": """
 ...........
 ...........

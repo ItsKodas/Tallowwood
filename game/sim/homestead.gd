@@ -79,6 +79,11 @@ const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
 const EMPTY_BOX := "Nothing in it yet."
+const NOTHING_ROTTEN := "Nothing rotten, burnt or cold on you."
+const NOTHING_ROTTEN_IN := "Nothing rotten in there."
+const NO_BIN := "No bin within 4 tiles."
+# How far, in tiles, from the middle of storage to the middle of a finished bin.
+const BIN_REACH := 4.0
 const KEEP_TOOLS := "Tools stay with you."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
@@ -114,6 +119,8 @@ var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+var fryers: Fryers
+var ageing: Ageing
 var staff: Staff
 var orders: Orders
 var phone: Phone
@@ -154,7 +161,7 @@ static func start(number: int, waits := false) -> Homestead:
 	return Homestead.new({
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
+		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 	}, _blank_day())
 
 
@@ -170,6 +177,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.get_or_add(field, {})
 	# Mends a broken zone, and works out next_zone.
 	Zones.drop_bad(state)
+	# A save from before fryers starts the cook clock at nothing.
+	state.cook_clock = float(state.get("cook_clock", 0.0))
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -232,6 +241,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Watering.fill_in(person)
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	_mend_fridges(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
 	var old_lines := []
 	if state.get("has_tills") != true:
@@ -242,6 +252,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
+	# Days saved before they were counted.
+	today.get_or_add("rotted", 0)
+	today.get_or_add("thrown_out", 0)
+	today.get_or_add("burnt", 0)
+	today.get_or_add("fried", [])
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)
@@ -252,6 +267,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	fryers = Fryers.new(self)
+	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
 	phone = Phone.new(self)
@@ -260,6 +277,40 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	rescue = Rescue.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
+
+
+# Fridges from before dishes counted their nights: a fridge's yesterdays, {dish: how many}, was how many of its plates were
+# made yesterday. That many of each, as far as there are, become a stack from yesterday, and the rest are today's. Older
+# fridges had fewer slots. Done once: after it there's no yesterdays, and the slots are all there.
+static func _mend_fridges(in_state: Dictionary) -> void:
+	var day := int(in_state.get("day", 1))
+	for build in in_state.builds.values():
+		if build.get("what") != "fridge" or not build.get("slots") is Array:
+			continue
+		var slots: Array = build.slots
+		while slots.size() < Things.BUILDS.fridge.slots:
+			slots.append(null)
+		if not build.has("yesterdays"):
+			continue
+		var yesterdays: Variant = build.yesterdays
+		build.erase("yesterdays")
+		for i in slots.size():
+			if slots[i] != null and Ages.by_nights(slots[i].item) and not slots[i].has("day"):
+				slots[i].day = day
+		if not yesterdays is Dictionary:
+			continue
+		for dish in yesterdays:
+			if not Dishes.is_dish(dish) or not (yesterdays[dish] is int or yesterdays[dish] is float):
+				continue
+			var old := Bag.take(slots, dish, mini(int(yesterdays[dish]), Bag.count(slots, dish)))
+			var left := Bag.put(slots, dish, old, {"day": day - 1})
+			# No room for a stack of its own: back onto today's, which goes off tonight with it, so nothing's lost.
+			for i in slots.size():
+				if left > 0 and slots[i] != null and slots[i].item == dish and slots[i].count < Bag.stack_of(dish):
+					var moved := mini(Bag.stack_of(dish) - slots[i].count, left)
+					slots[i].count += moved
+					slots[i].day = day - 1
+					left -= moved
 
 
 # A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
@@ -317,7 +368,7 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 
 
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0, "burnt": 0, "fried": []}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -423,8 +474,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
+		# Every PC's food ages by the clock it's been sent.
 		"clock":
 			to.hour = change.hour
+			to.cook_clock = change.get("cook", to.get("cook_clock", 0.0))
+			Ages.set_clock(to)
 		"money":
 			to.money = change.money
 		"visitors_on":
@@ -571,6 +625,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"morning":
 			to.day = change.report.day + 1
 			to.hour = Day.STARTS
+			Ages.set_clock(to)
 			to.report = change.report
 			# Nothing goes on until someone presses Start day.
 			to.awaits_start = true
@@ -844,6 +899,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bin":
+			return throw_in_bin(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"throw_out":
+			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
 			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
 		"till_open":
@@ -872,6 +931,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.stop(name)
 		"prep_done":
 			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
+		"fry":
+			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":
 			return kitchen.take_plate(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"put_plates":
@@ -1129,7 +1190,7 @@ func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
 
 # Where each of what's spilled would go: {item: a pile of it by my feet with room, or a clear cell there for a pile of its own}.
 # Nearest first, starting with the cell I'm on, but bare ground before flattening long grass or flowers. Anything there's
-# nowhere for is left out.
+# nowhere for is left out. What's spilled is fresh, so food only goes on a pile of today's.
 func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 	var spot: Vector2 = _spots[name]
 	var cells := Plot.cells(Rect2i(Vector2i(spot.floor()), Vector2i.ONE).grow(1))
@@ -1151,7 +1212,7 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 				continue
 			if piles.has(one):
 				var stack: Variant = state.builds[piles[one]].slots[0]
-				if stack != null and stack.item == item and stack.count + goods[item] <= Bag.stack_of(item):
+				if Bag.same_stack(stack, item, {}) and stack.count + goods[item] <= Bag.stack_of(item):
 					out[item] = piles[one]
 					used[one] = true
 					break
@@ -1162,16 +1223,28 @@ func _spill_spots(name: String, goods: Dictionary) -> Dictionary:
 	return out
 
 
+# Puts what it can by my feet, as when what's gathered doesn't fit, and says how much went on which pile. What there's
+# nowhere for is left out.
+func spill(name: String, goods: Dictionary) -> Array:
+	var spots := _spill_spots(name, goods)
+	var going := {}
+	for item in spots:
+		going[item] = goods[item]
+	return _spill(name, going, spots)
+
+
 # Puts it down where _spill_spots said, and says how much went on which pile: [{item, many, cell}].
 func _spill(name: String, goods: Dictionary, spots: Dictionary) -> Array:
 	var out := []
 	for item in goods:
 		var where: Variant = spots[item]
 		var id: int = where if where is int else state.next_id
+		var slots: Array = state.builds[id].slots.duplicate(true) if where is int else Bag.empty(1)
+		Bag.put(slots, item, goods[item])
 		if where is int:
-			set_build(id, {"slots": [{"item": item, "count": state.builds[id].slots[0].count + goods[item]}]})
+			set_build(id, {"slots": slots})
 		else:
-			change({"do": "build", "id": id, "build": {"what": "pile", "cell": where, "turn": 0, "left": 0, "slots": [{"item": item, "count": goods[item]}]}})
+			change({"do": "build", "id": id, "build": {"what": "pile", "cell": where, "turn": 0, "left": 0, "slots": slots}})
 		change({"do": "placed", "by": name, "id": id})
 		out.append({"item": item, "many": goods[item], "cell": state.builds[id].cell})
 	return out
@@ -1538,7 +1611,7 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what):
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or Things.is_ordered(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -1600,6 +1673,8 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	Bag.take_from(bar, slot, 1)
 	set_person(name, {"bar": bar})
 	build.left = 0
+	if Things.BUILDS[build.what].has("slots"):
+		build.slots = Bag.empty(Things.BUILDS[build.what].slots)
 	if build.what == "wireless":
 		build.merge(RadioDial.fields({}))
 	build.by = name
@@ -1746,6 +1821,8 @@ func _take_down(name: String, id: int) -> String:
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
+	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
+		return NOT_EMPTY
 	var used := why_not_touch_seat(state, id)
 	if used != "":
 		return used
@@ -1855,7 +1932,8 @@ static func _is_there(carry: Dictionary, list: String, slot: int, item: String) 
 	return list in LISTS and slot >= 0 and slot < carry[list].size() and carry[list][slot] != null and carry[list][slot].item == item
 
 
-# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing.
+# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing (food of the same day, keeping
+# the older stamp).
 func _carry_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
 	var carry := carried(name)
 	if not _is_there(carry, from_list, from, item) or not to_list in LISTS or to < 0 or to >= carry[to_list].size():
@@ -1866,7 +1944,8 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 	if from_list == to_list and from == to:
 		return ""
 	var other: Variant = b[to]
-	var is_top_up: bool = other != null and other.item == item
+	var like := Bag.stamp_of(a[from])
+	var is_top_up := Bag.same_stack(other, item, like)
 	# Slots past the backpack can only be emptied.
 	if to >= ends[to_list] or from >= ends[from_list] and other != null and not is_top_up:
 		return NONSENSE
@@ -1875,7 +1954,7 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		# Onto a full stack: nothing to do, so it goes back.
 		if moved <= 0:
 			return NONSENSE
-		b[to] = {"item": item, "count": other.count + moved}
+		b[to] = Bag.with_count(other, other.count + moved, like)
 		Bag.take_from(a, from, moved)
 	else:
 		b[to] = a[from]
@@ -1924,13 +2003,14 @@ func _light(name: String) -> String:
 	return ""
 
 
-# From the hotbar to the backpack, or back: onto stacks of the same thing, then empty slots. What doesn't fit stays.
+# From the hotbar to the backpack, or back: onto stacks of the same thing (food of the same day), then empty slots. What doesn't
+# fit stays.
 func _carry_send(name: String, list: String, slot: int, item: String) -> String:
 	var carry := carried(name)
 	if not _is_there(carry, list, slot, item):
 		return NONSENSE
 	var many: int = carry[list][slot].count
-	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many)
+	var moved := many - Carry.put_in(carry, "pack" if list == "bar" else "bar", item, many, Bag.stamp_of(carry[list][slot]))
 	if moved == 0:
 		return NO_ROOM_THERE
 	Bag.take_from(carry[list], slot, moved)
@@ -1997,9 +2077,13 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	if why != "":
 		return why
 	# Food comes out a plate at a time, into your hands.
-	if state.builds[id].what == "fridge":
+	if state.builds[id].what in Kitchen.PLATES_FROM:
 		var slots_now: Array = state.builds[id].slots
-		return kitchen.take_plate(name, id, slots_now[slot].item) if slot >= 0 and slot < slots_now.size() and slots_now[slot] != null else GONE
+		if slot < 0 or slot >= slots_now.size() or slots_now[slot] == null:
+			return GONE
+		# Only dishes come out a plate at a time; anything else (rotten food, say) goes the ordinary way.
+		if Dishes.is_dish(slots_now[slot].item):
+			return kitchen.take_plate(name, id, slots_now[slot].item)
 	var slots: Array = state.builds[id].slots.duplicate(true)
 	# Two people taking from a stockpile at once shouldn't both ask for the same stack.
 	if Things.is_stockpile(state.builds[id].what) and slot >= 0 and slot < slots.size() and slots[slot] == null:
@@ -2164,6 +2248,97 @@ func _empty_box(name: String, id: int) -> String:
 	if coins > 0:
 		change({"do": "money", "money": state.money + coins})
 	return ""
+
+
+# Everything rotten or burnt they carry, and hot plates gone cold in their hands, into a wheelie bin they can reach.
+func throw_in_bin(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0:
+		return GONE
+	if state.builds[id].what != "bin":
+		return NONSENSE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	var carry := Carry.copy(state.people[name])
+	var many := 0
+	for item: String in [Ages.ROTTEN, Ages.BURNT]:
+		many += Carry.take(carry, item, Carry.count(carry, item))
+	var hands := _cold_plates_gone(state.people[name])
+	if many <= 0 and hands.is_empty():
+		return NOTHING_ROTTEN
+	if many > 0:
+		set_carried(name, carry)
+	if not hands.is_empty():
+		many += state.people[name].get("plates", []).size() - hands.plates.size()
+		set_person(name, hands)
+	throw_away(many)
+	return ""
+
+
+# Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
+# A hot dish with no warm plate to go with it is cold.
+static func _cold_plates_gone(person: Dictionary) -> Dictionary:
+	var plates: Array = person.get("plates", [])
+	var hot: Array = person.get("warm", []).filter(func(plate): return Hot.plate_is_hot(plate))
+	var kept := []
+	var warm := []
+	var old: Array = person.get("old_plates", []).duplicate()
+	for dish in plates:
+		if not Dishes.is_hot(dish):
+			kept.append(dish)
+			continue
+		var which := hot.find_custom(func(plate): return plate.get("dish", "") == dish)
+		if which >= 0:
+			kept.append(dish)
+			warm.append(hot.pop_at(which))
+		else:
+			old.erase(dish)
+	if kept.size() == plates.size():
+		return {}
+	return {"plates": kept, "old_plates": old, "warm": warm}
+
+
+# Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks
+# this too, to show the button, and the host checks it again.
+static func why_no_bin(on: Dictionary, build: Dictionary) -> String:
+	var from := Plot.middle_of(build)
+	for other: Dictionary in on.builds.values():
+		if other.what == "bin" and other.left <= 0 and from.distance_to(Plot.middle_of(other)) <= BIN_REACH:
+			return ""
+	return NO_BIN
+
+
+# All the rotten and burnt food in some storage, and a hotbox's dried-out food, to a bin near it.
+func throw_out(name: String, id: int) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0:
+		return GONE
+	if not state.builds[id].has("slots") or Things.is_loose(state.builds[id].what):
+		return NONSENSE
+	var off := why_not_reach(name, state.builds[id])
+	if off != "":
+		return off
+	off = why_no_bin(state, state.builds[id])
+	if off != "":
+		return off
+	var slots: Array = state.builds[id].slots.duplicate(true)
+	var many := 0
+	for item: String in [Ages.ROTTEN, Ages.BURNT]:
+		many += Bag.take(slots, item, Bag.count(slots, item))
+	if Hot.dried_in(state.builds[id]) > 0:
+		for i in slots.size():
+			if slots[i] != null and Dishes.is_hot(slots[i].item) and not Hot.slot_is_hot(slots[i]):
+				many += slots[i].count
+				slots[i] = null
+	if many <= 0:
+		return NOTHING_ROTTEN_IN
+	set_build(id, {"slots": slots})
+	throw_away(many)
+	return ""
+
+
+# Rotten or burnt food gone in a bin, by hand or by staff: counted for the morning.
+func throw_away(many: int) -> void:
+	today.thrown_out += many
 
 
 # Only a seat: storage sells or not by its zone.
@@ -2419,10 +2594,14 @@ func tick(seconds: float) -> void:
 	if people_here().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	# Real seconds, whatever the night is doing: oil doesn't hurry.
+	state.cook_clock = state.get("cook_clock", 0.0) + seconds
+	# The host reads it straight off the state, so it never runs a counter of its own.
+	Ages.cook_now = state.cook_clock
 	_until_clock -= seconds
 	if _until_clock <= 0.0:
 		_until_clock = CLOCK_SECONDS
-		change({"do": "clock", "hour": state.hour})
+		change({"do": "clock", "hour": state.hour, "cook": state.cook_clock})
 	orders.step(seconds)
 	var players := {}
 	for name in people_here():
@@ -2431,6 +2610,7 @@ func tick(seconds: float) -> void:
 	crowd.players_at(players)
 	traffic.step(seconds)
 	kitchen.step(seconds)
+	ageing.step(seconds)
 	staff.step(seconds)
 	phone.step(seconds)
 	rescue.step(seconds)
@@ -2519,7 +2699,9 @@ func end_day() -> void:
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
-	var dropped := staff.put_plates_back()
+	# Food's aged by today's clock, plates staff carry going back as old as they were. Any with nowhere to go go rotten.
+	Ages.set_clock(state)
+	today.rotted += staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
 	staff.clear()
@@ -2527,7 +2709,14 @@ func end_day() -> void:
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()
-	var spoiled := kitchen.spoil() + dropped
+	# Food's aged up to bedtime before the dishes' nights are counted, while it's still today.
+	Ages.set_clock(state)
+	# What's still in a fryer has cooked all night, or gone off where it hangs.
+	var fried := fryers.end_of_day()
+	today.burnt += fried.burnt
+	today.rotted += fried.rotted
+	ageing.run()
+	today.rotted += kitchen.spoil()
 	# Before wages, so a shop nobody emptied still pays them.
 	_sweep_boxes()
 	var wages := staff.pay()
@@ -2549,8 +2738,11 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
+	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
+	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
+	ageing.run()
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed, "spoiled": spoiled})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	today = _blank_day()
 	today.been_here = people_here()
@@ -2566,26 +2758,7 @@ func _look_after_the_absent() -> Array:
 		if person.here:
 			continue
 		var carry := carried(name)
-		var ids := []
-		var copies := {}
-		for id in state.builds:
-			var build: Dictionary = state.builds[id]
-			if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
-				continue
-			ids.append(id)
-			copies[id] = build.slots.duplicate(true)
-		for bar in [carry.bar, carry.pack]:
-			for i in bar.size():
-				if bar[i] == null or stays_on_you(bar[i].item):
-					continue
-				for id in Storing.wanting_first(state, ids, bar[i].item):
-					if takes(state.builds[id].what, bar[i].item):
-						Bag.pour(bar, i, copies[id], bar[i].count)
-						if bar[i] == null:
-							break
-		for id in ids:
-			if copies[id] != state.builds[id].slots:
-				set_build(id, {"slots": copies[id]})
+		_store_anywhere([carry.bar, carry.pack])
 		var were_making := making.store_for(name)
 		var has_changed: bool = carry.bar != person.bar or carry.pack != person.pack
 		if has_changed or were_making:
@@ -2593,6 +2766,78 @@ func _look_after_the_absent() -> Array:
 		if has_changed or person.sore_until > 0.0:
 			set_person(name, {"bar": carry.bar, "pack": carry.pack, "sore_until": 0.0})
 	return out
+
+
+# Pours what's in these rows into finished storage anywhere on the land that takes it and has room, the storage that wants
+# it most first, never a fridge for anything but a dish (an overnight lettuce must not fill a kitchen's fridge and stop prep).
+# What stays on you stays. The rows are changed in place.
+func _store_anywhere(rows: Array) -> void:
+	var ids := []
+	var copies := {}
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if not build.has("slots") or build.left > 0 or Things.is_loose(build.what):
+			continue
+		ids.append(id)
+		copies[id] = build.slots.duplicate(true)
+	for bar in rows:
+		for i in bar.size():
+			if bar[i] == null or stays_on_you(bar[i].item):
+				continue
+			var is_dish := Ages.by_nights(bar[i].item)
+			for id in Storing.wanting_first(state, ids, bar[i].item):
+				if state.builds[id].what == "fridge" and not is_dish:
+					continue
+				if takes(state.builds[id].what, bar[i].item):
+					Bag.pour(bar, i, copies[id], bar[i].count)
+					if bar[i] == null:
+						break
+	for id in ids:
+		if copies[id] != state.builds[id].slots:
+			set_build(id, {"slots": copies[id]})
+
+
+# Rotten food with nowhere else to go, such as plates nobody could put back at bedtime: into storage anywhere on the land
+# with room, as what those away leave behind is, then on piles on the ground nearest near, when there's a near. Gives how
+# many there was nowhere for. With back_store_only, as for what staff had in their hands, never into a shop's storage: only
+# back-store storage that takes it (not a fridge), nearest near first.
+func put_down_rotten(many: int, near: Variant, back_store_only := false) -> int:
+	var left := many
+	if back_store_only:
+		left = _store_rotten_out_back(many, near)
+	else:
+		var row := [{"item": Ages.ROTTEN, "count": many}]
+		_store_anywhere([row])
+		left = 0 if row[0] == null else row[0].count
+	if left > 0 and near is Vector2:
+		for spot in Trips.spill_plan(state, Vector2i(near.floor()), Ages.ROTTEN, left, {}):
+			Trips.lay(self, spot, Ages.ROTTEN, {})
+			left -= spot.many
+	return left
+
+
+# Rotten food into finished back-store storage that takes it, with room, not a fridge and not being carried, nearest near
+# first (a tie to the lower id; by id alone with no near). Gives how many didn't fit.
+func _store_rotten_out_back(many: int, near: Variant) -> int:
+	var item := Ages.ROTTEN
+	var far := {}
+	for id: int in Zones.storage_in(state, 0):
+		var build: Dictionary = state.builds[id]
+		if build.what == "fridge" or Things.is_loose(build.what) or build.get("left", 0) > 0 or not build.has("slots") \
+				or not Storing.wants(build, item) or carried_by(state, id) != "" or Bag.room_for(build.slots, item) <= 0:
+			continue
+		far[id] = near.distance_to(Plot.middle_of(build)) if near is Vector2 else 0.0
+	var ids := far.keys()
+	ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
+	for id: int in ids:
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		var put: int = many - Bag.put(slots, item, many)
+		if put > 0:
+			set_build(id, {"slots": slots})
+			many -= put
+		if many <= 0:
+			break
+	return many
 
 
 func _grow_overnight() -> void:
@@ -2636,9 +2881,15 @@ static func _what_comes_up(cell: Vector2i, roll: float) -> String:
 	return "grass" if small < 0.55 else "weeds" if small < 0.8 else "flowers"
 
 
-# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying is put back in the copy,
-# and they carry on with it here.
+# Everything a save needs. Vehicles and whoever's shopping just drive on. What staff are carrying, plates too, is put back
+# in the copy, and they carry on with it here.
 func saved() -> Dictionary:
 	var copy := state.duplicate(true)
-	Trips.put_back_in(copy, state, staff.trips.carried())
-	return {"state": copy, "today": today.duplicate(true)}
+	var loads := staff.put_plates_in(copy)
+	var rotted := loads.size()
+	loads.append_array(staff.trips.carried())
+	Trips.put_back_in(copy, state, loads)
+	var kept := today.duplicate(true)
+	if rotted > 0:
+		kept.rotted = kept.get("rotted", 0) + rotted
+	return {"state": copy, "today": kept}

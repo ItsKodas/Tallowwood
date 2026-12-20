@@ -18,6 +18,10 @@ const PICKED := "%d picked"
 const NAMED := "%s (%s)"
 const CANT_TAKE := "%d can't take %s"
 const STRAYS := "Doesn't belong: %s"
+const GOES_OFF_ONE := "1 goes off before tomorrow."
+const GOES_OFF := "%d go off before tomorrow."
+const ROTTEN_BIN := "%d rotten. Throw it in a bin."
+const ROTTEN_NO_BIN := "%d rotten. Build a bin to throw it out."
 const TAKES := "Takes:"
 const HOW := "Click storage on the map, or drag a box round some."
 const EMPTY := "Empty"
@@ -71,6 +75,8 @@ var _parts := Chunky.stack([], 8)
 # "Empty", and what doesn't belong, kept so they change in place.
 var _empty: PixelLabel = null
 var _strays: PixelLabel = null
+var _goes_off: PixelLabel = null
+var _rotten: PixelLabel = null
 # {tag: its chip}, {item: its button beside the chips}, {item: its button in the + Item grid}.
 var _chips := {}
 var _wanted := {}
@@ -259,7 +265,10 @@ func _zones() -> Array:
 
 func _contents() -> Array:
 	var builds: Dictionary = Session.state.builds
-	return picked_ids.map(func(id): return builds[id].get("slots")).duplicate(true)
+	var held := picked_ids.map(func(id): return builds[id].get("slots")).duplicate(true)
+	# The warnings change with the hour and with a bin going up, not only with what's in the storage.
+	held.append([not Stocking.bins(Session.state).is_empty(), int(Ages.now)])
+	return held
 
 
 # On, off or half: how many of the picked that could take the tag do. Anything is on for those with no setup.
@@ -392,6 +401,10 @@ func _show_contents() -> void:
 	_parts.add_child(stacks)
 	_strays = PhonePanel.words(" ", WORDS, StorageMap.STRAY, INNER)
 	_parts.add_child(_strays)
+	_goes_off = PhonePanel.words(" ", WORDS, StorageMap.STRAY, INNER)
+	_parts.add_child(_goes_off)
+	_rotten = PhonePanel.words(" ", WORDS, StorageMap.STRAY, INNER)
+	_parts.add_child(_rotten)
 	if _only != "" and not _holding(_settable(), _only).is_empty():
 		only_button = ChunkyButton.new([{"words": ONLY_THIS, "size": WORDS}, {"icon": _only}], _only_this)
 		only_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -404,18 +417,34 @@ func _fill() -> void:
 		return
 	var state := Session.state
 	var counts := {}
+	var held := {}
 	var strays := []
+	var soon := 0
+	var rotten := 0
 	for id in picked_ids:
 		var build: Dictionary = state.builds[id]
-		for slot in build.get("slots", []):
+		var slots: Array = build.get("slots", [])
+		soon += Ages.goes_off_soon(slots, Ages.place_of(build.what))
+		rotten += Ages.rotten_in(slots)
+		for slot in slots:
 			if slot != null:
 				counts[slot.item] = counts.get(slot.item, 0) + slot.count
+				if not held.has(slot.item):
+					held[slot.item] = []
+				held[slot.item].append(slot)
 		for item in Storing.strays(build):
 			if not item in strays:
 				strays.append(item)
 	_empty.visible = counts.is_empty()
 	stacks.visible = not counts.is_empty()
-	stacks.slots = counts.keys().map(func(item): return {"item": item, "count": counts[item]})
+	stacks.slots = counts.keys().map(func(item):
+		var sum := {"item": item, "count": counts[item]}
+		sum.merge(Bag.oldest(held[item]))
+		return sum)
+	_goes_off.visible = soon > 0
+	_goes_off.text = GOES_OFF_ONE if soon == 1 else (GOES_OFF % soon if soon > 1 else " ")
+	_rotten.visible = rotten > 0
+	_rotten.text = (ROTTEN_BIN if not Stocking.bins(state).is_empty() else ROTTEN_NO_BIN) % rotten if rotten > 0 else " "
 	_strays.visible = not strays.is_empty()
 	_strays.text = strays_words(strays) if not strays.is_empty() else " "
 	if only_button != null:

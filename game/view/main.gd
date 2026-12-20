@@ -340,6 +340,9 @@ func _process(delta: float) -> void:
 		arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	_keep_storage_map()
+	# On a client the cook clock goes on by its own frames between the host's changes, unless the game is paused or waits at dawn.
+	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
+		Ages.creep(delta)
 	if not Session.is_paused() or arrival != null and not around.has_menu():
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.
@@ -978,7 +981,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
 	if Things.is_pile(build.what):
 		Session.ask("fetch", {"id": id, "slot": 0, "many": many})
-	elif build.what == "fridge" and not Session.state.people[Session.me].get("plates", []).is_empty() and many == Things.STACK:
+	elif many == Things.STACK and not plates_going_in(Session.state.people[Session.me], build).is_empty():
 		Session.ask("put_plates", {"id": id})
 	elif build.has("slots"):
 		var storage := StoragePanel.new(id)
@@ -992,6 +995,11 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		sit_on(id, true)
 	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
+	elif build.what == "bin":
+		Session.ask("bin", {"id": id})
+	elif build.what == "fryer":
+		# Shift as the button went down fills the basket.
+		_use_fryer(id, Clicks.at_press() >= 100, false)
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
@@ -1245,7 +1253,7 @@ func _send_across(list: String, slot: int) -> void:
 	if stack == null or drag.state == "dragging":
 		return
 	drag.settle()
-	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item)
+	var lands := Carry.landing(Session.state.people[Session.me], "pack" if list == "bar" else "bar", stack.item, Bag.stamp_of(stack))
 	if lands != -1:
 		drag.send(list, from, slot, to, lands)
 	_drop_asks += 1
@@ -1473,9 +1481,13 @@ func _what_now() -> Array:
 		var build: Dictionary = state.builds[hands.usable()]
 		if build.what == "pallet":
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything"}]
-		if build.what == "fridge":
-			var plates: Array = state.people[Session.me].get("plates", [])
-			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not plates.is_empty() else [])
+		# A fridge with a dish in it is for plates; with only other food, it reads like a crate. A hotbox the same, while it has a
+		# hot one to take: with only dried food, it reads like storage. Plates go back only where they're kept.
+		var going := plates_going_in(state.people[Session.me], build)
+		var to_take: bool = build.get("slots", []).any(func(slot): return slot != null and Dishes.is_dish(slot.item)) if build.what == "fridge" \
+				else Dishes.HOT.any(func(dish): return Hot.hot_count(build.get("slots", []), dish) > 0) if build.what == "hotbox" else false
+		if build.what in Kitchen.PLATES_FROM and (not going.is_empty() or to_take):
+			return [{"words": "Click to take a plate"}] + ([Keys.part("use_facing"), {"words": "Put the plates back"}] if not going.is_empty() else [])
 		if Things.is_pile(build.what):
 			return [Keys.part("use_facing"), {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.has("slots"):
@@ -1498,6 +1510,11 @@ func _what_now() -> Array:
 		if build.what in ["donation_box", Tills.BOX]:
 			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
+		if build.what == "bin":
+			return [{"words": "Click to throw out rotten, burnt or cold food you carry"}]
+		if build.what == "fryer":
+			var held := _held_item()
+			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
 		if build.what == "wireless":
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
@@ -1548,8 +1565,7 @@ func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 	if ticket.has("item"):
 		return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
-	var has_it: bool = ticket.dish in state.people[Session.me].get("plates", [])
-	return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[ticket.dish].one}] if has_it else [{"words": "Wants a %s. It's in the fridge" % Things.ITEMS[ticket.dish].one}]
+	return wants_words(state, Session.me, ticket.dish)
 
 
 # What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
@@ -1914,8 +1930,10 @@ func _hear_key(event: InputEvent) -> void:
 		elif panel != null:
 			close_panel()
 		elif hands.usable() != 0:
-			if Session.state.builds[hands.usable()].what == "fridge":
+			if Session.state.builds[hands.usable()].what in Kitchen.PLATES_FROM:
 				open_build(hands.usable(), Things.STACK)
+			elif Session.state.builds[hands.usable()].what == "fryer":
+				_use_fryer(hands.usable(), false, true)
 			elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
 				Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 			elif _can_hold_f_at(Session.state.builds[hands.usable()]):
@@ -1995,6 +2013,77 @@ func _hotbar_slot(event: InputEvent) -> int:
 func open_wheel_if_free() -> void:
 	if panel == null and _has_mouse() and not folks.is_asleep():
 		open_wheel()
+
+
+# What a counter with a ticket for this dish says to me: serve it if I have one to serve, else where it's kept. A hot dish is
+# only served hot.
+static func wants_words(state: Dictionary, me: String, dish: String) -> Array:
+	var person: Dictionary = state.people[me]
+	var has_it: bool = dish in person.get("plates", [])
+	if has_it and Dishes.is_hot(dish) and Kitchen.soonest_cold(person.get("warm", []), dish) == -1:
+		return [{"words": Kitchen.COLD_PLATE}]
+	if has_it:
+		return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[dish].one}]
+	var kept: Array = Dishes.plates_in(dish)
+	return [{"words": "Wants a %s. It's in the %s" % [Things.ITEMS[dish].one, kept[0] if not kept.is_empty() else "fridge"]}]
+
+
+# One click at a fryer, or F with lower: the one step Frying.next gives for what I'm holding and carrying, or with lower and
+# food in a raised basket, lowering it. Waiting, or with nothing to do, it only says why. The host is told the step I saw and
+# how many actions the fryer had had, so a friend's click in between isn't done twice.
+func _use_fryer(id: int, all: bool, lower: bool) -> void:
+	var build: Variant = Session.state.builds.get(id)
+	if not build is Dictionary or build.what != "fryer":
+		return
+	var basket: Dictionary = build.get("basket", {})
+	var does := Frying.next(build, _held_item(), Fryers.carries(Session.state.people[Session.me]), Ages.cook_now)
+	if lower and not Frying.is_down(basket) and basket.get("count", 0) > 0 and build.get("hanging", {}).get("count", 0) <= 0:
+		does = "lower"
+	if does in ["wait", "nothing"]:
+		around.news.say(Frying.waiting_words(build, Ages.cook_now), 4.0)
+		return
+	Session.ask("fry", {"id": id, "does": does, "all": all, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
+
+
+# What's in the hand's slot of my hotbar, or "".
+func _held_item() -> String:
+	var bar: Array = Session.state.people[Session.me].bar
+	var slot: Variant = bar[hands.slot] if hands.slot >= 0 and hands.slot < bar.size() else null
+	return slot.item if slot != null else ""
+
+
+# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in.
+static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float) -> Array:
+	var basket: Dictionary = fryer.get("basket", {})
+	match next:
+		"put_in":
+			var food := Frying.food_to_put(held, Fryers.carries(person), basket)
+			var out := [{"words": "Click to put in %s. Shift fills the basket" % Things.some(food, 1)}]
+			if basket.get("count", 0) > 0:
+				out += [Keys.part("use_facing"), {"words": "Lower the basket"}]
+			return out
+		"lower", "shake", "lift":
+			return [{"words": "Click to %s the basket" % next}]
+		"take":
+			var hanging: Dictionary = fryer.hanging
+			if Ages.is_waste(hanging.item):
+				return [{"words": "Click to take the %s" % ("burnt food" if hanging.item == Ages.BURNT else "rotten food")}]
+			var room: int = Dishes.PLATES - person.get("plates", []).size()
+			if room <= 0:
+				return [{"words": Dishes.HANDS_FULL}]
+			var some := Things.some(hanging.item, mini(room, hanging.count))
+			# Gone cold, a batch never went in a hotbox, so none will take it back: it's for the bin.
+			if float(hanging.get("cold_at", 0.0)) <= now:
+				return [{"words": "Click to take %s. %s" % [some.replace(" hot ", " "), Hot.CANT_SERVE]}]
+			return [{"words": "Click to take %s" % some}]
+	return [{"words": Frying.waiting_words(fryer, now)}]
+
+
+# The plates in my hands this fridge or hotbox keeps: what F, or a click, would put back. [] anywhere else.
+static func plates_going_in(person: Dictionary, build: Dictionary) -> Array:
+	if not build.get("what", "") in Kitchen.PLATES_FROM:
+		return []
+	return person.get("plates", []).filter(func(dish): return Storing.wants(build, dish))
 
 
 # Storage and pallets, but not piles, which F picks up.

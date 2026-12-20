@@ -28,6 +28,7 @@ const BUILD_ONLY := [BuildMode.ROOF]
 const SWITCH := "Switch to Build"
 const ON_A_TABLE := "Switch to Build to put this on a table"
 const TO_HANG := "Switch to Build to hang these"
+const ORDER_IT := "Order it from Hillcrest"
 # Icons only need a little room round them, so all the categories fit across.
 const ICON_PAD := Vector2(5.0, 6.0)
 const BUILD_EDGE := PlainLook.HIGHLIGHT
@@ -555,8 +556,10 @@ class Tile:
 		_is_short = most == 0
 		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
 		var is_hung := Strings.is_kind(what)
-		disabled = not is_build and (what in Tops.RIDERS or is_hung)
-		tooltip_text = (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
+		# What's ordered from Hillcrest is never built or planned from here, in either mode.
+		var is_ordered: bool = Things.BUILDS.has(what) and Things.is_ordered(what)
+		disabled = is_ordered or not is_build and (what in Tops.RIDERS or is_hung)
+		tooltip_text = ORDER_IT if is_ordered else (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
 	# Over a chip it names that kind; anywhere else it's the card's own.

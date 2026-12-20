@@ -329,7 +329,7 @@ func test_building_uses_storage_close_by(t):
 
 
 func test_taking_down_gives_it_all_back(t):
-	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one) and not Strings.is_kind(one)):
+	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one) and not Strings.is_kind(one) and not Things.is_ordered(one)):
 		start()
 		clear_land()
 		# Bays only go on the roadside strip, running along the road.

@@ -138,7 +138,7 @@ static func _was_shop(state: Dictionary, build: Dictionary) -> bool:
 
 
 static func is_kitchen(build: Dictionary) -> bool:
-	return build.what == "fridge" or build.what == "prep_table"
+	return build.what in ["fridge", "prep_table", "fryer", "hotbox"]
 
 
 # Lowest first. 0 is for those in no zone.
