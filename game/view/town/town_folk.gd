@@ -26,7 +26,8 @@ const LOOKS := {
 }
 const KEEPERS := {LORNA: "lornas", BERT: "berts"}
 const SOLD := "Sold"
-# A ware's no bigger than this on its display, across, from front to back and high: a bowser's shrunk to sit on a table.
+# A ware's no bigger than this on a shelf or a table, across, from front to back and high: a bowser's shrunk to sit on one.
+# On a floor spot it stands full size.
 const WARE_MOST := Vector3(1.84, 1.1, 0.9)
 # A price tag's this far over the top of what it's for.
 const TAG_UP := 0.18
@@ -159,7 +160,7 @@ func show_wares(in_state: Dictionary, hour: float) -> void:
 				lit.visible = Town.is_open(hour)
 
 
-# A display's ware, drawn on top of it and turned as it is, shrunk if it's too big for it, and where its tag goes.
+# A display's ware, drawn on top of it and turned as it is, and where its tag goes. Off the floor, it's shrunk if it's too big.
 func _ware(build: Dictionary, item: String) -> Dictionary:
 	var top: float = TownThingsLook.TOPS[build.what]
 	var middle := Rect2(Town.area_of(build)).get_center()
@@ -167,7 +168,9 @@ func _ware(build: Dictionary, item: String) -> Dictionary:
 		return {"item": item, "node": null, "tag_at": Vector3(middle.x, top + TAG_UP, middle.y)}
 	var node := TownThingsLook.make(item)
 	var size := TownThingsLook.mesh(item).get_aabb()
-	var fit := minf(1.0, minf(WARE_MOST.x / size.size.x, minf(WARE_MOST.y / size.end.y, WARE_MOST.z / size.size.z)))
+	var fit := 1.0
+	if build.what != "town_floor":
+		fit = minf(1.0, minf(WARE_MOST.x / size.size.x, minf(WARE_MOST.y / size.end.y, WARE_MOST.z / size.size.z)))
 	node.scale = Vector3.ONE * fit
 	node.position = Vector3(middle.x, top, middle.y)
 	node.rotation.y = -Plot.angle_of(build)

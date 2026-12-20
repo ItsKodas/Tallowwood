@@ -256,6 +256,22 @@ func test_wares_on_show_with_tags(t):
 	close_main()
 
 
+# A big find stands full size on one of Bert's floor spots. One on a shelf, as a step-1 save may have it, is shrunk to fit.
+func test_big_finds_stand_full_size_on_the_floor(t):
+	await open_main()
+	var floor := berts(3, "find_bowser")
+	var shelf := berts(0, "find_bowser")
+	t.eq(Town.layout().builds[floor].what, "town_floor", "")
+	await to_town(front_of(floor))
+	await frames()
+	t.eq(main._town_folk._wares[floor].node.scale, Vector3.ONE, "full size on the floor")
+	t.ok(main._town_folk._wares[shelf].node.scale.x < 1.0, "shrunk on a shelf")
+	# Its tag is over its full height.
+	var high := TownThingsLook.mesh("find_bowser").get_aabb().end.y
+	t.near(main._town_folk._wares[floor].tag_at.y, TownThingsLook.TOPS.town_floor + high + TownFolk.TAG_UP, "")
+	close_main()
+
+
 func test_look_closer_and_buy(t):
 	await open_main()
 	var star := lornas("neon_star")

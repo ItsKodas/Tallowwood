@@ -3,12 +3,13 @@ extends RefCounted
 # How the town things look: Lorna's neon and boards, Bert's finds, and Ray's, Col's and Dot's own things, as builds at the
 # stop and as icons, and the neon and lamps lit only when they count as lit. Also the phone stock on the shops' displays.
 
-# Bert's finds from step 1. Task 4 draws the eight that came after, and these go over TownStock.ALL then.
-const STEP_ONE_FINDS := 12
+# Bert's eight finds that came after step 1's twelve.
+const NEW_FINDS := ["find_phone_box", "find_truck_grille", "find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag",
+	"find_thermos", "find_school_bell"]
 
 
 func town_items() -> Array:
-	return TownStock.LORNAS + TownStock.RAYS + TownStock.COLS + TownStock.DOTS + TownStock.FINDS.slice(0, STEP_ONE_FINDS) + TownStock.ORDINARY
+	return TownStock.ALL
 
 
 func test_every_town_item_has_a_look_and_icon(t):
@@ -188,6 +189,26 @@ func test_the_valve_radio_shows_its_dial(t):
 	t.ok(not one.dial.visible, "out while the case is thin")
 	Blocks.thin = was
 	drawing.free()
+
+
+# Bert's new finds stand inside their feet, so what they're drawn as is what bumps into things, whichever way they're set down.
+func test_the_new_finds_stand_on_their_feet(t):
+	for what in NEW_FINDS:
+		t.ok(what in TownStock.FINDS, what)
+		var box := TownThingsLook.mesh(what).get_aabb()
+		var foot: Vector2 = Things.BUILDS[what].foot
+		var room := Rect2(-foot / 2.0, foot).grow(0.001)
+		t.ok(room.encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)), "%s inside its foot %s: %s" % [what, foot, box])
+		t.ok(box.position.y >= -0.001, "%s on the ground: %s" % [what, box])
+	# As big as they are.
+	for what in [["find_phone_box", 2.0], ["find_thermos", 0.32], ["find_school_bell", 0.28]]:
+		var high := TownThingsLook.mesh(what[0]).get_aabb().end.y
+		t.ok(absf(high - what[1]) < 0.05, "%s: %.2f high" % [what[0], high])
+	t.ok(absf(TownThingsLook.mesh("find_truck_grille").get_aabb().size.x - 1.7) < 0.12, "the grille's 1.7 wide")
+	t.ok(absf(TownThingsLook.mesh("find_oil_rack").get_aabb().size.x - 0.45) < 0.03, "the oil rack's 0.45 wide")
+	# Words nowhere on them.
+	for what in NEW_FINDS:
+		t.eq(TownThingsLook.word_dot(what), Vector2.ZERO, what)
 
 
 # Builds of town things, drawn as Builds draws them, with the world they're in.

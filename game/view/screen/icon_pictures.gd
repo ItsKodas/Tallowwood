@@ -1208,6 +1208,104 @@ ww.wwwwwU..
 ..rrSSSrr..
 ..rrrrrrr..
 ..SSSSSSS..""",
+	# Bert's finds that came after.
+	"find_phone_box": """
+....rrr....
+..rrrrrrr..
+..rsrsrsr..
+..rsrsrsr..
+..rsrkrsr..
+..rrrrrrr..
+..wwwwwww..
+..wcccccw..
+..wcccccw..
+..wwwwwww..
+.SSSSSSSSS.""",
+	"find_truck_grille": """
+...........
+...........
+SSSSSSSSSSS
+SwwsSsSswwS
+SwwsSsSswwS
+SSSsSsSsSSS
+SSSsSsSsSSS
+SSSSSSSSSSS
+.kkkkkk.kk.
+.bb..k..bb.
+...........""",
+	"find_wagon_wheel": """
+...BBBBB...
+.BB..b..BB.
+.Bb..b..bB.
+B..b.b.b..B
+B...bbb...B
+BbbbbBbbbbB
+B...bbb...B
+B..b.b.b..B
+.Bb..b..bB.
+.BB..b..BB.
+...BBBBB...""",
+	# Its iron frame and wheels in steel, as dark ones vanish into the dark edge.
+	"find_delivery_bike": """
+...........
+YYYY.......
+YYYYS..BBB.
+YYYYS...S..
+....SSSSS..
+....SrrrS..
+.SSSS..SSS.
+S...SSS...S
+S.s.SSS.s.S
+S...S.S...S
+.SSS...SSS.""",
+	"find_oil_rack": """
+S...SSS...S
+S.s..s..s.S
+SyyygggrrrS
+SyyygggrrrS
+SSSSSSSSSSS
+S.s..s..s.S
+SgggrrryyyS
+SgggrrryyyS
+SSSSSSSSSSS
+S.........S
+S.........S""",
+	"find_water_bag": """
+...BBB.....
+..B...B..B.
+..B...B.bb.
+.tttttttbb.
+.ttttttttt.
+.ttttttttt.
+.ttttttttt.
+.ttbbbbbtt.
+..tbbbbbt..
+...ttttt...
+...........""",
+	"find_thermos": """
+...........
+....sss....
+...sssss...
+...SSSSS...
+...GgGGG...
+...rrrrr...
+...GgGGG...
+...GgGGG...
+...rrrrr...
+...GgGGG...
+...SSSSS...""",
+	"find_school_bell": """
+....bbb....
+....bbb....
+.....b.....
+.....b.....
+....YYY....
+...YyYYY...
+...YyYYY...
+...YyYYY...
+..YyYYYYY..
+.YYYYYYYYY.
+...........""",
 	# Ray's, Col's and Dot's own.
 	"valve_radio": """
 ...BBBBB...

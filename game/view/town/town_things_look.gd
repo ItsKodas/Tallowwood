@@ -176,6 +176,19 @@ const LEAF := Color("4f8a3e")
 const TRUNK := Color("9a958c")
 const PETAL := Color("fff3d6")
 const PETAL_MIDDLE := Color("ffd45c")
+# Bert's finds that came after: the phone box's red, the bike's wicker, the oil tins, the water bag wet and dry, the
+# thermos's green and the school bell's brass.
+const PHONE_RED := Color("b8352c")
+const WICKER := Color("c9a46a")
+const SADDLE := Color("7a4a2c")
+const OIL_TINS := [Color("e8c84a"), Color("4f8a3e"), BOWSER_RED]
+const WATER_BAG := Color("c8b48a")
+const WET := Color("a8946a")
+const CORK := Color("b5875a")
+const THERMOS := Color("2f6b45")
+const BELL_BRASS := Color("c99a3a")
+# The wagon wheel leans back this far against its stake.
+const WHEEL_LEAN := 10.0
 # Col's packs on a display, upright: [size, canvas].
 const PACKS := {"day_pack": [Vector3(0.34, 0.42, 0.2), Color("4f7fa0")], "hiking_pack": [Vector3(0.4, 0.62, 0.26), Color("b8452f")]}
 const PACK_STRAP := Color("3a3533")
@@ -295,6 +308,22 @@ static func _parts(what: String) -> Array:
 				_servo_clock(body)
 			"find_cooler":
 				_cooler(body)
+			"find_phone_box":
+				_phone_box(body)
+			"find_truck_grille":
+				_truck_grille(body)
+			"find_wagon_wheel":
+				_wagon_wheel(body)
+			"find_delivery_bike":
+				_delivery_bike(body)
+			"find_oil_rack":
+				_oil_rack(body)
+			"find_water_bag":
+				_water_bag(body)
+			"find_thermos":
+				_thermos(body)
+			"find_school_bell":
+				_school_bell(body)
 			"old_milk_crate":
 				_milk_crate(body)
 			"old_enamel_jug":
@@ -689,6 +718,263 @@ static func _cooler(blocks: Blocks) -> void:
 		for z in [-0.16, 0.16]:
 			blocks.box(Vector3(x, 0.03, z), Vector3(0.04, 0.06, 0.04), Paint.STEEL)
 	blocks.box(Vector3(0.12, 0.1, -0.163), Vector3(0.06, 0.04, 0.004), COOLER.darkened(0.3))
+
+
+# An old phone box on its step: cream below and red above, under a domed roof. Small panes of glass in a red frame on three
+# sides, and through the front ones the dark phone on its shelf.
+static func _phone_box(blocks: Blocks) -> void:
+	var half := 0.36
+	var step := 0.06
+	var waist := 0.95
+	var top := 1.72
+	blocks.box(Vector3(0.0, step / 2.0, 0.0), Vector3(0.8, step, 0.8), CONCRETE)
+	blocks.box(Vector3(0.0, (step + waist) / 2.0, 0.0), Vector3(half * 2.0, waist - step, half * 2.0), Paint.CHINA)
+	blocks.box(Vector3(0.0, (waist + top) / 2.0, 0.0), Vector3(half * 2.0, top - waist, half * 2.0), PHONE_RED)
+	# The corner posts stand a little proud, cream and then red.
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			var corner := Vector3(x * (half - 0.02), 0.0, z * (half - 0.02))
+			blocks.box(corner + Vector3.UP * (step + waist) / 2.0, Vector3(0.06, waist - step, 0.06), Paint.CHINA.darkened(0.06))
+			blocks.box(corner + Vector3.UP * (waist + top) / 2.0, Vector3(0.06, top - waist, 0.06), PHONE_RED.darkened(0.08))
+	# A plain panel low on the door, a blank cream band under the roof, the cornice and the dome.
+	blocks.box(Vector3(0.0, 0.5, -half - 0.004), Vector3(0.48, 0.62, 0.012), Paint.CHINA.darkened(0.08))
+	blocks.box(Vector3(0.0, top - 0.05, 0.0), Vector3(half * 2.0 + 0.016, 0.06, half * 2.0 + 0.016), Paint.CHINA)
+	blocks.box(Vector3(0.0, top + 0.035, 0.0), Vector3(0.78, 0.07, 0.78), PHONE_RED.darkened(0.12))
+	blocks.loft([[0.0, 0.37, 0.37], [0.06, 0.35, 0.35], [0.12, 0.28, 0.28], [0.17, 0.16, 0.16], [0.19, 0.05, 0.05]], PHONE_RED,
+		Vector3(0.0, top + 0.07, 0.0))
+	# Three by three panes on the front and both sides; the back's solid.
+	for angle in [0.0, PI / 2.0, -PI / 2.0]:
+		var side := Basis(Vector3.UP, angle)
+		for col in 3:
+			for row in 3:
+				var pane := Vector3((col - 1) * 0.2, 1.1 + row * 0.2, -half - 0.001)
+				blocks.box(side * pane, Vector3(0.15, 0.16, 0.012), GoodsLook.GLASS, side)
+	# The phone on its shelf, dark behind the middle row of the front.
+	var glass := -half - 0.009
+	for col in 3:
+		blocks.box(Vector3((col - 1) * 0.2, 1.235, glass), Vector3(0.15, 0.03, 0.004), Paint.TIMBER)
+	blocks.box(Vector3(0.0, 1.3, glass - 0.001), Vector3(0.1, 0.1, 0.004), Color("2a2438"))
+	blocks.box(Vector3(0.0, 1.365, glass - 0.002), Vector3(0.13, 0.03, 0.004), Color("2a2438"))
+
+
+# The front of an old cattle truck, stood on two timber feet: a steel frame of eleven upright slats over the dark radiator,
+# a round headlamp in each wing, and a dented bull-bar across the bottom.
+static func _truck_grille(blocks: Blocks) -> void:
+	var wide := 1.7
+	var low := 0.1
+	var high := 0.9
+	var middle := low + high / 2.0
+	for x in [-0.55, 0.55]:
+		blocks.box(Vector3(x, low / 2.0, 0.0), Vector3(0.16, low, 0.28), Paint.TIMBER)
+	blocks.box(Vector3(0.0, middle, 0.03), Vector3(1.0, high - 0.1, 0.04), Color("2a2438"))
+	blocks.box(Vector3(0.0, low + high - 0.04, 0.0), Vector3(wide, 0.08, 0.1), Paint.STEEL)
+	blocks.box(Vector3(0.0, low + 0.04, 0.0), Vector3(wide, 0.08, 0.1), Paint.STEEL)
+	var face := Basis(Vector3.RIGHT, -PI / 2.0)
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * 0.675, middle, 0.01), Vector3(0.35, high - 0.08, 0.08), Paint.STEEL.darkened(0.2))
+		blocks.box(Vector3(side * 0.52, middle, 0.0), Vector3(0.05, high, 0.1), Paint.STEEL)
+		blocks.box(Vector3(side * (wide / 2.0 - 0.025), middle, 0.0), Vector3(0.05, high, 0.1), Paint.STEEL)
+		var lamp := Vector3(side * 0.68, low + high * 0.6, -0.03)
+		blocks.tube(lamp, 0.05, 0.13, 0.12, Paint.STEEL, 12, face)
+		blocks.tube(lamp + Vector3(0.0, 0.0, -0.05), 0.012, 0.1, 0.1, Paint.CHINA, 12, face)
+	# Thin from front to back, so from above the dark between them still shows.
+	for i in 11:
+		blocks.box(Vector3(-0.45 + i * 0.09, middle, -0.005), Vector3(0.04, high - 0.12, 0.03), Paint.STEEL.lightened(0.1))
+	# The bull-bar, pushed in where it met something.
+	var bar := [Vector3(-0.84, 0.25, -0.09), Vector3(-0.4, 0.23, -0.115), Vector3(0.14, 0.23, -0.115), Vector3(0.3, 0.19, -0.085),
+		Vector3(0.46, 0.23, -0.115), Vector3(0.84, 0.25, -0.09)]
+	for i in bar.size() - 1:
+		_rod(blocks, bar[i], bar[i + 1], 0.05, Paint.IRON, 0.05)
+	for x in [-0.45, 0.45]:
+		_rod(blocks, Vector3(x, 0.23, -0.1), Vector3(x, 0.16, -0.04), 0.04, Paint.IRON.darkened(0.2))
+
+
+# A wagon wheel off a dray, leaning back against a short stake: sixteen pieces of iron tyre round a timber rim, and twelve
+# spokes from the hub. It's as wide as its foot.
+static func _wagon_wheel(blocks: Blocks) -> void:
+	var outer := 0.44
+	var tyre := 0.05
+	var middle := Vector3(0.0, outer, 0.0)
+	var from := blocks.size()
+	var rim := outer - tyre - 0.035
+	for i in 16:
+		var angle := i * TAU / 16.0 - PI / 2.0
+		var out := Vector3(cos(angle), sin(angle), 0.0)
+		var along := Basis(Vector3.BACK, angle + PI / 2.0)
+		var on_tyre := outer - tyre / 2.0
+		blocks.box(middle + out * on_tyre, Vector3(2.0 * on_tyre * sin(PI / 16.0) * 1.06, tyre, 0.07), Paint.IRON, along)
+		blocks.box(middle + out * rim, Vector3(2.0 * rim * sin(PI / 16.0) * 1.1, 0.07, 0.06), Paint.TIMBER, along)
+	for i in 12:
+		var angle := i * TAU / 12.0 + PI / 12.0
+		var out := Vector3(cos(angle), sin(angle), 0.0)
+		_rod(blocks, middle + out * 0.06, middle + out * (rim - 0.03), 0.035, Paint.TIMBER)
+	var axle := Basis(Vector3.RIGHT, PI / 2.0)
+	blocks.tube(middle + Vector3(0.0, 0.0, -0.1), 0.2, 0.065, 0.065, Paint.TIMBER_SHADE, 10, axle)
+	for z in [-0.105, 0.075]:
+		blocks.tube(middle + Vector3(0.0, 0.0, z), 0.03, 0.075, 0.075, Paint.IRON, 10, axle)
+	# Leaned back from where it touches the ground, a little up so its back edge doesn't sink, and set back so the lot's in
+	# the middle of its foot.
+	var foot := Vector3(0.0, 0.008, -0.075)
+	var lean := Basis(Vector3.RIGHT, deg_to_rad(WHEEL_LEAN))
+	blocks.turn_from(from, lean, foot)
+	# The stake behind it, clear of the hub, where its rim rests.
+	var stake := 0.56
+	var back := foot.z + stake * tan(deg_to_rad(WHEEL_LEAN)) + 0.035 + 0.025
+	blocks.box(Vector3(0.3, stake / 2.0, back), Vector3(0.05, stake, 0.05), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.3, stake + 0.01, back), Vector3(0.06, 0.02, 0.06), Paint.TIMBER_SHADE.darkened(0.2))
+
+
+# The butcher's boy's bike, side on along x, front to -x, on its stand: an iron frame on two wheels, a big wicker basket over
+# the front one, a leather saddle, a carrier over the back, and a plain red plate under the crossbar.
+static func _delivery_bike(blocks: Blocks) -> void:
+	var wheel := 0.3
+	var front := Vector3(-0.52, wheel, 0.0)
+	var back := Vector3(0.52, wheel, 0.0)
+	for hub in [front, back]:
+		_bike_wheel(blocks, hub, wheel)
+	var frame := Paint.IRON
+	var crank := Vector3(0.02, 0.3, 0.0)
+	var seat := Vector3(0.16, 0.8, 0.0)
+	var head_top := Vector3(-0.36, 0.82, 0.0)
+	var head_low := Vector3(-0.4, 0.62, 0.0)
+	_rod(blocks, crank, seat, 0.035, frame, 0.035)
+	_rod(blocks, seat, head_top, 0.035, frame, 0.035)
+	_rod(blocks, crank, head_low, 0.035, frame, 0.035)
+	_rod(blocks, head_low, head_top, 0.045, frame, 0.045)
+	for z in [-0.05, 0.05]:
+		_rod(blocks, crank, back + Vector3(0.0, 0.0, z), 0.025, frame)
+		_rod(blocks, seat, back + Vector3(0.0, 0.0, z), 0.025, frame)
+		_rod(blocks, head_low, front + Vector3(0.0, 0.0, z), 0.03, frame)
+	# The bars, with dark grips.
+	var stem := head_top + Vector3(0.03, 0.12, 0.0)
+	_rod(blocks, head_top, stem, 0.03, Paint.STEEL)
+	_rod(blocks, stem + Vector3(0.0, 0.0, -0.2), stem + Vector3(0.0, 0.0, 0.2), 0.028, Paint.STEEL, 0.028)
+	for z in [-0.19, 0.19]:
+		blocks.box(stem + Vector3(0.0, 0.0, z), Vector3(0.04, 0.04, 0.08), HOSE)
+	# The saddle on its post.
+	_rod(blocks, seat, seat + Vector3(0.02, 0.09, 0.0), 0.028, Paint.STEEL)
+	blocks.lump(seat + Vector3(0.04, 0.11, 0.0), Vector3(0.24, 0.06, 0.15), SADDLE, 8)
+	# The carrier over the back wheel, on stays down to its axle.
+	for z in [-0.07, 0.07]:
+		_rod(blocks, Vector3(0.28, 0.66, z), Vector3(0.78, 0.66, z), 0.02, Paint.STEEL, 0.02)
+		_rod(blocks, Vector3(0.74, 0.66, z), back + Vector3(0.0, 0.0, z), 0.018, Paint.STEEL)
+	for x in [0.4, 0.52, 0.64, 0.76]:
+		_rod(blocks, Vector3(x, 0.66, -0.07), Vector3(x, 0.66, 0.07), 0.02, Paint.STEEL)
+	_rod(blocks, Vector3(0.28, 0.66, 0.0), seat + Vector3(0.0, -0.04, 0.0), 0.018, Paint.STEEL)
+	# The plate, hung under the crossbar.
+	blocks.box(Vector3(-0.12, 0.665, 0.0), Vector3(0.34, 0.15, 0.016), BOWSER_RED)
+	# The chainring, the cranks and their pedals.
+	var axle := Basis(Vector3.RIGHT, PI / 2.0)
+	blocks.tube(crank + Vector3(0.0, 0.0, 0.03), 0.02, 0.09, 0.09, Paint.STEEL, 12, axle)
+	for side in [-1.0, 1.0]:
+		var pedal := crank + Vector3(side * 0.1, -side * 0.08, side * -0.09)
+		_rod(blocks, crank + Vector3(0.0, 0.0, side * -0.05), pedal, 0.022, Paint.IRON.darkened(0.2))
+		blocks.box(pedal + Vector3(0.0, 0.0, side * -0.03), Vector3(0.08, 0.025, 0.06), HOSE)
+	# On its stand.
+	for z in [-0.12, 0.12]:
+		_rod(blocks, crank + Vector3(0.04, -0.02, 0.0), Vector3(0.1, 0.015, z), 0.022, Paint.IRON.darkened(0.2))
+	_basket(blocks, Vector3(-0.6, 0.64, 0.0), Vector3(0.4, 0.26, 0.36))
+	for z in [-0.08, 0.08]:
+		_rod(blocks, Vector3(-0.6, 0.64, z), front + Vector3(0.0, 0.0, z * 0.6), 0.018, Paint.STEEL)
+	_rod(blocks, Vector3(-0.42, 0.78, 0.0), head_top + Vector3(0.0, -0.04, 0.0), 0.022, Paint.STEEL)
+
+
+# A wheel standing up along x: a ring of dark tyre round its hub, and six spokes.
+static func _bike_wheel(blocks: Blocks, hub: Vector3, wheel: float) -> void:
+	var tyre := 0.045
+	var pieces := 14
+	for i in pieces:
+		# One piece flat at the bottom, so it stands on the ground and not in it.
+		var angle := i * TAU / pieces - PI / 2.0
+		var on_tyre := wheel - tyre / 2.0
+		blocks.box(hub + Vector3(cos(angle), sin(angle), 0.0) * on_tyre, Vector3(2.0 * on_tyre * sin(PI / pieces) * 1.08, tyre, 0.045), HOSE,
+			Basis(Vector3.BACK, angle + PI / 2.0))
+	for i in 6:
+		var out := Vector3(cos(i * TAU / 6.0 + 0.3), sin(i * TAU / 6.0 + 0.3), 0.0)
+		_rod(blocks, hub, hub + out * (wheel - tyre), 0.016, Paint.STEEL)
+	blocks.tube(hub + Vector3(0.0, 0.0, -0.04), 0.08, 0.03, 0.03, Paint.STEEL, 8, Basis(Vector3.RIGHT, PI / 2.0))
+
+
+# A wicker basket, open at the top, its bottom in the middle at bottom: woven walls with darker bands round them and a rim.
+static func _basket(blocks: Blocks, bottom: Vector3, size: Vector3) -> void:
+	var wall := 0.025
+	blocks.box(bottom + Vector3(0.0, wall / 2.0, 0.0), Vector3(size.x, wall, size.z), WICKER.darkened(0.15))
+	for side in [-1.0, 1.0]:
+		blocks.box(bottom + Vector3(side * (size.x - wall) / 2.0, size.y / 2.0, 0.0), Vector3(wall, size.y, size.z), WICKER)
+		blocks.box(bottom + Vector3(0.0, size.y / 2.0, side * (size.z - wall) / 2.0), Vector3(size.x - wall * 2.0, size.y, wall), WICKER)
+	for y in [size.y * 0.33, size.y * 0.66]:
+		blocks.box(bottom + Vector3(0.0, y, 0.0), Vector3(size.x + 0.008, 0.025, size.z + 0.008), WICKER.darkened(0.18))
+	blocks.box(bottom + Vector3(0.0, size.y - 0.015, 0.0), Vector3(size.x + 0.014, 0.03, size.z + 0.014), WICKER.darkened(0.1))
+
+
+# A wire rack of steel rods, two shelves high, holding six oil tins, three to a shelf, in yellow, green and red.
+static func _oil_rack(blocks: Blocks) -> void:
+	var half := Vector2(0.215, 0.11)
+	var top := 0.55
+	var wire := 0.014
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			_rod(blocks, Vector3(x * half.x, 0.0, z * half.y), Vector3(x * half.x, top, z * half.y), 0.018, Paint.STEEL)
+	for shelf in [0.03, 0.29]:
+		for z in [-half.y, 0.0, half.y]:
+			_rod(blocks, Vector3(-half.x, shelf, z), Vector3(half.x, shelf, z), wire, Paint.STEEL)
+		for x in [-half.x, -0.07, 0.07, half.x]:
+			_rod(blocks, Vector3(x, shelf, -half.y), Vector3(x, shelf, half.y), wire, Paint.STEEL)
+		# A rail along the front, so the tins don't walk off.
+		_rod(blocks, Vector3(-half.x, shelf + 0.07, -half.y), Vector3(half.x, shelf + 0.07, -half.y), wire, Paint.STEEL)
+	for z in [-half.y, half.y]:
+		_rod(blocks, Vector3(-half.x, top, z), Vector3(half.x, top, z), wire, Paint.STEEL)
+	# Its handle.
+	var handle := [Vector3(-0.1, top, 0.0), Vector3(-0.07, top + 0.05, 0.0), Vector3(0.07, top + 0.05, 0.0), Vector3(0.1, top, 0.0)]
+	for i in handle.size() - 1:
+		_rod(blocks, handle[i], handle[i + 1], 0.016, Paint.STEEL, 0.016)
+	for x in [-half.x, half.x]:
+		_rod(blocks, Vector3(x, top, -half.y), Vector3(x, top, half.y), wire, Paint.STEEL)
+	_rod(blocks, Vector3(-half.x, top, 0.0), Vector3(half.x, top, 0.0), wire, Paint.STEEL)
+	for i in 6:
+		var row := 0 if i < 3 else 1
+		var shelf: float = [0.03, 0.29][row]
+		var color: Color = OIL_TINS[(i + row) % 3]
+		var at := Vector3((i % 3 - 1) * 0.14, shelf + wire / 2.0, 0.0)
+		blocks.tube(at, 0.17, 0.058, 0.058, color, 10)
+		blocks.tube(at + Vector3.UP * 0.06, 0.05, 0.06, 0.06, color.lightened(0.25), 10)
+		blocks.tube(at + Vector3.UP * 0.17, 0.008, 0.052, 0.052, color.darkened(0.2), 10)
+		blocks.tube(at + Vector3(0.025, 0.17, 0.0), 0.022, 0.014, 0.014, Paint.STEEL, 6)
+
+
+# A canvas water bag: a flattened lump, darker and wet low down, a timber spout with its cork at the top corner, and a rope
+# loop to hang it by.
+static func _water_bag(blocks: Blocks) -> void:
+	blocks.lump(Vector3(0.0, 0.16, 0.0), Vector3(0.26, 0.32, 0.1), WATER_BAG, 8)
+	blocks.lump(Vector3(0.0, 0.085, 0.0), Vector3(0.225, 0.15, 0.106), WET, 8)
+	var tilt := Basis(Vector3.BACK, -0.4)
+	var spout := Vector3(0.075, 0.25, 0.0)
+	blocks.tube(spout, 0.07, 0.022, 0.02, Paint.TIMBER, 8, tilt)
+	blocks.tube(spout + tilt * Vector3.UP * 0.07, 0.025, 0.017, 0.015, CORK, 8, tilt)
+	var loop := [Vector3(-0.09, 0.28, 0.0), Vector3(-0.07, 0.38, 0.0), Vector3(-0.02, 0.42, 0.0), Vector3(0.03, 0.39, 0.0), Vector3(0.04, 0.3, 0.0)]
+	for i in loop.size() - 1:
+		_rod(blocks, loop[i], loop[i + 1], 0.018, ROPE.darkened(0.3), 0.018)
+
+
+# A green thermos with two red bands and a steel cup for its lid.
+static func _thermos(blocks: Blocks) -> void:
+	blocks.tube(Vector3.ZERO, 0.015, 0.05, 0.053, Paint.STEEL.darkened(0.15), 10)
+	blocks.tube(Vector3(0.0, 0.015, 0.0), 0.21, 0.055, 0.055, THERMOS, 10)
+	blocks.tube(Vector3(0.0, 0.225, 0.0), 0.025, 0.055, 0.044, THERMOS, 10)
+	for y in [0.05, 0.18]:
+		blocks.tube(Vector3(0.0, y, 0.0), 0.025, 0.058, 0.058, BOWSER_RED, 10)
+	blocks.tube(Vector3(0.0, 0.25, 0.0), 0.064, 0.05, 0.057, Paint.STEEL, 10)
+	blocks.tube(Vector3(0.0, 0.314, 0.0), 0.006, 0.053, 0.053, Paint.STEEL.darkened(0.12), 10)
+
+
+# A brass hand bell standing on its flared lip, with a turned timber handle.
+static func _school_bell(blocks: Blocks) -> void:
+	blocks.loft([[0.0, 0.11, 0.11], [0.015, 0.108, 0.108], [0.04, 0.088, 0.088], [0.09, 0.07, 0.07], [0.14, 0.062, 0.062], [0.175, 0.05, 0.05],
+		[0.19, 0.028, 0.028]], BELL_BRASS)
+	blocks.tube(Vector3(0.0, 0.19, 0.0), 0.015, 0.024, 0.022, BELL_BRASS.darkened(0.2), 8)
+	blocks.tube(Vector3(0.0, 0.205, 0.0), 0.04, 0.015, 0.021, Paint.TIMBER, 8)
+	blocks.tube(Vector3(0.0, 0.243, 0.0), 0.01, 0.025, 0.025, Paint.TIMBER_SHADE, 8)
+	blocks.lump(Vector3(0.0, 0.262, 0.0), Vector3(0.05, 0.036, 0.05), Paint.TIMBER, 7)
 
 
 # A blue milk crate: a frame of bars round an open middle.
