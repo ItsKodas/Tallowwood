@@ -93,13 +93,17 @@ func _show_caps() -> void:
 		_pages.parts = [{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")]
 
 
-# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on.
+# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
+# the one going cold soonest is shown, steaming while it's hot, and its words say how hot it is.
 func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
 	var plates: Array = person.get("plates", [])
-	var shown: Array = [{"item": plates[0], "count": plates.size()} if not plates.is_empty() else off]
+	var warm := soonest_plate(person)
+	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0], "count": plates.size()} if not plates.is_empty() else off]
 	if off_hand.slots != shown:
 		off_hand.slots = shown
+	if off_hand.warm != warm:
+		off_hand.warm = warm
 	# Warm while the flashlight's on. The bright edge is for the picked box, as on the hotbar.
 	off_hand.modulate = Color(1.0, 1.0, 1.0, 0.5) if shown[0] == null else LIGHT_ON if off != null and person.get("light_on", false) else Color.WHITE
 	# The key that picks the box.
@@ -108,6 +112,22 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 		off_hand.keys = keys
 		off_hand.queue_redraw()
 	off_hand.chosen = 0 if is_off_hand else -1
+
+
+# Of the hot plates in someone's hands, the one to show: of the hot ones, the one going cold soonest, which a serve would take
+# (see Kitchen.soonest_cold). A cold one only when none is hot. {} for none. Only one with its dish in hand.
+static func soonest_plate(person: Dictionary) -> Dictionary:
+	var plates: Array = person.get("plates", [])
+	var out := {}
+	var is_hot := false
+	for plate: Dictionary in person.get("warm", []):
+		if not plate.get("dish", "") in plates:
+			continue
+		var hot := Hot.plate_is_hot(plate)
+		if out.is_empty() or hot and not is_hot or hot == is_hot and Kitchen.cold_in(plate) < Kitchen.cold_in(out):
+			out = plate
+			is_hot = hot
+	return out
 
 
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.

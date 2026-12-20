@@ -23,8 +23,8 @@ const WOOD_GRAIN := Color("c98f5e")
 const PENCIL := Color("5c3524")
 const STICKER := Color("ffd45c")
 # What each dish is built in, and what it looks like finished and packed.
-const BASE := {"garden_salad": "bowl", "salad_sandwich": "plate", "pumpkin_wrap": "wrap_plain", "fruit_cup": "cup"}
-const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper", "pumpkin_wrap": "wrap_bag", "fruit_cup": "cup_lid"}
+const BASE := {"garden_salad": "bowl", "salad_sandwich": "plate", "pumpkin_wrap": "wrap_plain", "fruit_cup": "cup", "cut_chips": "tray"}
+const PACKED := {"garden_salad": "bowl_lid", "salad_sandwich": "sandwich_paper", "pumpkin_wrap": "wrap_bag", "fruit_cup": "cup_lid", "cut_chips": "tray_chips"}
 const LAYER_PICTURES := {"loaves": "slice_bread", "lettuces": "layer_lettuce", "tomatoes": "layer_tomato"}
 # How see-through what the bowl still takes is drawn over it.
 const STILL_TAKES := 0.3

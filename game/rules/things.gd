@@ -86,18 +86,28 @@ const ITEMS := {
 	"old_milk_crate": {"name": "Milk crate", "stack": 1, "tags": ["Town"]},
 	"old_enamel_jug": {"name": "Enamel jug", "stack": 1, "tags": ["Town"]},
 	"old_kero_tin": {"name": "Kero tin", "stack": 1, "tags": ["Town"]},
+	"potatoes": {"name": "Potatoes", "one": "potato", "on_sign": "Potatoes", "price": 3, "tags": ["Produce", "Food"]},
+	"seed_potatoes": {"name": "Seed potatoes", "one": "seed potato", "tags": ["Farming"]},
+	"cut_chips": {"name": "Cut chips", "one": "portion of cut chips", "many": "portions of cut chips", "tags": ["Food"]},
+	"wings": {"name": "Raw chicken wings", "one": "serve of raw wings", "many": "serves of raw wings", "tags": ["Food"]},
+	"hot_chips": {"name": "Hot chips", "one": "bag of hot chips", "many": "bags of hot chips", "price": 6, "tags": ["Meal"]},
+	"chicken_wings": {"name": "Chicken wings", "one": "box of chicken wings", "many": "boxes of chicken wings", "price": 8, "tags": ["Meal"]},
+	"burnt_food": {"name": "Burnt food", "tags": ["Waste"]},
+	"fryer": {"name": "Deep fryer", "stack": 1, "tags": ["Gear"]},
+	"hotbox": {"name": "Hotbox", "stack": 1, "tags": ["Gear"]},
+	"rotten_food": {"name": "Rotten food", "tags": ["Waste"]},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
-const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples"]
+const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
 # What can go on the sign.
 const GOODS := GATHERED + PRODUCE
-const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops"]
+const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes"]
 # Everything from town, as in TownStock: Lorna's, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
 	"find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp", "find_rail_lamp",
 	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps"] + PACKS + FROM_TOWN
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -108,6 +118,7 @@ const CROPS := {
 	"strawberries": {"seed": "strawberry_runners", "days": 4, "gives": 2, "again": 2, "times": 4},
 	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
 	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
+	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4},
 }
 
 # What can be made, from what, and how long each lot takes. The rest need a workbench. None of them is worth more on the sign
@@ -195,8 +206,15 @@ const BUILDS := {
 		"about": "Goes beside the highway, so drivers stop."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 4, "only": Dishes.ALL,
-		"about": "Keeps what's made till tomorrow night. Anywhere else it goes off overnight."},
+	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings"],
+		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
+	# Ordered from Hillcrest and set down from your hands, never built: the build tray shows them greyed.
+	"fryer": {"name": "Deep fryer", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer", "is_ordered": true,
+		"about": "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift."},
+	"hotbox": {"name": "Hotbox", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox", "is_ordered": true,
+		"about": "Keeps hot chips and wings hot for about 10 hours. A fryer beside it tips its batch straight in."},
+	"bin": {"name": "Wheelie bin", "in": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
+		"about": "Rotten food goes in here, and it's gone."},
 	"counter": {"name": "Counter", "in": "Kitchen", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
@@ -403,7 +421,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "honesty_box", "lantern", "car_space"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox"]
 
 
 static func has_front(what: String) -> bool:
@@ -448,6 +466,11 @@ static func sides_of(build: Dictionary, is_back := false) -> Dictionary:
 # What the build menu offers. Retired builds still work where they're built.
 static func builds_in(category: String) -> Array:
 	return BUILDS.keys().filter(func(what): return BUILDS[what].in == category and not is_retired(what))
+
+
+# Bought from Hillcrest and set down from your hands: the tray shows it, but it can't be built or planned.
+static func is_ordered(what: String) -> bool:
+	return BUILDS[what].get("is_ordered", false)
 
 
 static func is_retired(what: String) -> bool:

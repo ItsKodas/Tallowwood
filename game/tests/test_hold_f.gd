@@ -181,7 +181,9 @@ func test_a_fridge_says_what_f_does(t):
 	land.state.builds[id].slots[0] = null
 	await tree.process_frame
 	t.eq(main.hands.usable(), id, "facing it")
-	t.eq(main._what_now().slice(0, 1), [{"words": "Click to take a plate"}], "no holding at a fridge")
+	t.ok({"words": "Open"} in main._what_now() and not {"words": "Click to take a plate"} in main._what_now(), "an empty fridge reads like a crate: %s" % [main._what_now()])
+	land.state.builds[id].slots[0] = {"item": "garden_salad", "count": 1}
+	t.eq(main._what_now().slice(0, 1), [{"words": "Click to take a plate"}], "with a dish in, it's for plates")
 	await _end(tree, main, started[2])
 
 

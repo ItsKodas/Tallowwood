@@ -53,11 +53,22 @@ const SPLASH_SECONDS := 0.5
 const SPLASH_EACH := 0.08
 const SPLASH_LOUD := 0.9
 const SPLASH_HIGH := 1.5
+# The fryer's oil, by its cue (see Frying.cue): how loud and how high. Busy while it's raw; thick and low when chips want a
+# shake; quiet and slow once it's cooked; and spitting as it smokes.
+const FRY_CUES := {"busy": Vector2(1.0, 1.0), "thick": Vector2(0.45, 0.8), "calm": Vector2(0.35, 1.15), "smoking": Vector2(0.55, 0.9)}
+# How many fryers' oil can be heard at once, nearest first. Smoke alarms are never cut.
+const MOST_FRYERS := 3
+# A fryer's news, and what it sounds like.
+const FRYER_NEWS := {"put_in": "put_leafy", "lower": "plunge", "shake": "basket", "lift": "lifted"}
+# The smoke alarm is full anywhere in its zone, and fades to nothing this many tiles past the zone's edge. One outside every
+# zone fades over as far from the fryer.
+const ALARM_FADES := 4.0
 
 var _sounds: Sounds
 var _folks: Folks
 var _highway: Highway
 var _houses: Houses
+var _builds: Builds
 var _luck := RandomNumberGenerator.new()
 var _steps := {}
 var _until_stroke := {}
@@ -70,6 +81,8 @@ var _tooted := {}
 var _now := 0.0
 # The water being heard now: {at, until}, or {}.
 var _splash := {}
+# The cook clock as the fryers were last heard at. See FryerLook.steady().
+var _cooked := 0.0
 
 
 func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, builds: Builds) -> void:
@@ -77,6 +90,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 	_folks = folks
 	_highway = highway
 	_houses = houses
+	_builds = builds
 	_luck.randomize()
 	houses.door_moved.connect(func(at, is_opening): _sounds.play_at("door_open" if is_opening else "door_close", at))
 	builds.goods_moved.connect(func(at, item): _sounds.play_at(put(item), at, 0.55))
@@ -87,6 +101,7 @@ func _init(sounds: Sounds, folks: Folks, highway: Highway, houses: Houses, build
 func clear() -> void:
 	for list in [_steps, _until_stroke, _strokes, _doing, _asleep, _tooted, _splash]:
 		list.clear()
+	_cooked = 0.0
 
 
 # Whether a sale's heard: only when something was paid.
@@ -227,6 +242,13 @@ func hear(news: Dictionary) -> void:
 			_sounds.play_at("toot", news.at, 1.2, 0.72 if news.get("kind", "car") in BIG else 1.0)
 		"made_dish":
 			_sounds.play_at("stacked", news.get("at", Vector2.ZERO))
+		"fryer":
+			if FRYER_NEWS.has(news.did):
+				_sounds.play_at(FRYER_NEWS[news.did], news.at, 0.7 if news.did == "put_in" else 1.0)
+		# A lifted batch tipping into a hotbox.
+		"fried":
+			if news.get("to_hotbox", 0) > 0:
+				_sounds.play_at("put_leafy", news.at, 1.0, 0.85)
 		"emptied":
 			if news.money > 0:
 				_sounds.play("ca_ching")
@@ -285,6 +307,49 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 			grill = at
 	if grill != null:
 		_sounds.keep("sizzle", "sizzle", _sounds.loudness(grill) * 0.7, 1.0, grill)
+	_hear_fryers()
+
+
+# The nearest MOST_FRYERS fryers' oil by its cue, and one smoke alarm for each zone with food about to burn in it. An alarm
+# is kept by its zone, so it goes on when the fryer it's heard from changes; outside every zone, by its fryer.
+func _hear_fryers() -> void:
+	var state := Session.state
+	_cooked = FryerLook.steady(Ages.cook_now, _cooked)
+	var frying := []
+	for id in _builds.fryers:
+		var build: Variant = state.builds.get(id)
+		if not build is Dictionary or build.left > 0:
+			continue
+		var cue := Frying.cue(build.get("basket", {}), _cooked)
+		if cue != "":
+			frying.append({"id": id, "cue": cue, "at": Plot.middle_of(build)})
+	frying.sort_custom(func(a, b): return a.at.distance_squared_to(_sounds.ears) < b.at.distance_squared_to(_sounds.ears))
+	for one in frying.slice(0, MOST_FRYERS):
+		var how: Vector2 = FRY_CUES[one.cue]
+		_sounds.keep("fry %d" % one.id, "fry", _sounds.loudness(one.at) * how.x, how.y, one.at)
+	for alarm in Frying.alarms(state, _builds.fryers, _cooked):
+		var key := "alarm zone %d" % alarm.zone if alarm.zone != 0 else "alarm %d" % alarm.id
+		_sounds.keep(key, "smoke_alarm", alarm_loudness(state, alarm, _sounds.ears), 1.0, alarm.at)
+
+
+# How loud a smoke alarm is from here: full in its zone, and nothing ALARM_FADES past its edge. Outside every zone, by how
+# far from the fryer.
+static func alarm_loudness(state: Dictionary, alarm: Dictionary, ears: Vector2) -> float:
+	var far: float = ears.distance_to(alarm.at)
+	if alarm.zone != 0:
+		far = _from_zone(state, alarm.zone, ears)
+	return clampf(1.0 - far / ALARM_FADES, 0.0, 1.0)
+
+
+# How far from the nearest edge of a zone's tiles, 0 inside it.
+static func _from_zone(state: Dictionary, zone: int, at: Vector2) -> float:
+	if Zones.zone_at(state, Vector2i(at.floor())) == zone:
+		return 0.0
+	var least := INF
+	for cell: Vector2i in state.get("zones", {}).get(zone, {}).get("cells", {}):
+		var off := Vector2(maxf(maxf(cell.x - at.x, at.x - cell.x - 1.0), 0.0), maxf(maxf(cell.y - at.y, at.y - cell.y - 1.0), 0.0))
+		least = minf(least, off.length())
+	return least
 
 
 var _until_water := 3.0

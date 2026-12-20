@@ -32,8 +32,9 @@ func count(item: String) -> int:
 	return _stores.values().reduce(func(sum, slots): return sum + Bag.count(slots, item), Carry.count(_bar, item))
 
 
-# The back store's goes before any shop's, so paying for things leaves what's for sale.
-func take(goods: Dictionary) -> bool:
+# The back store's goes before any shop's, so paying for things leaves what's for sale. took gets {item: [records]}, a record
+# for each stack taken from (see Bag.take), so what's taken can be given back as old as it was.
+func take(goods: Dictionary, took := {}) -> bool:
 	if not goods.keys().all(func(item): return count(item) >= goods[item]):
 		return false
 	var order: Array = _stores.keys()
@@ -41,16 +42,18 @@ func take(goods: Dictionary) -> bool:
 		var state := _land.state
 		order = order.filter(func(id): return Zones.zone_of(state, id) == 0) + order.filter(func(id): return Zones.zone_of(state, id) != 0)
 	for item in goods:
-		var owed: int = goods[item] - Carry.take(_bar, item, goods[item])
+		var records: Array = took.get_or_add(item, [])
+		var owed: int = goods[item] - Carry.take(_bar, item, goods[item], records)
 		for id in order:
-			owed -= Bag.take(_stores[id], item, owed)
+			owed -= Bag.take(_stores[id], item, owed, records)
 	return true
 
 
-func give(goods: Dictionary, storage_first := false) -> bool:
+# likes is {item: stamp}: each item goes in as old as that (see Bag.put). An item with none is fresh today.
+func give(goods: Dictionary, storage_first := false, likes := {}) -> bool:
 	var bar := Carry.copy(_bar)
 	var stores := _stores.duplicate(true)
-	if give_what_fits(goods, storage_first).is_empty():
+	if give_what_fits(goods, storage_first, likes).is_empty():
 		return true
 	_bar = bar
 	_stores = stores
@@ -58,15 +61,16 @@ func give(goods: Dictionary, storage_first := false) -> bool:
 
 
 # And says what didn't: {item: many}.
-func give_what_fits(goods: Dictionary, storage_first := false) -> Dictionary:
+func give_what_fits(goods: Dictionary, storage_first := false, likes := {}) -> Dictionary:
 	var over := {}
 	for item in goods:
-		var left: int = goods[item] if storage_first else Carry.put(_bar, item, goods[item])
+		var like: Dictionary = likes.get(item, {})
+		var left: int = goods[item] if storage_first else Carry.put(_bar, item, goods[item], like)
 		for id in Storing.wanting_first(_land.state, _stores.keys(), item):
 			if left > 0 and not Things.is_loose(_land.state.builds[id].what) and Homestead.takes(_land.state.builds[id].what, item):
-				left = Bag.put(_stores[id], item, left)
+				left = Bag.put(_stores[id], item, left, like)
 		if left > 0 and storage_first:
-			left = Carry.put(_bar, item, left)
+			left = Carry.put(_bar, item, left, like)
 		if left > 0:
 			over[item] = left
 	return over

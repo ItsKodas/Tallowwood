@@ -26,6 +26,7 @@ const NEEDS := {
 	"salad_sandwich": ["loaves", "lettuces", "tomatoes", "loaves"],
 	"pumpkin_wrap": ["pumpkins", "tomatoes"],
 	"fruit_cup": ["strawberries", "pineapples"],
+	"cut_chips": ["potatoes"],
 }
 # The foods sit side by side across this much of the board, and anywhere up and down their slot is on them.
 const FOOD_FROM := 0.02

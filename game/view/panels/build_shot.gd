@@ -25,6 +25,9 @@ func _init(what: String) -> void:
 	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
 	shape.material_override = Blocks.person()
 	var box := shape.mesh.get_aabb()
+	# A build with no look of its own yet is a cell's worth of nothing, so the camera still has something to frame.
+	if box.size == Vector3.ZERO:
+		box = AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
 	if Things.BUILDS.has(what) and Things.is_stockpile(what):
 		# They only differ by what's on them.
 		var heap := MeshInstance3D.new()

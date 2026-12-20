@@ -92,6 +92,10 @@ var _joined := {}
 var _paths := {}
 # Which drawn builds stand on each cell, for finding what's under the pointer: {cell: {id: true}}.
 var _cells := {}
+# Every fryer's id, so nothing goes through every build each frame to find them.
+var fryers: Array = []
+# The cook clock as the fryers were last drawn at. See FryerLook.steady().
+var _cooked := 0.0
 
 
 func show_all(builds: Dictionary) -> void:
@@ -101,6 +105,8 @@ func show_all(builds: Dictionary) -> void:
 	_cells.clear()
 	_joined.clear()
 	_paths.clear()
+	fryers.clear()
+	_cooked = 0.0
 	_builds = builds
 	for id in builds:
 		if builds[id].what in BuildLook.JOINED:
@@ -113,6 +119,11 @@ func show_all(builds: Dictionary) -> void:
 
 # One has been put up, moved, changed or taken away.
 func change(id: int) -> void:
+	if _builds.has(id) and _builds[id].what == "fryer":
+		if not id in fryers:
+			fryers.append(id)
+	else:
+		fryers.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
 	if not _builds.has(id) or has_moved:
@@ -368,6 +379,12 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
+		if _drawn[id].has("steam"):
+			_drawn[id].steam.emitting = steams(_drawn[id].build)
+	_cooked = FryerLook.steady(Ages.cook_now, _cooked)
+	for id in fryers:
+		if _drawn.has(id):
+			_show_fryer(_drawn[id], _cooked)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -396,6 +413,22 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	if _halo != null:
 		var share := lerpf(HALO_DUSK, 1.0, dark)
 		_halo.albedo_color = Color(HALO.r * share, HALO.g * share, HALO.b * share, HALO.a)
+
+
+# The basket and food as they are on the cook clock, and smoke or steam off the oil.
+static func _show_fryer(one: Dictionary, now: float) -> void:
+	var build: Dictionary = one.build
+	var is_done: bool = build.left <= 0
+	one.basket.visible = is_done
+	one.basket.mesh = FryerLook.basket(build, now) if is_done else null
+	one.fry_smoke.emitting = FryerLook.smokes(build, now)
+	one.fry_steam.emitting = FryerLook.steams(build, now)
+	one.fry_steam.position = FryerLook.steam_at(build)
+
+
+# A finished hotbox steams while any food in it is still hot, by the clock every PC reads.
+static func steams(build: Dictionary) -> bool:
+	return build.left <= 0 and build.get("slots", []).any(func(slot): return slot != null and Dishes.is_hot(slot.item) and Hot.slot_is_hot(slot))
 
 
 # Of the barbecues someone's grilling at, the ones that are here and finished.
@@ -507,6 +540,18 @@ func _make(build: Dictionary) -> Dictionary:
 		out.smoke = Sparks.smoke(0.2)
 		out.smoke.position = Vector3.UP * 0.72
 		node.add_child(out.smoke)
+	if build.what == "fryer":
+		out.basket = MeshInstance3D.new()
+		node.add_child(out.basket)
+		out.fry_smoke = Sparks.smoke(0.2)
+		out.fry_smoke.position = Vector3(FryerLook.OVER.x, FryerLook.OIL_AT + 0.04, FryerLook.OVER.z)
+		node.add_child(out.fry_smoke)
+		out.fry_steam = Sparks.steam(0.25)
+		node.add_child(out.fry_steam)
+	if build.what == "hotbox":
+		out.steam = Sparks.steam(0.25)
+		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
+		node.add_child(out.steam)
 	if Things.BUILDS[build.what].get("is_bed", false):
 		out.covers = MeshInstance3D.new()
 		out.covers.mesh = BuildLook.covers(build.what)
@@ -515,6 +560,8 @@ func _make(build: Dictionary) -> Dictionary:
 		out.tucked = 0.0
 		node.add_child(out.covers)
 	add_child(node)
+	if build.what == "fryer" and node.is_inside_tree():
+		_show_fryer(out, FryerLook.steady(Ages.cook_now, _cooked))
 	return out
 
 

@@ -17,7 +17,10 @@ func test_someone_joins_midway_and_sees_the_same(t):
 	t.eq([jo.me, jo.is_host()], ["Jo", false], "in")
 	run(1.5)
 	for session in [sam, jo]:
+		t.ok(absf(session.state.cook_clock - sam.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "the cook clock is within a change of the host's")
+	for session in [sam, jo]:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same land, the same crate and the same people")
 	t.eq(jo.people_here(), ["Sam", "Jo"], "")
 	t.ok(_seen[jo].traffic > 3, "and the same traffic")
@@ -161,6 +164,19 @@ func test_a_friend_keeps_some_back_and_it_is_saved(t):
 	save.state.erase("keeps")
 	t.eq(sam.host({"name": "Sam"}, save, _port), OK, "an older save opens")
 	t.eq(sam.state.keeps, {}, "with nothing kept")
+
+
+# Food ages by the day of the land that's opened, from the start.
+func test_an_opened_save_sets_the_food_clock(t):
+	var sam := hosting()
+	sam.state.day = 6
+	sam.leave()
+	var save: Dictionary = sam.saves()[0]
+	Ages.today = 0
+	t.eq(sam.host({"name": "Sam"}, save, _port), OK, "")
+	t.eq(Ages.today, 6, "")
+	Ages.today = 0
+	Ages.now = 0.0
 
 
 func test_the_menu_only_stops_time_when_alone(t):
@@ -638,7 +654,10 @@ func test_another_character_is_someone_else(t):
 # Everyone's state the same as the host's, as far as what goes on by itself every moment allows.
 func same_as_host(t, host: Node, others: Array, note: String) -> void:
 	for session in [host] + others:
+		t.ok(absf(session.state.cook_clock - host.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "%s: the cook clock is within a change of the host's" % note)
+	for session in [host] + others:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 		for work in session.state.work.values():
 			work.left = 0.0
 	for session in others:
@@ -848,7 +867,10 @@ func test_changes_waiting_at_the_welcome_go_to_everyone_else(t):
 	t.ok(not jos.has({"do": "came", "name": "Jo"}), "but Jo's own PC already has it")
 	run(1.5)
 	for session in [sam, jo, al]:
+		t.ok(absf(session.state.cook_clock - sam.state.cook_clock) <= Homestead.CLOCK_SECONDS + 0.01, "the cook clock is within a change of the host's")
+	for session in [sam, jo, al]:
 		session.state.hour = 0.0
+		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same for Jo")
 	t.ok(al.state == sam.state, "and for Al")
 

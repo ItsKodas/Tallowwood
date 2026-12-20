@@ -32,10 +32,10 @@ func test_one_tag_on_many_crates(t):
 	var a := put("crate", HERE)
 	var b := put("crate", HERE + Vector2i(2, 0))
 	var fridge := put("fridge", HERE + Vector2i(4, 0))
-	t.eq(set_tag(SAM, [a, b, fridge], "Food"), "", "")
+	t.eq(set_tag(SAM, [a, b, fridge], "Wood"), "", "")
 	for id in [a, b]:
-		t.eq(land.state.builds[id].get("takes"), {"tags": ["Food"], "items": [], "by": SAM}, "crate %d" % id)
-	t.ok(not land.state.builds[fridge].has("takes"), "the fridge was skipped, it can't hold Food")
+		t.eq(land.state.builds[id].get("takes"), {"tags": ["Wood"], "items": [], "by": SAM}, "crate %d" % id)
+	t.ok(not land.state.builds[fridge].has("takes"), "the fridge was skipped, it can't hold Wood")
 
 
 func test_two_friends_tags_both_stay(t):
@@ -94,13 +94,12 @@ func test_the_largest_paste_fits_a_request(t):
 	var ids := []
 	for i in Storing.MOST_AT_ONCE:
 		ids.append(1000000 + i)
-	# Every item a setup can name one by one: town things go only by their tag.
-	var nameable := {}
+	# A setup names only what its own kind can hold, and town things go only by their tag: the fullest kind's setup fits.
 	for what in Things.BUILDS:
-		for item in Storing.nameable(what):
-			nameable[item] = true
-	var takes := {"tags": Storing.TAGS.duplicate(), "items": nameable.keys()}
-	t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste")
+		if Storing.items_for(what).is_empty():
+			continue
+		var takes := {"tags": Storing.tags_for(what).duplicate(), "items": Storing.nameable(what).duplicate()}
+		t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste for %s" % what)
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
 
 

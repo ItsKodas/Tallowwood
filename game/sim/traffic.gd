@@ -422,21 +422,56 @@ func _send_hungry(seconds: float) -> void:
 
 func add_hungry(wants := []) -> Dictionary:
 	var vehicle := add(true, "car")
-	var dishes := Dishes.ALL.duplicate()
-	dishes.shuffle()
-	vehicle.merge({"wants": [], "rests": false, "hungry": wants if not wants.is_empty() else dishes.slice(0, Dishes.WANTS)}, true)
+	var drawn: Array = wants if not wants.is_empty() else Wanting.draw(Dishes.ALL, _home().state.hour, _luck)
+	vehicle.merge({"wants": [], "rests": false, "hungry": drawn}, true)
 	return vehicle
 
 
-# {counter: menu} for open counters and bells with a dish on their list.
+# {counter: menu} for open counters and bells with a dish on their list. A hot dish is ordered only when there's a hot plate
+# of it to hand over: in a hotbox in reach, or in someone's hands. An empty hotbox keeps it on the menu, so the kitchen makes
+# for it, but nobody orders what isn't there.
 func _open_counters() -> Dictionary:
 	var state := _home().state
+	var in_hands := _hot_in_hands()
+	# Worked out once: the hot dishes held hot in some hotbox on the land, so a counter only looks for the ones that are.
+	var in_hotboxes := {}
+	for build: Dictionary in state.builds.values():
+		if build.what == "hotbox" and build.has("slots"):
+			for dish in Dishes.HOT:
+				if Kitchen.holds_plate(build, dish):
+					in_hotboxes[dish] = true
 	var out := {}
 	for id in state.builds:
-		if Dishes.is_serving_spot(state, state.builds[id]):
-			var menu := Tills.menu(state, id)
+		var build: Dictionary = state.builds[id]
+		if Dishes.is_serving_spot(state, build):
+			# A hot dish listed by name with no hotbox in the zone can't be fetched, so nobody orders it.
+			var kept := Tills.dishes_kept(state, Zones.zone_of(state, id))
+			var menu := Tills.menu(state, id).filter(func(dish):
+				if not Dishes.is_hot(dish):
+					return true
+				if not dish in kept:
+					return false
+				if in_hands.has(dish):
+					return true
+				return in_hotboxes.has(dish) and Kitchen.plates_for_counter(state, build, dish).any(func(store):
+					return Kitchen.holds_plate(state.builds[store], dish)))
 			if not menu.is_empty():
 				out[id] = menu
+	return out
+
+
+# {dish: true} for each hot dish someone has in their hands that's still hot: a player's, or staff's.
+func _hot_in_hands() -> Dictionary:
+	var home := _home()
+	var out := {}
+	for person: Dictionary in home.state.people.values():
+		var plates: Array = person.get("plates", [])
+		for plate: Dictionary in person.get("warm", []):
+			if plate.get("dish", "") in plates and Hot.plate_is_hot(plate):
+				out[plate.dish] = true
+	for walker in home.staff.walkers:
+		if Dishes.is_hot(walker.carries) and Staff.is_servable(walker):
+			out[walker.carries] = true
 	return out
 
 
@@ -622,12 +657,12 @@ func _serves_at(walker: Dictionary, counter: int) -> bool:
 	return _home().staff.works(walker, counter)
 
 
-# Whether staff could fetch this for the counter. If not, the bell rings for one of us.
+# Whether staff could fetch this for the counter. If not, the bell rings for one of us. A hotbox counts only with a hot one.
 func _has_nearby(counter: Dictionary, dish: String) -> bool:
 	var state := _home().state
-	if _home().staff.walkers.any(func(one): return one.carries == dish):
+	if _home().staff.walkers.any(func(one): return one.carries == dish and Staff.is_servable(one)):
 		return true
-	return Kitchen.fridges_for_counter(state, counter).any(func(id): return Bag.count(state.builds[id].slots, dish) > 0)
+	return Kitchen.plates_for_counter(state, counter, dish).any(func(id): return Kitchen.holds_plate(state.builds[id], dish))
 
 
 func _give_up(shopper: Dictionary, words: String) -> void:
