@@ -34,8 +34,9 @@ const BODY := Color("26222e")
 const EDGE := Color("6b6178")
 const GLASS := Color("1e2a3a")
 
-# Where it was last left, while the game's open.
+# Where it was last left, while the game's open: the app, and the page in it, which the app says.
 static var last_app := HOME
+static var last_page: Variant = null
 
 var app := HOME
 # Whether it's turned for an app in SIDEWAYS.
@@ -70,7 +71,7 @@ var _turn_way := 0.0
 var room := Vector2.INF
 
 
-func _init(open_on := HOME) -> void:
+func _init(open_on := HOME, resume := false) -> void:
 	_clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_wide.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_glass = Chunky.stack([Chunky.row([_clock, _money], 8), _scroll, _wide], 10)
@@ -79,7 +80,7 @@ func _init(open_on := HOME) -> void:
 	_screen.line = EDGE
 	_holder.custom_minimum_size.x = SCREEN_WIDTH
 	close_button = ChunkyButton.new([{"words": "Close"}, Keys.part("phone")], func(): closed.emit())
-	back_button.tooltip_text = "Back (%s)" % Keys.cap("phone_back")
+	back_button.tooltip_text = "Back (%s or Esc)" % Keys.cap("phone_back")
 	for big: NavButton in [back_button, home_button]:
 		big.grow = BIG_BAR
 	home_button.tooltip_text = "Home"
@@ -104,6 +105,9 @@ func _init(open_on := HOME) -> void:
 	line = EDGE
 	_lay_out()
 	show_app(open_on)
+	# Got out again with the phone key: back on the page it was put away on, if that's still there.
+	if resume and _shown.has_method("go_to"):
+		_shown.go_to(last_page)
 
 
 func _ready() -> void:
@@ -156,6 +160,11 @@ func go_back() -> void:
 
 func go_home() -> void:
 	show_app(HOME)
+
+
+# Put away: which page it's on, for the phone key to bring it back to.
+func put_away() -> void:
+	last_page = _shown.where() if _shown != null and _shown.has_method("where") else null
 
 
 func delivery() -> DeliveryApp:

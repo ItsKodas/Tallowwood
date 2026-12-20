@@ -5,14 +5,14 @@ extends "res://tests/build_main.gd"
 
 func test_b_opens_and_closes(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main.build_mode.is_on, "open")
 	t.ok(not main.folks.keys.are_free(), "it has the keys")
 	t.eq(main.build_mode.eye, main.folks.spot, "looking at me to start with")
 	await frames()
 	t.ok(not main.hud.bar.is_visible_in_tree(), "no hotbar")
 	t.ok(not main._guide.visible, "no hint line")
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "shut")
 	t.ok(main.folks.keys.are_free(), "keys back")
 	await frames()
@@ -22,7 +22,7 @@ func test_b_opens_and_closes(t):
 
 func test_esc_drops_then_closes(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	main.hands.start_placing("crate")
 	press(KEY_ESCAPE)
 	t.eq(main.hands.mode, "", "dropped what's picked")
@@ -36,7 +36,7 @@ func test_esc_drops_then_closes(t):
 func test_arrows_move_the_camera_not_me(t):
 	await open_main()
 	var me := main.folks.spot
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not Keys.build_swap, "the Pan keys pan to start with")
 	t.eq(Keys.cap("pan_up"), "Up", "and they're the arrows")
 	Input.action_press("pan_up")
@@ -46,14 +46,14 @@ func test_arrows_move_the_camera_not_me(t):
 	t.ok(main.folks.spot.distance_to(me) < 0.01, "I stayed put")
 	t.ok(main.build_mode.eye.distance_to(me) > 0.5, "the camera moved: %s" % main.build_mode.eye)
 	t.ok(main._middle().is_equal_approx(main.build_mode.eye), "and that's where it looks")
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main._middle().is_equal_approx(main.folks.spot), "back to me")
 	close_main()
 
 
 func test_camera_stays_on_the_land(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	Input.action_press("pan_up")
 	Input.action_press("pan_left")
 	for i in 40:
@@ -66,7 +66,7 @@ func test_camera_stays_on_the_land(t):
 
 func test_space_finds_me(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	main.build_mode.eye = Vector2(70, 50)
 	press(KEY_SPACE)
 	t.eq(main.build_mode.eye, main.folks.spot, "")
@@ -75,17 +75,17 @@ func test_space_finds_me(t):
 
 func test_closes_on_sleep_and_rescue(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	land.state.people[SAM].asleep = true
 	main.build_mode.step(0.05)
 	t.ok(not main.build_mode.is_on, "asleep")
 	land.state.people[SAM].asleep = false
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main.build_mode.is_on, "")
 	land.state.people[SAM].out = {"at": Vector2(5, 5)}
 	main.build_mode.step(0.05)
 	t.ok(not main.build_mode.is_on, "knocked over")
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "and can't open while out cold")
 	land.state.people[SAM].erase("out")
 	close_main()
@@ -95,29 +95,29 @@ func test_closes_on_sleep_and_rescue(t):
 func test_b_at_awkward_moments(t):
 	await open_main()
 	main.start_talk(Chats.BY_MOOD.values()[0])
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "not in a chat")
 	main.end_talk()
 	main.toggle_map()
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main.build_mode.is_on and not main.map.visible, "from the map, the map shuts and build mode opens")
 	t.ok(main.folks.keys.are_free_but(main.build_mode), "and the map gave the keys back")
-	press(KEY_B)
+	press(KEY_R)
 	main.hands.start_placing("wireless")
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main.build_mode.is_on and main.hands.mode == "", "setting a radio down stops first")
-	press(KEY_B)
+	press(KEY_R)
 	land.state.people[SAM].asleep = true
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "not asleep")
 	land.state.people[SAM].asleep = false
 	var bench := put_build("bench", Vector2i(20, 4))
 	land.state.people[SAM].seat = {"id": bench, "place": 0, "is_turned": false}
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "not while seated")
 	land.state.people[SAM].erase("seat")
 	main.around.press_esc()
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not main.build_mode.is_on, "not behind the Esc menu")
 	t.ok(main.around.has_menu(), "")
 	close_main()
@@ -133,7 +133,7 @@ func test_clicking_swings_nothing(t):
 	land.set_person(SAM, {"bar": bar})
 	main.hands.pick_slot(0)
 	await frames()
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(main.build_mode.is_on, "")
 	t.eq(main.hands.mode, "", "nothing picked")
 	main._pointer = main.screen.on_screen(Vector3(cell.x + 0.5, 0.3, cell.y + 0.5))
@@ -152,11 +152,11 @@ func test_leaving_sets_the_budget(t):
 	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [Edges.of_cell(Vector2i(30, 12))]})
 	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": Edges.of_cell(Vector2i(30, 12))}}], Vector2.ZERO)
 	var job: Dictionary = main.worker.jobs.list[0]
-	press(KEY_B)
+	press(KEY_R)
 	job.why = Homestead.SOMEONE_THERE
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(not job.in_budget, "nothing to pay with")
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(job.in_budget, "")
 	t.eq(job.why, "", "and it tries again")
 	await frames()
@@ -165,7 +165,7 @@ func test_leaving_sets_the_budget(t):
 	main.worker.jobs.drop(0)
 	await frames()
 	t.ok(not main.job_sheet.is_visible_in_tree(), "nor with nothing on it")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.ok(not main.job_sheet.is_visible_in_tree(), "and not out of it, with nothing being done")
 	close_main()
@@ -179,9 +179,9 @@ func set_to_work() -> void:
 		land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
 		land.take_changes()
 		main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 
 
@@ -242,7 +242,7 @@ func test_lost_host_empties_the_list(t):
 # However I leave the land, build mode shuts, so the next land doesn't start in it.
 func test_leaving_shuts_build_mode(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.ok(main.build_mode.is_on, "")
 	Session.lost_host.emit(false)
@@ -281,7 +281,7 @@ func test_no_hammer(t):
 	# X only stops.
 	press(KEY_X)
 	t.eq(main.hands.mode, "", "X takes nothing down")
-	t.ok(Hands.dig_it_up().contains("press B, click it, then Del") and Hands.clear_dead() == "To clear it, press B, click it, then Del", "")
+	t.ok(Hands.dig_it_up().contains("press R, click it, then Del") and Hands.clear_dead() == "To clear it, press R, click it, then Del", "")
 	t.ok(Keys.tip("delete_picked").contains("selected"), "Del in the Controls page's keys: %s" % Keys.tip("delete_picked"))
 	t.ok(ControlsPage.FIXED.any(func(line): return line[0] == "Right drag"), "and the right drag")
 	t.ok(not (Keys.ACTIONS + ControlsPage.FIXED).any(func(line): return "hammer" in str(line)), "no hammer in the Esc menu's help")
@@ -310,10 +310,10 @@ func test_roofed_rooms_open_in_build_mode(t):
 	roof_over(Rect2i(away, Vector2i(3, 3)))
 	await frames()
 	t.ok(not roofs_cast(away).is_empty() and roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "a roof, seen")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.ok(roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY), "hidden in build mode, still shading")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.ok(roofs_cast(away).all(func(cast): return cast == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "and back after")
 	close_main()
@@ -328,7 +328,7 @@ func test_indoors_doesnt_limit_pointing(t):
 	await frames(10)
 	t.ok(not main._houses.inside.is_empty(), "indoors")
 	t.ok(not main._houses.can_point_at(away + Vector2i.ONE), "another roofed room can't be pointed into")
-	press(KEY_B)
+	press(KEY_R)
 	for i in 300:
 		if main._houses.shut == 0.0:
 			break
@@ -344,7 +344,7 @@ func test_my_jobs_are_marked(t):
 	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
 	for change in land.take_changes():
 		Session.changed.emit(change)
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.eq(main._wishes.job_marks(), [], "no jobs, no marks")
 	t.ok(main.folks.marker_shows(), "my character's marked in build mode")
@@ -365,7 +365,7 @@ func test_my_jobs_are_marked(t):
 	main.worker.jobs.clear()
 	await frames()
 	t.eq([main._houses.paints_of(at), main._wishes.paint_of(900)], [[Houses.plan_paint()], Houses.plan_paint()], "dropped, they're plain again")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.ok(not main.folks.marker_shows(), "and none out of build mode")
 	close_main()
@@ -395,24 +395,24 @@ func test_turning_and_placing_freely(t):
 			break
 		await frames(1)
 	main._pointer = Vector2(640.0, 250.0)
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("counter", false)
 	await frames()
 	t.eq(main.hands.mode, Hands.PLACING, "placing a counter")
-	t.ok(hint_words().contains("R Turn") and hint_words().contains("Shift Place freely"), "the tray says how: %s" % hint_words())
+	t.ok(hint_words().contains("T Turn") and hint_words().contains("Shift Place freely"), "the tray says how: %s" % hint_words())
 	var turn: int = main.hands.turn
-	press(KEY_R)
-	let_go(KEY_R)
+	press(KEY_T)
+	let_go(KEY_T)
 	t.eq(main.hands.turn, (turn + 1) % 4, "a tap of R turns it")
 	press(KEY_SHIFT)
 	t.ok(main.hands.is_off_grid, "Shift lets it go anywhere")
 	await frames()
 	t.ok(hint_words().contains("Shift Line it up"), "and the tray says how to line it up again")
-	press(KEY_R)
+	press(KEY_T)
 	main._pointer += Vector2(30.0, 0.0)
 	await frames(3)
-	let_go(KEY_R)
+	let_go(KEY_T)
 	t.ok(main.hands.tilt != 0 or main.hands.turn != (turn + 1) % 4, "held R spins it to any angle: %d, %d" % [main.hands.turn, main.hands.tilt])
 	# Planned where it is, at that angle.
 	var angle: int = main.hands.turn * 90 + main.hands.tilt
@@ -434,7 +434,7 @@ func test_turning_and_placing_freely(t):
 	main.build_mode.pick("timber_wall", true)
 	await frames()
 	t.eq(hint_words(), "C Kind", "a wall has no turning, only its kind")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.eq(main.tray.hint, [], "")
 	t.ok(not main.tray.card().visible, "and the holding card is gone")
@@ -446,25 +446,25 @@ func test_turning_and_placing_freely(t):
 # from the tray there, so R leaves it alone.
 func test_turning_a_door(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("door", true)
 	await frames()
 	t.eq(main.hands.mode, Hands.DRAWING, "drawing a door")
-	t.ok(hint_words().contains("R Opens another way"), "the tray says how to turn it: %s" % hint_words())
+	t.ok(hint_words().contains("T Opens another way"), "the tray says how to turn it: %s" % hint_words())
 	var way: int = main.hands.drafting.way
-	press(KEY_R)
-	let_go(KEY_R)
+	press(KEY_T)
+	let_go(KEY_T)
 	await frames()
 	t.ok(main.hands.drafting.way != way, "a tap of R turns the door")
 	t.eq(main.hands.what, "door", "still a door")
 	main.build_mode.pick("timber_wall", true)
 	await frames()
-	press(KEY_R)
-	let_go(KEY_R)
+	press(KEY_T)
+	let_go(KEY_T)
 	await frames()
 	t.eq(main.hands.what, "timber_wall", "R doesn't swap the wall for stone: C does that")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	close_main()
 
@@ -481,7 +481,7 @@ func test_take_down_and_move_are_gone(t):
 	await open_main()
 	var tools := (BuildMode as Script).get_script_constant_map()
 	t.ok(not tools.has("TAKE_DOWN") and not tools.has("MOVE"), "only Place and Roof: %s" % [tools.keys()])
-	press(KEY_B)
+	press(KEY_R)
 	t.eq(main.build_mode.tool, BuildMode.PLACE, "Place to start")
 	press(KEY_X)
 	t.eq([main.build_mode.tool, main.hands.mode], [BuildMode.PLACE, ""], "X does nothing")
@@ -491,7 +491,7 @@ func test_take_down_and_move_are_gone(t):
 # Roof toggles from the tray, and Esc puts it away before it closes build mode.
 func test_roof_toggles_and_esc_puts_it_away(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.tray.tool_button(BuildMode.ROOF).pressed.emit()
 	t.eq([main.build_mode.tool, main.hands.build_tool], [BuildMode.ROOF, BuildMode.ROOF], "Roof picked")
@@ -511,7 +511,7 @@ func test_roof_toggles_and_esc_puts_it_away(t):
 func test_wasd_walks_and_the_jobs_wait(t):
 	await open_main()
 	await set_to_work()
-	press(KEY_B)
+	press(KEY_R)
 	main.build_mode.set_side(true)
 	await frames(3)
 	t.ok(main.worker.is_working(), "working to start with")
@@ -548,7 +548,7 @@ func hold(action: String, seconds := 0.3) -> void:
 func test_swap_with_walking(t):
 	await open_main()
 	Keys.build_swap = true
-	press(KEY_B)
+	press(KEY_R)
 	var me := main.folks.spot
 	await hold("move_up")
 	t.ok(main.folks.spot.distance_to(me) < 0.01, "WASD doesn't walk")
@@ -557,7 +557,7 @@ func test_swap_with_walking(t):
 	await hold("pan_right")
 	t.ok(main.folks.spot.distance_to(me) > 0.1, "the arrows walk")
 	t.ok(main.build_mode.eye.is_equal_approx(eye), "and don't pan")
-	press(KEY_B)
+	press(KEY_R)
 	# Outside build mode nothing changes: WASD walks and the arrows do nothing.
 	me = main.folks.spot
 	await hold("pan_right")
@@ -594,7 +594,7 @@ func slide(at: Vector2, mask := MOUSE_BUTTON_MASK_RIGHT) -> void:
 # drops what's picked as I let go.
 func test_right_drag_pans(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.hands.ground_under = func(pointer: Vector2) -> Vector2: return pointer / 20.0
 	main.hands.start_placing("crate")
@@ -625,7 +625,7 @@ func test_right_drag_pans(t):
 # A drag whose letting go never reached the land (it came up over a panel) ends with the next move of the mouse.
 func test_lost_let_go_stops_panning(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.hands.ground_under = func(pointer: Vector2) -> Vector2: return pointer / 20.0
 	var eye := main.build_mode.eye
@@ -644,7 +644,7 @@ func test_lost_let_go_stops_panning(t):
 func test_c_cycles_the_kind(t):
 	PieceKinds.forget()
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("timber_wall", true)
 	await frames()
@@ -667,7 +667,7 @@ func test_c_cycles_the_kind(t):
 	main.build_mode.pick("timber_wall", true)
 	await frames()
 	t.eq(main.hands.what, "timber_wall", "picking a kind draws it")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	close_main()
 
@@ -676,7 +676,7 @@ func test_c_cycles_the_kind(t):
 func test_holding_follows_c(t):
 	PieceKinds.forget()
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	# Planks but no bricks, so the two kinds of wall cost differently.
 	give(SAM, {"planks": 5})
@@ -706,7 +706,7 @@ func test_holding_follows_c(t):
 	main.build_mode.pick_tool(BuildMode.ROOF)
 	await frames()
 	t.ok(not main.tray.card().visible, "nothing held with Roof picked")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	close_main()
 
@@ -714,7 +714,7 @@ func test_holding_follows_c(t):
 func test_c_does_nothing_else(t):
 	PieceKinds.forget()
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("door", true)
 	await frames()
@@ -741,7 +741,7 @@ func test_c_does_nothing_else(t):
 	press(KEY_C)
 	await frames()
 	t.ok(main.panel == null, "C doesn't open crafting with nothing in hand")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	press(KEY_C)
 	await frames()
@@ -759,7 +759,7 @@ func test_wheel_over_the_tray_doesnt_zoom(t):
 		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
 			break
 		await frames(1)
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	var tray_box: Rect2 = main.tray._box.get_global_rect()
 	main._pointer = tray_box.get_center()
@@ -776,7 +776,7 @@ func test_wheel_over_the_tray_doesnt_zoom(t):
 	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	wheel(MOUSE_BUTTON_WHEEL_DOWN)
 	t.ok(main.screen.view_height() > high, "the wheel still zooms over the land")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	close_main()
 	window.size = was
@@ -802,7 +802,7 @@ func test_dragging_driveway_plans_it(t):
 		await frames(1)
 	main._pointer = Vector2(640.0, 250.0)
 	give(SAM, {"gravel": 20})
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("driveway", false)
 	var from := Vector2i(main.folks.spot.floor()) + Vector2i(1, 2)
@@ -818,7 +818,7 @@ func test_dragging_driveway_plans_it(t):
 	var planned: Array = land.state.wanted.values().filter(func(one: Dictionary) -> bool: return one.what == "driveway")
 	t.eq(planned.size(), 4, "four tiles planned")
 	t.eq(main.worker.jobs.list.filter(func(job: Dictionary) -> bool: return job.kind == Jobs.WANT).size(), 4, "and all four are my jobs")
-	press(KEY_B)
+	press(KEY_R)
 	close_main()
 	window.size = was
 
@@ -826,7 +826,7 @@ func test_dragging_driveway_plans_it(t):
 # Just picked, with the pointer not yet anywhere it could go, there's nothing to judge, and no error every frame.
 func test_picked_with_nowhere_to_go_yet(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.build_mode.pick("counter", false)
 	main.hands._to = {}

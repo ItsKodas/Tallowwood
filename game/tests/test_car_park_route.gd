@@ -263,7 +263,7 @@ func test_a_route_in_ends_nose_first_in_the_space(t):
 			for i in range(facings.size() - 4, facings.size()):
 				t.ok(absf(angle_difference(facings[i], parked.facing)) < 0.05, "%s %s faces in at the end" % [name, cell])
 			t.ok(Vector2.from_angle(parked.facing).is_equal_approx(-Vector2(lanes.spaces[cell].faces)), "%s %s nose into the space" % [name, cell])
-			t.ok(is_equal_approx(points[0].y, Plot.NEAR_LANE), "%s %s starts on the near lane: %s" % [name, cell, points[0]])
+			t.ok(is_equal_approx(points[0].y, Plot.TURNS_FROM), "%s %s starts on the land side of the near lane: %s" % [name, cell, points[0]])
 			t.near(points[0].x, route.starts, "%s %s starts where it says" % [name, cell])
 			t.ok(Vector2.from_angle(facings[0]).is_equal_approx(Vector2.LEFT), "%s %s going -x" % [name, cell])
 			var along: PackedFloat32Array = route.along
@@ -343,17 +343,17 @@ func test_reversing_out_then_driving_forward(t):
 				is_on = is_on and (points[i + 1] - points[i]).normalized().dot(Vector2.from_angle(facings[i])) > 0.9
 			t.ok(is_on, "%s %s then drives forward" % [name, cell])
 			t.near(points[0].distance_to(CarParkRoute.parked_at(lanes, cell).position), 0.0, "%s %s from where it's parked" % [name, cell])
-			t.ok(is_equal_approx(points[-1].y, Plot.NEAR_LANE), "%s %s ends on the near lane: %s" % [name, cell, points[-1]])
+			t.ok(is_equal_approx(points[-1].y, Plot.TURNS_FROM), "%s %s ends on the land side of the near lane: %s" % [name, cell, points[-1]])
 			t.ok(Vector2.from_angle(facings[-1]).is_equal_approx(Vector2.LEFT), "%s %s going -x" % [name, cell])
 			t.near(points[-1].x, route.joins - CarParkRoute.RUN_OUT, "%s %s runs out past where it joins" % [name, cell])
 			var joins := -1
 			for i in points.size():
-				if joins < 0 and points[i].distance_to(Vector2(route.joins, Plot.NEAR_LANE)) < 0.001:
+				if joins < 0 and points[i].distance_to(Vector2(route.joins, Plot.TURNS_FROM)) < 0.001:
 					joins = i
 			t.ok(joins > backs, "%s %s reaches the near lane where it says, at %.2f" % [name, cell, route.joins])
 			var is_road := joins > 0
 			for i in range(joins, points.size()):
-				is_road = is_road and is_equal_approx(points[i].y, Plot.NEAR_LANE) and Vector2.from_angle(facings[i]).is_equal_approx(Vector2.LEFT)
+				is_road = is_road and is_equal_approx(points[i].y, Plot.TURNS_FROM) and Vector2.from_angle(facings[i]).is_equal_approx(Vector2.LEFT)
 			t.ok(is_road and absf(angle_difference(facings[joins - 1], PI)) > 0.01, "%s %s turning until then, along it after" % [name, cell])
 			t.eq(route.along.size(), points.size(), "%s %s a distance for every point" % [name, cell])
 			for kind in ["car", "ute"]:

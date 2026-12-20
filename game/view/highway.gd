@@ -100,7 +100,7 @@ func hear(traffic: Dictionary) -> void:
 				_vehicles[id].merge({"x": fields[2] - fields[5] * fields[4] * LATE, "late": LATE}, true)
 			_place(_vehicles[id], at, fields[9])
 		var one: Dictionary = _vehicles[id]
-		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8])}, true)
+		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8]), "eases": Vector2(fields[10], fields[11])}, true)
 		if doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
 			_hear_in_car_park(one, at, fields[9])
 		elif one.has("walk"):
@@ -332,12 +332,21 @@ static func _drawn(one: Dictionary) -> Dictionary:
 	return {"at": Vector2(one.look.position.x, one.look.position.z), "facing": -one.look.rotation.y}
 
 
+# Where along the road a car's steered for. One back on the road, drawn a little late as it catches up, keeps left by
+# where it is, so it isn't swung across and back; one booked into a car park is meant to be late, and goes by where it's
+# drawn.
+static func steers_at(one: Dictionary) -> float:
+	if one.doing != Traffic.DRIVING or one.get("bay", 0) != 0:
+		return one.x
+	return one.x + one.get("way", -1.0) * one.get("speed", 0.0) * one.get("late", 0.0)
+
+
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls. Once
 # it's parked in a bay, it straightens up, the way a driver nudges into line, since a bay's too short to roll straight.
 static func _steer(one: Dictionary, seconds := 0.0) -> void:
 	var wheels: float = VehicleLook.FRONT_WHEELS[one.kind] * SCALE
 	var ahead := Vector2(one.way, 0.0)
-	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x, one.get("bay", 0) != 0)) + ahead * wheels
+	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, steers_at(one), one.get("bay", 0) != 0, one.get("eases", Vector2(-1.0, 0.0)))) + ahead * wheels
 	var apart: float = wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE
 	one.back = _pulled(one.back, front, ahead, apart)
 	if one.doing != Traffic.PARKED or one.get("bay", 0) == 0:
@@ -485,6 +494,10 @@ func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	_shoppers[id].person.manner.then(Moving.stretch_pose(id))
 
 
+# A truck on the near lane is waved at as far off as before the road was widened.
+const WAVES_FROM := Glances.SEES + Plot.TURNS_FROM - Plot.NEAR_LANE
+
+
 # Now and then a look at something nearby, at once when they've stopped on the way somewhere, a wave at a passing truck, and
 # a hand over their eyes against a low sun.
 func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, hour: float) -> void:
@@ -522,7 +535,7 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 			continue
 		var to := Vector2(vehicle.look.position.x, vehicle.look.position.z) - at
 		# Only at a truck they can see, and only some of them.
-		if to.length() < Glances.SEES and absf(angle_difference(drawn.facing, to.angle())) < Person.SEES_TO:
+		if to.length() < WAVES_FROM and absf(angle_difference(drawn.facing, to.angle())) < Person.SEES_TO:
 			one.waved[vehicle_id] = true
 			if Glances.waves_at(id, vehicle_id):
 				person.manner.then("wave")

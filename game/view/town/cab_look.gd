@@ -28,12 +28,14 @@ const ON_THE_VERGE := Taxi.STAND.x + 1.5
 const VERGE_FROM := Vector2(-2.0, Plot.NEAR_LANE + (Taxi.STAND.y - Plot.NEAR_LANE) * 0.6)
 const CLEAR_BEHIND := 8.0
 const TOWN_FROM := 16.0
-# Half a lane's width, and a car's length past the stand.
-const LANE_HALF := 1.0
+# How far either side of the near lane's middle a car is in the cab's way, with room for one keeping left for a turn, and
+# a car's length past the stand.
+const LANE_HALF := 1.2
 const CLEAR_AHEAD := 2.5
-# Leaving, it's up to the road's speed over SPEEDS_UP real seconds and holds it. At the stop it pulls out into the near lane
-# over PULLS_OUT along, as a car does (Traffic.TURNS_OUT), if the lane's clear as it sets off, or else keeps to the verge. It's
-# drawn until it's out of sight, west of GONE_AT_STOP or east of GONE_IN_TOWN, but never before the riders' view has gone black.
+# Leaving, it's up to the road's speed over SPEEDS_UP real seconds and holds it. At the stop it pulls out onto the land side
+# of the near lane (Plot.TURNS_FROM) over PULLS_OUT along, as a car does (Traffic.TURNS_OUT), if the lane's clear as it sets
+# off, or else keeps to the verge. It's drawn until it's out of sight, west of GONE_AT_STOP or east of GONE_IN_TOWN, but
+# never before the riders' view has gone black.
 const SPEEDS_UP := 1.5
 const PULLS_OUT := 6.0
 # Setting off it's slow, so only a car close behind can catch it up before it's at the road's speed: within CLEAR_BEHIND of the
@@ -462,7 +464,7 @@ static func _off_west(from: Vector2, gone: float, key: String, takes_lane: bool,
 	var x := from.x - along
 	if x < GONE_AT_STOP and gone >= SEEN_GOING:
 		return {}
-	var y := lerpf(from.y, Plot.NEAR_LANE, smoothstep(0.0, PULLS_OUT, along)) if takes_lane else from.y
+	var y := lerpf(from.y, Plot.TURNS_FROM, smoothstep(0.0, PULLS_OUT, along)) if takes_lane else from.y
 	return _there(Vector2(x, y), PI, key, after)
 
 

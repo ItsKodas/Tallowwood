@@ -47,6 +47,17 @@ func go_back() -> void:
 		show_all()
 
 
+# Which shop I'm looking at, for the phone to come back to.
+func where() -> Variant:
+	return from
+
+
+# Back to a shop, if it's still listed. Otherwise the list stays.
+func go_to(page: Variant) -> void:
+	if page is String and Pages.BUSINESSES.has(page) and Pages.is_listed(page):
+		show_one(page)
+
+
 # Everyone I can ring.
 func show_all() -> void:
 	from = ""

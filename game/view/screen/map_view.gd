@@ -19,12 +19,12 @@ const PAN_TILES := 16.0
 const REDRAW_SECONDS := 0.2
 
 # Where the ground is drawn like the 3D one: see ground.gdshader.
-const GRAVEL_FROM := -7.6
+const GRAVEL_FROM := Plot.ROAD_FROM - 0.6
 const GRAVEL_TO := -0.35
-const ROAD_FROM := -7.0
-const ROAD_TO := -2.9
-const ROAD_MIDDLE := -4.95
-const ROAD_LINES := 1.7
+const ROAD_FROM := Plot.ROAD_FROM
+const ROAD_TO := Plot.ROAD_TO
+const ROAD_MIDDLE := Plot.ROAD_MIDDLE
+const ROAD_LINES := Plot.ROAD_LINES
 const DASH := Vector2(1.6, 3.0)
 # The strip that's tinted where it's marked No parking.
 const NO_PARKING_FROM := -2.6
