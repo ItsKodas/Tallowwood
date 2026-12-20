@@ -2257,12 +2257,13 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 		return why
 	var build: Dictionary = state.builds[id]
 	var carry := carried(name)
+	var no_home := with_no_home(state, _spots[name], in_the_way(), carry) if only_matching and _spots.has(name) else {}
 	var slots: Array = build.slots.duplicate(true)
 	var found := false
 	var refused := false
 	var moved := 0
 	for bar in [carry.bar, carry.pack]:
-		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and puts_in(build, bar[i].item, only_matching))
+		var goes_in := range(bar.size()).filter(func(i): return bar[i] != null and puts_in(build, bar[i].item, only_matching, no_home))
 		found = found or not goes_in.is_empty()
 		refused = refused or range(bar.size()).any(func(i): return bar[i] != null and not stays_on_you(bar[i].item) and takes(build.what, bar[i].item) and not Storing.wants(build, bar[i].item))
 		for i in goes_in:
@@ -2278,19 +2279,41 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 	return ""
 
 
-# Whether this goes in, putting everything in or only what it already has. A stockpile takes all of its own kind.
-static func puts_in(build: Dictionary, item: String, only_matching: bool) -> bool:
-	return not stays_on_you(item) and Storing.wants(build, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0)
+# Whether this goes in, putting everything in or only what matches. What matches is what it already has, all of its own kind
+# for a stockpile, and for something with no home (with_no_home), anything it's set up to take (Storing.is_set_for).
+static func puts_in(build: Dictionary, item: String, only_matching: bool, no_home := {}) -> bool:
+	return not stays_on_you(item) and Storing.wants(build, item) and (not only_matching or Things.is_stockpile(build.what) or Bag.count(build.slots, item) > 0
+		or no_home.has(item) and Storing.is_set_for(build, item))
 
 
-# What putting in what matches would leave someone carrying, or {} if none of it would go in.
-static func after_putting_in(carry: Dictionary, build: Dictionary) -> Dictionary:
+# What I'm carrying that no storage near spot already holds, nor a stockpile of its kind: {item: true}. Holding F puts it
+# where it's set up to go instead.
+static func with_no_home(in_state: Dictionary, spot: Vector2, around: Obstacles, carry: Dictionary) -> Dictionary:
+	var out := {}
+	for bar in [carry.bar, carry.pack]:
+		for one in bar:
+			if one != null:
+				out[one.item] = true
+	for id in in_state.builds:
+		if out.is_empty():
+			break
+		var build: Dictionary = in_state.builds[id]
+		if not is_near_storage(spot, build, around):
+			continue
+		for item in out.keys():
+			if Bag.count(build.slots, item) > 0 or Things.is_stockpile(build.what) and Storing.wants(build, item):
+				out.erase(item)
+	return out
+
+
+# What putting in what matches would leave someone carrying, or {} if none of it would go in. no_home is with_no_home's.
+static func after_putting_in(carry: Dictionary, build: Dictionary, no_home := {}) -> Dictionary:
 	var out := Carry.copy(carry)
 	var slots: Array = build.slots.duplicate(true)
 	var moved := 0
 	for bar in [out.bar, out.pack]:
 		for i in bar.size():
-			if bar[i] != null and puts_in(build, bar[i].item, true):
+			if bar[i] != null and puts_in(build, bar[i].item, true, no_home):
 				moved += Bag.pour(bar, i, slots, bar[i].count)
 	return out if moved > 0 else {}
 

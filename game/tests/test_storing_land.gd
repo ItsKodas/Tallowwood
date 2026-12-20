@@ -271,3 +271,29 @@ func test_what_the_absent_carried_goes_to_the_set_crate(t):
 	land._look_after_the_absent()
 	t.eq([Bag.count(land.state.builds[crates[0]].slots, "wood"), Bag.count(land.state.builds[crates[1]].slots, "wood")], [0, 30], "all of it in the Wood crate, not the bare one first in line")
 	t.eq([bar_count(JO, "wood"), all_of("wood")], [0, before], "none lost or made twice")
+
+
+# Holding F: wood that no storage around holds goes in a crate set up for Wood, never one open to Anything. Once a crate
+# around holds wood, wood goes there and not to the one set up for it.
+func test_hold_f_puts_what_has_no_home_where_it_s_set_up_to_go(t):
+	begin()
+	var set_up := put("crate", HERE)
+	var open := put("crate", HERE + Vector2i(2, 0))
+	t.eq(set_tag(SAM, [set_up], "Wood"), "", "")
+	give(SAM, {"wood": 5})
+	var no_home := Homestead.with_no_home(land.state, land.spot_of(SAM), land.in_the_way(), land.carried(SAM))
+	t.ok(no_home.has("wood"), "no crate around holds wood: %s" % [no_home])
+	t.ok(not Homestead.after_putting_in(land.carried(SAM), land.state.builds[set_up], no_home).is_empty(), "it'd go in the one set up for it")
+	t.ok(Homestead.after_putting_in(land.carried(SAM), land.state.builds[open], no_home).is_empty(), "not the one open to Anything")
+	t.eq(land.request(SAM, "store_matching", {"id": open}), Homestead.NOTHING_MATCHES, "")
+	t.eq(land.request(SAM, "store_matching", {"id": set_up}), "", "")
+	t.eq(Bag.count(land.state.builds[set_up].slots, "wood"), 5, "in it")
+	give(SAM, {"wood": 2})
+	var slots: Array = land.state.builds[open].slots.duplicate(true)
+	slots[0] = {"item": "wood", "count": 1}
+	land.set_build(open, {"slots": slots})
+	land.set_build(set_up, {"slots": Bag.empty(Things.BUILDS.crate.slots)})
+	t.eq(land.request(SAM, "store_matching", {"id": set_up}), Homestead.NOTHING_MATCHES, "wood has a home now, in the other crate")
+	t.eq(land.request(SAM, "store_matching", {"id": open}), "", "")
+	t.eq(Bag.count(land.state.builds[open].slots, "wood"), 3, "")
+
