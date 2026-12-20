@@ -301,6 +301,10 @@ func _ready() -> void:
 		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
+		# Buying in town: the card hears it, in its red line, instead of the news.
+		if action == "buy" and panel is BuyCard:
+			_heard_buy(why)
+			return
 		_hear_drop(action, why)
 		hands.hear_answer(why, action))
 	Session.player_moved.connect(folks.hear)
@@ -1146,6 +1150,8 @@ func _on_changed(change: Dictionary) -> void:
 		_houses.look_in_front()
 	if panel is BusinessPanel:
 		panel.refresh_for(change)
+	elif panel is BuyCard and change.do == "town":
+		panel.refresh()
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
 
@@ -1643,6 +1649,36 @@ func close_panel() -> void:
 		panel = null
 
 
+# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else.
+func price_tags() -> Array:
+	return _town_folk.tags_in(Town.shop_at(folks.spot)) if folks.place == Town.IN_TOWN else []
+
+
+# A closer look at what's on a display in town, to buy it.
+func look_closer(display: int) -> void:
+	var card := BuyCard.new(display)
+	card.wants.connect(func(which: int, deliver: bool): Session.ask("buy", {"display": which, "deliver": deliver}))
+	_open(card)
+
+
+# The host's answer to Buy. Bought, the price goes up off me as money paid does, and the card closes.
+func _heard_buy(why: String) -> void:
+	if why == "":
+		_overlay.float_up("coin", "-$%d" % TownStock.price(panel.item), folks.spot, -1, false)
+	panel.hear(why)
+
+
+# The card sits in the middle, above the cab's strip while it shows, so it never covers it. It closes once I walk off, the
+# cab takes me, or I'm anywhere but town.
+func _place_buy_card() -> void:
+	if folks.place != Town.IN_TOWN or RideView.cab_of(Session.state, Session.me) != "" \
+			or not TownHands.can_keep_looking(Session.state, Session.me, folks.spot, panel.display):
+		close_panel()
+		return
+	var bottom := cab_strip.position.y - Hud.GAP if cab_strip.visible else hud.top_of_bar()
+	panel.position.y = maxf(0.0, roundf((bottom - panel.size.y) / 2.0))
+
+
 # Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
 # panel's for, closes it.
 func _place_panel() -> void:
@@ -1681,6 +1717,9 @@ func _place_panel() -> void:
 			close_panel()
 		return
 	if panel is PhonePanel:
+		return
+	if panel is BuyCard:
+		_place_buy_card()
 		return
 	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
 	if panel is SleepPanel:
@@ -2236,6 +2275,9 @@ func _hear_key(event: InputEvent) -> void:
 		# Wal's cab, at the stand facing it or at the rank, comes before anything else.
 		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in()):
 			Session.ask("taxi_hop_in")
+		# In town, the display I'm facing: a closer look, to buy what's on it.
+		elif panel == null and town_hands.display() != 0:
+			look_closer(town_hands.display())
 		elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
 			sit_on(hands.seat_beside(), false)
 		elif not panel is RoofPanel and _toggle_roofs():

@@ -4,6 +4,9 @@ extends Node3D
 # Tallowwood's own people, the same on every PC and never in the save: Lorna and Bert behind their counters, two locals on the
 # benches and one looking in the newsagency's window. They're figures in fixed looks, drawn as everyone is. A keeper says
 # hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open.
+#
+# Their wares too: what's on each display, drawn by TownThingsLook on top of it, with a price tag over it ("$45", or "Sold"
+# on one of Bert's that's gone), which Overlay draws for the shop I'm in.
 
 const LORNA := "town:lorna"
 const BERT := "town:bert"
@@ -22,6 +25,11 @@ const LOOKS := {
 		"hat": "cap", "top": "polo", "color": "denim", "pants": "track", "pants_color": "navy"},
 }
 const KEEPERS := {LORNA: "lornas", BERT: "berts"}
+const SOLD := "Sold"
+# A ware's no bigger than this on its display, across, from front to back and high: a bowser's shrunk to sit on a table.
+const WARE_MOST := Vector3(1.84, 1.1, 0.9)
+# A price tag's this far over the top of what it's for.
+const TAG_UP := 0.18
 # Where the locals are: on a bench, by its index in Town.BENCHES, or standing, facing the newsagency's window.
 const LOCALS := [
 	{"id": "town:local 0", "bench": 0},
@@ -34,6 +42,8 @@ var _people := {}
 var _places := {}
 # The shops whose keeper has said hello this visit.
 var _greeted := {}
+# What's drawn on each display: {id: {item, node, tag_at}}. node is null on one that's sold.
+var _wares := {}
 
 
 func _init() -> void:
@@ -45,6 +55,7 @@ func _init() -> void:
 func arrive() -> void:
 	visible = true
 	_greeted.clear()
+	show_wares(Session.state, Session.state.get("hour", 12.0))
 	if not _places.is_empty():
 		return
 	var builds: Dictionary = Town.layout().builds
@@ -99,6 +110,7 @@ func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 	var out := []
 	if not visible:
 		return out
+	show_wares(Session.state, hour)
 	_dress_one(may_make)
 	for id in _people:
 		_people[id].stand_at(_places[id].at, _places[id].facing, seconds)
@@ -110,6 +122,68 @@ func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 			_greeted[shop] = true
 			var hellos: Array = Town.SHOPS[shop].hellos
 			out.append([id, hellos[randi() % hellos.size()]])
+	return out
+
+
+# What's on a display to buy, or "" for none: one of Bert's that's sold, or a find someone's found.
+static func ware_of(in_state: Dictionary, display: int) -> String:
+	var item := TownTrade.on_display(in_state, display)
+	if TownStock.is_find(item) and in_state.get("town", {}).get("found", {}).has(item):
+		return ""
+	return item
+
+
+# A display's price tag: "$45", or "Sold".
+static func tag_of(in_state: Dictionary, display: int) -> String:
+	return _tag_for(ware_of(in_state, display))
+
+
+static func _tag_for(item: String) -> String:
+	return SOLD if item == "" else "$%d" % TownStock.price(item)
+
+
+# Each display's ware, put up afresh when what's on it changes. Lorna's neon is lit while she's open.
+func show_wares(in_state: Dictionary, hour: float) -> void:
+	var builds: Dictionary = Town.layout().builds
+	for shop in KEEPERS.values():
+		for id in Town.displays(shop):
+			var item := ware_of(in_state, id)
+			var one: Dictionary = _wares.get(id, {})
+			if one.is_empty() or one.item != item:
+				if one.get("node") != null:
+					one.node.queue_free()
+				one = _ware(builds[id], item)
+				_wares[id] = one
+			var lit: Node = one.node.get_node_or_null("Lit") if one.node != null else null
+			if lit != null:
+				lit.visible = Town.is_open(hour)
+
+
+# A display's ware, drawn on top of it and turned as it is, shrunk if it's too big for it, and where its tag goes.
+func _ware(build: Dictionary, item: String) -> Dictionary:
+	var top: float = TownThingsLook.TOPS[build.what]
+	var middle := Rect2(Town.area_of(build)).get_center()
+	if item == "":
+		return {"item": item, "node": null, "tag_at": Vector3(middle.x, top + TAG_UP, middle.y)}
+	var node := TownThingsLook.make(item)
+	var size := TownThingsLook.mesh(item).get_aabb()
+	var fit := minf(1.0, minf(WARE_MOST.x / size.size.x, minf(WARE_MOST.y / size.end.y, WARE_MOST.z / size.size.z)))
+	node.scale = Vector3.ONE * fit
+	node.position = Vector3(middle.x, top, middle.y)
+	node.rotation.y = -Plot.angle_of(build)
+	add_child(node)
+	return {"item": item, "node": node, "tag_at": Vector3(middle.x, top + size.end.y * fit + TAG_UP, middle.y)}
+
+
+# The price tags to draw while I'm in shop: [{at, words, is_sold}], at in the town's own cells, over each ware.
+func tags_in(shop: String) -> Array:
+	var out := []
+	if not visible or shop == "":
+		return out
+	for id in Town.displays(shop):
+		if _wares.has(id):
+			var item: String = _wares[id].item
+			out.append({"at": _wares[id].tag_at, "words": _tag_for(item), "is_sold": item == ""})
 	return out
 
 

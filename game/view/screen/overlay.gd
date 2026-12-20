@@ -28,6 +28,8 @@ const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
 const STORE_EDGE := Color("8a7a5a")
+# A price tag's edge, in town.
+const PRICE_EDGE := Color("b59b6a")
 # The ring of patience over someone queueing: red in its last quarter, drawn as this many dots of one chunky pixel, this
 # many chunky pixels out from its middle (so nine across).
 const RING_RED := 0.25
@@ -126,6 +128,8 @@ func _draw() -> void:
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
+	if not is_at_stop:
+		_draw_price_tags(brush)
 	if is_at_stop:
 		_draw_benches(brush)
 		_draw_counters(brush)
@@ -147,6 +151,21 @@ func _draw() -> void:
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
+
+
+# In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.
+func price_tags() -> Array:
+	return [] if _main.panel != null else _main.price_tags()
+
+
+# Each on a little dark tag, as a plan's are: the price in cream, or Sold in red.
+func _draw_price_tags(brush: Brush) -> void:
+	for tag in price_tags():
+		var at := _main.screen.on_screen(tag.at)
+		var ink: Color = PlainLook.RATINGS.poor if tag.is_sold else Brush.LIGHT
+		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
+		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, PRICE_EDGE)
+		brush.words(tag.words, at, Brush.WORDS - 1, ink)
 
 
 # Whose names show over them: everyone else's while anyone else is here, and mine too while N is held. N typed into the
