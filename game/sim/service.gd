@@ -134,18 +134,17 @@ func work_out_now(adding := {}) -> void:
 func at_till(name: String, till: int) -> String:
 	var home := _home()
 	var state := home.state
+	if state.builds[till].ticket.get("out", false):
+		_fresh_enough()
 	var build: Dictionary = state.builds[till]
 	var ticket: Dictionary = build.ticket
 	if not ticket.get("out", false):
 		return take_order(name, till)
 	var here := MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), 0)
-	var dish := home.traffic.choose_again(ticket.id, till, _out_like(here))
+	var dish := home.traffic.choose_again(ticket.id, till, _out_like(here, 0))
 	if dish != "":
-		# Its own out, as if ordered last: there may be one, already spoken for.
-		var again := {"id": ticket.id, "dish": dish, "order": true}
-		if MealOrders.work_out(state, _orders(), {till: dish}).tickets.get(till, "") == MealOrders.OUT:
-			again.out = true
-		home.set_build(till, {"ticket": again})
+		# Not out for them: choose_again only gives a dish that isn't, worked out as the ticket is.
+		home.set_build(till, {"ticket": {"id": ticket.id, "dish": dish, "order": true}})
 	elif state.builds[till].get("ticket") != null and state.builds[till].ticket.id == ticket.id:
 		home.set_build(till, {"ticket": null, "served_by": ""})
 	return ""
@@ -161,11 +160,13 @@ func tell(name: String, id: int) -> String:
 	var one := home.traffic.shopper(id)
 	if order.is_empty() or one.is_empty():
 		return Dishes.NOBODY_ORDERED
-	if order.state != MealOrders.OUT or order.by != "":
+	_fresh_enough()
+	order = _orders().get(id, {})
+	if order.is_empty() or order.state != MealOrders.OUT or order.by != "":
 		return Homestead.NONSENSE
 	if not state.get("staff", {}).has(name) and home.spot_of(name).distance_to(one.at) > Homestead.REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
-	var dish := home.traffic.choose_again(id, order.till, _out_like(order))
+	var dish := home.traffic.choose_again(id, order.till, _out_like(order, id))
 	# "": they've gone (Traffic._head_back), and their order with them.
 	if dish == "":
 		return ""
@@ -179,14 +180,24 @@ func tell(name: String, id: int) -> String:
 	return ""
 
 
-# Every dish Out of it for an order like this one: no plate of it where its plates are fetched from, and nowhere that makes
-# it reaching what it takes. Each dish on its own, whatever other orders want: a plate spoken for by an older order still
-# counts, so they may choose what's then Out of it for them, and be told again. The dish it's for is counted out whatever:
-# it's what they were told.
-func _out_like(like: Dictionary) -> Array:
-	var orders := {}
+# Something's changed since the orders were last worked out (a fridge just filled, say): they're worked out now, so
+# nobody's told a dish is out the moment it can be had.
+func _fresh_enough() -> void:
+	if _is_poked or _home().plan_marker != _marker:
+		work_out_now()
+
+
+# Every dish Out of it for this customer, for an order like this one: each worked out as if ordered last, after every order
+# but their own (without; 0 for none), so a plate an older order has spoken for doesn't count. The dish it's for is counted
+# out whatever: it's what they were told.
+func _out_like(like: Dictionary, without: int) -> Array:
+	var orders := _orders().duplicate()
+	orders.erase(without)
+	var last := 1
+	for order: Dictionary in orders.values():
+		last = maxi(last, order.n + 1)
 	for i in Dishes.ALL.size():
-		orders[-1 - i] = like.merged({"dish": Dishes.ALL[i], "n": 1, "by": ""}, true)
+		orders[-1 - i] = like.merged({"dish": Dishes.ALL[i], "n": last, "by": ""}, true)
 	var worked: Dictionary = MealOrders.work_out(_home().state, orders).orders
 	var out := [like.dish]
 	for i in Dishes.ALL.size():

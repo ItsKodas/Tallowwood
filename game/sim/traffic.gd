@@ -698,24 +698,20 @@ func _off_the_line(shopper: Dictionary) -> void:
 
 
 # Told what they ordered is out, at the till or where they wait: the first of the dishes they were hungry for, in the order
-# they drew them, that the till sells and isn't in out (every dish Out of it there now). With the till gone, any of the
-# dishes its zone keeps, or with that gone too, any not out. What they were told is out comes off their list for good, so
-# they never go back to it. It's what they've ordered now, and their wait goes on as it was, ring and all. With none, they
+# they drew them, that the till sells and isn't in out (every dish Out of it for them there now). With the till gone there's
+# no list to choose from. What they were told is out comes off their list for good, so they never go back to it. It's what they've ordered now, and their wait goes on as it was, ring and all. With none, they
 # go without a fuss (_leave_politely), and it gives "".
 func choose_again(id: int, till: int, out: Array) -> String:
 	var one := shopper(id)
 	if one.is_empty():
 		return ""
 	var state := _home().state
-	var menu: Array
+	var menu := []
 	if state.builds.has(till):
 		# What it sells, shut or not: whoever's already at it is still served. A hot dish only where it's kept, as for
 		# anyone deciding to stop (_open_counters).
 		var kept := Tills.dishes_kept(state, Zones.zone_of(state, till))
 		menu = Tills.sells(state, till).filter(func(item): return Dishes.is_dish(item) and (not Dishes.is_hot(item) or item in kept))
-	else:
-		var zone: int = state.get("meal_orders", {}).get(id, {}).get("zone", 0)
-		menu = Tills.dishes_kept(state, zone) if state.get("zones", {}).has(zone) else Dishes.ALL
 	var told: String = one.get("ordered", "")
 	one.hungry = one.get("hungry", []).filter(func(dish): return dish != told)
 	for dish: String in one.hungry:
