@@ -651,7 +651,11 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 		return
 	# An order's only taken, never fetched for. Out of it there, they say so, and take a fresh moment over what's chosen
 	# instead.
+	# Taking it works the orders out, as slow as a plan: with this step's look had, next step.
 	if ticket.get("order", false):
+		if _planned:
+			return
+		_planned = true
 		var was_out: bool = ticket.get("out", false)
 		home.service.at_till(walker.name, id)
 		walker.wait = SERVES_AFTER if was_out else 0.5
@@ -1187,11 +1191,13 @@ func is_free(walker: Dictionary) -> bool:
 		and walker.doing != "fetching" and not state.get("prepping", {}).has(walker.name) and walker.get("order", 0) == 0
 
 
-# Whether some free walker works this till, or a free Whatever's-needed one with no till of their own could: one it's
+# Whether some free walker works this till (or a Counter hand out on an order: is_returning), or a free Whatever's-needed one with no till of their own could: one it's
 # covered by who can walk to it. A till nobody can get to sends goods buyers to the honesty box.
 func could_serve(till: int) -> bool:
 	var state := _home().state
 	for walker in walkers:
+		if is_returning(walker) and works(walker, till):
+			return true
 		if not is_free(walker):
 			continue
 		if works(walker, till):
@@ -1562,6 +1568,7 @@ func _next_order(walker: Dictionary, one: Dictionary) -> int:
 	if orders.is_empty():
 		return 0
 	var others := _others_orders(walker)
+	var unreachable: Dictionary = walker.get("unreachable", {})
 	var scope := {}
 	# [id, n] of the oldest of each.
 	var out := [0, 0]
@@ -1576,6 +1583,8 @@ func _next_order(walker: Dictionary, one: Dictionary) -> int:
 			continue
 		var best: Array = out if is_out else ready
 		if best[0] != 0 and (order.n > best[1] or order.n == best[1] and id > best[0]):
+			continue
+		if unreachable.has(id) and unreachable[id] == _reach_key(id, order):
 			continue
 		var is_ours: bool
 		if has_till:
@@ -1610,11 +1619,13 @@ func _let_order_go(walker: Dictionary) -> void:
 	walker.erase("telling")
 
 
-# Whether the order they're on still wants them: it's still waiting, and nobody else is bringing it. If not, a plate in hand
+# Whether the order they're on still wants them: it's still waiting, nobody else is bringing it, it's still Out of it if
+# they're to tell, and (with nothing in their hands yet) nobody's queueing at the till they serve. If not, a plate in hand
 # goes back (_plate_back) and they stop where they are. Gives whether it does.
 func _check_order(walker: Dictionary) -> bool:
 	var order: Dictionary = _home().state.get("meal_orders", {}).get(walker.order, {})
-	if not order.is_empty() and order.by in ["", walker.name]:
+	if not order.is_empty() and order.by in ["", walker.name] and (order.state == MealOrders.OUT or not walker.get("telling", false)) \
+			and (walker.carries != "" or not _is_wanted_back(walker)):
 		return true
 	_plate_back(walker)
 	_let_order_go(walker)
@@ -1648,11 +1659,11 @@ func _carry_order(walker: Dictionary) -> void:
 			_let_order_go(walker)
 			walker.doing = "idle"
 			return
+		# Somewhere they can't walk to, the fridge or the customer: left until what's in the way changes.
 		var way: Variant = _way_to_store(walker, order.plate)
-		if way == null:
-			_let_order_go(walker)
-			walker.doing = "idle"
-			walker.wait = 2.0
+		var spot: Variant = home.traffic.customer_spot(id)
+		if way == null or spot == null or _way_to_customer(walker, spot) == null:
+			_cant_reach(walker, id, order)
 			return
 		# So _plate_back tries the stores of the order's till.
 		walker.counter = order.till
@@ -1662,17 +1673,18 @@ func _carry_order(walker: Dictionary) -> void:
 		walker.way = way
 		return
 	var spot: Variant = home.traffic.customer_spot(id)
-	# Gone, or nowhere they can get to; or the till's gone since they set off to tell, and that's left for us.
-	var way: Variant = null
-	if spot != null and walker.at.distance_to(spot) > Homestead.REACH:
-		way = Plot.way(Vector2i(walker.at.floor()), {Vector2i(spot.floor()): true}, home.in_the_way())
-	if spot == null or (walker.at.distance_to(spot) > Homestead.REACH and way == null) or (is_telling and not state.builds.has(order.till)):
+	# Gone, or the till's gone since they set off to tell, and that's left for us.
+	if spot == null or (is_telling and not state.builds.has(order.till)):
 		_plate_back(walker)
 		_let_order_go(walker)
 		walker.doing = "idle"
 		walker.wait = 0.5
 		return
-	if way != null:
+	var way: Variant = _way_to_customer(walker, spot)
+	if way == null:
+		_cant_reach(walker, id, order)
+		return
+	if not way.is_empty():
 		walker.doing = "to_customer"
 		walker.way = way
 		return
@@ -1680,6 +1692,10 @@ func _carry_order(walker: Dictionary) -> void:
 	if not customer.is_empty():
 		walker.facing = (customer.at - walker.at).angle()
 	if is_telling:
+		# Telling works the orders out, as slow as a plan: with this step's look had, next step.
+		if _planned:
+			return
+		_planned = true
 		home.service.tell(walker.name, id)
 	else:
 		if order.by == "":
@@ -1699,3 +1715,52 @@ func _way_to_store(walker: Dictionary, store: int) -> Variant:
 	if goals.has(from):
 		return []
 	return Plot.way(from, goals, blocked)
+
+
+# The way to within Homestead.REACH of where the customer waits: [] when they're there already, or null when they can't
+# get there.
+func _way_to_customer(walker: Dictionary, spot: Vector2) -> Variant:
+	if walker.at.distance_to(spot) <= Homestead.REACH:
+		return []
+	return Plot.way(Vector2i(walker.at.floor()), {Vector2i(spot.floor()): true}, _home().in_the_way())
+
+
+# What reaching an order depends on: what's in the way, the cars, the store its plate's in and where its customer waits.
+# While it's the same, an order they couldn't get to is passed over (_next_order).
+func _reach_key(id: int, order: Dictionary) -> Array:
+	var blocked := _home().in_the_way()
+	return [blocked, blocked._cars_changed, order.plate, _home().traffic.customer_spot(id)]
+
+
+# They can't walk to the order's fridge or customer: a plate in hand goes back, the order's let go, and it's remembered on
+# their walker (unreachable, {customer id: _reach_key}, host only) so they get on with something else until that changes.
+func _cant_reach(walker: Dictionary, id: int, order: Dictionary) -> void:
+	_plate_back(walker)
+	_let_order_go(walker)
+	walker.doing = "idle"
+	walker.wait = 0.5
+	var orders: Dictionary = _home().state.get("meal_orders", {})
+	var kept := {}
+	for other: int in walker.get("unreachable", {}):
+		if orders.has(other):
+			kept[other] = walker.unreachable[other]
+	kept[id] = _reach_key(id, order)
+	walker.unreachable = kept
+
+
+# A Counter hand on an order: still serving their till, as far as the queue's concerned. They're back the moment someone
+# queues while there's no plate in their hands yet (_is_wanted_back), or once it's brought.
+func is_returning(walker: Dictionary) -> bool:
+	return walker.get("order", 0) != 0 and _home().state.get("staff", {}).get(walker.name, {}).get("job", "") == "counter"
+
+
+# A Counter hand on an order whose till, the one they keep, has someone queueing or a ticket up.
+func _is_wanted_back(walker: Dictionary) -> bool:
+	if not is_returning(walker):
+		return false
+	var state := _home().state
+	var till := Dishes.spot_for(state, state.staff[walker.name].get("post", 0))
+	var build: Dictionary = state.builds.get(till, {})
+	if build.is_empty() or (build.get("waiting", 0) <= 0 and build.get("ticket") == null):
+		return false
+	return works(walker, till)

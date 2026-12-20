@@ -250,3 +250,102 @@ func test_looking_for_an_order_is_cheap(t):
 	print("  a look at 18 orders took %d us (bar 40)" % best)
 	t.eq(land.staff._next_order(ash, land.state.staff.Ash), 0, "")
 	t.ok(best < 40.0, "")
+
+
+# Review I1: Kim's out with a plate when the next diner reaches the front. She's serving the till still, so no bell; she
+# takes the order once she's back.
+func test_a_diner_at_the_front_while_kim_carries_rings_no_bell(t):
+	cafe([SAM], true, true)
+	salads()
+	var next := held_shopper()
+	var kim := worker("counter", counter, "Kim")
+	hungry()
+	t.ok(drive_until(func(): return kim.carries != "" and kim.has("order"), 300.0), "")
+	# Held out there with the plate, so the diner's at the front while she's away.
+	kim.wait = 1e9
+	land.take_changes()
+	land.traffic.shoppers.append(next)
+	t.ok(drive_until(func(): return land.state.builds[counter].get("ticket") != null, 120.0), "at the front")
+	t.eq(land.take_changes().filter(func(c): return c.do == "bell").size(), 0, "no bell")
+	kim.wait = 0.0
+	t.ok(drive_until(func(): return not order_of(next).is_empty(), 120.0), "Kim's back and takes it")
+
+
+# Review I1: a goods buyer queues for Kim while she carries, never off to the honesty box.
+func test_a_goods_buyer_waits_for_kim_while_she_carries(t):
+	cafe([SAM], true, true)
+	salads()
+	fill(crate_in, {"wood": 20})
+	land.request(SAM, "till_sells", {"id": counter, "what": "wood", "is_on": true})
+	land.traffic.else_roll = 0.9
+	var box := till_selling(["wood"], Vector2i(26, 8))
+	var kim := worker("counter", counter, "Kim")
+	hungry()
+	t.ok(drive_until(func(): return kim.carries != "" and kim.has("order"), 300.0), "")
+	kim.wait = 1e9
+	t.ok(land.traffic.could_serve(counter), "Kim could serve there")
+	var car := land.traffic.add(true, "car", ["wood"])
+	car.many = 4
+	var went := false
+	var queued := 0.0
+	for i in int(180.0 / 0.05):
+		drive(0.05)
+		went = went or land.traffic.shopper(car.id).get("doing", "") == "to_box"
+		var ticket: Variant = land.state.builds[counter].get("ticket")
+		if ticket != null and ticket.has("item"):
+			queued += 0.05
+			if queued >= 3.0:
+				break
+	t.eq([queued >= 3.0, went, land.state.builds[box].get("coins", 0)], [true, false, 0], "waited in the queue")
+	kim.wait = 0.0
+	t.ok(drive_until(func(): return land.today.sold.has("wood"), 120.0), "sold at the counter")
+
+
+# Review I1: on her way to the fridge, nothing in hand yet, Kim's called back the moment someone queues.
+func test_on_the_way_to_the_fridge_kim_is_called_back(t):
+	cafe()
+	salads()
+	var next := held_shopper()
+	var kim := worker("counter", counter, "Kim")
+	var one := hungry()
+	t.ok(drive_until(func(): return kim.get("order", 0) == one.id and kim.doing == "fetching", 300.0), "")
+	kim.wait = 1e9
+	land.traffic.shoppers.append(next)
+	t.ok(drive_until(func(): return land.state.builds[counter].get("waiting", 0) > 0 or land.state.builds[counter].get("ticket") != null, 60.0), "")
+	kim.wait = 0.0
+	drive(0.1)
+	t.eq([kim.has("order"), kim.carries, order_of(one).by, order_of(one).state, Bag.count(land.state.builds[fridge].slots, "garden_salad")],
+		[false, "", "", MealOrders.READY, 5], "let go, nothing taken")
+	t.ok(drive_until(func(): return not order_of(next).is_empty(), 60.0), "back to take the order")
+
+
+# Review I2: a customer staff can't walk to is left alone until something changes, and she gets on with restocking.
+func test_a_customer_she_cant_get_to_is_left_for_restocking(t):
+	cafe()
+	salads()
+	till_selling(["pumpkins"], Vector2i(24, 4))
+	out_back(Vector2i(33, 8), {"pumpkins": 40})
+	var one := ordered()
+	t.ok(drive_until(func(): return land.traffic.shopper(one.id).get("doing", "") == "awaiting", 60.0), "standing")
+	var cell := Vector2i(land.traffic.shopper(one.id).stand.floor())
+	for side in Plot.SIDES:
+		piece(Edges.between(cell, cell + side), "timber_wall")
+	var ash := handy("Ash")
+	t.ok(drive_until(func(): return ash.has("trip"), 30.0), "off restocking")
+	t.eq([order_of(one).state, order_of(one).by, ash.get("unreachable", {}).has(one.id), Bag.count(land.state.builds[fridge].slots, "garden_salad")],
+		[MealOrders.READY, "", true, 5], "")
+
+
+# Review M1: taking an order works the orders out, so it's the step's one slow look.
+func test_taking_an_order_is_the_steps_slow_look(t):
+	cafe()
+	salads()
+	var kim := worker("counter", counter, "Kim")
+	at_front()
+	kim.seen = land.state.builds[counter].ticket.id
+	land.staff._planned = true
+	land.staff._counter(kim, counter, land.state.builds[counter])
+	t.ok(land.state.builds[counter].get("ticket") != null, "not in a step that's had its look")
+	land.staff._planned = false
+	land.staff._counter(kim, counter, land.state.builds[counter])
+	t.eq([land.state.builds[counter].get("ticket"), land.staff._planned], [null, true], "")

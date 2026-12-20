@@ -657,15 +657,16 @@ func _queues(seconds: float) -> void:
 				home.service.ticketed(counter)
 			# Goods need no fetching: they're handed over from the shelf. Nor does an order: it's only taken.
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.is_behind(state, build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter)) \
+				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter \
+					or home.staff.is_returning(one))) \
 					and (ticket.has("item") or ticket.get("order", false) or _has_nearby(build, ticket.dish)))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
 
 
 # Whether this staff walker works this counter: someone whose job is the counter, and it's their own post. A Stocker
-# standing behind it doesn't serve anyone. With _queues, they serve it from behind it, or while out helping (Staff's walker
-# helping): they've been called back already.
+# standing behind it doesn't serve anyone. With _queues, they serve it from behind it, while out helping (Staff's walker
+# helping): they've been called back already, or while out on an order (Staff.is_returning): they're back soon.
 func _serves_at(walker: Dictionary, counter: int) -> bool:
 	return _home().staff.works(walker, counter)
 
