@@ -400,7 +400,7 @@ func test_ten_in_dots(t):  # Review Focus 3, across PCs
 		if Town.layout().builds[id].get("shows", "") == "radish_seeds":
 			radish = id
 	var spots := spots_by(radish)
-	t.eq(spots.size(), names.size(), "room for ten by the radishes")
+	t.eq(spots.size(), names.size(), "ten half-tile spots in reach of the radishes")
 	for i in names.size():
 		walk_in_town(_sessions[i], spots[i])
 	run_until(func(): return range(names.size()).all(func(i): return sam.world.spot_of(names[i]) == Town.to_sim(spots[i])))

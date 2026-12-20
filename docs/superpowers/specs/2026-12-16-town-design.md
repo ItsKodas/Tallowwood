@@ -491,9 +491,11 @@ Each call was made for the owner, and each says how to undo it.
 - **Call made for the owner: a keeper's "Your mate … got …" can run to 4 bubble lines** with a 16-letter name. *Why:*
   the copy is kept word for word, and it's no taller than the drivers' "… built the fire?". Ordinary names take 3 lines.
   *Undo:* shorter copy, or a wider bubble.
-- **Call made for the owner: the back-from-town line's coming part says "and N more things",** and the carried part
-  stops naming its leftover kind when three or more kinds are coming. *Why:* with three kinds each way and a 16-letter
-  name, the line ran past the news box. *Undo:* `TownWords`' back line.
+- **Call made for the owner: the back-from-town line's coming part says "and N more things".** The carried part
+  normally names a single leftover kind ("a radio, a day pack and some tomato seeds"), but leaves it unnamed ("and N
+  more things") when three or more kinds are coming. *Why:* with three kinds each way and a 16-letter name, the line
+  ran past the news box. *Undo:* in `town_words.gd`, `back()` passes `names_one_left` to `things()`: `true` for the
+  coming part names its leftover, and `true` always for the carried part names it every time.
 - **Call made for the owner: Bert's counter moved two cells nearer his door,** so he greets you there like the others.
   *Why:* one cell still left him out of hello range. *Undo:* his counter's cell in `Town`.
 - **Call made for the owner: the wagon wheel is 0.88 across, not 1.0.** *Why:* the look has to sit inside its 0.9 foot.
@@ -543,6 +545,21 @@ of Bert's shelves stays there, drawn shrunk, and from then on big finds go up on
 - F on a radio sitting on a table opens the table. This was already so before step 2.
 - Does anyone still ring Ray's, Col's or Dot's, or does everyone go to town for phone stock? (Also on the game plan's
   playtest checklist.)
+- Ray's front hides Dot's west shelf from the street.
+- The buy card partly covers the keeper's hello bubble.
+- After Buy wakes up with no answer, the count is locked, and the card doesn't say why.
+- The count's cap is fixed when the card opens. If the bag changes meanwhile, the host says "No room" and nothing is
+  lost.
+- Only 9 whole cells are in reach of Dot's radish shelf, so ten friends buying there stand crowded.
+- The truck grille's slats are faint at stop zoom.
+- The awning's guy ropes barely show, and the frangipani almost vanishes at night.
+
+For the code (no owner decision needed):
+
+- A friend who joins mid-trip hears Jo's whole day named. This is by design.
+- A rename makes a keeper say a memory once more.
+- A connected PC that misses `in_town` misses a `this_trip` reset. This predates step 2.
+- `test_taken_off_finds_go_back_to_the_pool` is weak. This predates step 2.
 
 ## Calls I made that the owner should check
 
