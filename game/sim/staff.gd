@@ -429,7 +429,9 @@ func _stock(walker: Dictionary) -> void:
 
 
 # The two bin runs for a Stocker or a Whatever's needed hand who works in zone (ANYWHERE: the whole land), as callables: the
-# rotten and burnt food off the shops' storage first, then off any storage. A zoned one only takes from their zone's storage.
+# rotten and burnt food off the shops' storage first, then off any storage. A zoned one only takes from their zone's storage,
+# and from piles and pallets standing on its tiles (they're always zone 0 in the index, but a plate with nowhere to go is
+# put down beside whoever held it, so in a zone that's where it lands).
 func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 	var shops := Stocking.shop_storage(state)
 	var only: Variant = null
@@ -437,6 +439,9 @@ func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 		var mine := {}
 		for id in Zones.storage_in(state, zone):
 			mine[id] = true
+		for id in Zones.index(state).get(0, {}).get("loose", []):
+			if Zones.zone_at(state, Zones.cell_of(state, state.builds[id])) == zone:
+				mine[id] = true
 		var theirs := {}
 		for id in shops:
 			if mine.has(id):
@@ -1263,6 +1268,10 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 	if till != 0 and not state.builds.has(till):
 		_release(walker)
 		till = 0
+	# A plate from a job before this one (a Counter hand moved to Whatever's needed mid-fetch) goes back first.
+	if till == 0 and walker.carries != "":
+		_plate_back(walker)
+		walker.doing = "idle"
 	if till != 0:
 		var build: Dictionary = state.builds[till]
 		var spot := _behind_spot(build)

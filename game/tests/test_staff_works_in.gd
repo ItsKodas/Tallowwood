@@ -128,9 +128,9 @@ func test_staff_in_a_zone_park_by_it(t):
 func test_a_stocker_in_a_zone_bins_only_that_zone(t):
 	shop()
 	var other := other_shop()
-	var back := out_back(Vector2i(30, 12))
+	var back_crate := out_back(Vector2i(30, 12))
 	put("bin", Vector2i(36, 8))
-	for id in [crate_in, other_crate, back]:
+	for id in [crate_in, other_crate, back_crate]:
 		fill(id, {"rotten_food": 3})
 	var walker := {"name": "Mo", "at": Vector2(30.5, 5.5)}
 	var from := func(run: Callable) -> Array:
@@ -147,6 +147,31 @@ func test_a_stocker_in_a_zone_bins_only_that_zone(t):
 	runs = land.staff._bin_runs(land.state, walker, Staff.ANYWHERE)
 	var shelves := [crate_in, other_crate]
 	shelves.sort()
-	var every := [crate_in, other_crate, back]
+	var every := [crate_in, other_crate, back_crate]
 	every.sort()
 	t.eq([from.call(runs[0]), from.call(runs[1])], [shelves, every], "Anywhere: every shop's, then everywhere")
+
+
+# Rotten food spilt on the ground in a zone (a plate with nowhere to go is put down beside whoever held it) is binned by a
+# Stocker who works there, though piles are always zone 0 in the index; one spilt in another zone isn't.
+func test_a_stocker_in_a_zone_bins_what_is_spilt_in_it(t):
+	shop()
+	var other := other_shop()
+	put("bin", Vector2i(36, 8))
+	var spill := func(near: Vector2i) -> int:
+		var before: Array = Zones.index(land.state).get(0, {}).get("loose", []).duplicate()
+		for spot in Trips.spill_plan(land.state, near, Ages.ROTTEN, 2, {}):
+			Trips.lay(land, spot, Ages.ROTTEN, {})
+		var after: Array = Zones.index(land.state).get(0, {}).get("loose", [])
+		var laid := after.filter(func(id): return not id in before)
+		return laid[0] if laid.size() == 1 else 0
+	var here: int = spill.call(Vector2i(Plot.middle_of(land.state.builds[crate_in]).floor()))
+	var there: int = spill.call(Vector2i(Plot.middle_of(land.state.builds[other_crate]).floor()))
+	t.ok(here != 0 and there != 0, "a pile each: %d, %d" % [here, there])
+	t.eq([Zones.zone_at(land.state, Zones.cell_of(land.state, land.state.builds[here])), Zones.zone_at(land.state, Zones.cell_of(land.state, land.state.builds[there]))], [zone, other], "on each zone's tiles")
+	var walker := {"name": "Mo", "at": Vector2(30.5, 5.5)}
+	var ids := func(zone_id: int) -> Array:
+		return land.staff._bin_runs(land.state, walker, zone_id)[1].call().get("pickups", []).map(func(p): return p.id)
+	t.eq(ids.call(zone), [here], "their zone's spill")
+	t.eq(ids.call(other), [there], "")
+	t.eq(ids.call(Staff.ANYWHERE).size(), 2, "Anywhere: both")
