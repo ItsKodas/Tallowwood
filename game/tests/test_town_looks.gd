@@ -1,11 +1,18 @@
 extends RefCounted
 
-# How the town things look: Lorna's neon and boards and Bert's finds, as builds at the stop and as icons, and the neon and
-# lamps lit only when they count as lit.
+# How the town things look: Lorna's neon and boards, Bert's finds, and Ray's, Col's and Dot's own things, as builds at the
+# stop and as icons, and the neon and lamps lit only when they count as lit. Also the phone stock on the shops' displays.
+
+# Bert's finds from step 1. Task 4 draws the eight that came after, and these go over TownStock.ALL then.
+const STEP_ONE_FINDS := 12
+
+
+func town_items() -> Array:
+	return TownStock.LORNAS + TownStock.RAYS + TownStock.COLS + TownStock.DOTS + TownStock.FINDS.slice(0, STEP_ONE_FINDS) + TownStock.ORDINARY
 
 
 func test_every_town_item_has_a_look_and_icon(t):
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+	for item in town_items():
 		var node := TownThingsLook.make(item)
 		t.ok(node != null and node.get_child_count() > 0, item)
 		node.free()
@@ -15,7 +22,7 @@ func test_every_town_item_has_a_look_and_icon(t):
 
 # Each stands on the ground inside its cells whichever way it's turned, and is big enough to make out.
 func test_each_stands_in_its_cells(t):
-	for what in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY + ["town_table", "town_shelf", "town_floor"]:
+	for what in town_items() + ["town_table", "town_shelf", "town_floor"]:
 		var shape := BuildLook.mesh(what)
 		t.ok(shape.get_surface_count() > 0, "%s has a shape" % what)
 		var size: Vector2i = Things.BUILDS[what].size
@@ -37,7 +44,7 @@ func test_the_floor_spot_is_low(t):
 
 # What rides on a table or a ledge stands on its foot: nothing reaches below it, and it's no deeper than a ledge allows.
 func test_riders_stand_on_their_feet(t):
-	for what in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+	for what in town_items():
 		if not what in Tops.RIDERS:
 			continue
 		var box := BuildLook.mesh(what).get_aabb()
@@ -50,10 +57,10 @@ func test_riders_stand_on_their_feet(t):
 		t.ok(box.size.y <= 0.8, "%s isn't too tall to ride: %.2f" % [what, box.size.y])
 
 
-# Those that light up have a lit part, and those that don't, don't.
+# Those that light up have a lit part, and those that don't, don't. Bunting counts as lit by day, but it never shines.
 func test_what_lights_up_has_a_lit_part(t):
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
-		var is_lit: bool = Things.BUILDS[item].has("lit")
+	for item in town_items():
+		var is_lit: bool = Things.BUILDS[item].get("lit", "") in [TownStock.LIT_OPEN, TownStock.LIT_NIGHT]
 		t.eq(TownThingsLook.lit_mesh(item) != null, is_lit, item)
 		var node := TownThingsLook.make(item)
 		t.eq(node.find_child("Lit", false, false) != null, is_lit, "%s: its node" % item)
@@ -62,7 +69,8 @@ func test_what_lights_up_has_a_lit_part(t):
 
 # The seats people sit on are as high as they're drawn.
 func test_seats_are_as_high_as_drawn(t):
-	for what in ["find_bus_bench", "find_tractor_seat"]:
+	t.eq(TownThingsLook.SEAT_TOPS.camp_chair, 0.32)
+	for what in ["find_bus_bench", "find_tractor_seat", "camp_chair"]:
 		t.ok(TownThingsLook.SEAT_TOPS.has(what), what)
 		t.near(Rest.SITS[what][0], TownThingsLook.SEAT_TOPS.get(what, -1.0), "%s: sat on at its seat's top" % what)
 
@@ -103,7 +111,7 @@ func test_a_lamp_lights_less_than_a_lantern(t):
 
 
 func test_icons_are_eleven_square_in_known_colours(t):
-	for name in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY + ["taxi"]:
+	for name in town_items() + ["taxi"]:
 		var rows: PackedStringArray = (IconPictures.PICTURES.get(name, "") as String).strip_edges().split("\n")
 		t.eq(rows.size(), IconPictures.SIZE, name)
 		for row in rows:
@@ -111,6 +119,75 @@ func test_icons_are_eleven_square_in_known_colours(t):
 			for letter in row:
 				t.ok(letter == "." or IconPictures.COLORS.has(letter), "%s: colour %s" % [name, letter])
 		t.ok(Icons.texture(name) != null, name)
+
+
+# Ray's, Col's and Dot's phone stock stands on their displays as itself.
+func test_phone_stock_has_a_look_on_display(t):
+	for shop in TownStock.BUSINESSES:
+		for item in Pages.BUSINESSES[TownStock.BUSINESSES[shop]].sells:
+			var node := TownThingsLook.make(item)
+			t.ok(node.get_child_count() > 0 and TownThingsLook.mesh(item).get_aabb().size.y > 0.0, item)
+			t.ok(node.find_child("Lit", false, false) == null, "%s never shines" % item)
+			node.free()
+	# The packs stand upright, as big as they are.
+	for pack in [["day_pack", Vector3(0.34, 0.42, 0.2)], ["hiking_pack", Vector3(0.4, 0.62, 0.26)]]:
+		var box := TownThingsLook.mesh(pack[0]).get_aabb()
+		t.ok(box.position.y >= -0.001, "%s stands on its foot: %s" % [pack[0], box])
+		t.ok(absf(box.size.y - pack[1].y) < 0.06, "%s is as tall as it is: %s" % [pack[0], box.size])
+		t.ok(absf(box.size.x - pack[1].x) < 0.08, "%s is as wide as it is: %s" % [pack[0], box.size])
+	# Dot's seeds are the piles a shelf shows, no wider than a display.
+	for item in Pages.BUSINESSES.seeds.sells:
+		var box := TownThingsLook.mesh(item).get_aabb()
+		t.ok(box.size.x <= 1.6 + 0.001 and box.size.z <= 0.7 + 0.001, "%s fits a display: %s" % [item, box.size])
+
+
+# Ray's, Col's and Dot's own things are as tall as they're meant to be.
+func test_their_own_things_are_their_height(t):
+	for what in [["valve_radio", 0.56], ["camp_chair", 0.8], ["bunting", 1.5], ["canvas_awning", 1.9], ["pot_fern", 0.45], ["pot_frangipani", 1.3]]:
+		var high := TownThingsLook.mesh(what[0]).get_aabb().end.y
+		t.ok(absf(high - what[1]) < 0.06, "%s: %.2f high" % [what[0], high])
+
+
+func test_bunting_never_shines(t):
+	t.eq([TownThingsLook.lit_mesh("bunting"), TownThingsLook.light_of("bunting")], [null, {}])
+	var builds := {1: town_build("bunting", Vector2i(10, 10))}
+	var drawing := drawn(builds, {"builds": builds, "floors": {}, "walls": {}})
+	for hour in [12.0, 22.0]:
+		drawing.step(0.0, hour, 1.0 if Rest.is_night(hour) else 0.0, Vector2.ZERO)
+		t.ok(not is_glowing(drawing, 1), "at %.1f" % hour)
+		t.eq(drawing.lights(), [], "no light at %.1f" % hour)
+	drawing.free()
+
+
+# The valve radio is no bigger than VALVE_SIZE, and its dial lights at its own dial, not the wireless's.
+func test_the_valve_radio_shows_its_dial(t):
+	var box := TownThingsLook.mesh("valve_radio").get_aabb()
+	var most := TownThingsLook.VALVE_SIZE
+	t.ok(box.size.x <= most.x + 0.001 and box.size.y <= most.y + 0.001 and box.size.z <= most.z + 0.001, "no bigger than VALVE_SIZE: %s" % box.size)
+	t.ok(box.size.y >= most.y - 0.01, "as tall as VALVE_SIZE: %s" % box.size)
+	t.ok(BuildLook.dial_light() != BuildLook.dial_light(TownThingsLook.VALVE_DIAL), "two dial lights")
+	t.ok(BuildLook.dial_light(TownThingsLook.VALVE_DIAL) == BuildLook.dial_light(TownThingsLook.VALVE_DIAL), "kept")
+	var light := BuildLook.dial_light(TownThingsLook.VALVE_DIAL).get_aabb()
+	t.ok(light.get_center().distance_to(TownThingsLook.VALVE_DIAL + Vector3(0.0, 0.0, -0.002)) < 0.002, "on the valve's dial: %s" % light)
+	t.ok(light.position.z < box.position.z + 0.01, "in front of the case: %s" % light)
+	var all := {7: town_build("valve_radio", Vector2i(4, 4)).merged(RadioDial.fields({}))}
+	var drawing := drawn(all, {"builds": all, "floors": {}, "walls": {}})
+	var one: Dictionary = drawing._drawn[7]
+	t.ok(one.has("dial"), "a valve radio has a dial light")
+	t.ok(one.has("dial") and one.dial.mesh == BuildLook.dial_light(TownThingsLook.VALVE_DIAL), "at the valve's dial")
+	t.ok(one.has("dial") and not one.dial.visible, "dark while it's off")
+	all[7] = all[7].merged({"is_on": true, "station": "jazz", "volume": 3, "tuned_by": "Sam"}, true)
+	drawing.change(7)
+	t.ok(one.has("dial") and one.dial.visible, "lit once it's tuned in")
+	# Someone just behind its dial, as the camera sees it: the light goes out with the case.
+	var spot: Vector3 = one.node.transform * TownThingsLook.VALVE_DIAL
+	var behind := spot - Iso.camera_basis().z * 1.0
+	var was: Array = Blocks.thin
+	Blocks.thin = [Vector4(behind.x, behind.y, behind.z, 1.0)]
+	drawing.light_dials()
+	t.ok(not one.dial.visible, "out while the case is thin")
+	Blocks.thin = was
+	drawing.free()
 
 
 # Builds of town things, drawn as Builds draws them, with the world they're in.

@@ -318,6 +318,14 @@ func widen(from: int, middle: Vector3, by: float, to := -1) -> void:
 		_normals[i] = (_normals[i] / stretch).normalized()
 
 
+# Turns the corners from from on by turn, about 0, 0, 0, then moves them by at: for shapes such as a loft or a lump that can't
+# be turned as they're made.
+func turn_from(from: int, turn: Basis, at := Vector3.ZERO) -> void:
+	for i in range(from, _points.size()):
+		_points[i] = at + turn * _points[i]
+		_normals[i] = (turn * _normals[i]).normalized()
+
+
 # by makes it that much bigger each way. A person's shared shapes carry how much of each of their colours every corner takes,
 # in uv and uv2; see PersonLook.
 func mesh(material: Material = matte(), by := Vector3.ONE, uv := PackedVector2Array(), uv2 := PackedVector2Array()) -> ArrayMesh:

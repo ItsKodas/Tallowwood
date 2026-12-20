@@ -2,8 +2,9 @@ class_name TownThingsLook
 extends RefCounted
 
 # What comes home from Tallowwood, as shapes: Lorna's neon and painted boards, Bert's one-off finds and his ordinary pieces,
-# and the shops' own plain timber displays. The same shapes stand at the stop and in town. As every build, the middle of its
-# cells is 0, 0 and its front faces -z before it's turned. What lights up has a second shape, its lit part (lit_mesh), that
+# Ray's, Col's and Dot's own things, and the shops' own plain timber displays. Their phone stock stands on their displays as
+# itself. The same shapes stand at the stop and in town. As every build, the middle of its cells is 0, 0 and its front faces
+# -z before it's turned. What lights up has a second shape, its lit part (lit_mesh), that
 # shines by itself and is only shown while TownStock.is_lit says it's lit. See Builds.
 
 # Lorna's neon: tubes in pink or blue on a dark backing, on a low base, no wider or taller than these.
@@ -95,7 +96,7 @@ const WORDS_IN := 0.1
 const LINE_GAP := 2
 
 # How high the top of each seat is, as Rest.SITS has it.
-const SEAT_TOPS := {"find_bus_bench": 0.28, "find_tractor_seat": 0.3}
+const SEAT_TOPS := {"find_bus_bench": 0.28, "find_tractor_seat": 0.3, "camp_chair": 0.32}
 
 # The lamps' light: where it comes from, as the lantern's does, and how far it goes. A small lamp lights less than a lantern.
 const LAMP_LIGHT := Color(5.0, 2.4, 0.8) * 0.5
@@ -142,6 +143,46 @@ const RUST := Color("8a4a2c")
 const KERO_GLASS := Color("5f9a7a")
 const CHIMNEY := Color("dbe8e2")
 const RAIL_LAMP := Color("7a2a2a")
+# Ray's valve radio: a cathedral-top case in honey timber, no bigger than VALVE_SIZE, with darker edging, a cloth grille in
+# its arch and an amber dial. VALVE_DIAL is the middle of the dial's window, where its light goes. VALVE_ARCH is the arch's
+# rings, [up from the shoulder, half as wide], and VALVE_CLOTH_EDGE the cloth's edge, [up from the ground, half as wide].
+const VALVE_SIZE := Vector3(0.46, 0.56, 0.26)
+const VALVE_DIAL := Vector3(0.0, 0.2, -0.135)
+const VALVE_WOOD := Color("b07a45")
+const VALVE_EDGE := Color("6e4526")
+const VALVE_CLOTH := Color("d8c39a")
+const VALVE_AMBER := Color("e8c05a")
+const VALVE_ARCH := [Vector2(0.0, 0.22), Vector2(0.065, 0.21), Vector2(0.12, 0.18), Vector2(0.165, 0.135), Vector2(0.195, 0.085), Vector2(0.215, 0.035)]
+const VALVE_CLOTH_EDGE := [Vector2(0.355, 0.118), Vector2(0.41, 0.108), Vector2(0.465, 0.09), Vector2(0.505, 0.062), Vector2(0.527, 0.033), Vector2(0.537, 0.0)]
+# The top of its case, where the arch starts, and how deep the case is.
+const VALVE_SHOULDER := 0.345
+const VALVE_DEEP := 0.23
+const NEEDLE := Color("2a2438")
+# Col's.
+const CANVAS_GREEN := Color("5f7f4a")
+const CANVAS := Color("d8c9a0")
+const STRIPE := Color("b8452f")
+const ROPE := Color("c8b88a")
+const BUNTING := [Color("d94a3d"), Color("ffd45c"), Color("5f9fe0"), Color("4fa75a"), Color("fff3d6")]
+const BUNTING_HIGH := 1.5
+const BUNTING_SAG := 0.15
+const PENNANTS := 9
+const AWNING_FRONT := 1.9
+const AWNING_BACK := 1.6
+# Dot's.
+const POT_GLAZE := Color("3f7f8c")
+const FRONDS := [Color("5f9a4a"), Color("4f8a3e")]
+const LEAF := Color("4f8a3e")
+const TRUNK := Color("9a958c")
+const PETAL := Color("fff3d6")
+const PETAL_MIDDLE := Color("ffd45c")
+# Col's packs on a display, upright: [size, canvas].
+const PACKS := {"day_pack": [Vector3(0.34, 0.42, 0.2), Color("4f7fa0")], "hiking_pack": [Vector3(0.4, 0.62, 0.26), Color("b8452f")]}
+const PACK_STRAP := Color("3a3533")
+const MAT := Color("e0c060")
+# Dot's seeds as they stand on a display: the piles a storage shelf shows, half a stack in this much room.
+const SEED_ROOM := AABB(Vector3(-0.8, 0.0, -0.35), Vector3(1.6, 0.3, 0.7))
+
 # The shops' displays are plain timber: a table with its top this high, a two-shelf stand with its top shelf this high, and
 # a low plinth on the floor, where what's on show goes.
 const TOPS := {"town_table": 0.75, "town_shelf": 0.95, "town_floor": 0.18}
@@ -178,9 +219,9 @@ static func mesh(what: String) -> Mesh:
 	return Blocks.keep("town %s" % what, func(): return _parts(what)[0].mesh())
 
 
-# What shines by itself while it's lit, or null for what never lights.
+# What shines by itself while it's lit, or null for what never lights. Bunting counts as lit by day, but it's only flags.
 static func lit_mesh(what: String) -> Mesh:
-	if not Things.BUILDS.get(what, {}).has("lit"):
+	if not Things.BUILDS.get(what, {}).get("lit", "") in [TownStock.LIT_OPEN, TownStock.LIT_NIGHT]:
 		return null
 	return Blocks.keep("town lit %s" % what, func(): return _parts(what)[1].mesh(Blocks.bright()))
 
@@ -266,6 +307,26 @@ static func _parts(what: String) -> Array:
 				_shelf(body)
 			"town_floor":
 				_plinth(body)
+			"valve_radio":
+				valve_radio(body, Vector3.ZERO)
+			"camp_chair":
+				_camp_chair(body)
+			"bunting":
+				_bunting(body)
+			"canvas_awning":
+				_awning(body)
+			"pot_fern":
+				_fern(body)
+			"pot_frangipani":
+				_frangipani(body)
+			# Phone stock, as it stands on a display in town.
+			"wireless":
+				GoodsLook.radio(body, Vector3.ZERO)
+			"day_pack", "hiking_pack":
+				_pack(body, what)
+			_:
+				if TownStock.business_of(what) == "seeds":
+					GoodsLook.pile(body, what, Things.STACK / 2, SEED_ROOM)
 	return [body, lit]
 
 
@@ -703,3 +764,215 @@ static func _plinth(blocks: Blocks) -> void:
 	blocks.box(Vector3(0.0, (top - board) / 2.0, 0.0), Vector3(1.88, top - board, 0.86), Paint.TIMBER_SHADE.darkened(0.45))
 	for i in 4:
 		blocks.box(Vector3(0.0, top - board / 2.0, -0.33 + i * 0.22), Vector3(1.94, board, 0.15), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+
+
+# Ray's valve radio, its feet at foot, by times as big, its front to -z before it's turned. Its build, its hand and its storage
+# slot all draw it here, as GoodsLook.radio draws the wireless.
+static func valve_radio(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	var at := func(spot: Vector3) -> Vector3: return foot + turn * (spot * by)
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(at.call(middle), size * by, color, turn)
+	var rod := func(a: Vector3, b: Vector3, thick: float, color: Color) -> void:
+		_rod(blocks, at.call(a), at.call(b), thick * by, color, thick * by)
+	# Facing out of the front.
+	var out := turn * Basis(Vector3.RIGHT, -PI / 2.0)
+	var disc := func(middle: Vector3, thick: float, radius: float, color: Color) -> void:
+		blocks.tube(at.call(middle), thick * by, radius * by, radius * by, color, 10, out)
+	var deep := VALVE_DEEP
+	var front := -deep / 2.0
+	for x in [-0.18, 0.18]:
+		for z in [-0.075, 0.075]:
+			put.call(Vector3(x, 0.015, z), Vector3(0.05, 0.03, 0.05), VALVE_EDGE)
+	# The case, between a dark plinth and a dark band at its shoulder.
+	var low := 0.06
+	var band := VALVE_SHOULDER - 0.025
+	put.call(Vector3(0.0, low - 0.015, 0.0), Vector3(VALVE_SIZE.x, 0.03, deep), VALVE_EDGE)
+	put.call(Vector3(0.0, (low + band) / 2.0, 0.0), Vector3(VALVE_SIZE.x - 0.02, band - low, deep), VALVE_WOOD)
+	put.call(Vector3(0.0, (band + VALVE_SHOULDER) / 2.0, 0.0), Vector3(VALVE_SIZE.x, VALVE_SHOULDER - band, deep), VALVE_EDGE)
+	# The arched top.
+	var from := blocks.size()
+	blocks.loft(VALVE_ARCH.map(func(ring: Vector2) -> Array: return [(VALVE_SHOULDER + ring.x) * by, ring.y * by, deep / 2.0 * by]), VALVE_WOOD)
+	blocks.turn_from(from, turn, foot)
+	# The cloth in the arch, framed in the darker timber, with three fret bars across it.
+	var cloth := []
+	for side in [1.0, -1.0]:
+		var edge: Array = VALVE_CLOTH_EDGE.duplicate() if side > 0.0 else VALVE_CLOTH_EDGE.slice(0, -1)
+		if side < 0.0:
+			edge.reverse()
+		for point: Vector2 in edge:
+			cloth.append(at.call(Vector3(side * point.y, point.x, front - 0.0025)))
+	blocks.face(cloth, turn * Vector3.FORWARD, VALVE_CLOTH)
+	var frame: Array = VALVE_CLOTH_EDGE.map(func(point: Vector2) -> Vector2: return point + Vector2(0.006, 0.014))
+	for side in [-1.0, 1.0]:
+		for i in frame.size() - 1:
+			rod.call(Vector3(side * frame[i].y, frame[i].x, front - 0.004), Vector3(side * frame[i + 1].y, frame[i + 1].x, front - 0.004), 0.016, VALVE_EDGE)
+	rod.call(Vector3(-frame[0].y, frame[0].x, front - 0.004), Vector3(frame[0].y, frame[0].x, front - 0.004), 0.016, VALVE_EDGE)
+	rod.call(Vector3(0.0, 0.36, front - 0.007), Vector3(0.0, 0.525, front - 0.007), 0.02, VALVE_WOOD)
+	for x in [-1.0, 1.0]:
+		rod.call(Vector3(x * 0.07, 0.36, front - 0.007), Vector3(x * 0.035, 0.505, front - 0.007), 0.02, VALVE_WOOD)
+	# The amber dial in a dark surround, with its needle.
+	put.call(Vector3(VALVE_DIAL.x, VALVE_DIAL.y, (VALVE_DIAL.z + 0.003 + front) / 2.0), Vector3(0.33, 0.1, front - VALVE_DIAL.z - 0.003), VALVE_EDGE)
+	put.call(VALVE_DIAL, Vector3(0.3, 0.07, 0.006), VALVE_AMBER)
+	put.call(VALVE_DIAL + Vector3(-0.04, 0.0, -0.0075), Vector3(0.012, 0.064, 0.003), NEEDLE)
+	# Two knobs under it.
+	for x in [-0.11, 0.11]:
+		disc.call(Vector3(x, 0.1, front), 0.016, 0.03, VALVE_EDGE.darkened(0.25))
+		disc.call(Vector3(x, 0.1, front - 0.016), 0.004, 0.012, VALVE_WOOD)
+
+
+# A folding camp chair: green canvas slung on a steel frame, the legs crossed each side, arm rests and a cup ring in the right
+# one, as whoever sits in it has it.
+static func _camp_chair(blocks: Blocks) -> void:
+	var top: float = SEAT_TOPS.camp_chair
+	var steel := Paint.STEEL
+	var thick := 0.025
+	for x in [-0.23, 0.23]:
+		# The crossed legs.
+		_rod(blocks, Vector3(x, 0.015, -0.2), Vector3(x, top - 0.02, 0.17), thick, steel)
+		_rod(blocks, Vector3(x, 0.015, 0.17), Vector3(x, top - 0.02, -0.2), thick, steel)
+		# The rails the seat hangs from, the back's uprights and the arm.
+		_rod(blocks, Vector3(x, top - 0.015, -0.21), Vector3(x, top - 0.015, 0.18), thick, steel, thick)
+		_rod(blocks, Vector3(x, top - 0.02, 0.17), Vector3(x, 0.8, 0.33), thick, steel, thick)
+		_rod(blocks, Vector3(x, top - 0.015, -0.19), Vector3(x, 0.5, -0.17), thick, steel)
+		blocks.box(Vector3(x * 1.04, 0.51, 0.02), Vector3(0.06, 0.03, 0.42), CANVAS_GREEN)
+	# The seat sags a little in the middle.
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * 0.11, top - 0.03, -0.015), Vector3(0.23, 0.03, 0.37), CANVAS_GREEN, Basis(Vector3.BACK, side * 0.12))
+	# The back leans well back, so it catches the sky.
+	var lean := Basis(Vector3.RIGHT, atan2(0.16, 0.48))
+	blocks.box(Vector3(0.0, 0.57, 0.24), Vector3(0.44, 0.36, 0.03), CANVAS_GREEN, lean)
+	# The cup ring, on the right arm's front end.
+	blocks.tube(Vector3(0.29, 0.49, -0.12), 0.035, 0.05, 0.05, steel, 10)
+	blocks.tube(Vector3(0.29, 0.492, -0.12), 0.035, 0.036, 0.036, Color("2a2438"), 10)
+
+
+# Bunting: a line of flags between two thin poles at the ends of its tiles, sagging in the middle, the flags in turn.
+static func _bunting(blocks: Blocks) -> void:
+	var end := 0.95
+	var tied := BUNTING_HIGH - 0.06
+	for x in [-end, end]:
+		blocks.box(Vector3(x, BUNTING_HIGH / 2.0, 0.0), Vector3(0.04, BUNTING_HIGH, 0.04), Paint.TIMBER)
+		blocks.box(Vector3(x, 0.03, 0.0), Vector3(0.1, 0.06, 0.1), Paint.TIMBER_SHADE)
+	var sag := func(x: float) -> float: return tied - BUNTING_SAG * (1.0 - pow(x / end, 2.0))
+	var pieces := 12
+	for i in pieces:
+		var a: float = -end + i * end * 2.0 / pieces
+		var b: float = a + end * 2.0 / pieces
+		_rod(blocks, Vector3(a, sag.call(a), 0.0), Vector3(b, sag.call(b), 0.0), 0.012, Color("2a2438"), 0.012)
+	var each := end * 2.0 / PENNANTS
+	for i in PENNANTS:
+		var middle: float = -end + (i + 0.5) * each
+		var half := each * 0.36
+		var corners := [Vector3(middle - half, sag.call(middle - half), 0.0), Vector3(middle + half, sag.call(middle + half), 0.0),
+			Vector3(middle, sag.call(middle) - 0.2, 0.0)]
+		var color: Color = BUNTING[i % BUNTING.size()]
+		blocks.face(corners, Vector3.FORWARD, color)
+		blocks.face(corners, Vector3.BACK, color.darkened(0.08))
+
+
+# A canvas awning on four poles, higher at the front, with a red stripe and a scalloped valance along its front edge and a
+# guy rope from each front pole to a peg.
+static func _awning(blocks: Blocks) -> void:
+	var x := 0.9
+	var front := -0.36
+	var back := 0.4
+	for side in [-x, x]:
+		blocks.box(Vector3(side, AWNING_FRONT / 2.0, front), Vector3(0.05, AWNING_FRONT, 0.05), Paint.TIMBER)
+		blocks.box(Vector3(side, AWNING_BACK / 2.0, back), Vector3(0.05, AWNING_BACK, 0.05), Paint.TIMBER)
+	# The sheet, sloping from the front poles' tops down to the back's, a little past them each way.
+	var drop := Vector3(0.0, AWNING_BACK - AWNING_FRONT, back - front)
+	var slope := Basis(Vector3.RIGHT, atan2(-drop.y, drop.z))
+	var on_sheet := func(across: float, along: float, up := 0.0) -> Vector3:
+		return Vector3(across, AWNING_FRONT + 0.02, front) + drop.normalized() * along + slope * Vector3.UP * up
+	var long := drop.length() + 0.1
+	blocks.box(on_sheet.call(0.0, long / 2.0 - 0.06), Vector3(x * 2.0 + 0.1, 0.025, long), CANVAS, slope)
+	blocks.box(on_sheet.call(0.0, 0.0, 0.004), Vector3(x * 2.0 + 0.1, 0.025, 0.12), STRIPE, slope)
+	for i in 5:
+		var across: float = (i - 2) * (x * 2.0 + 0.1) / 5.0
+		blocks.box(Vector3(across, AWNING_FRONT - 0.05, front - 0.06), Vector3(0.34, 0.12, 0.03), STRIPE if i % 2 == 0 else CANVAS)
+		blocks.box(Vector3(across, AWNING_FRONT - 0.13, front - 0.06), Vector3(0.2, 0.06, 0.03), STRIPE if i % 2 == 0 else CANVAS)
+	for side in [-1.0, 1.0]:
+		var peg := Vector3(side * 0.98, 0.03, -0.47)
+		_rod(blocks, Vector3(side * x, AWNING_FRONT - 0.05, front), peg, 0.012, ROPE)
+		blocks.box(peg, Vector3(0.03, 0.06, 0.03), Paint.TIMBER_SHADE)
+
+
+# A glazed pot, wider at the top, with seven fronds arching out of it and drooping.
+static func _fern(blocks: Blocks) -> void:
+	var rim := 0.2
+	blocks.tube(Vector3.ZERO, rim, 0.09, 0.12, POT_GLAZE, 10)
+	blocks.tube(Vector3(0.0, rim - 0.025, 0.0), 0.035, 0.128, 0.128, POT_GLAZE.lightened(0.12), 10)
+	blocks.tube(Vector3(0.0, rim, 0.0), 0.008, 0.11, 0.11, SOIL, 10)
+	for i in 7:
+		var round_it := Basis(Vector3.UP, i * TAU / 7.0 + 0.3)
+		var is_tall := i % 2 == 0
+		# Up and out, then over and down: each a flat lump, made pointing out to -z and turned.
+		var rise := 1.3 if is_tall else 0.7
+		var long := 0.27 if is_tall else 0.13
+		var base := Vector3(0.0, rim, 0.0) + round_it * Vector3(0.0, 0.0, -0.03)
+		var up := Basis(Vector3.RIGHT, rise)
+		var from := blocks.size()
+		blocks.lump(Vector3(0.0, 0.0, -long / 2.0), Vector3(0.06, 0.018, long), FRONDS[i % 2], 6)
+		blocks.turn_from(from, round_it * up, base)
+		var tip := base + round_it * (up * Vector3(0.0, 0.0, -long * 0.9))
+		var down := Basis(Vector3.RIGHT, -0.55)
+		from = blocks.size()
+		blocks.lump(Vector3(0.0, 0.0, -0.05), Vector3(0.05, 0.016, 0.1), FRONDS[(i + 1) % 2], 6)
+		blocks.turn_from(from, round_it * down, tip)
+
+
+# A frangipani in a timber half-barrel with two iron bands: a grey trunk forking into three branches, each ending in long
+# leaves and two or three five-petal flowers.
+static func _frangipani(blocks: Blocks) -> void:
+	var barrel := 0.32
+	blocks.tube(Vector3.ZERO, barrel, 0.22, 0.25, Paint.TIMBER, 12)
+	for y in [0.06, 0.24]:
+		blocks.tube(Vector3(0.0, y, 0.0), 0.03, 0.235 + y * 0.1, 0.235 + y * 0.1 + 0.004, Paint.IRON, 12)
+	blocks.tube(Vector3(0.0, barrel, 0.0), 0.01, 0.23, 0.23, SOIL, 12)
+	var fork := Vector3(0.0, 0.68, 0.0)
+	blocks.tube(Vector3(0.0, barrel, 0.0), fork.y - barrel + 0.02, 0.045, 0.035, TRUNK, 7)
+	for i in 3:
+		var round_it := Basis(Vector3.UP, i * TAU / 3.0 + 0.5)
+		var tip := fork + round_it * Vector3(0.0, 0.38 + 0.04 * i, -0.2)
+		_rod(blocks, fork, tip, 0.04, TRUNK, 0.03)
+		# Long leaves round the tip, leaning out.
+		for j in 7:
+			var leaf := round_it * Basis(Vector3.UP, j * TAU / 7.0) * Basis(Vector3.RIGHT, 0.45)
+			var from := blocks.size()
+			blocks.lump(Vector3(0.0, 0.0, -0.15), Vector3(0.12, 0.03, 0.31), LEAF if j % 2 == 0 else LEAF.lightened(0.12), 6)
+			blocks.turn_from(from, leaf, tip + Vector3.UP * 0.02)
+		for k in 2 + i % 2:
+			var spot := tip + Vector3.UP * (0.1 + 0.04 * k) + round_it * Basis(Vector3.UP, k * 2.2) * Vector3(0.0, 0.0, -0.06)
+			_flower(blocks, spot, k * 0.7 + i)
+
+
+# Five cream petals round a yellow middle, facing up.
+static func _flower(blocks: Blocks, middle: Vector3, angle: float) -> void:
+	for p in 5:
+		var round_it := Basis(Vector3.UP, angle + p * TAU / 5.0)
+		blocks.box(middle + round_it * Vector3(0.0, 0.0, -0.035), Vector3(0.035, 0.015, 0.05), PETAL, round_it)
+	blocks.box(middle + Vector3.UP * 0.006, Vector3(0.026, 0.016, 0.026), PETAL_MIDDLE)
+
+
+# A pack standing up, its front to -z: a canvas body, a top flap, a front pocket, and two dark shoulder straps at the back.
+# The hiking pack has a rolled mat strapped under its flap.
+static func _pack(blocks: Blocks, what: String) -> void:
+	var size: Vector3 = PACKS[what][0]
+	var color: Color = PACKS[what][1]
+	var has_mat := what == "hiking_pack"
+	var body := size.y - (0.12 if has_mat else 0.05)
+	blocks.lump(Vector3(0.0, body / 2.0, 0.0), Vector3(size.x, body, size.z), color, 8)
+	blocks.box(Vector3(0.0, 0.025, 0.0), Vector3(size.x * 0.8, 0.05, size.z * 0.75), color.darkened(0.25))
+	if has_mat:
+		var along := Basis(Vector3.BACK, -PI / 2.0)
+		blocks.tube(Vector3(-size.x * 0.55, size.y - 0.065, 0.0), size.x * 1.1, 0.06, 0.06, MAT, 8, along)
+		for x in [-0.12, 0.12]:
+			blocks.tube(Vector3(x - 0.01, size.y - 0.065, 0.0), 0.02, 0.064, 0.064, PACK_STRAP, 8, along)
+	# The flap over the top, over the mat if there is one, and down the front a little, with a buckle.
+	var lid := size.y - 0.035
+	blocks.lump(Vector3(0.0, lid, -size.z * 0.1), Vector3(size.x * 0.82, 0.09, size.z * 0.9), color.lightened(0.15), 8)
+	blocks.box(Vector3(0.0, lid - 0.07, -size.z * 0.44), Vector3(size.x * 0.5, 0.1, 0.03), color.lightened(0.15))
+	blocks.box(Vector3(0.0, lid - 0.13, -size.z * 0.46), Vector3(0.05, 0.035, 0.02), Paint.STEEL)
+	blocks.lump(Vector3(0.0, body * 0.3, -size.z * 0.42), Vector3(size.x * 0.62, body * 0.34, size.z * 0.35), color.lightened(0.1), 8)
+	for x in [-1.0, 1.0]:
+		_rod(blocks, Vector3(x * size.x * 0.22, body * 0.85, size.z * 0.45), Vector3(x * size.x * 0.28, body * 0.12, size.z * 0.45), 0.035, PACK_STRAP)

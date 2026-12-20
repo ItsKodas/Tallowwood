@@ -294,6 +294,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = GoodsLook.RADIO_FOLDED * HELD_RADIO
 			most = 1
 			many = 1
+		"valve_radio":
+			# Held out front as the wireless is.
+			piece = TownThingsLook.VALVE_SIZE * HELD_RADIO
+			most = 1
+			many = 1
 		"bell":
 			# Held out front, a little smaller.
 			piece = GoodsLook.BELL * HELD_BELL
@@ -333,6 +338,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					blocks.box(at, piece - Vector3(0.0, 0.0, 0.012), GoodsLook.GLASS if number % 2 == 0 else GoodsLook.GLASS.darkened(0.18))
 				"wireless":
 					GoodsLook.radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, true, Basis(Vector3.UP, PI))
+				"valve_radio":
+					TownThingsLook.valve_radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, Basis(Vector3.UP, PI))
 				"bell":
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
 				"flowers":

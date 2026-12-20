@@ -1208,6 +1208,79 @@ ww.wwwwwU..
 ..rrSSSrr..
 ..rrrrrrr..
 ..SSSSSSS..""",
+	# Ray's, Col's and Dot's own.
+	"valve_radio": """
+...BBBBB...
+..BcbcbcB..
+.BcbcbcbcB.
+BbcbcbcbcbB
+BbcbcbcbcbB
+BbbbbbbbbbB
+BbyyykyyybB
+BbbbbbbbbbB
+BbbBbbbBbbB
+BBBBBBBBBBB
+.B.......B.""",
+	"camp_chair": """
+..S.....S..
+..SGGGGGS..
+..SGGGGGS..
+..SGGGGGS..
+SSSGGGGGSSs
+S.SSSSSSS.S
+.GGGGGGGGG.
+..S.....S..
+....S.S....
+....S.S....
+..S.....S..""",
+	"bunting": """
+B.........B
+Bk.......kB
+Brkk...kkwB
+Br.ykkkg.wB
+B..y.u.g..B
+B....u....B
+B.........B
+B.........B
+B.........B
+B.........B
+BB.......BB""",
+	"canvas_awning": """
+...........
+..wrwrwrw..
+.wrwrwrwrw.
+wrwrwrwrwrw
+rrrrrrrrrrr
+rr.ww.rr.ww
+B.........B
+B.B.....B.B
+B.B.....B.B
+B.B.....B.B
+B.B.....B.B""",
+	"pot_fern": """
+....gGg....
+..gg.G.Gg..
+.gG.gGg.Gg.
+gG.gGgGg.Gg
+g.gG.G.Gg.g
+..g.gGg.g..
+..uuuuuuu..
+...uuuuu...
+...uuuuu...
+....uuu....
+....UUU....""",
+	"pot_frangipani": """
+..w.....w..
+.wyw.w.wyw.
+GGwGwywGwGG
+.GGGGwGGGG.
+..GS.S.SG..
+...S.S.S...
+....SSS....
+..bbbbbbb..
+..SSSSSSS..
+..bbbbbbb..
+...SSSSS...""",
 	"taxi": """
 ...........
 ....yy.....
