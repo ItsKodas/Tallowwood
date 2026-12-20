@@ -361,8 +361,8 @@ func test_the_rider_sees_the_town_before_stepping_out(t):
 	tell()
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
 	t.eq(land.request(SAM, "taxi_go", {}), "")
 	tell()
@@ -370,7 +370,7 @@ func test_the_rider_sees_the_town_before_stepping_out(t):
 	# Off up the highway: my eye's on the cab, and there's no black yet.
 	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "")
 	t.eq(main.folks.place, Town.STOP, "")
-	t.ok(main.cab_look.visible and main.cab_look.position.x < Taxi.STAND.x - 1.0, "the cab's off: %s" % main.cab_look.position)
+	t.ok(main.cab_look.visible and main.cab_look.position.x < Taxi.stand_of(land.state).x - 1.0, "the cab's off: %s" % main.cab_look.position)
 	t.ok(main._middle().distance_to(Vector2(main.cab_look.position.x, main.cab_look.position.z)) < 0.01, "the camera's on it: %s" % main._middle())
 	t.ok(not main.ride_view.visible, "")
 	t.ok(main._radios.music.cab_level >= 0.0, "the cab's radio")
@@ -420,7 +420,7 @@ func test_friends_at_the_stop_see_no_fade(t):
 	tell()
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(JO, BY_THE_CAB)
+	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
 	t.eq(land.request(JO, "taxi_go", {}), "")
 	tell()
@@ -796,3 +796,37 @@ func test_a_turn_across_a_place_change(t):
 	await frames(2)
 	t.eq(Iso.turn, main._wanted_turn, "home, at the stop's turn")
 	close_main()
+
+
+# A cab rung away along the road comes, waits and goes the same way there as at the land's west end, moved along with it,
+# and comes along the lane only when the lane's clear by it there.
+func test_a_cab_away_along_the_road_is_drawn_there(t):
+	var along := Vector2(66.5, 0.0)
+	var now := DAY + 9.2
+	var at_end := a_day(9.0)
+	at_end.taxi.out = cab("waiting", now - SECOND, now + Taxi.WAITS)
+	var by_me := a_day(9.0)
+	by_me.taxi.out = at_end.taxi.out.duplicate(true)
+	by_me.taxi.stand = Taxi.STAND.x + along.x
+	t.eq(of_key(CabLook.poses(by_me, now, Town.STOP, {}), "out").map(func(pose): return pose.at), [Taxi.STAND + along], "waiting there")
+	for left in [CabLook.IN_SIGHT - 0.5, 2.0, 0.5]:
+		var coming: float = now + left / Day.SECONDS_AN_HOUR
+		at_end.taxi.out = cab("coming", coming, coming)
+		by_me.taxi.out = at_end.taxi.out.duplicate(true)
+		var here := of_key(CabLook.poses(at_end, now, Town.STOP, {}), "out")
+		var there := of_key(CabLook.poses(by_me, now, Town.STOP, {}), "out")
+		t.eq(there.map(func(pose): return pose.at), here.map(func(pose): return pose.at + along), "coming, %s s off" % left)
+	var car := [{"at": Taxi.STAND + along + Vector2(4.0, Plot.NEAR_LANE - Taxi.STAND.y), "kind": "car"}]
+	var soon := now + (CabLook.IN_SIGHT - 0.5) / Day.SECONDS_AN_HOUR
+	by_me.taxi.out = cab("coming", soon, soon)
+	var seen := {}
+	CabLook.poses(by_me, now, Town.STOP, seen, car)
+	t.ok(seen.values().has(false), "a car in the lane by it keeps it off the lane: %s" % [seen])
+	seen = {}
+	CabLook.poses(by_me, now, Town.STOP, seen, [{"at": Vector2(4.0, Plot.NEAR_LANE), "kind": "car"}])
+	t.ok(not seen.values().has(false), "but not one by the land's west end: %s" % [seen])
+
+
+# Beside the waiting cab, at its back, where facing west is facing it.
+func by_the_cab() -> Vector2:
+	return Taxi.stand_of(land.state) + Vector2(2.2, 0.0)

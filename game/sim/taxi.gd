@@ -16,6 +16,9 @@ extends RefCounted
 #   riders: names, in the order they got in.
 #   holds: {name: when} for whoever pressed Coming!, until when.
 # empty_until: nobody can ring for a cab to town before this, after one left with nobody in it.
+# stand: where along the road cabs wait at the stop, picked when the cab to town's rung (see stand_for). Without one, as in an
+#   opened save, it's STAND, just past the land's west end. A cab home picks again as it sets off from town.
+# left_at: when a cab home last drove on from the stop. The stand stays put till it's out of sight (LINGERS).
 # Every time here is in Pages.now units, day × 24 + hour. Hours of the day are turned into that with today_at.
 
 const FARE := 10
@@ -34,12 +37,21 @@ const LEAVES_BY := 16.25
 const DROPS_OFF := 3.0 / 60.0
 const AFTER_EMPTY := 15.0 / 60.0
 
-# Where the cab waits at the stop: on the verge just past the land's west end, facing -x, as long as a car and as wide as the
-# drawn one.
+# Where the cab waits at the stop when nobody's said: on the verge just past the land's west end, facing -x, as long as a car
+# and as wide as the drawn one. A cab that's rung waits by whoever rang instead, at the same depth (see stand_for).
 const STAND := Vector2(-6.5, -0.45)
 const SIZE := Vector2(3.0, 1.22)
 const BOX := Rect2(STAND - SIZE / 2.0, SIZE)
 const CABS: Array[String] = ["out", "home", "last"]
+# A cab rung waits by the road at the land's front, no nearer its ends than STANDS_IN, nor across a way in from the road
+# within CLEAR_OF either side. While one's about, no car stops on the roadside from KEEPS_BEHIND west of it to KEEPS_AHEAD east
+# of it, where it eases off the road and pulls out again (see CabLook), and it waits where nothing's stopped there.
+const STANDS_IN := 4.0
+const CLEAR_OF := 2.5
+const KEEPS_BEHIND := 8.0
+const KEEPS_AHEAD := 12.0
+# In game hours: how long after a cab home's driven on it's still drawn going, so the stand and the cars' gap stay put.
+const LINGERS := 0.1
 
 const NOT_RUNNING := "Wal's runs to town from 8:30 am to 4 pm."
 const ON_ITS_WAY := "Wal's already on the way."
@@ -81,10 +93,39 @@ static func today_at(in_state: Dictionary, hour: float) -> float:
 	return in_state.day * 24.0 + hour
 
 
-# Whether someone at the stop is close enough to hop in. Nobody can walk past the land's west edge, so it's the end of the
-# land by the road, not a distance.
-static func at_the_stand(spot: Vector2) -> bool:
-	return -1.0 <= spot.x and spot.x <= 1.0 and -2.0 <= spot.y and spot.y <= 1.5
+# Where cabs wait at the stop now.
+static func stand_of(in_state: Dictionary) -> Vector2:
+	var taxi: Variant = in_state.get("taxi", {})
+	var x: Variant = taxi.get("stand", STAND.x) if taxi is Dictionary else STAND.x
+	return Vector2(float(x), STAND.y)
+
+
+# Whether someone at the stop is close enough to hop in: within reach of the cab, as at the rank. Nobody can walk past the
+# land's west edge, so at STAND it's the end of the land by the road, not a distance.
+static func at_the_stand(in_state: Dictionary, spot: Vector2) -> bool:
+	var stand := stand_of(in_state)
+	if stand == STAND:
+		return -1.0 <= spot.x and spot.x <= 1.0 and -2.0 <= spot.y and spot.y <= 1.5
+	return Box.of(stand, SIZE).far_from(spot) <= Homestead.REACH + Homestead.REACH_SLACK
+
+
+# Whether a cab's about at the stop: rung and coming, waiting or riding off, or a cab home on its way there or dropping off.
+static func is_about(in_state: Dictionary) -> bool:
+	if not cab_of(in_state, "out").is_empty() or ["home", "last"].any(func(key): return cab_of(in_state, key).get("doing", "") == "going"):
+		return true
+	var taxi: Variant = in_state.get("taxi", {})
+	return taxi is Dictionary and taxi.has("left_at") and Pages.now(in_state) < taxi.left_at + LINGERS
+
+
+# The roadside columns no car stops on while a cab's about, {x: true}, as Parking.kept_clear has them.
+static func keeps_clear(in_state: Dictionary) -> Dictionary:
+	var out := {}
+	var stand := stand_of(in_state)
+	if stand == STAND or not is_about(in_state):
+		return out
+	for x in range(maxi(floori(stand.x - KEEPS_BEHIND), 0), mini(ceili(stand.x + KEEPS_AHEAD), Plot.SIZE.x)):
+		out[x] = true
+	return out
 
 
 # The cab waiting at the town's rank, in the host's units.
@@ -97,9 +138,14 @@ static func is_dropping_off(cab: Dictionary) -> bool:
 	return cab.get("doing", "") == "going" and cab.get("until", 0.0) > cab.get("at", 0.0)
 
 
-# The i-th place to land on the stop near the stand, along the front of the land. Whoever lands frees it with Walking.way_out.
-static func home_spot(i: int) -> Vector2:
-	return Vector2(1.5 + i, 0.5)
+# The i-th place to land on the stop near the stand, along the front of the land: from the west end when it's STAND, or else
+# either side of it in turn. Whoever lands frees it with Walking.way_out.
+static func home_spot(in_state: Dictionary, i: int) -> Vector2:
+	var stand := stand_of(in_state)
+	if stand == STAND:
+		return Vector2(1.5 + i, 0.5)
+	var off := int((i + 1) / 2.0) * (1 if i % 2 == 1 else -1)
+	return Vector2(clampf(floorf(stand.x) + 0.5 + off, 1.5, Plot.SIZE.x - 1.5), 0.5)
 
 
 # Who's here and in town or riding: who's away from the stop.
@@ -132,6 +178,9 @@ func ring(name: String) -> String:
 	if why != "":
 		return why
 	var now := Pages.now(state)
+	var stand := stand_for(name)
+	if stand != stand_of(state).x:
+		_home().change({"do": "taxi_cab", "cab": "stand", "taxi": stand})
 	_put("out", {"by": name, "doing": "coming", "at": now + COMES, "until": now + COMES, "warned": false, "riders": [], "holds": {}})
 	_news("coming", "out")
 	return ""
@@ -150,7 +199,7 @@ func hop_in(name: String) -> String:
 	if key == "out":
 		if cab_of(state, "out").get("doing", "") != "waiting":
 			return NO_CAB
-		if not at_the_stand(spot):
+		if not at_the_stand(state, spot):
 			return Homestead.TOO_FAR
 	else:
 		# One still at the stand at the stop, dropping friends off, is done with: a new one comes to the rank.
@@ -424,10 +473,43 @@ func _landing(landed: Array) -> Vector2:
 	var blocked := home.in_the_way()
 	var others: Array = home.spots_here() + landed
 	for i in Plot.SIZE.x - 2:
-		var spot := Walking.way_out(home_spot(i), blocked)
+		var spot := Walking.way_out(home_spot(home.state, i), blocked)
 		if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
 			return spot
-	return Walking.way_out(home_spot(0), blocked)
+	return Walking.way_out(home_spot(home.state, 0), blocked)
+
+
+# Where along the road a cab rung by name waits: by the road at the land's front, as near as it can be to where they are, not
+# across a way in from the road, and where no car's stopped or stopping on the roadside it pulls in and out over. While a cab's
+# still about, it's where that one is. With nowhere, it's STAND.
+func stand_for(name: String) -> float:
+	var home := _home()
+	if is_about(home.state):
+		return stand_of(home.state).x
+	return _free_stand(home.spot_of(name).x if home.has_spot(name) else STANDS_IN)
+
+
+# The free stand nearest near: not across a path to the road, with no driveway into a car park, and no car stopped or
+# stopping on the roadside, where it pulls in and out. STAND if there's none.
+func _free_stand(near: float) -> float:
+	var home := _home()
+	var state := home.state
+	var paths := Parking.path_ends(state)
+	var driveways := Parking.driveway_ends(state)
+	var stopped := home.traffic.vehicles.filter(func(one: Dictionary) -> bool: return Traffic.is_on_strip(one)).map(func(one: Dictionary) -> float: return one.get("spot", one.x))
+	var best := STAND.x
+	for x in range(ceili(STANDS_IN), floori(Plot.SIZE.x - STANDS_IN) + 1):
+		var at := float(x)
+		if absf(at - near) >= absf(best - near) and best != STAND.x:
+			continue
+		if paths.keys().any(func(column: int) -> bool: return column + 1 > at - CLEAR_OF and column < at + CLEAR_OF):
+			continue
+		if driveways.keys().any(func(column: int) -> bool: return column + 1 > at - KEEPS_BEHIND and column < at + KEEPS_AHEAD):
+			continue
+		if stopped.any(func(spot: float) -> bool: return spot > at - KEEPS_BEHIND - Traffic.LENGTHS.semi / 2.0 and spot < at + KEEPS_AHEAD + Traffic.LENGTHS.semi / 2.0):
+			continue
+		best = at
+	return best
 
 
 # Somewhere to stand in town, by the rank: the first of Town.ARRIVES at least LANDS_APART from everyone in town and from
@@ -444,7 +526,16 @@ func _town_landing(landed := [], i := 0) -> Vector2:
 
 
 func _put(key: String, cab: Dictionary) -> void:
-	_home().change({"do": "taxi_cab", "cab": key, "taxi": cab})
+	var home := _home()
+	var was := cab_of(home.state, key)
+	if key != "out" and cab.get("doing", "") == "going" and was.get("doing", "") != "going" and not is_about(home.state):
+		# A cab home setting off from town finds its stand afresh: cars may have stopped where the last one was.
+		var x := _free_stand(stand_of(home.state).x)
+		if x != stand_of(home.state).x:
+			home.change({"do": "taxi_cab", "cab": "stand", "taxi": x})
+	if key != "out" and cab.is_empty() and was.get("doing", "") == "going":
+		home.change({"do": "taxi_cab", "cab": "left_at", "taxi": Pages.now(home.state)})
+	home.change({"do": "taxi_cab", "cab": key, "taxi": cab})
 
 
 func _news(what: String, key: String) -> void:

@@ -690,13 +690,17 @@ func can_hop_in() -> bool:
 	return Session.is_in() and faces_the_cab(Session.state, Session.me, _folks.spot, _folks.facing)
 
 
-# Facing west within this much, the cab's what I mean.
+# Facing the cab within this much (west, at the land's west end), the cab's what I mean.
 const FACES_THE_CAB := PI / 3.0
 
 
 static func faces_the_cab(in_state: Dictionary, me: String, spot: Vector2, facing: float) -> bool:
-	return Homestead.where_of(in_state, me) == Town.STOP and Taxi.cab_of(in_state, "out").get("doing", "") == "waiting" \
-		and Taxi.at_the_stand(spot) and Vector2.from_angle(facing).dot(Vector2.LEFT) >= cos(FACES_THE_CAB) - 0.0001
+	if Homestead.where_of(in_state, me) != Town.STOP or Taxi.cab_of(in_state, "out").get("doing", "") != "waiting" or not Taxi.at_the_stand(in_state, spot):
+		return false
+	# At the west end it's always west. Anywhere else, it's towards the cab.
+	var stand := Taxi.stand_of(in_state)
+	var towards := Vector2.LEFT if stand == Taxi.STAND else (Box.of(stand, Taxi.SIZE).nearest(spot) - spot).normalized() if Box.of(stand, Taxi.SIZE).far_from(spot) > 0.05 else Vector2.ZERO
+	return towards == Vector2.ZERO or Vector2.from_angle(facing).dot(towards) >= cos(FACES_THE_CAB) - 0.0001
 
 
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can

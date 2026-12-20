@@ -428,15 +428,16 @@ func test_the_whole_trip_on_screen(t):
 	land.state.hour = 9.0
 	land.change({"do": "money", "money": 100})
 	tell()
+	land.stand(SAM, BY_THE_CAB)
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
 	t.eq(land.state.taxi.out.doing, "waiting", "")
 	t.ok(main.cab_look.visible, "the cab's drawn")
-	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.STAND, "at the stand")
+	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.stand_of(land.state), "at the stand")
 	t.ok(main.cab_strip.visible, "the strip shows at the stop")
 	# Walked over to it, facing the other way: F is something else.
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	main.folks.facing = 0.0
 	t.ok(not main.hands.can_hop_in(), "")
 	main.folks.facing = WEST
@@ -487,11 +488,12 @@ func test_a_friends_trip_in_the_news(t):
 	land.change({"do": "money", "money": 100})
 	tell()
 	var news: News = main.around.news
+	land.stand(JO, BY_THE_CAB)
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	tell()
 	t.ok("Jo rang Wal's Cabs. The cab's on its way." in news.showing(), "%s" % [news.showing()])
 	await run_for(6.0)
-	land.stand(JO, BY_THE_CAB)
+	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
 	t.eq(land.request(JO, "taxi_go", {}), "")
 	tell()
@@ -533,10 +535,11 @@ func test_a_friends_trip_with_counts(t):
 	land.change({"do": "money", "money": 100})
 	tell()
 	var news: News = main.around.news
+	land.stand(JO, BY_THE_CAB)
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	tell()
 	await run_for(6.0)
-	land.stand(JO, BY_THE_CAB)
+	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
 	t.eq(land.request(JO, "taxi_go", {}), "")
 	# What Jo bought on an earlier trip today.
@@ -608,10 +611,11 @@ func test_the_cab_at_odd_moments(t):
 	land.state.hour = 9.0
 	land.change({"do": "money", "money": 100})
 	tell()
+	land.stand(SAM, BY_THE_CAB)
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	main.folks.facing = WEST
 	# A bell in my hand, its outline out: F still hops in, and the hint says so.
 	var bar := Bag.empty(Things.BAR)
@@ -620,7 +624,7 @@ func test_the_cab_at_odd_moments(t):
 	tell()
 	main.hands.pick_slot(0)
 	await frames()
-	main._pointer = main.screen.on_screen(Vector3(BY_THE_CAB.x + 2.0, 0.0, BY_THE_CAB.y + 2.0))
+	main._pointer = main.screen.on_screen(Vector3(by_the_cab().x + 2.0, 0.0, by_the_cab().y + 2.0))
 	main.hands.step(0.016, main._pointer, true)
 	t.ok(main.hands.is_setting_down(), "the bell's outline follows the pointer")
 	t.eq(main._what_now(), [Keys.part("use_facing"), {"words": "Hop in"}], "F and the hint agree")
@@ -747,3 +751,8 @@ func test_leaving_forgets_trips(t):
 	t.eq(main._trip_from, {}, "")
 	t.eq(main._since_clock, 0.0, "")
 	close_main()
+
+
+# Beside the waiting cab, at its back, where facing west is facing it.
+func by_the_cab() -> Vector2:
+	return Taxi.stand_of(land.state) + Vector2(2.2, 0.0)

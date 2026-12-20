@@ -1582,10 +1582,11 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 	if bays.is_empty():
 		return spots_for(vehicle, by).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 	var free := []
+	var cab := Taxi.keeps_clear(state)
 	for id in bays:
 		var bay: Dictionary = state.builds[id]
 		var spot := Parking.spot_of(bay)
-		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN):
+		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN) or Parking.covers(cab, spot, vehicle.kind):
 			continue
 		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)) and not Parking.shuts_out_deliveries(state, vehicle.kind, spot, vehicles):
 			free.append([Parking._order(bay, vehicle.kind) + [Vector2(spot, Plot.LAYBY).distance_to(near)], {"spot": spot, "bay": id}])
