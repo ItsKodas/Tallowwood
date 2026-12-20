@@ -529,7 +529,8 @@ func _call_back(walker: Dictionary) -> void:
 			return
 		if post.get("waiting", 0) <= 0 and post.get("ticket") == null:
 			return
-	else:
+	# Something to make for an order there (cheap: it reads the orders), at any hour; or every PLANS_EVERY, a dish wanted.
+	elif _order_at(post_id) == "":
 		if walker.get("plan_in", 0.0) > 0.0:
 			return
 		walker.plan_in = PLANS_EVERY
@@ -1222,8 +1223,10 @@ func could_serve(till: int) -> bool:
 # their zone, and with nothing to carry make what's wanted at a prep table. On their walker, host only (never saved or
 # sent): till, the till they've claimed, table, the prep table they're using, and lot, true while they make a lot there.
 
-# Whether someone has had this step's slow look already: a plan (Stocking.plan, help or tidy) or a wanted_dish. One a step,
-# whatever the crew.
+# Whether someone has had this step's slow look already: a plan (Stocking.plan, help or tidy), a Whatever's needed hand's
+# wanted_dish (_ask), a make look (_make_order), taking an order or telling. One a step, whatever the crew. A Prep hand's
+# wanted_dish (_prep, _call_back) has never counted, as in 1b: it can follow another's look in the same step, at most once
+# a second a Prep hand.
 var _planned := false
 # How many times a Whatever's-needed hand has asked wanted_dish, as trips.plans_made counts plans.
 var asks_made := 0
@@ -1367,9 +1370,11 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		walker.erase("lot")
 		walker.erase("table")
 		walker.plan_in = 0.0
-		# With orders waiting, a moment for them to be worked out again, so the plates just made are carried out before a
+		# A lot made for an order: a moment for the orders to be worked out again, so its plates are carried out before a
 		# restock takes them off somewhere.
-		if not state.get("meal_orders", {}).is_empty():
+		var was_ordered: bool = walker.get("made_order", false)
+		walker.erase("made_order")
+		if was_ordered and not state.get("meal_orders", {}).is_empty():
 			walker.wait = Service.RECHECKS_EVERY
 			return
 	# An order to tell or carry out, before a restock or a table.
@@ -1800,28 +1805,32 @@ func _is_wanted_back(walker: Dictionary) -> bool:
 var make_looks := 0
 # Seconds stepped, for _unmade.
 var _clock := 0.0
-# Tables where an ordered dish couldn't be made (no room in the fridges, nothing to make it from, or the table in use):
-# {id: [dish, _clock then, what the look read (_looked_at)]}. Not plan_marker, as _unwanted has it: that moves on every
-# slot change, a plate put back included, so on a busy land a refused look would be had again every time and what's wanted
-# would never get its turn (Task 7 found the same of unreachable orders).
+# Ordered dishes that couldn't be made at a table (no room in the fridges, nothing to make it from, or the table in use):
+# {id: {dish: [_clock then, what the look read (_looked_at), or null when kitchen.prep refused it]}}. Not plan_marker, as
+# _unwanted has it: that moves on every slot change, a plate put back included, so on a busy land a refused look would be
+# had again every time and what's wanted would never get its turn (Task 7 found the same of unreachable orders).
 var _unmade := {}
 
 
-# The dish to make here for an order (Service.make_next), or "" for none. One refused here is passed over for PLANS_EVERY
-# whatever's changed, so the step after a refusal goes to what's wanted or a restock; after that, until something the look
-# read has changed, or REPLANS_AFTER has gone by.
+# The dish to make here for an order (Service.make_next), or "" for none. A dish refused here is passed over, for the next
+# order's: for PLANS_EVERY whatever's changed, so the step after a refusal goes on to another order, what's wanted or a
+# restock; after that, until something the look read has changed, or REPLANS_AFTER has gone by. One kitchen.prep refused
+# (someone at the table) only for PLANS_EVERY.
 func _order_at(table: int) -> String:
-	var dish := _home().service.make_next(table)
-	if dish == "":
-		return ""
-	var was: Array = _unmade.get(table, [])
-	if was.is_empty() or was[0] != dish:
+	var refused: Dictionary = _unmade.get(table, {})
+	var skip := {}
+	while true:
+		var dish := _home().service.make_next(table, skip)
+		if dish == "" or not refused.has(dish):
+			return dish
+		var was: Array = refused[dish]
+		var age: float = _clock - was[0]
+		if age < PLANS_EVERY or (age < REPLANS_AFTER and was[1] != null and _is_unchanged(was[1])):
+			skip[dish] = true
+			continue
+		refused.erase(dish)
 		return dish
-	var age: float = _clock - was[1]
-	if age < PLANS_EVERY or (age < REPLANS_AFTER and _is_unchanged(was[2])):
-		return ""
-	_unmade.erase(table)
-	return dish
+	return ""
 
 
 # The step's one slow look, as _ask is: at a free table in their Works in (for a Prep hand, their post) with something to
@@ -1852,6 +1861,7 @@ func _make_order(walker: Dictionary, table: int) -> bool:
 		if not can or _count_in(state, walker.name, cooks_from, item) < recipe.takes[item]:
 			can = false
 			break
+	var key: Variant = null
 	if can:
 		var one: Dictionary = state.staff[walker.name]
 		if one.job == "needed" and walker.at.distance_to(_spot_at(walker, one, build)) > 0.3:
@@ -1859,12 +1869,16 @@ func _make_order(walker: Dictionary, table: int) -> bool:
 			walker.erase("looking")
 			return true
 		if home.kitchen.prep(walker.name, table, dish) == "":
-			_unmade.erase(table)
+			_unmade.get(table, {}).erase(dish)
+			if one.job == "needed":
+				walker.made_order = true
 			return true
+	else:
+		key = _looked_at(read)
 	for id: int in _unmade.keys():
 		if not state.builds.has(id):
 			_unmade.erase(id)
-	_unmade[table] = [dish, _clock, _looked_at(read)]
+	_unmade.get_or_add(table, {})[dish] = [_clock, key]
 	return false
 
 

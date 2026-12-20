@@ -19,13 +19,24 @@ func test_prep_staff_make_whats_ordered_first(t):
 	t.eq(land.state.prepping.Pat.dish, "garden_salad", "the ordered dish, not the emptiest")
 
 
+# After the last meal (review M3), so what's wanted makes nothing: only the order makes Ash's salad. Bo works in another
+# zone, so never makes it.
 func test_whatevers_needed_takes_makes_and_carries(t):
 	cafe()
 	makings()
-	var ash := handy("Ash")
-	var car := land.traffic.add_hungry(["garden_salad"])
+	land.state.hour = Staff.MAKES_UNTIL + 0.5
+	var other_till := till_selling(["pumpkins"], Vector2i(44, 4))
+	var other_zone := Zones.zone_of(land.state, other_till)
+	assert(other_zone != 0 and other_zone != zone)
+	handy("Bo", other_zone, Vector2(21.5, 12.5))
+	handy("Ash", zone)
+	for name in ["Ash", "Bo"]:
+		land.state.staff[name].start = 12
+		land.state.staff[name].end = 22
+	land.traffic.add_hungry(["garden_salad"])
 	t.ok(drive_until(func(): return not land.state.meal_orders.is_empty(), 240.0), "took it")
 	t.ok(drive_until(func(): return land.state.get("prepping", {}).get("Ash", {}).get("dish", "") == "garden_salad", 120.0), "made it")
+	t.ok(not land.state.prepping.has("Bo"), "not by a hand working in another zone")
 	t.ok(drive_until(func(): return land.today.sold.has("garden_salad"), 300.0), "and carried it out")
 
 
@@ -156,4 +167,85 @@ func test_staff_with_orders_are_quick(t):
 	# 1b's bar for four hands (6 ms budget): the orders add only reads of state.meal_orders, and a make look is the one
 	# slow look in place of a plan.
 	print("  four hands with orders took %d us warm (budget 6 ms)" % warm)
+	t.ok(warm < 12000, "warm under 12 ms: %d us" % warm)
+
+
+# Review I1: a Prep hand out helping is called back for an order at their table, at any hour (after the last meal, what's
+# wanted never calls them back).
+func test_a_prep_helper_comes_back_for_an_order(t):
+	cafe()
+	fill(crate_in, {"lettuces": 1, "tomatoes": 1, "radishes": 1})
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
+	var crate := out_back(Vector2i(38, 9), {"tomatoes": 20})
+	land.state.hour = Staff.MAKES_UNTIL + 0.5
+	worker("prep", table, "Kim")
+	land.state.staff["Kim"].start = 12
+	land.state.staff["Kim"].end = 22
+	var kim := land.staff.walker_of("Kim")
+	t.ok(drive_until(func(): return kim.has("trip"), 5.0), "off to help")
+	t.eq(kim.trip.pickups[0].id, crate, "")
+	# The orders are left as they're put here while the service rests.
+	land.service.rests = true
+	land.change({"do": "meal_order", "id": 801, "order": MealOrders.entry("garden_salad", counter, "counter",
+		Plot.middle_of(land.state.builds[counter]), zone, 1).merged({"state": MealOrders.MAKE, "station": table}, true)})
+	t.ok(drive_until(func(): return land.staff.trips.went_back > 0, 1.0), "called back at once")
+	t.ok(drive_until(func(): return land.state.get("prepping", {}).get("Kim", {}).get("dish", "") == "garden_salad", 30.0), "and makes it")
+
+
+# Review M1: an order refused at the table (nothing to make fruit cups from) doesn't hold up a younger one there. After the
+# last meal, so what's wanted can't make the salad instead.
+func test_a_refused_order_doesnt_hold_up_the_next(t):
+	cafe()
+	makings()
+	land.state.hour = Staff.MAKES_UNTIL + 0.5
+	land.service.rests = true
+	var at := Plot.middle_of(land.state.builds[counter])
+	land.change({"do": "meal_order", "id": 811, "order": MealOrders.entry("fruit_cup", counter, "counter", at, zone, 1).merged({"state": MealOrders.MAKE, "station": table}, true)})
+	land.change({"do": "meal_order", "id": 812, "order": MealOrders.entry("garden_salad", counter, "counter", at, zone, 2).merged({"state": MealOrders.MAKE, "station": table}, true)})
+	t.eq(land.service.make_next(table), "fruit_cup", "the oldest")
+	t.eq(land.service.make_next(table, {"fruit_cup": true}), "garden_salad", "the next, skipping it")
+	worker("prep", table, "Pat")
+	land.state.staff["Pat"].start = 12
+	land.state.staff["Pat"].end = 22
+	t.ok(drive_until(func(): return land.state.get("prepping", {}).has("Pat"), 10.0), "on something")
+	t.eq(land.state.prepping.Pat.dish, "garden_salad", "the younger order")
+
+
+# Review M2: four Prep hands, an order at each table with its fruit in the fridge, so each step's make look starts a lot,
+# kitchen.prep and all. Reset as the four-hands test is, the first step not timed; the counts check a lot was started.
+func test_staff_starting_orders_are_quick(t):
+	full_land()
+	land.state.hour = 12.0
+	var tables := []
+	for spot in Dishes.serving_spots(land.state):
+		var spot_zone := Zones.zone_of(land.state, spot)
+		tables.append([spot, spot_zone, Zones.prep_tables_in(land.state, spot_zone)[0]])
+	tables = tables.slice(0, 4)
+	var n := 0
+	for each in tables:
+		n += 1
+		var spot: int = each[0]
+		var near_fridge: int = Zones.storage_in(land.state, each[1]).filter(func(id): return land.state.builds[id].what == "fridge")[0]
+		fill(near_fridge, {"strawberries": 4, "pineapples": 1})
+		var order := MealOrders.entry("fruit_cup", spot, land.state.builds[spot].what, Plot.middle_of(land.state.builds[spot]), each[1], n)
+		order.merge({"state": MealOrders.MAKE, "station": each[2]}, true)
+		land.change({"do": "meal_order", "id": 91000 + n, "order": order})
+		worker("prep", each[2], "P%d" % n)
+	var warm := 1 << 30
+	for i in 6:
+		land.state.prepping = {}
+		land.staff._unmade.clear()
+		land.service._just_made.clear()
+		land.service._prepping_was = {}
+		for one in land.staff.walkers:
+			one.wait = 0.0
+		var made: int = land.staff.make_looks
+		var began := Time.get_ticks_usec()
+		land.staff.step(0.05)
+		if i > 0:
+			warm = mini(warm, Time.get_ticks_usec() - began)
+		t.eq(land.staff.make_looks - made, 1, "one make look a step")
+		t.eq(land.state.prepping.size(), 1, "and a lot started")
+	# The same budget as 1b's four hands (6 ms): one slow look a step, here a make look that starts a lot.
+	print("  four prep hands starting an order took %d us warm (budget 6 ms)" % warm)
 	t.ok(warm < 12000, "warm under 12 ms: %d us" % warm)

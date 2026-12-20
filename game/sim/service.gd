@@ -514,11 +514,11 @@ func _follow(name: String, at: Dictionary, walking: Dictionary) -> void:
 	poke()
 
 
-# The dish of the oldest Make it order this table could make: one made at what the table is (Dishes.made_at), for this table
-# or a table in its Zones.kitchen_zone (a table in no zone, only its own), that nobody's making at a table of that zone (or
-# at this one) already, nor has just made (_just_made). "" for none. Reads state.meal_orders and state.prepping only, besides
-# where the tables are.
-func make_next(table: int) -> String:
+# The dish of the oldest Make it order this table could make: one made at what the table is (Dishes.made_at), for this
+# table or a table in its Zones.kitchen_zone (a table in no zone, only its own), that nobody's making at a table of that
+# zone (or at this one) already, nor has just made (_just_made), nor is in skip ({dish: true}, those found unmakeable
+# there). "" for none. Reads state.meal_orders and state.prepping only, besides where the tables are.
+func make_next(table: int, skip := {}) -> String:
 	var orders := _orders()
 	if orders.is_empty():
 		return ""
@@ -534,7 +534,7 @@ func make_next(table: int) -> String:
 		if not ours.has(id):
 			ours[id] = zone != 0 and state.builds.has(id) and Zones.kitchen_zone(state, state.builds[id]) == zone
 		return ours[id]
-	var making := {}
+	var making := skip.duplicate()
 	for job: Dictionary in state.get("prepping", {}).values():
 		if is_ours.call(job.get("id", 0)):
 			making[job.get("dish", "")] = true
