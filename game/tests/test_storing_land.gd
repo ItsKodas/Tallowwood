@@ -297,3 +297,24 @@ func test_hold_f_puts_what_has_no_home_where_it_s_set_up_to_go(t):
 	t.eq(land.request(SAM, "store_matching", {"id": open}), "", "")
 	t.eq(Bag.count(land.state.builds[open].slots, "wood"), 3, "")
 
+
+# Two crates set up for Wood, and more wood than one holds: what doesn't fit in the first goes in the second, on the host
+# and as my PC works it out, however soon the first crate's news gets back.
+func test_hold_f_carries_on_to_a_second_crate_set_up_for_it(t):
+	begin()
+	var a := put("crate", HERE)
+	var b := put("crate", HERE + Vector2i(2, 0))
+	t.eq(set_tag(SAM, [a, b], "Wood"), "", "")
+	var room := Bag.room_for(land.state.builds[a].slots, "wood")
+	give(SAM, {"wood": room + 5})
+	var before := land.carried(SAM)
+	var after := Homestead.after_putting_in(before, land.state.builds[a], Homestead.with_no_home(land.state, land.spot_of(SAM), land.in_the_way(), before, [a]))
+	t.ok(not after.is_empty(), "")
+	var next := Homestead.with_no_home(land.state, land.spot_of(SAM), land.in_the_way(), after, [a, b])
+	t.ok(next.has("wood"), "before the host's news, crate a's been at, so it's no home")
+	t.eq(land.request(SAM, "store_matching", {"id": a}), "", "")
+	t.eq(Bag.room_for(land.state.builds[a].slots, "wood"), 0, "a's full")
+	t.ok(Homestead.with_no_home(land.state, land.spot_of(SAM), land.in_the_way(), land.carried(SAM), [b]).has("wood"), "after it, a full crate's no home either")
+	t.eq(land.request(SAM, "store_matching_near", {"id": b}), "", "")
+	t.eq(Bag.count(land.state.builds[b].slots, "wood"), 5, "the rest's in b")
+

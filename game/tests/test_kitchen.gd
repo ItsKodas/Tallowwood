@@ -293,6 +293,15 @@ func test_a_player_serves_from_near_behind(t):
 		t.ok(Dishes.can_serve_from(land.state, build, spot), "from %s" % [spot - back])
 	for spot in [middle + out * 0.9, middle + out * 0.9 + aside, back + aside * 1.6, back - out * 1.6, middle + aside]:
 		t.ok(not Dishes.can_serve_from(land.state, build, spot), "not from %s" % [spot - back])
+	# A wall behind the server's tile, or beside it, shuts off what's past it.
+	var walls: Dictionary = land.state.get_or_add("walls", {})
+	var here := Vector2i(back.floor())
+	walls[Edges.between(here, Vector2i((back - out).floor()))] = {"what": "timber_wall"}
+	walls[Edges.between(here, Vector2i((back + aside).floor()))] = {"what": "timber_wall"}
+	t.ok(not Dishes.can_serve_from(land.state, build, back - out), "not through the wall behind")
+	t.ok(not Dishes.can_serve_from(land.state, build, back + aside), "nor the one beside")
+	t.ok(Dishes.can_serve_from(land.state, build, back - aside) and Dishes.can_serve_from(land.state, build, back), "the open side still does")
+	walls.clear()
 	land.state.people[SAM].plates = ["garden_salad"]
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive(60.0)

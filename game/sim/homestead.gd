@@ -2257,7 +2257,7 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 		return why
 	var build: Dictionary = state.builds[id]
 	var carry := carried(name)
-	var no_home := with_no_home(state, _spots[name], in_the_way(), carry) if only_matching and _spots.has(name) else {}
+	var no_home := with_no_home(state, _spots[name], in_the_way(), carry, [id]) if only_matching and _spots.has(name) else {}
 	var slots: Array = build.slots.duplicate(true)
 	var found := false
 	var refused := false
@@ -2286,9 +2286,10 @@ static func puts_in(build: Dictionary, item: String, only_matching: bool, no_hom
 		or no_home.has(item) and Storing.is_set_for(build, item))
 
 
-# What I'm carrying that no storage near spot already holds, nor a stockpile of its kind: {item: true}. Holding F puts it
-# where it's set up to go instead.
-static func with_no_home(in_state: Dictionary, spot: Vector2, around: Obstacles, carry: Dictionary) -> Dictionary:
+# What I'm carrying that no storage near spot already holds with room for more, nor a stockpile of its kind with room:
+# {item: true}. Holding F puts it where it's set up to go instead. Storage in skip isn't counted as a home: holding F has
+# just filled it, or it's the one being put into.
+static func with_no_home(in_state: Dictionary, spot: Vector2, around: Obstacles, carry: Dictionary, skip := []) -> Dictionary:
 	var out := {}
 	for bar in [carry.bar, carry.pack]:
 		for one in bar:
@@ -2298,10 +2299,10 @@ static func with_no_home(in_state: Dictionary, spot: Vector2, around: Obstacles,
 		if out.is_empty():
 			break
 		var build: Dictionary = in_state.builds[id]
-		if not is_near_storage(spot, build, around):
+		if id in skip or not is_near_storage(spot, build, around):
 			continue
 		for item in out.keys():
-			if Bag.count(build.slots, item) > 0 or Things.is_stockpile(build.what) and Storing.wants(build, item):
+			if (Bag.count(build.slots, item) > 0 or Things.is_stockpile(build.what) and Storing.wants(build, item)) and Bag.room_for(build.slots, item) > 0:
 				out.erase(item)
 	return out
 

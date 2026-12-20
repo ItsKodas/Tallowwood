@@ -2711,10 +2711,10 @@ func _keep_holding_f(delta: float) -> void:
 		return
 	# What I'll have left, worked out here, because what the host says comes back a moment later.
 	var carry: Dictionary = was.get("carry", Carry.copy(Session.state.people[Session.me]))
-	var no_home := Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry)
+	var no_home := Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry, [id])
 	var after := Homestead.after_putting_in(carry, Session.state.builds[id], no_home)
 	var done: Array = was.get("done", []) + [id]
-	var next := next_storage_near(after if not after.is_empty() else carry, done, no_home)
+	var next := next_storage_near(after if not after.is_empty() else carry, done)
 	if not after.is_empty():
 		Session.ask("store_matching_near" if was.has("done") else "store_matching", {"id": id})
 	elif not was.has("done") and next == -1:
@@ -2725,16 +2725,16 @@ func _keep_holding_f(delta: float) -> void:
 				"spot": was.get("spot", folks.spot)}
 
 
-# The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1. no_home is what had no
-# storage of its own here as F was first held (Homestead.with_no_home); without it, it's worked out now.
-func next_storage_near(carry: Dictionary, done: Array, no_home: Variant = null) -> int:
-	var homeless: Dictionary = no_home if no_home is Dictionary else Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry)
+# The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1. Storage holding F's
+# already been at is full of anything I still carry, so it's no home for it (Homestead.with_no_home), whatever the land
+# says yet.
+func next_storage_near(carry: Dictionary, done: Array) -> int:
 	var best := -1
 	var least := INF
 	var around := folks.blocked()
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if id in done or not Homestead.is_near_storage(folks.spot, build, around) or Homestead.after_putting_in(carry, build, homeless).is_empty():
+		if id in done or not Homestead.is_near_storage(folks.spot, build, around) or Homestead.after_putting_in(carry, build, Homestead.with_no_home(Session.state, folks.spot, around, carry, done + [id])).is_empty():
 			continue
 		var far := Plot.far_from(folks.spot, Plot.area(build))
 		if far < least:
