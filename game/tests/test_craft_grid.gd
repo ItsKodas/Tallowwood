@@ -102,7 +102,9 @@ func test_every_recipe_has_a_square(t):
 	t.eq(items, recipes, "one square each")
 	for item in panel.squares:
 		var square: CraftPanel.Square = panel.squares[item]
-		t.ok(square.is_visible_in_tree() and square.size.x > 10.0, "%s shows" % item)
+		var is_here: bool = Making.is_by_hand(item) or Things.RECIPES[item].get("at", "workbench") == "workbench"
+		t.ok(square.is_visible_in_tree() and square.size.x > 10.0, "%s keeps its room" % item)
+		t.eq(square.is_here, is_here, "%s shows only if it's made here" % item)
 	t.eq(panel.squares.keys().slice(0, 2), ["sticks", "gravel"], "what's made by hand comes first")
 	await _end(tree, started[1], started[2])
 
@@ -112,9 +114,9 @@ func test_the_first_pick_is_something_i_can_make(t):
 	var started: Array = await _start(tree, [{"item": "stone", "count": 4}], AWAY)
 	var panel := await _open(tree, started[1])
 	t.eq(panel.picked, "gravel", "sticks need wood, which I haven't got")
-	panel.pick("hoe")
+	panel.pick("sticks")
 	panel.refresh()
-	t.eq(panel.picked, "hoe", "and what I pick stays")
+	t.eq(panel.picked, "sticks", "and what I pick stays, if it's made here")
 	await _end(tree, started[1], started[2])
 	started = await _start(tree, [], AWAY)
 	panel = await _open(tree, started[1])
@@ -127,11 +129,8 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	var started: Array = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], AWAY)
 	var panel := await _open(tree, started[1])
 	for item in Things.RECIPES:
-		t.eq(panel.squares[item].is_greyed, not Making.is_by_hand(item), "%s away from the bench" % item)
-	panel.pick("planks")
-	await _frames(tree)
-	t.eq([panel.note.text, panel.note.is_visible_in_tree()], ["Stand by a workbench to make this", true], "")
-	t.ok(panel.make_button.disabled and not panel.make_button.is_visible_in_tree(), "can't make it here")
+		t.eq(panel.squares[item].is_here, Making.is_by_hand(item), "%s away from the bench shows only if made by hand" % item)
+	t.ok(Making.is_by_hand(panel.picked), "and what's picked is something shown")
 	var queue_at := panel.my_queue.get_global_rect()
 	panel.pick("sticks")
 	await _frames(tree)
@@ -142,7 +141,10 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	started = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], BESIDE)
 	panel = await _open(tree, started[1])
 	for item in Things.RECIPES:
-		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight", "flour", "loaves"], "%s beside it, and there aren't any planks for wood or a can, or glass for a flashlight, and flour and bread are made elsewhere" % item)
+		var is_shown: bool = not item in ["flour", "loaves"]
+		t.eq(panel.squares[item].is_here, is_shown, "%s beside it: flour and bread are made elsewhere, so they aren't shown" % item)
+		if is_shown:
+			t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight"], "%s beside it, and there aren't any planks for wood or a can, or glass for a flashlight" % item)
 	await _end(tree, started[1], started[2])
 
 
@@ -422,16 +424,16 @@ func test_walking_away_from_the_bench(t):
 	await _frames(tree)
 	t.ok(panel.make_button.is_visible_in_tree() and panel.bench_queue.is_visible_in_tree(), "by the bench")
 	var queue_at := panel.my_queue.get_global_rect().position
-	var squares_at: Array = panel.squares.values().map(func(square): return square.get_global_rect())
+	var grid_at: Rect2 = panel.squares.planks.get_parent().get_global_rect()
 	main.folks.spot = AWAY
 	land.stand(SAM, AWAY)
 	await tree.create_timer(CraftPanel.LOOKS_EVERY * 3.0).timeout
 	t.eq(main.panel, panel, "still open")
-	t.ok(panel.note.is_visible_in_tree() and not panel.make_button.is_visible_in_tree(), "it says to stand by a bench")
-	t.ok(panel.squares.planks.is_greyed, "")
+	t.ok(not panel.squares.planks.is_here, "planks aren't shown away from the bench")
+	t.ok(Making.is_by_hand(panel.picked), "and something made by hand is picked instead")
 	t.ok(not panel.bench_queue.is_visible_in_tree() and not panel.plans.is_visible_in_tree(), "the bench's queue and plans go")
 	t.eq(panel.my_queue.get_global_rect().position, queue_at, "mine stays put")
-	t.eq(panel.squares.values().map(func(square): return square.get_global_rect()), squares_at, "and so do the squares")
+	t.eq(panel.squares.planks.get_parent().get_global_rect(), grid_at, "and the squares keep their room")
 	await _end(tree, started[1], started[2])
 
 
