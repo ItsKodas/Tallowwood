@@ -234,7 +234,7 @@ func test_a_car_in_the_lane_keeps_the_cab_off_it(t):
 	t.ok(not CabLook.lane_is_clear([{"at": Vector2(CabLook.SETS_OFF_FROM + 4.0, Plot.NEAR_LANE)}], CabLook.SETS_OFF_FROM), "but not one close behind")
 	var leaving := a_day(9.0, {"out": cab("going", at + Taxi.RIDE, at)})
 	var off: Dictionary = pose(leaving, at + 2.4 * second, Town.STOP, behind)
-	t.ok(absf(off.at.y - Plot.NEAR_LANE) < CabLook.LANE_HALF / 2.0, "off up the lane ahead of it: %s" % [off])
+	t.ok(absf(off.at.y - Plot.TURNS_FROM) < 0.1, "off up the land side of the lane ahead of it, as a car keeps left coming out: %s" % [off])
 	var was := {}
 	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0), -1, -1):
 		var now: Dictionary = pose(state, at - (tenth / 10.0 - 0.0001) * second, Town.STOP, behind)

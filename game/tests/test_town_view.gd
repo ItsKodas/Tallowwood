@@ -166,16 +166,16 @@ func test_hands_stand_down_in_town(t):
 	t.eq(main.hands.usable(), 0, "nothing at the stop to use from town")
 	t.eq(main.hands.seat_beside(), 0, "")
 	t.eq(main.hands.bell_behind(), 0, "")
-	for key in [KEY_B, KEY_M, KEY_C]:
+	for key in [KEY_R, KEY_M, KEY_C]:
 		press(key)
 	await frames()
 	t.eq(asked, [], "nothing asked of the session")
 	t.ok(not main.build_mode.is_on and not main.map.visible and not main.panel is CraftPanel, "no build mode, map or crafting")
 	t.ok(said.count(Homestead.AWAY) >= 3, "each key says why: %s" % [said])
 	# The phone, the backpack and Y still work.
-	press(KEY_I)
+	press(KEY_B)
 	t.ok(main.panel is CharacterPanel, "the backpack")
-	press(KEY_I)
+	press(KEY_B)
 	press(KEY_Y)
 	t.ok(main.panel is BusinessPanel, "Y")
 	t.eq(main._what_now(), [], "no zone hint from the stop's cells")
@@ -256,7 +256,7 @@ func test_riding_keeps_the_stop_on_screen(t):
 	Input.action_release("move_right")
 	t.eq(main.folks.spot, spot, "and doesn't move")
 	press(KEY_F)
-	press(KEY_B)
+	press(KEY_R)
 	t.ok(said.count(Homestead.IN_THE_CAB) >= 2, "%s" % [said])
 	# Clicking the hotbar or the wheel picks nothing in the cab either.
 	var slot: int = main.hands.slot

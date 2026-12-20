@@ -79,7 +79,7 @@ const PICKS_UP_TO := 3.0
 const PICKS_NEAR := 1.0
 # Corners go this much further out than something that isn't lined up with the tiles.
 const ROUND_IT := 0.2
-# Spinning something that can go anywhere, with R held, goes this many degrees at a time. Every 45 it catches, and takes this
+# Spinning something that can go anywhere, with Turn (T) held, goes this many degrees at a time. Every 45 it catches, and takes this
 # many times as far to get past. A window's height of mouse goes round this many times.
 const SPINS_BY := 5
 const CATCHES_AT := 45

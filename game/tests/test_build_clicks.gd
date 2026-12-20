@@ -21,7 +21,7 @@ func begin() -> void:
 	tell()
 	main.hands.ground_under = func(_pointer: Vector2) -> Vector2: return _under[0]
 	main.hands.line_of = func(_pointer: Vector2) -> Array: return []
-	press(KEY_B)
+	press(KEY_R)
 	main.build_mode.set_side(true)
 	# Till the window's its new size and the camera's settled, so where things are on screen stays put.
 	for i in 30:
@@ -589,7 +589,7 @@ func test_picking_something_or_leaving_clears_the_box(t):
 	tell()
 	for step in ["tray", "tool", "leave"]:
 		if not main.build_mode.is_on:
-			press(KEY_B)
+			press(KEY_R)
 			main.build_mode.set_side(true)
 		main.build_mode.pick_tool(BuildMode.PLACE)
 		main.hands.stop()
@@ -602,7 +602,7 @@ func test_picking_something_or_leaving_clears_the_box(t):
 			"tool":
 				main.build_mode.pick_tool(BuildMode.ROOF)
 			"leave":
-				press(KEY_B)
+				press(KEY_R)
 		await frames(2)
 		t.ok(not main.hands.has_selection(), "gone after " + step)
 	finish()
@@ -871,7 +871,7 @@ func test_a_click_on_a_roof_picks_it(t):
 func drawn_again() -> void:
 	main._on_joined(main.folks.spot, 0.0)
 	if not main.build_mode.is_on:
-		press(KEY_B)
+		press(KEY_R)
 	main.build_mode.set_side(true)
 	await frames(2)
 
@@ -1208,7 +1208,7 @@ func test_the_card_shows_while_something_is_picked_out(t):
 	t.ok(not card().visible, "a click on nothing lets go")
 	point_at_cell(here)
 	await click()
-	press(KEY_B)
+	press(KEY_R)
 	await frames(2)
 	t.ok(not card().visible, "gone with build mode")
 	finish()
@@ -1397,7 +1397,7 @@ func test_dragging_a_ghost_says_let_go(t):
 	await click()
 	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
 	t.eq(main.hands.mode, Hands.MOVING, "")
-	t.eq(main._placing_keys().slice(0, 2), [{"key": "R"}, {"words": "Turn"}], "R turns it")
+	t.eq(main._placing_keys().slice(0, 2), [{"key": "T"}, {"words": "Turn"}], "T turns it")
 	t.eq(main._what_now()[0], {"words": "Let go where it goes"}, "")
 	t.ok(not card().visible, "no selection card while dragging")
 	_mouse(false)

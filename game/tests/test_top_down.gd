@@ -75,7 +75,7 @@ func test_wasd_pans_along_the_screen(t):
 
 func test_leaving_tips_back(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	t.near(Iso.slope, Iso.SLOPE, "opens in the view I play in")
 	press(KEY_V)
 	t.ok(main.build_mode.top_down, "")
@@ -85,7 +85,7 @@ func test_leaving_tips_back(t):
 		frames_taken += 1
 	t.near(Iso.slope, Iso.TOP_DOWN, "glided all the way down")
 	t.ok(is_square(main.screen.camera_facing()), "")
-	press(KEY_B)
+	press(KEY_R)
 	frames_taken = 0
 	while Iso.slope > Iso.SLOPE + 0.0001 and frames_taken < 600:
 		await frames(1)
@@ -93,13 +93,13 @@ func test_leaving_tips_back(t):
 	t.near(Iso.slope, Iso.SLOPE, "and back up on leaving")
 	t.near(Iso.eighth, 0.0, "")
 	t.ok(ViewSettings.load_build_top_down(main.settings_path), "remembered")
-	press(KEY_B)
+	press(KEY_R)
 	frames_taken = 0
 	while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
 		await frames(1)
 		frames_taken += 1
 	t.near(Iso.slope, Iso.TOP_DOWN, "the next time it opens looking down")
-	press(KEY_B)
+	press(KEY_R)
 	close_main()
 
 
@@ -165,14 +165,14 @@ func test_treetops_thin_over_jobs_from_above(t):
 	for change in land.take_changes():
 		Session.changed.emit(change)
 	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.PIECE, "place": {"at": at}}], main.folks.spot)
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	var near_it := func(): return Blocks.thin.any(func(one: Vector4): return Vector2(one.x, one.z).distance_to(Edges.middle(at)) < 0.1)
 	t.ok(not near_it.call(), "not in the slanted view")
 	await look_down()
 	await frames()
 	t.ok(near_it.call(), "trees thin over my job from above")
-	press(KEY_B)
+	press(KEY_R)
 	for i in 600:
 		if Iso.slope <= Iso.SLOPE + 0.0001:
 			break
@@ -190,12 +190,12 @@ func test_names_from_above(t):
 		Session.changed.emit(change)
 	var jo_at := main.folks.spot + Vector2(2.0, 0.0)
 	main.folks.hear(JO, {"position": jo_at, "facing": 0.0, "held": "", "work": ""})
-	press(KEY_B)
+	press(KEY_R)
 	await look_down()
 	main.folks.hear(JO, {"position": jo_at, "facing": 0.0, "held": "", "work": ""})
 	await frames()
 	t.ok(JO in main._overlay.shown_names(), "a friend's name shows from above: %s" % [main._overlay.shown_names()])
-	press(KEY_B)
+	press(KEY_R)
 	close_main()
 
 
@@ -204,7 +204,7 @@ func test_edge_arrow_when_off_screen(t):
 	var window := (Engine.get_main_loop() as SceneTree).root
 	var was := window.size
 	window.size = Vector2i(1280, 720)
-	press(KEY_B)
+	press(KEY_R)
 	for i in 30:
 		if main.get_viewport().get_visible_rect().size == Vector2(1280, 720):
 			break
@@ -237,7 +237,7 @@ func test_edge_arrow_when_off_screen(t):
 	press(KEY_SPACE)
 	await frames(30)
 	t.eq(main._overlay.edge_arrow(), null, "and gone once Space finds me")
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	t.eq(main._overlay.edge_arrow(), null, "never out of build mode")
 	close_main()
@@ -268,7 +268,7 @@ func test_jos_on_it(t):
 
 func test_e_turns_a_quarter_from_above(t):
 	await open_main()
-	press(KEY_B)
+	press(KEY_R)
 	press(KEY_V)
 	var frames_taken := 0
 	while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
@@ -300,7 +300,7 @@ func test_from_above_what_stands_on_a_path_is_picked(t):
 			put_build("gravel_path", here + Vector2i(x, y))
 	for change in land.take_changes():
 		Session.changed.emit(change)
-	press(KEY_B)
+	press(KEY_R)
 	for view in ["playing", "top-down"]:
 		if view == "top-down":
 			press(KEY_V)

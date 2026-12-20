@@ -87,7 +87,7 @@ func test_emptied_spaces_make_no_sound(t):
 	t.ok(main._highway._vehicles.has(CAR), "still drawn until there's news of it")
 	t.ok(not main._sounds._when.has("car_door"), "no door")
 	t.ok(not main._sounds.sounding().has(engine), "no engine: %s" % [main._sounds.sounding()])
-	var news := PackedFloat32Array([CAR, Traffic.LENGTHS.keys().find("car"), parked.x, parked.y - 0.05, -0.5, -1.0, Traffic.BACKING_OUT, parked.x, space, PI / 2.0])
+	var news := PackedFloat32Array([CAR, Traffic.LENGTHS.keys().find("car"), parked.x, parked.y - 0.05, -0.5, -1.0, Traffic.BACKING_OUT, parked.x, space, PI / 2.0, -1.0, 0.0])
 	main._highway.hear({"vehicles": news, "people": PackedFloat32Array()})
 	main._land_sounds._hear_road()
 	t.ok(main._sounds._when.has("car_door"), "but its door shuts once it's backing out")

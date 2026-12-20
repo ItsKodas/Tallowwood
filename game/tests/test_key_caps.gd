@@ -103,7 +103,7 @@ func test_prose_follows(t):
 	t.ok(map_words.contains("K for build mode"), "the map's words say K")
 	t.ok(MapView.key().begins_with("M or Esc"), "by default the map says M or Esc")
 	t.ok(MapView.key().contains("WASD to look around"), "and WASD")
-	t.eq(Hands.clear_dead(), "To clear it, press B, click it, then Del", "back to B")
+	t.eq(Hands.clear_dead(), "To clear it, press R, click it, then Del", "back to R")
 
 
 func test_friend_reads_own_key_for_dead_crop(t):

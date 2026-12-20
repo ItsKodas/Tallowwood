@@ -98,7 +98,7 @@ func test_a_planned_move_shows_to_everyone(t):
 	await frames()
 	t.eq(looks.shown(id).colour, PlainLook.PEOPLE[colour], "drawn again in the planner's new colour")
 	# On my jobs, a diamond on it, as on a plan.
-	press(KEY_B)
+	press(KEY_R)
 	await frames()
 	main.worker.jobs.add_batch(land.state, [{"kind": Jobs.SHIFT, "place": {"move": id}}], main.folks.spot)
 	await frames()
@@ -112,7 +112,7 @@ func test_a_planned_move_shows_to_everyone(t):
 	await frames()
 	t.ok(not looks.has(id), "gone when it's called off")
 	t.eq(looks.get_child_count(), 0, "with nothing left behind")
-	press(KEY_B)
+	press(KEY_R)
 	close_main()
 
 

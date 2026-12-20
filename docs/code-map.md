@@ -66,7 +66,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Main` (`main.gd`, scene `main.tscn`) is the game's scene. It passes what `Session` says to the land and the people, and
   what's pressed to my hands. It creates most of the rest.
 - `Hands` is what I do: swinging tools, placing, drawing walls, taking down, using what's close. `BuildMode` is build mode
-  (B). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
+  (R). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
 - `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
   `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
   `PixelScreen` and `Iso` are the camera and the pixel look.
@@ -124,7 +124,7 @@ apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `P
 
 This follows a click in build mode, from the mouse to every PC's screen.
 
-**1. Opening build mode.** B reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
+**1. Opening build mode.** R reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
 `hands.in_build`, shows the `BuildTray`, and picks the Place tool. Build mode has two sides, kept in `BuildMode.is_build`
 and copied to `hands.is_build_side`. On the Plan side you only plan. On the Build side your character also walks over and
 does the work.

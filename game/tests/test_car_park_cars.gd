@@ -480,10 +480,10 @@ func test_it_reverses_out_then_drives_forward(t):
 	t.ok(back > 10, "reversed for %d steps" % back)
 	t.ok(on > 10, "then drove forwards for %d steps" % on)
 	t.eq(wrong, [], "")
-	t.ok(absf(last.get("y", 0.0) - Plot.NEAR_LANE) < 0.3, "out on the near lane: %s" % [last])
+	t.ok(absf(last.get("y", 0.0) - Plot.TURNS_FROM) < 0.3, "out on the land side of the near lane: %s" % [last])
 	t.ok(absf(angle_difference(last.get("facing", 0.0), PI)) < 0.1, "going -x")
 	t.eq(car.doing, Traffic.DRIVING, "and back on the road")
-	t.eq([car.y, car.way, car.bay], [Plot.NEAR_LANE, -1, 0], "in the near lane, with no space")
+	t.eq([car.y, car.way, car.bay], [Plot.TURNS_FROM, -1, 0], "on the land side of the near lane, with no space")
 	t.ok(car.speed > 1.0, "and kept going, at %.2f" % car.speed)
 	var kept := []
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "joins", "facing", "door", "wants_out"]:
@@ -582,7 +582,7 @@ func pull_out_race(when: String) -> String:
 		roadside_went = roadside_went or roadside.speed > 0.0
 		car_waited = car_waited or car.doing == Traffic.BACKING_OUT and car.at > car.along[car.backs] and car.speed == 0.0
 		var is_pulling_out: bool = roadside.doing == Traffic.LEAVING and roadside.speed > 0.0 and reach(roadside) < Plot.ROAD_EDGE
-		var is_backing_out: bool = car.doing == Traffic.BACKING_OUT and car.speed > 0.0 and reach(car) < Plot.ROAD_EDGE and car.y > Plot.NEAR_LANE + 0.05
+		var is_backing_out: bool = car.doing == Traffic.BACKING_OUT and car.speed > 0.0 and reach(car) < Plot.ROAD_EDGE and car.y > Plot.TURNS_FROM + 0.05
 		if both == "" and is_pulling_out and is_backing_out and absf(car.x - roadside.x) < Traffic.LOOKS_BACK:
 			both = "%s: both at once, the car park car at %s, the roadside car at %s" % [when, Vector2(car.x, car.y), Vector2(roadside.x, roadside.y)]
 		if not land.traffic.vehicles.has(car) and not land.traffic.vehicles.has(roadside):
