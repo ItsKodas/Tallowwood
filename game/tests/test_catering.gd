@@ -154,7 +154,7 @@ func test_not_on_the_phone_while_hidden(t):
 	var rows := app.get_children().filter(func(one): return one is BusinessRow)
 	var names: Array = rows.map(func(row): return row._kind.name)
 	t.ok(hidden.all(func(who): return not Pages.BUSINESSES[who].name in names), "none of them is listed")
-	t.eq(rows.size(), Pages.BUSINESSES.size() - hidden.size(), "")
+	t.eq(rows.size(), Pages.BUSINESSES.size() - hidden.size() - 1, "and the town pallet's never listed")
 	Pages.HIDDEN = []
 	app.free()
 	leave_session()
@@ -170,6 +170,6 @@ func test_on_the_phone_now(t):
 	app.show_all()
 	var names: Array = app.get_children().filter(func(one): return one is BusinessRow).map(func(row): return row._kind.name)
 	t.ok(Pages.BUSINESSES.butcher.name in names and Pages.BUSINESSES.catering.name in names, "both listed: %s" % [names])
-	t.eq(names.size(), Pages.BUSINESSES.size(), "")
+	t.eq(names.size(), Pages.BUSINESSES.size() - 1, "all but the town pallet")
 	app.free()
 	leave_session()

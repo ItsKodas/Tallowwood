@@ -100,9 +100,9 @@ const ANYWHERE: Array[String] = [
 	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "open_up",
 ]
-# And besides those, what can be done in town (the cab home's, and the shops' own as buying comes), and in a cab. Ringing Wal's
-# Cabs (ring_taxi) is from the stop only.
-const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go"]
+# And besides those, what can be done in town (the cab home's, and buying in the shops), and in a cab. Ringing Wal's Cabs
+# (ring_taxi) is from the stop only.
+const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
@@ -115,6 +115,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
+# town is the town's lasting facts, Bert's shelves and who found what: see TownTrade. taxi is Wal's cabs: see Taxi.
 # A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
 # Zones.
@@ -138,6 +139,7 @@ var staff: Staff
 var orders: Orders
 var phone: Phone
 var taxi: Taxi
+var town_trade: TownTrade
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
@@ -283,6 +285,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		if not state.get("awaits_start", false):
 			today.get_or_add("news", []).append_array(old_lines)
 	_luck.randomize()
+	# A new land, or a save from before the town, gets Bert's shelves filled. One that has a town keeps it.
+	TownTrade.fill_in(state, _luck)
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
@@ -293,6 +297,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	orders = Orders.new(self)
 	phone = Phone.new(self)
 	taxi = Taxi.new(self)
+	town_trade = TownTrade.new(self)
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
@@ -1012,6 +1017,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return taxi.coming(name)
 		"taxi_go":
 			return taxi.go(name)
+		"buy":
+			return town_trade.buy(name, args.display, args.deliver) if _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) else NONSENSE
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
