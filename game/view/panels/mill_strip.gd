@@ -2,9 +2,9 @@ class_name MillStrip
 extends ChunkyPanel
 
 # Milling by hand at a hand mill, in a strip along the bottom of the screen like the prep table's. Hold the handle and drag
-# it round and round, clockwise, to turn the top stone. Every Baking.TURNS turns grind two sheaves of wheat into a bag of
+# it round and round, either way, to turn the top stone. Every Baking.TURNS turns grind two sheaves of wheat into a bag of
 # flour, which the host takes from what I carry (then the storage by the mill) and hands me. A steady turn is quickest:
-# turned faster than the stones can grind, they slip and the extra does nothing, and turning back grinds nothing at all.
+# turned faster than the stones can grind, they slip and the extra does nothing.
 
 signal closed
 
@@ -12,7 +12,7 @@ const WIDE := 620.0
 const HIGH := 190.0
 const STONE_SIZE := Vector2(170.0, 150.0)
 const ICON_DOTS := 4.0
-const START_WORDS := "Hold the handle and drag it round, clockwise"
+const START_WORDS := "Hold the handle and drag it round"
 const TURNING_WORDS := "Keep it turning. Each bag takes %d turns"
 
 var id: int
@@ -206,8 +206,9 @@ class Stone extends Control:
 		if _held and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_held = false
 		if _held:
-			# Only clockwise counts, and only as fast as the stones grind.
-			var moved := wrapf(handle - _last, -PI, PI)
+			# Either way round counts, but only as fast as the stones grind. The top stone turns the way the handle goes.
+			var way := wrapf(handle - _last, -PI, PI)
+			var moved := absf(way)
 			_last = handle
 			if moved > 0.0:
 				var can := MOST_SPEED * delta
@@ -215,7 +216,7 @@ class Stone extends Control:
 					slipped.emit()
 					_slip = 1.0
 				var gone := minf(moved, can)
-				turned += gone
+				turned += gone * signf(way)
 				_since_turn = 0.0
 				if can_grind:
 					share += gone / (TAU * Baking.TURNS)
