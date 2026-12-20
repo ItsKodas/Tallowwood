@@ -68,6 +68,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _show_page(title: String, page: Control) -> void:
 	_scroll = ChunkyScroll.new(page)
+	# Tabbing to a button below the fold brings it into view.
+	_scroll.follow_focus = true
 	_show([Chunky.label(title, Chunky.TITLE), _scroll, _button([{"words": "Back"}], _show_first)])
 	_refit()
 
