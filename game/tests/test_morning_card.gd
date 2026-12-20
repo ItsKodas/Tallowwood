@@ -22,7 +22,7 @@ func test_the_two_lines_about_selling(t):
 func test_the_town_on_the_card(t):
 	var base := {"day": 2, "sold": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drove_on": 0, "gathered": {}, "passed_out": [], "profit": 0}
 	var notes := MorningCard.notes(base.merged({"at_berts": ["find_bowser"], "town_news": true}, true))
-	t.eq(notes.slice(1, 3), ["Wal's Cabs runs to Tallowwood now. Ring him from your phone.", "Something new at Bert's: an old bowser."], "after the stop's own state")
+	t.eq(notes.slice(1, 3), ["Wal's Cabs runs to Tallowwood now. Ring him from your phone.", "Bert's got a new thing in."], "after the stop's own state")
 	t.ok(not MorningCard.notes(base).any(func(line): return "Bert's" in line or "Tallowwood" in line), "only when there's news")
 	var tree: SceneTree = Engine.get_main_loop()
 	var without := MorningCard.new(base.merged({"spent": 20}, true))

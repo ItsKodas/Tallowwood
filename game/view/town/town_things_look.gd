@@ -142,9 +142,9 @@ const RUST := Color("8a4a2c")
 const KERO_GLASS := Color("5f9a7a")
 const CHIMNEY := Color("dbe8e2")
 const RAIL_LAMP := Color("7a2a2a")
-# The shops' displays are plain timber: a table with its top this high, and a two-shelf stand with its top shelf this high,
-# where what's on show goes.
-const TOPS := {"town_table": 0.75, "town_shelf": 0.95}
+# The shops' displays are plain timber: a table with its top this high, a two-shelf stand with its top shelf this high, and
+# a low plinth on the floor, where what's on show goes.
+const TOPS := {"town_table": 0.75, "town_shelf": 0.95, "town_floor": 0.18}
 
 
 # The thing as it's set down, at its feet, front to -z: its shape, and its lit part named Lit, hidden, if it has one.
@@ -264,6 +264,8 @@ static func _parts(what: String) -> Array:
 				_table(body)
 			"town_shelf":
 				_shelf(body)
+			"town_floor":
+				_plinth(body)
 	return [body, lit]
 
 
@@ -692,3 +694,12 @@ static func _shelf(blocks: Blocks) -> void:
 		blocks.box(Vector3(0.0, y - 0.03, 0.0), Vector3(1.9, 0.06, 0.7), Paint.SLATS)
 		blocks.box(Vector3(0.0, y - 0.03, -0.35), Vector3(1.9, 0.08, 0.03), Paint.CUT_WOOD)
 	blocks.box(Vector3(0.0, 0.1, 0.0), Vector3(1.8, 0.04, 0.6), Paint.TIMBER_SHADE)
+
+
+# A low 2x1 plinth: four boards along it, in turn light and shaded, with dark gaps between them.
+static func _plinth(blocks: Blocks) -> void:
+	var top: float = TOPS.town_floor
+	var board := 0.04
+	blocks.box(Vector3(0.0, (top - board) / 2.0, 0.0), Vector3(1.88, top - board, 0.86), Paint.TIMBER_SHADE.darkened(0.45))
+	for i in 4:
+		blocks.box(Vector3(0.0, top - board / 2.0, -0.33 + i * 0.22), Vector3(1.94, board, 0.15), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)

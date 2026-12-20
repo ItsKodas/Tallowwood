@@ -211,11 +211,11 @@ static func _make() -> Dictionary:
 	_add(out, next, "town_table", Vector2i(18, 11), 2, {"shop": "lornas", "shows": shows[6]})
 	_add(out, next, "town_table", Vector2i(20, 11), 2, {"shop": "lornas", "shows": shows[7]})
 	_add(out, next, "counter", Vector2i(23, 13), 2, {})
-	# Bert's: three shelves on the north wall, three tables.
+	# Bert's: three shelves on the north wall, and three floor spots, where his big finds stand.
 	for i in 3:
 		_add(out, next, "town_shelf", Vector2i(29 + i * 3, 7), 2, {"shop": "berts", "slot": i})
 	for i in 3:
-		_add(out, next, "town_table", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
+		_add(out, next, "town_floor", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
 	_add(out, next, "counter", Vector2i(36, 13), 2, {})
 	for cell in BENCHES:
 		_add(out, next, "bench", cell, 0, {})

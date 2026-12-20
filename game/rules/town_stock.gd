@@ -18,7 +18,8 @@ const COLS: Array[String] = ["camp_chair", "bunting", "canvas_awning"]
 const DOTS: Array[String] = ["pot_fern", "pot_frangipani"]
 # Bert's one-offs, in pool order: there's one of each for the whole crew.
 const FINDS: Array[String] = ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp",
-	"find_rail_lamp", "find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler"]
+	"find_rail_lamp", "find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_phone_box",
+	"find_truck_grille", "find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell"]
 # Bert's ordinary pieces, which fill his shelves when he's short of finds. There's always another.
 const ORDINARY: Array[String] = ["old_milk_crate", "old_enamel_jug", "old_kero_tin"]
 # Every town thing, in the order of Things.FROM_TOWN.
@@ -63,6 +64,14 @@ const ABOUT := {
 	"find_road_map": {"price": 40, "line": "The old highway before the motorway, from a servo window.", "big": false},
 	"find_servo_clock": {"price": 50, "line": "Kept time over a counter for forty years. Still a bit slow.", "big": false},
 	"find_cooler": {"price": 35, "line": "Went to every cricket match in the district.", "big": false},
+	"find_phone_box": {"price": 120, "line": "Stood outside the post office till everyone had a mobile.", "big": true},
+	"find_truck_grille": {"price": 80, "line": "Off a cattle truck that did the coast run for thirty years.", "big": true},
+	"find_wagon_wheel": {"price": 60, "line": "Off a bullock dray that hauled logs down the range.", "big": true},
+	"find_delivery_bike": {"price": 70, "line": "The butcher's boy rode it round town with the Saturday orders.", "big": true},
+	"find_oil_rack": {"price": 50, "line": "Stood by the pumps till the servo went self-serve.", "big": false},
+	"find_water_bag": {"price": 25, "line": "Hung off a bull bar on every trip to the coast.", "big": false},
+	"find_thermos": {"price": 25, "line": "Kept a truckie's tea hot on the night run.", "big": false},
+	"find_school_bell": {"price": 40, "line": "Rang the kids in at a one-teacher school up the range.", "big": false},
 	"old_milk_crate": {"price": 10, "line": "There's always one more milk crate.", "big": false},
 	"old_enamel_jug": {"price": 15, "line": "Chipped, but it pours.", "big": false},
 	"old_kero_tin": {"price": 10, "line": "Empty. Bert checked.", "big": false},

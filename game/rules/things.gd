@@ -89,6 +89,14 @@ const ITEMS := {
 	"find_road_map": {"name": "Framed road map", "stack": 1, "tags": ["Town"]},
 	"find_servo_clock": {"name": "Servo clock", "stack": 1, "tags": ["Town"]},
 	"find_cooler": {"name": "Old tin cooler", "stack": 1, "tags": ["Town"]},
+	"find_phone_box": {"name": "Old phone box", "stack": 1, "tags": ["Town"]},
+	"find_truck_grille": {"name": "Old truck grille", "stack": 1, "tags": ["Town"]},
+	"find_wagon_wheel": {"name": "Wagon wheel", "stack": 1, "tags": ["Town"]},
+	"find_delivery_bike": {"name": "Delivery bike", "stack": 1, "tags": ["Town"]},
+	"find_oil_rack": {"name": "Oil-tin rack", "stack": 1, "tags": ["Town"]},
+	"find_water_bag": {"name": "Canvas water bag", "stack": 1, "tags": ["Town"]},
+	"find_thermos": {"name": "Old thermos", "stack": 1, "tags": ["Town"]},
+	"find_school_bell": {"name": "School bell", "stack": 1, "tags": ["Town"]},
 	"old_milk_crate": {"name": "Milk crate", "stack": 1, "tags": ["Town"]},
 	"old_enamel_jug": {"name": "Enamel jug", "stack": 1, "tags": ["Town"]},
 	"old_kero_tin": {"name": "Kero tin", "stack": 1, "tags": ["Town"]},
@@ -112,7 +120,9 @@ const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_run
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
 	"valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani",
 	"find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp", "find_rail_lamp",
-	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
+	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_phone_box", "find_truck_grille",
+	"find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell", "old_milk_crate",
+	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage.
 const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN
 
@@ -366,6 +376,24 @@ const BUILDS := {
 		"about": "Kept time over a counter for forty years. Still a bit slow."},
 	"find_cooler": {"name": "Old tin cooler", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.4), "item": "find_cooler",
 		"about": "Went to every cricket match in the district."},
+	# None of these counts near a seat or seats anyone: they're for the look of the place.
+	"find_phone_box": {"name": "Old phone box", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.8), "item": "find_phone_box",
+		"about": "Stood outside the post office till everyone had a mobile."},
+	"find_truck_grille": {"name": "Old truck grille", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.9, 0.3), "item": "find_truck_grille",
+		"about": "Off a cattle truck that did the coast run for thirty years."},
+	"find_wagon_wheel": {"name": "Wagon wheel", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.3), "item": "find_wagon_wheel",
+		"about": "Off a bullock dray that hauled logs down the range."},
+	"find_delivery_bike": {"name": "Delivery bike", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.7, 0.5), "item": "find_delivery_bike",
+		"about": "The butcher's boy rode it round town with the Saturday orders."},
+	"find_oil_rack": {"name": "Oil-tin rack", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3), "item": "find_oil_rack",
+		"about": "Stood by the pumps till the servo went self-serve."},
+	"find_water_bag": {"name": "Canvas water bag", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.2), "item": "find_water_bag",
+		"about": "Hung off a bull bar on every trip to the coast."},
+	"find_thermos": {"name": "Old thermos", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.2, 0.2), "item": "find_thermos",
+		"about": "Kept a truckie's tea hot on the night run."},
+	# Not the counter bell, so its card says so.
+	"find_school_bell": {"name": "School bell", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.24, 0.24), "item": "find_school_bell",
+		"about": "For show. It doesn't ring for service."},
 	"old_milk_crate": {"name": "Milk crate", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.44, 0.44), "item": "old_milk_crate",
 		"about": "There's always one more milk crate."},
 	"old_enamel_jug": {"name": "Enamel jug", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "old_enamel_jug",
@@ -375,6 +403,7 @@ const BUILDS := {
 	# The shops' own displays in town (see Town.layout), never at the stop.
 	"town_table": {"name": "Shop table", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, laid out."},
 	"town_shelf": {"name": "Shop shelf", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, up where you can see it."},
+	"town_floor": {"name": "Shop floor spot", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "about": "What's for sale, standing where you can walk round it."},
 }
 
 # What buildings are made of. Floors go on tiles and the rest on the edges of one. stops means nobody gets through it.

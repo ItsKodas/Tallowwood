@@ -23,6 +23,8 @@ const PALLET_FULL := "Tomorrow's town pallets are full. Come back another day."
 const MOST_PALLETS := 3
 # Where town orders are from in Pages.BUSINESSES. Only buying makes them.
 const FROM := "town"
+# Bert's floor spots' display kind: the only place a big find goes up.
+const FLOOR := "town_floor"
 
 var _land: WeakRef
 
@@ -55,7 +57,8 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 		town.told = false
 
 
-# Bert's shelves for a new or old save: up to six finds nobody's found, in a shuffled order, then ordinary pieces in turn.
+# Bert's shelves for a new or old save: finds nobody's found, in a shuffled order, then ordinary pieces in turn. Slot by
+# slot, a shelf takes the first small find left, and a floor spot the first big one, or the first of any if no big one's left.
 static func fresh_shelves(found: Dictionary, day: int, luck: RandomNumberGenerator) -> Dictionary:
 	var finds := []
 	for item in TownStock.FINDS:
@@ -66,13 +69,45 @@ static func fresh_shelves(found: Dictionary, day: int, luck: RandomNumberGenerat
 		var swapped: String = finds[i]
 		finds[i] = finds[j]
 		finds[j] = swapped
-	var shown := finds.slice(0, TownStock.SHOWS)
-	for i in TownStock.SHOWS - shown.size():
-		shown.append(TownStock.ORDINARY[i % TownStock.ORDINARY.size()])
+	var shown := []
+	var ordinary := 0
+	for slot in TownStock.SHOWS:
+		var at := _pick(finds, slot, false)
+		if at >= 0:
+			shown.append(finds.pop_at(at))
+		else:
+			shown.append(TownStock.ORDINARY[ordinary % TownStock.ORDINARY.size()])
+			ordinary += 1
 	var since := []
 	for i in TownStock.SHOWS:
 		since.append(day)
 	return {"shown": shown, "since": since}
+
+
+# Whether something can go up on one of Bert's slots: anything can, but a big thing only on a floor spot.
+static func fits_slot(item: String, slot: int) -> bool:
+	return not TownStock.is_big(item) or _is_floor(slot)
+
+
+static func _is_floor(slot: int) -> bool:
+	var ids := Town.displays("berts")
+	return slot >= 0 and slot < ids.size() and Town.layout().builds[ids[slot]].what == FLOOR
+
+
+# Where in finds the one for this slot is, or -1 if none fits: the first that fits (or, from_end, the last), and on a floor
+# spot a big one before any other.
+static func _pick(finds: Array, slot: int, from_end: bool) -> int:
+	var order := range(finds.size())
+	if from_end:
+		order.reverse()
+	if _is_floor(slot):
+		for i: int in order:
+			if TownStock.is_big(finds[i]):
+				return i
+	for i: int in order:
+		if fits_slot(finds[i], slot):
+			return i
+	return -1
 
 
 # What's on a display in town now, or "" for none, or one that's sold.
@@ -162,8 +197,9 @@ func _on_the_pallet(name: String, item: String) -> String:
 
 # As the day ends, before the card: today's trips are forgotten, and every slot sold today gets an ordinary piece, so Bert's
 # is never bare. When tomorrow is the day, a couple of finds nobody's bought and that aren't on show go up: onto the slots
-# sold today first, then the oldest ordinary pieces, and only then in place of the oldest finds on show. With no finds left
-# to put up, nothing more changes. Gives the finds newly on show.
+# sold today first, then the oldest ordinary pieces, and only then in place of the oldest finds on show. A slot no find left
+# fits is passed over: a shelf takes a small find, and a floor spot a big one while there are any. With no finds left to put
+# up, nothing more changes. Gives the finds newly on show.
 func morning() -> Array:
 	var land := _home()
 	var state := land.state
@@ -191,10 +227,13 @@ func morning() -> Array:
 		var key := func(slot: int) -> Array:
 			return [0 if slot in sold else 2 if TownStock.is_find(town.shown[slot]) else 1, town.since[slot], slot]
 		order.sort_custom(func(a: int, b: int) -> bool: return key.call(a) < key.call(b))
-		for slot: int in order.slice(0, TownStock.CHANGES):
-			if pool.is_empty():
+		for slot: int in order:
+			if put_up.size() == TownStock.CHANGES:
 				break
-			town.shown[slot] = pool.pop_back()
+			var at := _pick(pool, slot, true)
+			if at < 0:
+				continue
+			town.shown[slot] = pool.pop_at(at)
 			town.since[slot] = tomorrow
 			put_up.append(town.shown[slot])
 		town.changes_on += TownStock.CHANGES_EVERY

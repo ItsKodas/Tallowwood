@@ -51,18 +51,46 @@ func test_town_things_can_never_be_sold(t):
 		t.eq(Things.BUILDS[item].item, item)
 
 
-func test_twelve_finds_and_three_ordinary(t):
-	t.eq(TownStock.FINDS.size(), 12)
+func test_twenty_finds_and_three_ordinary(t):
+	t.eq(TownStock.FINDS.size(), 20)
+	t.eq(TownStock.FINDS.slice(12), ["find_phone_box", "find_truck_grille", "find_wagon_wheel", "find_delivery_bike",
+		"find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell"])
 	t.eq(TownStock.ORDINARY.size(), 3)
 	for item in TownStock.FINDS + TownStock.ORDINARY:
 		t.ok(TownStock.ABOUT[item].line != "", item)
 	t.eq(TownStock.a("find_bowser"), "an old bowser")
 	t.eq(TownStock.the("neon_star"), "the neon star")
+	t.eq(TownStock.a("find_oil_rack"), "an oil-tin rack")
+	t.eq(TownStock.a("find_thermos"), "an old thermos", "a name ending in s isn't plural unless it's listed")
+	t.eq(Things.BUILDS.find_school_bell.about, "For show. It doesn't ring for service.")
+	t.eq(TownStock.price("find_phone_box"), 120)
+
+
+func test_the_eight_new_finds(t):
+	# Name, price, big, size and foot, from the plan's table. None counts near a seat or seats anyone.
+	var table := {
+		"find_phone_box": ["Old phone box", 120, true, Vector2i(1, 1), Vector2(0.8, 0.8)],
+		"find_truck_grille": ["Old truck grille", 80, true, Vector2i(2, 1), Vector2(1.9, 0.3)],
+		"find_wagon_wheel": ["Wagon wheel", 60, true, Vector2i(1, 1), Vector2(0.9, 0.3)],
+		"find_delivery_bike": ["Delivery bike", 70, true, Vector2i(2, 1), Vector2(1.7, 0.5)],
+		"find_oil_rack": ["Oil-tin rack", 50, false, Vector2i(1, 1), Vector2(0.5, 0.3)],
+		"find_water_bag": ["Canvas water bag", 25, false, Vector2i(1, 1), Vector2(0.3, 0.2)],
+		"find_thermos": ["Old thermos", 25, false, Vector2i(1, 1), Vector2(0.2, 0.2)],
+		"find_school_bell": ["School bell", 40, false, Vector2i(1, 1), Vector2(0.24, 0.24)],
+	}
+	for item in table:
+		var kind: Dictionary = Things.BUILDS[item]
+		t.eq([Things.ITEMS[item].name, TownStock.price(item), TownStock.is_big(item), kind.size, kind.foot], table[item], item)
+		t.ok(not kind.has("counts_as") and not kind.has("seats"), item)
+		t.eq(item in Tops.RIDERS, not TownStock.is_big(item), item)
+	t.eq(TownStock.ABOUT.find_truck_grille.line, "Off a cattle truck that did the coast run for thirty years.")
+	t.eq(TownStock.ABOUT.find_school_bell.line, "Rang the kids in at a one-teacher school up the range.")
+	t.eq(TownStock.FINDS.filter(func(item): return TownStock.is_big(item)).size(), 9, "nine big finds")
 
 
 func test_every_town_item_is_described_once(t):
 	var all: Array = TownStock.ALL
-	t.eq(all.size(), 29)
+	t.eq(all.size(), 37)
 	var keys: Array = TownStock.ABOUT.keys()
 	keys.sort()
 	var sorted := all.duplicate()
@@ -80,12 +108,12 @@ func test_every_town_item_is_described_once(t):
 		var kind: Dictionary = Things.BUILDS[item]
 		t.eq(kind.in, "Town", item)
 		t.eq(kind.name, Things.ITEMS[item].name, item)
-		if TownStock.ABOUT[item].line != "":
+		if TownStock.ABOUT[item].line != "" and item != "find_school_bell":
 			t.eq(kind.about, TownStock.ABOUT[item].line, item)
 		t.eq(kind.cost, {}, item)
 		for field in ["name", "hits", "size", "about"]:
 			t.ok(kind.has(field), "%s has %s" % [item, field])
-		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
+		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_truck_grille", "find_delivery_bike", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
 		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter", "flowers"], item)
 		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
 		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.
@@ -104,7 +132,7 @@ func test_every_town_item_is_described_once(t):
 
 
 func test_the_shops_displays_are_two_by_one(t):
-	for what in ["town_table", "town_shelf"]:
+	for what in ["town_table", "town_shelf", "town_floor"]:
 		var kind: Dictionary = Things.BUILDS[what]
 		t.eq([kind.in, kind.size, kind.has("item")], ["Town", Town.DISPLAY, false], what)
 		t.ok(not TownStock.is_town(what), "%s isn't for sale" % what)
@@ -194,12 +222,18 @@ func test_town_things_alone_never_make_a_good_spot(t):
 	clear_land()
 	land.state.is_closed = false
 	var bench := put_town("find_bus_bench", Vector2i(30, 10))
-	var rows := [6, 7, 8, 12, 13, 14]
+	# Five across in six rows above and below the bench, then either end of it.
+	var cells := []
+	for row in [6, 7, 8, 12, 13, 14]:
+		for i in 5:
+			cells.append(Vector2i(26 + i * 2, row))
+	for row in [9, 10, 11]:
+		cells.append_array([Vector2i(26, row), Vector2i(34, row)])
 	var i := 0
 	for item in TownStock.ALL:
 		if item == "find_bus_bench":
 			continue
-		put_town(item, Vector2i(26 + (i % 5) * 2, rows[i / 5]))
+		put_town(item, cells[i])
 		i += 1
 	var seats := Rest.seats(land.state, true).filter(func(seat): return seat.id == bench)
 	t.eq(seats.size(), 2, "the bus bench seats two")

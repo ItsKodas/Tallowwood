@@ -51,8 +51,8 @@ func test_a_full_cab_home_fits_the_news(t):
 
 
 func test_whats_new_at_berts_and_the_town(t):
-	t.eq(TownWords.at_berts(["find_bowser"]), "Something new at Bert's: an old bowser.")
-	t.eq(TownWords.at_berts(["find_bowser", "find_cream_can"]), "Something new at Bert's: an old bowser and a cream can.")
+	t.eq(TownWords.at_berts(["find_bowser"]), "Bert's got a new thing in.")
+	t.eq(TownWords.at_berts(["find_bowser", "find_cream_can"]), "Bert's got 2 new things in.")
 	t.eq(TownWords.town_news(), "Wal's Cabs runs to Tallowwood now. Ring him from your phone.")
 	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0), "Sam and Jo are in town. Ring Wal's Cabs on your phone to join them.")
 	t.eq(TownWords.join_note(["Sam", "Jo"], 16.0), "Sam and Jo are in town, back by five.")
@@ -296,3 +296,37 @@ func test_plural_kinds_are_some(t):
 	t.eq(TownWords.things(["radish_seeds", "radish_seeds", "neon_star"]), "some radish seeds and a neon star")
 	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["bunting"]}), "Koda's back from town. Some bunting flags are coming tomorrow.")
 	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["find_bowser"]}), "Koda's back from town. An old bowser's coming tomorrow.")
+
+
+func test_the_longest_joined_bubble_fits(t):
+	# A driver's praise or hint, then a find line, joined with a space, as Traffic._get_up does. Names are 16 of the widest
+	# letters. Measured on the smallest window, at once, as test_every_town_line_fits is.
+	var root: Window = Engine.get_main_loop().root
+	var was := [root.size, root.content_scale_size]
+	root.size = Vector2i(UiSize.LEAST_ROOM)
+	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
+	var by: String = LONG[0]
+	var remarks := []
+	for kind in Rest.PRAISE:
+		remarks.append_array(Rest.PRAISE[kind])
+	for kind in Rest.PRAISE_BY:
+		remarks.append_array(Rest.PRAISE_BY[kind].map(func(line): return line.replace("{by}", by)))
+	remarks.append_array(Rest.HINTS.values())
+	var finds := []
+	for item in TownStock.FINDS:
+		for line in Rest.FIND_LINES:
+			finds.append(line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by))
+	var longest := ""
+	var most := 0.0
+	for remark in remarks:
+		for find in finds:
+			var joined: String = remark + " " + find
+			var high := Brush.note_size(joined, Overlay.SAYS_WIDTH).y
+			if high > most:
+				most = high
+				longest = joined
+	# Over a head in the middle of the screen it never runs off the top.
+	t.ok(Brush.note_size(longest, Overlay.SAYS_WIDTH).y + 18.0 <= UiSize.LEAST_ROOM.y / 3.0, "%s: %s" % [most, longest])
+	root.size = was[0]
+	root.content_scale_size = was[1]
+	await Engine.get_main_loop().process_frame

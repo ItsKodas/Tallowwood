@@ -15,7 +15,7 @@ func test_every_town_item_has_a_look_and_icon(t):
 
 # Each stands on the ground inside its cells whichever way it's turned, and is big enough to make out.
 func test_each_stands_in_its_cells(t):
-	for what in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY + ["town_table", "town_shelf"]:
+	for what in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY + ["town_table", "town_shelf", "town_floor"]:
 		var shape := BuildLook.mesh(what)
 		t.ok(shape.get_surface_count() > 0, "%s has a shape" % what)
 		var size: Vector2i = Things.BUILDS[what].size
@@ -28,6 +28,11 @@ func test_each_stands_in_its_cells(t):
 		t.ok(shape.get_aabb().size.y > 0.15, "%s can be seen: %s" % [what, shape.get_aabb()])
 		t.ok(shape.get_aabb().size.y < 2.0, "%s hides nobody: %s" % [what, shape.get_aabb()])
 		t.ok(size.x >= 1 and size.y >= 1, what)
+
+
+func test_the_floor_spot_is_low(t):
+	t.eq(TownThingsLook.TOPS.town_floor, 0.18)
+	t.ok(is_equal_approx(TownThingsLook.mesh("town_floor").get_aabb().end.y, 0.18))
 
 
 # What rides on a table or a ledge stands on its foot: nothing reaches below it, and it's no deeper than a ledge allows.

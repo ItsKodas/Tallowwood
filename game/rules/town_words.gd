@@ -14,7 +14,7 @@ const BACK := "%s's back from town"
 const ALL_BACK := "%s are back from town."
 # A cab home names what this many riders bought; anyone else is in one line with the rest.
 const MOST_BUYERS := 3
-const AT_BERTS := "Something new at Bert's: %s."
+const AT_BERTS := "Bert's got %s in."
 const TOWN_NEWS := "Wal's Cabs runs to Tallowwood now. Ring him from your phone."
 const FOUND_BY := "Found by %s"
 const PALLET := "From town: %s"
@@ -134,9 +134,9 @@ static func pallet(buyers: Array) -> String:
 	return PALLET % names(buyers) if not buyers.is_empty() else Pages.BUSINESSES[TownTrade.FROM].name
 
 
-# The morning card's line when Bert's put new finds out.
+# The morning card's line when Bert's put new finds out: how many, not what, so there's still something to find in town.
 static func at_berts(items: Array) -> String:
-	return AT_BERTS % things(items)
+	return AT_BERTS % ("a new thing" if items.size() == 1 else "%d new things" % items.size())
 
 
 # The morning card's line, once, the first morning there's a town to go to.
