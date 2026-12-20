@@ -74,7 +74,7 @@ func _waves(id: int, hour: float, facing: float) -> int:
 	for frame in 60 * 8:
 		semi_x -= Traffic.CRUISE * FRAME
 		if frame % 6 == 0:
-			highway.hear({"vehicles": PackedFloat32Array([900, Traffic.LENGTHS.keys().find("semi"), semi_x, 0.0, Traffic.CRUISE, -1, Traffic.DRIVING, 0.0, 0.0, 0.0]), "people": PackedFloat32Array(shopper)})
+			highway.hear({"vehicles": PackedFloat32Array([900, Traffic.LENGTHS.keys().find("semi"), semi_x, 0.0, Traffic.CRUISE, -1, Traffic.DRIVING, 0.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array(shopper)})
 		highway.step(FRAME, 0.0)
 		var manner: Manner = highway._shoppers[id].person.manner
 		if manner._next == "wave":

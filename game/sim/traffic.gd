@@ -24,6 +24,10 @@ const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck
 const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2, "ambulance": 1.6}
 const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0, "ambulance": 6.5}
 const STRAIGHT_OUT := 0.5
+# Tiles a driver takes to get over to the land side of the near lane before a turn off the road, and back to its middle
+# after coming out. A car on the road keeps left by its spot; NO_SPOT is one that isn't turning anywhere.
+const KEEPS_LEFT := 6.0
+const NO_SPOT := 1e9
 # Into and out of a parking bay it's slower and tighter than anywhere along the road, so a car fits beside the next bay's.
 # The sharpest it turns stays under 35 degrees. See test_parking.gd.
 const BAY_ROLLS_ON := 0.8
@@ -807,7 +811,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
-		"doing": DRIVING, "spot": 0.0, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
+		"doing": DRIVING, "spot": NO_SPOT, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
 	_next_id += 1
 	if rests and _luck.randf() < RestTalk.COMES_BACK:
@@ -864,7 +868,7 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 	var room := orders.room()
 	for spot in spots:
 		if not orders.place_by(spot, room).is_empty():
-			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
+			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x, "eases": _eases(vehicle, spot, false)}, true)
 			return
 	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
@@ -960,6 +964,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), PICKS_UP * seconds)
 			if vehicle.spot - vehicle.x > STRAIGHT_OUT + turns_out(vehicle.kind, vehicle.bay != 0):
 				vehicle.doing = DRIVING
+				# Out on the land side of the lane, and back to its middle from here.
+				vehicle.spot = vehicle.x
 				# Out of the bay, so it's free for the next one.
 				vehicle.bay = 0
 		TURNING_IN, BACKING_OUT:
@@ -970,24 +976,50 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_wait_to_leave(vehicle, seconds)
 			return
 	vehicle.x += vehicle.way * vehicle.speed * seconds
-	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x, vehicle.bay != 0)
+	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x, vehicle.bay != 0, vehicle.get("eases", Vector2(-1.0, 0.0)))
 
 
 # How far across the road something is, from how far along it's got. The same sum on every PC, so it's smooth however often
 # there's news.
 # in_bay is for one going into, or out of, a parking bay.
-static func across(kind: String, way: float, doing: int, spot: float, x: float, in_bay := false) -> float:
+# eases is, for a car pulling in, how far before its spot it starts easing over and where across the lane it was then (see
+# _eases); x below 0 is one that was in the lane's middle with all the room it wanted.
+static func across(kind: String, way: float, doing: int, spot: float, x: float, in_bay := false, eases := Vector2(-1.0, 0.0)) -> float:
 	if way > 0.0:
 		return Plot.FAR_LANE
 	match doing:
 		PULLING_IN:
 			var rolls := rolls_on(kind, in_bay)
-			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(rolls, rolls + turns_in(kind, in_bay), x - spot))
+			var turned := rolls + turns_in(kind, in_bay)
+			var from := turned + KEEPS_LEFT if eases.x < 0.0 else eases.x
+			var was := Plot.NEAR_LANE if eases.x < 0.0 else eases.y
+			# Over to the land side of the lane in the last KEEPS_LEFT before the turn, or for one that chose late, while it turns.
+			var over := maxf(rolls, from - KEEPS_LEFT)
+			var turning := lerpf(Plot.LAYBY, Plot.TURNS_FROM, smoothstep(rolls, turned, x - spot))
+			return turning + (was - Plot.TURNS_FROM) * (1.0 - _ease((from - (x - spot)) / maxf(from - over, 0.01)))
 		PARKED:
 			return Plot.LAYBY
 		LEAVING:
-			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + turns_out(kind, in_bay), spot - x))
-	return Plot.NEAR_LANE
+			return lerpf(Plot.LAYBY, Plot.TURNS_FROM, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + turns_out(kind, in_bay), spot - x))
+	return keeping_left(absf(x - spot))
+
+
+# A car choosing its spot eases over from where it is across the lane: from KEEPS_LEFT before its turn, or from here if
+# it's chosen later than that.
+static func _eases(vehicle: Dictionary, spot: float, in_bay: bool) -> Vector2:
+	return Vector2(minf(vehicle.x - spot, rolls_on(vehicle.kind, in_bay) + turns_in(vehicle.kind, in_bay) + KEEPS_LEFT), vehicle.y)
+
+
+# Across the near lane, this far from where a driver's over on its land side for a turn.
+# The ease is one that starts and ends without any turn of the wheel, so it runs into a turn off the road, or out of one,
+# without a jolt.
+static func keeping_left(from: float) -> float:
+	return lerpf(Plot.TURNS_FROM, Plot.NEAR_LANE, _ease(from / KEEPS_LEFT))
+
+
+static func _ease(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 
 
 static func rolls_on(kind: String, in_bay: bool) -> float:
@@ -1059,7 +1091,7 @@ static func _strip_reach(vehicle: Dictionary) -> Vector2:
 	var half: float = LENGTHS[vehicle.kind] / 2.0
 	var at := from
 	while true:
-		if across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, at, in_bay) + HALF_WIDE > -2.0 + CarParkRoute.NUDGE:
+		if across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, at, in_bay, vehicle.get("eases", Vector2(-1.0, 0.0))) + HALF_WIDE > -2.0 + CarParkRoute.NUDGE:
 			out = Vector2(minf(out.x, at - half), maxf(out.y, at + half))
 		if at >= to:
 			return out
@@ -1291,7 +1323,7 @@ func _pull_in(vehicle: Dictionary, place: Dictionary, extra := {}) -> void:
 		_book(vehicle, place.space)
 		vehicle.merge(extra, true)
 		return
-	vehicle.merge({"doing": PULLING_IN, "spot": place.spot, "bay": place.bay}, true)
+	vehicle.merge({"doing": PULLING_IN, "spot": place.spot, "bay": place.bay, "eases": _eases(vehicle, place.spot, place.bay != 0)}, true)
 	vehicle.merge(extra, true)
 
 
@@ -1322,7 +1354,7 @@ func _drive_to_turn(vehicle: Dictionary, seconds: float) -> void:
 		slows = minf(slows, sqrt(2.0 * BRAKES * left))
 	vehicle.speed = move_toward(vehicle.speed, minf(minf(vehicle.cruise, _room_ahead(vehicle)), slows), BRAKES * 2.0 * seconds)
 	vehicle.x = maxf(vehicle.x + vehicle.way * vehicle.speed * seconds, vehicle.spot)
-	vehicle.y = Plot.NEAR_LANE
+	vehicle.y = across(vehicle.kind, vehicle.way, DRIVING, vehicle.spot, vehicle.x)
 	_count_stuck(vehicle, seconds)
 	if vehicle.x <= vehicle.spot and vehicle.held_to >= 0:
 		vehicle.erase("at_turn")
@@ -1521,7 +1553,7 @@ func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
 # Out of the car park and onto the near lane, at the speed it's doing, a car on the road again.
 func _rejoin(vehicle: Dictionary) -> void:
 	_let_go(vehicle)
-	vehicle.merge({"doing": DRIVING, "y": Plot.NEAR_LANE, "way": -1, "bay": 0, "passes": true}, true)
+	vehicle.merge({"doing": DRIVING, "y": Plot.TURNS_FROM, "spot": vehicle.x, "way": -1, "bay": 0, "passes": true}, true)
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "at_edge", "joins", "facing", "door"]:
 		vehicle.erase(key)
 
@@ -3097,14 +3129,14 @@ static func is_plate(code: int) -> bool:
 	return code >= DISHES_FROM or code == GRILLED_CODE
 
 
-const VEHICLE_FIELDS := 10
+const VEHICLE_FIELDS := 12
 const SHOPPER_FIELDS := 6
 const GRILL_FIELDS := 2
 # rings is [id, goods, patience, patience_of] for each one waiting in a queue.
 const RING_FIELDS := 4
 
 
-# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay, facing] and people as [id,
+# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay, facing, eases.x, eases.y] and people as [id,
 # x, y, facing, goods, high], with high how high they're sitting, or -1 when they're standing. grills is [id, barbecue] for
 # whoever's cooking.
 # A car in a car park has its space as bay, and facing the way its nose points, which is 0 by the road. Its speed's
@@ -3116,7 +3148,7 @@ func packed() -> Dictionary:
 			continue
 		var is_in := is_in_car_park(one)
 		var speed: float = -one.speed if one.doing == BACKING_OUT and one.at < one.along[one.backs] else one.speed
-		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, speed, one.way, one.doing, one.spot, one.bay, one.facing if is_in else 0.0]))
+		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, speed, one.way, one.doing, one.spot, one.bay, one.facing if is_in else 0.0, one.get("eases", Vector2(-1.0, 0.0)).x, one.get("eases", Vector2(-1.0, 0.0)).y]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))

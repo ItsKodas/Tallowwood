@@ -480,10 +480,10 @@ func test_it_reverses_out_then_drives_forward(t):
 	t.ok(back > 10, "reversed for %d steps" % back)
 	t.ok(on > 10, "then drove forwards for %d steps" % on)
 	t.eq(wrong, [], "")
-	t.ok(absf(last.get("y", 0.0) - Plot.NEAR_LANE) < 0.3, "out on the near lane: %s" % [last])
+	t.ok(absf(last.get("y", 0.0) - Plot.TURNS_FROM) < 0.3, "out on the land side of the near lane: %s" % [last])
 	t.ok(absf(angle_difference(last.get("facing", 0.0), PI)) < 0.1, "going -x")
 	t.eq(car.doing, Traffic.DRIVING, "and back on the road")
-	t.eq([car.y, car.way, car.bay], [Plot.NEAR_LANE, -1, 0], "in the near lane, with no space")
+	t.eq([car.y, car.way, car.bay], [Plot.TURNS_FROM, -1, 0], "on the land side of the near lane, with no space")
 	t.ok(car.speed > 1.0, "and kept going, at %.2f" % car.speed)
 	var kept := []
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "joins", "facing", "door", "wants_out"]:

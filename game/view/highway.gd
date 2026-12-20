@@ -100,7 +100,7 @@ func hear(traffic: Dictionary) -> void:
 				_vehicles[id].merge({"x": fields[2] - fields[5] * fields[4] * LATE, "late": LATE}, true)
 			_place(_vehicles[id], at, fields[9])
 		var one: Dictionary = _vehicles[id]
-		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8])}, true)
+		one.merge({"to_x": fields[2], "speed": fields[4], "way": fields[5], "doing": doing, "spot": fields[7], "bay": int(fields[8]), "eases": Vector2(fields[10], fields[11])}, true)
 		if doing in [Traffic.TURNING_IN, Traffic.BACKING_OUT]:
 			_hear_in_car_park(one, at, fields[9])
 		elif one.has("walk"):
@@ -337,7 +337,7 @@ static func _drawn(one: Dictionary) -> Dictionary:
 static func _steer(one: Dictionary, seconds := 0.0) -> void:
 	var wheels: float = VehicleLook.FRONT_WHEELS[one.kind] * SCALE
 	var ahead := Vector2(one.way, 0.0)
-	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x, one.get("bay", 0) != 0)) + ahead * wheels
+	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x, one.get("bay", 0) != 0, one.get("eases", Vector2(-1.0, 0.0)))) + ahead * wheels
 	var apart: float = wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE
 	one.back = _pulled(one.back, front, ahead, apart)
 	if one.doing != Traffic.PARKED or one.get("bay", 0) == 0:

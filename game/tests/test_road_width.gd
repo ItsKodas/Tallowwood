@@ -48,3 +48,18 @@ func test_the_ground_and_map_paint_the_same_road(t):
 	t.eq([ground.get_shader_parameter("road_from"), ground.get_shader_parameter("road_to"), ground.get_shader_parameter("road_middle"), ground.get_shader_parameter("road_lines")], [Plot.ROAD_FROM, Plot.ROAD_TO, Plot.ROAD_MIDDLE, Plot.ROAD_LINES], "the ground")
 	land.free()
 	t.eq(ParkingMap.FROM, floorf(Plot.ROAD_FROM) - 1.0, "the parking map shows the far side of the road")
+
+
+# Drivers keep left for a turn off the road: over on the land side of the near lane by the time they turn, and back to its
+# middle a little after coming out. Cars just passing stay in the middle.
+func test_cars_keep_left_to_turn(t):
+	var turns := Traffic.ROLLS_ON["car"] + Traffic.TURNS_IN["car"]
+	t.near(Traffic.across("car", -1, Traffic.PULLING_IN, 20.0, 20.0 + turns), Plot.TURNS_FROM, "on the land side as it turns in")
+	t.near(Traffic.across("car", -1, Traffic.PULLING_IN, 20.0, 20.0 + turns + Traffic.KEEPS_LEFT + 1.0), Plot.NEAR_LANE, "in the middle well before")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0), Plot.TURNS_FROM, "at a car park's turn")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0 - Traffic.KEEPS_LEFT - 1.0), Plot.NEAR_LANE, "and back in the middle after it")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, Traffic.NO_SPOT, 0.4), Plot.NEAR_LANE, "a car just passing stays in the middle")
+	var out := Traffic.STRAIGHT_OUT + Traffic.TURNS_OUT["car"]
+	t.near(Traffic.across("car", -1, Traffic.LEAVING, 20.0, 20.0 - out), Plot.TURNS_FROM, "pulled out to the land side")
+	t.near(Plot.NEAR_LANE - Plot.TURNS_FROM, -0.8, "which is where the near lane was, so turns are as they were")
+	t.ok(Plot.TURNS_FROM - Traffic.HALF_WIDE > Plot.ROAD_MIDDLE and Plot.TURNS_FROM + Traffic.HALF_WIDE < Plot.ROAD_TO, "and the car's still in its lane")

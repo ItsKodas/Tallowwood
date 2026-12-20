@@ -45,7 +45,7 @@ func test_they_turn_smoothly(t):
 func test_late_news_never_makes_one_reverse(t):
 	start()
 	var highway := Highway.new()
-	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0, 0.0, 0.0]), "people": PackedFloat32Array()}
+	var one := func(x, speed, doing): return {"vehicles": PackedFloat32Array([1, 0, x, Plot.LAYBY, speed, -1, doing, 20.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array()}
 	highway.hear(one.call(21.0, 3.0, Traffic.PULLING_IN))
 	var last := 99.0
 	var is_backwards := false
@@ -630,8 +630,8 @@ func test_parked_cars_arent_in_the_traffic_message(t):
 	var moving := land.traffic.vehicles.filter(func(one: Dictionary) -> bool: return one.doing != Traffic.IN_SPACE).size()
 	t.ok(moving >= 1, "and something on the road")
 	var news: PackedFloat32Array = land.traffic.packed().vehicles
-	t.eq(news.size(), Traffic.VEHICLE_FIELDS * moving, "ten numbers for each car not in a space")
-	t.eq(Traffic.VEHICLE_FIELDS, 10, "")
+	t.eq(news.size(), Traffic.VEHICLE_FIELDS * moving, "twelve numbers for each car not in a space")
+	t.eq(Traffic.VEHICLE_FIELDS, 12, "")
 	for from in range(0, news.size(), Traffic.VEHICLE_FIELDS):
 		t.ok(int(news[from]) != car.id, "not the parked one")
 
@@ -802,7 +802,7 @@ func test_staff_never_stretch(t):
 	var highway := Highway.new()
 	PersonLook.body(highway.look_of(id))
 	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
-	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	var manner: Manner = highway._shoppers[id].person.manner
 	t.eq(manner._next, "", "no stretch")
 	Session.state = was
@@ -1037,7 +1037,7 @@ func _trucker_stretches(frames: int) -> bool:
 	_ready_shapes([id])
 	PersonLook.body(Kinds.look_of(id, "trucker"))
 	var door := Traffic._door_of({"spot": 20.0, "kind": "semi"})
-	var news := {"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("semi"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])}
+	var news := {"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("semi"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])}
 	highway.hear(news)
 	# Still waiting their turn for this long.
 	highway._time += frames / 60.0

@@ -13,6 +13,9 @@ const ROAD_FROM := -9.6
 const ROAD_TO := -2.9
 const ROAD_MIDDLE := -6.25
 const ROAD_LINES := 3.0
+# Drivers keep left for a turn off the road: over on the land side of the near lane, where its middle was before the road
+# was widened, so turns on and off it are as they were.
+const TURNS_FROM := -3.95
 # Down the middle of each lane. Traffic keeps left, so this side's goes towards x 0.
 const NEAR_LANE := -4.75
 const FAR_LANE := -7.75

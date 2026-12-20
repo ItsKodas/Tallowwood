@@ -239,8 +239,8 @@ static func _pose(pieces: PackedFloat64Array, o: int, t: float) -> PackedFloat64
 	py = _snap(py)
 	# Along the road, exactly on the near lane, as road traffic is. Nothing on the road needs checking, so it's no matter
 	# that it's off the grid.
-	if radius == 0.0 and py == _snap(Plot.NEAR_LANE) and absf(cos(psi)) > 0.5:
-		py = Plot.NEAR_LANE
+	if radius == 0.0 and py == _snap(Plot.TURNS_FROM) and absf(cos(psi)) > 0.5:
+		py = Plot.TURNS_FROM
 	return PackedFloat64Array([_snap(px), py, Vector2(facing, 0.0).x])
 
 
@@ -989,7 +989,7 @@ class _Routes:
 	# drives in to the middle.
 	func _build_in(cell: Vector2i, k: int, mouth_tile: int, keeps: bool) -> PackedFloat64Array:
 		var heads: Array[int] = [CarParkRoute._LEFT]
-		var lines: Array[float] = [Plot.NEAR_LANE]
+		var lines: Array[float] = [Plot.TURNS_FROM]
 		var bends: Array[float] = []
 		_add_legs(runs_in(mouth_tile * 4 + k), heads, lines, bends)
 		var ending := _ending(cell, k, heads, lines, bends, keeps)
@@ -998,7 +998,7 @@ class _Routes:
 		var radii := _radii(heads, lines, bends, -INF, _ends(ending, k))
 		if radii.is_empty():
 			return PackedFloat64Array()
-		var turtle := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.NEAR_LANE), CarParkRoute._LEFT)
+		var turtle := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.TURNS_FROM), CarParkRoute._LEFT)
 		_drive(turtle, heads, lines, bends, radii)
 		_go_in(turtle, cell, k, ending)
 		return PackedFloat64Array() if turtle.failed else turtle.pieces
@@ -1061,7 +1061,7 @@ class _Routes:
 		var first := run_in[mouth_tile * 4 + k]
 		if not in_legs.has(first):
 			var start_heads: Array[int] = [CarParkRoute._LEFT]
-			var start_lines: Array[float] = [Plot.NEAR_LANE]
+			var start_lines: Array[float] = [Plot.TURNS_FROM]
 			var start_bends: Array[float] = []
 			_add_legs(runs_in(first), start_heads, start_lines, start_bends)
 			in_legs[first] = [start_heads, start_lines, start_bends]
@@ -1089,7 +1089,7 @@ class _Routes:
 			var radii := _radii(heads, lines, bends, -INF, ends)
 			var is_ok := not radii.is_empty()
 			if is_ok:
-				var head := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.NEAR_LANE), CarParkRoute._LEFT)
+				var head := _Turtle.new(Vector2(_vertex(heads, lines, 0).x + radii[0] + CarParkRoute.LEAD, Plot.TURNS_FROM), CarParkRoute._LEFT)
 				_drive(head, heads, lines, bends, radii)
 				is_ok = not head.failed and _fits_alone(head.pieces)
 			shared_ok[key] = is_ok
@@ -1146,7 +1146,7 @@ class _Routes:
 		var bends: Array[float] = []
 		_add_legs(runs_out(mouth_tile * 4 + b), heads, lines, bends)
 		heads.append(CarParkRoute._LEFT)
-		lines.append(Plot.NEAR_LANE)
+		lines.append(Plot.TURNS_FROM)
 		bends.append(INF)
 		_drive_off(turtle, b, heads, lines, bends)
 		var radii := _radii(heads, lines, bends, Vector2(turtle.x, turtle.y).dot(Vector2(Plot.SIDES[b])), INF)
@@ -1188,7 +1188,7 @@ class _Routes:
 			var tail_bends: Array[float] = []
 			_add_legs(runs_out(last), tail_heads, tail_lines, tail_bends)
 			tail_heads.append(CarParkRoute._LEFT)
-			tail_lines.append(Plot.NEAR_LANE)
+			tail_lines.append(Plot.TURNS_FROM)
 			tail_bends.append(INF)
 			out_legs[last] = [tail_heads, tail_lines, tail_bends]
 		var legs: Array = out_legs[last]
