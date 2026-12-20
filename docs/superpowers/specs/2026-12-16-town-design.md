@@ -394,8 +394,11 @@ Calls made for the owner, each with how to undo it:
 
 - **The rank moves to the middle of the main street,** in front of Bert's, with the arrival spots on the footpath beside
   it. *Undo:* `Town.RANK` and `Town.ARRIVES`.
-- **The TALLOWWOOD sign stays at the west end of the street,** so the cab drives past it as it comes in. *Undo:*
-  `Town.SIGN`.
+- **The TALLOWWOOD sign moves east, onto the grass across from the stretch the cab is seen pulling in along,** so the
+  cab drives past it as it comes in. The cab is only in sight for its last few seconds at road speed, so it can't start
+  further west. *Undo:* `Town.SIGN`.
+- **A rider's phone and chat close as the black starts,** about five seconds before the cab arrives, when the place
+  changes under the black. *Undo:* keep them open across `show_place` while riding.
 - **While it's black, "Wal's Cabs. Next stop: Tallowwood." and who's in the cab show in pixel text,** and the game's own
   radio music plays the whole ride, as before. *Undo:* the black's words.
 - **Friends who stay behind see the cab drive off, or arrive, without any fade.** Only the riders' view fades.
