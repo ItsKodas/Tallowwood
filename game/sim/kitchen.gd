@@ -156,9 +156,11 @@ func _finish(name: String, job: Dictionary) -> void:
 
 # The fridges a table puts what it makes in. In a zone with a counter or bell, the zone's, nearest first, then the back
 # store's near the table that a counter or bell of the zone can fetch from. Otherwise those near the table, nearest first.
-static func fridges(state: Dictionary, table: Dictionary) -> Array:
+# near: Homestead.storage_for(state, the table's middle, true), when it's already been worked out.
+static func fridges(state: Dictionary, table: Dictionary, near_table: Variant = null) -> Array:
 	var middle := Plot.middle_of(table)
-	var near: Array = Homestead.storage_for(state, middle, true).filter(func(id): return state.builds[id].what == "fridge")
+	var stored: Array = near_table if near_table is Array else Homestead.storage_for(state, middle, true)
+	var near: Array = stored.filter(func(id): return state.builds[id].what == "fridge")
 	var zone := Zones.kitchen_zone(state, table)
 	if zone == 0:
 		return near
@@ -171,10 +173,10 @@ static func fridges(state: Dictionary, table: Dictionary) -> Array:
 
 # The storage a table cooks from. In a zone with a counter or bell, the zone's within COOKS_WITHIN, nearest first, then
 # the back store's near the table, and never another zone's. Otherwise what's near the table, as anyone's. among: see
-# Homestead.storage_near.
-static func cooks_from(state: Dictionary, table: Dictionary, among: Variant = null) -> Array:
+# Homestead.storage_near. near: Homestead.storage_for(state, the table's middle, true, among), when it's already been worked out.
+static func cooks_from(state: Dictionary, table: Dictionary, among: Variant = null, near_table: Variant = null) -> Array:
 	var middle := Plot.middle_of(table)
-	var near := Homestead.storage_for(state, middle, true, among)
+	var near: Array = near_table if near_table is Array else Homestead.storage_for(state, middle, true, among)
 	var zone := Zones.kitchen_zone(state, table)
 	if zone == 0:
 		return near

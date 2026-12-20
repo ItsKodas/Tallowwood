@@ -837,20 +837,47 @@ static func wanted_dish(home: Homestead, name: String, table: Dictionary) -> Str
 		var from := Dishes.fried_from(dish)
 		if Dishes.RECIPES.has(from) and not from in menu and _has_fryer_near(state, table):
 			menu.append(from)
-	var fridges := Kitchen.fridges(state, table)
+	if menu.is_empty():
+		return ""
+	# The storage near the table is looked for once (it's the slow part on a big land), for both the fridges and what's cooked
+	# from, and what's in it is only counted for a dish that's low with room for it, and then without copying anything.
+	var near := Homestead.storage_for(state, Plot.middle_of(table), true)
+	var fridges := Kitchen.fridges(state, table, near)
 	var have := {}
 	for dish in menu:
 		have[dish] = fridges.reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, dish), 0)
 	menu.sort_custom(func(a, b): return have[a] < have[b])
-	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), Kitchen.cooks_from(state, table))
+	var cooks_from: Variant = null
+	var counted := {}
 	for dish in menu:
 		# Fried dishes are made at a fryer, not a prep table.
 		if not Dishes.RECIPES.has(dish):
 			continue
 		var recipe: Dictionary = Dishes.RECIPES[dish]
-		if have[dish] < recipe.gives * LOW and Kitchen.fridge_room(state, table, dish) >= recipe.gives and recipe.takes.keys().all(func(item): return pockets.count(item) >= recipe.takes[item]):
+		if have[dish] >= recipe.gives * LOW:
+			continue
+		if fridges.reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0) < recipe.gives:
+			continue
+		if cooks_from == null:
+			cooks_from = Kitchen.cooks_from(state, table, null, near)
+		var has_all := true
+		for item in recipe.takes:
+			if not counted.has(item):
+				counted[item] = _count_in(state, name, cooks_from, item)
+			if counted[item] < recipe.takes[item]:
+				has_all = false
+				break
+		if has_all:
 			return dish
 	return ""
+
+
+# How many of item someone has to cook with: what they carry (staff carry nothing) and what's in ids, as Pockets.count gives.
+static func _count_in(state: Dictionary, name: String, ids: Array, item: String) -> int:
+	var many := Carry.count(state.people[name], item) if state.people.has(name) else 0
+	for id in ids:
+		many += Bag.count(state.builds[id].slots, item)
+	return many
 
 
 # A finished fryer within LOOKS_WITHIN of the table, middle to middle.

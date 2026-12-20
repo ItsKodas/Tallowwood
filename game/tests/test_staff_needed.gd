@@ -345,8 +345,10 @@ func test_four_hands_step_quickly_on_a_full_land(t):
 #
 # The bar comes from this land's own costs, timed here on the same PC, so a busy PC moves it too: the steps with no slow
 # look (the claim pass, the Help Wanted look in _applicants and the rest), plus the slower of one Stocking.plan just after
-# a change and the slowest single wanted_dish of the eight tables, plus half the quicker of those two for noise. A step that
-# did both would need the whole of the quicker one on top, so it wouldn't fit.
+# a change and the slowest single wanted_dish of the eight tables, plus half the slower of those two for noise. The counts
+# are what pin one look a step; the bar catches a step that's grown slow. (It was half the quicker, until wanted_dish
+# looked for the storage near a table once rather than four times and got cheap enough that half of it was less than the
+# noise between a plan timed here and one timed in a step.)
 func test_a_cold_step_does_one_slow_look(t):
 	full_land()
 	land.state.hour = 12.0
@@ -403,8 +405,32 @@ func test_a_cold_step_does_one_slow_look(t):
 		var began := Time.get_ticks_usec()
 		Staff.wanted_dish(land, "Ash", land.state.builds[Zones.prep_tables_in(land.state, zone)[0]])
 		ask_us = maxi(ask_us, Time.get_ticks_usec() - began)
-	var bar := quiet + maxi(plan_us, ask_us) + mini(plan_us, ask_us) / 2
+	var bar := quiet + maxi(plan_us, ask_us) * 3 / 2
 	print("  a cold step took %d us at worst (best of 5): quiet steps %d us, one plan %d us, one wanted_dish %d us at most; bar %d us" % [best, quiet, plan_us, ask_us, bar])
 	t.eq(both, 0, "never a plan and a wanted_dish in one step")
 	t.ok(looks > 0 and quiet < 1 << 30, "they looked, and had quiet steps")
 	t.ok(best < bar, "a cold step under %d us: %d us" % [bar, best])
+
+
+# What a table should make looks for the storage near it once, and counts what's in it only for a dish that's low, so on a
+# full land it costs little more than that one look. Timed against that look on the same PC, the best of seven each; before,
+# it looked four times and copied every nearby crate, over four times the look.
+func test_wanted_dish_is_quick_on_a_full_land(t):
+	full_land()
+	land.state.hour = 12.0
+	var state := land.state
+	var tables: Array = state.builds.keys().filter(func(id): return state.builds[id].what == "prep_table")
+	var best := func(f: Callable) -> int:
+		var least := 1 << 30
+		for i in 7:
+			var began := Time.get_ticks_usec()
+			f.call()
+			least = mini(least, Time.get_ticks_usec() - began)
+		return least
+	var table: Dictionary = state.builds[tables[0]]
+	var look: int = best.call(func(): Homestead.storage_for(state, Plot.middle_of(table), true))
+	var slowest := 0
+	for id in tables:
+		slowest = maxi(slowest, best.call(func(): Staff.wanted_dish(land, "Mo", state.builds[id])))
+	print("  wanted_dish took at most %d us, the look near a table %d us" % [slowest, look])
+	t.ok(slowest <= look * 2 + 1000, "about one look: %d us against %d us" % [slowest, look])
