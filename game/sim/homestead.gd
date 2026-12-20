@@ -98,7 +98,7 @@ const IN_THE_CAB := "You're in the cab."
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
-	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "open_up",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "open_up",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), and in a cab. Ringing Wal's Cabs
 # (ring_taxi) is from the stop only.
@@ -115,6 +115,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
+# meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # town is the town's lasting facts, Bert's shelves and who found what: see TownTrade. taxi is Wal's cabs: see Taxi.
 # A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
@@ -133,6 +134,8 @@ var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+# Orders taken at tills that take orders only.
+var service: Service
 var fryers: Fryers
 var ageing: Ageing
 var staff: Staff
@@ -227,9 +230,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.rest_open = false
 	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
 	state.taxi = Taxi.none()
-	# Nor do customers, whoever was applying for work, or a lot half made.
+	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
+	state.meal_orders = {}
 	for build in state.builds.values():
 		for field in ["ticket", "waiting", "served_by"]:
 			build.erase(field)
@@ -291,6 +295,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	service = Service.new(self)
 	fryers = Fryers.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
@@ -415,7 +420,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
-			Rest.builds_changed()
+			# Only a town find coming, going or changing changes which builds are from town, so a till's served_by or a crate's
+			# slots don't make every seat's score walk every build again.
+			if was is Dictionary and TownStock.is_town_build(was.what) or change.build is Dictionary and TownStock.is_town_build(change.build.what):
+				Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
@@ -581,6 +589,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("prepping", {}).erase(change.name)
 			else:
 				to.get_or_add("prepping", {})[change.name] = change.job
+		"meal_order":
+			if change.order.is_empty():
+				to.get_or_add("meal_orders", {}).erase(change.id)
+			else:
+				to.get_or_add("meal_orders", {})[change.id] = change.order
+		"meal_orders":
+			to.meal_orders = {}
 		"chat":
 			# They'll be back with more, or they've told us the rest.
 			if change.get("is_back", false):
@@ -810,6 +825,7 @@ func rename_person(from: String, to: String) -> void:
 	if not state.people.has(from) or state.people.has(to):
 		return
 	change({"do": "renamed", "from": from, "to": to})
+	service.rename(from, to)
 	for list in ["been_here", "has_paid"]:
 		if today.get(list) is Array:
 			today[list] = People.swapped(today[list], from, to)
@@ -865,6 +881,9 @@ func set_person(name: String, fields: Dictionary) -> void:
 		_put_back(name)
 		if not state.get("heading", {}).get(name, {}).is_empty():
 			change({"do": "heading", "name": name, "to": {}})
+	# A plate put down or gone cold, or nobody here to carry it, and the order it was for is free for someone else.
+	if service != null and ["plates", "warm", "here", "asleep", "out"].any(func(field): return fields.has(field)):
+		service.drop_claims(name)
 
 
 # What someone carries, from a working copy made by Carry.copy.
@@ -985,6 +1004,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
 			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"till_orders":
+			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
 		"till_open":
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"till_news":
@@ -1031,6 +1052,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.put_plates(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"serve":
 			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bring":
+			return service.bring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"tell":
+			return service.tell(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"parking":
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
@@ -2299,6 +2324,17 @@ func _till_open(name: String, id: int, is_open: bool) -> String:
 	return ""
 
 
+# Whether a counter or bell takes orders only. Anyone, from anywhere.
+func _till_orders(name: String, id: int, takes_orders: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
+		return GONE
+	if Tills.is_box(state.builds[id]):
+		return NONSENSE
+	_note_till_edit(name, id)
+	set_build(id, {"till": Tills.list_of(state, id).merged({"takes_orders": takes_orders}, true)})
+	return ""
+
+
 # Before someone's first change to a till since their last till_news: its list as it was.
 func _note_till_edit(name: String, id: int) -> void:
 	var edits: Dictionary = _till_edits.get_or_add(name, {})
@@ -2714,6 +2750,7 @@ func tick(seconds: float) -> void:
 	kitchen.step(seconds)
 	ageing.step(seconds)
 	staff.step(seconds)
+	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)
 	rescue.step(seconds)
@@ -2808,6 +2845,7 @@ func end_day() -> void:
 	today.rotted += staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
+	service.end_of_day()
 	staff.clear()
 	rescue.clear()
 	orders.call_back()

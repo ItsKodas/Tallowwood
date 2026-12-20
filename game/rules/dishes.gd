@@ -91,6 +91,28 @@ static func fried_from(dish: String) -> String:
 	return ORDERS.get(dish, {}).get("fried_from", "")
 
 
+# What one go at its station takes: a recipe's takes, or one of what a fried dish is fried from (the fryer takes 1 to 4).
+# {} for anything else. The oven's dishes will say theirs here too.
+static func made_from(dish: String) -> Dictionary:
+	if RECIPES.has(dish):
+		return RECIPES[dish].takes
+	var from := fried_from(dish)
+	return {from: 1} if from != "" else {}
+
+
+static var _makers: Array = []
+
+
+# Every build a dish in ORDERS is made at, once each, in ORDERS order.
+static func makers() -> Array:
+	if _makers.is_empty():
+		for dish in ORDERS:
+			var at := made_at(dish)
+			if at != "" and not at in _makers:
+				_makers.append(at)
+	return _makers
+
+
 # What a batch of the dish takes from storage, for the Stocker: a recipe's own takes, or for a fried dish what its batch is
 # fried from (through its recipe, if it has one).
 static func takes(dish: String) -> Dictionary:
