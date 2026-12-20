@@ -329,7 +329,8 @@ func test_building_uses_storage_close_by(t):
 
 
 func test_taking_down_gives_it_all_back(t):
-	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one) and not Strings.is_kind(one) and not Things.is_ordered(one)):
+	# Town things are only ever set down, never built (see test_town_stock).
+	for what in Things.BUILDS.keys().filter(func(one): return not Things.is_loose(one) and not Strings.is_kind(one) and not TownStock.is_town_build(one) and not Things.is_ordered(one)):
 		start()
 		clear_land()
 		# Bays only go on the roadside strip, running along the road.

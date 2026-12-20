@@ -46,6 +46,18 @@ const DUSK_SHARE := 0.25
 
 # How long each chop of the knife takes at the prep table.
 const KNIFE_PACE := 0.45
+# The town's shopfronts face +y, so in town the camera's half a turn round from where I keep it at the stop, and the
+# street's seen from the front. Turning it there turns the stop's view too, as if it were one camera.
+const TOWN_TURN := 4
+# Out of the cab, how quickly my eye glides from where the cab stopped back to me.
+const RIDE_EYE_GLIDES := 10.0
+# What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
+const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "hit", "tap", "says", "chat_line"]
+# What only works at the stop, refused in town with Homestead.AWAY.
+const STOP_KEYS := ["build_mode", "map", "craft", "private_seat"]
+# In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
+const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
+const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
@@ -132,6 +144,30 @@ var _car_parks := CarParkLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
+# Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
+var _town := TownGround.new()
+var _town_folk := TownFolk.new()
+# Wal's cabs, drawn from state.taxi wherever I am, two at most, with what the view's seen of them (see CabLook.poses); the
+# strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
+# the cab at the rank.
+var cab_look := CabLook.new()
+var other_cab := CabLook.new()
+var _cabs_seen := {}
+var cab_strip := CabStrip.new()
+var ride_view := RideView.new()
+var town_hands := TownHands.new(folks)
+# Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
+var _ride_eye := Vector2.INF
+var _ride_place := ""
+# Real seconds since the host's last clock change, on a PC that isn't the host, for the view's ride clock.
+var _since_clock := 0.0
+# How many times a place has been drawn afresh by show_place.
+var places_shown := 0
+# How much of each friend's trip today they'd bought before they last got to town: [carried, coming]. So getting home names only
+# what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the day's start.
+var _trip_from := {}
+# What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
+var shown := {}
 # The rain, chased in real time. Its lightning is this PC's own luck.
 var _weather := WeatherView.new()
 var _weather_luck := RandomNumberGenerator.new()
@@ -185,11 +221,14 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, other_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
-	_hiding = Hiding.new([_wild.before, _builds.before, _houses.before, _highway.before])
+	_hiding = Hiding.new([
+		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
+		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before])
 	_builds.lowered = _houses.ledge_drop
+	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
 	tray.visible = false
@@ -252,9 +291,9 @@ func _ready() -> void:
 			steam = null
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.on_screen
-	_houses.covers = func(cells): return _builds.shapes_on(cells) + _wild.shapes_on(cells)
+	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, orders_list, hud, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -262,7 +301,8 @@ func _ready() -> void:
 	Session.joined.connect(_on_joined)
 	Session.lost_host.connect(func(_was_on_purpose: bool):
 		build_mode.close()
-		worker.forget())
+		worker.forget()
+		_put_cab_away())
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
 		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
@@ -274,10 +314,19 @@ func _ready() -> void:
 		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
+		# Buying in town: the card that asked hears it, in its red line, instead of the news. One for a card that's gone, or
+		# another display's, is nobody's now.
+		if action == "buy":
+			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display):
+				_heard_buy(why)
+			return
 		_hear_drop(action, why)
 		hands.hear_answer(why, action))
 	Session.player_moved.connect(folks.hear)
-	Session.traffic_moved.connect(_highway.hear)
+	# The road's the stop's. In town it's never heard, and the next news puts it right on the way home.
+	Session.traffic_moved.connect(func(traffic):
+		if is_at_stop():
+			_highway.hear(traffic))
 	folks.vehicles = _highway.in_the_way
 	hands.bays_in_use = _highway.bays_in_use
 	hands.said.connect(func(text):
@@ -289,6 +338,8 @@ func _ready() -> void:
 	hands.opened.connect(open_build)
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.off_hand_clicked.connect(func():
+		if _is_in_the_cab():
+			return
 		take_over()
 		hands.pick_off_hand())
 	hud.bar.drag_started.connect(func(slot): drag.start("bar", hud.bar, slot))
@@ -345,11 +396,19 @@ func _process(delta: float) -> void:
 		_keep_warm()
 		return
 	var state := Session.state
-	if _walls_are_old:
+	var is_here := is_at_stop()
+	# Away, nothing at the stop can be built or looked at on the map.
+	if folks.is_away():
+		if build_mode.is_on:
+			build_mode.close()
+		if map.visible:
+			map.close()
+	if _walls_are_old and is_here:
 		_walls_are_old = false
 		_houses.change()
 		_strings.walls_changed()
-	_move_looks.redraw(state)
+	if is_here:
+		_move_looks.redraw(state)
 	var arrival := around.arrival
 	if arrival != null:
 		arrival.step(delta)
@@ -362,8 +421,10 @@ func _process(delta: float) -> void:
 		hands.step(delta, _pointer, _hands_free())
 		# Both are kept maps, so this only draws again when something changed.
 		var placing := hands.car_park_preview()
-		_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
-		folks.point_at(hands.person_at_pointer(folks.everyone() + _highway.everyone()) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
+		if is_here:
+			_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
+		var pointable := folks.everyone() + (_highway.everyone() if is_here else [])
+		folks.point_at(hands.person_at_pointer(pointable) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_chop_while_prepping()
 		_walk_to_bed(delta)
@@ -372,8 +433,11 @@ func _process(delta: float) -> void:
 		# Walking my character myself in build mode holds its jobs where they are.
 		if build_mode.is_walking():
 			worker.pause()
-		# Your character doesn't get a head start on your plans behind the morning card.
-		worker.step(delta, build_mode.is_on, around.awaits_start())
+		# Your character doesn't get a head start on your plans behind the morning card, and away it's held where it was.
+		if folks.is_away():
+			worker.take_over()
+		else:
+			worker.step(delta, build_mode.is_on, around.awaits_start())
 		build_mode.step(delta)
 		# Only once there's something on it, so an empty clipboard never clutters the screen.
 		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
@@ -389,51 +453,64 @@ func _process(delta: float) -> void:
 		# A friend's shapes, then a stranger's, then warming: one shape a frame between them.
 		var made := PersonLook.made
 		folks.step(delta)
-		_wild.step(delta)
-		_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
+		if is_here:
+			_wild.step(delta)
+			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
 		_sky.wet = maxf(_weather.wet, _weather.cloud)
 		_sky.storm = _weather.storm
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
 		_land.soak(_weather.ground)
-		if _signs_are_old:
+		_town.soak(_weather.ground)
+		if _signs_are_old and is_here:
 			_signs_are_old = false
 			_builds.show_signs(state)
-		_builds.tucked_in = folks.tucked_in()
-		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling())
-		_builds.carried = _carried_spots()
+		_builds.tucked_in = folks.tucked_in() if is_here else []
+		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
+		_builds.carried = _carried_spots() if is_here else {}
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
-		_strings.step(delta, _sky.lamps(), _sky.dark())
-		_highway.players = folks.spots()
-		_highway.near = folks.spot
-		_highway.may_make = PersonLook.made == made
-		_highway.step(delta, _sky.lamps())
+		if is_here:
+			_strings.step(delta, _sky.lamps(), _sky.dark())
+			_highway.players = folks.spots()
+			_highway.near = folks.spot
+			_highway.may_make = PersonLook.made == made
+			_highway.step(delta, _sky.lamps())
+		else:
+			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on
-		_houses.step(delta, folks.spot, folks.spots() + _highway.spots(), _sky.daylight())
+		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else []), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
-		var job_spots := _job_spots()
+		var job_spots := _job_spots() if is_here else []
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
-		_wishes.visible = _houses.shut < 1.0
+		_wishes.visible = is_here and _houses.shut < 1.0
 		_move_looks.visible = _wishes.visible
-		_crosses.show_all(state)
+		if is_here:
+			_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
 		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
-		_hiding.thin_over(_thin_spots() if Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
-		_hiding.step(delta, _in_the_open(folks.seen_spots()))
-		_sounds.ears = folks.spot if arrival == null else arrival.eye
-		_land_sounds.step(delta, state.hour, _weather, _shut)
+		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
+		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
+		var cabs := {}
+		for look: CabLook in [cab_look, other_cab]:
+			if look.visible:
+				cabs[" cab " + look.drawing] = look.seen_spots()
+		_hiding.step(delta, _in_the_open(folks.seen_spots()), cabs)
+		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
+		if is_here:
+			_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep())
 	else:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
-	# A radio plays on while the game waits behind the Esc menu.
-	_radios.step(delta, _sounds.ears)
+	_show_cab(delta)
+	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
+	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	_look_at_middle()
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
@@ -446,11 +523,12 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on
+	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
-	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out).
-	var orders_shown := hud.visible and not build_mode.is_on and not map.visible
+	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
+	# orders are.
+	var orders_shown := is_here and hud.visible and not build_mode.is_on and not map.visible
 	if _orders_are_old or orders_shown != _orders_shown:
 		_orders_are_old = false
 		_orders_shown = orders_shown
@@ -661,6 +739,16 @@ func empty() -> void:
 	end_talk()
 	hands.reset()
 	folks.clear()
+	# Whatever I was at, the next game starts at the stop, with no trips heard of and the cabs' clock from the host's.
+	folks.place = Town.STOP
+	_trip_from.clear()
+	_since_clock = 0.0
+	shown = {}
+	_town.visible = false
+	_town_folk.leave()
+	_put_cab_away()
+	for part in _stop_parts():
+		part.visible = true
 	_hiding.clear()
 	_highway.clear()
 	_overlay.clear()
@@ -675,12 +763,101 @@ func empty() -> void:
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
+# Wal's cabs where I am, the strip while one waits, and the ride while I'm on the road, whose music is the cab's radio. The
+# strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
+# waiting. In build mode it's over the build tray.
+func _show_cab(delta: float) -> void:
+	if not Session.is_in():
+		_put_cab_away()
+		return
+	var state := Session.state
+	# Between the host's clock changes a friend's PC keeps the ride's clock going by its own frames, as the cook clock does.
+	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
+		_since_clock += delta
+	var now := CabLook.view_now(state, _since_clock)
+	var riding := RideView.cab_of(state, Session.me)
+	var ride := {}
+	if riding != "":
+		var cab := Taxi.cab_of(state, riding)
+		var since: float = (now - CabLook.departs_at(state, riding, _cabs_seen)) * Day.SECONDS_AN_HOUR
+		var left: float = (cab.at - now) * Day.SECONDS_AN_HOUR
+		ride = {"key": riding, "phase": RideView.phase(since, left), "at": cab.at}
+		# In the dark, where I'm going is drawn under it, so I step out there the moment the cab stops.
+		var ahead := Town.IN_TOWN if riding == "out" else Town.STOP
+		if not ride.phase in ["off", "fading_out"] and folks.place != ahead:
+			folks.show_ahead(ahead)
+			show_place(ahead)
+		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left))
+	else:
+		ride_view.ease_out(delta)
+	var poses := CabLook.follow_all([cab_look, other_cab], state, now, folks.place, _highway.heard, _cabs_seen, riding)
+	_follow_my_cab(ride, poses, state, now, delta)
+	cab_strip.show_for(state, Session.me)
+	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
+	if cab_strip.visible:
+		cab_strip.reset_size()
+		var under := talk.top_of_board() if talk != null else tray.top() if build_mode.is_on and tray.visible else hud.top_of_bar()
+		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, under - cab_strip.size.y - Hud.GAP).round()
+	_radios.music.cab_level = _radios.volume.level() if riding != "" else -1.0
+
+
+# Riding, my eye's on my cab as it drives off and as it pulls in, and in the dark on where it'll come into sight. Once I'm out,
+# it glides back to me, unless I've been put down somewhere else.
+func _follow_my_cab(ride: Dictionary, poses: Array, state: Dictionary, now: float, delta: float) -> void:
+	if not ride.is_empty():
+		var mine := poses.filter(func(pose: Dictionary) -> bool: return CabLook.is_mine(pose, ride.key))
+		if ride.phase == "dark":
+			var first := CabLook.poses(state, maxf(now, ride.at - CabLook.IN_SIGHT / Day.SECONDS_AN_HOUR + 0.0001), folks.place, _cabs_seen.duplicate(true), _highway.heard, ride.key)
+			mine = first.filter(func(pose: Dictionary) -> bool: return CabLook.is_mine(pose, ride.key))
+		if not mine.is_empty():
+			_ride_eye = mine[0].at
+			_ride_place = folks.place
+		return
+	if not _ride_eye.is_finite():
+		return
+	if _ride_place != folks.place:
+		_ride_eye = Vector2.INF
+		return
+	_ride_eye = _ride_eye.lerp(folks.spot, 1.0 - exp(-delta * RIDE_EYE_GLIDES))
+	if _ride_eye.distance_to(folks.spot) < 0.02:
+		_ride_eye = Vector2.INF
+
+
+# No cab, strip or black, at once, and the music back to its own.
+func _put_cab_away() -> void:
+	cab_look.show_pose({})
+	other_cab.show_pose({})
+	_cabs_seen.clear()
+	cab_strip.visible = false
+	ride_view.put_away()
+	_ride_eye = Vector2.INF
+	_radios.music.cab_level = -1.0
+
+
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
 	hands.forget_catches()
 	empty()
+	# Everyone joins at the stop, with the camera where I keep it.
+	_draw_stop()
+	screen.turn_to(_wanted_turn)
+	folks.enter(spot, facing)
+	around.arrive()
+	_orders_are_old = true
+
+
+# Whether the stop's on screen: I'm there, or in the cab leaving it or coming back. Otherwise it's the town.
+func is_at_stop() -> bool:
+	return folks.place == Town.STOP
+
+
+# Everything at the stop drawn afresh from Session.state, as on joining and on coming home.
+func _draw_stop() -> void:
 	var state := Session.state
+	shown = state
+	for part in _stop_parts():
+		part.visible = true
 	# Parked cars are never in the road's news, only in the land. After empty(), which takes everything off the road.
 	_highway.show_parked(state.get("in_spaces", {}), state.builds)
 	if _around_number != state.number:
@@ -691,18 +868,97 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	_builds.show_all(state.builds)
 	_strings.show_all(state)
 	_signs_are_old = true
+	_walls_are_old = false
 	_land_sounds.clear()
 	_houses.show_all(state)
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	_move_looks.show_all(state)
+	_crosses.changed()
 	_no_parking.show_marks(state.get("no_parking", {}))
-	folks.enter(spot, facing)
-	around.arrive()
 	_orders_are_old = true
 
 
+# What's only at the stop, hidden while I'm in town.
+func _stop_parts() -> Array:
+	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _crosses, _highway, _no_parking, _car_parks]
+
+
+# I've come to the stop or to town: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
+# and Builds, with the town's ground and people round it in town.
+func show_place(where: String) -> void:
+	places_shown += 1
+	build_mode.close()
+	map.close()
+	close_panel()
+	close_wheel(false)
+	end_talk()
+	hands.stop()
+	_to_bed = null
+	_picking_post = ""
+	worker.take_over()
+	_radios.stop_all()
+	_hiding.clear()
+	_overlay.clear()
+	forget_cabs_at(_cabs_seen, where)
+	if where == Town.IN_TOWN:
+		for part in _stop_parts():
+			part.visible = false
+		_highway.clear()
+		shown = Town.layout()
+		_houses.show_all(shown)
+		_builds.show_all(shown.builds)
+		_town.show_street(Town.street())
+		_town_folk.arrive()
+		_land_sounds.clear()
+	else:
+		_town.visible = false
+		_town_folk.leave()
+		_draw_stop()
+	_houses.look_in_front()
+	screen.turn_to(_shown_turn())
+	_look_at_middle()
+
+
+# What I'd seen of the cabs in a place, from before I was last away from it: where each was heading and when it would clear,
+# which only the place's own frames bring up to date. Anything kept by a cab and a time (with "@"), such as my own ride's, stays.
+static func forget_cabs_at(seen: Dictionary, where: String) -> void:
+	for key: String in seen.keys():
+		if not "@" in key and (":%s:" % where in key or where == Town.IN_TOWN and key == "rank filled"):
+			seen.erase(key)
+
+
+# The camera's turn, as shown: the one I keep for the stop, or half a turn round in town.
+func _shown_turn() -> int:
+	return posmod(_wanted_turn + (TOWN_TURN if folks.place == Town.IN_TOWN else 0), Iso.TURNS)
+
+
+# In town, once a frame: the neon, the verandahs over me, the town's people dressed and the keepers saying hello, and boots
+# on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
+func _step_town(delta: float, may_make: bool) -> void:
+	_town.step(folks.spot, _sky.lamps())
+	for hello in _town_folk.step(delta, folks.spot, Session.state.hour, may_make):
+		_overlay.say_over(hello[0], hello[1])
+	if not Town.is_open(Session.state.hour):
+		for id in TownFolk.KEEPERS:
+			_overlay.forget(id)
+	_land_sounds.step_in_town(delta, _weather, _shut)
+
+
 func _on_changed(change: Dictionary) -> void:
+	if change.do == "clock":
+		_since_clock = 0.0
+	# I've been sent somewhere: into the cab, to town or home. I'm put down where I landed, and the place changes on screen,
+	# unless the ride's already drawn it (see _show_cab).
+	if change.do == "person" and change.get("name") == Session.me and Session.state.people.has(Session.me):
+		var me: Dictionary = Session.state.people[Session.me]
+		if me.get("moves", 0) != folks.moves:
+			var was := folks.place
+			var landed: Vector2 = me.landed if me.get("landed") is Vector2 else folks.to_sent(folks.spot)
+			folks.go_to_place(Homestead.where_of(Session.state, Session.me), landed, me.get("moves", 0))
+			if folks.place != was:
+				show_place(folks.place)
+	var is_here := is_at_stop()
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true
@@ -712,221 +968,268 @@ func _on_changed(change: Dictionary) -> void:
 	worker.heard(change, build_mode.is_on, hands.is_build_side)
 	hands.forget_catches()
 	Hands.heard(change)
-	_land_sounds.hear(change)
-	_move_looks.heard(change, Session.state)
+	if is_here:
+		_land_sounds.hear(change)
+		_move_looks.heard(change, Session.state)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
 	if change.do in ["meal_order", "meal_orders"]:
 		_orders_are_old = true
-	match change.do:
-		"wild":
-			_wild.change(change.cell)
-			folks.ground_changed()
-		"soil":
-			_fields.change(change.cell)
-		"garden":
-			var soils: Dictionary = change.soil
-			for cell: Vector2i in soils:
-				_fields.change(cell)
-			# Rain or a sprinkler changed how full they are.
-			var tanks: Dictionary = change.tanks
-			for id: int in tanks:
-				_builds.change(id)
-		"tended":
-			if change.by != Session.me or not change.does in Farming.DIGS:
+	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
+	# kind below that touches the stop's drawing or its spots checks is_here itself.
+	if is_here or not change.do in STOP_DRAWN:
+		match change.do:
+			"wild":
+				_wild.change(change.cell)
+				folks.ground_changed()
+			"soil":
+				_fields.change(change.cell)
+			"garden":
+				var soils: Dictionary = change.soil
+				for cell: Vector2i in soils:
+					_fields.change(cell)
+				# Rain or a sprinkler changed how full they are.
+				var tanks: Dictionary = change.tanks
+				for id: int in tanks:
+					_builds.change(id)
+			"tended":
+				if change.by != Session.me or not change.does in Farming.DIGS:
+					folks.reach_for(change.by)
+				if change.by == Session.me:
+					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
+			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
+			"watered", "poured":
 				folks.reach_for(change.by)
-			if change.by == Session.me:
-				_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5)
-		# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
-		"watered", "poured":
-			folks.reach_for(change.by)
-		"ordered":
-			var business: Dictionary = Pages.BUSINESSES[change.from]
-			if change.by != Session.me:
-				around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
-			else:
-				around.news.say("%s: %s" % [business.short, business.righto], 5.0)
-		"called_off":
-			around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
-		"knocked":
-			if change.by == Session.me:
-				end_talk()
+			"ordered":
+				var business: Dictionary = Pages.BUSINESSES[change.from]
+				if change.by != Session.me:
+					around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
+				else:
+					around.news.say("%s: %s" % [business.short, business.righto], 5.0)
+			"called_off":
+				around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
+			"knocked":
+				if change.by == Session.me:
+					end_talk()
+					close_panel()
+					close_wheel(false)
+					hands.stop()
+				else:
+					around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+			"came_round":
+				if change.paid > 0:
+					_overlay.float_up("coin", "-$%d" % change.paid, change.at)
+				if change.by == Session.me:
+					_call_outs += 1
+					start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false)), false)
+				elif change.paid > 0:
+					around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
+			"delivered":
+				var came := TownWords.pallet(change.get("buyers", [])) if change.from == TownTrade.FROM else "%s has been" % Pages.BUSINESSES[change.from].name
+				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
+			"taxi":
+				_heard_taxi(change)
+			"put_off":
+				around.news.say(change.why, 8.0, News.WARNING)
+			"no_parking":
+				_no_parking.show_marks(Session.state.no_parking)
+			"in_space":
+				_highway.show_parked(Session.state.in_spaces, Session.state.builds)
+			"build":
+				# It goes on top of any soil there.
+				if change.build != null:
+					for cell in Plot.cells_of(change.build):
+						_fields.change(cell)
+				_builds.change(change.id)
+				_strings.post_changed(change.id)
+				_signs_are_old = true
+				folks.build_changed(change.id, change.build)
+				if panel != null and panel.get("id") == change.id and change.build == null:
+					close_panel()
+			"string":
+				_strings.change(change.id)
+				hands.string_changed(change.id)
+			"piece":
+				if change.get("moved", false):
+					_walls_are_old = true
+				else:
+					_houses.change()
+					_strings.walls_changed()
+				if Edges.is_cell(change.at):
+					_fields.change(Edges.cell_of(change.at))
+				hands.pieces_changed()
+				folks.ground_changed()
+			"plans":
+				_houses.change()
+			"rest_open", "called":
+				_signs_are_old = true
+			"zone", "zone_name", "zone_cells", "kept_out":
+				var line := zone_line(change, Session.me)
+				if line != "":
+					around.news.say(line, 4.0)
+			"till_changed":
+				var line := till_line(change, Session.me)
+				if line != "":
+					around.news.say(line, 4.0)
+			"shop":
+				_signs_are_old = true
+				if change.by != Session.me:
+					around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
+			"wanted":
+				_wishes.change(change.id)
+			"roof", "unroof":
+				# The rain does or doesn't reach the soil under it now.
+				var cells: Array = change.cells
+				for cell: Vector2i in cells:
+					_fields.change(cell)
+				# A roof that went with a planned move was nobody's work just now.
+				if change.get("moved", false):
+					_walls_are_old = true
+				else:
+					_houses.change()
+					folks.reach_for(change.by)
+					_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
+			"piece_removed":
+				folks.reach_for(change.by)
+				_float_goods(change.gives, Edges.middle(change.at))
+			"person":
+				folks.change(change.name)
+			# Whatever was kept under the old name goes. The next change about them shows them again.
+			"renamed":
+				folks.forget(change.from)
+				_hiding.forget(change.from)
+				_overlay.forget(change.from)
+				if talk != null:
+					talk.renamed(change.from, change.to)
+			"hit":
+				_show_hit(change)
+			"tap":
+				folks.land(change.by)
+				_builds.tap(change.id)
+			"move_tap":
+				folks.land(change.by)
+			"move_off":
+				around.news.say(Shifting.OFF % change.of, 5.0, News.WARNING)
+			"started":
+				if change.id == 0:
+					folks.reach_for(change.by)
+				elif Session.state.builds.has(change.id):
+					folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
+			"made":
+				_show_made(change)
+				folks.please(change.who)
+			"placed", "hung":
+				folks.reach_for(change.by)
+				if change.do == "hung":
+					hands.string_hung(change)
+			"sale":
+				# Someone who put nothing in the honesty box gets no coin.
+				if change.paid > 0:
+					_overlay.float_up("coin", "+$%d" % change.paid, change.at)
+				if is_here:
+					folks.please_near(change.at)
+			"says":
+				_overlay.say_over(change.id, change.words)
+			"chat":
+				if change.by == Session.me:
+					start_talk(change.lines, false, _highway.look_of(change.id), change.id)
+			"call":
+				if change.by == Session.me:
+					start_talk(change.lines, false, Known.look_of(Session.state, change.id, Phone._kind_of(Session.state, change.id)))
+					# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
+					talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
+			"drove_by":
+				if change.by == Session.me:
+					var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
+					around.news.say(words % RestTalk.name_of(change.id), 5.0)
+			"contact":
+				if change.by == Session.me and not change.contact.is_empty():
+					around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
+			"chat_line":
+				var head: Variant = _highway.above(change.id)
+				if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
+					_overlay.say_over(change.by if change.is_me else change.id, change.words)
+			"staff":
+				if change.staff.is_empty():
+					around.news.say("%s isn't working here any more." % change.name, 5.0)
+				elif change.get("is_new", false):
+					around.news.say("%s works here now. Click the Help Wanted sign to set the job and hours." % change.name, 6.0)
+			"chat_gone":
+				if change.by == Session.me and _chat_id == change.id:
+					end_talk()
+			"prepping":
+				if change.name == Session.me and change.get("why", "") != "":
+					around.news.say(change.why, 5.0, News.WARNING)
+			"made_dish":
+				if change.by == Session.me:
+					_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
+					if panel is PrepStrip and change.id == panel.id:
+						panel.made(change.dish, change.many)
+			"emptied":
+				var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
+				if change.money > 0:
+					_overlay.float_up("coin", "+$%d" % change.money, box)
+				if change.by == Session.me:
+					for note in change.notes:
+						around.news.say("A note in the box: \"%s\"" % note, 8.0)
+				elif change.money > 0:
+					around.news.say("%s emptied the %s: $%d" % [change.by, Things.BUILDS[change.what].name.to_lower(), change.money], 5.0)
+			"removed":
+				folks.reach_for(change.by)
+				_float_goods(change.gives, Plot.middle_of(change))
+			"morning":
 				close_panel()
 				close_wheel(false)
-				hands.stop()
-			else:
-				around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
-		"came_round":
-			if change.paid > 0:
-				_overlay.float_up("coin", "-$%d" % change.paid, change.at)
-			if change.by == Session.me:
-				_call_outs += 1
-				start_talk(Chats.call_out(_call_outs, change.paid, change.get("is_again", false)), false)
-			elif change.paid > 0:
-				around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
-		"delivered":
-			around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
-		"put_off":
-			around.news.say(change.why, 8.0, News.WARNING)
-		"no_parking":
-			_no_parking.show_marks(Session.state.no_parking)
-		"in_space":
-			_highway.show_parked(Session.state.in_spaces, Session.state.builds)
-		"build":
-			# It goes on top of any soil there.
-			if change.build != null:
-				for cell in Plot.cells_of(change.build):
-					_fields.change(cell)
-			_builds.change(change.id)
-			_strings.post_changed(change.id)
-			_signs_are_old = true
-			folks.build_changed(change.id, change.build)
-			if panel != null and panel.get("id") == change.id and change.build == null:
-				close_panel()
-		"string":
-			_strings.change(change.id)
-			hands.string_changed(change.id)
-		"piece":
-			if change.get("moved", false):
-				_walls_are_old = true
-			else:
-				_houses.change()
-				_strings.walls_changed()
-			if Edges.is_cell(change.at):
-				_fields.change(Edges.cell_of(change.at))
-			hands.pieces_changed()
-			folks.ground_changed()
-		"plans":
-			_houses.change()
-		"rest_open", "called":
-			_signs_are_old = true
-		"zone", "zone_name", "zone_cells", "kept_out":
-			var line := zone_line(change, Session.me)
-			if line != "":
-				around.news.say(line, 4.0)
-		"till_changed":
-			var line := till_line(change, Session.me)
-			if line != "":
-				around.news.say(line, 4.0)
-		"shop":
-			_signs_are_old = true
-			if change.by != Session.me:
-				around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
-		"wanted":
-			_wishes.change(change.id)
-		"roof", "unroof":
-			# The rain does or doesn't reach the soil under it now.
-			var cells: Array = change.cells
-			for cell: Vector2i in cells:
-				_fields.change(cell)
-			# A roof that went with a planned move was nobody's work just now.
-			if change.get("moved", false):
-				_walls_are_old = true
-			else:
-				_houses.change()
-				folks.reach_for(change.by)
-				_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
-		"piece_removed":
-			folks.reach_for(change.by)
-			_float_goods(change.gives, Edges.middle(change.at))
-		"person":
-			folks.change(change.name)
-		# Whatever was kept under the old name goes. The next change about them shows them again.
-		"renamed":
-			folks.forget(change.from)
-			_hiding.forget(change.from)
-			_overlay.forget(change.from)
-			if talk != null:
-				talk.renamed(change.from, change.to)
-		"hit":
-			_show_hit(change)
-		"tap":
-			folks.land(change.by)
-			_builds.tap(change.id)
-		"move_tap":
-			folks.land(change.by)
-		"move_off":
-			around.news.say(Shifting.OFF % change.of, 5.0, News.WARNING)
-		"started":
-			if change.id == 0:
-				folks.reach_for(change.by)
-			elif Session.state.builds.has(change.id):
-				folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
-		"made":
-			_show_made(change)
-			folks.please(change.who)
-		"placed", "hung":
-			folks.reach_for(change.by)
-			if change.do == "hung":
-				hands.string_hung(change)
-		"sale":
-			# Someone who put nothing in the honesty box gets no coin.
-			if change.paid > 0:
-				_overlay.float_up("coin", "+$%d" % change.paid, change.at)
-			folks.please_near(change.at)
-		"says":
-			_overlay.say_over(change.id, change.words)
-		"chat":
-			if change.by == Session.me:
-				start_talk(change.lines, false, _highway.look_of(change.id), change.id)
-		"call":
-			if change.by == Session.me:
-				start_talk(change.lines, false, Known.look_of(Session.state, change.id, Phone._kind_of(Session.state, change.id)))
-				# Finishing the call puts me back on the phone, after the talk has gone. Being called away doesn't.
-				talk.finished.connect(func(): toggle_phone(PhonePanel.CONTACTS))
-		"drove_by":
-			if change.by == Session.me:
-				var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
-				around.news.say(words % RestTalk.name_of(change.id), 5.0)
-		"contact":
-			if change.by == Session.me and not change.contact.is_empty():
-				around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
-		"chat_line":
-			var head: Variant = _highway.above(change.id)
-			if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
-				_overlay.say_over(change.by if change.is_me else change.id, change.words)
-		"staff":
-			if change.staff.is_empty():
-				around.news.say("%s isn't working here any more." % change.name, 5.0)
-			elif change.get("is_new", false):
-				around.news.say("%s works here now. Click the Help Wanted sign to set the job and hours." % change.name, 6.0)
-		"chat_gone":
-			if change.by == Session.me and _chat_id == change.id:
 				end_talk()
-		"prepping":
-			if change.name == Session.me and change.get("why", "") != "":
-				around.news.say(change.why, 5.0, News.WARNING)
-		"made_dish":
-			if change.by == Session.me:
-				_overlay.float_up(change.dish, "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot)
-				if panel is PrepStrip and change.id == panel.id:
-					panel.made(change.dish, change.many)
-		"emptied":
-			var box: Vector2 = Plot.middle_of(Session.state.builds[change.id]) if Session.state.builds.has(change.id) else folks.spot
-			if change.money > 0:
-				_overlay.float_up("coin", "+$%d" % change.money, box)
-			if change.by == Session.me:
-				for note in change.notes:
-					around.news.say("A note in the box: \"%s\"" % note, 8.0)
-			elif change.money > 0:
-				around.news.say("%s emptied the %s: $%d" % [change.by, Things.BUILDS[change.what].name.to_lower(), change.money], 5.0)
-		"removed":
-			folks.reach_for(change.by)
-			_float_goods(change.gives, Plot.middle_of(change))
-		"morning":
-			close_panel()
-			close_wheel(false)
-			end_talk()
-			hands.stop()
-			_sky.clear()
-			_weather.clear()
-			_darkness = 1.0
-	if change.do in ["build", "wild"]:
+				hands.stop()
+				_sky.clear()
+				_weather.clear()
+				_darkness = 1.0
+				_trip_from.clear()
+	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
 	if panel is BusinessPanel:
 		panel.refresh_for(change)
+	elif panel is BuyCard and change.do == "town":
+		panel.refresh()
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What Wal's cabs say to me, where I am, and as friends get home to the stop, what each brought back. See TownWords.taxi.
+func _heard_taxi(change: Dictionary) -> void:
+	var where := Homestead.where_of(Session.state, Session.me)
+	var words := TownWords.taxi(change, Session.me, where)
+	if words != "":
+		around.news.say(words, 6.0, News.WARNING if change.what == "last_warning" else News.INFO)
+	match change.what:
+		"in_town":
+			for name in change.riders:
+				var trip := _trip_of(name)
+				_trip_from[name] = [trip.carried.size(), trip.coming.size()]
+		"home":
+			if where != Town.STOP:
+				return
+			var friends: Array = change.riders.filter(func(name): return name != Session.me)
+			var trips := {}
+			for name in friends:
+				trips[name] = this_trip(name)
+			for line in TownWords.home_lines(friends, trips):
+				around.news.say(line, 8.0)
+
+
+# What a friend's bought in town since they last got there: {carried, coming}.
+func this_trip(name: String) -> Dictionary:
+	var trip := _trip_of(name)
+	var from: Array = _trip_from.get(name, [0, 0])
+	if from[0] > trip.carried.size() or from[1] > trip.coming.size():
+		from = [0, 0]
+	return {"carried": trip.carried.slice(from[0]), "coming": trip.coming.slice(from[1])}
+
+
+func _trip_of(name: String) -> Dictionary:
+	var trip: Dictionary = Session.state.get("town", {}).get("trips", {}).get(name, {})
+	return {"carried": trip.get("carried", []), "coming": trip.get("coming", [])}
 
 
 # What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.
@@ -1087,12 +1390,17 @@ func queue_rings() -> Dictionary:
 
 # Where to write over a visitor, or a friend by name, or null once they've gone.
 func above_speaker(who: Variant) -> Variant:
-	return _highway.above(who) if who is int else folks.name_places().get(who)
+	if who is int:
+		return _highway.above(who) if is_at_stop() else null
+	if who is String and who.begins_with("town:"):
+		return _town_folk.above(who)
+	return folks.name_places().get(who)
 
 
-# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far.
+# The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far. Never from the
+# cab, even as it drives off past them.
 func _chat_with(far := []) -> int:
-	if panel != null or talk != null or hands.mode != "" or not _has_mouse() or folks.is_asleep():
+	if panel != null or talk != null or hands.mode != "" or not _has_mouse() or folks.is_asleep() or not is_at_stop() or folks.is_away():
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
@@ -1172,8 +1480,8 @@ func _keep_storage_map() -> void:
 
 # Everyone here and every staff walker, for the Storage map's dots.
 func _storage_spots() -> Array:
-	var out: Array = folks.all_places().values()
-	for one: Dictionary in Session.state.get("staff", {}).values():
+	var out: Array = folks.all_places().values() if is_at_stop() else []
+	for one: Dictionary in Session.state.get("staff", {}).values() if is_at_stop() else []:
 		var above: Variant = _highway.above(one.get("look", 0))
 		if above is Vector3:
 			out.append(Vector2(above.x, above.z))
@@ -1213,6 +1521,9 @@ func toggle_crafting() -> void:
 
 # What I can make here: by hand, and at a workbench if I'm beside one.
 func open_crafting() -> void:
+	if folks.is_away():
+		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)
+		return
 	hands.stop()
 	_open(CraftPanel.new(folks, hands))
 
@@ -1230,10 +1541,17 @@ func open_business(open_tab := "", open_zone := -1) -> void:
 	if folks.is_asleep():
 		return
 	hands.stop()
-	var business := BusinessPanel.new(open_tab, open_zone if open_zone != -1 else BusinessPanel.zone_for(Session.state, folks.spot))
-	business.outline.connect(hands.show_outlines)
-	# Show me where: Y closes, and the next click on the land picks where someone on staff works.
+	# Away, it opens on the first zone: where I stand in town is no zone of the stop's.
+	var zone := open_zone if open_zone != -1 else BusinessPanel.zone_for(Session.state, folks.spot) if is_at_stop() and not folks.is_away() else 0
+	var business := BusinessPanel.new(open_tab, zone)
+	business.outline.connect(func(ids):
+		if not folks.is_away():
+			hands.show_outlines(ids))
+	# Show me where: Y closes, and the next click on the land picks where someone on staff works. Not from away.
 	business.pick.connect(func(name):
+		if folks.is_away():
+			hands.said.emit(Homestead.AWAY)
+			return
 		close_panel()
 		_picking_post = name)
 	_open(business)
@@ -1372,6 +1690,60 @@ func close_panel() -> void:
 		panel = null
 
 
+# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else.
+func price_tags() -> Array:
+	return _town_folk.tags_in(Town.shop_at(folks.spot)) if folks.place == Town.IN_TOWN else []
+
+
+# A closer look at what's on a display in town, to buy it.
+func look_closer(display: int) -> void:
+	var card := BuyCard.new(display)
+	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again.
+	card.wants.connect(func(which: int, deliver: bool):
+		if not Session.ask("buy", {"display": which, "deliver": deliver}, buy_tag(which)):
+			card.is_asking = false
+			card.buy_button.disabled = false)
+	_open(card)
+
+
+# What a buy from a display is tagged with, so its answer goes to that display's card only.
+static func buy_tag(display: int) -> String:
+	return "buy:%d" % display
+
+
+# The host's answer to Buy. Bought, the price goes up off me as money paid does, and the card closes.
+func _heard_buy(why: String) -> void:
+	if why == "":
+		_overlay.float_up("coin", "-$%d" % TownStock.price(panel.item), folks.spot, -1, false)
+	panel.hear(why)
+
+
+# The card sits in the third of the screen away from me and the display, so it never covers me, what I'm looking at or a
+# friend beside me, and above the hotbar, or the cab's strip while it shows. Which side is chosen as it opens, and kept. It
+# closes once I walk off, the cab takes me, or I'm anywhere but town.
+func _place_buy_card() -> void:
+	if folks.place != Town.IN_TOWN or RideView.cab_of(Session.state, Session.me) != "" \
+			or not TownHands.can_keep_looking(Session.state, Session.me, folks.spot, panel.display):
+		close_panel()
+		return
+	var card: BuyCard = panel
+	if card.side == 0:
+		var shown_at := Rect2(Town.area_of(Town.layout().builds[card.display])).get_center()
+		var me := screen.on_screen(Vector3(folks.spot.x, 0.0, folks.spot.y)).x
+		var it := screen.on_screen(Vector3(shown_at.x, 0.0, shown_at.y)).x
+		card.side = 1 if (me + it) / 2.0 <= size.x / 2.0 else -1
+	var bottom := cab_strip.position.y - Hud.GAP if cab_strip.visible else hud.top_of_bar()
+	card.position = buy_card_at(card.size, size, bottom, card.side)
+
+
+# Where the BuyCard goes on a screen this big, with the room above bottom: centred in the third on side (1 right, -1 left),
+# kept on the screen, and halfway down the room.
+static func buy_card_at(card: Vector2, screen_size: Vector2, bottom: float, side: int) -> Vector2:
+	var middle := screen_size.x * (5.0 / 6.0 if side > 0 else 1.0 / 6.0)
+	var x := clampf(middle - card.x / 2.0, Hud.MARGIN, maxf(Hud.MARGIN, screen_size.x - card.x - Hud.MARGIN))
+	return Vector2(roundf(x), maxf(0.0, roundf((bottom - card.y) / 2.0)))
+
+
 # Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
 # panel's for, closes it.
 func _place_panel() -> void:
@@ -1411,6 +1783,9 @@ func _place_panel() -> void:
 		return
 	if panel is PhonePanel:
 		return
+	if panel is BuyCard:
+		_place_buy_card()
+		return
 	# Asking about a bed stops once it's gone or I've walked off. One I'd walk over to is out of reach already.
 	if panel is SleepPanel:
 		var is_gone: bool = panel.bed != 0 and not Session.state.builds.has(panel.bed)
@@ -1448,6 +1823,9 @@ func _chop_while_prepping() -> void:
 # What I can do right now, for the line above the hotbar.
 func _what_now() -> Array:
 	var state := Session.state
+	# Nothing to do at the stop from town or the cab, so no hint about it. At the rank, F hops in.
+	if folks.is_away():
+		return town_hands.hint() if panel == null else []
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
@@ -1487,6 +1865,10 @@ func _what_now() -> Array:
 			_picking_post = ""
 		else:
 			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
+	# Facing Wal's cab at the stand, F hops in before anything else it would do, so the hint says so before a chat or setting
+	# something down, as F does.
+	if panel == null and hands.can_hop_in():
+		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
@@ -1632,6 +2014,9 @@ func _customer_ahead(spots: Variant = null) -> int:
 
 # The customer in front of me that F does something for (order_ask), or 0.
 func _customer_to_serve(spots: Variant = null) -> int:
+	# The customers are at the stop, so none's in front of me in town or the cab.
+	if folks.is_away():
+		return 0
 	var id := _customer_ahead(spots)
 	return id if id != 0 and order_ask(Session.state, Session.me, id) != "" else 0
 
@@ -1717,6 +2102,8 @@ func _tilts() -> Array:
 # What's pressed.
 
 func _on_slot_clicked(slot: int, is_right: bool) -> void:
+	if _is_in_the_cab():
+		return
 	if panel is StoragePanel:
 		panel.put_in(slot, is_right)
 	else:
@@ -1726,6 +2113,9 @@ func _on_slot_clicked(slot: int, is_right: bool) -> void:
 
 # Z or the Sleep button. Pressed again while it's asking, it means yes, and on my way to bed it means stop.
 func sleep() -> void:
+	if folks.is_away() and not folks.is_asleep():
+		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)
+		return
 	take_over()
 	if _to_bed != null:
 		_to_bed = null
@@ -1986,11 +2376,11 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when panel != null and panel.get_global_rect().has_point(_pointer):
 			pass
 		MOUSE_BUTTON_WHEEL_UP:
-			if event.pressed:
+			if event.pressed and not _is_in_the_cab():
 				take_over()
 				hands.pick_next(-1)
 		MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed:
+			if event.pressed and not _is_in_the_cab():
 				take_over()
 				hands.pick_next(1)
 
@@ -2034,6 +2424,8 @@ func _hear_key(event: InputEvent) -> void:
 	if hands.mode == Hands.HANGING and event.is_action_pressed("undo_string"):
 		hands.undo_hanging()
 		return
+	if _is_refused_away(event):
+		return
 	if event.is_action_pressed("backpack"):
 		toggle_character(false)
 	elif event.is_action_pressed("craft"):
@@ -2045,8 +2437,14 @@ func _hear_key(event: InputEvent) -> void:
 		var customer := _customer_to_serve()
 		if panel is StoragePanel:
 			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
+		# Wal's cab, at the stand facing it or at the rank, comes before anything else.
+		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in()):
+			Session.ask("taxi_hop_in")
 		elif customer != 0:
 			Session.ask(order_ask(Session.state, Session.me, customer), {"id": customer})
+		# In town, the display I'm facing: a closer look, to buy what's on it.
+		elif panel == null and town_hands.display() != 0:
+			look_closer(town_hands.display())
 		elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
 			sit_on(hands.seat_beside(), false)
 		elif not panel is RoofPanel and _toggle_roofs():
@@ -2108,6 +2506,31 @@ func _hear_key(event: InputEvent) -> void:
 	elif _hotbar_slot(event) >= 0:
 		take_over()
 		hands.pick_slot(_hotbar_slot(event))
+
+
+# In the cab, my hands are on my lap: the hotbar and the Off hand say so, as their keys do.
+func _is_in_the_cab() -> bool:
+	if not folks.is_riding():
+		return false
+	hands.said.emit(Homestead.IN_THE_CAB)
+	return true
+
+
+# Away from the stop, what only works there says why not, and in the cab only the phone, the backpack, Y and the camera do
+# anything. Whether it was refused.
+func _is_refused_away(event: InputEvent) -> bool:
+	if not folks.is_away():
+		return false
+	if folks.is_riding():
+		if CAB_KEYS.any(func(action): return event.is_action_pressed(action)):
+			return false
+		if CAB_REFUSES.any(func(action): return event.is_action_pressed(action)) or _hotbar_slot(event) >= 0:
+			hands.said.emit(Homestead.IN_THE_CAB)
+		return true
+	if STOP_KEYS.any(func(action): return event.is_action_pressed(action)) or _is_sleep(event):
+		hands.said.emit(Homestead.AWAY)
+		return true
+	return false
 
 
 # While the map's open, WASD looks around it, so only these do anything. The hotbar still works.
@@ -2339,6 +2762,9 @@ func turn_camera(by: int) -> void:
 		return
 	_is_turning = true
 	var was := Iso.turn
+	# The stop's turn, as I keep it, and what it'll be: whatever place is shown by the end.
+	var kept := posmod(_wanted_turn + by, Iso.TURNS)
+	var drawn := places_shown
 	var gone := 0.0
 	# Everything else that goes by the turn (walking, what's cut away, which way people face) changes halfway, when the
 	# view is nearer the new one.
@@ -2349,6 +2775,10 @@ func turn_camera(by: int) -> void:
 			_is_turning = false
 			_turns_waiting = 0
 			return
+		# The place changed under the cab's black: the turn's done at once, as the new place is shown.
+		if places_shown != drawn:
+			_turns_waiting = 0
+			break
 		gone += get_process_delta_time()
 		var much := smoothstep(0.0, 1.0, minf(gone / TURN_SECONDS, 1.0))
 		if much >= 0.5 and Iso.turn == was:
@@ -2356,8 +2786,9 @@ func turn_camera(by: int) -> void:
 			_hiding.clear()
 		screen.glide(was + by * much)
 		_look_at_middle()
-	_wanted_turn = posmod(was + by, Iso.TURNS)
-	screen.turn_to(_wanted_turn)
+	# Kept as the stop's turn, however it's shown here.
+	_wanted_turn = kept
+	screen.turn_to(_shown_turn())
 	_look_at_middle()
 	ViewSettings.save_turn(_wanted_turn, settings_path)
 	_is_turning = false
@@ -2391,6 +2822,8 @@ func _middle() -> Vector2:
 	var arrival := around.arrival
 	if arrival != null:
 		return arrival.eye
+	if _ride_eye.is_finite():
+		return _ride_eye
 	return build_mode.eye if build_mode.is_on else folks.spot
 
 
@@ -2406,7 +2839,7 @@ func set_night_brightness(brightness: float) -> void:
 func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
-	var lights := _builds.lights() + flashlights()
+	var lights := _builds.lights() + flashlights() + (_town.lights() if not is_at_stop() else [])
 	for light in lights:
 		light["color"] *= share
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
@@ -2431,7 +2864,7 @@ func flashlights() -> Array:
 func strings_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
-	var strings := _strings.lit_strings()
+	var strings := _strings.lit_strings() if is_at_stop() else []
 	for string in strings:
 		string.lit *= share
 	return StringList.shown(strings, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())

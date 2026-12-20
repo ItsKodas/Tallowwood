@@ -52,7 +52,16 @@ const BUSINESSES := {
 	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
+	# What's bought in town and too big to carry, or not wanted in a bag, on tomorrow's free pallet. Only buying in town orders
+	# from it (see TownTrade), so it's never on the phone, sells nothing and can't be rung.
+	"town": {"name": "From town", "short": "Town", "about": "", "phone": "", "righto": "", "icon": "taxi", "sells": {}, "hidden": true,
+		"standard": {"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}, "express": {"days": 1, "hour": TownStock.PALLET_HOUR, "fee": 0}},
 }
+
+
+# Whether it's in the phone book, so it can be ordered from.
+static func is_listed(who: String) -> bool:
+	return BUSINESSES.has(who) and not who in HIDDEN and not BUSINESSES[who].get("hidden", false)
 
 
 # In hours since the land was new, so it keeps going up from one day to the next.

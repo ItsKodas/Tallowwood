@@ -69,6 +69,12 @@ version, and the title screen says which one you've got.
   when the order's taken counts too, so nobody's told it's out. Press F facing the customer to hand it over.
 - Run out of something? Press F to say so, at the counter or where the customer waits, and another dish gets picked.
 - Staff take orders, say when something's out, carry food out when it's quiet, and make what's ordered first.
+- Ring Wal's Cabs on your phone and ride to Tallowwood with your mates.
+- Lorna's Signs & Neon and Bert's Old Wares sell things you can't order.
+- Small things come home in your bag, and big things come on the next morning's town pallet. When it's full, the rest
+  come on another one the same morning.
+- Bert puts out ordinary pieces when a shelf sells, so it's never bare.
+- Drivers ask who found the old bowser.
 
 ## 0.6.0 (19 December 2026)
 

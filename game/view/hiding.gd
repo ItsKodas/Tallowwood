@@ -21,11 +21,18 @@ const HIDDEN_UNTIL := 3
 const TALL := 1.5
 # How high up a spot that's thinned over counts from: about a plan's, or a pointer's, worth.
 const OVER_HIGH := 0.4
+# Something that's not a person, as Wal's cab, is looked for at spots along it (see spots_along). Anything in front of even part
+# of it goes thin once this many of them are covered, and stays thin until fewer than THING_HIDDEN_UNTIL are.
+const THING_HIDDEN_FROM := 1
+const THING_HIDDEN_UNTIL := 1
+# What goes thin is what's between the camera and a thing's middle. A thing's own near side is too, so it's thinned from this
+# far towards the camera instead, as far as a cab reaches that way, and never thins itself.
+const THING_REACH := 1.7
 
 # Each is called with a place on the map, and gives [[mesh, where it stands], ...] for what could cover someone there. A doorframe
 # has true as well, because it only ever covers a face, and that's enough.
 var _sources: Array[Callable] = []
-# {player: {"middle": Vector3, "is_hidden": bool, "share": float}}
+# {player or thing: {"middle": Vector3, "is_hidden": bool, "share": float, "is_thing": bool}}
 var _people := {}
 var _turn := 0
 var _wait := 0.0
@@ -47,8 +54,10 @@ func forget(player: String) -> void:
 	_people.erase(player)
 
 
-# people is {player: where their spots are, from spots_on()}.
-func step(seconds: float, people: Dictionary) -> void:
+# people is {player: where their spots are, from spots_on()}, and things the same for whatever else is looked for, from
+# spots_along(), by names no player can have.
+func step(seconds: float, people: Dictionary, things := {}) -> void:
+	people = people.merged(things)
 	for player in _people.keys():
 		if not people.has(player):
 			_people.erase(player)
@@ -57,18 +66,18 @@ func step(seconds: float, people: Dictionary) -> void:
 	# Whoever's new is looked for straight away.
 	for player in names:
 		if not _people.has(player):
-			_people[player] = {"middle": Vector3.ZERO, "is_hidden": false, "share": 0.0}
-			_people[player].is_hidden = is_hidden(people[player], false)
+			_people[player] = {"middle": Vector3.ZERO, "is_hidden": false, "share": 0.0, "is_thing": things.has(player)}
+			_people[player].is_hidden = is_hidden(people[player], false, _people[player].is_thing)
 			_people[player].share = 1.0 if _people[player].is_hidden else 0.0
 	if _wait <= 0.0 and not names.is_empty():
 		_wait = LOOKS_EVERY / names.size()
 		_turn = (_turn + 1) % names.size()
 		var one: Dictionary = _people[names[_turn]]
-		one.is_hidden = is_hidden(people[names[_turn]], one.is_hidden)
+		one.is_hidden = is_hidden(people[names[_turn]], one.is_hidden, one.is_thing)
 	var hidden := []
 	for player in names:
 		var one: Dictionary = _people[player]
-		one.middle = middle_of(people[player])
+		one.middle = middle_of(people[player]) + (Iso.camera_basis().z * THING_REACH if one.is_thing else Vector3.ZERO)
 		one.share = move_toward(one.share, 1.0 if one.is_hidden else 0.0, seconds / CLEARS_IN)
 		if one.share > 0.0:
 			hidden.append(Vector4(one.middle.x, one.middle.y, one.middle.z, one.share))
@@ -90,11 +99,27 @@ static func spots_on(place: Vector2, high := -1.0) -> Array:
 		return foot + right * spot.x + Vector3.UP * spot.y if high < 0.0 else foot + right * (spot.y - 0.7) + Vector3.UP * (high + 0.2))
 
 
+# The spots on something long that's not a person, standing at place, facing along facing, long, wide and high: at its ends
+# and middle, down each side, low down and higher up, and one on top. Its sides are looked at, not its middle, as that's what's
+# seen round the edge of whatever's in front.
+static func spots_along(place: Vector2, facing: float, long: float, wide: float, high: float) -> Array:
+	var along := Vector2.from_angle(facing) * long
+	var across := along.orthogonal().normalized() * wide
+	var out := []
+	for up in [0.1, 0.6]:
+		for part in [-0.45, 0.0, 0.45]:
+			for side in [-0.45, 0.45]:
+				var at: Vector2 = place + along * part + across * side
+				out.append(Vector3(at.x, high * up, at.y))
+	out.append(Vector3(place.x, high, place.y))
+	return out
+
+
 static func middle_of(spots: Array) -> Vector3:
 	return spots.reduce(func(sum, spot): return sum + spot, Vector3.ZERO) / spots.size()
 
 
-func is_hidden(spots: Array, was_hidden: bool) -> bool:
+func is_hidden(spots: Array, was_hidden: bool, is_thing := false) -> bool:
 	var towards := Iso.camera_basis().z
 	var middle := middle_of(spots)
 	var covered := {}
@@ -116,6 +141,8 @@ func is_hidden(spots: Array, was_hidden: bool) -> bool:
 						framed[i] = true
 			if covered.size() == spots.size() or framed.size() == HEAD:
 				return true
+	if is_thing:
+		return covered.size() >= (THING_HIDDEN_UNTIL if was_hidden else THING_HIDDEN_FROM)
 	if range(HEAD, spots.size()).all(func(i): return by_tall.has(i)):
 		return true
 	var heads := range(HEAD).filter(func(i): return covered.has(i)).size()

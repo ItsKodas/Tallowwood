@@ -8,7 +8,7 @@ const COLORS := {
 	"k": Color("2a2438"), "w": Color("fff3d6"), "c": Color("f2d0a2"), "r": Color("d94a3d"), "R": Color("8f2a36"),
 	"g": Color("4fa75a"), "G": Color("2c6b4d"), "l": Color("a5c66b"), "o": Color("ef8a2c"), "y": Color("ffd45c"), "Y": Color("c98f2e"),
 	"b": Color("a5673d"), "B": Color("5c3524"), "t": Color("d9a074"), "s": Color("c3ccd6"), "S": Color("747f92"),
-	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"),
+	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"), "m": Color("ff5fa8"), "n": Color("5ec8ff"),
 }
 const PICTURES := {
 	"flashlight": """
@@ -931,4 +931,293 @@ yywyyywyy
 ..wwwwww.
 ...wwww..
 .........""",
+	# From town. m and n are neon's pink and blue.
+	"neon_open": """
+nnnnnnnnnnn
+nkmmmkmmmkn
+nkmkmkmkmkn
+nkmkmkmmmkn
+nkmmmkmkkkn
+nkkkkkkkkkn
+nkmmmkmmmkn
+nkmmkkmkmkn
+nkmkkkmkmkn
+nkmmmkmkmkn
+nnnnnnnnnnn""",
+	"neon_leaf": """
+...........
+.kkkkkkkkk.
+.kkkkkknnk.
+.kkkkknnnk.
+.kkkknnknk.
+.kkknnknnk.
+.kknnknnkk.
+.kknknnkkk.
+.kknnnkkkk.
+.kmkkkkkkk.
+...........""",
+	"neon_kookaburra": """
+...........
+.kkkkkkkkk.
+.kkkknnnkk.
+.nnnnnmnkk.
+.kkkknnnkk.
+.kkkknnnnk.
+.kkkknnnnn.
+.kkkkknnkn.
+.kmmmmmmmk.
+.kkkkkkkkk.
+...........""",
+	"neon_star": """
+...........
+.kkkkkkknk.
+.kkkkmknnn.
+.kkkkmkknk.
+.kmmmmmmmk.
+.kkmmmmmkk.
+.kkkmmmkkk.
+.kkmmkmmkk.
+.kkmkkkmkk.
+.kkkkkkkkk.
+...........""",
+	"neon_arrow": """
+...........
+.kkkkkkkkk.
+.kkkknkkkk.
+.kkkknnkkk.
+.knnnnnnnk.
+.knnnnnnnk.
+.kkkknnkkk.
+.kkkknkkkk.
+.kkkkkkkkk.
+.kmmkmmkmk.
+...........""",
+	"board_welcome": """
+...........
+GGGGGGGGGGG
+GwwwwwwwwwG
+GwGwGwGGwwG
+GwGGGwGwGwG
+GwwwwwwwwwG
+GGGGGGGGGGG
+.b.......b.
+.b.......b.
+.b.......b.
+...........""",
+	"board_drive_safe": """
+...........
+wwwwwwwwwww
+wrrrrrrrrrw
+wrwwrwwrwrw
+wrrrrrrrrrw
+wrrwwrwwrrw
+wrrrrrrrrrw
+wwwwwwwwwww
+.b.......b.
+.b.......b.
+...........""",
+	"board_roos": """
+...........
+BBBBBBBBBBB
+ByyyyyyyyyB
+ByBBByBByyB
+ByyyyyyyyyB
+ByyBByBByyB
+ByyyyyyyyyB
+BBBBBBBBBBB
+.b.......b.
+.b.......b.
+...........""",
+	"find_bowser": """
+....www....
+...wrrrw...
+....www....
+.....s.....
+...rrrrr...
+...rwwwrk..
+...rwkwr.k.
+...rwwwr.k.
+...rRRRrk..
+...rRRRr...
+.sssssssss.""",
+	"find_enamel_sign": """
+.SSSSSSSSS.
+..S....S.S.
+wwwwwwwwwS.
+wUUUUUUUwS.
+wUwUwUwUwS.
+wUUUUUUUwS.
+wwwwwwwwwS.
+.........S.
+.........S.
+........SSS
+...........""",
+	"find_mile_post": """
+...........
+..wwwwwww..
+.wwwwwwwww.
+wkkkkkkkkkw
+wwwwwwwwwww
+wwkkkwkkkww
+wwwwkwkwkww
+wwwkkwkkkww
+wwwwkwkwkww
+wwkkkwkkkww
+bbbbbbbbbbb""",
+	"find_bus_bench": """
+...........
+...........
+.ggggggggg.
+.GGGGGGGGG.
+.ggggggggg.
+.G.......G.
+ggggggggggg
+GGGGGGGGGGG
+.G...G...G.
+.G...G...G.
+...........""",
+	"find_drum_planter": """
+..y..r..w..
+.gyglgrglg.
+.lglgglglg.
+.UUUUUUUUU.
+.uuyuuuruu.
+.uyyyuruuu.
+.uuyuuuuwu.
+.UUUUUUUUU.
+.uuuruuuuu.
+.uuuuuyuuu.
+.UUUUUUUUU.""",
+	"find_tractor_seat": """
+...........
+...RRRRR...
+..RrrrrrR..
+.Rrrkrkrrr.
+.rrrkrkrrr.
+..rrrrrrr..
+....sSs....
+.....S.....
+....S.S....
+...S...S...
+..SSSSSSS..""",
+	"find_cream_can": """
+....SSS....
+....sss....
+....sws....
+...ssssS...
+..swsssSS..
+.SswsssSSS.
+..rrrrrrR..
+..swsssSS..
+..swsssSS..
+..swsssSS..
+..SSSSSSS..""",
+	"find_road_map": """
+...........
+BBBBBBBBBBB
+BcccccccruB
+BcllcccrcuB
+BcllccrccuB
+BcccckrcuuB
+BcccrcclluB
+BckrccclluB
+BcrcccccuuB
+BBBBBBBBBBB
+..B.....B..""",
+	"find_servo_clock": """
+...........
+...rrrrr...
+..rwwkwwr..
+.rwwwkwwwr.
+.rkwwkwwkr.
+.rwwwkkkwr.
+.rwwwwwwwr.
+..rwwkwwr..
+...rrrrr...
+....S.S....
+...SSSSS...""",
+	"find_cooler": """
+...........
+...sssss...
+...s...s...
+.wwwwwwwww.
+.wwwwwwwww.
+.ggggsgggg.
+.gggggggGg.
+.gggggggGg.
+.gGgggggGg.
+.ggggggggg.
+.s.......s.""",
+	"old_milk_crate": """
+...........
+...........
+.UUUUUUUUU.
+.u.u.u.u.U.
+.uuuuuuuuU.
+.u.u.u.u.U.
+.uuuuuuuuU.
+.u.u.u.u.U.
+.uuuuuuuuU.
+.UUUUUUUUU.
+...........""",
+	"old_enamel_jug": """
+...........
+...........
+.wUUUUUU...
+ww.wwwwwU..
+...wwwwwwUU
+...wkwwwU.U
+...wwwwwU.U
+...wwwwkUU.
+...wwwwwU..
+...UUUUUU..
+...........""",
+	"old_kero_tin": """
+...........
+...SSSSS...
+...S.s.S...
+..sssssSS..
+..sssssssS.
+..rrrrrrsS.
+..wwwwwwsS.
+..rrrrrrsS.
+..rbrrrrsS.
+..sssbsssS.
+..SSSSSSSS.""",
+	"find_kero_lamp": """
+....sss....
+....sws....
+....sws....
+...swyws...
+...swyws...
+...YYYYY...
+....YYY....
+..ggggggg..
+.glgggggGg.
+..ggggggg..
+...GGGGG...""",
+	"find_rail_lamp": """
+...SSSSS...
+...S...S...
+....RRR....
+...RRRRR...
+..RrrrrrR..
+..rrSSSrr..
+..rSwwwSr..
+..rSwywSr..
+..rrSSSrr..
+..rrrrrrr..
+..SSSSSSS..""",
+	"taxi": """
+...........
+....yy.....
+...ttttt...
+..tuutuut..
+.ttuutuuttt
+ccccccccccc
+BBBBBBBBBBB
+cccccccccco
+.sSs...sSs.
+..s.....s..
+...........""",
 }

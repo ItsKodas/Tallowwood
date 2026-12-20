@@ -132,3 +132,20 @@ func test_tall_things_hiding_all_but_a_head_go_thin(t):
 	t.ok(not _is_hidden_by(counter[0], counter[1]), "a counter they're serving from")
 	var further := _box(2.0, 4.0)
 	t.ok(not _is_hidden_by(further[0], further[1]), "tall shelves too far off to hide much of them")
+
+
+# A cab's looked for along it: a gum in front of only its front end still goes thin, though it would never hide a person
+# standing where the cab's middle is.
+func test_a_tree_in_front_of_part_of_a_cab_goes_thin(t):
+	var gum := WildLook.mesh("gum", 0)
+	var cab := Hiding.spots_along(HERE, 0.0, Taxi.SIZE.x, Taxi.SIZE.y, CabLook.HIGH)
+	# Its canopy's over the front end four steps nearer the camera.
+	var front := HERE + Vector2(Taxi.SIZE.x * 0.4, 0.0)
+	var before := _at(front + NEARER * 4.0)
+	var hiding := Hiding.new([func(_spot): return [[gum, before]]] as Array[Callable])
+	t.ok(hiding.is_hidden(cab, false, true), "the cab, with a gum in front of its front end")
+	t.ok(not hiding.is_hidden(Hiding.spots_on(HERE), false), "a person there isn't")
+	hiding.step(0.1, {}, {" cab": cab})
+	t.ok(hiding._people[" cab"].share > 0.0, "and it goes thin")
+	var behind := Hiding.new([func(_spot): return [[gum, _at(front - NEARER * 4.0)]]] as Array[Callable])
+	t.ok(not behind.is_hidden(cab, false, true), "but not one behind it")

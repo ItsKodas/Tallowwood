@@ -91,6 +91,19 @@ const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
 const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
 const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
 const WONT_FIT := "Your things won't fit in a smaller pack."
+const AWAY := "You're not at the stop."
+const IN_THE_CAB := "You're in the cab."
+# What can be done from town or from a cab: the phone, and setting things up, Business (Y) included. Never a hand on anything
+# at the stop.
+const ANYWHERE: Array[String] = [
+	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
+	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "open_up",
+]
+# And besides those, what can be done in town (the cab home's, and buying in the shops), and in a cab. Ringing Wal's Cabs
+# (ring_taxi) is from the stop only.
+const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
+const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
 const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
@@ -103,6 +116,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
+# town is the town's lasting facts, Bert's shelves and who found what: see TownTrade. taxi is Wal's cabs: see Taxi.
 # A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
 # Zones.
@@ -127,6 +141,8 @@ var ageing: Ageing
 var staff: Staff
 var orders: Orders
 var phone: Phone
+var taxi: Taxi
+var town_trade: TownTrade
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
@@ -212,6 +228,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.heading = {}
 	state.carrying = {}
 	state.rest_open = false
+	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
+	state.taxi = Taxi.none()
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
@@ -243,6 +261,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for person in state.people.values():
 		Carry.fill_in(person)
 		Watering.fill_in(person)
+		# Nobody's ever opened in town or in a cab: everyone's at the stop, and Session puts them there.
+		person.where = Town.STOP
+		person.erase("landed")
+		person.moves = 0
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	_mend_fridges(state)
@@ -267,6 +289,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		if not state.get("awaits_start", false):
 			today.get_or_add("news", []).append_array(old_lines)
 	_luck.randomize()
+	# A new land, or a save from before the town, gets Bert's shelves filled. One that has a town keeps it.
+	TownTrade.fill_in(state, _luck)
 	traffic = Traffic.new(self)
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
@@ -277,6 +301,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	staff = Staff.new(self)
 	orders = Orders.new(self)
 	phone = Phone.new(self)
+	taxi = Taxi.new(self)
+	town_trade = TownTrade.new(self)
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
@@ -372,8 +398,9 @@ static func _is_tank_spot(in_state: Dictionary, tank: Dictionary, blocked: Obsta
 	return Orders.leaves_a_way(tank, blocked)
 
 
+# spent is what orders cost, and town what went on Wal's fares (and later, the town's shops).
 static func _blank_day() -> Dictionary:
-	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0, "burnt": 0, "fried": []}
+	return {"sold": {}, "gathered": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drew": {}, "built": {}, "spent": 0, "care": 0, "rotted": 0, "thrown_out": 0, "burnt": 0, "fried": [], "town": 0}
 
 
 # Changes the state on every PC. Some changes are only news, such as a hit or a sale, and alter nothing.
@@ -393,6 +420,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
+			Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
@@ -486,6 +514,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Ages.set_clock(to)
 		"money":
 			to.money = change.money
+		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
+		"taxi_cab":
+			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi
+		# The town's lasting facts, such as who's been there today.
+		"town":
+			to.town = change.town
 		"visitors_on":
 			to.visitors_on = change.on
 		# A car parked in a car space, {id, kind}, or {} when it's gone. Space 0 with {} empties them all.
@@ -724,7 +758,10 @@ func arrive(name: String, look: Dictionary) -> void:
 	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	Carry.fill_in(person)
 	Watering.fill_in(person)
-	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true}, true)
+	# Whoever comes is at the stop, wherever they were when they went.
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true, "where": Town.STOP}, true)
+	person.erase("landed")
+	person.get_or_add("moves", 0)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	change({"do": "person", "name": name, "person": person})
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
@@ -735,17 +772,48 @@ func arrive(name: String, look: Dictionary) -> void:
 		change({"do": "came", "name": name})
 
 
+# Away, from wherever they were, and back at the stop next time, with no fare home.
 func go_away(name: String) -> void:
+	_let_go(name)
+	taxi.forget(name)
+	if state.people.has(name) and state.people[name].here:
+		set_person(name, {"here": false, "where": Town.STOP})
+		change({"do": "went", "name": name})
+	_spots.erase(name)
+	_till_edits.erase(name)
+
+
+# Lets go of everything someone has hold of at the stop, as they leave it or go away: what they carry goes back, they head
+# nowhere, what they're making by hand goes in their bag, nobody's coming for them, they're off their seat or bed, and any chat
+# is over. Where they stand and their Business edits stay, because Y works from town and the cab.
+func _let_go(name: String) -> void:
 	_put_back(name)
 	if state.get("heading", {}).has(name):
 		change({"do": "heading", "name": name, "to": {}})
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
-		set_person(name, {"here": false, "asleep": false, "bed": 0, "seat": {}, "out": {}})
-		change({"do": "went", "name": name})
-	_spots.erase(name)
-	_till_edits.erase(name)
+		set_person(name, {"asleep": false, "bed": 0, "seat": {}, "out": {}})
+	for shopper in traffic.shoppers:
+		if shopper.get("chatting", "") == name:
+			traffic.chat_over(name, shopper.id)
+
+
+# Someone off somewhere: Town.STOP, Town.RIDING or Town.IN_TOWN, landing at spot (the host's, so in town it's
+# Town.to_sim of the town's own). Leaving the stop lets go of it first. moves goes up by one each time, so a place sent from
+# where they were before is known as old, and dropped.
+func send_to(name: String, place_to: String, spot: Vector2) -> void:
+	if where_of(state, name) == Town.STOP and place_to != Town.STOP:
+		_let_go(name)
+	var person: Dictionary = state.people[name]
+	set_person(name, {"where": place_to, "landed": spot, "moves": person.get("moves", 0) + 1})
+	_spots[name] = spot
+
+
+# Where someone is. Nobody's anywhere but the stop until they go somewhere.
+static func where_of(in_state: Dictionary, name: String) -> String:
+	var where_now: Variant = in_state.get("people", {}).get(name, {}).get("where", "")
+	return Town.STOP if not where_now is String or where_now == "" else where_now
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -793,7 +861,13 @@ func standing() -> Array:
 	return out
 
 
+# Everyone here and at the stop: what being at the stop counts, such as how many hands there are.
 func people_here() -> Array:
+	return state.people.keys().filter(func(name): return state.people[name].here and where_of(state, name) == Town.STOP)
+
+
+# Everyone here, wherever they are: what the clock and the night go by.
+func connected() -> Array:
 	return state.people.keys().filter(func(name): return state.people[name].here)
 
 
@@ -843,6 +917,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
+	# Away from the stop, only what isn't a hand on anything there.
+	var where_now := where_of(state, name)
+	if where_now == Town.IN_TOWN and not (action in ANYWHERE or action in IN_TOWN_TOO):
+		return AWAY
+	if where_now == Town.RIDING and not (action in ANYWHERE or action in RIDING_TOO):
+		return IN_THE_CAB
 	# Nothing gets a head start behind the morning card.
 	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
 		return NOT_STARTED
@@ -941,6 +1021,18 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return phone.ring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"offer_work":
 			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"ring_taxi":
+			return taxi.ring(name)
+		"taxi_hop_in":
+			return taxi.hop_in(name)
+		"taxi_hop_out":
+			return taxi.hop_out(name)
+		"taxi_coming":
+			return taxi.coming(name)
+		"taxi_go":
+			return taxi.go(name)
+		"buy":
+			return town_trade.buy(name, args.display, args.deliver) if _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) else NONSENSE
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -1633,7 +1725,8 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or Things.is_ordered(build.what):
+	# Town things are only ever set down from someone's hands.
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -1699,7 +1792,8 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 		build.slots = Bag.empty(Things.BUILDS[build.what].slots)
 	if build.what == "wireless":
 		build.merge(RadioDial.fields({}))
-	build.by = name
+	# Whoever sets down something from town didn't make it, so drivers never praise them for it.
+	build.by = "" if TownStock.is_town_build(build.what) else name
 	_put_up(name, build)
 	return ""
 
@@ -2606,6 +2700,14 @@ func _count_sale(item: String, many: int, paid: int) -> void:
 	line.paid += paid
 
 
+# Paying the town, for Wal's fares and the town's shops: from the shared money, never below nothing, and counted in today's
+# town, not in what orders cost.
+func pay_town(amount: int) -> void:
+	amount = clampi(amount, 0, state.money)
+	today.town = today.get("town", 0) + amount
+	change({"do": "money", "money": state.money - amount})
+
+
 # What's in the honesty boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
 func _sweep_boxes() -> int:
 	var swept := 0
@@ -2624,7 +2726,7 @@ func _sweep_boxes() -> int:
 func tick(seconds: float) -> void:
 	_time += seconds
 	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
-	if people_here().is_empty() or state.get("awaits_start", false):
+	if connected().is_empty() or state.get("awaits_start", false):
 		return
 	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
 	# Real seconds, whatever the night is doing: oil doesn't hurry.
@@ -2647,11 +2749,12 @@ func tick(seconds: float) -> void:
 	staff.step(seconds)
 	service.step(seconds)
 	phone.step(seconds)
+	taxi.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
-	_asleep_for = _asleep_for + seconds if is_night and people_here().all(func(name): return state.people[name].asleep) else 0.0
+	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
@@ -2730,6 +2833,7 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	taxi.bring_everyone_home()
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
@@ -2776,9 +2880,20 @@ func end_day() -> void:
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
+	var was_told: bool = state.town.told
+	var at_berts := town_trade.morning()
+	if not was_told:
+		var told: Dictionary = state.town.duplicate(true)
+		told.told = true
+		change({"do": "town", "town": told})
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
+	report.erase("finds_noticed")
+	if not at_berts.is_empty():
+		report.at_berts = at_berts
+	if not was_told:
+		report.town_news = true
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})

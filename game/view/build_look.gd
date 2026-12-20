@@ -71,7 +71,10 @@ static func dial_light() -> Mesh:
 		return blocks.mesh(Blocks.bright()))
 
 
+# Things from town are drawn by TownThingsLook.
 static func mesh(what: String, joins := 0) -> Mesh:
+	if TownStock.is_town_build(what):
+		return TownThingsLook.mesh(what)
 	return Blocks.keep("build %s %d" % [what, joins], func():
 		var out := _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte())
 		if what == "hotbox":

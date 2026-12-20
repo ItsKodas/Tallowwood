@@ -151,7 +151,8 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	_show_caps()
 	_show_off_hand(state.people[me], slot < 0)
 	# Before the evening only once someone else has turned in. Z and beds work any time.
-	_sleep.visible = not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
+	# Only at the stop, where the beds are.
+	_sleep.visible = Homestead.where_of(state, me) == Town.STOP and not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
 	# Orange once it matters.
 	var is_late: bool = state.hour >= Tiredness.FROM and _sleep.visible
 	var words := "Sleep before 3 am" if is_late else "Sleep"

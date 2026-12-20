@@ -59,6 +59,12 @@ var work := ""
 var pace := Homestead.SWING_SECONDS
 # Working out what to make. Everyone can see that.
 var is_thinking := false
+# How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
+# before. See Homestead.send_to.
+var moves := 0
+# Which place is drawn: Town.STOP or Town.IN_TOWN. Only those whose where is this one are drawn. In town, spots are the town's
+# own cells, and to_sent() and to_drawn() add or take away Town.OFFSET between what's drawn and what's sent.
+var place := Town.STOP
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
 var shows_me := true
@@ -69,6 +75,10 @@ var vehicles := func() -> Array: return []
 var shows_ring := true
 
 var _people := {}
+# Where each of the others was last heard, drawn or not, and the place they were last seen in: someone who comes into view is
+# put down there at once, or where they landed if they've just been sent somewhere.
+var _last_heard := {}
+var _where_seen := {}
 # A player's gone since faces were last let go, and when they can be let go next.
 var _has_removed := false
 var _let_go_after := 0.0
@@ -132,13 +142,18 @@ func _init() -> void:
 func clear() -> void:
 	for player in _people.keys():
 		_remove(player)
+	_last_heard.clear()
+	_where_seen.clear()
 	_ring.visible = false
 
 
-func enter(place: Vector2, my_facing: float) -> void:
+func enter(at: Vector2, my_facing: float) -> void:
 	clear()
-	spot = place
+	spot = at
 	facing = my_facing
+	# Everyone joins at the stop. Main isn't made again between games, so moves is taken afresh with each one.
+	place = Town.STOP
+	moves = Session.state.people[Session.me].get("moves", 0) if Session.state.get("people", {}).has(Session.me) else 0
 	held = ""
 	work = ""
 	_my_seat = {}
@@ -160,6 +175,8 @@ func build_changed(id: int, build: Variant) -> void:
 
 
 func blocked() -> Obstacles:
+	if place == Town.IN_TOWN:
+		return Town.blocked()
 	if _is_blocked_old:
 		_is_blocked_old = false
 		_blocked = Plot.blocked(Session.state)
@@ -172,11 +189,15 @@ func blocked() -> Obstacles:
 # Someone came, went, changed clothes or lay down.
 func change(player: String) -> void:
 	var person: Dictionary = Session.state.people[player]
-	if not person.here:
+	var where := Homestead.where_of(Session.state, player)
+	var has_gone: bool = _where_seen.get(player, where) != where
+	_where_seen[player] = where
+	if not person.here or not _is_in_my_place(player):
 		_dressing.erase(player)
 		if _people.has(player):
 			_remove(player)
 		return
+	var is_new := not _people.has(player) and not _dressing.has(player)
 	if player != Session.me and _looks.get(player) != person.look and not PersonLook.is_ready(person.look):
 		_dressing[player] = person.look
 		if not _people.has(player):
@@ -187,6 +208,14 @@ func change(player: String) -> void:
 		_people[player] = Person.new()
 		_walks[player] = SmoothWalk.new()
 		add_child(_people[player])
+	# Someone who's just come into view is put down at once, never glided there from somewhere else: where they landed if
+	# they've just been sent here, or else where they were last heard.
+	var last: Dictionary = _last_heard.get(player, {})
+	if is_new and player != Session.me:
+		if (has_gone or last.is_empty() or not is_here(last.position)) and person.get("landed") is Vector2 and is_here(person.landed):
+			_walks[player].hear(_now(), to_drawn(person.landed), last.get("facing", 0.0))
+		elif not last.is_empty() and is_here(last.position):
+			_walks[player].hear(_now(), to_drawn(last.position), last.facing)
 	if player == Session.me:
 		var seat: Dictionary = person.get("seat", {})
 		if seat != _my_seat:
@@ -227,20 +256,85 @@ func change(player: String) -> void:
 func forget(player: String) -> void:
 	if _people.has(player):
 		_remove(player)
-	for list in [_walks, _looks, _dressing, _sliding, _bedding, _lay, _up_for_bed]:
+	for list in [_walks, _looks, _dressing, _sliding, _bedding, _lay, _up_for_bed, _last_heard, _where_seen]:
 		list.erase(player)
 	for both in _met.keys():
 		if player in both:
 			_met.erase(both)
 
 
-func hear(player: String, place: Dictionary) -> void:
-	if player != Session.me and _people.has(player):
-		_walks[player].hear(_now(), place.position, place.facing)
-		_people[player].carry(place.held, 6, Session.state.people[player].get("plates", []))
+func hear(player: String, heard: Dictionary) -> void:
+	if player != Session.me:
+		_last_heard[player] = heard
+	if player != Session.me and _people.has(player) and is_here(heard.position):
+		_walks[player].hear(_now(), to_drawn(heard.position), heard.facing)
+		_people[player].carry(heard.held, 6, Session.state.people[player].get("plates", []))
 		_people[player].hold_off(_off_hand_of(player))
-		_people[player].manner.is_thinking = place.work == Messages.THINKS
-		_people[player].work("" if place.work == Messages.THINKS else place.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+		_people[player].manner.is_thinking = heard.work == Messages.THINKS
+		_people[player].work("" if heard.work == Messages.THINKS else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+
+
+# Whether a place the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
+# rider's spot is neither.
+func is_here(sent: Vector2) -> bool:
+	if place == Town.IN_TOWN:
+		return Town.is_town_spot(sent)
+	return not Town.is_town_spot(sent) and sent != Town.RIDING_SPOT
+
+
+# What's sent for a spot drawn here, and where to draw a spot the host sent.
+func to_sent(drawn: Vector2) -> Vector2:
+	return Town.to_sim(drawn) if place == Town.IN_TOWN else drawn
+
+
+func to_drawn(sent: Vector2) -> Vector2:
+	return Town.to_local(sent) if place == Town.IN_TOWN else sent
+
+
+# I've been sent somewhere (see Homestead.send_to): moves is taken with it, so what I send next is from there. To the stop or
+# town, that's the place drawn, and I'm put down where I landed at once. Riding, the place and the camera stay, and I'm hidden
+# and stay put. Everyone else is drawn or not for the place I'm in now.
+func go_to_place(where: String, landed: Vector2, sent_moves: int) -> void:
+	moves = sent_moves
+	if where == Town.STOP or where == Town.IN_TOWN:
+		place = where
+		spot = to_drawn(landed)
+		_is_blocked_old = true
+		_my_seat = {}
+		_has_got_up = false
+		for list in [_sliding, _bedding, _lay, _up_for_bed]:
+			list.erase(Session.me)
+		if _people.has(Session.me):
+			_people[Session.me].sit(-1.0)
+			_people[Session.me].lie(-1.0, true)
+	for player in Session.state.people:
+		change(player)
+
+
+# Riding, the place I'm going to is drawn before I get there, under the ride's black, so I step out the moment the cab stops:
+# everyone there is drawn or not for it, and I stay hidden. The host lands me there later with go_to_place, which then finds
+# the place already drawn. Until then what I send is in its cells, and the host drops it, as it does anything a rider sends.
+func show_ahead(where: String) -> void:
+	place = where
+	_is_blocked_old = true
+	for player in Session.state.people:
+		change(player)
+
+
+# Whether I'm in the cab, and so hidden and still.
+func is_riding() -> bool:
+	return Session.is_in() and Homestead.where_of(Session.state, Session.me) == Town.RIDING
+
+
+# Whether I'm anywhere but the stop: in the cab or in town. My hands are off the stop then.
+func is_away() -> bool:
+	return Session.is_in() and Homestead.where_of(Session.state, Session.me) != Town.STOP
+
+
+# Whether someone's in the place I'm drawing. I always am, even riding, though then I'm hidden.
+func _is_in_my_place(player: String) -> bool:
+	return player == Session.me or Homestead.where_of(Session.state, player) == place
+
 
 
 # Their swing landed, on every PC at once.
@@ -422,10 +516,14 @@ func step(seconds: float) -> void:
 	_look_about(seconds)
 	if not _people.has(Session.me):
 		return
-	if not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
+	var is_shown := shows_me and not is_riding()
+	if is_riding():
+		pass
+	elif not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
-		if not is_seated() and shows_me:
+		# Nothing drives in town.
+		if place == Town.STOP and not is_seated() and shows_me:
 			var on_road: Array = vehicles.call()
 			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), on_road, blocked())
 			_until_hit -= seconds
@@ -435,13 +533,13 @@ func step(seconds: float) -> void:
 				Session.ask("knocked", {"id": hit})
 	elif is_out():
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
-	Session.move(spot, facing, held, Messages.THINKS if is_thinking and work == "" else work)
+	Session.move(to_sent(spot), facing, held, Messages.THINKS if is_thinking and work == "" else work, moves)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
 	_people[Session.me].hold_off(_off_hand_of(Session.me))
 	_people[Session.me].work(work, pace)
 	_put(Session.me, spot, facing, seconds)
-	_people[Session.me].visible = shows_me
+	_people[Session.me].visible = is_shown
 	_ring_since += seconds
 	_ring.scale = Vector3.ONE * lerpf(RING_FROM, 1.0, smoothstep(0.0, RING_SECONDS, _ring_since))
 	_ring.visible = shows_ring and _ringed != null and is_instance_valid(_ringed)
@@ -453,7 +551,7 @@ func step(seconds: float) -> void:
 
 # The marker at my feet, in build mode.
 func show_marker(on: bool) -> void:
-	_marker.visible = on and _people.has(Session.me) and shows_me
+	_marker.visible = on and _people.has(Session.me) and shows_me and not is_riding()
 	if _marker.visible:
 		_marker_paint.albedo_color = colour_of(Session.state.people[Session.me])
 
@@ -481,7 +579,7 @@ func _off_hand_of(player: String) -> Dictionary:
 	return {"item": off.item, "lit": person.get("light_on", false)}
 
 
-func _put(player: String, place: Vector2, their_facing: float, seconds: float) -> void:
+func _put(player: String, at: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
 	if _up_for_bed.has(player) and _people[player].lying() <= 0.0:
 		_up_for_bed.erase(player)
@@ -491,15 +589,15 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		_people[player].visible = sees.call(_bedding[player].at)
 		return
 	if not bed.is_empty():
-		place = _bedding[player].lies_at if _bedding.has(player) else Plot.middle_of(bed)
+		at = _bedding[player].lies_at if _bedding.has(player) else Plot.middle_of(bed)
 		# Heads go at the end with the pillow.
 		their_facing = PI / 2.0 + bed.turn * PI / 2.0
 	elif person.asleep or Rescue.is_out(person) or _lay.has(player):
 		their_facing = _lay_facing(player, their_facing, seconds)
-	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, place, their_facing, seconds):
+	if bed.is_empty() and not person.asleep and not Rescue.is_out(person) and _sit(player, at, their_facing, seconds):
 		pass
 	else:
-		_people[player].stand_at(place, their_facing, seconds)
+		_people[player].stand_at(at, their_facing, seconds)
 	var person_at: Vector3 = _people[player].position
 	_people[player].visible = sees.call(Vector2(person_at.x, person_at.z))
 	# Worked out on every PC from the plates' own times, so it stops when they go cold with nothing sent.
@@ -687,12 +785,12 @@ func _bedtime(player: String, seconds: float) -> bool:
 
 
 # Onto their seat, or back off it to place. Whether they're on it or on the way.
-func _sit(player: String, place: Vector2, their_facing: float, seconds: float) -> bool:
+func _sit(player: String, at: Vector2, their_facing: float, seconds: float) -> bool:
 	var seat := seat_of(player)
 	if seat.is_empty() and not _sliding.has(player):
 		return false
 	var person: Person = _people[player]
-	var there: Vector2 = place if seat.is_empty() else seat.at
+	var there: Vector2 = at if seat.is_empty() else seat.at
 	if not _sliding.has(player):
 		# Anyone who was there before I could see them is on it already.
 		_sliding[player] = {"at": Vector2(person.position.x, person.position.z) if person.visible else there, "facing": their_facing}

@@ -96,8 +96,12 @@ func test_card_fits_at_every_ui_size(t):
 		window.content_scale_factor = scale
 		var room := UiSize.LEAST_ROOM / scale
 		var card := make_card()
+		# The longest second line: a move's progress, or who a town pallet's from or who found a find, with long names.
+		var second := [Selection.PROGRESS % [999, 999, 999, 999], TownWords.pallet([planner, planner.left(-1) + "A", planner.left(-1) + "B", "x", "y"]),
+			TownWords.FOUND_BY % planner]
+		second.sort_custom(func(a: String, b: String) -> bool: return Brush.words_size(a).x > Brush.words_size(b).x)
 		for words: String in [Selection.CALL_OFF, "Mark to come down", "Take down"]:
-			card.show_for({"name": longest, "line": Selection.PROGRESS % [999, 999, 999, 999], "what": "", "icon": "move", "button": words, "greyed": ""})
+			card.show_for({"name": longest, "line": second[0], "what": "", "icon": "move", "button": words, "greyed": ""})
 			await frames()
 			await frames()
 			var rect := card.get_global_rect()

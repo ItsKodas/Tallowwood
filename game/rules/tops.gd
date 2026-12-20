@@ -16,8 +16,9 @@ const TOPS := {
 const LEDGES := {"timber_window": 0.755, "stone_window": 0.755, "serving_window": 1.05}
 # How deep each ledge's board is, across the wall.
 const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_window": 0.56}
-# Only these ride.
-const RIDERS := ["wireless", "bell"]
+# Only these ride: the radio, the bell, and the small things from town that aren't seats.
+const RIDERS := ["wireless", "bell", "neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "find_kero_lamp", "find_rail_lamp",
+	"find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
 
 const OVER_EDGE := "That would hang over the edge."
 const NO_LEDGE := "There's no ledge there."

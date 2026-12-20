@@ -353,12 +353,46 @@ func ask(action: String, args := {}, tag := "") -> bool:
 	return true
 
 
-# Where I stand, what's in my hand, and what I'm busy with. Only the latest is sent.
-func move(position: Vector2, facing: float, held: String, work: String) -> void:
-	if is_in():
-		_places[me] = {"position": position, "facing": facing, "held": held, "work": work}
-		if is_host():
-			world.stand(me, position)
+# Where I stand, what's in my hand, and what I'm busy with. Only the latest is sent. moves is how many times I've been sent
+# somewhere, as Folks last took it (see Homestead.send_to), so the host can tell a place from before that and drop it. The
+# host's own are dropped the same way.
+func move(position: Vector2, facing: float, held: String, work: String, moves := 0) -> void:
+	if not is_in():
+		return
+	if is_host():
+		if not _is_where_now(me, position, moves):
+			return
+		world.stand(me, position)
+	_places[me] = {"position": position, "facing": facing, "held": held, "work": work, "moves": moves}
+
+
+# For the host: whether a place someone's sent is from where they are now. One from before they were last sent somewhere is
+# old, and so is one that isn't in town while they're in town. Riding, there's nowhere to walk.
+func _is_where_now(player: String, position: Vector2, moves: int) -> bool:
+	if moves != state.people[player].get("moves", 0):
+		return false
+	match Homestead.where_of(state, player):
+		Town.STOP:
+			return true
+		Town.IN_TOWN:
+			return Town.is_town_spot(position)
+	return false
+
+
+# For the host: whether they get the road's news. At the stop, in the cab while it waits at the stand there, and in any cab on
+# the road, out, home or last, whose rider watches it drive off up the highway or pull in along it.
+func _hears_the_road(player: String) -> bool:
+	var where_now := Homestead.where_of(state, player)
+	if where_now == Town.STOP:
+		return true
+	if where_now != Town.RIDING:
+		return false
+	for key in Taxi.CABS:
+		var cab := Taxi.cab_of(state, key)
+		var doing: String = cab.get("doing", "")
+		if player in cab.get("riders", []) and (doing == "going" or doing == "waiting" and key == "out"):
+			return true
+	return false
 
 
 # Called by _process. Tests call it to make time pass faster. Anyone hearing a signal may leave, host or join. Then _link
@@ -393,7 +427,8 @@ func _step_host(seconds: float) -> void:
 		_tell_everyone("places", {"places": _places_here()})
 	if _is_time("traffic", seconds, TRAFFIC_SECONDS):
 		var traffic: Dictionary = world.traffic.packed()
-		_tell_everyone("traffic", fitted_traffic(traffic, world.rescue.packed().size() + world.staff.packed().size()))
+		var hearing: Array = _peer_of.keys().filter(func(player): return _peer_of[player] != Link.HOST and _hears_the_road(player)).map(func(player): return _peer_of[player])
+		_link.send(hearing, "traffic", fitted_traffic(traffic, world.rescue.packed().size() + world.staff.packed().size()))
 		traffic_moved.emit(traffic)
 	if state.day != day:
 		_waits.save = 0.0
@@ -430,8 +465,21 @@ func _tell_changes(welcomed := Link.HOST) -> void:
 	for from in range(0, changes.size(), MOST_CHANGES_AT_ONCE):
 		_tell_everyone("changes", {"changes": changes.slice(from, from + MOST_CHANGES_AT_ONCE)}, welcomed)
 	for change in changes:
+		if change.do == "person":
+			_heard_moved(change.name, change.person)
+	for change in changes:
 		if _link == link:
 			changed.emit(change)
+
+
+# Someone's been sent somewhere: the next places everyone's sent have them where they landed, straight away.
+func _heard_moved(player: String, person: Dictionary) -> void:
+	var moves: int = person.get("moves", 0)
+	if not _places.has(player) or _places[player].get("moves", 0) == moves:
+		return
+	_places[player].moves = moves
+	if person.get("landed") is Vector2:
+		_places[player].position = person.landed
 
 
 func _tell_everyone(kind: String, body: Dictionary, but := Link.HOST) -> void:
@@ -523,11 +571,18 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
+	# Nobody comes back in town or in a cab: they're at a start spot, in the order everyone's let in.
+	var was_at: Vector2 = _places[player].position
+	if Town.is_town_spot(was_at) or was_at.distance_to(Town.RIDING_SPOT) < 1.0:
+		_places[player].position = Plot.START_SPOTS[(_peer_of.size() - 1) % Plot.START_SPOTS.size()]
 	# Nobody comes back in the middle of the road.
 	if _places[player].position.y < Plot.ROAD_EDGE:
 		_places[player].position.y = Rescue.LANDS
 	_places[player].merge({"held": "", "work": "", "position": Walking.way_out(_places[player].position, Plot.blocked(state))}, true)
 	world.arrive(player, look)
+	# Where they come back counts from whatever they'd last been sent to, so the person change they come back with doesn't
+	# move them.
+	_places[player].moves = state.people[player].get("moves", 0)
 	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
 	return player
@@ -891,13 +946,16 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			var tag: String = body.tag.left(MOST_TAG) if body.get("tag") is String else ""
 			_link.send([peer], "answer", {"action": body.action, "why": world.request(player, body.action, body.args), "tag": tag})
 		"place":
-			if not body.position.is_finite() or not is_finite(body.facing):
+			if not body.position.is_finite() or not is_finite(body.facing) or not _is_where_now(player, body.position, body.moves):
 				return
+			var at: Vector2 = body.position
+			if Homestead.where_of(state, player) == Town.STOP:
+				at = at.clamp(Vector2(0.0, -Plot.WANDERS), Vector2(Plot.SIZE))
 			var place := {
-				"position": body.position.clamp(Vector2(0.0, -Plot.WANDERS), Vector2(Plot.SIZE)), "facing": wrapf(body.facing, -PI, PI),
+				"position": at, "facing": wrapf(body.facing, -PI, PI),
 				"held": body.held if body.held in _IN_HAND else "", "work": body.work if body.work in Messages.WORK else "",
 			}
-			_places[player] = place
+			_places[player] = place.merged({"moves": body.moves})
 			world.stand(player, place.position)
 			player_moved.emit(player, place)
 
@@ -921,7 +979,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)
 			me = body.player
-			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": ""}
+			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": "", "moves": state.people[me].get("moves", 0)}
 			joined.emit(body.position, body.facing)
 		"changes":
 			var link := _link

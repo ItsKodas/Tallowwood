@@ -396,6 +396,14 @@ After each evening, ask each person separately: "Who did tonight depend on?" The
 
 On the weakest PC in your group (we'll get its details before this step), with a slow connection (150 ms delay): ten players and 40 customers run smoothly, a friend can join mid-rush and see the right world, and a host crash loses no more than three minutes, with the world reopening on someone else's PC. It also has to survive lost data, a limited upload speed and two hours of people joining and leaving. We'll need your friends' upload speeds as well as their PCs. We also push to 100 customers to see where it breaks, but that isn't pass or fail. The engineer's original bar was 100. I lowered it because the game only shows about a dozen at once.
 
+**Added 20 December 2026, with the town:** the stress test also runs with five at the stop, five in town, and the host in town. The stop has to keep running smoothly for the five there while the host's PC draws the town.
+
+### Playtest checklist
+
+Questions to watch for when friends play, added as each step lands.
+
+- **The town (20 December 2026):** does one keen friend buy all the finds? The owner chose to trust friends with the shared money, so this is watched, not blocked by a rule.
+
 ---
 
 ## Part 5: What could go wrong

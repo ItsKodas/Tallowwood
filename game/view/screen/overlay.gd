@@ -28,6 +28,8 @@ const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
 const STORE_EDGE := Color("8a7a5a")
+# A price tag's edge, in town.
+const PRICE_EDGE := Color("b59b6a")
 # The ring of patience over someone queueing: red in its last quarter, drawn as this many dots of one chunky pixel, this
 # many chunky pixels out from its middle (so nine across).
 const RING_RED := 0.25
@@ -73,7 +75,10 @@ func forget(id: Variant) -> void:
 
 # "+4" beside a picture, going up from a spot on the map. Ones from the same spot stack. step puts it that many above where
 # it starts instead, for a few that start close together.
-func float_up(icon: String, text: String, at: Vector2, step := -1) -> void:
+# at is a spot at the stop unless is_stop is false. What rises at the stop isn't seen from town.
+func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := true) -> void:
+	if is_stop and not _main.is_at_stop():
+		return
 	var same := _floating.filter(func(one): return one.at.distance_to(at) < 1.0 and one.left > SECONDS * 0.6)
 	var up := step if step >= 0 else same.size()
 	_floating.append({"icon": icon, "text": text, "at": at, "left": SECONDS, "up": up * STACKED * Pixels.of(self)})
@@ -95,8 +100,11 @@ func _draw() -> void:
 	if not Session.is_in():
 		return
 	var brush := Brush.new(self)
+	# What's marked at the stop is only seen there. In town, only names, speech and the note are over the street.
+	var is_at_stop: bool = _main.is_at_stop()
 	# Under names, so they're never hidden.
-	_draw_open(brush)
+	if is_at_stop:
+		_draw_open(brush)
 	var places := _main.folks.name_places()
 	var names := shown_names()
 	for player in places:
@@ -112,7 +120,7 @@ func _draw() -> void:
 		if player in names:
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, Folks.colour_of(person).lightened(0.35))
 	# On a little dark tag edged in their colour, as it sits on a plan's checks.
-	for tag in on_it():
+	for tag in on_it() if is_at_stop else []:
 		var at := _main.screen.on_screen(Vector3(tag.ground.x, 0.6, tag.ground.y))
 		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
 		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, tag.colour.lightened(0.2))
@@ -120,11 +128,14 @@ func _draw() -> void:
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
-	_draw_benches(brush)
-	_draw_counters(brush)
-	var tags: Array[Rect2] = []
-	_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
-	_draw_rings(brush)
+	if not is_at_stop:
+		_draw_price_tags(brush)
+	if is_at_stop:
+		_draw_benches(brush)
+		_draw_counters(brush)
+		var tags: Array[Rect2] = []
+		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
+		_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -143,11 +154,28 @@ func _draw() -> void:
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
 
 
+# In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.
+func price_tags() -> Array:
+	return [] if _main.panel != null else _main.price_tags()
+
+
+# Each on a little dark tag, as a plan's are: the price in cream, or Sold in red.
+func _draw_price_tags(brush: Brush) -> void:
+	for tag in price_tags():
+		var at := _main.screen.on_screen(tag.at)
+		var ink: Color = PlainLook.RATINGS.poor if tag.is_sold else Brush.LIGHT
+		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
+		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, PRICE_EDGE)
+		brush.words(tag.words, at, Brush.WORDS - 1, ink)
+
+
 # Whose names show over them: everyone else's while anyone else is here, and mine too while N is held. N typed into the
 # host's console, or any box, is only a letter.
 func shown_names() -> Array:
 	var asks_names := Input.is_action_pressed("show_names") and not _main.around.console.visible and not get_viewport().gui_get_focus_owner() is LineEdit
-	var shows_all := Session.people_here().size() > 1 or asks_names
+	# Anyone else here: at the stop, or in town with me.
+	var others: int = Session.people_here().size() if _main.is_at_stop() else _main.folks.name_places().size()
+	var shows_all := others > 1 or asks_names
 	var out := []
 	for player in _main.folks.name_places():
 		if Session.state.people.has(player) and shows_all and (player != Session.me or asks_names):
@@ -310,7 +338,8 @@ static func clear_of(rect: Rect2, drawn: Array[Rect2], gap: float) -> Rect2:
 # Over everyone waiting in a queue, as {id, icon, share}: what they want and how much patience is left. Not in build mode or
 # behind a panel, and with no icon over whoever's order is pinned up at their counter (the ticket says the same), but their ring stays.
 func ring_marks() -> Array:
-	if _main.build_mode.is_on or _main.panel != null:
+	# The queues are at the stop. From town there are none.
+	if _main.build_mode.is_on or _main.panel != null or not _main.is_at_stop():
 		return []
 	return mark_tickets(out_of(_main.queue_rings()), Session.state)
 

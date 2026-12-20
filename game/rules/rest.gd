@@ -26,7 +26,9 @@ const WORTH := {
 }
 const SHADY := ["gum", "wattle"]
 # Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
-const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0]}
+# The town's seats are as TownThingsLook.SEAT_TOPS draws them: the bus bench as the park bench, the tractor seat round.
+const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0],
+	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.3, 0.04]}
 # How far in front of a seat someone stands before sitting down.
 const IN_FRONT := 0.72
 # Nobody turns round to face a fire further off than this.
@@ -48,6 +50,10 @@ static var _fires := []
 static var _grid := {}
 static var _widest := 1
 
+# Which builds are from town and count: see _town_builds.
+static var _builds_version := 0
+static var _town_index := {}
+
 
 static func is_night(hour: float) -> bool:
 	return hour >= 19.0 or hour < 6.0
@@ -57,20 +63,99 @@ static func is_outdoors(in_state: Dictionary, cell: Vector2i) -> bool:
 	return not in_state.floors.has(cell)
 
 
-# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild. near, from
-# comforts_near, saves going through every build. For a seat inside a building (its tiles, as Roofs.building gives them),
-# only what's in that building counts, and nothing wild.
-static func around(in_state: Dictionary, at: Vector2, hour: float, near: Variant = null, building := {}) -> Array:
+# What counts around a spot, best first: [{kind, id, worth}]. id is the build's, or -1 for something wild. After what's
+# made, at most one thing from town counts too (see town_counts). among, from comforts_near, saves going through every
+# build. For a seat inside a building (its tiles, as Roofs.building gives them), only what's in that building counts, town
+# things too, and nothing wild.
+static func around(in_state: Dictionary, at: Vector2, hour: float, among: Variant = null, building := {}) -> Array:
 	var side := 1 if is_night(hour) else 0
+	var made := {}
+	var found := _made(in_state, at, made, among, building)
+	var out := []
+	for kind in found:
+		var list: Array = found[kind]
+		list.sort_custom(func(a, b): return a[0] < b[0])
+		for i in mini(list.size(), COUNTS.size()):
+			var worth: float = WORTH[kind][side] * COUNTS[i]
+			if worth > 0.0:
+				out.append({"kind": kind, "id": list[i][1], "worth": worth})
+	# With no town things anywhere, as on most stops, there's nothing more to look for.
+	if not _town_builds(in_state).is_empty():
+		var town := _town_best(in_state, at, hour, made, building)
+		if not town.is_empty():
+			out.append(town)
+	out.sort_custom(func(a, b): return a.worth > b.worth)
+	return out
+
+
+# The one thing from town that counts near a seat, as {kind, id, worth}, or {}. It counts as what it looks like (its kind's
+# counts_as), and only while it's lit. Of those within reach, it's whichever is worth most at this hour, the nearer on a tie,
+# leaving out any kind something made within reach of the seat already is, indoors or out. So a friend's work always comes first, and money alone can't
+# make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out.
+static func town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary:
+	var made := {}
+	_made(in_state, seat, made)
+	return _town_best(in_state, seat, hour, made)
+
+
+static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dictionary, building := {}) -> Dictionary:
+	var side := 1 if is_night(hour) else 0
+	var best := {}
+	var nearest := INF
+	for id in _town_builds(in_state):
+		var build: Variant = in_state.builds.get(id)
+		if not build is Dictionary:
+			continue
+		var kind: Dictionary = Things.BUILDS.get(build.what, {})
+		var counts: String = kind.get("counts_as", "")
+		if kind.get("in", "") != TownStock.CATEGORY or counts == "" or made.has(counts) or build.left > 0:
+			continue
+		if not TownStock.is_lit(in_state, build.what, hour) or not building.is_empty() and not building.has(build.cell):
+			continue
+		var far := Plot.far_from(at, Plot.area(build))
+		var worth: float = WORTH[counts][side]
+		if far > WITHIN or worth <= 0.0:
+			continue
+		if best.is_empty() or worth > best.worth or worth == best.worth and (far < nearest or far == nearest and id < best.id):
+			best = {"kind": counts, "id": id, "worth": worth}
+			nearest = far
+	return best
+
+
+# A build's come, gone or changed (Homestead.apply): which builds are from town and count for something is looked at again.
+static func builds_changed() -> void:
+	_builds_version += 1
+
+
+# The ids of the town builds that count as something, in in_state's builds. Kept until a build changes, or the builds are
+# another lot (a save opened, a joiner's copy) or a different size, so a seat's score doesn't walk every build twice.
+static func _town_builds(in_state: Dictionary) -> Array:
+	var builds: Dictionary = in_state.builds
+	if _town_index.is_empty() or _town_index.version != _builds_version or not is_same(_town_index.builds, builds) or _town_index.size != builds.size():
+		var ids := []
+		for id in builds:
+			var kind: Dictionary = Things.BUILDS.get(builds[id].get("what", ""), {})
+			if kind.get("in", "") == TownStock.CATEGORY and kind.get("counts_as", "") != "":
+				ids.append(id)
+		_town_index = {"version": _builds_version, "builds": builds, "size": builds.size(), "ids": ids}
+	return _town_index.ids
+
+
+# What's made near a spot that counts: {kind: [[how far, id]]}. Only what's outdoors counts, or for a seat in a building
+# only what's in it. made gets every kind made within reach, indoors or out, as {kind: true}: a town thing never counts for
+# one of those. Builds from town are never in WORTH, so they're never here. among, from comforts_near, is the builds to
+# look at instead of every build.
+static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Variant = null, building := {}) -> Dictionary:
 	var found := {}
-	for id in in_state.builds if near == null else near:
+	for id in in_state.builds if among == null else among:
 		var build: Dictionary = in_state.builds.get(id, {})
 		if build.is_empty() or not WORTH.has(build.what) or build.left > 0:
 			continue
-		var area: Variant = _areas.get(id) if near != null else null
+		var area: Variant = _areas.get(id) if among != null else null
 		var far := Plot.far_from(at, Plot.area(build) if area == null else area)
 		if far > WITHIN:
 			continue
+		made[build.what] = true
 		var is_here: bool = is_outdoors(in_state, build.cell) if building.is_empty() else building.has(build.cell)
 		if is_here:
 			found.get_or_add(build.what, []).append([far, id])
@@ -81,10 +166,12 @@ static func around(in_state: Dictionary, at: Vector2, hour: float, near: Variant
 		if not Strings.is_hook(in_state, string.from) or not Strings.is_hook(in_state, string.to):
 			continue
 		var middle := Strings.middle(in_state, string)
-		var tile := Vector2i(middle.floor())
-		var is_here: bool = is_outdoors(in_state, tile) if building.is_empty() else building.has(tile)
-		if at.distance_to(middle) <= WITHIN and is_here:
-			found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
+		if at.distance_to(middle) <= WITHIN:
+			made["string_lights"] = true
+			var tile := Vector2i(middle.floor())
+			var is_here: bool = is_outdoors(in_state, tile) if building.is_empty() else building.has(tile)
+			if is_here:
+				found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
 	var cell := Vector2i(at.floor())
 	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
 		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
@@ -99,20 +186,24 @@ static func around(in_state: Dictionary, at: Vector2, hour: float, near: Variant
 				found.get_or_add("flowers", []).append([far, -1])
 			elif what in SHADY and far <= SHADE_WITHIN:
 				found.get_or_add("shade", []).append([far, -1])
-	var out := []
-	for kind in found:
-		var list: Array = found[kind]
-		list.sort_custom(func(a, b): return a[0] < b[0])
-		for i in mini(list.size(), COUNTS.size()):
-			var worth: float = WORTH[kind][side] * COUNTS[i]
-			if worth > 0.0:
-				out.append({"kind": kind, "id": list[i][1], "worth": worth})
-	out.sort_custom(func(a, b): return a.worth > b.worth)
-	return out
+	return found
 
 
-static func score(in_state: Dictionary, at: Vector2, hour: float, near: Variant = null, building := {}) -> float:
-	return around(in_state, at, hour, near, building).reduce(func(sum, one): return sum + one.worth, 0.0)
+# What's praised of what's around (from around()): the best that isn't from town, as nobody made those. {} if there's none.
+static func praised(in_state: Dictionary, found: Array) -> Dictionary:
+	for one in found:
+		if not is_from_town(in_state, one):
+			return one
+	return {}
+
+
+# Whether one of what's around (from around()) is a town build's.
+static func is_from_town(in_state: Dictionary, one: Dictionary) -> bool:
+	return one.id >= 0 and TownStock.is_town_build(in_state.builds.get(one.id, {}).get("what", ""))
+
+
+static func score(in_state: Dictionary, at: Vector2, hour: float, among: Variant = null, building := {}) -> float:
+	return around(in_state, at, hour, among, building).reduce(func(sum, one): return sum + one.worth, 0.0)
 
 
 # Every place to sit that visitors may use: [{id, place, at, facing, front}], with front the spot to walk to first. Only
@@ -167,7 +258,7 @@ static func kept_seats(in_state: Dictionary, indoors_too := false) -> Array:
 	return out
 
 
-# The builds that could count round a spot (around's near): those WORTH counts whose top left tile is in a square of the
+# The builds that could count round a spot (around's among): those WORTH counts whose top left tile is in a square of the
 # grid within reach.
 static func comforts_near(in_state: Dictionary, at: Vector2) -> Array:
 	_fresh(in_state)
@@ -211,8 +302,8 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
 	if worth >= GOOD:
-		var best: Dictionary = found[0]
-		var lines: Array = PRAISE.get(best.kind, [])
+		var best := praised(in_state, found)
+		var lines: Array = PRAISE.get(best.get("kind", ""), [])
 		if lines.is_empty():
 			return ""
 		var by := Homestead.by_of(in_state, best.id)
@@ -235,6 +326,41 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 			hints.append("Bit of water about would be nice. For the birds.")
 	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
 
+
+# What someone says about a find near where they sat, or "" with none: the nearest finished one within WITHIN. It's only a
+# remark: a find counts for nothing, and nobody's praised for it. {the} and {a} are what it is, {by} who found it.
+static func find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGenerator) -> String:
+	return about_find(in_state, nearest_find(in_state, at), luck)
+
+
+# The nearest finished find within WITHIN of a spot, or "".
+static func nearest_find(in_state: Dictionary, at: Vector2) -> String:
+	var nearest := INF
+	var item := ""
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		if not TownStock.is_find(build.what) or build.left > 0:
+			continue
+		var far := Plot.far_from(at, Plot.area(build))
+		if far <= WITHIN and far < nearest:
+			nearest = far
+			item = build.what
+	return item
+
+
+# One of FIND_LINES about a find, or "" for none.
+static func about_find(in_state: Dictionary, item: String, luck: RandomNumberGenerator) -> String:
+	if item == "":
+		return ""
+	var by: String = in_state.get("town", {}).get("found", {}).get(item, {}).get("by", "")
+	var line: String = FIND_LINES[luck.randi() % FIND_LINES.size()]
+	# Whoever found it isn't known here any more, so the question is who.
+	if "{by}" in line and not in_state.get("people", {}).has(by):
+		line = FIND_LINES[0]
+	return line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by)
+
+
+const FIND_LINES := ["Who found {the}?", "{by} found {the}? Good eye.", "Haven't seen {a} like that since I was a kid."]
 
 const PRAISE := {
 	"campfire": ["Haven't sat at a proper fire in years.", "Nothing beats a fire on a night like this.", "Smells like camping. Takes me back."],

@@ -4,7 +4,9 @@ extends RefCounted
 # What's been ordered from the phone book, and getting it here. The host's only, apart from what's static.
 #
 # state.orders is {id: {from, goods, paid, by, due, is_out}}, numbered along with the builds. It stays there until the moment its
-# pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road.
+# pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road. A town order,
+# from TownTrade.FROM, also has buyers: everyone who's bought something on it, first to last. Only buying in town makes one,
+# and it's never cancelled or counted towards Pages.MOST_ORDERS.
 
 const LOOKS_EVERY := 1.0
 # How many hours until it tries again if there was nowhere to stop, or nowhere to put it down. After that it's once a morning.
@@ -48,20 +50,27 @@ static func drop_bad_orders(state: Dictionary) -> void:
 			state.orders.erase(id)
 		else:
 			state.orders[id].is_out = false
+			if state.orders[id].from == TownTrade.FROM and not state.orders[id].get("buyers") is Array:
+				state.orders[id].buyers = [state.orders[id].by]
+
+
+# How many orders are on their way from the phone, which is what Pages.MOST_ORDERS counts. The town pallet isn't one.
+static func counted(in_state: Dictionary) -> int:
+	return in_state.orders.values().filter(func(one): return one.get("from") != TownTrade.FROM).size()
 
 
 # What people ask for. Each gives "" if it's done, or why not.
 
 func order(name: String, from: String, goods: Dictionary, way: String) -> String:
 	var land := _home()
-	if not Pages.BUSINESSES.has(from) or from in Pages.HIDDEN or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
+	if not Pages.is_listed(from) or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
 		return Homestead.NONSENSE
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
 		return Homestead.NONSENSE
 	if Pages.stacks(goods) > Pages.STACKS:
 		return TOO_MUCH % [Pages.stacks(goods), Pages.STACKS]
-	if land.state.orders.size() >= Pages.MOST_ORDERS:
+	if counted(land.state) >= Pages.MOST_ORDERS:
 		return TOO_MANY % Pages.MOST_ORDERS
 	var paid := Pages.price(from, goods) + Pages.fee(from, way)
 	if paid > land.state.money:
@@ -79,6 +88,8 @@ func cancel(name: String, id: int) -> String:
 	if not land.state.orders.has(id):
 		return Homestead.GONE
 	var order: Dictionary = land.state.orders[id]
+	if order.from == TownTrade.FROM:
+		return Homestead.NONSENSE
 	if order.is_out:
 		return ON_ITS_WAY
 	_pay(order.paid)
@@ -252,5 +263,11 @@ func unload(id: int, x: float) -> void:
 		Bag.put(slots, item, order.goods[item])
 	var pallet: int = land.state.next_id
 	land.change({"do": "order", "id": id, "order": null})
-	land.change({"do": "build", "id": pallet, "build": place.merged({"left": 0, "slots": slots})})
-	land.change({"do": "delivered", "from": order.from, "by": order.by, "id": pallet})
+	var build := place.merged({"left": 0, "slots": slots})
+	var news := {"do": "delivered", "from": order.from, "by": order.by, "id": pallet}
+	# A town pallet says who it's from.
+	if order.from == TownTrade.FROM:
+		build.from_town = order.buyers.duplicate()
+		news.buyers = order.buyers.duplicate()
+	land.change({"do": "build", "id": pallet, "build": build})
+	land.change(news)

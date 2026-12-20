@@ -17,6 +17,38 @@ func test_the_two_lines_about_selling(t):
 	t.ok("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it." in MorningCard.notes(base), "")
 
 
+# Wal's fares and town buys are their own line, never in Orders. Bert's new finds, and the first morning there's a town, are
+# notes.
+func test_the_town_on_the_card(t):
+	var base := {"day": 2, "sold": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drove_on": 0, "gathered": {}, "passed_out": [], "profit": 0}
+	var notes := MorningCard.notes(base.merged({"at_berts": ["find_bowser"], "town_news": true}, true))
+	t.eq(notes.slice(1, 3), ["Wal's Cabs runs to Tallowwood now. Ring him from your phone.", "Something new at Bert's: an old bowser."], "after the stop's own state")
+	t.ok(not MorningCard.notes(base).any(func(line): return "Bert's" in line or "Tallowwood" in line), "only when there's news")
+	var tree: SceneTree = Engine.get_main_loop()
+	var without := MorningCard.new(base.merged({"spent": 20}, true))
+	var with := MorningCard.new(base.merged({"spent": 20, "town": 55}, true))
+	for card in [without, with]:
+		tree.root.add_child(card)
+	await tree.process_frame
+	t.eq(_words_in(with).filter(func(words): return words in ["Town", "-$55", "Orders", "-$20"]), ["Orders", "-$20", "Town", "-$55"], "")
+	t.ok(not "Town" in _words_in(without), "no town line with nothing spent there")
+	without.queue_free()
+	with.queue_free()
+	await tree.process_frame
+
+
+# Every label's and line's words on a card, in order.
+func _words_in(node: Node) -> Array:
+	var out := []
+	if node is PixelLabel:
+		out.append(node.text)
+	elif node is ChunkyLine:
+		out.append_array(node.parts.filter(func(part): return part.has("words")).map(func(part): return part.words))
+	for child in node.get_children():
+		out.append_array(_words_in(child))
+	return out
+
+
 # A busy evening, with big numbers on each line, still fits on the smallest window it's played in, with a
 # little room round the edge. The game's 1280x720 is shrunk to fit the window, and the letters are drawn on whole pixels at
 # that size. A run with no screen has a tiny window, so it's shrunk by as much as the smallest window would shrink it.
@@ -33,17 +65,115 @@ func test_a_busy_evening_fits_the_smallest_window(t):
 	var big := 99999
 	var report := {
 		"day": 999, "sold": {}, "spent": big, "profit": -big, "stopped": big, "no_space": big, "no_way": 0,
-		"drove_on": big, "gathered": {}, "passed_out": [],
+		"drove_on": big, "gathered": {}, "passed_out": [], "town": big,
 	}
 	for item in ["wood", "lettuces", "garden_salad"]:
 		report.sold[item] = {"many": big, "paid": big}
 	# A day saved while cars could be turned away for a busy car park says nothing about it now.
 	t.ok(not MorningCard.notes(report.merged({"car_park_busy": big}, true)).any(func(line): return "car park" in line), "nothing about a busy car park")
-	var card := MorningCard.new(report)
+	# Money spent in town, and either the town's first news or Bert's new finds. Never both: the first morning there's a town,
+	# Bert's shelves are days from changing.
+	for town in [{"town_news": true}, {"at_berts": ["find_enamel_sign", "find_tractor_seat"]}]:
+		var card := MorningCard.new(report.merged(town, true))
+		tree.root.add_child(card)
+		await tree.process_frame
+		var size := card.get_combined_minimum_size()
+		t.ok(size.x <= room.x and size.y <= room.y, "the card is %s, with %s to fit in" % [size, room])
+		card.free()
+	tree.root.content_scale_factor = was
+	await tree.process_frame
+
+
+# Which notes can go when the card is full, least useful first: never who's left, wages, the town's news or Bert's.
+func test_which_notes_can_go(t):
+	var report := {"day": 2, "sold": {}, "stopped": 3, "no_space": 1, "no_way": 0, "drove_on": 0, "gathered": {"wood": 2}, "passed_out": [],
+		"wages": 40, "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."]}
+	var noted := MorningCard.noted(report)
+	t.eq(noted.map(func(note): return note[1]), MorningCard.notes(report), "the same notes")
+	var goes: Array = MorningCard.droppable(report).map(func(i): return noted[i][0])
+	t.eq(goes, ["gathered", "no_space", "stopped", "news"], "least useful first")
+	for kind in MorningCard.KEEPS:
+		t.ok(noted.any(func(note): return note[0] == kind) and not kind in goes, "%s stays" % kind)
+
+
+# Every row and every note at once, Town and an ambulance included, with long names and lots sold: it still fits. The notes
+# that can go go first, then what sold folds into one line, then the rows close up. The money, who's left, wages, the town's
+# news, Bert's line, how sore my back is and the button always stay.
+func test_everything_at_once_still_fits(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var smallest := Vector2(1090, 617)
+	var shrinks := minf(smallest.x / 1280.0, smallest.y / 720.0)
+	var was := tree.root.content_scale_factor
+	for i in 3:
+		tree.root.content_scale_factor *= shrinks / Brush.screen_scale()
+		await tree.process_frame
+	var room := smallest / shrinks - Vector2(40, 40)
+	var big := 99999
+	var long := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE"]
+	var report := {
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "wages": big,
+		"stopped": big, "no_space": big, "no_way": big, "drove_on": big, "rotted": big, "burnt": big, "thrown_out": big,
+		"news": ["%s renamed the place." % long[0]], "town_news": true, "at_berts": ["find_enamel_sign", "find_tractor_seat"],
+		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
+		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
+		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
+	}
+	for many_sold in [3, Things.GOODS.size()]:
+		report.sold = {}
+		for item in Things.GOODS.slice(0, many_sold):
+			report.sold[item] = {"many": big, "paid": big}
+		var card := MorningCard.new(report, Day.SORE_ALL_DAY)
+		tree.root.add_child(card)
+		await tree.process_frame
+		var size := card.get_combined_minimum_size()
+		t.ok(size.x <= room.x and size.y <= room.y, "with %d sold the card is %s, with %s to fit in" % [many_sold, size, room])
+		var words := _words_in(card)
+		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.staff_left[0],
+				"Wages came to $%d." % big, TownWords.town_news(), TownWords.at_berts(report.at_berts)]:
+			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
+		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
+		if many_sold > 3:
+			t.ok(words.any(func(line): return line.ends_with("more things")), "the rest of what sold is one line")
+		card.free()
+	tree.root.content_scale_factor = was
+	await tree.process_frame
+
+
+# The smallest window at the biggest UI size has the fewest units of all: everything at once still fits, with EDGE above and
+# below, the button included. A bigger window keeps the old most.
+func test_fits_the_smallest_window_at_the_biggest_ui_size(t):
+	t.eq(MorningCard.most_high(720.0), MorningCard.MOST_HIGH, "")
+	t.eq(MorningCard.most_high(UiSize.LEAST_ROOM.y), UiSize.LEAST_ROOM.y - MorningCard.EDGE * 2.0, "")
+	var tree: SceneTree = Engine.get_main_loop()
+	var window := tree.root
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, 8)
+	await tree.process_frame
+	var units := window.get_visible_rect().size
+	t.near(units.y, UiSize.LEAST_ROOM.y, "617 units high")
+	var big := 99999
+	var long := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE"]
+	var report := {
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "wages": big,
+		"stopped": big, "no_space": big, "no_way": big, "drove_on": big, "rotted": big, "burnt": big, "thrown_out": big,
+		"news": ["%s renamed the place." % long[0]], "town_news": true, "at_berts": ["find_enamel_sign", "find_tractor_seat"],
+		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
+		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
+		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
+	}
+	for item in Things.GOODS:
+		report.sold[item] = {"many": big, "paid": big}
+	var card := MorningCard.new(report, Day.SORE_ALL_DAY)
 	tree.root.add_child(card)
 	await tree.process_frame
 	var size := card.get_combined_minimum_size()
-	t.ok(size.x <= room.x and size.y <= room.y, "the card is %s, with %s to fit in" % [size, room])
-	card.queue_free()
-	tree.root.content_scale_factor = was
+	t.ok(size.y <= units.y - MorningCard.EDGE * 2.0, "the card is %s in %s" % [size, units])
+	t.ok(size.x <= units.x, "")
+	t.eq(card.find_children("", "ChunkyButton", true, false).size(), 1, "the button's there")
+	card.free()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
 	await tree.process_frame

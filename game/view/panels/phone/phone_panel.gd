@@ -10,12 +10,14 @@ const DELIVERY := "delivery"
 const CONTACTS := "contacts"
 const PARKING := "parking"
 const STORAGE := "storage"
+const TAXI := "taxi"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
+	TAXI: {"name": "Taxi", "icon": "taxi"},
 }
 # Storage and Parking turn it sideways, so their maps have room. Every other app has it upright.
 const SIDEWAYS := [PARKING, STORAGE]
@@ -125,6 +127,8 @@ func show_app(which: String) -> void:
 			_shown = ParkingApp.new()
 		STORAGE:
 			_shown = StorageApp.new()
+		TAXI:
+			_shown = TaxiApp.new()
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -168,6 +172,10 @@ func parking() -> ParkingApp:
 
 func storage() -> StorageApp:
 	return _shown as StorageApp
+
+
+func taxi() -> TaxiApp:
+	return _shown as TaxiApp
 
 
 func _home_screen() -> Control:
