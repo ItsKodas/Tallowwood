@@ -395,7 +395,7 @@ func serve(name: String, id: int) -> String:
 	if not state.builds.has(id) or not Dishes.is_serving_spot(state, state.builds[id]):
 		return Homestead.NONSENSE
 	var counter: Dictionary = state.builds[id]
-	if not Dishes.is_behind(state, counter, home.spot_of(name)):
+	if not Dishes.can_serve_from(state, counter, home.spot_of(name)):
 		return Dishes.NOT_BEHIND_BELL if counter.what == "bell" else Dishes.NOT_BEHIND
 	if counter.get("ticket") == null:
 		var by: String = counter.get("served_by", "")

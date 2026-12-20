@@ -269,8 +269,25 @@ static func _is_open_between(state: Dictionary, from: Vector2, to: Vector2) -> b
 	return true
 
 
+# Standing where whoever's serving stands: on that one tile. Staff serve from there.
 static func is_behind(state: Dictionary, counter: Dictionary, spot: Vector2) -> bool:
 	return spot.distance_to(behind(state, counter)) < 0.6
+
+
+# A player near enough to serve: on the server's side, past BEHIND_FROM back from its middle, and within SERVES_WITHIN of
+# where the server stands, so the tiles either side and the row behind do as well as the very tile.
+const SERVES_WITHIN := 1.5
+const BEHIND_FROM := 0.3
+
+
+static func can_serve_from(state: Dictionary, counter: Dictionary, spot: Vector2) -> bool:
+	if is_behind(state, counter, spot):
+		return true
+	var back := behind(state, counter)
+	if spot.distance_to(back) >= SERVES_WITHIN:
+		return false
+	var middle := Plot.middle_of(counter)
+	return (spot - middle).dot((middle - back).normalized()) < -BEHIND_FROM
 
 
 # A bell on a window ledge faces out of the building: away from the side with a floor, or else from the side with a roof.

@@ -722,7 +722,8 @@ func usable() -> int:
 	return best
 
 
-# The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one.
+# The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one. On the server's own tile it's
+# the bell whichever way I face; near enough to serve (Dishes.can_serve_from), only facing it, so F still uses what's beside.
 func bell_behind() -> int:
 	if _folks.is_away():
 		return 0
@@ -733,7 +734,9 @@ func bell_behind() -> int:
 		if build.what != "bell" or build.left > 0 or not Dishes.is_serving_spot(Session.state, build) or not _houses.can_point_at(build.cell):
 			continue
 		var far := _folks.spot.distance_to(Dishes.behind(Session.state, build))
-		if far < least and Dishes.is_behind(Session.state, build, _folks.spot):
+		var middle := Plot.middle_of(build)
+		var faces := _folks.spot.distance_to(middle) > 0.05 and Vector2.from_angle(_folks.facing).dot((middle - _folks.spot).normalized()) >= cos(FACES_THE_CAB)
+		if far < least and (Dishes.is_behind(Session.state, build, _folks.spot) or faces and Dishes.can_serve_from(Session.state, build, _folks.spot)):
 			best = id
 			least = far
 	return best

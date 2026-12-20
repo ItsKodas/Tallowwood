@@ -580,7 +580,7 @@ func _is_player_at_build(id: int, post: Dictionary) -> bool:
 	for name in home.state.people:
 		if not home.state.people[name].get("here", false) or not home.has_spot(name):
 			continue
-		if is_serving and Dishes.is_behind(home.state, post, home.spot_of(name)):
+		if is_serving and Dishes.can_serve_from(home.state, post, home.spot_of(name)):
 			return true
 		if not is_serving and home.state.get("prepping", {}).get(name, {}).get("id", 0) == id:
 			return true

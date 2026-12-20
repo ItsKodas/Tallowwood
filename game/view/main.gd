@@ -1998,7 +1998,7 @@ func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 	var is_idle: bool = build.get("waiting", 0) == 0 and ticket == null
 	if not is_idle:
 		shut = ""
-	if not Dishes.is_behind(state, build, folks.spot):
+	if not Dishes.can_serve_from(state, build, folks.spot):
 		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 	if ticket == null:
 		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
@@ -2023,7 +2023,7 @@ func _at_ticket() -> bool:
 	if serves == 0:
 		return false
 	var build: Dictionary = Session.state.builds[serves]
-	return build.get("ticket") != null and Dishes.is_behind(Session.state, build, folks.spot)
+	return build.get("ticket") != null and Dishes.can_serve_from(Session.state, build, folks.spot)
 
 
 # The waiting customer in front of me (customer_ahead), with no panel open, nothing in my hands' way and no till's ticket
