@@ -721,7 +721,7 @@ func wait_for_food(id: int, till: int) -> Dictionary:
 		if other != one and other.has("stand"):
 			taken[Vector2i(other.stand.floor())] = true
 	var first: Vector2 = order.get("queue_at", order.get("at", one.at)) if build.is_empty() else Dishes.queue_spots(state, build)[0]
-	var stand := _stand_spot(build, taken, first)
+	var stand := _stand_spot(build, taken, {"queue_at": first, "at": order.get("at", first)} if build.is_empty() else {})
 	var goal := Vector2i(stand.floor())
 	var way: Variant = Plot.way(Vector2i(one.at.floor()), {goal: true}, home.in_the_way())
 	for field in ["counter", "ticketed", "goal"]:
@@ -731,40 +731,74 @@ func wait_for_food(id: int, till: int) -> Dictionary:
 	return out
 
 
-# Where someone waiting for food stands: the middle of the nearest tile to the till's first queue spot that's free to stand
-# on, off the lanes and the queue, not where whoever serves stands, and not taken ({tile: true}), looking within 3 tiles,
-# then 5, then 7. With none, the spot's own tile. With the till gone (till is {}), round first, where its queue started.
-func _stand_spot(till: Dictionary, taken: Dictionary, first := Vector2.INF) -> Vector2:
+# Where someone waiting for food stands: the middle of the tile fewest steps from the till's first queue spot (then the
+# nearest), walking round what's in the way, so within 3 steps if there's one there, then 5, then 7, and no further. Never on the server's side of the till (behind
+# it, or in the kitchen), so they're never in the way of whoever serves, nor on a queue spot or where whoever serves stands
+# at any till in its zone, a car-park lane, or a tile taken ({tile: true}). With every such tile taken, the nearest is
+# shared; with none at all, the first spot's own tile. With the till gone (till is {}), the order stands in for it: round
+# where its queue started (queue_at), with the server's side away from where the till stood (at). Looked for only when
+# someone's order is taken, or they have to move.
+func _stand_spot(till: Dictionary, taken: Dictionary, order := {}) -> Vector2:
 	var state := _home().state
+	var first: Vector2 = order.get("queue_at", Vector2.ZERO)
+	var middle: Vector2 = order.get("at", first)
 	var kept_clear := {}
 	if not till.is_empty():
-		var spots := Dishes.queue_spots(state, till)
-		first = spots[0]
-		for spot: Vector2 in spots:
-			kept_clear[Vector2i(spot.floor())] = true
-		kept_clear[Vector2i(Dishes.behind(state, till).floor())] = true
+		first = Dishes.queue_spots(state, till)[0]
+		middle = Plot.middle_of(till)
+		var tills := [till]
+		var zone := Zones.zone_at(state, Zones.cell_of(state, till))
+		for id: int in [] if zone == 0 else Tills.in_zone(state, zone):
+			if Dishes.is_serving_spot(state, state.builds[id]):
+				tills.append(state.builds[id])
+		for one: Dictionary in tills:
+			for spot: Vector2 in Dishes.queue_spots(state, one):
+				kept_clear[Vector2i(spot.floor())] = true
+			kept_clear[Vector2i(Dishes.behind(state, one).floor())] = true
+	# Out from the till, towards its customers.
+	var out := first - middle
 	var blocked := _home().in_the_way()
 	var lanes: Dictionary = LaneMap.of(state).lanes
-	var here := Vector2i(first.floor())
-	var looked := -1.0
-	for far: float in [3.0, 5.0, 7.0]:
-		var best := Vector2.INF
-		var nearest := INF
-		for x in range(here.x - int(far) - 1, here.x + int(far) + 2):
-			for y in range(here.y - int(far) - 1, here.y + int(far) + 2):
-				var tile := Vector2i(x, y)
-				var middle := Vector2(tile) + Vector2.ONE * 0.5
-				var d := middle.distance_to(first)
-				# Nearer than last time round was looked at then.
-				if d > far or d <= looked or d >= nearest or kept_clear.has(tile) or taken.has(tile) or lanes.has(tile):
+	var start := Vector2i(first.floor())
+	var steps := {start: 0}
+	var edge := [start]
+	# [steps, distance, middle] of the best free tile, and of the best taken one.
+	var best := []
+	var shared := []
+	while not edge.is_empty():
+		var next := []
+		for tile: Vector2i in edge:
+			var spot := Vector2(tile) + Vector2.ONE * 0.5
+			var is_spot: bool = not kept_clear.has(tile) and not lanes.has(tile) and Walking.is_free(spot, blocked)
+			if is_spot:
+				var rank := [steps[tile], spot.distance_to(first), spot]
+				if not taken.has(tile):
+					if best.is_empty() or _is_before(rank, best):
+						best = rank
+				elif shared.is_empty() or _is_before(rank, shared):
+					shared = rank
+			if steps[tile] >= 7:
+				continue
+			for side in Plot.SIDES:
+				var to: Vector2i = tile + side
+				var at := Vector2(to) + Vector2.ONE * 0.5
+				if steps.has(to) or not Plot.can_walk_on(to) or (at - middle).dot(out) < 0.0 or not blocked.is_open(tile, to):
 					continue
-				if Plot.can_walk_on(tile) and Walking.is_free(middle, blocked):
-					best = middle
-					nearest = d
-		if best != Vector2.INF:
-			return best
-		looked = far
-	return Vector2(here) + Vector2.ONE * 0.5
+				steps[to] = steps[tile] + 1
+				next.append(to)
+		# Nothing further is fewer steps.
+		if not best.is_empty():
+			break
+		edge = next
+	if not best.is_empty():
+		return best[2]
+	if not shared.is_empty():
+		return shared[2]
+	return Vector2(start) + Vector2.ONE * 0.5
+
+
+static func _is_before(rank: Array, other: Array) -> bool:
+	return rank[0] < other[0] or rank[0] == other[0] and rank[1] < other[1] - 0.001
 
 
 # Nowhere to sit, so they eat it standing by the car.

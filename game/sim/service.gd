@@ -56,8 +56,8 @@ func poke() -> void:
 
 
 # Every order's state, plate and station worked out again, sending only those that changed. An order whose customer has
-# gone comes off.
-func work_out_now() -> void:
+# gone comes off. adding is {id: order} for one just taken, worked out with the rest and sent whatever it comes to.
+func work_out_now(adding := {}) -> void:
 	var home := _home()
 	var state := home.state
 	passes += 1
@@ -75,14 +75,14 @@ func work_out_now() -> void:
 			tickets[till] = ticket.dish
 		else:
 			_ticketed.erase(till)
-	orders = _orders()
+	orders = _orders() if adding.is_empty() else _orders().merged(adding, true)
 	if orders.is_empty() and tickets.is_empty():
 		return
 	var out := MealOrders.work_out(state, orders, tickets)
 	for id: int in out.orders:
 		var order: Dictionary = orders[id]
 		var now: Dictionary = out.orders[id]
-		if now.state != order.state or now.plate != order.plate or now.station != order.station:
+		if adding.has(id) or now.state != order.state or now.plate != order.plate or now.station != order.station:
 			home.change({"do": "meal_order", "id": id, "order": order.merged(now, true)})
 
 
@@ -92,7 +92,7 @@ func at_till(name: String, till: int) -> String:
 
 
 # The front's order goes on the list, and they go off to wait for it. Nothing's paid yet, and no plate's needed. It's worked
-# out at once, so it never shows with no state.
+# out before it's sent, so it never shows with no state.
 func take_order(name: String, till: int) -> String:
 	var home := _home()
 	var state := home.state
@@ -104,8 +104,7 @@ func take_order(name: String, till: int) -> String:
 	var first: Vector2 = Dishes.queue_spots(state, build)[0]
 	var order := MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n, first)
 	home.set_build(till, {"ticket": null, "served_by": name})
-	home.change({"do": "meal_order", "id": ticket.id, "order": order.merged(home.traffic.wait_for_food(ticket.id, till), true)})
-	work_out_now()
+	work_out_now({ticket.id: order.merged(home.traffic.wait_for_food(ticket.id, till), true)})
 	return ""
 
 

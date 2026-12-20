@@ -53,6 +53,66 @@ func test_a_crowd_spreads_out_standing(t):
 		taken[tile] = true
 
 
+# Review I1: a busy lunch's crowd never stands behind the counter, where whoever serves goes, or in the kitchen, nor where
+# whoever serves stands, and can walk to every spot from the front of the queue.
+func test_a_crowd_stays_on_the_customers_side(t):
+	cafe()
+	var till: Dictionary = land.state.builds[counter]
+	var middle := Plot.middle_of(till)
+	var back := Dishes.behind(land.state, till) - middle
+	var first: Vector2 = Dishes.queue_spots(land.state, till)[0]
+	var taken := {}
+	for i in 30:
+		var spot := land.traffic._stand_spot(till, taken)
+		var tile := Vector2i(spot.floor())
+		t.ok((spot - middle).dot(back) <= 0.0, "%d: %s is on the customers' side" % [i, tile])
+		t.ok(tile != Vector2i(Dishes.behind(land.state, till).floor()), "%d" % i)
+		t.ok(Plot.way(Vector2i(first.floor()), {tile: true}, land.in_the_way()) != null, "%d: %s can be walked to" % [i, tile])
+		t.ok(not taken.has(tile), "%d: %s" % [i, tile])
+		taken[tile] = true
+
+
+# Review I1: a tile just across a wall is nearer as the crow flies, but a long way round, so it's never picked.
+func test_nobody_stands_across_a_wall(t):
+	cafe()
+	for y in range(-2, 16):
+		piece(Edges.between(Vector2i(24, y), Vector2i(25, y)), "timber_wall")
+	var till: Dictionary = land.state.builds[counter]
+	var first: Vector2 = Dishes.queue_spots(land.state, till)[0]
+	assert(Plot.way(Vector2i(first.floor()), {Vector2i(25, 7): true}, land.in_the_way()) == null or \
+		Plot.way(Vector2i(first.floor()), {Vector2i(25, 7): true}, land.in_the_way()).size() > 7, "the wall's a long way round")
+	var taken := {}
+	for i in 20:
+		var tile := Vector2i(land.traffic._stand_spot(till, taken).floor())
+		t.ok(tile.x <= 24, "%d: %s" % [i, tile])
+		taken[tile] = true
+
+
+# Review M4: an order that hasn't changed isn't sent again.
+func test_only_changed_orders_are_sent(t):
+	cafe()
+	salads()
+	var one := ordered()
+	land.take_changes()
+	drive(5.0)
+	t.ok(land.service.passes > 0, "")
+	t.eq(land.take_changes().filter(func(change): return change.do == "meal_order").size(), 0, "")
+	t.ok(order_of(one).state == MealOrders.READY, "")
+
+
+# Review M3: taking an order sends it once, worked out.
+func test_an_order_is_sent_once_worked_out(t):
+	cafe()
+	salads()
+	var one := at_front()
+	behind()
+	land.take_changes()
+	land.request(SAM, "serve", {"id": counter})
+	var sent := land.take_changes().filter(func(change): return change.do == "meal_order")
+	t.eq(sent.size(), 1, "")
+	t.eq([sent[0].id, sent[0].order.state], [one.id, MealOrders.READY], "")
+
+
 # Pre-flight P5: each order keeps where its till's queue started, so with the till gone they still stand round there.
 func test_with_the_till_gone_they_stand_where_its_queue_was(t):
 	cafe()
@@ -65,7 +125,7 @@ func test_with_the_till_gone_they_stand_where_its_queue_was(t):
 	t.eq(land.traffic.wait_for_food(one.id, counter), {"where": "Standing by the counter", "seated": false}, "")
 	t.ok(drive_until(func(): return one.doing == "awaiting", 60.0), "")
 	t.ok(one.stand.distance_to(first) <= 3.5, "%s" % one.stand)
-	t.ok(land.traffic._stand_spot({}, {}, first).distance_to(first) <= 3.5, "")
+	t.ok(land.traffic._stand_spot({}, {}, order_of(one)).distance_to(first) <= 3.5, "")
 
 
 func test_the_mode_is_kept_from_the_sign(t):
