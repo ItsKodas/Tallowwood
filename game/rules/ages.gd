@@ -5,7 +5,7 @@ extends RefCounted
 # carry {day, off, at}: the day it was made or picked, the game hour it goes off, and where it's been kept. Dishes carry only the
 # day. Food with none of these counts as fresh today.
 
-const LIVES := {
+const _LIVES := {
 	"lettuces": {"shelf": 72.0, "fridge": 144.0},
 	"radishes": {"shelf": 72.0, "fridge": 144.0},
 	"strawberries": {"shelf": 72.0, "fridge": 144.0},
@@ -16,7 +16,12 @@ const LIVES := {
 	"pineapples": {"shelf": 240.0, "fridge": 240.0},
 	"potatoes": {"shelf": 240.0, "fridge": 240.0},
 	"wings": {"shelf": 24.0, "fridge": 72.0},
+	"butter": {"shelf": 48.0, "fridge": 240.0},
+	"butter_dough": {"shelf": 24.0, "fridge": 72.0},
+	"plain_dough": {"shelf": 24.0, "fridge": 72.0},
 }
+# With every baked pastry's (see Pastries.LIFE).
+static var LIVES: Dictionary = _LIVES.merged(Pastries.lives())
 # Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
 const NIGHTS := ["cut_chips"]
 const ROTTEN := "rotten_food"

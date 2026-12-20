@@ -1362,9 +1362,14 @@ static func _only_in_a_pile(state: Dictionary, zone: int) -> String:
 	var heaps := Zones.storage_in(state, zone).filter(func(id): return Things.is_stockpile(state.builds[id].what))
 	if heaps.is_empty():
 		return ""
+	# Only what's in a pile is looked at, as there are hundreds of goods with the pastries.
+	var piled := {}
+	for id in heaps:
+		for slot in state.builds[id].get("slots", []):
+			if slot != null and slot.count > 0:
+				piled[slot.item] = true
 	for item in Things.GOODS:
-		if (is_all or listed.has(item)) and Tills.stock_in(state, zone, item) == 0 \
-				and heaps.any(func(id): return Bag.count(state.builds[id].get("slots", []), item) > 0):
+		if piled.has(item) and (is_all or listed.has(item)) and Tills.stock_in(state, zone, item) == 0:
 			return item
 	return ""
 

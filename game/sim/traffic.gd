@@ -56,9 +56,11 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
-# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom.
+# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
+# is one we have for sale, any of them.
 const WANTS_PANTRY := 0.33
-const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1}
+const PASTRY := "pastry"
+const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1, PASTRY: 5}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
 const PICKS_FROM := 26.0
@@ -1157,13 +1159,24 @@ func _pick_wants() -> Array:
 func _pantry_want() -> String:
 	if _luck.randf() >= WANTS_PANTRY:
 		return ""
-	var total: int = PANTRY_ODDS.values().reduce(func(sum, odds): return sum + odds, 0)
+	# A pastry only counts while one is on sale, so bread, flour and wheat keep their odds without any.
+	var pastry := _pastry_want()
+	var odds: Dictionary = PANTRY_ODDS.duplicate()
+	if pastry == "":
+		odds.erase(PASTRY)
+	var total: int = odds.values().reduce(func(sum, one): return sum + one, 0)
 	var roll := _luck.randi() % total
-	for item in PANTRY_ODDS:
-		roll -= PANTRY_ODDS[item]
+	for item in odds:
+		roll -= odds[item]
 		if roll < 0:
-			return item
+			return item if item != PASTRY else pastry
 	return ""
+
+
+# Any pastry for sale now, or "" when there's none.
+func _pastry_want() -> String:
+	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -2951,7 +2964,7 @@ func basket_for(id: int) -> Dictionary:
 	var sold := Tills.sells(state, one.counter)
 	var gone: Dictionary = carried_goods(id).get(one.zone, {})
 	for other in one.get("others", []):
-		if other != one.item and other in sold and other in Things.GOODS \
+		if other != one.item and other in sold and Things.IS_GOOD.has(other) \
 				and Tills.stock_in(state, one.zone, other) - state.keeps.get(other, 0) - gone.get(other, 0) > 0:
 			out[other] = 1
 			break
@@ -3465,8 +3478,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		Crowd.arrived(shopper)
 
 
-# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.
-const DISHES_FROM := 100
+# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing. Past every
+# good, pastries too.
+const DISHES_FROM := 1000
 
 
 # A plate off the barbecue, just under the dishes.

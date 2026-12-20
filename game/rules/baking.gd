@@ -12,9 +12,13 @@ extends RefCounted
 # Keyed by what goes in, so more can be baked later (a raw tray of pastries in, pastries out). needs is how many go in a
 # tray, gives how many come out, bakes how long it takes on the cook clock, and burns how long after it's done a tray left
 # in burns. A game hour to bake, and three more before it burns, so whoever put it in has time to come back for it.
-const BAKES := {
+# Every raw tray of pastries goes on after the flour (see Pastries.bakes): a whole tray in, baked pastries out.
+const _BAKES := {
 	"flour": {"needs": 2, "makes": "loaves", "gives": 4, "bakes": 60.0, "burns": 180.0},
 }
+static var BAKES: Dictionary = _BAKES.merged(Pastries.bakes())
+# What comes out of an oven, for is_home.
+static var _MAKES: Dictionary = _made_by(BAKES)
 # It smells done this long before it burns.
 const SMELLS_BEFORE := 20.0
 
@@ -41,7 +45,14 @@ static func is_baking_food(item: String) -> bool:
 
 # Whether this is made in our own oven, so it carries the home mark out of it (Ages.HOME).
 static func is_home(item: String) -> bool:
-	return BAKES.values().any(func(bake): return bake.makes == item)
+	return _MAKES.has(item)
+
+
+static func _made_by(bakes: Dictionary) -> Dictionary:
+	var out := {}
+	for bake in bakes.values():
+		out[bake.makes] = true
+	return out
 
 
 static func _bake(tray: Dictionary) -> Dictionary:
@@ -76,8 +87,9 @@ static func comes_out(tray: Dictionary, now: float) -> String:
 # {item: count} of what can be baked, over someone's hand, hotbar and bag.
 static func carries(person: Dictionary) -> Dictionary:
 	var out := {}
-	for food in BAKES:
-		out[food] = Carry.count(person, food)
+	for slot in Carry.everything(person):
+		if slot != null and BAKES.has(slot.item):
+			out[slot.item] = out.get(slot.item, 0) + int(slot.count)
 	return out
 
 
@@ -85,8 +97,8 @@ static func carries(person: Dictionary) -> Dictionary:
 static func food_to_put(held: String, carries: Dictionary) -> String:
 	if BAKES.has(held) and carries.get(held, 0) >= BAKES[held].needs:
 		return held
-	for food in BAKES:
-		if carries.get(food, 0) >= BAKES[food].needs:
+	for food in carries:
+		if carries[food] >= BAKES[food].needs:
 			return food
 	return ""
 
@@ -121,7 +133,7 @@ static func words(oven: Dictionary, next_step: String, held: String, carries: Di
 					return "Burnt. Click to take out %s for the bin" % some
 			return "Click to take out %s" % some
 	var first: String = BAKES.keys()[0]
-	return "Put in %s to bake %s" % [Things.some(first, BAKES[first].needs), Things.some(BAKES[first].makes, BAKES[first].gives)]
+	return "Put in %s to bake %s, or a tray of pastries" % [Things.some(first, BAKES[first].needs), Things.some(BAKES[first].makes, BAKES[first].gives)]
 
 
 # A tray that stayed in overnight. Nothing steps through the night, so whatever's in comes out of it just done, with its

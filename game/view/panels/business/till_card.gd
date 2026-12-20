@@ -34,7 +34,7 @@ const CLOSED := "Closed"
 const TAKE_AND_SERVE := "Take and serve"
 const TAKE_ORDERS := "Take orders only"
 const PAYS_LATER := "Pay when the food arrives."
-const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERYTHING: "Everything here"}
+const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERY_PASTRY: "Pastries", Tills.EVERYTHING: "Everything here"}
 const EDGE := Color("7d7280")
 
 var till: int
@@ -157,6 +157,8 @@ static func listed_of(list: Dictionary) -> Array:
 	var out := []
 	if list.every_dish:
 		out.append(Tills.EVERY_DISH)
+	if list.get(Tills.EVERY_PASTRY, false):
+		out.append(Tills.EVERY_PASTRY)
 	if list.everything:
 		out.append(Tills.EVERYTHING)
 	return out + list.items
@@ -212,7 +214,8 @@ func _adding(what: String, listed: Array) -> Control:
 	flow.add_theme_constant_override("v_separation", 2)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for thing in CHIP_WORDS.keys() + Things.GOODS + Dishes.ALL:
-		if _grid.has(thing) or not Tills.can_list(what, thing):
+		# Hundreds of pastries: Everything here sells them, so they have no chip each.
+		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
 			continue
 		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": true})
 		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}], on_press)
@@ -230,7 +233,7 @@ func _adding(what: String, listed: Array) -> Control:
 func _tile(thing: String) -> ChunkyPanel:
 	var is_words := CHIP_WORDS.has(thing)
 	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS) if is_words else ChunkyLine.new([{"icon": thing}])]
-	if thing in Things.GOODS:
+	if Things.IS_GOOD.has(thing):
 		var box := KeepBox.new()
 		box.tighten(TILE_PAD, TILE_GAP)
 		box.say(KEEP_FOR % words_for(thing), LEFT_FOR_US)

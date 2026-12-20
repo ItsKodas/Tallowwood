@@ -663,6 +663,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					kept[cell] = true
 				else:
 					kept.erase(cell)
+		# A pairing someone's made, in the land's log for everyone (see Pastries.PAIRINGS). Older saves have none.
+		"found_pastry":
+			var found: Array = to.get_or_add("pastries_found", [])
+			if not change.item in found:
+				found.append(change.item)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -1059,6 +1064,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"mill":
 			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"dough":
+			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
+		"shape":
+			return ovens.shape(name, args.id, args.shape, args.fillings, args.dough) if _are(args, {"id": TYPE_INT, "shape": TYPE_STRING, "fillings": TYPE_ARRAY, "dough": TYPE_STRING}) else NONSENSE
 		"fry":
 			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":
@@ -2201,7 +2210,7 @@ func _why_not_storage(name: String, id: int) -> String:
 
 # Whether this kind of storage is for this.
 static func takes(what: String, item: String) -> bool:
-	return item in Things.BUILDS[what].get("only", Things.STORABLE)
+	return Storing.holds(what).has(item)
 
 
 func _store(name: String, id: int, slot: int, many: int, list := "bar") -> String:
@@ -2555,7 +2564,7 @@ func _open_up(name: String, is_closed: bool) -> String:
 
 # How many of a good drivers leave for us, the same in every zone. From anywhere.
 func _keep(item: String, many: int) -> String:
-	if not item in Things.GOODS or many < 0 or many > MOST_KEPT:
+	if not Things.IS_GOOD.has(item) or many < 0 or many > MOST_KEPT:
 		return NONSENSE
 	change({"do": "keep", "item": item, "many": many})
 	return ""
@@ -2667,7 +2676,7 @@ static func on_offer(in_state: Dictionary, carried := {}) -> Dictionary:
 		var items := {}
 		for id in tills.filter(func(till): return Tills.is_open(in_state, till)):
 			for item in Tills.sells(in_state, id):
-				if item in Things.GOODS:
+				if Things.IS_GOOD.has(item):
 					items[item] = true
 		if items.is_empty():
 			continue

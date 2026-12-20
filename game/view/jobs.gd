@@ -405,7 +405,12 @@ static func short_words(why: String) -> String:
 		return _SHORT[why]
 	if why.begins_with("Needs ") and why.ends_with("."):
 		return "short " + why.trim_prefix("Needs ").trim_suffix(".").replace(" more ", " ")
+	if not why.ends_with(" in storage too far away: carry some"):
+		return "can't do it"
+	# Pastries are never a build's cost, so they're skipped.
 	for item in Things.ITEMS:
+		if Pastries.is_pastry(item):
+			continue
 		if why == FAR_STORAGE % Things.ITEMS[item].name:
 			return "%s too far away" % Things.ITEMS[item].name.to_lower()
 	return "can't do it"

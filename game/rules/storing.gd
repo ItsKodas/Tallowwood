@@ -4,14 +4,18 @@ extends RefCounted
 # What a piece of storage can be set up to take. A setup is {tags, items, by} in the build's takes: anything with one of the
 # tags, or on the list of items. No takes at all means Anything the kind can hold. See Homestead.takes for what it can hold.
 
-const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste"]
+const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste", Pastries.TAG]
 # Most ids in one request, so it stays small enough to send.
 const MOST_AT_ONCE := 120
 
 # {kind: {item: true}}: what each kind can hold, made the first time it's asked (see holds).
 static var _holds := {}
+# What a fridge holds: its own list, then every baked pastry (see items_for).
+static var _fridge: Array = []
 # {kind: [item]}: what a setup can name one by one, made the first time it's asked (see nameable).
 static var _nameable := {}
+# {kind: [tag]}: the tags a kind has something for (see tags_for).
+static var _tags := {}
 
 
 static func tags_of(item: String) -> Array:
@@ -20,15 +24,21 @@ static func tags_of(item: String) -> Array:
 
 # What the kind can hold, in order.
 static func items_for(what: String) -> Array:
+	if what == "fridge":
+		# Baked pastries keep five days in a fridge (Pastries.LIFE). Built here as BUILDS is a constant.
+		if _fridge.is_empty():
+			_fridge = Things.BUILDS.fridge.only + Pastries.baked_ids()
+		return _fridge
 	return Things.BUILDS[what].get("only", Things.STORABLE)
 
 
-# What a setup can name one by one: what the kind can hold, less anything from town, which goes only by the Town tag. So
-# there's no chip for each find, and the largest paste stays small enough to send.
+# What a setup can name one by one: what the kind can hold, less anything from town, which goes only by the Town tag, and
+# every pastry, which goes only by the Pastry tag. So there's no chip for each find or pastry, and the largest paste stays
+# small enough to send.
 static func nameable(what: String) -> Array:
 	var out: Variant = _nameable.get(what)
 	if out == null:
-		out = items_for(what).filter(func(item): return not TownStock.is_town(item))
+		out = items_for(what).filter(func(item): return not TownStock.is_town(item) and not Pastries.is_pastry(item))
 		out.make_read_only()
 		_nameable[what] = out
 	return out
@@ -36,8 +46,13 @@ static func nameable(what: String) -> Array:
 
 # The tags that have something in them this kind can hold, in the order they're listed.
 static func tags_for(what: String) -> Array:
-	var held := items_for(what)
-	return TAGS.filter(func(tag): return held.any(func(item): return tag in tags_of(item)))
+	var out: Variant = _tags.get(what)
+	if out == null:
+		var held := holds(what)
+		out = TAGS.filter(func(tag): return held.keys().any(func(item): return tag in tags_of(item)))
+		out.make_read_only()
+		_tags[what] = out
+	return out
 
 
 # Storage that's built. Goods on the ground and stockpiles have no setup.

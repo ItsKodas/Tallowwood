@@ -44,7 +44,7 @@ const BUSINESSES := {
 		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4, "potatoes": 6},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
 	"butcher": {"name": "Hollis Butchery & Deli", "short": "Hollis's", "about": "Good meat, cut to order. Ask about the snags.", "phone": "5550 0157", "righto": "Righto. Wrapped and on the truck.", "icon": "wings",
-		"sells": {"wings": 26},
+		"sells": {"wings": 26, "butter": 3},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
 	"catering": {"name": "Hillcrest Catering", "short": "Hillcrest", "about": "Kitchen gear for cafés and servos. If it fries, we sell it.", "phone": "5550 0195", "righto": "Good choice. It'll come on a pallet.", "icon": "fryer",
 		"sells": {"fryer": 60, "hotbox": 80},

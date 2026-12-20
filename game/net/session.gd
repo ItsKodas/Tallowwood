@@ -44,6 +44,8 @@ const MOST_TAG := 48
 const OPENS := [1, 2, 3, 4]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
+# The same, for looking up: {item: true}.
+static var _CAN_HOLD: Dictionary = Things._set_of(_IN_HAND)
 # The last few mornings of each land are kept here too, in case an evening goes wrong.
 const EARLIER := "earlier/"
 const UNOPENED := "_unopened_"
@@ -977,7 +979,7 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 				at = at.clamp(Vector2(0.0, -Plot.WANDERS), Vector2(Plot.SIZE))
 			var place := {
 				"position": at, "facing": wrapf(body.facing, -PI, PI),
-				"held": body.held if body.held in _IN_HAND else "", "work": body.work if body.work in Messages.WORK else "",
+				"held": body.held if _CAN_HOLD.has(body.held) else "", "work": body.work if body.work in Messages.WORK else "",
 			}
 			_places[player] = place.merged({"moves": body.moves})
 			world.stand(player, place.position)

@@ -1137,6 +1137,18 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				if panel is MillStrip and change.id == panel.id and change.by == Session.me:
 					panel.milled()
+			"shaped":
+				folks.reach_for(change.by)
+				if change.by == Session.me:
+					_overlay.float_up(change.item, "+%d" % change.many, change.at)
+					if panel is PastryStrip and change.id == panel.id:
+						panel.made(change.item, change.many)
+			"found_pastry":
+				var pairing := Pastries.parts_of(change.item)
+				around.news.say("%s found a %s: %s" % [change.by, "loved pairing" if Pastries.pairing(pairing.shape, pairing.fillings) == Pastries.LOVED else "classic pairing",
+					Things.ITEMS[change.item].one], 5.0)
+				if panel is PastryStrip:
+					panel.refresh()
 			"placed", "hung":
 				folks.reach_for(change.by)
 				if change.do == "hung":
@@ -1357,7 +1369,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		# Shift as the button went down fills the basket.
 		_use_fryer(id, Clicks.at_press() >= 100, false)
 	elif build.what == "prep_table":
-		_open(PrepStrip.new(id, _sounds.play))
+		_open_prep(id)
 	elif build.what == "oven":
 		_use_oven(id)
 	elif build.what == "hand_mill":
@@ -1701,6 +1713,19 @@ func end_talk() -> void:
 		talk = null
 
 
+# A prep table's strip, which can swap to its pastry strip and back.
+func _open_prep(id: int) -> void:
+	var strip := PrepStrip.new(id, _sounds.play)
+	strip.pastry.connect(_open_pastry.bind(id))
+	_open(strip)
+
+
+func _open_pastry(id: int) -> void:
+	var strip := PastryStrip.new(id, _sounds.play)
+	strip.back.connect(_open_prep.bind(id))
+	_open(strip)
+
+
 func _open(with: ChunkyPanel) -> void:
 	take_over()
 	close_panel()
@@ -1794,7 +1819,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is PastryStrip:
 		_place_strip()
 		return
 	# A sideways phone goes under the clock in the corner, so it never covers it.
@@ -1848,7 +1873,7 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else PrepStrip.WIDE)
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else PastryStrip.WIDE if panel is PastryStrip else PrepStrip.WIDE)
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
 	hud.make_way(0.0)
