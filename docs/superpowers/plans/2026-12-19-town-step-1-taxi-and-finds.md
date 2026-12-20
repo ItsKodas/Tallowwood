@@ -1335,7 +1335,8 @@ ten fixes are written in below.)
       - At the stop it comes from about x 9.5 along the near lane, with Task 7's lane guard, to `STAND`. In town it comes
         from `RANK.x - 16` along the street at `RANK.y`, facing +x, to `RANK`.
       - If the stand or the rank is taken by a waiting cab when it arrives, it stops one length behind:
-        `STAND + (3.5, 0)` at the stop, `RANK - (3.5, 0)` in town. After dropping off, it drives on.
+        `STAND + (3.5, 0)` at the stop, `RANK - (5.0, 0)` in town (5.0 so the cab behind can swing out clear of a parked
+        cab). After dropping off, it drives on.
       - The `at` it's heading for is the one the view last saw, kept in the view.
     - **Parked at the rank (empty):** while anyone not riding is in town, and no cab is waiting at, arriving at or leaving
       the rank. A cab that's still pulling away has to be out of sight first.
