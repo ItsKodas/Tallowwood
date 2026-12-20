@@ -4,9 +4,9 @@ extends RefCounted
 # What's drawn on the prep board, as text like IconPictures, in its colors. A dot is see-through. Icons adds the dark edge.
 
 # What each kind of produce looks like once it's chopped. Bread and wraps aren't.
-const PIECES := {"lettuces": "pieces_lettuce", "tomatoes": "pieces_tomato", "radishes": "pieces_radish", "pumpkins": "pieces_pumpkin", "strawberries": "pieces_strawberry", "pineapples": "pieces_pineapple"}
+const PIECES := {"lettuces": "pieces_lettuce", "tomatoes": "pieces_tomato", "radishes": "pieces_radish", "pumpkins": "pieces_pumpkin", "strawberries": "pieces_strawberry", "pineapples": "pieces_pineapple", "potatoes": "pieces_potato"}
 # One piece of each, for the pile on the board, counted out. Bread's is a slice.
-const PIECE := {"lettuces": "piece_lettuce", "tomatoes": "piece_tomato", "radishes": "piece_radish", "pumpkins": "piece_pumpkin", "strawberries": "piece_strawberry", "pineapples": "piece_pineapple", "loaves": "slice_bread"}
+const PIECE := {"lettuces": "piece_lettuce", "tomatoes": "piece_tomato", "radishes": "piece_radish", "pumpkins": "piece_pumpkin", "strawberries": "piece_strawberry", "pineapples": "piece_pineapple", "potatoes": "piece_potato", "loaves": "slice_bread"}
 
 const PICTURES := {
 	"pieces_lettuce": """
@@ -63,6 +63,35 @@ ryrR
 .yy.
 yYyY
 .YY.""",
+	"pieces_potato": """
+.cc.wc.
+cwtcwct
+wcctwct
+.tt.tt.""",
+	"piece_potato": """
+.wc.
+wcct
+.tt.""",
+	"tray": """
+...........
+...........
+...........
+...........
+...........
+sssssssssss
+sSSSSSSSSSs
+.sSSSSSSSs.
+...sssss...""",
+	"tray_chips": """
+...........
+.....c.y...
+..y.cwyc...
+.cwcyccwc..
+.ycwcyycwy.
+sssssssssss
+sSSSSSSSSSs
+.sSSSSSSSs.
+...sssss...""",
 	"knife": """
 .BB.
 .BB.

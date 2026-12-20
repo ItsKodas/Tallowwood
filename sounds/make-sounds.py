@@ -700,6 +700,58 @@ def knock():
     return mix(*[(board(.8, f * vary(1, .03)), at, g) for at, g in ((0, .8), (R(.13, .15), 1), (R(.3, .33), .75))])
 
 
+# The fryer.
+
+def bubble():
+    """One small bubble bursting in hot oil: a quick rising chirp, gone in a few milliseconds."""
+    t = R(.004, .012)
+    f = np.geomspace(R(1400, 3200), R(3500, 7000), samples(t))
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-np.arange(samples(t)) / samples(t) * 4)
+
+
+@loop(-33, .4, top=9000)
+def fry():
+    """A basket down in the oil: a soft hiss under lots of little pops. The game bends it lower and quieter as the oil calms."""
+    t = 4.4
+    bed = band(noise(t), 1800, 7500, 2) * drift(t, 3, .25)
+    pops = many(t, 140 * drift(t, 2, .3), bubble, power=2.6)[:samples(t)]
+    spits = many(t, 9, lambda: chip((2500, 6500), .006, .05), power=2)[:samples(t)]
+    return peak(bed) * .32 + peak(pops) * .9 + peak(spits) * .35
+
+
+@sound(3, -24, fade=.25)
+def plunge():
+    """A basket of cold food into hot oil: a burst of hiss that falls away into bubbling, and the wire knocking the side."""
+    t = R(.7, .9)
+    hiss = band(noise(t), 1500, 9000, 2) * curve(t, [(0, 0), (.012, 1), (.15, .55), (t, 0)], 1.6) * drift(t, 25, .3)
+    pops = many(t, 260 * curve(t, [(0, 1), (t, .2)]), bubble, power=2.4)[:samples(t)]
+    return mix((peak(hiss), 0, 1), (peak(pops), .02, .45), (tin(R(900, 1100), .05, contact(.4, .5)), 0, .25))
+
+
+@sound(3, -26, fade=.1)
+def basket():
+    """A wire basket given a shake: it rattles against its hook a few times, each softer."""
+    f = R(1000, 1300)
+    knocks = [(tin(f * vary(1, .08), .04, contact(.35, .5)), i * R(.045, .065), .9 ** i * R(.6, 1)) for i in range(int(R(5, 7.99)))]
+    return mix(*knocks, (peak(band(noise(.3), 2500, 7000, 1) * curve(.3, [(0, 1), (.3, 0)], 2)), 0, .15))
+
+
+@loop(-27, .05, top=8000, drive=1.1)
+def smoke_alarm():
+    """A kitchen smoke alarm: rounder and lower than a piezo, a sine near 1.2 kHz with a little second harmonic and soft edges.
+    Three beeps with longer gaps between (0.15, 0.3 and 0.6 s), starting part way through the long one so the loop's seam
+    falls in silence."""
+    f = 1200
+    def beep():
+        n = samples(.15)
+        s = np.arange(n) / SR
+        edge = np.minimum(np.minimum(s / .012, (n / SR - s) / .012), 1)
+        edge = np.sin(edge * np.pi / 2) ** 2
+        return (np.sin(2 * np.pi * f * s) + .18 * np.sin(4 * np.pi * f * s)) * edge
+    t = 1.5 + .05
+    return mix((silence(t), 0, 0), (beep(), .3, 1), (beep(), .6, 1), (beep(), 1.05, 1))
+
+
 # Saving them.
 
 def loudness(x, rate):

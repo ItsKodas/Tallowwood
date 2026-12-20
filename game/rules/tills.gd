@@ -41,7 +41,8 @@ static func can_list(what: String, thing: String) -> bool:
 		return true
 	if thing == EVERY_DISH:
 		return what != BOX
-	if not Things.ITEMS.has(thing):
+	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes.
+	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips":
 		return false
 	return what != BOX or not Dishes.is_dish(thing)
 
@@ -75,10 +76,10 @@ static func in_zone(state: Dictionary, zone: int) -> Array:
 	return Zones.shops_in(state, zone).filter(func(id): return is_till(state, state.builds[id]))
 
 
-# Storage that sells: finished, with slots, and not a stockpile, a fridge or goods on the ground.
+# Storage that sells: finished, with slots, and not a stockpile, a fridge, a hotbox or goods on the ground.
 static func is_shop_storage(build: Dictionary) -> bool:
-	return Zones.is_storage(build) and build.has("slots") and not Things.is_stockpile(build.what) and build.what != "fridge" \
-		and not Things.is_loose(build.what)
+	return Zones.is_storage(build) and build.has("slots") and not Things.is_stockpile(build.what) \
+		and not build.what in ["fridge", "hotbox"] and not Things.is_loose(build.what)
 
 
 # The zone's shop storage, nearest from first (the lower id on a tie), or lowest id first without from.
@@ -110,8 +111,8 @@ static func stock(state: Dictionary, zone: int) -> Dictionary:
 
 
 # What a till sells now: the items it lists, with, for Everything here, every good in the zone's shop storage (a box
-# always, a counter or bell only with no prep table), and for Every dish every dish (a counter or bell with a fridge or
-# prep table). Nothing for a till in no zone.
+# always, a counter or bell only with no prep table), and for Every dish every dish the zone keeps (dishes_kept). Nothing
+# for a till in no zone.
 static func sells(state: Dictionary, id: int) -> Array:
 	var build: Dictionary = state.builds.get(id, {})
 	var zone := Zones.zone_of(state, id) if not build.is_empty() else 0
@@ -126,10 +127,17 @@ static func sells(state: Dictionary, id: int) -> Array:
 				if slot != null and slot.count > 0 and slot.item in Things.GOODS and not slot.item in added:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
-		added.append_array(Dishes.ALL)
-	var out: Array = list.items.filter(func(item): return not item in added)
+		added.append_array(dishes_kept(state, zone))
+	var out: Array = listed_here(state, zone, list).filter(func(item): return not item in added)
 	out.append_array(added)
 	return out
+
+
+# What a till lists by name that its zone can sell: a hot dish only with a hotbox there (dishes_kept), so a counter with none
+# is never staffed, stocked or shown open for one nobody can fetch. The list itself keeps what the player ticked.
+static func listed_here(state: Dictionary, zone: int, list: Dictionary) -> Array:
+	var kept := dishes_kept(state, zone)
+	return list.items.filter(func(item): return not Dishes.is_hot(item) or item in kept)
 
 
 # Whether a till's Everything here chip counts: always for a box, for a counter or bell only with no prep table in the zone.
@@ -137,9 +145,23 @@ static func everything_applies(state: Dictionary, build: Dictionary, zone: int, 
 	return list.everything and (is_box(build) or Zones.prep_tables_in(state, zone).is_empty())
 
 
-# Whether a till's Every dish chip counts: a counter or bell with a fridge or prep table in the zone.
+# Whether a till's Every dish chip counts: a counter or bell in a zone that keeps a dish.
 static func every_dish_applies(state: Dictionary, build: Dictionary, zone: int, list: Dictionary) -> bool:
-	return list.every_dish and not is_box(build) and _has_kitchen(state, zone)
+	return list.every_dish and not is_box(build) and not dishes_kept(state, zone).is_empty()
+
+
+# The dishes Every dish sells in a zone, in Dishes.ALL order: the cold ones with a fridge or prep table there, and a hot one
+# only with somewhere its plates are kept (Dishes.plates_in, a hotbox) there, so a counter with no hotbox never takes a hot
+# order. An empty hotbox counts, as an empty fridge does, so staff still cut chips and the Stocker still brings potatoes.
+static func dishes_kept(state: Dictionary, zone: int) -> Array:
+	var has_kitchen := _has_kitchen(state, zone)
+	var kinds := {}
+	for id in Zones.storage_in(state, zone):
+		kinds[state.builds[id].what] = true
+	return Dishes.ALL.filter(func(dish):
+		if not Dishes.is_hot(dish):
+			return has_kitchen
+		return Dishes.plates_in(dish).any(func(kind): return kinds.has(kind)))
 
 
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:
@@ -174,7 +196,7 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	var list := list_of(state, id)
 	var build: Dictionary = state.builds.get(id, {})
 	var zone := Zones.zone_of(state, id)
-	if list.items.is_empty() and not everything_applies(state, build, zone, list) \
+	if listed_here(state, zone, list).is_empty() and not everything_applies(state, build, zone, list) \
 			and not every_dish_applies(state, build, zone, list):
 		return SELLS_NOTHING
 	return ""

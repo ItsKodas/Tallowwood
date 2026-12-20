@@ -95,8 +95,10 @@ func test_chip_states(t):
 	t.eq(StorageApp.chip_state(state, [food], "Food"), "on", "")
 	t.eq(StorageApp.chip_state(state, [open], StorageApp.ANYTHING), "on", "")
 	t.eq(StorageApp.chip_state(state, [food], StorageApp.ANYTHING), "off", "")
-	var fridge := put("fridge", AT + Vector2i(4, 0))
-	t.eq(StorageApp.chip_state(state, [food, fridge], "Food"), "on", "the fridge can't hold Food, so it doesn't make it half")
+	var bay := put("bay", AT + Vector2i(4, 0))
+	t.eq(StorageApp.chip_state(state, [food, bay], "Food"), "on", "the bay can't hold Food, so it doesn't make it half")
+	var fridge := put("fridge", AT + Vector2i(8, 0))
+	t.eq(StorageApp.chip_state(state, [food, fridge], "Food"), "half", "a fridge holds Food, so it's still half")
 	leave_session()
 
 
@@ -386,7 +388,7 @@ func test_storage_taken_down_drops_out(t):
 func test_panel_fits_at_1090x617(t):
 	in_session()
 	var tags := Storing.tags_for("crate")
-	t.eq(tags.size(), 8, "a crate has 8 tags")
+	t.eq(tags.size(), 9, "a crate has 9 tags")
 	var items := ["glass", "bricks", "wireless", "flashlight", "hiking_pack", "pineapple_tops"]
 	var crate := put("crate", AT, {"tags": tags, "items": items, "by": SAM})
 	var other := put("shelves", AT + Vector2i(2, 0), {"tags": ["Food"], "items": [], "by": SAM})
@@ -494,7 +496,7 @@ func test_world_panel_takes_at_most_two_lines(t):
 	await tree.process_frame
 	t.eq(_says(other).map(func(one): return one.text), ["Takes: Food, Glass"], "a short one is all there")
 	# The panel's wider than the line first wraps at, so what fits in two lines at its real width is all there.
-	var some := {"tags": Storing.tags_for("shelves"), "items": ["flashlight", "glass", "loaves", "bricks"], "by": SAM}
+	var some := {"tags": Storing.tags_for("shelves"), "items": ["glass", "loaves", "bricks"], "by": SAM}
 	var middling := put("shelves", AT + Vector2i(8, 0), some)
 	var third := StoragePanel.new(middling)
 	tree.root.add_child(third)
@@ -620,7 +622,7 @@ func test_note_in_sight_with_many_picked(t):
 func test_contents_change_keeps_the_chips(t):
 	in_session()
 	var crate := put("crate", AT, {"tags": ["Food"], "items": ["glass"], "by": SAM})
-	var fridge := put("fridge", AT + Vector2i(2, 0))
+	var fridge := put("bay", AT + Vector2i(2, 0))
 	Bag.put(land.state.builds[crate].slots, "tomatoes", 5)
 	var phone: PhonePanel = await opened()
 	var app: StorageApp = await picks(phone, [crate, fridge])
@@ -679,5 +681,25 @@ func test_paste_greyed_when_none_can_take_it(t):
 	t.ok(app.paste_button.disabled, "a fridge can't take Wood")
 	await picks(phone, [fridge, crate])
 	t.ok(not app.paste_button.disabled, "the crate can")
+	phone.free()
+	leave_session()
+
+
+func test_waste_chip_shows_for_a_crate(t):
+	in_session()
+	var crate := put("crate", AT)
+	var fridge := put("fridge", AT + Vector2i(4, 0))
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate])
+	t.ok(app.chip("Waste") != null, "a crate has the Waste chip")
+	t.ok(app.chip(StorageApp.ANYTHING) != null, "and Anything")
+	t.eq(app.chip("Waste").state, "off", "")
+	app.chip("Waste").pressed.emit()
+	await picks(phone, [crate])
+	t.eq(asked.back()[1].tag, "Waste", "it asks for Waste")
+	t.eq(Storing.tags_for("fridge").has("Waste"), false, "a fridge has none")
+	var chip: Control = app.chip("Waste")
+	var panel_right: float = phone.get_global_rect().end.x
+	t.ok(chip.get_global_rect().end.x <= panel_right, "inside the panel")
 	phone.free()
 	leave_session()

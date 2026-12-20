@@ -5,16 +5,21 @@ extends RefCounted
 
 const FULL := Things.STACK
 # What's grown.
-const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637")}
+const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
-	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")]}
+	"pumpkin_wrap": [Color("f2d8a8"), Color("e8c890")], "fruit_cup": [Color("e8507a"), Color("f2c84a")],
+	"hot_chips": [Color("f0c050"), Color("e0a83a")], "chicken_wings": [Color("c9772e"), Color("b5651f")]}
 const GLASS := Color("a9d3d8")
 const BREAD := Color("f0d9a8")
 const SNAGS := [Color("8a4a2c"), Color("7a3f25")]
 const SOIL := Color("a08560")
 const GRAVEL := Color("b9a891")
+const ROT := Color("6f7a4a")
+const ROT_MOULD := Color("8a9a62")
+const CHAR := Color("2b2623")
+const CHAR_ASH := Color("4a423c")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -261,6 +266,10 @@ static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, num
 		"pineapples":
 			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.7, 0.85, 0.7), color, 6)
 			blocks.tube(at + Vector3.UP * size.y * 0.25, size.y * 0.35, size.x * 0.12, size.x * 0.32, Paint.STALK, 5)
+		"potatoes":
+			# Dirty brown tubers with no stalk, a little knobbly.
+			blocks.lump(at, size * Vector3(1.0, 0.8, 0.85), color.darkened(0.08 * (number % 3)), 6)
+			blocks.lump(at + Vector3(size.x * 0.18, size.y * 0.12, 0.0), size * Vector3(0.45, 0.4, 0.4), color.lightened(0.1), 5)
 		"radishes":
 			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
 			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
@@ -280,6 +289,32 @@ static func _log(blocks: Blocks, item: String, at: Vector3, long: float, thick: 
 static func _flower(blocks: Blocks, foot: Vector3, high: float, number: int) -> void:
 	blocks.tube(foot, high, 0.018, 0.018, Paint.STALK, 3)
 	blocks.box(foot + Vector3.UP * high, Vector3(0.12, 0.07, 0.12), Paint.FLOWERS[number % Paint.FLOWERS.size()])
+
+
+# Straight on a hotbox's tray, with no plate: hot chips standing in paper bags striped red and white, as on their picture, gold
+# at the top, and wings heaped in open brown boxes.
+const CHIP_BAG := Color("d8402f")
+const CHIP_PAPER := Color("f2e6c8")
+const WING_BOX := Color("b08a5a")
+
+
+# A paper bag of chips, bag big, centred on middle: cream paper with red stripes down it, standing just proud of the paper so no
+# two faces lie in one plane. The same on a tray and in someone's hands.
+static func chip_bag(blocks: Blocks, middle: Vector3, bag: Vector3) -> void:
+	blocks.box(middle, bag, CHIP_PAPER)
+	for across in [-0.3, 0.3]:
+		blocks.box(middle + Vector3.RIGHT * across * bag.x, Vector3(bag.x * 0.22, bag.y * 0.98, bag.z + 0.006), CHIP_BAG)
+	blocks.box(middle, Vector3(bag.x + 0.006, bag.y * 0.98, bag.z * 0.3), CHIP_BAG)
+
+
+static func _hot_snack(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
+	var colors: Array = DISH_COLORS[item]
+	if item == "hot_chips":
+		chip_bag(blocks, at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.7, 0.66, 0.55))
+		blocks.lump(at + Vector3.UP * size.y * 0.27, size * Vector3(0.62, 0.3, 0.46), colors[number % 2], 6)
+		return
+	blocks.box(at + Vector3.DOWN * size.y * 0.32, size * Vector3(0.88, 0.26, 0.82), WING_BOX)
+	blocks.lump(at + Vector3.DOWN * size.y * 0.12, size * Vector3(0.74, 0.34, 0.66), colors[number % 2], 6)
 
 
 static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck: RandomNumberGenerator, number: int) -> void:
@@ -305,6 +340,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		for i in 2:
 			blocks.box(at + Vector3(size.x * (0.1 + i * 0.18), -size.y * 0.08, 0.0), size * Vector3(0.14, 0.26, 0.7), SNAGS[i])
 		return
+	if Dishes.is_hot(item):
+		_hot_snack(blocks, item, at, size, number)
+		return
 	if Dishes.is_dish(item):
 		# On a white plate.
 		blocks.box(at + Vector3.DOWN * size.y * 0.35, size * Vector3(0.95, 0.12, 0.95), Paint.CHINA)
@@ -319,10 +357,21 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)
 			blocks.box(at + Vector3.UP * size.y * 0.16, size * Vector3(0.6, 0.04, 0.6), Color("f2d8a8"))
 			return
+		"cut_chips":
+			# A tray of pale chips, piled up.
+			blocks.box(at + Vector3.DOWN * size.y * 0.38, size * Vector3(0.95, 0.12, 0.95), Paint.STONES[0].lightened(0.2))
+			blocks.lump(at + Vector3.DOWN * size.y * 0.1, size * Vector3(0.8, 0.4, 0.8), Color("f0d58a").darkened(0.06 * (number % 2)), 6)
 		"grass":
 			# A sheaf, tied in the middle.
 			blocks.lump(at, size * Vector3(1.0, 0.95, 1.0), Paint.HAY.darkened(0.12 * (number % 2)), 6)
 			blocks.box(at, size * Vector3(0.3, 0.98, 1.0), Paint.STALK)
+		"rotten_food":
+			blocks.lump(at + off * 0.5, size * Vector3(0.9, 0.7, 0.9), ROT.darkened(0.12 * (number % 2)), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.3, size * Vector3(0.4, 0.1, 0.4), ROT_MOULD)
+		"burnt_food":
+			# A black heap with grey ash on top.
+			blocks.lump(at + off * 0.5, size * Vector3(0.9, 0.65, 0.9), CHAR.lightened(0.05 * (number % 2)), 6)
+			blocks.box(at + Vector3.UP * size.y * 0.28, size * Vector3(0.4, 0.1, 0.4), CHAR_ASH)
 		"gravel":
 			blocks.lump(at + off, size * Vector3(0.95, 0.8, 0.95), Paint.STONES[number % 3], 5)
 		_:

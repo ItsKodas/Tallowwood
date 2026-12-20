@@ -10,6 +10,7 @@ signal closed
 const HIGH := 190.0
 const WIDE := 1100.0
 const LIST_WIDE := 250.0
+const LIST_PAD := Vector2(10.0, 1.0)
 const BOARD_SIZE := Vector2(420.0, 112.0)
 const FRIDGE_DOTS := 4.0
 # How often a long gesture makes its sound.
@@ -59,11 +60,15 @@ func _init(build_id: int, play := Callable()) -> void:
 	id = build_id
 	_play = play
 	var list := Chunky.stack([Chunky.label("What shall we make?")], 4)
-	for dish in Dishes.ALL:
+	for dish in Dishes.RECIPES.keys():
 		var recipe: Dictionary = Dishes.RECIPES[dish]
 		var button := ChunkyButton.new([{"icon": dish}, {"words": "%s  x%d" % [_first_big(Things.ITEMS[dish].one), recipe.gives]}], pick.bind(dish))
-		button.tooltip_text = "Takes %s. $%d each." % [_takes(recipe.takes), Dishes.price(dish)]
+		# A lot that isn't sold, like cut chips, has no price to show.
+		var price: int = Things.ITEMS[dish].get("price", 0)
+		button.tooltip_text = "Takes %s. $%d each." % [_takes(recipe.takes), price] if price > 0 else "Takes %s." % _takes(recipe.takes)
 		button.size_flags_horizontal = Control.SIZE_FILL
+		# Five lots now, so each button is a little less tall to keep the strip as high as it was.
+		button.pad = LIST_PAD
 		_buttons[dish] = button
 		list.add_child(button)
 	list.custom_minimum_size.x = LIST_WIDE
@@ -134,7 +139,7 @@ func _count() -> void:
 	if not Session.state.get("builds", {}).has(id) or not Session.state.get("people", {}).has(Session.me):
 		return
 	var spot := Plot.middle_of(Session.state.builds[id])
-	for dish in Dishes.ALL:
+	for dish in Dishes.RECIPES.keys():
 		for item in Dishes.RECIPES[dish].takes:
 			if not _counts.has(item):
 				_counts[item] = Homestead.has_of(Session.state, Session.me, spot, item, true)

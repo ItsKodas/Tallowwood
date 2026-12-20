@@ -32,10 +32,10 @@ func test_one_tag_on_many_crates(t):
 	var a := put("crate", HERE)
 	var b := put("crate", HERE + Vector2i(2, 0))
 	var fridge := put("fridge", HERE + Vector2i(4, 0))
-	t.eq(set_tag(SAM, [a, b, fridge], "Food"), "", "")
+	t.eq(set_tag(SAM, [a, b, fridge], "Wood"), "", "")
 	for id in [a, b]:
-		t.eq(land.state.builds[id].get("takes"), {"tags": ["Food"], "items": [], "by": SAM}, "crate %d" % id)
-	t.ok(not land.state.builds[fridge].has("takes"), "the fridge was skipped, it can't hold Food")
+		t.eq(land.state.builds[id].get("takes"), {"tags": ["Wood"], "items": [], "by": SAM}, "crate %d" % id)
+	t.ok(not land.state.builds[fridge].has("takes"), "the fridge was skipped, it can't hold Wood")
 
 
 func test_two_friends_tags_both_stay(t):

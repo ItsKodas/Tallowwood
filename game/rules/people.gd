@@ -67,6 +67,13 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				build = _with(build, "served_by", from, to)
 			if build.get("takes") is Dictionary and build.takes.get("by") == from:
 				build = build.merged({"takes": _with(build.takes, "by", from, to)}, true)
+			# A fryer knows who last did something to it, and who put the food in, lowered and shook it.
+			build = _with(build, "last_by", from, to)
+			if build.get("basket") is Dictionary and not build.basket.is_empty():
+				var basket: Dictionary = _with(_with(build.basket, "down_by", from, to), "shaken_by", from, to)
+				if basket.get("in_by") is Array and basket.in_by.has(from):
+					basket = basket.merged({"in_by": swapped(basket.in_by, from, to)}, true)
+				build = build.merged({"basket": basket}, true)
 			builds[id] = build
 	for field in PIECES:
 		var pieces: Variant = state.get(field)

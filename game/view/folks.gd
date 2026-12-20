@@ -502,6 +502,8 @@ func _put(player: String, place: Vector2, their_facing: float, seconds: float) -
 		_people[player].stand_at(place, their_facing, seconds)
 	var person_at: Vector3 = _people[player].position
 	_people[player].visible = sees.call(Vector2(person_at.x, person_at.z))
+	# Worked out on every PC from the plates' own times, so it stops when they go cold with nothing sent.
+	_people[player].steam(Hot.steams(person))
 
 
 # Which way someone lying on the ground faces: across the screen, turning to it as they go down. Once they're up again, my own

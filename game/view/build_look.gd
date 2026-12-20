@@ -10,7 +10,7 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -72,7 +72,68 @@ static func dial_light() -> Mesh:
 
 
 static func mesh(what: String, joins := 0) -> Mesh:
-	return Blocks.keep("build %s %d" % [what, joins], func(): return _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte()))
+	return Blocks.keep("build %s %d" % [what, joins], func():
+		var out := _make(what, joins).mesh(Blocks.work() if what in WORK else Blocks.matte())
+		if what == "hotbox":
+			_glaze(out, _hotbox_glass())
+		return out)
+
+
+# Glass sides as a second part of the mesh, in window glass, so what's inside shows through. Its own colour is only for a
+# picture drawn all in one paint, such as BuildShot's.
+static func _glaze(out: ArrayMesh, glass: Blocks) -> void:
+	var pane := glass.mesh(Blocks.glass())
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
+	out.surface_set_material(out.get_surface_count() - 1, pane.surface_get_material(0))
+
+
+# The hotbox: a steel cabinet with a glass case on it, two shelves of four trays, and an orange heat strip along the lid.
+const HOTBOX_FROM := 0.6
+const HOTBOX_TO := 1.22
+const HOTBOX_SHELVES := [0.62, 0.9]
+const HOTBOX_TRAY := Vector3(0.16, 0.22, 0.46)
+# The middle of each tray along x.
+const HOTBOX_TRAYS := [-0.27, -0.09, 0.09, 0.27]
+const HOT_STRIP := Color("f58f34")
+
+
+static func _hotbox_glass() -> Blocks:
+	var out := Blocks.new()
+	var high := HOTBOX_TO - HOTBOX_FROM
+	var middle := (HOTBOX_FROM + HOTBOX_TO) / 2.0
+	for z in [-0.28, 0.28]:
+		out.box(Vector3(0.0, middle, z), Vector3(0.74, high, 0.01), GoodsLook.GLASS)
+	for x in [-0.38, 0.38]:
+		out.box(Vector3(x, middle, 0.0), Vector3(0.01, high, 0.54), GoodsLook.GLASS)
+	return out
+
+
+# The deep fryer: a steel cabinet on iron legs with a well of dark gold oil in its top, and a splashback at the back that the
+# basket hangs from to drain. FryerLook draws the basket and the food.
+static func _fryer(blocks: Blocks) -> void:
+	var well := FryerLook.WELL
+	var top := FryerLook.OIL_AT + 0.03
+	for x in [-0.29, 0.29]:
+		for z in [-0.24, 0.24]:
+			blocks.box(Vector3(x, 0.06, z), Vector3(0.06, 0.12, 0.06), Paint.IRON)
+	blocks.box(Vector3(0.0, 0.47, 0.0), Vector3(0.7, 0.7, 0.6), Paint.STEEL)
+	# The door, its handle, and the thermostat's knob and light.
+	blocks.box(Vector3(0.0, 0.42, -0.302), Vector3(0.56, 0.48, 0.01), Paint.STEEL.darkened(0.08))
+	blocks.box(Vector3(0.2, 0.5, -0.31), Vector3(0.03, 0.14, 0.02), Paint.IRON)
+	blocks.box(Vector3(0.18, 0.76, -0.305), Vector3(0.07, 0.07, 0.02), Paint.IRON)
+	blocks.box(Vector3(-0.2, 0.76, -0.305), Vector3(0.04, 0.04, 0.02), HOT_STRIP)
+	# The oil, and the rim round it.
+	blocks.box(Vector3(well.get_center().x, FryerLook.OIL_AT - 0.02, well.get_center().y), Vector3(well.size.x, 0.04, well.size.y), FryerLook.OIL)
+	var front := well.position.y
+	var back := well.end.y
+	blocks.box(Vector3(0.0, top - 0.04, (front - 0.3) / 2.0), Vector3(0.7, 0.08, front + 0.3), Paint.STEEL)
+	blocks.box(Vector3(0.0, top - 0.04, (back + 0.3) / 2.0), Vector3(0.7, 0.08, 0.3 - back), Paint.STEEL)
+	for side in [-1.0, 1.0]:
+		blocks.box(Vector3(side * (well.end.x + 0.35) / 2.0, top - 0.04, well.get_center().y), Vector3(0.35 - well.end.x, 0.08, well.size.y), Paint.STEEL)
+	# The splashback, and the bar the basket hangs from.
+	blocks.box(Vector3(0.0, top + 0.17, 0.27), Vector3(0.7, 0.34, 0.06), Paint.STEEL)
+	blocks.box(Vector3(0.0, top + 0.32, 0.29), Vector3(0.7, 0.04, 0.04), Paint.STEEL.lightened(0.15))
+	blocks.box(Vector3(0.0, top + 0.2, 0.225), Vector3(0.3, 0.03, 0.03), Paint.IRON)
 
 
 # Turned the way the build is, with its middle in the middle of its cells.
@@ -112,9 +173,16 @@ static func spaces(what: String) -> Array[AABB]:
 			for x in 4:
 				out.append(AABB(Vector3(-0.86 + x * 0.435, 0.02, -0.4), Vector3(0.42, 0.72, 0.76)))
 		"fridge":
-			for y in 2:
+			# Four shelves of two, one stack a side.
+			for y in 4:
 				for x in 2:
-					out.append(AABB(Vector3(-0.82 + x * 0.84, 0.3 + y * 0.62, -0.26), Vector3(0.78, 0.4, 0.5)))
+					out.append(AABB(Vector3(-0.82 + x * 0.84, 0.3 + y * 0.31, -0.26), Vector3(0.78, 0.27, 0.5)))
+		"hotbox":
+			# A stack to a tray, the top shelf first, as the panel's rows are.
+			for y in [1, 0]:
+				for x: float in HOTBOX_TRAYS:
+					var bottom: float = HOTBOX_SHELVES[y] + 0.025
+					out.append(AABB(Vector3(x - HOTBOX_TRAY.x / 2.0, bottom, -HOTBOX_TRAY.z / 2.0), HOTBOX_TRAY))
 		"shelves":
 			for y in 4:
 				for x in 2:
@@ -290,9 +358,29 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.86, 0.31), Vector3(1.8, 1.56, 0.08), white)
 			for x in [-0.87, 0.0, 0.87]:
 				blocks.box(Vector3(x, 0.86, 0.0), Vector3(0.06 if x == 0.0 else 0.08, 1.56, 0.7), white)
-			for y in [0.27, 0.89]:
+			for y in [0.27, 0.58, 0.89, 1.2]:
 				blocks.box(Vector3(0.0, y, 0.0), Vector3(1.74, 0.03, 0.62), Color("a9d3d8"))
 			blocks.box(Vector3(0.0, 1.62, -0.36), Vector3(1.5, 0.1, 0.02), Color("5f9fe0"))
+		"hotbox":
+			# The cabinet under it, with a kick plate and a door.
+			blocks.box(Vector3(0.0, 0.04, 0.0), Vector3(0.74, 0.08, 0.54), Paint.IRON)
+			blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(0.8, 0.52, 0.6), Paint.STEEL)
+			blocks.box(Vector3(0.0, 0.34, -0.302), Vector3(0.66, 0.4, 0.01), Paint.STEEL.darkened(0.08))
+			blocks.box(Vector3(0.24, 0.42, -0.31), Vector3(0.03, 0.14, 0.02), Paint.IRON)
+			# Steel posts at the corners of the glass, and the lid with its heat strip.
+			for x in [-0.38, 0.38]:
+				for z in [-0.28, 0.28]:
+					blocks.box(Vector3(x, (HOTBOX_FROM + HOTBOX_TO) / 2.0, z), Vector3(0.04, HOTBOX_TO - HOTBOX_FROM, 0.04), Paint.STEEL)
+			blocks.box(Vector3(0.0, HOTBOX_TO + 0.04, 0.0), Vector3(0.8, 0.08, 0.6), Paint.STEEL)
+			blocks.box(Vector3(0.0, HOTBOX_TO + 0.081, -0.04), Vector3(0.66, 0.01, 0.16), HOT_STRIP)
+			blocks.box(Vector3(0.0, HOTBOX_TO + 0.02, -0.301), Vector3(0.7, 0.03, 0.01), HOT_STRIP)
+			# Two shelves of four trays.
+			for shelf in HOTBOX_SHELVES:
+				blocks.box(Vector3(0.0, shelf, 0.0), Vector3(0.74, 0.02, 0.54), Paint.IRON)
+				for x: float in HOTBOX_TRAYS:
+					blocks.box(Vector3(x, shelf + 0.018, 0.0), Vector3(HOTBOX_TRAY.x, 0.016, HOTBOX_TRAY.z), Paint.STEEL.lightened(0.2))
+		"fryer":
+			_fryer(blocks)
 		"counter":
 			blocks.box(Vector3(0.0, 0.5, 0.0), Vector3(0.96, 1.0, 0.56), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(1.0, 0.06, 0.66), Paint.SLATS)
@@ -350,6 +438,16 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.9, -0.15), Vector3(0.26, 0.14, 0.02), Paint.CHINA)
 			blocks.box(Vector3(-0.06, 0.92, -0.165), Vector3(0.1, 0.02, 0.01), Paint.BLANKET)
 			blocks.box(Vector3(0.04, 0.88, -0.165), Vector3(0.12, 0.02, 0.01), Paint.BLANKET)
+		"bin":
+			# A small dark-green wheelie bin: a body, a lid with a lip, a handle bar at the back, and two wheels.
+			var green := Color("2f5a3c")
+			var lid := Color("3b6e4a")
+			blocks.box(Vector3(0.0, 0.42, 0.0), Vector3(0.44, 0.74, 0.4), green)
+			blocks.box(Vector3(0.0, 0.82, -0.01), Vector3(0.5, 0.08, 0.46), lid)
+			blocks.box(Vector3(0.0, 0.89, 0.2), Vector3(0.4, 0.04, 0.06), lid)
+			blocks.box(Vector3(0.0, 0.6, -0.21), Vector3(0.3, 0.05, 0.02), Color("233f2b"))
+			for x in [-0.2, 0.2]:
+				blocks.box(Vector3(x, 0.07, 0.17), Vector3(0.06, 0.14, 0.14), Paint.IRON)
 		"honesty_box":
 			# A post with a locked wooden box and a coin slot, and a painted "$" plate.
 			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.12, 0.8, 0.12), Paint.TIMBER)

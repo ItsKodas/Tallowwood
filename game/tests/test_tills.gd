@@ -58,6 +58,18 @@ func test_a_box_never_lists_a_dish_and_a_crate_is_no_till(t):
 	var crate := put("crate", Vector2i(28, 9))
 	t.eq(land.request(SAM, "till_sells", {"id": crate, "what": "wood", "is_on": true}), Homestead.GONE, "")
 
+# Only a good or a dish can be listed: rotten food has no price, and cut chips are an ingredient.
+func test_waste_and_cut_chips_are_never_listed(t):
+	kitchen()
+	for thing in [Ages.ROTTEN, Ages.BURNT, "cut_chips"]:
+		t.ok(Things.ITEMS.has(thing), "%s is an item" % thing)
+		t.ok(not Tills.can_list("counter", thing), "%s can't be listed" % thing)
+		t.eq(land.request(SAM, "till_sells", {"id": counter, "what": thing, "is_on": true}), Tills.NOT_SOLD_THERE, thing)
+	t.ok(not Tills.list_of(land.state, counter).items.has(Ages.ROTTEN), "")
+	t.ok(Tills.can_list("counter", "tomatoes") and Tills.can_list("counter", "hot_chips"), "a good and a dish still can")
+	t.ok(Tills.can_list("counter", "planks") and Tills.can_list(Tills.BOX, "planks"), "and planks")
+	t.ok(Tills.can_list(Tills.BOX, "bricks"), "and bricks")
+
 func test_emptying_an_honesty_box(t):
 	kitchen()
 	var box := put("honesty_box", Vector2i(22, 7))
@@ -102,7 +114,7 @@ func test_a_counters_chips_follow_the_zone(t):
 	land.set_build(crate, {"slots": [{"item": "tomatoes", "count": 3}, null, null, null]})
 	t.eq(Tills.sells(land.state, counter_here), ["tomatoes"], "no kitchen: goods only")
 	put("fridge", Vector2i(24, 9))
-	t.eq(Tills.sells(land.state, counter_here).size(), 1 + Dishes.ALL.size(), "a fridge: every dish too")
+	t.eq(Tills.sells(land.state, counter_here).size(), 1 + Dishes.COLD.size(), "a fridge: every cold dish too (a hot one needs a hotbox)")
 	put("prep_table", Vector2i(26, 10))
 	t.ok(not "tomatoes" in Tills.sells(land.state, counter_here), "a prep table: never its own ingredients")
 

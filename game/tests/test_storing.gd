@@ -23,7 +23,7 @@ func test_tags_match_the_spec(t):
 func test_what_each_kind_can_hold(t):
 	t.eq(Storing.tags_for("wood_rack"), ["Raw", "Wood", "Building"])
 	t.eq(Storing.tags_for("bay"), ["Raw", "Stone", "Building"])
-	t.eq(Storing.tags_for("fridge"), ["Meal"])
+	t.eq(Storing.tags_for("fridge"), ["Produce", "Food", "Meal"])
 	var all: Array = Storing.TAGS.duplicate()
 	all.erase("Meal")
 	t.eq(Storing.tags_for("crate"), all)
@@ -45,7 +45,11 @@ func test_wants(t):
 	t.ok(Storing.is_set_for(one, "wood"), "a setup chosen for wood")
 	var crate := {"what": "crate", "takes": {"tags": [], "items": ["wood"]}, "slots": [{"item": "wood", "count": 3}, null, {"item": "sticks", "count": 2}, null]}
 	t.eq(Storing.strays(crate), ["sticks"])
-	t.eq(Storing.strays({"what": "fridge", "slots": [{"item": "wood", "count": 1}]}), [])
+	t.eq(Storing.strays({"what": "fridge", "slots": [{"item": "wood", "count": 1}]}), ["wood"], "a fridge has strays too")
+	var meal := {"what": "fridge", "takes": {"tags": ["Meal"], "items": []}, "slots": [{"item": "garden_salad", "count": 1}, {"item": "lettuces", "count": 2}, {"item": "rotten_food", "count": 1}, null]}
+	t.eq(Storing.strays(meal), ["lettuces"], "dishes are wanted in a Meal fridge, rotten food never a stray")
+	meal.slots = [{"item": "garden_salad", "count": 1}, {"item": "rotten_food", "count": 1}]
+	t.eq(Storing.strays(meal), [], "no noise")
 
 
 func test_toggled(t):
