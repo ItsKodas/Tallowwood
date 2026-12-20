@@ -26,8 +26,10 @@ const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck
 const STRAIGHT_OUT := 0.5
 # Tiles a driver takes to get over to the land side of the near lane before a turn off the road, and back to its middle
 # after coming out. A car on the road keeps left by its spot; NO_SPOT is one that isn't turning anywhere.
-const KEEPS_LEFT := 6.0
+const KEEPS_LEFT := 10.0
 const NO_SPOT := 1e9
+# eases for a car just out of a spot or a car park, back on the road.
+const CAME_OUT := Vector2(-2.0, 0.0)
 # Into and out of a parking bay it's slower and tighter than anywhere along the road, so a car fits beside the next bay's.
 # The sharpest it turns stays under 35 degrees. See test_parking.gd.
 const BAY_ROLLS_ON := 0.8
@@ -966,6 +968,7 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				vehicle.doing = DRIVING
 				# Out on the land side of the lane, and back to its middle from here.
 				vehicle.spot = vehicle.x
+				vehicle.eases = CAME_OUT
 				# Out of the bay, so it's free for the next one.
 				vehicle.bay = 0
 		TURNING_IN, BACKING_OUT:
@@ -1001,7 +1004,9 @@ static func across(kind: String, way: float, doing: int, spot: float, x: float, 
 			return Plot.LAYBY
 		LEAVING:
 			return lerpf(Plot.LAYBY, Plot.TURNS_FROM, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + turns_out(kind, in_bay), spot - x))
-	return keeping_left(absf(x - spot))
+	# On the road it keeps left near its spot: on its way to a car park's turn, or just out of a spot or a car park. One
+	# just out goes by the one side only, so drawn a little behind it never swings out and back.
+	return keeping_left(maxf(spot - x, 0.0) if eases == CAME_OUT else absf(x - spot))
 
 
 # A car choosing its spot eases over from where it is across the lane: from KEEPS_LEFT before its turn, or from here if
@@ -1340,6 +1345,7 @@ func _book(vehicle: Dictionary, id: int) -> void:
 	var front := -Vector2.from_angle(parked.facing)
 	var depth: float = Things.BUILDS[Parking.SPACE].size.y
 	var door: Vector2 = parked.position + front * (depth / 2.0 + 0.3) + Vector2(LaneMap.keep_left(Vector2i(front.round()))) * 0.4
+	vehicle.erase("eases")
 	vehicle.merge({"lot": id, "route": way_in.points, "facings": way_in.facings, "along": way_in.along, "door": door, "spot": way_in.starts, "bay": id}, true)
 	vehicle.merge({"cells": way_in.cells, "moves": way_in.moves, "held_from": 0, "held_to": -1}, true)
 	_in_use = null
@@ -1554,7 +1560,7 @@ func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
 # Out of the car park and onto the near lane, at the speed it's doing, a car on the road again.
 func _rejoin(vehicle: Dictionary) -> void:
 	_let_go(vehicle)
-	vehicle.merge({"doing": DRIVING, "y": Plot.TURNS_FROM, "spot": vehicle.x, "way": -1, "bay": 0, "passes": true}, true)
+	vehicle.merge({"doing": DRIVING, "y": Plot.TURNS_FROM, "spot": vehicle.x, "eases": CAME_OUT, "way": -1, "bay": 0, "passes": true}, true)
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "at_edge", "joins", "facing", "door"]:
 		vehicle.erase(key)
 

@@ -57,7 +57,9 @@ func test_cars_keep_left_to_turn(t):
 	t.near(Traffic.across("car", -1, Traffic.PULLING_IN, 20.0, 20.0 + turns), Plot.TURNS_FROM, "on the land side as it turns in")
 	t.near(Traffic.across("car", -1, Traffic.PULLING_IN, 20.0, 20.0 + turns + Traffic.KEEPS_LEFT + 1.0), Plot.NEAR_LANE, "in the middle well before")
 	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0), Plot.TURNS_FROM, "at a car park's turn")
-	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0 - Traffic.KEEPS_LEFT - 1.0), Plot.NEAR_LANE, "and back in the middle after it")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0 + Traffic.KEEPS_LEFT + 1.0), Plot.NEAR_LANE, "in the middle well before it")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.5, false, Traffic.CAME_OUT), Plot.TURNS_FROM, "just out, and drawn a little behind, still on the land side")
+	t.near(Traffic.across("car", -1, Traffic.DRIVING, 20.0, 20.0 - Traffic.KEEPS_LEFT - 1.0, false, Traffic.CAME_OUT), Plot.NEAR_LANE, "and back in the middle after it")
 	t.near(Traffic.across("car", -1, Traffic.DRIVING, Traffic.NO_SPOT, 0.4), Plot.NEAR_LANE, "a car just passing stays in the middle")
 	var out := Traffic.STRAIGHT_OUT + Traffic.TURNS_OUT["car"]
 	t.near(Traffic.across("car", -1, Traffic.LEAVING, 20.0, 20.0 - out), Plot.TURNS_FROM, "pulled out to the land side")
