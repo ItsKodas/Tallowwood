@@ -13,6 +13,7 @@ const EVERY_SECONDS := 0.07
 const TENS_AFTER := 1.6
 # How long mine stays up while waiting to hear that everyone has it.
 const HEARS_WITHIN := 2.0
+const FASTER := "Hold to go faster. " + Clicks.HINT
 
 var many := 0
 # As high as it goes.
@@ -51,6 +52,30 @@ func hide_tips() -> void:
 		part.tooltip_text = ""
 
 
+# What it's for, said over the number with more after it, and before how to go faster on the buttons.
+func say(words: String, more := "") -> void:
+	_number.tooltip_text = words + (". " + more if more != "" else "")
+	_number.mouse_filter = Control.MOUSE_FILTER_PASS
+	for part in get_children():
+		if part is ChunkyButton:
+			part.tooltip_text = words + ". " + FASTER
+
+
+# Less room round - and +, for where it's one of many.
+func tighten(pad: Vector2) -> void:
+	for part in get_children():
+		if part is ChunkyButton:
+			part.pad = pad
+
+
+# Carries on from the box this one is drawn in place of, so a number everyone hasn't heard yet isn't put back.
+func take_over(old: KeepBox) -> void:
+	if old._until_heard > 0.0:
+		many = old.many
+		_until_heard = old._until_heard
+		_write()
+
+
 # What everyone has it as. Not while I'm changing it, nor before they've heard what I changed it to.
 func show_many(wanted: int) -> void:
 	_theirs = wanted
@@ -70,7 +95,7 @@ func _notification(what: int) -> void:
 func _button(words: String, way: int) -> ChunkyButton:
 	var out := ChunkyButton.new([{"words": words}])
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	out.tooltip_text = "Hold to go faster. " + Clicks.HINT
+	out.tooltip_text = FASTER
 	out.button_down.connect(func():
 		_way = way
 		_held = 0.0
