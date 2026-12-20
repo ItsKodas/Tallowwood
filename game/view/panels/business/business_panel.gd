@@ -172,7 +172,11 @@ func refresh_for(change: Dictionary) -> void:
 		"staff":
 			staff_tab.refresh()
 			today_tab.refresh()
+		# The hour moves who's on shift, which is what the Staff tab's "already works this" follows.
+		"clock":
+			staff_tab.refresh()
 		"zone", "zone_name", "zone_cells", "kept_out":
+			staff_tab.refresh()
 			if not zone in _zone_ids():
 				var ids := _zone_ids()
 				zone = ids[0] if not ids.is_empty() else 0
@@ -263,7 +267,8 @@ func _process(delta: float) -> void:
 func _fit() -> void:
 	var within := room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
-	var most := maxf(within.y - others, LEAST_LIST)
+	# Rounded down, as a size is rounded up and a part of a pixel would overflow the room.
+	var most := maxf(floorf(within.y - others), LEAST_LIST)
 	if not is_equal_approx(_scroll.at_most, most):
 		_scroll.at_most = most
 		reset_size()

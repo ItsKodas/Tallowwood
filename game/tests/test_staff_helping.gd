@@ -18,17 +18,8 @@ func kim() -> Dictionary:
 	return land.staff.walker_of("Kim")
 
 
-func count(id: int, item: String) -> int:
-	return Bag.count(land.state.builds[id].get("slots", []), item)
-
-
 func loaded(walker: Dictionary) -> int:
 	return walker.get("loads", []).reduce(func(sum, one): return sum + one.many, 0)
-
-
-# How many of the item are in the zone's storage.
-func in_zone(item: String, of_zone := zone) -> int:
-	return Zones.storage_in(land.state, of_zone).reduce(func(sum, id): return sum + count(id, item), 0)
 
 
 # Picked up and on the way with it.
@@ -164,22 +155,6 @@ func test_helpers_only_help_their_own_zone(t):
 	t.ok(not goes_in(30.0), "no trip")
 	t.ok(land.staff.trips.plans_made > 0, "they looked")
 	t.eq(in_zone("pumpkins", other), 0, "")
-
-
-# A hungry driver out of their car, held out of the queue: traffic isn't stepped while they're held, and the counter has
-# nobody waiting. Gives them, to put back in land.traffic.shoppers.
-func held_shopper() -> Dictionary:
-	var before := land.traffic.shoppers.size()
-	land.traffic.add_hungry(["garden_salad"])
-	for i in 4000:
-		if land.traffic.shoppers.size() > before:
-			break
-		land.traffic.step(0.05)
-	var shopper: Dictionary = land.traffic.shoppers[-1]
-	land.traffic.shoppers.erase(shopper)
-	# As the queues would, with nobody in this one.
-	land.set_build(counter, {"waiting": 0})
-	return shopper
 
 
 func test_helpers_go_back_when_someone_queues(t):

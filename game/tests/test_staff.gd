@@ -41,27 +41,40 @@ func test_nobody_asks_without_a_sign(t):
 	t.eq(land.state.get("applicant", {}), {}, "")
 
 
-func hired() -> String:
+# Someone hired. New hires do Whatever's needed; unless that's the job asked for, they're then given it at the counter, so
+# the Counter tests stay Counter tests.
+func hired(job := "counter") -> String:
 	var app := applicant()
 	land._spots[SAM] = land.traffic.shopper(app.id).at
 	t_hire = land.request(SAM, "hire", {"id": app.id})
-	return land.state.staff.keys()[0] if not land.state.get("staff", {}).is_empty() else ""
+	var name: String = land.state.staff.keys()[0] if not land.state.get("staff", {}).is_empty() else ""
+	if name != "" and job != "needed":
+		var why := land.request(SAM, "staff_set", {"name": name, "fields": {"job": job, "post": counter}})
+		assert(why == "", why)
+	return name
 
 
 var t_hire := ""
 
 
-func test_hiring_puts_them_at_the_counter(t):
+func test_new_hires_do_whatevers_needed_anywhere(t):
 	kitchen()
 	sign_up()
-	var name := hired()
+	var name := hired("needed")
 	t.eq(t_hire, "", "")
 	var one: Dictionary = land.state.staff[name]
-	t.eq([one.job, one.post, Staff.hours_of(one)], ["counter", counter, 8], "at the counter for eight hours")
+	t.eq([one.job, one.post, one.works_in, Staff.hours_of(one)], ["needed", 0, Staff.ANYWHERE, 8], "Whatever's needed, Anywhere, for eight hours")
 	t.eq(land.state.applicant, {}, "nobody waiting now")
 	land._spots[SAM] = Vector2(30.0, 3.0)
+	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	drive_all(20.0)
-	t.ok(Dishes.is_behind(land.state, land.state.builds[counter], land.staff.spot_of(name)), "behind it: %s" % [land.staff.spot_of(name)])
+	land.traffic.add_hungry(["garden_salad"])
+	for i in 2400:
+		if land.today.sold.has("garden_salad"):
+			break
+		drive_all(0.05)
+	t.ok(land.today.sold.has("garden_salad"), "a hungry driver's served")
+	t.eq(land.state.builds[counter].served_by, name, "by them")
 
 
 func test_staff_serve_from_the_fridge(t):
@@ -212,14 +225,18 @@ func test_wages_at_the_end_of_the_day(t):
 	t.eq(land.state.get("staff", {}), {}, "")
 
 
-func test_two_at_most(t):
+func test_four_at_most(t):
 	kitchen()
 	sign_up()
 	hired()
-	land.change({"do": "staff", "name": "Other", "staff": {"look": 5, "job": "prep", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	for i in 3:
+		land.change({"do": "staff", "name": "Other %d" % i, "staff": {"look": 5 + i, "job": "prep", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
 	land.staff._until_applicant = 0.0
 	drive_all(60.0)
 	t.eq(land.state.get("applicant", {}), {}, "nobody else asks")
+	land.state.applicant = {"id": 77, "name": "Late", "sign": 0}
+	t.eq(land.staff.hire(SAM, 77), "There's four working here already.", "the fifth is turned away")
+	t.eq(Staff.FULL, "There's four working here already.", "")
 
 
 func test_let_go(t):
@@ -336,3 +353,49 @@ func test_we_take_over_by_hand(t):
 	t.ok(land.state.prepping[SAM].get("by_hand", false), "ours is by hand")
 	drive_all(5.0)
 	t.ok(not land.state.prepping.has(name), "they've stepped aside")
+
+
+# Parked cars along the strip, one every few tiles from `from` to `to`, to fill it.
+func fill_strip(from: float, to: float) -> void:
+	var at := from
+	while at <= to:
+		var car := land.traffic.add(true, "car")
+		car.merge({"doing": Traffic.PARKED, "y": Plot.LAYBY, "x": at, "spot": at, "speed": 0.0, "rests": false, "wants": []}, true)
+		at += 4.0
+
+
+func a_hand_arriving() -> Dictionary:
+	land.change({"do": "staff", "name": "Mo", "by": SAM, "is_new": true, "staff": {"look": 901, "job": "needed", "works_in": Staff.ANYWHERE, "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.state.hour = 9.0
+	var car := land.traffic.add(true, "car")
+	car.merge({"id": 901, "staff": "Mo", "rests": false, "wants": []}, true)
+	return car
+
+
+func test_a_hand_with_no_spot_near_parks_anywhere_by_the_road(t):
+	kitchen()
+	sign_up()
+	var by: float = Plot.middle_of(land.state.builds[land.state.builds.keys().filter(func(id): return land.state.builds[id].what == "help_wanted")[0]]).x
+	fill_strip(by - 24.0, by + 24.0)
+	var car := a_hand_arriving()
+	t.eq(land.traffic.places_for(car, Vector2(by, 0.0), by), [], "nothing free near the sign")
+	for i in 1200:
+		land.traffic.step(0.05)
+		if car.doing == Traffic.PARKED:
+			break
+	t.eq(car.doing, Traffic.PARKED, "the hand's car parked")
+	t.ok(absf(car.spot - by) > 20.0 and car.bay == 0, "on a roadside spot further off (%.1f)" % car.spot)
+	t.ok(not land.state.staff.Mo.has("no_park"), "so no complaint")
+
+
+func test_a_hand_with_no_spot_anywhere_says_so_on_their_card(t):
+	kitchen()
+	sign_up()
+	fill_strip(4.0, Plot.SIZE.x - 4.0)
+	var car := a_hand_arriving()
+	for i in 1200:
+		land.traffic.step(0.05)
+		if car.has("passes"):
+			break
+	t.ok(car.has("passes") and car.doing == Traffic.DRIVING, "the car drove on")
+	t.eq(land.state.staff.Mo.get("no_park", false), true, "and the card knows")
