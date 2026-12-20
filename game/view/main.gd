@@ -273,7 +273,8 @@ func _ready() -> void:
 	Session.joined.connect(_on_joined)
 	Session.lost_host.connect(func(_was_on_purpose: bool):
 		build_mode.close()
-		worker.forget())
+		worker.forget()
+		_put_cab_away())
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
 		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
@@ -691,10 +692,7 @@ func empty() -> void:
 	shown = {}
 	_town.visible = false
 	_town_folk.leave()
-	cab_look.show_pose({})
-	cab_strip.visible = false
-	ride_card.visible = false
-	_radios.music.cab_level = -1.0
+	_put_cab_away()
 	for part in _stop_parts():
 		part.visible = true
 	_hiding.clear()
@@ -712,16 +710,30 @@ func empty() -> void:
 
 
 # Wal's cab where I am, the strip while it waits, and the ride card while I'm on the road, whose music is the cab's radio.
+# The strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
+# waiting.
 func _show_cab(delta: float) -> void:
+	if not Session.is_in():
+		_put_cab_away()
+		return
 	var state := Session.state
 	cab_look.show_pose(CabLook.pose(state, Pages.now(state), folks.place))
 	cab_strip.show_for(state, Session.me)
-	cab_strip.visible = cab_strip.visible and hud.visible
+	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
 	if cab_strip.visible:
 		cab_strip.reset_size()
-		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, hud.top_of_bar() - cab_strip.size.y - Hud.GAP).round()
+		var under := talk.top_of_board() if talk != null else hud.top_of_bar()
+		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, under - cab_strip.size.y - Hud.GAP).round()
 	ride_card.follow(state, Session.me, delta)
 	_radios.music.cab_level = _radios.volume.level() if ride_card.visible else -1.0
+
+
+# No cab, strip or card, at once, and the music back to its own.
+func _put_cab_away() -> void:
+	cab_look.show_pose({})
+	cab_strip.visible = false
+	ride_card.visible = false
+	_radios.music.cab_level = -1.0
 
 
 # What Session says.
@@ -1633,6 +1645,10 @@ func _what_now() -> Array:
 			_picking_post = ""
 		else:
 			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
+	# Facing Wal's cab at the stand, F hops in before anything else it would do, so the hint says so before a chat or setting
+	# something down, as F does.
+	if panel == null and hands.can_hop_in():
+		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
@@ -1645,9 +1661,6 @@ func _what_now() -> Array:
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
 		return [{"words": "Click to set it down" if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts()
-	# Facing Wal's cab at the stand, F hops in before anything else it would do.
-	if panel == null and hands.can_hop_in():
-		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
 		return [Keys.part("use_facing"), {"words": "Sit down"}, Keys.part("backpack"), {"words": "Backpack"}, Keys.part("private_seat"), {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]

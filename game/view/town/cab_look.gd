@@ -12,9 +12,14 @@ const ROOF_WORDS := Color("2a2438")
 const TAXI_WORDS := "TAXI"
 # As big as a car on the road.
 const SCALE := Highway.SCALE
-# It pulls up along the verge from here over its last ROLLS_IN seconds, never on the strip or the road. Leaving, it rolls on
-# AWAY along the verge over LEAVES seconds, out of sight. In town it rolls off along the street the same way.
-const FROM_X := -12.0
+# It comes with the traffic, nose first: in sight for its last IN_SIGHT seconds, all the while it's coming, along the near
+# lane from FROM_X at the traffic's speed, slowing all the way. From PULLS_OFF, just past the land's west end, it eases off the road onto the verge,
+# and is on the verge by ON_THE_VERGE, before it stops at the stand. Leaving, it rolls on AWAY along the verge over LEAVES
+# seconds, out of sight. In town it rolls off along the street the same way, and the next pulls up over ROLLS_IN.
+const IN_SIGHT := Taxi.COMES * Day.SECONDS_AN_HOUR
+const FROM_X := Taxi.STAND.x + Traffic.CRUISE * IN_SIGHT / 2.0
+const PULLS_OFF := 0.0
+const ON_THE_VERGE := Taxi.STAND.x + 1.5
 const ROLLS_IN := 2.0
 const LEAVES := 1.5
 const AWAY := 18.0
@@ -56,7 +61,10 @@ static func _at_the_stop(in_state: Dictionary, now: float) -> Dictionary:
 	var out := Taxi.cab_of(in_state, "out")
 	match out.get("doing", ""):
 		"coming":
-			return _pulling_up(_seconds(out.at - now), "out")
+			# Until it's in sight, a cab home still dropping friends off is drawn.
+			var coming := _pulling_up(_seconds(out.at - now), "out")
+			if not coming.is_empty():
+				return coming
 		"waiting":
 			return _there(Taxi.STAND, PI, "out")
 		"going":
@@ -70,7 +78,7 @@ static func _at_the_stop(in_state: Dictionary, now: float) -> Dictionary:
 			return _there(Taxi.STAND + Vector2.LEFT * AWAY * pow(1.0 - minf(left / LEAVES, 1.0), 2.0), PI, key)
 		if cab.get("doing", "") == "going":
 			var to_go := _seconds(cab.at - now)
-			if to_go <= ROLLS_IN:
+			if to_go <= IN_SIGHT:
 				return _pulling_up(to_go, key)
 	return {}
 
@@ -92,13 +100,15 @@ static func _at_the_rank(in_state: Dictionary, now: float) -> Dictionary:
 	return _there(Town.RANK, 0.0, "home")
 
 
-# Pulling up at the stand with this many seconds to go, or {} while it's still further off. It backs in along the verge from
-# FROM_X, nose west, ready to go.
+# Pulling up at the stand with this many seconds to go, or {} while it's still further off: along the near lane, slowing,
+# then easing off onto the verge, nose west all the way.
 static func _pulling_up(left: float, key: String) -> Dictionary:
-	if left > ROLLS_IN:
+	if left > IN_SIGHT:
 		return {}
-	var t := 1.0 - pow(maxf(left, 0.0) / ROLLS_IN, 2.0)
-	return _there(Vector2(lerpf(FROM_X, Taxi.STAND.x, t), Taxi.STAND.y), PI, key)
+	var t := 1.0 - pow(maxf(left, 0.0) / IN_SIGHT, 2.0)
+	var x := lerpf(FROM_X, Taxi.STAND.x, t)
+	var off := smoothstep(PULLS_OFF, ON_THE_VERGE, x)
+	return _there(Vector2(x, lerpf(Plot.NEAR_LANE, Taxi.STAND.y, off)), PI, key)
 
 
 static func _there(at: Vector2, facing: float, key: String) -> Dictionary:

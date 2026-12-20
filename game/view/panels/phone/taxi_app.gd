@@ -42,7 +42,7 @@ func refresh() -> void:
 	ring_button.is_main = reason == ""
 	_say(why, reason)
 	_say(status_words, status(state))
-	_say(late, late_line(state))
+	_say(late, late_line(state, Session.me))
 	_say(in_town, in_town_line(Taxi.who_is_in_town(state)))
 
 
@@ -70,11 +70,11 @@ static func status(in_state: Dictionary) -> String:
 	return ""
 
 
-# After 3 pm, while there's still a cab to ring for: the minutes from getting there, if I rang now, to the last cab home,
-# rounded down to 5.
-static func late_line(in_state: Dictionary) -> String:
+# After 3 pm, while I could ring for a cab: the minutes from getting there, if I rang now, to the last cab home, rounded down
+# to 5.
+static func late_line(in_state: Dictionary, me: String) -> String:
 	var hour: float = in_state.hour
-	if hour < LATE_FROM or hour >= Taxi.RINGS_UNTIL or not Taxi.cab_of(in_state, "out").is_empty():
+	if hour < LATE_FROM or why_not(in_state, me) != "":
 		return ""
 	var arrives := hour + Taxi.COMES + Taxi.WAITS + Taxi.RIDE
 	var minutes := snappedf((Taxi.LAST_HOME - arrives) * 60.0, 0.001)

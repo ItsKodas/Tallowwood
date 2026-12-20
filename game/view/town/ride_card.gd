@@ -18,7 +18,10 @@ const NAMES_SIZE := Brush.WORDS - 1
 const BAND_PAD := 10.0
 # How far along the road the sign ahead stands, and the widest it can be, in the picture's pixels.
 const SIGN_DEPTH := 0.27
-const SIGN_WIDEST := 80
+const SIGN_WIDEST := 70
+# The board's edge and margin round its words, both sides together, and the gap between its lines.
+const BOARD_EDGE := 6
+const LINE_GAP := 2
 
 const DAY_SKY := ["48669f", "6a92bf", "96bcd0", "cbe0dc"]
 const EVENING_SKY := ["40375f", "7a5286", "a65f80", "cf7a78", "eea07c", "fbb54a"]
@@ -253,14 +256,11 @@ static func _rod(out: Image, a: Vector2, b: Vector2, thick: float, color: Color)
 
 
 # A board by the road on two posts, on the left: the town's sign, or the stop's own. Its words are the game's pixel letters,
-# one picture pixel to each of theirs; a name too long to fit leaves it blank. Gives where it is.
+# one picture pixel to each of theirs, on as many lines as they need. Gives where it is.
 static func _board(out: Image, depth: float, words: String, board: Color, ink: Color, edge: Color) -> Rect2:
-	var rows := PixelFont.rows_of(words) if words != "" else []
-	var wide := 30 if rows.is_empty() else (rows[0] as String).length() + 6
-	if wide > SIGN_WIDEST:
-		rows = []
-		wide = 30
-	var high := 12 if rows.is_empty() else rows.size() + 6
+	var rows := board_rows(words)
+	var wide := 30 if rows.is_empty() else (rows[0] as String).length() + BOARD_EDGE
+	var high := 12 if rows.is_empty() else rows.size() + BOARD_EDGE
 	var below := _below(depth)
 	var right := floori(SIZE.x / 2.0 - _half_road(below) * 1.25)
 	var top := floori(HORIZON + below - high - 8.0)
@@ -273,8 +273,51 @@ static func _board(out: Image, depth: float, words: String, board: Color, ink: C
 		var row: String = rows[y]
 		for x in row.length():
 			if row[x] == "#":
-				out.set_pixel(left + 3 + x, top + 3 + y, ink)
+				out.set_pixel(left + BOARD_EDGE / 2 + x, top + BOARD_EDGE / 2 + y, ink)
 	return Rect2(left, top, wide, HORIZON + below - top)
+
+
+# The board's words as rows of "#" and ".", every line centred and as wide as the widest, so they never run off the board.
+static func board_rows(words: String) -> Array:
+	var lines := board_lines(words).map(func(line): return PixelFont.rows_of(line))
+	var wide := 0
+	for rows: Array in lines:
+		wide = maxi(wide, 0 if rows.is_empty() else (rows[0] as String).length())
+	var out := []
+	for i in lines.size():
+		if i > 0:
+			for gap in LINE_GAP:
+				out.append(".".repeat(wide))
+		for row: String in lines[i]:
+			var pad := wide - row.length()
+			out.append(".".repeat(pad / 2) + row + ".".repeat(pad - pad / 2))
+	return out
+
+
+# The words broken into lines that fit the board: between words where it can, and inside a word too long for a line.
+static func board_lines(words: String) -> Array:
+	var room := SIGN_WIDEST - BOARD_EDGE
+	var fits := func(line: String) -> bool:
+		var rows := PixelFont.rows_of(line)
+		return rows.is_empty() or (rows[0] as String).length() <= room
+	var lines := []
+	var line := ""
+	for word in words.split(" ", false):
+		var with := word if line == "" else line + " " + word
+		if fits.call(with):
+			line = with
+			continue
+		if line != "":
+			lines.append(line)
+		line = ""
+		for letter in word:
+			if not fits.call(line + letter):
+				lines.append(line)
+				line = ""
+			line += letter
+	if line != "":
+		lines.append(line)
+	return lines
 
 
 # The stop's festoon lights strung between two poles on the right of the road, the land's own touch.

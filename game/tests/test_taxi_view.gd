@@ -40,12 +40,19 @@ func test_app_says_whats_happening(t):
 
 
 func test_late_ring_says_how_long_in_town(t):
-	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0)), "You'd have about 40 minutes in town.", "a ring at 3:35 pm")
-	t.eq(TaxiApp.late_line(a_day(15.0)), "You'd have about 75 minutes in town.", "at 3 on the dot")
-	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0)), "You'd have about 35 minutes in town.", "rounded down to 5")
-	t.eq(TaxiApp.late_line(a_day(14.9)), "", "only after 3 pm")
-	t.eq(TaxiApp.late_line(a_day(16.0)), "", "nor once Wal's stopped running to town")
-	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)})), "", "nor once one's coming")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes in town.", "a ring at 3:35 pm")
+	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes in town.", "at 3 on the dot")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes in town.", "rounded down to 5")
+	t.eq(TaxiApp.late_line(a_day(14.9), SAM), "", "only after 3 pm")
+	t.eq(TaxiApp.late_line(a_day(16.0), SAM), "", "nor once Wal's stopped running to town")
+	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)}), SAM), "", "nor once one's coming")
+	# Only while I could ring: not from town, nor short of the fare.
+	var away := a_day(15.5)
+	away.people[SAM].where = Town.IN_TOWN
+	t.eq(TaxiApp.late_line(away, SAM), "", "not from town")
+	var poor := a_day(15.5)
+	poor.money = 9
+	t.eq(TaxiApp.late_line(poor, SAM), "", "nor when the fare's too dear")
 
 
 func test_ring_is_greyed_with_the_reason(t):
@@ -96,6 +103,45 @@ func test_strip_names_whos_coming(t):
 	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {}, "until": 99.0, "warned": false}, "Jo", 98.9, "home"), "Wal's cab home is at the rank. 0:06")
 
 
+func test_coming_shows_while_it_would_buy_time(t):
+	var at := 3 * 24 + 9.0
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	var cap := at + 7.0
+	var fresh := cab("waiting", at, at + Taxi.WAITS)
+	t.ok(CabStrip.shows_coming(fresh, JO, at, cap), "not held yet: saying I'm coming is worth it")
+	# Pressed as it pulled up: the hold ends before the cab would go anyway, so pressing again buys nothing.
+	var held := cab("waiting", at, at + Taxi.WAITS, {"holds": {JO: at + Taxi.HOLDS}})
+	t.ok(not CabStrip.shows_coming(held, JO, at + 2.0 * second, cap), "a press now adds nothing")
+	# Later on, a press would hold it past when it goes: Coming! is back.
+	var later := at + Taxi.WAITS - 1.0 * second
+	t.ok(CabStrip.shows_coming(held, JO, later, cap), "a press now holds it longer")
+	var still := at + 20.0 * second
+	t.ok(CabStrip.shows_coming(held, JO, still, cap), "while my hold's still on, a press now holds it longer")
+	t.ok(not CabStrip.shows_coming(held, JO, still, at + Taxi.WAITS + 2.0 * second), "but not when the day's last cab can't wait")
+	var most := cab("waiting", at, at + Taxi.HOLDS_AT_MOST, {"holds": {JO: at + Taxi.HOLDS_AT_MOST}})
+	t.ok(not CabStrip.shows_coming(most, JO, at + Taxi.HOLDS_AT_MOST - 1.0 * second, cap), "nor past how long Wal waits at most")
+	# A hold that's run out is as good as none.
+	var gone := cab("waiting", at, at + Taxi.HOLDS_AT_MOST, {"holds": {JO: at + Taxi.HOLDS}})
+	t.ok(CabStrip.shows_coming(gone, JO, at + Taxi.HOLDS + second, cap), "my hold's run out")
+	t.eq(CabStrip.line(gone, JO, at + Taxi.HOLDS + second), "Wal's cab is here for town. %s" % CabStrip.countdown(gone.until, at + Taxi.HOLDS + second), "not coming any more")
+	gone.riders = [SAM]
+	t.eq(CabStrip.line(gone, SAM, at + Taxi.HOLDS + second), "In Wal's cab: Sam. %s" % CabStrip.countdown(gone.until, at + Taxi.HOLDS + second), "nobody's said they're coming lately")
+	# And it matches what the host does with a press.
+	start([SAM, JO])
+	land.state.hour = 9.0
+	land.state.money = 100
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	land.state.taxi.out.merge({"doing": "waiting", "at": Pages.now(land.state), "until": Pages.now(land.state) + Taxi.WAITS}, true)
+	t.eq(land.request(JO, "taxi_coming", {}), "")
+	var now := Pages.now(land.state)
+	t.ok(not CabStrip.shows_coming(land.state.taxi.out, JO, now, Taxi.today_at(land.state, Taxi.LEAVES_BY)), "pressed")
+	var until: float = land.state.taxi.out.until
+	land.state.hour += Taxi.WAITS - 1.0 * second
+	t.ok(CabStrip.shows_coming(land.state.taxi.out, JO, Pages.now(land.state), Taxi.today_at(land.state, Taxi.LEAVES_BY)), "later")
+	t.eq(land.request(JO, "taxi_coming", {}), "")
+	t.ok(land.state.taxi.out.until > until + 3.0 * second, "and pressing then did hold it longer")
+
+
 func test_strip_only_where_the_cab_is(t):
 	# Out cab waiting: the strip shows at the stop, not in town. Home cab waiting: in town, not at the stop.
 	var now := 3 * 24 + 9.0
@@ -131,17 +177,58 @@ func test_the_ride_card_is_for_whoever_rides(t):
 	t.eq(RideCard.cab_of(state, SAM), "", "it closes in town")
 
 
+func test_a_long_stop_name_fits_the_board(t):
+	var short := RideCard.board_rows("TRY")
+	t.eq(short, PixelFont.rows_of("TRY"), "a short name on one line")
+	for name in ["WWWWWWWWWWWWWWWW", "THE LONG PADDOCK STOP", "W".repeat(Homestead.PLACE_LETTERS)]:
+		var rows := RideCard.board_rows(name)
+		t.ok(not rows.is_empty(), "never blank: %s" % name)
+		t.ok(rows.all(func(row): return (row as String).length() <= RideCard.SIGN_WIDEST - RideCard.BOARD_EDGE), "fits: %s" % name)
+		var ink := func(list: Array) -> int: return "".join(list).count("#")
+		t.eq(ink.call(rows), ink.call(PixelFont.rows_of(name.replace(" ", ""))), "every letter's there: %s" % name)
+	t.eq(RideCard.board_lines("THE LONG PADDOCK STOP")[0], "THE LONG", "broken between words")
+	t.eq(RideCard.board_lines("TRY"), ["TRY"])
+	# And it's drawn: far more of the words' colour than on a board with no name.
+	var inked := func(name: String) -> int:
+		var drawn := RideCard.image(true, false, name)
+		var many := 0
+		for y in RideCard.SIZE.y:
+			for x in RideCard.SIZE.x / 2:
+				many += 1 if drawn.get_pixel(x, y).is_equal_approx(RideCard.BOARD_HOME_WORDS) else 0
+		return many
+	var name := "WWWWWWWWWWWWWWWW"
+	t.ok(inked.call(name) - inked.call("") >= "".join(PixelFont.rows_of(name)).count("#"), "the name's on the board")
+
+
 func test_the_cab_rolls_in_waits_and_rolls_on(t):
 	var day := 3 * 24.0
 	var at := day + 9.0
 	var state := a_day(9.0, {"out": cab("coming", at, at)})
 	var second := 1.0 / Day.SECONDS_AN_HOUR
-	t.eq(CabLook.pose(state, at - 3.0 * second, Town.STOP), {}, "not yet in sight")
-	var half: Dictionary = CabLook.pose(state, at - 1.0 * second, Town.STOP)
-	t.ok(half.at.x > CabLook.FROM_X and half.at.x < Taxi.STAND.x, "rolling in: %s" % [half])
-	t.near(half.at.y, Taxi.STAND.y, "along the verge")
-	t.ok(CabLook.pose(state, at - 1.999 * second, Town.STOP).at.x < CabLook.FROM_X + 0.01, "from x -12")
+	t.eq(CabLook.pose(state, at - (CabLook.IN_SIGHT + 1.0) * second, Town.STOP), {}, "not yet in sight")
+	# It comes with the traffic, nose first: along the near lane from the east, then eases off onto the verge at the stand.
+	var first: Dictionary = CabLook.pose(state, at - (CabLook.IN_SIGHT - 0.001) * second, Town.STOP)
+	t.near(first.at.y, Plot.NEAR_LANE, "in the near lane: %s" % [first])
+	t.ok(first.at.x > CabLook.PULLS_OFF, "east of where it pulls off")
+	var was: Dictionary = first
+	var on_the_verge := false
+	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0) - 1, -1, -1):
+		var now: Dictionary = CabLook.pose(state, at - tenth / 10.0 * second, Town.STOP)
+		t.near(now.facing, PI, "facing -x all the way")
+		t.ok(now.at.x < was.at.x, "always on, never back: %s then %s" % [was, now])
+		t.ok(now.at.y >= was.at.y - 0.0001, "only ever towards the verge")
+		if now.at.x > CabLook.PULLS_OFF:
+			t.near(now.at.y, Plot.NEAR_LANE, "in the lane till it pulls off")
+		on_the_verge = on_the_verge or absf(now.at.y - Taxi.STAND.y) < 0.01 and now.at.x > Taxi.STAND.x + 0.01
+		was = now
+	t.ok(on_the_verge, "on the verge before it stops")
 	near_spot(t, CabLook.pose(state, at, Town.STOP).at, Taxi.STAND)
+	# Its wheels roll forwards.
+	var look := CabLook.new()
+	look.show_pose(CabLook.pose(state, at - 1.0 * second, Town.STOP))
+	look.show_pose(CabLook.pose(state, at - 0.9 * second, Town.STOP))
+	t.ok(look._rolled > 0.0, "wheels roll forwards: %s" % look._rolled)
+	look.free()
 	state.taxi.out = cab("waiting", at, at + 0.5)
 	var waiting: Dictionary = CabLook.pose(state, at + 0.1, Town.STOP)
 	near_spot(t, waiting.at, Taxi.STAND)
@@ -161,14 +248,17 @@ func test_the_dropping_off_cab_gives_way(t):
 	near_spot(t, CabLook.pose(state, at + second, Town.STOP).at, Taxi.STAND, "dropping friends off")
 	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key"), "home")
 	state.taxi.out = cab("coming", at + 0.5, at + 0.5)
-	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key", ""), "", "the cab to town is coming: the one dropping off isn't drawn")
+	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key", ""), "home", "the cab to town isn't in sight yet: the one dropping off stays")
+	state.taxi.out = cab("coming", at + 2.0 * second, at + 2.0 * second)
+	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key", ""), "out", "the cab to town is in sight: the one dropping off isn't drawn")
 	state.taxi.out = cab("waiting", at, at + 0.5)
 	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key"), "out", "only one at the stand")
 	# On the road home, it pulls up at the stop over its last two seconds.
 	state.taxi.out = {}
 	state.taxi.home = cab("going", at, at - Taxi.RIDE)
-	t.eq(CabLook.pose(state, at - 3.0 * second, Town.STOP), {}, "")
-	t.ok(CabLook.pose(state, at - 1.0 * second, Town.STOP).at.x < Taxi.STAND.x, "pulling up")
+	t.eq(CabLook.pose(state, at - (CabLook.IN_SIGHT + 1.0) * second, Town.STOP), {}, "")
+	var pulling: Dictionary = CabLook.pose(state, at - 1.0 * second, Town.STOP)
+	t.ok(pulling.at.x > Taxi.STAND.x and pulling.facing == PI, "pulling up nose first, from the east: %s" % [pulling])
 
 
 func test_a_cab_waits_at_the_rank(t):
@@ -362,6 +452,55 @@ func test_the_whole_trip_on_screen(t):
 	t.eq(Homestead.where_of(land.state, SAM), Town.STOP, "home")
 	t.eq(main.folks.place, Town.STOP, "")
 	t.ok(main.cab_look.visible, "the cab drops me at the stand")
+	close_main()
+
+
+# The cab's strip, its hint and its card when something else is going on: holding something to set down, a chat, and the
+# host going away mid-ride.
+func test_the_cab_at_odd_moments(t):
+	await open_main()
+	var tree: SceneTree = Engine.get_main_loop()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
+	tell()
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	await run_for(6.0)
+	land.stand(SAM, BY_THE_CAB)
+	main.folks.spot = BY_THE_CAB
+	main.folks.facing = WEST
+	# A bell in my hand, its outline out: F still hops in, and the hint says so.
+	var bar := Bag.empty(Things.BAR)
+	Bag.put(bar, "bell", 1)
+	land.set_person(SAM, {"bar": bar})
+	tell()
+	main.hands.pick_slot(0)
+	await frames()
+	main._pointer = main.screen.on_screen(Vector3(BY_THE_CAB.x + 2.0, 0.0, BY_THE_CAB.y + 2.0))
+	main.hands.step(0.016, main._pointer, true)
+	t.ok(main.hands.is_setting_down(), "the bell's outline follows the pointer")
+	t.eq(main._what_now(), [Keys.part("use_facing"), {"words": "Hop in"}], "F and the hint agree")
+	# A chat with a friend: the strip still shows the cab's waiting.
+	main.start_talk(Chats.BY_MOOD.values()[0])
+	# Once the chat's risen into place.
+	await tree.create_timer(1.0).timeout
+	await frames(2)
+	t.ok(not main.hud.visible, "the hotbar's put away for the chat")
+	t.ok(main.cab_strip.visible, "but the strip stays")
+	t.ok(main.cab_strip.get_rect().end.y <= main.talk.top_of_board(), "over the chat's board, not under it")
+	main.end_talk()
+	# In it and away, then the host goes: nothing of the cab's left, and the music's its own again.
+	press(KEY_F)
+	tell()
+	await frames()
+	main.cab_strip.go_button.pressed.emit()
+	tell()
+	await frames(2)
+	t.ok(main.ride_card.visible, "riding")
+	t.ok(main._radios.music.cab_level >= 0.0, "the cab's radio")
+	Session.lost_host.emit(false)
+	t.ok(not main.ride_card.visible and not main.cab_strip.visible, "the card's gone at once")
+	t.eq(main._radios.music.cab_level, -1.0, "the notice's music isn't the cab's")
 	close_main()
 
 

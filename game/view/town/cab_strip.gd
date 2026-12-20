@@ -31,11 +31,12 @@ func show_for(in_state: Dictionary, me: String) -> void:
 		return
 	var cab := Taxi.cab_of(in_state, key)
 	var is_in: bool = me in cab.get("riders", [])
-	var text := line(cab, me, Pages.now(in_state), key)
+	var now := Pages.now(in_state)
+	var text := line(cab, me, now, key)
 	if words.text != text:
 		words.wraps_at = WORDS_WIDE if Brush.words_size(text, -1.0, WORDS_SIZE).x > WORDS_WIDE else -1.0
 		words.text = text
-	coming_button.visible = not is_in and not cab.get("holds", {}).has(me)
+	coming_button.visible = not is_in and shows_coming(cab, me, now, Taxi.today_at(in_state, Taxi.LEAVES_BY if key == "out" else Taxi.LAST_HOME))
 	go_button.visible = shows_go(cab, me)
 	out_button.visible = is_in
 
@@ -52,11 +53,35 @@ static func cab_for(in_state: Dictionary, me: String) -> String:
 	return ""
 
 
+# Coming! shows while pressing it would do something: say I'm coming when I haven't, or my hold's run out, or hold the cab a
+# good few seconds longer than it would wait now. A press holds it Taxi.HOLDS from now, but never past HOLDS_AT_MOST after
+# it pulled up, nor cap, the latest that cab ever leaves.
+const LONGER := 3.0 / Day.SECONDS_AN_HOUR
+
+
+static func shows_coming(cab: Dictionary, me: String, now: float, cap: float) -> bool:
+	var holds := holding(cab, now)
+	if not holds.has(me):
+		return true
+	var hold := minf(now + Taxi.HOLDS, minf(cab.get("at", now) + Taxi.HOLDS_AT_MOST, cap))
+	return hold > holds[me] + LONGER and hold > cab.get("until", now) + LONGER
+
+
+# Who's said they're coming and hasn't run out yet: {name: until when}.
+static func holding(cab: Dictionary, now: float) -> Dictionary:
+	var holds: Dictionary = cab.get("holds", {})
+	var out := {}
+	for name in holds:
+		if holds[name] > now:
+			out[name] = holds[name]
+	return out
+
+
 # What the strip says to me about a waiting cab, at now.
 static func line(cab: Dictionary, me: String, now: float, key := "out") -> String:
 	var left := countdown(cab.get("until", now), now)
 	var riders: Array = cab.get("riders", [])
-	var holds: Dictionary = cab.get("holds", {})
+	var holds := holding(cab, now)
 	if not me in riders:
 		var here := "Wal's cab is here for town." if key == "out" else "Wal's cab home is at the rank."
 		var start := "You're coming." if holds.has(me) else here
