@@ -212,6 +212,7 @@ func line_size(parts: Array) -> Vector2:
 	return out
 
 
+# Words parts in ink, unless a part has its own (written with no edge, for a light box).
 func line(parts: Array, corner: Vector2, ink := LIGHT) -> void:
 	var middle := corner.y + line_size(parts).y / 2.0
 	var x := corner.x
@@ -226,6 +227,10 @@ func line(parts: Array, corner: Vector2, ink := LIGHT) -> void:
 		elif part.has("key"):
 			box(rect, LIGHT, DARK)
 			write(_on, part.key, _baseline(part.key, rect.get_center(), WORDS), DARK)
+		elif part.has("ink"):
+			# Its own ink as it is, with no dark edge: for words on a light box.
+			var font_size: int = part.get("size", WORDS)
+			write(_on, part.words, _baseline(part.words, rect.get_center(), font_size), part.ink, font_size)
 		else:
 			words(part.words, rect.get_center(), part.get("size", WORDS), ink)
 		x += size.x

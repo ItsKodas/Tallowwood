@@ -71,9 +71,29 @@ func test_marks_over_plates_and_stations(t):
 	t.eq(Overlay.order_marks_of(state), [{"id": 6, "dish": "fruit_cup", "is_make": true}], "nothing for one already being brought")
 
 
+# Task 10's window: tags over a fridge, the prep table beside it and the fryer covered each other. One that would cover a
+# tag already drawn goes up over it, as far as it takes, and one clear of them all stays put.
+func test_tags_side_by_side_never_cover_each_other(t):
+	var fridge := Rect2(100.0, 100.0, 120.0, 20.0)
+	var drawn: Array[Rect2] = [fridge]
+	t.eq(Overlay.clear_of(Rect2(300.0, 100.0, 120.0, 20.0), drawn, 2.0), Rect2(300.0, 100.0, 120.0, 20.0), "clear: stays put")
+	var table := Overlay.clear_of(Rect2(150.0, 108.0, 160.0, 20.0), drawn, 2.0)
+	t.eq(table, Rect2(150.0, 78.0, 160.0, 20.0), "over the fridge's, a gap between")
+	drawn.append(table)
+	var fryer := Overlay.clear_of(Rect2(60.0, 104.0, 200.0, 20.0), drawn, 2.0)
+	t.eq(fryer, Rect2(60.0, 56.0, 200.0, 20.0), "over both")
+	drawn.append(fryer)
+	for i in drawn.size():
+		for j in range(i + 1, drawn.size()):
+			t.ok(not drawn[i].intersects(drawn[j]), "%s and %s" % [drawn[i], drawn[j]])
+
+
 func test_the_ticket_says_out_of_that(t):
 	var parts := Overlay.ticket_parts({"id": 7, "dish": "garden_salad", "order": true, "out": true})
 	t.ok(parts.any(func(part): return part.get("words", "") == "Out of that"), "")
+	# Task 10's window: "fruit cup Out of that" read as one line, so it's in red, apart from the dish's name.
+	t.eq(parts[-1].get("ink"), Overlay.BOARD_CLOSED, "in red")
+	t.ok(not parts[1].has("ink"), "the dish's name in the ticket's own ink")
 	t.ok(not Overlay.ticket_parts({"id": 7, "dish": "garden_salad", "order": true}).any(func(part): return part.get("words", "") == "Out of that"), "")
 	t.eq(Overlay.ticket_parts({"id": 7, "item": "wood", "many": 3}), [{"icon": "wood"}, {"words": Things.some("wood", 3)}], "goods as before")
 
@@ -129,6 +149,7 @@ func test_the_list_fits_beside_the_hotbar(t):
 	await open_main()
 	var window := main.get_window()
 	var was := window.size
+	t.ok(main.orders_list.get_index() < main.hud.get_index(), "drawn under the hint line, which can be wider than the hotbar")
 	for n in 7:
 		land.change({"do": "meal_order", "id": 100 + n, "order": order("hot_chips", n + 1, MealOrders.READY, "Standing by the counter", "Christopher")})
 	for change in land.take_changes():
@@ -141,7 +162,7 @@ func test_the_list_fits_beside_the_hotbar(t):
 		var at := "%dx%d: %s, %s" % [size.x, size.y, rect, bar]
 		t.ok(main.orders_list.visible, at)
 		t.ok(not rect.intersects(bar), "clear of the hotbar and the lines over it: " + at)
-		t.ok(rect.end.x <= bar.get_center().x, "left of the middle: " + at)
+		t.ok(rect.end.x <= bar.get_center().x - Hud.GAP * 2.0, "left of the middle, clear of me there: " + at)
 		t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "on the screen: " + at)
 		t.eq(rect.position.x, Hud.MARGIN, "at the left: " + at)
 		t.eq(main.orders_list.drawn_lines().size(), 7, "six lines and more: " + at)

@@ -722,3 +722,162 @@ Raised by the reviewers. Each is a call for the owner.
 8. **Performance on a busy big land:** hands looking through prep tables cost about one `wanted_dish` (10 to 18 ms) a step
    on the host. To be made cheaper (cache menu and fridge counts per `plan_marker`) after the hot food merge; measure
    before a Steam release.
+
+## Calls made for the owner while building step 2
+
+As with steps 1a and 1b, these are calls the plan, its reviewers and the build made. They're written as they ended up,
+after the reviews. Each says how to undo it.
+
+**Orders and the one question**
+
+- **Call made for the owner: orders are a new saved field, `state.meal_orders`, keyed by customer.** They're cleared on
+  every load (customers never last past a save, as tickets and queues don't) and at day's end. *Undo:* keep them across a
+  load, which needs customers saved too.
+- **Call made for the owner: Take orders only is fixed for each customer when they decide at the road sign,** so switching
+  a till mid-rush serves everyone already on the way as before. *Undo:* read the switch when they reach the front.
+- **Call made for the owner: a Take orders only till takes an order for a hot dish with no hot plate yet,** while the zone
+  has a hotbox, since it can be fried while they wait. Take and serve keeps the hot food rule (only with a hot plate to
+  hand). *Undo:* the same rule at both.
+- **Call made for the owner: what Make it means.** A finished station of the dish's kind can reach one go's worth (a
+  recipe, or one portion for the fryer) or a whole batch's raw makings (potatoes for chips). The station is in the order's
+  zone, or in the back store within 14 tiles of the till. Fridge room isn't checked, and what's in our bags doesn't count.
+  So the fryer shows Out of it to someone holding cut chips with none in storage, and with only potatoes in reach the tag
+  says "Make: Bag of hot chips" over the fryer, though cutting comes first at the prep table. *Undo:* count bags, check
+  room, or tag the first step (once the hot food session's routes exist).
+- **Call made for the owner: Ready plates are those the till's staff would fetch from.** A hotbox's count only while hot.
+  *Undo:* count any fridge or hotbox in the zone.
+- **Call made for the owner: orders outlive their till and its zone.** Each keeps where its till stood and its kind. With
+  the till gone, plates and stations are looked for around that spot, plus its zone while that zone still exists, and
+  standing spots are found from where its queue began. Staff never say "we're out" for those orders. *Undo:* drop an order
+  with its till, and the customer leaves.
+- **Call made for the owner: orders are worked out on the host at most once a second after a change, and every 2 s
+  anyway** (hot plates dry by the clock), and at once when an order is taken or someone's told. Who's bringing what is
+  looked at every 0.2 s while anyone is. It costs nothing with no orders. *Undo:* work them out every step.
+- **Call made for the owner: stations of one kind in one zone, in the same building or all outdoors, share one reach per
+  pass** (the lowest id's), to keep the host's checks cheap. A table at the far edge of a big zone may be counted as
+  reaching a crate only its neighbour reaches; staff still check their own table before making. *Undo:* one reach per
+  table, if the timing allows.
+- **Call made for the owner: two small additions to the hot food files,** `Dishes.made_from` and `Dishes.makers`, and a
+  makers list in the zones index, so the oven needs no code here. *Undo:* none needed; they change nothing on their own.
+
+**Waiting**
+
+- **Call made for the owner: where they wait.** The owner's "closest seating area" wins over good spots: the nearest free
+  seat they can walk to, and a seat at a good spot only if it's no more than 3 tiles further from the till. Inside, it's
+  the free seat in that building nearest the till, and an indoor seat counts as a good spot only from comforts in the same
+  building. Outside, or inside with no free seat, free outdoor seats within 22 tiles of the till. With no seat, a free tile
+  reached from the queue's first tile (never the server's side, the server's own tile or a car park lane), within 3 tiles,
+  then 5, then 7, before sharing. *Undo:* good spots first, then nearest.
+- **Call made for the owner: patience while waiting is 150 s from when the order's taken, plus 30 at a good spot,** as the
+  queue's seat bonus. When an order turns out to be out, the ring carries on as it was. *Undo:* start it again on choosing
+  again.
+- **Call made for the owner: the $1 tip is only for someone served at their seat,** as the spec says. A customer standing
+  by the counter pays the price. *Undo:* tip standers too.
+- **Call made for the owner: the where words.** "Table by the fire" (the seat, then the best thing around it as the rest
+  area counts it), "Bench outside" with nothing around, "Inside", and "Standing by the counter" (or "... bell"). Seat
+  words: Table, Bench, Log bench, Stump. Nearby things: fire, lantern, lights, planter, birdbath, pond, barbecue, flowers,
+  trees. *Undo:* reword any of them.
+
+**Carrying it over**
+
+- **Call made for the owner: claims.** A player's pickup claims the oldest unclaimed order of that dish that the fridge or
+  fryer could have fed, leaving alone any order a staff hand is fetching for. The claim then follows the carrier: within 4
+  tiles of another customer waiting for that dish, and nearer them by more than 0.05 tiles for 1 s, it moves there; a tie
+  keeps the claim already held. Staff claim only the order they fetched for. Whoever reaches the customer first serves,
+  and the other carrier's claim moves on, as it does when a customer gives up. Asleep, knocked out, gone, or holding a cold
+  hot plate: no claim. *Undo:* claims stay where they're made.
+- **Call made for the owner: F on a waiting customer** (within 1.3 tiles, in front) comes before sitting down when I hold
+  their dish or their order is out. Behind a till with a ticket, the till comes first. *Undo:* a seat beside me first.
+- **Call made for the owner: the new words.** "That's not theirs" is "Wrong dish." and "Tell them" is "Say we're out of
+  it", since the owner's rule rules out the they-form for a person. The hint lines are "Take the order", "Hand over the
+  garden salad", "Waiting for the garden salad", and "Out of that." before "Say we're out of it" at the till, with the
+  dish's name in lower case. "Pay when the food arrives." shows under the switch while Take orders only is on. *Undo:*
+  reword any of them.
+
+**Running out**
+
+- **Call made for the owner: choosing again.** From their own wants, in the order they drew them, on that till's list and
+  not out. A dish counts as out for them as if they'd ordered last, so they're never offered a plate an earlier order has
+  taken. A dish they've been told is out is dropped from their wants for good. With none left, "No worries, another time",
+  counted nowhere. With the till gone, a told customer leaves the same way, as there's no list to choose from. *Undo:*
+  offer any dish that isn't out for the oldest order.
+- **Call made for the owner: saying it's out, at the till or after, looks at the order again first,** so nobody is told
+  about a dish that's just come back. *Undo:* trust the state already worked out.
+
+**Staff**
+
+- **Call made for the owner: Counter hands work only their own till's orders; Whatever's-needed hands their zone's.**
+  Saying it's out comes before carrying, because it's quick and frees the customer. *Undo:* let Counter hands carry any
+  order in their zone.
+- **Call made for the owner: a Counter hand out on an order still counts as serving their till,** so no bell rings and
+  goods buyers wait for them rather than going to the honesty box. They're called back only before they've picked up the
+  plate. *Undo:* count the till as unserved while they carry.
+- **Call made for the owner: an order staff can't reach is skipped while the way is unchanged** (the same check as their
+  other walks: what's blocking, the cars, the fridge and where the customer is), so a hand never loops on it. *Undo:* try
+  it again every look.
+- **Call made for the owner: Prep staff make the oldest Make it order's dish** at a table in that zone, unless someone's
+  already making it there; a lot of five covers several orders. Making is the step's one slow look. A refusal is
+  remembered for that dish, against what the look read, for at least 2 s and at most 30 s. Staff never fry (as the hot
+  food session built them), so a fried order waits for one of us. *Undo:* look again every step.
+- **Call made for the owner: staff make ordered dishes at any hour.** The 7 pm stop (`MAKES_UNTIL`) now limits only making
+  for stock, so a customer who ordered at 6:59 pm is still fed. *Undo:* stop making orders at 7 pm too, and those
+  customers give up.
+- **Call made for the owner: a Prep hand out on a help trip is called back for an order,** unless that dish was already
+  refused at their table; a refused one is looked at again once its memory allows. *Undo:* let them finish the trip first.
+
+**The Orders list and tags**
+
+- **Call made for the owner: the Orders list sits bottom left, beside the hotbar,** hidden in build mode (the tray takes
+  the bottom), on the map, in a chat, and behind the morning card. It keeps clear of the hotbar plus a fixed space over it
+  for the hint line and Sleep, so it never moves as they come and go, and it's drawn under the hint line. Too wide to fit,
+  it cuts the bringers' names short (never under four letters) and then the where column (never narrower than Inside).
+  In the smallest window (1090x617) it can't fit beside the hotbar, so it sits just above that space, left of the middle.
+  The heading is "Orders". *Undo:* let it move up with the hint line instead.
+- **Call made for the owner: the list's words and colours.** Dish words come from each dish's single name ("Garden
+  salad", "Bag of hot chips"). Ready is the game's "good" green and Out of it its "poor" red, which read on the dark box;
+  the open and closed board colours the plan named were too dark there. *Undo:* the board colours.
+- **Call made for the owner: with more than six orders, every Out of it order is among the six,** still shown oldest
+  first, then "+3 more". *Undo:* the six oldest, whatever they say.
+- **Call made for the owner: order tags hide in build mode and behind a panel,** as storage markers do, one tag per build
+  per dish. A tag that would cover another, as over a fridge beside a prep table, goes up over it. *Undo:* let them
+  overlap.
+- **Call made for the owner: "Out of that" on a ticket is in the CLOSED board's red,** so "fruit cup Out of that" doesn't
+  read as one phrase. *Undo:* the ticket's own ink.
+- **Call made for the owner: the hint line says what F does.** Facing a customer while F would sit down or open something,
+  the hint says that; "Waiting for the garden salad" shows only when F has nothing else to do. *Undo:* the customer's
+  line first.
+
+### For the owner to decide later (not built in step 2)
+
+Raised by the planner and the reviewers. Each is a call for the owner.
+
+1. **Staff never fry, so a fried order can wait out its patience.** With only staff around, a chips order shows Make it (a
+   player could fry it) until the customer gives up, and that counts as a give-up. Options: Out of it at a Take orders
+   only till unless one of us is here; not counting those give-ups; or staff frying (the hot food session's).
+2. **Tip size.** The tip is a flat $1, as the spec has it after review. The player review suggests 10 to 15% of the
+   price, at least $1, so a dear dish is worth the walk. Prices weren't checked.
+3. **Players may have nothing to carry at lunch.** With staff carrying Ready orders (and a player's pickup leaving a staff
+   hand's order alone), players in a staffed shop may only make food. Check at playtest whether four staff leave one or
+   two friends idle.
+4. **With seven or more orders all Out of it, the seventh is hidden** behind "+N more". It's rare and short-lived (those
+   customers are told and choose again), so it's left as is.
+5. **Orders cleared at day's end aren't counted anywhere,** and neither are run-outs ("No worries, another time").
+   `today.gave_up` is counted but no screen shows it. Should the morning card show them, and give-ups?
+6. **For the hot food session (stove and oven):** a cooked-to-order dish (`plates_in: []`) is never in
+   `Tills.dishes_kept`, so no till offers it yet; `dishes_kept` should count it by its station in the zone. Their spec
+   asks about 4 minutes of waiting for cooked-to-order dishes, against this step's 150 s, so they'll want a wait per dish.
+   Each oven dish goes in `Dishes.made_from`, or that reads a route's last step. Staff frying and the Cook job are theirs
+   too.
+7. **Regulars on The Usual** ("Mick's usual" on the list, no icon over them) wait until The Usual is built.
+8. **A re-chosen ticket can flip to "Out of that" within about 2 s** when another till, worked out first, holds a ticket
+   for the same last plate. The server sees the change and says so.
+9. **A till switched back to Take and serve leaves its waiting orders to others** (a Whatever's-needed hand, or one of
+   us).
+10. **A player at a Prep post making another dish makes the helper bounce:** the helper is called back for an order,
+    finds the table in use, and goes again every 2 s while the player stays. Step 1b's call-back for a wanted dish has the
+    same gap.
+11. **Speed follow-up after hot food:** `kitchen.prep` could use the station lists (`near_station`) instead of looking
+    through storage each time. Starting a lot costs about 6 ms on the host today.
+12. **Ordered dishes are made at any hour** (see the call above). Say if staff should stop at 7 pm for orders too.
+13. **Step 1b's decide-later #8** (`wanted_dish` cost) is now about 2.8 ms a table; nothing more here. Step 3 (the menu
+    board's meal on the Orders list) is planned with step 3.

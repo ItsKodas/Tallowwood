@@ -75,12 +75,12 @@ func shown() -> Array:
 
 # Bottom left, beside the hotbar: bar is it and the room over it (Hud.bar_room). Names, then where, are cut short to fit
 # beside it. If it still won't (a small window, where the letters can't get smaller), it goes just above it, cut short to
-# stay left of the middle, where I am.
+# stay left of the middle, where I am, with two gaps' room for me (one brushed my shoulder in the smallest window).
 func keep_clear_of(bar: Rect2) -> void:
 	if not visible:
 		return
 	var beside := floorf(bar.position.x - Hud.MARGIN - Hud.GAP)
-	var half := floorf(bar.get_center().x - Hud.MARGIN - Hud.GAP)
+	var half := floorf(bar.get_center().x - Hud.MARGIN - Hud.GAP * 2.0)
 	if _scale != Brush.screen_scale() or beside != _beside or half != _half:
 		_beside = beside
 		_half = half

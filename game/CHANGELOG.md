@@ -59,6 +59,16 @@ version, and the title screen says which one you've got.
   Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
   you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
+- Counters and bells can Take orders only, set in Business (Y). The customer orders without paying, then sits at the
+  nearest free seat (inside, if the counter is) or waits by the counter, and pays when the food arrives, with a $1 tip
+  at a seat.
+- The Orders list, bottom left, shows every order oldest first: where the customer is, and whether it's Ready (in green),
+  needs making, out (in red), or who's bringing it. Anything out is always on it. Tags over the fridge, hotbox, prep
+  table or fryer say where to get it or make it.
+- Picking up a plate claims an order for that dish, so two of us never carry the same one. Press F facing the customer to
+  hand it over.
+- Run out of something? Press F to say so, at the counter or where the customer waits, and another dish gets picked.
+- Staff take orders, say when something's out, carry food out when it's quiet, and make what's ordered first.
 
 ## 0.6.0 (19 December 2026)
 
