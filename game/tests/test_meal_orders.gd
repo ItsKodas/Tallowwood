@@ -22,6 +22,30 @@ func states(orders: Dictionary) -> Dictionary:
 	return out
 
 
+const MAKINGS := {"lettuces": 1, "tomatoes": 1, "radishes": 1}
+
+
+# What the station reaches through its list is what the game gives it: Kitchen.cooks_from over Homestead.storage_for.
+func same_reach(t, station: int) -> void:
+	var build: Dictionary = land.state.builds[station]
+	var ours: Array = Kitchen.cooks_from(land.state, build, null, MealOrders.near_station(land.state, station))
+	var game: Array = Kitchen.cooks_from(land.state, build)
+	ours.sort()
+	game.sort()
+	t.eq(ours, game, "%d reaches what the game gives it" % station)
+
+
+# Floors over these tiles, from one corner to the other, and walls all round them.
+func walled(from: Vector2i, to: Vector2i) -> void:
+	var cells := Plot.cells(Rect2i(from, to - from + Vector2i.ONE))
+	for cell in cells:
+		land.change({"do": "piece", "at": Edges.of_cell(cell), "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
+	for cell in cells:
+		for side in Plot.SIDES:
+			if not cell + side in cells:
+				land.change({"do": "piece", "at": Edges.between(cell, cell + side), "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+
+
 # Whether any build already stands on one of these tiles.
 func is_taken(cells: Array) -> bool:
 	return land.state.builds.values().any(func(build): return Plot.cells_of(build).any(func(cell): return cell in cells))
@@ -91,7 +115,7 @@ func test_a_new_fridge_counts_once_filled(t):
 	t.eq(states({7: order}), {7: [MealOrders.READY, second, 0]}, "")
 
 
-# The back store's grid and the table's list are kept while only other builds change, and built again once the back
+# The grid and the table's list are kept while only other builds change, and built again once the back
 # store's storage moves: a crate carried within the table's 16 tiles counts at once, and one carried off stops counting.
 func test_a_back_store_crate_moved_counts_where_it_is(t):
 	shop()
@@ -105,6 +129,83 @@ func test_a_back_store_crate_moved_counts_where_it_is(t):
 	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "carried near the table")
 	land.change({"do": "build", "id": back, "build": land.state.builds[back].merged({"cell": Vector2i(60, 40)}, true)})
 	t.eq(states({7: order})[7][0], MealOrders.OUT, "and carried off again")
+
+
+# Review I1: inside a building a table cooks from that building's storage, out to 30 tiles, and not from a crate outside,
+# as prep has it. Walls put up after the list was made count at once.
+func test_indoors_a_table_reaches_only_its_building(t):
+	shop()
+	var inside := out_back(Vector2i(38, 10), MAKINGS)
+	var outside := out_back(Vector2i(21, 29), MAKINGS)
+	var order := an_order("garden_salad", 1)
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "out in the open, both are past 16 tiles")
+	walled(Vector2i(19, 9), Vector2i(39, 11))
+	assert(not Roofs.building(land.state, Vector2i(20, 9)).is_empty() and Roofs.building(land.state, Vector2i(21, 29)).is_empty(), "close the table in")
+	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "the building's crate counts from 17 tiles")
+	same_reach(t, table)
+	fill(inside, {})
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "a crate outside, 20 tiles off, doesn't")
+	t.ok(MealOrders.near_station(land.state, table).has(inside) and not MealOrders.near_station(land.state, table).has(outside), "")
+	same_reach(t, table)
+
+
+# Storage with no slots yet isn't in storage_for's list, and goes on it once it's given them, with no build placed.
+func test_storage_given_its_slots_counts_at_once(t):
+	shop()
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(6, 9), "turn": 0, "left": 0, "by": SAM}})
+	assert(Zones.zone_of(land.state, id) == 0, "keep the crate out the back")
+	var order := an_order("garden_salad", 1)
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "")
+	t.ok(not MealOrders.near_station(land.state, table).has(id), "nothing in it yet")
+	land.set_build(id, {"slots": [{"item": "lettuces", "count": 1}, {"item": "tomatoes", "count": 1}, {"item": "radishes", "count": 1}, null]})
+	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "")
+	same_reach(t, table)
+
+
+# Review I2 (a): a table in no zone cooks from whatever storage_for gives it, the shop's crates within 16 tiles too.
+func test_a_back_store_table_reaches_the_shop_crates(t):
+	shop()
+	fill(crate_in, MAKINGS)
+	land.change({"do": "build", "id": table, "build": null})
+	var out_table := put("prep_table", Vector2i(22, 18))
+	var was := Zones.zone_of(land.state, out_table)
+	if was != 0:
+		land.request(SAM, "zone_paint", {"id": was, "from": Vector2i(22, 18), "to": Vector2i(23, 18), "is_on": false})
+	assert(Zones.zone_of(land.state, out_table) == 0, "keep the table out the back")
+	t.eq(states({7: an_order("garden_salad", 1)}), {7: [MealOrders.MAKE, 0, out_table]}, "")
+	same_reach(t, out_table)
+
+
+# Review I2 (b): a fridge in a painted zone with no till is back store, and the counter's staff fetch from it.
+func test_a_fridge_in_a_zone_with_no_till_is_fetched_from(t):
+	shop()
+	var cells := [Vector2i(27, 13), Vector2i(28, 13)]
+	assert(not is_taken(cells), "put the fridge on free tiles")
+	var cold := put("fridge", cells[0])
+	for one in land.state.zones.values():
+		for cell in cells:
+			one.cells.erase(cell)
+	var cold_room: int = land.state.next_zone
+	land.state.zones[cold_room] = {"name": "Cold room", "cells": {cells[0]: true, cells[1]: true}, "by": SAM, "is_auto": false, "is_painted": true}
+	land.state.next_zone += 1
+	Zones.changed()
+	assert(Zones.zone_of(land.state, cold) == cold_room)
+	fill(cold, {"garden_salad": 1})
+	t.ok(cold in Kitchen.stores_for_counter(land.state, land.state.builds[counter], Kitchen.PLATES_FROM), "staff fetch from it")
+	t.eq(states({7: an_order("garden_salad", 1)}), {7: [MealOrders.READY, cold, 0]}, "")
+
+
+# Review M5: storage that becomes something else is seen as what it is now.
+func test_a_crate_made_a_fridge_is_fetched_from(t):
+	shop()
+	var box := out_back(Vector2i(30, 15), {"garden_salad": 1})
+	var order := an_order("garden_salad", 1)
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "plates aren't fetched from a crate")
+	assert(not is_taken([Vector2i(31, 15)]))
+	land.change({"do": "build", "id": box, "build": land.state.builds[box].merged({"what": "fridge"}, true)})
+	assert(Zones.zone_of(land.state, box) == 0, "keep the fridge out the back")
+	t.eq(states({7: order}), {7: [MealOrders.READY, box, 0]}, "")
 
 
 func test_a_hot_dish_reads_the_same_question(t):
@@ -218,11 +319,13 @@ func test_where_words_inside(t):
 
 
 # Sixteen orders at eight tills, none with a plate, so all eight prep tables are looked at on every call: the worst case.
-# The bars are 4 ms warm (eight cooks_from looks over each table's list, about 0.2 ms each outdoors, plus slot counts) and
-# 4 ms cold (just after builds changed: the zones index is new, which other code rebuilds anyway, so it is built before
-# timing; where plates are and which stations make each dish are worked out again, and the back store's grid and each
-# table's list are checked against it and kept). Never loosen them: see Task 2's Step 0. Building the grid and the lists
-# again, after the back store's storage itself changes, is timed and printed too, with no bar of its own (Task 2's report).
+# Three bars of 4 ms, never loosened (Task 2's Step 0 and review I3):
+# - warm: what each table reaches is counted again only where a build on its list has changed;
+# - cold, just after builds changed (the zones index is new, which other code rebuilds anyway, so it's built before
+#   timing): where plates are and which stations make each dish are worked out again, and the grid and lists are
+#   checked against it;
+# - rebuilt, as after storage was put down or moved: the grid is built again and each table's storage in reach found
+#   again.
 func test_working_out_orders_is_cheap(t):
 	full_land()
 	var orders := {}
@@ -247,31 +350,36 @@ func test_working_out_orders_is_cheap(t):
 		# As if a back-store crate had been put down or moved.
 		Zones.builds_changed()
 		Zones.index(land.state)
-		MealOrders._back_ids = []
+		MealOrders._grid_ids = []
 		began = Time.get_ticks_usec()
 		MealOrders.work_out(land.state, orders)
 		rebuilt = mini(rebuilt, Time.get_ticks_usec() - began)
-	print("  working out took %d us warm, %d us cold (bars 4 ms each); %d us with the grid and lists built again" % [warm, cold, rebuilt])
+	print("  working out took %d us warm, %d us cold, %d us rebuilt (bars 4 ms each)" % [warm, cold, rebuilt])
 	t.ok(warm < 4000, "warm under 4 ms: %d us" % warm)
 	t.ok(cold < 4000, "cold under 4 ms: %d us" % cold)
+	t.ok(rebuilt < 4000, "rebuilt under 4 ms: %d us" % rebuilt)
 
 
-# Each list holds only storage the station could reach: its zone's within COOKS_WITHIN, the back store's within 16 tiles
-# outdoors or 30 inside, and nothing else.
+# Each list is what the game gives the table and nothing else: Homestead.storage_for from its middle (16 tiles out in the
+# open, its building's inside one), and its zone's storage within COOKS_WITHIN when its zone has a till.
 func test_a_station_list_holds_only_what_it_reaches(t):
 	full_land()
 	for spot in Dishes.serving_spots(land.state):
 		for table in Zones.prep_tables_in(land.state, Zones.zone_of(land.state, spot)):
 			var build: Dictionary = land.state.builds[table]
 			var middle := Plot.middle_of(build)
-			var reach := Homestead.USES_INDOORS_WITHIN if not Roofs.building(land.state, Vector2i(middle.floor())).is_empty() else Homestead.USES_STORAGE_WITHIN
 			var near := MealOrders.near_station(land.state, table)
 			t.ok(not near.is_empty(), "%d has a list" % table)
-			var all_near := Zones.storage_in(land.state, 0).filter(func(id): return Plot.far_from(middle, Plot.area(land.state.builds[id])) <= reach)
-			t.ok(all_near.all(func(id): return id in near), "%d: every back-store crate in reach is on it" % table)
-			for id in near:
-				var of_zone := Zones.zone_of(land.state, id)
-				var far := Plot.middle_of(land.state.builds[id]).distance_to(middle)
-				t.ok(Zones.is_storage(land.state.builds[id]), "%d: storage" % id)
-				t.ok(of_zone == Zones.zone_of(land.state, table) and far <= Kitchen.COOKS_WITHIN or of_zone == 0 and Plot.far_from(middle, Plot.area(land.state.builds[id])) <= reach,
-					"%d near %d: within reach" % [id, table])
+			var of_zone := Zones.kitchen_zone(land.state, build)
+			var expected := {}
+			for id in Zones.storage_in(land.state, of_zone) if of_zone != 0 else []:
+				if Plot.middle_of(land.state.builds[id]).distance_to(middle) <= Kitchen.COOKS_WITHIN:
+					expected[id] = true
+			for id in Homestead.storage_for(land.state, middle, true):
+				expected[id] = true
+			var got := near.duplicate()
+			got.sort()
+			var want := expected.keys()
+			want.sort()
+			t.eq(got, want, "%d's list" % table)
+			same_reach(t, table)
