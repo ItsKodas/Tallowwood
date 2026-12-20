@@ -46,10 +46,13 @@ static func cab_of(in_state: Dictionary, me: String) -> String:
 	return ""
 
 
+# since is from when the cab drove off. One that waited for the cab pulling in to the rank, which it is, has less of the ride
+# left, and is seen driving off for less, down to none.
 static func phase(since: float, left: float) -> String:
-	if since < DRIVES_OFF:
+	var off := drives_off(since, left)
+	if since < off:
 		return "off"
-	if since < DRIVES_OFF + FADES:
+	if since < off + FADES:
 		return "fading_out"
 	if left < PULLS_IN:
 		return "pulling_in"
@@ -62,12 +65,17 @@ static func phase(since: float, left: float) -> String:
 static func darkness(since: float, left: float) -> float:
 	match phase(since, left):
 		"fading_out":
-			return smoothstep(0.0, 1.0, (since - DRIVES_OFF) / FADES)
+			return smoothstep(0.0, 1.0, (since - drives_off(since, left)) / FADES)
 		"fading_in":
 			return smoothstep(0.0, 1.0, (left - PULLS_IN) / FADES)
 		"dark":
 			return 1.0
 	return 0.0
+
+
+# How long the cab's seen driving off: DRIVES_OFF, or less if the ride's too short for that, both fades and the pull-in.
+static func drives_off(since: float, left: float) -> float:
+	return clampf(since + left - 2.0 * FADES - PULLS_IN, 0.0, DRIVES_OFF)
 
 
 static func words(cab_key: String, riders: Array) -> Array[String]:

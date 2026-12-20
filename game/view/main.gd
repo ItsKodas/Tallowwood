@@ -748,7 +748,7 @@ func _show_cab(delta: float) -> void:
 	var ride := {}
 	if riding != "":
 		var cab := Taxi.cab_of(state, riding)
-		var since: float = (now - cab.until) * Day.SECONDS_AN_HOUR
+		var since: float = (now - CabLook.departs_at(state, riding, _cabs_seen)) * Day.SECONDS_AN_HOUR
 		var left: float = (cab.at - now) * Day.SECONDS_AN_HOUR
 		ride = {"key": riding, "phase": RideView.phase(since, left), "at": cab.at}
 		# In the dark, where I'm going is drawn under it, so I step out there the moment the cab stops.
@@ -759,7 +759,7 @@ func _show_cab(delta: float) -> void:
 		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left))
 	else:
 		ride_view.ease_out(delta)
-	var poses := CabLook.follow_all([cab_look, other_cab], state, now, folks.place, _highway.heard, _cabs_seen)
+	var poses := CabLook.follow_all([cab_look, other_cab], state, now, folks.place, _highway.heard, _cabs_seen, riding)
 	_follow_my_cab(ride, poses, state, now, delta)
 	cab_strip.show_for(state, Session.me)
 	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
@@ -774,10 +774,10 @@ func _show_cab(delta: float) -> void:
 # it glides back to me, unless I've been put down somewhere else.
 func _follow_my_cab(ride: Dictionary, poses: Array, state: Dictionary, now: float, delta: float) -> void:
 	if not ride.is_empty():
-		var mine := poses.filter(func(pose: Dictionary) -> bool: return pose.key == ride.key and not pose.get("after", false))
+		var mine := poses.filter(func(pose: Dictionary) -> bool: return CabLook.is_mine(pose, ride.key))
 		if ride.phase == "dark":
-			var first := CabLook.poses(state, maxf(now, ride.at - CabLook.IN_SIGHT / Day.SECONDS_AN_HOUR + 0.0001), folks.place, _cabs_seen.duplicate(true), _highway.heard)
-			mine = first.filter(func(pose: Dictionary) -> bool: return pose.key == ride.key and not pose.get("after", false))
+			var first := CabLook.poses(state, maxf(now, ride.at - CabLook.IN_SIGHT / Day.SECONDS_AN_HOUR + 0.0001), folks.place, _cabs_seen.duplicate(true), _highway.heard, ride.key)
+			mine = first.filter(func(pose: Dictionary) -> bool: return CabLook.is_mine(pose, ride.key))
 		if not mine.is_empty():
 			_ride_eye = mine[0].at
 			_ride_place = folks.place
