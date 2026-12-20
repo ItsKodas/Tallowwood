@@ -122,7 +122,7 @@ func _draw() -> void:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
 	_draw_benches(brush)
 	_draw_counters(brush)
-	_draw_storage_marks(brush)
+	_draw_order_marks(brush, _draw_storage_marks(brush))
 	_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
@@ -233,13 +233,60 @@ func storage_marks() -> Array:
 	return out
 
 
-func _draw_storage_marks(brush: Brush) -> void:
+# Gives {id: how high the tag over it is}, so order marks go above.
+func _draw_storage_marks(brush: Brush) -> Dictionary:
+	var over := {}
 	for mark in storage_marks():
 		var middle := Plot.middle_of(Session.state.builds[mark.id])
 		var at := _main.screen.on_screen(Vector3(middle.x, STORE_HIGH, middle.y))
 		var parts := [{"icon": mark.item}, {"words": str(mark.count)}]
 		var room := brush.line_size(parts) + TAG_PAD * 2.0
 		var corner := (at - room * Vector2(0.5, 1.0)).round()
+		brush.box(Rect2(corner, room), Brush.DARK, STORE_EDGE)
+		brush.line(parts, corner + TAG_PAD)
+		over[mark.id] = room.y + brush.each
+	return over
+
+
+# Where to get or make each waiting order, as order_marks_of gives them. Not in build mode or behind a panel, and only
+# builds I can see.
+func order_marks() -> Array:
+	if _main.build_mode.is_on or _main.panel != null:
+		return []
+	var builds: Dictionary = Session.state.builds
+	return order_marks_of(Session.state).filter(func(mark): return builds.has(mark.id) and _main.can_see(Plot.middle_of(builds[mark.id])))
+
+
+# One mark per build per dish, oldest order first, as {id, dish, is_make}: a Ready order's over the fridge or hotbox its
+# plate's in, and a Make it order's over the station that can make it. Nothing for Out of it, or for one being brought.
+static func order_marks_of(state: Dictionary) -> Array:
+	var orders: Dictionary = state.get("meal_orders", {})
+	var out := []
+	var seen := {}
+	for id in MealOrders.in_order(orders):
+		var order: Dictionary = orders[id]
+		if order.by != "":
+			continue
+		var is_make: bool = order.state == MealOrders.MAKE
+		var on: int = order.station if is_make else order.plate if order.state == MealOrders.READY else 0
+		if on == 0 or seen.has([on, order.dish]):
+			continue
+		seen[[on, order.dish]] = true
+		out.append({"id": on, "dish": order.dish, "is_make": is_make})
+	return out
+
+
+# As storage marks are: Ready as the dish's picture and name, Make it as Make: and its name. Several over one build stack up,
+# over any storage mark there (over).
+func _draw_order_marks(brush: Brush, over: Dictionary) -> void:
+	for mark in order_marks():
+		var middle := Plot.middle_of(Session.state.builds[mark.id])
+		var at := _main.screen.on_screen(Vector3(middle.x, STORE_HIGH, middle.y))
+		var named := MealOrders.dish_words(mark.dish)
+		var parts := [{"words": MealOrders.MAKE_TAG % named}] if mark.is_make else [{"icon": mark.dish}, {"words": named}]
+		var room := brush.line_size(parts) + TAG_PAD * 2.0
+		var corner := (at - room * Vector2(0.5, 1.0) - Vector2(0.0, over.get(mark.id, 0.0))).round()
+		over[mark.id] = over.get(mark.id, 0.0) + room.y + brush.each
 		brush.box(Rect2(corner, room), Brush.DARK, STORE_EDGE)
 		brush.line(parts, corner + TAG_PAD)
 
@@ -326,8 +373,7 @@ func _draw_counters(brush: Brush) -> void:
 		var ticket: Variant = build.get("ticket")
 		if ticket != null and _main.can_see(middle):
 			var at := _main.screen.on_screen(Vector3(middle.x, 1.5, middle.y))
-			var item: String = ticket.get("dish", ticket.get("item"))
-			var parts := [{"icon": item}, {"words": Things.ITEMS[item].one if Dishes.is_dish(item) else Things.some(item, ticket.many)}]
+			var parts := ticket_parts(ticket)
 			var room := brush.line_size(parts) + Vector2(16.0, 10.0)
 			var corner := (at - room * Vector2(0.5, 1.0)).round()
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
@@ -338,6 +384,15 @@ func _draw_counters(brush: Brush) -> void:
 		var corner := Vector2(((size.x - room.x) / 2.0), Hud.MARGIN).round()
 		brush.box(Rect2(corner, room))
 		brush.line(words, corner + Vector2(10.0, 6.0))
+
+
+# What a ticket says: the dish or goods, and on an order ticket whose dish is Out of it there, Out of that.
+static func ticket_parts(ticket: Dictionary) -> Array:
+	var item: String = ticket.get("dish", ticket.get("item"))
+	var parts := [{"icon": item}, {"words": Things.ITEMS[item].one if Dishes.is_dish(item) else Things.some(item, ticket.many)}]
+	if ticket.get("order", false) and ticket.get("out", false):
+		parts.append({"words": MealOrders.OUT_OF_THAT})
+	return parts
 
 
 # OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or

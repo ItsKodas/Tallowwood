@@ -206,3 +206,8 @@ func clock_box() -> Control:
 
 func top_of_bar() -> float:
 	return _bottom.get_global_rect().position.y
+
+
+# The hotbar and everything over it, along the bottom of the screen.
+func bottom_rect() -> Rect2:
+	return _bottom.get_global_rect()
