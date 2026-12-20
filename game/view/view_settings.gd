@@ -73,6 +73,18 @@ static func save_invite_only(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("invite_only", on, path)
 
 
+# Whether new land I host starts with the first-days guide. On unless it's been turned off.
+static func load_guide(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "guide", true) != false
+
+
+static func save_guide(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("guide", on, path)
+
+
 # How the window was when the game was last left: its size when it's neither maximised nor filling the screen (or null,
 # the size it starts), and whether it was either of those.
 static func load_window(path := SETTINGS_FILE) -> Dictionary:
