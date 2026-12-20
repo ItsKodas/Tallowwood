@@ -141,10 +141,8 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	started = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], BESIDE)
 	panel = await _open(tree, started[1])
 	for item in Things.RECIPES:
-		var is_shown: bool = not item in ["flour", "loaves"]
-		t.eq(panel.squares[item].is_here, is_shown, "%s beside it: flour and bread are made elsewhere, so they aren't shown" % item)
-		if is_shown:
-			t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight"], "%s beside it, and there aren't any planks for wood or a can, or glass for a flashlight" % item)
+		t.ok(panel.squares[item].is_here, "%s beside it" % item)
+		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight"], "%s beside it, and there aren't any planks for wood or a can, or glass for a flashlight" % item)
 	await _end(tree, started[1], started[2])
 
 

@@ -10,7 +10,6 @@ const BUTTON := 12.0
 const PICTURE := 13.0
 const MOST_DIGITS := "300"
 const NO_ROOM := "Made, but there's no room in the storage it uses"
-const OUT_OF_OVEN := "Take it out before it burns"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
@@ -87,7 +86,6 @@ func refresh() -> void:
 	var work := _work()
 	var ready: Dictionary = work.get("ready", {})
 	_ready_row.visible = not ready.is_empty() and bench != 0
-	_take.tooltip_text = OUT_OF_OVEN if Making.keeps_in(Session.state, bench) else NO_ROOM
 	_ready_words.text = "\n".join(ready.keys().map(func(item): return Things.some(item, ready[item])))
 	var jobs: Array = work.get("jobs", [])
 	var now := jobs.map(func(job): return [job.item, job.many, job.by])

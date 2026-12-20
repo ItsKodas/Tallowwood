@@ -1,7 +1,7 @@
 extends "res://tests/stocking_land.gd"
 
-# Wheat grown, milled into flour at a hand mill, and baked into loaves in an oven. Every bit of it can be stored and sold,
-# and the loaves go into a salad sandwich like any from town.
+# Wheat grown, milled into flour at a hand mill by turning its handle, and baked into loaves in an oven that works like the
+# fryer. Every bit of it can be stored and sold, and the loaves go into a salad sandwich like any from town.
 
 const HERE := Vector2i(22, 5)
 const MILL_AT := Vector2i(30, 5)
@@ -37,13 +37,27 @@ func make(id: int, item: String, many := 1) -> String:
 	return land.request(SAM, "make", {"id": id, "item": item, "many": many})
 
 
+func mill(id: int) -> String:
+	return land.request(SAM, "mill", {"id": id})
+
+
+# A click at the oven, with the oven's acts as Sam last saw them.
+func bake(id: int, does: String) -> String:
+	return land.request(SAM, "bake", {"id": id, "does": does, "slot": 0, "seen": int(land.state.builds[id].get("acts", 0)), "now": NAN})
+
+
+# On the cook clock, which the oven goes by.
 func wait(seconds: float) -> void:
-	for i in roundi(seconds * 20.0):
-		land.making.step(0.05)
+	land.state.cook_clock += seconds
+	Ages.cook_now = land.state.cook_clock
 
 
-func ready_in(id: int) -> Dictionary:
-	return land.state.work.get(id, {}).get("ready", {})
+func tray_of(id: int) -> Dictionary:
+	return land.state.builds[id].get("tray", {})
+
+
+func stage_of(id: int) -> int:
+	return Baking.stage(tray_of(id), land.state.cook_clock)
 
 
 func begin() -> void:
@@ -93,18 +107,18 @@ func test_flour_and_loaves_sell_from_the_shop(t):
 
 func test_the_mill_makes_flour(t):
 	begin()
-	var mill := station("hand_mill", MILL_AT)
-	t.ok(mill != 0, "built")
+	var mill_id := station("hand_mill", MILL_AT)
+	t.ok(mill_id != 0, "built")
 	give(SAM, {"wheat": 5})
-	t.eq(make(mill, "planks"), Homestead.NONSENSE, "a mill only mills")
-	t.eq(make(mill, "flour", 2), "", "")
-	t.eq(bar_count(SAM, "wheat"), 1, "two sheaves a bag go in")
-	wait(Things.RECIPES.flour.seconds * 2.0 - 0.5)
-	t.eq(ready_in(mill).get("flour", 0), 1, "one bag so far")
-	wait(1.0)
-	t.eq(ready_in(mill), {"flour": 2}, "both")
-	t.eq(land.request(SAM, "collect", {"id": mill}), "", "")
-	t.eq(bar_count(SAM, "flour"), 2, "in hand")
+	t.eq(make(mill_id, "planks"), Homestead.GONE, "a mill isn't a workbench")
+	t.eq(mill(mill_id), "", "")
+	t.eq([bar_count(SAM, "wheat"), bar_count(SAM, "flour")], [3, 1], "two sheaves a bag")
+	t.eq(mill(mill_id), Baking.TOO_FAST, "not twice at once")
+	wait(Baking.LEAST)
+	t.eq(mill(mill_id), "", "")
+	wait(Baking.LEAST)
+	t.eq(mill(mill_id), Baking.NO_WHEAT, "one sheaf isn't enough")
+	t.eq([bar_count(SAM, "wheat"), bar_count(SAM, "flour")], [1, 2], "")
 
 
 func test_a_workbench_wont_mill(t):
@@ -113,86 +127,79 @@ func test_a_workbench_wont_mill(t):
 	give(SAM, {"wheat": 2, "flour": 2})
 	t.eq(make(bench, "flour"), Homestead.NONSENSE, "")
 	t.eq(make(bench, "loaves"), Homestead.NONSENSE, "")
-	t.eq(make(0, "flour"), Making.MADE_AT_BENCH, "not by hand either")
+	t.eq(make(0, "flour"), Homestead.NONSENSE, "not by hand either")
+	t.eq(mill(bench), Homestead.NONSENSE, "")
 
 
 func test_the_oven_bakes_over_an_hour(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
 	t.ok(oven != 0, "built")
-	# Storage beside it, which a workbench would fill, but a tray stays in the oven until someone takes it out.
-	var shelves := put("shelves", OVEN_AT + Vector2i(1, 0))
 	give(SAM, {"flour": 2})
-	t.eq(make(oven, "loaves"), "", "")
+	t.eq(bake(oven, "put_in"), "", "")
 	t.eq(bar_count(SAM, "flour"), 0, "")
-	t.near(Things.RECIPES.loaves.seconds, Day.SECONDS_AN_HOUR, "about a game hour")
-	wait(Things.RECIPES.loaves.seconds - 1.0)
-	t.eq(ready_in(oven), {}, "not yet")
+	t.near(Baking.BAKES.flour.bakes, Day.SECONDS_AN_HOUR, "about a game hour")
+	wait(Baking.BAKES.flour.bakes - 1.0)
+	t.eq(stage_of(oven), Baking.BAKING, "not yet")
+	t.ok(bake(oven, "take") != "", "can't take it out yet")
 	wait(1.5)
-	t.eq(ready_in(oven), {"loaves": 4}, "a tray of four")
-	wait(5.0)
-	t.eq(Bag.count(land.state.builds[shelves].slots, "loaves"), 0, "still in the oven")
-	t.eq(land.request(SAM, "collect", {"id": oven}), "", "")
-	t.eq(bar_count(SAM, "loaves"), 4, "out")
-	t.eq(land.state.work.get(oven, {}), {}, "and the oven's empty")
+	t.eq(stage_of(oven), Baking.DONE, "")
+	t.eq(bake(oven, "take"), "", "")
+	t.eq(bar_count(SAM, "loaves"), 4, "a tray of four, out")
+	t.eq(tray_of(oven), {}, "and the oven's empty")
 
 
 func test_one_tray_at_a_time(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 4})
-	t.eq(make(oven, "loaves", 2), "", "two trays asked for")
-	wait(Things.RECIPES.loaves.seconds + 1.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "")
-	wait(Making.BURNS_AFTER - 5.0)
-	t.eq([ready_in(oven), land.state.work[oven].jobs.size()], [{"loaves": 4}, 1], "the second waits for the first to come out")
-	land.request(SAM, "collect", {"id": oven})
-	wait(Things.RECIPES.loaves.seconds + 1.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "then bakes")
+	t.eq(bake(oven, "put_in"), "", "")
+	t.ok(bake(oven, "put_in") != "", "a second tray waits")
+	t.eq(bar_count(SAM, "flour"), 2, "")
+	wait(Baking.BAKES.flour.bakes + 1.0)
+	t.eq(bake(oven, "take"), "", "")
+	t.eq(bake(oven, "put_in"), "", "then goes in")
 
 
 func test_bread_left_in_burns(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 2})
-	make(oven, "loaves")
-	t.near(Making.BURNS_AFTER, 3.0 * Day.SECONDS_AN_HOUR, "three game hours")
-	wait(Things.RECIPES.loaves.seconds + 0.5)
-	t.ok(land.state.work[oven].burns_in > Making.BURNS_AFTER - 1.0, "the tray carries its burn time, so every PC has it")
-	land.take_changes()
-	wait(Making.BURNS_AFTER - Making.SMELLS_DONE_BEFORE)
-	var smells := land.take_changes().filter(func(one): return one.do == "smells_done")
-	t.eq(smells.size(), 1, "a warning first, once")
-	t.ok(smells.size() == 1 and smells[0].id == oven and smells[0].at is Vector2, "from the oven")
-	wait(Making.SMELLS_DONE_BEFORE - 1.5)
-	t.eq(ready_in(oven), {"loaves": 4}, "nearly")
-	land.take_changes()
-	wait(2.0)
-	t.eq(ready_in(oven), {Ages.BURNT: 4}, "burnt")
-	t.ok(land.take_changes().any(func(one): return one.do == "burnt_bread" and one.id == oven and one.many == 4), "everyone's told")
-	t.eq(land.request(SAM, "collect", {"id": oven}), "", "")
+	bake(oven, "put_in")
+	t.near(Baking.BAKES.flour.burns, 3.0 * Day.SECONDS_AN_HOUR, "three game hours")
+	var was: float = land.state.cook_clock
+	wait(Baking.BAKES.flour.bakes + Baking.BAKES.flour.burns - Baking.SMELLS_BEFORE + 0.5)
+	t.eq(stage_of(oven), Baking.SMELLS, "a warning first")
+	t.eq(Baking.crossed(land.state, [oven], was, land.state.cook_clock), [[oven, Baking.SMELLS]], "which every PC tells once")
+	wait(Baking.SMELLS_BEFORE)
+	t.eq(stage_of(oven), Baking.BURNT, "burnt")
+	t.eq(bake(oven, "take"), "", "")
 	t.eq(bar_count(SAM, Ages.BURNT), 4, "for the bin")
 
 
 func test_the_night_bakes_one_tray_and_it_burns_from_dawn(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
-	give(SAM, {"flour": 6})
-	make(oven, "loaves", 3)
-	land.making.finish_all()
-	t.eq(ready_in(oven), {"loaves": 4}, "one tray baked overnight")
-	t.eq(land.state.work[oven].jobs[0].many, 2, "the other two wait")
-	t.near(land.state.work[oven].burns_in, Making.BURNS_AFTER, "its time starts at dawn")
-	wait(Making.BURNS_AFTER - 5.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "fine through the morning")
+	give(SAM, {"flour": 2})
+	bake(oven, "put_in")
+	land.ovens.end_of_day()
+	t.eq(stage_of(oven), Baking.DONE, "baked overnight")
+	t.near(Baking.burns_at(tray_of(oven)), land.state.cook_clock + Baking.BAKES.flour.burns, "its time starts at dawn")
+	wait(Baking.BAKES.flour.burns - 5.0)
+	t.ok(stage_of(oven) != Baking.BURNT, "fine through the morning")
 	wait(10.0)
-	t.eq(ready_in(oven), {Ages.BURNT: 4}, "but not safe forever")
+	t.eq(stage_of(oven), Baking.BURNT, "but not safe forever")
 
 
 func test_an_old_save_with_bad_oven_work_still_opens(t):
-	var state := {"people": {}, "builds": {7: {"what": "oven", "left": 0}}, "work": {7: {"jobs": [], "ready": {"loaves": 4}, "left": 0.0, "burns_in": "soon"}}}
+	var state := {"people": {}, "cook_clock": 50.0, "builds": {7: {"what": "oven", "left": 0}, 8: {"what": "hand_mill", "left": 0}},
+		"work": {7: {"jobs": [{"item": "loaves", "many": 2, "by": SAM}], "ready": {"loaves": 4}, "left": 30.0, "burns_in": "soon"},
+		8: {"jobs": [{"item": "flour", "many": 3, "by": SAM}], "ready": {"flour": 1}, "left": 2.0}}}
 	Making.drop_bad_work(state)
-	t.eq(state.work[7], {"jobs": [], "ready": {"loaves": 4}, "left": 0.0}, "the bad timer goes, the bread stays")
+	t.eq(state.builds[7].tray.count, 4, "the waiting bread is in the oven")
+	t.eq(Baking.stage(state.builds[7].tray, 50.0), Baking.DONE, "just done")
+	t.eq(state.work[7], {"jobs": [], "ready": {"flour": 4}, "left": 0.0}, "the flour for the trays still to bake comes back")
+	t.eq(state.work[8], {"jobs": [], "ready": {"flour": 1, "wheat": 6}, "left": 0.0}, "and the wheat at the mill")
 
 
 func test_home_baked_loaves_make_a_salad_sandwich(t):
@@ -200,9 +207,9 @@ func test_home_baked_loaves_make_a_salad_sandwich(t):
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR), "pack": []})
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 2})
-	make(oven, "loaves")
-	wait(Things.RECIPES.loaves.seconds + 1.0)
-	t.eq(land.request(SAM, "collect", {"id": oven}), "", "")
+	bake(oven, "put_in")
+	wait(Baking.BAKES.flour.bakes + 1.0)
+	t.eq(bake(oven, "take"), "", "")
 	t.eq(bar_count(SAM, "loaves"), 4, "")
 	land._spots[SAM] = Vector2(21.0, 8.6)
 	give(SAM, {"lettuces": 1, "tomatoes": 2})
@@ -218,7 +225,7 @@ func test_builds_are_in_the_menu(t):
 	t.eq(Things.BUILDS.oven.in, "Kitchen", "")
 	t.ok(Things.BUILDS.oven.cost.has("bricks"), "a brick oven")
 	for what in ["hand_mill", "oven"]:
-		t.ok(Things.BUILDS[what].get("makes", false), "%s makes things" % what)
+		t.ok(not Things.BUILDS[what].get("makes", false), "%s isn't a workbench" % what)
 		t.ok(BuildLook.mesh(what, 0).get_aabb().size != Vector3.ZERO, "%s is drawn" % what)
 	for item in ["wheat", "wheat_seeds", "flour"]:
 		t.ok(IconPictures.PICTURES.has(item), "%s has an icon" % item)
@@ -234,9 +241,9 @@ func test_home_baked_loaves_are_marked_and_keep_it(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 2})
-	make(oven, "loaves")
-	wait(Things.RECIPES.loaves.seconds + 1.0)
-	land.request(SAM, "collect", {"id": oven})
+	bake(oven, "put_in")
+	wait(Baking.BAKES.flour.bakes + 1.0)
+	bake(oven, "take")
 	var slot := slot_of("loaves")
 	t.ok(Ages.is_home(land.state.people[SAM].bar[slot]), "out of our oven, marked")
 	give(SAM, {"loaves": 2})
@@ -318,13 +325,12 @@ func test_a_tray_left_overnight_gets_its_full_time_at_dawn(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 2})
-	make(oven, "loaves")
-	wait(Things.RECIPES.loaves.seconds + Making.BURNS_AFTER - 5.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "5 s from burning at bedtime")
-	land.making.finish_all()
-	t.near(land.state.work[oven].burns_in, Making.BURNS_AFTER, "a fresh three hours from dawn")
+	bake(oven, "put_in")
+	wait(Baking.BAKES.flour.bakes + Baking.BAKES.flour.burns - 5.0)
+	t.eq(stage_of(oven), Baking.SMELLS, "5 s from burning at bedtime")
+	land.ovens.end_of_day()
 	wait(10.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "not burnt just after dawn")
+	t.eq(stage_of(oven), Baking.DONE, "not burnt just after dawn")
 
 
 func test_a_batch_is_home_made_only_if_all_of_it_was(t):

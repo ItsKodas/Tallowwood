@@ -160,9 +160,9 @@ func _finish(name: String, job: Dictionary) -> void:
 
 
 # Whether a lot made from what Pockets.take took ({item: records}) is made here: only if it took something that could be made
-# here (a recipe marks it home), and every one of those it took was.
+# here (our oven makes it, see Baking.is_home), and every one of those it took was.
 static func is_home_batch(took: Dictionary) -> bool:
-	var markable := took.keys().filter(func(item): return Things.RECIPES.get(item, {}).get("home", false))
+	var markable := took.keys().filter(Baking.is_home)
 	if markable.is_empty():
 		return false
 	return markable.all(func(item):

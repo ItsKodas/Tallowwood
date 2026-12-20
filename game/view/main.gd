@@ -89,6 +89,8 @@ var _signs_are_old := false
 var _walls_are_old := false
 var _sounds := Sounds.new()
 var _land_sounds: LandSounds
+# The steady cook clock the ovens were last looked at, or -1 before the first look. See _hear_ovens.
+var _ovens_at := -1.0
 # The radios I hear, and how loud I like them.
 var _radios: Radios
 # The slot I'm on.
@@ -472,6 +474,10 @@ func _process(delta: float) -> void:
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
 		_builds.carried = _carried_spots() if is_here else {}
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
+		if is_here:
+			_hear_ovens()
+		else:
+			_ovens_at = -1.0
 		if is_here:
 			_strings.step(delta, _sky.lamps(), _sky.dark())
 			_highway.players = folks.spots()
@@ -1123,11 +1129,14 @@ func _on_changed(change: Dictionary) -> void:
 			"made":
 				_show_made(change)
 				folks.please(change.who)
-			"smells_done":
-				around.news.say("Something smells done in the oven. Get it out before it burns", 5.0)
-				_overlay.float_up("loaves", "Done!", change.at)
-			"burnt_bread":
-				around.news.say("The bread's burnt in the oven. Bin it and have another go", 5.0, News.WARNING)
+			"oven":
+				folks.reach_for(change.by)
+				if change.by == Session.me and change.did == "take":
+					_overlay.float_up(change.item, "+%d" % change.many, change.at)
+			"milled":
+				folks.reach_for(change.by)
+				if panel is MillStrip and change.id == panel.id and change.by == Session.me:
+					panel.milled()
 			"placed", "hung":
 				folks.reach_for(change.by)
 				if change.do == "hung":
@@ -1349,6 +1358,10 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_use_fryer(id, Clicks.at_press() >= 100, false)
 	elif build.what == "prep_table":
 		_open(PrepStrip.new(id, _sounds.play))
+	elif build.what == "oven":
+		_use_oven(id)
+	elif build.what == "hand_mill":
+		_open(MillStrip.new(id, _sounds.play))
 	elif build.what == "menu_board":
 		# What's sold is chosen in Y now: the board opens it on its own zone.
 		var zone := Zones.zone_of(Session.state, id)
@@ -1781,7 +1794,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip:
+	if panel is PrepStrip or panel is MillStrip:
 		_place_strip()
 		return
 	# A sideways phone goes under the clock in the corner, so it never covers it.
@@ -1835,7 +1848,7 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, PrepStrip.WIDE)
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else PrepStrip.WIDE)
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
 	hud.make_way(0.0)
@@ -1939,6 +1952,12 @@ func _what_now() -> Array:
 			return [{"words": "Click to open"}]
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
+		if build.what == "hand_mill":
+			return [{"words": "Click to mill wheat into flour"}]
+		if build.what == "oven":
+			var held_now := _held_item()
+			var carried := Baking.carries(state.people[Session.me])
+			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now)}]
 		if build.what == "menu_board":
 			return [{"words": "Click to choose what's sold"}]
 		if build.what == "help_wanted":
@@ -2490,6 +2509,8 @@ func _hear_key(event: InputEvent) -> void:
 				open_build(hands.usable(), Things.STACK)
 			elif Session.state.builds[hands.usable()].what == "fryer":
 				_use_fryer(hands.usable(), false, true)
+			elif Session.state.builds[hands.usable()].what == "oven":
+				_use_oven(hands.usable())
 			elif Session.state.builds[hands.usable()].what == "tank" and _has_can():
 				Session.ask("pour", {"id": hands.usable(), "slot": hands.slot})
 			elif _can_hold_f_at(Session.state.builds[hands.usable()]):
@@ -2624,6 +2645,40 @@ func _use_fryer(id: int, all: bool, lower: bool) -> void:
 		around.news.say(Frying.waiting_words(build, Ages.cook_now), 4.0)
 		return
 	Session.ask("fry", {"id": id, "does": does, "all": all, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
+
+
+# One click or F at an oven: the one step Baking.next gives, put in or take out, said with the oven's action count I saw, so
+# a friend's click in between isn't done twice. While it bakes, or with nothing to put in, it only says why.
+func _use_oven(id: int) -> void:
+	var build: Variant = Session.state.builds.get(id)
+	if not build is Dictionary or build.what != "oven":
+		return
+	var carried := Baking.carries(Session.state.people[Session.me])
+	var does := Baking.next(build, _held_item(), carried, Ages.cook_now)
+	if does in ["wait", "nothing"]:
+		around.news.say(Baking.words(build, does, _held_item(), carried, Ages.cook_now), 4.0)
+		return
+	Session.ask("bake", {"id": id, "does": does, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
+
+
+# Each oven that's just baked, smells done or burnt is told once, on every PC alike, from the stamps (see Baking.crossed).
+func _hear_ovens() -> void:
+	var now := FryerLook.steady(Ages.cook_now, _ovens_at)
+	if _ovens_at >= 0.0:
+		for one in Baking.crossed(Session.state, _builds.ovens, _ovens_at, now):
+			var oven: Dictionary = Session.state.builds[one[0]]
+			var at := Plot.middle_of(oven)
+			var makes: String = Baking.BAKES.get(oven.tray.get("food", ""), {}).get("makes", "loaves")
+			match one[1]:
+				Baking.DONE:
+					_overlay.float_up(makes, "Baked!", at)
+				Baking.SMELLS:
+					around.news.say("Something smells done in the oven. Get it out before it burns", 5.0)
+					_overlay.float_up(makes, "Done!", at)
+				Baking.BURNT:
+					around.news.say("The %s in the oven have burnt. Take them out for the bin" % Things.ITEMS[makes].name.to_lower(), 5.0, News.WARNING)
+					_overlay.float_up(Ages.BURNT, "Burnt!", at)
+	_ovens_at = now
 
 
 # What's in the hand's slot of my hotbar, or "".
