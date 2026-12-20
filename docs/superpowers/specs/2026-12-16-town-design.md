@@ -95,8 +95,9 @@ Success is a friend coming back from town with something nobody else has seen ye
 - **Fare: $10 a cab each way, however many get in,** from the shared money. Alone it's $20 there and back, as much as
   the dearest standard delivery fee. With six friends it's about $3 each. Going together is the cheap way to go (review: a per-person
   fare made sending one "runner" the best play).
-- **The ride** is about **10 real seconds**, and you're in the cab together: gum forest going past, the town's sign, and
-  the game's own radio station playing. The driver stays quiet and faceless (review). The same 10 game minutes pass for
+- **The ride** is about **10 real seconds**, and you're in the cab together. *Changed by the owner on 20 December: you see
+  the cab drive off up the highway, it fades to black and back, and it pulls up in the middle of town (see "The owner's
+  change to the ride").* The game's own radio station plays. The driver stays quiet and faceless (review). The same 10 game minutes pass for
   everyone, so it can't be skipped.
 
 ### In town
@@ -372,6 +373,36 @@ The owner said "keep going with your calls" on these. Each is a call made for th
   drawn big enough to read. *Undo:* their sizes in `Things.BUILDS`.
 - **Storage takes town things only through the "Town" tag,** with no chip for each of the 23. *Why:* it keeps the
   Storage app and pasted setups small. *Undo:* `Storing.nameable`.
+
+### The owner's change to the ride (20 December 2026)
+
+The owner's words: "the drive to the town should actually be the taxi pulling up to your plot, you get into the taxi,
+the taxi drives north on the highway, then fades to black and fade back in to you arriving in the town, taxi pulls up in
+the middle of town to drop you off and stays there until you leave." This replaces the still ride card.
+
+- **Going:** the cab pulls up at the stand at the end of your land, as now, and you hop in. When it leaves, it drives on
+  along the highway in the way our side's traffic goes (past the land's west end; up and to the right at the starting
+  view): the owner's "north". The riders' view follows it.
+  Then it fades to black, and fades back in on the main street as the cab drives in and pulls up **in the middle of
+  town.** You step out beside it.
+- **The cab stays at the rank while anyone's in town,** parked, so going home is walking to it and pressing F.
+- **Coming home** is the same the other way round: the cab pulls away along the main street, it fades to black, and it
+  fades back in at the stop as the cab comes along the highway and pulls up at the stand.
+- The ride still takes the same 10 real seconds and 10 game minutes for everyone, and still can't be skipped.
+
+Calls made for the owner, each with how to undo it:
+
+- **The rank moves to the middle of the main street,** in front of Bert's, with the arrival spots on the footpath beside
+  it. *Undo:* `Town.RANK` and `Town.ARRIVES`.
+- **The TALLOWWOOD sign stays at the west end of the street,** so the cab drives past it as it comes in. *Undo:*
+  `Town.SIGN`.
+- **While it's black, "Wal's Cabs. Next stop: Tallowwood." and who's in the cab show in pixel text,** and the game's own
+  radio music plays the whole ride, as before. *Undo:* the black's words.
+- **Friends who stay behind see the cab drive off, or arrive, without any fade.** Only the riders' view fades.
+- **Coming home, the cab arrives the way traffic does,** along our side of the highway from the land's east end, and
+  pulls up at the stand. *Undo:* the home cab's pull-up in `CabLook`.
+- **The town's view during the last seconds of the ride is drawn while you're still in the cab,** so you step out at
+  the moment it stops, not before. Nothing about the ride's rules or timing changes.
 
 ## Calls I made that the owner should check
 

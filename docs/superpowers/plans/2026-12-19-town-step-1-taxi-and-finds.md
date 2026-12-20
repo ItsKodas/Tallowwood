@@ -1263,6 +1263,172 @@ func test_every_town_line_fits(t):
 
 ---
 
+### Task 10b: The ride you can see (the owner's change, 20 December 2026)
+
+The owner replaced the still ride card: the cab drives off up the highway with you in it, the view fades to black and back,
+and the cab pulls up in the middle of town and stays there while anyone's in town. Home is the same the other way round.
+See the spec's "The owner's change to the ride". The rules and timing in `sim/taxi.gd` don't change, apart from one
+line in `Session`. This task is the view, plus the rank's place in `rules/town.gd`. (Reviewed 20 December; the review's
+ten fixes are written in below.)
+
+**Files:**
+- Modify:
+  - `rules/town.gd`: `RANK` and `ARRIVES`.
+  - `view/town/cab_look.gd`: two poses, driving off, the town pull-in, parked at the rank, and the view's ride clock.
+  - `view/folks.gd`: `show_ahead`.
+  - `view/main.gd`: a second CabLook, the rider's camera, showing the destination under black, no second fade.
+  - `net/session.gd`: `_hears_the_road` also covers riders in a going cab.
+- Create: `view/town/ride_view.gd` (`class_name RideView`: the ride's phases, the fade and the black's words).
+- Delete: `view/town/ride_card.gd` and its uses. Its words move to `RideView`; News sits where it did before the card.
+- Test: `tests/test_ride_view.gd`. Update `tests/test_taxi_view.gd`, `tests/test_town_layout.gd` and `tests/test_town_view.gd`
+  where they name the ride card or the old rank.
+
+**Interfaces:**
+- Consumes:
+  - From Task 6: `state.taxi` and its news, `Taxi.RIDE`, `Taxi.is_dropping_off` and `Taxi.who_is_in_town`.
+  - From Task 7: `CabLook`'s pull-up at the stand, `lane_is_clear` and `_lane_for`.
+  - From Task 10: `TownWords.names`.
+  - From Task 4: Main's `show_place` and `_on_changed`, and `Folks.go_to_place`.
+- Produces:
+  - **The rank.** `Town.RANK := Vector2(31.0, 19.0)`, facing +x, in front of Bert's. Its box spans x 29.5–32.5 and y
+    18.39–19.61, clear of the verandah posts at y 17.9.
+  - **`Town.ARRIVES`**, nearest first:
+    - (31.0, 17.4), (30.0, 17.4), (32.0, 17.4), (29.0, 17.4), (33.0, 17.4)
+    - (30.5, 16.7), (31.5, 16.7), (29.5, 16.7), (28.5, 16.7), (33.5, 16.7)
+
+    None is within 0.4 of a verandah post (x 28.15, 30.575, 33.0, 35.425, 37.85 at y 17.9), and none is on the cell in
+    front of a door ((32, 16) for Bert's, (21, 16) for Lorna's). The layout test asserts both.
+  - **The view's ride clock.** `static func CabLook.view_now(state: Dictionary, since_clock: float) -> float` returns
+    `Pages.now(state) + minf(since_clock, 2.0 * Homestead.CLOCK_SECONDS) / 60.0`. `since_clock` is the real seconds since
+    the last `"clock"` change, as `Ages.cook_now` does it (ages.gd:46). CabLook and RideView both use it, so a joiner's cab
+    and fade move smoothly between the host's once-a-second clock changes.
+  - **The ride's times.** `RideView.DRIVES_OFF := 3.0`, `RideView.FADES := 0.8` and `RideView.PULLS_IN := 3.0`, all in real
+    seconds. For a going cab, `since := (now - cab.until) * 60.0` and `left := (cab.at - now) * 60.0`, and they add up to
+    the 10 s ride. The dark between lasts 2.4 s.
+  - `static func RideView.phase(since: float, left: float) -> String` returns:
+    - "off" while `since < DRIVES_OFF`;
+    - "fading_out" for the next `FADES`;
+    - "pulling_in" while `left < PULLS_IN`;
+    - "fading_in" for the `FADES` before that;
+    - "dark" in between.
+  - `static func RideView.darkness(since: float, left: float) -> float` is 0 in "off" and "pulling_in", 1 in "dark", and eased
+    between.
+  - `static func RideView.words(cab_key: String, riders: Array) -> Array[String]` gives:
+    - for "out": ["Wal's Cabs. Next stop: Tallowwood.", "In the cab: " + TownWords.names(riders)];
+    - for "home" and "last": ["Wal's Cabs. Back to the stop.", …].
+
+    They're shown in pixel text while it's dark, and fade with it. The black covers the HUD and the strip, as the card did.
+    News stays on top.
+  - **`static func CabLook.poses(state: Dictionary, now: float, place: String) -> Array`** returns up to two poses
+    `{at, facing, key}` for the place being drawn. Main has a second CabLook to draw the second one.
+    - A leaving cab:
+      - It speeds up to `Traffic.CRUISE` over about 1.5 s, then holds that speed.
+      - At the stop it goes along the near lane, −x. It joins the lane only if `lane_is_clear` says so when it leaves. That
+        choice is made once, keyed `leaving@<until>`; otherwise the cab keeps to the verge.
+      - In town it goes +x along the street.
+      - It stays drawn until it's out of sight: x < −30 at the stop, x > 66 in town. That's always at least
+        `DRIVES_OFF + FADES`, so the rider's camera never loses it before the black.
+    - An arriving cab:
+      - Its pull-in starts `PULLS_IN + FADES` (3.8 s) before it arrives, at `Traffic.CRUISE`, and eases to a stop. That
+        means `CabLook.IN_SIGHT := 3.8`.
+      - At the stop it comes from about x 9.5 along the near lane, with Task 7's lane guard, to `STAND`. In town it comes
+        from `RANK.x - 16` along the street at `RANK.y`, facing +x, to `RANK`.
+      - If the stand or the rank is taken by a waiting cab when it arrives, it stops one length behind:
+        `STAND + (3.5, 0)` at the stop, `RANK - (3.5, 0)` in town. After dropping off, it drives on.
+      - The `at` it's heading for is the one the view last saw, kept in the view.
+    - **Parked at the rank (empty):** while anyone not riding is in town, and no cab is waiting at, arriving at or leaving
+      the rank. A cab that's still pulling away has to be out of sight first.
+    - The parked cab only appears when F at the rank works (`TownHands.by_the_rank` and `hop_in`). It's never drawn while a
+      home or last cab is still going.
+  - `static func Folks.show_ahead(where: String) -> void`:
+    - sets `place` to `where`, re-runs `change(player)` for everyone and keeps me hidden;
+    - Main then calls `show_place(where)`;
+    - when `where` changes on arrival, `was == place`, so `_on_changed` doesn't redraw (no second fade, no jump);
+    - if the host sends the rider somewhere else instead (`bring_everyone_home`), the mismatch redraws by itself;
+    - while the rider is RIDING, the host drops the positions they send in the new place's coordinates
+      (`_is_where_now`). That's expected, and it's tested.
+  - `Session._hears_the_road`: a rider in any going cab, out, home or last, hears the road's traffic, so the highway they
+    watch is alive.
+
+Where each player is looking:
+- **A rider:**
+  - During "off" and "fading_out", the camera's eye is the drawn cab's spot, added to `Main._middle()` as
+    `around.arrival.eye` is.
+  - At the start of "dark", Main calls `Folks.show_ahead` with the destination (town for "out", the stop for "home" and
+    "last"), and the stop's full redraw happens under black.
+  - During "fading_in" and "pulling_in", the eye is the arriving cab.
+  - On arrival they appear on their spot beside the cab.
+- **Everyone else** sees the cab drive off, or arrive, in their own place: whole, at road speed, with no fade and no
+  words.
+- **The music:** the game's own music plays through the radio bus from the cab leaving until it arrives, as Task 7 did.
+- **Clearing up:** losing the host, quitting to the title or a rider dropping out mid-ride clears the fade, the words, the
+  second cab and the music (Task 7's `_put_cab_away`).
+- **Going home** comes along the near lane from the land's east end, the way our side's traffic goes, as Task 7 does
+  now. In the spec's words: the way our side's traffic goes (−x, past the land's west end; up and to the right at the
+  starting view), which is the owner's "north".
+
+- [ ] **Step 1: Write the failing tests**
+
+```gdscript
+func test_the_ride_goes_off_dark_and_pulls_in(t):
+	t.eq(RideView.phase(0.5, 9.5), "off")
+	t.eq(RideView.phase(3.4, 6.6), "fading_out")
+	t.eq(RideView.phase(5.0, 5.0), "dark")
+	t.eq(RideView.phase(6.6, 3.4), "fading_in")
+	t.eq(RideView.phase(8.0, 2.0), "pulling_in")
+	t.eq(RideView.darkness(5.0, 5.0), 1.0)
+	t.eq(RideView.darkness(1.0, 9.0), 0.0)
+
+func test_a_joiners_cab_moves_between_clock_changes(t):
+	# A joiner's Main, no clock change for 0.5 s: the pulling-in cab's x still moves.
+
+func test_the_cab_stays_in_sight_through_the_fades(t):
+	# At since 3.5 (fading_out) the leaving cab is drawn; at left 3.5 (fading_in) the arriving cab is drawn, at both places.
+
+func test_the_cab_drives_at_road_speed(t):
+	# Sampled every 0.1 s: never faster than Traffic.CRUISE * 1.05, in town and at the stop.
+
+func test_the_cab_pulls_in_to_the_middle_of_town(t):
+	# An out cab 2 s from arriving: on the street at y RANK.y, west of RANK, facing +x; at 0 s, at RANK.
+
+func test_one_cab_at_the_rank_at_a_time(t):
+	# Friends in town (parked cab) and an out cab arriving: never two poses within 2.0 of each other; the parked one isn't
+	# drawn while the out cab's pull-in is on.
+	# A home cab waiting at the rank while an out cab arrives: the arriving one stops at RANK - (3.5, 0).
+
+func test_the_rider_sees_the_town_before_stepping_out(t):
+	# In a real Main: Sam rides; in "dark" Main shows the town while Sam's where is RIDING; on arrival nothing redraws.
+
+func test_friends_at_the_stop_see_no_fade(t):
+	# Jo stays at the stop while Sam rides: Jo's darkness stays 0 the whole ride, and Jo sees the cab drive off.
+
+func test_riders_hear_the_road(t):
+	# Sam in a going out cab: _hears_the_road(Sam) is true.
+
+func test_the_ride_words_fit(t):
+	# Ten 16-letter names: the black's words fit at 1090×617.
+```
+
+And in `test_town_layout.gd`: no arrival spot within 0.4 of a post, none on a cell in front of a door, and the rank's box
+clear of the posts.
+
+- [ ] **Step 2:** Run. Expect FAIL.
+- [ ] **Step 3:** Implement, and delete RideCard.
+- [ ] **Step 4:** Run `test_ride_view.gd`, `test_taxi_view.gd`, `test_town_layout.gd`, `test_town_view.gd`, `test_taxi.gd`
+  and `test_session.gd`. Under the owner's rule there's no whole suite.
+- [ ] **Step 5:** In a game window with the clock running, play a whole trip there and back. Take pictures of each phase, both
+  ways:
+  - the cab driving off up the highway;
+  - the black with its words;
+  - the cab pulling in on the main street;
+  - the cab parked at the rank;
+  - the cab pulling up at the stand at home.
+
+  If a second game window can be joined in the try-out, also look at a joiner's view of the pull-in.
+- [ ] **Step 6: Commit** "Town: the ride you can see: off up the highway, fade, and pull up in the middle of town".
+
+---
+
 ### Task 11: Looking closer, and buying
 
 **Files:**
