@@ -518,7 +518,7 @@ func _places_here() -> PackedFloat32Array:
 	for player in _peer_of:
 		var place: Dictionary = _places[player]
 		out.append_array([
-			state.people.keys().find(player), place.position.x, place.position.y, place.facing, _IN_HAND.find(place.held), Messages.WORK.find(place.work),
+			state.people.keys().find(player), place.position.x, place.position.y, place.facing, _IN_HAND.find(place.held), maxi(Messages.WORK.find(place.work), 0),
 		])
 	return out
 

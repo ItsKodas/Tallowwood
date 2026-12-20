@@ -445,6 +445,9 @@ func milling() -> Dictionary:
 	if work in Messages.MILLING:
 		out[Session.me] = [spot, work]
 	for player in _last_heard:
+		# Only someone still shown: what was last heard from someone who's gone would turn the mill for ever.
+		if not _people.has(player):
+			continue
 		var heard: Dictionary = _last_heard[player]
 		if heard.get("work", "") in Messages.MILLING and heard.get("position") is Vector2 and is_here(heard.position):
 			out[player] = [to_drawn(heard.position), heard.work]

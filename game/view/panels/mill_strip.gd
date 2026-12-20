@@ -172,6 +172,8 @@ class Stone extends Control:
 	# nothing: only a quarter turn or more one way counts.
 	var _way := 0.0
 	var _run := 0.0
+	# The mouse was over the middle, where the handle doesn't follow it.
+	var _was_near := false
 	var _slip := 0.0
 	var _since_turn := 10.0
 	var _since_sound := 0.0
@@ -202,14 +204,22 @@ class Stone extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			_held = event.pressed
-			# Picked up where the mouse is, so grabbing it never counts as a turn.
+			# Picked up where the mouse is, so grabbing it never counts as a turn, and starting afresh.
 			handle = _angle_at(event.position)
 			_last = handle
+			_run = 0.0
+			_way = 0.0
 			accept_event()
 		elif event is InputEventMouseMotion and _held:
 			# Right over the middle the angle jumps about with the smallest shake, so there the handle stays put.
-			if (event.position - _middle()).length() > _dot() * NEAR_MIDDLE:
+			# Coming out of it, the handle jumps to where the mouse is: that's a fresh start, not a turn.
+			var is_near: bool = (event.position - _middle()).length() <= _dot() * NEAR_MIDDLE
+			if not is_near:
 				handle = _angle_at(event.position)
+				if _was_near:
+					_last = handle
+					_run = 0.0
+			_was_near = is_near
 			accept_event()
 
 	func _process(delta: float) -> void:
