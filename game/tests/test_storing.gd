@@ -19,7 +19,7 @@ func test_tags_match_the_spec(t):
 	t.eq(Storing.tags_of("grass"), ["Raw", "Building"])
 	t.eq(Storing.tags_of("garden_salad"), ["Meal"])
 	t.eq(Storing.tags_of("find_bowser"), ["Town"])
-	t.eq(Storing.TAGS[-1], "Town", "town things last")
+	t.eq(Storing.TAGS.slice(-2), ["Town", "Waste"], "town things last, before waste")
 
 
 func test_what_each_kind_can_hold(t):

@@ -154,10 +154,6 @@ static func notes(report: Dictionary) -> Array:
 # The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
 static func noted(report: Dictionary) -> Array:
 	var out: Array = report.get("news", []).map(func(line): return ["news", line])
-	if report.get("town_news", false):
-		out.append(["town_news", TownWords.town_news()])
-	if not report.get("at_berts", []).is_empty():
-		out.append(["at_berts", TownWords.at_berts(report.at_berts)])
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
@@ -169,6 +165,11 @@ static func noted(report: Dictionary) -> Array:
 		out.append(["stopped", "Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it."])
 	else:
 		out.append(["stopped", "%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"]])
+	# Town news comes after the store's own state, so a closed store is said first.
+	if report.get("town_news", false):
+		out.append(["town_news", TownWords.town_news()])
+	if not report.get("at_berts", []).is_empty():
+		out.append(["at_berts", TownWords.at_berts(report.at_berts)])
 	if report.no_space > 0:
 		out.append(["no_space", "%d wanted to, but there was nowhere left to park." % report.no_space])
 	if report.no_way > 0:
