@@ -301,7 +301,7 @@ func _old_file(entries: Dictionary, written := 1) -> void:
 
 
 # keys.cfg from 0.6.0, when Tab and I were the backpack's and P the phone's. Only changed keys were written, so someone
-# who never changed the backpack gets Tab and P on the phone and I on the backpack.
+# who never changed the backpack gets Tab and P on the phone and, since version 5, B on the backpack.
 func test_an_old_file_gets_the_new_keys(t):
 	_old_file({"craft": [{"key": KEY_K}]})
 	t.eq(Keys.bindings("backpack"), [{"key": KEY_B}], "the backpack's on B")
@@ -454,5 +454,21 @@ func test_a_version_4_file_with_t_taken_keeps_the_old_keys(t):
 func test_a_version_4_file_with_turn_moved(t):
 	_old_file({"turn": [{"key": KEY_J}], "backpack": [{"key": KEY_O}]}, 4)
 	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_J}, {"key": KEY_R}, {"key": KEY_O}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# Turn moved by the player, but R given to something else: Build mode stays on B, so the backpack stays on I.
+func test_a_version_4_file_with_r_taken_keeps_b_and_i(t):
+	_old_file({"turn": [{"key": KEY_J}], "private_seat": [{"key": KEY_R}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("private_seat")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_I}, {"key": KEY_R}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# A spare key counts too: T on the map's spare keeps the whole chain on the old keys.
+func test_a_version_4_file_with_t_on_a_spare(t):
+	_old_file({"map": [{"key": KEY_M}, {"key": KEY_T}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_I}], "")
 	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()

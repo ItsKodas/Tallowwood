@@ -1,7 +1,7 @@
 class_name CharacterPanel
 extends ChunkyPanel
 
-# What the backpack key (I) opens: me, with what I'm wearing, and my backpack beside me. Crafting is on C.
+# What the backpack key (B) opens: me, with what I'm wearing, and my backpack beside me. Crafting is on C.
 
 signal closed
 signal crafting_pressed

@@ -50,11 +50,16 @@ version, and the title screen says which one you've got.
   bed or swag you sit on its edge, swing your legs up and lie back. Getting up is the same backwards.
 - Getting into bed, you walk round to a side with no wall, or climb in over the foot if both sides are walled. Nobody
   walks through a wall to bed any more, and everyone playing sees you get in the same side.
-- Tab (or P) opens the phone and I opens your backpack. In build mode Tab still switches between Plan and Build. If you'd
-  put Tab on something yourself, it stays there and the phone keeps P.
+- Tab (or P) opens the phone. In build mode Tab still switches between Plan and Build. If you'd put Tab on something
+  yourself, it stays there and the phone keeps P.
+- R opens build mode, B opens your backpack, and Turn moves to T. If you'd put R, B or T on something yourself, it keeps
+  it, and the keys it would have moved stay where they were.
 - The phone has a bigger back arrow and home button, and Close along the bottom, and the Back buttons at the top of apps
   are gone. Turned sideways they run down the side: Back at the top, Home in the middle and Close at the bottom.
 - Backspace goes back a screen on the phone. It's Phone back in Settings → Controls.
+- Esc goes back a screen on the phone too, and puts the phone away only from its home screen. Tab puts it away from
+  anywhere, and brings it back on the same page: the same shop, contact, Storage tab or bay.
+- Sunbeams indoors are a little softer.
 - H picks the Off hand, beside the hotbar, and with it picked a click on nothing turns the flashlight on or off. The
   Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
