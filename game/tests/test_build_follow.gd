@@ -18,7 +18,7 @@ func switch(button: ChunkyButton = null) -> void:
 
 func test_off_to_start_with(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(not main.build_mode.follows, "the camera roams on its own")
 	t.ok(follow_button().toggle_mode, "the button is a switch")
 	t.ok(not follow_button().button_pressed, "and it's off")
@@ -27,7 +27,7 @@ func test_off_to_start_with(t):
 
 func test_the_camera_stays_on_me(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	main.build_mode.eye = Vector2(70, 50)
 	await switch()
 	t.ok(main.build_mode.follows, "on")
@@ -42,7 +42,7 @@ func test_the_camera_stays_on_me(t):
 
 func test_walking_keys_bring_the_camera_along(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	var me := main.folks.spot
 	Input.action_press("move_right")
@@ -56,7 +56,7 @@ func test_walking_keys_bring_the_camera_along(t):
 
 func test_off_again_leaves_the_camera(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	await switch()
 	t.ok(not main.build_mode.follows, "off")
@@ -70,7 +70,7 @@ func test_off_again_leaves_the_camera(t):
 
 func test_pan_keys_stop_following(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	Input.action_press("pan_up")
 	await frames(10)
@@ -84,7 +84,7 @@ func test_pan_keys_stop_following(t):
 
 func test_a_right_drag_stops_following(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	t.ok(main.build_mode.follows, "on before the drag")
 	var middle := Vector2(main.get_viewport().get_visible_rect().size / 2.0)
@@ -100,24 +100,24 @@ func test_a_right_drag_stops_following(t):
 
 func test_remembered(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(ViewSettings.load_build_follow(main.settings_path), "kept in the settings")
 	main.folks.spot += Vector2(4, 0)
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(main.build_mode.follows, "on the next time")
 	t.ok(follow_button().button_pressed, "")
 	t.eq(main.build_mode.eye, main.folks.spot, "")
 	await switch()
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(not ViewSettings.load_build_follow(main.settings_path), "and off again")
 	close_main()
 
 
 func test_both_rows_have_it(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	t.eq(main.tray._follows.size(), 2, "with words and with only an icon")
 	await switch(main.tray._follows[1])
 	t.ok(main.build_mode.follows, "")
@@ -130,7 +130,7 @@ func test_both_rows_have_it(t):
 func test_with_swap_the_walking_keys_pan_away(t):
 	await open_main()
 	Keys.build_swap = true
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	Input.action_press("pan_up")
 	await frames(10)
@@ -149,7 +149,7 @@ func test_with_swap_the_walking_keys_pan_away(t):
 
 func test_at_the_edge_it_keeps_following(t):
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await switch()
 	main.folks.spot = MapView.AREA.end + Vector2(5, 5)
 	main.build_mode.step(0.016)

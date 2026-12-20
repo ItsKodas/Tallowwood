@@ -148,13 +148,13 @@ func test_main_copies_it_as_the_game_starts(t):
 	await open_main(null)
 	var swapped := Keys.build_swap
 	var kept: Variant = _kept()
-	press(KEY_R)
+	press(KEY_B)
 	var me := main.folks.spot
 	Input.action_press("pan_right")
 	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
 	Input.action_release("pan_right")
 	var walked := main.folks.spot.distance_to(me) > 0.1
-	press(KEY_R)
+	press(KEY_B)
 	close_main()
 	t.ok(swapped, "the old WASD comes over")
 	t.eq(kept, true, "into keys.cfg")
@@ -196,7 +196,7 @@ func test_the_switch_swaps_build_modes_keys(t):
 	_fresh()
 	Keys.set_build_swap(true)
 	await open_main(null)
-	press(KEY_R)
+	press(KEY_B)
 	var me := main.folks.spot
 	Input.action_press("move_up")
 	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
@@ -211,7 +211,7 @@ func test_the_switch_swaps_build_modes_keys(t):
 	Input.action_release("move_up")
 	var walked_off := main.folks.spot.distance_to(me) > 0.1
 	var panned_off := not main.build_mode.eye.is_equal_approx(eye)
-	press(KEY_R)
+	press(KEY_B)
 	close_main()
 	t.ok(not walked_on_wasd, "on: WASD doesn't walk")
 	t.ok(panned_on_wasd, "it pans")
@@ -224,7 +224,7 @@ func test_the_switch_swaps_build_modes_keys(t):
 func test_a_new_player_pans_on_wasd(t):
 	_fresh()
 	await open_main(null)
-	press(KEY_R)
+	press(KEY_B)
 	var me := main.folks.spot
 	Input.action_press("move_up")
 	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
@@ -236,7 +236,7 @@ func test_a_new_player_pans_on_wasd(t):
 	await (Engine.get_main_loop() as SceneTree).create_timer(0.3).timeout
 	Input.action_release("pan_up")
 	var walked := main.folks.spot.distance_to(me) > 0.1
-	press(KEY_R)
+	press(KEY_B)
 	close_main()
 	t.ok(stayed, "WASD doesn't walk me")
 	t.ok(panned, "it moves the view")
