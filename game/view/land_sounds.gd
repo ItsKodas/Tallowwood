@@ -245,6 +245,12 @@ func hear(news: Dictionary) -> void:
 		"fryer":
 			if FRYER_NEWS.has(news.did):
 				_sounds.play_at(FRYER_NEWS[news.did], news.at, 0.7 if news.did == "put_in" else 1.0)
+		"oven":
+			_sounds.play_at("put_stone" if news.did == "put_in" else "lifted", news.at, 0.8)
+		# Whoever's milling hears their own stones from the mill's strip.
+		"milled":
+			if news.by != Session.me:
+				_sounds.play_at("crush", news.at, 0.6)
 		# A lifted batch tipping into a hotbox.
 		"fried":
 			if news.get("to_hotbox", 0) > 0:

@@ -6,9 +6,8 @@ extends RefCounted
 #
 # state.work is {who: {jobs: [{item, many, by}], ready: {item: many}, left}}. who is a person's name, for what they make by hand,
 # or a workbench's number. left is how many seconds the one being made now still takes. ready is what's made but has nowhere to go.
-# A hand mill or an oven is a workbench for its own recipes only (Things.made_at). An oven keeps what it's made in (keeps_in),
-# one tray at a time, and burns_in counts down the seconds until a tray left in burns, sent with the tray so every PC can show
-# it. The night bakes one tray, and its time starts at dawn. What a recipe marks home comes out marked as made here.
+# A hand mill or an oven used to be a workbench for flour or bread. Neither is now (see Ovens), so what an old save had queued
+# at one is given back, or put in the oven as a tray, when it's opened (see drop_bad_work).
 
 const MOST_AT_ONCE := 1000
 # How many lots can be waiting, so neither is a place to hide goods.
@@ -20,9 +19,8 @@ const BENCH_PILES_UP := 40
 const BENCH_JOBS := 6
 const HAND_JOBS := 3
 const LOOKS_FOR_ROOM_EVERY := 0.5
-# Three game hours, so whoever put the bread in has time to come back for it, and a warning before it goes.
-const BURNS_AFTER := 180.0
-const SMELLS_DONE_BEFORE := 20.0
+# What the recipes that went took, so what an old save had queued of them can be given back.
+const GONE_RECIPES := {"flour": {"wheat": 2}, "loaves": {"flour": 2}}
 
 const ENOUGH := "That's plenty to be going on with."
 const FULL_QUEUE := "The queue's full."
@@ -56,16 +54,11 @@ static func is_going(state: Dictionary, who: Variant) -> bool:
 	var work: Dictionary = state.work.get(who, {})
 	if work.is_empty() or work.jobs.is_empty() or who is String and not state.people[who].here:
 		return false
-	return not _is_full(who, work, keeps_in(state, who))
+	return not _is_full(who, work)
 
 
-static func _is_full(who: Variant, work: Dictionary, is_kept_in := false) -> bool:
-	return total(work.ready) >= (1 if who is String or is_kept_in else BENCH_PILES_UP)
-
-
-# An oven, which keeps what it's made until it's taken out.
-static func keeps_in(state: Dictionary, who: Variant) -> bool:
-	return who is int and state.builds.has(who) and Things.BUILDS[state.builds[who].what].get("keeps_in", false)
+static func _is_full(who: Variant, work: Dictionary) -> bool:
+	return total(work.ready) >= (1 if who is String else BENCH_PILES_UP)
 
 
 # How far along the one being made now is, from 0 to 1.
@@ -94,8 +87,8 @@ static func drop_bad_work(state: Dictionary) -> void:
 		if not is_theirs or not one is Dictionary or not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
 			state.work.erase(who)
 			continue
-		if one.has("burns_in") and not one.burns_in is float:
-			one.erase("burns_in")
+		one.erase("burns_in")
+		_give_back_gone(state, who, one)
 		var first: Variant = null if one.jobs.is_empty() else one.jobs[0]
 		one.jobs = one.jobs.filter(_is_a_job)
 		for item in one.ready.keys():
@@ -105,6 +98,45 @@ static func drop_bad_work(state: Dictionary) -> void:
 			state.work.erase(who)
 		elif one.jobs.is_empty() or not is_same(one.jobs[0], first):
 			one.left = _first_takes(one)
+
+
+# Flour or bread queued in an old save: what went into it is ready to take away again. An empty oven gets a tray back first,
+# from loaves or burnt food that were waiting in it, or else from that flour, baking from now. What's left goes into the
+# storage beside it, or comes back when it's taken down.
+static func _give_back_gone(state: Dictionary, who: Variant, one: Dictionary) -> void:
+	if not one.ready is Dictionary or not one.jobs is Array:
+		return
+	var kept := []
+	for job in one.jobs:
+		if job is Dictionary and GONE_RECIPES.has(job.get("item")) and job.get("many") is int and job.many > 0:
+			for item in GONE_RECIPES[job.item]:
+				var had: Variant = one.ready.get(item, 0)
+				one.ready[item] = (had if had is int else 0) + GONE_RECIPES[job.item][item] * job.many
+		else:
+			kept.append(job)
+	if kept.size() != one.jobs.size():
+		one.jobs = kept
+		var next: Variant = null if one.jobs.is_empty() else one.jobs[0]
+		one.left = _first_takes(one) if next is Dictionary and Things.RECIPES.has(next.get("item")) else 0.0
+	var oven: Dictionary = state.builds.get(who, {}) if who is int else {}
+	if oven.get("what", "") != "oven" or not oven.get("tray", {}).is_empty():
+		return
+	var now: float = state.get("cook_clock", 0.0)
+	var bake: Dictionary = Baking.BAKES.flour
+	var tray := {}
+	for item in ["loaves", Ages.BURNT, "flour"]:
+		var many: int = one.ready.get(item, 0) if one.ready.get(item, 0) is int else 0
+		if item == "flour" and many < bake.needs or many <= 0:
+			continue
+		# Loaves come out just done, burnt food as burnt, and flour goes in as a tray.
+		var at: float = now - bake.bakes if item == "loaves" else now - bake.bakes - bake.burns if item == Ages.BURNT else now
+		tray = {"food": "flour", "count": many if item != "flour" else bake.gives, "in_at": at, "in_by": ""}
+		one.ready[item] = many - (bake.needs if item == "flour" else many)
+		if one.ready[item] <= 0:
+			one.ready.erase(item)
+		break
+	if not tray.is_empty():
+		oven.tray = tray
 
 
 static func _is_a_job(job: Variant) -> bool:
@@ -222,16 +254,10 @@ func collect(name: String, id: int) -> String:
 	if work.ready.is_empty():
 		return Homestead.GONE
 	var pockets := _pockets(name, id)
-	var likes := {}
-	for item in work.ready:
-		if Things.RECIPES.get(item, {}).get("home", false):
-			likes[item] = {Ages.HOME: true}
-	var over := pockets.give_what_fits(work.ready, false, likes)
+	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
 		return _home().no_room()
 	work.ready = over
-	if over.is_empty():
-		work.erase("burns_in")
 	pockets.keep()
 	_put(_who(name, id), work)
 	return ""
@@ -344,8 +370,6 @@ func step(seconds: float) -> void:
 	if is_looking:
 		_until_look = LOOKS_FOR_ROOM_EVERY
 	for who in state.work.keys():
-		if state.work[who].has("burns_in"):
-			_burn_down(who, seconds)
 		if is_looking and not state.work[who].ready.is_empty() and (who is int or state.people[who].here):
 			_find_room(who)
 		if not is_going(state, who):
@@ -358,36 +382,11 @@ func step(seconds: float) -> void:
 			_finish(who, 1 + floori(-work.left / each))
 
 
-# The night's long enough for all of it, but an oven bakes only one tray and the rest wait. Nothing steps between the night
-# and dawn, so any tray in an oven, baked overnight or left in from before, gets its whole burn time from dawn.
+# The night's long enough for all of it.
 func finish_all() -> void:
 	for who in _home().state.work.keys():
-		var is_kept_in := keeps_in(_home().state, who)
 		while is_going(_home().state, who):
-			_finish(who, 1 if is_kept_in else _home().state.work[who].jobs[0].many)
-		var work: Dictionary = _home().state.work.get(who, {})
-		if work.has("burns_in") and work.burns_in != BURNS_AFTER:
-			work = work.duplicate(true)
-			work.burns_in = BURNS_AFTER
-			_put(who, work)
-
-
-# A tray left in an oven: when its time's up, everything in there is burnt food.
-func _burn_down(who: Variant, seconds: float) -> void:
-	# Only the host counts it down, so it isn't sent each step.
-	var now: Dictionary = _home().state.work[who]
-	var was: float = now.burns_in
-	now.burns_in -= seconds
-	if now.burns_in > 0.0:
-		if was > SMELLS_DONE_BEFORE and now.burns_in <= SMELLS_DONE_BEFORE:
-			_home().change({"do": "smells_done", "id": who, "burns_in": now.burns_in, "at": Plot.middle_of(_home().state.builds[who])})
-		return
-	var work := _work(who)
-	work.erase("burns_in")
-	var many := total(work.ready)
-	work.ready = {Ages.BURNT: many} if many > 0 else {}
-	_put(who, work)
-	_home().change({"do": "burnt_bread", "id": who, "many": many})
+			_finish(who, _home().state.work[who].jobs[0].many)
 
 
 # So many lots of the first job are done.
@@ -402,8 +401,6 @@ func _finish(who: Variant, lots: int) -> void:
 	var left := _hand_over(job.by, who, job.item, made)
 	if left > 0:
 		work.ready[job.item] = work.ready.get(job.item, 0) + left
-	if keeps_in(_home().state, who) and not work.has("burns_in"):
-		work.burns_in = BURNS_AFTER
 	if job.many == 0:
 		work.jobs.pop_front()
 		work.left = _first_takes(work)
@@ -436,8 +433,6 @@ func _find_room(who: Variant) -> void:
 		over = pockets.give_what_fits(work.ready)
 		if over != work.ready:
 			pockets.keep()
-	elif keeps_in(land.state, who):
-		return
 	else:
 		# Its own stockpiles come first, so what they're for doesn't fill up the shelves.
 		var stores := Homestead.storage_for(land.state, Plot.middle_of(land.state.builds[who]), true)

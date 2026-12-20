@@ -137,6 +137,7 @@ var kitchen: Kitchen
 # Orders taken at tills that take orders only.
 var service: Service
 var fryers: Fryers
+var ovens: Ovens
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -301,6 +302,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	kitchen = Kitchen.new(self)
 	service = Service.new(self)
 	fryers = Fryers.new(self)
+	ovens = Ovens.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -1053,6 +1055,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.stop(name)
 		"prep_done":
 			return kitchen.prep_done(name, args.id, args.dish, args.again) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING, "again": TYPE_BOOL}) else NONSENSE
+		"bake":
+			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
+		"mill":
+			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"fry":
 			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":
@@ -1967,6 +1973,8 @@ func _take_down(name: String, id: int) -> String:
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
 	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
+		return NOT_EMPTY
+	if build.what == "oven" and not build.get("tray", {}).is_empty():
 		return NOT_EMPTY
 	var used := why_not_touch_seat(state, id)
 	if used != "":
@@ -2914,6 +2922,7 @@ func end_day() -> void:
 	var fried := fryers.end_of_day()
 	today.burnt += fried.burnt
 	today.rotted += fried.rotted
+	ovens.end_of_day()
 	ageing.run()
 	today.rotted += kitchen.spoil()
 	# Before wages, so a shop nobody emptied still pays them.

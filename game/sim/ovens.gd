@@ -1,0 +1,118 @@
+class_name Ovens
+extends RefCounted
+
+# The ovens and hand mills, on the host. An oven works as a fryer does: it changes only on a click and at the end of the day,
+# and while a tray bakes nothing is sent, as every PC works out its stage from when it went in (see Baking).
+#
+# A click names the step the clicker saw and the oven's action count they saw, judged on the cook clock when it was made, as
+# far back as Fryers.LATE_SLACK. If the oven has moved on since and the step no longer fits, nothing happens, and the clicker
+# hears who got there first.
+
+const STEPS := ["put_in", "take"]
+
+var _land: WeakRef
+# {name: cook clock} of each person's last lot milled. Only the host's, so it isn't saved or sent.
+var _milled := {}
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+# One click (or F) at an oven. slot is the hand's slot of the hotbar, seen the oven's acts the clicker saw, and now the cook
+# clock when they clicked.
+func bake(name: String, id: int, does: String, slot: int, seen: int, now: float) -> String:
+	var home := _home()
+	var state := home.state
+	var oven: Variant = state.builds.get(id)
+	if not oven is Dictionary or oven.what != "oven" or oven.get("left", 0) > 0 or not does in STEPS:
+		return Homestead.NONSENSE
+	var bar: Array = state.people[name].bar
+	if slot < 0 or slot >= bar.size():
+		return Homestead.NONSENSE
+	var off := home.why_not_reach(name, oven)
+	if off != "":
+		return off
+	var clock: float = state.get("cook_clock", 0.0)
+	var at := clock if is_nan(now) else clampf(now, clock - Fryers.LATE_SLACK, clock)
+	var held: String = bar[slot].item if bar[slot] != null else ""
+	var next := Baking.next(oven, held, Baking.carries(state.people[name]), at)
+	if next != does:
+		var by: String = oven.get("last_by", "")
+		if oven.get("acts", 0) > seen and by != "" and by != name:
+			return Dishes.BEATEN % by
+		return Baking.words(oven, next, held, Baking.carries(state.people[name]), at) if next == "wait" else ""
+	var tray: Dictionary = oven.get("tray", {})
+	var item := ""
+	var many := 0
+	if does == "put_in":
+		var food := Baking.food_to_put(held, Baking.carries(state.people[name]))
+		var needs: int = Baking.BAKES[food].needs
+		var carry := home.carried(name)
+		var got := 0
+		if carry.bar[slot] != null and carry.bar[slot].item == food:
+			got += Bag.take_from(carry.bar, slot, needs)
+		got += Carry.take(carry, food, needs - got)
+		if got < needs:
+			return Homestead.NONSENSE
+		home.set_carried(name, carry)
+		# Judged from when they clicked, as a fryer's lowering is.
+		tray = {"food": food, "count": Baking.BAKES[food].gives, "in_at": at, "in_by": name}
+		item = food
+		many = needs
+	else:
+		item = Baking.comes_out(tray, at)
+		var carry := home.carried(name)
+		var like := {Ages.HOME: true} if Baking.is_home(item) else {}
+		many = tray.count - Carry.put(carry, item, tray.count, like)
+		if many <= 0:
+			return home.no_room()
+		home.set_carried(name, carry)
+		if item == Ages.BURNT:
+			home.today.burnt += many
+		tray = tray.merged({"count": tray.count - many}, true) if tray.count > many else {}
+	home.set_build(id, {"tray": tray, "acts": oven.get("acts", 0) + 1, "last_by": name})
+	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)})
+	return ""
+
+
+# At the end of the day: a tray left in bakes overnight and is just done at dawn, with its whole time to burn after.
+func end_of_day() -> void:
+	var home := _home()
+	var clock: float = home.state.get("cook_clock", 0.0)
+	for id in home.state.builds.keys():
+		var oven: Dictionary = home.state.builds[id]
+		if oven.what != "oven" or oven.get("tray", {}).is_empty():
+			continue
+		var tray := Baking.after_night(oven.tray, clock)
+		if tray != oven.tray:
+			home.set_build(id, {"tray": tray})
+
+
+# One lot ground at a hand mill: the wheat from what I carry, then the storage the mill can reach, and the flour into my
+# hands, or that storage when they're full. Two people can mill at one mill at once, each from their own.
+func mill(name: String, id: int) -> String:
+	var home := _home()
+	var state := home.state
+	var mill_build: Variant = state.builds.get(id)
+	if not mill_build is Dictionary or mill_build.what != "hand_mill" or mill_build.get("left", 0) > 0:
+		return Homestead.NONSENSE
+	var off := home.why_not_reach(name, mill_build)
+	if off != "":
+		return off
+	var clock: float = state.get("cook_clock", 0.0)
+	if _milled.has(name) and clock - float(_milled[name]) < Baking.LEAST:
+		return Baking.TOO_FAST
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(mill_build))
+	if not pockets.take(Baking.MILL_TAKES):
+		return Baking.NO_WHEAT
+	if not pockets.give(Baking.MILL_GIVES):
+		return home.no_room()
+	pockets.keep()
+	_milled[name] = clock
+	home.change({"do": "milled", "id": id, "by": name, "at": Plot.middle_of(mill_build)})
+	return ""

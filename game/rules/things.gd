@@ -156,11 +156,8 @@ const RECIPES := {
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
-	"flour": {"takes": {"wheat": 2}, "gives": 1, "seconds": 4.0, "at": "hand_mill"},
-	# A tray, for a game hour.
-	# home: what's made is marked as made here (Ages.HOME), and drivers tip for it.
-	"loaves": {"takes": {"flour": 2}, "gives": 4, "seconds": 60.0, "at": "oven", "home": true},
 }
+# Flour is ground at a hand mill and bread baked in an oven, each of which works its own way: see Baking.
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
 const OFF_HAND := ["flashlight"]
 
@@ -258,11 +255,11 @@ const BUILDS := {
 		"about": "A proper bed for one. Never a sore back."},
 	"workbench": {"name": "Workbench", "in": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
 		"about": "Makes planks and bricks, for real buildings."},
-	# Each makes only the recipes that say it's at it (see Making). keeps_in keeps what's made inside until someone takes it out.
-	"hand_mill": {"name": "Hand mill", "in": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7), "makes": true,
-		"about": "Two millstones and a crank. Grinds wheat into flour."},
-	"oven": {"name": "Brick oven", "in": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8), "makes": true,
-		"keeps_in": true, "about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
+	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.
+	"hand_mill": {"name": "Hand mill", "in": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7),
+		"about": "Two millstones and a crank. Turn it to grind wheat into flour."},
+	"oven": {"name": "Brick oven", "in": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8),
+		"about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,

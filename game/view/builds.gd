@@ -96,6 +96,8 @@ var _cells := {}
 var fryers: Array = []
 # The cook clock as the fryers were last drawn at. See FryerLook.steady().
 var _cooked := 0.0
+# Every oven's id, for the same reason.
+var ovens: Array = []
 
 
 func show_all(builds: Dictionary) -> void:
@@ -106,6 +108,7 @@ func show_all(builds: Dictionary) -> void:
 	_joined.clear()
 	_paths.clear()
 	fryers.clear()
+	ovens.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -124,6 +127,11 @@ func change(id: int) -> void:
 			fryers.append(id)
 	else:
 		fryers.erase(id)
+	if _builds.has(id) and _builds[id].what == "oven":
+		if not id in ovens:
+			ovens.append(id)
+	else:
+		ovens.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
 	if not _builds.has(id) or has_moved:
@@ -385,6 +393,9 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in fryers:
 		if _drawn.has(id):
 			_show_fryer(_drawn[id], _cooked)
+	for id in ovens:
+		if _drawn.has(id):
+			_show_oven(_drawn[id], _cooked)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -424,6 +435,13 @@ static func _show_fryer(one: Dictionary, now: float) -> void:
 	one.fry_smoke.emitting = FryerLook.smokes(build, now)
 	one.fry_steam.emitting = FryerLook.steams(build, now)
 	one.fry_steam.position = FryerLook.steam_at(build)
+
+
+# Wood smoke from the chimney while a tray's in, and smoke from the mouth once it smells done or has burnt.
+static func _show_oven(one: Dictionary, now: float) -> void:
+	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
+	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
+	one.oven_smoke.emitting = stage in [Baking.SMELLS, Baking.BURNT]
 
 
 # A finished hotbox steams while any food in it is still hot, by the clock every PC reads.
@@ -548,6 +566,13 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.fry_smoke)
 		out.fry_steam = Sparks.steam(0.25)
 		node.add_child(out.fry_steam)
+	if build.what == "oven":
+		out.chimney = Sparks.smoke(0.08)
+		out.chimney.position = Vector3(0.18, 1.4, 0.18)
+		node.add_child(out.chimney)
+		out.oven_smoke = Sparks.smoke(0.2)
+		out.oven_smoke.position = Vector3(0.0, 0.86, -0.4)
+		node.add_child(out.oven_smoke)
 	if build.what == "hotbox":
 		out.steam = Sparks.steam(0.25)
 		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
@@ -562,6 +587,8 @@ func _make(build: Dictionary) -> Dictionary:
 	add_child(node)
 	if build.what == "fryer" and node.is_inside_tree():
 		_show_fryer(out, FryerLook.steady(Ages.cook_now, _cooked))
+	if build.what == "oven":
+		_show_oven(out, FryerLook.steady(Ages.cook_now, _cooked))
 	return out
 
 

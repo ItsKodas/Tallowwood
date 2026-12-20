@@ -2,8 +2,8 @@ class_name CraftPanel
 extends ChunkyPanel
 
 # What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
-# of each are here, and one button makes as many as I ask. Only what I can make where I stand shows: what takes a workbench,
-# a mill or an oven only beside one. Anything I'm short of is greyed. Under them is what's being made, and by a bench what
+# of each are here, and one button makes as many as I ask. Only what I can make where I stand shows: what takes a workbench
+# only beside one. Anything I'm short of is greyed. Flour and bread aren't here: a hand mill and an oven have their own ways. Under them is what's being made, and by a bench what
 # the biggest unfinished plans still need.
 
 signal closed
@@ -11,7 +11,7 @@ signal closed
 const ABOUT := "Uses your bag, then storage nearby"
 const AWAY := "Stand by %s to make this"
 # What each place that makes things is called, for the words.
-const AT_WORDS := {"workbench": "a workbench", "hand_mill": "a hand mill", "oven": "an oven"}
+const AT_WORDS := {"workbench": "a workbench"}
 const FULL := "The queue's full"
 # More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4
@@ -255,7 +255,7 @@ func _can_make(item: String) -> bool:
 	return (_by_hand(item) or _is_at(item)) and _lots(item) > 0
 
 
-# Whether I'm beside the place this is made: a workbench, or a mill or an oven for theirs.
+# Whether I'm beside the place this is made: a workbench, or what its recipe says.
 func _is_at(item: String) -> bool:
 	return _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == _made_at(item)
 
@@ -297,7 +297,7 @@ func refresh() -> void:
 		bench_queue.title = "At the %s" % Things.BUILDS[Session.state.builds[_bench].what].name.to_lower()
 	for queue in [my_queue, bench_queue]:
 		queue.refresh()
-	# Only what can be made here shows: by hand, or at the bench, mill or oven I'm beside. Dashed means short of something.
+	# Only what can be made here shows: by hand, or at the bench I'm beside. Dashed means short of something.
 	var at := 0
 	for item in squares:
 		squares[item].is_here = _by_hand(item) or _is_at(item)
