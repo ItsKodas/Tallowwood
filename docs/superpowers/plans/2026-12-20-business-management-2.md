@@ -65,8 +65,8 @@ builds on main alone. Its 8bc772f gives `Kitchen.fridges` and `Kitchen.cooks_fro
 - **Performance:** nothing new scans every build or person each step. `Service.step` does nothing while there are no
   orders and no till in its order-ticket set. When there are, `work_out` runs at most once a second, and only when
   `home.plan_marker` moved or `poke()` was called, plus every 2 s anyway (hot plates dry by the clock). `plan_marker`
-  moves on every `set_build`, slot changes included, so on a busy land this means about once a second: the warm budget
-  (2 ms with every order needing a station looked at, Task 2) is set for that. Plate stores, station candidates and each station's short list of nearby storage come from
+  moves on every `set_build`, slot changes included, so on a busy land this means about once a second: the bar
+  (4 ms warm with every order needing a station looked at, measured first in Task 2) is set for that. Plate stores, station candidates and each station's short list of nearby storage come from
   the `Zones` index (`storage_in`, a new `makers_in`). They're cached until `Zones.index` is rebuilt (any build placed,
   moved or taken down). Back-store storage (about 1,480 crates on `full_land`) is found through a grid of 16-tile
   squares built once per index, never by scanning all of it per station. Slots, and what a station reaches from its
@@ -263,15 +263,23 @@ func test_the_take_orders_switch_sets_a_value(t):
   - `static func can_make_at(state: Dictionary, station: int, dish: String) -> bool`: what the station cooks from holds
     all of `Dishes.made_from(dish)`, or all of `Dishes.takes(dish)` (raw makings for a whole batch, such as potatoes for
     chips).
-    - The reach is `Kitchen.cooks_from(state, build, near_station(state, station))`: tens of ids, not about 1,500.
-    - It is read fresh on each pass from that short list (walls, floors and slots all change it), and kept in a per-call
-      memo.
+    - The reach is `Kitchen.cooks_from(state, build, near_station(state, station))`, about 150 to 200 ids outdoors on
+      `full_land`, not about 1,500.
+    - It is read fresh on each pass from that list (walls, floors and slots all change it).
+    - **Counted once per zone where stations share one** (planner's call): stations of one kind in one zone, all in the
+      same building or all outdoors, share one reach per pass, the lowest id's. A per-call memo keyed
+      `[zone, building or outdoors, kind]` holds it. Elsewhere (back store, or a zone with no till), each station has its
+      own.
   - `static func near_station(state: Dictionary, station: int) -> Array`: every storage id the station could cook from,
-    with **no `slots` filter**.
-    - That is `Zones.storage_in` of the station's zone within `Kitchen.COOKS_WITHIN` of its middle, plus
-      `back_near(state, middle, Homestead.USES_INDOORS_WITHIN)` (the larger of the two `storage_for` reaches).
-    - Cached per station until `Zones.index(state)` is a new dictionary. A new fridge joins the index when it's put
-      down, so it's in the list before its first fill.
+    with **no `slots` filter**, using the game's own two reaches (`Homestead.storage_for`'s):
+    - **`Homestead.USES_STORAGE_WITHIN` (16 tiles) outdoors, `Homestead.USES_INDOORS_WITHIN` (30) inside a building.**
+      Which one is chosen by whether the station's cell is in a building (`Roofs.building`, as `storage_for` does through
+      `_buildings_in`).
+    - The list is `Zones.storage_in` of the station's zone within `Kitchen.COOKS_WITHIN` of its middle, plus
+      `back_near(state, middle, that reach)`.
+    - Cached per station until `Zones.index(state)` is a new dictionary, and also dropped when `state.floors` or
+      `state.walls` is no longer the same dictionary (a building made or broken changes the reach). A new fridge joins
+      the index when it's put down, so it's in the list before its first fill.
   - `static func back_near(state: Dictionary, spot: Vector2, within: float) -> Array`: back-store storage
     (`Zones.storage_in(state, 0)`) within `within` of `spot`.
     - It reads a `{Vector2i(cell / 16): [ids]}` grid built once per index (one pass over the back store), and only the
@@ -305,6 +313,16 @@ func test_the_take_orders_switch_sets_a_value(t):
     - Outside: `BY % [seat word, NEAR_WORDS of the first of Rest.around(state, seat.at, state.hour)]`, or
       `OUTSIDE % seat word` when nothing's around.
 
+- [ ] **Step 0: Measure first.** Before anything else in this task:
+  - Build `back_near` (with its grid), `near_station` and a bare `can_make_at` over them.
+  - Write `test_working_out_orders_is_cheap` and `test_a_station_list_holds_only_what_it_reaches` as below, with a
+    stand-in `work_out` that just looks at the eight prep tables (one `cooks_from` each, sharing per zone as above).
+  - Run them on the full land and **record in the task's report**: the warm and cold times, the list sizes per table
+    (smallest, largest), and the time of one `cooks_from`.
+  - The bars are 4 ms warm and 4 ms cold. **If a warm pass measures over 4 ms, stop and report to the controller** with
+    the timing and which part costs: the list reads, `cooks_from`'s `_far_from_each`, `storage_for`'s `_buildings_in`, or
+    the counting. **Never loosen the bar.**
+  - Otherwise carry on; the stand-in becomes the real `work_out` in Step 3.
 - [ ] **Step 1: Write the failing tests** in `tests/test_meal_orders.gd`:
 
 ```gdscript
@@ -455,9 +473,9 @@ func test_where_words(t):
 
 
 # Sixteen orders at eight tills, none with a plate, so all eight prep tables are looked at on every call: the worst case.
-# Budget 2 ms warm: eight cooks_from looks over each table's short list (tens of ids), plus slot counts. Budget 4 ms cold
-# (just after builds changed): the back-store grid and the candidate lists are built again from the zones index, which
-# other code rebuilds anyway, so it is built before timing.
+# The bars are 4 ms warm (eight cooks_from looks over each table's list, about 0.3 to 0.4 ms each outdoors, plus slot
+# counts) and 4 ms cold (just after builds changed: the back-store grid and the lists are built again from the zones
+# index, which other code rebuilds anyway, so it is built before timing). Never loosen them: see Step 1.
 func test_working_out_orders_is_cheap(t):
 	full_land()
 	var orders := {}
@@ -479,17 +497,29 @@ func test_working_out_orders_is_cheap(t):
 		var worked: Dictionary = MealOrders.work_out(land.state, orders)
 		warm = mini(warm, Time.get_ticks_usec() - began)
 		t.ok(worked.orders.values().all(func(one): return one.state != MealOrders.READY), "nothing Ready: every table is looked at")
+	print("  working out took %d us warm, %d us cold (bars 4 ms each)" % [warm, cold])
+	t.ok(warm < 4000, "warm under 4 ms: %d us" % warm)
+	t.ok(cold < 4000, "cold under 4 ms: %d us" % cold)
+
+
+# Each list holds only storage the station could reach: its zone's within COOKS_WITHIN, the back store's within 16 tiles
+# outdoors or 30 inside, and nothing else.
+func test_a_station_list_holds_only_what_it_reaches(t):
+	full_land()
 	for spot in Dishes.serving_spots(land.state):
 		for table in Zones.prep_tables_in(land.state, Zones.zone_of(land.state, spot)):
-			t.ok(MealOrders.near_station(land.state, table).size() < 200, "a short list, not the whole back store")
-	print("  working out took %d us warm (budget 2 ms), %d us cold (budget 4 ms)" % [warm, cold])
-	t.ok(warm < 4000, "warm under 4 ms: %d us" % warm)
-	t.ok(cold < 8000, "cold under 8 ms: %d us" % cold)
+			var build: Dictionary = land.state.builds[table]
+			var middle := Plot.middle_of(build)
+			var reach := Homestead.USES_INDOORS_WITHIN if not Roofs.building(land.state, Vector2i(middle.floor())).is_empty() else Homestead.USES_STORAGE_WITHIN
+			for id in MealOrders.near_station(land.state, table):
+				var zone := Zones.zone_of(land.state, id)
+				var far := Plot.middle_of(land.state.builds[id]).distance_to(middle)
+				t.ok(Zones.is_storage(land.state.builds[id]), "%d: storage" % id)
+				t.ok(zone == Zones.zone_of(land.state, table) and far <= Kitchen.COOKS_WITHIN or zone == 0 and Plot.far_from(middle, Plot.area(land.state.builds[id])) <= reach,
+					"%d near %d: within reach" % [id, table])
 ```
 
-  Adjust the hotbox, fryer and bell cells if `Zones.growth` puts them outside the shop's zone; the asserts say so. If the
-  warm time is over budget, time one `Kitchen.cooks_from` on a short list first: when `Homestead.storage_for`'s
-  `_buildings_in` (every building on the land) is what costs, report that to the controller rather than loosening the bar.
+  Adjust the hotbox, fryer and bell cells if `Zones.growth` puts them outside the shop's zone; the asserts say so.
 - [ ] **Step 2: Run them and watch them fail.**
   `timeout 300 godot_console --headless --path . -s tests/run.gd -- tests/test_meal_orders.gd`.
   Expected: FAIL (`Dishes.made_from` not found).
@@ -993,9 +1023,11 @@ func test_a_seat_taken_while_waiting_moves_them(t):
     - ends a staff claim whose walker is gone or no longer has `order == id` and `carries == dish`;
     - ends a player's claim on a hot dish whose plate in hand is cold (`Hot.plate_is_hot`);
     - **lets a player's claim follow the carrier**: when they're within 4 tiles of a customer waiting for the same dish
-      whose order has `by` "", and strictly nearer that customer than their own claimed one's, the claim moves there.
+      whose order has `by` "", and nearer that customer than their own claimed one's by more than `TIE := 0.05` tiles,
+      the claim moves there.
       So "Sam's bringing it" names the customer Sam is walking to.
-      - **A tie keeps the claim already held.**
+      - **A tie keeps the claim already held**: distances within 0.05 tiles of each other count as equal, so rounding
+        at a midpoint never swaps it.
       - **It holds `FOLLOW_AFTER := 1.0` s first**: the move happens only once the same other customer has been the
         nearer one for that long (`_leaning = {name: [id, since]}`, host only). So the line doesn't jump while Sam walks
         between two tables.
@@ -1855,8 +1887,8 @@ with its undo.
 12. **Claims:**
     - A player's pickup claims the oldest unclaimed order of that dish that the store or fryer could have fed, leaving
       alone any order a staff hand is fetching for.
-    - The claim then follows the carrier: within 4 tiles of another customer waiting for that dish, and strictly nearer
-      them for 1 s, it moves there. A tie keeps the claim already held.
+    - The claim then follows the carrier: within 4 tiles of another customer waiting for that dish, and nearer
+      them by more than 0.05 tiles for 1 s, it moves there. A tie (within 0.05) keeps the claim already held.
     - Staff claim only the order they fetched for.
     - Whoever reaches the customer first serves, and the other carrier's claim moves on.
     - Asleep, knocked out, gone, or holding a cold hot plate: no claim.
@@ -1884,6 +1916,10 @@ with its undo.
     order is out. Behind a till with a ticket, the till comes first.
 22. **Two small generic additions on hot food files:** `Dishes.made_from` and `Dishes.makers`, and a `makers` list in
     the zones index, so the oven needs no code here.
+
+23. **Stations of one kind in one zone, in the same building or all outdoors, share one reach per pass** (the lowest id's),
+    to keep the host's checks cheap. A table at the far edge of a big zone may be counted as reaching a crate only its
+    neighbour reaches; staff still check their own table before making. *Undo:* one reach per table, if the timing allows.
 
 ## For the owner, and out of scope
 
@@ -2000,6 +2036,18 @@ with its undo.
 - **Two slow looks:** a refused make look ends that hand's step; the next step skips the table until the marker moves.
   `test_a_full_fridge_doesnt_stall_the_prep_hand` checks one slow look a step.
 - **Owner list:** players possibly idle at lunch with staff carrying, and the seventh all-Out-of-it order hidden.
+
+**Third round (re-review 2)**
+- **N1** (lists of 450 to 600 crates, about 8 ms warm):
+  - `near_station` now uses the game's own two reaches, 16 tiles outdoors and 30 inside a building, chosen by whether
+    the station is in a building. Its cache is also dropped when walls or floors change.
+  - Stations of one kind in one zone, in the same building or all outdoors, share one reach per pass.
+  - Task 2 opens with Step 0, measure first: build the lists, time warm and cold passes on the full land in the worst
+    case, and record the numbers. The bars are 4 ms warm and 4 ms cold, and a warm pass over 4 ms means stop and report
+    which part costs. Never loosen the bar.
+  - The fixed `size() < 200` check is gone. `test_a_station_list_holds_only_what_it_reaches` asserts every id is storage
+    within the reach.
+- **Claim ties:** distances within 0.05 tiles count as a tie, so the held claim stays.
 
 **Player review**
 - **1** (the wrong six on the list): oldest first stays. With more than six, every Out of it order is among the six
