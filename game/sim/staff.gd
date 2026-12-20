@@ -1655,12 +1655,13 @@ func _let_order_go(walker: Dictionary) -> void:
 
 
 # Whether the order they're on still wants them: it's still waiting, nobody else is bringing it, it's still Out of it if
-# they're to tell, and (with nothing in their hands yet) nobody's queueing at the till they serve. If not, a plate in hand
-# goes back (_plate_back) and they stop where they are. Gives whether it does.
+# they're to tell, the plate in their hands can still be handed over (not a hot one gone cold), and (with nothing in their
+# hands yet) nobody's queueing at the till they serve. If not, a plate in hand goes back (_plate_back) and they stop where
+# they are. Gives whether it does.
 func _check_order(walker: Dictionary) -> bool:
 	var order: Dictionary = _home().state.get("meal_orders", {}).get(walker.order, {})
 	if not order.is_empty() and order.by in ["", walker.name] and (order.state == MealOrders.OUT or not walker.get("telling", false)) \
-			and (walker.carries != "" or not _is_wanted_back(walker)):
+			and (walker.carries == "" and not _is_wanted_back(walker) or walker.carries != "" and is_servable(walker)):
 		return true
 	_plate_back(walker)
 	_let_order_go(walker)

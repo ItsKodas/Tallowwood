@@ -1654,15 +1654,18 @@ static func customer_ahead(state: Dictionary, at: Vector2, facing: float, spots:
 	return out
 
 
-# What F asks of the host for a waiting customer: "tell" them their dish is Out of it, "bring" them the dish in my hands,
-# or "" for nothing.
+# What F asks of the host for a waiting customer: "bring" them the dish in my hands, "tell" them their dish is Out of it,
+# or "" for nothing. A plate I could bring comes first: holding it, it isn't out.
 static func order_ask(state: Dictionary, me: String, id: int) -> String:
 	var order: Dictionary = state.get("meal_orders", {}).get(id, {})
 	if order.is_empty():
 		return ""
+	var person: Dictionary = state.people.get(me, {})
+	if Service.in_hand(person, order.dish) > 0:
+		return "bring"
 	if order.state == MealOrders.OUT and order.by == "":
 		return "tell"
-	return "bring" if order.dish in state.people.get(me, {}).get("plates", []) else ""
+	return "bring" if order.dish in person.get("plates", []) else ""
 
 
 # The hint over a waiting customer in front of me: say we're out of it, hand over the dish, or what they're waiting for.

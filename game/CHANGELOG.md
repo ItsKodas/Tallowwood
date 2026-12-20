@@ -65,8 +65,8 @@ version, and the title screen says which one you've got.
 - The Orders list, bottom left, shows every order oldest first: where the customer is, and whether it's Ready (in green),
   needs making, out (in red), or who's bringing it. Anything out is always on it. Tags over the fridge, hotbox, prep
   table or fryer say where to get it or make it.
-- Picking up a plate claims an order for that dish, so two of us never carry the same one. Press F facing the customer to
-  hand it over.
+- Picking up a plate claims an order for that dish, so two of us never carry the same one. A plate already in your hands
+  when the order's taken counts too, so nobody's told it's out. Press F facing the customer to hand it over.
 - Run out of something? Press F to say so, at the counter or where the customer waits, and another dish gets picked.
 - Staff take orders, say when something's out, carry food out when it's quiet, and make what's ordered first.
 

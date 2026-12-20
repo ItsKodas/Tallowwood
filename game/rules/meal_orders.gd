@@ -489,7 +489,9 @@ static func plates_of(state: Dictionary, store: int, dish: String) -> int:
 # Every order's state, oldest first across every till, then the order tickets at the fronts ({till: dish}) as if they
 # were ordered last: {"orders": {id: {state, plate, station}}, "tickets": {till: state}}. An order someone's bringing is
 # left out, and its plate's in their hands. Each store's plates are counted once a call, so two orders never get one plate.
-static func work_out(state: Dictionary, orders: Dictionary, tickets := {}) -> Dictionary:
+# held is {dish: [where each is]} for plates in our hands no order's claimed (Service._claim_held): a ticket otherwise Out
+# of it is Ready with one of those near its till (use_held), each counted once.
+static func work_out(state: Dictionary, orders: Dictionary, tickets := {}, held := {}) -> Dictionary:
 	# {dish: {store: plates left}}, {station whose reach it is: {item: how many}}, {[station, dish]: whether}.
 	var left := {}
 	var reaches := {}
@@ -507,7 +509,20 @@ static func work_out(state: Dictionary, orders: Dictionary, tickets := {}) -> Di
 		if not build.is_empty():
 			var one := entry(tickets[till], till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), 0)
 			told[till] = _work_out_one(state, one, left, reaches, can).state
+			if told[till] == OUT and use_held(held, one.dish, one.at):
+				told[till] = READY
 	return {"orders": out, "tickets": told}
+
+
+# One of held's plates of the dish within Staff.LOOKS_WITHIN of the spot, taken off held so it's counted once. Gives
+# whether there was one.
+static func use_held(held: Dictionary, dish: String, spot: Vector2) -> bool:
+	var spots: Array = held.get(dish, [])
+	for i in spots.size():
+		if spots[i].distance_to(spot) < Staff.LOOKS_WITHIN:
+			spots.remove_at(i)
+			return true
+	return false
 
 
 static func _work_out_one(state: Dictionary, order: Dictionary, left: Dictionary, reaches: Dictionary, can: Dictionary) -> Dictionary:

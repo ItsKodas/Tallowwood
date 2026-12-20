@@ -349,3 +349,31 @@ func test_taking_an_order_is_the_steps_slow_look(t):
 	land.staff._planned = false
 	land.staff._counter(kim, counter, land.state.builds[counter])
 	t.eq([land.state.builds[counter].get("ticket"), land.staff._planned], [null, true], "")
+
+
+# Final review I1: the only salad's in Sam's hands, so nobody tells them it's out.
+func test_staff_dont_tell_while_one_of_us_holds_it(t):
+	cafe()
+	salads(1)
+	hold()
+	var one := ordered()
+	worker("counter", counter, "Kim")
+	var ash := handy("Ash")
+	drive(10.0)
+	t.eq([order_of(one).dish, order_of(one).by, ash.get("telling", false)], ["garden_salad", SAM, false], "")
+
+
+# Final review M1: a hot plate going cold on the way loses Kim the order, as it would one of us, and goes back.
+func test_a_plate_gone_cold_on_the_way_lets_the_order_go(t):
+	cafe()
+	var hotbox := put("hotbox", Vector2i(22, 10))
+	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
+	land.set_build(hotbox, {"slots": [{"item": "hot_chips", "count": 2, "day": Ages.today, "hot": Ages.now + 600.0}] + Bag.empty(7)})
+	var kim := worker("counter", counter, "Kim")
+	var one := hungry(["hot_chips"])
+	t.ok(drive_until(func(): return kim.carries != "" and kim.has("order") and not kim.way.is_empty(), 300.0), "on the way")
+	t.eq(order_of(one).by, "Kim", "")
+	Ages.cook_now = kim.warm.cold_at + 1.0
+	drive(0.25)
+	t.eq([order_of(one).get("by", ""), kim.carries, kim.get("order", 0)], ["", "", 0], "")
+	_reset_ages()

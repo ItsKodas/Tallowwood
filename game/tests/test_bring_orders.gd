@@ -28,6 +28,9 @@ func test_a_plate_for_a_till_far_off_claims_nothing(t):
 	land._spots[SAM] = Vector2(60.5, 29.5)
 	land.request(SAM, "take_plate", {"id": far, "dish": "garden_salad"})
 	t.eq(order_of(one).by, "", "")
+	# Final review I1: nor later, held so far off.
+	drive(2.1)
+	t.eq(order_of(one).by, "", "held far off, it claims nothing on a pass either")
 
 
 func test_bringing_it_pays_with_a_tip_at_a_seat(t):

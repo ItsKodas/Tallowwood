@@ -7,7 +7,8 @@ extends RefCounted
 # don't last past a save. Customers are in Traffic.
 #
 # An order's by is who's bringing it. One of us claims the oldest order a plate could be for on picking it up (took_plate),
-# and the claim follows them to the customer they walk up to. Staff claim theirs (claim) and keep it on their walker as
+# or, holding a plate no claim backs (picked up before the order was taken, say), the oldest of its dish near us on the next
+# pass (_claim_held). The claim follows them to the customer they walk up to. Staff claim theirs (claim) and keep it on their walker as
 # order. A claim ends when the plate can't be brought: put back, gone cold, or its carrier gone, asleep or knocked out.
 
 # Seconds after one working out before something that's changed is worked out again, and at most between two anyway (hot
@@ -85,7 +86,8 @@ func ticketed(till: int) -> void:
 	var ticket: Variant = home.state.builds.get(till, {}).get("ticket")
 	if not ticket is Dictionary or not ticket.get("order", false):
 		return
-	var out := MealOrders.work_out(home.state, _orders(), {till: ticket.dish})
+	var held := _claim_held(_orders())
+	var out := MealOrders.work_out(home.state, _orders(), {till: ticket.dish}, held)
 	if out.tickets.get(till, "") == MealOrders.OUT:
 		home.set_build(till, {"ticket": ticket.merged({"out": true}, true)})
 
@@ -123,12 +125,17 @@ func work_out_now(adding := {}) -> void:
 	orders = _orders() if adding.is_empty() else _orders().merged(adding, true)
 	if orders.is_empty() and tickets.is_empty():
 		return
-	var out := MealOrders.work_out(state, orders, tickets)
+	var held := _claim_held(orders)
+	var out := MealOrders.work_out(state, orders, tickets, held)
 	for id: int in out.orders:
 		var order: Dictionary = orders[id]
 		var now: Dictionary = out.orders[id]
 		if adding.has(id) or now.state != order.state or now.plate != order.plate or now.station != order.station:
 			home.change({"do": "meal_order", "id": id, "order": order.merged(now, true)})
+	# One just taken that a plate in hand claimed: Ready, as the plate's to hand.
+	for id: int in adding:
+		if not out.orders.has(id):
+			home.change({"do": "meal_order", "id": id, "order": orders[id].merged({"state": MealOrders.READY}, true)})
 	# Each order ticket says whether it's Out of it, sent only when that changes.
 	for till: int in out.tickets:
 		var ticket: Dictionary = state.builds[till].ticket
@@ -170,8 +177,9 @@ func tell(name: String, id: int) -> String:
 	if order.is_empty() or one.is_empty():
 		return Dishes.NOBODY_ORDERED
 	_fresh_enough()
+	_claim_held(_orders())
 	order = _orders().get(id, {})
-	if order.is_empty() or order.state != MealOrders.OUT or order.by != "":
+	if order.is_empty() or order.state != MealOrders.OUT or order.by != "" or _holds(name, order.dish):
 		return Homestead.NONSENSE
 	if not state.get("staff", {}).has(name) and home.spot_of(name).distance_to(one.at) > Homestead.REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
@@ -197,9 +205,10 @@ func _fresh_enough() -> void:
 
 
 # Every dish Out of it for this customer, for an order like this one: each worked out as if ordered last, after every order
-# but their own (without; 0 for none), so a plate an older order has spoken for doesn't count. The dish it's for is counted
-# out whatever: it's what they were told.
+# but their own (without; 0 for none), so a plate an older order has spoken for doesn't count, though a spare plate in our
+# hands near them does (_claim_held). The dish it's for is counted out whatever: it's what they were told.
 func _out_like(like: Dictionary, without: int) -> Array:
+	var held := _claim_held(_orders())
 	var orders := _orders().duplicate()
 	orders.erase(without)
 	var last := 1
@@ -207,11 +216,14 @@ func _out_like(like: Dictionary, without: int) -> Array:
 		last = maxi(last, order.n + 1)
 	for i in Dishes.ALL.size():
 		orders[-1 - i] = like.merged({"dish": Dishes.ALL[i], "n": last, "by": ""}, true)
-	var worked: Dictionary = MealOrders.work_out(_home().state, orders).orders
+	var state := _home().state
+	var worked: Dictionary = MealOrders.work_out(state, orders).orders
+	var spot: Vector2 = MealOrders._anchor(state, like)[0]
 	var out := [like.dish]
 	for i in Dishes.ALL.size():
-		if worked[-1 - i].state == MealOrders.OUT and not Dishes.ALL[i] in out:
-			out.append(Dishes.ALL[i])
+		var dish: String = Dishes.ALL[i]
+		if worked[-1 - i].state == MealOrders.OUT and not dish in out and not MealOrders.use_held(held, dish, spot):
+			out.append(dish)
 	return out
 
 
@@ -267,7 +279,8 @@ func end_of_day() -> void:
 
 # One of us took a plate of the dish from this fridge, hotbox or fryer: it's for the oldest order of that dish nobody's
 # bringing that the till fetches plates from there for (MealOrders.stores_of), or makes it there (makers_for). None that
-# staff are on. With none, it's for nobody: a plate for a Take and serve ticket claims no order across the land.
+# staff are on. With none, it's for nobody: a plate for a Take and serve ticket claims no order across the land. (Held near
+# an order, the next pass gives it one: _claim_held.)
 func took_plate(name: String, from: int, dish: String) -> void:
 	var state := _home().state
 	var orders := _orders()
@@ -312,8 +325,7 @@ func drop_claims(name: String) -> void:
 	if _orders().is_empty():
 		return
 	var person: Dictionary = _home().state.people.get(name, {})
-	var can_bring: bool = not person.is_empty() and person.get("here", false) and not person.get("asleep", false) \
-		and not Rescue.is_out(person)
+	var can_bring := _can_bring(person)
 	var orders := _orders()
 	# {dish: [ids, oldest first]}.
 	var mine := {}
@@ -323,15 +335,20 @@ func drop_claims(name: String) -> void:
 	var dropped := false
 	for dish: String in mine:
 		var ids: Array = mine[dish]
-		for i in range(_in_hand(person, dish) if can_bring else 0, ids.size()):
+		for i in range(in_hand(person, dish) if can_bring else 0, ids.size()):
 			_set_by(ids[i], "", 0)
 			dropped = true
 	if dropped:
 		poke()
 
 
+# Whether one of us could bring anything: here, awake and not knocked out.
+static func _can_bring(person: Dictionary) -> bool:
+	return not person.is_empty() and person.get("here", false) and not person.get("asleep", false) and not Rescue.is_out(person)
+
+
 # How many plates of the dish one of us could bring: those in hand, of a hot dish only the hot ones.
-static func _in_hand(person: Dictionary, dish: String) -> int:
+static func in_hand(person: Dictionary, dish: String) -> int:
 	var many: int = person.get("plates", []).count(dish)
 	if Dishes.is_hot(dish):
 		many = mini(many, person.get("warm", []).filter(func(plate): return plate.get("dish", "") == dish and Hot.plate_is_hot(plate)).size())
@@ -433,8 +450,8 @@ func rename(old: String, new: String) -> void:
 		_leaning.erase(old)
 
 
-# Each pass: staff claims whose walker has gone or is no longer on it with the dish in hand end, as do ours that a plate
-# in hand no longer backs (drop_claims), and ours follow us to the customer we're walking up to.
+# Each pass: staff claims whose walker has gone or is no longer on it with the dish in hand (a hot one still hot) end, as do
+# ours that a plate in hand no longer backs (drop_claims), and ours follow us to the customer we're walking up to.
 func _check_claims() -> void:
 	var home := _home()
 	var state := home.state
@@ -447,7 +464,7 @@ func _check_claims() -> void:
 			continue
 		if state.get("staff", {}).has(by):
 			var walker := home.staff.walker_of(by)
-			if walker.is_empty() or walker.get("order", 0) != id or walker.get("carries", "") != order.dish:
+			if walker.is_empty() or walker.get("order", 0) != id or walker.get("carries", "") != order.dish or not Staff.is_servable(walker):
 				_set_by(id, "", 0)
 				poke()
 		elif not state.people.has(by):
@@ -563,3 +580,66 @@ func _note_made() -> void:
 		if is_now.get("id", 0) != job.get("id", 0) or is_now.get("dish", "") != job.get("dish", "") or is_now.get("lot", 0) != job.get("lot", 0):
 			_just_made.append({"id": job.get("id", 0), "dish": job.get("dish", "")})
 	_prepping_was = now.duplicate()
+
+
+# Plates in our hands that no claim of ours backs (picked up before the order was taken, say, or handed across): each
+# claims the oldest order of its dish nobody's bringing and no staff hand is on, as took_plate's do, if we're within
+# Staff.LOOKS_WITHIN of its till (or where it stood) or of the customer. Not while we couldn't bring it: away, asleep,
+# knocked out, or a hot plate gone cold (in_hand). orders is what's being worked out, one just taken included, changed to
+# match. Staff hands with a plate and no order are fetching for a Take and serve ticket, so theirs claim nothing. Gives
+# {dish: [where each plate still spare is held]}, for the order tickets (MealOrders.work_out).
+func _claim_held(orders: Dictionary) -> Dictionary:
+	var home := _home()
+	var state := home.state
+	var spare := {}
+	var ids: Array = []
+	var walking := {}
+	for name: String in state.people:
+		var person: Dictionary = state.people[name]
+		if person.get("plates", []).is_empty() or not _can_bring(person) or not home.has_spot(name):
+			continue
+		if ids.is_empty() and not orders.is_empty():
+			ids = MealOrders.in_order(orders)
+			walking = _staff_orders()
+		var spot := home.spot_of(name)
+		var dishes := {}
+		for dish: String in person.plates:
+			dishes[dish] = true
+		for dish: String in dishes:
+			var many := in_hand(person, dish)
+			for id: int in ids:
+				if orders[id].by == name and orders[id].dish == dish:
+					many -= 1
+			for id: int in ids:
+				if many <= 0:
+					break
+				var order: Dictionary = orders[id]
+				if order.dish != dish or order.by != "" or walking.has(id) or not _is_near(spot, order, id):
+					continue
+				if _orders().has(id):
+					_set_by(id, name, 0)
+					orders[id] = _orders()[id]
+				else:
+					orders[id] = order.merged({"by": name}, true)
+				many -= 1
+			for i in many:
+				spare.get_or_add(dish, []).append(spot)
+	return spare
+
+
+# Whether one of us here is near enough an order for a plate in hand to claim it (_claim_held).
+func _is_near(spot: Vector2, order: Dictionary, id: int) -> bool:
+	var home := _home()
+	if spot.distance_to(MealOrders._anchor(home.state, order)[0]) < Staff.LOOKS_WITHIN:
+		return true
+	var one := home.traffic.shopper(id)
+	return not one.is_empty() and spot.distance_to(one.at) < Staff.LOOKS_WITHIN
+
+
+# Whether one of us, or a staff hand, has a plate of the dish in hand they could bring.
+func _holds(name: String, dish: String) -> bool:
+	var home := _home()
+	if home.state.get("staff", {}).has(name):
+		var walker := home.staff.walker_of(name)
+		return not walker.is_empty() and walker.get("carries", "") == dish and Staff.is_servable(walker)
+	return in_hand(home.state.people.get(name, {}), dish) > 0

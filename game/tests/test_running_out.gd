@@ -217,3 +217,59 @@ func test_with_the_till_gone_they_leave_politely(t):
 	t.eq(land.request(SAM, "tell", {"id": one.id}), "", "")
 	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == MealOrders.NO_WORRIES), "")
 	t.eq(order_of(one), {}, "")
+
+
+# Final review I1: Sam took the only salad before the customer reached the front. The plate in hand counts, so the ticket
+# isn't Out of that, F takes the order, and it's Sam's to bring.
+func test_a_plate_already_in_hand_isnt_out(t):
+	cafe()
+	salads(1)
+	t.eq(hold(), "", "")
+	var one := at_front()
+	t.eq(land.state.builds[counter].ticket.get("out", false), false, "Sam's holding one")
+	behind()
+	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
+	t.eq([order_of(one).dish, order_of(one).by], ["garden_salad", SAM], "taken, and Sam's to bring")
+	t.ok(order_of(one).state != "", "never shown with no state")
+
+
+# The same after the order's taken: F facing them hands it over, and nobody can say it's out.
+func test_a_plate_already_in_hand_is_handed_over(t):
+	cafe()
+	salads(1)
+	hold()
+	var one := ordered()
+	t.eq(order_of(one).by, SAM, "")
+	beside(one)
+	t.eq(Main.order_ask(land.state, SAM, one.id), "bring", "F hands it over")
+	t.eq(land.request(SAM, "tell", {"id": one.id}), Homestead.NONSENSE, "Sam's holding it")
+	t.eq(land.request(SAM, "bring", {"id": one.id}), "", "")
+	t.eq([order_of(one), land.state.money], [{}, Dishes.price("garden_salad")], "")
+
+
+# A plate held with nobody to claim it yet is claimed by the next pass, as when an order's taken while I hold one.
+func test_a_plate_in_hand_claims_an_order_on_the_next_pass(t):
+	cafe([SAM, JO])
+	salads(2)
+	var one := ordered()
+	hold("garden_salad", JO)
+	t.eq(order_of(one).by, JO, "")
+	# Jo hands the plate across without a pickup: Sam's to bring it now.
+	land.set_person(JO, {"plates": []})
+	t.eq(order_of(one).by, "", "")
+	land.set_person(SAM, {"plates": ["garden_salad"]})
+	land._spots[SAM] = Vector2(21.5, 10.5)
+	drive(2.1)
+	t.eq(order_of(one).by, SAM, "")
+
+
+# Out of it with a hot plate gone cold in hand: that isn't one to bring, so F says it's out.
+func test_a_cold_plate_in_hand_is_out(t):
+	cafe()
+	put("hotbox", Vector2i(22, 10))
+	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
+	land.set_person(SAM, {"plates": ["hot_chips"], "warm": [{"dish": "hot_chips", "cold_at": -1.0}]})
+	land._spots[SAM] = Vector2(21.5, 10.5)
+	at_front(["hot_chips"])
+	t.eq(land.state.builds[counter].ticket.get("out", false), true, "")
+	_reset_ages()
