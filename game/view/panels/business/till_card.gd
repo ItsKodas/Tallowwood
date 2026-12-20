@@ -212,7 +212,8 @@ func _adding(what: String, listed: Array) -> Control:
 	flow.add_theme_constant_override("v_separation", 2)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for thing in CHIP_WORDS.keys() + Things.GOODS + Dishes.ALL:
-		if _grid.has(thing) or not Tills.can_list(what, thing):
+		# Hundreds of pastries: Everything here sells them, so they have no chip each.
+		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
 			continue
 		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": true})
 		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}], on_press)

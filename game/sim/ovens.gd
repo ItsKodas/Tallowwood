@@ -116,3 +116,57 @@ func mill(name: String, id: int) -> String:
 	_milled[name] = clock
 	home.change({"do": "milled", "id": id, "by": name, "at": Plot.middle_of(mill_build)})
 	return ""
+
+
+# A ball of dough at a prep table (see Pastries.DOUGHS): from what I carry, then the storage the table cooks from, and into
+# my hands, or that storage when they're full.
+func dough(name: String, id: int, kind: String) -> String:
+	var table := _table(name, id)
+	if table.is_empty() or not Pastries.DOUGHS.has(kind):
+		return Homestead.NONSENSE
+	var off := _home().why_not_reach(name, table)
+	if off != "":
+		return off
+	return _make(name, table, Pastries.DOUGHS[kind], {kind: 1}, {"do": "shaped", "id": id, "by": name, "item": kind, "many": 1})
+
+
+# A tray of raw pastries at a prep table: a ball of dough and the fillings, in any order, as many as the shape holds. A
+# pairing nobody's made before goes in the land's log, for everyone.
+func shape(name: String, id: int, kind: String, fillings: Array, dough_kind: String) -> String:
+	var table := _table(name, id)
+	if table.is_empty() or not Pastries.can_hold(kind, fillings) or not Pastries.DOUGHS.has(dough_kind):
+		return Homestead.NONSENSE
+	var off := _home().why_not_reach(name, table)
+	if off != "":
+		return off
+	var made := Pastries.raw_of(Pastries.id_of(kind, fillings, dough_kind != Pastries.BUTTER))
+	var tray: int = Pastries.SHAPES[kind].tray
+	var why := _make(name, table, Pastries.takes(kind, fillings, dough_kind), {made: tray},
+		{"do": "shaped", "id": id, "by": name, "item": made, "many": tray})
+	if why != "":
+		return why
+	var found := Pastries.found_id(kind, fillings)
+	if Pastries.pairing(kind, fillings) > 0 and not found in _home().state.get("pastries_found", []):
+		_home().change({"do": "found_pastry", "item": found, "by": name})
+	return ""
+
+
+func _table(name: String, id: int) -> Dictionary:
+	var table: Variant = _home().state.builds.get(id)
+	if not table is Dictionary or table.what != "prep_table" or table.get("left", 0) > 0 or not _home().state.people.has(name):
+		return {}
+	return table
+
+
+func _make(name: String, table: Dictionary, takes: Dictionary, gives: Dictionary, said: Dictionary) -> String:
+	var home := _home()
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), Kitchen.cooks_from(home.state, table))
+	if not takes.keys().all(func(item): return pockets.count(item) >= takes[item]):
+		return Pastries.NO_DOUGH if takes.keys().any(func(item): return Pastries.DOUGHS.has(item) and pockets.count(item) < takes[item]) \
+			else Carpentry.still_needs(takes, pockets.count)
+	pockets.take(takes)
+	if not pockets.give(gives):
+		return home.no_room()
+	pockets.keep()
+	home.change(said.merged({"at": Plot.middle_of(table)}))
+	return ""

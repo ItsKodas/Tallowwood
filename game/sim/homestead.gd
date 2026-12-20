@@ -663,6 +663,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					kept[cell] = true
 				else:
 					kept.erase(cell)
+		# A pairing someone's made, in the land's log for everyone (see Pastries.PAIRINGS). Older saves have none.
+		"found_pastry":
+			var found: Array = to.get_or_add("pastries_found", [])
+			if not change.item in found:
+				found.append(change.item)
 		"keep":
 			if change.many > 0:
 				to.keeps[change.item] = change.many
@@ -1059,6 +1064,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"mill":
 			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"dough":
+			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
+		"shape":
+			return ovens.shape(name, args.id, args.shape, args.fillings, args.dough) if _are(args, {"id": TYPE_INT, "shape": TYPE_STRING, "fillings": TYPE_ARRAY, "dough": TYPE_STRING}) else NONSENSE
 		"fry":
 			return fryers.fry(name, args.id, args.does, args.all, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "all": TYPE_BOOL, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"take_plate":

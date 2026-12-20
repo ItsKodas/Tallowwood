@@ -4,7 +4,7 @@ extends RefCounted
 # What a piece of storage can be set up to take. A setup is {tags, items, by} in the build's takes: anything with one of the
 # tags, or on the list of items. No takes at all means Anything the kind can hold. See Homestead.takes for what it can hold.
 
-const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste"]
+const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste", Pastries.TAG]
 # Most ids in one request, so it stays small enough to send.
 const MOST_AT_ONCE := 120
 
@@ -23,12 +23,13 @@ static func items_for(what: String) -> Array:
 	return Things.BUILDS[what].get("only", Things.STORABLE)
 
 
-# What a setup can name one by one: what the kind can hold, less anything from town, which goes only by the Town tag. So
-# there's no chip for each find, and the largest paste stays small enough to send.
+# What a setup can name one by one: what the kind can hold, less anything from town, which goes only by the Town tag, and
+# every pastry, which goes only by the Pastry tag. So there's no chip for each find or pastry, and the largest paste stays
+# small enough to send.
 static func nameable(what: String) -> Array:
 	var out: Variant = _nameable.get(what)
 	if out == null:
-		out = items_for(what).filter(func(item): return not TownStock.is_town(item))
+		out = items_for(what).filter(func(item): return not TownStock.is_town(item) and not Pastries.is_pastry(item))
 		out.make_read_only()
 		_nameable[what] = out
 	return out

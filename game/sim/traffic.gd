@@ -56,9 +56,11 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
-# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom.
+# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
+# is one we have for sale, any of them.
 const WANTS_PANTRY := 0.33
-const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1}
+const PASTRY := "pastry"
+const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1, PASTRY: 5}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
 const PICKS_FROM := 26.0
@@ -1162,8 +1164,14 @@ func _pantry_want() -> String:
 	for item in PANTRY_ODDS:
 		roll -= PANTRY_ODDS[item]
 		if roll < 0:
-			return item
+			return item if item != PASTRY else _pastry_want()
 	return ""
+
+
+# Any pastry for sale now, or "" when there's none.
+func _pastry_want() -> String:
+	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -3465,8 +3473,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		Crowd.arrived(shopper)
 
 
-# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.
-const DISHES_FROM := 100
+# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing. Past every
+# good, pastries too.
+const DISHES_FROM := 1000
 
 
 # A plate off the barbecue, just under the dishes.

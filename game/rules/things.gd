@@ -23,7 +23,7 @@ const STARTING_PACK := "small_pack"
 
 # tags are what storage can be set up to take. See Storing. on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
 # bulk is how many times fewer of them anyone buys at once.
-const ITEMS := {
+const _ITEMS := {
 	"axe": {"name": "Axe", "many": "axes"},
 	"pickaxe": {"name": "Pickaxe", "many": "pickaxes"},
 	"scythe": {"name": "Scythe", "many": "scythes"},
@@ -114,13 +114,22 @@ const ITEMS := {
 	"wheat": {"name": "Wheat", "on_sign": "Wheat sheaves", "price": 3, "tags": ["Produce"]},
 	"wheat_seeds": {"name": "Seed wheat", "one": "packet of seed wheat", "many": "packets of seed wheat", "tags": ["Farming"]},
 	"flour": {"name": "Flour", "one": "bag of flour", "many": "bags of flour", "on_sign": "Flour", "price": 6, "tags": ["Food"]},
+	# Bought from Hollis's until there are cows, and made into dough at a prep table for pastries (see Pastries).
+	"butter": {"name": "Butter", "one": "block of butter", "many": "blocks of butter", "tags": ["Food"]},
+	"butter_dough": {"name": "Butter dough", "one": "ball of butter dough", "many": "balls of butter dough", "tags": ["Food"]},
+	"plain_dough": {"name": "Plain dough", "one": "ball of plain dough", "many": "balls of plain dough", "tags": ["Food"]},
 }
+# Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
+# on the end, so nothing above moves: what someone holds is sent as its place in here.
+static var ITEMS: Dictionary = _ITEMS.merged(Pastries.items())
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
 # Grain and what's made from it, which keep without a fridge. Drivers want these as they do produce.
 const PANTRY := ["wheat", "flour", "loaves"]
-# What can go on the sign. New ones go on the end, as a good's place in here is how it's sent.
-const GOODS := GATHERED + PRODUCE + PANTRY
+# What can go on the sign, and be sold anywhere. New ones go on the end, as a good's place in here is how it's sent: baked
+# pastries come last.
+const _GOODS := GATHERED + PRODUCE + PANTRY
+static var GOODS: Array = _GOODS + Pastries.baked_ids()
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
 # Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
@@ -129,8 +138,9 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_phone_box", "find_truck_grille",
 	"find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell", "old_milk_crate",
 	"old_enamel_jug", "old_kero_tin"]
-# What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN
+# What can go in storage. Pastries go on the end, baked then raw.
+static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
+	+ ["butter", "butter_dough", "plain_dough"] + Pastries.baked_ids() + Pastries.raw_ids()
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -230,8 +240,8 @@ const BUILDS := {
 	"sign": {"name": "Road sign", "in": "Selling", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
-		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow. Stand at it while it's made."},
-	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings"],
+		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
+	"fridge": {"name": "Fridge", "in": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
 	# Ordered from Hillcrest and set down from your hands, never built: the build tray shows them greyed.
 	"fryer": {"name": "Deep fryer", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer", "is_ordered": true,

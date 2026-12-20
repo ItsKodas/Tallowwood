@@ -17,6 +17,8 @@ const MISSING := "...........\n...........\n...........\n...........\n..........
 
 # With its dark edge, one pixel bigger all round.
 static func texture(name: String) -> ImageTexture:
+	if Pastries.is_pastry(name):
+		return _pastry(name)
 	if not IconPictures.PICTURES.has(name) and not warned.has(name):
 		warned[name] = true
 		push_warning("Icons: no picture for \"%s\"" % name)
@@ -64,3 +66,16 @@ static func _kept(key: String, text: String, paint := {}) -> ImageTexture:
 	if not kept.has(key):
 		kept[key] = make(text.strip_edges().split("\n"), paint)
 	return kept[key]
+
+
+# A pastry: its shape's picture, with dots of its first two fillings' colours, and paler while it's raw.
+static func _pastry(name: String) -> ImageTexture:
+	if kept.has(name):
+		return kept[name]
+	var parts := Pastries.parts_of(name)
+	var fillings: Array = parts.fillings
+	var first: Color = Pastries.FILLINGS[fillings[0]].color
+	var paint := {"1": first, "2": Pastries.FILLINGS[fillings[1]].color if fillings.size() > 1 else first}
+	if Pastries.is_raw(name):
+		paint.merge({"t": IconPictures.COLORS["w"], "c": IconPictures.COLORS["w"], "b": IconPictures.COLORS["c"], "Y": IconPictures.COLORS["c"]})
+	return _kept(name, IconPictures.PICTURES.get("pastry_" + parts.shape, MISSING), paint)

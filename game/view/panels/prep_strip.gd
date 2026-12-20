@@ -6,6 +6,8 @@ extends ChunkyPanel
 # there's enough the same dish starts again. Staff at the table wait out a bar instead (see Kitchen).
 
 signal closed
+# To pies, pasties and sausage rolls (see PastryStrip).
+signal pastry
 
 const HIGH := 190.0
 const WIDE := 1100.0
@@ -77,10 +79,14 @@ func _init(build_id: int, play := Callable()) -> void:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
 		_titles.append(title)
 		titles.add_child(title)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titles.add_child(gap)
+	var to_pastry := ChunkyButton.new([{"icon": Pastries.id_of("pie", ["pumpkins", "wings"])}, {"words": "Pies & pastry", "size": Brush.WORDS - 2}], func(): pastry.emit())
+	to_pastry.pad = Vector2(4.0, 1.0)
+	to_pastry.tooltip_text = "Dough, pies, pasties and sausage rolls"
+	titles.add_child(to_pastry)
 	if CookTrial.is_on():
-		var gap := Control.new()
-		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		titles.add_child(gap)
 		cook = CookTrial.new()
 		titles.add_child(cook)
 	board.custom_minimum_size = BOARD_SIZE

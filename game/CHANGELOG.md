@@ -10,6 +10,9 @@ version, and the title screen says which one you've got.
   sandwiches, and drivers tip a dollar for bread baked here, or a sandwich made with it.
 - The oven works like the deep fryer: put two bags of flour in, take the loaves out when they're done. At the hand mill
   you turn the handle yourself, dragging it round to grind wheat into flour.
+- Pies, pasties and sausage rolls: make dough at the prep table from flour and butter (from Hollis's) or plain, pick a
+  shape and up to three fillings to see its name and price, then bake the tray in the oven. Classic and loved pairings
+  pay extra, and everyone at the stop sees the ones found so far. They sell on shelves and in honesty boxes.
 
 ## 0.8.0 (21 December 2026)
 
