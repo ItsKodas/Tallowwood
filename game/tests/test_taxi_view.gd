@@ -502,7 +502,7 @@ func test_a_friends_trip_in_the_news(t):
 	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
 	# What Jo bought: a star in the bag, the bowser on tomorrow's pallet.
 	var town: Dictionary = land.state.town.duplicate(true)
-	town.trips[JO] = {"carried": ["neon_star"], "coming": ["find_bowser"]}
+	town.trips[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
 	land.change({"do": "town", "town": town})
 	land.stand(JO, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
 	var before := news.showing()
@@ -514,11 +514,64 @@ func test_a_friends_trip_in_the_news(t):
 	t.eq(Homestead.where_of(land.state, JO), Town.STOP, "home")
 	t.ok("Jo's back from town with a neon star. An old bowser's coming tomorrow." in news.showing(), "%s" % [news.showing()])
 	# A second trip the same day names only what came back from it.
-	t.eq(main.this_trip(JO), {"carried": ["neon_star"], "coming": ["find_bowser"]}, "")
-	main._trip_from[JO] = [1, 1]
-	t.eq(main.this_trip(JO), {"carried": [], "coming": []}, "")
+	t.eq(main.this_trip(JO), {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}, "")
+	main._trip_from[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
+	t.eq(main.this_trip(JO), {"carried": {}, "coming": {}}, "")
 	Session.changed.emit({"do": "delivered", "from": TownTrade.FROM, "by": JO, "id": 0, "buyers": [SAM, JO]})
 	t.ok("From town: Sam and Jo. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
+	close_main()
+
+
+# A friend's trip in counts: getting home names only what they bought since they last got to town, seeds and all, and a trip
+# reset overnight, or one I never saw start, is named whole.
+func test_a_friends_trip_with_counts(t):
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START_SPOTS[1])
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
+	tell()
+	var news: News = main.around.news
+	t.eq(land.request(JO, "ring_taxi", {}), "")
+	tell()
+	await run_for(6.0)
+	land.stand(JO, BY_THE_CAB)
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	# What Jo bought on an earlier trip today.
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 3}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	await run_for(22.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
+	t.eq(main._trip_from.get(JO), {"carried": {"radish_seeds": 3}, "coming": {}}, "a copy of the trip so far")
+	# Five more radish seeds and a radio.
+	town = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 8, "wireless": 1}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	t.eq(main._trip_from.get(JO), {"carried": {"radish_seeds": 3}, "coming": {}}, "a copy, not the trip itself")
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 5, "wireless": 1}, "coming": {}}, "")
+	land.stand(JO, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	tell()
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.STOP, "home")
+	t.ok("Jo's back from town with some radish seeds and a radio." in news.showing(), "%s" % [news.showing()])
+	# After the overnight reset: fewer than _trip_from held, so the whole trip.
+	main._trip_from[JO] = {"carried": {"radish_seeds": 3}, "coming": {}}
+	town = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 2}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 2}, "coming": {}}, "")
+	main._trip_from.erase(JO)
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 2}, "coming": {}}, "never saw Jo get there")
+	t.eq(main._trip_of("Kim"), {"carried": {}, "coming": {}}, "no trip")
+	t.eq(main.this_trip("Kim"), {"carried": {}, "coming": {}}, "")
 	close_main()
 
 
@@ -688,7 +741,7 @@ func test_news_never_covers_the_cab_strip(t):
 # Leaving a game forgets the trips I'd heard of and the cabs' own clock, so a new game with the same names starts afresh.
 func test_leaving_forgets_trips(t):
 	await open_main()
-	main._trip_from[JO] = [2, 1]
+	main._trip_from[JO] = {"carried": {"neon_star": 2}, "coming": {"find_bowser": 1}}
 	main._since_clock = 3.0
 	main.empty()
 	t.eq(main._trip_from, {}, "")

@@ -31,20 +31,26 @@ const SHUTS := 17.0
 # Builds here are numbered from this, their own numbering and never the stop's.
 const FIRST_ID := 1000000
 
+# The phone business behind Ray's, Col's and Dot's is TownStock.BUSINESSES, and their name and short are the phone's. painted
+# is what's on the verandah's sign, when it isn't the name in capitals.
 const SHOPS := {
 	"lornas": {"name": "Lorna's Signs & Neon", "short": "Lorna's", "rect": Rect2i(18, 8, 8, 8), "keeper": "Lorna",
 		"hellos": ["Have a look around, love.", "Mind the cords, they're live.", "Everything's lit up for you to see."]},
 	"berts": {"name": "Bert's Old Wares", "short": "Bert's", "rect": Rect2i(28, 7, 10, 9), "keeper": "Bert",
 		"hellos": ["G'day. Everything's got a story.", "Have a squiz. No rush.", "Some of this lot's older than me."]},
+	"rays": {"name": "Ray's Radio & Repairs", "short": "Ray's", "rect": Rect2i(40, 8, 8, 8), "keeper": "Ray", "painted": "RAY'S RADIO",
+		"hellos": ["G'day. Every set in here's been off and on again.", "They all come tuned and ready to go.", "Mind the valves. They get hot."]},
+	"cols": {"name": "Col's Camping & Disposals", "short": "Col's", "rect": Rect2i(4, 8, 12, 8), "keeper": "Col",
+		"hellos": ["Good on ya for coming in.", "Tested every one of these on a long walk to nowhere.", "Packs, swags and billies. Take your time."]},
+	"dots": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "rect": Rect2i(50, 8, 10, 8), "keeper": "Dot",
+		"hellos": ["Hello, love. If it grows, I've got it.", "If something won't grow, come and tell me about it.", "Lovely to see a face. Have a look round."]},
 }
 # Where each shop's door is, along its front.
-const DOORS := {"lornas": 21, "berts": 32}
-# Shopfronts with no door that opens. Step 2 opens three of them as Ray's, Col's and Dot's, so keep their rects.
-const FACADES := [
-	{"rect": Rect2i(4, 8, 12, 8), "words": "BANK"},
-	{"rect": Rect2i(40, 8, 8, 8), "words": "NEWSAGENCY", "neon": "kookaburra"},
-	{"rect": Rect2i(50, 8, 10, 8), "words": "HABERDASHERY"},
-]
+const DOORS := {"lornas": 21, "berts": 32, "rays": 45, "cols": 9, "dots": 54}
+# Shopfronts with no door that opens: {rect, words}. None now: step 3 may add one or two back as street dressing.
+const FACADES := []
+# The shop whose false front the neon kookaburra's on.
+const NEON_ON := "rays"
 
 # The street, which TownGround draws. Rows of cells along x.
 const BITUMEN := Rect2i(0, 18, 64, 6)
@@ -65,6 +71,17 @@ const POST := Vector2(0.11, 0.11)
 
 # What Lorna shows, in display order: four shelves along the north wall, two on the east wall, then two tables.
 const LORNAS_SHOWS: Array[String] = ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos"]
+# What each shop shows, display by display, in display order. Bert's changes, so it's in the state (see TownTrade).
+const SHOWS := {
+	"lornas": LORNAS_SHOWS,
+	# Two shelves on the north wall, then two tables.
+	"rays": ["wireless", "valve_radio", "wireless", "valve_radio"],
+	# Two shelves on the north wall, then three floor spots.
+	"cols": ["day_pack", "hiking_pack", "camp_chair", "bunting", "canvas_awning"],
+	# Five shelves on the north wall and one on each side wall, a table, then a floor spot.
+	"dots": ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes",
+		"pot_fern", "pot_frangipani"],
+}
 # A display is two tiles long and one deep, like the radio's table.
 const DISPLAY := Vector2i(2, 1)
 
@@ -98,6 +115,19 @@ static func shop_at(local: Vector2) -> String:
 	for key in SHOPS:
 		if SHOPS[key].rect.has_point(Vector2i(local.floor())):
 			return key
+	return ""
+
+
+# The words painted on a shop's verandah sign.
+static func painted(shop: String) -> String:
+	return SHOPS[shop].get("painted", SHOPS[shop].name.to_upper())
+
+
+# The shop in town for a phone business ("rays" for "radio"), or "".
+static func shop_for(business: String) -> String:
+	for shop: String in TownStock.BUSINESSES:
+		if TownStock.BUSINESSES[shop] == business:
+			return shop
 	return ""
 
 
@@ -192,7 +222,7 @@ static func street() -> Dictionary:
 		verandahs.append(Rect2i(facade.rect.position.x, 16, facade.rect.size.x, 2))
 		facades.append(facade.duplicate())
 	return {"bitumen": BITUMEN, "footpaths": FOOTPATHS.duplicate(), "verandahs": verandahs, "facades": facades, "sign": SIGN,
-		"gums": GUMS.duplicate()}
+		"gums": GUMS.duplicate(), "neon": SHOPS[NEON_ON].rect}
 
 
 static func _make() -> Dictionary:
@@ -203,23 +233,45 @@ static func _make() -> Dictionary:
 	for facade in FACADES:
 		_building(out, facade.rect, -1)
 	# Lorna's.
-	var shows := LORNAS_SHOWS
-	for i in 4:
-		_add(out, next, "town_shelf", Vector2i(18 + i * 2, 8), 2, {"shop": "lornas", "shows": shows[i]})
-	_add(out, next, "town_shelf", Vector2i(25, 10), 3, {"shop": "lornas", "shows": shows[4]})
-	_add(out, next, "town_shelf", Vector2i(25, 12), 3, {"shop": "lornas", "shows": shows[5]})
-	_add(out, next, "town_table", Vector2i(18, 11), 2, {"shop": "lornas", "shows": shows[6]})
-	_add(out, next, "town_table", Vector2i(20, 11), 2, {"shop": "lornas", "shows": shows[7]})
+	_shows(out, next, "lornas", [["town_shelf", Vector2i(18, 8), 2], ["town_shelf", Vector2i(20, 8), 2], ["town_shelf", Vector2i(22, 8), 2],
+		["town_shelf", Vector2i(24, 8), 2], ["town_shelf", Vector2i(25, 10), 3], ["town_shelf", Vector2i(25, 12), 3],
+		["town_table", Vector2i(18, 11), 2], ["town_table", Vector2i(20, 11), 2]])
 	_add(out, next, "counter", Vector2i(23, 13), 2, {})
-	# Bert's: three shelves on the north wall, three tables.
+	# Bert's: three shelves on the north wall, and three floor spots, where his big finds stand.
 	for i in 3:
 		_add(out, next, "town_shelf", Vector2i(29 + i * 3, 7), 2, {"shop": "berts", "slot": i})
 	for i in 3:
-		_add(out, next, "town_table", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
-	_add(out, next, "counter", Vector2i(36, 13), 2, {})
+		_add(out, next, "town_floor", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
+	# The counter's near the door, so Bert says hello as I come in (TownFolk.HELLO_WITHIN).
+	_add(out, next, "counter", Vector2i(34, 13), 2, {})
 	for cell in BENCHES:
 		_add(out, next, "bench", cell, 0, {})
+	# Step 2's shops come after, so step 1's builds keep their ids.
+	# Ray's: wirelesses and valve radios, on two shelves on the north wall and two tables, with the counter by the door.
+	_shows(out, next, "rays", [["town_shelf", Vector2i(41, 8), 2], ["town_shelf", Vector2i(44, 8), 2], ["town_table", Vector2i(41, 11), 2],
+		["town_table", Vector2i(44, 11), 2]])
+	_add(out, next, "counter", Vector2i(46, 13), 2, {})
+	# Col's: packs on two shelves on the north wall, and the chair, the bunting and the awning standing on three floor spots, with
+	# the counter near the door.
+	_shows(out, next, "cols", [["town_shelf", Vector2i(5, 8), 2], ["town_shelf", Vector2i(8, 8), 2], ["town_floor", Vector2i(5, 11), 2],
+		["town_floor", Vector2i(8, 11), 2], ["town_floor", Vector2i(13, 11), 2]])
+	_add(out, next, "counter", Vector2i(11, 13), 2, {})
+	# Dot's: seeds round the walls, the fern on a table and the frangipani on a floor spot, with the counter east of the door,
+	# where Ray's front doesn't hide it from the street.
+	var dots := []
+	for i in 5:
+		dots.append(["town_shelf", Vector2i(50 + i * 2, 8), 2])
+	dots.append_array([["town_shelf", Vector2i(50, 10), 1], ["town_shelf", Vector2i(59, 10), 3], ["town_table", Vector2i(52, 11), 2],
+		["town_floor", Vector2i(54, 11), 2]])
+	_shows(out, next, "dots", dots)
+	_add(out, next, "counter", Vector2i(56, 13), 2, {})
 	return out
+
+
+# A shop's displays, each [what, cell, turn], showing SHOWS[shop] in order.
+static func _shows(out: Dictionary, next: Array, shop: String, displays: Array) -> void:
+	for i in displays.size():
+		_add(out, next, displays[i][0], displays[i][1], displays[i][2], {"shop": shop, "shows": SHOWS[shop][i]})
 
 
 static func _add(out: Dictionary, next: Array, what: String, cell: Vector2i, turn: int, more: Dictionary) -> void:

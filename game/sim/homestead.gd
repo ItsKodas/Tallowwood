@@ -207,7 +207,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
 	for build in state.builds.values():
-		if build.get("what") == "wireless":
+		if RadioDial.is_radio(str(build.get("what", ""))):
 			build.merge(RadioDial.fields(build), true)
 		# The REST AREA board went: the sign shows it by itself.
 		if build.get("what") == "sign":
@@ -779,6 +779,7 @@ func arrive(name: String, look: Dictionary) -> void:
 func go_away(name: String) -> void:
 	_let_go(name)
 	taxi.forget(name)
+	town_trade.forget(name)
 	if state.people.has(name) and state.people[name].here:
 		set_person(name, {"here": false, "where": Town.STOP})
 		change({"do": "went", "name": name})
@@ -1035,7 +1036,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"taxi_go":
 			return taxi.go(name)
 		"buy":
-			return town_trade.buy(name, args.display, args.deliver) if _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) else NONSENSE
+			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
+				return NONSENSE
+			return town_trade.buy(name, args.display, args.deliver, args.get("many", 1), args.get("ask", -1))
 		"let_go":
 			return staff.let_go(name, args.name) if _are(args, {"name": TYPE_STRING}) else NONSENSE
 		"staff_set":
@@ -1232,6 +1235,11 @@ func _head(name: String, to: Dictionary) -> String:
 
 static func _are(args: Dictionary, types: Dictionary) -> bool:
 	return types.keys().all(func(field): return typeof(args.get(field)) == types[field])
+
+
+# Fields that can be left out, but are of their type when they're there.
+static func _may_be(args: Dictionary, types: Dictionary) -> bool:
+	return types.keys().all(func(field): return not args.has(field) or typeof(args[field]) == types[field])
 
 
 func is_too_soon(name: String) -> bool:
@@ -1749,7 +1757,7 @@ func _place(name: String, build: Dictionary) -> String:
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
 	if what == "donation_box" or what == Tills.BOX:
 		build.merge({"coins": 0, "notes": []})
-	if what == "wireless":
+	if RadioDial.is_radio(what):
 		build.merge(RadioDial.fields({}))
 	# Only the starter tank comes full, so taking one down and building it again never makes water.
 	if what == "tank":
@@ -1793,7 +1801,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 	build.left = 0
 	if Things.BUILDS[build.what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[build.what].slots)
-	if build.what == "wireless":
+	if RadioDial.is_radio(build.what):
 		build.merge(RadioDial.fields({}))
 	# Whoever sets down something from town didn't make it, so drivers never praise them for it.
 	build.by = "" if TownStock.is_town_build(build.what) else name
@@ -1804,7 +1812,7 @@ func _set_down(name: String, slot: int, args: Dictionary) -> String:
 # track, if given, is the song picked on Game music, or "" to play in step with the music behind. Without it the radio
 # keeps the song it has. Tuning away from Game music lets go of the song.
 func _tune(name: String, id: int, is_on: bool, station: String, volume: int, track: Variant = null) -> String:
-	if not state.builds.has(id) or state.builds[id].what != "wireless" or state.builds[id].left > 0:
+	if not state.builds.has(id) or not RadioDial.is_radio(state.builds[id].what) or state.builds[id].left > 0:
 		return GONE
 	if not station in RadioDial.KEYS or volume < 0 or volume > RadioDial.MOST_VOLUME:
 		return NONSENSE

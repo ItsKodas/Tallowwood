@@ -69,9 +69,10 @@ static func state_with_zed() -> Dictionary:
 			11: {"from": "hardware", "goods": {}, "paid": 3, "by": ZED, "due": 1.0, "is_out": false},
 			15: {"from": "town", "goods": {"neon_star": 1}, "paid": 0, "by": "Jo", "buyers": ["Jo", ZED], "due": 32.0, "is_out": false},
 		},
-		# The town's finds, who's been there today, and Wal's cabs.
+		# The town's finds, who's been there today, what the keepers remember, and Wal's cabs.
 		"town": {"shown": ["find_bowser", ""], "since": [1, 1], "found": {"find_kero_lamp": {"by": ZED, "day": 1}, "find_mile_post": {"by": "Jo", "day": 1}},
-			"changes_on": 4, "trips": {ZED: {"carried": ["neon_star"], "coming": []}, "Jo": {"carried": [], "coming": []}}, "told": false},
+			"changes_on": 4, "trips": {ZED: {"carried": {"neon_star": 1}, "coming": {}}, "Jo": {"carried": {}, "coming": {}}}, "told": false,
+			"remembers": {"rays": {"by": ZED, "item": "wireless", "day": 1}, "dots": {"by": "Jo", "item": "tomato_seeds", "day": 1}}},
 		"taxi": {
 			"out": {"by": ZED, "doing": "waiting", "at": 10.0, "until": 10.5, "warned": false, "riders": [ZED, "Jo"], "holds": {ZED: 10.4, "Sam": 10.3}},
 			"home": {"by": "Jo", "doing": "going", "at": 11.0, "until": 11.2, "warned": true, "riders": ["Jo"], "holds": {}},

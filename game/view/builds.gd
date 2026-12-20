@@ -278,7 +278,7 @@ func _light_dial(one: Dictionary) -> void:
 	var node: Node3D = one.node
 	var is_on: bool = RadioDial.fields(build).is_on
 	var left: int = build.left
-	dial.visible = is_on and left <= 0 and gone_at(node.transform * GoodsLook.DIAL, Iso.camera_basis().z) < DIAL_GONE
+	dial.visible = is_on and left <= 0 and gone_at(node.transform * BuildLook.dial_at(build.what), Iso.camera_basis().z) < DIAL_GONE
 
 
 func on_cell(cell: Vector2i) -> Array:
@@ -530,9 +530,9 @@ func _make(build: Dictionary) -> Dictionary:
 		out.frog.position = Vector3(-0.3, 0.08, -0.2)
 		out.frog.visible = false
 		node.add_child(out.frog)
-	if build.what == "wireless":
+	if RadioDial.is_radio(build.what):
 		out.dial = MeshInstance3D.new()
-		out.dial.mesh = BuildLook.dial_light()
+		out.dial.mesh = BuildLook.dial_light(BuildLook.dial_at(build.what))
 		out.dial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		out.dial.visible = false
 		node.add_child(out.dial)

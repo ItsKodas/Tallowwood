@@ -271,3 +271,7 @@ func unload(id: int, x: float) -> void:
 		news.buyers = order.buyers.duplicate()
 	land.change({"do": "build", "id": pallet, "build": build})
 	land.change(news)
+	# Ray, Col and Dot remember a phone order once it's here.
+	var shop := Town.shop_for(order.from)
+	if shop != "":
+		land.town_trade.remember(shop, order.by, TownTrade.main_item(order.from, order.goods))

@@ -14,7 +14,7 @@ const BACK := "%s's back from town"
 const ALL_BACK := "%s are back from town."
 # A cab home names what this many riders bought; anyone else is in one line with the rest.
 const MOST_BUYERS := 3
-const AT_BERTS := "Something new at Bert's: %s."
+const AT_BERTS := "Bert's got %s in."
 const TOWN_NEWS := "Wal's Cabs runs to Tallowwood now. Ring him from your phone."
 const FOUND_BY := "Found by %s"
 const PALLET := "From town: %s"
@@ -26,6 +26,9 @@ const JOIN_LATE := "%s in town, back by five."
 const LATE_FROM := 16.0
 # A list of things names this many kinds, then how many more.
 const MOST_THINGS := 2
+# What Ray, Col or Dot remember, said as their hello: to whoever placed the order, and to anyone else.
+const YOU_GOT := "You got %s off me. All good with it?"
+const MATE_GOT := "Your mate %s got %s off me."
 
 
 # Up to three names, then how many others: "Sam", "Sam and Jo", "Sam, Jo and Kim", "Sam, Jo, Kim and 7 others".
@@ -61,18 +64,19 @@ static func taxi(change: Dictionary, me: String, where := Town.STOP) -> String:
 	return ""
 
 
-# What someone's brought home, said to friends at the stop as they get out of the cab. trip is {carried, coming}: what came home
-# in their bag, and what's on tomorrow's town pallet.
+# What someone's brought home, said to friends at the stop as they get out of the cab. trip is {carried, coming}, each
+# {item: count}: what came home in their bag, and what's on tomorrow's town pallet.
 static func back(name: String, trip: Dictionary) -> String:
-	var carried: Array = trip.get("carried", [])
-	var coming: Array = trip.get("coming", [])
+	var carried: Dictionary = trip.get("carried", {})
+	var coming: Dictionary = trip.get("coming", {})
 	var out := BACK % name
+	# With more than MOST_THINGS kinds coming too, a kind left over in the bag is counted, not named, so the line fits News.
 	if not carried.is_empty():
-		out += " with " + things(carried)
+		out += " with " + things(carried, coming.size() <= MOST_THINGS)
 	out += "."
 	if not coming.is_empty():
-		var some := things(coming)
-		var many := coming.size() > 1
+		var some := things(coming, false)
+		var many: bool = coming.values().reduce(func(sum, count): return sum + count, 0) > 1 or TownStock.is_plural(coming.keys()[0])
 		out += " %s%s coming tomorrow." % [some.left(1).to_upper() + some.substr(1), " are" if many else "'s"]
 	return out
 
@@ -80,7 +84,7 @@ static func back(name: String, trip: Dictionary) -> String:
 # Everything said as a cab gets home, at most four lines, as News shows no more: a back() line for each of the first
 # MOST_BUYERS riders who bought something, then one line for everyone else, by name. trips is {name: {carried, coming}}.
 static func home_lines(riders: Array, trips: Dictionary) -> Array:
-	var buyers := riders.filter(func(name): return not trips.get(name, {}).get("carried", []).is_empty() or not trips.get(name, {}).get("coming", []).is_empty())
+	var buyers := riders.filter(func(name): return not trips.get(name, {}).get("carried", {}).is_empty() or not trips.get(name, {}).get("coming", {}).is_empty())
 	var told := buyers.slice(0, MOST_BUYERS)
 	var out := told.map(func(name): return back(name, trips[name]))
 	var rest := riders.filter(func(name): return not name in told)
@@ -91,25 +95,27 @@ static func home_lines(riders: Array, trips: Dictionary) -> Array:
 	return out
 
 
-# Things in the order they came, each kind once with how many: "a neon star", "2 neon stars and a cream can", "an old bowser,
-# a cream can, a kerosene lamp and 2 more things".
-static func things(items: Array) -> String:
-	var counts := {}
-	for item in items:
-		counts[item] = counts.get(item, 0) + 1
+# Things in the order they came, each kind once with how many, from {item: count}: "a neon star", "2 neon stars and some
+# tomato seeds", "an old bowser, a cream can and 3 more things". A plural kind counts once among the more things. With
+# names_one_left, one kind left over is named instead: "a radio, a day pack and some tomato seeds". back() names it only in
+# what's carried, so a line with three kinds each way still fits News.
+static func things(counts: Dictionary, names_one_left := true) -> String:
 	var kinds: Array = counts.keys()
 	var parts: Array = kinds.slice(0, MOST_THINGS).map(func(item): return _some(item, counts[item]))
-	if kinds.size() > MOST_THINGS:
-		var more: int = kinds.slice(MOST_THINGS).reduce(func(sum, item): return sum + counts[item], 0)
+	var rest: Array = kinds.slice(MOST_THINGS)
+	if rest.size() == 1 and names_one_left:
+		parts.append(_some(rest[0], counts[rest[0]]))
+	elif not rest.is_empty():
+		var more: int = rest.reduce(func(sum, item): return sum + (1 if TownStock.is_plural(item) else counts[item]), 0)
 		parts.append("%d more %s" % [more, "thing" if more == 1 else "things"])
 	if parts.size() == 1:
 		return parts[0]
 	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 
-# "a neon star", or "2 neon stars".
+# "a neon star", or "2 neon stars". A plural kind is "some tomato seeds" however many.
 static func _some(item: String, many: int) -> String:
-	if many == 1:
+	if many == 1 or TownStock.is_plural(item):
 		return TownStock.a(item)
 	var words := TownStock.the(item).trim_prefix("the ")
 	if words.ends_with("leaf"):
@@ -134,9 +140,20 @@ static func pallet(buyers: Array) -> String:
 	return PALLET % names(buyers) if not buyers.is_empty() else Pages.BUSINESSES[TownTrade.FROM].name
 
 
-# The morning card's line when Bert's put new finds out.
+# The morning card's line when Bert's put new finds out: how many, not what, so there's still something to find in town.
 static func at_berts(items: Array) -> String:
-	return AT_BERTS % things(items)
+	return AT_BERTS % ("a new thing" if items.size() == 1 else "%d new things" % items.size())
+
+
+# What a keeper remembers, said to me: the last order from their shop, who placed it and its dearest thing. "" with nothing
+# remembered, when they're not one of us now, or when it was more than TownStock.REMEMBERS days ago.
+static func remembers(in_state: Dictionary, shop: String, me: String) -> String:
+	var one: Variant = in_state.get("town", {}).get("remembers", {}).get(shop)
+	if not one is Dictionary or not in_state.get("people", {}).has(one.by) or in_state.day - one.day > TownStock.REMEMBERS:
+		return ""
+	if one.by == me:
+		return YOU_GOT % TownStock.the(one.item)
+	return MATE_GOT % [one.by, TownStock.the(one.item)]
 
 
 # The morning card's line, once, the first morning there's a town to go to.

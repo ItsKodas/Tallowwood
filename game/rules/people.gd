@@ -90,7 +90,8 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
 
 
-# Who found what in town and who's been there today, everyone in Wal's cabs, and who bought what's coming from town.
+# Who found what in town, who's been there today and who the keepers remember, everyone in Wal's cabs, and who bought what's
+# coming from town.
 static func _rename_in_town(state: Dictionary, from: String, to: String) -> void:
 	var town: Variant = state.get("town")
 	if town is Dictionary:
@@ -99,6 +100,10 @@ static func _rename_in_town(state: Dictionary, from: String, to: String) -> void
 			for item in found:
 				found[item] = _with(found[item], "by", from, to)
 		rekey(town.get("trips"), from, to)
+		var remembers: Variant = town.get("remembers")
+		if remembers is Dictionary:
+			for shop in remembers:
+				remembers[shop] = _with(remembers[shop], "by", from, to)
 	var taxi: Variant = state.get("taxi")
 	if taxi is Dictionary:
 		for key in taxi:

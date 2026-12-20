@@ -220,3 +220,24 @@ func test_fields_survive_the_join_state(t):
 	var theirs := Homestead.new(sent, {})
 	var radio: Dictionary = theirs.state.builds[id]
 	t.eq([radio.is_on, radio.station, radio.volume, radio.tuned_by], [true, "country", 8, SAM], "")
+
+
+func test_the_valve_radio_plays(t):
+	# SAM sets a valve_radio down from the hotbar: the build has RadioDial.fields({}) and by "".
+	begin()
+	var bar: Array = Bag.empty(Things.BAR)
+	bar[0] = {"item": "valve_radio", "count": 1}
+	land.set_person(SAM, {"bar": bar})
+	t.eq(set_down(0), "", "")
+	var radio: int = land.state.next_id - 1
+	var build: Dictionary = land.state.builds[radio]
+	t.eq([build.what, build.left, build.by], ["valve_radio", 0, ""], "")
+	t.eq(RadioDial.fields(build), RadioDial.fields({}), "")
+	t.eq(land.request(SAM, "tune", {"id": radio, "is_on": true, "station": "jazz", "volume": 4}), "")
+	t.eq([land.state.builds[radio].is_on, land.state.builds[radio].station], [true, "jazz"])
+	t.ok(RadioDial.is_radio("valve_radio") and RadioDial.is_radio("wireless") and not RadioDial.is_radio("bell"))
+	t.eq(RadioDial.KINDS, ["wireless", "valve_radio"])
+	# A save's valve radio with odd fields is put right as it opens, as the wireless is.
+	var opened := land.state.duplicate(true)
+	opened.builds[radio].volume = 99
+	t.eq(Homestead.new(opened, land.today.duplicate(true)).state.builds[radio].volume, RadioDial.MOST_VOLUME, "")

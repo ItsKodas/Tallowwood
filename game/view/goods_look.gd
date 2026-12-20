@@ -67,6 +67,11 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, aerial down, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / RADIO_FOLDED.x, across.y / RADIO_FOLDED.y), across.z / RADIO_FOLDED.z)
 			radio(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0), true)
+		"valve_radio":
+			# The same for Ray's valve radio. Its dial stands proud of its middle, so it's a little smaller still.
+			var most := TownThingsLook.VALVE_SIZE
+			var fits := minf(minf(across.x / most.x, across.y / most.y), across.z / most.z)
+			TownThingsLook.valve_radio(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.9, 1.0))
 		"bell":
 			# One to a slot, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / BELL.x, across.y / BELL.y), across.z / BELL.z)

@@ -32,7 +32,7 @@ func home(spot := Plot.START) -> void:
 # Until the town's people have come into view, one shape a frame.
 func town_folk_dressed() -> void:
 	for i in 900:
-		if main._town_folk.keepers().size() == 2 and main._town_folk.locals().size() == 3:
+		if main._town_folk.keepers().size() == 5 and main._town_folk.locals().size() == 3:
 			return
 		await frames(1)
 
@@ -279,7 +279,7 @@ func test_keepers_say_hello(t):
 	await to_town()
 	await town_folk_dressed()
 	var lorna: Vector2 = Town.keeper_spot("lornas")
-	t.ok(main._town_folk.keepers().size() == 2, "Lorna and Bert")
+	t.ok(main._town_folk.keepers().size() == 5, "Lorna, Bert, Ray, Col and Dot")
 	t.eq(main._town_folk.locals().size(), 3, "and three locals")
 	main.folks.spot = Vector2(21.5, 14.5)
 	await frames(3)
@@ -293,6 +293,93 @@ func test_keepers_say_hello(t):
 	main.folks.spot = Vector2(21.5, 14.5)
 	await frames(3)
 	t.eq(says.keys(), [], "once a visit")
+	# Into Dot's: Dot says hello, once a visit, over her head.
+	var dot: Vector2 = Town.keeper_spot("dots")
+	main.folks.spot = Vector2(54.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [TownFolk.DOT], "Dot says hello")
+	if says.has(TownFolk.DOT):
+		t.ok(Town.SHOPS.dots.hellos.has(says[TownFolk.DOT].words), "%s" % says[TownFolk.DOT].words)
+	t.ok(main.above_speaker(TownFolk.DOT).distance_to(Vector3(dot.x, 1.4, dot.y)) < 0.5, "over her head")
+	says.clear()
+	main.folks.spot = Vector2(54.5, 17.5)
+	await frames(3)
+	main.folks.spot = Vector2(54.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [], "once a visit")
+	# Jo's radio's been delivered: walking into Ray's, Ray says so, once.
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.town_trade.remember("rays", JO, "wireless")
+	tell()
+	main.folks.spot = Vector2(45.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [TownFolk.RAY], "Ray says hello")
+	if says.has(TownFolk.RAY):
+		t.eq(says[TownFolk.RAY].words, "Your mate Jo got the radio off me.", "")
+	says.clear()
+	# Next visit, one of his ordinary hellos.
+	await home()
+	await to_town()
+	main.folks.spot = Vector2(45.5, 17.5)
+	await frames(3)
+	says.clear()
+	main.folks.spot = Vector2(45.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [TownFolk.RAY], "Ray says hello again")
+	if says.has(TownFolk.RAY):
+		t.ok(Town.SHOPS.rays.hellos.has(says[TownFolk.RAY].words), "%s" % says[TownFolk.RAY].words)
+	close_main()
+
+
+# Ray, Col and Dot stand behind their own counters, in their own looks.
+func test_ray_col_and_dot_keep_shop(t):
+	t.eq(TownFolk.KEEPERS, {TownFolk.LORNA: "lornas", TownFolk.BERT: "berts", TownFolk.RAY: "rays", TownFolk.COL: "cols", TownFolk.DOT: "dots"})
+	t.eq([TownFolk.RAY, TownFolk.COL, TownFolk.DOT], ["town:ray", "town:col", "town:dot"])
+	for id in [TownFolk.RAY, TownFolk.COL, TownFolk.DOT]:
+		t.ok(Looks.filled(TownFolk.LOOKS[id]).gender in ["male", "female"], id)
+	t.eq(TownFolk.LOOKS[TownFolk.DOT].hat, "widebrim", "")
+	t.eq(TownFolk.LOOKS[TownFolk.COL].beard, "mustache", "")
+	t.eq(TownFolk.LOOKS[TownFolk.RAY].glasses, "plain", "")
+	await open_main()
+	land.state.hour = 10.0
+	await to_town()
+	await town_folk_dressed()
+	for id in [TownFolk.RAY, TownFolk.COL, TownFolk.DOT]:
+		var spot := Town.keeper_spot(TownFolk.KEEPERS[id])
+		var head: Vector3 = main._town_folk.above(id)
+		t.ok(Vector2(head.x, head.z).distance_to(spot) < 0.3, "%s stands behind the counter" % id)
+	# Each shop's wares stand on its displays, with a price tag over each.
+	for shop in ["rays", "cols", "dots"]:
+		var tags: Array = main._town_folk.tags_in(shop)
+		t.eq(tags.map(func(tag): return tag.words), Town.SHOWS[shop].map(func(item): return "$%d" % TownStock.price(item)), shop)
+	close_main()
+
+
+# The neon kookaburra's on Ray's false front. From the footpath at night it glows and lights the footpath; inside Ray's it
+# goes with the front, glow, light and all.
+func test_the_kookaburra_hides_inside_rays(t):
+	await open_main()
+	land.state.hour = 22.0
+	# Straight to night, not gliding there from the morning.
+	main._sky.clear()
+	await to_town(Vector2(44.5, 17.3))
+	await frames(10)
+	t.ok(main._sky.lamps() > 0.1, "the lamps are on")
+	var ground: TownGround = main._town
+	t.ok(ground._glow.is_visible_in_tree(), "it glows from the footpath")
+	var lights: Array = ground.lights()
+	t.eq(lights.size(), 1, "and lights it")
+	if lights.size() == 1:
+		var wall := float(Town.SHOPS.rays.rect.end.y)
+		t.ok(lights[0].at.distance_to(Vector3(44.0, 0.4, wall + TownGround.FRONT_OUT + 0.3 + 1.2)) < 0.01, "%s" % lights[0].at)
+	main.folks.spot = Vector2(44.5, 13.5)
+	await frames(3)
+	t.ok(not ground._glow.is_visible_in_tree(), "inside Ray's it's hidden with the front")
+	t.eq(ground.lights(), [], "and throws no light")
+	main.folks.spot = Vector2(44.5, 17.3)
+	await frames(3)
+	t.ok(ground._glow.is_visible_in_tree(), "out again, it's back")
+	t.eq(ground.lights().size(), 1, "")
 	close_main()
 
 

@@ -338,7 +338,7 @@ func _arrive_in_town(cab: Dictionary) -> void:
 		landed.append(spot)
 		home.send_to(arrived[i], Town.IN_TOWN, spot)
 		# A second trip the same day keeps what the first carried and has coming.
-		trips.get_or_add(arrived[i], {"carried": [], "coming": []})
+		trips.get_or_add(arrived[i], {"carried": {}, "coming": {}})
 	if not arrived.is_empty():
 		home.change({"do": "town", "town": town})
 	_put("out", {})

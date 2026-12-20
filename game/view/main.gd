@@ -163,8 +163,9 @@ var _ride_place := ""
 var _since_clock := 0.0
 # How many times a place has been drawn afresh by show_place.
 var places_shown := 0
-# How much of each friend's trip today they'd bought before they last got to town: [carried, coming]. So getting home names only
-# what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the day's start.
+# A copy of each friend's trip today as it was when they last got to town: {carried, coming}, each {item: count}. So getting
+# home names only what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the
+# day's start.
 var _trip_from := {}
 # What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
 var shown := {}
@@ -315,9 +316,9 @@ func _ready() -> void:
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
 		# Buying in town: the card that asked hears it, in its red line, instead of the news. One for a card that's gone, or
-		# another display's, is nobody's now.
+		# another display's, or an ask it's already heard, is nobody's now.
 		if action == "buy":
-			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display):
+			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display, panel.ask):
 				_heard_buy(why)
 			return
 		_hear_drop(action, why)
@@ -1208,8 +1209,7 @@ func _heard_taxi(change: Dictionary) -> void:
 	match change.what:
 		"in_town":
 			for name in change.riders:
-				var trip := _trip_of(name)
-				_trip_from[name] = [trip.carried.size(), trip.coming.size()]
+				_trip_from[name] = _trip_of(name).duplicate(true)
 		"home":
 			if where != Town.STOP:
 				return
@@ -1221,18 +1221,28 @@ func _heard_taxi(change: Dictionary) -> void:
 				around.news.say(line, 8.0)
 
 
-# What a friend's bought in town since they last got there: {carried, coming}.
+# What a friend's bought in town since they last got there: {carried, coming}, each {item: count}. If any count's gone down
+# since, the trips were reset overnight, so it's the whole trip.
 func this_trip(name: String) -> Dictionary:
 	var trip := _trip_of(name)
-	var from: Array = _trip_from.get(name, [0, 0])
-	if from[0] > trip.carried.size() or from[1] > trip.coming.size():
-		from = [0, 0]
-	return {"carried": trip.carried.slice(from[0]), "coming": trip.coming.slice(from[1])}
+	var from: Dictionary = _trip_from.get(name, {"carried": {}, "coming": {}})
+	for key in trip:
+		for item in from.get(key, {}):
+			if from[key][item] > trip[key].get(item, 0):
+				return trip
+	var out := {"carried": {}, "coming": {}}
+	for key in trip:
+		for item in trip[key]:
+			var many: int = trip[key][item] - from.get(key, {}).get(item, 0)
+			if many > 0:
+				out[key][item] = many
+	return out
 
 
+# A friend's trip today, {carried, coming}, each {item: count}, or both empty for none.
 func _trip_of(name: String) -> Dictionary:
 	var trip: Dictionary = Session.state.get("town", {}).get("trips", {}).get(name, {})
-	return {"carried": trip.get("carried", []), "coming": trip.get("coming", [])}
+	return {"carried": trip.get("carried", {}), "coming": trip.get("coming", {})}
 
 
 # What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.
@@ -1343,7 +1353,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
 		open_business(BusinessPanel.STAFF)
-	elif build.what == "wireless":
+	elif RadioDial.is_radio(build.what):
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	elif build.what in ["tank", "pond"] and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
@@ -1696,31 +1706,40 @@ func close_panel() -> void:
 		panel = null
 
 
-# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else.
+# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else, nor over a display under a
+# roof that's still on.
 func price_tags() -> Array:
-	return _town_folk.tags_in(Town.shop_at(folks.spot)) if folks.place == Town.IN_TOWN else []
+	return seen_tags(_town_folk.tags_in(Town.shop_at(folks.spot)), can_see) if folks.place == Town.IN_TOWN else []
+
+
+# The tags whose display's middle can be seen.
+static func seen_tags(tags: Array, can_see_it: Callable) -> Array:
+	return tags.filter(func(tag): return can_see_it.call(tag.cell))
 
 
 # A closer look at what's on a display in town, to buy it.
 func look_closer(display: int) -> void:
 	var card := BuyCard.new(display)
-	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again.
+	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again, as a new ask.
 	card.wants.connect(func(which: int, deliver: bool):
-		if not Session.ask("buy", {"display": which, "deliver": deliver}, buy_tag(which)):
+		var args := {"display": which, "deliver": deliver, "many": card.many, "ask": card.ask}
+		if not Session.ask("buy", args, buy_tag(which, card.ask)):
+			card.stop_waiting()
 			card.is_asking = false
 			card.buy_button.disabled = false)
 	_open(card)
 
 
-# What a buy from a display is tagged with, so its answer goes to that display's card only.
-static func buy_tag(display: int) -> String:
-	return "buy:%d" % display
+# What a buy from a display is tagged with, so its answer goes to that display's card, for that ask, only.
+static func buy_tag(display: int, ask: int) -> String:
+	return "buy:%d:%d" % [display, ask]
 
 
-# The host's answer to Buy. Bought, the price goes up off me as money paid does, and the card closes.
+# The host's answer to Buy. Bought, the price of as many as were bought goes up off me as money paid does, and the card
+# closes.
 func _heard_buy(why: String) -> void:
 	if why == "":
-		_overlay.float_up("coin", "-$%d" % TownStock.price(panel.item), folks.spot, -1, false)
+		_overlay.float_up("coin", "-$%d" % panel.cost(), folks.spot, -1, false)
 	panel.hear(why)
 
 
@@ -1933,7 +1952,7 @@ func _what_now() -> Array:
 		if build.what == "fryer":
 			var held := _held_item()
 			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
-		if build.what == "wireless":
+		if RadioDial.is_radio(build.what):
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
 			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.

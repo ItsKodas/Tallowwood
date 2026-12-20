@@ -60,15 +60,21 @@ static func frog() -> Mesh:
 		return blocks.mesh())
 
 
-# The thin light across a radio's dial while it plays, shining whatever the light. See GoodsLook.radio().
+# The thin light across a radio's dial while it plays, shining whatever the light, at the middle of its dial's window. See
+# GoodsLook.radio() and TownThingsLook.valve_radio().
 const DIAL_LIGHT := Color("ffa63d")
 
 
-static func dial_light() -> Mesh:
-	return Blocks.keep("dial light", func():
+static func dial_light(at := GoodsLook.DIAL) -> Mesh:
+	return Blocks.keep("dial light %s" % at, func():
 		var blocks := Blocks.new()
-		blocks.box(GoodsLook.DIAL + Vector3(0.0, 0.0, -0.002), Vector3(0.144, 0.05, 0.008), DIAL_LIGHT)
+		blocks.box(at + Vector3(0.0, 0.0, -0.002), Vector3(0.144, 0.05, 0.008), DIAL_LIGHT)
 		return blocks.mesh(Blocks.bright()))
+
+
+# Where a radio's dial light goes: the wireless's, or Ray's valve radio's.
+static func dial_at(what: String) -> Vector3:
+	return TownThingsLook.VALVE_DIAL if what == "valve_radio" else GoodsLook.DIAL
 
 
 # Things from town are drawn by TownThingsLook.

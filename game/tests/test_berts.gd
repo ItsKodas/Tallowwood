@@ -79,17 +79,17 @@ func test_sold_slots_go_first_and_oldest_after(t):
 func test_never_runs_dry(t):
 	on_land()
 	var all := TownStock.FINDS.duplicate()
-	mark_found(all.slice(0, 11))
+	mark_found(all.slice(0, -1))
 	var town: Dictionary = land.state.town.duplicate(true)
 	town.merge(TownTrade.fresh_shelves(town.found, 1, RandomNumberGenerator.new()), true)
 	land.change({"do": "town", "town": town})
-	t.eq(finds_on_show(), [all[11]], "one find")
+	t.eq(finds_on_show(), [all[-1]], "one find")
 	t.eq(land.state.town.shown.filter(func(i): return i in TownStock.ORDINARY).size(), 5, "five ordinary")
 	for i in 7:
 		sleep_through()
 		land.state.awaits_start = false
 		t.eq(land.state.town.shown.filter(func(i): return i == "").size(), 0, "no gap")
-		t.eq(finds_on_show(), [all[11]], "the last find stays on show")
+		t.eq(finds_on_show(), [all[-1]], "the last find stays on show")
 	mark_found(all)
 	town = land.state.town.duplicate(true)
 	town.merge(TownTrade.fresh_shelves(town.found, 1, RandomNumberGenerator.new()), true)
@@ -147,7 +147,7 @@ func test_old_save_gets_fresh_shelves_and_one_note(t):
 func test_trips_are_forgotten_overnight(t):
 	on_land()
 	var town: Dictionary = land.state.town.duplicate(true)
-	town.trips[SAM] = {"carried": ["find_cooler"], "coming": []}
+	town.trips[SAM] = {"carried": {"find_cooler": 1}, "coming": {}}
 	land.change({"do": "town", "town": town})
 	sleep_through()
 	t.eq(land.state.town.trips, {}, "")
@@ -234,3 +234,80 @@ func test_new_finds_take_the_oldest_ordinary_first(t):
 	t.eq([shown[0], shown[2], shown[4]], finds, "finds stay")
 	t.ok(TownStock.is_find(shown[1]) and TownStock.is_find(shown[3]), "on the two oldest ordinary: %s" % [shown])
 	t.eq(shown[5], "old_kero_tin", "the newest ordinary stays")
+
+
+func test_berts_floor_spots(t):
+	var kinds: Array = Town.displays("berts").map(func(id): return Town.layout().builds[id].what)
+	t.eq(kinds, ["town_shelf", "town_shelf", "town_shelf", "town_floor", "town_floor", "town_floor"])
+	t.ok(TownTrade.fits_slot("find_bowser", 3) and not TownTrade.fits_slot("find_bowser", 0))
+	t.ok(TownTrade.fits_slot("find_thermos", 0) and TownTrade.fits_slot("old_milk_crate", 5))
+	t.ok(TownTrade.fits_slot("find_thermos", 4), "small things stand on either")
+
+
+func test_big_finds_go_up_only_on_the_floor_and_first(t):
+	for seed in 200:
+		var luck := RandomNumberGenerator.new()
+		luck.seed = seed
+		var shown: Array = TownTrade.fresh_shelves({}, 1, luck).shown
+		for slot in 3:
+			t.ok(not TownStock.is_big(shown[slot]), "seed %d shelf %d: %s" % [seed, slot, shown[slot]])
+		for slot in [3, 4, 5]:
+			t.ok(TownStock.is_big(shown[slot]), "seed %d floor %d: %s, with nine big finds unfound" % [seed, slot, shown[slot]])
+
+
+# Six ordinary pieces on show, the given since, the given finds found, and tomorrow a change day.
+func ordinary_shelves(since: Array, found: Array) -> void:
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.shown = ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
+	town.since = since
+	for item in found:
+		town.found[item] = {"by": SAM, "day": 1}
+	town.changes_on = land.state.day + 1
+	land.change({"do": "town", "town": town})
+
+
+func test_a_change_day_puts_big_finds_on_the_floor(t):
+	# Every small find found; six ordinary pieces on show; since is [2, 2, 2, 1, 1, 2], so slots 3 and 4 are the oldest and
+	# change first.
+	on_land()
+	var small := TownStock.FINDS.filter(func(item): return not TownStock.is_big(item))
+	ordinary_shelves([2, 2, 2, 1, 1, 2], small)
+	var before: Array = land.state.town.shown.duplicate()
+	var card := sleep_through()
+	var shown: Array = land.state.town.shown
+	t.eq([shown[0], shown[1], shown[2], shown[5]], [before[0], before[1], before[2], before[5]], "still ordinary: %s" % [shown])
+	t.ok(TownStock.is_big(shown[3]) and TownStock.is_big(shown[4]), "big finds on the floor: %s" % [shown])
+	t.eq(card.at_berts, [shown[3], shown[4]], "")
+	t.eq(MorningCard.notes(card).filter(func(line): return "Bert's" in line), ["Bert's got 2 new things in."], "")
+	# With the shelves the oldest and only big finds left, the shelves are passed over and the floor spots change.
+	land.state.awaits_start = false
+	ordinary_shelves([1, 1, 1, 2, 2, 2], small)
+	before = land.state.town.shown.duplicate()
+	card = sleep_through()
+	shown = land.state.town.shown
+	t.eq(shown.slice(0, 3), before.slice(0, 3), "no big find on a shelf: %s" % [shown])
+	t.ok(TownStock.is_big(shown[3]) and TownStock.is_big(shown[4]) and shown[5] == before[5], "%s" % [shown])
+	t.eq(card.at_berts.size(), 2, "")
+	# Big and small finds unfound, since [1, 2, 2, 1, 2, 2]: slot 0 gets a small find and slot 3 a big one.
+	land.state.awaits_start = false
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.found = {}
+	land.change({"do": "town", "town": town})
+	ordinary_shelves([1, 2, 2, 1, 2, 2], [])
+	before = land.state.town.shown.duplicate()
+	card = sleep_through()
+	shown = land.state.town.shown
+	t.ok(TownStock.is_find(shown[0]) and not TownStock.is_big(shown[0]), "a small find on the shelf: %s" % [shown])
+	t.ok(TownStock.is_big(shown[3]), "a big one on the floor: %s" % [shown])
+	t.eq([shown[1], shown[2], shown[4], shown[5]], [before[1], before[2], before[4], before[5]], "")
+	t.eq(card.at_berts, [shown[0], shown[3]], "")
+
+
+func test_a_floor_spot_takes_a_small_find_when_no_big_one_is_left(t):
+	# Every big find found, six ordinary pieces, the floor spots the oldest: the floor spots take small finds.
+	on_land()
+	ordinary_shelves([2, 2, 2, 1, 1, 2], TownStock.FINDS.filter(func(item): return TownStock.is_big(item)))
+	sleep_through()
+	var shown: Array = land.state.town.shown
+	t.ok(TownStock.is_find(shown[3]) and TownStock.is_find(shown[4]), "%s" % [shown])
+	t.ok(shown.all(func(item): return not TownStock.is_big(item)), "")

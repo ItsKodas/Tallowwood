@@ -371,7 +371,7 @@ func ending() -> int:
 
 static func _is_radio(build: Dictionary) -> bool:
 	var left: int = build.get("left", 0)
-	return build.get("what", "") == "wireless" and left <= 0
+	return RadioDial.is_radio(build.get("what", "")) and left <= 0
 
 
 # Every radio that's on and loud enough to hear: {"id", "station", "track", "loud", "mix", "side"}, mix being its
