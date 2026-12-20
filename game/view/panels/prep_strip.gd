@@ -4,14 +4,23 @@ extends ChunkyPanel
 # Making food by hand at a prep table, in a strip along the bottom of the screen so the counter and the road stay in view.
 # Pick a dish on the left and make it on the board: chop each food, put each serving together, stack them up. The host puts it in the fridge, and while
 # there's enough the same dish starts again. Staff at the table wait out a bar instead (see Kitchen).
+# Dough, pies, pasties and sausage rolls are on the same list, in a second column. Picking one swaps the board for their
+# own part (see PastryPart) in the same spot. The middle is as big as the board's side asks for whichever is picked, and the
+# pastry part is clipped to it, so the strip never changes size or moves.
 
 signal closed
-# To pies, pasties and sausage rolls (see PastryStrip).
-signal pastry
 
 const HIGH := 190.0
 const WIDE := 1100.0
 const LIST_WIDE := 250.0
+const PASTRY_WIDE := 150.0
+# Smaller than the dishes' rows, and with no tray count (it's in the tip and the part), so both columns leave the board its
+# room in the smallest window (UiSize.LEAST_ROOM).
+const PASTRY_PAD := Vector2(4.0, 1.0)
+# The pastry rows, after the dishes: the doughs, then the shapes.
+const PASTRY_ROWS := ["butter_dough", "plain_dough", "pie", "pasty", "roll"]
+# The icon on each shape's row.
+const SHAPE_ICONS := {"pie": ["pumpkins", "wings"], "pasty": ["potatoes", "wings"], "roll": ["wings"]}
 const LIST_PAD := Vector2(10.0, 1.0)
 const BOARD_SIZE := Vector2(420.0, 112.0)
 const FRIDGE_DOTS := 4.0
@@ -31,6 +40,13 @@ var _play: Callable
 var _lot := 0
 var _sent_done := false
 var _buttons := {}
+var _pastry_buttons := {}
+# The pastry row picked, or "" while the board's showing.
+var picked_pastry := ""
+var pastry: PastryPart
+var _board_side: VBoxContainer
+var _pastry_room := Control.new()
+var _middle := Control.new()
 var _counts := {}
 var _titles: Array[PixelLabel] = []
 var _words := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
@@ -61,7 +77,7 @@ var _done_waits := false
 func _init(build_id: int, play := Callable()) -> void:
 	id = build_id
 	_play = play
-	var list := Chunky.stack([Chunky.label("What shall we make?")], 4)
+	var dishes := Chunky.stack([], 4)
 	for dish in Dishes.RECIPES.keys():
 		var recipe: Dictionary = Dishes.RECIPES[dish]
 		var button := ChunkyButton.new([{"icon": dish}, {"words": "%s  x%d" % [_first_big(Things.ITEMS[dish].one), recipe.gives]}], pick.bind(dish))
@@ -72,8 +88,23 @@ func _init(build_id: int, play := Callable()) -> void:
 		# Five lots now, so each button is a little less tall to keep the strip as high as it was.
 		button.pad = LIST_PAD
 		_buttons[dish] = button
-		list.add_child(button)
-	list.custom_minimum_size.x = LIST_WIDE
+		dishes.add_child(button)
+	dishes.custom_minimum_size.x = LIST_WIDE
+	var pastries := Chunky.stack([], 4)
+	for row in PASTRY_ROWS:
+		var is_dough: bool = Pastries.DOUGHS.has(row)
+		var parts: Array = [{"icon": row}, {"words": Things.ITEMS[row].name, "size": Brush.WORDS - 2}] if is_dough \
+			else [{"icon": Pastries.id_of(row, SHAPE_ICONS[row])}, {"words": PastryPart.SHAPE_WORDS[row], "size": Brush.WORDS - 2}]
+		var button := ChunkyButton.new(parts, pick_pastry.bind(row))
+		var shape: Dictionary = Pastries.SHAPES.get(row, {})
+		button.tooltip_text = "A ball of %s, for one tray of pastry. Takes %s" % [Things.ITEMS[row].name.to_lower(), PastryPart._list(Pastries.DOUGHS[row])] if is_dough \
+			else "%d on a tray, with %s. Bake them in an oven" % [shape.tray, "one filling" if shape.most == 1 else "1 to %d fillings" % shape.most]
+		button.size_flags_horizontal = Control.SIZE_FILL
+		button.pad = PASTRY_PAD
+		_pastry_buttons[row] = button
+		pastries.add_child(button)
+	pastries.custom_minimum_size.x = PASTRY_WIDE
+	var list := Chunky.stack([Chunky.label("What shall we make?"), Chunky.row([dishes, pastries], 4)], 4)
 	var titles := Chunky.row([], 16)
 	for words in ["1 Chop", "2 Put together", "3 Stack"]:
 		var title := Chunky.label(words, Brush.WORDS - 1, Chunky.FAINT)
@@ -82,10 +113,6 @@ func _init(build_id: int, play := Callable()) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(gap)
-	var to_pastry := ChunkyButton.new([{"icon": Pastries.id_of("pie", ["pumpkins", "wings"])}, {"words": "Pies & pastry", "size": Brush.WORDS - 2}], func(): pastry.emit())
-	to_pastry.pad = Vector2(4.0, 1.0)
-	to_pastry.tooltip_text = "Dough, pies, pasties and sausage rolls"
-	titles.add_child(to_pastry)
 	if CookTrial.is_on():
 		cook = CookTrial.new()
 		titles.add_child(cook)
@@ -93,8 +120,21 @@ func _init(build_id: int, play := Callable()) -> void:
 	board.happened.connect(_heard)
 	board.landed.connect(_landed)
 	board.maker = Session.me
-	var middle := Chunky.stack([titles, board, _words], 6)
-	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# The board's side and the pastry part both fill the middle, which is only ever as big as the board's side asks.
+	_board_side = Chunky.stack([titles, board, _words], 6)
+	_board_side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_board_side.minimum_size_changed.connect(_fit_middle)
+	pastry = PastryPart.new(id, play)
+	pastry.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pastry_room.clip_contents = true
+	_pastry_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pastry_room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pastry_room.add_child(pastry)
+	_pastry_room.visible = false
+	_middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_middle.add_child(_board_side)
+	_middle.add_child(_pastry_room)
 	_fridge.texture = PrepPictures.texture("fridge")
 	_fridge.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_fridge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -102,7 +142,7 @@ func _init(build_id: int, play := Callable()) -> void:
 	_fridge.custom_minimum_size = _fridge.texture.get_size() * FRIDGE_DOTS
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	var right := Chunky.stack([_fridge, _plates, _stop, done], 6)
-	super([Chunky.row([list, middle, right], 14)], 12.0)
+	super([Chunky.row([list, _middle, right], 14)], 12.0)
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_sky.draw.connect(_draw_sky)
@@ -114,6 +154,12 @@ func _init(build_id: int, play := Callable()) -> void:
 
 func _ready() -> void:
 	Session.answered.connect(_hear_answer)
+	_fit_middle()
+
+
+# The middle asks for what the board's side does, never what the pastry part would like.
+func _fit_middle() -> void:
+	_middle.custom_minimum_size = _board_side.get_combined_minimum_size()
 
 
 func _exit_tree() -> void:
@@ -154,12 +200,36 @@ func _count() -> void:
 func pick(dish: String) -> void:
 	if steps != null:
 		return
+	_show_board()
 	# A pile the host turned away is never coming.
 	_waiting = null
 	_made = 0
 	_begin(dish, 0)
 	Session.ask("prep", {"id": id, "dish": dish})
 	refresh()
+
+
+# A dough or a shape from the list: its part goes where the board is. Not while a lot's being made on the board.
+func pick_pastry(row: String) -> void:
+	if steps != null:
+		return
+	picked_pastry = row
+	_board_side.visible = false
+	_pastry_room.visible = true
+	pastry.show_for(row)
+	_sound("tick", 0.3)
+	_show()
+
+
+func _show_board() -> void:
+	picked_pastry = ""
+	_board_side.visible = true
+	_pastry_room.visible = false
+
+
+# Main tells me the host made dough or a tray here for me.
+func pastry_made(item: String, many: int) -> void:
+	pastry.made(item, many)
 
 
 func stop() -> void:
@@ -217,6 +287,7 @@ func refresh() -> void:
 		_is_refreshing = false
 		refresh()
 		return
+	pastry.refresh()
 	_show()
 	_is_refreshing = false
 
@@ -247,6 +318,11 @@ func _show() -> void:
 	for dish in _buttons:
 		_buttons[dish].disabled = steps != null
 		_buttons[dish].modulate.a = 1.0 if steps == null and can_make(dish) else 0.45
+	for row in _pastry_buttons:
+		var button: ChunkyButton = _pastry_buttons[row]
+		button.disabled = steps != null
+		button.is_main = row == picked_pastry
+		button.modulate.a = 1.0 if steps == null and (row == picked_pastry or pastry.can_make(row)) else 0.45
 
 
 func _hear_answer(action: String, why: String) -> void:
