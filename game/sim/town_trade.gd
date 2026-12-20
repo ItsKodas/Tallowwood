@@ -18,7 +18,7 @@ const NOT_IN_TOWN := "You're not in town."
 const SHUT := "%s is shut. Opens at 9."
 const SOLD := "Someone's just bought that."
 const FULL := "No room in your bag. Put it on tomorrow's town pallet?"
-const PALLET_FULL := "That's tomorrow's town pallets full. Come back another day."
+const PALLET_FULL := "Tomorrow's town pallets are full. Come back another day."
 # How many town pallets can come the same morning: room for ten friends' big buys, but never endless.
 const MOST_PALLETS := 3
 # Where town orders are from in Pages.BUSINESSES. Only buying makes them.
