@@ -10,7 +10,9 @@ const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
 # Sent as where they are in this list, so new ones only ever go on the end.
-const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife"]
+const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife", "mill", "mill_back"]
+# Turning a hand mill's handle, which every PC shows by turning its top stone: clockwise seen from above, or the other way.
+const MILLING := ["mill", "mill_back"]
 # A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about
 # 4.2 MB. Squeezed, they're under 64 KB. A land of mixed crates everywhere squeezes less well, to about 200 KB, so the
 # welcome can be up to 1 MB squeezed. The host won't send a welcome that's more than either (see is_too_big).

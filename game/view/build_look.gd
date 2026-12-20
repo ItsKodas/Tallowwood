@@ -88,6 +88,39 @@ static func mesh(what: String, joins := 0) -> Mesh:
 		return out)
 
 
+# A finished hand mill is drawn as its stand and, on its own so it can turn, its top stone with the crank. See Builds.
+static func mill_stand() -> Mesh:
+	return Blocks.keep("mill stand", func():
+		var blocks := Blocks.new()
+		_mill_stand(blocks)
+		return blocks.mesh(Blocks.work()))
+
+
+static func mill_top() -> Mesh:
+	return Blocks.keep("mill top", func():
+		var blocks := Blocks.new()
+		_mill_top(blocks)
+		return blocks.mesh(Blocks.work()))
+
+
+# Two millstones on a timber stand, with a spout at the front for the flour.
+static func _mill_stand(blocks: Blocks) -> void:
+	for x in [-0.26, 0.26]:
+		for z in [-0.26, 0.26]:
+			blocks.box(Vector3(x, 0.25, z), Vector3(0.08, 0.5, 0.08), Paint.TIMBER)
+	blocks.box(Vector3(0.0, 0.52, 0.0), Vector3(0.66, 0.06, 0.66), Paint.SLATS)
+	blocks.tube(Vector3(0.0, 0.55, 0.0), 0.1, 0.27, 0.27, Paint.STONES[1], 8)
+	blocks.box(Vector3(0.0, 0.58, -0.3), Vector3(0.1, 0.05, 0.12), Paint.CUT_WOOD)
+
+
+# The top stone and the crank on it, round the middle of the stand, where it turns.
+static func _mill_top(blocks: Blocks) -> void:
+	blocks.tube(Vector3(0.0, 0.65, 0.0), 0.1, 0.25, 0.25, Paint.STONES[0], 8)
+	blocks.box(Vector3(0.0, 0.76, 0.0), Vector3(0.08, 0.02, 0.08), Paint.IRON)
+	blocks.box(Vector3(0.17, 0.84, 0.0), Vector3(0.04, 0.18, 0.04), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.08, 0.76, 0.0), Vector3(0.2, 0.03, 0.04), Paint.IRON)
+
+
 # Glass sides as a second part of the mesh, in window glass, so what's inside shows through. Its own colour is only for a
 # picture drawn all in one paint, such as BuildShot's.
 static func _glaze(out: ArrayMesh, glass: Blocks) -> void:
@@ -311,18 +344,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.1, 0.9, 0.08), Vector3(0.03, 0.16, 0.46), Paint.STEEL)
 			blocks.box(Vector3(0.1, 0.96, -0.2), Vector3(0.07, 0.16, 0.14), Paint.BLANKET)
 		"hand_mill":
-			# Two millstones on a timber stand, with a crank on top.
-			for x in [-0.26, 0.26]:
-				for z in [-0.26, 0.26]:
-					blocks.box(Vector3(x, 0.25, z), Vector3(0.08, 0.5, 0.08), Paint.TIMBER)
-			blocks.box(Vector3(0.0, 0.52, 0.0), Vector3(0.66, 0.06, 0.66), Paint.SLATS)
-			blocks.tube(Vector3(0.0, 0.55, 0.0), 0.1, 0.27, 0.27, Paint.STONES[1], 8)
-			blocks.tube(Vector3(0.0, 0.65, 0.0), 0.1, 0.25, 0.25, Paint.STONES[0], 8)
-			blocks.box(Vector3(0.0, 0.76, 0.0), Vector3(0.08, 0.02, 0.08), Paint.IRON)
-			blocks.box(Vector3(0.17, 0.84, 0.0), Vector3(0.04, 0.18, 0.04), Paint.TIMBER_SHADE)
-			blocks.box(Vector3(0.08, 0.76, 0.0), Vector3(0.2, 0.03, 0.04), Paint.IRON)
-			# A spout at the front, for the flour.
-			blocks.box(Vector3(0.0, 0.58, -0.3), Vector3(0.1, 0.05, 0.12), Paint.CUT_WOOD)
+			_mill_stand(blocks)
+			_mill_top(blocks)
 		"oven":
 			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
 			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])
