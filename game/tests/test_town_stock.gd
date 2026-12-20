@@ -84,7 +84,7 @@ func test_every_town_item_is_described_once(t):
 		t.eq(kind.cost, {}, item)
 		for field in ["name", "hits", "size", "about"]:
 			t.ok(kind.has(field), "%s has %s" % [item, field])
-		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos"] else Vector2i(1, 1), item)
+		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos"] else Vector2i(1, 1), item)
 		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter"], item)
 		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
 		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.

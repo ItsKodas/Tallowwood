@@ -934,15 +934,15 @@ wwwwwwwwwS.
 ...........""",
 	"find_mile_post": """
 ...........
-....www....
 ..wwwwwww..
-.wkkkkkkkw.
 .wwwwwwwww.
-.wkkkwkkkw.
-.wwwkwkwkw.
-.wwkkwkkkw.
-.wwwkwkwkw.
-.wkkkwkkkw.
+wkkkkkkkkkw
+wwwwwwwwwww
+wwkkkwkkkww
+wwwwkwkwkww
+wwwkkwkkkww
+wwwwkwkwkww
+wwkkkwkkkww
 bbbbbbbbbbb""",
 	"find_bus_bench": """
 ...........

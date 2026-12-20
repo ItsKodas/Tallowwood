@@ -535,11 +535,7 @@ func _add_light(one: Dictionary) -> void:
 
 # A town thing that lights up: its lit part, named Lit, shown while it's lit (see step), and a halo where its light comes from.
 func _light_town(one: Dictionary) -> void:
-	var lit := MeshInstance3D.new()
-	lit.name = "Lit"
-	lit.mesh = TownThingsLook.lit_mesh(one.build.what)
-	lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lit.visible = false
+	var lit := TownThingsLook.lit_part(one.build.what)
 	one.node.add_child(lit)
 	one.town_lit = lit
 	var light := TownThingsLook.light_of(one.build.what)

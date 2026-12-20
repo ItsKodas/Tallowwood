@@ -9,17 +9,19 @@ extends RefCounted
 # Lorna's neon: tubes in pink or blue on a dark backing, on a low base, no wider or taller than these.
 const PINK := Color("ff5fa8")
 const BLUE := Color("5ec8ff")
-# The same glass with no light in it.
-const OFF := {PINK: Color("9a7c8c"), BLUE: Color("7890a0")}
-const BACKING := Color("241f2b")
+# The same glass with no light in it: its own colour, a little dark, so a sign still shows what it is by day. A sign's front is
+# out of the sun more often than not, and any darker reads black.
+const OFF := {PINK: Color("d9518f"), BLUE: Color("50aad9")}
+const BACKING := Color("524a62")
 const BACKING_EDGE := Color("6f6a78")
-const NEON_WIDE := 0.9
+# No wider than its foot in Things.BUILDS, with the backing's edge, so two side by side on a table never stand in each other.
+const NEON_WIDE := 0.86
 const NEON_HIGH := 0.56
 const NEON_MARGIN := 0.045
 const NEON_BASE := 0.05
-const TUBE := 0.026
+const TUBE := 0.034
 # Lit, a tube's a little fatter, so it covers the glass.
-const TUBE_LIT := 0.034
+const TUBE_LIT := 0.04
 # Each sign's tubes: [color, points], the points along each tube as seen from the front, x to the right and y down, in any
 # units. They're fitted to the backing.
 const NEON := {
@@ -33,23 +35,21 @@ const NEON := {
 		[PINK, [Vector2(8.4, 2.5), Vector2(10.4, 2.5)]],
 		[PINK, [Vector2(12.2, 5.0), Vector2(12.2, 0.0), Vector2(15.0, 5.0), Vector2(15.0, 0.0)]],
 	],
-	# A sickle-shaped gum leaf, hanging, with its midrib and a red stalk.
+	# A sickle-shaped gum leaf, hanging, with its midrib and a pink stalk.
 	"neon_leaf": [
 		[BLUE, [Vector2(2.0, 6.4), Vector2(3.2, 4.4), Vector2(5.2, 2.8), Vector2(8.0, 1.5), Vector2(11.6, 0.6), Vector2(9.6, 2.9),
 			Vector2(7.0, 4.7), Vector2(4.4, 6.0), Vector2(2.0, 6.4)]],
 		[BLUE, [Vector2(2.0, 6.4), Vector2(5.0, 4.4), Vector2(8.0, 2.5), Vector2(10.6, 1.1)]],
 		[PINK, [Vector2(2.0, 6.4), Vector2(0.4, 7.6)]],
 	],
-	# A kookaburra side on, beak to the left, on a branch.
+	# A kookaburra side on, beak to the left, sitting on a branch: one tube round its big head, long beak, round body and short
+	# tail, a dash for its eye, and the branch. Few strokes, far apart, so it reads small.
 	"neon_kookaburra": [
-		[BLUE, [Vector2(0.0, 3.0), Vector2(3.4, 2.4), Vector2(4.2, 1.2), Vector2(5.8, 0.4), Vector2(7.4, 0.8), Vector2(8.3, 2.0),
-			Vector2(9.6, 3.5), Vector2(12.6, 6.0), Vector2(13.4, 7.4), Vector2(12.0, 7.6), Vector2(10.0, 6.3), Vector2(8.6, 7.2),
-			Vector2(6.4, 7.2), Vector2(5.0, 6.0), Vector2(4.3, 4.3), Vector2(3.4, 3.6), Vector2(0.0, 3.0)]],
-		[PINK, [Vector2(5.2, 2.2), Vector2(7.6, 2.7)]],
-		[PINK, [Vector2(7.0, 3.6), Vector2(9.0, 4.6), Vector2(10.6, 6.0)]],
-		[PINK, [Vector2(1.6, 8.8), Vector2(13.8, 8.8)]],
-		[PINK, [Vector2(6.2, 7.2), Vector2(6.0, 8.8)]],
-		[PINK, [Vector2(8.0, 7.2), Vector2(8.2, 8.8)]],
+		[BLUE, [Vector2(0.0, 3.0), Vector2(4.0, 1.6), Vector2(5.0, 0.4), Vector2(7.2, 0.2), Vector2(8.6, 1.4), Vector2(8.8, 3.0),
+			Vector2(12.0, 5.2), Vector2(15.0, 6.2), Vector2(14.4, 7.4), Vector2(11.0, 7.0), Vector2(9.4, 8.2), Vector2(6.6, 8.2),
+			Vector2(5.0, 6.4), Vector2(4.6, 4.4), Vector2(3.8, 3.6), Vector2(0.0, 3.0)]],
+		[PINK, [Vector2(5.8, 2.4), Vector2(7.0, 2.4)]],
+		[PINK, [Vector2(0.8, 9.6), Vector2(16.0, 9.6)]],
 	],
 	# A five-pointed star, with a twinkle off two of its points.
 	"neon_star": [
@@ -77,18 +77,29 @@ const BOARDS := {
 	"board_drive_safe": {"lines": ["DRIVE", "SAFE"], "board": Color("b8452f"), "words": Color("f4ecd8"), "edge": Color("f4ecd8")},
 	"board_roos": {"lines": ["MIND THE", "ROOS"], "board": Color("dba040"), "words": Color("3b2a20"), "edge": Color("3b2a20")},
 }
-const BOARD := Vector2(1.84, 0.86)
+const BOARD := Vector2(1.92, 0.9)
 const BOARD_LOW := 0.48
 const BOARD_LEGS := 0.8
-# No bigger than this, so the letters on each board are the same size or near it.
+# How far in from a board's edge its painted line is.
+const BOARD_LINE_IN := 0.045
+# The words on a board, the mile post and the enamel sign are this tall a dot (the mile post's miles bigger): the letters are
+# all one height, and big enough to read from the closest the camera comes. Smaller, and a one-dot stroke drops out of the
+# picture.
 const BOARD_DOT := 0.042
+# And as much as this much wider than tall, where there's room: seen from the side, a sign is narrower than it is, and the
+# upright strokes go first.
+const WORDS_WIDE := 1.3
+# From a sign's edge to its words, either side.
+const WORDS_IN := 0.1
+# The rows of dots between two lines of words.
+const LINE_GAP := 2
 
 # How high the top of each seat is, as Rest.SITS has it.
 const SEAT_TOPS := {"find_bus_bench": 0.28, "find_tractor_seat": 0.3}
 
 # The lamps' light: where it comes from, as the lantern's does, and how far it goes. A small lamp lights less than a lantern.
-const LAMP_LIGHT := Color(5.0, 2.4, 0.8) * 0.75
-const LAMP_REACH := 4.0
+const LAMP_LIGHT := Color(5.0, 2.4, 0.8) * 0.5
+const LAMP_REACH := 3.0
 # Neon throws a little of its own color on what's near it.
 const NEON_LIGHT := {PINK: Color(2.6, 0.8, 1.7), BLUE: Color(0.8, 1.7, 2.8)}
 const NEON_REACH := 2.2
@@ -98,9 +109,17 @@ const LAMP_GLASS := Color("ffd27a")
 # Bert's finds.
 const ENAMEL := Color("2f4f86")
 const ENAMEL_WORDS := Color("f4ecd8")
+# The enamel sign's plate, with its rim.
+const ENAMEL_PLATE := Vector2(1.76, 0.5)
 const BOWSER_RED := Color("c8442f")
 const HOSE := Color("2e2a2c")
 const CONCRETE := Color("b9b2a6")
+# The mile post's stone: wide, high and deep, and its words.
+const MILE := Vector3(1.96, 1.12, 0.24)
+# Where to, and how far, the miles in bigger figures, as a mile post has them.
+const MILE_TO := "BRISBANE"
+const MILE_MILES := "38"
+const MILES_BIGGER := 2.0
 const MILE_POST := Color("ece6d8")
 const MILE_INK := Color("2a2438")
 const BENCH_GREEN := Color("7aa96a")
@@ -115,7 +134,7 @@ const MAP_ROAD := Color("c8402f")
 const MAP_BUSH := Color("9cbf78")
 const FRAME := Color("5c3524")
 const CLOCK_RIM := Color("b23a34")
-const COOLER := Color("3f7d5a")
+const COOLER := Color("56a072")
 const CRATE := Color("3b6fb6")
 const JUG := Color("f2eee4")
 const TIN := Color("b7b9ae")
@@ -136,14 +155,22 @@ static func make(item: String) -> Node3D:
 	shape.name = "Shape"
 	shape.mesh = mesh(item)
 	out.add_child(shape)
-	var lit := lit_mesh(item)
+	var lit := lit_part(item)
 	if lit != null:
-		var part := MeshInstance3D.new()
-		part.name = "Lit"
-		part.mesh = lit
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		part.visible = false
-		out.add_child(part)
+		out.add_child(lit)
+	return out
+
+
+# Its lit part, named Lit and hidden, or null for what never lights.
+static func lit_part(what: String) -> MeshInstance3D:
+	var lit := lit_mesh(what)
+	if lit == null:
+		return null
+	var out := MeshInstance3D.new()
+	out.name = "Lit"
+	out.mesh = lit
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visible = false
 	return out
 
 
@@ -163,14 +190,36 @@ static func lit_mesh(what: String) -> Mesh:
 static func light_of(what: String) -> Dictionary:
 	if NEON.has(what):
 		var color: Color = NEON[what][0][0] if what != "neon_open" else PINK
-		return {"at": Vector3(0.0, NEON_BASE + NEON_HIGH / 2.0, -0.2), "reach": NEON_REACH, "color": NEON_LIGHT[color],
-			"halo": color * 0.16, "halo_size": 1.1}
+		# The halo's low on the sign, spilling onto what it stands on, so it's seen round the sign without washing out its
+		# tubes. OPEN's is softer, or it washes out its letters.
+		return {"at": Vector3(0.0, NEON_BASE + 0.04, -0.25), "reach": NEON_REACH, "color": NEON_LIGHT[color],
+			"halo": color * (0.16 if what == "neon_open" else 0.3), "halo_size": 1.1}
 	match what:
 		"find_kero_lamp":
-			return {"at": Vector3(0.0, 0.34, 0.0), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.6}
+			return {"at": Vector3(0.0, 0.34, 0.0), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.2}
 		"find_rail_lamp":
-			return {"at": Vector3(0.0, 0.13, -0.16), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.6}
+			return {"at": Vector3(0.0, 0.13, -0.16), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.2}
 	return {}
+
+
+# How big a dot of the words on a board, the mile post or the enamel sign is: x across and y up. ZERO for anything else.
+static func word_dot(what: String) -> Vector2:
+	if BOARDS.has(what):
+		return _dot_for(BOARDS[what].lines, BOARD.x)
+	match what:
+		"find_mile_post":
+			return _dot_for([MILE_TO], MILE.x)
+		"find_enamel_sign":
+			return _dot_for(["SERVICE"], ENAMEL_PLATE.x - 0.06)
+	return Vector2.ZERO
+
+
+# BOARD_DOT tall, and as wide as the widest line has room for, up to WORDS_WIDE times that.
+static func _dot_for(lines: Array, wide: float) -> Vector2:
+	var widest := 0
+	for line: String in lines:
+		widest = maxi(widest, (PixelFont.rows_of(line)[0] as String).length())
+	return Vector2(minf(BOARD_DOT * WORDS_WIDE, (wide - WORDS_IN * 2.0) / widest), BOARD_DOT)
 
 
 # [shape, lit part].
@@ -231,12 +280,39 @@ static func _rod(blocks: Blocks, a: Vector3, b: Vector3, thick: float, color: Co
 	blocks.box((a + b) / 2.0, Vector3(long + past, thick, thick), color, Basis(x, y, z))
 
 
-# Rows of dots painted on a face that looks out to -z, as TownGround.paint, the first row's top in the middle at top.
-static func _words(blocks: Blocks, rows: Array, color: Color, top: Vector3, dot: float) -> void:
+# Rows of dots painted on a face that looks out to -z, the first row's top in the middle at top. A dot is dot.x across and
+# dot.y up.
+static func _words(blocks: Blocks, rows: Array, color: Color, top: Vector3, dot: Vector2) -> void:
 	if rows.is_empty():
 		return
 	var wide: int = rows[0].length()
-	TownGround.paint(blocks, rows, {"#": color}, top + Vector3.RIGHT * (wide * dot / 2.0), Vector3.LEFT, Vector3.FORWARD, dot)
+	# My right, looking at it, is -x.
+	var top_left := top + Vector3.RIGHT * (wide * dot.x / 2.0)
+	for y in rows.size():
+		var row: String = rows[y]
+		var x := 0
+		while x < row.length():
+			var run := 1
+			while x + run < row.length() and row[x + run] == row[x]:
+				run += 1
+			if row[x] == "#":
+				var from := top_left + Vector3.LEFT * (x * dot.x) + Vector3.DOWN * (y * dot.y)
+				var to := from + Vector3.LEFT * (run * dot.x)
+				var down := Vector3.DOWN * dot.y
+				blocks.face([from, to, to + down, from + down], Vector3.FORWARD, color)
+			x += run
+
+
+# Lines of words one under another, LINE_GAP apart, the whole of them in the middle at middle.
+static func _lines(blocks: Blocks, lines: Array, color: Color, middle: Vector3, dot: Vector2) -> void:
+	var all_rows: Array = lines.map(func(line: String) -> Array: return PixelFont.rows_of(line))
+	var tall := LINE_GAP * (all_rows.size() - 1)
+	for rows: Array in all_rows:
+		tall += rows.size()
+	var top := middle.y + tall * dot.y / 2.0
+	for rows: Array in all_rows:
+		_words(blocks, rows, color, Vector3(middle.x, top, middle.z), dot)
+		top -= (rows.size() + LINE_GAP) * dot.y
 
 
 # Tubes along each stroke's points, fitted to the backing, in glass in the shape and lit in the lit part. One function for
@@ -253,8 +329,8 @@ static func _neon(body: Blocks, lit: Blocks, strokes: Array) -> void:
 	var panel := span * each + Vector2.ONE * NEON_MARGIN * 2.0
 	var middle := Vector3(0.0, NEON_BASE + panel.y / 2.0, 0.03)
 	# The base, and a little box behind for the transformer, with its lead.
-	body.box(Vector3(0.0, NEON_BASE / 2.0, 0.03), Vector3(0.6, NEON_BASE, 0.18), Paint.IRON.darkened(0.45))
-	body.box(Vector3(0.22, NEON_BASE + 0.03, 0.08), Vector3(0.1, 0.06, 0.07), Paint.IRON.darkened(0.3))
+	body.box(Vector3(0.0, NEON_BASE / 2.0, 0.0), Vector3(0.6, NEON_BASE, 0.18), Paint.IRON.darkened(0.45))
+	body.box(Vector3(0.22, NEON_BASE + 0.03, 0.05), Vector3(0.1, 0.06, 0.07), Paint.IRON.darkened(0.3))
 	body.box(Vector3(0.0, middle.y, middle.z), Vector3(panel.x + 0.02, panel.y + 0.02, 0.025), BACKING_EDGE)
 	body.box(Vector3(0.0, middle.y, middle.z - 0.004), Vector3(panel.x, panel.y, 0.025), BACKING)
 	var out := middle.z - 0.0125 - 0.02
@@ -283,28 +359,15 @@ static func _board(blocks: Blocks, paint: Dictionary) -> void:
 	for x in [-BOARD_LEGS, BOARD_LEGS]:
 		blocks.box(Vector3(x, (BOARD_LOW + BOARD.y + 0.04) / 2.0, 0.045), Vector3(0.08, BOARD_LOW + BOARD.y + 0.04, 0.07), Paint.TIMBER)
 	blocks.box(middle, Vector3(BOARD.x, BOARD.y, 0.05), paint.board)
-	blocks.box(Vector3(0.0, BOARD_LOW + BOARD.y + 0.02, 0.0), Vector3(BOARD.x + 0.08, 0.04, 0.08), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.0, BOARD_LOW + BOARD.y + 0.02, 0.0), Vector3(BOARD.x + 0.06, 0.04, 0.08), Paint.TIMBER_SHADE)
 	blocks.box(Vector3(0.0, BOARD_LOW - 0.02, 0.0), Vector3(BOARD.x + 0.04, 0.04, 0.07), Paint.TIMBER_SHADE)
 	# A painted line round the edge.
 	var face := -0.027
-	var inset := 0.06
 	for y in [-1.0, 1.0]:
-		blocks.box(Vector3(0.0, middle.y + y * (BOARD.y / 2.0 - inset), face), Vector3(BOARD.x - inset * 2.0 + 0.025, 0.025, 0.004), paint.edge)
+		blocks.box(Vector3(0.0, middle.y + y * (BOARD.y / 2.0 - BOARD_LINE_IN), face), Vector3(BOARD.x - BOARD_LINE_IN * 2.0 + 0.025, 0.025, 0.004), paint.edge)
 	for x in [-1.0, 1.0]:
-		blocks.box(Vector3(x * (BOARD.x / 2.0 - inset), middle.y, face), Vector3(0.025, BOARD.y - inset * 2.0, 0.004), paint.edge)
-	var lines: Array = paint.lines.map(func(line: String) -> Array: return PixelFont.rows_of(line))
-	var widest := 0
-	var rows := 0
-	for line: Array in lines:
-		widest = maxi(widest, line[0].length())
-		rows += line.size()
-	var gap := 1
-	var tall := rows + gap * (lines.size() - 1)
-	var dot := minf(BOARD_DOT, minf((BOARD.x - 0.3) / widest, (BOARD.y - 0.18) / tall))
-	var top := middle.y + tall * dot / 2.0
-	for line: Array in lines:
-		_words(blocks, line, paint.words, Vector3(0.0, top, face - 0.003), dot)
-		top -= (line.size() + gap) * dot
+		blocks.box(Vector3(x * (BOARD.x / 2.0 - BOARD_LINE_IN), middle.y, face), Vector3(0.025, BOARD.y - BOARD_LINE_IN * 2.0, 0.004), paint.edge)
+	_lines(blocks, paint.lines, paint.words, Vector3(0.0, middle.y, face - 0.003), _dot_for(paint.lines, BOARD.x))
 
 
 # The kerosene lamp and the railway lamp. Each has glass that glows warm with the flame behind it, in the lit part.
@@ -380,51 +443,57 @@ static func _bowser(blocks: Blocks) -> void:
 	blocks.box(Vector3(0.55, 0.2, -0.13), Vector3(0.1, 0.06, 0.004), Paint.CHINA)
 
 
-# Enamel, chipped at the edges, hanging on two hooks from an arm off a post.
+# Enamel, chipped at the edges, hanging on two hooks from an arm off a post: a long plate, so SERVICE is big enough to read.
 static func _enamel_sign(blocks: Blocks) -> void:
 	# The post stands behind the plate's end, and the arm comes forward off it to hang the plate over the front.
-	blocks.box(Vector3(0.38, 0.03, 0.34), Vector3(0.22, 0.06, 0.22), Paint.STONES[1])
-	blocks.box(Vector3(0.38, 0.78, 0.34), Vector3(0.07, 1.5, 0.07), Paint.IRON)
-	blocks.box(Vector3(0.38, 1.48, 0.27), Vector3(0.05, 0.05, 0.16), Paint.IRON)
-	blocks.box(Vector3(-0.03, 1.48, 0.2), Vector3(0.86, 0.05, 0.05), Paint.IRON)
-	_rod(blocks, Vector3(0.38, 1.24, 0.34), Vector3(0.38, 1.48, 0.22), 0.035, Paint.IRON)
-	var plate := Vector3(-0.03, 1.08, 0.2)
-	for x in [-0.36, 0.3]:
-		blocks.box(Vector3(plate.x + x, 1.38, plate.z), Vector3(0.012, 0.18, 0.012), Paint.STEEL)
-	blocks.box(plate, Vector3(0.92, 0.42, 0.025), ENAMEL_WORDS)
-	blocks.box(plate + Vector3(0.0, 0.0, -0.004), Vector3(0.86, 0.36, 0.025), ENAMEL)
-	var rows := PixelFont.rows_of("SERVICE")
-	var dot := minf(0.03, 0.78 / (rows[0] as String).length())
-	_words(blocks, rows, ENAMEL_WORDS, plate + Vector3(0.0, rows.size() * dot / 2.0, -0.02), dot)
+	var post := Vector3(0.86, 0.0, 0.34)
+	var plate := Vector3(-0.1, 1.1, 0.2)
+	var arm := 1.5
+	blocks.box(post + Vector3(0.0, 0.03, 0.0), Vector3(0.22, 0.06, 0.22), Paint.STONES[1])
+	blocks.box(post + Vector3(0.0, arm / 2.0 + 0.03, 0.0), Vector3(0.07, arm, 0.07), Paint.IRON)
+	blocks.box(Vector3(post.x, arm, 0.27), Vector3(0.05, 0.05, 0.16), Paint.IRON)
+	var arm_from := plate.x - ENAMEL_PLATE.x / 2.0 + 0.04
+	blocks.box(Vector3((arm_from + post.x) / 2.0, arm, plate.z), Vector3(post.x - arm_from, 0.05, 0.05), Paint.IRON)
+	_rod(blocks, Vector3(post.x, arm - 0.3, post.z), Vector3(post.x, arm, plate.z + 0.02), 0.035, Paint.IRON)
+	_rod(blocks, Vector3(post.x, arm - 0.3, post.z - 0.04), Vector3(post.x - 0.3, arm, plate.z), 0.03, Paint.IRON)
+	var top := plate.y + ENAMEL_PLATE.y / 2.0
+	for x in [-1.0, 1.0]:
+		blocks.box(Vector3(plate.x + x * (ENAMEL_PLATE.x / 2.0 - 0.1), (top + arm) / 2.0, plate.z), Vector3(0.012, arm - top, 0.012), Paint.STEEL)
+	blocks.box(plate, Vector3(ENAMEL_PLATE.x, ENAMEL_PLATE.y, 0.025), ENAMEL_WORDS)
+	blocks.box(plate + Vector3(0.0, 0.0, -0.004), Vector3(ENAMEL_PLATE.x - 0.06, ENAMEL_PLATE.y - 0.06, 0.025), ENAMEL)
+	_lines(blocks, ["SERVICE"], ENAMEL_WORDS, plate + Vector3(0.0, 0.0, -0.02), word_dot("find_enamel_sign"))
 	# Chips, where the enamel's gone and the iron shows.
-	for chip in [Vector3(0.4, 0.17, 0.0), Vector3(-0.43, -0.12, 0.0), Vector3(-0.2, 0.19, 0.0), Vector3(0.44, -0.18, 0.0)]:
+	for chip in [Vector3(0.82, 0.2, 0.0), Vector3(-0.85, -0.14, 0.0), Vector3(-0.4, 0.22, 0.0), Vector3(0.86, -0.21, 0.0), Vector3(0.3, -0.23, 0.0)]:
 		blocks.box(plate + chip + Vector3(0.0, 0.0, -0.0145), Vector3(0.035, 0.03, 0.004), Color("2a2438"))
 
 
-# A whitewashed concrete milestone with a pitched top, BRISBANE across it and the miles under that, and the dirt it came
-# up with still round its foot.
+# A wide whitewashed concrete milestone with a pitched top, BRISBANE across it and the miles big under that, and the dirt it
+# came up with still round its foot.
 static func _mile_post(blocks: Blocks) -> void:
-	var wide := 0.94
-	var high := 0.68
-	var deep := 0.2
+	var wide := MILE.x
+	var high := MILE.y
+	var deep := MILE.z
 	blocks.box(Vector3(0.0, high / 2.0, 0.0), Vector3(wide, high, deep), MILE_POST)
 	# The pitched top, sloping both ways from a ridge along the middle.
-	var ridge := high + 0.12
+	var ridge := high + 0.1
 	for side in [-1.0, 1.0]:
 		var low: float = deep / 2.0 * side
 		blocks.face([Vector3(-wide / 2.0, high, low), Vector3(wide / 2.0, high, low), Vector3(wide / 2.0, ridge, 0.0), Vector3(-wide / 2.0, ridge, 0.0)],
-			Vector3(0.0, deep / 2.0, side * 0.12).normalized(), MILE_POST.darkened(0.06))
+			Vector3(0.0, deep / 2.0, side * 0.1).normalized(), MILE_POST.darkened(0.06))
 	for x in [-1.0, 1.0]:
 		blocks.face([Vector3(x * wide / 2.0, high, -deep / 2.0), Vector3(x * wide / 2.0, high, deep / 2.0), Vector3(x * wide / 2.0, ridge, 0.0)],
 			Vector3(x, 0.0, 0.0), MILE_POST)
-	blocks.box(Vector3(0.0, high - 0.03, -deep / 2.0 - 0.002), Vector3(wide, 0.04, 0.004), MILE_INK)
-	var name := PixelFont.rows_of("BRISBANE")
-	var dot := (wide - 0.06) / (name[0] as String).length()
-	_words(blocks, name, MILE_INK, Vector3(0.0, high - 0.09, -deep / 2.0 - 0.003), dot)
-	var miles := PixelFont.rows_of("38")
-	_words(blocks, miles, MILE_INK, Vector3(0.0, high - 0.12 - name.size() * dot - 0.02, -deep / 2.0 - 0.003), 0.04)
-	for i in 6:
-		var round_it := Vector2.from_angle(i * TAU / 6.0 + 0.4) * Vector2(0.38, 0.11)
+	var front := -deep / 2.0 - 0.003
+	blocks.box(Vector3(0.0, high - 0.035, front + 0.001), Vector3(wide, 0.04, 0.004), MILE_INK)
+	# Under the ink line along the top, where to, and the miles under that.
+	var dot := word_dot("find_mile_post")
+	var to := PixelFont.rows_of(MILE_TO)
+	var top := high - 0.09
+	_words(blocks, to, MILE_INK, Vector3(0.0, top, front), dot)
+	top -= (to.size() + LINE_GAP / 2) * dot.y
+	_words(blocks, PixelFont.rows_of(MILE_MILES), MILE_INK, Vector3(0.0, top, front), dot * MILES_BIGGER)
+	for i in 8:
+		var round_it := Vector2.from_angle(i * TAU / 8.0 + 0.4) * Vector2(0.86, 0.16)
 		blocks.lump(Vector3(round_it.x, 0.04, round_it.y), Vector3(0.2, 0.08, 0.14), SOIL.lightened(0.1 * (i % 2)), 6)
 
 

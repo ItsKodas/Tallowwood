@@ -40,6 +40,8 @@ func test_riders_stand_on_their_feet(t):
 		t.ok(box.position.y >= -0.001, "%s on its foot: %s" % [what, box])
 		t.ok(box.size.z <= foot.y + 0.2, "%s no deeper than its foot allows: %.2f for %s" % [what, box.size.z, foot])
 		t.ok(box.size.x <= 1.0, "%s fits a ledge: %.2f" % [what, box.size.x])
+		# Its foot is as wide as it is, so two side by side on a table never stand in each other.
+		t.ok(box.size.x <= foot.x + 0.02, "%s is no wider than its foot: %.2f for %s" % [what, box.size.x, foot])
 		t.ok(box.size.y <= 0.8, "%s isn't too tall to ride: %.2f" % [what, box.size.y])
 
 
@@ -58,6 +60,41 @@ func test_seats_are_as_high_as_drawn(t):
 	for what in ["find_bus_bench", "find_tractor_seat"]:
 		t.ok(TownThingsLook.SEAT_TOPS.has(what), what)
 		t.near(Rest.SITS[what][0], TownThingsLook.SEAT_TOPS.get(what, -1.0), "%s: sat on at its seat's top" % what)
+
+
+# Every word on a board or a find is drawn at least as big as a board's, a little wider than tall so its upright strokes
+# still show from the side.
+func test_words_are_big_enough_to_read(t):
+	for what in ["board_welcome", "board_drive_safe", "board_roos", "find_mile_post", "find_enamel_sign"]:
+		var dot := TownThingsLook.word_dot(what)
+		t.ok(dot.y >= TownThingsLook.BOARD_DOT - 0.0001, "%s: letters as tall as a board's: %s" % [what, dot])
+		t.ok(dot.x >= dot.y, "%s: letters no narrower than tall: %s" % [what, dot])
+	for what in ["find_mile_post", "find_enamel_sign"]:
+		t.eq(Things.BUILDS[what].size, Vector2i(2, 1), "%s is wide enough for its words" % what)
+
+
+# Unlit neon is still its own colour, a little dark, and near as thick as when it's lit.
+func test_unlit_neon_keeps_its_colour(t):
+	for color: Color in [TownThingsLook.PINK, TownThingsLook.BLUE]:
+		var off: Color = TownThingsLook.OFF[color]
+		t.ok(absf(off.h - color.h) < 0.03, "the same hue: %s for %s" % [off, color])
+		t.ok(off.s > 0.4, "not grey: %s" % off)
+		t.ok(off.v < color.v * 0.9, "darker: %s" % off)
+	t.ok(TownThingsLook.TUBE >= TownThingsLook.TUBE_LIT * 0.8, "unlit tubes are near as thick as lit ones")
+
+
+# A small lamp lights less than a lantern post, and less far.
+func test_a_lamp_lights_less_than_a_lantern(t):
+	for what in ["find_kero_lamp", "find_rail_lamp"]:
+		var light := TownThingsLook.light_of(what)
+		var color: Color = light.color
+		t.ok(color.r <= Builds.LAMP_COLOR.r * 0.6 and color.g <= Builds.LAMP_COLOR.g * 0.6, "%s: dimmer: %s" % [what, color])
+		t.ok(light.reach < Builds.LANTERN_REACH * 0.6, "%s: reaches less far: %.1f" % [what, light.reach])
+	# Neon's halo shows round it, and OPEN's doesn't wash its letters out.
+	var open: Color = TownThingsLook.light_of("neon_open").halo
+	for what in ["neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow"]:
+		var halo: Color = TownThingsLook.light_of(what).halo
+		t.ok(halo.get_luminance() > open.get_luminance(), "%s glows more round it than OPEN: %s" % [what, halo])
 
 
 func test_icons_are_eleven_square_in_known_colours(t):
