@@ -249,3 +249,59 @@ func test_staff_starting_orders_are_quick(t):
 	# The same budget as 1b's four hands (6 ms): one slow look a step, here a make look that starts a lot.
 	print("  four prep hands starting an order took %d us warm (budget 6 ms)" % warm)
 	t.ok(warm < 12000, "warm under 12 ms: %d us" % warm)
+
+
+# Review I2: Kim's fridge has every slot taken by salads, so a fruit cup order can't be made there, and Kim goes off to
+# help. Plates are taken from the fridge as she walks (as Ready ones are carried out), so it changes all the time but
+# never has room. Gives the slot being taken from next.
+func helping_by_a_full_fridge() -> Dictionary:
+	cafe()
+	land.service.rests = true
+	fill(crate_in, {"lettuces": 1, "tomatoes": 1, "radishes": 1})
+	var fruit := put("crate", Vector2i(24, 11))
+	assert(Zones.zone_of(land.state, fruit) == zone)
+	fill(fruit, {"strawberries": 4, "pineapples": 1})
+	fill(fridge, {"garden_salad": 160})
+	out_back(Vector2i(38, 9), {"tomatoes": 20})
+	land.change({"do": "meal_order", "id": 821, "order": MealOrders.entry("fruit_cup", counter, "counter",
+		Plot.middle_of(land.state.builds[counter]), zone, 1).merged({"state": MealOrders.MAKE, "station": table}, true)})
+	worker("prep", table, "Kim")
+	var kim := land.staff.walker_of("Kim")
+	assert(drive_until(func(): return kim.has("trip"), 10.0))
+	assert(land.staff._unmade.get(table, {}).has("fruit_cup"), "refused there first")
+	return kim
+
+
+# One plate out of the fridge, from slot i % 8, every slot still taken.
+func take_a_plate(i: int) -> void:
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	slots[i % 8].count -= 1
+	land.set_build(fridge, {"slots": slots})
+
+
+func test_a_prep_helper_isnt_called_back_to_a_fridge_with_no_room(t):
+	var kim := helping_by_a_full_fridge()
+	var i := 0
+	while kim.has("trip") and i < 1200:
+		if i % 10 == 0:
+			take_a_plate(i / 10)
+		drive(0.05)
+		i += 1
+	t.ok(not kim.has("trip"), "the trip's finished")
+	t.eq(land.staff.trips.went_back, 0, "never called back")
+	t.ok(land.state.get("prepping", {}).get("Kim", {}).get("dish", "") != "fruit_cup", "")
+
+
+func test_a_prep_helper_is_called_back_once_theres_room(t):
+	var kim := helping_by_a_full_fridge()
+	for i in 60:
+		if i % 10 == 0:
+			take_a_plate(i / 10)
+		drive(0.05)
+	t.eq(land.staff.trips.went_back, 0, "not while there's no room")
+	t.ok(kim.has("trip"), "still out")
+	var slots: Array = land.state.builds[fridge].slots.duplicate(true)
+	slots[7] = null
+	land.set_build(fridge, {"slots": slots})
+	t.ok(drive_until(func(): return land.staff.trips.went_back > 0, 2.5), "called back within 2.5 s")
+	t.ok(drive_until(func(): return land.state.get("prepping", {}).get("Kim", {}).get("dish", "") == "fruit_cup", 30.0), "and makes it")
