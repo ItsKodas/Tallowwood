@@ -905,6 +905,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
 			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"till_orders":
+			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
 		"till_open":
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"till_news":
@@ -2202,6 +2204,17 @@ func _till_open(name: String, id: int, is_open: bool) -> String:
 		return NONSENSE
 	_note_till_edit(name, id)
 	set_build(id, {"till": Tills.list_of(state, id).merged({"is_open": is_open}, true)})
+	return ""
+
+
+# Whether a counter or bell takes orders only. Anyone, from anywhere.
+func _till_orders(name: String, id: int, takes_orders: bool) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
+		return GONE
+	if Tills.is_box(state.builds[id]):
+		return NONSENSE
+	_note_till_edit(name, id)
+	set_build(id, {"till": Tills.list_of(state, id).merged({"takes_orders": takes_orders}, true)})
 	return ""
 
 
