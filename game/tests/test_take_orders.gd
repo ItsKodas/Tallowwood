@@ -217,3 +217,94 @@ func test_going_home_takes_the_order_off(t):
 	var one := ordered()
 	land.traffic.head_back(one)
 	t.eq([land.state.meal_orders.has(one.id), one.has("awaits"), one.has("stand")], [false, false, false], "")
+
+
+func test_ordered_outside_they_sit_nearest_the_till(t):
+	cafe([SAM], true, true)
+	salads()
+	put("picnic_table", Vector2i(40, 20))
+	var one := ordered()
+	t.ok(drive_until(func(): return one.doing == "sitting", 60.0), "")
+	t.eq([one.seat.id, one.get("awaits", false)], [seat, true], "the nearer table")
+	t.eq([order_of(one).where, order_of(one).seated], ["Table outside", true], "")
+
+
+func test_ordered_inside_they_sit_in_that_building(t):
+	cafe([SAM], true, true)
+	var stump := in_a_room_with_a_stump()
+	salads()
+	var one := ordered()
+	t.ok(drive_until(func(): return one.doing == "sitting", 60.0), "")
+	t.eq([one.seat.id, order_of(one).where], [stump, "Inside"], "")
+	var two := ordered()
+	t.ok(drive_until(func(): return two.doing == "sitting", 60.0), "")
+	t.eq(two.seat.id, seat, "the stump's taken: outside")
+
+
+func test_waiting_patience_and_ring(t):
+	cafe([SAM], true, true)
+	salads()
+	var one := ordered()
+	t.eq(one.patience_of, MealOrders.WAITS, "the table's not at a good spot")
+	var rings: PackedFloat32Array = land.traffic.packed().rings
+	t.eq([int(rings[0]), Traffic.carried(int(rings[1]))], [one.id, "garden_salad"], "")
+
+
+func test_they_give_up_and_their_order_comes_off(t):
+	cafe([SAM], true, true)
+	makings()
+	var one := ordered()
+	var gave_up: int = land.today.get("gave_up", 0)
+	t.ok(drive_until(func(): return order_of(one).is_empty(), MealOrders.WAITS + 30.0), "")
+	t.eq([one.doing in ["back", "gone"], land.today.gave_up], [true, gave_up + 1], "")
+
+
+# Review focus 1.
+func test_a_seat_taken_while_waiting_moves_them(t):
+	cafe([SAM], true, true)
+	makings()
+	var one := ordered()
+	t.ok(drive_until(func(): return one.doing == "sitting", 60.0), "")
+	var patience: float = one.patience
+	land.change({"do": "build", "id": seat, "build": null})
+	drive(0.5)
+	t.eq([one.get("awaits", false), order_of(one).where, order_of(one).seated], [true, "Standing by the counter", false], "")
+	t.ok(one.patience <= patience, "the ring carries on")
+
+
+
+# A good spot further off beats a plain one nearer, and waiting there is longer.
+func test_a_good_spot_comes_first(t):
+	cafe([SAM], true, true)
+	salads()
+	var good := put("picnic_table", Vector2i(34, 14))
+	put("planter", Vector2i(37, 14))
+	put("birdbath", Vector2i(34, 17))
+	assert(Rest.score(land.state, Plot.middle_of(land.state.builds[good]), 12.0) >= Rest.GOOD)
+	var one := ordered()
+	t.eq(one.seat.id, good, "")
+	t.eq([one.patience, one.patience_of], [MealOrders.WAITS + Dishes.PATIENCE_SEAT, MealOrders.WAITS + Dishes.PATIENCE_SEAT], "")
+
+
+# Nobody waits on a seat behind the counter, in the kitchen, nor on one too far off: they stand.
+func test_no_seat_behind_the_counter_or_far_off(t):
+	cafe()
+	salads()
+	var stump := put("stump", Vector2i(24, 10))
+	assert(Zones.zone_of(land.state, stump) == zone)
+	put("picnic_table", Vector2i(50, 20))
+	var one := ordered()
+	t.ok(drive_until(func(): return one.doing == "awaiting", 60.0), "")
+	t.eq([one.seat, order_of(one).seated], [{}, false], "")
+
+
+# Whoever gives up leaves the seat for someone else.
+func test_giving_up_frees_the_seat(t):
+	cafe([SAM], true, true)
+	makings()
+	var one := ordered()
+	t.ok(drive_until(func(): return one.doing == "sitting", 60.0), "")
+	t.eq(land.state.get("visitors_on", {}).has(seat), true, "")
+	one.patience = 0.01
+	drive(0.1)
+	t.eq([one.doing, one.seat, land.traffic._taken_seats(), land.state.visitors_on], ["back", {}, {}, {}], "")
