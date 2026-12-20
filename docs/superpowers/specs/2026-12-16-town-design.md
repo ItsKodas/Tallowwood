@@ -407,6 +407,38 @@ Calls made for the owner, each with how to undo it:
 - **The town's view during the last seconds of the ride is drawn while you're still in the cab,** so you step out at
   the moment it stops, not before. Nothing about the ride's rules or timing changes.
 
+### Calls made after the whole step was reviewed (20 December 2026)
+
+Three fresh reviewers looked at all of step 1 together. Calls made for the owner, each with how to undo it:
+
+- **Bert's puts an ordinary piece on a sold shelf the next morning,** so one keen friend buying everything doesn't leave
+  a row of "Sold" for days. New finds still come two every three days, onto those ordinary shelves first. *Undo:* only
+  change shelves on change days.
+- **Drivers notice a find as an extra line, never instead of praise,** at most once per find a day. Before, a crew that
+  put its bowser by its best seat never heard about it. *Undo:* the old rule (only when nothing else is said).
+- **When the day's town pallet is full, a second one comes,** so the ninth and tenth friend aren't turned away. There's
+  still a limit of a few a day. *Undo:* one town pallet a day.
+- **The buy card sits to the side of the screen away from you,** not in the middle, so you, the thing and the friend
+  beside you stay in view. *Undo:* centre it.
+- **The buy card leaves out "Tonight's wages" when there are no staff,** and turns the money line red when the price
+  would leave less than tonight's wages. Buying is never stopped. *Undo:* the card's money line.
+- **Lorna's things say when they light up** on the buy card, where Bert's things have his story.
+- **When a cab is already waiting, the note for someone joining says so** ("Wal's cab is waiting by the road.") instead
+  of telling them to ring.
+
+Left for the owner to decide:
+
+- **When step 1 goes out.** It goes out with step 2, as planned, but step 2 adds shops, not people, and the street has
+  only three locals who stand still. Bring about four walking townsfolk forward into step 2, or release with step 3?
+- **Should the morning card name Bert's new finds?** Today it says what they are. "Bert's got 2 new things in." would
+  keep some surprise for whoever goes.
+- **When the town is first mentioned.** Today it's the morning of day 2, whatever the money. A new crew may have too
+  little to buy anything on their first trip.
+- **How many finds step 2 adds.** About 20 in all means 8 new models; a keen crew sees them all in about three evenings.
+  Keep adding a few with each update?
+- **Big finds stand on Bert's tables shrunk,** rather than full size on the floor. Standing them on the floor needs floor
+  spots in Bert's.
+
 ## Calls I made that the owner should check
 
 - **The town starts with about eight townsfolk,** and grows as far as testing on the slowest PC allows.
