@@ -1294,10 +1294,11 @@ ten fixes are written in below.)
     18.39–19.61, clear of the verandah posts at y 17.9.
   - **`Town.ARRIVES`**, nearest first:
     - (31.0, 17.4), (30.0, 17.4), (32.0, 17.4), (29.0, 17.4), (33.0, 17.4)
-    - (30.5, 16.7), (31.5, 16.7), (29.5, 16.7), (28.5, 16.7), (33.5, 16.7)
+    - (30.5, 16.45), (31.5, 16.45), (29.5, 16.45), (28.5, 16.45), (33.5, 16.45)
 
     None is within 0.4 of a verandah post (x 28.15, 30.575, 33.0, 35.425, 37.85 at y 17.9), and none is on the cell in
-    front of a door ((32, 16) for Bert's, (21, 16) for Lorna's). The layout test asserts both.
+    front of a door ((32, 16) for Bert's, (21, 16) for Lorna's), and every two are at least `Taxi.LANDS_APART` apart (the
+    rows are 0.95 apart, diagonals about 1.07), so ten friends land on ten spots. The layout test asserts all three.
   - **The view's ride clock.** `static func CabLook.view_now(state: Dictionary, since_clock: float) -> float` returns
     `Pages.now(state) + minf(since_clock, 2.0 * Homestead.CLOCK_SECONDS) / 60.0`. `since_clock` is the real seconds since
     the last `"clock"` change, as `Ages.cook_now` does it (ages.gd:46). CabLook and RideView both use it, so a joiner's cab
@@ -1381,12 +1382,14 @@ func test_the_ride_goes_off_dark_and_pulls_in(t):
 
 func test_a_joiners_cab_moves_between_clock_changes(t):
 	# A joiner's Main, no clock change for 0.5 s: the pulling-in cab's x still moves.
+	# CabLook.view_now(state, 0.5) > CabLook.view_now(state, 0.0); the pose's x at 0.5 differs from at 0.0 by more than 1.0.
 
 func test_the_cab_stays_in_sight_through_the_fades(t):
 	# At since 3.5 (fading_out) the leaving cab is drawn; at left 3.5 (fading_in) the arriving cab is drawn, at both places.
 
 func test_the_cab_drives_at_road_speed(t):
 	# Sampled every 0.1 s: never faster than Traffic.CRUISE * 1.05, in town and at the stop.
+	# For each pair of samples: t.ok(a.at.distance_to(b.at) / 0.1 <= Traffic.CRUISE * 1.05).
 
 func test_the_cab_pulls_in_to_the_middle_of_town(t):
 	# An out cab 2 s from arriving: on the street at y RANK.y, west of RANK, facing +x; at 0 s, at RANK.
@@ -1409,8 +1412,9 @@ func test_the_ride_words_fit(t):
 	# Ten 16-letter names: the black's words fit at 1090×617.
 ```
 
-And in `test_town_layout.gd`: no arrival spot within 0.4 of a post, none on a cell in front of a door, and the rank's box
-clear of the posts.
+And in `test_town_layout.gd`: no arrival spot within 0.4 of a post, none on a cell in front of a door, every two at least
+`Taxi.LANDS_APART` apart, and the rank's box clear of the posts. In `test_taxi.gd`: ten riders arriving in town land on
+ten different spots.
 
 - [ ] **Step 2:** Run. Expect FAIL.
 - [ ] **Step 3:** Implement, and delete RideCard.
