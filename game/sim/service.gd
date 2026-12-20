@@ -5,11 +5,20 @@ extends RefCounted
 # has its fields): what each waiting customer ordered, where they are, and whether it's Ready, Make it or Out of it.
 # Nobody pays at the till: they pay when it's brought. The orders go at the end of the day, and never load: the customers
 # don't last past a save. Customers are in Traffic.
+#
+# An order's by is who's bringing it. One of us claims the oldest order a plate could be for on picking it up (took_plate),
+# and the claim follows them to the customer they walk up to. Staff claim theirs (claim) and keep it on their walker as
+# order. A claim ends when the plate can't be brought: put back, gone cold, or its carrier gone, asleep or knocked out.
 
 # Seconds after one working out before something that's changed is worked out again, and at most between two anyway (hot
 # plates dry by the clock, with nothing changed).
 const RECHECK_AFTER := 1.0
 const RECHECKS_EVERY := 2.0
+# A carrier's claim moves to a customer for the same dish within this many tiles of them, once that one's been the nearer by
+# more than TIE tiles for FOLLOW_AFTER seconds. Within TIE of each other counts as a tie, which keeps the claim held.
+const FOLLOWS_WITHIN := 4.0
+const TIE := 0.05
+const FOLLOW_AFTER := 1.0
 
 # For tests only: while true, step does nothing.
 var rests := false
@@ -22,6 +31,13 @@ var _ticketed := {}
 var _since := 0.0
 var _marker := -1
 var _is_poked := false
+# Seconds stepped, for FOLLOW_AFTER.
+var _clock := 0.0
+# {name: [customer id, since]}: the customer one of us carrying a plate has been nearer than their own claimed one since
+# then (on _clock).
+var _leaning := {}
+# {customer id: the store or station the plate claimed for it came from}, for moving a claim on (bring).
+var _from := {}
 
 
 func _init(land: Homestead) -> void:
@@ -39,6 +55,7 @@ func _orders() -> Dictionary:
 func step(seconds: float) -> void:
 	if rests or (_orders().is_empty() and _ticketed.is_empty()):
 		return
+	_clock += seconds
 	_since += seconds
 	var is_changed: bool = _is_poked or _home().plan_marker != _marker
 	if _since >= RECHECKS_EVERY or (_since >= RECHECK_AFTER and is_changed):
@@ -62,12 +79,14 @@ func work_out_now(adding := {}) -> void:
 	var state := home.state
 	passes += 1
 	_since = 0.0
-	_is_poked = false
 	_marker = home.plan_marker
 	var orders := _orders()
 	for id: int in orders.keys():
 		if home.traffic.shopper(id).is_empty():
 			home.change({"do": "meal_order", "id": id, "order": {}})
+			_from.erase(id)
+	_check_claims()
+	_is_poked = false
 	var tickets := {}
 	for till: int in _ticketed.keys():
 		var ticket: Variant = state.builds.get(till, {}).get("ticket")
@@ -112,6 +131,7 @@ func take_order(name: String, till: int) -> String:
 func drop(id: int) -> void:
 	if _orders().has(id):
 		_home().change({"do": "meal_order", "id": id, "order": {}})
+		_from.erase(id)
 		poke()
 
 
@@ -124,5 +144,252 @@ func seated(id: int, where: String, is_seated: bool) -> void:
 
 func end_of_day() -> void:
 	_ticketed.clear()
+	_leaning.clear()
+	_from.clear()
 	if not _orders().is_empty():
 		_home().change({"do": "meal_orders"})
+
+
+# One of us took a plate of the dish from this fridge, hotbox or fryer: it's for the oldest order of that dish nobody's
+# bringing that the till fetches plates from there for (MealOrders.stores_of), or makes it there (makers_for). None that
+# staff are on. With none, it's for nobody: a plate for a Take and serve ticket claims no order across the land.
+func took_plate(name: String, from: int, dish: String) -> void:
+	var state := _home().state
+	var orders := _orders()
+	var walking := _staff_orders()
+	for id: int in MealOrders.in_order(orders):
+		var order: Dictionary = orders[id]
+		if order.dish == dish and order.by == "" and not walking.has(id) and _is_fed_from(state, order, from):
+			_set_by(id, name, from)
+			return
+
+
+# Whether a plate from this store or station could be for this order.
+static func _is_fed_from(state: Dictionary, order: Dictionary, from: int) -> bool:
+	return from in MealOrders.stores_of(state, order) or from in MealOrders.makers_for(state, order, order.dish)
+
+
+# {customer id: true} for the orders staff walkers are on.
+func _staff_orders() -> Dictionary:
+	var out := {}
+	for walker: Dictionary in _home().staff.walkers:
+		if walker.get("order", 0) != 0:
+			out[walker.order] = true
+	return out
+
+
+# Who's bringing an order, and where the plate came from ("" and 0: nobody). Sent only when it changes.
+func _set_by(id: int, name: String, from: int) -> void:
+	var order: Dictionary = _orders().get(id, {})
+	if order.is_empty():
+		return
+	if name == "":
+		_from.erase(id)
+	else:
+		_from[id] = from
+	if order.by != name:
+		_home().change({"do": "meal_order", "id": id, "order": order.merged({"by": name}, true)})
+
+
+# Claims one of us can no longer back with a plate in hand go, the newest first: all of them when they're not here, asleep or
+# knocked out, else those over the plates of each dish they hold (only hot ones count for a hot dish). It never claims.
+func drop_claims(name: String) -> void:
+	if _orders().is_empty():
+		return
+	var person: Dictionary = _home().state.people.get(name, {})
+	var can_bring: bool = not person.is_empty() and person.get("here", false) and not person.get("asleep", false) \
+		and not Rescue.is_out(person)
+	var orders := _orders()
+	# {dish: [ids, oldest first]}.
+	var mine := {}
+	for id: int in MealOrders.in_order(orders):
+		if orders[id].by == name:
+			mine.get_or_add(orders[id].dish, []).append(id)
+	var dropped := false
+	for dish: String in mine:
+		var ids: Array = mine[dish]
+		for i in range(_in_hand(person, dish) if can_bring else 0, ids.size()):
+			_set_by(ids[i], "", 0)
+			dropped = true
+	if dropped:
+		poke()
+
+
+# How many plates of the dish one of us could bring: those in hand, of a hot dish only the hot ones.
+static func _in_hand(person: Dictionary, dish: String) -> int:
+	var many: int = person.get("plates", []).count(dish)
+	if Dishes.is_hot(dish):
+		many = mini(many, person.get("warm", []).filter(func(plate): return plate.get("dish", "") == dish and Hot.plate_is_hot(plate)).size())
+	return many
+
+
+# F on a customer waiting for food, with their dish in my hands: handed over, paid for, and they eat it. Staff come here too,
+# from wherever their walker is, with the plate they carry.
+func bring(name: String, id: int) -> String:
+	var home := _home()
+	var state := home.state
+	var order: Dictionary = _orders().get(id, {})
+	var one := home.traffic.shopper(id)
+	if order.is_empty() or one.is_empty():
+		return Dishes.NOBODY_ORDERED
+	var dish: String = order.dish
+	var is_staff: bool = state.get("staff", {}).has(name)
+	var change := {}
+	if is_staff:
+		var walker := home.staff.walker_of(name)
+		if walker.is_empty() or walker.carries != dish:
+			return MealOrders.WRONG_DISH
+		if not Staff.is_servable(walker):
+			return Kitchen.COLD_PLATE
+		walker.carries = ""
+		walker.erase("warm")
+	else:
+		if home.spot_of(name).distance_to(one.at) > Homestead.REACH + Homestead.REACH_SLACK:
+			return Homestead.TOO_FAR
+		var person: Dictionary = state.people[name]
+		var plates: Array = person.get("plates", []).duplicate()
+		if not dish in plates:
+			return MealOrders.WRONG_DISH
+		if Dishes.is_hot(dish):
+			# Only a hot one, the one going cold first.
+			var warm: Array = person.get("warm", []).duplicate()
+			var which := Kitchen.soonest_cold(warm, dish)
+			if which == -1:
+				return Kitchen.COLD_PLATE
+			warm.remove_at(which)
+			change["warm"] = warm
+		plates.erase(dish)
+		# Yesterday's goes first.
+		var old: Array = person.get("old_plates", []).duplicate()
+		old.erase(dish)
+		change.merge({"plates": plates, "old_plates": old})
+	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0)
+	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
+	line.many += 1
+	line.paid += paid
+	var other: String = order.by
+	var from: int = _from.get(id, 0)
+	home.change({"do": "meal_order", "id": id, "order": {}})
+	_from.erase(id)
+	home.change({"do": "money", "money": state.money + paid})
+	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name})
+	home.traffic.fed(id)
+	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
+	if not is_staff:
+		home.set_person(name, change)
+	# Whoever else was bringing it takes theirs to the next order their plate could be for.
+	if other != "" and other != name and state.people.has(other):
+		_claim_next(other, dish, from)
+	poke()
+	return ""
+
+
+# One of us whose customer someone else served: their plate's for the oldest order of the dish nobody's bringing that it
+# could be for, from where it came (any, not known), or for nobody.
+func _claim_next(name: String, dish: String, from: int) -> void:
+	var state := _home().state
+	var orders := _orders()
+	var walking := _staff_orders()
+	for id: int in MealOrders.in_order(orders):
+		var order: Dictionary = orders[id]
+		if order.dish == dish and order.by == "" and not walking.has(id) and (from == 0 or _is_fed_from(state, order, from)):
+			_set_by(id, name, from)
+			break
+	drop_claims(name)
+
+
+# Staff: the plate they carry is for this order. false when someone else is bringing it.
+func claim(name: String, id: int) -> bool:
+	var order: Dictionary = _orders().get(id, {})
+	if order.is_empty() or (order.by != "" and order.by != name):
+		return false
+	_set_by(id, name, _home().staff.walker_of(name).get("from", 0))
+	return true
+
+
+# Someone back under a new name brings what they were bringing.
+func rename(old: String, new: String) -> void:
+	var orders := _orders()
+	for id: int in orders.keys():
+		if orders[id].by == old:
+			_home().change({"do": "meal_order", "id": id, "order": orders[id].merged({"by": new}, true)})
+	if _leaning.has(old):
+		_leaning[new] = _leaning[old]
+		_leaning.erase(old)
+
+
+# Each pass: staff claims whose walker has gone or is no longer on it with the dish in hand end, as do ours that a plate
+# in hand no longer backs (drop_claims), and ours follow us to the customer we're walking up to.
+func _check_claims() -> void:
+	var home := _home()
+	var state := home.state
+	var orders := _orders()
+	var names := {}
+	for id: int in orders.keys():
+		var order: Dictionary = orders[id]
+		var by: String = order.by
+		if by == "":
+			continue
+		if state.get("staff", {}).has(by):
+			var walker := home.staff.walker_of(by)
+			if walker.is_empty() or walker.get("order", 0) != id or walker.get("carries", "") != order.dish:
+				_set_by(id, "", 0)
+		elif not state.people.has(by):
+			_set_by(id, "", 0)
+		else:
+			names[by] = true
+	for name: String in names:
+		drop_claims(name)
+	for name: String in _leaning.keys():
+		if not names.has(name):
+			_leaning.erase(name)
+	if names.is_empty():
+		return
+	var at := {}
+	for one: Dictionary in home.traffic.shoppers:
+		if orders.has(one.id):
+			at[one.id] = one.at
+	var walking := _staff_orders()
+	for name: String in names:
+		_follow(name, at, walking)
+
+
+# One of us carrying a plate: the claim moves to a customer for the same dish nobody's bringing, within FOLLOWS_WITHIN,
+# once they've been nearer than the furthest customer we're bringing that dish to, by more than TIE, for FOLLOW_AFTER.
+func _follow(name: String, at: Dictionary, walking: Dictionary) -> void:
+	var home := _home()
+	if not home.has_spot(name):
+		_leaning.erase(name)
+		return
+	var spot := home.spot_of(name)
+	var orders := _orders()
+	# {dish: [our furthest claim of it, how far]}.
+	var furthest := {}
+	for id: int in orders:
+		if orders[id].by == name and at.has(id):
+			var far := spot.distance_to(at[id])
+			var was: Array = furthest.get(orders[id].dish, [])
+			if was.is_empty() or far > was[1]:
+				furthest[orders[id].dish] = [id, far]
+	# [our claim, the nearer customer, how far].
+	var best := []
+	for id: int in MealOrders.in_order(orders):
+		var order: Dictionary = orders[id]
+		if order.by != "" or walking.has(id) or not at.has(id) or not furthest.has(order.dish):
+			continue
+		var far := spot.distance_to(at[id])
+		if far <= FOLLOWS_WITHIN and far < furthest[order.dish][1] - TIE and (best.is_empty() or far < best[2]):
+			best = [furthest[order.dish][0], id, far]
+	if best.is_empty():
+		_leaning.erase(name)
+		return
+	var leaning: Array = _leaning.get(name, [])
+	if leaning.is_empty() or leaning[0] != best[1]:
+		_leaning[name] = [best[1], _clock]
+		return
+	if _clock - leaning[1] < FOLLOW_AFTER:
+		return
+	_leaning.erase(name)
+	var from: int = _from.get(best[0], 0)
+	_set_by(best[0], "", 0)
+	_set_by(best[1], name, from)

@@ -272,6 +272,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	if out.has("hot"):
 		change["warm"] = state.people[name].get("warm", []) + [Hot.out_of_hotbox(out.hot, state.get("cook_clock", 0.0)).merged({"dish": dish})]
 	home.set_person(name, change)
+	home.service.took_plate(name, id, dish)
 	return ""
 
 

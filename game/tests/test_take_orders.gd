@@ -197,13 +197,16 @@ func test_switching_back_keeps_the_waiting_orders(t):
 	t.eq(land.state.builds[counter].ticket.has("order"), false, "the next customer is Take and serve")
 
 
-# Review focus 4. Task 5 adds a plate held for the order, and that it's saved as claimed.
+# Review focus 4, with a plate held for the order, saved as claimed.
 func test_orders_end_with_the_day_and_never_load(t):
 	cafe()
 	salads()
 	var one := ordered()
+	t.eq(hold(), "", "")
+	t.eq(order_of(one).by, SAM, "")
 	var save := land.saved()
 	t.ok(save.state.meal_orders.has(one.id), "saved as it is")
+	t.eq(save.state.meal_orders[one.id].by, SAM, "saved as claimed")
 	var loaded := Homestead.new(save.state.duplicate(true), save.today)
 	t.eq(loaded.state.meal_orders, {}, "the customers don't load, so nor do their orders")
 	land.end_day()

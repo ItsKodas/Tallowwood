@@ -89,3 +89,10 @@ func in_a_room_with_a_stump() -> int:
 	assert(not Roofs.building(land.state, Vector2i(23, 7)).is_empty(), "the queue's first spot is inside")
 	assert(Dishes.has_open_front(land.state, land.state.builds[counter]), "served through the window")
 	return stump
+
+
+# Ages back as a fresh land has them, as test_hotbox's _reset does.
+func _reset_ages() -> void:
+	Ages.today = 0
+	Ages.now = 0.0
+	Ages.cook_now = 0.0

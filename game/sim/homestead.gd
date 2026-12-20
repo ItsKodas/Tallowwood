@@ -754,6 +754,7 @@ func rename_person(from: String, to: String) -> void:
 	if not state.people.has(from) or state.people.has(to):
 		return
 	change({"do": "renamed", "from": from, "to": to})
+	service.rename(from, to)
 	for list in ["been_here", "has_paid"]:
 		if today.get(list) is Array:
 			today[list] = People.swapped(today[list], from, to)
@@ -803,6 +804,9 @@ func set_person(name: String, fields: Dictionary) -> void:
 		_put_back(name)
 		if not state.get("heading", {}).get(name, {}).is_empty():
 			change({"do": "heading", "name": name, "to": {}})
+	# A plate put down or gone cold, or nobody here to carry it, and the order it was for is free for someone else.
+	if service != null and ["plates", "warm", "here", "asleep", "out"].any(func(field): return fields.has(field)):
+		service.drop_claims(name)
 
 
 # What someone carries, from a working copy made by Carry.copy.
@@ -953,6 +957,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.put_plates(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"serve":
 			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bring":
+			return service.bring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"parking":
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":

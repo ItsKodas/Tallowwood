@@ -692,8 +692,8 @@ func _give_up(shopper: Dictionary, words: String) -> void:
 
 
 # Served, so off to eat it somewhere nice, or by the car. A goods buyer has paid for what they hold, and may sit a while.
-# Task 5: someone served where they wait for food has awaits, which must go first, or they walk off to another seat (and,
-# sitting there, never get up: the "sitting" branch waits while awaits).
+# Someone waiting for food is brought it where they wait instead (fed): with awaits still on, they'd walk off to another seat
+# from here and, sitting there, never get up (the "sitting" branch waits while awaits).
 func served(id: int) -> void:
 	for shopper in shoppers:
 		if shopper.id == id:
@@ -707,6 +707,26 @@ func served(id: int) -> void:
 			if not _find_any_seat(shopper):
 				_eat_by_car(shopper)
 			return
+
+
+# Their order's brought to where they wait, so they wait no longer, and eat it there: at a seat, sitting as long as eating
+# takes, then up and away as any eater; standing, where they stand.
+func fed(id: int) -> void:
+	var one := shopper(id)
+	if one.is_empty():
+		return
+	for field in ["awaits", "stand", "faces", "counter"]:
+		one.erase(field)
+	one.carries = one.get("ordered", "")
+	if not one.get("seat", {}).is_empty():
+		one.eats = true
+		# On the way still, they sit down to eat (_sit_down).
+		if one.doing == "sitting":
+			one.wait = _luck.randf_range(Dishes.EATS_FOR.x, Dishes.EATS_FOR.y)
+		return
+	one.way = []
+	one.doing = "eating"
+	one.wait = _luck.randf_range(Dishes.EATS_FOR.x, Dishes.EATS_FOR.y)
 
 
 # Their order's been taken at this till, so they go and wait for it: at a seat (_wait_somewhere), or standing near the
