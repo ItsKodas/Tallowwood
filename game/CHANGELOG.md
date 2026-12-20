@@ -6,7 +6,8 @@ version, and the title screen says which one you've got.
 ## Next version
 
 - Grow wheat from Dot's seed wheat, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
-  an hour. Take the bread out before it burns. Wheat, flour and bread go on shelves, in honesty boxes and in sandwiches.
+  an hour. Take it out within three hours or it burns. Wheat, flour and bread go on shelves, in honesty boxes and in
+  sandwiches, and drivers tip a dollar for bread baked here, or a sandwich made with it.
 
 ## 0.8.0 (21 December 2026)
 

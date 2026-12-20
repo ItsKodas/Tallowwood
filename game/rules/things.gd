@@ -158,7 +158,8 @@ const RECIPES := {
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
 	"flour": {"takes": {"wheat": 2}, "gives": 1, "seconds": 4.0, "at": "hand_mill"},
 	# A tray, for a game hour.
-	"loaves": {"takes": {"flour": 2}, "gives": 4, "seconds": 60.0, "at": "oven"},
+	# home: what's made is marked as made here (Ages.HOME), and drivers tip for it.
+	"loaves": {"takes": {"flour": 2}, "gives": 4, "seconds": 60.0, "at": "oven", "home": true},
 }
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
 const OFF_HAND := ["flashlight"]

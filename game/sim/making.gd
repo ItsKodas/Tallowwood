@@ -7,7 +7,8 @@ extends RefCounted
 # state.work is {who: {jobs: [{item, many, by}], ready: {item: many}, left}}. who is a person's name, for what they make by hand,
 # or a workbench's number. left is how many seconds the one being made now still takes. ready is what's made but has nowhere to go.
 # A hand mill or an oven is a workbench for its own recipes only (Things.made_at). An oven keeps what it's made in (keeps_in),
-# one tray at a time, and burns_in counts down the seconds until a tray left in burns. The night never burns one.
+# one tray at a time, and burns_in counts down the seconds until a tray left in burns, sent with the tray so every PC can show
+# it. The night bakes one tray, and its time starts at dawn. What a recipe marks home comes out marked as made here.
 
 const MOST_AT_ONCE := 1000
 # How many lots can be waiting, so neither is a place to hide goods.
@@ -19,8 +20,9 @@ const BENCH_PILES_UP := 40
 const BENCH_JOBS := 6
 const HAND_JOBS := 3
 const LOOKS_FOR_ROOM_EVERY := 0.5
-# A game hour, so whoever put the bread in has time to come back for it.
-const BURNS_AFTER := 60.0
+# Three game hours, so whoever put the bread in has time to come back for it, and a warning before it goes.
+const BURNS_AFTER := 180.0
+const SMELLS_DONE_BEFORE := 20.0
 
 const ENOUGH := "That's plenty to be going on with."
 const FULL_QUEUE := "The queue's full."
@@ -220,7 +222,11 @@ func collect(name: String, id: int) -> String:
 	if work.ready.is_empty():
 		return Homestead.GONE
 	var pockets := _pockets(name, id)
-	var over := pockets.give_what_fits(work.ready)
+	var likes := {}
+	for item in work.ready:
+		if Things.RECIPES.get(item, {}).get("home", false):
+			likes[item] = {Ages.HOME: true}
+	var over := pockets.give_what_fits(work.ready, false, likes)
 	if over == work.ready:
 		return _home().no_room()
 	work.ready = over
@@ -352,24 +358,24 @@ func step(seconds: float) -> void:
 			_finish(who, 1 + floori(-work.left / each))
 
 
-# The night's long enough for all of it. An oven bakes one tray and goes off, so it's kept warm till someone takes it out.
+# The night's long enough for all of it, but an oven bakes only one tray and the rest wait. Nothing steps between the night
+# and dawn, so a tray baked overnight starts its burn time at dawn.
 func finish_all() -> void:
 	for who in _home().state.work.keys():
+		var is_kept_in := keeps_in(_home().state, who)
 		while is_going(_home().state, who):
-			_finish(who, _home().state.work[who].jobs[0].many)
-		var work: Dictionary = _home().state.work.get(who, {})
-		if work.has("burns_in"):
-			work = work.duplicate(true)
-			work.erase("burns_in")
-			_put(who, work)
+			_finish(who, 1 if is_kept_in else _home().state.work[who].jobs[0].many)
 
 
 # A tray left in an oven: when its time's up, everything in there is burnt food.
 func _burn_down(who: Variant, seconds: float) -> void:
 	# Only the host counts it down, so it isn't sent each step.
 	var now: Dictionary = _home().state.work[who]
+	var was: float = now.burns_in
 	now.burns_in -= seconds
 	if now.burns_in > 0.0:
+		if was > SMELLS_DONE_BEFORE and now.burns_in <= SMELLS_DONE_BEFORE:
+			_home().change({"do": "smells_done", "id": who, "burns_in": now.burns_in, "at": Plot.middle_of(_home().state.builds[who])})
 		return
 	var work := _work(who)
 	work.erase("burns_in")

@@ -56,6 +56,9 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
+# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom.
+const WANTS_PANTRY := 0.33
+const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
 const PICKS_FROM := 26.0
@@ -1141,10 +1144,26 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
-	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE + Things.PANTRY]:
+	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 		for i in WANTS:
 			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var pantry := _pantry_want()
+	if pantry != "":
+		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
 	return wanted
+
+
+# Something from the pantry, about one time in three, or "".
+func _pantry_want() -> String:
+	if _luck.randf() >= WANTS_PANTRY:
+		return ""
+	var total: int = PANTRY_ODDS.values().reduce(func(sum, odds): return sum + odds, 0)
+	var roll := _luck.randi() % total
+	for item in PANTRY_ODDS:
+		roll -= PANTRY_ODDS[item]
+		if roll < 0:
+			return item
+	return ""
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -3221,8 +3240,11 @@ func _get_up(shopper: Dictionary) -> void:
 		_donate(seat.at)
 	if shopper.rests and _luck.randf() < SHOPS_AFTER:
 		var wanted := []
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE + Things.PANTRY]:
+		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 			wanted.append(goods.pick_random())
+		var pantry := _pantry_want()
+		if pantry != "":
+			wanted.append(pantry)
 		shopper.doing = "in"
 		_find_goods(shopper, wanted)
 		if shopper.doing == "in":

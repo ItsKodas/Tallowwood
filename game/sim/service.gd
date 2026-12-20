@@ -367,12 +367,14 @@ func bring(name: String, id: int) -> String:
 	var dish: String = order.dish
 	var is_staff: bool = state.get("staff", {}).has(name)
 	var change := {}
+	var is_home := false
 	if is_staff:
 		var walker := home.staff.walker_of(name)
 		if walker.is_empty() or walker.carries != dish:
 			return MealOrders.WRONG_DISH
 		if not Staff.is_servable(walker):
 			return Kitchen.COLD_PLATE
+		is_home = walker.get("is_home", false)
 		walker.carries = ""
 		walker.erase("warm")
 	else:
@@ -394,8 +396,11 @@ func bring(name: String, id: int) -> String:
 		# Yesterday's goes first.
 		var old: Array = person.get("old_plates", []).duplicate()
 		old.erase(dish)
-		change.merge({"plates": plates, "old_plates": old})
-	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0)
+		var home_made: Array = person.get("home_plates", []).duplicate()
+		is_home = home_made.has(dish)
+		home_made.erase(dish)
+		change.merge({"plates": plates, "old_plates": old, "home_plates": home_made})
+	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if is_home else 0)
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid

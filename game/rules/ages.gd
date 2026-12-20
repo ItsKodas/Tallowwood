@@ -20,6 +20,10 @@ const LIVES := {
 # Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
 const NIGHTS := ["cut_chips"]
 const ROTTEN := "rotten_food"
+# Food made here, from our own oven (and, later, our own pastry), carries HOME: true in its stamp, so it never stacks with
+# bought food and keeps the mark through every move. Drivers tip HOME_TIP for each one they buy, on top of its price.
+const HOME := "home"
+const HOME_TIP := 1
 const BURNT := "burnt_food"
 # Hours left at or under which food is to be used today, and on the turn.
 const TODAY_HOURS := 24.0
@@ -59,6 +63,16 @@ static func by_nights(item: String) -> bool:
 # Rotten or burnt: waste, thrown in a bin, never stocked, and never of any day.
 static func is_waste(item: String) -> bool:
 	return item == ROTTEN or item == BURNT
+
+
+# A slot or a Bag.take record of food made here.
+static func is_home(slot: Dictionary) -> bool:
+	return slot.get(HOME, false) == true
+
+
+# How many of Bag.take's records' goods were made here.
+static func home_count(took: Array) -> int:
+	return took.reduce(func(sum, record): return sum + (int(record.get("count", 0)) if is_home(record) else 0), 0)
 
 
 static func is_food(item: String) -> bool:
@@ -119,6 +133,9 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 		got["at"] = b.at
 	if a.has("hot") or b.has("hot"):
 		got["hot"] = minf(a.get("hot", 0.0), b.get("hot", 0.0))
+	# Made here only if both were.
+	if is_home(a) and is_home(b):
+		got[HOME] = true
 	return got
 
 

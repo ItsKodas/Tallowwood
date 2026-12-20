@@ -156,7 +156,15 @@ func test_bread_left_in_burns(t):
 	var oven := station("oven", OVEN_AT)
 	give(SAM, {"flour": 2})
 	make(oven, "loaves")
-	wait(Things.RECIPES.loaves.seconds + Making.BURNS_AFTER - 1.0)
+	t.near(Making.BURNS_AFTER, 3.0 * Day.SECONDS_AN_HOUR, "three game hours")
+	wait(Things.RECIPES.loaves.seconds + 0.5)
+	t.ok(land.state.work[oven].burns_in > Making.BURNS_AFTER - 1.0, "the tray carries its burn time, so every PC has it")
+	land.take_changes()
+	wait(Making.BURNS_AFTER - Making.SMELLS_DONE_BEFORE)
+	var smells := land.take_changes().filter(func(one): return one.do == "smells_done")
+	t.eq(smells.size(), 1, "a warning first, once")
+	t.ok(smells.size() == 1 and smells[0].id == oven and smells[0].at is Vector2, "from the oven")
+	wait(Making.SMELLS_DONE_BEFORE - 1.5)
 	t.eq(ready_in(oven), {"loaves": 4}, "nearly")
 	land.take_changes()
 	wait(2.0)
@@ -166,15 +174,19 @@ func test_bread_left_in_burns(t):
 	t.eq(bar_count(SAM, Ages.BURNT), 4, "for the bin")
 
 
-func test_the_night_doesnt_burn_bread(t):
+func test_the_night_bakes_one_tray_and_it_burns_from_dawn(t):
 	begin()
 	var oven := station("oven", OVEN_AT)
-	give(SAM, {"flour": 2})
-	make(oven, "loaves")
+	give(SAM, {"flour": 6})
+	make(oven, "loaves", 3)
 	land.making.finish_all()
-	t.eq(ready_in(oven), {"loaves": 4}, "baked overnight")
-	wait(Making.BURNS_AFTER + 5.0)
-	t.eq(ready_in(oven), {"loaves": 4}, "and kept warm, not burnt, in the morning")
+	t.eq(ready_in(oven), {"loaves": 4}, "one tray baked overnight")
+	t.eq(land.state.work[oven].jobs[0].many, 2, "the other two wait")
+	t.near(land.state.work[oven].burns_in, Making.BURNS_AFTER, "its time starts at dawn")
+	wait(Making.BURNS_AFTER - 5.0)
+	t.eq(ready_in(oven), {"loaves": 4}, "fine through the morning")
+	wait(10.0)
+	t.eq(ready_in(oven), {Ages.BURNT: 4}, "but not safe forever")
 
 
 func test_an_old_save_with_bad_oven_work_still_opens(t):
@@ -212,3 +224,91 @@ func test_builds_are_in_the_menu(t):
 		t.ok(IconPictures.PICTURES.has(item), "%s has an icon" % item)
 	for stage in Garden.STAGES:
 		t.ok(Fields.mesh("wheat", stage) != null, "wheat at stage %d" % stage)
+
+
+func home_loaves(many: int) -> Dictionary:
+	return {"item": "loaves", "count": many, Ages.HOME: true}
+
+
+func test_home_baked_loaves_are_marked_and_keep_it(t):
+	begin()
+	var oven := station("oven", OVEN_AT)
+	give(SAM, {"flour": 2})
+	make(oven, "loaves")
+	wait(Things.RECIPES.loaves.seconds + 1.0)
+	land.request(SAM, "collect", {"id": oven})
+	var slot := slot_of("loaves")
+	t.ok(Ages.is_home(land.state.people[SAM].bar[slot]), "out of our oven, marked")
+	give(SAM, {"loaves": 2})
+	t.eq(land.state.people[SAM].bar.filter(func(one): return one != null and one.item == "loaves").size(), 2, "town loaves stack apart")
+	var crate := put("crate", OVEN_AT + Vector2i(1, 0))
+	t.eq(land.request(SAM, "store", {"id": crate, "slot": slot, "many": 4}), "", "")
+	var kept: Array = land.state.builds[crate].slots.filter(func(one): return one != null)
+	t.eq(kept.size(), 1, "")
+	t.ok(Ages.is_home(kept[0]) and kept[0].count == 4, "still marked in storage")
+	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	land = Homestead.new(save.state, save.today)
+	t.ok(Ages.is_home(land.state.builds[crate].slots.filter(func(one): return one != null)[0]), "and after a save")
+	t.ok(not Ages.is_home(Ages.older({"day": 1, Ages.HOME: true}, {"day": 1})), "mixed with bought, it isn't")
+
+
+func test_drivers_tip_for_home_baked_loaves(t):
+	shop()
+	var box := till_selling(["loaves"], Vector2i(24, 4))
+	land.set_build(crate_in, {"slots": [home_loaves(4), null, null, null]})
+	var before: int = land.state.money
+	t.eq(land.sell("loaves", 2, crate_in, Vector2.ZERO), 2, "")
+	t.eq(land.state.money - before, 2 * (Things.ITEMS.loaves.price + Ages.HOME_TIP), "a dollar a loaf on top")
+	t.eq(land.box_sale("loaves", 1, box, 1.0), 1, "")
+	t.eq(land.state.builds[box].coins, Things.ITEMS.loaves.price + Ages.HOME_TIP, "and in the honesty box")
+	fill(crate_in, {"loaves": 4})
+	before = land.state.money
+	t.eq(land.sell("loaves", 2, crate_in, Vector2.ZERO), 2, "")
+	t.eq(land.state.money - before, 2 * Things.ITEMS.loaves.price, "town bread, no tip")
+
+
+func test_a_sandwich_with_home_bread_gets_a_tip(t):
+	kitchen()
+	sell(counter, ["salad_sandwich"])
+	land.set_build(board, {"menu": ["salad_sandwich"]})
+	land.set_person(SAM, {"bar": Bag.empty(Things.BAR), "pack": []})
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	bar[0] = home_loaves(1)
+	bar[1] = {"item": "lettuces", "count": 1}
+	bar[2] = {"item": "tomatoes", "count": 2}
+	land.set_person(SAM, {"bar": bar})
+	t.eq(land.request(SAM, "prep", {"id": table, "dish": "salad_sandwich"}), "", "")
+	drive(Dishes.HAND_SECONDS + 0.5)
+	t.eq(land.request(SAM, "prep_done", {"id": table, "dish": "salad_sandwich", "again": false}), "", "")
+	var made: Array = land.state.builds[fridge].slots.filter(func(one): return one != null and one.item == "salad_sandwich")
+	t.ok(made.size() == 1 and Ages.is_home(made[0]), "made here")
+	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "salad_sandwich"}), "", "")
+	t.eq(land.state.people[SAM].get("home_plates", []), ["salad_sandwich"], "the plate keeps it")
+	land.traffic.add_hungry(["salad_sandwich"])
+	drive(60.0)
+	var ticket: Variant = land.state.builds[counter].get("ticket")
+	t.ok(ticket != null and ticket.get("dish", "") == "salad_sandwich", "a ticket: %s" % [ticket])
+	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
+	var money: int = land.state.money
+	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
+	t.eq(land.state.money, money + Dishes.price("salad_sandwich") + Ages.HOME_TIP, "paid, and a dollar on top")
+	t.eq(land.state.people[SAM].get("home_plates", []), [], "")
+
+
+func test_about_one_driver_in_three_wants_something_from_the_pantry(t):
+	start([SAM])
+	land.traffic._luck.seed = 7
+	var runs := 3000
+	var any := 0
+	var counts := {"loaves": 0, "flour": 0, "wheat": 0}
+	for i in runs:
+		var wants: Array = land.traffic._pick_wants()
+		t.eq(wants.filter(func(one): return one in Things.PRODUCE).size(), Traffic.WANTS, "") if i < 3 else null
+		var from_pantry: Array = wants.filter(func(one): return one in Things.PANTRY)
+		if not from_pantry.is_empty():
+			any += 1
+			counts[from_pantry[0]] += 1
+	var share := float(any) / runs
+	t.ok(share > 0.28 and share < 0.38, "%.2f of drivers" % share)
+	t.ok(counts.loaves > counts.flour and counts.flour > counts.wheat, str(counts))
+	t.ok(float(counts.wheat) / any < 0.2, "wheat sheaves are rare: %s" % [counts])
