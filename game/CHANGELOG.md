@@ -15,6 +15,8 @@ version, and the title screen says which one you've got.
 - In Build, when what a job needs is in storage too far from it, your character walks over and takes as much as your
   jobs want, then gets on with them.
 - Today's profit or loss shows beside your money: what's come in since dawn, less what today's staff are owed so far.
+- New staff job, Farmhand: they water the dry crops in the gardens where they work, filling up at a tank or pond, and pick
+  what's ripe, then carry it to storage, set up for it first. With nowhere to put it, they hang on to it and try again.
 
 ## 0.7.0 (20 December 2026)
 

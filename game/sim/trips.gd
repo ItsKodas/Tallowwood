@@ -724,6 +724,15 @@ func _room(state: Dictionary, id: int, item: String, like: Dictionary) -> int:
 	return Bag.room_for(slots, item, like)
 
 
+# For a Farmhand carrying the harvest: _room, and _like_of.
+func room(state: Dictionary, id: int, item: String, like: Dictionary) -> int:
+	return _room(state, id, item, like)
+
+
+static func like_of(loads: Array, item: String) -> Dictionary:
+	return _like_of(loads, item)
+
+
 # How old goods of the item in these loads go anywhere: the oldest of them, or {} for fresh today.
 static func _like_of(loads: Array, item: String) -> Dictionary:
 	if not Ages.is_food(item):
