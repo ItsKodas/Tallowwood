@@ -323,6 +323,42 @@ oooYoooYooY
 ..yYyYyYy..
 ...yYyYy...
 ....YYY....""",
+	"wheat": """
+.y..Y..y...
+.YyYyYyYy..
+..yYyYyYy..
+...yYyYy...
+....YyY....
+....BBB....
+....YyY....
+...Y.Y.Y...
+..Y..Y..Y..
+.Y...Y...Y.
+...........""",
+	"wheat_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwyYywwc.
+.cwwYyYwwc.
+.cwwyYywwc.
+.cwwwYwwwc.
+.cwwYwYwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"flour": """
+...........
+....kkk....
+...cwkwc...
+..cwwwwwc..
+.cwwwwwwwc.
+.cwwYYYwwc.
+.cwwYyYwwc.
+.cwwYYYwwc.
+.cwwwwwwwc.
+..ccccccc..
+...........""",
 	"radish_seeds": """
 .ccccccccc.
 .cwwwwwwwc.

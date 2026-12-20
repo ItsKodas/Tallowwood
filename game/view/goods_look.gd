@@ -5,7 +5,7 @@ extends RefCounted
 
 const FULL := Things.STACK
 # What's grown.
-const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a")}
+const COLORS := {"radishes": Color("cf3a5a"), "lettuces": Color("7fae48"), "tomatoes": Color("d8402f"), "strawberries": Color("d9324a"), "pumpkins": Color("e58a2e"), "pineapples": Color("d9a637"), "potatoes": Color("b8925a"), "wheat": Color("d9b45a")}
 # These are sold as little plants.
 const ROOTED := ["strawberry_runners", "pineapple_tops"]
 const DISH_COLORS := {"garden_salad": [Color("7fae48"), Color("8fc058")], "salad_sandwich": [Color("e3b878"), Color("d9a868")],
@@ -275,6 +275,11 @@ static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, num
 			# Dirty brown tubers with no stalk, a little knobbly.
 			blocks.lump(at, size * Vector3(1.0, 0.8, 0.85), color.darkened(0.08 * (number % 3)), 6)
 			blocks.lump(at + Vector3(size.x * 0.18, size.y * 0.12, 0.0), size * Vector3(0.45, 0.4, 0.4), color.lightened(0.1), 5)
+		"wheat":
+			# A sheaf, tied in the middle, with the ears up top.
+			blocks.box(at, size * Vector3(0.5, 0.95, 0.5), color.darkened(0.12))
+			blocks.lump(top, size * Vector3(0.7, 0.3, 0.7), color.lightened(0.1), 6)
+			blocks.box(at, size * Vector3(0.56, 0.12, 0.56), Paint.STALK)
 		"radishes":
 			blocks.lump(at, size * Vector3(0.75, 0.75, 0.75), color, 6)
 			blocks.box(top, size * Vector3(0.3, 0.3, 0.15), Paint.STALK)
@@ -357,6 +362,11 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		"loaves":
 			blocks.lump(at, size * Vector3(0.9, 0.6, 0.6), Color("c98a4a"), 6)
 			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.6, 0.12, 0.4), Color("e0b070"))
+			return
+		"flour":
+			# A paper sack, folded over at the top.
+			blocks.box(at + Vector3.DOWN * size.y * 0.05, size * Vector3(0.7, 0.85, 0.5), Paint.CHINA.darkened(0.04 * (number % 2)))
+			blocks.box(at + Vector3.UP * size.y * 0.4, size * Vector3(0.72, 0.08, 0.3), Paint.CUT_WOOD)
 			return
 		"wraps":
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)

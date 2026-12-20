@@ -33,10 +33,10 @@ static func is_empty(slots: Array) -> bool:
 	return slots.all(func(slot): return slot == null)
 
 
-# The slot's day, off, at and hot, and nothing else.
+# The slot's day, off, at, hot and home, and nothing else.
 static func stamp_of(slot: Dictionary) -> Dictionary:
 	var out := {}
-	for key in ["day", "off", "at", "hot"]:
+	for key in ["day", "off", "at", "hot", Ages.HOME]:
 		if slot.has(key):
 			out[key] = slot[key]
 	return out
@@ -49,7 +49,7 @@ static func same_stack(slot: Variant, item: String, like: Dictionary) -> bool:
 		return false
 	if not Ages.is_food(item):
 		return true
-	if Ages.day_of(slot) != Ages.day_of(like):
+	if Ages.day_of(slot) != Ages.day_of(like) or Ages.is_home(slot) != Ages.is_home(like):
 		return false
 	if not Dishes.is_hot(item):
 		return true

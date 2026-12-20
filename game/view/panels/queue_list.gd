@@ -9,6 +9,8 @@ const WIDTH := 236.0
 const BUTTON := 12.0
 const PICTURE := 13.0
 const MOST_DIGITS := "300"
+const NO_ROOM := "Made, but there's no room in the storage it uses"
+const OUT_OF_OVEN := "Take it out before it burns"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
@@ -29,9 +31,17 @@ var _ready_row: Control
 var _room: VBoxContainer
 var _shown := []
 var _bar: WorkBar = null
+var _title: PixelLabel
+var _take: ChunkyButton
+# What it's headed. A bench's changes with the bench beside.
+var title := "":
+	set(value):
+		title = value
+		if _title != null and _title.text != value:
+			_title.text = value
 
 
-func _init(title: String) -> void:
+func _init(heading: String) -> void:
 	add_theme_constant_override("separation", 4)
 	_rows.columns = across
 	_rows.add_theme_constant_override("h_separation", 4)
@@ -39,11 +49,13 @@ func _init(title: String) -> void:
 	custom_minimum_size.x = WIDTH
 	_ready_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ready_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var take := ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
-	take.tooltip_text = "Made, but there's no room in the storage it uses"
-	_ready_row = Chunky.row([_ready_words, take], 8)
+	_take = ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
+	_take.tooltip_text = NO_ROOM
+	_ready_row = Chunky.row([_ready_words, _take], 8)
 	_room = Chunky.stack([_none, _first, _rows], 4)
-	for part in [Chunky.label(title), _room, _ready_row]:
+	_title = Chunky.label(heading)
+	title = heading
+	for part in [_title, _room, _ready_row]:
 		add_child(part)
 
 
@@ -75,6 +87,7 @@ func refresh() -> void:
 	var work := _work()
 	var ready: Dictionary = work.get("ready", {})
 	_ready_row.visible = not ready.is_empty() and bench != 0
+	_take.tooltip_text = OUT_OF_OVEN if Making.keeps_in(Session.state, bench) else NO_ROOM
 	_ready_words.text = "\n".join(ready.keys().map(func(item): return Things.some(item, ready[item])))
 	var jobs: Array = work.get("jobs", [])
 	var now := jobs.map(func(job): return [job.item, job.many, job.by])

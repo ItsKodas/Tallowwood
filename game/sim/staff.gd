@@ -668,7 +668,7 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	if walker.carries != "":
 		# An order ticket is only taken, never handed a plate.
 		if ticket != null and not ticket.get("order", false) and ticket.get("dish", "") == walker.carries and is_servable(walker):
-			home.kitchen.hand_over(walker.name, id, walker.carries)
+			home.kitchen.hand_over(walker.name, id, walker.carries, walker.get("is_home", false))
 			walker.carries = ""
 			walker.erase("warm")
 		else:
@@ -755,6 +755,7 @@ func _take_plate(walker: Dictionary) -> void:
 		walker.carries = walker.dish
 		walker.from = walker.fridge
 		walker.is_old = out.is_old
+		walker.is_home = out.is_home
 		if out.has("hot"):
 			walker.warm = Hot.out_of_hotbox(out.hot, home.state.get("cook_clock", 0.0))
 		# For a waiting customer: the plate in hand claims their order, or else the oldest other of the dish they could
@@ -781,12 +782,13 @@ func _put_back(walker: Dictionary) -> bool:
 	var state := _home().state
 	var dish: String = walker.carries
 	var is_old: bool = walker.get("is_old", false)
+	var is_home: bool = walker.get("is_home", false)
 	var warm: Dictionary = walker.get("warm", {})
 	var order := plate_order(state, walker)
 	walker.carries = ""
 	walker.erase("warm")
 	for id: int in order:
-		if _plate_into(id, dish, is_old, warm):
+		if _plate_into(id, dish, is_old, warm, is_home):
 			return true
 	return false
 
@@ -819,14 +821,14 @@ static func plate_order(state: Dictionary, walker: Dictionary) -> Array:
 # What a plate into this fridge of the state's makes of its slots ({slots, ...} as Kitchen.plate_in), or {} when it won't go: it's
 # not a finished fridge, isn't set for the dish, someone's carrying it, or it's full. A hot plate, with its warm, goes only in a
 # hotbox, drying when it would have (Kitchen.hot_in), and only while Hot.can_go_back.
-static func plate_in(state: Dictionary, id: int, dish: String, is_old: bool, warm := {}) -> Dictionary:
+static func plate_in(state: Dictionary, id: int, dish: String, is_old: bool, warm := {}, is_home := false) -> Dictionary:
 	var fridge: Dictionary = state.builds.get(id, {})
 	if not fridge.get("what", "") in Dishes.plates_in(dish) or fridge.get("left", 0) > 0 or not fridge.has("slots") or not Storing.wants(fridge, dish) \
 			or Homestead.carried_by(state, id) != "":
 		return {}
 	if Dishes.is_hot(dish):
-		return Kitchen.hot_in(fridge, dish, warm) if Hot.can_go_back(warm) else {}
-	return Kitchen.plate_in(fridge, dish, is_old)
+		return Kitchen.hot_in(fridge, dish, warm, is_home) if Hot.can_go_back(warm) else {}
+	return Kitchen.plate_in(fridge, dish, is_old, is_home)
 
 
 # The counter the plate in their hands was fetched for: the one they set off from, or else the one they work at. 0 for none.
@@ -839,8 +841,8 @@ static func counter_of(state: Dictionary, walker: Dictionary) -> int:
 
 # A plate into this fridge, or a hot one into this hotbox, if it's a finished one on the land, set for the dish, with room.
 # Gives whether it went in.
-func _plate_into(id: int, dish: String, is_old: bool, warm := {}) -> bool:
-	var into := plate_in(_home().state, id, dish, is_old, warm)
+func _plate_into(id: int, dish: String, is_old: bool, warm := {}, is_home := false) -> bool:
+	var into := plate_in(_home().state, id, dish, is_old, warm, is_home)
 	if into.is_empty():
 		return false
 	_home().set_build(id, into)
@@ -882,7 +884,7 @@ func put_plates_in(copy: Dictionary) -> Array:
 		var at: Vector2 = walker.at
 		var went := false
 		for id: int in plate_order(copy, walker):
-			var into := plate_in(copy, id, dish, is_old, warm)
+			var into := plate_in(copy, id, dish, is_old, warm, walker.get("is_home", false))
 			if not into.is_empty():
 				copy.builds[id].slots = into.slots
 				went = true

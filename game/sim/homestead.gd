@@ -2463,6 +2463,7 @@ static func _cold_plates_gone(person: Dictionary) -> Dictionary:
 	var kept := []
 	var warm := []
 	var old: Array = person.get("old_plates", []).duplicate()
+	var home_made: Array = person.get("home_plates", []).duplicate()
 	for dish in plates:
 		if not Dishes.is_hot(dish):
 			kept.append(dish)
@@ -2473,9 +2474,10 @@ static func _cold_plates_gone(person: Dictionary) -> Dictionary:
 			warm.append(hot.pop_at(which))
 		else:
 			old.erase(dish)
+			home_made.erase(dish)
 	if kept.size() == plates.size():
 		return {}
-	return {"plates": kept, "old_plates": old, "warm": warm}
+	return {"plates": kept, "old_plates": old, "home_plates": home_made, "warm": warm}
 
 
 # Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks
@@ -2689,10 +2691,11 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 	if not state.builds.has(id) or not Tills.is_shop_storage(state.builds[id]) or not Zones.sells(state, Zones.zone_of(state, id), item):
 		return 0
 	var slots: Array = state.builds[id].slots.duplicate(true)
-	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)))
+	var took := []
+	var got := Bag.take(slots, item, mini(many, can_spare(state, item, id)), took)
 	if got == 0:
 		return 0
-	var paid: int = got * Things.ITEMS[item].price
+	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
 	set_build(id, {"slots": slots})
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at})
@@ -2706,10 +2709,11 @@ func sell_goods(item: String, many: int, till: int, by: String) -> int:
 	if not state.builds.has(till):
 		return 0
 	var at := Plot.middle_of(state.builds[till])
-	var got := _take_goods(item, many, Zones.zone_of(state, till), at)
+	var took := []
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took)
 	if got == 0:
 		return 0
-	var paid: int = got * Things.ITEMS[item].price
+	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by})
 	_count_sale(item, got, paid)
@@ -2723,10 +2727,12 @@ func box_sale(item: String, many: int, box: int, share: float) -> int:
 	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
 		return 0
 	var at := Plot.middle_of(state.builds[box])
-	var got := _take_goods(item, many, Zones.zone_of(state, box), at)
+	var took := []
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took)
 	if got == 0:
 		return 0
-	var paid := floori(got * Things.ITEMS[item].price * share)
+	# A tip for what's made here goes in the box too, as honestly as the rest.
+	var paid := floori((got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP) * share)
 	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true})
 	_count_sale(item, got, paid)
@@ -2734,13 +2740,14 @@ func box_sale(item: String, many: int, box: int, share: float) -> int:
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-func _take_goods(item: String, many: int, zone: int, near: Vector2) -> int:
+# records gets a Bag.take record for each stack taken from.
+func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)))
+		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)), records)
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took
