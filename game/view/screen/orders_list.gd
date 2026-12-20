@@ -12,6 +12,9 @@ const BETWEEN := 12.0
 const WHERE_INK := PlainLook.FAINT
 # A bringer's name is never cut shorter than this many letters.
 const NAME_LEAST := 4
+# Where is never cut narrower than this (only measured, never drawn), so it still says where: rather than cut it shorter
+# beside the hotbar, the list goes over it.
+const WHERE_LEAST := "Table by the…"
 
 # For tests: how many times it's been drawn.
 var draws := 0
@@ -74,8 +77,9 @@ func shown() -> Array:
 
 
 # Bottom left, beside the hotbar: bar is it and the room over it (Hud.bar_room). Names, then where, are cut short to fit
-# beside it. If it still won't (a small window, where the letters can't get smaller), it goes just above it, cut short to
-# stay left of the middle, where I am, with two gaps' room for me (one brushed my shoulder in the smallest window).
+# beside it, where no narrower than WHERE_LEAST. If it still won't (a small window, where the letters can't get smaller, or
+# long lines), it goes just above it, cut short to stay left of the middle, where I am, with two gaps' room for me (one
+# brushed my shoulder in the smallest window).
 func keep_clear_of(bar: Rect2) -> void:
 	if not visible:
 		return
@@ -106,17 +110,21 @@ static func _wide(text: String) -> float:
 	return Brush.words_size(text, -1.0, WORDS).x
 
 
-# Beside the hotbar if it fits there, or else as wide as half the screen allows.
+# Beside the hotbar if it fits there with where no narrower than WHERE_LEAST, or else as wide as half the screen allows:
+# where kept to WHERE_LEAST if it can be, else as narrow as Inside.
 func _fit() -> void:
 	_scale = Brush.screen_scale()
-	if _beside <= 0.0 or not _fit_in(_beside):
-		_fit_in(_half if _half > 0.0 else INF)
+	var least := _wide(WHERE_LEAST)
+	if _beside <= 0.0 or not _fit_in(_beside, least):
+		var half := _half if _half > 0.0 else INF
+		if not _fit_in(half, least):
+			_fit_in(half, _wide(MealOrders.INSIDE))
 	queue_redraw()
 
 
 # Cuts the lines short to fit in this width: the bringers' names first, down to NAME_LEAST letters, then where, down to
-# as wide as Inside. Gives whether they fit.
-func _fit_in(most: float) -> bool:
+# where_least wide. Gives whether they fit.
+func _fit_in(most: float, where_least: float) -> bool:
 	_drawn = _lines.duplicate(true)
 	var widths := _widths_of(_drawn)
 	var over := _across(widths) + PAD.x * 2.0 - most
@@ -131,7 +139,7 @@ func _fit_in(most: float) -> bool:
 		widths = _widths_of(_drawn)
 		over = _across(widths) + PAD.x * 2.0 - most
 	if over > 0.0:
-		var to := maxf(widths[1] - over, _wide(MealOrders.INSIDE))
+		var to := maxf(widths[1] - over, where_least)
 		for line: Array in _drawn:
 			if line.size() == 3 and _wide(line[1]) > to:
 				line[1] = Brush.trimmed(line[1], to, WORDS)

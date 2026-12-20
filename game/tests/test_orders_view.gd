@@ -150,8 +150,9 @@ func test_the_list_fits_beside_the_hotbar(t):
 	var window := main.get_window()
 	var was := window.size
 	t.ok(main.orders_list.get_index() < main.hud.get_index(), "drawn under the hint line, which can be wider than the hotbar")
+	# The longest lines there are: the longest dish, a long name and the longest where (final review M4).
 	for n in 7:
-		land.change({"do": "meal_order", "id": 100 + n, "order": order("hot_chips", n + 1, MealOrders.READY, "Standing by the counter", "Christopher")})
+		land.change({"do": "meal_order", "id": 100 + n, "order": order("pumpkin_wrap", n + 1, MealOrders.READY, "Standing by the counter", "Christopher")})
 	for change in land.take_changes():
 		Session.changed.emit(change)
 	for size in [Vector2i(UiSize.LEAST_ROOM), Vector2i(1600, 900)]:
@@ -160,14 +161,27 @@ func test_the_list_fits_beside_the_hotbar(t):
 		var rect: Rect2 = main.orders_list.get_global_rect()
 		var bar: Rect2 = main.hud.bar_room()
 		var at := "%dx%d: %s, %s" % [size.x, size.y, rect, bar]
+		var lines: Array = main.orders_list.drawn_lines()
+		print("%dx%d: list %s, bar room %s, middle less two gaps %.0f, lines %s" % [size.x, size.y, rect, bar,
+			bar.get_center().x - Hud.GAP * 2.0, lines[0]])
 		t.ok(main.orders_list.visible, at)
 		t.ok(not rect.intersects(bar), "clear of the hotbar and the lines over it: " + at)
 		t.ok(rect.end.x <= bar.get_center().x - Hud.GAP * 2.0, "left of the middle, clear of me there: " + at)
 		t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "on the screen: " + at)
 		t.eq(rect.position.x, Hud.MARGIN, "at the left: " + at)
-		t.eq(main.orders_list.drawn_lines().size(), 7, "six lines and more: " + at)
-		t.ok(main.orders_list.drawn_lines()[0][2].ends_with("'s bringing it"), "the name's cut, not the words: " + at)
-		t.ok(main.orders_list.drawn_lines()[0][2].begins_with("Chri"), "at least four letters of it: " + at)
+		t.eq(lines.size(), 7, "six lines and more: " + at)
+		t.ok(lines[0][2].ends_with("'s bringing it"), "the name's cut, not the words: " + at)
+		t.ok(lines[0][2].begins_with("Chri"), "at least four letters of it: " + at)
+		t.ok(OrdersList._wide(lines[0][1]) >= OrdersList._wide(OrdersList.WHERE_LEAST) - 0.5, "where still says where: " + at)
+		t.eq(lines[0][0], "Pumpkin and tomato wrap", "the dish whole: " + at)
+	# Shorter lines sit beside the hotbar at 1600x900, not lifted.
+	for n in 7:
+		land.change({"do": "meal_order", "id": 100 + n, "order": order("hot_chips", n + 1, MealOrders.READY, "Table by the fire", "Jo")})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames(3)
+	print("1600x900, shorter lines: list %s, bar room %s, lines %s" % [main.orders_list.get_global_rect(), main.hud.bar_room(),
+		main.orders_list.drawn_lines()[0]])
 	t.ok(main.orders_list.get_global_rect().end.x <= main.hud.bar_room().position.x, "beside the hotbar at the usual size")
 	t.ok(main.orders_list.get_global_rect().end.y > main.hud.bar_room().position.y, "down beside it, not lifted")
 	main.build_mode.open()
