@@ -44,6 +44,8 @@ const NEAR_WORDS := {"campfire": "fire", "lantern": "lantern", "string_lights": 
 
 # The grid is of squares this many tiles across.
 const SQUARE := 16
+# Not in a building.
+const NOWHERE := Vector2i(-1, -1)
 
 # The Zones index all of this was worked out from, and {zone: whether it serves} for it.
 static var _index_of: Variant = null
@@ -62,11 +64,19 @@ static var _plate_stores := []
 # {[till, zone, at]: [ids]} for stores_of, and {[till, zone, at, made_at]: [ids]} for makers_for.
 static var _stores := {}
 static var _makers := {}
-# {station: {near, watch: storage round it with no slots yet, build, kitchen: its kitchen zone, inside: the building it's
-# in or -1, around: the storage within its reach, its builds, zone_storage: its kitchen zone's, its builds, grid: _grid_made
-# then, buildings: Homestead._buildings_in then, index: the Zones index it was last checked against}}: see _station.
+# {station: {near, watch: storage round it with no slots yet, build, middle, kitchen: its kitchen zone, inside: the top left
+# tile of the building it's in or (-1, -1), around: the storage within its reach, its builds, zone_storage: its kitchen
+# zone's, its builds, grid: _grid_made then, buildings: _buildings_made then, index: the Zones index it was last checked
+# against}}: see _station.
 static var _stations := {}
+# Homestead._buildings_in as last seen, and how many times it's changed. _built is [which change, the tiles round a building
+# made or broken then] for each change after the _built_from'th: see _is_built_near.
 static var _buildings_of: Variant = null
+static var _buildings_made := 0
+static var _built := []
+static var _built_from := 0
+# {zone: Zones.index's storage in it}, to find storage that's changed zone.
+static var _zone_storage := {}
 # {station: the station whose reach it shares}.
 static var _shares := {}
 # {station: {near: its list then, builds: the builds on it then, serving: _serving then, counts: {item: how many}}}.
@@ -107,10 +117,76 @@ static func _fresh(state: Dictionary) -> void:
 		ids.append_array(index.get(0, {}).get("loose", []))
 		if not _is_grid_same(state, ids):
 			_grid_from(state, ids)
+		_drop_rezoned(index)
 	var buildings := Homestead._buildings_in(state)
 	if not is_same(_buildings_of, buildings):
-		_buildings_of = buildings
+		_note_built(buildings)
 		_shares = {}
+
+
+# Storage painted into a zone or rubbed out of one is counted differently by Kitchen.cooks_from (back store or not), with
+# no build changed: the counts of every reach holding any are dropped.
+static func _drop_rezoned(index: Dictionary) -> void:
+	var moved := {}
+	var zones := {}
+	for zone: int in index:
+		zones[zone] = index[zone].storage
+	for zone: int in zones.keys() + _zone_storage.keys():
+		var now: Array = zones.get(zone, [])
+		var was: Array = _zone_storage.get(zone, [])
+		if now == was:
+			continue
+		# In the zone now and not then, or then and not now.
+		var then := {}
+		for id in was:
+			then[id] = true
+		for id in now:
+			if not then.erase(id):
+				moved[id] = true
+		moved.merge(then)
+	_zone_storage = zones
+	if moved.is_empty():
+		return
+	for station in _reaches.keys():
+		if _reaches[station].near.any(func(id): return moved.has(id)):
+			_reaches.erase(station)
+
+
+# The buildings have changed: notes the tiles round each building made or broken, as {which change, Rect2i}.
+static func _note_built(buildings: Array) -> void:
+	var was: Array = _buildings_of if _buildings_of is Array else []
+	_buildings_of = buildings
+	_buildings_made += 1
+	for building in buildings:
+		if not was.has(building):
+			_built.append([_buildings_made, _bounds(building)])
+	for building in was:
+		if not buildings.has(building):
+			_built.append([_buildings_made, _bounds(building)])
+	# Kept short: a station last checked before what's noted works its list out again.
+	while _built.size() > 64:
+		_built_from = _built.pop_front()[0]
+
+
+static func _bounds(building: Dictionary) -> Rect2i:
+	var cells := building.keys()
+	var out := Rect2i(cells[0], Vector2i.ONE)
+	for cell in cells:
+		out = out.expand(cell).expand(cell + Vector2i.ONE)
+	return out
+
+
+# Whether a building made or broken since the since'th change could change what Homestead.storage_for gives from this
+# spot: one round the spot, round storage within its reach (out in the open, whether that's shut in), or for a spot inside,
+# round storage within 30 and the stockpiles a building beside them goes with.
+static func _is_built_near(spot: Vector2, is_inside: bool, since: int) -> bool:
+	if since < _built_from:
+		return true
+	var within := (Homestead.USES_INDOORS_WITHIN + Homestead.BESIDE if is_inside else Homestead.USES_STORAGE_WITHIN) + _widest
+	for one in _built:
+		if one[0] > since and Plot.far_from(spot, one[1]) <= within:
+			return true
+	return false
 
 
 # Whether the land's storage is what the grid was built from, each in the same place, the same thing and as finished.
@@ -198,14 +274,19 @@ static func near_station(state: Dictionary, station: int) -> Array:
 
 
 # A station's list is kept while it's in the same place, works for the same zone, the storage in its reach and its zone's
-# is the same in the same places, no building's been made or broken, and none of that storage with no slots yet has been
-# given them. A list worked out again that comes out the same is kept as it was, and so are its counts.
+# is the same in the same places, no building's been made or broken near enough to change it (_is_built_near), and none
+# of that storage with no slots yet has been given them. A list worked out again that comes out the same is kept as it was, and so are its counts.
 static func _station(state: Dictionary, station: int) -> Dictionary:
 	_fresh(state)
 	var builds: Dictionary = state.builds
 	var was: Dictionary = _stations.get(station, {})
 	var kept := was
-	if not kept.is_empty() and (not is_same(kept.buildings, _buildings_of) or not _are_same(state, kept.watch, kept.watch_builds)):
+	if not kept.is_empty() and kept.buildings != _buildings_made:
+		if _is_built_near(kept.middle, kept.inside != NOWHERE, kept.buildings):
+			kept = {}
+		else:
+			kept.buildings = _buildings_made
+	if not kept.is_empty() and not _are_same(state, kept.watch, kept.watch_builds):
 		kept = {}
 	if not kept.is_empty() and is_same(kept.index, _index_of):
 		return kept
@@ -217,7 +298,7 @@ static func _station(state: Dictionary, station: int) -> Dictionary:
 	var is_kept: bool = not kept.is_empty() and kept.kitchen == kitchen and _are_in_place([build], [kept.build]) \
 		and zone_storage == kept.zone_storage and _are_in_place(zone_builds, kept.zone_builds)
 	var inside := _building_at(state, Vector2i(middle.floor()))
-	var reach := Homestead.USES_STORAGE_WITHIN if inside == -1 else Homestead.USES_INDOORS_WITHIN
+	var reach := Homestead.USES_STORAGE_WITHIN if inside == NOWHERE else Homestead.USES_INDOORS_WITHIN
 	var around: Array = kept.around if is_kept and kept.grid == _grid_made else _storage_near(state, middle, reach)
 	var around_builds := around.map(func(id): return builds[id])
 	if is_kept and around == kept.around and _are_in_place(around_builds, kept.around_builds):
@@ -234,8 +315,8 @@ static func _station(state: Dictionary, station: int) -> Dictionary:
 		near = was.near
 	var watch := around.filter(func(id): return not builds[id].has("slots"))
 	_stations[station] = {"near": near, "watch": watch, "watch_builds": watch.map(func(id): return builds[id]), "build": build,
-		"kitchen": kitchen, "inside": inside, "around": around, "around_builds": around_builds, "zone_storage": zone_storage,
-		"zone_builds": zone_builds, "grid": _grid_made, "buildings": _buildings_of, "index": _index_of}
+		"middle": middle, "kitchen": kitchen, "inside": inside, "around": around, "around_builds": around_builds, "zone_storage": zone_storage,
+		"zone_builds": zone_builds, "grid": _grid_made, "buildings": _buildings_made, "index": _index_of}
 	return _stations[station]
 
 
@@ -268,7 +349,7 @@ static func _shared_by(state: Dictionary, station: int) -> int:
 	var kitchen := Zones.kitchen_zone(state, build)
 	var shares := station
 	if kitchen != 0:
-		var inside: int = _station(state, station).inside
+		var inside: Vector2i = _station(state, station).inside
 		for other: int in Zones.makers_in(state, kitchen):
 			if other < shares and state.builds[other].what == build.what and _station(state, other).inside == inside:
 				shares = other
@@ -276,13 +357,12 @@ static func _shared_by(state: Dictionary, station: int) -> int:
 	return shares
 
 
-# Which of Homestead's closed-in buildings the tile is in, or -1 for none.
-static func _building_at(state: Dictionary, cell: Vector2i) -> int:
-	var buildings := Homestead._buildings_in(state)
-	for i in buildings.size():
-		if buildings[i].has(cell):
-			return i
-	return -1
+# The top left tile of the closed-in building (Homestead._buildings_in) the tile is in, or NOWHERE.
+static func _building_at(state: Dictionary, cell: Vector2i) -> Vector2i:
+	for building: Dictionary in Homestead._buildings_in(state):
+		if building.has(cell):
+			return _bounds(building).position
+	return NOWHERE
 
 
 # Whether what the station cooks from holds what one go at it takes, or the raw makings for a whole batch. memo keeps each

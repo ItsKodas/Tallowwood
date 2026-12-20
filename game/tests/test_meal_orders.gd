@@ -163,6 +163,44 @@ func test_storage_given_its_slots_counts_at_once(t):
 	same_reach(t, table)
 
 
+# Re-review N1: a crate painted into another shop's zone isn't back store any more, so the table stops counting it, and
+# rubbed out again it counts again, with no build on the table's list changed.
+func test_a_crate_painted_into_another_shop_stops_counting(t):
+	shop()
+	var crate := out_back(Vector2i(6, 9), MAKINGS)
+	var order := an_order("garden_salad", 1)
+	var other := put("counter", Vector2i(6, 22), {"till": only(["garden_salad"])})
+	var shop_b := Zones.zone_of(land.state, other)
+	assert(shop_b != 0 and shop_b != zone and Zones.zone_of(land.state, crate) == 0, "a second shop, away from the crate")
+	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "out the back, it counts")
+	land.state.zones[shop_b].cells[Vector2i(6, 9)] = true
+	Zones.changed()
+	assert(Zones.zone_of(land.state, crate) == shop_b)
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "painted into the other shop, it doesn't")
+	same_reach(t, table)
+	land.state.zones[shop_b].cells.erase(Vector2i(6, 9))
+	Zones.changed()
+	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "rubbed out again, it does")
+	same_reach(t, table)
+
+
+# Fix round 2: a wall that closes the table in changes its list at once (as the room test above shows for a crate).
+func test_the_wall_that_closes_a_table_in_changes_its_list(t):
+	shop()
+	var inside := out_back(Vector2i(38, 10), MAKINGS)
+	var order := an_order("garden_salad", 1)
+	walled(Vector2i(19, 9), Vector2i(39, 11))
+	var last := Edges.between(Vector2i(19, 9), Vector2i(18, 9))
+	land.change({"do": "piece", "at": last, "piece": null})
+	assert(Roofs.building(land.state, Vector2i(20, 9)).is_empty(), "leave the room open")
+	t.eq(states({7: order})[7][0], MealOrders.OUT, "open, the crate's 17 tiles off")
+	var before := MealOrders.near_station(land.state, table)
+	land.change({"do": "piece", "at": last, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	t.eq(states({7: order}), {7: [MealOrders.MAKE, 0, table]}, "closed in, it's the building's")
+	t.ok(inside in MealOrders.near_station(land.state, table) and not inside in before, "")
+	same_reach(t, table)
+
+
 # Review I2 (a): a table in no zone cooks from whatever storage_for gives it, the shop's crates within 16 tiles too.
 func test_a_back_store_table_reaches_the_shop_crates(t):
 	shop()
@@ -358,6 +396,41 @@ func test_working_out_orders_is_cheap(t):
 	t.ok(warm < 4000, "warm under 4 ms: %d us" % warm)
 	t.ok(cold < 4000, "cold under 4 ms: %d us" % cold)
 	t.ok(rebuilt < 4000, "rebuilt under 4 ms: %d us" % rebuilt)
+
+
+# Fix round 2: a building made or broken far from every table leaves every list as it was. One wall closes a small building
+# far off, and one pass after it is timed (Homestead._buildings_in, which other code pays anyway, included), with a bar of
+# 4 ms. Never loosen it.
+func test_a_wall_far_off_is_cheap(t):
+	full_land()
+	var orders := {}
+	var n := 0
+	for spot in Dishes.serving_spots(land.state):
+		for dish in ["pumpkin_wrap", "fruit_cup"]:
+			n += 1
+			orders[n] = order_at(dish, n, spot)
+	var tables := []
+	for spot in Dishes.serving_spots(land.state):
+		tables.append_array(Zones.prep_tables_in(land.state, Zones.zone_of(land.state, spot)))
+	var room := Vector2i(86, 26)
+	land.change({"do": "piece", "at": Edges.of_cell(room), "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
+	for side in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT]:
+		land.change({"do": "piece", "at": Edges.between(room, room + side), "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+	var last := Edges.between(room, room + Vector2i.RIGHT)
+	MealOrders.work_out(land.state, orders)
+	var lists := tables.map(func(id): return MealOrders.near_station(land.state, id))
+	var took := 1 << 30
+	for i in 5:
+		land.change({"do": "piece", "at": last, "piece": {"what": "timber_wall", "drew": SAM, "built": SAM}})
+		var began := Time.get_ticks_usec()
+		MealOrders.work_out(land.state, orders)
+		took = mini(took, Time.get_ticks_usec() - began)
+		t.ok(not Roofs.building(land.state, room).is_empty(), "a building far off")
+		land.change({"do": "piece", "at": last, "piece": null})
+		MealOrders.work_out(land.state, orders)
+	t.ok(tables.all(func(id): return is_same(MealOrders.near_station(land.state, id), lists[tables.find(id)])), "every list kept")
+	print("  a pass after a wall far off took %d us (bar 4 ms)" % took)
+	t.ok(took < 4000, "under 4 ms: %d us" % took)
 
 
 # Each list is what the game gives the table and nothing else: Homestead.storage_for from its middle (16 tiles out in the
