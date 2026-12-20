@@ -18,7 +18,7 @@ const ACTIONS := [
 	{"id": "walk", "group": "Moving", "name": "Walk slowly", "tip": "Hold it to walk, not jog", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "use_ahead", "group": "Hands", "name": "Use ahead", "tip": "Use it on what's ahead of you", "keys": [{"key": KEY_SPACE}], "heard": [ON_FOOT]},
 	{"id": "use_facing", "group": "Hands", "name": "Use facing", "tip": "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby", "keys": [{"key": KEY_F}], "heard": [ON_FOOT]},
-	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Hold {place_freely} to put comforts off the grid", "keys": [{"key": KEY_T}], "heard": [ON_FOOT, BUILD]},
+	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Hold {place_freely} to put comforts off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
 	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Hold it to put comforts, like benches, off the grid", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
 	{"id": "stop", "group": "Hands", "name": "Stop", "tip": "Stop what you're doing", "keys": [{"key": KEY_X}], "heard": [ON_FOOT]},
 	{"id": "private_seat", "group": "Hands", "name": "Let visitors sit here", "tip": "Let visitors sit on a seat, or keep it for you", "keys": [{"key": KEY_G}], "heard": [ON_FOOT]},
@@ -34,13 +34,13 @@ const ACTIONS := [
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
 	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar. Click on nothing with it to turn the flashlight on or off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_B}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
 	{"id": "business", "group": "Panels", "name": "Business", "tip": "Run the business: what's sold, staff, the sign and today's takings", "keys": [{"key": KEY_Y}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
-	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD, MAP]},
+	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
 	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
 	{"id": "turn_left", "group": "Camera", "name": "Turn view left", "tip": "Turn the view", "keys": [{"key": KEY_Q}], "heard": [ON_FOOT, BUILD]},
 	{"id": "turn_right", "group": "Camera", "name": "Turn view right", "tip": "Turn the view", "keys": [{"key": KEY_E}], "heard": [ON_FOOT, BUILD]},
@@ -69,7 +69,8 @@ const FIXED_SAY := "That key's fixed"
 # 3: the Off hand moved from 0 to H, and the Flashlight key went: a click with the Off hand turns it on (_from_before_h).
 # 4: Business took Y (_from_before_y).
 # 5: Build mode moved from B to R, the backpack from I to B, and Turn from R to T (_from_before_r).
-const VERSION := 5
+# 6: Turn back on R, build mode on B, and the backpack on T (_from_before_t).
+const VERSION := 6
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
 const RETIRED := ["flashlight"]
@@ -326,6 +327,8 @@ static func load_from(path: String) -> void:
 		_from_before_y()
 	if _file_version < 5:
 		_from_before_r()
+	if _file_version < 6:
+		_from_before_t()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -366,10 +369,31 @@ static func _from_before_y() -> void:
 # unless something else heard with it already holds that key, and then it stays on its old one. So a Turn kept on R keeps
 # Build mode on B, and that keeps the backpack on I. One that was changed is left as it was set.
 const _MOVED_IN_5 := [["turn", KEY_R], ["build_mode", KEY_B], ["backpack", KEY_I]]
+# Version 5's keys, for what moved in 6. A file from before 5 that kept its own keys has them still, as only changes are
+# written.
+const _MOVED_IN_6 := [["turn", KEY_T], ["build_mode", KEY_R], ["backpack", KEY_B]]
 
 
 static func _from_before_r() -> void:
-	for moved: Array in _MOVED_IN_5:
+	_keep_clear_of(_MOVED_IN_5)
+
+
+# Before version 6, Turn was T, build mode R and the backpack B. Each takes another's old key, so they move together: those
+# still at their defaults all keep their old keys if anything else heard with one of them holds its new one.
+static func _from_before_t() -> void:
+	var moving := _MOVED_IN_6.filter(func(moved: Array) -> bool: return _now[moved[0]] == defaults(moved[0]))
+	var ids := moving.map(func(moved: Array) -> String: return moved[0])
+	for moved: Array in moving:
+		var id: String = moved[0]
+		var new_key: Dictionary = defaults(id)[0]
+		if ACTIONS.any(func(action): return not action["id"] in ids and heard_together(id, action["id"]) and _holds(action["id"], new_key)):
+			for kept: Array in moving:
+				_now[kept[0]] = [{"key": kept[1]}]
+			return
+
+
+static func _keep_clear_of(moves: Array) -> void:
+	for moved: Array in moves:
 		var id: String = moved[0]
 		if _now[id] != defaults(id):
 			continue

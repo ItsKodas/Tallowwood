@@ -109,28 +109,28 @@ func test_tab_opens_and_closes_the_phone(t):
 
 func test_b_opens_and_closes_the_backpack(t):
 	await open_main()
-	tap(KEY_B)
+	tap(KEY_T)
 	await frames()
-	t.ok(main.panel is CharacterPanel, "B shows me and my backpack")
-	tap(KEY_B)
+	t.ok(main.panel is CharacterPanel, "T shows me and my backpack")
+	tap(KEY_T)
 	await frames()
-	t.eq(main.panel, null, "and B again closes it")
-	tap(KEY_B)
+	t.eq(main.panel, null, "and T again closes it")
+	tap(KEY_T)
 	await frames()
 	tap(KEY_TAB)
 	await frames()
 	t.ok(main.panel is PhonePanel, "Tab with the backpack open goes to the phone")
-	tap(KEY_B)
+	tap(KEY_T)
 	await frames()
-	t.ok(main.panel is CharacterPanel, "and B goes back")
+	t.ok(main.panel is CharacterPanel, "and T goes back")
 	close_main()
 
 
 func test_tab_in_build_mode_flips_plan_and_build(t):
 	await open_main()
-	tap(KEY_R)
+	tap(KEY_B)
 	await frames()
-	t.ok(main.build_mode.is_on, "R opens build mode")
+	t.ok(main.build_mode.is_on, "B opens build mode")
 	var was: bool = main.build_mode.is_build
 	tap(KEY_TAB)
 	await frames()
@@ -139,7 +139,7 @@ func test_tab_in_build_mode_flips_plan_and_build(t):
 	tap(KEY_TAB)
 	await frames()
 	t.eq(main.build_mode.is_build, was, "and flips back")
-	tap(KEY_R)
+	tap(KEY_B)
 	await frames()
 	t.ok(not main.build_mode.is_on, "out of build mode")
 	tap(KEY_TAB)
@@ -153,8 +153,8 @@ func test_defaults_still_work(t):
 	press(KEY_C)
 	t.ok(main.panel is CraftPanel, "C crafts")
 	main.close_panel()
-	press(KEY_B)
-	t.ok(main.panel is CharacterPanel, "B shows the backpack")
+	press(KEY_T)
+	t.ok(main.panel is CharacterPanel, "T shows the backpack")
 	main.close_panel()
 	press(KEY_TAB)
 	t.ok(main.panel is PhonePanel, "Tab the phone")
@@ -167,9 +167,9 @@ func test_defaults_still_work(t):
 	t.ok(main.map.visible, "M the map")
 	press(KEY_M)
 	t.ok(not main.map.visible, "and M again shuts it")
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(main.build_mode.is_on, "B build mode")
-	press(KEY_R)
+	press(KEY_B)
 	t.ok(not main.build_mode.is_on, "and out again")
 	press(KEY_3)
 	t.eq(main.hands.slot, 2, "3 picks the third slot")
@@ -216,7 +216,7 @@ func test_rebound_craft_on_k(t):
 func test_rebound_turn_release_stops_spinning(t):
 	await open_main()
 	bind("turn", {"key": KEY_K})
-	press(KEY_R)
+	press(KEY_B)
 	await frames()
 	main.build_mode.pick("counter", false)
 	await frames()
@@ -229,11 +229,11 @@ func test_rebound_turn_release_stops_spinning(t):
 	let_go(KEY_K)
 	var t_lets_go := not main.hands.is_spinning
 	Keys.start()
-	t.ok(not r_spins, "T does nothing now")
+	t.ok(not r_spins, "R does nothing now")
 	t.ok(t_spins, "K held spins it")
-	t.ok(not r_lets_go, "letting go of T doesn't stop it")
+	t.ok(not r_lets_go, "letting go of R doesn't stop it")
 	t.ok(t_lets_go, "letting go of K does")
-	press(KEY_R)
+	press(KEY_B)
 	close_main()
 
 
@@ -244,7 +244,7 @@ func test_ctrl_z_never_fires_what_is_on_z(t):
 	var crafting: bool = main.panel is CraftPanel
 	# And in build mode, with Top-down on Z.
 	bind("top_down", {"key": KEY_Z})
-	press(KEY_R)
+	press(KEY_B)
 	var was: bool = main.build_mode.top_down
 	press_ctrl(KEY_Z)
 	var turned: bool = main.build_mode.top_down != was
@@ -253,7 +253,7 @@ func test_ctrl_z_never_fires_what_is_on_z(t):
 	t.eq(main._to_bed, null, "and doesn't go to bed")
 	t.ok(main.build_mode.is_on, "build mode's open")
 	t.ok(not turned, "and Ctrl+Z doesn't look straight down")
-	press(KEY_R)
+	press(KEY_B)
 	close_main()
 
 
@@ -276,7 +276,7 @@ func test_mouse4_map_closes_map(t):
 func test_mouse4_craft_over_panel(t):
 	await open_main()
 	bind("craft", {"mouse": MOUSE_BUTTON_XBUTTON1})
-	press(KEY_B)
+	press(KEY_T)
 	await frames()
 	var backpack: bool = main.panel is CharacterPanel
 	var over: Vector2 = main.panel.get_global_rect().get_center() if main.panel != null else middle_of_screen()
@@ -369,7 +369,7 @@ func _pick_a_plan() -> void:
 func test_build_keys_by_action(t):
 	PieceKinds.forget()
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	await frames()
 	main.build_mode.set_side(false)
 	main.build_mode.pick("timber_wall", true)
@@ -395,7 +395,7 @@ func test_build_keys_by_action(t):
 	t.ok(not delete_does, "Delete doesn't")
 	t.ok(backspace_does, "Backspace takes it down")
 	main.build_mode.set_side(true)
-	press(KEY_R)
+	press(KEY_B)
 	PieceKinds.forget()
 	close_main()
 

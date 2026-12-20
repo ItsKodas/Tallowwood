@@ -1998,7 +1998,7 @@ func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 	var is_idle: bool = build.get("waiting", 0) == 0 and ticket == null
 	if not is_idle:
 		shut = ""
-	if not Dishes.is_behind(state, build, folks.spot):
+	if not Dishes.can_serve_from(state, build, folks.spot):
 		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 	if ticket == null:
 		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
@@ -2023,7 +2023,7 @@ func _at_ticket() -> bool:
 	if serves == 0:
 		return false
 	var build: Dictionary = Session.state.builds[serves]
-	return build.get("ticket") != null and Dishes.is_behind(Session.state, build, folks.spot)
+	return build.get("ticket") != null and Dishes.can_serve_from(Session.state, build, folks.spot)
 
 
 # The waiting customer in front of me (customer_ahead), with no panel open, nothing in my hands' way and no till's ticket
@@ -2711,8 +2711,10 @@ func _keep_holding_f(delta: float) -> void:
 		return
 	# What I'll have left, worked out here, because what the host says comes back a moment later.
 	var carry: Dictionary = was.get("carry", Carry.copy(Session.state.people[Session.me]))
-	var after := Homestead.after_putting_in(carry, Session.state.builds[id])
 	var done: Array = was.get("done", []) + [id]
+	# Storage holding F's been at is full of what I still carry, whatever the land says yet, so it's no home for it.
+	var no_home := Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry, done)
+	var after := Homestead.after_putting_in(carry, Session.state.builds[id], no_home)
 	var next := next_storage_near(after if not after.is_empty() else carry, done)
 	if not after.is_empty():
 		Session.ask("store_matching_near" if was.has("done") else "store_matching", {"id": id})
@@ -2724,14 +2726,16 @@ func _keep_holding_f(delta: float) -> void:
 				"spot": was.get("spot", folks.spot)}
 
 
-# The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1.
+# The closest storage that holding F carries on to, that'd take some of what I'm carrying, or -1. Storage holding F's
+# already been at is full of anything I still carry, so it's no home for it (Homestead.with_no_home), whatever the land
+# says yet.
 func next_storage_near(carry: Dictionary, done: Array) -> int:
 	var best := -1
 	var least := INF
 	var around := folks.blocked()
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
-		if id in done or not Homestead.is_near_storage(folks.spot, build, around) or Homestead.after_putting_in(carry, build).is_empty():
+		if id in done or not Homestead.is_near_storage(folks.spot, build, around) or Homestead.after_putting_in(carry, build, Homestead.with_no_home(Session.state, folks.spot, around, carry, done + [id])).is_empty():
 			continue
 		var far := Plot.far_from(folks.spot, Plot.area(build))
 		if far < least:
