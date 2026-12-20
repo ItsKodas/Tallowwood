@@ -717,3 +717,43 @@ func test_an_opened_save_s_cab_waits_at_the_west_end(t):
 	t.eq(Taxi.stand_of({"taxi": Taxi.none()}), Taxi.STAND, "")
 	t.eq(Taxi.stand_of({}), Taxi.STAND, "")
 	t.eq(Taxi.keeps_clear({"taxi": Taxi.none()}), {}, "")
+
+
+# A cab home picks its stand as it sets off from town: away from a car that's stopped where the last cab waited, and
+# where Sam lands, by it.
+func test_a_cab_home_finds_a_clear_stand(t):
+	on_land([SAM], 12.0)
+	land.change({"do": "taxi_cab", "cab": "stand", "taxi": 60.0})
+	land.traffic.vehicles.append({"id": 900, "kind": "car", "doing": Traffic.PARKED, "x": 60.0, "spot": 60.0, "y": Plot.LAYBY})
+	in_town(SAM, 0)
+	t.eq(hop_in_at_the_rank(SAM), "", "")
+	t.eq(land.request(SAM, "taxi_go", {}), "", "")
+	var x := Taxi.stand_of(land.state).x
+	land.traffic.vehicles.clear()
+	t.ok(absf(x - 60.0) >= Taxi.KEEPS_BEHIND + Traffic.LENGTHS.semi / 2.0, "clear of the car: %s" % x)
+	t.ok(absf(x - 60.0) <= Taxi.KEEPS_AHEAD + Traffic.LENGTHS.semi / 2.0 + 1.0, "but as near as it can be: %s" % x)
+	pass_time(11.0)
+	t.ok(absf(land.spot_of(SAM).x - x) < 2.0, "landed by it: %s" % land.spot_of(SAM))
+
+
+# While a cab's about, or just driving on, the stand stays where it is, whoever rings. Once it's out of sight, it moves.
+func test_the_stand_stays_while_a_cab_is_about(t):
+	on_land([SAM, JO], 12.0)
+	land.change({"do": "taxi_cab", "cab": "stand", "taxi": 60.0})
+	in_town(SAM, 0)
+	t.eq(hop_in_at_the_rank(SAM), "", "")
+	t.eq(land.request(SAM, "taxi_go", {}), "", "")
+	land.stand(JO, Vector2(20.5, 6.5))
+	t.eq(land.taxi.stand_for(JO), Taxi.stand_of(land.state).x, "the cab home's coming")
+	pass_until(func(): return land.state.taxi.home.is_empty(), 30.0)
+	t.eq(land.taxi.stand_for(JO), Taxi.stand_of(land.state).x, "it's only just driven on")
+	pass_time(Taxi.LINGERS * 60.0 + 1.0)
+	t.eq(land.taxi.stand_for(JO), 20.0, "out of sight, so by Jo")
+
+
+# A cab at STAND, as an opened save's, is got into from the land's west corner, facing west.
+func test_a_cab_at_the_west_end_is_got_into_from_the_corner(t):
+	var state := {"taxi": Taxi.none()}
+	t.ok(Taxi.at_the_stand(state, Vector2(0.3, -0.45)) and Taxi.at_the_stand(state, Vector2(-0.5, 1.0)), "")
+	t.ok(not Taxi.at_the_stand(state, Vector2(3.0, -0.45)), "too far along")
+
