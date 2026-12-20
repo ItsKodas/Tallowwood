@@ -2711,9 +2711,10 @@ func _keep_holding_f(delta: float) -> void:
 		return
 	# What I'll have left, worked out here, because what the host says comes back a moment later.
 	var carry: Dictionary = was.get("carry", Carry.copy(Session.state.people[Session.me]))
-	var no_home := Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry, [id])
-	var after := Homestead.after_putting_in(carry, Session.state.builds[id], no_home)
 	var done: Array = was.get("done", []) + [id]
+	# Storage holding F's been at is full of what I still carry, whatever the land says yet, so it's no home for it.
+	var no_home := Homestead.with_no_home(Session.state, folks.spot, folks.blocked(), carry, done)
+	var after := Homestead.after_putting_in(carry, Session.state.builds[id], no_home)
 	var next := next_storage_near(after if not after.is_empty() else carry, done)
 	if not after.is_empty():
 		Session.ask("store_matching_near" if was.has("done") else "store_matching", {"id": id})
