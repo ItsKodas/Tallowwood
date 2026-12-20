@@ -2,9 +2,10 @@ class_name TillCard
 extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
-# sells, as chips, each with a small x that takes it off. + Add opens a grid of everything it can sell. Clicking a good on
-# its list shows its Keep back. Every click asks the host to set a value, never to flip one, so two friends clicking the
-# same chip agree.
+# sells, as small tiles that wrap: each thing's icon (or the words, for Every dish and Everything here) and an x that
+# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. + Add opens a grid of
+# everything it can sell. Every click asks the host to set a value, never to flip one, so two friends clicking the same
+# tile agree.
 
 # The pointer's come onto it, or gone: its till is outlined on the land while it's on it.
 signal hovered(till: int, is_in: bool)
@@ -14,9 +15,20 @@ signal touched(till: int)
 const WIDTH := 470.0
 const WORDS := StorageApp.WORDS
 const WAITING := "%d waiting"
-const SELLS := "Sells:"
 const ADD := "+ Add"
 const KEEP_BACK := "Keep back"
+# Over a good's Keep back, which good it's for, and over its number, what it means.
+const KEEP_FOR := KEEP_BACK + ": %s"
+const LEFT_FOR_US := "Drivers leave this many for us, at every till"
+# Over a tile's x.
+const STOP_SELLING := "Stop selling %s"
+# Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
+# unlike them so it isn't pressed for +.
+const TILE_ROOM := 6.0
+const TILE_PAD := Vector2(6.0, 1.0)
+const TILE_GAP := 6
+const X_PAD := Vector2(4.0, 1.0)
+const BEFORE_X := 18
 const OPEN := "Open"
 const CLOSED := "Closed"
 const TAKE_AND_SERVE := "Take and serve"
@@ -35,14 +47,14 @@ var open_button: ChunkyButton
 var order_buttons: Array = []
 # Shown only while Take orders only is on; null on an honesty box.
 var pays_later: PixelLabel
-# {thing: StorageApp.Chip} for what's on its list. Clicking one picks it.
-var chips := {}
-# {thing: ChunkyButton}, the x beside each chip.
+# {thing: ChunkyPanel}, a tile for each thing on its list.
+var tiles := {}
+# {thing: ChunkyButton}, the x on each tile.
 var offs := {}
+# {good: KeepBox}, on each good's tile.
+var keep_boxes := {}
 var add_button: ChunkyButton
-var keep_box: KeepBox
-# The thing clicked on its list, and whether + Add's grid is open. They stay when the card's drawn again.
-var picked := ""
+# Whether + Add's grid is open. It stays when the card's drawn again.
 var is_adding := false
 
 # {thing: ChunkyButton} in + Add's grid.
@@ -52,11 +64,11 @@ var _body := Chunky.stack([], 6)
 var _drawn: Variant = null
 
 
-# kept is {picked, is_adding} from the card it takes over from, when the list is drawn again.
+# kept is {is_adding, keep_boxes} from the card it takes over from, when the list is drawn again.
 func _init(till_id: int, kept := {}) -> void:
 	till = till_id
-	picked = kept.get("picked", "")
 	is_adding = kept.get("is_adding", false)
+	keep_boxes = kept.get("keep_boxes", {})
 	super([_body], 8.0)
 	line = EDGE
 	custom_minimum_size.x = WIDTH
@@ -81,11 +93,14 @@ func is_old() -> bool:
 
 
 func redraw() -> void:
+	# Taken off first, so one I'm pressing sends what it has.
+	var going := keep_boxes
 	for part in _body.get_children():
 		_body.remove_child(part)
 		part.queue_free()
-	chips = {}
+	tiles = {}
 	offs = {}
+	keep_boxes = {}
 	_grid = {}
 	var state := Session.state
 	var build: Dictionary = state.builds.get(till, {})
@@ -111,12 +126,12 @@ func redraw() -> void:
 		_body.add_child(_orders(list.get("takes_orders", false)))
 	show_waiting()
 	var listed := listed_of(list)
-	if not picked in listed:
-		picked = ""
 	_body.add_child(_sells(listed))
 	if is_adding:
 		_body.add_child(_adding(build.what, listed))
-	_body.add_child(_keeping())
+	for good in keep_boxes:
+		if going.has(good) and is_instance_valid(going[good]):
+			keep_boxes[good].take_over(going[good])
 
 
 # Take and serve, or Take orders only, with a line under it saying when the money's taken.
@@ -137,7 +152,7 @@ func _orders(takes_orders: bool) -> Control:
 	return Chunky.stack([flow, pays_later], 4)
 
 
-# The chips on a list, in order: Every dish, Everything here, then each thing as it was added.
+# The tiles on a list, in order: Every dish, Everything here, then each thing as it was added.
 static func listed_of(list: Dictionary) -> Array:
 	var out := []
 	if list.every_dish:
@@ -160,10 +175,11 @@ func show_waiting() -> void:
 	waiting.visible = not build.is_empty() and not Tills.is_box(build)
 
 
-# What everyone has for the good that's picked.
+# What everyone keeps back of each good on its list.
 func show_keep() -> void:
-	if picked in Things.GOODS:
-		keep_box.show_many(Session.state.get("keeps", {}).get(picked, 0))
+	var keeps: Dictionary = Session.state.get("keeps", {})
+	for good in keep_boxes:
+		keep_boxes[good].show_many(keeps.get(good, 0))
 
 
 func _sells(listed: Array) -> Control:
@@ -171,19 +187,10 @@ func _sells(listed: Array) -> Control:
 	flow.add_theme_constant_override("h_separation", 4)
 	flow.add_theme_constant_override("v_separation", 4)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# An empty list says so instead.
-	var sells := Chunky.label(SELLS, WORDS, Chunky.FAINT)
-	sells.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sells.visible = not listed.is_empty()
-	flow.add_child(sells)
 	for thing in listed:
-		var chip := StorageApp.Chip.new(words_for(thing), _pick.bind(thing))
-		chip.state = "on" if thing == picked else "half"
-		var off := ChunkyButton.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
-		off.pad = Vector2(3.0, 3.0)
-		chips[thing] = chip
-		offs[thing] = off
-		flow.add_child(Chunky.row([chip, off], 1))
+		flow.add_child(_tile(thing))
+	show_keep()
+	# An empty list says so.
 	empty_words = Chunky.label(Tills.SELLS_NOTHING, WORDS, Chunky.FAINT)
 	empty_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	empty_words.visible = listed.is_empty()
@@ -218,30 +225,45 @@ func _adding(what: String, listed: Array) -> Control:
 	return flow
 
 
-# Keep back, for a good that's picked: how many drivers leave for us, the same in every zone.
-func _keeping() -> Control:
-	keep_box = KeepBox.new()
-	var item := picked
-	keep_box.changed.connect(func(many: int): Session.ask("keep", {"item": item, "many": many}))
-	var words := Chunky.label(KEEP_BACK, WORDS, Chunky.FAINT)
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var parts: Array = [words]
-	if item in Things.GOODS:
-		var icon := ChunkyLine.new([{"icon": item}])
-		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		parts.append(icon)
-	parts.append(keep_box)
-	var out := Chunky.row(parts, 8)
-	out.visible = item in Things.GOODS
-	show_keep()
-	return out
-
-
-func _pick(thing: String) -> void:
-	picked = "" if picked == thing else thing
-	redraw()
+# One thing on its list, in a small box: its icon, named on hover as + Add's are (or its words, for the two word
+# tiles), then for a good its Keep back (how many drivers leave for us, the same in every zone), then the x.
+func _tile(thing: String) -> ChunkyPanel:
+	var is_words := CHIP_WORDS.has(thing)
+	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS) if is_words else ChunkyLine.new([{"icon": thing}])]
+	if thing in Things.GOODS:
+		var box := KeepBox.new()
+		box.tighten(TILE_PAD, TILE_GAP)
+		box.say(KEEP_FOR % words_for(thing), LEFT_FOR_US)
+		box.changed.connect(func(many: int): Session.ask("keep", {"item": thing, "many": many}))
+		keep_boxes[thing] = box
+		parts.append(box)
+	var off := Off.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
+	off.pad = X_PAD
+	off.tooltip_text = STOP_SELLING % words_for(thing)
+	off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	offs[thing] = off
+	for part: Control in parts:
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tile := ChunkyPanel.new([Chunky.row([Chunky.row(parts, 4), off], BEFORE_X)], TILE_ROOM)
+	tile.line = EDGE
+	# The list behind it still scrolls.
+	tile.mouse_filter = Control.MOUSE_FILTER_PASS
+	if not is_words:
+		tile.tooltip_text = words_for(thing)
+	tiles[thing] = tile
+	return tile
 
 
 func _ask(action: String, args: Dictionary) -> void:
 	Session.ask(action, args)
 	touched.emit(till)
+
+
+# A tile's x: faint words with no box, which shows under the mouse as IconButton's does, so it never looks like - or +.
+class Off extends ChunkyButton:
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var is_lit := is_hovered() and not disabled
+		if is_lit:
+			brush.box(Rect2(Vector2.ZERO, size), ChunkyButton.LIT)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.LIGHT if is_lit else Chunky.FAINT)
