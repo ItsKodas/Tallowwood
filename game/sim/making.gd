@@ -359,12 +359,17 @@ func step(seconds: float) -> void:
 
 
 # The night's long enough for all of it, but an oven bakes only one tray and the rest wait. Nothing steps between the night
-# and dawn, so a tray baked overnight starts its burn time at dawn.
+# and dawn, so any tray in an oven, baked overnight or left in from before, gets its whole burn time from dawn.
 func finish_all() -> void:
 	for who in _home().state.work.keys():
 		var is_kept_in := keeps_in(_home().state, who)
 		while is_going(_home().state, who):
 			_finish(who, 1 if is_kept_in else _home().state.work[who].jobs[0].many)
+		var work: Dictionary = _home().state.work.get(who, {})
+		if work.has("burns_in") and work.burns_in != BURNS_AFTER:
+			work = work.duplicate(true)
+			work.burns_in = BURNS_AFTER
+			_put(who, work)
 
 
 # A tray left in an oven: when its time's up, everything in there is burnt food.

@@ -312,3 +312,31 @@ func test_about_one_driver_in_three_wants_something_from_the_pantry(t):
 	t.ok(share > 0.28 and share < 0.38, "%.2f of drivers" % share)
 	t.ok(counts.loaves > counts.flour and counts.flour > counts.wheat, str(counts))
 	t.ok(float(counts.wheat) / any < 0.2, "wheat sheaves are rare: %s" % [counts])
+
+
+func test_a_tray_left_overnight_gets_its_full_time_at_dawn(t):
+	begin()
+	var oven := station("oven", OVEN_AT)
+	give(SAM, {"flour": 2})
+	make(oven, "loaves")
+	wait(Things.RECIPES.loaves.seconds + Making.BURNS_AFTER - 5.0)
+	t.eq(ready_in(oven), {"loaves": 4}, "5 s from burning at bedtime")
+	land.making.finish_all()
+	t.near(land.state.work[oven].burns_in, Making.BURNS_AFTER, "a fresh three hours from dawn")
+	wait(10.0)
+	t.eq(ready_in(oven), {"loaves": 4}, "not burnt just after dawn")
+
+
+func test_a_batch_is_home_made_only_if_all_of_it_was(t):
+	var home := {Ages.HOME: true}
+	t.ok(Kitchen.is_home_batch({"loaves": [{"count": 2}.merged(home)], "lettuces": [{"count": 1}]}), "home bread, any lettuce")
+	t.ok(not Kitchen.is_home_batch({"loaves": [{"count": 1}.merged(home), {"count": 1}]}), "one home loaf and one bought")
+	t.ok(not Kitchen.is_home_batch({"lettuces": [{"count": 1}]}), "nothing that could be made here")
+	t.ok(not Kitchen.is_home_batch({}), "")
+
+
+func test_hot_plates_keep_the_mark(t):
+	var hotbox := {"what": "hotbox", "slots": Bag.empty(8)}
+	var into := Kitchen.hot_in(hotbox, "hot_chips", Hot.out_of_hotbox(Hot.in_hotbox(), 0.0), true)
+	t.ok(Ages.is_home(into.slots[0]), "back in a hotbox, still made here")
+	t.ok(not Ages.is_home(Kitchen.hot_in(hotbox, "hot_chips", Hot.out_of_hotbox(Hot.in_hotbox(), 0.0)).slots[0]), "")

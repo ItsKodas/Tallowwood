@@ -827,7 +827,7 @@ static func plate_in(state: Dictionary, id: int, dish: String, is_old: bool, war
 			or Homestead.carried_by(state, id) != "":
 		return {}
 	if Dishes.is_hot(dish):
-		return Kitchen.hot_in(fridge, dish, warm) if Hot.can_go_back(warm) else {}
+		return Kitchen.hot_in(fridge, dish, warm, is_home) if Hot.can_go_back(warm) else {}
 	return Kitchen.plate_in(fridge, dish, is_old, is_home)
 
 

@@ -147,8 +147,7 @@ func _finish(name: String, job: Dictionary) -> void:
 	pockets.keep()
 	var left: int = recipe.gives
 	var like := Ages.stamp(job.dish, "fridge")
-	# Made with anything made here, it's made here too.
-	if took.values().any(func(records): return Ages.home_count(records) > 0):
+	if is_home_batch(took):
 		like[Ages.HOME] = true
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
 		var slots: Array = home.state.builds[id].slots.duplicate(true)
@@ -158,6 +157,18 @@ func _finish(name: String, job: Dictionary) -> void:
 			break
 	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
 	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
+
+
+# Whether a lot made from what Pockets.take took ({item: records}) is made here: only if it took something that could be made
+# here (a recipe marks it home), and every one of those it took was.
+static func is_home_batch(took: Dictionary) -> bool:
+	var markable := took.keys().filter(func(item): return Things.RECIPES.get(item, {}).get("home", false))
+	if markable.is_empty():
+		return false
+	return markable.all(func(item):
+		var records: Array = took[item]
+		var many: int = records.reduce(func(sum, record): return sum + int(record.get("count", 0)), 0)
+		return many > 0 and Ages.home_count(records) == many)
 
 
 # The fridges a table puts what it makes in. In a zone with a counter or bell, the zone's, nearest first, then the back
@@ -362,7 +373,7 @@ func put_plates(name: String, id: int) -> String:
 				still.append(dish)
 				dried = true
 				continue
-			into = hot_in(fridge, dish, warm[which])
+			into = hot_in(fridge, dish, warm[which], dish in home_made)
 		else:
 			into = plate_in(fridge, dish, dish in old, dish in home_made)
 		if into.is_empty():
@@ -394,9 +405,12 @@ static func _goes_back(warm: Array, dish: String) -> int:
 
 
 # A hot plate into a hotbox, drying when it would have: {slots} for it after, or empty when there's no room.
-static func hot_in(hotbox: Dictionary, dish: String, plate: Dictionary) -> Dictionary:
+static func hot_in(hotbox: Dictionary, dish: String, plate: Dictionary, is_home := false) -> Dictionary:
 	var slots: Array = hotbox.slots.duplicate(true)
-	if Bag.put(slots, dish, 1, {"day": Ages.today, "hot": Hot.into_hotbox(plate)}) > 0:
+	var like := {"day": Ages.today, "hot": Hot.into_hotbox(plate)}
+	if is_home:
+		like[Ages.HOME] = true
+	if Bag.put(slots, dish, 1, like) > 0:
 		return {}
 	return {"slots": slots}
 
