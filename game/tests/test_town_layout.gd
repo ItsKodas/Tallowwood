@@ -99,3 +99,27 @@ func test_the_street(t):
 		t.ok(verandah.position.y == 16 and verandah.size.y == 2, "verandah %s" % verandah)
 	t.eq(Town.displays("lornas").size(), 8)
 	t.eq(Town.SHOPS.berts.hellos.size(), 3)
+
+
+# The cab waits in the middle of the main street, in front of Bert's, with everyone landing on the footpath beside it.
+func test_the_rank_is_mid_street(t):
+	t.eq(Town.RANK, Vector2(31.0, 19.0), "")
+	var box := Box.of(Town.RANK, Taxi.SIZE)
+	t.ok(Rect2(Town.BITUMEN).encloses(Rect2(Town.RANK - Taxi.SIZE / 2.0, Taxi.SIZE)), "on the bitumen")
+	for post in Town.posts():
+		t.ok(not box.overlaps(Box.of(post, Town.POST)), "clear of the verandah post at %s" % post)
+		t.ok(box.far_from(post) > 0.4, "well clear of the post at %s: %s" % [post, box.far_from(post)])
+
+
+func test_arrival_spots_are_clear_and_apart(t):
+	t.eq(Town.ARRIVES.size(), Session.MOST_PLAYERS, "one each, for ten friends")
+	var doors: Array = Town.DOORS.values().map(func(x: int) -> Vector2i: return Vector2i(x, 16))
+	t.eq(doors, [Vector2i(21, 16), Vector2i(32, 16)], "")
+	for spot in Town.ARRIVES:
+		for post in Town.posts():
+			t.ok(spot.distance_to(post) >= 0.4, "%s clear of the post at %s" % [spot, post])
+		t.ok(not Vector2i(spot.floor()) in doors, "%s isn't in front of a door" % spot)
+		t.ok(Taxi.rank_box().far_from(Town.to_sim(spot)) <= Homestead.REACH, "%s is beside the cab" % spot)
+	for i in Town.ARRIVES.size():
+		for j in range(i + 1, Town.ARRIVES.size()):
+			t.ok(Town.ARRIVES[i].distance_to(Town.ARRIVES[j]) >= Taxi.LANDS_APART, "%s and %s apart" % [Town.ARRIVES[i], Town.ARRIVES[j]])

@@ -40,6 +40,10 @@ const KNIFE_PACE := 0.45
 # The town's shopfronts face +y, so in town the camera's half a turn round from where I keep it at the stop, and the
 # street's seen from the front. Turning it there turns the stop's view too, as if it were one camera.
 const TOWN_TURN := 4
+# Out of the cab, how quickly my eye glides from where the cab stopped back to me.
+const RIDE_EYE_GLIDES := 10.0
+# My cab's place among the people Hiding keeps in sight. No name can be this.
+const RIDE_SPOT := " cab"
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "hit", "tap", "says", "chat_line"]
 # What only works at the stop, refused in town with Homestead.AWAY.
@@ -132,12 +136,22 @@ var _land := Land.new()
 # Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
-# Wal's cab, drawn from state.taxi wherever I am; the strip over the hotbar while it waits where I am; the ride, over
-# everything while I'm on the road; and F at the cab at the rank.
+# Wal's cabs, drawn from state.taxi wherever I am, two at most, with what the view's seen of them (see CabLook.poses); the
+# strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
+# the cab at the rank.
 var cab_look := CabLook.new()
+var other_cab := CabLook.new()
+var _cabs_seen := {}
 var cab_strip := CabStrip.new()
-var ride_card := RideCard.new()
+var ride_view := RideView.new()
 var town_hands := TownHands.new(folks)
+# Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
+var _ride_eye := Vector2.INF
+var _ride_place := ""
+# Real seconds since the host's last clock change, on a PC that isn't the host, for the view's ride clock.
+var _since_clock := 0.0
+# How many times a place has been drawn afresh by show_place.
+var places_shown := 0
 # How much of each friend's trip today they'd bought before they last got to town: [carried, coming]. So getting home names only
 # what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the day's start.
 var _trip_from := {}
@@ -196,7 +210,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, other_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	_hiding = Hiding.new([
@@ -268,7 +282,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, cab_strip, ride_card, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -461,8 +475,12 @@ func _process(delta: float) -> void:
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
-		_hiding.step(delta, _in_the_open(folks.seen_spots()))
-		_sounds.ears = folks.spot if arrival == null else arrival.eye
+		# Riding, what's in front of my cab thins too, as it does in front of me.
+		var seen := folks.seen_spots()
+		if _ride_eye.is_finite():
+			seen[RIDE_SPOT] = Hiding.spots_on(_ride_eye)
+		_hiding.step(delta, _in_the_open(seen))
+		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep())
@@ -472,7 +490,7 @@ func _process(delta: float) -> void:
 		screen.lightning(0.0)
 	_show_cab(delta)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
-	_radios.step(delta, _sounds.ears, not is_here or ride_card.visible)
+	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	_look_at_middle()
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
@@ -715,30 +733,74 @@ func empty() -> void:
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
-# Wal's cab where I am, the strip while it waits, and the ride card while I'm on the road, whose music is the cab's radio.
-# The strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
+# Wal's cabs where I am, the strip while one waits, and the ride while I'm on the road, whose music is the cab's radio. The
+# strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
 # waiting.
 func _show_cab(delta: float) -> void:
 	if not Session.is_in():
 		_put_cab_away()
 		return
 	var state := Session.state
-	cab_look.follow(state, Pages.now(state), folks.place, _highway.heard)
+	# Between the host's clock changes a friend's PC keeps the ride's clock going by its own frames, as the cook clock does.
+	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
+		_since_clock += delta
+	var now := CabLook.view_now(state, _since_clock)
+	var riding := RideView.cab_of(state, Session.me)
+	var ride := {}
+	if riding != "":
+		var cab := Taxi.cab_of(state, riding)
+		var since: float = (now - cab.until) * Day.SECONDS_AN_HOUR
+		var left: float = (cab.at - now) * Day.SECONDS_AN_HOUR
+		ride = {"key": riding, "phase": RideView.phase(since, left), "at": cab.at}
+		# In the dark, where I'm going is drawn under it, so I step out there the moment the cab stops.
+		var ahead := Town.IN_TOWN if riding == "out" else Town.STOP
+		if not ride.phase in ["off", "fading_out"] and folks.place != ahead:
+			folks.show_ahead(ahead)
+			show_place(ahead)
+		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left))
+	else:
+		ride_view.ease_out(delta)
+	var poses := CabLook.follow_all([cab_look, other_cab], state, now, folks.place, _highway.heard, _cabs_seen)
+	_follow_my_cab(ride, poses, state, now, delta)
 	cab_strip.show_for(state, Session.me)
 	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
 	if cab_strip.visible:
 		cab_strip.reset_size()
 		var under := talk.top_of_board() if talk != null else hud.top_of_bar()
 		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, under - cab_strip.size.y - Hud.GAP).round()
-	ride_card.follow(state, Session.me, delta)
-	_radios.music.cab_level = _radios.volume.level() if ride_card.visible else -1.0
+	_radios.music.cab_level = _radios.volume.level() if riding != "" else -1.0
 
 
-# No cab, strip or card, at once, and the music back to its own.
+# Riding, my eye's on my cab as it drives off and as it pulls in, and in the dark on where it'll come into sight. Once I'm out,
+# it glides back to me, unless I've been put down somewhere else.
+func _follow_my_cab(ride: Dictionary, poses: Array, state: Dictionary, now: float, delta: float) -> void:
+	if not ride.is_empty():
+		var mine := poses.filter(func(pose: Dictionary) -> bool: return pose.key == ride.key and not pose.get("after", false))
+		if ride.phase == "dark":
+			var first := CabLook.poses(state, maxf(now, ride.at - CabLook.IN_SIGHT / Day.SECONDS_AN_HOUR + 0.0001), folks.place, _cabs_seen.duplicate(true), _highway.heard)
+			mine = first.filter(func(pose: Dictionary) -> bool: return pose.key == ride.key and not pose.get("after", false))
+		if not mine.is_empty():
+			_ride_eye = mine[0].at
+			_ride_place = folks.place
+		return
+	if not _ride_eye.is_finite():
+		return
+	if _ride_place != folks.place:
+		_ride_eye = Vector2.INF
+		return
+	_ride_eye = _ride_eye.lerp(folks.spot, 1.0 - exp(-delta * RIDE_EYE_GLIDES))
+	if _ride_eye.distance_to(folks.spot) < 0.02:
+		_ride_eye = Vector2.INF
+
+
+# No cab, strip or black, at once, and the music back to its own.
 func _put_cab_away() -> void:
 	cab_look.show_pose({})
+	other_cab.show_pose({})
+	_cabs_seen.clear()
 	cab_strip.visible = false
-	ride_card.visible = false
+	ride_view.put_away()
+	_ride_eye = Vector2.INF
 	_radios.music.cab_level = -1.0
 
 
@@ -793,6 +855,7 @@ func _stop_parts() -> Array:
 # I've come to the stop or to town: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
 # and Builds, with the town's ground and people round it in town.
 func show_place(where: String) -> void:
+	places_shown += 1
 	build_mode.close()
 	map.close()
 	close_panel()
@@ -842,7 +905,10 @@ func _step_town(delta: float, may_make: bool) -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
-	# I've been sent somewhere: into the cab, to town or home. I'm put down where I landed, and the place changes on screen.
+	if change.do == "clock":
+		_since_clock = 0.0
+	# I've been sent somewhere: into the cab, to town or home. I'm put down where I landed, and the place changes on screen,
+	# unless the ride's already drawn it (see _show_cab).
 	if change.do == "person" and change.get("name") == Session.me and Session.state.people.has(Session.me):
 		var me: Dictionary = Session.state.people[Session.me]
 		if me.get("moves", 0) != folks.moves:
@@ -2541,6 +2607,8 @@ func _middle() -> Vector2:
 	var arrival := around.arrival
 	if arrival != null:
 		return arrival.eye
+	if _ride_eye.is_finite():
+		return _ride_eye
 	return build_mode.eye if build_mode.is_on else folks.spot
 
 

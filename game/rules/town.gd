@@ -15,12 +15,14 @@ const SIZE := Vector2i(64, 40)
 # The host's town is this far along from the stop, so every reach, serving and blocking check at the stop is too far.
 const OFFSET := Vector2(1000.0, 0.0)
 const RIDING_SPOT := Vector2(-500.0, 0.0)
-# The cab at the town rank, facing along +x.
-const RANK := Vector2(12.0, 19.0)
-# One for each player, on the north footpath beside the rank, as Plot.START_SPOTS.
+# The cab at the town rank, facing along +x: in the middle of the main street, in front of Bert's, its box clear of the
+# verandah posts.
+const RANK := Vector2(31.0, 19.0)
+# One for each player, nearest first, on the north footpath beside the rank, as Plot.START_SPOTS: clear of the verandah posts
+# and of the cells in front of the doors, and at least Taxi.LANDS_APART from each other, so ten friends land on ten spots.
 const ARRIVES: Array[Vector2] = [
-	Vector2(11.5, 17.4), Vector2(13.0, 17.4), Vector2(10.0, 17.4), Vector2(14.5, 17.4), Vector2(8.5, 17.4),
-	Vector2(11.5, 16.7), Vector2(13.0, 16.7), Vector2(10.0, 16.7), Vector2(14.5, 16.7), Vector2(8.5, 16.7),
+	Vector2(31.0, 17.4), Vector2(30.0, 17.4), Vector2(32.0, 17.4), Vector2(29.0, 17.4), Vector2(33.0, 17.4),
+	Vector2(30.5, 16.45), Vector2(31.5, 16.45), Vector2(29.5, 16.45), Vector2(28.5, 16.45), Vector2(33.5, 16.45),
 ]
 # Open from OPENS to SHUTS, in hours of the day.
 const OPENS := 9.0
@@ -47,9 +49,9 @@ const FACADES := [
 # The street, which TownGround draws. Rows of cells along x.
 const BITUMEN := Rect2i(0, 18, 64, 6)
 const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
-# The TALLOWWOOD sign's middle: on the grass across the road from the rank, where it's seen on arriving. Its board runs along
-# SIGN_ALONG, so it faces the town's camera as Main first turns it (see Main.TOWN_TURN), and its two posts are SIGN_LONG apart
-# less a little at each end.
+# The TALLOWWOOD sign's middle: on the grass across the road at the street's west end, where it's seen on arriving. Its board
+# runs along SIGN_ALONG, so it faces the town's camera as Main first turns it (see Main.TOWN_TURN), and its two posts are
+# SIGN_LONG apart less a little at each end.
 const SIGN := Vector2(9.5, 27.6)
 const SIGN_ALONG := Vector2(0.70710678, 0.70710678)
 const SIGN_LONG := 4.6

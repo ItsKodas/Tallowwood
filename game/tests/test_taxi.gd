@@ -113,6 +113,24 @@ func test_one_fare_for_a_full_cab(t):
 	t.eq(spots.size(), ALL.size(), "each on their own spot")
 
 
+# The most friends there can be, all in one cab: each lands on their own spot beside the rank, none on top of another.
+func test_ten_riders_land_on_ten_spots(t):
+	var ten := ALL + ["Ed", "Fi", "Gus", "Hal"]
+	t.eq(ten.size(), Session.MOST_PLAYERS, "")
+	cab_waiting(ten)
+	for name in ten:
+		t.eq(hop_in_at_the_stop(name), "", name)
+	t.eq(land.request(SAM, "taxi_go", {}), "")
+	pass_time(12.0)
+	var spots: Array = []
+	for name in ten:
+		t.eq(Homestead.where_of(land.state, name), Town.IN_TOWN, name)
+		var spot := Town.to_local(land.spot_of(name))
+		t.ok(spots.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= Taxi.LANDS_APART), "%s on their own spot: %s" % [name, spot])
+		spots.append(spot)
+	t.eq(spots.size(), 10, "")
+
+
 func test_ringing_takes_no_contact_or_call(t):
 	on_land()
 	land.phone.add_contact(SAM, 500, "ute", false)
@@ -328,7 +346,8 @@ func test_hopping_out_in_town_lands_clear_of_friends(t):
 	on_land([SAM, JO], 12.0)
 	in_town(SAM, 0)
 	in_town(JO, 1)
-	land.stand(SAM, Town.to_sim(Vector2(12.2, 17.4)))
+	# Between the two nearest spots, so neither is clear.
+	land.stand(SAM, Town.to_sim(Town.ARRIVES[0].lerp(Town.ARRIVES[1], 0.5)))
 	t.eq(hop_in_at_the_rank(JO), "", "")
 	t.eq(land.request(JO, "taxi_hop_out", {}), "", "")
 	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")

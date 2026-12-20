@@ -311,6 +311,16 @@ func go_to_place(where: String, landed: Vector2, sent_moves: int) -> void:
 		change(player)
 
 
+# Riding, the place I'm going to is drawn before I get there, under the ride's black, so I step out the moment the cab stops:
+# everyone there is drawn or not for it, and I stay hidden. The host lands me there later with go_to_place, which then finds
+# the place already drawn. Until then what I send is in its cells, and the host drops it, as it does anything a rider sends.
+func show_ahead(where: String) -> void:
+	place = where
+	_is_blocked_old = true
+	for player in Session.state.people:
+		change(player)
+
+
 # Whether I'm in the cab, and so hidden and still.
 func is_riding() -> bool:
 	return Session.is_in() and Homestead.where_of(Session.state, Session.me) == Town.RIDING

@@ -379,14 +379,20 @@ func _is_where_now(player: String, position: Vector2, moves: int) -> bool:
 	return false
 
 
-# For the host: whether they get the road's news. Only at the stop, or in the cab while it waits at the stand there.
+# For the host: whether they get the road's news. At the stop, in the cab while it waits at the stand there, and in any cab on
+# the road, out, home or last, whose rider watches it drive off up the highway or pull in along it.
 func _hears_the_road(player: String) -> bool:
 	var where_now := Homestead.where_of(state, player)
 	if where_now == Town.STOP:
 		return true
-	var taxi: Variant = state.get("taxi", {})
-	var cab: Variant = taxi.get("out", {}) if taxi is Dictionary else {}
-	return where_now == Town.RIDING and cab is Dictionary and cab.get("doing", "") == "waiting" and player in cab.get("riders", [])
+	if where_now != Town.RIDING:
+		return false
+	for key in Taxi.CABS:
+		var cab := Taxi.cab_of(state, key)
+		var doing: String = cab.get("doing", "")
+		if player in cab.get("riders", []) and (doing == "going" or doing == "waiting" and key == "out"):
+			return true
+	return false
 
 
 # Called by _process. Tests call it to make time pass faster. Anyone hearing a signal may leave, host or join. Then _link
