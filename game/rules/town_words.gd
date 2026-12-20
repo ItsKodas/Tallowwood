@@ -26,6 +26,9 @@ const JOIN_LATE := "%s in town, back by five."
 const LATE_FROM := 16.0
 # A list of things names this many kinds, then how many more.
 const MOST_THINGS := 2
+# What Ray, Col or Dot remember, said as their hello: to whoever placed the order, and to anyone else.
+const YOU_GOT := "You got %s off me. All good with it?"
+const MATE_GOT := "Your mate %s got %s off me."
 
 
 # Up to three names, then how many others: "Sam", "Sam and Jo", "Sam, Jo and Kim", "Sam, Jo, Kim and 7 others".
@@ -140,6 +143,17 @@ static func pallet(buyers: Array) -> String:
 # The morning card's line when Bert's put new finds out: how many, not what, so there's still something to find in town.
 static func at_berts(items: Array) -> String:
 	return AT_BERTS % ("a new thing" if items.size() == 1 else "%d new things" % items.size())
+
+
+# What a keeper remembers, said to me: the last order from their shop, who placed it and its dearest thing. "" with nothing
+# remembered, when they're not one of us now, or when it was more than TownStock.REMEMBERS days ago.
+static func remembers(in_state: Dictionary, shop: String, me: String) -> String:
+	var one: Variant = in_state.get("town", {}).get("remembers", {}).get(shop)
+	if not one is Dictionary or not in_state.get("people", {}).has(one.by) or in_state.day - one.day > TownStock.REMEMBERS:
+		return ""
+	if one.by == me:
+		return YOU_GOT % TownStock.the(one.item)
+	return MATE_GOT % [one.by, TownStock.the(one.item)]
 
 
 # The morning card's line, once, the first morning there's a town to go to.

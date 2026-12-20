@@ -35,6 +35,8 @@ const CHANGES_EVERY := 3
 const CHANGES := 2
 # The town pallet comes the next morning at this hour.
 const PALLET_HOUR := 8.0
+# Ray, Col and Dot remember the last order from their shop for this many days.
+const REMEMBERS := 7
 
 # price is in dollars. big things come on the town pallet. line is where it came from, for Bert's.
 const ABOUT := {

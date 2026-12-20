@@ -3,7 +3,8 @@ extends Node3D
 
 # Tallowwood's own people, the same on every PC and never in the save: Lorna, Bert, Ray, Col and Dot behind their counters,
 # two locals on the benches and one looking in Ray's window. They're figures in fixed looks, drawn as everyone is. A keeper says
-# hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open.
+# hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open. Ray, Col and Dot's hello is what
+# they remember, the first time I'm there to hear it (hello_for).
 #
 # Their wares too: what's on each display, drawn by TownThingsLook on top of it, with a price tag over it ("$45", or "Sold"
 # on one of Bert's that's gone), which Overlay draws for the shop I'm in.
@@ -52,6 +53,9 @@ var _people := {}
 var _places := {}
 # The shops whose keeper has said hello this visit.
 var _greeted := {}
+# Each memory I've heard a keeper say, [shop, by, item, day], so it's said to me once. This PC's own, for the session: never
+# saved or sent.
+var _heard := []
 # What's drawn on each display: {id: {item, node, tag_at}}. node is null on one that's sold.
 var _wares := {}
 
@@ -130,9 +134,22 @@ func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 		var shop: String = KEEPERS[id]
 		if not _greeted.has(shop) and _people.has(id) and me.distance_to(_places[id].at) <= HELLO_WITHIN and Town.shop_at(me) == shop:
 			_greeted[shop] = true
-			var hellos: Array = Town.SHOPS[shop].hellos
-			out.append([id, hellos[randi() % hellos.size()]])
+			out.append([id, hello_for(Session.state, shop, Session.me, randi(), _heard)])
 	return out
+
+
+# A keeper's hello to me, a player's name: what they remember, if I've not heard it yet (and now I have), or else one of their
+# hellos, by pick.
+static func hello_for(in_state: Dictionary, shop: String, me: String, pick: int, heard: Array) -> String:
+	var words := TownWords.remembers(in_state, shop, me)
+	if words != "":
+		var one: Dictionary = in_state.town.remembers[shop]
+		var memory := [shop, one.by, one.item, one.day]
+		if not memory in heard:
+			heard.append(memory)
+			return words
+	var hellos: Array = Town.SHOPS[shop].hellos
+	return hellos[pick % hellos.size()]
 
 
 # What's on a display to buy, or "" for none: one of Bert's that's sold, or a find someone's found.

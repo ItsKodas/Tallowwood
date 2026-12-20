@@ -307,6 +307,27 @@ func test_keepers_say_hello(t):
 	main.folks.spot = Vector2(54.5, 14.5)
 	await frames(3)
 	t.eq(says.keys(), [], "once a visit")
+	# Jo's radio's been delivered: walking into Ray's, Ray says so, once.
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.town_trade.remember("rays", JO, "wireless")
+	tell()
+	main.folks.spot = Vector2(45.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [TownFolk.RAY], "Ray says hello")
+	if says.has(TownFolk.RAY):
+		t.eq(says[TownFolk.RAY].words, "Your mate Jo got the radio off me.", "")
+	says.clear()
+	# Next visit, one of his ordinary hellos.
+	await home()
+	await to_town()
+	main.folks.spot = Vector2(45.5, 17.5)
+	await frames(3)
+	says.clear()
+	main.folks.spot = Vector2(45.5, 14.5)
+	await frames(3)
+	t.eq(says.keys(), [TownFolk.RAY], "Ray says hello again")
+	if says.has(TownFolk.RAY):
+		t.ok(Town.SHOPS.rays.hellos.has(says[TownFolk.RAY].words), "%s" % says[TownFolk.RAY].words)
 	close_main()
 
 

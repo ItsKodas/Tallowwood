@@ -7,7 +7,7 @@ extends RefCounted
 # tomorrow's free town pallet: an order from "town", which the phone never shows, counts or cancels. When one's full, another
 # starts, up to MOST_PALLETS a day. Phone stock goes in your bag or not at all: the phone's there to have it delivered.
 #
-# state.town is {shown, since, found, changes_on, trips, told}:
+# state.town is {shown, since, found, changes_on, trips, told, remembers}:
 #   shown: what's on each of Bert's displays, by slot, or "" for one sold today. By morning it has an ordinary piece.
 #   since: the day each slot's item went on show.
 #   found: {item: {by, day}} for each find that's been bought, by whom and on what day.
@@ -15,6 +15,8 @@ extends RefCounted
 #   trips: {name: {carried: {item: count}, coming: {item: count}}}: what each of us bought in town today, brought home or on
 #     the pallet.
 #   told: whether the morning card has said there's a town to go to.
+#   remembers: {shop: {by, item, day}} for Ray's, Col's and Dot's: the last order from each, a phone order once it's delivered
+#     or a buy in person, who placed it, its dearest thing and the day. Each keeper says so as their hello (TownWords.remembers).
 
 const NOT_IN_TOWN := "You're not in town."
 const SHUT := "%s is shut. Opens at 9."
@@ -63,6 +65,20 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 		town.trips[name] = _trip_in_counts(town.trips[name])
 	if not town.get("told") is bool:
 		town.told = false
+	town.remembers = _memories(town.get("remembers"))
+
+
+# The memories kept from a save: only Ray's, Col's and Dot's, each {by, item, day} with a name, a real item and a whole day.
+static func _memories(was: Variant) -> Dictionary:
+	var out := {}
+	if not was is Dictionary:
+		return out
+	for shop in was:
+		var one: Variant = was[shop]
+		if shop is String and TownStock.BUSINESSES.has(shop) and one is Dictionary and one.get("by") is String \
+				and one.get("item") is String and Things.ITEMS.has(one.item) and one.get("day") is int:
+			out[shop] = {"by": one.by, "item": one.item, "day": one.day}
+	return out
 
 
 # A trip as counts, {carried: {item: count}, coming: {item: count}}. A step-1 save's lists, one entry per item, are counted.
@@ -223,9 +239,35 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 	var trip: Dictionary = town.trips.get_or_add(name, {"carried": {}, "coming": {}})
 	var counts: Dictionary = trip["coming" if is_coming else "carried"]
 	counts[item] = counts.get(item, 0) + many
+	if TownStock.BUSINESSES.has(build.shop):
+		town.remembers[build.shop] = {"by": name, "item": item, "day": state.day}
 	land.change({"do": "town", "town": town})
 	land.change({"do": "town_bought", "by": name, "item": item, "many": many, "is_coming": is_coming})
 	return ""
+
+
+# Ray's, Col's or Dot's keeper remembers name's order, with its dearest thing: a phone order, now it's delivered. Buying in
+# person is remembered in buy's own town change.
+func remember(shop: String, name: String, item: String) -> void:
+	var land := _home()
+	if not TownStock.BUSINESSES.has(shop) or not Things.ITEMS.has(item):
+		return
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.remembers[shop] = {"by": name, "item": item, "day": land.state.day}
+	land.change({"do": "town", "town": town})
+
+
+# What cost most in an order from a phone business: count times the business's price. A tie goes to the first in what it sells.
+static func main_item(business: String, goods: Dictionary) -> String:
+	var sells: Dictionary = Pages.BUSINESSES[business].sells
+	var out := ""
+	var most := -1
+	for item: String in sells:
+		var cost: int = goods.get(item, 0) * sells[item]
+		if goods.has(item) and cost > most:
+			out = item
+			most = cost
+	return out
 
 
 # Onto the first of today's town orders with room for it, or a new one if they're all full, unless there are MOST_PALLETS.
