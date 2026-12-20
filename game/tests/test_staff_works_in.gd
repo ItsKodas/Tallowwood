@@ -121,3 +121,32 @@ func test_staff_in_a_zone_park_by_it(t):
 	works_in("Mo", other)
 	var first: int = Tills.in_zone(land.state, other)[0]
 	t.eq(land.staff.parks_by({"staff": "Mo"}), Plot.middle_of(land.state.builds[first]).x, "")
+
+
+# A Stocker who works in one zone takes rotten and burnt food to the bin only from that zone's storage: the shop's shelves
+# first, then the rest of the zone. Anywhere, from every shop and the back store, as before.
+func test_a_stocker_in_a_zone_bins_only_that_zone(t):
+	shop()
+	var other := other_shop()
+	var back := out_back(Vector2i(30, 12))
+	put("bin", Vector2i(36, 8))
+	for id in [crate_in, other_crate, back]:
+		fill(id, {"rotten_food": 3})
+	var walker := {"name": "Mo", "at": Vector2(30.5, 5.5)}
+	var from := func(run: Callable) -> Array:
+		var ids := []
+		for pickup in run.call().get("pickups", []):
+			if not pickup.id in ids:
+				ids.append(pickup.id)
+		ids.sort()
+		return ids
+	var runs: Array = land.staff._bin_runs(land.state, walker, zone)
+	t.eq([from.call(runs[0]), from.call(runs[1])], [[crate_in], [crate_in]], "their zone's shelves, and nothing outside it")
+	runs = land.staff._bin_runs(land.state, walker, other)
+	t.eq([from.call(runs[0]), from.call(runs[1])], [[other_crate], [other_crate]], "")
+	runs = land.staff._bin_runs(land.state, walker, Staff.ANYWHERE)
+	var shelves := [crate_in, other_crate]
+	shelves.sort()
+	var every := [crate_in, other_crate, back]
+	every.sort()
+	t.eq([from.call(runs[0]), from.call(runs[1])], [shelves, every], "Anywhere: every shop's, then everywhere")
