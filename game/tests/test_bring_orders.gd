@@ -231,6 +231,8 @@ func test_a_plate_from_the_fryer_claims_an_order(t):
 	assert(Zones.zone_of(land.state, fryer) == zone, "the fryer's in the zone")
 	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
 	salads()
+	# Potatoes for a batch, so the chips can be made and nobody's told they're out (Task 6).
+	fill(crate_in, {"potatoes": 4})
 	var one := ordered(["garden_salad"], "hot_chips")
 	land.set_build(fryer, {"hanging": {"item": "hot_chips", "count": 1, "cold_at": land.state.cook_clock + 60.0}})
 	# In front of it, as test_fryer stands.

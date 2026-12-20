@@ -680,14 +680,57 @@ func _has_nearby(counter: Dictionary, dish: String) -> bool:
 
 func _give_up(shopper: Dictionary, words: String) -> void:
 	var home := _home()
+	_off_the_line(shopper)
+	if words != "":
+		home.change({"do": "says", "id": shopper.id, "words": words})
+	home.today.gave_up = home.today.get("gave_up", 0) + 1
+	_head_back(shopper)
+
+
+# Out of the line: their ticket at the front, if it's still theirs, is cleared.
+func _off_the_line(shopper: Dictionary) -> void:
+	var home := _home()
 	if home.state.builds.has(shopper.get("counter", 0)):
 		var ticket: Variant = home.state.builds[shopper.counter].get("ticket")
 		if ticket != null and ticket.id == shopper.id:
 			home.set_build(shopper.counter, {"ticket": null, "served_by": ""})
 	shopper.erase("counter")
-	if words != "":
-		home.change({"do": "says", "id": shopper.id, "words": words})
-	home.today.gave_up = home.today.get("gave_up", 0) + 1
+
+
+# Told what they ordered is out, at the till or where they wait: the first of the dishes they were hungry for, in the order
+# they drew them, that the till sells and isn't in out (every dish Out of it there now). With the till gone, any of the
+# dishes its zone keeps, or with that gone too, any not out. What they were told is out comes off their list for good, so
+# they never go back to it. It's what they've ordered now, and their wait goes on as it was, ring and all. With none, they
+# go without a fuss (_leave_politely), and it gives "".
+func choose_again(id: int, till: int, out: Array) -> String:
+	var one := shopper(id)
+	if one.is_empty():
+		return ""
+	var state := _home().state
+	var menu: Array
+	if state.builds.has(till):
+		# What it sells, shut or not: whoever's already at it is still served. A hot dish only where it's kept, as for
+		# anyone deciding to stop (_open_counters).
+		var kept := Tills.dishes_kept(state, Zones.zone_of(state, till))
+		menu = Tills.sells(state, till).filter(func(item): return Dishes.is_dish(item) and (not Dishes.is_hot(item) or item in kept))
+	else:
+		var zone: int = state.get("meal_orders", {}).get(id, {}).get("zone", 0)
+		menu = Tills.dishes_kept(state, zone) if state.get("zones", {}).has(zone) else Dishes.ALL
+	var told: String = one.get("ordered", "")
+	one.hungry = one.get("hungry", []).filter(func(dish): return dish != told)
+	for dish: String in one.hungry:
+		if dish in menu and not dish in out:
+			one.ordered = dish
+			return dish
+	_leave_politely(one, MealOrders.NO_WORRIES)
+	return ""
+
+
+# Off home with a friendly word, the way they came: their ticket or their order goes with them. Not giving up: nothing's
+# counted.
+func _leave_politely(shopper: Dictionary, words: String) -> void:
+	_off_the_line(shopper)
+	_home().change({"do": "says", "id": shopper.id, "words": words})
 	_head_back(shopper)
 
 

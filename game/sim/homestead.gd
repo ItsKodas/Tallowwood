@@ -959,6 +959,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.serve(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bring":
 			return service.bring(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"tell":
+			return service.tell(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"parking":
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
