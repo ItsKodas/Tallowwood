@@ -1413,7 +1413,8 @@ func _pick_post() -> void:
 		_sounds.play("tick")
 
 
-# The phone key (Tab or P) opens it where I left it. app opens it at that app, or goes to it if it's open.
+# The phone key (Tab or P) opens it where I left it, on the same page. app opens it at the top of that app, or goes to it if
+# it's open.
 func toggle_phone(app := "") -> void:
 	if panel is PhonePanel and app != "" and panel.app != app:
 		panel.show_app(app)
@@ -1421,7 +1422,7 @@ func toggle_phone(app := "") -> void:
 		close_panel()
 	elif not folks.is_asleep():
 		hands.stop()
-		_open(PhonePanel.new(app if app != "" else PhonePanel.last_app))
+		_open(PhonePanel.new(app, false) if app != "" else PhonePanel.new(PhonePanel.last_app, true))
 
 
 # The world's Set up: the phone, sideways on Storage, with that one picked.
@@ -1657,6 +1658,8 @@ func close_panel() -> void:
 	if panel is CharacterPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
+	if panel is PhonePanel:
+		panel.put_away()
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
 		panel.queue_free()
@@ -2174,6 +2177,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_panel()
 		elif hands.mode != "" and not around.has_menu():
 			hands.stop()
+		# Esc is Back on the phone, and only puts it away from the home screen.
+		elif panel is PhonePanel and panel.app != PhonePanel.HOME:
+			panel.go_back()
 		elif panel != null:
 			close_panel()
 		else:

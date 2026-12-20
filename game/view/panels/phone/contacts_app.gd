@@ -33,6 +33,17 @@ func go_back() -> void:
 		show_all()
 
 
+# Who I'm looking at, for the phone to come back to.
+func where() -> Variant:
+	return id
+
+
+# Back to someone, if they're still in the book. Otherwise the list stays.
+func go_to(page: Variant) -> void:
+	if page is int and page != 0:
+		show_one(page)
+
+
 func _book() -> Dictionary:
 	return Phone.book_of(Session.state, Session.me) if Session.is_in() else {}
 

@@ -150,6 +150,21 @@ func _tabs() -> Control:
 	return out
 
 
+# The tab and what's picked, for the phone to come back to.
+func where() -> Variant:
+	return {"tab": tab, "picked": picked_ids.duplicate()}
+
+
+# Back to a tab, with the storage that was picked, less any that's been taken down since.
+func go_to(page: Variant) -> void:
+	if not page is Dictionary:
+		return
+	if page.get("picked") is Array:
+		pick(page.picked)
+	if page.get("tab") in [STORAGE_TAB, ZONES_TAB]:
+		show_tab(page.tab)
+
+
 # Each tab keeps what's picked on it. The map picks storage or zones to match.
 func show_tab(which: String) -> void:
 	if which == tab:

@@ -468,8 +468,11 @@ func test_wasd_pans_the_map_and_doesnt_walk_me(t):
 	t.ok(main.folks.keys.are_free(), "and the keys come back")
 	main.toggle_phone(PhonePanel.STORAGE)
 	await frames()
+	# Esc is Back: Storage goes home, and home puts the phone away.
 	press(KEY_ESCAPE)
-	t.eq(main.panel, null, "so does Esc")
+	t.ok(main.panel is PhonePanel and main.panel.app == PhonePanel.HOME, "Esc goes home first")
+	press(KEY_ESCAPE)
+	t.eq(main.panel, null, "then puts it away")
 	await frames()
 	t.ok(main.folks.keys.are_free(), "")
 	close_main()

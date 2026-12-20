@@ -81,6 +81,17 @@ func _ready() -> void:
 			_is_stale = true)
 
 
+# The bay that's picked, for the phone to come back to.
+func where() -> Variant:
+	return map.picked_id
+
+
+# Back to a bay. One that's gone is dropped when it's shown.
+func go_to(page: Variant) -> void:
+	if page is int and page != 0:
+		pick(page)
+
+
 func pick(id: int) -> void:
 	map.picked_id = id
 	map.queue_redraw()

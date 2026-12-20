@@ -837,3 +837,122 @@ func test_backspace_goes_back(t):
 	t.eq(Keys.clashes(), [], "Backspace is shared with Undo a string, not a clash")
 	main.free()
 	leave_session()
+
+
+# A game on screen with the phone's keys working, for the tests below.
+func _main_with_phone() -> Main:
+	var tree: SceneTree = Engine.get_main_loop()
+	in_session()
+	var main: Main = load("res://view/main.tscn").instantiate()
+	main.reads_command_line = false
+	main.uses_router = false
+	main.uses_discord = false
+	main.moves_mouse = false
+	main.settings_path = "user://test_view.cfg"
+	await tree.process_frame
+	tree.root.add_child(main)
+	main.around.arrives = false
+	main._on_joined(Plot.START, 0.0)
+	for frame in 2:
+		await tree.process_frame
+	return main
+
+
+func _done_with(main: Main) -> void:
+	main.close_panel()
+	main.free()
+	DirAccess.remove_absolute("user://test_view.cfg")
+	PhonePanel.last_app = PhonePanel.HOME
+	PhonePanel.last_page = null
+	leave_session()
+
+
+func _esc(main: Main) -> void:
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	main._unhandled_input(esc)
+	await Engine.get_main_loop().process_frame
+
+
+func _phone_key(main: Main) -> void:
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	tab.keycode = KEY_TAB
+	tab.pressed = true
+	main._hear_key(tab)
+	for frame in 2:
+		await Engine.get_main_loop().process_frame
+
+
+# Esc is Back on the phone: up one screen at a time, and it only puts the phone away from the home screen.
+func test_esc_goes_back_and_closes_only_from_home(t):
+	var main: Main = await _main_with_phone()
+	var shop: String = Pages.BUSINESSES.keys()[0]
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await Engine.get_main_loop().process_frame
+	main.panel.delivery().show_one(shop)
+	await _esc(main)
+	t.ok(main.panel is PhonePanel, "Esc on a shop keeps the phone open")
+	t.eq([main.panel.app, main.panel.delivery().from], [PhonePanel.DELIVERY, ""], "and goes back to the list")
+	await _esc(main)
+	t.ok(main.panel is PhonePanel, "Esc on the list keeps it open")
+	t.eq(main.panel.app, PhonePanel.HOME, "and goes home")
+	await _esc(main)
+	t.eq(main.panel, null, "Esc on the home screen puts it away")
+	_done_with(main)
+
+
+# Tab puts the phone away and brings it back on the very page it was on.
+func test_tab_brings_the_phone_back_where_it_was(t):
+	var main: Main = await _main_with_phone()
+	var shop: String = Pages.BUSINESSES.keys()[1]
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await Engine.get_main_loop().process_frame
+	main.panel.delivery().show_one(shop)
+	await _phone_key(main)
+	t.eq(main.panel, null, "Tab puts it away")
+	await _phone_key(main)
+	t.ok(main.panel is PhonePanel, "Tab gets it out")
+	t.eq([main.panel.app, main.panel.delivery().from], [PhonePanel.DELIVERY, shop], "on the same shop")
+	_done_with(main)
+
+
+# Storage comes back on the tab it was on, with the same storage picked.
+func test_tab_brings_storage_back_on_its_tab(t):
+	var main: Main = await _main_with_phone()
+	main.toggle_phone(PhonePanel.STORAGE)
+	await Engine.get_main_loop().process_frame
+	main.panel.storage().show_tab(StorageApp.ZONES_TAB)
+	await _phone_key(main)
+	await _phone_key(main)
+	t.ok(main.panel is PhonePanel, "out again")
+	t.eq([main.panel.app, main.panel.storage().tab], [PhonePanel.STORAGE, StorageApp.ZONES_TAB], "on the Zones tab")
+	_done_with(main)
+
+
+# Opening the phone at an app on purpose, as Set up does, starts that app afresh rather than where it was left.
+func test_opening_at_an_app_starts_it_afresh(t):
+	var main: Main = await _main_with_phone()
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await Engine.get_main_loop().process_frame
+	main.panel.delivery().show_one(Pages.BUSINESSES.keys()[0])
+	main.close_panel()
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await Engine.get_main_loop().process_frame
+	t.eq(main.panel.delivery().from, "", "the list of everyone")
+	_done_with(main)
+
+
+# A shop that's no longer listed by the time the phone comes back out: the list instead.
+func test_a_page_thats_gone_comes_back_as_the_list(t):
+	in_session()
+	PhonePanel.last_app = PhonePanel.DELIVERY
+	PhonePanel.last_page = "no such shop"
+	var phone: PhonePanel = await shown(PhonePanel.new(PhonePanel.DELIVERY, true))
+	t.eq([phone.app, phone.delivery().from], [PhonePanel.DELIVERY, ""], "the list")
+	phone.free()
+	PhonePanel.last_app = PhonePanel.HOME
+	PhonePanel.last_page = null
+	await Engine.get_main_loop().process_frame
+	leave_session()
