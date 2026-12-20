@@ -179,6 +179,12 @@ func test_every_good_shows_its_keep_back(t):
 	for pair in [[bell, "fruit_cup"], [bell, Tills.EVERYTHING], [card, Tills.EVERY_DISH]]:
 		var buttons: Array = pair[0].tiles[pair[1]].find_children("*", "ChunkyButton", true, false)
 		t.eq(buttons, [pair[0].offs[pair[1]]], "%s has only its x" % pair[1])
+	# x is well off from +, and isn't a button like it.
+	var plus: ChunkyButton = ways(card.keep_boxes.wood)[1]
+	var off: ChunkyButton = card.offs.wood
+	t.ok(off.get_global_rect().position.x - plus.get_global_rect().end.x >= TillCard.BEFORE_X, "%s from + to x" % (off.get_global_rect().position.x - plus.get_global_rect().end.x))
+	t.ok(off is TillCard.Off and not plus is TillCard.Off, "")
+	t.eq(off.tooltip_text, TillCard.STOP_SELLING % Things.ITEMS.wood.name, "")
 	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [Things.ITEMS.wood.name, Things.ITEMS.fruit_cup.name], "named on hover, as + Add's icons are")
 	t.ok(card.tiles[Tills.EVERY_DISH].find_children("*", "PixelLabel", true, false).any(func(label): return label.text == "Every dish"), "")
 	panel.free()
@@ -268,6 +274,28 @@ func test_a_redraw_keeps_a_number_not_yet_heard(t):
 		panel.refresh_for(change)
 	t.ok(card.keep_boxes.has("stone"), "redrawn")
 	t.eq([card.keep_boxes.wood.many, sent], [3, [3]], "not put back")
+	panel.free()
+	leave_session()
+
+
+# The same through the whole list drawn again: a friend's new till in the zone.
+func test_a_new_till_keeps_a_number_not_yet_heard(t):
+	in_session()
+	var zone := a_cafe()
+	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var box: KeepBox = panel.card_of(counter_id).keep_boxes.wood
+	box.changed.disconnect(box.changed.get_connections()[0].callable)
+	box._add(3)
+	box._send()
+	land.take_changes()
+	var other := put("honesty_box", Vector2i(26, 12))
+	t.eq(zone_of(other), zone, "")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	var card: TillCard = panel.card_of(counter_id)
+	t.ok(panel.cards().size() == 4 and card.keep_boxes.wood != box, "redrawn")
+	t.eq(card.keep_boxes.wood.many, 3, "not put back")
 	panel.free()
 	leave_session()
 

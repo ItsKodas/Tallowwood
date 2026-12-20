@@ -19,12 +19,16 @@ const ADD := "+ Add"
 const KEEP_BACK := "Keep back"
 # Over a good's Keep back, which good it's for, and over its number, what it means.
 const KEEP_FOR := KEEP_BACK + ": %s"
-const LEFT_FOR_US := "Drivers leave this many for us"
-# Room inside a tile, round its - and +, and before its x, which is further off so it isn't pressed for +.
+const LEFT_FOR_US := "Drivers leave this many for us, at every till"
+# Over a tile's x.
+const STOP_SELLING := "Stop selling %s"
+# Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
+# unlike them so it isn't pressed for +.
 const TILE_ROOM := 6.0
 const TILE_PAD := Vector2(6.0, 1.0)
+const TILE_GAP := 6
 const X_PAD := Vector2(4.0, 1.0)
-const BEFORE_X := 8
+const BEFORE_X := 18
 const OPEN := "Open"
 const CLOSED := "Closed"
 const TAKE_AND_SERVE := "Take and serve"
@@ -228,13 +232,14 @@ func _tile(thing: String) -> ChunkyPanel:
 	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS) if is_words else ChunkyLine.new([{"icon": thing}])]
 	if thing in Things.GOODS:
 		var box := KeepBox.new()
-		box.tighten(TILE_PAD)
+		box.tighten(TILE_PAD, TILE_GAP)
 		box.say(KEEP_FOR % words_for(thing), LEFT_FOR_US)
 		box.changed.connect(func(many: int): Session.ask("keep", {"item": thing, "many": many}))
 		keep_boxes[thing] = box
 		parts.append(box)
-	var off := ChunkyButton.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
+	var off := Off.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
 	off.pad = X_PAD
+	off.tooltip_text = STOP_SELLING % words_for(thing)
 	off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	offs[thing] = off
 	for part: Control in parts:
@@ -252,3 +257,13 @@ func _tile(thing: String) -> ChunkyPanel:
 func _ask(action: String, args: Dictionary) -> void:
 	Session.ask(action, args)
 	touched.emit(till)
+
+
+# A tile's x: faint words with no box, which shows under the mouse as IconButton's does, so it never looks like - or +.
+class Off extends ChunkyButton:
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var is_lit := is_hovered() and not disabled
+		if is_lit:
+			brush.box(Rect2(Vector2.ZERO, size), ChunkyButton.LIT)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.LIGHT if is_lit else Chunky.FAINT)

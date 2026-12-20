@@ -61,8 +61,9 @@ func say(words: String, more := "") -> void:
 			part.tooltip_text = words + ". " + FASTER
 
 
-# Less room round - and +, for where it's one of many.
-func tighten(pad: Vector2) -> void:
+# Less room round - and +, for where it's one of many, and gap between them and the number.
+func tighten(pad: Vector2, gap: int) -> void:
+	add_theme_constant_override("separation", gap)
 	for part in get_children():
 		if part is ChunkyButton:
 			part.pad = pad

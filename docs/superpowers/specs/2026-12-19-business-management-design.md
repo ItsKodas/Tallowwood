@@ -922,12 +922,15 @@ without clicking. These are the calls made building it. Each says how to undo it
 - **Call made for the owner: the "Sells:" label is gone,** so every row of tiles starts at the card's left edge.
   An empty list still says it sells nothing. *Undo:* put `SELLS` back first in the flow.
 - **Call made for the owner: hovering a tile's icon names it,** as + Add's icons do. Hovering - or + says "Keep back:
-  Wood." before the Ctrl and Shift line, and the number says "Keep back: Wood. Drivers leave this many for us". *Undo:*
-  reword `KEEP_FOR` and `LEFT_FOR_US` in `till_card.gd`.
+  Wood." before the Ctrl and Shift line, and the number says "Keep back: Wood. Drivers leave this many for us, at every
+  till" (it's one number for the good, whichever till shows it). *Undo:* reword `KEEP_FOR` and `LEFT_FOR_US` in
+  `till_card.gd`.
 - **Call made for the owner: the tile uses the card's own edge colour (`TillCard.EDGE`), and - and + are smaller
-  buttons than elsewhere** (`TILE_PAD`), with the x set 8 units further off so it isn't pressed for +. In the smallest
-  window two goods fit a row (three at 1600x900), and a long list scrolls with the cards. *Undo:* change `TILE_PAD`,
-  `X_PAD`, `TILE_ROOM` or `BEFORE_X`.
+  buttons than elsewhere** (`TILE_PAD`), 6 units from the number (`TILE_GAP`). The x is set 18 units off (`BEFORE_X`)
+  and looks unlike them, after review: faint, with no box until the pointer is on it (as `IconButton` does), and it says
+  "Stop selling Wood" on hover. Two tiles fit a row at 1090x617 and at 1600x900 (three fitted there before the wider
+  gap), and a long list scrolls with the cards. *Undo:* change `TILE_PAD`, `TILE_GAP`, `X_PAD`, `TILE_ROOM` or
+  `BEFORE_X` (`BEFORE_X` 12 and `TILE_GAP` 4 bring back three a row at 1600x900), or make the x a plain `ChunkyButton`.
 - **Call made for the owner: picking a chip is gone,** and so is the separate Keep back row and what was picked being
   kept across redraws. A card drawn again (a friend changed its list) takes over each Keep back number that hasn't been
   heard back yet, so it isn't put back while the host hears it. *Undo:* none needed.
