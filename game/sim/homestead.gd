@@ -779,6 +779,7 @@ func arrive(name: String, look: Dictionary) -> void:
 func go_away(name: String) -> void:
 	_let_go(name)
 	taxi.forget(name)
+	town_trade.forget(name)
 	if state.people.has(name) and state.people[name].here:
 		set_person(name, {"here": false, "where": Town.STOP})
 		change({"do": "went", "name": name})

@@ -171,6 +171,11 @@ func buy(name: String, display: int, deliver: bool, many := 1, ask := -1) -> Str
 	return why
 
 
+# Someone's gone away: their last ask's forgotten.
+func forget(name: String) -> void:
+	_answered.erase(name)
+
+
 func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 	var land := _home()
 	var state := land.state

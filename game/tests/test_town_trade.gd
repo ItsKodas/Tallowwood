@@ -513,6 +513,9 @@ func test_a_repeated_ask_buys_once(t):
 	at(JO, radio)
 	t.eq(buy(JO, radio, false, 1, 10), "")
 	t.eq([land.state.money, count_of(JO, "wireless")], [230, 1])
+	# Gone away, Sam's last ask is forgotten.
+	land.go_away(SAM)
+	t.eq([land.town_trade._answered.has(SAM), land.town_trade._answered.has(JO)], [false, true], "")
 	# Without an ask, every buy is a buy.
 	t.eq(buy(JO, radio), "")
 	t.eq(buy(JO, radio), "")

@@ -67,11 +67,12 @@ static func back(name: String, trip: Dictionary) -> String:
 	var carried: Dictionary = trip.get("carried", {})
 	var coming: Dictionary = trip.get("coming", {})
 	var out := BACK % name
+	# With more than MOST_THINGS kinds coming too, a kind left over in the bag is counted, not named, so the line fits News.
 	if not carried.is_empty():
-		out += " with " + things(carried)
+		out += " with " + things(carried, coming.size() <= MOST_THINGS)
 	out += "."
 	if not coming.is_empty():
-		var some := things(coming)
+		var some := things(coming, false)
 		var many: bool = coming.values().reduce(func(sum, count): return sum + count, 0) > 1 or TownStock.is_plural(coming.keys()[0])
 		out += " %s%s coming tomorrow." % [some.left(1).to_upper() + some.substr(1), " are" if many else "'s"]
 	return out
@@ -92,17 +93,18 @@ static func home_lines(riders: Array, trips: Dictionary) -> Array:
 
 
 # Things in the order they came, each kind once with how many, from {item: count}: "a neon star", "2 neon stars and some
-# tomato seeds", "an old bowser, a cream can and 3 more things". A plural kind counts once among the more things. One kind
-# left over is named instead: "a radio, a day pack and some tomato seeds".
-static func things(counts: Dictionary) -> String:
+# tomato seeds", "an old bowser, a cream can and 3 more things". A plural kind counts once among the more things. With
+# names_one_left, one kind left over is named instead: "a radio, a day pack and some tomato seeds". back() names it only in
+# what's carried, so a line with three kinds each way still fits News.
+static func things(counts: Dictionary, names_one_left := true) -> String:
 	var kinds: Array = counts.keys()
 	var parts: Array = kinds.slice(0, MOST_THINGS).map(func(item): return _some(item, counts[item]))
 	var rest: Array = kinds.slice(MOST_THINGS)
-	if rest.size() == 1:
+	if rest.size() == 1 and names_one_left:
 		parts.append(_some(rest[0], counts[rest[0]]))
-	elif rest.size() > 1:
+	elif not rest.is_empty():
 		var more: int = rest.reduce(func(sum, item): return sum + (1 if TownStock.is_plural(item) else counts[item]), 0)
-		parts.append("%d more things" % more)
+		parts.append("%d more %s" % [more, "thing" if more == 1 else "things"])
 	if parts.size() == 1:
 		return parts[0]
 	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]

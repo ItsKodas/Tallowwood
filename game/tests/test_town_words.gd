@@ -5,6 +5,9 @@ extends "res://tests/helper.gd"
 # Ten players with the longest names there can be, in the widest letters.
 const LONG := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE",
 	"WWWWWWWWWWWWWWWF", "WWWWWWWWWWWWWWWG", "WWWWWWWWWWWWWWWH", "WWWWWWWWWWWWWWWI", "WWWWWWWWWWWWWWWJ"]
+# Three kinds with the longest names, each way, for the widest back lines.
+const THREE_CARRIED := {"strawberry_runners": 20, "find_tractor_seat": 20, "find_water_bag": 20}
+const THREE_COMING := {"board_roos": 1, "find_enamel_sign": 1, "pot_frangipani": 1}
 const FIND_LINES := ["Who found the old bowser?", "Sam found the old bowser? Good eye.", "Haven't seen an old bowser like that since I was a kid."]
 
 
@@ -266,6 +269,10 @@ func test_every_town_line_fits(t):
 			"coming": {"board_roos": 1, "find_enamel_sign": 1, "find_drum_planter": 1, "board_drive_safe": 1}}),
 		TownWords.back(long, {"carried": {"strawberry_runners": 20, "pineapple_tops": 20, "seed_potatoes": 20, "lettuce_seeds": 20},
 			"coming": {"canvas_awning": 1, "pot_frangipani": 1, "bunting": 1}}),
+		# Three kinds each way, three and one, and one and three, with the longest names there are.
+		TownWords.back(long, {"carried": THREE_CARRIED, "coming": THREE_COMING}),
+		TownWords.back(long, {"carried": THREE_CARRIED, "coming": {"board_roos": 1}}),
+		TownWords.back(long, {"carried": {"strawberry_runners": 20}, "coming": THREE_COMING}),
 		TownWords.pallet(LONG) + ". Click the pallet by the road to unpack it",
 		TownWords.at_berts(["find_enamel_sign", "find_tractor_seat"]),
 		TownWords.town_news(),
@@ -348,3 +355,13 @@ func test_back_from_town_with_phone_stock(t):
 	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"canvas_awning": 2}}), "Koda's back from town. 2 canvas awnings are coming tomorrow.")
 	t.eq(TownWords.home_lines([SAM, JO], {SAM: {"carried": {"wireless": 1}, "coming": {}}, JO: {"carried": {}, "coming": {}}}),
 		["Sam's back from town with a radio.", "Jo's back from town."])
+
+
+func test_three_kinds_each_way(t):
+	# What's coming never names a kind left over, and with three kinds coming, nor does what's carried.
+	t.eq(TownWords.back("Koda", {"carried": {"wireless": 1, "day_pack": 1, "tomato_seeds": 5}, "coming": {"board_roos": 1, "bunting": 1, "canvas_awning": 1}}),
+		"Koda's back from town with a radio, a day pack and 1 more thing. A MIND THE ROOS board, some bunting flags and 1 more thing are coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": {"wireless": 1, "day_pack": 1, "tomato_seeds": 5}, "coming": {"board_roos": 1, "bunting": 1}}),
+		"Koda's back from town with a radio, a day pack and some tomato seeds. A MIND THE ROOS board and some bunting flags are coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": {}, "coming": {"board_roos": 1, "bunting": 1, "canvas_awning": 2}}),
+		"Koda's back from town. A MIND THE ROOS board, some bunting flags and 2 more things are coming tomorrow.")
