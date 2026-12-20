@@ -25,6 +25,9 @@ const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs
 # How long my character reaches into storage before taking from it, and how long the host's given to say it's come.
 const FETCH_REACH := 0.4
 const FETCH_LANDS := 3.0
+# How long something that came to nothing isn't fetched again, unless what I carry of it changes first. Then the jobs
+# waiting on it try again: room may have been made, or the storage filled.
+const FETCH_RETRY := 20.0
 
 var jobs := Jobs.new()
 # How long since I last touched anything.
@@ -67,8 +70,8 @@ var _putting_back := false
 var _is_paused := false
 # Fetching what the job I'm on is short of, from storage too far from it (Jobs.fetch_for): {id, item, many, goals}, or {}.
 var _fetch := {}
-# What I was carrying of something when fetching it brought nothing: {item: count}. Till that changes, it isn't fetched
-# again, so with no room for it my character doesn't walk back and forth for ever.
+# What I was carrying of something when fetching it brought nothing, and how long till it's tried again: {item: [count,
+# left]}. Till then, unless that count changes, it isn't fetched, so with no room my character doesn't walk back and forth.
 var _no_fetch := {}
 # A fetch asked for and not yet seen: {item, had, left}, had what I carried of it, left how long it's given.
 var _landing := {}
@@ -143,7 +146,7 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		_until_retry = RETRY_SECONDS
 		jobs.wake(state, "timer", null, in_build)
 	_step_unwants(seconds)
-	_step_landing(state, me, seconds)
+	_step_landing(state, me, seconds, in_build)
 	if not _fetch.is_empty():
 		_step_fetch(state, me, seconds)
 		return
@@ -348,7 +351,7 @@ func _start_fetch(state: Dictionary, me: String, job: Dictionary, in_build: bool
 		return false
 	var skip := {}
 	for item in _no_fetch:
-		if _no_fetch[item] == Carry.count(state.people[me], item):
+		if _no_fetch[item][0] == Carry.count(state.people[me], item):
 			skip[item] = true
 	var errand := Jobs.fetch_for(state, me, job, jobs.list, _body.spot, _blocked.call(), in_build, skip)
 	if errand.is_empty():
@@ -406,7 +409,12 @@ func _step_fetch(state: Dictionary, me: String, seconds: float) -> void:
 
 
 # Whether a fetch has come. One that brings nothing stops fetching that till what I carry of it changes.
-func _step_landing(state: Dictionary, me: String, seconds: float) -> void:
+func _step_landing(state: Dictionary, me: String, seconds: float, in_build: bool) -> void:
+	for item in _no_fetch.keys():
+		_no_fetch[item][1] -= seconds
+		if _no_fetch[item][1] <= 0.0:
+			_no_fetch.erase(item)
+			jobs.wake(state, "goods", null, in_build)
 	if _landing.is_empty():
 		return
 	var now: int = Carry.count(state.people[me], _landing.item)
@@ -416,7 +424,7 @@ func _step_landing(state: Dictionary, me: String, seconds: float) -> void:
 		return
 	_landing.left -= seconds
 	if _landing.left <= 0.0:
-		_no_fetch[_landing.item] = now
+		_no_fetch[_landing.item] = [now, FETCH_RETRY]
 		_landing = {}
 
 

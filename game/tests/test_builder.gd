@@ -804,7 +804,7 @@ func test_fetches_what_s_too_far_away(t):
 	t.eq(all_planks(), 0, "and used it all")
 
 
-# With no room to carry them, my character doesn't walk back and forth for ever: the jobs wait.
+# With no room to carry them, my character doesn't walk back and forth: the jobs wait, and it tries again now and then.
 func test_no_room_to_fetch_waits(t):
 	begin()
 	room(Vector2i(14, 8))
@@ -822,9 +822,14 @@ func test_no_room_to_fetch_waits(t):
 	piece_jobs(sam[0])
 	work(120.0)
 	var fetches: int = sam[1].asked.filter(func(one): return one.action == "fetch").size()
-	t.ok(fetches >= 1 and fetches <= 2, "tried once: %d" % fetches)
+	t.ok(fetches >= 1 and fetches <= ceili(120.0 / Builder.FETCH_RETRY) + 1, "tried now and then, not every moment: %d" % fetches)
 	t.ok(sam[0].jobs.list.all(func(job): return job.why != ""), "the jobs wait")
 	t.ok(sam[2].spot.distance_to(Vector2(60, 40)) < 6.0, "and it stays by the crate: %s" % sam[2].spot)
+	# Room made: it tries again, and the planks come.
+	full[0] = null
+	land.set_person(SAM, {"bar": full})
+	work(Builder.FETCH_RETRY + 30.0, true, func(): return all_planks() > 0 or land.state.plans.size() < 12)
+	t.ok(all_planks() > 0 or land.state.plans.size() < 12, "with room, it fetched")
 
 
 # Room for one stack of planks, and a room that wants more: my character goes back for the rest.
