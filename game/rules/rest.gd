@@ -25,6 +25,9 @@ const WORTH := {
 	"shade": Vector2(0.4, 0.0),
 }
 const SHADY := ["gum", "wattle"]
+# What a town thing that counts as one kind also gives way to, made within reach: a potted plant counts as flowers, and a
+# friend's flower box is flowers too.
+const GIVES_WAY := {"flowers": ["planter"]}
 # Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
 # The town's seats are as TownThingsLook.SEAT_TOPS draws them: the bus bench as the park bench, the tractor seat round.
 const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0],
@@ -93,7 +96,7 @@ static func around(in_state: Dictionary, at: Vector2, hour: float, among: Varian
 
 # The one thing from town that counts near a seat, as {kind, id, worth}, or {}. It counts as what it looks like (its kind's
 # counts_as), and only while it's lit. Of those within reach, it's whichever is worth most at this hour, the nearer on a tie,
-# leaving out any kind something made within reach of the seat already is, indoors or out. So a friend's work always comes first, and money alone can't
+# leaving out any kind something made within reach of the seat already is, indoors or out (or one it GIVES_WAY to). So a friend's work always comes first, and money alone can't
 # make a good spot. Where it stands doesn't matter: on a table or a ledge, indoors or out, except that for a seat inside a
 # building only a find in that building counts (see around).
 static func town_counts(in_state: Dictionary, seat: Vector2, hour: float) -> Dictionary:
@@ -113,6 +116,8 @@ static func _town_best(in_state: Dictionary, at: Vector2, hour: float, made: Dic
 		var kind: Dictionary = Things.BUILDS.get(build.what, {})
 		var counts: String = kind.get("counts_as", "")
 		if kind.get("in", "") != TownStock.CATEGORY or counts == "" or made.has(counts) or build.left > 0:
+			continue
+		if GIVES_WAY.get(counts, []).any(func(other: String) -> bool: return made.has(other)):
 			continue
 		if not TownStock.is_lit(in_state, build.what, hour) or not building.is_empty() and not building.has(build.cell):
 			continue

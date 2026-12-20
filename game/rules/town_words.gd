@@ -72,7 +72,7 @@ static func back(name: String, trip: Dictionary) -> String:
 	out += "."
 	if not coming.is_empty():
 		var some := things(coming)
-		var many := coming.size() > 1
+		var many := coming.size() > 1 or TownStock.is_plural(coming[0])
 		out += " %s%s coming tomorrow." % [some.left(1).to_upper() + some.substr(1), " are" if many else "'s"]
 	return out
 
@@ -107,9 +107,9 @@ static func things(items: Array) -> String:
 	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 
-# "a neon star", or "2 neon stars".
+# "a neon star", or "2 neon stars". A plural kind is "some tomato seeds" however many.
 static func _some(item: String, many: int) -> String:
-	if many == 1:
+	if many == 1 or TownStock.is_plural(item):
 		return TownStock.a(item)
 	var words := TownStock.the(item).trim_prefix("the ")
 	if words.ends_with("leaf"):

@@ -86,7 +86,7 @@ func test_every_town_item_is_described_once(t):
 		for field in ["name", "hits", "size", "about"]:
 			t.ok(kind.has(field), "%s has %s" % [item, field])
 		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
-		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter"], item)
+		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter", "flowers"], item)
 		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
 		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.
 		var is_small := not TownStock.is_big(item)
@@ -440,8 +440,8 @@ func test_what_rays_cols_and_dots_things_count_as(t):
 	t.eq(TownStock.COLS, ["camp_chair", "bunting", "canvas_awning"])
 	t.eq(TownStock.DOTS, ["pot_fern", "pot_frangipani"])
 	t.eq([Things.BUILDS.bunting.counts_as, Things.BUILDS.bunting.lit], ["string_lights", "day"])
-	t.eq(Things.BUILDS.pot_fern.counts_as, "planter")
-	t.eq(Things.BUILDS.pot_frangipani.counts_as, "planter")
+	t.eq(Things.BUILDS.pot_fern.counts_as, "flowers")
+	t.eq(Things.BUILDS.pot_frangipani.counts_as, "flowers")
 	for item in ["valve_radio", "canvas_awning", "camp_chair"]:
 		t.ok(not Things.BUILDS[item].has("counts_as"), item)
 	t.eq(Things.BUILDS.camp_chair.seats, [0.0])
@@ -488,3 +488,41 @@ func test_an_awning_counts_for_nothing(t):
 	for hour in [12.0, 21.0]:
 		t.eq(Rest.town_counts(land.state, seat, hour), {}, "at %s" % hour)
 		t.near(Rest.score(land.state, seat, hour), 0.0, "at %s" % hour)
+
+
+func test_a_fern_counts_as_flowers_by_day(t):
+	# A potted fern beside a bench, with no friend's flowers near: 0.25 by day as flowers, nothing at night. The frangipani
+	# the same.
+	for item in ["pot_fern", "pot_frangipani"]:
+		var seat := bench_seat()
+		var pot := put_town(item, Vector2i(24, 6))
+		var counts := Rest.town_counts(land.state, seat, 12.0)
+		t.eq([counts.get("kind"), counts.get("id")], ["flowers", pot], item)
+		t.near(counts.get("worth", 0.0), 0.25, item)
+		t.near(Rest.score(land.state, seat, 12.0), 0.25, item)
+		t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "%s at night" % item)
+
+
+func test_a_fern_by_a_wild_gum_is_no_good_spot(t):
+	# A bench in a wild gum's shade, with a potted fern beside it, at noon: 0.4 + 0.25, below GOOD. With wildflowers there
+	# too, still below.
+	var seat := bench_seat()
+	grow(Vector2i(22, 7), "gum")
+	t.near(Rest.score(land.state, seat, 12.0), Rest.WORTH.shade[0], "the gum's shade")
+	put_town("pot_fern", Vector2i(24, 6))
+	t.near(Rest.score(land.state, seat, 12.0), 0.65, "")
+	t.ok(Rest.score(land.state, seat, 12.0) < Rest.GOOD, "no good spot from a tree and money")
+	grow(Vector2i(20, 6), "flowers")
+	t.ok(Rest.score(land.state, seat, 12.0) < Rest.GOOD, "nor with wildflowers: %s" % Rest.score(land.state, seat, 12.0))
+
+
+func test_a_friends_flower_box_comes_before_a_fern(t):
+	# JO's flower box within reach: the fern counts for nothing, and the score is the flower box's alone.
+	var seat := bench_seat()
+	var box := made("planter", Vector2i(20, 7), JO)
+	var alone := Rest.score(land.state, seat, 12.0)
+	put_town("pot_fern", Vector2i(24, 6))
+	t.eq(Rest.town_counts(land.state, seat, 12.0), {}, "JO's flowers are already here")
+	t.near(Rest.score(land.state, seat, 12.0), alone, "")
+	gone(box)
+	t.eq(Rest.town_counts(land.state, seat, 12.0).get("kind"), "flowers", "without it the fern counts")

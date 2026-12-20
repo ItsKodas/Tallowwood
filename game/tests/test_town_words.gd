@@ -285,3 +285,14 @@ func test_every_town_line_fits(t):
 	root.size = was[0]
 	root.content_scale_size = was[1]
 	await Engine.get_main_loop().process_frame
+
+
+func test_plural_kinds_are_some(t):
+	# A plural kind is "some ..." whatever its count, never "2 radish seedses".
+	t.eq(TownWords._some("radish_seeds", 2), "some radish seeds")
+	t.eq(TownWords._some("tomato_seeds", 20), "some tomato seeds")
+	t.eq(TownWords._some("bunting", 1), "some bunting flags")
+	t.eq(TownWords._some("neon_star", 2), "2 neon stars")
+	t.eq(TownWords.things(["radish_seeds", "radish_seeds", "neon_star"]), "some radish seeds and a neon star")
+	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["bunting"]}), "Koda's back from town. Some bunting flags are coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["find_bowser"]}), "Koda's back from town. An old bowser's coming tomorrow.")
