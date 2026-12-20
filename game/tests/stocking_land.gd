@@ -8,8 +8,8 @@ var zone := 0
 var _staffed := 0
 
 
-func shop() -> void:
-	kitchen()
+func shop(names := [SAM]) -> void:
+	kitchen(names)
 	crate_in = put("crate", Vector2i(22, 11))
 	back = put("crate", Vector2i(60, 40))
 	zone = Zones.zone_of(land.state, counter)

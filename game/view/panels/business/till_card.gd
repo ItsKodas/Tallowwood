@@ -19,6 +19,9 @@ const ADD := "+ Add"
 const KEEP_BACK := "Keep back"
 const OPEN := "Open"
 const CLOSED := "Closed"
+const TAKE_AND_SERVE := "Take and serve"
+const TAKE_ORDERS := "Take orders only"
+const PAYS_LATER := "Pay when the food arrives."
 const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERYTHING: "Everything here"}
 const EDGE := Color("7d7280")
 
@@ -28,6 +31,10 @@ var waiting: PixelLabel
 var empty_words: PixelLabel
 # null on an honesty box, which is never switched off.
 var open_button: ChunkyButton
+# [take and serve, take orders only], empty on an honesty box.
+var order_buttons: Array = []
+# Shown only while Take orders only is on; null on an honesty box.
+var pays_later: PixelLabel
 # {thing: StorageApp.Chip} for what's on its list. Clicking one picks it.
 var chips := {}
 # {thing: ChunkyButton}, the x beside each chip.
@@ -92,12 +99,16 @@ func redraw() -> void:
 	waiting.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var top: Array = [title, waiting]
 	open_button = null
+	order_buttons = []
+	pays_later = null
 	if not Tills.is_box(build):
 		open_button = ChunkyButton.new([{"words": OPEN if list.is_open else CLOSED, "size": WORDS}], _ask.bind("till_open", {"id": till, "is_open": not list.is_open}))
 		open_button.pad = StorageApp.Chip.ROOM
 		open_button.is_main = list.is_open
 		top.append(open_button)
 	_body.add_child(Chunky.row(top, 10))
+	if not Tills.is_box(build):
+		_body.add_child(_orders(list.get("takes_orders", false)))
 	show_waiting()
 	var listed := listed_of(list)
 	if not picked in listed:
@@ -106,6 +117,24 @@ func redraw() -> void:
 	if is_adding:
 		_body.add_child(_adding(build.what, listed))
 	_body.add_child(_keeping())
+
+
+# Take and serve, or Take orders only, with a line under it saying when the money's taken.
+func _orders(takes_orders: bool) -> Control:
+	for each in [[TAKE_AND_SERVE, false], [TAKE_ORDERS, true]]:
+		var button := ChunkyButton.new([{"words": each[0], "size": WORDS}], _ask.bind("till_orders", {"id": till, "takes_orders": each[1]}))
+		button.pad = StorageApp.Chip.ROOM
+		button.is_main = takes_orders == each[1]
+		order_buttons.append(button)
+	pays_later = Chunky.label(PAYS_LATER, WORDS, Chunky.FAINT)
+	pays_later.visible = takes_orders
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for button in order_buttons:
+		flow.add_child(button)
+	return Chunky.stack([flow, pays_later], 4)
 
 
 # The chips on a list, in order: Every dish, Everything here, then each thing as it was added.

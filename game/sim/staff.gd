@@ -205,6 +205,7 @@ func step(seconds: float) -> void:
 	var home := _home()
 	var state := home.state
 	_planned = false
+	_clock += seconds
 	_applicants(seconds)
 	for name in state.get("staff", {}):
 		var one: Dictionary = state.staff[name]
@@ -283,6 +284,7 @@ func _go_home(walker: Dictionary) -> void:
 	if home.state.get("prepping", {}).has(walker.name):
 		home.kitchen.stop(walker.name)
 	_plate_back(walker)
+	_let_order_go(walker)
 	# Whatever they carry is put away before they set off, so nothing goes home with them.
 	trips.put_away_now(walker)
 	walker.erase("helping")
@@ -306,6 +308,9 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	# Checked while they walk, so they turn back the moment they're wanted.
 	if walker.has("trip"):
 		_call_back(walker)
+	# Their order's gone, or someone else is bringing it: they let it go at once, not when they get there.
+	if walker.get("order", 0) != 0 and not walker.way.is_empty():
+		_check_order(walker)
 	if not walker.way.is_empty():
 		_walk(walker, seconds)
 		if walker.has("trip"):
@@ -336,12 +341,18 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if not one.job in ["counter", "needed"] and (walker.carries != "" or walker.doing == "fetching"):
 		_plate_back(walker)
 		walker.doing = "idle"
+	if not one.job in ["counter", "needed"]:
+		_let_order_go(walker)
 	# Whatever their job, a trip's walked to the end before anything else, so nothing else takes over its way.
 	if walker.has("trip"):
 		trips.work(walker)
 		return
 	if one.job == "stocker":
 		_stock(walker)
+		return
+	# An order they're telling or carrying is seen through before anything else.
+	if walker.get("order", 0) != 0:
+		_carry_order(walker)
 		return
 	if walker.doing == "fetching":
 		_take_plate(walker)
@@ -518,12 +529,18 @@ func _call_back(walker: Dictionary) -> void:
 			return
 		if post.get("waiting", 0) <= 0 and post.get("ticket") == null:
 			return
-	else:
-		if walker.get("plan_in", 0.0) > 0.0:
-			return
-		walker.plan_in = PLANS_EVERY
-		if state.hour >= MAKES_UNTIL or wanted_dish(home, walker.name, post) == "":
-			return
+	# An order to make there that's never been refused there (cheap: it reads the orders), at any hour. One refused there
+	# before is looked at again (the step's slow look) once _order_at lets it, at most every PLANS_EVERY, and only if it
+	# could be made now do they go back: else they'd be back and off again with every plate taken from a full fridge. Or,
+	# every PLANS_EVERY, a dish wanted.
+	elif _home().service.make_next(post_id, _unmade.get(post_id, {})) == "":
+		var again := _order_at(post_id) if not _planned else ""
+		if again == "" or not _look_to_make(walker, post_id, again):
+			if walker.get("plan_in", 0.0) > 0.0:
+				return
+			walker.plan_in = PLANS_EVERY
+			if state.hour >= MAKES_UNTIL or wanted_dish(home, walker.name, post) == "":
+				return
 	trips.go_back(walker, _spot_at(walker, one, post))
 
 
@@ -607,7 +624,8 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	var home := _home()
 	var ticket: Variant = counter.get("ticket")
 	if walker.carries != "":
-		if ticket != null and ticket.get("dish", "") == walker.carries and is_servable(walker):
+		# An order ticket is only taken, never handed a plate.
+		if ticket != null and not ticket.get("order", false) and ticket.get("dish", "") == walker.carries and is_servable(walker):
 			home.kitchen.hand_over(walker.name, id, walker.carries)
 			walker.carries = ""
 			walker.erase("warm")
@@ -616,8 +634,12 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 		walker.wait = 0.5
 		return
 	if ticket == null:
-		# Nobody queueing: a hand for the shop the counter serves.
+		# Nobody queueing: a hand for the shop the counter serves. At a till that takes orders only, first an order to tell
+		# or carry out.
 		if counter.get("waiting", 0) == 0:
+			var one: Dictionary = home.state.get("staff", {}).get(walker.name, {})
+			if one.get("job", "") == "counter" and Tills.takes_orders(home.state, id) and _start_order(walker, one):
+				return
 			var zone := Zones.zone_of(home.state, id)
 			_help(walker, zone if Zones.serves(home.state, zone) else 0, Plot.middle_of(counter))
 			if walker.has("trip"):
@@ -633,6 +655,17 @@ func _counter(walker: Dictionary, id: int, counter: Dictionary) -> void:
 	if ticket.has("item"):
 		home.kitchen.hand_over_goods(walker.name, id)
 		walker.wait = 0.5
+		return
+	# An order's only taken, never fetched for. Out of it there, they say so, and take a fresh moment over what's chosen
+	# instead.
+	# Taking it works the orders out, as slow as a plan: with this step's look had, next step.
+	if ticket.get("order", false):
+		if _planned:
+			return
+		_planned = true
+		var was_out: bool = ticket.get("out", false)
+		home.service.at_till(walker.name, id)
+		walker.wait = SERVES_AFTER if was_out else 0.5
 		return
 	var fridge := _plates_with(counter, ticket.dish, walker.at)
 	if fridge.is_empty():
@@ -682,6 +715,17 @@ func _take_plate(walker: Dictionary) -> void:
 		walker.is_old = out.is_old
 		if out.has("hot"):
 			walker.warm = Hot.out_of_hotbox(out.hot, home.state.get("cook_clock", 0.0))
+		# For a waiting customer: the plate in hand claims their order, or else the oldest other of the dish they could
+		# bring, or it goes back.
+		if walker.get("order", 0) != 0:
+			if not home.service.claim(walker.name, walker.order):
+				walker.order = _other_order(walker)
+				if walker.order == 0 or not home.service.claim(walker.name, walker.order):
+					_plate_back(walker)
+					_let_order_go(walker)
+					walker.doing = "idle"
+			if walker.get("order", 0) != 0:
+				walker.doing = "to_customer"
 	walker.wait = 0.6
 
 
@@ -817,6 +861,14 @@ func _prep(walker: Dictionary, id: int, table: Dictionary) -> void:
 	walker.wait = 1.0
 	if home.state.get("prepping", {}).has(walker.name):
 		return
+	# What's ordered first, at any hour. The look at it is this step's slow look: on it, refused or with someone else's
+	# look had already, the step's over, and a refused one is left (_order_at) so what's wanted gets its turn.
+	if _order_at(id) != "":
+		if _planned:
+			walker.wait = 0.0
+		else:
+			_make_order(walker, id)
+		return
 	var dish := wanted_dish(home, walker.name, table) if home.state.hour < MAKES_UNTIL else ""
 	if dish != "":
 		home.kitchen.prep(walker.name, id, dish)
@@ -925,12 +977,25 @@ func _walk(walker: Dictionary, seconds: float) -> void:
 
 # Applying for work.
 
+# The finished Help Wanted sign, kept while the zones' index stays the same object (a build coming, going, moving or being
+# finished makes it again), as Stocking.bins is: _applicants asks every step, and going through every build on a big land
+# took about 1 ms a step.
+var _sign_is := 0
+var _sign_from: Array = []
+
+
 func _sign() -> int:
 	var state := _home().state
+	var index := Zones.index(state)
+	if not _sign_from.is_empty() and is_same(_sign_from[0], index) and is_same(_sign_from[1], state.builds):
+		return _sign_is
+	_sign_is = 0
 	for id in state.builds:
 		if state.builds[id].what == "help_wanted" and state.builds[id].left <= 0:
-			return id
-	return 0
+			_sign_is = id
+			break
+	_sign_from = [index, state.builds]
+	return _sign_is
 
 
 func _applicants(seconds: float) -> void:
@@ -1075,7 +1140,15 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 			one[hour] = fields[hour]
 	if posmod(one.end - one.start, 24) > LONGEST or one.end == one.start:
 		return TOO_LONG
+	var was: String = state.staff[name].job
 	home.change({"do": "staff", "name": name, "by": by, "staff": one})
+	# A new job: an order they were on is let go, and its plate put back, at once.
+	var walker := walker_of(name)
+	if one.job != was and walker.get("order", 0) != 0:
+		_plate_back(walker)
+		_let_order_go(walker)
+		walker.way = []
+		walker.doing = "idle"
 	return ""
 
 
@@ -1122,21 +1195,24 @@ func works(walker: Dictionary, till: int) -> bool:
 	return keeper_of(state, till, walkers) == walker.name
 
 
-# Whether they're free to take something on: on shift, not leaving, hands empty, not off for a plate, not in a lot.
+# Whether they're free to take something on: on shift, not leaving, hands empty, not off for a plate, not in a lot, not on
+# an order.
 func is_free(walker: Dictionary) -> bool:
 	var state := _home().state
 	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
 	if one.is_empty():
 		return false
 	return is_on(one, state.hour) and walker.doing != "home" and walker.doing != "gone" and walker.carries == "" \
-		and walker.doing != "fetching" and not state.get("prepping", {}).has(walker.name)
+		and walker.doing != "fetching" and not state.get("prepping", {}).has(walker.name) and walker.get("order", 0) == 0
 
 
-# Whether some free walker works this till, or a free Whatever's-needed one with no till of their own could: one it's
+# Whether some free walker works this till (or a Counter hand out on an order: is_returning), or a free Whatever's-needed one with no till of their own could: one it's
 # covered by who can walk to it. A till nobody can get to sends goods buyers to the honesty box.
 func could_serve(till: int) -> bool:
 	var state := _home().state
 	for walker in walkers:
+		if is_returning(walker) and works(walker, till):
+			return true
 		if not is_free(walker):
 			continue
 		if works(walker, till):
@@ -1152,8 +1228,10 @@ func could_serve(till: int) -> bool:
 # their zone, and with nothing to carry make what's wanted at a prep table. On their walker, host only (never saved or
 # sent): till, the till they've claimed, table, the prep table they're using, and lot, true while they make a lot there.
 
-# Whether someone has had this step's slow look already: a plan (Stocking.plan, help or tidy) or a wanted_dish. One a step,
-# whatever the crew.
+# Whether someone has had this step's slow look already: a plan (Stocking.plan, help or tidy), a Whatever's needed hand's
+# wanted_dish (_ask), a make look (_make_order), taking an order or telling. One a step, whatever the crew. A Prep hand's
+# wanted_dish (_prep, _call_back) has never counted, as in 1b: it can follow another's look in the same step, at most once
+# a second a Prep hand.
 var _planned := false
 # How many times a Whatever's-needed hand has asked wanted_dish, as trips.plans_made counts plans.
 var asks_made := 0
@@ -1253,6 +1331,7 @@ func _release(walker: Dictionary) -> void:
 	walker.erase("till")
 	walker.way = []
 	_plate_back(walker)
+	_let_order_go(walker)
 	if walker.doing == "fetching":
 		walker.doing = "idle"
 	if not build.is_empty() and Dishes.is_behind(state, build, walker.at):
@@ -1296,6 +1375,19 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		walker.erase("lot")
 		walker.erase("table")
 		walker.plan_in = 0.0
+		# A lot made for an order: a moment for the orders to be worked out again, so its plates are carried out before a
+		# restock takes them off somewhere.
+		var was_ordered: bool = walker.get("made_order", false)
+		walker.erase("made_order")
+		if was_ordered and not state.get("meal_orders", {}).is_empty():
+			walker.wait = Service.RECHECKS_EVERY
+			return
+	# An order to tell or carry out, before a restock or a table.
+	if _start_order(walker, one):
+		return
+	# Then an ordered dish to make, before a restock or today's prep.
+	if _make_for_order(walker, one):
+		return
 	# Partway through the tables, one a step.
 	if walker.has("looking") and not walker.has("table"):
 		_look_at_tables(walker)
@@ -1332,6 +1424,14 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 			walker.facing = (Plot.middle_of(post) - walker.at).angle()
 			# What to make is a slow look too: with this step's had, next step.
 			if _planned:
+				return
+			# What's ordered, if there's something to make here, before what's wanted. Refused, it's left (_order_at).
+			if _order_at(table) != "":
+				if _make_order(walker, table):
+					walker.wait = 1.0
+					return
+				walker.erase("table")
+				walker.doing = "idle"
 				return
 			var dish := _ask(walker, post) if state.hour < MAKES_UNTIL else ""
 			if dish != "" and home.kitchen.prep(walker.name, table, dish) == "":
@@ -1440,3 +1540,430 @@ func _can_reach(walker: Dictionary, till: int) -> bool:
 		return false
 	_reaches[key] = true
 	return true
+
+
+# Orders: telling a waiting customer their dish is Out of it, and carrying a plate out to them. On their walker, host only
+# (never saved or sent): order, the customer they're telling, fetching for or carrying to, and telling, true while it's to
+# tell them. Staff never tell for an order whose till is gone: that's left for us.
+
+# How many times _next_order has looked, for tests.
+var orders_looked := 0
+
+
+# An order for them now (see _next_order), set on their walker and started on. Gives whether there was one.
+func _start_order(walker: Dictionary, one: Dictionary) -> bool:
+	if _home().state.get("meal_orders", {}).is_empty():
+		return false
+	var id := _next_order(walker, one)
+	if id == 0:
+		return false
+	walker.order = id
+	walker.telling = _home().state.meal_orders[id].state == MealOrders.OUT
+	walker.erase("table")
+	walker.erase("looking")
+	walker.erase("helping")
+	walker.doing = "idle"
+	_carry_order(walker)
+	return true
+
+
+# Whether this order's one for them: a Counter hand's, at a till that takes orders only, its orders; a Whatever's needed
+# hand's, an order whose till they cover, or with the till gone, one in the zone they work in (any, Anywhere).
+func _is_in_scope(walker: Dictionary, one: Dictionary, order: Dictionary) -> bool:
+	var state := _home().state
+	match one.get("job", ""):
+		"counter":
+			var till: int = Dishes.spot_for(state, one.post) if _has_post(state, one) else 0
+			return till != 0 and order.till == till and Tills.takes_orders(state, till)
+		"needed":
+			if state.builds.has(order.till):
+				return covers(state, one, order.till)
+			var zone := works_in(state, one)
+			return zone == ANYWHERE or zone == order.zone
+	return false
+
+
+# {customer id: true} for the orders other walkers are on.
+func _others_orders(walker: Dictionary) -> Dictionary:
+	var out := {}
+	for other in walkers:
+		if other != walker and other.get("order", 0) != 0:
+			out[other.order] = true
+	return out
+
+
+# The order they'd see to next, in their scope (_is_in_scope): the oldest Out of it one nobody's telling whose till still
+# stands, then the oldest Ready one nobody's bringing and no other walker is on. 0 for none. A Whatever's needed hand with
+# nothing else to do looks every step while orders wait, so it goes through the orders once, asking whether a till's in
+# scope once a till.
+func _next_order(walker: Dictionary, one: Dictionary) -> int:
+	orders_looked += 1
+	var state := _home().state
+	var orders: Dictionary = state.get("meal_orders", {})
+	if orders.is_empty():
+		return 0
+	var others := _others_orders(walker)
+	var unreachable: Dictionary = walker.get("unreachable", {})
+	var scope := {}
+	# [id, n] of the oldest of each.
+	var out := [0, 0]
+	var ready := [0, 0]
+	for id: int in orders:
+		var order: Dictionary = orders[id]
+		var is_out: bool = order.state == MealOrders.OUT
+		if not is_out and (order.state != MealOrders.READY or order.by != ""):
+			continue
+		var has_till: bool = state.builds.has(order.till)
+		if (is_out and not has_till) or others.has(id):
+			continue
+		var best: Array = out if is_out else ready
+		if best[0] != 0 and (order.n > best[1] or order.n == best[1] and id > best[0]):
+			continue
+		if unreachable.has(id) and unreachable[id] == _reach_key(id, order):
+			continue
+		var is_ours: bool
+		if has_till:
+			if not scope.has(order.till):
+				scope[order.till] = _is_in_scope(walker, one, order)
+			is_ours = scope[order.till]
+		else:
+			is_ours = _is_in_scope(walker, one, order)
+		if is_ours:
+			best[0] = id
+			best[1] = order.n
+	return out[0] if out[0] != 0 else ready[0]
+
+
+# The oldest other order of the dish in their hands nobody's bringing, in their scope, that no other walker is on. 0 for none.
+func _other_order(walker: Dictionary) -> int:
+	var state := _home().state
+	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+	var orders: Dictionary = state.get("meal_orders", {})
+	var others := _others_orders(walker)
+	for id: int in MealOrders.in_order(orders):
+		var order: Dictionary = orders[id]
+		if id != walker.get("order", 0) and order.dish == walker.carries and order.by == "" and not others.has(id) \
+				and _is_in_scope(walker, one, order):
+			return id
+	return 0
+
+
+# Off the order they were on: what it was is forgotten. The plate in their hands, if any, is left to the caller.
+func _let_order_go(walker: Dictionary) -> void:
+	walker.erase("order")
+	walker.erase("telling")
+
+
+# Whether the order they're on still wants them: it's still waiting, nobody else is bringing it, it's still Out of it if
+# they're to tell, the plate in their hands can still be handed over (not a hot one gone cold), and (with nothing in their
+# hands yet) nobody's queueing at the till they serve. If not, a plate in hand goes back (_plate_back) and they stop where
+# they are. Gives whether it does.
+func _check_order(walker: Dictionary) -> bool:
+	var order: Dictionary = _home().state.get("meal_orders", {}).get(walker.order, {})
+	if not order.is_empty() and order.by in ["", walker.name] and (order.state == MealOrders.OUT or not walker.get("telling", false)) \
+			and (walker.carries == "" and not _is_wanted_back(walker) or walker.carries != "" and is_servable(walker)):
+		return true
+	_plate_back(walker)
+	_let_order_go(walker)
+	walker.way = []
+	walker.doing = "idle"
+	return false
+
+
+# Seeing an order through. Telling: over to where the customer waits, and they're told (Service.tell). Carrying: to the
+# store its plate's in, as a counter's fetch goes, the plate taken (which claims the order: _take_plate), then over to the
+# customer, within Homestead.REACH, and it's brought (Service.bring). The order gone, someone else bringing it, no plate
+# there, the customer gone, out of reach or refusing it, or the till gone before they're told: the plate goes back and the
+# order's let go.
+func _carry_order(walker: Dictionary) -> void:
+	var home := _home()
+	var state := home.state
+	if not _check_order(walker):
+		return
+	var id: int = walker.order
+	var order: Dictionary = state.meal_orders[id]
+	if walker.doing == "fetching":
+		_take_plate(walker)
+		if walker.carries == "" and walker.get("order", 0) != 0:
+			# Nothing there for it when they got there.
+			_let_order_go(walker)
+			walker.doing = "idle"
+		return
+	var is_telling: bool = walker.get("telling", false)
+	if not is_telling and walker.carries == "":
+		if order.state != MealOrders.READY or order.plate == 0 or not state.builds.has(order.plate):
+			_let_order_go(walker)
+			walker.doing = "idle"
+			return
+		# Somewhere they can't walk to, the fridge or the customer: left until what's in the way changes.
+		var way: Variant = _way_to_store(walker, order.plate)
+		var spot: Variant = home.traffic.customer_spot(id)
+		if way == null or spot == null or _way_to_customer(walker, spot) == null:
+			_cant_reach(walker, id, order)
+			return
+		# So _plate_back tries the stores of the order's till.
+		walker.counter = order.till
+		walker.fridge = order.plate
+		walker.dish = order.dish
+		walker.doing = "fetching"
+		walker.way = way
+		return
+	var spot: Variant = home.traffic.customer_spot(id)
+	# Gone, or the till's gone since they set off to tell, and that's left for us.
+	if spot == null or (is_telling and not state.builds.has(order.till)):
+		_plate_back(walker)
+		_let_order_go(walker)
+		walker.doing = "idle"
+		walker.wait = 0.5
+		return
+	var way: Variant = _way_to_customer(walker, spot)
+	if way == null:
+		_cant_reach(walker, id, order)
+		return
+	if not way.is_empty():
+		walker.doing = "to_customer"
+		walker.way = way
+		return
+	var customer := home.traffic.shopper(id)
+	if not customer.is_empty():
+		walker.facing = (customer.at - walker.at).angle()
+	if is_telling:
+		# Telling works the orders out, as slow as a plan: with this step's look had, next step.
+		if _planned:
+			return
+		_planned = true
+		home.service.tell(walker.name, id)
+	else:
+		if order.by == "":
+			home.service.claim(walker.name, id)
+		if home.service.bring(walker.name, id) != "":
+			_plate_back(walker)
+	_let_order_go(walker)
+	walker.doing = "idle"
+	walker.wait = 0.5
+
+
+# The way to beside a store, [] when they're beside it already, or null when they can't get there.
+func _way_to_store(walker: Dictionary, store: int) -> Variant:
+	var blocked := _home().in_the_way()
+	var goals := Plot.beside(_home().state.builds[store], blocked)
+	var from := Vector2i(walker.at.floor())
+	if goals.has(from):
+		return []
+	return Plot.way(from, goals, blocked)
+
+
+# The way to within Homestead.REACH of where the customer waits: [] when they're there already, or null when they can't
+# get there.
+func _way_to_customer(walker: Dictionary, spot: Vector2) -> Variant:
+	if walker.at.distance_to(spot) <= Homestead.REACH:
+		return []
+	return Plot.way(Vector2i(walker.at.floor()), {Vector2i(spot.floor()): true}, _home().in_the_way())
+
+
+# What reaching an order depends on: what's in the way, the cars, the store its plate's in and where its customer waits.
+# While it's the same, an order they couldn't get to is passed over (_next_order).
+func _reach_key(id: int, order: Dictionary) -> Array:
+	var blocked := _home().in_the_way()
+	return [blocked, blocked._cars_changed, order.plate, _home().traffic.customer_spot(id)]
+
+
+# They can't walk to the order's fridge or customer: a plate in hand goes back, the order's let go, and it's remembered on
+# their walker (unreachable, {customer id: _reach_key}, host only) so they get on with something else until that changes.
+func _cant_reach(walker: Dictionary, id: int, order: Dictionary) -> void:
+	_plate_back(walker)
+	_let_order_go(walker)
+	walker.doing = "idle"
+	walker.wait = 0.5
+	var orders: Dictionary = _home().state.get("meal_orders", {})
+	var kept := {}
+	for other: int in walker.get("unreachable", {}):
+		if orders.has(other):
+			kept[other] = walker.unreachable[other]
+	kept[id] = _reach_key(id, order)
+	walker.unreachable = kept
+
+
+# A Counter hand on an order: still serving their till, as far as the queue's concerned. They're back the moment someone
+# queues while there's no plate in their hands yet (_is_wanted_back), or once it's brought.
+func is_returning(walker: Dictionary) -> bool:
+	return walker.get("order", 0) != 0 and _home().state.get("staff", {}).get(walker.name, {}).get("job", "") == "counter"
+
+
+# A Counter hand on an order whose till, the one they keep, has someone queueing or a ticket up.
+func _is_wanted_back(walker: Dictionary) -> bool:
+	if not is_returning(walker):
+		return false
+	var state := _home().state
+	var till := Dishes.spot_for(state, state.staff[walker.name].get("post", 0))
+	var build: Dictionary = state.builds.get(till, {})
+	if build.is_empty() or (build.get("waiting", 0) <= 0 and build.get("ticket") == null):
+		return false
+	return works(walker, till)
+
+
+# Making what's ordered. Service.make_next names the dish of the oldest Make it order a table could make. A Prep hand looks
+# at their own table first, before what's wanted; a Whatever's needed hand after taking and carrying, at the first table in
+# their Works in that has one, before a restock and today's prep. Staff never fry: only prep tables are asked, so a fried
+# order is left for one of us. Ordered dishes are made at any hour, as someone's waiting for them.
+
+# How many make looks (_make_order) have been had, for tests.
+var make_looks := 0
+# Seconds stepped, for _unmade.
+var _clock := 0.0
+# Ordered dishes that couldn't be made at a table (no room in the fridges, nothing to make it from, or the table in use):
+# {id: {dish: [_clock then, what the look read (_looked_at), or null when kitchen.prep refused it]}}. Not plan_marker, as
+# _unwanted has it: that moves on every slot change, a plate put back included, so on a busy land a refused look would be
+# had again every time and what's wanted would never get its turn (Task 7 found the same of unreachable orders).
+var _unmade := {}
+
+
+# The dish to make here for an order (Service.make_next), or "" for none. A dish refused here is passed over, for the next
+# order's: for PLANS_EVERY whatever's changed, so the step after a refusal goes on to another order, what's wanted or a
+# restock; after that, until something the look read has changed, or REPLANS_AFTER has gone by. One kitchen.prep refused
+# (someone at the table) only for PLANS_EVERY.
+func _order_at(table: int) -> String:
+	var refused: Dictionary = _unmade.get(table, {})
+	var skip := {}
+	while true:
+		var dish := _home().service.make_next(table, skip)
+		if dish == "" or not refused.has(dish):
+			return dish
+		var was: Array = refused[dish]
+		var age: float = _clock - was[0]
+		if age < PLANS_EVERY or (age < REPLANS_AFTER and was[1] != null and _is_unchanged(was[1])):
+			skip[dish] = true
+			continue
+		refused.erase(dish)
+		return dish
+	return ""
+
+
+# The step's one slow look, as _ask is: at a free table in their Works in (for a Prep hand, their post) with something to
+# make for an order (_order_at). What the table cooks from and its fridges are found through the station's list
+# (MealOrders.near_station), and the lot's made if there's room for it and enough to make it from. A Prep hand, or a
+# Whatever's needed hand at the table, starts it there and then. A Whatever's needed hand somewhere else is off to the table
+# (walker.table), where it's looked at again and started. Refused, it's remembered (_unmade). Gives whether they're on it.
+func _make_order(walker: Dictionary, table: int) -> bool:
+	var dish := _order_at(table)
+	if dish == "" or _planned or not _look_to_make(walker, table, dish):
+		return false
+	var home := _home()
+	var state := home.state
+	var build: Dictionary = state.builds[table]
+	var one: Dictionary = state.staff[walker.name]
+	if one.job == "needed" and walker.at.distance_to(_spot_at(walker, one, build)) > 0.3:
+		walker.table = table
+		walker.erase("looking")
+		return true
+	if home.kitchen.prep(walker.name, table, dish) == "":
+		_unmade.get(table, {}).erase(dish)
+		if one.job == "needed":
+			walker.made_order = true
+		return true
+	_remember_unmade(table, dish, null)
+	return false
+
+
+# The make look: whether there's room in the table's fridges for a lot of the dish and enough to make it from, the step's
+# one slow look. Refused, it's remembered (_unmade) against what it read.
+func _look_to_make(walker: Dictionary, table: int, dish: String) -> bool:
+	if not Dishes.RECIPES.has(dish):
+		return false
+	var state := _home().state
+	_planned = true
+	make_looks += 1
+	var build: Dictionary = state.builds[table]
+	var near := MealOrders.near_station(state, table)
+	var cooks_from := Kitchen.cooks_from(state, build, null, near)
+	var fridges := Kitchen.fridges(state, build, near)
+	var read := [table] + cooks_from + fridges
+	# The station's list keeps storage with no slots yet, which holds nothing (but is read, for when it has them).
+	var has_slots := func(id): return state.builds[id].has("slots")
+	cooks_from = cooks_from.filter(has_slots)
+	fridges = fridges.filter(has_slots)
+	var recipe: Dictionary = Dishes.RECIPES[dish]
+	var can: bool = fridges.reduce(func(sum, id): return sum + Bag.room_for(state.builds[id].slots, dish), 0) >= recipe.gives
+	for item in recipe.takes:
+		if not can or _count_in(state, walker.name, cooks_from, item) < recipe.takes[item]:
+			can = false
+			break
+	if not can:
+		_remember_unmade(table, dish, _looked_at(read))
+	return can
+
+
+# key: what the look read (_looked_at), or null for a kitchen.prep refused, which is only passed over for PLANS_EVERY.
+func _remember_unmade(table: int, dish: String, key: Variant) -> void:
+	var state := _home().state
+	for id: int in _unmade.keys():
+		if not state.builds.has(id):
+			_unmade.erase(id)
+	_unmade.get_or_add(table, {})[dish] = [_clock, key]
+
+
+# What a make look read, to tell whether it could come out differently now: the zones' index (anything built, moved or
+# taken down, and the zones), what's in the way (walls and floors), and each build it read as it was then.
+func _looked_at(ids: Array) -> Array:
+	var state := _home().state
+	return [Zones.index(state), _home().in_the_way(), ids, ids.map(func(id): return state.builds.get(id))]
+
+
+func _is_unchanged(was: Array) -> bool:
+	var state := _home().state
+	if not is_same(was[0], Zones.index(state)) or not is_same(was[1], _home().in_the_way()):
+		return false
+	var ids: Array = was[2]
+	var builds: Array = was[3]
+	for i in ids.size():
+		if not is_same(state.builds.get(ids[i]), builds[i]):
+			return false
+	return true
+
+
+# A Whatever's needed hand's ordered dish to make: the first free table in their Works in, nearest first, with something
+# to make for an order (_order_at). Only tables that could be some order's (its station, or in its station's kitchen zone)
+# are asked. Gives whether the step's done: the look had (on it or refused), or someone else's look had already this step.
+# One already on their way to a table with something to make goes on there.
+func _make_for_order(walker: Dictionary, one: Dictionary) -> bool:
+	var state := _home().state
+	var orders: Dictionary = state.get("meal_orders", {})
+	if orders.is_empty():
+		return false
+	var current: int = walker.get("table", 0)
+	if current != 0 and _is_table_free(walker, current) and _order_at(current) != "":
+		return false
+	var stations := {}
+	for order: Dictionary in orders.values():
+		if order.state == MealOrders.MAKE and order.by == "" and state.builds.has(order.station):
+			stations[order.station] = true
+	if stations.is_empty():
+		return false
+	var works := works_in(state, one)
+	var zones := {}
+	var tables := []
+	for station: int in stations:
+		var zone := Zones.kitchen_zone(state, state.builds[station])
+		if zone == 0:
+			tables.append(station)
+		elif not zones.has(zone):
+			zones[zone] = true
+			tables.append_array(Zones.prep_tables_in(state, zone))
+	tables = tables.filter(func(id):
+		var build: Dictionary = state.builds[id]
+		return build.what == "prep_table" and (works == ANYWHERE or Zones.kitchen_zone(state, build) == works) and _is_table_free(walker, id))
+	var at: Vector2 = walker.at
+	tables.sort_custom(func(a, b):
+		var near := at.distance_to(Plot.middle_of(state.builds[a]))
+		var far := at.distance_to(Plot.middle_of(state.builds[b]))
+		return near < far if near != far else a < b)
+	for table: int in tables:
+		if _order_at(table) == "":
+			continue
+		if not _planned and _make_order(walker, table) and walker.get("table", 0) != table:
+			walker.doing = "at_post"
+			walker.wait = 1.0
+			return true
+		walker.doing = "idle"
+		return true
+	return false

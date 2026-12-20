@@ -8,7 +8,7 @@ extends RefCounted
 # with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's
 # plates are what's in their hands, and old_plates which of those are from yesterday. warm has one {dish, cold_at, dries} for
 # each hot dish in plates: see Hot.out_of_hotbox. Missing is []. A counter's ticket is {id, dish}: who's at the front and what
-# they want, or for a goods buyer {id, item, many}.
+# they want, with order at a till that takes orders only, or for a goods buyer {id, item, many}.
 #
 # A dish counts its nights by the day it was made (Ages.day_of): a fridge keeps it one night, and anywhere else it goes
 # rotten the night it's made. The oldest plates are taken first.
@@ -272,6 +272,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	if out.has("hot"):
 		change["warm"] = state.people[name].get("warm", []) + [Hot.out_of_hotbox(out.hot, state.get("cook_clock", 0.0)).merged({"dish": dish})]
 	home.set_person(name, change)
+	home.service.took_plate(name, id, dish)
 	return ""
 
 
@@ -403,6 +404,9 @@ func serve(name: String, id: int) -> String:
 	if counter.ticket.has("item"):
 		hand_over_goods(name, id)
 		return ""
+	# An order's only taken: it's paid for when it's brought.
+	if counter.ticket.get("order", false):
+		return home.service.at_till(name, id)
 	var dish: String = counter.ticket.dish
 	var plates: Array = state.people[name].get("plates", []).duplicate()
 	if not dish in plates:

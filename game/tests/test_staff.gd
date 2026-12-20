@@ -55,6 +55,45 @@ func test_nobody_asks_without_a_sign(t):
 	t.eq(land.state.get("applicant", {}), {}, "")
 
 
+# The sign is remembered between steps, so it must be seen as it goes up, is finished, moves and comes down.
+func test_the_sign_is_seen_as_it_comes_and_goes(t):
+	kitchen()
+	var staff: Staff = land.staff
+	t.eq(staff._sign(), 0, "no sign")
+	var sign := sign_up()
+	t.eq(staff._sign(), sign, "up")
+	land.set_build(sign, {"left": 2})
+	t.eq(staff._sign(), 0, "not finished")
+	land.set_build(sign, {"left": 0})
+	t.eq(staff._sign(), sign, "finished")
+	land.set_build(sign, {"cell": Vector2i(20, 7)})
+	t.eq(staff._sign(), sign, "moved")
+	land.change({"do": "build", "id": sign, "build": null})
+	t.eq(staff._sign(), 0, "taken down")
+	var again := sign_up()
+	t.eq(staff._sign(), again, "another")
+	t.ok(not applicant().is_empty(), "and someone comes to it")
+
+
+# _applicants looks for the sign every step. On a land of 6,000 builds with none, going through them all took about 1 ms a
+# step; remembered, it's a few microseconds. The best of five, and a bar far above that, so a busy PC doesn't fail it.
+func test_looking_for_the_sign_is_quick(t):
+	kitchen()
+	var state := land.state
+	for i in 3000:
+		state.builds[state.next_id + i] = {"what": "crate", "cell": Vector2i(-50, -50), "turn": 0, "left": 0, "slots": Bag.empty(4)}
+	state.next_id += 3000
+	Zones.builds_changed()
+	land.staff._sign()
+	var warm := 1 << 30
+	for i in 5:
+		var began := Time.get_ticks_usec()
+		land.staff._applicants(0.05)
+		warm = mini(warm, Time.get_ticks_usec() - began)
+	print("  the Help Wanted look took %d us warm, %d builds" % [warm, state.builds.size()])
+	t.ok(warm < 100, "warm under 100 us: %d us" % warm)
+
+
 # Someone hired. New hires do Whatever's needed; unless that's the job asked for, they're then given it at the counter, so
 # the Counter tests stay Counter tests.
 func hired(job := "counter") -> String:

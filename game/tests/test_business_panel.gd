@@ -185,6 +185,25 @@ func test_the_open_switch_sets_a_value(t):
 	leave_session()
 
 
+func test_the_take_orders_switch_sets_a_value(t):
+	in_session()
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, a_cafe()))
+	var card: TillCard = panel.card_of(counter_id)
+	t.eq(card.order_buttons.map(func(b): return b.parts[0].words), ["Take and serve", "Take orders only"], "")
+	t.eq([card.order_buttons.map(func(b): return b.is_main), card.pays_later.visible], [[true, false], false], "")
+	card.order_buttons[1].pressed.emit()
+	t.eq(Tills.takes_orders(land.state, counter_id), true, "")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	await frames()
+	card = panel.card_of(counter_id)
+	t.eq([card.order_buttons.map(func(b): return b.is_main), card.pays_later.visible], [[false, true], true], "redrawn")
+	t.eq(card.pays_later.text, "Pay when the food arrives.", "")
+	t.eq(panel.card_of(box_id).order_buttons, [], "a box takes no orders")
+	panel.free()
+	leave_session()
+
+
 func test_one_line_per_person_per_till_on_closing(t):
 	in_session()
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, a_cafe()))
@@ -307,7 +326,11 @@ func test_every_tab_fits_the_smallest_window(t):
 	land.state.money = 1234567
 	land.state.report = {"day": 1, "profit": -1234}
 	land.state.takings = {"day": land.state.day, "paid": 98765}
+	land.request(SAM, "till_orders", {"id": counter_id, "takes_orders": true})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var card: TillCard = panel.card_of(counter_id)
+	for part: Control in card.order_buttons + [card.pays_later]:
+		t.ok(part.size.x > 0.0 and part.size.y > 0.0 and card.get_global_rect().encloses(part.get_global_rect()), "%s is whole in its card" % part)
 	for name in [BusinessPanel.STAFF, BusinessPanel.SIGN, BusinessPanel.TODAY]:
 		panel.show_tab(name)
 		for frame in 3:

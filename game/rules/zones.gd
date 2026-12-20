@@ -53,12 +53,12 @@ static func builds_changed() -> void:
 
 
 # A counter, bell, honesty box, prep table or menu board by its name, "storage" for any other that holds things, "loose" for
-# goods on the ground, or "".
+# goods on the ground, "maker" for any other build a dish is made at (Dishes.makers), or "".
 static func _kind_of(what: String) -> String:
 	if what in ["counter", "bell", "honesty_box", "prep_table", "menu_board"]:
 		return what
 	if not Things.BUILDS[what].has("slots"):
-		return ""
+		return "maker" if what in Dishes.makers() else ""
 	return "loose" if Things.is_loose(what) else "storage"
 
 
@@ -154,6 +154,11 @@ static func prep_tables_in(state: Dictionary, zone: int) -> Array:
 	return _done(state, zone, "prep_tables")
 
 
+# The finished builds dishes are made at (prep tables and the other Dishes.makers), lowest id first.
+static func makers_in(state: Dictionary, zone: int) -> Array:
+	return _done(state, zone, "makers")
+
+
 # Counters, and bells that aren't on a counter, finished or not.
 static func serving_in(state: Dictionary, zone: int) -> Array:
 	return index(state).get(zone, {}).get("shops", []).filter(func(id): return Dishes.is_serving_spot(state, state.builds[id]))
@@ -163,8 +168,9 @@ static func _done(state: Dictionary, zone: int, kind: String) -> Array:
 	return index(state).get(zone, {}).get(kind, []).filter(func(id): return _is_done(state.builds[id]))
 
 
-# Every zone's counters, bells that aren't on a counter, honesty boxes, storage, prep tables and menu boards, finished or
-# not, by id, lowest first: {zone: {shops, storage, prep_tables, boards, loose}}, with 0 for those in no zone, where goods on the
+# Every zone's counters, bells that aren't on a counter, honesty boxes, storage, prep tables, makers (prep tables and the
+# other builds dishes are made at) and menu boards, finished or not, by id, lowest first:
+# {zone: {shops, storage, prep_tables, makers, boards, loose}}, with 0 for those in no zone, where goods on the
 # ground (loose) always are. Kept until the zones change or a build
 # comes, goes, moves, changes what it is or is finished, so selling and cooking never go through every build to find
 # them. Whatever changes where a build is without Homestead.apply calls builds_changed.
@@ -193,12 +199,14 @@ static func index(state: Dictionary) -> Dictionary:
 		var at: int = 0 if kind == "loose" else cells.get(cell_of(state, build), 0)
 		var zone: Variant = into.get(at)
 		if zone == null:
-			zone = {"shops": [], "storage": [], "prep_tables": [], "boards": [], "loose": []}
+			zone = {"shops": [], "storage": [], "prep_tables": [], "makers": [], "boards": [], "loose": []}
 			into[at] = zone
 		if is_shop:
 			zone.shops.append(id)
 		if holds:
 			zone.storage.append(id)
+		if kind == "prep_table" or kind == "maker":
+			zone.makers.append(id)
 		if kind == "prep_table":
 			zone.prep_tables.append(id)
 		elif kind == "menu_board":
