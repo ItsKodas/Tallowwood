@@ -1123,6 +1123,8 @@ func _on_changed(change: Dictionary) -> void:
 			"made":
 				_show_made(change)
 				folks.please(change.who)
+			"burnt_bread":
+				around.news.say("The bread's burnt in the oven. Bin it and have another go", 5.0, News.WARNING)
 			"placed", "hung":
 				folks.reach_for(change.by)
 				if change.do == "hung":

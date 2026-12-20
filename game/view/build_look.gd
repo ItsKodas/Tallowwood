@@ -10,7 +10,7 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -310,6 +310,27 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.28, 0.81, 0.06), Vector3(1.0, 0.06, 0.2), Paint.CUT_WOOD)
 			blocks.box(Vector3(0.1, 0.9, 0.08), Vector3(0.03, 0.16, 0.46), Paint.STEEL)
 			blocks.box(Vector3(0.1, 0.96, -0.2), Vector3(0.07, 0.16, 0.14), Paint.BLANKET)
+		"hand_mill":
+			# Two millstones on a timber stand, with a crank on top.
+			for x in [-0.26, 0.26]:
+				for z in [-0.26, 0.26]:
+					blocks.box(Vector3(x, 0.25, z), Vector3(0.08, 0.5, 0.08), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.52, 0.0), Vector3(0.66, 0.06, 0.66), Paint.SLATS)
+			blocks.tube(Vector3(0.0, 0.55, 0.0), 0.1, 0.27, 0.27, Paint.STONES[1], 8)
+			blocks.tube(Vector3(0.0, 0.65, 0.0), 0.1, 0.25, 0.25, Paint.STONES[0], 8)
+			blocks.box(Vector3(0.0, 0.76, 0.0), Vector3(0.08, 0.02, 0.08), Paint.IRON)
+			blocks.box(Vector3(0.17, 0.84, 0.0), Vector3(0.04, 0.18, 0.04), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.08, 0.76, 0.0), Vector3(0.2, 0.03, 0.04), Paint.IRON)
+			# A spout at the front, for the flour.
+			blocks.box(Vector3(0.0, 0.58, -0.3), Vector3(0.1, 0.05, 0.12), Paint.CUT_WOOD)
+		"oven":
+			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
+			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])
+			blocks.box(Vector3(0.0, 0.62, 0.0), Vector3(0.92, 0.06, 0.82), Paint.STONES[0])
+			blocks.lump(Vector3(0.0, 0.9, 0.04), Vector3(0.8, 0.56, 0.72), Paint.BRICKS[1], 8)
+			blocks.box(Vector3(0.0, 0.8, -0.33), Vector3(0.34, 0.2, 0.06), Paint.BRICKS[2])
+			blocks.box(Vector3(0.0, 0.78, -0.36), Vector3(0.24, 0.14, 0.02), Color("2a1d18"))
+			blocks.box(Vector3(0.18, 1.22, 0.18), Vector3(0.12, 0.3, 0.12), Paint.BRICKS[2])
 		"gravel_path":
 			blocks.box(Vector3(0.0, 0.01, 0.0), Vector3(1.0, 0.03, 1.0), Color("b9a891"))
 			for i in 9:

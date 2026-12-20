@@ -56,7 +56,7 @@ const ITEMS := {
 	"strawberries": {"name": "Strawberries", "one": "strawberry", "on_sign": "Strawberries", "price": 4, "tags": ["Produce", "Food"]},
 	"pumpkins": {"name": "Pumpkins", "on_sign": "Pumpkins", "price": 15, "bulk": 3, "tags": ["Produce", "Food"]},
 	"pineapples": {"name": "Pineapples", "on_sign": "Pineapples", "price": 20, "bulk": 3, "tags": ["Produce", "Food"]},
-	"loaves": {"name": "Loaves of bread", "one": "loaf of bread", "tags": ["Food"]},
+	"loaves": {"name": "Loaves of bread", "one": "loaf of bread", "on_sign": "Fresh bread", "price": 3, "tags": ["Food"]},
 	"wraps": {"name": "Packs of wraps", "one": "pack of wraps", "tags": ["Food"]},
 	"garden_salad": {"name": "Garden salads", "one": "garden salad", "price": 8, "tags": ["Meal"]},
 	"salad_sandwich": {"name": "Salad sandwiches", "one": "salad sandwich", "price": 7, "tags": ["Meal"]},
@@ -110,12 +110,18 @@ const ITEMS := {
 	"fryer": {"name": "Deep fryer", "stack": 1, "tags": ["Gear"]},
 	"hotbox": {"name": "Hotbox", "stack": 1, "tags": ["Gear"]},
 	"rotten_food": {"name": "Rotten food", "tags": ["Waste"]},
+	# Grown, milled at a hand mill and baked in an oven. None is worth more on the sign than the wheat that went into it.
+	"wheat": {"name": "Wheat", "on_sign": "Wheat sheaves", "price": 3, "tags": ["Produce"]},
+	"wheat_seeds": {"name": "Seed wheat", "one": "packet of seed wheat", "many": "packets of seed wheat", "tags": ["Farming"]},
+	"flour": {"name": "Flour", "one": "bag of flour", "many": "bags of flour", "on_sign": "Flour", "price": 6, "tags": ["Food"]},
 }
 const GATHERED := ["wood", "sticks", "stone", "gravel", "grass", "flowers"]
 const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins", "pineapples", "potatoes"]
-# What can go on the sign.
-const GOODS := GATHERED + PRODUCE
-const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes"]
+# Grain and what's made from it, which keep without a fridge. Drivers want these as they do produce.
+const PANTRY := ["wheat", "flour", "loaves"]
+# What can go on the sign. New ones go on the end, as a good's place in here is how it's sent.
+const GOODS := GATHERED + PRODUCE + PANTRY
+const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
 # Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
 	"valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani",
@@ -124,7 +130,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell", "old_milk_crate",
 	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage.
-const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["loaves", "wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN
+const STORABLE := GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.
@@ -136,10 +142,11 @@ const CROPS := {
 	"pumpkins": {"seed": "pumpkin_seeds", "days": 6, "gives": 1},
 	"pineapples": {"seed": "pineapple_tops", "days": 8, "gives": 1},
 	"potatoes": {"seed": "seed_potatoes", "days": 5, "gives": 4},
+	"wheat": {"seed": "wheat_seeds", "days": 4, "gives": 3},
 }
 
-# What can be made, from what, and how long each lot takes. The rest need a workbench. None of them is worth more on the sign
-# than what went into it.
+# What can be made, from what, and how long each lot takes. The rest need a workbench, or what at says. None of them is worth
+# more on the sign than what went into it.
 const RECIPES := {
 	"sticks": {"takes": {"wood": 1}, "gives": 2, "seconds": 1.0, "by_hand": true},
 	"gravel": {"takes": {"stone": 2}, "gives": 3, "seconds": 2.0, "by_hand": true},
@@ -149,6 +156,9 @@ const RECIPES := {
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
+	"flour": {"takes": {"wheat": 2}, "gives": 1, "seconds": 4.0, "at": "hand_mill"},
+	# A tray, for a game hour.
+	"loaves": {"takes": {"flour": 2}, "gives": 4, "seconds": 60.0, "at": "oven"},
 }
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
 const OFF_HAND := ["flashlight"]
@@ -247,6 +257,11 @@ const BUILDS := {
 		"about": "A proper bed for one. Never a sore back."},
 	"workbench": {"name": "Workbench", "in": "Making", "cost": {"wood": 10, "stone": 2}, "hits": 4, "size": Vector2i(2, 1), "makes": true,
 		"about": "Makes planks and bricks, for real buildings."},
+	# Each makes only the recipes that say it's at it (see Making). keeps_in keeps what's made inside until someone takes it out.
+	"hand_mill": {"name": "Hand mill", "in": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7), "makes": true,
+		"about": "Two millstones and a crank. Grinds wheat into flour."},
+	"oven": {"name": "Brick oven", "in": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8), "makes": true,
+		"keeps_in": true, "about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
@@ -442,6 +457,11 @@ static func names(list: Array) -> String:
 	if list.size() > MOST_NAMED:
 		return "%s and %d more" % [", ".join(list.slice(0, MOST_NAMED)), list.size() - MOST_NAMED]
 	return list[0] if list.size() == 1 else "%s and %s" % [", ".join(list.slice(0, -1)), list[-1]]
+
+
+# The build a recipe's made at: a workbench unless it says. Never asked of what's made by hand.
+static func made_at(item: String) -> String:
+	return RECIPES[item].get("at", "workbench")
 
 
 static func is_a_tool(item: String) -> bool:

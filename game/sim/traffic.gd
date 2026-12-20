@@ -1141,7 +1141,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
-	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE + Things.PANTRY]:
 		for i in WANTS:
 			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
 	return wanted
@@ -3221,7 +3221,7 @@ func _get_up(shopper: Dictionary) -> void:
 		_donate(seat.at)
 	if shopper.rests and _luck.randf() < SHOPS_AFTER:
 		var wanted := []
-		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
+		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE + Things.PANTRY]:
 			wanted.append(goods.pick_random())
 		shopper.doing = "in"
 		_find_goods(shopper, wanted)

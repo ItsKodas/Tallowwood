@@ -8,7 +8,9 @@ extends ChunkyPanel
 signal closed
 
 const ABOUT := "Uses your bag, then storage nearby"
-const AWAY := "Stand by a workbench to make this"
+const AWAY := "Stand by %s to make this"
+# What each place that makes things is called, for the words.
+const AT_WORDS := {"workbench": "a workbench", "hand_mill": "a hand mill", "oven": "an oven"}
 const FULL := "The queue's full"
 # More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4
@@ -44,7 +46,7 @@ var plus := ChunkyButton.new([{"icon": "plus"}], func(): _step(1))
 var most_button := ChunkyButton.new([{"words": "Most"}], _press_most)
 var make_button := ChunkyButton.new([{"words": "Make"}], _make, true)
 # In place of the buttons, when it can only be made at a workbench and I'm not by one.
-var note := Chunky.label(AWAY, Brush.WORDS - 1, Chunky.FAINT)
+var note := Chunky.label(AWAY % AT_WORDS.workbench, Brush.WORDS - 1, Chunky.FAINT)
 var my_queue := QueueList.new("In your hands")
 var bench_queue := QueueList.new("At the workbench")
 # What the plans still take, a line each.
@@ -246,7 +248,16 @@ func _lots(item: String) -> int:
 
 
 func _can_make(item: String) -> bool:
-	return (_by_hand(item) or _bench != 0) and _lots(item) > 0
+	return (_by_hand(item) or _is_at(item)) and _lots(item) > 0
+
+
+# Whether I'm beside the place this is made: a workbench, or a mill or an oven for theirs.
+func _is_at(item: String) -> bool:
+	return _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == _made_at(item)
+
+
+static func _made_at(item: String) -> String:
+	return recipes[item].get("at", "workbench")
 
 
 func _jobs(item: String) -> Array:
@@ -274,8 +285,12 @@ func refresh() -> void:
 	_counts.clear()
 	_bench = _hands.bench_beside()
 	bench_queue.visible = _bench != 0
-	plans.visible = _bench != 0
+	# Plans need planks and bricks, which only a workbench makes.
+	var is_bench: bool = _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == "workbench"
+	plans.visible = is_bench
 	bench_queue.bench = _bench
+	if _bench != 0:
+		bench_queue.title = "At the %s" % Things.BUILDS[Session.state.builds[_bench].what].name.to_lower()
 	for queue in [my_queue, bench_queue]:
 		queue.refresh()
 	for item in squares:
@@ -285,7 +300,7 @@ func refresh() -> void:
 		pick(squares.keys()[0] if can.is_empty() else can[0])
 	else:
 		_show_picked()
-	if _bench != 0:
+	if is_bench:
 		_show_plans()
 
 
@@ -320,7 +335,8 @@ func _show_picked() -> void:
 	var is_over := _can_make(picked) and not is_full and many > can
 	many_label.color = SHORT if is_over else Brush.LIGHT
 	many_label.tooltip_text = "" if not is_over else "Only enough here for %d" % can if _lots(picked) <= _room(picked) else "Only room in the queue for %d" % can
-	note.visible = not _by_hand(picked) and _bench == 0
+	note.visible = not _by_hand(picked) and not _is_at(picked)
+	note.text = AWAY % AT_WORDS.get(_made_at(picked), AT_WORDS.workbench)
 	_buttons.visible = not note.visible
 
 
@@ -406,7 +422,7 @@ class Square extends BaseButton:
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at a workbench")
+		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench))
 		set_notify_transform(true)
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
