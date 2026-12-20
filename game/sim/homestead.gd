@@ -198,8 +198,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
-	# A save from before today's profit was shown counts it from when it's opened.
-	state.money_at_dawn = int(state.get("money_at_dawn", state.money))
+	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
+	if not state.has("money_at_dawn"):
+		state.money_at_dawn = 0
+		state.money_at_dawn = profit_today(state)
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -1734,10 +1736,16 @@ static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: Stri
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
 
 
-# Today's profit or loss so far: the money made since dawn, less what today's staff will be paid tonight for their hours so
-# far. At the end of the day it's near the profit on the morning card.
+# Today's profit or loss so far: the money made since dawn, and what's in the honesty boxes (swept up every night, so it's
+# all today's), less what today's staff will be paid tonight for their hours so far. At the end of the day it's near the
+# profit on the morning card. The wages are worked out from the shifts, so changing one moves it, as hiring and letting
+# someone go do.
 static func profit_today(in_state: Dictionary) -> int:
-	return int(in_state.money) - int(in_state.get("money_at_dawn", in_state.money)) - Staff.cost_so_far(in_state)
+	var in_boxes := 0
+	for build: Dictionary in in_state.get("builds", {}).values():
+		if Tills.is_box(build):
+			in_boxes += int(build.get("coins", 0))
+	return int(in_state.money) + in_boxes - int(in_state.get("money_at_dawn", in_state.money)) - Staff.cost_so_far(in_state)
 
 
 static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: String) -> bool:
