@@ -587,13 +587,18 @@ func _note_made() -> void:
 # Staff.LOOKS_WITHIN of its till (or where it stood) or of the customer. Not while we couldn't bring it: away, asleep,
 # knocked out, or a hot plate gone cold (in_hand). orders is what's being worked out, one just taken included, changed to
 # match. Staff hands with a plate and no order are fetching for a Take and serve ticket, so theirs claim nothing. Gives
-# {dish: [where each plate still spare is held]}, for the order tickets (MealOrders.work_out).
+# {dish: [where each plate still spare is held]}, for the order tickets (MealOrders.work_out) and choosing again, which
+# count one up to MealOrders.HELD_WITHIN off.
 func _claim_held(orders: Dictionary) -> Dictionary:
 	var home := _home()
 	var state := home.state
 	var spare := {}
 	var ids: Array = []
 	var walking := {}
+	# {customer id: where they are}, for the orders, found once a call; and {customer id: where their order's till is (or
+	# stood)}, found as needed.
+	var at := {}
+	var anchors := {}
 	for name: String in state.people:
 		var person: Dictionary = state.people[name]
 		if person.get("plates", []).is_empty() or not _can_bring(person) or not home.has_spot(name):
@@ -601,6 +606,9 @@ func _claim_held(orders: Dictionary) -> Dictionary:
 		if ids.is_empty() and not orders.is_empty():
 			ids = MealOrders.in_order(orders)
 			walking = _staff_orders()
+			for one: Dictionary in home.traffic.shoppers:
+				if orders.has(one.id):
+					at[one.id] = one.at
 		var spot := home.spot_of(name)
 		var dishes := {}
 		for dish: String in person.plates:
@@ -614,7 +622,13 @@ func _claim_held(orders: Dictionary) -> Dictionary:
 				if many <= 0:
 					break
 				var order: Dictionary = orders[id]
-				if order.dish != dish or order.by != "" or walking.has(id) or not _is_near(spot, order, id):
+				if order.dish != dish or order.by != "" or walking.has(id):
+					continue
+				if not anchors.has(id):
+					anchors[id] = MealOrders._anchor(state, order)[0]
+				# Near enough: its till (or where it stood), or the customer.
+				var far := spot.distance_to(at[id]) if at.has(id) else INF
+				if minf(spot.distance_to(anchors[id]), far) >= Staff.LOOKS_WITHIN:
 					continue
 				if _orders().has(id):
 					_set_by(id, name, 0)
@@ -625,15 +639,6 @@ func _claim_held(orders: Dictionary) -> Dictionary:
 			for i in many:
 				spare.get_or_add(dish, []).append(spot)
 	return spare
-
-
-# Whether one of us here is near enough an order for a plate in hand to claim it (_claim_held).
-func _is_near(spot: Vector2, order: Dictionary, id: int) -> bool:
-	var home := _home()
-	if spot.distance_to(MealOrders._anchor(home.state, order)[0]) < Staff.LOOKS_WITHIN:
-		return true
-	var one := home.traffic.shopper(id)
-	return not one.is_empty() and spot.distance_to(one.at) < Staff.LOOKS_WITHIN
 
 
 # Whether one of us, or a staff hand, has a plate of the dish in hand they could bring.

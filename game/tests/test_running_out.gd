@@ -273,3 +273,19 @@ func test_a_cold_plate_in_hand_is_out(t):
 	at_front(["hot_chips"])
 	t.eq(land.state.builds[counter].ticket.get("out", false), true, "")
 	_reset_ages()
+
+
+# Re-review: a plate on its way from a fridge further off than 14 tiles still counts at the front, so the ticket isn't Out
+# of that while it's carried over. Brought near, it claims the order once it's taken.
+func test_a_plate_carried_from_far_off_isnt_out(t):
+	cafe()
+	var far := put("fridge", Vector2i(40, 10))
+	fill(far, {"garden_salad": 1})
+	land._spots[SAM] = Vector2(40.5, 9.5)
+	t.eq(land.request(SAM, "take_plate", {"id": far, "dish": "garden_salad"}), "", "")
+	t.ok(land._spots[SAM].distance_to(Plot.middle_of(land.state.builds[counter])) > Staff.LOOKS_WITHIN, "")
+	var one := at_front()
+	t.eq(land.state.builds[counter].ticket.get("out", false), false, "Sam's on the way with one")
+	behind()
+	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
+	t.eq([order_of(one).dish, order_of(one).by], ["garden_salad", SAM], "")

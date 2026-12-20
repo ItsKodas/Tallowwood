@@ -399,6 +399,38 @@ func test_working_out_orders_is_cheap(t):
 	t.ok(rebuilt < 4000, "rebuilt under 4 ms: %d us" % rebuilt)
 
 
+# Re-review: plates in our hands claim orders on each pass (Service._claim_held). The worst of it: ten of us holding
+# plates of ordered dishes, 22 tiles or more from all 16 orders, so every order's looked at for every one, with 200
+# shoppers about. Best of five, against a 0.5 ms budget (bar 1 ms), well inside a pass's 4 ms.
+func test_claiming_held_plates_is_cheap(t):
+	full_land()
+	for i in range(1, 10):
+		land.arrive("Mate%d" % i, Looks.clean({"name": "Mate%d" % i}))
+	var names: Array = land.state.people.keys()
+	for i in names.size():
+		land._spots[names[i]] = Vector2(10.5 + i * 7.0, 62.5)
+		land.set_person(names[i], {"plates": ["pumpkin_wrap", "pumpkin_wrap", "fruit_cup"]})
+	var n := 0
+	for spot in Dishes.serving_spots(land.state):
+		for dish in ["pumpkin_wrap", "fruit_cup"]:
+			n += 1
+			land.change({"do": "meal_order", "id": n, "order": order_at(dish, n, spot)})
+	for i in 200:
+		land.traffic.shoppers.append({"id": 1000 + i, "at": Vector2(30.5, 30.5)})
+	for id: int in land.state.meal_orders:
+		land.traffic.shoppers.append({"id": id, "at": land.state.meal_orders[id].at})
+	land.take_changes()
+	var best := 1 << 30
+	for i in 5:
+		var began := Time.get_ticks_usec()
+		land.service._claim_held(land.state.meal_orders)
+		best = mini(best, Time.get_ticks_usec() - began)
+	print("  claiming held plates took %d us (10 of us, 16 orders, %d shoppers; budget 0.5 ms, bar 1 ms)" % [best, land.traffic.shoppers.size()])
+	t.eq([names.size(), n], [10, 16], "")
+	t.ok(land.state.meal_orders.values().all(func(order): return order.by == ""), "too far off to claim any")
+	t.ok(best < 1000, "under 1 ms: %d us" % best)
+
+
 # Fix round 2: a building made or broken far from every table leaves every list as it was. One wall closes a small building
 # far off, and one pass after it is timed (Homestead._buildings_in, which other code pays anyway, included), with a bar of
 # 4 ms. Never loosen it.

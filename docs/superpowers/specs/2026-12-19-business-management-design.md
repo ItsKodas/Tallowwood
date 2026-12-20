@@ -789,7 +789,8 @@ after the reviews. Each says how to undo it.
 - **Call made for the owner: a plate already in hand counts** (final review I1). A plate no claim backs (picked up before
   the order was taken, or handed across) claims the oldest unclaimed order of its dish on the next pass, or the moment
   the order's taken, if its holder is within 14 tiles of the till (or where it stood) or of the customer. A spare one
-  within 14 tiles of a till keeps its ticket from saying Out of that, and counts when they choose again. F hands it over
+  within 30 tiles of a till (so one on its way from a fridge further off) keeps its ticket from saying Out of that, and
+  counts when they choose again. F hands it over
   before saying it's out, and nobody holding the dish can say it's out. A staff hand's plate with no order is for a Take
   and serve ticket, so it claims nothing. *Undo:* claims only at pickup, or no distance limit.
 - **Call made for the owner: a staff hand's hot plate gone cold loses the order** and goes back, as a player's claim
