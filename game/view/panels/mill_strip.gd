@@ -160,6 +160,8 @@ class Stone extends Control:
 	# How far one way the handle has to go before it grinds, and how near the middle the mouse is ignored, in big dots.
 	const RUN_FIRST := PI / 2.0
 	const NEAR_MIDDLE := 4.0
+	# More than this in one frame is a jump, far faster than any hand turns.
+	const JUMP := 2.4
 	var can_grind := true
 	# Where the handle is, and how far the top stone has turned, in radians.
 	var handle := -PI / 2.0
@@ -232,6 +234,11 @@ class Stone extends Control:
 			# Either way round counts, but only as fast as the stones grind. The top stone turns the way the handle goes.
 			var way := wrapf(handle - _last, -PI, PI)
 			_last = handle
+			# A jump that far in one frame is the mouse flicked across the middle, not a turn: it starts afresh.
+			if absf(way) > JUMP:
+				way = 0.0
+				_way = 0.0
+				_run = 0.0
 			if way != 0.0 and signf(way) != _way:
 				_way = signf(way)
 				_run = 0.0

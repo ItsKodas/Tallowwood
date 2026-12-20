@@ -533,7 +533,7 @@ static func places_from(numbers: PackedFloat32Array, people: Array) -> Dictionar
 		var held := int(numbers[at + 4])
 		out[people[who]] = {
 			"position": Vector2(numbers[at + 1], numbers[at + 2]), "facing": numbers[at + 3],
-			"held": "" if held < 0 else _IN_HAND[held], "work": Messages.WORK[int(numbers[at + 5])],
+			"held": "" if held < 0 else _IN_HAND[held], "work": Messages.WORK[clampi(int(numbers[at + 5]), 0, Messages.WORK.size() - 1)],
 		}
 	return out
 
