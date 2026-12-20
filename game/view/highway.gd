@@ -332,12 +332,21 @@ static func _drawn(one: Dictionary) -> Dictionary:
 	return {"at": Vector2(one.look.position.x, one.look.position.z), "facing": -one.look.rotation.y}
 
 
+# Where along the road a car's steered for. One back on the road, drawn a little late as it catches up, keeps left by
+# where it is, so it isn't swung across and back; one booked into a car park is meant to be late, and goes by where it's
+# drawn.
+static func steers_at(one: Dictionary) -> float:
+	if one.doing != Traffic.DRIVING or one.get("bay", 0) != 0:
+		return one.x
+	return one.x + one.get("way", -1.0) * one.get("speed", 0.0) * one.get("late", 0.0)
+
+
 # The front wheels go where they're steered and the back ones are pulled along behind, so it only turns as it rolls. Once
 # it's parked in a bay, it straightens up, the way a driver nudges into line, since a bay's too short to roll straight.
 static func _steer(one: Dictionary, seconds := 0.0) -> void:
 	var wheels: float = VehicleLook.FRONT_WHEELS[one.kind] * SCALE
 	var ahead := Vector2(one.way, 0.0)
-	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, one.x, one.get("bay", 0) != 0, one.get("eases", Vector2(-1.0, 0.0)))) + ahead * wheels
+	var front := Vector2(one.x, Traffic.across(one.kind, one.way, one.doing, one.spot, steers_at(one), one.get("bay", 0) != 0, one.get("eases", Vector2(-1.0, 0.0)))) + ahead * wheels
 	var apart: float = wheels - VehicleLook.BACK_WHEELS[one.kind] * SCALE
 	one.back = _pulled(one.back, front, ahead, apart)
 	if one.doing != Traffic.PARKED or one.get("bay", 0) == 0:

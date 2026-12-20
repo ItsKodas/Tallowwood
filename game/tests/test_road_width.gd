@@ -63,3 +63,14 @@ func test_cars_keep_left_to_turn(t):
 	t.near(Traffic.across("car", -1, Traffic.LEAVING, 20.0, 20.0 - out), Plot.TURNS_FROM, "pulled out to the land side")
 	t.near(Plot.NEAR_LANE - Plot.TURNS_FROM, -0.8, "which is where the near lane was, so turns are as they were")
 	t.ok(Plot.TURNS_FROM - Traffic.HALF_WIDE > Plot.ROAD_MIDDLE and Plot.TURNS_FROM + Traffic.HALF_WIDE < Plot.ROAD_TO, "and the car's still in its lane")
+
+
+# A joined player sees a car just out of a car park drawn a little behind where it is, catching up. Its keeping left goes
+# by where it is, so it's drawn easing back to the lane's middle smoothly, not swung across and back.
+func test_a_car_drawn_late_keeps_left_by_where_it_is(t):
+	var one := {"x": 23.0, "way": -1.0, "speed": 5.0, "late": 0.6, "doing": Traffic.DRIVING, "spot": 20.0, "bay": 0}
+	t.near(Highway.steers_at(one), 20.0, "a car back on the road goes by where it is, ahead of where it's drawn")
+	one.bay = 7
+	t.near(Highway.steers_at(one), 23.0, "and one booked into a car park by where it's drawn, as it's meant to be late")
+	one.merge({"bay": 0, "doing": Traffic.PULLING_IN})
+	t.near(Highway.steers_at(one), 23.0, "and one pulling in by where it's drawn")

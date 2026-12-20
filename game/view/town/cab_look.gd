@@ -28,8 +28,9 @@ const ON_THE_VERGE := Taxi.STAND.x + 1.5
 const VERGE_FROM := Vector2(-2.0, Plot.NEAR_LANE + (Taxi.STAND.y - Plot.NEAR_LANE) * 0.6)
 const CLEAR_BEHIND := 8.0
 const TOWN_FROM := 16.0
-# How far either side of the near lane's middle a car is in the cab's way, and a car's length past the stand.
-const LANE_HALF := 1.0
+# How far either side of the near lane's middle a car is in the cab's way, with room for one keeping left for a turn, and
+# a car's length past the stand.
+const LANE_HALF := 1.2
 const CLEAR_AHEAD := 2.5
 # Leaving, it's up to the road's speed over SPEEDS_UP real seconds and holds it. At the stop it pulls out into the near lane
 # over PULLS_OUT along, as a car does (Traffic.TURNS_OUT), if the lane's clear as it sets off, or else keeps to the verge. It's

@@ -1005,7 +1005,8 @@ static func across(kind: String, way: float, doing: int, spot: float, x: float, 
 
 
 # A car choosing its spot eases over from where it is across the lane: from KEEPS_LEFT before its turn, or from here if
-# it's chosen later than that.
+# it's chosen later than that. It never jumps only because spots and spaces are chosen at least their turn ahead (see
+# spots_for and _space_for); one chosen closer would.
 static func _eases(vehicle: Dictionary, spot: float, in_bay: bool) -> Vector2:
 	return Vector2(minf(vehicle.x - spot, rolls_on(vehicle.kind, in_bay) + turns_in(vehicle.kind, in_bay) + KEEPS_LEFT), vehicle.y)
 
