@@ -198,10 +198,6 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
 	state.cook_clock = float(state.get("cook_clock", 0.0))
-	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
-	if not state.has("money_at_dawn"):
-		state.money_at_dawn = 0
-		state.money_at_dawn = profit_today(state)
 	state.is_closed = state.get("is_closed", false) is bool and state.get("is_closed", false)
 	state.place_name = Looks.tidy(state.get("place_name"), PLACE_LETTERS)
 	# Before plans are checked, so old plans for string lights become plans for posts.
@@ -225,6 +221,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
+	if not state.has("money_at_dawn"):
+		state.money_at_dawn = 0
+		state.money_at_dawn = profit_today(state)
 	# Visitors don't last past a save, nor do the cars in car spaces.
 	state.visitors_on = {}
 	state.in_spaces = {}
