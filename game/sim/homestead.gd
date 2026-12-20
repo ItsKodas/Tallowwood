@@ -420,7 +420,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
 			Parking.builds_changed()
-			Rest.builds_changed()
+			# Only a town find coming, going or changing changes which builds are from town, so a till's served_by or a crate's
+			# slots don't make every seat's score walk every build again.
+			if was is Dictionary and TownStock.is_town_build(was.what) or change.build is Dictionary and TownStock.is_town_build(change.build.what):
+				Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
 			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
