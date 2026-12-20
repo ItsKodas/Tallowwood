@@ -598,8 +598,12 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say("Welcome to %s" % Session.state.place_name)
 
 
-# Once the land's there, if nobody's named it yet. Whatever's news waits until it's over.
+# Once the land's there: who's in town, for anyone joining while friends are away, and the land's first minute, if nobody's
+# named it yet. Whatever's news waits until that's over.
 func arrive() -> void:
+	var note := TownWords.join_note(in_town_for(Session.state, Session.me), Session.state.hour)
+	if note != "":
+		news.say(note, SOON)
 	if not arrives or not Session.is_host() or Session.state.place_name != "":
 		return
 	arrival = Arrival.new(_main.folks, _main.highway(), _main.sounds(), _is_new)
@@ -609,6 +613,18 @@ func arrive() -> void:
 	_main.folks.keys.take(arrival)
 	news.hide()
 	news.set_process(false)
+
+
+# Who someone joining hears is in town: friends there, or in a cab on the way or waiting at the rank. Not anyone still in the
+# cab at the stand, which the joiner can see, nor anyone on the way home.
+static func in_town_for(in_state: Dictionary, me: String) -> Array:
+	var at_stand: Array = Taxi.cab_of(in_state, "out").get("riders", []) if Taxi.cab_of(in_state, "out").get("doing", "") == "waiting" else []
+	var going_home: Array = []
+	for key in ["home", "last"]:
+		var cab := Taxi.cab_of(in_state, key)
+		if cab.get("doing", "") == "going":
+			going_home.append_array(cab.get("riders", []))
+	return Taxi.who_is_in_town(in_state).filter(func(name): return name != me and not name in at_stand and not name in going_home)
 
 
 func _stop_arriving() -> void:

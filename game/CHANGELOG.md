@@ -59,6 +59,10 @@ version, and the title screen says which one you've got.
   Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
   you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
+- Ring Wal's Cabs on your phone and ride to Tallowwood with your mates.
+- Lorna's Signs & Neon and Bert's Old Wares sell things you can't order.
+- Small things come home in your bag, and big things come on the next morning's town pallet.
+- Drivers ask who found the old bowser.
 
 ## 0.6.0 (19 December 2026)
 
