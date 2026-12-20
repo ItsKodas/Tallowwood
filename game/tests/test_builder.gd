@@ -826,3 +826,32 @@ func test_no_room_to_fetch_waits(t):
 	t.ok(sam[0].jobs.list.all(func(job): return job.why != ""), "the jobs wait")
 	t.ok(sam[2].spot.distance_to(Vector2(60, 40)) < 6.0, "and it stays by the crate: %s" % sam[2].spot)
 
+
+# Room for one stack of planks, and a room that wants more: my character goes back for the rest.
+func test_fetches_again_for_the_rest(t):
+	begin()
+	var corner := Vector2i(12, 8)
+	draw("timber_floor", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(5, 5)), true, SAM)
+	draw("timber_wall", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(5, 5)), true, SAM)
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	t.ok(cost > Bag.stack_of("planks"), "more than one stack: %d" % cost)
+	var full := []
+	for slot in land.state.people[SAM].bar.size():
+		full.append({"item": "stone", "count": Bag.stack_of("stone")})
+	full[0] = null
+	var pack := []
+	for slot in land.state.people[SAM].get("pack", []).size():
+		pack.append({"item": "stone", "count": Bag.stack_of("stone")})
+	land.set_person(SAM, {"bar": full, "pack": pack})
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 50}, {"item": "planks", "count": 50}, {"item": "planks", "count": 50}, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(1500.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	t.eq(land.state.plans.size(), 0, "all built")
+	t.ok(sam[1].asked.filter(func(one): return one.action == "fetch").size() >= 2, "more than one trip")
+

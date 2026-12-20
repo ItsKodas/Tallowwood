@@ -22,6 +22,10 @@ const TURN_SPEED := 12.0
 # Jobs done with one blow. Finishing a build takes as many as it has left, and so does working at a planned move.
 const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL, Jobs.UNPLAN]
 
+# How long my character reaches into storage before taking from it, and how long the host's given to say it's come.
+const FETCH_REACH := 0.4
+const FETCH_LANDS := 3.0
+
 var jobs := Jobs.new()
 # How long since I last touched anything.
 var idle := 0.0
@@ -63,9 +67,11 @@ var _putting_back := false
 var _is_paused := false
 # Fetching what the job I'm on is short of, from storage too far from it (Jobs.fetch_for): {id, item, many, goals}, or {}.
 var _fetch := {}
-# What I was carrying of the last thing fetched as I took it: {item: count}. Till that changes, it isn't fetched again, so
-# with no room for it my character doesn't walk back and forth for ever.
-var _fetched := {}
+# What I was carrying of something when fetching it brought nothing: {item: count}. Till that changes, it isn't fetched
+# again, so with no room for it my character doesn't walk back and forth for ever.
+var _no_fetch := {}
+# A fetch asked for and not yet seen: {item, had, left}, had what I carried of it, left how long it's given.
+var _landing := {}
 # For a planned move, the end my character's way was found for: 0 where it is, 1 where it's going.
 var _end := -1
 # Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
@@ -137,6 +143,7 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		_until_retry = RETRY_SECONDS
 		jobs.wake(state, "timer", null, in_build)
 	_step_unwants(seconds)
+	_step_landing(state, me, seconds)
 	if not _fetch.is_empty():
 		_step_fetch(state, me, seconds)
 		return
@@ -315,6 +322,8 @@ func doing() -> Dictionary:
 
 # The first job it can do now. One short of something is marked as waiting without asking the host.
 func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
+	# One try at a fetch each time, however many jobs are short.
+	var has_tried := false
 	while true:
 		var i := jobs.next(state, me, not in_build, _serial)
 		if i < 0:
@@ -326,16 +335,25 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 		job.why = Jobs.reason(state, me, job, why)
 		if job.serial == _serial:
 			_let_go()
-		if job.why.ends_with(Jobs.FAR_STORAGE.trim_prefix("%s")) and _start_fetch(state, me, job):
-			return {}
+		if not has_tried and job.why.ends_with(Jobs.FAR_STORAGE.trim_prefix("%s")):
+			has_tried = true
+			if _start_fetch(state, me, job, in_build):
+				return {}
 	return {}
 
 
 # Off to storage for what the job's short of, if it's somewhere my character can get to and hasn't just been fetched.
-func _start_fetch(state: Dictionary, me: String, job: Dictionary) -> bool:
-	var errand := Jobs.fetch_for(state, me, job, jobs.list, _body.spot, _blocked.call())
-	if errand.is_empty() or _fetched.get(errand.item, -1) == Carry.count(state.people[me], errand.item):
+func _start_fetch(state: Dictionary, me: String, job: Dictionary, in_build: bool) -> bool:
+	if not _landing.is_empty():
 		return false
+	var skip := {}
+	for item in _no_fetch:
+		if _no_fetch[item] == Carry.count(state.people[me], item):
+			skip[item] = true
+	var errand := Jobs.fetch_for(state, me, job, jobs.list, _body.spot, _blocked.call(), in_build, skip)
+	if errand.is_empty():
+		return false
+	errand.wait = FETCH_REACH
 	_let_go()
 	_fetch = errand
 	_serial = job.serial
@@ -370,8 +388,12 @@ func _step_fetch(state: Dictionary, me: String, seconds: float) -> void:
 		return
 	var middle := Plot.middle_of(build)
 	_body.facing = (middle - _body.spot).angle()
+	# A moment reaching in, so the host has heard where I'm standing.
+	_fetch.wait -= seconds
+	if _fetch.wait > 0.0:
+		return
 	# Out of every stack of it, till there's as many as the jobs want: as much as fits comes.
-	_fetched[_fetch.item] = Carry.count(state.people[me], _fetch.item)
+	_landing = {"item": _fetch.item, "had": Carry.count(state.people[me], _fetch.item), "left": FETCH_LANDS}
 	var left: int = _fetch.many
 	for slot in build.slots.size():
 		var one: Variant = build.slots[slot]
@@ -381,6 +403,21 @@ func _step_fetch(state: Dictionary, me: String, seconds: float) -> void:
 			_session.ask("fetch", {"id": _fetch.id, "slot": slot, "many": mini(left, one.count)}, "fetch")
 			left -= one.count
 	_end_fetch()
+
+
+# Whether a fetch has come. One that brings nothing stops fetching that till what I carry of it changes.
+func _step_landing(state: Dictionary, me: String, seconds: float) -> void:
+	if _landing.is_empty():
+		return
+	var now: int = Carry.count(state.people[me], _landing.item)
+	if now > _landing.had:
+		_no_fetch.erase(_landing.item)
+		_landing = {}
+		return
+	_landing.left -= seconds
+	if _landing.left <= 0.0:
+		_no_fetch[_landing.item] = now
+		_landing = {}
 
 
 func _end_fetch() -> void:
