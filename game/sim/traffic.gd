@@ -774,6 +774,34 @@ func _wait_somewhere(shopper: Dictionary, till: Dictionary, kind: String) -> Dic
 # seats near the nearest are scored, each once. One way is looked for: to the seat picked, and only if that can't be got
 # to, one more, to whichever of the others is fewest steps away.
 func _seat_for(shopper: Dictionary, first: Vector2, middle: Vector2, zone: int) -> Array:
+	var from := Vector2i(shopper.at.floor())
+	var blocked := _home().in_the_way()
+	for pair: Array in _seat_lists(first, middle, zone):
+		var list: Array = pair[0]
+		var inside: Dictionary = pair[1]
+		if list.is_empty():
+			continue
+		var scores := {}
+		var pick := _pick_seat(list, inside, middle, scores)
+		var way: Variant = Plot.way(from, {Vector2i(pick.front.floor()): true}, blocked)
+		if way == null:
+			# Whichever of the rest is fewest steps away.
+			var goals := {}
+			for seat: Dictionary in list:
+				if seat != pick:
+					goals.get_or_add(Vector2i(seat.front.floor()), seat)
+			way = Plot.way(from, goals, blocked)
+			if way == null:
+				continue
+			pick = goals[from if way.is_empty() else way[-1]]
+		return [pick, way, _seat_score(pick, inside, scores)]
+	return []
+
+
+# The free seats someone waiting for food could go to, nearest the till first, then the lower id and place, as [[seats,
+# building]]: those inside the building the till's queue starts in, with its tiles, then those outdoors within
+# WALKS_TO_SIT, with {}. None on the server's side of the till in its zone or its building.
+func _seat_lists(first: Vector2, middle: Vector2, zone: int) -> Array:
 	var state := _home().state
 	var taken := _taken_seats()
 	var out := first - middle
@@ -791,37 +819,21 @@ func _seat_for(shopper: Dictionary, first: Vector2, middle: Vector2, zone: int) 
 					ranked.append([snappedf(far, 0.001), seat.id, seat.place, seat])
 		ranked.sort()
 		lists.append([ranked.map(func(one): return one[3]), building if indoors else {}])
-	var from := Vector2i(shopper.at.floor())
-	var blocked := _home().in_the_way()
-	for pair: Array in lists:
-		var list: Array = pair[0]
-		var inside: Dictionary = pair[1]
-		if list.is_empty():
-			continue
-		var scores := {}
-		# The nearest, or outdoors a good spot no more than GOOD_SPOT_NEARER further off, nearest first.
-		var pick: Dictionary = list[0]
-		if inside.is_empty():
-			var within: float = list[0].at.distance_to(middle) + GOOD_SPOT_NEARER
-			for seat: Dictionary in list:
-				if seat.at.distance_to(middle) > within:
-					break
-				if _seat_score(seat, inside, scores) >= Rest.GOOD:
-					pick = seat
-					break
-		var way: Variant = Plot.way(from, {Vector2i(pick.front.floor()): true}, blocked)
-		if way == null:
-			# Whichever of the rest is fewest steps away.
-			var goals := {}
-			for seat: Dictionary in list:
-				if seat != pick:
-					goals.get_or_add(Vector2i(seat.front.floor()), seat)
-			way = Plot.way(from, goals, blocked)
-			if way == null:
-				continue
-			pick = goals[from if way.is_empty() else way[-1]]
-		return [pick, way, _seat_score(pick, inside, scores)]
-	return []
+	return lists
+
+
+# From one of _seat_lists' lists (not empty), the nearest, or outdoors a good spot no more than GOOD_SPOT_NEARER further
+# off, nearest first. Scores are kept in scores.
+func _pick_seat(list: Array, inside: Dictionary, middle: Vector2, scores: Dictionary) -> Dictionary:
+	var pick: Dictionary = list[0]
+	if inside.is_empty():
+		var within: float = list[0].at.distance_to(middle) + GOOD_SPOT_NEARER
+		for seat: Dictionary in list:
+			if seat.at.distance_to(middle) > within:
+				break
+			if _seat_score(seat, inside, scores) >= Rest.GOOD:
+				return seat
+	return pick
 
 
 # How good a spot a seat is, for the whole seat, kept in scores by its id. Inside a building, only what's in it counts.
