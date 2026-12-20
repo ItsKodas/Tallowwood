@@ -219,6 +219,25 @@ draws each townsperson at their pose, never nudged by anything local.
    driver bubble still fits. Pinned in Task 3 (`test_painted_names_fit`) and Task 2 (`test_card_fits_the_smallest_window`
    and `test_the_longest_joined_bubble_fits` loop over `TownStock.ABOUT` and the finds).
 
+
+## Folded in after the last plan check (20 December 2026)
+
+The revised plan was re-checked and judged ready to build. These six points bind the tasks they name, as if written there:
+
+- **Task 5, more people late in the day (F2).** When a pick doesn't fit before five, try up to three north-side picks (window
+  or stroll) before sending them home. After 15:00, strolls and chats keep to the north line, or the south line west of
+  x 30, so nobody parades the whole street to the west crossing. Pin it: at 16:30, at least 3 of the 8 are out on most
+  days (say the measured share).
+- **Task 5, sitting down (F1).** A leg's `high` stays -1.0 until the settle into a seat is half done, and goes back to -1.0
+  at the start of the settle out, so nobody sinks while still sliding to the seat.
+- **Task 5, sides and bounds (F3).** Say which side's line each stroll and chat takes. Every "move along by 0.5 until
+  clear" loop stops at x 4 and x 60 and falls back to the nearest clear spot already known.
+- **Tasks 4–5, speed (F4).** Cache the cells nobody may stand on (fronts, doors, the rank box) in a `static var`, as
+  `windows()` is, so `day_of` keeps its 2 ms bar.
+- **Task 5, chats (F5).** `way_is_clear` also checks the chat follower's spot and the chat settle against posts and gums.
+- **Task 7, the joiner test (F6).** Assert the host's and the joiner's `drawn_at` are both null or both set before measuring
+  the distance.
+
 ---
 
 ### Task 1: Bert's thirty finds, eight ordinary pieces, and shelves that keep changing
