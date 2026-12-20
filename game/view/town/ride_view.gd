@@ -15,6 +15,8 @@ const HOME := "Wal's Cabs. Back to the stop."
 const DRIVES_OFF := 3.0
 const FADES := 0.8
 const PULLS_IN := 3.0
+# However late a ride sets off, the black lasts at least this long, so its words are read.
+const DARK_AT_LEAST := 0.6
 const WORDS_SIZE := Brush.WORDS + 1
 const NAMES_SIZE := Brush.WORDS - 1
 const LINE_GAP := 10.0
@@ -73,9 +75,10 @@ static func darkness(since: float, left: float) -> float:
 	return 0.0
 
 
-# How long the cab's seen driving off: DRIVES_OFF, or less if the ride's too short for that, both fades and the pull-in.
+# How long the cab's seen driving off: DRIVES_OFF, or less if the ride's too short for that, both fades, DARK_AT_LEAST of black
+# for its words, and the pull-in.
 static func drives_off(since: float, left: float) -> float:
-	return clampf(since + left - 2.0 * FADES - PULLS_IN, 0.0, DRIVES_OFF)
+	return clampf(since + left - 2.0 * FADES - DARK_AT_LEAST - PULLS_IN, 0.0, DRIVES_OFF)
 
 
 static func words(cab_key: String, riders: Array) -> Array[String]:
