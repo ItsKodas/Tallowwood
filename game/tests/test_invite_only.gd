@@ -37,3 +37,12 @@ func test_the_host_alone_says(t):
 	t.eq(Messages.KINDS.invite_only.from, [Messages.FROM_HOST], "a player can't send it")
 	jo.set_invite_only(false)
 	t.eq(jo.is_invite_only(), true, "a joiner turning theirs off changes nothing here")
+
+
+func test_the_message_goes_both_ways_and_is_only_ever_true_or_false(t):
+	for on in [true, false]:
+		t.eq(Messages.open(Messages.pack("invite_only", {"on": on}), Messages.FROM_HOST), {"on": on}, "%s" % on)
+	t.eq(Messages.open(Messages.pack("invite_only", {"on": 1}), Messages.FROM_HOST), null, "not a number")
+	t.eq(Messages.open(Messages.pack("invite_only", {"on": "yes"}), Messages.FROM_HOST), null, "nor words")
+	t.eq(Messages.open(Messages.pack("invite_only", {}), Messages.FROM_HOST), null, "nor nothing")
+	t.eq(Messages.open(Messages.pack("invite_only", {"on": true}), Messages.FROM_PLAYER), null, "and never from a player")

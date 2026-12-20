@@ -65,6 +65,7 @@ func _end(tree: SceneTree, main: Main, was: Array) -> void:
 	Session._link = null
 	Session.friends_of_friends = false
 	Session.invite_only = true
+	Session._host_invite_only = true
 
 
 const PATH := "user://test_steam_buttons.cfg"
@@ -158,6 +159,7 @@ func test_joiner_invite_button(t):
 	Session.world = null
 	Session._steam_host = "765"
 	Session._party = PARTY
+	Session._host_invite_only = false
 	var menu := _menu(main, made[0])
 	var esc := _esc(main, made[0])
 	await tree.process_frame
@@ -205,10 +207,45 @@ func test_invite_only_on_the_invite_page(t):
 	t.eq([main.around.steam_now().invite_only, main.around.discord_now().invite_only], [false, false])
 	t.ok(main.around._until_discord <= 0.0, "Steam and Discord are told on the next frame")
 	page.free()
-	page = Invite.new(null, null, PATH)
+	var discord := Discord.new()
+	page = Invite.new(null, null, PATH, discord)
 	t.ok(_button(page, Invite.INVITE_ONLY_OFF) != null, "the same without Steam, for Discord")
 	page.free()
+	page = Invite.new(null, null, PATH)
+	t.eq([_button(page, Invite.INVITE_ONLY_OFF), _words(page).has(ConnectWords.INVITE_ONLY_OFF)], [null, false], "nothing to hide without Steam or Discord")
+	page.free()
+	discord.free()
 	DirAccess.remove_absolute(PATH)
+	await _end(tree, main, started[2])
+
+
+# A joiner in an invite-only game gives their friends no Join and no Steam invite: only the host invites.
+func test_a_joiner_follows_the_hosts_invite_only(t):
+	var tree: SceneTree = Engine.get_main_loop()
+	var started: Array = await _begin(tree)
+	var main: Main = started[1]
+	var made := _steam(main)
+	Session.world = null
+	Session._steam_host = "765"
+	Session._party = PARTY
+	Session.invite_only = false
+	Session._host_invite_only = true
+	var esc := _esc(main, made[0])
+	await tree.process_frame
+	t.eq(_button(esc, "Invite Steam friends"), null, "the host's choice, not mine")
+	t.eq(SteamWire.presence_for(main.around.steam_now()).connect, "", "no Join on me")
+	t.eq(DiscordWire.activity_for(main.around.discord_now()).has("secrets"), false)
+	var page := Invite.new(null, made[0], PATH)
+	t.eq(_button(page, "Invite Steam friends"), null, "nor on the Invite page")
+	page.free()
+	esc.queue_free()
+	Session._host_invite_only = false
+	esc = _esc(main, made[0])
+	await tree.process_frame
+	t.ok(_button(esc, "Invite Steam friends") != null, "the host's turned it off")
+	t.eq(SteamWire.presence_for(main.around.steam_now()).connect, _connect(), "so Join's there")
+	esc.queue_free()
+	Session.world = started[0]
 	await _end(tree, main, started[2])
 
 
@@ -280,6 +317,19 @@ func test_menu_fits_the_smallest_window(t):
 	var esc := _esc(main, steam)
 	await tree.process_frame
 	t.ok(room.encloses(esc.get_global_rect()), "the Esc menu fits: %s in %s" % [esc.get_global_rect(), room])
+	# The Invite page at its longest scrolls. Not the host's here, so it doesn't open the game.
+	var world: Homestead = Session.world
+	Session.world = null
+	var page := Invite.new(null, steam, PATH, discord)
+	var long := ConnectWords.ROUTER_CLOSED % [Session.PORT, "192.168.1.20"]
+	for row in [ConnectWords.SEND_CODE, "code", long, ConnectWords.IN_THE_HOUSE, "code", "code", ConnectWords.BY_ADDRESS, "code"]:
+		page._rows.add_child(page._to_copy("ABCD-EFGH-IJKL-MNOP-QRST-UVWX") if row == "code" else Chunky.paragraph(row, Invite.WIDTH, Brush.WORDS - 1))
+	esc._show_page("Invite friends", page)
+	for i in 4:
+		await tree.process_frame
+	t.ok(room.encloses(esc.get_global_rect()), "the Invite page fits: %s in %s" % [esc.get_global_rect(), room])
+	t.ok(_button(esc, "Back") != null and room.encloses(_button(esc, "Back").get_global_rect()), "and Back's on screen")
+	Session.world = world
 	esc.queue_free()
 	var menu := SettingsPanel.new(_parts(main, discord, steam))
 	main.around.add_child(menu)

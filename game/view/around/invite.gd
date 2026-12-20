@@ -24,7 +24,8 @@ var _invite_only := ChunkyButton.new([{"words": INVITE_ONLY_ON}])
 var _about_invite_only := Chunky.paragraph("", WIDTH - 130.0, Brush.WORDS - 1, Chunky.FAINT)
 
 
-func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE) -> void:
+# discord is null without it. With neither Steam nor Discord there's no Join button to hide, so no Invite only.
+func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE, discord: Discord = null) -> void:
 	_router = router
 	_settings_path = settings_path
 	_steam = steam if steam != null and steam.is_on() else null
@@ -39,8 +40,14 @@ func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings
 	_invite_only.pressed.connect(_switch_invite_only)
 	_about_invite_only.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_show_invite_only()
-	var parts: Array = [_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password]), Chunky.row([_invite_only, _about_invite_only])]
-	if _steam != null:
+	var parts: Array = [_rows, Chunky.field(_password, WIDTH), Chunky.row([change, _about_password])]
+	if _steam != null or discord != null:
+		parts.append(Chunky.row([_invite_only, _about_invite_only]))
+	else:
+		_invite_only.free()
+		_about_invite_only.free()
+	# A joiner in an invite-only game leaves inviting to the host.
+	if _steam != null and (Session.is_host() or not Session.is_invite_only()):
 		parts.push_front(ChunkyButton.new([{"icon": "ute"}, {"words": "Invite Steam friends"}], _invite_on_steam))
 	super(parts, 12.0, 8)
 	var timer := Timer.new()

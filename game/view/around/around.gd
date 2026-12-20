@@ -212,7 +212,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(router, _main.steam, _main.settings_path)
+		_menu = EscMenu.new(router, _main.steam, _main.settings_path, _main.discord)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		_menu.settings_pressed.connect(open_settings)
