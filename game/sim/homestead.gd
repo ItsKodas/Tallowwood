@@ -102,6 +102,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
+# meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
 # Zones.
@@ -119,6 +120,8 @@ var crowd := Crowd.new()
 var carpentry: Carpentry
 var making: Making
 var kitchen: Kitchen
+# Orders taken at tills that take orders only.
+var service: Service
 var fryers: Fryers
 var ageing: Ageing
 var staff: Staff
@@ -209,9 +212,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.heading = {}
 	state.carrying = {}
 	state.rest_open = false
-	# Nor do customers, whoever was applying for work, or a lot half made.
+	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
+	state.meal_orders = {}
 	for build in state.builds.values():
 		for field in ["ticket", "waiting", "served_by"]:
 			build.erase(field)
@@ -267,6 +271,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	carpentry = Carpentry.new(self)
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
+	service = Service.new(self)
 	fryers = Fryers.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
@@ -547,6 +552,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("prepping", {}).erase(change.name)
 			else:
 				to.get_or_add("prepping", {})[change.name] = change.job
+		"meal_order":
+			if change.order.is_empty():
+				to.get_or_add("meal_orders", {}).erase(change.id)
+			else:
+				to.get_or_add("meal_orders", {})[change.id] = change.order
+		"meal_orders":
+			to.meal_orders = {}
 		"chat":
 			# They'll be back with more, or they've told us the rest.
 			if change.get("is_back", false):
@@ -2625,6 +2637,7 @@ func tick(seconds: float) -> void:
 	kitchen.step(seconds)
 	ageing.step(seconds)
 	staff.step(seconds)
+	service.step(seconds)
 	phone.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
@@ -2717,6 +2730,7 @@ func end_day() -> void:
 	today.rotted += staff.put_plates_back()
 	staff.put_goods_away()
 	traffic.clear()
+	service.end_of_day()
 	staff.clear()
 	rescue.clear()
 	orders.call_back()

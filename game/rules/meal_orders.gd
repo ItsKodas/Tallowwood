@@ -5,9 +5,9 @@ extends RefCounted
 # a fridge or hotbox the till fetches from), Make it (a station that makes it reaches what it takes) or Out of it.
 # Nothing here names a station: each dish says where it's made (Dishes.made_at) and what one go takes (Dishes.made_from).
 #
-# An order is {dish, till, kind, at, zone, n, where, seated, state, by, plate, station}: see entry. Its anchor is its till
-# while the till stands; or else at, where the till's middle was, and zone, while state.zones still has it (an auto zone
-# goes with its last till).
+# An order is {dish, till, kind, at, zone, n, where, seated, state, by, plate, station, queue_at}: see entry. Its anchor is
+# its till while the till stands; or else at, where the till's middle was, and zone, while state.zones still has it (an
+# auto zone goes with its last till).
 #
 # Each answer is worked out by the game's own rules, so it agrees with what we and staff can really do: plates are where
 # Kitchen.stores_for_counter fetches them, and a station reaches what Kitchen.cooks_from gives it, from
@@ -85,10 +85,11 @@ static var _reaches := {}
 static var _makings_of := {}
 
 
-# A new order, waiting, with nothing worked out yet.
-static func entry(dish: String, till: int, kind: String, at: Vector2, zone: int, n: int) -> Dictionary:
+# A new order, waiting, with nothing worked out yet. queue_at is where its till's queue started, which those standing to
+# wait stand round, the till gone or not: where the till stood with none given.
+static func entry(dish: String, till: int, kind: String, at: Vector2, zone: int, n: int, queue_at: Variant = null) -> Dictionary:
 	return {"dish": dish, "till": till, "kind": kind, "at": at, "zone": zone, "n": n, "where": "", "seated": false,
-		"state": "", "by": "", "plate": 0, "station": 0}
+		"state": "", "by": "", "plate": 0, "station": 0, "queue_at": at if queue_at == null else queue_at}
 
 
 # The customers' ids, oldest order first.

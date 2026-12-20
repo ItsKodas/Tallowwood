@@ -63,7 +63,8 @@ func test_every_dish_answers_the_question(t):
 func test_an_order_is_made_by_one_constructor(t):
 	var order := MealOrders.entry("garden_salad", 4, "counter", Vector2(10.5, 10.5), 2, 3)
 	t.eq(order, {"dish": "garden_salad", "till": 4, "kind": "counter", "at": Vector2(10.5, 10.5), "zone": 2, "n": 3, "where": "",
-		"seated": false, "state": "", "by": "", "plate": 0, "station": 0}, "")
+		"seated": false, "state": "", "by": "", "plate": 0, "station": 0, "queue_at": Vector2(10.5, 10.5)}, "")
+	t.eq(MealOrders.entry("garden_salad", 4, "counter", Vector2(10.5, 10.5), 2, 3, Vector2(10.5, 11.45)).queue_at, Vector2(10.5, 11.45), "")
 	t.eq(MealOrders.in_order({5: order.merged({"n": 2}, true), 9: order.merged({"n": 1}, true), 2: order.merged({"n": 3}, true)}), [9, 5, 2], "oldest first")
 
 
