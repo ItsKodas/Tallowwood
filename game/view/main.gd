@@ -1145,7 +1145,7 @@ func _on_changed(change: Dictionary) -> void:
 						panel.made(change.item, change.many)
 			"found_pastry":
 				var pairing := Pastries.parts_of(change.item)
-				around.news.say("%s found a %s: %s" % [change.by, "loved pairing" if Pastries.pairing(pairing.shape, pairing.fillings) == Pastries.LOVED else "classic",
+				around.news.say("%s found a %s: %s" % [change.by, "loved pairing" if Pastries.pairing(pairing.shape, pairing.fillings) == Pastries.LOVED else "classic pairing",
 					Things.ITEMS[change.item].one], 5.0)
 				if panel is PastryStrip:
 					panel.refresh()

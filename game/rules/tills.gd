@@ -6,6 +6,9 @@ extends RefCounted
 const BOX := "honesty_box"
 const EVERY_DISH := "every_dish"
 const EVERYTHING := "everything"
+# A list field that old saves lack (read as off): every baked pastry on the zone's shop shelves, for a restaurant counter, which
+# Everything here leaves out while there's a prep table.
+const EVERY_PASTRY := "every_pastry"
 const SELLS_NOTHING := "Sells nothing yet"
 const NOT_SOLD_THERE := "That can't be sold there."
 
@@ -47,7 +50,7 @@ static func takes_orders(state: Dictionary, id: int) -> bool:
 static func can_list(what: String, thing: String) -> bool:
 	if thing == EVERYTHING:
 		return true
-	if thing == EVERY_DISH:
+	if thing == EVERY_DISH or thing == EVERY_PASTRY:
 		return what != BOX
 	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes, and nothing from town.
 	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips" or TownStock.is_town(thing):
@@ -63,6 +66,9 @@ static func set_on(list: Dictionary, thing: String, is_on: bool) -> Dictionary:
 		made.everything = is_on
 		if is_on:
 			made.items = items.filter(func(item): return Dishes.is_dish(item))
+			made.erase(EVERY_PASTRY)
+	elif thing == EVERY_PASTRY:
+		made[EVERY_PASTRY] = is_on
 	elif thing == EVERY_DISH:
 		made.every_dish = is_on
 		if is_on:
@@ -132,7 +138,12 @@ static func sells(state: Dictionary, id: int) -> Array:
 	if everything_applies(state, build, zone, list):
 		for storage in shop_storage(state, zone):
 			for slot in state.builds[storage].slots:
-				if slot != null and slot.count > 0 and slot.item in Things.GOODS and not slot.item in added:
+				if slot != null and slot.count > 0 and Things.IS_GOOD.has(slot.item) and not slot.item in added:
+					added.append(slot.item)
+	elif every_pastry_applies(state, build, list):
+		for storage in shop_storage(state, zone):
+			for slot in state.builds[storage].slots:
+				if slot != null and slot.count > 0 and Pastries.is_baked(slot.item) and not slot.item in added:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
 		added.append_array(dishes_kept(state, zone))
@@ -151,6 +162,11 @@ static func listed_here(state: Dictionary, zone: int, list: Dictionary) -> Array
 # Whether a till's Everything here chip counts: always for a box, for a counter or bell only with no prep table in the zone.
 static func everything_applies(state: Dictionary, build: Dictionary, zone: int, list: Dictionary) -> bool:
 	return list.everything and (is_box(build) or Zones.prep_tables_in(state, zone).is_empty())
+
+
+# Whether a till's Every pastry chip counts: on, and not a box (which has Everything here).
+static func every_pastry_applies(_state: Dictionary, build: Dictionary, list: Dictionary) -> bool:
+	return list.get(EVERY_PASTRY, false) and not is_box(build)
 
 
 # Whether a till's Every dish chip counts: a counter or bell in a zone that keeps a dish.
@@ -205,7 +221,7 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds.get(id, {})
 	var zone := Zones.zone_of(state, id)
 	if listed_here(state, zone, list).is_empty() and not everything_applies(state, build, zone, list) \
-			and not every_dish_applies(state, build, zone, list):
+			and not every_dish_applies(state, build, zone, list) and not every_pastry_applies(state, build, list):
 		return SELLS_NOTHING
 	return ""
 

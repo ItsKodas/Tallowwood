@@ -1159,12 +1159,17 @@ func _pick_wants() -> Array:
 func _pantry_want() -> String:
 	if _luck.randf() >= WANTS_PANTRY:
 		return ""
-	var total: int = PANTRY_ODDS.values().reduce(func(sum, odds): return sum + odds, 0)
+	# A pastry only counts while one is on sale, so bread, flour and wheat keep their odds without any.
+	var pastry := _pastry_want()
+	var odds: Dictionary = PANTRY_ODDS.duplicate()
+	if pastry == "":
+		odds.erase(PASTRY)
+	var total: int = odds.values().reduce(func(sum, one): return sum + one, 0)
 	var roll := _luck.randi() % total
-	for item in PANTRY_ODDS:
-		roll -= PANTRY_ODDS[item]
+	for item in odds:
+		roll -= odds[item]
 		if roll < 0:
-			return item if item != PASTRY else _pastry_want()
+			return item if item != PASTRY else pastry
 	return ""
 
 
@@ -2959,7 +2964,7 @@ func basket_for(id: int) -> Dictionary:
 	var sold := Tills.sells(state, one.counter)
 	var gone: Dictionary = carried_goods(id).get(one.zone, {})
 	for other in one.get("others", []):
-		if other != one.item and other in sold and other in Things.GOODS \
+		if other != one.item and other in sold and Things.IS_GOOD.has(other) \
 				and Tills.stock_in(state, one.zone, other) - state.keeps.get(other, 0) - gone.get(other, 0) > 0:
 			out[other] = 1
 			break

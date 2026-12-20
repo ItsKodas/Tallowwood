@@ -104,10 +104,12 @@ static func _list(goods: Dictionary) -> String:
 func refresh() -> void:
 	if not Session.state.get("builds", {}).has(id) or not Session.state.get("people", {}).has(Session.me):
 		return
-	var spot := Plot.middle_of(Session.state.builds[id])
+	# Counted from the storage the host makes the tray from (Kitchen.cooks_from), so what's lit is what will work.
+	var stores: Array = Kitchen.cooks_from(Session.state, Session.state.builds[id])
 	_counts.clear()
 	for item in ["flour", "butter"] + Pastries.DOUGHS.keys() + Pastries.FILLINGS.keys():
-		_counts[item] = Homestead.has_of(Session.state, Session.me, spot, item, true)
+		_counts[item] = stores.reduce(func(sum, store): return sum + Bag.count(Session.state.builds[store].slots, item),
+			Carry.count(Session.state.people[Session.me], item))
 	_have.text = "To hand: %d flour, %d butter. Dough: %d butter, %d plain" % [_counts.flour, _counts.butter,
 		_counts.butter_dough, _counts.plain_dough]
 	if not _crust_picked:

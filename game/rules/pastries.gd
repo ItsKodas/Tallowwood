@@ -79,9 +79,9 @@ const PAIRINGS := {
 
 # A pastry keeps two days on a shelf, five in a fridge. A raw tray is meant for the oven, so it doesn't go off.
 const LIFE := {"shelf": 48.0, "fridge": 120.0}
-# In the oven as long as bread, and it burns as bread does.
+# In the oven as long as bread (a game hour on the cook clock), but it burns half an hour after it is done, not bread's three.
 const BAKES := 60.0
-const BURNS := 180.0
+const BURNS := 30.0
 
 const NO_DOUGH := "No dough. Make some first: 2 flour and a block of butter, or 2 flour for plain"
 const PICK_FILLING := "Pick a filling"
@@ -243,6 +243,10 @@ static func bakes() -> Dictionary:
 	return out
 
 
-# The butter version's id, for the shared log of pairings found: a pairing's found whichever dough it's in.
+# The butter version's id, for the shared log of pairings found: a pairing's found whichever dough it's in, and a double or triple of a filling is the same find as one.
 static func found_id(shape: String, fillings: Array) -> String:
-	return id_of(shape, fillings, false)
+	var kinds := []
+	for filling in fillings:
+		if not filling in kinds:
+			kinds.append(filling)
+	return id_of(shape, kinds, false)

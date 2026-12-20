@@ -130,6 +130,8 @@ const PANTRY := ["wheat", "flour", "loaves"]
 # pastries come last.
 const _GOODS := GATHERED + PRODUCE + PANTRY
 static var GOODS: Array = _GOODS + Pastries.baked_ids()
+# The same as sets, for the checks that run per vehicle or per frame.
+static var IS_GOOD: Dictionary = _set_of(GOODS)
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
 # Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
@@ -141,6 +143,14 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
 	+ ["butter", "butter_dough", "plain_dough"] + Pastries.baked_ids() + Pastries.raw_ids()
+static var IS_STORABLE: Dictionary = _set_of(STORABLE)
+
+
+static func _set_of(items: Array) -> Dictionary:
+	var out := {}
+	for item in items:
+		out[item] = true
+	return out
 
 # What grows from what, in how many days, and how many come off each. again is how many days until there are more on the same
 # plant, and times is how often that happens in all. Each tile earns about $2 a day, and a little more for the slowest to start.

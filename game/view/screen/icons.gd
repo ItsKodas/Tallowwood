@@ -74,8 +74,10 @@ static func _pastry(name: String) -> ImageTexture:
 		return kept[name]
 	var parts := Pastries.parts_of(name)
 	var fillings: Array = parts.fillings
-	var first: Color = Pastries.FILLINGS[fillings[0]].color
-	var paint := {"1": first, "2": Pastries.FILLINGS[fillings[1]].color if fillings.size() > 1 else first}
+	# A bare shape, like pastry_pie, has no fillings: its dots are crust coloured.
+	var first: Color = Pastries.FILLINGS[fillings[0]].color if not fillings.is_empty() and Pastries.FILLINGS.has(fillings[0]) else Color("d9a45b")
+	var second: Color = Pastries.FILLINGS[fillings[1]].color if fillings.size() > 1 and Pastries.FILLINGS.has(fillings[1]) else first
+	var paint := {"1": first, "2": second}
 	if Pastries.is_raw(name):
 		paint.merge({"t": IconPictures.COLORS["w"], "c": IconPictures.COLORS["w"], "b": IconPictures.COLORS["c"], "Y": IconPictures.COLORS["c"]})
 	return _kept(name, IconPictures.PICTURES.get("pastry_" + parts.shape, MISSING), paint)
