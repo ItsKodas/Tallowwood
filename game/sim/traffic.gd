@@ -28,7 +28,8 @@ const STRAIGHT_OUT := 0.5
 # after coming out. A car on the road keeps left by its spot; NO_SPOT is one that isn't turning anywhere.
 const KEEPS_LEFT := 10.0
 const NO_SPOT := 1e9
-# eases for a car just out of a spot or a car park, back on the road.
+# eases for a car just out of a spot or a car park, back on the road. Only across's DRIVING case reads it; pulling in,
+# a car's eases are always set afresh by _eases.
 const CAME_OUT := Vector2(-2.0, 0.0)
 # Into and out of a parking bay it's slower and tighter than anywhere along the road, so a car fits beside the next bay's.
 # The sharpest it turns stays under 35 degrees. See test_parking.gd.
