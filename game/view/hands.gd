@@ -684,6 +684,21 @@ func let_go() -> void:
 		stop()
 
 
+# Whether F hops me into Wal's cab: it's waiting at the stand, I'm at the stop at the land's west end, and I'm facing it.
+# Then it comes before anything else F would use.
+func can_hop_in() -> bool:
+	return Session.is_in() and faces_the_cab(Session.state, Session.me, _folks.spot, _folks.facing)
+
+
+# Facing west within this much, the cab's what I mean.
+const FACES_THE_CAB := PI / 3.0
+
+
+static func faces_the_cab(in_state: Dictionary, me: String, spot: Vector2, facing: float) -> bool:
+	return Homestead.where_of(in_state, me) == Town.STOP and Taxi.cab_of(in_state, "out").get("doing", "") == "waiting" \
+		and Taxi.at_the_stand(spot) and Vector2.from_angle(facing).dot(Vector2.LEFT) >= cos(FACES_THE_CAB) - 0.0001
+
+
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
 # stand on them.
 func usable() -> int:

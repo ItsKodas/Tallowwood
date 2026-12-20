@@ -1,0 +1,384 @@
+extends "res://tests/build_main.gd"
+
+# Wal's Cabs on screen: the Taxi app, the strip over the hotbar, the ride card, the cab drawn at the stand and the rank, and F
+# to hop in at both.
+
+const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
+const BY_THE_CAB := Vector2(0.3, -0.45)
+const WEST := PI
+# Ten players with the longest names there can be, in the widest letters.
+const LONG := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE",
+	"WWWWWWWWWWWWWWWF", "WWWWWWWWWWWWWWWG", "WWWWWWWWWWWWWWWH", "WWWWWWWWWWWWWWWI", "WWWWWWWWWWWWWWWJ"]
+
+var _window := []
+var _session_was := []
+
+
+# A day with a cab, in now units, for the static checks.
+static func a_day(hour: float, taxi := {}) -> Dictionary:
+	var state := {"day": 3, "hour": hour, "money": 100, "people": {SAM: {"here": true}, JO: {"here": true}}, "taxi": Taxi.none()}
+	state.taxi.merge(taxi, true)
+	return state
+
+
+static func cab(doing: String, at: float, until: float, more := {}) -> Dictionary:
+	return {"by": SAM, "doing": doing, "at": at, "until": until, "warned": false, "riders": [], "holds": {}}.merged(more, true)
+
+
+func test_app_says_whats_happening(t):
+	var day := 3
+	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}, "last": {}}}
+	t.eq(TaxiApp.status(state), "Waiting by the road: 0:22")
+	t.eq(TaxiApp.in_town_line(["Sam", "Jo"]), "In town: Sam and Jo")
+	t.eq(TaxiApp.in_town_line([]), "Nobody's in town.")
+	state.taxi.out = {"doing": "coming", "at": day * 24 + 9.2, "until": day * 24 + 9.2}
+	t.eq(TaxiApp.status(state), "On its way")
+	state.taxi.out = {"doing": "going", "at": day * 24 + 9.3, "until": day * 24 + 9.1}
+	t.eq(TaxiApp.status(state), "On the road to town")
+	state.taxi.out = {}
+	t.eq(TaxiApp.status(state), "")
+
+
+func test_late_ring_says_how_long_in_town(t):
+	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0)), "You'd have about 40 minutes in town.", "a ring at 3:35 pm")
+	t.eq(TaxiApp.late_line(a_day(15.0)), "You'd have about 75 minutes in town.", "at 3 on the dot")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0)), "You'd have about 35 minutes in town.", "rounded down to 5")
+	t.eq(TaxiApp.late_line(a_day(14.9)), "", "only after 3 pm")
+	t.eq(TaxiApp.late_line(a_day(16.0)), "", "nor once Wal's stopped running to town")
+	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)})), "", "nor once one's coming")
+
+
+func test_ring_is_greyed_with_the_reason(t):
+	t.eq(TaxiApp.why_not(a_day(9.0), SAM), "")
+	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.NOT_RUNNING)
+	t.eq(TaxiApp.why_not(a_day(9.0, {"out": cab("waiting", 3 * 24 + 9.0, 3 * 24 + 9.4)}), SAM), Taxi.WAITING)
+	var poor := a_day(9.0)
+	poor.money = 9
+	t.eq(TaxiApp.why_not(poor, SAM), Orders.TOO_DEAR)
+	var away := a_day(9.0)
+	away.people[SAM].where = Town.IN_TOWN
+	t.eq(TaxiApp.why_not(away, SAM), Homestead.AWAY)
+	# The same words the host gives.
+	start([SAM])
+	land.state.hour = 8.0
+	t.eq(land.request(SAM, "ring_taxi", {}), TaxiApp.why_not(land.state, SAM))
+
+
+func test_countdowns_round_up_to_whole_seconds(t):
+	t.eq(CabStrip.countdown(99.0, 98.9), "0:06")
+	t.eq(CabStrip.countdown(10.0, 10.0 - 61.2 / 60.0), "1:02")
+	t.eq(CabStrip.countdown(10.0, 10.0 - 59.0004 / 60.0), "0:59", "a hair over a second rounds away")
+	t.eq(CabStrip.countdown(10.0, 10.5), "0:00", "never below nothing")
+
+
+func test_names_up_to_three(t):
+	t.eq(CabStrip.names([]), "")
+	t.eq(CabStrip.names(["Sam"]), "Sam")
+	t.eq(CabStrip.names(["Sam", "Jo"]), "Sam and Jo")
+	t.eq(CabStrip.names(["Sam", "Jo", "Kim"]), "Sam, Jo and Kim")
+	t.eq(CabStrip.names(["Sam", "Jo", "Kim", "Al"]), "Sam, Jo, Kim and 1 other")
+	t.eq(CabStrip.names(LONG), "%s, %s, %s and 7 others" % LONG.slice(0, 3))
+
+
+func test_only_by_sees_lets_go(t):
+	t.ok(CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Sam"))
+	t.ok(not CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Jo"))
+	t.ok(not CabStrip.shows_go({"by": "Sam", "riders": []}, "Sam"), "only once they're in")
+	t.ok(not CabStrip.shows_go({"by": "Sam", "riders": ["Sam"], "warned": true}, "Sam"), "not once it's said")
+
+
+func test_strip_names_whos_coming(t):
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {"Jo": 99.0}, "until": 99.0, "warned": false}, "Sam", 98.9 + 0.0), "In Wal's cab: Sam. Jo's coming. 0:06")
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam", "Jo"], "holds": {"Kim": 99.0, "Al": 99.0}, "until": 99.0, "warned": false}, "Jo", 98.9), "In Wal's cab: Sam and Jo. Kim and Al are coming. 0:06")
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {}, "until": 99.0, "warned": false}, "Jo", 98.9), "Wal's cab is here for town. 0:06")
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {"Jo": 99.0}, "until": 99.0, "warned": false}, "Jo", 98.9), "You're coming. 0:06")
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {}, "until": 99.0, "warned": true}, "Sam", 98.9), "Leaving in 0:06…")
+	t.eq(CabStrip.line({"by": "Sam", "riders": ["Sam"], "holds": {}, "until": 99.0, "warned": false}, "Jo", 98.9, "home"), "Wal's cab home is at the rank. 0:06")
+
+
+func test_strip_only_where_the_cab_is(t):
+	# Out cab waiting: the strip shows at the stop, not in town. Home cab waiting: in town, not at the stop.
+	var now := 3 * 24 + 9.0
+	var state := a_day(9.0, {"out": cab("waiting", now, now + 0.3, {"riders": [JO]})})
+	state.people[JO].where = Town.RIDING
+	t.eq(CabStrip.cab_for(state, SAM), "out", "at the stop")
+	t.eq(CabStrip.cab_for(state, JO), "out", "in it")
+	state.people[SAM].where = Town.IN_TOWN
+	t.eq(CabStrip.cab_for(state, SAM), "", "not in town")
+	state.taxi.out = {}
+	state.taxi.home = cab("waiting", now, now + 0.3, {"riders": [JO]})
+	t.eq(CabStrip.cab_for(state, SAM), "home", "in town")
+	t.eq(CabStrip.cab_for(state, JO), "home", "in it")
+	state.people[SAM].erase("where")
+	t.eq(CabStrip.cab_for(state, SAM), "", "not at the stop")
+	state.taxi.home.doing = "going"
+	state.people[SAM].where = Town.IN_TOWN
+	t.eq(CabStrip.cab_for(state, SAM), "", "nor once it's gone")
+
+
+func test_the_ride_card_is_for_whoever_rides(t):
+	var now := 3 * 24 + 9.0
+	var state := a_day(9.0, {"out": cab("waiting", now, now + 0.3, {"riders": [SAM]})})
+	state.people[SAM].where = Town.RIDING
+	t.eq(RideCard.cab_of(state, SAM), "", "not while it waits")
+	state.taxi.out.merge({"doing": "going", "at": now + Taxi.RIDE, "until": now}, true)
+	t.eq(RideCard.cab_of(state, SAM), "out")
+	t.eq(RideCard.cab_of(state, JO), "", "Jo stayed")
+	t.eq(RideCard.title("out"), "Wal's Cabs. Next stop: Tallowwood.")
+	t.eq(RideCard.title("home"), "Wal's Cabs. Back to the stop.")
+	t.eq(RideCard.title("last"), "Wal's Cabs. Back to the stop.")
+	state.people[SAM].where = Town.IN_TOWN
+	t.eq(RideCard.cab_of(state, SAM), "", "it closes in town")
+
+
+func test_the_cab_rolls_in_waits_and_rolls_on(t):
+	var day := 3 * 24.0
+	var at := day + 9.0
+	var state := a_day(9.0, {"out": cab("coming", at, at)})
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	t.eq(CabLook.pose(state, at - 3.0 * second, Town.STOP), {}, "not yet in sight")
+	var half: Dictionary = CabLook.pose(state, at - 1.0 * second, Town.STOP)
+	t.ok(half.at.x > CabLook.FROM_X and half.at.x < Taxi.STAND.x, "rolling in: %s" % [half])
+	t.near(half.at.y, Taxi.STAND.y, "along the verge")
+	t.ok(CabLook.pose(state, at - 1.999 * second, Town.STOP).at.x < CabLook.FROM_X + 0.01, "from x -12")
+	near_spot(t, CabLook.pose(state, at, Town.STOP).at, Taxi.STAND)
+	state.taxi.out = cab("waiting", at, at + 0.5)
+	var waiting: Dictionary = CabLook.pose(state, at + 0.1, Town.STOP)
+	near_spot(t, waiting.at, Taxi.STAND)
+	t.near(waiting.facing, PI, "facing -x")
+	near_spot(t, CabLook.pose(state, at + 0.1, Town.IN_TOWN).at, Town.RANK, "in town it's the rank's own")
+	state.taxi.out = cab("going", at + 0.7, at + 0.5)
+	var going: Dictionary = CabLook.pose(state, at + 0.5 + 1.0 * second, Town.STOP)
+	t.ok(going.at.x < Taxi.STAND.x, "rolling on west: %s" % [going])
+	t.eq(CabLook.pose(state, at + 0.5 + 3.0 * second, Town.STOP), {}, "and out of sight")
+
+
+func test_the_dropping_off_cab_gives_way(t):
+	var at := 3 * 24.0 + 9.0
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	var state := a_day(9.0, {"home": cab("going", at, at + Taxi.DROPS_OFF)})
+	t.ok(Taxi.is_dropping_off(state.taxi.home), "")
+	near_spot(t, CabLook.pose(state, at + second, Town.STOP).at, Taxi.STAND, "dropping friends off")
+	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key"), "home")
+	state.taxi.out = cab("coming", at + 0.5, at + 0.5)
+	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key", ""), "", "the cab to town is coming: the one dropping off isn't drawn")
+	state.taxi.out = cab("waiting", at, at + 0.5)
+	t.eq(CabLook.pose(state, at + second, Town.STOP).get("key"), "out", "only one at the stand")
+	# On the road home, it pulls up at the stop over its last two seconds.
+	state.taxi.out = {}
+	state.taxi.home = cab("going", at, at - Taxi.RIDE)
+	t.eq(CabLook.pose(state, at - 3.0 * second, Town.STOP), {}, "")
+	t.ok(CabLook.pose(state, at - 1.0 * second, Town.STOP).at.x < Taxi.STAND.x, "pulling up")
+
+
+func test_a_cab_waits_at_the_rank(t):
+	var at := 3 * 24.0 + 9.0
+	var second := 1.0 / Day.SECONDS_AN_HOUR
+	var state := a_day(9.0)
+	near_spot(t, CabLook.pose(state, at, Town.IN_TOWN).at, Town.RANK, "always one there")
+	t.near(CabLook.pose(state, at, Town.IN_TOWN).facing, 0.0, "facing along +x")
+	t.eq(CabLook.pose(state, at, Town.STOP), {}, "and none at the stop")
+	state.taxi.home = cab("waiting", at, at + 0.5, {"riders": [JO]})
+	near_spot(t, CabLook.pose(state, at, Town.IN_TOWN).at, Town.RANK)
+	state.taxi.home = cab("going", at + Taxi.RIDE, at)
+	t.ok(CabLook.pose(state, at + second, Town.IN_TOWN).at.x > Town.RANK.x, "rolling off")
+	t.eq(CabLook.pose(state, at + 3.0 * second, Town.IN_TOWN), {}, "gone home")
+	state.taxi.home = cab("going", at, at + Taxi.DROPS_OFF)
+	t.ok(CabLook.pose(state, at + second, Town.IN_TOWN).at.x < Town.RANK.x, "the next one pulls up")
+	near_spot(t, CabLook.pose(state, at + 3.0 * second, Town.IN_TOWN).at, Town.RANK)
+
+
+func test_f_at_the_stand_faces_west(t):
+	var at := 3 * 24.0 + 9.0
+	var state := a_day(9.0, {"out": cab("waiting", at, at + 0.5)})
+	t.ok(Hands.faces_the_cab(state, SAM, BY_THE_CAB, WEST), "")
+	t.ok(Hands.faces_the_cab(state, SAM, BY_THE_CAB, WEST + deg_to_rad(55.0)), "near enough west")
+	t.ok(not Hands.faces_the_cab(state, SAM, BY_THE_CAB, WEST + deg_to_rad(65.0)), "")
+	t.ok(not Hands.faces_the_cab(state, SAM, BY_THE_CAB, 0.0), "facing the land")
+	t.ok(not Hands.faces_the_cab(state, SAM, Vector2(3.0, -0.45), WEST), "too far along")
+	state.taxi.out.doing = "coming"
+	t.ok(not Hands.faces_the_cab(state, SAM, BY_THE_CAB, WEST), "not till it's waiting")
+	state.taxi.out.doing = "waiting"
+	state.people[SAM].where = Town.RIDING
+	t.ok(not Hands.faces_the_cab(state, SAM, BY_THE_CAB, WEST), "not from in it")
+
+
+func test_f_at_the_rank(t):
+	var at := 3 * 24.0 + 9.0
+	var state := a_day(9.0)
+	state.people[SAM].where = Town.IN_TOWN
+	var by_the_rank := Town.RANK + Vector2(0.0, -1.4)
+	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "")
+	t.ok(not TownHands.by_the_rank(state, SAM, Town.RANK + Vector2(8.0, -1.4)), "too far")
+	state.taxi.home = cab("going", at + Taxi.RIDE, at)
+	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "it's on the road")
+	state.taxi.home = cab("going", at, at + Taxi.DROPS_OFF)
+	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "a new one's there")
+	state.people[SAM].erase("where")
+	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "not from the stop")
+
+
+# A real window, the smallest there is, with a unit to each pixel, so words are as big as they would be. After a frame: the
+# first frame a headless run draws shrinks the window, and it would undo this.
+func in_small_window(names: Array) -> void:
+	var root: Window = Engine.get_main_loop().root
+	await Engine.get_main_loop().process_frame
+	_window = [root.size, root.content_scale_size]
+	root.size = Vector2i(UiSize.LEAST_ROOM)
+	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
+	start(names)
+	land.state.hour = 15.5
+	land.state.money = 5000
+	_session_was = [Session.state, Session.me, Session.world]
+	Session.state = land.state
+	Session.me = names[0]
+	Session.world = land
+
+
+func leave_small_window() -> void:
+	var root: Window = Engine.get_main_loop().root
+	root.size = _window[0]
+	root.content_scale_size = _window[1]
+	Session.state = _session_was[0]
+	Session.me = _session_was[1]
+	Session.world = _session_was[2]
+
+
+func test_ten_long_names_fit(t):
+	# Ten 16-letter names: the strip, the app and the ride card each fit at 1090×617.
+	await in_small_window(LONG)
+	var tree: SceneTree = Engine.get_main_loop()
+	var now := Pages.now(land.state)
+	var me: String = LONG[9]
+	land.state.taxi.out = cab("waiting", now, now + 0.4, {"by": LONG[0], "riders": LONG.slice(0, 5), "holds": {LONG[5]: now + 0.3, LONG[6]: now + 0.3, me: now + 0.3}})
+	var strip := CabStrip.new()
+	tree.root.add_child(strip)
+	for who in [LONG[0], me]:
+		strip.show_for(land.state, who)
+		await tree.process_frame
+		await tree.process_frame
+		var wide := strip.get_combined_minimum_size()
+		t.ok(wide.x <= ROOM.x and wide.y <= ROOM.y / 3.0, "the strip for %s fits: %s" % [who, wide])
+	strip.free()
+	for name in LONG.slice(0, 8):
+		land.state.people[name].where = Town.IN_TOWN
+	land.state.taxi.out = {}
+	land.state.hour = 15.0
+	var phone := PhonePanel.new(PhonePanel.TAXI)
+	tree.root.add_child(phone)
+	for frame in 3:
+		phone.fit(ROOM)
+		await tree.process_frame
+	var size := phone.get_combined_minimum_size()
+	t.ok(size.x <= ROOM.x and size.y <= ROOM.y, "the Taxi app fits: %s" % size)
+	t.ok(phone.screen_width() <= PhonePanel.SCREEN_WIDTH + 0.5, "no wider than the screen: %s" % phone.screen_width())
+	t.ok(phone.taxi() != null, "")
+	phone.free()
+	var card := RideCard.new()
+	tree.root.add_child(card)
+	card.show_ride("out", LONG)
+	await tree.process_frame
+	for line in card.lines():
+		t.ok(Brush.words_size(line.text, -1.0, line["size"]).x <= ROOM.x, "the ride card's line fits: %s" % line.text)
+	card.free()
+	leave_small_window()
+
+
+func test_the_app_rings_wal(t):
+	await in_small_window([SAM])
+	land.state.hour = 9.0
+	var tree: SceneTree = Engine.get_main_loop()
+	var phone := PhonePanel.new(PhonePanel.TAXI)
+	tree.root.add_child(phone)
+	await tree.process_frame
+	var app := phone.taxi()
+	t.ok(not app.ring_button.disabled, "")
+	app.ring_button.pressed.emit()
+	t.eq(land.state.taxi.out.get("doing", ""), "coming", "Ring Wal asks the host")
+	phone.refresh()
+	t.ok(app.ring_button.disabled, "greyed now")
+	t.eq(app.why.text, Taxi.ON_ITS_WAY, "with the reason")
+	t.eq(app.status_words.text, "On its way", "")
+	phone.free()
+	leave_small_window()
+
+
+func test_the_phone_lists_taxi(t):
+	t.eq(PhonePanel.APPS[PhonePanel.TAXI], {"name": "Taxi", "icon": "taxi"})
+	t.ok(not PhonePanel.APPS.values().any(func(one): return one.name == "Business"), "no Business app")
+
+
+# The whole trip on one PC: ring, F at the stand, Let's go, the ride card, the town, F at the rank, and home.
+func test_the_whole_trip_on_screen(t):
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
+	tell()
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	await run_for(6.0)
+	t.eq(land.state.taxi.out.doing, "waiting", "")
+	t.ok(main.cab_look.visible, "the cab's drawn")
+	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.STAND, "at the stand")
+	t.ok(main.cab_strip.visible, "the strip shows at the stop")
+	# Walked over to it, facing the other way: F is something else.
+	land.stand(SAM, BY_THE_CAB)
+	main.folks.spot = BY_THE_CAB
+	main.folks.facing = 0.0
+	t.ok(not main.hands.can_hop_in(), "")
+	main.folks.facing = WEST
+	t.ok(main.hands.can_hop_in(), "")
+	t.eq(main._what_now(), [Keys.part("use_facing"), {"words": "Hop in"}], "the hint")
+	press(KEY_F)
+	tell()
+	await frames()
+	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "in the cab")
+	t.ok(main.cab_strip.visible and main.cab_strip.go_button.visible, "Let's go for whoever's in first")
+	main.cab_strip.go_button.pressed.emit()
+	tell()
+	await frames()
+	t.eq(land.state.taxi.out.doing, "going", "alone, it goes at once")
+	t.ok(main.ride_card.visible, "the ride card")
+	t.ok(not main.cab_strip.visible, "")
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, SAM), Town.IN_TOWN, "")
+	t.eq(main.folks.place, Town.IN_TOWN, "on the main street")
+	await frames()
+	t.ok(main.ride_card.modulate.a < 1.0, "the card fades, with the town under it")
+	await Engine.get_main_loop().create_timer(RideCard.FADE_SECONDS + 0.2).timeout
+	t.ok(not main.ride_card.visible, "the card's gone")
+	t.ok(main.cab_look.visible, "a cab at the rank")
+	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Town.RANK, "")
+	land.stand(SAM, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
+	main.folks.spot = Town.RANK + Vector2(0.0, -1.4)
+	t.eq(main._what_now(), [Keys.part("use_facing"), {"words": "Hop in"}], "the rank's hint")
+	press(KEY_F)
+	tell()
+	await frames()
+	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "in the cab home")
+	main.cab_strip.go_button.pressed.emit()
+	tell()
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, SAM), Town.STOP, "home")
+	t.eq(main.folks.place, Town.STOP, "")
+	t.ok(main.cab_look.visible, "the cab drops me at the stand")
+	close_main()
+
+
+func near_spot(t, a: Vector2, b: Vector2, note := "") -> void:
+	t.ok(a.distance_to(b) < 0.001, "%s: %s, not %s" % [note, b, a])
+
+
+func tell() -> void:
+	for change in land.take_changes():
+		Session.changed.emit(change)
+
+
+# The host's clock and Main's frames together, for this many game seconds.
+func run_for(seconds: float) -> void:
+	for i in roundi(seconds / 0.1):
+		land.tick(0.1)
+		tell()
+		if i % 5 == 0:
+			await frames(1)
+	await frames()

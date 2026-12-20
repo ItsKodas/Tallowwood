@@ -107,24 +107,31 @@ static func who_is_in_town(in_state: Dictionary) -> Array:
 	return in_state.get("people", {}).keys().filter(func(name): return in_state.people[name].get("here", false) and Homestead.where_of(in_state, name) != Town.STOP)
 
 
-# Asking Wal's Cabs for a cab to town. Only from the stop (Homestead's gate sees to that), never a contact, nor the day's call.
-func ring(name: String) -> String:
-	var home := _home()
-	var state := home.state
-	if state.get("awaits_start", false):
+# Why name can't ring Wal's Cabs now, in the request's own words, or "". The Taxi app greys Ring Wal with it.
+static func why_not_ring(in_state: Dictionary, name: String) -> String:
+	if in_state.get("awaits_start", false):
 		return Homestead.NOT_STARTED
-	if Homestead.where_of(state, name) != Town.STOP:
+	if Homestead.where_of(in_state, name) != Town.STOP:
 		return Homestead.AWAY
-	if state.hour < RINGS_FROM or state.hour >= RINGS_UNTIL:
+	if in_state.hour < RINGS_FROM or in_state.hour >= RINGS_UNTIL:
 		return NOT_RUNNING
-	var out := cab_of(state, "out")
+	var out := cab_of(in_state, "out")
 	if not out.is_empty():
 		return WAITING if out.doing == "waiting" else JUST_BEEN if out.doing == "going" else ON_ITS_WAY
-	var now := Pages.now(state)
-	if now < state.get("taxi", {}).get("empty_until", 0.0):
+	if Pages.now(in_state) < in_state.get("taxi", {}).get("empty_until", 0.0):
 		return JUST_BEEN
-	if state.money < FARE:
+	if in_state.money < FARE:
 		return Orders.TOO_DEAR
+	return ""
+
+
+# Asking Wal's Cabs for a cab to town. Only from the stop (Homestead's gate sees to that), never a contact, nor the day's call.
+func ring(name: String) -> String:
+	var state := _home().state
+	var why := why_not_ring(state, name)
+	if why != "":
+		return why
+	var now := Pages.now(state)
 	_put("out", {"by": name, "doing": "coming", "at": now + COMES, "until": now + COMES, "warned": false, "riders": [], "holds": {}})
 	_news("coming", "out")
 	return ""

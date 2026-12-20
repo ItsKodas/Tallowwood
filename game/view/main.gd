@@ -132,6 +132,12 @@ var _land := Land.new()
 # Tallowwood, drawn while I'm in town instead of the stop. Its shops are Houses' and Builds' to draw, from shown.
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
+# Wal's cab, drawn from state.taxi wherever I am; the strip over the hotbar while it waits where I am; the ride, over
+# everything while I'm on the road; and F at the cab at the rank.
+var cab_look := CabLook.new()
+var cab_strip := CabStrip.new()
+var ride_card := RideCard.new()
+var town_hands := TownHands.new(folks)
 # What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
 var shown := {}
 # The rain, chased in real time. Its lightning is this PC's own luck.
@@ -187,7 +193,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	_hiding = Hiding.new([
@@ -259,7 +265,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, cab_strip, ride_card, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -457,8 +463,9 @@ func _process(delta: float) -> void:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
-	# A radio plays on while the game waits behind the Esc menu. From town none is heard.
-	_radios.step(delta, _sounds.ears, not is_here)
+	_show_cab(delta)
+	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
+	_radios.step(delta, _sounds.ears, not is_here or ride_card.visible)
 	_look_at_middle()
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
@@ -684,6 +691,10 @@ func empty() -> void:
 	shown = {}
 	_town.visible = false
 	_town_folk.leave()
+	cab_look.show_pose({})
+	cab_strip.visible = false
+	ride_card.visible = false
+	_radios.music.cab_level = -1.0
 	for part in _stop_parts():
 		part.visible = true
 	_hiding.clear()
@@ -698,6 +709,19 @@ func empty() -> void:
 	StringList.show([])
 	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
+
+
+# Wal's cab where I am, the strip while it waits, and the ride card while I'm on the road, whose music is the cab's radio.
+func _show_cab(delta: float) -> void:
+	var state := Session.state
+	cab_look.show_pose(CabLook.pose(state, Pages.now(state), folks.place))
+	cab_strip.show_for(state, Session.me)
+	cab_strip.visible = cab_strip.visible and hud.visible
+	if cab_strip.visible:
+		cab_strip.reset_size()
+		cab_strip.position = Vector2((size.x - cab_strip.size.x) / 2.0, hud.top_of_bar() - cab_strip.size.y - Hud.GAP).round()
+	ride_card.follow(state, Session.me, delta)
+	_radios.music.cab_level = _radios.volume.level() if ride_card.visible else -1.0
 
 
 # What Session says.
@@ -1567,9 +1591,9 @@ func _chop_while_prepping() -> void:
 # What I can do right now, for the line above the hotbar.
 func _what_now() -> Array:
 	var state := Session.state
-	# Nothing to do at the stop from town or the cab, so no hint about it.
+	# Nothing to do at the stop from town or the cab, so no hint about it. At the rank, F hops in.
 	if folks.is_away():
-		return []
+		return town_hands.hint() if panel == null else []
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
@@ -1621,6 +1645,9 @@ func _what_now() -> Array:
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
 		return [{"words": "Click to set it down" if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts()
+	# Facing Wal's cab at the stand, F hops in before anything else it would do.
+	if panel == null and hands.can_hop_in():
+		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
 		return [Keys.part("use_facing"), {"words": "Sit down"}, Keys.part("backpack"), {"words": "Backpack"}, Keys.part("private_seat"), {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
@@ -2069,6 +2096,9 @@ func _hear_key(event: InputEvent) -> void:
 		# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
 		if panel is StoragePanel:
 			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
+		# Wal's cab, at the stand facing it or at the rank, comes before anything else.
+		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in()):
+			Session.ask("taxi_hop_in")
 		elif panel == null and hands.mode == "" and not folks.is_seated() and hands.seat_beside() != 0:
 			sit_on(hands.seat_beside(), false)
 		elif not panel is RoofPanel and _toggle_roofs():

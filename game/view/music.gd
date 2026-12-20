@@ -67,6 +67,9 @@ var track := ""
 # How far the music is let down while a radio is loud where I stand. Radios says, and the music eases there.
 var duck := 1.0
 var duck_now := 1.0
+# In Wal's cab, the music's the cab's radio: it plays through the radios' small speaker at the radio's level, this, instead of
+# the music's own. Below 0 out of the cab.
+var cab_level := -1.0
 
 # The mood wanted instead of this one, how long it has been wanted, and its songs in order.
 var _wanted := ""
@@ -275,7 +278,7 @@ func step(seconds: float) -> void:
 			_voices.erase(voice)
 			voice.player.queue_free()
 		else:
-			voice.player.volume_db = to_db(voice.fade * gain() * duck_now)
+			_voice_sounds(voice)
 			# A playing song whose place jumps back has looped.
 			var at: float = voice.player.get_playback_position() if voice.player.playing else 0.0
 			if voice.name == track and voice.target > 0.0 and at < voice.last - 1.0:
@@ -297,8 +300,17 @@ func _follow_the_sky(seconds: float) -> void:
 
 func _apply() -> void:
 	for voice in _voices:
-		voice.player.volume_db = to_db(voice.fade * gain() * duck_now)
+		_voice_sounds(voice)
 	super()
+
+
+# How loud a voice is, and through which speaker: the cab's radio while I ride, and otherwise the music's own.
+func _voice_sounds(voice: Dictionary) -> void:
+	var in_the_cab := cab_level >= 0.0
+	var bus: StringName = Radios.BUS if in_the_cab else &"Master"
+	if voice.player.bus != bus:
+		voice.player.bus = bus
+	voice.player.volume_db = to_db(voice.fade * (cab_level if in_the_cab else gain()) * duck_now)
 
 
 func _stream(name: String) -> AudioStream:
