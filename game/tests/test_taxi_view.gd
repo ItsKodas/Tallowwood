@@ -78,15 +78,6 @@ func test_countdowns_round_up_to_whole_seconds(t):
 	t.eq(CabStrip.countdown(10.0, 10.5), "0:00", "never below nothing")
 
 
-func test_names_up_to_three(t):
-	t.eq(CabStrip.names([]), "")
-	t.eq(CabStrip.names(["Sam"]), "Sam")
-	t.eq(CabStrip.names(["Sam", "Jo"]), "Sam and Jo")
-	t.eq(CabStrip.names(["Sam", "Jo", "Kim"]), "Sam, Jo and Kim")
-	t.eq(CabStrip.names(["Sam", "Jo", "Kim", "Al"]), "Sam, Jo, Kim and 1 other")
-	t.eq(CabStrip.names(LONG), "%s, %s, %s and 7 others" % LONG.slice(0, 3))
-
-
 func test_only_by_sees_lets_go(t):
 	t.ok(CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Sam"))
 	t.ok(not CabStrip.shows_go({"by": "Sam", "riders": ["Sam", "Jo"]}, "Jo"))
@@ -505,6 +496,76 @@ func test_the_whole_trip_on_screen(t):
 	t.eq(Homestead.where_of(land.state, SAM), Town.STOP, "home")
 	t.eq(main.folks.place, Town.STOP, "")
 	t.ok(main.cab_look.visible, "the cab drops me at the stand")
+	close_main()
+
+
+# A friend's trip, as I hear it at the stop: who rang, Wal leaving, who went to town, and what they came back with. A town pallet
+# says who it's from.
+func test_a_friends_trip_in_the_news(t):
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START_SPOTS[1])
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
+	tell()
+	var news: News = main.around.news
+	t.eq(land.request(JO, "ring_taxi", {}), "")
+	tell()
+	t.ok("Jo rang Wal's Cabs. The cab's on its way." in news.showing(), "%s" % [news.showing()])
+	await run_for(6.0)
+	land.stand(JO, BY_THE_CAB)
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	tell()
+	t.ok("Wal's leaving for town in 10 seconds." in news.showing(), "I'm not in it: %s" % [news.showing()])
+	await run_for(11.0)
+	t.ok("Jo went to town." in news.showing(), "%s" % [news.showing()])
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
+	# What Jo bought: a star in the bag, the bowser on tomorrow's pallet.
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": ["neon_star"], "coming": ["find_bowser"]}
+	land.change({"do": "town", "town": town})
+	land.stand(JO, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
+	var before := news.showing()
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	tell()
+	t.eq(news.showing().filter(func(line): return not line in before), [], "the cab home leaves quietly")
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.STOP, "home")
+	t.ok("Jo's back from town with a neon star. An old bowser's coming tomorrow." in news.showing(), "%s" % [news.showing()])
+	# A second trip the same day names only what came back from it.
+	t.eq(main.this_trip(JO), {"carried": ["neon_star"], "coming": ["find_bowser"]}, "")
+	main._trip_from[JO] = [1, 1]
+	t.eq(main.this_trip(JO), {"carried": [], "coming": []}, "")
+	Session.changed.emit({"do": "delivered", "from": TownTrade.FROM, "by": JO, "id": 0, "buyers": [SAM, JO]})
+	t.ok("From town: Sam and Jo. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
+	close_main()
+
+
+# At a quarter to five, whoever's still in town hears the last cab's coming, on screen.
+func test_the_last_warning_shows_in_town(t):
+	await open_main()
+	land.traffic._until_next = [1e9, 1e9]
+	land.arrive(JO, Looks.clean({"name": JO}))
+	land.stand(JO, Plot.START_SPOTS[1])
+	land.state.hour = Taxi.LAST_WARNING - 2.0 / 60.0
+	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	tell()
+	await frames()
+	t.eq(main.folks.place, Town.IN_TOWN, "")
+	var news: News = main.around.news
+	t.ok(not TownWords.LAST_WARNING in news.showing(), "")
+	await run_for(3.0)
+	t.ok(TownWords.LAST_WARNING in news.showing(), "said to me in town: %s" % [news.showing()])
+	t.ok(news.is_visible_in_tree(), "and on screen")
+	await run_for(Taxi.LAST_HOME * 60.0 - land.state.hour * 60.0 + 0.5)
+	t.ok(TownWords.LAST in news.showing(), "the last cab: %s" % [news.showing()])
+	await frames()
+	t.ok(main.ride_card.visible, "riding home")
+	t.ok(news.over <= main.ride_card.top_of_band() + 0.5, "the news is above the card's words: %s, %s" % [news.over, main.ride_card.top_of_band()])
 	close_main()
 
 

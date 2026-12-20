@@ -1,0 +1,252 @@
+extends "res://tests/helper.gd"
+
+# What the stop hears about Tallowwood: who went, what came back, what's new at Bert's, and drivers asking who found a find.
+
+# Ten players with the longest names there can be, in the widest letters.
+const LONG := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE",
+	"WWWWWWWWWWWWWWWF", "WWWWWWWWWWWWWWWG", "WWWWWWWWWWWWWWWH", "WWWWWWWWWWWWWWWI", "WWWWWWWWWWWWWWWJ"]
+const FIND_LINES := ["Who found the old bowser?", "Sam found the old bowser? Good eye.", "Haven't seen an old bowser like that since I was a kid."]
+
+
+func test_names_read_naturally(t):
+	t.eq(TownWords.names([]), "")
+	t.eq(TownWords.names(["Sam"]), "Sam")
+	t.eq(TownWords.names(["Sam", "Jo"]), "Sam and Jo")
+	t.eq(TownWords.names(["Sam", "Jo", "Kim"]), "Sam, Jo and Kim")
+	t.eq(TownWords.names(["Sam", "Jo", "Kim", "Al"]), "Sam, Jo, Kim and 1 other")
+	t.eq(TownWords.names(["A", "B", "C", "D", "E"]), "A, B, C and 2 others")
+	t.eq(TownWords.names(LONG), "%s, %s, %s and 7 others" % LONG.slice(0, 3))
+
+
+func test_back_from_town(t):
+	t.eq(TownWords.back("Koda", {"carried": ["neon_star"], "coming": []}), "Koda's back from town with a neon star.")
+	t.eq(TownWords.back("Koda", {"carried": ["neon_star"], "coming": ["find_bowser"]}),
+		"Koda's back from town with a neon star. An old bowser's coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": [], "coming": []}), "Koda's back from town.")
+	t.eq(TownWords.back("Koda", {"carried": [], "coming": ["board_welcome", "find_mile_post"]}),
+		"Koda's back from town. A WELCOME board and an old mile post are coming tomorrow.")
+	t.eq(TownWords.back("Koda", {"carried": ["neon_leaf", "neon_star", "neon_leaf"], "coming": []}),
+		"Koda's back from town with 2 neon gum leaves and a neon star.")
+	t.eq(TownWords.back("Koda", {"carried": ["neon_star", "find_cream_can", "find_kero_lamp", "old_milk_crate", "old_milk_crate"], "coming": []}),
+		"Koda's back from town with a neon star, a cream can and 3 more things.")
+	t.eq(TownWords.things(["old_milk_crate", "old_milk_crate", "old_enamel_jug", "old_enamel_jug"]), "2 milk crates and 2 enamel jugs")
+
+
+func test_whats_new_at_berts_and_the_town(t):
+	t.eq(TownWords.at_berts(["find_bowser"]), "Something new at Bert's: an old bowser.")
+	t.eq(TownWords.at_berts(["find_bowser", "find_cream_can"]), "Something new at Bert's: an old bowser and a cream can.")
+	t.eq(TownWords.town_news(), "Wal's Cabs runs to Tallowwood now. Ring him from your phone.")
+	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0), "Sam and Jo are in town. Ring Wal's Cabs on your phone to join them.")
+	t.eq(TownWords.join_note(["Sam", "Jo"], 16.0), "Sam and Jo are in town, back by five.")
+	t.eq(TownWords.join_note(["Sam"], 10.0), "Sam's in town. Ring Wal's Cabs on your phone to go too.")
+	t.eq(TownWords.join_note([], 10.0), "")
+
+
+func test_found_by_and_the_pallet(t):
+	var state := {"town": {"found": {"find_bowser": {"by": SAM, "day": 2}}}}
+	t.eq(TownWords.found_by(state, "find_bowser"), "Found by Sam")
+	t.eq(TownWords.found_by(state, "find_cream_can"), "", "nobody's found it")
+	t.eq(TownWords.found_by(state, "neon_star"), "", "not a find")
+	t.eq(TownWords.found_by(state, "bench"), "", "not from town at all")
+	t.eq(TownWords.pallet([SAM, JO]), "From town: Sam and Jo")
+	t.eq(TownWords.pallet([SAM]), "From town: Sam")
+
+
+# Each line goes to the players it's about, wherever they are.
+func test_who_hears_the_cab(t):
+	var coming := {"do": "taxi", "what": "coming", "cab": "out", "by": SAM, "riders": []}
+	t.eq(TownWords.taxi(coming, JO), "Sam rang Wal's Cabs. The cab's on its way.")
+	t.eq(TownWords.taxi(coming, SAM), "", "Sam rang")
+	t.eq(TownWords.taxi(coming, JO, Town.IN_TOWN), "", "only at the stop")
+	var leaving := {"do": "taxi", "what": "leaving", "cab": "out", "by": SAM, "riders": [SAM]}
+	t.eq(TownWords.taxi(leaving, JO), "Wal's leaving for town in 10 seconds.")
+	t.eq(TownWords.taxi(leaving, SAM, Town.RIDING), "", "the strip tells the riders")
+	t.eq(TownWords.taxi(leaving, "Kim", Town.IN_TOWN), "", "")
+	t.eq(TownWords.taxi(leaving.merged({"cab": "home"}, true), JO, Town.IN_TOWN), "", "not for the cab home")
+	var left := {"do": "taxi", "what": "left", "cab": "out", "by": SAM, "riders": [SAM, JO]}
+	t.eq(TownWords.taxi(left, "Kim"), "Sam and Jo went to town.")
+	t.eq(TownWords.taxi(left, "Kim", Town.IN_TOWN), "Sam and Jo went to town.", "wherever they are")
+	t.eq(TownWords.taxi(left, JO, Town.RIDING), "", "apart from the riders")
+	t.eq(TownWords.taxi(left.merged({"cab": "home"}, true), "Kim"), "", "a cab home has back()")
+	var warning := {"do": "taxi", "what": "last_warning", "cab": "last", "by": "", "riders": [SAM]}
+	t.eq(TownWords.taxi(warning, SAM, Town.IN_TOWN), "Wal's last cab goes at five.")
+	t.eq(TownWords.taxi(warning, JO), "", "only to those in town")
+	var last := {"do": "taxi", "what": "last", "cab": "last", "by": SAM, "riders": [SAM]}
+	t.eq(TownWords.taxi(last, SAM, Town.RIDING), "Better get you back before the trucks.")
+	t.eq(TownWords.taxi(last, JO), "", "")
+	for what in ["here", "in_town", "home"]:
+		for me in [SAM, JO]:
+			t.eq(TownWords.taxi({"do": "taxi", "what": what, "cab": "out", "by": SAM, "riders": [SAM]}, me), "", "%s has no line" % what)
+
+
+# A finished find, set down near a bench.
+func put_town(what: String, cell: Vector2i, left := 0) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": left, "by": ""}})
+	return id
+
+
+func made(what: String, cell: Vector2i, by: String) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": what, "cell": cell, "turn": 0, "left": 0, "by": by}})
+	return id
+
+
+func found(item: String, by: String) -> void:
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.found[item] = {"by": by, "day": land.state.day}
+	land.change({"do": "town", "town": town})
+
+
+func seat_of(id: int) -> Vector2:
+	for seat in Rest.seats(land.state, true):
+		if seat.id == id:
+			return seat.at
+	return Vector2.INF
+
+
+func test_drivers_ask_who_found_it(t):
+	# A finished find_bowser found by SAM beside a bench: find_remark is one of the three, with "the old bowser" and "Sam".
+	start([SAM, JO])
+	clear_land()
+	var seat := seat_of(made("bench", Vector2i(22, 6), JO))
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 5
+	t.eq(Rest.find_remark(land.state, seat, luck), "", "no find nearby")
+	var bowser := put_town("find_bowser", Vector2i(25, 6))
+	found("find_bowser", SAM)
+	var said := {}
+	for i in 60:
+		said[Rest.find_remark(land.state, seat, luck)] = true
+	t.eq(said.keys().filter(func(words): return not words in FIND_LINES), [], "only the three")
+	t.eq(said.size(), 3, "each of them now and then: %s" % [said.keys()])
+	# Found by someone who isn't known here any more: who found it is the question.
+	found("find_bowser", "Zed")
+	for i in 20:
+		t.eq(Rest.find_remark(land.state, seat, luck) in [FIND_LINES[0], FIND_LINES[2]], true, "never names someone unknown")
+	t.ok(range(20).map(func(_i): return Rest.find_remark(land.state, seat, luck)).all(func(words): return not "Zed" in words), "")
+	# Too far, or still being set up: nothing.
+	land.change({"do": "build", "id": bowser, "build": null})
+	put_town("find_bowser", Vector2i(22 + int(Rest.WITHIN) + 4, 6))
+	t.eq(Rest.find_remark(land.state, seat, luck), "", "too far")
+	put_town("find_cream_can", Vector2i(24, 6), 1)
+	t.eq(Rest.find_remark(land.state, seat, luck), "", "not finished")
+	# Lorna's things and ordinary pieces aren't finds.
+	put_town("neon_star", Vector2i(24, 8))
+	put_town("old_milk_crate", Vector2i(20, 8))
+	t.eq(Rest.find_remark(land.state, seat, luck), "", "only finds")
+
+
+# A road sign, SAM's bench and SAM's bowser beside it, at noon, with nobody coming.
+func rest_stop() -> void:
+	start([SAM, JO])
+	clear_land()
+	land.traffic._until_next = [1e9, 1e9]
+	land.state.hour = 12.0
+	land.state.is_closed = false
+	build(SAM, "sign", Vector2i(20, 1))
+	made("bench", Vector2i(22, 6), SAM)
+	put_town("find_bowser", Vector2i(25, 6))
+	found("find_bowser", SAM)
+
+
+# A driver who's come for a rest, sitting on the bench, or {}.
+func sat_down() -> Dictionary:
+	land.traffic.step(1.1)
+	var car := land.traffic.add(true, "car")
+	car.rests = true
+	for i in int(40.0 / 0.05):
+		land.traffic.step(0.05)
+	var sitting: Array = land.traffic.shoppers.filter(func(one): return one.doing == "sitting")
+	return sitting[0] if not sitting.is_empty() else {}
+
+
+# They get up this many times. Gives everything they said.
+func get_up_often(shopper: Dictionary, times: int) -> Array:
+	var sat: Dictionary = shopper.seat.duplicate(true)
+	land.take_changes()
+	var said := []
+	for i in times:
+		shopper.seat = sat.duplicate(true)
+		shopper.doing = "sitting"
+		shopper.rests = false
+		land.traffic._get_up(shopper)
+		for change in land.take_changes():
+			if change.do == "says" and change.id == shopper.id:
+				said.append(change.words)
+	return said
+
+
+func test_find_remarks_never_replace_praise(t):
+	# JO's planted flower box and birdbath, and SAM's bowser, beside one bench: 200 visitors get up; every remark that would have
+	# praised JO still does.
+	rest_stop()
+	made("planter", Vector2i(22, 8), JO)
+	made("birdbath", Vector2i(20, 6), JO)
+	var shopper := sat_down()
+	t.ok(not shopper.is_empty(), "someone's sitting")
+	if shopper.is_empty():
+		return
+	var said := get_up_often(shopper, 200)
+	t.ok(said.size() > 20, "they say things: %d" % said.size())
+	var is_praise := func(words: String) -> bool: return "Jo" in words or Rest.PRAISE.planter.has(words) or Rest.PRAISE.birdbath.has(words)
+	t.eq(said.filter(func(words): return not is_praise.call(words)), [], "only praise")
+	t.eq(land.today.get("praised", {}), {JO: said.size()}, "each is JO's")
+
+
+func test_finds_add_no_praise(t):
+	# A visitor gets up beside the bowser 200 times: today.praised has no new entry from it, and now and then they ask who found
+	# it, instead of a hint. JO's fire, in the night, gets them to sit; then it's gone and it's noon.
+	rest_stop()
+	land.state.hour = 21.0
+	var fire := made("campfire", Vector2i(22, 8), JO)
+	var shopper := sat_down()
+	t.ok(not shopper.is_empty(), "someone's sitting")
+	if shopper.is_empty():
+		return
+	land.change({"do": "build", "id": fire, "build": null})
+	land.state.hour = 12.0
+	var said := get_up_often(shopper, 200)
+	t.eq(land.today.get("praised", {}), {}, "no praise")
+	var asked := said.filter(func(words): return words in FIND_LINES)
+	t.ok(not asked.is_empty(), "someone asks about the bowser: %s" % [said])
+	t.ok(asked.size() < said.size(), "not every time: %d of %d" % [asked.size(), said.size()])
+	t.ok(said.all(func(words): return words in FIND_LINES or not "bowser" in words), "")
+
+
+# Every line, with ten 16-letter names, fits News on the smallest window: no wider than a note goes, and
+# at most three lines, or four for the most anyone could bring back.
+func test_every_town_line_fits(t):
+	var root: Window = Engine.get_main_loop().root
+	var was := [root.size, root.content_scale_size]
+	root.size = Vector2i(UiSize.LEAST_ROOM)
+	root.content_scale_size = Vector2i(UiSize.LEAST_ROOM)
+	# Measured at once: a run with no screen puts its window back at the next frame.
+	var long: String = LONG[0]
+	var lines := [
+		TownWords.taxi({"what": "coming", "cab": "out", "by": long, "riders": []}, LONG[1]),
+		TownWords.taxi({"what": "leaving", "cab": "out", "by": long, "riders": LONG}, "x"),
+		TownWords.taxi({"what": "left", "cab": "out", "by": long, "riders": LONG}, "x"),
+		TownWords.taxi({"what": "last_warning", "cab": "last", "by": "", "riders": LONG}, long, Town.IN_TOWN),
+		TownWords.taxi({"what": "last", "cab": "last", "by": long, "riders": LONG}, long, Town.RIDING),
+		TownWords.back(long, {"carried": ["neon_kookaburra", "find_tractor_seat", "find_servo_clock", "neon_open", "neon_open"],
+			"coming": ["board_roos", "find_enamel_sign", "find_drum_planter", "board_drive_safe"]}),
+		TownWords.pallet(LONG) + ". Click the pallet by the road to unpack it",
+		TownWords.at_berts(["find_enamel_sign", "find_tractor_seat"]),
+		TownWords.town_news(),
+		TownWords.join_note(LONG, 10.0),
+		TownWords.join_note(LONG, 16.5),
+		TownWords.found_by({"town": {"found": {"find_bowser": {"by": long}}}}, "find_bowser"),
+	]
+	for words in FIND_LINES:
+		lines.append(words.replace("Sam", long))
+	var one_line := Brush.words_size("W").y
+	for line: String in lines:
+		t.ok(line != "", "")
+		var size := Brush.note_size(line, News.WIDEST)
+		t.ok(size.x <= News.WIDEST + Brush.PAD.x * 2.0 + 1.0, "%s is %s wide" % [line, size.x])
+		t.ok(size.y <= one_line * (4.0 if line.contains("back from town") else 3.0) + Brush.PAD.y * 2.0 + 4.0 * 3.0, "%s is %s high" % [line, size.y])
+		t.ok(size.x <= UiSize.LEAST_ROOM.x - News.MARGIN * 2.0, "")
+	root.size = was[0]
+	root.content_scale_size = was[1]
+	await Engine.get_main_loop().process_frame

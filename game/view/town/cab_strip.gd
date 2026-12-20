@@ -89,9 +89,9 @@ static func line(cab: Dictionary, me: String, now: float, key := "out") -> Strin
 	if cab.get("warned", false):
 		return "Leaving in %s…" % left
 	var coming: Array = holds.keys().filter(func(name): return not name in riders)
-	var out := "In Wal's cab: %s." % names(riders)
+	var out := "In Wal's cab: %s." % TownWords.names(riders)
 	if not coming.is_empty():
-		out += (" %s's coming." if coming.size() == 1 else " %s are coming.") % names(coming)
+		out += (" %s's coming." if coming.size() == 1 else " %s are coming.") % TownWords.names(coming)
 	return "%s %s" % [out, left]
 
 
@@ -105,15 +105,3 @@ static func countdown(until: float, now: float) -> String:
 	var seconds := maxi(ceili(snappedf((until - now) * Day.SECONDS_AN_HOUR, 0.001)), 0)
 	return "%d:%02d" % [seconds / 60, seconds % 60]
 
-
-# Up to three names, then how many others: "Sam", "Sam and Jo", "Sam, Jo and Kim", "Sam, Jo, Kim and 7 others". The rule
-# TownWords.names will have; it moves there when TownWords comes.
-static func names(list: Array) -> String:
-	if list.is_empty():
-		return ""
-	if list.size() == 1:
-		return list[0]
-	if list.size() <= 3:
-		return "%s and %s" % [", ".join(list.slice(0, -1)), list[-1]]
-	var others := list.size() - 3
-	return "%s and %d %s" % [", ".join(list.slice(0, 3)), others, "other" if others == 1 else "others"]

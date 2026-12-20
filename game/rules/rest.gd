@@ -214,6 +214,31 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
 
 
+# What someone says about a find near where they sat, or "" with none: the nearest finished one within WITHIN. It's only a
+# remark: a find counts for nothing, and nobody's praised for it. {the} and {a} are what it is, {by} who found it.
+static func find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGenerator) -> String:
+	var nearest := INF
+	var item := ""
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		if not TownStock.is_find(build.what) or build.left > 0:
+			continue
+		var far := Plot.far_from(at, Plot.area(build))
+		if far <= WITHIN and far < nearest:
+			nearest = far
+			item = build.what
+	if item == "":
+		return ""
+	var by: String = in_state.get("town", {}).get("found", {}).get(item, {}).get("by", "")
+	var line: String = FIND_LINES[luck.randi() % FIND_LINES.size()]
+	# Whoever found it isn't known here any more, so the question is who.
+	if "{by}" in line and not in_state.get("people", {}).has(by):
+		line = FIND_LINES[0]
+	return line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by)
+
+
+const FIND_LINES := ["Who found {the}?", "{by} found {the}? Good eye.", "Haven't seen {a} like that since I was a kid."]
+
 const PRAISE := {
 	"campfire": ["Haven't sat at a proper fire in years.", "Nothing beats a fire on a night like this.", "Smells like camping. Takes me back."],
 	"lantern": ["Nice bit of light out here. Feels safe.", "Good lanterns. You can see where you're putting your feet."],

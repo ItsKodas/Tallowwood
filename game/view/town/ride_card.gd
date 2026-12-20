@@ -90,7 +90,7 @@ func show_ride(cab_key: String, riders: Array, is_evening := false, place_name :
 	_riders = riders.duplicate()
 	_picture = picture(cab_key != "out", is_evening, place_name)
 	_title = title(cab_key)
-	_names = "In the cab: %s" % CabStrip.names(riders) if not riders.is_empty() else ""
+	_names = "In the cab: %s" % TownWords.names(riders) if not riders.is_empty() else ""
 	visible = true
 	modulate.a = 1.0
 	queue_redraw()
@@ -99,6 +99,17 @@ func show_ride(cab_key: String, riders: Array, is_evening := false, place_name :
 # The lines of words on it, as {text, size}.
 func lines() -> Array:
 	return [{"text": _title, "size": WORDS_SIZE}, {"text": _names, "size": NAMES_SIZE}]
+
+
+# Where the band with its words starts down, so news goes above it rather than over the words.
+func top_of_band() -> float:
+	return size.y - _band() - Hud.MARGIN * 2.0
+
+
+func _band() -> float:
+	var title_size := Brush.words_size(_title, -1.0, WORDS_SIZE)
+	var names_size := Brush.words_size(_names, -1.0, NAMES_SIZE) if _names != "" else Vector2.ZERO
+	return title_size.y + names_size.y + BAND_PAD * 3.0
 
 
 func _draw() -> void:
@@ -110,8 +121,8 @@ func _draw() -> void:
 		draw_texture_rect(_picture, Rect2(Brush.snapped_on(self, (size - shown) / 2.0), shown), false)
 	var title_size := Brush.words_size(_title, -1.0, WORDS_SIZE)
 	var names_size := Brush.words_size(_names, -1.0, NAMES_SIZE) if _names != "" else Vector2.ZERO
-	var band := title_size.y + names_size.y + BAND_PAD * 3.0
-	var top := size.y - band - Hud.MARGIN * 2.0
+	var band := _band()
+	var top := top_of_band()
 	draw_rect(Rect2(0.0, top, size.x, band), Color(Brush.DARK, 0.85))
 	Brush.write_edged(self, _title, Vector2((size.x - title_size.x) / 2.0, top + BAND_PAD + Brush.line_up(WORDS_SIZE)), Brush.LIGHT, WORDS_SIZE)
 	if _names != "":

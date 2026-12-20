@@ -224,6 +224,27 @@ func test_the_card_names_and_buttons(t):
 	t.eq(card.what, "", "no picture for many")
 
 
+# A find's card says who found it in town, and a town pallet's who it's from. Anything else has no second line.
+func test_found_by_and_from_town_on_the_card(t):
+	begin()
+	var spot := Vector2(41.0, 23.0)
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.found["find_bowser"] = {"by": JO, "day": 1}
+	land.change({"do": "town", "town": town})
+	var bowser := put({"what": "find_bowser", "cell": AT}, "")
+	var card := Selection.card(land.state, SAM, Selection.of_one("builds", bowser), false, spot)
+	t.eq([card.name, card.line], [Things.BUILDS.find_bowser.name, "Found by Jo"], "")
+	var star := put({"what": "neon_star", "cell": AT + Vector2i(3, 0)}, "")
+	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", star), false, spot).line, "", "Lorna's things aren't finds")
+	var pallet := put({"what": "pallet", "cell": AT + Vector2i(0, 3), "slots": Bag.empty(Pages.STACKS), "from_town": [SAM, JO]}, null)
+	card = Selection.card(land.state, SAM, Selection.of_one("builds", pallet), false, spot)
+	t.eq([card.name, card.line], [Things.BUILDS.pallet.name, "From town: Sam and Jo"], "")
+	var other := put({"what": "pallet", "cell": AT + Vector2i(4, 3), "slots": Bag.empty(Pages.STACKS)}, null)
+	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", other), false, spot).line, "", "an ordinary pallet")
+	var crate := put({"what": "crate", "cell": AT + Vector2i(8, 0), "slots": Bag.empty(4)})
+	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, spot).line, "", "")
+
+
 func test_a_friends_unmarked_things_are_greyed_in_build(t):
 	begin()
 	var spot := Vector2(41.0, 23.0)

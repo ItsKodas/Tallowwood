@@ -82,4 +82,4 @@ static func late_line(in_state: Dictionary, me: String) -> String:
 
 
 static func in_town_line(names: Array) -> String:
-	return "Nobody's in town." if names.is_empty() else "In town: %s" % CabStrip.names(names)
+	return "Nobody's in town." if names.is_empty() else "In town: %s" % TownWords.names(names)

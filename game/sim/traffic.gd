@@ -71,6 +71,10 @@ const RESTING := {"busy": 1, "other": 2}
 const SITS_FOR := Vector2(30.0, 90.0)
 const WALKS_TO_SIT := 22.0
 const SPEAKS := 0.25
+# When what they'd say is a hint or nothing, how likely they are to remark on a find near the seat instead: now and then, about
+# one in eleven getting up beside one, so a find stays something people notice, never a line every visitor says. Never instead of
+# praise for something a friend made.
+const NOTICES_FIND := 0.35
 # Someone who's just shopped may sit a while, and someone who came to rest may buy something.
 const SITS_AFTER := 0.2
 const SHOPS_AFTER := 0.3
@@ -2827,10 +2831,16 @@ func _get_up(shopper: Dictionary) -> void:
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
 	if _luck.randf() < SPEAKS:
 		var words := Rest.remark(state, seat.at, state.hour, _luck)
+		# A good spot's remark is praise. Anything else may give way to a word about a find, which praises nobody.
+		var is_praise := is_good and words != ""
+		if not is_praise and _luck.randf() < NOTICES_FIND:
+			var about_find := Rest.find_remark(state, seat.at, _luck)
+			if about_find != "":
+				words = about_find
 		if words != "":
 			_home().change({"do": "says", "id": shopper.id, "words": words})
 			var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
-			if is_good and not best.is_empty() and Homestead.by_of(state, best.id) != "":
+			if is_praise and not best.is_empty() and Homestead.by_of(state, best.id) != "":
 				var by := Homestead.by_of(state, best.id)
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	if is_good:

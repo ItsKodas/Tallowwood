@@ -138,6 +138,9 @@ var cab_look := CabLook.new()
 var cab_strip := CabStrip.new()
 var ride_card := RideCard.new()
 var town_hands := TownHands.new(folks)
+# How much of each friend's trip today they'd bought before they last got to town: [carried, coming]. So getting home names only
+# what came back this time. This PC's own, from the news it's heard; anyone it never saw arrive counts from the day's start.
+var _trip_from := {}
 # What Houses and Builds are drawing: the stop's state, or Town.layout() while I'm in town.
 var shown := {}
 # The rain, chased in real time. Its lightning is this PC's own luck.
@@ -913,7 +916,10 @@ func _on_changed(change: Dictionary) -> void:
 				elif change.paid > 0:
 					around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 			"delivered":
-				around.news.say("%s has been. Click the pallet by the road to unpack it" % Pages.BUSINESSES[change.from].name, 8.0)
+				var came := TownWords.pallet(change.get("buyers", [])) if change.from == TownTrade.FROM else "%s has been" % Pages.BUSINESSES[change.from].name
+				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
+			"taxi":
+				_heard_taxi(change)
 			"put_off":
 				around.news.say(change.why, 8.0, News.WARNING)
 			"no_parking":
@@ -1070,12 +1076,46 @@ func _on_changed(change: Dictionary) -> void:
 				_sky.clear()
 				_weather.clear()
 				_darkness = 1.0
+				_trip_from.clear()
 	if is_here and change.do in ["build", "wild"]:
 		_houses.look_in_front()
 	if panel is BusinessPanel:
 		panel.refresh_for(change)
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+# What Wal's cabs say to me, where I am, and as friends get home to the stop, what each brought back. See TownWords.taxi.
+func _heard_taxi(change: Dictionary) -> void:
+	var where := Homestead.where_of(Session.state, Session.me)
+	var words := TownWords.taxi(change, Session.me, where)
+	if words != "":
+		around.news.say(words, 6.0, News.WARNING if change.what == "last_warning" else News.INFO)
+	match change.what:
+		"in_town":
+			for name in change.riders:
+				var trip := _trip_of(name)
+				_trip_from[name] = [trip.carried.size(), trip.coming.size()]
+		"home":
+			if where != Town.STOP:
+				return
+			for name in change.riders:
+				if name != Session.me:
+					around.news.say(TownWords.back(name, this_trip(name)), 8.0)
+
+
+# What a friend's bought in town since they last got there: {carried, coming}.
+func this_trip(name: String) -> Dictionary:
+	var trip := _trip_of(name)
+	var from: Array = _trip_from.get(name, [0, 0])
+	if from[0] > trip.carried.size() or from[1] > trip.coming.size():
+		from = [0, 0]
+	return {"carried": trip.carried.slice(from[0]), "coming": trip.coming.slice(from[1])}
+
+
+func _trip_of(name: String) -> Dictionary:
+	var trip: Dictionary = Session.state.get("town", {}).get("trips", {}).get(name, {})
+	return {"carried": trip.get("carried", []), "coming": trip.get("coming", [])}
 
 
 # What everyone else hears once someone's closed Y, for each till they changed there. Nothing for my own.

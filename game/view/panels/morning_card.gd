@@ -29,6 +29,9 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	var spent: int = report.get("spent", 0)
 	if spent != 0:
 		rows.append(_line([{"icon": "phone"}, {"words": "Orders" if spent > 0 else "Orders cancelled"}], ("-$%d" if spent > 0 else "$%d") % absi(spent)))
+	# Wal's fares and what was bought in town, never in what orders cost.
+	if report.get("town", 0) > 0:
+		rows.append(_line([{"icon": "taxi"}, {"words": "Town"}], "-$%d" % report.town))
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
@@ -60,6 +63,10 @@ static func sold_words(item: String, many: int) -> String:
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
 	var out: Array = report.get("news", []).duplicate()
+	if report.get("town_news", false):
+		out.append(TownWords.town_news())
+	if not report.get("at_berts", []).is_empty():
+		out.append(TownWords.at_berts(report.at_berts))
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))
