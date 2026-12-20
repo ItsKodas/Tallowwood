@@ -709,6 +709,9 @@ func empty() -> void:
 	_radios.stop_all()
 	map.close()
 	close_panel()
+	# The next game's phone starts on its home screen, not on a page of this one.
+	PhonePanel.last_app = PhonePanel.HOME
+	PhonePanel.last_page = null
 	drag.settle()
 	drag.targets = _slot_targets()
 	_drop_asks = 0

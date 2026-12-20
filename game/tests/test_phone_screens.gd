@@ -956,3 +956,29 @@ func test_a_page_thats_gone_comes_back_as_the_list(t):
 	PhonePanel.last_page = null
 	await Engine.get_main_loop().process_frame
 	leave_session()
+
+
+# Leaving a game forgets where the phone was, so the next game's Tab doesn't open on a page of this one.
+func test_leaving_a_game_forgets_the_phones_page(t):
+	var main: Main = await _main_with_phone()
+	main.toggle_phone(PhonePanel.DELIVERY)
+	await Engine.get_main_loop().process_frame
+	main.panel.delivery().show_one(Pages.BUSINESSES.keys()[1])
+	main.empty()
+	await Engine.get_main_loop().process_frame
+	t.eq([PhonePanel.last_app, PhonePanel.last_page], [PhonePanel.HOME, null], "")
+	_done_with(main)
+
+
+# A bay number that's something else in this world isn't picked as a bay.
+func test_parking_comes_back_only_to_a_bay(t):
+	var main: Main = await _main_with_phone()
+	var fridge := 9001
+	land.state.builds[fridge] = {"what": "fridge", "cell": Vector2i(40, 10), "turn": 0}
+	PhonePanel.last_app = PhonePanel.PARKING
+	PhonePanel.last_page = fridge
+	main.toggle_phone()
+	await Engine.get_main_loop().process_frame
+	t.eq([main.panel.app, main.panel.parking().map.picked_id], [PhonePanel.PARKING, 0], "on Parking, with nothing picked")
+	land.state.builds.erase(fridge)
+	_done_with(main)

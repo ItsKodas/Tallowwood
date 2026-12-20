@@ -86,9 +86,9 @@ func where() -> Variant:
 	return map.picked_id
 
 
-# Back to a bay. One that's gone is dropped when it's shown.
+# Back to a bay, if it's still one. Otherwise nothing's picked.
 func go_to(page: Variant) -> void:
-	if page is int and page != 0:
+	if page is int and Parking.is_bay(Session.state.builds.get(page, {}).get("what", "")):
 		pick(page)
 
 
