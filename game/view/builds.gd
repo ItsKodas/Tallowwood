@@ -530,7 +530,7 @@ func _make(build: Dictionary) -> Dictionary:
 		out.frog.position = Vector3(-0.3, 0.08, -0.2)
 		out.frog.visible = false
 		node.add_child(out.frog)
-	if build.what == "wireless":
+	if RadioDial.is_radio(build.what):
 		out.dial = MeshInstance3D.new()
 		out.dial.mesh = BuildLook.dial_light()
 		out.dial.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

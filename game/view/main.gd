@@ -1340,7 +1340,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
 		open_business(BusinessPanel.STAFF)
-	elif build.what == "wireless":
+	elif RadioDial.is_radio(build.what):
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
 	elif build.what in ["tank", "pond"] and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
@@ -1927,7 +1927,7 @@ func _what_now() -> Array:
 		if build.what == "fryer":
 			var held := _held_item()
 			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
-		if build.what == "wireless":
+		if RadioDial.is_radio(build.what):
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
 			# Only tank water goes back in, so there's nothing to pour with only pond water in the can.

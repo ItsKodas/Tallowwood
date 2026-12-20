@@ -19,6 +19,8 @@ const STATIONS := [
 	{"key": "game", "name": "Game music", "kind": "game", "url": ""},
 ]
 const KEYS := ["triplej", "doublej", "unearthed", "classic", "classic2", "jazz", "country", "sbschill", "popasia", "sunshine", "game"]
+# The build kinds that are radios: tuned, opened and heard alike. The wireless is built or ordered, the valve radio is Ray's.
+const KINDS := ["wireless", "valve_radio"]
 # What a radio with missing fields, or one just set down, is tuned to.
 const FIRST := "triplej"
 const VOLUME := 6
@@ -62,6 +64,10 @@ static func reach(volume: int) -> float:
 	if volume <= 0:
 		return 0.0
 	return lerpf(NEAREST_REACH, FURTHEST_REACH, (volume - 1) / 9.0)
+
+
+static func is_radio(what: String) -> bool:
+	return what in KINDS
 
 
 # The name players see, or "" for a key that isn't on the dial.

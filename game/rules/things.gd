@@ -71,6 +71,12 @@ const ITEMS := {
 	"board_welcome": {"name": "WELCOME board", "stack": 1, "tags": ["Town"]},
 	"board_drive_safe": {"name": "DRIVE SAFE board", "stack": 1, "tags": ["Town"]},
 	"board_roos": {"name": "MIND THE ROOS board", "stack": 1, "tags": ["Town"]},
+	"valve_radio": {"name": "Valve radio", "stack": 1, "tags": ["Town"]},
+	"camp_chair": {"name": "Camp chair", "stack": 1, "tags": ["Town"]},
+	"bunting": {"name": "Bunting flags", "stack": 1, "tags": ["Town"]},
+	"canvas_awning": {"name": "Canvas awning", "stack": 1, "tags": ["Town"]},
+	"pot_fern": {"name": "Potted fern", "stack": 1, "tags": ["Town"]},
+	"pot_frangipani": {"name": "Potted frangipani", "stack": 1, "tags": ["Town"]},
 	"find_bowser": {"name": "Old bowser", "stack": 1, "tags": ["Town"]},
 	"find_enamel_sign": {"name": "Enamel SERVICE sign", "stack": 1, "tags": ["Town"]},
 	"find_mile_post": {"name": "Old mile post", "stack": 1, "tags": ["Town"]},
@@ -102,8 +108,9 @@ const PRODUCE := ["radishes", "lettuces", "tomatoes", "strawberries", "pumpkins"
 # What can go on the sign.
 const GOODS := GATHERED + PRODUCE
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes"]
-# Everything from town, as in TownStock: Lorna's, Bert's finds, then his ordinary pieces.
+# Everything from town, as in TownStock.ALL: Lorna's, Ray's, Col's and Dot's own, Bert's finds, then his ordinary pieces.
 const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos",
+	"valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani",
 	"find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp", "find_rail_lamp",
 	"find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
 # What can go in storage.
@@ -302,7 +309,7 @@ const BUILDS := {
 		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
 	# From town (see TownStock), so in Town, which build mode never lists. They cost nothing, as they're only ever set down
 	# from someone's hands. counts_as is what one counts for beside a seat (see Rest.town_counts), and lit is when it's lit:
-	# while the place is open, or at night. The small ones ride on tables and ledges, as a radio does.
+	# while the place is open, at night, or by day. The small ones ride on tables and ledges, as a radio does.
 	"neon_open": {"name": "Neon OPEN sign", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.88, 0.2), "item": "neon_open",
 		"counts_as": "string_lights", "lit": "open", "about": "Lights up while you're open. From Lorna's."},
 	"neon_leaf": {"name": "Neon gum leaf", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.88, 0.2), "item": "neon_leaf",
@@ -319,6 +326,21 @@ const BUILDS := {
 		"about": "Painted by hand at Lorna's."},
 	"board_roos": {"name": "MIND THE ROOS board", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "board_roos",
 		"about": "Painted by hand at Lorna's."},
+	# Ray's valve radio is a radio (RadioDial.KINDS): it's tuned and heard as the wireless is, and counts for nothing.
+	"valve_radio": {"name": "Valve radio", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3), "item": "valve_radio",
+		"about": "Plays the stations on the dial. From Ray's."},
+	# A seat, so it stays on the ground.
+	"camp_chair": {"name": "Camp chair", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "camp_chair",
+		"seats": [0.0], "has_back": true, "about": "Folds up and seats one. From Col's."},
+	"bunting": {"name": "Bunting flags", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.9, 0.12), "item": "bunting",
+		"counts_as": "string_lights", "lit": "day", "about": "Flags on a line between two poles. From Col's."},
+	# Counts for nothing, but a seat under one isn't in the sun (Rest.AWNING_SHADES).
+	"canvas_awning": {"name": "Canvas awning", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.9, 0.9), "item": "canvas_awning",
+		"about": "Canvas on four poles, for the look of it. From Col's."},
+	"pot_fern": {"name": "Potted fern", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.4), "item": "pot_fern",
+		"counts_as": "planter", "about": "A fern in a glazed pot. From Dot's."},
+	"pot_frangipani": {"name": "Potted frangipani", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6), "item": "pot_frangipani",
+		"counts_as": "planter", "about": "A frangipani in a half-barrel. From Dot's."},
 	"find_bowser": {"name": "Old bowser", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "find_bowser",
 		"about": "Off a servo that shut in '78."},
 	"find_enamel_sign": {"name": "Enamel SERVICE sign", "in": "Town", "cost": {}, "hits": 2, "size": Vector2i(2, 1), "item": "find_enamel_sign",

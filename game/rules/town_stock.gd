@@ -1,20 +1,32 @@
 class_name TownStock
 extends RefCounted
 
-# What Lorna and Bert sell in Tallowwood: neon and painted boards at Lorna's, one-off road-heritage finds and a few ordinary
-# pieces at Bert's. Each is an item in Things.ITEMS, tagged Town, and a build of the same id that's made only by setting it
-# down. None of them has a price in Things, so nothing from town is ever sold at the stop. What they count for is in Rest.
+# What the shops sell in Tallowwood: neon and painted boards at Lorna's, one-off road-heritage finds and a few ordinary
+# pieces at Bert's, and a few town-only things at Ray's, Col's and Dot's. Each is an item in Things.ITEMS, tagged Town, and
+# a build of the same id that's made only by setting it down. None of them has a price in Things, so nothing from town is
+# ever sold at the stop. What they count for is in Rest. Ray's, Col's and Dot's also sell their phone stock, at the phone's
+# prices (see price): those are ordinary items, not town things.
 
 # The category of a town build's kind, in Things.BUILDS. Build mode lists no such category. Not Town.IN_TOWN, which is a place.
 const CATEGORY := "Town"
 
 # Lorna's, in display order.
 const LORNAS: Array[String] = ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "board_welcome", "board_drive_safe", "board_roos"]
+# Ray's, Col's and Dot's own, in display order.
+const RAYS: Array[String] = ["valve_radio"]
+const COLS: Array[String] = ["camp_chair", "bunting", "canvas_awning"]
+const DOTS: Array[String] = ["pot_fern", "pot_frangipani"]
 # Bert's one-offs, in pool order: there's one of each for the whole crew.
 const FINDS: Array[String] = ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp",
 	"find_rail_lamp", "find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler"]
 # Bert's ordinary pieces, which fill his shelves when he's short of finds. There's always another.
 const ORDINARY: Array[String] = ["old_milk_crate", "old_enamel_jug", "old_kero_tin"]
+# Every town thing, in the order of Things.FROM_TOWN.
+const ALL: Array[String] = LORNAS + RAYS + COLS + DOTS + FINDS + ORDINARY
+# The phone business behind each shop that has one, in Pages.BUSINESSES. What it sells on the phone it sells in person too.
+const BUSINESSES := {"rays": "radio", "cols": "camping", "dots": "seeds"}
+# Kinds whose names are plural: "some tomato seeds", "some bunting flags".
+const PLURAL := Things.SEEDS + ["bunting"]
 
 # Bert's shelves: how many are on show, and every how many days how many change.
 const SHOWS := 6
@@ -33,6 +45,12 @@ const ABOUT := {
 	"board_welcome": {"price": 35, "line": "", "big": true},
 	"board_drive_safe": {"price": 35, "line": "", "big": true},
 	"board_roos": {"price": 35, "line": "", "big": true},
+	"valve_radio": {"price": 70, "line": "", "big": false},
+	"camp_chair": {"price": 25, "line": "", "big": false},
+	"bunting": {"price": 45, "line": "", "big": true},
+	"canvas_awning": {"price": 60, "line": "", "big": true},
+	"pot_fern": {"price": 50, "line": "", "big": false},
+	"pot_frangipani": {"price": 55, "line": "", "big": true},
 	"find_bowser": {"price": 150, "line": "Off a servo that shut in '78.", "big": true},
 	"find_enamel_sign": {"price": 90, "line": "Hung over a garage workshop on the old road.", "big": true},
 	"find_mile_post": {"price": 60, "line": "BRISBANE 38. Dug up when the road went metric.", "big": true},
@@ -50,9 +68,11 @@ const ABOUT := {
 	"old_kero_tin": {"price": 10, "line": "Empty. Bert checked.", "big": false},
 }
 
-# When a town build lights up, from its kind's lit: while the place is open, or after dark.
+# When a town build lights up, from its kind's lit: while the place is open, after dark, or by day (bunting, which is only
+# seen in daylight).
 const LIT_OPEN := "open"
 const LIT_NIGHT := "night"
+const LIT_DAY := "day"
 
 
 static func is_town(item: String) -> bool:
@@ -72,15 +92,45 @@ static func is_find(item: String) -> bool:
 	return item in FINDS
 
 
-# "lornas" or "berts", as in Town.SHOPS, or "".
+# "lornas", "berts", "rays", "cols" or "dots", as in Town.SHOPS, or "". Phone stock gives the shop that sells it.
 static func shop_of(item: String) -> String:
 	if item in LORNAS:
 		return "lornas"
-	return "berts" if item in FINDS or item in ORDINARY else ""
+	if item in FINDS or item in ORDINARY:
+		return "berts"
+	if item in RAYS:
+		return "rays"
+	if item in COLS:
+		return "cols"
+	if item in DOTS:
+		return "dots"
+	var business := business_of(item)
+	return BUSINESSES.find_key(business) if business != "" else ""
 
 
+# The phone business ("radio", "camping" or "seeds") whose stock this is, or "".
+static func business_of(item: String) -> String:
+	for shop: String in BUSINESSES:
+		if Pages.BUSINESSES[BUSINESSES[shop]].sells.has(item):
+			return BUSINESSES[shop]
+	return ""
+
+
+# Whether it's something Ray's, Col's or Dot's sells on the phone, so in person too.
+static func is_phone_stock(item: String) -> bool:
+	return business_of(item) != ""
+
+
+# In dollars: a town thing's own price, or phone stock's phone price, so the two can never drift apart. 0 for anything else.
 static func price(item: String) -> int:
-	return ABOUT.get(item, {}).get("price", 0)
+	if ABOUT.has(item):
+		return ABOUT[item].price
+	var business := business_of(item)
+	return Pages.BUSINESSES[business].sells[item] if business != "" else 0
+
+
+static func is_plural(item: String) -> bool:
+	return item in PLURAL
 
 
 # Whether a town build is lit now, so it counts. One that needs no light always is.
@@ -90,6 +140,8 @@ static func is_lit(in_state: Dictionary, what: String, hour: float) -> bool:
 			return not in_state.get("is_closed", false)
 		LIT_NIGHT:
 			return Rest.is_night(hour)
+		LIT_DAY:
+			return not Rest.is_night(hour)
 	return true
 
 
@@ -98,9 +150,11 @@ static func the(item: String) -> String:
 	return "the " + _lowered(Things.ITEMS[item].name)
 
 
-# "an old bowser", "a neon star", "a WELCOME board".
+# "an old bowser", "a neon star", "a WELCOME board", "some bunting flags".
 static func a(item: String) -> String:
 	var words := _lowered(Things.ITEMS[item].name)
+	if is_plural(item):
+		return "some " + words
 	return ("an " if words.left(1).to_lower() in ["a", "e", "i", "o", "u"] else "a ") + words
 
 

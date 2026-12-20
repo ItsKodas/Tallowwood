@@ -28,9 +28,12 @@ const SHADY := ["gum", "wattle"]
 # Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
 # The town's seats are as TownThingsLook.SEAT_TOPS draws them: the bus bench as the park bench, the tractor seat round.
 const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0],
-	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.3, 0.04]}
+	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.3, 0.04], "camp_chair": [0.32, 0.04]}
 # How far in front of a seat someone stands before sitting down.
 const IN_FRONT := 0.72
+# A finished canvas awning within this many tiles of a seat keeps the sun off it. It's only a hint left out: an awning adds
+# no worth.
+const AWNING_SHADES := 1.0
 # Nobody turns round to face a fire further off than this.
 const FACES_FIRE := 5.0
 # The squares of the grid of what counts round a seat are this many tiles across.
@@ -315,17 +318,26 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	var hints := []
 	if is_night(hour):
 		if not "lantern" in kinds and not "string_lights" in kinds and not "campfire" in kinds:
-			hints.append("Bit dark out here, isn't it?")
+			hints.append(HINTS.dark)
 		if not "campfire" in kinds:
-			hints.append("Cold one tonight. A fire'd go down well.")
+			hints.append(HINTS.fire)
 	else:
 		if not "planter" in kinds and not "flowers" in kinds:
-			hints.append("Nice enough spot. Could do with a bit of colour.")
-		if not "shade" in kinds:
-			hints.append("Sun's a bit fierce on this seat.")
+			hints.append(HINTS.colour)
+		if not "shade" in kinds and not is_under_awning(in_state, at):
+			hints.append(HINTS.sun)
 		if not "birdbath" in kinds and not "pond" in kinds:
-			hints.append("Bit of water about would be nice. For the birds.")
+			hints.append(HINTS.water)
 	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
+
+
+# Whether a finished canvas awning is within AWNING_SHADES of a spot.
+static func is_under_awning(in_state: Dictionary, at: Vector2) -> bool:
+	for id in in_state.builds:
+		var build: Dictionary = in_state.builds[id]
+		if build.what == "canvas_awning" and build.left <= 0 and Plot.far_from(at, Plot.area(build)) <= AWNING_SHADES:
+			return true
+	return false
 
 
 # What someone says about a find near where they sat, or "" with none: the nearest finished one within WITHIN. It's only a
@@ -360,6 +372,15 @@ static func about_find(in_state: Dictionary, item: String, luck: RandomNumberGen
 		line = FIND_LINES[0]
 	return line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by)
 
+
+# What someone says of a seat that isn't a good spot, as a hint at what's missing.
+const HINTS := {
+	"dark": "Bit dark out here, isn't it?",
+	"fire": "Cold one tonight. A fire'd go down well.",
+	"colour": "Nice enough spot. Could do with a bit of colour.",
+	"sun": "Sun's a bit fierce on this seat.",
+	"water": "Bit of water about would be nice. For the birds.",
+}
 
 const FIND_LINES := ["Who found {the}?", "{by} found {the}? Good eye.", "Haven't seen {a} like that since I was a kid."]
 

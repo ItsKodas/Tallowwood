@@ -43,7 +43,7 @@ func town_ids(at: Vector2, hour: float) -> Array:
 
 
 func test_town_things_can_never_be_sold(t):
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+	for item in TownStock.ALL:
 		t.ok(not item in Things.GOODS, item)
 		t.ok(not Things.ITEMS[item].has("price") and not Things.ITEMS[item].has("on_sign"), item)
 		t.eq(Things.ITEMS[item].tags, ["Town"])
@@ -61,8 +61,8 @@ func test_twelve_finds_and_three_ordinary(t):
 
 
 func test_every_town_item_is_described_once(t):
-	var all: Array = TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY
-	t.eq(all.size(), 23)
+	var all: Array = TownStock.ALL
+	t.eq(all.size(), 29)
 	var keys: Array = TownStock.ABOUT.keys()
 	keys.sort()
 	var sorted := all.duplicate()
@@ -73,7 +73,8 @@ func test_every_town_item_is_described_once(t):
 	for item in all:
 		t.ok(TownStock.is_town(item), item)
 		t.ok(TownStock.price(item) > 0, item)
-		t.eq(TownStock.shop_of(item), "lornas" if item in TownStock.LORNAS else "berts", item)
+		var shop := "lornas" if item in TownStock.LORNAS else "rays" if item in TownStock.RAYS else "cols" if item in TownStock.COLS else "dots" if item in TownStock.DOTS else "berts"
+		t.eq(TownStock.shop_of(item), shop, item)
 		t.eq(TownStock.is_find(item), item in TownStock.FINDS, item)
 		t.eq(Things.ITEMS[item].get("stack"), 1, item)
 		var kind: Dictionary = Things.BUILDS[item]
@@ -84,7 +85,7 @@ func test_every_town_item_is_described_once(t):
 		t.eq(kind.cost, {}, item)
 		for field in ["name", "hits", "size", "about"]:
 			t.ok(kind.has(field), "%s has %s" % [item, field])
-		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos"] else Vector2i(1, 1), item)
+		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
 		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter"], item)
 		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
 		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.
@@ -96,7 +97,7 @@ func test_every_town_item_is_described_once(t):
 	t.eq(TownStock.the("neon_open"), "the neon OPEN sign")
 	t.eq(TownStock.a("find_enamel_sign"), "an enamel SERVICE sign")
 	t.ok(not TownStock.is_town("wireless"))
-	t.eq(TownStock.shop_of("wireless"), "")
+	t.eq(TownStock.shop_of("wireless"), "rays", "phone stock gives the shop that sells it")
 	for category in Things.CATEGORIES:
 		t.ok(Things.builds_in(category).all(func(what): return not TownStock.is_town_build(what)), category)
 	t.ok(not "Town" in Things.CATEGORIES, "build mode never lists town things")
@@ -193,9 +194,9 @@ func test_town_things_alone_never_make_a_good_spot(t):
 	clear_land()
 	land.state.is_closed = false
 	var bench := put_town("find_bus_bench", Vector2i(30, 10))
-	var rows := [7, 8, 12, 13, 14]
+	var rows := [6, 7, 8, 12, 13, 14]
 	var i := 0
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+	for item in TownStock.ALL:
 		if item == "find_bus_bench":
 			continue
 		put_town(item, Vector2i(26 + (i % 5) * 2, rows[i / 5]))
@@ -297,7 +298,7 @@ func test_a_till_never_sells_one(t):
 	var counter := till_selling([], Vector2i(24, 6), "counter")
 	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "neon_star", "is_on": true}), Tills.NOT_SOLD_THERE)
 	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": "tomatoes", "is_on": true}), "", "a good still can be")
-	for item in TownStock.LORNAS + TownStock.FINDS + TownStock.ORDINARY:
+	for item in TownStock.ALL:
 		t.ok(not Tills.can_list("counter", item) and not Tills.can_list(Tills.BOX, item), item)
 
 
@@ -416,3 +417,74 @@ func test_town_things_are_looked_for_only_where_there_are_some(t):
 	t.eq(Rest._town_builds(land.state), [], "gone")
 	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "")
 	t.ok(land.state.builds.has(bowser), "")
+
+
+func test_ray_col_and_dot_sell_their_phone_stock_at_phone_prices(t):
+	for shop in TownStock.BUSINESSES:
+		var sells: Dictionary = Pages.BUSINESSES[TownStock.BUSINESSES[shop]].sells
+		for item in sells:
+			t.eq(TownStock.price(item), sells[item], item)
+			t.ok(TownStock.is_phone_stock(item) and not TownStock.is_town(item) and not TownStock.is_big(item), item)
+			t.eq(TownStock.shop_of(item), shop, item)
+			t.eq(TownStock.business_of(item), TownStock.BUSINESSES[shop], item)
+	t.eq(TownStock.price("wireless"), 40)
+	t.eq(TownStock.price("hiking_pack"), 100)
+	t.eq(TownStock.price("tomato_seeds"), 4)
+	t.ok(not TownStock.is_phone_stock("flowers"), "Marlene's stays on the phone")
+	t.eq(TownStock.price("flowers"), 0)
+	t.eq([TownStock.business_of("flowers"), TownStock.business_of("neon_star"), TownStock.shop_of("flowers")], ["", "", ""])
+
+
+func test_what_rays_cols_and_dots_things_count_as(t):
+	t.eq(TownStock.RAYS, ["valve_radio"])
+	t.eq(TownStock.COLS, ["camp_chair", "bunting", "canvas_awning"])
+	t.eq(TownStock.DOTS, ["pot_fern", "pot_frangipani"])
+	t.eq([Things.BUILDS.bunting.counts_as, Things.BUILDS.bunting.lit], ["string_lights", "day"])
+	t.eq(Things.BUILDS.pot_fern.counts_as, "planter")
+	t.eq(Things.BUILDS.pot_frangipani.counts_as, "planter")
+	for item in ["valve_radio", "canvas_awning", "camp_chair"]:
+		t.ok(not Things.BUILDS[item].has("counts_as"), item)
+	t.eq(Things.BUILDS.camp_chair.seats, [0.0])
+	t.ok(Things.BUILDS.camp_chair.get("has_back", false), "the camp chair has a back")
+	t.eq(Rest.SITS.camp_chair, [0.32, 0.04])
+	t.eq([TownStock.price("pot_fern"), TownStock.price("bunting")], [50, 45])
+	t.eq(TownStock.RAYS + TownStock.COLS + TownStock.DOTS, ["valve_radio", "camp_chair", "bunting", "canvas_awning", "pot_fern", "pot_frangipani"])
+	for item in TownStock.RAYS + TownStock.COLS + TownStock.DOTS:
+		t.eq(TownStock.ABOUT[item].line, "", item)
+		var short: String = Pages.BUSINESSES[TownStock.BUSINESSES[TownStock.shop_of(item)]].short
+		t.ok(Things.BUILDS[item].about.ends_with(" From %s." % short), "%s: %s" % [item, Things.BUILDS[item].about])
+	t.eq([TownStock.is_big("bunting"), TownStock.is_big("canvas_awning"), TownStock.is_big("pot_frangipani")], [true, true, true])
+	t.eq([TownStock.is_big("valve_radio"), TownStock.is_big("camp_chair"), TownStock.is_big("pot_fern")], [false, false, false])
+	t.ok("valve_radio" in Tops.RIDERS and "pot_fern" in Tops.RIDERS and not "camp_chair" in Tops.RIDERS, "small and not a seat rides")
+
+
+func test_plurals_are_listed(t):
+	t.eq(TownStock.a("bunting"), "some bunting flags")
+	t.eq(TownStock.a("radish_seeds"), "some radish seeds")
+	t.eq(TownStock.a("valve_radio"), "a valve radio")
+	t.eq(TownStock.the("bunting"), "the bunting flags")
+	t.eq(TownStock.the("wireless"), "the radio")
+	t.ok(TownStock.is_plural("seed_potatoes") and not TownStock.is_plural("neon_star"))
+
+
+func test_bunting_counts_only_by_day(t):
+	# A bench with only bunting beside it: town_counts is {kind: string_lights, worth: 0.1} at 12.0, and {} at 21.0.
+	var seat := bench_seat()
+	var bunting := put_town("bunting", Vector2i(24, 7))
+	t.ok(Plot.far_from(seat, Plot.area(land.state.builds[bunting])) <= Rest.WITHIN, "within reach")
+	var counts := Rest.town_counts(land.state, seat, 12.0)
+	t.eq([counts.get("kind"), counts.get("id")], ["string_lights", bunting], "by day")
+	t.near(counts.get("worth", 0.0), 0.1, "")
+	t.eq(Rest.town_counts(land.state, seat, 21.0), {}, "at night")
+	t.near(Rest.score(land.state, seat, 21.0), 0.0, "")
+	t.ok(TownStock.is_lit(land.state, "bunting", 12.0) and not TownStock.is_lit(land.state, "bunting", 2.0), "")
+
+
+func test_an_awning_counts_for_nothing(t):
+	# Only a canvas awning and a valve radio near a bench, day and night: town_counts is {}.
+	var seat := bench_seat()
+	put_town("canvas_awning", Vector2i(22, 8))
+	put_town("valve_radio", Vector2i(25, 6))
+	for hour in [12.0, 21.0]:
+		t.eq(Rest.town_counts(land.state, seat, hour), {}, "at %s" % hour)
+		t.near(Rest.score(land.state, seat, hour), 0.0, "at %s" % hour)
