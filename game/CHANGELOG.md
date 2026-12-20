@@ -11,6 +11,7 @@ version, and the title screen says which one you've got.
   never through a wall. A bell takes F from there only when you're facing it.
 - R turns things again, B is build mode and T the backpack. If you'd kept 0.7.0's keys, they move for you.
 - Holding F puts what no storage nearby holds into storage set up for it, by its tag or by name.
+- In build mode, clicking something inside a roofed building picks it out, not the hidden roof over it.
 - Today's profit or loss shows beside your money: what's come in since dawn, less what today's staff are owed so far.
 
 ## 0.7.0 (20 December 2026)

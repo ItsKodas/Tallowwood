@@ -998,6 +998,32 @@ func test_dragging_a_crate_plans_its_move(t):
 	finish()
 
 
+
+# In build mode the roofs are hidden, so a click on what's in a roofed building picks that out, not the roof over it.
+# Bare floor under the roof still picks the roof.
+func test_a_click_in_a_roofed_building_picks_what_s_there(t):
+	await begin()
+	var at := far_seen([Vector2i(6, 2)])
+	var tiles := Rect2i(at, Vector2i(4, 4))
+	for cell in Plot.cells(tiles):
+		land.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+	var crate := put_build("crate", at + Vector2i(1, 1))
+	tell()
+	await drawn_again()
+	await frames(2)
+	point_at_cell(at + Vector2i(1, 1))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer(), {"kind": "builds", "key": crate}, "the crate, not the roof")
+	point_at_cell(at + Vector2i(3, 3))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer().get("kind"), "roofs", "bare floor under it")
+	point_at_cell(at + Vector2i(1, 1))
+	await click()
+	t.eq(held().keys(), ["builds"], "%s" % [held()])
+	finish()
+
+
 # A shed of floors and walls with a crate in it and a roof on it, at at.
 func shed(at: Vector2i) -> Rect2i:
 	var tiles := Rect2i(at, Vector2i(3, 3))
