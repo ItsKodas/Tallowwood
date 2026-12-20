@@ -475,6 +475,10 @@ func _stretch_after_the_drive(id: int, at: Vector2) -> void:
 	_shoppers[id].person.manner.then(Moving.stretch_pose(id))
 
 
+# A truck on the near lane is waved at as far off as before the road was widened.
+const WAVES_FROM := Glances.SEES + Plot.TURNS_FROM - Plot.NEAR_LANE
+
+
 # Now and then a look at something nearby, at once when they've stopped on the way somewhere, a wave at a passing truck, and
 # a hand over their eyes against a low sun.
 func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, hour: float) -> void:
@@ -512,7 +516,7 @@ func _look_about(id: int, one: Dictionary, drawn: Dictionary, seconds: float, ho
 			continue
 		var to := Vector2(vehicle.look.position.x, vehicle.look.position.z) - at
 		# Only at a truck they can see, and only some of them.
-		if to.length() < Glances.SEES and absf(angle_difference(drawn.facing, to.angle())) < Person.SEES_TO:
+		if to.length() < WAVES_FROM and absf(angle_difference(drawn.facing, to.angle())) < Person.SEES_TO:
 			one.waved[vehicle_id] = true
 			if Glances.waves_at(id, vehicle_id):
 				person.manner.then("wave")

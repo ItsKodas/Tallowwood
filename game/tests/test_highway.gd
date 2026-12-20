@@ -701,12 +701,12 @@ func test_in_the_way_marks_car_park_cars(t):
 	Engine.get_main_loop().root.add_child(highway)
 	await Engine.get_main_loop().process_frame
 	var news := PackedFloat32Array()
-	# [id, kind, x, y, speed, way, doing, spot, bay, facing]
-	news.append_array([1, 0, 30.0, 8.0, 1.0, -1, Traffic.TURNING_IN, 30.0, 5, 1.0])
-	news.append_array([2, 0, 32.0, 8.0, -1.2, -1, Traffic.BACKING_OUT, 32.0, 6, 1.0])
-	news.append_array([3, 0, 34.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 34.0, 7, 1.0])
-	news.append_array([4, 0, 36.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 36.0, 8, 1.0])
-	news.append_array([5, 0, 20.0, Plot.LAYBY, 2.0, -1, Traffic.PULLING_IN, 20.0, 0, 0.0])
+	# [id, kind, x, y, speed, way, doing, spot, bay, facing, eases.x, eases.y]
+	news.append_array([1, 0, 30.0, 8.0, 1.0, -1, Traffic.TURNING_IN, 30.0, 5, 1.0, -1.0, 0.0])
+	news.append_array([2, 0, 32.0, 8.0, -1.2, -1, Traffic.BACKING_OUT, 32.0, 6, 1.0, -1.0, 0.0])
+	news.append_array([3, 0, 34.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 34.0, 7, 1.0, -1.0, 0.0])
+	news.append_array([4, 0, 36.0, 8.0, 0.0, -1, Traffic.BACKING_OUT, 36.0, 8, 1.0, -1.0, 0.0])
+	news.append_array([5, 0, 20.0, Plot.LAYBY, 2.0, -1, Traffic.PULLING_IN, 20.0, 0, 0.0, -1.0, 0.0])
 	highway.hear({"vehicles": news, "people": PackedFloat32Array()})
 	# 3 is released and not driving yet; 4 is parked in its space.
 	highway._vehicles[3].erase("walk")

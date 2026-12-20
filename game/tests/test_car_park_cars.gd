@@ -582,7 +582,7 @@ func pull_out_race(when: String) -> String:
 		roadside_went = roadside_went or roadside.speed > 0.0
 		car_waited = car_waited or car.doing == Traffic.BACKING_OUT and car.at > car.along[car.backs] and car.speed == 0.0
 		var is_pulling_out: bool = roadside.doing == Traffic.LEAVING and roadside.speed > 0.0 and reach(roadside) < Plot.ROAD_EDGE
-		var is_backing_out: bool = car.doing == Traffic.BACKING_OUT and car.speed > 0.0 and reach(car) < Plot.ROAD_EDGE and car.y > Plot.NEAR_LANE + 0.05
+		var is_backing_out: bool = car.doing == Traffic.BACKING_OUT and car.speed > 0.0 and reach(car) < Plot.ROAD_EDGE and car.y > Plot.TURNS_FROM + 0.05
 		if both == "" and is_pulling_out and is_backing_out and absf(car.x - roadside.x) < Traffic.LOOKS_BACK:
 			both = "%s: both at once, the car park car at %s, the roadside car at %s" % [when, Vector2(car.x, car.y), Vector2(roadside.x, roadside.y)]
 		if not land.traffic.vehicles.has(car) and not land.traffic.vehicles.has(roadside):
