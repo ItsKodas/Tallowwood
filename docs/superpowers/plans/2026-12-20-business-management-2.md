@@ -66,9 +66,11 @@ builds on main alone. Its 8bc772f gives `Kitchen.fridges` and `Kitchen.cooks_fro
   orders and no till in its order-ticket set. When there are, `work_out` runs at most once a second, and only when
   `home.plan_marker` moved or `poke()` was called, plus every 2 s anyway (hot plates dry by the clock). `plan_marker`
   moves on every `set_build`, slot changes included, so on a busy land this means about once a second: the warm budget
-  (1 ms) is set for that. Plate stores and station candidates come from the `Zones` index (`storage_in`, a new
-  `makers_in`) and are cached until `Zones.index` is rebuilt. Slots, and what a station reaches, are read fresh on every
-  pass, so a newly filled fridge, a wall or a floor counts at once. Staff read `state.meal_orders` (about 18 entries at
+  (2 ms with every order needing a station looked at, Task 2) is set for that. Plate stores, station candidates and each station's short list of nearby storage come from
+  the `Zones` index (`storage_in`, a new `makers_in`). They're cached until `Zones.index` is rebuilt (any build placed,
+  moved or taken down). Back-store storage (about 1,480 crates on `full_land`) is found through a grid of 16-tile
+  squares built once per index, never by scanning all of it per station. Slots, and what a station reaches from its
+  short list, are read fresh on every pass, so a newly filled fridge, a wall or a floor counts at once. Staff read `state.meal_orders` (about 18 entries at
   most). Making an order counts as the step's one slow look, under 1b's rule.
 - **Where step 2 meets the hot food code** (both branches edit these; keep step 2's edits to the named functions):
   - `sim/staff.gd`: `_work` (an order branch before the `"fetching"` check), `_counter` (an order-ticket branch before
@@ -237,7 +239,7 @@ func test_the_take_orders_switch_sets_a_value(t):
     `"prep_table"`).
   - `index` gains `makers: []` per zone, holding prep tables and makers.
   - `static func makers_in(state: Dictionary, zone: int) -> Array` gives the finished ones, lowest id first.
-- Produces (`MealOrders`, all static; its only state is two caches):
+- Produces (`MealOrders`, all static; its only state is caches, all dropped together when `Zones.index` is rebuilt):
   - Constants: `const READY := "ready"`, `const MAKE := "make"`, `const OUT := "out"`, `const WAITS := 150.0`,
     `const TIP := 1`, `const MOST_LINES := 6`
   - An order's anchor is its till while the till stands; otherwise its `at` (the till's middle, kept in the order) and
@@ -246,7 +248,8 @@ func test_the_take_orders_switch_sets_a_value(t):
   - `static func in_order(orders: Dictionary) -> Array`: the customer ids, oldest first (by each order's `n`).
   - `static func stores_of(state: Dictionary, order: Dictionary) -> Array`: where the order's plates are fetched from,
     as `Kitchen.stores_for_counter` picks them for its till, nearest the anchor first.
-    - Candidates come from `Zones.storage_in(state, zone)` and `Zones.storage_in(state, 0)`, never every build.
+    - Candidates come from `Zones.storage_in(state, zone)` and the back store near the anchor (`back_near`), never every
+      build.
     - They are filtered by kind (`Kitchen.PLATES_FROM`) and by distance (`Staff.LOOKS_WITHIN` for back store).
     - There is **no `slots` filter** here; slots are checked when counting.
     - With the till gone: the back store and zone-less stores of those kinds within `LOOKS_WITHIN` of `at`, plus
@@ -255,14 +258,24 @@ func test_the_take_orders_switch_sets_a_value(t):
   - `static func makers_for(state: Dictionary, order: Dictionary, dish: String) -> Array`: finished builds whose `what` is
     `Dishes.made_at(dish)`, nearest the anchor first.
     - First those in `makers_in(state, zone)` (a prep table by `Zones.kitchen_zone`) while the zone exists.
-    - Then those in `makers_in(state, 0)` within `Staff.LOOKS_WITHIN` of the anchor.
+    - Then those in `makers_in(state, 0)` within `Staff.LOOKS_WITHIN` of the anchor (a short list; no grid needed).
     - `[]` for a dish with no `made_at`. Cached with `stores_of`.
   - `static func can_make_at(state: Dictionary, station: int, dish: String) -> bool`: what the station cooks from holds
     all of `Dishes.made_from(dish)`, or all of `Dishes.takes(dish)` (raw makings for a whole batch, such as potatoes for
     chips).
-    - The reach is `Kitchen.cooks_from(state, build, among)`, with `among` = `Zones.storage_in` of the station's zone
-      plus zone 0.
-    - It is read fresh on each pass, not cached (walls, floors and slots all change it), and kept in a per-call memo.
+    - The reach is `Kitchen.cooks_from(state, build, near_station(state, station))`: tens of ids, not about 1,500.
+    - It is read fresh on each pass from that short list (walls, floors and slots all change it), and kept in a per-call
+      memo.
+  - `static func near_station(state: Dictionary, station: int) -> Array`: every storage id the station could cook from,
+    with **no `slots` filter**.
+    - That is `Zones.storage_in` of the station's zone within `Kitchen.COOKS_WITHIN` of its middle, plus
+      `back_near(state, middle, Homestead.USES_INDOORS_WITHIN)` (the larger of the two `storage_for` reaches).
+    - Cached per station until `Zones.index(state)` is a new dictionary. A new fridge joins the index when it's put
+      down, so it's in the list before its first fill.
+  - `static func back_near(state: Dictionary, spot: Vector2, within: float) -> Array`: back-store storage
+    (`Zones.storage_in(state, 0)`) within `within` of `spot`.
+    - It reads a `{Vector2i(cell / 16): [ids]}` grid built once per index (one pass over the back store), and only the
+      squares the circle touches.
   - `static func plates_of(state: Dictionary, store: int, dish: String) -> int`: `0` unless the store is finished, has
     slots and its `what` is in `Dishes.plates_in(dish)`. A hotbox counts `Hot.hot_count`; anything else `Bag.count`.
   - `static func work_out(state: Dictionary, orders: Dictionary, tickets := {}) -> Dictionary`:
@@ -441,8 +454,10 @@ func test_where_words(t):
 	t.eq(MealOrders.dish_words("garden_salad"), "Garden salad", "")
 
 
-# Sixteen orders at eight tills. Budget: 1 ms warm (only slots counted), 3 ms cold (just after builds changed: the
-# candidates are found again from the zones index, which other code rebuilds anyway, so it is built before timing).
+# Sixteen orders at eight tills, none with a plate, so all eight prep tables are looked at on every call: the worst case.
+# Budget 2 ms warm: eight cooks_from looks over each table's short list (tens of ids), plus slot counts. Budget 4 ms cold
+# (just after builds changed): the back-store grid and the candidate lists are built again from the zones index, which
+# other code rebuilds anyway, so it is built before timing.
 func test_working_out_orders_is_cheap(t):
 	full_land()
 	var orders := {}
@@ -461,18 +476,24 @@ func test_working_out_orders_is_cheap(t):
 		MealOrders.work_out(land.state, orders)
 		cold = mini(cold, Time.get_ticks_usec() - began)
 		began = Time.get_ticks_usec()
-		MealOrders.work_out(land.state, orders)
+		var worked: Dictionary = MealOrders.work_out(land.state, orders)
 		warm = mini(warm, Time.get_ticks_usec() - began)
-	print("  working out took %d us warm (budget 1 ms), %d us cold (budget 3 ms)" % [warm, cold])
-	t.ok(warm < 2000, "warm under 2 ms: %d us" % warm)
-	t.ok(cold < 6000, "cold under 6 ms: %d us" % cold)
+		t.ok(worked.orders.values().all(func(one): return one.state != MealOrders.READY), "nothing Ready: every table is looked at")
+	for spot in Dishes.serving_spots(land.state):
+		for table in Zones.prep_tables_in(land.state, Zones.zone_of(land.state, spot)):
+			t.ok(MealOrders.near_station(land.state, table).size() < 200, "a short list, not the whole back store")
+	print("  working out took %d us warm (budget 2 ms), %d us cold (budget 4 ms)" % [warm, cold])
+	t.ok(warm < 4000, "warm under 4 ms: %d us" % warm)
+	t.ok(cold < 8000, "cold under 8 ms: %d us" % cold)
 ```
 
-  Adjust the hotbox, fryer and bell cells if `Zones.growth` puts them outside the shop's zone; the asserts say so.
+  Adjust the hotbox, fryer and bell cells if `Zones.growth` puts them outside the shop's zone; the asserts say so. If the
+  warm time is over budget, time one `Kitchen.cooks_from` on a short list first: when `Homestead.storage_for`'s
+  `_buildings_in` (every building on the land) is what costs, report that to the controller rather than loosening the bar.
 - [ ] **Step 2: Run them and watch them fail.**
   `timeout 300 godot_console --headless --path . -s tests/run.gd -- tests/test_meal_orders.gd`.
   Expected: FAIL (`Dishes.made_from` not found).
-- [ ] **Step 3: Implement** the interfaces above. Both caches are dropped together when
+- [ ] **Step 3: Implement** the interfaces above. Every cache is dropped together when
   `not is_same(cached_index, Zones.index(state))`. `work_out` counts each store's plates once per call per dish, and
   answers `can_make_at` once per `[station, dish]`.
 - [ ] **Step 4: Run the tests**, then `test_zones_kitchen`, `test_zones_land`, `test_fryer` and `test_hotbox`.
@@ -516,6 +537,7 @@ In this task every customer stands by the till; Task 4 adds seats and patience.
 - Produces (tickets): an order ticket is `{id, dish, order: true}`. Goods tickets at the same till are unchanged.
 - Produces (`Service`, host only):
   - `const RECHECK_AFTER := 1.0`, `const RECHECKS_EVERY := 2.0`
+  - `var rests := false`: for tests only; while true, `step` does nothing.
   - `func step(seconds: float) -> void`: nothing while there are no orders and `_ticketed` is empty. Otherwise
     `work_out_now()` when `RECHECK_AFTER` has passed since the last one and (`home.plan_marker` moved, or `poke()` was
     called), or when `RECHECKS_EVERY` has passed.
@@ -791,27 +813,29 @@ func test_orders_end_with_the_day_and_never_load(t):
   `work_out_now` calls, for tests. In `tests/test_session.gd`:
 
 ```gdscript
-# Review focus 4: the list is part of the world sent on joining, and changes reach everyone. Compared with the host's own,
-# since the host's Service works the order out again (builder review I10).
+# Review focus 4: the list is part of the world sent on joining, and changes reach everyone. The orders have no real
+# customers, and the host's Service drops those on its next pass, so it is told to rest for this test (builder review I10).
 func test_a_joiner_sees_the_orders(t):
 	var sam := hosting()
+	sam.world.service.rests = true
 	var order := {"dish": "garden_salad", "till": 1, "kind": "counter", "at": Vector2(10.5, 10.5), "zone": 1, "n": 1,
 		"where": "Inside", "seated": true, "state": "ready", "by": "", "plate": 2, "station": 0}
 	sam.world.change({"do": "meal_order", "id": 7, "order": order})
 	run(1.0)
 	var jo := joining("Jo")
 	run(1.5)
-	t.eq(jo.state.meal_orders, sam.world.state.meal_orders, "")
-	t.ok(jo.state.meal_orders.has(7), "")
+	t.eq(jo.state.meal_orders, {7: order}, "in the welcome")
 	sam.world.change({"do": "meal_order", "id": 8, "order": order.merged({"n": 2}, true)})
+	sam.world.change({"do": "meal_order", "id": 7, "order": {}})
 	run(1.0)
-	t.eq(jo.state.meal_orders.keys().size(), sam.world.state.meal_orders.keys().size(), "")
-	t.eq(jo.state.meal_orders, sam.world.state.meal_orders, "")
+	t.eq(jo.state.meal_orders, {8: order.merged({"n": 2}, true)}, "and in the changes after")
+	sam.world.change({"do": "meal_orders"})
+	run(1.0)
+	t.eq(jo.state.meal_orders, {}, "")
 ```
 
-  The host drops orders with no customer on its next pass. Make the fake orders' ids real by adding a hungry shopper on
-  the host first (`sam.world.traffic.add_hungry`), or check the joiner's copy before the host's first pass (inside 1 s).
-  Whichever you pick, the test must fail without the `apply` branch.
+  `Service.rests` is for tests only: while true, `step` does nothing. Check that the test fails without the `apply`
+  branches.
 - [ ] **Step 3: Run them and watch them fail.**
   `timeout 300 godot_console --headless --path . -s tests/run.gd -- tests/test_take_orders.gd`.
   Expected: FAIL (`land.service` not found).
@@ -969,8 +993,12 @@ func test_a_seat_taken_while_waiting_moves_them(t):
     - ends a staff claim whose walker is gone or no longer has `order == id` and `carries == dish`;
     - ends a player's claim on a hot dish whose plate in hand is cold (`Hot.plate_is_hot`);
     - **lets a player's claim follow the carrier**: when they're within 4 tiles of a customer waiting for the same dish
-      whose order has `by` "", and nearer that customer than their own claimed one's, the claim moves there. So "Sam's
-      bringing it" names the customer Sam is walking to.
+      whose order has `by` "", and strictly nearer that customer than their own claimed one's, the claim moves there.
+      So "Sam's bringing it" names the customer Sam is walking to.
+      - **A tie keeps the claim already held.**
+      - **It holds `FOLLOW_AFTER := 1.0` s first**: the move happens only once the same other customer has been the
+        nearer one for that long (`_leaning = {name: [id, since]}`, host only). So the line doesn't jump while Sam walks
+        between two tables.
 - Produces (`Traffic`): `func fed(id: int) -> void`: `awaits` off, `carries` the dish.
   - Seated: `eats`, and a wait of `Dishes.EATS_FOR` where they sit, then up and away as any eater.
   - Standing: `"eating"` where they stand.
@@ -1109,8 +1137,25 @@ func test_the_claim_follows_the_carrier(t):
 	hold()
 	t.eq(order_of(first).by, SAM, "")
 	beside(second)
+	land.service.work_out_now()
+	t.eq(order_of(first).by, SAM, "held a moment first")
 	drive(2.1)
 	t.eq([order_of(first).by, order_of(second).by], ["", SAM], "")
+
+
+# Player re-check: a carrier halfway between two customers doesn't swap the line back and forth.
+func test_a_tie_keeps_the_claim(t):
+	cafe()
+	salads()
+	var first := ordered()
+	var second := ordered()
+	assert(drive_until(func(): return first.doing == "awaiting" and second.doing == "awaiting", 60.0))
+	hold()
+	land._spots[SAM] = (first.at + second.at) / 2.0
+	land.take_changes()
+	drive(4.1)
+	t.eq(order_of(first).by, SAM, "")
+	t.eq(land.take_changes().filter(func(c): return c.do == "meal_order").size(), 0, "nothing sent")
 
 
 # Review focus 2.
@@ -1422,7 +1467,9 @@ func test_a_players_pickup_leaves_a_staff_order_alone(t):
       near)` and `Kitchen.fridges(state, table, near)` with `near_table` (8bc772f). Then a room check as `wanted_dish`
       makes it, before `kitchen.prep`.
     - Refused (no room, nothing to make it from): remember `{table: plan_marker}` in `_unmade`, as `_unwanted` does, and
-      fall through to `wanted_dish` or the restock. It isn't asked again until the marker moves.
+      **end that hand's step there**: the look was the step's one slow look, so `wanted_dish` and the restock wait for a
+      later step. Until the marker moves, `_make_order` skips that table without looking, so the next step goes straight
+      to `wanted_dish` or the restock.
     - Gives whether they're on it.
 - Order of work (spec):
   - **Prep**: `_make_order(post)` before `wanted_dish`.
@@ -1471,9 +1518,12 @@ func test_a_full_fridge_doesnt_stall_the_prep_hand(t):
 	fill(fridge, {"fruit_cup": 999})
 	var one := ordered()
 	assert(order_of(one).state == MealOrders.MAKE)
-	var pat := worker("prep", table, "Pat")
+	worker("prep", table, "Pat")
 	var looks := land.staff.make_looks
-	drive(5.0)
+	for i in int(5.0 / 0.05):
+		var slow: int = land.staff.make_looks + land.staff.trips.plans_made + land.staff.asks_made
+		drive(0.05)
+		t.ok(land.staff.make_looks + land.staff.trips.plans_made + land.staff.asks_made - slow <= 1, "one slow look a step")
 	t.ok(land.staff.make_looks - looks <= 2, "asked once, not every step: %d" % (land.staff.make_looks - looks))
 	t.ok(not land.state.get("prepping", {}).has("Pat") or land.state.prepping.Pat.dish != "garden_salad", "")
 
@@ -1805,8 +1855,8 @@ with its undo.
 12. **Claims:**
     - A player's pickup claims the oldest unclaimed order of that dish that the store or fryer could have fed, leaving
       alone any order a staff hand is fetching for.
-    - The claim then follows the carrier: within 4 tiles of another customer waiting for that dish, and nearer them, it
-      moves there.
+    - The claim then follows the carrier: within 4 tiles of another customer waiting for that dish, and strictly nearer
+      them for 1 s, it moves there. A tie keeps the claim already held.
     - Staff claim only the order they fetched for.
     - Whoever reaches the customer first serves, and the other carrier's claim moves on.
     - Asleep, knocked out, gone, or holding a cold hot plate: no claim.
@@ -1842,6 +1892,11 @@ with its undo.
   only till unless one of us is here; not counting those give-ups; or staff frying (the hot food session's).
 - **Tip size.** The tip is a flat $1, as the spec has it after review. The player review suggests 10 to 15% of the price,
   at least $1, so a dear dish is worth the walk. Prices weren't checked.
+- **Players may have nothing to carry at lunch.** With staff carrying Ready orders (and a player's pickup leaving a staff
+  hand's order alone), players in a staffed shop may only make food. Check at playtest whether four staff leave one or
+  two friends idle.
+- **With seven or more orders all Out of it, the seventh is hidden** behind "+N more". It's rare and short-lived (those
+  customers are told and choose again), so it's left as is.
 - **Orders cleared at day's end aren't counted anywhere.** `today.gave_up` is counted but no screen shows it, so nothing
   was added. Should the morning card show them, and give-ups?
 - **For the hot food session (stove and oven, after step 2):**
@@ -1930,6 +1985,21 @@ with its undo.
   - `service != null` guard.
   - `STAYS_PUT` gains `"awaiting"`.
 - **Minors left:** none.
+
+**Second round (re-review and re-check)**
+- **N1** (fresh reach costing 25–70 ms): each station caches a short list of storage it could cook from (`near_station`),
+  rebuilt whenever the zones index is, with no slots filter. Reach is read fresh from that list each pass. Back-store
+  storage is found through a 16-tile grid built once per index, so neither the cold nor the warm pass scans about 1,480
+  crates per station. Task 2's speed test now has budgets of 2 ms warm and 4 ms cold with every table looked at, and it
+  checks the lists are short. Step 1 says what to time first if it runs over.
+- **I10 leftover:** the joiner test now sets `Service.rests` (for tests only), so the host doesn't drop the fake orders.
+  It checks the welcome, a later add and remove, and the clear.
+- **Claim ties and flicker:** a tie keeps the claim already held, and a move waits until the other customer has been the
+  nearer one for 1 s (`FOLLOW_AFTER`). Tests `test_the_claim_follows_the_carrier` (held first) and
+  `test_a_tie_keeps_the_claim`.
+- **Two slow looks:** a refused make look ends that hand's step; the next step skips the table until the marker moves.
+  `test_a_full_fridge_doesnt_stall_the_prep_hand` checks one slow look a step.
+- **Owner list:** players possibly idle at lunch with staff carrying, and the seventh all-Out-of-it order hidden.
 
 **Player review**
 - **1** (the wrong six on the list): oldest first stays. With more than six, every Out of it order is among the six
