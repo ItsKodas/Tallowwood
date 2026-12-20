@@ -84,9 +84,21 @@ func test_a_busy_evening_fits_the_smallest_window(t):
 	await tree.process_frame
 
 
-# Every row and every note at once, Town and an ambulance included, with long names and lots sold: it still fits. The rows close
-# up, the last notes go first, and past that what sold folds into one line. What's most useful stays: the money, the first
-# notes, and how sore my back is.
+# Which notes can go when the card is full, least useful first: never who's left, wages, the town's news or Bert's.
+func test_which_notes_can_go(t):
+	var report := {"day": 2, "sold": {}, "stopped": 3, "no_space": 1, "no_way": 0, "drove_on": 0, "gathered": {"wood": 2}, "passed_out": [],
+		"wages": 40, "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."]}
+	var noted := MorningCard.noted(report)
+	t.eq(noted.map(func(note): return note[1]), MorningCard.notes(report), "the same notes")
+	var goes: Array = MorningCard.droppable(report).map(func(i): return noted[i][0])
+	t.eq(goes, ["gathered", "no_space", "stopped", "news"], "least useful first")
+	for kind in MorningCard.KEEPS:
+		t.ok(noted.any(func(note): return note[0] == kind) and not kind in goes, "%s stays" % kind)
+
+
+# Every row and every note at once, Town and an ambulance included, with long names and lots sold: it still fits. The notes
+# that can go go first, then what sold folds into one line, then the rows close up. The money, who's left, wages, the town's
+# news, Bert's line, how sore my back is and the button always stay.
 func test_everything_at_once_still_fits(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var smallest := Vector2(1090, 617)
@@ -116,7 +128,8 @@ func test_everything_at_once_still_fits(t):
 		var size := card.get_combined_minimum_size()
 		t.ok(size.x <= room.x and size.y <= room.y, "with %d sold the card is %s, with %s to fit in" % [many_sold, size, room])
 		var words := _words_in(card)
-		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.news[0], TownWords.town_news()]:
+		for kept in ["Orders", "Town", "Ambulance", "Profit", MorningCard.sore_words(Day.SORE_ALL_DAY), report.staff_left[0],
+				"Wages came to $%d." % big, TownWords.town_news(), TownWords.at_berts(report.at_berts)]:
 			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
 		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
 		if many_sold > 3:

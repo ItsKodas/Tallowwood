@@ -41,8 +41,8 @@ static func names(list: Array) -> String:
 
 # What a taxi change says to me, where I am, or "" when it's not for me. Lines go to the players each is about: the cab coming
 # and leaving to everyone at the stop who isn't in it, who went to town to everyone but them, and the last cab's lines to those
-# still in town. Wal's cab pulling up, getting to town and getting home have no line: the strip and the ride card say them, and
-# getting home has back() for each rider.
+# still in town. Wal's cab pulling up, getting to town and getting home have no line here: the strip and the ride say them,
+# and getting home has home_lines().
 static func taxi(change: Dictionary, me: String, where := Town.STOP) -> String:
 	var riders: Array = change.get("riders", [])
 	var is_out: bool = change.get("cab", "") == "out"

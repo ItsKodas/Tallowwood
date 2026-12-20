@@ -12,8 +12,13 @@ const NAMING := "Waiting for the place to be named."
 const MOST_HIGH := 680.0
 const GAP := 10
 const TIGHT_GAP := 4
-# The first notes are the most useful, so they're the last to go.
-const KEEPS_NOTES := 2
+# Notes that always stay, however full the card is: who's left, what wages came to, and the town's news.
+const KEEPS := ["staff_left", "wages", "town_news", "at_berts"]
+# The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
+const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "stopped",
+	"closed", "passed_out", "news", "stored_for"]
+# What sold folds into one line past this many rows before the rows close up.
+const FOLDS_TO := 3
 const MORE_SOLD := "%d more things"
 
 var _report := {}
@@ -35,36 +40,52 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	_report = report
 	_sore_until = sore_until
 	_is_named = is_named
-	super(_rows(notes(report).size(), report.sold.size()), 18.0)
+	super(_rows([], report.sold.size()), 18.0)
 
 
-# Always fits the smallest window. When it's too tall the rows close up, then the least useful notes go, last first, down to
-# the first KEEPS_NOTES; then what sold folds into one line for everything past the first few; and only then the rest of the notes.
+# Always fits the smallest window. When it's too tall: the notes that can go, least useful first (DROPS); then what sold folds
+# into one line past the first FOLDS_TO; then the rows close up; then what sold folds down to one row. The money, the notes in
+# KEEPS, the sore back and the button always stay.
 func _ready() -> void:
 	if _report.is_empty():
 		return
-	var kept := notes(_report).size()
+	var drops := droppable(_report)
+	var gone := 0
 	var sold: int = _report.sold.size()
 	var gap := GAP
 	while get_combined_minimum_size().y > MOST_HIGH:
-		if gap > TIGHT_GAP:
+		if gone < drops.size():
+			gone += 1
+		elif sold > FOLDS_TO and _report.sold.size() > FOLDS_TO + 1:
+			sold = mini(sold, _report.sold.size() - 1) - 1
+		elif gap > TIGHT_GAP:
 			gap = TIGHT_GAP
-		elif kept > KEEPS_NOTES:
-			kept -= 1
 		elif sold > 1 and _report.sold.size() > 2:
 			sold = mini(sold, _report.sold.size() - 1) - 1
-		elif kept > 0:
-			kept -= 1
 		else:
 			break
 		var old := get_child(0)
 		remove_child(old)
 		old.free()
-		add_child(Chunky.stack(_rows(kept, sold), gap))
+		add_child(Chunky.stack(_rows(drops.slice(0, gone), sold), gap))
 
 
-# The rows, with the first kept of the notes, and the first sold of what sold, the rest of it on one line.
-func _rows(kept: int, sold: int) -> Array:
+# Where each note that may go is in noted(), least useful first. Kinds in KEEPS never go.
+static func droppable(report: Dictionary) -> Array:
+	var all := noted(report)
+	var out := []
+	for kind in DROPS:
+		for i in all.size():
+			if all[i][0] == kind:
+				out.append(i)
+	for i in all.size():
+		if not all[i][0] in KEEPS and not i in out:
+			out.append(i)
+	return out
+
+
+# The rows, leaving out the notes at those places in noted(), with the first sold of what sold and the rest of it on one line.
+func _rows(gone: Array, sold: int) -> Array:
 	var report := _report
 	var rows := [Chunky.label("Day %d is done" % report.day, Chunky.TITLE)]
 	var items: Array = report.sold.keys()
@@ -86,7 +107,12 @@ func _rows(kept: int, sold: int) -> Array:
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
-	for note in notes(report).slice(0, kept) + ([sore_words(_sore_until)] if _sore_until > Day.STARTS else []):
+	var shown := []
+	var all := noted(report)
+	for i in all.size():
+		if not i in gone:
+			shown.append(all[i][1])
+	for note in shown + ([sore_words(_sore_until)] if _sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	rows.append(_go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	return rows
@@ -113,54 +139,59 @@ static func sold_words(item: String, many: int) -> String:
 
 # Whatever else is worth knowing, most useful first.
 static func notes(report: Dictionary) -> Array:
-	var out: Array = report.get("news", []).duplicate()
+	return noted(report).map(func(note): return note[1])
+
+
+# The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
+static func noted(report: Dictionary) -> Array:
+	var out: Array = report.get("news", []).map(func(line): return ["news", line])
 	if report.get("town_news", false):
-		out.append(TownWords.town_news())
+		out.append(["town_news", TownWords.town_news()])
 	if not report.get("at_berts", []).is_empty():
-		out.append(TownWords.at_berts(report.at_berts))
+		out.append(["at_berts", TownWords.at_berts(report.at_berts)])
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
-		out.append("Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"])))
+		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
 	if report.get("is_closed", false):
-		out.append("The store's closed, so nobody will stop. Open up in Business.")
+		out.append(["closed", "The store's closed, so nobody will stop. Open up in Business."])
 	if report.stopped == 0 and report.get("is_closed", false):
 		pass
 	elif report.stopped == 0:
-		out.append("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it.")
+		out.append(["stopped", "Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it."])
 	else:
-		out.append("%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"])
+		out.append(["stopped", "%d %s stopped." % [report.stopped, "driver" if report.stopped == 1 else "drivers"]])
 	if report.no_space > 0:
-		out.append("%d wanted to, but there was nowhere left to park." % report.no_space)
+		out.append(["no_space", "%d wanted to, but there was nowhere left to park." % report.no_space])
 	if report.no_way > 0:
-		out.append("%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way)
+		out.append(["no_way", "%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way])
 	if report.get("drove_on", 0) > 0:
-		out.append("%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"])
+		out.append(["drove_on", "%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"]])
 	if report.get("wages", 0) > 0:
-		out.append("Wages came to $%d." % report.wages)
+		out.append(["wages", "Wages came to $%d." % report.wages])
 	for line in report.get("staff_left", []):
-		out.append(line)
+		out.append(["staff_left", line])
 	if report.get("rotted", 0) > 0:
-		out.append("%d %s went rotten." % [report.rotted, "thing" if report.rotted == 1 else "things"])
+		out.append(["rotted", "%d %s went rotten." % [report.rotted, "thing" if report.rotted == 1 else "things"]])
 	# A report from before food went rotten.
 	elif not report.has("rotted") and report.get("spoiled", 0) > 0:
-		out.append("%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"])
+		out.append(["rotted", "%d %s went off overnight and got thrown out." % [report.spoiled, "dish" if report.spoiled == 1 else "dishes"]])
 	if report.get("burnt", 0) > 0:
-		out.append("%d %s burnt." % [report.burnt, "thing" if report.burnt == 1 else "things"])
+		out.append(["burnt", "%d %s burnt." % [report.burnt, "thing" if report.burnt == 1 else "things"]])
 	if report.get("thrown_out", 0) > 0:
-		out.append("%d thrown out." % report.thrown_out)
+		out.append(["thrown_out", "%d thrown out." % report.thrown_out])
 	var praised: Dictionary = report.get("praised", {})
 	if not praised.is_empty():
-		out.append("Travellers had nice things to say about what %s built." % Things.names(praised.keys()))
+		out.append(["praised", "Travellers had nice things to say about what %s built." % Things.names(praised.keys())])
 	var gathered: Array = report.gathered.keys().map(func(item): return "%d %s" % [report.gathered[item], Things.ITEMS[item].name.to_lower()])
 	if not gathered.is_empty():
-		out.append("Gathered %s." % ", ".join(gathered))
+		out.append(["gathered", "Gathered %s." % ", ".join(gathered)])
 	var built: Dictionary = report.get("built", {})
 	if not built.is_empty():
-		out.append("Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())])
+		out.append(["built", "Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())]])
 	if not report.passed_out.is_empty():
-		out.append("%s stayed up too late and passed out." % " and ".join(report.passed_out))
+		out.append(["passed_out", "%s stayed up too late and passed out." % " and ".join(report.passed_out)])
 	if not report.get("stored_for", []).is_empty():
-		out.append("%s went home. Everything left behind is in storage." % " and ".join(report.stored_for))
+		out.append(["stored_for", "%s went home. Everything left behind is in storage." % " and ".join(report.stored_for)])
 	return out
 
 
