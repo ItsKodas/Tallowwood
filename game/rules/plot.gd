@@ -6,15 +6,21 @@ extends RefCounted
 const SIZE := Vector2i(88, 68)
 # The land was this size before 0.4.2. An old save's land grows to SIZE: see OldLand.
 const FIRST_SIZE := Vector2i(44, 34)
-const ROAD_FROM := -7.0
-# Traffic keeps left, so this side's goes towards x 0.
-const NEAR_LANE := -3.95
-const FAR_LANE := -5.95
+# The highway, from its far edge to its near one. Each lane is as wide as a lane of a two-way driveway (LaneMap.TWO_WAY): this far
+# from the middle line to the line at its edge, and the tar runs a little past each edge line. It was widened away from the land,
+# so this side, the roadside strip and where drivers pull over are where they always were.
+const ROAD_FROM := -9.6
+const ROAD_TO := -2.9
+const ROAD_MIDDLE := -6.25
+const ROAD_LINES := 3.0
+# Down the middle of each lane. Traffic keeps left, so this side's goes towards x 0.
+const NEAR_LANE := -4.75
+const FAR_LANE := -7.75
 # Where drivers pull over, and how far out people can walk.
 const LAYBY := -1.75
 const VERGE := 2
 # How far out anyone who's playing can go, across the road to the other side. Customers stay on this one.
-const WANDERS := 8
+const WANDERS := 11
 # Past this they're on the road itself.
 const ROAD_EDGE := -2.85
 # How far back from the front of something still counts as being in front of it.

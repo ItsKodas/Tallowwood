@@ -60,6 +60,8 @@ version, and the title screen says which one you've got.
 - Esc goes back a screen on the phone too, and puts the phone away only from its home screen. Tab puts it away from
   anywhere, and brings it back on the same page: the same shop, contact, Storage tab or bay.
 - Sunbeams indoors are a little softer.
+- The highway is wider: each lane is as wide as a lane of a two-way driveway. It widened away from your land, so the
+  roadside, car parks and bays are where they were, and the bush across the road starts a little further back.
 - H picks the Off hand, beside the hotbar, and with it picked a click on nothing turns the flashlight on or off. The
   Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
