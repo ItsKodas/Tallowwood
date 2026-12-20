@@ -249,7 +249,7 @@ func test_saved_in_town_loads_at_stop(t):
 	for name in [SAM, JO]:
 		var person: Dictionary = sam.state.people[name]
 		t.eq([Homestead.where_of(sam.state, name), person.has("landed"), person.get("moves", 0)], [Town.STOP, false, 0], name)
-	t.ok(sam.state.get("taxi", {}).is_empty(), "no cab")
+	t.eq(sam.state.taxi, Taxi.none(), "no cab")
 	var blocked := Plot.blocked(sam.state)
 	t.eq(sam._places[SAM].position, Walking.way_out(Plot.START_SPOTS[0], blocked), "the host at the first start spot")
 	t.eq(sam._places[JO].position, Walking.way_out(Plot.START_SPOTS[1], blocked), "Jo at the next")
@@ -275,7 +275,7 @@ func test_leaving_in_town(t):
 	t.eq(Bag.count(land.state.builds[crate].slots, "wood"), 5, "")
 
 
-# Until the cab brings everyone home itself (Wal's Cabs), the day's end puts anyone away at the stop first.
+# The day's end puts anyone away at the stop first (Taxi.bring_everyone_home).
 func test_the_day_ends_with_everyone_at_the_stop(t):
 	_on_land()
 	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
@@ -305,6 +305,7 @@ func test_no_traffic_for_town_players(t):
 	run(1.0)
 	t.eq(_seen[jo].traffic, 0, "nor riding on the road")
 	# In the cab while it waits at the stand, the road's right there.
-	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": 0.0, "until": 0.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "last": {}}
+	var now := Pages.now(sam.state)
+	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": now, "until": now + 1.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "last": {}, "empty_until": 0.0}
 	run(1.0)
 	t.ok(_seen[jo].traffic > 3, "but in the cab at the stand")
