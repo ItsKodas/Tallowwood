@@ -19,6 +19,9 @@ const RECHECKS_EVERY := 2.0
 const FOLLOWS_WITHIN := 4.0
 const TIE := 0.05
 const FOLLOW_AFTER := 1.0
+# Seconds between looks at the claims alone (_check_claims), while any order's claimed: often enough that a claim follows
+# within FOLLOW_AFTER and a little, though the orders are worked out less often.
+const CLAIMS_EVERY := 0.2
 
 # For tests only: while true, step does nothing.
 var rests := false
@@ -31,8 +34,9 @@ var _ticketed := {}
 var _since := 0.0
 var _marker := -1
 var _is_poked := false
-# Seconds stepped, for FOLLOW_AFTER.
+# Seconds stepped, for FOLLOW_AFTER, and since the claims were last looked at.
 var _clock := 0.0
+var _claims_since := 0.0
 # {name: [customer id, since]}: the customer one of us carrying a plate has been nearer than their own claimed one since
 # then (on _clock).
 var _leaning := {}
@@ -57,9 +61,14 @@ func step(seconds: float) -> void:
 		return
 	_clock += seconds
 	_since += seconds
+	_claims_since += seconds
 	var is_changed: bool = _is_poked or _home().plan_marker != _marker
 	if _since >= RECHECKS_EVERY or (_since >= RECHECK_AFTER and is_changed):
 		work_out_now()
+	# A small allowance, so steps that add up to a hair under it still count.
+	elif _claims_since >= CLAIMS_EVERY - 0.001 and _orders().values().any(func(order): return order.by != ""):
+		_claims_since = 0.0
+		_check_claims()
 
 
 # The till has an order ticket at its front.
@@ -79,12 +88,12 @@ func work_out_now(adding := {}) -> void:
 	var state := home.state
 	passes += 1
 	_since = 0.0
+	_claims_since = 0.0
 	_marker = home.plan_marker
 	var orders := _orders()
 	for id: int in orders.keys():
 		if home.traffic.shopper(id).is_empty():
-			home.change({"do": "meal_order", "id": id, "order": {}})
-			_from.erase(id)
+			_off(id)
 	_check_claims()
 	_is_poked = false
 	var tickets := {}
@@ -130,9 +139,19 @@ func take_order(name: String, till: int) -> String:
 # They've gone (given up, or gone home), and their order with them.
 func drop(id: int) -> void:
 	if _orders().has(id):
-		_home().change({"do": "meal_order", "id": id, "order": {}})
-		_from.erase(id)
+		_off(id)
 		poke()
+
+
+# An order comes off with nobody served. Whichever of us was bringing it takes the plate to the next order it could be
+# for, as when someone else serves their customer (bring).
+func _off(id: int) -> void:
+	var order: Dictionary = _orders()[id]
+	var from: int = _from.get(id, 0)
+	_home().change({"do": "meal_order", "id": id, "order": {}})
+	_from.erase(id)
+	if order.by != "" and _home().state.people.has(order.by):
+		_claim_next(order.by, order.dish, from)
 
 
 # They've moved: where they wait, and whether they're seated.
@@ -334,8 +353,10 @@ func _check_claims() -> void:
 			var walker := home.staff.walker_of(by)
 			if walker.is_empty() or walker.get("order", 0) != id or walker.get("carries", "") != order.dish:
 				_set_by(id, "", 0)
+				poke()
 		elif not state.people.has(by):
 			_set_by(id, "", 0)
+			poke()
 		else:
 			names[by] = true
 	for name: String in names:
@@ -387,9 +408,11 @@ func _follow(name: String, at: Dictionary, walking: Dictionary) -> void:
 	if leaning.is_empty() or leaning[0] != best[1]:
 		_leaning[name] = [best[1], _clock]
 		return
-	if _clock - leaning[1] < FOLLOW_AFTER:
+	if _clock - leaning[1] < FOLLOW_AFTER - 0.001:
 		return
 	_leaning.erase(name)
 	var from: int = _from.get(best[0], 0)
 	_set_by(best[0], "", 0)
 	_set_by(best[1], name, from)
+	# The one left is worked out again.
+	poke()

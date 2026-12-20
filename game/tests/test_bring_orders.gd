@@ -41,6 +41,10 @@ func test_bringing_it_pays_with_a_tip_at_a_seat(t):
 	t.eq([land.state.money, land.today.sold.garden_salad.paid], [paid, paid], "")
 	t.eq([order_of(one), land.state.people[SAM].plates], [{}, []], "")
 	t.eq([one.doing, one.get("eats", false), one.carries], ["sitting", true, "garden_salad"], "eats where it was brought")
+	t.ok(not one.has("awaits"), "waits no longer")
+	drive(Dishes.EATS_FOR.y + 1.0)
+	t.ok(one.doing in ["up", "back", "gone"], "up and away once it's eaten, not sat for ever: " + one.doing)
+	t.eq([land.today.get("gave_up", 0), one.seat, land.traffic._taken_seats().keys().filter(func(at): return at[0] == seat)], [0, {}, []], "fed, not given up, and the seat's free")
 
 
 func test_standing_pays_no_tip_and_eats_there(t):
@@ -52,6 +56,10 @@ func test_standing_pays_no_tip_and_eats_there(t):
 	beside(one)
 	land.request(SAM, "bring", {"id": one.id})
 	t.eq([land.state.money, one.doing], [Dishes.price("garden_salad"), "eating"], "")
+	t.ok(not one.has("awaits"), "waits no longer")
+	drive(Dishes.EATS_FOR.y + 1.0)
+	t.ok(one.doing in ["back", "gone"], "away once it's eaten: " + one.doing)
+	t.eq(land.today.get("gave_up", 0), 0, "fed, not given up")
 
 
 func test_only_the_right_customer_takes_it(t):
@@ -135,7 +143,37 @@ func test_the_claim_follows_the_carrier(t):
 	t.eq([order_of(first).by, order_of(second).by], ["", SAM], "")
 
 
-# Player re-check: a carrier halfway between two customers doesn't swap the line back and forth.
+# Review M2: a pass every 2 s on a quiet land doesn't stretch the hold.
+func test_the_claim_follows_within_a_moment(t):
+	cafe()
+	salads()
+	var first := ordered()
+	var second := ordered()
+	assert(drive_until(func(): return first.doing == "awaiting" and second.doing == "awaiting", 60.0))
+	hold()
+	land.service.work_out_now()
+	beside(second)
+	drive(0.5)
+	t.eq(order_of(first).by, SAM, "held a moment")
+	drive(1.0)
+	t.eq([order_of(first).by, order_of(second).by], ["", SAM], "within 1.5 s")
+
+
+# Review M5: as when someone else serves the customer, a plate whose customer gives up goes to the next order it could be
+# for.
+func test_a_plate_whose_customer_gives_up_goes_to_the_next(t):
+	cafe()
+	salads()
+	var first := ordered()
+	var second := ordered()
+	hold()
+	t.eq(order_of(first).by, SAM, "")
+	land.traffic._give_up(first, Traffic.GIVES_UP[0])
+	t.eq([order_of(first), order_of(second).by], [{}, SAM], "")
+
+
+# Player re-check: a carrier halfway between two customers doesn't swap the line back and forth. Within TIE (0.05 tiles)
+# is a tie; past it, the nearer wins.
 func test_a_tie_keeps_the_claim(t):
 	cafe()
 	salads()
@@ -143,11 +181,19 @@ func test_a_tie_keeps_the_claim(t):
 	var second := ordered()
 	assert(drive_until(func(): return first.doing == "awaiting" and second.doing == "awaiting", 60.0))
 	hold()
-	land._spots[SAM] = (first.at + second.at) / 2.0
+	var toward: Vector2 = (second.at - first.at).normalized()
+	var middle: Vector2 = (first.at + second.at) / 2.0
+	assert(middle.distance_to(second.at) < Service.FOLLOWS_WITHIN)
+	# 0.04 tiles nearer the second.
+	land._spots[SAM] = middle + toward * 0.02
 	land.take_changes()
 	drive(4.1)
 	t.eq(order_of(first).by, SAM, "")
 	t.eq(land.take_changes().filter(func(c): return c.do == "meal_order").size(), 0, "nothing sent")
+	# 0.06 tiles nearer.
+	land._spots[SAM] = middle + toward * 0.03
+	drive(2.1)
+	t.eq([order_of(first).by, order_of(second).by], ["", SAM], "past a tie, the nearer")
 
 
 # Review focus 2.
