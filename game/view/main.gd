@@ -6,6 +6,15 @@ extends Control
 # Starts a game from the command line, for testing. Friends' copies don't have it.
 # What F says at the road sign: it opens Y on the Sign tab.
 const SIGN_HINT := "Open, close or name the place"
+# At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
+const TAKE_ORDER := "Take the order"
+const OUT_HERE := "Out of that."
+const SAY_OUT := "Say we're out of it"
+const HAND_OVER := "Hand over the %s"
+const WAITING_FOR := "Waiting for the %s"
+# F reaches a waiting customer this many tiles off, this far either side of the way I face.
+const CUSTOMER_REACH := 1.3
+const CUSTOMER_CONE := PI / 3.0
 
 # A lit flashlight's pool: how far ahead of the one holding it, how far it reaches, and its whiter light than a lamp's. The glow
 # round them reaches less.
@@ -95,6 +104,10 @@ var worker: Builder
 var tray: BuildTray
 # My character's jobs, top right.
 var job_sheet := JobSheet.new()
+# What waiting customers ordered, bottom left. Looked at again only when the orders change, or whether it shows.
+var orders_list := OrdersList.new()
+var _orders_are_old := true
+var _orders_shown := false
 # Something's changed, so the tray's counts are looked at again, once, next frame.
 var _tray_is_old := false
 # Off in tests, so nothing starts by itself.
@@ -280,7 +293,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -373,6 +386,8 @@ func _process(delta: float) -> void:
 	_tip_camera(delta if is_in else INF)
 	if not is_in:
 		_to_bed = null
+		orders_list.visible = false
+		_orders_are_old = true
 		# However I left (the host may have gone), no radio plays or streams.
 		if not _radios.is_quiet():
 			_radios.stop_all()
@@ -511,6 +526,14 @@ func _process(delta: float) -> void:
 	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
+	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
+	# orders are.
+	var orders_shown := is_here and hud.visible and not build_mode.is_on and not map.visible
+	if _orders_are_old or orders_shown != _orders_shown:
+		_orders_are_old = false
+		_orders_shown = orders_shown
+		orders_list.refresh(state, orders_shown)
+	orders_list.keep_clear_of(hud.bar_room())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
@@ -824,6 +847,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	screen.turn_to(_wanted_turn)
 	folks.enter(spot, facing)
 	around.arrive()
+	_orders_are_old = true
 
 
 # Whether the stop's on screen: I'm there, or in the cab leaving it or coming back. Otherwise it's the town.
@@ -855,6 +879,7 @@ func _draw_stop() -> void:
 	_move_looks.show_all(state)
 	_crosses.changed()
 	_no_parking.show_marks(state.get("no_parking", {}))
+	_orders_are_old = true
 
 
 # What's only at the stop, hidden while I'm in town.
@@ -951,6 +976,8 @@ func _on_changed(change: Dictionary) -> void:
 		_move_looks.heard(change, Session.state)
 	if drag.waits and change.do == "person" and change.name == Session.me:
 		drag.settle_after_glide()
+	if change.do in ["meal_order", "meal_orders"]:
+		_orders_are_old = true
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN:
@@ -1860,6 +1887,11 @@ func _what_now() -> Array:
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
 		return [{"words": "Click to set it down" if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts()
+	# A waiting customer in front of me that F does something for comes before a seat or anything to use, as F does. One
+	# F does nothing for is only said once there's nothing else for F to do.
+	var customer := _customer_ahead()
+	if customer != 0 and order_ask(state, Session.me, customer) != "":
+		return order_hint(state, Session.me, customer)
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
 		return [Keys.part("use_facing"), {"words": "Sit down"}, Keys.part("backpack"), {"words": "Backpack"}, Keys.part("private_seat"), {"words": "Let visitors sit here" if is_ours else "Keep it just for us"}]
@@ -1915,6 +1947,8 @@ func _what_now() -> Array:
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
+	if customer != 0:
+		return order_hint(state, Session.me, customer)
 	if panel is RoofPanel:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
@@ -1951,7 +1985,98 @@ func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 		return [{"words": "Open. Nobody's waiting" if shut == "" else shut}]
 	if ticket.has("item"):
 		return [Keys.part("use_facing"), {"words": "Serve %s" % Things.some(ticket.item, ticket.many)}]
+	if ticket.get("order", false):
+		return taking_hint(ticket)
 	return wants_words(state, Session.me, ticket.dish)
+
+
+# At a till that takes orders, with an order ticket: take it, or with its dish Out of it there, say so.
+static func taking_hint(ticket: Dictionary) -> Array:
+	if ticket.get("out", false):
+		return [{"words": OUT_HERE}, Keys.part("use_facing"), {"words": SAY_OUT}]
+	return [Keys.part("use_facing"), {"words": TAKE_ORDER}]
+
+
+# Whether I'm behind a counter or bell with a ticket: F there is for the till, whoever's in front of me.
+func _at_ticket() -> bool:
+	var usable := hands.usable()
+	var serves := Dishes.spot_for(Session.state, usable) if usable != 0 else 0
+	if serves == 0:
+		return false
+	var build: Dictionary = Session.state.builds[serves]
+	return build.get("ticket") != null and Dishes.is_behind(Session.state, build, folks.spot)
+
+
+# The waiting customer in front of me (customer_ahead), with no panel open, nothing in my hands' way and no till's ticket
+# before me, or 0. spots is {id: {at}}, or null for where they are on the road now. The till's looked for (through every
+# build) only with someone in front of me.
+func _customer_ahead(spots: Variant = null) -> int:
+	var orders: Dictionary = Session.state.get("meal_orders", {})
+	if orders.is_empty() or panel != null or hands.mode != "" or folks.is_seated():
+		return 0
+	var id := customer_ahead(Session.state, folks.spot, folks.facing, _highway.spots_of(orders.keys()) if spots == null else spots)
+	return 0 if id == 0 or _at_ticket() else id
+
+
+# The customer in front of me that F does something for (order_ask), or 0.
+func _customer_to_serve(spots: Variant = null) -> int:
+	# The customers are at the stop, so none's in front of me in town or the cab.
+	if folks.is_away():
+		return 0
+	var id := _customer_ahead(spots)
+	return id if id != 0 and order_ask(Session.state, Session.me, id) != "" else 0
+
+
+# The nearest customer waiting for food (in state.meal_orders) within CUSTOMER_REACH of me and CUSTOMER_CONE of the way I
+# face, or 0. spots is {id: {at}}.
+static func customer_ahead(state: Dictionary, at: Vector2, facing: float, spots: Dictionary) -> int:
+	var orders: Dictionary = state.get("meal_orders", {})
+	var out := 0
+	var best := INF
+	for id in spots:
+		if not orders.has(id):
+			continue
+		var there: Vector2 = spots[id].at
+		var far := at.distance_to(there)
+		if far > CUSTOMER_REACH or far >= best or far > 0.0 and absf(angle_difference(facing, (there - at).angle())) > CUSTOMER_CONE:
+			continue
+		best = far
+		out = id
+	return out
+
+
+# What F asks of the host for a waiting customer: "bring" them the dish in my hands, "tell" them their dish is Out of it,
+# or "" for nothing. A plate I could bring comes first: holding it, it isn't out.
+static func order_ask(state: Dictionary, me: String, id: int) -> String:
+	var order: Dictionary = state.get("meal_orders", {}).get(id, {})
+	if order.is_empty():
+		return ""
+	var person: Dictionary = state.people.get(me, {})
+	if Service.in_hand(person, order.dish) > 0:
+		return "bring"
+	if order.state == MealOrders.OUT and order.by == "":
+		return "tell"
+	return "bring" if order.dish in person.get("plates", []) else ""
+
+
+# The hint over a waiting customer in front of me: say we're out of it, hand over the dish, or what they're waiting for.
+static func order_hint(state: Dictionary, me: String, id: int) -> Array:
+	var order: Dictionary = state.meal_orders[id]
+	var one := dish_name(order.dish)
+	match order_ask(state, me, id):
+		"tell":
+			return [Keys.part("use_facing"), {"words": SAY_OUT}]
+		"bring":
+			var person: Dictionary = state.people[me]
+			if Dishes.is_hot(order.dish) and Kitchen.soonest_cold(person.get("warm", []), order.dish) == -1:
+				return [{"words": Kitchen.COLD_PLATE}]
+			return [Keys.part("use_facing"), {"words": HAND_OVER % one}]
+	return [{"words": WAITING_FOR % one}]
+
+
+# A dish's name for a hint, in lower case: "garden salad", "bag of hot chips".
+static func dish_name(dish: String) -> String:
+	return Things.ITEMS[dish].one.to_lower()
 
 
 # What the tray's holding card says I'm holding: what I'm drawing, placing or hanging, or the build whose ghost I'm dragging
@@ -2316,12 +2441,16 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_crafting()
 	elif event.is_action_pressed("use_facing"):
 		take_over()
-		# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
+		# A waiting customer in front of me I can tell or hand a dish to comes first, unless I'm at a till with a ticket. Then a
+		# seat right beside me: it's only beside me when there's nothing closer to use.
+		var customer := _customer_to_serve()
 		if panel is StoragePanel:
 			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
 		# Wal's cab, at the stand facing it or at the rank, comes before anything else.
 		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in()):
 			Session.ask("taxi_hop_in")
+		elif customer != 0:
+			Session.ask(order_ask(Session.state, Session.me, customer), {"id": customer})
 		# In town, the display I'm facing: a closer look, to buy what's on it.
 		elif panel == null and town_hands.display() != 0:
 			look_closer(town_hands.display())

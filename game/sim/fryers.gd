@@ -69,7 +69,7 @@ func fry(name: String, id: int, does: String, all: bool, slot: int, seen: int, n
 		"lift":
 			done = _lift(name, id, fryer, at)
 		"take":
-			done = _take(name, fryer)
+			done = _take(name, id, fryer)
 	if done is String:
 		return done
 	var many: int = done.many
@@ -143,7 +143,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 
 # What hangs, into my hands: a dish as plates, as many as fit, going cold when the batch does; burnt or rotten food into what
 # I carry, as far as it fits. Gives why not, or the fryer's fields after.
-func _take(name: String, fryer: Dictionary) -> Variant:
+func _take(name: String, id: int, fryer: Dictionary) -> Variant:
 	var home := _home()
 	var person: Dictionary = home.state.people[name]
 	var hanging: Dictionary = fryer.get("hanging", {}).duplicate()
@@ -169,6 +169,8 @@ func _take(name: String, fryer: Dictionary) -> Variant:
 			plates.append(item)
 			warm.append({"dish": item, "cold_at": float(hanging.get("cold_at", 0.0))})
 		home.set_person(name, {"plates": plates, "warm": warm})
+		for i in many:
+			home.service.took_plate(name, id, item)
 	hanging.count -= many
 	return {"hanging": hanging if hanging.count > 0 else {}, "many": many}
 

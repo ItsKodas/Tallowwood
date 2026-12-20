@@ -1196,3 +1196,24 @@ func test_the_trim_keeps_staff_and_the_crew(t):
 	t.ok(fitted.people.size() > tail.size(), "and some shoppers")
 	t.eq(fitted.people.size() % fields, 0, "whole people")
 	t.eq(fitted.people.slice(0, 6 * fields), people.slice(0, 6 * fields), "the first shoppers kept")
+
+
+# Review focus 4: the list is part of the world sent on joining, and changes reach everyone. The orders have no real
+# customers, and the host's Service drops those on its next pass, so it is told to rest for this test (builder review I10).
+func test_a_joiner_sees_the_orders(t):
+	var sam := hosting()
+	sam.world.service.rests = true
+	var order := MealOrders.entry("garden_salad", 1, "counter", Vector2(10.5, 10.5), 1, 1).merged({"where": "Inside",
+		"seated": true, "state": "ready", "plate": 2}, true)
+	sam.world.change({"do": "meal_order", "id": 7, "order": order})
+	run(1.0)
+	var jo := joining("Jo")
+	run(1.5)
+	t.eq(jo.state.meal_orders, {7: order}, "in the welcome")
+	sam.world.change({"do": "meal_order", "id": 8, "order": order.merged({"n": 2}, true)})
+	sam.world.change({"do": "meal_order", "id": 7, "order": {}})
+	run(1.0)
+	t.eq(jo.state.meal_orders, {8: order.merged({"n": 2}, true)}, "and in the changes after")
+	sam.world.change({"do": "meal_orders"})
+	run(1.0)
+	t.eq(jo.state.meal_orders, {}, "")

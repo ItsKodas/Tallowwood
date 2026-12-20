@@ -66,6 +66,18 @@ version, and the title screen says which one you've got.
   Flashlight key is gone. If you'd put something else on H yourself, it keeps H and the Off hand stays on 0.
 - Swap with walking is now on to start with: in build mode the walking keys move the view and the arrows walk you. If
   you'd turned it off yourself it stays off, and Reset in Settings → Controls turns it back on.
+- Counters and bells can Take orders only, set in Business (Y). The customer orders without paying, then sits at the
+  nearest free seat (inside, if the counter is) or waits by the counter, and pays when the food arrives, with a $1 tip
+  at a seat.
+- The Orders list, bottom left, shows every order oldest first: where the customer is, and whether it's Ready (in green),
+  needs making, out (in red), or who's bringing it. Anything out is always on it. Tags over the fridge, hotbox, prep
+  table or fryer say where to get it or make it.
+- Picking up a plate claims an order for that dish, so two of us never carry the same one. A plate already in your hands
+  when the order's taken counts too, so nobody's told it's out. Press F facing the customer to hand it over.
+- Run out of something? Press F to say so, at the counter or where the customer waits, and another dish gets picked.
+- In Business (Y), each thing a till sells is its own little box: its icon, then for goods how many to keep back with -
+  and +, then x to take it off. Every number shows at once, with nothing to click first. Hover the icon for its name.
+- Staff take orders, say when something's out, carry food out when it's quiet, and make what's ordered first.
 - Ring Wal's Cabs on your phone and ride to Tallowwood with your mates.
 - Lorna's Signs & Neon and Bert's Old Wares sell things you can't order.
 - Small things come home in your bag, and big things come on the next morning's town pallet. When it's full, the rest

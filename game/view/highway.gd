@@ -448,6 +448,16 @@ func steps() -> Dictionary:
 	return out
 
 
+# {id: {at}} for those of these who are shopping, as steps() has them, without their steps.
+func spots_of(ids: Array) -> Dictionary:
+	var out := {}
+	for id in ids:
+		if _shoppers.has(id):
+			var person: Person = _shoppers[id].person
+			out[id] = {"at": Vector2(person.position.x, person.position.z)}
+	return out
+
+
 # Everything on the road, for hearing it: [{id, kind, at, speed, way, doing, own}]. own is how high its engine is next to the rest.
 # A car that's left its space as far as the land says, with no news of it moving yet, is still parked to the ear: its door
 # and engine are heard once it's backing out, and never if it goes unseen, as at the day's end.

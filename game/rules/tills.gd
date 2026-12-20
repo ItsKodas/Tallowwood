@@ -36,6 +36,14 @@ static func list_of(state: Dictionary, id: int) -> Dictionary:
 	return fresh(build.get("what", ""))
 
 
+# Whether this counter or bell takes orders only. A list with no field takes and serves, so old saves read the same.
+static func takes_orders(state: Dictionary, id: int) -> bool:
+	var build: Dictionary = state.builds.get(id, {})
+	if is_box(build):
+		return false
+	return list_of(state, id).get("takes_orders", false)
+
+
 static func can_list(what: String, thing: String) -> bool:
 	if thing == EVERYTHING:
 		return true

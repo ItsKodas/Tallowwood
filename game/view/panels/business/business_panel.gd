@@ -215,10 +215,11 @@ func _draw_head() -> void:
 
 
 func _draw_body() -> void:
-	# What's picked on each card and whether its + Add is open stay, so a friend's till finishing shuts nothing.
+	# Whether each card's + Add is open stays, so a friend's till finishing shuts nothing, and so does a Keep back
+	# number everyone hasn't heard yet.
 	var kept := {}
 	for id in _cards:
-		kept[id] = {"picked": _cards[id].picked, "is_adding": _cards[id].is_adding}
+		kept[id] = {"is_adding": _cards[id].is_adding, "keep_boxes": _cards[id].keep_boxes}
 	for part in _list.get_children():
 		_list.remove_child(part)
 		part.queue_free()
