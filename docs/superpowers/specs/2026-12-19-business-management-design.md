@@ -323,7 +323,8 @@ A panel in the middle of the screen, as the backpack screen is. *(owner: mock-up
     everything that till can sell, as the Storage app's item grid does. *(my call)*
   - Clicking an item on a list also shows its **Keep back** amount with - and + (Shift for 10, Ctrl + Shift for 100).
     Keep back works as today (`state.keeps`, the same for every zone, goods only). *(my call: it's about what's sold, so
-    it lives beside it)*
+    it lives beside it)* *(Since changed at the owner's request: every Keep back shows on its own tile. See "Calls made
+    for the owner: the Sells tiles".)*
   - From step 2, the **Take and serve / Take orders only** switch.
 - **Staff tab (1a):** what the Business app shows today, moved here unchanged: face, name, job, Show me where, hours,
   Let go, and the line about Help Wanted and wages. Step 1b adds Works in and the new job.
@@ -909,3 +910,28 @@ Raised by the planner and the reviewers. Each is a call for the owner.
     out").
 18. **Two identical lines can't be told apart** (player review): two "Garden salad, Table by the fire" don't say which
     diner. Option: a numbered table stand, as at a pub counter meal, so the list says "No. 12".
+
+## Calls made for the owner: the Sells tiles
+
+The owner asked for each thing on a till's list to be its own little box in a grid, so every Keep back number shows
+without clicking. These are the calls made building it. Each says how to undo it.
+
+- **Call made for the owner: a good's tile is icon, -, number, +, x; a dish's is icon, x; Every dish and Everything here
+  are their words, then x.** Anything else on an old list that isn't a good (planks, say) is drawn as a dish is, as only
+  goods have a Keep back. *Undo:* show a greyed -/+ on those too.
+- **Call made for the owner: the "Sells:" label is gone,** so every row of tiles starts at the card's left edge.
+  An empty list still says it sells nothing. *Undo:* put `SELLS` back first in the flow.
+- **Call made for the owner: hovering a tile's icon names it,** as + Add's icons do. Hovering - or + says "Keep back:
+  Wood." before the Ctrl and Shift line, and the number says "Keep back: Wood. Drivers leave this many for us, at every
+  till" (it's one number for the good, whichever till shows it). *Undo:* reword `KEEP_FOR` and `LEFT_FOR_US` in
+  `till_card.gd`.
+- **Call made for the owner: the tile uses the card's own edge colour (`TillCard.EDGE`), and - and + are smaller
+  buttons than elsewhere** (`TILE_PAD`), 6 units from the number (`TILE_GAP`). The x is set 18 units off (`BEFORE_X`)
+  and looks unlike them, after review: faint, with no box until the pointer is on it (as `IconButton` does), and it says
+  "Stop selling Wood" on hover. Two tiles fit a row at 1090x617 and at 1600x900 (three fitted there before the wider
+  gap), and a long list scrolls with the cards. *Undo:* change `TILE_PAD`, `TILE_GAP`, `X_PAD`, `TILE_ROOM` or
+  `BEFORE_X` (`BEFORE_X` 12 and `TILE_GAP` 4 bring back three a row at 1600x900), or make the x a plain `ChunkyButton`.
+- **Call made for the owner: picking a chip is gone,** and so is the separate Keep back row and what was picked being
+  kept across redraws. A card drawn again (a friend changed its list) takes over each Keep back number that hasn't been
+  heard back yet, so it isn't put back while the host hears it. *Undo:* none needed.
+- **Call made for the owner: + Add stays the last tile,** as tall as the tiles beside it. *Undo:* shrink it to its words.

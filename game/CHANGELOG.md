@@ -68,6 +68,8 @@ version, and the title screen says which one you've got.
 - Picking up a plate claims an order for that dish, so two of us never carry the same one. A plate already in your hands
   when the order's taken counts too, so nobody's told it's out. Press F facing the customer to hand it over.
 - Run out of something? Press F to say so, at the counter or where the customer waits, and another dish gets picked.
+- In Business (Y), each thing a till sells is its own little box: its icon, then for goods how many to keep back with -
+  and +, then x to take it off. Every number shows at once, with nothing to click first. Hover the icon for its name.
 - Staff take orders, say when something's out, carry food out when it's quiet, and make what's ordered first.
 - Ring Wal's Cabs on your phone and ride to Tallowwood with your mates.
 - Lorna's Signs & Neon and Bert's Old Wares sell things you can't order.

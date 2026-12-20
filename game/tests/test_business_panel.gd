@@ -1,7 +1,7 @@
 extends "res://tests/build_main.gd"
 
-# The Y screen: running the business one zone at a time. Its Counters tab has a card per till, with what it sells, its
-# Open switch and Keep back. Closing it tells everyone else which tills were changed, once.
+# The Y screen: running the business one zone at a time. Its Counters tab has a card per till, with its Open switch and a
+# tile for each thing it sells, a good's with its Keep back. Closing it tells everyone else which tills were changed, once.
 
 var _session := []
 var _window := []
@@ -141,24 +141,184 @@ func test_chips_set_rather_than_toggle(t):
 	t.eq(Tills.list_of(land.state, counter_id).items, [], "the chip's x takes it off")
 	var box_card: TillCard = panel.card_of(box_id)
 	t.ok(box_card.grid_items().all(func(item): return not Dishes.is_dish(item)), "a box sells no dishes")
-	t.ok(not box_card.chips.has(Tills.EVERY_DISH), "")
+	t.ok(not box_card.tiles.has(Tills.EVERY_DISH), "")
 	panel.free()
 	leave_session()
 
 
-func test_keep_back_is_beside_the_item(t):
+# The - and + of a good's Keep back.
+func ways(box: KeepBox) -> Array:
+	return box.get_children().filter(func(part): return part is ChunkyButton)
+
+
+# Every good on the list shows its Keep back on its own tile, with nothing to click first. A dish, or anything else that
+# isn't a good, has only its icon and x; the two word chips have their words and x.
+func test_every_good_shows_its_keep_back(t):
+	in_session()
+	var zone := a_cafe()
+	for thing in ["wood", "stone", Tills.EVERY_DISH]:
+		land.request(SAM, "till_sells", {"id": counter_id, "what": thing, "is_on": true})
+	for thing in ["fruit_cup", Tills.EVERYTHING]:
+		land.request(SAM, "till_sells", {"id": bell_id, "what": thing, "is_on": true})
+	land.request(SAM, "keep", {"item": "wood", "many": 5})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var card: TillCard = panel.card_of(counter_id)
+	var bell: TillCard = panel.card_of(bell_id)
+	t.eq([card.tiles.keys(), bell.tiles.keys()], [[Tills.EVERY_DISH, "wood", "stone"], [Tills.EVERYTHING, "fruit_cup"]], "in the list's order")
+	t.eq(bell.keep_boxes, {}, "")
+	t.eq(card.keep_boxes.keys(), ["wood", "stone"], "goods only")
+	t.eq([card.keep_boxes.wood.many, card.keep_boxes.stone.many], [5, 0], "")
+	for good in card.keep_boxes:
+		var box: KeepBox = card.keep_boxes[good]
+		t.ok(box.is_visible_in_tree() and card.tiles[good].is_ancestor_of(box), "%s's is on its tile" % good)
+		var number: PixelLabel = box.find_children("*", "PixelLabel", false, false)[0]
+		t.eq(number.text, str(box.many), "")
+		t.ok(number.tooltip_text.begins_with(TillCard.KEEP_BACK) and number.tooltip_text.contains(Things.ITEMS[good].name), number.tooltip_text)
+		for way in ways(box):
+			t.ok(way.tooltip_text.begins_with(TillCard.KEEP_BACK), way.tooltip_text)
+	for pair in [[bell, "fruit_cup"], [bell, Tills.EVERYTHING], [card, Tills.EVERY_DISH]]:
+		var buttons: Array = pair[0].tiles[pair[1]].find_children("*", "ChunkyButton", true, false)
+		t.eq(buttons, [pair[0].offs[pair[1]]], "%s has only its x" % pair[1])
+	# x is well off from +, and isn't a button like it.
+	var plus: ChunkyButton = ways(card.keep_boxes.wood)[1]
+	var off: ChunkyButton = card.offs.wood
+	t.ok(off.get_global_rect().position.x - plus.get_global_rect().end.x >= TillCard.BEFORE_X, "%s from + to x" % (off.get_global_rect().position.x - plus.get_global_rect().end.x))
+	t.ok(off is TillCard.Off and not plus is TillCard.Off, "")
+	t.eq(off.tooltip_text, TillCard.STOP_SELLING % Things.ITEMS.wood.name, "")
+	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [Things.ITEMS.wood.name, Things.ITEMS.fruit_cup.name], "named on hover, as + Add's icons are")
+	t.ok(card.tiles[Tills.EVERY_DISH].find_children("*", "PixelLabel", true, false).any(func(label): return label.text == "Every dish"), "")
+	panel.free()
+	leave_session()
+
+
+# + on one tile asks for that good only, once it's settled.
+func test_plus_on_a_tile_keeps_back_that_good(t):
+	in_session()
+	var zone := a_cafe()
+	for thing in ["wood", "stone"]:
+		land.request(SAM, "till_sells", {"id": counter_id, "what": thing, "is_on": true})
+	land.request(SAM, "keep", {"item": "wood", "many": 5})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var box: KeepBox = panel.card_of(counter_id).keep_boxes.stone
+	asked = []
+	var more: ChunkyButton = ways(box)[1]
+	more.button_down.emit()
+	more.button_up.emit()
+	box._process(KeepBox.SETTLE_SECONDS + 0.01)
+	t.eq(asked, [["keep", ""]], "")
+	t.eq(land.state.keeps, {"wood": 5, "stone": 1}, "")
+	panel.free()
+	leave_session()
+
+
+# x on a tile takes that thing off, whatever it is.
+func test_x_on_a_tile_takes_it_off(t):
 	in_session()
 	var zone := a_cafe()
 	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
-	land.request(SAM, "till_sells", {"id": counter_id, "what": "fruit_cup", "is_on": true})
+	land.request(SAM, "till_sells", {"id": bell_id, "what": "fruit_cup", "is_on": true})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	for pair in [[bell_id, "fruit_cup"], [bell_id, Tills.EVERYTHING], [counter_id, Tills.EVERY_DISH], [counter_id, "wood"]]:
+		asked = []
+		panel.card_of(pair[0]).offs[pair[1]].pressed.emit()
+		t.eq(asked, [["till_sells", ""]], pair[1])
+		t.ok(not pair[1] in TillCard.listed_of(Tills.list_of(land.state, pair[0])), pair[1])
+		for change in land.take_changes():
+			panel.refresh_for(change)
+	t.eq([panel.card_of(counter_id).tiles, panel.card_of(bell_id).tiles], [{}, {}], "")
+	panel.free()
+	leave_session()
+
+
+# A friend's Keep back shows on every card's tile for it, but never over a number I'm still pressing.
+func test_a_friends_keep_back_shows(t):
+	in_session()
+	var zone := a_cafe()
+	for id in [counter_id, box_id]:
+		for thing in ["wood", "stone"]:
+			land.request(SAM, "till_sells", {"id": id, "what": thing, "is_on": true})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	land.take_changes()
+	land.request(JO, "keep", {"item": "wood", "many": 7})
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq([panel.card_of(counter_id).keep_boxes.wood.many, panel.card_of(box_id).keep_boxes.wood.many], [7, 7], "")
+	var mine: KeepBox = panel.card_of(counter_id).keep_boxes.stone
+	ways(mine)[1].button_down.emit()
+	land.request(JO, "keep", {"item": "stone", "many": 9})
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq(mine.many, 1, "mine, while I'm pressing it")
+	ways(mine)[1].button_up.emit()
+	mine._process(KeepBox.SETTLE_SECONDS + 0.01)
+	t.eq(land.state.keeps.stone, 1, "and mine is sent")
+	panel.free()
+	leave_session()
+
+
+# A friend changing the list redraws the card, and a number I've just sent isn't put back while the host hears it.
+func test_a_redraw_keeps_a_number_not_yet_heard(t):
+	in_session()
+	var zone := a_cafe()
+	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
 	var card: TillCard = panel.card_of(counter_id)
-	card.chips.fruit_cup.pressed.emit()
-	t.ok(not card.keep_box.is_visible_in_tree(), "no keep back for a dish")
-	card.chips.wood.pressed.emit()
-	t.ok(card.keep_box.is_visible_in_tree(), "")
-	card.keep_box.changed.emit(10)
-	t.eq(land.state.keeps.get("wood"), 10, "")
+	# As a friend's game, which hears back from the host later.
+	var sent := []
+	card.keep_boxes.wood.changed.disconnect(card.keep_boxes.wood.changed.get_connections()[0].callable)
+	card.keep_boxes.wood.changed.connect(func(many): sent.append(many))
+	card.keep_boxes.wood._add(3)
+	card.keep_boxes.wood._send()
+	land.request(JO, "till_sells", {"id": counter_id, "what": "stone", "is_on": true})
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.ok(card.keep_boxes.has("stone"), "redrawn")
+	t.eq([card.keep_boxes.wood.many, sent], [3, [3]], "not put back")
+	panel.free()
+	leave_session()
+
+
+# The same through the whole list drawn again: a friend's new till in the zone.
+func test_a_new_till_keeps_a_number_not_yet_heard(t):
+	in_session()
+	var zone := a_cafe()
+	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var box: KeepBox = panel.card_of(counter_id).keep_boxes.wood
+	box.changed.disconnect(box.changed.get_connections()[0].callable)
+	box._add(3)
+	box._send()
+	land.take_changes()
+	var other := put("honesty_box", Vector2i(26, 12))
+	t.eq(zone_of(other), zone, "")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	var card: TillCard = panel.card_of(counter_id)
+	t.ok(panel.cards().size() == 4 and card.keep_boxes.wood != box, "redrawn")
+	t.eq(card.keep_boxes.wood.many, 3, "not put back")
+	panel.free()
+	leave_session()
+
+
+# Every good and two dishes on one counter, in the smallest window: the tiles wrap inside the card, and the list scrolls.
+func test_a_long_list_fits_its_card(t):
+	in_session()
+	var zone := a_cafe()
+	for thing in Things.GOODS + ["fruit_cup", "garden_salad"]:
+		land.request(SAM, "till_sells", {"id": counter_id, "what": thing, "is_on": true})
+	for good in Things.GOODS:
+		land.request(SAM, "keep", {"item": good, "many": Homestead.MOST_KEPT})
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
+	var card: TillCard = panel.card_of(counter_id)
+	t.eq(card.tiles.size(), Things.GOODS.size() + 2, "")
+	t.ok(card.size.x <= TillCard.WIDTH + 0.5, "as wide as ever: %s" % card.size.x)
+	for part: Control in card.tiles.values() + [card.add_button]:
+		t.ok(card.get_global_rect().encloses(part.get_global_rect()), "%s is whole in its card" % part)
+	var rows := {}
+	for tile: Control in card.tiles.values():
+		rows[tile.global_position.y] = true
+	t.ok(rows.size() > 1, "wrapped")
+	t.ok(Rect2(Vector2.ZERO, Vector2(UiSize.LEAST_ROOM)).encloses(panel.get_global_rect()), "the card list scrolls")
 	panel.free()
 	leave_session()
 
@@ -270,7 +430,6 @@ func test_a_friends_till_finishing_leaves_add_open(t):
 	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
 	panel.card_of(counter_id).add_button.pressed.emit()
-	panel.card_of(counter_id).chips.wood.pressed.emit()
 	land.take_changes()
 	var other := put("honesty_box", Vector2i(26, 12))
 	t.eq(zone_of(other), zone, "")
@@ -279,7 +438,7 @@ func test_a_friends_till_finishing_leaves_add_open(t):
 	t.eq(panel.cards().size(), 4, "drawn again with the new box")
 	var card: TillCard = panel.card_of(counter_id)
 	t.ok(card.is_adding and card.grid_button("tomatoes") != null, "+ Add is still open")
-	t.ok(card.picked == "wood" and card.keep_box.is_visible_in_tree(), "wood's still picked")
+	t.ok(card.keep_boxes.wood.is_visible_in_tree(), "wood's Keep back is still there")
 	panel.free()
 	leave_session()
 
