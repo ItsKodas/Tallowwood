@@ -160,6 +160,8 @@ class Stone extends Control:
 	# How far one way the handle has to go before it grinds, and how near the middle the mouse is ignored, in big dots.
 	const RUN_FIRST := PI / 2.0
 	const NEAR_MIDDLE := 4.0
+	# More than this in one frame is a jump, far faster than any hand turns.
+	const JUMP := 2.4
 	var can_grind := true
 	# Where the handle is, and how far the top stone has turned, in radians.
 	var handle := -PI / 2.0
@@ -172,6 +174,8 @@ class Stone extends Control:
 	# nothing: only a quarter turn or more one way counts.
 	var _way := 0.0
 	var _run := 0.0
+	# The mouse was over the middle, where the handle doesn't follow it.
+	var _was_near := false
 	var _slip := 0.0
 	var _since_turn := 10.0
 	var _since_sound := 0.0
@@ -186,6 +190,10 @@ class Stone extends Control:
 	func is_turning() -> bool:
 		return _since_turn < 0.5
 
+	# Which way it's turning: 1 clockwise from above, as drawn here, and -1 the other way.
+	func way() -> float:
+		return _way
+
 	func _dot() -> float:
 		return Pixels.of(self) * BIG if is_inside_tree() else 4.0
 
@@ -198,14 +206,22 @@ class Stone extends Control:
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			_held = event.pressed
-			# Picked up where the mouse is, so grabbing it never counts as a turn.
+			# Picked up where the mouse is, so grabbing it never counts as a turn, and starting afresh.
 			handle = _angle_at(event.position)
 			_last = handle
+			_run = 0.0
+			_way = 0.0
 			accept_event()
 		elif event is InputEventMouseMotion and _held:
 			# Right over the middle the angle jumps about with the smallest shake, so there the handle stays put.
-			if (event.position - _middle()).length() > _dot() * NEAR_MIDDLE:
+			# Coming out of it, the handle jumps to where the mouse is: that's a fresh start, not a turn.
+			var is_near: bool = (event.position - _middle()).length() <= _dot() * NEAR_MIDDLE
+			if not is_near:
 				handle = _angle_at(event.position)
+				if _was_near:
+					_last = handle
+					_run = 0.0
+			_was_near = is_near
 			accept_event()
 
 	func _process(delta: float) -> void:
@@ -218,6 +234,11 @@ class Stone extends Control:
 			# Either way round counts, but only as fast as the stones grind. The top stone turns the way the handle goes.
 			var way := wrapf(handle - _last, -PI, PI)
 			_last = handle
+			# A jump that far in one frame is the mouse flicked across the middle, not a turn: it starts afresh.
+			if absf(way) > JUMP:
+				way = 0.0
+				_way = 0.0
+				_run = 0.0
 			if way != 0.0 and signf(way) != _way:
 				_way = signf(way)
 				_run = 0.0
