@@ -786,6 +786,18 @@ after the reviews. Each says how to undo it.
   keeps the claim already held. Staff claim only the order they fetched for. Whoever reaches the customer first serves,
   and the other carrier's claim moves on, as it does when a customer gives up. Asleep, knocked out, gone, or holding a cold
   hot plate: no claim. *Undo:* claims stay where they're made.
+- **Call made for the owner: a plate already in hand counts** (final review I1). A plate no claim backs (picked up before
+  the order was taken, or handed across) claims the oldest unclaimed order of its dish on the next pass, or the moment
+  the order's taken, if its holder is within 14 tiles of the till (or where it stood) or of the customer. A spare one
+  within 14 tiles of a till keeps its ticket from saying Out of that, and counts when they choose again. F hands it over
+  before saying it's out, and nobody holding the dish can say it's out. A staff hand's plate with no order is for a Take
+  and serve ticket, so it claims nothing. *Undo:* claims only at pickup, or no distance limit.
+- **Call made for the owner: a staff hand's hot plate gone cold loses the order** and goes back, as a player's claim
+  does (final review M1). *Undo:* keep the claim until they reach the customer.
+- **Call made for the owner: a plate picked up for a Take and serve customer still claims a nearby order** until it's
+  handed over (final review M5). Nothing tells that plate from one picked up for an order, and with plates in hand now
+  counting, the next pass would claim it anyway. *Undo:* skip the claim while the holder stands behind a Take and serve
+  till whose ticket wants that dish.
 - **Call made for the owner: F on a waiting customer** (within 1.3 tiles, in front) comes before sitting down when I hold
   their dish or their order is out. Behind a till with a ticket, the till comes first. *Undo:* a seat beside me first.
 - **Call made for the owner: the new words.** "That's not theirs" is "Wrong dish." and "Tell them" is "Say we're out of
@@ -830,8 +842,9 @@ after the reviews. Each says how to undo it.
 - **Call made for the owner: the Orders list sits bottom left, beside the hotbar,** hidden in build mode (the tray takes
   the bottom), on the map, in a chat, and behind the morning card. It keeps clear of the hotbar plus a fixed space over it
   for the hint line and Sleep, so it never moves as they come and go, and it's drawn under the hint line. Too wide to fit,
-  it cuts the bringers' names short (never under four letters) and then the where column (never narrower than Inside).
-  In the smallest window (1090x617) it can't fit beside the hotbar, so it sits just above that space, left of the middle.
+  it cuts the bringers' names short (never under four letters) and then the where column (never narrower than "Table by
+  the…"). Still too wide (the smallest window, 1090x617, or long lines at 1600x900), it sits just above that space, left
+  of the middle less two gaps, where only goes narrower if it must there.
   The heading is "Orders". *Undo:* let it move up with the hint line instead.
 - **Call made for the owner: the list's words and colours.** Dish words come from each dish's single name ("Garden
   salad", "Bag of hot chips"). Ready is the game's "good" green and Out of it its "poor" red, which read on the dark box;
@@ -881,3 +894,17 @@ Raised by the planner and the reviewers. Each is a call for the owner.
 12. **Ordered dishes are made at any hour** (see the call above). Say if staff should stop at 7 pm for orders too.
 13. **Step 1b's decide-later #8** (`wanted_dish` cost) is now about 2.8 ms a table; nothing more here. Step 3 (the menu
     board's meal on the Orders list) is planned with step 3.
+14. **A station that also holds things (an oven with a tray) would never be a maker** (final review M2): `Zones._kind_of`
+    calls anything with slots storage. Options: list it under makers too whenever it makes a dish; or leave it to the hot
+    food session.
+15. **An order staff can't reach is tried again on every car change** (final review M3), two way searches a time on a
+    busy land. Options: leave the cars out of the check, count a retry only after a few seconds, or count it as the
+    step's slow look.
+16. **Take orders only always wins on money once there's staff** (player review): it sells Make it dishes and hot dishes
+    with no plate yet, and waits 240 s against 90. Options: give Take and serve its own edge (a "one more thing", as goods
+    buyers have), or cap standers at about three a till so a stall with no seats suits Take and serve.
+17. **The Orders list is on everyone's screen, even 40 tiles away** (player review), up to half the width at 1090x617.
+    Option: the full list near a Take orders only zone or while holding a plate, and elsewhere one line ("Orders 7, 2
+    out").
+18. **Two identical lines can't be told apart** (player review): two "Garden salad, Table by the fire" don't say which
+    diner. Option: a numbered table stand, as at a pub counter meal, so the list says "No. 12".
