@@ -431,7 +431,8 @@ func _stock(walker: Dictionary) -> void:
 # The two bin runs for a Stocker or a Whatever's needed hand who works in zone (ANYWHERE: the whole land), as callables: the
 # rotten and burnt food off the shops' storage first, then off any storage. A zoned one only takes from their zone's storage,
 # and from piles and pallets standing on its tiles (they're always zone 0 in the index, but a plate with nowhere to go is
-# put down beside whoever held it, so in a zone that's where it lands).
+# put down beside whoever held it when the back store has no room, so in a zone that's where it lands). Rotten food in the
+# back store itself is still binned only by Anywhere staff, a helper near it, or a player.
 func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 	var shops := Stocking.shop_storage(state)
 	var only: Variant = null
