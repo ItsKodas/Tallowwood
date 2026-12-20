@@ -748,6 +748,18 @@ func served(id: int) -> void:
 			return
 
 
+# Where to stand to hand someone waiting for food their order: their seat's front, on their way to it or sat at it, or
+# where they stand to wait. null once they're no longer waiting, or gone.
+func customer_spot(id: int) -> Variant:
+	var one := shopper(id)
+	if one.is_empty() or not one.has("awaits"):
+		return null
+	var seat: Dictionary = one.get("seat", {})
+	if not seat.is_empty():
+		return seat.front
+	return one.get("stand", one.at)
+
+
 # Their order's brought to where they wait, so they wait no longer, and eat it there: at a seat, sitting as long as eating
 # takes, then up and away as any eater; standing, where they stand.
 func fed(id: int) -> void:
