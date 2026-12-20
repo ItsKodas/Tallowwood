@@ -46,10 +46,6 @@ func mo() -> Dictionary:
 	return land.staff.walker_of("Mo")
 
 
-func count(id: int, item: String) -> int:
-	return Bag.count(land.state.builds[id].get("slots", []), item)
-
-
 func loaded(walker: Dictionary) -> int:
 	return walker.get("loads", []).reduce(func(sum, one): return sum + one.many, 0)
 

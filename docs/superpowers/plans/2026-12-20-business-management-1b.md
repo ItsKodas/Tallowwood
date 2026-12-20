@@ -70,6 +70,10 @@ has the parked `could_serve` items this plan picks up. Steps 2 and 3 are out of 
     Stocker stays in their zone.
   - `_release` (Task 3) calls `_plate_back`, not `_put_back`, so a plate with nowhere to go becomes rotten food as theirs
     does.
+  - `_work`'s put-back for a Counter hand who lost the till while holding a plate (`_put_back` in 1b) becomes
+    `_plate_back` too: on that branch `_put_back` clears `carries` and returns false when the plate has nowhere to go, so
+    the plate silently vanishes. The zoned Stocker's zone goes into all four `_stock` plans: both bin runs, `plan` and
+    `tidy`. (A merge note at that line in `staff.gd` says the same.)
   - A Counter hand at a taken till (Task 2) calls `_help` with its own zone; never pass zone 0 to mean "don't help",
     since zone 0 now still does bin runs.
   - Whatever's needed (Task 3) restocks with `plan` only; on the merged branch, run the zoned shop `bin_run` before it,

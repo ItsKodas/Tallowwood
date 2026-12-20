@@ -9,6 +9,8 @@ const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
 const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
+# The nearest spot to the road's end that spots_for gives, and so how far a car can look.
+const LAST_SPOT := 4.0
 const CRUISE := 8.5
 const BRAKES := 3.2
 const PICKS_UP := 2.6
@@ -303,15 +305,59 @@ func _think_about_work(vehicle: Dictionary) -> void:
 	if at == null:
 		vehicle.passes = true
 		return
+	# A hand with nothing free near their place keeps looking by the road as they drive on.
+	if vehicle.get("looks_further", false):
+		_park_anywhere(vehicle, at)
+		return
+	# A hand looks as they arrive too, so a free spot further along the road, behind them by the time they read the road by
+	# their place, is still to be had.
+	if vehicle.has("staff") and not vehicle.get("looked", false) and vehicle.x < Plot.SIZE.x + DECIDES_BEFORE:
+		vehicle.looked = true
+		if places_for(vehicle, Vector2(at, 0.0), at).is_empty():
+			vehicle.looks_further = true
+			_park_anywhere(vehicle, at)
+			return
 	if not _can_decide(vehicle, at):
 		return
 	var places := places_for(vehicle, Vector2(at, 0.0), at)
+	if places.is_empty() and vehicle.has("staff"):
+		vehicle.looks_further = true
+		_park_anywhere(vehicle, at)
+		return
 	if places.is_empty():
 		vehicle.passes = true
 		# Whoever rang them about the job hears why they never came.
 		_drove_by(vehicle, "park")
 		return
 	_pull_in(vehicle, places[0])
+
+
+# A hand never takes a car park space, but any free spot by the road will do, and they walk from there. Until there's none
+# left that this car could still reach, when the card says so.
+func _park_anywhere(vehicle: Dictionary, near: float) -> void:
+	var places := _roadside_anywhere(vehicle, near)
+	if not places.is_empty():
+		_pull_in(vehicle, places[0])
+		return
+	if vehicle.x - LAST_SPOT > 12.0 + 0.5:
+		return
+	vehicle.passes = true
+	_home().staff.set_no_park(vehicle.staff, true)
+	_drove_by(vehicle, "park")
+
+
+# Every free spot by the road on the whole plot, nearest to this column first.
+func _roadside_anywhere(vehicle: Dictionary, near: float) -> Array:
+	var state := _home().state
+	var spots := []
+	var at := 4.0
+	while at < Plot.SIZE.x:
+		for spot: float in spots_for(vehicle, at):
+			if not spot in spots and Parking.is_clear_behind(state, spot, vehicle.kind):
+				spots.append(spot)
+		at += 16.0
+	spots.sort_custom(func(a: float, b: float) -> bool: return absf(a - near) < absf(b - near))
+	return spots.map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 
 
 func _to_apply(shopper: Dictionary, sign: int) -> void:
@@ -562,8 +608,8 @@ func _queues(seconds: float) -> void:
 			front.ticketed = true
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			# Goods need no fetching: they're handed over from the shelf.
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and Dishes.is_behind(state, build, home.spot_of(one))) \
-				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false))) \
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.is_behind(state, build, home.spot_of(one))) \
+				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter)) \
 					and (ticket.has("item") or _has_nearby(build, ticket.dish)))
 			if not is_served:
 				home.change({"do": "bell", "id": counter, "at": Plot.middle_of(build)})
@@ -573,9 +619,7 @@ func _queues(seconds: float) -> void:
 # standing behind it doesn't serve anyone. With _queues, they serve it from behind it, or while out helping (Staff's walker
 # helping): they've been called back already.
 func _serves_at(walker: Dictionary, counter: int) -> bool:
-	var state := _home().state
-	var one: Dictionary = state.get("staff", {}).get(walker.name, {})
-	return one.get("job", "") == "counter" and Dishes.spot_for(state, one.post) == counter
+	return _home().staff.works(walker, counter)
 
 
 # Whether staff could fetch this for the counter. If not, the bell rings for one of us.
@@ -2447,8 +2491,8 @@ func has_till_for(zone: int, item: String) -> bool:
 	return false
 
 
-# Whether someone could come and serve at this counter or bell now: one of us, awake, within SERVES_WITHIN of its middle,
-# or the Counter staff whose post it is, on shift and free to come: not holding a plate, nor off to fetch one.
+# Whether someone could come and serve at this counter or bell now: one of us, awake, up and about, within SERVES_WITHIN of
+# its middle, or else staff who could (Staff.could_serve).
 func could_serve(till: int) -> bool:
 	var home := _home()
 	var state := home.state
@@ -2457,13 +2501,10 @@ func could_serve(till: int) -> bool:
 	var middle := Plot.middle_of(state.builds[till])
 	for name in state.people:
 		var person: Dictionary = state.people[name]
-		if person.get("here", false) and not person.get("asleep", false) and home._spots.get(name, Vector2.INF).distance_to(middle) <= SERVES_WITHIN:
+		if person.get("here", false) and not person.get("asleep", false) and not Rescue.is_out(person) and home.has_spot(name) \
+				and home.spot_of(name).distance_to(middle) <= SERVES_WITHIN:
 			return true
-	for walker in home.staff.walkers:
-		var one: Dictionary = state.get("staff", {}).get(walker.name, {})
-		if not one.is_empty() and Staff.is_on(one, state.hour) and _serves_at(walker, till) and walker.carries == "" and walker.doing != "fetching":
-			return true
-	return false
+	return home.staff.could_serve(till)
 
 
 static func adds_one(roll: float) -> bool:

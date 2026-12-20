@@ -1228,7 +1228,7 @@ func _in_the_open(people: Dictionary) -> Dictionary:
 # Hired help: who, what and when.
 func _pick_post() -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
-	if one.get("job", "") == "stocker":
+	if not one.get("job", "") in ["counter", "prep"]:
 		_picking_post = ""
 		return
 	var id := hands.build_at_pointer(Staff.POSTS[one.job]) if not one.is_empty() else 0
@@ -1605,7 +1605,7 @@ func _what_now() -> Array:
 		return [Keys.part("build_mode"), {"words": "Build mode"}]
 	if _picking_post != "":
 		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
-		if one.is_empty() or one.job == "stocker":
+		if one.is_empty() or not one.job in ["counter", "prep"]:
 			_picking_post = ""
 		else:
 			return [{"words": "Click the %s %s will work at" % ["counter or bell" if one.job == "counter" else "prep table", _picking_post]}, {"key": "Esc"}, {"words": "Cancel"}]
@@ -2006,6 +2006,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 			# Not over the tray or the jobs list: a list that's scrolled as far as it goes lets the wheel through.
 			if event.pressed and _hands_free():
 				screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		# A list in a panel that's scrolled as far as it goes lets the wheel through: over the panel, it's not for the hotbar.
+		MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN when panel != null and panel.get_global_rect().has_point(_pointer):
+			pass
 		MOUSE_BUTTON_WHEEL_UP:
 			if event.pressed and not _is_in_the_cab():
 				take_over()

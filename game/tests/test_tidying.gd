@@ -15,10 +15,6 @@ func mo() -> Dictionary:
 	return land.staff.walker_of("Mo")
 
 
-func count(id: int, item: String) -> int:
-	return Bag.count(land.state.builds[id].get("slots", []), item)
-
-
 func step() -> void:
 	drive_quiet(0.05)
 	_time += 0.05
