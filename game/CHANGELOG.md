@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.8.0 (21 December 2026)
 
 - Wal's cab waits on the verge at the front of your land, as near as it can to whoever rang, clear of paths, driveways
   and cars stopped by the road. Cars leave room for it while it's about.
