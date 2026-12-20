@@ -525,8 +525,8 @@ func test_tallest_world_panel_fits_at_1090x617(t):
 			var held := Storing.nameable(what)
 			var strays := []
 			if what != "fridge":
-				# Town things have no icons until the town things are drawn (the town plan's Task 5), so they aren't kept here yet.
-				var named := held.duplicate()
+				# The longest names of all it can hold, town things too, which don't belong unless the Town tag's on.
+				var named := Storing.items_for(what).duplicate()
 				named.sort_custom(func(a, b): return Things.ITEMS[a].name.length() > Things.ITEMS[b].name.length())
 				strays = named.slice(0, mini(Things.BUILDS[what].slots, named.size() - 1))
 			land.state.builds[id].slots = Bag.empty(Things.BUILDS[what].slots)

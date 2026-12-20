@@ -26,9 +26,9 @@ const WORTH := {
 }
 const SHADY := ["gum", "wattle"]
 # Height above the ground and how far forward of the seat's line someone sits on each. Folks uses these too.
-# The town's seats are as the park bench and the stump seat until their looks are drawn (the town plan's Task 5).
+# The town's seats are as TownThingsLook.SEAT_TOPS draws them: the bus bench as the park bench, the tractor seat round.
 const SITS := {"bench": [0.28, 0.12], "log_bench": [0.29, 0.02], "stump": [0.285, 0.06], "picnic_table": [0.3, 0.0],
-	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.285, 0.06]}
+	"find_bus_bench": [0.28, 0.12], "find_tractor_seat": [0.3, 0.04]}
 # How far in front of a seat someone stands before sitting down.
 const IN_FRONT := 0.72
 # Nobody turns round to face a fire further off than this.
