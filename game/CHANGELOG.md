@@ -17,6 +17,12 @@ version, and the title screen says which one you've got.
 - Y opens Business: what each till sells and keeps back, its Open switch, staff, the sign, and today's takings. The
   phone's Business app, the sign's panel and the menu board's panel are gone; menu boards are decoration for now.
 - A ring over everyone queueing shows how long they'll wait.
+- Up to four staff now. Each works in one zone, or Anywhere, set in Business (Y) on the Staff tab.
+- A new job, Whatever's needed, which new hires start on: serving anyone waiting at a counter or bell nobody's serving,
+  restocking when it's quiet, and making food when there's nothing to carry.
+- One staff member per counter or bell. The rest carry on with their own work, and anyone of us behind it comes first.
+- A Stocker set to a zone only stocks and tidies that zone. Staff from before this work Anywhere, in the jobs they had.
+- The mouse wheel over an open panel (Business, the phone, your backpack) no longer changes the hotbar behind it.
 - Opening a land from before this, it keeps selling: one road sign stays (the rest come down onto a pallet), each shop
   that sold from the sign gets an honesty box, counters keep their menus, and goods that sold from a stockpile get a
   crate. The morning card says what changed.

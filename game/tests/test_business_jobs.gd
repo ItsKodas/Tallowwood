@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# The job switch on Y's Staff tab: Counter, Prep or Stocker, and what it shows for each.
+# The job switch on Y's Staff tab: Whatever's needed, Counter, Prep or Stocker, and what it shows for each.
 
 const ROOM := UiSize.LEAST_ROOM - Vector2.ONE * Hud.MARGIN * 2.0
 
@@ -35,15 +35,90 @@ func person(job: String, look := 7) -> Dictionary:
 	return {"look": look, "job": job, "post": 0, "start": 9, "end": 17, "worked": 0.0}
 
 
-func test_the_job_switch_has_three_choices(t):
+# A zone made and named here. Gives its id.
+func zone_called(called: String) -> int:
+	var id: int = land.state.next_zone
+	assert(land.request(SAM, "zone", {"do": "make"}) == "")
+	assert(land.request(SAM, "zone", {"do": "rename", "id": id, "name": called}) == "")
+	return id
+
+
+func test_the_job_switch_has_four_choices(t):
 	in_session({"Mo": person("prep")})
 	var app := StaffTab.new()
-	var words := []
-	for job in Staff.JOBS:
-		var button := app.job_button("Mo", job)
-		words.append(button.parts[0].words)
-		t.eq(button.is_main, job == "prep", "only their own is main: %s" % job)
-	t.eq(words, ["Counter", "Prep", "Stocker"], "")
+	t.eq(Staff.JOBS.map(func(job): return app.job_button("Mo", job).parts[0].words), ["Whatever's needed", "Counter", "Prep", "Stocker"], "")
+	t.eq(Staff.JOBS.map(func(job): return app.job_button("Mo", job).is_main), [false, false, true, false], "")
+	app.free()
+	leave_session()
+
+
+func test_works_in_is_each_zone_then_anywhere(t):
+	in_session({"Mo": person("needed")})
+	var cafe := zone_called("Cafe")
+	var stall := zone_called("Stall")
+	var app := StaffTab.new()
+	var zones := [cafe, stall, Staff.ANYWHERE]
+	t.eq(zones.map(func(z): return app.zone_button("Mo", z).parts[0].words), ["Cafe", "Stall", "Anywhere"], "")
+	t.eq(zones.map(func(z): return app.zone_button("Mo", z).is_main), [false, false, true], "no works_in: Anywhere")
+	app.zone_button("Mo", stall).pressed.emit()
+	t.eq(land.state.staff.Mo.works_in, stall, "")
+	app.refresh()
+	t.eq(app.zone_button("Mo", stall).is_main, true, "")
+	land.request(SAM, "zone", {"do": "rename", "id": stall, "name": "Market"})
+	app.refresh()
+	t.eq(app.zone_button("Mo", stall).parts[0].words, "Market", "follows a new name")
+	land.request(SAM, "zone", {"do": "delete", "id": stall})
+	app.refresh()
+	t.eq([app.zone_button("Mo", stall), app.zone_button("Mo", Staff.ANYWHERE).is_main], [null, true], "a deleted zone: Anywhere")
+	app.free()
+	leave_session()
+
+
+func test_only_counter_and_prep_have_show_me_where(t):
+	in_session({"Mo": person("stocker"), "Jo": person("counter", 8), "Al": person("needed", 9), "Bea": person("prep", 10)})
+	var app := StaffTab.new()
+	var shown := 0
+	var hidden := 0
+	for button in app.find_children("*", "ChunkyButton", true, false):
+		if button.parts[0].get("words", "") in ["Show me where", "Move"]:
+			if button.visible:
+				shown += 1
+			else:
+				hidden += 1
+	t.eq([shown, hidden], [2, 2], "")
+	t.ok(app.find_children("*", "PixelLabel", true, false).any(func(l): return l.text == StaffTab.NOTE), "the note")
+	app.free()
+	leave_session()
+
+
+func lines_of(app: StaffTab) -> Array:
+	return app.find_children("*", "PixelLabel", true, false).map(func(l): return l.text)
+
+
+# The card says when picking a post moved Works in, and when someone else already works that till.
+func test_the_card_says_when_works_in_moved_or_the_till_is_taken(t):
+	in_session({"Jo": person("counter", 8), "Kim": person("counter", 8)})
+	land.state.hour = 12.0
+	var app := StaffTab.new()
+	var taken := func() -> Array: return lines_of(app).filter(func(l): return l.ends_with("Helping out instead."))
+	t.eq(taken.call(), [], "two Counter hands with no post share nothing")
+	var till: int = land.state.next_id
+	land.change({"do": "build", "id": till, "build": Plot.anywhere("counter", Vector2(12.5, 12.5), 0).merged({"left": 0, "by": SAM})})
+	for name in ["Jo", "Kim"]:
+		land.state.staff[name].post = till
+	var stall := zone_called("Stall")
+	app.refresh()
+	t.eq(taken.call(), [StaffTab.TAKEN % ["Jo", "counter"]], "on Kim's card only")
+	land.state.staff.Jo.end = 11
+	app.refresh()
+	t.eq(taken.call(), [], "Jo's off shift: Kim works it, and the card says nothing")
+	land.state.staff.Jo.moved_to = stall
+	app.refresh()
+	t.ok(lines_of(app).has(StaffTab.MOVED % "Stall"), "")
+	land.request(SAM, "zone", {"do": "delete", "id": stall})
+	app.refresh()
+	t.ok(not lines_of(app).any(func(l): return l.begins_with("Works in ") and l.ends_with("to match the post.")), "MOVED goes with its zone")
+	t.ok(not StaffTab.MOVED.contains("they") and not StaffTab.TAKEN.contains("they"), "")
 	app.free()
 	leave_session()
 
@@ -64,19 +139,6 @@ func test_picking_stocker_sends_the_job(t):
 	leave_session()
 
 
-func test_a_stocker_has_no_show_me_where(t):
-	in_session({"Mo": person("stocker"), "Jo": person("counter", 8)})
-	var app := StaffTab.new()
-	var wheres := {}
-	for button in app.find_children("*", "ChunkyButton", true, false):
-		var words: String = button.parts[0].get("words", "")
-		if words in ["Show me where", "Move"]:
-			wheres[button.visible] = wheres.get(button.visible, 0) + 1
-	t.eq(wheres, {false: 1, true: 1}, "hidden for the stocker, shown for the other")
-	app.free()
-	leave_session()
-
-
 # The smallest window at every UI size, the biggest included: Y fits, and the three buttons sit in the tab's width, whole.
 func test_the_job_switch_fits(t):
 	var tree: SceneTree = Engine.get_main_loop()
@@ -93,7 +155,9 @@ func test_the_job_switch_fits(t):
 		Session.state = land.state
 		Session.me = SAM
 		Session.world = land
-		land.state.staff = {"Neville": person("stocker"), "Neville 2": person("prep", 8)}
+		land.state.staff = {"Neville": person("needed"), "Neville 2": person("counter", 8), "Neville 3": person("prep", 9), "Neville 4": person("stocker", 7)}
+		for each in 8:
+			zone_called("W".repeat(Zones.NAME_LETTERS - 1) + "ABCDEFGH"[each])
 		var panel := BusinessPanel.new(BusinessPanel.STAFF, 0)
 		panel.room = room
 		window.add_child(panel)
@@ -101,13 +165,14 @@ func test_the_job_switch_fits(t):
 			await tree.process_frame
 		var size := panel.get_combined_minimum_size()
 		t.ok(size.x <= room.x and size.y <= room.y, "fits the window at %s: %s of %s" % [scale, size, room])
+		var tab_rect := panel.staff_tab.get_global_rect()
 		for name in land.state.staff:
-			var row := 0.0
-			for job in Staff.JOBS:
-				var button: ChunkyButton = panel.staff_tab.job_button(name, job)
-				row += button.get_combined_minimum_size().x
-				t.ok(button.size.x + 0.5 >= Brush.new(button).line_size(button.parts).x, "%s's %s isn't trimmed at %s" % [name, job, scale])
-			t.ok(row + 12.0 <= StaffTab.WIDTH, "%s's row fits the tab at %s: %s" % [name, scale, row])
+			var buttons: Array = Staff.JOBS.map(func(job): return panel.staff_tab.job_button(name, job))
+			for zone in land.state.zones.keys() + [Staff.ANYWHERE]:
+				buttons.append(panel.staff_tab.zone_button(name, zone))
+			for button: ChunkyButton in buttons:
+				t.ok(button.size.x + 0.5 >= Brush.new(button).line_size(button.parts).x, "%s's %s isn't trimmed at %s" % [name, button.parts[0].words, scale])
+				t.ok(tab_rect.encloses(button.get_global_rect()), "%s's %s is inside the tab at %s" % [name, button.parts[0].words, scale])
 		panel.free()
 		Session.state = _was[0]
 		Session.me = _was[1]

@@ -294,7 +294,16 @@ func test_every_tab_fits_the_smallest_window(t):
 	in_session()
 	var zone := a_cafe()
 	land.state.place_name = "Glass House Mountains Truck Stop"
-	land.state.staff = {"Narelle": {"look": 7, "job": "counter", "post": 0, "start": 9, "end": 17, "worked": 0.0}, "Stavros": {"look": 8, "job": "prep", "post": 0, "start": 22, "end": 6, "worked": 0.0}}
+	land.state.hour = 12.0
+	# Four on eight-hour shifts: two Counter hands at one till (so one card says it's taken), a Whatever's needed hand
+	# moved to another zone (so one card says so), and a Stocker. Seven more zones, the most there are.
+	for each in 7:
+		assert(land.request(SAM, "zone", {"do": "make"}) == "")
+	var moved: int = land.state.zones.keys().max()
+	rename(moved, "WWWWWWWWWWWW")
+	var hand := func(job: String, look: int, post := 0) -> Dictionary: return {"look": look, "job": job, "post": post, "start": 9, "end": 17, "worked": 0.0}
+	land.state.staff = {"Narelle": hand.call("counter", 7, counter_id), "Stavros": hand.call("counter", 8, counter_id), "Beryl": hand.call("needed", 9), "Cy": hand.call("stocker", 10)}
+	land.state.staff.Beryl.moved_to = moved
 	land.state.money = 1234567
 	land.state.report = {"day": 1, "profit": -1234}
 	land.state.takings = {"day": land.state.day, "paid": 98765}
@@ -304,7 +313,90 @@ func test_every_tab_fits_the_smallest_window(t):
 		for frame in 3:
 			await Engine.get_main_loop().process_frame
 		t.ok(Rect2(Vector2.ZERO, Vector2(UiSize.LEAST_ROOM)).encloses(panel.get_global_rect()), "%s fits: %s" % [name, panel.get_global_rect()])
-	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$96"]], "")
+	t.eq(panel.today_tab.rows(), [["Money", "$1234567"], ["Taken today", "$98765"], ["Yesterday's profit", "-$1234"], ["Staff today", "$192"]], "")
+	panel.show_tab(BusinessPanel.STAFF)
+	var lines: Array = panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text in [StaffTab.MOVED % "WWWWWWWWWWWW", StaffTab.TAKEN % ["Narelle", "counter"]])
+	t.eq(lines.size(), 2, "the MOVED and TAKEN lines are there")
+	for line: Control in lines:
+		t.ok(panel.staff_tab.get_global_rect().encloses(line.get_global_rect()), "%s fits the tab" % line.text)
+	panel.free()
+	leave_session()
+
+
+func test_the_staff_tab_follows_zone_changes(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.staff = {"Mo": {"look": 7, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Cafe", "")
+	rename(zone, "Diner")
+	for change in land.take_changes():
+		panel.refresh_for(change)
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Diner", "")
+	rename(zone, "Bistro")
+	panel.refresh_for({"do": "zone_name"})
+	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Bistro", "")
+	panel.free()
+	leave_session()
+
+
+# A post that gains a zone under it (zone cells growing) lights that zone's chip with no staff change.
+func test_the_staff_tab_follows_a_post_gaining_a_zone(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.staff = {"Mo": {"look": 7, "job": "counter", "post": counter_id, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var anywhere: Callable = func() -> bool: return panel.staff_tab.zone_button("Mo", Staff.ANYWHERE).is_main
+	t.ok(not anywhere.call(), "the counter's zone is lit")
+	# The cells leave the zone with no change to the staff.
+	var cells: Dictionary = land.state.zones[zone].cells.duplicate()
+	land.state.zones[zone].cells = {}
+	Zones.changed()
+	panel.refresh_for({"do": "zone_cells"})
+	t.ok(anywhere.call(), "Anywhere, with the post in no zone")
+	land.state.zones[zone].cells = cells
+	Zones.changed()
+	panel.refresh_for({"do": "zone_cells"})
+	t.ok(not anywhere.call(), "and the zone it came back to")
+	panel.free()
+	leave_session()
+
+
+# A hand whose car found nowhere to park says so on their card while they're on shift, and it goes once they've parked.
+func test_the_staff_tab_says_when_a_hand_cant_park(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.hour = 10.0
+	land.state.staff = {"Mo": {"look": 7, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var says := func() -> Array: return panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text == StaffTab.NO_PARK)
+	t.eq(says.call().size(), 0, "no line while they park")
+	land.state.staff.Mo.no_park = true
+	panel.refresh_for({"do": "staff"})
+	t.eq(says.call().size(), 1, "the line when nothing is free")
+	t.ok(not StaffTab.NO_PARK.contains("they"), "and no \"they\"")
+	land.state.staff.Mo.erase("no_park")
+	panel.refresh_for({"do": "staff"})
+	t.eq(says.call().size(), 0, "gone once they've parked")
+	panel.free()
+	leave_session()
+
+
+# Who works a till follows the hour, so the TAKEN line comes and goes as shifts start and end.
+func test_the_staff_tab_follows_the_hour(t):
+	in_session()
+	var zone := a_cafe()
+	land.state.hour = 8.0
+	land.state.staff = {"Jo": {"look": 7, "job": "counter", "post": counter_id, "start": 9, "end": 17, "worked": 0.0}, "Kim": {"look": 8, "job": "counter", "post": counter_id, "start": 12, "end": 20, "worked": 0.0}}
+	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	var taken := func() -> Array: return panel.staff_tab.find_children("*", "PixelLabel", true, false).filter(func(l): return l.text.ends_with("Helping out instead."))
+	t.eq(taken.call().size(), 0, "nobody's on")
+	land.state.hour = 13.0
+	panel.refresh_for({"do": "clock"})
+	t.eq(taken.call().map(func(l): return l.text), [StaffTab.TAKEN % ["Jo", "counter"]], "Kim's card, once both are on")
+	land.state.hour = 18.0
+	panel.refresh_for({"do": "clock"})
+	t.eq(taken.call().size(), 0, "Jo's gone home")
 	panel.free()
 	leave_session()
 
@@ -508,6 +600,64 @@ func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
 		t.eq([land.state.staff.Mick.post, main._picking_post], [pair[1], ""], pair[2])
 		click.pressed = false
 		main._hear_mouse(click)
+	await close_main()
+
+
+# Mick on the counter, working in an empty zone: picking the bell on its own moves Works in to the bell's zone. Al on
+# Whatever's needed has no Show me where, and a click picks nothing for Al.
+func test_show_me_where_under_works_in(t):
+	await open_main()
+	var at := Vector2i(main.folks.spot)
+	var alone := Plot.anywhere("bell", Vector2(at + Vector2i(-1, 1)) + Vector2(0.5, 0.5), 0).merged({"left": 0, "by": SAM})
+	var bell: int = land.state.next_id
+	land.change({"do": "build", "id": bell, "build": alone})
+	t.ok(Zones.zone_of(land.state, bell) != 0, "the lone bell has a zone of its own, or this proves nothing")
+	var stall: int = land.state.next_zone
+	land.request(SAM, "zone", {"do": "make"})
+	land.state.staff = {"Mick": {"look": 901, "job": "counter", "post": 0, "works_in": stall, "start": 9, "end": 17, "worked": 0.0},
+		"Al": {"look": 902, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames()
+	main.open_business(BusinessPanel.STAFF)
+	await frames()
+	var wheres := where_buttons(main.panel).filter(func(b): return b.visible)
+	t.eq(wheres.size(), 1, "Mick's only")
+	wheres[0].pressed.emit()
+	main._pointer = main.screen.on_screen((main._builds._drawn[bell].shape.global_transform * main._builds._drawn[bell].shape.get_aabb()).get_center())
+	main.hands.step(0.016, main._pointer, true)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	main._hear_mouse(click)
+	t.eq([land.state.staff.Mick.post, land.state.staff.Mick.works_in], [bell, Zones.zone_of(land.state, bell)], "picked, and Works in followed")
+	click.pressed = false
+	main._hear_mouse(click)
+	main._picking_post = "Al"
+	click.pressed = true
+	main._hear_mouse(click)
+	t.eq([land.state.staff.Al.post, main._picking_post], [0, ""], "nothing to pick for Al")
+	await close_main()
+
+
+# Scrolling Y's list past its end lets the wheel through: over Y it mustn't change what's picked on the hotbar. Off Y it
+# still does.
+func test_the_wheel_over_y_leaves_the_hotbar(t):
+	await open_main()
+	main.hands.pick_slot(0)
+	main.open_business(BusinessPanel.STAFF)
+	await frames()
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	main._pointer = main.panel.get_global_rect().get_center()
+	main._hear_mouse(wheel)
+	main._hear_mouse(wheel)
+	t.eq(main.hands.slot, 0, "over Y")
+	main._pointer = main.panel.get_global_rect().position - Vector2(10.0, 10.0)
+	t.ok(not main.panel.get_global_rect().has_point(main._pointer), "off Y: %s" % main._pointer)
+	main._hear_mouse(wheel)
+	t.eq(main.hands.slot, 1, "off Y")
 	await close_main()
 
 

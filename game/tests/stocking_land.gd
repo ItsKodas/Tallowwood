@@ -32,12 +32,49 @@ func fill(id: int, goods: Dictionary) -> void:
 
 
 # Someone on staff whose job is stocking, here already. Gives the reason it didn't work, or "".
-func stocker(name := "Mo", at := Vector2(30.5, 5.5)) -> String:
+func stocker(name := "Mo", at := Vector2(30.5, 5.5), works_in := Staff.ANYWHERE) -> String:
 	_staffed += 1
 	var look := 900 + _staffed
-	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "stocker", "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "stocker", "works_in": works_in, "post": 0, "start": 8, "end": 16, "worked": 0.0}})
 	land.staff.arrived({"staff": name, "id": look, "door": at})
 	return ""
+
+
+# Someone on staff for Whatever's needed (post 0, 8 to 16), here already. Gives their walker.
+func handy(name := "Ash", works_in := Staff.ANYWHERE, at := Vector2(30.5, 5.5)) -> Dictionary:
+	_staffed += 1
+	var look := 900 + _staffed
+	land.change({"do": "staff", "name": name, "by": SAM, "staff": {"look": look, "job": "needed", "works_in": works_in, "post": 0, "start": 8, "end": 16, "worked": 0.0}})
+	land.staff.arrived({"staff": name, "id": look, "door": at})
+	var walker := land.staff.walker_of(name)
+	walker.wait = 0.0
+	walker.plan_in = 0.0
+	return walker
+
+
+# A hungry driver out of their car, held out of the queue: traffic isn't stepped while they're held, and the counter has
+# nobody waiting. Gives them, to put back in land.traffic.shoppers.
+func held_shopper() -> Dictionary:
+	var before := land.traffic.shoppers.size()
+	land.traffic.add_hungry(["garden_salad"])
+	for i in 4000:
+		if land.traffic.shoppers.size() > before:
+			break
+		land.traffic.step(0.05)
+	var shopper: Dictionary = land.traffic.shoppers[-1]
+	land.traffic.shoppers.erase(shopper)
+	# As the queues would, with nobody in this one.
+	land.set_build(counter, {"waiting": 0})
+	return shopper
+
+
+func count(id: int, item: String) -> int:
+	return Bag.count(land.state.builds[id].get("slots", []), item)
+
+
+# How many of the item are in the zone's storage.
+func in_zone(item: String, of_zone := zone) -> int:
+	return Zones.storage_in(land.state, of_zone).reduce(func(sum, id): return sum + count(id, item), 0)
 
 
 # Someone on staff at a counter or prep table, standing at their post already and about to look for something to do. Gives
