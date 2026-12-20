@@ -780,3 +780,49 @@ func test_never_holds_up_its_own_move(t):
 	work(20.0, true, func(): return not land.state.moves.has(id))
 	t.ok(not land.state.moves.has(id), "moved: %s" % [sam[0].jobs.list.map(func(job): return job.why)])
 	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "")
+
+
+# A crate of planks across the land, too far from the room for its planks to count: my character walks over, takes as
+# many as the room wants, and builds it.
+func test_fetches_what_s_too_far_away(t):
+	begin()
+	room(Vector2i(14, 8))
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 40}, {"item": "planks", "count": 40}, null, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(STEP * 3)
+	t.ok(sam[0].doing().values().has(Jobs.FETCHING % "planks"), "off for planks: %s" % [sam[0].doing()])
+	work(300.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	t.eq(land.state.plans.size(), 0, "all built")
+	t.eq(80 - Bag.count(land.state.builds[id].slots, "planks"), cost, "took what the room wanted")
+	t.eq(all_planks(), 0, "and used it all")
+
+
+# With no room to carry them, my character doesn't walk back and forth for ever: the jobs wait.
+func test_no_room_to_fetch_waits(t):
+	begin()
+	room(Vector2i(14, 8))
+	var full := []
+	for slot in land.state.people[SAM].bar.size():
+		full.append({"item": "stone", "count": Bag.stack_of("stone")})
+	var pack := []
+	for slot in land.state.people[SAM].get("pack", []).size():
+		pack.append({"item": "stone", "count": Bag.stack_of("stone")})
+	land.set_person(SAM, {"bar": full, "pack": pack})
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 40}, null, null, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(120.0)
+	var fetches: int = sam[1].asked.filter(func(one): return one.action == "fetch").size()
+	t.ok(fetches >= 1 and fetches <= 2, "tried once: %d" % fetches)
+	t.ok(sam[0].jobs.list.all(func(job): return job.why != ""), "the jobs wait")
+	t.ok(sam[2].spot.distance_to(Vector2(60, 40)) < 6.0, "and it stays by the crate: %s" % sam[2].spot)
+

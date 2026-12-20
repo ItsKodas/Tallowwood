@@ -61,6 +61,11 @@ var _is_held := false
 var _putting_back := false
 # Asked to pause for this step: I'm walking my character myself in Build.
 var _is_paused := false
+# Fetching what the job I'm on is short of, from storage too far from it (Jobs.fetch_for): {id, item, many, goals}, or {}.
+var _fetch := {}
+# What I was carrying of the last thing fetched as I took it: {item: count}. Till that changes, it isn't fetched again, so
+# with no room for it my character doesn't walk back and forth for ever.
+var _fetched := {}
 # For a planned move, the end my character's way was found for: 0 where it is, 1 where it's going.
 var _end := -1
 # Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
@@ -132,7 +137,12 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		_until_retry = RETRY_SECONDS
 		jobs.wake(state, "timer", null, in_build)
 	_step_unwants(seconds)
+	if not _fetch.is_empty():
+		_step_fetch(state, me, seconds)
+		return
 	var job := _pick(state, me, in_build)
+	if not _fetch.is_empty():
+		return
 	if job.is_empty():
 		_stop()
 		return
@@ -316,7 +326,66 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 		job.why = Jobs.reason(state, me, job, why)
 		if job.serial == _serial:
 			_let_go()
+		if job.why.ends_with(Jobs.FAR_STORAGE.trim_prefix("%s")) and _start_fetch(state, me, job):
+			return {}
 	return {}
+
+
+# Off to storage for what the job's short of, if it's somewhere my character can get to and hasn't just been fetched.
+func _start_fetch(state: Dictionary, me: String, job: Dictionary) -> bool:
+	var errand := Jobs.fetch_for(state, me, job, jobs.list, _body.spot, _blocked.call())
+	if errand.is_empty() or _fetched.get(errand.item, -1) == Carry.count(state.people[me], errand.item):
+		return false
+	_let_go()
+	_fetch = errand
+	_serial = job.serial
+	_doing = Jobs.FETCHING % Things.ITEMS[errand.item].name.to_lower()
+	_is_there = errand.goals.has(Vector2i(_body.spot.floor()))
+	if not _is_there:
+		_route = Route.find(_body.spot, errand.goals, _blocked.call())
+		if _route == null:
+			_fetch = {}
+			_let_go()
+			return false
+	return true
+
+
+func _step_fetch(state: Dictionary, me: String, seconds: float) -> void:
+	var build: Dictionary = state.builds.get(_fetch.id, {})
+	if build.is_empty() or Bag.count(build.get("slots", []), _fetch.item) == 0:
+		_end_fetch()
+		return
+	if not _is_there:
+		_body.work = ""
+		var blocked: Obstacles = _blocked.call()
+		_body.spot = _route.step(_body.spot, seconds, blocked)
+		_body.facing = _route.facing
+		if _route.is_there():
+			_route = null
+			_is_there = true
+		elif _route.is_stuck():
+			_route = Route.find(_body.spot, _fetch.goals, blocked)
+			if _route == null:
+				_end_fetch()
+		return
+	var middle := Plot.middle_of(build)
+	_body.facing = (middle - _body.spot).angle()
+	# Out of every stack of it, till there's as many as the jobs want: as much as fits comes.
+	_fetched[_fetch.item] = Carry.count(state.people[me], _fetch.item)
+	var left: int = _fetch.many
+	for slot in build.slots.size():
+		var one: Variant = build.slots[slot]
+		if left <= 0:
+			break
+		if one != null and one.item == _fetch.item:
+			_session.ask("fetch", {"id": _fetch.id, "slot": slot, "many": mini(left, one.count)}, "fetch")
+			left -= one.count
+	_end_fetch()
+
+
+func _end_fetch() -> void:
+	_fetch = {}
+	_let_go()
 
 
 func _start(state: Dictionary, job: Dictionary) -> void:
@@ -503,6 +572,7 @@ func _let_go() -> void:
 
 
 func _stop() -> void:
+	_fetch = {}
 	_let_go()
 	_head({})
 
