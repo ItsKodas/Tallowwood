@@ -168,15 +168,18 @@ func test_one_cab_at_the_rank_at_a_time(t):
 	var state := riding("out", left_at)
 	state.people[JO].where = Town.IN_TOWN
 	t.eq(CabLook.poses(state, left_at - SECOND, Town.IN_TOWN).map(func(pose): return [pose.key, pose.at]), [["parked", Town.RANK]], "parked at the rank")
+	# The rank's never empty: the parked cab stays until Sam's comes into sight, then drives off ahead of it.
 	var seen := {}
 	for tenth in 101:
 		var now := left_at + tenth / 10.0 * SECOND
 		var poses := CabLook.poses(state, now, Town.IN_TOWN, seen)
 		for i in poses.size():
 			for j in range(i + 1, poses.size()):
-				t.ok(poses[i].at.distance_to(poses[j].at) >= 2.0, "apart at %s: %s" % [tenth / 10.0, poses])
-		if now >= state.taxi.out.at - CabLook.IN_SIGHT * SECOND:
-			t.eq(of_key(poses, "parked"), [], "the parked one's gone while the cab pulls in, %s s on" % (tenth / 10.0))
+				t.ok(not CabLook.overlaps(poses[i], poses[j]), "apart at %s: %s" % [tenth / 10.0, poses])
+		if now < state.taxi.out.at - CabLook.IN_SIGHT * SECOND:
+			t.ok(poses.any(func(pose: Dictionary) -> bool: return pose.at.distance_to(Town.RANK) < 0.001), "a cab at the rank %s s on: %s" % [tenth / 10.0, poses])
+		else:
+			t.ok(of_key(poses, "parked").all(func(pose: Dictionary) -> bool: return pose.at.x >= Town.RANK.x), "the parked one drives off ahead, %s s on" % (tenth / 10.0))
 	# Sam's stepped out: the cab that brought him stays.
 	state.taxi.out = {}
 	state.people[SAM].where = Town.IN_TOWN
@@ -191,8 +194,73 @@ func test_one_cab_at_the_rank_at_a_time(t):
 	for tenth in 101:
 		var now := left_at + tenth / 10.0 * SECOND
 		behind = of_key(CabLook.poses(state, now, Town.IN_TOWN, seen), "out")
-	t.ok(behind.size() == 1 and behind[0].at.distance_to(Town.RANK - Vector2(3.5, 0.0)) < 0.001, "behind the waiting cab: %s" % [behind])
+	t.ok(behind.size() == 1 and behind[0].at.distance_to(Town.RANK - Vector2(CabLook.TOWN_BEHIND, 0.0)) < 0.001, "behind the waiting cab: %s" % [behind])
 	t.eq(of_key(CabLook.poses(state, left_at + Taxi.RIDE, Town.IN_TOWN, seen), "home").map(func(pose): return pose.at), [Town.RANK], "")
+
+
+# The cab riders are watching is drawn all the way in, whatever else comes to the rank or the stand.
+func test_the_riders_cab_is_drawn_all_the_way_in(t):
+	# In town: Jo hops in at the rank while Sam's cab pulls in. Sam's becomes the cab at the rank.
+	var left_at := DAY + 9.0
+	var state := riding("out", left_at)
+	state.people[JO].where = Town.IN_TOWN
+	var arrives: float = state.taxi.out.at
+	var seen := {}
+	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0) - 1, 0, -1):
+		var now := arrives - tenth / 10.0 * SECOND
+		if tenth == 20:
+			state.people[JO].where = Town.RIDING
+			state.taxi.home = cab("waiting", now, now + 0.5, {"by": JO, "riders": [JO]})
+		var mine := of_key(CabLook.poses(state, now, Town.IN_TOWN, seen), "out")
+		t.eq(mine.size(), 1, "Sam's cab %s s out: %s" % [tenth / 10.0, mine])
+	state.taxi.out = {}
+	state.people[SAM].where = Town.IN_TOWN
+	var then := CabLook.poses(state, arrives + 4.0 * SECOND, Town.IN_TOWN, seen)
+	t.eq(then.map(func(pose: Dictionary) -> Array: return [pose.key, pose.at]), [["home", Town.RANK]], "and it's Jo's cab at the rank")
+	# At the stop: Jo rings Wal, and that cab gets to the stand a second before Sam's cab home. Sam's stops behind it.
+	state = riding("home", left_at)
+	var home_at: float = state.taxi.home.at
+	state.taxi.out = cab("coming", home_at - SECOND, home_at - SECOND, {"by": JO})
+	seen = {}
+	var mine := []
+	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0) - 1, -1, -1):
+		var now := home_at - tenth / 10.0 * SECOND
+		if now >= state.taxi.out.at:
+			state.taxi.out.doing = "waiting"
+		var poses := CabLook.poses(state, now, Town.STOP, seen)
+		mine = of_key(poses, "home")
+		t.eq(mine.size(), 1, "Sam's cab home %s s out: %s" % [tenth / 10.0, poses])
+	t.ok(mine.size() == 1 and mine[0].at.distance_to(Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)) < 0.001, "behind the cab to town: %s" % [mine])
+
+
+# In town, a cab that stopped behind one waiting at the rank, when that one stays parked: it swings out past it, and neither's
+# ever drawn over the other or hidden.
+func test_a_cab_swings_out_past_the_parked_one(t):
+	var left_at := DAY + 9.0
+	var state := riding("out", left_at)
+	state.people[JO].where = Town.RIDING
+	state.taxi.home = cab("waiting", left_at, left_at + 0.5, {"by": JO, "riders": [JO]})
+	var arrives: float = state.taxi.out.at
+	var seen := {}
+	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0), -1, -1):
+		CabLook.poses(state, arrives - tenth / 10.0 * SECOND, Town.IN_TOWN, seen)
+	# Jo hops out again, so that cab stays parked, and Sam's out of his.
+	state.taxi.home = {}
+	state.taxi.out = {}
+	state.people[JO].where = Town.IN_TOWN
+	state.people[SAM].where = Town.IN_TOWN
+	var swung := false
+	for tenth in 60:
+		var poses := CabLook.poses(state, arrives + (1.0 + tenth / 10.0) * SECOND, Town.IN_TOWN, seen)
+		t.eq(of_key(poses, "parked").map(func(pose: Dictionary) -> Vector2: return pose.at), [Town.RANK], "parked, %s s on: %s" % [tenth / 10.0, poses])
+		var behind := of_key(poses, "out")
+		swung = swung or not behind.is_empty() and behind[0].at.x > Town.RANK.x
+		if tenth < 30:
+			t.eq(behind.size(), 1, "the one behind, %s s on: %s" % [tenth / 10.0, poses])
+		for i in poses.size():
+			for j in range(i + 1, poses.size()):
+				t.ok(not CabLook.overlaps(poses[i], poses[j]), "never over it, %s s on: %s" % [tenth / 10.0, poses])
+	t.ok(swung, "and it's gone on past")
 
 
 # At the stop: the cab home pulling up behind the cab to town waiting at the stand.
@@ -204,24 +272,24 @@ func test_the_cab_home_waits_behind_at_the_stand(t):
 	var home := []
 	for tenth in 101:
 		home = of_key(CabLook.poses(state, left_at + tenth / 10.0 * SECOND, Town.STOP, seen), "home")
-	t.ok(home.size() == 1 and home[0].at.distance_to(Taxi.STAND + Vector2(3.5, 0.0)) < 0.001, "one length behind: %s" % [home])
+	t.ok(home.size() == 1 and home[0].at.distance_to(Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)) < 0.001, "one length behind: %s" % [home])
 	# Dropped off, it waits behind until the cab to town has gone.
 	var landed := left_at + Taxi.RIDE
 	state.people[SAM].where = Town.STOP
 	state.taxi.home = cab("going", landed, landed + Taxi.DROPS_OFF)
 	for tenth in 30:
 		var dropping: Array = of_key(CabLook.poses(state, landed + tenth / 10.0 * SECOND, Town.STOP, seen), "home")
-		t.ok(dropping.size() == 1 and dropping[0].at.distance_to(Taxi.STAND + Vector2(3.5, 0.0)) < 0.001, "dropping off behind: %s" % [dropping])
+		t.ok(dropping.size() == 1 and dropping[0].at.distance_to(Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)) < 0.001, "dropping off behind: %s" % [dropping])
 	var later := landed + 10.0 * SECOND
 	state.taxi.home = {}
-	t.eq(of_key(CabLook.poses(state, later, Town.STOP, seen), "home").map(func(pose): return pose.at), [Taxi.STAND + Vector2(3.5, 0.0)], "still behind it")
+	t.eq(of_key(CabLook.poses(state, later, Town.STOP, seen), "home").map(func(pose): return pose.at), [Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)], "still behind it")
 	state.taxi.out = cab("going", later + Taxi.RIDE, later, {"by": JO, "riders": [JO]})
 	var on: Array = of_key(CabLook.poses(state, later + 2.0 * SECOND, Town.STOP, seen), "home")
-	t.ok(on.size() == 1 and on[0].at.x < Taxi.STAND.x + 3.5 - 1.0, "and drives on after it: %s" % [on])
+	t.ok(on.size() == 1 and on[0].at.x < Taxi.STAND.x + CabLook.BEHIND - 1.0, "and drives on after it: %s" % [on])
 	var both := CabLook.poses(state, later + 2.0 * SECOND, Town.STOP, seen)
 	t.eq(both.size(), 2, "")
 	if both.size() == 2:
-		t.ok(both[0].at.distance_to(both[1].at) >= 2.0, "never on top of each other: %s" % [both])
+		t.ok(not CabLook.overlaps(both[0], both[1]), "never on top of each other: %s" % [both])
 
 
 func test_riders_hear_the_road(t):

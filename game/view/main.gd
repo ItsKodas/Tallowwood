@@ -42,8 +42,6 @@ const KNIFE_PACE := 0.45
 const TOWN_TURN := 4
 # Out of the cab, how quickly my eye glides from where the cab stopped back to me.
 const RIDE_EYE_GLIDES := 10.0
-# My cab's place among the people Hiding keeps in sight. No name can be this.
-const RIDE_SPOT := " cab"
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "hit", "tap", "says", "chat_line"]
 # What only works at the stop, refused in town with Homestead.AWAY.
@@ -475,11 +473,12 @@ func _process(delta: float) -> void:
 		screen.keep_rain_out(_houses.inside_picture, _shut)
 		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
 		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
-		# Riding, what's in front of my cab thins too, as it does in front of me.
-		var seen := folks.seen_spots()
-		if _ride_eye.is_finite():
-			seen[RIDE_SPOT] = Hiding.spots_on(_ride_eye)
-		_hiding.step(delta, _in_the_open(seen))
+		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
+		var cabs := {}
+		for look: CabLook in [cab_look, other_cab]:
+			if look.visible:
+				cabs[" cab " + look.drawing] = look.seen_spots()
+		_hiding.step(delta, _in_the_open(folks.seen_spots()), cabs)
 		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
 			_land_sounds.step(delta, state.hour, _weather, _shut)

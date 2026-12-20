@@ -49,10 +49,10 @@ const FACADES := [
 # The street, which TownGround draws. Rows of cells along x.
 const BITUMEN := Rect2i(0, 18, 64, 6)
 const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
-# The TALLOWWOOD sign's middle: on the grass across the road at the street's west end, where it's seen on arriving. Its board
-# runs along SIGN_ALONG, so it faces the town's camera as Main first turns it (see Main.TOWN_TURN), and its two posts are
-# SIGN_LONG apart less a little at each end.
-const SIGN := Vector2(9.5, 27.6)
+# The TALLOWWOOD sign's middle: on the grass across the road, between the bench and the gum, where the cab drives past it as it
+# pulls in (see CabLook.TOWN_FROM). Its board runs along SIGN_ALONG, so it faces the town's camera as Main first turns it (see
+# Main.TOWN_TURN), and its two posts are SIGN_LONG apart less a little at each end.
+const SIGN := Vector2(21.0, 27.6)
 const SIGN_ALONG := Vector2(0.70710678, 0.70710678)
 const SIGN_LONG := 4.6
 const SIGN_POST := Vector2(0.1, 0.1)
