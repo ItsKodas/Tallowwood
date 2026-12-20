@@ -291,12 +291,17 @@ func _walk(moved: float, turned: float, way: Vector2, is_walking: bool, seconds:
 	_phase = fposmod(_phase, 1.0)
 
 
+# A long skirt takes shorter steps, so its two halves don't part like trousers.
+const LONG_SKIRT_STRIDE := 0.65
+
+
 # How long their steps are, going the way they are, and shorter while they're stiff from the drive.
 func _stride() -> float:
 	# Squared, so a little way off ahead, as on every turn, hardly shortens them.
 	var back := maxf(-_way.y, 0.0)
 	var stiff := lerpf(1.0, WalkStyle.STIFF_STRIDE, walk_style.stiffness(_walked_for))
-	return walk_style.stride * stiff * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
+	var skirt := LONG_SKIRT_STRIDE if _look.get("pants") == "long_skirt" else 1.0
+	return walk_style.stride * stiff * skirt * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
 
 
 # One of Moves.SWINGS, or "", over and over until it's "". Players only send those in Messages.WORK. pace is how long each
