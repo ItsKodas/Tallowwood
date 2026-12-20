@@ -1140,7 +1140,8 @@ func _tiles_of(kind: String, key: Variant) -> Rect2i:
 
 # What a click would pick out, looked for in the order the old Take down tool looked: a planned move's outline, a planned
 # thing, a string of lights, a roof from outside, a build, a piece or a plan of one, then tilled soil. {"kind", "key"},
-# kind one of Selection.KINDS, or {}.
+# kind one of Selection.KINDS, or {}. In build mode the roofs are hidden, so what's under one comes first, and the roof
+# is picked out only from the bare floor under it.
 func _thing_at_pointer() -> Dictionary:
 	var state := Session.state
 	var ground := _ground(_pointer)
@@ -1154,12 +1155,15 @@ func _thing_at_pointer() -> Dictionary:
 	var string := string_at_pointer()
 	if string != 0:
 		return {"kind": "strings", "key": string}
-	var roof: Variant = _house_under_pointer() if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
-	if roof != null and state.roofs.has(roof):
+	var is_open := _houses.open_all
+	var roof: Variant = _house_under_pointer(is_open) if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
+	if roof != null and state.roofs.has(roof) and not is_open:
 		return {"kind": "roofs", "key": roof}
 	var found := _build_at_pointer(func(_build): return true)
 	if found > 0 and _wall_in_front(Plot.area(state.builds[found]), false, state.builds[found]) == null:
 		return {"kind": "builds", "key": found}
+	if roof != null and state.roofs.has(roof):
+		return {"kind": "roofs", "key": roof}
 	var at: Variant = piece_at_pointer(false, false, false, true)
 	if at != null:
 		return {"kind": "plans" if state.plans.has(at) else "pieces", "key": at}
@@ -1791,10 +1795,11 @@ func house_at_pointer() -> Variant:
 	return _house_under_pointer() if in_build and build_tool == BuildMode.ROOF and mode == "" and not _folks.is_asleep() else null
 
 
-func _house_under_pointer() -> Variant:
+# on_the_floor: only the floor under the pointer, as when the roofs are hidden, never where one would be overhead.
+func _house_under_pointer(on_the_floor := false) -> Variant:
 	var wall: Variant = piece_at_pointer(false, true, true)
 	var cells := [] if wall == null else Array(Edges.sides(wall))
-	for high in POINTS_AT_HIGHS:
+	for high in [0.0] if on_the_floor else POINTS_AT_HIGHS:
 		var cell := Vector2i(_screen.on_level(_pointer, high).floor())
 		if high == 0.0 or Session.state.roofs.has(cell):
 			cells.append(cell)
