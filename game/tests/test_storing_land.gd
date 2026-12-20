@@ -94,8 +94,12 @@ func test_the_largest_paste_fits_a_request(t):
 	var ids := []
 	for i in Storing.MOST_AT_ONCE:
 		ids.append(1000000 + i)
-	var takes := {"tags": Storing.TAGS.duplicate(), "items": Things.STORABLE.duplicate()}
-	t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste")
+	# A setup names only what its own kind can hold, and town things go only by their tag: the fullest kind's setup fits.
+	for what in Things.BUILDS:
+		if Storing.items_for(what).is_empty():
+			continue
+		var takes := {"tags": Storing.tags_for(what).duplicate(), "items": Storing.nameable(what).duplicate()}
+		t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste for %s" % what)
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
 
 

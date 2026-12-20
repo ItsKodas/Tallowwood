@@ -81,12 +81,45 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 			for at in pieces:
 				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
 	_swap_values(state.get("no_parking"), from, to)
+	_rename_in_town(state, from, to)
 	var regulars: Variant = state.get("regulars")
 	if regulars is Dictionary:
 		for id in regulars:
 			var regular: Variant = regulars[id]
 			if regular is Dictionary and regular.get("heard_by") is Array:
 				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
+
+
+# Who found what in town and who's been there today, everyone in Wal's cabs, and who bought what's coming from town.
+static func _rename_in_town(state: Dictionary, from: String, to: String) -> void:
+	var town: Variant = state.get("town")
+	if town is Dictionary:
+		var found: Variant = town.get("found")
+		if found is Dictionary:
+			for item in found:
+				found[item] = _with(found[item], "by", from, to)
+		rekey(town.get("trips"), from, to)
+	var taxi: Variant = state.get("taxi")
+	if taxi is Dictionary:
+		for key in taxi:
+			var cab: Variant = taxi[key]
+			if not cab is Dictionary:
+				continue
+			cab = _with(cab, "by", from, to)
+			if cab.get("riders") is Array:
+				cab = cab.merged({"riders": swapped(cab.riders, from, to)}, true)
+			rekey(cab.get("holds"), from, to)
+			taxi[key] = cab
+	var orders: Variant = state.get("orders")
+	if orders is Dictionary:
+		for id in orders:
+			if orders[id] is Dictionary and orders[id].get("buyers") is Array:
+				orders[id] = orders[id].merged({"buyers": swapped(orders[id].buyers, from, to)}, true)
+	var builds: Variant = state.get("builds")
+	if builds is Dictionary:
+		for id in builds:
+			if builds[id] is Dictionary and builds[id].get("from_town") is Array:
+				builds[id] = builds[id].merged({"from_town": swapped(builds[id].from_town, from, to)}, true)
 
 
 # The name someone who's been here will have when they're back under the name they bring: the same if it's what they're

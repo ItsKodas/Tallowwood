@@ -95,8 +95,9 @@ Success is a friend coming back from town with something nobody else has seen ye
 - **Fare: $10 a cab each way, however many get in,** from the shared money. Alone it's $20 there and back, as much as
   the dearest standard delivery fee. With six friends it's about $3 each. Going together is the cheap way to go (review: a per-person
   fare made sending one "runner" the best play).
-- **The ride** is about **10 real seconds**, and you're in the cab together: gum forest going past, the town's sign, and
-  the game's own radio station playing. The driver stays quiet and faceless (review). The same 10 game minutes pass for
+- **The ride** is about **10 real seconds**, and you're in the cab together. *Changed by the owner on 20 December: you see
+  the cab drive off up the highway, it fades to black and back, and it pulls up in the middle of town (see "The owner's
+  change to the ride").* The game's own radio station plays. The driver stays quiet and faceless (review). The same 10 game minutes pass for
   everyone, so it can't be skipped.
 
 ### In town
@@ -275,6 +276,168 @@ counters, building and pallets. Suggested way through, the builder's to confirm:
 - **The sign writer changing how the Sign looks** (paint, a neon border), never what it promises.
 - **Town stock that changes with the seasons,** once there are seasons.
 - **A shorter ride** after the first few trips.
+
+## Settled on 19 December 2026
+
+The owner said "Go with your calls" on these, when the build was planned
+([the step 1 plan](../plans/2026-12-19-town-step-1-taxi-and-finds.md)). Each is a call made for the owner, with why, and
+how to undo it.
+
+- **Call made for the owner: the town stays Tallowwood,** the same name as the game, which was named after it on 17
+  December.
+  - *Why:* a "TALLOWWOOD" sign as you arrive ties the town to the game's name. A quick web search found no Queensland
+    locality by that name; there is a Tallowwood walkers' camp in the Conondale Range. The official place-names register
+    check stays open for before release.
+  - *Undo:* change `Town.NAME` and the sign's words. Nothing in saves holds the name.
+- **Call made for the owner: the taxi is Wal's Cabs,** at $10 a cab each way, running 8:30 am to 4 pm to town, with the
+  last cab home at 5 pm.
+  - *Why:* the spec's suggestion. A quick web search found no real business by that name. The times and fare are the
+    spec's.
+  - *Undo:* the name is in `TownWords` and the Taxi app; the numbers are `Taxi` constants.
+- **Call made for the owner: the two new shops are Lorna's Signs & Neon and Bert's Old Wares.**
+  - *Why:* they match the phone's "Ray's", "Col's" and "Dot's", with a person behind each counter.
+  - *Undo:* `Town.SHOPS` holds the names.
+- **Call made for the owner: what Lorna sells.**
+  - The list:
+    - a neon OPEN sign, lit while the place is open;
+    - four neon shapes (gum leaf, kookaburra, star, road arrow), lit at night;
+    - three painted boards (WELCOME, DRIVE SAFE, MIND THE ROOS).
+  - The neon counts as string lights, and the boards count for nothing.
+  - *Why:* decoration only, so she never sells a road sign or menu board (Business Management makes those promote things).
+  - *Undo:* `TownStock.LORNAS`. Bought items stay in saves under their ids, so add rather than remove.
+- **Call made for the owner: Bert's shows six finds at a time,** 12 finds in step 1, growing to 30 by step 3. Ordinary
+  second-hand pieces fill the rest.
+  - *Why:* each find needs its own model, so 30 at once would make step 1 much bigger.
+  - *Undo:* `TownStock.FINDS`. The pool can grow at any time.
+- **Call made for the owner: three build steps:**
+  1. The taxi, the street, Lorna's and Bert's.
+  2. Ray's, Col's and Dot's in person.
+  3. About eight townsfolk, things on show around the street, and shopkeepers who remember orders.
+  - *Why:* the spec's suggested order. The first playtest is about finding things you can't order.
+  - *Undo:* the steps are separate plans and can be reordered before each is built.
+- **Call made for the owner: town step 1 is built after Business Management step 1.**
+  - *Why:* both change the phone and how goods sell. Building in this order avoids doing that work twice.
+  - *Undo:* none needed. It only sets the order.
+
+**Business Management** (designed 19 December, not yet approved) changes parts of this design. Where they disagree, these
+lines win:
+
+- **While you're away:** goods sell only at a counter or bell with someone behind it, or through an honesty box. Staff go
+  up to four, with a "Whatever's needed" job. So cover for a trip comes from staff and honesty boxes, not bare shelves.
+- **Who's in town** shows on the phone's Taxi screen, because the Business app goes.
+- **Town items can't be sold or promoted.** They never go on a till's list or the road sign's promoted things. Lorna never
+  sells a road sign or a menu board; everything she sells is decoration.
+- **The radio has no news reader yet,** so "something new at Bert's" is a line on the morning card instead.
+
+### Changed when the step 1 plan was reviewed (19 December 2026)
+
+Five fresh reviewers read the plan (builder, scope, balance, multiplayer and saves, friends and closeness to other games).
+These changes to the spec followed. Each is a call made for the owner.
+
+- **The cab waits on the verge just past the west end of your land,** not the east. Traffic on our side drives west, so cars turn in at the
+  east end, and a cab there would take spots. *Undo:* `Taxi.STAND`.
+- **The cab at the stop is drawn on each PC from the cab's state,** never a traffic vehicle. *Why:* it can then never
+  block a car or a spot. *Undo:* none needed; it looks the same.
+- **Three still locals and two benches** are on the street from step 1. *Why:* livelier people is already in, and an empty
+  street was the friends reviewer's main let-down. Step 3's townsfolk who move replace them. *Undo:* `TownFolk`.
+- **Step 1 isn't released to players on its own.** *Why:* twelve finds go in a few evenings. It ships with step 2.
+  *Undo:* release it anyway; nothing breaks.
+- **Shopkeepers remembering orders moves to step 2,** with Ray's, Col's and Dot's, whose orders they'd remember.
+- **The old metal esky is an "old tin cooler",** because Esky is a registered trade mark. The join-code word list in
+  `net/door.gd` also has "esky": a follow-up outside the town.
+- **Town things count after what friends made.** If a friend's flower box is near a seat, a bought planter there counts
+  for nothing, and town things never take praise. Of the town things near a seat, the one worth most at that hour counts.
+- **Fares never take the money below zero,** both ways.
+- **Let's go leaves at once** when everyone who could come is already in the cab, solo included. Otherwise it gives the
+  10-second warning, and never cuts short a friend's "Coming!".
+- **You can't hop in holding plates:** "Put the plates down first."
+- **Bought things can still help make a good spot** with something nobody built (a wild gum's shade and a drum planter
+  reach 1.0). The spec's "a friend always has to do the rest" is true only for town things alone. It costs about five
+  times what building it would, so it's left, and the owner can tighten it.
+
+### Calls made while building step 1 (20 December 2026)
+
+The owner said "keep going with your calls" on these. Each is a call made for the owner.
+
+- **The town camera is turned half a turn from the stop's,** so the shopfronts face you. *Why:* the shops face +y.
+  *Undo:* `TOWN_TURN` to 0 in the town view.
+- **Shop names are painted on the verandah fronts,** with "LORNA'S" on the false front above and "SIGNS & NEON" on the
+  verandah. *Why:* on the walls, the verandahs hid them. *Undo:* the town ground's painted words.
+- **The neon kookaburra sits on the newsagency's front above the verandah,** not in its window. *Why:* the window can't be
+  seen from the street. *Undo:* its place in the town ground.
+- **The TALLOWWOOD sign stands on the grass across from where the cab drops you,** facing you, light road-sign green with
+  cream letters. *Why:* side-on and dark, it read as a black board. *Undo:* `Town.SIGN` and its colours.
+- **Your own and friends' footsteps play in town; the stop's radios, birds and other sounds don't.** *Undo:* the land
+  sounds while away.
+- **The mile post and the enamel SERVICE sign are two tiles wide.** *Why:* on one tile, BRISBANE and SERVICE couldn't be
+  drawn big enough to read. *Undo:* their sizes in `Things.BUILDS`.
+- **Storage takes town things only through the "Town" tag,** with no chip for each of the 23. *Why:* it keeps the
+  Storage app and pasted setups small. *Undo:* `Storing.nameable`.
+
+### The owner's change to the ride (20 December 2026)
+
+The owner's words: "the drive to the town should actually be the taxi pulling up to your plot, you get into the taxi,
+the taxi drives north on the highway, then fades to black and fade back in to you arriving in the town, taxi pulls up in
+the middle of town to drop you off and stays there until you leave." This replaces the still ride card.
+
+- **Going:** the cab pulls up at the stand at the end of your land, as now, and you hop in. When it leaves, it drives on
+  along the highway in the way our side's traffic goes (past the land's west end; up and to the right at the starting
+  view): the owner's "north". The riders' view follows it.
+  Then it fades to black, and fades back in on the main street as the cab drives in and pulls up **in the middle of
+  town.** You step out beside it.
+- **The cab stays at the rank while anyone's in town,** parked, so going home is walking to it and pressing F.
+- **Coming home** is the same the other way round: the cab pulls away along the main street, it fades to black, and it
+  fades back in at the stop as the cab comes along the highway and pulls up at the stand.
+- The ride still takes the same 10 real seconds and 10 game minutes for everyone, and still can't be skipped.
+
+Calls made for the owner, each with how to undo it:
+
+- **The rank moves to the middle of the main street,** in front of Bert's, with the arrival spots on the footpath beside
+  it. *Undo:* `Town.RANK` and `Town.ARRIVES`.
+- **The TALLOWWOOD sign moves east, onto the grass across from the stretch the cab is seen pulling in along,** so the
+  cab drives past it as it comes in. The cab is only in sight for its last few seconds at road speed, so it can't start
+  further west. *Undo:* `Town.SIGN`.
+- **A rider's phone and chat close as the black starts,** about five seconds before the cab arrives, when the place
+  changes under the black. *Undo:* keep them open across `show_place` while riding.
+- **While it's black, "Wal's Cabs. Next stop: Tallowwood." and who's in the cab show in pixel text,** and the game's own
+  radio music plays the whole ride, as before. *Undo:* the black's words.
+- **Friends who stay behind see the cab drive off, or arrive, without any fade.** Only the riders' view fades.
+- **Coming home, the cab arrives the way traffic does,** along our side of the highway from the land's east end, and
+  pulls up at the stand. *Undo:* the home cab's pull-up in `CabLook`.
+- **The town's view during the last seconds of the ride is drawn while you're still in the cab,** so you step out at
+  the moment it stops, not before. Nothing about the ride's rules or timing changes.
+
+### Calls made after the whole step was reviewed (20 December 2026)
+
+Three fresh reviewers looked at all of step 1 together. Calls made for the owner, each with how to undo it:
+
+- **Bert's puts an ordinary piece on a sold shelf the next morning,** so one keen friend buying everything doesn't leave
+  a row of "Sold" for days. New finds still come two every three days, onto those ordinary shelves first. *Undo:* only
+  change shelves on change days.
+- **Drivers notice a find as an extra line, never instead of praise,** at most once per find a day. Before, a crew that
+  put its bowser by its best seat never heard about it. *Undo:* the old rule (only when nothing else is said).
+- **When the day's town pallet is full, a second one comes,** so the ninth and tenth friend aren't turned away. There's
+  still a limit of a few a day. *Undo:* one town pallet a day.
+- **The buy card sits to the side of the screen away from you,** not in the middle, so you, the thing and the friend
+  beside you stay in view. *Undo:* centre it.
+- **The buy card leaves out "Tonight's wages" when there are no staff,** and turns the money line red when the price
+  would leave less than tonight's wages. Buying is never stopped. *Undo:* the card's money line.
+- **Lorna's things say when they light up** on the buy card, where Bert's things have his story.
+- **When a cab is already waiting, the note for someone joining says so** ("Wal's cab is waiting by the road.") instead
+  of telling them to ring.
+
+Left for the owner to decide:
+
+- **When step 1 goes out.** It goes out with step 2, as planned, but step 2 adds shops, not people, and the street has
+  only three locals who stand still. Bring about four walking townsfolk forward into step 2, or release with step 3?
+- **Should the morning card name Bert's new finds?** Today it says what they are. "Bert's got 2 new things in." would
+  keep some surprise for whoever goes.
+- **When the town is first mentioned.** Today it's the morning of day 2, whatever the money. A new crew may have too
+  little to buy anything on their first trip.
+- **How many finds step 2 adds.** About 20 in all means 8 new models; a keen crew sees them all in about three evenings.
+  Keep adding a few with each update?
+- **Big finds stand on Bert's tables shrunk,** rather than full size on the floor. Standing them on the floor needs floor
+  spots in Bert's.
 
 ## Calls I made that the owner should check
 

@@ -259,9 +259,11 @@ static func choose(heard: Array, playing: Array) -> Array:
 	return out
 
 
-func step(seconds: float, ears: Vector2) -> void:
+# is_away is while I'm in town: the stop's radios are miles off, so none is heard, and what was playing winds down as when I
+# walk out of earshot.
+func step(seconds: float, ears: Vector2, is_away := false) -> void:
 	_join_finished()
-	var heard := _heard(ears)
+	var heard := [] if is_away else _heard(ears)
 	_wanted = choose(heard, _playing())
 	_keep_streams(seconds)
 	_keep_players(heard)

@@ -245,6 +245,11 @@ func height() -> float:
 	return _box.get_combined_minimum_size().y + Hud.MARGIN
 
 
+# Where the tray's box starts, on the screen: what sits over the tray, as Wal's strip does in build mode, goes above this.
+func top() -> float:
+	return _box.get_global_rect().position.y
+
+
 # The tray, or the selection card above it.
 func covers(pointer: Vector2) -> bool:
 	if not visible:

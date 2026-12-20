@@ -44,29 +44,43 @@ func grow_around(number: int) -> void:
 		piece.queue_free()
 	_around.clear()
 	_drawn_around.clear()
-	var luck := RandomNumberGenerator.new()
-	luck.seed = number
-	var around := {}
-	var whole := Rect2i(Vector2i.ZERO, Plot.SIZE)
-	for cell in Plot.cells(whole.grow(AROUND)):
-		if whole.has_point(cell) or cell.y >= -THINGS_OFF_THE_ROAD and cell.y < 0:
-			continue
-		var roll := luck.randf()
-		var has_trees := cell.y >= 0 or cell.y < -TREES_OFF_THE_ROAD
-		if has_trees and roll < 0.2:
-			around[cell] = "gum" if roll < 0.13 else "wattle"
-		elif roll < 0.28:
-			around[cell] = "bush"
-		elif roll < 0.6:
-			around[cell] = "grass" if roll < 0.5 else "weeds"
-		elif roll < 0.62:
-			around[cell] = "boulder"
+	var around := WildLand.around(number)
 	var pieces := {}
 	for cell in around:
 		pieces.get_or_add(_piece_of(cell), {})[cell] = around[cell]
 	for cells in pieces.values():
 		_around.append(_make(cells, _drawn_around))
 		add_child(_around.back())
+
+
+# What grows in the bush around the land for this number: {cell: what}.
+static func around(number: int) -> Dictionary:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = number
+	var out := {}
+	var whole := Rect2i(Vector2i.ZERO, Plot.SIZE)
+	for cell in Plot.cells(whole.grow(AROUND)):
+		if whole.has_point(cell) or cell.y >= -THINGS_OFF_THE_ROAD and cell.y < 0:
+			continue
+		# Rolled even where nothing grows, so the rest of the bush stays as it always was.
+		var roll := luck.randf()
+		if not grows_at(cell):
+			continue
+		var has_trees := cell.y >= 0 or cell.y < -TREES_OFF_THE_ROAD
+		if has_trees and roll < 0.2:
+			out[cell] = "gum" if roll < 0.13 else "wattle"
+		elif roll < 0.28:
+			out[cell] = "bush"
+		elif roll < 0.6:
+			out[cell] = "grass" if roll < 0.5 else "weeds"
+		elif roll < 0.62:
+			out[cell] = "boulder"
+	return out
+
+
+# Whether anything can grow on this cell of the bush around the land. Nothing does where Wal's cab waits.
+static func grows_at(cell: Vector2i) -> bool:
+	return not Taxi.BOX.intersects(Rect2(Vector2(cell), Vector2.ONE))
 
 
 # What's drawn here, to draw something over it: {mesh, stands}, or {}.

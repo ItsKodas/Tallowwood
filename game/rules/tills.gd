@@ -41,8 +41,8 @@ static func can_list(what: String, thing: String) -> bool:
 		return true
 	if thing == EVERY_DISH:
 		return what != BOX
-	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes.
-	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips":
+	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes, and nothing from town.
+	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips" or TownStock.is_town(thing):
 		return false
 	return what != BOX or not Dishes.is_dish(thing)
 

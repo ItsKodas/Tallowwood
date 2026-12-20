@@ -1,0 +1,694 @@
+class_name TownThingsLook
+extends RefCounted
+
+# What comes home from Tallowwood, as shapes: Lorna's neon and painted boards, Bert's one-off finds and his ordinary pieces,
+# and the shops' own plain timber displays. The same shapes stand at the stop and in town. As every build, the middle of its
+# cells is 0, 0 and its front faces -z before it's turned. What lights up has a second shape, its lit part (lit_mesh), that
+# shines by itself and is only shown while TownStock.is_lit says it's lit. See Builds.
+
+# Lorna's neon: tubes in pink or blue on a dark backing, on a low base, no wider or taller than these.
+const PINK := Color("ff5fa8")
+const BLUE := Color("5ec8ff")
+# The same glass with no light in it: its own colour, a little dark, so a sign still shows what it is by day. A sign's front is
+# out of the sun more often than not, and any darker reads black.
+const OFF := {PINK: Color("d9518f"), BLUE: Color("50aad9")}
+const BACKING := Color("524a62")
+const BACKING_EDGE := Color("6f6a78")
+# No wider than its foot in Things.BUILDS, with the backing's edge, so two side by side on a table never stand in each other.
+const NEON_WIDE := 0.86
+const NEON_HIGH := 0.56
+const NEON_MARGIN := 0.045
+const NEON_BASE := 0.05
+const TUBE := 0.034
+# Lit, a tube's a little fatter, so it covers the glass.
+const TUBE_LIT := 0.04
+# Each sign's tubes: [color, points], the points along each tube as seen from the front, x to the right and y down, in any
+# units. They're fitted to the backing.
+const NEON := {
+	"neon_open": [
+		[BLUE, [Vector2(-0.6, -1.2), Vector2(15.6, -1.2), Vector2(16.8, 0.0), Vector2(16.8, 5.0), Vector2(15.6, 6.2), Vector2(-0.6, 6.2),
+			Vector2(-1.8, 5.0), Vector2(-1.8, 0.0), Vector2(-0.6, -1.2)]],
+		[PINK, [Vector2(0.7, 0.0), Vector2(2.3, 0.0), Vector2(3.0, 0.8), Vector2(3.0, 4.2), Vector2(2.3, 5.0), Vector2(0.7, 5.0), Vector2(0.0, 4.2),
+			Vector2(0.0, 0.8), Vector2(0.7, 0.0)]],
+		[PINK, [Vector2(4.2, 5.0), Vector2(4.2, 0.0), Vector2(6.4, 0.0), Vector2(7.1, 0.7), Vector2(7.1, 1.9), Vector2(6.4, 2.6), Vector2(4.2, 2.6)]],
+		[PINK, [Vector2(11.0, 0.0), Vector2(8.4, 0.0), Vector2(8.4, 5.0), Vector2(11.0, 5.0)]],
+		[PINK, [Vector2(8.4, 2.5), Vector2(10.4, 2.5)]],
+		[PINK, [Vector2(12.2, 5.0), Vector2(12.2, 0.0), Vector2(15.0, 5.0), Vector2(15.0, 0.0)]],
+	],
+	# A sickle-shaped gum leaf, hanging, with its midrib and a pink stalk.
+	"neon_leaf": [
+		[BLUE, [Vector2(2.0, 6.4), Vector2(3.2, 4.4), Vector2(5.2, 2.8), Vector2(8.0, 1.5), Vector2(11.6, 0.6), Vector2(9.6, 2.9),
+			Vector2(7.0, 4.7), Vector2(4.4, 6.0), Vector2(2.0, 6.4)]],
+		[BLUE, [Vector2(2.0, 6.4), Vector2(5.0, 4.4), Vector2(8.0, 2.5), Vector2(10.6, 1.1)]],
+		[PINK, [Vector2(2.0, 6.4), Vector2(0.4, 7.6)]],
+	],
+	# A kookaburra side on, beak to the left, sitting on a branch: one tube round its big head, long beak, round body and short
+	# tail, a dash for its eye, and the branch. Few strokes, far apart, so it reads small.
+	"neon_kookaburra": [
+		[BLUE, [Vector2(0.0, 3.0), Vector2(4.0, 1.6), Vector2(5.0, 0.4), Vector2(7.2, 0.2), Vector2(8.6, 1.4), Vector2(8.8, 3.0),
+			Vector2(12.0, 5.2), Vector2(15.0, 6.2), Vector2(14.4, 7.4), Vector2(11.0, 7.0), Vector2(9.4, 8.2), Vector2(6.6, 8.2),
+			Vector2(5.0, 6.4), Vector2(4.6, 4.4), Vector2(3.8, 3.6), Vector2(0.0, 3.0)]],
+		[PINK, [Vector2(5.8, 2.4), Vector2(7.0, 2.4)]],
+		[PINK, [Vector2(0.8, 9.6), Vector2(16.0, 9.6)]],
+	],
+	# A five-pointed star, with a twinkle off two of its points.
+	"neon_star": [
+		[PINK, [Vector2(5.0, 0.3), Vector2(6.18, 3.68), Vector2(9.76, 3.75), Vector2(6.9, 5.92), Vector2(7.94, 9.35), Vector2(5.0, 7.3),
+			Vector2(2.06, 9.35), Vector2(3.1, 5.92), Vector2(0.24, 3.75), Vector2(3.82, 3.68), Vector2(5.0, 0.3)]],
+		[BLUE, [Vector2(11.0, 0.2), Vector2(11.0, 2.2)]],
+		[BLUE, [Vector2(10.0, 1.2), Vector2(12.0, 1.2)]],
+		[BLUE, [Vector2(-1.4, 8.4), Vector2(-1.4, 9.8)]],
+		[BLUE, [Vector2(-2.1, 9.1), Vector2(-0.7, 9.1)]],
+	],
+	# A road arrow, with the line down the middle of the road under it.
+	"neon_arrow": [
+		[BLUE, [Vector2(0.0, 2.8), Vector2(6.8, 2.8), Vector2(6.8, 0.6), Vector2(11.6, 4.4), Vector2(6.8, 8.2), Vector2(6.8, 6.0),
+			Vector2(0.0, 6.0), Vector2(0.0, 2.8)]],
+		[PINK, [Vector2(0.0, 9.8), Vector2(2.0, 9.8)]],
+		[PINK, [Vector2(3.4, 9.8), Vector2(5.4, 9.8)]],
+		[PINK, [Vector2(6.8, 9.8), Vector2(8.8, 9.8)]],
+		[PINK, [Vector2(10.2, 9.8), Vector2(11.6, 9.8)]],
+	],
+}
+
+# Lorna's boards: painted timber on two legs, the words in the game's letters. lines are the words, a line to each.
+const BOARDS := {
+	"board_welcome": {"lines": ["WELCOME"], "board": Color("f0e4c4"), "words": Color("2f6b45"), "edge": Color("2f6b45")},
+	"board_drive_safe": {"lines": ["DRIVE", "SAFE"], "board": Color("b8452f"), "words": Color("f4ecd8"), "edge": Color("f4ecd8")},
+	"board_roos": {"lines": ["MIND THE", "ROOS"], "board": Color("dba040"), "words": Color("3b2a20"), "edge": Color("3b2a20")},
+}
+const BOARD := Vector2(1.92, 0.9)
+const BOARD_LOW := 0.48
+const BOARD_LEGS := 0.8
+# How far in from a board's edge its painted line is.
+const BOARD_LINE_IN := 0.045
+# The words on a board, the mile post and the enamel sign are this tall a dot (the mile post's miles bigger): the letters are
+# all one height, and big enough to read from the closest the camera comes. Smaller, and a one-dot stroke drops out of the
+# picture.
+const BOARD_DOT := 0.042
+# And as much as this much wider than tall, where there's room: seen from the side, a sign is narrower than it is, and the
+# upright strokes go first.
+const WORDS_WIDE := 1.3
+# From a sign's edge to its words, either side.
+const WORDS_IN := 0.1
+# The rows of dots between two lines of words.
+const LINE_GAP := 2
+
+# How high the top of each seat is, as Rest.SITS has it.
+const SEAT_TOPS := {"find_bus_bench": 0.28, "find_tractor_seat": 0.3}
+
+# The lamps' light: where it comes from, as the lantern's does, and how far it goes. A small lamp lights less than a lantern.
+const LAMP_LIGHT := Color(5.0, 2.4, 0.8) * 0.5
+const LAMP_REACH := 3.0
+# Neon throws a little of its own color on what's near it.
+const NEON_LIGHT := {PINK: Color(2.6, 0.8, 1.7), BLUE: Color(0.8, 1.7, 2.8)}
+const NEON_REACH := 2.2
+const FLAME := Color("fff1b8")
+const LAMP_GLASS := Color("ffd27a")
+
+# Bert's finds.
+const ENAMEL := Color("2f4f86")
+const ENAMEL_WORDS := Color("f4ecd8")
+# The enamel sign's plate, with its rim.
+const ENAMEL_PLATE := Vector2(1.76, 0.5)
+const BOWSER_RED := Color("c8442f")
+const HOSE := Color("2e2a2c")
+const CONCRETE := Color("b9b2a6")
+# The mile post's stone: wide, high and deep, and its words.
+const MILE := Vector3(1.96, 1.12, 0.24)
+# Where to, and how far, the miles in bigger figures, as a mile post has them.
+const MILE_TO := "BRISBANE"
+const MILE_MILES := "38"
+const MILES_BIGGER := 2.0
+const MILE_POST := Color("ece6d8")
+const MILE_INK := Color("2a2438")
+const BENCH_GREEN := Color("7aa96a")
+const BENCH_IRON := Color("41604a")
+const DRUM_BLUE := Color("4f86c6")
+const SOIL := Color("6b4a33")
+const TRACTOR_RED := Color("c4432b")
+const CAN := Color("c6ccc6")
+const MAP_PAPER := Color("efe2bf")
+const MAP_SEA := Color("8fc1d6")
+const MAP_ROAD := Color("c8402f")
+const MAP_BUSH := Color("9cbf78")
+const FRAME := Color("5c3524")
+const CLOCK_RIM := Color("b23a34")
+const COOLER := Color("56a072")
+const CRATE := Color("3b6fb6")
+const JUG := Color("f2eee4")
+const TIN := Color("b7b9ae")
+const RUST := Color("8a4a2c")
+const KERO_GLASS := Color("5f9a7a")
+const CHIMNEY := Color("dbe8e2")
+const RAIL_LAMP := Color("7a2a2a")
+# The shops' displays are plain timber: a table with its top this high, and a two-shelf stand with its top shelf this high,
+# where what's on show goes.
+const TOPS := {"town_table": 0.75, "town_shelf": 0.95}
+
+
+# The thing as it's set down, at its feet, front to -z: its shape, and its lit part named Lit, hidden, if it has one.
+static func make(item: String) -> Node3D:
+	var out := Node3D.new()
+	out.name = item
+	var shape := MeshInstance3D.new()
+	shape.name = "Shape"
+	shape.mesh = mesh(item)
+	out.add_child(shape)
+	var lit := lit_part(item)
+	if lit != null:
+		out.add_child(lit)
+	return out
+
+
+# Its lit part, named Lit and hidden, or null for what never lights.
+static func lit_part(what: String) -> MeshInstance3D:
+	var lit := lit_mesh(what)
+	if lit == null:
+		return null
+	var out := MeshInstance3D.new()
+	out.name = "Lit"
+	out.mesh = lit
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.visible = false
+	return out
+
+
+static func mesh(what: String) -> Mesh:
+	return Blocks.keep("town %s" % what, func(): return _parts(what)[0].mesh())
+
+
+# What shines by itself while it's lit, or null for what never lights.
+static func lit_mesh(what: String) -> Mesh:
+	if not Things.BUILDS.get(what, {}).has("lit"):
+		return null
+	return Blocks.keep("town lit %s" % what, func(): return _parts(what)[1].mesh(Blocks.bright()))
+
+
+# The light it throws while it's lit, as Builds.lights() has them but where it is before it stands anywhere, with its halo:
+# {at, reach, color, halo, halo_size}. {} for what never lights.
+static func light_of(what: String) -> Dictionary:
+	if NEON.has(what):
+		var color: Color = NEON[what][0][0] if what != "neon_open" else PINK
+		# The halo's low on the sign, spilling onto what it stands on, so it's seen round the sign without washing out its
+		# tubes. OPEN's is softer, or it washes out its letters.
+		return {"at": Vector3(0.0, NEON_BASE + 0.04, -0.25), "reach": NEON_REACH, "color": NEON_LIGHT[color],
+			"halo": color * (0.16 if what == "neon_open" else 0.3), "halo_size": 1.1}
+	match what:
+		"find_kero_lamp":
+			return {"at": Vector3(0.0, 0.34, 0.0), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.2}
+		"find_rail_lamp":
+			return {"at": Vector3(0.0, 0.13, -0.16), "reach": LAMP_REACH, "color": LAMP_LIGHT, "halo": Builds.HALO, "halo_size": 1.2}
+	return {}
+
+
+# How big a dot of the words on a board, the mile post or the enamel sign is: x across and y up. ZERO for anything else.
+static func word_dot(what: String) -> Vector2:
+	if BOARDS.has(what):
+		return _dot_for(BOARDS[what].lines, BOARD.x)
+	match what:
+		"find_mile_post":
+			return _dot_for([MILE_TO], MILE.x)
+		"find_enamel_sign":
+			return _dot_for(["SERVICE"], ENAMEL_PLATE.x - 0.06)
+	return Vector2.ZERO
+
+
+# BOARD_DOT tall, and as wide as the widest line has room for, up to WORDS_WIDE times that.
+static func _dot_for(lines: Array, wide: float) -> Vector2:
+	var widest := 0
+	for line: String in lines:
+		widest = maxi(widest, (PixelFont.rows_of(line)[0] as String).length())
+	return Vector2(minf(BOARD_DOT * WORDS_WIDE, (wide - WORDS_IN * 2.0) / widest), BOARD_DOT)
+
+
+# [shape, lit part].
+static func _parts(what: String) -> Array:
+	var body := Blocks.new()
+	var lit := Blocks.new()
+	if NEON.has(what):
+		_neon(body, lit, NEON[what])
+	elif BOARDS.has(what):
+		_board(body, BOARDS[what])
+	else:
+		match what:
+			"find_kero_lamp", "find_rail_lamp":
+				_lamp(body, lit, what)
+			"find_bowser":
+				_bowser(body)
+			"find_enamel_sign":
+				_enamel_sign(body)
+			"find_mile_post":
+				_mile_post(body)
+			"find_bus_bench":
+				_bus_bench(body)
+			"find_drum_planter":
+				_drum_planter(body)
+			"find_tractor_seat":
+				_tractor_seat(body)
+			"find_cream_can":
+				_cream_can(body)
+			"find_road_map":
+				_road_map(body)
+			"find_servo_clock":
+				_servo_clock(body)
+			"find_cooler":
+				_cooler(body)
+			"old_milk_crate":
+				_milk_crate(body)
+			"old_enamel_jug":
+				_enamel_jug(body)
+			"old_kero_tin":
+				_kero_tin(body)
+			"town_table":
+				_table(body)
+			"town_shelf":
+				_shelf(body)
+	return [body, lit]
+
+
+# A straight piece from a to b, thick across: a tube, a hose, a stroke of paint.
+static func _rod(blocks: Blocks, a: Vector3, b: Vector3, thick: float, color: Color, past := 0.0) -> void:
+	var along := b - a
+	var long := along.length()
+	if long < 0.0001:
+		return
+	var x := along / long
+	var up := Vector3.UP if absf(x.y) < 0.95 else Vector3.BACK
+	var z := x.cross(up).normalized()
+	var y := z.cross(x)
+	blocks.box((a + b) / 2.0, Vector3(long + past, thick, thick), color, Basis(x, y, z))
+
+
+# Rows of dots painted on a face that looks out to -z, the first row's top in the middle at top. A dot is dot.x across and
+# dot.y up.
+static func _words(blocks: Blocks, rows: Array, color: Color, top: Vector3, dot: Vector2) -> void:
+	if rows.is_empty():
+		return
+	var wide: int = rows[0].length()
+	# My right, looking at it, is -x.
+	var top_left := top + Vector3.RIGHT * (wide * dot.x / 2.0)
+	for y in rows.size():
+		var row: String = rows[y]
+		var x := 0
+		while x < row.length():
+			var run := 1
+			while x + run < row.length() and row[x + run] == row[x]:
+				run += 1
+			if row[x] == "#":
+				var from := top_left + Vector3.LEFT * (x * dot.x) + Vector3.DOWN * (y * dot.y)
+				var to := from + Vector3.LEFT * (run * dot.x)
+				var down := Vector3.DOWN * dot.y
+				blocks.face([from, to, to + down, from + down], Vector3.FORWARD, color)
+			x += run
+
+
+# Lines of words one under another, LINE_GAP apart, the whole of them in the middle at middle.
+static func _lines(blocks: Blocks, lines: Array, color: Color, middle: Vector3, dot: Vector2) -> void:
+	var all_rows: Array = lines.map(func(line: String) -> Array: return PixelFont.rows_of(line))
+	var tall := LINE_GAP * (all_rows.size() - 1)
+	for rows: Array in all_rows:
+		tall += rows.size()
+	var top := middle.y + tall * dot.y / 2.0
+	for rows: Array in all_rows:
+		_words(blocks, rows, color, Vector3(middle.x, top, middle.z), dot)
+		top -= (rows.size() + LINE_GAP) * dot.y
+
+
+# Tubes along each stroke's points, fitted to the backing, in glass in the shape and lit in the lit part. One function for
+# every sign, given its strokes.
+static func _neon(body: Blocks, lit: Blocks, strokes: Array) -> void:
+	var low: Vector2 = Vector2.INF
+	var high: Vector2 = -Vector2.INF
+	for stroke in strokes:
+		for point: Vector2 in stroke[1]:
+			low = low.min(point)
+			high = high.max(point)
+	var span := high - low
+	var each := minf((NEON_WIDE - NEON_MARGIN * 2.0) / span.x, (NEON_HIGH - NEON_MARGIN * 2.0) / span.y)
+	var panel := span * each + Vector2.ONE * NEON_MARGIN * 2.0
+	var middle := Vector3(0.0, NEON_BASE + panel.y / 2.0, 0.03)
+	# The base, and a little box behind for the transformer, with its lead.
+	body.box(Vector3(0.0, NEON_BASE / 2.0, 0.0), Vector3(0.6, NEON_BASE, 0.18), Paint.IRON.darkened(0.45))
+	body.box(Vector3(0.22, NEON_BASE + 0.03, 0.05), Vector3(0.1, 0.06, 0.07), Paint.IRON.darkened(0.3))
+	body.box(Vector3(0.0, middle.y, middle.z), Vector3(panel.x + 0.02, panel.y + 0.02, 0.025), BACKING_EDGE)
+	body.box(Vector3(0.0, middle.y, middle.z - 0.004), Vector3(panel.x, panel.y, 0.025), BACKING)
+	var out := middle.z - 0.0125 - 0.02
+	for stroke in strokes:
+		var color: Color = stroke[0]
+		var points: Array = stroke[1]
+		for i in points.size() - 1:
+			var a := _on_backing(points[i], low, span, each, middle, out)
+			var b := _on_backing(points[i + 1], low, span, each, middle, out)
+			_rod(body, a, b, TUBE, OFF[color], TUBE)
+			_rod(lit, a, b, TUBE_LIT, color, TUBE_LIT)
+		# A clip holding each tube's ends off the backing.
+		for end in [points[0], points[-1]]:
+			var at := _on_backing(end, low, span, each, middle, out)
+			body.box(at + Vector3.BACK * 0.012, Vector3(0.012, 0.012, 0.024), Paint.STEEL)
+
+
+# A point of a stroke, from the front: x is to my right, which is -x for a front that faces -z.
+static func _on_backing(point: Vector2, low: Vector2, span: Vector2, each: float, middle: Vector3, out: float) -> Vector3:
+	var from_middle := (point - low - span / 2.0) * each
+	return Vector3(-from_middle.x, middle.y - from_middle.y, out)
+
+
+static func _board(blocks: Blocks, paint: Dictionary) -> void:
+	var middle := Vector3(0.0, BOARD_LOW + BOARD.y / 2.0, 0.0)
+	for x in [-BOARD_LEGS, BOARD_LEGS]:
+		blocks.box(Vector3(x, (BOARD_LOW + BOARD.y + 0.04) / 2.0, 0.045), Vector3(0.08, BOARD_LOW + BOARD.y + 0.04, 0.07), Paint.TIMBER)
+	blocks.box(middle, Vector3(BOARD.x, BOARD.y, 0.05), paint.board)
+	blocks.box(Vector3(0.0, BOARD_LOW + BOARD.y + 0.02, 0.0), Vector3(BOARD.x + 0.06, 0.04, 0.08), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.0, BOARD_LOW - 0.02, 0.0), Vector3(BOARD.x + 0.04, 0.04, 0.07), Paint.TIMBER_SHADE)
+	# A painted line round the edge.
+	var face := -0.027
+	for y in [-1.0, 1.0]:
+		blocks.box(Vector3(0.0, middle.y + y * (BOARD.y / 2.0 - BOARD_LINE_IN), face), Vector3(BOARD.x - BOARD_LINE_IN * 2.0 + 0.025, 0.025, 0.004), paint.edge)
+	for x in [-1.0, 1.0]:
+		blocks.box(Vector3(x * (BOARD.x / 2.0 - BOARD_LINE_IN), middle.y, face), Vector3(0.025, BOARD.y - BOARD_LINE_IN * 2.0, 0.004), paint.edge)
+	_lines(blocks, paint.lines, paint.words, Vector3(0.0, middle.y, face - 0.003), _dot_for(paint.lines, BOARD.x))
+
+
+# The kerosene lamp and the railway lamp. Each has glass that glows warm with the flame behind it, in the lit part.
+static func _lamp(body: Blocks, lit: Blocks, what: String) -> void:
+	if what == "find_kero_lamp":
+		# A glass font on a foot, a brass burner, and a tall glass chimney with the flame low in it.
+		body.tube(Vector3.ZERO, 0.03, 0.1, 0.085, KERO_GLASS.darkened(0.15), 10)
+		body.tube(Vector3(0.0, 0.03, 0.0), 0.06, 0.035, 0.035, KERO_GLASS, 8)
+		body.lump(Vector3(0.0, 0.15, 0.0), Vector3(0.22, 0.12, 0.22), KERO_GLASS, 9)
+		body.tube(Vector3(0.0, 0.205, 0.0), 0.04, 0.06, 0.06, BuildLook.BRASS, 10)
+		body.tube(Vector3(0.0, 0.245, 0.0), 0.035, 0.075, 0.05, BuildLook.BRASS.darkened(0.15), 10)
+		body.box(Vector3(0.085, 0.255, 0.0), Vector3(0.03, 0.035, 0.012), BuildLook.BRASS)
+		body.box(Vector3(0.0, 0.29, 0.0), Vector3(0.03, 0.02, 0.01), Color("2a2438"))
+		for part in [[0.28, 0.06, 0.045, 0.062], [0.34, 0.06, 0.062, 0.042], [0.4, 0.1, 0.04, 0.04]]:
+			body.tube(Vector3(0.0, part[0], 0.0), part[1], part[2], part[3], CHIMNEY, 10)
+			lit.tube(Vector3(0.0, part[0] - 0.002, 0.0), part[1] + 0.004, part[2] + 0.004, part[3] + 0.004, LAMP_GLASS, 10)
+		lit.lump(Vector3(0.0, 0.33, 0.0), Vector3(0.05, 0.09, 0.05), FLAME, 6)
+		return
+	# A railway hand lamp: a round tin body with a bullseye lens out front, a vented top, and a handle over it.
+	body.tube(Vector3.ZERO, 0.025, 0.115, 0.115, Paint.IRON.darkened(0.3), 12)
+	body.tube(Vector3(0.0, 0.025, 0.0), 0.22, 0.1, 0.1, RAIL_LAMP, 12)
+	body.tube(Vector3(0.0, 0.245, 0.0), 0.06, 0.1, 0.05, RAIL_LAMP.darkened(0.2), 12)
+	body.tube(Vector3(0.0, 0.3, 0.0), 0.05, 0.035, 0.035, Paint.IRON.darkened(0.3), 8)
+	body.tube(Vector3(0.0, 0.35, 0.0), 0.015, 0.055, 0.055, Paint.IRON.darkened(0.3), 8)
+	for x in [-0.09, 0.09]:
+		body.box(Vector3(x, 0.33, 0.0), Vector3(0.018, 0.12, 0.018), Paint.STEEL)
+	body.box(Vector3(0.0, 0.39, 0.0), Vector3(0.2, 0.018, 0.018), Paint.STEEL)
+	var lens := Basis(Vector3.RIGHT, -PI / 2.0)
+	body.tube(Vector3(0.0, 0.13, -0.09), 0.04, 0.075, 0.075, Paint.STEEL, 12, lens)
+	body.tube(Vector3(0.0, 0.13, -0.12), 0.012, 0.06, 0.06, Color("e6e1c8"), 12, lens)
+	lit.tube(Vector3(0.0, 0.13, -0.122), 0.016, 0.063, 0.063, LAMP_GLASS.lightened(0.2), 12, lens)
+	# A small red one on the side.
+	body.tube(Vector3(0.1, 0.13, 0.0), 0.02, 0.035, 0.035, Color("8f2a36"), 8, Basis(Vector3.BACK, -PI / 2.0))
+
+
+# A tall rounded pump with a clock face and a glass globe, on a bit of the old servo's island.
+static func _bowser(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(1.8, 0.12, 0.72), CONCRETE)
+	blocks.box(Vector3(0.0, 0.125, 0.0), Vector3(1.7, 0.01, 0.62), CONCRETE.lightened(0.1))
+	for x in [-0.9, 0.9]:
+		blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.04, 0.12, 0.72), Color("e8c84a"))
+	var at := Vector3(-0.2, 0.12, 0.0)
+	blocks.loft([[0.0, 0.23, 0.18], [0.08, 0.245, 0.19], [0.92, 0.245, 0.19], [1.06, 0.22, 0.17], [1.14, 0.16, 0.12]], BOWSER_RED, at)
+	# A cream band, and a door low on the front.
+	blocks.box(at + Vector3(0.0, 0.66, 0.0), Vector3(0.5, 0.06, 0.39), Paint.CHINA)
+	blocks.box(at + Vector3(0.0, 0.34, -0.19), Vector3(0.3, 0.42, 0.012), BOWSER_RED.darkened(0.18))
+	blocks.box(at + Vector3(0.1, 0.36, -0.198), Vector3(0.03, 0.06, 0.012), Paint.STEEL)
+	# The clock face that counted the gallons.
+	var face := Basis(Vector3.RIGHT, -PI / 2.0)
+	var dial := at + Vector3(0.0, 0.9, -0.19)
+	blocks.tube(dial, 0.025, 0.155, 0.155, Paint.STEEL, 14, face)
+	blocks.tube(dial + Vector3(0.0, 0.0, -0.02), 0.012, 0.13, 0.13, Paint.CHINA, 14, face)
+	for i in 8:
+		var round_it := Vector2.from_angle(i * TAU / 8.0) * 0.105
+		blocks.box(dial + Vector3(round_it.x, round_it.y, -0.034), Vector3(0.018, 0.018, 0.004), Color("2a2438"))
+	_rod(blocks, dial + Vector3(0.0, 0.0, -0.036), dial + Vector3(-0.06, 0.07, -0.036), 0.012, BOWSER_RED.darkened(0.3))
+	# A chrome neck and the glass globe, with a red band round it.
+	blocks.tube(at + Vector3(0.0, 1.14, 0.0), 0.1, 0.06, 0.06, Paint.STEEL, 8)
+	blocks.lump(at + Vector3(0.0, 1.38, 0.0), Vector3(0.34, 0.3, 0.34), Paint.CHINA, 10)
+	blocks.tube(at + Vector3(0.0, 1.33, 0.0), 0.06, 0.168, 0.168, BOWSER_RED, 12)
+	blocks.tube(at + Vector3(0.0, 1.52, 0.0), 0.03, 0.05, 0.04, BOWSER_RED, 8)
+	# The hose out of its side, looped down and up to the nozzle on its hook.
+	var side := at + Vector3(-0.25, 0.0, 0.0)
+	var hose := [side + Vector3(0.0, 0.82, 0.05), side + Vector3(-0.08, 0.6, 0.02), side + Vector3(-0.12, 0.34, -0.03), side + Vector3(-0.08, 0.24, -0.08),
+		side + Vector3(-0.04, 0.4, -0.12), side + Vector3(-0.02, 0.62, -0.12)]
+	for i in hose.size() - 1:
+		_rod(blocks, hose[i], hose[i + 1], 0.04, HOSE, 0.04)
+	blocks.box(side + Vector3(0.0, 0.7, -0.12), Vector3(0.05, 0.08, 0.06), Paint.STEEL)
+	_rod(blocks, side + Vector3(-0.02, 0.66, -0.12), side + Vector3(-0.1, 0.62, -0.2), 0.03, Paint.STEEL)
+	# A tin of oil on the island beside it.
+	blocks.tube(Vector3(0.55, 0.13, -0.05), 0.2, 0.08, 0.08, Color("e8c84a"), 10)
+	blocks.tube(Vector3(0.55, 0.33, -0.05), 0.02, 0.06, 0.06, Paint.IRON, 10)
+	blocks.box(Vector3(0.55, 0.2, -0.13), Vector3(0.1, 0.06, 0.004), Paint.CHINA)
+
+
+# Enamel, chipped at the edges, hanging on two hooks from an arm off a post: a long plate, so SERVICE is big enough to read.
+static func _enamel_sign(blocks: Blocks) -> void:
+	# The post stands behind the plate's end, and the arm comes forward off it to hang the plate over the front.
+	var post := Vector3(0.86, 0.0, 0.34)
+	var plate := Vector3(-0.1, 1.1, 0.2)
+	var arm := 1.5
+	blocks.box(post + Vector3(0.0, 0.03, 0.0), Vector3(0.22, 0.06, 0.22), Paint.STONES[1])
+	blocks.box(post + Vector3(0.0, arm / 2.0 + 0.03, 0.0), Vector3(0.07, arm, 0.07), Paint.IRON)
+	blocks.box(Vector3(post.x, arm, 0.27), Vector3(0.05, 0.05, 0.16), Paint.IRON)
+	var arm_from := plate.x - ENAMEL_PLATE.x / 2.0 + 0.04
+	blocks.box(Vector3((arm_from + post.x) / 2.0, arm, plate.z), Vector3(post.x - arm_from, 0.05, 0.05), Paint.IRON)
+	_rod(blocks, Vector3(post.x, arm - 0.3, post.z), Vector3(post.x, arm, plate.z + 0.02), 0.035, Paint.IRON)
+	_rod(blocks, Vector3(post.x, arm - 0.3, post.z - 0.04), Vector3(post.x - 0.3, arm, plate.z), 0.03, Paint.IRON)
+	var top := plate.y + ENAMEL_PLATE.y / 2.0
+	for x in [-1.0, 1.0]:
+		blocks.box(Vector3(plate.x + x * (ENAMEL_PLATE.x / 2.0 - 0.1), (top + arm) / 2.0, plate.z), Vector3(0.012, arm - top, 0.012), Paint.STEEL)
+	blocks.box(plate, Vector3(ENAMEL_PLATE.x, ENAMEL_PLATE.y, 0.025), ENAMEL_WORDS)
+	blocks.box(plate + Vector3(0.0, 0.0, -0.004), Vector3(ENAMEL_PLATE.x - 0.06, ENAMEL_PLATE.y - 0.06, 0.025), ENAMEL)
+	_lines(blocks, ["SERVICE"], ENAMEL_WORDS, plate + Vector3(0.0, 0.0, -0.02), word_dot("find_enamel_sign"))
+	# Chips, where the enamel's gone and the iron shows.
+	for chip in [Vector3(0.82, 0.2, 0.0), Vector3(-0.85, -0.14, 0.0), Vector3(-0.4, 0.22, 0.0), Vector3(0.86, -0.21, 0.0), Vector3(0.3, -0.23, 0.0)]:
+		blocks.box(plate + chip + Vector3(0.0, 0.0, -0.0145), Vector3(0.035, 0.03, 0.004), Color("2a2438"))
+
+
+# A wide whitewashed concrete milestone with a pitched top, BRISBANE across it and the miles big under that, and the dirt it
+# came up with still round its foot.
+static func _mile_post(blocks: Blocks) -> void:
+	var wide := MILE.x
+	var high := MILE.y
+	var deep := MILE.z
+	blocks.box(Vector3(0.0, high / 2.0, 0.0), Vector3(wide, high, deep), MILE_POST)
+	# The pitched top, sloping both ways from a ridge along the middle.
+	var ridge := high + 0.1
+	for side in [-1.0, 1.0]:
+		var low: float = deep / 2.0 * side
+		blocks.face([Vector3(-wide / 2.0, high, low), Vector3(wide / 2.0, high, low), Vector3(wide / 2.0, ridge, 0.0), Vector3(-wide / 2.0, ridge, 0.0)],
+			Vector3(0.0, deep / 2.0, side * 0.1).normalized(), MILE_POST.darkened(0.06))
+	for x in [-1.0, 1.0]:
+		blocks.face([Vector3(x * wide / 2.0, high, -deep / 2.0), Vector3(x * wide / 2.0, high, deep / 2.0), Vector3(x * wide / 2.0, ridge, 0.0)],
+			Vector3(x, 0.0, 0.0), MILE_POST)
+	var front := -deep / 2.0 - 0.003
+	blocks.box(Vector3(0.0, high - 0.035, front + 0.001), Vector3(wide, 0.04, 0.004), MILE_INK)
+	# Under the ink line along the top, where to, and the miles under that.
+	var dot := word_dot("find_mile_post")
+	var to := PixelFont.rows_of(MILE_TO)
+	var top := high - 0.09
+	_words(blocks, to, MILE_INK, Vector3(0.0, top, front), dot)
+	top -= (to.size() + LINE_GAP / 2) * dot.y
+	_words(blocks, PixelFont.rows_of(MILE_MILES), MILE_INK, Vector3(0.0, top, front), dot * MILES_BIGGER)
+	for i in 8:
+		var round_it := Vector2.from_angle(i * TAU / 8.0 + 0.4) * Vector2(0.86, 0.16)
+		blocks.lump(Vector3(round_it.x, 0.04, round_it.y), Vector3(0.2, 0.08, 0.14), SOIL.lightened(0.1 * (i % 2)), 6)
+
+
+# Green slats on dark iron ends, as high as the park bench, so friends sit on it the same.
+static func _bus_bench(blocks: Blocks) -> void:
+	var top: float = SEAT_TOPS.find_bus_bench
+	for x in [-0.86, 0.0, 0.86]:
+		var iron := BENCH_IRON if x != 0.0 else BENCH_IRON.darkened(0.2)
+		blocks.box(Vector3(x, (top - 0.04) / 2.0, -0.2), Vector3(0.06, top - 0.04, 0.06), iron)
+		blocks.box(Vector3(x, 0.34, 0.19), Vector3(0.06, 0.68, 0.06), iron)
+		blocks.box(Vector3(x, top - 0.06, -0.02), Vector3(0.06, 0.04, 0.46), iron)
+		if x != 0.0:
+			blocks.box(Vector3(x, 0.45, -0.05), Vector3(0.07, 0.04, 0.42), iron)
+			blocks.box(Vector3(x, 0.37, -0.24), Vector3(0.05, 0.16, 0.05), iron)
+	for i in 3:
+		blocks.box(Vector3(0.0, top - 0.02, -0.21 + i * 0.14), Vector3(1.84, 0.04, 0.12), BENCH_GREEN if i % 2 == 0 else BENCH_GREEN.darkened(0.12))
+	for i in 2:
+		blocks.box(Vector3(0.0, 0.42 + i * 0.16, 0.2), Vector3(1.84, 0.12, 0.035), BENCH_GREEN if i == 0 else BENCH_GREEN.darkened(0.12))
+
+
+# An oil drum painted sky blue by the kids, with their flowers round it, full of soil and growing.
+static func _drum_planter(blocks: Blocks) -> void:
+	blocks.tube(Vector3.ZERO, 0.62, 0.3, 0.3, DRUM_BLUE, 14)
+	for y in [0.0, 0.2, 0.41, 0.6]:
+		blocks.tube(Vector3(0.0, y, 0.0), 0.025, 0.31, 0.31, DRUM_BLUE.darkened(0.2), 14)
+	blocks.tube(Vector3(0.0, 0.58, 0.0), 0.03, 0.28, 0.28, SOIL, 14)
+	# Painted flowers and a sun, a bit wobbly.
+	var paints := [Color("ffd45c"), Color("d94a3d"), Paint.CHINA, Color("f5b3cb"), Color("ffd45c"), Color("ef8a2c")]
+	for i in 6:
+		var angle := i * TAU / 6.0 + 0.3
+		var turn := Basis(Vector3.UP, angle)
+		var out := turn * Vector3.FORWARD
+		var high := 0.28 + 0.1 * (i % 2)
+		blocks.box(out * 0.304 + Vector3.UP * (high - 0.08), Vector3(0.02, 0.16, 0.006), Color("4fa75a"), turn)
+		blocks.box(out * 0.306 + Vector3.UP * high, Vector3(0.09, 0.09, 0.006), paints[i], turn)
+		blocks.box(out * 0.309 + Vector3.UP * high, Vector3(0.035, 0.035, 0.006), Color("ef8a2c") if i % 3 != 2 else Color("d94a3d"), turn)
+	for i in 7:
+		var spot := Vector2.ZERO if i == 0 else Vector2.from_angle(i * TAU / 6.0) * 0.15
+		blocks.lump(Vector3(spot.x, 0.68, spot.y), Vector3(0.2, 0.16, 0.2), Paint.STALK, 6)
+		blocks.lump(Vector3(spot.x, 0.8 + 0.04 * (i % 3), spot.y), Vector3.ONE * 0.12, Paint.FLOWERS[i % 4], 5)
+
+
+# A pressed-steel tractor seat on a post, with its drain slots, on a plate to stand on. As low as a milking stool is.
+static func _tractor_seat(blocks: Blocks) -> void:
+	var top: float = SEAT_TOPS.find_tractor_seat
+	blocks.tube(Vector3.ZERO, 0.02, 0.19, 0.19, Paint.IRON.darkened(0.2), 10)
+	for i in 3:
+		var foot := Vector2.from_angle(i * TAU / 3.0 + PI / 2.0) * 0.14
+		_rod(blocks, Vector3(foot.x, 0.02, foot.y), Vector3(0.0, top - 0.12, 0.0), 0.035, Paint.IRON)
+	blocks.tube(Vector3(0.0, top - 0.14, 0.0), 0.1, 0.035, 0.035, Paint.STEEL, 8)
+	blocks.tube(Vector3(0.0, top - 0.05, 0.0), 0.05, 0.15, 0.2, TRACTOR_RED, 12)
+	# The back rises in a lip, as a tractor seat's does.
+	for i in 5:
+		var angle := PI / 2.0 + (i - 2) * 0.42
+		var round_it := Vector2(cos(angle), sin(angle)) * 0.19
+		blocks.box(Vector3(round_it.x, top + 0.03, round_it.y), Vector3(0.1, 0.07, 0.035), TRACTOR_RED.darkened(0.08), Basis(Vector3.UP, -angle + PI / 2.0))
+	for x in [-0.08, 0.0, 0.08]:
+		for z in [-0.06, 0.04]:
+			blocks.box(Vector3(x, top + 0.001, z), Vector3(0.025, 0.004, 0.06), Color("2a2438"))
+
+
+# A steel cream can with a faded red band, a lid and two handles.
+static func _cream_can(blocks: Blocks) -> void:
+	blocks.tube(Vector3.ZERO, 0.02, 0.15, 0.15, CAN.darkened(0.15), 12)
+	blocks.tube(Vector3(0.0, 0.02, 0.0), 0.28, 0.14, 0.14, CAN, 12)
+	blocks.tube(Vector3(0.0, 0.12, 0.0), 0.05, 0.143, 0.143, Color("b05a48"), 12)
+	blocks.tube(Vector3(0.0, 0.3, 0.0), 0.07, 0.14, 0.07, CAN, 12)
+	blocks.tube(Vector3(0.0, 0.37, 0.0), 0.06, 0.07, 0.07, CAN.darkened(0.05), 10)
+	blocks.tube(Vector3(0.0, 0.43, 0.0), 0.03, 0.088, 0.088, CAN.darkened(0.12), 10)
+	blocks.tube(Vector3(0.0, 0.46, 0.0), 0.03, 0.025, 0.025, CAN.darkened(0.2), 6)
+	for x in [-0.155, 0.155]:
+		blocks.box(Vector3(x, 0.32, 0.0), Vector3(0.03, 0.025, 0.1), CAN.darkened(0.25))
+
+
+# The old highway before the motorway, framed: a red road winding up the coast past little towns, the sea down one side.
+static func _road_map(blocks: Blocks) -> void:
+	var tilt := Basis(Vector3.RIGHT, 0.22)
+	var foot := Vector3(0.0, 0.0, -0.02)
+	var wide := 0.56
+	var high := 0.42
+	blocks.box(foot + Vector3(0.0, 0.02, 0.06), Vector3(0.5, 0.04, 0.16), FRAME.darkened(0.2))
+	_rod(blocks, _framed(foot, tilt, 0.0, high * 0.7, 0.03), foot + Vector3(0.0, 0.02, 0.12), 0.03, FRAME.darkened(0.2))
+	blocks.box(_framed(foot, tilt, 0.0, high / 2.0 + 0.02), Vector3(wide, high, 0.03), FRAME, tilt)
+	blocks.box(_framed(foot, tilt, 0.0, high / 2.0 + 0.02, -0.006), Vector3(wide - 0.07, high - 0.07, 0.03), MAP_PAPER, tilt)
+	# The sea's on my right as I look at it, with the coast down the side.
+	var paper := -0.0215
+	blocks.box(_framed(foot, tilt, 0.205, high / 2.0 + 0.02, paper), Vector3(0.08, high - 0.07, 0.004), MAP_SEA, tilt)
+	for bush in [Vector3(-0.15, 0.3, 0.1), Vector3(0.02, 0.12, 0.08), Vector3(-0.12, 0.1, 0.06)]:
+		blocks.box(_framed(foot, tilt, bush.x, bush.y, paper), Vector3(bush.z, bush.z * 0.7, 0.004), MAP_BUSH, tilt)
+	var road := [Vector2(-0.18, 0.06), Vector2(-0.08, 0.12), Vector2(-0.1, 0.2), Vector2(0.02, 0.26), Vector2(0.06, 0.34), Vector2(0.14, 0.4)]
+	for i in road.size() - 1:
+		_rod(blocks, _framed(foot, tilt, road[i].x, road[i].y, paper - 0.003), _framed(foot, tilt, road[i + 1].x, road[i + 1].y, paper - 0.003), 0.018, MAP_ROAD, 0.018)
+	for town in [road[1], road[3], road[5]]:
+		blocks.box(_framed(foot, tilt, town.x, town.y, paper - 0.008), Vector3(0.026, 0.026, 0.004), Color("2a2438"), tilt)
+
+
+# A spot on the framed map, from the front: x to my right and y up from its foot, z out of it, all tilted back.
+static func _framed(foot: Vector3, tilt: Basis, x: float, y: float, z := 0.0) -> Vector3:
+	return foot + tilt * Vector3(-x, y, z)
+
+
+# A round clock off a servo wall, in a red rim, on a little stand.
+static func _servo_clock(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(0.3, 0.04, 0.14), Paint.IRON.darkened(0.2))
+	for x in [-0.08, 0.08]:
+		blocks.box(Vector3(x, 0.07, 0.0), Vector3(0.03, 0.08, 0.03), Paint.IRON.darkened(0.2))
+	var middle := Vector3(0.0, 0.26, 0.03)
+	var face := Basis(Vector3.RIGHT, -PI / 2.0)
+	blocks.tube(middle, 0.06, 0.18, 0.18, CLOCK_RIM, 16, face)
+	blocks.tube(middle + Vector3(0.0, 0.0, -0.06), 0.008, 0.15, 0.15, Paint.CHINA, 16, face)
+	for i in 12:
+		var round_it := Vector2.from_angle(i * TAU / 12.0) * 0.125
+		var big := 0.026 if i % 3 == 0 else 0.014
+		blocks.box(middle + Vector3(round_it.x, round_it.y, -0.07), Vector3(big, big, 0.004), Color("2a2438"))
+	_rod(blocks, middle + Vector3(0.0, 0.0, -0.072), middle + Vector3(-0.05, 0.05, -0.072), 0.016, Color("2a2438"))
+	_rod(blocks, middle + Vector3(0.0, 0.0, -0.074), middle + Vector3(0.0, 0.1, -0.074), 0.012, Color("2a2438"))
+	_rod(blocks, middle + Vector3(0.0, -0.02, -0.076), middle + Vector3(0.07, 0.08, -0.076), 0.006, CLOCK_RIM)
+
+
+# A tin cooler, green with a cream lid, a chrome handle and catch, and the knocks of every cricket match.
+static func _cooler(blocks: Blocks) -> void:
+	blocks.loft([[0.0, 0.26, 0.15], [0.03, 0.27, 0.16], [0.26, 0.27, 0.16]], COOLER)
+	blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.56, 0.08, 0.34), Paint.CHINA)
+	blocks.box(Vector3(0.0, 0.345, 0.0), Vector3(0.52, 0.01, 0.3), Paint.CHINA.darkened(0.06))
+	for x in [-0.17, 0.17]:
+		blocks.box(Vector3(x, 0.37, 0.0), Vector3(0.025, 0.05, 0.025), Paint.STEEL)
+	blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.38, 0.025, 0.03), Paint.STEEL)
+	blocks.box(Vector3(0.0, 0.25, -0.168), Vector3(0.06, 0.07, 0.012), Paint.STEEL)
+	for x in [-0.27, 0.27]:
+		for z in [-0.16, 0.16]:
+			blocks.box(Vector3(x, 0.03, z), Vector3(0.04, 0.06, 0.04), Paint.STEEL)
+	blocks.box(Vector3(0.12, 0.1, -0.163), Vector3(0.06, 0.04, 0.004), COOLER.darkened(0.3))
+
+
+# A blue milk crate: a frame of bars round an open middle.
+static func _milk_crate(blocks: Blocks) -> void:
+	var half := 0.21
+	var high := 0.3
+	blocks.box(Vector3(0.0, 0.0125, 0.0), Vector3(half * 2.0, 0.025, half * 2.0), CRATE.darkened(0.15))
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			blocks.box(Vector3(x * (half - 0.02), high / 2.0, z * (half - 0.02)), Vector3(0.04, high, 0.04), CRATE)
+	for y in [0.1, 0.19, high - 0.02]:
+		var thick := 0.04 if y > 0.2 else 0.022
+		for side in [-1.0, 1.0]:
+			blocks.box(Vector3(0.0, y, side * (half - 0.01)), Vector3(half * 2.0, thick, 0.02), CRATE)
+			blocks.box(Vector3(side * (half - 0.01), y, 0.0), Vector3(0.02, thick, half * 2.0), CRATE.darkened(0.08))
+	for along in [-0.1, 0.0, 0.1]:
+		for side in [-1.0, 1.0]:
+			blocks.box(Vector3(along, high / 2.0, side * (half - 0.01)), Vector3(0.02, high - 0.02, 0.02), CRATE)
+			blocks.box(Vector3(side * (half - 0.01), high / 2.0, along), Vector3(0.02, high - 0.02, 0.02), CRATE.darkened(0.08))
+
+
+# White enamel with a blue rim and handle, chipped, the spout to one side and the handle the other.
+static func _enamel_jug(blocks: Blocks) -> void:
+	blocks.tube(Vector3.ZERO, 0.015, 0.1, 0.1, ENAMEL, 12)
+	blocks.tube(Vector3(0.0, 0.015, 0.0), 0.17, 0.1, 0.082, JUG, 12)
+	blocks.tube(Vector3(0.0, 0.185, 0.0), 0.025, 0.086, 0.09, ENAMEL, 12)
+	_rod(blocks, Vector3(-0.07, 0.19, 0.0), Vector3(-0.13, 0.22, 0.0), 0.04, JUG)
+	blocks.box(Vector3(0.11, 0.16, 0.0), Vector3(0.06, 0.022, 0.022), ENAMEL)
+	blocks.box(Vector3(0.135, 0.11, 0.0), Vector3(0.022, 0.1, 0.022), ENAMEL)
+	blocks.box(Vector3(0.11, 0.06, 0.0), Vector3(0.05, 0.022, 0.022), ENAMEL)
+	for chip in [Vector3(0.03, 0.06, -0.097), Vector3(-0.05, 0.14, -0.08), Vector3(0.06, 0.17, -0.06)]:
+		blocks.box(chip, Vector3(0.022, 0.02, 0.006), Color("2a2438"), Basis(Vector3.UP, atan2(-chip.x, -chip.z)))
+
+
+# A square kero tin, rusting, with a blank label panel, its cap and a wire handle.
+static func _kero_tin(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.16, 0.0), Vector3(0.22, 0.32, 0.22), TIN)
+	blocks.box(Vector3(0.0, 0.325, 0.0), Vector3(0.235, 0.012, 0.235), TIN.darkened(0.15))
+	blocks.box(Vector3(0.0, 0.17, -0.112), Vector3(0.17, 0.18, 0.004), Color("a8473a"))
+	blocks.box(Vector3(0.0, 0.2, -0.115), Vector3(0.17, 0.025, 0.004), Paint.CHINA)
+	for rust in [Vector3(0.07, 0.05, 0.05), Vector3(-0.06, 0.28, 0.04), Vector3(0.08, 0.27, 0.03)]:
+		blocks.box(Vector3(rust.x, rust.y, -0.113), Vector3(rust.z, rust.z * 0.8, 0.004), RUST)
+	blocks.tube(Vector3(0.06, 0.33, 0.06), 0.035, 0.025, 0.025, Paint.STEEL, 8)
+	for x in [-0.08, 0.08]:
+		blocks.box(Vector3(x, 0.36, 0.0), Vector3(0.012, 0.06, 0.012), Paint.STEEL)
+	blocks.box(Vector3(0.0, 0.39, 0.0), Vector3(0.17, 0.014, 0.014), Paint.STEEL)
+
+
+static func _table(blocks: Blocks) -> void:
+	var top: float = TOPS.town_table
+	blocks.box(Vector3(0.0, top - 0.03, 0.0), Vector3(1.86, 0.06, 0.82), Paint.SLATS)
+	for x in [-0.84, 0.84]:
+		for z in [-0.34, 0.34]:
+			blocks.box(Vector3(x, (top - 0.06) / 2.0, z), Vector3(0.08, top - 0.06, 0.08), Paint.TIMBER)
+	blocks.box(Vector3(0.0, 0.2, 0.0), Vector3(1.7, 0.04, 0.6), Paint.TIMBER_SHADE)
+
+
+static func _shelf(blocks: Blocks) -> void:
+	var top: float = TOPS.town_shelf
+	for x in [-0.92, 0.92]:
+		for z in [-0.3, 0.3]:
+			blocks.box(Vector3(x, (top + 0.05) / 2.0, z), Vector3(0.08, top + 0.05, 0.08), Paint.TIMBER)
+	for y in [0.4, top]:
+		blocks.box(Vector3(0.0, y - 0.03, 0.0), Vector3(1.9, 0.06, 0.7), Paint.SLATS)
+		blocks.box(Vector3(0.0, y - 0.03, -0.35), Vector3(1.9, 0.08, 0.03), Paint.CUT_WOOD)
+	blocks.box(Vector3(0.0, 0.1, 0.0), Vector3(1.8, 0.04, 0.6), Paint.TIMBER_SHADE)

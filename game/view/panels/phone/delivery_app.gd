@@ -56,7 +56,7 @@ func show_all() -> void:
 	add_child(_coming)
 	add_child(PhonePanel.words(ABOUT))
 	for who in Pages.BUSINESSES:
-		if who in Pages.HIDDEN:
+		if not Pages.is_listed(who):
 			continue
 		add_child(BusinessRow.new(who, show_one.bind(who)))
 	refresh()
@@ -164,7 +164,7 @@ func _show_sum() -> void:
 	var state := Session.state
 	var wants := goods()
 	var whens := _ways.keys().map(func(how): return Pages.when(state, Pages.due(state, from, how)))
-	var now := [from, way, wants, state.money, whens, state.orders.size()]
+	var now := [from, way, wants, state.money, whens, Orders.counted(state)]
 	if _shown == now:
 		return
 	_shown = now
@@ -189,7 +189,7 @@ static func why_not(state: Dictionary, wants: Dictionary, total: int) -> String:
 		return ""
 	if Pages.stacks(wants) > Pages.STACKS:
 		return Orders.TOO_MUCH % [Pages.stacks(wants), Pages.STACKS]
-	if state.orders.size() >= Pages.MOST_ORDERS:
+	if Orders.counted(state) >= Pages.MOST_ORDERS:
 		return Orders.TOO_MANY % Pages.MOST_ORDERS
 	return "That's more than the $%d we have." % state.money if total > state.money else ""
 
@@ -199,9 +199,10 @@ func _place() -> void:
 	show_all()
 
 
+# The town pallet isn't the phone's, so it's left out.
 func _show_coming() -> void:
 	var state := Session.state
-	var ids: Array = state.orders.keys()
+	var ids: Array = state.orders.keys().filter(func(id): return state.orders[id].from != TownTrade.FROM)
 	ids.sort_custom(func(a, b): return state.orders[a].due < state.orders[b].due)
 	var now := ids.map(func(id): return [id, state.orders[id].is_out, _when(state.orders[id]), id == _cancels])
 	if _shown == [now]:

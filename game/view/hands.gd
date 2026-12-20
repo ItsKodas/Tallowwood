@@ -684,9 +684,27 @@ func let_go() -> void:
 		stop()
 
 
+# Whether F hops me into Wal's cab: it's waiting at the stand, I'm at the stop at the land's west end, and I'm facing it.
+# Then it comes before anything else F would use.
+func can_hop_in() -> bool:
+	return Session.is_in() and faces_the_cab(Session.state, Session.me, _folks.spot, _folks.facing)
+
+
+# Facing west within this much, the cab's what I mean.
+const FACES_THE_CAB := PI / 3.0
+
+
+static func faces_the_cab(in_state: Dictionary, me: String, spot: Vector2, facing: float) -> bool:
+	return Homestead.where_of(in_state, me) == Town.STOP and Taxi.cab_of(in_state, "out").get("doing", "") == "waiting" \
+		and Taxi.at_the_stand(spot) and Vector2.from_angle(facing).dot(Vector2.LEFT) >= cos(FACES_THE_CAB) - 0.0001
+
+
 # The thing I'd use from here, or 0: storage, a painted sign or a bed, whichever is closest. Piles come last, because I can
 # stand on them.
 func usable() -> int:
+	# Away from the stop, nothing there is to hand, even where its cells are the same as mine in town.
+	if _folks.is_away():
+		return 0
 	# Standing behind a bell, it's the bell, not the table or crate it's on.
 	var bell := bell_behind()
 	if bell != 0:
@@ -706,6 +724,8 @@ func usable() -> int:
 
 # The finished bell I'm standing behind to serve at, or 0. The nearest, if there's more than one.
 func bell_behind() -> int:
+	if _folks.is_away():
+		return 0
 	var best := 0
 	var least := INF
 	for id in Session.state.builds:
@@ -721,6 +741,8 @@ func bell_behind() -> int:
 
 # When there's nothing to use from here, it might only be that I'm behind it.
 func point_out_front() -> void:
+	if _folks.is_away():
+		return
 	for build in Session.state.builds.values():
 		if can_use(build, _folks.held) and _why_not_reach(build) == Homestead.FROM_FRONT:
 			_say(Homestead.FROM_FRONT)
@@ -730,6 +752,8 @@ func point_out_front() -> void:
 
 # The finished workbench that's close enough to use, or 0.
 func bench_beside() -> int:
+	if _folks.is_away():
+		return 0
 	var best := 0
 	var least := INF
 	for id in Session.state.builds:
@@ -781,8 +805,8 @@ static func is_seat(build: Dictionary) -> bool:
 
 # The seat right beside me, or 0 if there's something else I'm closer to facing.
 func seat_beside() -> int:
-	# Behind a bell on a picnic table, I'm there to serve.
-	if bell_behind() != 0:
+	# Behind a bell on a picnic table, I'm there to serve. Away from the stop there's nothing to sit on of ours.
+	if _folks.is_away() or bell_behind() != 0:
 		return 0
 	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
 	var best := 0
@@ -840,7 +864,10 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	# it's picked from, so this comes first. Dragging it as a ghost keeps it.
 	if mode != "" and not _moves_held or not in_build:
 		clear_selection()
-	if not is_free or _folks.is_asleep():
+	# Away from the stop my hands stand down: no tool swings, nothing's placed, drawn or hung.
+	if _folks.is_away() and mode != "":
+		stop()
+	if not is_free or _folks.is_asleep() or _folks.is_away():
 		_is_pressed = false
 		_was_pressed = false
 		_is_dragging = false
@@ -1932,6 +1959,8 @@ func _why_not_down(cell: Vector2i) -> String:
 
 # Puts what's in my hand into the storage or onto the pile under the pointer, or down on the ground.
 func put_in_at_pointer() -> void:
+	if _folks.is_away():
+		return
 	# With the can in my hand, it goes into a tank, or fills up at a pond.
 	var is_pouring := _folks.held == Things.WATERING_CAN
 	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)

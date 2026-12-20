@@ -322,7 +322,7 @@ func test_items_beside_the_chips(t):
 	app.add_item_button.pressed.emit()
 	await picks(phone, [crate])
 	t.ok(app.is_adding(), "+ Item opens it")
-	t.eq(app.grid_items(), Storing.items_for("crate"), "every item a crate can hold, in order")
+	t.eq(app.grid_items(), Storing.nameable("crate"), "every item a crate can hold but town things, in order")
 	app.grid_button("bricks").pressed.emit()
 	t.eq(asked.back(), ["takes", {"ids": [crate], "tag": "", "item": "bricks", "is_on": true}], "clicking one adds it")
 	await picks(phone, [crate])
@@ -388,7 +388,7 @@ func test_storage_taken_down_drops_out(t):
 func test_panel_fits_at_1090x617(t):
 	in_session()
 	var tags := Storing.tags_for("crate")
-	t.eq(tags.size(), 9, "a crate has 9 tags")
+	t.eq(tags.size(), 10, "a crate has 10 tags")
 	var items := ["glass", "bricks", "wireless", "flashlight", "hiking_pack", "pineapple_tops"]
 	var crate := put("crate", AT, {"tags": tags, "items": items, "by": SAM})
 	var other := put("shelves", AT + Vector2i(2, 0), {"tags": ["Food"], "items": [], "by": SAM})
@@ -496,7 +496,8 @@ func test_world_panel_takes_at_most_two_lines(t):
 	await tree.process_frame
 	t.eq(_says(other).map(func(one): return one.text), ["Takes: Food, Glass"], "a short one is all there")
 	# The panel's wider than the line first wraps at, so what fits in two lines at its real width is all there.
-	var some := {"tags": Storing.tags_for("shelves"), "items": ["glass", "loaves", "bricks"], "by": SAM}
+	# Every tag but Town, as before town things came.
+	var some := {"tags": Storing.tags_for("shelves").filter(func(tag): return tag != "Town"), "items": ["glass", "loaves", "bricks"], "by": SAM}
 	var middling := put("shelves", AT + Vector2i(8, 0), some)
 	var third := StoragePanel.new(middling)
 	tree.root.add_child(third)
@@ -683,6 +684,21 @@ func test_paste_greyed_when_none_can_take_it(t):
 	t.ok(not app.paste_button.disabled, "the crate can")
 	phone.free()
 	leave_session()
+
+
+# Town things go only by their tag: no icon of their own on the chips or in + Item, and none is drawn.
+func test_town_things_go_by_their_tag(t):
+	in_session()
+	var crate := put("crate", AT, {"tags": ["Town"], "items": ["glass", "neon_star"], "by": SAM})
+	Icons.kept.clear()
+	var phone: PhonePanel = await opened()
+	var app: StorageApp = await picks(phone, [crate])
+	t.ok(app.chip("Town") != null, "a Town chip")
+	t.ok(app.wanted_button("glass") != null and app.wanted_button("neon_star") == null, "a town thing named on its own isn't shown")
+	app.add_item_button.pressed.emit()
+	await picks(phone, [crate])
+	t.ok(not app.grid_items().is_empty() and app.grid_items().all(func(item): return not TownStock.is_town(item)), "+ Item has none from town")
+	t.ok(Icons.kept.keys().all(func(key: String): return Things.FROM_TOWN.all(func(item: String): return not key.contains(item))), "no town icon drawn: %s" % [Icons.kept.keys()])
 
 
 func test_waste_chip_shows_for_a_crate(t):

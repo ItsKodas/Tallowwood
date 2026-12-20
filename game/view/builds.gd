@@ -55,6 +55,9 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # The one I'm moving, which is drawn where it's going instead.
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
+# The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
+# shown, and the builds drawn are always that world's.
+var shown := func() -> Dictionary: return Session.state
 var lifted := 0
 # What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
 var carried := {}
@@ -349,7 +352,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		_drawn[id].node.visible = id != lifted
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):
-			_drawn[id].node.position.y = Tops.high_of(Session.state, build, lowered)
+			_drawn[id].node.position.y = Tops.high_of(shown.call(), build, lowered)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):
@@ -388,9 +391,16 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			one.pop = maxf(one.pop - seconds, 0.0)
 			one.node.scale = Vector3.ONE * (1.0 + sin(one.pop / POP_SECONDS * PI) * 0.09)
 		one.lit = 0.0
+		# Neon and lamps from town shine only while they count as lit, as Rest has it: the OPEN sign while we're open, by
+		# day too, and the rest at night. Like a radio's dial, the lit part goes while what's round it goes see-through.
+		var is_town_lit: bool = one.has("town_lit") and one.build.left <= 0 and TownStock.is_lit(shown.call(), one.build.what, hour)
+		if one.has("town_lit"):
+			one.town_lit.visible = is_town_lit and gone_at(one.node.transform * one.glow.position, Iso.camera_basis().z) < DIAL_GONE
 		if one.glow == null or one.build.left > 0:
 			continue
 		var brightness := (1.0 if is_fire_time else 0.0) if one.build.what == "campfire" else lamps
+		if one.has("town_lit") and not is_town_lit:
+			brightness = 0.0
 		for fire in one.fires:
 			fire.emitting = is_fire_time
 		one.glow.visible = brightness > 0.1
@@ -441,6 +451,10 @@ func lights() -> Array:
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
+			_:
+				var light := TownThingsLook.light_of(one.build.what)
+				if not light.is_empty():
+					out.append({"at": stands * (light.at as Vector3), "reach": light.reach, "color": (light.color as Color) * one.lit})
 	return out
 
 
@@ -488,12 +502,14 @@ func _make(build: Dictionary) -> Dictionary:
 	var shape := MeshInstance3D.new()
 	var inside := MeshInstance3D.new()
 	var stakes := _stakes(build).node() if Things.BUILDS[build.what].hits > 0 else MeshInstance3D.new()
-	node.transform = BuildLook.standing_at(build, Tops.high_of(Session.state, build, lowered))
+	node.transform = BuildLook.standing_at(build, Tops.high_of(shown.call(), build, lowered))
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
 	if build.what in ["campfire", "lantern"]:
 		_add_light(out)
+	if TownStock.is_town_build(build.what) and TownThingsLook.lit_mesh(build.what) != null:
+		_light_town(out)
 	if build.what == "birdbath":
 		out.birds = []
 		for i in 2:
@@ -562,6 +578,20 @@ func _add_light(one: Dictionary) -> void:
 		for fire in one.fires:
 			fire.position = Vector3.UP * 0.15
 			one.node.add_child(fire)
+
+
+# A town thing that lights up: its lit part, named Lit, shown while it's lit (see step), and a halo where its light comes from.
+func _light_town(one: Dictionary) -> void:
+	var lit := TownThingsLook.lit_part(one.build.what)
+	one.node.add_child(lit)
+	one.town_lit = lit
+	var light := TownThingsLook.light_of(one.build.what)
+	one.glow = Sparks.glow(light.halo, light.halo_size)
+	if light.halo == HALO:
+		_halo = one.glow.material_override
+	one.glow.position = light.at
+	one.glow.visible = false
+	one.node.add_child(one.glow)
 
 
 # Low at first and taller with each hit. It only looks finished once it is.

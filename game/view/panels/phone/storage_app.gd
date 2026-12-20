@@ -345,9 +345,10 @@ func _settable() -> Array:
 	return picked_ids.filter(func(id): return builds.has(id) and Storing.can_set(builds[id].what))
 
 
+# Those that can be set to take this one on its own. A town thing never can: it goes by its tag.
 func _holding(ids: Array, item: String) -> Array:
 	var builds: Dictionary = Session.state.builds
-	return ids.filter(func(id): return builds.has(id) and item in Storing.items_for(builds[id].what))
+	return ids.filter(func(id): return builds.has(id) and item in Storing.nameable(builds[id].what))
 
 
 func _show() -> void:
@@ -474,7 +475,7 @@ func _takes(state: Dictionary, settable: Array) -> Control:
 	for id in settable:
 		var takes: Variant = state.builds[id].get("takes")
 		for item in takes.items if takes != null else []:
-			if not _wanted.has(item):
+			if not _wanted.has(item) and not TownStock.is_town(item):
 				var button := _icon(item, _set_item.bind(item, false))
 				button.is_main = _wanted_by_all(settable, item)
 				_wanted[item] = button
@@ -488,14 +489,14 @@ func _takes(state: Dictionary, settable: Array) -> Control:
 	return flow
 
 
-# Every item any of them can hold, as icons. Clicking one adds it.
+# Every item any of them can hold, as icons, but what's from town, which goes by its tag. Clicking one adds it.
 func _adding(settable: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 2)
 	flow.add_theme_constant_override("v_separation", 2)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for id in settable:
-		for item in Storing.items_for(Session.state.builds[id].what):
+		for item in Storing.nameable(Session.state.builds[id].what):
 			if not _grid.has(item):
 				var button := _icon(item, _set_item.bind(item, true))
 				button.is_main = _wanted_by_all(settable, item)
