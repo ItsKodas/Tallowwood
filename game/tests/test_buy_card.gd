@@ -155,10 +155,10 @@ func test_a_late_answer_goes_nowhere(t):
 	main.look_closer(star)
 	await frames()
 	var card: BuyCard = main.panel
-	Session.answer_tag = Main.buy_tag(leaf)
+	Session.answer_tag = Main.buy_tag(leaf, card.ask)
 	Session.answered.emit("buy", Orders.TOO_DEAR)
 	t.eq(card.says(), "", "not this card's answer")
-	Session.answer_tag = Main.buy_tag(star)
+	Session.answer_tag = Main.buy_tag(star, card.ask)
 	Session.answered.emit("buy", Orders.TOO_DEAR)
 	t.eq(card.says(), Orders.TOO_DEAR, "this one's")
 	main.close_panel()
@@ -517,3 +517,344 @@ func test_the_card_sits_to_the_side(t):
 	window.content_scale_factor = was[1]
 	window.size = was[2]
 	close_main()
+
+
+# The first display in shop that shows item.
+func shows(shop: String, item: String) -> int:
+	for id: int in Town.displays(shop):
+		if Town.layout().builds[id].shows == item:
+			return id
+	return -1
+
+
+# A click on the count's - (way -1) or + (way 1).
+func press_count(card: BuyCard, way: int) -> void:
+	var button: ChunkyButton = card.count_box.get_child(0 if way < 0 else 2)
+	button.button_down.emit()
+	button.button_up.emit()
+
+
+# Sam's state as Session's, for a card made outside Main.
+func as_sam() -> Array:
+	var was := [Session.state, Session.me]
+	Session.state = land.state
+	Session.me = SAM
+	return was
+
+
+func test_card_reads_right_for_phone_stock(t):
+	t.eq(BuyCard.lines_for("tomato_seeds"), ["Tomato seeds", "$4 each", "Carry it home, no delivery fee"])
+	t.eq(BuyCard.lines_for("wireless"), ["Radio", "$40", "Carry it home, no delivery fee"])
+	t.eq(BuyCard.story_of("tomato_seeds"), "")
+	t.eq(BuyCard.lines_for("valve_radio"), ["Valve radio", "Plays the stations on the dial. From Ray's.", "$70", "Fits in your bag"])
+	t.eq(BuyCard.lines_for("canvas_awning")[-1], "Comes on tomorrow's town pallet, free")
+
+
+func test_buy_words(t):
+	t.eq(BuyCard.buy_words("tomato_seeds", 5), "Buy 5 for $20")
+	t.eq(BuyCard.buy_words("tomato_seeds", 1), "Buy 1 for $4")
+	t.eq(BuyCard.buy_words("wireless", 1), "Buy")
+	t.eq(BuyCard.buy_words("valve_radio", 1), "Buy")
+
+
+# F at every display in Ray's, Col's and Dot's opens a whole card, its price once in the head.
+func test_every_phone_stock_display_opens_its_card(t):
+	await open_main()
+	await to_town()
+	var seen := 0
+	for shop in ["rays", "cols", "dots"]:
+		for display: int in Town.displays(shop):
+			var item: String = Town.layout().builds[display].shows
+			stand_at(display)
+			main.look_closer(display)
+			await frames()
+			t.ok(main.panel is BuyCard, "%s's %s" % [shop, item])
+			if not main.panel is BuyCard:
+				continue
+			var card: BuyCard = main.panel
+			t.eq(card.item, item, "")
+			var prices := BuyCard.lines_for(item).filter(func(line): return line.begins_with("$"))
+			t.eq(prices.size(), 1, item)
+			var words := _words_in(card)
+			t.eq(words.count(prices[0]), 1, "%s's price shows once: %s" % [item, words])
+			if TownStock.is_phone_stock(item):
+				seen += 1
+				t.ok(BuyCard.PHONE_STOCK in words, item)
+			main.close_panel()
+			await frames()
+	t.ok(seen >= 10, "phone stock in all three: %d" % seen)
+	close_main()
+
+
+# Every label's text on a card.
+func _words_in(node: Node) -> Array:
+	var out := []
+	if node is PixelLabel:
+		out.append(node.text)
+	for child in node.get_children():
+		out.append_array(_words_in(child))
+	return out
+
+
+func test_a_count_only_for_stacking_phone_stock(t):
+	await open_main()
+	var tomato := shows("dots", "tomato_seeds")
+	await to_town(front_of(tomato))
+	stand_at(tomato)
+	main.look_closer(tomato)
+	await frames()
+	var card: BuyCard = main.panel
+	t.ok(card.count_box is KeepBox, "")
+	t.eq([card.count_box.many, card.count_box.least, card.count_box.most, card.count_box.is_shared], [1, 1, 20, false], "")
+	t.ok(card.count_box.get_children().all(func(part): return part.tooltip_text == ""), "no tips")
+	press_count(card, -1)
+	t.eq(card.many, 1, "never under 1")
+	press_count(card, 1)
+	t.eq(card.many, 2, "straight away, before it settles")
+	t.eq(card.buy_button.parts, [{"words": "Buy 2 for $8"}], "")
+	main.close_panel()
+	await frames()
+	# Room for 3 more.
+	fill_bar(SAM)
+	fill_pack(SAM)
+	var bar: Array = land.state.people[SAM].bar.duplicate(true)
+	bar[0] = {"item": "tomato_seeds", "count": Bag.stack_of("tomato_seeds") - 3}
+	land.set_person(SAM, {"bar": bar})
+	tell()
+	main.look_closer(tomato)
+	await frames()
+	card = main.panel
+	t.eq(card.count_box.most, 3, "")
+	main.close_panel()
+	await frames()
+	# No room at all.
+	fill_bar(SAM)
+	tell()
+	main.look_closer(tomato)
+	await frames()
+	card = main.panel
+	t.eq(card.count_box.most, 1, "")
+	main.close_panel()
+	await frames()
+	# A radio doesn't stack, and Lorna's star isn't phone stock.
+	for display in [shows("rays", "wireless"), lornas("neon_star")]:
+		stand_at(display)
+		main.look_closer(display)
+		await frames()
+		card = main.panel
+		t.eq([card.count_box, card.many], [null, 1], card.item)
+		main.close_panel()
+		await frames()
+	close_main()
+
+
+func test_no_room_never_offers_the_pallet(t):
+	start()
+	var was := as_sam()
+	var radish := shows("dots", "radish_seeds")
+	var card := BuyCard.new(radish)
+	card._ask()
+	card.hear(TownTrade.NO_ROOM % "Dot's")
+	t.eq(card.deliver, false, "")
+	t.eq(card.buy_button.parts, [{"words": BuyCard.buy_words(card.item, card.many)}], "")
+	t.ok(not card.buy_button.disabled, "Buy works")
+	t.eq(card.says(), "No room in your bag. Ring Dot's to have it delivered.", "")
+	card.free()
+	Session.state = was[0]
+	Session.me = was[1]
+
+
+# On the host: with a full bag at Dot's, nothing's paid and Buy stays Buy.
+func test_a_full_bag_at_dots(t):
+	await open_main()
+	var radish := shows("dots", "radish_seeds")
+	await to_town(front_of(radish))
+	stand_at(radish)
+	fill_bar(SAM)
+	fill_pack(SAM)
+	tell()
+	main.look_closer(radish)
+	await frames()
+	var card: BuyCard = main.panel
+	card.buy_button.pressed.emit()
+	tell()
+	await frames()
+	t.eq(land.state.money, 230, "")
+	t.ok(main.panel == card, "still open")
+	t.eq(card.says(), TownTrade.NO_ROOM % "Dot's", "")
+	t.eq(card.buy_button.parts, [{"words": "Buy 1 for $1"}], "")
+	t.ok(not card.buy_button.disabled, "")
+	close_main()
+
+
+func test_buy_wakes_up_with_no_answer_and_retries_the_same_ask(t):
+	start()
+	var was := as_sam()
+	var radish := shows("dots", "radish_seeds")
+	var card := BuyCard.new(radish)
+	var first := card.ask
+	card._ask()
+	t.ok(card.count_box.is_locked, "the count can't change while asking")
+	t.ok([card.count_box.get_child(0).disabled, card.count_box.get_child(2).disabled] == [true, true], "its buttons are greyed")
+	card._process(BuyCard.ANSWER_WAIT - 0.1)
+	t.ok(card.buy_button.disabled, "still waiting")
+	card._process(0.2)
+	t.eq([card.buy_button.disabled, card.is_asking, card.says()], [false, false, "No answer yet. Try again?"])
+	t.ok(card.waiting and card.count_box.is_locked, "the count stays locked after the wake-up")
+	card._ask()
+	t.eq(card.ask, first, "a retry is the same ask")
+	card.hear(TownTrade.NO_ROOM % "Dot's")
+	t.ok(card.ask != first and not card.waiting and not card.count_box.is_locked, "an answer starts a new ask")
+	t.ok(not card.count_box.get_child(2).disabled, "")
+	var late := BuyCard.new(radish)
+	var is_closed := [false]
+	late.closed.connect(func(): is_closed[0] = true)
+	late._ask()
+	late._process(BuyCard.ANSWER_WAIT + 0.1)
+	late.hear("")
+	t.ok(is_closed[0], "a late answer still closes the card")
+	var refused := BuyCard.new(radish)
+	var asked := refused.ask
+	refused._ask()
+	refused.stop_waiting()
+	t.ok(not refused.waiting and not refused.count_box.is_locked and refused.ask != asked, "what look_closer does when Session.ask fails")
+	# A locked count changes nothing.
+	var locked := BuyCard.new(radish)
+	locked._ask()
+	press_count(locked, 1)
+	t.eq(locked.many, 1, "locked")
+	for one in [card, late, refused, locked]:
+		one.free()
+	Session.state = was[0]
+	Session.me = was[1]
+
+
+func test_a_failed_ask_stops_waiting(t):
+	await open_main()
+	var radish := shows("dots", "radish_seeds")
+	await to_town(front_of(radish))
+	stand_at(radish)
+	main.look_closer(radish)
+	await frames()
+	var card: BuyCard = main.panel
+	var asked := card.ask
+	Session.me = ""
+	card.buy_button.pressed.emit()
+	Session.me = SAM
+	t.ok(not card.waiting and not card.count_box.is_locked, "")
+	t.ok(not card.is_asking and not card.buy_button.disabled, "Buy works again")
+	t.ok(card.ask != asked, "a fresh ask")
+	close_main()
+
+
+func test_buying_five_from_the_card(t):
+	await open_main()
+	var tomato := shows("dots", "tomato_seeds")
+	await to_town(front_of(tomato))
+	land.change({"do": "money", "money": 500})
+	tell()
+	stand_at(tomato)
+	main.look_closer(tomato)
+	await frames()
+	var card: BuyCard = main.panel
+	for i in 4:
+		press_count(card, 1)
+	t.eq(card.buy_button.parts, [{"words": "Buy 5 for $20"}], "")
+	var asked := card.ask
+	card.buy_button.pressed.emit()
+	t.eq(land.town_trade._answered[SAM], {"ask": asked, "why": ""}, "sent with its ask")
+	tell()
+	await frames()
+	t.eq(land.state.money, 480, "")
+	t.eq(bar_count(SAM, "tomato_seeds"), 5, "")
+	t.eq(main._overlay._floating.map(func(one): return one.text), ["-$20"], "")
+	t.eq(main.panel, null, "")
+	close_main()
+
+
+# The money goes red, and TOO_DEAR clears, by the price of as many as the count says.
+func test_the_money_line_counts_the_count(t):
+	await open_main()
+	var tomato := shows("dots", "tomato_seeds")
+	await to_town(front_of(tomato))
+	land.change({"do": "money", "money": 10})
+	tell()
+	stand_at(tomato)
+	main.look_closer(tomato)
+	await frames()
+	var card: BuyCard = main.panel
+	t.eq(card._money.color, Chunky.FAINT, "$4 of $10")
+	for i in 2:
+		press_count(card, 1)
+	t.eq(card._money.color, PlainLook.RATINGS.poor, "$12 of $10, straight away")
+	card.buy_button.pressed.emit()
+	tell()
+	await frames()
+	t.eq(card.says(), Orders.TOO_DEAR, "")
+	press_count(card, -1)
+	t.eq(card.says(), "", "$8 of $10")
+	close_main()
+
+
+func test_hidden_tags_are_left_out(t):
+	var tags := [{"at": Vector3.ZERO, "words": "$4", "is_sold": false, "cell": Vector2(51.0, 8.5)},
+		{"at": Vector3.ZERO, "words": "$40", "is_sold": false, "cell": Vector2(41.0, 8.5)}]
+	t.eq(Main.seen_tags(tags, func(cell): return cell.x > 50.0).map(func(tag): return tag.words), ["$4"])
+
+
+# Each tag says where its display's middle is.
+func test_tags_know_their_display(t):
+	await open_main()
+	await to_town(front_of(lornas("neon_star")))
+	var tags := main._town_folk.tags_in("lornas")
+	var displays := Town.displays("lornas")
+	for i in displays.size():
+		t.eq(tags[i].cell, Rect2(Town.area_of(Town.layout().builds[displays[i]])).get_center(), "")
+	close_main()
+
+
+# The longest phone-stock name, with its count and the red line for no room, fits the smallest window.
+func test_phone_stock_card_fits_the_smallest_window(t):
+	await open_main()
+	await to_town()
+	var longest := ""
+	for shop in TownStock.BUSINESSES:
+		for display: int in Town.displays(shop):
+			var item: String = Town.layout().builds[display].shows
+			if TownStock.is_phone_stock(item) and (longest == "" or Brush.words_size(Things.ITEMS[item].name, -1.0, Chunky.TITLE).x > Brush.words_size(Things.ITEMS[longest].name, -1.0, Chunky.TITLE).x):
+				longest = item
+	t.eq(Things.ITEMS[longest].name, "Strawberry runners", "")
+	var display := shows("dots", longest)
+	var window := main.get_window()
+	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(UiSize.LEAST_ROOM)
+	for steps in [-4, 8]:
+		window.content_scale_factor = UiSize.pixels(UiSize.LEAST_ROOM, steps)
+		stand_at(display)
+		main.look_closer(display)
+		await frames(3)
+		var card: BuyCard = main.panel
+		for i in 19:
+			press_count(card, 1)
+		card.say(TownTrade.NO_ROOM % Town.SHOPS.dots.short)
+		await frames(3)
+		var room := Rect2(Vector2.ZERO, Vector2(main.size.x, main.hud.top_of_bar()))
+		t.eq(card.buy_button.parts, [{"words": BuyCard.buy_words(longest, 20)}], "")
+		t.ok(room.encloses(card.get_global_rect()), "at %s: %s in %s" % [steps, card.get_global_rect(), room])
+		for part in _labels_in(card):
+			t.ok(part.get_global_rect().end.x <= card.get_global_rect().end.x + 0.5, "%s inside the card" % part.text)
+		main.close_panel()
+	window.content_scale_mode = was[0]
+	window.content_scale_factor = was[1]
+	window.size = was[2]
+	close_main()
+
+
+func _labels_in(node: Node) -> Array:
+	var out := []
+	if node is PixelLabel and node.visible:
+		out.append(node)
+	for child in node.get_children():
+		out.append_array(_labels_in(child))
+	return out

@@ -2,9 +2,11 @@ class_name KeepBox
 extends HBoxContainer
 
 # How many of one thing to hold back from drivers, with a button either side. Holding one down keeps going, faster after a
-# while. changed comes once I've stopped pressing, so it isn't sent for every one on the way.
+# while. changed comes once I've stopped pressing, so it isn't sent for every one on the way. stepped comes with every click,
+# for whatever shows the number's worth straight away.
 
 signal changed(many: int)
+signal stepped(many: int)
 
 const SETTLE_SECONDS := 0.3
 const HOLD_SECONDS := 0.4
@@ -15,8 +17,16 @@ const TENS_AFTER := 1.6
 const HEARS_WITHIN := 2.0
 
 var many := 0
-# As high as it goes.
+# As low and as high as it goes.
+var least := 0
 var most := Homestead.MOST_KEPT
+# While it's locked, its buttons are greyed and change nothing.
+var is_locked := false:
+	set(value):
+		is_locked = value
+		for part in get_children():
+			if part is ChunkyButton:
+				part.disabled = value
 # Everyone has the same number, so it goes back to theirs if they never hear mine. Otherwise it's only ever mine.
 var is_shared := true
 
@@ -104,10 +114,13 @@ func _exit_tree() -> void:
 
 
 func _add(more: int) -> void:
-	many = clampi(many + more, 0, most)
+	if is_locked:
+		return
+	many = clampi(many + more, least, most)
 	_is_waiting = true
 	_until_sent = SETTLE_SECONDS
 	_write()
+	stepped.emit(many)
 
 
 func _send() -> void:

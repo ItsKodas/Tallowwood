@@ -220,3 +220,10 @@ func test_a_local_looks_in_rays_window(t):
 	t.eq(walls[window].what, "timber_glass_window", "")
 	t.eq(Town.shop_at(Vector2(43.5, 15.5)), "rays", "")
 	t.ok(43 != Town.DOORS.rays, "")
+
+
+# Lorna and Bert are near enough their doors to say hello as I come in, as Ray, Col and Dot are.
+func test_lorna_and_bert_greet_at_the_door(t):
+	for shop in ["lornas", "berts"]:
+		var inside := Vector2(Town.DOORS[shop] + 0.5, Town.SHOPS[shop].rect.end.y - 0.5)
+		t.ok(inside.distance_to(Town.keeper_spot(shop)) <= TownFolk.HELLO_WITHIN - 0.5, "%s: %s" % [shop, inside.distance_to(Town.keeper_spot(shop))])

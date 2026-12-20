@@ -242,7 +242,8 @@ static func _make() -> Dictionary:
 		_add(out, next, "town_shelf", Vector2i(29 + i * 3, 7), 2, {"shop": "berts", "slot": i})
 	for i in 3:
 		_add(out, next, "town_floor", Vector2i(29 + i * 3, 10), 2, {"shop": "berts", "slot": 3 + i})
-	_add(out, next, "counter", Vector2i(36, 13), 2, {})
+	# The counter's near the door, so Bert says hello as I come in (TownFolk.HELLO_WITHIN).
+	_add(out, next, "counter", Vector2i(34, 13), 2, {})
 	for cell in BENCHES:
 		_add(out, next, "bench", cell, 0, {})
 	# Step 2's shops come after, so step 1's builds keep their ids.

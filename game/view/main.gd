@@ -316,9 +316,9 @@ func _ready() -> void:
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
 			return
 		# Buying in town: the card that asked hears it, in its red line, instead of the news. One for a card that's gone, or
-		# another display's, is nobody's now.
+		# another display's, or an ask it's already heard, is nobody's now.
 		if action == "buy":
-			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display):
+			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display, panel.ask):
 				_heard_buy(why)
 			return
 		_hear_drop(action, why)
@@ -1700,31 +1700,40 @@ func close_panel() -> void:
 		panel = null
 
 
-# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else.
+# The price tags over the displays in the shop I'm standing in, for Overlay. None anywhere else, nor over a display under a
+# roof that's still on.
 func price_tags() -> Array:
-	return _town_folk.tags_in(Town.shop_at(folks.spot)) if folks.place == Town.IN_TOWN else []
+	return seen_tags(_town_folk.tags_in(Town.shop_at(folks.spot)), can_see) if folks.place == Town.IN_TOWN else []
+
+
+# The tags whose display's middle can be seen.
+static func seen_tags(tags: Array, can_see_it: Callable) -> Array:
+	return tags.filter(func(tag): return can_see_it.call(tag.cell))
 
 
 # A closer look at what's on a display in town, to buy it.
 func look_closer(display: int) -> void:
 	var card := BuyCard.new(display)
-	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again.
+	# Asked, it waits for the host's answer. Not asked at all, Buy can be pressed again, as a new ask.
 	card.wants.connect(func(which: int, deliver: bool):
-		if not Session.ask("buy", {"display": which, "deliver": deliver}, buy_tag(which)):
+		var args := {"display": which, "deliver": deliver, "many": card.many, "ask": card.ask}
+		if not Session.ask("buy", args, buy_tag(which, card.ask)):
+			card.stop_waiting()
 			card.is_asking = false
 			card.buy_button.disabled = false)
 	_open(card)
 
 
-# What a buy from a display is tagged with, so its answer goes to that display's card only.
-static func buy_tag(display: int) -> String:
-	return "buy:%d" % display
+# What a buy from a display is tagged with, so its answer goes to that display's card, for that ask, only.
+static func buy_tag(display: int, ask: int) -> String:
+	return "buy:%d:%d" % [display, ask]
 
 
-# The host's answer to Buy. Bought, the price goes up off me as money paid does, and the card closes.
+# The host's answer to Buy. Bought, the price of as many as were bought goes up off me as money paid does, and the card
+# closes.
 func _heard_buy(why: String) -> void:
 	if why == "":
-		_overlay.float_up("coin", "-$%d" % TownStock.price(panel.item), folks.spot, -1, false)
+		_overlay.float_up("coin", "-$%d" % panel.cost(), folks.spot, -1, false)
 	panel.hear(why)
 
 

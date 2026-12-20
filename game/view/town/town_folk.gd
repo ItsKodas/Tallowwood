@@ -204,7 +204,8 @@ func _ware(build: Dictionary, item: String) -> Dictionary:
 	return {"item": item, "node": node, "tag_at": Vector3(middle.x, top + size.end.y * fit + TAG_UP, middle.y)}
 
 
-# The price tags to draw while I'm in shop: [{at, words, is_sold}], at in the town's own cells, over each ware.
+# The price tags to draw while I'm in shop: [{at, words, is_sold, cell}], at over each ware and cell its display's middle, in
+# the town's own cells.
 func tags_in(shop: String) -> Array:
 	var out := []
 	if not visible or shop == "":
@@ -212,7 +213,8 @@ func tags_in(shop: String) -> Array:
 	for id in Town.displays(shop):
 		if _wares.has(id):
 			var item: String = _wares[id].item
-			out.append({"at": _wares[id].tag_at, "words": _tag_for(item), "is_sold": item == ""})
+			var cell := Rect2(Town.area_of(Town.layout().builds[id])).get_center()
+			out.append({"at": _wares[id].tag_at, "words": _tag_for(item), "is_sold": item == "", "cell": cell})
 	return out
 
 
