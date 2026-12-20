@@ -455,7 +455,7 @@ func _process(delta: float) -> void:
 		_orders_are_old = false
 		_orders_shown = orders_shown
 		orders_list.refresh(state, orders_shown)
-	orders_list.keep_clear_of(hud.bottom_rect())
+	orders_list.keep_clear_of(hud.bar_room())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
@@ -1499,9 +1499,10 @@ func _what_now() -> Array:
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
 		return [{"words": "Click to set it down" if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts()
-	# A waiting customer in front of me comes before a seat or anything to use, as F does.
+	# A waiting customer in front of me that F does something for comes before a seat or anything to use, as F does. One
+	# F does nothing for is only said once there's nothing else for F to do.
 	var customer := _customer_ahead()
-	if customer != 0:
+	if customer != 0 and order_ask(state, Session.me, customer) != "":
 		return order_hint(state, Session.me, customer)
 	if panel == null and hands.seat_beside() != 0:
 		var is_ours: bool = state.builds[hands.seat_beside()].get("is_private", false)
@@ -1558,6 +1559,8 @@ func _what_now() -> Array:
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
+	if customer != 0:
+		return order_hint(state, Session.me, customer)
 	if panel is RoofPanel:
 		return []
 	if panel == null and hands.can_put_down() and not hands.has_put_down:
@@ -1621,7 +1624,7 @@ func _at_ticket() -> bool:
 # build) only with someone in front of me.
 func _customer_ahead(spots: Variant = null) -> int:
 	var orders: Dictionary = Session.state.get("meal_orders", {})
-	if orders.is_empty() or panel != null or hands.mode != "":
+	if orders.is_empty() or panel != null or hands.mode != "" or folks.is_seated():
 		return 0
 	var id := customer_ahead(Session.state, folks.spot, folks.facing, _highway.spots_of(orders.keys()) if spots == null else spots)
 	return 0 if id == 0 or _at_ticket() else id
@@ -2034,7 +2037,8 @@ func _hear_key(event: InputEvent) -> void:
 		toggle_crafting()
 	elif event.is_action_pressed("use_facing"):
 		take_over()
-		# A seat right beside me comes first: it's only beside me when there's nothing closer to use.
+		# A waiting customer in front of me I can tell or hand a dish to comes first, unless I'm at a till with a ticket. Then a
+		# seat right beside me: it's only beside me when there's nothing closer to use.
 		var customer := _customer_to_serve()
 		if panel is StoragePanel:
 			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}

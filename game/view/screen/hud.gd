@@ -14,6 +14,8 @@ signal shape_picked(shape: String)
 const MARGIN := 12.0
 const GAP := 8.0
 const LIGHT_ON := Color(1.0, 0.9, 0.6)
+# Between the hotbar and the lines over it.
+const STACKED := 8
 
 var bar := SlotRow.new(Things.BAR)
 # The Off hand slot: empty and faded till there's something to hold in it, like a flashlight.
@@ -42,6 +44,8 @@ var _shapes: HBoxContainer
 # The keys I had when the caps here were made.
 var _keys_were := -1
 var _bottom: VBoxContainer
+# The hotbar and the Off hand, side by side.
+var _row: HBoxContainer
 
 
 func _init() -> void:
@@ -65,7 +69,8 @@ func _init() -> void:
 		ChunkyButton.new([{"key": "Ctrl + Shift"}, {"words": "Area"}], func(): shape_picked.emit(Drafting.AREA))], 6)
 	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shapes.visible = false
-	_bottom = Chunky.stack([_sleep, _shapes, _line, Chunky.row([bar, off_hand], 14)], 8)
+	_row = Chunky.row([bar, off_hand], 14)
+	_bottom = Chunky.stack([_sleep, _shapes, _line, _row], STACKED)
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -208,6 +213,9 @@ func top_of_bar() -> float:
 	return _bottom.get_global_rect().position.y
 
 
-# The hotbar and everything over it, along the bottom of the screen.
-func bottom_rect() -> Rect2:
-	return _bottom.get_global_rect()
+# The hotbar and the Off hand, with room over them for the hint line and Sleep whether they're showing or not, so whatever
+# keeps clear of it never moves as they come and go.
+func bar_room() -> Rect2:
+	var row := _row.get_global_rect()
+	var over := (_sleep.get_combined_minimum_size().y + STACKED) * 2.0
+	return Rect2(row.position - Vector2(0.0, over), row.size + Vector2(0.0, over))

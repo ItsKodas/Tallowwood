@@ -8,6 +8,13 @@ func order(dish: String, n: int, state: String, where := "Inside", by := "", pla
 		"state": state, "by": by, "plate": plate, "station": station}
 
 
+# An empty crate, and its id.
+func crate_at(cell: Vector2i) -> int:
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": cell, "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(Things.BUILDS.crate.slots)}})
+	return id
+
+
 func test_lines_oldest_first_with_where_and_state(t):
 	var state := {"meal_orders": {9: order("fruit_cup", 2, MealOrders.MAKE, "Standing by the counter"),
 		7: order("garden_salad", 1, MealOrders.READY, "Table by the fire"), 8: order("garden_salad", 3, MealOrders.OUT, "Inside", "Sam")}}
@@ -81,6 +88,10 @@ func test_hints(t):
 	t.eq(Main.order_hint(state, "Sam", 7)[0].words, "Waiting for the garden salad", "")
 	state.meal_orders[7].state = MealOrders.OUT
 	t.eq(Main.order_hint(state, "Sam", 7)[1].words, "Say we're out of it", "")
+	# A hot dish gone cold can't be handed over.
+	state.meal_orders[7] = order("hot_chips", 1, MealOrders.READY)
+	state.people.Sam.plates = ["hot_chips"]
+	t.eq(Main.order_hint(state, "Sam", 7), [{"words": Kitchen.COLD_PLATE}], "")
 
 
 # Pre-flight P11: dishes in hints are lower case, whatever their name.
@@ -126,10 +137,18 @@ func test_the_list_fits_beside_the_hotbar(t):
 		window.size = size
 		await frames(3)
 		var rect: Rect2 = main.orders_list.get_global_rect()
-		var at := "%dx%d" % [size.x, size.y]
+		var bar: Rect2 = main.hud.bar_room()
+		var at := "%dx%d: %s, %s" % [size.x, size.y, rect, bar]
 		t.ok(main.orders_list.visible, at)
-		t.ok(Rect2(Vector2.ZERO, Vector2(main.get_viewport_rect().size.x, main.hud.top_of_bar())).encloses(rect), "above the hotbar: %s, %s" % [rect, at])
+		t.ok(not rect.intersects(bar), "clear of the hotbar and the lines over it: " + at)
+		t.ok(rect.end.x <= bar.get_center().x, "left of the middle: " + at)
+		t.ok(Rect2(Vector2.ZERO, main.get_viewport_rect().size).encloses(rect), "on the screen: " + at)
 		t.eq(rect.position.x, Hud.MARGIN, "at the left: " + at)
+		t.eq(main.orders_list.drawn_lines().size(), 7, "six lines and more: " + at)
+		t.ok(main.orders_list.drawn_lines()[0][2].ends_with("'s bringing it"), "the name's cut, not the words: " + at)
+		t.ok(main.orders_list.drawn_lines()[0][2].begins_with("Chri"), "at least four letters of it: " + at)
+	t.ok(main.orders_list.get_global_rect().end.x <= main.hud.bar_room().position.x, "beside the hotbar at the usual size")
+	t.ok(main.orders_list.get_global_rect().end.y > main.hud.bar_room().position.y, "down beside it, not lifted")
 	main.build_mode.open()
 	await frames(2)
 	t.ok(not main.orders_list.visible, "hidden in build mode")
@@ -147,6 +166,57 @@ func test_the_list_fits_beside_the_hotbar(t):
 	await frames(2)
 	t.ok(not main.orders_list.visible, "hidden with no orders")
 	window.size = was
+	await close_main()
+
+
+# Review I2: it never moves as the hint line comes and goes.
+func test_the_list_stays_put_as_the_hint_comes_and_goes(t):
+	await open_main()
+	for n in 7:
+		land.change({"do": "meal_order", "id": 100 + n, "order": order("hot_chips", n + 1, MealOrders.READY, "Standing by the counter", "Christopher")})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	main.folks.facing = 0.0
+	await frames(3)
+	t.eq(main.hud.line, [], "no hint yet")
+	var rect: Rect2 = main.orders_list.get_global_rect()
+	crate_at(Vector2i((main.folks.spot + Vector2(0.6, 0.0)).floor()))
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames(3)
+	t.ok(not main.hud.line.is_empty(), "a hint now")
+	t.eq(main.orders_list.get_global_rect(), rect, "")
+	await close_main()
+
+
+# Review I1: the hint says what F does. A waiting customer F does nothing for gives way to a crate, and is only said with
+# nothing else for F to do.
+func test_the_hint_goes_with_what_f_does(t):
+	await open_main()
+	main.folks.facing = 0.0
+	var spot: Vector2 = main.folks.spot
+	land.change({"do": "meal_order", "id": 9301, "order": order("garden_salad", 1, MealOrders.READY)})
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	main._highway.hear({"vehicles": PackedFloat32Array(), "people": PackedFloat32Array([9301, spot.x + 1.0, spot.y, PI, -1, -1.0])})
+	for frame in 30:
+		if main._highway._shoppers.has(9301):
+			break
+		await frames(1)
+	await frames(2)
+	t.eq(main._customer_ahead(), 9301, "found where the road has them")
+	t.eq(main._what_now(), [{"words": "Waiting for the garden salad"}], "nothing else for F to do")
+	var crate := crate_at(Vector2i((spot + Vector2(0.6, 0.0)).floor()))
+	for change in land.take_changes():
+		Session.changed.emit(change)
+	await frames(2)
+	t.eq(main.hands.usable(), crate, "")
+	t.eq(main._what_now()[1].words, "Open", "the crate's line")
+	t.eq(main._customer_to_serve(), 0, "and F opens the crate")
+	land.state.people[SAM].plates = ["garden_salad"]
+	t.eq(main._what_now()[1].words, "Hand over the garden salad", "")
+	t.eq(main._customer_to_serve(), 9301, "")
+	land.state.people[SAM].plates = []
 	await close_main()
 
 

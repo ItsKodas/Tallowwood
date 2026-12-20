@@ -10,6 +10,8 @@ const PAD := Vector2(9.0, 6.0)
 # Between one column and the next.
 const BETWEEN := 12.0
 const WHERE_INK := PlainLook.FAINT
+# A bringer's name is never cut shorter than this many letters.
+const NAME_LEAST := 4
 
 # For tests: how many times it's been drawn.
 var draws := 0
@@ -19,6 +21,11 @@ var _lines := []
 var _scale := 0.0
 # Each column's width.
 var _widths := [0.0, 0.0, 0.0]
+# The lines as drawn, cut short to fit in _beside, the room left of the hotbar, or failing that in _half.
+var _drawn := []
+var _beside := 0.0
+# The room left of the middle of the screen.
+var _half := 0.0
 
 
 func _init() -> void:
@@ -66,14 +73,19 @@ func shown() -> Array:
 	return _lines
 
 
-# Bottom left, or just above whatever's at the bottom of the screen (the hotbar and the line over it), if it would cover it.
+# Bottom left, beside the hotbar: bar is it and the room over it (Hud.bar_room). Names, then where, are cut short to fit
+# beside it. If it still won't (a small window, where the letters can't get smaller), it goes just above it, cut short to
+# stay left of the middle, where I am.
 func keep_clear_of(bar: Rect2) -> void:
 	if not visible:
 		return
-	if _scale != Brush.screen_scale():
+	var beside := floorf(bar.position.x - Hud.MARGIN - Hud.GAP)
+	var half := floorf(bar.get_center().x - Hud.MARGIN - Hud.GAP)
+	if _scale != Brush.screen_scale() or beside != _beside or half != _half:
+		_beside = beside
+		_half = half
 		_fit()
-	var room := get_parent_area_size()
-	var corner := Vector2(Hud.MARGIN, room.y - Hud.MARGIN - size.y)
+	var corner := Vector2(Hud.MARGIN, get_parent_area_size().y - Hud.MARGIN - size.y)
 	if Rect2(corner, size).intersects(bar):
 		corner.y = bar.position.y - Hud.GAP - size.y
 	corner = corner.round()
@@ -81,27 +93,79 @@ func keep_clear_of(bar: Rect2) -> void:
 		position = corner
 
 
+# The lines as they're drawn, cut short to fit.
+func drawn_lines() -> Array:
+	return _drawn
+
+
 func _line_height() -> float:
 	return Brush.words_size("Ag", -1.0, WORDS).y
 
 
+static func _wide(text: String) -> float:
+	return Brush.words_size(text, -1.0, WORDS).x
+
+
+# Beside the hotbar if it fits there, or else as wide as half the screen allows.
 func _fit() -> void:
 	_scale = Brush.screen_scale()
-	_widths = [0.0, 0.0, 0.0]
-	var most := Brush.words_size(MealOrders.ORDERS, -1.0, WORDS).x
-	for line: Array in _lines:
-		if line.size() == 1:
-			most = maxf(most, Brush.words_size(line[0], -1.0, WORDS).x)
-			continue
-		for i in 3:
-			_widths[i] = maxf(_widths[i], Brush.words_size(line[i], -1.0, WORDS).x)
-	var across: float = _widths[0] + BETWEEN + _widths[1] + BETWEEN + _widths[2]
-	size = (Vector2(maxf(across, most), _line_height() * (1 + _lines.size())) + PAD * 2.0).ceil()
+	if _beside <= 0.0 or not _fit_in(_beside):
+		_fit_in(_half if _half > 0.0 else INF)
 	queue_redraw()
 
 
+# Cuts the lines short to fit in this width: the bringers' names first, down to NAME_LEAST letters, then where, down to
+# as wide as Inside. Gives whether they fit.
+func _fit_in(most: float) -> bool:
+	_drawn = _lines.duplicate(true)
+	var widths := _widths_of(_drawn)
+	var over := _across(widths) + PAD.x * 2.0 - most
+	if over > 0.0:
+		var without := _wide(MealOrders.BRINGING % "")
+		var to: float = widths[2] - over
+		for line: Array in _drawn:
+			var by := _by_of(line)
+			if by != "" and _wide(line[2]) > to:
+				var least := _wide(by.left(NAME_LEAST) + "…") if by.length() > NAME_LEAST else _wide(by)
+				line[2] = MealOrders.BRINGING % Brush.trimmed(by, maxf(to - without, least), WORDS)
+		widths = _widths_of(_drawn)
+		over = _across(widths) + PAD.x * 2.0 - most
+	if over > 0.0:
+		var to := maxf(widths[1] - over, _wide(MealOrders.INSIDE))
+		for line: Array in _drawn:
+			if line.size() == 3 and _wide(line[1]) > to:
+				line[1] = Brush.trimmed(line[1], to, WORDS)
+		widths = _widths_of(_drawn)
+	_widths = widths
+	var heading := _wide(MealOrders.ORDERS)
+	for line: Array in _drawn:
+		if line.size() == 1:
+			heading = maxf(heading, _wide(line[0]))
+	size = (Vector2(maxf(_across(widths), heading), _line_height() * (1 + _drawn.size())) + PAD * 2.0).ceil()
+	return size.x <= most
+
+
+# Who's bringing it, from a line's state words, or "".
+static func _by_of(line: Array) -> String:
+	var tail := MealOrders.BRINGING % ""
+	return line[2].trim_suffix(tail) if line.size() == 3 and line[2].ends_with(tail) else ""
+
+
+static func _widths_of(lines: Array) -> Array:
+	var out := [0.0, 0.0, 0.0]
+	for line: Array in lines:
+		if line.size() == 3:
+			for i in 3:
+				out[i] = maxf(out[i], _wide(line[i]))
+	return out
+
+
+static func _across(widths: Array) -> float:
+	return widths[0] + BETWEEN + widths[1] + BETWEEN + widths[2]
+
+
 func _draw() -> void:
-	if _lines.is_empty():
+	if _drawn.is_empty():
 		return
 	draws += 1
 	var brush := Brush.new(self)
@@ -110,23 +174,24 @@ func _draw() -> void:
 	var up := Brush.line_up(WORDS)
 	Brush.write(self, MealOrders.ORDERS, PAD + Vector2(0.0, up), Brush.LIGHT, WORDS)
 	var y := PAD.y + line
-	for each: Array in _lines:
+	for i in _drawn.size():
+		var each: Array = _drawn[i]
 		if each.size() == 1:
 			Brush.write(self, each[0], Vector2(PAD.x, y + up), WHERE_INK, WORDS)
 		else:
 			var x := PAD.x
-			var inks := [Brush.LIGHT, WHERE_INK, ink_of(each[2])]
-			for i in 3:
-				if each[i] != "":
-					Brush.write(self, each[i], Vector2(x, y + up), inks[i], WORDS)
-				x += _widths[i] + BETWEEN
+			var inks := [Brush.LIGHT, WHERE_INK, ink_of(_lines[i][2])]
+			for column in 3:
+				if each[column] != "":
+					Brush.write(self, each[column], Vector2(x, y + up), inks[column], WORDS)
+				x += _widths[column] + BETWEEN
 		y += line
 
 
-# Green for Ready, red for Out of it, and the usual light for the rest.
+# Green for Ready, red for Out of it, and the usual light for the rest: the palette's colours for words on dark.
 static func ink_of(said: String) -> Color:
 	if said == MealOrders.STATE_WORDS[MealOrders.READY]:
-		return Overlay.BOARD_OPEN
+		return PlainLook.RATINGS.good
 	if said == MealOrders.STATE_WORDS[MealOrders.OUT]:
-		return Overlay.BOARD_CLOSED
+		return PlainLook.RATINGS.poor
 	return Brush.LIGHT
