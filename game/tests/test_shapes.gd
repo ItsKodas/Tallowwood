@@ -60,10 +60,11 @@ func test_shared_shapes_draw_the_same_colours(t):
 	t.ok(true, "all the same")
 
 
-# Every shape anyone could need, each once: 110 chests, 432 heads, 44 halves of arms, 40 of legs and 4 boots.
+# Every shape anyone could need, each once: 220 chests, 720 heads, 44 halves of arms, 80 of legs and 72 boots, one for each
+# side, build of foot, shoe and shoe colour.
 func test_every_shape_once(t):
 	var every := PersonLook.every_shape()
-	t.eq(every.size(), 630, "")
+	t.eq(every.size(), 1136, "")
 	var names := {}
 	for part: Dictionary in every:
 		names[part.name] = true

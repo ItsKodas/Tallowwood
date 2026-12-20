@@ -16,6 +16,9 @@ version, and the title screen says which one you've got.
 - A first-days guide on new games: one small goal at a time in the top left, from starting the first day to selling your
   first garden salad, with Dot's seeds to get the garden going. Anyone's work counts for everyone, and anyone can skip it.
   Turn it off for new games in Esc > Settings > Game. Old saves never get it.
+- More to wear: chinos, stubbies, boardies, a skirt and a long skirt; work boots, sneakers or thongs in six colours; and
+  six new hairstyles, among them a bob, shoulder length, long wavy, a plait and pigtails. Singlet straps, flannel checks
+  and shirt collars sit properly now.
 
 ## 0.8.0 (21 December 2026)
 
