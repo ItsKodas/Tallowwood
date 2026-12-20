@@ -114,7 +114,7 @@ static func is_about(in_state: Dictionary) -> bool:
 	if not cab_of(in_state, "out").is_empty() or ["home", "last"].any(func(key): return cab_of(in_state, key).get("doing", "") == "going"):
 		return true
 	var taxi: Variant = in_state.get("taxi", {})
-	return taxi is Dictionary and Pages.now(in_state) < taxi.get("left_at", -INF) + LINGERS
+	return taxi is Dictionary and taxi.has("left_at") and Pages.now(in_state) < taxi.left_at + LINGERS
 
 
 # The roadside columns no car stops on while a cab's about, {x: true}, as Parking.kept_clear has them.
