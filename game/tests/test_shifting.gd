@@ -1,5 +1,8 @@
 extends "res://tests/helper.gd"
 
+# These keep to the clock, so they run on their own, after the rest (see tests/run.gd).
+const RUN_ALONE := ["test_where_planned_moves_land"]
+
 # Planned moves: what a box moves, what rides along, the work, whether it can go, and the changes that make it.
 # A 3x3 shed at AT: floors and walls, a door at the front, a window on the left with a bell on its ledge, shelves with
 # wood in them along the back, a crate in the front corner with a radio on it, a roof, a string of lights across inside
