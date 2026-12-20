@@ -34,6 +34,7 @@ const CLEAR_OF_MOVE := Walking.ELBOW + 0.1
 const CANT_GET_THERE := "Can't get there"
 const FAR_STORAGE := "%s in storage too far away: carry some"
 const WALKING := "walking"
+const FETCHING := "fetching %s"
 const BUILDING := "building"
 const STOPPED := "Stopped while you were away"
 const COUNTDOWN := "Stopping in %d s: move the mouse"
@@ -345,6 +346,57 @@ static func reason(state: Dictionary, me: String, job: Dictionary, host_why: Str
 			return FAR_STORAGE % Things.ITEMS[item].name
 		break
 	return host_why
+
+
+# Fetching what a job's short of from storage too far from it: {id, item, many, goals}, the storage, what to take, as
+# many as the jobs on the list want of it (what fits comes), and the cells to stand at for it. {} if it's not short of
+# something that's in storage somewhere, or nowhere it's kept can be stood by, or it's in skip. From the back store
+# first, nearest to spot first, then the shop's; never a pallet, which is for putting away. Only jobs short of it count,
+# and out of build mode only those in the budget.
+static func fetch_for(state: Dictionary, me: String, job: Dictionary, list: Array, spot: Vector2, blocked: Obstacles, in_build := true, skip := {}) -> Dictionary:
+	var cost := cost_of(state, job)
+	var at := middle(state, job)
+	var item := ""
+	for one in cost:
+		if Homestead.has_of(state, me, at, one) < cost[one]:
+			item = one
+			break
+	if item == "" or skip.has(item):
+		return {}
+	var many := 0
+	for other: Dictionary in list:
+		if not (other.why == "" or _is_goods(other.why) or other.serial == job.serial) or not (in_build or other.in_budget):
+			continue
+		var wants: int = cost_of(state, other).get(item, 0)
+		if wants > 0 and Homestead.has_of(state, me, middle(state, other), item) < wants:
+			many += wants
+	many -= Carry.count(state.people[me], item)
+	if many <= 0:
+		return {}
+	var ids: Array = state.builds.keys().filter(func(id):
+		var build: Dictionary = state.builds[id]
+		return build.has("slots") and build.get("left", 0) <= 0 and not build.what in Kitchen.PLATES_FROM and build.what != "pallet" and Bag.count(build.slots, item) > 0)
+	var key := func(id: int) -> Array: return [Zones.zone_of(state, id) != 0, Plot.far_from(spot, Plot.area(state.builds[id]))]
+	ids.sort_custom(func(a, b): return key.call(a) < key.call(b))
+	for id in ids:
+		var goals := _fetch_goals(state.builds[id], blocked)
+		if not goals.is_empty():
+			return {"id": id, "item": item, "many": many, "goals": goals}
+	return {}
+
+
+# Where my character can stand to take from this: in reach, with nothing but air between.
+static func _fetch_goals(build: Dictionary, blocked: Obstacles) -> Dictionary:
+	var area := Plot.area(build)
+	var reach := Homestead.REACH - STAND_IN
+	var out := {}
+	for cell in Plot.cells(area.grow(ceili(reach) + 1)):
+		if area.has_point(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+			continue
+		var spot := Vector2(cell) + Vector2.ONE * 0.5
+		if Plot.far_from(spot, area) <= reach and Plot.is_at_side(spot, build) and Homestead.is_clear_to_build(spot, build, blocked):
+			out[cell] = true
+	return out
 
 
 # The few words the job sheet has room for. Pointing at the line shows the whole reason.

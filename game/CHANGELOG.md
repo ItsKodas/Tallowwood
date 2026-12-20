@@ -12,6 +12,8 @@ version, and the title screen says which one you've got.
 - R turns things again, B is build mode and T the backpack. If you'd kept 0.7.0's keys, they move for you.
 - Holding F puts what no storage nearby holds into storage set up for it, by its tag or by name.
 - In build mode, clicking something inside a roofed building picks it out, not the hidden roof over it.
+- In Build, when what a job needs is in storage too far from it, your character walks over and takes as much as your
+  jobs want, then gets on with them.
 - Today's profit or loss shows beside your money: what's come in since dawn, less what today's staff are owed so far.
 
 ## 0.7.0 (20 December 2026)
