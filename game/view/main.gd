@@ -178,6 +178,8 @@ var _weather_luck := RandomNumberGenerator.new()
 var _shut := 0.0
 var _overlay: Overlay
 var _guide := Guide.new()
+# The first-days guide's card, on land started with it.
+var guide_card := GuideCard.new()
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
@@ -281,6 +283,7 @@ func _ready() -> void:
 		add_child(discord)
 	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
 	Session.invite_only = ViewSettings.load_invite_only(settings_path)
+	Session.guides = ViewSettings.load_guide(settings_path)
 	if uses_steam:
 		steam = SteamApp.new()
 		if steam.start():
@@ -297,7 +300,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -375,7 +378,7 @@ func _process(delta: float) -> void:
 	screen.rests = not is_in
 	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
 	screen.is_covered = map.visible
-	for layer in [screen, _overlay, _tiredness, _night, hud, _guide]:
+	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
 		layer.visible = is_in
 	job_sheet.visible = job_sheet.visible and is_in
 	# The corner note is for the menus. In a game, Esc has the volumes.
@@ -533,7 +536,14 @@ func _process(delta: float) -> void:
 	_overlay.pointer = _pointer
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
-	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on
+	# The first-days guide says what to do instead, while it's going.
+	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on \
+		and not Tutorial.is_on(state)
+	# Over the morning card too, as the first step is to start the day.
+	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
+		and not around.has_menu() and _out < 0.5 and not map.visible and not build_mode.is_on
+	if guide_card.visible:
+		guide_card.show_state(state, hud.corner())
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
@@ -635,6 +645,8 @@ func _hear_hands() -> void:
 
 
 func _exit_tree() -> void:
+	# Mine to set, from the view settings, so it goes with me.
+	Session.guides = false
 	Blocks.kept.clear()
 	Icons.kept.clear()
 	BuildShot.kept.clear()
@@ -851,6 +863,7 @@ func _put_cab_away() -> void:
 
 func _on_joined(spot: Vector2, facing: float) -> void:
 	hands.forget_catches()
+	guide_card.forget()
 	empty()
 	# Everyone joins at the stop, with the camera where I keep it.
 	_draw_stop()
@@ -972,6 +985,10 @@ func _on_changed(change: Dictionary) -> void:
 			if folks.place != was:
 				show_place(folks.place)
 	var is_here := is_at_stop()
+	if change.do == "tutorial":
+		var words := guide_card.heard(change)
+		if words != "":
+			around.news.say(words, 4.0)
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true

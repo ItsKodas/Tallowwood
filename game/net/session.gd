@@ -108,6 +108,9 @@ var friends_of_friends := false
 # This PC's own choice, for when it hosts: whether friends get no Join button on anyone in the game, in Steam or Discord.
 # Invites, join codes and the address work either way. Main sets it; set_invite_only changes it.
 var invite_only := true
+# This PC's own choice, Settings' Guide for new games: whether new land it hosts starts with the first-days guide (Tutorial).
+# Main sets it from the view settings, on unless it's been turned off. Off here, so tests that host get land as they always did.
+var guides := false
 # For a joiner: the host's choice. On until the host says, so nobody hands out a Join the host didn't want.
 var _host_invite_only := true
 var _join_seconds_left := 0.0
@@ -176,7 +179,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	_port = port
 	_party = _new_party() if is_open else ""
 	if save.is_empty():
-		world = Homestead.start(randi(), true)
+		world = Homestead.start(randi(), true, guides)
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
 		OldLand.grow(save.state, save.places)

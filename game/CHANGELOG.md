@@ -13,6 +13,9 @@ version, and the title screen says which one you've got.
 - Pies, pasties and sausage rolls: make dough at the prep table from flour and butter (from Hollis's) or plain, pick a
   shape and up to three fillings to see its name and price, then bake the tray in the oven. Classic and loved pairings
   pay extra, and everyone at the stop sees the ones found so far. They sell on shelves and in honesty boxes.
+- A first-days guide on new games: one small goal at a time in the top left, from starting the first day to selling your
+  first garden salad, with Dot's seeds to get the garden going. Anyone's work counts for everyone, and anyone can skip it.
+  Turn it off for new games in Esc > Settings > Game. Old saves never get it.
 
 ## 0.8.0 (21 December 2026)
 

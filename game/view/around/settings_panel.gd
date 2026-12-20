@@ -17,6 +17,7 @@ const INVITE_ONLY_TIP := "Whether friends can only come by Steam invite or code,
 const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
+const GUIDE_TIP := "Whether a new game starts with the first-days guide: one small goal at a time, up to your first salad sold"
 
 # The tab I had open last, until the game closes.
 static var last_tab := "Sound"
@@ -186,6 +187,9 @@ func _game_rows() -> Array:
 	var key := Chunky.label("F11", Brush.WORDS - 1, Chunky.FAINT)
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rows.append(_row("Full screen", Chunky.row([_full_switch, key], 10), "F11 or Alt + Enter does it too"))
+	rows.append(_row("First-days guide", _switch("Yes", "No", func() -> bool: return Session.guides, func() -> void:
+		Session.guides = not Session.guides
+		ViewSettings.save_guide(Session.guides, _settings_path)), GUIDE_TIP, "For new games you host"))
 	return rows
 
 

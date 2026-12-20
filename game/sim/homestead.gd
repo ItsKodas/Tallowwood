@@ -149,6 +149,7 @@ var watering: Watering
 var rescue: Rescue
 var zoning: Zoning
 var shifts: Shifts
+var tutorial: Tutorial
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
 # The tills each of us has changed since our last till_news, each with its list as it was before our first change:
@@ -171,18 +172,22 @@ var _luck := RandomNumberGenerator.new()
 var _in_the_way: Obstacles = null
 
 
-# waits: the first day waits at dawn for someone to press Start day, as every morning does.
-static func start(number: int, waits := false) -> Homestead:
+# waits: the first day waits at dawn for someone to press Start day, as every morning does. guide: the first-days guide
+# (Tutorial) is on for this land. Only a new land ever gets it.
+static func start(number: int, waits := false, guide := false) -> Homestead:
 	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
 	# and nothing's shut in behind it.
 	var wild := Plot.grow(number)
 	for cell in Plot.cells(Plot.area({"what": "tank", "cell": Water.STARTER_CELL, "turn": 0}).grow(1)):
 		wild.erase(cell)
-	return Homestead.new({
+	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
-	}, _blank_day())
+	}
+	if guide:
+		fresh.tutorial = {"step": 1, "done": false}
+	return Homestead.new(fresh, _blank_day())
 
 
 func _init(from: Dictionary, so_far: Dictionary) -> void:
@@ -222,6 +227,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	Tutorial.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -314,6 +320,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	rescue = Rescue.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
+	tutorial = Tutorial.new(self)
 
 
 # Fridges from before dishes counted their nights: a fridge's yesterdays, {dish: how many}, was how many of its plates were
@@ -580,6 +587,23 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			# Today's takings so far, for the phone. The host has more in today.
 			var takings: Dictionary = to.get("takings", {})
 			to.takings = {"day": to.day, "paid": (takings.get("paid", 0) if takings.get("day", -1) == to.day else 0) + change.paid}
+			# The first-days guide hears of the first money taken, and the first salad sold, for good.
+			if to.get("tutorial") is Dictionary:
+				if change.paid > 0:
+					to.tutorial.sold = true
+				if change.item == Tutorial.SALAD:
+					to.tutorial.sold_salad = true
+		# Only news, but the first-days guide keeps that a salad's been made, even if it's sold before it's looked for.
+		"made_dish":
+			if to.get("tutorial") is Dictionary and change.dish == Tutorial.SALAD:
+				to.tutorial.made_salad = true
+		# The first-days guide: the step it's on, or that it's done (finished, or skipped by anyone), or that Dot's seeds are given.
+		# "passed" is only news, for the line saying a step's done.
+		"tutorial":
+			if to.get("tutorial") is Dictionary:
+				for key in ["step", "done", "skipped", "seeded"]:
+					if change.has(key):
+						to.tutorial[key] = change[key]
 		"know":
 			to.get_or_add("known", {}).get_or_add(change.id, change.known)
 		"contact":
@@ -779,7 +803,18 @@ func arrive(name: String, look: Dictionary) -> void:
 	person.erase("landed")
 	person.get_or_add("moves", 0)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
+	# With the first-days guide, the first to arrive finds the seeds Dot left. What won't fit goes by their feet.
+	var gift := Tutorial.gift(state)
+	var spare := {}
+	for item in gift:
+		var left := Carry.put(person, item, gift[item])
+		if left > 0:
+			spare[item] = left
 	change({"do": "person", "name": name, "person": person})
+	if not gift.is_empty():
+		change({"do": "tutorial", "seeded": true})
+		if not spare.is_empty() and _spots.has(name):
+			spill(name, spare)
 	if state.hour >= Day.CAN_SLEEP_FROM and not name in today.get_or_add("been_here", []):
 		_came_late[name] = true
 	if not name in today.get_or_add("been_here", []):
@@ -932,6 +967,9 @@ func request(name: String, action: String, args: Dictionary) -> String:
 func _request(name: String, action: String, args: Dictionary) -> String:
 	if not state.people.has(name) or not _spots.has(name):
 		return NONSENSE
+	# Anyone can end the first-days guide, for everyone, wherever they are and asleep or not.
+	if action == "guide_skip":
+		return tutorial.skip(name)
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	# Away from the stop, only what isn't a hand on anything there.
@@ -2829,6 +2867,7 @@ func tick(seconds: float) -> void:
 	taxi.step(seconds)
 	rescue.step(seconds)
 	making.step(seconds)
+	tutorial.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
 	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
