@@ -157,6 +157,9 @@ class Stone extends Control:
 	const FLOUR := Color("f4ecd8")
 	const RING := Color("ffd45c")
 
+	# How far one way the handle has to go before it grinds, and how near the middle the mouse is ignored, in big dots.
+	const RUN_FIRST := PI / 2.0
+	const NEAR_MIDDLE := 4.0
 	var can_grind := true
 	# Where the handle is, and how far the top stone has turned, in radians.
 	var handle := -PI / 2.0
@@ -165,6 +168,10 @@ class Stone extends Control:
 	var share := 0.0
 	var _held := false
 	var _last := 0.0
+	# Which way the handle's going, and how far it's gone that way without turning back. Wiggling it to and fro grinds
+	# nothing: only a quarter turn or more one way counts.
+	var _way := 0.0
+	var _run := 0.0
 	var _slip := 0.0
 	var _since_turn := 10.0
 	var _since_sound := 0.0
@@ -196,7 +203,9 @@ class Stone extends Control:
 			_last = handle
 			accept_event()
 		elif event is InputEventMouseMotion and _held:
-			handle = _angle_at(event.position)
+			# Right over the middle the angle jumps about with the smallest shake, so there the handle stays put.
+			if (event.position - _middle()).length() > _dot() * NEAR_MIDDLE:
+				handle = _angle_at(event.position)
 			accept_event()
 
 	func _process(delta: float) -> void:
@@ -208,8 +217,12 @@ class Stone extends Control:
 		if _held:
 			# Either way round counts, but only as fast as the stones grind. The top stone turns the way the handle goes.
 			var way := wrapf(handle - _last, -PI, PI)
-			var moved := absf(way)
 			_last = handle
+			if way != 0.0 and signf(way) != _way:
+				_way = signf(way)
+				_run = 0.0
+			_run += absf(way)
+			var moved := absf(way) if _run >= RUN_FIRST else 0.0
 			if moved > 0.0:
 				var can := MOST_SPEED * delta
 				if moved > can * 1.6 and _slip <= 0.0:
