@@ -372,6 +372,8 @@ static func kept_clear(state: Dictionary, marks := true, paths := true) -> Dicti
 		out.merge(driveway_ends(state), true)
 	if marks:
 		out.merge(state.get("no_parking", {}), true)
+		# Where Wal's cab is pulling in, waiting or pulling out again.
+		out.merge(Taxi.keeps_clear(state), true)
 	return out
 
 

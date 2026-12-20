@@ -186,10 +186,26 @@ static func driven(gone: float) -> float:
 	return Traffic.CRUISE * (gone - SPEEDS_UP / 2.0)
 
 
+# At the stop, wherever the stand is (Taxi.stand_of). Everything about the stop is worked out as if the stand were at
+# Taxi.STAND, with the cars moved along to match, and the poses moved back: so the cab comes, waits and goes the same way
+# wherever it waits, and what the view's seen stays the same however far along that is.
+static func _at_the_stop(in_state: Dictionary, now: float, seen: Dictionary, cars: Variant) -> Array:
+	var along := Taxi.stand_of(in_state).x - Taxi.STAND.x
+	if along == 0.0:
+		return _at_the_stand(in_state, now, seen, cars)
+	var moved := func() -> Array:
+		var all: Array = cars.call() if cars is Callable else cars
+		return all.map(func(car: Dictionary) -> Dictionary: return car.merged({"at": car.at - Vector2(along, 0.0)}, true))
+	var out := []
+	for pose: Dictionary in _at_the_stand(in_state, now, seen, moved):
+		out.append(pose.merged({"at": pose.at + Vector2(along, 0.0)}, true))
+	return out
+
+
 # At the stop: the cab to town pulling up, waiting and driving off, even empty; and a cab home pulling up and driving on. Each
 # pulls up at the stand, or behind it if it's taken (see _stand_is_held), and a cab to town that waits behind eases up once
 # it's clear.
-static func _at_the_stop(in_state: Dictionary, now: float, seen: Dictionary, cars: Variant) -> Array:
+static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, cars: Variant) -> Array:
 	# Cabs home first, so what's arrived is known before the cab to town's worked out.
 	var homes := []
 	for key in ["home", "last"]:

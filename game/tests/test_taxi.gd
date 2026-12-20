@@ -7,16 +7,17 @@ const ALL := [SAM, JO, "Ali", "Bo", "Cy", "Di"]
 # A tick's worth of game hours, for times that land between ticks.
 const TICK := 0.1
 const SLACK := 0.25 / 60.0
-# Where anyone at the stop can hop in from.
+# Where anyone at the stop can hop in from, where the first of them rings from: the cab waits as near there as it can.
 const BY_THE_CAB := Vector2(0.3, -0.45)
 
 
-# names on their own land with $100, no traffic coming, at hour.
+# names on their own land with $100, no traffic coming, at hour, the first of them by the road at the land's west end.
 func on_land(names := [SAM, JO], hour := 9.0) -> void:
 	start(names)
 	land.traffic._until_next = [1e9, 1e9]
 	land.state.hour = hour
 	land.change({"do": "money", "money": 100})
+	land.stand(names[0], BY_THE_CAB)
 	land.take_changes()
 
 
@@ -368,6 +369,7 @@ func test_a_second_cab_lands_clear_of_the_first(t):
 	pass_until(func(): return Homestead.where_of(land.state, SAM) == Town.IN_TOWN, 30.0)
 	t.eq([land.spot_of(SAM), land.spot_of(JO)], [Town.to_sim(Town.ARRIVES[0]), Town.to_sim(Town.ARRIVES[1])], "")
 	pass_time(Taxi.AFTER_EMPTY * 60.0 + 1.0)
+	land.stand("Ali", BY_THE_CAB)
 	t.eq(land.request("Ali", "ring_taxi", {}), "", "")
 	pass_time(6.0)
 	for name in ["Ali", "Bo"]:
@@ -601,7 +603,7 @@ func test_the_cab_can_be_reached_on_foot(t):
 			break
 		walker = next
 	t.ok(walker.x < 1.0, "walked all the way west: %s" % walker)
-	t.ok(Taxi.at_the_stand(walker), "")
+	t.ok(Taxi.at_the_stand(land.state, walker), "")
 	land.stand(SAM, walker)
 	t.eq(land.request(SAM, "taxi_hop_in", {}), "", "")
 
@@ -636,3 +638,82 @@ func test_gate_lets_town_and_riders_use_the_cab(t):
 	t.eq(land.request(JO, "taxi_hop_out", {}), Taxi.NO_CAB, "")
 	t.eq(land.request(JO, "taxi_coming", {}), Homestead.IN_THE_CAB, "")
 	t.eq(land.request(JO, "ring_taxi", {}), Homestead.IN_THE_CAB, "")
+
+
+func test_the_cab_waits_by_whoever_rang(t):
+	on_land([SAM, JO])
+	land.stand(SAM, Vector2(60.3, 6.5))
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	t.eq(Taxi.stand_of(land.state), Vector2(60.0, Taxi.STAND.y), "by Sam, at the land's front")
+	pass_time(6.0)
+	t.eq(out().doing, "waiting")
+	land.stand(JO, Vector2(40.5, 0.5))
+	t.eq(land.request(JO, "taxi_hop_in", {}), Homestead.TOO_FAR, "too far along to get in")
+	land.stand(JO, Vector2(61.5, 0.5))
+	t.ok(Taxi.at_the_stand(land.state, Vector2(61.5, 0.5)), "")
+	t.eq(land.request(JO, "taxi_hop_in", {}), "", "beside it")
+
+
+func test_the_cab_waits_on_the_land_s_front_whatever_the_end(t):
+	on_land([SAM])
+	land.stand(SAM, Vector2(87.5, 30.5))
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	t.eq(Taxi.stand_of(land.state).x, Plot.SIZE.x - Taxi.STANDS_IN, "no further than the land's end")
+
+
+func test_the_cab_keeps_off_a_way_in(t):
+	on_land([SAM])
+	clear_land()
+	land.stand(SAM, Vector2(62.5, 1.5))
+	for y in 3:
+		t.ok(build(SAM, "gravel_path", Vector2i(60, y)) != 0, "path %d" % y)
+	land.stand(SAM, Vector2(60.5, 6.5))
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	var x := Taxi.stand_of(land.state).x
+	t.ok(absf(x - 60.5) >= Taxi.CLEAR_OF + 0.5, "not across the path to the road: %s" % x)
+	t.ok(absf(x - 60.5) <= Taxi.CLEAR_OF + 2.5, "but as near as it can be: %s" % x)
+
+
+func test_the_cab_waits_clear_of_cars_stopped_by_the_road(t):
+	on_land([SAM])
+	land.traffic.vehicles.append({"id": 900, "kind": "car", "doing": Traffic.PARKED, "x": 60.0, "spot": 60.0, "y": Plot.LAYBY})
+	land.stand(SAM, Vector2(60.5, 6.5))
+	var x := land.taxi.stand_for(SAM)
+	land.traffic.vehicles.clear()
+	t.ok(x >= 60.0 + Taxi.KEEPS_BEHIND + Traffic.LENGTHS.semi / 2.0 or x <= 60.0 - Taxi.KEEPS_AHEAD - Traffic.LENGTHS.semi / 2.0, "clear of the car: %s" % x)
+
+
+func test_cars_keep_clear_of_the_cab_while_it_s_about(t):
+	on_land([SAM])
+	land.stand(SAM, Vector2(60.5, 6.5))
+	t.eq(Parking.kept_clear(land.state), {}, "nothing before it's rung")
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	var clear := Parking.kept_clear(land.state)
+	t.ok(clear.has(52) and clear.has(60) and clear.has(71) and not clear.has(51) and not clear.has(72), "%s" % [clear.keys()])
+	var car := {"id": 901, "kind": "car", "doing": Traffic.DRIVING, "x": 200.0, "y": Plot.NEAR_LANE, "way": -1}
+	t.ok(land.traffic.spots_for(car, 60.0).all(func(spot): return spot < 52.0 - 1.5 or spot > 72.0 + 1.5), "no car stops there")
+	land.stand(SAM, BY_THE_CAB)
+	pass_time(6.0)
+	t.eq(land.request(SAM, "taxi_hop_in", {}), Homestead.TOO_FAR, "it's away along the road")
+	land.stand(SAM, Vector2(60.5, 0.5))
+	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
+	t.eq(land.request(SAM, "taxi_go", {}), "")
+	pass_time(12.0)
+	t.eq(Parking.kept_clear(land.state), {}, "clear again once it's gone")
+
+
+func test_riders_home_land_by_the_cab(t):
+	on_land([SAM])
+	land.stand(SAM, Vector2(60.3, 6.5))
+	t.eq(land.request(SAM, "ring_taxi", {}), "")
+	pass_time(6.0)
+	land.stand(SAM, Vector2(60.5, 0.5))
+	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
+	t.eq(land.request(SAM, "taxi_hop_out", {}), "")
+	t.ok(land.spot_of(SAM).distance_to(Vector2(60.5, 0.5)) < 2.0, "out beside it: %s" % land.spot_of(SAM))
+
+
+func test_an_opened_save_s_cab_waits_at_the_west_end(t):
+	t.eq(Taxi.stand_of({"taxi": Taxi.none()}), Taxi.STAND, "")
+	t.eq(Taxi.stand_of({}), Taxi.STAND, "")
+	t.eq(Taxi.keeps_clear({"taxi": Taxi.none()}), {}, "")
