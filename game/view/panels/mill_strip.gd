@@ -186,6 +186,10 @@ class Stone extends Control:
 	func is_turning() -> bool:
 		return _since_turn < 0.5
 
+	# Which way it's turning: 1 clockwise from above, as drawn here, and -1 the other way.
+	func way() -> float:
+		return _way
+
 	func _dot() -> float:
 		return Pixels.of(self) * BIG if is_inside_tree() else 4.0
 

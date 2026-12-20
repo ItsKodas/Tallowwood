@@ -66,6 +66,11 @@ const CARRIED_UP := 0.7
 var tucked_in := []
 # Barbecues someone's cooking on.
 var cooking := []
+# Hand mills someone's turning the handle of: {id: 1 clockwise from above, or -1}. See turned_by().
+var milling := {}
+# How fast a turning mill's top stone goes, in radians a second, and how quickly it gets up to that and stops.
+const MILL_SPIN := TAU * 1.2
+const MILL_EASES := MILL_SPIN / 0.35
 var _time := 0.0
 # The material every halo shares. See Sparks.glow().
 var _halo: StandardMaterial3D
@@ -98,6 +103,8 @@ var fryers: Array = []
 var _cooked := 0.0
 # Every oven's id, for the same reason.
 var ovens: Array = []
+# And every hand mill's.
+var mills: Array = []
 
 
 func show_all(builds: Dictionary) -> void:
@@ -109,6 +116,7 @@ func show_all(builds: Dictionary) -> void:
 	_paths.clear()
 	fryers.clear()
 	ovens.clear()
+	mills.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -132,6 +140,11 @@ func change(id: int) -> void:
 			ovens.append(id)
 	else:
 		ovens.erase(id)
+	if _builds.has(id) and _builds[id].what == "hand_mill":
+		if not id in mills:
+			mills.append(id)
+	else:
+		mills.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
 	if not _builds.has(id) or has_moved:
@@ -396,6 +409,9 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in ovens:
 		if _drawn.has(id):
 			_show_oven(_drawn[id], _cooked)
+	for id in mills:
+		if _drawn.has(id):
+			_turn_mill(_drawn[id], milling.get(id, 0.0), seconds)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -442,6 +458,33 @@ static func _show_oven(one: Dictionary, now: float) -> void:
 	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
 	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
 	one.oven_smoke.emitting = stage in [Baking.SMELLS, Baking.BURNT]
+
+
+# A mill's top stone gets up to speed the way it's being turned, and slows to a stop once nobody is. Clockwise from above
+# is a turn the other way round y.
+static func _turn_mill(one: Dictionary, way: float, seconds: float) -> void:
+	one.spin = move_toward(one.spin, -way * MILL_SPIN, MILL_EASES * seconds)
+	one.mill_top.rotation.y = fposmod(one.mill_top.rotation.y + one.spin * seconds, TAU)
+
+
+# Which hand mills these people are turning, from milling() in Folks: {player: [where they stand, which of
+# Messages.MILLING]}. Each turns the nearest finished mill they can reach, so two at one mill turn it the way the first does.
+func turned_by(turning: Dictionary) -> Dictionary:
+	var out := {}
+	for player in turning:
+		var at: Vector2 = turning[player][0]
+		var nearest := Homestead.REACH + 0.6
+		var turned := 0
+		for id in mills:
+			if not _builds.has(id) or _builds[id].left > 0:
+				continue
+			var far := Plot.far_from(at, Plot.area(_builds[id]))
+			if far <= nearest:
+				nearest = far
+				turned = id
+		if turned != 0 and not out.has(turned):
+			out[turned] = 1.0 if turning[player][1] == Messages.MILLING[0] else -1.0
+	return out
 
 
 # A finished hotbox steams while any food in it is still hot, by the clock every PC reads.
@@ -573,6 +616,11 @@ func _make(build: Dictionary) -> Dictionary:
 		out.oven_smoke = Sparks.smoke(0.2)
 		out.oven_smoke.position = Vector3(0.0, 0.86, -0.4)
 		node.add_child(out.oven_smoke)
+	if build.what == "hand_mill":
+		out.mill_top = MeshInstance3D.new()
+		out.mill_top.mesh = BuildLook.mill_top()
+		out.spin = 0.0
+		node.add_child(out.mill_top)
 	if build.what == "hotbox":
 		out.steam = Sparks.steam(0.25)
 		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
@@ -628,7 +676,10 @@ func _show_progress(one: Dictionary) -> void:
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
 	# The ground has the gravel painted on it already, and CarParkLook draws car parks.
-	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mesh(build.what, one.joins)
+	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mill_stand() if build.what == "hand_mill" and is_done else BuildLook.mesh(build.what, one.joins)
+	# A finished mill's top stone is drawn on its own, so it can turn.
+	if one.has("mill_top"):
+		one.mill_top.visible = is_done
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)

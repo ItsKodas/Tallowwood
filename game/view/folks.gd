@@ -271,7 +271,7 @@ func hear(player: String, heard: Dictionary) -> void:
 		_people[player].carry(heard.held, 6, Session.state.people[player].get("plates", []))
 		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = heard.work == Messages.THINKS
-		_people[player].work("" if heard.work == Messages.THINKS else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
 
 # Whether a place the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
@@ -439,6 +439,18 @@ func seen_spots() -> Dictionary:
 	return out
 
 
+# {player: [where they are, which of Messages.MILLING]} for everyone here turning a hand mill's handle, me too.
+func milling() -> Dictionary:
+	var out := {}
+	if work in Messages.MILLING:
+		out[Session.me] = [spot, work]
+	for player in _last_heard:
+		var heard: Dictionary = _last_heard[player]
+		if heard.get("work", "") in Messages.MILLING and heard.get("position") is Vector2 and is_here(heard.position):
+			out[player] = [to_drawn(heard.position), heard.work]
+	return out
+
+
 # {player: where they are} for everyone who can be seen.
 func places() -> Dictionary:
 	var out := {}
@@ -537,7 +549,8 @@ func step(seconds: float) -> void:
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
 	_people[Session.me].hold_off(_off_hand_of(Session.me))
-	_people[Session.me].work(work, pace)
+	# Turning a mill shows on the mill, not in my hands.
+	_people[Session.me].work("" if work in Messages.MILLING else work, pace)
 	_put(Session.me, spot, facing, seconds)
 	_people[Session.me].visible = is_shown
 	_ring_since += seconds

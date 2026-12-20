@@ -431,6 +431,7 @@ func _process(delta: float) -> void:
 		folks.point_at(hands.person_at_pointer(pointable) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = panel is CraftPanel
 		_chop_while_prepping()
+		_turn_mill()
 		_walk_to_bed(delta)
 		if folks.can_walk() and folks.walking_keys() != Vector2.ZERO:
 			take_over()
@@ -472,6 +473,7 @@ func _process(delta: float) -> void:
 			_builds.show_signs(state)
 		_builds.tucked_in = folks.tucked_in() if is_here else []
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
+		_builds.milling = _builds.turned_by(folks.milling()) if is_here else {}
 		_builds.carried = _carried_spots() if is_here else {}
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		if is_here:
@@ -1886,6 +1888,17 @@ func _chop_while_prepping() -> void:
 		folks.work = "knife"
 		folks.pace = KNIFE_PACE
 	elif not is_prepping and folks.work == "knife":
+		folks.work = ""
+
+
+# While I turn a hand mill's handle, what I'm doing says which way, and every PC turns that mill's top stone with it.
+func _turn_mill() -> void:
+	var way := 0.0
+	if panel is MillStrip and panel.stone.is_turning():
+		way = panel.stone.way()
+	if way != 0.0 and (folks.work == "" or folks.work in Messages.MILLING):
+		folks.work = Messages.MILLING[0] if way > 0.0 else Messages.MILLING[1]
+	elif way == 0.0 and folks.work in Messages.MILLING:
 		folks.work = ""
 
 
