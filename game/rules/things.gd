@@ -112,7 +112,7 @@ const _ITEMS := {
 	"rotten_food": {"name": "Rotten food", "tags": ["Waste"]},
 	# Grown, milled at a hand mill and baked in an oven. None is worth more on the sign than the wheat that went into it.
 	"wheat": {"name": "Wheat", "on_sign": "Wheat sheaves", "price": 3, "tags": ["Produce"]},
-	"wheat_seeds": {"name": "Seed wheat", "one": "packet of seed wheat", "many": "packets of seed wheat", "tags": ["Farming"]},
+	"wheat_seeds": {"name": "Wheat seeds", "tags": ["Farming"]},
 	"flour": {"name": "Flour", "one": "bag of flour", "many": "bags of flour", "on_sign": "Flour", "price": 6, "tags": ["Food"]},
 	# Bought from Hollis's until there are cows, and made into dough at a prep table for pastries (see Pastries).
 	"butter": {"name": "Butter", "one": "block of butter", "many": "blocks of butter", "tags": ["Food"]},

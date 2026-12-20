@@ -15,6 +15,8 @@ const HINT := "Tab fills in. Up for the last line. Esc closes."
 
 var _edit := LineEdit.new()
 var _list := Chunky.stack([], 4)
+# The most choices the hint line shows.
+const HINT_MOST := 12
 var _hint := Chunky.label("", Brush.WORDS, PlainLook.FAINT)
 var _can_open: Callable
 # {text, color}, the newest last.
@@ -175,7 +177,10 @@ func _show_hint() -> void:
 	if _edit.text.strip_edges() == "" or fits.is_empty():
 		_hint.text = HINT
 		return
-	var last_words: Array = fits.map(func(one): return ConsoleCommands.split(one)[-1])
+	# Only the first few: give can take a thousand things, and laying them all out in pixel letters stalls the game.
+	var last_words: Array = fits.slice(0, HINT_MOST).map(func(one): return ConsoleCommands.split(one)[-1])
+	if fits.size() > HINT_MOST:
+		last_words.append("and %d more" % (fits.size() - HINT_MOST))
 	_hint.text = "  ".join(last_words)
 
 
