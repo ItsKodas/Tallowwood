@@ -65,7 +65,8 @@ func heard(change: Dictionary) -> String:
 	if change.get("done", false):
 		_is_finale = true
 	# Several at once, by someone who ran ahead, are one line.
-	var passed: Array = change.get("passed", []).filter(func(one): return one is int and one >= 1 and one <= Tutorial.STEPS.size())
+	var given = change.get("passed", [])
+	var passed: Array = (given if given is Array else []).filter(func(one): return one is int and one >= 1 and one <= Tutorial.STEPS.size())
 	if passed.is_empty():
 		return ""
 	var last: String = Tutorial.STEPS[passed[-1] - 1].title

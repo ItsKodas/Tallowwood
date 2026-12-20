@@ -174,8 +174,10 @@ static func progress(state: Dictionary, step: int) -> String:
 			if not _is_built(state, "fridge") and have(state, "glass") == 0:
 				if _is_coming(state, "glass"):
 					lines.append("The glass is on its way: it comes at %s." % GLASS_COMES)
-				else:
+				elif state.money < glass_cost():
 					lines.append("Wallet $%d of $%d for the glass. Click the honesty box to put its takings in the wallet." % [state.money, glass_cost()])
+				else:
+					lines.append("You can afford the glass: order it from Bev's on your phone ({phone}).")
 			return "\n".join(lines)
 		"pick":
 			var lines := [", ".join(CROPS.map(func(item): return "%s %d of 1" % [CROP_NAMES[item], mini(have(state, item), 1)]))]
@@ -187,7 +189,14 @@ static func progress(state: Dictionary, step: int) -> String:
 		"serve":
 			if have(state, SALAD) == 0:
 				return "Out of salads. Make more at the prep table."
+			if state.get("is_closed", false):
+				return "We're closed, so nobody stops. Open up in Business ({business})."
 			if not Dishes.serving_spots(state).any(func(id): return Tills.menu(state, id).has(SALAD)):
+				# A bell outside any shop has no menu at all: that's the first thing to put right.
+				for id in Dishes.serving_spots(state):
+					var off := Zones.not_in_a_shop(state, state.builds[id])
+					if off != "":
+						return off
 				return "Garden salad isn't on a bell's menu yet. Keep the fridge and prep table within %d tiles of the bell, with room in front of it and behind it, and Garden salad listed in Business ({business})." % int(Staff.LOOKS_WITHIN)
 	return ""
 
