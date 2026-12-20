@@ -77,7 +77,7 @@ func test_fridge_only_is_all_food_and_dishes(t):
 
 func test_fridge_chips(t):
 	var carried := {}
-	for item in Things.BUILDS.fridge.only:
+	for item in Storing.items_for("fridge"):
 		for tag in Storing.tags_of(item):
 			carried[tag] = true
 	var want: Array = Storing.TAGS.filter(func(tag): return carried.has(tag))
