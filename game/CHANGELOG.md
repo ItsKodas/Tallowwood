@@ -3,7 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.11.0 (22 December 2026)
 
 - The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to
   build get a marked patch of ground, and buttons to press glow.
