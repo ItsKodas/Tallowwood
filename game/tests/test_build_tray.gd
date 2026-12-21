@@ -95,7 +95,7 @@ func test_plan_greys_roof_and_table_tops(t):
 	tray.set_side(false)
 	t.ok(tray.tool_button(BuildMode.ROOF).disabled, "Roof can't in Plan")
 	t.eq(tray.tool_button(BuildMode.ROOF).tooltip_text, "Switch to Build", "")
-	tray.open_category("Comforts")
+	tray.open_category("Looks")
 	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
 	t.ok(radio.disabled, "a radio goes on a table")
 	t.eq(radio.tooltip_text, "Switch to Build to put this on a table", "")

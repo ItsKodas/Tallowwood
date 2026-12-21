@@ -43,7 +43,7 @@ static var STEPS: Array[Dictionary] = [
 	{"id": "sell", "title": "Make your first sale",
 		"how": "Build a road sign beside the highway, so drivers stop, and an honesty box with a crate within 10 tiles of it. Put wood or stone in the crate. Drivers take what they want and pay at the box."},
 	{"id": "hire", "title": "Hire a hand",
-		"how": "Build a Help Wanted sign, from Kitchen. Someone comes by between 7 am and 6 pm and waits there: click them to talk, and hire them. If it's late, sleep and they'll come tomorrow. Staff cost $%d an hour, paid each night, so keep selling." % Staff.WAGE},
+		"how": "Build a Help Wanted sign, from Shopfront. Someone comes by between 7 am and 6 pm and waits there: click them to talk, and hire them. If it's late, sleep and they'll come tomorrow. Staff cost $%d an hour, paid each night, so keep selling." % Staff.WAGE},
 	{"id": "work", "title": "Let them work",
 		"how": "New staff do whatever's needed. Click the Help Wanted sign to give them a job and hours, then watch them get to it."},
 	{"id": "kitchen", "title": "Set up a kitchen",
@@ -106,6 +106,8 @@ func step(seconds: float) -> void:
 		home.change({"do": "tutorial", "done": true, "passed": passed})
 	else:
 		home.change({"do": "tutorial", "step": passed[-1] + 1, "passed": passed})
+	# What the next step needs opens at once (Unlocks).
+	home.progress.check()
 
 
 # Anyone can end it, for everyone.

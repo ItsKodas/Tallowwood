@@ -7,6 +7,7 @@ extends BaseButton
 const PAD := Vector2(10.0, 6.0)
 const LIT := Color("4a3f61")
 const CANT := Color(1.0, 1.0, 1.0, 0.4)
+const DOT := Color("ff8a75")
 
 var parts: Array:
 	set(value):
@@ -21,6 +22,12 @@ var is_main := false:
 	set(value):
 		is_main = value
 		queue_redraw()
+# A small square in the top right corner: something new behind it.
+var has_dot := false:
+	set(value):
+		if has_dot != value:
+			has_dot = value
+			queue_redraw()
 
 
 func _init(with: Array, on_press := Callable(), main := false) -> void:
@@ -57,6 +64,9 @@ func _draw() -> void:
 	self_modulate = CANT if disabled else Color.WHITE
 	brush.box(Rect2(Vector2.ZERO, size), fill)
 	brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.DARK if is_lit else Brush.LIGHT)
+	if has_dot:
+		var side := maxf(roundf(size.y / 6.0), 3.0)
+		draw_rect(Rect2(Vector2(size.x - side - 2.0, 2.0), Vector2(side, side)), DOT)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

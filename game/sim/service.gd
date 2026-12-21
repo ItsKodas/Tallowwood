@@ -401,6 +401,8 @@ func bring(name: String, id: int) -> String:
 		home_made.erase(dish)
 		change.merge({"plates": plates, "old_plates": old, "home_plates": home_made})
 	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if is_home else 0)
+	if order.seated:
+		home.today.tips = home.today.get("tips", 0) + MealOrders.TIP
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid

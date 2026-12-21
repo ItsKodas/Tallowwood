@@ -52,9 +52,9 @@ const GROUND := {"timber_floor": Paint.SLATS, "stone_floor": Paint.STONES[1], "g
 const WILD := {"gum": [Color("32483f"), 0.84], "wattle": [Color("4b6147"), 0.7], "sapling": [Paint.STALK, 0.4],
 	"log": [Paint.BARK, 0.6], "gum_stump": [Paint.BARK, 0.4], "wattle_stump": [Paint.BARK, 0.4],
 	"bush": [Color("4b6147"), 0.5], "rock": [Paint.STONES[0], 0.3], "boulder": [Paint.STONES[2], 0.7]}
-# By build-menu category.
-const KINDS := {"Storage": Color("c06c43"), "Selling": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleeping": Color("8d5bc1"),
-	"Making": Color("e8662c"), "Fences": Color("ded0bb"), "Comforts": Color("cf7a78"), "Parking": Color("8a7f74"), "": Color("b39d8c")}
+# By build-menu tab.
+const KINDS := {"Storage": Color("c06c43"), "Shopfront": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleep": Color("8d5bc1"),
+	"Making": Color("e8662c"), "Land": Color("ded0bb"), "Seats": Color("cf7a78"), "Looks": Color("d79a6a"), "Parking": Color("8a7f74"), "": Color("b39d8c")}
 # A bay's arrow says who it's for. A closed one is hatched over too.
 const PARKS := {"anyone": PlainLook.CREAM, "big_rigs": Color("fbb54a"), "deliveries": Color("6a92bf"), "closed": Color("8a7f74")}
 const INK := PlainLook.DUSK
@@ -485,7 +485,7 @@ func _draw_build(build: Dictionary, is_plan: bool) -> void:
 		_draw_bay(build, is_plan)
 		return
 	var corners := _corners(build)
-	var color: Color = WATER if build.what == "pond" else KINDS.get(Things.BUILDS[build.what].in, KINDS[""])
+	var color: Color = WATER if build.what == "pond" else KINDS.get(Things.BUILDS[build.what].get("tab", ""), KINDS[""])
 	var line := INK
 	if is_plan:
 		color = Color(color.lerp(PLAN, PLAN_SHARE), 0.7)

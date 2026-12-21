@@ -284,6 +284,7 @@ func _ready() -> void:
 	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
 	Session.invite_only = ViewSettings.load_invite_only(settings_path)
 	Session.guides = ViewSettings.load_guide(settings_path)
+	Session.locks = true
 	if uses_steam:
 		steam = SteamApp.new()
 		if steam.start():
@@ -648,6 +649,7 @@ func _hear_hands() -> void:
 func _exit_tree() -> void:
 	# Mine to set, from the view settings, so it goes with me.
 	Session.guides = false
+	Session.locks = false
 	Blocks.kept.clear()
 	Icons.kept.clear()
 	BuildShot.kept.clear()
@@ -863,6 +865,8 @@ func _put_cab_away() -> void:
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
+	# Dots are for what opened while playing this game.
+	BuildTray.dots.clear()
 	hands.forget_catches()
 	guide_card.forget()
 	empty()
@@ -972,6 +976,22 @@ func _step_town(delta: float, may_make: bool) -> void:
 	_land_sounds.step_in_town(delta, _weather, _shut)
 
 
+# Something's open to build: everyone's told, and its tab gets a dot until someone looks. A new chapter's said too.
+func _heard_unlock(change: Dictionary) -> void:
+	tray.heard_unlock(change.news)
+	var named := []
+	for what: String in change.news:
+		var name := PieceKinds.shape_name(what)
+		if not name in named:
+			named.append(name)
+	if named.size() == 1:
+		around.news.say("%s %s open now" % [named[0], "are" if named[0].ends_with("s") else "is"], 6.0)
+	elif not named.is_empty():
+		around.news.say("Open now: %s" % Things.names(named), 6.0)
+	if change.chapter > change.from:
+		around.news.say("%s begins" % Unlocks.chapter_name(change.chapter), 8.0)
+
+
 func _on_changed(change: Dictionary) -> void:
 	if change.do == "clock":
 		_since_clock = 0.0
@@ -990,6 +1010,10 @@ func _on_changed(change: Dictionary) -> void:
 		var words := guide_card.heard(change)
 		if words != "":
 			around.news.say(words, 4.0)
+	if change.do == "unlock":
+		_heard_unlock(change)
+	if change.do in ["deeds", "build", "piece", "unlock"]:
+		tray.deeds_changed()
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true

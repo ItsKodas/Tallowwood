@@ -473,6 +473,7 @@ func hand_over(name: String, id: int, dish: String, is_home := false) -> void:
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.change({"do": "money", "money": state.money + paid})
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
+	home.traffic.count_fed(who)
 	home.traffic.served(who)
 
 
@@ -490,7 +491,7 @@ func hand_over_goods(name: String, id: int) -> String:
 		return Traffic.OUT
 	for item in basket:
 		if item != ticket.item:
-			home.sell_goods(item, basket[item], id, name)
+			home.sell_goods(item, basket[item], id, name, true)
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.traffic.served(ticket.id)
 	return ""
