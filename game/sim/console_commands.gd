@@ -19,6 +19,7 @@ const LIST := {
 	"weather": {"says": "Sets the weather until morning", "takes": [["clear", "showers", "rain", "storm", "auto"]]},
 	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
+	"unlock": {"says": "Opens everything to build, for good", "takes": []},
 }
 
 const UNKNOWN := "No command called %s. Type help."
@@ -34,6 +35,7 @@ const GAVE := "Put %s in your bag."
 const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
+const ALL_OPEN := "Everything's open to build."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -96,6 +98,9 @@ static func run(world: Homestead, line: String, me := "") -> String:
 				return NO_ROOM
 			world.set_carried(me, bag)
 			return GAVE % Things.some(item, many - left) if left == 0 else GAVE_SOME % [Things.some(item, many - left), left]
+		"unlock":
+			world.progress.open_all()
+			return ALL_OPEN
 	return UNKNOWN % name
 
 

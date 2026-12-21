@@ -68,6 +68,8 @@ func order(name: String, from: String, goods: Dictionary, way: String) -> String
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
 		return Homestead.NONSENSE
+	if not goods.keys().all(func(item): return Unlocks.is_item_open(land.state, item)):
+		return Unlocks.LOCKED
 	if Pages.stacks(goods) > Pages.STACKS:
 		return TOO_MUCH % [Pages.stacks(goods), Pages.STACKS]
 	if counted(land.state) >= Pages.MOST_ORDERS:

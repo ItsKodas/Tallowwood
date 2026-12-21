@@ -113,6 +113,8 @@ func mill(name: String, id: int) -> String:
 	if not pockets.give(Baking.MILL_GIVES):
 		return home.no_room()
 	pockets.keep()
+	var made: Dictionary = home.today.get_or_add("made", {})
+	made.flour = made.get("flour", 0) + Baking.MILL_GIVES.flour
 	_milled[name] = clock
 	home.change({"do": "milled", "id": id, "by": name, "at": Plot.middle_of(mill_build)})
 	return ""

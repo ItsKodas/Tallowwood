@@ -111,6 +111,9 @@ var invite_only := true
 # This PC's own choice, Settings' Guide for new games: whether new land it hosts starts with the first-days guide (Tutorial).
 # Main sets it from the view settings, on unless it's been turned off. Off here, so tests that host get land as they always did.
 var guides := false
+# Whether land this PC hosts earns what it builds (Unlocks): new land starts in chapter 1, and a save from before gets its
+# chapter. Main turns it on. Off here, so tests that host get land with everything open, as they always did.
+var locks := false
 # For a joiner: the host's choice. On until the host says, so nobody hands out a Join the host didn't want.
 var _host_invite_only := true
 var _join_seconds_left := 0.0
@@ -179,11 +182,13 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	_port = port
 	_party = _new_party() if is_open else ""
 	if save.is_empty():
-		world = Homestead.start(randi(), true, guides)
+		world = Homestead.start(randi(), true, guides, locks)
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
 		OldLand.grow(save.state, save.places)
 		world = Homestead.new(save.state, save.today)
+		if locks and not Unlocks.is_on(world.state):
+			Unlocks.for_old(world.state)
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path

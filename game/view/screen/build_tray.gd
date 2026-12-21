@@ -36,6 +36,9 @@ const PLAN_EDGE := Color("7d7088")
 
 # The one I had open last time.
 static var category: String = BUILDINGS
+# Tabs with something newly open that nobody's looked at here, {tab: true}. Kept on this PC and never saved, and only for
+# unlocks heard while playing, so joiners don't see every tab dotted.
+static var dots := {}
 
 var _shots: Node
 var _has: Callable
@@ -113,6 +116,7 @@ func _init(shots: Node, has: Callable) -> void:
 	_short_sides.visible = false
 	for name in names():
 		var tab := ChunkyButton.new([{"icon": TAB_ICONS[name]}], open_category.bind(name))
+		tab.has_dot = dots.has(name)
 		tab.tooltip_text = name
 		tab.pad = ICON_PAD
 		_tabs.add_child(tab)
@@ -212,6 +216,40 @@ static func _whats(name: String) -> Array:
 	return Things.builds_in(name)
 
 
+# [what, Unlocks.OPEN, NEXT or LATER] for each card a tab shows.
+static func listed(name: String) -> Array:
+	return Unlocks.listed(Session.state, _whats(name))
+
+
+# The tab something's in.
+static func tab_of(what: String) -> String:
+	return Things.BUILDS[what].get("tab", "") if Things.BUILDS.has(what) else BUILDINGS
+
+
+# Things opened: their tabs get a dot, unless it's the tab I'm looking at, and the cards are made again.
+func heard_unlock(news: Array) -> void:
+	for what: String in news:
+		var tab := tab_of(what)
+		if tab != category or not is_visible_in_tree():
+			dots[tab] = true
+	open_category(category)
+
+
+func _notification(what: int) -> void:
+	# The land may have changed while it was put away: another game, or what's open.
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and _tabs.get_child_count() > 0:
+		open_category(category)
+
+
+# A tab with nothing to show yet is left out, and a dot says something in it is newly open.
+func _show_tabs() -> void:
+	for i in _tabs.get_child_count():
+		var name: String = names()[i]
+		var tab: ChunkyButton = _tabs.get_child(i)
+		tab.visible = name == BUILDINGS or not listed(name).is_empty()
+		tab.has_dot = dots.has(name)
+
+
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit.call_deferred()
@@ -279,20 +317,26 @@ func set_tool(tool: String) -> void:
 
 
 func open_category(name: String) -> void:
+	if name != BUILDINGS and listed(name).is_empty():
+		name = BUILDINGS
 	if name != category:
 		_scroll.scroll_horizontal = 0
 	category = name
+	dots.erase(name)
+	_show_tabs()
 	for i in _tabs.get_child_count():
 		_tabs.get_child(i).is_main = names()[i] == name
 	for tile in _tiles.get_children():
 		_tiles.remove_child(tile)
 		tile.queue_free()
-	for what in _whats(name):
+	for shown: Array in listed(name):
+		var what: String = shown[0]
 		var tile: Tile
 		if name == BUILDINGS:
 			tile = Tile.new(what, BuildShot.of(what, _shots), piece_picked.emit, PieceKinds.kinds_of(what), _chip_clicked, func(kind: String): return BuildShot.of(kind, _shots))
 		else:
 			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
+		tile.lock = shown[1]
 		tile.refresh(_has, _is_build)
 		_tiles.add_child(tile)
 	_fit()
@@ -363,6 +407,10 @@ class Tile:
 	const TIMBER := Color("b07a45")
 	const STONE := Color("9a9aa0")
 	const PANE := Color("a8dcf0")
+	const LATER_TIP := "Something for later in this chapter"
+	# What's not open yet is drawn this dark.
+	const SHADOW := Color(0.16, 0.15, 0.2)
+	const UNKNOWN := "?"
 
 	# Room beside the longest line, as drawn words can come out a little wider than measured.
 	const SLACK := 8.0
@@ -379,6 +427,11 @@ class Tile:
 	var _shot: Texture2D
 	var _make := ""
 	var _is_short := false
+	# Unlocks.OPEN, NEXT (darkened, with the deed that opens it) or LATER (blacked out, with a question mark).
+	var lock := Unlocks.OPEN
+	# For NEXT: the deed nearest done, and how far it's got.
+	var _deed := ""
+	var _progress := ""
 	# {item, text, is_short} for each thing it takes.
 	var _parts: Array = []
 
@@ -483,9 +536,14 @@ class Tile:
 				best = two
 		return best
 
-	# One line when it fits across, as most do.
+	# One line when it fits across, as most do. A next card's name is on one line, with its deed under it, and a later one has
+	# none.
 	func _lines() -> Array:
+		if lock == Unlocks.LATER:
+			return []
 		var name := title()
+		if lock == Unlocks.NEXT:
+			return [name]
 		if Brush.words_size(name, -1.0, WORDS).x + SLACK <= inner_width(_each()):
 			return [name]
 		return lines_of(name)
@@ -509,7 +567,11 @@ class Tile:
 		# A shape's card swaps a name line for its chips, and every card is as tall as the taller way, so switching tabs
 		# never moves the tray.
 		var under := maxf(line * LINES, line + chip_side() + 2.0)
-		custom_minimum_size = Vector2(inner_width(each) + PAD * 2.0, BuildShot.CELLS.y * each + under + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
+		var wide := inner_width(each)
+		# A next card is as wide as its name and deed need, each on one line.
+		if lock == Unlocks.NEXT:
+			wide = maxf(wide, maxf(Brush.words_size(title(), -1.0, WORDS).x, Brush.words_size(_deed, -1.0, WORDS).x) + SLACK)
+		custom_minimum_size = Vector2(wide + PAD * 2.0, BuildShot.CELLS.y * each + under + _part_size({"item": "planks", "text": "0/0"}).y + PAD * 3.0).ceil()
 		queue_redraw()
 
 	func words_fit() -> bool:
@@ -550,6 +612,9 @@ class Tile:
 		Brush.write(self, part.text, Vector2(corner.x + icon.x + PART_GAP, corner.y + (size.y - words.y) / 2.0 + Brush.line_up(WORDS)), color, WORDS)
 
 	func refresh(has: Callable, is_build: bool) -> void:
+		if lock != Unlocks.OPEN:
+			_show_locked()
+			return
 		var cost: Dictionary = kind().cost
 		_parts = []
 		for item: String in cost:
@@ -567,6 +632,23 @@ class Tile:
 		tooltip_text = ORDER_IT if is_ordered else (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
+	# Nothing to pick: what opens it, or only that it's for later.
+	func _show_locked() -> void:
+		_parts = []
+		_make = ""
+		disabled = true
+		var deed := _deed
+		if lock == Unlocks.NEXT:
+			var near := Unlocks.nearest(Session.state, what, Unlocks.standing(Session.state))
+			_deed = near.words
+			_progress = near.progress
+			tooltip_text = "%s\n%s" % [title(), near.tip]
+		else:
+			tooltip_text = LATER_TIP
+		if _deed != deed:
+			_fit()
+		queue_redraw()
+
 	# Over a chip it names that kind; anywhere else it's the card's own.
 	func _get_tooltip(at_position: Vector2) -> String:
 		var chip := _chip_at(at_position)
@@ -581,16 +663,25 @@ class Tile:
 		var brush := Brush.new(self)
 		var each := _each()
 		var lit := is_hovered() and not disabled
-		brush.box(Rect2(Vector2.ZERO, size), ChunkyButton.LIT if lit else PlainLook.FIELD, Brush.LIGHT if lit else PlainLook.FAINT.darkened(0.4))
+		brush.box(Rect2(Vector2.ZERO, size), ChunkyButton.LIT if lit else PlainLook.FIELD if lock == Unlocks.OPEN else Brush.DARK, Brush.LIGHT if lit else PlainLook.FAINT.darkened(0.4))
 		var picture := Vector2(BuildShot.CELLS) * each
 		var tile := Rect2(Vector2(roundf((size.x - picture.x) / 2.0), PAD), picture)
-		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, ChunkyButton.CANT if disabled else Color.WHITE)
+		if lock == Unlocks.LATER:
+			var big := Brush.WORDS * 2
+			var mark := Brush.words_size(UNKNOWN, -1.0, big)
+			Brush.write(self, UNKNOWN, (tile.get_center() - mark / 2.0).round() + Vector2(0.0, Brush.line_up(big)), Chunky.FAINT, big)
+			return
+		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, SHADOW if lock == Unlocks.NEXT else ChunkyButton.CANT if disabled else Color.WHITE)
 		var below := tile.end.y + PAD
 		var color := Chunky.FAINT if disabled else Brush.LIGHT
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
 		var lines := _lines()
 		for i in lines.size():
 			_write_middle(lines[i], below + line * i, color)
+		if lock == Unlocks.NEXT:
+			_write_middle(_deed, below + line, Brush.LIGHT)
+			_write_middle(_progress, below + line * LINES, ENOUGH)
+			return
 		if kinds.size() > 1:
 			for i in kinds.size():
 				_draw_chip(i)

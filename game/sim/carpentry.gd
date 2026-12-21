@@ -61,6 +61,8 @@ func _plan_all(name: String, what: String, places: Array, way := 0) -> String:
 	var state := _home().state
 	if places.is_empty():
 		return Homestead.NONSENSE
+	if not Unlocks.is_open(state, what):
+		return Unlocks.LOCKED
 	var new := places.filter(func(at): return is_new(state, what, at, way))
 	if new.is_empty():
 		return ALREADY
@@ -195,6 +197,8 @@ func want(name: String, build: Dictionary) -> String:
 	# A plan never goes on a table or a ledge, and nobody plans a town thing: it's only ever set down.
 	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
 		return Homestead.NONSENSE
+	if not Unlocks.is_open(land.state, build.what):
+		return Unlocks.LOCKED
 	var why := Homestead.why_not_there(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why
@@ -230,7 +234,10 @@ func start(name: String, id: int) -> String:
 		return still_needs(cost, pockets.count)
 	if land.is_too_soon(name):
 		return ""
-	return land.request(name, "place", want)
+	land.placing_plan = true
+	var said := land.request(name, "place", want)
+	land.placing_plan = false
+	return said
 
 
 # My own planned build from anywhere, and someone else's only from close by.

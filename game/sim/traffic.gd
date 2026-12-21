@@ -2699,6 +2699,9 @@ func _send_in(vehicle: Dictionary) -> void:
 		_home().staff.arrived(vehicle)
 		return
 	_home().today.stopped += 1
+	# Big rigs, for the deeds.
+	if vehicle.kind == "semi":
+		_home().today.trucks = _home().today.get("trucks", 0) + 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
@@ -3215,6 +3218,7 @@ func _sit_down(shopper: Dictionary) -> void:
 	if not eats and lively and not shopper.has("awaits"):
 		wait *= Kinds.ALL.get(kind_of(shopper), Kinds.ALL[Kinds.ANYONE]).sits
 	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": wait, "sat": 0.0}, true)
+	_home().today.sat = _home().today.get("sat", 0) + 1
 	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
@@ -3279,7 +3283,9 @@ func _donate(at: Vector2) -> void:
 	var notes: Array = state.builds[box].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
 		notes.append(NOTES[_luck.randi() % NOTES.size()])
-	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + _luck.randi_range(DONATES.x, DONATES.y), "notes": notes})
+	var coins := _luck.randi_range(DONATES.x, DONATES.y)
+	_home().today.tips = _home().today.get("tips", 0) + coins
+	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
 # Someone's about to drive on for want of parking, so whoever's been resting longest gets up.

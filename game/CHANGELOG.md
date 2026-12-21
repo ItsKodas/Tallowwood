@@ -3,6 +3,11 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+- New games earn what they build: the build menu starts short, and more opens as the stop does things, like selling,
+  serving meals and laying paths. The next thing in each tab is named with what opens it, and the rest of the chapter
+  waits behind question marks. Old saves start in the chapter of their furthest build. The build menu has new tabs.
+
 ## 0.9.0 (21 December 2026)
 - Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
   an hour. Take it out within three hours or it burns. Wheat, flour and bread go on shelves, in honesty boxes and in

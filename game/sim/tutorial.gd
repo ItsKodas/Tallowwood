@@ -106,6 +106,8 @@ func step(seconds: float) -> void:
 		home.change({"do": "tutorial", "done": true, "passed": passed})
 	else:
 		home.change({"do": "tutorial", "step": passed[-1] + 1, "passed": passed})
+	# What the next step needs opens at once (Unlocks).
+	home.progress.check()
 
 
 # Anyone can end it, for everyone.

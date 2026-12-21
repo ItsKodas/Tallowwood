@@ -150,6 +150,9 @@ var rescue: Rescue
 var zoning: Zoning
 var shifts: Shifts
 var tutorial: Tutorial
+var progress: Progress
+# Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
+var placing_plan := false
 # Whoever's request is being carried out, or "" for what happens by itself.
 var asker := ""
 # The tills each of us has changed since our last till_news, each with its list as it was before our first change:
@@ -174,7 +177,8 @@ var _in_the_way: Obstacles = null
 
 # waits: the first day waits at dawn for someone to press Start day, as every morning does. guide: the first-days guide
 # (Tutorial) is on for this land. Only a new land ever gets it.
-static func start(number: int, waits := false, guide := false) -> Homestead:
+# locks is for a new game, which earns what it builds (Unlocks). Without it everything's open, as tests expect.
+static func start(number: int, waits := false, guide := false, locks := false) -> Homestead:
 	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
 	# and nothing's shut in behind it.
 	var wild := Plot.grow(number)
@@ -187,6 +191,8 @@ static func start(number: int, waits := false, guide := false) -> Homestead:
 	}
 	if guide:
 		fresh.tutorial = {"step": 1, "done": false}
+	if locks:
+		fresh.merge(Unlocks.fresh())
 	return Homestead.new(fresh, _blank_day())
 
 
@@ -228,6 +234,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
 	Tutorial.drop_bad(state)
+	Unlocks.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -321,6 +328,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
 	tutorial = Tutorial.new(self)
+	progress = Progress.new(self)
 
 
 # Fridges from before dishes counted their nights: a fridge's yesterdays, {dish: how many}, was how many of its plates were
@@ -599,6 +607,16 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.tutorial.made_salad = true
 		# The first-days guide: the step it's on, or that it's done (finished, or skipped by anyone), or that Dot's seeds are given.
 		# "passed" is only news, for the line saying a step's done.
+		# Today's deeds so far, and in the morning everything before it too. See Unlocks.
+		"deeds":
+			if change.has("deeds"):
+				to.deeds = change.deeds
+			to.deeds_today = change.today
+		"unlock":
+			var open: Dictionary = to.get_or_add("open", {})
+			for what: String in change.open:
+				open[what] = true
+			to.chapter = change.chapter
 		"tutorial":
 			if to.get("tutorial") is Dictionary:
 				for key in ["step", "done", "skipped", "seeded"]:
@@ -743,6 +761,8 @@ func change(what: Dictionary) -> void:
 			_in_the_way.unpark(what.space)
 	if what.do in PLAN_CHANGES:
 		plan_marker += 1
+	if what.do == "sale":
+		_count_deeds(what)
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -1616,6 +1636,8 @@ static func lay_out(in_state: Dictionary, what: String, cells: Array, spots: Arr
 func place_these(name: String, what: String, cells: Array, only_plan := false) -> String:
 	if what != Parking.DRIVEWAY or cells.is_empty() or cells.size() > Carpentry.MOST_AT_ONCE or not cells.all(func(one): return one is Vector2i):
 		return NONSENSE
+	if not Unlocks.is_open(state, what):
+		return Unlocks.LOCKED
 	var shown := lay_out(state, what, cells, spots_here())
 	var placed := 0
 	var planned := 0
@@ -1808,6 +1830,8 @@ func _place(name: String, build: Dictionary) -> String:
 	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
 		return NONSENSE
 	var what: String = build.what
+	if not placing_plan and not Unlocks.is_open(state, what):
+		return Unlocks.LOCKED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
 	if _is_on_a_way(build):
@@ -2079,6 +2103,8 @@ func _hang(name: String, what: String, from: Variant, to: Variant) -> String:
 	# Nothing new hangs from what's moving.
 	if Shifts.is_moving(state, from) or Shifts.is_moving(state, to):
 		return Shifting.MOVE_HERE
+	if not Unlocks.is_open(state, what):
+		return Unlocks.LOCKED
 	var why := Strings.why_not(state, what, from, to)
 	if why != "":
 		return why
@@ -2806,6 +2832,18 @@ func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [
 	return got
 
 
+# Today's tallies for the deeds that a sale shows: every sale is a customer served.
+func _count_deeds(sale: Dictionary) -> void:
+	var paid: int = sale.get("paid", 0)
+	today.served = today.get("served", 0) + 1
+	if sale.get("in_box", false):
+		today.took_box = today.get("took_box", 0) + paid
+	if not sale.has("by"):
+		today.took_self = today.get("took_self", 0) + paid
+	if Rest.is_night(state.hour):
+		today.dusk = 1
+
+
 func _count_sale(item: String, many: int, paid: int) -> void:
 	var line: Dictionary = today.sold.get_or_add(item, {"many": 0, "paid": 0})
 	line.many += many
@@ -2865,6 +2903,7 @@ func tick(seconds: float) -> void:
 	rescue.step(seconds)
 	making.step(seconds)
 	tutorial.step(seconds)
+	progress.step(seconds)
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
 	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
@@ -2978,6 +3017,8 @@ func end_day() -> void:
 	for name in people_here():
 		var person: Dictionary = state.people[name]
 		var is_out: bool = not person.asleep and not _came_late.has(name)
+		if person.asleep and state.builds.has(person.bed):
+			today.slept = 1
 		if is_out:
 			passed_out.append(name)
 		var sore := Day.SORE_ALL_DAY if is_out else 0.0 if not person.asleep else Day.SORE_AFTER_GROUND
@@ -3008,6 +3049,7 @@ func end_day() -> void:
 		report.at_berts = at_berts
 	if not was_told:
 		report.town_news = true
+	progress.fold()
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})

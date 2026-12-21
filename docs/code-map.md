@@ -45,6 +45,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops` and `Garden` are the rules for those systems.
+- `Unlocks` is what's open to build: the chapters, the deeds that open each thing, and the build menu's open, next and
+  later cards. `state.open`, `state.chapter`, `state.deeds` and `state.deeds_today` hold it. Land without `open` has
+  everything open, as tests have. The host's side is `Progress` in `sim/`.
 - `OldLand` grows land from before the plot got bigger. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
   goes in `People.rename` too: `test_rename`'s whole-game sweep looks for any name it missed.

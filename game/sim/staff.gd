@@ -232,6 +232,7 @@ func step(seconds: float) -> void:
 		var on := is_on(one, state.hour)
 		if on and not walker.is_empty():
 			one.worked = one.get("worked", 0.0) + seconds / Day.SECONDS_AN_HOUR
+			home.today.staff_minutes = home.today.get("staff_minutes", 0.0) + seconds / Day.SECONDS_AN_HOUR * 60.0
 		if on and walker.is_empty() and not _is_coming(name):
 			_send_for(name, one)
 		elif not on and not walker.is_empty() and walker.doing != "home":

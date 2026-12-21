@@ -150,6 +150,8 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	var state := _home().state
 	if not Things.RECIPES.has(item) or many < 1 or many > MOST_AT_ONCE:
 		return Homestead.NONSENSE
+	if not Unlocks.is_item_open(state, item):
+		return Unlocks.LOCKED
 	if is_by_hand(item) != (id == 0):
 		return MADE_AT_BENCH if id == 0 else Homestead.NONSENSE
 	var off := _why_not_at(name, id)
@@ -257,6 +259,10 @@ func collect(name: String, id: int) -> String:
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
 		return _home().no_room()
+	# What came away counts for the deeds.
+	var made: Dictionary = _home().today.get_or_add("made", {})
+	for item: String in work.ready:
+		made[item] = made.get(item, 0) + work.ready[item] - over.get(item, 0)
 	work.ready = over
 	pockets.keep()
 	_put(_who(name, id), work)
