@@ -49,7 +49,10 @@ func takes(till: int) -> bool:
 func add(till: int) -> void:
 	ids.append(till)
 	_say_title()
-	_match(till)
+	if _shape(till) == _matched:
+		_settled[till] = true
+	else:
+		_match(till)
 
 
 func refresh() -> void:
