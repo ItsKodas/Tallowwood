@@ -8,12 +8,13 @@ extends RefCounted
 # Each step is a short list of tasks to tick off. A box ticks when its task's really been done, by anyone, and stays ticked while
 # its step shows, even if what was gathered is spent.
 #
-# state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, sold, made_salad, sold_salad}, only on land started with
+# state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, from, sold, made_salad, sold_salad}, only on land started with
 # the guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
 # for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad and sold_salad are set by the
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
 # about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
-# whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen.
+# whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. from is the first id a build
+# put up since this step began can have.
 
 # How often the host looks.
 const CHECK_SECONDS := 1.0
@@ -63,8 +64,8 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"},
 			"tip": "Rain off the roof runs into a water tank beside it."}]},
 	{"id": "make_yours", "title": "Make it yours", "about": "Benches and other comforts go anywhere, at any angle. Press {build_mode} and pick a stump seat, from Seats.", "tasks": [
-		{"id": "turned", "words": "Before it goes down, hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
-		{"id": "off_grid", "words": "Tap {place_freely} to go off the grid, and again to go back", "mine": true, "optional": true},
+		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
+		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
 		{"id": "seat", "words": "Put it down by the shack", "mark": {"does": "build", "what": "stump"}}]},
 	{"id": "plant", "title": "Plant Dot's seeds", "about": "Dot left you lettuce, tomato and radish seeds.", "tasks": [
 		{"id": "hoe", "words": "Press {craft} at the workbench and make a hoe", "mark": {"does": "make", "item": Things.HOE}},
@@ -160,6 +161,8 @@ static func drop_bad(state: Dictionary) -> void:
 		state.erase("tutorial")
 	elif guide is Dictionary and not (guide.get("ticks", []) is Array and guide.get("ticks", []).all(func(id): return id is String)):
 		guide.erase("ticks")
+	elif guide is Dictionary and not guide.get("from", 0) is int:
+		guide.erase("from")
 
 
 # A guide from before there were lists to tick (0.9.0 and 0.10.0) carries on from its step, with what's been done already
@@ -244,9 +247,9 @@ static func has_step(state: Dictionary, step: int) -> bool:
 	return state.get("tutorial", {}).get("shack", false) or not STEPS[step - 1].id in SHACK_STEPS
 
 
-# What a step's for. The kitchen could go anywhere, but the old shack's ready for one.
+# What a step's for. The kitchen could go anywhere, but the old shack's ready for one once it's mended.
 static func about_of(state: Dictionary, step: int) -> String:
-	return SHACK_KITCHEN if STEPS[step - 1].id == "kitchen" and Shack.where(state) != null else STEPS[step - 1].about
+	return SHACK_KITCHEN if STEPS[step - 1].id == "kitchen" and GuideSpots.has_shack_kitchen(state) else STEPS[step - 1].about
 
 
 # The ids of a step's tasks, in order, without those everyone ticks for themselves.
@@ -391,9 +394,12 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"workbench":
 			return _is_built(state, "workbench")
 		"fix_shack":
-			return Shack.is_mended(state) or Shack.where(state) == null and Shack.is_any_roofed(state)
+			# Or one of their own: it's all been done, and the shack can wait.
+			return Shack.is_mended(state) or Shack.is_any_roofed(state)
 		"make_yours":
-			return _is_built(state, "stump")
+			# One from before the step was never turned or taken off the grid, so it takes another. Several steps can go by at once,
+			# and this one's never met before it's shown.
+			return step == step_of(state) and state.builds.keys().any(func(id): return id >= guide.get("from", 0) and state.builds[id].what == "stump" and state.builds[id].left <= 0)
 		"plant":
 			return made or state.soil.values().any(func(soil): return Garden.is_planted(soil)) or CROPS.any(func(item): return have(state, item) > 0)
 		"water":
@@ -552,7 +558,7 @@ static func shack_cost(state: Dictionary, task: String) -> Dictionary:
 			return {"planks": Shack.floor_gaps(state).size() * Shack.floor_planks()}
 		"shack_walls":
 			return {"planks": Shack.wall_gaps(state).size() * Shack.wall_planks()}
-	return {"planks": Shack.roof_gaps(state)}
+	return {"planks": Shack.roof_planks(state)}
 
 
 const SHORT_OF_PLANKS := "You need %s. Make planks at the workbench {craft}."

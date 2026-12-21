@@ -88,10 +88,12 @@ static func queue(at: Vector2i) -> Rect2i:
 	return Rect2i(at + Vector2i(WINDOW.x / 2 - 1, -QUEUE), Vector2i(3, QUEUE))
 
 
-# The gaps left in its floor and its walls, whatever's gone since as well as what was missing to start with. Built on to, with
-# an end wall opened up, it's still closed in, and then no wall's missing.
+# The gaps left in its floor and its walls, whatever's gone since as well as what was missing to start with. Closed in some other
+# way, made smaller or built on to, there are none.
 static func floor_gaps(state: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
+	if not building(state).is_empty():
+		return out
 	for cell in Plot.cells(area(state)):
 		if not state.floors.has(cell):
 			out.append(Edges.of_cell(cell))
@@ -101,12 +103,18 @@ static func floor_gaps(state: Dictionary) -> Array[Vector2i]:
 static func wall_gaps(state: Dictionary) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var at: Variant = where(state)
-	if at == null or not Roofs.building(state, inside(at)).is_empty():
+	if at == null or not building(state).is_empty():
 		return out
 	for edge in _edges():
 		if not state.walls.has(edge + at * 2):
 			out.append(edge + at * 2)
 	return out
+
+
+# Every tile of the building it's in once that's closed in, or {}.
+static func building(state: Dictionary) -> Dictionary:
+	var at: Variant = where(state)
+	return Roofs.building(state, inside(at)) if at != null else {}
 
 
 # The tile just inside the window.
@@ -130,7 +138,7 @@ static func planks() -> int:
 
 # How many planks it still takes.
 static func still_takes(state: Dictionary) -> int:
-	return floor_gaps(state).size() * floor_planks() + wall_gaps(state).size() * wall_planks() + roof_gaps(state)
+	return floor_gaps(state).size() * floor_planks() + wall_gaps(state).size() * wall_planks() + roof_planks(state)
 
 
 static func floor_planks() -> int:
@@ -141,9 +149,15 @@ static func wall_planks() -> int:
 	return Things.PIECES.timber_wall.cost.planks
 
 
-# Tiles with no roof over them, each of which takes a plank.
-static func roof_gaps(state: Dictionary) -> int:
-	return Plot.cells(area(state)).filter(func(cell): return not state.roofs.has(cell)).size()
+# What its roof still takes. One roof goes over everything joined to it, so it's all of that once it's closed in, less what comes
+# back from any roof that's on part of it. Till then, a plank for each of its own tiles.
+static func roof_planks(state: Dictionary) -> int:
+	var cells := building(state)
+	if cells.is_empty():
+		return Plot.cells(area(state)).filter(func(cell): return not state.roofs.has(cell)).size()
+	if cells.keys().all(func(cell): return state.roofs.has(cell)):
+		return 0
+	return Roofs.cost(state, cells, "planks").needs.get("planks", 0)
 
 
 # Whether it's whole again: closed in, with a roof on.
@@ -151,6 +165,6 @@ static func is_mended(state: Dictionary) -> bool:
 	return where(state) != null and still_takes(state) == 0
 
 
-# Any closed-in building with a roof on it, for when the shack's gone.
+# Any closed-in building with a roof on it, the shack or not.
 static func is_any_roofed(state: Dictionary) -> bool:
 	return Roofs.buildings(state).any(func(cells): return cells.keys().all(func(cell): return state.roofs.has(cell)))

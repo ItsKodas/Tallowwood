@@ -630,6 +630,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if to.get("tutorial") is Dictionary:
 				if change.has("step"):
 					to.tutorial.ticks = []
+					# Anything put up from here on is since the step began.
+					to.tutorial.from = to.next_id
 				for key in ["step", "ticks", "done", "skipped", "seeded"]:
 					if change.has(key):
 						to.tutorial[key] = change[key]

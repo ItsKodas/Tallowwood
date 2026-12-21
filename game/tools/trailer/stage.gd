@@ -88,11 +88,13 @@ func open(root: Node, number: int) -> void:
 	# Not open to anyone: nothing goes over the network.
 	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, {}, false)
 	var world: Homestead = Session.world
-	# The same land each time, as it grows, with nothing built on it (not even the tank new land comes with).
+	# The same land each time, as it grows, with nothing built on it (not even the tank and the old shack new land comes with).
 	world.state.number = number
 	world.state.wild = Plot.grow(number)
 	for id in world.state.builds.keys():
 		world.change({"do": "build", "id": id, "build": null})
+	for at in world.state.walls.keys() + world.state.floors.keys().map(Edges.of_cell):
+		world.change({"do": "piece", "at": at, "piece": null})
 	# Straight into the day, with no morning card.
 	world.change({"do": "called", "name": PLACE})
 	Session.ask("start_day")

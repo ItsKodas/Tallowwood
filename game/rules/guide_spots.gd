@@ -16,8 +16,10 @@ const TURN := 0
 
 # was is the spot suggested last, kept for as long as it's still good, so the mark never wanders about.
 static func find(state: Dictionary, what: String, was: Dictionary) -> Dictionary:
+	if what in Tutorial.KITCHEN and has_shack_kitchen(state):
+		return _in_shack(state, what)
 	var taken := _taken(state)
-	if was.get("what", "") == what and _is_good(state, was, taken):
+	if was.get("what", "") == what and not was.has("ledge") and _is_good(state, was, taken):
 		return was
 	var from := _wants(state, what)
 	var middle := Vector2i(from.floor())
@@ -33,6 +35,59 @@ static func find(state: Dictionary, what: String, was: Dictionary) -> Dictionary
 		var spot := {"what": what, "cell": cell, "turn": TURN}
 		if _is_good(state, spot, taken):
 			return spot
+	return {}
+
+
+# Whether the old shack's mended with room for what's still to build of the kitchen, and no bell anywhere but on its window. The
+# guide's words only send anyone there when its marks do.
+static func has_shack_kitchen(state: Dictionary) -> bool:
+	if not Shack.is_mended(state):
+		return false
+	var ledge := _window(state)
+	# Room for all of them together.
+	var also := {}
+	for what: String in Tutorial.KITCHEN:
+		var built: Array = state.builds.values().filter(func(build): return build.what == what)
+		if what == "bell" and not built.is_empty():
+			if not built.any(func(build): return build.get("ledge") == ledge):
+				return false
+		elif built.is_empty():
+			var spot := _in_shack(state, what, also)
+			if spot.is_empty():
+				return false
+			if not spot.has("ledge"):
+				for cell in Plot.cells(area(spot)):
+					also[cell] = true
+	return true
+
+
+static func _window(state: Dictionary) -> Vector2i:
+	return Shack.area(state).position * 2 + Shack.WINDOW
+
+
+# In the old shack: the bell on the window's ledge, and the rest along the back first, where someone can still get to them. also is
+# tiles that are spoken for.
+static func _in_shack(state: Dictionary, what: String, also := {}) -> Dictionary:
+	var at := Shack.area(state).position
+	if what == "bell":
+		var bell := Dishes.faced(state, Tops.riding(what, {"ledge": _window(state)}, 0))
+		return bell if Homestead.why_not_kept(state, bell, []) == "" and Dishes.has_open_front(state, bell) and Dishes.has_room_behind(state, bell) else {}
+	var cells := Shack.building(state)
+	var used := also.duplicate()
+	for build: Dictionary in state.builds.values() + state.get("wanted", {}).values():
+		if build.has("cell") and not Tops.rides(build):
+			for cell: Vector2i in Plot.cells_of(build):
+				used[cell] = true
+	# Behind the bell's for whoever serves, and nothing shuts the door off.
+	var kept := {Shack.inside(at): true, at + Vector2i(Shack.SIZE.x - 1, Shack.DOOR.y / 2): true}
+	for y in range(Shack.SIZE.y - 1, -1, -1):
+		for x in Shack.SIZE.x:
+			var spot := {"what": what, "cell": at + Vector2i(x, y), "turn": TURN}
+			var here := area(spot)
+			var is_free := func(cell): return cells.has(cell) and not used.has(cell)
+			if Plot.cells(here).all(func(cell): return is_free.call(cell) and not kept.has(cell)) and Homestead.why_not_kept(state, spot, []) == "" \
+					and Plot.cells(here).any(func(cell): return Plot.SIDES.any(func(side): return not here.has_point(cell + side) and is_free.call(cell + side))):
+				return spot
 	return {}
 
 

@@ -25,6 +25,8 @@ const EDGE_IN := 30.0
 # How high up things are, in tiles, for the arrow to clear them.
 const BUILD_HIGH := {"sign": 2.0, "tank": 1.8, "fridge": 1.6, "help_wanted": 1.5}
 const GROUND_HIGH := 0.35
+# Just over what's on a window's ledge.
+const LEDGE_HIGH := 1.4
 const PATCH_LOW := -0.02
 # How much of the patch shows through the grass and trees in front of it.
 const THROUGH := 0.75
@@ -481,6 +483,10 @@ func _mark_spot(state: Dictionary, what: String, was: Dictionary) -> void:
 	if spot.is_empty():
 		_no_spot_until[what] = _time + TRIES_AGAIN
 		return
+	if spot.has("ledge"):
+		var sill := Edges.middle(spot.ledge)
+		at = Vector3(sill.x, LEDGE_HIGH, sill.y)
+		return
 	var middle := Plot.middle(GuideSpots.area(spot))
 	at = Vector3(middle.x, GROUND_HIGH, middle.y)
 
@@ -608,6 +614,8 @@ func _show_patch() -> void:
 	if spot.has("ats"):
 		for gap: Vector2i in spot.ats:
 			_outline(tool, Rect2(Edges.cell_of(gap), Vector2.ONE).grow(-SideMarks.INSET) if Edges.is_cell(gap) else Edges.rect(gap).grow(WALL_OUT))
+	elif spot.has("ledge"):
+		_outline(tool, Edges.rect(spot.ledge).grow(WALL_OUT))
 	else:
 		_outline(tool, Rect2(GuideSpots.area(spot)).grow(-SideMarks.INSET))
 	_patch.mesh = tool.commit()

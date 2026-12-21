@@ -305,7 +305,6 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
-# How many corners so far, so a piece added after can be told apart.
 # All of it so far, this much of the way to one color but as light or dark as it was next to the rest.
 func tint(to: Color, much: float) -> Blocks:
 	for i in _colors.size():
@@ -316,6 +315,7 @@ func tint(to: Color, much: float) -> Blocks:
 	return self
 
 
+# How many corners so far, so a piece added after can be told apart.
 func size() -> int:
 	return _points.size()
 
