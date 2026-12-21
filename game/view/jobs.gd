@@ -52,7 +52,7 @@ const _SHORT := {
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
 	# What holds a planned move up.
 	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
-	Shifting.NOT_YOURS: "needs a mark", Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
+	Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
 	Shifting.NO_FLOOR: "wall left bare", Shifting.WHATS_ON: "move what's on it", Shifting.PATH: "path there",
 	Homestead.PLANNED: "planned there", Shifting.MOVE_HERE: "move planned there", Shifting.FINISH_FIRST: "finish it first",
 	Shifting.ALREADY: "already moving", Shifting.CAR_PARKS: "car park piece",

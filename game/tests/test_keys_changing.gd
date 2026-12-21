@@ -51,9 +51,9 @@ func test_take_from_a_spare(t):
 
 func test_swap_mains_when_clean(t):
 	_fresh()
-	var got := Keys.give("craft", 0, {"key": KEY_T})
+	var got := Keys.give("craft", 0, {"key": KEY_I})
 	t.eq(_main("backpack"), {"key": KEY_C}, "backpack took craft's old key")
-	t.eq(_main("craft"), {"key": KEY_T}, "craft is T")
+	t.eq(_main("craft"), {"key": KEY_I}, "craft is I")
 	t.eq(got["moved"], ["backpack"] as Array[String], "backpack moved")
 	t.eq(Keys.clashes(), [], "no clashes")
 	_done()
@@ -82,14 +82,14 @@ func test_shared_pair_doesnt_clash(t):
 
 func test_reset_never_moves_others(t):
 	_fresh()
-	Keys.give("craft", 0, {"key": KEY_T})
+	Keys.give("craft", 0, {"key": KEY_I})
 	Keys.reset(["craft"])
 	t.eq(_main("craft"), {"key": KEY_C}, "craft back on C")
 	t.eq(_main("backpack"), {"key": KEY_C}, "backpack stays where it was")
 	t.eq(Keys.clashes(), [["backpack", "craft"]], "marked, not moved")
 	Keys.reset_all()
 	t.eq(Keys.clashes(), [], "all reset")
-	t.eq(_main("backpack"), {"key": KEY_T}, "backpack default")
+	t.eq(_main("backpack"), {"key": KEY_I}, "backpack default")
 	_done()
 
 
@@ -100,7 +100,7 @@ func test_main_never_empty(t):
 	Keys.clear_spare("phone")
 	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}], "spare cleared")
 	Keys.give("move_up", 0, {"key": KEY_P})
-	Keys.give("craft", 0, {"key": KEY_T})
+	Keys.give("craft", 0, {"key": KEY_I})
 	Keys.give("craft", 0, {"key": KEY_Q})
 	for action in Keys.ACTIONS:
 		t.ok(not Keys.bindings(action["id"]).is_empty(), "%s has a main" % action["id"])
@@ -132,7 +132,7 @@ func test_binding_from_rebuilds_and_refuses(t):
 
 func test_saves_only_changes_and_loads_them(t):
 	_fresh()
-	Keys.give("craft", 0, {"key": KEY_T})
+	Keys.give("craft", 0, {"key": KEY_I})
 	var file := ConfigFile.new()
 	t.eq(file.load(MINE), OK, "file written")
 	var keys := file.get_section_keys("keys")
@@ -140,9 +140,9 @@ func test_saves_only_changes_and_loads_them(t):
 	t.eq(Array(keys), ["backpack", "craft", "version"], "craft and the backpack it swapped with, and the version")
 	t.eq(file.get_value("keys", "version"), Keys.VERSION, "this version")
 	Keys.start()
-	t.eq(_main("craft"), {"key": KEY_T}, "read back")
+	t.eq(_main("craft"), {"key": KEY_I}, "read back")
 	t.eq(_main("backpack"), {"key": KEY_C}, "swap read back")
-	t.ok(InputMap.action_has_event("craft", Keys.event_for({"key": KEY_T})), "and in the input map")
+	t.ok(InputMap.action_has_event("craft", Keys.event_for({"key": KEY_I})), "and in the input map")
 	_done()
 
 
@@ -239,10 +239,10 @@ func test_giving_my_main_into_my_spare_trades_them(t):
 
 func test_giving_a_spare_a_key_that_is_anothers_main(t):
 	_fresh()
-	# Craft's spare takes the backpack's T. Craft has no spare to swap with, so it's marked.
-	var got := Keys.give("craft", 1, {"key": KEY_T})
-	t.eq(Keys.bindings("craft"), [{"key": KEY_C}, {"key": KEY_T}], "craft has a spare")
-	t.eq(_main("backpack"), {"key": KEY_T}, "backpack stays")
+	# Craft's spare takes the backpack's I. Craft has no spare to swap with, so it's marked.
+	var got := Keys.give("craft", 1, {"key": KEY_I})
+	t.eq(Keys.bindings("craft"), [{"key": KEY_C}, {"key": KEY_I}], "craft has a spare")
+	t.eq(_main("backpack"), {"key": KEY_I}, "backpack stays")
 	t.ok(got["clashing"].has("craft") and got["clashing"].has("backpack"), "marked")
 	t.eq(Keys.clashes(), [["backpack", "craft"]], "one clash")
 	_done()
@@ -301,10 +301,10 @@ func _old_file(entries: Dictionary, written := 1) -> void:
 
 
 # keys.cfg from 0.6.0, when Tab and I were the backpack's and P the phone's. Only changed keys were written, so someone
-# who never changed the backpack gets Tab and P on the phone and, since version 5, T on the backpack.
+# who never changed the backpack gets Tab and P on the phone and, since version 7, I on the backpack.
 func test_an_old_file_gets_the_new_keys(t):
 	_old_file({"craft": [{"key": KEY_K}]})
-	t.eq(Keys.bindings("backpack"), [{"key": KEY_T}], "the backpack's on T")
+	t.eq(Keys.bindings("backpack"), [{"key": KEY_I}], "the backpack's on I")
 	t.eq(Keys.bindings("phone"), [{"key": KEY_TAB}, {"key": KEY_P}], "the phone's on Tab and P")
 	t.eq(_main("craft"), {"key": KEY_K}, "craft as it was set")
 	t.eq(Keys.clashes(), [], "nothing clashes")
@@ -349,7 +349,7 @@ func test_an_old_file_with_tab_on_the_backpack_keeps_it(t):
 func test_a_new_file_keeps_its_clash(t):
 	_fresh()
 	Keys.give("backpack", 0, {"key": KEY_TAB})
-	t.eq(Keys.bindings("phone"), [{"key": KEY_T}, {"key": KEY_P}], "the phone took T")
+	t.eq(Keys.bindings("phone"), [{"key": KEY_I}, {"key": KEY_P}], "the phone took I")
 	Keys.reset(["phone"])
 	t.eq(Keys.clashes(), [["backpack", "phone"]], "Reset makes a clash")
 	Keys.start()
@@ -434,10 +434,10 @@ func test_a_new_file_isnt_given_y_twice(t):
 
 
 # keys.cfg from before 0.5 of the keys (version 4), when Turn was R, Build mode B and the backpack I. Someone who never
-# changed them keeps R for Turn and B for build mode, and gets T for the backpack.
-func test_a_version_4_file_gets_b_t_and_r(t):
+# changed them keeps R for Turn and B for build mode, and gets I for the backpack.
+func test_a_version_4_file_gets_b_i_and_r(t):
 	_old_file({"craft": [{"key": KEY_K}]}, 4)
-	t.eq([_main("build_mode"), _main("backpack"), _main("turn")], [{"key": KEY_B}, {"key": KEY_T}, {"key": KEY_R}], "")
+	t.eq([_main("build_mode"), _main("backpack"), _main("turn")], [{"key": KEY_B}, {"key": KEY_I}, {"key": KEY_R}], "")
 	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()
 
@@ -458,10 +458,10 @@ func test_a_version_4_file_with_turn_moved(t):
 	_done()
 
 
-# Turn moved by the player, and R given to something else: build mode's on B and the backpack on T.
+# Turn moved by the player, and R given to something else: build mode's on B and the backpack on I.
 func test_a_version_4_file_with_r_taken(t):
 	_old_file({"turn": [{"key": KEY_J}], "private_seat": [{"key": KEY_R}]}, 4)
-	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("private_seat")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_T}, {"key": KEY_R}], "")
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("private_seat")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_I}, {"key": KEY_R}], "")
 	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()
 
@@ -475,10 +475,10 @@ func test_a_version_4_file_with_t_on_a_spare(t):
 
 
 # keys.cfg from 0.7.0 (version 5), when Turn was T, build mode R and the backpack B. Someone who never changed them gets R for
-# Turn, B for build mode and T for the backpack.
-func test_a_version_5_file_gets_r_b_and_t(t):
+# Turn, B for build mode and I for the backpack.
+func test_a_version_5_file_gets_r_b_and_i(t):
 	_old_file({"craft": [{"key": KEY_K}]}, 5)
-	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_T}], "")
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_I}], "")
 	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()
 
@@ -494,6 +494,6 @@ func test_a_version_5_file_with_b_taken_keeps_the_old_keys(t):
 # The ones they'd set are left as they were set, and the rest move.
 func test_a_version_5_file_with_turn_moved(t):
 	_old_file({"turn": [{"key": KEY_J}]}, 5)
-	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_T}], "")
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_I}], "")
 	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()

@@ -13,7 +13,6 @@ const MOST := 400
 const MOST_EACH := 20
 
 const FINISH_FIRST := "Finish it first, or clear its plans"
-const NOT_YOURS := "Not yours: someone else has to mark it"
 const ALREADY := "Already being moved"
 const CAR_PARKS := "Move car parks one piece at a time"
 const TOO_MUCH := "Too much to move at once: %d at most"
@@ -141,9 +140,9 @@ static func halves(swings: int) -> Vector2i:
 	return Vector2i(pack, swings - pack)
 
 
-# Whether this can be planned at all, before where it's going: "" or why not. busy is moving(), without any move that's
+# Whether this can be planned at all, before where it's going: "" or why not. Whose it is never matters. busy is moving(), without any move that's
 # being finished.
-static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: Dictionary) -> String:
+static func why_not_plan(state: Dictionary, _me: String, move: Dictionary, busy: Dictionary) -> String:
 	var ids: Array = move.get("ids", [])
 	var ats: Array = move.get("ats", [])
 	if not ids.all(func(id): return id is int) or not ats.all(func(at): return at is Vector2i):
@@ -165,8 +164,6 @@ static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: 
 		return FINISH_FIRST
 	if ids.size() + ats.size() > 1 and ids.any(func(id): return Things.BUILDS[state.builds[id].what].in == "Parking"):
 		return CAR_PARKS
-	if not (ids + ats).all(func(key): return is_mine(state, me, key, true)):
-		return NOT_YOURS
 	return ""
 
 
@@ -508,36 +505,3 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 	for change in out:
 		change.moved = true
 	return out
-
-
-# Whether I can take it down (for_moving false) or move it: it's mine, or nobody's, or it's marked. Only a mark by someone
-# else lets me move a friend's things; my own mark is enough to take them down. key is a build's or planned build's id, or
-# where a piece or a plan is.
-static func is_mine(state: Dictionary, me: String, key: Variant, for_moving: bool) -> bool:
-	var maker: Variant = _maker_of(state, key)
-	if maker == null:
-		return false
-	if maker == "" or maker == me:
-		return true
-	var mark: Dictionary = state.get("marks", {}).get(key, {})
-	if mark.is_empty():
-		return false
-	return not for_moving or mark.get("by", "") != me
-
-
-# Who made it, "" for nobody, or null if it isn't there.
-static func _maker_of(state: Dictionary, key: Variant) -> Variant:
-	var one := {}
-	var field := "by"
-	if key is int:
-		one = state.builds.get(key, state.wanted.get(key, {}))
-	elif key is Vector2i:
-		one = Carpentry.piece_at(state, key)
-		field = "built"
-		if one.is_empty():
-			one = state.plans.get(key, {})
-			field = "by"
-	if one.is_empty():
-		return null
-	var maker: Variant = one.get(field, "")
-	return maker if maker is String else ""

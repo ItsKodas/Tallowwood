@@ -145,7 +145,8 @@ func test_what_cant_be_planned(t):
 	t.eq(land.request(SAM, "plan_move", {"ids": [], "ats": [Edges.of_cell(AT)], "to": {"cell": AT, "turn": 0}}), Homestead.NONSENSE, "only a build goes by its ghost")
 	t.eq(land.request(SAM, "plan_move", {"ids": [shelves], "ats": [], "to": {"cell": AT, "turn": 0}}), Homestead.NONSENSE, "where it is already")
 	t.eq(land.request(SAM, "plan_move", {"box": BOX, "ids": [], "pieces": 21}), Homestead.NONSENSE, "")
-	t.eq(land.request(JO, "plan_move", Shifts.box_request(land.state, BOX, FAR)), Shifting.NOT_YOURS, "a friend's shed")
+	t.eq(land.request(JO, "plan_move", Shifts.box_request(land.state, BOX, FAR)), "", "a friend's shed")
+	land.state.moves.clear()
 	land.state.builds[33333] = {"what": "crate", "cell": AT + FAR + Vector2i(1, 1), "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(4)}
 	t.eq(ask(SAM), Homestead.NOT_CLEAR, "something where it's going")
 	land.state.builds.erase(33333)

@@ -387,7 +387,7 @@ func test_short_words(t):
 # Whatever holds a planned move up has its own few words on the sheet, no wider than the widest there were before, so the
 # sheet stays as wide as it was.
 func test_a_held_up_move_says_why_in_few_words(t):
-	var whys := [Homestead.SITTING, Parking.PARKED_THERE, Homestead.CARRIED, Shifting.NOT_YOURS, Homestead.SOMEONE_THERE,
+	var whys := [Homestead.SITTING, Parking.PARKED_THERE, Homestead.CARRIED, Homestead.SOMEONE_THERE,
 		Shifting.ROOF, Shifting.STRINGS, Shifting.NO_FLOOR, Shifting.WHATS_ON, Shifting.PATH, Homestead.PLANNED,
 		Shifting.MOVE_HERE, Shifting.FINISH_FIRST, Shifting.ALREADY, Shifting.CAR_PARKS, Homestead.NOT_CLEAR]
 	var widest := Brush.words_size(Jobs.short_words(Homestead.NOT_CLEAR), -1.0, JobSheet.WORDS).x

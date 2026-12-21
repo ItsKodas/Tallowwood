@@ -198,33 +198,8 @@ func test_what_can_be_planned(t):
 	# A friend's things.
 	land.state.builds[shelves].by = JO
 	land.state.marks.erase(shelves)
-	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), Shifting.NOT_YOURS, "")
-	land.state.marks[shelves] = {"by": SAM}
-	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), Shifting.NOT_YOURS, "not with my own mark")
-	land.state.marks[shelves] = {"by": KIM}
-	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), "", "but with someone else's")
-	t.eq(Shifting.why_not_plan(land.state, JO, move, none), Shifting.NOT_YOURS, "the rest is Sam's")
-
-
-func test_what_counts_as_mine(t):
-	begin()
-	shed()
-	var state := land.state
-	for for_moving in [false, true]:
-		t.ok(Shifting.is_mine(state, SAM, shelves, for_moving), "")
-		t.ok(Shifting.is_mine(state, SAM, door, for_moving), "")
-		t.ok(not Shifting.is_mine(state, JO, AT * 2 + Vector2i.ONE, for_moving), "Sam's floor, not marked")
-		t.ok(not Shifting.is_mine(state, SAM, 9999, for_moving), "nothing there")
-	t.ok(Shifting.is_mine(state, JO, door, true), "Sam marked it, so Jo can move it")
-	t.ok(Shifting.is_mine(state, JO, shelves, false), "Jo's own mark is enough to take it down")
-	t.ok(not Shifting.is_mine(state, JO, shelves, true), "but not to move it")
-	state.builds[crate].by = ""
-	t.ok(Shifting.is_mine(state, JO, crate, true), "nobody's is everyone's")
-	state.builds[crate].erase("by")
-	t.ok(Shifting.is_mine(state, JO, crate, true), "from before owners were kept")
-	state.plans[Edges.of_cell(Vector2i(40, 40))] = {"what": "timber_floor", "by": JO}
-	t.ok(Shifting.is_mine(state, JO, Edges.of_cell(Vector2i(40, 40)), true), "a plan is whoever drew it")
-	t.ok(not Shifting.is_mine(state, SAM, Edges.of_cell(Vector2i(40, 40)), false), "")
+	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), "", "anyone can move anything, marked or not")
+	t.eq(Shifting.why_not_plan(land.state, JO, move, none), "", "")
 
 
 func test_the_shed_nudges_each_way(t):
