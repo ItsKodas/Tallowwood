@@ -1,0 +1,131 @@
+class_name GuideSpots
+extends RefCounted
+
+# Good free spots for what the first-days guide says to put down, by the same rules as placing it (Homestead.why_not_there).
+# They're only suggestions: anywhere the rules allow does just as well. Each is {what, cell, turn}, or {} when there's nowhere
+# good, and then nothing's marked.
+
+# A bed to dig, which isn't a build.
+const BED := "bed"
+# How far from where it'd like to be it'll look, in tiles.
+const LOOKS := 11
+# A bell and its queue stay this far back from the highway.
+const BELL_BACK := 5
+const TURN := 0
+
+
+# was is the spot suggested last, kept for as long as it's still good, so the mark never wanders about.
+static func find(state: Dictionary, what: String, was: Dictionary) -> Dictionary:
+	var taken := _taken(state)
+	if was.get("what", "") == what and _is_good(state, was, taken):
+		return was
+	var from := _wants(state, what)
+	var middle := Vector2i(from.floor())
+	var cells: Array[Vector2i] = []
+	for x in range(-LOOKS, LOOKS + 1):
+		for y in range(-LOOKS, LOOKS + 1):
+			cells.append(middle + Vector2i(x, y))
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var far_a := (a - middle).length_squared()
+		var far_b := (b - middle).length_squared()
+		return far_a < far_b if far_a != far_b else a < b)
+	for cell in cells:
+		var spot := {"what": what, "cell": cell, "turn": TURN}
+		if _is_good(state, spot, taken):
+			return spot
+	return {}
+
+
+# The tiles it covers.
+static func area(spot: Dictionary) -> Rect2i:
+	return Rect2i(spot.cell, Vector2i.ONE) if spot.what == BED else Plot.area(spot)
+
+
+# Everywhere something is or is going to be. Grass and flowers don't count, as they're built over.
+static func _taken(state: Dictionary) -> Dictionary:
+	var out := {}
+	for build: Dictionary in state.builds.values() + state.get("wanted", {}).values():
+		if build.has("cell") and not Tops.rides(build):
+			for cell: Vector2i in Plot.cells_of(build):
+				out[cell] = true
+	for cell in state.soil:
+		out[cell] = true
+	for cell in state.wild:
+		if not state.wild[cell] in Things.TRAMPLED:
+			out[cell] = true
+	return out
+
+
+# Where it'd be best: the sign by the road near the way in, and everything else near what it works with.
+static func _wants(state: Dictionary, what: String) -> Vector2:
+	match what:
+		"sign":
+			return Plot.START + Vector2(2.0, -3.5)
+		"workbench":
+			return Plot.START + Vector2(4.0, 3.0)
+		Tills.BOX:
+			return _by(state, ["sign"], Vector2(2.0, 2.0))
+		"crate":
+			return _by(state, [Tills.BOX], Vector2(2.0, 0.0))
+		"help_wanted":
+			return _by(state, ["sign"], Vector2(-4.0, 2.0))
+		"bell":
+			return _by(state, [Tills.BOX, "sign"], Vector2(6.0, 4.0))
+		"prep_table":
+			return _by(state, ["bell", "counter"], Vector2(-2.0, 2.0))
+		"fridge":
+			return _by(state, ["bell", "counter"], Vector2(2.0, 2.0))
+		BED:
+			return Plot.START + Vector2(-2.0, 5.0)
+	return Plot.START
+
+
+# Beside the first of these that's standing, or else a little way from the way in.
+static func _by(state: Dictionary, whats: Array, off: Vector2) -> Vector2:
+	for what in whats:
+		for build: Dictionary in state.builds.values():
+			if build.what == what:
+				return Plot.middle_of(build) + off
+	return Plot.START + off
+
+
+static func _is_good(state: Dictionary, spot: Dictionary, taken: Dictionary) -> bool:
+	var here := area(spot)
+	# There's room to walk round it, and it's never on the way in.
+	var round_it := here.grow(0 if spot.what == BED else 1)
+	if round_it.has_point(Vector2i(Plot.START.floor())):
+		return false
+	for x in range(round_it.position.x, round_it.end.x):
+		for y in range(round_it.position.y, round_it.end.y):
+			if taken.has(Vector2i(x, y)):
+				return false
+	if spot.what == BED:
+		return here.position.y >= Plot.BY_ROAD and Farming.why_not_till(state, spot.cell) == ""
+	if Homestead.why_not_kept(state, spot, []) != "":
+		return false
+	match spot.what:
+		"crate":
+			return _joins_with(state, spot, Tills.BOX)
+		"bell":
+			return here.position.y >= BELL_BACK and Dishes.has_open_front(state, spot) and Dishes.has_room_behind(state, spot) \
+				and Dishes.queue_spots(state, spot).all(func(at: Vector2) -> bool: return not taken.has(Vector2i(at.floor())))
+		"prep_table", "fridge":
+			return _joins_with(state, spot, "") and not _is_in_a_queue(state, here)
+	return true
+
+
+# Whether it'd be in the same shop as an honesty box, or for the kitchen, as somewhere that serves.
+static func _joins_with(state: Dictionary, spot: Dictionary, what: String) -> bool:
+	var zone := Zones.zone_at(state, Zones.cell_of(state, spot))
+	if zone == 0:
+		zone = Zones.joins(state, spot)
+	if zone == 0:
+		return false
+	return Zones.serves(state, zone) if what == "" else state.builds.keys().any(func(id): return state.builds[id].what == what and Zones.zone_of(state, id) == zone)
+
+
+# Never where customers line up, or whoever serves them stands.
+static func _is_in_a_queue(state: Dictionary, here: Rect2i) -> bool:
+	return Dishes.serving_spots(state).any(func(id):
+		var spots: Array = Dishes.queue_spots(state, state.builds[id]) + [Dishes.behind(state, state.builds[id])]
+		return spots.any(func(at: Vector2) -> bool: return here.has_point(Vector2i(at.floor()))))

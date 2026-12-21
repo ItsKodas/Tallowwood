@@ -26,6 +26,8 @@ const MORE_SOLD := "%d more things"
 var _report := {}
 var _sore_until := 0.0
 var _is_named := true
+# Start day, or null till the place has a name.
+var go_button: ChunkyButton = null
 
 
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
@@ -131,6 +133,7 @@ func _rows(gone: Array, sold: int) -> Array:
 func _go(day: int) -> ChunkyButton:
 	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % day}], func(): closed.emit(), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	go_button = go
 	return go
 
 

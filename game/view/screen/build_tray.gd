@@ -389,6 +389,15 @@ func tiles() -> Array:
 	return _tiles.get_children()
 
 
+func tab_button(name: String) -> ChunkyButton:
+	return _tabs.get_child(names().find(name))
+
+
+# Where the cards show. Any past its ends are scrolled off.
+func cards_room() -> Rect2:
+	return _scroll.get_global_rect()
+
+
 # The Roof button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
