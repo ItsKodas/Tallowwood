@@ -23,7 +23,8 @@ Example, step 6:
     Drivers stop if there's a sign and something to buy.
     [x] Build a road sign by the highway
     [x] Build an honesty box
-    [ ] Build a crate near the box            <- next
+    [ ] Choose what the box sells             <- next
+    [ ] Build a crate near the box
     [ ] Put wood or stone in the crate
     [ ] Wait for a driver to buy something
 
@@ -42,6 +43,34 @@ Example, step 6:
 - One thing is marked at a time (never a field of arrows). Marks hide while a full panel covers the world, when the guide is
   hidden, skipped or done, and on old saves, which have no guide.
 - They're drawn on each PC from the shared state, so nothing extra is sent.
+
+## Find your feet: the controls
+
+The owner asked for the basic controls too. Everyone gets a short list of their own, on the same card, once the first day's
+started and before they see the crew's list:
+
+    Find your feet
+    A quick go at the controls. Take your time.
+    [x] Walk around with WASD
+    [ ] Turn the view both ways Q E           <- next
+    [ ] Zoom in and out: Ctrl + scroll, or = -
+    [ ] Pick a tool: scroll, or 1 to 9
+    [ ] Open your backpack
+    [ ] Open the map
+
+- Keys are shown as caps, from that PC's own bindings. A box ticks when that player really does it. The game only watches: it never
+  turns or zooms the view itself.
+- It's each player's own. Nobody waits for anyone, a friend who joins later gets it too, and the crew's steps go on counting
+  underneath. It isn't one of the 12 steps.
+- That they've done it, or pressed Skip controls, is kept with them in the save. People already past step 2 in a save from 0.9.0 or
+  0.10.0 don't get it.
+- The mouse, crafting, build mode, the phone and Business are taught in the crew's steps, where they're first needed.
+
+## Handy tricks
+
+Some tasks have a tip: one quiet line under the list, only while nothing's wrong. It's never something to tick. Tips cover
+turning what you're placing, moving and taking down builds, turning a dug bed back into grass, the Ctrl and Shift click
+amounts, holding F to put things away or unpack a pallet, moving one or a whole stack, and choosing what a till sells.
 
 ## Not doing
 
