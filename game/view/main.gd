@@ -62,7 +62,7 @@ var screen := PixelScreen.new()
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
-# Stacks being dragged between my hotbar and backpack.
+# Stacks being dragged between my hotbar, backpack and open storage.
 var drag := SlotDrag.new()
 var hold_ring := HoldRing.new()
 # The storage F's being held at: {id, held, in_panel}, or nothing.
@@ -70,6 +70,8 @@ var f_hold := {}
 # A drop the host has said yes to, and its change hasn't come yet.
 # Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
 var _drop_asks := 0
+# On what a drag asks of storage, as clicks ask the same.
+const DRAG_TAG := "drag"
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -1418,7 +1420,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.has("slots"):
 		var storage := StoragePanel.new(id)
 		storage.set_up.connect(_set_up)
+		storage.drag_with(drag)
 		_open(storage)
+		drag.targets = _slot_targets() + storage.drag_targets()
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
 	elif Things.BUILDS[build.what].get("makes", false):
@@ -1682,14 +1686,24 @@ func _slot_targets() -> Array:
 # Let go over a slot: the host's asked, and the picture waits there until it says how it went.
 func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: String) -> void:
 	_drop_asks += 1
-	var is_asked := Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item}) if to_list == "back" else Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
+	var is_asked := false
+	if to_list == "back":
+		is_asked = Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item})
+	elif to_list == "store":
+		is_asked = panel is StoragePanel and Session.ask("store", {"id": panel.id, "slot": from, "many": drag.many(), "list": from_list, "item": item}, DRAG_TAG)
+	elif from_list == "store":
+		is_asked = panel is StoragePanel and Session.ask("fetch", {"id": panel.id, "slot": from, "many": drag.many(), "to_list": to_list, "to": to, "item": item}, DRAG_TAG)
+	else:
+		is_asked = Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
 	if not is_asked:
 		_drop_asks -= 1
 		drag.refuse()
 
 
 func _hear_drop(action: String, why: String) -> void:
-	if not action in ["carry_move", "wear_pack", "carry_send"] or _drop_asks == 0:
+	if not action in ["carry_move", "wear_pack", "carry_send", "store", "fetch"] or _drop_asks == 0:
+		return
+	if action in ["store", "fetch"] and Session.answer_tag != DRAG_TAG:
 		return
 	_drop_asks -= 1
 	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
@@ -1803,7 +1817,7 @@ func _open(with: ChunkyPanel) -> void:
 func close_panel() -> void:
 	if panel is BusinessPanel:
 		hands.show_outlines([])
-	if panel is CharacterPanel:
+	if panel is CharacterPanel or panel is StoragePanel:
 		drag.settle()
 		drag.targets = _slot_targets()
 	if panel is PhonePanel:

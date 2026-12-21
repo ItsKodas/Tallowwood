@@ -34,7 +34,7 @@ const ACTIONS := [
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
 	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar. Click on nothing with it to turn the flashlight on or off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
@@ -70,7 +70,8 @@ const FIXED_SAY := "That key's fixed"
 # 4: Business took Y (_from_before_y).
 # 5: Build mode moved from B to R, the backpack from I to B, and Turn from R to T (_from_before_r).
 # 6: Turn back on R, build mode on B, and the backpack on T (_from_before_t).
-const VERSION := 6
+# 7: the backpack back on I (_from_before_i).
+const VERSION := 7
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
 const RETIRED := ["flashlight"]
@@ -86,6 +87,9 @@ static var version := 0
 static var _swap_kept := false
 # The version the file said it was, if a later build wrote it.
 static var _file_version := 0
+# Which actions the file had keys for: {id: true}. Only changed keys are written, so these are the player's own, even one that
+# matches a later default.
+static var _chosen := {}
 static var _drawn := {}
 # What I have now: id -> [main, spare?]. Anything I'm not holding is still at its default.
 static var _now := {}
@@ -100,6 +104,7 @@ static func start(path := kept_in) -> void:
 	build_swap = SWAP_DEFAULT
 	_swap_kept = false
 	_file_version = 0
+	_chosen = {}
 	for action in ACTIONS:
 		_now[action["id"]] = action["keys"].duplicate(true)
 	load_from(path)
@@ -314,6 +319,7 @@ static func load_from(path: String) -> void:
 		elif _now.has(entry):
 			if _usable(value):
 				_now[entry] = value.duplicate(true)
+				_chosen[entry] = true
 			elif _file_version > VERSION:
 				# A later build may know what this means. I keep it as it was.
 				_unknown[entry] = value
@@ -329,6 +335,8 @@ static func load_from(path: String) -> void:
 		_from_before_r()
 	if _file_version < 6:
 		_from_before_t()
+	if _file_version < 7:
+		_from_before_i()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -381,7 +389,7 @@ static func _from_before_r() -> void:
 # Before version 6, Turn was T, build mode R and the backpack B. Each takes another's old key, so they move together: those
 # still at their defaults all keep their old keys if anything else heard with one of them holds its new one.
 static func _from_before_t() -> void:
-	var moving := _MOVED_IN_6.filter(func(moved: Array) -> bool: return _now[moved[0]] == defaults(moved[0]))
+	var moving := _MOVED_IN_6.filter(func(moved: Array) -> bool: return _is_untouched(moved[0]))
 	var ids := moving.map(func(moved: Array) -> String: return moved[0])
 	for moved: Array in moving:
 		var id: String = moved[0]
@@ -392,10 +400,21 @@ static func _from_before_t() -> void:
 			return
 
 
+# Before version 7, the backpack was T. One not in the file takes I, unless something else heard with it was given I, and then
+# it stays on T.
+static func _from_before_i() -> void:
+	_keep_clear_of([["backpack", KEY_T]])
+
+
+# Never changed by the player, nor by an older file's move.
+static func _is_untouched(id: String) -> bool:
+	return not _chosen.has(id) and _now[id] == defaults(id)
+
+
 static func _keep_clear_of(moves: Array) -> void:
 	for moved: Array in moves:
 		var id: String = moved[0]
-		if _now[id] != defaults(id):
+		if not _is_untouched(id):
 			continue
 		var new_key: Dictionary = defaults(id)[0]
 		if ACTIONS.any(func(action): return action["id"] != id and heard_together(id, action["id"]) and _holds(action["id"], new_key)):

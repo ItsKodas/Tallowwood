@@ -1065,9 +1065,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"wear_pack":
 			return _wear_pack(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"store":
-			return _store(name, args.id, args.slot, args.many, str(args.get("list", "bar"))) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+			return _store(name, args.id, args.slot, args.many, str(args.get("list", "bar")), str(args.get("item", ""))) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"fetch":
-			return _fetch(name, args.id, args.slot, args.many) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
+			return _fetch(name, args.id, args.slot, args.many, args) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"drop":
 			return _drop(name, args.cell, args.slot, args.many) if _are(args, {"cell": TYPE_VECTOR2I, "slot": TYPE_INT, "many": TYPE_INT}) else NONSENSE
 		"store_all":
@@ -2285,7 +2285,8 @@ static func takes(what: String, item: String) -> bool:
 	return Storing.holds(what).has(item)
 
 
-func _store(name: String, id: int, slot: int, many: int, list := "bar") -> String:
+# item is what was dragged, or "": a slot that's changed since says so, rather than moving something else.
+func _store(name: String, id: int, slot: int, many: int, list := "bar", item := "") -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
@@ -2295,6 +2296,8 @@ func _store(name: String, id: int, slot: int, many: int, list := "bar") -> Strin
 	var bar: Array = carry[list]
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or many < 1:
 		return NONSENSE
+	if item != "" and bar[slot].item != item:
+		return GONE
 	var build: Dictionary = state.builds[id]
 	if not Storing.wants(build, bar[slot].item):
 		return WONT_TAKE
@@ -2306,10 +2309,15 @@ func _store(name: String, id: int, slot: int, many: int, list := "bar") -> Strin
 	return ""
 
 
-func _fetch(name: String, id: int, slot: int, many: int) -> String:
+# drop is where a dragged stack was let go, and what it was: {to_list, to, item}. It goes in that slot if it's empty, and otherwise
+# wherever there's room, as a click does.
+func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	var why := _why_not_storage(name, id)
 	if why != "":
 		return why
+	var there: Array = state.builds[id].slots
+	if drop.has("item") and (slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
+		return GONE
 	# Food comes out a plate at a time, into your hands.
 	if state.builds[id].what in Kitchen.PLATES_FROM:
 		var slots_now: Array = state.builds[id].slots
@@ -2325,7 +2333,14 @@ func _fetch(name: String, id: int, slot: int, many: int) -> String:
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
 	var bar := carried(name)
-	if Carry.pour_like_in(slots, slot, bar, many) == 0:
+	var into: Array = bar[drop.to_list] if drop.get("to_list") in ["bar", "pack"] else []
+	var ends := Carry.room_in(bar) if drop.get("to_list") == "pack" else into.size()
+	var to: int = drop.to if drop.get("to") is int else -1
+	if to >= 0 and to < mini(ends, into.size()) and into[to] == null:
+		var one := Bag.empty(1)
+		Bag.pour(slots, slot, one, many)
+		into[to] = one[0]
+	elif Carry.pour_like_in(slots, slot, bar, many) == 0:
 		return no_room()
 	if Things.is_loose(state.builds[id].what):
 		change({"do": "placed", "by": name, "id": id})
