@@ -618,7 +618,7 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_places[player].moves = state.people[player].get("moves", 0)
 	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
-	world.progress.meet(player, _player_of(peer))
+	world.progress.meet(player, _player_of(peer), peer == Link.HOST)
 	return player
 
 

@@ -120,15 +120,17 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	match name:
 		"points":
 			var player := Unlocks.player_of(state, me)
-			return POINTS % [Unlocks.balance(state, player), Unlocks.earned(state), Unlocks.crew(state), Unlocks.crew(state), "may" if state.share.has(player) else "may not"]
+			var points := Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
+			return POINTS % [points, Unlocks.earned(state), Unlocks.crew(state), Unlocks.cost_crew(state), "may" if state.share.has(player) else "may not"]
 		"tree":
 			if words.size() > 1:
 				return "\n".join(Unlocks.NODES.keys().filter(func(node): return node.begins_with(words[1])).map(func(node): return node_line(state, node)))
 			var lines := []
 			for branch: String in Unlocks.BRANCHES:
 				var nodes: Array = Unlocks.NODES.keys().filter(func(node): return node.begins_with(branch + "_"))
-				var next: Array = nodes.filter(func(node): return not state.nodes.has(node))
-				lines.append("%s: %d of %d open.%s" % [branch.capitalize(), nodes.size() - next.size(), nodes.size(), "" if next.is_empty() else " Next " + node_line(state, next[0])])
+				var shut: Array = nodes.filter(func(node): return not state.nodes.has(node))
+				var next: Array = shut.filter(func(node): return Unlocks.why_not(state, node, {}) == "")
+				lines.append("%s: %d of %d open.%s" % [branch.capitalize(), nodes.size() - shut.size(), nodes.size(), "" if next.is_empty() else " Next " + node_line(state, next[0])])
 			lines.append(node_line(state, "cafe"))
 			return "\n".join(lines)
 		"chip", "unchip":

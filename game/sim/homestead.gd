@@ -619,7 +619,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.chapter = change.chapter
 			Unlocks.apply(to, change)
 		# The stop's tree: tiers paid, points chipped in, who plays, and who lets the crew spend theirs.
-		"tiers", "chip", "player", "seen", "share":
+		"tiers", "chip", "player", "seen", "share", "crew_days":
 			Unlocks.apply(to, change)
 		"tutorial":
 			if to.get("tutorial") is Dictionary:

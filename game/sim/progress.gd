@@ -44,15 +44,20 @@ func fold() -> void:
 		return
 	home.change({"do": "deeds", "today": Unlocks.of_today(home.today)})
 	home.change({"do": "deeds", "deeds": Unlocks.folded(home.state), "today": {}})
-	check()
+	# Who played today counts towards the crew.
+	var days: Array = home.state.get("crew_days", []).duplicate()
+	days.append(Unlocks.played_today(home.state))
+	home.change({"do": "crew_days", "days": days.slice(-Unlocks.CREW_DAYS)})
+	check(true)
 
 
-# Tiers reached pay everyone, players here today are seen, and what's earned or full opens.
-func check() -> void:
+# Tiers reached pay everyone, players here today are seen, and what's earned or full opens. Deeds counted from what stands
+# pay at dawn.
+func check(is_dawn := false) -> void:
 	var home := _home()
 	if not Unlocks.is_on(home.state):
 		return
-	var tiers := Unlocks.new_tiers(home.state, Unlocks.standing(home.state))
+	var tiers := Unlocks.new_tiers(home.state, Unlocks.standing(home.state), is_dawn)
 	if not tiers.is_empty():
 		home.change({"do": "tiers", "tiers": tiers, "paid": Unlocks.paid(home.state.tiers, tiers)})
 	_see()
@@ -77,20 +82,23 @@ func _see() -> void:
 # Who name is: their Steam ID, "local" for the host off Steam, or "" for someone who came by the port, who's known by the
 # character they first had. Someone new gets the middle of what the crew has to spend, but everyone here before the tree
 # gets all the stop's earned.
-func meet(name: String, player: String) -> void:
+# The host is always the player they first hosted as, signed in to Steam or not.
+func meet(name: String, player: String, is_host := false) -> void:
 	var home := _home()
 	var state := home.state
 	if not Unlocks.is_on(state) or not state.people.has(name):
 		return
 	var person: Dictionary = state.people[name]
+	if is_host:
+		player = str(state.get("host_player", player))
 	if player == "":
 		player = Unlocks.player_of(state, name)
 	if player == "":
 		player = "pc:" + name
-	var said := {"do": "player", "name": name, "player": player}
+	var said := {"do": "player", "name": name, "player": player, "is_host": is_host and not state.has("host_player")}
 	if not state.spent.has(player):
 		said.spent = 0 if person.get("old_crew", false) else Unlocks.earned(state) - Unlocks.newcomer_balance(state)
-	if person.get("player") != player or said.has("spent") or person.has("old_crew"):
+	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host:
 		home.change(said)
 	_see()
 

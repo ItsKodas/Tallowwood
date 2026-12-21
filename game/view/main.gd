@@ -1030,7 +1030,7 @@ func _on_changed(change: Dictionary) -> void:
 		_heard_unlock(change)
 	if change.do == "tiers":
 		_heard_tiers(change)
-	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen"]:
+	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "crew_days"]:
 		tray.deeds_changed()
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
