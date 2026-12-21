@@ -536,19 +536,20 @@ func _fill() -> void:
 	_ghosts = []
 	_has_new_covers = true
 	for cell in _state.floors:
-		stands.get_or_add([_state.floors[cell].what, false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		stands.get_or_add([PieceLook.look_of(_state.floors[cell]), false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
 		var what: String = _state.walls[edge].what
 		var joins := _joins(edge, what)
 		var fades := PieceLook.BY_ROOM if clears(edge, what, _opened) else PieceLook.BY_YARD if clears(edge, what, _yard) else PieceLook.STAYS
-		stands.get_or_add([what, false, joins, fades], []).append(PieceLook.standing(edge))
+		var look := PieceLook.look_of(_state.walls[edge])
+		stands.get_or_add([look, false, joins, fades], []).append(PieceLook.standing(edge))
 		if fades == PieceLook.STAYS:
 			continue
 		# A wall or a window drops to a low one as I come in. A serving window stays faintly there, so I can still see where it is.
 		if PieceLook.drops(what):
-			stands.get_or_add([what, false, joins, fades, true], []).append(PieceLook.standing(edge))
+			stands.get_or_add([look, false, joins, fades, true], []).append(PieceLook.standing(edge))
 		else:
-			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
+			ghosts.get_or_add([look, joins], []).append(PieceLook.standing(edge))
 			_ghosts.append(edge)
 	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:

@@ -51,6 +51,11 @@ func _exit_tree() -> void:
 	_houses.preview = {}
 
 
+# For the guide to point at.
+func put_on_button() -> ChunkyButton:
+	return _put_on
+
+
 func turn_it() -> void:
 	_pick({"turn": posmod(_look.turn + 1, Roofs.DESIGNS[_look.what].turns)})
 

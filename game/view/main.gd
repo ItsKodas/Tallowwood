@@ -560,6 +560,8 @@ func _process(delta: float) -> void:
 		and not around.has_menu() and _out < 0.5 and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
 		_watch_controls(delta)
+	elif Tutorial.is_on(state):
+		guide_card.watch_placing({"angle": hands.tilt, "off_grid": hands.is_off_grid} if hands.mode == Hands.PLACING and hands.can_tilt() else {})
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
 	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)

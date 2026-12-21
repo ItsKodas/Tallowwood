@@ -306,6 +306,16 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 
 
 # How many corners so far, so a piece added after can be told apart.
+# All of it so far, this much of the way to one color but as light or dark as it was next to the rest.
+func tint(to: Color, much: float) -> Blocks:
+	for i in _colors.size():
+		var was := _colors[i]
+		var tinted := was.lerp(to * lerpf(0.6, 1.25, was.get_luminance()), much)
+		tinted.a = was.a
+		_colors[i] = tinted
+	return self
+
+
 func size() -> int:
 	return _points.size()
 

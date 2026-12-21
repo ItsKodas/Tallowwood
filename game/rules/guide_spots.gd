@@ -50,6 +50,11 @@ static func _taken(state: Dictionary) -> Dictionary:
 				out[cell] = true
 	for cell in state.soil:
 		out[cell] = true
+	# Nothing's suggested on the old shack or in the hole in its floor, or where a queue goes at its window.
+	var shack := Shack.area(state)
+	if shack.has_area():
+		for cell in Plot.cells(shack) + Plot.cells(Shack.queue(shack.position)):
+			out[cell] = true
 	for cell in state.wild:
 		if not state.wild[cell] in Things.TRAMPLED:
 			out[cell] = true
@@ -75,6 +80,10 @@ static func _wants(state: Dictionary, what: String) -> Vector2:
 			return _by(state, ["bell", "counter"], Vector2(-2.0, 2.0))
 		"fridge":
 			return _by(state, ["bell", "counter"], Vector2(2.0, 2.0))
+		"stump":
+			# Out the front, by its door.
+			var shack := Shack.area(state)
+			return Vector2(shack.end.x + 1.5, shack.position.y - 0.5) if shack.has_area() else Plot.START + Vector2(-3.0, 0.0)
 		BED:
 			return Plot.START + Vector2(-2.0, 5.0)
 	return Plot.START

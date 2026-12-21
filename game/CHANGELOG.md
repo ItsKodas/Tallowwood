@@ -9,6 +9,8 @@ version, and the title screen says which one you've got.
   build get a marked patch of ground, and buttons to press glow.
 - New players get a quick go at the controls first: walking, turning and zooming the view, the hotbar, the backpack and
   the map. There are handy tips along the way too.
+- New land comes with a run-down old shack beside the water tank. The guide shows you how to mend its floor, walls and roof,
+  then how to put seats at any angle and off the grid. Games you've already started don't get one.
 - Hide shrinks the guide to a Show guide button in the same place, which brings it straight back.
 - Anyone can move or take down anything, whoever put it up. It used to need a friend to mark it first.
 - A new counter, bell or honesty box sells nothing until you choose. It asks what to sell as soon as it's up, and a click

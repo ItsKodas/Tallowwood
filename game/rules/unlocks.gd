@@ -43,23 +43,23 @@ const CHAPTERS := [
 ]
 
 # Everything that's earned, in the order it shows in its tab, and the node of the stop's tree (NODES) that opens it. Nothing
-# in node means it's one of chapter 1's basics, open from the start. guide is the step of the first-days guide that opens
-# it free while the guide's on.
+# in node means it's one of chapter 1's basics, open from the start. guide is the id of the step of the first-days guide that
+# opens it free while the guide's on.
 const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "wood_stockpile": {}, "sticks_stockpile": {},
 	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
 	"stump": {}, "campfire": {},
-	"help_wanted": {"node": "shop_1", "guide": 7},
-	"bell": {"node": "shop_1", "guide": 9},
-	"prep_table": {"node": "kitchen_1", "guide": 9},
-	"fridge": {"node": "kitchen_1", "guide": 9},
-	"serving_window": {"node": "kitchen_1", "guide": 9},
-	"timber_window": {"node": "comfort_1", "guide": 9},
-	"stone_window": {"node": "comfort_1", "guide": 9},
-	"timber_glass_window": {"node": "comfort_1", "guide": 9},
-	"stone_glass_window": {"node": "comfort_1", "guide": 9},
+	"help_wanted": {"node": "shop_1", "guide": "hire"},
+	"bell": {"node": "shop_1", "guide": "kitchen"},
+	"prep_table": {"node": "kitchen_1", "guide": "kitchen"},
+	"fridge": {"node": "kitchen_1", "guide": "kitchen"},
+	"serving_window": {"node": "kitchen_1", "guide": "kitchen"},
+	"timber_window": {"node": "comfort_1", "guide": "kitchen"},
+	"stone_window": {"node": "comfort_1", "guide": "kitchen"},
+	"timber_glass_window": {"node": "comfort_1", "guide": "kitchen"},
+	"stone_glass_window": {"node": "comfort_1", "guide": "kitchen"},
 	# Chapter 2: the roadside stall.
 	"shelves": {"node": "shop_2"},
 	"counter": {"node": "kitchen_2"},
@@ -322,7 +322,7 @@ static func _own(nodes: Dictionary, node: String) -> void:
 		_own(nodes, before)
 
 
-# Every earned kind standing now, half built or hung: what's ever been built stays open.
+# Every earned kind standing now, half built or hung: what's ever been built stays open. The old shack came with the land.
 static func built(state: Dictionary) -> Array:
 	var out := {}
 	for build: Variant in state.get("builds", {}).values():
@@ -330,7 +330,7 @@ static func built(state: Dictionary) -> Array:
 			out[build.what] = true
 	for into in ["floors", "walls", "strings"]:
 		for piece: Variant in state.get(into, {}).values():
-			if piece is Dictionary and THINGS.has(piece.get("what")):
+			if piece is Dictionary and THINGS.has(piece.get("what")) and not piece.get("old", false):
 				out[piece.what] = true
 	return out.keys()
 
@@ -354,7 +354,7 @@ static func standing(state: Dictionary) -> Dictionary:
 		_add_cost(out, kind.cost)
 	for into in ["floors", "walls"]:
 		for piece: Variant in state.get(into, {}).values():
-			if piece is Dictionary and Things.PIECES.has(piece.get("what")):
+			if piece is Dictionary and Things.PIECES.has(piece.get("what")) and not piece.get("old", false):
 				_add_cost(out, Things.PIECES[piece.what].cost)
 	return out
 
@@ -453,7 +453,7 @@ static func newly_open(state: Dictionary) -> Dictionary:
 	var news := []
 	for what: String in THINGS:
 		var it: Dictionary = THINGS[what]
-		if not state.open.has(what) and not what in quiet and (it.get("node", "") in nodes or guide_at >= it.get("guide", INF)):
+		if not state.open.has(what) and not what in quiet and (it.get("node", "") in nodes or it.has("guide") and guide_at >= Tutorial.step_at(it.guide)):
 			news.append(what)
 	# A node whose things are all open, by the guide or built from plans made before, is the stop's for nothing.
 	var free := []
@@ -875,7 +875,8 @@ const GUIDE_STEP := "Guide step %d opens it"
 static func tree_line(state: Dictionary, what: String) -> Dictionary:
 	var it: Dictionary = THINGS.get(what, {})
 	if Tutorial.is_on(state) and it.has("guide"):
-		return {"words": GUIDE_STEP % it.guide, "progress": "", "tip": GUIDE_STEP % it.guide}
+		var opens: String = GUIDE_STEP % Tutorial.step_at(it.guide)
+		return {"words": opens, "progress": "", "tip": opens}
 	if not it.has("node"):
 		return {"words": "", "progress": "", "tip": ""}
 	var node: String = it.node

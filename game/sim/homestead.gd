@@ -178,7 +178,8 @@ var _in_the_way: Obstacles = null
 # waits: the first day waits at dawn for someone to press Start day, as every morning does. guide: the first-days guide
 # (Tutorial) is on for this land. Only a new land ever gets it.
 # locks is for a new game, which earns what it builds (Unlocks). Without it everything's open, as tests expect.
-static func start(number: int, waits := false, guide := false, locks := false) -> Homestead:
+# shack is for the run-down one beside the starter tank (Shack), which the guide shows how to mend.
+static func start(number: int, waits := false, guide := false, locks := false, shack := false) -> Homestead:
 	# The starter tank always has room where it goes on new land, with a tile all round it, so it's never shut in by the trees
 	# and nothing's shut in behind it.
 	var wild := Plot.grow(number)
@@ -189,8 +190,10 @@ static func start(number: int, waits := false, guide := false, locks := false) -
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 	}
+	if shack:
+		Shack.put_up(fresh)
 	if guide:
-		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true}
+		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack}
 	if locks:
 		fresh.merge(Unlocks.fresh())
 	return Homestead.new(fresh, _blank_day())

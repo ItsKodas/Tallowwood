@@ -3,7 +3,7 @@ extends Control
 
 # Where the first-days guide's next task is (Tutorial's marks): a chunky arrow bobbing over it, or at the edge of the screen
 # pointing the way when it's off it. Something to build gets a patch of ground marked where it could go (GuideSpots), and
-# something to press on the screen gets an orange pulse round it.
+# something to press on the screen gets an orange pulse round it. The old shack's gaps are marked just as they are.
 #
 # One thing at a time, worked out here for whoever's playing on this PC and never sent. It never moves or turns the camera.
 
@@ -29,6 +29,8 @@ const PATCH_LOW := -0.02
 # How much of the patch shows through the grass and trees in front of it.
 const THROUGH := 0.75
 const PULSE_SPEED := 5.0
+# How far out from a missing wall its mark goes, so it's wide enough to see.
+const WALL_OUT := 0.06
 # Its shape pointing right, from -1 to 1 each way.
 const SHAPE: Array[Vector2] = [Vector2(0.95, 0.0), Vector2(0.05, 0.85), Vector2(0.05, 0.33), Vector2(-0.9, 0.33), Vector2(-0.9, -0.33), Vector2(0.05, -0.33), Vector2(0.05, -0.85)]
 const SHINE := Color("ffc070")
@@ -37,7 +39,7 @@ const SHINE := Color("ffc070")
 var pulses := Control.new()
 # What's marked: where in the world, or null.
 var at: Variant = null
-# The patch to build on, as GuideSpots has it, or {}.
+# The patch to build on, as GuideSpots has it, or {}. For the old shack's gaps it's {"ats"}, each named as in Edges.
 var spot := {}
 # Gives where on the screen to pulse, as a Rect2 with no size when it's not there, or an empty Callable.
 var _press := Callable()
@@ -130,6 +132,10 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			_mark_wild(state, mark.wild, mark.get("with", Things.AXE))
 		"build":
 			_mark_build(state, mark.what, was)
+		"mend":
+			_mark_mend(state, mark.what, was)
+		"roof":
+			_mark_roof(state, was)
 		"make":
 			_mark_make(state, mark.item, was)
 		"dig":
@@ -362,6 +368,77 @@ func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
 	_mark_spot(state, what, was)
 
 
+# The old shack's missing floor or walls, all of them at once: whatever's in the way of one first, then planks, then the way
+# to the card, then the gaps.
+func _mark_mend(state: Dictionary, what: String, was: Dictionary) -> void:
+	if Shack.where(state) == null or _main.panel != null and not _main.panel is CraftPanel:
+		return
+	var task := "shack_floor" if Things.PIECES[what].is_floor else "shack_walls"
+	var gaps := Tutorial.shack_gaps(state, task)
+	if gaps.is_empty():
+		return
+	if _mark_blocked(state, gaps) or _mark_no_planks(state, task, Things.PIECES[what].cost, was):
+		return
+	if _main.panel != null:
+		return
+	if _main.build_mode.is_on and not (_main.hands.mode == Hands.DRAWING and _main.hands.what in PieceKinds.kinds_of(what)):
+		_mark_tray(what)
+	_show_gaps(gaps)
+
+
+# The Roof button, then the shack, then the button that puts it on.
+func _mark_roof(state: Dictionary, was: Dictionary) -> void:
+	if Shack.where(state) == null:
+		return
+	if _main.panel is RoofPanel:
+		_press_on(_main.panel.put_on_button())
+		return
+	if _main.panel != null and not _main.panel is CraftPanel:
+		return
+	var gaps := Tutorial.shack_gaps(state, "shack_roof")
+	if _mark_blocked(state, gaps):
+		return
+	if not gaps.is_empty():
+		_show_gaps(gaps)
+		return
+	if _mark_no_planks(state, "shack_roof", Tutorial.shack_cost(state, "shack_roof"), was) or _main.panel != null:
+		return
+	if _main.build_mode.is_on and not _main.build_mode.is_build:
+		_press_on(_main.tray.side_button(true))
+	elif _main.build_mode.is_on and _main.build_mode.tool != BuildMode.ROOF:
+		_press_on(_main.tray.tool_button(BuildMode.ROOF))
+	var middle := Plot.middle(Shack.area(state))
+	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
+
+
+# Whatever's where a floor or a wall has to go. Gives whether there's anything.
+func _mark_blocked(state: Dictionary, gaps: Array[Vector2i]) -> bool:
+	var in_the_way: Variant = Shack.blocked(state, gaps)
+	if in_the_way != null and _main.panel == null:
+		var middle := Edges.middle(in_the_way)
+		at = Vector3(middle.x, 1.1, middle.y)
+	return in_the_way != null
+
+
+# Where to get planks, when there aren't enough for what's left, or not for me to use. each is what I'd pay in one go.
+func _mark_no_planks(state: Dictionary, task: String, each: Dictionary, was: Dictionary) -> bool:
+	if not Tutorial.lacks(state, Tutorial.shack_cost(state, task)).is_empty():
+		_mark_source(state, "planks", was)
+		return true
+	var mine := Tutorial.out_of_reach(state, each, Session.me)
+	if not mine.is_empty():
+		_mark_short(state, mine, each, was)
+	return not mine.is_empty()
+
+
+func _show_gaps(gaps: Array[Vector2i]) -> void:
+	spot = {"ats": gaps}
+	var middle := Vector2.ZERO
+	for gap in gaps:
+		middle += Edges.middle(gap) / gaps.size()
+	at = Vector3(middle.x, GROUND_HIGH, middle.y)
+
+
 # The way to its card: Build, then its tab, then the card.
 func _mark_tray(what: String) -> void:
 	var tray := _main.tray
@@ -370,7 +447,8 @@ func _mark_tray(what: String) -> void:
 	elif BuildTray.category != BuildTray.tab_of(what):
 		_press_on(tray.tab_button(BuildTray.tab_of(what)))
 	else:
-		var tiles := tray.tiles().filter(func(tile): return tile.what == what)
+		# A floor or a wall's card shows whichever kind I last picked.
+		var tiles := tray.tiles().filter(func(tile): return tile.what == what or what in tile.kinds)
 		# One that isn't open yet can't be pressed.
 		if not tiles.is_empty() and tiles[0].lock == Unlocks.OPEN:
 			var about: WeakRef = weakref(tiles[0])
@@ -522,13 +600,20 @@ func _show_patch() -> void:
 	_patch_is = spot
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box := Rect2(GuideSpots.area(spot)).grow(-SideMarks.INSET)
+	if spot.has("ats"):
+		for gap: Vector2i in spot.ats:
+			_outline(tool, Rect2(Edges.cell_of(gap), Vector2.ONE).grow(-SideMarks.INSET) if Edges.is_cell(gap) else Edges.rect(gap).grow(WALL_OUT))
+	else:
+		_outline(tool, Rect2(GuideSpots.area(spot)).grow(-SideMarks.INSET))
+	_patch.mesh = tool.commit()
+
+
+static func _outline(tool: SurfaceTool, box: Rect2) -> void:
 	var thick := SideMarks.THICK * 1.6
 	SideMarks.add_box(tool, box, Color(PlainLook.HIGHLIGHT, 0.7))
 	for edge in [Rect2(box.position, Vector2(box.size.x, thick)), Rect2(box.position + Vector2(0.0, box.size.y - thick), Vector2(box.size.x, thick)),
 			Rect2(box.position + Vector2(0.0, thick), Vector2(thick, box.size.y - thick * 2.0)), Rect2(box.position + Vector2(box.size.x - thick, thick), Vector2(thick, box.size.y - thick * 2.0))]:
 		SideMarks.add_box(tool, edge, SideMarks.EDGE)
-	_patch.mesh = tool.commit()
 
 
 func _draw() -> void:

@@ -302,7 +302,8 @@ static func makers(state: Dictionary, at: Vector2i) -> Dictionary:
 	for cell in Houses.building_of(state, _tile_of(at, state.floors)):
 		for piece in [state.floors[cell]] + Edges.around(cell).filter(func(edge): return state.walls.has(edge)).map(func(edge): return state.walls[edge]):
 			for field in out:
-				if not piece[field] in out[field]:
+				# Nobody knows who built the old shack.
+				if piece[field] != "" and not piece[field] in out[field]:
 					out[field].append(piece[field])
 	return out
 
@@ -336,7 +337,7 @@ func build(name: String, at: Vector2i) -> String:
 	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
 		riders = Tops.riders_at(state, at)
 	back.merge(Tops.given_back(state, riders))
-	if not old.is_empty():
+	if not old.is_empty() and not old.get("old", false):
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
 	if not pockets.give(back):
@@ -364,7 +365,7 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# Everything it cost comes back, after any radio or bell on its ledge.
+# Everything it cost comes back, after any radio or bell on its ledge. The old shack's pieces cost nothing (Shack).
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var piece := piece_at(land.state, at)
@@ -388,7 +389,8 @@ func take_down(name: String, at: Vector2i) -> String:
 	if Edges.is_edge(at):
 		riders = Tops.riders_at(land.state, at)
 	var cost := Tops.given_back(land.state, riders)
-	cost.merge(Things.PIECES[piece.what].cost)
+	if not piece.get("old", false):
+		cost.merge(Things.PIECES[piece.what].cost)
 	# Strings hung on a wall come down with it.
 	var strings := Strings.on_hook(land.state, at) if Edges.is_edge(at) else ([] as Array[int])
 	for string in strings:
@@ -594,4 +596,4 @@ static func _is_a_want(want: Variant) -> bool:
 
 
 static func _is_a_piece(piece: Variant, at: Vector2i, names: Array) -> bool:
-	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String) and piece.get("way", 0) is int and piece.get("way", 0) == clampi(piece.get("way", 0), 0, WAYS - 1) and piece.get("is_open", false) is bool
+	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String) and piece.get("way", 0) is int and piece.get("way", 0) == clampi(piece.get("way", 0), 0, WAYS - 1) and piece.get("is_open", false) is bool and piece.get("old", false) is bool
