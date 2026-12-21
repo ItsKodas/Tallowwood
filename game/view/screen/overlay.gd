@@ -213,17 +213,22 @@ func edge_arrow() -> Variant:
 	# A window too small for the tray has no land showing to point across.
 	if room.size.x <= 0.0 or room.size.y <= 0.0 or room.has_point(me):
 		return null
-	var at := me.clamp(room.position, room.end)
-	# Never under the clock, the music note or the clipboard: beside or below whichever it's under, whichever's nearer.
+	var at := out_from_under(me.clamp(room.position, room.end), room, arrow_covers(), ARROW_SIZE)
+	return {"at": at, "angle": (me - at).angle()}
+
+
+# An arrow never goes under the clock, the music note, the clipboard and so on: it's beside or below whichever it's under,
+# whichever's nearer.
+static func out_from_under(at: Vector2, room: Rect2, covers: Array[Rect2], keeps_off: float) -> Vector2:
 	for i in 3:
-		for cover: Rect2 in arrow_covers():
-			cover = cover.grow(ARROW_SIZE)
+		for cover in covers:
+			cover = cover.grow(keeps_off)
 			if cover.has_point(at):
 				var sideways := cover.position.x if at.x - cover.position.x < cover.end.x - at.x else cover.end.x
 				var beside := Vector2(sideways, at.y).clamp(room.position, room.end)
 				var below := Vector2(at.x, cover.end.y)
 				at = beside if not cover.has_point(beside) and at.distance_to(beside) < at.distance_to(below) else below
-	return {"at": at, "angle": (me - at).angle()}
+	return at
 
 
 # Where on the screen the corners' own things are, that the arrow keeps out from under.

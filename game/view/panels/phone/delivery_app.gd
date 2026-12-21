@@ -154,6 +154,18 @@ static func about(item: String) -> String:
 	return "Ready in %d days. Gives %s. %s" % [crop.days, Things.some(what, crop.gives), pays]
 
 
+# What to press next to get some of this from them: their row, then + beside it, then Ring and order. Null when it can't be.
+func press_for(who: String, item: String) -> Control:
+	if from == "":
+		var rows := get_children().filter(func(part): return part is BusinessRow and part.who == who)
+		return null if rows.is_empty() else rows[0]
+	if from != who or not _boxes.has(item):
+		return null
+	if _boxes[item].many == 0:
+		return _boxes[item].plus_button()
+	return null if _order.disabled else _order
+
+
 func goods() -> Dictionary:
 	var out := {}
 	for item in _boxes:

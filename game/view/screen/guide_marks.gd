@@ -1,0 +1,610 @@
+class_name GuideMarks
+extends Control
+
+# Where the first-days guide's next task is (Tutorial's marks): a chunky arrow bobbing over it, or at the edge of the screen
+# pointing the way when it's off it. Something to build gets a patch of ground marked where it could go (GuideSpots), and
+# something to press on the screen gets an orange pulse round it.
+#
+# One thing at a time, worked out here for whoever's playing on this PC and never sent. It never moves or turns the camera.
+
+# Looking for the nearest tree goes through a lot of land, so what's marked is worked out a few times a second and only bobs in
+# between. A spot to build on is dearer still: it's checked less often, and if there's none it's a while before the next look.
+const LOOKS_EVERY := 0.25
+const TRIES_AGAIN := 8.0
+const CHECKS_EVERY := 1.0
+# How far off a tree, a boulder or a crop can be and still be marked, in tiles, and how much nearer another has to be before the
+# arrow leaves the one it's on.
+const SEES := 45
+const STICKS := 3.0
+# The arrow: this many chunky pixels across, bobbing this many, and its point this many above what it's over.
+const CELLS := 19
+const BOBS := 3.0
+const BOB_SPEED := 4.0
+const LIFT := 2.0
+const EDGE_IN := 30.0
+# How high up things are, in tiles, for the arrow to clear them.
+const BUILD_HIGH := {"sign": 2.0, "tank": 1.8, "fridge": 1.6, "help_wanted": 1.5}
+const GROUND_HIGH := 0.35
+const PATCH_LOW := -0.02
+# How much of the patch shows through the grass and trees in front of it.
+const THROUGH := 0.75
+const PULSE_SPEED := 5.0
+# Its shape pointing right, from -1 to 1 each way.
+const SHAPE: Array[Vector2] = [Vector2(0.95, 0.0), Vector2(0.05, 0.85), Vector2(0.05, 0.33), Vector2(-0.9, 0.33), Vector2(-0.9, -0.33), Vector2(0.05, -0.33), Vector2(0.05, -0.85)]
+const SHINE := Color("ffc070")
+
+# Drawn over panels, so main adds it further up.
+var pulses := Control.new()
+# What's marked: where in the world, or null.
+var at: Variant = null
+# The patch to build on, as GuideSpots has it, or {}.
+var spot := {}
+# Gives where on the screen to pulse, as a Rect2 with no size when it's not there, or an empty Callable.
+var _press := Callable()
+var _main: Main
+var _time := 0.0
+var _until_look := 0.0
+var _no_spot_until := {}
+# When the spot marked was last known to be good.
+var _good_until := 0.0
+# The wild thing or crop the arrow's on, so it stays on it.
+var _on: Variant = null
+var _patch := MeshInstance3D.new()
+var _patch_is := {}
+# The arrow's pixels for each way it points, in eighths of a turn: {way: [[Vector2i, Color]]}.
+var _arrows := {}
+
+
+func _init(main: Main) -> void:
+	_main = main
+	for part: Control in [self, pulses]:
+		part.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		part.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pulses.draw.connect(_draw_pulse)
+	var paint := SideMarks.make_paint(false)
+	paint.next_pass = SideMarks.make_paint(true)
+	paint.next_pass.albedo_color.a = THROUGH
+	_patch.material_override = paint
+	_patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_patch.position.y = PATCH_LOW
+	_patch.visible = false
+
+
+# The patch goes in the world.
+func patch() -> MeshInstance3D:
+	return _patch
+
+
+# Every frame. shown is whether the guide's going and nothing full screen is over the land.
+func step(delta: float, shown: bool) -> void:
+	visible = shown and _main.panel == null
+	pulses.visible = shown
+	_time += delta
+	_until_look -= delta
+	if not shown:
+		at = null
+		spot = {}
+		_press = Callable()
+		_until_look = 0.0
+	elif _until_look <= 0.0:
+		_until_look = LOOKS_EVERY
+		_look(Session.state)
+	_show_patch()
+	queue_redraw()
+	pulses.queue_redraw()
+
+
+# What to mark.
+
+func _look(state: Dictionary) -> void:
+	at = null
+	_press = Callable()
+	var was := spot
+	spot = {}
+	if _main.guide_card.is_put_away or not Tutorial.is_on(state):
+		return
+	if Tutorial.needs_controls(state, Session.me):
+		if _main.guide_card.next_control() == "hotbar" and _main.panel == null and not _main.build_mode.is_on:
+			_press = func(): return _main.hud.bar.get_global_rect()
+		return
+	# Keeping some back is only pointed out once a till's card is open, as nothing waits on it.
+	if _main.panel != null and Tutorial.wants_kept(state):
+		_mark_keep(state)
+	var task := Tutorial.next_task(state)
+	var mark: Dictionary = task.get("mark", {})
+	if mark.get("does", "") == "start_day":
+		var morning := _main.around.screen as MorningCard
+		if morning != null and morning.go_button != null:
+			_press_on(morning.go_button)
+		return
+	# Everything else is at the stop, once the day's started.
+	if mark.is_empty() or _main.around.showing != "" or not _main.is_at_stop():
+		return
+	_mark(state, mark, was)
+
+
+func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
+	match mark.does:
+		"hit":
+			_mark_wild(state, mark.wild, mark.get("with", Things.AXE))
+		"build":
+			_mark_build(state, mark.what, was)
+		"make":
+			_mark_make(state, mark.item, was)
+		"dig":
+			_mark_dig(state, was)
+		"plant":
+			if not Tutorial.has_empty_bed(state):
+				_mark_dig(state, was)
+			elif not _mark_lost(state, Things.SEEDS, was) and _is_ready_with(func(item): return Garden.crop_of(item) != ""):
+				_mark_soil(state, func(cell): return not Garden.is_planted(state.soil[cell]))
+		"fill":
+			if not _mark_lost(state, [Things.WATERING_CAN], was) and _is_ready_with(func(item): return item == Things.WATERING_CAN):
+				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
+		"choose":
+			_mark_nearest(state, func(id, build): return Tills.is_box(build) and not Tutorial.lists_something(state, id))
+		"stock":
+			_mark_stock(state)
+		"applicant":
+			at = _main.above_speaker(state.get("applicant", {}).get("id", 0))
+		"staff":
+			_mark_staff(state)
+		"order":
+			_mark_order(state, mark.from, mark.item)
+		"pick":
+			# Whichever's ripe, not only the first on the list.
+			var wanted := Tutorial.ripe_wanted(state)
+			_mark_soil(state, func(cell): return state.soil[cell].get("what", "") in wanted and Garden.is_ripe(state.soil[cell], state.day))
+		"use":
+			_mark_use(state, mark.what)
+		"behind_bell":
+			_mark_behind(state)
+
+
+func _mark_behind(state: Dictionary) -> void:
+	var bells := Dishes.serving_spots(state).filter(func(id): return Tills.menu(state, id).has(Tutorial.SALAD))
+	if not bells.is_empty() and Tutorial.have(state, Tutorial.SALAD) > 0:
+		var stand := Dishes.behind(state, state.builds[bells[0]])
+		at = Vector3(stand.x, GROUND_HIGH, stand.y)
+		spot = {"what": GuideSpots.BED, "cell": Vector2i(stand.floor()), "turn": 0}
+
+
+func _mark_dig(state: Dictionary, was: Dictionary) -> void:
+	if not _mark_lost(state, [Things.HOE], was) and _is_ready_with(func(item): return item == Things.HOE):
+		_mark_spot(state, GuideSpots.BED, was)
+
+
+# When nobody here has any of these on them any more: where they are, or where to get more. Gives whether that's so.
+func _mark_lost(state: Dictionary, items: Array, was: Dictionary) -> bool:
+	if Tutorial.is_carried(state, items):
+		return false
+	for item: String in items:
+		if _mark_take(state, item):
+			return true
+	if _mark_nearest(state, func(_id, build): return items.any(func(item): return Bag.count(build.get("slots", []), item) > 0)) != 0:
+		return true
+	if Things.RECIPES.has(items[0]):
+		_mark_make(state, items[0], was)
+	elif not items.any(func(item): return Tutorial.is_coming(state, item)):
+		_mark_order(state, "seeds", items[0])
+	return true
+
+
+# Take, or the way to it, when some of this is made and still at a workbench. Gives whether it is.
+func _mark_take(state: Dictionary, item: String) -> bool:
+	var bench := Tutorial.waits_at(state, item)
+	if bench == 0:
+		return false
+	if _main.panel is CraftPanel and _main.panel.bench_queue.bench == bench:
+		_press_on(_main.panel.bench_queue.take_button())
+	else:
+		_point_at(state.builds[bench])
+	return true
+
+
+# There's enough of these at the stop, but not for me to use: what's still at a workbench, then more of it, unless someone
+# else has all it takes.
+func _mark_short(state: Dictionary, short: Dictionary, cost: Dictionary, was: Dictionary) -> void:
+	for item: String in short:
+		if _mark_take(state, item):
+			return
+	if Tutorial.who_has(state, cost, Session.me) == "" and short.keys()[0] != "glass":
+		_mark_source(state, short.keys()[0], was)
+
+
+# The + on the first thing a box's card has one for.
+func _mark_keep(state: Dictionary) -> void:
+	for card: TillCard in _main.panel.find_children("*", "TillCard", true, false):
+		if Tills.is_box(state.builds.get(card.till, {})) and not card.keep_boxes.is_empty():
+			_press_on(card.keep_boxes.values()[0].plus_button())
+			return
+
+
+func _press_on(button: Control) -> void:
+	# Weakly, as a panel can go between one look and the next.
+	var about: WeakRef = weakref(button)
+	_press = func():
+		var one: Control = about.get_ref()
+		return one.get_global_rect() if one != null and one.is_visible_in_tree() else Rect2()
+
+
+# Whether what this needs is in my hand. When it's elsewhere on my hotbar its slot's marked first. When I haven't got one at all,
+# somebody else might. One in my backpack has its slot marked while that's open, and the help line says so till then.
+func _is_ready_with(wants: Callable) -> bool:
+	if _main.build_mode.is_on:
+		return false
+	var in_pack := _slot_with(Session.state.people[Session.me].get("pack", []), wants)
+	if _main.panel != null:
+		if _main.panel is CharacterPanel and in_pack != -1 and _slot_with(Session.my_bar(), wants) == -1:
+			var row: WeakRef = weakref(_main.panel.pack_row)
+			_press = func(): return row.get_ref().global_rect_of(in_pack) if row.get_ref() != null else Rect2()
+		return false
+	var holding: Variant = _main.hands.in_hand()
+	if holding != null and wants.call(holding.item):
+		return true
+	var on_bar := _slot_with(Session.my_bar(), wants)
+	if on_bar != -1:
+		_press = func(): return _main.hud.bar.global_rect_of(on_bar)
+		return false
+	return in_pack == -1
+
+
+static func _slot_with(slots: Array, wants: Callable) -> int:
+	return slots.find_custom(func(slot): return slot != null and wants.call(slot.item))
+
+
+func _mark_wild(state: Dictionary, kinds: Array, tool: String) -> void:
+	# Put away in storage, that's where to go first.
+	if not Tutorial.is_carried(state, [tool]) and _mark_nearest(state, func(_id, build): return Bag.count(build.get("slots", []), tool) > 0) != 0:
+		return
+	if not _is_ready_with(func(item): return item == tool):
+		return
+	var cell: Variant = _nearest_cell(func(one): return state.wild.get(one, "") in kinds)
+	if cell != null:
+		var middle := Plot.middle(Rect2i(cell, Vector2i.ONE))
+		at = Vector3(middle.x, Hands.HEIGHTS.get(state.wild[cell], 0.6), middle.y)
+
+
+# The nearest bed that will do.
+func _mark_soil(state: Dictionary, will_do: Callable) -> void:
+	if _main.panel != null or _main.build_mode.is_on:
+		return
+	# There are only ever a few beds, so all of them are looked at, not all the land round me.
+	var me := _main.folks.spot
+	var least := INF
+	var best: Variant = null
+	for cell: Vector2i in state.soil:
+		var far := me.distance_to(Vector2(cell) + Vector2.ONE * 0.5) - (STICKS if _on is Vector2i and _on == cell else 0.0)
+		if far < least and will_do.call(cell):
+			best = cell
+			least = far
+	_on = best
+	if best != null:
+		at = Vector3(best.x + 0.5, 0.7, best.y + 0.5)
+
+
+# Round me in rings, so it stops at the first ones it comes to. Stays on the one it was on unless another's a good bit nearer.
+func _nearest_cell(will_do: Callable) -> Variant:
+	var me := _main.folks.spot
+	var middle := Vector2i(me.floor())
+	var least := INF
+	var best: Variant = null
+	if _on is Vector2i and will_do.call(_on):
+		best = _on
+		least = maxf(me.distance_to(Vector2(_on) + Vector2.ONE * 0.5) - STICKS, 0.0)
+	for ring in SEES:
+		if ring - 1 > least:
+			break
+		for step_on in range(-ring, ring + 1):
+			for cell: Vector2i in [middle + Vector2i(step_on, -ring), middle + Vector2i(step_on, ring), middle + Vector2i(-ring, step_on), middle + Vector2i(ring, step_on)]:
+				var far := me.distance_to(Vector2(cell) + Vector2.ONE * 0.5)
+				if far < least and will_do.call(cell):
+					best = cell
+					least = far
+	_on = best
+	return best
+
+
+# The nearest finished build that will do. Gives its id, or 0.
+func _mark_nearest(state: Dictionary, will_do: Callable) -> int:
+	var best := 0
+	var least := INF
+	for id in state.builds:
+		var build: Dictionary = state.builds[id]
+		if build.left > 0 or not will_do.call(id, build):
+			continue
+		var far := _main.folks.spot.distance_to(Plot.middle_of(build))
+		if far < least:
+			best = id
+			least = far
+	if best != 0:
+		_point_at(state.builds[best])
+	return best
+
+
+func _point_at(build: Dictionary) -> void:
+	if _main.panel != null:
+		return
+	var middle := Plot.middle_of(build)
+	at = Vector3(middle.x, BUILD_HIGH.get(build.what, 1.1), middle.y)
+
+
+# One that's planned or half built comes first, then what it's short of, then where it could go.
+func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
+	if _main.panel != null and not _main.panel is CraftPanel and not _main.panel is PhonePanel:
+		return
+	for build: Dictionary in state.builds.values():
+		if build.what == what and build.left > 0:
+			_point_at(build)
+			return
+	var short := Tutorial.lacks(state, Things.BUILDS[what].cost)
+	if not short.is_empty():
+		_mark_source(state, short.keys()[0], was)
+		return
+	var mine := Tutorial.out_of_reach(state, Things.BUILDS[what].cost, Session.me)
+	if not mine.is_empty():
+		_mark_short(state, mine, Things.BUILDS[what].cost, was)
+		return
+	if _main.panel != null:
+		return
+	for plan: Dictionary in state.get("wanted", {}).values():
+		if plan.what == what:
+			_point_at(plan)
+			return
+	# There's glass, but it's still on the pallet or in a crate somewhere.
+	if Things.BUILDS[what].cost.has("glass") and Homestead.has_of(state, Session.me, _main.folks.spot, "glass") == 0 \
+			and _mark_nearest(state, func(_id, build): return Bag.count(build.get("slots", []), "glass") > 0) != 0:
+		return
+	if _main.build_mode.is_on and not (_main.hands.mode == Hands.PLACING and _main.hands.what == what):
+		_mark_tray(what)
+		return
+	_mark_spot(state, what, was)
+
+
+# The way to its card: Build, then its tab, then the card.
+func _mark_tray(what: String) -> void:
+	var tray := _main.tray
+	if not _main.build_mode.is_build:
+		_press_on(tray.side_button(true))
+	elif BuildTray.category != BuildTray.tab_of(what):
+		_press_on(tray.tab_button(BuildTray.tab_of(what)))
+	else:
+		var tiles := tray.tiles().filter(func(tile): return tile.what == what)
+		# One that isn't open yet can't be pressed.
+		if not tiles.is_empty() and tiles[0].lock == Unlocks.OPEN:
+			var about: WeakRef = weakref(tiles[0])
+			# Scrolled off, it's the end of the row that it's past.
+			_press = func():
+				var tile: Control = about.get_ref()
+				if tile == null or not tile.is_visible_in_tree():
+					return Rect2()
+				var room := tray.cards_room()
+				var seen := tile.get_global_rect().intersection(room)
+				if seen.size.x >= 8.0:
+					return seen
+				var is_left := tile.get_global_rect().position.x < room.position.x
+				return Rect2(Vector2(room.position.x if is_left else room.end.x - 12.0, room.position.y), Vector2(12.0, room.size.y))
+
+
+func _mark_spot(state: Dictionary, what: String, was: Dictionary) -> void:
+	if _time < _no_spot_until.get(what, 0.0):
+		return
+	if was.get("what", "") == what and _time < _good_until:
+		spot = was
+	else:
+		spot = GuideSpots.find(state, what, was)
+		_good_until = _time + CHECKS_EVERY
+	if spot.is_empty():
+		_no_spot_until[what] = _time + TRIES_AGAIN
+		return
+	var middle := Plot.middle(GuideSpots.area(spot))
+	at = Vector3(middle.x, GROUND_HIGH, middle.y)
+
+
+# Where to get more of something.
+func _mark_source(state: Dictionary, item: String, was: Dictionary) -> void:
+	match item:
+		"planks":
+			_mark_make(state, "planks", was)
+		"glass":
+			if not Tutorial.is_coming(state, "glass"):
+				_mark_order(state, "glass", "glass")
+		"stone":
+			_mark_wild(state, ["boulder"], Things.PICKAXE)
+		"sticks":
+			_mark_wild(state, ["wattle", "gum", "bush"], Things.AXE)
+		_:
+			_mark_wild(state, ["gum", "wattle", "log"], Things.AXE)
+
+
+func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
+	if not Tutorial.is_being_made(state, item):
+		var short := Tutorial.lacks(state, Things.RECIPES[item].takes)
+		if not short.is_empty():
+			if short.keys()[0] != item:
+				_mark_source(state, short.keys()[0], was)
+			return
+		var mine := Tutorial.out_of_reach(state, Things.RECIPES[item].takes, Session.me)
+		if not mine.is_empty():
+			_mark_short(state, mine, Things.RECIPES[item].takes, was)
+			return
+		if _main.panel is CraftPanel:
+			var crafting: CraftPanel = _main.panel
+			if crafting.picked != item:
+				if crafting.squares.has(item):
+					_press_on(crafting.squares[item])
+			elif not crafting.make_button.disabled:
+				_press_on(crafting.make_button)
+			return
+	if _main.panel == null and not _main.build_mode.is_on:
+		_mark_nearest(state, func(_id, build): return build.what == "workbench")
+
+
+# Wood or stone in my hand, then the crate.
+func _mark_stock(state: Dictionary) -> void:
+	var is_stock := func(item): return item in Tutorial.STOCK
+	if not Tutorial.STOCK.any(func(item): return Carry.count(state.people[Session.me], item) > 0):
+		if _main.panel == null and not _main.build_mode.is_on:
+			_mark_source(state, "wood", {})
+		return
+	if not _is_ready_with(is_stock):
+		return
+	var shops: Array = state.builds.keys().filter(func(id): return Tills.is_box(state.builds[id]) and state.builds[id].left <= 0)
+	var storage := []
+	for id in shops:
+		storage.append_array(Tills.shop_storage(state, Zones.zone_of(state, id)))
+	_mark_nearest(state, func(id, _build): return id in storage)
+
+
+func _mark_staff(state: Dictionary) -> void:
+	if _main.panel != null or _main.build_mode.is_on:
+		return
+	var least := INF
+	for one: Dictionary in state.get("staff", {}).values():
+		var above: Variant = _main.above_speaker(one.get("look", 0))
+		if above is Vector3 and Vector2(above.x, above.z).distance_to(_main.folks.spot) < least:
+			least = Vector2(above.x, above.z).distance_to(_main.folks.spot)
+			at = above
+	if state.get("staff", {}).is_empty():
+		_mark_nearest(state, func(_id, build): return build.what == "help_wanted")
+
+
+# Money first, then the phone, Delivery, who sells it, how many, and the order button.
+func _mark_order(state: Dictionary, from: String, item: String) -> void:
+	if _main.panel is PhonePanel:
+		var phone: PhonePanel = _main.panel
+		var button: Control = null
+		if phone.app == PhonePanel.HOME:
+			button = phone.app_tile(PhonePanel.DELIVERY)
+		elif phone.app == PhonePanel.DELIVERY:
+			button = phone.delivery().press_for(from, item)
+			if button == null and phone.delivery().from not in ["", from]:
+				button = phone.back_button
+		else:
+			button = phone.home_button
+		if button != null:
+			_press_on(button)
+	elif _main.panel == null:
+		if state.money < Pages.BUSINESSES[from].sells[item] + Pages.BUSINESSES[from].standard.fee:
+			_mark_nearest(state, func(_id, build): return Tills.is_box(build) and build.get("coins", 0) > 0)
+		elif not _main.build_mode.is_on:
+			_press_on(_main.hud.phone_button())
+
+
+func _mark_use(state: Dictionary, what: String) -> void:
+	if _main.panel != null or _main.build_mode.is_on:
+		return
+	match what:
+		"fridge":
+			_mark_nearest(state, func(_id, build): return build.what == what and Bag.count(build.get("slots", []), Tutorial.SALAD) > 0)
+		"bell":
+			# They can have given up and gone. Then it's back behind the bell for the next.
+			if Tutorial.is_done(state, "ordered"):
+				_mark_nearest(state, func(_id, build): return build.get("ticket") is Dictionary and build.ticket.get("dish", "") == Tutorial.SALAD)
+			else:
+				_mark_behind(state)
+		_:
+			if Tutorial.CROPS.all(func(item): return Tutorial.have(state, item) > 0) or state.get("prepping", {}).has(Session.me):
+				_mark_nearest(state, func(_id, build): return build.what == what)
+
+
+# Drawing it.
+
+# Outlined on the ground, fainter in the middle.
+func _show_patch() -> void:
+	_patch.visible = visible and not spot.is_empty()
+	if not _patch.visible:
+		return
+	(_patch.material_override as StandardMaterial3D).albedo_color.a = 0.8 + 0.2 * sin(_time * PULSE_SPEED)
+	if _patch_is == spot:
+		return
+	_patch_is = spot
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box := Rect2(GuideSpots.area(spot)).grow(-SideMarks.INSET)
+	var thick := SideMarks.THICK * 1.6
+	SideMarks.add_box(tool, box, Color(PlainLook.HIGHLIGHT, 0.7))
+	for edge in [Rect2(box.position, Vector2(box.size.x, thick)), Rect2(box.position + Vector2(0.0, box.size.y - thick), Vector2(box.size.x, thick)),
+			Rect2(box.position + Vector2(0.0, thick), Vector2(thick, box.size.y - thick * 2.0)), Rect2(box.position + Vector2(box.size.x - thick, thick), Vector2(thick, box.size.y - thick * 2.0))]:
+		SideMarks.add_box(tool, edge, SideMarks.EDGE)
+	_patch.mesh = tool.commit()
+
+
+func _draw() -> void:
+	if at == null:
+		return
+	var each := Pixels.of(self)
+	var half := CELLS / 2.0 * each
+	var bob := roundf((sin(_time * BOB_SPEED) + 1.0) / 2.0 * BOBS) * each
+	var target := _main.screen.on_screen(at)
+	var covers := _covers()
+	var room := Rect2(Vector2.ZERO, Vector2(size.x, _bottom())).grow(-EDGE_IN)
+	if room.size.x <= 0.0 or room.size.y <= 0.0:
+		return
+	var over := target - Vector2(0.0, half + LIFT * each)
+	if room.grow(EDGE_IN - half).has_point(over) and not covers.any(func(cover): return cover.grow(half).has_point(over)):
+		_draw_arrow(over - Vector2(0.0, bob), 2, each)
+		return
+	var edge := Overlay.out_from_under(target.clamp(room.position, room.end), room, covers, half + BOBS * each)
+	var towards := (target - edge).angle()
+	_draw_arrow(edge - Vector2.from_angle(towards) * bob, posmod(roundi(towards / (PI / 4.0)), 8), each)
+
+
+# How far down the land shows: above the build tray, or the hotbar.
+func _bottom() -> float:
+	return _main.tray.top() if _main.build_mode.is_on else _main.hud.top_of_bar()
+
+
+func _covers() -> Array[Rect2]:
+	var out: Array[Rect2] = _main.overlay_covers()
+	for one: Control in [_main.guide_card, _main.orders_list, _main.hud.phone_button()]:
+		if one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	return out
+
+
+# way is in eighths of a turn from pointing right, clockwise.
+func _draw_arrow(middle: Vector2, way: int, each: float) -> void:
+	if not _arrows.has(way):
+		_arrows[way] = _pixels(way)
+	var corner := Brush.snapped_on(self, middle - Vector2.ONE * CELLS / 2.0 * each)
+	for one in _arrows[way]:
+		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
+
+
+# Drawn from its shape a pixel at a time, with a dark edge all round and a lighter one up its top left.
+static func _pixels(way: int) -> Array:
+	var shape := PackedVector2Array()
+	for point in SHAPE:
+		shape.append((point.rotated(way * PI / 4.0) * (CELLS / 2.0 - 1.0)) + Vector2.ONE * CELLS / 2.0)
+	var filled := {}
+	for x in CELLS:
+		for y in CELLS:
+			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), shape):
+				filled[Vector2i(x, y)] = true
+	var out := []
+	for x in range(-1, CELLS + 1):
+		for y in range(-1, CELLS + 1):
+			var cell := Vector2i(x, y)
+			if filled.has(cell):
+				var is_lit: bool = not filled.has(cell + Vector2i.UP) or not filled.has(cell + Vector2i.LEFT)
+				out.append([cell, SHINE if is_lit else PlainLook.HIGHLIGHT])
+			elif [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(way_to): return filled.has(cell + way_to)):
+				out.append([cell, PlainLook.FIELD])
+	return out
+
+
+# A thick orange edge round what to press, breathing in and out.
+func _draw_pulse() -> void:
+	if not _press.is_valid():
+		return
+	var rect: Rect2 = _press.call()
+	if not rect.has_area():
+		return
+	var each := Pixels.of(pulses)
+	var beat := (sin(_time * PULSE_SPEED) + 1.0) / 2.0
+	var box := rect.grow((1.0 + roundf(beat * 2.0)) * each)
+	box = Rect2(Brush.snapped_on(pulses, box.position), box.size)
+	for i in 2:
+		pulses.draw_rect(box.grow((i - 0.5) * each), Color(SHINE if i == 0 else PlainLook.HIGHLIGHT, 0.65 + 0.35 * beat), false, each)

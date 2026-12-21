@@ -53,6 +53,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   and `meet`, which `Session` calls as each player comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the
   nodes and links. Its buttons ask the host `chip`, `unchip` and `share`, as every player's do, and the build tray's "Tree:"
   cards open it at their node.
+- `GuideSpots` finds good free spots for what the first-days guide says to build, by the placing rules.
 - `OldLand` grows land from before the plot got bigger. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
   goes in `People.rename` too: `test_rename`'s whole-game sweep looks for any name it missed.
@@ -66,6 +67,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   in them are plain rules that every PC may call.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
+- `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
+  tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
+  agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
 - `ConsoleCommands` is what the host can type in the console. The console only opens for the host.
 
@@ -78,6 +82,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
   `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
   `PixelScreen` and `Iso` are the camera and the pixel look.
+- `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
+  (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
+  key caps in them.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the

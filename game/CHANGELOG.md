@@ -5,6 +5,11 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to
+  build get a marked patch of ground, and buttons to press glow.
+- New players get a quick go at the controls first: walking, turning and zooming the view, the hotbar, the backpack and
+  the map. There are handy tips along the way too.
+- Hide shrinks the guide to a Show guide button in the same place, which brings it straight back.
 - Anyone can move or take down anything, whoever put it up. It used to need a friend to mark it first.
 - A new counter, bell or honesty box sells nothing until you choose. It asks what to sell as soon as it's up, and a click
   on one that sells nothing asks again. The ones you've already got keep selling what they did.

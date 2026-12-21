@@ -189,6 +189,8 @@ var _overlay: Overlay
 var _guide := Guide.new()
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
+# The arrow, the patch and the pulses for the guide's next task.
+var guide_marks := GuideMarks.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
@@ -238,6 +240,7 @@ func _ready() -> void:
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, other_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
+	screen.world.add_child(guide_marks.patch())
 	_hiding = Hiding.new([
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
 		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before])
@@ -312,7 +315,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -555,8 +558,11 @@ func _process(delta: float) -> void:
 	# build tray's along the bottom.
 	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
 		and not around.has_menu() and _out < 0.5 and not map.visible
+	if Tutorial.needs_controls(state, Session.me):
+		_watch_controls(delta)
 	if guide_card.visible:
-		guide_card.show_state(state, hud.corner())
+		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
+	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
@@ -583,6 +589,29 @@ func _keep_warm() -> void:
 
 func music_button() -> MusicButton:
 	return _music_button
+
+
+# Where the corners' own things are on the screen, for arrows to keep out from under.
+func overlay_covers() -> Array[Rect2]:
+	return _overlay.arrow_covers()
+
+
+# How I am right now, for the guide's list of controls. It only looks.
+func _watch_controls(delta: float) -> void:
+	var picks := false
+	for slot in Things.BAR:
+		picks = picks or Input.is_action_just_pressed("hotbar_%d" % (slot + 1))
+	guide_card.watch({"walks": folks.walking_keys() != Vector2.ZERO and folks.can_walk() and panel == null and not map.visible, "turn": _wanted_turn, "high": screen.view_height(),
+		"slot": -1 if hands.is_off_hand else hands.slot, "picks": picks and panel == null, "bag": panel is CharacterPanel, "map": map.visible}, delta)
+
+
+# The guide's card stops above the hotbar when it's wide enough to be under it, or above the build tray.
+func _lowest_for_guide() -> float:
+	if build_mode.is_on:
+		var card := tray.selection_card
+		return card.get_global_rect().position.y if card.is_visible_in_tree() else tray.top()
+	var room := hud.bar_room()
+	return room.position.y if room.position.x < hud.corner().position.x + guide_card.size.x else size.y
 
 
 # From above, the treetops thin over where I'm pointing, then my jobs, then the nearest plans to the middle of the view.
