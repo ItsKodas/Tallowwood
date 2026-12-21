@@ -605,15 +605,28 @@ static func _down_front(blocks: Blocks, rings: Array, x: float, from: float, to:
 
 # A strip up the front, over the shoulder and down the back.
 static func _strap(blocks: Blocks, rings: Array, x: float, from: float, wide: float, color: Color, out := 0.004) -> void:
-	var top: float = rings[-2][0]
+	# It climbs to where the shoulder's top is under its inner edge, and crosses over on top of it, so it shows from above.
+	var top := _top_at(rings, absf(x) - wide / 2.0)
 	for face in [1.0, -1.0]:
 		var rows := []
-		for at in [from] + rings.map(func(ring): return ring[0]).filter(func(high): return high > from + 0.001 and high < top) + [top, lerpf(top, rings.back()[0], 0.5)]:
+		for at in [from] + rings.map(func(ring): return ring[0]).filter(func(high): return high > from + 0.001 and high < top - 0.001) + [top]:
 			var ring := ring_at(rings, at, out)
 			rows.append([at, wide / 2.0, 0.012, x, ring[4] + face * (ring[2] - 0.01)])
 		blocks.loft(rows, color)
-	var peak := ring_at(rings, lerpf(top, rings.back()[0], 0.5), out)
-	blocks.box(Vector3(x, peak[0] + 0.004, 0.0), Vector3(wide, 0.022, peak[2] * 2.0), color)
+	var peak := ring_at(rings, top, out)
+	blocks.box(Vector3(x, top + 0.002, peak[4]), Vector3(wide, 0.012, (peak[2] + 0.002) * 2.0), color)
+
+
+# How high the body's top surface is this far out from the middle: the last ring's flat top, or down the slope beyond it.
+static func _top_at(rings: Array, across: float) -> float:
+	if rings.back()[1] >= across:
+		return rings.back()[0]
+	for i in range(rings.size() - 1, 0, -1):
+		var high: Array = rings[i]
+		var low: Array = rings[i - 1]
+		if low[1] >= across:
+			return lerpf(low[0], high[0], (low[1] - across) / (low[1] - high[1]))
+	return rings[0][0]
 
 
 # The whole of one, or only the "upper" or the "lower" half, which hangs from its own joint.
