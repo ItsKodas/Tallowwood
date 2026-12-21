@@ -5,6 +5,9 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- Anyone can move or take down anything, whoever put it up. It used to need a friend to mark it first.
+- A new counter, bell or honesty box sells nothing until you choose. It asks what to sell as soon as it's up, and a click
+  on one that sells nothing asks again. The ones you've already got keep selling what they did.
 - Drag stacks between your hotbar or backpack and open storage, both ways, as well as clicking them.
 - The backpack opens with I now, not T. If you'd kept T, it moves for you, unless you'd put something else on I.
 

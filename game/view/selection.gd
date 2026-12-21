@@ -26,7 +26,6 @@ static func in_box(state: Dictionary, box: Rect2i) -> Dictionary:
 # picking one thing out does. A roof is held by one cell and stands for all of Roofs.under it.
 const KINDS := ["plans", "wants", "builds", "pieces", "strings", "roofs", "soil", "moves"]
 
-const NOT_YOURS := "Not yours: mark it in Plan first"
 const MARKS_OF := "Marked by %s: take it down in Build"
 const TAKE_DOWN := "Take down"
 const MARK := "Mark to come down"
@@ -115,16 +114,15 @@ static func to_build(state: Dictionary, box: Rect2i) -> Array:
 # Del: {"unplan": whether I've plans in it, "mine": how many, "marks": {"ids", "ats"} to mark, "unmarks": the same to
 # clear, "all_marked": whether what's left to mark is all marked already, "marker": whose marks they are if none are mine,
 # "friends": how many of friends' plans to clear, "jobs": [...], "asks": [[request, args]] to make at once, "at_once": how
-# many strings, roofs and moves come off, "not_yours": built things left alone as they're a friend's and not marked,
-# "in_moves": things left alone as a planned move holds them}. In Plan my own plans go and everything else is marked, or
-# if it's all marked already, my marks in it are cleared. In Build my own plans go, friends' are cleared by walking over,
-# and my own built things, nobody's, and anything marked come down. Strings and roofs come off, soil is cleared in Build,
-# and a planned move is called off, in Plan or Build, the host checking reach.
+# many strings, roofs and moves come off, "in_moves": things left alone as a planned move holds them}. In Plan my own plans go and everything else is
+# marked, or if it's all marked already, my marks in it are cleared. In Build my own plans go, friends' are cleared by
+# walking over, and built things come down, whoever put them up. Strings and roofs come off, soil is cleared in Build, and a
+# planned move is called off, in Plan or Build, the host checking reach.
 static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: bool) -> Dictionary:
 	var marks: Dictionary = state.get("marks", {})
 	var busy := Shifting.moving(state) if not state.get("moves", {}).is_empty() else {"ids": {}, "ats": {}, "cells": {}}
 	var out := {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "all_marked": false,
-			"marker": "", "friends": 0, "jobs": [], "asks": [], "at_once": 0, "not_yours": 0, "in_moves": 0}
+			"marker": "", "friends": 0, "jobs": [], "asks": [], "at_once": 0, "in_moves": 0}
 	var box: Rect2i = held.get("box", Rect2i())
 	var low := box.position * 2
 	var high := box.end * 2
@@ -168,10 +166,8 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 			out.marks.ids.append(id)
 		elif busy.ids.has(id):
 			out.in_moves += 1
-		elif Shifting.is_mine(state, me, id, false):
-			out.jobs.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(state.builds[id])})
 		else:
-			out.not_yours += 1
+			out.jobs.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(state.builds[id])})
 	for at: Vector2i in held.pieces:
 		var piece := Carpentry.piece_at(state, at)
 		if piece.is_empty():
@@ -180,10 +176,8 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 			out.marks.ats.append(at)
 		elif busy.ats.has(at):
 			out.in_moves += 1
-		elif Shifting.is_mine(state, me, at, false):
-			out.jobs.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
 		else:
-			out.not_yours += 1
+			out.jobs.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
 	for id: int in held.strings:
 		if not state.get("strings", {}).has(id):
 			continue
@@ -269,7 +263,7 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 	if in_build:
 		out.button = TAKE_DOWN
 		if not did.unplan and did.friends == 0 and did.jobs.is_empty():
-			out.greyed = NOT_YOURS if did.not_yours > 0 else Shifting.CALL_OFF_FIRST if did.in_moves > 0 else ""
+			out.greyed = Shifting.CALL_OFF_FIRST if did.in_moves > 0 else ""
 		return out
 	out.button = CLEAR_MARKS if did.all_marked and did.mine == 0 else MARK
 	if did.all_marked and did.mine == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
