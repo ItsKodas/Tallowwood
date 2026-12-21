@@ -779,7 +779,16 @@ func customer_spot(id: int) -> Variant:
 
 # Their order's brought to where they wait, so they wait no longer, and eat it there: at a seat, sitting as long as eating
 # takes, then up and away as any eater; standing, where they stand.
+# A meal handed to a truck driver, for the deeds.
+func count_fed(id: int) -> void:
+	for car in vehicles:
+		if car.id == id and car.get("kind", "") == "semi":
+			_home().today.fed_trucks = _home().today.get("fed_trucks", 0) + 1
+			return
+
+
 func fed(id: int) -> void:
+	count_fed(id)
 	var one := shopper(id)
 	if one.is_empty():
 		return

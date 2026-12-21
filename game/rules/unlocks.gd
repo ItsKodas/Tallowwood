@@ -13,6 +13,8 @@ extends RefCounted
 # from what stands now ("paths", "used:planks"), or one about whole days ("days", "best_day").
 
 const LOCKED := "That isn't open yet. Build mode shows what opens it."
+# For what's ordered or made, which build mode may not show yet.
+const NOT_YET := "That isn't open yet. The stop has more to do first."
 # A day counts once it took this much.
 const DAY_TAKES := 50
 # A busy day served this many customers.
@@ -105,7 +107,7 @@ const WORDS := {
 	"sat": ["Have a customer sit", "Have customers sit %s times"],
 	"stopped": ["Have a driver stop", "Have %s drivers stop"],
 	"trucks": ["Have a truck stop", "Have %s trucks stop"],
-	"best_trucks": ["Have a truck stop in a day", "Have %s trucks stop in a day"],
+	"best_trucks": ["Feed a truck driver in a day", "Feed %s truck drivers in a day"],
 	"thrown": ["Throw something out", "Throw out %s things"],
 	"picked": ["Pick a crop", "Pick %s crops"],
 	"dusk_days": ["Sell after dusk", "Sell after dusk on %s days"],
@@ -115,7 +117,7 @@ const WORDS := {
 	"paths": ["Lay a path tile", "Lay %s path tiles"],
 	"fences": ["Put up a fence piece", "Put up %s fence pieces"],
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
-	"tank": ["Own a rainwater tank", "Own %s rainwater tanks"],
+	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
 }
 const MONEY := ["took_box", "took_self", "took", "took_meals", "tips", "best_day"]
 # Item deeds: the verb before the item.
@@ -199,7 +201,8 @@ static func built(state: Dictionary) -> Array:
 static func standing(state: Dictionary) -> Dictionary:
 	var out := {"paths": 0, "fences": 0, "looks": 0, "tank": 0}
 	for build: Variant in state.get("builds", {}).values():
-		if not build is Dictionary or not Things.BUILDS.has(build.get("what")) or build.get("left", 0) > 0:
+		# The starter tank was a gift, so it's no deed.
+		if not build is Dictionary or not Things.BUILDS.has(build.get("what")) or build.get("left", 0) > 0 or build.get("is_gift", false):
 			continue
 		var kind: Dictionary = Things.BUILDS[build.what]
 		if kind.in == "Ground":
@@ -233,7 +236,7 @@ static func value(state: Dictionary, key: String, stand: Dictionary) -> float:
 		"best_day":
 			return maxf(lasting.get("best_day", 0), today.get("took", 0))
 		"best_trucks":
-			return maxf(lasting.get("best_trucks", 0), today.get("trucks", 0))
+			return maxf(lasting.get("best_trucks", 0), today.get("fed_trucks", 0))
 		"busy_days":
 			return lasting.get("busy_days", 0) + (1 if today.get("served", 0) >= BUSY else 0)
 		"dusk_days":
@@ -290,7 +293,7 @@ static func newly_open(state: Dictionary) -> Dictionary:
 	var quiet: Array = built(state).filter(func(what): return not state.open.has(what))
 	var news := []
 	for what: String in THINGS:
-		if not state.open.has(what) and not what in quiet and THINGS[what].chapter <= chapter and ways(what).any(func(way): return is_done(state, way, stand)):
+		if not state.open.has(what) and not what in quiet and THINGS[what].chapter <= chapter and (ways(what).is_empty() or ways(what).any(func(way): return is_done(state, way, stand))):
 			news.append(what)
 	if quiet.is_empty() and news.is_empty() and chapter == was:
 		return {}
@@ -318,7 +321,7 @@ static func of_today(today: Dictionary) -> Dictionary:
 	var made: Dictionary = today.get("made", {})
 	for item: String in made:
 		out["made:" + item] = made[item]
-	for key in ["stopped", "trucks", "served", "took_box", "took_self", "tips", "sat", "dusk", "slept"]:
+	for key in ["stopped", "trucks", "fed_trucks", "served", "took_box", "took_self", "tips", "sat", "dusk", "slept"]:
 		if today.get(key, 0) > 0:
 			out[key] = today[key]
 	if today.get("staff_minutes", 0.0) > 0.0:
@@ -395,18 +398,24 @@ const NEXT := "next"
 const LATER := "later"
 
 
+# Things that open by the same deeds as the next one show as next too.
 static func listed(state: Dictionary, whats: Array) -> Array:
+	if not is_on(state):
+		return whats.map(func(what): return [what, OPEN])
 	var keys := THINGS.keys()
-	var sorted := whats.duplicate()
-	sorted.sort_custom(func(one, other): return keys.find(one) < keys.find(other))
+	# By place in THINGS, then as they came, so it's stable.
+	var ranked := range(whats.size()).map(func(i): return [keys.find(whats[i]), i])
+	ranked.sort_custom(func(one, other): return one[0] < other[0] or one[0] == other[0] and one[1] < other[1])
 	var open := []
 	var locked := []
 	var chapter := int(state.get("chapter", 1))
-	for what: String in sorted:
+	for rank: Array in ranked:
+		var what: String = whats[rank[1]]
 		if is_open(state, what):
 			open.append([what, OPEN])
 		elif THINGS[what].chapter <= chapter:
-			locked.append([what, NEXT if locked.is_empty() else LATER])
+			var is_next: bool = locked.is_empty() or THINGS[what].get("any", []) == THINGS[locked[0][0]].get("any", [])
+			locked.append([what, NEXT if is_next else LATER])
 	return open + locked
 
 

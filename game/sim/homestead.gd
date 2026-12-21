@@ -2783,7 +2783,8 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 
 # Served goods at a counter or bell: up to this many, from the till's zone's shop storage nearest it, paid in full into
 # the wallet. Gives how many.
-func sell_goods(item: String, many: int, till: int, by: String) -> int:
+# is_extra is for more in the same customer's basket, so they're counted once (Unlocks).
+func sell_goods(item: String, many: int, till: int, by: String, is_extra := false) -> int:
 	if not state.builds.has(till):
 		return 0
 	var at := Plot.middle_of(state.builds[till])
@@ -2793,7 +2794,7 @@ func sell_goods(item: String, many: int, till: int, by: String) -> int:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
 	change({"do": "money", "money": state.money + paid})
-	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
 	return got
 
@@ -2835,7 +2836,8 @@ func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [
 # Today's tallies for the deeds that a sale shows: every sale is a customer served.
 func _count_deeds(sale: Dictionary) -> void:
 	var paid: int = sale.get("paid", 0)
-	today.served = today.get("served", 0) + 1
+	if not sale.get("extra", false):
+		today.served = today.get("served", 0) + 1
 	if sale.get("in_box", false):
 		today.took_box = today.get("took_box", 0) + paid
 	if not sale.has("by"):

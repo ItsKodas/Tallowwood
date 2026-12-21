@@ -151,7 +151,7 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	if not Things.RECIPES.has(item) or many < 1 or many > MOST_AT_ONCE:
 		return Homestead.NONSENSE
 	if not Unlocks.is_item_open(state, item):
-		return Unlocks.LOCKED
+		return Unlocks.NOT_YET
 	if is_by_hand(item) != (id == 0):
 		return MADE_AT_BENCH if id == 0 else Homestead.NONSENSE
 	var off := _why_not_at(name, id)

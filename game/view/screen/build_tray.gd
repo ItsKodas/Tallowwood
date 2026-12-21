@@ -40,6 +40,9 @@ static var category: String = BUILDINGS
 # unlocks heard while playing, so joiners don't see every tab dotted.
 static var dots := {}
 
+# Set when the locked cards' deeds may have changed, so they're worked out again with the counts.
+var _deeds_old := false
+
 var _shots: Node
 var _has: Callable
 var _is_build := true
@@ -226,6 +229,22 @@ static func tab_of(what: String) -> String:
 	return Things.BUILDS[what].get("tab", "") if Things.BUILDS.has(what) else BUILDINGS
 
 
+# What locked cards say needs working out again: deeds, builds or what's open changed.
+func deeds_changed() -> void:
+	_deeds_old = true
+
+
+# The deed on each locked card, with what stands worked out once for them all.
+func _show_deeds() -> void:
+	_deeds_old = false
+	var locked := tiles().filter(func(tile): return tile.lock != Unlocks.OPEN)
+	if locked.is_empty():
+		return
+	var stand := Unlocks.standing(Session.state)
+	for tile in locked:
+		tile.show_deed(stand)
+
+
 # Things opened: their tabs get a dot, unless it's the tab I'm looking at, and the cards are made again.
 func heard_unlock(news: Array) -> void:
 	for what: String in news:
@@ -322,7 +341,9 @@ func open_category(name: String) -> void:
 	if name != category:
 		_scroll.scroll_horizontal = 0
 	category = name
-	dots.erase(name)
+	# Only once someone's looked.
+	if is_visible_in_tree():
+		dots.erase(name)
 	_show_tabs()
 	for i in _tabs.get_child_count():
 		_tabs.get_child(i).is_main = names()[i] == name
@@ -339,6 +360,7 @@ func open_category(name: String) -> void:
 		tile.lock = shown[1]
 		tile.refresh(_has, _is_build)
 		_tiles.add_child(tile)
+	_show_deeds()
 	_fit()
 
 
@@ -379,6 +401,8 @@ func show_counts(has: Callable) -> void:
 	_has = has
 	for tile in tiles():
 		tile.refresh(_has, _is_build)
+	if _deeds_old:
+		_show_deeds()
 	_card_is_old = false
 	_card.show_holding(holding, hint, _has, is_counted)
 
@@ -632,14 +656,18 @@ class Tile:
 		tooltip_text = ORDER_IT if is_ordered else (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
-	# Nothing to pick: what opens it, or only that it's for later.
+	# Nothing to pick.
 	func _show_locked() -> void:
 		_parts = []
 		_make = ""
 		disabled = true
+		queue_redraw()
+
+	# What opens it, or only that it's for later. stand is Unlocks.standing, worked out once for every card.
+	func show_deed(stand: Dictionary) -> void:
 		var deed := _deed
 		if lock == Unlocks.NEXT:
-			var near := Unlocks.nearest(Session.state, what, Unlocks.standing(Session.state))
+			var near := Unlocks.nearest(Session.state, what, stand)
 			_deed = near.words
 			_progress = near.progress
 			tooltip_text = "%s\n%s" % [title(), near.tip]

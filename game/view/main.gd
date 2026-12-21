@@ -865,6 +865,8 @@ func _put_cab_away() -> void:
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
+	# Dots are for what opened while playing this game.
+	BuildTray.dots.clear()
 	hands.forget_catches()
 	guide_card.forget()
 	empty()
@@ -1010,6 +1012,8 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say(words, 4.0)
 	if change.do == "unlock":
 		_heard_unlock(change)
+	if change.do in ["deeds", "build", "piece", "unlock"]:
+		tray.deeds_changed()
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true
