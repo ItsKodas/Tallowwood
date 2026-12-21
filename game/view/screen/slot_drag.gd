@@ -1,7 +1,7 @@
 class_name SlotDrag
 extends Control
 
-# A stack being dragged between my hotbar, my backpack and my backpack's slot. It follows the mouse, and once it's let go it
+# A stack being dragged between my hotbar, my backpack, my backpack's slot and open storage. It follows the mouse, and once it's let go it
 # glides into the slot it was dropped on and stays drawn there until the host says how it went: then the slots show what's
 # really there, or it glides home if the host said no. Ctrl + click makes a stack fly across the same way. One at a time: a new
 # one can't start until the last has settled.
@@ -18,7 +18,8 @@ const LIFT := 2.0
 const WAIT := 1.0
 const GIVE_UP := 5.0
 
-# {"list", "row": SlotRow} or {"list": "back", "slot": WearSlot}: wherever it can go.
+# {"list", "row": SlotRow}, {"list": "back", "slot": WearSlot}, or for storage {"list": "store", "area": its panel, "lands": what
+# shows what's in it}: wherever it can go. Rows come before an area they're in.
 var targets: Array = []
 # "" when there's nothing, or "dragging", "gliding" or "held".
 var state := ""
@@ -83,6 +84,11 @@ func _pick(list: String, row: SlotRow, slot: int) -> bool:
 	return true
 
 
+# How many are in the stack being dragged.
+func many() -> int:
+	return _count
+
+
 func is_busy() -> bool:
 	return state != ""
 
@@ -123,6 +129,10 @@ func target_at(at: Vector2) -> Dictionary:
 			# Not the dark spare slots past the end of a smaller backpack.
 			if slot != -1 and (row.usable < 0 or slot < row.usable):
 				return {"list": one.list, "slot": slot, "rect": row.global_rect_of(slot), "row": row}
+		# Anywhere on the panel goes in, where the host finds room. Storage doesn't take from itself, nor from the Off hand.
+		elif one.has("area"):
+			if _list in ["bar", "pack"] and is_instance_valid(one.area) and one.area.is_visible_in_tree() and one.area.get_global_rect().has_point(at):
+				return {"list": one.list, "slot": 0, "rect": one.lands.get_global_rect()}
 		elif is_instance_valid(one.slot) and one.slot.is_visible_in_tree() and one.slot.get_global_rect().has_point(at) and _item in Things.PACKS:
 			return {"list": one.list, "slot": 0, "rect": one.slot.get_global_rect()}
 	return {}

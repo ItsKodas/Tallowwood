@@ -2,17 +2,17 @@ class_name StoragePanel
 extends ChunkyPanel
 
 # What's in a crate, a rack, a bay or some shelves. Clicking a stack takes it out, and clicking one in the hotbar puts it
-# in. The right button moves one.
+# in, and so does dragging it (see drag_targets). The right button moves one.
 
 signal closed
 # Open the phone's Storage app on this one.
 signal set_up(id: int)
 
-const HINT := "Click to move a stack, or right click for one. " + Clicks.HINT + "."
+const HINT := "Click or drag to move a stack, or right click for one. " + Clicks.HINT + "."
 
 const SET_UP := "Set up"
 
-const PALLET_HINT := "Click a stack to take it, or right click for one. The pallet's gone once it's empty."
+const PALLET_HINT := "Click or drag a stack to take it, or right click for one. The pallet's gone once it's empty."
 
 # For a stockpile, which has far too many stacks to show.
 const WITH_BUILDING := "Benches in the building beside it use it, and so does anything nearby."
@@ -136,6 +136,21 @@ static func can_sell(what: String) -> bool:
 	var kind: Dictionary = Things.BUILDS[what]
 	return (kind.has("slots") and not Things.is_loose(what) and not Zones.is_kitchen({"what": what})
 		and Storing.items_for(what).any(func(item): return item in Things.GOODS))
+
+
+# Has a stack dragged out of its slots, or out of my backpack beside them, follow the mouse.
+func drag_with(drag: SlotDrag) -> void:
+	pack_row.drag_started.connect(func(slot): drag.start("pack", pack_row, slot))
+	if _heap == "":
+		_slots.drag_started.connect(func(slot): drag.start("store", _slots, slot))
+
+
+# Where a dragged stack can go while this is open, for SlotDrag: my backpack, or anywhere on the rest of the panel to put it in.
+# Nothing goes in a pallet.
+func drag_targets() -> Array:
+	if _is_pallet:
+		return []
+	return [{"list": "pack", "row": pack_row}, {"list": "store", "area": self, "lands": _slots if _heap == "" else _bar}]
 
 
 # How many of item a storage with this many slots holds.

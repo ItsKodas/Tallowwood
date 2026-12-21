@@ -3,6 +3,11 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Drag stacks between your hotbar or backpack and open storage, both ways, as well as clicking them.
+- The backpack opens with I now, not T. If you'd kept T, it moves for you, unless you'd put something else on I.
+
 ## 0.10.0 (21 December 2026)
 
 - You earn what you can build now. A new game starts with the basics, and deeds like selling, serving meals and laying

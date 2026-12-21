@@ -34,7 +34,7 @@ const ACTIONS := [
 	{"id": "hotbar_8", "group": "Hands", "name": "Hotbar 8", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_8}], "heard": [ON_FOOT, MAP]},
 	{"id": "hotbar_9", "group": "Hands", "name": "Hotbar 9", "tip": "Pick from the hotbar, or use the wheel", "keys": [{"key": KEY_9}], "heard": [ON_FOOT, MAP]},
 	{"id": "off_hand", "group": "Hands", "name": "Off hand", "tip": "Pick the Off hand, beside the hotbar. Click on nothing with it to turn the flashlight on or off", "keys": [{"key": KEY_H}], "heard": [ON_FOOT, MAP]},
-	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
+	{"id": "backpack", "group": "Panels", "name": "Backpack", "tip": "Your character and backpack{also}", "keys": [{"key": KEY_I}], "heard": [ON_FOOT]},
 	{"id": "craft", "group": "Panels", "name": "Craft", "tip": "Craft, by hand or at a workbench beside you", "keys": [{"key": KEY_C}], "heard": [ON_FOOT]},
 	{"id": "phone", "group": "Panels", "name": "Phone", "tip": "Your phone: order deliveries, ring people{also}", "keys": [{"key": KEY_TAB}, {"key": KEY_P}], "heard": [ON_FOOT]},
 	{"id": "phone_back", "group": "Panels", "name": "Phone back", "tip": "Back one screen on the phone", "keys": [{"key": KEY_BACKSPACE}], "heard": [ON_FOOT]},
@@ -70,7 +70,8 @@ const FIXED_SAY := "That key's fixed"
 # 4: Business took Y (_from_before_y).
 # 5: Build mode moved from B to R, the backpack from I to B, and Turn from R to T (_from_before_r).
 # 6: Turn back on R, build mode on B, and the backpack on T (_from_before_t).
-const VERSION := 6
+# 7: the backpack back on I (_from_before_i).
+const VERSION := 7
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
 const RETIRED := ["flashlight"]
@@ -329,6 +330,8 @@ static func load_from(path: String) -> void:
 		_from_before_r()
 	if _file_version < 6:
 		_from_before_t()
+	if _file_version < 7:
+		_from_before_i()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -390,6 +393,12 @@ static func _from_before_t() -> void:
 			for kept: Array in moving:
 				_now[kept[0]] = [{"key": kept[1]}]
 			return
+
+
+# Before version 7, the backpack was T. One not in the file takes I, unless something else heard with it was given I, and then
+# it stays on T.
+static func _from_before_i() -> void:
+	_keep_clear_of([["backpack", KEY_T]])
 
 
 static func _keep_clear_of(moves: Array) -> void:
