@@ -15,6 +15,8 @@ signal side_changed(is_build: bool)
 signal top_down_pressed
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)
+# A "Tree:" card was clicked: the node that opens what's on it.
+signal tree_asked(node: String)
 
 const BUILDINGS := "Building"
 const TAB_ICONS := {"Building": "house", "Land": "path", "Storage": "crate", "Making": "hammer", "Garden": "watering_can", "Shopfront": "sign", "Kitchen": "fruit_cup", "Seats": "camp_chair", "Looks": "flowers", "Parking": "parking", "Sleep": "bed"}
@@ -357,6 +359,7 @@ func open_category(name: String) -> void:
 		else:
 			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
 		tile.lock = shown[1]
+		tile.on_tree = tree_asked.emit
 		tile.refresh(_has, _is_build)
 		_tiles.add_child(tile)
 	_show_deeds()
@@ -430,6 +433,7 @@ class Tile:
 	const TIMBER := Color("b07a45")
 	const STONE := Color("9a9aa0")
 	const PANE := Color("a8dcf0")
+	const SEE_TREE := " Click to see it on the tree."
 	const LATER_TIP := "Something for later in this chapter"
 	# What's not open yet is drawn this dark.
 	const SHADOW := Color(0.16, 0.15, 0.2)
@@ -455,6 +459,8 @@ class Tile:
 	# For NEXT: the node that opens it and its cost, and what's in it.
 	var _deed := ""
 	var _progress := ""
+	# Told the node when a next card in the tree is clicked.
+	var on_tree := Callable()
 	# {item, text, is_short} for each thing it takes.
 	var _parts: Array = []
 
@@ -469,7 +475,11 @@ class Tile:
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
-		pressed.connect(func(): on_press.call(what))
+		pressed.connect(func():
+			if lock == Unlocks.OPEN:
+				on_press.call(what)
+			elif on_tree.is_valid():
+				on_tree.call(Unlocks.THINGS[what].node))
 
 	func _ready() -> void:
 		get_window().size_changed.connect(_fit)
@@ -655,12 +665,17 @@ class Tile:
 		tooltip_text = ORDER_IT if is_ordered else (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
-	# Nothing to pick.
+	# Nothing to pick, but one in the tree can be clicked to see its node.
 	func _show_locked() -> void:
 		_parts = []
 		_make = ""
-		disabled = true
+		disabled = lock == Unlocks.LATER or not _is_in_tree()
 		queue_redraw()
+
+	# Whether a next card's node is what opens it, and not the guide.
+	func _is_in_tree() -> bool:
+		var it: Dictionary = Unlocks.THINGS.get(what, {})
+		return it.has("node") and not (Tutorial.is_on(Session.state) and it.has("guide"))
 
 	# What opens it, or only that it's for later.
 	func show_deed() -> void:
@@ -669,7 +684,8 @@ class Tile:
 			var near := Unlocks.tree_line(Session.state, what)
 			_deed = near.words
 			_progress = near.progress
-			tooltip_text = "%s\n%s" % [title(), near.tip]
+			tooltip_text = "%s\n%s%s" % [title(), near.tip, SEE_TREE if _is_in_tree() else ""]
+			disabled = not _is_in_tree()
 		else:
 			tooltip_text = LATER_TIP
 		if _deed != deed:
@@ -700,7 +716,7 @@ class Tile:
 			return
 		draw_texture_rect(_shot, Rect2(Brush.snapped_on(self, tile.position), tile.size), false, SHADOW if lock == Unlocks.NEXT else ChunkyButton.CANT if disabled else Color.WHITE)
 		var below := tile.end.y + PAD
-		var color := Chunky.FAINT if disabled else Brush.LIGHT
+		var color := Chunky.FAINT if disabled or lock != Unlocks.OPEN else Brush.LIGHT
 		var line := Brush.words_size("Ag", -1.0, WORDS).y
 		var lines := _lines()
 		for i in lines.size():

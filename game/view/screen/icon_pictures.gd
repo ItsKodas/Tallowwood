@@ -1502,4 +1502,16 @@ cccccccccco
 .sSs...sSs.
 ..s.....s..
 ...........""",
+	"tree": """
+...ggggg...
+..gglgggg..
+.gglgggggG.
+.ggggggglG.
+.GgggbgggG.
+..GGgbbGG..
+....bb.....
+....bB.....
+....bB.....
+...bbBB....
+...........""",
 }
