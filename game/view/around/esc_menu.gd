@@ -7,7 +7,6 @@ extends ChunkyPanel
 signal closed
 signal left
 signal settings_pressed
-signal guide_pressed
 
 const WIDTH := 400.0
 # Left above and below a page, so it never touches the window's edge.
@@ -22,15 +21,12 @@ var hears_enter := true
 var _settings_path := ViewSettings.SETTINGS_FILE
 # Null without Discord.
 var _discord: Discord
-# Whether the first-days guide is going, but hidden, so there's a button to bring it back.
-var _is_guide_hidden := false
 # What a page that's too long for the window scrolls in, or null.
 var _scroll: ChunkyScroll = null
 var _body := Chunky.stack([], 10)
 
 
-func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE, discord: Discord = null, is_guide_hidden := false) -> void:
-	_is_guide_hidden = is_guide_hidden
+func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE, discord: Discord = null) -> void:
 	_steam = steam if steam != null and steam.is_on() else null
 	_settings_path = settings_path
 	_discord = discord
@@ -50,8 +46,6 @@ func _show_first() -> void:
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		_button([{"words": "Settings"}], settings_pressed.emit),
 	]
-	if _is_guide_hidden:
-		rows.append(_button([{"words": "Show guide"}], guide_pressed.emit))
 	if Session.is_paused():
 		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":

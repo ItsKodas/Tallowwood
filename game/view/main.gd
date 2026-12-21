@@ -306,7 +306,6 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	guide_card.hid.connect(func() -> void: around.news.say(GuideCard.HID_LINE, 6.0))
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
@@ -554,7 +553,7 @@ func _process(delta: float) -> void:
 		_watch_controls(delta)
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
-	guide_marks.step(delta, guide_card.wants(state) and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
+	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the

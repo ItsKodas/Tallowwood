@@ -10,7 +10,7 @@ extends Control
 # Looking for the nearest tree goes through a lot of land, so what's marked is worked out a few times a second and only bobs in
 # between. A spot to build on is dearer still: it's checked less often, and if there's none it's a while before the next look.
 const LOOKS_EVERY := 0.25
-const TRIES_AGAIN := 2.0
+const TRIES_AGAIN := 8.0
 const CHECKS_EVERY := 1.0
 # How far off a tree, a boulder or a crop can be and still be marked, in tiles, and how much nearer another has to be before the
 # arrow leaves the one it's on.
@@ -108,6 +108,9 @@ func _look(state: Dictionary) -> void:
 		if _main.guide_card.next_control() == "hotbar" and _main.panel == null and not _main.build_mode.is_on:
 			_press = func(): return _main.hud.bar.get_global_rect()
 		return
+	# Keeping some back is only pointed out once a till's card is open, as nothing waits on it.
+	if _main.panel != null and Tutorial.wants_kept(state):
+		_mark_keep(state)
 	var task := Tutorial.next_task(state)
 	var mark: Dictionary = task.get("mark", {})
 	if mark.get("does", "") == "start_day":
@@ -130,14 +133,17 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 		"make":
 			_mark_make(state, mark.item, was)
 		"dig":
-			if _is_ready_with(func(item): return item == Things.HOE):
-				_mark_spot(state, GuideSpots.BED, was)
+			_mark_dig(state, was)
 		"plant":
-			if _is_ready_with(func(item): return Garden.crop_of(item) != ""):
+			if not Tutorial.has_empty_bed(state):
+				_mark_dig(state, was)
+			elif not _mark_lost(state, Things.SEEDS, was) and _is_ready_with(func(item): return Garden.crop_of(item) != ""):
 				_mark_soil(state, func(cell): return not Garden.is_planted(state.soil[cell]))
 		"fill":
-			if _is_ready_with(func(item): return item == Things.WATERING_CAN):
+			if not _mark_lost(state, [Things.WATERING_CAN], was) and _is_ready_with(func(item): return item == Things.WATERING_CAN):
 				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
+		"choose":
+			_mark_nearest(state, func(id, build): return Tills.is_box(build) and not Tutorial.lists_something(state, id))
 		"stock":
 			_mark_stock(state)
 		"applicant":
@@ -147,15 +153,72 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 		"order":
 			_mark_order(state, mark.from, mark.item)
 		"pick":
-			_mark_soil(state, func(cell): return state.soil[cell].get("what", "") == mark.crop and Garden.is_ripe(state.soil[cell], state.day))
+			# Whichever's ripe, not only the first on the list.
+			var wanted := Tutorial.ripe_wanted(state)
+			_mark_soil(state, func(cell): return state.soil[cell].get("what", "") in wanted and Garden.is_ripe(state.soil[cell], state.day))
 		"use":
 			_mark_use(state, mark.what)
 		"behind_bell":
-			var bells := Dishes.serving_spots(state).filter(func(id): return Tills.menu(state, id).has(Tutorial.SALAD))
-			if not bells.is_empty() and Tutorial.have(state, Tutorial.SALAD) > 0:
-				var stand := Dishes.behind(state, state.builds[bells[0]])
-				at = Vector3(stand.x, GROUND_HIGH, stand.y)
-				spot = {"what": GuideSpots.BED, "cell": Vector2i(stand.floor()), "turn": 0}
+			_mark_behind(state)
+
+
+func _mark_behind(state: Dictionary) -> void:
+	var bells := Dishes.serving_spots(state).filter(func(id): return Tills.menu(state, id).has(Tutorial.SALAD))
+	if not bells.is_empty() and Tutorial.have(state, Tutorial.SALAD) > 0:
+		var stand := Dishes.behind(state, state.builds[bells[0]])
+		at = Vector3(stand.x, GROUND_HIGH, stand.y)
+		spot = {"what": GuideSpots.BED, "cell": Vector2i(stand.floor()), "turn": 0}
+
+
+func _mark_dig(state: Dictionary, was: Dictionary) -> void:
+	if not _mark_lost(state, [Things.HOE], was) and _is_ready_with(func(item): return item == Things.HOE):
+		_mark_spot(state, GuideSpots.BED, was)
+
+
+# When nobody here has any of these on them any more: where they are, or where to get more. Gives whether that's so.
+func _mark_lost(state: Dictionary, items: Array, was: Dictionary) -> bool:
+	if Tutorial.is_carried(state, items):
+		return false
+	for item: String in items:
+		if _mark_take(state, item):
+			return true
+	if _mark_nearest(state, func(_id, build): return items.any(func(item): return Bag.count(build.get("slots", []), item) > 0)) != 0:
+		return true
+	if Things.RECIPES.has(items[0]):
+		_mark_make(state, items[0], was)
+	elif not items.any(func(item): return Tutorial.is_coming(state, item)):
+		_mark_order(state, "seeds", items[0])
+	return true
+
+
+# Take, or the way to it, when some of this is made and still at a workbench. Gives whether it is.
+func _mark_take(state: Dictionary, item: String) -> bool:
+	var bench := Tutorial.waits_at(state, item)
+	if bench == 0:
+		return false
+	if _main.panel is CraftPanel and _main.panel.bench_queue.bench == bench:
+		_press_on(_main.panel.bench_queue.take_button())
+	else:
+		_point_at(state.builds[bench])
+	return true
+
+
+# There's enough of these at the stop, but not for me to use: what's still at a workbench, then more of it, unless someone
+# else has all it takes.
+func _mark_short(state: Dictionary, short: Dictionary, cost: Dictionary, was: Dictionary) -> void:
+	for item: String in short:
+		if _mark_take(state, item):
+			return
+	if Tutorial.who_has(state, cost, Session.me) == "" and short.keys()[0] != "glass":
+		_mark_source(state, short.keys()[0], was)
+
+
+# The + on the first thing a box's card has one for.
+func _mark_keep(state: Dictionary) -> void:
+	for card: TillCard in _main.panel.find_children("*", "TillCard", true, false):
+		if Tills.is_box(state.builds.get(card.till, {})) and not card.keep_boxes.is_empty():
+			_press_on(card.keep_boxes.values()[0].plus_button())
+			return
 
 
 func _press_on(button: Control) -> void:
@@ -167,19 +230,28 @@ func _press_on(button: Control) -> void:
 
 
 # Whether what this needs is in my hand. When it's elsewhere on my hotbar its slot's marked first. When I haven't got one at all,
-# somebody else might.
+# somebody else might. One in my backpack has its slot marked while that's open, and the help line says so till then.
 func _is_ready_with(wants: Callable) -> bool:
-	if _main.panel != null or _main.build_mode.is_on:
+	if _main.build_mode.is_on:
+		return false
+	var in_pack := _slot_with(Session.state.people[Session.me].get("pack", []), wants)
+	if _main.panel != null:
+		if _main.panel is CharacterPanel and in_pack != -1 and _slot_with(Session.my_bar(), wants) == -1:
+			var row: WeakRef = weakref(_main.panel.pack_row)
+			_press = func(): return row.get_ref().global_rect_of(in_pack) if row.get_ref() != null else Rect2()
 		return false
 	var holding: Variant = _main.hands.in_hand()
 	if holding != null and wants.call(holding.item):
 		return true
-	var bar: Array = Session.my_bar()
-	for i in bar.size():
-		if bar[i] != null and wants.call(bar[i].item):
-			_press = func(): return _main.hud.bar.global_rect_of(i)
-			return false
-	return true
+	var on_bar := _slot_with(Session.my_bar(), wants)
+	if on_bar != -1:
+		_press = func(): return _main.hud.bar.global_rect_of(on_bar)
+		return false
+	return in_pack == -1
+
+
+static func _slot_with(slots: Array, wants: Callable) -> int:
+	return slots.find_custom(func(slot): return slot != null and wants.call(slot.item))
 
 
 func _mark_wild(state: Dictionary, kinds: Array, tool: String) -> void:
@@ -195,9 +267,18 @@ func _mark_wild(state: Dictionary, kinds: Array, tool: String) -> void:
 func _mark_soil(state: Dictionary, will_do: Callable) -> void:
 	if _main.panel != null or _main.build_mode.is_on:
 		return
-	var cell: Variant = _nearest_cell(func(one): return state.soil.has(one) and will_do.call(one))
-	if cell != null:
-		at = Vector3(cell.x + 0.5, 0.7, cell.y + 0.5)
+	# There are only ever a few beds, so all of them are looked at, not all the land round me.
+	var me := _main.folks.spot
+	var least := INF
+	var best: Variant = null
+	for cell: Vector2i in state.soil:
+		var far := me.distance_to(Vector2(cell) + Vector2.ONE * 0.5) - (STICKS if _on is Vector2i and _on == cell else 0.0)
+		if far < least and will_do.call(cell):
+			best = cell
+			least = far
+	_on = best
+	if best != null:
+		at = Vector3(best.x + 0.5, 0.7, best.y + 0.5)
 
 
 # Round me in rings, so it stops at the first ones it comes to. Stays on the one it was on unless another's a good bit nearer.
@@ -257,6 +338,10 @@ func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
 	var short := Tutorial.lacks(state, Things.BUILDS[what].cost)
 	if not short.is_empty():
 		_mark_source(state, short.keys()[0], was)
+		return
+	var mine := Tutorial.out_of_reach(state, Things.BUILDS[what].cost, Session.me)
+	if not mine.is_empty():
+		_mark_short(state, mine, Things.BUILDS[what].cost, was)
 		return
 	if _main.panel != null:
 		return
@@ -337,6 +422,10 @@ func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 			if short.keys()[0] != item:
 				_mark_source(state, short.keys()[0], was)
 			return
+		var mine := Tutorial.out_of_reach(state, Things.RECIPES[item].takes, Session.me)
+		if not mine.is_empty():
+			_mark_short(state, mine, Things.RECIPES[item].takes, was)
+			return
 		if _main.panel is CraftPanel:
 			var crafting: CraftPanel = _main.panel
 			if crafting.picked != item:
@@ -351,11 +440,12 @@ func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 
 # Wood or stone in my hand, then the crate.
 func _mark_stock(state: Dictionary) -> void:
-	if not Session.my_bar().any(func(slot): return slot != null and slot.item in ["wood", "stone"]):
+	var is_stock := func(item): return item in Tutorial.STOCK
+	if not Tutorial.STOCK.any(func(item): return Carry.count(state.people[Session.me], item) > 0):
 		if _main.panel == null and not _main.build_mode.is_on:
 			_mark_source(state, "wood", {})
 		return
-	if not _is_ready_with(func(item): return item in ["wood", "stone"]):
+	if not _is_ready_with(is_stock):
 		return
 	var shops: Array = state.builds.keys().filter(func(id): return Tills.is_box(state.builds[id]) and state.builds[id].left <= 0)
 	var storage := []
@@ -393,7 +483,7 @@ func _mark_order(state: Dictionary, from: String, item: String) -> void:
 		if button != null:
 			_press_on(button)
 	elif _main.panel == null:
-		if state.money < Tutorial.glass_cost():
+		if state.money < Pages.BUSINESSES[from].sells[item] + Pages.BUSINESSES[from].standard.fee:
 			_mark_nearest(state, func(_id, build): return Tills.is_box(build) and build.get("coins", 0) > 0)
 		elif not _main.build_mode.is_on:
 			_press_on(_main.hud.phone_button())
@@ -406,7 +496,11 @@ func _mark_use(state: Dictionary, what: String) -> void:
 		"fridge":
 			_mark_nearest(state, func(_id, build): return build.what == what and Bag.count(build.get("slots", []), Tutorial.SALAD) > 0)
 		"bell":
-			_mark_nearest(state, func(_id, build): return build.get("ticket") is Dictionary and build.ticket.get("dish", "") == Tutorial.SALAD)
+			# They can have given up and gone. Then it's back behind the bell for the next.
+			if Tutorial.is_done(state, "ordered"):
+				_mark_nearest(state, func(_id, build): return build.get("ticket") is Dictionary and build.ticket.get("dish", "") == Tutorial.SALAD)
+			else:
+				_mark_behind(state)
 		_:
 			if Tutorial.CROPS.all(func(item): return Tutorial.have(state, item) > 0) or state.get("prepping", {}).has(Session.me):
 				_mark_nearest(state, func(_id, build): return build.what == what)

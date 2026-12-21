@@ -8,17 +8,16 @@ extends ChunkyPanel
 # Before the crew's list, everyone gets one of their own for the controls, ticked here as they try each. Finishing or skipping
 # it is kept with them in the save.
 #
-# Hide puts the card away on this PC, till Show guide in the Esc menu or the next game. Skip guide ends it for everyone, once it's been pressed twice. When the
+# Hide shrinks the card on this PC to a Show guide button in the same place, till that's pressed or the next game. The marks go
+# away with it (GuideMarks). Skip guide ends it for everyone, once it's been pressed twice. When the
 # last step is done while I'm here, it says so until I close it.
-
-# Hide was pressed.
-signal hid
 
 # How wide its words go, and in a small window, where the pixels and so the words are bigger, more, up to this much of it.
 const WIDTH := 300.0
 const MOST_ACROSS := 0.4
 const GAP := 8.0
 const ROW_GAP := 6
+const ROOM := 12.0
 # Working out the ticks goes through everything carried and stored, so not every frame.
 const LOOKS_EVERY := 0.25
 # How long Skip guide waits to be pressed again.
@@ -31,10 +30,9 @@ const SURE := "Skip for everyone?"
 const SKIP_CONTROLS := "Skip controls"
 const DONE_LINE := "Done! %s."
 const DONE_MORE := "Done! %s, and %d more."
-const HID_LINE := "Guide hidden. Press Esc to bring it back"
 const SKIPPED_LINE := "%s skipped the first-days guide."
 
-# Put away on this PC, till bring_back or the next game.
+# Hide was pressed: only the button to bring it back shows, on this PC.
 var is_put_away := false
 var _is_finale := false
 var _count := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
@@ -46,6 +44,7 @@ var _tip := KeyWords.new(WIDTH, Brush.WORDS - 2, Chunky.FAINT)
 var _buttons := HFlowContainer.new()
 var _close: ChunkyButton
 var _hide: ChunkyButton
+var _show: ChunkyButton
 var _skip_controls: ChunkyButton
 var _skip: ChunkyButton
 # The list showing: a step's id, or "controls".
@@ -62,7 +61,9 @@ var _full_for := 0.0
 
 func _init() -> void:
 	_close = ChunkyButton.new([{"words": "Close"}], func() -> void: _is_finale = false, true)
-	_hide = ChunkyButton.new([{"words": "Hide"}], _put_away)
+	_hide = ChunkyButton.new([{"words": "Hide"}], _put_away.bind(true))
+	_show = ChunkyButton.new([{"words": "Show guide"}], _put_away.bind(false))
+	_show.pad = Vector2(8.0, 4.0)
 	_skip_controls = ChunkyButton.new([{"words": SKIP_CONTROLS}], func() -> void: Session.ask("controls_done"))
 	_skip = ChunkyButton.new([{"words": SKIP}], _press_skip)
 	_buttons.custom_minimum_size.x = WIDTH
@@ -72,30 +73,26 @@ func _init() -> void:
 	for button in [_close, _hide, _skip_controls, _skip]:
 		button.pad = Vector2(8.0, 4.0)
 		_buttons.add_child(button)
-	super([_count, _title, _about, _list, _help, _tip, _buttons], 12.0, ROW_GAP)
+	super([_count, _title, _about, _list, _help, _tip, _buttons, _show], ROOM, ROW_GAP)
 	visible = false
 	# Only the buttons take clicks: the rest of it never gets in the way of the land under it.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-# Whether there's anything to show on this land.
+# The button to bring it back has a box of its own.
+func _draw() -> void:
+	if not _show.visible:
+		super()
+
+
+# Whether there's anything to show on this land, if only the button to bring it back.
 func wants(state: Dictionary) -> bool:
-	return _is_finale or Tutorial.is_on(state) and not is_put_away
+	return _is_finale or Tutorial.is_on(state)
 
 
-func _put_away() -> void:
-	is_put_away = true
-	hid.emit()
-
-
-func bring_back() -> void:
-	is_put_away = false
+func _put_away(away: bool) -> void:
+	is_put_away = away
 	_looked_at = -INF
-
-
-# Whether it's going, and only out of sight.
-func can_come_back(state: Dictionary) -> bool:
-	return is_put_away and Tutorial.is_on(state)
 
 
 # A new game: whatever was put away, finished or tried is forgotten.
@@ -174,9 +171,16 @@ func show_state(state: Dictionary, corner: Rect2, lowest: float) -> void:
 	var top := corner.end.y + GAP
 	if now - _looked_at > LOOKS_EVERY:
 		_looked_at = now
-		_fill(state, now)
-		_widen()
-		_squeeze(lowest - GAP - top)
+		var is_small := is_put_away and not _is_finale
+		_show.visible = is_small
+		get_theme_stylebox("panel").set_content_margin_all(0.0 if is_small else ROOM)
+		queue_redraw()
+		for part: Control in [_count, _title, _about, _list, _help, _tip, _buttons]:
+			part.visible = not is_small
+		if not is_small:
+			_fill(state, now)
+			_widen()
+			_squeeze(lowest - GAP - top)
 	reset_size()
 	position = Vector2(corner.position.x, top).round()
 
@@ -200,12 +204,13 @@ func _fill(state: Dictionary, now: float) -> void:
 		var step := Tutorial.step_of(state)
 		var about: Dictionary = Tutorial.STEPS[step - 1]
 		_show_list(about.id, about.tasks, Tutorial.ticked(state, step), "First days: %d of %d" % [step, Tutorial.STEPS.size()], about.title, about.about)
+		help = Tutorial.help_line(state, Session.me)
 		for row: TaskRow in _list.get_children():
 			if row.task.has("of"):
 				row.show_count(Tutorial.count_of(state, row.task))
-			if row.is_next:
-				help = Tutorial.help_line(state)
-				tip = row.task.get("tip", "") if help == "" else ""
+			# With an optional one left as well, the last to have a tip.
+			if row.is_next and help == "":
+				tip = row.task.get("tip", tip)
 	_say(_help, help)
 	_say(_tip, tip)
 
@@ -229,7 +234,8 @@ func _show_list(id: String, tasks: Array, ticks: Array, count: String, title: St
 	for row: TaskRow in _list.get_children():
 		var is_done: bool = row.task.id in ticks
 		row.show_as(is_done, is_next and not is_done, not is_new)
-		is_next = is_next and is_done
+		# One that's optional is there to do, and so is the one after it.
+		is_next = is_next and (is_done or row.task.get("optional", false))
 
 
 func _widen() -> void:

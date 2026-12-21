@@ -212,13 +212,10 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(router, _main.steam, _main.settings_path, _main.discord, _main.guide_card.can_come_back(Session.state))
+		_menu = EscMenu.new(router, _main.steam, _main.settings_path, _main.discord)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		_menu.settings_pressed.connect(open_settings)
-		_menu.guide_pressed.connect(func() -> void:
-			_main.guide_card.bring_back()
-			close_menu())
 		add_child(_menu)
 		_main.folks.keys.take(_menu)
 		move_child(notice, -1)
