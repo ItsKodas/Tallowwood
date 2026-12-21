@@ -180,7 +180,8 @@ Counts live in one table so tuning is a data change.
   look up whether they're open in one place, so later things add a line each, not code.
 - All words are pixel text.
 - Old saves: everything already built, owned or on the phone stays open. A save that has built anything past Chapter 1
-  starts in the chapter of its furthest build, so nobody's stop shrinks. Counts start from zero.
+  starts in the chapter of its furthest build, so nobody's stop shrinks (the owner's call, 21 December). Counts start
+  from zero.
 - The console has an "unlock all" for testing.
 - The first-days guide's steps must each find their thing already open.
 
@@ -199,6 +200,4 @@ wording; the Deeds page layout on the phone; how old saves pick their chapter.
 
 ## Open for the owner
 
-- Old saves: start at the chapter of their furthest build (the draft's call), or open everything they had and leave the
-  rest to earn?
 - Should solo play be any easier? (The draft's call: no, but deeds count anyone's work, so staff help.)
