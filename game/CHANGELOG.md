@@ -9,6 +9,7 @@ version, and the title screen says which one you've got.
   build get a marked patch of ground, and buttons to press glow.
 - New players get a quick go at the controls first: walking, turning and zooming the view, the hotbar, the backpack and
   the map. There are handy tips along the way too.
+- Hidden the guide? Show guide in the Esc menu brings it back.
 
 ## 0.10.0 (21 December 2026)
 

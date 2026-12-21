@@ -8,8 +8,11 @@ extends ChunkyPanel
 # Before the crew's list, everyone gets one of their own for the controls, ticked here as they try each. Finishing or skipping
 # it is kept with them in the save.
 #
-# Hide puts the card away on this PC until the next game. Skip guide ends it for everyone, once it's been pressed twice. When the
+# Hide puts the card away on this PC, till Show guide in the Esc menu or the next game. Skip guide ends it for everyone, once it's been pressed twice. When the
 # last step is done while I'm here, it says so until I close it.
+
+# Hide was pressed.
+signal hid
 
 # How wide its words go, and in a small window, where the pixels and so the words are bigger, more, up to this much of it.
 const WIDTH := 300.0
@@ -28,9 +31,10 @@ const SURE := "Skip for everyone?"
 const SKIP_CONTROLS := "Skip controls"
 const DONE_LINE := "Done! %s."
 const DONE_MORE := "Done! %s, and %d more."
+const HID_LINE := "Guide hidden. Press Esc to bring it back"
 const SKIPPED_LINE := "%s skipped the first-days guide."
 
-# Hide was pressed: put away on this PC until the next game.
+# Put away on this PC, till bring_back or the next game.
 var is_put_away := false
 var _is_finale := false
 var _count := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
@@ -58,7 +62,7 @@ var _full_for := 0.0
 
 func _init() -> void:
 	_close = ChunkyButton.new([{"words": "Close"}], func() -> void: _is_finale = false, true)
-	_hide = ChunkyButton.new([{"words": "Hide"}], func() -> void: is_put_away = true)
+	_hide = ChunkyButton.new([{"words": "Hide"}], _put_away)
 	_skip_controls = ChunkyButton.new([{"words": SKIP_CONTROLS}], func() -> void: Session.ask("controls_done"))
 	_skip = ChunkyButton.new([{"words": SKIP}], _press_skip)
 	_buttons.custom_minimum_size.x = WIDTH
@@ -77,6 +81,21 @@ func _init() -> void:
 # Whether there's anything to show on this land.
 func wants(state: Dictionary) -> bool:
 	return _is_finale or Tutorial.is_on(state) and not is_put_away
+
+
+func _put_away() -> void:
+	is_put_away = true
+	hid.emit()
+
+
+func bring_back() -> void:
+	is_put_away = false
+	_looked_at = -INF
+
+
+# Whether it's going, and only out of sight.
+func can_come_back(state: Dictionary) -> bool:
+	return is_put_away and Tutorial.is_on(state)
 
 
 # A new game: whatever was put away, finished or tried is forgotten.
