@@ -564,12 +564,26 @@ static func _hand_line(state: Dictionary, items: Array, name: String) -> String:
 			return TAKE_FIRST % _word(item)
 	var is_seeds: bool = items == Things.SEEDS
 	if state.builds.values().any(func(build): return build.get("slots") is Array and items.any(func(item): return Bag.count(build.slots, item) > 0)):
-		return "Nobody has %s on them. Look in storage." % ("any seeds" if is_seeds else "a " + _word(items[0]))
+		return "Nobody has %s on them. Look in storage." % ("any seeds" if is_seeds else _a(items[0]))
 	if is_seeds:
-		return "The seeds are on their way." if items.any(func(item): return is_coming(state, item)) else "Nobody here has any seeds. Order some from Dot's {phone}."
+		if items.any(func(item): return is_coming(state, item)):
+			return "The seeds are on their way."
+		var dots: Dictionary = Pages.BUSINESSES.seeds
+		var least: int = items.map(func(item): return dots.sells.get(item, 1 << 20)).min() + dots.standard.fee
+		if state.money < least:
+			return "Seeds cost $%d from Dot's, delivered. Sell some wood first: a road sign, an honesty box and a crate." % least
+		return "Nobody here has any seeds. Order some from Dot's {phone}."
 	if not Things.RECIPES.has(items[0]) or is_being_made(state, items[0]):
 		return ""
-	return "Nobody here has a %s now. Make one at the workbench {craft}." % _word(items[0])
+	var short := lacks(state, Things.RECIPES[items[0]].takes)
+	if not short.is_empty():
+		return "Nobody here has %s now. To make one you need %s." % [_a(items[0]), _some(short)]
+	return "Nobody here has %s now. Make one at the workbench {craft}." % _a(items[0])
+
+
+static func _a(item: String) -> String:
+	var word := _word(item)
+	return ("an " if word[0] in "aeiou" else "a ") + word
 
 
 static func is_being_made(state: Dictionary, item: String) -> bool:

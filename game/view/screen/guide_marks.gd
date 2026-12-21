@@ -255,6 +255,9 @@ static func _slot_with(slots: Array, wants: Callable) -> int:
 
 
 func _mark_wild(state: Dictionary, kinds: Array, tool: String) -> void:
+	# Put away in storage, that's where to go first.
+	if not Tutorial.is_carried(state, [tool]) and _mark_nearest(state, func(_id, build): return Bag.count(build.get("slots", []), tool) > 0) != 0:
+		return
 	if not _is_ready_with(func(item): return item == tool):
 		return
 	var cell: Variant = _nearest_cell(func(one): return state.wild.get(one, "") in kinds)
