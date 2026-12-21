@@ -4,6 +4,7 @@ Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyon
 version, and the title screen says which one you've got.
 
 ## Next version
+- The straps on singlets, hi-vis vests and overalls now run right over the shoulder instead of stopping at the top.
 
 - Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
   an hour. Take it out within three hours or it burns. Wheat, flour and bread go on shelves, in honesty boxes and in
