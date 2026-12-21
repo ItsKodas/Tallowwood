@@ -66,8 +66,8 @@ const SETTLES := 11.0
 
 # From the waist to the neck.
 const TORSO := {
-	"male": [[0.95, 0.184, 0.118], [1.08, 0.188, 0.122], [1.24, 0.22, 0.138], [1.36, 0.248, 0.13], [1.42, 0.225, 0.108], [1.46, 0.12, 0.08]],
-	"female": [[0.905, 0.149, 0.106], [1.0, 0.134, 0.096], [1.12, 0.163, 0.118, 0, 0.004], [1.19, 0.174, 0.132, 0, 0.014], [1.28, 0.184, 0.112, 0, 0.002], [1.34, 0.172, 0.094], [1.38, 0.098, 0.074]],
+	"male": [[0.95, 0.184, 0.118], [1.08, 0.188, 0.122], [1.24, 0.22, 0.138], [1.36, 0.248, 0.13], [1.4, 0.255, 0.118], [1.42, 0.225, 0.108], [1.46, 0.12, 0.08]],
+	"female": [[0.905, 0.149, 0.106], [1.0, 0.134, 0.096], [1.12, 0.163, 0.118, 0, 0.004], [1.19, 0.174, 0.132, 0, 0.014], [1.28, 0.184, 0.112, 0, 0.002], [1.326, 0.202, 0.098], [1.34, 0.172, 0.094], [1.38, 0.098, 0.074]],
 }
 
 # One of Moods.ALL. Nothing changes until wear() or feel().
@@ -639,7 +639,7 @@ static func arm(look: Dictionary, half := "") -> Blocks:
 		add.call([ring.call(-0.5, 0.04, 0.044), ring.call(-0.34, 0.054, 0.058), ring.call(-0.2, 0.056, 0.06)], skin)
 	if look.top == "singlet":
 		# The same skin as the shoulders it meets.
-		add.call([ring.call(-0.21, 0.056, 0.06), ring.call(-0.07, 0.064, 0.07), ring.call(-0.01, 0.054, 0.062), ring.call(0.012, 0.03, 0.04)], skin)
+		add.call([ring.call(-0.21, 0.056, 0.06), ring.call(-0.07, 0.064, 0.07), ring.call(-0.04, 0.062, 0.068), ring.call(-0.012, 0.052, 0.058), ring.call(0.005, 0.038, 0.044), ring.call(0.015, 0.015, 0.018)], skin)
 		return blocks
 	if is_short:
 		add.call([ring.call(-0.25, 0.07, 0.078), ring.call(-0.21, 0.07, 0.078)], NAVY if look.top == "hivis_polo" else trim)
@@ -650,7 +650,7 @@ static func arm(look: Dictionary, half := "") -> Blocks:
 		if look.top == "hivis":
 			add.call([ring.call(-0.35, 0.068, 0.074), ring.call(-0.3, 0.069, 0.076)], TAPE)
 	# The cap stays under the shoulder's line, so it never sticks up above it.
-	add.call([ring.call(-0.21, 0.066, 0.074), ring.call(-0.07, 0.07, 0.078), ring.call(0.0, 0.058, 0.066), ring.call(0.02, 0.03, 0.04)], sleeve)
+	add.call([ring.call(-0.21, 0.066, 0.074), ring.call(-0.07, 0.07, 0.078), ring.call(-0.04, 0.068, 0.076), ring.call(-0.012, 0.056, 0.064), ring.call(0.005, 0.04, 0.046), ring.call(0.015, 0.016, 0.02)], sleeve)
 	if look.top == "flannel":
 		# The body's bands at the same heights, and lines down the front, back and both sides.
 		var dark := shirt.darkened(0.4)
