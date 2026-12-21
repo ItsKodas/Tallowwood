@@ -1442,7 +1442,7 @@ func _why_not_shift(off: Vector2i) -> Array:
 
 
 # Del, or the card's button, on what's picked out: in Plan my plans go and the rest is marked to come down; in Build my
-# plans go, friends' are cleared by walking over, and my own, nobody's and marked things come down. Strings and roofs come
+# plans go, friends' are cleared by walking over, and built things come down, whoever put them up. Strings and roofs come
 # off and planned moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
 func delete_selection() -> void:
 	var held := selection()
@@ -1466,7 +1466,7 @@ func confirm_take_down() -> void:
 func _take_down(held: Dictionary, out: Dictionary) -> void:
 	var state := Session.state
 	var marking: int = out.marks.ids.size() + out.marks.ats.size() + out.unmarks.ids.size() + out.unmarks.ats.size()
-	# Nothing it can do, a friend's things in Build say: it stays picked out, and the note says why.
+	# Nothing it can do, as with things in a planned move: it stays picked out, and the note says why.
 	if out.asks.is_empty() and out.jobs.is_empty() and marking == 0:
 		var why: String = Selection.card(state, Session.me, held, _adds_jobs(), _folks.spot).greyed
 		if why != "":
