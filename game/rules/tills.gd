@@ -4,6 +4,8 @@ extends RefCounted
 # What each till sells. A till is a counter, a bell or an honesty box. Its list lives in build.till, never in build.sells.
 
 const BOX := "honesty_box"
+# What can be a till, once it's up.
+const KINDS := ["counter", "bell", BOX]
 const EVERY_DISH := "every_dish"
 const EVERYTHING := "everything"
 # A list field that old saves lack (read as off): every baked pastry on the zone's shop shelves, for a restaurant counter, which
@@ -27,6 +29,7 @@ static func only(items: Array) -> Dictionary:
 	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}
 
 
+# One from before new ones started with nothing on them has no list, and still sells everything.
 static func fresh(what: String) -> Dictionary:
 	var is_box_kind := what == BOX
 	return {"items": [], "every_dish": not is_box_kind, "everything": true, "is_open": true}
@@ -191,6 +194,12 @@ static func dishes_kept(state: Dictionary, zone: int) -> Array:
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:
 	return not Zones.prep_tables_in(state, zone).is_empty() \
 		or Zones.storage_in(state, zone).any(func(id): return state.builds[id].what == "fridge")
+
+
+# Whether nothing at all is on its list.
+static func is_blank(state: Dictionary, id: int) -> bool:
+	var list := list_of(state, id)
+	return list.items.is_empty() and not list.every_dish and not list.everything and not list.get(EVERY_PASTRY, false)
 
 
 # The dishes a till sells, or nothing while it's shut.

@@ -1872,6 +1872,9 @@ func _place(name: String, build: Dictionary) -> String:
 
 func _put_up(name: String, build: Dictionary) -> void:
 	var id: int = state.next_id
+	# A new till sells nothing till someone says what: see SellPanel.
+	if build.what in Tills.KINDS:
+		build.till = Tills.only([])
 	change({"do": "build", "id": id, "build": build})
 	# Something up on a table or a ledge is in no plan's way.
 	for planned in ([] if Tops.rides(build) else state.wanted.keys()):
