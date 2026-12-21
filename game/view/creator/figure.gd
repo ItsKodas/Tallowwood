@@ -505,9 +505,14 @@ static func _torso(blocks: Blocks, look: Dictionary) -> void:
 				blocks.box(Vector3(0.0, at, _front(rings, at) + 0.004), Vector3(0.012, 0.012, 0.012), CREAM)
 		"cardigan":
 			# Hanging open over a cream top, buttoned down one edge, with a ribbed hem.
-			_down_front(blocks, rings, 0.0, rings[0][0] + 0.03, chest + 0.12, 0.07, CREAM)
+			# The opening runs right up to the neck, and on over the top of the shoulders to meet it, so it shows from above.
+			var top: float = rings.back()[0]
+			var cap: float = rings.back()[2] + rings.back()[4] if rings.back().size() > 4 else rings.back()[2]
+			_down_front(blocks, rings, 0.0, rings[0][0] + 0.03, top, 0.07, CREAM)
+			blocks.box(Vector3(0.0, top + 0.002, (wide + cap) / 2.0), Vector3(0.07, 0.012, cap - wide + 0.012), CREAM)
 			for side in [-1.0, 1.0]:
-				_down_front(blocks, rings, side * 0.043, rings[0][0] + 0.03, chest + 0.12, 0.016, shirt.darkened(0.25), 0.007)
+				_down_front(blocks, rings, side * 0.043, rings[0][0] + 0.03, top, 0.016, shirt.darkened(0.25), 0.007)
+				blocks.box(Vector3(side * 0.043, top + 0.004, (wide + cap) / 2.0 + 0.002), Vector3(0.016, 0.012, cap - wide + 0.016), shirt.darkened(0.25))
 			for i in 4:
 				var at: float = rings[0][0] + 0.08 + i * 0.075
 				blocks.box(Vector3(-0.043, at, _front(rings, at) + 0.008), Vector3(0.016, 0.016, 0.012), CREAM.darkened(0.3))
