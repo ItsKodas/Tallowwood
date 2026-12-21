@@ -49,8 +49,15 @@ static func next(state: Dictionary) -> Array:
 	if Homestead.on_offer(state).is_empty():
 		if _is_kept_back(state):
 			return [{"icon": "crate"}, {"words": "Store more than you're keeping, or keep less in Business"}, Keys.part("business")]
+		if _sells_nothing(state):
+			return [{"icon": Tills.BOX}, {"words": "Choose what to sell in Business"}, Keys.part("business")]
 		return [{"icon": "crate"}, {"words": "Put goods for sale in a crate near your till"}]
 	return [{"icon": "ute"}, {"words": "Keep gathering. Drivers will stop."}]
+
+
+# Whether every finished till still has nothing on its list.
+static func _sells_nothing(state: Dictionary) -> bool:
+	return state.builds.keys().all(func(id): return state.builds[id].get("left", 0) > 0 or not Tills.is_till(state, state.builds[id]) or Tills.is_blank(state, id))
 
 
 # Whether an open till sells a good that's in its zone's shop storage, but all of it's being kept.

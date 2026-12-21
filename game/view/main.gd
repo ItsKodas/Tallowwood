@@ -72,6 +72,13 @@ var f_hold := {}
 var _drop_asks := 0
 # On what a drag asks of storage, as clicks ask the same.
 const DRAG_TAG := "drag"
+# Tills I've put up that nobody's said what to sell at yet, as {id: seconds it's been finished in no zone}. See _ask_new_tills.
+var _new_tills := {}
+# How long a new till has to be in a zone. The host makes one round it a moment after it's finished.
+const ZONE_WITHIN := 5.0
+# How long after a click in build mode it waits, so it never opens under the mouse half way down a row of counters.
+const CLICKS_OVER := 1.5
+var _since_click := INF
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -182,6 +189,8 @@ var _overlay: Overlay
 var _guide := Guide.new()
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
+# The arrow, the patch and the pulses for the guide's next task.
+var guide_marks := GuideMarks.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
@@ -231,6 +240,7 @@ func _ready() -> void:
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, cab_look, other_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
+	screen.world.add_child(guide_marks.patch())
 	_hiding = Hiding.new([
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
 		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before])
@@ -305,7 +315,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -548,8 +558,11 @@ func _process(delta: float) -> void:
 	# build tray's along the bottom.
 	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
 		and not around.has_menu() and _out < 0.5 and not map.visible
+	if Tutorial.needs_controls(state, Session.me):
+		_watch_controls(delta)
 	if guide_card.visible:
-		guide_card.show_state(state, hud.corner())
+		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
+	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
 	hud.visible = talk == null and arrival == null and _out < 0.5
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
@@ -563,6 +576,7 @@ func _process(delta: float) -> void:
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
+	_ask_new_tills(delta)
 	_place_panel()
 	_keep_warm()
 
@@ -575,6 +589,29 @@ func _keep_warm() -> void:
 
 func music_button() -> MusicButton:
 	return _music_button
+
+
+# Where the corners' own things are on the screen, for arrows to keep out from under.
+func overlay_covers() -> Array[Rect2]:
+	return _overlay.arrow_covers()
+
+
+# How I am right now, for the guide's list of controls. It only looks.
+func _watch_controls(delta: float) -> void:
+	var picks := false
+	for slot in Things.BAR:
+		picks = picks or Input.is_action_just_pressed("hotbar_%d" % (slot + 1))
+	guide_card.watch({"walks": folks.walking_keys() != Vector2.ZERO and folks.can_walk() and panel == null and not map.visible, "turn": _wanted_turn, "high": screen.view_height(),
+		"slot": -1 if hands.is_off_hand else hands.slot, "picks": picks and panel == null, "bag": panel is CharacterPanel, "map": map.visible}, delta)
+
+
+# The guide's card stops above the hotbar when it's wide enough to be under it, or above the build tray.
+func _lowest_for_guide() -> float:
+	if build_mode.is_on:
+		var card := tray.selection_card
+		return card.get_global_rect().position.y if card.is_visible_in_tree() else tray.top()
+	var room := hud.bar_room()
+	return room.position.y if room.position.x < hud.corner().position.x + guide_card.size.x else size.y
 
 
 # From above, the treetops thin over where I'm pointing, then my jobs, then the nearest plans to the middle of the view.
@@ -767,6 +804,7 @@ func empty() -> void:
 	drag.settle()
 	drag.targets = _slot_targets()
 	_drop_asks = 0
+	_new_tills.clear()
 	close_wheel(false)
 	end_talk()
 	hands.reset()
@@ -1045,6 +1083,8 @@ func _on_changed(change: Dictionary) -> void:
 	worker.heard(change, build_mode.is_on, hands.is_build_side)
 	hands.forget_catches()
 	Hands.heard(change)
+	if change.do == "placed" and change.get("is_new", false) or change.do == "tap" and change.is_last:
+		_till_up(change.id)
 	if is_here:
 		_land_sounds.hear(change)
 		_move_looks.heard(change, Session.state)
@@ -1429,6 +1469,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_crafting()
 	elif Hands.is_seat(build):
 		sit_on(id, true)
+	elif is_new_box(Session.state, id):
+		_open(SellPanel.new(id))
 	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "bin":
@@ -1448,6 +1490,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_business(BusinessPanel.COUNTERS, zone if zone != 0 else BusinessPanel.zone_for(Session.state, Plot.middle_of(build)))
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
+	elif Dishes.spot_for(Session.state, id) != 0 and _asks_what_to_sell(Dishes.spot_for(Session.state, id)):
+		_open(SellPanel.new(Dishes.spot_for(Session.state, id)))
 	elif Dishes.spot_for(Session.state, id) != 0:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
@@ -1804,6 +1848,60 @@ func _open_prep(id: int) -> void:
 	_open(PrepStrip.new(id, _sounds.play))
 
 
+const CHOOSE_SELLS := "Sells nothing yet. Click to choose"
+
+
+# An honesty box with nothing on its list and nothing in it, so a click asks what it sells and not to empty it.
+static func is_new_box(state: Dictionary, id: int) -> bool:
+	var build: Dictionary = state.builds.get(id, {})
+	return Tills.is_box(build) and build.left <= 0 and build.get("coins", 0) == 0 and build.get("notes", []).is_empty() \
+		and Tills.is_blank(state, id) and Zones.zone_of(state, id) != 0
+
+
+# A counter or bell with nothing on its list and nobody at it.
+func _asks_what_to_sell(id: int) -> bool:
+	var build: Dictionary = Session.state.builds.get(id, {})
+	return not build.is_empty() and build.get("waiting", 0) == 0 and build.get("ticket") == null and Tills.is_blank(Session.state, id) \
+		and Zones.zone_of(Session.state, id) != 0
+
+
+# Something's been put up. If it's a till of mine with nothing on its list, I'm asked what it sells.
+func _till_up(id: int) -> void:
+	var build: Dictionary = Session.state.builds.get(id, {})
+	if not build.is_empty() and build.left <= 0 and build.get("by", "") == Session.me and Tills.is_till(Session.state, build) and Tills.is_blank(Session.state, id):
+		_new_tills[id] = 0.0
+
+
+# Asks what my new tills sell, once there's nothing else in the way: straight away in build mode, where my character works on
+# behind it, and otherwise once their jobs are done. Whatever's had its list set, or gone, isn't asked about.
+func _ask_new_tills(delta: float) -> void:
+	_since_click = 0.0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else _since_click + delta
+	for id: int in _new_tills.keys():
+		if not Session.state.builds.has(id) or not Tills.is_blank(Session.state, id):
+			_new_tills.erase(id)
+		elif Zones.zone_of(Session.state, id) == 0:
+			_new_tills[id] += delta
+			if _new_tills[id] > ZONE_WITHIN:
+				_new_tills.erase(id)
+		elif panel is SellPanel:
+			if panel.takes(id):
+				_new_tills.erase(id)
+				panel.add(id)
+		elif panel == null and _can_ask():
+			_new_tills.erase(id)
+			_open(SellPanel.new(id))
+
+
+func _can_ask() -> bool:
+	if not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_out() or map.visible or talk != null or _wheel != null:
+		return false
+	if around.arrival != null or around.has_menu() or around.showing != "" or around.notice.visible:
+		return false
+	if hands.is_dragging() or _since_click == 0.0:
+		return false
+	return build_mode.is_on and _since_click > CLICKS_OVER or not build_mode.is_on and worker.jobs.list.is_empty()
+
+
 func _open(with: ChunkyPanel) -> void:
 	take_over()
 	close_panel()
@@ -1905,13 +2003,13 @@ func _place_panel() -> void:
 	var room := Vector2(size.x, hud.top_of_bar() - top)
 	if panel is PhonePanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
-	if panel is BusinessPanel:
+	if panel is BusinessPanel or panel is SellPanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	panel.reset_size()
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	# Y works from anywhere, so walking never closes it.
-	if panel is CharacterPanel or panel is BusinessPanel:
+	if panel is CharacterPanel or panel is BusinessPanel or panel is SellPanel:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
@@ -2084,6 +2182,8 @@ func _what_now() -> Array:
 		if Parking.is_bay(build.what):
 			return [{"words": "Click to choose who parks here"}]
 		if build.what in ["donation_box", Tills.BOX]:
+			if is_new_box(state, hands.usable()):
+				return _away_first(state, build, [{"words": CHOOSE_SELLS}])
 			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
 		if build.what == "bin":
@@ -2137,6 +2237,8 @@ func _serving_hint(state: Dictionary, serves: int, build: Dictionary) -> Array:
 	var is_idle: bool = build.get("waiting", 0) == 0 and ticket == null
 	if not is_idle:
 		shut = ""
+	if _asks_what_to_sell(serves):
+		return [{"words": CHOOSE_SELLS}]
 	if not Dishes.can_serve_from(state, build, folks.spot):
 		return [{"words": "Stand behind it to serve" if shut == "" else shut}]
 	if ticket == null:
@@ -2444,6 +2546,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
+		# Over build mode, it goes before anything there does.
+		elif panel is SellPanel and not around.has_menu():
+			close_panel()
 		elif build_mode.is_on and not around.has_menu() and hands.is_dragging():
 			hands.call_off_drag()
 		elif build_mode.is_on and not around.has_menu() and hands.has_selection():

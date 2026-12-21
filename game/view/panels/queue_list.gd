@@ -78,6 +78,10 @@ func _process(_delta: float) -> void:
 		_bar.share = Making.share(work)
 
 
+func take_button() -> ChunkyButton:
+	return _take
+
+
 func _work() -> Dictionary:
 	return Session.state.work.get(Session.me if bench == 0 else bench, {}) if Session.is_in() else {}
 

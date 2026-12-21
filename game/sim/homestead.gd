@@ -190,7 +190,7 @@ static func start(number: int, waits := false, guide := false, locks := false) -
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 	}
 	if guide:
-		fresh.tutorial = {"step": 1, "done": false}
+		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true}
 	if locks:
 		fresh.merge(Unlocks.fresh())
 	return Homestead.new(fresh, _blank_day())
@@ -327,6 +327,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	rescue = Rescue.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
+	Tutorial.fill_in(state)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
 
@@ -606,7 +607,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			if to.get("tutorial") is Dictionary and change.dish == Tutorial.SALAD:
 				to.tutorial.made_salad = true
 		# The first-days guide: the step it's on, or that it's done (finished, or skipped by anyone), or that Dot's seeds are given.
-		# "passed" is only news, for the line saying a step's done.
+		# ticks is all of the step's tasks done so far, and a new step starts with none. "passed" is only news, for the line saying
+		# a step's done.
 		# Today's deeds so far, and in the morning everything before it too. See Unlocks.
 		"deeds":
 			if change.has("deeds"):
@@ -623,7 +625,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Unlocks.apply(to, change)
 		"tutorial":
 			if to.get("tutorial") is Dictionary:
-				for key in ["step", "done", "skipped", "seeded"]:
+				if change.has("step"):
+					to.tutorial.ticks = []
+				for key in ["step", "ticks", "done", "skipped", "seeded"]:
 					if change.has(key):
 						to.tutorial[key] = change[key]
 		"know":
@@ -991,6 +995,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 	# Anyone can end the first-days guide, for everyone, wherever they are and asleep or not.
 	if action == "guide_skip":
 		return tutorial.skip(name)
+	# They've been through the controls, or don't need to be.
+	if action == "controls_done":
+		if not state.people[name].get("knows_controls", false):
+			set_person(name, {"knows_controls": true})
+		return ""
 	# The stop's tree, from wherever they are, asleep or not.
 	if action in ["chip", "unchip"]:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
@@ -1872,12 +1881,16 @@ func _place(name: String, build: Dictionary) -> String:
 
 func _put_up(name: String, build: Dictionary) -> void:
 	var id: int = state.next_id
+	# A new till sells nothing till someone says what: see SellPanel.
+	if build.what in Tills.KINDS:
+		build.till = Tills.only([])
 	change({"do": "build", "id": id, "build": build})
 	# Something up on a table or a ledge is in no plan's way.
 	for planned in ([] if Tops.rides(build) else state.wanted.keys()):
 		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
-	change({"do": "placed", "by": name, "id": id})
+	# is_new: put up now, not moved.
+	change({"do": "placed", "by": name, "id": id, "is_new": true})
 
 
 # Sets down something carried that is a build in itself, finished, without paying for it.

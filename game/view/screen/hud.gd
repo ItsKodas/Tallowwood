@@ -182,7 +182,8 @@ func _lift_pages() -> void:
 	var up := MARGIN + (bar.size.y + 8.0 if ends + 8.0 > size.x - MARGIN - _pages.size.x else 0.0)
 	if _pages.offset_bottom != -up:
 		_pages.offset_bottom = -up
-		_pages.offset_top = -up - _pages.size.y
+		# Not its size now, which is still the old one just after the window's changed.
+		_pages.offset_top = -up - _pages.get_combined_minimum_size().y
 
 
 # Beside the clock, because it goes on wherever I walk.
@@ -217,6 +218,10 @@ func make_way(x: float) -> void:
 # Where the corner is, so nothing else goes there.
 func corner() -> Rect2:
 	return _clock.get_global_rect()
+
+
+func phone_button() -> ChunkyButton:
+	return _pages
 
 
 func clock_box() -> Control:

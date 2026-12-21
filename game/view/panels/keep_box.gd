@@ -62,6 +62,10 @@ func hide_tips() -> void:
 		part.tooltip_text = ""
 
 
+func plus_button() -> ChunkyButton:
+	return get_child(get_child_count() - 1)
+
+
 # What it's for, said over the number with more after it, and before how to go faster on the buttons.
 func say(words: String, more := "") -> void:
 	_number.tooltip_text = words + (". " + more if more != "" else "")

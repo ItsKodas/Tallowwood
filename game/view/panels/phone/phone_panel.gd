@@ -48,6 +48,8 @@ var _money := Chunky.label("")
 var _holder := Chunky.stack([], 0)
 var _scroll := ChunkyScroll.new(_holder)
 var _shown: Control = null
+# The home screen's apps, in order.
+var _tiles := []
 # Where a sideways app goes. It fills the glass and never scrolls: the wheel is the app's.
 var _wide := Chunky.stack([], 0)
 var _glass: VBoxContainer
@@ -195,6 +197,11 @@ func tree() -> TreeApp:
 	return _shown as TreeApp
 
 
+# An app on the home screen, or null when something else is showing.
+func app_tile(which: String) -> Control:
+	return _tiles[APPS.keys().find(which)] if app == HOME else null
+
+
 func _home_screen() -> Control:
 	var tiles := []
 	for which in APPS:
@@ -205,6 +212,7 @@ func _home_screen() -> Control:
 	grid.add_theme_constant_override("v_separation", 10)
 	for tile in tiles:
 		grid.add_child(tile)
+	_tiles = tiles
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return Chunky.stack([grid], 0)
 
