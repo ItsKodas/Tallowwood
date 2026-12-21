@@ -6,7 +6,7 @@ extends ChunkyPanel
 # group's up to. Under the list is what's in the way, when something is, or else a tip if the task has one.
 #
 # Before the crew's list, everyone gets one of their own for the controls, ticked here as they try each. Finishing or skipping
-# it is kept with them in the save.
+# it is kept with them in the save. A few of the crew's tasks are ticked the same way, for whoever's done them (Tutorial's mine).
 #
 # Hide shrinks the card on this PC to a Show guide button in the same place, till that's pressed or the next game. The marks go
 # away with it (GuideMarks). Skip guide ends it for everyone, once it's been pressed twice. When the
@@ -53,6 +53,8 @@ var _looked_at := -INF
 var _sure_until := -INF
 # The controls I've tried in this game: {id: true}.
 var _tried := {}
+# How I was placing something a frame ago: see watch_placing.
+var _placed := {}
 # How I was a frame ago, for what I've tried: see watch.
 var _was := {}
 # How long the controls have all been ticked for.
@@ -104,6 +106,7 @@ func forget() -> void:
 	_listed = ""
 	_tried.clear()
 	_was = {}
+	_placed = {}
 	_full_for = 0.0
 
 
@@ -157,6 +160,16 @@ func watch(now: Dictionary, delta: float) -> void:
 		Session.ask("controls_done")
 
 
+# Every frame, for turning something and taking it off the grid. now is what I'm placing that can: {angle, off_grid}, or {} when
+# there's nothing. Turned square on again is only what a tap does. Off the grid is as it's pressed, not how it was picked up.
+func watch_placing(now: Dictionary) -> void:
+	if not now.is_empty() and posmod(now.angle, 90) != 0:
+		_tried.turned = true
+	if not now.is_empty() and not _placed.is_empty() and now.off_grid != _placed.off_grid:
+		_tried.off_grid = true
+	_placed = now
+
+
 # The next control to try, or "". GuideMarks points the hotbar out for its one.
 func next_control() -> String:
 	for task: Dictionary in Tutorial.CONTROLS.tasks:
@@ -203,7 +216,7 @@ func _fill(state: Dictionary, now: float) -> void:
 	else:
 		var step := Tutorial.step_of(state)
 		var about: Dictionary = Tutorial.STEPS[step - 1]
-		_show_list(about.id, about.tasks, Tutorial.ticked(state, step), "First days: %d of %d" % [step, Tutorial.STEPS.size()], about.title, about.about)
+		_show_list(about.id, about.tasks, Tutorial.ticked(state, step) + _tried.keys(), "First days: %d of %d" % [step, Tutorial.STEPS.size()], about.title, Tutorial.about_of(state, step))
 		help = Tutorial.help_line(state, Session.me)
 		for row: TaskRow in _list.get_children():
 			if row.task.has("of"):

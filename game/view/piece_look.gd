@@ -37,15 +37,31 @@ const BY_ROOM := 1
 const BY_YARD := 2
 
 
+# The old shack's pieces are drawn as this after their name: the same, but weathered.
+const OLD := " old"
+# How far their colors go towards a tired grey.
+const WEATHERED := 0.55
+const TIRED := Color("8a8078")
+
+
+static func look_of(piece: Dictionary) -> String:
+	return piece.what + OLD if piece.get("old", false) else piece.what
+
+
 static func mesh(what: String, joins := 0, fades := STAYS, is_low := false) -> Mesh:
 	return Blocks.keep("piece %s %d %d %s" % [what, joins, fades, is_low], func():
 		var paint := Blocks.matte() if fades == STAYS else Blocks.rising(fades == BY_YARD) if is_low else Blocks.falling(fades == BY_YARD)
-		var out := _make(what, LOW if is_low else HIGH, joins).mesh(paint)
+		var out := _make(what, LOW if is_low else HIGH, joins).mesh(paint, _by(what))
 		if "glass" in what and not is_low:
 			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades != STAYS, fades == BY_YARD))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
 			out.surface_set_material(1, pane.surface_get_material(0))
 		return out)
+
+
+# An old wall's a hair bigger, or its post and a new wall's at the same corner would be drawn in the same place and flicker.
+static func _by(what: String) -> Vector3:
+	return Vector3(1.004, 1.002, 1.03) if what.ends_with(OLD) and not "floor" in what else Vector3.ONE
 
 
 # What's left of one that's gone.
@@ -121,6 +137,8 @@ static func standing(at: Vector2i) -> Transform3D:
 
 
 static func _make(what: String, high: float, joins := 0) -> Blocks:
+	if what.ends_with(OLD):
+		return _make(what.trim_suffix(OLD), high, joins).tint(TIRED, WEATHERED)
 	var blocks := Blocks.new()
 	var is_cut := high < HIGH
 	match what:

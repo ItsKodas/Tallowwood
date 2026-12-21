@@ -560,6 +560,8 @@ func _process(delta: float) -> void:
 		and not around.has_menu() and _out < 0.5 and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
 		_watch_controls(delta)
+	elif Tutorial.is_on(state):
+		guide_card.watch_placing({"angle": hands.tilt, "off_grid": hands.is_off_grid} if hands.mode == Hands.PLACING and hands.can_tilt() else {})
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
 	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
@@ -605,11 +607,13 @@ func _watch_controls(delta: float) -> void:
 		"slot": -1 if hands.is_off_hand else hands.slot, "picks": picks and panel == null, "bag": panel is CharacterPanel, "map": map.visible}, delta)
 
 
-# The guide's card stops above the hotbar when it's wide enough to be under it, or above the build tray.
+# The guide's card stops above the hotbar when it's wide enough to be under it, or above the build tray and its cards.
 func _lowest_for_guide() -> float:
 	if build_mode.is_on:
-		var card := tray.selection_card
-		return card.get_global_rect().position.y if card.is_visible_in_tree() else tray.top()
+		for card: Control in [tray.selection_card, tray.card()]:
+			if card.is_visible_in_tree():
+				return card.get_global_rect().position.y
+		return tray.top()
 	var room := hud.bar_room()
 	return room.position.y if room.position.x < hud.corner().position.x + guide_card.size.x else size.y
 

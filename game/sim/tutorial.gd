@@ -8,11 +8,13 @@ extends RefCounted
 # Each step is a short list of tasks to tick off. A box ticks when its task's really been done, by anyone, and stays ticked while
 # its step shows, even if what was gathered is spent.
 #
-# state.tutorial is {step, ticks, done, skipped, seeded, controls, sold, made_salad, sold_salad}, only on land started with the
-# guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
+# state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, from, sold, made_salad, sold_salad}, only on land started with
+# the guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
 # for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad and sold_salad are set by the
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
-# about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have.
+# about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
+# whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. from is the first id a build
+# put up since this step began can have.
 
 # How often the host looks.
 const CHECK_SECONDS := 1.0
@@ -35,9 +37,10 @@ const FINISHED_WORDS := "You've got the hang of it. The rest of the place is you
 # hotbar key for wherever that person keeps their axe, and any other name in brackets is a key as it is, like {Ctrl}.
 #
 # about is what a step is for, in a sentence or two. Each task is {id, words, of, needs, mark, tip}: of is how many, for one that's
-# counted; needs is the tasks before it that must have been done if it has been; mark is what GuideMarks points out in the world or
+# counted, and item what's counted, if that isn't the id; needs is the tasks before it that must have been done if it has been; mark is what GuideMarks points out in the world or
 # on the screen, or nothing for one that's only waiting; and tip is a handy trick to know by then, shown under the list while
 # nothing's wrong. optional is for one that's good to know but nothing waits on: the guide points out the one after it as well.
+# mine is for one everyone ticks for themselves, on their own PC (GuideCard.watch_placing), so it's optional too.
 # Ids are never used twice.
 static var STEPS: Array[Dictionary] = [
 	{"id": "start", "title": "Start your first day", "about": "Welcome to your patch of highway. When one of you starts the day, it starts for everyone.", "tasks": [
@@ -51,6 +54,19 @@ static var STEPS: Array[Dictionary] = [
 			"tip": "{turn} turns what you're placing. Right click lets go of it."},
 		{"id": "bench_built", "words": "Let your character build it", "needs": ["bench_down"], "mark": {"does": "build", "what": "workbench"},
 			"tip": "Wrong spot? In build mode, click it, then drag it to move it. {delete_picked} takes it down and gives everything back."}]},
+	{"id": "fix_shack", "title": "Fix up the old shack", "about": "Someone left a shack by the water tank. Patch it up and it's yours.", "tasks": [
+		{"id": "shack_planks", "words": "Press {craft} at the workbench and make planks", "of": Shack.planks(), "item": "planks", "mark": {"does": "make", "item": "planks"},
+			"tip": "{Ctrl} + click on + adds 10. A wood makes %d planks." % Things.RECIPES.planks.gives},
+		{"id": "shack_floor", "words": "Press {build_mode}, pick Floor, then hold {Shift} and drag over the hole to fill it all at once", "mark": {"does": "mend", "what": "timber_floor"},
+			"tip": "Without {Shift}, it goes down a tile at a time, wherever you drag."},
+		{"id": "shack_walls", "words": "Pick Wall, then hold {Shift} and drag along each gap for a straight line of them", "mark": {"does": "mend", "what": "timber_wall"},
+			"tip": "{Ctrl} + {Shift} and drag puts walls all the way round a rectangle."},
+		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"},
+			"tip": "Rain off the roof runs into a water tank beside it."}]},
+	{"id": "make_yours", "title": "Make it yours", "about": "Benches and other comforts go anywhere, at any angle. Press {build_mode} and pick a stump seat, from Seats.", "tasks": [
+		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
+		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
+		{"id": "seat", "words": "Put it down by the shack", "mark": {"does": "build", "what": "stump"}}]},
 	{"id": "plant", "title": "Plant Dot's seeds", "about": "Dot left you lettuce, tomato and radish seeds.", "tasks": [
 		{"id": "hoe", "words": "Press {craft} at the workbench and make a hoe", "mark": {"does": "make", "item": Things.HOE}},
 		{"id": "dug", "words": "Click bare ground with the hoe {tool:hoe} to dig a bed", "needs": ["hoe"], "mark": {"does": "dig"}},
@@ -128,6 +144,11 @@ static func is_on(state: Dictionary) -> bool:
 	return guide is Dictionary and not guide.get("done", false)
 
 
+# Which step has this id, from 1. Nothing else names a step by its number, as more can be added.
+static func step_at(id: String) -> int:
+	return STEPS.find_custom(func(one): return one.id == id) + 1
+
+
 # The step showing, from 1.
 static func step_of(state: Dictionary) -> int:
 	return clampi(int(state.get("tutorial", {}).get("step", 1)), 1, STEPS.size())
@@ -136,10 +157,12 @@ static func step_of(state: Dictionary) -> int:
 # A save that's been tampered with, or broken, loses its guide rather than showing nonsense. Nothing is added.
 static func drop_bad(state: Dictionary) -> void:
 	var guide: Variant = state.get("tutorial")
-	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool):
+	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool):
 		state.erase("tutorial")
 	elif guide is Dictionary and not (guide.get("ticks", []) is Array and guide.get("ticks", []).all(func(id): return id is String)):
 		guide.erase("ticks")
+	elif guide is Dictionary and not guide.get("from", 0) is int:
+		guide.erase("from")
 
 
 # A guide from before there were lists to tick (0.9.0 and 0.10.0) carries on from its step, with what's been done already
@@ -148,11 +171,17 @@ static func fill_in(state: Dictionary) -> void:
 	if not is_on(state):
 		return
 	var guide: Dictionary = state.tutorial
+	# From before the old shack: past the workbench, the same step's further on by the two about the shack. Having shack at all says
+	# it's been done, so it's only ever once.
+	if not guide.has("shack"):
+		guide.shack = false
+		if step_of(state) > step_at("workbench"):
+			guide.step = mini(guide.step + SHACK_STEPS.size(), STEPS.size())
 	if not guide.has("ticks"):
 		guide.ticks = ticked(state, step_of(state))
 	if not guide.has("controls"):
 		guide.controls = true
-		if step_of(state) > 2:
+		if step_of(state) > step_at("gather"):
 			for person: Dictionary in state.people.values():
 				person.knows_controls = true
 
@@ -160,7 +189,7 @@ static func fill_in(state: Dictionary) -> void:
 # Whether someone has the controls list to do before they see the crew's. The first day has to have started, as nothing moves
 # until then.
 static func needs_controls(state: Dictionary, name: String) -> bool:
-	return is_on(state) and step_of(state) > 1 and not state.people.get(name, {}).get("knows_controls", false)
+	return is_on(state) and step_of(state) > step_at("start") and not state.people.get(name, {}).get("knows_controls", false)
 
 
 # Run on the host, after the day's started. New ticks are sent, and a list that's full has its moment before the next one
@@ -179,15 +208,17 @@ func step(seconds: float) -> void:
 		home.change({"do": "tutorial", "ticks": ticks})
 		return
 	# One change for all of them, so there's one line saying so.
-	var passed := []
-	while now + passed.size() <= STEPS.size() and is_met(home.state, now + passed.size()):
-		passed.append(now + passed.size())
-	if passed.is_empty():
+	var next := now
+	while next <= STEPS.size() and is_met(home.state, next):
+		next += 1
+	if next == now:
 		return
-	if passed[-1] >= STEPS.size():
+	# Nothing's said about steps this land never had.
+	var passed := range(now, next).filter(func(one): return has_step(home.state, one))
+	if next > STEPS.size():
 		home.change({"do": "tutorial", "done": true, "passed": passed})
 	else:
-		home.change({"do": "tutorial", "step": passed[-1] + 1, "passed": passed})
+		home.change({"do": "tutorial", "step": next, "passed": passed})
 	# What the next step needs opens at once (Unlocks).
 	home.progress.check()
 
@@ -207,9 +238,23 @@ static func gift(state: Dictionary) -> Dictionary:
 	return SEEDS.duplicate()
 
 
-# The ids of a step's tasks, in order.
+# The two about the old shack, only for land that has one.
+const SHACK_STEPS := ["fix_shack", "make_yours"]
+const SHACK_KITCHEN := "Salads are made at a prep table, kept in a fridge and sold at a bell. The old shack's a good place: the bell on its window ledge, the rest inside."
+
+
+static func has_step(state: Dictionary, step: int) -> bool:
+	return state.get("tutorial", {}).get("shack", false) or not STEPS[step - 1].id in SHACK_STEPS
+
+
+# What a step's for. The kitchen could go anywhere, but the old shack's ready for one once it's mended.
+static func about_of(state: Dictionary, step: int) -> String:
+	return SHACK_KITCHEN if STEPS[step - 1].id == "kitchen" and GuideSpots.has_shack_kitchen(state) else STEPS[step - 1].about
+
+
+# The ids of a step's tasks, in order, without those everyone ticks for themselves.
 static func ids_of(step: int) -> Array:
-	return STEPS[step - 1].tasks.map(func(task): return task.id)
+	return STEPS[step - 1].tasks.filter(func(task): return not task.get("mine", false)).map(func(task): return task.id)
 
 
 # What the host's kept as ticked on the step that's showing.
@@ -228,6 +273,8 @@ static func ticked(state: Dictionary, step: int) -> Array:
 	var tasks: Array = STEPS[step - 1].tasks
 	# From the last back, as a task only ever needs ones before it.
 	for i in range(tasks.size() - 1, -1, -1):
+		if not tasks[i].id in ids:
+			continue
 		if not tasks[i].id in out and is_done(state, tasks[i].id):
 			out.append(tasks[i].id)
 		if tasks[i].id in out:
@@ -258,7 +305,9 @@ static func wants_kept(state: Dictionary) -> bool:
 
 # How far along a counted task is.
 static func count_of(state: Dictionary, task: Dictionary) -> int:
-	return mini(have(state, task.id), task.get("of", 0))
+	# Planks that have gone into the shack still count.
+	var used: int = task.of - Shack.still_takes(state) if task.id == "shack_planks" else 0
+	return clampi(have(state, task.get("item", task.id)) + used, 0, task.of)
 
 
 # Whether a task's done, going by the land as it is now.
@@ -272,6 +321,12 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return have(state, "stone") >= STONE
 		"bench_down":
 			return _stands(state, "workbench")
+		"shack_planks":
+			return have(state, "planks") >= Shack.still_takes(state)
+		"shack_floor":
+			return Shack.where(state) != null and Shack.floor_gaps(state).is_empty()
+		"shack_walls":
+			return Shack.where(state) != null and Shack.wall_gaps(state).is_empty()
 		"hoe":
 			return have(state, Things.HOE) > 0
 		"dug":
@@ -326,7 +381,9 @@ static func is_crate_by_box(state: Dictionary) -> bool:
 # that's all ticked passes too, however long ago each of them was.
 static func is_met(state: Dictionary, step: int) -> bool:
 	var guide: Dictionary = state.get("tutorial", {})
-	if step == step_of(state) and kept(state).size() == STEPS[step - 1].tasks.size():
+	if step == step_of(state) and kept(state).size() == ids_of(step).size():
+		return true
+	if not has_step(state, step):
 		return true
 	var made: bool = guide.get("made_salad", false) or guide.get("sold_salad", false)
 	match STEPS[step - 1].id:
@@ -336,6 +393,13 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			return have(state, "wood") >= WOOD and have(state, "stone") >= STONE or _is_built(state, "workbench")
 		"workbench":
 			return _is_built(state, "workbench")
+		"fix_shack":
+			# Or one of their own: it's all been done, and the shack can wait.
+			return Shack.is_mended(state) or Shack.is_any_roofed(state)
+		"make_yours":
+			# One from before the step was never turned or taken off the grid, so it takes another. Several steps can go by at once,
+			# and this one's never met before it's shown.
+			return step == step_of(state) and state.builds.keys().any(func(id): return id >= guide.get("from", 0) and state.builds[id].what == "stump" and state.builds[id].left <= 0)
 		"plant":
 			return made or state.soil.values().any(func(soil): return Garden.is_planted(soil)) or CROPS.any(func(item): return have(state, item) > 0)
 		"water":
@@ -373,10 +437,17 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 	match mark.get("does", ""):
 		"build":
 			return _build_line(state, mark.what, name)
+		"mend", "roof":
+			return _shack_line(state, task.id, name)
 		"make":
 			if is_being_made(state, mark.item):
 				return ""
 			var short := lacks(state, Things.RECIPES[mark.item].takes)
+			# A counted one says what it takes to make all of them, so it's one trip.
+			if not short.is_empty() and task.has("of"):
+				var times := ceili(float(task.of - count_of(state, task)) / Things.RECIPES[mark.item].gives)
+				for item: String in short:
+					short[item] += Things.RECIPES[mark.item].takes[item] * (times - 1)
 			return _reach_line(state, Things.RECIPES[mark.item].takes, name) if short.is_empty() else "You need %s." % _some(short)
 		"hit":
 			return _hand_line(state, [mark.with], name)
@@ -448,6 +519,49 @@ static func _is_kept_back(state: Dictionary) -> bool:
 			return held > 0 and held <= state.get("keeps", {}).get(item, 0)))
 
 
+const SHACK_GONE := "The shack's not here to mend now. Any building will do, closed in with a roof on."
+const LEFT_A_GAP := "There's a gap in the shack. Close it in first, floor and walls."
+const IN_THE_GAP := "Something's in the way there. Move it or clear it first."
+
+
+# What mending the old shack is waiting on.
+static func _shack_line(state: Dictionary, task: String, name: String) -> String:
+	if Shack.where(state) == null:
+		return SHACK_GONE
+	var gaps := shack_gaps(state, task)
+	if Shack.blocked(state, gaps) != null:
+		return IN_THE_GAP
+	if task == "shack_roof" and not gaps.is_empty():
+		return LEFT_A_GAP
+	var cost := shack_cost(state, task)
+	var short := lacks(state, cost)
+	if not short.is_empty():
+		return SHORT_OF_PLANKS % _some(short)
+	# A floor or wall's paid for a piece at a time, by whoever builds it. The roof's all paid for by one person.
+	return _reach_line(state, cost if task == "shack_roof" else {"planks": Shack.floor_planks() if task == "shack_floor" else Shack.wall_planks()}, name)
+
+
+# What's still open for one of the shack's tasks. There's no roof till all of it's closed in.
+static func shack_gaps(state: Dictionary, task: String) -> Array[Vector2i]:
+	match task:
+		"shack_floor":
+			return Shack.floor_gaps(state)
+		"shack_walls":
+			return Shack.wall_gaps(state)
+	return Shack.floor_gaps(state) + Shack.wall_gaps(state)
+
+
+# What's still to pay for one of them.
+static func shack_cost(state: Dictionary, task: String) -> Dictionary:
+	match task:
+		"shack_floor":
+			return {"planks": Shack.floor_gaps(state).size() * Shack.floor_planks()}
+		"shack_walls":
+			return {"planks": Shack.wall_gaps(state).size() * Shack.wall_planks()}
+	return {"planks": Shack.roof_planks(state)}
+
+
+const SHORT_OF_PLANKS := "You need %s. Make planks at the workbench {craft}."
 const CLOSED := "We're closed, so nobody stops. Open up in Business {business}."
 const QUIET := "Not many drive at night. Sleep, and they'll come in the morning."
 
@@ -465,7 +579,7 @@ static func _build_line(state: Dictionary, what: String, name: String) -> String
 	if short.keys() == ["glass"]:
 		return "The glass comes at %s." % GLASS_COMES if is_coming(state, "glass") else "You need a pane of glass. Order it from Bev's {phone}."
 	short.erase("glass")
-	return "You need %s. Make planks at the workbench {craft}." % _some(short) if short.has("planks") else "You need %s." % _some(short)
+	return SHORT_OF_PLANKS % _some(short) if short.has("planks") else "You need %s." % _some(short)
 
 
 # What there isn't enough of, anywhere at the stop: {item: how many more}.
