@@ -70,6 +70,8 @@ var f_hold := {}
 # A drop the host has said yes to, and its change hasn't come yet.
 # Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
 var _drop_asks := 0
+# On what a drag asks of storage, as clicks ask the same.
+const DRAG_TAG := "drag"
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -1688,9 +1690,9 @@ func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: S
 	if to_list == "back":
 		is_asked = Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item})
 	elif to_list == "store":
-		is_asked = panel is StoragePanel and Session.ask("store", {"id": panel.id, "slot": from, "many": drag.many(), "list": from_list, "item": item})
+		is_asked = panel is StoragePanel and Session.ask("store", {"id": panel.id, "slot": from, "many": drag.many(), "list": from_list, "item": item}, DRAG_TAG)
 	elif from_list == "store":
-		is_asked = panel is StoragePanel and Session.ask("fetch", {"id": panel.id, "slot": from, "many": drag.many(), "to_list": to_list, "to": to, "item": item})
+		is_asked = panel is StoragePanel and Session.ask("fetch", {"id": panel.id, "slot": from, "many": drag.many(), "to_list": to_list, "to": to, "item": item}, DRAG_TAG)
 	else:
 		is_asked = Session.ask("carry_move", {"from_list": from_list, "from": from, "to_list": to_list, "to": to, "item": item})
 	if not is_asked:
@@ -1700,6 +1702,8 @@ func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: S
 
 func _hear_drop(action: String, why: String) -> void:
 	if not action in ["carry_move", "wear_pack", "carry_send", "store", "fetch"] or _drop_asks == 0:
+		return
+	if action in ["store", "fetch"] and Session.answer_tag != DRAG_TAG:
 		return
 	_drop_asks -= 1
 	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:

@@ -107,20 +107,20 @@ func test_tab_opens_and_closes_the_phone(t):
 	close_main()
 
 
-func test_b_opens_and_closes_the_backpack(t):
+func test_i_opens_and_closes_the_backpack(t):
 	await open_main()
-	tap(KEY_T)
+	tap(KEY_I)
 	await frames()
-	t.ok(main.panel is CharacterPanel, "T shows me and my backpack")
-	tap(KEY_T)
+	t.ok(main.panel is CharacterPanel, "I shows me and my backpack")
+	tap(KEY_I)
 	await frames()
 	t.eq(main.panel, null, "and T again closes it")
-	tap(KEY_T)
+	tap(KEY_I)
 	await frames()
 	tap(KEY_TAB)
 	await frames()
 	t.ok(main.panel is PhonePanel, "Tab with the backpack open goes to the phone")
-	tap(KEY_T)
+	tap(KEY_I)
 	await frames()
 	t.ok(main.panel is CharacterPanel, "and T goes back")
 	close_main()
@@ -153,8 +153,8 @@ func test_defaults_still_work(t):
 	press(KEY_C)
 	t.ok(main.panel is CraftPanel, "C crafts")
 	main.close_panel()
-	press(KEY_T)
-	t.ok(main.panel is CharacterPanel, "T shows the backpack")
+	press(KEY_I)
+	t.ok(main.panel is CharacterPanel, "I shows the backpack")
 	main.close_panel()
 	press(KEY_TAB)
 	t.ok(main.panel is PhonePanel, "Tab the phone")
@@ -276,7 +276,7 @@ func test_mouse4_map_closes_map(t):
 func test_mouse4_craft_over_panel(t):
 	await open_main()
 	bind("craft", {"mouse": MOUSE_BUTTON_XBUTTON1})
-	press(KEY_T)
+	press(KEY_I)
 	await frames()
 	var backpack: bool = main.panel is CharacterPanel
 	var over: Vector2 = main.panel.get_global_rect().get_center() if main.panel != null else middle_of_screen()

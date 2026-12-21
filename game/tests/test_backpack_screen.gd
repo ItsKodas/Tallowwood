@@ -70,7 +70,7 @@ func test_i_c_q_and_e(t):
 	var main: Main = started[1]
 	_key(main, KEY_I)
 	await _frames(tree)
-	t.ok(main.panel is CharacterPanel, "T shows me")
+	t.ok(main.panel is CharacterPanel, "I shows me")
 	var room := Vector2(main.size.x, main.hud.top_of_bar())
 	t.ok(main.panel.get_rect().get_center().distance_to(room / 2.0) <= 2.0, "in the middle: %s in %s" % [main.panel.get_rect(), room])
 	_key(main, KEY_C)

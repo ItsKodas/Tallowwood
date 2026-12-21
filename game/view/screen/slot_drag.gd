@@ -129,6 +129,9 @@ func target_at(at: Vector2) -> Dictionary:
 			# Not the dark spare slots past the end of a smaller backpack.
 			if slot != -1 and (row.usable < 0 or slot < row.usable):
 				return {"list": one.list, "slot": slot, "rect": row.global_rect_of(slot), "row": row}
+			# Between its slots, or on a dark one, isn't the panel behind it either.
+			if row.get_global_rect().has_point(at):
+				return {}
 		# Anywhere on the panel goes in, where the host finds room. Storage doesn't take from itself, nor from the Off hand.
 		elif one.has("area"):
 			if _list in ["bar", "pack"] and is_instance_valid(one.area) and one.area.is_visible_in_tree() and one.area.get_global_rect().has_point(at):

@@ -87,6 +87,9 @@ static var version := 0
 static var _swap_kept := false
 # The version the file said it was, if a later build wrote it.
 static var _file_version := 0
+# Which actions the file had keys for: {id: true}. Only changed keys are written, so these are the player's own, even one that
+# matches a later default.
+static var _chosen := {}
 static var _drawn := {}
 # What I have now: id -> [main, spare?]. Anything I'm not holding is still at its default.
 static var _now := {}
@@ -101,6 +104,7 @@ static func start(path := kept_in) -> void:
 	build_swap = SWAP_DEFAULT
 	_swap_kept = false
 	_file_version = 0
+	_chosen = {}
 	for action in ACTIONS:
 		_now[action["id"]] = action["keys"].duplicate(true)
 	load_from(path)
@@ -315,6 +319,7 @@ static func load_from(path: String) -> void:
 		elif _now.has(entry):
 			if _usable(value):
 				_now[entry] = value.duplicate(true)
+				_chosen[entry] = true
 			elif _file_version > VERSION:
 				# A later build may know what this means. I keep it as it was.
 				_unknown[entry] = value
@@ -384,7 +389,7 @@ static func _from_before_r() -> void:
 # Before version 6, Turn was T, build mode R and the backpack B. Each takes another's old key, so they move together: those
 # still at their defaults all keep their old keys if anything else heard with one of them holds its new one.
 static func _from_before_t() -> void:
-	var moving := _MOVED_IN_6.filter(func(moved: Array) -> bool: return _now[moved[0]] == defaults(moved[0]))
+	var moving := _MOVED_IN_6.filter(func(moved: Array) -> bool: return _is_untouched(moved[0]))
 	var ids := moving.map(func(moved: Array) -> String: return moved[0])
 	for moved: Array in moving:
 		var id: String = moved[0]
@@ -401,10 +406,15 @@ static func _from_before_i() -> void:
 	_keep_clear_of([["backpack", KEY_T]])
 
 
+# Never changed by the player, nor by an older file's move.
+static func _is_untouched(id: String) -> bool:
+	return not _chosen.has(id) and _now[id] == defaults(id)
+
+
 static func _keep_clear_of(moves: Array) -> void:
 	for moved: Array in moves:
 		var id: String = moved[0]
-		if _now[id] != defaults(id):
+		if not _is_untouched(id):
 			continue
 		var new_key: Dictionary = defaults(id)[0]
 		if ACTIONS.any(func(action): return action["id"] != id and heard_together(id, action["id"]) and _holds(action["id"], new_key)):
