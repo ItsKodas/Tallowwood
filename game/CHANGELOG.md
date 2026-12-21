@@ -3,14 +3,21 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
-- New games earn what they build. Deeds like selling, serving meals and laying paths pay every player points at each
-  tier, and the crew chips them into the stop's tree, a branch for each way of running a stop, to open new things for
-  everyone. Bigger crews pay more per node. The build menu names what you could open next and its node, and the rest of
-  the chapter waits behind question marks. The Café needs every branch. The phone's new Tree app draws it all: what each
-  node opens, costs and needs, buttons to chip in and take back, everyone's points, a switch to let the crew spend yours,
-  and the next deed for each branch. Clicking a "Tree:" card in the build menu opens it there. Old saves
-  keep what they've built and opened. The build menu has new tabs.
+## 0.10.0 (21 December 2026)
+
+- You earn what you can build now. A new game starts with the basics, and deeds like selling, serving meals and laying
+  paths pay every player points as you go. Chip them into the stop's tree to open new things for everyone.
+- The tree has six branches: Shop, Kitchen, Garden, Making, Yard and Comfort. Grow whichever you like first. The Café, at
+  the end, needs some of all of them.
+- The phone's new Tree app shows it all: what each node opens, costs and needs, everyone's points, what finishes the
+  chapter you're in, and the next deed for each branch. Chip in from there, or take your own points back from a node
+  that isn't open yet. A switch lets the crew spend your points.
+- Nodes cost more for a bigger crew, as everyone earns points. A friend who joins for the first time starts with the
+  middle of what the crew has to spend.
+- The build menu has new tabs. It names what you could open next, and the rest waits behind question marks. Click a
+  "Tree:" card to see it in the tree.
+- Old saves keep everything they've built, and start with points for the paths, fences and furniture standing there.
+  Sales, meals and other deeds count from now on.
 
 ## 0.9.0 (21 December 2026)
 - Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
