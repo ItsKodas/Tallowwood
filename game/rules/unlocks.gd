@@ -1,13 +1,21 @@
 class_name Unlocks
 extends RefCounted
 
-# What the stop has earned the right to build, from what it's done: its deeds. The design is
-# docs/superpowers/specs/2026-12-21-progression-design.md, and all the tuning is in the tables here.
+# What the stop has earned the right to build. Its deeds pay each player points at each tier (TIERS), and players chip
+# them into the stop's tree (NODES), which opens what's in each node for everyone. The designs are
+# docs/superpowers/specs/2026-12-21-progression-design.md and 2026-12-21-tech-tree-design.md, and all the tuning is in
+# the tables here.
 #
 # state.open is {what: true} for each build and building piece that's open, and unlocks never close. Land with no open
 # field (tests, and land made by hand) has everything open. state.chapter counts from 1: only things in it and before it
 # show. state.deeds is {deed: count} for every day before today, folded in each morning, and state.deeds_today is today's
 # so far, which the host sends whole about every 5 seconds, so hearing one twice does no harm.
+#
+# state.tiers is {deed: tiers reached}, and each player gets every tier's points. A player is a Steam ID, or "local" for the
+# host off Steam, or "pc:<name>" for someone who came by the port (people's player field, set by Progress.meet).
+# state.spent is {player: points spent}, counting what's in nodes not open yet, state.chipped is {node: {player: points}}
+# for those, state.nodes is {node: true} for the open ones, state.share is {player: true} for those who let the crew spend
+# their points, and state.seen is {player: the last day they played}.
 #
 # A deed is a flat string: a tally ("meals"), one for each item ("sold:loaves", "gathered:stone", "made:flour"), one counted
 # from what stands now ("paths", "used:planks"), or one about whole days ("days", "best_day").
@@ -24,70 +32,146 @@ const DAILY := ["days", "best_day", "best_trucks", "busy_days", "dusk_days"]
 # What's kept in today's tallies only to work out a daily deed.
 const NOT_ADDED := ["dusk"]
 
-# Each chapter is finished by its capstone: everything in needs, and some of of. Finishing one opens the next. The last
-# has no capstone yet: the Café's chapter fills when it's made.
+# Each chapter is finished by its capstone: everything in needs, and some of of. Finishing one opens the next, but one with
+# a node is finished by opening that node, which needs the deeds. The last has no capstone yet: the Café's chapter fills
+# when it's made.
 const CHAPTERS := [
 	{"name": "A patch of dirt", "needs": [], "of": [["guide_done", 1], ["sold:garden_salad", 1], ["took_box", 100], ["sold:loaves", 10]], "some": 1},
 	{"name": "The roadside stall", "needs": [["days", 14]], "of": [["best_day", 600], ["meals", 120], ["took_self", 1200], ["busy_days", 3]], "some": 3},
-	{"name": "The truck stop", "needs": [["days", 30]], "of": [["best_day", 1500], ["meals", 300], ["best_trucks", 25], ["busy_days", 8]], "some": 3},
+	{"name": "The truck stop", "needs": [["days", 30]], "of": [["best_day", 1500], ["meals", 300], ["best_trucks", 25], ["busy_days", 8]], "some": 3, "node": "cafe"},
 	{"name": "The Café", "needs": [], "of": [], "some": 1},
 ]
 
-# Everything that's earned, in the order it shows in its tab. any is the deeds that open it, any one of them: [deed, count],
-# or a list of those that all have to be done. Nothing in any means it opens with its chapter.
+# Everything that's earned, in the order it shows in its tab, and the node of the stop's tree (NODES) that opens it. Nothing
+# in node means it's one of chapter 1's basics, open from the start. guide is the step of the first-days guide that opens
+# it free while the guide's on.
 const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
-	"timber_floor": {"chapter": 1}, "stone_floor": {"chapter": 1}, "timber_wall": {"chapter": 1}, "stone_wall": {"chapter": 1}, "door": {"chapter": 1},
-	"workbench": {"chapter": 1}, "crate": {"chapter": 1}, "wood_stockpile": {"chapter": 1}, "sticks_stockpile": {"chapter": 1},
-	"gravel_path": {"chapter": 1}, "sign": {"chapter": 1}, "honesty_box": {"chapter": 1}, "tank": {"chapter": 1}, "swag": {"chapter": 1},
-	"stump": {"chapter": 1}, "campfire": {"chapter": 1},
-	"help_wanted": {"chapter": 1, "any": [["served", 1], ["guide_at", 7]]},
-	"bell": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"prep_table": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"fridge": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"timber_window": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"stone_window": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"timber_glass_window": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"stone_glass_window": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
-	"serving_window": {"chapter": 1, "any": [["staff_minutes", 30], ["guide_at", 9]]},
+	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
+	"workbench": {}, "crate": {}, "wood_stockpile": {}, "sticks_stockpile": {},
+	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
+	"stump": {}, "campfire": {},
+	"help_wanted": {"node": "shop_1", "guide": 7},
+	"bell": {"node": "shop_1", "guide": 9},
+	"prep_table": {"node": "kitchen_1", "guide": 9},
+	"fridge": {"node": "kitchen_1", "guide": 9},
+	"serving_window": {"node": "kitchen_1", "guide": 9},
+	"timber_window": {"node": "comfort_1", "guide": 9},
+	"stone_window": {"node": "comfort_1", "guide": 9},
+	"timber_glass_window": {"node": "comfort_1", "guide": 9},
+	"stone_glass_window": {"node": "comfort_1", "guide": 9},
 	# Chapter 2: the roadside stall.
-	"shelves": {"chapter": 2, "any": [["took_box", 150], ["meals", 15]]},
-	"stone_stockpile": {"chapter": 2, "any": [["gathered:stone", 150], ["days", 2]]},
-	"planks_stockpile": {"chapter": 2, "any": [["used:planks", 60], ["days", 3]]},
-	"fence": {"chapter": 2, "any": [["paths", 30], ["days", 3]]},
-	"log_bench": {"chapter": 2, "any": [["sat", 20], ["meals", 20]]},
-	"counter": {"chapter": 2, "any": [["took", 400], ["meals", 30]]},
-	"light_post": {"chapter": 2, "any": [["dusk_days", 3]]},
-	"lantern": {"chapter": 2, "any": [["dusk_days", 3]]},
-	"driveway": {"chapter": 2, "any": [["stopped", 20]]},
-	"car_space": {"chapter": 2, "any": [["stopped", 20]]},
-	"bed": {"chapter": 2, "any": [["slept", 5]]},
+	"shelves": {"node": "shop_2"},
+	"counter": {"node": "kitchen_2"},
+	"grass_stockpile": {"node": "garden_1"},
+	"stone_stockpile": {"node": "making_1"},
+	"planks_stockpile": {"node": "making_1"},
+	"fence": {"node": "yard_1"},
+	"driveway": {"node": "yard_2"},
+	"car_space": {"node": "yard_2"},
+	"light_post": {"node": "yard_3"},
+	"lantern": {"node": "yard_3"},
+	"log_bench": {"node": "comfort_2"},
+	"bed": {"node": "comfort_3"},
 	# Chapter 3: the truck stop.
-	"bin": {"chapter": 3, "any": [["meals", 50], ["thrown", 20]]},
-	"menu_board": {"chapter": 3, "any": [["dishes", 3], ["sold:loaves", 10]]},
-	"picnic_table": {"chapter": 3, "any": [["sat", 60], ["meals", 60]]},
-	"gravel_stockpile": {"chapter": 3, "any": [["used:gravel", 200], ["days", 8]]},
-	"bricks_stockpile": {"chapter": 3, "any": [["used:bricks", 200], ["days", 8]]},
-	"stone_path": {"chapter": 3, "any": [["paths", 80], ["days", 8]]},
-	"wall": {"chapter": 3, "any": [["fences", 40], ["days", 8]]},
-	"deck": {"chapter": 3, "any": [["used:planks", 300], ["days", 10]]},
-	"fryer": {"chapter": 3, "any": [["meals", 80], ["best_day", 500]]},
-	"hand_mill": {"chapter": 3, "any": [["picked", 120], ["took", 1000]]},
-	"oven": {"chapter": 3, "any": [["made:flour", 20], ["took", 1500]]},
-	"hotbox": {"chapter": 3, "any": [["hot", 60], ["took_meals", 800]]},
-	"long_bay": {"chapter": 3, "any": [["trucks", 10]]},
-	"sprinkler": {"chapter": 3, "any": [[["tank", 1], ["picked", 250]], ["days", 12]]},
-	"grass_stockpile": {"chapter": 3, "any": [["gathered:grass", 200], ["days", 10]]},
-	"bench": {"chapter": 3, "any": [["served", 150]]},
-	"bbq": {"chapter": 3, "any": [["served", 150]]},
-	"string_lights": {"chapter": 3, "any": [["looks", 10]]},
-	"planter": {"chapter": 3, "any": [["looks", 10]]},
-	"birdbath": {"chapter": 3, "any": [["looks", 10]]},
-	"pond": {"chapter": 3, "any": [["looks", 25]]},
-	"wireless": {"chapter": 3, "any": [["days", 15]]},
-	"donation_box": {"chapter": 3, "any": [["tips", 50]]},
-	"christmas_lights": {"chapter": 3, "any": [["days", 20]]},
+	"menu_board": {"node": "shop_3"},
+	"bin": {"node": "shop_3"},
+	"donation_box": {"node": "shop_4"},
+	"wireless": {"node": "shop_4"},
+	"fryer": {"node": "kitchen_3"},
+	"hotbox": {"node": "kitchen_4"},
+	"bbq": {"node": "kitchen_5"},
+	"sprinkler": {"node": "garden_2"},
+	"planter": {"node": "garden_3"},
+	"birdbath": {"node": "garden_3"},
+	"pond": {"node": "garden_4"},
+	"hand_mill": {"node": "making_2"},
+	"oven": {"node": "making_3"},
+	"gravel_stockpile": {"node": "making_4"},
+	"bricks_stockpile": {"node": "making_4"},
+	"stone_path": {"node": "yard_4"},
+	"wall": {"node": "yard_4"},
+	"long_bay": {"node": "yard_5"},
+	"deck": {"node": "yard_6"},
+	"picnic_table": {"node": "comfort_4"},
+	"bench": {"node": "comfort_4"},
+	"string_lights": {"node": "comfort_5"},
+	"christmas_lights": {"node": "comfort_5"},
 }
+
+# The stop's tree, a branch for each way of running a stop. A node opens what's in it (THINGS) for the whole stop once the
+# points players chip into it reach its cost times the crew (crew()). after is the nodes it needs first. Its things show
+# from its chapter on. capstone is the chapter it ends: it needs that chapter's capstone deeds, and opening it starts the next.
+const BRANCHES := ["shop", "kitchen", "garden", "making", "yard", "comfort"]
+const NODES := {
+	"shop_1": {"chapter": 1, "cost": 3, "after": []},
+	"shop_2": {"chapter": 2, "cost": 6, "after": ["shop_1"]},
+	"shop_3": {"chapter": 3, "cost": 12, "after": ["shop_2"]},
+	"shop_4": {"chapter": 3, "cost": 16, "after": ["shop_3"]},
+	"kitchen_1": {"chapter": 1, "cost": 4, "after": []},
+	"kitchen_2": {"chapter": 2, "cost": 6, "after": ["kitchen_1"]},
+	"kitchen_3": {"chapter": 3, "cost": 12, "after": ["kitchen_2"]},
+	"kitchen_4": {"chapter": 3, "cost": 16, "after": ["kitchen_3", "shop_3"]},
+	"kitchen_5": {"chapter": 3, "cost": 20, "after": ["kitchen_4", "comfort_4"]},
+	"garden_1": {"chapter": 2, "cost": 5, "after": []},
+	"garden_2": {"chapter": 3, "cost": 12, "after": ["garden_1"]},
+	"garden_3": {"chapter": 3, "cost": 14, "after": ["garden_2"]},
+	"garden_4": {"chapter": 3, "cost": 20, "after": ["garden_3", "yard_4"]},
+	"making_1": {"chapter": 2, "cost": 6, "after": []},
+	"making_2": {"chapter": 3, "cost": 10, "after": ["making_1", "garden_1"]},
+	"making_3": {"chapter": 3, "cost": 16, "after": ["making_2", "kitchen_2"]},
+	"making_4": {"chapter": 3, "cost": 14, "after": ["making_1"]},
+	"yard_1": {"chapter": 2, "cost": 5, "after": []},
+	"yard_2": {"chapter": 2, "cost": 8, "after": ["yard_1"]},
+	"yard_3": {"chapter": 2, "cost": 8, "after": ["yard_1"]},
+	"yard_4": {"chapter": 3, "cost": 12, "after": ["yard_1"]},
+	"yard_5": {"chapter": 3, "cost": 16, "after": ["yard_2"]},
+	"yard_6": {"chapter": 3, "cost": 14, "after": ["yard_4", "making_1"]},
+	"comfort_1": {"chapter": 1, "cost": 3, "after": []},
+	"comfort_2": {"chapter": 2, "cost": 6, "after": ["comfort_1"]},
+	"comfort_3": {"chapter": 2, "cost": 8, "after": ["comfort_2"]},
+	"comfort_4": {"chapter": 3, "cost": 12, "after": ["comfort_2"]},
+	"comfort_5": {"chapter": 3, "cost": 14, "after": ["comfort_4", "yard_3"]},
+	# Nobody gets here by one business alone.
+	"cafe": {"chapter": 3, "cost": 40, "after": ["shop_3", "kitchen_4", "garden_2", "making_3", "yard_5", "comfort_4"], "capstone": 3, "name": "The Café"},
+}
+
+# Each deed's tiers, and the business it's for. Reaching a tier pays every player of the stop its points (points()). Each
+# business pays BUDGET over all its tiers however many deeds it has, so a meal, which ticks several, earns no faster than a
+# plank. BUDGET is over 1.3 times what the Café and every node it needs cost (198), so any one business can get there.
+const BUDGET := 270
+# How a deed's share of its business's budget is split over its tiers: the last pays most.
+const WEIGHTS := [1, 2, 4, 7, 11]
+const TIERS := {
+	"meals": ["Kitchen", [10, 40, 120, 350, 1000]],
+	"took_meals": ["Kitchen", [80, 400, 1500, 5000, 15000]],
+	"hot": ["Kitchen", [10, 50, 150, 400, 1000]],
+	"dishes": ["Kitchen", [1, 2, 3, 4, 6]],
+	"served": ["Shop", [10, 50, 200, 600, 2000]],
+	"took": ["Shop", [100, 500, 2000, 7000, 20000]],
+	"took_self": ["Shop", [50, 250, 1000, 3000, 8000]],
+	"tips": ["Shop", [5, 25, 100, 300, 800]],
+	"picked": ["Garden", [20, 80, 250, 700, 2000]],
+	"took_box": ["Garden", [20, 150, 600, 2000, 6000]],
+	"gathered:grass": ["Garden", [30, 150, 500, 1500, 4000]],
+	"made": ["Making", [5, 30, 120, 400, 1200]],
+	"gathered:stone": ["Making", [30, 150, 500, 1500, 4000]],
+	"used:planks": ["Making", [20, 80, 250, 600, 1500]],
+	"stopped": ["Yard", [10, 50, 200, 700, 2500]],
+	"trucks": ["Yard", [3, 15, 60, 200, 600]],
+	"paths": ["Yard", [10, 40, 100, 250, 500]],
+	"fences": ["Yard", [8, 30, 80, 200, 400]],
+	"sat": ["Comfort", [10, 50, 200, 600, 2000]],
+	"slept": ["Comfort", [2, 7, 20, 50, 120]],
+	"looks": ["Comfort", [3, 10, 25, 50, 100]],
+	"dusk_days": ["Comfort", [1, 5, 15, 40, 100]],
+	"days": ["Days", [3, 10, 30, 60, 120]],
+	"best_day": ["Days", [150, 400, 1000, 2000, 4000]],
+	"busy_days": ["Days", [1, 5, 15, 40, 100]],
+	"best_trucks": ["Days", [3, 10, 25, 50, 100]],
+}
+# Players are seen on a day when they play on it, and the crew is everyone seen on any of the last this many.
+const CREW_DAYS := 10
 
 # What each deed asks, for one and for more. %s is the count, with a $ before it for money.
 const WORDS := {
@@ -118,6 +202,7 @@ const WORDS := {
 	"fences": ["Put up a fence piece", "Put up %s fence pieces"],
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
 	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
+	"made": ["Make something", "Make %s things"],
 }
 const MONEY := ["took_box", "took_self", "took", "took_meals", "tips", "best_day"]
 # Item deeds: the verb before the item.
@@ -144,7 +229,8 @@ static func is_item_open(state: Dictionary, item: String) -> bool:
 	return true
 
 
-# A broken save's fields are mended: a broken open list goes, so it's worked out again as for a save from before.
+# A broken save's fields are mended: a broken open list goes, so it's worked out again as for a save from before. A save
+# from before the tree gets one (for_tree).
 static func drop_bad(state: Dictionary) -> void:
 	if state.has("open") and not state.open is Dictionary:
 		state.erase("open")
@@ -154,15 +240,31 @@ static func drop_bad(state: Dictionary) -> void:
 		if not state.get(field) is Dictionary:
 			state[field] = {}
 	state.chapter = clampi(int(state.get("chapter", 1)) if state.get("chapter") is int else 1, 1, CHAPTERS.size())
+	if not state.has("nodes"):
+		for_tree(state)
+	for field in TREE_FIELDS:
+		if not state.get(field) is Dictionary:
+			state[field] = {}
+
+
+const TREE_FIELDS := ["nodes", "tiers", "spent", "chipped", "share", "seen"]
 
 
 # The fields new land starts with.
 static func fresh() -> Dictionary:
 	var open := {}
 	for what: String in THINGS:
-		if THINGS[what].chapter == 1 and THINGS[what].get("any", []).is_empty():
+		if not THINGS[what].has("node"):
 			open[what] = true
-	return {"open": open, "chapter": 1, "deeds": {}, "deeds_today": {}}
+	var out := {"open": open, "chapter": 1, "deeds": {}, "deeds_today": {}}
+	for field in TREE_FIELDS:
+		out[field] = {}
+	return out
+
+
+# The chapter something shows from.
+static func chapter_of(what: String) -> int:
+	return NODES[THINGS[what].node].chapter if THINGS[what].has("node") else 1
 
 
 # A save from before: it starts in the chapter of its furthest build, with every earlier chapter open, and everything
@@ -171,17 +273,44 @@ static func for_old(state: Dictionary) -> void:
 	var chapter := 1
 	for build: Variant in state.get("builds", {}).values():
 		if build is Dictionary and THINGS.has(build.get("what")):
-			chapter = maxi(chapter, THINGS[build.what].chapter)
+			chapter = maxi(chapter, chapter_of(build.what))
 	var fields := fresh()
 	for what: String in THINGS:
-		if THINGS[what].chapter < chapter or THINGS[what].chapter == chapter and THINGS[what].get("any", []).is_empty():
-			fields.open[what] = true
-		elif Tutorial.is_on(state) and THINGS[what].chapter == 1:
+		if chapter_of(what) < chapter or Tutorial.is_on(state) and THINGS[what].has("guide"):
 			fields.open[what] = true
 	for what in built(state):
 		fields.open[what] = true
 	fields.chapter = chapter
 	state.merge(fields, true)
+	for_tree(state)
+
+
+# A save from before the tree: every node holding anything built or open is the stop's, with the nodes it needs first.
+# The tiers the counts so far reach are paid, and everyone here before gets all of them (Progress.meet).
+static func for_tree(state: Dictionary) -> void:
+	var nodes := {}
+	for what: String in built(state) + state.open.keys():
+		if THINGS.has(what) and THINGS[what].has("node"):
+			_own(nodes, THINGS[what].node)
+	for field in TREE_FIELDS:
+		state[field] = {}
+	state.nodes = nodes
+	var stand := standing(state)
+	for deed: String in TIERS:
+		var at := tiers_at(state, deed, stand)
+		if at > 0:
+			state.tiers[deed] = at
+	for person: Variant in state.get("people", {}).values():
+		if person is Dictionary:
+			person.old_crew = true
+
+
+static func _own(nodes: Dictionary, node: String) -> void:
+	if nodes.has(node):
+		return
+	nodes[node] = true
+	for before: String in NODES[node].after:
+		_own(nodes, before)
 
 
 # Every earned kind standing now, half built or hung: what's ever been built stays open.
@@ -259,18 +388,8 @@ static func _finished_guide(state: Dictionary) -> bool:
 	return guide is Dictionary and guide.get("done", false) and not guide.get("skipped", false)
 
 
-# Each way something opens: a list of [deed, count] that all have to be done.
-static func ways(what: String) -> Array:
-	return THINGS[what].get("any", []).map(func(one): return one if one[0] is Array else [one])
-
-
 static func is_done(state: Dictionary, way: Array, stand: Dictionary) -> bool:
 	return way.all(func(deed): return value(state, deed[0], stand) >= deed[1])
-
-
-# How far along a way is, from 0 to 1: its least done deed.
-static func how_far(state: Dictionary, way: Array, stand: Dictionary) -> float:
-	return way.map(func(deed): return clampf(value(state, deed[0], stand) / float(deed[1]), 0.0, 1.0)).min()
 
 
 static func is_capstone_met(state: Dictionary, chapter: int, stand: Dictionary) -> bool:
@@ -280,24 +399,206 @@ static func is_capstone_met(state: Dictionary, chapter: int, stand: Dictionary) 
 	return is_done(state, cap.needs, stand) and cap.of.filter(func(deed): return is_done(state, [deed], stand)).size() >= cap.some
 
 
-# What's newly open, for the host: {open: every new one, news: the ones earned now, which everyone hears about, chapter,
-# from: the chapter before}, or {} for nothing.
+# Whether a chapter's finished, with nodes opening now.
+static func _is_finished(state: Dictionary, chapter: int, stand: Dictionary, nodes: Array) -> bool:
+	var cap: Dictionary = CHAPTERS[chapter - 1]
+	if cap.has("node"):
+		return state.get("nodes", {}).has(cap.node) or cap.node in nodes
+	return is_capstone_met(state, chapter, stand)
+
+
+# What's newly open, for the host: {open: every new thing, news: the ones earned now, which everyone hears about, nodes:
+# the nodes opening, free: those of them that came free, chapter, from: the chapter before}, or {} for nothing.
 static func newly_open(state: Dictionary) -> Dictionary:
 	if not is_on(state):
 		return {}
 	var stand := standing(state)
-	var was := int(state.get("chapter", 1))
-	var chapter := was
-	while chapter < CHAPTERS.size() and is_capstone_met(state, chapter, stand):
-		chapter += 1
+	var owned: Dictionary = state.get("nodes", {})
+	var nodes := []
+	for node: String in NODES:
+		if not owned.has(node) and why_not(state, node, stand) == "" and chipped_in(state, node) >= cost(state, node):
+			nodes.append(node)
 	var quiet: Array = built(state).filter(func(what): return not state.open.has(what))
+	var guide_at := value(state, "guide_at", stand) if Tutorial.is_on(state) else 0.0
 	var news := []
 	for what: String in THINGS:
-		if not state.open.has(what) and not what in quiet and THINGS[what].chapter <= chapter and (ways(what).is_empty() or ways(what).any(func(way): return is_done(state, way, stand))):
+		var it: Dictionary = THINGS[what]
+		if not state.open.has(what) and not what in quiet and (it.get("node", "") in nodes or guide_at >= it.get("guide", INF)):
 			news.append(what)
-	if quiet.is_empty() and news.is_empty() and chapter == was:
+	# A node whose things are all open, by the guide or built from plans made before, is the stop's for nothing.
+	var free := []
+	for node: String in NODES:
+		var inside := things_in(node)
+		if not owned.has(node) and not node in nodes and not inside.is_empty() and inside.all(func(what): return state.open.has(what) or what in quiet or what in news):
+			free.append(node)
+	nodes.append_array(free)
+	var was := int(state.get("chapter", 1))
+	var chapter := was
+	while chapter < CHAPTERS.size() and _is_finished(state, chapter, stand, nodes):
+		chapter += 1
+	if quiet.is_empty() and news.is_empty() and nodes.is_empty() and chapter == was:
 		return {}
-	return {"open": quiet + news, "news": news, "chapter": chapter, "from": was}
+	return {"open": quiet + news, "news": news, "nodes": nodes, "free": free, "chapter": chapter, "from": was}
+
+
+# What a node opens, in the order it shows.
+static func things_in(node: String) -> Array:
+	return THINGS.keys().filter(func(what): return THINGS[what].get("node", "") == node)
+
+
+# "Kitchen 3", or the Café.
+static func node_name(node: String) -> String:
+	return NODES[node].get("name", node.capitalize())
+
+
+# A thing's name, as the build menu has it.
+static func thing_name(what: String) -> String:
+	return Things.PIECES[what].name if Things.PIECES.has(what) else Things.BUILDS[what].name
+
+
+# What reaching tier (from 0) of a deed pays each player.
+static func points(deed: String, tier: int) -> int:
+	var business: String = TIERS[deed][0]
+	var many := TIERS.values().filter(func(one): return one[0] == business).size()
+	var weights: int = WEIGHTS.reduce(func(sum, one): return sum + one, 0)
+	return maxi(1, roundi(BUDGET * WEIGHTS[tier] / float(many * weights)))
+
+
+# How many of a deed's tiers its count has reached.
+static func tiers_at(state: Dictionary, deed: String, stand: Dictionary) -> int:
+	var got := value(state, deed, stand)
+	return TIERS[deed][1].filter(func(at): return got >= at).size()
+
+
+# The tiers newly reached, for the host: {deed: tiers reached now}.
+static func new_tiers(state: Dictionary, stand: Dictionary) -> Dictionary:
+	var out := {}
+	var had: Dictionary = state.get("tiers", {})
+	for deed: String in TIERS:
+		var now := tiers_at(state, deed, stand)
+		if now > int(had.get(deed, 0)):
+			out[deed] = now
+	return out
+
+
+# What the tiers from had to now pay each player: {deed: tiers reached} each.
+static func paid(had: Dictionary, now: Dictionary) -> int:
+	var out := 0
+	for deed: String in now:
+		if TIERS.has(deed):
+			for tier in range(int(had.get(deed, 0)), mini(int(now[deed]), WEIGHTS.size())):
+				out += points(deed, tier)
+	return out
+
+
+# What the stop's deeds have paid each player so far.
+static func earned(state: Dictionary) -> int:
+	return paid({}, state.get("tiers", {}))
+
+
+# Who plays as name, or "" before they're known.
+static func player_of(state: Dictionary, name: String) -> String:
+	var person: Variant = state.get("people", {}).get(name)
+	return str(person.get("player", "")) if person is Dictionary else ""
+
+
+# A player's points left to spend.
+static func balance(state: Dictionary, player: String) -> int:
+	return earned(state) - int(state.get("spent", {}).get(player, 0))
+
+
+# Who's played on any of the last CREW_DAYS days, and at least 1.
+static func crew(state: Dictionary) -> int:
+	var day := int(state.get("day", 1))
+	return maxi(1, state.get("seen", {}).values().filter(func(seen): return int(seen) > day - CREW_DAYS).size())
+
+
+# What a node costs now. It opens once what's in it reaches this.
+static func cost(state: Dictionary, node: String) -> int:
+	return NODES[node].cost * crew(state)
+
+
+static func chipped_in(state: Dictionary, node: String) -> int:
+	return state.get("chipped", {}).get(node, {}).values().reduce(func(sum, many): return sum + many, 0)
+
+
+# Someone new starts with the middle of what everyone known has to spend, or all of it with nobody known.
+static func newcomer_balance(state: Dictionary) -> int:
+	var all: Array = state.get("spent", {}).keys().map(func(player): return balance(state, player))
+	if all.is_empty():
+		return earned(state)
+	all.sort()
+	var middle := floori(all.size() / 2.0)
+	return all[middle] if all.size() % 2 == 1 else floori((all[middle - 1] + all[middle]) / 2.0)
+
+
+const NO_NODE := "There's no %s in the tree."
+const IS_OPEN := "%s is open already."
+const NOT_YET_NODE := "%s isn't in this chapter."
+const NEEDS := "%s needs %s first."
+const NEEDS_DEEDS := "%s needs the chapter's last deeds first: %s."
+const NO_POINTS := "No points to put in."
+const NONE_IN := "None of those points are in %s."
+
+
+# Why a node can't be chipped into now, or "".
+static func why_not(state: Dictionary, node: String, stand: Dictionary) -> String:
+	if not NODES.has(node):
+		return NO_NODE % node
+	var it: Dictionary = NODES[node]
+	if state.get("nodes", {}).has(node):
+		return IS_OPEN % node_name(node)
+	if it.chapter > int(state.get("chapter", 1)):
+		return NOT_YET_NODE % node_name(node)
+	var missing: Array = it.after.filter(func(one): return not state.get("nodes", {}).has(one))
+	if not missing.is_empty():
+		return NEEDS % [node_name(node), Things.names(missing.map(func(one): return node_name(one)))]
+	if it.has("capstone") and not is_capstone_met(state, it.capstone, stand):
+		var cap: Dictionary = CHAPTERS[it.capstone - 1]
+		return NEEDS_DEEDS % [node_name(node), ", ".join((cap.needs + cap.of).map(func(deed): return "%s (%s)" % [words(deed), progress(state, deed, stand)]))]
+	return ""
+
+
+# The tree's own changes, on every PC. See the top for the fields.
+static func apply(to: Dictionary, change: Dictionary) -> void:
+	match change.do:
+		"tiers":
+			to.get_or_add("tiers", {}).merge(change.tiers, true)
+		"chip":
+			var chipped: Dictionary = to.get_or_add("chipped", {})
+			var into: Dictionary = chipped.get_or_add(change.node, {})
+			into[change.player] = into.get(change.player, 0) + change.many
+			if into[change.player] <= 0:
+				into.erase(change.player)
+			if into.is_empty():
+				chipped.erase(change.node)
+			var spent: Dictionary = to.get_or_add("spent", {})
+			spent[change.player] = spent.get(change.player, 0) + change.many
+		"player":
+			if to.people.get(change.name) is Dictionary:
+				to.people[change.name].player = change.player
+				to.people[change.name].erase("old_crew")
+			if change.has("spent"):
+				to.get_or_add("spent", {})[change.player] = change.spent
+		"seen":
+			for player: String in change.players:
+				to.get_or_add("seen", {})[player] = change.day
+		"share":
+			if change.on:
+				to.get_or_add("share", {})[change.player] = true
+			else:
+				to.get_or_add("share", {}).erase(change.player)
+		"unlock":
+			# What was in a node that's opened is spent, but given back if it came free.
+			var nodes: Dictionary = to.get_or_add("nodes", {})
+			var chipped: Dictionary = to.get_or_add("chipped", {})
+			for node: String in change.get("nodes", []):
+				nodes[node] = true
+				if node in change.get("free", []):
+					var spent: Dictionary = to.get_or_add("spent", {})
+					for player: String in chipped.get(node, {}):
+						spent[player] = spent.get(player, 0) - chipped[node][player]
+				chipped.erase(node)
 
 
 # Today's deeds so far, from the host's today.
@@ -321,6 +622,7 @@ static func of_today(today: Dictionary) -> Dictionary:
 	var made: Dictionary = today.get("made", {})
 	for item: String in made:
 		out["made:" + item] = made[item]
+		_add(out, "made", made[item])
 	for key in ["stopped", "trucks", "fed_trucks", "served", "took_box", "took_self", "tips", "sat", "dusk", "slept"]:
 		if today.get(key, 0) > 0:
 			out[key] = today[key]
@@ -367,38 +669,35 @@ static func progress(state: Dictionary, deed: Array, stand: Dictionary) -> Strin
 	return ("$%d/$%d" if deed[0] in MONEY else "%d/%d") % [got, deed[1]]
 
 
-# The way nearest done, for a next tile: [words, progress], and every way with its progress for its tooltip.
-static func nearest(state: Dictionary, what: String, stand: Dictionary) -> Dictionary:
-	var best: Array = []
-	var best_far := -1.0
-	var lines := []
-	for way: Array in ways(what):
-		# The guide's steps only mean something while it's on.
-		if not Tutorial.is_on(state) and way.any(func(deed): return deed[0] == "guide_at"):
-			continue
-		var far := how_far(state, way, stand)
-		if far > best_far:
-			best_far = far
-			best = way
-		lines.append(" and ".join(way.map(func(deed): return "%s (%s)" % [words(deed), progress(state, deed, stand)])))
-	if best.is_empty():
+const TREE_TIP := "%s in the stop's tree opens this, with %s. It costs %d points%s, and %d are in it. Players chip their points in."
+const CREW_TIP := ", %d for each of the %d who've played in the last %d days"
+const GUIDE_STEP := "Guide step %d opens it"
+
+
+# What a next card says: {words, progress, tip}. In the tree: "Tree: Kitchen 3, 8 points" and what's in it.
+static func tree_line(state: Dictionary, what: String) -> Dictionary:
+	var it: Dictionary = THINGS.get(what, {})
+	if Tutorial.is_on(state) and it.has("guide"):
+		return {"words": GUIDE_STEP % it.guide, "progress": "", "tip": GUIDE_STEP % it.guide}
+	if not it.has("node"):
 		return {"words": "", "progress": "", "tip": ""}
-	# The least done of the nearest way is what's shown.
-	var least: Array = best[0]
-	for deed: Array in best:
-		if how_far(state, [deed], stand) < how_far(state, [least], stand):
-			least = deed
-	return {"words": words(least), "progress": progress(state, least, stand), "tip": "Opens when you:\n" + "\nor ".join(lines)}
+	var node: String = it.node
+	var named := node_name(node)
+	var price := cost(state, node)
+	var others: Array = things_in(node).filter(func(one): return one != what).map(func(one): return thing_name(one))
+	var crew_line := CREW_TIP % [NODES[node].cost, crew(state), CREW_DAYS] if crew(state) > 1 else ""
+	return {"words": "Tree: %s, %d points" % [named, price], "progress": "%d in" % chipped_in(state, node),
+		"tip": TREE_TIP % [named, Things.names(others) if not others.is_empty() else "nothing else", price, crew_line, chipped_in(state, node)]}
 
 
-# OPEN, NEXT or LATER for each of whats that shows in its tab, in the order they show: what's open, the next one to earn,
+# OPEN, NEXT or LATER for each of whats that shows in its tab, in the order they show: what's open, what's next to earn,
 # then the rest of this chapter. Later chapters aren't shown.
 const OPEN := ""
 const NEXT := "next"
 const LATER := "later"
 
 
-# Things that open by the same deeds as the next one show as next too.
+# What can be chipped into now is next, and so is what the guide opens while it's on.
 static func listed(state: Dictionary, whats: Array) -> Array:
 	if not is_on(state):
 		return whats.map(func(what): return [what, OPEN])
@@ -407,16 +706,21 @@ static func listed(state: Dictionary, whats: Array) -> Array:
 	var ranked := range(whats.size()).map(func(i): return [keys.find(whats[i]), i])
 	ranked.sort_custom(func(one, other): return one[0] < other[0] or one[0] == other[0] and one[1] < other[1])
 	var open := []
-	var locked := []
+	var next := []
+	var later := []
 	var chapter := int(state.get("chapter", 1))
+	var is_guide := Tutorial.is_on(state)
 	for rank: Array in ranked:
 		var what: String = whats[rank[1]]
 		if is_open(state, what):
 			open.append([what, OPEN])
-		elif THINGS[what].chapter <= chapter:
-			var is_next: bool = locked.is_empty() or THINGS[what].get("any", []) == THINGS[locked[0][0]].get("any", [])
-			locked.append([what, NEXT if is_next else LATER])
-	return open + locked
+		elif chapter_of(what) <= chapter:
+			var it: Dictionary = THINGS[what]
+			if is_guide and it.has("guide") or it.has("node") and why_not(state, it.node, {}) == "":
+				next.append([what, NEXT])
+			else:
+				later.append([what, LATER])
+	return open + next + later
 
 
 # The chapter's name, with its number.

@@ -234,15 +234,14 @@ func deeds_changed() -> void:
 	_deeds_old = true
 
 
-# The deed on each locked card, with what stands worked out once for them all.
+# What opens each locked card.
 func _show_deeds() -> void:
 	_deeds_old = false
 	var locked := tiles().filter(func(tile): return tile.lock != Unlocks.OPEN)
 	if locked.is_empty():
 		return
-	var stand := Unlocks.standing(Session.state)
 	for tile in locked:
-		tile.show_deed(stand)
+		tile.show_deed()
 
 
 # Things opened: their tabs get a dot, unless it's the tab I'm looking at, and the cards are made again.
@@ -451,9 +450,9 @@ class Tile:
 	var _shot: Texture2D
 	var _make := ""
 	var _is_short := false
-	# Unlocks.OPEN, NEXT (darkened, with the deed that opens it) or LATER (blacked out, with a question mark).
+	# Unlocks.OPEN, NEXT (darkened, with the node of the tree that opens it) or LATER (blacked out, with a question mark).
 	var lock := Unlocks.OPEN
-	# For NEXT: the deed nearest done, and how far it's got.
+	# For NEXT: the node that opens it and its cost, and what's in it.
 	var _deed := ""
 	var _progress := ""
 	# {item, text, is_short} for each thing it takes.
@@ -663,11 +662,11 @@ class Tile:
 		disabled = true
 		queue_redraw()
 
-	# What opens it, or only that it's for later. stand is Unlocks.standing, worked out once for every card.
-	func show_deed(stand: Dictionary) -> void:
+	# What opens it, or only that it's for later.
+	func show_deed() -> void:
 		var deed := _deed
 		if lock == Unlocks.NEXT:
-			var near := Unlocks.nearest(Session.state, what, stand)
+			var near := Unlocks.tree_line(Session.state, what)
 			_deed = near.words
 			_progress = near.progress
 			tooltip_text = "%s\n%s" % [title(), near.tip]

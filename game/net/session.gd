@@ -618,7 +618,17 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_places[player].moves = state.people[player].get("moves", 0)
 	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
+	world.progress.meet(player, _player_of(peer))
 	return player
+
+
+# Who's playing, for the stop's points (Unlocks): their Steam ID, or "local" for the host off Steam, so one PC's characters
+# share them. "" for someone who came by the port: they're known by their character.
+func _player_of(peer: int) -> String:
+	if peer == Link.HOST:
+		return str(steam.my_id()) if steam != null and steam.is_on() else "local"
+	var id := _link.steam_id_of(peer)
+	return str(id) if id != 0 else ""
 
 
 # Everywhere someone's known by name, on every PC and in what only the host keeps. They're always away when it happens.
