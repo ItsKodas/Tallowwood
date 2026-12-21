@@ -13,7 +13,10 @@ const SECRET := "What it opens is a mystery till you can chip in."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
 const GUIDE_FREE := "The first-days guide opens this free."
-const CREW_WHY := "The crew is how many play a day, over the last %d days." % Unlocks.CREW_DAYS
+const CREW_WHY := "That counts who's played today and who shares points, or the usual crew over %d days if it's more." % Unlocks.CREW_DAYS
+const CAFE_ENDS := "Open %s to finish it. Click it on the tree."
+const ANY_OF := "Any %d of these"
+const AND_ANY_OF := "And any %d of these"
 const IN := "%d of %d in"
 const MINE := "%d of them yours"
 const FROM_SHARED := "%d from crew who share"
@@ -31,6 +34,8 @@ const POINTS := "points"
 const DAYS := "Days"
 # What can change what's shown.
 const HEARS := ["deeds", "tiers", "chip", "unlock", "share", "player", "seen", "crew_days", "build", "piece", "person", "renamed", "tutorial", "morning"]
+# What changes what stands, for the deeds counted from it.
+const STANDS := ["build", "piece"]
 const WORDS := Brush.WORDS - 1
 const WIDE := ParkingApp.WIDE
 const INNER := ParkingApp.INNER
@@ -49,6 +54,10 @@ var _body: HBoxContainer
 var _below := Chunky.stack([], 8)
 var _scroll := ChunkyScroll.new(_below)
 var _is_stale := true
+# What stands (Unlocks.standing), counted again only when the Points tab needs it: nothing on Node goes by it.
+var _stand := {}
+var _stand_is_old := true
+var _were_here := []
 # What the panel's showing, as _node_parts and _points_parts say it, so it's only made again when that changes.
 var _shown := []
 # The node to pick once the phone's up, as it says where to go before it is.
@@ -86,8 +95,11 @@ func _init() -> void:
 
 func _ready() -> void:
 	Session.changed.connect(func(change: Dictionary):
-		if change.do in HEARS:
-			_is_stale = true)
+		# A person changes with every pocketful. Only who's here matters.
+		if change.do in HEARS and (change.do != "person" or Session.people_here() != _were_here):
+			_is_stale = true
+		if change.do in STANDS:
+			_stand_is_old = true)
 	# Pictures and ticks are sized for the window.
 	get_window().size_changed.connect(func():
 		_shown = []
@@ -135,7 +147,11 @@ func refresh() -> void:
 	_yours.visible = is_on
 	if not is_on:
 		return
-	var stand := Unlocks.standing(state)
+	_were_here = Session.people_here()
+	if _stand_is_old and tab == POINTS:
+		_stand_is_old = false
+		_stand = Unlocks.standing(state)
+	var stand := _stand
 	var me := Unlocks.player_of(state, Session.me)
 	map.nodes = shown_nodes(state, stand)
 	if map.nodes.has(_waits_for):
@@ -215,14 +231,13 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 		for deed: Array in Unlocks.scaled(state, cap.needs):
 			out.append(_deed_check(state, deed, stand))
 		if not cap.of.is_empty():
-			out.append(["words", "And any %d of these" % cap.some if cap.some < cap.of.size() else "And these", Chunky.FAINT])
+			out.append(["words", AND_ANY_OF % cap.some, Chunky.FAINT])
 			for deed: Array in Unlocks.scaled(state, cap.of):
 				out.append(_deed_check(state, deed, stand))
 	var price := Unlocks.cost(state, node)
 	var many := Unlocks.chipped_in(state, node)
 	out.append(["words", Unlocks.cost_words(state, node), Brush.LIGHT])
-	var mine := int(state.chipped.get(node, {}).get(me, 0))
-	var can_take := Unlocks.can_take(state, me, node)
+	var mine := Unlocks.own_in(state, me, node)
 	out.append(["bar", many, price])
 	out.append(["words", IN % [many, price] + (". " + MINE % mine if mine > 0 else "") + ".", Brush.LIGHT])
 	if why == "":
@@ -241,14 +256,12 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 		elif shared > 0:
 			out.append(["words", "You've %d, and %s." % [purse - shared, FROM_SHARED % shared], Chunky.FAINT])
 	# Points can come back out even if what the node needs has changed since.
-	if why == "" or can_take > 0:
+	if why == "" or mine > 0:
 		var takes := []
 		for some: int in [1, 5]:
-			takes.append([str(some), some, "" if some <= can_take else NONE_TO_TAKE if can_take == 0 else "Only %d to take back." % can_take])
-		takes.append(["All", can_take, "" if can_take > 0 else NONE_TO_TAKE])
-		out.append(["buttons", TAKE_BACK if can_take > 0 else NONE_IN, "unchip", node, takes])
-		if can_take > mine:
-			out.append(["words", "%s%s." % ["Yours first, then " if mine > 0 else "", FROM_SHARED % (can_take - mine)], Chunky.FAINT])
+			takes.append([str(some), some, "" if some <= mine else NONE_TO_TAKE if mine == 0 else "Only %d to take back." % mine])
+		takes.append(["All", mine, "" if mine > 0 else NONE_TO_TAKE])
+		out.append(["buttons", TAKE_BACK if mine > 0 else NONE_IN, "unchip", node, takes])
 	if why == "":
 		out.append_array(needs)
 	if Unlocks.cost_crew(state) > 1:
@@ -257,13 +270,32 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 
 
 static func _deed_check(state: Dictionary, deed: Array, stand: Dictionary) -> Array:
-	return ["check", Unlocks.asks(state, deed), Unlocks.is_done(state, [deed], stand), Unlocks.progress(state, deed, stand)]
+	if deed[0] == "":
+		return ["check", TreeMap.UNKNOWN, false, ""]
+	return ["check", Unlocks.asks(state, deed), Unlocks.is_done(state, [deed], stand), Unlocks.progress(state, deed, stand) if deed[1] > 1 else ""]
+
+
+# What finishes the chapter. One a capstone ends points to it, as its own page has the rest.
+static func _goal_parts(state: Dictionary, stand: Dictionary) -> Array:
+	var goals := Unlocks.goals(state, stand)
+	if goals.node != "":
+		var name := Unlocks.node_name(goals.node)
+		return [["words", CAFE_ENDS % (name.left(1).to_lower() + name.substr(1)), Brush.LIGHT]]
+	if goals.needs.is_empty() and goals.of.is_empty():
+		return []
+	var out: Array = [["words", "To finish it", Chunky.FAINT]] + goals.needs.map(func(deed): return _deed_check(state, deed, stand))
+	if not goals.of.is_empty():
+		out.append(["words", (ANY_OF if goals.needs.is_empty() else AND_ANY_OF) % goals.some, Chunky.FAINT])
+		out.append_array(goals.of.map(func(deed): return _deed_check(state, deed, stand)))
+	return out
 
 
 # Everyone's points, whether the crew can spend mine, and the deed nearest paying for each kind of business.
 static func points_parts(state: Dictionary, my_name: String, stand: Dictionary) -> Array:
 	var me := Unlocks.player_of(state, my_name)
-	var out := [["words", Unlocks.chapter_name(int(state.get("chapter", 1))), Chunky.FAINT], ["title", "To spend", ""]]
+	var out := [["title", Unlocks.chapter_name(int(state.get("chapter", 1))), ""]]
+	out.append_array(_goal_parts(state, stand))
+	out.append(["title", "To spend", ""])
 	for one: Dictionary in crew_of(state, my_name):
 		out.append(["player", one.name, one.points, one.is_here, one.shares])
 	out.append(["share", state.share.has(me)])
@@ -308,7 +340,7 @@ func _fill(parts: Array) -> void:
 func _made(part: Array) -> Control:
 	match part[0]:
 		"title":
-			var title := PhonePanel.head(part[1])
+			var title := PhonePanel.words(part[1], Chunky.TITLE, Brush.LIGHT, INNER if part[2] == "" else INNER - 60.0)
 			return Chunky.row([title, Chunky.label(part[2], WORDS, GOOD)], 6) if part[2] != "" else title
 		"thing":
 			return _thing(part[1])
@@ -375,7 +407,7 @@ func _player(name: String, points: int, is_here: bool, shares: bool) -> Control:
 
 func _share(is_on: bool) -> Control:
 	var button := ChunkyButton.new([{"words": "On" if is_on else "Off", "size": WORDS}], func(): Session.ask("share", {"on": not is_on}), is_on)
-	button.tooltip_text = "Whoever's playing can chip your points in, and take them back out"
+	button.tooltip_text = "Whoever's playing can chip your points in, while you're here or away"
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	buttons["share"] = button
 	return Chunky.row([button, PhonePanel.words(SHARES, WORDS, Brush.LIGHT, INNER - 70.0)], 8)

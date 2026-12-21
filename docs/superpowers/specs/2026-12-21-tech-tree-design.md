@@ -59,6 +59,8 @@ picks must be able to progress.
   10 days the stop was open (at least 1). Every player earns each tier's points, so the tree fills at the same pace per
   tier whatever the crew size, and a bigger crew is only faster because it earns tiers faster (about 2.2x with a full
   crew). The cost is live: a node opens when what's in it reaches today's cost.
+  As built, the number is the 10-day average, or everyone who's played today or shares their points if that's more, so
+  nobody's points come without their share of the price.
 - **Full nodes aren't refunded,** so choices stick. Points in a node that isn't full yet can be taken back out by
   whoever put them in.
 

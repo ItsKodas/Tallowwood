@@ -618,7 +618,7 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_places[player].moves = state.people[player].get("moves", 0)
 	world.set_person(player, {"own_color": own if is_back else look.color})
 	world.stand(player, _places[player].position)
-	world.progress.meet(player, _player_of(peer), peer == Link.HOST)
+	world.progress.meet(player, _player_of(peer), peer == Link.HOST, _key_of(token))
 	return player
 
 
@@ -629,6 +629,12 @@ func _player_of(peer: int) -> String:
 		return str(steam.my_id()) if steam != null and steam.is_on() else "local"
 	var id := _link.steam_id_of(peer)
 	return str(id) if id != 0 else ""
+
+
+# A character's own key, for telling whose points are whose. It's made from their token, which only the host may know, and
+# can't be turned back into it, as everyone hears this.
+static func _key_of(token: String) -> String:
+	return token.sha256_text().left(16)
 
 
 # Everywhere someone's known by name, on every PC and in what only the host keeps. They're always away when it happens.

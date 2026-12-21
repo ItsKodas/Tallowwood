@@ -79,24 +79,31 @@ func _see() -> void:
 		home.change({"do": "seen", "players": players, "day": day})
 
 
-# Who name is: their Steam ID, "local" for the host off Steam, or "" for someone who came by the port, who's known by the
-# character they first had. Someone new gets the middle of what the crew has to spend, but everyone here before the tree
+# Who name is: their Steam ID, "local" for the host off Steam, or "" for someone who came by the port, who's known by
+# their character: key, which only it has, whatever it's called (see Session._key_of). A character who comes back with
+# another id brings their points along. Someone new gets the middle of what the crew has to spend, but everyone here before the tree
 # gets all the stop's earned.
 # The host is always the player they first hosted as, signed in to Steam or not.
-func meet(name: String, player: String, is_host := false) -> void:
+func meet(name: String, player: String, is_host := false, key := "") -> void:
 	var home := _home()
 	var state := home.state
 	if not Unlocks.is_on(state) or not state.people.has(name):
 		return
 	var person: Dictionary = state.people[name]
+	var was := Unlocks.player_of(state, name)
 	if is_host:
 		player = str(state.get("host_player", player))
 	if player == "":
-		player = Unlocks.player_of(state, name)
+		player = was
 	if player == "":
-		player = "pc:" + name
+		player = "pc:" + (key if key != "" else name)
 	var said := {"do": "player", "name": name, "player": player, "is_host": is_host and not state.has("host_player")}
-	if not state.spent.has(player):
+	# Not from the host's id, or one another character here goes by.
+	var is_moving: bool = was != "" and was != player and not is_host and state.spent.has(was) and was != str(state.get("host_player", "")) \
+		and not state.people.keys().any(func(one): return one != name and Unlocks.player_of(state, one) == was)
+	if is_moving:
+		said.from = was
+	elif not state.spent.has(player):
 		said.spent = 0 if person.get("old_crew", false) else Unlocks.earned(state) - Unlocks.newcomer_balance(state)
 	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host:
 		home.change(said)
@@ -126,7 +133,7 @@ func chip(name: String, node: String, many: int) -> String:
 	return ""
 
 
-# Takes up to many of name's points back out of a node that isn't open yet, then those of whoever lets the crew spend theirs.
+# Takes up to many of name's own points back out of a node that isn't open yet. Nobody else's: only who a point's from can.
 func unchip(name: String, node: String, many: int) -> String:
 	var state := _home().state
 	var player := Unlocks.player_of(state, name)
@@ -136,17 +143,14 @@ func unchip(name: String, node: String, many: int) -> String:
 		return Unlocks.NO_NODE % node
 	if state.nodes.has(node):
 		return Unlocks.IS_OPEN % Unlocks.node_name(node)
-	var into: Dictionary = state.chipped.get(node, {})
-	var left := many
-	for payer: String in Unlocks.payers(state, player):
-		var take := mini(left, int(into.get(payer, 0)))
-		if take > 0:
-			_home().change({"do": "chip", "node": node, "player": payer, "many": -take})
-			left -= take
-	return Unlocks.NONE_IN % Unlocks.node_name(node) if left == many else ""
+	var take := mini(many, Unlocks.own_in(state, player, node))
+	if take <= 0:
+		return Unlocks.NONE_IN % Unlocks.node_name(node)
+	_home().change({"do": "chip", "node": node, "player": player, "many": -take})
+	return ""
 
 
-# Whether name lets the crew spend their points while they're away.
+# Whether name lets the crew spend their points, while they're here and while they're away.
 func share(name: String, on: bool) -> String:
 	var player := Unlocks.player_of(_home().state, name)
 	if not Unlocks.is_on(_home().state) or player == "":
