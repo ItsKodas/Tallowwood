@@ -2,8 +2,8 @@
 
 21 December 2026. Draft, replacing how things open in [the progression design](2026-12-21-progression-design.md).
 That design's steps A and B are built (merged e0f9ca7): new tabs, deed counting, chapters, locked and "?" cards, old
-saves, the guide's unlocks. This keeps nearly all of it and changes what sits between deeds and unlocks. Not yet
-reviewed by critics. Not yet approved by the owner.
+saves, the guide's unlocks. This keeps nearly all of it and changes what sits between deeds and unlocks. Reviewed by a
+critic (balance, fun, multiplayer, scope) and fixed. Not yet approved by the owner.
 
 ## Why
 
@@ -29,15 +29,22 @@ picks must be able to progress.
   for higher tiers. There are many deeds across every kind of business (garden, honesty box, shop, kitchen, baking,
   making, trucks, comfort, days open), so every path earns.
 - A note tells everyone when a tier is reached and what it paid.
+- **Every business earns about the same.** Deeds are grouped by business (Kitchen, Garden, Shop, Making, Yard,
+  Comfort, and Days for being open), and each group pays about the same points over its tiers, however many deeds one
+  sale ticks. A meal ticks eight counts and a plank one; the budget per group evens that out. The builder checks by
+  calculation that each business alone can pay for its own path to the capstone with room to spare (1.3x).
 
 ### Each player's points
 
 - When a tier is reached, **every player of the stop gets its points**, whether or not they were on. Points aren't split
   by who did the work: it's a crew.
-- The stop keeps one total of points ever earned. Each player keeps what they've spent. A player's points to spend are
-  the total earned less what they've spent. So a friend who joins late has the same points to spend as everyone has
-  ever had, and gets a real say straight away.
-- Players are known by their Steam id (or their character for local play), saved with the stop.
+- Each player keeps their own balance. A friend who joins for the first time starts with the **middle (median)
+  unspent balance** of the crew, so they get a real say straight away without bringing a whole tree's worth of points
+  nobody earned.
+- Players are known by their Steam id, saved with the stop. Local play has one player per save, so making new
+  characters doesn't make new points.
+- **Let the crew spend my points:** each player can switch this on, so whoever's playing can use a missing friend's
+  balance. Off by default.
 
 ### The tree
 
@@ -48,10 +55,12 @@ picks must be able to progress.
 - **Buying a node:** players **chip in** points. A node shows what it costs and how much is in it so far. It opens for the
   whole stop when it's full. Anyone can chip in to any node whose links are met, so a crew can pool for a big one, or
   each grow their own favourite branch.
-- **Costs grow with the crew.** A node's cost is set when the first point goes in: its base cost times (1 + 0.5 for each
-  extra player who has played in the last 7 days). So 6 players don't race through a tree sized for 2. Critics to check
-  the factor.
-- **Nothing is refunded.** Choices stick, so they matter. Points chipped into a node that isn't full stay there.
+- **Costs grow with the crew.** A node costs its base cost **times the number of players** who played on any of the last
+  10 days the stop was open (at least 1). Every player earns each tier's points, so the tree fills at the same pace per
+  tier whatever the crew size, and a bigger crew is only faster because it earns tiers faster (about 2.2x with a full
+  crew). The cost is live: a node opens when what's in it reaches today's cost.
+- **Full nodes aren't refunded,** so choices stick. Points in a node that isn't full yet can be taken back out by
+  whoever put them in.
 
 ### The end needs all of it
 
@@ -66,7 +75,8 @@ picks must be able to progress.
   "Tree: Kitchen 3, 8 points" and how much is in it. Everything else is "?". Later chapters stay hidden.
 - **The tree:** a page on the phone, drawn in the One Dusk style with pixel text: branches across, nodes up, chip-in
   buttons, each player's points, each node's contents (named once it can be bought, "?" before), and the deeds with
-  their next tier and progress. It replaces the planned Deeds page.
+  their next tier and progress (one next deed shown per branch, not a long board of tiers). It replaces the planned
+  Deeds page. Who chipped in isn't shown (cut, for scope).
 - The first-days guide still opens its things at its steps, free, outside the tree.
 
 ### Leading into personal skill trees
@@ -84,7 +94,7 @@ player's own tree can sit beside the stop's later, with its own points from that
 
 ## Too close to another game
 
-The closest match is **Dinkum**, which turns milestones into points spent on licences. Also **Two Point Hospital** and
+The earlier design promised no points ever; the owner chose points, which reverses that. The closest match is **Dinkum**, which turns milestones into points spent on licences. Also **Two Point Hospital** and
 **Factorio** research trees. Shared genre ideas. What keeps ours its own: a crew-shared tree everyone chips into with their
 own points, a capstone that needs every branch (the Café, then each new shop), and the next buyable thing named in the
 build menu itself.
@@ -95,13 +105,15 @@ build menu itself.
   command, the note and tab dot.
 - Changed: each thing's `opens` rule becomes "in node X". Deeds get tiers and points. New state: `state.points_earned`,
   `state.spent` (per player), `state.nodes` (owned) and `state.chipped` (points in unfilled nodes and their set cost).
-- Old saves: nodes holding anything already built are owned free, with the nodes before them on their chain. Everyone
+- Old saves: nodes holding anything already built **or already open** (saves from steps A and B have things opened by
+  deeds but not built, like a fryer) are owned free, with the nodes before them and the cross-links they need. Everyone
   starts with the points the stop's deeds have already earned, worked out from the counts so far.
 
 ## Steps
 
-- **E.** Tiers and points, the tree data, chipping in (host-checked, per player), costs that grow with the crew, the
-  build menu's "Tree:" cards, and old saves.
+- **E1.** Tiers, points, the tree data and node rules as plain functions in `rules/unlocks.gd`; player ids and balances;
+  chipping in and taking back (host-checked), from the console for now; costs that grow with the crew; old saves.
+- **E2.** The build menu's "Tree:" cards.
 - **F.** The tree page on the phone.
 - **G.** Phone shops, goods and recipes in nodes (the old step C).
 
@@ -109,6 +121,3 @@ build menu itself.
 
 Exact tiers and point values, node costs, which things go in which node, the tree page's layout.
 
-## Open for the owner
-
-- Should a player be able to see who chipped into what? (Draft: yes, small faces on each node.)
