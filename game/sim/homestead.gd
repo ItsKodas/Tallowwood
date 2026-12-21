@@ -1880,7 +1880,8 @@ func _put_up(name: String, build: Dictionary) -> void:
 	for planned in ([] if Tops.rides(build) else state.wanted.keys()):
 		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
-	change({"do": "placed", "by": name, "id": id})
+	# is_new: put up now, not moved.
+	change({"do": "placed", "by": name, "id": id, "is_new": true})
 
 
 # Sets down something carried that is a build in itself, finished, without paying for it.

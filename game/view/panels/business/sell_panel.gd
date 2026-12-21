@@ -2,13 +2,14 @@ class_name SellPanel
 extends ChunkyPanel
 
 # Asks what a counter, bell or honesty box I've just put up will sell, as a new one sells nothing. It's the till's card from Y
-# with everything it can sell laid out. More of the same kind finished while it's open join in, and sell what the first does.
+# with everything it can sell laid out. More of the same kind finished while it's open join in, and sell what the first does,
+# till someone changes one of them on its own.
 
 signal closed
 
 const ONE := "What will it sell?"
 const MANY := "What will these %d sell?"
-const LATER := "Pick as many as you like. Change it any time in Business (%s)."
+const LATER := "Pick as many as you like. Press + on one to keep that many back for yourselves. Change it any time in Business (%s)."
 const LEAST_LIST := 60.0
 
 # The first is the one on the card.
@@ -19,8 +20,10 @@ var card: TillCard
 
 var _title := Chunky.label(ONE, Chunky.TITLE)
 var _scroll: ChunkyScroll
-# The first one's list when the rest were last matched to it.
-var _matched := {}
+# What the first one's list was when the rest were last matched to it, as _shape gives it.
+var _matched := []
+# The rest that have got there: {till: true}. One that's changed since then was changed by someone else, so it's left alone.
+var _settled := {}
 var _is_touched := false
 
 
@@ -28,7 +31,7 @@ func _init(till: int) -> void:
 	ids = [till]
 	card = TillCard.new(till, {"is_adding": true})
 	card.touched.connect(func(_till: int): _is_touched = true)
-	_matched = Tills.list_of(Session.state, till).duplicate(true)
+	_matched = _shape(till)
 	_scroll = ChunkyScroll.new(card)
 	_scroll.at_most = LEAST_LIST
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
@@ -45,7 +48,7 @@ func takes(till: int) -> bool:
 
 func add(till: int) -> void:
 	ids.append(till)
-	_title.text = MANY % ids.size()
+	_say_title()
 	_match(till)
 
 
@@ -59,11 +62,30 @@ func refresh() -> void:
 	else:
 		card.show_waiting()
 	card.show_keep()
-	var list := Tills.list_of(state, ids[0])
-	if list != _matched:
-		_matched = list.duplicate(true)
+	for till in ids.slice(1):
+		if not state.builds.has(till) or _settled.has(till) and _shape(till) != _matched:
+			ids.erase(till)
+		elif _shape(till) == _matched:
+			_settled[till] = true
+	_say_title()
+	var shape := _shape(ids[0])
+	if shape != _matched:
+		_matched = shape
+		_settled.clear()
 		for till in ids.slice(1):
 			_match(till)
+
+
+func _say_title() -> void:
+	_title.text = ONE if ids.size() == 1 else MANY % ids.size()
+
+
+# Everything about a till's list that's matched, in the same order however it was picked.
+static func _shape(till: int) -> Array:
+	var list := Tills.list_of(Session.state, till)
+	var listed := TillCard.listed_of(list)
+	listed.sort()
+	return [listed, list.get("takes_orders", false), list.is_open]
 
 
 # Asks for this one to sell just what the first does.
@@ -74,6 +96,10 @@ func _match(till: int) -> void:
 	var want := Tills.list_of(state, ids[0])
 	var has := Tills.list_of(state, till)
 	var wanted := TillCard.listed_of(want)
+	# Everything here takes Pastries off, so it's asked for first.
+	if Tills.EVERYTHING in wanted:
+		wanted.erase(Tills.EVERYTHING)
+		wanted.push_front(Tills.EVERYTHING)
 	var listed := TillCard.listed_of(has)
 	for thing in listed:
 		if not thing in wanted:

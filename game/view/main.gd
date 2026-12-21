@@ -76,6 +76,9 @@ const DRAG_TAG := "drag"
 var _new_tills := {}
 # How long a new till has to be in a zone. The host makes one round it a moment after it's finished.
 const ZONE_WITHIN := 5.0
+# How long after a click in build mode it waits, so it never opens under the mouse half way down a row of counters.
+const CLICKS_OVER := 1.5
+var _since_click := INF
 # The picture behind the title screen, and the one behind the opening. null until they're first needed.
 var title: TitleView = null
 var stage: Stage = null
@@ -1051,7 +1054,7 @@ func _on_changed(change: Dictionary) -> void:
 	worker.heard(change, build_mode.is_on, hands.is_build_side)
 	hands.forget_catches()
 	Hands.heard(change)
-	if change.do == "placed" or change.do == "tap" and change.is_last:
+	if change.do == "placed" and change.get("is_new", false) or change.do == "tap" and change.is_last:
 		_till_up(change.id)
 	if is_here:
 		_land_sounds.hear(change)
@@ -1843,6 +1846,7 @@ func _till_up(id: int) -> void:
 # Asks what my new tills sell, once there's nothing else in the way: straight away in build mode, where my character works on
 # behind it, and otherwise once their jobs are done. Whatever's had its list set, or gone, isn't asked about.
 func _ask_new_tills(delta: float) -> void:
+	_since_click = 0.0 if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else _since_click + delta
 	for id: int in _new_tills.keys():
 		if not Session.state.builds.has(id) or not Tills.is_blank(Session.state, id):
 			_new_tills.erase(id)
@@ -1864,9 +1868,9 @@ func _can_ask() -> bool:
 		return false
 	if around.arrival != null or around.has_menu() or around.showing != "" or around.notice.visible:
 		return false
-	if hands.is_dragging() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if hands.is_dragging() or _since_click == 0.0:
 		return false
-	return build_mode.is_on or worker.jobs.list.is_empty()
+	return build_mode.is_on and _since_click > CLICKS_OVER or not build_mode.is_on and worker.jobs.list.is_empty()
 
 
 func _open(with: ChunkyPanel) -> void:
