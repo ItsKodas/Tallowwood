@@ -20,6 +20,11 @@ const LIST := {
 	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
 	"unlock": {"says": "Opens everything to build, for good", "takes": []},
+	"points": {"says": "Shows your points for the stop's tree", "takes": []},
+	"tree": {"says": "Lists the stop's tree, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
+	"chip": {"says": "Puts your points into a node of the tree", "takes": [[], COUNT], "hint": "<node> <points>"},
+	"unchip": {"says": "Takes your points back out of a node that isn't open yet", "takes": [[], COUNT], "hint": "<node> <points>"},
+	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
 }
 
 const UNKNOWN := "No command called %s. Type help."
@@ -36,6 +41,12 @@ const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
 const ALL_OPEN := "Everything's open to build."
+const NO_TREE := "This game has everything open, so there's no tree."
+const POINTS := "You have %d points. The deeds have paid each player %d. The crew is %d, so nodes cost %d times their base. The crew %s spend yours."
+const NODE_OPEN := "%s is open."
+const NODE_IN := "%s has %d of %d points in it."
+const SHARED := "Whoever's playing may spend your points now."
+const NOT_SHARED := "Only you spend your points now."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -101,7 +112,48 @@ static func run(world: Homestead, line: String, me := "") -> String:
 		"unlock":
 			world.progress.open_all()
 			return ALL_OPEN
+	if not Unlocks.is_on(world.state):
+		return NO_TREE
+	if not world.state.people.has(me):
+		return NOBODY
+	var state := world.state
+	match name:
+		"points":
+			var player := Unlocks.player_of(state, me)
+			var points := Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
+			return POINTS % [points, Unlocks.earned(state), Unlocks.crew(state), Unlocks.cost_crew(state), "may" if state.share.has(player) else "may not"]
+		"tree":
+			if words.size() > 1:
+				return "\n".join(Unlocks.NODES.keys().filter(func(node): return node.begins_with(words[1])).map(func(node): return node_line(state, node)))
+			var lines := []
+			for branch: String in Unlocks.BRANCHES:
+				var nodes: Array = Unlocks.NODES.keys().filter(func(node): return node.begins_with(branch + "_"))
+				var shut: Array = nodes.filter(func(node): return not state.nodes.has(node))
+				var next: Array = shut.filter(func(node): return Unlocks.why_not(state, node, {}) == "")
+				lines.append("%s: %d of %d open.%s" % [branch.capitalize(), nodes.size() - shut.size(), nodes.size(), "" if next.is_empty() else " Next " + node_line(state, next[0])])
+			lines.append(node_line(state, "cafe"))
+			return "\n".join(lines)
+		"chip", "unchip":
+			var node: String = words[1]
+			var why := world.progress.chip(me, node, int(words[2])) if name == "chip" else world.progress.unchip(me, node, int(words[2]))
+			if why != "":
+				return why
+			if state.nodes.has(node):
+				return NODE_OPEN % Unlocks.node_name(node)
+			return NODE_IN % [Unlocks.node_name(node), Unlocks.chipped_in(state, node), Unlocks.cost(state, node)]
+		"share":
+			var why := world.progress.share(me, words[1] == "on")
+			return why if why != "" else SHARED if words[1] == "on" else NOT_SHARED
 	return UNKNOWN % name
+
+
+# A node, what's in it, named once it can be chipped into, and where it's at: "kitchen_3: Deep fryer. 12 points, 3 in".
+static func node_line(state: Dictionary, node: String) -> String:
+	var why := Unlocks.why_not(state, node, Unlocks.standing(state))
+	var inside := Unlocks.things_in(node).map(func(what): return Unlocks.thing_name(what))
+	var named := "?" if why != "" and not state.nodes.has(node) else "nothing yet" if inside.is_empty() else Things.names(inside)
+	var at := "open" if state.nodes.has(node) else "%d points, %d in" % [Unlocks.cost(state, node), Unlocks.chipped_in(state, node)] if why == "" else why
+	return "%s: %s. %s" % [node, named, at]
 
 
 # The clock's hour for a time typed into time: a name or a whole hour, with 0 to 2 after midnight.
@@ -127,6 +179,10 @@ static func choices(_world: Homestead, name: String, at: int) -> Array:
 			var items: Array = Things.ITEMS.keys() + CALLED.keys()
 			items.sort()
 			return items
+		"tree":
+			return Unlocks.BRANCHES + ["cafe"]
+		"chip", "unchip":
+			return Unlocks.NODES.keys()
 	return takes[at]
 
 

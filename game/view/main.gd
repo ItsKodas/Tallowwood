@@ -976,9 +976,13 @@ func _step_town(delta: float, may_make: bool) -> void:
 	_land_sounds.step_in_town(delta, _weather, _shut)
 
 
-# Something's open to build: everyone's told, and its tab gets a dot until someone looks. A new chapter's said too.
+# Something's open to build: everyone's told, and its tab gets a dot until someone looks. Nodes of the tree that open, and
+# a new chapter, are said too.
 func _heard_unlock(change: Dictionary) -> void:
 	tray.heard_unlock(change.news)
+	var nodes: Array = change.get("nodes", []).filter(func(node): return not node in change.get("free", []))
+	if not nodes.is_empty() and not change.get("quiet", false):
+		around.news.say("%s open in the stop's tree" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
 	var named := []
 	for what: String in change.news:
 		var name := PieceKinds.shape_name(what)
@@ -990,6 +994,18 @@ func _heard_unlock(change: Dictionary) -> void:
 		around.news.say("Open now: %s" % Things.names(named), 6.0)
 	if change.chapter > change.from:
 		around.news.say("%s begins" % Unlocks.chapter_name(change.chapter), 8.0)
+
+
+# A deed reached a tier, and everyone's told what it paid each of them.
+func _heard_tiers(change: Dictionary) -> void:
+	var deeds: Array = change.tiers.keys()
+	var paid := "everyone gets %d point%s" % [change.paid, "" if change.paid == 1 else "s"]
+	if deeds.size() == 1:
+		var tiers: Array = Unlocks.TIERS.get(deeds[0], ["", []])[1]
+		var at: int = clampi(change.tiers[deeds[0]], 1, maxi(tiers.size(), 1))
+		around.news.say("%s: %s" % [Unlocks.words([deeds[0], tiers[at - 1]]) if not tiers.is_empty() else deeds[0], paid], 6.0)
+	else:
+		around.news.say("%d deeds done: %s" % [deeds.size(), paid], 6.0)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -1012,7 +1028,9 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say(words, 4.0)
 	if change.do == "unlock":
 		_heard_unlock(change)
-	if change.do in ["deeds", "build", "piece", "unlock"]:
+	if change.do == "tiers":
+		_heard_tiers(change)
+	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "crew_days"]:
 		tray.deeds_changed()
 	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:

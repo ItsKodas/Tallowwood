@@ -617,6 +617,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			for what: String in change.open:
 				open[what] = true
 			to.chapter = change.chapter
+			Unlocks.apply(to, change)
+		# The stop's tree: tiers paid, points chipped in, who plays, and who lets the crew spend theirs.
+		"tiers", "chip", "player", "seen", "share", "crew_days":
+			Unlocks.apply(to, change)
 		"tutorial":
 			if to.get("tutorial") is Dictionary:
 				for key in ["step", "done", "skipped", "seeded"]:
@@ -987,6 +991,13 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 	# Anyone can end the first-days guide, for everyone, wherever they are and asleep or not.
 	if action == "guide_skip":
 		return tutorial.skip(name)
+	# The stop's tree, from wherever they are, asleep or not.
+	if action in ["chip", "unchip"]:
+		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
+			return NONSENSE
+		return progress.chip(name, args.node, args.many) if action == "chip" else progress.unchip(name, args.node, args.many)
+	if action == "share":
+		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	# Away from the stop, only what isn't a hand on anything there.
