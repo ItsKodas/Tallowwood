@@ -3,10 +3,7 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
-- The cardigan now hangs open right up to the neck.
-- The straps on singlets, hi-vis vests and overalls now run right over the shoulder instead of stopping at the top.
-
+## 0.9.0 (21 December 2026)
 - Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
   an hour. Take it out within three hours or it burns. Wheat, flour and bread go on shelves, in honesty boxes and in
   sandwiches, and drivers tip a dollar for bread baked here, or a sandwich made with it.
@@ -20,7 +17,13 @@ version, and the title screen says which one you've got.
   Turn it off for new games in Esc > Settings > Game. Old saves never get it.
 - More to wear: chinos, stubbies, boardies, a skirt and a long skirt; work boots, sneakers or thongs in six colours; and
   six new hairstyles, among them a bob, shoulder length, long wavy, a plait and pigtails. Singlet straps, flannel checks
-  and shirt collars sit properly now.
+  and shirt collars sit properly now, shoulders run smoothly into the sleeves, straps go right over the shoulder, and
+  cardigans hang open up to the neck.
+- The crafting list only shows what you can make with the benches and tables near you. A dashed outline means you're
+  short of something.
+- Everyone sees the hand mill's top turn while someone's grinding, and it grinds whichever way you turn it.
+- Pies and pastries are in the prep table's list beside everything else, and the prep table no longer changes size.
+- Typing "give " in the console no longer freezes the game. Dot sells "Wheat seeds" now, not "Seed wheat".
 
 ## 0.8.0 (21 December 2026)
 
