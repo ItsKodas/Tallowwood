@@ -174,8 +174,8 @@ const TIERS := {
 }
 # The crew is the players a day, on average, over the last this many days played (state.crew_days).
 const CREW_DAYS := 10
-# Whether nodes cost more with a bigger crew. Off until players other than the host can chip in (the tree's phone page).
-const CREW_COSTS := false
+# Whether nodes cost more with a bigger crew. Everyone can chip in from the tree's phone page.
+const CREW_COSTS := true
 # Deeds about a single day, which ask about half as much of a crew of one, and all of it of FULL_CREW or more.
 const PER_DAY := ["best_day", "best_trucks"]
 const FULL_CREW := 4
@@ -567,6 +567,40 @@ static func cost_crew(state: Dictionary) -> int:
 	return crew(state) if CREW_COSTS else 1
 
 
+# The player first, then everyone who lets the crew spend theirs, the most to spend first: whose points a player can use.
+static func payers(state: Dictionary, player: String) -> Array:
+	var others: Array = state.get("share", {}).keys().filter(func(one): return one != player)
+	others.sort_custom(func(one, other): return balance(state, one) > balance(state, other))
+	return [player] + others
+
+
+# How many points a player can chip in: their own, and those of everyone who lets the crew spend theirs.
+static func purse(state: Dictionary, player: String) -> int:
+	if player == "":
+		return 0
+	return payers(state, player).reduce(func(sum, one): return sum + maxi(balance(state, one), 0), 0)
+
+
+# How many of the points in a node a player can take back out, the same way.
+static func can_take(state: Dictionary, player: String, node: String) -> int:
+	if player == "" or state.get("nodes", {}).has(node):
+		return 0
+	var into: Dictionary = state.get("chipped", {}).get(node, {})
+	return payers(state, player).reduce(func(sum, one): return sum + int(into.get(one, 0)), 0)
+
+
+const COSTS := "Costs %d point%s"
+const COSTS_CREW := "Costs %d points: %d x %d players"
+
+
+# What a node costs, and why: "Costs 24 points: 8 x 3 players".
+static func cost_words(state: Dictionary, node: String) -> String:
+	var price := cost(state, node)
+	if cost_crew(state) > 1:
+		return COSTS_CREW % [price, NODES[node].cost, cost_crew(state)]
+	return COSTS % [price, "" if price == 1 else "s"]
+
+
 # What a node costs now. It opens once what's in it reaches this.
 static func cost(state: Dictionary, node: String) -> int:
 	return NODES[node].cost * cost_crew(state)
@@ -609,8 +643,39 @@ static func why_not(state: Dictionary, node: String, stand: Dictionary) -> Strin
 		return NEEDS % [node_name(node), Things.names(missing.map(func(one): return node_name(one)))]
 	if it.has("capstone") and not is_capstone_met(state, it.capstone, stand):
 		var cap: Dictionary = CHAPTERS[it.capstone - 1]
-		return NEEDS_DEEDS % [node_name(node), ", ".join(scaled(state, cap.needs + cap.of).map(func(deed): return "%s (%s)" % [words(deed), progress(state, deed, stand)]))]
+		return NEEDS_DEEDS % [node_name(node), ", ".join(scaled(state, cap.needs + cap.of).map(func(deed): return "%s (%s)" % [asks(state, deed), progress(state, deed, stand)]))]
 	return ""
+
+
+# The branch a node's on, or "" for a capstone, which is on none.
+static func branch_of(node: String) -> String:
+	var branch := node.get_slice("_", 0)
+	return branch if branch in BRANCHES else ""
+
+
+# Whether what's in a node is still a secret: it isn't open, and can't be chipped into yet. Capstones are never secret.
+static func is_secret(state: Dictionary, node: String, stand: Dictionary) -> bool:
+	return not state.get("nodes", {}).has(node) and not NODES[node].has("capstone") and why_not(state, node, stand) != ""
+
+
+# The deed nearest its next tier for a business (a TIERS group, such as Kitchen): {deed: [key, count], pays, is_due}, or {}
+# once they've all reached their last. is_due is for one that's there and pays at dawn, given only with nothing else left.
+static func next_deed(state: Dictionary, business: String, stand: Dictionary) -> Dictionary:
+	var best := {}
+	var best_share := -1.0
+	for deed: String in TIERS:
+		var tier := int(state.get("tiers", {}).get(deed, 0))
+		if TIERS[deed][0] != business or tier >= WEIGHTS.size():
+			continue
+		var share := value(state, deed, stand) / float(TIERS[deed][1][tier])
+		# What's done and waiting for dawn comes after anything still to do.
+		var is_due := share >= 1.0
+		if is_due:
+			share = -0.5
+		if share > best_share:
+			best_share = share
+			best = {"deed": [deed, TIERS[deed][1][tier]], "pays": points(deed, tier), "is_due": is_due}
+	return best
 
 
 # The tree's own changes, on every PC. See the top for the fields.
@@ -718,6 +783,11 @@ static func words(deed: Array) -> String:
 	var said: Array = WORDS.get(key, [key, key + " %s"])
 	var line: String = said[0] if many == 1 else said[1]
 	return line % ("$%d" % many if key in MONEY else str(many)) if line.contains("%s") else line
+
+
+# The same as this crew's asked it: a busy day is fewer customers for a small crew.
+static func asks(state: Dictionary, deed: Array) -> String:
+	return words(deed).replace(str(BUSY), str(busy(state))) if deed[0] == "busy_days" else words(deed)
 
 
 # Where a deed's up to: "$82/$150", or "12/20".

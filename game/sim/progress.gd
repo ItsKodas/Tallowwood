@@ -115,7 +115,7 @@ func chip(name: String, node: String, many: int) -> String:
 		return why
 	var left := mini(many, Unlocks.cost(state, node) - Unlocks.chipped_in(state, node))
 	var put := 0
-	for payer: String in _payers(state, player):
+	for payer: String in Unlocks.payers(state, player):
 		var take := mini(left - put, Unlocks.balance(state, payer))
 		if take > 0:
 			_home().change({"do": "chip", "node": node, "player": payer, "many": take})
@@ -138,7 +138,7 @@ func unchip(name: String, node: String, many: int) -> String:
 		return Unlocks.IS_OPEN % Unlocks.node_name(node)
 	var into: Dictionary = state.chipped.get(node, {})
 	var left := many
-	for payer: String in _payers(state, player):
+	for payer: String in Unlocks.payers(state, player):
 		var take := mini(left, int(into.get(payer, 0)))
 		if take > 0:
 			_home().change({"do": "chip", "node": node, "player": payer, "many": -take})
@@ -153,13 +153,6 @@ func share(name: String, on: bool) -> String:
 		return Homestead.NONSENSE
 	_home().change({"do": "share", "player": player, "on": on})
 	return ""
-
-
-# The player first, then everyone who lets the crew spend theirs, the most to spend first.
-static func _payers(state: Dictionary, player: String) -> Array:
-	var others: Array = state.share.keys().filter(func(one): return one != player)
-	others.sort_custom(func(one, other): return Unlocks.balance(state, one) > Unlocks.balance(state, other))
-	return [player] + others
 
 
 # The console's unlock: everything and every node, in the last chapter, with nobody told of each.
