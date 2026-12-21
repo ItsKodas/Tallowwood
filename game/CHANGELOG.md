@@ -7,8 +7,10 @@ version, and the title screen says which one you've got.
 - New games earn what they build. Deeds like selling, serving meals and laying paths pay every player points at each
   tier, and the crew chips them into the stop's tree, a branch for each way of running a stop, to open new things for
   everyone. Bigger crews pay more per node. The build menu names what you could open next and its node, and the rest of
-  the chapter waits behind question marks. The Café needs every branch. For now the host's console has points, tree,
-  chip, unchip and share. Old saves keep what they've built and opened. The build menu has new tabs.
+  the chapter waits behind question marks. The Café needs every branch. The phone's new Tree app draws it all: what each
+  node opens, costs and needs, buttons to chip in and take back, everyone's points, a switch to let the crew spend yours,
+  and the next deed for each branch. Clicking a "Tree:" card in the build menu opens it there. Old saves
+  keep what they've built and opened. The build menu has new tabs.
 
 ## 0.9.0 (21 December 2026)
 - Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four

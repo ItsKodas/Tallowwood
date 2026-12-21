@@ -252,6 +252,7 @@ func _ready() -> void:
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
+	tray.tree_asked.connect(_show_node)
 	tray.selection_card.pressed.connect(func(): hands.delete_selection())
 	hands.selection_changed.connect(_on_selection_changed)
 	hands.asks_to_take_down.connect(_ask_to_take_down)
@@ -260,6 +261,7 @@ func _ready() -> void:
 			worker.jobs.drop(from))
 	map.places = folks.all_places
 	map.shots = _shots
+	TreeMap.shots = _shots
 	map.closed.connect(func():
 		folks.keys.give_back(map)
 		hands.let_go()
@@ -1564,6 +1566,14 @@ func _set_up(id: int) -> void:
 	toggle_phone(PhonePanel.STORAGE)
 	if panel is PhonePanel and panel.storage() != null:
 		panel.storage().pick([id])
+
+
+# A "Tree:" card in the build tray: the phone, on that node of the stop's tree.
+func _show_node(node: String) -> void:
+	if not (panel is PhonePanel and panel.app == PhonePanel.TREE):
+		toggle_phone(PhonePanel.TREE)
+	if panel is PhonePanel and panel.tree() != null:
+		panel.tree().go_to(node)
 
 
 # The Storage app's map, while it's open on the phone, or null.

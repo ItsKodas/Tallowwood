@@ -11,6 +11,7 @@ const CONTACTS := "contacts"
 const PARKING := "parking"
 const STORAGE := "storage"
 const TAXI := "taxi"
+const TREE := "tree"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
@@ -18,9 +19,10 @@ const APPS := {
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
 	TAXI: {"name": "Taxi", "icon": "taxi"},
+	TREE: {"name": "Tree", "icon": "tree"},
 }
-# Storage and Parking turn it sideways, so their maps have room. Every other app has it upright.
-const SIDEWAYS := [PARKING, STORAGE]
+# Storage, Parking and Tree turn it sideways, so their maps have room. Every other app has it upright.
+const SIDEWAYS := [PARKING, STORAGE, TREE]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
 const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
@@ -133,6 +135,8 @@ func show_app(which: String) -> void:
 			_shown = StorageApp.new()
 		TAXI:
 			_shown = TaxiApp.new()
+		TREE:
+			_shown = TreeApp.new()
 		_:
 			_shown = _home_screen()
 	if _shown.has_signal("back"):
@@ -185,6 +189,10 @@ func storage() -> StorageApp:
 
 func taxi() -> TaxiApp:
 	return _shown as TaxiApp
+
+
+func tree() -> TreeApp:
+	return _shown as TreeApp
 
 
 func _home_screen() -> Control:
