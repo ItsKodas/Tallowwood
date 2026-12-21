@@ -203,13 +203,13 @@ static func standing(state: Dictionary) -> Dictionary:
 			continue
 		var kind: Dictionary = Things.BUILDS[build.what]
 		if kind.in == "Ground":
-			out.paths += 1
+			out["paths"] += 1
 		elif kind.in == "Fences":
-			out.fences += 1
+			out["fences"] += 1
 		if kind.get("tab", "") in ["Seats", "Looks"]:
-			out.looks += 1
+			out["looks"] += 1
 		if build.what == "tank":
-			out.tank += 1
+			out["tank"] += 1
 		_add_cost(out, kind.cost)
 	for into in ["floors", "walls"]:
 		for piece: Variant in state.get(into, {}).values():
@@ -322,9 +322,9 @@ static func of_today(today: Dictionary) -> Dictionary:
 		if today.get(key, 0) > 0:
 			out[key] = today[key]
 	if today.get("staff_minutes", 0.0) > 0.0:
-		out.staff_minutes = floori(today.staff_minutes)
+		out["staff_minutes"] = floori(today.staff_minutes)
 	if today.get("thrown_out", 0) > 0:
-		out.thrown = today.thrown_out
+		out["thrown"] = today.thrown_out
 	return out
 
 
@@ -336,7 +336,7 @@ static func _add(out: Dictionary, key: String, many: int) -> void:
 static func folded(state: Dictionary) -> Dictionary:
 	var out: Dictionary = state.get("deeds", {}).duplicate()
 	for key in DAILY:
-		out[key] = value(state, key, {})
+		out[key] = roundi(value(state, key, {}))
 	var today: Dictionary = state.get("deeds_today", {})
 	for key: String in today:
 		if not key in NOT_ADDED:
@@ -370,6 +370,9 @@ static func nearest(state: Dictionary, what: String, stand: Dictionary) -> Dicti
 	var best_far := -1.0
 	var lines := []
 	for way: Array in ways(what):
+		# The guide's steps only mean something while it's on.
+		if not Tutorial.is_on(state) and way.any(func(deed): return deed[0] == "guide_at"):
+			continue
 		var far := how_far(state, way, stand)
 		if far > best_far:
 			best_far = far

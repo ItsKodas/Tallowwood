@@ -489,7 +489,7 @@ class Tile:
 		return Rect2(Vector2(roundf((size.x - wide) / 2.0) + (side + CHIP_GAP) * i, top), Vector2(side, side))
 
 	func _chip_at(at: Vector2) -> int:
-		if kinds.size() < 2:
+		if kinds.size() < 2 or lock != Unlocks.OPEN:
 			return -1
 		for i in kinds.size():
 			if chip_rect(i).has_point(at):
