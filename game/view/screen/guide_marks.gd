@@ -431,11 +431,16 @@ func _mark_no_planks(state: Dictionary, task: String, each: Dictionary, was: Dic
 	return not mine.is_empty()
 
 
+# The arrow's over the one nearest the middle of them all, as they needn't be side by side.
 func _show_gaps(gaps: Array[Vector2i]) -> void:
 	spot = {"ats": gaps}
-	var middle := Vector2.ZERO
+	var among := Vector2.ZERO
 	for gap in gaps:
-		middle += Edges.middle(gap) / gaps.size()
+		among += Edges.middle(gap) / gaps.size()
+	var middle := Edges.middle(gaps[0])
+	for gap in gaps:
+		if Edges.middle(gap).distance_to(among) < middle.distance_to(among):
+			middle = Edges.middle(gap)
 	at = Vector3(middle.x, GROUND_HIGH, middle.y)
 
 

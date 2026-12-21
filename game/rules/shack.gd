@@ -16,6 +16,8 @@ const WINDOW := Vector2i(5, 0)
 const DOOR := Vector2i(10, 3)
 const NO_FLOOR: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)]
 const NO_WALL: Array[Vector2i] = [Vector2i(3, 6), Vector2i(5, 6), Vector2i(7, 6), Vector2i(0, 3)]
+# From its door to the clearing where everyone starts, so no trees are in the way of getting to it or seeing it.
+const WAY_IN := Rect2i(38, 1, 4, 3)
 # How far in front of the window stays clear, for a queue, on the tiles each side of it as well.
 const QUEUE := 3
 # With fewer of its first pieces than this still together, it's not the shack any more.
@@ -26,7 +28,7 @@ const FEWEST := 11
 static func put_up(state: Dictionary) -> void:
 	var here := Rect2i(CELL, SIZE)
 	# All round it too, so nobody's shut in by the trees.
-	for cell in Plot.cells(here.grow(1)) + Plot.cells(queue(CELL)):
+	for cell in Plot.cells(here.grow(1)) + Plot.cells(queue(CELL)) + Plot.cells(WAY_IN):
 		state.wild.erase(cell)
 	for cell in Plot.cells(here):
 		if not cell - CELL in NO_FLOOR:

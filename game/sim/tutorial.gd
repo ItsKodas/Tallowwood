@@ -437,6 +437,11 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			if is_being_made(state, mark.item):
 				return ""
 			var short := lacks(state, Things.RECIPES[mark.item].takes)
+			# A counted one says what it takes to make all of them, so it's one trip.
+			if not short.is_empty() and task.has("of"):
+				var times := ceili(float(task.of - count_of(state, task)) / Things.RECIPES[mark.item].gives)
+				for item: String in short:
+					short[item] += Things.RECIPES[mark.item].takes[item] * (times - 1)
 			return _reach_line(state, Things.RECIPES[mark.item].takes, name) if short.is_empty() else "You need %s." % _some(short)
 		"hit":
 			return _hand_line(state, [mark.with], name)
