@@ -16,8 +16,8 @@ signal top_down_pressed
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)
 
-const BUILDINGS := "Buildings"
-const TAB_ICONS := {"Buildings": "house", "Storage": "crate", "Selling": "sign", "Kitchen": "fruit_cup", "Sleeping": "bed", "Making": "hammer", "Garden": "watering_can", "Ground": "path", "Fences": "fence", "Comforts": "flame", "Parking": "parking"}
+const BUILDINGS := "Building"
+const TAB_ICONS := {"Building": "house", "Land": "path", "Storage": "crate", "Making": "hammer", "Garden": "watering_can", "Shopfront": "sign", "Kitchen": "fruit_cup", "Seats": "camp_chair", "Looks": "flowers", "Parking": "parking", "Sleep": "bed"}
 const ROOM := 8.0
 const GAP := 6
 const TOOLS := [BuildMode.ROOF]
