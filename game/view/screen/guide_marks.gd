@@ -151,6 +151,9 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			if not _mark_lost(state, [Things.WATERING_CAN], was) and _is_ready_with(func(item): return item == Things.WATERING_CAN):
 				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
 		"water":
+			if not Tutorial.has_crops(state):
+				_mark(state, {"does": "plant"}, was)
+				return
 			if _mark_lost(state, [Things.WATERING_CAN], was) or not _is_ready_with(func(item): return item == Things.WATERING_CAN):
 				return
 			if state.people[Session.me].get("water", 0) > 0:

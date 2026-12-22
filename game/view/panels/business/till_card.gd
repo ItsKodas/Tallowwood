@@ -19,7 +19,7 @@ const ADD := "+ Add"
 const KEEP_BACK := "Keep back"
 # In front of its - and +, and what that means, under the tiles.
 const KEEP := "Keep"
-const KEEP_MEANS := "Keep is how many you hold back for your own use, at every till. Drivers only buy what's over that."
+const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only buy what it has over that."
 # Over a good's Keep back, which good it's for, and over its number, what it means.
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"

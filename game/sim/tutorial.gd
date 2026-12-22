@@ -77,7 +77,7 @@ static var STEPS: Array[Dictionary] = [
 			"tip": "{Ctrl} + click on + adds 10, {Shift} 100, and both 1,000. It works in shops and storage too."},
 		{"id": "can", "words": "Make a watering can there too", "needs": ["planks"], "mark": {"does": "make", "item": Things.WATERING_CAN}},
 		{"id": "filled", "words": "Click the rain tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}},
-		{"id": "watered", "words": "Click the beds with the can until they've all gone dark", "needs": ["filled"], "mark": {"does": "water"},
+		{"id": "watered", "words": "Click the planted beds with the can until they're all dark", "needs": ["filled"], "mark": {"does": "water"},
 			"tip": "Hold {Shift} and drag to water a whole row. An empty can fills up at the tank again."}]},
 	{"id": "sell", "title": "Make your first sale", "about": "Drivers stop if there's a sign and something to buy. They pay at the box.", "tasks": [
 		{"id": "sign", "words": "Build a road sign by the highway", "mark": {"does": "build", "what": "sign"}},
@@ -341,7 +341,7 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return state.people.values().any(func(person): return person.get("water", 0) > 0) \
 				or state.soil.values().any(func(soil): return Garden.is_planted(soil) and soil.get("watered", Garden.NEVER) > soil.get("from", 0))
 		"watered":
-			return "filled" in kept(state) and not is_thirsty(state)
+			return "filled" in kept(state) and has_crops(state) and not is_thirsty(state)
 		"sign", "help_wanted", "bell", "prep_table", "fridge":
 			return _is_built(state, id)
 		"box":
@@ -457,6 +457,10 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			return _reach_line(state, Things.RECIPES[mark.item].takes, name) if short.is_empty() else "You need %s." % _some(short)
 		"hit":
 			return _hand_line(state, [mark.with], name)
+		"water" when not has_crops(state):
+			# Dug up again, or dead.
+			var line := _hand_line(state, Things.SEEDS, name)
+			return line if line != "" else "Nothing's growing. Plant some seeds first."
 		"dig", "fill", "water":
 			return _hand_line(state, [HAND_FOR[mark.does]], name)
 		"plant":
@@ -657,6 +661,11 @@ const STOCK := ["wood", "stone"]
 
 static func _word(item: String) -> String:
 	return Things.ITEMS[item].name.to_lower()
+
+
+# Whether anything's growing that isn't dead.
+static func has_crops(state: Dictionary) -> bool:
+	return state.soil.values().any(func(soil): return Garden.is_growing(soil, state.day))
 
 
 # Whether any crop wants water today.
