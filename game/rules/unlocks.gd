@@ -51,7 +51,7 @@ const THINGS := {
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "wood_stockpile": {}, "sticks_stockpile": {},
 	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
-	"stump": {}, "campfire": {},
+	"stump": {}, "campfire": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
 	"bell": {"node": "shop_1", "guide": "kitchen"},
 	"prep_table": {"node": "kitchen_1", "guide": "kitchen"},
@@ -77,7 +77,6 @@ const THINGS := {
 	"bed": {"node": "comfort_3"},
 	# Chapter 3: the truck stop.
 	"menu_board": {"node": "shop_3"},
-	"bin": {"node": "shop_3"},
 	"donation_box": {"node": "shop_4"},
 	"wireless": {"node": "shop_4"},
 	"fryer": {"node": "kitchen_3"},
@@ -268,6 +267,8 @@ static func drop_bad(state: Dictionary) -> void:
 	state.chapter = clampi(int(state.get("chapter", 1)) if state.get("chapter") is int else 1, 1, CHAPTERS.size())
 	if not state.has("nodes"):
 		for_tree(state)
+	# Whatever's become a basic since the save was made is open there too.
+	state.open.merge(fresh().open)
 	for field in TREE_FIELDS:
 		if not state.get(field) is Dictionary:
 			state[field] = {}
