@@ -33,8 +33,8 @@ const IN_SIGHT := RideView.PULLS_IN + RideView.FADES + 0.8
 # How far along it takes to ease off the highway to the stand, and back onto it, and into each rank and out. None is tighter than a
 # sedan can turn, and the cars kept off the roadside (see Taxi.keeps_clear) are clear of it. Into town's it's longer, so its nose
 # stays off the kerb, and the mine's has to fit between the west grid and the yard.
-const PULLS_OFF := 11.0
-const PULLS_OUT := 9.5
+const PULLS_OFF := 9.0
+const PULLS_OUT := 7.7
 const INTO_RANK := {Town.IN_TOWN: 9.0, Mine.IN_MINE: 6.5}
 const OUT_OF_RANK := 6.5
 # It's never traffic, so cars can't see it. Coming to the stop it picks how it comes from these, the first that keeps clear of
