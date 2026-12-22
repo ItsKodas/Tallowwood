@@ -278,7 +278,7 @@ func _ready() -> void:
 	mine_hands.rock_under = func(pointer: Vector2) -> Variant: return _mine_look.under(screen.line_through(pointer)) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null
 	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
-	mine_hands.got.connect(_float_goods)
+	mine_hands.got.connect(_float_goods.bind(false))
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
@@ -1788,9 +1788,9 @@ func _show_made(made: Dictionary) -> void:
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
-func _float_goods(gives: Dictionary, at: Vector2) -> void:
+func _float_goods(gives: Dictionary, at: Vector2, is_stop := true) -> void:
 	for item in gives:
-		_overlay.float_up(item, "+%d" % gives[item], at)
+		_overlay.float_up(item, "+%d" % gives[item], at, -1, is_stop)
 
 
 func _spot_of(player: String) -> Vector2:
@@ -2085,7 +2085,7 @@ func toggle_crafting() -> void:
 		open_crafting()
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one. In the mine it's by hand, for another lantern.
+# What I can make here: by hand, and at a workbench if I'm beside one. In the mine it's only by hand: another lantern, say.
 func open_crafting() -> void:
 	if folks.is_away() and not mine_hands.is_in():
 		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)

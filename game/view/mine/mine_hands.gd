@@ -44,6 +44,8 @@ const HERE_IT_IS := "There's room now: you've got the %s you were owed."
 const LEARNS_IN := 2
 # How much being further off counts, against being further round from the way I face, in picking which slab I mean: radians a tile.
 const FAR_COUNTS := 0.25
+# Where the mouse is taken to be while a key's digging, wherever it really is.
+const KEYED := Vector2(-1000.0, -1000.0)
 
 static var _learnt := 0
 
@@ -69,8 +71,10 @@ var _has_told := false
 var _digs_at := {}
 # Which way I faced as a key was held down to dig ahead of me, or null.
 var _key_way: Variant = null
-# Whether F went down on nothing it could use, so holding it digs. One that's used something never does, till it's let go.
+# Whether F went down on nothing it could use, so holding it digs, or else the slab it went down on to swing at, or -1. It's for nothing else
+# till it's let go.
 var _f_digs := false
+var _f_slab := -1
 # F's been pressed for one swing, however quickly it's let go.
 var _wants_one := false
 # What I'm owed, as I last looked, and which day I was last told I'd had enough.
@@ -180,6 +184,9 @@ func hint() -> Array:
 	var by_click := _click_hint()
 	if by_click.is_empty():
 		return by_f
+	if by_click[0].words == DigHands.TAKE_FIRST:
+		# What F does says it already.
+		return [Keys.part("use_facing")] + by_click if now.has("lantern") else by_click
 	# Both, if there's a key to press for the other. Anything else it has to say can wait.
 	return by_click + by_f if not by_f.is_empty() and by_f[0].has("key") else by_click
 
@@ -226,8 +233,10 @@ func _click_hint() -> Array:
 		return []
 	if dig.is_bare():
 		return [{"words": Digging.SLABS_COME.trim_suffix(".")}]
-	if not _means_rock() or Lanterns.is_on(Session.state, dig.meant.cell):
+	if not _means_rock():
 		return []
+	if Lanterns.is_on(Session.state, dig.meant.cell):
+		return [{"words": DigHands.TAKE_FIRST}] if _digs and dig.is_near() else []
 	return [{"words": DigHands.DIG if dig.can_dig() else DigHands.TOO_HARD}]
 
 
@@ -293,6 +302,7 @@ func use() -> bool:
 	var now := target()
 	_look(now.get("face", -1))
 	_f_digs = false
+	_f_slab = -1
 	if now.has("lantern"):
 		Session.ask("lantern_take", {"cell": Hill.cell_of(now.lantern)})
 		return true
@@ -300,6 +310,7 @@ func use() -> bool:
 		said.emit(CLOSER + ".")
 		return true
 	_f_digs = _face < 0 or not _do_next()
+	_f_slab = _face if _wants_one else -1
 	return not _f_digs
 
 
@@ -382,6 +393,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_swing = 0.0
 		_digs = false
 		_f_digs = false
+		_f_slab = -1
 		dig.let_go()
 		dig.meant = {}
 		return
@@ -403,11 +415,13 @@ func _step_pickaxe(seconds: float) -> void:
 	var has_pickaxe := _folks.held == Things.PICKAXE
 	var by_f := _folks.keys.are_free() and Input.is_action_pressed("use_facing")
 	_f_digs = _f_digs and by_f
+	if not by_f:
+		_f_slab = -1
 	var by_ahead := _folks.keys.are_free() and Input.is_action_pressed("use_ahead")
-	var by_key := by_ahead or by_f
+	var by_key := by_ahead or _f_slab >= 0 and _f_slab == _face
 	var at_slab: bool = _face >= 0 and _stage() in [Slabs.CLEAR, Slabs.BREAK] and not _digs
 	var wants_slab: bool = (_wants_one or _is_pressed or by_key) and has_pickaxe and at_slab
-	var wants_rock := has_pickaxe and _step_dig((by_ahead or _f_digs) and _face < 0)
+	var wants_rock := has_pickaxe and _step_dig((by_ahead or _f_digs) and _face < 0, seconds)
 	if _swing <= 0.0 and (wants_slab or wants_rock):
 		_swing = 1.0
 		_has_hit = false
@@ -426,16 +440,16 @@ func _step_pickaxe(seconds: float) -> void:
 		_folks.land_mine()
 		if _digs_at.is_empty():
 			var slab := Slabs.at(Session.state, _swings_at)
-			if not slab.is_empty():
+			if not slab.is_empty() and _folks.spot.distance_to(Mine.FACES[_swings_at].at) <= Homestead.REACH:
 				Session.ask("slab_hit", {"face": _swings_at, "n": slab.n})
-		elif Mine.is_rock(_digs_at.cell):
-			# Heard and seen as it lands, whatever the host thinks of it.
+		elif Mine.is_rock(_digs_at.cell) and dig.is_in_reach(_digs_at.cell):
+			# Walked off mid-swing, it only hits air. Heard and seen as it lands, whatever the host thinks of it.
 			struck.emit(_digs_at, false)
 			Session.ask("dig", {"cell": _digs_at.cell})
 
 
 # What the mouse or a key means to dig, and walking on after it. Whether there's a tile to swing at.
-func _step_dig(by_key: bool) -> bool:
+func _step_dig(by_key: bool, seconds: float) -> bool:
 	var at: Variant = _at()
 	if not by_key:
 		_key_way = null
@@ -450,11 +464,11 @@ func _step_dig(by_key: bool) -> bool:
 		# The button's been held since it was on nothing, and now it's on rock. Swinging at a slab, the mouse can slip off it.
 		_digs = _is_pressed and _means_rock() and dig.can_dig() and not (_face >= 0 and _stage() in [Slabs.CLEAR, Slabs.BREAK])
 		return false
-	var can := dig.step(at)
+	var can := dig.step(at, _pointer if _key_way == null else KEYED, seconds)
 	_folks.walks_on = dig.walks
 	if dig.meant.is_empty() or _swing > 0.0:
 		return can
-	if Lanterns.is_on(Session.state, dig.meant.cell):
+	if dig.is_near() and Lanterns.is_on(Session.state, dig.meant.cell):
 		_folks.walks_on = Vector2.ZERO
 		if not _has_told:
 			_has_told = true
@@ -472,8 +486,9 @@ func _step_dig(by_key: bool) -> bool:
 
 # Something in state.mine changed (see Slabs.apply).
 func heard(change: Dictionary) -> void:
-	if change.field == "hill" and change.get("by", "") == Session.me and is_in():
-		dig.opened(_at() if _key_way == null else _folks.spot + Vector2.from_angle(_key_way) * DigHands.KEY_AHEAD, change.breaks_in)
+	if change.field == "hill" and change.get("breaks_in", 0) > 0 and is_in() \
+			and (change.get("by", "") == Session.me or Hill.cell_of(change.key) == dig.meant.get("cell", Mine.NOWHERE)):
+		dig.broke_through()
 	if change.field == "slabs" and change.has("key"):
 		var gives: Dictionary = change.get("paid", {}).get(Session.me, {})
 		if is_in() and gives.values().any(func(many): return many > 0):
@@ -511,6 +526,7 @@ func let_go() -> void:
 	_swing = 0.0
 	_digs = false
 	_f_digs = false
+	_f_slab = -1
 	dig.let_go()
 	dig.meant = {}
 	_folks.walks_on = Vector2.ZERO

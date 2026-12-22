@@ -16,6 +16,9 @@ const GLASS := Color("ffb347")
 const FLAME := Color("fff2c0")
 const DIM := Color("5a3d22")
 const DEAD := Color("5f6468")
+# What shows on an old one's glass with some light on it, or it'd only be a black shape: a band all round, as the flame is, so it's never a
+# pair of eyes.
+const GLINT := Color("dfeaf0")
 # Faint, or its iron would be lost in the glow.
 const HALO := Color("ff9a40") * 0.16
 const HALO_WIDE := 1.6
@@ -43,6 +46,7 @@ static var _frame_lit: Mesh
 static var _flame: Mesh
 static var _dim: Mesh
 static var _dead: Mesh
+static var _glint: Mesh
 
 
 # Every one of them, as it is now and as the rock's cut now.
@@ -136,7 +140,7 @@ func _show(i: int, way: int, hill: HillLook) -> void:
 			node.add_child(hook.node())
 	node.position = Vector3(at.x, high, at.y)
 	var parts := []
-	for mesh: Mesh in [_frame_lit, _flame] if Lanterns.is_lit(way) else [_frame, _dead]:
+	for mesh: Mesh in [_frame_lit, _flame] if Lanterns.is_lit(way) else [_frame, _dead, _glint]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -163,6 +167,10 @@ static func _make() -> void:
 	_flame = _glass(Blocks.new(), Vector3.ZERO, HUNG).mesh(lit)
 	_dim = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DIM, 1.0).mesh(lit)
 	_dead = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DEAD, 1.0).mesh(Blocks.matte())
+	var shines := ShaderMaterial.new()
+	shines.shader = preload("res://view/mine/mark.gdshader")
+	shines.set_shader_parameter("paint", GLINT)
+	_glint = Blocks.new().box(Vector3(0.0, 0.29, 0.0) * HUNG, Vector3(0.22, 0.07, 0.22) * HUNG, Color.WHITE).mesh(shines)
 
 
 # One in someone's hands or a pile, standing at foot and by times as big.
