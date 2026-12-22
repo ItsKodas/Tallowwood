@@ -1,0 +1,132 @@
+class_name Smelting
+extends RefCounted
+
+# Melting copper at a furnace and pouring it into bars. Nothing here ticks or writes: see Furnaces for the host's side and
+# FurnaceStrip for the work itself. Like an oven's tray, whether a bar's cool is worked out from the cook clock (Ages.cook_now),
+# so every PC gets the same and nothing's sent while they cool.
+#
+# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, the bars it'll make (one of what MELTS gives), how many
+# are still in it, and how many of its QUARTERS have melted. moulds is the cook clock each full mould is cool at, first poured
+# first, up to MOST. Both stay as they are for as long as nobody touches them.
+
+const FURNACE := "furnace"
+# {what goes in: the bars that come out}, NEEDS of the first to one of the second, with WOOD burnt for each bar.
+const MELTS := {"copper_bits": "copper_bars"}
+const BITS := "copper_bits"
+const BARS := "copper_bars"
+const NEEDS := 3
+const WOOD := 1
+# The most bars in one pot, and how many moulds there are.
+const MOST := 4
+const QUARTERS := 4
+# The host melts a quarter and fills a mould no sooner than this after the last, in seconds on the cook clock.
+const MELT_LEAST := 2.0
+const POUR_LEAST := 1.0
+# A game hour.
+const COOLS := 60.0
+
+const ON_IT := "%s is at the furnace"
+const POT_FIRST := "Pour what's in the pot first."
+const BARS_FIRST := "Take the bars out first."
+
+
+static func is_furnace(build: Variant) -> bool:
+	return build is Dictionary and build.what == FURNACE and build.get("left", 0) <= 0
+
+
+static func pot(build: Dictionary) -> Dictionary:
+	return build.get("pot", {})
+
+
+static func moulds(build: Dictionary) -> Array:
+	return build.get("moulds", [])
+
+
+static func cool_ones(build: Dictionary, now: float) -> int:
+	return moulds(build).filter(func(at): return at <= now).size()
+
+
+# How far a mould's cooled, from 0 as it's poured to 1.
+static func cooled(cool_at: float, now: float) -> float:
+	return clampf(1.0 - (cool_at - now) / COOLS, 0.0, 1.0)
+
+
+# How many bars there's enough for. has is how many of an item there are to hand.
+static func can_load(has: Callable) -> int:
+	return clampi(mini(has.call(BITS) / NEEDS, has.call("wood") / WOOD), 0, MOST)
+
+
+static func takes(bars: int) -> Dictionary:
+	return {BITS: bars * NEEDS, "wood": bars * WOOD}
+
+
+# Which part of the work is next, leaving out bars to take: "load", "melt", "pour", or "wait" while every mould's full.
+static func next(build: Dictionary) -> String:
+	var in_pot := pot(build)
+	if in_pot.is_empty():
+		return "load"
+	if in_pot.melted < QUARTERS:
+		return "melt"
+	return "pour" if moulds(build).size() < MOST else "wait"
+
+
+# Game minutes till the next bar's cool, or 0 with none cooling.
+static func minutes(build: Dictionary, now: float) -> int:
+	var hot := moulds(build).filter(func(at): return at > now)
+	return 0 if hot.is_empty() else maxi(ceili((hot.min() - now) / Day.SECONDS_AN_HOUR * 60.0), 1)
+
+
+# What the hint says a click does. has is how many of an item I have to hand.
+static func words(build: Dictionary, has: Callable, now: float) -> String:
+	var cool := cool_ones(build, now)
+	if cool > 0:
+		return "Click to take out %s" % Things.some(BARS, cool)
+	var to_go := minutes(build, now)
+	match next(build):
+		"melt":
+			return "Click to work the bellows"
+		"pour":
+			return "Click to pour %s" % Things.some(BARS, pot(build).bars)
+		"wait":
+			return "Bars cooling. About %d minutes to go" % to_go
+	var short := why_not_load(has)
+	if short == "":
+		return "Click to load the furnace"
+	return "Bars cooling. About %d minutes to go" % to_go if to_go > 0 else short
+
+
+# What's missing for even one bar, or "".
+static func why_not_load(has: Callable) -> String:
+	return "" if can_load(has) > 0 else "Needs %s and %s to make a bar" % [Things.some(BITS, NEEDS), Things.some("wood", WOOD)]
+
+
+# Why it can't be moved or taken down, or "".
+static func why_not_lift(build: Dictionary) -> String:
+	if build.what != FURNACE:
+		return ""
+	return POT_FIRST if not pot(build).is_empty() else BARS_FIRST if not moulds(build).is_empty() else ""
+
+
+# The furnaces of these ids whose last bar went cool between was and now, so each PC can say so once.
+static func just_cooled(state: Dictionary, furnaces: Array, was: float, now: float) -> Array:
+	return furnaces.filter(func(id):
+		var build: Variant = state.builds.get(id)
+		return is_furnace(build) and not moulds(build).is_empty() and moulds(build).max() > was and moulds(build).max() <= now)
+
+
+# As a save opens: a pot or moulds that make no sense go, and so do any on something that isn't a furnace.
+static func drop_bad(state: Dictionary) -> void:
+	for build: Dictionary in state.builds.values():
+		if build.has("pot"):
+			var one: Variant = build.pot
+			if build.what != FURNACE or not one is Dictionary or not one.get("item") in MELTS.values() or not one.get("bars") is int \
+					or not one.get("melted") is int or one.bars < 1 or one.bars > MOST or one.melted < 0 or one.melted > QUARTERS:
+				build.erase("pot")
+		if build.has("moulds"):
+			if build.what != FURNACE or not build.moulds is Array:
+				build.erase("moulds")
+			else:
+				# None takes longer than it would have if it had only just been poured.
+				var longest: float = state.get("cook_clock", 0.0) + COOLS
+				build.moulds = build.moulds.filter(func(at): return at is float or at is int).slice(0, MOST).map(func(at): return minf(at, longest))
+				build.moulds.sort()

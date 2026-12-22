@@ -46,7 +46,7 @@ const DUSK_SHARE := 0.25
 
 # How long each chop of the knife takes at the prep table.
 const KNIFE_PACE := 0.45
-const SPANNER_PACE := 0.8
+const METAL_PACE := 0.8
 # The town's shopfronts face +y, so in town the camera's half a turn round from where I keep it at the stop, and the
 # street's seen from the front. Turning it there turns the stop's view too, as if it were one camera.
 const TOWN_TURN := 4
@@ -1306,6 +1306,14 @@ func _on_changed(change: Dictionary) -> void:
 					_overlay.float_up(Scrap.BITS, "+%d" % change.many, change.at)
 					if panel is ScrapStrip and change.id == panel.id:
 						panel.scrapped(change.n, change.many)
+			"furnace":
+				if change.did in ["load", "take"]:
+					folks.reach_for(change.by)
+				if change.by == Session.me:
+					if change.did == "take":
+						_overlay.float_up(Smelting.BARS, "+%d" % change.many, change.at)
+					if panel is FurnaceStrip and change.id == panel.id:
+						panel.worked(change.did, change.many)
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
@@ -1555,6 +1563,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 			_open(ScrapStrip.new(id, _sounds.play))
 		else:
 			around.news.say(why, 4.0)
+	elif build.what == Smelting.FURNACE:
+		_use_furnace(id)
 	elif build.what == "menu_board":
 		# What's sold is chosen in Y now: the board opens it on its own zone.
 		var zone := Zones.zone_of(Session.state, id)
@@ -2083,7 +2093,7 @@ func close_panel() -> void:
 	if panel is CharacterPanel or panel is StoragePanel:
 		drag.settle()
 		drag.targets = _slot_targets()
-	if panel is PhonePanel or panel is ScrapStrip:
+	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip:
 		panel.put_away()
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
@@ -2160,7 +2170,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip:
 		_place_strip()
 		return
 	# A sideways phone goes under the clock in the corner, so it never covers it.
@@ -2214,7 +2224,7 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip else PrepStrip.WIDE)
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip else PrepStrip.WIDE)
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
 	hud.make_way(0.0)
@@ -2241,13 +2251,17 @@ func _turn_mill() -> void:
 		folks.work = ""
 
 
-# While I'm taking scrap apart, my character works at it with a spanner, for everyone to see.
+# While I'm taking scrap apart or working a furnace, my character's at it too, for everyone to see.
 func _work_metal() -> void:
-	var doing := "spanner" if panel is ScrapStrip and panel.is_busy() else ""
-	if doing != "" and folks.work in ["", "spanner"]:
+	var doing := ""
+	if panel is ScrapStrip and panel.is_busy():
+		doing = "spanner"
+	elif panel is FurnaceStrip and panel.is_busy():
+		doing = "bellows"
+	if doing != "" and (folks.work == "" or folks.work in Messages.METAL):
 		folks.work = doing
-		folks.pace = SPANNER_PACE
-	elif doing == "" and folks.work == "spanner":
+		folks.pace = METAL_PACE
+	elif doing == "" and folks.work in Messages.METAL:
 		folks.work = ""
 
 
@@ -2358,6 +2372,10 @@ func _what_now() -> Array:
 		if build.what == Scrap.BAY:
 			var why := Scrap.why_not(state, hands.usable(), Session.me)
 			return [{"words": why if why != "" else Scrap.CLICK}]
+		if build.what == Smelting.FURNACE:
+			var by := Homestead.hands_on_by(state, hands.usable())
+			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0
+			return [{"words": Smelting.ON_IT % by if is_theirs else Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -3102,6 +3120,26 @@ func _use_oven(id: int) -> void:
 	Session.ask("bake", {"id": id, "does": does, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
 
 
+# Cool bars come out first, by the same click. Then it's whichever part is next, if I can do any of it and nobody's there.
+func _use_furnace(id: int) -> void:
+	var build: Dictionary = Session.state.builds[id]
+	var has_cool := Smelting.cool_ones(build, Ages.cook_now) > 0
+	if has_cool:
+		Session.ask("furnace_take", {"id": id})
+		build = Session.state.builds[id]
+	var by := Homestead.hands_on_by(Session.state, id)
+	var next := Smelting.next(build)
+	var why := ""
+	if by not in ["", Session.me]:
+		why = Smelting.ON_IT % by
+	elif next == "load" and Smelting.why_not_load(FurnaceStrip.has.bind(build)) != "" or next == "wait" and not has_cool:
+		why = Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)
+	if why == "":
+		_open(FurnaceStrip.new(id, _sounds.play))
+	elif not has_cool:
+		around.news.say(why, 4.0)
+
+
 # Each oven that's just baked, smells done or burnt is told once, on every PC alike, from the stamps (see Baking.crossed).
 func _hear_ovens() -> void:
 	var now := FryerLook.steady(Ages.cook_now, _ovens_at)
@@ -3119,6 +3157,8 @@ func _hear_ovens() -> void:
 				Baking.BURNT:
 					around.news.say("The %s in the oven have burnt. Take them out for the bin" % Things.ITEMS[makes].name.to_lower(), 5.0, News.WARNING)
 					_overlay.float_up(Ages.BURNT, "Burnt!", at)
+		for id in Smelting.just_cooled(Session.state, _builds.furnaces, _ovens_at, now):
+			_overlay.float_up(Smelting.BARS, "Cool!", Plot.middle_of(Session.state.builds[id]))
 	_ovens_at = now
 
 

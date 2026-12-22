@@ -60,6 +60,9 @@ const FRY_CUES := {"busy": Vector2(1.0, 1.0), "thick": Vector2(0.45, 0.8), "calm
 const MOST_FRYERS := 3
 # A fryer's news, and what it sounds like.
 const FRYER_NEWS := {"put_in": "put_leafy", "lower": "plunge", "shake": "basket", "lift": "lifted"}
+const FURNACE_NEWS := {"load": "put_stone", "pour": "plunge", "take": "lifted"}
+# How loud a furnace's fire is, next to a campfire.
+const FURNACE_LOUD := 0.6
 # The smoke alarm is full anywhere in its zone, and fades to nothing this many tiles past the zone's edge. One outside every
 # zone fades over as far from the fryer.
 const ALARM_FADES := 4.0
@@ -73,6 +76,7 @@ var _luck := RandomNumberGenerator.new()
 var _steps := {}
 var _until_stroke := {}
 var _until_chop := {}
+var _until_clang := {}
 var _strokes := {}
 var _until_call := {}
 var _doing := {}
@@ -260,6 +264,10 @@ func hear(news: Dictionary) -> void:
 		"scrapped":
 			if news.by != Session.me:
 				_sounds.play_at("put_stone", news.at, 0.7)
+		# Mine are the furnace strip's.
+		"furnace":
+			if news.by != Session.me and FURNACE_NEWS.has(news.did):
+				_sounds.play_at(FURNACE_NEWS[news.did], news.at, 0.7)
 		# A lifted batch tipping into a hotbox.
 		"fried":
 			if news.get("to_hotbox", 0) > 0:
@@ -276,7 +284,7 @@ func hear(news: Dictionary) -> void:
 			_sounds.play("car_door", 0.5)
 		# What's kept under the old name starts again under the new one.
 		"renamed":
-			for list in [_steps, _until_stroke, _until_chop, _strokes, _asleep]:
+			for list in [_steps, _until_stroke, _until_chop, _until_clang, _strokes, _asleep]:
 				list.erase(news.from)
 		"person":
 			var is_asleep: bool = state.people[news.name].asleep
@@ -323,6 +331,29 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	if grill != null:
 		_sounds.keep("sizzle", "sizzle", _sounds.loudness(grill) * 0.7, 1.0, grill)
 	_hear_fryers()
+	_hear_metal(seconds)
+
+
+# The fire in the nearest furnace with something in its pot, and friends at their spanners and bellows.
+func _hear_metal(seconds: float) -> void:
+	var fire: Variant = null
+	for id in _builds.furnaces:
+		var build: Variant = Session.state.builds.get(id)
+		if Smelting.is_furnace(build) and not Smelting.pot(build).is_empty():
+			var at := Plot.middle_of(build)
+			if fire == null or at.distance_squared_to(_sounds.ears) < fire.distance_squared_to(_sounds.ears):
+				fire = at
+	if fire != null:
+		_sounds.keep("furnace", "fire", _sounds.loudness(fire) * FURNACE_LOUD, 1.0, fire)
+	var working := _folks.at_metal()
+	for who in _until_clang.keys():
+		if not working.has(who):
+			_until_clang.erase(who)
+	for who in working:
+		_until_clang[who] = _until_clang.get(who, 0.0) - seconds
+		if _until_clang[who] <= 0.0:
+			_until_clang[who] = _luck.randf_range(0.7, 1.1)
+			_sounds.play_at("chisel" if working[who][1] == "spanner" else "cloth", working[who][0], 0.35)
 
 
 # The nearest MOST_FRYERS fryers' oil by its cue, and one smoke alarm for each zone with food about to burn in it. An alarm

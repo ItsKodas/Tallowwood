@@ -377,6 +377,7 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(-0.4, 0.5, -0.44), Vector3(0.5, 0.4, 0.02), Color("2a1d18"))
 			blocks.box(Vector3(-0.7, 1.4, 0.2), Vector3(0.3, 0.7, 0.3), Paint.BRICKS[2])
 			blocks.box(Vector3(0.55, 0.25, 0.0), Vector3(0.76, 0.5, 0.8), Paint.STONES[1])
+			MetalLook.empty_moulds(blocks)
 		"oven":
 			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
 			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])

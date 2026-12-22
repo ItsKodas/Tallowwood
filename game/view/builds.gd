@@ -105,6 +105,8 @@ var _cooked := 0.0
 var ovens: Array = []
 # And every hand mill's.
 var mills: Array = []
+# And every furnace's.
+var furnaces: Array = []
 
 
 func show_all(builds: Dictionary) -> void:
@@ -117,6 +119,7 @@ func show_all(builds: Dictionary) -> void:
 	fryers.clear()
 	ovens.clear()
 	mills.clear()
+	furnaces.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -145,6 +148,11 @@ func change(id: int) -> void:
 			mills.append(id)
 	else:
 		mills.erase(id)
+	if _builds.has(id) and _builds[id].what == Smelting.FURNACE:
+		if not id in furnaces:
+			furnaces.append(id)
+	else:
+		furnaces.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
 	if not _builds.has(id) or has_moved:
@@ -414,6 +422,9 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in mills:
 		if _drawn.has(id):
 			_turn_mill(_drawn[id], milling.get(id, 0.0), seconds)
+	for id in furnaces:
+		if _drawn.has(id):
+			_show_furnace(_drawn[id], _cooked)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -460,6 +471,19 @@ static func _show_oven(one: Dictionary, now: float) -> void:
 	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
 	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
 	one.oven_smoke.emitting = stage in [Baking.SMELLS, Baking.BURNT]
+
+
+# The fire's in while there's something in the pot, with smoke from the chimney, and the bars go from orange to copper.
+static func _show_furnace(one: Dictionary, now: float) -> void:
+	var is_lit: bool = one.build.left <= 0 and not Smelting.pot(one.build).is_empty()
+	one.fire.visible = is_lit
+	# A halo shows through what's in front of it, so one with its back to me has none.
+	one.fire_glow.visible = is_lit and (one.node.basis * Vector3.FORWARD).dot(Iso.camera_basis().z) > 0.1
+	one.furnace_smoke.emitting = is_lit
+	var cooling := MetalLook.cooling(one.build, now) if one.build.left <= 0 else []
+	if one.cooling != cooling:
+		one.cooling = cooling
+		one.bars.mesh = MetalLook.bars(cooling)
 
 
 # A mill's top stone gets up to speed the way it's being turned, and slows to a stop once nobody is. Clockwise from above
@@ -623,6 +647,18 @@ func _make(build: Dictionary) -> Dictionary:
 		out.mill_top.mesh = BuildLook.mill_top()
 		out.spin = 0.0
 		node.add_child(out.mill_top)
+	if build.what == Smelting.FURNACE:
+		out.fire = MeshInstance3D.new()
+		out.fire.mesh = MetalLook.fire()
+		out.fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.fire_glow = Sparks.glow(MetalLook.GLOW, MetalLook.GLOW_SIZE)
+		out.fire_glow.position = MetalLook.MOUTH + Vector3.FORWARD * 0.1
+		out.furnace_smoke = Sparks.smoke(0.12)
+		out.furnace_smoke.position = MetalLook.CHIMNEY
+		out.bars = MeshInstance3D.new()
+		out.cooling = []
+		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars]:
+			node.add_child(part)
 	if build.what == Scrap.BAY:
 		out.scrap = MeshInstance3D.new()
 		node.add_child(out.scrap)
@@ -650,6 +686,8 @@ func _make(build: Dictionary) -> Dictionary:
 		_show_fryer(out, FryerLook.steady(Ages.cook_now, _cooked))
 	if build.what == "oven":
 		_show_oven(out, FryerLook.steady(Ages.cook_now, _cooked))
+	if build.what == Smelting.FURNACE:
+		_show_furnace(out, FryerLook.steady(Ages.cook_now, _cooked))
 	return out
 
 

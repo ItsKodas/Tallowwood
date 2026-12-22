@@ -143,6 +143,7 @@ var service: Service
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
+var furnaces: Furnaces
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -247,6 +248,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Unlocks.drop_bad(state)
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
+	Smelting.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -332,6 +334,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
+	furnaces = Furnaces.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -1196,6 +1199,16 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return scrapping.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"scrap_done":
 			return scrapping.done(name, args.id, args.n) if _are(args, {"id": TYPE_INT, "n": TYPE_INT}) else NONSENSE
+		"furnace_start":
+			return furnaces.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_load":
+			return furnaces.load_up(name, args.id, args.bars) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT}) else NONSENSE
+		"furnace_melt":
+			return furnaces.melt(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_pour":
+			return furnaces.pour(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_take":
+			return furnaces.take(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"hands_off":
 			put_out_of_hand(name)
 			return ""
@@ -1419,6 +1432,9 @@ func _check_hands() -> void:
 static func why_not_lift(in_state: Dictionary, id: int) -> String:
 	if not Scrap.on(in_state.builds[id]).is_empty():
 		return Scrap.FIRST
+	var in_it := Smelting.why_not_lift(in_state.builds[id])
+	if in_it != "":
+		return in_it
 	return Parking.why_not_lift(in_state, id)
 
 
@@ -3215,6 +3231,7 @@ func end_day() -> void:
 	today.burnt += fried.burnt
 	today.rotted += fried.rotted
 	ovens.end_of_day()
+	furnaces.end_of_day()
 	for name in state.get("hands_on", {}).keys():
 		put_out_of_hand(name)
 	ageing.run()

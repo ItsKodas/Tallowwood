@@ -7,9 +7,9 @@ extends ChunkyPanel
 
 signal closed
 
-const WIDE := 760.0
+const WIDE := 776.0
 const HIGH := 200.0
-const LEFT_WIDE := 164.0
+const LEFT_WIDE := 178.0
 const BOARD_SIZE := Vector2(424.0, 150.0)
 const ICON_DOTS := 3.0
 # An answer that doesn't come in this long is given up on.
