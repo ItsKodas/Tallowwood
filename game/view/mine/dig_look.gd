@@ -18,7 +18,7 @@ const MARK_OFF := 0.2
 const ARMS := Vector2(0.2, 0.46)
 # How much nearer the camera the corners are drawn, in tiles, so I'm never in front of them, digging straight up the screen.
 const MARK_OVER := 3.0
-# Off rock with somewhere hollow behind it, grit keeps running down the wall after a swing. It's from this high, for this long in
+# Off rock with somewhere hollow behind it, grit keeps running down the wall after a swing. It's from this high at most, for this long in
 # seconds, from as far off as it's heard to right beside it, and in up to this many streams.
 const RUNS_FOR := Vector2(0.9, 3.2)
 const RUNS_FROM := 1.25
@@ -109,7 +109,7 @@ func _run(cell: Vector2i, side: Vector2i, near: float) -> void:
 		var over: float = [0.34, -0.34, 0.12][i]
 		var at := Vector2(cell) + Vector2.ONE * 0.5 + out * 0.72 + along * over
 		var stream := Sparks.trickle(HOLLOW_DUST)
-		stream.position = Vector3(at.x, RUNS_FROM, at.y)
+		stream.position = Vector3(at.x, minf(RUNS_FROM, _hill.high_at(cell)), at.y)
 		add_child(stream)
 		stream.emitting = true
 		streams.append(stream)
