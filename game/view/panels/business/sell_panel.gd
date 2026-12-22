@@ -9,7 +9,7 @@ signal closed
 
 const ONE := "What will it sell?"
 const MANY := "What will these %d sell?"
-const LATER := "Pick as many as you like. Change it any time in Business (%s)."
+const LATER := "Click what it sells, and click again to take it off. Change it any time in Business (%s)."
 const LEAST_LIST := 60.0
 
 # The first is the one on the card.

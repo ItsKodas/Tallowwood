@@ -98,7 +98,7 @@ const IN_THE_CAB := "You're in the cab."
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
-	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "open_up",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), and in a cab. Ringing Wal's Cabs
 # (ring_taxi) is from the stop only.
@@ -1098,6 +1098,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
 			return _till_sells(name, args.id, args.what, args.is_on) if _are(args, {"id": TYPE_INT, "what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"till_name":
+			return _till_name(name, args.id, args.called) if _are(args, {"id": TYPE_INT, "called": TYPE_STRING}) else NONSENSE
 		"till_orders":
 			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
 		"till_open":
@@ -2507,6 +2509,21 @@ func _till_orders(name: String, id: int, takes_orders: bool) -> String:
 	return ""
 
 
+# What a till's called. Nothing typed, or its own number, takes its name off. Anyone, from anywhere.
+func _till_name(name: String, id: int, typed: String) -> String:
+	if not state.builds.has(id) or state.builds[id].left > 0 or not Tills.is_till(state, state.builds[id]):
+		return GONE
+	var called := Looks.tidy(typed, Tills.NAME_LETTERS)
+	if called == Tills.numbered(state, id):
+		called = ""
+	if called == Tills.given_name(state.builds[id]):
+		return ""
+	var was := Tills.name_of(state, id)
+	set_build(id, {"called": called})
+	change({"do": "till_named", "by": name, "id": id, "from": was, "to": Tills.name_of(state, id)})
+	return ""
+
+
 # Before someone's first change to a till since their last till_news: its list as it was.
 func _note_till_edit(name: String, id: int) -> void:
 	var edits: Dictionary = _till_edits.get_or_add(name, {})
@@ -2531,7 +2548,7 @@ func _till_news(name: String, ids: Array) -> String:
 		if Tills.list_of(state, id) == edits[id]:
 			continue
 		told[id] = true
-		change({"do": "till_changed", "by": name, "id": id, "zone": zone, "name": state.zones[zone].name, "what": build.what})
+		change({"do": "till_changed", "by": name, "id": id, "zone": zone, "name": state.zones[zone].name, "what": build.what, "called": Tills.given_name(build)})
 	return ""
 
 

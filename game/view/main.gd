@@ -1192,6 +1192,9 @@ func _on_changed(change: Dictionary) -> void:
 				var line := till_line(change, Session.me)
 				if line != "":
 					around.news.say(line, 4.0)
+			"till_named":
+				if change.by != Session.me:
+					around.news.say("%s renamed %s to %s" % [change.by, change.from, change.to], 4.0)
 			"shop":
 				_signs_are_old = true
 				if change.by != Session.me:
@@ -1386,6 +1389,8 @@ func _trip_of(name: String) -> Dictionary:
 static func till_line(change: Dictionary, me: String) -> String:
 	if change.by == me:
 		return ""
+	if change.get("called", "") != "":
+		return "%s changed %s" % [change.by, change.called]
 	return "%s changed the %s's %s" % [change.by, change.name, Tills.kind_word(change.what)]
 
 
@@ -1474,7 +1479,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif Hands.is_seat(build):
 		sit_on(id, true)
 	elif is_new_box(Session.state, id):
-		_open(SellPanel.new(id))
+		_open_sell(id)
 	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
 	elif build.what == "bin":
@@ -1495,7 +1500,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
 	elif Dishes.spot_for(Session.state, id) != 0 and _asks_what_to_sell(Dishes.spot_for(Session.state, id)):
-		_open(SellPanel.new(Dishes.spot_for(Session.state, id)))
+		_open_sell(Dishes.spot_for(Session.state, id))
 	elif Dishes.spot_for(Session.state, id) != 0:
 		Session.ask("serve", {"id": Dishes.spot_for(Session.state, id)})
 	elif build.what == "help_wanted":
@@ -1723,7 +1728,36 @@ func open_business(open_tab := "", open_zone := -1) -> void:
 			return
 		close_panel()
 		_picking_post = name)
+	business.rename_till.connect(_rename_till)
+	business.rename_zone.connect(_rename_zone)
 	_open(business)
+
+
+# Asks what a till's to be called. Left empty, it goes back to its number. Left as it was, nothing's sent, as a friend may have
+# renamed it since.
+func _rename_till(id: int) -> void:
+	if not Session.state.builds.has(id):
+		return
+	var numbered := Tills.numbered(Session.state, id)
+	var was := Tills.name_of(Session.state, id)
+	around.notice.ask("What do you want to call it? Leave it empty for %s." % numbered, was, Tills.NAME_LETTERS, {
+		"Rename": func():
+			if around.notice.typed() != was:
+				Session.ask("till_name", {"id": id, "called": around.notice.typed()}),
+		"Back": func(): pass})
+
+
+# The same for a shop, as the Storage app does. It always has a name.
+func _rename_zone(id: int) -> void:
+	if not Session.state.get("zones", {}).has(id):
+		return
+	var was: String = Session.state.zones[id].name
+	around.notice.ask("What do you want to call this shop?", was, Zones.NAME_LETTERS, {
+		"Rename": func():
+			var typed := Looks.tidy(around.notice.typed(), Zones.NAME_LETTERS)
+			if typed != "" and typed != was:
+				Session.ask("zone", {"do": "rename", "id": id, "name": typed}),
+		"Back": func(): pass})
 
 
 # Where a dragged stack can go without the character screen open: the hotbar and the Off hand.
@@ -1893,7 +1927,13 @@ func _ask_new_tills(delta: float) -> void:
 				panel.add(id)
 		elif panel == null and _can_ask():
 			_new_tills.erase(id)
-			_open(SellPanel.new(id))
+			_open_sell(id)
+
+
+func _open_sell(id: int) -> void:
+	var sells := SellPanel.new(id)
+	sells.card.rename.connect(_rename_till)
+	_open(sells)
 
 
 func _can_ask() -> bool:
@@ -2227,10 +2267,11 @@ func _what_now() -> Array:
 	return []
 
 
-# A till outside every zone sells nothing, and Y can't show it, so its hint says so before anything else.
+# A till's own name comes first. One outside every zone sells nothing, and Y can't show it, so its hint says so next.
 static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Array:
 	var away := Zones.not_in_a_shop(state, till)
-	return ([{"words": away}] if away != "" else []) + line
+	var called := Tills.given_name(till)
+	return ([{"words": called + ":"}] if called != "" else []) + ([{"words": away}] if away != "" else []) + line
 
 
 # What a counter or bell says on hover: how to serve, or why I can't.

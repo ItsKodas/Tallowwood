@@ -11,6 +11,8 @@ extends ChunkyPanel
 signal hovered(till: int, is_in: bool)
 # I've asked for something to change on this till.
 signal touched(till: int)
+# Its pencil: I'd like to call it something.
+signal rename(till: int)
 
 const WIDTH := 470.0
 const WORDS := StorageApp.WORDS
@@ -23,7 +25,8 @@ const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only
 # Over a good's Keep back, which good it's for, and over its number, what it means.
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"
-# Over a tile's x.
+const RENAME := "Rename"
+# Over a tile's x, and over what's lit in + Add's grid.
 const STOP_SELLING := "Stop selling %s"
 # Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
 # unlike them so it isn't pressed for +.
@@ -42,6 +45,7 @@ const EDGE := Color("7d7280")
 
 var till: int
 var title: PixelLabel
+var rename_button: IconButton
 var waiting: PixelLabel
 var empty_words: PixelLabel
 # null on an honesty box, which is never switched off.
@@ -65,6 +69,7 @@ var _grid := {}
 var _body := Chunky.stack([], 6)
 # The list it was drawn from, so a change that leaves the list alone only changes the waiting count.
 var _drawn: Variant = null
+var _drawn_name := ""
 
 
 # kept is {is_adding, keep_boxes} from the card it takes over from, when the list is drawn again.
@@ -90,9 +95,9 @@ func grid_items() -> Array:
 	return _grid.keys()
 
 
-# Whether its list has changed since it was drawn.
+# Whether its list or its name has changed since it was drawn.
 func is_old() -> bool:
-	return Tills.list_of(Session.state, till) != _drawn
+	return Tills.list_of(Session.state, till) != _drawn or Tills.name_of(Session.state, till) != _drawn_name
 
 
 func redraw() -> void:
@@ -111,11 +116,18 @@ func redraw() -> void:
 		return
 	var list := Tills.list_of(state, till)
 	_drawn = list.duplicate(true)
-	title = Chunky.label(Tills.name_of(state, till), Brush.WORDS + 1)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_drawn_name = Tills.name_of(state, till)
+	title = Chunky.label(_drawn_name, Brush.WORDS + 1)
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rename_button = IconButton.new("pencil")
+	rename_button.tooltip_text = RENAME
+	rename_button.pressed.connect(func(): rename.emit(till))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	waiting = Chunky.label("", WORDS, Chunky.FAINT)
 	waiting.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var top: Array = [title, waiting]
+	var top: Array = [Chunky.row([title, rename_button], 4), gap, waiting]
 	open_button = null
 	order_buttons = []
 	pays_later = null
@@ -214,7 +226,7 @@ func _sells(listed: Array) -> Control:
 
 
 # Everything this till can sell, the two chips as words and the rest as icons, lit when it's on the list already. Clicking
-# one puts it on.
+# one puts it on, and a lit one comes off.
 func _adding(what: String, listed: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 2)
@@ -224,11 +236,13 @@ func _adding(what: String, listed: Array) -> Control:
 		# Hundreds of pastries: Everything here sells them, so they have no chip each.
 		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
 			continue
-		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": true})
+		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": not thing in listed})
 		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}], on_press)
 		button.pad = Vector2(3.0, 3.0)
 		button.is_main = thing in listed
-		if not CHIP_WORDS.has(thing):
+		if button.is_main:
+			button.tooltip_text = STOP_SELLING % words_for(thing)
+		elif not CHIP_WORDS.has(thing):
 			button.tooltip_text = Things.ITEMS[thing].name
 		_grid[thing] = button
 		flow.add_child(button)
