@@ -119,10 +119,12 @@ static func poses(in_state: Dictionary, now: float, place: String, seen: Variant
 	return out
 
 
-# Every cab there is to draw, before the guard.
+# Every cab there is to draw, before the guard. None ever comes to the mine.
 static func found(in_state: Dictionary, now: float, place: String, seen: Variant = null, cars: Variant = []) -> Array:
 	var memory: Dictionary = seen if seen is Dictionary else {}
-	return _in_town(in_state, now, memory) if place == Town.IN_TOWN else _at_the_stop(in_state, now, memory, cars)
+	if place == Town.IN_TOWN:
+		return _in_town(in_state, now, memory)
+	return _at_the_stop(in_state, now, memory, cars) if place == Town.STOP else []
 
 
 # Whether that's the cab I'm riding in, mine.
