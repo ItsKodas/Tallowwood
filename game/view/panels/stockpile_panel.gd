@@ -12,6 +12,7 @@ signal settled
 signal asks_others
 
 const TITLE := "What goes in it?"
+const TITLE_BOTH := "What goes in both?"
 const TITLE_ALL := "What goes in all %d?"
 const HOW := "Choose one. It can be changed whenever it's empty."
 const OR_PUT := HOW + " Or put something bulky in it, and it's for that."
@@ -54,10 +55,14 @@ var is_narrow := false:
 var is_placed := false
 var is_over_some := false
 
-# {id: the build or plan as it was}, to know a plan by once it's been started.
+# Whether it opened by itself, about a new one of mine, for Main.
+var is_new := false
+# What I last put in from here, or "", to tell it from what a friend puts in.
+var putting := ""
+
+# {id: the build or plan as it was}, to know a plan by once it's been started, and what it was for by.
 var _where := {}
-# What it was for when this opened, and what I've asked for, or null.
-var _was := ""
+# What I've asked for, or null.
 var _asked: Variant = null
 var _is_settled := false
 var _title := Chunky.label("", Chunky.TITLE)
@@ -74,7 +79,6 @@ func _init(of: Array) -> void:
 	ids = of.duplicate()
 	for one: int in ids:
 		_where[one] = _build(one).duplicate()
-	_was = Things.piled_in(_where[id].what)
 	_grid.add_theme_constant_override("h_separation", 6)
 	_grid.add_theme_constant_override("v_separation", 6)
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -128,6 +132,7 @@ func drag_targets() -> Array:
 func put_in(slot: int, is_right: bool) -> void:
 	var stack: Variant = Session.my_bar()[slot]
 	if is_up() and stack != null and not (is_right and Hands.stays_with_me(stack.item)):
+		putting = stack.item
 		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)})
 
 
@@ -173,8 +178,13 @@ func refresh() -> void:
 		return
 	var kinds := _kinds()
 	var build := _build(id)
-	if ids.size() == 1 and kinds[0] != _was and not Bag.is_empty(build.get("slots", [])):
-		_ask_for(asking(), kinds[0])
+	if ids.size() == 1 and kinds[0] != Things.piled_in(_where[id].what) and not Bag.is_empty(build.get("slots", [])):
+		if kinds[0] == putting:
+			_ask_for(asking(), putting)
+		elif not waiting.is_empty():
+			# A friend's put something in it, which says nothing about the rest of mine.
+			_go_on()
+			return
 		_settle()
 		return
 	if kinds == [_asked]:
@@ -187,7 +197,7 @@ func refresh() -> void:
 	for item: String in picks:
 		picks[item].is_main = kinds == [item]
 		picks[item].disabled = why != "" and kinds != [item]
-	_title.text = TITLE if ids.size() == 1 else TITLE_ALL % ids.size()
+	_title.text = TITLE if ids.size() == 1 else TITLE_BOTH if ids.size() == 2 else TITLE_ALL % ids.size()
 	_how.text = NONE_KNOWN if items.is_empty() else HOW_ALL if ids.size() > 1 else OR_PUT if is_up() else HOW
 	# One or the other: they both say when it can be changed.
 	_how.visible = why == ""
@@ -195,6 +205,16 @@ func refresh() -> void:
 	_why.visible = why != ""
 	_clear.visible = kinds != [""]
 	_clear.disabled = why != ""
+
+
+# Asks about the next one that's waiting instead.
+func _go_on() -> void:
+	ids = [waiting[0]]
+	_where[id] = _build(id).duplicate()
+	_asked = null
+	is_new = true
+	waiting = waiting.slice(1)
+	refresh()
 
 
 func _show_picks(items: Array) -> void:
