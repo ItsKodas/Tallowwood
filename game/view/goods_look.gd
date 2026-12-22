@@ -90,7 +90,9 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, as big as fits but no bigger than itself.
 			var most := CROCKERY if item == "crockery" else TEA_TOWELS
 			var by := minf(minf(minf(across.x / most.x, across.y / most.y), across.z / most.z) * 0.92, 1.0)
-			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), by)
+			# On a shelf a rail of towels goes at the front, or the board above it hides all but its feet.
+			var back := most.z * by * 0.5 if item == "tea_towels" and by < 0.9 else across.z * 0.5
+			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, back), by)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
