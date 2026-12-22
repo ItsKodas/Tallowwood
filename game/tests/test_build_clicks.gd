@@ -380,7 +380,7 @@ func test_del_on_a_box_takes_friends_builds_too(t):
 	finish()
 
 
-func test_clearing_a_friends_area_is_one_job(t):
+func test_cancelling_a_friends_area_is_no_job(t):
 	await begin()
 	var mine := plan_floor(near(2, 6), SAM)
 	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(3, 2))):
@@ -388,10 +388,9 @@ func test_clearing_a_friends_area_is_one_job(t):
 	tell()
 	await box_over(near(2, 3), near(4, 6))
 	await del()
-	t.eq(kinds(), [Jobs.UNPLAN], "one job for Jo's six")
-	t.eq(main.worker.jobs.list[0].place.who, JO, "")
+	t.eq(kinds(), [], "")
 	t.ok(not land.state.plans.has(mine), "my own cleared at once")
-	t.eq(land.state.plans.size(), 6, "Jo's wait for my character")
+	t.eq(land.state.plans.size(), 0, "and Jo's six")
 	finish()
 
 
@@ -492,7 +491,7 @@ func test_letting_go_in_build_adds_jobs(t):
 	finish()
 
 
-func test_del_in_plan_clears_mine_and_marks_the_rest(t):
+func test_del_in_plan_cancels_plans_and_marks_the_rest(t):
 	await begin()
 	main.build_mode.set_side(false)
 	var here := near(3, 3)
@@ -508,9 +507,9 @@ func test_del_in_plan_clears_mine_and_marks_the_rest(t):
 	await frames(1)
 	tell()
 	t.ok(not land.state.plans.has(mine), "my plan goes")
-	t.ok(land.state.plans.has(jos), "Jo's stays")
-	t.eq(land.state.marks.keys().size(), 3, "and Jo's plan and both crates are marked")
-	t.ok(land.state.marks.has(jos) and land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
+	t.ok(not land.state.plans.has(jos), "and Jo's")
+	t.eq(land.state.marks.keys().size(), 2, "and both crates are marked")
+	t.ok(land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
 	t.ok(not main.hands.has_selection(), "the box goes")
 	finish()
 
@@ -533,9 +532,8 @@ func test_del_in_build_takes_down_everyones(t):
 	t.ok(not land.state.plans.has(mine), "my plan goes at once")
 	var got := kinds()
 	got.sort()
-	var want := [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN, Jobs.UNPLAN]
-	want.sort()
-	t.eq(got, want, "Jo's plan to clear, and both of Jo's crates")
+	t.eq(land.state.plans, {}, "and Jo's")
+	t.eq(got, [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "both of Jo's crates")
 	finish()
 
 
@@ -610,7 +608,7 @@ func test_del_in_build_drops_the_box_build_jobs(t):
 	press(KEY_DELETE)
 	await frames(1)
 	tell()
-	t.eq(kinds(), [Jobs.UNPLAN], "only the clearing")
+	t.eq(kinds(), [], "gone with their plans")
 	finish()
 
 
@@ -653,7 +651,7 @@ func test_the_note_says_what_del_does(t):
 	await box_over(here, here + Vector2i(1, 0))
 	point_at_cell(here)
 	await frames(2)
-	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down\n" + Hands.DRAG_TO_MOVE, "")
+	t.eq(main.hands.note, "Plan: Del: 1 plan cancelled, 1 marked to come down\n" + Hands.DRAG_TO_MOVE, "")
 	finish()
 
 

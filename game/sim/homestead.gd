@@ -1264,9 +1264,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 				return NONSENSE
 			return carpentry.mark(name, args.ids, args.ats) if action == "mark" else carpentry.unmark(name, args.ids, args.ats)
 		"unplan":
-			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or args.get("who", "") is not String:
+			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or not args.get("mine_only", false) is bool or not args.get("wants", false) is bool:
 				return NONSENSE
-			return carpentry.unplan(name, args.from, args.to, bool(args.get("mine_only", false)), bool(args.get("my_wants", false)), args.get("who", ""))
+			return carpentry.unplan(name, args.from, args.to, args.get("mine_only", false), args.get("wants", false))
+		"clear_plans":
+			return carpentry.clear_plans(name, args.everyone) if _are(args, {"everyone": TYPE_BOOL}) else NONSENSE
 		"build_piece":
 			return carpentry.build(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"take_piece":

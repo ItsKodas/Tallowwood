@@ -9,8 +9,6 @@ extends RefCounted
 const RETRY_SECONDS := 3.0
 # A job done in one blow waits this long for its answer before swinging again, in case the answer was lost.
 const ANSWER_SECONDS := 1.5
-# Clearing a friend's plans: their planned builds are cleared this many a second.
-const UNWANTS_A_SECOND := 5.0
 # With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
 const IDLE_STOP := 300.0
 const COUNTDOWN_SECONDS := 30.0
@@ -20,7 +18,7 @@ const EXPECT_SECONDS := 5.0
 # How quickly my character turns to face the job.
 const TURN_SPEED := 12.0
 # Jobs done with one blow. Finishing a build takes as many as it has left, and so does working at a planned move.
-const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL, Jobs.UNPLAN]
+const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL]
 
 # How long my character reaches into storage before taking from it, and how long the host's given to say it's come.
 const FETCH_REACH := 0.4
@@ -59,9 +57,6 @@ var _awaiting := 0.0
 # The last heading I asked for, so it's never sent twice. null before the first.
 var _heading: Variant = null
 var _until_retry := RETRY_SECONDS
-# A friend's planned builds to clear, and how long till the next.
-var _unwants: Array = []
-var _until_unwant := 0.0
 # Taken over: nothing happens until I'm back in build mode.
 var _is_held := false
 # Asked to put back what I was carrying, once, till it's down.
@@ -145,7 +140,6 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	if _until_retry <= 0.0:
 		_until_retry = RETRY_SECONDS
 		jobs.wake(state, "timer", null, in_build)
-	_step_unwants(seconds)
 	_step_landing(state, me, seconds, in_build)
 	if not _fetch.is_empty():
 		_step_fetch(state, me, seconds)
@@ -181,10 +175,6 @@ func hear(tag: String, why: String) -> void:
 	if why == Homestead.NOT_STARTED:
 		return
 	if why == "":
-		# Clearing plans only reaches so far from one spot: if some are left, my character walks on to them.
-		if serial == _serial and job.kind == Jobs.UNPLAN and not Jobs.is_done(state, job):
-			_find_way(state, job, _goals(state, job))
-			_head_for(state, job)
 		return
 	if why in [Homestead.TOO_FAR, Homestead.BEHIND_WALL] and not _closer.has(serial):
 		_closer[serial] = true
@@ -252,9 +242,6 @@ func _settle() -> void:
 func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
-		# Before the list is pruned, or clearing their plans would look done.
-		"renamed":
-			jobs.renamed(change.from, change.to)
 		"plans":
 			if change.what != "" and change.by == _session.me:
 				for at in change.list:
@@ -306,7 +293,6 @@ func forget() -> void:
 	jobs.clear()
 	_batches.clear()
 	_closer.clear()
-	_unwants.clear()
 	_stop()
 
 
@@ -444,7 +430,7 @@ func _start(state: Dictionary, job: Dictionary) -> void:
 func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
 	if job.kind == Jobs.SHIFT:
 		_end = Jobs.end_of(state, job)
-	return Jobs.goals(state, job, _blocked.call(), _body.spot)
+	return Jobs.goals(state, job, _blocked.call())
 
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
@@ -546,20 +532,6 @@ func _ask(state: Dictionary, job: Dictionary) -> void:
 			_session.ask("work_move", {"id": place.move}, tag)
 		Jobs.CLEAR_SOIL:
 			_session.ask("clear_soil", {"cell": place.cell, "what": place.what}, tag)
-		Jobs.UNPLAN:
-			var rect: Rect2i = place.rect
-			_session.ask("unplan", {"from": rect.position, "to": rect.end - Vector2i.ONE, "who": place.who}, tag)
-			for id in Jobs._friends_wants_in(state, place):
-				if Plot.far_from(_body.spot, Plot.area(state.wanted[id])) <= Homestead.BUILD_REACH and not id in _unwants:
-					_unwants.append(id)
-
-
-func _step_unwants(seconds: float) -> void:
-	_until_unwant -= seconds
-	if _unwants.is_empty() or _until_unwant > 0.0:
-		return
-	_until_unwant = 1.0 / UNWANTS_A_SECOND
-	_session.ask("unwant", {"id": _unwants.pop_front()}, "unwant")
 
 
 # Friends see where I'm going: the piece, the build or the soil.
@@ -570,18 +542,6 @@ func _head_for(state: Dictionary, job: Dictionary) -> void:
 			_head({"at": place.at})
 		Jobs.CLEAR_SOIL:
 			_head({"cell": place.cell})
-		Jobs.UNPLAN:
-			var middle := Jobs.middle(state, job)
-			var best := {}
-			var far := INF
-			for at in Jobs._friends_plans_in(state, place):
-				if Edges.middle(at).distance_to(middle) < far:
-					far = Edges.middle(at).distance_to(middle)
-					best = {"at": at}
-			if best.is_empty():
-				for id in Jobs._friends_wants_in(state, place):
-					best = {"id": id}
-			_head(best)
 		_:
 			var id := Jobs.id_of(state, job)
 			_head({"id": id} if id != 0 else {})

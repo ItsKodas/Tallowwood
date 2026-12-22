@@ -57,6 +57,9 @@ const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
 const SOIL_STAYS := "Soil stays where it is"
 # Over what's picked out, so dragging it is something you find.
 const DRAG_TO_MOVE := "Drag to move"
+# On anything that's only planned.
+const RIGHT_CANCELS := "Right click to cancel it"
+const ONLY_PLANNED := ["plans", "wants", "moves"]
 # How much work a move is, while it's dragged.
 const SWINGS := "%d swings of work"
 const MARK := Color("fff3c4")
@@ -1288,6 +1291,8 @@ func _point_out_under(cell: Vector2i) -> void:
 			_put_mark(_tiles_of(under.kind, key), color)
 	if _adds_jobs() and not _job_of(under).is_empty():
 		words = ADD_JOB
+	if under.kind in ONLY_PLANNED and not _is_started(under):
+		words += "\n" + RIGHT_CANCELS
 	if _is_on_held(under, cell):
 		words += "\n" + _del_words(Rect2i())
 		if _drag == "" and _can_drag():
@@ -1460,9 +1465,29 @@ func _why_not_shift(off: Vector2i) -> Array:
 	return [Shifting.why_not_land(state, Session.me, move, []), Shifting.zone_note(state, move)]
 
 
-# Del, or the card's button, on what's picked out: in Plan my plans go and the rest is marked to come down; in Build my
-# plans go, friends' are cleared by walking over, and built things come down, whoever put them up. Strings and roofs come
-# off and planned moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
+# A right click in build mode with nothing from the tray in hand: the plan or planned move under the pointer is cancelled,
+# and whatever else is picked out stays so. A move someone's done some work on is only picked out, so one slip never loses it.
+func cancel_at_pointer() -> void:
+	if not in_build or mode != "" or build_tool != BuildMode.PLACE or _drag != "" or _moves_held:
+		return
+	var under := _thing_at_pointer()
+	if under.is_empty() or not under.kind in ONLY_PLANNED:
+		return
+	var one := Selection.of_one(under.kind, under.key)
+	if _is_started(under):
+		_hold(Selection.still_there(Session.state, one))
+		return
+	for ask in Selection.to_clear(Session.state, Session.me, one, _adds_jobs()).asks:
+		Session.ask(ask[0], ask[1])
+
+
+func _is_started(under: Dictionary) -> bool:
+	return under.kind == "moves" and Shifts.is_started(Session.state.moves[under.key])
+
+
+# Del, or the card's button, on what's picked out: plans are cancelled, whoever's they are, and the rest is marked to come
+# down in Plan, or comes down in Build, whoever put it up. Strings and roofs come off and planned
+# moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
 func delete_selection() -> void:
 	var held := selection()
 	if held.is_empty() or _drag == SHIFTING or _moves_held:
@@ -1570,7 +1595,9 @@ func _pen() -> String:
 
 # In build mode the note always says which side I'm on, and while drawing or clearing, how to make a line or an area.
 func _say_which_side() -> void:
-	var lines := ["%s: %s" % ["Build" if is_build_side else "Plan", note] if note != "" else "Build" if is_build_side else "Plan"]
+	var side := "Build" if is_build_side else "Plan"
+	# A plan's name says so itself.
+	var lines := [side if note == "" else note if note.begins_with(side + ": ") else "%s: %s" % [side, note]]
 	if mode == DRAWING and drafting.wants() == Drafting.PAINT and not drafting.is_dragging():
 		lines.append("Shift: line, Ctrl+Shift: area")
 	note = "\n".join(lines)

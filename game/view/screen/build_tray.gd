@@ -13,6 +13,8 @@ signal kind_chosen(piece: String)
 signal tool_picked(tool: String)
 signal side_changed(is_build: bool)
 signal top_down_pressed
+# Clear plans was pressed.
+signal clear_asked
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)
 # A "Research:" card was clicked: the node that opens what's on it.
@@ -30,6 +32,7 @@ const BUILD_ONLY := [BuildMode.ROOF]
 const SWITCH := "Switch to Build"
 const ON_A_TABLE := "Switch to Build to put this on a table"
 const TO_HANG := "Switch to Build to hang these"
+const CLEAR_PLANS := "Clear plans (%d)"
 const ORDER_IT := "Order it from Hillcrest"
 # Icons only need a little room round them, so all the categories fit across.
 const ICON_PAD := Vector2(5.0, 6.0)
@@ -73,6 +76,11 @@ var _card_is_old := false
 var _keys_were := -1
 var _flips: Array = []
 var _top_downs: Array = []
+# Clear plans, just above the tray on the right, only while something's planned. It says how many.
+var _clear := ChunkyButton.new([])
+var _to_clear := 0
+# Where the job sheet is, or nothing: it can reach down to the tray, and Clear plans moves over for it.
+var beside := Rect2()
 # Follow me, with words and with only an icon. Switches: lit while the camera stays on me.
 var _follows: Array = []
 # Keys for what I'm placing, shown on the card: [] for none.
@@ -170,6 +178,9 @@ func _init(shots: Node, has: Callable) -> void:
 	add_child(_box)
 	add_child(_card)
 	add_child(selection_card)
+	_clear.visible = false
+	_clear.pressed.connect(func(): clear_asked.emit())
+	add_child(_clear)
 	set_side(true)
 	open_category(category)
 	_keys_were = Keys.version
@@ -186,6 +197,24 @@ func _process(_delta: float) -> void:
 		_card.position = Vector2(_box.position.x, _box.position.y - _card.size.y - GAP).round()
 	if selection_card.visible:
 		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
+	if is_visible_in_tree():
+		_show_clear()
+
+
+func _show_clear() -> void:
+	var many := 0
+	for field in ["plans", "wanted", "moves"]:
+		many += Session.state.get(field, {}).size()
+	_clear.visible = many > 0
+	if many == 0:
+		return
+	if many != _to_clear:
+		_to_clear = many
+		_clear.parts = [{"words": CLEAR_PLANS % many}]
+	_clear.size = _clear.get_combined_minimum_size()
+	_clear.position = Vector2(_box.position.x + _box.size.x - _clear.size.x, _box.position.y - _clear.size.y - GAP).round()
+	if beside.has_area() and beside.grow(GAP).intersects(_clear.get_global_rect()):
+		_clear.position.x = roundf(beside.position.x - global_position.x - _clear.size.x - GAP)
 
 
 # Lights Follow me, or not, without saying it was switched.
@@ -308,11 +337,11 @@ func top() -> float:
 	return _box.get_global_rect().position.y
 
 
-# The tray, or the selection card above it.
+# The tray, or the selection card or Clear plans above it.
 func covers(pointer: Vector2) -> bool:
 	if not visible:
 		return false
-	return _box.get_global_rect().has_point(pointer) or selection_card.visible and selection_card.get_global_rect().has_point(pointer)
+	return [_box, selection_card, _clear].any(func(part): return part.visible and part.get_global_rect().has_point(pointer))
 
 
 func set_side(is_build: bool) -> void:
@@ -401,6 +430,10 @@ func cards_room() -> Rect2:
 # The Roof button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
+
+
+func clear_button() -> ChunkyButton:
+	return _clear
 
 
 func side_button(is_build: bool) -> ChunkyButton:

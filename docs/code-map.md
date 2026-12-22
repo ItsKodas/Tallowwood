@@ -338,7 +338,7 @@ if someone there has it, staff and applicant names too; the Load list shows the 
 `_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...), and one `renamed`
 change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that holds that player's
 name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The views forget the old
-name on `renamed`, and my character's queued clearing of a friend's plans (`Jobs.UNPLAN`) follows them to the new name.
+name on `renamed`.
 
 **Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
 its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).
