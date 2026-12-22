@@ -1093,7 +1093,7 @@ func _leave_mine() -> void:
 		_sky.underground = 0.0
 		_sky.step(0.0)
 	screen.edge_people([], 0.0)
-	_radios.music.hushed = 0.0
+	_radios.music.go_under(false, false)
 	_slab_look.leave()
 	mine_hands.let_go()
 
@@ -1137,7 +1137,8 @@ func _step_mine_dark(delta: float) -> void:
 	_mine_look.step(delta, folks.spot)
 	var dark := _mine_look.underground
 	screen.edge_people(folks.places().values(), dark)
-	_radios.music.hushed = dark
+	var is_under := Mine.is_underground(folks.spot)
+	_radios.music.go_under(is_under, is_under and MineLook.is_past_lamps(folks.spot))
 	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
 	if dark >= 1.0 and not _has_looked_told:
 		_has_looked_told = true

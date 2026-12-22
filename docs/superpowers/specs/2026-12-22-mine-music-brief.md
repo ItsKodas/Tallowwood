@@ -1,8 +1,8 @@
 # Music for the mine
 
 *A brief for the mine in [the mine and metal design](2026-12-22-mine-and-metal-design.md), 22 December 2026. The owner has
-made three songs, and picked how each loops and where it plays. Nothing here is in the game yet: the mine comes after scrap and copper, and has
-only its sounds until then.*
+made three songs, and picked how each loops and where it plays. *Crystal Caverns* and *Deep Sonar* are in the game, in the mine and on the
+radio. *Weightless Wonder* waits for the glow-worm chamber.*
 
 ## What the owner wants
 
@@ -29,7 +29,8 @@ sound, and a decent pace. In the owner's words about the crystal prompt: "thats 
 | Dark version | Approved by the owner: "Yes, use it" | Approved by the owner: "Yes, use it" |
 
 The last 8 beats before each jump blend into the 8 beats before the point it goes back to, as the other songs' loops do. The
-owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`.
+owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`. To the sample, at 48,000 a second, those clips play to
+4,323,906 and go back to 2,654,400, blending over 208,979, and to 5,073,816, back to 1,973,759, over 206,636. The game's files are cut there.
 
 The loop in *Crystal Caverns* is short, about six times round in a five-minute visit. The owner was given five-minute clips of it
 and of a longer one, and said "Keep B".
@@ -71,6 +72,8 @@ It has no dark version in the game, as it only plays with the lights off. One wa
   changing as people walk. The fade takes about 8 seconds, as in `crystal-caverns-dark-to-lanterns.wav`.
 - **So people digging mostly hear the dark version,** because the working end never has a lantern. Walking back out is when the
   full song comes in.
+- **In the game now,** with no lanterns to hang yet, the full song plays as far in as the mouth's lamp shines, and the dark version
+  takes over past that (`MineLook.is_past_lamps`).
 - **The yard** is outside, so it keeps the outside music.
 - **A song and its dark version play together the whole time,** and only their volumes change. Starting one as the other fades
   would put them out of step, which is what `Music` does with songs today.
@@ -128,8 +131,8 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 
 ## Still the owner's to decide
 
-- **Short radio names,** 12 characters at most. Suggested: "Crystals" for *Crystal Caverns* and "Weightless" for *Weightless
-  Wonder*.
+- **A short radio name for *Weightless Wonder*,** 12 characters at most, if it's ever to be on the radio. Suggested: "Weightless".
+  *Crystal Caverns* is "Crystals" there.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
 - **The wet lower level:** the same songs for now. It can have its own when that level is built.
 
