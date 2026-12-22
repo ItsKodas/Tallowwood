@@ -243,6 +243,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
 	Known.fill_old(state)
+	Known.name_staff(state)
+	StaffWorth.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -685,7 +687,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					if change.has(key):
 						to.tutorial[key] = change[key]
 		"know":
-			to.get_or_add("known", {}).get_or_add(change.id, change.known)
+			if change.get("is_again", false):
+				to.get_or_add("known", {})[change.id] = change.known
+			else:
+				to.get_or_add("known", {}).get_or_add(change.id, change.known)
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():
@@ -838,6 +843,8 @@ func change(what: Dictionary) -> void:
 		plan_marker += 1
 	if what.do == "sale":
 		_count_deeds(what)
+		if staff != null:
+			staff.worth.sold(what)
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -3316,6 +3323,7 @@ func end_day() -> void:
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
+	staff.worth.overnight()
 	var was_told: bool = state.town.told
 	var at_berts := town_trade.morning()
 	if not was_told:

@@ -1071,7 +1071,7 @@ func chat(name: String, id: int) -> String:
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": RestTalk.name_of(id)}, RestTalk.name_of(id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
@@ -1150,6 +1150,12 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 		_bring_back(vehicle)
 	vehicles.append(vehicle)
 	return vehicle
+
+
+# A number nobody's had, for a car that wants another.
+func new_id() -> int:
+	_next_id += 1
+	return _next_id - 1
 
 
 # A few of what's gathered and what's grown, in no order.

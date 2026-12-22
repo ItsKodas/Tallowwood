@@ -110,7 +110,7 @@ static func draw(left: int, vehicle_kind: String, luck: RandomNumberGenerator) -
 # Whose or what it came off: "Baz's old ute" for someone we've met, or "a caravan".
 static func off(state: Dictionary, id: int, vehicle_kind: String) -> String:
 	var drives: String = VEHICLES.get(vehicle_kind, vehicle_kind)
-	return "%s's old %s" % [RestTalk.name_of(id), drives] if state.get("known", {}).has(id) else "a %s" % drives
+	return "%s's old %s" % [Names.first_of(RestTalk.name_of(state, id)), drives] if state.get("known", {}).has(id) else "a %s" % drives
 
 
 # As a save opens: whatever isn't a proper piece goes, and so does scrap on anything that isn't a bay.

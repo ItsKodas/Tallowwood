@@ -1,7 +1,7 @@
 class_name Farmhands
 extends RefCounted
 
-# What a Farmhand does, on the host: waters the dry crops in the gardens of their zone (Staff.works_in; Anywhere is every
+# What a Farmhand does, on the host, and a Whatever's needed hand when it's quiet: waters the dry crops in the gardens of their zone (Staff.works_in; Anywhere is every
 # garden) and picks what's ripe, as one of us would, then carries the harvest to storage. Nothing's replanted.
 #
 # On their walker, host only (never saved or sent): farm, {cell, id, leg} for where they're off to (a tile, or a tank, pond or
@@ -26,6 +26,8 @@ var _land: WeakRef
 var _clock := 0.0
 # {cell or id: when it's tried again}, for each walker's name.
 var _skips := {}
+# {[zone, crop]: when to look again} for what nowhere had room for. A look goes through all the storage there is.
+var _full := {}
 
 
 func _init(land: Homestead) -> void:
@@ -38,6 +40,7 @@ func _home() -> Homestead:
 
 func clear() -> void:
 	_skips.clear()
+	_full.clear()
 
 
 func step(seconds: float) -> void:
@@ -61,11 +64,52 @@ func walked(walker: Dictionary, seconds: float) -> void:
 func stop(walker: Dictionary) -> void:
 	if not walker.has("farm"):
 		return
-	walker.erase("farm")
-	_pour_back(walker)
+	leave(walker)
 	walker.way = []
 	_skips.erase(walker.name)
+
+
+# Something else wants them (a Whatever's needed hand): their harvest and water are put away at once, and the way they're on
+# is left alone, as it may be for what's next. Before a trip, not after: put_away_now ends one.
+func leave(walker: Dictionary) -> void:
+	if not walker.has("farm"):
+		return
+	_store_now(walker)
+	walker.erase("farm")
+	_pour_back(walker)
 	_home().staff.trips.put_away_now(walker)
+
+
+# What they've picked goes where they'd have carried it, as far as there's room. What's left is put_away_now's, which only knows
+# the back store, then the ground.
+func _store_now(walker: Dictionary) -> void:
+	var home := _home()
+	var one: Variant = home.state.get("staff", {}).get(walker.name)
+	if walker.has("trip") or not one is Dictionary:
+		return
+	var zone := Staff.works_in(home.state, one)
+	var items := {}
+	for load: Dictionary in walker.get("loads", []):
+		items[load.item] = items.get(load.item, 0) + load.many
+	for item: String in items:
+		var like := Trips.like_of(walker.loads, item)
+		var ids := _stores_for(walker, zone, item, like)
+		_by_distance(home.state, ids, walker.at)
+		for id: int in Storing.wanting_first(home.state, ids, item):
+			items[item] -= _put_in(walker, id, item, items[item], like)
+
+
+# Up to this many off what they hold and into this storage. Gives how many went in.
+func _put_in(walker: Dictionary, id: int, item: String, held: int, like: Dictionary) -> int:
+	var home := _home()
+	var build: Dictionary = home.state.builds[id]
+	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
+	var many := mini(held, home.staff.trips.room(home.state, id, item, like))
+	var put := many - Bag.put(slots, item, many, like) if many > 0 else 0
+	if put > 0:
+		home.set_build(id, {"slots": slots})
+		_unload(walker, item, put)
+	return put
 
 
 # What's left in their can back in the tank it came from, as far as it fits, if it's still there. Pond water's tipped out.
@@ -105,7 +149,9 @@ func work(walker: Dictionary, one: Dictionary) -> bool:
 	walker.doing = "farming"
 	if is_full and can_store and _to_storage(walker, zone):
 		return true
-	var crops := _crops(walker, zone, not is_full)
+	# A Farmhand with nowhere to put a harvest holds it and stops. A Whatever's needed hand is called away all day, and puts down what
+	# they hold each time, so they leave a crop on the plant, where it keeps, unless there's somewhere for it.
+	var crops := _crops(walker, zone, not is_full, one.job == "needed")
 	var dry: Array = crops[0]
 	if not dry.is_empty():
 		if walker.get("water", 0) > 0:
@@ -125,7 +171,8 @@ func work(walker: Dictionary, one: Dictionary) -> bool:
 
 # The tiles in their zone that want water, and (with picks) those ripe to pick, nearest first: [dry, ripe], in one look
 # through the soil. Those another farmhand's going to and those left out for a while are left out.
-func _crops(walker: Dictionary, zone: int, picks: bool) -> Array:
+# With only_room, a ripe one nowhere has room for is left out too.
+func _crops(walker: Dictionary, zone: int, picks: bool, only_room := false) -> Array:
 	var home := _home()
 	var state := home.state
 	var taken := {}
@@ -134,11 +181,16 @@ func _crops(walker: Dictionary, zone: int, picks: bool) -> Array:
 			taken[other.farm.cell] = true
 	var dry := []
 	var ripe := []
+	var has_room := {}
 	for cell: Vector2i in state.soil:
 		if taken.has(cell) or _is_skipped(walker, cell) or zone != Staff.ANYWHERE and Zones.zone_at(state, cell) != zone:
 			continue
 		if picks and Garden.is_ripe(state.soil[cell], state.day):
-			ripe.append(cell)
+			var what: String = state.soil[cell].what
+			if only_room and not has_room.has(what):
+				has_room[what] = _has_room(walker, zone, what)
+			if has_room.get(what, true):
+				ripe.append(cell)
 		elif Water.needs_water(state, cell):
 			dry.append(cell)
 	var at: Vector2 = walker.at
@@ -165,6 +217,7 @@ func _water(walker: Dictionary, cells: Array) -> bool:
 			home.change({"do": "watered", "by": walker.name, "cells": [cell]})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
+			walker.farm.did = "watering"
 			walker.wait = WATERS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -184,9 +237,11 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			home.today.gathered[what] = home.today.gathered.get(what, 0) + gives[what]
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
 			_take(walker, what, gives[what], cell)
+			home.staff.worth.picked(walker.name, what, gives[what])
 			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
+			walker.farm.did = "picking"
 			walker.wait = PICKS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -258,6 +313,27 @@ func _to_storage(walker: Dictionary, zone: int) -> bool:
 	var state := home.state
 	var item: String = walker.loads[0].item
 	var like := Trips.like_of(walker.loads, item)
+	var ids := _stores_for(walker, zone, item, like)
+	if ids.is_empty():
+		walker.farm.store_at = _clock + TRIES_AGAIN
+		return false
+	_by_distance(state, ids, walker.at)
+	ids = Storing.wanting_first(state, ids, item)
+	var first: Dictionary = state.builds[ids[0]]
+	if not _is_at(walker, first):
+		return _walk_to_build(walker, ids.slice(0, 1))
+	var held: int = walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
+	_put_in(walker, ids[0], item, held, like)
+	_face(walker, Plot.middle_of(first))
+	walker.farm.erase("id")
+	walker.wait = 0.5
+	return true
+
+
+# Everywhere this item can go now, with room for some, in no order. See _to_storage.
+func _stores_for(walker: Dictionary, zone: int, item: String, like: Dictionary) -> Array:
+	var home := _home()
+	var state := home.state
 	var zones: Array = Zones.index(state).keys() if zone == Staff.ANYWHERE else [zone, 0]
 	var ids := []
 	for in_zone: int in zones:
@@ -268,25 +344,21 @@ func _to_storage(walker: Dictionary, zone: int) -> bool:
 					or home.staff.trips.held.skip.has(id) or Homestead.carried_by(state, id) != "" or home.staff.trips.room(state, id, item, like) <= 0:
 				continue
 			ids.append(id)
-	if ids.is_empty():
-		walker.farm.store_at = _clock + TRIES_AGAIN
+	return ids
+
+
+# Whether there's room somewhere for another picking of this, on top of what they hold.
+func _has_room(walker: Dictionary, zone: int, item: String) -> bool:
+	if _clock < _full.get([zone, item], 0.0):
 		return false
-	_by_distance(state, ids, walker.at)
-	ids = Storing.wanting_first(state, ids, item)
-	var first: Dictionary = state.builds[ids[0]]
-	if not _is_at(walker, first):
-		return _walk_to_build(walker, ids.slice(0, 1))
-	var slots: Array = first.get("slots", Bag.empty(Things.BUILDS[first.what].slots)).duplicate(true)
-	var held: int = walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
-	var many := mini(held, home.staff.trips.room(state, ids[0], item, like))
-	var put := many - Bag.put(slots, item, many, like)
-	if put > 0:
-		home.set_build(ids[0], {"slots": slots})
-		_unload(walker, item, put)
-	_face(walker, Plot.middle_of(first))
-	walker.farm.erase("id")
-	walker.wait = 0.5
-	return true
+	var like := Trips.like_of(walker.loads, item)
+	var needs: int = Things.CROPS[item].gives + walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
+	for id: int in _stores_for(walker, zone, item, like):
+		needs -= _home().staff.trips.room(_home().state, id, item, like)
+		if needs <= 0:
+			return true
+	_full[[zone, item]] = _clock + TRIES_AGAIN
+	return false
 
 
 static func _unload(walker: Dictionary, item: String, many: int) -> void:

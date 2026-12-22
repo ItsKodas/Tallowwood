@@ -464,6 +464,13 @@ func milling() -> Dictionary:
 	return out
 
 
+# What's known here of what someone's doing: {work, held, position}, or {} before anything's been heard.
+func heard_of(player: String) -> Dictionary:
+	if player != Session.me:
+		return _last_heard.get(player, {})
+	return {"work": Messages.THINKS if is_thinking and work == "" else work, "held": held, "position": spot}
+
+
 # {player: [where they are, which of Messages.METAL]} for everyone else here who's at it.
 func at_metal() -> Dictionary:
 	var out := {}

@@ -39,7 +39,7 @@ func test_the_guide_points_to_business_while_closed(t):
 	begin()
 	land.state.money = 0
 	open_up(true)
-	t.eq(Guide.next(land.state), [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up in Business"}, Keys.part("business")], "")
+	t.eq(Guide.next(land.state), [{"icon": "sign"}, {"words": "We're closed, so nobody will buy. Click CLOSED in Business"}, Keys.part("business")], "")
 	land.change({"do": "build", "id": sign_id(), "build": null})
 	t.ok(Guide.next(land.state)[0] != {"icon": "sign"} or not "closed" in str(Guide.next(land.state)), "no sign, nothing to open")
 

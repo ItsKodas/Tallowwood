@@ -24,6 +24,16 @@ static func save_turn(turn: int, path := SETTINGS_FILE) -> void:
 	_keep("eighths", posmod(turn, Iso.TURNS), path)
 
 
+# Whether the list of who's here is folded up to its heading. Open unless it's been folded.
+static func load_people_folded(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	return file.load(path) == OK and file.get_value(PART, "people_folded", false) == true
+
+
+static func save_people_folded(is_folded: bool, path := SETTINGS_FILE) -> void:
+	_keep("people_folded", is_folded, path)
+
+
 # Whether Discord shows what I'm doing and lets friends join. On unless it's been turned off.
 static func load_discord(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()

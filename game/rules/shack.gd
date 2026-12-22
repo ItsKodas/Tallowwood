@@ -16,6 +16,8 @@ const WINDOW := Vector2i(5, 0)
 const DOOR := Vector2i(10, 3)
 const NO_FLOOR: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2)]
 const NO_WALL: Array[Vector2i] = [Vector2i(3, 6), Vector2i(5, 6), Vector2i(7, 6), Vector2i(0, 3)]
+# A wheelie bin against its front, clear of the window's queue and round the corner from its door.
+const BIN := Vector2i(4, -1)
 # From its door to the clearing where everyone starts, so no trees are in the way of getting to it or seeing it.
 const WAY_IN := Rect2i(38, 1, 4, 3)
 # How far in front of the window stays clear, for a queue, on the tiles each side of it as well.
@@ -36,6 +38,8 @@ static func put_up(state: Dictionary) -> void:
 	for edge in _edges():
 		if not edge in NO_WALL:
 			state.walls[edge + CELL * 2] = _piece("serving_window" if edge == WINDOW else "door" if edge == DOOR else "timber_wall")
+	# It came with the land, as the starter tank did, so putting it up was no deed.
+	Homestead.apply(state, {"do": "build", "id": state.next_id, "build": {"what": "bin", "cell": CELL + BIN, "turn": 0, "left": 0, "is_gift": true, "by": ""}})
 
 
 static func _piece(what: String) -> Dictionary:

@@ -8,7 +8,7 @@ extends VBoxContainer
 const TITLE := "Research"
 const HOW := "Deeds pay every player points. Click something to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
 const ALL_OPEN := "Everything's open on this land, so there's nothing to research."
-const YOURS := "You've %d point%s"
+const YOURS := "You've got %d point%s"
 const SECRET := "You'll see what's in it once you can chip in."
 const NEEDS_FIRST := "needs %s first"
 const COMES_LATER := "Still to come, in chapter %d."
@@ -23,7 +23,7 @@ const AND_ANY_OF := "And any %d of these"
 const IN := "%d of %d in"
 const MINE := "%d of them yours"
 const FROM_SHARED := "%d from crew who share"
-const NONE_TO_SPEND := "You've no points to spend. Deeds pay more."
+const NONE_TO_SPEND := "You've got no points to spend. Deeds pay more."
 const NONE_TO_TAKE := "None of yours to take back."
 const TAKE_BACK := "Take back"
 const NONE_IN := "Take back (none of yours in it)"
@@ -263,7 +263,7 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 		var left := maxi(price - many, 0)
 		var chips := []
 		for some: int in [1, 5]:
-			chips.append([str(some), some, "" if some <= mini(purse, left) else "Only %d more fit%s." % [left, "s" if left == 1 else ""] if some <= purse else "You've only %d to spend." % purse])
+			chips.append([str(some), some, "" if some <= mini(purse, left) else "Only %d more fit%s." % [left, "s" if left == 1 else ""] if some <= purse else "You've only got %d to spend." % purse])
 		# As much as I can, if that isn't enough to fill it.
 		var is_enough := purse >= left
 		chips.append(["Fill it" if is_enough or purse == 0 else "All %d" % purse, left if is_enough else purse, "" if purse > 0 and left > 0 else NONE_TO_SPEND])
@@ -272,7 +272,7 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 		if purse == 0:
 			out.append(["words", NONE_TO_SPEND, Chunky.FAINT])
 		elif shared > 0:
-			out.append(["words", "You've %d, and %s." % [purse - shared, FROM_SHARED % shared], Chunky.FAINT])
+			out.append(["words", "You've got %d, and %s." % [purse - shared, FROM_SHARED % shared], Chunky.FAINT])
 	# Points can come back out even if what the node needs has changed since.
 	if why == "" or mine > 0:
 		var takes := []

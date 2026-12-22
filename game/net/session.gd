@@ -31,6 +31,7 @@ const PLACE_SECONDS := 1.0 / 15.0
 const PLACE_NUMBERS := 6
 const PING_SECONDS := 2.0
 const LATENCIES_SECONDS := 1.0
+const DOINGS_SECONDS := 1.0
 # What's shown is the middle one of this many, so one hiccup never makes someone look slow.
 const PINGS_KEPT := 5
 # After a step this long the host itself was held up, so the pings that were out say nothing about anyone's line.
@@ -139,6 +140,8 @@ var _quiet := 0.0
 var _port := PORT
 # {player: thousandths of a second there and back between them and the host}, and for a joiner, the host's name.
 var _latencies := {}
+# {name: what they're doing} for the staff who are on. See Doings.
+var _doings := {}
 var _host_name := ""
 
 # The host's only.
@@ -198,6 +201,10 @@ func host_name() -> String:
 # has none.
 func latency_of(player: String) -> int:
 	return roundi(_latencies.get(player, -1.0))
+
+
+func staff_doings() -> Dictionary:
+	return _doings
 
 
 # For the host: takes a player out of the game. They're told, and can't come back until this game's next opened, or
@@ -438,7 +445,7 @@ func leave() -> void:
 	_quiet = 0.0
 	was_kicked = false
 	_host_name = ""
-	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _pings, _took, _kicked]:
+	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _doings, _pings, _took, _kicked]:
 		list.clear()
 
 
@@ -541,6 +548,8 @@ func _step_host(seconds: float) -> void:
 		_ping_everyone()
 	if _is_time("latencies", seconds, LATENCIES_SECONDS):
 		_tell_latencies()
+	if _is_time("doings", seconds, DOINGS_SECONDS):
+		_tell_doings()
 	if state.day != day:
 		_waits.save = 0.0
 	if _is_time("save", seconds, SAVE_SECONDS):
@@ -570,6 +579,12 @@ func _tell_latencies() -> void:
 		if _pings.has(peer) and now - _pings[peer].at > PING_SECONDS * 2000.0:
 			_latencies[player] = maxi(_latencies.get(player, 0), now - _pings[peer].at)
 	_tell_everyone("latencies", {"host": me, "of": _latencies})
+
+
+# Every second, with nobody on too: each may be lost on the way, and the last one says they've gone home.
+func _tell_doings() -> void:
+	_doings = Doings.of_staff(world)
+	_tell_everyone("doings", {"of": _doings})
 
 
 func _hear_pong(peer: int, player: String, id: int) -> void:
@@ -1185,6 +1200,8 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 		"latencies":
 			_host_name = body.host
 			_latencies = body.of
+		"doings":
+			_doings = body.of
 		"kicked":
 			if is_in():
 				leave()

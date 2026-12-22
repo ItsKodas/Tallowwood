@@ -365,7 +365,7 @@ func test_saves_from_before_the_land_grew(t):
 		if Rect2i(by, Plot.FIRST_SIZE).has_point(cell):
 			wild[cell - by] = old.state.wild[cell]
 	old.state.wild = wild
-	var tank: int = old.state.builds.keys().filter(func(id): return old.state.builds[id].get("is_gift", false))[0]
+	var tank: int = old.state.builds.keys().filter(func(id): return old.state.builds[id].what == "tank" and old.state.builds[id].get("is_gift", false))[0]
 	old.state.builds[tank].cell -= by
 	old.places.Sam.position -= Vector2(by)
 	Saves.write(path, old)

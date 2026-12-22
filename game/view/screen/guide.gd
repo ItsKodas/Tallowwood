@@ -27,7 +27,7 @@ static func next(state: Dictionary) -> Array:
 	var storage := builds.filter(func(build): return build.has("slots") and not Things.is_loose(build.what))
 	var signs := builds.filter(func(build): return build.what == "sign")
 	if state.is_closed and not signs.is_empty():
-		return [{"icon": "sign"}, {"words": "We're closed, so nobody will stop. Open up in Business"}, Keys.part("business")]
+		return [{"icon": "sign"}, {"words": "We're closed, so nobody will buy. Click CLOSED in Business"}, Keys.part("business")]
 	# Money in an honesty box counts: a driver has paid.
 	if state.money > 0 or builds.any(func(build): return Tills.is_box(build) and build.get("coins", 0) > 0):
 		return _next_building(state)
@@ -122,6 +122,11 @@ static func _everything(state: Dictionary) -> Array:
 
 static func _build(what: String) -> Array:
 	return [{"words": "Build %s" % what}, Keys.part("build_mode")]
+
+
+# How far down the screen the hint comes, or 0 when there's none.
+func bottom() -> float:
+	return _note.get_global_rect().end.y if _note.is_visible_in_tree() else 0.0
 
 
 func show_state(state: Dictionary, corner: Rect2) -> void:

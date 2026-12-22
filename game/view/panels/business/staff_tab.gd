@@ -1,25 +1,50 @@
 class_name StaffTab
 extends VBoxContainer
 
-# Y's Staff tab: who works here, what each does and when, as the phone's Business app had it.
+# Y's Staff tab: a small card for everyone who works here (StaffCard), two side by side, or after a click on one's Edit, that
+# person's controls: where they work, their job, their hours and letting them go. Only one person's show at a time.
 
 # Click where this person on staff works.
 signal pick(name: String)
+# Someone's controls have opened, or the cards are back, so the list goes to its top.
+signal turned
 
 const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, four at most."
 const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker", "farmhand": "Farmhand"}
+const JOB_IS := {
+	"needed": "Serves anyone waiting, then restocks, then preps, then waters and picks.",
+	"counter": "Serves at one till, and helps restock when quiet.",
+	"prep": "Makes food at one prep table, and helps restock when quiet.",
+	"stocker": "Brings goods in from the back store, and tidies up.",
+	"farmhand": "Only waters and picks.",
+}
 const WORKS_IN := "Works in"
 const ANYWHERE := "Anywhere"
 const JOB := "Job"
-const NOTE := "Whatever's needed serves anyone waiting, then restocks, then preps. Counter and Prep help out when it's quiet. A Farmhand waters and picks."
+# Under the cards.
+const NOTE := "$%d an hour, paid each night. Four staff at most." % Staff.WAGE
 const MOVED := "Works in %s now, to match the post."
 const NO_PARK := "Can't find a park. Clear a spot by the road."
-const TAKEN := "%s already works this %s. Helping out instead."
+const TAKEN := "%s has this %s. Helping out instead."
+# A Counter or Prep hand nobody's shown where to work.
+const NO_POST := {"counter": "Needs a counter to work at.", "prep": "Needs a prep table to work at."}
+const WORKS_AT := "Works at %s"
+const BACK := "All staff"
+const LET_GO := "Let go"
+const SURE := "Let %s go?"
+const YES := "Yes, let go"
+const NO := "No, keep"
 
-var _staff := Chunky.stack([], 14)
-# {name: {job: the button for that job}}
+# Whose controls are showing, or "" for the cards.
+var editing := ""
+# I've pressed Let go, and it's asking whether I'm sure.
+var _is_sure := false
+var _staff := Chunky.stack([], 10)
+# {name: StaffCard}
+var _cards := {}
+# {name: {job: the button for that job}}, for whoever's controls are showing.
 var _jobs := {}
 # {name: {zone id: the button for that zone}}
 var _zones := {}
@@ -37,16 +62,30 @@ static func clock(hour: int) -> String:
 	return "%d %s" % [12 if hour % 12 == 0 else hour % 12, "am" if hour < 12 else "pm"]
 
 
+# Someone's controls instead of the cards, or with "" the cards again.
+func edit(name: String) -> void:
+	editing = name
+	_is_sure = false
+	refresh()
+	turned.emit()
+
+
+func card_of(name: String) -> StaffCard:
+	return _cards.get(name)
+
+
+# Null unless that person's controls are showing.
 func job_button(name: String, job: String) -> ChunkyButton:
 	return _jobs.get(name, {}).get(job)
 
 
-# The zone's chip for this person: a zone's id, or Staff.ANYWHERE.
+# The zone's chip for this person: a zone's id, or Staff.ANYWHERE. Null unless their controls are showing.
 func zone_button(name: String, zone: int) -> ChunkyButton:
 	return _zones.get(name, {}).get(zone)
 
 
-# What the tab shows: the staff, the zones and their names, and who's on shift (the TAKEN line follows shifts).
+# What the tab shows: the staff, the zones and their names, who's on shift (the TAKEN line follows shifts), and whose
+# controls are open.
 func _shown() -> Dictionary:
 	var state: Dictionary = Session.state
 	var staff: Dictionary = state.get("staff", {}).duplicate(true)
@@ -55,23 +94,30 @@ func _shown() -> Dictionary:
 	# and a post taken down the second, with no change to the staff.
 	var where := {}
 	for name in staff:
+		# These two change all day on the host, and nothing here shows them.
 		staff[name].erase("worked")
+		staff[name].erase("made")
 		on[name] = Staff.is_on(state.staff[name], state.hour)
 		where[name] = [Staff.zone_shown(state, state.staff[name]), state.builds.has(state.staff[name].get("post", 0))]
 	var zones := {}
 	for id in state.get("zones", {}):
 		zones[id] = state.zones[id].name
-	return {"staff": staff, "zones": zones, "on": on, "where": where}
+	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure}
 
 
 func refresh() -> void:
 	if not Session.is_in():
 		return
+	# A friend's let them go while I was at it.
+	if editing != "" and not Session.state.get("staff", {}).has(editing):
+		editing = ""
+		_is_sure = false
 	var shown := _shown()
 	if shown == _shown_staff and _staff.get_child_count() > 0:
 		return
 	_shown_staff = shown
 	var staff: Dictionary = shown.staff
+	_cards = {}
 	_jobs = {}
 	_zones = {}
 	for part in _staff.get_children():
@@ -81,8 +127,13 @@ func refresh() -> void:
 		_staff.add_child(_words(NOBODY, Brush.WORDS, Brush.LIGHT))
 		_staff.add_child(_words(WAGES % Staff.WAGE))
 		return
+	if editing != "":
+		_staff.add_child(_person(editing, Session.state.staff[editing]))
+		return
 	for name in staff:
-		_staff.add_child(_person(name, Session.state.staff[name]))
+		_cards[name] = StaffCard.new(name, Session.state.staff[name])
+		_cards[name].edit.connect(edit)
+	_staff.add_child(_flow(_cards.values(), StaffCard.GAP))
 	_staff.add_child(_words(NOTE))
 
 
@@ -90,13 +141,43 @@ static func _words(text: String, size := Brush.WORDS - 1, color := Chunky.FAINT)
 	return PhonePanel.words(text, size, color, WIDTH)
 
 
+static func face_of(name: String, one: Dictionary, width := INF) -> StaffFace:
+	return StaffFace.new(Faces.of(Known.look_of(Session.state, one.look, "car")), name, width)
+
+
+# A Counter or Prep hand with nowhere to work: never picked, or gone.
+static func wants_post(one: Dictionary) -> bool:
+	return NO_POST.has(one.job) and not Session.state.builds.has(one.get("post", 0))
+
+
+# What needs seeing to, or has just changed, a line each.
+static func warnings(name: String, one: Dictionary) -> Array:
+	var state: Dictionary = Session.state
+	var out := []
+	var is_on := Staff.is_on(one, state.hour)
+	if one.get("no_park", false) and is_on:
+		out.append(NO_PARK)
+	if wants_post(one):
+		out.append(NO_POST[one.job])
+	var keeper := Staff.shares_post(state, name)
+	if keeper != "" and is_on:
+		out.append(TAKEN % [keeper, "bell" if state.builds[one.post].what == "bell" else "counter"])
+	var moved: int = one.get("moved_to", 0)
+	if moved != 0 and state.zones.has(moved):
+		out.append(MOVED % state.zones[moved].name)
+	return out
+
+
+# One person's controls.
 func _person(name: String, one: Dictionary) -> Control:
-	var face := StaffFace.new([{"picture": Faces.of(Known.look_of(Session.state, one.look, "car"))}, {"words": name}])
-	face.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var go := ChunkyButton.new([{"words": "Let go"}], func(): Session.ask("let_go", {"name": name}))
 	var state: Dictionary = Session.state
 	_jobs[name] = {}
 	_zones[name] = {}
+	var back := ChunkyButton.new([{"words": "<"}, {"words": BACK}], edit.bind(""))
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var parts := [Chunky.row([back, face_of(name, one)], 12)]
+	for warning: String in warnings(name, one):
+		parts.append(_words(warning, TillCard.WORDS, News.COLORS[News.WARNING]))
 	var shown := Staff.zone_shown(state, one)
 	var zone_ids: Array = state.zones.keys()
 	zone_ids.sort()
@@ -111,41 +192,60 @@ func _person(name: String, one: Dictionary) -> Control:
 		var button := ChunkyButton.new([{"words": JOB_NAMES[choice]}], func(): _pick_job(name, choice), choice == one.job)
 		_jobs[name][choice] = button
 		job_chips.append(button)
-	var post: Dictionary = state.builds.get(one.post, {})
-	var where := ChunkyButton.new([{"words": "Show me where" if post.is_empty() else "Move"}], func(): pick.emit(name), post.is_empty())
-	where.visible = one.job in ["counter", "prep"]
+	var where := ChunkyButton.new([{"words": "Show me where" if wants_post(one) else "Move"}], func(): pick.emit(name), wants_post(one))
+	var till := Dishes.spot_for(state, one.post) if one.job == "counter" else 0
+	var post := Chunky.label(WORKS_AT % (Tills.name_of(state, till) if till != 0 else "a prep table"))
+	post.visible = not wants_post(one)
+	post.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var at := Chunky.row([post, where], 10)
+	at.visible = one.job in ["counter", "prep"]
 	var long := Staff.hours_of(one)
 	# Earlier or later moves the whole shift, and shorter or longer moves when it ends.
-	var starts := Chunky.row([
+	var hours := Chunky.row([
 		Chunky.label("From"), _nudge("-", name, one.start - 1, one.end - 1), Chunky.label(clock(one.start)), _nudge("+", name, one.start + 1, one.end + 1),
-	], 8)
-	var lasts := Chunky.row([
+		_gap(14.0),
 		Chunky.label("For"), _nudge("-", name, one.start, one.start + maxi(long - 1, 1)), Chunky.label("%d %s" % [long, "hour" if long == 1 else "hours"]),
 		_nudge("+", name, one.start, one.start + mini(long + 1, Staff.LONGEST)),
 	], 8)
-	for line in [starts, lasts]:
-		for part in line.get_children():
-			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var paid := _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])
-	where.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var parts := [Chunky.row([face, go], 8), _words(WORKS_IN), _flow(zone_chips), _words(JOB), _flow(job_chips), where]
-	var moved: int = one.get("moved_to", 0)
-	if moved != 0 and state.zones.has(moved):
-		parts.append(_words(MOVED % state.zones[moved].name))
-	var keeper := Staff.shares_post(state, name)
-	if keeper != "" and Staff.is_on(one, state.hour):
-		parts.append(_words(TAKEN % [keeper, "bell" if post.get("what", "") == "bell" else "counter"]))
-	if one.get("no_park", false) and Staff.is_on(one, state.hour):
-		parts.append(_words(NO_PARK, Brush.WORDS - 1, Brush.LIGHT))
-	parts.append_array([starts, lasts, paid])
-	return Chunky.stack(parts, 6)
+	for part in hours.get_children():
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parts.append_array([Chunky.stack([_words(WORKS_IN), _flow(zone_chips)], 4), Chunky.stack([_words(JOB), _flow(job_chips), _words(JOB_IS.get(one.job, "")), at], 4),
+		Chunky.stack([hours, _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])], 4), _let_go(name)])
+	return Chunky.stack(parts, 12)
+
+
+static func _gap(wide: float) -> Control:
+	var out := Control.new()
+	out.custom_minimum_size.x = wide
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return out
+
+
+# Letting someone go takes two presses, well away from everything else. The second isn't where the first was: No is, so
+# pressing twice by accident keeps them.
+func _let_go(name: String) -> Control:
+	if not _is_sure:
+		var go := ChunkyButton.new([{"words": LET_GO}], _ask_if_sure.bind(true))
+		go.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+		return Chunky.row([go])
+	var words := Chunky.label(SURE % Names.first_of(name), TillCard.WORDS, News.COLORS[News.WARNING])
+	words.can_trim = true
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return Chunky.row([words, ChunkyButton.new([{"words": YES}], func(): Session.ask("let_go", {"name": name})),
+		ChunkyButton.new([{"words": NO}], _ask_if_sure.bind(false))], 8)
+
+
+func _ask_if_sure(is_sure: bool) -> void:
+	_is_sure = is_sure
+	refresh()
 
 
 # Chips that wrap onto more rows rather than past the tab's edge.
-func _flow(chips: Array) -> HFlowContainer:
+func _flow(chips: Array, gap := 6) -> HFlowContainer:
 	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 6)
-	flow.add_theme_constant_override("v_separation", 6)
+	flow.add_theme_constant_override("h_separation", gap)
+	flow.add_theme_constant_override("v_separation", gap)
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow.custom_minimum_size.x = WIDTH
 	for chip in chips:
@@ -171,17 +271,33 @@ func _nudge(sign: String, name: String, start: int, end: int) -> ChunkyButton:
 	return ChunkyButton.new([{"words": sign}], func(): Session.ask("staff_set", {"name": name, "fields": {"start": posmod(start, 24), "end": posmod(end, 24)}}))
 
 
-# A face and a name, which isn't a button.
+# A face and a name, which isn't a button. A name too long for the room it has ends in dots.
 class StaffFace extends Control:
 	var parts: Array
+	var _face: Texture2D
+	var _name: String
+	var _width: float
 
-	func _init(with: Array) -> void:
-		parts = with
+	func _init(face: Texture2D, name: String, width: float) -> void:
+		_face = face
+		_name = name
+		_width = width
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _ready() -> void:
-		custom_minimum_size = Brush.new(self).line_size(parts)
+		get_window().size_changed.connect(_fit)
+		_fit()
+
+	func _fit() -> void:
+		var brush := Brush.new(self)
+		parts = [{"picture": _face}, {"words": _name}]
+		if brush.line_size(parts).x > _width:
+			var room := _width - brush.line_size([{"picture": _face}, {"words": ""}]).x
+			parts[1].words = Brush.trimmed(_name, room)
+		custom_minimum_size = brush.line_size(parts)
+		queue_redraw()
 
 	func _draw() -> void:
 		var brush := Brush.new(self)

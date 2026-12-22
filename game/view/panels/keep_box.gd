@@ -15,6 +15,8 @@ const EVERY_SECONDS := 0.07
 const TENS_AFTER := 1.6
 # How long mine stays up while waiting to hear that everyone has it.
 const HEARS_WITHIN := 2.0
+# What a joined one says at 0.
+const NONE := "none"
 const FASTER := "Hold to go faster. " + Clicks.HINT
 
 var many := 0
@@ -32,6 +34,8 @@ var is_locked := false:
 var is_shared := true
 
 var _number := Chunky.label("0")
+var _is_joined := false
+var _joined_gap := 0
 var _way := 0
 var _held := 0.0
 var _until_next := 0.0
@@ -83,6 +87,19 @@ func tighten(pad: Vector2, gap: int) -> void:
 			part.pad = pad
 
 
+# The number first, in the size of the word before it and from the left so it reads on from it, then - and + as the two halves of one button, with gap
+# between that and the widest number. At 0 it says none.
+func join(pad: Vector2, gap: int, words: int) -> void:
+	_is_joined = true
+	_joined_gap = gap
+	tighten(pad, 0)
+	move_child(_number, 0)
+	_number.side = HORIZONTAL_ALIGNMENT_LEFT
+	_number.font_size = words
+	(plus_button() as Way).is_second_half = true
+	_write()
+
+
 # Carries on from the box this one is drawn in place of, so a number everyone hasn't heard yet isn't put back.
 func take_over(old: KeepBox) -> void:
 	if old._until_heard > 0.0:
@@ -108,7 +125,7 @@ func _notification(what: int) -> void:
 
 
 func _button(words: String, way: int) -> ChunkyButton:
-	var out := ChunkyButton.new([{"words": words}])
+	var out := Way.new([{"words": words}])
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	out.tooltip_text = FASTER
 	out.button_down.connect(func():
@@ -162,5 +179,22 @@ func _send() -> void:
 # Always as wide as the most, so the buttons stay under the mouse.
 func _write() -> void:
 	_number.color = Brush.LIGHT if many > 0 else Chunky.FAINT
-	_number.wraps_at = ceilf(Brush.words_size(str(Homestead.MOST_KEPT)).x) + 1.0
-	_number.text = str(many)
+	var widest := Brush.words_size(str(Homestead.MOST_KEPT), -1.0, _number.font_size).x
+	if _is_joined:
+		widest = maxf(widest, Brush.words_size(NONE, -1.0, _number.font_size).x) + _joined_gap
+	_number.wraps_at = ceilf(widest) + 1.0
+	_number.text = NONE if _is_joined and many == 0 else str(many)
+
+
+# - or +. As the second half of a button, its left edge is the first half's right one, so there's a single line between them.
+class Way extends ChunkyButton:
+	var is_second_half := false
+
+	func _draw() -> void:
+		if not is_second_half:
+			super()
+			return
+		var brush := Brush.new(self)
+		self_modulate = CANT if disabled else Color.WHITE
+		brush.box(Rect2(-brush.each, 0.0, size.x + brush.each, size.y), LIT if is_hovered() and not disabled else Brush.DARK)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.LIGHT)
