@@ -694,6 +694,9 @@ func _on_keeping_changed(is_kept: bool) -> void:
 func _on_lost_host(was_on_purpose: bool) -> void:
 	close_menu()
 	_main.close_panel()
+	if Session.was_kicked:
+		notice.say(Session.KICKED, {"Back": open_way})
+		return
 	notice.say(ConnectWords.HOST_FINISHED if was_on_purpose else ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})
 
 

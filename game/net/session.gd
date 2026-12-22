@@ -29,6 +29,11 @@ const WELCOME_SECONDS := 60.0
 const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
 const PLACE_NUMBERS := 6
+const PING_SECONDS := 2.0
+# How much of each new latency goes into what's shown, so it doesn't jump about.
+const PING_SHARE := 0.4
+# How long someone kicked stays connected, so they're told before they're cut off.
+const KICKED_SECONDS := 2.0
 const TRAFFIC_SECONDS := 0.1
 const SAVE_SECONDS := 120.0
 const SAVE_AGAIN_SECONDS := 10.0
@@ -64,6 +69,7 @@ const WRONG := "That isn't right."
 const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 const NOT_FRIEND := "Only the host's Steam friends can join this game."
+const KICKED := "The host took you out of this game."
 const STALE := "That invite has run out. Ask for a new one."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
@@ -88,6 +94,8 @@ var version: String = ProjectSettings.get_setting("application/config/version")
 var test_speed := 1.0
 # While I'm in the menu. Time only stops if nobody else could be here.
 var wants_pause := false
+# Why I'm not in any more: the host took me out. Until I next host or join.
+var was_kicked := false
 # Whether the host made someone new for me when I came in.
 var is_new_here := false
 
@@ -124,6 +132,9 @@ var _places := {}
 var _waits := {}
 var _quiet := 0.0
 var _port := PORT
+# {player: thousandths of a second there and back between them and the host}, and for a joiner, the host's name.
+var _latencies := {}
+var _host_name := ""
 
 # The host's only.
 var _tokens := {}
@@ -136,6 +147,11 @@ var _door := {}
 var _wrong := {}
 var _save_path := ""
 var _is_kept := true
+# {peer: {id, at}} for each ping not answered yet.
+var _pings := {}
+# Who can't come back until this game's next opened, or they're let back: {player: {token, player}}, by their character and
+# their Steam account (_player_of), "" for someone who came by the port.
+var _kicked := {}
 
 
 func _process(delta: float) -> void:
@@ -162,6 +178,43 @@ func is_struggling() -> bool:
 
 func people_here() -> Array:
 	return [] if state.is_empty() else state.people.keys().filter(func(name): return state.people[name].here)
+
+
+# Who's hosting, or "" for a joiner who hasn't heard yet.
+func host_name() -> String:
+	return me if is_host() else _host_name
+
+
+# Thousandths of a second for a message to get from the host to this player and back, or -1 while it isn't known. The host
+# has none.
+func latency_of(player: String) -> int:
+	return roundi(_latencies.get(player, -1.0))
+
+
+# For the host: takes a player out of the game. They're told, and can't come back until this game's next opened, or
+# let_back. What they were doing ends as if they'd left. False if there's nobody like that to take out.
+func kick(player: String) -> bool:
+	if not is_host() or player == me or not _peer_of.has(player):
+		return false
+	var peer: int = _peer_of[player]
+	_kicked[player] = {"token": _tokens[player], "player": _player_of(peer)}
+	_link.send([peer], "kicked")
+	_peer_of.erase(player)
+	_pings.erase(peer)
+	_latencies.erase(player)
+	# Cut off like a stranger who's had their one try, once they've had time to hear.
+	_strangers[peer] = {"seconds": KICKED_SECONDS, "hello": {}}
+	world.go_away(player)
+	return true
+
+
+# For the host: who's been kicked and can't come back yet.
+func kicked() -> Array:
+	return _kicked.keys()
+
+
+func let_back(player: String) -> void:
+	_kicked.erase(player)
 
 
 func my_bar() -> Array:
@@ -366,7 +419,9 @@ func leave() -> void:
 	_host_invite_only = true
 	_is_kept = true
 	_quiet = 0.0
-	for list in [_waits, _peer_of, _strangers, _wrong]:
+	was_kicked = false
+	_host_name = ""
+	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _pings, _kicked]:
 		list.clear()
 
 
@@ -463,12 +518,41 @@ func _step_host(seconds: float) -> void:
 		var hearing: Array = _peer_of.keys().filter(func(player): return _peer_of[player] != Link.HOST and _hears_the_road(player)).map(func(player): return _peer_of[player])
 		_link.send(hearing, "traffic", fitted_traffic(traffic, world.rescue.packed().size() + world.staff.packed().size()))
 		traffic_moved.emit(traffic)
+	if _is_time("ping", seconds, PING_SECONDS):
+		_ping_everyone()
 	if state.day != day:
 		_waits.save = 0.0
 	if _is_time("save", seconds, SAVE_SECONDS):
 		save()
 		if state.day != day:
 			_keep_morning()
+
+
+# What everyone's latency was, then a new ping for each. One not answered yet is left to be, so a slow line shows as slow.
+func _ping_everyone() -> void:
+	var now := Time.get_ticks_msec()
+	for peer in _pings.keys():
+		var player: Variant = _peer_of.find_key(peer)
+		if player == null:
+			_pings.erase(peer)
+		else:
+			_latencies[player] = maxf(_latencies.get(player, 0.0), now - _pings[peer].at)
+	var of := {}
+	for player in _latencies:
+		of[player] = roundi(_latencies[player])
+	_tell_everyone("latencies", {"host": me, "of": of})
+	for peer in _peer_of.values():
+		if peer != Link.HOST and not _pings.has(peer):
+			_pings[peer] = {"id": randi(), "at": now}
+			_link.send([peer], "ping", {"id": _pings[peer].id})
+
+
+func _hear_pong(peer: int, player: String, id: int) -> void:
+	if not _pings.has(peer) or _pings[peer].id != id:
+		return
+	var took := float(Time.get_ticks_msec() - _pings[peer].at)
+	_pings.erase(peer)
+	_latencies[player] = lerpf(_latencies[player], took, PING_SHARE) if _latencies.has(player) else took
 
 
 # The road's news, small enough that everyone opens it: with too many about, the last of the people are left out of it, a
@@ -668,7 +752,7 @@ func _meet(peer: int, hello: Dictionary) -> void:
 	if _strangers[peer].has("hello"):
 		return
 	_strangers[peer].hello = hello
-	var why := _why_not(hello)
+	var why := _why_not(peer, hello)
 	if why == "" and not Saves.is_token(hello.get("token")):
 		_strangers.erase(peer)
 		_link.cut(peer)
@@ -687,7 +771,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	var salt: String = stranger.salt
 	stranger.erase("salt")
 	# Others may have come in since the hello.
-	var why := _why_not(stranger.hello)
+	var why := _why_not(peer, stranger.hello)
 	var house := _link.house_of(peer)
 	var count: int = _wrong.get(house, {"count": 0}).count
 	if why == "" and knock.kind == Door.PASSWORD and count >= MOST_WRONG:
@@ -718,10 +802,13 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 
 
 # Why they can't come in whatever they know, or "".
-func _why_not(hello: Dictionary) -> String:
+func _why_not(peer: int, hello: Dictionary) -> String:
 	var token: Variant = hello.get("token")
 	if hello.version != version:
 		return OLD_VERSION
+	var account := _player_of(peer)
+	if _kicked.values().any(func(one): return is_same(one.token, token) or account != "" and one.player == account):
+		return KICKED
 	if token is String and token == _tokens[me]:
 		return SAME_PC
 	if _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):
@@ -963,9 +1050,11 @@ func _on_opened(peer: int) -> void:
 func _on_closed(peer: int, on_purpose: bool) -> void:
 	if is_host():
 		_strangers.erase(peer)
+		_pings.erase(peer)
 		var player: Variant = _peer_of.find_key(peer)
 		if player != null:
 			_peer_of.erase(player)
+			_latencies.erase(player)
 			world.go_away(player)
 	elif me == "":
 		_give_up(CANT_REACH)
@@ -992,6 +1081,8 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 	if player == null:
 		return
 	match kind:
+		"pong":
+			_hear_pong(peer, player, body.id)
 		"request":
 			var tag: String = body.tag.left(MOST_TAG) if body.get("tag") is String else ""
 			_link.send([peer], "answer", {"action": body.action, "why": world.request(player, body.action, body.args), "tag": tag})
@@ -1048,6 +1139,16 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 						player_moved.emit(player, places[player])
 		"traffic":
 			traffic_moved.emit(body)
+		"ping":
+			_link.send([Link.HOST], "pong", {"id": body.id})
+		"latencies":
+			_host_name = body.host
+			_latencies = body.of
+		"kicked":
+			if is_in():
+				leave()
+				was_kicked = true
+				lost_host.emit(true)
 		"invite_only":
 			if body.on != _host_invite_only:
 				_host_invite_only = body.on

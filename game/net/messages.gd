@@ -36,6 +36,13 @@ const KINDS := {
 	"knock": {"from": [FROM_PLAYER], "fields": {"kind": TYPE_STRING, "proof": TYPE_STRING}, "most_bytes": 256, "per_second": 2},
 	# Whether the host's game is invite only. See Session.is_invite_only.
 	"invite_only": {"from": [FROM_HOST], "fields": {"on": TYPE_BOOL}, "most_bytes": 64},
+	# How long a message takes there and back: the host asks with a number, and it comes straight back. Then everyone hears
+	# {player: thousandths of a second} and who the host is. See Session.latency_of.
+	"ping": {"from": [FROM_HOST], "fields": {"id": TYPE_INT}, "most_bytes": 64},
+	"pong": {"from": [FROM_PLAYER], "fields": {"id": TYPE_INT}, "most_bytes": 64, "per_second": 5},
+	"latencies": {"from": [FROM_HOST], "fields": {"host": TYPE_STRING, "of": TYPE_DICTIONARY}, "most_bytes": 1024},
+	# The host's taken them out of the game. See Session.kick.
+	"kicked": {"from": [FROM_HOST], "fields": {}, "most_bytes": 16},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2I, TYPE_PACKED_INT32_ARRAY]
