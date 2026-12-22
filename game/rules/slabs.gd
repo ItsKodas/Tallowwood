@@ -49,7 +49,7 @@ const WANTS: Array[Vector2i] = [Vector2i(4, 5), Vector2i(3, 4)]
 # A light shows a crack from this near, turned no further than this from the slab, and from this far off square on to it, in tiles
 # and degrees. From FAINT_FROM it begins to show.
 const LIT_WITHIN := 5.0
-const LIT_AHEAD := 45.0
+const LIT_AHEAD := 32.0
 const FAINT_FROM := 30.0
 const SHOWS_FROM := 45.0
 const SHOWS_TO := 85.0

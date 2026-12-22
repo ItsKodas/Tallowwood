@@ -7,8 +7,8 @@ extends RefCounted
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
 const ACTIONS: Array[String] = ["mine_home", "slab_hit", "slab_chalk", "slab_start", "slab_off", "slab_wedge", "slab_loosen", "slab_strike"]
 const NOT_IN_MINE := "You're not in the mine."
-const NEEDS_PICKAXE := "Loose rock: use the pickaxe."
-const NO_CRACK := "No crack from here. Try your light from the side."
+const NEEDS_PICKAXE := "You need your pickaxe."
+const NO_CRACK := "No crack from here. Walk round to the side."
 const HOLD_LIGHT := "%s are on it. Hold your light on it from the side to share it."
 
 # At most one blow this often each, in seconds. One that comes early, as the line catches up, counts against the next.

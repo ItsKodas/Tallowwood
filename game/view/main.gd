@@ -36,7 +36,7 @@ const FURNACE_WORDS_MSEC := 300
 const HOLD_F_SECONDS := 0.5
 # Moving further than this calls off carrying on to storage nearby, which is all measured from where I stood.
 const F_HOLD_MOVES := 0.3
-const TOO_DARK := "Too dark? Settings has Brighter underground."
+const TOO_DARK := "Too dark? Turn on Brighter underground in Settings, Game."
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
@@ -1150,14 +1150,14 @@ func _step_mine_slabs(delta: float) -> void:
 	_slab_look.step(delta, mine_hands.people())
 
 
-# In the mine I aim my light: standing still, I ease round to face the mouse. Walking, I face where I walk, as ever, and with the
+# In the mine I aim my light: standing still, I ease round to face what the mouse is on, rock or floor. Walking, I face where I walk, as ever, and with the
 # wedges out I face the slab. Whatever else is open has the mouse, so I stay as I am.
 func _aim_light(delta: float) -> void:
 	if panel is WedgeStrip:
 		folks.look_towards(Mine.FACES[panel.face].at, delta)
 		_strike_wedges(delta)
 	elif folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
-		folks.look_towards(screen.on_ground(_pointer), delta)
+		folks.look_towards(_mine_look.under(screen.line_through(_pointer)), delta)
 
 
 # While I'm striking wedges, my character's at it with a hammer, for everyone to see, and it comes down as mine does.
@@ -2418,7 +2418,7 @@ func _what_in_the_mine() -> Array:
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
 	var hint := mine_hands.hint()
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):
-		return [Keys.part("off_hand"), {"words": "Then click for your light"}]
+		return [Keys.part("off_hand"), {"words": "then click: light on"}]
 	return hint
 
 

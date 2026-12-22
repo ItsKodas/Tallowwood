@@ -15,7 +15,8 @@ signal got(gives: Dictionary, at: Vector2)
 
 const HEAD_HOME := "Head home"
 const CLEAR_IT := "Knock off the loose rock"
-const NEEDS_PICKAXE := "Loose rock: use the pickaxe"
+const NEEDS_PICKAXE := "You need your pickaxe"
+const POINT := "Point your light at the slab"
 const NEARLY := "Something's showing. A bit further round"
 const OTHER_SIDE := "The rest shows from the other side"
 const MARK_IT := "Mark the crack"
@@ -95,7 +96,8 @@ func people() -> Dictionary:
 
 # That I can't have any more today.
 static func had_enough() -> String:
-	return ENOUGH % [Slabs.A_DAY, FOR_OTHERS if Session.people_here().size() > 1 else TOMORROW]
+	var here := Session.people_here().filter(func(name): return Homestead.where_of(Session.state, name) == Mine.IN_MINE)
+	return ENOUGH % [Slabs.A_DAY, FOR_OTHERS if here.size() > 1 else TOMORROW]
 
 
 func _slab() -> Dictionary:
@@ -147,6 +149,10 @@ func _help_to_read() -> Array:
 			return [{"words": NEARLY}]
 	if _learnt >= LEARNS_IN:
 		return []
+	# Round at the side already, it's only my light that's off it.
+	var away: Vector2 = _folks.spot - Mine.FACES[_face].at
+	if absf(Vector2(Mine.FACES[_face].out).angle_to(away)) >= deg_to_rad(Slabs.SHOWS_FROM) and absf(angle_difference(_folks.facing, (-away).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
+		return [{"words": POINT}]
 	return [{"words": Digging.NO_CRACK if slab.chalked.is_empty() else OTHER_SIDE}]
 
 

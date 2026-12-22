@@ -141,7 +141,7 @@ func says() -> String:
 			return "Click a solid spot to set a wedge"
 		Slabs.STRIKE:
 			if slab.groans > 0:
-				return "It groaned! Once more and it snaps short. Keep them even"
+				return "It groaned! Once more and it snaps. Go gently, and keep them even"
 			if range(slab.wedges.size()).any(func(i): return not Slabs.sings(slab.wedges[i], shape) and Slabs.lead(slab, shape, i, slab.wedges[i].driven) >= Slabs.AHEAD - 1):
 				return "One's well ahead. Do the next, or the slab will groan"
 			if slab.wedges.all(func(one): return one.driven == 0):

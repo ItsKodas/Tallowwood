@@ -12,6 +12,8 @@ const DARKENS_IN := 0.6
 # How high the tunnels' walls are, and what's left of one that would hide the floor.
 const HIGH := 2.0
 const LOW := 0.3
+# How far along the line from the mouse each look for rock is.
+const LINE_STEP := 0.05
 # How far behind a wall this high the floor's hidden, from as low as the camera looks.
 const HIDES := 3.5
 # Where in each cell of floor that's looked from, and how far apart along the way.
@@ -225,6 +227,29 @@ func _show_cuts() -> void:
 	for one: Array in _plants:
 		for i in one[1].size():
 			one[0].set_instance_transform(i, _standing(one[1][i], cuts))
+
+
+# What's under the mouse, as a spot on the floor: the rock it's on, if that's in the way, or else the ground behind. Without this,
+# pointing at the middle of a slab would mean somewhere far behind its wall. line is as PixelScreen.line_through gives it.
+static func spot_on(line: Array, cuts: Image) -> Vector2:
+	var from: Vector3 = line[0]
+	var towards: Vector3 = line[1]
+	var at := from + towards * ((HIGH - from.y) / towards.y)
+	var step := towards * (LINE_STEP / towards.length())
+	while at.y > 0.0:
+		var cell := Vector2i(floori(at.x), floori(at.z))
+		if Rect2i(0, 0, Mine.SIZE.x, int(Mine.MOUTH_Y)).has_point(cell) and not Mine.is_floor(cell) and at.y <= cuts.get_pixelv(cell).g:
+			return Vector2(at.x, at.z)
+		at += step
+	at -= towards * (at.y / towards.y)
+	return Vector2(at.x, at.z)
+
+
+# That, as the rock's cut now.
+func under(line: Array) -> Vector2:
+	if not _cuts.has(Iso.turn):
+		_cuts[Iso.turn] = cuts_at(Iso.turn)
+	return spot_on(line, _cuts[Iso.turn])
 
 
 func _standing(plant: Array, cuts: Image) -> Transform3D:
