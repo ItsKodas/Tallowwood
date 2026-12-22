@@ -1,7 +1,7 @@
 # The mine and metal
 
-*Draft, 22 December 2026. The owner set out the idea, agreed to the changes four critics suggested, then chose an underground
-mine and how the digging works. The design as a whole isn't approved to build yet. Numbers are first guesses for playtesting
+*Approved by the owner to build, 22 December 2026 ("lets do it"). The owner set out the idea, agreed to the changes four critics suggested, then chose an underground
+mine and how the digging works. Numbers are first guesses for playtesting
 unless it says otherwise.*
 
 ## Why
@@ -24,7 +24,7 @@ Agreed on 22 December 2026 ("I agree with all the change suggestions"):
 - Copper is mined. Steel is made from highway scrap.
 - The trade is called Blacksmith. It starts as a Research branch, as the game has no profession levels yet.
 - A daily limit for each player, not a shared load.
-- A throwaway test of splitting rock and pouring comes first.
+- A throwaway test of splitting rock and pouring comes first. (Dropped later the same day. See Build order.)
 
 Chosen by the owner later the same day:
 
@@ -261,12 +261,8 @@ etc. Only cosmetic things sold in town and that, aside from seeds and basic stuf
 
 ## Build order
 
-0. **The test.** Run only from the project and never merged as it is. Real: a pitch-black bent tunnel beside another, a
-   flashlight that rock stops, all eight camera turns, a crack found by side light, ten slabs with wedges, two people on one
-   of them, a lantern near the working end, one pour, two PCs with one player at the stop at noon, and how smoothly it runs
-   with 48 lamps on the weakest PC. Faked: the ride, saving, limits, art and sound. If splitting is dull by the tenth slab, or
-   the dark is only annoying, change it before building the mine. Only the pour has to be tried before step 1; the tunnel can
-   wait until before step 2.
+0. **No separate test.** The owner asked whether there was any point, and there isn't as a throwaway. The risky parts are built
+   for real and early instead, and the owner tries the dark tunnel and splitting before the rest of the mine is built.
 1. **Scrap and copper:** the scrap bay, the furnace, the copper things and roofing, and the fryer and hotbox becoming builds.
    It needs no mine: about 1,900 lines of game code by the engineer's guess, small enough to aim for 1 February 2027. The
    lease, the later nodes and the mining deed stay hidden until they do something.
@@ -305,13 +301,16 @@ Known traps, from the engineer's reading of the code:
 - Water is kept on the person with one limit (`Water.CAN_HOLDS`), so the limit has to come from the best can they carry.
 - String lights light nothing above the ankle, so they stay out of the mine for now.
 
-## For the owner
+## Settled by the owner
 
-1. Can ore and bars stay off sale to drivers, as an exception to Part 1?
-2. Is a wet lower level, with tin and gold to pan, the right second area?
-3. Do the day pack ($40) and hiking pack ($100) count as progression, or as basic gear that stays on sale?
-4. Can scrap and copper come first, for 1 February 2027, with the mine as an update after it?
-5. Does this come before town step 3?
+Approved with the plan on 22 December 2026:
+
+- Ore and bars stay off sale to drivers, an exception to Part 1.
+- The wet lower level, with tin and gold to pan, is the second area.
+- The day pack and hiking pack stay on sale.
+- Scrap and copper come first, and this comes before town step 3.
+
+Still the owner's to do: asking the Jinibara and Kabi Kabi peoples, best before the tunnels are designed.
 
 ## What the first check changed
 
