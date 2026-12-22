@@ -106,8 +106,7 @@ const BY_HAND_SECONDS := 0.16
 # How far in front of what the pointer is on a wall could stand and still be under it.
 const WALLS_WITHIN := 3
 # From the map, only plans can be made. Everything else needs me there.
-# Shift and drag with the watering can waters a row of tiles, no more than a can holds.
-const ROW_MOST := Water.CAN_HOLDS
+# Shift and drag with the watering can waters a row of tiles, no more than my can holds.
 const SPRINKLES := "Waters %d tiles each morning"
 # What a tank gets from an hour of light rain, by the roof it catches it off.
 const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
@@ -817,10 +816,10 @@ func _why_not_touch(build: Dictionary) -> String:
 	return "" if Homestead.is_clear_to_build(_folks.spot, build, _folks.blocked()) else Homestead.BEHIND_WALL
 
 
-# held is what's in my hand: a pond's only of use with the watering can.
+# held is what's in my hand: a pond's only of use with a watering can.
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
-		return build.left <= 0 and held == Things.WATERING_CAN
+		return build.left <= 0 and held in Things.CANS
 	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "menu_board", "counter", "bell", "help_wanted"] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
@@ -1698,7 +1697,7 @@ func _step_working(seconds: float) -> void:
 
 # A row to water: Shift as the button goes down, with the can in my hand.
 func _starts_row() -> bool:
-	return _folks.held == Things.WATERING_CAN and Input.is_key_pressed(KEY_SHIFT)
+	return _folks.held in Things.CANS and Input.is_key_pressed(KEY_SHIFT)
 
 
 # Marks the row from where the button went down to the pointer, and sends it once the button's let go.
@@ -1707,7 +1706,8 @@ func _step_row() -> void:
 	if _row_from == null:
 		_stop_working()
 		_row_from = cell
-	var row := row_of(_row_from, cell)
+	var most := Water.can_holds(Session.state.people[Session.me])
+	var row := row_of(_row_from, cell, most)
 	# Only what I can reach from here counts. The rest is marked too far.
 	var near := in_reach(row, _folks.spot, _folks.blocked())
 	var dry := near.filter(func(one: Vector2i) -> bool: return Water.needs_water(Session.state, one))
@@ -1717,7 +1717,7 @@ func _step_row() -> void:
 	if not near.is_empty():
 		_put_mark(_rect_of(near), MARK if not dry.is_empty() else MARK_OFF)
 	var water: int = Session.state.people[Session.me].get("water", 0)
-	note = CLOSER if near.is_empty() else Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, Water.CAN_HOLDS]
+	note = CLOSER if near.is_empty() else Watering.NOTHING_TO_WATER if dry.is_empty() else "Water %d %s\nCan: %d of %d" % [dry.size(), "tile" if dry.size() == 1 else "tiles", water, most]
 	cursor = "hand"
 	# The button may have come up over the hotbar, where I'd never hear of it.
 	if not (_is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)):
@@ -1746,12 +1746,12 @@ static func _mark_over(row: Array) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3(rect.size.x, 1.0, rect.size.y)), Vector3(middle.x, -0.005, middle.y))
 
 
-# The tiles from one to the other in a straight line, along x or along y, whichever is further, and no more than a can waters.
-static func row_of(from: Vector2i, to: Vector2i) -> Array:
+# The tiles from one to the other in a straight line, along x or along y, whichever is further, and no more than most.
+static func row_of(from: Vector2i, to: Vector2i, most := Water.CAN_HOLDS) -> Array:
 	var off := to - from
 	var way := Vector2i(signi(off.x), 0) if absi(off.x) >= absi(off.y) else Vector2i(0, signi(off.y))
 	var out := []
-	for i in mini(maxi(absi(off.x), absi(off.y)) + 1, ROW_MOST):
+	for i in mini(maxi(absi(off.x), absi(off.y)) + 1, most):
 		out.append(from + way * i)
 	return out
 
@@ -2025,7 +2025,7 @@ func put_in_at_pointer() -> void:
 	if _folks.is_away():
 		return
 	# With the can in my hand, it goes into a tank, or fills up at a pond.
-	var is_pouring := _folks.held == Things.WATERING_CAN
+	var is_pouring := _folks.held in Things.CANS
 	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
 	var is_water: bool = id != 0 and Session.state.builds[id].what in ["tank", "pond"]
 	if in_hand() != null and stays_with_me(in_hand().item) and not is_water:
@@ -2099,7 +2099,7 @@ func _explain_soil() -> void:
 	var cell := Vector2i(_ground(_pointer).floor())
 	var is_seed := Garden.crop_of(_folks.held) != ""
 	var soil: Dictionary = Session.state.soil.get(cell, {})
-	var is_can := _folks.held == Things.WATERING_CAN and Garden.is_planted(soil)
+	var is_can := _folks.held in Things.CANS and Garden.is_planted(soil)
 	if _just_hit.has(cell) or _folks.held != Things.HOE and not is_seed and not is_can and (_folks.held != Things.PICKAXE or soil.is_empty()):
 		return
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
@@ -2123,7 +2123,7 @@ func _explain_soil() -> void:
 # How a tank or sprinkler under the pointer is, or "". A sprinkler's tiles and tanks are marked too.
 func _show_water_at_pointer() -> String:
 	var id := _water_build_at_pointer()
-	if id != 0 and Session.state.builds[id].what == "sprinkler":
+	if id != 0 and Session.state.builds[id].what in Water.SPRINKLERS:
 		_mark_sprinkles(Session.state.builds[id])
 	return _tell_of_water(id)
 
@@ -2137,7 +2137,7 @@ func _tell_of_water(id: int) -> String:
 		var water: int = build.get("water", 0)
 		return "%s\n%d of %d\n%s" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS, catch_words(_catches().get(id, -1.0))]
 	var why := Water.why_idle(Session.state, build)
-	return "%s\n%s" % [Things.BUILDS.sprinkler.name, why if why != "" else SPRINKLES % Water.SPRINKLES.size()]
+	return "%s\n%s" % [Things.BUILDS[build.what].name, why if why != "" else SPRINKLES % Water.sprinkles(build.what).size()]
 
 
 # Water.catches, kept until something changes, as it goes over every roof. extra is a tank being placed.
@@ -2169,7 +2169,7 @@ func _water_build_at_pointer() -> int:
 	var is_tank := func(build: Dictionary) -> bool: return build.what == "tank" and build.left <= 0
 	for id: int in stands_on.call(cell):
 		var build: Dictionary = Session.state.builds.get(id, {})
-		if not build.is_empty() and build.what in ["tank", "sprinkler"] and build.left <= 0 and _houses.can_point_at(cell):
+		if not build.is_empty() and (build.what == "tank" or build.what in Water.SPRINKLERS) and build.left <= 0 and _houses.can_point_at(cell):
 			return id
 	return maxi(_build_on_line(is_tank, _pointer), 0)
 
@@ -2178,10 +2178,10 @@ func _water_build_at_pointer() -> int:
 # how much is in it.
 func _tell_of_soil() -> String:
 	var out := _tell_of_crop()
-	if out == "" and _folks.held == Things.WATERING_CAN:
+	if out == "" and _folks.held in Things.CANS:
 		var me: Dictionary = Session.state.people.get(Session.me, {})
 		var water: int = me.get("water", 0)
-		return "Can: %d of %d" % [water, Water.CAN_HOLDS]
+		return "Can: %d of %d" % [water, Water.can_holds(me)]
 	return out
 
 
@@ -2324,7 +2324,7 @@ func _mark_sprinkles(sprinkler: Dictionary) -> Array:
 	var tanks: Array = Water.tanks_for(Session.state, sprinkler)
 	var from: Vector2i = sprinkler.cell
 	var marks: Array = []
-	for offset in Water.SPRINKLES:
+	for offset in Water.sprinkles(sprinkler.what):
 		if Plot.is_land(from + offset):
 			marks.append([Rect2i(from + offset, Vector2i.ONE), _far_mark.material_override])
 	for id: int in tanks:
@@ -2409,7 +2409,7 @@ func _step_placing() -> void:
 			_would_sell = [_to.duplicate(), Tills.would_sell_from(Session.state, _to)]
 		show_outlines(_would_sell[1])
 		_outlines_placing = true
-	if what == "sprinkler" and _mark_sprinkles(_to).is_empty():
+	if what in Water.SPRINKLERS and _mark_sprinkles(_to).is_empty():
 		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
 	elif what == "tank":
 		note = "\n".join([note, catch_words(_catches(_to).get(-1, -1.0))].filter(func(words: String) -> bool: return words != ""))

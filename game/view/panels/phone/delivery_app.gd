@@ -136,12 +136,12 @@ static func each(item: String, price: int) -> String:
 
 # Under what someone sells, if there's something to say.
 static func note(who: String) -> String:
-	return PAIR if who == "catering" else ""
+	return PAIR if who == "butcher" else ""
 
 
 # What's worth knowing about something before buying it.
 static func about(item: String) -> String:
-	var special := {"fryer": "Fries 1 to 4 at a time. Set it down anywhere", "hotbox": "Keeps fried food hot. Set it down anywhere", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
+	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
 	if special.has(item):
 		return special[item]
 	var what := Garden.crop_of(item)

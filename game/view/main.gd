@@ -1588,9 +1588,9 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		ask_to_sleep(id)
 
 
-# The watering can's in my hand, not the hammer.
+# A watering can's in my hand, not the hammer.
 func _has_can() -> bool:
-	return folks.held == Things.WATERING_CAN
+	return folks.held in Things.CANS
 
 
 func sit_on(id: int, is_by_mouse: bool) -> void:

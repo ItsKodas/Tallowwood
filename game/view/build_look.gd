@@ -13,6 +13,8 @@ const BAY_LINE := Color("ece3cf")
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
+# The middle of a copper lamp's glass, where its light comes from.
+const COPPER_LAMP_AT := Vector3(0.0, 1.66, -0.36)
 
 
 # Pulled up over whoever's asleep in it, from the foot. Its z is 0 at the foot and goes back towards the pillow.
@@ -315,12 +317,18 @@ static func _make(what: String, joins: int) -> Blocks:
 			for y in 5:
 				blocks.box(Vector3(0.0, 0.25 + y * 0.375, 0.36), Vector3(1.9, 0.35, 0.03), Paint.SLATS_SHADE if y % 2 == 0 else Paint.TIMBER)
 		"tall_shelves":
-			for x in [-0.94, 0.94]:
-				for z in [-0.34, 0.34]:
-					blocks.box(Vector3(x, 1.0, z), Vector3(0.08, 2.0, 0.08), GoodsLook.COPPER)
+			# No higher than shelves, as a roof has to clear them, but with a stack for every hand's width. Copper pipe for posts,
+			# braced across the back where the other has boards.
+			for x in [-0.92, 0.92]:
+				for z in [-0.33, 0.33]:
+					blocks.tube(Vector3(x, 0.0, z), 1.98, 0.045, 0.045, GoodsLook.COPPER, 8)
+					for y in 5:
+						blocks.tube(Vector3(x, 0.06 + y * 0.46, z), 0.12, 0.06, 0.06, GoodsLook.COPPER_SHADE, 8)
 			for y in 5:
-				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.92, 0.06, 0.72), Paint.SLATS)
-			blocks.box(Vector3(0.0, 1.0, 0.36), Vector3(1.9, 1.84, 0.03), Paint.SLATS_SHADE)
+				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.84, 0.06, 0.68), Paint.SLATS if y < 4 else Paint.SLATS_SHADE)
+				blocks.box(Vector3(0.0, 0.13 + y * 0.46, -0.35), Vector3(1.8, 0.08, 0.03), GoodsLook.COPPER_SHINE)
+			for side in [-1.0, 1.0]:
+				blocks.box(Vector3(0.0, 1.04, 0.35), Vector3(0.05, 2.5, 0.025), GoodsLook.COPPER_SHADE, Basis(Vector3.BACK, side * 0.79))
 		"sign":
 			for x in [-0.7, 0.7]:
 				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)
@@ -548,10 +556,17 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.48, -0.3), Vector3(0.22, 0.28, 0.22), Blocks.lamp(Paint.LAMP))
 			blocks.box(Vector3(0.0, 1.64, -0.3), Vector3(0.28, 0.06, 0.28), Paint.IRON)
 		"copper_lamp":
-			blocks.box(Vector3(0.0, 0.95, 0.0), Vector3(0.12, 1.9, 0.12), GoodsLook.COPPER)
-			blocks.box(Vector3(0.0, 1.84, -0.16), Vector3(0.08, 0.08, 0.4), GoodsLook.COPPER)
-			blocks.box(Vector3(0.0, 1.58, -0.3), Vector3(0.28, 0.34, 0.28), Blocks.lamp(Paint.LAMP))
-			blocks.box(Vector3(0.0, 1.78, -0.3), Vector3(0.34, 0.06, 0.34), GoodsLook.COPPER_SHADE)
+			# A pipe with a swan neck, and a round glass under a wide copper hat.
+			blocks.tube(Vector3.ZERO, 0.1, 0.11, 0.08, GoodsLook.COPPER_SHADE, 8)
+			blocks.tube(Vector3(0.0, 0.1, 0.0), 1.9, 0.05, 0.05, GoodsLook.COPPER, 8)
+			blocks.tube(Vector3(0.0, 0.9, 0.0), 0.07, 0.068, 0.068, GoodsLook.COPPER_SHADE, 8)
+			blocks.box(Vector3(0.0, 2.05, -0.08), Vector3(0.08, 0.08, 0.24), GoodsLook.COPPER, Basis(Vector3.RIGHT, 0.7))
+			blocks.box(Vector3(0.0, 2.11, -0.25), Vector3(0.08, 0.08, 0.26), GoodsLook.COPPER)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.3, 0.16, 0.035, 0.035, GoodsLook.COPPER_SHADE, 6)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.17, 0.15, 0.25, 0.06, GoodsLook.COPPER, 10)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.15, 0.025, 0.26, 0.26, GoodsLook.COPPER_SHINE, 10)
+			blocks.tube(COPPER_LAMP_AT + Vector3.DOWN * 0.15, 0.3, 0.1, 0.15, Blocks.lamp(Paint.LAMP), 8)
+			blocks.tube(COPPER_LAMP_AT + Vector3.DOWN * 0.19, 0.05, 0.05, 0.11, GoodsLook.COPPER_SHADE, 8)
 		"bench":
 			# As high as their knees. See Folks.SEATS.
 			blocks.box(Vector3(0.0, 0.24, -0.05), Vector3(1.8, 0.08, 0.44), Paint.SLATS)
@@ -586,12 +601,20 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.17, 0.585, 0.0), Vector3(0.05, 0.05, 0.05), Paint.STEEL)
 			blocks.box(Vector3(0.0, 0.53, 0.0), Vector3(0.04, 0.06, 0.04), Paint.IRON)
 		"wide_sprinkler":
-			blocks.box(Vector3(0.0, 0.05, 0.0), Vector3(0.34, 0.1, 0.34), Paint.STONES[1])
-			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.08, 0.6, 0.08), GoodsLook.COPPER)
-			blocks.box(Vector3(0.0, 0.68, 0.0), Vector3(0.5, 0.05, 0.05), GoodsLook.COPPER_SHINE)
-			blocks.box(Vector3(0.0, 0.68, 0.0), Vector3(0.05, 0.05, 0.5), GoodsLook.COPPER_SHINE)
+			# Taller than the other, on a round footing, with four long arms that spin and a nozzle turned up on the end of each.
+			blocks.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.42, 0.12, 0.4), Paint.STONES[1], 7)
+			blocks.tube(Vector3(0.0, 0.08, 0.0), 0.56, 0.045, 0.04, GoodsLook.COPPER, 8)
+			blocks.tube(Vector3(0.0, 0.3, 0.0), 0.06, 0.062, 0.062, GoodsLook.COPPER_SHADE, 8)
+			blocks.tube(Vector3(0.0, 0.62, 0.0), 0.1, 0.09, 0.07, GoodsLook.COPPER_SHADE, 8)
+			blocks.lump(Vector3(0.0, 0.75, 0.0), Vector3.ONE * 0.1, GoodsLook.COPPER_SHINE, 6)
+			for i in 4:
+				var way := Basis(Vector3.UP, PI / 4.0 + i * PI / 2.0)
+				blocks.box(way * Vector3(0.18, 0.67, 0.0), Vector3(0.3, 0.045, 0.045), GoodsLook.COPPER, way)
+				blocks.box(way * Vector3(0.33, 0.7, 0.03), Vector3(0.055, 0.1, 0.07), GoodsLook.COPPER_SHINE, way)
 		"bell":
 			GoodsLook.bell(blocks, Vector3.ZERO)
+		"crockery", "tea_towels":
+			GoodsLook.kitchen_piece(blocks, what, Vector3.ZERO)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)

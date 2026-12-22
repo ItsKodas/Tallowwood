@@ -1466,7 +1466,7 @@ static func where_words(state: Dictionary, id: int, item: String) -> String:
 		"pallet":
 			return ON_PALLET % many
 	var name: String = Things.BUILDS[build.what].name.to_lower()
-	var is_on: bool = build.what == "shelves" or Things.is_stockpile(build.what)
+	var is_on: bool = build.what in ["shelves", "tall_shelves"] or Things.is_stockpile(build.what)
 	var near := landmark(state, build)
 	if near == "":
 		return (ON_BACK if is_on else IN_BACK) % [many, name]

@@ -13,6 +13,8 @@ const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 # How far each kind of light reaches, in tiles. Strings of lights have their own, in StringList.
 const LANTERN_REACH := 5.5
+# Half as far again.
+const COPPER_LAMP_REACH := LANTERN_REACH * 1.5
 const FIRE_REACH := 6.0
 # Their colour and how bright they are, well over 1 because the grass they light is dark at night. More red than
 # green, so a pool reads amber on grass too.
@@ -535,6 +537,8 @@ func lights() -> Array:
 		match one.build.what:
 			"lantern":
 				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+			"copper_lamp":
+				out.append({"at": stands * BuildLook.COPPER_LAMP_AT, "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
@@ -593,7 +597,7 @@ func _make(build: Dictionary) -> Dictionary:
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
-	if build.what in ["campfire", "lantern"]:
+	if build.what in ["campfire", "lantern", "copper_lamp"]:
 		_add_light(out)
 	if TownStock.is_town_build(build.what) and TownThingsLook.lit_mesh(build.what) != null:
 		_light_town(out)
@@ -693,7 +697,7 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
+	var at := Vector3(0.0, 0.5, 0.0) if is_fire else BuildLook.COPPER_LAMP_AT if one.build.what == "copper_lamp" else Vector3(0.0, 1.45, -0.3)
 	one.glow = Sparks.glow(HALO, 4.0)
 	_halo = one.glow.material_override
 	one.glow.position = at

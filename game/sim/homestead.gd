@@ -244,6 +244,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	Roofs.fill_in(state)
 	Tutorial.drop_bad(state)
 	Unlocks.drop_bad(state)
 	Discovered.drop_bad(state)
@@ -543,7 +544,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 						to.plans[at].way = change.way
 		"roof":
 			for cell in change.cells:
+				var was: Dictionary = to.roofs.get(cell, {})
 				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
+				# Copper that's already there keeps its age in its new shape, and so does a roof that's moved, which says its day.
+				if change.of == Roofs.COPPER:
+					to.roofs[cell].laid = change.laid if change.has("laid") else Roofs.laid_on(was, to.day)
 		"unroof":
 			for cell in change.cells:
 				to.roofs.erase(cell)
@@ -563,7 +568,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.work[change.who] = change.work
 		"person":
-			to.people[change.name] = change.person
+			to.people[change.name] = Watering.spilt(change.person)
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
@@ -1980,8 +1985,8 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	# Town things are only ever set down from someone's hands.
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
+	# Town things and Hillcrest's are only ever set down from someone's hands.
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if not placing_plan and not Unlocks.is_open(state, what):

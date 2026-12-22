@@ -86,6 +86,13 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / BELL.x, across.y / BELL.y), across.z / BELL.z)
 			bell(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0))
+		"crockery", "tea_towels":
+			# One to a slot, as big as fits but no bigger than itself.
+			var most := CROCKERY if item == "crockery" else TEA_TOWELS
+			var by := minf(minf(minf(across.x / most.x, across.y / most.y), across.z / most.z) * 0.92, 1.0)
+			# On a shelf a rail of towels goes at the front, or the board above it hides all but its feet.
+			var back := most.z * by * 0.5 if item == "tea_towels" and by < 0.9 else across.z * 0.5
+			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, back), by)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
@@ -198,6 +205,65 @@ static func bell(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
 	# The button.
 	blocks.tube(foot + Vector3.UP * 0.17 * by, 0.04 * by, 0.012 * by, 0.012 * by, Paint.STEEL, 5)
 	blocks.lump(foot + Vector3.UP * 0.225 * by, Vector3(0.05, 0.035, 0.05) * by, BRASS_SHINE, 6)
+
+
+# Hillcrest's crockery or tea towels, at foot and by times as big, the front to -z before it's turned.
+static func kitchen_piece(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	if item == "crockery":
+		_crockery(blocks, foot, by, turn)
+	else:
+		_tea_towels(blocks, foot, by, turn)
+
+
+# White plates with blue rims, stacked, and two cups beside them. CROCKERY is how big it
+# all is at full size, and bigger than life so it reads on a table.
+const CROCKERY := Vector3(0.46, 0.18, 0.28)
+const PLATE := Color("fff3d6")
+const PLATE_RIM := Color("4f7fc0")
+
+
+static func _crockery(blocks: Blocks, foot: Vector3, by: float, turn: Basis) -> void:
+	var disc := func(middle: Vector3, high: float, low: float, top: float, color: Color) -> void:
+		blocks.tube(foot + turn * (middle * by), high * by, low * by, top * by, color, 10, turn)
+	for i in 5:
+		disc.call(Vector3(-0.1, i * 0.034, 0.0), 0.022, 0.075, 0.125, PLATE if i % 2 == 0 else PLATE.darkened(0.12))
+	# The top one's blue rim, round a white middle.
+	disc.call(Vector3(-0.1, 0.158, 0.0), 0.006, 0.125, 0.125, PLATE_RIM)
+	disc.call(Vector3(-0.1, 0.164, 0.0), 0.006, 0.088, 0.088, PLATE)
+	# Two cups, one blue and one white, each with its handle out to the side.
+	for cup: Array in [[Vector3(0.12, 0.0, -0.065), PLATE_RIM], [Vector3(0.12, 0.0, 0.075), PLATE]]:
+		var at: Vector3 = cup[0]
+		disc.call(at, 0.13, 0.05, 0.064, cup[1])
+		disc.call(at + Vector3.UP * 0.13, 0.006, 0.046, 0.046, cup[1].darkened(0.35))
+		blocks.box(foot + turn * ((at + Vector3(0.08, 0.07, 0.0)) * by), Vector3(0.04, 0.07, 0.025) * by, cup[1], turn)
+
+
+# Three tea towels over a timber rail: red checks, a blue stripe and yellow, with their folds down the front.
+const TEA_TOWELS := Vector3(0.6, 0.42, 0.2)
+const TOWELS := [[Color("fff3d6"), Color("d94a3d")], [Color("dbe8f2"), Color("4f7fc0")], [Color("ffd45c"), Color("fff3d6")]]
+
+
+static func _tea_towels(blocks: Blocks, foot: Vector3, by: float, turn: Basis) -> void:
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(foot + turn * (middle * by), size * by, color, turn)
+	for x in [-0.28, 0.28]:
+		put.call(Vector3(x, 0.015, 0.0), Vector3(0.04, 0.03, 0.2), Paint.TIMBER_SHADE)
+		put.call(Vector3(x, 0.2, 0.0), Vector3(0.035, 0.4, 0.035), Paint.TIMBER)
+	put.call(Vector3(0.0, 0.39, 0.0), Vector3(0.6, 0.03, 0.03), Paint.SLATS)
+	for i in 3:
+		var x := (i - 1) * 0.17
+		var long := 0.27 + 0.03 * (i % 2)
+		var cloth: Color = TOWELS[i][0]
+		var stripe: Color = TOWELS[i][1]
+		for side in [-1.0, 1.0]:
+			put.call(Vector3(x, 0.41 - long / 2.0, side * 0.026), Vector3(0.15, long, 0.014), cloth if side < 0.0 else cloth.darkened(0.08))
+			# Stripes across near the bottom, on both sides, standing just proud of the cloth.
+			for y in [0.05, 0.1]:
+				put.call(Vector3(x, 0.41 - long + y, side * 0.034), Vector3(0.152, 0.024, 0.006), stripe)
+		put.call(Vector3(x, 0.412, 0.0), Vector3(0.15, 0.014, 0.066), cloth)
+	# The first is checked, so it has stripes down it too.
+	for x in [-0.21, -0.13]:
+		put.call(Vector3(x, 0.275, -0.035), Vector3(0.022, 0.27, 0.006), TOWELS[0][1])
 
 
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.

@@ -4,8 +4,9 @@ extends RefCounted
 # Rain, tanks and sprinklers. What the weather gives is worked out from the save's number and the day, as in Weather, so nothing
 # about the rain is saved: a tank only keeps what's in it.
 
-# How many tiles a can and a full tank each water.
+# How many tiles a can, a copper one and a full tank each water.
 const CAN_HOLDS := 10
+const COPPER_CAN_HOLDS := 20
 const TANK_HOLDS := 100
 # Tiles of water a tank gets for each hour of light rain: a little off its own lid, and more for each tile of roof it
 # catches the rain off. Heavy rain gives twice as much.
@@ -28,10 +29,28 @@ const SPRINKLES: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1),
 	Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 2),
 ]
+# The 24 a wide one does: every tile within 3 steps, in the same order.
+const SPRINKLES_WIDE: Array[Vector2i] = [
+	Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1),
+	Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 2),
+	Vector2i(0, -3), Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, -1), Vector2i(2, -1), Vector2i(-3, 0), Vector2i(3, 0),
+	Vector2i(-2, 1), Vector2i(2, 1), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(0, 3),
+]
+const SPRINKLERS := ["sprinkler", "wide_sprinkler"]
 
 const NO_TANK := "No tank within 8 tiles."
 const TANK_DRY := "Its tank is dry. Rain off a roof beside it, or a can, fills it."
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+
+# How much water someone can carry: more with a copper can anywhere on them, whichever can they pour from.
+static func can_holds(person: Dictionary) -> int:
+	return COPPER_CAN_HOLDS if Bag.count(person.get("bar", []) + person.get("pack", []), Things.COPPER_CAN) > 0 else CAN_HOLDS
+
+
+# The tiles a sprinkler of this kind waters, from its own.
+static func sprinkles(what: String) -> Array[Vector2i]:
+	return SPRINKLES_WIDE if what == "wide_sprinkler" else SPRINKLES
 
 
 # The hours of rain that fell between since and until: {light, heavy}. A storm day's rain is all heavy. forced is the

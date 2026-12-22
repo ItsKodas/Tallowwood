@@ -314,6 +314,30 @@ bbbbbbbbbbb
 .SsssssS..u
 .SsssssS...
 ..SSSSS....""",
+	"crockery": """
+...........
+...........
+.......www.
+.......uuuw
+.......www.
+uwwwwwu....
+.uuuuu.www.
+uwwwwwuuuuw
+.uuuuu.wwww
+uwwwwwuwww.
+.uuuuu.www.""",
+	"tea_towels": """
+...........
+bbbbbbbbbbb
+bwwwuuuyyyb
+bwrwuuuyyyb
+brrruuuyyyb
+bwrwuuuyyyb
+bwrwwwwyyyb
+brrruuuwwwb
+b...wwwyyyb
+b...uuu...b
+bb.......bb""",
 	"copper_can": """
 ...........
 ..bbbb.....

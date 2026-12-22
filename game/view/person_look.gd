@@ -16,7 +16,7 @@ const SCYTHE_SLOPE := 0.55
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "knife": 0.5, "spanner": 0.55, "bellows": 1.0}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "copper_can": 0.8, "knife": 0.5, "spanner": 0.55, "bellows": 1.0}
 # A larger build is the same shapes made wider, side to side and front to back, so it needs no shapes of its own. The head
 # stays as it is.
 const LARGER := {"torso": 1.18, "limbs": 1.12, "boots": 1.05}
@@ -288,11 +288,6 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"copper_sheets":
 			piece = Vector3(0.36, 0.025, 0.26)
 			most = 1
-		"copper_can":
-			# Held out front, near enough its real size.
-			piece = GoodsLook.CAN_SIZE * 0.8
-			most = 1
-			many = 1
 		"glass":
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true
@@ -313,6 +308,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"bell":
 			# Held out front, a little smaller.
 			piece = GoodsLook.BELL * HELD_BELL
+			most = 1
+			many = 1
+		"crockery", "tea_towels":
+			# Held out front, a little smaller, as the bell is.
+			piece = (GoodsLook.CROCKERY if item == "crockery" else GoodsLook.TEA_TOWELS) * HELD_BELL
 			most = 1
 			many = 1
 		"pumpkins", "pineapples", "lettuces":
@@ -353,6 +353,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					TownThingsLook.valve_radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, Basis(Vector3.UP, PI))
 				"bell":
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
+				"crockery", "tea_towels":
+					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
@@ -428,10 +430,10 @@ static func held_rows(many: int, most: int) -> Array:
 # The handle goes up from 0, and it cuts towards z.
 static func _make_tool(what: String) -> Mesh:
 	var blocks := Blocks.new()
-	if what == Things.WATERING_CAN:
+	if what in Things.CANS:
 		# Hanging from the hand by its handle, spout to the front: up the handle is forward and z is down.
 		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
-		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn)
+		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn, GoodsLook.COPPER if what == Things.COPPER_CAN else Paint.STEEL)
 		return blocks.mesh(Blocks.person())
 	if what == Things.SCYTHE:
 		_scythe(blocks)
