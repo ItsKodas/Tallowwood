@@ -51,6 +51,9 @@ const DARK := Color("17131f")
 const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
+# How much of the sky's light the night took is given back under a roof at the stop, so a room's dim until there's a lamp in it.
+# In town it's all given back, as nobody there can put one up.
+const ROOM_AT_NIGHT := 0.45
 
 # How long each chop of the knife takes at the prep table.
 const KNIFE_PACE := 0.45
@@ -278,6 +281,7 @@ func _ready() -> void:
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
 		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
 	_builds.lowered = _houses.ledge_drop
+	_builds.can_see_in = _houses.can_point_at
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -3671,7 +3675,7 @@ func _show_night() -> void:
 	LampList.show(lights_shown())
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground
-	var taken := _sky.taken() * open
+	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))
 	RenderingServer.global_shader_parameter_set("night_floor", open * _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 

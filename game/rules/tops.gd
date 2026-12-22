@@ -16,17 +16,23 @@ const TOPS := {
 const LEDGES := {"timber_window": 0.755, "stone_window": 0.755, "serving_window": 1.05}
 # How deep each ledge's board is, across the wall.
 const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_window": 0.56}
-# Only these ride: the radio, the bell, Hillcrest's crockery and tea towels, and the small things from town that aren't seats.
+# Only these ride: the radio, the bell, Hillcrest's crockery and tea towels, the small things from town that aren't seats, and
+# a candle.
 const RIDERS := ["wireless", "bell", "crockery", "tea_towels", "neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "valve_radio", "pot_fern",
 	"find_kero_lamp", "find_rail_lamp", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_oil_rack", "find_water_bag",
-	"find_thermos", "find_school_bell", "old_milk_crate", "old_enamel_jug", "old_kero_tin"]
+	"find_thermos", "find_school_bell", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "candle"]
 
 const OVER_EDGE := "That would hang over the edge."
 const NO_LEDGE := "There's no ledge there."
 
 
-static func rides(build: Dictionary) -> bool:
+static func is_up(build: Dictionary) -> bool:
 	return build.has("on") or build.has("ledge")
+
+
+# Whether it's out of everyone's way: up on a table or a ledge, or a lamp that hangs. See Hung.
+static func rides(build: Dictionary) -> bool:
+	return is_up(build) or Hung.is_hung(build.what)
 
 
 static func top_box(table: Dictionary) -> Box:
@@ -139,7 +145,7 @@ static func _ledge_face(edge: Vector2i, what: String) -> Rect2:
 static func real_only(what: String) -> String:
 	var cost: Dictionary = Things.BUILDS[what].cost
 	var parts: Array = cost.keys().map(func(item: String) -> String: return Things.some(item, cost[item]))
-	if Things.BUILDS[what].get("gives_cost", false):
+	if Things.BUILDS[what].get("gives_cost", false) or not Things.BUILDS[what].has("item"):
 		return "Needs %s." % " and ".join(parts)
 	return "Needs %s, or a %s in your hands." % [" and ".join(parts), Things.ITEMS[Things.BUILDS[what].item].name.to_lower()]
 

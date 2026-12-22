@@ -39,6 +39,8 @@ const IN_FRONT := 5
 # Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
 const GOES_THROUGH := 0.5
 const SHUT_AT := 0.06
+# As many as a dot of the picture can say.
+const MOST_ROOMS := 255
 
 var _state := {}
 # {what: MultiMeshInstance3D}, where a look is [piece, whether it's planned, joins, fades], and true after them for a low wall.
@@ -104,8 +106,8 @@ var _opened := {}
 var _openings := []
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
-# One dot per tile, 1 under a roof. Shaders read it as the global roofed.
-var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+# One dot per tile, 1 in red under a roof, and in green which room it's in (rooms()). Shaders read it as the global roofed.
+var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RG8)
 var _roofed_picture := ImageTexture.create_from_image(_roofed)
 
 
@@ -126,18 +128,19 @@ func show_all(state: Dictionary) -> void:
 	_my_cell = Vector2i(-99, -99)
 	_my_building = {}
 	change()
+	_show_roofed()
 
 
 func change() -> void:
 	_is_old = true
 	_has_new_walls = true
-	_show_roofed()
 
 
 func _show_roofed() -> void:
 	_roofed.fill(Color.BLACK)
-	for cell in roofed(_state):
-		_roofed.set_pixelv(cell, Color.WHITE)
+	var room_of := rooms(_state)
+	for cell in room_of:
+		_roofed.set_pixelv(cell, Color8(255, room_of[cell], 0))
 	_roofed_picture.update(_roofed)
 	RenderingServer.global_shader_parameter_set("roofed", _roofed_picture)
 
@@ -150,6 +153,29 @@ static func roofed(state: Dictionary) -> Dictionary:
 	return out
 
 
+# Which room every tile under a roof is in, as {cell: 1 to MOST_ROOMS}, for lamplight to stop at the walls. Anything on an edge
+# ends a room, doors and windows too. Past the most, numbers are used again, for rooms well away from each other.
+static func rooms(state: Dictionary) -> Dictionary:
+	var roofs: Dictionary = state.get("roofs", {})
+	var walls: Dictionary = state.get("walls", {})
+	var out := {}
+	var room := 0
+	for first: Vector2i in roofs:
+		if out.has(first):
+			continue
+		room = room % MOST_ROOMS + 1
+		out[first] = room
+		var next: Array[Vector2i] = [first]
+		while not next.is_empty():
+			var cell: Vector2i = next.pop_back()
+			for side: Vector2i in Plot.SIDES:
+				var beside := cell + side
+				if roofs.has(beside) and not out.has(beside) and not walls.has(Edges.between(cell, beside)):
+					out[beside] = room
+					next.append(beside)
+	return out
+
+
 # Once a frame. people is where everyone is who could open a door.
 func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	# Which walls are in front changes when the camera turns.
@@ -159,6 +185,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_has_new_covers = true
 	if _has_new_walls:
 		_has_new_walls = false
+		_show_roofed()
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either.
@@ -324,7 +351,7 @@ func _is_walled(from: Vector2i, to: Vector2i) -> bool:
 func _find_tall() -> void:
 	_tall = {}
 	for build in _state.get("builds", {}).values():
-		if build.left <= 0 and _opened.has(build.cell):
+		if build.left <= 0 and _opened.has(build.cell) and not Hung.is_hung(build.what):
 			var high: float = BuildLook.mesh(build.what).get_aabb().end.y
 			for cell in Plot.cells_of(build):
 				_tall[cell] = maxf(_tall.get(cell, 0.0), high)

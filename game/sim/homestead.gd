@@ -1692,8 +1692,10 @@ static func why_not_here(in_state: Dictionary, what: String, cell: Vector2i, tur
 # The same, for a build that might not be lined up with the tiles. known is only for speed, when checking many tiles at once:
 # "on" from Parking.by_cell, and "strip" from Parking.strip_of. The answers are the same without it.
 static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array, moving := 0, known := {}) -> String:
-	if Tops.rides(build):
+	if Tops.is_up(build):
 		return why_not_on(in_state, build, moving)
+	if Hung.is_hung(build.what):
+		return Hung.why_not(in_state, build, moving)
 	var what: String = build.what
 	if what == "sign" and _is_another_sign(in_state, build, moving):
 		return ONE_SIGN
@@ -2078,7 +2080,7 @@ func _put_up(name: String, build: Dictionary) -> void:
 		build.till = Tills.only([])
 	change({"do": "build", "id": id, "build": build})
 	# Something up on a table or a ledge is in no plan's way.
-	for planned in ([] if Tops.rides(build) else state.wanted.keys()):
+	for planned in ([] if Tops.is_up(build) else state.wanted.keys()):
 		if Plot.is_clash(build, state.wanted[planned]):
 			change({"do": "wanted", "id": planned, "want": null})
 	# is_new: put up now, not moved.
@@ -2228,7 +2230,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	if lifted != "":
 		return lifted
 	var why := why_not_there(in_state, to, spots, id)
-	if why == "" and not Tops.rides(to) and Carpentry.is_wanted_in(in_state, to):
+	if why == "" and not Tops.is_up(to) and Carpentry.is_wanted_in(in_state, to):
 		return PLANNED
 	if why == "" and build.what == Strings.POST:
 		return why_not_strings_follow(in_state, id, Plot.middle_of(to))

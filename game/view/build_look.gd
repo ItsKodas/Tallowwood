@@ -15,6 +15,12 @@ const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer"
 const PATHS := ["gravel_path", "stone_path", "deck"]
 # The middle of a copper lamp's glass, where its light comes from.
 const COPPER_LAMP_AT := Vector3(0.0, 1.66, -0.36)
+# The same for the lamps that hang and the candle's flame.
+const HANGING_LAMP_AT := Vector3(0.0, 1.4, 0.0)
+const WALL_LAMP_AT := Vector3(0.0, 1.3, -0.27)
+const CANDLE_AT := Vector3(0.0, 0.26, 0.0)
+# What each lamp that hangs is fixed by. The ceiling's is as high as the walls, so it isn't cut away with the roof.
+const HUNG_BY := {"hanging_lamp": Vector3(0.0, 1.92, 0.0), "wall_lamp": Vector3(0.0, 1.38, -0.42)}
 
 
 # Pulled up over whoever's asleep in it, from the foot. Its z is 0 at the foot and goes back towards the pillow.
@@ -556,6 +562,26 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.48, -0.3), Vector3(0.22, 0.28, 0.22), Blocks.lamp(Paint.LAMP))
 			blocks.box(Vector3(0.0, 1.64, -0.3), Vector3(0.28, 0.06, 0.28), Paint.IRON)
+		"hanging_lamp":
+			# A glass under a wide limewashed timber shade, on a rope.
+			blocks.box(Vector3(0.0, 1.9, 0.0), Vector3(0.16, 0.04, 0.16), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 1.76, 0.0), Vector3(0.035, 0.26, 0.035), Paint.ROPE)
+			blocks.tube(Vector3(0.0, 1.51, 0.0), 0.14, 0.23, 0.07, Paint.CHINA.darkened(0.12), 8)
+			blocks.tube(Vector3(0.0, 1.49, 0.0), 0.025, 0.24, 0.24, Paint.SLATS, 8)
+			blocks.tube(HANGING_LAMP_AT + Vector3.DOWN * 0.08, 0.17, 0.08, 0.12, Blocks.lamp(Paint.LAMP), 8)
+		"wall_lamp":
+			# A board on the wall, with a glass hung off its arm.
+			blocks.box(Vector3(0.0, 1.38, -0.405), Vector3(0.16, 0.42, 0.03), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.52, -0.31), Vector3(0.06, 0.06, 0.2), Paint.TIMBER)
+			blocks.box(WALL_LAMP_AT + Vector3.UP * 0.15, Vector3(0.23, 0.04, 0.23), Paint.TIMBER_SHADE)
+			blocks.box(WALL_LAMP_AT, Vector3(0.17, 0.26, 0.17), Blocks.lamp(Paint.LAMP))
+			blocks.box(WALL_LAMP_AT + Vector3.DOWN * 0.145, Vector3(0.2, 0.03, 0.2), Paint.TIMBER_SHADE)
+		"candle":
+			# In a turned timber dish.
+			blocks.tube(Vector3.ZERO, 0.025, 0.07, 0.1, Paint.TIMBER, 8)
+			blocks.tube(Vector3(0.0, 0.025, 0.0), 0.02, 0.1, 0.11, Paint.SLATS, 8)
+			blocks.tube(Vector3(0.0, 0.03, 0.0), 0.17, 0.045, 0.04, Paint.CHINA, 6)
+			blocks.tube(Vector3(0.0, 0.2, 0.0), 0.1, 0.035, 0.008, Blocks.lamp(Paint.LAMP), 6)
 		"copper_lamp":
 			# A pipe with a swan neck, and a round glass under a wide copper hat.
 			blocks.tube(Vector3.ZERO, 0.1, 0.11, 0.08, GoodsLook.COPPER_SHADE, 8)

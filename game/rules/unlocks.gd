@@ -74,6 +74,9 @@ const THINGS := {
 	"car_space": {"node": "yard_2"},
 	"light_post": {"node": "yard_3"},
 	"lantern": {"node": "yard_3"},
+	"hanging_lamp": {"node": "yard_3"},
+	"wall_lamp": {"node": "yard_3"},
+	"candle": {"node": "yard_3"},
 	"log_bench": {"node": "comfort_2"},
 	"bed": {"node": "comfort_3"},
 	# Chapter 3: the truck stop.

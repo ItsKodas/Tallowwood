@@ -91,6 +91,8 @@ static func cells_of(build: Dictionary) -> Array[Vector2i]:
 static func is_clash(one: Dictionary, other: Dictionary) -> bool:
 	if Things.can_share(one.what, other.what):
 		return false
+	if Hung.is_hung(one.what) or Hung.is_hung(other.what):
+		return Hung.is_clash(one, other)
 	if one.has("at") or other.has("at"):
 		return box_of(one).overlaps(box_of(other))
 	return area(one).intersects(area(other))

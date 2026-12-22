@@ -351,7 +351,7 @@ static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	for build: Dictionary in state.builds.values():
 		var what: String = build.what
 		var group: String = Things.BUILDS[what].in
-		if group != "Parking" and group != "Ground" and not Things.is_loose(what):
+		if group != "Parking" and group != "Ground" and not Things.is_loose(what) and not Tops.rides(build):
 			for cell in Plot.cells_of(build):
 				if cell.y >= 0 and cell.y < BEHIND_ROWS and cell.x + 1 > x - half and cell.x < x + half:
 					return false

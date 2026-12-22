@@ -72,6 +72,8 @@ const PERSON_HIGH := 1.2
 # How high each thing stands, for pointing at it.
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8, "gum_stump": 0.35, "wattle_stump": 0.3}
 const BUILD_HEIGHT := 0.9
+# How high a lamp hangs.
+const HUNG_HEIGHT := 1.4
 # How much nearer the pointer a path has to be than what's on it.
 const UNDER_THINGS := 0.2
 # How far off a build's picture the pointer can be and still pick it, in tiles, and at least this many pixels.
@@ -191,6 +193,8 @@ var _has_spun := false
 var _pointer := Vector2.ZERO
 # Where what I'm placing or moving would go, as a build.
 var _to := {}
+# Whether a lamp for a wall goes on the side of it I can't see.
+var _other_side := false
 var _is_pressed := false
 # Build mode with nothing picked: what's picked out, as Selection.of_box or of_one gives it, or {}. Which side it was
 # picked on, as switching lets go of it, and whether something's changed on the land since it was last looked at.
@@ -406,6 +410,7 @@ func start_placing(build: String) -> void:
 	stop()
 	mode = PLACING
 	what = build
+	_other_side = false
 	if not Things.can_go_anywhere(what):
 		tilt = 0
 	_last_placed = Vector2i(-99, -99)
@@ -418,6 +423,7 @@ func start_moving(id: int, from: Variant = null) -> void:
 	stop()
 	mode = MOVING
 	moving = id
+	_other_side = false
 	# Where it is, till the pointer says where it's going.
 	_to = build.duplicate()
 	what = build.what
@@ -544,6 +550,9 @@ func turn_it() -> void:
 		if what == "door":
 			drafting.turn_door()
 		what = other_kind(what)
+		return
+	if Hung.from(what) == "wall":
+		_other_side = not _other_side
 		return
 	turn = posmod(turn + 1, 4)
 	_hold_middle()
@@ -1806,15 +1815,19 @@ func wish_at_pointer() -> int:
 	var met: Variant = _met_along(_pointer)
 	if met != null and met.any(func(one): return one[2] == 0 and _hides_ground(one[0], cell)):
 		return 0
+	# A lamp planned over something else that's planned comes after it.
+	var lamp := 0
 	for id in Session.state.wanted:
 		if Plot.area(Session.state.wanted[id]).has_point(cell) and _houses.can_point_at(cell):
-			return id
-	return 0
+			if not Hung.is_hung(Session.state.wanted[id].what):
+				return id
+			lamp = id
+	return lamp
 
 
 func _hides_ground(id: int, cell: Vector2i) -> bool:
 	var build: Dictionary = Session.state.builds.get(id, {})
-	return not build.is_empty() and not Things.is_loose(build.what) and not Plot.area(build).has_point(cell)
+	return not build.is_empty() and not Things.is_loose(build.what) and not Hung.is_hung(build.what) and not Plot.area(build).has_point(cell)
 
 
 # The piece of a building under the pointer, or null: the closest wall to the camera, or else the floor there. A see-through wall
@@ -2510,6 +2523,7 @@ func _follow_pointer() -> void:
 	_cell = Vector2i((ground - Vector2(size - Vector2i.ONE) / 2.0).floor())
 	_to = _place_for(ground, _cell)
 	_ride_top_under(_spins_at if is_spinning else _pointer)
+	_go_on_wall(ground)
 
 
 # The top or ledge under the pointer that what I've got could go on, from Tops.top_at, or {}. Never from the map, and
@@ -2536,6 +2550,30 @@ func _ride_top_under(pointer: Vector2) -> void:
 	# A bell on a ledge faces out, as the host will have it.
 	_to = Dishes.faced(Session.state, Tops.riding(what, top.merged({"at": at.snappedf(0.05)}, true), turn * 90 + tilt))
 	_cell = _to.cell
+
+
+# A lamp for a wall goes on the wall under the pointer, on the side I can see, or the side that's in the room I'm in. Turned, it
+# goes on the other side. Over the floor it goes on the nearest wall of that tile.
+func _go_on_wall(ground: Vector2) -> void:
+	if Hung.from(what) != "wall":
+		return
+	var state := Session.state
+	var wall: Variant = piece_at_pointer(false, true)
+	if wall != null and Hung.has_wall(state, wall):
+		var sides := Edges.sides(wall)
+		if _nearness(Vector2(sides[1])) > _nearness(Vector2(sides[0])):
+			sides.reverse()
+		if _houses.inside.has(sides[1]) and not _houses.inside.has(sides[0]):
+			sides.reverse()
+		_cell = sides[1 if _other_side else 0]
+	else:
+		_cell = Vector2i(ground.floor())
+		var walls := Edges.around(_cell).filter(func(edge: Vector2i) -> bool: return Hung.has_wall(state, edge))
+		wall = Edges.nearest(ground)
+		if not walls.is_empty():
+			wall = walls.reduce(func(best: Vector2i, edge: Vector2i) -> Vector2i:
+				return edge if Edges.middle(edge).distance_to(ground) < Edges.middle(best).distance_to(ground) else best)
+	_to = {"what": what, "cell": _cell, "turn": Hung.turn_to(_cell, wall)}
 
 
 # Pale where it can go, red where it can't, with the sides it's used from.
@@ -2585,7 +2623,7 @@ func why_not() -> String:
 	var why := _why_not_there()
 	if why == "" and not Homestead.can_afford(Session.state, Session.me, _folks.spot, what):
 		# A plan never goes on a top.
-		return Tops.real_only(what) if Tops.rides(_to) else Homestead.NOT_ENOUGH
+		return Tops.real_only(what) if Tops.is_up(_to) else Homestead.NOT_ENOUGH
 	return why
 
 
@@ -2613,7 +2651,7 @@ func would_plan() -> bool:
 		return false
 	if _plans_from_afar():
 		return _why_not_plan() == ""
-	if Tops.rides(_to):
+	if Tops.is_up(_to):
 		return false
 	return (not Homestead.can_afford(Session.state, Session.me, _folks.spot, what) and Plot.far_from(_folks.spot, Plot.area(_to)) <= Homestead.BUILD_REACH
 		and Homestead.why_not_kept(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
@@ -2622,7 +2660,7 @@ func would_plan() -> bool:
 # From the map and in build mode, it's only ever a plan: in Build my character then walks over and builds it. A radio or a
 # bell can't be planned on a top, so in Build it goes down from where my character stands, or it's too far.
 func _plans_from_afar() -> bool:
-	return in_build and (not is_build_side or not Tops.rides(_to))
+	return in_build and (not is_build_side or not Tops.is_up(_to))
 
 
 # Paths and fences go down one after another while the button's held.
@@ -2745,6 +2783,7 @@ func _step_moving() -> void:
 	_cell = Vector2i(at.round())
 	_to = _place_for(at, _cell)
 	_ride_top_under(_spins_at if is_spinning else _pointer)
+	_go_on_wall(_ground(_spins_at if is_spinning else _pointer))
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint
@@ -3036,8 +3075,11 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 		if Things.lies_flat(among[id].what):
 			off += UNDER_THINGS
 		# What's on a table comes before the table.
-		if Tops.rides(among[id]):
+		if Tops.is_up(among[id]):
 			off -= UNDER_THINGS
+		# A lamp that hangs is where it's drawn, or anywhere on its tile if there's nothing else there.
+		if Hung.is_hung(among[id].what):
+			off = minf(_off_pointer(Hung.spot_of(among[id]), HUNG_HEIGHT), POINTS_WITHIN - 0.01 if is_on else INF)
 		if off < nearest:
 			nearest = off
 			best = id
@@ -3050,7 +3092,7 @@ func _build_at_pointer(is_wanted: Callable, among: Dictionary = Session.state.bu
 func _build_seen_at_pointer(is_wanted: Callable) -> int:
 	var seen := _build_on_line(is_wanted, _pointer)
 	# Something unwanted in the way is still in the way.
-	if seen != 0 or not _met_along(_pointer).is_empty():
+	if seen != 0 or _met_along(_pointer).any(func(one: Array) -> bool: return not _is_lamp_overhead(one[0])):
 		return seen
 	var grace := maxf(PICTURE_GRACE * _screen.unit(), LEAST_GRACE)
 	for nudge in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
@@ -3061,9 +3103,14 @@ func _build_seen_at_pointer(is_wanted: Callable) -> int:
 	var best := [0, 0]
 	for id in stands_on.call(cell):
 		var build: Dictionary = Session.state.builds.get(id, {})
-		if not build.is_empty() and is_wanted.call(build) and _houses.can_point_at(cell):
+		if not build.is_empty() and not Hung.is_hung(build.what) and is_wanted.call(build) and _houses.can_point_at(cell):
 			best[1 if Things.lies_flat(build.what) else 0] = id
 	return best[0] if best[0] != 0 else best[1]
+
+
+# A lamp that hangs is only in the way of the pointer when it's what's wanted.
+func _is_lamp_overhead(id: int) -> bool:
+	return Session.state.builds.has(id) and Hung.is_hung(Session.state.builds[id].what)
 
 
 func _build_on_line(is_wanted: Callable, pointer: Vector2) -> int:
@@ -3075,7 +3122,7 @@ func _build_on_line(is_wanted: Callable, pointer: Vector2) -> int:
 	var path := [0, INF]
 	for one: Array in met:
 		var build: Dictionary = Session.state.builds.get(one[0], {})
-		if build.is_empty():
+		if build.is_empty() or Hung.is_hung(build.what) and not is_wanted.call(build):
 			continue
 		if one[2] == 0:
 			if one[1] < standing[1]:
@@ -3088,7 +3135,7 @@ func _build_on_line(is_wanted: Callable, pointer: Vector2) -> int:
 	if path[0] != 0:
 		for id in stands_on.call(Vector2i(_ground(pointer).floor())):
 			var build: Dictionary = Session.state.builds.get(id, {})
-			if not build.is_empty() and not Things.lies_flat(build.what) and is_wanted.call(build) and _can_point_at(build):
+			if not build.is_empty() and not Things.lies_flat(build.what) and not Hung.is_hung(build.what) and is_wanted.call(build) and _can_point_at(build):
 				return id
 	return path[0]
 

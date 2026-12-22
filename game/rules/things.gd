@@ -329,6 +329,13 @@ const BUILDS := {
 	"copper_lamp": {"name": "Copper lamp post", "in": "Comforts", "tab": "Looks", "cost": {"copper_bars": 1, "glass": 1, "wood": 1}, "hits": 2, "size": Vector2i(1, 1), "counts_as": "lantern",
 		"foot": Vector2(0.14, 0.14),
 		"about": "Lights up after dark, and reaches further than a lantern."},
+	# These two have no foot: they hang over a tile or on a side of one, out of everyone's way. See Hung.
+	"hanging_lamp": {"name": "Hanging lamp", "in": "Comforts", "tab": "Looks", "cost": {"planks": 1, "glass": 1}, "hits": 1, "size": Vector2i(1, 1), "counts_as": "lantern",
+		"hangs": "roof", "about": "Hangs from a roof, over whatever's there. Lights a whole room after dark."},
+	"wall_lamp": {"name": "Wall lamp", "in": "Comforts", "tab": "Looks", "cost": {"planks": 1, "glass": 1}, "hits": 1, "size": Vector2i(1, 1), "counts_as": "lantern",
+		"hangs": "wall", "about": "Goes on either side of a wall. Lights up after dark."},
+	"candle": {"name": "Candle", "in": "Comforts", "tab": "Looks", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1), "counts_as": "lantern",
+		"foot": Vector2(0.22, 0.22), "about": "Goes on a table, a windowsill or the floor. A small light after dark."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
 		"about": "Somewhere to look at the road from."},
 	"log_bench": {"name": "Log bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],

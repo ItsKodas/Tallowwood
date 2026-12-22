@@ -17,8 +17,8 @@ const MOST_AT_ONCE := 60
 const WAYS := 4
 # How far from the wall a radio or bell off a window ledge is put down, when it can't be carried.
 const INSIDE := 0.4
-# What can be in the way of a build that's only planned, because it can be cleared up before it's started.
-const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
+# What can be in the way of a build that's only planned, because it can be cleared up, or put up, before it's started.
+const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE, Hung.ROOF_FIRST, Hung.WALL_FIRST]
 
 const FLOOR_FIRST := "Lay a floor there first."
 const NO_FIRES := "Campfires stay outside."
@@ -132,6 +132,7 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	return ""
 
 
+# The lamps hanging from it come down with it.
 func unroof(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var cells := Roofs.under(land.state, at)
@@ -143,9 +144,15 @@ func unroof(name: String, at: Vector2i) -> String:
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var gives := Roofs.worth(land.state, cells)
+	var lamps := Hung.under(land.state, cells)
+	var ridden := Tops.given_back(land.state, lamps)
+	for item in ridden:
+		gives[item] = gives.get(item, 0) + ridden[item]
 	var pockets := Pockets.new(land, name)
 	if not pockets.give(gives):
 		return _home().no_room()
+	for id in lamps:
+		land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	land.change({"do": "unroof", "at": at, "cells": cells.keys(), "by": name, "gives": gives})
 	return ""
@@ -246,7 +253,7 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 func want(name: String, build: Dictionary) -> String:
 	var land := _home()
 	# A plan never goes on a table or a ledge, and nobody plans what's only ever set down, as a town thing is.
-	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
+	if build.is_empty() or Things.is_loose(build.what) or Tops.is_up(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return Homestead.NONSENSE
 	if not Unlocks.is_open(land.state, build.what):
 		return Unlocks.LOCKED
@@ -382,6 +389,9 @@ func build(name: String, at: Vector2i) -> String:
 	var riders: Array[int] = []
 	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
 		riders = Tops.riders_at(state, at)
+	# So does a lamp on a wall that won't be a solid one any more.
+	if Edges.is_edge(at) and not plan.what in Hung.WALLS:
+		riders.append_array(Hung.on_wall(state, at))
 	var ridden := Tops.given_back(state, riders)
 	for item in ridden:
 		back[item] = back.get(item, 0) + ridden[item]
@@ -413,7 +423,7 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# Everything it cost comes back, after any radio or bell on its ledge. The old shack's pieces cost nothing (Shack).
+# Everything it cost comes back, after any radio or bell on its ledge, or the lamps on it. The old shack's pieces cost nothing (Shack).
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var piece := piece_at(land.state, at)
@@ -435,7 +445,7 @@ func take_down(name: String, at: Vector2i) -> String:
 	var pockets := Pockets.new(land, name)
 	var riders: Array[int] = []
 	if Edges.is_edge(at):
-		riders = Tops.riders_at(land.state, at)
+		riders = Tops.riders_at(land.state, at) + Hung.on_wall(land.state, at)
 	var cost := Tops.given_back(land.state, riders)
 	if not piece.get("old", false):
 		var own_cost: Dictionary = Things.PIECES[piece.what].cost
@@ -448,7 +458,7 @@ func take_down(name: String, at: Vector2i) -> String:
 		for item in own:
 			cost[item] = cost.get(item, 0) + own[item]
 	var back := cost.duplicate()
-	# Radios and bells that don't fit stay, on the floor on this side of where the window was.
+	# Radios and bells that don't fit stay, on the floor on this side of where the window was. A lamp has nothing to stay on.
 	var set_down: Array[int] = []
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
@@ -464,7 +474,7 @@ func take_down(name: String, at: Vector2i) -> String:
 		var short := lost.duplicate()
 		for i in range(riders.size() - 1, -1, -1):
 			var gives := Things.given_back(land.state.builds[riders[i]].what)
-			if gives.keys().all(func(item): return short.get(item, 0) >= gives[item]):
+			if Tops.is_up(land.state.builds[riders[i]]) and gives.keys().all(func(item): return short.get(item, 0) >= gives[item]):
 				for item in gives:
 					short[item] -= gives[item]
 				set_down.append(riders[i])
@@ -641,7 +651,7 @@ static func drop_bad_plans(land: Dictionary) -> void:
 
 
 static func _is_a_want(want: Variant) -> bool:
-	return (want is Dictionary and not Tops.rides(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and not Strings.is_kind(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
+	return (want is Dictionary and not Tops.is_up(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and not Strings.is_kind(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
 		and want.turn == clampi(want.turn, 0, 3) and want.get("by") is String
 		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and Plot.cells_of(want).all(Plot.is_land))
 
