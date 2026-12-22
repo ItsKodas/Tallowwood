@@ -52,7 +52,7 @@ const THINGS := {
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "wood_stockpile": {}, "sticks_stockpile": {},
 	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
-	"stump": {}, "campfire": {}, "bin": {},
+	"stump": {}, "campfire": {}, "candle": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
 	"bell": {"node": "shop_1", "guide": "kitchen"},
 	"prep_table": {"node": "kitchen_1", "guide": "kitchen"},
@@ -76,7 +76,6 @@ const THINGS := {
 	"lantern": {"node": "yard_3"},
 	"hanging_lamp": {"node": "yard_3"},
 	"wall_lamp": {"node": "yard_3"},
-	"candle": {"node": "yard_3"},
 	"log_bench": {"node": "comfort_2"},
 	"bed": {"node": "comfort_3"},
 	# Chapter 3: the truck stop.

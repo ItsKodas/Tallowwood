@@ -21,7 +21,8 @@ const FIRE_REACH := 6.0
 const LAMP_COLOR := Color(5.0, 2.4, 0.8)
 const FIRE_COLOR := Color(5.6, 2.4, 0.7)
 # The lamps for indoors: where each one's light comes from, how far it reaches, its colour, and how big its halo is. They reach
-# no further than they need to, so a pub full of them leaves room for the car park's. See LampList.MOST.
+# no further than they need to. Those in a building I can't see into only get the places the lights on screen leave (see
+# lights), so a pub full of them doesn't put out the car park's.
 const INDOOR_LAMPS := {
 	"hanging_lamp": {"at": BuildLook.HANGING_LAMP_AT, "reach": 5.0, "color": Color(1.6, 1.12, 0.7), "halo": 1.2},
 	"wall_lamp": {"at": BuildLook.WALL_LAMP_AT, "reach": 3.6, "color": Color(1.6, 1.05, 0.6), "halo": 1.0},
@@ -544,7 +545,15 @@ static func cooked_on(state: Dictionary, grilling: Array) -> Array:
 
 
 # Every finished light that's on, as LampList wants them. Worked out in step().
+# One under a roof I can't see into only shows through the windows, so it's marked is_hidden. See LampList.nearest.
 func lights() -> Array:
+	var out := _all_lights()
+	for light in out:
+		light["is_hidden"] = not can_see_in.call(Vector2i(floori(light.at.x), floori(light.at.z)))
+	return out
+
+
+func _all_lights() -> Array:
 	var out := []
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
@@ -554,9 +563,9 @@ func lights() -> Array:
 		var stands: Transform3D = one.node.transform
 		match one.build.what:
 			"lantern":
-				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+				out.append({"at": _on_its_side(stands, Vector3(0.0, 1.45, -0.3)), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
 			"copper_lamp":
-				out.append({"at": stands * BuildLook.COPPER_LAMP_AT, "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
+				out.append({"at": _on_its_side(stands, BuildLook.COPPER_LAMP_AT), "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
@@ -570,6 +579,13 @@ func lights() -> Array:
 					var at: Vector3 = stands * (light.at as Vector3)
 					out.append({"at": _off_sill(one, at) if Things.BUILDS[one.build.what].get("counts_as", "") == "lantern" else at, "reach": light.reach, "color": (light.color as Color) * one.lit})
 	return out
+
+
+# A lamp out on an arm can reach over a wall its post is put against. Its light stays on the post's side.
+func _on_its_side(stands: Transform3D, light_at: Vector3) -> Vector3:
+	var at := stands * light_at
+	var lands := Houses.short_of_wall(shown.call(), Vector2(stands.origin.x, stands.origin.z), Vector2(at.x, at.z))
+	return Vector3(lands.x, at.y, lands.y)
 
 
 # A candle or a lamp on a windowsill is right in the wall, so its light's a little way into the room, or it'd only light one side by luck.

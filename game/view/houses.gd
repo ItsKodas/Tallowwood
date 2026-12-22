@@ -41,6 +41,8 @@ const GOES_THROUGH := 0.5
 const SHUT_AT := 0.06
 # As many as a dot of the picture can say.
 const MOST_ROOMS := 255
+# How far short of a wall a light that can't go past it stops.
+const SHORT_OF_WALL := 0.2
 
 var _state := {}
 # {what: MultiMeshInstance3D}, where a look is [piece, whether it's planned, joins, fades], and true after them for a low wall.
@@ -174,6 +176,39 @@ static func rooms(state: Dictionary) -> Dictionary:
 					out[beside] = room
 					next.append(beside)
 	return out
+
+
+# Where a light at from ends up on its way to another spot: there, or just short of the first thing that ends the room it's
+# in, as rooms() has them. Past that it would light the next room and not this one.
+static func short_of_wall(state: Dictionary, from: Vector2, to: Vector2) -> Vector2:
+	var roofs: Dictionary = state.get("roofs", {})
+	var length := from.distance_to(to)
+	if roofs.is_empty() or length == 0.0:
+		return to
+	var walls: Dictionary = state.get("walls", {})
+	var way := (to - from) / length
+	var cell := Vector2i(from.floor())
+	while true:
+		# How far along the next tile starts, and which side that's on.
+		var far := INF
+		var side := Vector2i.ZERO
+		for axis in 2:
+			if way[axis] == 0.0:
+				continue
+			var line := cell[axis] + (1 if way[axis] > 0.0 else 0)
+			var this_far := (line - from[axis]) / way[axis]
+			if this_far < far:
+				far = this_far
+				side = Vector2i.ZERO
+				side[axis] = 1 if way[axis] > 0.0 else -1
+		if far >= length + SHORT_OF_WALL:
+			return to
+		var beside := cell + side
+		var is_in := roofs.has(cell)
+		if is_in != roofs.has(beside) or is_in and walls.has(Edges.between(cell, beside)):
+			return from + way * clampf(far - SHORT_OF_WALL, 0.0, length)
+		cell = beside
+	return to
 
 
 # Once a frame. people is where everyone is who could open a door.
