@@ -1,7 +1,7 @@
 # Music for the mine
 
 *A brief for the mine in [the mine and metal design](2026-12-22-mine-and-metal-design.md), 22 December 2026. The owner has
-made three songs, and has settled the first two. Nothing here is in the game yet: the mine comes after scrap and copper, and has
+made three songs, and picked how each loops and where it plays. Nothing here is in the game yet: the mine comes after scrap and copper, and has
 only its sounds until then.*
 
 ## What the owner wants
@@ -34,7 +34,7 @@ owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`.
 The loop in *Crystal Caverns* is short, about six times round in a five-minute visit. The owner was given five-minute clips of it
 and of a longer one, and said "Keep B".
 
-**Where they play:** anywhere in the mine, at random. The owner: "I think the songs can just be random where they play for
+**Where they play:** anywhere in the mine but the glow-worm chamber, at random. The owner: "I think the songs can just be random where they play for
 now."
 
 **Each song is heard two ways,** which gives the design its two moods:
@@ -49,7 +49,7 @@ loop, blended at the same points.
 **The files** are in the main checkout and stay out of git, like the other originals. The songs are in `music/originals/`. The
 dark versions, the clips and `make-dark.py`, which makes the dark versions, are in `music/sketches/crystal-mine/`.
 
-### A third song: *Weightless Wonder*
+### The glow-worm chamber's song: *Weightless Wonder*
 
 Made by the owner on 22 December 2026, kept as `music/originals/Weightless Wonder.wav`. 3 minutes 8 seconds and about 85 beats
 a minute, so it's the longest and slowest. It speeds up very slightly as it goes, so its loop blends over 4 beats, not 8.
@@ -57,11 +57,12 @@ a minute, so it's the longest and slowest. It speeds up very slightly as it goes
 **Its loop:** the owner picked join A. It plays to **146.192 seconds, then jumps back to 50.100**, so 96 seconds repeat. The clip is
 `weightless-wonder-join-A.wav`.
 
-Not picked yet:
+**Where it plays:** only in the glow-worm chamber, the owner's choice ("Glow-worms only"). Suggested: the other music fades down on
+the way in, and this one starts from the top when the last light goes off and the glow-worms show. It fades out again when a
+light comes on or you leave.
 
-- **Where it plays:** only in the glow-worm chamber, whose prompt it seems to come from, or at random with the other two.
-- **Its dark version,** made the same way: `weightless-wonder-dark-to-lanterns.wav`. It isn't needed if the song only plays in
-  the chamber.
+It has no dark version in the game, as it only plays with the lights off. One was made before this was settled
+(`weightless-wonder-dark.wav`) and can be ignored.
 
 ## How it should play
 
@@ -79,8 +80,8 @@ Not picked yet:
   The songs run at different speeds, so going from one to the other is an ordinary fade.
 - **Change to and from the mine's music straight away.** Today `Music` waits for a rain, storm or clearing song to play right
   through before leaving it, which would let storm music follow people underground.
-- Add the mine's mood last in `MOODS`: a mood's place in that list feeds the shuffle, so putting it earlier would change the
-  other songs' order in every save.
+- Add the mine's mood and the chamber's last in `MOODS`: a mood's place in that list feeds the shuffle, so putting them earlier
+  would change the other songs' order in every save.
 - **Volume:** all three are louder than the game's 17 songs. Bring each to about -19 LUFS, and turn its dark version down by the same amount.
 - Leave room for drips, footsteps and hammers. The ring of a wedge must always be easy to hear over the music.
 - `SONGS` is also the list radios pick from, so the dark versions shouldn't be ordinary entries in it. The songs can be, but a
@@ -127,8 +128,8 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 
 ## Still the owner's to decide
 
-- **Where *Weightless Wonder* plays,** which also settles the glow-worm chamber, and its dark version, by ear.
-- **Short radio names for *Crystal Caverns* and *Weightless Wonder*,** 12 characters at most.
+- **Short radio names,** 12 characters at most. Suggested: "Crystals" for *Crystal Caverns* and "Weightless" for *Weightless
+  Wonder*.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
 - **The wet lower level:** the same songs for now. It can have its own when that level is built.
 
