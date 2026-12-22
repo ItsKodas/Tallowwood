@@ -9,6 +9,7 @@ const WIDTH := 250.0
 const OPENED_UP := "There's a gap in the walls. Close it to change the roof, or take the roof off."
 const SAME_TURNED := "This shape looks the same both ways"
 const GOES_GREEN := " Copper goes brown, then green."
+const MADE_AT := "Made at a workbench."
 
 # A tile of the building.
 var at: Vector2i
@@ -25,6 +26,8 @@ var _turned_for := []
 var _is_same_turned := false
 var _about := Chunky.paragraph(" ", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 var _cost := Chunky.label("")
+# Where to get copper sheets, for when there aren't enough. Everyone knows where planks and bricks come from by now.
+var _made_at := Chunky.label(MADE_AT, Brush.WORDS - 1, Chunky.FAINT)
 var _turn := ChunkyButton.new([{"words": "Turn it"}, Keys.part("turn")])
 var _put_on := ChunkyButton.new([{"words": "Put it on"}], Callable(), true)
 var _take_off := ChunkyButton.new([{"words": "Take the roof off"}])
@@ -47,8 +50,8 @@ func _init(cell: Vector2i, houses: Houses, has: Callable) -> void:
 	_take_off.pressed.connect(func(): Session.ask("unroof", {"at": at}))
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	var rows := [Chunky.row(designs.slice(0, 2)), Chunky.row(designs.slice(2)), Chunky.row(_covers.values())]
-	_choices = rows + [_turn, _cost, _put_on]
-	super([Chunky.label("Choose a roof", Chunky.TITLE), rows[0], rows[1], _about, rows[2], _turn, _cost, Chunky.row([_put_on, close]), _take_off])
+	_choices = rows + [_turn, _cost, _made_at, _put_on]
+	super([Chunky.label("Choose a roof", Chunky.TITLE), rows[0], rows[1], _about, rows[2], _turn, _cost, _made_at, Chunky.row([_put_on, close]), _take_off])
 	refresh()
 
 
@@ -116,6 +119,7 @@ func refresh() -> void:
 	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return field == "turn" and is_any_turn or Session.state.roofs.get(cell, {}).get(field) == _look[field]))
 	var takes: int = cost.needs.get(_look.of, 0)
 	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
+	_made_at.visible = _look.of == Roofs.COPPER and short != "" and not is_same
 	_put_on.disabled = is_same or short != ""
 	# What's already on there shows as it is.
 	_houses.preview = {} if is_same else _look.merged({"cells": cells})

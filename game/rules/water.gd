@@ -29,12 +29,14 @@ const SPRINKLES: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1),
 	Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 2),
 ]
-# The 24 a wide one does: every tile within 3 steps, in the same order.
+# The 40 a wide one does: every tile within 4 steps, in the same order. Two ordinary ones do 24, so it's worth its copper.
 const SPRINKLES_WIDE: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1),
 	Vector2i(0, -2), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-2, 0), Vector2i(2, 0), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(0, 2),
-	Vector2i(0, -3), Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, -1), Vector2i(2, -1), Vector2i(-3, 0), Vector2i(3, 0),
-	Vector2i(-2, 1), Vector2i(2, 1), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(0, 3),
+	Vector2i(0, -3), Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, -1), Vector2i(2, -1), Vector2i(-3, 0),
+	Vector2i(3, 0), Vector2i(-2, 1), Vector2i(2, 1), Vector2i(-1, 2), Vector2i(1, 2), Vector2i(0, 3),
+	Vector2i(0, -4), Vector2i(-1, -3), Vector2i(1, -3), Vector2i(-2, -2), Vector2i(2, -2), Vector2i(-3, -1), Vector2i(3, -1), Vector2i(-4, 0),
+	Vector2i(4, 0), Vector2i(-3, 1), Vector2i(3, 1), Vector2i(-2, 2), Vector2i(2, 2), Vector2i(-1, 3), Vector2i(1, 3), Vector2i(0, 4),
 ]
 const SPRINKLERS := ["sprinkler", "wide_sprinkler"]
 

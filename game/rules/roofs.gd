@@ -70,6 +70,18 @@ static func under(state: Dictionary, cell: Vector2i) -> Dictionary:
 	return spread(cell, func(_from, to): return roofs.has(to)) if roofs.has(cell) else {}
 
 
+# How many separate copper roofs there are: stretches of copper with something else, or nothing, all round them.
+static func copper_ones(state: Dictionary) -> int:
+	var roofs: Dictionary = state.get("roofs", {})
+	var seen := {}
+	var many := 0
+	for cell in roofs:
+		if roofs[cell].of == COPPER and not seen.has(cell):
+			seen.merge(spread(cell, func(_from, to): return roofs.has(to) and roofs[to].of == COPPER))
+			many += 1
+	return many
+
+
 # Every tile that can be got to from here, a step at a time. can is called with the tile it's on and the next.
 static func spread(cell: Vector2i, can: Callable) -> Dictionary:
 	var out := {cell: true}

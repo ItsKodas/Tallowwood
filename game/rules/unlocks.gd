@@ -394,6 +394,7 @@ static func standing(state: Dictionary) -> Dictionary:
 		if Things.METAL.any(func(item): return kind.cost.has(item)):
 			out["metal"] += 1
 		_add_cost(out, kind.cost)
+	out["metal"] += Roofs.copper_ones(state)
 	for into in ["floors", "walls"]:
 		for piece: Variant in state.get(into, {}).values():
 			if piece is Dictionary and Things.PIECES.has(piece.get("what")) and not piece.get("old", false):

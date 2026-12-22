@@ -253,8 +253,8 @@ const BUILDS := {
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
 	"shelves": {"name": "Shelves", "in": "Storage", "tab": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
-	"tall_shelves": {"name": "Tall shelves", "in": "Storage", "tab": "Storage", "cost": {"copper_bars": 2, "planks": 8}, "hits": 5, "size": Vector2i(2, 1), "slots": 16, "sides": {"front": ANYONE},
-		"about": "Sixteen stacks of anything, in the room shelves take."},
+	"tall_shelves": {"name": "Copper shelves", "in": "Storage", "tab": "Storage", "cost": {"copper_bars": 2, "planks": 8}, "hits": 5, "size": Vector2i(2, 1), "slots": 16, "sides": {"front": ANYONE},
+		"about": "Sixteen stacks of anything, in the space shelves take."},
 	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
 		"about": "600 wood, for the building beside it and anything near."},
 	"sticks_stockpile": {"name": "Stick stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["sticks"], "is_stockpile": true,
@@ -326,7 +326,7 @@ const BUILDS := {
 		"about": "Lights up after dark."},
 	"copper_lamp": {"name": "Copper lamp post", "in": "Comforts", "tab": "Looks", "cost": {"copper_bars": 1, "glass": 1, "wood": 1}, "hits": 2, "size": Vector2i(1, 1), "counts_as": "lantern",
 		"foot": Vector2(0.14, 0.14),
-		"about": "Lights up after dark, brighter than a lantern."},
+		"about": "Lights up after dark, and reaches further than a lantern."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
 		"about": "Somewhere to look at the road from."},
 	"log_bench": {"name": "Log bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
@@ -387,7 +387,7 @@ const BUILDS := {
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
 	"wide_sprinkler": {"name": "Wide sprinkler", "in": "Garden", "tab": "Garden", "cost": {"copper_bars": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Waters 24 tiles around it each morning, from a tank within 8 tiles."},
+		"about": "Waters 40 tiles around it each morning, from a tank within 8 tiles."},
 	# From town (see TownStock), so in Town, which build mode never lists. They cost nothing, as they're only ever set down
 	# from someone's hands. counts_as is what one counts for beside a seat (see Rest.town_counts), and lit is when it's lit:
 	# while the place is open, at night, or by day. The small ones ride on tables and ledges, as a radio does.

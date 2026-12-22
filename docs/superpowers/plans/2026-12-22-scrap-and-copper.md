@@ -49,8 +49,8 @@
 | Copper watering can | `copper_can` | Workbench recipe: 1 bar, 1 plank. Holds 20 tiles |
 | Scrap bay | `scrap_bay` | wood 4, planks 2. Size 2x2. Making tab |
 | Furnace | `furnace` | bricks 12, stone 4. Size 2x1. Making tab |
-| Tall shelves | `tall_shelves` | 2 bars, planks 8. As `shelves`, with 16 slots |
-| Wide sprinkler | `wide_sprinkler` | 2 bars, stone 2. 24 tiles: every one within 3 steps |
+| Copper shelves | `tall_shelves` | 2 bars, planks 8. As `shelves`, with 16 slots |
+| Wide sprinkler | `wide_sprinkler` | 2 bars, stone 2. 40 tiles: every one within 4 steps |
 | Copper lamp post | `copper_lamp` | 1 bar, glass 1, wood 1 |
 | Research node | `metal_1` | "Copper", chapter 3, cost 18, after `making_1` and `making_4` |
 
@@ -154,7 +154,7 @@ files as Task 2, and `game/view/land_sounds.gd`.
   guide's step that asks for the first one to be made.
 - [ ] `Water.can_holds(person) -> int`: 20 with a copper can anywhere they carry it, or else 10. It replaces `CAN_HOLDS` as the
   limit. Dropping the copper can leaves at most 10 in the other. Farmhands stay at 10.
-- [ ] `Water.sprinkles(what) -> Array[Vector2i]`: today's 12, or 24 for the wide one, nearest first. The marks in build mode
+- [ ] `Water.sprinkles(what) -> Array[Vector2i]`: today's 12, or 40 for the wide one, nearest first. The marks in build mode
   show the right ones.
 - [ ] Tall shelves work wherever `shelves` does, in stocking, zones, tills and the storage panel, with 16 slots showing.
 - [ ] The copper lamp counts as a lantern near a seat, comes on when lanterns do, and reaches half as far again.
