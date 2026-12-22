@@ -20,7 +20,7 @@ const LIST := {
 	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
 	"unlock": {"says": "Opens everything to build, for good", "takes": []},
-	"points": {"says": "Shows your points for research", "takes": []},
+	"points": {"says": "Shows your points for research, or gives you more", "takes": [COUNT], "needs": 0, "hint": "<how many>"},
 	"research": {"says": "Lists the stop's research, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
 	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
@@ -45,6 +45,7 @@ const NOBODY := "You need to be in the game for that."
 const ALL_OPEN := "Everything's open to build."
 const NO_TREE := "This game has everything open, so there's nothing to research."
 const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and research costs %d times its base. The crew %s spend yours."
+const GOT_POINTS := "Gave you %d. You have %d to spend."
 const NODE_OPEN := "%s is open."
 const NODE_IN := "%s has %d of %d points in it."
 const SHARED := "Whoever's playing may spend your points now."
@@ -137,6 +138,9 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	match name:
 		"points":
 			var player := Unlocks.player_of(state, me)
+			if words.size() > 1:
+				var why := world.progress.gift(me, int(words[1]))
+				return why if why != "" else GOT_POINTS % [int(words[1]), Unlocks.balance(state, player)]
 			var points := Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
 			return POINTS % [points, Unlocks.earned(state), Unlocks.crew(state), Unlocks.cost_crew(state), "may" if state.share.has(player) else "may not"]
 		"research":

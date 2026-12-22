@@ -13,8 +13,9 @@ extends RefCounted
 #
 # state.tiers is {deed: tiers reached}, and each player gets every tier's points. A player is a Steam ID, or "local" for the
 # host off Steam, or "pc:<code>" for a character who came by the port (people's player field, set by Progress.meet).
-# state.spent is {player: points spent}, counting what's in nodes not open yet, state.chipped is {node: {player: points}}
-# for those, state.nodes is {node: true} for the open ones, state.share is {player: true} for those who let the crew spend
+# state.spent is {player: points spent}, counting what's in nodes not open yet and less any the console gave
+# (Progress.gift), state.chipped is {node: {player: points}} for those, state.nodes is {node: true} for the open ones,
+# state.share is {player: true} for those who let the crew spend
 # their points, here or away, and state.seen is {player: the last day they played}.
 #
 # A deed is a flat string: a tally ("meals"), one for each item ("sold:loaves", "gathered:stone", "made:flour"), one counted
