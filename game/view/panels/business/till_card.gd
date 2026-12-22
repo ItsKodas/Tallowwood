@@ -2,7 +2,7 @@ class_name TillCard
 extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
-# sells, as small tiles that wrap: each thing's icon (or the words, for Every dish and Everything here) and an x that
+# sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
 # takes it off, and on a good's, its Keep back with - and +, so every number shows at once. + Add opens a grid of
 # everything it can sell. Every click asks the host to set a value, never to flip one, so two friends clicking the same
 # tile agree.
@@ -26,6 +26,10 @@ const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"
 const RENAME := "Rename"
+# What a driver pays for one, on its tile and in + Add's grid, and over each.
+const PRICE := "$%d"
+const PRICE_COLOR := PlainLook.RATINGS.okay
+const SELLS_FOR := "%s, $%d each"
 # Over a tile's x, and over what's lit in + Add's grid.
 const STOP_SELLING := "Stop selling %s"
 # Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
@@ -237,23 +241,24 @@ func _adding(what: String, listed: Array) -> Control:
 		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
 			continue
 		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": not thing in listed})
-		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}], on_press)
+		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}, {"words": PRICE % Things.ITEMS[thing].price, "size": WORDS}], on_press)
 		button.pad = Vector2(3.0, 3.0)
 		button.is_main = thing in listed
 		if button.is_main:
 			button.tooltip_text = STOP_SELLING % words_for(thing)
 		elif not CHIP_WORDS.has(thing):
-			button.tooltip_text = Things.ITEMS[thing].name
+			button.tooltip_text = SELLS_FOR % [Things.ITEMS[thing].name, Things.ITEMS[thing].price]
 		_grid[thing] = button
 		flow.add_child(button)
 	return flow
 
 
-# One thing on its list, in a small box: its icon, named on hover as + Add's are (or its words, for the two word
+# One thing on its list, in a small box: its icon and price, named on hover as + Add's are (or its words, for the two word
 # tiles), then for a good its Keep back (how many drivers leave for us, the same in every zone), then the x.
 func _tile(thing: String) -> ChunkyPanel:
 	var is_words := CHIP_WORDS.has(thing)
-	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS) if is_words else ChunkyLine.new([{"icon": thing}])]
+	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS)] if is_words \
+		else [ChunkyLine.new([{"icon": thing}]), Chunky.label(PRICE % Things.ITEMS[thing].price, WORDS, PRICE_COLOR)]
 	if Things.IS_GOOD.has(thing):
 		var box := KeepBox.new()
 		box.tighten(TILE_PAD, TILE_GAP)
@@ -276,7 +281,7 @@ func _tile(thing: String) -> ChunkyPanel:
 	# The list behind it still scrolls.
 	tile.mouse_filter = Control.MOUSE_FILTER_PASS
 	if not is_words:
-		tile.tooltip_text = words_for(thing)
+		tile.tooltip_text = SELLS_FOR % [words_for(thing), Things.ITEMS[thing].price]
 	tiles[thing] = tile
 	return tile
 
