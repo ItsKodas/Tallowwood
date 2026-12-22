@@ -11,6 +11,9 @@ signal closed
 signal outline(ids: Array)
 # The Staff tab wants me to click where someone on staff works.
 signal pick(name: String)
+# A pencil: I'd like to call a till, or the shop, something.
+signal rename_till(till: int)
+signal rename_zone(zone: int)
 
 const COUNTERS := "Counters"
 const STAFF := "Staff"
@@ -37,6 +40,7 @@ var room := Vector2.INF
 var _back := ChunkyButton.new([{"words": "<"}])
 var _next := ChunkyButton.new([{"words": ">"}])
 var _name := Chunky.label("", Brush.WORDS + 2)
+var _rename := IconButton.new("pencil")
 var _of := Chunky.label("", TillCard.WORDS, Chunky.FAINT)
 var _open := Chunky.label("")
 var _money := ChunkyLine.new([])
@@ -63,12 +67,14 @@ func _init(open_tab: String, open_zone: int) -> void:
 	tab = open_tab if open_tab in TABS else COUNTERS if zone != 0 else SIGN
 	_back.pressed.connect(step_zone.bind(-1))
 	_next.pressed.connect(step_zone.bind(1))
-	for part in [_back, _next, _name, _of, _open, _money]:
+	_rename.tooltip_text = "Rename this shop"
+	_rename.pressed.connect(func(): rename_zone.emit(zone))
+	for part in [_back, _next, _name, _rename, _of, _open, _money]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var head := Chunky.row([_back, _name, _next, _of, gap, _open, _money], 8)
+	var head := Chunky.row([_back, _name, _rename, _next, _of, gap, _open, _money], 8)
 	var tabs := Chunky.row([], 4)
 	for name in TABS:
 		_tabs[name] = ChunkyButton.new([{"words": name}], show_tab.bind(name))
@@ -205,6 +211,7 @@ func _draw_head() -> void:
 	var has_zone := zone != 0
 	_name.text = state.zones[zone].name if has_zone else ""
 	_of.text = ZONE_OF % [ids.find(zone) + 1, ids.size()] if has_zone else ""
+	_rename.visible = has_zone
 	for arrow in [_back, _next]:
 		arrow.visible = has_zone
 		arrow.disabled = ids.size() < 2
@@ -228,6 +235,7 @@ func _draw_body() -> void:
 	for id in _shown:
 		var card := TillCard.new(id, kept.get(id, {}))
 		card.hovered.connect(_hovered)
+		card.rename.connect(rename_till.emit)
 		card.touched.connect(func(till: int): changed[till] = true)
 		_cards[id] = card
 		_list.add_child(card)

@@ -12,6 +12,8 @@ const EVERYTHING := "everything"
 # Everything here leaves out while there's a prep table.
 const EVERY_PASTRY := "every_pastry"
 const SELLS_NOTHING := "Sells nothing yet"
+# The longest a till's own name can be.
+const NAME_LETTERS := 20
 const NOT_SOLD_THERE := "That can't be sold there."
 
 
@@ -235,9 +237,20 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	return ""
 
 
-# What a finished till's called in Y: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its
-# zone, lowest id first.
+# What a finished till's called: the name someone gave it, or its number.
 static func name_of(state: Dictionary, id: int) -> String:
+	var given := given_name(state.builds.get(id, {}))
+	return given if given != "" else numbered(state, id)
+
+
+# The name someone's given a till, or "". It's in build.called, which old saves lack.
+static func given_name(build: Dictionary) -> String:
+	return Looks.tidy(build.get("called"), NAME_LETTERS)
+
+
+# What one with no name's called: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its zone,
+# lowest id first.
+static func numbered(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds.get(id, {})
 	if build.is_empty():
 		return ""
