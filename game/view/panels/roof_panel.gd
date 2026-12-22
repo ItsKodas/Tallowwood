@@ -105,7 +105,12 @@ func refresh() -> void:
 	_turn.tooltip_text = SAME_TURNED if _is_same_turned else ""
 	var cost := Roofs.cost(Session.state, cells, _look.of)
 	var short := Carpentry.still_needs(cost.needs, _has)
-	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return field == "turn" and _is_same_turned or Session.state.roofs.get(cell, {}).get(field) == _look[field]))
+	# Two halves turned different ways are drawn as two roofs, so putting it on still joins them up.
+	var turns := {}
+	for cell in cells:
+		turns[Session.state.roofs.get(cell, {}).get("turn")] = true
+	var is_any_turn := _is_same_turned and turns.size() == 1
+	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return field == "turn" and is_any_turn or Session.state.roofs.get(cell, {}).get(field) == _look[field]))
 	var takes: int = cost.needs.get(_look.of, 0)
 	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
 	_put_on.disabled = is_same or short != ""
