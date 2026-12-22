@@ -50,7 +50,7 @@ const CHAPTERS := [
 const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
-	"workbench": {}, "crate": {}, "wood_stockpile": {}, "sticks_stockpile": {},
+	"workbench": {}, "crate": {}, "stockpile": {},
 	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
 	"stump": {}, "campfire": {}, "candle": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
@@ -65,10 +65,6 @@ const THINGS := {
 	# Chapter 2: the roadside stall.
 	"shelves": {"node": "shop_2"},
 	"counter": {"node": "kitchen_2"},
-	"grass_stockpile": {"node": "garden_1"},
-	"stone_stockpile": {"node": "making_1"},
-	"gravel_stockpile": {"node": "making_1"},
-	"planks_stockpile": {"node": "making_1"},
 	"fence": {"node": "yard_1"},
 	"driveway": {"node": "yard_2"},
 	"car_space": {"node": "yard_2"},
@@ -91,7 +87,6 @@ const THINGS := {
 	"pond": {"node": "garden_4"},
 	"hand_mill": {"node": "making_2"},
 	"oven": {"node": "making_3"},
-	"bricks_stockpile": {"node": "making_4"},
 	"stone_path": {"node": "yard_4"},
 	"wall": {"node": "yard_4"},
 	"long_bay": {"node": "yard_5"},
@@ -124,33 +119,30 @@ const NODES := {
 	"kitchen_3": {"name": "Frying", "chapter": 3, "cost": 8, "after": ["kitchen_2"]},
 	"kitchen_4": {"name": "Warming", "chapter": 3, "cost": 24, "after": ["kitchen_3", "shop_3"]},
 	"kitchen_5": {"name": "Grill", "chapter": 3, "cost": 34, "after": ["kitchen_4", "comfort_4"]},
-	"garden_1": {"name": "Hay", "chapter": 2, "cost": 5, "after": []},
-	"garden_2": {"name": "Water", "chapter": 3, "cost": 8, "after": ["garden_1"]},
+	"garden_2": {"name": "Water", "chapter": 3, "cost": 8, "after": []},
 	"garden_3": {"name": "Flowers", "chapter": 3, "cost": 22, "after": ["garden_2"]},
 	"garden_4": {"name": "Ponds", "chapter": 3, "cost": 34, "after": ["garden_3", "yard_4"]},
-	"making_1": {"name": "Storage", "chapter": 2, "cost": 6, "after": []},
-	"making_2": {"name": "Milling", "chapter": 3, "cost": 8, "after": ["making_1", "garden_1"]},
+	"making_2": {"name": "Milling", "chapter": 3, "cost": 8, "after": []},
 	"making_3": {"name": "Baking", "chapter": 3, "cost": 24, "after": ["making_2", "kitchen_2"]},
-	"making_4": {"name": "Bricks", "chapter": 3, "cost": 9, "after": ["making_1"]},
 	"yard_1": {"name": "Fences", "chapter": 2, "cost": 5, "after": []},
 	"yard_2": {"name": "Parking", "chapter": 2, "cost": 8, "after": ["yard_1"]},
 	"yard_3": {"name": "Lights", "chapter": 2, "cost": 8, "after": ["yard_1"]},
 	"yard_4": {"name": "Paving", "chapter": 3, "cost": 9, "after": ["yard_1"]},
 	"yard_5": {"name": "Trucks", "chapter": 3, "cost": 10, "after": ["yard_2"]},
-	"yard_6": {"name": "Decks", "chapter": 3, "cost": 24, "after": ["yard_4", "making_1"]},
+	"yard_6": {"name": "Decks", "chapter": 3, "cost": 24, "after": ["yard_4"]},
 	"comfort_1": {"name": "Windows", "chapter": 1, "cost": 3, "after": []},
 	"comfort_2": {"name": "Seating", "chapter": 2, "cost": 6, "after": ["comfort_1"]},
 	"comfort_3": {"name": "Beds", "chapter": 2, "cost": 8, "after": ["comfort_2"]},
 	"comfort_4": {"name": "Picnics", "chapter": 3, "cost": 8, "after": ["comfort_2"]},
 	"comfort_5": {"name": "Festive", "chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
-	"metal_1": {"name": "Copper", "chapter": 3, "cost": 18, "after": ["making_1", "making_4"]},
+	"metal_1": {"name": "Copper", "chapter": 3, "cost": 18, "after": []},
 	# Nobody gets here by one business alone.
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
 
 # Each deed's tiers, and the business it's for. Reaching a tier pays every player of the stop its points (points()). Each
 # business pays BUDGET over all its tiers however many deeds it has, so a meal, which ticks several, earns no faster than a
-# plank. Days and any one business pay over 1.3 times what the Café and every node it needs cost (114), so any business
+# plank. Days and any one business pay over 1.3 times what the Café and every node it needs cost (103), so any business
 # can get there. A crew working everything can open about half of chapter 3 when it starts, and the whole tree takes
 # tiers 4 and 5. Deeds counted from what stands (STANDING, used:) pay at dawn, so building and taking down pays nothing.
 const BUDGET := 100
@@ -280,6 +272,23 @@ static func drop_bad(state: Dictionary) -> void:
 			state[field] = {}
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
+	_drop_old_nodes(state)
+
+
+# Nodes that aren't in the tree any more, as those that opened each kind of stockpile aren't. What players had chipped into
+# one that wasn't open yet goes back to them.
+static func _drop_old_nodes(state: Dictionary) -> void:
+	for node: Variant in state.nodes.keys():
+		if not NODES.has(node):
+			state.nodes.erase(node)
+	for node: Variant in state.chipped.keys():
+		if NODES.has(node):
+			continue
+		var into: Variant = state.chipped[node]
+		state.chipped.erase(node)
+		if into is Dictionary:
+			for player: Variant in into:
+				state.spent[player] = int(state.spent.get(player, 0)) - int(into[player])
 
 
 const TREE_FIELDS := ["nodes", "tiers", "spent", "chipped", "share", "seen"]
