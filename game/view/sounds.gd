@@ -9,14 +9,14 @@ const SETTINGS_FILE := "user://sounds.json"
 const BUS := "Sounds"
 # How many takes there are of each. One that goes round and round has none.
 const TAKES := {
-	"chop": 7, "timber": 3, "pick": 7, "crumble": 3, "scythe": 6, "brush": 5, "hammer": 8, "finished": 3,
+	"chop": 7, "timber": 3, "pick": 7, "crumble": 3, "wedge": 5, "hollow": 4, "groan": 3, "split": 3, "scythe": 6, "brush": 5, "hammer": 8, "finished": 3,
 	"put_wood": 5, "put_stone": 5, "put_leafy": 5, "piece_timber": 5, "piece_stone": 5, "pulled_down": 4, "moved": 4, "lifted": 4,
 	"step_grass": 8, "step_gravel": 8, "step_boards": 8, "step_stone": 8,
 	"door_open": 3, "door_close": 3, "store_open": 3, "store_close": 3, "sign": 3, "cloth": 3, "ca_ching": 4, "bell": 3, "chirp": 3,
 	"saw": 8, "mallet": 5, "chisel": 6, "break_stick": 6, "crush": 6, "stacked": 3, "air_brake": 3, "car_door": 4, "train_horn": 2,
 	"marsh_frog": 3, "banjo_frog": 3, "boobook": 2, "whipbird": 2,
 	"tick": 6, "press": 5, "back": 4, "open_up": 4, "shut": 4, "cant": 3, "pencil": 6, "rub_out": 3, "knock": 3, "toot": 4, "thud": 3,
-	"thunder": 3, "basket": 3, "plunge": 3,
+	"thunder": 3, "basket": 3, "plunge": 3, "drip": 4,
 }
 const LOOPS := ["engine_ute", "engine_truck", "tyres", "siren", "train", "freight", "fire", "leaves", "crickets", "cicadas", "sizzle", "rain_light", "rain_heavy", "wind", "fry", "smoke_alarm"]
 # At once. Past this, the oldest makes way.

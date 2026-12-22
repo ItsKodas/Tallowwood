@@ -66,8 +66,8 @@ var is_thinking := false
 # How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
 # before. See Homestead.send_to.
 var moves := 0
-# Which place is drawn: Town.STOP or Town.IN_TOWN. Only those whose where is this one are drawn. In town, spots are the town's
-# own cells, and to_sent() and to_drawn() add or take away Town.OFFSET between what's drawn and what's sent.
+# Which place is drawn: any of Places but the cab. Only those whose where is this one are drawn. Spots are the place's own cells,
+# and to_sent() and to_drawn() add or take away how far off the host keeps it.
 var place := Town.STOP
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
@@ -181,8 +181,8 @@ func build_changed(id: int, build: Variant) -> void:
 
 
 func blocked() -> Obstacles:
-	if place == Town.IN_TOWN:
-		return Town.blocked()
+	if place != Town.STOP:
+		return Places.blocked(place)
 	if _is_blocked_old:
 		_is_blocked_old = false
 		_blocked = Plot.blocked(Session.state)
@@ -286,29 +286,27 @@ func hear(player: String, heard: Dictionary) -> void:
 		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
 
-# Whether a place the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
-# rider's spot is neither.
+# Whether a spot the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
+# rider's spot is in none.
 func is_here(sent: Vector2) -> bool:
-	if place == Town.IN_TOWN:
-		return Town.is_town_spot(sent)
-	return not Town.is_town_spot(sent) and sent != Town.RIDING_SPOT
+	return Places.has_spot(place, sent)
 
 
 # What's sent for a spot drawn here, and where to draw a spot the host sent.
 func to_sent(drawn: Vector2) -> Vector2:
-	return Town.to_sim(drawn) if place == Town.IN_TOWN else drawn
+	return Places.to_sim(place, drawn)
 
 
 func to_drawn(sent: Vector2) -> Vector2:
-	return Town.to_local(sent) if place == Town.IN_TOWN else sent
+	return Places.to_local(place, sent)
 
 
-# I've been sent somewhere (see Homestead.send_to): moves is taken with it, so what I send next is from there. To the stop or
-# town, that's the place drawn, and I'm put down where I landed at once. Riding, the place and the camera stay, and I'm hidden
+# I've been sent somewhere (see Homestead.send_to): moves is taken with it, so what I send next is from there. To the stop,
+# town or the mine, that's the place drawn, and I'm put down where I landed at once. Riding, the place and the camera stay, and I'm hidden
 # and stay put. Everyone else is drawn or not for the place I'm in now.
 func go_to_place(where: String, landed: Vector2, sent_moves: int) -> void:
 	moves = sent_moves
-	if where == Town.STOP or where == Town.IN_TOWN:
+	if Places.is_walked(where):
 		place = where
 		spot = to_drawn(landed)
 		_is_blocked_old = true
@@ -338,7 +336,7 @@ func is_riding() -> bool:
 	return Session.is_in() and Homestead.where_of(Session.state, Session.me) == Town.RIDING
 
 
-# Whether I'm anywhere but the stop: in the cab or in town. My hands are off the stop then.
+# Whether I'm anywhere but the stop: in the cab, in town or in the mine. My hands are off the stop then.
 func is_away() -> bool:
 	return Session.is_in() and Homestead.where_of(Session.state, Session.me) != Town.STOP
 
@@ -580,7 +578,7 @@ func step(seconds: float) -> void:
 	elif not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
-		# Nothing drives in town.
+		# Nothing drives in town or the mine.
 		if place == Town.STOP and not is_seated() and shows_me:
 			var on_road: Array = vehicles.call()
 			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), on_road, blocked())
@@ -634,13 +632,13 @@ static func colour_of(person: Dictionary) -> Color:
 
 
 # Where they stand, or the bed they're in.
-# What's in someone's Off hand to draw: the flashlight, lit or not. Plates are drawn in both hands instead.
+# What's in someone's Off hand to draw: the flashlight, lit or not, the one they're lent in the mine too. Plates are drawn in both
+# hands instead.
 func _off_hand_of(player: String) -> Dictionary:
 	var person: Dictionary = Session.state.people[player]
-	var off: Variant = person.get("off_hand")
-	if off == null or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
+	if not Homestead.has_light(Session.state, player) or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
 		return {}
-	return {"item": off.item, "lit": person.get("light_on", false)}
+	return {"item": "flashlight", "lit": person.get("light_on", false)}
 
 
 # Over someone's head, and that someone's drawn here.

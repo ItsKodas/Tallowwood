@@ -25,5 +25,5 @@ void fragment() {
 	}
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
+	EMISSION = shine(COLOR, dark_for(CAMERA_VISIBLE_LAYERS)) + ALBEDO * night_light(spot, faces(NORMAL, INV_VIEW_MATRIX), FRAGCOORD.xy + ground_scroll);
 }

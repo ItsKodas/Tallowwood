@@ -25,6 +25,8 @@ const LIST := {
 	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
+	"mine": {"says": "Takes you to the mine, which isn't finished yet. Fresh puts all its rock back", "takes": [["everyone", "fresh"]], "needs": 0, "hint": "<everyone or fresh>"},
+	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 }
 
 const UNKNOWN := "No command called %s. Type help."
@@ -47,6 +49,17 @@ const NODE_OPEN := "%s is open."
 const NODE_IN := "%s has %d of %d points in it."
 const SHARED := "Whoever's playing may spend your points now."
 const NOT_SHARED := "Only you spend your points now."
+const TO_MINE := "You're in the mine's yard. It isn't finished yet."
+const ALL_TO_MINE := "Took %s to the mine. It isn't finished yet."
+const NONE_TO_MINE := "Nobody could go to the mine."
+const LEFT_BEHIND := "Left behind: %s."
+const CANT_GO := "Not while you're %s."
+const MINE_FRESH := "There's new rock on every face, and nobody's had any ore today."
+const ALREADY_IN := "You're in the mine already."
+const NOT_AT_STOP := "You can only go to the mine from the stop."
+const BACK_HOME := "You're back at the stop."
+const ALL_HOME := "Brought %s back to the stop."
+const NONE_IN := "Nobody's in the mine."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -112,6 +125,10 @@ static func run(world: Homestead, line: String, me := "") -> String:
 		"unlock":
 			world.progress.open_all()
 			return ALL_OPEN
+		"mine":
+			return _mine(world, me, "" if words.size() < 2 else words[1])
+		"home":
+			return _home(world, me, words.size() > 1)
 	if not Unlocks.is_on(world.state):
 		return NO_TREE
 	if not world.state.people.has(me):
@@ -145,6 +162,64 @@ static func run(world: Homestead, line: String, me := "") -> String:
 			var why := world.progress.share(me, words[1] == "on")
 			return why if why != "" else SHARED if words[1] == "on" else NOT_SHARED
 	return UNKNOWN % name
+
+
+# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. Or with "fresh", its rock put back.
+static func _mine(world: Homestead, me: String, what: String) -> String:
+	if what == "fresh":
+		world.digging.start_afresh()
+		return MINE_FRESH
+	if world.state.get("awaits_start", false):
+		return Homestead.NOT_STARTED
+	if what == "everyone":
+		var went := []
+		var left := []
+		for name in world.people_here():
+			var busy := why_left(world.state, name)
+			if busy == "":
+				world.digging.send_in(name)
+				went.append(name)
+			else:
+				left.append("%s, %s" % [name, busy])
+		var said := NONE_TO_MINE if went.is_empty() else ALL_TO_MINE % TownWords.names(went)
+		return said if left.is_empty() else said + "\n" + LEFT_BEHIND % "; ".join(left)
+	if not world.state.people.has(me):
+		return NOBODY
+	var where := Homestead.where_of(world.state, me)
+	if where != Town.STOP:
+		return ALREADY_IN if where == Mine.IN_MINE else NOT_AT_STOP
+	var busy := why_left(world.state, me)
+	if busy != "":
+		return CANT_GO % busy
+	world.digging.send_in(me)
+	return TO_MINE
+
+
+# What keeps someone at the stop from being taken off to the mine, or "".
+static func why_left(state: Dictionary, name: String) -> String:
+	var person: Dictionary = state.people[name]
+	if person.get("asleep", false):
+		return "asleep"
+	if Rescue.is_out(person):
+		return "knocked out"
+	if Larks.is_busy(state, name):
+		return "playing about"
+	if not person.get("plates", []).is_empty():
+		return "holding plates"
+	if state.get("hands_on", {}).has(name) or state.get("prepping", {}).has(name) or state.get("carrying", {}).has(name):
+		return "in the middle of a job"
+	return ""
+
+
+static func _home(world: Homestead, me: String, is_everyone: bool) -> String:
+	var inside := world.digging.people_in()
+	if not is_everyone:
+		inside = inside.filter(func(name): return name == me)
+	for name in inside:
+		world.digging.send_home(name)
+	if is_everyone:
+		return NONE_IN if inside.is_empty() else ALL_HOME % TownWords.names(inside)
+	return Digging.NOT_IN_MINE if inside.is_empty() else BACK_HOME
 
 
 # A node, what's in it, named once it can be chipped into, and where it's at: "kitchen_3: Deep fryer. 12 points, 3 in".

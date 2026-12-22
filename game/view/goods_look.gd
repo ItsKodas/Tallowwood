@@ -24,6 +24,7 @@ const CHAR_ASH := Color("4a423c")
 const COPPER := Color("dd7f4e")
 const COPPER_SHADE := Color("a8542f")
 const COPPER_SHINE := Color("ffb98a")
+const COPPER_GREEN := Color("5fae8c")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -451,6 +452,12 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 				blocks.tube(at + off - Vector3.UP * size.y * 0.3, size.y * 0.6, size.x * 0.24, size.x * 0.24, color, 6)
 			else:
 				blocks.box(at + off + Vector3.DOWN * size.y * 0.1, size * Vector3(0.75, 0.35, 0.5), color, Basis(Vector3.UP, number * 0.9))
+			return
+		"copper_ore":
+			# Broken rock, with copper showing in it, some still bright and some gone green.
+			blocks.lump(at + off, size * Vector3(0.95, 0.9, 0.95), Paint.STONES[number % 3], 6)
+			for fleck in [Vector3(0.24, 0.3, 0.3), Vector3(-0.28, 0.12, 0.34), Vector3(0.38, 0.02, -0.1)]:
+				blocks.box(at + off + fleck * size, size * Vector3(0.24, 0.2, 0.22), COPPER_GREEN if fleck.x > 0.3 or (number + int(fleck.x < 0.0)) % 2 == 0 else COPPER_SHINE)
 			return
 		"copper_bars":
 			# Wider at the bottom, as they come out of a mould.

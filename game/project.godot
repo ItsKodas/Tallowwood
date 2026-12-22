@@ -71,6 +71,14 @@ ground_scroll={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+underground={
+"type": "float",
+"value": 0.0
+}
+mine_rock={
+"type": "sampler2D",
+"value": ""
+}
 
 [rendering]
 

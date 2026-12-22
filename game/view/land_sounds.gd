@@ -46,6 +46,10 @@ const CALLS_FROM := Vector2(9.0, 18.0)
 # How loud rain and wind are, and how much of it comes through a roof.
 const WEATHER_LOUD := 0.5
 const UNDER_A_ROOF := 0.4
+# Down the mine, how many seconds between drips, how far off they are, and how loud.
+const DRIPS_EVERY := Vector2(3.5, 12.0)
+const DRIPS_FROM := Vector2(2.0, 9.0)
+const DRIPS_LOUD := 0.8
 # Water out of a can, or into one: a moment of the light rain, higher, as there's no sound of its own. A row goes on a little
 # longer for each tile.
 const SPLASH := "rain_light"
@@ -83,6 +87,7 @@ var _doing := {}
 var _asleep := {}
 var _tooted := {}
 var _now := 0.0
+var _until_drip := 4.0
 # The water being heard now: {at, until}, or {}.
 var _splash := {}
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
@@ -435,6 +440,28 @@ func step_in_town(seconds: float, weather: WeatherView, shut: float) -> void:
 	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
 	for name in heard:
 		_sounds.keep(name, name, heard[name])
+
+
+# In the mine: boots, and the yard's weather and bush, which fade as I go in. underground is how dark it is, from 0 to 1. In there it's
+# only boots on stone, and a drip now and then from somewhere in the tunnels.
+func step_in_mine(seconds: float, hour: float, weather: WeatherView, underground: float) -> void:
+	_now += seconds
+	_hear_boots({}, mine_underfoot)
+	var open := 1.0 - underground
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, 0.0)
+	for name in heard:
+		_sounds.keep(name, name, heard[name] * open)
+	if underground < 0.5:
+		_hear_bush(seconds, fposmod(hour, 24.0), weather.wet)
+	_until_drip -= seconds * underground
+	if _until_drip <= 0.0:
+		_until_drip = _luck.randf_range(DRIPS_EVERY.x, DRIPS_EVERY.y)
+		_sounds.play_at("drip", _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(DRIPS_FROM.x, DRIPS_FROM.y), DRIPS_LOUD)
+
+
+# What boots sound like in the mine: gravel in the yard, and stone past the mouth.
+static func mine_underfoot(at: Vector2) -> String:
+	return "step_stone" if Mine.is_underground(at) else "step_gravel"
 
 
 # What boots sound like in town: boards in the shops, the footpaths and the road like stone, gravel out the back and grass

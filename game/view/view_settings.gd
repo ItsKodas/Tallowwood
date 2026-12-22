@@ -95,6 +95,18 @@ static func save_guide(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("guide", on, path)
 
 
+# Whether this PC's been told, the first time down the mine, that Settings has Brighter underground.
+static func load_told_of_dark(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "told_of_dark", false) == true
+
+
+static func save_told_of_dark(path := SETTINGS_FILE) -> void:
+	_keep("told_of_dark", true, path)
+
+
 # How the window was when the game was last left: its size when it's neither maximised nor filling the screen (or null,
 # the size it starts), and whether it was either of those.
 static func load_window(path := SETTINGS_FILE) -> Dictionary:

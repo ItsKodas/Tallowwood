@@ -362,6 +362,18 @@ bb.......bb""",
 .oco.bbooo.
 ..oobbbobb.
 ...........""",
+	"copper_ore": """
+...........
+...........
+....sSSs...
+...ssgGsS..
+..sgsssosS.
+..sGgsoocS.
+.ssgsssosS.
+.sosssgsSS.
+.scossGgSS.
+..SSSSSSS..
+...........""",
 	"copper_bars": """
 ...........
 ...........

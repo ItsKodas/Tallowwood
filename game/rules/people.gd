@@ -90,12 +90,34 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
 	_swap_values(state.get("no_parking"), from, to)
 	_rename_in_town(state, from, to)
+	_rename_in_mine(state, from, to)
 	var regulars: Variant = state.get("regulars")
 	if regulars is Dictionary:
 		for id in regulars:
 			var regular: Variant = regulars[id]
 			if regular is Dictionary and regular.get("heard_by") is Array:
 				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
+
+
+# Who's working at which slab and who's owed ore, and what's been taken today, by name for whoever has no player id. And who's
+# helped with each slab, and set each wedge.
+static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void:
+	var mine: Variant = state.get("mine")
+	if not mine is Dictionary:
+		return
+	for field in ["took", "owed", "on"]:
+		rekey(mine.get(field), from, to)
+	var slabs: Variant = mine.get("slabs")
+	if slabs is Dictionary:
+		for face in slabs:
+			var slab: Variant = slabs[face]
+			if not slab is Dictionary:
+				continue
+			if slab.get("by") is Array:
+				slab = slab.merged({"by": swapped(slab.by, from, to)}, true)
+			if slab.get("wedges") is Array:
+				slab = slab.merged({"wedges": slab.wedges.map(func(wedge): return _with(wedge, "by", from, to))}, true)
+			slabs[face] = slab
 
 
 # Who found what in town, who's been there today and who the keepers remember, everyone in Wal's cabs, and who bought what's

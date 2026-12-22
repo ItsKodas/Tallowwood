@@ -254,7 +254,7 @@ func test_with_room_for_all_none_fade(t):
 func test_packed_where_the_shader_reads(t):
 	var light := {"at": Vector3(2, 1, 3), "reach": 5.0, "color": Color(1, 0.5, 0.25), "share": 1.0}
 	var image := LampList.pack([light])
-	t.eq(image.get_size(), Vector2i(48, 2), "48 wide and 2 high")
+	t.eq(image.get_size(), Vector2i(48, 3), "48 wide and 3 high")
 	t.eq(image.get_pixel(0, 0), Color(2, 1, 3, 5), "where and how far")
 	t.eq(image.get_pixel(0, 1), Color(1, 0.5, 0.25, 0), "the colour")
 	t.eq(image.get_pixel(1, 0), Color(0, 0, 0, 0), "unused columns are empty")
