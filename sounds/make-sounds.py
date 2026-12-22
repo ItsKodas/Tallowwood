@@ -752,6 +752,23 @@ def smoke_alarm():
     return mix((silence(t), 0, 0), (beep(), .3, 1), (beep(), .6, 1), (beep(), 1.05, 1))
 
 
+# Down the mine.
+
+@sound(4, -29, fade=.4, top=7000)
+def drip():
+    """One drop off the roof of a tunnel into a shallow puddle: a round plink that bends up as its bubble closes, then the same
+    again off the rock a few times, each duller and softer."""
+    t = .13
+    s = np.arange(samples(t)) / SR
+    f = R(620, 1050)
+    plink = np.sin(2 * np.pi * np.cumsum(f * (1 + R(.5, .8) * (1 - np.exp(-s * 30)))) / SR) * np.exp(-s * R(38, 55)) * np.minimum(s / .002, 1)
+    tap = band(noise(.02), 1500, 5000, 1) * np.exp(-np.arange(samples(.02)) / SR * 260)
+    drop = mix((peak(plink), .006, 1), (peak(tap), 0, .18))
+    wall = R(.055, .09)
+    back = [(low(drop, 2600 / (1 + i * .5), 1), wall * (i + 1) * vary(1, .12), .34 * .62 ** i) for i in range(7)]
+    return mix((drop, 0, 1), *back)
+
+
 # Saving them.
 
 def loudness(x, rate):
