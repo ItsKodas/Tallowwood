@@ -31,8 +31,8 @@ const WORD_TIPS := {
 	Tills.EVERY_PASTRY: "Sell every pastry on this shop's shelves",
 	Tills.EVERYTHING: "Sell everything in this shop's storage"}
 const NOT_WITH_PREP := "Does nothing while this shop has a prep table"
-# Over something that's on sale as part of one of those.
-const COVERED := "On sale already, with %s. Click to choose one by one instead"
+# Over something that's sold as part of one of those.
+const COVERED := "Sells with %s whenever this shop has some. Click to choose one by one instead"
 const COUNTED := "%s  %d"
 # In front of the filters, the kinds and the tiles of words.
 const SHOW := "Show"
@@ -182,6 +182,7 @@ func redraw() -> void:
 	for item in to_show:
 		if kind == EVERY_KIND or kind_of(item) == kind:
 			_add_pick(item)
+	_pad()
 	scroll.scroll_vertical = 0
 	_light(listed)
 	_count(found)
@@ -284,6 +285,19 @@ func _light(listed: Array) -> void:
 			else (TillCard.MOSTLY if is_box else TillCard.SELLS_FOR) % [Things.ITEMS[item].name, Things.ITEMS[item].get("price", 0)]
 
 
+# Keeps every column there with only a thing or two showing, so the first ones don't shrink as more turn up.
+func _pad() -> void:
+	for part in _grid.get_children():
+		if not part is Pick:
+			_grid.remove_child(part)
+			part.queue_free()
+	for i in _grid.columns - picks.size():
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(gap)
+
+
 # Which tile of words that's on sells this too, or "".
 func _cover_of(item: String, listed: Array) -> String:
 	if Dishes.is_dish(item):
@@ -317,6 +331,7 @@ func _process(delta: float) -> void:
 	for item in found[filter]:
 		if not picks.has(item) and (kind == EVERY_KIND or kind_of(item) == kind):
 			_add_pick(item)
+	_pad()
 	var listed := TillCard.listed_of(_list())
 	_show_words(found, listed)
 	_show_kinds(_to_show(found, listed) + picks.keys())
