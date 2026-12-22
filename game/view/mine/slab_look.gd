@@ -13,8 +13,8 @@ const CRACK_TO := 0.72
 const ROCKS := [Color("9b8f86"), Color("8e827b"), Color("a69a8f"), Color("877a75")]
 const BEHIND := [Color("6f645f"), Color("665b58"), Color("776b65")]
 const DEEP := Color("241a20")
-const LIP := Color("cbbcae")
-const CHALK := Color("f4ecd8")
+const LIP := Color("b5a89b")
+const CHALK := Color("e4dcc8")
 const GREEN := GoodsLook.COPPER_GREEN
 const SHINE := GoodsLook.COPPER_SHINE
 # Copper's told by its twinkle too, for whoever can't tell it's green.
@@ -24,10 +24,13 @@ const GOLD := Color("ffd45c")
 const DUST := Color("a89a8c")
 # How much of a crack that's only partly lit shows, in steps, so it doesn't creep.
 const STEPS := 4
+# How many blocks make up a slab.
+const ACROSS := 6
+const UP := 5
 const DROPS_IN := 0.28
 const COMES_UP_IN := 0.9
 
-# {face: {"node", "crack", "twinkles", "slab", "levels"}}
+# {face: {"node", "crack", "twinkles", "slab", "levels", "stage", "deeps"}}. deeps is how far out each of its blocks stands, by _block.
 var _drawn := {}
 var _time := 0.0
 var _turn := -1
@@ -92,7 +95,8 @@ static func _basis(face: int, turn: int) -> Basis:
 
 # How much of each stretch shows, in STEPS, from none to all of it.
 static func _levels(face: int, slab: Dictionary, lit: Dictionary) -> Array:
-	return Slabs.shape(Session.state, face, slab.n).stretches.map(func(one): return ceili(lit[one.side] * STEPS))
+	var stretches: Array = Slabs.shape(Session.state, face, slab.n).stretches
+	return range(stretches.size()).map(func(i): return STEPS if slab.seen.has(i) else ceili(lit[stretches[i].side] * STEPS))
 
 
 # How high up the slab its crack is, this much of the way across.
@@ -112,7 +116,7 @@ func _show(face: int) -> void:
 	holder.position = Vector3(at.x, 0.0, at.y)
 	holder.basis = _basis(face, Iso.turn)
 	add_child(holder)
-	var one := {"node": holder, "slab": slab, "crack": null, "twinkles": [], "levels": [], "stage": Slabs.stage(slab, Slabs.shape(Session.state, face, slab.n))}
+	var one := {"node": holder, "slab": slab, "crack": null, "twinkles": [], "levels": [], "deeps": [], "stage": Slabs.stage(slab, Slabs.shape(Session.state, face, slab.n))}
 	_drawn[face] = one
 	var luck := RandomNumberGenerator.new()
 	luck.seed = slab.n * 977 + face
@@ -121,7 +125,7 @@ func _show(face: int) -> void:
 		if one.stage == Slabs.BREAK:
 			holder.add_child(_heap(slab, luck).node())
 		return
-	holder.add_child(_whole(luck).node())
+	holder.add_child(_whole(luck, one.deeps).node())
 	for i in 4:
 		var twinkle := Blocks.new()
 		if i < 3:
@@ -135,14 +139,15 @@ func _show(face: int) -> void:
 
 
 # Uneven blocks, the middle ones standing out furthest, with copper in them.
-func _whole(luck: RandomNumberGenerator) -> Blocks:
+func _whole(luck: RandomNumberGenerator, deeps: Array) -> Blocks:
 	var out := Blocks.new()
-	var wide := SIZE.x / 6.0
-	var high := SIZE.y / 5.0
-	for x in 6:
-		for y in 5:
+	var wide := SIZE.x / ACROSS
+	var high := SIZE.y / UP
+	for x in ACROSS:
+		for y in UP:
 			var deep := SIZE.z + luck.randf_range(-0.06, 0.05) - (0.1 if x in [0, 5] or y == 4 else 0.0)
 			var up := high if y < 4 else high * luck.randf_range(0.5, 1.0)
+			deeps.append(deep)
 			out.box(Vector3((x - 2.5) * wide, y * high + up / 2.0, deep / 2.0), Vector3(wide, up, deep), ROCKS[luck.randi() % ROCKS.size()])
 	for i in 7:
 		var size := Vector3(luck.randf_range(0.11, 0.2), luck.randf_range(0.08, 0.14), 0.06)
@@ -206,8 +211,10 @@ func _show_crack(face: int) -> void:
 		return
 	var about := Slabs.shape(Session.state, face, slab.n)
 	var out := Blocks.new()
-	var pieces := 36
+	var pieces := 48
 	var front := SIZE.z + 0.065
+	var luck := RandomNumberGenerator.new()
+	luck.seed = slab.n * 613 + face
 	for i in pieces:
 		var across := (i + 0.5) / pieces
 		var stretch := 0
@@ -217,16 +224,34 @@ func _show_crack(face: int) -> void:
 		var share: float = 1.0 if is_marked else float(one.levels[stretch]) / STEPS
 		if share <= 0.0:
 			continue
-		var at := Vector3((across - 0.5) * CRACK_WIDE, _crack_high(about, across), front)
+		# The same each time it's drawn, however much of it shows.
+		luck.seed = slab.n * 613 + face * 97 + i
+		var x := (across - 0.5) * CRACK_WIDE
+		var y := _crack_high(about, across)
 		var wide := CRACK_WIDE / pieces + 0.01
 		# A hint of it is thinner and broken up as well as paler.
 		if share < 1.0 and i % 3 == 2:
 			continue
-		out.box(at, Vector3(wide, 0.1 if share >= 1.0 else 0.055, 0.03), ROCKS[0].lerp(DEEP, share))
-		if share >= 1.0:
-			out.box(at + Vector3(0.0, -0.07, 0.0), Vector3(wide, 0.045, 0.05), LIP)
-		if is_marked and i % 4 < 3:
-			out.box(at + Vector3(0.0, 0.1, 0.0), Vector3(wide, 0.05, 0.035), CHALK)
+		var gap := luck.randf_range(0.06, 0.1) if share >= 1.0 else 0.05
+		# Joined to the last piece, however far it's jogged.
+		var before := _crack_high(about, across - 1.0 / pieces)
+		_on_rock(out, one.deeps, Vector2(x, (y + before) / 2.0), Vector2(wide, gap + absf(y - before)), 0.012, ROCKS[0].lerp(DEEP, share))
+		if share < 1.0:
+			continue
+		# The edge below catches the light in places, and thin cracks run off it.
+		if luck.randf() < 0.45:
+			_on_rock(out, one.deeps, Vector2(x, minf(y, before) - gap / 2.0 - 0.02), Vector2(wide, 0.04), 0.02, LIP)
+		if luck.randf() < 0.13:
+			var way := 1.0 if luck.randf() < 0.5 else -1.0
+			var slant := luck.randf_range(-0.03, 0.03)
+			for step in luck.randi_range(2, 4):
+				_on_rock(out, one.deeps, Vector2(x + slant * step, y + way * (0.07 + step * 0.055)), Vector2(0.04, 0.06), 0.01, ROCKS[1].lerp(DEEP, 0.75))
+		# Chalked, there's a small cross over the middle of the stretch.
+		var middle: float = (about.stretches[stretch].from + about.stretches[stretch].to) / 2.0
+		if is_marked and int(middle * pieces) == i:
+			for step in range(-2, 3):
+				for way in [-1.0, 1.0]:
+					_on_rock(out, one.deeps, Vector2(x + step * 0.045, y + 0.24 + way * step * 0.045), Vector2(0.05, 0.05), 0.07, CHALK)
 	for wedge in slab.wedges:
 		var spot: Dictionary = about.spots[wedge.spot]
 		var still: float = 1.0 - float(wedge.driven) / spot.needs
@@ -243,6 +268,14 @@ func _show_crack(face: int) -> void:
 				out.box(Vector3((across * 0.9 - 0.45) * SIZE.x + (down % 2) * 0.05, _crack_high(about, across) - 0.12 - down * 0.08, front), Vector3(0.05, 0.09, 0.03), DEEP)
 	one.crack = out.node()
 	one.node.add_child(one.crack)
+
+
+# Something thin on the slab's own uneven face, standing this far off it. Nothing's put where there's no rock.
+static func _on_rock(out: Blocks, deeps: Array, at: Vector2, size: Vector2, off: float, color: Color) -> void:
+	var x := floori((at.x / SIZE.x + 0.5) * ACROSS)
+	var y := floori(at.y / SIZE.y * UP)
+	if x >= 0 and x < ACROSS and y >= 0 and y < UP:
+		out.box(Vector3(at.x, at.y, deeps[x * UP + y] + off / 2.0), Vector3(size.x, size.y, off), color)
 
 
 # What's just been done to one, seen and heard. My own blows have been heard already, as they landed on my strip.

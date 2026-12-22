@@ -82,6 +82,7 @@ func step(seconds: float) -> void:
 	_time += seconds
 	_lend_lights()
 	_bring_up_slabs()
+	_see_cracks()
 	_let_go_of_slabs()
 	_until_owed -= seconds
 	if _until_owed <= 0.0:
@@ -213,6 +214,29 @@ func _hit(name: String, on_face: int, slab: Dictionary) -> String:
 
 
 # Whatever shows of the crack now, by anyone's light, stays marked.
+# Once a light's shown a stretch of crack it stays showing, for everyone, or it would go again as they walk up to mark it.
+func _see_cracks() -> void:
+	var people := _where_all_are()
+	if people.is_empty():
+		return
+	var state := _home().state
+	for on_face in Mine.FACES.size():
+		var slab := Slabs.at(state, on_face)
+		if slab.is_empty():
+			continue
+		var about := _shape(on_face, slab)
+		if Slabs.stage(slab, about) != Slabs.READ:
+			continue
+		var new := Slabs.showing(slab, about, Slabs.raked(state, people, on_face)).filter(func(i): return not slab.seen.has(i))
+		if new.is_empty():
+			continue
+		var after := slab.duplicate(true)
+		for i in new:
+			after.seen[i] = true
+		_thank_lights(on_face, after)
+		_show(on_face, after, {"did": "seen"})
+
+
 func _chalk(name: String, on_face: int, slab: Dictionary) -> String:
 	var about := _shape(on_face, slab)
 	if Slabs.stage(slab, about) != Slabs.READ:

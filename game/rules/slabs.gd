@@ -9,7 +9,7 @@ extends RefCounted
 # in Mine.FACES. took is the lumps each player's had on which day, by Unlocks.player_of, or their name when that's empty. owed is what
 # didn't fit in someone's bag, and on is who's working at which face, which is never saved.
 #
-# A slab is {"n", "loose", "chalked", "wedges", "groans", "is_down", "is_short", "left", "by", "back_at"}. n is its number, which no other
+# A slab is {"n", "loose", "seen", "chalked", "wedges", "groans", "is_down", "is_short", "left", "by", "back_at"}. n is its number, which no other
 # slab ever has, and what it's like inside comes from that (see shape). loose is how many swings the loose rock's had, chalked
 # {stretch: true}, and wedges [{"spot", "driven", "jam", "by"}] in the order they go along the crack, where jam is how many more clicks
 # one stuck in a hollow takes to work loose. left is how many swings are left once it's down. Its by is everyone who's helped. Once
@@ -75,7 +75,7 @@ static func none() -> Dictionary:
 
 # A slab nobody's touched.
 static func fresh(n: int) -> Dictionary:
-	return {"n": n, "loose": 0, "chalked": {}, "wedges": [], "groans": 0, "is_down": false, "is_short": false, "left": 0, "by": [], "back_at": 0.0}
+	return {"n": n, "loose": 0, "seen": {}, "chalked": {}, "wedges": [], "groans": 0, "is_down": false, "is_short": false, "left": 0, "by": [], "back_at": 0.0}
 
 
 # A bare face, until a new slab comes up on it.
@@ -114,10 +114,14 @@ static func shape_of(number: int, end: int, n: int) -> Dictionary:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = number * 1000003 + n * 31 + end * 7
 	var path := PackedVector2Array()
+	# It wanders, with a jog in it here and there, as a crack in rock does. A zigzag looks drawn on.
 	var high := luck.randf_range(0.35, 0.65)
-	for i in 13:
-		path.append(Vector2(i / 12.0, high))
-		high = clampf(high + luck.randf_range(0.06, 0.2) * (1.0 if luck.randf() < (0.8 if high < 0.5 else 0.2) else -1.0), 0.2, 0.8)
+	var drift := luck.randf_range(-0.03, 0.03)
+	for i in 25:
+		path.append(Vector2(i / 24.0, high))
+		drift = clampf(drift + luck.randf_range(-0.03, 0.03) + (0.5 - high) * 0.05, -0.05, 0.05)
+		var jog := luck.randf_range(-0.13, 0.13) if luck.randf() < 0.22 else luck.randf_range(-0.015, 0.015)
+		high = clampf(high + drift + jog, 0.2, 0.8)
 	var many := 3 if luck.randf() < 0.35 else 2
 	var is_left := luck.randf() < 0.5
 	var stretches := []
@@ -246,9 +250,9 @@ static func _rakes(state: Dictionary, name: String, person: Dictionary, face: in
 	return [side, 1.0 if off >= SHOWS_FROM - by else 0.2 + 0.4 * (off - FAINT_FROM + by) / (SHOWS_FROM - FAINT_FROM)]
 
 
-# The stretches that show now and haven't been chalked.
+# The stretches that can be chalked: a light's on them now, or has been since the slab came up.
 static func showing(slab: Dictionary, slab_shape: Dictionary, lit: Dictionary) -> Array:
-	return range(slab_shape.stretches.size()).filter(func(i): return not slab.chalked.has(i) and lit[slab_shape.stretches[i].side] >= 1.0)
+	return range(slab_shape.stretches.size()).filter(func(i): return not slab.chalked.has(i) and (slab.seen.has(i) or lit[slab_shape.stretches[i].side] >= 1.0))
 
 
 # Who's working at a face.
@@ -307,7 +311,7 @@ static func _is_slab(state: Dictionary, face: int, slab: Variant) -> bool:
 		return false
 	if not slab.is_down and slab.groans >= GROANS or not slab.by.all(func(name): return name is String):
 		return false
-	if not slab.chalked.keys().all(func(i): return i is int and i >= 0 and i < about.stretches.size()):
+	if not (slab.chalked.keys() + slab.seen.keys()).all(func(i): return i is int and i >= 0 and i < about.stretches.size()):
 		return false
 	var last := -1
 	for one: Variant in slab.wedges:
