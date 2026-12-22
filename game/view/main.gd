@@ -1040,7 +1040,7 @@ func _heard_unlock(change: Dictionary) -> void:
 	tray.heard_unlock(change.news)
 	var nodes: Array = change.get("nodes", []).filter(func(node): return not node in change.get("free", []))
 	if not nodes.is_empty() and not change.get("quiet", false):
-		around.news.say("%s open in the stop's tree" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
+		around.news.say("Research done: %s" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
 	var named := []
 	for what: String in change.news:
 		var name := PieceKinds.shape_name(what)
@@ -1693,7 +1693,7 @@ func _set_up(id: int) -> void:
 		panel.storage().pick([id])
 
 
-# A "Tree:" card in the build tray: the phone, on that node of the stop's tree.
+# A "Research:" card in the build tray: the phone, on that node of the stop's tree.
 func _show_node(node: String) -> void:
 	if not (panel is PhonePanel and panel.app == PhonePanel.TREE):
 		toggle_phone(PhonePanel.TREE)
