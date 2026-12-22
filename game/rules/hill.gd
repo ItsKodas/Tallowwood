@@ -118,7 +118,8 @@ static func make(number: int) -> PackedByteArray:
 	return out
 
 
-# The old shafts, each of its own kind, and a few pockets. The first of each go in near the way in. Any there's no room for is left out.
+# The old shafts, each of its own kind, and a few pockets. The first few of each go in near the way in, as long as there's room, and
+# anywhere there is if not.
 static func _hide_hollows(hill: PackedByteArray, luck: RandomNumberGenerator) -> void:
 	var shapes := [_long_shaft(luck), _bent_shaft(luck), _crossed_shaft(luck), _old_room(luck)]
 	for i in range(shapes.size() - 1, 0, -1):
@@ -128,24 +129,48 @@ static func _hide_hollows(hill: PackedByteArray, luck: RandomNumberGenerator) ->
 		shapes[other] = was
 	for i in luck.randi_range(4, 6):
 		shapes.insert(NEAR_BY, _pocket(luck))
-	var inside := Rect2i(Vector2i.ZERO, SIZE).grow(-FROM_EDGE)
 	var open := _far_from_open()
 	# {cell: true} for everywhere too near one that's in already.
 	var taken := {}
 	for i in shapes.size():
-		for go in TRIES:
-			var by := Vector2i(luck.randi_range(0, SIZE.x - 1), luck.randi_range(0, SIZE.y - 1))
-			var cells: Array = shapes[i].map(func(cell: Vector2i) -> Vector2i: return cell + by)
-			if not cells.all(func(cell: Vector2i) -> bool: return inside.has_point(cell) and hill[at(cell)] in SWINGS and not taken.has(cell)):
-				continue
-			var from_open: int = cells.reduce(func(least: int, cell: Vector2i) -> int: return mini(least, open[at(cell)]), 1000)
-			if from_open <= FROM_OPEN or i < NEAR_BY * 2 and from_open > NEAR_WITHIN:
-				continue
-			for cell: Vector2i in cells:
-				hill[at(cell)] = HOLLOW
-				for near in Plot.cells(Rect2i(cell - Vector2i.ONE * APART, Vector2i.ONE * (APART * 2 + 1))):
-					taken[near] = true
-			break
+		var at_spot: Variant = _room_for(shapes[i], hill, open, taken, luck, NEAR_WITHIN) if i < NEAR_BY * 2 else null
+		if at_spot == null:
+			at_spot = _room_for(shapes[i], hill, open, taken, luck, 1000)
+		if at_spot == null:
+			continue
+		for one: Vector2i in shapes[i]:
+			var cell: Vector2i = one + at_spot
+			hill[at(cell)] = HOLLOW
+			for near in Plot.cells(Rect2i(cell - Vector2i.ONE * APART, Vector2i.ONE * (APART * 2 + 1))):
+				taken[near] = true
+
+
+# Somewhere a hollow of this shape fits, no further than this from the open tunnels, or null: by luck, and if that doesn't find it any,
+# the first there is.
+static func _room_for(shape: Array, hill: PackedByteArray, open: PackedInt32Array, taken: Dictionary, luck: RandomNumberGenerator, within: int) -> Variant:
+	for go in TRIES:
+		var by := Vector2i(luck.randi_range(0, SIZE.x - 1), luck.randi_range(0, SIZE.y - 1))
+		if _fits(shape, by, hill, open, taken, within):
+			return by
+	var from := luck.randi_range(0, SIZE.x * SIZE.y - 1)
+	for i in SIZE.x * SIZE.y:
+		var by := cell_of((from + i) % (SIZE.x * SIZE.y))
+		if _fits(shape, by, hill, open, taken, within):
+			return by
+	return null
+
+
+static func _fits(shape: Array, by: Vector2i, hill: PackedByteArray, open: PackedInt32Array, taken: Dictionary, within: int) -> bool:
+	var inside := Rect2i(Vector2i.ZERO, SIZE).grow(-FROM_EDGE)
+	var least := 1000
+	for one: Vector2i in shape:
+		var cell := one + by
+		if not inside.has_point(cell) or taken.has(cell) or not hill[at(cell)] in SWINGS:
+			return false
+		least = mini(least, open[at(cell)])
+		if least <= FROM_OPEN:
+			return false
+	return least <= within
 
 
 # How many tiles each is, across and down, from the nearest that's open at first.
@@ -176,12 +201,12 @@ static func _long_shaft(luck: RandomNumberGenerator) -> Array:
 	return _turned(Plot.cells(Rect2i(0, 0, long, 2)), luck)
 
 
-# One wide, round two corners.
+# One wide, round two corners. The shortest is still long enough for a shaft: see SHAFT_FROM.
 static func _bent_shaft(luck: RandomNumberGenerator) -> Array:
-	var first := luck.randi_range(5, 7)
+	var first := luck.randi_range(6, 8)
 	var down := luck.randi_range(4, 6)
 	var out := {}
-	for rect: Rect2i in [Rect2i(0, 0, first, 1), Rect2i(first - 1, 0, 1, down), Rect2i(first - 1, down - 1, luck.randi_range(5, 7), 1)]:
+	for rect: Rect2i in [Rect2i(0, 0, first, 1), Rect2i(first - 1, 0, 1, down), Rect2i(first - 1, down - 1, luck.randi_range(6, 8), 1)]:
 		for cell in Plot.cells(rect):
 			out[cell] = true
 	return _turned(out.keys(), luck)

@@ -10,15 +10,18 @@ extends RefCounted
 const ITEM := "mine_lantern"
 const STANDS := 0
 const DARK := 8
-# Lit already in a new hill, floor tile and wall, so there's some light on a first visit and a few to take further in: at the bend, on
-# the way up to the first chamber, on the way to the second, and one in each.
+# Lit already in a new hill, floor tile and wall, so there's some light on a first visit and a few to take further in: just inside, at the
+# corner where the way splits, by the second chamber, and one in each. Each is on rock nobody would dig first: too hard to, with
+# only hard rock behind it, or out of the way in a corner.
 const FIRST: Array = [
-	[Vector2i(43, 43), Vector2i.UP], [Vector2i(50, 41), Vector2i.RIGHT], [Vector2i(53, 43), Vector2i.UP],
-	[Vector2i(45, 33), Vector2i.LEFT], [Vector2i(63, 46), Vector2i.RIGHT],
+	[Vector2i(42, 46), Vector2i.LEFT], [Vector2i(50, 42), Vector2i.RIGHT], [Vector2i(55, 43), Vector2i.UP],
+	[Vector2i(45, 36), Vector2i.LEFT], [Vector2i(63, 46), Vector2i.DOWN],
 ]
 # So they stay quick to draw: at least this far apart, in tiles, and no more than this many.
 const APART := 3.0
 const MOST := 150
+# There can be this many more, as the one in each old shaft's found however many are up.
+const FOUND := 4
 # How far its light gets, stopped by rock.
 const REACH := 4.5
 
@@ -102,7 +105,7 @@ static func good(saved: Variant, hill: PackedByteArray) -> Dictionary:
 		return out
 	for i: Variant in saved:
 		var way: Variant = saved[i]
-		if out.size() >= MOST or not i is int or not way is int or i < 0 or i >= hill.size() or way < 0 or way % DARK > Plot.SIDES.size() or way >= DARK * 2 or hill[i] != Hill.FLOOR:
+		if out.size() >= MOST + FOUND or not i is int or not way is int or i < 0 or i >= hill.size() or way < 0 or way % DARK > Plot.SIDES.size() or way >= DARK * 2 or hill[i] != Hill.FLOOR:
 			continue
 		var on := hangs_on(i, way)
 		if way % DARK == STANDS or Hill.has(on) and hill[Hill.at(on)] != Hill.FLOOR:

@@ -79,6 +79,19 @@ static func dust(color: Color, many: int, width: float) -> CPUParticles3D:
 	return out
 
 
+# A thin stream of grit running down a wall, till it's told to stop.
+static func trickle(color: Color) -> CPUParticles3D:
+	var out := _cubes(8, 0.55, 0.1, 0.05)
+	out.direction = Vector3.DOWN
+	out.spread = 4.0
+	out.gravity = Vector3.DOWN * 7.0
+	out.initial_velocity_min = 0.4
+	out.initial_velocity_max = 0.8
+	out.scale_amount_curve = _curve(1.0, 0.8)
+	out.color_initial_ramp = _ramp([color.darkened(0.2), color, color.lightened(0.15)])
+	return out
+
+
 # Lumps of rock coming down, once, from as high as they start to the floor and out of sight under it.
 static func rubble(color: Color, many: int) -> CPUParticles3D:
 	var out := _cubes(many, 0.65, 0.24, 0.38)
