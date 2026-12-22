@@ -217,6 +217,12 @@ func kick(player: String) -> bool:
 	return true
 
 
+# For the host: whether friends can pick each other up and throw each other here. It's kept with the land.
+func set_larks(on: bool) -> void:
+	if is_host():
+		world.larks.set_on(on)
+
+
 # For the host: who's been kicked and can't come back yet.
 func kicked() -> Array:
 	return _kicked.keys()

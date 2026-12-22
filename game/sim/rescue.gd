@@ -66,9 +66,11 @@ func knock_down(name: String, id: int) -> String:
 	if hit[0].speed < HURTS_FROM or absf(hit[0].y - spot.y) > ABOUT.y or absf(hit[0].x - spot.x) > ABOUT.x + Traffic.LENGTHS[hit[0].kind] / 2.0:
 		return Homestead.NONSENSE
 	var at := _lands_by(spot.x, name)
+	# Asked before they're out, which ends the throw.
+	var is_free := land.larks.was_just_thrown(name)
 	land.change({"do": "knocked", "by": name, "at": spot})
-	land.set_person(name, {"out": {"at": at}, "asleep": false, "bed": 0, "seat": {}})
-	calls.append({"name": name, "at": at, "doing": "coming", "since": 0.0, "car": _send_for(at.x - STOPS_PAST), "crew": []})
+	land.set_person(name, {"out": {"at": at}, "asleep": false, "bed": 0, "seat": {}, "lark": {}})
+	calls.append({"name": name, "at": at, "doing": "coming", "since": 0.0, "car": _send_for(at.x - STOPS_PAST), "crew": [], "is_free": is_free})
 	return ""
 
 
@@ -168,7 +170,7 @@ func _bring_round(call: Dictionary) -> void:
 			call.crew.append({"at": at if Walking.is_free(at, blocked) else call.at + side * 0.6, "facing": (-side).angle()})
 	var has_paid: Array = land.today.get_or_add("has_paid", [])
 	var is_again: bool = call.name in has_paid
-	var paid := 0 if is_again else cost(land.state.money)
+	var paid := 0 if is_again or call.get("is_free", false) else cost(land.state.money)
 	if paid > 0:
 		has_paid.append(call.name)
 		land.today.care = land.today.get("care", 0) + paid

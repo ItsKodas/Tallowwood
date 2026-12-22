@@ -38,6 +38,10 @@ const IN_FRONT := 0.72
 const GETS_UP_SPEED := 5.5
 # How high they sit on the edge, and how far down they lie: under the blanket, head on the pillow.
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
+# How far over the straight way down a throw goes, how far round they spin on the way, and how fast they go up overhead.
+const THROWN_UP := 0.9
+const SPINS := TAU
+const LIFTED_AT := 6.0
 const LIES_IN := {"swag": 0.14, "bed": 0.42}
 # Into bed: walk round to a side that's free (see ToBed.way_in), sit on the edge, swing in and lie back (see Lying). Out the
 # same way, backwards. How long they sit on the edge, and how far from the middle towards the foot their hips are, lying in it.
@@ -107,6 +111,8 @@ var _bedding := {}
 var _lay := {}
 # Whoever's off to bed but still getting up off the ground first.
 var _up_for_bed := {}
+# Whoever's been thrown or let down and isn't on their feet yet: {player: {from, high, facing, since}}. See Larks.
+var _flights := {}
 var _my_seat := {}
 var _has_got_up := false
 # The keys I walked up to a seat with are still down.
@@ -226,6 +232,11 @@ func change(player: String) -> void:
 	if _looks.get(player) != person.look and not _dressing.has(player):
 		_looks[player] = person.look
 		_people[player].wear(person.look)
+	# Off a seat, or halfway out of bed, and straight up in the air.
+	if not Larks.of(person).is_empty():
+		for list in [_sliding, _bedding, _lay, _up_for_bed]:
+			list.erase(player)
+		_people[player].sit(-1.0)
 	var bed := _bed_of(person)
 	var going: Dictionary = _bedding.get(player, {})
 	if Rescue.is_out(person) or going.get("done", false) and bed.is_empty() and person.asleep:
@@ -244,8 +255,9 @@ func change(player: String) -> void:
 		return
 	elif not going.is_empty():
 		return
-	var how := "fall" if Rescue.is_out(person) else "ground" if bed.is_empty() else "bed"
-	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0), false, how)
+	var is_flat := Rescue.is_out(person) or Larks.is_flat(person)
+	var how := "fall" if is_flat else "ground" if bed.is_empty() else "bed"
+	_people[player].lie(0.0 if is_flat else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0), false, how)
 	# Asleep in bed already when I first see them: they'll get out of it the proper way.
 	if not bed.is_empty() and _people[player].lying() >= 1.0 and not _bedding.has(player):
 		_into_bed(player, bed, true)
@@ -524,16 +536,30 @@ func step(seconds: float) -> void:
 		_let_go_after = _now() + 1.0
 		FarFace.let_go()
 	_dress_one()
+	var held_up := []
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
+			# Whoever's over someone's head goes where that one does, so they're drawn after everyone else.
+			if _is_held_up(player):
+				held_up.append(player)
+				continue
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
 			_put(player, drawn.position, drawn.facing, seconds)
 	_look_about(seconds)
 	if not _people.has(Session.me):
+		_put_held(held_up, seconds)
 		return
 	var is_shown := shows_me and not is_riding()
 	if is_riding():
 		pass
+	elif is_larking():
+		# Flat on the road isn't a safe place to be.
+		_until_hit -= seconds
+		var flight: Dictionary = _flights.get(Session.me, {})
+		var hit := Walking.hit_by(spot, vehicles.call()) if _until_hit <= 0.0 and flight.get("since", 0.0) >= Larks.FLIES else 0
+		if hit != 0:
+			_until_hit = HIT_AGAIN
+			Session.ask("knocked", {"id": hit})
 	elif not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
@@ -546,8 +572,12 @@ func step(seconds: float) -> void:
 			if hit != 0:
 				_until_hit = HIT_AGAIN
 				Session.ask("knocked", {"id": hit})
-	elif is_out():
+	elif is_out() and not is_larking():
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
+	# With a friend overhead, or over theirs, nothing's in my hands.
+	if Larks.is_busy(Session.state, Session.me):
+		held = ""
+		work = ""
 	Session.move(to_sent(spot), facing, held, Messages.THINKS if is_thinking and work == "" else work, moves)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
@@ -555,6 +585,7 @@ func step(seconds: float) -> void:
 	# Turning a mill shows on the mill, not in my hands.
 	_people[Session.me].work("" if work in Messages.MILLING else work, pace)
 	_put(Session.me, spot, facing, seconds)
+	_put_held(held_up, seconds)
 	_people[Session.me].visible = is_shown
 	_ring_since += seconds
 	_ring.scale = Vector3.ONE * lerpf(RING_FROM, 1.0, smoothstep(0.0, RING_SECONDS, _ring_since))
@@ -590,13 +621,72 @@ static func colour_of(person: Dictionary) -> Color:
 func _off_hand_of(player: String) -> Dictionary:
 	var person: Dictionary = Session.state.people[player]
 	var off: Variant = person.get("off_hand")
-	if off == null or not person.get("plates", []).is_empty():
+	if off == null or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
 		return {}
 	return {"item": off.item, "lit": person.get("light_on", false)}
 
 
+# Over someone's head, and that someone's drawn here.
+func _is_held_up(player: String) -> bool:
+	return _people.has(Larks.held_by(Session.state.people[player]))
+
+
+func _put_held(players: Array, seconds: float) -> void:
+	for player in players:
+		_put(player, Vector2.ZERO, 0.0, seconds)
+
+
+# Whether I'm over someone's head, in the air, or flat on the ground from it.
+func is_larking() -> bool:
+	return Session.is_in() and not Larks.of(Session.state.people[Session.me]).is_empty()
+
+
+# Who I have over my head, or "".
+func holding_up() -> String:
+	return Larks.holds(Session.state, Session.me) if Session.is_in() else ""
+
+
+# Over someone's head they lie across it, wherever that someone goes. Let go, they go over in an arc to where the host says
+# they land. Every PC times that itself, from when it heard.
+func _put_lark(player: String, lark: Dictionary, at: Vector2, their_facing: float, seconds: float) -> void:
+	var person: Person = _people[player]
+	person.flails = Larks.is_flat(Session.state.people[player])
+	if lark.has("by"):
+		_flights.erase(player)
+		var by: Person = _people.get(lark.by)
+		if by != null:
+			at = Vector2(by.position.x, by.position.z)
+			their_facing = by.aim() + PI / 2.0
+			person.high = move_toward(person.high, by.lifts_to(), LIFTED_AT * seconds)
+	else:
+		if not _flights.has(player):
+			var from := Vector2(person.position.x, person.position.z) if person.visible else to_drawn(lark.to)
+			_flights[player] = {"from": from, "high": person.high, "facing": person.aim(), "since": 0.0}
+		var flight: Dictionary = _flights[player]
+		flight.since += seconds
+		var is_thrown: bool = lark.get("how", "") == "thrown"
+		var through := clampf(flight.since / (Larks.FLIES if is_thrown else Larks.HOPS), 0.0, 1.0)
+		at = flight.from.lerp(to_drawn(lark.to), through)
+		person.high = flight.high * (1.0 - through * through) + (THROWN_UP * 4.0 * through * (1.0 - through) if is_thrown else 0.0)
+		their_facing = flight.facing + (SPINS * through if is_thrown else 0.0)
+		person.flails = is_thrown and through < 1.0
+	person.stand_at(at, their_facing, seconds)
+	person.visible = sees.call(at)
+	if player == Session.me:
+		spot = at
+		facing = wrapf(their_facing, -PI, PI)
+
+
 func _put(player: String, at: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
+	_people[player].lifts = Larks.holds(Session.state, player) != ""
+	var lark := Larks.of(person)
+	if not lark.is_empty():
+		_put_lark(player, lark, at, their_facing, seconds)
+		return
+	_flights.erase(player)
+	_people[player].high = 0.0
+	_people[player].flails = false
 	if _up_for_bed.has(player) and _people[player].lying() <= 0.0:
 		_up_for_bed.erase(player)
 		change(player)
@@ -927,7 +1017,7 @@ static func walking_speed(is_strolling: bool, is_working: bool, direction: Vecto
 func _remove(player: String) -> void:
 	_people[player].queue_free()
 	_has_removed = true
-	for list in [_people, _walks, _looks, _sliding, _bedding, _lay, _up_for_bed]:
+	for list in [_people, _walks, _looks, _sliding, _bedding, _lay, _up_for_bed, _flights]:
 		list.erase(player)
 
 

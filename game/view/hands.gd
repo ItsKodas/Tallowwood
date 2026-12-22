@@ -94,6 +94,7 @@ const SITS_WITHIN := 0.9
 const TOO_FAR_SECONDS := 1.5
 const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const SHOWS_SIDES_FOR := 2.0
+const STAYS_WITH_ME := "Tools stay with you. Open it to put one away."
 const CLOSER := "Walk a bit closer."
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
@@ -670,6 +671,24 @@ func person_at_pointer(people: Array) -> Person:
 	return best
 
 
+# In the middle of a swing, or of holding the button down on something.
+func is_pressed_on() -> bool:
+	return _swing > 0.0 or _is_pressed and not target.is_empty()
+
+
+# Whether a click here would do something other than to a friend: a job for what's in my hand, a door, or something I can use
+# from here. So a friend in front of the oven's never picked up by mistake.
+func has_something_here() -> bool:
+	if _swing > 0.0 or not target.is_empty():
+		return true
+	var id := _build_at_pointer(_can_use_held)
+	# Cars park on a bay, but there's no hurry to open one with a friend standing on it.
+	if id != 0 and not Parking.is_bay(Session.state.builds[id].what) and _can_use_now(id):
+		return true
+	var door: Variant = _door_at_pointer()
+	return door != null and Pieces.far_from(_folks.spot, door) <= Homestead.REACH
+
+
 # The button came up somewhere that nobody told me about.
 func let_go() -> void:
 	_is_pressed = false
@@ -874,7 +893,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	# Away from the stop my hands stand down: no tool swings, nothing's placed, drawn or hung.
 	if _folks.is_away() and mode != "":
 		stop()
-	if not is_free or _folks.is_asleep() or _folks.is_away():
+	if not is_free or _folks.is_asleep() or _folks.is_away() or Larks.is_busy(Session.state, Session.me):
 		_is_pressed = false
 		_was_pressed = false
 		_is_dragging = false
@@ -1936,7 +1955,7 @@ func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 # Whether what's in my hand is something that can go on the ground.
 func can_put_down() -> bool:
 	var stack: Variant = in_hand()
-	return mode == "" and stack != null and Homestead.takes("pile", stack.item)
+	return mode == "" and stack != null and Homestead.takes("pile", stack.item) and not stays_with_me(stack.item)
 
 
 # Puts it down as a pile, in the nearest clear place to the pointer.
@@ -1969,6 +1988,11 @@ func _why_not_down(cell: Vector2i) -> String:
 	return why if why != "" else Homestead.why_not_here(Session.state, "pile", cell, 0, [])
 
 
+# Whether a right click leaves this with me: every tool, the flashlight too. Dragging it into open storage still puts it away.
+static func stays_with_me(item: String) -> bool:
+	return Things.is_a_tool(item) or item in Things.OFF_HAND
+
+
 # Puts what's in my hand into the storage or onto the pile under the pointer, or down on the ground.
 func put_in_at_pointer() -> void:
 	if _folks.is_away():
@@ -1976,6 +2000,10 @@ func put_in_at_pointer() -> void:
 	# With the can in my hand, it goes into a tank, or fills up at a pond.
 	var is_pouring := _folks.held == Things.WATERING_CAN
 	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
+	var is_water: bool = id != 0 and Session.state.builds[id].what in ["tank", "pond"]
+	if in_hand() != null and stays_with_me(in_hand().item) and not is_water:
+		_say(STAYS_WITH_ME if id != 0 and not Things.is_pile(Session.state.builds[id].what) else Homestead.KEEP_TOOLS)
+		return
 	if id == 0 or _is_full_for(Session.state.builds[id]):
 		_put_down()
 		return

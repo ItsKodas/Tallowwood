@@ -105,6 +105,9 @@ const ANYWHERE: Array[String] = [
 # (ring_taxi) is from the stop only.
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
+# What else can be done with a friend over your head, or over a friend's.
+const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
+const HANDS_FULL := "You can't do that right now."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
 const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
@@ -148,6 +151,7 @@ var town_trade: TownTrade
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var larks: Larks
 var zoning: Zoning
 var shifts: Shifts
 var tutorial: Tutorial
@@ -286,6 +290,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		# Nobody's ever opened in town or in a cab: everyone's at the stop, and Session puts them there.
 		person.where = Town.STOP
 		person.erase("landed")
+		person.erase("lark")
 		person.moves = 0
 	if state.get("gave_tank") != true:
 		_give_tank(state)
@@ -330,6 +335,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	larks = Larks.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
 	Tutorial.fill_in(state)
@@ -567,6 +573,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.town = change.town
 		"visitors_on":
 			to.visitors_on = change.on
+		# Whether friends can pick each other up. "lark" changes, for someone picked up or let go, are only news. See Larks.
+		"larks_on":
+			to.larks = change.on
 		# A car parked in a car space, {id, kind}, or {} when it's gone. Space 0 with {} empties them all.
 		"in_space":
 			var in_spaces: Dictionary = to.get_or_add("in_spaces", {})
@@ -849,7 +858,7 @@ func arrive(name: String, look: Dictionary) -> void:
 	Carry.fill_in(person)
 	Watering.fill_in(person)
 	# Whoever comes is at the stop, wherever they were when they went.
-	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "here": true, "where": Town.STOP}, true)
+	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
 	person.erase("landed")
 	person.get_or_add("moves", 0)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
@@ -886,9 +895,8 @@ func go_away(name: String) -> void:
 # nowhere, what they're making by hand goes in their bag, nobody's coming for them, they're off their seat or bed, and any chat
 # is over. Where they stand and their Business edits stay, because Y works from town and the cab.
 func _let_go(name: String) -> void:
-	_put_back(name)
-	if state.get("heading", {}).has(name):
-		change({"do": "heading", "name": name, "to": {}})
+	larks.forget(name)
+	drop_everything(name)
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
@@ -1037,6 +1045,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return AWAY
 	if where_now == Town.RIDING and not (action in ANYWHERE or action in RIDING_TOO):
 		return IN_THE_CAB
+	if Larks.is_busy(state, name) and not (action in ANYWHERE or action in LARKING_TOO or action == "carry" and args.get("id") == 0):
+		return HANDS_FULL
 	# Nothing gets a head start behind the morning card.
 	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
 		return NOT_STARTED
@@ -1282,6 +1292,14 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ""
 		"knocked":
 			return rescue.knock_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"pick_up_friend":
+			return larks.pick_up(name, args.who) if _are(args, {"who": TYPE_STRING}) else NONSENSE
+		"throw_friend":
+			return larks.throw(name, args.way) if _are(args, {"way": TYPE_FLOAT}) else NONSENSE
+		"put_down_friend":
+			return larks.put_down(name)
+		"wriggle":
+			return larks.wriggle(name)
 		"sit":
 			return _sit(name, args.id, args.place) if _are(args, {"id": TYPE_INT, "place": TYPE_INT}) else NONSENSE
 	return NONSENSE
@@ -1312,6 +1330,13 @@ func _carry(name: String, id: int) -> String:
 	if state.get("carrying", {}).get(name, 0) != id:
 		change({"do": "carrying", "name": name, "id": id})
 	return ""
+
+
+# What they're moving goes back where it was, and they're heading nowhere.
+func drop_everything(name: String) -> void:
+	_put_back(name)
+	if state.get("heading", {}).has(name):
+		change({"do": "heading", "name": name, "to": {}})
 
 
 func _put_back(name: String) -> void:
@@ -2987,6 +3012,7 @@ func tick(seconds: float) -> void:
 	phone.step(seconds)
 	taxi.step(seconds)
 	rescue.step(seconds)
+	larks.step(seconds)
 	making.step(seconds)
 	tutorial.step(seconds)
 	progress.step(seconds)
@@ -3106,6 +3132,7 @@ func end_day() -> void:
 	service.end_of_day()
 	staff.clear()
 	rescue.clear()
+	larks.clear()
 	orders.call_back()
 	_asleep_for = 0.0
 	making.finish_all()

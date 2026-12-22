@@ -20,7 +20,7 @@ const FIXED := [
 	["Esc", "this menu, and stopping things", "Open this menu. It stops what you're doing, placing or setting first"],
 	["F11 / Alt+Enter", "full screen", "Full screen and back"],
 	["Left click", "use what's in your hand", "Use what's in your hand. Hold to keep going. Open storage, pick up a pile, or fill the can at a pond or tank"],
-	["Right click", "put it away", "Put what's in your hand in storage, or on the ground"],
+	["Right click", "put it away", "Put what's in your hand in storage, or on the ground. Tools stay with you"],
 	["Right drag", "look around in build mode", "In build mode, drag with the right button to move the view"],
 	["Wheel", "the hotbar; Ctrl + wheel zooms", "Pick from the hotbar. Hold Ctrl and scroll to zoom"],
 	["Ctrl / Shift + click", "10, 100, or both for 1,000", "Click for 10 at once, Shift for 100, or both for 1,000"],

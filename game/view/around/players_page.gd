@@ -17,6 +17,10 @@ const ALONE := "Nobody else is here."
 const LATENCY_IS := "The number is their latency: how long a message takes to the host and back. Lower is better."
 const KEPT_OUT := "Kicked. They can't join until you let them back, or next open this game. If they turn up as someone else, set a new password under Invite friends."
 
+const LARKS := "Mucking around"
+const LARKS_ARE := "Click a friend beside you to pick them up, and click again to throw them. Holding any key for a second gets you down."
+const LARKS_OFF := "The host has it switched off."
+
 var _rows := Chunky.stack([], 8)
 # What's shown, as _wanted gives it, so the rows are only made again when who's here changes and never under the mouse.
 var _shown := []
@@ -63,7 +67,7 @@ func look() -> void:
 	if not Session.is_in():
 		return
 	var players := in_order()
-	var wanted := [players, Session.host_name(), Session.kicked(), _asked]
+	var wanted := [players, Session.host_name(), Session.kicked(), _asked, Larks.are_on(Session.state)]
 	if wanted != _shown:
 		_shown = wanted
 		_fill(players)
@@ -84,12 +88,27 @@ func _fill(players: Array) -> void:
 		_rows.add_child(Chunky.paragraph(ALONE, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	else:
 		_rows.add_child(Chunky.paragraph(LATENCY_IS, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+	_add_larks()
 	var out := Session.kicked()
 	if not out.is_empty():
 		_rows.add_child(Chunky.paragraph(KEPT_OUT, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 		for player: String in out:
 			_rows.add_child(_row([_name(player, Chunky.FAINT), _button("Let back", _let_back.bind(player), false)]))
 	reset_size()
+
+
+# Whether friends can pick each other up. Only the host can change it.
+func _add_larks() -> void:
+	var is_on := Larks.are_on(Session.state)
+	var words := "On" if is_on else "Off"
+	var part: Control = _button(words, _press_larks.bind(not is_on), is_on, "Switch it %s for everyone" % ("off" if is_on else "on")) if Session.is_host() else Chunky.label(words, Brush.WORDS, Chunky.FAINT)
+	_rows.add_child(_row([_name(LARKS, Brush.LIGHT), part]))
+	_rows.add_child(Chunky.paragraph(LARKS_ARE if is_on or Session.is_host() else LARKS_OFF, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
+
+
+func _press_larks(on: bool) -> void:
+	Session.set_larks(on)
+	look()
 
 
 func _player_row(player: String) -> Control:

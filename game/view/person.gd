@@ -67,6 +67,11 @@ const MOUTH := Vector3(-0.03, 0.12, 0.16)
 const BITES_EVERY := 4.5
 const BITE_TAKES := 1.4
 const CRAFT_PACE := 0.5
+# Where the hands go with a friend overhead: how far out, how much of the arm it takes, and how far forward. OVER_HANDS is how
+# far over the hands the friend's back is. FLAILS is how fast the friend's arms and legs go.
+const OVERHEAD := Vector3(0.15, 0.94, 0.02)
+const OVER_HANDS := 0.06
+const FLAILS := 13.0
 # What every pose has unless it says otherwise: hips over their feet, soles flat and knees bending forward. See Lying.
 const UNBENT := {"back": 0.0, "toes": [0.0, 0.0], "knees": [Lying.KNEES_FORWARD, Lying.KNEES_FORWARD]}
 
@@ -136,6 +141,11 @@ var _lie_how := "ground"
 var _lie_on := 0.0
 # How high off the ground they're sitting, or less than 0.
 var _sits := -1.0
+# How far off the ground all of them is, over a friend's head or in the air. See Larks.
+var high := 0.0
+# Arms up, with a friend over their head, and kicking about over someone else's.
+var lifts := false
+var flails := false
 var _reaching := 0.0
 var _time := randf() * 10.0
 var manner := Manner.new()
@@ -229,11 +239,11 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var went := spot - Vector2(position.x, position.z) if visible else Vector2.ZERO
 	var moved := went.length()
 	visible = true
-	position = Vector3(spot.x, 0.0, spot.y)
+	position = Vector3(spot.x, high, spot.y)
 	var turned := angle_difference(_body.rotation.y, PI / 2.0 - facing)
 	_body.rotation.y = PI / 2.0 - facing
 	_time += seconds
-	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0
+	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0 and high <= 0.0
 	var way := Basis(Vector3.UP, _body.rotation.y).inverse() * Vector3(went.x, 0.0, went.y)
 	_walk(moved, turned, Vector2(way.x, way.z).normalized(), is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
@@ -436,7 +446,7 @@ func steps() -> int:
 
 # Where to write their name.
 func above_head() -> Vector3:
-	return position + Vector3.UP * (_lies + 0.5 if _lies >= 0.0 else (1.4 if _sits >= 0.0 else 1.55) * _tall)
+	return position + Vector3.UP * (_lies + (0.9 if high > 0.0 else 0.5) if _lies >= 0.0 else (1.4 if _sits >= 0.0 else 1.55) * _tall)
 
 
 static func _is_tool(item: String) -> bool:
@@ -503,6 +513,8 @@ func _wanted_pose() -> Dictionary:
 	if _lie_how != "fall" and (_lies >= 0.0 or _lying > 0.0):
 		var body := {"shoulders": _shoulders, "arm_long": _arm_long, "breath": manner.breath}
 		return Lying.pose(_lie_how, _lying, _lie_on / _tall, body)
+	if flails:
+		return _flailing()
 	# Whatever was in their hands is put away while they sleep.
 	if _lies >= 0.0:
 		return Moves.resting("").merged({"lift": 0.0, "grip": 0.0, "at": _hanging(-1.0), "left": _hanging(1.0), "feet": _feet_apart(), "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}).merged(HEAD_UP)
@@ -533,6 +545,11 @@ func _wanted_pose() -> Dictionary:
 		out.at = under + UNDER * Vector3(-1.0, 1.0, 1.0)
 		out.left = under + UNDER
 		out.lean -= 0.06
+	if lifts:
+		out.at = Vector3(-OVERHEAD.x, HIP + _shoulders.y + _arm_long * OVERHEAD.y, OVERHEAD.z)
+		out.left = out.at * Vector3(-1.0, 1.0, 1.0)
+		out.lean = 0.0
+		return out
 	if _still_for > 0.0:
 		_stand_about(out, breath)
 	if _glance != null and _lies < 0.0 and manner.idle == "":
@@ -551,6 +568,27 @@ func _wanted_pose() -> Dictionary:
 func _feet_apart(more := 0.0, ahead := 0.0) -> Array:
 	var apart := FEET_APART + _spread + more
 	return [Vector3(-apart, 0.0, ahead), Vector3(apart, 0.0, ahead)]
+
+
+# On their back in the air, arms and legs going everywhere.
+func _flailing() -> Dictionary:
+	var out := Moves.resting("")
+	var beat := _time * FLAILS
+	out.merge(HEAD_UP)
+	out.merge({"lift": 0.0, "grip": 0.0, "elbows": [ELBOWS_HANGING, ELBOWS_HANGING]}, true)
+	out.nod = -0.25
+	out.look = sin(beat * 0.5) * 0.5
+	out.at = _hanging(-1.0) + Vector3(-0.16 + 0.1 * sin(beat), 0.3 + 0.16 * cos(beat), 0.16)
+	out.left = _hanging(1.0) + Vector3(0.16 + 0.1 * cos(beat), 0.3 + 0.16 * sin(beat), 0.16)
+	out.feet = _feet_apart(0.04)
+	out.feet[0] += Vector3(0.0, 0.14 + 0.12 * sin(beat), 0.14 + 0.12 * sin(beat))
+	out.feet[1] += Vector3(0.0, 0.14 - 0.12 * sin(beat), 0.14 - 0.12 * sin(beat))
+	return out
+
+
+# How high whoever's over their head is.
+func lifts_to() -> float:
+	return (HIP + _shoulders.y + _arm_long * OVERHEAD.y) * _tall - LYING_LOW + OVER_HANDS
 
 
 # Hands on their knees and feet on the ground, with whatever they were holding put away.
@@ -636,7 +674,7 @@ func _add_steps(out: Dictionary, much: float) -> void:
 	# Their feet land by how fast they really go, and everything else looks as their own walk does.
 	var looked := walk_style.looked(_speed)
 	var body := Gait.body(_phase, looked)
-	var is_carrying: bool = _held.mesh != null and _work == ""
+	var is_carrying: bool = (_held.mesh != null or lifts) and _work == ""
 	for i in 2:
 		# Each step goes the way they're going, and a foot only rolls heel to toe going forwards.
 		var sole := Gait.foot(_phase + 0.5 * i, looked, _stride())
