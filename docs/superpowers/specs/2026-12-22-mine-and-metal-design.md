@@ -63,7 +63,7 @@ and never useful.
 - The Glass House Mountains may be on the skyline and are never a place on the map.
 - The same Wal's Cabs, fare, hours and last cab home at 5. Friends can be in town and at the mine on the same day. One cab
   leaves the stop at a time, whoever rings picks where, and it says so. Each place has its own cab home, and one last cab at 5
-  picks up from both.
+  picks up from both, along with anyone still waiting for theirs.
 
 ## 3. The mine
 
@@ -100,17 +100,20 @@ for everyone. So the way in slowly becomes warm and familiar, but the dark keeps
   opens a sealed one, so a friend who joins later still finds fresh dark.
 - Each heading has a hand-laid route behind the rock, eight steps of two tiles, with something to find every two or three
   steps. The land's number picks which route is where. Each has its own kind of rock: forked cracks, wet rock, false hollows.
-- A heading **moves forward a step, for good,** when enough ore has come out of it, counted as what it paid to everyone. A
-  step takes 12 lumps for each player that day, up to six players: about one step a day whether you're alone, four apart or
-  four sharing. The number is fixed when the step starts, so it doesn't jump when the crew changes.
-- **At your daily limit you can keep digging.** Slabs pay you nothing, and count half towards the step.
+- A heading **moves forward a step, for good,** when enough ore has come out of it, counted as what it paid to everyone. Each
+  lump adds a twelfth of a step, shared by how many people have been underground that day, up to six: about one step a day
+  whether you're alone, four apart or four sharing. Only how much of the step is done is saved, so nobody is left with a big
+  crew's step to finish alone, and friends who stayed home don't count.
+- **At your daily limit you can keep digging.** A slab then pays you nothing, and counts half towards the step, once and not
+  once for each person on it.
 - Every second step needs a **timber prop**, four wood, brought from home. Without one the heading still gives ore, it just
   doesn't move. Nothing ever falls in.
-- New slabs come up from behind as others are cleared. A heading that's waiting for a prop, or finished, fills up again each
-  morning with 15 slabs, so the mine never runs out.
-- Saved: which route is where, how far each heading has got, what its step needs and has, the props and the lanterns.
+- New slabs always come up from behind as others are cleared, in every open heading, waiting and finished ones too. The daily
+  limit is the only limit.
+- Saved: the lease, which route is where, how far each heading has got and how much of its step is done, the props, the
+  lanterns, chalked cracks, and each player's lumps today.
 
-All four take about 32 days in the mine for one to six players, before the lower level opens.
+All four take about three to five weeks of mine days for one to six players, before the lower level opens.
 
 **Along the routes:** thunder eggs in hollows, an old crib room where friends can sit and eat, and a wet, worked-out chamber
 where, with **every light off, glow-worms show** across the roof.
@@ -126,8 +129,9 @@ where, with **every light off, glow-worms show** across the roof.
 5. **Break up the slab** with the pickaxe, aiming for the green.
 
 Reading, clearing and breaking happen in the world. Setting and striking the wedges is a close-up strip, like the hand mill
-(my call, for the test to prove). Two people can be on it, striking turn about, and a friend's light shows more of the crack
-inside it. No face ever points away from the camera's first view. Every sound has something to see as well.
+(my call, for the test to prove). Two people can be on it, striking turn about. If one goes quiet or leaves, the other can
+strike for them after a few seconds. A friend's light shows more of the crack inside it. No face ever points away from the
+camera's first view. Every sound has something to see as well.
 
 A good split gives three lumps and a bad one two, never nothing, with a little stone and gravel. Each player can take home
 **12 lumps of copper ore a day**, counted by player and not by character, so about four slabs in four to six real minutes. **A
@@ -153,8 +157,9 @@ others work as they are: two or three minutes, with a point to loop back to.
 
 - Three lumps make one bar, so one player's day makes four.
 - Skill saves time. It never adds value.
-- A load is 12 lumps and a pour is four bars, so a player's day is one go. One person works a station at a time, and a big
-  crew can build more than one. The furnace burns wood, and left alone it holds its heat.
+- A load is from three lumps to 12 and pours one bar to four, so a day's scrap or a player's day in the mine is one go. One
+  person works a station at a time, and a big crew can build more than one. The furnace burns wood, and left alone it holds
+  its heat.
 
 ## 5. The metals
 
@@ -195,13 +200,13 @@ one to three copper bars and ordinary materials, and opened by the Copper node:
 - **A copper watering can** that holds twice as much, and **a wider sprinkler**, for gardens. The sprinkler also needs the
   Water node, as the ordinary one does.
 - **A copper lamp post**, brighter than a lantern on a wooden post, for car parks and paths.
-- **Copper roofing**, beside today's shingles and tiles, at one bar for every two tiles, going green as it ages. It's only for
-  looks, any stop can use it, and it's what keeps bars wanted: without it a crew of four has everything in a day or two.
+- **Copper roofing**, beside today's shingles and tiles, laid as copper sheets, one to a tile, two sheets from a bar, going
+  green as it ages. It's only for looks, any stop can use it, and it's what keeps bars wanted: without it a crew of four has
+  everything in a day or two.
 
 In the third step: a second oven tray, a bench, one steel tool head that takes fewer swings, fittings, and things to sell.
 These cost **nails, steel from scrap and ordinary materials, never copper**. Scrap comes from drivers, so a group without a
-mine can still make them, and the first release's copper things too. Metal, nails and stations are never sold, by phone or in
-town.
+mine can still make them, and step 1's copper things too. Metal, nails and stations are never sold, by phone or in town.
 
 **The rule that no existing cost gains metal is firm.** Taking a build down gives back what it costs now
 (`Things.given_back`), so old builds would hand out nails nobody made, and groups without a mine would be locked out.
@@ -212,8 +217,9 @@ town.
   passers-by, so this is an exception for the owner to agree to: ore would crowd wood and stone out of what drivers want.
   Finished metal goods sell only when they're in stock, as an extra want beside today's.
 - A new branch, **Metal**, with its own 100 points: lumps mined, scrap taken apart, bars poured, metal things standing (1, 3,
-  6, 10 and 16). A group that never mines can earn 75 of them. Bars and nails never count as things made for the Making deeds,
-  which would take points away from saves that have already earned them.
+  6, 10 and 16). A group that never mines can earn 75 of them. All four deeds are there from step 1 at 25 points each, so
+  points already earned never drop, with the mining one hidden until the mine is in. Bars and nails never count as things made
+  for the Making deeds, which would take points away from saves that have already earned them.
 
 | Node | Chapter | Cost | After |
 |---|---|---|---|
@@ -239,8 +245,9 @@ etc. Only cosmetic things sold in town and that, aside from seeds and basic stuf
 - **Never sold:** stations, metal, nails, ore or mining gear. Looks can be sold even when Research opens them, like Ray's
   radio.
 - **What that changes today:** the deep fryer ($60) and the hotbox ($80) come from Hillcrest Catering. They become things you
-  build, from bricks, planks and glass, as the fridge is from planks and glass. That needs no metal, so it can happen in the
-  first release. Their own Research nodes still open them. Ones already bought, on order or standing keep working.
+  build, from bricks, planks and glass, as the fridge is from planks and glass. That needs no metal, so it can happen in step
+  1. Their own Research nodes still open them. Taken down, they come back as the fryer or hotbox, as now, or bought ones would
+  pay out bricks. Ones already bought, on order or standing keep working.
 - Hillcrest then sells what a kitchen looks like instead: crockery and tea towels.
 - The town design's "everything you need stays orderable on the phone" becomes "everything basic".
 
@@ -255,11 +262,14 @@ etc. Only cosmetic things sold in town and that, aside from seeds and basic stuf
 ## Build order
 
 0. **The test.** Run only from the project and never merged as it is. Real: a pitch-black bent tunnel beside another, a
-   flashlight that rock stops, all eight camera turns, a crack found by side light, ten slabs with wedges, one pour, and two
-   PCs with one player at the stop at noon. Faked: the ride, saving, limits, art and sound. If splitting is dull by the tenth
-   slab, or the dark is only annoying, change it before building anything else.
+   flashlight that rock stops, all eight camera turns, a crack found by side light, ten slabs with wedges, two people on one
+   of them, a lantern near the working end, one pour, two PCs with one player at the stop at noon, and how smoothly it runs
+   with 48 lamps on the weakest PC. Faked: the ride, saving, limits, art and sound. If splitting is dull by the tenth slab, or
+   the dark is only annoying, change it before building the mine. Only the pour has to be tried before step 1; the tunnel can
+   wait until before step 2.
 1. **Scrap and copper:** the scrap bay, the furnace, the copper things and roofing, and the fryer and hotbox becoming builds.
-   It needs no mine, so it's small enough to aim for 1 February 2027.
+   It needs no mine: about 1,900 lines of game code by the engineer's guess, small enough to aim for 1 February 2027. The
+   lease, the later nodes and the mining deed stay hidden until they do something.
 2. **The mine:** the dark and light that stops at rock first, then the places and the ride, the lease and the map, headings,
    slabs, props and lanterns, the crushing block, then the finds and the music. The engineer guesses 4,400 lines of game code,
    about the same again in tests, so it's likely to be an update after release.
@@ -290,6 +300,7 @@ Known traps, from the engineer's reading of the code:
 - Anywhere that isn't town is treated as the stop, and the host drops positions from places it doesn't know. Make a table of
   places, and allow only named actions in each, before any mine code.
 - Draw tunnels as roofed buildings, as the town does, so near walls drop at every camera turn.
+- Only two cabs can be drawn at once, and overlaps are hidden (`main.gd`).
 - Never change a route once it's shipped, or old props end up inside rock.
 - Water is kept on the person with one limit (`Water.CAN_HOLDS`), so the limit has to come from the best can they carry.
 - String lights light nothing above the ankle, so they stay out of the mine for now.
@@ -324,4 +335,6 @@ Three reviewers read the underground version: fun and originality, building it, 
 - Routes went from 15 steps to eight, with two of the four sealed at first.
 - Scrap for crews was halved, and doesn't use the crushing block.
 - Scrap and copper became their own step, before the mine.
+- Checked again: a step no longer waits on friends who aren't there, roofing is paid in whole sheets, and the furnace takes a
+  small load.
 - Left as it is: someone joining by port with a new character gets another 12 lumps.
