@@ -472,7 +472,11 @@ func _draw_open(brush: Brush) -> void:
 	var told: Array[Rect2] = []
 	var is_all_told := false
 	for sign: Dictionary in signs:
-		if sign.says == "" or sign.says == Tills.ALL_CLOSED and is_all_told:
+		# An OPEN nearer to me isn't covered either.
+		if sign.says == "":
+			told.append(_sign_at(brush, sign.foot, "", true))
+			continue
+		if sign.says == Tills.ALL_CLOSED and is_all_told:
 			continue
 		var room := _sign_at(brush, sign.foot, sign.says)
 		if told.any(func(other): return other.intersects(room)):
