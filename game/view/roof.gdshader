@@ -45,10 +45,11 @@ void fragment() {
 		float sheet = (is_along_x ? spot.z : spot.x) * SHEETS;
 		// Joins are staggered from one sheet to the next.
 		float length_down = down / ROWS / SHEET_LONG + 0.5 * mod(floor(sheet), 2.0);
+		// Only a little from sheet to sheet: any more and whole sheets jump to another of the screen's few colours.
 		float tint = fract(sin(dot(vec2(floor(length_down), floor(sheet)), vec2(12.9898, 78.233))) * 43758.5453);
 		// A raised seam, dark on one side and catching the light on the other.
 		float seam = fract(sheet) < 0.14 ? 0.66 : fract(sheet) < 0.28 ? 1.16 : 1.0;
-		ALBEDO = COLOR.rgb * mix(0.93, 1.07, tint) * seam * (fract(length_down) < 0.06 ? 0.8 : 1.0);
+		ALBEDO = COLOR.rgb * mix(0.965, 1.035, tint) * seam * (fract(length_down) < 0.06 ? 0.8 : 1.0);
 	}
 	ROUGHNESS = 1.0;
 	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);

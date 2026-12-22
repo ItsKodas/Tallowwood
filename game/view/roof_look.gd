@@ -8,7 +8,7 @@ extends RefCounted
 
 const COLORS := {"planks": Color("8f7468"), "bricks": Color("b5583f")}
 # Copper by how old it looks, as Roofs.age has it: bright, brown, brown going green, and green.
-const COPPERS := [Color("ee8a52"), Color("93704f"), Color("8f9470"), Color("6cb79e")]
+const COPPERS := [Color("ee8a52"), Color("93704f"), Color("8f9470"), Color("60af90")]
 # Its lowest edge clears the top of the walls.
 const BASE := PieceLook.HIGH + 0.11
 const HALF := 0.5
