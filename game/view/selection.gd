@@ -28,6 +28,7 @@ const KINDS := ["plans", "wants", "builds", "pieces", "strings", "roofs", "soil"
 
 const MARKS_OF := "Marked by %s: take it down in Build"
 const TAKE_DOWN := "Take down"
+const NOTHING_CHOSEN := "Nothing chosen for it yet"
 const MARK := "Mark to come down"
 const CANCEL := "Cancel plan"
 const CANCEL_ALL := "Cancel %d plans"
@@ -216,17 +217,21 @@ static func takes_down(out: Dictionary) -> int:
 
 
 # The card: {"name", "line": a second line under it, or "", "what" (to draw it as the tray does) or "icon" ("roof", "soil" or
-# "move"), "button", "greyed": why the button does nothing, or ""}. spot is where I'm standing. {} when nothing's held.
+# "move"), "button", "greyed": why the button does nothing, or "", "piles": the stockpiles held that what goes in can be chosen
+# for}. spot is where I'm standing. {} when nothing's held.
 static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool, spot: Vector2) -> Dictionary:
-	var out := {"name": "", "line": "", "what": "", "icon": "", "button": "", "greyed": ""}
+	var out := {"name": "", "line": "", "what": "", "icon": "", "button": "", "greyed": "", "piles": []}
 	var many := count(held)
 	if many == 0:
 		return out
+	out.piles = piles_of(state, held)
 	var did := to_clear(state, me, held, in_build)
 	if many > 1:
 		out.name = "%d things" % many
 	else:
 		_name_one(state, held, out)
+		if out.what == Things.BLANK_PILE:
+			out.line = NOTHING_CHOSEN
 	if not held.moves.is_empty():
 		out.button = CALL_OFF
 		return out
@@ -253,6 +258,17 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 	out.button = CLEAR_MARKS if did.all_marked and did.plans == 0 else MARK
 	if did.all_marked and did.plans == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
 		out.greyed = MARKS_OF % did.marker if did.marker != "" else Shifting.CALL_OFF_FIRST
+	return out
+
+
+# The stockpiles held, planned or built, that are empty.
+static func piles_of(state: Dictionary, held: Dictionary) -> Array:
+	var out := []
+	for among: Array in [[held.wants, state.wanted], [held.builds, state.builds]]:
+		for id: int in among[0]:
+			var build: Dictionary = among[1][id]
+			if Things.is_stockpile(build.what) and Homestead.why_not_choose(build) == "":
+				out.append(id)
 	return out
 
 

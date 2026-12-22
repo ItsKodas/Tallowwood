@@ -11,6 +11,8 @@ const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
+# The bare earth inside a stockpile that's for nothing yet.
+const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 # The middle of a copper lamp's glass, where its light comes from.
@@ -246,7 +248,7 @@ static func spaces(what: String) -> Array[AABB]:
 
 static func contents(what: String, slots: Array) -> Mesh:
 	if Things.is_stockpile(what):
-		var item: String = Things.BUILDS[what].only[0]
+		var item := Things.piled_in(what)
 		var most: int = Things.BUILDS[what].slots * Things.STACK
 		return heap(item, ceili(float(Bag.count(slots, item)) * GoodsLook.HEAP / most))
 	var blocks := Blocks.new()
@@ -279,7 +281,7 @@ static func _bay(blocks: Blocks, long: float) -> void:
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
 	if Things.is_stockpile(what):
-		_stockpile(blocks, Things.BUILDS[what].only[0])
+		_stockpile(blocks, Things.piled_in(what))
 		return blocks
 	match what:
 		"parking_bay", "long_bay":
@@ -654,7 +656,11 @@ static func _make(what: String, joins: int) -> Blocks:
 
 # Bearers to keep it off the ground, with posts to hold up what would roll, or low boards round what would spill.
 static func _stockpile(blocks: Blocks, item: String) -> void:
-	if item in ["stone", "gravel"]:
+	_pile_boards(blocks, item)
+	if item == "":
+		_blank_stockpile(blocks)
+		return
+	if item in ["stone", "gravel", "copper_bits", "copper_ore"]:
 		for z in [-0.92, 0.92]:
 			blocks.box(Vector3(0.0, 0.13, z), Vector3(2.94, 0.26, 0.1), Paint.TIMBER)
 		for x in [-1.42, 1.42]:
@@ -670,6 +676,58 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
 				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
+
+
+# How high the boards on a stockpile stand, how big they are, and how big a dot of the picture on one is. Low enough to sit on
+# its frame, so a row of them side by side isn't a row of backs.
+const PILE_BOARD_TOP := 0.76
+const PILE_BOARD := Vector3(0.8, 0.72, 0.04)
+const PILE_DOT := 0.052
+# Round the edge of the picture, so it stands out from a full heap of the same color.
+const PILE_BOARD_EDGE := Color("4a2f2a")
+
+
+# A board on each side of a stockpile, so one's this side of the heap from wherever I look. What goes in it is painted on
+# the outside of each, or nothing yet.
+static func _pile_boards(blocks: Blocks, item: String) -> void:
+	for side: Array in [[0.0, 0.95], [PI, 0.95], [PI / 2.0, 1.45], [-PI / 2.0, 1.45]]:
+		var turn := Basis(Vector3.UP, side[0])
+		var middle := Vector3(0.0, PILE_BOARD_TOP - PILE_BOARD.y / 2.0, -side[1])
+		var face := PILE_BOARD.z / 2.0 + 0.003
+		blocks.box(turn * middle, PILE_BOARD, Paint.TIMBER, turn)
+		blocks.box(turn * (middle + Vector3.FORWARD * face), Vector3(PILE_BOARD.x, PILE_BOARD.y, 0.006), PILE_BOARD_EDGE, turn)
+		blocks.box(turn * (middle + Vector3.FORWARD * (face + 0.005)), Vector3(PILE_BOARD.x - 0.12, PILE_BOARD.y - 0.12, 0.006), Paint.CHINA, turn)
+		if item != "":
+			_painted_icon(blocks, item, middle + Vector3.FORWARD * (face + 0.011), turn)
+
+
+# A thing's picture as flat dots, facing -z before it's turned, each run of one color as one piece.
+static func _painted_icon(blocks: Blocks, item: String, middle: Vector3, turn: Basis) -> void:
+	var rows: PackedStringArray = IconPictures.PICTURES[item].strip_edges().split("\n")
+	for y in rows.size():
+		var wide := rows[y].length()
+		var x := 0
+		while x < wide:
+			var dot := rows[y][x]
+			var from := x
+			while x < wide and rows[y][x] == dot:
+				x += 1
+			if dot != ".":
+				# Seen from in front, left is towards +x.
+				var at := Vector3((wide - from - x) / 2.0, (rows.size() - 1) / 2.0 - y, 0.0) * PILE_DOT
+				blocks.box(turn * (middle + at), Vector3((x - from) * PILE_DOT, PILE_DOT, 0.006), IconPictures.COLORS[dot], turn)
+
+
+# One that's for nothing yet: a bare patch pegged out with rope, and nothing on its boards.
+static func _blank_stockpile(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.015, 0.0), Vector3(2.8, 0.03, 1.8), PEGGED_GROUND)
+	for x in [-1.4, 1.4]:
+		for z in [-0.9, 0.9]:
+			blocks.box(Vector3(x, 0.25, z), Vector3(0.1, 0.5, 0.1), Paint.TIMBER)
+	for z in [-0.9, 0.9]:
+		blocks.box(Vector3(0.0, 0.4, z), Vector3(2.8, 0.045, 0.045), Paint.ROPE)
+	for x in [-1.4, 1.4]:
+		blocks.box(Vector3(x, 0.4, 0.0), Vector3(0.045, 0.045, 1.8), Paint.ROPE)
 
 
 # A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip
