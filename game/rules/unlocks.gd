@@ -65,6 +65,8 @@ const THINGS := {
 	# Chapter 2: the roadside stall.
 	"shelves": {"node": "shop_2"},
 	"counter": {"node": "kitchen_2"},
+	"sprinkler": {"node": "garden_2"},
+	"hand_mill": {"node": "making_2"},
 	"fence": {"node": "yard_1"},
 	"driveway": {"node": "yard_2"},
 	"car_space": {"node": "yard_2"},
@@ -81,11 +83,9 @@ const THINGS := {
 	"fryer": {"node": "kitchen_3"},
 	"hotbox": {"node": "kitchen_4"},
 	"bbq": {"node": "kitchen_5"},
-	"sprinkler": {"node": "garden_2"},
 	"planter": {"node": "garden_3"},
 	"birdbath": {"node": "garden_3"},
 	"pond": {"node": "garden_4"},
-	"hand_mill": {"node": "making_2"},
 	"oven": {"node": "making_3"},
 	"stone_path": {"node": "yard_4"},
 	"wall": {"node": "yard_4"},
@@ -119,10 +119,10 @@ const NODES := {
 	"kitchen_3": {"name": "Frying", "chapter": 3, "cost": 8, "after": ["kitchen_2"]},
 	"kitchen_4": {"name": "Warming", "chapter": 3, "cost": 24, "after": ["kitchen_3", "shop_3"]},
 	"kitchen_5": {"name": "Grill", "chapter": 3, "cost": 34, "after": ["kitchen_4", "comfort_4"]},
-	"garden_2": {"name": "Water", "chapter": 3, "cost": 8, "after": []},
+	"garden_2": {"name": "Water", "chapter": 2, "cost": 8, "after": []},
 	"garden_3": {"name": "Flowers", "chapter": 3, "cost": 22, "after": ["garden_2"]},
 	"garden_4": {"name": "Ponds", "chapter": 3, "cost": 34, "after": ["garden_3", "yard_4"]},
-	"making_2": {"name": "Milling", "chapter": 3, "cost": 8, "after": []},
+	"making_2": {"name": "Milling", "chapter": 2, "cost": 8, "after": []},
 	"making_3": {"name": "Baking", "chapter": 3, "cost": 24, "after": ["making_2", "kitchen_2"]},
 	"yard_1": {"name": "Fences", "chapter": 2, "cost": 5, "after": []},
 	"yard_2": {"name": "Parking", "chapter": 2, "cost": 8, "after": ["yard_1"]},
@@ -135,7 +135,7 @@ const NODES := {
 	"comfort_3": {"name": "Beds", "chapter": 2, "cost": 8, "after": ["comfort_2"]},
 	"comfort_4": {"name": "Picnics", "chapter": 3, "cost": 8, "after": ["comfort_2"]},
 	"comfort_5": {"name": "Festive", "chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
-	"metal_1": {"name": "Copper", "chapter": 3, "cost": 18, "after": []},
+	"metal_1": {"name": "Copper", "chapter": 3, "cost": 25, "after": ["making_2"]},
 	# Nobody gets here by one business alone.
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
@@ -275,12 +275,13 @@ static func drop_bad(state: Dictionary) -> void:
 	_drop_old_nodes(state)
 
 
-# Nodes that aren't in the tree any more, as those that opened each kind of stockpile aren't. What players had chipped into
-# one that wasn't open yet goes back to them.
+# What the nodes that opened each kind of stockpile cost each player.
+const OLD_NODES := {"garden_1": 5, "making_1": 6, "making_4": 9}
+
+
+# Nodes that aren't in the tree any more. What players had chipped into one that wasn't open yet goes back to them, and so
+# does what one that was open cost each of them. They go from the save with it, so it's only paid back once.
 static func _drop_old_nodes(state: Dictionary) -> void:
-	for node: Variant in state.nodes.keys():
-		if not NODES.has(node):
-			state.nodes.erase(node)
 	for node: Variant in state.chipped.keys():
 		if NODES.has(node):
 			continue
@@ -289,6 +290,14 @@ static func _drop_old_nodes(state: Dictionary) -> void:
 		if into is Dictionary:
 			for player: Variant in into:
 				state.spent[player] = int(state.spent.get(player, 0)) - int(into[player])
+	for node: Variant in state.nodes.keys():
+		if NODES.has(node):
+			continue
+		state.nodes.erase(node)
+		# Never below nothing, and what the console gave stays given.
+		for player: Variant in state.spent:
+			var spent := int(state.spent[player])
+			state.spent[player] = mini(spent, maxi(spent - OLD_NODES.get(node, 0), 0))
 
 
 const TREE_FIELDS := ["nodes", "tiers", "spent", "chipped", "share", "seen"]
