@@ -16,7 +16,7 @@ signal rename(till: int)
 # Its Edit: I'd like to change what it sells.
 signal edit(till: int)
 
-# Fits two goods side by side, each with its Keep, at any window size.
+# Fits two goods side by side, each with its Keep, in all but the smallest windows.
 const WIDTH := 520.0
 const WORDS := StorageApp.WORDS
 const WAITING := "%d waiting"
