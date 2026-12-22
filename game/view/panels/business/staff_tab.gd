@@ -228,7 +228,7 @@ func _let_go(name: String) -> Control:
 		var go := ChunkyButton.new([{"words": LET_GO}], _ask_if_sure.bind(true))
 		go.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 		return Chunky.row([go])
-	var words := Chunky.label(SURE % name, TillCard.WORDS, News.COLORS[News.WARNING])
+	var words := Chunky.label(SURE % Names.first_of(name), TillCard.WORDS, News.COLORS[News.WARNING])
 	words.can_trim = true
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER

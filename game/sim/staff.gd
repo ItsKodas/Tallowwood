@@ -1192,6 +1192,8 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 			return Homestead.NONSENSE
 		if fields.job != one.job:
 			one.post = 0
+			# What they made at the last one says nothing about this one.
+			one.erase("days")
 		one.job = fields.job
 	one.erase("moved_to")
 	if fields.has("works_in"):

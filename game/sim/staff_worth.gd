@@ -3,7 +3,7 @@ extends RefCounted
 
 # What each person on staff makes the place a day, on the host: a share of what's paid for the work they did, less their pay.
 #
-# Serving earns its share as it's paid for. Carrying goods into a shop, making food and picking crops only earn once what
+# Serving earns its share as it's paid for, halved between whoever took the order and whoever brought it. Carrying goods into a shop, making food and picking crops only earn once what
 # they worked on sells: until then it waits in state.unsold, {item: {step: {many, owed: {name: dollars}}}}, step being
 # "carried", "made", or "within" for the work in what a dish or pastry was made from. A sale pays out as many as it sold and
 # no more, and never more than was paid, so what the staff claim between them is never more than the stop sold. So carrying
@@ -14,10 +14,8 @@ extends RefCounted
 
 # Shares of an item's price. Together they're the whole of it, and food's MADE is of what making it adds.
 const SERVED := 0.25
-const CARRIED := 0.1
-const MADE := 0.65
-# Cut chips have no price. They're half the work in hot chips, as one of us still fries them.
-const CUT := 0.5
+const CARRIED := 0.2
+const MADE := 0.55
 const DAYS := 7
 # A day with fewer hours than this (hired at bedtime, say) isn't a day of its own: it's counted with the next.
 const LEAST_HOURS := 0.5
@@ -60,19 +58,21 @@ static func made_from(dish: String) -> float:
 	for item: String in recipe.takes:
 		cost += price_of(item) * recipe.takes[item]
 	var sells := price_of(dish)
-	var share: float = MADE
+	# Cut chips have no price of their own. Only one of us can fry them, so nobody else on staff has a share in that.
 	for hot: String in Dishes.HOT:
 		if Dishes.fried_from(hot) == dish:
 			sells = price_of(hot)
-			share = MADE * CUT
-	return maxf(sells - cost / recipe.gives, 0.0) * share
+	return maxf(sells - cost / recipe.gives, 0.0) * MADE
 
 
 func picked(name: String, item: String, many: int) -> void:
 	_wait(item, "made", many, {name: price_of(item) * MADE * many})
 
 
+# Never more waiting than there is, so carrying the same ones in again earns nothing more.
 func carried(name: String, item: String, many: int) -> void:
+	var waiting: int = _state().get("unsold", {}).get(item, {}).get("carried", {}).get("many", 0)
+	many = mini(many, _all_there(_state()).get(item, 0) - waiting)
 	_wait(item, "carried", many, {name: price_of(item) * CARRIED * many})
 
 
@@ -94,7 +94,9 @@ func turned(takes: Dictionary, item: String, many: int) -> void:
 # Every "sale" (Homestead.change): whoever served it, and whoever's work was in it.
 func sold(sale: Dictionary) -> void:
 	var paid := float(sale.paid)
-	_earn(sale.get("by", ""), paid * SERVED)
+	var by: String = sale.get("by", "")
+	for name: String in [by, sale.get("took", by)]:
+		_earn(name, paid * SERVED / 2.0)
 	var owed := _take(sale.item, sale.many)
 	var sum: float = owed.values().reduce(func(all, one): return all + one, 0.0)
 	# Someone who put too little in an honesty box, or food that sells for less than what's in it.

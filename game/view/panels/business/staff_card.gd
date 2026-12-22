@@ -23,7 +23,7 @@ const A_DAY := "$%d a day"
 const A_DAY_LOST := "-$%d a day"
 # Before their first day's done.
 const NEW := "Not known yet"
-const PROFIT_IS := "What this worker's serving, restocking, cooking and picking earned you, less pay, on an average day. It counts as things sell, over the last 7 days worked."
+const PROFIT_IS := "What this worker's serving, restocking, cooking and picking earned you, less pay, on an average day. It counts as things sell, over the last 7 days worked. Watering, tidying and what stock cost you aren't counted."
 
 var who: String
 var edit_button: ChunkyButton

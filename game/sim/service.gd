@@ -43,6 +43,8 @@ var _claims_since := 0.0
 var _leaning := {}
 # {customer id: the store or station the plate claimed for it came from}, for moving a claim on (bring).
 var _from := {}
+# {order: who took it}, for sharing out what it earns (StaffWorth.sold).
+var _taker := {}
 # Lots made, or stopped, since the orders were last worked out ([{id: table, dish}]), and state.prepping as last seen
 # ({name: job}). Until a pass sees a lot's plates its order still says Make it, so make_next counts it as still being made,
 # and nobody starts the same dish over in the second before the pass.
@@ -240,6 +242,7 @@ func take_order(name: String, till: int) -> String:
 	var first: Vector2 = Dishes.queue_spots(state, build)[0]
 	var order := MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n, first)
 	home.set_build(till, {"ticket": null, "served_by": name})
+	_taker[ticket.id] = name
 	work_out_now({ticket.id: order.merged(home.traffic.wait_for_food(ticket.id, till), true)})
 	return ""
 
@@ -258,6 +261,7 @@ func _off(id: int) -> void:
 	var from: int = _from.get(id, 0)
 	_home().change({"do": "meal_order", "id": id, "order": {}})
 	_from.erase(id)
+	_taker.erase(id)
 	if order.by != "" and _home().state.people.has(order.by):
 		_claim_next(order.by, order.dish, from)
 
@@ -273,6 +277,7 @@ func end_of_day() -> void:
 	_ticketed.clear()
 	_leaning.clear()
 	_from.clear()
+	_taker.clear()
 	if not _orders().is_empty():
 		_home().change({"do": "meal_orders"})
 
@@ -408,10 +413,12 @@ func bring(name: String, id: int) -> String:
 	line.paid += paid
 	var other: String = order.by
 	var from: int = _from.get(id, 0)
+	var took: String = _taker.get(id, name)
 	home.change({"do": "meal_order", "id": id, "order": {}})
 	_from.erase(id)
+	_taker.erase(id)
 	home.change({"do": "money", "money": state.money + paid})
-	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name})
+	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}.merged({"took": took} if took != name else {}))
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:
