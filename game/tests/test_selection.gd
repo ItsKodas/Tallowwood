@@ -289,11 +289,7 @@ func test_soil_and_moves_on_the_card(t):
 	t.eq(card.line, "Packed 0/1, set up 0/1", "how far it's got")
 	land.state.moves[id].by = KIM
 	card = Selection.card(land.state, SAM, Selection.of_one("moves", id), true, Vector2(41.0, 40.0))
-	t.eq(card.greyed, Hands.TOO_FAR_IN_BUILD, "someone else's, far from both ends")
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("moves", id), true, spot).greyed, "", "close by")
-	crate = put({"what": "crate", "cell": AT + Vector2i(20, 0), "slots": Bag.empty(4)}, SAM)
-	land.state.moves[id].ids = [crate]
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("moves", id), true, Vector2(41.0, 40.0)).greyed, "", "with something of mine in it, from anywhere")
+	t.eq(card.greyed, "", "someone else's, far from both ends")
 
 
 func test_describe_covers_the_one_offs(t):

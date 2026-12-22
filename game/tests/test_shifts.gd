@@ -279,9 +279,7 @@ func test_calling_one_off(t):
 	var id: int = land.state.next_id
 	t.eq(ask(SAM), "", "")
 	land.stand(JO, Vector2(80.5, 5.5))
-	t.eq(land.request(JO, "call_off_move", {"id": id}), Homestead.TOO_FAR, "a friend from far off")
-	land.stand(JO, BY_LANDING)
-	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "or from close by where it's going")
+	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "a friend, from far off")
 	t.ok(not land.state.moves.has(id), "")
 	id = land.state.next_id
 	t.eq(ask(SAM), "", "")
@@ -294,7 +292,7 @@ func test_calling_one_off(t):
 	id = land.state.next_id
 	t.eq(ask(SAM), "", "")
 	land.stand(JO, Vector2(80.5, 5.5))
-	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "something of mine's in it")
+	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "with something of mine in it")
 	t.eq(land.request(JO, "call_off_move", {"id": id}), Homestead.GONE, "")
 
 

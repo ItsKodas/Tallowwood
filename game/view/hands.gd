@@ -1291,7 +1291,7 @@ func _point_out_under(cell: Vector2i) -> void:
 			_put_mark(_tiles_of(under.kind, key), color)
 	if _adds_jobs() and not _job_of(under).is_empty():
 		words = ADD_JOB
-	if under.kind in ONLY_PLANNED:
+	if under.kind in ONLY_PLANNED and not _is_started(under):
 		words += "\n" + RIGHT_CANCELS
 	if _is_on_held(under, cell):
 		words += "\n" + _del_words(Rect2i())
@@ -1465,20 +1465,29 @@ func _why_not_shift(off: Vector2i) -> Array:
 	return [Shifting.why_not_land(state, Session.me, move, []), Shifting.zone_note(state, move)]
 
 
-# A right click in build mode with nothing from the tray in hand: the plan or planned move under the pointer is cancelled.
+# A right click in build mode with nothing from the tray in hand: the plan or planned move under the pointer is cancelled,
+# and whatever else is picked out stays so. A move someone's done some work on is only picked out, so one slip never loses it.
 func cancel_at_pointer() -> void:
 	if not in_build or mode != "" or build_tool != BuildMode.PLACE or _drag != "" or _moves_held:
 		return
 	var under := _thing_at_pointer()
 	if under.is_empty() or not under.kind in ONLY_PLANNED:
 		return
-	_hold(Selection.still_there(Session.state, Selection.of_one(under.kind, under.key)))
-	delete_selection()
+	var one := Selection.of_one(under.kind, under.key)
+	if _is_started(under):
+		_hold(Selection.still_there(Session.state, one))
+		return
+	for ask in Selection.to_clear(Session.state, Session.me, one, _adds_jobs()).asks:
+		Session.ask(ask[0], ask[1])
+
+
+func _is_started(under: Dictionary) -> bool:
+	return under.kind == "moves" and Shifts.is_started(Session.state, Session.state.moves[under.key])
 
 
 # Del, or the card's button, on what's picked out: plans are cancelled, whoever's they are, and the rest is marked to come
-# down in Plan, or comes down in Build, whoever put it up. Strings and roofs come
-# off and planned moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
+# down in Plan, or comes down in Build, whoever put it up. Strings and roofs come off and planned
+# moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
 func delete_selection() -> void:
 	var held := selection()
 	if held.is_empty() or _drag == SHIFTING or _moves_held:

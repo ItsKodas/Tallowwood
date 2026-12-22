@@ -193,27 +193,24 @@ func _why_in_use(ids: Array, move: Dictionary) -> String:
 	return ""
 
 
-# call_off_move: whoever planned it, or anyone with something of theirs in it, from anywhere. Anyone else from close by
-# either end.
+# call_off_move: anyone's, from anywhere, as with any plan. Everything in it stays where it is.
 func call_off(name: String, id: int) -> String:
 	var home := _home()
 	var state := home.state
 	if not state.moves.has(id):
 		return Homestead.GONE
 	var move: Dictionary = state.moves[id]
-	if move.by != name and not has_theirs(state, name, move):
-		var spot := home.spot_of(name)
-		if not ends_of(state, move).any(func(rect): return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK):
-			return Homestead.TOO_FAR
 	home.change({"do": "move_plan", "id": id, "move": null})
+	# Work lost is worth a word. One nobody had started just goes, like any one plan.
+	if is_started(state, move):
+		home.carpentry.tell_whose(name, {move.get("by", ""): 1})
 	return ""
 
 
-static func has_theirs(state: Dictionary, name: String, move: Dictionary) -> bool:
-	for one in move.ids + Shifting.riders(state, move).ids:
-		if state.builds.has(one) and state.builds[one].get("by", "") == name:
-			return true
-	return move.ats.any(func(at): return Carpentry.piece_at(state, at).get("built", "") == name)
+# Whether any of the work on it's been done.
+static func is_started(state: Dictionary, move: Dictionary) -> bool:
+	var whole := Shifting.halves(Shifting.work(state, move))
+	return move.pack < whole.x or move.set_up < whole.y
 
 
 # The tiles it covers where it is, and where it's going: [Rect2i, Rect2i], or [] if nothing in it is there.

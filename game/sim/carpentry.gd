@@ -156,6 +156,10 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 
 
+# Someone's told that a friend cancelled their plans from this many at once. Fewer than that they'd only be pestered.
+const WORTH_TELLING := 5
+
+
 # The plans between two places, anyone's, or only my own with mine_only. With wants, planned builds there go too. A plan's
 # only a mark that costs nothing, so anyone can cancel anyone's, from anywhere.
 func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, wants := false) -> String:
@@ -163,12 +167,34 @@ func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, want
 	var high := from.max(to)
 	var state := _home().state
 	var is_going := func(one: Dictionary) -> bool: return not mine_only or one.by == name
-	_drop_plans(name, state.plans.keys().filter(func(at): return at == at.clamp(low, high) and is_going.call(state.plans[at])))
-	if wants:
-		for id in wanted_in(state, low, high):
-			if is_going.call(state.wanted[id]):
-				_home().change({"do": "wanted", "id": id, "want": null})
+	var plans: Array = state.plans.keys().filter(func(at): return at == at.clamp(low, high) and is_going.call(state.plans[at]))
+	var things: Array = wanted_in(state, low, high).filter(func(id): return is_going.call(state.wanted[id])) if wants else []
+	var whose := _whose(plans.map(func(at): return state.plans[at]) + things.map(func(id): return state.wanted[id]))
+	_drop_plans(name, plans)
+	for id in things:
+		_home().change({"do": "wanted", "id": id, "want": null})
+	for who in whose.keys():
+		if whose[who] < WORTH_TELLING:
+			whose.erase(who)
+	tell_whose(name, whose)
 	return ""
+
+
+# How many of these each person planned: {name: how many}.
+static func _whose(some: Array) -> Dictionary:
+	var out := {}
+	for one in some:
+		var who: String = one.get("by", "")
+		out[who] = out.get(who, 0) + 1
+	return out
+
+
+# Everyone else whose plans went hears who cancelled them and how many.
+func tell_whose(name: String, whose: Dictionary) -> void:
+	whose.erase(name)
+	whose.erase("")
+	if not whose.is_empty():
+		_home().change({"do": "cleared_plans", "by": name, "whose": whose})
 
 
 func _drop_plans(name: String, list: Array) -> void:
@@ -190,23 +216,19 @@ static func how_many_planned(state: Dictionary, by := "") -> int:
 	return planned(state, by).values().reduce(func(sum, some): return sum + some.size(), 0)
 
 
-# Clear plans: every plan, planned build and planned move of mine, or everyone's. What's been started or built stays.
-# Whoever else had some hears who cleared them.
+# Clear plans: every plan, planned build and planned move of mine, or everyone's. What's been built or part built stays,
+# and a move part way through is called off with everything still where it was.
 func clear_plans(name: String, everyone: bool) -> String:
 	var land := _home()
 	var state := land.state
 	var gone := planned(state, "" if everyone else name)
-	var whose := {}
-	for one in gone.plans.map(func(at): return state.plans[at]) + gone.wants.map(func(id): return state.wanted[id]) + gone.moves.map(func(id): return state.moves[id]):
-		if one.get("by", "") != name:
-			whose[one.get("by", "")] = true
+	var whose := _whose(gone.plans.map(func(at): return state.plans[at]) + gone.wants.map(func(id): return state.wanted[id]) + gone.moves.map(func(id): return state.moves[id]))
 	_drop_plans(name, gone.plans)
 	for id in gone.wants:
 		land.change({"do": "wanted", "id": id, "want": null})
 	for id in gone.moves:
 		land.change({"do": "move_plan", "id": id, "move": null})
-	if not whose.is_empty():
-		land.change({"do": "cleared_plans", "by": name, "whose": whose.keys()})
+	tell_whose(name, whose)
 	return ""
 
 

@@ -79,6 +79,8 @@ var _top_downs: Array = []
 # Clear plans, just above the tray on the right, only while something's planned. It says how many.
 var _clear := ChunkyButton.new([])
 var _to_clear := 0
+# Where the job sheet is, or nothing: it can reach down to the tray, and Clear plans moves over for it.
+var beside := Rect2()
 # Follow me, with words and with only an icon. Switches: lit while the camera stays on me.
 var _follows: Array = []
 # Keys for what I'm placing, shown on the card: [] for none.
@@ -211,6 +213,8 @@ func _show_clear() -> void:
 		_clear.parts = [{"words": CLEAR_PLANS % many}]
 	_clear.size = _clear.get_combined_minimum_size()
 	_clear.position = Vector2(_box.position.x + _box.size.x - _clear.size.x, _box.position.y - _clear.size.y - GAP).round()
+	if beside.has_area() and beside.grow(GAP).intersects(_clear.get_global_rect()):
+		_clear.position.x = roundf(beside.position.x - global_position.x - _clear.size.x - GAP)
 
 
 # Lights Follow me, or not, without saying it was switched.

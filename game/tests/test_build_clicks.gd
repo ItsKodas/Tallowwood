@@ -491,7 +491,7 @@ func test_letting_go_in_build_adds_jobs(t):
 	finish()
 
 
-func test_del_in_plan_clears_mine_and_marks_the_rest(t):
+func test_del_in_plan_cancels_plans_and_marks_the_rest(t):
 	await begin()
 	main.build_mode.set_side(false)
 	var here := near(3, 3)

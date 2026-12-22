@@ -479,6 +479,7 @@ func _process(delta: float) -> void:
 		job_sheet.visible = (build_mode.is_on or worker.is_working()) and not worker.jobs.list.is_empty()
 		if job_sheet.visible:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
+		tray.beside = job_sheet.get_global_rect() if job_sheet.visible else Rect2()
 		tray.hint = _placing_keys() if build_mode.is_on else []
 		tray.holding = _holding() if build_mode.is_on else ""
 		tray.is_counted = hands.mode != Hands.MOVING
@@ -701,7 +702,8 @@ func _ask_to_clear_plans() -> void:
 	var all := Carpentry.how_many_planned(Session.state)
 	if all == 0:
 		return
-	var asking := ClearPlansPanel.new(Carpentry.how_many_planned(Session.state, Session.me), all)
+	var is_moving: bool = Session.state.get("moves", {}).values().any(func(move): return Shifts.is_started(Session.state, move))
+	var asking := ClearPlansPanel.new(Carpentry.how_many_planned(Session.state, Session.me), all, is_moving)
 	asking.sure.connect(func(everyone: bool):
 		Session.ask("clear_plans", {"everyone": everyone})
 		close_panel())
@@ -1100,7 +1102,8 @@ func _on_changed(change: Dictionary) -> void:
 	if change.do == "unlock":
 		_heard_unlock(change)
 	if change.do == "cleared_plans" and Session.me in change.whose:
-		around.news.say("%s cleared everyone's plans" % change.by, 4.0)
+		var many: int = change.whose[Session.me]
+		around.news.say("%s cancelled %s" % [change.by, "a plan of yours" if many == 1 else "%d of your plans" % many], 4.0)
 	if change.do == "tiers":
 		_heard_tiers(change)
 	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"]:

@@ -31,6 +31,8 @@ const TAKE_DOWN := "Take down"
 const MARK := "Mark to come down"
 const CANCEL := "Cancel plan"
 const CANCEL_ALL := "Cancel %d plans"
+const TOO := "Cancels 1 plan too"
+const TOO_ALL := "Cancels %d plans too"
 const CLEAR_MARKS := "Clear marks"
 const CALL_OFF := "Call off the move"
 # A planned move's card: whose it is, and how many swings are done of each end's.
@@ -119,7 +121,7 @@ static func to_build(state: Dictionary, box: Rect2i) -> Array:
 # "in_moves": things left alone as a planned move holds them}. Plans are cancelled at once, whoever's they are. In Plan
 # everything else is marked, or if it's all marked already, my marks in it are cleared. In Build built things come down,
 # whoever put them up. Strings and roofs come off, soil is cleared in Build, and a planned move is called off, in Plan or
-# Build, the host checking reach.
+# Build.
 static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: bool) -> Dictionary:
 	var marks: Dictionary = state.get("marks", {})
 	var busy := Shifting.moving(state) if not state.get("moves", {}).is_empty() else {"ids": {}, "ats": {}, "cells": {}}
@@ -227,10 +229,6 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 		_name_one(state, held, out)
 	if not held.moves.is_empty():
 		out.button = CALL_OFF
-		var move: Dictionary = state.get("moves", {}).get(held.moves[0], {})
-		if not move.is_empty() and move.by != me and not Shifts.has_theirs(state, me, move) \
-				and not Shifts.ends_of(state, move).any(func(rect): return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH):
-			out.greyed = Hands.TOO_FAR_IN_BUILD
 		return out
 	if not held.roofs.is_empty() or not held.strings.is_empty() or not held.soil.is_empty():
 		out.button = TAKE_DOWN
@@ -244,6 +242,9 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 	if held.plans.size() + held.wants.size() == many:
 		out.button = CANCEL if many == 1 else CANCEL_ALL % many
 		return out
+	# The button names what happens to the rest.
+	if did.plans > 0:
+		out.line = TOO if did.plans == 1 else TOO_ALL % did.plans
 	if in_build:
 		out.button = TAKE_DOWN
 		if did.plans == 0 and did.jobs.is_empty():
