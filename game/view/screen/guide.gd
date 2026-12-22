@@ -124,6 +124,11 @@ static func _build(what: String) -> Array:
 	return [{"words": "Build %s" % what}, Keys.part("build_mode")]
 
 
+# How far down the screen the hint comes, or 0 when there's none.
+func bottom() -> float:
+	return _note.get_global_rect().end.y if _note.is_visible_in_tree() else 0.0
+
+
 func show_state(state: Dictionary, corner: Rect2) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - _looked_at > LOOKS_EVERY:

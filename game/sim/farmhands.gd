@@ -173,6 +173,7 @@ func _water(walker: Dictionary, cells: Array) -> bool:
 			home.change({"do": "watered", "by": walker.name, "cells": [cell]})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
+			walker.farm.did = "watering"
 			walker.wait = WATERS_IN
 			return true
 	return _walk_to_tile(walker, cells)
@@ -195,6 +196,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")
+			walker.farm.did = "picking"
 			walker.wait = PICKS_IN
 			return true
 	return _walk_to_tile(walker, cells)
