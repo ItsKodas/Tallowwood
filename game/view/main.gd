@@ -1733,13 +1733,17 @@ func open_business(open_tab := "", open_zone := -1) -> void:
 	_open(business)
 
 
-# Asks what a till's to be called. Left empty, it goes back to its number.
+# Asks what a till's to be called. Left empty, it goes back to its number. Left as it was, nothing's sent, as a friend may have
+# renamed it since.
 func _rename_till(id: int) -> void:
 	if not Session.state.builds.has(id):
 		return
 	var numbered := Tills.numbered(Session.state, id)
-	around.notice.ask("What do you want to call it? Leave it empty for %s." % numbered, Tills.name_of(Session.state, id), Tills.NAME_LETTERS, {
-		"Rename": func(): Session.ask("till_name", {"id": id, "called": around.notice.typed()}),
+	var was := Tills.name_of(Session.state, id)
+	around.notice.ask("What do you want to call it? Leave it empty for %s." % numbered, was, Tills.NAME_LETTERS, {
+		"Rename": func():
+			if around.notice.typed() != was:
+				Session.ask("till_name", {"id": id, "called": around.notice.typed()}),
 		"Back": func(): pass})
 
 
@@ -1747,10 +1751,11 @@ func _rename_till(id: int) -> void:
 func _rename_zone(id: int) -> void:
 	if not Session.state.get("zones", {}).has(id):
 		return
-	around.notice.ask("What do you want to call this shop?", Session.state.zones[id].name, Zones.NAME_LETTERS, {
+	var was: String = Session.state.zones[id].name
+	around.notice.ask("What do you want to call this shop?", was, Zones.NAME_LETTERS, {
 		"Rename": func():
 			var typed := Looks.tidy(around.notice.typed(), Zones.NAME_LETTERS)
-			if typed != "":
+			if typed != "" and typed != was:
 				Session.ask("zone", {"do": "rename", "id": id, "name": typed}),
 		"Back": func(): pass})
 
@@ -2266,7 +2271,7 @@ func _what_now() -> Array:
 static func _away_first(state: Dictionary, till: Dictionary, line: Array) -> Array:
 	var away := Zones.not_in_a_shop(state, till)
 	var called := Tills.given_name(till)
-	return ([{"words": called}] if called != "" else []) + ([{"words": away}] if away != "" else []) + line
+	return ([{"words": called + ":"}] if called != "" else []) + ([{"words": away}] if away != "" else []) + line
 
 
 # What a counter or bell says on hover: how to serve, or why I can't.
