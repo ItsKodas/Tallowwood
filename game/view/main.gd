@@ -1194,9 +1194,13 @@ func _aim_light(delta: float) -> void:
 # Where the mouse points my light, or null while it's on something that isn't there to be lit: a panel, the hotbar, a list, me, or the
 # ground right by my feet.
 func _light_spot() -> Variant:
-	if not _has_mouse() or get_viewport().gui_get_hovered_control() != null or hands.is_on_me():
+	if not _has_mouse() or get_viewport().gui_get_hovered_control() != null:
 		return null
-	var at: Vector2 = _mine_look.under(screen.line_through(_pointer)) if folks.place == Mine.IN_MINE else hands.ground_under.call(_pointer)
+	var is_in_mine := folks.place == Mine.IN_MINE
+	var at: Vector2 = _mine_look.under(screen.line_through(_pointer)) if is_in_mine else hands.ground_under.call(_pointer)
+	# Close to a slab I'm drawn over part of it, and rock behind me is still what's pointed at.
+	if hands.is_on_me() and not (is_in_mine and Mine.is_rock(Vector2i(at.floor()))):
+		return null
 	return at if at.distance_to(folks.spot) > Folks.AIMS_NEAR else null
 
 

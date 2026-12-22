@@ -69,6 +69,9 @@ const MARK_FAR := Color("b3a78f")
 # Who I'm pointing at is this far to either side of their middle, and this high.
 const PERSON_WIDE := 0.3
 const PERSON_HIGH := 1.2
+# How much of me the mouse can be on without my light turning: the middle, so there's little it can't point at behind me.
+const MY_WIDE := 0.2
+const MY_HIGH := 0.8
 # How far in front of me Use ahead looks for something to work at.
 const SPACE_AHEAD := 1.2
 # How high each thing stands, for pointing at it.
@@ -688,7 +691,7 @@ func person_at_pointer(people: Array) -> Person:
 
 # Whether the mouse is on my own character, as drawn.
 func is_on_me() -> bool:
-	return _off_pointer(_folks.spot, PERSON_HIGH) < PERSON_WIDE
+	return _off_pointer(_folks.spot, MY_HIGH) < MY_WIDE
 
 
 # In the middle of a swing, or of holding the button down on something.
