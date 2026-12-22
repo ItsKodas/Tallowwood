@@ -97,7 +97,7 @@ goes to town, sleeps or leaves, and is never saved.
   reload, so reloading never gives more.
 - [ ] `from` is said in words: a driver's own name if they have one ("off Baz's old truck"), or else what they drive ("off a
   caravan"). A small piece of news says something was left, at most once a day.
-- [ ] The bay shows each piece lying on it, by kind, up to six, with the SCRAP WANTED sign.
+- [ ] The bay shows each piece lying on it, by kind, up to six, with the SCRAP sign.
 - [ ] Clicking a bay opens `ScrapStrip`, along the bottom like the mill's. Opening asks `scrap_start {id}`, which gives the
   first piece nobody's on. Three short parts, 10 to 20 seconds a piece: hold each bolt and drag it round until it drops,
   drag the copper off the frame along its length, then flick each bit into the copper tray and each bit of rust into the

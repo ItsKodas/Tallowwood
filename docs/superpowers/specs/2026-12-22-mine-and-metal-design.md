@@ -180,7 +180,7 @@ Aluminium from drink cans was cut, as the town already sells awnings and chairs.
 
 The second way into metal, beside the mine and not behind it. It needs the Copper node but never the lease.
 
-- **The scrap bay** is a marked patch by the car park with a SCRAP WANTED sign. Now and then a driver who has stopped leaves
+- **The scrap bay** is a marked patch by the car park with a SCRAP sign. Now and then a driver who has stopped leaves
   something there, glad to be rid of it. Nobody has to be standing by, and it costs nothing.
 - **What turns up:** old radiators, copper pipe and old wiring at first. Worn leaf springs, bent bullbars and old rail join
   them with the smithy, so no steel piles up before it has a use.
