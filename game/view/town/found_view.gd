@@ -3,15 +3,19 @@ extends Control
 
 # Being found at three in the morning, as whoever's found sees it: their eyes shut as they drop, and open on someone coming with a
 # flashlight. Once they've had a word it goes black, and who found whom shows in the game's letters, as it does in the cab, until
-# the morning. Holding any key skips to the black. It's over the HUD. Nobody else sees any of it.
+# the morning. Holding any key skips to the black. It's over the HUD. Everyone else only sees it go black with them, and who's
+# being brought home.
 
 const HOLDS := 1.0
 const HINT := "Hold any key to skip"
 const FROM_EDGE := 16.0
 
-# How long it's been on, in real seconds, and how long I've held a key, from 0 to 1.
+# How long it's been on, in real seconds, how far into my scene that is, and how long I've held a key, from 0 to 1.
+var gone := 0.0
 var since := 0.0
 var held := 0.0
+# Whether it's me who's being found.
+var _is_mine := false
 var _dark := 0.0
 var _has_let_go := false
 var _has_skipped := false
@@ -28,17 +32,35 @@ func _init() -> void:
 
 
 func start() -> void:
+	gone = 0.0
 	since = 0.0
 	held = 0.0
 	_has_let_go = false
 	_has_skipped = false
 
 
+func step(seconds: float) -> void:
+	gone += seconds
+	since += seconds
+
+
 # Once a frame while I'm lying in this scene.
 func show_scene(scene: Dictionary) -> void:
-	_dark = Finding.darkness(scene, since)
-	_words.lines = FoundWords.in_the_black(scene)
-	_words.modulate.a = smoothstep(0.5, 1.0, _dark) if since >= Finding.fades_from(scene) else 0.0
+	_is_mine = true
+	_show(Finding.darkness(scene, since), Finding.goes_black(scene, since), FoundWords.in_the_black(scene))
+
+
+# Once a frame for everyone else: the black alone, as the longest scene goes black, and who's being brought home.
+func show_black(in_state: Dictionary) -> void:
+	_is_mine = false
+	var black := Finding.goes_black(Finding.longest(in_state), gone)
+	_show(black, black, FoundWords.bringing(Finding.scenes(in_state)))
+
+
+func _show(dark: float, words_dark: float, lines: Array[String]) -> void:
+	_dark = dark
+	_words.lines = lines
+	_words.modulate.a = smoothstep(0.5, 1.0, words_dark)
 	_words.queue_redraw()
 	queue_redraw()
 	visible = true
@@ -73,7 +95,7 @@ func _hint() -> Array:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Brush.DARK, _dark))
-	if _has_skipped:
+	if not _is_mine or _has_skipped:
 		return
 	var brush := Brush.new(self)
 	brush.line(_hint(), size - Vector2.ONE * FROM_EDGE - brush.line_size(_hint()), Chunky.FAINT)

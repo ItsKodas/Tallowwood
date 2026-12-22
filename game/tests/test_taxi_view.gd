@@ -61,7 +61,7 @@ func test_late_ring_says_how_long_in_town(t):
 
 func test_ring_is_greyed_with_the_reason(t):
 	t.eq(TaxiApp.why_not(a_day(9.0), SAM), "")
-	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.NOT_RUNNING)
+	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.not_running(Town.IN_TOWN))
 	t.eq(TaxiApp.why_not(a_day(9.0, {"out": cab("waiting", 3 * 24 + 9.0, 3 * 24 + 9.4)}), SAM), Taxi.WAITING)
 	var poor := a_day(9.0)
 	poor.money = 9

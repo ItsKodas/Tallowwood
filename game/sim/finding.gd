@@ -3,7 +3,7 @@ extends RefCounted
 
 # Three in the morning, with someone still in town or at the mine. They pass out where they are, and one of the locals comes along
 # with a flashlight, has a word, and drives them home: Bert in town, Glenys at the mine. Then the day ends as it always does. The
-# clock stands still for it. The host's only, apart from what's static.
+# clock stands still for it, though Wal's cabs drive on (see now). The host's only, apart from what's static.
 #
 # state.finding is the scenes there are, [] when there are none. Everyone who dropped near enough to be found together has one:
 #   place: where, in Places.
@@ -11,15 +11,18 @@ extends RefCounted
 #   who: everyone they find in that place, for the words, and near: those lying here.
 #   way: the spots they walk along to them, in the place's own cells. The last is a step short.
 #   at: where the one they walk up to is lying.
-#   says: which of their lines it is.
+#   says: which of their lines it is, and then: which way the words in the black end.
+#   is_short: whether this game's seen them come for someone before. Then it's over sooner.
+# state.finders is kept for good: {who: which line they said last}, for everyone who's ever come.
 # Each PC plays it by its own clock from when it hears of it, so all of it's worked out from how long that's been. Whoever's lying there
 # has {"out": {at, late}}: see Rescue.is_late. Where there's only room to lie one way, it has that facing as well.
 
 const BY := {Town.IN_TOWN: "Bert", Mine.IN_MINE: "Glenys"}
 # Where each comes from: Bert's out of his shop, and Glenys along the track.
 const COMES_FROM := {Town.IN_TOWN: Vector2i(32, 15), Mine.IN_MINE: Vector2i(33, 60)}
-# How many tiles of the way are walked in sight, and the least that's worth seeing.
+# How many tiles of the way they come from, the first time and after, and the least that's worth seeing.
 const TILES := 6
+const TILES_SHORT := 3
 const TILES_AT_LEAST := 3
 # Anyone this many tiles' walk from someone is found with them.
 const TOGETHER := 6
@@ -33,10 +36,11 @@ const SHUTS := 0.4
 const WALKS_FROM := 1.2
 const OPENS := 0.5
 # Once they're there: a look, and what they say, and then the black, with its words.
-const LOOKS := 0.3
-const SAYS := 2.6
-const FADES := 0.8
-const DARK := 2.6
+const FULL := {"looks": 0.3, "says": 2.6, "fades": 0.8, "dark": 2.6}
+# After the first time, they're talking before they've quite got there.
+const SHORT := {"looks": -0.4, "says": 2.2, "fades": 0.5, "dark": 1.1}
+
+const NOBODY_YET := -1
 
 var _since := 0.0
 # Who's had enough of it.
@@ -76,28 +80,47 @@ static func _long(scene: Dictionary) -> float:
 	return out
 
 
+static func _times(scene: Dictionary) -> Dictionary:
+	return SHORT if scene.get("is_short", false) else FULL
+
+
 # When, from the start, they speak, it starts to go black, and it's over.
 static func says_from(scene: Dictionary) -> float:
-	return WALKS_FROM + _long(scene) / SPEED + LOOKS
+	return WALKS_FROM + _long(scene) / SPEED + _times(scene).looks
 
 
 static func fades_from(scene: Dictionary) -> float:
-	return says_from(scene) + SAYS
+	return says_from(scene) + _times(scene).says
 
 
 static func lasts(scene: Dictionary) -> float:
-	return fades_from(scene) + FADES + DARK
+	return fades_from(scene) + _times(scene).fades + _times(scene).dark
+
+
+# How far it's gone black at the end, from 0 to 1, for whoever's found and for everyone at the stop.
+static func goes_black(scene: Dictionary, since: float) -> float:
+	return smoothstep(0.0, _times(scene).fades, since - fades_from(scene))
+
+
+# The one that's on for longest, which the stop goes by.
+static func longest(in_state: Dictionary) -> Dictionary:
+	return scenes(in_state).reduce(func(best, scene): return scene if lasts(scene) > lasts(best) else best)
+
+
+# Whether everyone's eyes have been shut by then, for what mustn't be seen to go: Wal's cab at the rank, which would be over them.
+static func have_shut(since: float) -> bool:
+	return since >= DROPS + SHUTS
 
 
 # How black it is for whoever's found, from 0 to 1.
 static func darkness(scene: Dictionary, since: float) -> float:
 	var shut := smoothstep(DROPS, DROPS + SHUTS, since) * (1.0 - smoothstep(WALKS_FROM, WALKS_FROM + OPENS, since))
-	return maxf(shut, smoothstep(0.0, FADES, since - fades_from(scene)))
+	return maxf(shut, goes_black(scene, since))
 
 
 # Where whoever finds them is by then: {at, facing}, or {} while nobody's come yet.
 static func finder_at(scene: Dictionary, since: float) -> Dictionary:
-	if since < DROPS + SHUTS:
+	if not have_shut(since):
 		return {}
 	var left := maxf(since - WALKS_FROM, 0.0) * SPEED
 	var way: Array = scene.way
@@ -110,13 +133,13 @@ static func finder_at(scene: Dictionary, since: float) -> Dictionary:
 
 
 # It's three. If anyone's in town or at the mine, they're all found first: gives whether there's that to wait for. Whoever's in a cab
-# is home already, and whoever's up at the stop drops where they are too, so nobody can lie down once it's struck.
+# rides on home, and isn't sore, and whoever's up at the stop drops where they are too, so nobody can lie down once it's struck.
 func starts() -> bool:
 	var home := _home()
 	var state := home.state
 	if not BY.keys().any(func(place): return not _up_in(place).is_empty()):
 		return false
-	home.taxi.bring_riders_home()
+	home.today.rode_home = home.today.get("rode_home", []) + home.taxi.riders()
 	var all := []
 	var found := []
 	for place: String in BY:
@@ -135,7 +158,13 @@ func starts() -> bool:
 	_skipped.clear()
 	home.change({"do": "clock", "hour": state.hour, "cook": state.get("cook_clock", 0.0)})
 	home.change({"do": "finding", "scenes": all})
+	home.taxi.leave_now()
 	return true
+
+
+# The time for Wal's cabs, in Pages.now units: while everyone else's stands still, theirs goes on.
+func now() -> float:
+	return Pages.now(_home().state) + (_since / Day.SECONDS_AN_HOUR if is_on(_home().state) else 0.0)
 
 
 # Everyone here in a place and still on their feet.
@@ -182,6 +211,11 @@ func _scenes_in(place: String, who: Array) -> Array:
 	var steps := _steps_from(COMES_FROM[place], blocked, {})
 	var left := who.duplicate()
 	left.sort_custom(func(a, b): return _far(steps, spots[a]) < _far(steps, spots[b]))
+	var by: String = BY[place]
+	var last: int = state.get("finders", {}).get(by, NOBODY_YET)
+	var lines := range(FoundWords.SAYS[by].size()).filter(func(i): return i != last)
+	var says: int = lines[randi() % lines.size()]
+	var then := randi() % FoundWords.AND_THEN.size()
 	var out := []
 	while not left.is_empty():
 		var first: Vector2 = spots[left[0]]
@@ -189,8 +223,8 @@ func _scenes_in(place: String, who: Array) -> Array:
 		var is_near := func(name: String) -> bool: return name == left[0] or _far(walk, spots[name]) <= TOGETHER
 		var near := left.filter(is_near)
 		left = left.filter(func(name): return not name in near)
-		var says: int = randi() % FoundWords.SAYS[BY[place]].size()
-		out.append({"place": place, "by": BY[place], "who": who, "near": near, "at": first, "way": way_to(state, place, first), "says": says})
+		var way := way_to(state, place, first, TILES if last == NOBODY_YET else TILES_SHORT)
+		out.append({"place": place, "by": by, "who": who, "near": near, "at": first, "way": way, "says": says, "then": then, "is_short": last != NOBODY_YET})
 	return out
 
 
@@ -214,26 +248,22 @@ static func _steps_from(from: Vector2i, blocked: Obstacles, avoid: Dictionary) -
 	return out
 
 
-# The end of the way to someone lying at a spot, a few tiles of it: always open floor, and never over a lantern that's standing on it, or
-# through Wal's cab. They come from the way in, unless one of those is in the way of that too near to them to see anyone come.
-static func way_to(in_state: Dictionary, place: String, at: Vector2) -> Array:
+# The end of the way to someone lying at a spot, a few tiles of it: always open floor, and never over a lantern that's standing on it.
+# They come from the way in, unless a lantern's in the way of that too near to them to see anyone come.
+static func way_to(in_state: Dictionary, place: String, at: Vector2, tiles := TILES) -> Array:
 	var blocked := Places.blocked(place)
 	var to := Vector2i(at.floor())
-	var avoid := _in_the_way(in_state, place)
+	var avoid := _standing_lanterns(in_state) if place == Mine.IN_MINE else {}
 	avoid.erase(to)
 	var steps := _steps_from(to, blocked, avoid)
-	# Hemmed in right up against the cab.
-	if steps.size() == 1:
-		avoid = {}
-		steps = _steps_from(to, blocked, avoid)
 	var from_way_in := _steps_from(COMES_FROM[place], blocked, {})
 	var from := to
 	for cell: Vector2i in steps:
-		if steps[cell] <= TILES and from_way_in.get(cell, Mine.FAR) < from_way_in.get(from, Mine.FAR):
+		if steps[cell] <= tiles and from_way_in.get(cell, Mine.FAR) < from_way_in.get(from, Mine.FAR):
 			from = cell
 	if steps[from] < TILES_AT_LEAST:
 		for cell: Vector2i in steps:
-			if steps[cell] <= TILES and steps[cell] > steps[from]:
+			if steps[cell] <= tiles and steps[cell] > steps[from]:
 				from = cell
 	var cells := [from]
 	while cells[-1] != to:
@@ -252,17 +282,12 @@ static func _nearer(cell: Vector2i, steps: Dictionary, blocked: Obstacles) -> Ve
 	return cell
 
 
-# The tiles there's a lantern standing on, or Wal's cab.
-static func _in_the_way(in_state: Dictionary, place: String) -> Dictionary:
+static func _standing_lanterns(in_state: Dictionary) -> Dictionary:
 	var out := {}
-	var all := Lanterns.all(in_state) if place == Mine.IN_MINE else {}
+	var all := Lanterns.all(in_state)
 	for i: int in all:
 		if all[i] % Lanterns.DARK == Lanterns.STANDS:
 			out[Hill.cell_of(i)] = true
-	var cab := Rect2(Taxi.RANKS[place].at - Taxi.SIZE / 2.0, Taxi.SIZE).grow(0.4)
-	for cell: Vector2i in Plot.cells(Rect2i(Vector2i(cab.position.floor()), Vector2i(cab.size.ceil()) + Vector2i.ONE)):
-		if cab.has_point(Vector2(cell) + Vector2.ONE * 0.5):
-			out[cell] = true
 	return out
 
 

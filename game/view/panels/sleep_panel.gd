@@ -10,7 +10,7 @@ signal sure(bed: int, wake: float)
 signal taken
 
 const WIDTH := 300.0
-const TOGETHER := "Once half of everyone here is asleep, the night goes faster. Once everyone is, it's morning. You can get up again with Z."
+const TOGETHER := "Once half of everyone here is asleep, and nobody's still out, the night goes faster. Once everyone is, it's morning. You can get up again with Z."
 const ALONE := "Morning comes once you're asleep."
 const WHEN := "When would you like to wake up?"
 const EARLY_TOGETHER := "Time goes by fast once everyone here is asleep. You can get up again with {sleep}."

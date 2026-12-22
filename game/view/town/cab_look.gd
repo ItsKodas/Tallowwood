@@ -397,7 +397,9 @@ static func _at_the_rank(in_state: Dictionary, now: float, place: String, seen: 
 		seen.erase(filled)
 	var is_filled := seen.has(filled)
 	var anyone := Taxi.who_is_at(in_state, place).any(func(name): return Homestead.where_of(in_state, name) == place)
-	var is_wanted := anyone and not _waits_at_rank(in_state, place)
+	# At three it's gone once everyone's eyes have shut, or it'd be over whoever dropped beside it: see Finding.
+	var is_night_over := Finding.is_on(in_state) and Finding.have_shut(_seconds(now - Pages.now(in_state)))
+	var is_wanted := anyone and not _waits_at_rank(in_state, place) and not is_night_over
 	var is_parked := is_wanted and (is_filled or not on_the_road and now >= stands_from)
 	# Whether it gives way is decided once, and then it's drawn driving off until it's out of sight, whoever hops in or leaves
 	# meanwhile.

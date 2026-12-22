@@ -9,18 +9,26 @@ const SAYS := {
 		"Three in the morning. The rock'll still be here tomorrow.",
 		"There's softer places to sleep than that.",
 		"Thought I'd left a light on.",
+		"There's a bed with your name on it, and this isn't it.",
+		"Even the wombats have knocked off.",
+		"I weigh trucks, not people. Up you get.",
+		"There's a thermos in the ute. Mind your head.",
 	],
 	"Bert": [
 		"We shut at five, you know.",
 		"Thought someone had dropped a swag. Come on, home.",
 		"Thought someone had left me another bag of old clothes.",
 		"If you're after a bed, I've only got the one, and it's mine.",
+		"I've had couches come in looking better than you.",
+		"I've seen better beds than that, and sold most of them.",
+		"The ute's round the back. Mind the lamp on the seat.",
+		"Even the magpies are in bed.",
 	],
 }
 # In the black: who found whom, and where, then the rest under it.
 const FOUND := {Town.IN_TOWN: "%s found %s in town", Mine.IN_MINE: "%s found %s at the mine"}
 const AND_THEN: Array[String] = ["and drove them home.", "and gave them a lift home.", "and got them home to bed."]
-# On the morning's card, and to whoever's at the stop as it happens.
+# On the morning's card, and to everyone else as it happens.
 const ON_CARD := {Town.IN_TOWN: "%s found %s in town.", Mine.IN_MINE: "%s found %s at the mine."}
 const STAYED_UP := "%s stayed up too late and passed out."
 const BRINGING := {Town.IN_TOWN: "%s is bringing %s home from town.", Mine.IN_MINE: "%s is bringing %s home from the mine."}
@@ -31,12 +39,12 @@ static func says(scene: Dictionary) -> String:
 
 
 static func in_the_black(scene: Dictionary) -> Array[String]:
-	return [FOUND[scene.place] % [scene.by, TownWords.names(scene.who)], AND_THEN[scene.says % AND_THEN.size()]]
+	return [FOUND[scene.place] % [scene.by, TownWords.names(scene.who)], AND_THEN[scene.then]]
 
 
-# For whoever's up at the stop: one line for each place.
-static func bringing(scenes: Array) -> Array:
-	var out := []
+# For everyone who isn't being found: one line for each place.
+static func bringing(scenes: Array) -> Array[String]:
+	var out: Array[String] = []
 	for scene: Dictionary in scenes:
 		var line: String = BRINGING[scene.place] % [scene.by, TownWords.names(scene.who)]
 		if not line in out:

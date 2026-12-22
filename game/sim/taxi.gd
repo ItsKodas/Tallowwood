@@ -379,18 +379,9 @@ func forget(name: String) -> void:
 
 # The day's over: anyone in town, riding or in the mine is back at the stop, and there are no cabs. Nobody pays.
 func bring_everyone_home() -> void:
-	_bring_home(who_is_away(_home().state))
-
-
-# It's three, and only those in a cab get home by themselves: see Finding.
-func bring_riders_home() -> void:
-	_bring_home(who_is_away(_home().state).filter(func(name): return Homestead.where_of(_home().state, name) == Town.RIDING))
-
-
-func _bring_home(names: Array) -> void:
 	var home := _home()
 	var landed: Array = []
-	for name: String in names:
+	for name in who_is_away(home.state):
 		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
@@ -399,8 +390,20 @@ func _bring_home(names: Array) -> void:
 			_put(key, {})
 
 
+# Everyone in a cab.
+func riders() -> Array:
+	return _home().connected().filter(func(name): return Homestead.where_of(_home().state, name) == Town.RIDING)
+
+
+# It's three: Wal goes with whoever's already in, and waits for nobody else.
+func leave_now() -> void:
+	for key in HOMEWARD:
+		if cab_of(_home().state, key).get("doing", "") == "waiting":
+			_leave(key)
+
+
 func step(_seconds: float) -> void:
-	var now := Pages.now(_home().state)
+	var now := _home().finding.now()
 	_step_out(now)
 	for key in HOMEWARD:
 		_step_home(key, now)
@@ -442,7 +445,7 @@ func _step_home(key: String, now: float) -> void:
 func _leave(key: String) -> void:
 	var home := _home()
 	var cab := cab_of(home.state, key)
-	var now := Pages.now(home.state)
+	var now := home.finding.now()
 	if cab.riders.is_empty():
 		_put(key, {})
 		if key == "out":
@@ -495,7 +498,7 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
-	var now := Pages.now(home.state)
+	var now := home.finding.now()
 	_put(key, cab.merged({"at": now, "until": now + DROPS_OFF, "riders": [], "holds": {}}, true))
 	home.change({"do": "taxi", "what": "home", "cab": key, "by": cab.by, "riders": arrived, "from": from})
 
@@ -587,7 +590,7 @@ func _put(key: String, cab: Dictionary) -> void:
 		if x != stand_of(home.state).x:
 			home.change({"do": "taxi_cab", "cab": "stand", "taxi": x})
 	if key != "out" and cab.is_empty() and was.get("doing", "") == "going":
-		home.change({"do": "taxi_cab", "cab": "left_at", "taxi": Pages.now(home.state)})
+		home.change({"do": "taxi_cab", "cab": "left_at", "taxi": home.finding.now()})
 	home.change({"do": "taxi_cab", "cab": key, "taxi": cab})
 
 

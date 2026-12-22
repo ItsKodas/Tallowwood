@@ -25,6 +25,10 @@ const JOIN := "%s %s. Ring Wal's Cabs on your phone to %s."
 const JOIN_WAITING := "%s %s. Wal's cab is waiting by the road."
 const JOIN_LATE := "%s %s. It's too late to ring for a cab there today."
 const AT := {Town.IN_TOWN: "in town", Mine.IN_MINE: "at the mine"}
+# For whoever's in bed: who's keeping the night from going faster, all in one place or not. And for them: that the rest are in bed.
+const STILL := "%s still %s."
+const STILL_OUT := "%s still out."
+const IN_BED := "%s gone to bed."
 # A list of things names this many kinds, then how many more.
 const MOST_THINGS := 2
 # What Ray, Col or Dot remember, said as their hello: to whoever placed the order, and to anyone else.
@@ -42,6 +46,23 @@ static func names(list: Array) -> String:
 		return "%s and %s" % [", ".join(list.slice(0, -1)), list[-1]]
 	var others := list.size() - 3
 	return "%s and %d %s" % [", ".join(list.slice(0, 3)), others, "other" if others == 1 else "others"]
+
+
+# Who's still out, and where, or "" if nobody is.
+static func still_out(in_state: Dictionary) -> String:
+	var who := Homestead.still_out(in_state)
+	if who.is_empty():
+		return ""
+	var where := Homestead.where_of(in_state, who[0])
+	var are := names(who) + ("'s" if who.size() == 1 else " are")
+	if AT.has(where) and who.all(func(name): return Homestead.where_of(in_state, name) == where):
+		return STILL % [are, AT[where]]
+	return STILL_OUT % are
+
+
+# Everyone at the stop has gone to bed.
+static func in_bed(who: Array) -> String:
+	return IN_BED % (names(who) + ("'s" if who.size() == 1 else " have"))
 
 
 # What a taxi change says to me, where I am, or "" when it's not for me. Lines go to the players each is about: the cab coming

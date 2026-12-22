@@ -284,7 +284,7 @@ func test_the_day_ends_with_everyone_at_the_stop(t):
 	t.eq(Taxi.who_is_at(land.state, Town.IN_TOWN), [], "")
 	t.eq(land.people_here(), [SAM, JO], "")
 	t.ok([SAM, JO].all(func(name): return Plot.is_land(Vector2i(land.spot_of(name).floor()))), "both on the land")
-	t.eq(land.state.report.passed_out, [SAM, JO], "both counted as up all night, as anyone at the stop would be")
+	t.eq(land.state.report.passed_out, [SAM], "up all night, as anyone at the stop would be, but Jo was on the way home")
 
 
 func test_no_traffic_for_town_players(t):
