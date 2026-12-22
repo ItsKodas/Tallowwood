@@ -27,6 +27,9 @@ const ARROW_SIZE := 11.0
 const WAY_OUT := "Way out"
 const WAY_OUT_DOWN := 36.0
 const WAY_OUT_CELLS := 15
+const WAY_OUT_STAYS := deg_to_rad(36.0)
+# How long it's been wrong for before it turns, so squeezing past a corner doesn't make it jump and back.
+const WAY_OUT_WAITS := 0.12
 const WAY_OUT_COLOUR := Color("9a8f86")
 const WAY_OUT_SHINE := Color("c4b8a6")
 const ON_IT := "%s's on it"
@@ -55,9 +58,12 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
-# Which way's out of the mine from my tile, and what that was worked out for.
-var _way_out := Vector2.ZERO
+# The tile to walk at to get out of the mine (see Mine.way_out), and what that was worked out for.
+var _way_out := Mine.NOWHERE
 var _way_out_for := []
+# Which of eight ways it points, or -1, and when that was last still right.
+var _way_out_shown := -1
+var _way_out_since := 0.0
 # Its pixels for each way it points, as GuideMarks.arrow_pixels has them.
 var _way_out_arrows := {}
 
@@ -170,20 +176,27 @@ func _draw() -> void:
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(Vector2(size.x, low) - room).round(), room))
 
 
-# Follows the way I'd walk, not straight there through the rock. Worked out again only when I'm on another tile or the floor's changed.
+# Follows the way I'd walk, not straight there through the rock. It points the way the keys would take me, so holding those is all it
+# takes. Worked out again only when I've moved or the floor's changed.
 func _draw_way_out(brush: Brush) -> void:
-	if _main.folks.place != Mine.IN_MINE or not Mine.is_underground(_main.folks.spot):
+	if _main.folks.place != Mine.IN_MINE or _main.folks.is_riding() or not Mine.is_underground(_main.folks.spot):
+		_way_out = Mine.NOWHERE
+		_way_out_for = []
+		_way_out_shown = -1
 		return
 	var spot: Vector2 = _main.folks.spot
-	var now := [Vector2i(spot.floor()), Mine.floors]
+	var now := [spot, Mine.floors]
 	if now != _way_out_for:
 		_way_out_for = now
-		_way_out = Mine.way_out(spot)
-	if _way_out == Vector2.ZERO:
+		_way_out = Mine.way_out(spot, _way_out)
+	if _way_out == Mine.NOWHERE:
 		return
-	var from := _main.screen.on_screen(Vector3(spot.x, 0.0, spot.y))
-	var towards := _main.screen.on_screen(Vector3(spot.x + _way_out.x, 0.0, spot.y + _way_out.y)) - from
-	var way := posmod(roundi(towards.angle() / (PI / 4.0)), 8)
+	var way := way_shown(Vector2(_way_out) + Vector2.ONE * 0.5 - spot, _way_out_shown)
+	if way == _way_out_shown:
+		_way_out_since = _time
+	elif _way_out_shown < 0 or _time - _way_out_since > WAY_OUT_WAITS:
+		_way_out_shown = way
+	way = _way_out_shown
 	if not _way_out_arrows.has(way):
 		_way_out_arrows[way] = GuideMarks.arrow_pixels(way, WAY_OUT_CELLS, WAY_OUT_COLOUR, WAY_OUT_SHINE)
 	var each := Pixels.of(self)
@@ -192,6 +205,15 @@ func _draw_way_out(brush: Brush) -> void:
 	for one in _way_out_arrows[way]:
 		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
 	brush.words(WAY_OUT, middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+
+
+# Which of eight ways an arrow points on the screen for a way on the ground, round from right: the one whose keys walk nearest to it. was is
+# how it points now, or -1. It stays that way until it's well off, or halfway between two it would flicker as I walked.
+static func way_shown(way: Vector2, was := -1) -> int:
+	var on_screen := Vector2(way.dot(Iso.right()), -way.dot(Iso.up())).angle()
+	if was >= 0 and absf(angle_difference(on_screen, was * PI / 4.0)) < WAY_OUT_STAYS:
+		return was
+	return posmod(roundi(on_screen / (PI / 4.0)), 8)
 
 
 # In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.

@@ -51,11 +51,15 @@ static var _hides := {}
 
 
 # Everything as it is now. It's all made the first time and whenever it's another hill, and otherwise only what's changed since I was here.
+# The pictures are only handed over while they're seen, so they're caught up here.
 func arrive() -> void:
 	if _which != Mine.which:
 		_make()
 	while not _stale.is_empty():
 		_put_together(_stale.keys()[0])
+	_tiles_picture.update(_tiles)
+	_rock_picture.update(_rock_map)
+	_drawn_at = -1
 	show_cuts()
 
 
@@ -90,6 +94,9 @@ func heard(change: Dictionary) -> void:
 		if is_visible_in_tree():
 			arrive()
 		return
+	if change.field == "hill" and not change.has("key"):
+		# I came back to the mine since, and it's drawn already.
+		return
 	if change.field == "hill":
 		_open_up(_all_open(Hill.cell_of(change.key)) if change.get("breaks_in", 0) > 0 else [Hill.cell_of(change.key)])
 	elif change.has("key"):
@@ -97,7 +104,8 @@ func heard(change: Dictionary) -> void:
 	else:
 		for cell in Plot.cells(Rect2i(Vector2i.ZERO, Hill.SIZE)):
 			_show_tile(cell)
-	_tiles_picture.update(_tiles)
+	if is_visible_in_tree():
+		_tiles_picture.update(_tiles)
 
 
 # A tile's been hit, and jolts.
@@ -168,10 +176,12 @@ func _open_up(cells: Array) -> void:
 	for cell: Vector2i in cells:
 		_rock_map.set_pixelv(cell, Color.BLACK)
 		_show_tile(cell)
-	_rock_picture.update(_rock_map)
 	for turn: int in _cuts:
 		_cut_round(_cuts[turn], turn, cells)
-	_cuts_picture.update(cuts())
+	if is_visible_in_tree():
+		_rock_picture.update(_rock_map)
+		_cuts_picture.update(cuts())
+		_drawn_at = Iso.turn
 	var beside := {}
 	for cell: Vector2i in cells:
 		beside[cell] = true

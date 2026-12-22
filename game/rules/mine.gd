@@ -58,6 +58,9 @@ const FACES: Array[Dictionary] = [
 const FAR := 100000
 # How far along the way out is looked at, for which way to point.
 const LOOKS_ALONG := 6
+const NOWHERE := Vector2i(-1, -1)
+# How many tiles of rock off somewhere hollow can be heard from.
+const HEARD_WITHIN := 3
 
 # The old rails, cell by cell from the mouth: the way in, then on to each chamber.
 static var RAILS: Array[Vector2i] = _rails()
@@ -125,33 +128,49 @@ static func _spread(next: Array[Vector2i]) -> void:
 				next.append(beside)
 
 
-# How many steps it is to the mouth from a tile, or FAR.
+# How many steps it is to the mouth from a tile, or FAR. The yard's none.
 static func steps_out(cell: Vector2i) -> int:
 	_have_one()
+	if cell.y >= int(MOUTH_Y):
+		return 0
 	return _steps[Hill.at(cell)] if Hill.has(cell) else FAR
 
 
-# Which way to walk to get out from a spot underground: at the furthest tile along the way there that can be seen from it. Nothing
-# if it's not in the tunnels.
-static func way_out(spot: Vector2) -> Vector2:
-	var cell := Vector2i(spot.floor())
-	if not is_underground(spot) or steps_out(cell) >= FAR:
-		return Vector2.ZERO
-	var out := Vector2.DOWN
+# The tile to walk straight at to get out from a spot underground: the furthest along the way there with room for a whole person to walk
+# straight at the middle of it, so nobody's sent into a corner. With no room for that even to the next, it's the middle of the tile
+# they're in. to is what it was a moment ago, which it only moves on from, so it never dithers between two ways. The way out ends in the
+# yard. NOWHERE if they're not in the tunnels.
+static func way_out(spot: Vector2, to := NOWHERE) -> Vector2i:
+	var here := Vector2i(spot.floor())
+	if not is_underground(spot) or steps_out(here) >= FAR:
+		return NOWHERE
+	var best := to if to != NOWHERE and steps_out(to) < steps_out(here) and has_room_to(spot, to) else here
+	var next := best
 	for i in LOOKS_ALONG:
-		var from := cell
-		for way: Vector2i in Plot.SIDES:
-			if steps_out(cell + way) < steps_out(from):
-				from = cell + way
-		if from == cell:
-			# The mouth, and out into the yard.
-			return Vector2(cell.x + 0.5, MOUTH_Y + 1.0) - spot
-		cell = from
-		var there := Vector2(cell) + Vector2.ONE * 0.5
-		if i > 0 and not clear_line(spot, there):
-			return out
-		out = there - spot
-	return out
+		next = _next_out(next)
+		if has_room_to(spot, next):
+			best = next
+	return best
+
+
+# The tile beside this one that's a step nearer out, and past the mouth, the first of the yard.
+static func _next_out(cell: Vector2i) -> Vector2i:
+	if steps_out(cell) <= 1:
+		return Vector2i(cell.x, int(MOUTH_Y) + 1)
+	for way: Vector2i in Plot.SIDES:
+		if steps_out(cell + way) < steps_out(cell):
+			return cell + way
+	return cell
+
+
+# Whether someone at a spot can walk straight at the middle of a tile without catching an elbow on any rock: each corner of them gets there.
+static func has_room_to(spot: Vector2, cell: Vector2i) -> bool:
+	var there := Vector2(cell) + Vector2.ONE * 0.5
+	for corner: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0)]:
+		var off := corner * (Walking.ELBOW - 0.01)
+		if not clear_line(spot + off, there + off):
+			return false
+	return true
 
 
 # What the hill's made of at a tile (see Hill's kinds). Off the hill, and in front of it, nothing can be dug.
@@ -160,6 +179,15 @@ static func kind(cell: Vector2i) -> int:
 	if Hill.has(cell):
 		return _hill[Hill.at(cell)]
 	return Hill.FLOOR if is_floor(cell) else Hill.HARD
+
+
+# How near a tile is to a hollow nobody's found: 1 right beside one, less further off, and 0 from past HEARD_WITHIN.
+static func hollow_near(cell: Vector2i) -> float:
+	var least := INF
+	for off in Plot.cells(Rect2i(-Vector2i.ONE * HEARD_WITHIN, Vector2i.ONE * (HEARD_WITHIN * 2 + 1))):
+		if kind(cell + off) == Hill.HOLLOW:
+			least = minf(least, Vector2(off).length())
+	return clampf(1.0 - (least - 1.0) / HEARD_WITHIN, 0.0, 1.0)
 
 
 # Whether a tile's rock that a pickaxe gets through, and has floor on a side of it to swing from.

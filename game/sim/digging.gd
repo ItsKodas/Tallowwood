@@ -160,9 +160,11 @@ func start_afresh() -> void:
 		if home.has_spot(name) and Mine.is_underground(spot_in(name)):
 			var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 			home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
-	for field in ["hits", "lanterns"]:
-		home.change({"do": "mine", "field": field, "value": {}})
-	home.change({"do": "mine", "field": "hill", "value": Hill.make(randi())})
+	var hill := Hill.make(randi())
+	home.change({"do": "mine", "field": "hits", "value": {}})
+	home.change({"do": "mine", "field": "hill", "value": hill})
+	home.change({"do": "mine", "field": "old", "value": OldWorks.make(hill)})
+	home.change({"do": "mine", "field": "lanterns", "value": Lanterns.first()})
 	home.change({"do": "mine", "field": "took", "value": {}})
 	home.change({"do": "mine", "field": "on", "value": {}})
 	for one in Mine.FACES.size():
@@ -204,8 +206,21 @@ func _dig(name: String, cell: Vector2i) -> String:
 	if hits < Hill.SWINGS[kind]:
 		home.change({"do": "mine", "field": "hits", "key": i, "value": hits, "did": "dig", "by": name})
 	else:
-		home.change({"do": "mine", "field": "hill", "key": i, "was": kind, "breaks_in": Hill.opens(home.state.mine.hill, cell).size() - 1, "did": "dug", "by": name})
+		var opened := Hill.opens(home.state.mine.hill, cell)
+		home.change({"do": "mine", "field": "hill", "key": i, "was": kind, "breaks_in": opened.size() - 1, "did": "dug", "by": name})
+		_find_lanterns(opened)
 	return ""
+
+
+# The old lantern in a shaft that's just been broken into. From here on it's like any other, but dark.
+func _find_lanterns(opened: Array[Vector2i]) -> void:
+	var home := _home()
+	for cell in opened:
+		var one: Vector2i = home.state.mine.old.get(Hill.at(cell), Vector2i(OldWorks.RAILS, 0))
+		if one.x == OldWorks.LANTERN:
+			# If it's the wall it hung on that was dug through, it's on the floor.
+			var way := one.y + 1 if Mine.is_rock(cell + Plot.SIDES[one.y]) else Lanterns.STANDS
+			home.change({"do": "mine", "field": "lanterns", "key": Hill.at(cell), "value": way + Lanterns.DARK, "did": "found"})
 
 
 func _hang(name: String, cell: Vector2i, way: int) -> String:

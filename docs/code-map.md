@@ -313,19 +313,27 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   the next.
 - `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and slabs. Swings at a tile are in `state.mine.hits`, added up
   between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
-- `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`.
+- `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
+  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made by hand down there.
+- `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, or loose stones in a pocket.
+  It's made with the hill, in `state.mine.old`, and saved, as once a shaft's open the hill can't say it was one.
 - `Slabs` has the slabs' own rules, and applies every change to `state.mine`.
 
 What draws it is in `view/mine/`:
 
 - `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles. A dig puts
   the pieces it touches in a queue, and at most two are made again each frame, nearest first. A swing only changes one dot of `tiles`,
-  the small picture `mine_ground.gdshader` reads for each tile's rock, cracks and jolt.
+  the small picture `mine_ground.gdshader` reads for each tile's rock, cracks and jolt. While I'm away the pictures aren't handed over,
+  so `arrive` hands them all over again.
 - Rock near the camera is cut low so it never hides a tile of floor. The cuts are kept for all eight turns of the camera.
-- `DigLook` is the mark on the tile I mean, the chips and the crumble. `LanternLook` is the lanterns. `SlabLook` is the slabs.
+- `DigLook` is the mark on the tile I mean, the chips, the crumble, and the hollow sound and dust from up to three tiles off a hollow
+  (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, and `SlabLook` the slabs.
+- There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
 - `MineHands` is what the mouse and F do there. It asks `DigHands` about the rock: which tile I mean, and walking on into the gap while
-  the button's held. `Folks.walks_on` does the walking, and only while no key is down.
-- `Overlay` draws the "Way out" arrow, worked out again only when I'm on another tile or `Mine.floors` has moved on.
+  the button's held. `Folks.walks_on` does the walking, and only while no key is down. A slab and a lantern both in reach go by
+  `MineHands.score`: whichever's more in front of me has F.
+- `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
+  would take me there.
 
 ## Characters
 

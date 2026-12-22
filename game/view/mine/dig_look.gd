@@ -6,6 +6,8 @@ extends Node3D
 
 const CHIPS := {Hill.ROCK: Color("a08a86"), Hill.CRUMBLY: Color("c79a68"), Hill.HARD: Color("6a6a7c")}
 const DUST := {Hill.ROCK: Color("8d7f7d"), Hill.CRUMBLY: Color("b08c66"), Hill.HARD: Color("6a6a7c")}
+# Out of somewhere shut up for years, paler than any off the rock.
+const HOLLOW_DUST := Color("cfc4b4")
 # As high as a pickaxe lands.
 const LANDS_AT := 0.85
 const MARK := Hands.MARK
@@ -24,9 +26,8 @@ func _init(hill: HillLook) -> void:
 			corners.box(Vector3(x * 0.4, 0.0, z * 0.48), Vector3(0.2, 0.03, 0.05), Color.WHITE)
 			corners.box(Vector3(x * 0.48, 0.0, z * 0.4), Vector3(0.05, 0.03, 0.2), Color.WHITE)
 	_mark.mesh = corners.mesh()
-	var paint := StandardMaterial3D.new()
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = MARK
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://view/mine/mark.gdshader")
 	_mark.material_override = paint
 	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mark.visible = false
@@ -39,7 +40,7 @@ func show_mark(what: Dictionary, is_off := false) -> void:
 	_hill.mean(what.get("cell", HillLook.NOWHERE))
 	if what.is_empty():
 		return
-	(_mark.material_override as StandardMaterial3D).albedo_color = Hands.MARK_OFF if is_off else MARK
+	(_mark.material_override as ShaderMaterial).set_shader_parameter("paint", Hands.MARK_OFF if is_off else MARK)
 	var middle := Vector2(what.cell) + Vector2.ONE * 0.5
 	var high := _hill.high_at(what.cell) if Mine.is_rock(what.cell) else 0.0
 	if high < LANDS_AT:
@@ -65,9 +66,11 @@ func hit(cell: Vector2i, side: Vector2i, kind: int, hits: int) -> void:
 	SlabLook._hear("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.03 * hits)
 	if kind == Hill.CRUMBLY:
 		SlabLook._hear("crumble", spot, 0.22, 1.5)
-	# One that's about to let me into somewhere sounds it.
-	elif Plot.SIDES.any(func(way: Vector2i) -> bool: return Mine.kind(cell + way) == Hill.HOLLOW):
-		SlabLook._hear("hollow", spot, 0.8, 0.7)
+	# Near somewhere hollow it sounds it, and dust's shaken out of the cracks, more the nearer it is.
+	var near := Mine.hollow_near(cell)
+	if near > 0.0:
+		SlabLook._hear("hollow", spot, lerpf(0.3, 0.95, near), lerpf(0.95, 0.7, near))
+		_burst(Sparks.dust(HOLLOW_DUST, roundi(lerpf(4.0, 14.0, near)), lerpf(0.14, 0.34, near)), at + Vector3.UP * 0.15)
 
 
 # Nothing came off it: rock that's too hard.

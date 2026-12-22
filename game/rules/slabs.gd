@@ -6,9 +6,8 @@ extends RefCounted
 # here ticks: see Digging for the host's side, and SlabLook, WedgeStrip and MineHands for what's seen and done.
 #
 # state.mine is {"slabs": {face: slab}, "took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "on": {name: face}, "lease", "hill",
-# "hits": {tile: swings}, "lanterns": {tile: way}}. The hill's the rock itself (see Hill), hits how many swings each tile that's been started on has had,
-# which is never saved, and lanterns are Lanterns'. A face is its place
-# in Mine.FACES. took is the lumps each player's had on which day, by Unlocks.player_of, or their name when that's empty. owed is what
+# "hits": {tile: swings}, "lanterns": {tile: way}, "old": {tile: what}}. The hill's the rock itself (see Hill), hits how many swings each
+# tile that's been started on has had, which is never saved, lanterns are Lanterns' and old is OldWorks'. A face is its place in Mine.FACES. took is the lumps each player's had on which day, by Unlocks.player_of, or their name when that's empty. owed is what
 # didn't fit in someone's bag, and on is who's working at which face, which is never saved.
 #
 # A slab is {"n", "loose", "seen", "chalked", "wedges", "groans", "is_down", "is_short", "left", "by", "back_at"}. n is its number, which no other
@@ -24,7 +23,7 @@ const A_DAY := 12
 const CLEAN := 3
 const SHORT := 2
 const STONES := 1
-const FIELDS: Array[String] = ["slabs", "took", "owed", "on", "lease", "hill", "hits", "lanterns"]
+const FIELDS: Array[String] = ["slabs", "took", "owed", "on", "lease", "hill", "hits", "lanterns", "old"]
 
 # How many swings of a pickaxe clear one, and break it up.
 const LOOSE := 3
@@ -74,7 +73,7 @@ static var _shapes := {}
 
 
 static func none() -> Dictionary:
-	return {"slabs": {}, "took": {}, "owed": {}, "on": {}, "lease": false, "hill": PackedByteArray(), "hits": {}, "lanterns": {}}
+	return {"slabs": {}, "took": {}, "owed": {}, "on": {}, "lease": false, "hill": PackedByteArray(), "hits": {}, "lanterns": {}, "old": {}}
 
 
 # A slab nobody's touched.
@@ -298,6 +297,8 @@ static func drop_bad(state: Dictionary) -> void:
 	if mine is Dictionary:
 		out.hill = Hill.unpack(mine.get("hill"))
 		out.lanterns = Lanterns.good(mine.get("lanterns"), out.hill)
+		if not out.hill.is_empty():
+			out.old = OldWorks.good(mine.get("old"), out.hill)
 		out.lease = mine.get("lease") is bool and mine.lease
 		if mine.get("slabs") is Dictionary:
 			for face: Variant in mine.slabs:
@@ -317,6 +318,8 @@ static func drop_bad(state: Dictionary) -> void:
 					out.owed[name] = mine.owed[name]
 	if out.hill.is_empty():
 		out.hill = Hill.make(int(state.get("number", 0)))
+		out.old = OldWorks.make(out.hill)
+		out.lanterns = Lanterns.first()
 	state.mine = out
 
 

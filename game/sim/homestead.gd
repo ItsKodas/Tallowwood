@@ -101,10 +101,10 @@ const ANYWHERE: Array[String] = [
 	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
 ]
-# And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, and what's
-# Digging's), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
+# And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
+# Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
-const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go"]
+const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
 const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]

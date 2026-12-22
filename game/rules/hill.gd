@@ -39,8 +39,9 @@ const WINDS := 0.045
 const FROM_OPEN := 4
 const APART := 5
 const FROM_EDGE := 5
-# The first is this near the open tunnels, so there's one to find early on.
-const FIRST_WITHIN := 8
+# This many of each, shafts and pockets, are this near the open tunnels, so somebody's first tunnel has a fair chance of one.
+const NEAR_BY := 3
+const NEAR_WITHIN := 8
 const TRIES := 400
 # A hollow with this many tiles is called a shaft, and any smaller a pocket.
 const SHAFT_FROM := 14
@@ -117,7 +118,7 @@ static func make(number: int) -> PackedByteArray:
 	return out
 
 
-# The old shafts, each of its own kind, and a few pockets. The first goes in near the way in. Any there's no room for is left out.
+# The old shafts, each of its own kind, and a few pockets. The first of each go in near the way in. Any there's no room for is left out.
 static func _hide_hollows(hill: PackedByteArray, luck: RandomNumberGenerator) -> void:
 	var shapes := [_long_shaft(luck), _bent_shaft(luck), _crossed_shaft(luck), _old_room(luck)]
 	for i in range(shapes.size() - 1, 0, -1):
@@ -126,7 +127,7 @@ static func _hide_hollows(hill: PackedByteArray, luck: RandomNumberGenerator) ->
 		shapes[i] = shapes[other]
 		shapes[other] = was
 	for i in luck.randi_range(4, 6):
-		shapes.append(_pocket(luck))
+		shapes.insert(NEAR_BY, _pocket(luck))
 	var inside := Rect2i(Vector2i.ZERO, SIZE).grow(-FROM_EDGE)
 	var open := _far_from_open()
 	# {cell: true} for everywhere too near one that's in already.
@@ -138,7 +139,7 @@ static func _hide_hollows(hill: PackedByteArray, luck: RandomNumberGenerator) ->
 			if not cells.all(func(cell: Vector2i) -> bool: return inside.has_point(cell) and hill[at(cell)] in SWINGS and not taken.has(cell)):
 				continue
 			var from_open: int = cells.reduce(func(least: int, cell: Vector2i) -> int: return mini(least, open[at(cell)]), 1000)
-			if from_open <= FROM_OPEN or i == 0 and from_open > FIRST_WITHIN:
+			if from_open <= FROM_OPEN or i < NEAR_BY * 2 and from_open > NEAR_WITHIN:
 				continue
 			for cell: Vector2i in cells:
 				hill[at(cell)] = HOLLOW

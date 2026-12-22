@@ -278,11 +278,6 @@ static func drop_bad(state: Dictionary) -> void:
 	for field in TREE_FIELDS:
 		if not state.get(field) is Dictionary:
 			state[field] = {}
-	# So is whatever's been added since to a node the stop has already.
-	for what: String in THINGS:
-		var needs := nodes_of(what)
-		if not needs.is_empty() and state.nodes.has_all(needs):
-			state.open[what] = true
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
 

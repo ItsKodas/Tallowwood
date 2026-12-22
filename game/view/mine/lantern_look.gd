@@ -4,17 +4,25 @@ extends Node3D
 # The lanterns people have hung in the mine, in its own cells, as state.mine.lanterns has them. One on a wall hangs from a hook, or sits on
 # what's left of the wall when that's cut low, so it's never left in the air.
 
-const HANGS_AT := 1.05
+const HANGS_AT := 0.85
 # A light's this high whatever its wall's cut to, so turning the camera never changes what's lit.
 const LIGHT_HIGH := 0.9
 const COLOR := Color(6.4, 4.2, 1.9)
 const FRAME := Color("4a4450")
+# Its iron with its own light on it, so its shape shows against the dark.
+const FRAME_LIT := Color("6b6880")
 const HOOK := Color("6b6470")
-const GLASS := Color("ffdf94")
-const HALO := Color("ff9a40") * 0.4
+const GLASS := Color("ffb347")
+const FLAME := Color("fff2c0")
+const DIM := Color("5a3d22")
+const DEAD := Color("5f6468")
+# Faint, or its iron would be lost in the glow.
+const HALO := Color("ff9a40") * 0.16
 const HALO_WIDE := 1.6
+# How much bigger one's drawn hung up than in someone's hands, to be made out from up here.
+const HUNG := 1.25
 # How big one is.
-const SIZE := Vector3(0.28, 0.45, 0.28)
+const SIZE := Vector3(0.32, 0.56, 0.32)
 # How far one drops onto its hook as it's hung.
 const DROPS := 0.25
 const DROPS_IN := 0.16
@@ -22,11 +30,19 @@ const DROPS_IN := 0.16
 # A dig this near one may have cut its wall lower.
 const CUTS_NEAR := 6.0
 
+# With less of its light than this handed over (see LampList), its glass goes dim, so it never glows over ground that's black.
+const DIM_UNDER := 0.35
+
 # {tile: Node3D}
 var _lanterns := {}
+# {tile: [its iron, its glass, its halo, whether it's bright]} for the ones that are lit.
+var _flames := {}
 
 static var _frame: Mesh
+static var _frame_lit: Mesh
 static var _flame: Mesh
+static var _dim: Mesh
+static var _dead: Mesh
 
 
 # Every one of them, as it is now and as the rock's cut now.
@@ -34,6 +50,7 @@ func arrive(hill: HillLook) -> void:
 	for i: int in _lanterns:
 		_lanterns[i].queue_free()
 	_lanterns.clear()
+	_flames.clear()
 	var all := Lanterns.all(Session.state)
 	for i: int in all:
 		_show(i, all[i], hill)
@@ -55,8 +72,12 @@ func heard(change: Dictionary, hill: HillLook) -> void:
 		if _lanterns.has(change.key):
 			_lanterns[change.key].queue_free()
 			_lanterns.erase(change.key)
+			_flames.erase(change.key)
 	else:
 		_show(change.key, change.value, hill)
+		if change.get("did", "") == "found":
+			# It's been there all along.
+			return
 		var node: Node3D = _lanterns[change.key]
 		var there := node.position.y
 		node.position.y = there + DROPS
@@ -64,14 +85,33 @@ func heard(change: Dictionary, hill: HillLook) -> void:
 	SlabLook._hear("put_wood", Lanterns.spot_of(change.key, 0), 0.8, 1.3)
 
 
-# The lights they give, as LampList wants them.
+# The lights they give, as LampList wants them, each with whose it is for show_lit.
 func lights() -> Array:
 	var out := []
 	var all := Lanterns.all(Session.state)
 	for i: int in all:
+		if not Lanterns.is_lit(all[i]):
+			continue
 		var at := Lanterns.spot_of(i, all[i])
-		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR})
+		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": i})
 	return out
+
+
+# There's only so many lights at once. Any of mine that isn't among these, or hardly, has its glass dimmed to match.
+func show_lit(shown: Array) -> void:
+	if not is_visible_in_tree():
+		return
+	var bright := {}
+	for light: Dictionary in shown:
+		if light.has("lantern") and light.share >= DIM_UNDER:
+			bright[light.lantern] = true
+	for i: int in _flames:
+		var one: Array = _flames[i]
+		if one[3] != bright.has(i):
+			one[3] = bright.has(i)
+			one[0].mesh = _frame_lit if one[3] else _frame
+			one[1].mesh = _flame if one[3] else _dim
+			one[2].visible = one[3]
 
 
 func _show(i: int, way: int, hill: HillLook) -> void:
@@ -82,43 +122,47 @@ func _show(i: int, way: int, hill: HillLook) -> void:
 	var node := Node3D.new()
 	var at := Lanterns.spot_of(i, way)
 	var high := 0.0
-	if way != Lanterns.STANDS:
-		var out := -Vector2(Plot.SIDES[way - 1])
+	if way % Lanterns.DARK != Lanterns.STANDS:
+		var out := -Vector2(Plot.SIDES[way % Lanterns.DARK - 1])
 		var cut := hill.high_at(Lanterns.hangs_on(i, way))
 		high = HANGS_AT
-		if cut < HANGS_AT + 0.4:
+		if cut < HANGS_AT + 0.7:
 			# On top of what's left of the wall.
 			high = cut
 			at -= out * 0.42
 		else:
 			var hook := Blocks.new()
-			hook.box(Vector3(-out.x * 0.1, 0.42, -out.y * 0.1), Vector3(0.05 + absf(out.x) * 0.24, 0.05, 0.05 + absf(out.y) * 0.24), HOOK)
+			hook.box(Vector3(-out.x * 0.1, 0.7, -out.y * 0.1), Vector3(0.05 + absf(out.x) * 0.24, 0.05, 0.05 + absf(out.y) * 0.24), HOOK)
 			node.add_child(hook.node())
 	node.position = Vector3(at.x, high, at.y)
-	for mesh: Mesh in [_frame, _flame]:
+	var parts := []
+	for mesh: Mesh in [_frame_lit, _flame] if Lanterns.is_lit(way) else [_frame, _dead]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(part)
-	var halo := Sparks.glow(HALO, HALO_WIDE)
-	halo.position.y = 0.2
-	node.add_child(halo)
+		parts.append(part)
+	_flames.erase(i)
+	if Lanterns.is_lit(way):
+		var halo := Sparks.glow(HALO, HALO_WIDE)
+		halo.position.y = 0.3
+		node.add_child(halo)
+		_flames[i] = [parts[0], parts[1], halo, true]
 	add_child(node)
 	_lanterns[i] = node
 
 
 # A little iron lantern on its foot, and the lit glass inside it.
 static func _make() -> void:
-	var blocks := Blocks.new()
-	body(blocks, Vector3.ZERO, 1.0)
-	_frame = blocks.mesh(Blocks.matte())
+	_frame = body(Blocks.new(), Vector3.ZERO, HUNG).mesh(Blocks.matte())
 	var lit := StandardMaterial3D.new()
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.vertex_color_use_as_albedo = true
 	lit.vertex_color_is_srgb = true
-	var glass := Blocks.new()
-	_glass(glass, Vector3.ZERO, 1.0)
-	_flame = glass.mesh(lit)
+	_frame_lit = body(Blocks.new(), Vector3.ZERO, HUNG, FRAME_LIT).mesh(lit)
+	_flame = _glass(Blocks.new(), Vector3.ZERO, HUNG).mesh(lit)
+	_dim = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DIM, 1.0).mesh(lit)
+	_dead = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DEAD, 1.0).mesh(Blocks.matte())
 
 
 # One in someone's hands or a pile, standing at foot and by times as big.
@@ -127,12 +171,17 @@ static func whole(blocks: Blocks, foot: Vector3, by: float) -> void:
 	_glass(blocks, foot, by)
 
 
-static func _glass(blocks: Blocks, foot: Vector3, by: float) -> void:
-	blocks.box(foot + Vector3(0.0, 0.2, 0.0) * by, Vector3(0.22, 0.26, 0.22) * by, GLASS)
+# Amber glass, brightest low down where the flame is. It's the same all round, as a flame on each side looked like a pair of eyes.
+static func _glass(blocks: Blocks, foot: Vector3, by: float) -> Blocks:
+	blocks.box(foot + Vector3(0.0, 0.29, 0.0) * by, Vector3(0.2, 0.2, 0.2) * by, GLASS)
+	return blocks.box(foot + Vector3(0.0, 0.15, 0.0) * by, Vector3(0.21, 0.12, 0.21) * by, FLAME)
 
 
-# Only its iron: a foot, a cap and a ring, with nothing in front of the glass, as bars there only made it look like a pair of eyes.
-static func body(blocks: Blocks, foot: Vector3, by: float) -> void:
-	blocks.box(foot + Vector3(0.0, 0.035, 0.0) * by, Vector3(0.28, 0.07, 0.28) * by, FRAME)
-	blocks.box(foot + Vector3(0.0, 0.36, 0.0) * by, Vector3(0.28, 0.06, 0.28) * by, FRAME)
-	blocks.box(foot + Vector3(0.0, 0.42, 0.0) * by, Vector3(0.14, 0.06, 0.14) * by, HOOK)
+# Only its iron: a wide foot, a peaked cap and a ring, with nothing in front of the glass, as bars there only made it look like a pair of
+# eyes.
+static func body(blocks: Blocks, foot: Vector3, by: float, iron := FRAME) -> Blocks:
+	blocks.box(foot + Vector3(0.0, 0.045, 0.0) * by, Vector3(0.32, 0.09, 0.32) * by, iron)
+	blocks.box(foot + Vector3(0.0, 0.41, 0.0) * by, Vector3(0.32, 0.07, 0.32) * by, iron)
+	blocks.box(foot + Vector3(0.0, 0.47, 0.0) * by, Vector3(0.2, 0.06, 0.2) * by, iron.darkened(0.15))
+	blocks.box(foot + Vector3(0.0, 0.53, 0.0) * by, Vector3(0.09, 0.06, 0.09) * by, HOOK if iron == FRAME else iron)
+	return blocks

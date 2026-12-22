@@ -59,6 +59,8 @@ const vec3 CRACK = vec3(0.10, 0.07, 0.09);
 // How many cracks run out from where a tile's been hit, and how thick they are, in tiles.
 const float CRACKS = 6.0;
 const float CRACK_WIDE = 0.034;
+// How high up a wall they run out from: over the head of whoever's in front of it.
+const float CRACK_HIGH = 1.15;
 // How far a tile jumps as it's hit, in tiles.
 const float JOLT = 0.05;
 
@@ -139,7 +141,7 @@ void fragment() {
 	float patch = texture(patches, at / TILE / 1.7).r;
 	float wet = texture(patches, at / TILE / 0.6 + vec2(0.31, 0.77)).r;
 	// Where on its tile's face this is, from the middle of it, for the cracks.
-	vec2 on_tile = is_top ? at - cell - vec2(0.5) : vec2(at.x - (abs(way.x) > abs(way.z) ? cell.y : cell.x) - 0.5, spot.y - 0.85);
+	vec2 on_tile = is_top ? at - cell - vec2(0.5) : vec2(at.x - (abs(way.x) > abs(way.z) ? cell.y : cell.x) - 0.5, spot.y - CRACK_HIGH);
 	float crack = part == ROCK ? crack_at(on_tile, fract(cell.x * 0.37 + cell.y * 0.71)) : 0.0;
 	vec3 color;
 	vec3 light;

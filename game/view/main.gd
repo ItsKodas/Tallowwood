@@ -1782,7 +1782,7 @@ func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
 		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
-		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
+		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop())
 	if made.is_last and made.by == Session.me and made.who is int:
 		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
@@ -2085,9 +2085,9 @@ func toggle_crafting() -> void:
 		open_crafting()
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one.
+# What I can make here: by hand, and at a workbench if I'm beside one. In the mine it's by hand, for another lantern.
 func open_crafting() -> void:
-	if folks.is_away():
+	if folks.is_away() and not mine_hands.is_in():
 		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)
 		return
 	hands.stop()
@@ -3380,6 +3380,9 @@ func _is_refused_away(event: InputEvent) -> bool:
 		if CAB_REFUSES.any(func(action): return event.is_action_pressed(action)) or _hotbar_slot(event) >= 0:
 			hands.said.emit(Homestead.IN_THE_CAB)
 		return true
+	# What's in a bag can be made into something down the mine too.
+	if event.is_action_pressed("craft") and mine_hands.is_in():
+		return false
 	if STOP_KEYS.any(func(action): return event.is_action_pressed(action)) or _is_sleep(event):
 		hands.said.emit(Homestead.AWAY)
 		return true
@@ -3830,7 +3833,9 @@ func strings_shown() -> Array:
 
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
-	LampList.show(lights_shown())
+	var lights := lights_shown()
+	LampList.show(lights)
+	_mine_look.lanterns.show_lit(lights)
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground
 	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))

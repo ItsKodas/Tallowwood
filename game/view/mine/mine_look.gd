@@ -2,7 +2,7 @@ class_name MineLook
 extends Node3D
 
 # The mine, drawn from Mine's shape in its own cells: the yard, the mouth and what grows on the hill here, the hill people dig out as
-# HillLook has it, and the lanterns in it as LanternLook does. And how dark it is where I am: underground, one number that every shader
+# HillLook has it, the lanterns in it as LanternLook does, and what's left in the old shafts as OldLook does. And how dark it is where I am: underground, one number that every shader
 # reads (see underground.gdshaderinc).
 #
 # All of it but the hill is made once, the first time it's shown. As the camera turns only cuts change, a dot for each cell saying how
@@ -70,6 +70,7 @@ var underground := 0.0
 
 var hill := HillLook.new()
 var lanterns := LanternLook.new()
+var old := OldLook.new()
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
 # [MultiMesh, [cell, transform] for each of them, what]
@@ -86,6 +87,7 @@ func _init() -> void:
 	visible = false
 	add_child(hill)
 	add_child(lanterns)
+	add_child(old)
 
 
 # I've come to the mine.
@@ -99,6 +101,7 @@ func arrive() -> void:
 	_go_dark(0.0)
 	_move_plants()
 	lanterns.arrive(hill)
+	old.arrive()
 
 
 # Away from it, or out of the game, nothing's dark at once.
@@ -122,6 +125,8 @@ func heard(change: Dictionary) -> void:
 	hill.heard(change)
 	if visible and change.field in ["lanterns", "hill"]:
 		lanterns.heard(change, hill)
+	if visible and (change.field == "old" or change.get("breaks_in", 0) > 0):
+		old.arrive()
 
 
 # How soaked the yard and the hill are after rain, from 0 to 1.
