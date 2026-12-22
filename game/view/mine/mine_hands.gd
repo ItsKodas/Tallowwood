@@ -19,7 +19,11 @@ const HEAD_HOME := "Head home"
 const CLEAR_IT := "Knock off the loose rock"
 const NEEDS_PICKAXE := "You need your pickaxe"
 const POINT := "Point your light at the slab"
+const CLOSER := "Get closer to mark the crack"
+const LIGHT_ON := "Turn your light on to find the crack"
 const NEARLY := "Something's showing. A bit further round"
+const FURTHER := "The rest shows further round this side"
+const BACK_A_BIT := "Too far round. Come back a bit"
 const OTHER_SIDE := "The rest shows from the other side"
 const MARK_IT := "Mark the crack"
 const SET_WEDGES := "Set the wedges"
@@ -71,8 +75,19 @@ func target() -> Dictionary:
 	return pick(_folks.spot, _folks.facing, Session.state) if is_in() else {}
 
 
+# Whether there's a crack showing on the slab my light's on, too far off to mark.
+func _is_too_far() -> bool:
+	if not Session.state.people[Session.me].get("light_on", false):
+		return false
+	var face: int = pick(_folks.spot, _folks.facing, Session.state, Slabs.LIT_WITHIN).get("face", -1)
+	if face < 0 or absf(angle_difference(_folks.facing, (Mine.FACES[face].at - _folks.spot).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
+		return false
+	var slab := Slabs.at(Session.state, face)
+	return slab.seen.keys().any(func(i): return not slab.chalked.has(i))
+
+
 # What F means for someone standing at spot, in the mine's own cells, facing that way: the slab in reach that's most in front of them.
-static func pick(spot: Vector2, facing := 0.0, state := {}) -> Dictionary:
+static func pick(spot: Vector2, facing := 0.0, state := {}, reach := Homestead.REACH) -> Dictionary:
 	if spot.distance_to(Mine.SIGNPOST) <= Homestead.REACH and not Mine.is_underground(spot):
 		return {"home": true}
 	var best := -1
@@ -80,7 +95,7 @@ static func pick(spot: Vector2, facing := 0.0, state := {}) -> Dictionary:
 	for face in Mine.FACES.size():
 		var about: Dictionary = Mine.FACES[face]
 		var far := spot.distance_to(about.at)
-		if far > Homestead.REACH or Slabs.at(state, face).is_empty() or not Mine.clear_line(spot, about.at + about.out * Slabs.OFF_WALL):
+		if far > reach or Slabs.at(state, face).is_empty() or not Mine.clear_line(spot, about.at + about.out * Slabs.OFF_WALL):
 			continue
 		var score := absf(angle_difference(facing, (about.at - spot).angle())) + far * FAR_COUNTS
 		if score < least:
@@ -122,6 +137,8 @@ func hint() -> Array:
 	if now.has("home"):
 		return [Keys.part("use_facing"), {"words": HEAD_HOME}]
 	_look(now.get("face", -1))
+	if _face < 0:
+		return [{"words": CLOSER}] if _is_too_far() else []
 	var words := ""
 	match _stage():
 		Slabs.CLEAR, Slabs.BREAK:
@@ -130,9 +147,14 @@ func hint() -> Array:
 			words = CLEAR_IT if _stage() == Slabs.CLEAR else BREAK_IT
 		Slabs.READ:
 			if not Slabs.showing(_slab(), _about(), _lit).is_empty():
+				# In the dark, how to get my light back on comes first.
+				if not Session.state.people[Session.me].get("light_on", false) and not _lit.values().any(func(shows): return shows > 0.0):
+					return []
 				words = MARK_IT
-			else:
-				return _help_to_read()
+			elif _learnt < LEARNS_IN or _lit.values().any(func(shows): return shows > 0.0):
+				var help := _help_to_read()
+				# With my light off, Main has a line that says how to get it back on.
+				return [{"words": help}] if help != LIGHT_ON else []
 		Slabs.WEDGE, Slabs.STRIKE:
 			var others := _busy_with()
 			if others.size() >= Slabs.AT_ONCE:
@@ -141,25 +163,31 @@ func hint() -> Array:
 	return [Keys.part("use_facing"), {"words": words}] if words != "" else []
 
 
-# How to find the crack, till I've found a couple. With nobody's light on it the hint's about that instead (see Main).
-func _help_to_read() -> Array:
+# How to find the crack, or the rest of it. The hint says so till I've found a couple, and F always does.
+func _help_to_read() -> String:
+	# I'm looking past this one at another.
+	if _is_too_far():
+		return CLOSER
 	if not Session.state.people[Session.me].get("light_on", false):
-		return []
+		return LIGHT_ON
 	var slab := _slab()
 	var about := _about()
 	for i in about.stretches.size():
 		if not slab.chalked.has(i) and _lit[about.stretches[i].side] > 0.0:
-			return [{"words": NEARLY}]
-	if _learnt >= LEARNS_IN:
-		return []
+			return NEARLY
 	# Round at a side with more to see already, it's only my light that's off it.
 	var away: Vector2 = _folks.spot - Mine.FACES[_face].at
 	var out: Vector2 = Mine.FACES[_face].out
 	var side := "left" if away.dot(Vector2(-out.y, out.x)) > 0.0 else "right"
 	var has_more := range(about.stretches.size()).any(func(i): return not slab.chalked.has(i) and about.stretches[i].side == side)
-	if has_more and absf(out.angle_to(away)) >= deg_to_rad(Slabs.SHOWS_FROM) and absf(angle_difference(_folks.facing, (-away).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
-		return [{"words": POINT}]
-	return [{"words": Digging.NO_CRACK if slab.chalked.is_empty() else OTHER_SIDE}]
+	if has_more:
+		var round_it := absf(rad_to_deg(out.angle_to(away)))
+		if round_it > Slabs.SHOWS_TO:
+			return BACK_A_BIT
+		if round_it < Slabs.SHOWS_FROM:
+			return Digging.NO_CRACK if slab.chalked.is_empty() else FURTHER
+		return POINT
+	return Digging.NO_CRACK if slab.chalked.is_empty() else OTHER_SIDE
 
 
 func _busy_with() -> Array:
@@ -178,6 +206,9 @@ func use() -> bool:
 		Session.ask("mine_home")
 		return true
 	_look(now.get("face", -1))
+	if _face < 0 and _is_too_far():
+		said.emit(CLOSER + ".")
+		return true
 	return _face >= 0 and _do_next()
 
 
@@ -193,7 +224,8 @@ func _do_next() -> bool:
 			return true
 		Slabs.READ:
 			if Slabs.showing(slab, _about(), _lit).is_empty():
-				return false
+				said.emit(_help_to_read().trim_suffix(".") + ".")
+				return true
 			Session.ask("slab_chalk", {"face": _face, "n": slab.n})
 			return true
 		Slabs.WEDGE, Slabs.STRIKE:
@@ -213,6 +245,8 @@ func press(is_down: bool) -> void:
 		_look(target().get("face", -1))
 		if _face >= 0:
 			_do_next()
+		elif _is_too_far():
+			said.emit(CLOSER + ".")
 
 
 # Once a frame while I'm in the mine, after Hands has let go of whatever I was working at and before Folks draws me, so what's set on
