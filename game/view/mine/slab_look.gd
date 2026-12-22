@@ -33,10 +33,11 @@ const COMES_UP_IN := 0.9
 # {face: {"node", "crack", "twinkles", "slab", "lit", "levels", "stage", "deeps"}}. lit is how much light each side shows by now. deeps is how far out each of its blocks stands, across then up (_deep_at).
 var _drawn := {}
 var _time := 0.0
-var _turn := -1
+var _hill: HillLook
 
 
-func _init() -> void:
+func _init(hill: HillLook) -> void:
+	_hill = hill
 	visible = false
 
 
@@ -69,12 +70,10 @@ func heard(change: Dictionary) -> void:
 # Once a frame while I'm in the mine. people is everyone here, as Slabs.raked wants them.
 func step(seconds: float, people: Dictionary) -> void:
 	_time += seconds
-	var has_turned := _turn != Iso.turn
-	_turn = Iso.turn
 	for face: int in _drawn:
 		var one: Dictionary = _drawn[face]
-		if has_turned:
-			one.node.basis = _basis(face, _turn)
+		if _hill.has_turned or not _hill.moved.is_empty():
+			one.node.basis = _basis(face)
 		for i in one.twinkles.size():
 			one.twinkles[i].visible = int(_time * 2.2 + face * 0.7) % one.twinkles.size() == i
 		if one.stage != Slabs.READ:
@@ -89,11 +88,13 @@ func step(seconds: float, people: Dictionary) -> void:
 			_show_crack(face)
 
 
-# Seen from behind, a slab's as low as the rock it's in is cut (MineLook.cuts_at), or it would hide whoever's working at it.
-static func _basis(face: int, turn: int) -> Basis:
+# A slab's as low as the rock it's in is cut now (see HillLook.low_for), so one never stands on its own, nor hides whoever's behind it.
+func _basis(face: int) -> Basis:
 	var out: Vector2 = Mine.FACES[face].out
-	var high := MineLook.LOW / SIZE.y if out.dot(Iso.up(turn)) > 0.01 else 1.0
-	return Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(1.0, high, 1.0))
+	var high := SIZE.y
+	for cell in HillLook.cells_behind(Mine.FACES[face]):
+		high = minf(high, _hill.high_at(cell))
+	return Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(1.0, high / SIZE.y, 1.0))
 
 
 # How much of each stretch shows, in STEPS, from none to all of it. Only one that's been seen is all there.
@@ -117,7 +118,7 @@ func _show(face: int) -> void:
 	var at: Vector2 = Mine.FACES[face].at
 	var holder := Node3D.new()
 	holder.position = Vector3(at.x, 0.0, at.y)
-	holder.basis = _basis(face, Iso.turn)
+	holder.basis = _basis(face)
 	add_child(holder)
 	var one := {"node": holder, "slab": slab, "crack": null, "twinkles": [], "lit": {"left": 0.0, "right": 0.0}, "levels": [], "deeps": [], "stage": Slabs.stage(slab, Slabs.shape(Session.state, face, slab.n))}
 	_drawn[face] = one
@@ -335,7 +336,7 @@ static func _hear(name: String, at: Vector2, loud := 1.0, high := 1.0) -> void:
 # Bits of rock off a spot on the slab, once.
 func _chips(face: int, at: Vector3) -> void:
 	var out := Sparks.chips(DUST)
-	out.position = Vector3(Mine.FACES[face].at.x, 0.0, Mine.FACES[face].at.y) + _basis(face, Iso.turn) * at
+	out.position = Vector3(Mine.FACES[face].at.x, 0.0, Mine.FACES[face].at.y) + _basis(face) * at
 	add_child(out)
 	out.finished.connect(out.queue_free)
 	out.emitting = true
@@ -356,7 +357,7 @@ func _drop(face: int) -> void:
 func _come_up(face: int) -> void:
 	var holder: Node3D = _drawn[face].node
 	var there := holder.position
-	var out := _basis(face, Iso.turn) * Vector3(0.0, 0.0, 1.0)
+	var out := _basis(face) * Vector3(0.0, 0.0, 1.0)
 	holder.position = there - out * (SIZE.z + 0.6)
 	var tween := holder.create_tween()
 	tween.tween_property(holder, "position", there, COMES_UP_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

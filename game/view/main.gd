@@ -178,7 +178,7 @@ var _mine_look := MineLook.new()
 var _dig_look := DigLook.new(_mine_look.hill)
 # Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
 var _has_looked_told := false
-var _slab_look := SlabLook.new()
+var _slab_look := SlabLook.new(_mine_look.hill)
 # Wal's cabs, drawn from state.taxi wherever I am, with what the view's seen of them (see CabLook.poses); the
 # strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
 # the cab at the rank.
@@ -1094,7 +1094,7 @@ func show_place(where: String) -> void:
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
-		_mine_look.arrive()
+		_mine_look.arrive([folks.spot])
 		_dig_look.visible = true
 		_slab_look.arrive()
 	_houses.look_in_front()
@@ -1156,7 +1156,9 @@ func _step_mine(delta: float) -> void:
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
 	# In the last cab I'm out in the yard, wherever it found me.
-	_mine_look.step(delta, Mine.RANK if folks.is_riding() else folks.spot)
+	var us := folks.places()
+	us.erase(Session.me)
+	_mine_look.step(delta, [Mine.RANK if folks.is_riding() else folks.spot] + us.values())
 	var dark := _mine_look.underground
 	screen.edge_people(folks.places().values(), dark)
 	# Not once I'm in the last cab, wherever it found me: that's the cab's radio, playing the outside song.
