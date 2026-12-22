@@ -95,7 +95,21 @@ to see as well.
 - Skill saves time. It never adds value.
 - One person works a station at a time. The furnace burns wood, and left alone it holds its heat.
 
-## 5. Steel, from the highway
+## 5. The metals
+
+| Metal | Where it comes from | What it's good for | When |
+|---|---|---|---|
+| **Copper** | Split from the face at Hollow Hill | Lamps, watering cans, sprinklers, shelf brackets | First release |
+| **Steel** | Worn truck springs, bent bullbars and old rail off the highway, reforged | The working metal: nails, hinges, trays, racks, tool heads, kitchen gear | Second |
+| **Tin** | Panned from the creek | Little by itself. Three copper bars and one tin make four bronze | Second |
+| **Bronze** | Copper and tin melted together | Things that ring, turn or last: a big shop bell, taps, statues | Second |
+| **Gold** | Rare specks in the same pan | Keepsakes, gold lettering, a little to sell. Never a building material | Second |
+| **Aluminium** | Drink cans drivers leave in your bins | Light things: awnings, sign frames, chairs | Later |
+
+Copper and gold were really mined in this district. Tin was mined further south-west, around Stanthorpe, so ours is a small
+liberty. Silver and lead were found near here too, but are left out, as lead is poisonous and silver would do gold's job.
+
+### Steel, from the highway
 
 Some drivers stop with a worn leaf spring, a bent bullbar or old rail and will sell it for a few dollars. How much turns up
 grows with the crew. The smith reworks it at the anvil into steel things. A later Mechanic would add to it.
@@ -110,8 +124,8 @@ from one to three copper bars and ordinary materials, and opened by the Copper n
 - **A copper lamp post**, brighter than a lantern on a wooden post, for car parks and paths.
 
 In the second release: a second oven tray, a bench, one steel tool head that takes fewer swings, fittings, and things to sell.
-These cost **nails, steel from scrap and ordinary materials, never copper**. Nails are sold by phone at about double what they're
-worth made, so a group without a mine can still build them. Bars are never sold by phone.
+These cost **nails, steel from scrap and ordinary materials, never copper**. Scrap comes from drivers, so a group without a mine
+can still make them. Metal, nails and stations are never sold, by phone or in town.
 
 **The rule that no existing cost gains metal is firm.** Taking a build down gives back what it costs now
 (`Things.given_back`), so old builds would hand out nails nobody made, and groups without a mine would be locked out.
@@ -130,18 +144,34 @@ worth made, so a group without a mine can still build them. Bars are never sold 
 |---|---|---|---|
 | Copper (the claim, crushing block and furnace) | 3 | 18 | Storage, Bricks |
 | Smithing | 3 | 24 | Copper |
-| New ground (the creek: gold specks and clay) | 3 | 24 | Copper |
+| New ground (the creek: tin, bronze and gold) | 3 | 24 | Copper |
 | Steelwork | 4 | 34 | Smithing |
 
 - The first metal takes 33 points with everything before it, and Smithing 57.
 - **New ground** is the owner's "unlock some new areas in mining". It opens the creek at Hollow Hill, worked a different way:
   you
-  swirl a pan and tip out the light stuff. Gold comes in rare specks, to keep, show or sell a little of. Clay is for bricks now
-  and pottery later.
+  swirl a pan and tip out the light stuff. Tin is what you're after, and gold comes in rare
+  specks.
 - The Café doesn't need Metal. Chapter 4's ending needs one Metal node, which any points can buy, and never a mining deed. That
   keeps "you have to be doing all of it" without making anyone mine.
 
-## 8. Taking care
+## 8. What shops sell
+
+The owner, 22 December 2026: "I feel maybe you cant just buy things that are progression related like ovens, mining stuff, etc.
+Only cosmetic things sold in town and that, aside from seeds and basic stuff ofc."
+
+- **Sold, by phone or in town:** looks and decorations, seeds, food, and basic materials (wood, planks, stone, gravel, bricks and
+  glass, which can't be made).
+- **Never sold:** stations, metal, nails, ore, mining gear, or anything else that Research opens.
+- **What that changes today:** the deep fryer ($60) and the hotbox ($80) come from Hillcrest Catering. They become things you
+  build, from steel scrap and ordinary materials at the workbench, still opened by their own Research nodes. That needs no smithy
+  and no mine. The phone keeps selling them until scrap is in the game, or kitchens would lose them. Ones already standing stay.
+- Hillcrest then sells what a kitchen looks like instead: crockery, tea towels, a menu blackboard.
+- This is an exception to "no existing cost gains metal": both cost nothing to build today, as they're bought whole. A bought one
+  taken down gives back itself, as now, and never scrap.
+- The town design's "everything you need stays orderable on the phone" becomes "everything basic".
+
+## 9. Taking care
 
 - Credit the Jinibara and Kabi Kabi peoples, as the plan does. A critic advises asking them before the paid release, since this
   adds digging. That's for the owner to decide.
@@ -170,16 +200,16 @@ Not at the same time as town step 3, which touches some of the same files.
 ## Left to the builder
 
 Where things stand at Hollow Hill, the exact strips, sounds and looks, the state's shape (`state.mine`, not `state.wild`), and
-every number marked as a guess. Two things in the code to plan for:
+every number marked as a guess.
 
-- Water is kept on the person with one limit (`Water.CAN_HOLDS`), so the limit has to come from the best can they carry.
-- `RECIPES` allows one recipe for each item, and bricks already come from stone, so clay needs its own way in.
+Water is kept on the person with one limit (`Water.CAN_HOLDS`), so the limit has to come from the best can they carry.
 
 ## For the owner
 
 1. Can ore and bars stay off sale to drivers, as an exception to Part 1?
-2. Is the creek, with gold specks and clay, the right second area?
-3. Does this come before town step 3, and does the first release need to make 1 February 2027?
+2. Is the creek, with tin and gold, the right second area?
+3. Do the day pack ($40) and hiking pack ($100) count as progression, or as basic gear that stays on sale?
+4. Does this come before town step 3, and does the first release need to make 1 February 2027?
 
 ## What the check changed
 
