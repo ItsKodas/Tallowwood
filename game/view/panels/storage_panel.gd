@@ -110,7 +110,7 @@ func _init(build_id: int) -> void:
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pack_row.clicked.connect(func(slot, is_right):
 		var mine: Variant = pack_row.slots[slot]
-		if mine != null:
+		if mine != null and not (is_right and Hands.stays_with_me(mine.item)):
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
 	# Where the private switch was, so the tallest panel still fits above the hotbar.

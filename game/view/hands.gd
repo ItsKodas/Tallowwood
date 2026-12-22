@@ -682,7 +682,8 @@ func has_something_here() -> bool:
 	if _swing > 0.0 or not target.is_empty():
 		return true
 	var id := _build_at_pointer(_can_use_held)
-	if id != 0 and _can_use_now(id):
+	# Cars park on a bay, but there's no hurry to open one with a friend standing on it.
+	if id != 0 and not Parking.is_bay(Session.state.builds[id].what) and _can_use_now(id):
 		return true
 	var door: Variant = _door_at_pointer()
 	return door != null and Pieces.far_from(_folks.spot, door) <= Homestead.REACH
