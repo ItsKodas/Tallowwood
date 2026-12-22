@@ -166,7 +166,7 @@ func is_near() -> bool:
 
 # Whether it's rock I'd be digging, or would be if I could, and not a slab's.
 func is_rock() -> bool:
-	return not meant.is_empty() and Mine.kind(meant.cell) != Hill.SLAB
+	return not meant.is_empty() and Mine.is_rock(meant.cell) and Mine.kind(meant.cell) != Hill.SLAB
 
 
 # Whether it's the slabs' own rock, with no slab on that side of it to work at.
