@@ -1,9 +1,10 @@
 class_name BusinessPanel
 extends ChunkyPanel
 
-# The Y screen: running the business one zone at a time, in tabs. Counters has a card for each till in the zone; Staff
-# is who works here, Sign what the road sign shows, and Today how the day's going. OPEN at the top is the whole stop's,
-# every zone at once, and a click closes or opens the lot. It opens on the zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere.
+# The Y screen: running the business, in tabs. Counters has a card for each till in one zone: it opens on the zone I'm
+# standing in, or the nearest, and the arrows go through the rest. The other tabs are about the whole place, so they have its
+# name there instead: Staff is who works here, Sign what the road sign shows, and Today how the day's going. OPEN at the top
+# is the whole stop's, every zone at once, and a click closes or opens the lot. Everything in it works from anywhere.
 # Closing it tells everyone else which tills I changed, once each.
 
 signal closed
@@ -23,6 +24,8 @@ const SIGN := "Sign"
 const TODAY := "Today"
 const TABS := [COUNTERS, STAFF, SIGN, TODAY]
 const ZONE_OF := "zone %d of %d"
+# At the top of the other tabs, when the place has no name yet.
+const NO_NAME := "The truck stop"
 const OPEN := "OPEN"
 const CLOSED := "CLOSED"
 const TO_CLOSE := "The whole stop is open. Click to close every shop. Drivers can still stop for a rest."
@@ -46,6 +49,10 @@ var _next := ChunkyButton.new([{"words": ">"}])
 var _name := Chunky.label("", Brush.WORDS + 2)
 var _rename := IconButton.new("pencil")
 var _of := Chunky.label("", TillCard.WORDS, Chunky.FAINT)
+# The place's name, on every tab but Counters.
+var _place := Chunky.label("", Brush.WORDS + 2)
+var _gap := Control.new()
+var _head: HBoxContainer
 var open_button := OpenButton.new([{"words": OPEN}])
 var _money := ChunkyLine.new([])
 # {tab: its button}
@@ -75,12 +82,13 @@ func _init(open_tab: String, open_zone: int) -> void:
 	_rename.pressed.connect(func(): rename_zone.emit(zone))
 	# Sets the stop to the other of what's shown, so two friends pressing it together agree.
 	open_button.pressed.connect(func(): Session.ask("open_up", {"is_closed": not open_button.is_closed}))
-	for part in [_back, _next, _name, _rename, _of, open_button, _money]:
+	for part in [_back, _next, _name, _rename, _of, _place, open_button, _money]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var head := Chunky.row([_back, _name, _rename, _next, _of, gap, open_button, _money], 8)
+	_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place.can_trim = true
+	_place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_head = Chunky.row([_back, _name, _rename, _next, _of, _place, _gap, open_button, _money], 8)
 	var tabs := Chunky.row([], 4)
 	for name in TABS:
 		_tabs[name] = ChunkyButton.new([{"words": name}], show_tab.bind(name))
@@ -92,11 +100,11 @@ func _init(open_tab: String, open_zone: int) -> void:
 	tabs.add_child(ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit()))
 	note.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	staff_tab.pick.connect(func(name: String): pick.emit(name))
+	staff_tab.turned.connect(func(): _scroll.scroll_vertical = 0)
 	# As wide as a card on every tab, so going between them doesn't jump.
 	_body.custom_minimum_size.x = TillCard.WIDTH
 	_scroll.at_most = LEAST_LIST
-	super([head, tabs, _scroll, note], 14.0, 10)
-	_draw_head()
+	super([_head, tabs, _scroll, note], 14.0, 10)
 	show_tab(tab)
 
 
@@ -145,9 +153,12 @@ func show_tab(name: String) -> void:
 	staff_tab.visible = tab == STAFF
 	sign_tab.visible = tab == SIGN
 	today_tab.visible = tab == TODAY
+	# Staff opens on everyone's cards, and a click on it goes back to them.
+	staff_tab.edit("")
 	for each: Control in [staff_tab, sign_tab, today_tab]:
 		if each.visible:
 			each.refresh()
+	_draw_head()
 	_draw_body()
 
 
@@ -185,6 +196,7 @@ func refresh_for(change: Dictionary) -> void:
 			today_tab.refresh()
 			sign_tab.refresh()
 		"rest_open", "called":
+			_draw_head()
 			sign_tab.refresh()
 		"keep":
 			for card: TillCard in _cards.values():
@@ -218,14 +230,18 @@ func _tills() -> Array:
 	return Tills.in_zone(Session.state, zone) if zone != 0 else []
 
 
-# < Cafe > zone 2 of 3, and whether we're open, and the money.
+# < Cafe > zone 2 of 3 on Counters, or the place's name on the rest, and whether we're open, and the money.
 func _draw_head() -> void:
 	var state := Session.state
 	var ids := _zone_ids()
-	var has_zone := zone != 0
+	var has_zone := zone != 0 and tab == COUNTERS
 	_name.text = state.zones[zone].name if has_zone else ""
 	_of.text = ZONE_OF % [ids.find(zone) + 1, ids.size()] if has_zone else ""
 	_rename.visible = has_zone
+	for part in [_name, _of, _gap]:
+		part.visible = has_zone
+	_place.visible = not has_zone
+	_place.text = state.place_name if state.get("place_name", "") != "" else NO_NAME
 	for arrow in [_back, _next]:
 		arrow.visible = has_zone
 		arrow.disabled = ids.size() < 2
@@ -287,6 +303,8 @@ func _process(delta: float) -> void:
 
 # As tall as it can be in the room it has, and no taller: the cards scroll past that.
 func _fit() -> void:
+	# As tall with the place's name as with the arrows and pencil, so the tabs under it stay put.
+	_head.custom_minimum_size.y = _head.get_children().reduce(func(most, part): return maxf(most, part.get_combined_minimum_size().y), 0.0)
 	var within := room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	# Rounded down, as a size is rounded up and a part of a pixel would overflow the room.

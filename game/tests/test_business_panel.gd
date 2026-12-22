@@ -509,6 +509,7 @@ func test_the_staff_tab_follows_zone_changes(t):
 	var zone := a_cafe()
 	land.state.staff = {"Mo": {"look": 7, "job": "needed", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	panel.staff_tab.edit("Mo")
 	t.eq(panel.staff_tab.zone_button("Mo", zone).parts[0].words, "Cafe", "")
 	rename(zone, "Diner")
 	for change in land.take_changes():
@@ -527,6 +528,7 @@ func test_the_staff_tab_follows_a_post_gaining_a_zone(t):
 	var zone := a_cafe()
 	land.state.staff = {"Mo": {"look": 7, "job": "counter", "post": counter_id, "start": 9, "end": 17, "worked": 0.0}}
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, zone))
+	panel.staff_tab.edit("Mo")
 	var anywhere: Callable = func() -> bool: return panel.staff_tab.zone_button("Mo", Staff.ANYWHERE).is_main
 	t.ok(not anywhere.call(), "the counter's zone is lit")
 	# The cells leave the zone with no change to the staff.
@@ -724,7 +726,7 @@ func put_rider(what: String, top: Dictionary) -> int:
 	return id
 
 
-# The Staff tab's Show me where (or Move) buttons.
+# The Staff tab's Show me where (or Move) buttons, with someone's controls open.
 func where_buttons(panel: BusinessPanel) -> Array:
 	return panel.staff_tab.find_children("*", "ChunkyButton", true, false).filter(func(button: ChunkyButton) -> bool: return button.parts[0].get("words", "") in ["Show me where", "Move"])
 
@@ -736,6 +738,8 @@ func test_show_me_where_is_a_real_button(t):
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.STAFF, 0))
 	var picked := []
 	panel.pick.connect(func(name: String): picked.append(name))
+	panel.staff_tab.edit("Mick")
+	await frames()
 	var wheres := where_buttons(panel)
 	t.eq(wheres.size(), 1, "")
 	click_on(wheres[0], wheres[0].size / 2.0)
@@ -765,6 +769,7 @@ func test_show_me_where_then_a_click_on_a_counter_or_bell(t):
 	await frames()
 	for pair in [[on_counter, counter, "a bell on a counter is the counter"], [on_table, on_table, "a bell on a table"], [bell, bell, "a bell on its own"], [other, other, "a counter"]]:
 		main.open_business(BusinessPanel.STAFF)
+		main.panel.staff_tab.edit("Mick")
 		await frames()
 		# The tab's own button. Main's window is too small headless to click it there: test_show_me_where_is_a_real_button
 		# clicks it through the window.
@@ -801,9 +806,13 @@ func test_show_me_where_under_works_in(t):
 		Session.changed.emit(change)
 	await frames()
 	main.open_business(BusinessPanel.STAFF)
+	main.panel.staff_tab.edit("Al")
 	await frames()
-	var wheres := where_buttons(main.panel).filter(func(b): return b.visible)
-	t.eq(wheres.size(), 1, "Mick's only")
+	t.eq(where_buttons(main.panel).filter(func(b): return b.is_visible_in_tree()).size(), 0, "none for Al")
+	main.panel.staff_tab.edit("Mick")
+	await frames()
+	var wheres := where_buttons(main.panel).filter(func(b): return b.is_visible_in_tree())
+	t.eq(wheres.size(), 1, "Mick's")
 	wheres[0].pressed.emit()
 	main._pointer = main.screen.on_screen((main._builds._drawn[bell].shape.global_transform * main._builds._drawn[bell].shape.get_aabb()).get_center())
 	main.hands.step(0.016, main._pointer, true)
