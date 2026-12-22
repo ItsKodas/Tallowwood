@@ -5,7 +5,7 @@ extends "res://tests/helper.gd"
 
 func test_it_is_a_stockpile_for_grass(t):
 	var hay: Dictionary = Things.BUILDS.get("grass_stockpile", {})
-	t.eq(hay.get("name"), "Hay stockpile")
+	t.eq(hay.get("name"), "Grass stockpile")
 	t.eq(hay.get("in"), "Storage")
 	t.eq(hay.get("only"), ["grass"])
 	t.ok(Things.is_stockpile("grass_stockpile"), "it's a stockpile")

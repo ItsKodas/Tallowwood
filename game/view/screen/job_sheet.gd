@@ -194,14 +194,24 @@ static func name_of(state: Dictionary, job: Dictionary) -> String:
 		Jobs.TAKE_PIECE:
 			return TAKE_DOWN % Things.PIECES[place.what].name
 		Jobs.TAKE_DOWN:
-			return TAKE_DOWN % Things.BUILDS[place.what].name
+			return TAKE_DOWN % _build_name(state, job)
 		Jobs.CLEAR_SOIL:
 			return CLEAR_SOIL
 		Jobs.SHIFT:
 			# What the host named it as it was planned, by Shifts.name_of: its things never change what they are, and this
 			# never looks for one that's just gone.
 			return MOVE % state.get("moves", {}).get(place.move, {}).get("of", "")
-	return Things.BUILDS[place.what].name
+	return _build_name(state, job)
+
+
+# A job only knows a stockpile as one, as what goes in it can change, so what it's for now comes from the land.
+static func _build_name(state: Dictionary, job: Dictionary) -> String:
+	var what: String = job.place.what
+	if Things.is_stockpile(what):
+		var id := Jobs.id_of(state, job)
+		var place: Dictionary = state.get("wanted" if job.kind == Jobs.WANT else "builds", {}).get(id, {})
+		what = place.get("what", what)
+	return Things.BUILDS[what].name
 
 
 # The line for a job on the sheet, by where it is on the list, or -1.

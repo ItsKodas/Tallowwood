@@ -276,7 +276,7 @@ const BUILDS := {
 		"about": "600 bricks, for the building beside it and anything near."},
 	"gravel_stockpile": {"name": "Gravel stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["gravel"], "is_stockpile": true,
 		"about": "600 gravel, for the building beside it and anything near."},
-	"grass_stockpile": {"name": "Hay stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["grass"], "is_stockpile": true,
+	"grass_stockpile": {"name": "Grass stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["grass"], "is_stockpile": true,
 		"about": "600 grass, baled, for the building beside it and anything near."},
 	"copper_bits_stockpile": {"name": "Copper bits stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["copper_bits"], "is_stockpile": true,
 		"about": "600 copper bits, for the building beside it and anything near."},
