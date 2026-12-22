@@ -1,8 +1,8 @@
 # Music for the mine
 
 *A brief for the mine in [the mine and metal design](2026-12-22-mine-and-metal-design.md), 22 December 2026. The owner has
-picked the song, its loop and the dark version by ear. Nothing here is in the game yet: the mine comes after scrap and
-copper, and has only its sounds until then.*
+made two songs and picked how each loops. Nothing here is in the game yet: the mine comes after scrap and copper, and has
+only its sounds until then.*
 
 ## What the owner wants
 
@@ -19,58 +19,65 @@ sound, and a decent pace. In the owner's words about the crystal prompt: "thats 
 
 ## The songs
 
-**One song, heard two ways.** Both are the same recording, so they are always in time and can fade into each other anywhere.
-
-| | Lanterns | Dark |
+| | *Crystal Caverns* | *Deep Sonar* |
 |---|---|---|
-| Song | *Crystal Caverns*, as it is | The same song, muffled and quieter, as if it's coming down the tunnel |
-| Mood | Wonder, moving along | The same place with the light gone. Curious, never horror |
-| File | `music/originals/Crystal Caverns.wav` | `music/sketches/crystal-mine/crystal-caverns-dark.wav` |
-| Made by | The owner | `music/sketches/crystal-mine/make-dark.py`, from the song |
-| Picked | By the owner | By the owner: "Yes, use it" |
+| Sound | The fuller of the two | Deeper, with less in the middle and top |
+| Length | 2:08 | 1:58 |
+| Speed | About 110 beats a minute | About 111.5 |
+| Plays to, then jumps back to | **90.081 s, then 55.300 s** (join B) | **105.704 s, then 41.120 s** (join A) |
+| The part that repeats | 35 seconds, 16 bars | 65 seconds, 30 bars |
+| Dark version | Approved by the owner: "Yes, use it" | Made the same way, **not heard by the owner yet** |
 
-Both folders are in the main checkout and stay out of git, like the other originals.
+The last 8 beats before each jump blend into the 8 beats before the point it goes back to, as the other songs' loops do. The
+owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`.
 
-- **Length:** 2 minutes 8 seconds. **Speed:** about 110 beats a minute.
-- **Loop:** the owner picked join B by ear. It plays from the start to **90.081 seconds, then jumps back to 55.300**, 16 bars
-  earlier. The last 8 beats before the jump blend into the 8 beats before 55.300, as the other songs' loops do.
-  `crystal-caverns-join-B.wav` is the join they heard. The dark version needs the same blend at the same points.
-- **The part that repeats is 35 seconds,** and the last 37 seconds of the song are never heard. If it grates over a
-  five-minute visit, join A goes from 113.493 back to 22.100, with a small lift in volume at the join.
-- The low beat is still in the dark version. The owner accepted it as it is.
+**Where they play:** anywhere in the mine, at random. The owner: "I think the songs can just be random where they play for
+now."
 
-### A second song: *Deep Sonar*
+**Each song is heard two ways,** which gives the design its two moods:
 
-Made by the owner on 22 December 2026, kept as `music/originals/Deep Sonar.wav`. 1 minute 58 seconds, about 111.5 beats a
-minute, very steady, with a deeper sound than *Crystal Caverns*. Where it plays and which loop it uses aren't picked yet. The
-two songs run at slightly different speeds, so they can't play together like the two versions of *Crystal Caverns*. Going
-from one to the other needs an ordinary fade.
+- **By the lanterns:** the song as it is.
+- **In the dark:** the same recording, muffled and about 5 dB quieter, as if it's coming down the tunnel. Curious, never
+  horror. The low beat is still in it, which the owner accepted for *Crystal Caverns*.
+
+A song and its dark version are exactly in time, so they can fade into each other anywhere. The dark versions need the same
+loop, blended at the same points.
+
+**The files** are in the main checkout and stay out of git, like the other originals. The songs are in `music/originals/`. The
+dark versions, the clips and `make-dark.py`, which makes the dark versions, are in `music/sketches/crystal-mine/`.
 
 ## How it should play
 
-- Which one you hear goes by **where you stand**: full song by the lanterns, dark version away from them, on each player's own
-  PC. The owner has heard an 8-second fade in `crystal-caverns-dark-to-lanterns.wav`.
-- **Both play together the whole time,** and only their volumes change. Starting one when the other fades would put them out
-  of step, and that is what `Music` does with songs today.
-- The dark version is about 5 dB quieter than the full one. Keep that gap when setting the volume. The full song is louder than
-  the game's other songs, so turn both down by the same amount, until the full one sits at about -19 LUFS.
-- Leave room for drips, footsteps and hammers. The ring of a wedge going in must always be easy to hear over the music.
-- `SONGS` is also the list radios pick from, so the dark version shouldn't be an ordinary entry in it. *Crystal Caverns* can be.
+- **Which version you hear goes by where you stand,** on each player's own PC. Suggested rule: the dark version starts past the
+  last hung lantern in a tunnel. The black gaps between lanterns don't count, and nor do flashlights, or the music would keep
+  changing as people walk. The fade takes about 8 seconds, as in `crystal-caverns-dark-to-lanterns.wav`.
+- **So people digging mostly hear the dark version,** because the working end never has a lantern. Walking back out is when the
+  full song comes in.
+- **The yard** is outside, so it keeps the outside music.
+- **A song and its dark version play together the whole time,** and only their volumes change. Starting one as the other fades
+  would put them out of step, which is what `Music` does with songs today.
+- **Which song is on** can use the shuffle the game already has. Every PC gets the same order for the day, so friends hear the
+  same song. It starts each visit that day with the same one and moves on after six minutes, so it's mostly one song a day.
+  The two run at slightly different speeds, so going from one to the other is an ordinary fade.
+- **Change to and from the mine's music straight away.** Today `Music` waits for a rain, storm or clearing song to play right
+  through before leaving it, which would let storm music follow people underground.
+- Add the mine's mood last in `MOODS`: a mood's place in that list feeds the shuffle, so putting it earlier would change the
+  other songs' order in every save.
+- **Volume:** both songs are louder than all 17 of the game's songs. Bring each to about -19 LUFS,
+  and turn its dark version down by the same amount.
+- Leave room for drips, footsteps and hammers. The ring of a wedge must always be easy to hear over the music.
+- `SONGS` is also the list radios pick from, so the dark versions shouldn't be ordinary entries in it. The songs can be, but a
+  name on the radio can be 12 characters at most. "Deep Sonar" fits and "Crystal Caverns" doesn't, so it needs a short one.
 
 ## Ready-to-use descriptions
 
 For making a replacement or another version. Always instrumental. **Name an instrument for every part** rather than only
 listing what to leave out: anything left open gets filled in, and it's often strings or guitar.
 
-### The full song
+### *Crystal Caverns*
 
-The prompt the owner said had the right feel. It isn't confirmed as the exact one that made *Crystal Caverns*.
-
-```text
-awe-inspiring crystal cavern instrumental, shimmering glass bells, rolling harp and vibraphone arpeggios, resonant handpan rhythm, deep round bass, wide warm string swells, soaring simple melody, sparkling, vast, mysterious, wondrous, spacious reverb, flowing steady pace, E lydian, 110 bpm
-```
-
-It came out muddy and washed out at first, so this is the cleaner one with every part named:
+The owner loved the feel of an earlier version of this, which had harp and strings in it, but it sounded muddy and later ones had
+too many strings. This is the cleaner one, with every part named. Neither is confirmed as the exact prompt that made the song.
 
 ```text
 awe-inspiring spacey crystal cavern instrumental, lead melody on smooth glass marimba, rolling arpeggios on soft vibraphone, sparkling accents on clear FM bells, chords on mellow electric piano, background of silky airy synth pad, bassline on smooth round sine bass, rhythm on soft shaker and light hand percussion, clean delay echoes, floating, mysterious, wondrous, polished clear mix, flowing steady pace, E lydian, 110 bpm
@@ -79,28 +86,38 @@ awe-inspiring spacey crystal cavern instrumental, lead melody on smooth glass ma
 - **Leave out:** vocals, strings, guitar, distortion, 8-bit, muddy
 - **Length:** two to three minutes, at a steady volume, with no big build or ending, so there's somewhere to loop.
 
-### The dark, if it's ever made as its own song
+### *Deep Sonar*
 
-Make it as a new version of *Crystal Caverns*, so it keeps the tune, and measure that it stays in time.
+The spacey satellite prompt, which its name fits. It isn't confirmed as the exact one.
 
 ```text
-sparse mysterious underground cavern instrumental, lead melody fragments on soft distant glass bells, slow deep sine bass pulse, low dark airy synth pad, occasional soft sonar pings, rhythm on quiet muted heartbeat kick and a few wooden clicks, long gaps between phrases, minimal, lonely, curious, slightly on edge, clean modern production, crisp clear mix, clean delay echoes, steady unhurried pulse, 110 bpm
+spacey underground cavern instrumental, soft sonar pings echoing into the distance, gentle satellite signal blips as a rhythmic pattern, lead melody on smooth round sine synth, glassy bell accents, slow drifting orbital pad, warm electric piano chords, deep smooth sub bass, rhythm on soft muted kick, light clicks and shaker, faint radio shimmer, memorable rising melody, weightless, lonely, mysterious, wondrous, clean modern production, crisp clear mix, long clean delay echoes, steady floating groove, D lydian, 108 bpm
 ```
 
-- **Leave out:** vocals, strings, guitar, full drums, distortion, 8-bit, muddy, horror
-- **Length and loop:** exactly as long as the full song, with the same loop points.
+- **Leave out:** vocals, strings, guitar, distortion, 8-bit, buzzy synth, muddy
+- **Length:** two to three minutes, at a steady volume.
+
+### The glow-worm chamber, if it gets its own song
+
+Offered to the owner, who hasn't said yet whether they want one.
+
+```text
+awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearing one by one, lead melody on soft round glass synth, slow blooming airy synth pad, gentle kalimba pattern, warm electric piano chords, smooth deep sine bass, rhythm on very soft shaker and water-drop clicks, starry, weightless, hushed, breathtaking, clean modern production, crisp clear mix, long clean delay echoes, gentle steady pulse, E flat lydian, 84 bpm
+```
+
+- **Leave out:** vocals, strings, guitar, drums, distortion, 8-bit, muddy, christmas, lullaby
+- **Length:** two to three minutes, at a steady volume.
 
 ## Still the owner's to decide
 
-These are Claude's suggestions, not agreed yet.
-
-- **The glow-worm chamber:** no song of its own. When every light goes off and the glow-worms show, the music fades right
-  down and leaves the drips, so the quiet is the special part.
-- **Silence in the dark:** let the music drop out for a minute or so now and then, which also gives the short loop a rest.
-- **The wet lower level:** its own song later, when that level is built. The spacey satellite idea the owner raised would suit
-  it: sonar pings, soft signal blips and a slow drifting pad.
-
-- **Where *Deep Sonar* plays.** Claude suggests the wet lower level, which it would then be the song for.
+- **The dark version of *Deep Sonar*,** by ear: `deep-sonar-dark-to-lanterns.wav`.
+- **Whether 35 seconds is too short a loop for *Crystal Caverns*.** It would come round about six times in a five-minute visit.
+  Join A goes from 113.493 back to 22.100 instead, so 91 seconds repeat, with a small lift in volume at the join.
+  `crystal-caverns-5-minutes-B.mp3` and `crystal-caverns-5-minutes-A.mp3` play each for five minutes.
+- **A short radio name for *Crystal Caverns*,** 12 characters at most.
+- **The glow-worm chamber:** its own song, or the music fading right down so the quiet is the special part.
+- **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
+- **The wet lower level:** the same two songs for now. It can have its own when that level is built.
 
 ## What to avoid
 
