@@ -124,22 +124,19 @@ func test_things_in_a_move_are_left_out(t):
 	t.eq(plan.greyed, "", "marking one is fine")
 
 
-func test_plans_go_at_once_and_friends_plans_are_clearing_jobs(t):
+func test_plans_go_at_once_whoever_planned_them(t):
 	begin()
 	var mine := plan_at(AT, SAM)
 	var jos := plan_at(AT + Vector2i(1, 0), JO)
 	var box := Rect2i(AT, Vector2i(2, 1))
 	var held := Selection.of_box(land.state, box)
 	var out := Selection.to_clear(land.state, SAM, held, true)
-	t.ok(out.unplan and out.mine == 1 and out.friends == 1, "")
-	t.eq(out.asks, [["unplan", {"from": box.position * 2, "to": box.end * 2, "mine_only": true, "my_wants": true}]], "the box's own")
-	t.eq(out.jobs.size(), 1, "one friend")
-	t.eq(out.jobs[0].kind, Jobs.UNPLAN, "")
-	t.eq(out.jobs[0].place.who, JO, "")
+	t.eq([out.plans, out.jobs], [2, []], "")
+	t.eq(out.asks, [["unplan", {"from": box.position * 2, "to": box.end * 2, "wants": true}]], "one request")
 	t.eq(Selection.takes_down(out), 0, "plans aren't take-downs")
 	var plan := Selection.to_clear(land.state, SAM, held, false)
-	t.eq(plan.marks.ats, [jos], "in Plan the friend's is marked")
-	t.eq(plan.jobs, [], "")
+	t.eq([plan.asks, plan.marks.ats], [out.asks, []], "the same in Plan, with none marked")
+	t.eq(Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0)).button, "Cancel 2 plans", "")
 	t.ok(mine != jos, "")
 
 
@@ -147,18 +144,17 @@ func test_one_plan_and_one_planned_thing(t):
 	begin()
 	var mine := plan_at(AT, SAM)
 	var out := Selection.to_clear(land.state, SAM, Selection.of_one("plans", mine), true)
-	t.eq(out.asks, [["unplan", {"from": mine, "to": mine, "mine_only": true}]], "")
+	t.eq(out.asks, [["unplan", {"from": mine, "to": mine}]], "")
 	var jos := plan_at(AT + Vector2i(3, 0), JO)
 	out = Selection.to_clear(land.state, SAM, Selection.of_one("plans", jos), true)
-	t.eq(out.asks, [], "a friend's isn't asked for")
-	t.eq(out.jobs, [{"kind": Jobs.UNPLAN, "place": {"rect": Rect2i(jos, Vector2i.ONE), "who": JO}}], "walked over")
+	t.eq([out.asks, out.jobs], [[["unplan", {"from": jos, "to": jos}]], []], "a friend's the same")
 	var want_id := 77
 	land.state.wanted[want_id] = {"what": "crate", "cell": AT + Vector2i(5, 0), "turn": 0, "by": SAM}
 	out = Selection.to_clear(land.state, SAM, Selection.of_one("wants", want_id), false)
 	t.eq(out.asks, [["unwant", {"id": want_id}]], "")
 	land.state.wanted[want_id].by = JO
 	out = Selection.to_clear(land.state, SAM, Selection.of_one("wants", want_id), false)
-	t.eq(out.marks.ids, [want_id], "in Plan a friend's is marked")
+	t.eq([out.asks, out.marks.ids], [[["unwant", {"id": want_id}]], []], "a friend's the same")
 
 
 func test_in_plan_everything_else_is_marked_or_the_marks_cleared(t):

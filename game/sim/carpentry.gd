@@ -156,28 +156,57 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 
 
-# The plans between two places: my own from anywhere, and other people's only from close by, unless mine_only. With my_wants,
-# my own planned builds there go too. Other people's planned builds only ever go one at a time, with unwant.
-# who, when it's given, is whose plans these are: only theirs go, and only near enough, as my character clears a friend's.
-func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false, who := "") -> String:
+# The plans between two places, anyone's, or only my own with mine_only. With wants, planned builds there go too. A plan's
+# only a mark that costs nothing, so anyone can cancel anyone's, from anywhere.
+func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, wants := false) -> String:
 	var low := from.min(to)
 	var high := from.max(to)
 	var state := _home().state
-	var spot := _home().spot_of(name)
-	var gone: Array = state.plans.keys().filter(func(at):
-		if at != at.clamp(low, high):
-			return false
-		if who != "":
-			return state.plans[at].by == who and (who == name or Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
-		if state.plans[at].by == name:
-			return true
-		return not mine_only and Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
-	if not gone.is_empty():
-		_home().change({"do": "plans", "what": "", "by": name, "list": gone})
-	if my_wants:
+	var is_going := func(one: Dictionary) -> bool: return not mine_only or one.by == name
+	_drop_plans(name, state.plans.keys().filter(func(at): return at == at.clamp(low, high) and is_going.call(state.plans[at])))
+	if wants:
 		for id in wanted_in(state, low, high):
-			if state.wanted[id].by == name:
+			if is_going.call(state.wanted[id]):
 				_home().change({"do": "wanted", "id": id, "want": null})
+	return ""
+
+
+func _drop_plans(name: String, list: Array) -> void:
+	if not list.is_empty():
+		_home().change({"do": "plans", "what": "", "by": name, "list": list})
+
+
+# Everything planned on the land: {"plans": [where], "wants": [id], "moves": [id]}. With by, only theirs.
+static func planned(state: Dictionary, by := "") -> Dictionary:
+	var is_in := func(one: Dictionary) -> bool: return by == "" or one.get("by", "") == by
+	return {
+		"plans": state.get("plans", {}).keys().filter(func(at): return is_in.call(state.plans[at])),
+		"wants": state.get("wanted", {}).keys().filter(func(id): return is_in.call(state.wanted[id])),
+		"moves": state.get("moves", {}).keys().filter(func(id): return is_in.call(state.moves[id])),
+	}
+
+
+static func how_many_planned(state: Dictionary, by := "") -> int:
+	return planned(state, by).values().reduce(func(sum, some): return sum + some.size(), 0)
+
+
+# Clear plans: every plan, planned build and planned move of mine, or everyone's. What's been started or built stays.
+# Whoever else had some hears who cleared them.
+func clear_plans(name: String, everyone: bool) -> String:
+	var land := _home()
+	var state := land.state
+	var gone := planned(state, "" if everyone else name)
+	var whose := {}
+	for one in gone.plans.map(func(at): return state.plans[at]) + gone.wants.map(func(id): return state.wanted[id]) + gone.moves.map(func(id): return state.moves[id]):
+		if one.get("by", "") != name:
+			whose[one.get("by", "")] = true
+	_drop_plans(name, gone.plans)
+	for id in gone.wants:
+		land.change({"do": "wanted", "id": id, "want": null})
+	for id in gone.moves:
+		land.change({"do": "move_plan", "id": id, "move": null})
+	if not whose.is_empty():
+		land.change({"do": "cleared_plans", "by": name, "whose": whose.keys()})
 	return ""
 
 
@@ -240,15 +269,10 @@ func start(name: String, id: int) -> String:
 	return said
 
 
-# My own planned build from anywhere, and someone else's only from close by.
-func unwant(name: String, id: int) -> String:
-	var state := _home().state
-	if not state.wanted.has(id):
-		return ""
-	var want: Dictionary = state.wanted[id]
-	if want.by != name and Plot.far_from(_home().spot_of(name), Plot.area(want)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
-		return ""
-	_home().change({"do": "wanted", "id": id, "want": null})
+# Anyone's planned build, from anywhere, as with unplan.
+func unwant(_name: String, id: int) -> String:
+	if _home().state.wanted.has(id):
+		_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 

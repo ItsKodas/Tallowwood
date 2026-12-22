@@ -29,6 +29,8 @@ const KINDS := ["plans", "wants", "builds", "pieces", "strings", "roofs", "soil"
 const MARKS_OF := "Marked by %s: take it down in Build"
 const TAKE_DOWN := "Take down"
 const MARK := "Mark to come down"
+const CANCEL := "Cancel plan"
+const CANCEL_ALL := "Cancel %d plans"
 const CLEAR_MARKS := "Clear marks"
 const CALL_OFF := "Call off the move"
 # A planned move's card: whose it is, and how many swings are done of each end's.
@@ -111,54 +113,33 @@ static func to_build(state: Dictionary, box: Rect2i) -> Array:
 	return out
 
 
-# Del: {"unplan": whether I've plans in it, "mine": how many, "marks": {"ids", "ats"} to mark, "unmarks": the same to
+# Del: {"plans": how many plans and planned builds to cancel, "marks": {"ids", "ats"} to mark, "unmarks": the same to
 # clear, "all_marked": whether what's left to mark is all marked already, "marker": whose marks they are if none are mine,
-# "friends": how many of friends' plans to clear, "jobs": [...], "asks": [[request, args]] to make at once, "at_once": how
-# many strings, roofs and moves come off, "in_moves": things left alone as a planned move holds them}. In Plan my own plans go and everything else is
-# marked, or if it's all marked already, my marks in it are cleared. In Build my own plans go, friends' are cleared by
-# walking over, and built things come down, whoever put them up. Strings and roofs come off, soil is cleared in Build, and a
-# planned move is called off, in Plan or Build, the host checking reach.
+# "jobs": [...], "asks": [[request, args]] to make at once, "at_once": how many strings, roofs and moves come off,
+# "in_moves": things left alone as a planned move holds them}. Plans are cancelled at once, whoever's they are. In Plan
+# everything else is marked, or if it's all marked already, my marks in it are cleared. In Build built things come down,
+# whoever put them up. Strings and roofs come off, soil is cleared in Build, and a planned move is called off, in Plan or
+# Build, the host checking reach.
 static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: bool) -> Dictionary:
 	var marks: Dictionary = state.get("marks", {})
 	var busy := Shifting.moving(state) if not state.get("moves", {}).is_empty() else {"ids": {}, "ats": {}, "cells": {}}
-	var out := {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "all_marked": false,
-			"marker": "", "friends": 0, "jobs": [], "asks": [], "at_once": 0, "in_moves": 0}
+	var out := {"plans": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "all_marked": false,
+			"marker": "", "jobs": [], "asks": [], "at_once": 0, "in_moves": 0}
 	var box: Rect2i = held.get("box", Rect2i())
 	var low := box.position * 2
 	var high := box.end * 2
-	var friends := {}
 	for at: Vector2i in held.plans:
-		if not state.plans.has(at):
-			continue
-		var by: String = state.plans[at].get("by", "")
-		if by == me or by == "":
-			out.unplan = true
-			out.mine += 1
+		if state.plans.has(at):
+			out.plans += 1
 			if box == Rect2i():
-				out.asks.append(["unplan", {"from": at, "to": at, "mine_only": true}])
-		elif in_build:
-			friends[by] = Rect2i(at, Vector2i.ONE) if box == Rect2i() else Rect2i(low, high - low + Vector2i.ONE)
-			out.friends += 1
-		else:
-			out.marks.ats.append(at)
+				out.asks.append(["unplan", {"from": at, "to": at}])
 	for id: int in held.wants:
-		if not state.wanted.has(id):
-			continue
-		var by: String = state.wanted[id].get("by", "")
-		if by == me or by == "":
-			out.unplan = true
-			out.mine += 1
+		if state.wanted.has(id):
+			out.plans += 1
 			if box == Rect2i():
 				out.asks.append(["unwant", {"id": id}])
-		elif in_build:
-			friends[by] = Rect2i(Edges.of_cell(Plot.area(state.wanted[id]).position), Vector2i.ONE) if box == Rect2i() else Rect2i(low, high - low + Vector2i.ONE)
-			out.friends += 1
-		else:
-			out.marks.ids.append(id)
-	if box != Rect2i() and out.unplan:
-		out.asks.append(["unplan", {"from": low, "to": high, "mine_only": true, "my_wants": true}])
-	for who in friends:
-		out.jobs.append({"kind": Jobs.UNPLAN, "place": {"rect": friends[who], "who": who}})
+	if box != Rect2i() and out.plans > 0:
+		out.asks.append(["unplan", {"from": low, "to": high, "wants": true}])
 	for id: int in held.builds:
 		if not state.builds.has(id):
 			continue
@@ -260,13 +241,16 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 		elif not _in_reach(state, held, spot):
 			out.greyed = Hands.TOO_FAR_IN_BUILD
 		return out
+	if held.plans.size() + held.wants.size() == many:
+		out.button = CANCEL if many == 1 else CANCEL_ALL % many
+		return out
 	if in_build:
 		out.button = TAKE_DOWN
-		if not did.unplan and did.friends == 0 and did.jobs.is_empty():
+		if did.plans == 0 and did.jobs.is_empty():
 			out.greyed = Shifting.CALL_OFF_FIRST if did.in_moves > 0 else ""
 		return out
-	out.button = CLEAR_MARKS if did.all_marked and did.mine == 0 else MARK
-	if did.all_marked and did.mine == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
+	out.button = CLEAR_MARKS if did.all_marked and did.plans == 0 else MARK
+	if did.all_marked and did.plans == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
 		out.greyed = MARKS_OF % did.marker if did.marker != "" else Shifting.CALL_OFF_FIRST
 	return out
 
@@ -326,16 +310,14 @@ static func _in_reach(state: Dictionary, held: Dictionary, spot: Vector2) -> boo
 # What Del would do, for the note by the pointer.
 static func describe(out: Dictionary) -> String:
 	var parts := []
-	if out.mine > 0:
-		parts.append("%d of yours %s" % [out.mine, "goes" if out.mine == 1 else "go"])
+	if out.plans > 0:
+		parts.append("%d %s cancelled" % [out.plans, "plan" if out.plans == 1 else "plans"])
 	var marking: int = out.marks.ids.size() + out.marks.ats.size()
 	if marking > 0:
 		parts.append("%d marked to come down" % marking)
 	var unmarking: int = out.unmarks.ids.size() + out.unmarks.ats.size()
 	if unmarking > 0:
 		parts.append("%d %s cleared" % [unmarking, "mark" if unmarking == 1 else "marks"])
-	if out.friends > 0:
-		parts.append("%d of friends' to clear" % out.friends)
 	var taking := takes_down(out)
 	if taking > 0:
 		parts.append("%d to take down" % taking)

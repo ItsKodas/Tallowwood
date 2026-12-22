@@ -55,7 +55,7 @@ const ACTIONS := [
 	{"id": "plan_build", "group": "Build mode", "name": "Plan / Build", "tip": "Switch between planning and building", "keys": [{"key": KEY_TAB}], "heard": [BUILD]},
 	{"id": "top_down", "group": "Build mode", "name": "Top-down", "tip": "Look straight down", "keys": [{"key": KEY_V}], "heard": [BUILD]},
 	{"id": "next_kind", "group": "Build mode", "name": "Next kind", "tip": "Switch to the next kind of thing to put down", "keys": [{"key": KEY_C}], "heard": [BUILD]},
-	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Take down what's selected, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
+	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Cancel the plans that are selected, and take down what's built, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
 # Pairs that may share a key. Walk and Place freely are both Shift, held for different things. Phone back is only heard with

@@ -16,7 +16,6 @@ const MORE := "and %d more"
 const TAKE_DOWN := "Take down %s"
 const CLEAR_SOIL := "Clear the soil"
 const MOVE := "Move %s"
-const FRIENDS := "Clear %s's plans"
 const CLICK := "Click to drop this job"
 const CLICK_ALL := "Click to drop these %d jobs"
 const MANY := " x%d"
@@ -198,8 +197,6 @@ static func name_of(state: Dictionary, job: Dictionary) -> String:
 			return TAKE_DOWN % Things.BUILDS[place.what].name
 		Jobs.CLEAR_SOIL:
 			return CLEAR_SOIL
-		Jobs.UNPLAN:
-			return FRIENDS % place.who
 		Jobs.SHIFT:
 			# What the host named it as it was planned, by Shifts.name_of: its things never change what they are, and this
 			# never looks for one that's just gone.

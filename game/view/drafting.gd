@@ -167,7 +167,7 @@ func clear(spot: Vector2, was_pressed: bool, is_pressed: bool) -> void:
 		if takes_down.is_valid():
 			takes_down.call(clears)
 		elif many > 0:
-			Session.ask("unplan", {"from": low, "to": high, "mine_only": true, "my_wants": true})
+			Session.ask("unplan", {"from": low, "to": high, "mine_only": true, "wants": true})
 		_from = null
 
 

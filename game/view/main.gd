@@ -273,6 +273,7 @@ func _ready() -> void:
 	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
+	tray.clear_asked.connect(_ask_to_clear_plans)
 	tray.tree_asked.connect(_show_node)
 	tray.selection_card.pressed.connect(func(): hands.delete_selection())
 	hands.selection_changed.connect(_on_selection_changed)
@@ -336,11 +337,11 @@ func _ready() -> void:
 		_put_cab_away())
 	Session.changed.connect(_on_changed)
 	Session.answered.connect(func(action, why):
-		# My character's jobs hear their own answers. Where it's heading, and clearing a friend's plans, say nothing.
+		# My character's jobs hear their own answers. Where it's heading says nothing.
 		if Session.answer_tag.begins_with("job:"):
 			worker.hear(Session.answer_tag, why)
 			return
-		if Session.answer_tag in ["heading", "unwant"]:
+		if Session.answer_tag == "heading":
 			return
 		# Carrying on to storage nearby goes by what I'll have left, which can be a moment out. Nothing to say if it was.
 		if action == "store_matching_near" and why in [Homestead.NOTHING_MATCHES, Homestead.NOTHING_TO_STORE, Homestead.FULL]:
@@ -691,6 +692,18 @@ func _ask_to_take_down(count: int) -> void:
 	var asking := TakeDownPanel.new(count)
 	asking.sure.connect(func():
 		hands.confirm_take_down()
+		close_panel())
+	_open(asking)
+
+
+# Clear plans on the tray: whose, first, when friends have some too.
+func _ask_to_clear_plans() -> void:
+	var all := Carpentry.how_many_planned(Session.state)
+	if all == 0:
+		return
+	var asking := ClearPlansPanel.new(Carpentry.how_many_planned(Session.state, Session.me), all)
+	asking.sure.connect(func(everyone: bool):
+		Session.ask("clear_plans", {"everyone": everyone})
 		close_panel())
 	_open(asking)
 
@@ -1086,6 +1099,8 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say(words, 4.0)
 	if change.do == "unlock":
 		_heard_unlock(change)
+	if change.do == "cleared_plans" and Session.me in change.whose:
+		around.news.say("%s cleared everyone's plans" % change.by, 4.0)
 	if change.do == "tiers":
 		_heard_tiers(change)
 	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"]:
@@ -2143,8 +2158,8 @@ func _place_panel() -> void:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
-	if panel is TakeDownPanel:
-		if not build_mode.is_on or not hands.is_build_side or not hands.has_selection():
+	if panel is TakeDownPanel or panel is ClearPlansPanel:
+		if not build_mode.is_on or panel is TakeDownPanel and (not hands.is_build_side or not hands.has_selection()):
 			close_panel()
 			return
 		var land := Vector2(size.x, size.y - tray.height())
@@ -2684,8 +2699,8 @@ func _stop_spinning() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	# Asking about taking down hears Enter, Del and Esc first.
-	if panel is TakeDownPanel and event is InputEventKey and panel.hear_key(event):
+	# Asking about taking down, or clearing plans, hears its own keys first.
+	if (panel is TakeDownPanel or panel is ClearPlansPanel) and event is InputEventKey and panel.hear_key(event):
 		get_viewport().set_input_as_handled()
 		return
 	if folks.is_larking() and event.is_pressed() and not event.is_echo():
@@ -2824,7 +2839,8 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				hands.pick_next(1)
 
 
-# Drops what's picked, or puts what's in my hand in storage or on the ground.
+# Drops what's picked, or puts what's in my hand in storage or on the ground. In build mode it cancels a plan instead, and
+# never lets go of what I'm carrying: a click that just misses a plan would.
 func _right_click() -> void:
 	if folks.holding_up() != "":
 		Session.ask("put_down_friend")
@@ -2838,6 +2854,9 @@ func _right_click() -> void:
 		_stopped_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
 		pass
+	elif build_mode.is_on:
+		if _hands_free():
+			hands.cancel_at_pointer()
 	elif panel == null and not folks.is_asleep():
 		hands.put_in_at_pointer()
 

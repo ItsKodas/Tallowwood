@@ -170,9 +170,9 @@ func test_the_most_one_person_can_plan(t):
 	t.eq(draw("timber_wall", Vector2i(1, 2)), Carpentry.TOO_MANY, "")
 	t.eq(draw("timber_wall", Vector2i(1, 2), Vector2i(1, 2), false, JO), "", "each person has their own")
 	t.ok(var_to_bytes(land.state).size() < Messages.MOST_UNSQUEEZED_BYTES, "everything still fits in what someone who joins is sent")
-	land.request(JO, "unplan", {"from": Vector2i(-2147483648, -2147483648), "to": Vector2i(2147483647, 2147483647)})
+	land.request(JO, "unplan", {"from": Vector2i(-2147483648, -2147483648), "to": Vector2i(2147483647, 2147483647), "mine_only": true})
 	t.eq(land.state.plans.values().filter(func(one): return one.by == JO), [], "Jo's own all go")
-	t.ok(land.state.plans.keys().all(func(at): return Pieces.far_from(land.spot_of(JO), at) > Homestead.BUILD_REACH + Homestead.REACH_SLACK), "and Sam's close to Jo")
+	t.ok(not land.state.plans.is_empty(), "and Sam's stay")
 	land.request(SAM, "unplan", {"from": Vector2i(-2147483648, -2147483648), "to": Vector2i(2147483647, 2147483647)})
 	t.eq(land.state.plans, {}, "Sam clears the rest from anywhere")
 
@@ -276,7 +276,7 @@ func test_planning_a_crate(t):
 	land.request(JO, "want", {"what": "bed", "cell": CELL + Vector2i(0, 3), "turn": 0})
 	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6))})
 	t.eq(land.state.wanted.size(), 1, "plain clearing leaves planned builds")
-	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6)), "my_wants": true})
+	land.request(JO, "unplan", {"from": Edges.of_cell(CELL), "to": Edges.of_cell(CELL + Vector2i(3, 6)), "wants": true})
 	t.eq(land.state.wanted, {}, "Jo's own, cleared along with the rest when asked")
 
 

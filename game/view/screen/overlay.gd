@@ -151,7 +151,11 @@ func _draw() -> void:
 		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
-		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
+		# In build mode it stays above the tray, or its second line would be under it.
+		var low := size.y
+		if _main.build_mode.is_on and _main.tray.visible and pointer.y < _main.tray.top():
+			low = _main.tray.top()
+		brush.note(note, Rect2((pointer + NOTE_OFF).min(Vector2(size.x, low) - room).round(), room))
 
 
 # In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.
