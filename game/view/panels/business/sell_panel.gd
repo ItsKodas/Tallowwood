@@ -11,7 +11,7 @@ const ONE := "What will it sell?"
 const MANY := "What will these %d sell?"
 const EDITING := "What %s sells"
 const HOW := "Click what it sells, and click again to take it off."
-const LATER := HOW + " Change it any time in Business (%s)."
+const LATER := HOW + " Change it, or keep some back for yourselves, in Business (%s)."
 const LEAST_LIST := 60.0
 
 # The first is the one on the card.
@@ -21,6 +21,8 @@ var room := Vector2.INF
 var picker: ShopPicker
 # Opened from Y's Edit, and Y comes back after.
 var is_edit := false
+# The shop it was in when this opened, for going back to Y once it's gone.
+var zone := 0
 
 var _title := Chunky.label(ONE, Chunky.TITLE)
 var _scroll: ChunkyScroll
@@ -34,6 +36,7 @@ var _is_touched := false
 func _init(till: int, from_y := false) -> void:
 	ids = [till]
 	is_edit = from_y
+	zone = Zones.zone_of(Session.state, till)
 	picker = ShopPicker.new(till)
 	picker.touched.connect(func(): _is_touched = true)
 	_matched = _shape(till)
@@ -122,7 +125,7 @@ func _process(_delta: float) -> void:
 	var within := room if room.is_finite() else get_viewport_rect().size - Vector2.ONE * Hud.MARGIN * 2.0
 	var others := get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
 	# Rounded down, as a size is rounded up and a part of a pixel would overflow the room.
-	var most := maxf(floorf(within.y - others), LEAST_LIST)
+	var most := clampf(floorf(within.y - others), LEAST_LIST, picker.tall())
 	if not is_equal_approx(_scroll.at_most, most):
 		_scroll.at_most = most
 		reset_size()

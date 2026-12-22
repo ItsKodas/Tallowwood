@@ -1774,6 +1774,8 @@ func open_crafting() -> void:
 func toggle_business() -> void:
 	if panel is BusinessPanel:
 		close_panel()
+	elif panel is SellPanel and panel.is_edit:
+		_close_sell()
 	else:
 		open_business()
 
@@ -2009,11 +2011,14 @@ func _edit_till(id: int) -> void:
 
 
 func _close_sell() -> void:
-	var till: int = panel.ids[0] if panel.is_edit else 0
+	var is_edit: bool = panel.is_edit
+	var till: int = panel.ids[0]
+	var is_there: bool = Session.state.builds.has(till)
+	var zone: int = Zones.zone_of(Session.state, till) if is_there else panel.zone
 	close_panel()
-	if till != 0 and Session.state.builds.has(till):
-		open_business(BusinessPanel.COUNTERS, Zones.zone_of(Session.state, till))
-		if panel is BusinessPanel:
+	if is_edit:
+		open_business(BusinessPanel.COUNTERS, zone)
+		if panel is BusinessPanel and is_there:
 			panel.go_to(till)
 
 

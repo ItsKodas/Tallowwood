@@ -54,7 +54,7 @@ const CLOSED := "Closed"
 const TAKE_AND_SERVE := "Take and serve"
 const TAKE_ORDERS := "Take orders only"
 const PAYS_LATER := "Pay when the food arrives."
-const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERY_PASTRY: "Pastries", Tills.EVERYTHING: "Everything here"}
+const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERY_PASTRY: "Every pastry", Tills.EVERYTHING: "Everything here"}
 const EDGE := Color("7d7280")
 
 var till: int

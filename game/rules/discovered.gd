@@ -49,9 +49,11 @@ static func for_old(state: Dictionary) -> void:
 	for soil: Variant in state.get("soil", {}).values():
 		if soil is Dictionary:
 			_add(seen, soil.get("what"))
-	for deed: Variant in state.get("deeds", {}):
+	for deed: Variant in state.get("deeds", {}).keys() + state.get("deeds_today", {}).keys():
 		if deed is String and deed.get_slice(":", 0) in ["sold", "gathered", "made"]:
 			_add(seen, deed.get_slice(":", 1))
+	for item: Variant in state.get("pastries_found", []):
+		_add(seen, item)
 	for item in state.get("keeps", {}):
 		_add(seen, item)
 	for id in state.get("builds", {}):
@@ -78,11 +80,13 @@ static func drop_bad(state: Dictionary) -> void:
 			state.discovered.erase(item)
 
 
-# Everything anyone's carrying and everything in storage, on the ground or made and waiting, as {item: many}.
-static func held(state: Dictionary) -> Dictionary:
+# Everything anyone's carrying and everything in storage, on the ground or made and waiting, as {item: many}. With only_here,
+# not what's gone off with someone who isn't playing.
+static func held(state: Dictionary, only_here := false) -> Dictionary:
 	var out := {}
 	for person: Dictionary in state.people.values():
-		_add_person(out, person)
+		if not only_here or person.get("here", false):
+			_add_person(out, person)
 	for build: Dictionary in state.builds.values():
 		_add_slots(out, build.get("slots"))
 	for work: Variant in state.get("work", {}).values():
@@ -94,10 +98,10 @@ static func held(state: Dictionary) -> Dictionary:
 # What we have now, as {thing: true}: what's held or growing, and any dish that everything for is.
 static func have_now(state: Dictionary) -> Dictionary:
 	var out := {}
-	for item in held(state):
+	for item in held(state, true):
 		out[item] = true
 	for soil: Variant in state.get("soil", {}).values():
-		if soil is Dictionary and soil.get("what", "") != "":
+		if soil is Dictionary and soil.get("what", "") != "" and not Garden.is_dead(soil):
 			out[soil.what] = true
 	for dish in Dishes.ALL:
 		if _has_all(out, Dishes.takes(dish)):

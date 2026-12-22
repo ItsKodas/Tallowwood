@@ -11,6 +11,11 @@ signal touched
 
 const WIDTH := 720.0
 const COLUMNS := 3
+# Pastries have the longest names.
+const PASTRY_COLUMNS := 2
+# The tallest the list gets, and the fewest rows it has room for.
+const TALL := 330.0
+const LEAST_ROWS := 3
 const WORDS := StorageApp.WORDS
 const HAVE := "We have now"
 const HERE := "In this shop"
@@ -20,6 +25,14 @@ const FILTER_TIPS := {
 	HAVE: "What we're carrying, storing or growing, and dishes we've got everything for",
 	HERE: "What's in this shop's storage, and dishes its kitchen can make now",
 	ALL: "Everything any of us has ever come across"}
+# Over the tiles of words when they're off.
+const WORD_TIPS := {
+	Tills.EVERY_DISH: "Sell every dish this shop's kitchen can make",
+	Tills.EVERY_PASTRY: "Sell every pastry on this shop's shelves",
+	Tills.EVERYTHING: "Sell everything in this shop's storage"}
+const NOT_WITH_PREP := "Does nothing while this shop has a prep table"
+# Over something that's on sale as part of one of those.
+const COVERED := "On sale already, with %s. Click to choose one by one instead"
 const COUNTED := "%s  %d"
 # In front of the filters, the kinds and the tiles of words.
 const SHOW := "Show"
@@ -55,6 +68,9 @@ var _grid := GridContainer.new()
 var _more := Chunky.label("", WORDS, Chunky.FAINT)
 # What's been on sale while it's open, which stays in sight once it's off, so a click can be taken back.
 var _was_on := {}
+# How many rows there's room for: enough for all we knew when it opened. It stays that tall whatever's showing, so nothing
+# moves under the pointer.
+var _rows := LEAST_ROWS
 var _until_look := LOOK_SECONDS
 
 
@@ -73,9 +89,18 @@ func _init(till_id: int) -> void:
 		filter_chips[name] = chip
 		_filters.add_child(chip)
 	scroll = ChunkyScroll.new(_grid)
+	scroll.fills = true
 	for part: Control in [_headed(SHOW, _filters), _headed(OF_KIND, _kinds), _headed(SELL_ALL, _words), scroll, _more]:
 		add_child(part)
+	if Session.state.builds.has(till):
+		_rows = maxi(ceili(float(known(Session.state, Session.state.builds[till].what).size()) / COLUMNS), LEAST_ROWS)
 	redraw()
+
+
+# How tall the list wants to be.
+func tall() -> float:
+	var row: float = picks.values()[0].custom_minimum_size.y if not picks.is_empty() else 0.0
+	return minf(_rows * ((row if row > 0.0 else 46.0) + 3.0), TALL)
 
 
 func show_filter(name: String) -> void:
@@ -146,38 +171,69 @@ func redraw() -> void:
 	var state := Session.state
 	if not state.builds.has(till):
 		return
-	for part in _grid.get_children() + _kinds.get_children() + _words.get_children():
-		part.get_parent().remove_child(part)
-		part.queue_free()
+	_empty(_grid)
 	picks = {}
-	kind_chips = {}
-	word_buttons = {}
 	var found := by_filter(state, till)
-	var what: String = state.builds[till].what
 	var listed := TillCard.listed_of(_list())
-	for thing: String in TillCard.CHIP_WORDS:
-		var is_any: bool = thing == Tills.EVERYTHING or found[ALL].any(func(item): return Pastries.is_pastry(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item))
-		if thing in listed or Tills.can_list(what, thing) and is_any:
-			var button := ChunkyButton.new([{"words": TillCard.CHIP_WORDS[thing], "size": WORDS}], _flip.bind(thing))
-			button.pad = StorageApp.Chip.ROOM
-			word_buttons[thing] = button
-			_words.add_child(button)
 	var to_show := _to_show(found, listed)
-	var kinds: Array = KINDS.filter(func(name): return to_show.any(func(item): return kind_of(item) == name))
-	if not kind in kinds:
-		kind = EVERY_KIND
-	_kinds.get_parent().visible = kinds.size() > 1
-	for name: String in [EVERY_KIND] + kinds:
-		var chip := StorageApp.Chip.new(name, show_kind.bind(name))
-		chip.state = "on" if name == kind else "off"
-		kind_chips[name] = chip
-		_kinds.add_child(chip)
+	_show_words(found, listed)
+	_show_kinds(to_show)
+	_grid.columns = PASTRY_COLUMNS if kind == "Pastries" else COLUMNS
 	for item in to_show:
 		if kind == EVERY_KIND or kind_of(item) == kind:
 			_add_pick(item)
 	scroll.scroll_vertical = 0
 	_light(listed)
 	_count(found)
+
+
+static func _empty(box: Container) -> void:
+	for part in box.get_children():
+		box.remove_child(part)
+		part.queue_free()
+
+
+# Every dish, Every pastry and Everything here, those that would do something here or are on already.
+func _show_words(found: Dictionary, listed: Array) -> void:
+	var state := Session.state
+	var build: Dictionary = state.builds[till]
+	var names := []
+	for thing: String in TillCard.CHIP_WORDS:
+		var is_any: bool = _everything_works() if thing == Tills.EVERYTHING \
+			else found[ALL].any(func(item): return Pastries.is_pastry(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item))
+		if thing in listed or Tills.can_list(build.what, thing) and is_any:
+			names.append(thing)
+	if names == word_buttons.keys() and not names.is_empty():
+		return
+	_words.get_parent().visible = not names.is_empty()
+	_empty(_words)
+	word_buttons = {}
+	for thing: String in names:
+		var button := ChunkyButton.new([{"words": TillCard.CHIP_WORDS[thing], "size": WORDS}], _flip.bind(thing))
+		button.pad = StorageApp.Chip.ROOM
+		word_buttons[thing] = button
+		_words.add_child(button)
+
+
+# Everything here counts for a box always, and for anything else only with no prep table about.
+func _everything_works() -> bool:
+	var state := Session.state
+	return Tills.everything_applies(state, state.builds[till], Zones.zone_of(state, till), {"everything": true})
+
+
+func _show_kinds(to_show: Array) -> void:
+	var kinds: Array = KINDS.filter(func(name): return to_show.any(func(item): return kind_of(item) == name))
+	if not kind in kinds:
+		kind = EVERY_KIND
+	var names: Array = [EVERY_KIND] + kinds
+	if names != kind_chips.keys():
+		_empty(_kinds)
+		kind_chips = {}
+		for name: String in names:
+			kind_chips[name] = StorageApp.Chip.new(name, show_kind.bind(name))
+			_kinds.add_child(kind_chips[name])
+	for name: String in kind_chips:
+		kind_chips[name].state = "on" if name == kind else "off"
 
 
 # The filter's things, with whatever's on sale, or was a moment ago, wherever it comes.
@@ -191,6 +247,7 @@ func _to_show(found: Dictionary, listed: Array) -> Array:
 
 func _add_pick(item: String) -> void:
 	var pick := Pick.new(item, _flip.bind(item))
+	pick.shows_in = scroll
 	picks[item] = pick
 	_grid.add_child(pick)
 
@@ -215,12 +272,25 @@ func refresh() -> void:
 func _light(listed: Array) -> void:
 	for thing: String in word_buttons:
 		word_buttons[thing].is_main = thing in listed
-		word_buttons[thing].tooltip_text = TillCard.STOP_SELLING % TillCard.words_for(thing) if thing in listed else ""
+		word_buttons[thing].tooltip_text = NOT_WITH_PREP if thing == Tills.EVERYTHING and not _everything_works() \
+			else TillCard.STOP_SELLING % TillCard.words_for(thing) if thing in listed else WORD_TIPS[thing]
 	var is_box := Tills.is_box(Session.state.builds[till])
 	for item: String in picks:
+		var cover := _cover_of(item, listed)
 		picks[item].is_main = item in listed
+		picks[item].is_covered = cover != "" and not item in listed
 		picks[item].tooltip_text = TillCard.STOP_SELLING % TillCard.words_for(item) if item in listed \
+			else COVERED % TillCard.CHIP_WORDS[cover] if cover != "" \
 			else (TillCard.MOSTLY if is_box else TillCard.SELLS_FOR) % [Things.ITEMS[item].name, Things.ITEMS[item].get("price", 0)]
+
+
+# Which tile of words that's on sells this too, or "".
+func _cover_of(item: String, listed: Array) -> String:
+	if Dishes.is_dish(item):
+		return Tills.EVERY_DISH if Tills.EVERY_DISH in listed and item in Tills.dishes_kept(Session.state, Zones.zone_of(Session.state, till)) else ""
+	if Tills.EVERYTHING in listed and _everything_works():
+		return Tills.EVERYTHING
+	return Tills.EVERY_PASTRY if Tills.EVERY_PASTRY in listed and Pastries.is_pastry(item) else ""
 
 
 # How many are in each filter, and what's out of sight.
@@ -247,7 +317,10 @@ func _process(delta: float) -> void:
 	for item in found[filter]:
 		if not picks.has(item) and (kind == EVERY_KIND or kind_of(item) == kind):
 			_add_pick(item)
-	_light(TillCard.listed_of(_list()))
+	var listed := TillCard.listed_of(_list())
+	_show_words(found, listed)
+	_show_kinds(_to_show(found, listed) + picks.keys())
+	_light(listed)
 	_count(found)
 
 
@@ -257,6 +330,14 @@ class Pick extends ChunkyButton:
 	const GAP := 6.0
 
 	var item: String
+	# Only what's in sight of this is drawn: there can be hundreds, and each is drawn again every time the list moves.
+	var shows_in: Control
+	# On sale as part of Every dish, Every pastry or Everything here.
+	var is_covered := false:
+		set(value):
+			if is_covered != value:
+				is_covered = value
+				queue_redraw()
 
 	func _init(thing: String, on_press: Callable) -> void:
 		item = thing
@@ -271,11 +352,13 @@ class Pick extends ChunkyButton:
 			queue_redraw()
 
 	func _draw() -> void:
+		if shows_in != null and not shows_in.get_global_rect().intersects(get_global_rect()):
+			return
 		var brush := Brush.new(self)
 		var fill := PlainLook.HIGHLIGHT if is_main else Brush.DARK
 		if is_hovered():
 			fill = fill.lightened(0.2) if is_main else ChunkyButton.LIT
-		brush.box(Rect2(Vector2.ZERO, size), fill, Brush.LIGHT if is_main else PlainLook.FAINT.darkened(0.35))
+		brush.box(Rect2(Vector2.ZERO, size), fill, Brush.LIGHT if is_main else PlainLook.HIGHLIGHT if is_covered else PlainLook.FAINT.darkened(0.35))
 		var ink := Brush.DARK if is_main else Brush.LIGHT
 		var price := [{"words": TillCard.PRICE % Things.ITEMS[item].get("price", 0), "size": ShopPicker.WORDS}]
 		var price_size := brush.line_size(price)
