@@ -4,8 +4,9 @@ extends RefCounted
 # What's lying on a scrap bay, by kind, and what shows of the work going on in a furnace. Facing -z, with the middle of the
 # build's tiles at 0, 0, as BuildLook has it.
 
-# The writing on the board at the back of a bay, for Builds to paint. See Builds._plate_paint.
-const SIGN := {"color": Color("3b5f56"), "edge": Color("f4ecd8"), "rows": [
+# The writing on the board over the back of a bay, for Builds to paint. See Builds._plate_paint. The green is one that comes out
+# plain and not dotted, so it's easier to read.
+const SIGN := {"color": Color("2e4a3f"), "edge": Color("f4ecd8"), "rows": [
 	"..ww...ww..ww....w...ww...",
 	".w....w....w.w..w.w..w.w..",
 	"..w...w....ww...www..ww...",
@@ -18,9 +19,9 @@ const SIGN := {"color": Color("3b5f56"), "edge": Color("f4ecd8"), "rows": [
 	"w.w.w.w.w.w..w..w..w...w.w",
 	".w.w..w.w.w..w..w..www.ww.",
 ]}
-# Big, so it can be read from the road.
+# Big, and up on posts with a gap under it, so it shows from the road and doesn't hide the scrap from behind.
 const SIGN_SIZE := Vector2(1.92, 0.96)
-const SIGN_AT := Vector3(0.0, 1.06, 0.855)
+const SIGN_AT := Vector3(0.0, 1.9, 0.855)
 # Where the six pieces that show lie, on the boards.
 const SPOTS := [Vector2(-0.56, -0.5), Vector2(0.04, 0.22), Vector2(0.58, -0.52), Vector2(-0.54, 0.24), Vector2(0.02, -0.52), Vector2(0.6, 0.2)]
 const FLOOR := 0.095

@@ -366,17 +366,18 @@ static func _make(what: String, joins: int) -> Blocks:
 			_mill_stand(blocks)
 			_mill_top(blocks)
 		"scrap_bay":
-			# Boards on the ground with low sides, open at the front, and a board at the back that drivers can see.
+			# Boards on the ground with low sides, open at the front, and a sign up on two posts at the back that drivers can see.
+			# It's open under the sign, so what's on the bay shows from behind too.
 			for i in 5:
 				blocks.box(Vector3(0.0, 0.04, -0.76 + i * 0.38), Vector3(1.9, 0.08, 0.36), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
 			# A canvas sheet over them, which copper shows up on.
 			blocks.box(Vector3(0.0, 0.085, -0.02), Vector3(1.74, 0.02, 1.7), Paint.CANVAS)
-			blocks.box(Vector3(0.0, 0.3, 0.92), Vector3(1.94, 0.6, 0.08), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.15, 0.93), Vector3(1.94, 0.14, 0.07), Paint.SLATS)
 			for x in [-0.93, 0.93]:
-				blocks.box(Vector3(x, 0.24, 0.1), Vector3(0.08, 0.48, 1.6), Paint.SLATS)
+				blocks.box(Vector3(x, 0.15, 0.1), Vector3(0.08, 0.14, 1.6), Paint.SLATS)
 			# Its words are painted on by Builds.
-			for x in [-0.66, 0.66]:
-				blocks.box(Vector3(x, 0.8, 0.93), Vector3(0.09, 1.6, 0.07), Paint.TIMBER_SHADE)
+			for x in [-0.84, 0.84]:
+				blocks.box(Vector3(x, MetalLook.SIGN_AT.y / 2.0, 0.93), Vector3(0.1, MetalLook.SIGN_AT.y, 0.08), Paint.TIMBER_SHADE)
 			blocks.box(Vector3(0.0, MetalLook.SIGN_AT.y, 0.89), Vector3(MetalLook.SIGN_SIZE.x + 0.08, MetalLook.SIGN_SIZE.y + 0.08, 0.05), Paint.TIMBER)
 		"furnace":
 			# A brick block with a dark mouth, a chimney at one end and a stone ledge at the other.
