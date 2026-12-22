@@ -7,6 +7,7 @@ signal closed
 
 const WIDTH := 250.0
 const OPENED_UP := "There's a gap in the walls. Close it to change the roof, or take the roof off."
+const SAME_TURNED := "This shape looks the same both ways"
 
 # A tile of the building.
 var at: Vector2i
@@ -18,6 +19,9 @@ var _designs := {}
 # Everything that's only there while it can have a roof.
 var _choices := []
 var _covers := {}
+# The floor and design that _is_same_turned was last worked out for.
+var _turned_for := []
+var _is_same_turned := false
 var _about := Chunky.paragraph(" ", WIDTH, Brush.WORDS - 1, Chunky.FAINT)
 var _cost := Chunky.label("")
 var _turn := ChunkyButton.new([{"words": "Turn it"}, Keys.part("turn")])
@@ -57,6 +61,8 @@ func put_on_button() -> ChunkyButton:
 
 
 func turn_it() -> void:
+	if _turn.disabled:
+		return
 	_pick({"turn": posmod(_look.turn + 1, Roofs.DESIGNS[_look.what].turns)})
 
 
@@ -92,9 +98,14 @@ func refresh() -> void:
 	if not others.is_empty():
 		_about.text += " It takes the place of the roof %s put on." % " and ".join(others.keys())
 	_turn.visible = Roofs.DESIGNS[_look.what].turns > 1
+	if _turned_for != [cells, _look.what]:
+		_turned_for = [cells, _look.what]
+		_is_same_turned = RoofLook.is_same_turned(cells, _look.what)
+	_turn.disabled = _is_same_turned
+	_turn.tooltip_text = SAME_TURNED if _is_same_turned else ""
 	var cost := Roofs.cost(Session.state, cells, _look.of)
 	var short := Carpentry.still_needs(cost.needs, _has)
-	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return Session.state.roofs.get(cell, {}).get(field) == _look[field]))
+	var is_same: bool = cells.keys().all(func(cell): return _look.keys().all(func(field): return field == "turn" and _is_same_turned or Session.state.roofs.get(cell, {}).get(field) == _look[field]))
 	var takes: int = cost.needs.get(_look.of, 0)
 	_cost.text = "That's the one it has" if is_same else "Nothing more to pay" if takes == 0 else "Takes %s. You have %d" % [Things.some(_look.of, takes), _has.call(_look.of)]
 	_put_on.disabled = is_same or short != ""

@@ -16,7 +16,8 @@ const TRIM_DEEP := 0.12
 const FRONT_HIGH := 0.5
 const DECK := 0.08
 const ROW := 0.21
-# A notch only goes in under the slope beside it when the house is this deep there, so its eaves are no more than halfway up.
+# A notch only goes in under the slope beside it when the house is this deep there, so under an ordinary slope its eaves are no more
+# than halfway up. See _is_split() for one in a gable.
 const NOTCH_DEEP := 4
 
 
@@ -31,7 +32,7 @@ static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dict
 	return {"top": top.mesh(Blocks.roof()), "under": under.mesh(Blocks.eaves())}
 
 
-# Gives how high it is over a spot. The second spot is inside the square that's the corner of, to say which rectangles are over it.
+# Gives how high it is over a spot. The second spot is the middle of the square being drawn, which says which rectangles count.
 static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 	if look.what == "skillion":
 		var way: Vector2i = Plot.SIDES[look.turn]
@@ -42,7 +43,7 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 		return func(at: Vector2, _inside: Vector2) -> float: return (at.dot(way) - from) * lean
 	var whole := _with_notches(cells)
 	var rects := Roofs.rects(whole)
-	var gables := {} if look.what == "hip" else _gables(whole, rects, look.turn)
+	var gables := {} if look.what == "hip" else _gables(whole, rects, look.turn, cells)
 	# The four sides each slopes up from. One at a gable is out of the way, so the ridge goes on over the wall.
 	var shapes := []
 	var tallest := 0.0
@@ -75,27 +76,48 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 		return out * slope
 
 
+# Whether turning it makes no difference over these, because the same walls are gables both ways.
+static func is_same_turned(cells: Dictionary, what: String) -> bool:
+	if what != "gable":
+		return Roofs.DESIGNS[what].turns == 1
+	var whole := _with_notches(cells)
+	var rects := Roofs.rects(whole)
+	return _gables(whole, rects, 0, cells) == _gables(whole, rects, 1, cells)
+
+
 # These with the small notches in their outline filled in, one tile deep and no more than a third of that side. The roof's shaped as
 # if they weren't there, so the slope beside each comes to its wall a little higher up, and the ridge stays straight.
 static func _with_notches(cells: Dictionary) -> Dictionary:
 	var out := cells.duplicate()
 	var rects := Roofs.rects(cells)
+	# Many pairs in a big house join up into the same one.
+	var joined := {}
 	for i in rects.size():
 		for j in i:
-			for cell in _notches(cells, rects[i].merge(rects[j])):
-				out[cell] = true
+			joined[rects[i].merge(rects[j])] = true
+	for rect in joined:
+		for cell in _notches(cells, rect):
+			out[cell] = true
 	return out
 
 
 # What this is short of being all floor, or [] if that's more than small notches.
 static func _notches(cells: Dictionary, rect: Rect2i) -> Array:
 	var out := []
-	var most := (rect.size.x + rect.size.y) * 2 / 3
-	for cell in Plot.cells(rect):
-		if not cells.has(cell):
-			out.append(cell)
-			if out.size() > most:
-				return []
+	if mini(rect.size.x, rect.size.y) < 3:
+		return out
+	# They're only one tile deep, so any gap further in rules it out. Most show up at the corners.
+	var inner := rect.grow(-1)
+	var last := inner.end - Vector2i.ONE
+	if [inner.position, last, Vector2i(inner.position.x, last.y), Vector2i(last.x, inner.position.y)].any(func(cell): return not cells.has(cell)):
+		return out
+	for x in range(rect.position.x, rect.end.x):
+		for y in range(rect.position.y, rect.end.y):
+			var cell := Vector2i(x, y)
+			if not cells.has(cell):
+				if inner.has_point(cell):
+					return []
+				out.append(cell)
 	var on_side := {}
 	for cell in out:
 		# The sides it's right beside, with floor behind it.
@@ -112,10 +134,10 @@ static func _notches(cells: Dictionary, rect: Rect2i) -> Array:
 
 
 # The outside walls that are gables, as {edge: true}. Only a wall with a corner at both ends can be one, and never two that share a
-# corner. A wing gets one when it's at least as long as it's wide. Turned, only the wings that go across the biggest part do, and
+# corner, nor one that's _is_split() by a notch in floor. A wing gets one when it's at least as long as it's wide. Turned, only the wings that go across the biggest part do, and
 # its own ends slope, or a plain house has its ridge the short way.
-static func _gables(cells: Dictionary, rects: Array[Rect2i], turn: int) -> Dictionary:
-	var ends := _ends(cells)
+static func _gables(cells: Dictionary, rects: Array[Rect2i], turn: int, floor: Dictionary) -> Dictionary:
+	var ends := _ends(cells).filter(func(end): return not _is_split(end, floor))
 	var wings := ends.filter(func(end): return end.deep >= end.cells.size())
 	if turn == 1:
 		var biggest := rects[0]
@@ -126,10 +148,14 @@ static func _gables(cells: Dictionary, rects: Array[Rect2i], turn: int) -> Dicti
 		var turned := ends.filter(func(end): return end.out[axis] != 0 and (end in wings or ends.any(func(other): return _is_across(end, other))))
 		if not turned.is_empty():
 			wings = turned
-	# The narrowest first, so a ridge goes along what it's over.
+	# The narrowest first, so a ridge goes along what it's over, then those with one at the other end too.
+	for wing in wings:
+		wing.is_pair = wings.any(func(other): return _is_across(wing, other))
 	wings.sort_custom(func(one, other):
 		if one.cells.size() != other.cells.size():
 			return one.cells.size() < other.cells.size()
+		if one.is_pair != other.is_pair:
+			return one.is_pair
 		return one.out.x == 0 and other.out.x != 0)
 	var out := {}
 	var has_one := []
@@ -161,6 +187,15 @@ static func _ends(cells: Dictionary) -> Array:
 				deep += 1
 			out.append({"out": side, "cells": run, "deep": deep})
 	return out
+
+
+# Whether a gable here would have a tall slot cut up into it, over a notch with wall on both sides. One that comes no higher than a
+# notch under an ordinary slope is fine, and so is one at the corner, where the gable only stops short.
+static func _is_split(end: Dictionary, floor: Dictionary) -> bool:
+	var wide: int = end.cells.size()
+	var slope := minf(Roofs.SLOPE, Roofs.HIGHEST / (wide / 2.0))
+	var walls := range(wide).filter(func(i): return floor.has(end.cells[i]))
+	return range(walls.front(), walls.back()).any(func(i): return not floor.has(end.cells[i]) and minf(mini(i + 1, wide - i), wide / 2.0) * slope > Roofs.SLOPE + 0.01)
 
 
 # Whether these are the two sides of a house, straight across from each other for nearly all of their length.
