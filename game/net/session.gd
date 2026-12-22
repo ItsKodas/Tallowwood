@@ -433,6 +433,8 @@ func leave() -> void:
 	_my_token = ""
 	is_new_here = false
 	state = {}
+	# So the next game never starts with this one's hill.
+	Mine.use(PackedByteArray())
 	_save_path = ""
 	_tokens = {}
 	_places = {}
@@ -1173,6 +1175,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_steam_host = body.steam_host
 			is_new_here = body.is_new
 			state = body.state
+			Mine.use(state.mine.hill)
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)
 			me = body.player

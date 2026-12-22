@@ -4,7 +4,8 @@ extends RefCounted
 # The nearest lights, packed into a small texture the shaders read.
 # A light is {"at": Vector3, "reach": float, "color": Color}. reach is where its pool ends; color carries the brightness. In the
 # mine one can also have a "way" on the ground, a Vector2 one long, and a "wide", how far either side of that it shines, in radians.
-# One with "is_hidden" is in a building I can't see into.
+# One with "is_hidden" is in a building I can't see into. One that "comes_first" is always kept, in full,
+# however many others are nearer, as long as any of it can show.
 
 const MOST := 48
 # How far inside the cutoff a light starts to fade, so one never pops in or out.
@@ -38,6 +39,11 @@ static func shown(lights: Array, middle: Vector3, camera: Basis, half_seen: Vect
 	# How far along the ground the corner of the screen is, with the pools that reach in past it.
 	var leans := maxf(Vector2(camera.y.x, camera.y.z).length(), 0.1)
 	var off_screen := Vector2(half_seen.x + REACHES, (half_seen.y + REACHES) / leans).length()
+	# One that comes first and can't show would only keep out one that can. It's never shared out, so nothing pops as it goes.
+	var first := lights.filter(func(light: Dictionary) -> bool: return light.get("comes_first", false))
+	if not first.is_empty():
+		var seen := in_view(first, middle, camera, half_seen)
+		lights = lights.filter(func(light: Dictionary) -> bool: return not light.get("comes_first", false)) + seen
 	return in_view(nearest(lights, Vector3(middle.x, 0.0, middle.z), MOST, off_screen + FADES_OVER), middle, camera, half_seen)
 
 
@@ -46,7 +52,7 @@ static func shown(lights: Array, middle: Vector3, camera: Basis, half_seen: Vect
 static func nearest(lights: Array, middle: Vector3, most := MOST, hidden_by := 0.0) -> Array:
 	var ranked := []
 	for light in lights:
-		ranked.append({"light": light, "away": middle.distance_to(light["at"]) + (hidden_by if light.get("is_hidden", false) else 0.0)})
+		ranked.append({"light": light, "away": -INF if light.get("comes_first", false) else middle.distance_to(light["at"]) + (hidden_by if light.get("is_hidden", false) else 0.0)})
 	ranked.sort_custom(func(a, b): return a["away"] < b["away"])
 	var cutoff := INF
 	if ranked.size() > most:

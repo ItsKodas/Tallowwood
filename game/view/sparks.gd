@@ -63,6 +63,52 @@ static func chips(color: Color) -> CPUParticles3D:
 	return out
 
 
+# Puffed out all round where rock's been hit or come down, once, and hanging a moment before it's gone.
+static func dust(color: Color, many: int, width: float) -> CPUParticles3D:
+	var out := _cubes(many, 0.75, 0.15, width)
+	out.one_shot = true
+	out.explosiveness = 0.95
+	out.direction = Vector3.UP
+	out.spread = 85.0
+	out.initial_velocity_min = 0.3
+	out.initial_velocity_max = 0.9
+	out.damping_min = 0.8
+	out.damping_max = 1.2
+	out.scale_amount_curve = _curve(0.7, 1.5)
+	out.color_ramp = _ramp([Color(color, 0.7), Color(color, 0.45), Color(color, 0.0)])
+	return out
+
+
+# A thin stream of grit running down a wall, till it's told to stop.
+static func trickle(color: Color) -> CPUParticles3D:
+	var out := _cubes(8, 0.55, 0.1, 0.05)
+	out.direction = Vector3.DOWN
+	out.spread = 4.0
+	out.gravity = Vector3.DOWN * 7.0
+	out.initial_velocity_min = 0.4
+	out.initial_velocity_max = 0.8
+	out.scale_amount_curve = _curve(1.0, 0.8)
+	out.color_initial_ramp = _ramp([color.darkened(0.2), color, color.lightened(0.15)])
+	return out
+
+
+# Lumps of rock coming down, once, from as high as they start to the floor and out of sight under it.
+static func rubble(color: Color, many: int) -> CPUParticles3D:
+	var out := _cubes(many, 0.65, 0.24, 0.38)
+	out.emission_box_extents = Vector3(0.38, 0.55, 0.38)
+	out.one_shot = true
+	out.explosiveness = 0.9
+	out.direction = Vector3.UP
+	out.spread = 70.0
+	out.gravity = Vector3.DOWN * 9.0
+	out.initial_velocity_min = 0.2
+	out.initial_velocity_max = 1.3
+	out.scale_amount_min = 0.5
+	out.scale_amount_curve = _curve(1.0, 0.8)
+	out.color_initial_ramp = _ramp([color.darkened(0.25), color, color.lightened(0.12)])
+	return out
+
+
 # One that stays put, for FirstLook. Particles take a few frames to turn up, so they can't be drawn right away.
 static func still() -> MultiMeshInstance3D:
 	var out := MultiMeshInstance3D.new()

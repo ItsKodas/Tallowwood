@@ -9,6 +9,7 @@ extends ChunkyPanel
 signal closed
 
 const ABOUT := "Uses your bag, then storage nearby"
+const ABOUT_AWAY := "Uses what's in your bag"
 const AWAY := "Stand by %s to make this"
 # What each place that makes things is called, for the words.
 const AT_WORDS := {"workbench": "a workbench"}
@@ -75,7 +76,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_folks = folks
 	_hands = hands
 	var title := Chunky.label("Crafting", Chunky.TITLE)
-	var about := Chunky.label(ABOUT, Brush.WORDS - 1, Chunky.FAINT)
+	var about := Chunky.label(ABOUT_AWAY if folks.is_away() else ABOUT, Brush.WORDS - 1, Chunky.FAINT)
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for part in [title, about]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -240,7 +241,7 @@ func _count(item: String, of: String) -> int:
 func _count_at(is_at_bench: bool, of: String) -> int:
 	var key := "%s %s" % [is_at_bench, of]
 	if not _counts.has(key):
-		var spot := Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else _folks.spot
+		var spot := Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else Places.to_sim(_folks.place, _folks.spot)
 		_counts[key] = Homestead.has_of(Session.state, Session.me, spot, of, is_at_bench)
 	return _counts[key]
 

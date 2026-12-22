@@ -106,6 +106,7 @@ const THINGS := {
 	"copper_lamp": {"node": "metal_1"},
 	"copper_sheets": {"node": "metal_1"},
 	"copper_can": {"node": "metal_1"},
+	"mine_lantern": {"node": "metal_1"},
 	"wide_sprinkler": {"node": "metal_1", "also": "garden_2"},
 }
 
@@ -248,6 +249,9 @@ static func is_open(state: Dictionary, what: String) -> bool:
 
 # Whether an item can be ordered or made: what it is, or the build it sets down as, is open.
 static func is_item_open(state: Dictionary, item: String) -> bool:
+	# Whoever can get to the mine can light it.
+	if item == Lanterns.ITEM and Lease.is_held(state):
+		return true
 	if not is_open(state, item):
 		return false
 	for what: String in Things.BUILDS:

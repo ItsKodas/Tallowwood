@@ -6,8 +6,8 @@ extends RefCounted
 # someone's in, or whether a spot or an action belongs there, asks here, so a new place is a new row.
 #
 # offset is how far along the host's map it is, and size how big, in tiles. The stop has no size: it's wherever isn't one of the others.
-# Nobody walks in the cab, so no spot sent from there is any good. blocked gives what can't be walked through, for the places that are
-# the same for everyone and never change. arrives is where people land, in the place's own cells. too is what can be done there besides
+# Nobody walks in the cab, so no spot sent from there is any good. blocked gives what can't be walked through, for the places nobody
+# builds in. Town's never changes, and the mine's does as it's dug (see Mine.open_up). arrives is where people land, in the place's own cells. too is what can be done there besides
 # Homestead.ANYWHERE, and away what someone's told who asks for anything else.
 static var _ALL := {
 	Town.STOP: {"offset": Vector2.ZERO},

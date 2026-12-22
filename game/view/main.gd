@@ -175,6 +175,7 @@ var _land := Land.new()
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
 var _mine_look := MineLook.new()
+var _dig_look := DigLook.new(_mine_look.hill)
 # Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
 var _has_looked_told := false
 var _slab_look := SlabLook.new()
@@ -273,16 +274,17 @@ func _ready() -> void:
 	hands = Hands.new(folks, screen, _wild, _houses)
 	hands.line_of = screen.line_through
 	hands.stands_on = _builds.on_cell
-	mine_hands.ground_under = screen.on_ground
+	mine_hands.rock_under = func(pointer: Vector2) -> Variant: return _mine_look.under(screen.line_through(pointer)) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null
+	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
-	mine_hands.got.connect(_float_goods)
+	mine_hands.got.connect(_float_goods.bind(false))
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _slab_look, cab_look, other_cab, third_cab, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look, cab_look, other_cab, third_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -1094,6 +1096,7 @@ func show_place(where: String) -> void:
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
 		_mine_look.arrive()
+		_dig_look.visible = true
 		_slab_look.arrive()
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
@@ -1107,6 +1110,7 @@ func _leave_town() -> void:
 
 func _leave_mine() -> void:
 	_mine_look.leave()
+	_dig_look.visible = false
 	if _sky.underground > 0.0:
 		_sky.underground = 0.0
 		_sky.step(0.0)
@@ -1167,9 +1171,38 @@ func _step_mine_dark(delta: float) -> void:
 			around.news.say(TOO_DARK, 8.0)
 
 
-# The slabs, and what's being done to them.
+# The slabs, and what's being done to them, and the tile of rock I mean, or where the lantern in my hand would go.
 func _step_mine_slabs(delta: float) -> void:
 	_slab_look.step(delta, mine_hands.people())
+	var marks := mine_hands.marks()
+	_dig_look.show_mark(marks[0], marks[1])
+
+
+# A swing of mine's landed on the rock. My friends' come with the host's word that they have.
+func _on_struck(what: Dictionary, is_hard: bool) -> void:
+	if is_hard:
+		_dig_look.clang(what.cell, what.side)
+	else:
+		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(Hill.at(what.cell), 0))
+
+
+# The hill's been dug, or a lantern's gone up or come down.
+func _hill_changed(change: Dictionary) -> void:
+	_mine_look.heard(change)
+	if folks.place != Mine.IN_MINE or not change.has("by") or not change.has("key"):
+		return
+	var cell := Hill.cell_of(change.key)
+	if change.did in ["dig", "dug"] and change.by != Session.me:
+		folks.land(change.by)
+		var spot: Variant = folks.spot_of(change.by)
+		if change.did == "dig" and spot != null:
+			_dig_look.hit(cell, DigLook.side_from(cell, spot), Mine.kind(cell), change.value)
+	if change.did == "dug":
+		_dig_look.dug(cell, change.was, change.breaks_in)
+		if change.breaks_in > 0:
+			around.news.say(DigHands.broke_in(change.by, change.breaks_in), 6.0)
+	elif change.did in ["hung", "taken"]:
+		folks.reach_for(change.by)
 
 
 # While my light's lit I face what the mouse is on, rock or ground, standing or walking. With the mouse on anything else I stay facing
@@ -1368,6 +1401,7 @@ func _on_changed(change: Dictionary) -> void:
 		if change.get("did", "") in ["loose", "strike", "break"]:
 			folks.land(change.by)
 	if change.do == "mine":
+		_hill_changed(change)
 		mine_hands.heard(change)
 		if change.field == "lease":
 			around.news.say(Lease.PAID % ("You" if change.by == Session.me else change.by), 8.0)
@@ -1748,15 +1782,15 @@ func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
 		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
-		_overlay.float_up(made.item, "+%d" % made.many, folks.spot)
+		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop())
 	if made.is_last and made.by == Session.me and made.who is int:
 		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
-func _float_goods(gives: Dictionary, at: Vector2) -> void:
+func _float_goods(gives: Dictionary, at: Vector2, is_stop := true) -> void:
 	for item in gives:
-		_overlay.float_up(item, "+%d" % gives[item], at)
+		_overlay.float_up(item, "+%d" % gives[item], at, -1, is_stop)
 
 
 func _spot_of(player: String) -> Vector2:
@@ -2051,9 +2085,9 @@ func toggle_crafting() -> void:
 		open_crafting()
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one.
+# What I can make here: by hand, and at a workbench if I'm beside one. In the mine it's only by hand: another lantern, say.
 func open_crafting() -> void:
-	if folks.is_away():
+	if folks.is_away() and not mine_hands.is_in():
 		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)
 		return
 	hands.stop()
@@ -3346,6 +3380,9 @@ func _is_refused_away(event: InputEvent) -> bool:
 		if CAB_REFUSES.any(func(action): return event.is_action_pressed(action)) or _hotbar_slot(event) >= 0:
 			hands.said.emit(Homestead.IN_THE_CAB)
 		return true
+	# What's in a bag can be made into something down the mine too.
+	if event.is_action_pressed("craft") and mine_hands.is_in():
+		return false
 	if STOP_KEYS.any(func(action): return event.is_action_pressed(action)) or _is_sleep(event):
 		hands.said.emit(Homestead.AWAY)
 		return true
@@ -3763,7 +3800,7 @@ func lights_shown() -> Array:
 
 # Everyone's lit flashlight: a pool on the ground a few steps the way they face, or up to the wall in front, and a glow
 # where they stand. From the dark of the mine it's a beam instead of a pool, one turning into the other as I step in or out.
-# From the yard, nobody inside the hill lights any of it.
+# From the yard, nobody inside the hill lights any of it. Underground they come before any lantern, so nobody's beam is ever dropped.
 func flashlights() -> Array:
 	var dark := _mine_look.underground
 	var out := []
@@ -3779,8 +3816,8 @@ func flashlights() -> Array:
 		if dark < 1.0:
 			out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR * (1.0 - dark)})
 		if dark > 0.0:
-			out.append({"at": Vector3(spot.x, BEAM_HIGH, spot.y), "reach": BEAM_REACH, "color": BEAM_COLOR * dark, "way": way, "wide": BEAM_WIDE})
-		out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35})
+			out.append({"at": Vector3(spot.x, BEAM_HIGH, spot.y), "reach": BEAM_REACH, "color": BEAM_COLOR * dark, "way": way, "wide": BEAM_WIDE, "comes_first": true})
+		out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35, "comes_first": dark > 0.0})
 	return out
 
 
@@ -3796,7 +3833,9 @@ func strings_shown() -> Array:
 
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
-	LampList.show(lights_shown())
+	var lights := lights_shown()
+	LampList.show(lights)
+	_mine_look.lanterns.show_lit(lights)
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground
 	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))

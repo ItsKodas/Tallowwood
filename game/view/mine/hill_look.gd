@@ -1,0 +1,491 @@
+class_name HillLook
+extends Node3D
+
+# The hill over the mine as it's drawn: its rock, the tunnels' floor and the lid of hill over them. People dig it out a tile at a time,
+# so it's drawn in pieces, PIECE tiles across. A tile dug out only makes the shapes of that tile and the ones beside it again, then
+# puts together the pieces they're in: at most A_FRAME of those a frame, the nearest to me first, so nobody's digging stutters.
+#
+# What only changes a tile's looks never touches a shape. How low each tile's cut, what it's made of and how cracked it is are pictures
+# with a dot a tile, which mine_ground.gdshader reads. MineLook has the yard, the mouth and how dark it is.
+
+const PIECE := 8
+const A_FRAME := 2
+const PARTS := 3
+# How long a tile that's been hit jolts for.
+const JOLTS_FOR := 0.12
+const NOWHERE := Vector2i(-1, -1)
+
+# What draws the ground, the rock and the lid, in that order (see mine_ground.gdshader).
+var paints: Array[ShaderMaterial] = []
+# Which of Mine's hills is drawn.
+var _which := -1
+# Three to a tile, by its place in the hill: its ground, its rock and its lid, as Shapes, or null.
+var _shapes := []
+# {place * 4 + side: Shape} of the stones on each side of a tile that faces the floor. Once made, one never changes.
+var _stone_sides := {}
+# {piece: [its three MeshInstance3D]}, and the ones that want putting together again.
+var _pieces := {}
+var _stale := {}
+# White where it's rock, for underground.gdshaderinc.
+var _rock_map: Image
+var _rock_picture: ImageTexture
+# What each tile's made of in red, how cracked it is in green, how hard it's jolting in blue, and whether it's the one I mean in alpha.
+var _tiles: Image
+var _tiles_picture: ImageTexture
+var _jolts := {}
+var _meant := NOWHERE
+# {turn: Image}: how high the rock in each cell is from there. See cuts_at.
+var _cuts := {}
+var _cuts_picture: ImageTexture
+var _drawn_at := -1
+# Whether the camera's turned since the last frame, so that whatever stands on the rock has to move with it.
+var has_turned := false
+
+static var _luck := RandomNumberGenerator.new()
+# {which sides: Shape} of a tile of rock with nothing but rock past those sides.
+static var _plain := {}
+static var _lid_tile: Shape
+static var _hill_heights := PackedFloat32Array()
+# {turn: which cells beside a tile of floor hide some of it}.
+static var _hides := {}
+
+
+# Everything as it is now. It's all made the first time and whenever it's another hill, and otherwise only what's changed since I was here.
+# The pictures are only handed over while they're seen, so they're caught up here.
+func arrive() -> void:
+	if _which != Mine.which:
+		_make()
+	while not _stale.is_empty():
+		_put_together(_stale.keys()[0])
+	_tiles_picture.update(_tiles)
+	_rock_picture.update(_rock_map)
+	_drawn_at = -1
+	show_cuts()
+
+
+# Once a frame while I'm in the mine.
+func step(seconds: float, me: Vector2) -> void:
+	for i in mini(A_FRAME, _stale.size()):
+		var nearest: Vector2i = _stale.keys()[0]
+		for piece: Vector2i in _stale:
+			if _far(piece, me) < _far(nearest, me):
+				nearest = piece
+		_put_together(nearest)
+	if not _jolts.is_empty():
+		for cell: Vector2i in _jolts.keys():
+			_jolts[cell] -= seconds / JOLTS_FOR
+			if _jolts[cell] <= 0.0:
+				_jolts.erase(cell)
+			_show_tile(cell)
+		_tiles_picture.update(_tiles)
+	has_turned = show_cuts()
+
+
+static func _far(piece: Vector2i, me: Vector2) -> float:
+	return ((Vector2(piece) + Vector2.ONE * 0.5) * PIECE).distance_squared_to(me)
+
+
+# Something about the hill changed (see Slabs.apply), wherever I am.
+func heard(change: Dictionary) -> void:
+	if _which < 0 or not change.field in ["hill", "hits"]:
+		return
+	if _which != Mine.which:
+		# Another hill. Away from the mine, that waits till I'm back.
+		if is_visible_in_tree():
+			arrive()
+		return
+	if change.field == "hill" and not change.has("key"):
+		# I came back to the mine since, and it's drawn already.
+		return
+	if change.field == "hill":
+		_open_up(_all_open(Hill.cell_of(change.key)) if change.get("breaks_in", 0) > 0 else [Hill.cell_of(change.key)])
+	elif change.has("key"):
+		_show_tile(Hill.cell_of(change.key))
+	else:
+		for cell in Plot.cells(Rect2i(Vector2i.ZERO, Hill.SIZE)):
+			_show_tile(cell)
+	if is_visible_in_tree():
+		_tiles_picture.update(_tiles)
+
+
+# A tile's been hit, and jolts.
+func jolt(cell: Vector2i) -> void:
+	if Hill.has(cell):
+		_jolts[cell] = 1.0
+
+
+# The tile I mean to dig, or NOWHERE, so it's lit well enough to see how it's going.
+func mean(cell: Vector2i) -> void:
+	if cell == _meant:
+		return
+	for one: Vector2i in [_meant, cell]:
+		_meant = cell
+		if Hill.has(one):
+			_show_tile(one)
+	_tiles_picture.update(_tiles)
+
+
+# How the rock's cut as it's drawn now.
+func cuts() -> Image:
+	if not _cuts.has(Iso.turn):
+		_cuts[Iso.turn] = cuts_at(Iso.turn)
+	return _cuts[Iso.turn]
+
+
+# Whether they'd changed.
+func show_cuts() -> bool:
+	if _drawn_at == Iso.turn:
+		return false
+	_drawn_at = Iso.turn
+	_cuts_picture.update(cuts())
+	return true
+
+
+# How high a tile's cut now, seen from inside.
+func high_at(cell: Vector2i) -> float:
+	return cuts().get_pixelv(cell).g if Rect2i(Vector2i.ZERO, Mine.SIZE).has_point(cell) else MineLook.LOW
+
+
+func _make() -> void:
+	_which = Mine.which
+	_rock_map = MineLook.rock_map()
+	_tiles = Image.create_empty(Hill.SIZE.x, Hill.SIZE.y, false, Image.FORMAT_RGBA8)
+	_cuts.clear()
+	_jolts.clear()
+	_drawn_at = -1
+	if _rock_picture == null:
+		_rock_picture = ImageTexture.create_from_image(_rock_map)
+		_tiles_picture = ImageTexture.create_from_image(_tiles)
+		_cuts_picture = ImageTexture.create_from_image(Image.create_empty(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF))
+		RenderingServer.global_shader_parameter_set("mine_rock", _rock_picture)
+		for paint in paints:
+			paint.set_shader_parameter("cuts", _cuts_picture)
+			paint.set_shader_parameter("tiles", _tiles_picture)
+	else:
+		_rock_picture.update(_rock_map)
+	_shapes.resize(Hill.SIZE.x * Hill.SIZE.y * PARTS)
+	for y in Hill.SIZE.y:
+		for x in Hill.SIZE.x:
+			_shape(Vector2i(x, y))
+			_show_tile(Vector2i(x, y))
+	_tiles_picture.update(_tiles)
+
+
+# These tiles are floor now.
+func _open_up(cells: Array) -> void:
+	for cell: Vector2i in cells:
+		_rock_map.set_pixelv(cell, Color.BLACK)
+		_show_tile(cell)
+	for turn: int in _cuts:
+		_cut_round(_cuts[turn], turn, cells)
+	if is_visible_in_tree():
+		_rock_picture.update(_rock_map)
+		_cuts_picture.update(cuts())
+		_drawn_at = Iso.turn
+	var beside := {}
+	for cell: Vector2i in cells:
+		beside[cell] = true
+		for way: Vector2i in Plot.SIDES:
+			if Hill.has(cell + way):
+				beside[cell + way] = true
+	for cell: Vector2i in beside:
+		_shape(cell)
+
+
+# Every tile that's floor but isn't drawn as it, for a dig that's broken into a hollow. It's all one piece with the tile dug.
+func _all_open(from: Vector2i) -> Array:
+	var out := [from]
+	var seen := {from: true}
+	var i := 0
+	while i < out.size():
+		for way: Vector2i in Plot.SIDES:
+			var next: Vector2i = out[i] + way
+			if not seen.has(next) and Hill.has(next) and Mine.is_floor(next) and _rock_map.get_pixelv(next).r > 0.5:
+				seen[next] = true
+				out.append(next)
+		i += 1
+	return out
+
+
+func _show_tile(cell: Vector2i) -> void:
+	var kind := Mine.kind(cell)
+	var hits: int = Session.state.get("mine", {}).get("hits", {}).get(Hill.at(cell), 0)
+	# A hollow looks like any rock, or it'd be given away.
+	_tiles.set_pixelv(cell, Color((Hill.ROCK if kind == Hill.HOLLOW else kind) / 255.0, float(hits) / Hill.SWINGS.get(kind, 1), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
+
+
+# One tile's shapes, as it is now.
+func _shape(cell: Vector2i) -> void:
+	var i := Hill.at(cell) * PARTS
+	_stale[cell / PIECE] = true
+	if Mine.is_floor(cell):
+		_shapes[i] = _ground(cell)
+		_shapes[i + 1] = null
+		if _lid_tile == null:
+			_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
+		var lid := Shape.new()
+		lid.copy(_lid_tile, Vector3(cell.x, 0.0, cell.y), Color(Color.WHITE, 0.0), cell)
+		_shapes[i + 2] = lid
+		return
+	_shapes[i] = null
+	_shapes[i + 1] = _rock(cell)
+	_shapes[i + 2] = null
+
+
+# The floor, on under any wall, whose stones may sit back from the edge of it.
+static func _ground(cell: Vector2i) -> Shape:
+	var out := Shape.new()
+	var rect := Rect2(Vector2(cell), Vector2.ONE)
+	out.top(rect.grow_individual(0.2 if Mine.is_rock(cell + Vector2i.LEFT) else 0.0, 0.2 if Mine.is_rock(cell + Vector2i.UP) else 0.0,
+		0.2 if Mine.is_rock(cell + Vector2i.RIGHT) else 0.0, 0.2 if cell.y < Hill.SIZE.y - 1 and Mine.is_rock(cell + Vector2i.DOWN) else 0.0), -0.004)
+	return out
+
+
+# A tile of rock: its top, its sides, and rough stones wherever it faces the floor or the yard.
+func _rock(cell: Vector2i) -> Shape:
+	var out := Shape.new()
+	var plain := []
+	for i in 4:
+		if Mine.is_floor(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.SIZE.y:
+			var key := Hill.at(cell) * 4 + i
+			if not _stone_sides.has(key):
+				_stone_sides[key] = _stone_side(cell, i)
+			out.add(_stone_sides[key])
+		else:
+			plain.append(i)
+	if not _plain.has(plain):
+		_plain[plain] = _tile(plain)
+	out.copy(_plain[plain], Vector3(cell.x, 0.0, cell.y), Color(_stone_of(cell), 0.0), cell)
+	return out
+
+
+# The top of a tile and these of its sides, for copying to wherever it's wanted.
+static func _tile(sides: Array, low := 0.0) -> Shape:
+	var out := Shape.new()
+	out.top(Rect2(Vector2.ZERO, Vector2.ONE), MineLook.UNCUT)
+	for i: int in sides:
+		var outwards := Vector2(Plot.SIDES[i])
+		var edge := Vector2.ONE * 0.5 + outwards * 0.5
+		var along := Vector2(-outwards.y, outwards.x) * 0.5
+		out.side(edge - along, edge + along, low, MineLook.UNCUT, outwards)
+	return out
+
+
+# How far from the way in a tile is, from 0 to 1, which is how deep its colour's gone.
+static func _deep(cell: Vector2i) -> float:
+	return clampf((Vector2(cell) + Vector2.ONE * 0.5).distance_to(Mine.MOUTH_LAMP) / MineLook.DEEP_AT, 0.0, 1.0)
+
+
+static func _stone_of(cell: Vector2i) -> Color:
+	var which := posmod(cell.x * 7 + cell.y * 3, 3)
+	return MineLook.ROCK[which].lerp(MineLook.DEEP[which], _deep(cell))
+
+
+# The stones along one side of a tile, and what shows between them. They come from the tile's own place, so digging one never moves another's.
+static func _stone_side(cell: Vector2i, i: int) -> Shape:
+	var out := Shape.new()
+	_luck.seed = Hill.at(cell) * 4 + i + 1
+	var outwards := Vector2(Plot.SIDES[i])
+	var along := Vector2(-outwards.y, outwards.x)
+	var middle := Vector2(cell) + Vector2.ONE * 0.5
+	stones(out, _luck, Vector2(cell), middle + outwards * 0.5, outwards, along, cell.y + Plot.SIDES[i].y >= Hill.SIZE.y, _deep(cell))
+	var back := middle + outwards * (0.5 + MineLook.JUTS.x - 0.02)
+	out.side(back - along * 0.5, back + along * 0.5, 0.0, MineLook.UNCUT, outwards, Color(_stone_of(cell).darkened(0.45), 1.0), outwards, Vector2(cell))
+	return out
+
+
+# Rough stones along one side of a cell, two to a row, each its own colour and sticking out as far as it likes.
+static func stones(out: Shape, luck: RandomNumberGenerator, cell: Vector2, middle: Vector2, outwards: Vector2, along: Vector2, is_hill: bool, near: float) -> void:
+	var rows := MineLook.ROWS
+	for row in rows.size() - (1 if is_hill else 2):
+		var split := luck.randf_range(-0.2, 0.2)
+		for ends: Vector2 in [Vector2(-0.5, split), Vector2(split, 0.5)]:
+			var jut := luck.randf_range(MineLook.JUTS.x, MineLook.JUTS.y) * (0.6 if row == 0 else 1.0)
+			var which := luck.randi() % 3
+			# Each row's cut a hair lower than the one below it: see mine_ground.gdshader.
+			var color := Color(MineLook.ROCK[which].lerp(MineLook.DEEP[which], clampf(near, 0.0, 1.0)).darkened(luck.randf_range(0.0, 0.14)), (row + 1) * 0.2)
+			var from := middle + along * ends.x + outwards * jut
+			var to := middle + along * ends.y + outwards * jut
+			var back := outwards * MineLook.STONE_DEEP
+			var low := rows[row]
+			var high := rows[row + 1] - (luck.randf_range(0.0, 0.08) if row > 0 else 0.0)
+			out.side(from, to, low, high, outwards, color, outwards, cell)
+			out.side(from - back, from, low, high, -along, color, outwards, cell)
+			out.side(to, to - back, low, high, along, color, outwards, cell)
+			out.face([Vector3(from.x, high, from.y), Vector3(to.x, high, to.y), Vector3(to.x - back.x, high, to.y - back.y), Vector3(from.x - back.x, high, from.y - back.y)],
+				Vector3.UP, color.lightened(0.1), outwards, cell)
+
+
+# A piece's three meshes, from its tiles' shapes.
+func _put_together(piece: Vector2i) -> void:
+	_stale.erase(piece)
+	if not _pieces.has(piece):
+		var nodes: Array[MeshInstance3D] = []
+		for part in PARTS:
+			var node := MeshInstance3D.new()
+			if part == 0:
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(node)
+			nodes.append(node)
+		_pieces[piece] = nodes
+	for part in PARTS:
+		var all := Shape.new()
+		for y in range(piece.y * PIECE, mini(piece.y * PIECE + PIECE, Hill.SIZE.y)):
+			for x in range(piece.x * PIECE, mini(piece.x * PIECE + PIECE, Hill.SIZE.x)):
+				var one: Shape = _shapes[(y * Hill.SIZE.x + x) * PARTS + part]
+				if one != null:
+					all.add(one)
+		_pieces[piece][part].mesh = all.mesh(paints[part]) if not all.is_empty() else null
+
+
+# From inside, the lid's gone, so there's no need to draw it.
+func show_lid(is_shown: bool) -> void:
+	for piece: Vector2i in _pieces:
+		_pieces[piece][2].visible = is_shown
+
+
+# How high the rock's cut.
+
+# How high the rock in each cell is from this turn: as the hill, seen from the yard, in red, and as walls, seen from inside, in green.
+# The hill only opens for the yard, so digging never changes the red.
+static func cuts_at(turn: int) -> Image:
+	if _hill_heights.is_empty():
+		for y in Mine.SIZE.y:
+			for x in Mine.SIZE.x:
+				_hill_heights.append(MineLook.hill_at(Vector2i(x, y)))
+	var hills := _hill_heights.duplicate()
+	var walls := PackedFloat32Array()
+	walls.resize(hills.size())
+	for i in hills.size():
+		walls[i] = MineLook.HIGH if i < Hill.SIZE.x * Hill.SIZE.y else minf(hills[i], MineLook.HIGH)
+	# From all over the yard towards the camera, whatever rock's in the way. There's nothing but a low bank between the track and any camera.
+	var to_camera := -Iso.up(turn)
+	for cell in Plot.cells(Mine.YARD):
+		for off: Vector2 in MineLook.FLOOR_SPOTS:
+			var far := 0.0
+			while far < MineLook.HILL_CLEARS_TO:
+				far += MineLook.CUT_STEP
+				var over := Vector2i((Vector2(cell) + off + to_camera * far).floor())
+				if over.x < 0 or over.y < 0 or over.x >= Mine.SIZE.x or over.y >= Mine.SIZE.y:
+					break
+				var i := over.y * Mine.SIZE.x + over.x
+				if far <= MineLook.HIDES:
+					walls[i] = minf(walls[i], MineLook.LOW)
+				if over.y < Hill.SIZE.y:
+					hills[i] = minf(hills[i], MineLook.LOW + maxf(far - 1.0, 0.0) * MineLook.HILL_CLEARS)
+	var both := PackedFloat32Array()
+	both.resize(hills.size() * 2)
+	for i in hills.size():
+		both[i * 2] = hills[i]
+		both[i * 2 + 1] = walls[i]
+	var out := Image.create_from_data(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF, both.to_byte_array())
+	var open := []
+	for y in Hill.SIZE.y:
+		for x in Hill.SIZE.x:
+			if Mine.is_floor(Vector2i(x, y)):
+				open.append(Vector2i(x, y))
+	_cut_round(out, turn, open)
+	return out
+
+
+# Cuts down whatever hides these tiles of tunnel from a turn. Floor's only ever added, so walls only ever get lower.
+static func _cut_round(cut: Image, turn: int, cells: Array) -> void:
+	if not _hides.has(turn):
+		_hides[turn] = _hides_from(turn)
+	var room := Rect2i(Vector2i.ZERO, Mine.SIZE)
+	for cell: Vector2i in cells:
+		for off: Vector2i in _hides[turn]:
+			var over := cell + off
+			if room.has_point(over):
+				var was := cut.get_pixelv(over)
+				if was.g > MineLook.LOW:
+					cut.set_pixelv(over, Color(was.r, MineLook.LOW, 0.0))
+
+
+# Which cells hide some of a tile of floor, from it: the same for every tile, so it's worked out once a turn. And whatever hides the top
+# of the rock beside it that's cut for that, or somebody digging towards the camera couldn't see how it was going.
+static func _hides_from(turn: int) -> Array:
+	var out := {}
+	var to_camera := -Iso.up(turn)
+	for off: Vector2 in MineLook.FLOOR_SPOTS:
+		var far := 0.0
+		while far < MineLook.HIDES:
+			far += MineLook.CUT_STEP
+			out[Vector2i((off + to_camera * far).floor())] = true
+	var hides := out.keys()
+	for way: Vector2i in Plot.SIDES:
+		if way in hides:
+			for off: Vector2i in hides:
+				out[way + off] = true
+	return out.keys()
+
+
+# Shapes for mine_ground.gdshader, which wants more of each corner than Blocks gives: the way its wall faces, and its cell.
+class Shape:
+	var _points := PackedVector3Array()
+	var _normals := PackedVector3Array()
+	var _colors := PackedColorArray()
+	var _walls := PackedVector2Array()
+	var _cells := PackedVector2Array()
+
+	func is_empty() -> bool:
+		return _points.is_empty()
+
+	# Corners in order round the edge. Godot draws the side they go clockwise from.
+	func face(corners: Array[Vector3], normal: Vector3, color := Color.WHITE, wall := Vector2.ZERO, cell := Vector2.ZERO) -> void:
+		var a := corners[0]
+		var b := corners[1]
+		var c := corners[2]
+		var d := corners[3]
+		if (b - a).cross(c - a).dot(normal) > 0.0:
+			_points.append_array(PackedVector3Array([a, c, b, a, d, c]))
+		else:
+			_points.append_array(PackedVector3Array([a, b, c, a, c, d]))
+		_normals.append_array(PackedVector3Array([normal, normal, normal, normal, normal, normal]))
+		_colors.append_array(PackedColorArray([color, color, color, color, color, color]))
+		_walls.append_array(PackedVector2Array([wall, wall, wall, wall, wall, wall]))
+		_cells.append_array(PackedVector2Array([cell, cell, cell, cell, cell, cell]))
+
+	# A flat piece this high up.
+	func top(rect: Rect2, high: float, color := Color.WHITE, cell := Vector2.ZERO) -> void:
+		face([Vector3(rect.position.x, high, rect.position.y), Vector3(rect.end.x, high, rect.position.y),
+			Vector3(rect.end.x, high, rect.end.y), Vector3(rect.position.x, high, rect.end.y)], Vector3.UP, color, Vector2.ZERO, cell)
+
+	# An upright piece from one spot on the ground to another.
+	func side(from: Vector2, to: Vector2, low: float, high: float, out: Vector2, color := Color.WHITE, wall := Vector2.ZERO, cell := Vector2.ZERO) -> void:
+		face([Vector3(from.x, low, from.y), Vector3(to.x, low, to.y), Vector3(to.x, high, to.y), Vector3(from.x, high, from.y)],
+			Vector3(out.x, 0.0, out.y), color, wall, cell)
+
+	func add(other: Shape) -> void:
+		_points.append_array(other._points)
+		_normals.append_array(other._normals)
+		_colors.append_array(other._colors)
+		_walls.append_array(other._walls)
+		_cells.append_array(other._cells)
+
+	# Another one moved over by this much, all in one colour, for this cell.
+	func copy(other: Shape, by: Vector3, color: Color, cell: Vector2) -> void:
+		_points.append_array(Transform3D(Basis.IDENTITY, by) * other._points)
+		_normals.append_array(other._normals)
+		_walls.append_array(other._walls)
+		var colors := PackedColorArray()
+		colors.resize(other._points.size())
+		colors.fill(color)
+		_colors.append_array(colors)
+		var cells := PackedVector2Array()
+		cells.resize(other._points.size())
+		cells.fill(cell)
+		_cells.append_array(cells)
+
+	func mesh(paint: Material) -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _points
+		arrays[Mesh.ARRAY_NORMAL] = _normals
+		arrays[Mesh.ARRAY_COLOR] = _colors
+		arrays[Mesh.ARRAY_TEX_UV] = _walls
+		arrays[Mesh.ARRAY_TEX_UV2] = _cells
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(0, paint)
+		return out

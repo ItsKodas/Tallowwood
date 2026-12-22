@@ -122,6 +122,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
+- `mine`: the lease, the hill, what's been hit, the lanterns and the slabs. See The mine below.
 
 **Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),
 where each person stands (`Homestead._spots`), the traffic itself, who's connected (`Session._peer_of`), each player's
@@ -296,6 +297,45 @@ fills in whatever older saves lack:
 - `Strings.convert_old`, `Known.fill_old` and `Zones.from_old` turn old data into new. `Carry.fill_in` gives each person
   a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
 - An old save without the starter tank gets one (`_give_tank`).
+
+## The mine
+
+Wal's cab goes to Hollow Hill once the stop has the lease (`Lease`). It's a place of its own, as town is (`Places`): it has its own
+cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
+
+- `Mine` (`rules/mine.gd`) is where everything is: the yard, the track, the mouth, the first tunnels and `FACES`, where slabs come up.
+  It also keeps the hill I'm in now, and answers for it: `is_floor`, `is_rock`, `can_dig`, `clear_line`, `blocked` and `way_out`.
+- `Hill` (`rules/hill.gd`) is the rock, 88 by 50 tiles, a byte each: floor, rock, crumbly, hard, a slab's rock, or a hollow nobody's
+  broken into. The host makes it once, from the save's number, and it's saved whole and squeezed. Nobody else makes one: it comes with
+  the welcome. So a change to how hills are made never touches one somebody has dug. `mine fresh` in the console makes a new one.
+- **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
+- `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
+  the next.
+- `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and slabs. Swings at a tile are in `state.mine.hits`, added up
+  between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
+- `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
+  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made down there, like
+  anything else that's made by hand.
+- `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, or loose stones in a pocket.
+  It's made with the hill, in `state.mine.old`, and saved, as once a shaft's open the hill can't say it was one.
+- `Slabs` has the slabs' own rules, and applies every change to `state.mine`.
+
+What draws it is in `view/mine/`:
+
+- `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles. A dig puts
+  the pieces it touches in a queue, and at most two are made again each frame, nearest first. A swing only changes one dot of `tiles`,
+  the small picture `mine_ground.gdshader` reads for each tile's rock, cracks and jolt. While I'm away the pictures aren't handed over,
+  so `arrive` hands them all over again.
+- Rock near the camera is cut low so it never hides a tile of floor. The cuts are kept for all eight turns of the camera.
+- `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound and trickling grit
+  from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, and `SlabLook` the slabs.
+- There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
+- `MineHands` is what the mouse and F do there. It asks `DigHands` about the rock: which tile I mean, and walking on into the gap while
+  the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
+  is moved. `Folks.walks_on` does the walking, and only while no key is down. A slab and a lantern both in reach go by
+  `MineHands.score`: whichever's more in front of me has F.
+- `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
+  would take me there.
 
 ## Characters
 
