@@ -5,9 +5,12 @@ extends Control
 # to come down, clear its marks or call off a move. Greyed, with the reason as its tooltip, when the button would do nothing.
 
 signal pressed
+# The other button, on a stockpile that's planned, half built or empty: choose what goes in it.
+signal choose_pressed
 
 const ROOM := 8.0
 const GAP := 8.0
+const CHOOSE := "Choose what goes in it"
 # What the pictures that aren't builds are drawn from, in the same chunky pixels as the other icons.
 const ICONS := {
 	"roof": """
@@ -55,6 +58,7 @@ var _words := ""
 var _icon := ""
 var _shot: Texture2D
 var _button := ChunkyButton.new([])
+var _choose := ChunkyButton.new([{"words": CHOOSE}])
 
 
 func _init() -> void:
@@ -63,6 +67,9 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_button.pressed.connect(func(): pressed.emit())
 	add_child(_button)
+	_choose.visible = false
+	_choose.pressed.connect(func(): choose_pressed.emit())
+	add_child(_choose)
 
 
 func _ready() -> void:
@@ -70,7 +77,7 @@ func _ready() -> void:
 	_fit()
 
 
-# card is what Selection.card gives: name, line, what (a build or piece), icon, button, greyed. {} hides it.
+# card is what Selection.card gives: name, line, what (a build or piece), icon, button, greyed, pile. {} hides it.
 func show_for(card: Dictionary) -> void:
 	_name = card.get("name", "")
 	_line = card.get("line", "")
@@ -85,6 +92,7 @@ func show_for(card: Dictionary) -> void:
 	var why: String = card.get("greyed", "")
 	_button.disabled = why != ""
 	_button.tooltip_text = why
+	_choose.visible = card.get("pile", 0) != 0
 	_fit()
 
 
@@ -102,6 +110,11 @@ func button_text() -> String:
 
 func is_greyed() -> bool:
 	return _button.disabled
+
+
+# Where the button for choosing what goes in a stockpile is, or nowhere.
+func choose_rect() -> Rect2:
+	return Rect2(_choose.position, _choose.size) if _choose.visible else Rect2()
 
 
 func why_greyed() -> String:
@@ -156,6 +169,9 @@ func _get_minimum_size() -> Vector2:
 	var words := _words_size()
 	var top := Vector2((picture.x + GAP if picture.x > 0.0 else 0.0) + words.x, maxf(picture.y, words.y))
 	var button := _button.get_combined_minimum_size()
+	if _choose.visible:
+		var other := _choose.get_combined_minimum_size()
+		button = Vector2(maxf(button.x, other.x), button.y + GAP / 2.0 + other.y)
 	return (Vector2(maxf(top.x, button.x), top.y + GAP / 2.0 + button.y) + Vector2(ROOM, ROOM) * 2.0).ceil()
 
 
@@ -166,6 +182,8 @@ func _fit() -> void:
 	size = get_combined_minimum_size()
 	_button.size = _button.get_combined_minimum_size()
 	_button.position = Vector2(ROOM, size.y - ROOM - _button.size.y).round()
+	_choose.size = _choose.get_combined_minimum_size()
+	_choose.position = Vector2(ROOM, _button.position.y - GAP / 2.0 - _choose.size.y).round()
 	queue_redraw()
 
 
