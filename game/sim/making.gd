@@ -259,9 +259,11 @@ func collect(name: String, id: int) -> String:
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
 		return _home().no_room()
-	# What came away counts for the deeds.
+	# What came away counts for the deeds, but not metal, which has its own.
 	var made: Dictionary = _home().today.get_or_add("made", {})
 	for item: String in work.ready:
+		if item in Things.NOT_MADE:
+			continue
 		made[item] = made.get(item, 0) + work.ready[item] - over.get(item, 0)
 	work.ready = over
 	pockets.keep()

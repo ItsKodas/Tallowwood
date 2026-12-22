@@ -10,7 +10,7 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 
@@ -229,6 +229,10 @@ static func spaces(what: String) -> Array[AABB]:
 			for y in 4:
 				for x in 2:
 					out.append(AABB(Vector3(-0.88 + x * 0.9, 0.16 + y * 0.46, -0.3), Vector3(0.84, 0.34, 0.56)))
+		"tall_shelves":
+			for y in 4:
+				for x in 4:
+					out.append(AABB(Vector3(-0.88 + x * 0.445, 0.16 + y * 0.46, -0.3), Vector3(0.42, 0.34, 0.56)))
 	return out
 
 
@@ -310,6 +314,13 @@ static func _make(what: String, joins: int) -> Blocks:
 			# Boards across the back, with a gap between.
 			for y in 5:
 				blocks.box(Vector3(0.0, 0.25 + y * 0.375, 0.36), Vector3(1.9, 0.35, 0.03), Paint.SLATS_SHADE if y % 2 == 0 else Paint.TIMBER)
+		"tall_shelves":
+			for x in [-0.94, 0.94]:
+				for z in [-0.34, 0.34]:
+					blocks.box(Vector3(x, 1.0, z), Vector3(0.08, 2.0, 0.08), GoodsLook.COPPER)
+			for y in 5:
+				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.92, 0.06, 0.72), Paint.SLATS)
+			blocks.box(Vector3(0.0, 1.0, 0.36), Vector3(1.9, 1.84, 0.03), Paint.SLATS_SHADE)
 		"sign":
 			for x in [-0.7, 0.7]:
 				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)
@@ -346,6 +357,20 @@ static func _make(what: String, joins: int) -> Blocks:
 		"hand_mill":
 			_mill_stand(blocks)
 			_mill_top(blocks)
+		"scrap_bay":
+			# Boards on the ground with low sides, open at the front, and a board at the back that drivers can see.
+			blocks.box(Vector3(0.0, 0.04, 0.0), Vector3(1.9, 0.08, 1.9), Paint.SLATS_SHADE)
+			blocks.box(Vector3(0.0, 0.3, 0.92), Vector3(1.94, 0.6, 0.08), Paint.TIMBER)
+			for x in [-0.93, 0.93]:
+				blocks.box(Vector3(x, 0.24, 0.1), Vector3(0.08, 0.48, 1.6), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.9, 0.9), Vector3(1.4, 0.42, 0.06), Paint.CHINA)
+		"furnace":
+			# A brick block with a dark mouth, a chimney at one end and a stone ledge at the other.
+			blocks.box(Vector3(-0.4, 0.5, 0.0), Vector3(1.1, 1.0, 0.86), Paint.BRICKS[0])
+			blocks.box(Vector3(-0.4, 1.04, 0.0), Vector3(1.16, 0.08, 0.92), Paint.STONES[0])
+			blocks.box(Vector3(-0.4, 0.5, -0.44), Vector3(0.5, 0.4, 0.02), Color("2a1d18"))
+			blocks.box(Vector3(-0.7, 1.4, 0.2), Vector3(0.3, 0.7, 0.3), Paint.BRICKS[2])
+			blocks.box(Vector3(0.55, 0.25, 0.0), Vector3(0.76, 0.5, 0.8), Paint.STONES[1])
 		"oven":
 			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
 			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])
@@ -515,6 +540,11 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.48, -0.3), Vector3(0.22, 0.28, 0.22), Blocks.lamp(Paint.LAMP))
 			blocks.box(Vector3(0.0, 1.64, -0.3), Vector3(0.28, 0.06, 0.28), Paint.IRON)
+		"copper_lamp":
+			blocks.box(Vector3(0.0, 0.95, 0.0), Vector3(0.12, 1.9, 0.12), GoodsLook.COPPER)
+			blocks.box(Vector3(0.0, 1.84, -0.16), Vector3(0.08, 0.08, 0.4), GoodsLook.COPPER)
+			blocks.box(Vector3(0.0, 1.58, -0.3), Vector3(0.28, 0.34, 0.28), Blocks.lamp(Paint.LAMP))
+			blocks.box(Vector3(0.0, 1.78, -0.3), Vector3(0.34, 0.06, 0.34), GoodsLook.COPPER_SHADE)
 		"bench":
 			# As high as their knees. See Folks.SEATS.
 			blocks.box(Vector3(0.0, 0.24, -0.05), Vector3(1.8, 0.08, 0.44), Paint.SLATS)
@@ -548,6 +578,11 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.06, 0.54, 0.0), Vector3(0.24, 0.035, 0.035), BRASS.darkened(0.25), Basis(Vector3.BACK, 0.3))
 			blocks.box(Vector3(0.17, 0.585, 0.0), Vector3(0.05, 0.05, 0.05), Paint.STEEL)
 			blocks.box(Vector3(0.0, 0.53, 0.0), Vector3(0.04, 0.06, 0.04), Paint.IRON)
+		"wide_sprinkler":
+			blocks.box(Vector3(0.0, 0.05, 0.0), Vector3(0.34, 0.1, 0.34), Paint.STONES[1])
+			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.08, 0.6, 0.08), GoodsLook.COPPER)
+			blocks.box(Vector3(0.0, 0.68, 0.0), Vector3(0.5, 0.05, 0.05), GoodsLook.COPPER_SHINE)
+			blocks.box(Vector3(0.0, 0.68, 0.0), Vector3(0.05, 0.05, 0.5), GoodsLook.COPPER_SHINE)
 		"bell":
 			GoodsLook.bell(blocks, Vector3.ZERO)
 		"planter":

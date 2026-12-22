@@ -314,6 +314,54 @@ bbbbbbbbbbb
 .SsssssS..u
 .SsssssS...
 ..SSSSS....""",
+	"copper_can": """
+...........
+..bbbb.....
+.b....b....
+.b....b..bb
+.booooob.ob
+.bocooob.b.
+.bocooobb.u
+.bocooobb..
+.booooob..u
+.booooob...
+..bbbbb....""",
+	"copper_bits": """
+...........
+...........
+....oo.....
+...oco.....
+...ooo.bb..
+.......bob.
+..bb..ooo..
+.oobb.oco..
+.oco.bbooo.
+..oobbbobb.
+...........""",
+	"copper_bars": """
+...........
+...........
+....cccc...
+...coooob..
+...ooooob..
+..bbbbbbb..
+.ccccccccc.
+coooocoooob
+ooooobooobb
+bbbbbbbbbb.
+...........""",
+	"copper_sheets": """
+...........
+...........
+...ccccccc.
+..coooooob.
+.coocoooob.
+.ooooooob..
+.bbbbbbbb..
+.oooooooo..
+.bbbbbbbb..
+...........
+...........""",
 	"hoe": """
 .....sssss.
 .....sSSSs.

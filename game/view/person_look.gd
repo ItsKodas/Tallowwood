@@ -282,6 +282,17 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"bricks":
 			piece = Vector3(0.19, 0.075, 0.12)
 			most = 2
+		"copper_bars":
+			piece = Vector3(0.21, 0.09, 0.11)
+			most = 2
+		"copper_sheets":
+			piece = Vector3(0.36, 0.025, 0.26)
+			most = 1
+		"copper_can":
+			# Held out front, near enough its real size.
+			piece = GoodsLook.CAN_SIZE * 0.8
+			most = 1
+			many = 1
 		"glass":
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true

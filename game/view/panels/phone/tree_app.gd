@@ -14,6 +14,7 @@ const NEEDS_FIRST := "needs %s first"
 const COMES_LATER := "Still to come, in chapter %d."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
+const NEEDS_TOO := "%s (needs %s too)"
 const GUIDE_FREE := "The first-days guide opens this free."
 const CREW_WHY := "That counts who's played today and who shares points, or the usual crew over %d days if it's more." % Unlocks.CREW_DAYS
 const CAFE_ENDS := "Open %s to finish it. Click it on the left to see how."
@@ -224,7 +225,9 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 	else:
 		var inside := Unlocks.things_in(node)
 		for what: String in inside:
-			out.append(["thing", what])
+			var too := Unlocks.needs_too(state, what, node)
+			var name := Unlocks.thing_name(what)
+			out.append(["thing", what, name if too.is_empty() else NEEDS_TOO % [name, Things.names(too.map(func(one): return Unlocks.node_name(one)))]])
 		if inside.is_empty():
 			out.append(["words", NOTHING, Chunky.FAINT])
 		elif not is_open and Tutorial.is_on(state) and inside.all(func(what): return Unlocks.THINGS[what].has("guide")):
@@ -358,7 +361,7 @@ func _made(part: Array) -> Control:
 			var title := PhonePanel.words(part[1], Chunky.TITLE, Brush.LIGHT, INNER if part[2] == "" else INNER - 60.0)
 			return Chunky.row([title, Chunky.label(part[2], WORDS, GOOD)], 6) if part[2] != "" else title
 		"thing":
-			return _thing(part[1])
+			return _thing(part[1], part[2])
 		"check":
 			return _check(part[1], part[2], part[3])
 		"bar":
@@ -377,8 +380,7 @@ func _made(part: Array) -> Control:
 	return PhonePanel.words(part[1], WORDS, part[2], INNER)
 
 
-func _thing(what: String) -> Control:
-	var words := Unlocks.thing_name(what)
+func _thing(what: String, words: String) -> Control:
 	if not is_instance_valid(TreeMap.shots):
 		return PhonePanel.words(words, WORDS, Brush.LIGHT, INNER)
 	var shot := TextureRect.new()

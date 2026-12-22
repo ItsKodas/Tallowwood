@@ -278,6 +278,9 @@ func _show_deeds() -> void:
 # Things opened: their tabs get a dot, unless it's the tab I'm looking at, and the cards are made again.
 func heard_unlock(news: Array) -> void:
 	for what: String in news:
+		# What's made and not built is in no tab.
+		if not Things.BUILDS.has(what) and not Things.PIECES.has(what):
+			continue
 		var tab := tab_of(what)
 		if tab != category or not is_visible_in_tree():
 			dots[tab] = true
@@ -521,7 +524,7 @@ class Tile:
 			if lock == Unlocks.OPEN:
 				on_press.call(what)
 			elif on_tree.is_valid():
-				on_tree.call(Unlocks.THINGS[what].node))
+				on_tree.call(Unlocks.node_for(Session.state, what)))
 
 	func _ready() -> void:
 		get_window().size_changed.connect(_fit)

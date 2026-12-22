@@ -5,8 +5,8 @@ extends RefCounted
 # tags, or on the list of items. No takes at all means Anything the kind can hold. See Homestead.takes for what it can hold.
 
 const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste", Pastries.TAG]
-# Most ids in one request, so it stays small enough to send.
-const MOST_AT_ONCE := 120
+# Most ids in one request, so it stays small enough to send with every item a setup can name.
+const MOST_AT_ONCE := 80
 
 # {kind: {item: true}}: what each kind can hold, made the first time it's asked (see holds).
 static var _holds := {}

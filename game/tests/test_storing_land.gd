@@ -80,7 +80,7 @@ func test_bad_takes_requests_are_refused(t):
 	var many := []
 	for i in Storing.MOST_AT_ONCE + 1:
 		many.append(id)
-	t.eq(set_tag(SAM, many, "Food"), Homestead.NONSENSE, "121 ids")
+	t.eq(set_tag(SAM, many, "Food"), Homestead.NONSENSE, "one id too many")
 	t.eq(land.request(SAM, "takes", {"ids": [id], "tag": "Food", "item": "", "is_on": "yes"}), Homestead.NONSENSE, "is_on a string")
 	t.eq(land.request(SAM, "takes", {"ids": [id, "x"], "tag": "Food", "item": "", "is_on": true}), Homestead.NONSENSE, "an id that isn't a number")
 	t.eq(land.request(SAM, "paste_takes", {"ids": [id], "takes": "Food"}), Homestead.NONSENSE, "a paste that isn't a setup")

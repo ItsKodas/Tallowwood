@@ -5,13 +5,13 @@ extends RefCounted
 # what's drawn and what's in the news, so everyone hears the same things from where they stand.
 
 const FELLED := ["gum", "wattle"]
-const STONES := ["stone", "gravel", "bricks"]
+const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars"]
 const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
