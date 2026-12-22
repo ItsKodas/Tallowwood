@@ -379,8 +379,11 @@ static func _stand_is_held(in_state: Dictionary, seen: Dictionary, key: String, 
 		var cab := Taxi.cab_of(in_state, other)
 		var doing: String = cab.get("doing", "")
 		var is_on_the_way: bool = doing == "coming" if other == "out" else doing == "going" and not Taxi.is_dropping_off(cab)
-		if is_on_the_way and cab.at <= gets_there and seen.get("to:%s@%s" % [other, cab.at], Taxi.STAND) == Taxi.STAND:
-			if other == "out" or cab.at + STANDS / Day.SECONDS_AN_HOUR > clear_at:
+		if is_on_the_way and cab.at <= gets_there:
+			# Even stopping behind, the cab to town's next at the stand.
+			if other == "out":
+				return true
+			if seen.get("to:%s@%s" % [other, cab.at], Taxi.STAND) == Taxi.STAND and cab.at + STANDS / Day.SECONDS_AN_HOUR > clear_at:
 				return true
 		if other == "out" and doing == "waiting":
 			return true
@@ -400,8 +403,8 @@ static func clears(takes_lane: bool) -> float:
 	return sqrt(Taxi.SIZE.x / a + Taxi.SIZE.x / b) + CLEARS_MARGIN
 
 
-# Where the cab key stops with the stand taken: behind it, and behind any other cab home that's stopped there or heading there, as
-# the ones from town and the mine can get back together.
+# Where the cab key stops with the stand taken: behind it, and behind any other cab that's stopped there or heading there, as the
+# ones from town and the mine can get back together.
 static func _behind_stand(in_state: Dictionary, seen: Dictionary, key: String) -> Vector2:
 	var furthest: float = Taxi.STAND.x
 	for other: String in Taxi.HOMEWARD:
@@ -411,6 +414,10 @@ static func _behind_stand(in_state: Dictionary, seen: Dictionary, key: String) -
 		var to: Variant = seen.get("to:%s@%s" % [other, cab.at]) if cab.get("doing", "") == "going" else null
 		if to == null:
 			to = seen.get("arrived:%s:%s" % [Town.STOP, other], {}).get("to")
+		if to is Vector2:
+			furthest = maxf(furthest, to.x)
+	if key != "out" and Taxi.cab_of(in_state, "out").get("doing", "") in ["coming", "waiting"]:
+		var to: Variant = seen.get("to:%s:out" % Town.STOP)
 		if to is Vector2:
 			furthest = maxf(furthest, to.x)
 	return Vector2(furthest + BEHIND, Taxi.STAND.y)

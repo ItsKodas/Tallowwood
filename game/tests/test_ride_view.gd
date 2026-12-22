@@ -724,7 +724,7 @@ func test_the_parked_cab_giving_way_drives_on_out_of_sight(t):
 # sight, as their view was in town, sees it at the stand.
 func test_where_the_last_cab_stopped_is_forgotten(t):
 	var state := a_day(9.0)
-	var seen := {"to:%s:out" % Town.STOP: CabLook._behind_stand(), "clears:%s:out" % Town.STOP: INF, "gets there:%s:out" % Town.STOP: DAY + 9.0}
+	var seen := {"to:%s:out" % Town.STOP: Taxi.STAND + Vector2(CabLook.BEHIND, 0.0), "clears:%s:out" % Town.STOP: INF, "gets there:%s:out" % Town.STOP: DAY + 9.0}
 	CabLook.poses(state, DAY + 9.1, Town.STOP, seen)
 	t.ok(not seen.has("to:%s:out" % Town.STOP) and not seen.has("clears:%s:out" % Town.STOP), "forgotten: %s" % [seen])
 	var now := DAY + 9.2
@@ -736,7 +736,7 @@ func test_where_the_last_cab_stopped_is_forgotten(t):
 # What I'd seen of the stop's cabs before I left is forgotten as I get back, and the town's as I get there: a cab rung while
 # I was away is never drawn where an old one stopped. What's kept by a cab and a time stays.
 func test_stale_cab_memory_goes_with_the_place(t):
-	var seen := {"to:stop:out": CabLook._behind_stand(), "clears:stop:out": INF, "gets there:stop:out": DAY + 9.0,
+	var seen := {"to:stop:out": Taxi.STAND + Vector2(CabLook.BEHIND, 0.0), "clears:stop:out": INF, "gets there:stop:out": DAY + 9.0,
 		"arrived:stop:home": {"at": DAY + 9.0, "to": Taxi.STAND}, "rank filled:town:": DAY + 9.0, "to:town:out": Town.RANK,
 		"arrived:town:out": {"at": DAY + 9.0, "to": Town.RANK}, "departs:town:home@75.5": 75.6, "to:home@75.7": Taxi.STAND,
 		"lane:out@75.1": true}
@@ -753,7 +753,7 @@ func test_stale_cab_memory_goes_with_the_place(t):
 	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
 	tell()
 	await frames()
-	main._cabs_seen["to:stop:out"] = CabLook._behind_stand()
+	main._cabs_seen["to:stop:out"] = Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)
 	main._cabs_seen["clears:stop:out"] = INF
 	var now := Pages.now(land.state)
 	land.change({"do": "taxi_cab", "cab": "out", "taxi": cab("waiting", now, now + Taxi.WAITS, {"by": JO})})
