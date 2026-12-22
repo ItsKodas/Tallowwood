@@ -38,6 +38,27 @@ static func slot_words(slot: Dictionary) -> String:
 	return "Dries out within the hour."
 
 
+# For its bar, as Ages.left. Dried out has none: slot_words says what to do with it.
+static func slot_left(slot: Dictionary) -> Dictionary:
+	if not slot_is_hot(slot):
+		return {}
+	var left := float(slot.hot) - Ages.now
+	var hours := int(left)
+	var words := "Under an hour" if left <= 1.0 else "%d %s" % [hours, "hour" if hours == 1 else "hours"]
+	return _bar(left / HOTBOX_HOURS, words)
+
+
+# The same for a hot plate in your hands. Gone cold, plate_words says what to do with it.
+static func plate_left(plate: Dictionary) -> Dictionary:
+	if not plate_is_hot(plate):
+		return {}
+	return _bar((float(plate.get("cold_at", 0.0)) - Ages.cook_now) / HANDS_SECONDS, "Hot")
+
+
+static func _bar(share: float, words: String) -> Dictionary:
+	return {"share": clampf(share, 0.0, 1.0), "stage": 0 if share > 0.4 else 1 if share > 0.15 else 2, "words": words, "advice": ""}
+
+
 # How many of a hot dish are still hot in these slots. Use it for every count of a hot dish: Bag.count counts dried stacks
 # too, which Bag.take never takes.
 static func hot_count(slots: Array, dish: String) -> int:

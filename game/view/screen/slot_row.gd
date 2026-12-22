@@ -378,5 +378,17 @@ func _draw_water(rect: Rect2, each: float) -> void:
 		draw_rect(Rect2(corner, Vector2(full, 1) * each), WATER_COLOR)
 
 
+# How long the food under the mouse has left, for its bar, or {} if it has no time to show.
+func left_under() -> Dictionary:
+	var stack: Variant = slots[_under] if _under >= 0 and _under < slots.size() else null
+	if stack == null or not Ages.is_food(stack.item):
+		return {}
+	if Dishes.is_hot(stack.item) and not warm.is_empty():
+		return Hot.plate_left(warm)
+	return Ages.left(stack, place, in_shop)
+
+
 func _make_custom_tooltip(for_text: String) -> Object:
-	return Brush.tip(for_text)
+	if left_under().is_empty():
+		return Brush.tip(for_text)
+	return FoodTip.new(Things.ITEMS[slots[_under].item].name, left_under)

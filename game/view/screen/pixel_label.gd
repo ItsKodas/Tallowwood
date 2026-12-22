@@ -61,7 +61,9 @@ func _draw() -> void:
 	if wraps_at > 0.0:
 		writes.call(self, text, Vector2(0.0, Brush.line_up(font_size)), color, font_size, size.x, side)
 	else:
-		writes.call(self, Brush.trimmed(text, size.x, font_size) if can_trim else text, Vector2(0.0, (size.y + Brush.capital(font_size)) / 2.0), color, font_size)
+		# In the middle, however many lines there are.
+		var lines := Brush.trimmed(text, size.x, font_size) if can_trim else text
+		writes.call(self, lines, Vector2(0.0, (size.y - Brush.words_size(lines, -1.0, font_size).y) / 2.0 + Brush.line_up(font_size)), color, font_size)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
