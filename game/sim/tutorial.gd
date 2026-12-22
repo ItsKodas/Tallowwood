@@ -572,7 +572,7 @@ static func shack_cost(state: Dictionary, task: String) -> Dictionary:
 
 
 const SHORT_OF_PLANKS := "You need %s. Make planks at the workbench {craft}."
-const CLOSED := "We're closed, so nobody stops. Open up in Business {business}."
+const CLOSED := "We're closed, so nobody buys. Click CLOSED in Business {business}."
 const QUIET := "Not many drive at night. Sleep, and they'll come in the morning."
 
 

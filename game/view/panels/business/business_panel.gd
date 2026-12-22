@@ -2,8 +2,8 @@ class_name BusinessPanel
 extends ChunkyPanel
 
 # The Y screen: running the business one zone at a time, in tabs. Counters has a card for each till in the zone; Staff
-# is who works here, Sign what the road sign shows and whether we're open, and Today how the day's going. It opens on
-# the zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere.
+# is who works here, Sign what the road sign shows, and Today how the day's going. OPEN at the top is the whole stop's,
+# every zone at once, and a click closes or opens the lot. It opens on the zone I'm standing in, or the nearest; the arrows go through the rest. Everything in it works from anywhere.
 # Closing it tells everyone else which tills I changed, once each.
 
 signal closed
@@ -25,6 +25,8 @@ const TABS := [COUNTERS, STAFF, SIGN, TODAY]
 const ZONE_OF := "zone %d of %d"
 const OPEN := "OPEN"
 const CLOSED := "CLOSED"
+const TO_CLOSE := "The whole stop is open. Click to close every shop. Drivers can still stop for a rest."
+const TO_OPEN := "The whole stop is closed. Click to open it."
 # How often the zone's note is worked out again, as working it out takes a few milliseconds.
 const NOTE_EVERY := 0.5
 # The list is never shorter than this, however little room there is.
@@ -44,7 +46,7 @@ var _next := ChunkyButton.new([{"words": ">"}])
 var _name := Chunky.label("", Brush.WORDS + 2)
 var _rename := IconButton.new("pencil")
 var _of := Chunky.label("", TillCard.WORDS, Chunky.FAINT)
-var _open := Chunky.label("")
+var open_button := OpenButton.new([{"words": OPEN}])
 var _money := ChunkyLine.new([])
 # {tab: its button}
 var _tabs := {}
@@ -71,12 +73,14 @@ func _init(open_tab: String, open_zone: int) -> void:
 	_next.pressed.connect(step_zone.bind(1))
 	_rename.tooltip_text = "Rename this shop"
 	_rename.pressed.connect(func(): rename_zone.emit(zone))
-	for part in [_back, _next, _name, _rename, _of, _open, _money]:
+	# Sets the stop to the other of what's shown, so two friends pressing it together agree.
+	open_button.pressed.connect(func(): Session.ask("open_up", {"is_closed": not open_button.is_closed}))
+	for part in [_back, _next, _name, _rename, _of, open_button, _money]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var head := Chunky.row([_back, _name, _rename, _next, _of, gap, _open, _money], 8)
+	var head := Chunky.row([_back, _name, _rename, _next, _of, gap, open_button, _money], 8)
 	var tabs := Chunky.row([], 4)
 	for name in TABS:
 		_tabs[name] = ChunkyButton.new([{"words": name}], show_tab.bind(name))
@@ -226,8 +230,7 @@ func _draw_head() -> void:
 		arrow.visible = has_zone
 		arrow.disabled = ids.size() < 2
 	var is_closed: bool = state.get("is_closed", false)
-	_open.text = CLOSED if is_closed else OPEN
-	_open.color = News.COLORS[News.WARNING] if is_closed else Brush.LIGHT
+	open_button.show_closed(is_closed)
 	_money.parts = [{"icon": "coin"}, {"words": "$%d" % state.get("money", 0)}]
 
 
@@ -301,3 +304,25 @@ func _exit_tree() -> void:
 	ids.sort()
 	changed = {}
 	Session.ask("till_news", {"ids": ids})
+
+
+# The whole stop's switch: OPEN on green or CLOSED on red, the colours of the boards over the tills. A click sets the other.
+class OpenButton extends ChunkyButton:
+	var is_closed := false
+
+	func show_closed(value: bool) -> void:
+		is_closed = value
+		tooltip_text = TO_OPEN if value else TO_CLOSE
+		parts = [{"words": CLOSED if value else OPEN}]
+
+	# As wide for either word, so nothing beside it moves.
+	func _fit() -> void:
+		super()
+		if is_inside_tree():
+			custom_minimum_size.x = ceilf(Brush.words_size(CLOSED).x + pad.x * 2.0)
+
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var fill := Overlay.BOARD_CLOSED if is_closed else Overlay.BOARD_OPEN
+		brush.box(Rect2(Vector2.ZERO, size), fill.lightened(0.15) if is_hovered() else fill, Brush.LIGHT, true)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.LIGHT)
