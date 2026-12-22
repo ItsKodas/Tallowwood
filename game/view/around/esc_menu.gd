@@ -50,7 +50,7 @@ func _show_first() -> void:
 		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
-	rows.append(_button([{"words": "Players (%d)" % Session.people_here().size()}], func(): _show_page("Players", PlayersPage.new())))
+	rows.append(_button([{"words": "Players"}], func(): _show_page("Players", PlayersPage.new())))
 	if Session.is_host():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam, _settings_path, _discord))))
 	# Only the host invites to an invite-only game.

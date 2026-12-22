@@ -8,12 +8,14 @@ const WIDTH := 330.0
 const LOOK_SECONDS := 0.5
 # A second click on Kick this soon does it.
 const SURE_SECONDS := 4.0
+# But not this soon, so a double click only asks.
+const DOUBLE_SECONDS := 0.5
 # Up to this many thousandths of a second is good, then okay, then poor.
 const GOOD := 100
 const OKAY := 250
 const ALONE := "Nobody else is here."
 const LATENCY_IS := "The number is their latency: how long a message takes to the host and back. Lower is better."
-const KEPT_OUT := "Kicked. They can't join until you let them back, or next open this game."
+const KEPT_OUT := "Kicked. They can't join until you let them back, or next open this game. If they turn up as someone else, set a new password under Invite friends."
 
 var _rows := Chunky.stack([], 8)
 # What's shown, as _wanted gives it, so the rows are only made again when who's here changes and never under the mouse.
@@ -129,6 +131,8 @@ func _row(parts: Array) -> Control:
 
 # Once asks, and again soon after does it.
 func _press_kick(player: String) -> void:
+	if _asked == player and _sure_for > SURE_SECONDS - DOUBLE_SECONDS:
+		return
 	if _asked == player:
 		_asked = ""
 		Session.kick(player)
