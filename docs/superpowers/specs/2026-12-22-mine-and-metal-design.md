@@ -101,13 +101,14 @@ to see as well.
 |---|---|---|---|
 | **Copper** | Split from the face at Hollow Hill | Lamps, watering cans, sprinklers, shelf brackets | First release |
 | **Steel** | Worn truck springs, bent bullbars and old rail off the highway, reforged | The working metal: nails, hinges, trays, racks, tool heads, kitchen gear | Second |
-| **Tin** | Panned from the creek | Little by itself. Three copper bars and one tin make four bronze | Second |
-| **Bronze** | Copper and tin melted together | Things that ring, turn or last: a big shop bell, taps, statues | Second |
-| **Gold** | Rare specks in the same pan | Keepsakes, gold lettering, a little to sell. Never a building material | Second |
-| **Aluminium** | Drink cans drivers leave in your bins | Light things: awnings, sign frames, chairs | Later |
+| **Bronze** | Copper, with tin grains panned from the creek added to the pot | Things that ring or turn: a garden tap that fills cans away from the tank, a big shop bell | Second |
+| **Gold** | Rare specks in the same pan | Keepsakes and gold lettering, which can be sold once made. Never a building material | Second |
+
+Tin is only ever grains for the pot, never a bar. Panning shares the daily limit of 12 with mining.
 
 Copper and gold were really mined in this district. Tin was mined further south-west, around Stanthorpe, so ours is a small
-liberty. Silver and lead were found near here too, but are left out, as lead is poisonous and silver would do gold's job.
+liberty. Silver and lead were found near here too, but are left out, as lead is poisonous and silver would do gold's job. Aluminium
+from drink cans was cut, as the town already sells awnings and chairs.
 
 ### Steel, from the highway
 
@@ -143,9 +144,9 @@ can still make them. Metal, nails and stations are never sold, by phone or in to
 | Node | Chapter | Cost | After |
 |---|---|---|---|
 | Copper (the claim, crushing block and furnace) | 3 | 18 | Storage, Bricks |
-| Smithing | 3 | 24 | Copper |
+| Smithing (the anvil, steel and nails) | 3 | 24 | Copper |
 | New ground (the creek: tin, bronze and gold) | 3 | 24 | Copper |
-| Steelwork | 4 | 34 | Smithing |
+| Steelwork (bigger pieces) | 4 | 34 | Smithing |
 
 - The first metal takes 33 points with everything before it, and Smithing 57.
 - **New ground** is the owner's "unlock some new areas in mining". It opens the creek at Hollow Hill, worked a different way:
@@ -162,13 +163,11 @@ Only cosmetic things sold in town and that, aside from seeds and basic stuff ofc
 
 - **Sold, by phone or in town:** looks and decorations, seeds, food, and basic materials (wood, planks, stone, gravel, bricks and
   glass, which can't be made).
-- **Never sold:** stations, metal, nails, ore, mining gear, or anything else that Research opens.
+- **Never sold:** stations, metal, nails, ore or mining gear. Looks can be sold even when Research opens them, like Ray's radio.
 - **What that changes today:** the deep fryer ($60) and the hotbox ($80) come from Hillcrest Catering. They become things you
-  build, from steel scrap and ordinary materials at the workbench, still opened by their own Research nodes. That needs no smithy
-  and no mine. The phone keeps selling them until scrap is in the game, or kitchens would lose them. Ones already standing stay.
-- Hillcrest then sells what a kitchen looks like instead: crockery, tea towels, a menu blackboard.
-- This is an exception to "no existing cost gains metal": both cost nothing to build today, as they're bought whole. A bought one
-  taken down gives back itself, as now, and never scrap.
+  build, from bricks, planks and glass, as the fridge is from planks and glass. That needs no metal, so it can happen in the
+  first release. Their own Research nodes still open them. Ones already bought, on order or standing keep working.
+- Hillcrest then sells what a kitchen looks like instead: crockery and tea towels.
 - The town design's "everything you need stays orderable on the phone" becomes "everything basic".
 
 ## 9. Taking care
