@@ -240,17 +240,23 @@ static func _is_room_at(state: Dictionary, spot: Vector2) -> bool:
 	return Plot.can_walk_on(Vector2i(spot.floor())) and _built_at(state, spot) == ""
 
 
+# Nothing built is long enough to be in the way of a spot this many tiles from its middle.
+const CANT_REACH := 8.0
+
+
 # The first solid thing built where someone would stand, or "".
 static func _built_at(state: Dictionary, spot: Vector2) -> String:
 	for id in state.builds:
 		var other: Dictionary = state.builds[id]
+		if Plot.middle_of(other).distance_squared_to(spot) > CANT_REACH * CANT_REACH:
+			continue
 		if not Tops.rides(other) and Things.is_solid_build(other.what) and Plot.box_of(other).far_from(spot) < Walking.ELBOW:
 			return other.what
 	return ""
 
 
 # What's shutting a counter or bell that has something in its way, for the sign over it: {"at": where someone should be able to
-# stand, "says"}, or {} when nothing's in the way.
+# stand, "says"}, with "wall", the edge it's on, when it's a wall, or {} when nothing's in the way.
 static func in_the_way(state: Dictionary, id: int) -> Dictionary:
 	var spot: Dictionary = state.builds[id]
 	var is_front := not has_open_front(state, spot)
@@ -262,12 +268,14 @@ static func in_the_way(state: Dictionary, id: int) -> Dictionary:
 	var what := _built_at(state, at) if spot.what == "bell" else ""
 	var called: String = Things.BUILDS[what].name if what != "" else ""
 	if called == "" and is_front and Plot.can_walk_on(Vector2i(at.floor())):
-		called = _wall_between(state, Plot.middle_of(spot), at)
+		var wall: Variant = _wall_between(state, Plot.middle_of(spot), at)
+		if wall != null:
+			return {"at": at, "wall": wall, "says": "Front blocked: %s" % Things.PIECES[state.walls[wall].what].name}
 	return {"at": at, "says": "%s blocked: %s" % ["Front" if is_front else "Back", called] if called != "" else "No room %s" % where}
 
 
-# The name of the first wall a straight line comes to that isn't a serving window, or "".
-static func _wall_between(state: Dictionary, from: Vector2, to: Vector2) -> String:
+# The edge of the first wall a straight line comes to that isn't a serving window, or null.
+static func _wall_between(state: Dictionary, from: Vector2, to: Vector2) -> Variant:
 	var cell := Vector2i(from.floor())
 	var steps := ceili(from.distance_to(to) / 0.05)
 	for i in range(1, steps + 1):
@@ -277,11 +285,12 @@ static func _wall_between(state: Dictionary, from: Vector2, to: Vector2) -> Stri
 		# Across a corner, either way round has something in it.
 		for corner: Vector2i in [Vector2i(next.x, cell.y), Vector2i(cell.x, next.y)]:
 			for pair in [[cell, corner], [corner, next]]:
-				var wall: Dictionary = {} if pair[0] == pair[1] else state.get("walls", {}).get(Edges.between(pair[0], pair[1]), {})
+				var edge := Edges.between(pair[0], pair[1])
+				var wall: Dictionary = {} if pair[0] == pair[1] else state.get("walls", {}).get(edge, {})
 				if not wall.is_empty() and wall.what != "serving_window":
-					return Things.PIECES[wall.what].name
+					return edge
 		cell = next
-	return ""
+	return null
 
 
 # Whether a straight line crosses no wall but a serving window (or no wall at all, without windows). Across a corner,
