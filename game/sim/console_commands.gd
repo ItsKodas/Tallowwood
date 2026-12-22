@@ -22,8 +22,8 @@ const LIST := {
 	"unlock": {"says": "Opens everything to build, for good", "takes": []},
 	"points": {"says": "Shows your points for research", "takes": []},
 	"research": {"says": "Lists the stop's research, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
-	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<node> <points>"},
-	"unchip": {"says": "Takes your points back out of a node that isn't open yet", "takes": [[], COUNT], "hint": "<node> <points>"},
+	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
+	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
 }
 
@@ -42,7 +42,7 @@ const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
 const ALL_OPEN := "Everything's open to build."
 const NO_TREE := "This game has everything open, so there's nothing to research."
-const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and nodes cost %d times their base. The crew %s spend yours."
+const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and research costs %d times its base. The crew %s spend yours."
 const NODE_OPEN := "%s is open."
 const NODE_IN := "%s has %d of %d points in it."
 const SHARED := "Whoever's playing may spend your points now."

@@ -1,9 +1,9 @@
 class_name TreeApp
 extends VBoxContainer
 
-# Research on the phone: the stop's tree (Unlocks), the branches, and beside them the picked node with its buttons for chipping points in and
-# taking them back, or everyone's points and the next deeds that pay. The phone turns sideways for it. It works the same
-# for everyone: each button asks the host, who knows whose points they are.
+# Research on the phone, the stop's tree (Unlocks): the branches, and beside them the picked node with its buttons for
+# chipping points in and taking them back, or everyone's points and the next deeds that pay. The phone turns sideways for
+# it. It works the same for everyone: each button asks the host, who knows whose points they are.
 
 const TITLE := "Research"
 const HOW := "Deeds pay every player points. Click something to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
@@ -16,7 +16,7 @@ const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
 const GUIDE_FREE := "The first-days guide opens this free."
 const CREW_WHY := "That counts who's played today and who shares points, or the usual crew over %d days if it's more." % Unlocks.CREW_DAYS
-const CAFE_ENDS := "Open %s to finish it. Click it to see how."
+const CAFE_ENDS := "Open %s to finish it. Click it on the left to see how."
 const ANY_OF := "Any %d of these"
 const AND_ANY_OF := "And any %d of these"
 const IN := "%d of %d in"
