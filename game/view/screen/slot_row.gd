@@ -80,6 +80,13 @@ var water := -1:
 			water = value
 			queue_redraw()
 
+# How much I can hold, which is that bar when it's full.
+var water_most := Water.CAN_HOLDS:
+	set(value):
+		if water_most != value:
+			water_most = value
+			queue_redraw()
+
 # Where this row keeps things, for the food in it: "fridge", "hotbox", "shelf" (any other storage), or "" for hands, the
 # hotbar, the backpack and the Storage app.
 var place := "":
@@ -314,7 +321,7 @@ func _draw() -> void:
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
 		if slots[i] == null or i == faded:
 			continue
-		if water >= 0 and slots[i].item == Things.WATERING_CAN:
+		if water >= 0 and slots[i].item in Things.CANS:
 			_draw_water(rect, brush.each)
 		if Bag.stack_of(slots[i].item) > 1 and slots[i].item != Things.HAMMER:
 			var text := str(slots[i].count)
@@ -371,7 +378,7 @@ func _draw_spots(item: String, corner: Vector2, each: float, alpha: float) -> vo
 # A small blue bar along the bottom, under the picture, as full as the can, in a dark groove.
 func _draw_water(rect: Rect2, each: float) -> void:
 	var long := CELL - WATER_IN * 2
-	var full := roundi(long * clampf(float(water) / Water.CAN_HOLDS, 0.0, 1.0))
+	var full := roundi(long * clampf(float(water) / water_most, 0.0, 1.0))
 	var corner := rect.position + Vector2(WATER_IN, CELL - WATER_UP) * each
 	draw_rect(Rect2(corner - Vector2.ONE * each, Vector2(long + 2, 2) * each), Brush.DARK.darkened(0.5))
 	if full > 0:

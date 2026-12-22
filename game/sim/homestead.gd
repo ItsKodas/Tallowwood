@@ -556,7 +556,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.work[change.who] = change.work
 		"person":
-			to.people[change.name] = change.person
+			to.people[change.name] = Watering.spilt(change.person)
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)

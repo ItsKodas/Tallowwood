@@ -14,6 +14,8 @@ const HOE := "hoe"
 # Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
 const WATERING_CAN := "watering_can"
 const COPPER_CAN := "copper_can"
+# Either does for watering. Water.can_holds says how much each carries.
+const CANS := [WATERING_CAN, COPPER_CAN]
 # What scrap and the furnace give. None has a price or is a good, so drivers, the road sign, the phone and the town never
 # deal in it, and it never counts as made (NOT_MADE).
 const METAL := ["copper_bits", "copper_bars", "copper_sheets"]
@@ -322,7 +324,7 @@ const BUILDS := {
 		# Only the post's in the way. The lamp hangs out over whoever's walking past.
 		"foot": Vector2(0.14, 0.14),
 		"about": "Lights up after dark."},
-	"copper_lamp": {"name": "Copper lamp post", "in": "Comforts", "tab": "Looks", "cost": {"copper_bars": 1, "glass": 1, "wood": 1}, "hits": 2, "size": Vector2i(1, 1),
+	"copper_lamp": {"name": "Copper lamp post", "in": "Comforts", "tab": "Looks", "cost": {"copper_bars": 1, "glass": 1, "wood": 1}, "hits": 2, "size": Vector2i(1, 1), "counts_as": "lantern",
 		"foot": Vector2(0.14, 0.14),
 		"about": "Lights up after dark, brighter than a lantern."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
@@ -519,7 +521,7 @@ static func made_at(item: String) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS or item == HOE or item == WATERING_CAN
+	return item in TOOLS or item == HOE or item in CANS
 
 
 static func is_solid_build(what: String) -> bool:

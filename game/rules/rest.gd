@@ -150,24 +150,34 @@ static func _town_builds(in_state: Dictionary) -> Array:
 	return _town_index.ids
 
 
+# What something made counts as beside a seat, one of WORTH's, or "" for nothing: itself, or what it stands in for, as a
+# copper lamp does for a lantern. Never a town thing, which counts its own way.
+static func kind_of(what: String) -> String:
+	if WORTH.has(what):
+		return what
+	var kind: Dictionary = Things.BUILDS.get(what, {})
+	return "" if kind.get("in", "") == TownStock.CATEGORY else kind.get("counts_as", "")
+
+
 # What's made near a spot that counts: {kind: [[how far, id]]}. Only what's outdoors counts, or for a seat in a building
 # only what's in it. made gets every kind made within reach, indoors or out, as {kind: true}: a town thing never counts for
-# one of those. Builds from town are never in WORTH, so they're never here. among, from comforts_near, is the builds to
+# one of those. Builds from town have no kind_of, so they're never here. among, from comforts_near, is the builds to
 # look at instead of every build.
 static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Variant = null, building := {}) -> Dictionary:
 	var found := {}
 	for id in in_state.builds if among == null else among:
 		var build: Dictionary = in_state.builds.get(id, {})
-		if build.is_empty() or not WORTH.has(build.what) or build.left > 0:
+		var kind := kind_of(build.get("what", ""))
+		if kind == "" or build.left > 0:
 			continue
 		var area: Variant = _areas.get(id) if among != null else null
 		var far := Plot.far_from(at, Plot.area(build) if area == null else area)
 		if far > WITHIN:
 			continue
-		made[build.what] = true
+		made[kind] = true
 		var is_here: bool = is_outdoors(in_state, build.cell) if building.is_empty() else building.has(build.cell)
 		if is_here:
-			found.get_or_add(build.what, []).append([far, id])
+			found.get_or_add(kind, []).append([far, id])
 	# A string of lights counts from its middle, so one long string doesn't light up seats all over the place.
 	var strings: Dictionary = in_state.get("strings", {})
 	for id in strings:
@@ -296,7 +306,7 @@ static func _fresh(in_state: Dictionary) -> void:
 		var what: String = build.what
 		if what == "campfire":
 			_fires.append(id)
-		if WORTH.has(what):
+		if kind_of(what) != "":
 			var area := Plot.area(build)
 			_areas[id] = area
 			_widest = maxi(_widest, maxi(area.size.x, area.size.y))
