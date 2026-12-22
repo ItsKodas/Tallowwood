@@ -451,8 +451,11 @@ static func ticket_parts(ticket: Dictionary) -> Array:
 
 
 # OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or
-# it has nothing on its list. Not while it shows an order.
+# it has nothing on its list. If something's in the way, it's marked on the ground. CLOSED says why under it, the one nearest
+# me first: one that would cover another's reason only says CLOSED till I'm nearer to it, and only one says the whole place is
+# shut. Not while it shows an order.
 func _draw_open(brush: Brush) -> void:
+	var signs := []
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		if not Dishes.is_serving_spot(Session.state, build) or build.left > 0 or build.get("ticket") != null:
@@ -460,12 +463,72 @@ func _draw_open(brush: Brush) -> void:
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Tills.why_shown_closed(Session.state, id) == ""
-		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
-		var room := brush.line_size(words) + Vector2(12.0, 8.0)
-		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()
-		brush.box(Rect2(corner, room), BOARD_OPEN if is_open else BOARD_CLOSED, Color("f4ecd8"))
-		brush.line(words, corner + Vector2(6.0, 4.0))
+		var closed := Tills.closed_sign(Session.state, id)
+		if closed.has("at"):
+			_draw_in_the_way(closed)
+		signs.append({"foot": _main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)), "far": middle.distance_to(_main.folks.spot),
+			"says": closed.get("says", ""), "tells": false})
+	signs.sort_custom(func(a, b): return a.far < b.far)
+	var told: Array[Rect2] = []
+	var is_all_told := false
+	for sign: Dictionary in signs:
+		# An OPEN nearer to me isn't covered either.
+		if sign.says == "":
+			told.append(_sign_at(brush, sign.foot, "", true))
+			continue
+		if sign.says == Tills.ALL_CLOSED and is_all_told:
+			continue
+		var room := _sign_at(brush, sign.foot, sign.says)
+		if told.any(func(other): return other.intersects(room)):
+			continue
+		sign.tells = true
+		is_all_told = is_all_told or sign.says == Tills.ALL_CLOSED
+		told.append(room)
+	# Those that say why go over the rest, and lower on the screen, so nearer, over higher.
+	signs.sort_custom(func(a, b): return a.foot.y < b.foot.y if a.tells == b.tells else b.tells)
+	for sign: Dictionary in signs:
+		var why: String = sign.says if sign.tells else ""
+		var room := _sign_at(brush, sign.foot, why, sign.says == "")
+		var words := _sign_words(sign.says == "")
+		brush.box(room, BOARD_OPEN if sign.says == "" else BOARD_CLOSED, Color("f4ecd8"))
+		var wide := brush.line_size(words)
+		brush.line(words, room.position + Vector2(roundf((room.size.x - wide.x) / 2.0), 4.0))
+		if why != "":
+			var under := _why_words(why)
+			brush.line(under, room.position + Vector2(roundf((room.size.x - brush.line_size(under).x) / 2.0), 7.0 + wide.y))
+
+
+static func _sign_words(is_open: bool) -> Array:
+	return [{"words": "OPEN" if is_open else "CLOSED"}]
+
+
+static func _why_words(why: String) -> Array:
+	return [{"words": why, "size": Brush.WORDS - 1}]
+
+
+# Where a sign goes, standing on foot, with why under its word or "" for none.
+func _sign_at(brush: Brush, foot: Vector2, why: String, is_open := false) -> Rect2:
+	var size := brush.line_size(_sign_words(is_open))
+	var under := brush.line_size(_why_words(why)) if why != "" else Vector2.ZERO
+	var room := Vector2(maxf(size.x, under.x) + 12.0, size.y + under.y + (11.0 if why != "" else 8.0))
+	return Rect2((foot - room * Vector2(0.5, 1.0)).round(), room)
+
+
+# What's in the way of a till, in the CLOSED sign's red: the wall, or else the tile that has to be clear.
+func _draw_in_the_way(closed: Dictionary) -> void:
+	var at: Vector2 = closed.at
+	var spots := [Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(0.45, 0.45), Vector2(-0.45, 0.45), Vector2(-0.45, -0.45)]
+	if closed.has("wall"):
+		var edge: Vector2i = closed.wall
+		at = Vector2(edge) / 2.0
+		var long := Vector2(0.5, 0.0) if edge.x & 1 == 1 else Vector2(0.0, 0.5)
+		var thick := Vector2(long.y, long.x) * 0.36
+		spots = [-long - thick, long - thick, long + thick, -long + thick, -long - thick]
+	var corners := PackedVector2Array()
+	for off: Vector2 in spots:
+		corners.append(_main.screen.on_screen(Vector3(at.x + off.x, 0.02, at.y + off.y)).round())
+	draw_polyline(corners, Color("f4ecd8"), 6.0)
+	draw_polyline(corners, BOARD_CLOSED, 3.0)
 
 
 func _draw_benches(brush: Brush) -> void:

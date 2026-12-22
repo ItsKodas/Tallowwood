@@ -240,6 +240,30 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	return ""
 
 
+const ALL_CLOSED := "The whole stop is closed"
+const NEEDS_HOTBOX := "Hot food needs a hotbox"
+
+
+# Why it's closed, in the few words that fit on the sign over it, and where what's in the way is: {"says", "at"}, with no at when
+# nothing's in the way, and the wall's edge as wall if it's a wall. {} for one that's open.
+static func closed_sign(state: Dictionary, id: int) -> Dictionary:
+	var why := why_shown_closed(state, id)
+	if why == "":
+		return {}
+	if why in [Dishes.FRONT_SHUT, Dishes.BELL_FRONT_SHUT, Dishes.BELL_BACK_SHUT]:
+		return Dishes.in_the_way(state, id)
+	if not list_of(state, id).is_open:
+		return {"says": "Switched off in Business"}
+	if state.get("is_closed", false):
+		return {"says": ALL_CLOSED}
+	var away := Zones.not_in_a_shop(state, state.builds[id])
+	if away != "":
+		return {"says": away}
+	# What's ticked is all hot, with nowhere to keep it hot (listed_here).
+	var ticked: Array = list_of(state, id).items
+	return {"says": NEEDS_HOTBOX if not ticked.is_empty() and ticked.all(func(item): return Dishes.is_hot(item)) else why}
+
+
 # What a finished till's called: the name someone gave it, or its number.
 static func name_of(state: Dictionary, id: int) -> String:
 	var given := given_name(state.builds.get(id, {}))
