@@ -159,6 +159,18 @@ func share(name: String, on: bool) -> String:
 	return ""
 
 
+# The console's points: many more for name to spend. It's kept as having spent less, which can go below nothing. Gives why
+# not, or "".
+func gift(name: String, many: int) -> String:
+	var state := _home().state
+	var player := Unlocks.player_of(state, name)
+	if not Unlocks.is_on(state) or player == "" or many < 1:
+		return Homestead.NONSENSE
+	var has: int = Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
+	_home().change({"do": "player", "name": name, "player": player, "spent": Unlocks.earned(state) - has - many})
+	return ""
+
+
 # The console's unlock: everything and every node, in the last chapter, with nobody told of each.
 func open_all() -> void:
 	var home := _home()
