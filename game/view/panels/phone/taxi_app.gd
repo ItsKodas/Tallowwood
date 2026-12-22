@@ -11,7 +11,7 @@ const ABOUT := "$%d a cab. Click where to."
 const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
 const PICKAXE := "Bring your pickaxe."
 # How to get back, for the phone in town or at the mine.
-const HOME := {Town.IN_TOWN: "Wal's cab home waits by the taxi sign in the main street. The last one's at five.",
+const HOME := {Town.IN_TOWN: "Wal's cab home waits in the main street. The last one's at five.",
 	Mine.IN_MINE: "Wal's cab home waits by the taxi sign in the yard. The last one's at five."}
 # From this hour, how long there'd be there. Digging takes longer than shopping, so it's said sooner for the mine, and in slabs.
 const LATE_FROM := {Town.IN_TOWN: 15.0, Mine.IN_MINE: 13.0}

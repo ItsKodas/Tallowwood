@@ -10,15 +10,15 @@ const WORDS := Brush.WORDS - 2
 # How big it is, in the phone's units. Everything on it is placed by its share of that.
 const HIGH := 192.0
 # The fewest chunky pixels high, however small the window, so the places never run into each other's names.
-const LEAST_CELLS := 84.0
+const LEAST_CELLS := 66.0
 # How each place is drawn, where, how big its picture is in chunky pixels, and whether its name goes over it.
 const PLACES := {
 	Town.STOP: {"at": Vector2(0.80, 0.755), "size": Vector2(26, 15), "over": false},
 	Town.IN_TOWN: {"at": Vector2(0.20, 0.52), "size": Vector2(34, 17), "over": true},
-	Mine.IN_MINE: {"at": Vector2(0.56, 0.29), "size": Vector2(34, 18), "over": true},
+	Mine.IN_MINE: {"at": Vector2(0.66, 0.29), "size": Vector2(34, 18), "over": true},
 }
 const HIGHWAY: Array[Vector2] = [Vector2(0.0, 0.60), Vector2(0.22, 0.65), Vector2(0.5, 0.60), Vector2(0.78, 0.63), Vector2(1.0, 0.57)]
-const TO_MINE: Array[Vector2] = [Vector2(0.40, 0.618), Vector2(0.43, 0.50), Vector2(0.53, 0.44), Vector2(0.555, 0.36)]
+const TO_MINE: Array[Vector2] = [Vector2(0.40, 0.618), Vector2(0.45, 0.51), Vector2(0.60, 0.46), Vector2(0.655, 0.36)]
 const CREEK: Array[Vector2] = [Vector2(0.33, 0.0), Vector2(0.30, 0.25), Vector2(0.345, 0.5), Vector2(0.31, 0.75), Vector2(0.36, 1.0)]
 # Where the cab turns off for the stop.
 const GATE := 0.80
