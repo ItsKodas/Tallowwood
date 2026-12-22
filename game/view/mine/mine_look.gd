@@ -180,7 +180,7 @@ func _make() -> void:
 		paint.set_shader_parameter("grain", grain)
 		paint.set_shader_parameter("patches", patches)
 		paint.set_shader_parameter("mouth", Mine.MOUTH_Y)
-		paint.set_shader_parameter("track", Vector2(Mine.TRACK.position.y, Mine.RANK.y))
+		paint.set_shader_parameter("track", Vector2(Mine.TRACK.position.y, Mine.CAB_LANE))
 		_paints.append(paint)
 	hill.paints = _paints
 	for part in 2:
