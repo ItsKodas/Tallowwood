@@ -117,6 +117,11 @@ func lights() -> Array:
 	return [{"at": Vector3(Mine.MOUTH_LAMP.x, LAMP_HIGH, Mine.MOUTH_LAMP.y), "reach": LAMP_REACH, "color": LAMP}]
 
 
+# Past where the last lamp's light gets to, where the music goes dark: the mouth's, until lanterns can be hung.
+static func is_past_lamps(spot: Vector2) -> bool:
+	return spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH
+
+
 # [mesh, transform] for each thing that could cover someone standing there, as Hiding wants them. The rock's cut low instead, and once
 # I'm in the dark the trees aren't there.
 func before(spot: Vector2) -> Array:
