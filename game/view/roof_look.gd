@@ -133,9 +133,10 @@ static func _notches(cells: Dictionary, rect: Rect2i) -> Array:
 	return out
 
 
-# The outside walls that are gables, as {edge: true}. Only a wall with a corner at both ends can be one, and never two that share a
-# corner, nor one that's _is_split() by a notch in floor. A wing gets one when it's at least as long as it's wide. Turned, only the wings that go across the biggest part do, and
-# its own ends slope, or a plain house has its ridge the short way.
+# The outside walls that are gables, as {edge: true}. Only a wall with a corner at both ends can be one, never two that share a
+# corner, and not one that _is_split(). floor is the real floor, without its notches filled in. A wing gets one when it's at least as
+# long as it's wide. Turned, only the wings that go across the biggest part do, and its own ends slope, or a plain house has its
+# ridge the short way.
 static func _gables(cells: Dictionary, rects: Array[Rect2i], turn: int, floor: Dictionary) -> Dictionary:
 	var ends := _ends(cells).filter(func(end): return not _is_split(end, floor))
 	var wings := ends.filter(func(end): return end.deep >= end.cells.size())
