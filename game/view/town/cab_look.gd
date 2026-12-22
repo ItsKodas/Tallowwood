@@ -40,13 +40,15 @@ const OUT_OF_RANK := 6.5
 # It's never traffic, so cars can't see it. Coming to the stop it picks how it comes from these, the first that keeps clear of
 # the cars there are: how many real seconds it slows over, how much early it's there, and how fast it comes, from the
 # slowest car on the road to the quickest. It never slows any later than a car can. Rung for, it's only COMES_FROM away, so the
-# first ones start about as far off as it can, and all of them well past the edge of the screen as the game starts.
+# first ones start about as far off as it can, and all of them past the edge of the screen as the game starts.
 const QUICK := Traffic.CRUISE * 1.1
 const SLOW := Traffic.CRUISE * 0.85
 const COMES := [
 	[3.2, 0.0, QUICK], [3.6, 0.0, QUICK], [2.8, 0.0, QUICK], [2.8, 0.35, QUICK], [2.8, 0.0, Traffic.CRUISE], [3.6, 0.0, Traffic.CRUISE],
 	[3.2, 0.35, QUICK], [2.8, 0.7, QUICK], [2.8, 0.35, Traffic.CRUISE], [2.8, 0.0, SLOW], [2.8, 0.7, Traffic.CRUISE], [2.8, 0.35, SLOW],
 	[2.8, 1.05, QUICK], [3.6, 0.35, Traffic.CRUISE], [3.2, 0.7, Traffic.CRUISE], [2.8, 1.05, Traffic.CRUISE],
+	# Only these two miss some of the long, slow trucks. They start just past the edge.
+	[2.8, 1.05, SLOW], [2.8, 1.4, Traffic.CRUISE],
 ]
 # How much more room than a car takes up it leaves one, along the road and across it, and how often that's looked at, in real
 # seconds. Setting off, it looks this far ahead.
