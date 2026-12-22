@@ -32,6 +32,8 @@ Chosen by the owner later the same day:
   flashlight, etc.. pitch blackness without a light."
 - **An old mine you dig further into,** over digging anywhere or fixed tunnels.
 - **It may have its own music,** which the owner would have made.
+- **Recycling scrap goes in alongside the mine.** "like to include the idea of recycling scrap like you mentioned along side
+  of this".
 
 ## Goals
 
@@ -43,13 +45,13 @@ Chosen by the owner later the same day:
 ore tiers, a ladder of better tools, quality grades on metal, personal skill levels, staff who mine.
 
 **It has failed if** mining feels like swinging at a boulder, if ingots pile up with no use, if mining is the best money in
-the game, or if a group that skips it falls behind, if someone gets lost or stuck in the dark, or if the dark is only a
-nuisance and never useful.
+the game, if a group that skips it falls behind, if someone gets lost or stuck in the dark, or if the dark is only a nuisance
+and never useful.
 
 ## 1. Getting in
 
-- A Research node, **Copper**, opens the crushing block and the furnace, and lets the stop buy a **claim at Hollow Hill**. The
-  claim is the owner's licence under a local name; Dinkum sells a "Mining Licence".
+- A Research node, **Copper**, opens the scrap bay, the crushing block and the furnace, and lets the stop buy a **claim at
+  Hollow Hill**. The claim is the owner's licence under a local name; Dinkum sells a "Mining Licence".
 - It costs $2,000 for a crew of four or more and $1,000 for one, scaled by the share that daily deeds already use
   (`Unlocks._share_of`). It's paid once, for the whole stop, from the shared money. New friends pay nothing.
 
@@ -141,8 +143,8 @@ as they are: two or three minutes, with a point to loop back to.
 
 | Metal | Where it comes from | What it's good for | When |
 |---|---|---|---|
-| **Copper** | Split from the headings under Hollow Hill | Lamps, watering cans, sprinklers, shelf brackets | First release |
-| **Steel** | Worn truck springs, bent bullbars and old rail off the highway, reforged | The working metal: nails, hinges, trays, racks, tool heads, kitchen gear | Second |
+| **Copper** | Split from the headings under Hollow Hill, or recycled from old radiators, pipe and wiring | Lamps, watering cans, sprinklers, shelf brackets | First release |
+| **Steel** | Recycled truck springs, bullbars and old rail, reforged | The working metal: nails, hinges, trays, racks, tool heads, kitchen gear | Second |
 | **Bronze** | Copper, with tin grains panned from the underground creek added to the pot | Things that ring or turn: a garden tap that fills cans away from the tank, a big shop bell | Second |
 | **Gold** | Rare specks in the same pan | Keepsakes and gold lettering, which can be sold once made. Never a building material | Second |
 
@@ -152,10 +154,20 @@ Copper and gold were really mined in this district. Tin was mined further south-
 liberty. Silver and lead were found near here too, but are left out, as lead is poisonous and silver would do gold's job.
 Aluminium from drink cans was cut, as the town already sells awnings and chairs.
 
-### Steel, from the highway
+### Recycling scrap
 
-Some drivers stop with a worn leaf spring, a bent bullbar or old rail and will sell it for a few dollars. How much turns up
-grows with the crew. The smith reworks it at the anvil into steel things. A later Mechanic would add to it.
+The second way into metal, beside the mine and not behind it. It needs the Copper node but never the claim.
+
+- **The scrap bay** is a marked patch by the car park with a SCRAP WANTED sign. Now and then a driver who has stopped leaves
+  something there, glad to be rid of it. Nobody has to be standing by, and it costs nothing.
+- **What turns up:** old radiators, copper pipe and burnt-out wiring in the first release. Worn leaf springs, bent bullbars
+  and old rail join them with the smithy, so no steel piles up before it has a use.
+- **You take it apart by hand** at the crushing block, a different job on the same station: undo the bolts, peel the copper
+  off the frame, and sort the bits into trays.
+- **Copper bits melt in the same furnace,** three to a bar. **Steel pieces** go to the anvil to be reforged.
+- About three bits a day alone and up to twelve for a crew of four or more: one bar to four. A player's day in the mine makes
+  four by itself, so scrap is the slow and steady way in, and the mine is the big day out.
+- Scrap can't be sold on. A later Mechanic would add to it.
 
 ## 6. What metal is for
 
@@ -168,7 +180,8 @@ built from one to three copper bars and ordinary materials, and opened by the Co
 
 In the second release: a second oven tray, a bench, one steel tool head that takes fewer swings, fittings, and things to sell.
 These cost **nails, steel from scrap and ordinary materials, never copper**. Scrap comes from drivers, so a group without a
-mine can still make them. Metal, nails and stations are never sold, by phone or in town.
+mine can still make them, and the first release's copper things too. Metal, nails and stations are never sold, by phone or in
+town.
 
 **The rule that no existing cost gains metal is firm.** Taking a build down gives back what it costs now
 (`Things.given_back`), so old builds would hand out nails nobody made, and groups without a mine would be locked out.
@@ -178,12 +191,13 @@ mine can still make them. Metal, nails and stations are never sold, by phone or 
 - Ore and bars can't be sold to drivers and never go on the road sign. The plan's Part 1 says what's gathered can be sold to
   passers-by, so this is an exception for the owner to agree to: ore would crowd wood and stone out of what drivers want.
   Finished metal goods sell only when they're in stock, as an extra want beside today's.
-- A new branch, **Metal**, with its own 100 points: lumps mined, bars poured, metal things standing. Bars and nails never
-  count as things made for the Making deeds, which would take points away from saves that have already earned them.
+- A new branch, **Metal**, with its own 100 points: lumps mined, scrap taken apart, bars poured, metal things standing. Bars
+  and nails never count as things made for the Making deeds, which would take points away from saves that have already earned
+  them.
 
 | Node | Chapter | Cost | After |
 |---|---|---|---|
-| Copper (the claim, crushing block and furnace) | 3 | 18 | Storage, Bricks |
+| Copper (the claim, scrap bay, crushing block and furnace) | 3 | 18 | Storage, Bricks |
 | Smithing (the anvil, steel and nails) | 3 | 24 | Copper |
 | New ground (the lower level: tin, bronze and gold) | 3 | 24 | Copper |
 | Steelwork (bigger pieces) | 4 | 34 | Smithing |
@@ -224,9 +238,9 @@ etc. Only cosmetic things sold in town and that, aside from seeds and basic stuf
    project and never merged as it is. If splitting is dull by the tenth slab, or the dark is only annoying, change it before
    building anything else.
 1. **The mine and the melt, released together:** the claim, the map, the ride, the yard, the four headings, props and lights,
-   the crushing block, the furnace, and the four copper things. The ride is built first, then light that stops at rock, as
-   they're the riskiest: the code treats anywhere that isn't town as the stop, and lamps shine through walls.
-2. **The smithy and the lower level:** scrap from drivers, the anvil, steel, nails, the rest of the list, and New ground.
+   the scrap bay, the crushing block, the furnace, and the four copper things. The ride is built first, then light that stops
+   at rock, as they're the riskiest: the code treats anywhere that isn't town as the stop, and lamps shine through walls.
+2. **The smithy and the lower level:** steel scrap, the anvil, steel, nails, the rest of the list, and New ground.
 
 Underground is more to build than an open face, so the first release may miss 1 February 2027 and come as an update.
 
