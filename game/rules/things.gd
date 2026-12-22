@@ -260,6 +260,10 @@ const BUILDS := {
 		"about": "Eight stacks of anything."},
 	"tall_shelves": {"name": "Copper shelves", "in": "Storage", "tab": "Storage", "cost": {"copper_bars": 2, "planks": 8}, "hits": 5, "size": Vector2i(2, 1), "slots": 16, "sides": {"front": ANYONE},
 		"about": "Sixteen stacks of anything, in the space shelves take."},
+	# The one stockpile there is to build. It holds nothing till someone chooses what goes in it (BULKY), and then it's that
+	# one's kind below, each with a look of its own. So whatever asks what a stockpile's for only has to ask what it is.
+	"stockpile": {"name": "Stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": [], "is_stockpile": true,
+		"about": "600 of one bulky material. Choose what goes in it once it's up."},
 	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
 		"about": "600 wood, for the building beside it and anything near."},
 	"sticks_stockpile": {"name": "Stick stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["sticks"], "is_stockpile": true,
@@ -274,6 +278,10 @@ const BUILDS := {
 		"about": "600 gravel, for the building beside it and anything near."},
 	"grass_stockpile": {"name": "Hay stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["grass"], "is_stockpile": true,
 		"about": "600 grass, baled, for the building beside it and anything near."},
+	"copper_bits_stockpile": {"name": "Copper bits stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["copper_bits"], "is_stockpile": true,
+		"about": "600 copper bits, for the building beside it and anything near."},
+	"copper_ore_stockpile": {"name": "Copper ore stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["copper_ore"], "is_stockpile": true,
+		"about": "600 lumps of copper ore, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "tab": "Shopfront", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
@@ -553,9 +561,26 @@ static func is_stockpile(what: String) -> bool:
 	return BUILDS[what].get("is_stockpile", false)
 
 
+# A stockpile nobody's chosen anything for yet.
+const BLANK_PILE := "stockpile"
+# What a stockpile can be for, in the order it's offered: bulky materials, never food or anything finished. Each has its own
+# kind, named after it (pile_for).
+const BULKY := ["wood", "sticks", "planks", "stone", "bricks", "gravel", "grass", "copper_bits", "copper_ore"]
+
+
+# The kind of stockpile that's for this, or the blank one for "".
+static func pile_for(item: String) -> String:
+	return item + "_stockpile" if item in BULKY else BLANK_PILE
+
+
+# What a stockpile's for, or "" for a blank one and for anything else.
+static func piled_in(what: String) -> String:
+	return BUILDS[what].only[0] if is_stockpile(what) and what != BLANK_PILE else ""
+
+
 # Whether it's a stockpile of something that goes on the sign.
 static func sells_from(what: String) -> bool:
-	return is_stockpile(what) and BUILDS[what].only[0] in GOODS
+	return piled_in(what) in GOODS
 
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
@@ -608,9 +633,10 @@ static func sides_of(build: Dictionary, is_back := false) -> Dictionary:
 	return out
 
 
-# What the build menu offers in a tab. Retired builds still work where they're built.
+# What the build menu offers in a tab. Retired builds still work where they're built. Of the stockpiles it's only the blank
+# one, as what goes in it is chosen after.
 static func builds_in(category: String) -> Array:
-	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what))
+	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what) and piled_in(what) == "")
 
 
 # Bought, and only ever set down from someone's hands. It has no cost, so building one would give it away.

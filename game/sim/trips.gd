@@ -408,7 +408,7 @@ static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> voi
 		var from: Dictionary = copy.builds.get(load.from, {})
 		var many: int = load.many
 		var like: Dictionary = load.get("like", {})
-		if from.has("slots"):
+		if from.has("slots") and not _is_another_pile(from, load.item):
 			many = Bag.put(from.slots, load.item, many, like)
 			if Things.is_pile(from.what) and from.slots[0] != null:
 				rooms[load.from] = Bag.stack_of(from.slots[0].item) - from.slots[0].count
@@ -547,6 +547,8 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 		return _throw_in(walker, stop, build)
 	# Rotten and burnt food never go in a shop's storage they didn't come from.
 	if Ages.is_waste(stop.item) and Zones.zone_of(state, stop.id) != 0 and _loaded_from(walker, stop.item, stop.id) <= 0:
+		return false
+	if _is_another_pile(build, stop.item):
 		return false
 	if stop.kind != "back" and not _is_for(state, trip.zone, stop.kind, stop.id, build, stop.item):
 		return false
@@ -755,9 +757,17 @@ static func _kind_of(trip: Dictionary, item: String) -> String:
 # Room for the item going in as old as like, less what's held for other trips.
 func _room(state: Dictionary, id: int, item: String, like: Dictionary) -> int:
 	var build: Dictionary = state.builds[id]
+	if _is_another_pile(build, item):
+		return 0
 	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 	Stocking.put_held(slots, held, id)
 	return Bag.room_for(slots, item, like)
+
+
+# A stockpile that isn't for this. Emptied, one can be made into another kind while goods for it, or out of it, are in
+# someone's arms, and then they never go in, not even back where they came from.
+static func _is_another_pile(build: Dictionary, item: String) -> bool:
+	return Things.is_stockpile(build.what) and not Storing.is_own_pile(build, item)
 
 
 # For a Farmhand carrying the harvest: _room, and _like_of.

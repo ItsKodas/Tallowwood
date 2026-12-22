@@ -11,6 +11,8 @@ const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
+# The bare earth inside a stockpile that's for nothing yet.
+const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 # The middle of a copper lamp's glass, where its light comes from.
@@ -246,7 +248,7 @@ static func spaces(what: String) -> Array[AABB]:
 
 static func contents(what: String, slots: Array) -> Mesh:
 	if Things.is_stockpile(what):
-		var item: String = Things.BUILDS[what].only[0]
+		var item := Things.piled_in(what)
 		var most: int = Things.BUILDS[what].slots * Things.STACK
 		return heap(item, ceili(float(Bag.count(slots, item)) * GoodsLook.HEAP / most))
 	var blocks := Blocks.new()
@@ -279,7 +281,7 @@ static func _bay(blocks: Blocks, long: float) -> void:
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
 	if Things.is_stockpile(what):
-		_stockpile(blocks, Things.BUILDS[what].only[0])
+		_stockpile(blocks, Things.piled_in(what))
 		return blocks
 	match what:
 		"parking_bay", "long_bay":
@@ -654,7 +656,10 @@ static func _make(what: String, joins: int) -> Blocks:
 
 # Bearers to keep it off the ground, with posts to hold up what would roll, or low boards round what would spill.
 static func _stockpile(blocks: Blocks, item: String) -> void:
-	if item in ["stone", "gravel"]:
+	if item == "":
+		_blank_stockpile(blocks)
+		return
+	if item in ["stone", "gravel", "copper_bits", "copper_ore"]:
 		for z in [-0.92, 0.92]:
 			blocks.box(Vector3(0.0, 0.13, z), Vector3(2.94, 0.26, 0.1), Paint.TIMBER)
 		for x in [-1.42, 1.42]:
@@ -670,6 +675,21 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
 				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
+
+
+# One that's for nothing yet: a bare patch pegged out with rope, and a board at the front with nothing on it.
+static func _blank_stockpile(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.015, 0.0), Vector3(2.8, 0.03, 1.8), PEGGED_GROUND)
+	for x in [-1.4, 1.4]:
+		for z in [-0.9, 0.9]:
+			blocks.box(Vector3(x, 0.25, z), Vector3(0.1, 0.5, 0.1), Paint.TIMBER)
+	for z in [-0.9, 0.9]:
+		blocks.box(Vector3(0.0, 0.4, z), Vector3(2.8, 0.045, 0.045), Paint.ROPE)
+	for x in [-1.4, 1.4]:
+		blocks.box(Vector3(x, 0.4, 0.0), Vector3(0.045, 0.045, 1.8), Paint.ROPE)
+	blocks.box(Vector3(0.0, 0.4, -0.93), Vector3(0.09, 0.8, 0.07), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.0, 0.78, -0.98), Vector3(0.86, 0.46, 0.06), Paint.TIMBER)
+	blocks.box(Vector3(0.0, 0.78, -1.015), Vector3(0.74, 0.34, 0.02), Paint.CUT_WOOD)
 
 
 # A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip

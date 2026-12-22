@@ -20,7 +20,7 @@ func test_it_is_a_stockpile_for_sticks(t):
 
 func test_the_rack_and_the_bay_leave_the_menu(t):
 	var storage := Things.builds_in("Storage")
-	t.ok("sticks_stockpile" in storage, "the stick stockpile's offered")
+	t.ok("stockpile" in storage and not "sticks_stockpile" in storage, "there's one stockpile, and what goes in it is chosen after")
 	t.ok(not "wood_rack" in storage and not "bay" in storage, "%s" % [storage])
 	t.ok(Things.is_retired("wood_rack") and Things.is_retired("bay"), "")
 	start([SAM])
