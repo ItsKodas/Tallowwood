@@ -139,15 +139,18 @@ static func _ledge_face(edge: Vector2i, what: String) -> Rect2:
 static func real_only(what: String) -> String:
 	var cost: Dictionary = Things.BUILDS[what].cost
 	var parts: Array = cost.keys().map(func(item: String) -> String: return Things.some(item, cost[item]))
+	if Things.BUILDS[what].get("gives_cost", false):
+		return "Needs %s." % " and ".join(parts)
 	return "Needs %s, or a %s in your hands." % [" and ".join(parts), Things.ITEMS[Things.BUILDS[what].item].name.to_lower()]
 
 
-# What whoever takes away what these ride on gets back: the one thing each is, as {item: how many}.
+# What whoever takes away what these ride on gets back, as {item: how many}.
 static func given_back(state: Dictionary, riders: Array[int]) -> Dictionary:
 	var out := {}
 	for id in riders:
-		var item: String = Things.BUILDS[state.builds[id].what].item
-		out[item] = out.get(item, 0) + 1
+		var own := Things.given_back(state.builds[id].what)
+		for item: String in own:
+			out[item] = out.get(item, 0) + own[item]
 	return out
 
 

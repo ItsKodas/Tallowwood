@@ -15,6 +15,8 @@ extends RefCounted
 
 # How far from the walker goods with nowhere else to go are put down, before looking further.
 const SPILLS_WITHIN := 12
+# A stockpile that took too long to walk to is left out of plans for this long.
+const FAR_PILE_SECONDS := 600.0
 
 # What's held for the trips being walked (see Stocking.no_holds). Every plan is given it.
 var held := Stocking.no_holds()
@@ -49,11 +51,11 @@ func step(seconds: float) -> void:
 
 
 # Left out of plans for a while: it didn't work out.
-func skip(id: int) -> void:
-	held.skip[id] = Stocking.SKIPS_FOR
+func skip(id: int, seconds := Stocking.SKIPS_FOR) -> void:
+	held.skip[id] = seconds
 
 
-# Off on a trip, holding its goods and room, if the first pick-up can be walked to, and a bin it goes to.
+# Off on a trip, holding its goods and room, if the first pick-up can be walked to, and a bin or stockpile it goes to.
 func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	starts += 1
 	var state := _home().state
@@ -62,9 +64,9 @@ func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	if way == null:
 		skip(first)
 		return
-	# A bin there's no way to would only have the rotten food lifted and put back: it's left out for a while instead.
+	# A bin or stockpile there's no way to would only have the goods lifted and put back: it's left out for a while instead.
 	for drop in trip.drops:
-		if drop.kind == "bin" and _way_to(walker, state.builds.get(drop.id, {})) == null:
+		if (drop.kind == "bin" or _is_pile_drop(state, drop)) and _way_to(walker, state.builds.get(drop.id, {})) == null:
 			skip(drop.id)
 			return
 	var one: Dictionary = trip.duplicate(true)
@@ -91,7 +93,13 @@ func walked(walker: Dictionary, seconds: float) -> void:
 	trip.too_long = true
 	var stop := _stop(trip)
 	if not stop.is_empty():
-		skip(stop.id)
+		# A stockpile this far off will be as far next time, and what they carry goes back where it was.
+		skip(stop.id, FAR_PILE_SECONDS if _is_pile_drop(_home().state, stop) else Stocking.SKIPS_FOR)
+
+
+# Whether this stop puts tidied goods in a stockpile.
+static func _is_pile_drop(state: Dictionary, stop: Dictionary) -> bool:
+	return stop.get("kind", "") == "tidy" and state.builds.has(stop.id) and Things.is_stockpile(state.builds[stop.id].what)
 
 
 # Whoever's on their way to this build looks for it again.
@@ -250,7 +258,7 @@ func put_away_now(walker: Dictionary) -> void:
 
 
 # Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
-# nearest first, then the back store's. Room held for other trips is left for them. like is the stamp the goods go in with.
+# nearest first, then the back store's, its own stockpiles first. Room held for other trips is left for them. like is the stamp the goods go in with.
 func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, near: Vector2, like: Dictionary) -> Array:
 	var reach := Stocking.reach(state, zone) if kind == "menu" else []
 	var out := []
@@ -264,8 +272,14 @@ func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, ne
 		for id in ids:
 			far[id] = Plot.middle_of(state.builds[id]).distance_to(near)
 		ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-		out.append_array(ids)
+		out.append_array(_piles_first(state, ids, item))
 	return out
+
+
+# The same storage, the item's own stockpiles before the rest.
+static func _piles_first(state: Dictionary, ids: Array, item: String) -> Array:
+	var own := ids.filter(func(id): return Storing.is_own_pile(state.builds[id], item))
+	return own + ids.filter(func(id): return not id in own)
 
 
 # A helper called back to their post, at to. With nothing picked up, the trip's over. With goods, the stops not yet done go,
@@ -300,7 +314,7 @@ func go_back(walker: Dictionary, to: Vector2) -> void:
 # A helper going back: the next drop for what's left, one at a time. Of storage within HELPS_WITHIN of the post, whichever is
 # least out of the way from where they are to their post: the trip's zone's that may take it (for ingredients, only what its
 # tables reach), where it came from, or back store at most Staff.DETOUR out of the way. Or else the back store nearest the
-# post; or else back where it came from, however far; or else piles beside them. Rotten food goes as _rotten_next says.
+# post, its own stockpiles first; or else back where it came from, however far; or else piles beside them. Rotten food goes as _rotten_next says.
 func _next_back(walker: Dictionary) -> void:
 	if walker.loads.is_empty():
 		_finish(walker)
@@ -358,16 +372,19 @@ func _back_to(state: Dictionary, walker: Dictionary, kind: String, item: String,
 	if best != 0:
 		return best
 	var far := INF
+	var is_pile := false
 	for id: int in Zones.storage_in(state, 0):
 		var build: Dictionary = state.builds[id]
 		var off := Plot.far_from(post, Plot.area(build))
-		if off > far or off == far and id > best:
+		var is_own := Storing.is_own_pile(build, item)
+		if is_pile and not is_own or is_pile == is_own and (off > far or off == far and id > best):
 			continue
 		if build.what == "fridge" or not Storing.wants(build, item) or trip.tried.has(id) or held.skip.has(id) \
 				or Homestead.carried_by(state, id) != "" or _room(state, id, item, like) <= 0:
 			continue
 		best = id
 		far = off
+		is_pile = is_own
 	return best
 
 
@@ -499,7 +516,11 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		if not Ages.is_waste(stop.item):
 			return
 	elif kind == "tidy":
-		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
+		# Goods on their way to their own stockpile are fine where they are, unless it's been set up for them since, or the
+		# shop there has started selling them.
+		var here := Zones.zone_of(state, stop.id)
+		var is_moved: bool = stop.get("to_pile", false) and build.get("takes") == null and (here == 0 or Stocking.stays_out(state, here, stop.item))
+		if not Things.is_loose(build.what) and Storing.wants(build, stop.item) and not is_moved:
 			return
 	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
 		return
@@ -556,8 +577,11 @@ func _throw_in(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 
 
 # Still in the trip's zone, in reach of its tables for a "menu" drop, and wanting the item as planning would
-# (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything).
+# (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything). Tidying puts goods in their own stockpile
+# wherever it is.
 static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: Dictionary, item: String) -> bool:
+	if kind == "tidy" and Storing.is_own_pile(build, item):
+		return true
 	if Zones.zone_of(state, id) != zone or not Stocking.is_wanted_for(build, kind, item):
 		return false
 	return kind != "menu" or Stocking.reach(state, zone).has(id)
@@ -580,6 +604,15 @@ func _fall_back(walker: Dictionary) -> void:
 	var kind := _kind_of(trip, item)
 	var keep := _keep_of(walker.loads, item)
 	var like := _like_of(walker.loads, item)
+	# Their own stockpile was full, or gone: another one, before a crate or shelf.
+	if kind == "tidy":
+		var from: int = Zones.zone_of(state, walker.loads[0].from) if state.builds.has(walker.loads[0].from) else 0
+		var others := Stocking.piles_for(state, item, from, held) \
+			.filter(func(id): return not trip.tried.has(id) and _room(state, id, item, like) > 0 and Stocking.is_kept(keep, id))
+		if not others.is_empty():
+			others.sort_custom(func(a, b): return Plot.middle_of(state.builds[a]).distance_squared_to(walker.at) < Plot.middle_of(state.builds[b]).distance_squared_to(walker.at))
+			_add_stop(trip, others[0], item, mini(many, _room(state, others[0], item, like)), kind, like)
+			return
 	var ids := Stocking.destinations(state, {"zone": trip.zone, "kind": kind, "item": item}, held) \
 		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item, like) > 0 and Stocking.is_kept(keep, id))
 	if not ids.is_empty():

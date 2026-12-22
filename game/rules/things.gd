@@ -264,8 +264,9 @@ const BUILDS := {
 		"about": "Rotten food goes in here, and it's gone."},
 	"counter": {"name": "Counter", "in": "Kitchen", "tab": "Shopfront", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
-	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives the bell back.
-	"bell": {"name": "Service bell", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 2}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "bell",
+	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives back what it cost, and never the
+	# bell, as nothing else can be done with one. One from the host's console can still be set down.
+	"bell": {"name": "Service bell", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 2}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.3), "item": "bell", "gives_cost": true,
 		"about": "Makes anywhere a counter. Customers queue at the front."},
 	"help_wanted": {"name": "Help Wanted sign", "in": "Kitchen", "tab": "Shopfront", "cost": {"wood": 2, "planks": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.3),
 		"about": "Now and then someone who stops asks for work. Click it to see who works here, each job and the hours."},
@@ -524,6 +525,12 @@ static func has_front(what: String) -> bool:
 
 static func can_go_anywhere(what: String) -> bool:
 	return BUILDS[what].has("foot")
+
+
+# What taking one down gives back: the one thing it is, for a radio or something from town, or else what it cost.
+static func given_back(what: String) -> Dictionary:
+	var kind: Dictionary = BUILDS[what]
+	return {kind.item: 1} if kind.has("item") and not kind.get("gives_cost", false) else kind.cost
 
 
 # Whether two things can be on the same tile: a path, and whatever's on it. Parking only shares with itself: a car space on

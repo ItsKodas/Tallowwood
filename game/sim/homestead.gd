@@ -289,6 +289,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	if state.get("gave_tank") != true:
 		_give_tank(state)
 	_mend_fridges(state)
+	_bells_to_planks(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
 	var old_lines := []
 	if state.get("has_tills") != true:
@@ -333,6 +334,21 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Tutorial.fill_in(state)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
+
+
+# Bells people were left holding, from when taking one down gave the bell back: each is the planks it cost.
+static func _bells_to_planks(in_state: Dictionary) -> void:
+	var lists := []
+	for person: Dictionary in in_state.people.values():
+		lists.append_array([person.get("bar"), person.get("pack")])
+	for build: Dictionary in in_state.builds.values():
+		lists.append(build.get("slots"))
+	for slots: Variant in lists:
+		if not slots is Array:
+			continue
+		for i in slots.size():
+			if slots[i] is Dictionary and slots[i].get("item") == "bell":
+				slots[i] = {"item": "planks", "count": Things.BUILDS.bell.cost.planks}
 
 
 # Fridges from before dishes counted their nights: a fridge's yesterdays, {dish: how many}, was how many of its plates were
@@ -2050,7 +2066,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	return why
 
 
-# Everything it cost comes back (or the one thing it is, for a radio or a bell), and whatever was being made on it. Anything
+# Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Anything
 # riding on a table comes first. The tank that came with the land gives back what one costs too.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
@@ -2078,12 +2094,11 @@ func _take_down(name: String, id: int) -> String:
 	var used := why_not_touch_seat(state, id)
 	if used != "":
 		return used
-	var kind: Dictionary = Things.BUILDS[build.what]
 	var riders: Array[int] = []
 	if Tops.TOPS.has(build.what):
 		riders = Tops.riders_on(state, id)
 	var cost := Tops.given_back(state, riders)
-	var own: Dictionary = {kind.item: 1} if kind.has("item") else kind.cost
+	var own := Things.given_back(build.what)
 	for item in own:
 		cost[item] = cost.get(item, 0) + own[item]
 	var inside := making.inside(id)

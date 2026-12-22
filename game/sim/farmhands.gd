@@ -250,7 +250,7 @@ func _fill(walker: Dictionary, needed: int) -> bool:
 	return _walk_to_build(walker, ids)
 
 
-# Where the harvest goes: storage set up for it first (Storing.wanting_first), then the nearest that takes it, with room.
+# Where the harvest goes: its own stockpile or storage set up for it first (Storing.wanting_first), then the nearest that takes it, with room.
 # A shop's storage only when it's set up for it: their zone's, or any zone's for Anywhere. Otherwise the back store's. Never
 # a fridge or goods on the ground. With none, they hold it and look again in TRIES_AGAIN.
 func _to_storage(walker: Dictionary, zone: int) -> bool:
