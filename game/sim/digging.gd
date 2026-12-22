@@ -118,6 +118,9 @@ func send_in(name: String) -> void:
 func send_home(name: String) -> void:
 	var spot: Vector2 = _came_from.get(name, Plot.START_SPOTS[0])
 	_came_from.erase(name)
+	# Not back in the middle of the highway.
+	if spot.y < Plot.ROAD_EDGE:
+		spot.y = Rescue.LANDS
 	_home().send_to(name, Town.STOP, Walking.way_out(spot, _home().in_the_way()))
 
 

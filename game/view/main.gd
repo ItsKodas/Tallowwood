@@ -264,6 +264,7 @@ func _ready() -> void:
 	mine_hands.ground_under = screen.on_ground
 	mine_hands.wedges_asked.connect(open_wedges)
 	mine_hands.got.connect(_float_goods)
+	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
 	_fields.dug.connect(_land.show_dug)

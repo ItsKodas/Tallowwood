@@ -10,6 +10,8 @@ extends RefCounted
 signal wedges_asked(face: int)
 # Why something can't be done, for the news.
 signal said(text: String)
+# Good news.
+signal cheered(text: String)
 # What the host's just put in my hands out of a slab, and where it stood.
 signal got(gives: Dictionary, at: Vector2)
 
@@ -150,9 +152,12 @@ func _help_to_read() -> Array:
 			return [{"words": NEARLY}]
 	if _learnt >= LEARNS_IN:
 		return []
-	# Round at the side already, it's only my light that's off it.
+	# Round at a side with more to see already, it's only my light that's off it.
 	var away: Vector2 = _folks.spot - Mine.FACES[_face].at
-	if absf(Vector2(Mine.FACES[_face].out).angle_to(away)) >= deg_to_rad(Slabs.SHOWS_FROM) and absf(angle_difference(_folks.facing, (-away).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
+	var out: Vector2 = Mine.FACES[_face].out
+	var side := "left" if away.dot(Vector2(-out.y, out.x)) > 0.0 else "right"
+	var has_more := range(about.stretches.size()).any(func(i): return not slab.chalked.has(i) and about.stretches[i].side == side)
+	if has_more and absf(out.angle_to(away)) >= deg_to_rad(Slabs.SHOWS_FROM) and absf(angle_difference(_folks.facing, (-away).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
 		return [{"words": POINT}]
 	return [{"words": Digging.NO_CRACK if slab.chalked.is_empty() else OTHER_SIDE}]
 
@@ -275,7 +280,7 @@ func heard(change: Dictionary) -> void:
 			var over := owed - _owed
 			said.emit(NO_ROOM % [_lumps(over), "It's" if over == 1 else "They're"])
 		elif owed < _owed:
-			said.emit(HERE_IT_IS % _lumps(_owed - owed))
+			cheered.emit(HERE_IT_IS % _lumps(_owed - owed))
 		_owed = owed
 
 
