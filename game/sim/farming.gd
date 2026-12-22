@@ -95,6 +95,9 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		"plant":
 			what = Garden.crop_of(item)
 			soil = Garden.plant(what, land.state.day, name)
+			# Where it's rained already today, the sprinklers save their water.
+			if not Water.looks_watered(land.state.merged({"soil": {cell: soil}}, true), cell) and land.watering.sprinkle(cell):
+				soil.watered = land.state.day
 			Bag.take_from(bar, slot, 1)
 		"pick":
 			what = land.state.soil[cell].what

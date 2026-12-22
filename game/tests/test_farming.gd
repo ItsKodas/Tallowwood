@@ -179,9 +179,9 @@ func test_ripe_and_dead_dont_count(t):
 	t.eq(dry_night(soil, 5), soil, "dead")
 
 
-func test_planting_and_picking_count_as_watered(t):
+func test_seeds_go_in_dry_and_picking_counts_as_watered(t):
 	var soil := Garden.plant("radishes", 4)
-	t.eq([soil.watered, soil.dry], [4, 0])
+	t.eq([soil.watered, soil.dry], [Garden.NEVER, 0])
 	var berries := Garden.plant("strawberries", 1)
 	berries.dry = 2
 	var again := Garden.picked(berries, 9)

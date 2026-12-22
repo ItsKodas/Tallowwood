@@ -17,6 +17,9 @@ const WORDS := StorageApp.WORDS
 const WAITING := "%d waiting"
 const ADD := "+ Add"
 const KEEP_BACK := "Keep back"
+# In front of its - and +, and what that means, under the tiles.
+const KEEP := "Keep"
+const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only buy what it has over that."
 # Over a good's Keep back, which good it's for, and over its number, what it means.
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"
@@ -127,6 +130,10 @@ func redraw() -> void:
 	show_waiting()
 	var listed := listed_of(list)
 	_body.add_child(_sells(listed))
+	if not keep_boxes.is_empty():
+		var means := Chunky.label(KEEP_MEANS, WORDS, Chunky.FAINT)
+		means.wraps_at = WIDTH - 16.0
+		_body.add_child(means)
 	if is_adding:
 		_body.add_child(_adding(build.what, listed))
 	for good in keep_boxes:
@@ -239,7 +246,10 @@ func _tile(thing: String) -> ChunkyPanel:
 		box.say(KEEP_FOR % words_for(thing), LEFT_FOR_US)
 		box.changed.connect(func(many: int): Session.ask("keep", {"item": thing, "many": many}))
 		keep_boxes[thing] = box
-		parts.append(box)
+		var keep := Chunky.label(KEEP, WORDS)
+		keep.tooltip_text = box_words(thing)
+		keep.mouse_filter = Control.MOUSE_FILTER_PASS
+		parts.append(Chunky.row([keep, box], TILE_GAP))
 	var off := Off.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
 	off.pad = X_PAD
 	off.tooltip_text = STOP_SELLING % words_for(thing)
@@ -255,6 +265,11 @@ func _tile(thing: String) -> ChunkyPanel:
 		tile.tooltip_text = words_for(thing)
 	tiles[thing] = tile
 	return tile
+
+
+# What a good's Keep is for, over the word as over its number.
+static func box_words(thing: String) -> String:
+	return KEEP_FOR % words_for(thing) + ". " + LEFT_FOR_US
 
 
 func _ask(action: String, args: Dictionary) -> void:

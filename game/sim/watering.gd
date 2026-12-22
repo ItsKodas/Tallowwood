@@ -102,6 +102,21 @@ func morning(ended: float, been_here: Array) -> void:
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
 
 
+# Waters seeds that have just gone in where a finished sprinkler reaches, out of its nearest tank with any. Gives whether one did.
+func sprinkle(cell: Vector2i) -> bool:
+	var land := _home()
+	for id: int in land.state.builds:
+		var sprinkler: Dictionary = land.state.builds[id]
+		if sprinkler.what != "sprinkler" or sprinkler.left > 0 or not (cell - sprinkler.cell) in Water.SPRINKLES:
+			continue
+		for tank: int in Water.tanks_for(land.state, sprinkler):
+			var level: int = land.state.builds[tank].get("water", 0)
+			if level > 0:
+				land.set_build(tank, {"water": level - 1})
+				return true
+	return false
+
+
 # A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than a can holds. pond is how
 # much of it came from a pond, which can't go in a tank. Older saves have none.
 static func fill_in(person: Dictionary) -> void:
