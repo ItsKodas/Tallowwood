@@ -7,6 +7,8 @@ extends RefCounted
 # it was watered and dry is how many dry days it has had in a row. A crop that dry for too long has dead set on it.
 
 const BARE := {"what": ""}
+# The day a crop was last watered, for one that hasn't been yet.
+const NEVER := -1
 # The looks of it, from what's only just been planted to ripe.
 const STAGES := 4
 
@@ -79,9 +81,10 @@ static func stage(soil: Dictionary, day: int) -> int:
 	return 1 if days_left(soil, day) * 2 >= grows else 2
 
 
+# Seeds go in dry, so they want watering the day they're planted.
 static func plant(what: String, day: int, by := "") -> Dictionary:
 	return {"what": what, "by": by, "planted": day, "from": day, "ready": day + Things.CROPS[what].days, "left": Things.CROPS[what].get("times", 1),
-		"watered": day, "dry": 0}
+		"watered": NEVER, "dry": 0}
 
 
 # What's there once it's been picked.

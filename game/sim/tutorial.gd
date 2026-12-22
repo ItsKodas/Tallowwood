@@ -72,11 +72,13 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "dug", "words": "Click bare ground with the hoe {tool:hoe} to dig a bed", "needs": ["hoe"], "mark": {"does": "dig"}},
 		{"id": "planted", "words": "Pick the seeds, then click the bed", "needs": ["dug"], "mark": {"does": "plant"},
 			"tip": "Dug the wrong spot? Click it with the pickaxe {tool:pickaxe} before you plant, and it's grass again."}]},
-	{"id": "water", "title": "Fill a watering can", "about": "Seeds are watered the day they go in. After that, water them every day: dry crops die.", "tasks": [
+	{"id": "water", "title": "Water the seeds", "about": "Seeds go in dry. Water them today, and every day after: a dry day sets them back, and too many kill them.", "tasks": [
 		{"id": "planks", "words": "Press {craft} at the workbench and make planks", "mark": {"does": "make", "item": "planks"},
 			"tip": "{Ctrl} + click on + adds 10, {Shift} 100, and both 1,000. It works in shops and storage too."},
 		{"id": "can", "words": "Make a watering can there too", "needs": ["planks"], "mark": {"does": "make", "item": Things.WATERING_CAN}},
-		{"id": "filled", "words": "Click the rain tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}}]},
+		{"id": "filled", "words": "Click the rain tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}},
+		{"id": "watered", "words": "Click the beds with the can until they've all gone dark", "needs": ["filled"], "mark": {"does": "water"},
+			"tip": "Hold {Shift} and drag to water a whole row. An empty can fills up at the tank again."}]},
 	{"id": "sell", "title": "Make your first sale", "about": "Drivers stop if there's a sign and something to buy. They pay at the box.", "tasks": [
 		{"id": "sign", "words": "Build a road sign by the highway", "mark": {"does": "build", "what": "sign"}},
 		{"id": "box", "words": "Build an honesty box", "mark": {"does": "build", "what": Tills.BOX}},
@@ -335,6 +337,11 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return have(state, "planks") >= Things.RECIPES[Things.WATERING_CAN].takes.planks
 		"can":
 			return have(state, Things.WATERING_CAN) > 0
+		"filled":
+			return state.people.values().any(func(person): return person.get("water", 0) > 0) \
+				or state.soil.values().any(func(soil): return Garden.is_planted(soil) and soil.get("watered", Garden.NEVER) > soil.get("from", 0))
+		"watered":
+			return "filled" in kept(state) and not is_thirsty(state)
 		"sign", "help_wanted", "bell", "prep_table", "fridge":
 			return _is_built(state, id)
 		"box":
@@ -403,8 +410,7 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"plant":
 			return made or state.soil.values().any(func(soil): return Garden.is_planted(soil)) or CROPS.any(func(item): return have(state, item) > 0)
 		"water":
-			return made or state.people.values().any(func(person): return person.get("water", 0) > 0) \
-				or state.soil.values().any(func(soil): return Garden.is_planted(soil) and (soil.get("watered", -1) > soil.get("from", 0) or Garden.is_ripe(soil, state.day)))
+			return made or is_done(state, "watered") or state.soil.values().any(func(soil): return Garden.is_ripe(soil, state.day))
 		"sell":
 			return guide.get("sold", false) or state.get("takings", {}).get("paid", 0) > 0
 		"hire":
@@ -451,7 +457,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			return _reach_line(state, Things.RECIPES[mark.item].takes, name) if short.is_empty() else "You need %s." % _some(short)
 		"hit":
 			return _hand_line(state, [mark.with], name)
-		"dig", "fill":
+		"dig", "fill", "water":
 			return _hand_line(state, [HAND_FOR[mark.does]], name)
 		"plant":
 			if has_empty_bed(state):
@@ -644,13 +650,18 @@ static func _reach_line(state: Dictionary, cost: Dictionary, name: String) -> St
 
 
 const TAKE_FIRST := "Take your %s first, at the workbench {craft}."
-# What has to be in hand to dig, and to fill a can, and what the first crate's stocked with.
-const HAND_FOR := {"dig": Things.HOE, "fill": Things.WATERING_CAN}
+# What has to be in hand to dig, to fill a can and to water, and what the first crate's stocked with.
+const HAND_FOR := {"dig": Things.HOE, "fill": Things.WATERING_CAN, "water": Things.WATERING_CAN}
 const STOCK := ["wood", "stone"]
 
 
 static func _word(item: String) -> String:
 	return Things.ITEMS[item].name.to_lower()
+
+
+# Whether any crop wants water today.
+static func is_thirsty(state: Dictionary) -> bool:
+	return state.soil.keys().any(func(cell): return Water.needs_water(state, cell))
 
 
 # Whether a bed's been dug and not planted.
@@ -773,7 +784,8 @@ static func _garden_line(state: Dictionary, at: String) -> String:
 	var dead := false
 	for cell: Vector2i in state.soil:
 		dead = dead or Garden.is_dead(state.soil[cell])
-		if Water.needs_water(state, cell):
+		# While the guide's own list says to water them, that's enough.
+		if at != "water" and Water.needs_water(state, cell):
 			return "Some crops need water today."
 	return "Some crops died. Dig them up and plant again." if dead else ""
 
