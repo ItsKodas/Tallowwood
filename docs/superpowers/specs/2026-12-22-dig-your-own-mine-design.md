@@ -1,6 +1,6 @@
 # A mine you dig yourselves
 
-Draft, 22 December 2026, changed after three critics read it and two rechecked it. Not approved. It replaces "Digging on" and "Lighting it up" in `2026-12-22-mine-and-metal-design.md`
+Approved by the owner on 22 December 2026, after three critics read it and two rechecked it. It replaces "Digging on" and "Lighting it up" in `2026-12-22-mine-and-metal-design.md`
 and adds to its panning. The ride, the lease, the dark, splitting a slab, the furnace and the rules on what metal is for stay.
 
 ## What the owner asked for
