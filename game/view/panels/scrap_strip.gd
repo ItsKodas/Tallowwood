@@ -234,6 +234,9 @@ func _process(delta: float) -> void:
 		if was == "done":
 			_take.visible = true
 			_words.text = "No answer. Try again"
+		else:
+			_next_piece.visible = true
+			_words.text = "No answer. Try again"
 	if piece != 0:
 		var before := _worked
 		_worked += delta
