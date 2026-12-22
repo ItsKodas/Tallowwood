@@ -104,7 +104,7 @@ static func _cubes(amount: int, seconds: float, size: float, width: float) -> CP
 static func _cube(size: float) -> BoxMesh:
 	var out := BoxMesh.new()
 	out.size = Vector3.ONE * size
-	out.material = Blocks.keep("see-through", _see_through)
+	out.material = Blocks.keep("see-through", Blocks._painted.bind(preload("res://view/sparks.gdshader")))
 	return out
 
 
@@ -119,15 +119,6 @@ static func _glowing(color: Color) -> StandardMaterial3D:
 	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	out.no_depth_test = true
 	out.render_priority = 10
-	return out
-
-
-static func _see_through() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	out.vertex_color_use_as_albedo = true
-	out.vertex_color_is_srgb = true
 	return out
 
 

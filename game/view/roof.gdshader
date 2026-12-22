@@ -52,5 +52,5 @@ void fragment() {
 		ALBEDO = COLOR.rgb * mix(0.965, 1.035, tint) * seam * (fract(length_down) < 0.06 ? 0.8 : 1.0);
 	}
 	ROUGHNESS = 1.0;
-	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
+	EMISSION = shine(vec4(ALBEDO, COLOR.a), dark_for(CAMERA_VISIBLE_LAYERS)) + ALBEDO * night_light(spot, faces(NORMAL, INV_VIEW_MATRIX), FRAGCOORD.xy + ground_scroll);
 }

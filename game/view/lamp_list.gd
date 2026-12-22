@@ -2,7 +2,8 @@ class_name LampList
 extends RefCounted
 
 # The nearest lights, packed into a small texture the shaders read.
-# A light is {"at": Vector3, "reach": float, "color": Color}. reach is where its pool ends; color carries the brightness.
+# A light is {"at": Vector3, "reach": float, "color": Color}. reach is where its pool ends; color carries the brightness. In the
+# mine one can also have a "way" on the ground, a Vector2 one long, and a "wide", how far either side of that it shines, in radians.
 
 const MOST := 48
 # How far inside the cutoff a light starts to fade, so one never pops in or out.
@@ -50,9 +51,10 @@ static func nearest(lights: Array, middle: Vector3, most := MOST) -> Array:
 	return kept
 
 
-# Row 0 is where each light is and how far it reaches. Row 1 is its colour, already scaled by its share.
+# Row 0 is where each light is and how far it reaches. Row 1 is its colour, already scaled by its share. Row 2 is which way it shines
+# and how wide, or nothing for all round.
 static func pack(lights: Array) -> Image:
-	var image := Image.create(MOST, 2, false, Image.FORMAT_RGBAF)
+	var image := Image.create(MOST, 3, false, Image.FORMAT_RGBAF)
 	for i in mini(MOST, lights.size()):
 		var light: Dictionary = lights[i]
 		var at: Vector3 = light["at"]
@@ -60,6 +62,8 @@ static func pack(lights: Array) -> Image:
 		var share: float = light.get("share", 1.0)
 		image.set_pixel(i, 0, Color(at.x, at.y, at.z, light["reach"]))
 		image.set_pixel(i, 1, Color(color.r * share, color.g * share, color.b * share, 0.0))
+		if light.has("way"):
+			image.set_pixel(i, 2, Color(light["way"].x, light["way"].y, light["wide"], 0.0))
 	return image
 
 

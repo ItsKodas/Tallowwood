@@ -4,8 +4,10 @@
 #define NIGHT_INCLUDED
 #include "checker.gdshaderinc"
 #include "twinkle.gdshaderinc"
+#include "underground.gdshaderinc"
 
-// Row 0 has where each light is and how far it reaches, and row 1 its color. Only the first lamp_count are lights.
+// Row 0 has where each light is and how far it reaches, and row 1 its color. Row 2 is only read underground: which way it shines
+// and how wide either side of that, or nothing for all round. Only the first lamp_count are lights.
 global uniform sampler2D lamp_list;
 global uniform int lamp_count;
 // The nearest strings of lights, one column each (see StringList): row 0 is one end and how many bulbs, row 1 the other end
@@ -46,6 +48,17 @@ const vec3 BULB_LIGHT = vec3(3.0, 1.45, 0.48);
 const vec3 XMAS_LIGHT[4] = vec3[](vec3(3.4, 0.35, 0.25), vec3(0.35, 2.6, 0.5), vec3(0.4, 0.8, 3.8), vec3(3.0, 2.3, 0.3));
 // Each bulb twinkles this far round from the one before. The same as StringsLook.TWINKLE_STEP.
 const float TWINKLE_STEP = 0.37;
+// Underground, a beam's sides go down in this many steps, and this share of it from the middle out is at full. Shadows of the rock
+// have their edges broken over this much of a tile. Nothing's lit from one side only by the sun down there, so the light itself
+// leaves whatever faces away from it this much.
+const float BEAM_STEPS = 3.0;
+const float BEAM_FULL = 0.45;
+const float SHADOW_EDGE = 0.22;
+const float FACES_AWAY = 0.4;
+// Held back more than CROWDED, as a beam's close to what it's on, and a slab has to show its marks.
+const float CLOSE_UP = 0.27;
+// The edge of a beam goes to dusk, where a lamp's goes to AMBER.
+const vec3 BEAM_EDGE = vec3(0.88, 0.78, 0.74);
 
 bool under_roof(vec3 spot) {
 	ivec2 cell = ivec2(floor(spot.xz));
@@ -102,6 +115,47 @@ vec3 string_dots(vec3 spot, vec2 pixel, bool inside) {
 	return light;
 }
 
+// How much of a beam reaches a spot: 1 in the middle of it to 0 at its edge, in steps broken like a pool's.
+float beam(vec2 to_spot, vec3 way, vec2 pixel) {
+	float off = acos(clamp(dot(normalize(to_spot + vec2(0.0001)), way.xy), -1.0, 1.0));
+	float left = clamp((1.0 - off / way.z) / (1.0 - BEAM_FULL), 0.0, 1.0);
+	return clamp(floor(left * BEAM_STEPS + checker(pixel) * EDGE + 0.5) / BEAM_STEPS, 0.0, 1.0);
+}
+
+// The lamps' light in the mine, where rock stops it. facing is which way the surface faces, or nothing for someone and whatever they
+// carry, which is lit all round. off_from is which way to step off the rock first, which is mostly the same.
+vec3 lamps_underground(vec3 spot, vec3 facing, vec2 off_from, vec2 pixel, bool onto_rock) {
+	vec2 on_ground = floor(pixel);
+	vec2 seen_from = spot.xz + off_from * STEP_OFF;
+	float ragged = checker(on_ground) * SHADOW_EDGE;
+	vec3 light = vec3(0.0);
+	for (int i = 0; i < lamp_count; i++) {
+		vec4 at = texelFetch(lamp_list, ivec2(i, 0), 0);
+		vec3 to_lamp = at.xyz - spot;
+		float far = length(to_lamp);
+		if (far >= at.w) {
+			continue;
+		}
+		float lit = pool(far, at.w, on_ground);
+		vec3 way = texelFetch(lamp_list, ivec2(i, 2), 0).xyz;
+		float much = way.z > 0.0 ? beam(-to_lamp.xz, way, on_ground) : 1.0;
+		if (lit * much <= 0.0) {
+			continue;
+		}
+		vec2 aside = normalize(vec2(-to_lamp.z, to_lamp.x) + vec2(0.0001)) * ragged;
+		if (!is_clear_line(at.xz + aside, seen_from, onto_rock)) {
+			continue;
+		}
+		// The floor's lit the same all over, or a light held low would hardly show on it.
+		if (dot(facing, facing) > 0.1 && abs(facing.y) < 0.7) {
+			much *= mix(FACES_AWAY, 1.0, smoothstep(-0.1, 0.7, dot(normalize(facing.xz), normalize(to_lamp.xz + vec2(0.0001)))));
+		}
+		light += texelFetch(lamp_list, ivec2(i, 1), 0).rgb * lit * much * mix(way.z > 0.0 ? BEAM_EDGE : AMBER, vec3(1.0), lit);
+	}
+	float most = max(light.r, max(light.g, light.b));
+	return light / (1.0 + most * CLOSE_UP);
+}
+
 // Every listed light's pool at this spot. pixel is the screen pixel stuck to the ground: FRAGCOORD.xy + ground_scroll.
 // inside is whether the spot is under a roof, where only lights under a roof reach, so a fire outside doesn't flood the room
 // beside it.
@@ -122,14 +176,20 @@ vec3 pools(vec3 spot, vec2 pixel, bool inside) {
 	return light / (1.0 + much * CROWDED);
 }
 
+// The same, or in the mine what gets past the rock. facing is from faces() in underground.gdshaderinc.
+vec3 pools_or_mine(vec3 spot, vec3 facing, vec2 pixel, bool inside) {
+	return underground > 0.0 ? lamps_underground(spot, facing, facing.xz, pixel, false) : pools(spot, pixel, inside);
+}
+
 // Only the lamps' pools, for a surface that gets the sky's light some other way.
 vec3 lamplight(vec3 spot, vec2 pixel) {
-	return pools(spot, pixel, under_roof(spot));
+	return pools_or_mine(spot, vec3(0.0), pixel, under_roof(spot));
 }
 
 // The lamps' pools, and the sky's light the night took given back under a roof. Whether it's under a roof is looked up once.
-vec3 night_light(vec3 spot, vec2 pixel) {
+// facing is which way it faces, from faces(), or nothing for people.
+vec3 night_light(vec3 spot, vec3 facing, vec2 pixel) {
 	bool inside = under_roof(spot);
-	return pools(spot, pixel, inside) + (inside ? indoor_night : vec3(0.0));
+	return pools_or_mine(spot, facing, pixel, inside) + (inside ? indoor_night : vec3(0.0));
 }
 #endif
