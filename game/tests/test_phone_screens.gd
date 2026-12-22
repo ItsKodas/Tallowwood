@@ -189,7 +189,7 @@ func test_phone_back_after_a_call(t):
 	main._on_joined(Plot.START, 0.0)
 	for frame in 2:
 		await tree.process_frame
-	var call := {"do": "call", "by": SAM, "id": 500, "lines": Phone.call_lines("yes", 500)}
+	var call := {"do": "call", "by": SAM, "id": 500, "lines": Phone.call_lines(land.state, "yes", 500)}
 	Session.changed.emit(call)
 	await tree.process_frame
 	t.ok(main.talk != null, "the call shows")
@@ -204,9 +204,9 @@ func test_phone_back_after_a_call(t):
 	t.eq(main.panel, null, "not when the call was cut short")
 	Session.changed.emit({"do": "drove_by", "by": SAM, "id": 500})
 	Session.changed.emit({"do": "drove_by", "by": "Jo", "id": 501})
-	t.eq(main.around.news.showing().filter(func(words): return words.contains("drove by")), [Phone.DROVE_BY % RestTalk.name_of(500)], "whoever rang hears they drove by")
+	t.eq(main.around.news.showing().filter(func(words): return words.contains("drove by")), [Phone.DROVE_BY % RestTalk.name_of(land.state, 500)], "whoever rang hears they drove by")
 	Session.changed.emit({"do": "drove_by", "by": SAM, "id": 501, "why": "park"})
-	t.eq(main.around.news.showing().filter(func(words): return words.contains("Nowhere to park")), [Phone.DROVE_BY_PARK % RestTalk.name_of(501)], "and when there was nowhere to park")
+	t.eq(main.around.news.showing().filter(func(words): return words.contains("Nowhere to park")), [Phone.DROVE_BY_PARK % RestTalk.name_of(land.state, 501)], "and when there was nowhere to park")
 	main.free()
 	DirAccess.remove_absolute("user://test_view.cfg")
 	leave_session()

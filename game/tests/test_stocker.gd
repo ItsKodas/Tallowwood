@@ -104,7 +104,7 @@ func test_the_interview_fits_the_chat_board(t):
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	window.size = Vector2i(UiSize.LEAST_ROOM)
 	start([SAM])
-	var name := RestTalk.name_of(1)
+	var name := RestTalk.name_of({}, 1)
 	var lines := RestTalk.fill(land.staff.interview(1), {"{me}": SAM, "{name}": name}, name)
 	for steps in [-20, 20]:
 		var scale := UiSize.pixels(UiSize.LEAST_ROOM, steps)

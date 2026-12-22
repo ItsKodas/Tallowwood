@@ -1,14 +1,18 @@
 class_name Known
 extends RefCounted
 
-# Everyone we've met, so they keep their kind and their look for good: whoever has their number, whoever works here, and
-# regulars. state.known is {id: {kind, look}}. A stranger nobody's met is worked out from their number and what they drive,
+# Everyone we've met, so they keep their name, their kind and their look for good: whoever has their number, whoever works
+# here, and regulars. state.known is {id: {kind, look, name}}. A stranger nobody's met is worked out from their number and what they drive,
 # the same on every PC. Once met, they stay as they were then, even if what they drive or how kinds dress ever changes.
+
+
+# Longer than any we give, so only a damaged save has one.
+const MOST_LETTERS := 40
 
 
 static func entry(id: int, vehicle_kind: String) -> Dictionary:
 	var kind := Kinds.of(id, vehicle_kind)
-	return {"kind": kind, "look": Kinds.look_of(id, kind)}
+	return {"kind": kind, "look": Kinds.look_of(id, kind), "name": Names.made(id, RestTalk.look_of(id).gender)}
 
 
 static func kind_of(state: Dictionary, id: int, vehicle_kind: String) -> String:
@@ -31,6 +35,13 @@ static func remember(home: Homestead, id: int, vehicle_kind: String) -> void:
 	home.change({"do": "know", "id": id, "known": entry(id, vehicle_kind)})
 
 
+# Someone we've met goes by this from now on: staff, whose name can't be anyone else's.
+static func call_them(home: Homestead, id: int, name: String) -> void:
+	var one: Dictionary = home.state.get("known", {}).get(id, {})
+	if not one.is_empty() and one.get("name", "") != name:
+		home.change({"do": "know", "id": id, "known": one.merged({"name": name}, true), "is_again": true})
+
+
 # Before anything reads it. Anything that isn't a proper entry goes, and anything this build can't draw, from a damaged save
 # or a newer build, takes what they'd have worn before there were kinds. Looks.clean won't do: it'd turn a stranger's soft
 # shade back into one of ours.
@@ -49,7 +60,9 @@ static func drop_bad(state: Dictionary) -> void:
 				var value: Variant = one.look.get(field)
 				var drawable: bool = PlainLook.PEOPLE.has(value) if field == "color" else value in Looks.CHOICES[field]
 				look[field] = value if value is String and drawable else today[field]
-			good[id] = {"kind": kind, "look": look}
+			# From before names were kept: what they were called then.
+			var name: Variant = one.get("name")
+			good[id] = {"kind": kind, "look": look, "name": name if name is String and name != "" and name.length() <= MOST_LETTERS else RestTalk.old_name_of(id)}
 	state.known = good
 
 
@@ -73,7 +86,34 @@ static func fill_old(state: Dictionary) -> void:
 				met.get_or_add(one.look, Phone._kind_of(state, one.look))
 	for id: int in met:
 		if not known.has(id):
-			known[id] = {"kind": Kinds.of(id, met[id]), "look": RestTalk.look_of(id)}
+			known[id] = {"kind": Kinds.of(id, met[id]), "look": RestTalk.look_of(id), "name": RestTalk.old_name_of(id)}
+
+
+# From when a second Luke was hired as "Luke 2": they get a last name instead. Everyone on staff is known by the name they
+# work under.
+static func name_staff(state: Dictionary) -> void:
+	var staff: Variant = state.get("staff", {})
+	if not staff is Dictionary:
+		return
+	var known: Dictionary = state.get("known", {})
+	var taken := {}
+	for name in staff.keys() + state.get("people", {}).keys():
+		taken[name] = true
+	var out := {}
+	for name in staff:
+		var one: Variant = staff[name]
+		var id: Variant = one.get("look") if one is Dictionary else null
+		var now: Variant = name
+		if name is String and id is int and known.has(id):
+			if name.contains(" ") and name.get_slice(" ", name.get_slice_count(" ") - 1).is_valid_int():
+				now = Names.unused(Names.first_of(name), id, taken.merged({Names.first_of(name): true}))
+				taken[now] = true
+				if state.get("prepping", {}).has(name):
+					state.prepping[now] = state.prepping[name]
+					state.prepping.erase(name)
+			known[id].name = now
+		out[now] = one
+	state.staff = out
 
 
 # Anyone no book mentions any more has been forgotten.

@@ -1353,10 +1353,10 @@ func _on_changed(change: Dictionary) -> void:
 			"drove_by":
 				if change.by == Session.me:
 					var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
-					around.news.say(words % RestTalk.name_of(change.id), 5.0)
+					around.news.say(words % RestTalk.name_of(Session.state, change.id), 5.0)
 			"contact":
 				if change.by == Session.me and not change.contact.is_empty():
-					around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
+					around.news.say("%s's number is in your phone." % RestTalk.name_of(Session.state, change.id), 5.0)
 			"chat_line":
 				var head: Variant = _highway.above(change.id)
 				if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
@@ -2334,11 +2334,11 @@ func _what_now() -> Array:
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
-		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(chat)}]
+		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(Session.state, chat)}]
 	if chat != 0:
-		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
+		return [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
 	if not far.is_empty():
-		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
+		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(Session.state, far[0])}]
 	var friend := _friend_beside()
 	if friend != "":
 		return [{"words": "Click to pick up %s" % friend}]

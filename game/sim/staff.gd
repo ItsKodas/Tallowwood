@@ -45,6 +45,8 @@ const LEG_SECONDS := 60.0
 # A helper called back to their post puts what they carry somewhere at most this much further than the straight way back.
 const DETOUR := 4.0
 
+const NAME_TRIES := 60
+
 const FULL := "There's four working here already."
 const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
@@ -1078,15 +1080,44 @@ func send_applicant(sign: int, id := 0, kind := "car", by := "") -> Dictionary:
 	car.merge({"applying": sign, "rests": false, "wants": []}, true)
 	if id != 0:
 		car.id = id
+	else:
+		_be_new(car)
 	if by != "":
 		car.by = by
 	return car
 
 
+# A stranger after work is never called what anyone here is, or anyone we know: a name comes with a number, so they get
+# another number till it's a new first name, or after NAME_TRIES (with a lot of people known), at least a new name.
+func _be_new(car: Dictionary) -> void:
+	var home := _home()
+	var state := home.state
+	var firsts := {}
+	for name: String in _names_taken():
+		firsts[Names.first_of(name).to_lower()] = true
+	for i in NAME_TRIES:
+		var name := RestTalk.name_of(state, car.id)
+		if not state.get("known", {}).has(car.id) and not firsts.has(Names.first_of(name).to_lower()):
+			return
+		car.id = home.traffic.new_id()
+
+
+# {name: true} for everyone here and everyone we know, but whoever has this number.
+func _names_taken(but := 0) -> Dictionary:
+	var state := _home().state
+	var out := {}
+	for name: String in state.people.keys() + state.get("staff", {}).keys() + state.get("prepping", {}).keys():
+		out[name] = true
+	for id: int in state.get("known", {}):
+		if id != but:
+			out[RestTalk.name_of(state, id)] = true
+	return out
+
+
 # They're by the sign now.
 func waiting(shopper: Dictionary, sign: int) -> void:
 	_until_ask = 0.0
-	_home().change({"do": "applicant", "applicant": {"id": shopper.id, "name": RestTalk.name_of(shopper.id), "sign": sign}})
+	_home().change({"do": "applicant", "applicant": {"id": shopper.id, "name": RestTalk.name_of(_home().state, shopper.id), "sign": sign}})
 
 
 func interview(id: int) -> Array:
@@ -1112,10 +1143,11 @@ func hire(by: String, id: int) -> String:
 	var shopper := home.traffic.shopper(id)
 	if shopper.is_empty():
 		return NOBODY
-	var name := _name_for(app.name)
+	var name := Names.unused(app.name, id, _names_taken(id))
 	var start := floori(state.hour)
 	# Whatever they drive to work from now on, they're who they were when they were hired.
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
+	Known.call_them(home, id, name)
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.
@@ -1125,17 +1157,6 @@ func hire(by: String, id: int) -> String:
 	home.traffic.take_on(shopper, name)
 	walkers.append(_new_walker(name, id, shopper.at, shopper.facing, 0.8))
 	return ""
-
-
-# A name nobody here has already.
-func _name_for(wanted: String) -> String:
-	var state := _home().state
-	var name := wanted
-	var i := 2
-	while state.people.has(name) or state.get("staff", {}).has(name) or state.get("prepping", {}).has(name):
-		name = "%s %d" % [wanted, i]
-		i += 1
-	return name
 
 
 func let_go(by: String, name: String) -> String:
