@@ -25,7 +25,7 @@ const TABS := [COUNTERS, STAFF, SIGN, TODAY]
 const ZONE_OF := "zone %d of %d"
 const OPEN := "OPEN"
 const CLOSED := "CLOSED"
-const TO_CLOSE := "The whole stop is open. Click to close it: every shop shuts and no more customers come."
+const TO_CLOSE := "The whole stop is open. Click to close every shop. Drivers can still stop for a rest."
 const TO_OPEN := "The whole stop is closed. Click to open it."
 # How often the zone's note is worked out again, as working it out takes a few milliseconds.
 const NOTE_EVERY := 0.5

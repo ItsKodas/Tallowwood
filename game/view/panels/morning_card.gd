@@ -161,7 +161,7 @@ static func noted(report: Dictionary) -> Array:
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
 	if report.get("is_closed", false):
-		out.append(["closed", "The whole stop's closed, so nobody will stop. Open up in Business."])
+		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])
 	if report.stopped == 0 and report.get("is_closed", false):
 		pass
 	elif report.stopped == 0:
