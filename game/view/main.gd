@@ -217,6 +217,13 @@ var _stopped_at := -SECOND_CLICK_MSEC
 var _to_bed: ToBed = null
 # The hour I asked to be woken at today when I get there, or 0 for in the morning.
 var _wakes_at := 0.0
+# When I last swung at anything, and how long after it a click's still for that.
+var _worked_at := -WORKING_MSEC
+const WORKING_MSEC := 1500
+# How long I've held a key to get down, whether I've let go of what was down as I went up, and whether the ring's showing it.
+var _wriggled := 0.0
+var _has_let_go := false
+var _shows_wriggle := false
 # The selection card is made again when what's picked out or the land changes, or what it was made for: whether it shows,
 # the side, and where I stand for a roof, a string or a move, which go by reach.
 var _card_is_old := true
@@ -453,6 +460,9 @@ func _process(delta: float) -> void:
 		_chop_while_prepping()
 		_turn_mill()
 		_walk_to_bed(delta)
+		if folks.work != "":
+			_worked_at = Time.get_ticks_msec()
+		_wriggle(delta)
 		if folks.can_walk() and folks.walking_keys() != Vector2.ZERO:
 			take_over()
 		# Walking my character myself in build mode holds its jobs where they are.
@@ -1139,6 +1149,17 @@ func _on_changed(change: Dictionary) -> void:
 					hands.stop()
 				else:
 					around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+			"lark":
+				if change.what == "up" and Session.me in [change.name, change.by]:
+					end_talk()
+					close_panel()
+					close_wheel(false)
+					map.close()
+					hands.stop()
+					take_over()
+					_to_bed = null
+					_has_let_go = false
+					_wriggled = 0.0
 			"came_round":
 				if change.paid > 0:
 					_overlay.float_up("coin", "-$%d" % change.paid, change.at)
@@ -1579,6 +1600,47 @@ func _chat_with(far := []) -> int:
 		far.append(id)
 		return 0
 	return id
+
+
+# The friend under the mouse, if I'm right beside them and could pick them up, or "". Not while I'm working, or setting
+# something down: a friend beside me at the same tree isn't who I'm swinging at.
+func _friend_beside() -> String:
+	if panel != null or talk != null or hands.mode != "" or build_mode.is_on or map.visible or not _has_mouse() or not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_seated():
+		return ""
+	if not Larks.are_on(Session.state) or Larks.is_busy(Session.state, Session.me) or hands.is_setting_down() or Time.get_ticks_msec() - _worked_at < WORKING_MSEC:
+		return ""
+	var here := {}
+	for name in Session.people_here():
+		var person := folks.person_of(name)
+		if name != Session.me and person != null and folks.spot.distance_to(Vector2(person.position.x, person.position.z)) <= Larks.REACH:
+			here[person] = name
+	var person := hands.person_at_pointer(here.keys())
+	if person == null:
+		return ""
+	var one: Dictionary = Session.state.people[here[person]]
+	return "" if one.asleep or Rescue.is_out(one) or not Larks.of(one).is_empty() else here[person]
+
+
+# Over someone's head, any key held for a second gets me down. Whatever was down already as I went up has to come up first,
+# so running along doesn't count.
+func _wriggle(delta: float) -> void:
+	var is_held := Session.is_in() and Larks.held_by(Session.state.people[Session.me]) != ""
+	var is_down := is_held and Input.is_anything_pressed() and not around.has_menu()
+	_has_let_go = _has_let_go or not is_down
+	if is_down and _has_let_go:
+		_wriggled += minf(delta, 0.1)
+		if _wriggled >= Larks.WRIGGLES:
+			Session.ask("wriggle")
+			_wriggled = 0.0
+	else:
+		_wriggled = 0.0
+	if _wriggled > 0.0:
+		var me := folks.person_of(Session.me)
+		hold_ring.show_at(screen.on_screen(me.above_head() + Vector3.UP * 0.7), _wriggled / Larks.WRIGGLES)
+		_shows_wriggle = true
+	elif _shows_wriggle:
+		hold_ring.stop()
+		_shows_wriggle = false
 
 
 func is_indoors() -> bool:
@@ -2140,6 +2202,13 @@ func _what_now() -> Array:
 		if here.size() > 1:
 			words = "%d of %d asleep" % [asleep, here.size()] + (", you until %s" % Day.words(wake) if wake > 0.0 else "")
 		return [{"words": words}, Keys.part("sleep"), {"words": "Get up"}]
+	var held_by := Larks.held_by(state.people[Session.me])
+	if held_by != "":
+		return [{"words": "%s has you! Hold any key to wriggle free" % held_by}]
+	if folks.is_larking():
+		return []
+	if folks.holding_up() != "":
+		return [{"words": "Click to throw %s. Right click to put them down" % folks.holding_up()}]
 	if _to_bed != null:
 		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
@@ -2187,6 +2256,9 @@ func _what_now() -> Array:
 		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
 	if not far.is_empty():
 		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
+	var friend := _friend_beside()
+	if friend != "":
+		return [{"words": "Click to pick up %s" % friend}]
 	# Something made already, in my hand, that goes down as it is.
 	if hands.is_setting_down():
 		var why := hands.why_not_set_down()
@@ -2645,6 +2717,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _route(event: InputEvent) -> void:
 	if not _is_listening():
 		return
+	# Over someone's head, any key's only for getting down. See _wriggle.
+	if folks.is_larking():
+		return
 	# Ctrl+Z is undo to people, so it comes first, wherever I am, and never does what's on Z: it takes back the string I've
 	# just hung, or nothing. It's the key printed Z, whatever keyboard.
 	if event is InputEventKey and event.ctrl_pressed and event.keycode == KEY_Z:
@@ -2681,14 +2756,26 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 		if event.pressed:
 			screen.zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		return
+	# Over someone's head, any button's only for getting down, as any key is.
+	if folks.is_larking():
+		return
 	match event.button_index:
 		MOUSE_BUTTON_LEFT:
 			if _picking_post != "" and event.pressed:
 				_pick_post()
 				return
+			if folks.holding_up() != "":
+				if event.pressed and _hands_free():
+					var towards: Vector2 = hands.ground_under.call(_pointer) - folks.spot
+					Session.ask("throw_friend", {"way": towards.angle() if towards.length() > 0.1 else folks.facing})
+				return
 			var chat := _chat_with() if event.pressed else 0
 			if chat != 0:
 				Session.ask("chat", {"id": chat})
+				return
+			var friend := _friend_beside() if event.pressed else ""
+			if friend != "":
+				Session.ask("pick_up_friend", {"who": friend})
 				return
 			hands.press(event.pressed)
 		MOUSE_BUTTON_RIGHT:
@@ -2716,6 +2803,9 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 
 # Drops what's picked, or puts what's in my hand in storage or on the ground.
 func _right_click() -> void:
+	if folks.holding_up() != "":
+		Session.ask("put_down_friend")
+		return
 	# Mid-drag in build mode, it calls the drag off, as Esc does, so a move is never planned where the button happened to be.
 	if build_mode.is_on and hands.is_dragging():
 		hands.call_off_drag()

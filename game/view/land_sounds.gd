@@ -186,6 +186,10 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at("step_gravel", at, 1.5, 0.62)
 			else:
 				_sounds.play_at("put_leafy", at, 1.0, 1.0 if news.does == "plant" else 1.2)
+		"lark":
+			_sounds.play_at("cloth", news.at)
+			if news.what == "thrown":
+				(Engine.get_main_loop() as SceneTree).create_timer(Larks.FLIES).timeout.connect(func(): _sounds.play_at("thud", news.at))
 		"knocked":
 			_sounds.play_at("thud", news.at)
 		"delivered":

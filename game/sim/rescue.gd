@@ -67,7 +67,7 @@ func knock_down(name: String, id: int) -> String:
 		return Homestead.NONSENSE
 	var at := _lands_by(spot.x, name)
 	land.change({"do": "knocked", "by": name, "at": spot})
-	land.set_person(name, {"out": {"at": at}, "asleep": false, "bed": 0, "seat": {}})
+	land.set_person(name, {"out": {"at": at}, "asleep": false, "bed": 0, "seat": {}, "lark": {}})
 	calls.append({"name": name, "at": at, "doing": "coming", "since": 0.0, "car": _send_for(at.x - STOPS_PAST), "crew": []})
 	return ""
 

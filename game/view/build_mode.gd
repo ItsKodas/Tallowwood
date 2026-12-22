@@ -42,7 +42,7 @@ func _init(main: Main) -> void:
 
 # Only awake, on my feet, and not talking or behind the Esc menu.
 func can_open() -> bool:
-	if not Session.is_in() or _main.folks.is_asleep() or _main.folks.is_out() or _main.folks.is_seated():
+	if not Session.is_in() or _main.folks.is_asleep() or _main.folks.is_out() or _main.folks.is_seated() or Larks.is_busy(Session.state, Session.me):
 		return false
 	return _main.talk == null and not _main.around.has_menu() and _main.around.arrival == null
 
@@ -197,7 +197,7 @@ func hear_key(event: InputEvent) -> void:
 func step(seconds: float) -> void:
 	if not is_on:
 		return
-	if not Session.is_in() or _main.folks.is_asleep() or _main.folks.is_out():
+	if not Session.is_in() or _main.folks.is_asleep() or _main.folks.is_out() or Larks.is_busy(Session.state, Session.me):
 		close()
 		return
 	var keys := pan_keys()
