@@ -4,10 +4,13 @@ extends RefCounted
 # The nearest lights, packed into a small texture the shaders read.
 # A light is {"at": Vector3, "reach": float, "color": Color}. reach is where its pool ends; color carries the brightness. In the
 # mine one can also have a "way" on the ground, a Vector2 one long, and a "wide", how far either side of that it shines, in radians.
+# One with "is_hidden" is in a building I can't see into.
 
 const MOST := 48
 # How far inside the cutoff a light starts to fade, so one never pops in or out.
 const FADES_OVER := 2.0
+# About as far as any light reaches.
+const REACHES := 8.5
 
 static var _texture: ImageTexture
 
@@ -29,16 +32,21 @@ static func in_view(lights: Array, middle: Vector3, camera: Basis, half_seen: Ve
 # The lights to hand over: the nearest, then of those only the ones that can show. middle is the spot the camera looks at,
 # and they're ranked by how far they are from the ground under it. Ranked first, every share comes from all the lit lights
 # and moves smoothly as I walk. Left out first, a light coming in past the screen's edge would move the cutoff at once,
-# and the lights near it would pop.
+# and the lights near it would pop. A hidden one ranks as if it were off the screen, so it never takes a place from, or
+# fades, one I can see. It still comes before those far away, so windows glow however many lights the stop has.
 static func shown(lights: Array, middle: Vector3, camera: Basis, half_seen: Vector2) -> Array:
-	return in_view(nearest(lights, Vector3(middle.x, 0.0, middle.z)), middle, camera, half_seen)
+	# How far along the ground the corner of the screen is, with the pools that reach in past it.
+	var leans := maxf(Vector2(camera.y.x, camera.y.z).length(), 0.1)
+	var off_screen := Vector2(half_seen.x + REACHES, (half_seen.y + REACHES) / leans).length()
+	return in_view(nearest(lights, Vector3(middle.x, 0.0, middle.z), MOST, off_screen + FADES_OVER), middle, camera, half_seen)
 
 
-# At most `most` lights, nearest first. Each gets a share from 0 to 1: the ones close to the cutoff fade toward 0.
-static func nearest(lights: Array, middle: Vector3, most := MOST) -> Array:
+# At most `most` lights, nearest first. Each gets a share from 0 to 1: the ones close to the cutoff fade toward 0. Hidden
+# ones count as hidden_by further away.
+static func nearest(lights: Array, middle: Vector3, most := MOST, hidden_by := 0.0) -> Array:
 	var ranked := []
 	for light in lights:
-		ranked.append({"light": light, "away": middle.distance_to(light["at"])})
+		ranked.append({"light": light, "away": middle.distance_to(light["at"]) + (hidden_by if light.get("is_hidden", false) else 0.0)})
 	ranked.sort_custom(func(a, b): return a["away"] < b["away"])
 	var cutoff := INF
 	if ranked.size() > most:

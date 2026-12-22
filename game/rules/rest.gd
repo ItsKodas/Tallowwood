@@ -24,6 +24,8 @@ const WORTH := {
 	"flowers": Vector2(0.25, 0.0),
 	"shade": Vector2(0.4, 0.0),
 }
+# What only gives a share of what its kind does. A candle's a small light, and costs next to nothing.
+const GIVES := {"candle": 0.5}
 const SHADY := ["gum", "wattle"]
 # What a town thing that counts as one kind also gives way to, made within reach: a potted plant counts as flowers, and a
 # friend's flower box is flowers too.
@@ -80,15 +82,17 @@ static func around(in_state: Dictionary, at: Vector2, hour: float, among: Varian
 	var out := []
 	for kind in found:
 		var list: Array = found[kind]
-		list.sort_custom(func(a, b): return a[0] < b[0])
+		list.sort_custom(func(a, b): return a[2] > b[2] or a[2] == b[2] and a[0] < b[0])
 		for i in mini(list.size(), COUNTS.size()):
-			var worth: float = WORTH[kind][side] * COUNTS[i]
+			var worth: float = WORTH[kind][side] * COUNTS[i] * list[i][2]
 			if worth > 0.0:
 				out.append({"kind": kind, "id": list[i][1], "worth": worth})
 	# With no town things anywhere, as on most stops, there's nothing more to look for.
 	if not _town_builds(in_state).is_empty():
 		var town := _town_best(in_state, at, hour, made, building)
 		if not town.is_empty():
+			# What only gives a share doesn't stop a town thing of its kind from counting: the town thing takes its place.
+			out = out.filter(func(one): return one.kind != town.kind or not in_state.builds.get(one.id, {}).get("what", "") in GIVES)
 			out.append(town)
 	out.sort_custom(func(a, b): return a.worth > b.worth)
 	return out
@@ -159,10 +163,10 @@ static func kind_of(what: String) -> String:
 	return "" if kind.get("in", "") == TownStock.CATEGORY else kind.get("counts_as", "")
 
 
-# What's made near a spot that counts: {kind: [[how far, id]]}. Only what's outdoors counts, or for a seat in a building
-# only what's in it. made gets every kind made within reach, indoors or out, as {kind: true}: a town thing never counts for
-# one of those. Builds from town have no kind_of, so they're never here. among, from comforts_near, is the builds to
-# look at instead of every build.
+# What's made near a spot that counts: {kind: [[how far, id, share]]}, share as in GIVES. Only what's outdoors counts, or
+# for a seat in a building only what's in it. made gets every kind made within reach, indoors or out, as {kind: true}, but
+# for what only gives a share: a town thing never counts for one of those. Builds from town have no kind_of, so they're
+# never here. among, from comforts_near, is the builds to look at instead of every build.
 static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Variant = null, building := {}) -> Dictionary:
 	var found := {}
 	for id in in_state.builds if among == null else among:
@@ -174,10 +178,12 @@ static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Va
 		var far := Plot.far_from(at, Plot.area(build) if area == null else area)
 		if far > WITHIN:
 			continue
-		made[kind] = true
+		var share: float = GIVES.get(build.what, 1.0)
+		if share == 1.0:
+			made[kind] = true
 		var is_here: bool = is_outdoors(in_state, build.cell) if building.is_empty() else building.has(build.cell)
 		if is_here:
-			found.get_or_add(kind, []).append([far, id])
+			found.get_or_add(kind, []).append([far, id, share])
 	# A string of lights counts from its middle, so one long string doesn't light up seats all over the place.
 	var strings: Dictionary = in_state.get("strings", {})
 	for id in strings:
@@ -190,7 +196,7 @@ static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Va
 			var tile := Vector2i(middle.floor())
 			var is_here: bool = is_outdoors(in_state, tile) if building.is_empty() else building.has(tile)
 			if is_here:
-				found.get_or_add("string_lights", []).append([at.distance_to(middle), id])
+				found.get_or_add("string_lights", []).append([at.distance_to(middle), id, 1.0])
 	var cell := Vector2i(at.floor())
 	for x in range(cell.x - int(WITHIN), cell.x + int(WITHIN) + 1):
 		for y in range(cell.y - int(WITHIN), cell.y + int(WITHIN) + 1):
@@ -202,9 +208,9 @@ static func _made(in_state: Dictionary, at: Vector2, made: Dictionary, among: Va
 				continue
 			var far := Plot.far_from(at, Rect2i(one, Vector2i.ONE))
 			if what == "flowers" and far <= WITHIN:
-				found.get_or_add("flowers", []).append([far, -1])
+				found.get_or_add("flowers", []).append([far, -1, 1.0])
 			elif what in SHADY and far <= SHADE_WITHIN:
-				found.get_or_add("shade", []).append([far, -1])
+				found.get_or_add("shade", []).append([far, -1, 1.0])
 	return found
 
 

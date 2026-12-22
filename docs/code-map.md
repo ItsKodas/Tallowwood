@@ -44,7 +44,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Some rules work things out instead of saving or sending them. `Weather` and `Water` come from the land's number and the
   day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
-- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops` and `Garden` are the rules for those systems.
+- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those systems.
 - `Unlocks` is what's open to build: the chapters, the deeds and their tiers, which pay each player points, the stop's
   tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
   `state.chapter`, `state.deeds`, `state.deeds_today`, `state.tiers`, `state.nodes`, `state.spent`, `state.chipped`,

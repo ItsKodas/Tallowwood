@@ -14,9 +14,9 @@ global uniform int lamp_count;
 // and how much it sags, row 2 how bright, which kind (1 for Christmas lights) and when it twinkles.
 global uniform sampler2D string_list;
 global uniform int string_count;
-// One dot per tile, 1 under a roof. See Houses.
+// One dot per tile, 1 in red under a roof, and in green which room it's in. See Houses.
 global uniform sampler2D roofed;
-// The sky's light the night has taken away. Under a roof it's given back, so insides look as they always have.
+// The sky's light the night has taken away that's given back under a roof: some of it at the stop, and all of it in town.
 global uniform vec3 indoor_night;
 // Added to the screen pixel, it makes the pixel stuck to the ground, as scrolled does in finish.gdshader.
 global uniform vec2 ground_scroll;
@@ -66,6 +66,11 @@ bool under_roof(vec3 spot) {
 		return false;
 	}
 	return texelFetch(roofed, cell, 0).r > 0.5;
+}
+
+// Which room a spot's in, or 0 for outside, over the roof too.
+float room_at(vec3 spot) {
+	return under_roof(spot) ? texelFetch(roofed, ivec2(floor(spot.xz)), 0).g : 0.0;
 }
 
 // How much of a light reaches a spot: 1 at the lamp to 0 at its reach, in RINGS steps, with each step's edge broken by the
@@ -157,15 +162,16 @@ vec3 lamps_underground(vec3 spot, vec3 facing, vec2 off_from, vec2 pixel, bool o
 }
 
 // Every listed light's pool at this spot. pixel is the screen pixel stuck to the ground: FRAGCOORD.xy + ground_scroll.
-// inside is whether the spot is under a roof, where only lights under a roof reach, so a fire outside doesn't flood the room
-// beside it.
+// inside is whether the spot is under a roof. Light stops at the walls: only a lamp in the same room lights a spot indoors, so a
+// fire outside doesn't flood the room beside it, and none of a room's light gets out.
 vec3 pools(vec3 spot, vec2 pixel, bool inside) {
 	vec2 on_ground = floor(pixel);
 	vec3 light = vec3(0.0);
+	float spots_room = inside ? room_at(spot) : 0.0;
 	for (int i = 0; i < lamp_count; i++) {
 		vec4 at = texelFetch(lamp_list, ivec2(i, 0), 0);
 		float far = distance(spot, at.xyz);
-		if (far < at.w && (!inside || under_roof(at.xyz))) {
+		if (far < at.w && room_at(at.xyz) == spots_room) {
 			float lit = pool(far, at.w, on_ground);
 			light += texelFetch(lamp_list, ivec2(i, 1), 0).rgb * lit * mix(AMBER, vec3(1.0), lit);
 		}

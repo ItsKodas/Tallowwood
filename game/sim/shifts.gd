@@ -269,13 +269,15 @@ func after_change(what: Dictionary, was: Variant = null) -> void:
 		home.change({"do": "move_off", "id": id, "of": move.of})
 
 
-# Why a build can't go here while moves are planned, or "": not on what's moving (a floor, or a table or a window's ledge),
+# Why a build can't go here while moves are planned, or "": not on what's moving (a floor, a wall, or a table or a window's ledge),
 # and not where a move is landing.
 static func why_not_put(state: Dictionary, build: Dictionary) -> String:
 	if state.get("moves", {}).is_empty():
 		return ""
 	var busy := Shifting.moving(state)
 	if build.get("on") is int and busy.ids.has(build.on) or build.get("ledge") is Vector2i and busy.ats.has(build.ledge):
+		return Shifting.MOVE_HERE
+	if Hung.is_hung(build.what) and Hung.move_of(busy, build) != 0:
 		return Shifting.MOVE_HERE
 	if Tops.rides(build):
 		return ""

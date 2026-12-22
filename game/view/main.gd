@@ -51,6 +51,9 @@ const DARK := Color("17131f")
 const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
+# How much of the sky's light the night took is given back under a roof at the stop, so a room's dim until there's a lamp in it.
+# In town it's all given back, as nobody there can put one up.
+const ROOM_AT_NIGHT := 0.45
 
 # How long each chop of the knife takes at the prep table.
 const KNIFE_PACE := 0.45
@@ -280,6 +283,7 @@ func _ready() -> void:
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
 		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
 	_builds.lowered = _houses.ledge_drop
+	_builds.can_see_in = _houses.can_point_at
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -2482,13 +2486,13 @@ func _what_now() -> Array:
 	# Dragging one build's ghost to plan its move.
 	if hands.mode == Hands.MOVING:
 		var why_not := hands.why_not_put() if state.builds.has(hands.moving) else ""
-		return [{"words": "Let go where it goes" if why_not == "" else why_not}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
+		return [{"words": "Let go where it goes" if why_not == "" else why_not}] + _turns() + _tilts() + [{"key": "Esc"}, {"words": "Put it back"}]
 	if hands.mode == Hands.PLACING:
 		var why := hands.why_not()
 		if hands.would_plan():
 			var short := Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
 			why = "%s You can still plan it" % short if short != "" else "%s, as a plan" % hands.name_to_place()
-		return [{"words": hands.name_to_place() if why == "" else why}, Keys.part("turn"), {"words": "Turn"}] + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
+		return [{"words": hands.name_to_place() if why == "" else why}] + _turns() + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
 	# Only plans are made from the map, so nothing else is offered there.
 	if map.visible:
 		return [Keys.part("build_mode"), {"words": "Build mode"}]
@@ -2744,7 +2748,17 @@ func _placing_keys() -> Array:
 		return [Keys.part("next_kind"), {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []
-	return [Keys.part("turn"), {"words": "Turn"}] + _tilts()
+	return _turns() + _tilts()
+
+
+# What Turn does to what I'm placing: a lamp on a wall goes to the wall's other side, and one hung from a roof has no front.
+func _turns() -> Array:
+	match Hung.from(hands.what):
+		"roof":
+			return []
+		"wall":
+			return [Keys.part("turn"), {"words": "Other side"}]
+	return [Keys.part("turn"), {"words": "Turn"}]
 
 
 func _tilts() -> Array:
@@ -3648,8 +3662,9 @@ func lights_shown() -> Array:
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
-# Everyone's lit flashlight: a pool on the ground a few steps the way they face, and a glow where they stand. From the dark of the mine
-# it's a beam instead of a pool, one turning into the other as I step in or out. From the yard, nobody inside the hill lights any of it.
+# Everyone's lit flashlight: a pool on the ground a few steps the way they face, or up to the wall in front, and a glow
+# where they stand. From the dark of the mine it's a beam instead of a pool, one turning into the other as I step in or out.
+# From the yard, nobody inside the hill lights any of it.
 func flashlights() -> Array:
 	var dark := _mine_look.underground
 	var out := []
@@ -3661,7 +3676,7 @@ func flashlights() -> Array:
 		if folks.place == Mine.IN_MINE and dark <= 0.0 and Mine.is_underground(spot):
 			continue
 		var way := Vector2.from_angle(folks.person_of(name).aim())
-		var ahead: Vector2 = spot + way * FLASHLIGHT_AHEAD
+		var ahead := Houses.short_of_wall(_builds.shown.call(), spot, spot + way * FLASHLIGHT_AHEAD)
 		if dark < 1.0:
 			out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR * (1.0 - dark)})
 		if dark > 0.0:
@@ -3685,7 +3700,7 @@ func _show_night() -> void:
 	LampList.show(lights_shown())
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground
-	var taken := _sky.taken() * open
+	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))
 	RenderingServer.global_shader_parameter_set("night_floor", open * _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 

@@ -4,8 +4,8 @@ extends RefCounted
 # Planned moves: what a move takes, what rides along, how much work it is, whether it can go, and the changes that make it.
 # The same on every PC, so whoever's dragging sees what the host will say. A move is a group going a whole number of
 # tiles, {"ids": [build id], "ats": [piece place], "off": Vector2i}, or one build put where its ghost was, {"ids": [id],
-# "ats": [], "to": {cell, turn[, at, angle, on, ledge]}}. What rides on a table or a window's ledge is never in ids: it
-# comes with what it's on. Places are named as in Edges, so a piece goes off * 2 half tiles.
+# "ats": [], "to": {cell, turn[, at, angle, on, ledge]}}. What rides on a table or a window's ledge, and a lamp hung over a
+# floor or on a wall, is never in a group's ids: it comes with what it's on. Places are named as in Edges, so a piece goes off * 2 half tiles.
 # state.moves, kept by the host: {id: move.merged({"by", "pack", "set_up"})}.
 
 # Things a move, and planned moves a person.
@@ -61,7 +61,7 @@ static func _wall_goes(state: Dictionary, edge: Vector2i, floors: Dictionary) ->
 	return not sides.any(func(cell): return state.floors.has(cell) and not floors.has(cell))
 
 
-# What comes along: {"ids": what rides on moved tables and moved windows' ledges, "roofs": [cell] over moved floors,
+# What comes along: {"ids": what rides on moved tables, moved windows' ledges, walls and floors, "roofs": [cell] over moved floors,
 # "strings": [id] with every hook moving, "marks": {key: by} on anything moving, rider or not}. index is from riding(),
 # only for speed.
 static func riders(state: Dictionary, move: Dictionary, index := {}) -> Dictionary:
@@ -93,7 +93,7 @@ static func _keys(ids: Array, ats: Array) -> Dictionary:
 	return out
 
 
-# What rides on the move's tables and windows' ledges. index is from riding(), only for speed.
+# What rides on the move's tables and windows' ledges, and the lamps hung over its floors and on its walls. index is from riding(), only for speed.
 static func rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array:
 	if index.is_empty():
 		index = riding(state)
@@ -101,12 +101,12 @@ static func rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array
 	for id in move.ids:
 		out.append_array(index.on.get(id, []))
 	for at: Vector2i in move.get("ats", []):
-		if Edges.is_edge(at):
-			out.append_array(index.ledge.get(at, []))
+		out.append_array(index.ledge.get(at, []))
 	return out
 
 
-# {"on": {table id: [id]}, "ledge": {edge: [id]}}: everything riding, found once.
+# {"on": {table id: [id]}, "ledge": {piece place: [id]}}: everything riding, found once. A lamp from the roof goes by the floor
+# it's over.
 static func riding(state: Dictionary) -> Dictionary:
 	var out := {"on": {}, "ledge": {}}
 	for id: int in state.builds:
@@ -115,6 +115,8 @@ static func riding(state: Dictionary) -> Dictionary:
 			out.on.get_or_add(build.on, []).append(id)
 		elif build.get("ledge") is Vector2i:
 			out.ledge.get_or_add(build.ledge, []).append(id)
+		elif Hung.is_hung(build.what):
+			out.ledge.get_or_add(Edges.of_cell(build.cell) if Hung.from(build.what) == "roof" else Hung.edge_of(build), []).append(id)
 	return out
 
 
@@ -188,6 +190,8 @@ static func _why_not_go(state: Dictionary, move: Dictionary, spots: Array, own: 
 	var others := moving(state)
 	if build.get("on") is int and others.ids.get(build.on, own) != own:
 		return MOVE_HERE
+	if Hung.is_hung(build.what) and Hung.move_of(others, build, own) != own:
+		return MOVE_HERE
 	if Tops.rides(build):
 		return ""
 	var cells := Plot.cells_of(build)
@@ -214,8 +218,9 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	var landed := landing(state, own)
 	var wanted := {}
 	for want: Dictionary in state.wanted.values():
-		for cell in Plot.cells_of(want):
-			wanted[cell] = true
+		if not Tops.rides(want):
+			for cell in Plot.cells_of(want):
+				wanted[cell] = true
 	for at: Vector2i in ats:
 		var to: Vector2i = at + half
 		if not moving_ats.has(to) and not Carpentry.piece_at(state, to).is_empty():

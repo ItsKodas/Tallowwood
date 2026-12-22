@@ -20,12 +20,25 @@ const FIRE_REACH := 6.0
 # green, so a pool reads amber on grass too.
 const LAMP_COLOR := Color(5.0, 2.4, 0.8)
 const FIRE_COLOR := Color(5.6, 2.4, 0.7)
+# The lamps for indoors: where each one's light comes from, how far it reaches, its colour, and how big its halo is. They reach
+# no further than they need to. Those in a building I can't see into only get the places the lights on screen leave (see
+# lights), so a pub full of them doesn't put out the car park's.
+const INDOOR_LAMPS := {
+	"hanging_lamp": {"at": BuildLook.HANGING_LAMP_AT, "reach": 5.0, "color": Color(1.6, 1.12, 0.7), "halo": 1.2},
+	"wall_lamp": {"at": BuildLook.WALL_LAMP_AT, "reach": 3.6, "color": Color(1.6, 1.05, 0.6), "halo": 1.0},
+	"candle": {"at": BuildLook.CANDLE_AT, "reach": 2.4, "color": Color(1.8, 1.05, 0.5), "halo": 0.7},
+}
+# How far a lamp on a wall goes down with it, when it drops low so I can see in.
+const DROPS_BY := 1.6
+# How big one is while it's going up.
+const HALF_HUNG := 0.6
 # The halo round each bulb or flame, and how bright it is before the night closes in, at dusk or in a storm by day.
 const HALO := Color("ff9a40") * 0.45
 const HALO_DUSK := 0.3
 # A fire changes this many times a second, by up to this much either way, and holds between changes.
 const FLICKERS := 4.0
 const FLICKER_BY := 0.08
+const FLICKERING := ["campfire", "candle"]
 const OPEN := {"color": Color("3f7d46"), "edge": Color("f4ecd8"), "rows": [
 	".w..ww..www.w.w",
 	"w.w.w.w.w...www",
@@ -57,6 +70,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # The one I'm moving, which is drawn where it's going instead.
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
+# Whether I can see what's on a tile, or it's under a roof that's on. See Houses.can_point_at().
+var can_see_in := func(_cell: Vector2i) -> bool: return true
 # The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
 # shown, and the builds drawn are always that world's.
 var shown := func() -> Dictionary: return Session.state
@@ -386,6 +401,10 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):
 			_drawn[id].node.position.y = Tops.high_of(shown.call(), build, lowered)
+		elif Hung.from(build.what) == "wall" and build.left <= 0:
+			var gone := _gone_down(build)
+			_drawn[id].shape.position.y = -DROPS_BY * gone
+			_drawn[id].shape.visible = gone < 1.0
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):
@@ -445,11 +464,11 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			brightness = 0.0
 		for fire in one.fires:
 			fire.emitting = is_fire_time
-		one.glow.visible = brightness > 0.1
+		one.glow.visible = brightness > 0.1 and _shows_halo(one)
 		if brightness > 0.1:
 			one.lit = brightness
-		# A fire's halo flickers with its light.
-		if one.build.what == "campfire":
+		# A flame's halo flickers with its light.
+		if one.build.what in FLICKERING:
 			one.glow.scale = Vector3.ONE * _flicker(id)
 	# Halos glow softly until the night closes in, like the pools. They all share one material.
 	if _halo != null:
@@ -526,7 +545,15 @@ static func cooked_on(state: Dictionary, grilling: Array) -> Array:
 
 
 # Every finished light that's on, as LampList wants them. Worked out in step().
+# One under a roof I can't see into only shows through the windows, so it's marked is_hidden. See LampList.nearest.
 func lights() -> Array:
+	var out := _all_lights()
+	for light in out:
+		light["is_hidden"] = not can_see_in.call(Vector2i(floori(light.at.x), floori(light.at.z)))
+	return out
+
+
+func _all_lights() -> Array:
 	var out := []
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
@@ -536,17 +563,59 @@ func lights() -> Array:
 		var stands: Transform3D = one.node.transform
 		match one.build.what:
 			"lantern":
-				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+				out.append({"at": _on_its_side(stands, Vector3(0.0, 1.45, -0.3)), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
 			"copper_lamp":
-				out.append({"at": stands * BuildLook.COPPER_LAMP_AT, "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
+				out.append({"at": _on_its_side(stands, BuildLook.COPPER_LAMP_AT), "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
+			"hanging_lamp", "wall_lamp", "candle":
+				var light: Dictionary = INDOOR_LAMPS[one.build.what]
+				var flicker := _flicker(id) if one.build.what in FLICKERING else 1.0
+				out.append({"at": _off_sill(one, stands * (light.at as Vector3)), "reach": light.reach * flicker, "color": (light.color as Color) * (one.lit * flicker)})
 			_:
 				var light := TownThingsLook.light_of(one.build.what)
 				if not light.is_empty():
-					out.append({"at": stands * (light.at as Vector3), "reach": light.reach, "color": (light.color as Color) * one.lit})
+					var at: Vector3 = stands * (light.at as Vector3)
+					out.append({"at": _off_sill(one, at) if Things.BUILDS[one.build.what].get("counts_as", "") == "lantern" else at, "reach": light.reach, "color": (light.color as Color) * one.lit})
 	return out
+
+
+# A lamp out on an arm can reach over a wall its post is put against. Its light stays on the post's side.
+func _on_its_side(stands: Transform3D, light_at: Vector3) -> Vector3:
+	var at := stands * light_at
+	var lands := Houses.short_of_wall(shown.call(), Vector2(stands.origin.x, stands.origin.z), Vector2(at.x, at.z))
+	return Vector3(lands.x, at.y, lands.y)
+
+
+# A candle or a lamp on a windowsill is right in the wall, so its light's a little way into the room, or it'd only light one side by luck.
+func _off_sill(one: Dictionary, at: Vector3) -> Vector3:
+	if not one.build.has("ledge"):
+		return at
+	var roofs: Dictionary = shown.call().get("roofs", {})
+	for cell: Vector2i in Edges.sides(one.build.ledge):
+		if roofs.has(cell):
+			var off := (Vector2(cell) + Vector2.ONE * 0.5 - Edges.middle(one.build.ledge)) * 0.3
+			return at + Vector3(off.x, 0.0, off.y)
+	return at
+
+
+# Halos draw over everything, so one under a roof only shows once I can see in, and one on a wall only from its side of it, while
+# the wall's up.
+# On a windowsill it shows from both sides.
+func _shows_halo(one: Dictionary) -> bool:
+	if one.build.has("ledge"):
+		return true
+	if not can_see_in.call(Vector2i(Plot.middle_of(one.build).floor())):
+		return false
+	if Hung.from(one.build.what) != "wall":
+		return true
+	return _gone_down(one.build) == 0.0 and not Houses.hides(Hung.edge_of(one.build), {one.build.cell: true})
+
+
+# How far the wall this is on has dropped, from 0 to 1.
+func _gone_down(build: Dictionary) -> float:
+	return lowered.call(Hung.edge_of(build)) / (PieceLook.LEDGE - PieceLook.LOW)
 
 
 # 1.0 give or take FLICKER_BY, new a few times a second and the same in between. Each fire has its own.
@@ -597,7 +666,7 @@ func _make(build: Dictionary) -> Dictionary:
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
-	if build.what in ["campfire", "lantern", "copper_lamp"]:
+	if build.what in ["campfire", "lantern", "copper_lamp"] or INDOOR_LAMPS.has(build.what):
 		_add_light(out)
 	if TownStock.is_town_build(build.what) and TownThingsLook.lit_mesh(build.what) != null:
 		_light_town(out)
@@ -697,8 +766,9 @@ func _make(build: Dictionary) -> Dictionary:
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else BuildLook.COPPER_LAMP_AT if one.build.what == "copper_lamp" else Vector3(0.0, 1.45, -0.3)
-	one.glow = Sparks.glow(HALO, 4.0)
+	var indoor: Dictionary = INDOOR_LAMPS.get(one.build.what, {})
+	var at: Vector3 = indoor.at if not indoor.is_empty() else Vector3(0.0, 0.5, 0.0) if is_fire else BuildLook.COPPER_LAMP_AT if one.build.what == "copper_lamp" else Vector3(0.0, 1.45, -0.3)
+	one.glow = Sparks.glow(HALO, indoor.get("halo", 4.0))
 	_halo = one.glow.material_override
 	one.glow.position = at
 	one.glow.visible = false
@@ -740,8 +810,13 @@ func _show_progress(one: Dictionary) -> void:
 		one.plate.visible = is_done
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
-	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
-	one.stakes.visible = not is_done
+	if Hung.is_hung(build.what):
+		# Small, up where it's fixed, with nothing on the ground under it.
+		one.shape.scale = Vector3.ONE * (1.0 if is_done else HALF_HUNG)
+		one.shape.position = BuildLook.HUNG_BY[build.what] * (1.0 - one.shape.scale.y)
+	else:
+		one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
+	one.stakes.visible = not is_done and not Hung.is_hung(build.what)
 	one.inside.visible = is_done
 
 
