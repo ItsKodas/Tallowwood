@@ -2,7 +2,7 @@ class_name TillCard
 extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
-# sells, as small tiles that wrap: each thing's icon (or the words, for Every dish and Everything here) and an x that
+# sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
 # takes it off, and on a good's, its Keep back with - and +, so every number shows at once. + Add opens a grid of
 # everything it can sell. Every click asks the host to set a value, never to flip one, so two friends clicking the same
 # tile agree.
@@ -26,6 +26,18 @@ const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"
 const RENAME := "Rename"
+# What a driver pays for one, on its tile and in + Add's grid, and over each.
+const PRICE := "$%d"
+const PRICE_COLOR := PlainLook.RATINGS.okay
+const SELLS_FOR := "%s, $%d each"
+const PRICES := "$%d to $%d"
+# An honesty box's drivers mostly put in what it says.
+const MOSTLY := "%s, $%d each. Not everyone pays in full"
+# Over a tile of words, which has no one price: what it covers that's for sale now, up to this many.
+const FOR_SALE := "For sale now:\n%s"
+const NONE_FOR_SALE := "Nothing here to sell yet"
+const NAMES := 8
+const RANGE_SECONDS := 0.5
 # Over a tile's x, and over what's lit in + Add's grid.
 const STOP_SELLING := "Stop selling %s"
 # Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
@@ -60,6 +72,9 @@ var tiles := {}
 var offs := {}
 # {good: KeepBox}, on each good's tile.
 var keep_boxes := {}
+# {Every dish, Pastries or Everything here: PixelLabel}, the least and most of what it sells now goes for.
+var ranges := {}
+var _until_range := 0.0
 var add_button: ChunkyButton
 # Whether + Add's grid is open. It stays when the card's drawn again.
 var is_adding := false
@@ -109,6 +124,7 @@ func redraw() -> void:
 	tiles = {}
 	offs = {}
 	keep_boxes = {}
+	ranges = {}
 	_grid = {}
 	var state := Session.state
 	var build: Dictionary = state.builds.get(till, {})
@@ -203,6 +219,42 @@ func show_keep() -> void:
 		keep_boxes[good].show_many(keeps.get(good, 0))
 
 
+# Stock comes and goes all day, so the tiles of words look again now and then instead of at every change on the land.
+func _process(delta: float) -> void:
+	_until_range -= delta
+	if _until_range <= 0.0 and Session.is_in():
+		_until_range = RANGE_SECONDS
+		_show_ranges()
+
+
+func _show_ranges() -> void:
+	for thing in ranges:
+		var prices: Array = _for_sale(thing).map(func(item): return Things.ITEMS[item].price)
+		ranges[thing].visible = not prices.is_empty()
+		if not prices.is_empty():
+			ranges[thing].text = PRICE % prices[0] if prices.min() == prices.max() else PRICES % [prices.min(), prices.max()]
+
+
+# What a tile of words covers that this till sells now. Everything here does nothing for a counter with a prep table about.
+func _for_sale(thing: String) -> Array:
+	var state := Session.state
+	if not state.builds.has(till) or thing == Tills.EVERYTHING and not Tills.everything_applies(state, state.builds[till], Zones.zone_of(state, till), Tills.list_of(state, till)):
+		return []
+	return Tills.sells(state, till).filter(func(item):
+		return Things.ITEMS[item].has("price") and (thing == Tills.EVERYTHING and not Dishes.is_dish(item) or thing != Tills.EVERYTHING and (Pastries.is_pastry(item) if thing == Tills.EVERY_PASTRY else Dishes.is_dish(item) and not Pastries.is_pastry(item))))
+
+
+# Those by name, with each one's price.
+func for_sale_words(thing: String) -> String:
+	var items := _for_sale(thing)
+	if items.is_empty():
+		return NONE_FOR_SALE
+	var words := items.slice(0, NAMES).map(func(item): return "%s $%d" % [Things.ITEMS[item].name, Things.ITEMS[item].price])
+	if items.size() > NAMES:
+		words.append("and %d more" % (items.size() - NAMES))
+	return FOR_SALE % "\n".join(words)
+
+
 func _sells(listed: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 4)
@@ -211,6 +263,7 @@ func _sells(listed: Array) -> Control:
 	for thing in listed:
 		flow.add_child(_tile(thing))
 	show_keep()
+	_show_ranges()
 	# An empty list says so.
 	empty_words = Chunky.label(Tills.SELLS_NOTHING, WORDS, Chunky.FAINT)
 	empty_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -237,23 +290,26 @@ func _adding(what: String, listed: Array) -> Control:
 		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
 			continue
 		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": not thing in listed})
-		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}], on_press)
+		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}, {"words": PRICE % Things.ITEMS[thing].price, "size": WORDS}], on_press)
 		button.pad = Vector2(3.0, 3.0)
 		button.is_main = thing in listed
 		if button.is_main:
 			button.tooltip_text = STOP_SELLING % words_for(thing)
 		elif not CHIP_WORDS.has(thing):
-			button.tooltip_text = Things.ITEMS[thing].name
+			button.tooltip_text = SELLS_FOR % [Things.ITEMS[thing].name, Things.ITEMS[thing].price]
 		_grid[thing] = button
 		flow.add_child(button)
 	return flow
 
 
-# One thing on its list, in a small box: its icon, named on hover as + Add's are (or its words, for the two word
+# One thing on its list, in a small box: its icon and price, named on hover as + Add's are (or its words, for the two word
 # tiles), then for a good its Keep back (how many drivers leave for us, the same in every zone), then the x.
 func _tile(thing: String) -> ChunkyPanel:
 	var is_words := CHIP_WORDS.has(thing)
-	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS) if is_words else ChunkyLine.new([{"icon": thing}])]
+	if is_words:
+		ranges[thing] = Chunky.label("", WORDS, PRICE_COLOR)
+	var parts: Array = [Chunky.label(CHIP_WORDS[thing], WORDS), ranges[thing]] if is_words \
+		else [ChunkyLine.new([{"icon": thing}]), Chunky.label(PRICE % Things.ITEMS[thing].price, WORDS, PRICE_COLOR)]
 	if Things.IS_GOOD.has(thing):
 		var box := KeepBox.new()
 		box.tighten(TILE_PAD, TILE_GAP)
@@ -271,12 +327,15 @@ func _tile(thing: String) -> ChunkyPanel:
 	offs[thing] = off
 	for part: Control in parts:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var tile := ChunkyPanel.new([Chunky.row([Chunky.row(parts, 4), off], BEFORE_X)], TILE_ROOM)
+	var inside := [Chunky.row([Chunky.row(parts, 4), off], BEFORE_X)]
+	var tile := WordTile.new(inside, TILE_ROOM) if is_words else ChunkyPanel.new(inside, TILE_ROOM)
 	tile.line = EDGE
 	# The list behind it still scrolls.
 	tile.mouse_filter = Control.MOUSE_FILTER_PASS
-	if not is_words:
-		tile.tooltip_text = words_for(thing)
+	if is_words:
+		tile.says = for_sale_words.bind(thing)
+	else:
+		tile.tooltip_text = (MOSTLY if Tills.is_box(Session.state.builds[till]) else SELLS_FOR) % [words_for(thing), Things.ITEMS[thing].price]
 	tiles[thing] = tile
 	return tile
 
@@ -289,6 +348,14 @@ static func box_words(thing: String) -> String:
 func _ask(action: String, args: Dictionary) -> void:
 	Session.ask(action, args)
 	touched.emit(till)
+
+
+# A tile of words, which says what's for sale as it's pointed at.
+class WordTile extends ChunkyPanel:
+	var says: Callable
+
+	func _get_tooltip(_at: Vector2) -> String:
+		return says.call()
 
 
 # A tile's x: faint words with no box, which shows under the mouse as IconButton's does, so it never looks like - or +.

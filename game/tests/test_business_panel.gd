@@ -185,7 +185,7 @@ func test_every_good_shows_its_keep_back(t):
 	t.ok(off.get_global_rect().position.x - plus.get_global_rect().end.x >= TillCard.BEFORE_X, "%s from + to x" % (off.get_global_rect().position.x - plus.get_global_rect().end.x))
 	t.ok(off is TillCard.Off and not plus is TillCard.Off, "")
 	t.eq(off.tooltip_text, TillCard.STOP_SELLING % Things.ITEMS.wood.name, "")
-	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [Things.ITEMS.wood.name, Things.ITEMS.fruit_cup.name], "named on hover, as + Add's icons are")
+	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [TillCard.SELLS_FOR % [Things.ITEMS.wood.name, Things.ITEMS.wood.price], TillCard.SELLS_FOR % [Things.ITEMS.fruit_cup.name, Things.ITEMS.fruit_cup.price]], "named and priced on hover, as + Add's icons are")
 	t.ok(card.tiles[Tills.EVERY_DISH].find_children("*", "PixelLabel", true, false).any(func(label): return label.text == "Every dish"), "")
 	panel.free()
 	leave_session()
