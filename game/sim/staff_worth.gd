@@ -72,7 +72,8 @@ func picked(name: String, item: String, many: int) -> void:
 # Never more waiting than there is, so carrying the same ones in again earns nothing more.
 func carried(name: String, item: String, many: int) -> void:
 	var waiting: int = _state().get("unsold", {}).get(item, {}).get("carried", {}).get("many", 0)
-	many = mini(many, _all_there(_state()).get(item, 0) - waiting)
+	if waiting > 0:
+		many = mini(many, _all_there(_state()).get(item, 0) - waiting)
 	_wait(item, "carried", many, {name: price_of(item) * CARRIED * many})
 
 
@@ -145,7 +146,7 @@ func overnight() -> void:
 			unsold.erase(item)
 
 
-# {item: how many}: in storage, on the ground, on anyone, and what's in an oven as what it will be.
+# {item: how many}: in storage, on the ground, on anyone, in a fryer, and what's in an oven as what it will be.
 static func _all_there(state: Dictionary) -> Dictionary:
 	var out := {}
 	var rows: Array = state.builds.values().map(func(build): return build.get("slots", []))
@@ -160,6 +161,9 @@ static func _all_there(state: Dictionary) -> Dictionary:
 		if Baking.BAKES.has(tray.get("food", "")):
 			var item: String = Baking.BAKES[tray.food].makes
 			out[item] = out.get(item, 0) + tray.count
+		var basket: Dictionary = build.get("basket", {})
+		if basket.has("food"):
+			out[basket.food] = out.get(basket.food, 0) + basket.get("count", 0)
 	return out
 
 

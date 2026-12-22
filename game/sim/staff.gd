@@ -1250,7 +1250,6 @@ func pay() -> Dictionary:
 				home.change({"do": "staff", "name": name, "by": "", "staff": after})
 		else:
 			left.append(LEFT_UNPAID % [name, owed])
-			_harvest_in(name)
 			home.change({"do": "staff", "name": name, "staff": {}})
 			worth.forget(name)
 	if paid > 0:
