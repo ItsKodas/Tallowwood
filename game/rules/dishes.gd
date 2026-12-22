@@ -237,13 +237,51 @@ static func _bell_has_open_front(state: Dictionary, bell: Dictionary) -> bool:
 
 # Whether someone can stand on this tile: on the land or the verge, with nothing solid built there.
 static func _is_room_at(state: Dictionary, spot: Vector2) -> bool:
-	if not Plot.can_walk_on(Vector2i(spot.floor())):
-		return false
+	return Plot.can_walk_on(Vector2i(spot.floor())) and _built_at(state, spot) == ""
+
+
+# The first solid thing built where someone would stand, or "".
+static func _built_at(state: Dictionary, spot: Vector2) -> String:
 	for id in state.builds:
 		var other: Dictionary = state.builds[id]
 		if not Tops.rides(other) and Things.is_solid_build(other.what) and Plot.box_of(other).far_from(spot) < Walking.ELBOW:
-			return false
-	return true
+			return other.what
+	return ""
+
+
+# What's shutting a counter or bell that has something in its way, for the sign over it: {"at": where someone should be able to
+# stand, "says"}, or {} when nothing's in the way.
+static func in_the_way(state: Dictionary, id: int) -> Dictionary:
+	var spot: Dictionary = state.builds[id]
+	var is_front := not has_open_front(state, spot)
+	if not is_front and has_room_behind(state, spot):
+		return {}
+	var at: Vector2 = queue_spots(state, spot)[0] if is_front else behind(state, spot)
+	var where := "in front" if is_front else "behind"
+	# A counter only minds walls, and nobody minds what's behind one.
+	var what := _built_at(state, at) if spot.what == "bell" else ""
+	var called: String = Things.BUILDS[what].name if what != "" else ""
+	if called == "" and is_front and Plot.can_walk_on(Vector2i(at.floor())):
+		called = _wall_between(state, Plot.middle_of(spot), at)
+	return {"at": at, "says": "%s blocked: %s" % ["Front" if is_front else "Back", called] if called != "" else "No room %s" % where}
+
+
+# The name of the first wall a straight line comes to that isn't a serving window, or "".
+static func _wall_between(state: Dictionary, from: Vector2, to: Vector2) -> String:
+	var cell := Vector2i(from.floor())
+	var steps := ceili(from.distance_to(to) / 0.05)
+	for i in range(1, steps + 1):
+		var next := Vector2i(from.lerp(to, float(i) / steps).floor())
+		if next == cell:
+			continue
+		# Across a corner, either way round has something in it.
+		for corner: Vector2i in [Vector2i(next.x, cell.y), Vector2i(cell.x, next.y)]:
+			for pair in [[cell, corner], [corner, next]]:
+				var wall: Dictionary = {} if pair[0] == pair[1] else state.get("walls", {}).get(Edges.between(pair[0], pair[1]), {})
+				if not wall.is_empty() and wall.what != "serving_window":
+					return Things.PIECES[wall.what].name
+		cell = next
+	return ""
 
 
 # Whether a straight line crosses no wall but a serving window (or no wall at all, without windows). Across a corner,

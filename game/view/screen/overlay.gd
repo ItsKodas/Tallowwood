@@ -451,7 +451,8 @@ static func ticket_parts(ticket: Dictionary) -> Array:
 
 
 # OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or
-# it has nothing on its list. Not while it shows an order.
+# it has nothing on its list. CLOSED says why under it, and if something's in the way, the spot's marked on the ground. Not
+# while it shows an order.
 func _draw_open(brush: Brush) -> void:
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
@@ -460,12 +461,29 @@ func _draw_open(brush: Brush) -> void:
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Tills.why_shown_closed(Session.state, id) == ""
+		var closed := Tills.closed_sign(Session.state, id)
+		var is_open := closed.is_empty()
+		if closed.has("at"):
+			_draw_in_the_way(closed.at)
 		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
-		var room := brush.line_size(words) + Vector2(12.0, 8.0)
+		var why := [] if is_open else [{"words": closed.says, "size": Brush.WORDS - 1}]
+		var size := brush.line_size(words)
+		var under := Vector2.ZERO if is_open else brush.line_size(why)
+		var room := Vector2(maxf(size.x, under.x) + 12.0, size.y + under.y + (8.0 if is_open else 11.0))
 		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()
 		brush.box(Rect2(corner, room), BOARD_OPEN if is_open else BOARD_CLOSED, Color("f4ecd8"))
-		brush.line(words, corner + Vector2(6.0, 4.0))
+		brush.line(words, corner + Vector2(roundf((room.x - size.x) / 2.0), 4.0))
+		if not is_open:
+			brush.line(why, corner + Vector2(roundf((room.x - under.x) / 2.0), 7.0 + size.y))
+
+
+# The tile that has to be clear, outlined in the CLOSED sign's red.
+func _draw_in_the_way(at: Vector2) -> void:
+	var corners := PackedVector2Array()
+	for off: Vector2 in [Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(0.45, 0.45), Vector2(-0.45, 0.45), Vector2(-0.45, -0.45)]:
+		corners.append(_main.screen.on_screen(Vector3(at.x + off.x, 0.02, at.y + off.y)).round())
+	draw_polyline(corners, Color("f4ecd8"), 6.0)
+	draw_polyline(corners, BOARD_CLOSED, 3.0)
 
 
 func _draw_benches(brush: Brush) -> void:
