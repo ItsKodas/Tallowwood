@@ -30,8 +30,11 @@ const STRANGER_SECONDS := 5.0
 const PLACE_SECONDS := 1.0 / 15.0
 const PLACE_NUMBERS := 6
 const PING_SECONDS := 2.0
-# How much of each new latency goes into what's shown, so it doesn't jump about.
-const PING_SHARE := 0.4
+const LATENCIES_SECONDS := 1.0
+# What's shown is the middle one of this many, so one hiccup never makes someone look slow.
+const PINGS_KEPT := 5
+# After a step this long the host itself was held up, so the pings that were out say nothing about anyone's line.
+const HELD_UP_SECONDS := 0.5
 # How long someone kicked stays connected, so they're told before they're cut off.
 const KICKED_SECONDS := 2.0
 const TRAFFIC_SECONDS := 0.1
@@ -69,7 +72,7 @@ const WRONG := "That isn't right."
 const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 const NOT_FRIEND := "Only the host's Steam friends can join this game."
-const KICKED := "The host took you out of this game."
+const KICKED := "The host took you out of this game. You can't come back until they let you."
 const STALE := "That invite has run out. Ask for a new one."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
@@ -147,10 +150,12 @@ var _door := {}
 var _wrong := {}
 var _save_path := ""
 var _is_kept := true
-# {peer: {id, at}} for each ping not answered yet.
+# {peer: {id, at}} for each ping not answered yet, and {player: [latency, ...]} of the last few, newest last.
 var _pings := {}
-# Who can't come back until this game's next opened, or they're let back: {player: {token, player}}, by their character and
-# their Steam account (_player_of), "" for someone who came by the port.
+var _took := {}
+# Who can't come back until this game's next opened, or they're let back: {player: {token, account, house}}, by their
+# character, their Steam account ("" if this land has never known it) and, for characters this land has never seen, where
+# they connected from.
 var _kicked := {}
 
 
@@ -197,11 +202,11 @@ func kick(player: String) -> bool:
 	if not is_host() or player == me or not _peer_of.has(player):
 		return false
 	var peer: int = _peer_of[player]
-	_kicked[player] = {"token": _tokens[player], "player": _player_of(peer)}
+	var account := _player_of(peer)
+	_kicked[player] = {"token": _tokens[player], "account": account if account != "" else Unlocks.player_of(state, player), "house": _link.house_of(peer)}
 	_link.send([peer], "kicked")
 	_peer_of.erase(player)
-	_pings.erase(peer)
-	_latencies.erase(player)
+	_forget_pings(player, peer)
 	# Cut off like a stranger who's had their one try, once they've had time to hear.
 	_strangers[peer] = {"seconds": KICKED_SECONDS, "hello": {}}
 	world.go_away(player)
@@ -421,7 +426,7 @@ func leave() -> void:
 	_quiet = 0.0
 	was_kicked = false
 	_host_name = ""
-	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _pings, _kicked]:
+	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _pings, _took, _kicked]:
 		list.clear()
 
 
@@ -489,6 +494,9 @@ func step(seconds: float) -> void:
 	var link := _link
 	if link == null:
 		return
+	# Before anything's heard: what's been waiting was held up here, not on anyone's line.
+	if seconds > HELD_UP_SECONDS:
+		_pings.clear()
 	link.step(seconds)
 	if _link != link:
 		return
@@ -520,6 +528,8 @@ func _step_host(seconds: float) -> void:
 		traffic_moved.emit(traffic)
 	if _is_time("ping", seconds, PING_SECONDS):
 		_ping_everyone()
+	if _is_time("latencies", seconds, LATENCIES_SECONDS):
+		_tell_latencies()
 	if state.day != day:
 		_waits.save = 0.0
 	if _is_time("save", seconds, SAVE_SECONDS):
@@ -528,31 +538,43 @@ func _step_host(seconds: float) -> void:
 			_keep_morning()
 
 
-# What everyone's latency was, then a new ping for each. One not answered yet is left to be, so a slow line shows as slow.
+# One not answered yet is left to be, so a slow line shows as slow.
 func _ping_everyone() -> void:
-	var now := Time.get_ticks_msec()
-	for peer in _pings.keys():
-		var player: Variant = _peer_of.find_key(peer)
-		if player == null:
-			_pings.erase(peer)
-		else:
-			_latencies[player] = maxf(_latencies.get(player, 0.0), now - _pings[peer].at)
-	var of := {}
-	for player in _latencies:
-		of[player] = roundi(_latencies[player])
-	_tell_everyone("latencies", {"host": me, "of": of})
 	for peer in _peer_of.values():
 		if peer != Link.HOST and not _pings.has(peer):
-			_pings[peer] = {"id": randi(), "at": now}
+			_pings[peer] = {"id": randi(), "at": Time.get_ticks_msec()}
 			_link.send([peer], "ping", {"id": _pings[peer].id})
+
+
+func _tell_latencies() -> void:
+	var now := Time.get_ticks_msec()
+	_latencies = {}
+	for player in _peer_of:
+		var peer: int = _peer_of[player]
+		var took: Array = _took.get(player, []).duplicate()
+		took.sort()
+		if not took.is_empty():
+			_latencies[player] = took[took.size() / 2]
+		# Not a word for longer than this: it's at least that bad.
+		if _pings.has(peer) and now - _pings[peer].at > PING_SECONDS * 2000.0:
+			_latencies[player] = maxi(_latencies.get(player, 0), now - _pings[peer].at)
+	_tell_everyone("latencies", {"host": me, "of": _latencies})
 
 
 func _hear_pong(peer: int, player: String, id: int) -> void:
 	if not _pings.has(peer) or _pings[peer].id != id:
 		return
-	var took := float(Time.get_ticks_msec() - _pings[peer].at)
+	var took: Array = _took.get_or_add(player, [])
+	took.append(Time.get_ticks_msec() - int(_pings[peer].at))
+	if took.size() > PINGS_KEPT:
+		took.pop_front()
 	_pings.erase(peer)
-	_latencies[player] = lerpf(_latencies[player], took, PING_SHARE) if _latencies.has(player) else took
+
+
+func _forget_pings(player: String, peer: int) -> void:
+	_pings.erase(peer)
+	_took.erase(player)
+	_latencies.erase(player)
 
 
 # The road's news, small enough that everyone opens it: with too many about, the last of the people are left out of it, a
@@ -663,6 +685,7 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	# Still here on a connection that's going: properly away first, with nothing carried and nowhere to go.
 	if before != null and _peer_of.has(before):
 		_link.cut(_peer_of[before])
+		_forget_pings(before, _peer_of[before])
 		_peer_of.erase(before)
 		world.go_away(before)
 	var player: String = _new_name(look.name) if before == null else before
@@ -807,7 +830,11 @@ func _why_not(peer: int, hello: Dictionary) -> String:
 	if hello.version != version:
 		return OLD_VERSION
 	var account := _player_of(peer)
-	if _kicked.values().any(func(one): return is_same(one.token, token) or account != "" and one.player == account):
+	var house := _link.house_of(peer)
+	# Someone new from where a kicked player was is taken for them, as another character is all it takes. Anyone else who's
+	# played here from the same house still comes in.
+	var is_new: bool = token is String and not _is_known(token)
+	if _kicked.values().any(func(one): return token is String and one.token == token or account != "" and one.account == account or is_new and house != "" and one.house == house):
 		return KICKED
 	if token is String and token == _tokens[me]:
 		return SAME_PC
@@ -1054,7 +1081,7 @@ func _on_closed(peer: int, on_purpose: bool) -> void:
 		var player: Variant = _peer_of.find_key(peer)
 		if player != null:
 			_peer_of.erase(player)
-			_latencies.erase(player)
+			_forget_pings(player, peer)
 			world.go_away(player)
 	elif me == "":
 		_give_up(CANT_REACH)

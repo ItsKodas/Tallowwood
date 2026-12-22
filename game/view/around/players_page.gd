@@ -8,6 +8,8 @@ const WIDTH := 330.0
 const LOOK_SECONDS := 0.5
 # A second click on Kick this soon does it.
 const SURE_SECONDS := 4.0
+# But not this soon, so a double click only asks.
+const DOUBLE_SECONDS := 0.5
 # Up to this many thousandths of a second is good, then okay, then poor.
 const GOOD := 100
 const OKAY := 250
@@ -129,6 +131,8 @@ func _row(parts: Array) -> Control:
 
 # Once asks, and again soon after does it.
 func _press_kick(player: String) -> void:
+	if _asked == player and _sure_for > SURE_SECONDS - DOUBLE_SECONDS:
+		return
 	if _asked == player:
 		_asked = ""
 		Session.kick(player)
