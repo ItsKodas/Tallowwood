@@ -671,6 +671,8 @@ func _queues(seconds: float) -> void:
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			if ticket.get("order", false):
 				home.service.ticketed(counter)
+			elif ticket.has("dish"):
+				home.service.plated(counter)
 			# Goods need no fetching: they're handed over from the shelf. Nor does an order: it's only taken.
 			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.can_serve_from(state, build, home.spot_of(one))) \
 				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter \
