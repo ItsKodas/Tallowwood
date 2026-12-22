@@ -1,7 +1,8 @@
 # The mine and metal
 
 *Draft, 22 December 2026. The owner set out the idea and agreed to the changes four critics suggested. The design as a whole
-isn't approved to build yet. Numbers are first guesses for playtesting unless it says otherwise.*
+isn't approved to build yet. Numbers are first guesses for playtesting unless it says otherwise. A fifth reviewer checked the
+draft, and what changed is at the end.*
 
 ## Why
 
@@ -31,7 +32,8 @@ Agreed on 22 December 2026 ("I agree with all the change suggestions"):
 - Every trip can finish something. Any kind of business wants something made of metal.
 - Going together is better, going alone works, and staying home costs nothing you need.
 
-**Not goals:** tunnels, depth levels, monsters, cave-ins, explosives, injuries, ore tiers, tool tiers, quality grades on metal,
+**Not goals:** tunnels, depth levels, monsters, cave-ins, explosives, injuries, ore tiers, a ladder of better tools, quality
+grades on metal,
 personal skill levels, staff who mine.
 
 **It has failed if** mining feels like swinging at a boulder, if ingots pile up with no use, if mining is the best money in the
@@ -39,7 +41,8 @@ game, or if a group that skips it falls behind.
 
 ## 1. Getting in
 
-- A Research node, **Quarry**, lets the stop buy a **claim at Hollow Hill**. The claim is the owner's licence under a local name;
+- A Research node, **Copper**, opens the crushing block and the furnace, and lets the stop buy a **claim at Hollow Hill**. The
+  claim is the owner's licence under a local name;
   Dinkum sells a "Mining Licence".
 - It costs $2,000 for a crew of four or more and $1,000 for one, scaled by the share that daily deeds already use
   (`Unlocks._share_of`). It's paid once, for the whole stop, from the shared money. New friends pay nothing.
@@ -50,41 +53,47 @@ game, or if a group that skips it falls behind.
   Click a place to ring for a cab there. The mine shows locked, saying what it needs, until the claim is bought.
 - The Glass House Mountains may be on the skyline and are never a place on the map.
 - The same Wal's Cabs, fare, hours and last cab home at 5. Friends can be in town and at the mine on the same day. One cab
-  leaves the stop at a time, and each place has its own cab home.
+  leaves the stop at a time, whoever rings picks where, and it says so. Each place has its own cab home.
 
 ## 3. Hollow Hill
 
 - The quarry already in the phone book. A small, open, hand-made place: the working face, fenced and capped old copper
-  workings, a weighbridge and a creek. Glenys runs the weighbridge. Hard hats go on by themselves.
+  workings, a weighbridge and a creek, all only to look at in the first release. Glenys runs the weighbridge. Hard hats go on
+  by themselves.
 - The face is new each morning, worked out from the land's number and the day so that everyone sees the same one. Only what's
   been taken today is saved.
-- There are enough slabs for everyone who's connected, and each player can take home **12 lumps of copper ore a day**. The rock
-  itself also gives ordinary stone and gravel. A full bag refuses rather than dropping things.
+- There are always enough slabs for ten. Each player can take home **12 lumps of copper ore a day**, counted by player and not
+  by
+  character. A slab also gives a little ordinary stone and gravel, a fixed amount inside the same limit, which counts towards no
+  deed. Now and then a hollow holds a **thunder egg** to put on show. A full bag refuses rather than dropping things.
 
 ### Splitting the face
 
-1. **Read it.** Green stains mean copper, and more of them mean more ore. Hairline cracks show where it wants to split. Tap it: a ring is
+1. **Read it.** Green stains mean copper, and more of them mean more ore. Hairline cracks show where it wants to split. Tap
+   it: a ring is
    solid rock, a dull note is a hollow.
 2. **Choose.** A big slab holds more, but takes more wedges and a truer line.
 3. **Set three to five wedges** along the crack.
 4. **Strike them in turn.** Each rings higher as it tightens. Hit one too often and the slab snaps short.
 
 A good split gives about three lumps, so a day's ore is about four slabs, in three to five real minutes. A bad one gives rubble
-and about a third less, never nothing. Friends can work one slab: one taps and calls the line while others strike. Alone, it
-only takes longer.
+and about a third less, never nothing. Friends can work one slab: one taps and calls the line while others strike. **A shared
+slab pays everyone who worked it in full**, up to their own limit, so working together is never slower. Every sound has
+something
+to see as well.
 
 ## 4. From ore to metal
 
 | Station | What you do | If it goes wrong |
 |---|---|---|
-| **Crushing block** | Drop the hammer, then flick the waste rock off the tray | Dirty ore takes longer to melt |
-| **Furnace** | Work the bellows to keep the glow the right colour, then tilt the pot to pour into a mould you chose: a bar, or a finished casting | A spill goes back in the pot. You lose time, never metal |
+| **Crushing block** | Drop the hammer, then flick the waste rock off the tray until it's clean | Sloppy work takes longer |
+| **Furnace** | Work the bellows to keep the glow the right colour, then tilt the pot to pour bars into the moulds | A spill goes back in the pot. You lose time, never metal |
 | **Mould** | Nothing. It cools for a game hour while you do something else | It can't be spoiled |
-| **Anvil** (step 3) | Heat a bar at the anvil's own hearth, then strike the marked spots while it glows, seen from the side | A cold blow does nothing |
+| **Anvil** (second release) | Heat a bar at the anvil's own hearth, then strike the marked spots while it glows, seen from the side | A cold blow does nothing |
 
 - Three lumps make one bar, so one player's day makes four.
-- Skill saves time. It never adds value, because an item in a bag is only a name and a count.
-- Two friends can share the furnace, one on the bellows and one pouring. Left alone it holds its heat.
+- Skill saves time. It never adds value.
+- One person works a station at a time. The furnace burns wood, and left alone it holds its heat.
 
 ## 5. Steel, from the highway
 
@@ -93,33 +102,44 @@ grows with the crew. The smith reworks it at the anvil into steel things. A late
 
 ## 6. What metal is for
 
-New and optional things only, each needing one to three bars:
+New and optional things only, and nothing that building a second of something old would do as well. In the first release, built
+from one to three copper bars and ordinary materials:
 
-- **With the furnace, cast in copper:** brackets for **tall shelves** that hold twice as much in the same space, and a **second
-  oven tray**.
-- **With the anvil, in copper or steel:** nails and fittings, a wider sprinkler head, lamp posts, a bench, and a tool head that
-  takes fewer swings.
-- Nails are sold by phone at about double what they're worth made. Bars are never sold by phone.
+- **Tall shelves** that hold twice as much in the same space, for any shop or kitchen store.
+- **A copper watering can** that holds twice as much, and **a wider sprinkler**, for gardens.
+- **A copper lamp post**, brighter than a lantern on a wooden post, for car parks and paths.
+
+In the second release, forged from copper or steel, and **costing nails**: a second oven tray, a bench, one steel tool head that
+takes fewer swings, fittings, and things to sell. Nails are sold by phone at about double what they're worth made, so a group
+without a mine can still build them. Bars are never sold by phone.
 
 **The rule that no existing cost gains metal is firm.** Taking a build down gives back what it costs now
 (`Things.given_back`), so old builds would hand out nails nobody made, and groups without a mine would be locked out.
 
 ## 7. Money and Research
 
-- Ore and bars can't be sold to drivers and never go on the road sign. Finished metal goods sell only when they're in stock, as
+- Ore and bars can't be sold to drivers and never go on the road sign. The plan's Part 1 says what's gathered can be sold to
+  passers-by, so this is an exception for the owner to agree to: ore would crowd wood and stone out of what drivers want.
+  Finished metal goods sell only when they're in stock, as
   an extra want beside today's.
-- A new branch, **Metal**, with its own 100 points: lumps mined, bars poured, metal things standing. Metal never counts towards
-  the Making deeds, which would take points away from saves that have already earned them.
+- A new branch, **Metal**, with its own 100 points: lumps mined, bars poured, metal things standing. Bars and nails never
+  count as
+  things made for the Making deeds, which would take points away from saves that have already earned them.
 
 | Node | Chapter | Cost | After |
 |---|---|---|---|
-| Quarry | 3 | 8 | Storage |
-| Smelting | 3 | 10 | Quarry, Bricks |
-| Smithing | 3 | 24 | Smelting |
-| New ground (a second face, with a different metal) | 4 | 24 | Smithing |
+| Copper (the claim, crushing block and furnace) | 3 | 18 | Storage, Bricks |
+| Smithing | 3 | 24 | Copper |
+| New ground (the creek: gold specks and clay) | 3 | 24 | Copper |
 | Steelwork | 4 | 34 | Smithing |
 
-- The Café doesn't need Metal. Chapter 4's ending does, when it's designed, which keeps "you have to be doing all of it".
+- The first metal takes 33 points with everything before it, and Smithing 57.
+- **New ground** is the owner's "unlock some new areas in mining". It opens the creek at Hollow Hill, worked a different way:
+  you
+  swirl a pan and tip out the light stuff. Gold comes in rare specks, to keep, show or sell a little of. Clay is for bricks now
+  and pottery later.
+- The Café doesn't need Metal. Chapter 4's ending needs one Metal node, which any points can buy, and never a mining deed. That
+  keeps "you have to be doing all of it" without making anyone mine.
 
 ## 8. Taking care
 
@@ -133,8 +153,9 @@ New and optional things only, each needing one to three bars:
 0. **The test.** Splitting a slab and pouring a mould, as two strips run only from the project. Never merged as it is. If
    splitting is dull by the tenth slab, change it before building anything else.
 1. **The mine and the melt, released together:** the claim, the map, the ride, Hollow Hill, the crushing block, the furnace, and
-   the shelves and oven tray. The ride is built first, as it's the riskiest: the code treats anywhere that isn't town as the stop.
-2. **The smithy:** scrap from drivers, the anvil, steel, nails and the rest of the list. It can be the first update after
+   the four copper things. The ride is built first, as it's the riskiest: the code treats anywhere that isn't town as the stop.
+2. **The smithy and the creek:** scrap from drivers, the anvil, steel, nails, the rest of the list, and New ground. It can be
+   the first update after
    1 February 2027.
 
 Not at the same time as town step 3, which touches some of the same files.
@@ -150,3 +171,20 @@ Not at the same time as town step 3, which touches some of the same files.
 
 Where things stand at Hollow Hill, the exact strips, sounds and looks, the state's shape (`state.mine`, not `state.wild`), and
 every number marked as a guess.
+
+## For the owner
+
+1. Can ore and bars stay off sale to drivers, as an exception to Part 1?
+2. Is the creek, with gold specks and clay, the right second area?
+3. Does this come before town step 3, and does the first release need to make 1 February 2027?
+
+## What the check changed
+
+- The oven tray moved to the second release. A second oven costs 10 bricks and 2 stone, so a tray wasn't worth a mine, and most
+  kinds of business got only shelves. The watering can, sprinkler and lamp post joined the first release. A bigger backpack was
+  dropped, because an earlier balance review capped packs on purpose.
+- Bars had no use before the anvil, so everything is now built from bars and nothing is cast straight from the pot.
+- Quarry and Smelting became one node, or the first ore had nowhere to go.
+- The new mining area was in no release. It's in the second, as the creek.
+- Sharing a slab was slower than working apart, stone had no limit, and the ending would have forced a mine on everyone.
+- Cut from the first release: two people on one furnace, and anything to do at the creek or old workings.
