@@ -87,20 +87,29 @@ static func is_set_for(build: Dictionary, item: String) -> bool:
 	return build.get("takes") != null and wants(build, item)
 
 
-# The same storage in three bands, each in the order it came: set up for the item, then set to Anything, then the rest.
+# The same storage in four bands, each in the order it came: the item's own stockpiles, then set up for it, then set to
+# Anything, then the rest.
 static func wanting_first(state: Dictionary, ids: Array, item: String) -> Array:
+	var piles := []
 	var set_up := []
 	var open := []
 	var rest := []
 	for id in ids:
 		var build: Dictionary = state.builds[id]
-		if is_set_for(build, item):
+		if is_own_pile(build, item):
+			piles.append(id)
+		elif is_set_for(build, item):
 			set_up.append(id)
 		elif build.get("takes") == null:
 			open.append(id)
 		else:
 			rest.append(id)
-	return set_up + open + rest
+	return piles + set_up + open + rest
+
+
+# Whether it's a stockpile of this item.
+static func is_own_pile(build: Dictionary, item: String) -> bool:
+	return Things.is_stockpile(build.what) and holds(build.what).has(item)
 
 
 # What's in it that it doesn't want. Rotten and burnt food are never one: they stay put until a bin run takes it.

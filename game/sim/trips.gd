@@ -250,7 +250,7 @@ func put_away_now(walker: Dictionary) -> void:
 
 
 # Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
-# nearest first, then the back store's. Room held for other trips is left for them. like is the stamp the goods go in with.
+# nearest first, then the back store's, its own stockpiles first. Room held for other trips is left for them. like is the stamp the goods go in with.
 func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, near: Vector2, like: Dictionary) -> Array:
 	var reach := Stocking.reach(state, zone) if kind == "menu" else []
 	var out := []
@@ -264,8 +264,14 @@ func _put_away_into(state: Dictionary, zone: int, kind: String, item: String, ne
 		for id in ids:
 			far[id] = Plot.middle_of(state.builds[id]).distance_to(near)
 		ids.sort_custom(func(a, b): return far[a] < far[b] if far[a] != far[b] else a < b)
-		out.append_array(ids)
+		out.append_array(_piles_first(state, ids, item))
 	return out
+
+
+# The same storage, the item's own stockpiles before the rest.
+static func _piles_first(state: Dictionary, ids: Array, item: String) -> Array:
+	var own := ids.filter(func(id): return Storing.is_own_pile(state.builds[id], item))
+	return own + ids.filter(func(id): return not id in own)
 
 
 # A helper called back to their post, at to. With nothing picked up, the trip's over. With goods, the stops not yet done go,
@@ -300,7 +306,7 @@ func go_back(walker: Dictionary, to: Vector2) -> void:
 # A helper going back: the next drop for what's left, one at a time. Of storage within HELPS_WITHIN of the post, whichever is
 # least out of the way from where they are to their post: the trip's zone's that may take it (for ingredients, only what its
 # tables reach), where it came from, or back store at most Staff.DETOUR out of the way. Or else the back store nearest the
-# post; or else back where it came from, however far; or else piles beside them. Rotten food goes as _rotten_next says.
+# post, its own stockpiles first; or else back where it came from, however far; or else piles beside them. Rotten food goes as _rotten_next says.
 func _next_back(walker: Dictionary) -> void:
 	if walker.loads.is_empty():
 		_finish(walker)
@@ -358,16 +364,19 @@ func _back_to(state: Dictionary, walker: Dictionary, kind: String, item: String,
 	if best != 0:
 		return best
 	var far := INF
+	var is_pile := false
 	for id: int in Zones.storage_in(state, 0):
 		var build: Dictionary = state.builds[id]
 		var off := Plot.far_from(post, Plot.area(build))
-		if off > far or off == far and id > best:
+		var is_own := Storing.is_own_pile(build, item)
+		if is_pile and not is_own or is_pile == is_own and (off > far or off == far and id > best):
 			continue
 		if build.what == "fridge" or not Storing.wants(build, item) or trip.tried.has(id) or held.skip.has(id) \
 				or Homestead.carried_by(state, id) != "" or _room(state, id, item, like) <= 0:
 			continue
 		best = id
 		far = off
+		is_pile = is_own
 	return best
 
 
@@ -499,7 +508,9 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		if not Ages.is_waste(stop.item):
 			return
 	elif kind == "tidy":
-		if not Things.is_loose(build.what) and Storing.wants(build, stop.item):
+		# Goods on their way to their own stockpile are fine where they are, unless it's been set up for them since.
+		var is_moved: bool = stop.get("to_pile", false) and build.get("takes") == null
+		if not Things.is_loose(build.what) and Storing.wants(build, stop.item) and not is_moved:
 			return
 	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
 		return
@@ -556,8 +567,11 @@ func _throw_in(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 
 
 # Still in the trip's zone, in reach of its tables for a "menu" drop, and wanting the item as planning would
-# (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything).
+# (Stocking.is_wanted_for: a "fill" never goes in storage open to Anything). Tidying puts goods in their own stockpile
+# wherever it is.
 static func _is_for(state: Dictionary, zone: int, kind: String, id: int, build: Dictionary, item: String) -> bool:
+	if kind == "tidy" and Storing.is_own_pile(build, item):
+		return true
 	if Zones.zone_of(state, id) != zone or not Stocking.is_wanted_for(build, kind, item):
 		return false
 	return kind != "menu" or Stocking.reach(state, zone).has(id)
@@ -587,6 +601,7 @@ func _fall_back(walker: Dictionary) -> void:
 		for id in ids:
 			near[id] = Plot.middle_of(state.builds[id]).distance_to(walker.at)
 		ids.sort_custom(func(a, b): return near[a] < near[b] if near[a] != near[b] else a < b)
+		ids = _piles_first(state, ids, item)
 		_add_stop(trip, ids[0], item, mini(many, _room(state, ids[0], item, like)), kind, like)
 		return
 	if not _back_where_from(walker, item, like):

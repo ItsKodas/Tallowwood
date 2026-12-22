@@ -955,9 +955,10 @@ enum {STORAGE, PILE, LEFT_ALONE}
 
 # A Stocker's trip putting things away, with zone 0 and drops of kind "tidy", or {}. First marked goods (Storing.strays,
 # never dishes) in finished storage, a zone's or the back store's; only when none of them can go anywhere, piles (never
-# pallets, which are left for shops to use). Nearest from first, up to STOPS pick-ups, STACKS stacks and THINGS items, each
-# into back-store storage that wants it with room (not goods on the ground, not a fridge), set up for it first, then nearest
-# where it's picked up. An ingredient a kitchen reaches where it is, and cooks with, only goes where that kitchen reaches
+# pallets, which are left for shops to use); and last, what's in storage set to Anything but has a stockpile of its own with
+# room, unless a shop sells it from there. Nearest from first, up to STOPS pick-ups, STACKS stacks and THINGS items, each
+# into back-store storage that wants it with room (not goods on the ground, not a fridge): its own stockpile first, then set
+# up for it, then nearest where it's picked up. An ingredient a kitchen reaches where it is, and cooks with, only goes where that kitchen reaches
 # (see kept_in_reach). What has nowhere to go stays where it is. Nothing held in held, skipped or carried is planned with.
 # A zone's storage is read fresh each time, as the places cache doesn't hold it.
 static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) -> Dictionary:
@@ -971,11 +972,20 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 	# [how far from `from`, id, item, many], of marked goods first.
 	var marked := []
 	var piles := []
+	var mixed := []
 	var ids := []
 	for each: int in Zones.index(state):
 		if each != 0:
 			ids.append_array(Zones.storage_in(state, each))
 	ids.append_array(places.back)
+	# {item: [id, ...]} of the finished stockpiles, a shop's too.
+	var own_piles := {}
+	for id: int in ids:
+		var build: Dictionary = builds[id]
+		if Things.is_stockpile(build.what) and build.left <= 0 and not skip.has(id) and not carried.has(id):
+			own_piles.get_or_add(Things.BUILDS[build.what].only[0], []).append(id)
+	# {[zone, item]: whether a shop there sells it}, as it's asked (see _is_sold_in).
+	var sold := {}
 	# Back-store storage set up for something, for where things go (see _tidy_into).
 	var set_up := []
 	# Done for every stack in storage, so kept to as little as can be: for storage set to Anything, Storing.wants is what the
@@ -1004,35 +1014,56 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 		if zone != 0 and Zones.indexed_zone(state, id) != zone:
 			continue
 		var holds: Dictionary = kind[1]
-		# {item: many} of what can be taken here.
+		# {item: many} of what can be taken here, and of what it holds that has a stockpile.
 		var goods: Variant = null
+		var is_open: bool = does == STORAGE and takes == null and not own_piles.is_empty() and not Things.is_stockpile(build.what)
+		var for_piles := {}
 		for slot: Variant in slots:
 			if slot == null:
 				continue
 			var item: String = slot.item
+			if is_open and own_piles.has(item):
+				for_piles[item] = for_piles.get(item, 0) + slot.count
 			if does == STORAGE and (holds.has(item) if takes == null else Storing.wants(build, item)) or dishes.has(item) or Ages.is_waste(item):
 				continue
 			if goods == null:
 				goods = {item: slot.count}
 			else:
 				goods[item] = goods.get(item, 0) + slot.count
-		if goods == null:
+		if goods == null and for_piles.is_empty():
 			continue
 		var far := from.distance_to(middles[id] if middles.has(id) else Plot.middle_of(build))
 		var holding: Dictionary = held.from.get(id, {})
+		for item: String in for_piles:
+			var many: int = for_piles[item] - holding.get(item, 0)
+			if many > 0 and (middles.has(id) or not _is_sold_in(state, Zones.indexed_zone(state, id), item, sold)):
+				mixed.append([far, id, item, many])
+		if goods == null:
+			continue
 		for item: String in goods:
 			var many: int = goods[item] - holding.get(item, 0)
 			if many > 0:
 				(marked if does == STORAGE else piles).append([far, id, item, many])
 	var p := {"state": state, "held": held, "rooms": {}, "places": places, "cooks": _cooks_with(state, places), "carried": carried,
-		"kinds": kinds, "set_up": set_up}
-	for sources in [marked, piles]:
+		"kinds": kinds, "set_up": set_up, "own_piles": own_piles, "sold": sold}
+	for sources in [marked, piles, mixed]:
 		# Nearest first, a tie to the lower id, then by the item's name.
 		sources.sort()
+		p.only_piles = is_same(sources, mixed)
 		var trip := _tidy_load(p, sources)
 		if not trip.is_empty():
 			return trip
 	return {}
+
+
+# Whether any shop in the zone sells this good, open or closed, by name or as Everything here. kept is for what's been asked.
+static func _is_sold_in(state: Dictionary, zone: int, item: String, kept: Dictionary) -> bool:
+	var key := [zone, item]
+	if not kept.has(key):
+		kept[key] = Tills.in_zone(state, zone).any(func(id):
+			var list := Tills.list_of(state, id)
+			return list.get("everything", false) or item in list.items)
+	return kept[key]
 
 
 # What tidying does with a kind: [STORAGE, PILE or LEFT_ALONE (a pallet, or a fridge unless it's set up out the back), Storing.holds(what)], kept in kinds.
@@ -1086,7 +1117,11 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 			left -= many
 		if drops.is_empty():
 			continue
-		trip.pickups.append({"id": id, "item": item, "many": want - left})
+		var pickup := {"id": id, "item": item, "many": want - left}
+		# Nothing's wrong with where it is, so it's only taken while that's so (see Trips._pick_up).
+		if p.only_piles:
+			pickup.to_pile = true
+		trip.pickups.append(pickup)
 		for one in drops:
 			var drop := _entry(trip.drops, one[0], item, "tidy")
 			if drop.is_empty():
@@ -1100,8 +1135,9 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 	return trip if not trip.pickups.is_empty() else {}
 
 
-# Where the item tidied from this source goes next, or 0: back-store storage that wants it with room, set up for it first,
-# then nearest the source (a tie to the lower id), in every reach in keep. squares is kept from one call to the next for the
+# Where the item tidied from this source goes next, or 0: its nearest stockpile with room, the back store's before a shop's,
+# and a shop's only when no other shop sells it, as only that shop is stocked from there. Then, unless only_piles,
+# back-store storage that wants it with room, set up for it first, then nearest the source (a tie to the lower id), in every reach in keep. squares is kept from one call to the next for the
 # same source. like is how old the goods are.
 static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, keep: Array, squares: Array, like: Dictionary) -> int:
 	var state: Dictionary = p.state
@@ -1109,6 +1145,23 @@ static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, ke
 	var middles: Dictionary = places.at
 	var best := 0
 	var least := INF
+	for is_back: bool in [true, false]:
+		for id: int in p.own_piles.get(item, []):
+			if middles.has(id) != is_back or not is_kept(keep, id):
+				continue
+			var far: float = at.distance_to(Plot.middle_of(state.builds[id]))
+			if far > least or far == least and id > best or _room(p, id, item, true, like) <= 0:
+				continue
+			if not is_back:
+				var zone := Zones.indexed_zone(state, id)
+				if _zones_stocked(state).any(func(other): return other != zone and _is_sold_in(state, other, item, p.sold)):
+					continue
+			best = id
+			least = far
+		if best != 0:
+			return best
+	if p.only_piles:
+		return 0
 	for id: int in p.set_up:
 		var far: float = at.distance_to(middles[id])
 		if far > least or far == least and id > best or id == source:
