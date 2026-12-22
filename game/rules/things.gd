@@ -129,6 +129,9 @@ const _ITEMS := {
 	"copper_bars": {"name": "Copper bars", "tags": ["Building"]},
 	"copper_sheets": {"name": "Copper sheets", "tags": ["Building"]},
 	"copper_can": {"name": "Copper watering can", "many": "copper watering cans", "stack": 1, "tags": ["Farming", "Gear"]},
+	# From Hillcrest, only for the look of a kitchen.
+	"crockery": {"name": "Crockery", "one": "stack of crockery", "many": "stacks of crockery", "stack": 1, "tags": ["Gear"]},
+	"tea_towels": {"name": "Tea towels", "one": "rail of tea towels", "many": "rails of tea towels", "stack": 1, "tags": ["Gear"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -153,7 +156,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN] + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -270,10 +273,10 @@ const BUILDS := {
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
-	# Ordered from Hillcrest and set down from your hands, never built: the build tray shows them greyed.
-	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer", "is_ordered": true,
+	# Each comes back as itself when it's taken down, never as its bricks, as the ones sold by phone once cost none.
+	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 8, "planks": 4, "glass": 1}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer",
 		"about": "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift."},
-	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox", "is_ordered": true,
+	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "bricks": 4, "glass": 3}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox",
 		"about": "Keeps hot chips and wings hot for about 10 hours. A fryer beside it tips its batch straight in."},
 	"bin": {"name": "Wheelie bin", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
 		"about": "Rotten food goes in here, and it's gone."},
@@ -340,6 +343,12 @@ const BUILDS := {
 	# item is what it is in someone's hands: taking it down gives that one back, and it can be set down from there without building.
 	"wireless": {"name": "Radio", "in": "Comforts", "tab": "Looks", "cost": {"planks": 4, "glass": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "wireless",
 		"about": "Plays the stations on the dial. Click it to tune in."},
+	# Hillcrest's, for the look of a kitchen. They're in no tab and cost nothing, as they're only ever set down from someone's
+	# hands (is_set_down), on a table or a ledge as a radio is, and they count for nothing beside a seat.
+	"crockery": {"name": "Crockery", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.46, 0.28), "item": "crockery",
+		"about": "Plates and cups, stacked. From Hillcrest."},
+	"tea_towels": {"name": "Tea towels", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "tea_towels",
+		"about": "Three on a rail. From Hillcrest."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "tab": "Shopfront", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
@@ -590,9 +599,9 @@ static func builds_in(category: String) -> Array:
 	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what))
 
 
-# Bought from Hillcrest and set down from your hands: the tray shows it, but it can't be built or planned.
-static func is_ordered(what: String) -> bool:
-	return BUILDS[what].get("is_ordered", false)
+# Bought, and only ever set down from someone's hands. It has no cost, so building one would give it away.
+static func is_set_down(what: String) -> bool:
+	return BUILDS[what].has("item") and BUILDS[what].cost.is_empty()
 
 
 static func is_retired(what: String) -> bool:

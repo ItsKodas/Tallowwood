@@ -1906,8 +1906,8 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	# Town things are only ever set down from someone's hands.
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
+	# Town things and Hillcrest's are only ever set down from someone's hands.
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if not placing_plan and not Unlocks.is_open(state, what):

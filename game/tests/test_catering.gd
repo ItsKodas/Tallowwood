@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# The phone book's new pages: Hollis's wings by the pack, Hillcrest's fryer and hotbox, potatoes at Dot's and Kerr's, and
+# The phone book's new pages: Hollis's wings by the pack, Hillcrest's crockery and tea towels, potatoes at Dot's and Kerr's, and
 # setting a fryer or a hotbox down from your hands.
 
 const HERE := Vector2i(23, 5)
@@ -56,16 +56,17 @@ func test_hollis_sells_wings_in_fours(t):
 
 func test_hillcrest(t):
 	begin()
-	t.eq(Pages.BUSINESSES.catering.sells, {"fryer": 60, "hotbox": 80}, "")
-	t.eq(Pages.price("catering", {"fryer": 1, "hotbox": 1}), 140, "")
-	t.eq(order("catering", {"fryer": 1, "hotbox": 1}), "", "")
-	t.eq(land.state.money, 1000 - 140 - 15, "")
+	t.eq(Pages.BUSINESSES.catering.sells, {"crockery": 12, "tea_towels": 8}, "")
+	t.eq(Pages.price("catering", {"crockery": 1, "tea_towels": 1}), 20, "")
+	t.eq(order("catering", {"crockery": 1, "tea_towels": 1}), "", "")
+	t.eq(order("catering", {"fryer": 1}), Homestead.NONSENSE, "fryers are built now")
+	t.eq(land.state.money, 1000 - 20 - 15, "")
 	var one: Dictionary = land.state.orders.values()[0]
 	t.eq(one.due, (land.state.day + 2) * 24.0 + 10.0, "in 2 days at 10:00")
 	t.eq(Pages.fee("catering", Pages.EXPRESS), 35, "")
 	t.eq(Pages.due(land.state, "catering", Pages.EXPRESS), (land.state.day + 1) * 24.0 + 7.0, "")
 	var kind: Dictionary = Pages.BUSINESSES.catering
-	t.eq([kind.name, kind.short, kind.phone, kind.icon], ["Hillcrest Catering", "Hillcrest", "5550 0195", "fryer"], "")
+	t.eq([kind.name, kind.short, kind.phone, kind.icon], ["Hillcrest Catering", "Hillcrest", "5550 0195", "crockery"], "")
 	var meat: Dictionary = Pages.BUSINESSES.butcher
 	t.eq([meat.name, meat.short, meat.phone, meat.icon], ["Hollis Butchery & Deli", "Hollis's", "5550 0157", "wings"], "")
 	Pages.HIDDEN = _real
@@ -101,9 +102,8 @@ func test_set_down_fryer_and_hotbox(t):
 	t.eq(bar_count(SAM, "hotbox"), 1, "the hotbox comes back")
 	t.eq(land.request(SAM, "take_down", {"id": land.state.next_id - 2}), "", "")
 	t.eq(bar_count(SAM, "fryer"), 1, "and the fryer")
-	# They're ordered, never built.
-	give(SAM, {"planks": 8, "glass": 1})
-	t.eq(land.request(SAM, "place", {"what": "fryer", "cell": HERE, "turn": 0}), Homestead.NONSENSE, "")
+	# What's only ever set down is never built.
+	t.eq(land.request(SAM, "place", {"what": "crockery", "cell": HERE, "turn": 0}), Homestead.NONSENSE, "")
 	Pages.HIDDEN = _real
 
 
@@ -133,10 +133,10 @@ func test_delivery_rows(t):
 	t.eq(app.goods(), {"wings": 8}, "2 packs make 8 wings")
 	t.eq(app._boxes.wings.most, Bag.stack_of("wings") * Pages.STACKS / 4, "as many packs as a pallet takes")
 	app.show_one("catering")
-	t.eq(DeliveryApp.note("catering"), "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute.", "")
-	t.eq(DeliveryApp.note("butcher"), "", "")
-	t.eq(DeliveryApp.about("fryer"), "Fries 1 to 4 at a time. Set it down anywhere", "")
-	t.eq(DeliveryApp.about("hotbox"), "Keeps fried food hot. Set it down anywhere", "")
+	t.eq(DeliveryApp.note("butcher"), "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute.", "")
+	t.eq(DeliveryApp.note("catering"), "", "")
+	t.eq(DeliveryApp.about("crockery"), "A stack of plates and cups. For looks", "")
+	t.eq(DeliveryApp.about("tea_towels"), "A rail of three. For looks", "")
 	t.eq(DeliveryApp.about("wings"), "Fry 1 to 4 at a time. Drivers pay $8 a serve", "")
 	app.free()
 	leave_session()
@@ -148,7 +148,7 @@ func test_not_on_the_phone_while_hidden(t):
 	Pages.HIDDEN = ["butcher", "catering"]
 	var hidden: Array = Pages.HIDDEN.duplicate()
 	t.eq(order("butcher", {"wings": 4}), Homestead.NONSENSE, "the host refuses it too")
-	t.eq(order("catering", {"fryer": 1}), Homestead.NONSENSE, "")
+	t.eq(order("catering", {"crockery": 1}), Homestead.NONSENSE, "")
 	var app := DeliveryApp.new()
 	app.show_all()
 	var rows := app.get_children().filter(func(one): return one is BusinessRow)
@@ -165,7 +165,7 @@ func test_on_the_phone_now(t):
 	t.eq(_real, [], "nothing's hidden")
 	in_session()
 	t.eq(order("butcher", {"wings": 4}), "", "")
-	t.eq(order("catering", {"fryer": 1}), "", "")
+	t.eq(order("catering", {"crockery": 1}), "", "")
 	var app := DeliveryApp.new()
 	app.show_all()
 	var names: Array = app.get_children().filter(func(one): return one is BusinessRow).map(func(row): return row._kind.name)

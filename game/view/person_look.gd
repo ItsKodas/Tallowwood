@@ -315,6 +315,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = GoodsLook.BELL * HELD_BELL
 			most = 1
 			many = 1
+		"crockery", "tea_towels":
+			# Held out front, a little smaller, as the bell is.
+			piece = (GoodsLook.CROCKERY if item == "crockery" else GoodsLook.TEA_TOWELS) * HELD_BELL
+			most = 1
+			many = 1
 		"pumpkins", "pineapples", "lettuces":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
@@ -353,6 +358,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					TownThingsLook.valve_radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, Basis(Vector3.UP, PI))
 				"bell":
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
+				"crockery", "tea_towels":
+					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
