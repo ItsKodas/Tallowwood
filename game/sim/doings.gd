@@ -6,7 +6,7 @@ extends RefCounted
 
 # What a staff member can be said to be doing. make has the dish after it, as "make garden_salad".
 const WORDS := {
-	"coming": "On the way in", "stuck": "Nowhere to park", "leaving": "Heading home", "serving": "Serving", "till": "At the counter",
+	"coming": "On the way in", "stuck": "Nowhere to park", "leaving": "Heading home", "serving": "Serving", "till": "At the counter", "heading": "Heading over", "aside": "Standing aside",
 	"bringing": "Bringing an order", "telling": "Seeing to an order", "restocking": "Restocking", "tidying": "Tidying up", "binning": "Binning old food",
 	"watering": "Watering", "filling": "Filling their can", "picking": "Picking crops", "storing": "Storing crops",
 	"table": "At the prep table", "nothing": "Nothing to do",
@@ -18,7 +18,7 @@ const WORK := {
 }
 const MAKING := "Making %s"
 const WALKING := "Walking"
-const IDLE := "Having a breather"
+const IDLE := "Resting"
 # Between jobs they're still said to be at the last one for this long, so it never flickers.
 const LINGERS := 3.0
 
@@ -57,17 +57,21 @@ static func _busy_with(state: Dictionary, one: Dictionary, walker: Dictionary) -
 		return _trip(walker.trip)
 	if walker.get("order", 0) != 0:
 		return "telling" if walker.get("telling", false) else "bringing"
+	# Called to a till, they're serving from when they set off, not still at whatever they were doing.
+	if walker.get("till", 0) != 0:
+		return "serving"
+	if one.job != "needed" and walker.doing in ["to_post", "aside"]:
+		return "heading" if walker.doing == "to_post" else "aside"
 	if walker.has("farm") and walker.doing == "farming":
 		return _farming(state, walker)
 	if walker.carries != "" or walker.doing == "fetching":
 		return "serving"
 	if walker.doing == "at_post":
-		var till: int = Dishes.spot_for(state, one.post) if one.job == "counter" else walker.get("till", 0)
-		var build: Dictionary = state.builds.get(till, {})
+		var build: Dictionary = state.builds.get(Dishes.spot_for(state, one.post), {}) if one.job == "counter" else {}
 		if build.get("ticket") != null or build.get("waiting", 0) > 0:
 			return "serving"
 		return "till" if one.job == "counter" else "table" if one.job == "prep" else ""
-	return ""
+	return "heading" if walker.doing == "to_post" else ""
 
 
 static func _trip(trip: Dictionary) -> String:

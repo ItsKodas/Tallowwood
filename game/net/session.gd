@@ -585,12 +585,10 @@ func _tell_latencies() -> void:
 	_tell_everyone("latencies", {"host": me, "of": _latencies})
 
 
-# Nothing's sent while no staff are on, but for the once that says so.
+# Every second, with nobody on too: each may be lost on the way, and the last one says they've gone home.
 func _tell_doings() -> void:
-	var now := Doings.of_staff(world)
-	if not now.is_empty() or not _doings.is_empty():
-		_tell_everyone("doings", {"of": now})
-	_doings = now
+	_doings = Doings.of_staff(world)
+	_tell_everyone("doings", {"of": _doings})
 
 
 func _hear_pong(peer: int, player: String, id: int) -> void:

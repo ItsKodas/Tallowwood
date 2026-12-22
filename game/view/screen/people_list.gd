@@ -14,6 +14,7 @@ const LOOKS_EVERY := 0.5
 const HEADING := "Who's here: %d"
 const MORE := "and %d more"
 const UNTIL := "until %s"
+const TO := "to %s"
 const FOLD := "Click to fold this away"
 const UNFOLD := "Click to see what everyone's doing"
 # Names and doings are never cut narrower than this many letters.
@@ -21,7 +22,7 @@ const LEAST := 6
 # Walked at least this far between two looks: on the move.
 const MOVED := 0.3
 # Never over more of the screen's height than this.
-const MOST_HIGH := 0.5
+const MOST_HIGH := 0.6
 
 var is_folded := false:
 	set(value):
@@ -34,6 +35,7 @@ var _looked := INF
 var _rows := []
 # The rows as drawn, cut short, and how wide each column is.
 var _drawn := []
+var _shown := []
 var _widths := [0.0, 0.0, 0.0]
 # What it was last fitted for.
 var _fitted := []
@@ -85,10 +87,19 @@ func step(delta: float, folks: Folks, is_shown: bool, bar: Rect2, highest: float
 	if fit != _fitted:
 		_fitted = fit
 		highest = maxf(highest, roundf(get_parent_area_size().y * (1.0 - MOST_HIGH)))
-		# Beside the hotbar if it can be read there, or else over it, short of the middle, where I am.
-		if not _fit_in(beside, bottom - highest):
-			bottom = bar.position.y - Hud.GAP
-			_fit_in(half, bottom - highest)
+		# Beside the hotbar, or over it, short of the middle, where I am: whichever shows more people, then cuts their words shorter by the least,
+		# then the first.
+		var over := bar.position.y - Hud.GAP
+		var ways := [[beside, bottom, UNTIL], [beside, bottom, TO], [half, over, UNTIL]]
+		var best := []
+		var most := -1.0
+		for way: Array in ways:
+			var score := _fit_in(way[0], way[1] - highest, way[2])
+			if score > most:
+				most = score
+				best = way
+		_fit_in(best[0], best[1] - highest, best[2])
+		bottom = best[1]
 		position = Vector2(Hud.MARGIN, bottom - size.y).round()
 		_head.size = Vector2(size.x, _line() + PAD.y * 2.0)
 		_head.tooltip_text = UNFOLD if is_folded else FOLD
@@ -116,17 +127,18 @@ func _look(folks: Folks, seconds: float) -> Array:
 				_just.erase(player)
 			elif doing in [Doings.WALKING, Doings.IDLE]:
 				doing = _just[player][0]
-		out.append({"look": state.people[player].look, "name": player, "doing": doing, "until": ""})
-	var on := Session.staff_doings()
-	var firsts := out.map(func(row): return Names.first_of(row.name)) + on.keys().map(func(name): return Names.first_of(name))
-	for name in on:
-		var one: Variant = state.get("staff", {}).get(name)
-		if not one is Dictionary:
-			continue
+		out.append({"look": state.people[player].look, "name": player, "doing": doing, "until": "", "is_staff": false})
+	var said := Session.staff_doings()
+	var staff: Dictionary = state.get("staff", {})
+	# Someone let go since the host last said is left out.
+	var on := said.keys().filter(func(name): return name is String and staff.get(name) is Dictionary)
+	var firsts := out.map(func(row): return Names.first_of(row.name)) + on.map(func(name): return Names.first_of(name))
+	for name: String in on:
+		var one: Dictionary = staff[name]
 		# First names will do, unless two here share one.
 		var first := Names.first_of(name)
-		out.append({"look": Known.look_of(state, one.look, "car"), "name": first if firsts.count(first) < 2 else name, "doing": Doings.staff_words(on[name]),
-			"until": UNTIL % StaffTab.clock(one.end) if on[name] != "leaving" else ""})
+		out.append({"look": Known.look_of(state, one.look, "car"), "name": first if firsts.count(first) < 2 else name, "doing": Doings.staff_words(said[name]),
+			"until": StaffTab.clock(int(one.get("end", 0))) if not said[name] is String or said[name] != "leaving" else "", "is_staff": true})
 	return out
 
 
@@ -143,40 +155,50 @@ func _face_size() -> Vector2:
 	return Faces.of(_rows[0].look).get_size() * Brush.dot(WORDS) / Brush.screen_scale()
 
 
-# Cuts the rows to fit this room and sizes the list to them. Gives whether what everyone's doing could be kept whole.
-func _fit_in(wide: float, high: float) -> bool:
+# Cuts the rows to fit this room and sizes the list to them. Gives how good that is: more for each one shown, less for each
+# bit of width cut off their words, and nothing if it's too wide.
+func _fit_in(wide: float, high: float, until: String) -> float:
 	var heading := _wide(HEADING % _rows.size()) + BETWEEN + _wide("+")
 	var line := _line()
 	var each := maxf(line, _face_size().y)
 	_drawn = []
+	_shown = []
 	_widths = [0.0, 0.0, 0.0]
 	size = Vector2(heading + PAD.x * 2.0, line + PAD.y * 2.0).ceil()
 	if is_folded:
-		return size.x <= wide
+		return 1.0 if size.x <= wide else 0.0
 	size.y += PAD.y * 0.5
 	var room := floori((high - size.y) / each)
 	if room < 1:
-		return true
-	# The last line says how many more there are.
-	var most := _rows.size() if _rows.size() <= room else room - 1
-	_drawn = _rows.slice(0, most).map(func(row): return [row.name, row.doing, row.until])
+		return 1.0 if size.x <= wide else 0.0
+	# The last line says how many more there are. The last players in go first, then staff: what they're doing is what I'm here to see.
+	_shown = _rows.duplicate()
+	while _rows.size() > room and _shown.size() > room - 1:
+		var out := _shown.size() - 1
+		for i in range(_shown.size() - 1, 0, -1):
+			if not _shown[i].is_staff:
+				out = i
+				break
+		_shown.remove_at(out)
+	_drawn = _shown.map(func(row): return [row.name, row.doing, until % row.until if row.until != "" else ""])
 	for row: Array in _drawn:
 		for i in 3:
 			_widths[i] = maxf(_widths[i], _wide(row[i]))
-	var is_whole := true
+	var cut := 0.0
 	for i in [0, 1]:
 		var over := _across() + PAD.x * 2.0 - wide
 		if over <= 0.0:
 			break
-		is_whole = is_whole and i == 0
+		var was: float = _widths[i]
 		_widths[i] = maxf(_widths[i] - over, _wide("n".repeat(LEAST) + "…"))
 		for row: Array in _drawn:
 			if _wide(row[i]) > _widths[i]:
 				row[i] = Brush.trimmed(row[i], _widths[i], WORDS)
-	if most < _rows.size():
-		_drawn.append([MORE % (_rows.size() - most)])
+		cut += was - _widths[i]
+	if _shown.size() < _rows.size():
+		_drawn.append([MORE % (_rows.size() - _shown.size())])
 	size = Vector2(maxf(size.x, _across() + PAD.x * 2.0), size.y + each * _drawn.size()).ceil()
-	return is_whole and size.x <= wide
+	return 0.0 if size.x > wide else 1.0 + _shown.size() - minf(cut / wide, 0.9)
 
 
 func _across() -> float:
@@ -201,7 +223,7 @@ func _draw() -> void:
 		if row.size() == 1:
 			Brush.write(self, row[0], Vector2(PAD.x, at), PlainLook.FAINT, WORDS)
 		else:
-			draw_texture_rect(Faces.of(_rows[i].look), Rect2(Brush.snapped_on(self, Vector2(PAD.x, y + (each - face.y) / 2.0)), face), false)
+			draw_texture_rect(Faces.of(_shown[i].look), Rect2(Brush.snapped_on(self, Vector2(PAD.x, y + (each - face.y) / 2.0)), face), false)
 			var x := PAD.x + face.x + BETWEEN * 0.6
 			for column in 3:
 				if row[column] != "":
