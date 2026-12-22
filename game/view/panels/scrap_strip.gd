@@ -205,6 +205,9 @@ func _hear_answer(action: String, why: String) -> void:
 		_waiting = ""
 		_show()
 		_words.text = why
+	elif action == "scrap_done" and why != "" and _waiting == "done" and _mine() != piece:
+		# The host had let go of me just before I finished, so it's anyone's again, or gone.
+		closed.emit()
 	elif action == "scrap_done" and why != "" and _waiting == "done":
 		# Nowhere to put them: they stay on the bench until there is.
 		_waiting = ""
