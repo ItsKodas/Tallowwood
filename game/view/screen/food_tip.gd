@@ -14,14 +14,12 @@ const UNDER_WORDS := 1.0
 const BEFORE_WORDS := 6.0
 const BEFORE_ADVICE := 2.0
 
-var _title: String
-# Gives {share, stage, words, advice}, as Ages.left does.
+# Gives {name, share, stage, words, advice}, as SlotRow.left_under does.
 var _look: Callable
 var _left := {}
 
 
-func _init(title: String, look: Callable) -> void:
-	_title = title
+func _init(look: Callable) -> void:
 	_look = look
 	_left = look.call()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -29,14 +27,20 @@ func _init(title: String, look: Callable) -> void:
 
 
 func _ready() -> void:
+	get_tree().root.size_changed.connect(_fit)
 	_fit()
 
 
 func _process(_delta: float) -> void:
-	var left: Dictionary = _look.call()
-	if left.is_empty() or left == _left:
+	var left: Dictionary = _look.call() if _look.is_valid() else {}
+	# Gone, or gone off: there's no bar for it any more, and the next move of the mouse says what there is.
+	if left.is_empty():
+		if get_window() != get_tree().root:
+			get_window().hide()
 		return
-	var is_same_words: bool = left.words == _left.words and left.advice == _left.advice
+	if left == _left:
+		return
+	var is_same_words: bool = left.name == _left.name and left.words == _left.words and left.advice == _left.advice
 	_left = left
 	if is_same_words:
 		queue_redraw()
@@ -45,8 +49,8 @@ func _process(_delta: float) -> void:
 
 
 func _fit() -> void:
-	var each := Pixels.of(self)
-	var row := Brush.words_size(_title).x + BEFORE_WORDS * each + Brush.words_size(_left.words).x
+	var each := _each()
+	var row := Brush.words_size(_left.name).x + BEFORE_WORDS * each + Brush.words_size(_left.words).x
 	var advice := Brush.words_size(_left.advice)
 	var high := _bar_at(each) + HIGH * each
 	if _left.advice != "":
@@ -55,15 +59,21 @@ func _fit() -> void:
 	queue_redraw()
 
 
+# A chunky pixel of the game's window. A tip has a small window of its own, so Pixels.of would go by that.
+static func _each() -> float:
+	var root: Window = Engine.get_main_loop().root
+	return Pixels.each(root.get_visible_rect().size.y, root.size.y)
+
+
 # How far down the bar is.
 static func _bar_at(each: float) -> float:
 	return Brush.words_size("A").y + UNDER_WORDS * each
 
 
 func _draw() -> void:
-	var each := Pixels.of(self)
+	var each := _each()
 	var colour: Color = COLOURS[_left.stage]
-	Brush.write(self, _title, Vector2(0.0, Brush.line_up()), Brush.LIGHT)
+	Brush.write(self, _left.name, Vector2(0.0, Brush.line_up()), Brush.LIGHT)
 	Brush.write(self, _left.words, Vector2(size.x - Brush.words_size(_left.words).x, Brush.line_up()), colour)
 	var corner := Brush.snapped_on(self, Vector2(0.0, _bar_at(each)))
 	var long := floorf(size.x / each)

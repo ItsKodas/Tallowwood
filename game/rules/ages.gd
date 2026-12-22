@@ -246,7 +246,7 @@ static func left(slot: Dictionary, place := "", in_shop := false) -> Dictionary:
 		var till_six := fposmod(6.0 - now, 24.0)
 		var is_new := in_fridge and day_of(slot) >= today
 		return {"share": clampf((till_six + (24.0 if is_new else 0.0)) / 48.0, 0.0, 1.0), "stage": stage(slot, in_fridge),
-			"words": "Till tomorrow night" if is_new else "Till tonight", "advice": "" if in_fridge else "It keeps a day longer in a fridge."}
+			"words": "Till tomorrow night" if is_new else "Till tonight", "advice": "" if in_fridge or day_of(slot) < today else "It keeps a day longer in a fridge."}
 	if not LIVES.has(item):
 		return {}
 	var hours := hours_left(slot)
