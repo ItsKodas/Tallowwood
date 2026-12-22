@@ -215,6 +215,8 @@ var _chat_id := 0
 var _stopped_at := -SECOND_CLICK_MSEC
 # On my way to bed after Z, or null.
 var _to_bed: ToBed = null
+# The hour I asked to be woken at today when I get there, or 0 for in the morning.
+var _wakes_at := 0.0
 # The selection card is made again when what's picked out or the land changes, or what it was made for: whether it shows,
 # the side, and where I stand for a roof, a string or a move, which go by reach.
 var _card_is_old := true
@@ -1149,6 +1151,9 @@ func _on_changed(change: Dictionary) -> void:
 				var buyers: Array = change.get("buyers", [])
 				var came := "The things from town for %s are here" % TownWords.names(buyers) if change.from == TownTrade.FROM and not buyers.is_empty() else "Your delivery from %s is here" % Pages.BUSINESSES[change.from].name
 				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
+			"woke":
+				if change.name == Session.me:
+					around.news.say("You're up. It's %s" % Day.words(Session.state.hour), 5.0)
 			"taxi":
 				_heard_taxi(change)
 			"put_off":
@@ -2130,7 +2135,11 @@ func _what_now() -> Array:
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
-		return [{"words": "%d of %d asleep" % [asleep, here.size()] if here.size() > 1 else "Good night"}, Keys.part("sleep"), {"words": "Get up"}]
+		var wake := Homestead.wake_of(state.people[Session.me])
+		var words := "Asleep until %s" % Day.words(wake) if wake > 0.0 else "Good night"
+		if here.size() > 1:
+			words = "%d of %d asleep" % [asleep, here.size()] + (", you until %s" % Day.words(wake) if wake > 0.0 else "")
+		return [{"words": words}, Keys.part("sleep"), {"words": "Get up"}]
 	if _to_bed != null:
 		return [{"words": "Going to bed"}, {"key": "Esc"}, {"words": "Stop"}]
 	if folks.is_seated() and hands.mode == "" and panel == null and not map.visible:
@@ -2432,7 +2441,7 @@ func sleep() -> void:
 	if _to_bed != null:
 		_to_bed = null
 	elif panel is SleepPanel:
-		_go_to_sleep(panel.bed)
+		_go_to_sleep(panel.bed, 0.0)
 	else:
 		ask_to_sleep(0)
 
@@ -2454,13 +2463,15 @@ func ask_to_sleep(bed: int) -> void:
 	asking.taken.connect(func(): around.news.say(Homestead.TAKEN, 4.0))
 
 
-func _go_to_sleep(bed: int) -> void:
+# wake is the hour to get up today, or 0 for in the morning.
+func _go_to_sleep(bed: int, wake: float) -> void:
 	close_panel()
 	hands.stop()
+	_wakes_at = wake
 	if bed != 0 and Session.state.builds.has(bed) and hands.why_not_reach(Session.state.builds[bed]) != "":
 		_head_for_bed([], bed)
 		return
-	Session.ask("lie_down", {"bed": bed})
+	Session.ask("lie_down", {"bed": bed, "wake": wake})
 
 
 # Off to the bed I said yes to, or else the nearest free one, unless there isn't one any more.
@@ -2504,7 +2515,7 @@ func _walk_to_bed(seconds: float) -> void:
 	# There, even if I was beside it already. Then the host lets me in, or someone else was first, or it's taking too long.
 	if _to_bed.is_there() and not _to_bed.has_asked:
 		_to_bed.has_asked = true
-		Session.ask("lie_down", {"bed": _to_bed.bed})
+		Session.ask("lie_down", {"bed": _to_bed.bed, "wake": _wakes_at})
 	elif _to_bed.is_there():
 		_to_bed.waited += seconds
 		if _to_bed.waited > ToBed.WAITS:

@@ -41,7 +41,7 @@ const ACTIONS := [
 	{"id": "business", "group": "Panels", "name": "Business", "tip": "Run the business: what's sold, staff, the sign and today's takings", "keys": [{"key": KEY_Y}], "heard": [ON_FOOT]},
 	{"id": "map", "group": "Panels", "name": "Map", "tip": "The big map", "keys": [{"key": KEY_M}], "heard": [ON_FOOT, MAP]},
 	{"id": "build_mode", "group": "Panels", "name": "Build mode", "tip": "Build mode", "keys": [{"key": KEY_B}], "heard": [ON_FOOT, BUILD, MAP]},
-	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, from 8:00 pm", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
+	{"id": "sleep", "group": "Panels", "name": "Sleep", "tip": "Sleep, or have a nap by day", "keys": [{"key": KEY_Z}], "heard": [ON_FOOT]},
 	{"id": "turn_left", "group": "Camera", "name": "Turn view left", "tip": "Turn the view", "keys": [{"key": KEY_Q}], "heard": [ON_FOOT, BUILD]},
 	{"id": "turn_right", "group": "Camera", "name": "Turn view right", "tip": "Turn the view", "keys": [{"key": KEY_E}], "heard": [ON_FOOT, BUILD]},
 	{"id": "zoom_out", "group": "Camera", "name": "Zoom out", "tip": "Zoom. Ctrl + scroll does it too", "keys": [{"key": KEY_MINUS}, {"key": KEY_KP_SUBTRACT}], "heard": [ON_FOOT, BUILD]},

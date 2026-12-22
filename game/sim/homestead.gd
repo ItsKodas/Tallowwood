@@ -1262,7 +1262,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"carry":
 			return _carry(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"lie_down":
-			return _lie_down(name, args.bed) if _are(args, {"bed": TYPE_INT}) else NONSENSE
+			return _lie_down(name, args.bed, args.get("wake", 0.0)) if _are(args, {"bed": TYPE_INT}) and _may_be(args, {"wake": TYPE_FLOAT}) else NONSENSE
 		"get_up":
 			set_person(name, {"asleep": false, "bed": 0, "seat": {}})
 			return ""
@@ -2956,7 +2956,14 @@ func tick(seconds: float) -> void:
 	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
 	if connected().is_empty() or state.get("awaits_start", false):
 		return
-	state.hour += seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	var later: float = state.hour + seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	# Never past when someone wants waking.
+	for name in connected():
+		var wake := wake_of(state.people[name])
+		if wake > 0.0:
+			later = minf(later, maxf(wake, state.hour))
+	state.hour = later
+	_wake_up()
 	# Real seconds, whatever the night is doing: oil doesn't hurry.
 	state.cook_clock = state.get("cook_clock", 0.0) + seconds
 	# The host reads it straight off the state, so it never runs a counter of its own.
@@ -2989,6 +2996,21 @@ func tick(seconds: float) -> void:
 		end_day()
 
 
+# When someone who's asleep wants to wake up today, or 0 for in the morning, or if they're up.
+static func wake_of(person: Dictionary) -> float:
+	return person.get("wake", 0.0) if person.asleep else 0.0
+
+
+# Whoever wanted to be up by now gets up, and everyone's clock is right as they do.
+func _wake_up() -> void:
+	for name in connected():
+		var wake := wake_of(state.people[name])
+		if wake > 0.0 and state.hour >= wake:
+			set_person(name, {"asleep": false, "bed": 0, "seat": {}, "wake": 0.0})
+			change({"do": "woke", "name": name})
+			_until_clock = 0.0
+
+
 # Whether everyone here went to bed before the evening, so the rest of the day is going by fast.
 static func is_fast_forward(in_state: Dictionary) -> bool:
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
@@ -3005,7 +3027,11 @@ static func is_hurrying(in_state: Dictionary) -> bool:
 	return asleep > 0 and asleep * 2 >= here.size()
 
 
-func _lie_down(name: String, bed: int) -> String:
+# wake is when they want to get up again today, up to when the evening starts, or 0 for in the morning. If it's gone by
+# while they walked to bed, they still have a short nap.
+func _lie_down(name: String, bed: int, wake := 0.0) -> String:
+	if not is_finite(wake) or wake < 0.0 or wake > Day.CAN_SLEEP_FROM:
+		return NONSENSE
 	if bed != 0:
 		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
 			return GONE
@@ -3014,7 +3040,9 @@ func _lie_down(name: String, bed: int) -> String:
 			return off
 		if state.people.values().any(func(person): return person.bed == bed):
 			return TAKEN
-	set_person(name, {"asleep": true, "bed": bed, "seat": {}})
+	if wake > 0.0:
+		wake = maxf(wake, state.hour + Day.SHORTEST_NAP) if state.hour < Day.CAN_SLEEP_FROM else 0.0
+	set_person(name, {"asleep": true, "bed": bed, "seat": {}, "wake": wake})
 	return ""
 
 

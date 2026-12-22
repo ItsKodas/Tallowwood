@@ -7,6 +7,8 @@ const STARTS := 6.0
 const SECONDS_AN_HOUR := 60.0
 const CAN_SLEEP_FROM := 20.0
 const PASS_OUT := 27.0
+# Going to bed by day, the soonest anyone can ask to be woken, in hours.
+const SHORTEST_NAP := 0.25
 const SORE_AFTER_SWAG := 8.0
 const SORE_AFTER_GROUND := 12.0
 const SORE_ALL_DAY := PASS_OUT
@@ -24,6 +26,11 @@ static func traffic(hour: float) -> float:
 			return lerpf(TRAFFIC[before], TRAFFIC[at], clampf((hour - before) / maxf(at - before, 0.01), 0.0, 1.0))
 		before = at
 	return TRAFFIC[before]
+
+
+# When someone going to bed now could ask to be woken today: on each hour up to the evening.
+static func wake_hours(hour: float) -> Array:
+	return range(ceili(hour + SHORTEST_NAP), int(CAN_SLEEP_FROM) + 1).map(func(at): return float(at))
 
 
 # "6:15 am", in quarters of an hour so it's calm to look at.
