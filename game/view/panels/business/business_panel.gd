@@ -14,6 +14,8 @@ signal pick(name: String)
 # A pencil: I'd like to call a till, or the shop, something.
 signal rename_till(till: int)
 signal rename_zone(zone: int)
+# A till's Edit: I'd like to change what it sells.
+signal edit_till(till: int)
 
 const COUNTERS := "Counters"
 const STAFF := "Staff"
@@ -121,6 +123,14 @@ func card_of(till: int) -> TillCard:
 	return _cards.get(till)
 
 
+# Scrolled so this till's card shows, for coming back to it. It waits for the cards to be laid out.
+func go_to(till: int) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_inside_tree() and _cards.has(till):
+		_scroll.ensure_control_visible(_cards[till])
+
+
 func show_tab(name: String) -> void:
 	if not name in TABS:
 		return
@@ -222,11 +232,10 @@ func _draw_head() -> void:
 
 
 func _draw_body() -> void:
-	# Whether each card's + Add is open stays, so a friend's till finishing shuts nothing, and so does a Keep back
-	# number everyone hasn't heard yet.
+	# A Keep back number everyone hasn't heard yet stays when a friend's till finishing draws them again.
 	var kept := {}
 	for id in _cards:
-		kept[id] = {"is_adding": _cards[id].is_adding, "keep_boxes": _cards[id].keep_boxes}
+		kept[id] = {"keep_boxes": _cards[id].keep_boxes}
 	for part in _list.get_children():
 		_list.remove_child(part)
 		part.queue_free()
@@ -236,6 +245,7 @@ func _draw_body() -> void:
 		var card := TillCard.new(id, kept.get(id, {}))
 		card.hovered.connect(_hovered)
 		card.rename.connect(rename_till.emit)
+		card.edit.connect(edit_till.emit)
 		card.touched.connect(func(till: int): changed[till] = true)
 		_cards[id] = card
 		_list.add_child(card)

@@ -398,7 +398,7 @@ func _process(delta: float) -> void:
 	_keep_holding_f(delta)
 	var is_in := Session.is_in()
 	# Y waits for me on my own, as the menus do.
-	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel
+	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel or panel is SellPanel and panel.is_edit
 	screen.rests = not is_in
 	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
 	screen.is_covered = map.visible
@@ -1798,6 +1798,7 @@ func open_business(open_tab := "", open_zone := -1) -> void:
 		_picking_post = name)
 	business.rename_till.connect(_rename_till)
 	business.rename_zone.connect(_rename_zone)
+	business.edit_till.connect(_edit_till)
 	_open(business)
 
 
@@ -1999,9 +2000,21 @@ func _ask_new_tills(delta: float) -> void:
 
 
 func _open_sell(id: int) -> void:
-	var sells := SellPanel.new(id)
-	sells.card.rename.connect(_rename_till)
-	_open(sells)
+	_open(SellPanel.new(id))
+
+
+# Y's Edit. Y comes back to the same till once it's done.
+func _edit_till(id: int) -> void:
+	_open(SellPanel.new(id, true))
+
+
+func _close_sell() -> void:
+	var till: int = panel.ids[0] if panel.is_edit else 0
+	close_panel()
+	if till != 0 and Session.state.builds.has(till):
+		open_business(BusinessPanel.COUNTERS, Zones.zone_of(Session.state, till))
+		if panel is BusinessPanel:
+			panel.go_to(till)
 
 
 func _can_ask() -> bool:
@@ -2018,7 +2031,7 @@ func _open(with: ChunkyPanel) -> void:
 	take_over()
 	close_panel()
 	panel = with
-	panel.connect("closed", close_panel)
+	panel.connect("closed", _close_sell if panel is SellPanel else close_panel)
 	_sounds.play("store_open" if panel is StoragePanel else "open_up")
 	add_child(panel)
 	move_child(panel, around.get_index())
@@ -2682,7 +2695,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_to_bed = null
 		# Over build mode, it goes before anything there does.
 		elif panel is SellPanel and not around.has_menu():
-			close_panel()
+			_close_sell()
 		elif build_mode.is_on and not around.has_menu() and hands.is_dragging():
 			hands.call_off_drag()
 		elif build_mode.is_on and not around.has_menu() and hands.has_selection():

@@ -1,22 +1,26 @@
 class_name SellPanel
 extends ChunkyPanel
 
-# Asks what a counter, bell or honesty box I've just put up will sell, as a new one sells nothing. It's the till's card from Y
-# with everything it can sell laid out. More of the same kind finished while it's open join in, and sell what the first does,
-# till someone changes one of them on its own.
+# What a counter, bell or honesty box sells, picked from what we've come across (ShopPicker). It asks by itself about one I've
+# just put up, as a new one sells nothing, and Edit in Y opens it for any other. More of the same kind finished while it's
+# asking join in, and sell what the first does, till someone changes one of them on its own.
 
 signal closed
 
 const ONE := "What will it sell?"
 const MANY := "What will these %d sell?"
-const LATER := "Click what it sells, and click again to take it off. Change it any time in Business (%s)."
+const EDITING := "What %s sells"
+const HOW := "Click what it sells, and click again to take it off."
+const LATER := HOW + " Change it any time in Business (%s)."
 const LEAST_LIST := 60.0
 
 # The first is the one on the card.
 var ids: Array[int] = []
 # How much of the window it can take up. Main says.
 var room := Vector2.INF
-var card: TillCard
+var picker: ShopPicker
+# Opened from Y's Edit, and Y comes back after.
+var is_edit := false
 
 var _title := Chunky.label(ONE, Chunky.TITLE)
 var _scroll: ChunkyScroll
@@ -27,22 +31,24 @@ var _settled := {}
 var _is_touched := false
 
 
-func _init(till: int) -> void:
+func _init(till: int, from_y := false) -> void:
 	ids = [till]
-	card = TillCard.new(till, {"is_adding": true})
-	card.touched.connect(func(_till: int): _is_touched = true)
+	is_edit = from_y
+	picker = ShopPicker.new(till)
+	picker.touched.connect(func(): _is_touched = true)
 	_matched = _shape(till)
-	_scroll = ChunkyScroll.new(card)
+	_scroll = picker.scroll
 	_scroll.at_most = LEAST_LIST
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
-	super([_title, Chunky.paragraph(LATER % Keys.cap("business"), TillCard.WIDTH, Brush.WORDS - 1, Chunky.FAINT), _scroll, done])
+	_say_title()
+	super([_title, Chunky.paragraph(HOW if is_edit else LATER % Keys.cap("business"), ShopPicker.WIDTH, Brush.WORDS - 1, Chunky.FAINT), picker, done])
 
 
 # Whether another that's just gone up can join these.
 func takes(till: int) -> bool:
 	var builds: Dictionary = Session.state.builds
-	return not till in ids and builds.has(till) and builds.has(ids[0]) and builds[till].what == builds[ids[0]].what \
+	return not is_edit and not till in ids and builds.has(till) and builds.has(ids[0]) and builds[till].what == builds[ids[0]].what \
 		and Zones.zone_of(Session.state, till) == Zones.zone_of(Session.state, ids[0])
 
 
@@ -60,11 +66,7 @@ func refresh() -> void:
 	if not state.builds.has(ids[0]):
 		closed.emit()
 		return
-	if card.is_old():
-		card.redraw()
-	else:
-		card.show_waiting()
-	card.show_keep()
+	picker.refresh()
 	for till in ids.slice(1):
 		if not state.builds.has(till) or _settled.has(till) and _shape(till) != _matched:
 			ids.erase(till)
@@ -80,7 +82,7 @@ func refresh() -> void:
 
 
 func _say_title() -> void:
-	_title.text = ONE if ids.size() == 1 else MANY % ids.size()
+	_title.text = EDITING % Tills.name_of(Session.state, ids[0]) if is_edit else ONE if ids.size() == 1 else MANY % ids.size()
 
 
 # Everything about a till's list that's matched, in the same order however it was picked.

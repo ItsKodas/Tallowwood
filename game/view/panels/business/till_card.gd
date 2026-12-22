@@ -3,8 +3,8 @@ extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
 # sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
-# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. + Add opens a grid of
-# everything it can sell. Every click asks the host to set a value, never to flip one, so two friends clicking the same
+# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. Edit opens
+# everything it could sell in a window of its own (SellPanel). Every click asks the host to set a value, never to flip one, so two friends clicking the same
 # tile agree.
 
 # The pointer's come onto it, or gone: its till is outlined on the land while it's on it.
@@ -13,11 +13,13 @@ signal hovered(till: int, is_in: bool)
 signal touched(till: int)
 # Its pencil: I'd like to call it something.
 signal rename(till: int)
+# Its Edit: I'd like to change what it sells.
+signal edit(till: int)
 
 const WIDTH := 470.0
 const WORDS := StorageApp.WORDS
 const WAITING := "%d waiting"
-const ADD := "+ Add"
+const EDIT := "Edit"
 const KEEP_BACK := "Keep back"
 # In front of its - and +, and what that means, under the tiles.
 const KEEP := "Keep"
@@ -26,7 +28,7 @@ const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only
 const KEEP_FOR := KEEP_BACK + ": %s"
 const LEFT_FOR_US := "Drivers leave this many for us, at every till"
 const RENAME := "Rename"
-# What a driver pays for one, on its tile and in + Add's grid, and over each.
+# What a driver pays for one, on its tile and in Edit's window, and over each.
 const PRICE := "$%d"
 const PRICE_COLOR := PlainLook.RATINGS.okay
 const SELLS_FOR := "%s, $%d each"
@@ -38,7 +40,7 @@ const FOR_SALE := "For sale now:\n%s"
 const NONE_FOR_SALE := "Nothing here to sell yet"
 const NAMES := 8
 const RANGE_SECONDS := 0.5
-# Over a tile's x, and over what's lit in + Add's grid.
+# Over a tile's x, and over what's lit in Edit's window.
 const STOP_SELLING := "Stop selling %s"
 # Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
 # unlike them so it isn't pressed for +.
@@ -75,22 +77,17 @@ var keep_boxes := {}
 # {Every dish, Pastries or Everything here: PixelLabel}, the least and most of what it sells now goes for.
 var ranges := {}
 var _until_range := 0.0
-var add_button: ChunkyButton
-# Whether + Add's grid is open. It stays when the card's drawn again.
-var is_adding := false
+var edit_button: ChunkyButton
 
-# {thing: ChunkyButton} in + Add's grid.
-var _grid := {}
 var _body := Chunky.stack([], 6)
 # The list it was drawn from, so a change that leaves the list alone only changes the waiting count.
 var _drawn: Variant = null
 var _drawn_name := ""
 
 
-# kept is {is_adding, keep_boxes} from the card it takes over from, when the list is drawn again.
+# kept is {keep_boxes} from the card it takes over from, when the list is drawn again.
 func _init(till_id: int, kept := {}) -> void:
 	till = till_id
-	is_adding = kept.get("is_adding", false)
 	keep_boxes = kept.get("keep_boxes", {})
 	super([_body], 8.0)
 	line = EDGE
@@ -100,14 +97,6 @@ func _init(till_id: int, kept := {}) -> void:
 	mouse_entered.connect(func(): hovered.emit(till, true))
 	mouse_exited.connect(func(): hovered.emit(till, false))
 	redraw()
-
-
-func grid_button(thing: String) -> ChunkyButton:
-	return _grid.get(thing)
-
-
-func grid_items() -> Array:
-	return _grid.keys()
 
 
 # Whether its list or its name has changed since it was drawn.
@@ -125,7 +114,6 @@ func redraw() -> void:
 	offs = {}
 	keep_boxes = {}
 	ranges = {}
-	_grid = {}
 	var state := Session.state
 	var build: Dictionary = state.builds.get(till, {})
 	if build.is_empty():
@@ -162,8 +150,6 @@ func redraw() -> void:
 		var means := Chunky.label(KEEP_MEANS, WORDS, Chunky.FAINT)
 		means.wraps_at = WIDTH - 16.0
 		_body.add_child(means)
-	if is_adding:
-		_body.add_child(_adding(build.what, listed))
 	for good in keep_boxes:
 		if going.has(good) and is_instance_valid(going[good]):
 			keep_boxes[good].take_over(going[good])
@@ -269,40 +255,16 @@ func _sells(listed: Array) -> Control:
 	empty_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	empty_words.visible = listed.is_empty()
 	flow.add_child(empty_words)
-	add_button = ChunkyButton.new([{"words": ADD, "size": WORDS}], func():
-		is_adding = not is_adding
-		redraw())
-	add_button.pad = StorageApp.Chip.ROOM
-	add_button.is_main = is_adding
-	flow.add_child(add_button)
+	edit_button = ChunkyButton.new([{"icon": "pencil"}, {"words": EDIT, "size": WORDS}], func(): edit.emit(till))
+	edit_button.pad = StorageApp.Chip.ROOM
+	edit_button.tooltip_text = "Change what it sells"
+	# With nothing on sale it's the next thing to do.
+	edit_button.is_main = listed.is_empty()
+	flow.add_child(edit_button)
 	return flow
 
 
-# Everything this till can sell, the two chips as words and the rest as icons, lit when it's on the list already. Clicking
-# one puts it on, and a lit one comes off.
-func _adding(what: String, listed: Array) -> Control:
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 2)
-	flow.add_theme_constant_override("v_separation", 2)
-	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for thing in CHIP_WORDS.keys() + Things.GOODS + Dishes.ALL:
-		# Hundreds of pastries: Everything here sells them, so they have no chip each.
-		if _grid.has(thing) or not Tills.can_list(what, thing) or Pastries.is_pastry(thing):
-			continue
-		var on_press := _ask.bind("till_sells", {"id": till, "what": thing, "is_on": not thing in listed})
-		var button := ChunkyButton.new([{"words": CHIP_WORDS[thing], "size": WORDS}] if CHIP_WORDS.has(thing) else [{"icon": thing}, {"words": PRICE % Things.ITEMS[thing].price, "size": WORDS}], on_press)
-		button.pad = Vector2(3.0, 3.0)
-		button.is_main = thing in listed
-		if button.is_main:
-			button.tooltip_text = STOP_SELLING % words_for(thing)
-		elif not CHIP_WORDS.has(thing):
-			button.tooltip_text = SELLS_FOR % [Things.ITEMS[thing].name, Things.ITEMS[thing].price]
-		_grid[thing] = button
-		flow.add_child(button)
-	return flow
-
-
-# One thing on its list, in a small box: its icon and price, named on hover as + Add's are (or its words, for the two word
+# One thing on its list, in a small box: its icon and price, named on hover (or its words, for the two word
 # tiles), then for a good its Keep back (how many drivers leave for us, the same in every zone), then the x.
 func _tile(thing: String) -> ChunkyPanel:
 	var is_words := CHIP_WORDS.has(thing)

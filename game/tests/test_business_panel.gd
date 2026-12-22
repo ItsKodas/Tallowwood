@@ -131,16 +131,20 @@ func test_an_empty_list_says_so(t):
 func test_chips_set_rather_than_toggle(t):
 	in_session()
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, a_cafe()))
-	var card: TillCard = panel.card_of(counter_id)
-	card.add_button.pressed.emit()
-	card.grid_button("tomatoes").pressed.emit()
-	card.grid_button("tomatoes").pressed.emit()
-	t.eq(Tills.list_of(land.state, counter_id).items, ["tomatoes"], "twice is still on")
+	var asks := []
+	panel.edit_till.connect(func(till): asks.append(till))
+	panel.card_of(counter_id).edit_button.pressed.emit()
+	t.eq(asks, [counter_id], "Edit asks for this till's window")
+	var edit: SellPanel = await shown(SellPanel.new(counter_id, true))
+	edit.picker.show_filter(ShopPicker.ALL)
+	edit.picker.picks.tomatoes.pressed.emit()
+	t.eq(Tills.list_of(land.state, counter_id).items, ["tomatoes"], "a click puts it on")
+	edit.free()
 	panel.refresh_for({"do": "build", "id": counter_id})
 	panel.card_of(counter_id).offs.tomatoes.pressed.emit()
 	t.eq(Tills.list_of(land.state, counter_id).items, [], "the chip's x takes it off")
 	var box_card: TillCard = panel.card_of(box_id)
-	t.ok(box_card.grid_items().all(func(item): return not Dishes.is_dish(item)), "a box sells no dishes")
+	t.ok(ShopPicker.known(land.state, Tills.BOX).all(func(item): return not Dishes.is_dish(item)), "a box sells no dishes")
 	t.ok(not box_card.tiles.has(Tills.EVERY_DISH), "")
 	panel.free()
 	leave_session()
@@ -185,7 +189,7 @@ func test_every_good_shows_its_keep_back(t):
 	t.ok(off.get_global_rect().position.x - plus.get_global_rect().end.x >= TillCard.BEFORE_X, "%s from + to x" % (off.get_global_rect().position.x - plus.get_global_rect().end.x))
 	t.ok(off is TillCard.Off and not plus is TillCard.Off, "")
 	t.eq(off.tooltip_text, TillCard.STOP_SELLING % Things.ITEMS.wood.name, "")
-	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [TillCard.SELLS_FOR % [Things.ITEMS.wood.name, Things.ITEMS.wood.price], TillCard.SELLS_FOR % [Things.ITEMS.fruit_cup.name, Things.ITEMS.fruit_cup.price]], "named and priced on hover, as + Add's icons are")
+	t.eq([card.tiles.wood.tooltip_text, bell.tiles.fruit_cup.tooltip_text], [TillCard.SELLS_FOR % [Things.ITEMS.wood.name, Things.ITEMS.wood.price], TillCard.SELLS_FOR % [Things.ITEMS.fruit_cup.name, Things.ITEMS.fruit_cup.price]], "named and priced on hover")
 	t.ok(card.tiles[Tills.EVERY_DISH].find_children("*", "PixelLabel", true, false).any(func(label): return label.text == "Every dish"), "")
 	panel.free()
 	leave_session()
@@ -312,7 +316,7 @@ func test_a_long_list_fits_its_card(t):
 	var card: TillCard = panel.card_of(counter_id)
 	t.eq(card.tiles.size(), Things.GOODS.size() + 2, "")
 	t.ok(card.size.x <= TillCard.WIDTH + 0.5, "as wide as ever: %s" % card.size.x)
-	for part: Control in card.tiles.values() + [card.add_button]:
+	for part: Control in card.tiles.values() + [card.edit_button]:
 		t.ok(card.get_global_rect().encloses(part.get_global_rect()), "%s is whole in its card" % part)
 	var rows := {}
 	for tile: Control in card.tiles.values():
@@ -367,11 +371,8 @@ func test_the_take_orders_switch_sets_a_value(t):
 func test_one_line_per_person_per_till_on_closing(t):
 	in_session()
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, a_cafe()))
-	panel.card_of(counter_id).add_button.pressed.emit()
-	panel.card_of(counter_id).grid_button("tomatoes").pressed.emit()
-	panel.card_of(counter_id).grid_button("wood").pressed.emit()
-	panel.card_of(box_id).add_button.pressed.emit()
-	panel.card_of(box_id).grid_button("wood").pressed.emit()
+	for each in [[counter_id, "tomatoes"], [counter_id, "wood"], [box_id, "wood"]]:
+		panel.card_of(each[0])._ask("till_sells", {"id": each[0], "what": each[1], "is_on": true})
 	land.take_changes()
 	asked = []
 	panel.free()  # _exit_tree sends it, however Y closes
@@ -424,12 +425,11 @@ func test_an_undone_change_makes_no_news(t):
 	leave_session()
 
 
-func test_a_friends_till_finishing_leaves_add_open(t):
+func test_a_friends_till_finishing_keeps_the_rest(t):
 	in_session()
 	var zone := a_cafe()
 	land.request(SAM, "till_sells", {"id": counter_id, "what": "wood", "is_on": true})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
-	panel.card_of(counter_id).add_button.pressed.emit()
 	land.take_changes()
 	var other := put("honesty_box", Vector2i(26, 12))
 	t.eq(zone_of(other), zone, "")
@@ -437,7 +437,6 @@ func test_a_friends_till_finishing_leaves_add_open(t):
 		panel.refresh_for(change)
 	t.eq(panel.cards().size(), 4, "drawn again with the new box")
 	var card: TillCard = panel.card_of(counter_id)
-	t.ok(card.is_adding and card.grid_button("tomatoes") != null, "+ Add is still open")
 	t.ok(card.keep_boxes.wood.is_visible_in_tree(), "wood's Keep back is still there")
 	panel.free()
 	leave_session()

@@ -257,6 +257,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 		world = Homestead.new(save.state, save.today)
 		if locks and not Unlocks.is_on(world.state):
 			Unlocks.for_old(world.state)
+		if locks and not Discovered.is_on(world.state):
+			Discovered.for_old(world.state)
 		_tokens = save.tokens
 		_places = save.places
 		_save_path = save.path
