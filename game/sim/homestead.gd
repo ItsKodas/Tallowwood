@@ -242,6 +242,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
 	Known.fill_old(state)
+	Known.name_staff(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -679,7 +680,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					if change.has(key):
 						to.tutorial[key] = change[key]
 		"know":
-			to.get_or_add("known", {}).get_or_add(change.id, change.known)
+			if change.get("is_again", false):
+				to.get_or_add("known", {})[change.id] = change.known
+			else:
+				to.get_or_add("known", {}).get_or_add(change.id, change.known)
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():

@@ -122,6 +122,7 @@ var tray: BuildTray
 var job_sheet := JobSheet.new()
 # What waiting customers ordered, bottom left. Looked at again only when the orders change, or whether it shows.
 var orders_list := OrdersList.new()
+var people_list := PeopleList.new()
 var _orders_are_old := true
 var _orders_shown := false
 # Something's changed, so the tray's counts are looked at again, once, next frame.
@@ -330,10 +331,12 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
+	people_list.is_folded = ViewSettings.load_people_folded(settings_path)
+	people_list.folded.connect(func(is_folded): ViewSettings.save_people_folded(is_folded, settings_path))
 	screen.turn_to(_wanted_turn)
 	Session.joined.connect(_on_joined)
 	Session.lost_host.connect(func(_was_on_purpose: bool):
@@ -424,6 +427,7 @@ func _process(delta: float) -> void:
 	if not is_in:
 		_to_bed = null
 		orders_list.visible = false
+		people_list.forget()
 		_orders_are_old = true
 		# However I left (the host may have gone), no radio plays or streams.
 		if not _radios.is_quiet():
@@ -594,13 +598,25 @@ func _process(delta: float) -> void:
 		_orders_are_old = false
 		_orders_shown = orders_shown
 		orders_list.refresh(state, orders_shown)
-	orders_list.keep_clear_of(hud.bar_room())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(delta)
 	_ask_new_tills(delta)
 	_place_panel()
+	_place_people(delta)
 	_keep_warm()
+
+
+# Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
+func _place_people(delta: float) -> void:
+	var bar := hud.bar_room()
+	var is_shown := hud.visible and not build_mode.is_on and not map.visible
+	var highest := maxf(hud.corner().end.y, _guide.bottom())
+	if guide_card.visible:
+		highest = maxf(highest, guide_card.get_global_rect().end.y)
+	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
+	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2())
+	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
 
 
 # Shapes for people nobody's needed yet, a little at a time, so nobody waits for theirs. Most are made behind the loading
@@ -1353,10 +1369,10 @@ func _on_changed(change: Dictionary) -> void:
 			"drove_by":
 				if change.by == Session.me:
 					var words := Phone.DROVE_BY_PARK if change.get("why", "") == "park" else Phone.DROVE_BY
-					around.news.say(words % RestTalk.name_of(change.id), 5.0)
+					around.news.say(words % RestTalk.name_of(Session.state, change.id), 5.0)
 			"contact":
 				if change.by == Session.me and not change.contact.is_empty():
-					around.news.say("%s's number is in your phone." % RestTalk.name_of(change.id), 5.0)
+					around.news.say("%s's number is in your phone." % RestTalk.name_of(Session.state, change.id), 5.0)
 			"chat_line":
 				var head: Variant = _highway.above(change.id)
 				if change.by != Session.me and head != null and folks.spot.distance_to(Vector2(head.x, head.z)) <= RestTalk.HEARS_WITHIN:
@@ -2334,11 +2350,11 @@ func _what_now() -> Array:
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
-		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(chat)}]
+		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(Session.state, chat)}]
 	if chat != 0:
-		return [{"words": "Click to chat with %s" % RestTalk.name_of(chat)}]
+		return [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
 	if not far.is_empty():
-		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(far[0])}]
+		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(Session.state, far[0])}]
 	var friend := _friend_beside()
 	if friend != "":
 		return [{"words": "Click to pick up %s" % friend}]

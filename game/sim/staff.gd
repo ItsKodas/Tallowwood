@@ -45,6 +45,8 @@ const LEG_SECONDS := 60.0
 # A helper called back to their post puts what they carry somewhere at most this much further than the straight way back.
 const DETOUR := 4.0
 
+const NAME_TRIES := 60
+
 const FULL := "There's four working here already."
 const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
@@ -355,7 +357,7 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	# A new job: what the old one had them carrying is put away at once.
 	if walker.has("trip") and walker.trip.job != one.job:
 		trips.put_away_now(walker)
-	if walker.has("farm") and one.job != "farmhand":
+	if walker.has("farm") and not one.job in ["farmhand", "needed"]:
 		farm.stop(walker)
 	# Off Whatever's needed: the till and table they were using are let go.
 	if one.job != "needed":
@@ -1078,15 +1080,44 @@ func send_applicant(sign: int, id := 0, kind := "car", by := "") -> Dictionary:
 	car.merge({"applying": sign, "rests": false, "wants": []}, true)
 	if id != 0:
 		car.id = id
+	else:
+		_be_new(car)
 	if by != "":
 		car.by = by
 	return car
 
 
+# A stranger after work is never called what anyone here is, or anyone we know: a name comes with a number, so they get
+# another number till it's a new first name, or after NAME_TRIES (with a lot of people known), at least a new name.
+func _be_new(car: Dictionary) -> void:
+	var home := _home()
+	var state := home.state
+	var firsts := {}
+	for name: String in _names_taken():
+		firsts[Names.first_of(name).to_lower()] = true
+	for i in NAME_TRIES:
+		var name := RestTalk.name_of(state, car.id)
+		if not state.get("known", {}).has(car.id) and not firsts.has(Names.first_of(name).to_lower()):
+			return
+		car.id = home.traffic.new_id()
+
+
+# {name: true} for everyone here and everyone we know, but whoever has this number.
+func _names_taken(but := 0) -> Dictionary:
+	var state := _home().state
+	var out := {}
+	for name: String in state.people.keys() + state.get("staff", {}).keys() + state.get("prepping", {}).keys():
+		out[name] = true
+	for id: int in state.get("known", {}):
+		if id != but:
+			out[RestTalk.name_of(state, id)] = true
+	return out
+
+
 # They're by the sign now.
 func waiting(shopper: Dictionary, sign: int) -> void:
 	_until_ask = 0.0
-	_home().change({"do": "applicant", "applicant": {"id": shopper.id, "name": RestTalk.name_of(shopper.id), "sign": sign}})
+	_home().change({"do": "applicant", "applicant": {"id": shopper.id, "name": RestTalk.name_of(_home().state, shopper.id), "sign": sign}})
 
 
 func interview(id: int) -> Array:
@@ -1112,10 +1143,11 @@ func hire(by: String, id: int) -> String:
 	var shopper := home.traffic.shopper(id)
 	if shopper.is_empty():
 		return NOBODY
-	var name := _name_for(app.name)
+	var name := Names.unused(app.name, id, _names_taken(id))
 	var start := floori(state.hour)
 	# Whatever they drive to work from now on, they're who they were when they were hired.
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
+	Known.call_them(home, id, name)
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.
@@ -1127,21 +1159,18 @@ func hire(by: String, id: int) -> String:
 	return ""
 
 
-# A name nobody here has already.
-func _name_for(wanted: String) -> String:
-	var state := _home().state
-	var name := wanted
-	var i := 2
-	while state.people.has(name) or state.get("staff", {}).has(name) or state.get("prepping", {}).has(name):
-		name = "%s %d" % [wanted, i]
-		i += 1
-	return name
+# Before someone's off the list, while it still says where they work: what they've picked goes where they'd have carried it.
+func _harvest_in(name: String) -> void:
+	var walker := walker_of(name)
+	if not walker.is_empty():
+		farm.stop(walker)
 
 
 func let_go(by: String, name: String) -> String:
 	var home := _home()
 	if not home.state.get("staff", {}).has(name):
 		return NOBODY
+	_harvest_in(name)
 	home.change({"do": "staff", "name": name, "by": by, "staff": {}})
 	if home.state.get("prepping", {}).has(name):
 		home.kitchen.stop(name)
@@ -1213,6 +1242,7 @@ func pay() -> Dictionary:
 			state.staff[name].worked = 0.0
 		else:
 			left.append(LEFT_UNPAID % [name, owed])
+			_harvest_in(name)
 			home.change({"do": "staff", "name": name, "staff": {}})
 	if paid > 0:
 		home.change({"do": "money", "money": money})
@@ -1386,7 +1416,8 @@ func _release(walker: Dictionary) -> void:
 
 
 # What a Whatever's-needed hand does, after a trip and a plate to fetch: the till they've claimed; the lot they're making;
-# every PLANS_EVERY a restock, or else a table with something wanted; the table; or nothing, and over by the sign.
+# every PLANS_EVERY a restock, or else a table with something wanted; the table; the gardens in their zone (Farmhands), a tile
+# at a time, so anything before it is looked at again between tiles; or nothing, and over by the sign.
 func _needed(walker: Dictionary, one: Dictionary) -> void:
 	var home := _home()
 	var state := home.state
@@ -1399,6 +1430,7 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 		_plate_back(walker)
 		walker.doing = "idle"
 	if till != 0:
+		farm.stop(walker)
 		var build: Dictionary = state.builds[till]
 		var spot := _behind_spot(build)
 		if walker.at.distance_to(spot) > 0.3:
@@ -1430,9 +1462,11 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 			return
 	# An order to tell or carry out, before a restock or a table.
 	if _start_order(walker, one):
+		farm.leave(walker)
 		return
 	# Then an ordered dish to make, before a restock or today's prep.
 	if _make_for_order(walker, one):
+		farm.leave(walker)
 		return
 	# Partway through the tables, one a step.
 	if walker.has("looking") and not walker.has("table"):
@@ -1450,6 +1484,7 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 			if trip.is_empty():
 				trip = Stocking.plan(state, walker.at, trips.held, zones_for(state, one))
 			if not trip.is_empty():
+				farm.leave(walker)
 				trips.start(walker, trip)
 				if walker.has("trip"):
 					return
@@ -1459,6 +1494,7 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 			_look_at_tables(walker)
 	var table: int = walker.get("table", 0)
 	if table != 0:
+		farm.leave(walker)
 		if _is_table_free(walker, table):
 			var post: Dictionary = state.builds[table]
 			var spot := _spot_at(walker, one, post)
@@ -1484,6 +1520,14 @@ func _needed(walker: Dictionary, one: Dictionary) -> void:
 				walker.wait = 1.0
 				return
 		walker.erase("table")
+	# With no table left to look at, the gardens. Nothing to do there either: looked at again in PLANS_EVERY, and a harvest
+	# nowhere takes is held till then, as a Farmhand does.
+	if not walker.has("looking") and _clock >= walker.get("farm_at", 0.0):
+		if farm.work(walker, one):
+			return
+		walker.farm_at = _clock + PLANS_EVERY
+		if walker.get("loads", []).is_empty():
+			farm.leave(walker)
 	walker.doing = "idle"
 	# _step_over looks through every build for the sign, so only once it's time.
 	if walker.get("idle", 0.0) >= IDLE_SECONDS:

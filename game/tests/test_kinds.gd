@@ -88,7 +88,7 @@ const PINNED_NAMES := {1: "Mel", 2: "Darren", 77: "Narelle", 500: "Luke", 501: "
 
 func test_names_never_change(t):
 	for id in PINNED_NAMES:
-		t.eq(RestTalk.name_of(id), PINNED_NAMES[id], "id %d" % id)
+		t.eq(RestTalk.old_name_of(id), PINNED_NAMES[id], "id %d" % id)
 
 
 func test_gender_is_todays(t):

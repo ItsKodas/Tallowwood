@@ -141,7 +141,7 @@ func test_a_chat_by_the_fire(t):
 	var lines: Array = heard[0].lines
 	t.ok(lines.size() >= 4, "an opening, a topic and a goodbye: %d lines" % lines.size())
 	t.ok(not "{me}" in str(lines) and not "{name}" in str(lines), "names all put in")
-	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(one.id)]), "it's the two of us")
+	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(land.state, one.id)]), "it's the two of us")
 	t.eq(land.request(JO, "chat", {"id": one.id}), RestTalk.TALKING, "one at a time")
 	t.ok(one.wait >= RestTalk.LONGEST_CHAT, "they stay for the chat")
 	t.eq(land.state.heard.get(JO, []), [heard[0].topic], "Jo was listening")
@@ -185,7 +185,7 @@ func test_every_piece_is_written_right(t):
 
 func test_the_same_traveller_looks_the_same(t):
 	t.eq(RestTalk.look_of(1234), RestTalk.look_of(1234), "")
-	t.eq(RestTalk.name_of(1234), RestTalk.name_of(1234), "")
+	t.eq(RestTalk.name_of({}, 1234), RestTalk.name_of({}, 1234), "")
 
 
 func test_a_picnic_table_seats_two_each_side_facing_in(t):

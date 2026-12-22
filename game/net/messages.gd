@@ -45,6 +45,8 @@ const KINDS := {
 	"latencies": {"from": [FROM_HOST], "fields": {"host": TYPE_STRING, "of": TYPE_DICTIONARY}, "most_bytes": 1024},
 	# The host's taken them out of the game. See Session.kick.
 	"kicked": {"from": [FROM_HOST], "fields": {}, "most_bytes": 16},
+	# {name: what they're doing} for the staff who are on. See Doings.
+	"doings": {"from": [FROM_HOST], "fields": {"of": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2I, TYPE_PACKED_INT32_ARRAY]
