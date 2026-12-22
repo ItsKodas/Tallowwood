@@ -54,7 +54,7 @@ const FAINT_FROM := 30.0
 const SHOWS_FROM := 45.0
 const SHOWS_TO := 85.0
 # How long one light has to be on a side, in seconds, before its crack's seen for good. Friends' lights add up.
-const SEEN_AFTER := 0.4
+const SEEN_AFTER := 0.9
 # What the host allows besides, as what it knows is a moment old.
 const KIND_BY := 10.0
 const KIND_TILES := 0.9
