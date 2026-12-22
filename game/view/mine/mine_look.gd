@@ -90,13 +90,13 @@ func _init() -> void:
 	add_child(old)
 
 
-# I've come to the mine, and I'm here in it.
-func arrive(me: Vector2) -> void:
+# I've come to the mine. us is where we all are in it, me first.
+func arrive(us: Array) -> void:
 	visible = true
 	if not _is_made:
 		_is_made = true
 		_make()
-	hill.arrive(me)
+	hill.arrive(us)
 	_is_planted = false
 	_go_dark(0.0)
 	_move_plants()
@@ -110,10 +110,10 @@ func leave() -> void:
 	_go_dark(0.0)
 
 
-# Once a frame while I'm in the mine. me is where I am in it.
-func step(seconds: float, me: Vector2) -> void:
-	_go_dark(move_toward(underground, 1.0 if Mine.is_underground(me) else 0.0, seconds / DARKENS_IN))
-	hill.step(seconds, me)
+# Once a frame while I'm in the mine. us is where we all are in it, me first.
+func step(seconds: float, us: Array) -> void:
+	_go_dark(move_toward(underground, 1.0 if Mine.is_underground(us[0]) else 0.0, seconds / DARKENS_IN))
+	hill.step(seconds, us)
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive(hill)
@@ -253,9 +253,9 @@ static func spot_on(line: Array, cuts: Image) -> Vector2:
 	return Vector2(at.x, at.z)
 
 
-# That, as the rock's cut now.
+# That, as the rock will be once it's done going up or down.
 func under(line: Array) -> Vector2:
-	return spot_on(line, hill.cuts())
+	return spot_on(line, hill.settled)
 
 
 func _standing(plant: Array, cuts: Image) -> Transform3D:

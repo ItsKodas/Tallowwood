@@ -1094,7 +1094,7 @@ func show_place(where: String) -> void:
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
-		_mine_look.arrive(folks.spot)
+		_mine_look.arrive([folks.spot])
 		_dig_look.visible = true
 		_slab_look.arrive()
 	_houses.look_in_front()
@@ -1156,7 +1156,9 @@ func _step_mine(delta: float) -> void:
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
 	# In the last cab I'm out in the yard, wherever it found me.
-	_mine_look.step(delta, Mine.RANK if folks.is_riding() else folks.spot)
+	var us := folks.places()
+	us.erase(Session.me)
+	_mine_look.step(delta, [Mine.RANK if folks.is_riding() else folks.spot] + us.values())
 	var dark := _mine_look.underground
 	screen.edge_people(folks.places().values(), dark)
 	# Not once I'm in the last cab, wherever it found me: that's the cab's radio, playing the outside song.

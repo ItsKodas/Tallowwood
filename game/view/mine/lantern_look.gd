@@ -8,7 +8,7 @@ const HANGS_AT := 0.85
 # A light's this high whatever its wall's cut to, so turning the camera never changes what's lit.
 const LIGHT_HIGH := 0.9
 const COLOR := Color(6.4, 4.2, 1.9)
-const TIN := Color("5b4038")
+const TIN := Color("7a5547")
 const TANK := Color("8a5a3a")
 # Its tin with its own light on it, so its shape shows against the dark: brightest right by the glass.
 const TIN_LIT := Color("4a2f2c")
@@ -22,7 +22,7 @@ const FLAME := Color("fff4cc")
 const DIM := Color("5a3d22")
 const DEAD := Color("5f6468")
 # What shows on an old one's glass with some light on it, or it'd only be a black shape: a band all round, so it's never a pair of eyes.
-const GLINT := Color("dfeaf0")
+const GLINT := Color("a3968a")
 # Wide and faint, and a small bright one round the flame.
 const HALO := Color("ff9a40") * 0.17
 const HALO_WIDE := 1.7
@@ -137,7 +137,7 @@ func _show(i: int, way: int, hill: HillLook) -> void:
 		var out := -Vector2(Plot.SIDES[way % Lanterns.DARK - 1])
 		var cut := hill.high_at(Lanterns.hangs_on(i, way))
 		high = HANGS_AT
-		if cut < HANGS_AT + 0.7:
+		if cut < HANGS_AT:
 			# On top of what's left of the wall.
 			high = cut
 			at -= out * 0.42

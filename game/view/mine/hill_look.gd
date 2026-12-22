@@ -8,8 +8,8 @@ extends Node3D
 # What only changes a tile's looks never touches a shape. How low each tile's cut, what it's made of and how cracked it is are pictures
 # with a dot a tile, which mine_ground.gdshader reads. MineLook has the yard, the mouth and how dark it is.
 #
-# From inside, rock's only cut low where it hides floor I can see from where I stand, and it stands up again once I'm past. So what's
-# behind me on the screen is a whole wall, however much has been dug behind it.
+# From inside, rock's only cut low where it hides floor I can see from where I stand, or a friend and what's right by them, and it stands up
+# again once we're past. So what's behind me on the screen is a whole wall, however much has been dug behind it.
 
 const PIECE := 8
 const A_FRAME := 2
@@ -21,6 +21,12 @@ const NOWHERE := Vector2i(-1, -1)
 const SEES := 14
 const GOES_DOWN_IN := 0.15
 const COMES_UP_IN := 0.3
+# The same round a friend, so they're not lost behind a wall.
+const SEES_BY_FRIENDS := 2
+# How long rock stays down once it's out of the way, or walls would flap as I walk along the edge of a tile.
+const STAYS_FOR := 0.4
+# How near a slab I can be with its rock never cut in front of me.
+const NEAR_SLAB := 6.0
 
 # What draws the ground, the rock and the lid, in that order (see mine_ground.gdshader).
 var paints: Array[ShaderMaterial] = []
@@ -47,16 +53,19 @@ var _cut: Image
 var _cuts := {}
 var _cuts_picture: ImageTexture
 var _drawn_at := -1
-# Which cells are cut low for me, {cell: true}, and where I was, which way round the camera was and what the floor was like then.
+# Which cells are cut low for us, {cell: true}, and the tiles we were on, me first, and what the floor was like then.
 var _low := {}
 var _low_for := []
-# {cell: true} for the rock on its way up or down.
+# {cell: true} for the rock on its way up or down, and {cell: seconds} for what'll go up unless it's in the way again by then.
 var _moving := {}
+var _waits := {}
+# _cut as it'll be once nothing's moving, which is what the mouse goes by: rock on its way up or down would throw off where it points.
+var settled: Image
 # The rock that's gone up or down since the last frame, so whatever's on it goes with it.
 var moved: Array[Vector2i] = []
 # Whether the camera's turned since the last frame, so that whatever stands on the rock has to move with it.
 var has_turned := false
-var _me := Vector2.ZERO
+var _us := [Vector2.ZERO]
 
 static var _luck := RandomNumberGenerator.new()
 # {which sides: Shape} of a tile of rock with nothing but rock past those sides.
@@ -69,7 +78,7 @@ static var _hides := {}
 
 # Everything as it is now. It's all made the first time and whenever it's another hill, and otherwise only what's changed since I was here.
 # The pictures are only handed over while they're seen, so they're caught up here.
-func arrive(me: Vector2) -> void:
+func arrive(us: Array) -> void:
 	if _which != Mine.which:
 		_make()
 	while not _stale.is_empty():
@@ -77,15 +86,15 @@ func arrive(me: Vector2) -> void:
 	_tiles_picture.update(_tiles)
 	_rock_picture.update(_rock_map)
 	_drawn_at = -1
-	_show_cuts(me, 0.0)
+	_show_cuts(us, 0.0)
 
 
 # Once a frame while I'm in the mine.
-func step(seconds: float, me: Vector2) -> void:
+func step(seconds: float, us: Array) -> void:
 	for i in mini(A_FRAME, _stale.size()):
 		var nearest: Vector2i = _stale.keys()[0]
 		for piece: Vector2i in _stale:
-			if _far(piece, me) < _far(nearest, me):
+			if _far(piece, us[0]) < _far(nearest, us[0]):
 				nearest = piece
 		_put_together(nearest)
 	if not _jolts.is_empty():
@@ -95,7 +104,7 @@ func step(seconds: float, me: Vector2) -> void:
 				_jolts.erase(cell)
 			_show_tile(cell)
 		_tiles_picture.update(_tiles)
-	_show_cuts(me, seconds)
+	_show_cuts(us, seconds)
 
 
 static func _far(piece: Vector2i, me: Vector2) -> float:
@@ -109,7 +118,7 @@ func heard(change: Dictionary) -> void:
 	if _which != Mine.which:
 		# Another hill. Away from the mine, that waits till I'm back.
 		if is_visible_in_tree():
-			arrive(_me)
+			arrive(_us)
 		return
 	if change.field == "hill" and not change.has("key"):
 		# I came back to the mine since, and it's drawn already.
@@ -148,8 +157,8 @@ func cuts() -> Image:
 
 
 # Cuts down whatever's in my way from here, and lets the rest back up, a bit at a time. With the camera turned it's all as it should be at once.
-func _show_cuts(me: Vector2, seconds: float) -> void:
-	_me = me
+func _show_cuts(us: Array, seconds: float) -> void:
+	_us = us
 	moved.clear()
 	has_turned = _drawn_at != Iso.turn
 	if has_turned:
@@ -157,26 +166,35 @@ func _show_cuts(me: Vector2, seconds: float) -> void:
 		if not _cuts.has(Iso.turn):
 			_cuts[Iso.turn] = cuts_at(Iso.turn)
 		_cut = _cuts[Iso.turn].duplicate()
+		settled = _cut.duplicate()
 		_low.clear()
 		_low_for = []
 		_moving.clear()
-	var now := [Vector2i(me.floor()), Mine.floors]
+		_waits.clear()
+	var now := [us.map(func(spot: Vector2): return Vector2i(spot.floor())), Mine.floors]
 	if now != _low_for:
 		_low_for = now
 		var was := _low
-		_low = low_for(me, Iso.turn)
+		_low = low_for(us, Iso.turn)
 		for cell: Vector2i in was:
 			if not _low.has(cell):
-				_moving[cell] = true
+				_waits[cell] = STAYS_FOR
 		for cell: Vector2i in _low:
+			_waits.erase(cell)
 			if not was.has(cell):
 				_moving[cell] = true
+	for cell: Vector2i in _waits.keys():
+		_waits[cell] -= seconds
+		if _waits[cell] <= 0.0:
+			_waits.erase(cell)
+			_moving[cell] = true
 	if _moving.is_empty() and not has_turned:
 		return
 	for cell: Vector2i in _moving.keys():
 		var is_at := _cut.get_pixelv(cell)
-		var to: float = minf(_cuts[Iso.turn].get_pixelv(cell).g, MineLook.LOW if _low.has(cell) else MineLook.HIGH)
+		var to: float = minf(_cuts[Iso.turn].get_pixelv(cell).g, MineLook.LOW if _low.has(cell) or _waits.has(cell) else MineLook.HIGH)
 		var takes := GOES_DOWN_IN if to < is_at.g else COMES_UP_IN
+		settled.set_pixelv(cell, Color(is_at.r, to, 0.0))
 		var high := to if has_turned else move_toward(is_at.g, to, (MineLook.HIGH - MineLook.LOW) * seconds / takes)
 		_cut.set_pixelv(cell, Color(is_at.r, high, 0.0))
 		moved.append(cell)
@@ -421,27 +439,38 @@ static func cuts_at(turn: int) -> Image:
 	return Image.create_from_data(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF, both.to_byte_array())
 
 
-# The rock that hides any floor I can see from here, {cell: true}. But never what a slab's in while I'm in front of it.
-static func low_for(me: Vector2, turn: int) -> Dictionary:
+# The rock that hides any floor I can see from here, or that's right by a friend, {cell: true}. But not what a slab's in while I'm near it, in
+# front of it, unless that's between me and the camera. us is where we all are, me first.
+static func low_for(us: Array, turn: int) -> Dictionary:
 	var out := {}
-	if not Mine.is_underground(me):
+	if not Mine.is_underground(us[0]):
 		return out
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
 	var room := Rect2i(Vector2i.ZERO, Mine.SIZE)
-	for cell in seen_from(me):
-		for off: Vector2i in _hides[turn]:
-			if room.has_point(cell + off) and Mine.is_rock(cell + off):
-				out[cell + off] = true
+	# The same rock hides many of them, and is only asked about once.
+	var asked := {}
+	for i in us.size():
+		if not Mine.is_underground(us[i]):
+			continue
+		for cell in seen_from(us[i], SEES if i == 0 else SEES_BY_FRIENDS):
+			for off: Vector2i in _hides[turn]:
+				var rock := cell + off
+				if asked.has(rock):
+					continue
+				asked[rock] = true
+				if room.has_point(rock) and Mine.is_rock(rock):
+					out[rock] = true
 	for face in Mine.FACES:
-		if (me - face.at).dot(face.out) > 0.0:
+		var from: Vector2 = us[0] - face.at
+		if from.dot(face.out) > 0.0 and from.length() < NEAR_SLAB and face.out.dot(Iso.up(turn)) < 0.01:
 			for cell in cells_behind(face):
 				out.erase(cell)
 	return out
 
 
-# The floor within SEES of me with no rock between us, looking out from the middle of my tile.
-static func seen_from(me: Vector2) -> Array[Vector2i]:
+# The floor within far tiles of someone with no rock between, looking out from the middle of their tile.
+static func seen_from(me: Vector2, far: int) -> Array[Vector2i]:
 	var mine := Vector2i(me.floor())
 	var out: Array[Vector2i] = [mine]
 	var asked := {mine: true}
@@ -450,7 +479,7 @@ static func seen_from(me: Vector2) -> Array[Vector2i]:
 		for y in range(-1, 2):
 			for x in range(-1, 2):
 				var next := out[i] + Vector2i(x, y)
-				if asked.has(next) or (next - mine).length_squared() > SEES * SEES:
+				if asked.has(next) or (next - mine).length_squared() > far * far:
 					continue
 				asked[next] = true
 				if Mine.is_floor(next) and Mine.clear_line(Vector2(mine) + Vector2.ONE * 0.5, Vector2(next) + Vector2.ONE * 0.5):
