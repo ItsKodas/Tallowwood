@@ -182,12 +182,15 @@ static func every_dish_applies(state: Dictionary, build: Dictionary, zone: int, 
 # The dishes Every dish sells in a zone, in Dishes.ALL order: the cold ones with a fridge or prep table there, and a hot one
 # only with somewhere its plates are kept (Dishes.plates_in, a hotbox) there, so a counter with no hotbox never takes a hot
 # order. An empty hotbox counts, as an empty fridge does, so staff still cut chips and the Stocker still brings potatoes.
+# Never a dish nobody here's come across what goes in it for (Discovered).
 static func dishes_kept(state: Dictionary, zone: int) -> Array:
 	var has_kitchen := _has_kitchen(state, zone)
 	var kinds := {}
 	for id in Zones.storage_in(state, zone):
 		kinds[state.builds[id].what] = true
 	return Dishes.ALL.filter(func(dish):
+		if not Discovered.knows(state, dish):
+			return false
 		if not Dishes.is_hot(dish):
 			return has_kitchen
 		return Dishes.plates_in(dish).any(func(kind): return kinds.has(kind)))

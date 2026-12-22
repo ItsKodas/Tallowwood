@@ -201,6 +201,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack}
 	if locks:
 		fresh.merge(Unlocks.fresh())
+		fresh.discovered = {}
 	return Homestead.new(fresh, _blank_day())
 
 
@@ -243,6 +244,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Shifts.drop_bad(state)
 	Tutorial.drop_bad(state)
 	Unlocks.drop_bad(state)
+	Discovered.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -744,6 +746,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					kept[cell] = true
 				else:
 					kept.erase(cell)
+		# Things nobody here had come across till now: see Discovered.
+		"discovered":
+			for item in change.items:
+				to.get_or_add("discovered", {})[item] = true
 		# A pairing someone's made, in the land's log for everyone (see Pastries.PAIRINGS). Older saves have none.
 		"found_pastry":
 			var found: Array = to.get_or_add("pastries_found", [])
@@ -812,6 +818,9 @@ func change(what: Dictionary) -> void:
 		change({"do": "money", "money": state.money + was.coins})
 	if shifts != null:
 		shifts.after_change(what, was)
+	var discovered := Discovered.new_in(state, what)
+	if not discovered.is_empty():
+		change({"do": "discovered", "items": discovered})
 
 
 # The cells of long grass and flowers a change puts something down on.
@@ -2524,6 +2533,8 @@ func _till_sells(name: String, id: int, what: String, is_on: bool) -> String:
 		return GONE
 	if not Tills.can_list(state.builds[id].what, what):
 		return Tills.NOT_SOLD_THERE
+	if is_on and Things.ITEMS.has(what) and not Discovered.knows(state, what):
+		return Discovered.NOT_YET
 	_note_till_edit(name, id)
 	set_build(id, {"till": Tills.set_on(Tills.list_of(state, id), what, is_on)})
 	return ""
