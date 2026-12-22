@@ -151,6 +151,7 @@ var orders: Orders
 var phone: Phone
 var taxi: Taxi
 var town_trade: TownTrade
+var digging: Digging
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
@@ -253,6 +254,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
+	Slabs.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -298,8 +300,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for person in state.people.values():
 		Carry.fill_in(person)
 		Watering.fill_in(person)
-		# Nobody's ever opened in town or in a cab: everyone's at the stop, and Session puts them there.
+		# Nobody's ever opened in town, a cab or the mine: everyone's at the stop, and Session puts them there. A light lent in the
+		# mine stays there.
 		person.where = Town.STOP
+		if person.get("light_on", false) and not has_flashlight(person):
+			person.light_on = false
 		person.erase("landed")
 		person.erase("lark")
 		person.moves = 0
@@ -345,6 +350,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	phone = Phone.new(self)
 	taxi = Taxi.new(self)
 	town_trade = TownTrade.new(self)
+	digging = Digging.new(self)
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
@@ -782,6 +788,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.keeps[change.item] = change.many
 			else:
 				to.keeps.erase(change.item)
+		"mine":
+			Slabs.apply(to, change)
 		"shop":
 			to.is_closed = change.is_closed
 		"called":
@@ -915,6 +923,7 @@ func go_away(name: String) -> void:
 	_let_go(name)
 	taxi.forget(name)
 	town_trade.forget(name)
+	digging.forget(name)
 	if state.people.has(name) and state.people[name].here:
 		set_person(name, {"here": false, "where": Town.STOP})
 		change({"do": "went", "name": name})
@@ -938,21 +947,36 @@ func _let_go(name: String) -> void:
 			traffic.chat_over(name, shopper.id)
 
 
-# Someone off somewhere: Town.STOP, Town.RIDING or Town.IN_TOWN, landing at spot (the host's, so in town it's
-# Town.to_sim of the town's own). Leaving the stop lets go of it first. moves goes up by one each time, so a place sent from
-# where they were before is known as old, and dropped.
+# Someone off somewhere: one of Places, landing at spot (the host's, so in town it's Town.to_sim of the town's own). Leaving the
+# stop or the mine lets go of it first. moves goes up by one each time, so a place sent from where they were before is known as
+# old, and dropped.
 func send_to(name: String, place_to: String, spot: Vector2) -> void:
 	if where_of(state, name) == Town.STOP and place_to != Town.STOP:
 		_let_go(name)
+	if where_of(state, name) == Mine.IN_MINE and place_to != Mine.IN_MINE:
+		digging.let_go(name)
 	var person: Dictionary = state.people[name]
 	set_person(name, {"where": place_to, "landed": spot, "moves": person.get("moves", 0) + 1})
 	_spots[name] = spot
 
 
-# Where someone is. Nobody's anywhere but the stop until they go somewhere.
+# Where someone is, one of Places. Nobody's anywhere but the stop until they go somewhere, and nor is anyone in a place that
+# isn't known here.
 static func where_of(in_state: Dictionary, name: String) -> String:
 	var where_now: Variant = in_state.get("people", {}).get(name, {}).get("where", "")
-	return Town.STOP if not where_now is String or where_now == "" else where_now
+	return where_now if Places.knows(where_now) else Town.STOP
+
+
+# Whether someone has a flashlight in their Off hand.
+static func has_flashlight(person: Dictionary) -> bool:
+	var off: Variant = person.get("off_hand")
+	return off is Dictionary and off.get("item", "") == "flashlight"
+
+
+# Whether someone has a light to turn on: their own flashlight, or the one everyone's lent in the mine, whatever's in their hands.
+# The loan's only this. It's never an item, so it can't be kept, stored or dropped. light_on says whether either's lit.
+static func has_light(in_state: Dictionary, name: String) -> bool:
+	return has_flashlight(in_state.get("people", {}).get(name, {})) or where_of(in_state, name) == Mine.IN_MINE
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -973,6 +997,7 @@ func rename_person(from: String, to: String) -> void:
 	rescue.rename(from, to)
 	crowd.rename(from, to, traffic.shoppers + staff.walkers)
 	traffic.rename(from, to)
+	digging.rename(from, to)
 
 
 func stand(name: String, spot: Vector2) -> void:
@@ -1076,16 +1101,16 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	# Away from the stop, only what isn't a hand on anything there.
-	var where_now := where_of(state, name)
-	if where_now == Town.IN_TOWN and not (action in ANYWHERE or action in IN_TOWN_TOO):
-		return AWAY
-	if where_now == Town.RIDING and not (action in ANYWHERE or action in RIDING_TOO):
-		return IN_THE_CAB
+	var not_there := Places.why_not(where_of(state, name), action)
+	if not_there != "":
+		return not_there
 	if Larks.is_busy(state, name) and not (action in ANYWHERE or action in LARKING_TOO or action == "carry" and args.get("id") == 0):
 		return HANDS_FULL
 	# Nothing gets a head start behind the morning card.
 	if state.get("awaits_start", false) and not action in BEFORE_THE_DAY and not (action == "carry" and args.get("id") == 0):
 		return NOT_STARTED
+	if action in Digging.ACTIONS:
+		return digging.request(name, action, args)
 	match action:
 		"swing":
 			return _swing(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
@@ -2369,12 +2394,14 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 	return ""
 
 
-# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off.
+# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off,
+# but in the mine there's still the one they're lent, so nobody's left in the black.
 func _off_hand_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
 	var person: Dictionary = state.people[name]
 	var off: Variant = person.get("off_hand")
 	var carry := carried(name)
 	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
+	var stays_on: bool = person.get("light_on", false) and where_of(state, name) == Mine.IN_MINE
 	if from_list == "off" and to_list == "off":
 		return ""
 	if to_list == "off":
@@ -2387,7 +2414,7 @@ func _off_hand_move(name: String, from_list: String, from: int, to_list: String,
 		var taken: Dictionary = carry[from_list][from]
 		carry[from_list][from] = off
 		set_carried(name, carry)
-		set_person(name, {"off_hand": taken, "light_on": false})
+		set_person(name, {"off_hand": taken, "light_on": stays_on})
 		return ""
 	if from != 0 or off == null or off.item != item or not to_list in LISTS or to < 0 or to >= ends[to_list]:
 		return NONSENSE
@@ -2396,14 +2423,13 @@ func _off_hand_move(name: String, from_list: String, from: int, to_list: String,
 		return NO_ROOM_THERE
 	carry[to_list][to] = off
 	set_carried(name, carry)
-	set_person(name, {"off_hand": other, "light_on": false})
+	set_person(name, {"off_hand": other, "light_on": stays_on})
 	return ""
 
 
-# H: the flashlight in my Off hand on or off.
+# H: the flashlight in my Off hand on or off, or the one I'm lent in the mine.
 func _light(name: String) -> String:
-	var off: Variant = state.people[name].get("off_hand")
-	if off == null or off.item != "flashlight":
+	if not has_light(state, name):
 		return NOTHING_TO_LIGHT
 	set_person(name, {"light_on": not state.people[name].get("light_on", false)})
 	return ""
@@ -3125,6 +3151,7 @@ func tick(seconds: float) -> void:
 	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)
+	digging.step(seconds)
 	rescue.step(seconds)
 	larks.step(seconds)
 	making.step(seconds)
@@ -3235,6 +3262,7 @@ func force_weather(what: String) -> void:
 
 func end_day() -> void:
 	taxi.bring_everyone_home()
+	digging.end_of_day()
 	# The cars in car spaces go with the rest of the traffic.
 	if not state.get("in_spaces", {}).is_empty():
 		change({"do": "in_space", "space": 0, "car": {}})
@@ -3450,6 +3478,7 @@ func saved() -> Dictionary:
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
+	copy.mine.on.clear()
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted

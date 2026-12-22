@@ -472,16 +472,11 @@ func move(position: Vector2, facing: float, held: String, work: String, moves :=
 
 
 # For the host: whether a place someone's sent is from where they are now. One from before they were last sent somewhere is
-# old, and so is one that isn't in town while they're in town. Riding, there's nowhere to walk.
+# old, and so is one that isn't in the place they're in (see Places). Riding, there's nowhere to walk.
 func _is_where_now(player: String, position: Vector2, moves: int) -> bool:
 	if moves != state.people[player].get("moves", 0):
 		return false
-	match Homestead.where_of(state, player):
-		Town.STOP:
-			return true
-		Town.IN_TOWN:
-			return Town.is_town_spot(position)
-	return false
+	return Places.has_spot(Homestead.where_of(state, player), position)
 
 
 # For the host: whether they get the road's news. At the stop, in the cab while it waits at the stand there, and in any cab on
@@ -726,9 +721,9 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
-	# Nobody comes back in town or in a cab: they're at a start spot, in the order everyone's let in.
+	# Nobody comes back in town, a cab or the mine: they're at a start spot, in the order everyone's let in.
 	var was_at: Vector2 = _places[player].position
-	if Town.is_town_spot(was_at) or was_at.distance_to(Town.RIDING_SPOT) < 1.0:
+	if Places.place_at(was_at) != Town.STOP:
 		_places[player].position = Plot.START_SPOTS[(_peer_of.size() - 1) % Plot.START_SPOTS.size()]
 	# Nobody comes back in the middle of the road.
 	if _places[player].position.y < Plot.ROAD_EDGE:

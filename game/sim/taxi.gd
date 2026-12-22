@@ -148,8 +148,13 @@ static func home_spot(in_state: Dictionary, i: int) -> Vector2:
 	return Vector2(clampf(floorf(stand.x) + 0.5 + off, 1.5, Plot.SIZE.x - 1.5), 0.5)
 
 
-# Who's here and in town or riding: who's away from the stop.
+# Who's here and in town, or in a cab to or from it.
 static func who_is_in_town(in_state: Dictionary) -> Array:
+	return who_is_away(in_state).filter(func(name): return Homestead.where_of(in_state, name) in [Town.IN_TOWN, Town.RIDING])
+
+
+# Who's here and anywhere but the stop: who the day's end brings home.
+static func who_is_away(in_state: Dictionary) -> Array:
 	return in_state.get("people", {}).keys().filter(func(name): return in_state.people[name].get("here", false) and Homestead.where_of(in_state, name) != Town.STOP)
 
 
@@ -237,7 +242,7 @@ func hop_out(name: String) -> String:
 		cab.by = cab.riders[0]
 	_put(key, cab)
 	if key == "out":
-		home.send_to(name, Town.STOP, _landing([]))
+		home.send_to(name, Town.STOP, landing([]))
 	else:
 		home.send_to(name, Town.IN_TOWN, _town_landing())
 	return ""
@@ -300,12 +305,12 @@ func forget(name: String) -> void:
 		_put(key, cab)
 
 
-# The day's over: anyone in town or riding is back at the stop, and there are no cabs. Nobody pays.
+# The day's over: anyone in town, riding or in the mine is back at the stop, and there are no cabs. Nobody pays.
 func bring_everyone_home() -> void:
 	var home := _home()
 	var landed: Array = []
-	for name in who_is_in_town(home.state):
-		var spot := _landing(landed)
+	for name in who_is_away(home.state):
+		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
 	for key in CABS:
@@ -399,7 +404,7 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 	var arrived: Array = cab.riders.filter(func(name): return home.state.people.get(name, {}).get("here", false) and Homestead.where_of(home.state, name) == Town.RIDING)
 	var landed: Array = []
 	for name in arrived:
-		var spot := _landing(landed)
+		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
 	var now := Pages.now(home.state)
@@ -468,7 +473,7 @@ func _cap(key: String) -> float:
 
 
 # Somewhere to land at the stop, near the stand, at least LANDS_APART from anyone at the stop and from those landing with them.
-func _landing(landed: Array) -> Vector2:
+func landing(landed: Array) -> Vector2:
 	var home := _home()
 	var blocked := home.in_the_way()
 	var others: Array = home.spots_here() + landed
