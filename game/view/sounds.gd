@@ -9,7 +9,7 @@ const SETTINGS_FILE := "user://sounds.json"
 const BUS := "Sounds"
 # How many takes there are of each. One that goes round and round has none.
 const TAKES := {
-	"chop": 7, "timber": 3, "pick": 7, "crumble": 3, "scythe": 6, "brush": 5, "hammer": 8, "finished": 3,
+	"chop": 7, "timber": 3, "pick": 7, "crumble": 3, "wedge": 5, "hollow": 4, "groan": 3, "split": 3, "scythe": 6, "brush": 5, "hammer": 8, "finished": 3,
 	"put_wood": 5, "put_stone": 5, "put_leafy": 5, "piece_timber": 5, "piece_stone": 5, "pulled_down": 4, "moved": 4, "lifted": 4,
 	"step_grass": 8, "step_gravel": 8, "step_boards": 8, "step_stone": 8,
 	"door_open": 3, "door_close": 3, "store_open": 3, "store_close": 3, "sign": 3, "cloth": 3, "ca_ching": 4, "bell": 3, "chirp": 3,
