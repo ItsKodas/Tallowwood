@@ -222,7 +222,7 @@ func test_the_cab_keeps_off_a_car_in_the_lane(t):
 	var state := a_day(9.0, {"out": cab("coming", at, at)})
 	var seen := {}
 	for tenth in range(roundi(CabLook.COMES_FROM * 10.0) - 1, -1, -1):
-		var car := {"at": Vector2(18.0 - (CabLook.COMES_FROM - tenth / 10.0) * Traffic.CRUISE, Plot.NEAR_LANE), "kind": "car"}
+		var car := {"at": Vector2(20.0 - (CabLook.COMES_FROM - tenth / 10.0) * Traffic.CRUISE, Plot.NEAR_LANE), "kind": "car"}
 		var all := CabLook.poses(state, at - tenth / 10.0 * second, Town.STOP, seen, [car])
 		t.eq(all.size(), 1, "in sight")
 		var road := Vector2(VehicleLook.LONG.car * Highway.SCALE, Highway.WIDE)

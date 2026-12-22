@@ -31,14 +31,14 @@ static func driven(gone: float) -> float:
 	return Traffic.CRUISE * (gone - SPEEDS_UP / 2.0)
 
 
-# How far it still has to go, this many real seconds before it stops: along at the road's speed, then slowing evenly over the
-# last slows_over.
-static func still_to_go(left: float, slows_over := SLOWS_OVER) -> float:
+# How far it still has to go, this many real seconds before it stops: along at speed, then slowing evenly over the last
+# slows_over.
+static func still_to_go(left: float, slows_over := SLOWS_OVER, speed := Traffic.CRUISE) -> float:
 	if left <= 0.0:
 		return 0.0
 	if left < slows_over:
-		return Traffic.CRUISE / slows_over * left * left / 2.0
-	return Traffic.CRUISE * (left - slows_over / 2.0)
+		return speed / slows_over * left * left / 2.0
+	return speed * (left - slows_over / 2.0)
 
 
 # Pulling in to stop at to, way being 1 for east and -1 for west, with this far still to go. It comes along lane, where that is

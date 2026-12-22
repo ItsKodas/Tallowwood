@@ -185,8 +185,7 @@ var _slab_look := SlabLook.new()
 var cab_look := CabLook.new()
 var other_cab := CabLook.new()
 # Cabs from town and the mine can get back together, with one waiting at the stand and others still driving off up the road.
-var third_cab := CabLook.new()
-var _cab_looks: Array[CabLook] = [cab_look, other_cab, third_cab, CabLook.new(), CabLook.new()]
+var _cab_looks: Array[CabLook] = [cab_look, other_cab, CabLook.new(), CabLook.new(), CabLook.new()]
 var _cabs_seen := {}
 var cab_strip := CabStrip.new()
 var ride_view := RideView.new()

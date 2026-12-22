@@ -24,7 +24,7 @@ const GRIDS: Array[Rect2i] = [Rect2i(30, 59, 2, 4), Rect2i(52, 59, 2, 4)]
 const CAB_LANE := 60.05
 # Where the cab home waits, nose east: in the yard, clear of the track, with room to turn in past the west grid, for another to stop
 # behind it, and to be back on the track by the east one. The way to the mouth is between the two.
-const RANK := Vector2(46.0, 57.9)
+const RANK := Vector2(45.95, 57.95)
 # What's open past the mouth before anyone digs, in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(42, 43, 3, 7), Rect2i(45, 43, 6, 3), Rect2i(49, 37, 2, 6), Rect2i(51, 43, 5, 2)]
 # By FACES' end.
