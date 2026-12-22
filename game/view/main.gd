@@ -245,6 +245,13 @@ var _wakes_at := 0.0
 # When I last swung at anything, and how long after it a click's still for that.
 var _worked_at := -WORKING_MSEC
 const WORKING_MSEC := 1500
+# How long the mouse has pointed my light at nothing, and how long that is before walking turns me again.
+var _off_spot_for := 0.0
+const OFF_SPOT_SECONDS := 0.25
+# When I next look at what F's for with my light out, how often, and what it was going to be last time. See _pick_f_way.
+var _until_f_look := 0.0
+const F_LOOKS_EVERY := 0.1
+var _f_next := []
 # How long I've held a key to get down, whether I've let go of what was down as I went up, and whether the ring's showing it.
 var _wriggled := 0.0
 var _has_let_go := false
@@ -498,8 +505,8 @@ func _process(delta: float) -> void:
 		_turn_mill()
 		_work_metal()
 		mine_hands.step(delta, _pointer, _hands_free())
-		if folks.place == Mine.IN_MINE:
-			_aim_light(delta)
+		_aim_light(delta)
+		_pick_f_way(delta)
 		_walk_to_bed(delta)
 		if folks.work != "" or hands.is_pressed_on():
 			_worked_at = Time.get_ticks_msec()
@@ -1165,14 +1172,106 @@ func _step_mine_slabs(delta: float) -> void:
 	_slab_look.step(delta, mine_hands.people())
 
 
-# In the mine I aim my light: standing still, I ease round to face what the mouse is on, rock or floor. Walking, I face where I walk, as ever, and with the
-# wedges out I face the slab. Whatever else is open has the mouse, so I stay as I am.
+# While my light's lit I face what the mouse is on, rock or ground, standing or walking. With the mouse on anything else I stay facing
+# the way I was, and after a moment of that, walking turns me as it does without a light. With the wedges out I face the slab. In the
+# mine without a light, I still turn to the mouse, but only standing.
 func _aim_light(delta: float) -> void:
+	folks.has_light_out = not panel is WedgeStrip and _can_aim_light()
+	var lit_spot: Variant = _light_spot() if folks.has_light_out else null
+	_off_spot_for = 0.0 if lit_spot != null else _off_spot_for + delta
+	folks.aims_light = folks.has_light_out and _off_spot_for < OFF_SPOT_SECONDS
 	if panel is WedgeStrip:
 		folks.look_towards(Mine.FACES[panel.face].at, delta)
 		_strike_wedges(delta)
-	elif folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
+	elif folks.has_light_out:
+		# What I'm swinging at, or picking by hand, turns me itself.
+		if lit_spot != null and folks.work == "" and not hands.is_at_it:
+			folks.aim_at(lit_spot, delta)
+	elif folks.place == Mine.IN_MINE and folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
 		folks.look_towards(_mine_look.under(screen.line_through(_pointer)), delta)
+
+
+# Where the mouse points my light, or null while it's on something that isn't there to be lit: a panel, the hotbar, a list, me, or the
+# ground right by my feet.
+func _light_spot() -> Variant:
+	if not _has_mouse() or get_viewport().gui_get_hovered_control() != null:
+		return null
+	var is_in_mine := folks.place == Mine.IN_MINE
+	var at: Vector2 = _mine_look.under(screen.line_through(_pointer)) if is_in_mine else hands.ground_under.call(_pointer)
+	# Close to a slab I'm drawn over part of it, and rock behind me is still what's pointed at.
+	if hands.is_on_me() and not (is_in_mine and Mine.is_rock(Vector2i(at.floor()))):
+		return null
+	return at if at.distance_to(folks.spot) > Folks.AIMS_NEAR else null
+
+
+# With my light out, F is for what I point at, or else for what I walked up to. Another thing has to be there two looks running before
+# it takes over, so a sweep of the mouse flashes nothing up. F and its hint both go by folks.f_way, so they always agree.
+func _pick_f_way(delta: float) -> void:
+	if not folks.has_light_out:
+		folks.f_way = folks.facing
+		_f_next = []
+		return
+	_until_f_look -= delta
+	# Holding F, it stays what it went down on, wherever the mouse goes.
+	if _until_f_look > 0.0 or panel != null or not f_hold.is_empty():
+		return
+	_until_f_look = F_LOOKS_EVERY
+	var was := folks.f_way
+	var now := _f_finds(was)
+	var pointed := now if is_equal_approx(was, folks.facing) else _f_finds(folks.facing)
+	var way := folks.facing
+	var next := pointed
+	if not _is_ahead(pointed, folks.facing):
+		var walked := _f_finds(folks.walked)
+		if _is_ahead(walked, folks.walked) or pointed.is_empty() and not walked.is_empty():
+			way = folks.walked
+			next = walked
+	folks.f_way = way if now.is_empty() or next == now or next == _f_next else was
+	_f_next = next
+
+
+# What F would be for with me facing this way: [what, which], or [] for nothing. What's in the mine goes by my light alone.
+func _f_finds(way: float) -> Array:
+	folks.f_way = way
+	var customer := _customer_to_serve()
+	if customer != 0:
+		return ["customer", customer]
+	if hands.can_hop_in():
+		return ["cab", 0]
+	var in_town := town_hands.target()
+	if in_town.has("cab"):
+		return ["rank", 0]
+	if in_town.has("display"):
+		return ["display", in_town.display]
+	var seat := hands.seat_beside()
+	var id := seat if seat != 0 else hands.usable()
+	return ["build", id] if id != 0 else []
+
+
+# Whether that's really in front of someone facing this way, and not just near enough to reach: a step that way gets me closer to it.
+func _is_ahead(found: Array, way: float) -> bool:
+	if found.is_empty():
+		return false
+	var step := folks.spot + Vector2.from_angle(way) * TownHands.AHEAD
+	match found[0]:
+		"build":
+			var box := Plot.box_of(Session.state.builds[found[1]])
+			return box.far_from(step) <= box.far_from(folks.spot)
+		"display":
+			var area := Town.area_of(Town.layout().builds[found[1]])
+			return Plot.far_from(step, area) <= Plot.far_from(folks.spot, area)
+		"rank":
+			return Taxi.rank_box().far_from(Town.to_sim(step)) <= Taxi.rank_box().far_from(Town.to_sim(folks.spot))
+	return true
+
+
+# Whether my light's lit and nothing I'm doing says which way I face: a seat, bed, a friend over my head, or being over theirs.
+func _can_aim_light() -> bool:
+	var me: Dictionary = Session.state.people[Session.me]
+	if not me.get("light_on", false) or not Homestead.has_light(Session.state, Session.me):
+		return false
+	return not build_mode.is_on and not worker.is_working() and _to_bed == null and not folks.is_seated() \
+		and not folks.is_asleep() and not folks.is_riding() and not Larks.is_busy(Session.state, Session.me)
 
 
 # While I'm striking wedges, my character's at it with a hammer, for everyone to see, and it comes down as mine does.
@@ -2666,7 +2765,7 @@ func _customer_ahead(spots: Variant = null) -> int:
 	var orders: Dictionary = Session.state.get("meal_orders", {})
 	if orders.is_empty() or panel != null or hands.mode != "" or folks.is_seated():
 		return 0
-	var id := customer_ahead(Session.state, folks.spot, folks.facing, _highway.spots_of(orders.keys()) if spots == null else spots)
+	var id := customer_ahead(Session.state, folks.spot, folks.f_faces(), _highway.spots_of(orders.keys()) if spots == null else spots)
 	return 0 if id == 0 or _at_ticket() else id
 
 

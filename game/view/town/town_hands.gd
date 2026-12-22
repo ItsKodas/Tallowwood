@@ -23,7 +23,7 @@ func _init(folks: Folks) -> void:
 func target() -> Dictionary:
 	if not Session.is_in() or _folks.place != Town.IN_TOWN:
 		return {}
-	return pick(Session.state, Session.me, _folks.spot, _folks.facing)
+	return pick(Session.state, Session.me, _folks.spot, _folks.f_faces())
 
 
 # Whether F hops me into the cab at the rank.

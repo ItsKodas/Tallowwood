@@ -30,7 +30,7 @@ const UP := 5
 const DROPS_IN := 0.28
 const COMES_UP_IN := 0.9
 
-# {face: {"node", "crack", "twinkles", "slab", "levels", "stage", "deeps"}}. deeps is how far out each of its blocks stands, across then up (_deep_at).
+# {face: {"node", "crack", "twinkles", "slab", "lit", "levels", "stage", "deeps"}}. lit is how much light each side shows by now. deeps is how far out each of its blocks stands, across then up (_deep_at).
 var _drawn := {}
 var _time := 0.0
 var _turn := -1
@@ -79,8 +79,11 @@ func step(seconds: float, people: Dictionary) -> void:
 			one.twinkles[i].visible = int(_time * 2.2 + face * 0.7) % one.twinkles.size() == i
 		if one.stage != Slabs.READ:
 			continue
+		# It comes up as the light stays on it, and once the host says it's seen, it's all there.
 		var lit := Slabs.raked(Session.state, people, face)
-		var levels := _levels(face, one.slab, lit)
+		for side: String in lit:
+			one.lit[side] = move_toward(one.lit[side], lit[side], seconds / Slabs.SEEN_AFTER)
+		var levels := _levels(face, one.slab, one.lit)
 		if levels != one.levels:
 			one.levels = levels
 			_show_crack(face)
@@ -93,10 +96,10 @@ static func _basis(face: int, turn: int) -> Basis:
 	return Basis(Vector3.UP, atan2(out.x, out.y)) * Basis.from_scale(Vector3(1.0, high, 1.0))
 
 
-# How much of each stretch shows, in STEPS, from none to all of it.
+# How much of each stretch shows, in STEPS, from none to all of it. Only one that's been seen is all there.
 static func _levels(face: int, slab: Dictionary, lit: Dictionary) -> Array:
 	var stretches: Array = Slabs.shape(Session.state, face, slab.n).stretches
-	return range(stretches.size()).map(func(i): return STEPS if slab.seen.has(i) else ceili(lit[stretches[i].side] * STEPS))
+	return range(stretches.size()).map(func(i): return STEPS if slab.seen.has(i) else mini(ceili(lit[stretches[i].side] * STEPS), STEPS - 1))
 
 
 # How high up the slab its crack is, this much of the way across.
@@ -116,7 +119,7 @@ func _show(face: int) -> void:
 	holder.position = Vector3(at.x, 0.0, at.y)
 	holder.basis = _basis(face, Iso.turn)
 	add_child(holder)
-	var one := {"node": holder, "slab": slab, "crack": null, "twinkles": [], "levels": [], "deeps": [], "stage": Slabs.stage(slab, Slabs.shape(Session.state, face, slab.n))}
+	var one := {"node": holder, "slab": slab, "crack": null, "twinkles": [], "lit": {"left": 0.0, "right": 0.0}, "levels": [], "deeps": [], "stage": Slabs.stage(slab, Slabs.shape(Session.state, face, slab.n))}
 	_drawn[face] = one
 	var luck := RandomNumberGenerator.new()
 	luck.seed = slab.n * 977 + face
@@ -134,7 +137,7 @@ func _show(face: int) -> void:
 		holder.add_child(one.twinkles[i])
 	if slab.loose < Slabs.LOOSE:
 		holder.add_child(_loose(slab.loose, luck).node())
-	one.levels = _levels(face, slab, {"left": 0.0, "right": 0.0})
+	one.levels = _levels(face, slab, one.lit)
 	_show_crack(face)
 
 

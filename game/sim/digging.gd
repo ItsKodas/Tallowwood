@@ -27,6 +27,8 @@ var _is_under := {}
 var _facing := {}
 var _did := {}
 var _strikes_from := {}
+# {face: {"n", "left", "right"}}: how long each side of a slab's had a light on it. See Slabs.lit_for.
+var _lit_for := {}
 # {name: where they were at the stop} for whoever the console sent here, to send them back.
 var _came_from := {}
 var _time := 0.0
@@ -81,7 +83,7 @@ func step(seconds: float) -> void:
 	_time += seconds
 	_lend_lights()
 	_bring_up_slabs()
-	_see_cracks()
+	_see_cracks(seconds)
 	_let_go_of_slabs()
 	_until_owed -= seconds
 	if _until_owed <= 0.0:
@@ -223,9 +225,9 @@ func _hit(name: String, on_face: int, slab: Dictionary) -> String:
 	return ""
 
 
-# Once a light's shown a stretch of crack it stays showing, for everyone, or it would go again as they walk up to mark it.
+# Once light's been on a stretch of crack for a moment it stays showing, for everyone, or it would go again as they walk up to mark it.
 # Finding one doesn't count as helping by itself: a light passing by isn't work, and helping uses up someone's ore for the day.
-func _see_cracks() -> void:
+func _see_cracks(seconds: float) -> void:
 	var people := _where_all_are()
 	if people.is_empty():
 		return
@@ -237,7 +239,11 @@ func _see_cracks() -> void:
 		var about := _shape(on_face, slab)
 		if Slabs.stage(slab, about) != Slabs.READ:
 			continue
-		var new := Slabs.showing(slab, about, Slabs.raked(state, people, on_face)).filter(func(i): return not slab.seen.has(i))
+		var had: Dictionary = _lit_for.get(on_face, {})
+		# One slow frame isn't a steady light.
+		var now := Slabs.lit_for(had if had.get("n") == slab.n else {}, state, people, on_face, minf(seconds, 0.1))
+		_lit_for[on_face] = now.merged({"n": slab.n})
+		var new := range(about.stretches.size()).filter(func(i): return not slab.seen.has(i) and now[about.stretches[i].side] >= Slabs.SEEN_AFTER)
 		if new.is_empty():
 			continue
 		var after := slab.duplicate(true)
@@ -246,12 +252,12 @@ func _see_cracks() -> void:
 		_show(on_face, after, {"did": "seen"})
 
 
-# Whatever shows of the crack now, by anyone's light, stays marked.
+# Whatever's been seen of the crack, by anyone's light, stays marked.
 func _chalk(name: String, on_face: int, slab: Dictionary) -> String:
 	var about := _shape(on_face, slab)
 	if Slabs.stage(slab, about) != Slabs.READ:
 		return ""
-	var shows := Slabs.showing(slab, about, Slabs.raked(_home().state, _where_all_are(), on_face, true))
+	var shows := Slabs.showing(slab)
 	if shows.is_empty():
 		return NO_CRACK
 	var after := _by(slab, name)

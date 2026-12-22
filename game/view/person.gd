@@ -41,6 +41,10 @@ const BANKS_MOST := 0.05
 const SIDE_STEPS := 0.45
 const BACK_STEPS := 0.6
 const SIDE_APART := 0.07
+# Going backwards as quick as they go, the steps are longer, or they'd be a scramble.
+const BACK_STEPS_QUICK := 0.8
+# And their feet come up this much of what they do going forwards.
+const BACK_LIFTS := 0.6
 # How much a hand with a tool in it swings.
 const WITH_TOOL := 0.55
 # How quickly they get into a pose. Faster in a swing, or it would look soft.
@@ -52,6 +56,9 @@ const EASY := 6.5
 # How far round they look at a friend, and how quickly.
 const LOOKS_ROUND := 0.85
 const SEES_TO := 1.5
+# The furthest round their head ever goes, and how much of the way round to where a foot points its knee goes.
+const NECK_TURNS := 1.1
+const KNEES_TURN := 0.6
 # Which way the head goes, and how far the hips are over to the left.
 const HEAD_UP := {"nod": 0.0, "look": 0.0, "tilt": 0.0, "sway": 0.0}
 const REACHES_FOR := 0.34
@@ -127,7 +134,9 @@ var _speed := 0.0
 # How much faster they're going than they were, and how far over they are in a turn.
 var _push := 0.0
 var _bank := 0.0
-# Which way they're going, from where they face: x across, y ahead.
+# Which way their feet, hips, shoulders and head are turned.
+var _footing := Footing.new()
+# Which way they're going, from where their hips face: x across, y ahead.
 var _way := Vector2(0.0, 1.0)
 # Since they started or stopped working, and since they last did anything at all.
 var _since := 1.0
@@ -238,12 +247,25 @@ func wear(look: Dictionary) -> void:
 func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var went := spot - Vector2(position.x, position.z) if visible else Vector2.ZERO
 	var moved := went.length()
+	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0 and high <= 0.0
+	var hips := _footing.hips
+	var to := PI / 2.0 - facing
+	if not visible or seconds <= 0.0:
+		_footing.put(to)
+		hips = to
+	elif _sits >= 0.0 or high > 0.0 or flails or _lies >= 0.0 or _lying > 0.0:
+		_footing.turn_whole(to, seconds)
+	elif is_walking:
+		_footing.walk(to, atan2(went.x, went.y), _work != "", _is_lit(), seconds)
+	else:
+		_footing.stand(to, _work != "", _is_lit(), seconds)
 	visible = true
 	position = Vector3(spot.x, high, spot.y)
-	var turned := angle_difference(_body.rotation.y, PI / 2.0 - facing)
-	_body.rotation.y = PI / 2.0 - facing
+	var turned := _footing.hips - hips
+	_body.rotation.y = _footing.hips
+	# Turning the hips doesn't change where they're going.
+	_way = _way.rotated(turned)
 	_time += seconds
-	var is_walking := seconds > 0.0 and moved / seconds > WALKING_FROM and _sits < 0.0 and high <= 0.0
 	var way := Basis(Vector3.UP, _body.rotation.y).inverse() * Vector3(went.x, 0.0, went.y)
 	_walk(moved, turned, Vector2(way.x, way.z).normalized(), is_walking, seconds)
 	_swing = fposmod(_swing + seconds / _pace, 1.0) if _work != "" else 0.0
@@ -258,7 +280,7 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	var is_down := _lies >= 0.0
 	_lying = move_toward(_lying, 1.0 if is_down else 0.0, seconds / (LIES_DOWN_IN if _lie_how == "fall" else Lying.takes(_lie_how, is_down)))
 	_since += seconds
-	var is_still := not is_walking and _work == "" and _reaching <= 0.0 and _lies < 0.0 and _lying == 0.0
+	var is_still := not is_walking and not _footing.is_stepping() and _work == "" and _reaching <= 0.0 and _lies < 0.0 and _lying == 0.0
 	_still_for = _still_for + seconds if is_still else 0.0
 	# Looking about at the barbecue, their face isn't on the work, and turning sausages is no strain.
 	var is_looking_about := _cooking != null and _cooking.beat == "look"
@@ -311,7 +333,7 @@ func _stride() -> float:
 	var back := maxf(-_way.y, 0.0)
 	var stiff := lerpf(1.0, WalkStyle.STIFF_STRIDE, walk_style.stiffness(_walked_for))
 	var skirt := LONG_SKIRT_STRIDE if _look.get("pants") == "long_skirt" else 1.0
-	return walk_style.stride * stiff * skirt * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, BACK_STEPS, back * back))
+	return walk_style.stride * stiff * skirt * minf(lerpf(1.0, SIDE_STEPS, _way.x * _way.x), lerpf(1.0, lerpf(BACK_STEPS, BACK_STEPS_QUICK, Gait.pace(_speed)), back * back))
 
 
 # One of Moves.SWINGS, or "", over and over until it's "". Players only send those in Messages.WORK. pace is how long each
@@ -388,13 +410,17 @@ func hold_off(off: Dictionary) -> void:
 	_off.mesh = PersonLook.flashlight(off.lit) if item == "flashlight" else null
 
 
+func _is_lit() -> bool:
+	return _off_item == "flashlight true"
+
+
 func off_hand_item() -> String:
 	return "" if _off.mesh == null else _off_item.get_slice(" ", 0)
 
 
-# Which way they face on the land, as an angle.
+# Which way they face on the land, as an angle: their shoulders, and whatever they hold.
 func aim() -> float:
-	return PI / 2.0 - _body.rotation.y
+	return wrapf(PI / 2.0 - _footing.shoulders, -PI, PI)
 
 
 # On their back this high off the ground, or up again for less than 0. how is "ground", "bed" or "fall": see _lie_how.
@@ -642,15 +668,16 @@ func _stand_about(out: Dictionary, breath: float) -> void:
 		Idles.make(out, _time, is_woman)
 	elif manner.idle != "":
 		Idles.pose(out, manner.idle, manner.through, _time, is_woman)
-	elif friend != null:
-		var off := angle_difference(_body.rotation.y, PI / 2.0 - (friend - Vector2(position.x, position.z)).angle())
+	# Whoever's aiming a light looks where it points.
+	elif friend != null and not _is_lit():
+		var off := angle_difference(_footing.shoulders, PI / 2.0 - (friend - Vector2(position.x, position.z)).angle())
 		if absf(off) < SEES_TO:
 			out.look += clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
 
 
 # How far round the head goes to look at a spot, no further than it can.
 func _towards(spot: Vector2) -> float:
-	var off := angle_difference(_body.rotation.y, PI / 2.0 - (spot - Vector2(position.x, position.z)).angle())
+	var off := angle_difference(_footing.shoulders, PI / 2.0 - (spot - Vector2(position.x, position.z)).angle())
 	return clampf(off, -LOOKS_ROUND, LOOKS_ROUND)
 
 
@@ -660,7 +687,11 @@ func _with_steps(pose: Dictionary) -> Dictionary:
 	out.hips = Vector3(0.0, out.lift if out.lift > 0.0 else 0.0, 0.0)
 	out.hips.x = out.sway
 	out.roll = -out.sway
-	out.soles = range(2).map(func(i): return {"x": out.feet[i].x, "z": out.feet[i].z, "y": out.feet[i].y, "toes": out.toes[i]})
+	# Their feet stay where they were put while the hips turn over them.
+	out.soles = range(2).map(func(i):
+		var turn: float = _footing.feet[i] - _footing.hips
+		var at: Vector3 = out.feet[i].rotated(Vector3.UP, turn)
+		return {"x": at.x, "z": at.z, "y": at.y + _footing.lifted[i], "toes": out.toes[i], "turn": turn})
 	if _walking > 0.0:
 		_add_steps(out, smoothstep(0.0, 1.0, _walking))
 	# Their eyes stay on what they're doing.
@@ -674,6 +705,8 @@ func _add_steps(out: Dictionary, much: float) -> void:
 	# Their feet land by how fast they really go, and everything else looks as their own walk does.
 	var looked := walk_style.looked(_speed)
 	var body := Gait.body(_phase, looked)
+	# How far forwards they're going, from 1 to 0 for straight back. Nobody pushes off from well behind them, or leans on, going backwards.
+	var forwards := clampf(_way.y + 1.0, 0.0, 1.0)
 	var is_carrying: bool = (_held.mesh != null or lifts) and _work == ""
 	for i in 2:
 		# Each step goes the way they're going, and a foot only rolls heel to toe going forwards.
@@ -683,13 +716,13 @@ func _add_steps(out: Dictionary, much: float) -> void:
 		# Where a foot comes down is always a little in front of their middle, whichever way they go.
 		var ahead := lerpf(Gait.AHEAD.x, Gait.AHEAD.y, Gait.pace(looked))
 		# Where a foot goes on the ground, measured at their height, so a foot that's down stays put however tall they are.
-		var at: Vector2 = (Vector2(x, ahead) + _way * (sole.z - ahead)) / _tall
-		out.soles[i] = {"x": lerpf(was.x, at.x, much), "z": lerpf(was.z, at.y, much), "y": lerpf(was.y, sole.y, much), "toes": sole.toes * _way.y * much}
+		var at: Vector2 = (Vector2(x, ahead * forwards) + _way * (sole.z - ahead)) / _tall
+		out.soles[i] = {"x": lerpf(was.x, at.x, much), "z": lerpf(was.z, at.y, much), "y": lerpf(was.y, sole.y * lerpf(BACK_LIFTS, 1.0, forwards), much), "toes": sole.toes * _way.y * much, "turn": was.turn * (1.0 - much)}
 	out.hips += Vector3(body.left, body.up * walk_style.bounce, 0.0) * much
 	out.roll += (body.roll + _bank) * much
 	if _work != "":
 		return
-	out.lean += (body.lean + walk_style.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
+	out.lean += (body.lean * forwards + walk_style.lean + clampf(_push * LEANS_INTO, -LEANS_MOST, LEANS_MOST)) * much * (0.4 if is_carrying else 1.0)
 	out.twist += body.twist * much * (0.3 if is_carrying else 1.0)
 	if is_carrying:
 		return
@@ -717,8 +750,8 @@ func _show_pose() -> void:
 	_held.visible = _lying == 0.0 and (_sits < 0.0 or _has_food()) and _work == ""
 	var hips: Vector3 = pose.hips + Vector3(0.0, PersonLook.HIP - pose.drop * DROPS, pose.back)
 	_chest.position = hips
-	_chest.rotation = Vector3(pose.lean, pose.twist, pose.roll)
-	_neck.rotation = Vector3(pose.nod, pose.look, pose.tilt - pose.roll * 0.7)
+	_chest.rotation = Vector3(pose.lean, pose.twist + _footing.shoulders - _footing.hips, pose.roll)
+	_neck.rotation = Vector3(pose.nod, clampf(pose.look + _footing.head(), -NECK_TURNS, NECK_TURNS), pose.tilt - pose.roll * 0.7)
 	# The chest's own spots are measured from the hips.
 	var low := Vector3.DOWN * HIP
 	var along: Vector3 = pose.along.normalized()
@@ -743,9 +776,11 @@ func _show_pose() -> void:
 		_arms[i].reach(Vector3(side * _shoulders.x, _shoulders.y, 0.0), [right, left][i], pose.elbows[i] * Vector3(side, 1.0, 1.0))
 		var sole: Dictionary = pose.soles[i]
 		var ankle := Gait.ankle(sole)
-		var at := Vector3(sole.x, ankle.x, ankle.y)
-		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, pose.knees[i] * Vector3(side, 1.0, 1.0))
-		_boots[i].transform = Transform3D(Basis(Vector3.RIGHT, -sole.toes) * Basis.from_scale(Vector3(_wide.boots, 1.0, _wide.boots)), at)
+		var ahead: float = ankle.y - sole.z
+		var at := Vector3(sole.x + ahead * sin(sole.turn), ankle.x, sole.z + ahead * cos(sole.turn))
+		var knee: Vector3 = pose.knees[i] * Vector3(side, 1.0, 1.0)
+		_legs[i].reach(hips + Vector3(side * _hips, 0.0, 0.0), at, knee.rotated(Vector3.UP, sole.turn * KNEES_TURN))
+		_boots[i].transform = Transform3D(Basis(Vector3.UP, sole.turn) * Basis(Vector3.RIGHT, -sole.toes) * Basis.from_scale(Vector3(_wide.boots, 1.0, _wide.boots)), at)
 
 
 # Steam rising off a hot plate in their hands, or not. Made the first time it's wanted.
