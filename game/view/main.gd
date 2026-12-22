@@ -1249,7 +1249,7 @@ func _on_changed(change: Dictionary) -> void:
 			"shop":
 				_signs_are_old = true
 				if change.by != Session.me:
-					around.news.say("%s %s the store" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
+					around.news.say("%s %s the whole stop" % [change.by, "closed" if change.is_closed else "opened"], 4.0)
 			"wanted":
 				_wishes.change(change.id)
 			"roof", "unroof":

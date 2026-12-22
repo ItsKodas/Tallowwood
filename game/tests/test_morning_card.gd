@@ -13,7 +13,7 @@ func test_every_sold_thing_has_words(t):
 
 func test_the_two_lines_about_selling(t):
 	var base := {"day": 2, "sold": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drove_on": 0, "gathered": {}, "passed_out": []}
-	t.ok("The store's closed, so nobody will stop. Open up in Business." in MorningCard.notes(base.merged({"is_closed": true}, true)), "")
+	t.ok("The whole stop's closed, so nobody will stop. Open up in Business." in MorningCard.notes(base.merged({"is_closed": true}, true)), "")
 	t.ok("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it." in MorningCard.notes(base), "")
 
 

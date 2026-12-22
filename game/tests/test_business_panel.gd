@@ -660,22 +660,22 @@ func test_the_sign_tab(t):
 	land.state.rest_open = true
 	tab.refresh()
 	t.eq(tab.rest_words.text, "REST AREA", "")
-	tab.open_button.pressed.emit()
+	panel.open_button.pressed.emit()
 	t.eq([asked, land.state.is_closed], [[["open_up", ""]], true], "")
 	panel.free()
 	leave_session()
 
 
-# With no place name, the sign shows only OPEN or CLOSED, and so does the tab. The button says what it'll do.
+# With no place name, the sign shows only OPEN or CLOSED, and so does the tab. The button at the top says it too.
 func test_the_sign_tab_with_no_name(t):
 	in_session()
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.SIGN, 0))
 	var tab: SignTab = panel.sign_tab
-	t.eq([tab.name_words.text, tab.open_button.parts], ["OPEN", [{"words": "Close up"}]], "")
+	t.eq([tab.name_words.text, panel.open_button.parts, tab.open_words.text], ["OPEN", [{"words": "OPEN"}], SignTab.TO_CLOSE], "")
 	land.request(SAM, "open_up", {"is_closed": true})
 	for change in land.take_changes():
 		panel.refresh_for(change)
-	t.eq([tab.name_words.text, tab.open_button.parts], ["CLOSED", [{"words": "Open up"}]], "")
+	t.eq([tab.name_words.text, panel.open_button.parts, tab.open_words.text], ["CLOSED", [{"words": "CLOSED"}], SignTab.TO_OPEN], "")
 	panel.free()
 	leave_session()
 
