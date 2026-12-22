@@ -318,9 +318,9 @@ func _ready() -> void:
 	tray.tree_asked.connect(_show_node)
 	tray.selection_card.pressed.connect(func(): hands.delete_selection())
 	tray.selection_card.choose_pressed.connect(func():
-		var pile := Selection.pile_of(Session.state, hands.selection()) if hands.has_selection() else 0
-		if pile != 0:
-			_open_pile(pile))
+		var piles := Selection.piles_of(Session.state, hands.selection()) if hands.has_selection() else []
+		if not piles.is_empty():
+			_open_piles(piles))
 	hands.selection_changed.connect(_on_selection_changed)
 	hands.asks_to_take_down.connect(_ask_to_take_down)
 	job_sheet.dropped.connect(func(from, many):
@@ -1685,6 +1685,9 @@ func _on_changed(change: Dictionary) -> void:
 		open_build(panel.id)
 	elif panel is StockpilePanel and change.do in ["build", "wanted", "person"]:
 		panel.refresh()
+		# A plan may be up now, so goods can go in it.
+		if panel is StockpilePanel:
+			_mark_piles(panel)
 	elif panel is BusinessPanel:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
@@ -1820,11 +1823,11 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif many == Things.STACK and not plates_going_in(Session.state.people[Session.me], build).is_empty():
 		Session.ask("put_plates", {"id": id})
 	elif build.what == Things.BLANK_PILE:
-		_open_pile(id, true)
+		_open_piles([id], true)
 	elif build.has("slots"):
 		var storage := StoragePanel.new(id)
 		storage.set_up.connect(_set_up)
-		storage.change_pile.connect(_open_pile.bind(true))
+		storage.change_pile.connect(func(pile): _open_piles([pile], true))
 		storage.drag_with(drag)
 		_open(storage)
 		drag.targets = _slot_targets() + storage.drag_targets()
@@ -2349,30 +2352,108 @@ func _pile_up(id: int) -> void:
 
 
 # Asks what goes in my new stockpiles, when a new till would be asked about, and one after the other, as each may be for
-# something else. Closing it leaves the rest as they are too: clicking one asks again.
+# something else. One that's out of sight waits until I'm back by it. Closing it leaves the rest as they are too: clicking
+# one asks again.
 func _ask_new_piles() -> void:
 	for id: int in _new_piles.keys():
-		if Session.state.builds.get(id, {}).get("what", "") != Things.BLANK_PILE or panel is StockpilePanel and panel.id == id:
+		if Session.state.builds.get(id, {}).get("what", "") != Things.BLANK_PILE or panel is StockpilePanel and id in panel.ids:
 			_new_piles.erase(id)
 	if panel is StockpilePanel:
-		panel.waiting = _new_piles.size()
+		panel.waiting = _new_piles.keys()
 	elif panel == null and not _new_piles.is_empty() and _can_ask():
-		var first: int = _new_piles.keys()[0]
-		_new_piles.erase(first)
-		_open_pile(first)
+		var seen := _new_piles.keys().filter(func(id): return _room_over_bar().has_point(_pile_on_screen(id).get_center()))
+		if not seen.is_empty():
+			_open_piles([seen[0]])
 
 
-# What goes in a stockpile, or a plan for one. Clicked on itself, it opens as storage does once that's chosen.
-func _open_pile(id: int, then_opens := false) -> void:
-	var choosing := StockpilePanel.new(id)
+# What goes in these stockpiles, or plans for them. One clicked on itself opens as storage does once that's chosen.
+func _open_piles(ids: Array, then_opens := false) -> void:
+	var choosing := StockpilePanel.new(ids)
 	choosing.settled.connect(func():
 		var pile: int = choosing.id
+		for one: int in choosing.asking():
+			_new_piles.erase(one)
 		close_panel()
 		if then_opens and Session.state.builds.get(pile, {}).get("what", Things.BLANK_PILE) != Things.BLANK_PILE:
 			open_build(pile))
+	choosing.asks_others.connect(_mark_piles.bind(choosing))
 	_open(choosing)
-	drag.targets = _slot_targets() + choosing.drag_targets()
-	hands.show_outlines([id])
+	_mark_piles(choosing)
+
+
+# Outlines what it's asking about, and lets goods be dragged onto it once there's somewhere for them to go.
+func _mark_piles(choosing: StockpilePanel) -> void:
+	if panel == choosing:
+		drag.targets = _slot_targets() + choosing.drag_targets()
+		hands.show_outlines(choosing.asking())
+
+
+# Where a stockpile, or a plan for one, is in the window, with the board on it.
+func _pile_on_screen(id: int) -> Rect2:
+	var build: Dictionary = Session.state.builds.get(id, Session.state.wanted.get(id, {}))
+	if build.is_empty():
+		return Rect2()
+	var area := Rect2(Plot.area(build))
+	var out := Rect2(screen.on_screen(Vector3(area.position.x, 0.0, area.position.y)), Vector2.ZERO)
+	for corner: Vector2 in [area.position, area.end, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.position.y)]:
+		for high: float in [0.0, BuildLook.PILE_BOARD_TOP]:
+			out = out.expand(screen.on_screen(Vector3(corner.x, high, corner.y)))
+	return out
+
+
+# The window down to the hotbar, or to the tray in build mode.
+func _room_over_bar() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(size.x, minf(hud.top_of_bar(), size.y - tray.height()) if build_mode.is_on else hud.top_of_bar()))
+
+
+# Asking about stockpiles goes to whichever side of them has room, so it's plain which they are. The view never moves for
+# it. It stays where it is until they'd be under it, as when I walk, and closes once I've walked out of sight of the first.
+func _place_beside_piles() -> void:
+	var choosing: StockpilePanel = panel
+	var first := _pile_on_screen(choosing.id)
+	if not first.intersects(Rect2(Vector2.ZERO, size)):
+		close_panel()
+		return
+	var all := first
+	for id: int in choosing.asking():
+		var at := _pile_on_screen(id)
+		# One that's out of sight isn't hidden by it.
+		if at.intersects(_room_over_bar()):
+			all = all.merge(at)
+	var is_clear := func(clear_of: Rect2) -> bool:
+		return Rect2(Vector2.ZERO, size).encloses(choosing.get_rect()) and not choosing.get_rect().intersects(clear_of)
+	if choosing.is_placed and (is_clear.call(all) or choosing.is_over_some and is_clear.call(first)):
+		return
+	choosing.is_placed = true
+	# Clear of all of them if it can be, and at least of the first. Over the tray only if there's no other room.
+	for clear_of: Rect2 in [all, first]:
+		choosing.is_over_some = clear_of != all
+		for room: Rect2 in [_room_over_bar(), Rect2(Vector2.ZERO, size)]:
+			for is_narrow: bool in [false, true]:
+				choosing.is_narrow = is_narrow
+				choosing.reset_size()
+				var at := beside(choosing.size, clear_of.grow(Hud.GAP), room.grow(-Hud.MARGIN))
+				if at != Vector2.INF:
+					choosing.position = at
+					return
+	# No room at all: the far side of the window.
+	choosing.position = Vector2(size.x - choosing.size.x if first.get_center().x < size.x / 2.0 else 0.0, maxf(0.0, (size.y - choosing.size.y) / 2.0)).round()
+
+
+# Where something this big goes to be clear of a place and still in the room: in the middle of the side that has the most
+# to spare. INF if it doesn't fit on any.
+static func beside(what: Vector2, clear_of: Rect2, room: Rect2) -> Vector2:
+	var best := Vector2.INF
+	var most := -1.0
+	var from := clear_of.position.clamp(room.position, room.end)
+	var to := clear_of.end.clamp(room.position, room.end)
+	for free: Rect2 in [Rect2(room.position, Vector2(from.x - room.position.x, room.size.y)), Rect2(to.x, room.position.y, room.end.x - to.x, room.size.y),
+			Rect2(room.position, Vector2(room.size.x, from.y - room.position.y)), Rect2(room.position.x, to.y, room.size.x, room.end.y - to.y)]:
+		var spare := minf(free.size.x - what.x, free.size.y - what.y)
+		if spare >= 0.0 and spare > most:
+			most = spare
+			best = (free.position + (free.size - what) / 2.0).round()
+	return best
 
 
 # Closed without choosing: the rest that were waiting aren't asked about either.
@@ -2521,10 +2602,14 @@ func _place_panel() -> void:
 	if panel is BusinessPanel or panel is SellPanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
 	panel.reset_size()
+	if panel is StockpilePanel:
+		hud.make_way(0.0)
+		_place_beside_piles()
+		return
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	# Y works from anywhere, so walking never closes it.
-	if panel is CharacterPanel or panel is BusinessPanel or panel is SellPanel or panel is StockpilePanel:
+	if panel is CharacterPanel or panel is BusinessPanel or panel is SellPanel:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
@@ -2733,8 +2818,10 @@ func _what_now() -> Array:
 			return [Keys.part("use_facing"), {"words": "Pick up %s" % Things.some(build.slots[0].item, build.slots[0].count)}]
 		if build.what == Things.BLANK_PILE:
 			return [{"words": CHOOSE_PILE}]
+		if Things.is_stockpile(build.what):
+			return [{"words": Things.BUILDS[build.what].name}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
-			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in" if Things.is_stockpile(build.what) else "Put in what matches"}]
+			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):
 			return [{"words": "Click to open"}]
 		if build.what == "prep_table":

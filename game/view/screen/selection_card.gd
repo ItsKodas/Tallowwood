@@ -5,12 +5,14 @@ extends Control
 # to come down, clear its marks or call off a move. Greyed, with the reason as its tooltip, when the button would do nothing.
 
 signal pressed
-# The other button, on a stockpile that's planned, half built or empty: choose what goes in it.
+# The other button, with any stockpile that's planned, half built or empty: choose what goes in them all.
 signal choose_pressed
 
 const ROOM := 8.0
 const GAP := 8.0
 const CHOOSE := "Choose what goes in it"
+const CHOOSE_ALL := "Choose for the %d empty stockpiles"
+const CHOOSE_ONE := "Choose for the empty stockpile"
 # What the pictures that aren't builds are drawn from, in the same chunky pixels as the other icons.
 const ICONS := {
 	"roof": """
@@ -77,7 +79,7 @@ func _ready() -> void:
 	_fit()
 
 
-# card is what Selection.card gives: name, line, what (a build or piece), icon, button, greyed, pile. {} hides it.
+# card is what Selection.card gives: name, line, what (a build or piece), icon, button, greyed, piles. {} hides it.
 func show_for(card: Dictionary) -> void:
 	_name = card.get("name", "")
 	_line = card.get("line", "")
@@ -92,7 +94,9 @@ func show_for(card: Dictionary) -> void:
 	var why: String = card.get("greyed", "")
 	_button.disabled = why != ""
 	_button.tooltip_text = why
-	_choose.visible = card.get("pile", 0) != 0
+	var piles: Array = card.get("piles", [])
+	_choose.visible = not piles.is_empty()
+	_choose.parts = [{"words": CHOOSE_ALL % piles.size() if piles.size() > 1 else CHOOSE if what != "" else CHOOSE_ONE}]
 	_fit()
 
 
