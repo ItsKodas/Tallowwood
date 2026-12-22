@@ -25,7 +25,7 @@ const LIST := {
 	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
-	"mine": {"says": "Takes you to the mine, which isn't finished yet. Fresh puts all its rock back", "takes": [["everyone", "fresh"]], "needs": 0, "hint": "<everyone or fresh>"},
+	"mine": {"says": "Takes you to the mine, which isn't finished yet. Fresh makes it a new hill nobody's dug", "takes": [["everyone", "fresh"]], "needs": 0, "hint": "<everyone or fresh>"},
 	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 }
 
@@ -55,7 +55,7 @@ const ALL_TO_MINE := "Took %s to the mine. It isn't finished yet."
 const NONE_TO_MINE := "Nobody could go to the mine."
 const LEFT_BEHIND := "Left behind: %s."
 const CANT_GO := "Not while you're %s."
-const MINE_FRESH := "There's new rock on every face, and nobody's had any ore today."
+const MINE_FRESH := "It's a new hill, with nothing dug and nobody's lanterns in it, and nobody's had any ore today."
 const ALREADY_IN := "You're in the mine already."
 const NOT_AT_STOP := "You can only go to the mine from the stop."
 const BACK_HOME := "You're back at the stop."
@@ -168,7 +168,7 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	return UNKNOWN % name
 
 
-# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. Or with "fresh", its rock put back.
+# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. Or with "fresh", a new hill nobody's dug.
 static func _mine(world: Homestead, me: String, what: String) -> String:
 	if what == "fresh":
 		world.digging.start_afresh()

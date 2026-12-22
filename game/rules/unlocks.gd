@@ -106,6 +106,7 @@ const THINGS := {
 	"copper_lamp": {"node": "metal_1"},
 	"copper_sheets": {"node": "metal_1"},
 	"copper_can": {"node": "metal_1"},
+	"mine_lantern": {"node": "metal_1"},
 	"wide_sprinkler": {"node": "metal_1", "also": "garden_2"},
 }
 
@@ -248,6 +249,9 @@ static func is_open(state: Dictionary, what: String) -> bool:
 
 # Whether an item can be ordered or made: what it is, or the build it sets down as, is open.
 static func is_item_open(state: Dictionary, item: String) -> bool:
+	# Whoever can get to the mine can light it.
+	if item == Lanterns.ITEM and Lease.is_held(state):
+		return true
 	if not is_open(state, item):
 		return false
 	for what: String in Things.BUILDS:
@@ -274,6 +278,11 @@ static func drop_bad(state: Dictionary) -> void:
 	for field in TREE_FIELDS:
 		if not state.get(field) is Dictionary:
 			state[field] = {}
+	# So is whatever's been added since to a node the stop has already.
+	for what: String in THINGS:
+		var needs := nodes_of(what)
+		if not needs.is_empty() and state.nodes.has_all(needs):
+			state.open[what] = true
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
 

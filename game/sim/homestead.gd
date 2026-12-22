@@ -258,6 +258,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
 	Slabs.drop_bad(state)
+	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -3492,6 +3493,8 @@ func saved() -> Dictionary:
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
 	copy.mine.on.clear()
+	copy.mine.hits.clear()
+	copy.mine.hill = Hill.pack(copy.mine.hill)
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted
