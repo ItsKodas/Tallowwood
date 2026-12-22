@@ -12,6 +12,12 @@ const WARNINGS := {
 	26.0: "You can hardly keep your eyes open. You'll pass out at 3 am",
 	26.5: "You're about to pass out! Press {sleep} to sleep",
 }
+# In town or at the mine, where the way to bed is Wal's cab.
+const WARNINGS_AWAY := {
+	25.0: "It's 1 am, and you're getting tired. Wal's cab will take you home",
+	26.0: "You can hardly keep your eyes open. Get back to the cab before 3 am",
+	26.5: "You're about to pass out! Get back to Wal's cab",
+}
 const BLINKS_FROM := 26.0
 const BLINK_EVERY := 5.0
 const BLINK_SECONDS := 0.9
@@ -39,9 +45,9 @@ static func at(hour: float) -> float:
 	return clampf(inverse_lerp(FROM, Day.PASS_OUT, hour), 0.0, 1.0)
 
 
-# What's said at this warning, with the key I have for sleeping.
-static func words(at_hour: float) -> String:
-	return WARNINGS[at_hour].replace("{sleep}", Keys.cap("sleep"))
+# What's said at this warning, with the key I have for sleeping. is_away is whether I'm in town or at the mine.
+static func words(at_hour: float, is_away := false) -> String:
+	return (WARNINGS_AWAY if is_away else WARNINGS)[at_hour].replace("{sleep}", Keys.cap("sleep"))
 
 
 # The latest warning there's been by this hour, or 0.
@@ -49,10 +55,10 @@ static func due(hour: float) -> float:
 	return WARNINGS.keys().reduce(func(last, one): return one if hour >= one else last, 0.0)
 
 
-func step(seconds: float, hour: float, is_asleep: bool) -> void:
+func step(seconds: float, hour: float, is_asleep: bool, is_away := false) -> void:
 	var now := due(hour)
 	if now > _told and not is_asleep:
-		warned.emit(words(now))
+		warned.emit(words(now, is_away))
 	_told = now
 	_since_blink = fposmod(_since_blink + seconds, BLINK_EVERY) if hour >= BLINKS_FROM else BLINK_SECONDS
 	var blink := sin(clampf(_since_blink / BLINK_SECONDS, 0.0, 1.0) * PI)

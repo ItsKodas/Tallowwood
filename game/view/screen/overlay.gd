@@ -179,7 +179,7 @@ func _draw() -> void:
 # Follows the way I'd walk, not straight there through the rock. It points the way the keys would take me, so holding those is all it
 # takes. Worked out again only when I've moved or the floor's changed.
 func _draw_way_out(brush: Brush) -> void:
-	if _main.folks.place != Mine.IN_MINE or _main.folks.is_riding() or not Mine.is_underground(_main.folks.spot):
+	if _main.folks.place != Mine.IN_MINE or _main.folks.is_riding() or _main.folks.is_out() or not Mine.is_underground(_main.folks.spot):
 		_way_out = Mine.NOWHERE
 		_way_out_for = []
 		_way_out_shown = -1

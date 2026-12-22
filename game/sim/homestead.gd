@@ -156,6 +156,7 @@ var digging: Digging
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var finding: Finding
 var larks: Larks
 var zoning: Zoning
 var shifts: Shifts
@@ -272,6 +273,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.rest_open = false
 	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
 	state.taxi = Taxi.none()
+	state.erase("finding")
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
@@ -358,6 +360,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	finding = Finding.new(self)
 	larks = Larks.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
@@ -595,6 +598,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
 		"taxi_cab":
 			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi
+		# Three in the morning, and whoever's still away being found, until the morning: see Finding.
+		"finding":
+			to.finding = change.scenes
 		# The town's lasting facts, such as who's been there today.
 		"town":
 			to.town = change.town
@@ -817,6 +823,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
 			to.erase("forced_weather")
+			to.erase("finding")
 
 
 func change(what: Dictionary) -> void:
@@ -998,6 +1005,8 @@ func rename_person(from: String, to: String) -> void:
 	for list in ["been_here", "has_paid"]:
 		if today.get(list) is Array:
 			today[list] = People.swapped(today[list], from, to)
+	for one: Dictionary in today.get("found", []):
+		one.who = People.swapped(one.who, from, to)
 	# Today's credits are tonight's report.
 	for list in People.KEYED_IN_REPORT:
 		People.rekey(today.get(list), from, to)
@@ -1105,6 +1114,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
 			return NONSENSE
 		return progress.chip(name, args.node, args.many) if action == "chip" else progress.unchip(name, args.node, args.many)
+	# While someone's being found, that's all there is.
+	if action == "skip_finding":
+		return finding.skip(name)
+	if Finding.is_on(state):
+		return NONSENSE
 	if action == "share":
 		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
@@ -3134,7 +3148,14 @@ func tick(seconds: float) -> void:
 	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
 	if connected().is_empty() or state.get("awaits_start", false):
 		return
+	# Nor does it go on while someone's being found, apart from the cars on the road.
+	if Finding.is_on(state):
+		traffic.step(seconds)
+		if finding.step(seconds):
+			end_day()
+		return
 	var later: float = state.hour + seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	later = minf(later, maxf(Day.PASS_OUT, state.hour))
 	# Never past when someone wants waking.
 	for name in connected():
 		var wake := wake_of(state.people[name])
@@ -3173,6 +3194,8 @@ func tick(seconds: float) -> void:
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
 	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
+	if state.hour >= Day.PASS_OUT and finding.starts():
+		return
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
@@ -3492,6 +3515,7 @@ func saved() -> Dictionary:
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
+	copy.erase("finding")
 	copy.mine.on.clear()
 	copy.mine.hits.clear()
 	copy.mine.hill = Hill.pack(copy.mine.hill)

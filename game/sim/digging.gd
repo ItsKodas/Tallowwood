@@ -53,7 +53,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	if Homestead.where_of(_home().state, name) != Mine.IN_MINE:
 		return NOT_IN_MINE
 	if action == "slab_off":
-		_off(name)
+		let_go_of_slab(name)
 		return ""
 	if action in ["dig", "lantern_hang", "lantern_take"]:
 		return _on_rock(name, action, args)
@@ -388,7 +388,7 @@ func _start(name: String, on_face: int, slab: Dictionary) -> String:
 	return ""
 
 
-func _off(name: String) -> void:
+func let_go_of_slab(name: String) -> void:
 	_did.erase(name)
 	if _home().state.mine.on.has(name):
 		_home().change({"do": "mine", "field": "on", "key": name, "value": null})
@@ -402,7 +402,7 @@ func _let_go_of_slabs() -> void:
 		var slab := Slabs.at(state, on_face)
 		var doing := "" if slab.is_empty() else Slabs.stage(slab, _shape(on_face, slab))
 		if not doing in [Slabs.WEDGE, Slabs.STRIKE] or _time - _did.get(name, 0.0) > QUIET or not _home().has_spot(name) or _why_not_reach(name, on_face) != "":
-			_off(name)
+			let_go_of_slab(name)
 
 
 func _set_wedge(name: String, on_face: int, slab: Dictionary, spot: int) -> String:
@@ -535,7 +535,7 @@ func let_go(name: String) -> void:
 	_came_from.erase(name)
 	_facing.erase(name)
 	_strikes_from.erase(name)
-	_off(name)
+	let_go_of_slab(name)
 	var person: Dictionary = home.state.people.get(name, {})
 	if person.get("light_on", false) and not Homestead.has_flashlight(person):
 		home.set_person(name, {"light_on": false})

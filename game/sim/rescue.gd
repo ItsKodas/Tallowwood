@@ -5,7 +5,8 @@ extends RefCounted
 # ambulance pulls up, and its two paramedics tell them to look both ways and take a little of the money. The host's only,
 # apart from what's static.
 #
-# While someone's out, their person has {"out": {at}}, which is where they're lying.
+# While someone's out, their person has {"out": {at}}, which is where they're lying. Whoever passes out at three has it too, with late
+# in it, while the ones who are away are found: see Finding.
 
 # Slower than this and they only get nudged.
 const HURTS_FROM := 2.0
@@ -50,6 +51,11 @@ func _home() -> Homestead:
 
 static func is_out(person: Dictionary) -> bool:
 	return not person.get("out", {}).is_empty()
+
+
+# Whether it's the hour they're out from, and not a car.
+static func is_late(person: Dictionary) -> bool:
+	return person.get("out", {}).get("late", false)
 
 
 static func cost(money: int) -> int:

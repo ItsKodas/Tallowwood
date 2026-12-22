@@ -204,7 +204,7 @@ static func noted(report: Dictionary) -> Array:
 	if not built.is_empty():
 		out.append(["built", "Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())]])
 	if not report.passed_out.is_empty():
-		out.append(["passed_out", "%s stayed up too late and passed out." % " and ".join(report.passed_out)])
+		out.append(["passed_out", FoundWords.on_card(report)])
 	if not report.get("stored_for", []).is_empty():
 		out.append(["stored_for", "%s went home. Everything left behind is in storage." % " and ".join(report.stored_for)])
 	return out

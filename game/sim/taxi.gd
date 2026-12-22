@@ -379,9 +379,18 @@ func forget(name: String) -> void:
 
 # The day's over: anyone in town, riding or in the mine is back at the stop, and there are no cabs. Nobody pays.
 func bring_everyone_home() -> void:
+	_bring_home(who_is_away(_home().state))
+
+
+# It's three, and only those in a cab get home by themselves: see Finding.
+func bring_riders_home() -> void:
+	_bring_home(who_is_away(_home().state).filter(func(name): return Homestead.where_of(_home().state, name) == Town.RIDING))
+
+
+func _bring_home(names: Array) -> void:
 	var home := _home()
 	var landed: Array = []
-	for name in who_is_away(home.state):
+	for name: String in names:
 		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
