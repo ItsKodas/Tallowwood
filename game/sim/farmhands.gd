@@ -237,6 +237,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			home.today.gathered[what] = home.today.gathered.get(what, 0) + gives[what]
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
 			_take(walker, what, gives[what], cell)
+			home.staff.worth.picked(walker.name, what, gives[what])
 			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
 			walker.farm.erase("cell")

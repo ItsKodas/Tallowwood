@@ -8,7 +8,7 @@ func sign_up() -> int:
 
 
 func test_stocker_is_a_job(t):
-	t.eq(Staff.JOBS, ["needed", "counter", "prep", "stocker"], "")
+	t.eq(Staff.JOBS, ["needed", "counter", "prep", "stocker", "farmhand"], "")
 	shop()
 	land.change({"do": "staff", "name": "Mo", "by": SAM, "staff": {"look": 5, "job": "counter", "post": counter, "start": 8, "end": 16, "worked": 0.0}})
 	t.eq(land.request(SAM, "staff_set", {"name": "Mo", "fields": {"job": "stocker"}}), "", "")
@@ -81,6 +81,7 @@ func test_the_staff_tab_shows_a_stocker(t):
 	Session.world = land
 	land.state.staff = {"Mo": {"look": 7, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
 	var app := StaffTab.new()
+	app.edit("Mo")
 	t.ok(app.job_button("Mo", "stocker").is_main, "a button for their job")
 	app.job_button("Mo", "counter").pressed.emit()
 	t.eq(land.state.staff.Mo.job, "counter", "the switch goes to the counter")

@@ -6,6 +6,7 @@ extends VBoxContainer
 
 const NO_SEAT := "No free seat at a good spot"
 const REST := "REST AREA"
+const SAYS := "On the road sign"
 const TO_CLOSE := "OPEN at the top right is for the whole stop. Click it to close every shop."
 const TO_OPEN := "The whole stop is closed. Click CLOSED at the top right to open it."
 
@@ -18,6 +19,8 @@ var open_words := Chunky.paragraph("", TillCard.WIDTH, TillCard.WORDS, Chunky.FA
 func _init() -> void:
 	add_theme_constant_override("separation", 10)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The place's name is at the top of the screen too, so this says why it's here.
+	add_child(Chunky.label(SAYS, TillCard.WORDS, Chunky.FAINT))
 	add_child(name_words)
 	add_child(rest_words)
 	add_child(open_words)
