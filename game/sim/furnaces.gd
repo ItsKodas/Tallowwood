@@ -54,7 +54,7 @@ func start(name: String, id: int) -> String:
 	return ""
 
 
-# Bits for this many bars, and the wood to melt them, from what they carry and then the storage in reach.
+# Bits or ore for this many bars, and the wood to melt them, from what they carry and then the storage in reach.
 func load_up(name: String, id: int, bars: int) -> String:
 	var why := _why_not_work(name, id)
 	if why != "":
@@ -64,8 +64,9 @@ func load_up(name: String, id: int, bars: int) -> String:
 	if bars < 1 or bars > Smelting.MOST or not Smelting.pot(build).is_empty():
 		return Homestead.NONSENSE
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(build))
-	if not pockets.take(Smelting.takes(bars)):
-		return Carpentry.still_needs(Smelting.takes(bars), pockets.count)
+	var takes := Smelting.takes(bars, pockets.count)
+	if not pockets.take(takes):
+		return Carpentry.still_needs(takes, pockets.count)
 	pockets.keep()
 	_melted[id] = _clock()
 	home.set_build(id, {"pot": {"item": Smelting.BARS, "bars": bars, "melted": 0}})

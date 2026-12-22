@@ -4,7 +4,7 @@ extends Node3D
 # Wal's cab: a cream sedan with a darker stripe down its sides and a roof light reading TAXI in the game's letters. No firm's
 # livery, no real brand. Each PC draws it from state.taxi (see poses), at road speed and never faster: pulling up at the stand
 # at the stop and waiting there, driving off up the highway with whoever's in it, pulling in along the main street to the rank
-# in the middle of town, and parked at the rank while anyone's in town. It's never traffic, so it can't take a spot or block a
+# in the middle of town, or along the track to the mine's yard, and parked at the rank there while anyone is. It's never traffic, so it can't take a spot or block a
 # car. Main has two, for the times two cabs are in sight at once.
 
 const CREAM := Color("f2d0a2")
@@ -34,7 +34,7 @@ const LANE_HALF := 1.2
 const CLEAR_AHEAD := 2.5
 # Leaving, it's up to the road's speed over SPEEDS_UP real seconds and holds it. At the stop it pulls out onto the land side
 # of the near lane (Plot.TURNS_FROM) over PULLS_OUT along, as a car does (Traffic.TURNS_OUT), if the lane's clear as it sets
-# off, or else keeps to the verge. It's drawn until it's out of sight, west of GONE_AT_STOP or east of GONE_IN_TOWN, but
+# off, or else keeps to the verge. It's drawn until it's out of sight, west of GONE_AT_STOP or GONE_ALONG from the rank, but
 # never before the riders' view has gone black.
 const SPEEDS_UP := 1.5
 const PULLS_OUT := 6.0
@@ -42,7 +42,7 @@ const PULLS_OUT := 6.0
 # land's west end, which covers one setting off from behind the stand too.
 const SETS_OFF_FROM := 0.0
 const GONE_AT_STOP := -30.0
-const GONE_IN_TOWN := 66.0
+const GONE_ALONG := 35.0
 const SEEN_GOING := RideView.DRIVES_OFF + RideView.FADES
 # One that comes into sight to find the stand or the rank taken, by a cab waiting, dropping off or standing there, or heading
 # there and getting there first, stops this far behind, and eases up over EASES_UP real seconds once it's clear. In town it's
@@ -97,8 +97,8 @@ static func view_now(in_state: Dictionary, since_clock: float) -> float:
 	return Pages.now(in_state) + minf(since_clock, 2.0 * Homestead.CLOCK_SECONDS) / Day.SECONDS_AN_HOUR
 
 
-# Where the cabs are drawn in a place, at now: up to two {at, facing, key, id}, in the place's own cells. key is the cab's
-# ("out", "home", "last"), or "parked" for the one at the rank. A pose that's after the cab's ride is over, drawn from what the
+# Where the cabs are drawn in a place, at now: {at, facing, key, id}, in the place's own cells. key is the cab's
+# ("out", "home", "mine", "last"), or "parked" for the one at the rank. A pose that's after the cab's ride is over, drawn from what the
 # view saw, has after true. One that's another cab as well, as the cab pulling in is the one a friend's just hopped into at the
 # rank, has also, with that cab's key.
 # seen is the view's own memory, kept from frame to frame and filled in here: whether a cab took the lane, which spot a cab
@@ -119,11 +119,11 @@ static func poses(in_state: Dictionary, now: float, place: String, seen: Variant
 	return out
 
 
-# Every cab there is to draw, before the guard. None ever comes to the mine.
+# Every cab there is to draw, before the guard.
 static func found(in_state: Dictionary, now: float, place: String, seen: Variant = null, cars: Variant = []) -> Array:
 	var memory: Dictionary = seen if seen is Dictionary else {}
-	if place == Town.IN_TOWN:
-		return _in_town(in_state, now, memory)
+	if Taxi.RANKS.has(place):
+		return _at_the_rank(in_state, now, place, memory)
 	return _at_the_stop(in_state, now, memory, cars) if place == Town.STOP else []
 
 
@@ -146,23 +146,23 @@ static func overlaps(one: Dictionary, other: Dictionary) -> bool:
 	return apart.x < Taxi.SIZE.x and apart.y < Taxi.SIZE.y
 
 
-# When that cab drives off where it is, in game hours: when it left, as the host has it, but a cab home that's the same cab as
+# When that cab drives off from place, in game hours: when it left, as the host has it, but a cab home that's the same cab as
 # the one pulling in to the rank waits for that to get there first. Kept once it's worked out, as it's needed after the cab
 # pulling in is gone.
-static func departs_at(in_state: Dictionary, key: String, seen: Dictionary) -> float:
+static func departs_at(in_state: Dictionary, key: String, seen: Dictionary, place: String) -> float:
 	var cab := Taxi.cab_of(in_state, key)
 	var until: float = cab.get("until", 0.0)
 	if key == "out":
 		return until
-	var kept := "departs:%s@%s" % [key, until]
+	var kept := "departs:%s:%s@%s" % [place, key, until]
 	if not seen.has(kept):
-		var to_town := Taxi.cab_of(in_state, "out")
+		var to_town := _out_to(in_state, place)
 		var is_coming: bool = to_town.get("doing", "") == "going"
 		var heading: Variant = seen.get("to:out@%s" % to_town.get("at", 0.0))
 		# Not kept until where the cab pulling in is heading's decided, as that's what says.
 		if is_coming and heading == null and until >= to_town.at - IN_SIGHT / Day.SECONDS_AN_HOUR:
 			return until
-		var is_same: bool = is_coming and heading == Town.RANK and until >= to_town.at - IN_SIGHT / Day.SECONDS_AN_HOUR
+		var is_same: bool = is_coming and heading == Taxi.RANKS[place].at and until >= to_town.at - IN_SIGHT / Day.SECONDS_AN_HOUR
 		seen[kept] = maxf(until, to_town.at) if is_same else until
 	return seen[kept]
 
@@ -210,19 +210,19 @@ static func _at_the_stop(in_state: Dictionary, now: float, seen: Dictionary, car
 static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, cars: Variant) -> Array:
 	# Cabs home first, so what's arrived is known before the cab to town's worked out.
 	var homes := []
-	for key in ["home", "last"]:
+	for key in Taxi.HOMEWARD:
 		var cab := Taxi.cab_of(in_state, key)
 		var left := _seconds(cab.get("at", 0.0) - now)
 		if cab.get("doing", "") != "going" or left > IN_SIGHT:
 			continue
 		var id := "%s@%s" % [key, cab.at]
 		var takes_lane := _lane(seen, id, cars)
-		var to := _target(seen, Town.STOP, key, id, func(): return _behind_stand() if _stand_is_held(in_state, seen, key, cab.at, now, clears(takes_lane)) else Taxi.STAND)
+		var to := _target(seen, Town.STOP, key, id, func(): return _behind_stand(in_state, seen, key) if _stand_is_held(in_state, seen, key, cab.at, now, clears(takes_lane)) else Taxi.STAND)
 		if Taxi.is_dropping_off(cab):
 			_arrived(seen, Town.STOP, key, cab.at, to)
 		else:
 			homes.append(_pulling_up(left, key, id, takes_lane, to))
-	for key in ["home", "last"]:
+	for key in Taxi.HOMEWARD:
 		var entry: Variant = seen.get("arrived:%s:%s" % [Town.STOP, key])
 		if entry is Dictionary:
 			var pose := _on_from_the_stand(in_state, now, entry, key, seen, cars)
@@ -240,7 +240,7 @@ static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, ca
 				if not seen.has("to:%s" % id):
 					seen.erase("clears:%s:out" % Town.STOP)
 				var takes_lane := _lane(seen, id, cars)
-				var to := _target(seen, Town.STOP, "out", id, func(): return _behind_stand() if _stand_is_held(in_state, seen, "out", to_town.at, now, clears(takes_lane)) else Taxi.STAND)
+				var to := _target(seen, Town.STOP, "out", id, func(): return _behind_stand(in_state, seen, "out") if _stand_is_held(in_state, seen, "out", to_town.at, now, clears(takes_lane)) else Taxi.STAND)
 				seen["gets there:%s:out" % Town.STOP] = to_town.at
 				out.append(_pulling_up(left, "out", id, takes_lane, to))
 		"waiting":
@@ -263,11 +263,26 @@ static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, ca
 	return (out + homes).filter(func(pose: Dictionary) -> bool: return not pose.is_empty())
 
 
-# In town: a cab home waiting at the rank and driving off, the cab to town pulling in, behind the cab home if that's waiting,
-# and the one parked at the rank while anyone's in town.
-static func _in_town(in_state: Dictionary, now: float, seen: Dictionary) -> Array:
+# The cab from the stop, if that's where it's going, or {}.
+static func _out_to(in_state: Dictionary, place: String) -> Dictionary:
+	var cab := Taxi.cab_of(in_state, "out")
+	return cab if Taxi.goes_to(cab) == place else {}
+
+
+# The cabs home that pick up in a place.
+static func _homes_from(in_state: Dictionary, place: String) -> Array:
+	return Taxi.HOMEWARD.filter(func(key): return place in Taxi.leaves_from(in_state, key))
+
+
+# In town, or the mine's yard, which goes the same way: a cab home waiting at the rank and driving off, the cab to town pulling in,
+# behind the cab home if that's waiting, and the one parked at the rank while anyone's in town.
+static func _at_the_rank(in_state: Dictionary, now: float, place: String, seen: Dictionary) -> Array:
 	var out := []
-	var to_town := Taxi.cab_of(in_state, "out")
+	var rank: Vector2 = Taxi.RANKS[place].at
+	var keys := _homes_from(in_state, place)
+	var filled := "rank filled:%s:" % place
+	var gives := "gives way:%s@" % place
+	var to_town := _out_to(in_state, place)
 	var is_coming: bool = to_town.get("doing", "") == "going"
 	# The moment the cab to town comes into sight, worked out once: it pulls in from then, and the cab parked at the rank gives
 	# way to it then, so there's never a moment with neither.
@@ -279,18 +294,18 @@ static func _in_town(in_state: Dictionary, now: float, seen: Dictionary) -> Arra
 	var same := ""
 	if in_sight:
 		var id := "out@%s" % to_town.at
-		var to := _target(seen, Town.IN_TOWN, "out", id, func(): return Town.RANK - Vector2(TOWN_BEHIND, 0.0) if _waits_at_rank(in_state) else Town.RANK)
-		takes_rank = to == Town.RANK
+		var to := _target(seen, place, "out", id, func(): return rank - Vector2(TOWN_BEHIND, 0.0) if _waits_at_rank(in_state, place) else rank)
+		takes_rank = to == rank
 		# One that stops behind is drawn on from what's seen, once the host's let it go.
 		if not takes_rank:
-			_arrived(seen, Town.IN_TOWN, "out", to_town.at, to)
-		for key in ["home", "last"]:
+			_arrived(seen, place, "out", to_town.at, to)
+		for key in keys:
 			var cab := Taxi.cab_of(in_state, key)
 			var is_in: bool = cab.get("doing", "") == "waiting" or cab.get("doing", "") == "going" and not Taxi.is_dropping_off(cab) and cab.until >= gives_way
 			if takes_rank and is_in:
 				same = key
 		var pose := _eased_in(minf(_seconds(to_town.at - now), IN_SIGHT), IN_SIGHT, to - Vector2(TOWN_FROM, 0.0), to, 0.0, "out")
-		var has_gone_on: bool = same != "" and Taxi.cab_of(in_state, same).doing == "going" and now >= departs_at(in_state, same, seen)
+		var has_gone_on: bool = same != "" and Taxi.cab_of(in_state, same).doing == "going" and now >= departs_at(in_state, same, seen, place)
 		if same != "":
 			pose.also = [same]
 		# Once one that stopped behind is there, it's drawn from what's seen (below).
@@ -301,26 +316,26 @@ static func _in_town(in_state: Dictionary, now: float, seen: Dictionary) -> Arra
 	var dropping := {}
 	# When the last cab home still on the road left the rank.
 	var last_left := -INF
-	for key in ["home", "last"]:
+	for key in keys:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.get("doing", "") == "going" and not Taxi.is_dropping_off(cab):
 			last_left = maxf(last_left, cab.until)
 		if cab.get("doing", "") == "waiting":
 			if not takes_rank:
-				out.append(_there(Town.RANK, 0.0, key))
+				out.append(_there(rank, 0.0, key))
 		elif Taxi.is_dropping_off(cab):
 			dropping = cab
 		elif cab.get("doing", "") == "going":
 			on_the_road = true
-			var departs := departs_at(in_state, key, seen)
+			var departs := departs_at(in_state, key, seen, place)
 			if key != same or now >= departs:
-				out.append(_off_east(Town.RANK, _seconds(now - departs), key))
-	var entry: Variant = seen.get("arrived:%s:out" % Town.IN_TOWN)
+				out.append(_off_east(rank, _seconds(now - departs), key))
+	var entry: Variant = seen.get("arrived:%s:out" % place)
 	# From when it's there, or the host's done with it, whichever's first.
 	if entry is Dictionary and (now > entry.at or not in_sight):
-		var pose := _on_from_the_rank(in_state, now, entry, seen)
+		var pose := _on_from_the_rank(in_state, now, place, entry, seen)
 		if pose.is_empty():
-			seen.erase("arrived:%s:out" % Town.IN_TOWN)
+			seen.erase("arrived:%s:out" % place)
 		else:
 			out.append(pose)
 	# Parked: whoever's in town can walk to it and hop in. Never while a cab home is waiting, nor on the road unless one that
@@ -328,18 +343,18 @@ static func _in_town(in_state: Dictionary, now: float, seen: Dictionary) -> Arra
 	# as that comes into sight. As a cab home's ride ends, the next one pulls in, unless it's there already, or the cab to town
 	# will come into sight before it's there.
 	# A cab home leaving since it eased up means it's not there any more.
-	if _waits_at_rank(in_state) or last_left > seen.get("rank filled", INF) + 0.000001:
-		seen.erase("rank filled")
-	var is_filled := seen.has("rank filled")
-	var anyone := Taxi.who_is_in_town(in_state).any(func(name): return Homestead.where_of(in_state, name) == Town.IN_TOWN)
-	var is_parked := anyone and (not on_the_road or is_filled) and not _waits_at_rank(in_state)
+	if _waits_at_rank(in_state, place) or last_left > seen.get(filled, INF) + 0.000001:
+		seen.erase(filled)
+	var is_filled := seen.has(filled)
+	var anyone := Taxi.who_is_at(in_state, place).any(func(name): return Homestead.where_of(in_state, name) == place)
+	var is_parked := anyone and (not on_the_road or is_filled) and not _waits_at_rank(in_state, place)
 	# Whether it gives way is decided once, as the cab to town comes into sight, and then it's drawn driving off until it's out
 	# of sight, whoever hops in or leaves meanwhile.
-	if in_sight and not seen.has("gives way@%s" % gives_way):
-		seen["gives way@%s" % gives_way] = is_parked and takes_rank and (dropping.is_empty() or is_filled)
+	if in_sight and not seen.has(gives + str(gives_way)):
+		seen[gives + str(gives_way)] = is_parked and takes_rank and (dropping.is_empty() or is_filled)
 	for kept: String in seen.keys():
-		if kept.begins_with("gives way@") and seen[kept]:
-			var pose := _off_east(Town.RANK, _seconds(now - kept.get_slice("@", 1).to_float()), "parked", false, true)
+		if kept.begins_with(gives) and seen[kept]:
+			var pose := _off_east(rank, _seconds(now - kept.get_slice("@", 1).to_float()), "parked", false, true)
 			if pose.is_empty():
 				seen[kept] = false
 			else:
@@ -347,9 +362,9 @@ static func _in_town(in_state: Dictionary, now: float, seen: Dictionary) -> Arra
 	if is_parked and not in_sight:
 		if not dropping.is_empty() and not is_filled:
 			if not (is_coming and gives_way < dropping.until):
-				out.append(_eased_in(_seconds(dropping.until - now), PARKS_IN, Town.RANK - Vector2(Traffic.CRUISE * PARKS_IN / 2.0, 0.0), Town.RANK, 0.0, "parked"))
+				out.append(_eased_in(_seconds(dropping.until - now), PARKS_IN, rank - Vector2(Traffic.CRUISE * PARKS_IN / 2.0, 0.0), rank, 0.0, "parked"))
 		else:
-			out.append(_there(Town.RANK, 0.0, "parked"))
+			out.append(_there(rank, 0.0, "parked"))
 	return out.filter(func(pose: Dictionary) -> bool: return not pose.is_empty())
 
 
@@ -364,8 +379,11 @@ static func _stand_is_held(in_state: Dictionary, seen: Dictionary, key: String, 
 		var cab := Taxi.cab_of(in_state, other)
 		var doing: String = cab.get("doing", "")
 		var is_on_the_way: bool = doing == "coming" if other == "out" else doing == "going" and not Taxi.is_dropping_off(cab)
-		if is_on_the_way and cab.at <= gets_there and seen.get("to:%s@%s" % [other, cab.at], Taxi.STAND) == Taxi.STAND:
-			if other == "out" or cab.at + STANDS / Day.SECONDS_AN_HOUR > clear_at:
+		if is_on_the_way and cab.at <= gets_there:
+			# Even stopping behind, the cab to town's next at the stand.
+			if other == "out":
+				return true
+			if seen.get("to:%s@%s" % [other, cab.at], Taxi.STAND) == Taxi.STAND and cab.at + STANDS / Day.SECONDS_AN_HOUR > clear_at:
 				return true
 		if other == "out" and doing == "waiting":
 			return true
@@ -385,8 +403,24 @@ static func clears(takes_lane: bool) -> float:
 	return sqrt(Taxi.SIZE.x / a + Taxi.SIZE.x / b) + CLEARS_MARGIN
 
 
-static func _behind_stand() -> Vector2:
-	return Taxi.STAND + Vector2(BEHIND, 0.0)
+# Where the cab key stops with the stand taken: behind it, and behind any other cab that's stopped there or heading there, as the
+# ones from town and the mine can get back together.
+static func _behind_stand(in_state: Dictionary, seen: Dictionary, key: String) -> Vector2:
+	var furthest: float = Taxi.STAND.x
+	for other: String in Taxi.HOMEWARD:
+		if other == key:
+			continue
+		var cab := Taxi.cab_of(in_state, other)
+		var to: Variant = seen.get("to:%s@%s" % [other, cab.at]) if cab.get("doing", "") == "going" else null
+		if to == null:
+			to = seen.get("arrived:%s:%s" % [Town.STOP, other], {}).get("to")
+		if to is Vector2:
+			furthest = maxf(furthest, to.x)
+	if key != "out" and Taxi.cab_of(in_state, "out").get("doing", "") in ["coming", "waiting"]:
+		var to: Variant = seen.get("to:%s:out" % Town.STOP)
+		if to is Vector2:
+			furthest = maxf(furthest, to.x)
+	return Vector2(furthest + BEHIND, Taxi.STAND.y)
 
 
 # When a cab home that's dropped everyone at the stop sets off, in game hours, or INF while it's waiting. At the stand it
@@ -434,7 +468,7 @@ static func _out_at_stand(in_state: Dictionary, now: float, seen: Dictionary) ->
 # still pulling up to it. Kept once known, for after that cab's out of sight.
 static func _stand_clears(in_state: Dictionary, seen: Dictionary, now: float) -> float:
 	var clears := -INF
-	for key in ["home", "last"]:
+	for key in Taxi.HOMEWARD:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.get("doing", "") == "going" and not Taxi.is_dropping_off(cab) and seen.get("to:%s@%s" % [key, cab.at]) == Taxi.STAND:
 			return INF
@@ -460,18 +494,18 @@ static func _off_the_stand(in_state: Dictionary, now: float, seen: Dictionary, u
 # the rank once it's let everyone out, and is the cab parked there from then on. If the cab home went without going anywhere
 # (nobody in it, so it's the one parked at the rank now), this one swings out past it. {} once it's out of sight, or at the
 # rank.
-static func _on_from_the_rank(in_state: Dictionary, now: float, entry: Dictionary, seen: Dictionary) -> Dictionary:
+static func _on_from_the_rank(in_state: Dictionary, now: float, place: String, entry: Dictionary, seen: Dictionary) -> Dictionary:
 	var to: Vector2 = entry.to
-	if _waits_at_rank(in_state):
+	if _waits_at_rank(in_state, place):
 		return _there(to, 0.0, "out", true)
-	for key in ["home", "last"]:
+	for key in _homes_from(in_state, place):
 		var ahead := Taxi.cab_of(in_state, key)
 		if ahead.get("doing", "") == "going":
 			var part := _seconds(now - maxf(ahead.until, entry.at + Taxi.DROPS_OFF)) / EASES_UP
 			if part >= 1.0:
-				seen["rank filled"] = ahead.until if not Taxi.is_dropping_off(ahead) else ahead.at - Taxi.RIDE
+				seen["rank filled:%s:" % place] = ahead.get("left", ahead.at - Taxi.RIDE)
 				return {}
-			return _there(to.lerp(Town.RANK, smoothstep(0.0, 1.0, maxf(part, 0.0))), 0.0, "out", true)
+			return _there(to.lerp(Taxi.RANKS[place].at, smoothstep(0.0, 1.0, maxf(part, 0.0))), 0.0, "out", true)
 	return _off_east(to, _seconds(now - entry.get_or_add("free_at", now)), "out", true, true)
 
 
@@ -486,12 +520,12 @@ static func _off_west(from: Vector2, gone: float, key: String, takes_lane: bool,
 	return _there(Vector2(x, y), PI, key, after)
 
 
-# Driving off east along the main street from a stop at from, swinging out into the street first, nose first, if swings. {}
+# Driving off east along the main street, or the mine's track, from a stop at from, swinging out into the street first, nose first, if swings. {}
 # once it's out of sight.
 static func _off_east(from: Vector2, gone: float, key: String, swings := false, after := false) -> Dictionary:
 	var along := driven(gone)
 	var x := from.x + along
-	if x > GONE_IN_TOWN and gone >= SEEN_GOING:
+	if along > GONE_ALONG and gone >= SEEN_GOING:
 		return {}
 	if not swings:
 		return _there(Vector2(x, from.y), 0.0, key, after)
@@ -529,9 +563,9 @@ static func _is_waiting(in_state: Dictionary, key: String) -> bool:
 	return Taxi.cab_of(in_state, key).get("doing", "") == "waiting"
 
 
-# Whether a cab home's waiting at the rank in town.
-static func _waits_at_rank(in_state: Dictionary) -> bool:
-	return _is_waiting(in_state, "home") or _is_waiting(in_state, "last")
+# Whether a cab home's waiting at a place's rank.
+static func _waits_at_rank(in_state: Dictionary, place: String) -> bool:
+	return _homes_from(in_state, place).any(func(key): return _is_waiting(in_state, key))
 
 
 # When the cab to town last drove off with nobody in it, or 0.
@@ -594,6 +628,7 @@ static func follow_all(looks: Array, in_state: Dictionary, now: float, place: St
 			left.remove_at(i)
 		else:
 			free.append(look)
+	# The rest go to whichever drawings are free, the one I'm riding in first, as poses has them.
 	for look: CabLook in free:
 		look.show_pose(left.pop_front() if not left.is_empty() else {})
 	return all

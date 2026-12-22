@@ -308,7 +308,7 @@ const BUILDS := {
 	"scrap_bay": {"name": "Scrap bay", "in": "Making", "tab": "Making", "cost": {"wood": 4, "planks": 2}, "hits": 3, "size": Vector2i(2, 2),
 		"about": "Drivers leave old copper here. Click it to take a piece apart for bits."},
 	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1),
-		"about": "Melts copper bits, to pour into bars. Burns wood."},
+		"about": "Melts copper bits or ore, to pour into bars. Burns wood."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "tab": "Land", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "tab": "Land", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,

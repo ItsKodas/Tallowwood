@@ -15,7 +15,7 @@ static var _ALL := {
 	Town.IN_TOWN: {"offset": Town.OFFSET, "size": Town.SIZE, "blocked": Town.blocked, "arrives": Town.ARRIVES,
 		"too": Homestead.IN_TOWN_TOO, "away": Homestead.AWAY},
 	Mine.IN_MINE: {"offset": Mine.OFFSET, "size": Mine.SIZE, "blocked": Mine.blocked, "arrives": Mine.ARRIVES,
-		"too": Digging.ACTIONS, "away": Homestead.AWAY},
+		"too": Digging.ACTIONS + Homestead.IN_MINE_TOO, "away": Homestead.AWAY},
 }
 
 

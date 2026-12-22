@@ -1,8 +1,8 @@
 class_name Mine
 extends RefCounted
 
-# The old mine, as fixed data every PC has, like Town's: a yard in daylight, a timbered mouth, and a tunnel in that forks to two
-# chambers. It's never in the shared state: what's been dug is state.mine (see Slabs). It's drawn at local cells 0..SIZE, and the
+# The old mine, as fixed data every PC has, like Town's: a yard in daylight with a track past it, a timbered mouth, and a tunnel in
+# that forks to two chambers. It's never in the shared state: what's been dug is state.mine (see Slabs). It's drawn at local cells 0..SIZE, and the
 # host keeps people in it at OFFSET plus their place in it. Every cell inside SIZE is floor or rock.
 
 const IN_MINE := "mine"
@@ -15,6 +15,12 @@ const TURN := 4
 
 # The yard, in daylight.
 const YARD := Rect2i(14, 27, 16, 9)
+# The gravel track along the front of it, which Wal's cab comes in on from the west and goes out on to the east. It runs on past both
+# ends. A cattle grid across it either side of the yard is as far as anyone walks.
+const TRACK := Rect2i(0, 36, 56, 4)
+const GRIDS: Array[Rect2i] = [Rect2i(10, 36, 2, 4), Rect2i(32, 36, 2, 4)]
+# Where the cab home waits, nose east: at the edge of the yard, with room to go round it.
+const RANK := Vector2(22.0, 36.9)
 # Everything past the mouth, in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(22, 20, 3, 7), Rect2i(25, 20, 6, 3), Rect2i(29, 14, 2, 6), Rect2i(31, 20, 5, 2)]
 # By FACES' end.
@@ -25,14 +31,14 @@ const MOUTH_FROM := 22.0
 const MOUTH_TO := 25.0
 # The lamp that's always lit, on the mouth's middle beam: a little out from the rock, so it lights the yard and the way in.
 const MOUTH_LAMP := Vector2(23.5, 27.2)
-# F here goes home. It stands off to one side, out of reach from the way in, so F there is never for this.
-const SIGNPOST := Vector2(18.5, 29.0)
+# The sign that says where the cab stops, just behind it.
+const SIGNPOST := Vector2(19.6, 35.6)
 const POST := Vector2(0.16, 0.16)
 
-# One for each player, nearest the mouth first, at least Taxi.LANDS_APART from each other and clear of the way in and the signpost.
+# One for each player, by the cab, at least Taxi.LANDS_APART from each other and clear of the signpost.
 const ARRIVES: Array[Vector2] = [
-	Vector2(23.5, 31.0), Vector2(22.0, 31.0), Vector2(25.0, 31.0), Vector2(20.5, 31.0), Vector2(26.5, 31.0),
-	Vector2(22.7, 32.5), Vector2(24.3, 32.5), Vector2(21.2, 32.5), Vector2(25.8, 32.5), Vector2(23.5, 34.0),
+	Vector2(22.0, 35.3), Vector2(23.5, 35.3), Vector2(20.8, 34.6), Vector2(25.0, 35.3), Vector2(22.7, 33.9),
+	Vector2(24.2, 33.9), Vector2(21.3, 33.2), Vector2(25.7, 33.9), Vector2(23.4, 32.5), Vector2(24.9, 32.5),
 ]
 
 # Where a slab can be: at is the middle of its foot, against the wall, out the way it faces, into the chamber, and end the chamber.
@@ -67,10 +73,10 @@ static func is_mine_spot(sim: Vector2) -> bool:
 	return Rect2(OFFSET, Vector2(SIZE)).has_point(sim)
 
 
-# Somewhere to walk, the yard included.
+# Not rock: somewhere to walk, the yard included, and the track, all of it.
 static func is_floor(cell: Vector2i) -> bool:
 	if _floor.is_empty():
-		for rect: Rect2i in [YARD] + DRIFTS + CHAMBERS:
+		for rect: Rect2i in [YARD, TRACK] + DRIFTS + CHAMBERS:
 			for one in Plot.cells(rect):
 				_floor[one] = true
 	return _floor.has(cell)
@@ -127,12 +133,15 @@ static func layout() -> Dictionary:
 	return _layout
 
 
-# What nobody can walk through: the rock, a ring of tiles round SIZE as Town.blocked has, and the signpost.
+# What nobody can walk through: the rock, a ring of tiles round SIZE as Town.blocked has, the cattle grids, and the signpost.
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = Plot.blocked(layout())
 		for cell in Plot.cells(Rect2i(Vector2i(-1, -1), SIZE + Vector2i(2, 2))):
 			if is_rock(cell):
+				_blocked.cells[cell] = true
+		for grid in GRIDS:
+			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
 		_blocked.add_box(-1, Box.of(SIGNPOST, POST))
 	return _blocked

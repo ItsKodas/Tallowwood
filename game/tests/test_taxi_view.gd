@@ -34,11 +34,9 @@ static func pose(in_state: Dictionary, now: float, place: String, cars := []) ->
 func test_app_says_whats_happening(t):
 	var day := 3
 	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}, "last": {}}}
-	t.eq(TaxiApp.status(state), "Waiting by the road: 0:22")
-	t.eq(TaxiApp.in_town_line(["Sam", "Jo"]), "In town: Sam and Jo")
-	t.eq(TaxiApp.in_town_line([]), "Nobody's in town.")
+	t.eq(TaxiApp.status(state), "Waiting by the road for town: 0:22")
 	state.taxi.out = {"doing": "coming", "at": day * 24 + 9.2, "until": day * 24 + 9.2}
-	t.eq(TaxiApp.status(state), "On its way")
+	t.eq(TaxiApp.status(state), "On its way, to go to town")
 	state.taxi.out = {"doing": "going", "at": day * 24 + 9.3, "until": day * 24 + 9.1}
 	t.eq(TaxiApp.status(state), "On the road to town")
 	state.taxi.out = {}
@@ -46,9 +44,9 @@ func test_app_says_whats_happening(t):
 
 
 func test_late_ring_says_how_long_in_town(t):
-	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes in town.", "a ring at 3:35 pm")
-	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes in town.", "at 3 on the dot")
-	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes in town.", "rounded down to 5")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes there.", "a ring at 3:35 pm")
+	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes there.", "at 3 on the dot")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes there.", "rounded down to 5")
 	t.eq(TaxiApp.late_line(a_day(14.9), SAM), "", "only after 3 pm")
 	t.eq(TaxiApp.late_line(a_day(16.0), SAM), "", "nor once Wal's stopped running to town")
 	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)}), SAM), "", "nor once one's coming")
@@ -328,14 +326,14 @@ func test_f_at_the_rank(t):
 	var state := a_day(9.0)
 	state.people[SAM].where = Town.IN_TOWN
 	var by_the_rank := Town.RANK + Vector2(0.0, -1.4)
-	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "")
-	t.ok(not TownHands.by_the_rank(state, SAM, Town.RANK + Vector2(8.0, -1.4)), "too far")
+	t.ok(Taxi.by_the_rank(state, SAM, by_the_rank), "")
+	t.ok(not Taxi.by_the_rank(state, SAM, Town.RANK + Vector2(8.0, -1.4)), "too far")
 	state.taxi.home = cab("going", at + Taxi.RIDE, at)
-	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "it's on the road")
+	t.ok(not Taxi.by_the_rank(state, SAM, by_the_rank), "it's on the road")
 	state.taxi.home = cab("going", at, at + Taxi.DROPS_OFF)
-	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "a new one's there")
+	t.ok(Taxi.by_the_rank(state, SAM, by_the_rank), "a new one's there")
 	state.people[SAM].erase("where")
-	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "not from the stop")
+	t.ok(not Taxi.by_the_rank(state, SAM, by_the_rank), "not from the stop")
 
 
 # A real window, the smallest there is, with a unit to each pixel, so words are as big as they would be. After a frame: the
@@ -411,7 +409,7 @@ func test_the_app_rings_wal(t):
 	phone.refresh()
 	t.ok(app.ring_button.disabled, "greyed now")
 	t.eq(app.why.text, Taxi.ON_ITS_WAY, "with the reason")
-	t.eq(app.status_words.text, "On its way", "")
+	t.eq(app.status_words.text, "On its way, to go to town", "")
 	phone.free()
 	leave_small_window()
 
@@ -491,7 +489,7 @@ func test_a_friends_trip_in_the_news(t):
 	land.stand(JO, BY_THE_CAB)
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	tell()
-	t.ok("Jo rang Wal's Cabs. The cab's on its way." in news.showing(), "%s" % [news.showing()])
+	t.ok("Jo rang Wal's Cabs for town. The cab's on its way." in news.showing(), "%s" % [news.showing()])
 	await run_for(6.0)
 	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
