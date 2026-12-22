@@ -242,6 +242,7 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const HELD_LANTERN := 0.7
 const BOX_CARD := Color("b98a55")
 const BOX_TAPE := Color("d9c08f")
 const BOX_CARD_ALT := Color("8a5f3a")
@@ -292,6 +293,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true
 			is_one_row = true
+		Lanterns.ITEM:
+			# One in each hand.
+			piece = LanternLook.SIZE * HELD_LANTERN
+			most = 2
+			many = mini(many, 2)
 		"flowers":
 			piece = Vector3(0.07, 0.24, 0.07)
 			is_one_row = true

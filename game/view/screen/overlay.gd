@@ -23,6 +23,12 @@ const BOARD_CLOSED := Color("b23a34")
 # In build mode, how far in from the edge the arrow to my character sits, and how big it is.
 const ARROW_IN := 26.0
 const ARROW_SIZE := 11.0
+# Underground, which way's out: up the top in the middle, out of the way of what's being dug and dim enough to leave the dark alone.
+const WAY_OUT := "Way out"
+const WAY_OUT_DOWN := 36.0
+const WAY_OUT_CELLS := 15
+const WAY_OUT_COLOUR := Color("9a8f86")
+const WAY_OUT_SHINE := Color("c4b8a6")
 const ON_IT := "%s's on it"
 const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
@@ -49,6 +55,11 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
+# Which way's out of the mine from my tile, and what that was worked out for.
+var _way_out := Vector2.ZERO
+var _way_out_for := []
+# Its pixels for each way it points, as GuideMarks.arrow_pixels has them.
+var _way_out_arrows := {}
 
 
 func _init(main: Main) -> void:
@@ -128,6 +139,7 @@ func _draw() -> void:
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
+	_draw_way_out(brush)
 	if not is_at_stop:
 		_draw_price_tags(brush)
 	if is_at_stop:
@@ -156,6 +168,30 @@ func _draw() -> void:
 		if _main.build_mode.is_on and _main.tray.visible and pointer.y < _main.tray.top():
 			low = _main.tray.top()
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(Vector2(size.x, low) - room).round(), room))
+
+
+# Follows the way I'd walk, not straight there through the rock. Worked out again only when I'm on another tile or the floor's changed.
+func _draw_way_out(brush: Brush) -> void:
+	if _main.folks.place != Mine.IN_MINE or not Mine.is_underground(_main.folks.spot):
+		return
+	var spot: Vector2 = _main.folks.spot
+	var now := [Vector2i(spot.floor()), Mine.floors]
+	if now != _way_out_for:
+		_way_out_for = now
+		_way_out = Mine.way_out(spot)
+	if _way_out == Vector2.ZERO:
+		return
+	var from := _main.screen.on_screen(Vector3(spot.x, 0.0, spot.y))
+	var towards := _main.screen.on_screen(Vector3(spot.x + _way_out.x, 0.0, spot.y + _way_out.y)) - from
+	var way := posmod(roundi(towards.angle() / (PI / 4.0)), 8)
+	if not _way_out_arrows.has(way):
+		_way_out_arrows[way] = GuideMarks.arrow_pixels(way, WAY_OUT_CELLS, WAY_OUT_COLOUR, WAY_OUT_SHINE)
+	var each := Pixels.of(self)
+	var middle := Vector2(size.x / 2.0, WAY_OUT_DOWN)
+	var corner := Brush.snapped_on(self, middle - Vector2.ONE * WAY_OUT_CELLS / 2.0 * each)
+	for one in _way_out_arrows[way]:
+		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
+	brush.words(WAY_OUT, middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
 
 
 # In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.

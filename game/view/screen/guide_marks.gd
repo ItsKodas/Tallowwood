@@ -675,29 +675,29 @@ func _covers() -> Array[Rect2]:
 # way is in eighths of a turn from pointing right, clockwise.
 func _draw_arrow(middle: Vector2, way: int, each: float) -> void:
 	if not _arrows.has(way):
-		_arrows[way] = _pixels(way)
+		_arrows[way] = arrow_pixels(way, CELLS, PlainLook.HIGHLIGHT, SHINE)
 	var corner := Brush.snapped_on(self, middle - Vector2.ONE * CELLS / 2.0 * each)
 	for one in _arrows[way]:
 		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
 
 
-# Drawn from its shape a pixel at a time, with a dark edge all round and a lighter one up its top left.
-static func _pixels(way: int) -> Array:
+# An arrow this many pixels across, drawn from its shape a pixel at a time, with a dark edge all round and a lighter one up its top left.
+static func arrow_pixels(way: int, across: int, colour: Color, shine: Color) -> Array:
 	var shape := PackedVector2Array()
 	for point in SHAPE:
-		shape.append((point.rotated(way * PI / 4.0) * (CELLS / 2.0 - 1.0)) + Vector2.ONE * CELLS / 2.0)
+		shape.append((point.rotated(way * PI / 4.0) * (across / 2.0 - 1.0)) + Vector2.ONE * across / 2.0)
 	var filled := {}
-	for x in CELLS:
-		for y in CELLS:
+	for x in across:
+		for y in across:
 			if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), shape):
 				filled[Vector2i(x, y)] = true
 	var out := []
-	for x in range(-1, CELLS + 1):
-		for y in range(-1, CELLS + 1):
+	for x in range(-1, across + 1):
+		for y in range(-1, across + 1):
 			var cell := Vector2i(x, y)
 			if filled.has(cell):
 				var is_lit: bool = not filled.has(cell + Vector2i.UP) or not filled.has(cell + Vector2i.LEFT)
-				out.append([cell, SHINE if is_lit else PlainLook.HIGHLIGHT])
+				out.append([cell, shine if is_lit else colour])
 			elif [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(way_to): return filled.has(cell + way_to)):
 				out.append([cell, PlainLook.FIELD])
 	return out

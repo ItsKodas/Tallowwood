@@ -71,6 +71,8 @@ var pace := Homestead.SWING_SECONDS
 # anything just now: then walking doesn't turn me. Main says both.
 var has_light_out := false
 var aims_light := false
+# Which way I'm walked on without a key down, in tiles, as I dig along a tunnel. My keys always win. See DigHands.
+var walks_on := Vector2.ZERO
 # The way I last walked, and the way F goes by with my light out, which is that or the way I face. See Main._pick_f_way.
 var walked := 0.0
 var f_way := 0.0
@@ -1024,6 +1026,8 @@ func _walk(seconds: float) -> void:
 	if not can_walk():
 		return
 	var direction := Iso.map_direction(walking_keys())
+	if direction == Vector2.ZERO:
+		direction = walks_on
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))

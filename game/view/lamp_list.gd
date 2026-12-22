@@ -4,7 +4,7 @@ extends RefCounted
 # The nearest lights, packed into a small texture the shaders read.
 # A light is {"at": Vector3, "reach": float, "color": Color}. reach is where its pool ends; color carries the brightness. In the
 # mine one can also have a "way" on the ground, a Vector2 one long, and a "wide", how far either side of that it shines, in radians.
-# One with "is_hidden" is in a building I can't see into.
+# One with "is_hidden" is in a building I can't see into. One that "comes_first" is always kept, in full, however many others are nearer.
 
 const MOST := 48
 # How far inside the cutoff a light starts to fade, so one never pops in or out.
@@ -46,7 +46,7 @@ static func shown(lights: Array, middle: Vector3, camera: Basis, half_seen: Vect
 static func nearest(lights: Array, middle: Vector3, most := MOST, hidden_by := 0.0) -> Array:
 	var ranked := []
 	for light in lights:
-		ranked.append({"light": light, "away": middle.distance_to(light["at"]) + (hidden_by if light.get("is_hidden", false) else 0.0)})
+		ranked.append({"light": light, "away": -INF if light.get("comes_first", false) else middle.distance_to(light["at"]) + (hidden_by if light.get("is_hidden", false) else 0.0)})
 	ranked.sort_custom(func(a, b): return a["away"] < b["away"])
 	var cutoff := INF
 	if ranked.size() > most:

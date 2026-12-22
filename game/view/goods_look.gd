@@ -467,6 +467,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 		"copper_sheets":
 			blocks.box(at, size * Vector3(0.96, 0.7, 0.96), [COPPER, COPPER_SHINE, COPPER_SHADE][number % 3])
 			return
+		Lanterns.ITEM:
+			LanternLook.whole(blocks, at + Vector3.DOWN * size.y / 2.0, minf(size.y / LanternLook.SIZE.y, size.x / LanternLook.SIZE.x))
+			return
 		Things.COPPER_CAN:
 			watering_can(blocks, at + Vector3.DOWN * size.y / 2.0, minf(size.y / CAN_SIZE.y, size.x / CAN_SIZE.x), Basis.IDENTITY, COPPER)
 			return

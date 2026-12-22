@@ -16,10 +16,13 @@ uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // One dot a cell: how high the hill or the rock is, from the yard in red and from inside in green. See MineLook.
 uniform sampler2D cuts : filter_nearest, repeat_disable;
+// One dot a tile of the hill: what it's made of in red (see Hill), how cracked it is in green, and how hard it's jolting from a swing in
+// blue, with alpha where it's the one I mean to dig. See HillLook.
+uniform sampler2D tiles : filter_nearest, repeat_disable;
 // The mouth: from here in, no daylight.
-uniform float mouth = 27.0;
+uniform float mouth = 50.0;
 // The track along the front of the yard: where it starts, and the middle of where cabs drive.
-uniform vec2 track = vec2(36.0, 36.9);
+uniform vec2 track = vec2(59.0, 59.9);
 // How soaked it is after rain, from 0 to 1.
 uniform float soaked = 0.0;
 
@@ -44,11 +47,28 @@ const float DAYLIGHT = 3.0;
 const float WHOLE = 1.0;
 // How much of the light on the floor beside it a wall cut low shows on its top.
 const float STUB_LIT = 0.3;
+// The same for the one I mean, and any that's been started on, so its cracks show.
+const float WORKED_LIT = 0.85;
+// Crumbly rock: sandy, and full of grit. And rock too hard to dig: dark and smooth, with pale veins.
+const int CRUMBLY = 2;
+const int HARD = 3;
+const vec3 SAND[3] = vec3[3](vec3(0.72, 0.54, 0.36), vec3(0.62, 0.45, 0.31), vec3(0.83, 0.68, 0.48));
+const vec3 IRON = vec3(0.45, 0.47, 0.56);
+const vec3 VEIN = vec3(0.74, 0.75, 0.80);
+const vec3 CRACK = vec3(0.10, 0.07, 0.09);
+// How many cracks run out from where a tile's been hit, and how thick they are, in tiles.
+const float CRACKS = 6.0;
+const float CRACK_WIDE = 0.034;
+// How far a tile jumps as it's hit, in tiles.
+const float JOLT = 0.05;
 
 varying vec3 spot;
 varying vec3 facing;
 varying flat vec2 wall;
 varying flat float dots;
+// This tile, as tiles has it. Off the hill it's nothing.
+varying flat vec4 made;
+varying flat vec2 cell;
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -58,6 +78,12 @@ void vertex() {
 		// Each row of stones is cut a hair lower than the one under it, so their tops never fight.
 		VERTEX.y = min(VERTEX.y, (part == LID ? cut.r : mix(cut.r, cut.g, underground)) - COLOR.a * 0.05);
 		spot.y = VERTEX.y;
+	}
+	cell = UV2;
+	made = vec4(0.0);
+	if (part == ROCK && UV2.x >= 0.0 && UV2.y < float(textureSize(tiles, 0).y)) {
+		made = texelFetch(tiles, ivec2(UV2), 0);
+		VERTEX.xz += vec2(JOLT, -JOLT * 0.7) * made.b;
 	}
 	facing = NORMAL;
 	// The way the wall faces, however its stones do, or nothing for the top of the rock.
@@ -70,6 +96,32 @@ vec3 grass(float speck, float patch, float wet) {
 		return mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
 	}
 	return GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
+}
+
+// What a tile's made of, over the colour its stones are.
+vec3 rock_of(vec3 color, float speck) {
+	// The hill's face in the yard is only stone.
+	int kind = spot.z >= mouth - 0.3 ? 0 : int(round(made.r * 255.0));
+	if (kind == CRUMBLY) {
+		return mix(color, SAND[int(speck * 2.99)], 0.72) * mix(0.8, 1.12, step(0.3, speck));
+	}
+	return kind == HARD ? mix(mix(color, IRON, 0.8), VEIN, step(0.95, speck)) : color;
+}
+
+// Cracks run out from the middle of each face of a tile, further the more it's been hit, each its own way and length.
+float crack_at(vec2 from_middle, float seed) {
+	if (made.g <= 0.0) {
+		return 0.0;
+	}
+	float far = length(from_middle);
+	float round_it = atan(from_middle.y, from_middle.x) / TAU + 0.5;
+	// They wander as they go.
+	round_it = fract(round_it + sin(far * 11.0 + seed * 9.0) * 0.035 + seed);
+	float which = floor(round_it * CRACKS);
+	float lot = fract(sin(which * 12.9898 + seed * 78.233) * 43758.5453);
+	float off = (fract(round_it * CRACKS) - 0.3 - lot * 0.4) / CRACKS * TAU * far;
+	float runs = made.g * mix(0.45, 1.0, lot) * 1.1;
+	return step(abs(off), CRACK_WIDE * (0.6 + made.g)) * step(far, runs);
 }
 
 void fragment() {
@@ -86,6 +138,9 @@ void fragment() {
 	float speck = texture(grain, dot_at / GRAIN).r;
 	float patch = texture(patches, at / TILE / 1.7).r;
 	float wet = texture(patches, at / TILE / 0.6 + vec2(0.31, 0.77)).r;
+	// Where on its tile's face this is, from the middle of it, for the cracks.
+	vec2 on_tile = is_top ? at - cell - vec2(0.5) : vec2(at.x - (abs(way.x) > abs(way.z) ? cell.y : cell.x) - 0.5, spot.y - 0.85);
+	float crack = part == ROCK ? crack_at(on_tile, fract(cell.x * 0.37 + cell.y * 0.71)) : 0.0;
 	vec3 color;
 	vec3 light;
 	// How much of the sun and sky gets to it: none, inside, while the hill's over it.
@@ -107,7 +162,7 @@ void fragment() {
 		light = night_light(vec3(at.x, spot.y, at.y), vec3(0.0), pixel);
 	} else if (dot(wall, wall) > 0.1) {
 		// A stone in a wall. Its own colour comes with it.
-		color = COLOR.rgb * mix(0.82, 1.16, speck);
+		color = mix(rock_of(COLOR.rgb * mix(0.82, 1.16, speck), speck), CRACK, crack);
 		open = spot.z >= mouth - 0.3 ? 1.0 : 0.0;
 		vec3 faces_out = underground > 0.0 ? way : vec3(0.0);
 		if (is_top && underground > 0.0 && spot.y > WHOLE) {
@@ -121,10 +176,10 @@ void fragment() {
 		// for a rim on the top of a wall cut low, which shows where the floor stops.
 		vec3 above = is_top ? grass(speck, patch, wet) : DIRT[int(speck * 2.99)] * 0.8;
 		bool is_inside = checker(floor(FRAGCOORD.xy)) + 0.5 < underground;
-		color = is_inside ? COLOR.rgb * mix(0.82, 1.16, speck) : above;
+		color = is_inside ? mix(rock_of(COLOR.rgb * mix(0.82, 1.16, speck), speck), CRACK, crack) : above;
 		light = vec3(0.0);
 		if (is_top && spot.y < WHOLE && underground > 0.0) {
-			light = lamps_underground(spot, vec3(0.0), vec2(0.0), pixel, true) * STUB_LIT;
+			light = lamps_underground(spot, vec3(0.0), vec2(0.0), pixel, true) * (made.g + made.a > 0.0 ? WORKED_LIT : STUB_LIT);
 		} else if (underground <= 0.0) {
 			light = night_light(spot, vec3(0.0), pixel);
 		}
