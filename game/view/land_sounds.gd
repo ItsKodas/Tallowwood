@@ -255,6 +255,11 @@ func hear(news: Dictionary) -> void:
 		"milled":
 			if news.by != Session.me:
 				_sounds.play_at("crush", news.at, 0.6)
+		"scrap_left":
+			_sounds.play_at("put_stone", news.at, 0.8)
+		"scrapped":
+			if news.by != Session.me:
+				_sounds.play_at("put_stone", news.at, 0.7)
 		# A lifted batch tipping into a hotbox.
 		"fried":
 			if news.get("to_hotbox", 0) > 0:

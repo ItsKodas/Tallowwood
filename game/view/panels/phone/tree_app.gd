@@ -319,6 +319,9 @@ static func points_parts(state: Dictionary, my_name: String, stand: Dictionary) 
 	out.append(["share", state.share.has(me)])
 	out.append(["title", "Next deeds", ""])
 	for branch: String in Unlocks.BRANCHES + [DAYS]:
+		# Nobody can get anything from scrap until Metal's first is within reach, so its deeds aren't offered before.
+		if branch == "metal" and Unlocks.is_secret(state, "metal_1", stand):
+			continue
 		var next := Unlocks.next_deed(state, branch.capitalize(), stand)
 		var color: Color = TreeMap.COLORS.get(branch, Brush.LIGHT)
 		if next.is_empty():

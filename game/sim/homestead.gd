@@ -106,7 +106,7 @@ const ANYWHERE: Array[String] = [
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
-const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
+const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep", "hands_off"]
 const HANDS_FULL := "You can't do that right now."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
@@ -142,6 +142,7 @@ var kitchen: Kitchen
 var service: Service
 var fryers: Fryers
 var ovens: Ovens
+var scrapping: Scrapping
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -245,6 +246,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Tutorial.drop_bad(state)
 	Unlocks.drop_bad(state)
 	Discovered.drop_bad(state)
+	Scrap.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -261,6 +263,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
+	state.hands_on = {}
 	state.meal_orders = {}
 	for build in state.builds.values():
 		for field in ["ticket", "waiting", "served_by"]:
@@ -328,6 +331,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	service = Service.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
+	scrapping = Scrapping.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -678,6 +682,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("prepping", {}).erase(change.name)
 			else:
 				to.get_or_add("prepping", {})[change.name] = change.job
+		"hands_on":
+			if change.on.is_empty():
+				to.get_or_add("hands_on", {}).erase(change.name)
+			else:
+				to.get_or_add("hands_on", {})[change.name] = change.on
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -906,6 +915,7 @@ func go_away(name: String) -> void:
 func _let_go(name: String) -> void:
 	larks.forget(name)
 	drop_everything(name)
+	put_out_of_hand(name)
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
@@ -1182,6 +1192,13 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"mill":
 			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_start":
+			return scrapping.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_done":
+			return scrapping.done(name, args.id, args.n) if _are(args, {"id": TYPE_INT, "n": TYPE_INT}) else NONSENSE
+		"hands_off":
+			put_out_of_hand(name)
+			return ""
 		"dough":
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
@@ -1333,7 +1350,7 @@ func _carry(name: String, id: int) -> String:
 		return CARRIED
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
-	var why := Parking.why_not_lift(state, id)
+	var why := why_not_lift(state, id)
 	if why == "":
 		why = why_not_touch_seat(state, id)
 	if why != "":
@@ -1362,6 +1379,47 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 		if carrying[name] == id:
 			return name
 	return ""
+
+
+# state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
+# -1 at a furnace}}. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
+# down, go to town, sleep or leave, and what they were working at stays as it was.
+func take_in_hand(name: String, id: int, piece := -1) -> void:
+	var on := {"id": id, "piece": piece}
+	if state.get("hands_on", {}).get(name) != on:
+		change({"do": "hands_on", "name": name, "on": on})
+
+
+func put_out_of_hand(name: String) -> void:
+	if state.get("hands_on", {}).has(name):
+		change({"do": "hands_on", "name": name, "on": {}})
+
+
+# Who's working at this piece of a build, or at the build with -1, or "".
+static func hands_on_by(in_state: Dictionary, id: int, piece := -1) -> String:
+	var hands_on: Dictionary = in_state.get("hands_on", {})
+	for name in hands_on:
+		if hands_on[name].id == id and hands_on[name].piece == piece:
+			return name
+	return ""
+
+
+# Whoever's walked off from what they were working at, or dropped off beside it, isn't at it any more.
+func _check_hands() -> void:
+	for name in state.get("hands_on", {}).keys():
+		var id: int = state.hands_on[name].id
+		var person: Dictionary = state.people.get(name, {})
+		if not state.builds.has(id) or not _spots.has(name) or not person.get("here", false) or person.asleep or Rescue.is_out(person) \
+				or not person.get("seat", {}).is_empty() or where_of(state, name) != Town.STOP \
+				or Plot.far_from(_spots[name], Plot.area(state.builds[id])) > Dishes.STAYS_WITHIN:
+			put_out_of_hand(name)
+
+
+# Why something can't be lifted, to move it or take it down, for what's on it or in it, or "".
+static func why_not_lift(in_state: Dictionary, id: int) -> String:
+	if not Scrap.on(in_state.builds[id]).is_empty():
+		return Scrap.FIRST
+	return Parking.why_not_lift(in_state, id)
 
 
 # Where my character is walking to build or take down, for friends to see: a plan or piece's place, a planned or built
@@ -2092,7 +2150,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var used := why_not_touch_seat(in_state, id)
 	if used != "":
 		return used
-	var lifted := Parking.why_not_lift(in_state, id)
+	var lifted := why_not_lift(in_state, id)
 	if lifted != "":
 		return lifted
 	var why := why_not_there(in_state, to, spots, id)
@@ -2117,7 +2175,7 @@ func _take_down(name: String, id: int) -> String:
 		return TOO_FAR
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
-	var lifted := Parking.why_not_lift(state, id)
+	var lifted := why_not_lift(state, id)
 	if lifted != "":
 		return lifted
 	if Things.is_pile(build.what):
@@ -3019,6 +3077,7 @@ func tick(seconds: float) -> void:
 	crowd.players_at(players)
 	traffic.step(seconds)
 	kitchen.step(seconds)
+	_check_hands()
 	ageing.step(seconds)
 	staff.step(seconds)
 	service.step(seconds)
@@ -3156,6 +3215,8 @@ func end_day() -> void:
 	today.burnt += fried.burnt
 	today.rotted += fried.rotted
 	ovens.end_of_day()
+	for name in state.get("hands_on", {}).keys():
+		put_out_of_hand(name)
 	ageing.run()
 	today.rotted += kitchen.spoil()
 	# Before wages, so a shop nobody emptied still pays them.
@@ -3194,6 +3255,8 @@ func end_day() -> void:
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	report.erase("finds_noticed")
+	report.erase("scrap_came")
+	report.erase("scrap_told")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:
@@ -3345,6 +3408,7 @@ func saved() -> Dictionary:
 	loads.append_array(staff.trips.carried())
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
+	copy.erase("hands_on")
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted

@@ -223,7 +223,7 @@ func step(seconds: float) -> void:
 # Making something by hand, with plates to serve or talking to a driver: not the time.
 func _is_in_the_middle(name: String) -> bool:
 	var land := _home()
-	return land.state.get("prepping", {}).has(name) or not land.state.people[name].get("plates", []).is_empty() \
+	return land.state.get("prepping", {}).has(name) or land.state.get("hands_on", {}).has(name) or not land.state.people[name].get("plates", []).is_empty() \
 		or land.traffic.shoppers.any(func(one): return one.get("chatting", "") == name)
 
 

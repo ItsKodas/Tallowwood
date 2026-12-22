@@ -289,7 +289,7 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	for id: int in all_ids:
 		var why := Homestead.why_not_there(after, after.builds[id], spots, id, {"on": on})
 		if why == "":
-			why = Parking.why_not_lift(state, id)
+			why = Homestead.why_not_lift(state, id)
 		if why == "" and at_done:
 			why = Homestead.why_not_touch_seat(state, id)
 		if why == "" and at_done and Homestead.carried_by(state, id) != "":

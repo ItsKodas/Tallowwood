@@ -75,6 +75,12 @@ const SWINGS := {
 		0.35: {"lean": 0.2, "twist": 0.0, "drop": 0.02, "at": Vector3(-0.12, 0.74, 0.28), "along": Vector3(0.0, -0.05, 1.0), "edge": Vector3(0.0, -1.0, -0.05), "slide": 0.02, "left": Vector3(0.16, 0.6, 0.3)},
 		0.5: {"lean": 0.26, "twist": 0.06, "drop": 0.04, "at": Vector3(-0.12, 0.6, 0.31), "along": Vector3(0.0, -0.5, 0.86), "edge": Vector3(0.0, -0.86, -0.5), "slide": 0.02, "left": Vector3(0.16, 0.6, 0.3), "fast": 3.0},
 	},
+	# Bent over some scrap, hauling a spanner round towards them, the other hand holding it still.
+	"spanner": {
+		0.0: {"lean": 0.34, "twist": 0.16, "drop": 0.05, "at": Vector3(-0.06, 0.6, 0.32), "along": Vector3(0.5, -0.25, 0.8), "edge": Vector3(0.8, 0.0, -0.5), "slide": 0.03, "left": Vector3(0.18, 0.56, 0.32)},
+		0.45: {"lean": 0.3, "twist": -0.18, "drop": 0.05, "at": Vector3(-0.2, 0.6, 0.26), "along": Vector3(0.75, -0.25, 0.5), "edge": Vector3(0.5, 0.0, -0.75), "slide": 0.03, "left": Vector3(0.18, 0.56, 0.32)},
+		0.7: {"lean": 0.3, "twist": 0.0, "drop": 0.04, "at": Vector3(-0.13, 0.66, 0.28), "along": Vector3(0.6, -0.15, 0.7), "edge": Vector3(0.7, 0.0, -0.6), "slide": 0.03, "left": Vector3(0.18, 0.56, 0.32)},
+	},
 	# Back and forth, leaning on the plank with the other hand.
 	"saw": {
 		0.0: {"lean": 0.38, "twist": -0.22, "drop": 0.05, "at": Vector3(-0.2, 0.78, 0.12), "along": Vector3(0.06, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.06, "left": Vector3(0.2, 0.64, 0.3)},

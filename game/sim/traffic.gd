@@ -2846,6 +2846,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
+			_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
 

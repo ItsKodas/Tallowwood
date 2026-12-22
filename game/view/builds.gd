@@ -180,6 +180,8 @@ func change(id: int) -> void:
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
+	if one.has("scrap") and (before.is_empty() or before.get("scrap") != build.get("scrap")):
+		one.scrap.mesh = MetalLook.scrap(Scrap.on(build))
 	# What's in it: goods, or a tank's water up its level strip.
 	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water"):
 		var water: int = build.get("water", 0)
@@ -621,6 +623,17 @@ func _make(build: Dictionary) -> Dictionary:
 		out.mill_top.mesh = BuildLook.mill_top()
 		out.spin = 0.0
 		node.add_child(out.mill_top)
+	if build.what == Scrap.BAY:
+		out.scrap = MeshInstance3D.new()
+		node.add_child(out.scrap)
+		out.plate = MeshInstance3D.new()
+		out.plate.mesh = QuadMesh.new()
+		out.plate.mesh.size = MetalLook.SIGN_SIZE
+		out.plate.material_override = Blocks.keep("scrap wanted", _plate_paint.bind(MetalLook.SIGN))
+		out.plate.position = MetalLook.SIGN_AT
+		# A quad faces +z, and the front's the other way.
+		out.plate.rotation.y = PI
+		node.add_child(out.plate)
 	if build.what == "hotbox":
 		out.steam = Sparks.steam(0.25)
 		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
@@ -680,6 +693,9 @@ func _show_progress(one: Dictionary) -> void:
 	# A finished mill's top stone is drawn on its own, so it can turn.
 	if one.has("mill_top"):
 		one.mill_top.visible = is_done
+	# Nor's a bay's sign painted till it's up.
+	if one.has("plate"):
+		one.plate.visible = is_done
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
 	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)

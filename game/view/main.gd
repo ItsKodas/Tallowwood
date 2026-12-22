@@ -46,6 +46,7 @@ const DUSK_SHARE := 0.25
 
 # How long each chop of the knife takes at the prep table.
 const KNIFE_PACE := 0.45
+const SPANNER_PACE := 0.8
 # The town's shopfronts face +y, so in town the camera's half a turn round from where I keep it at the stop, and the
 # street's seen from the front. Turning it there turns the stop's view too, as if it were one camera.
 const TOWN_TURN := 4
@@ -460,6 +461,7 @@ func _process(delta: float) -> void:
 		folks.is_thinking = panel is CraftPanel
 		_chop_while_prepping()
 		_turn_mill()
+		_work_metal()
 		_walk_to_bed(delta)
 		if folks.work != "" or hands.is_pressed_on():
 			_worked_at = Time.get_ticks_msec()
@@ -1295,6 +1297,15 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				if panel is MillStrip and change.id == panel.id and change.by == Session.me:
 					panel.milled()
+			"scrap_left":
+				if change.is_first:
+					around.news.say(Scrap.LEFT % [Scrap.KINDS[change.kind].some, change.from], 5.0)
+			"scrapped":
+				folks.reach_for(change.by)
+				if change.by == Session.me:
+					_overlay.float_up(Scrap.BITS, "+%d" % change.many, change.at)
+					if panel is ScrapStrip and change.id == panel.id:
+						panel.scrapped(change.n, change.many)
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
@@ -1381,7 +1392,7 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
 
 
@@ -1538,6 +1549,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_use_oven(id)
 	elif build.what == "hand_mill":
 		_open(MillStrip.new(id, _sounds.play))
+	elif build.what == Scrap.BAY:
+		var why := Scrap.why_not(Session.state, id, Session.me)
+		if why == "":
+			_open(ScrapStrip.new(id, _sounds.play))
+		else:
+			around.news.say(why, 4.0)
 	elif build.what == "menu_board":
 		# What's sold is chosen in Y now: the board opens it on its own zone.
 		var zone := Zones.zone_of(Session.state, id)
@@ -2066,7 +2083,7 @@ func close_panel() -> void:
 	if panel is CharacterPanel or panel is StoragePanel:
 		drag.settle()
 		drag.targets = _slot_targets()
-	if panel is PhonePanel:
+	if panel is PhonePanel or panel is ScrapStrip:
 		panel.put_away()
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
@@ -2143,7 +2160,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip:
 		_place_strip()
 		return
 	# A sideways phone goes under the clock in the corner, so it never covers it.
@@ -2197,7 +2214,7 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else PrepStrip.WIDE)
+	panel.custom_minimum_size.x = minf(size.x - Hud.MARGIN * 2.0, MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip else PrepStrip.WIDE)
 	panel.reset_size()
 	panel.position = Vector2((size.x - panel.size.x) / 2.0, hud.top_of_bar() - panel.size.y - Hud.MARGIN).round()
 	hud.make_way(0.0)
@@ -2221,6 +2238,16 @@ func _turn_mill() -> void:
 	if way != 0.0 and (folks.work == "" or folks.work in Messages.MILLING):
 		folks.work = Messages.MILLING[0] if way > 0.0 else Messages.MILLING[1]
 	elif way == 0.0 and folks.work in Messages.MILLING:
+		folks.work = ""
+
+
+# While I'm taking scrap apart, my character works at it with a spanner, for everyone to see.
+func _work_metal() -> void:
+	var doing := "spanner" if panel is ScrapStrip and panel.is_busy() else ""
+	if doing != "" and folks.work in ["", "spanner"]:
+		folks.work = doing
+		folks.pace = SPANNER_PACE
+	elif doing == "" and folks.work == "spanner":
 		folks.work = ""
 
 
@@ -2328,6 +2355,9 @@ func _what_now() -> Array:
 			return [{"words": "Click to make food"}]
 		if build.what == "hand_mill":
 			return [{"words": "Click to mill wheat into flour"}]
+		if build.what == Scrap.BAY:
+			var why := Scrap.why_not(state, hands.usable(), Session.me)
+			return [{"words": why if why != "" else Scrap.CLICK}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
