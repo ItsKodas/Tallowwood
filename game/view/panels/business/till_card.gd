@@ -3,8 +3,8 @@ extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
 # sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
-# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. Edit opens
-# everything it could sell in a window of its own (SellPanel). Every click asks the host to set a value, never to flip one, so two friends clicking the same
+# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. Edit, on a line of its own over
+# them, opens everything it could sell in a window of its own (SellPanel). Every click asks the host to set a value, never to flip one, so two friends clicking the same
 # tile agree.
 
 # The pointer's come onto it, or gone: its till is outlined on the land while it's on it.
@@ -16,10 +16,12 @@ signal rename(till: int)
 # Its Edit: I'd like to change what it sells.
 signal edit(till: int)
 
-const WIDTH := 470.0
+# Fits two goods side by side, each with its Keep, at any window size.
+const WIDTH := 520.0
 const WORDS := StorageApp.WORDS
 const WAITING := "%d waiting"
 const EDIT := "Edit"
+const SELLS := "Sells"
 const KEEP_BACK := "Keep back"
 # In front of its - and +, and what that means, under the tiles.
 const KEEP := "Keep"
@@ -61,7 +63,8 @@ var till: int
 var title: PixelLabel
 var rename_button: IconButton
 var waiting: PixelLabel
-var empty_words: PixelLabel
+# "Sells", or that it sells nothing.
+var sells_words: PixelLabel
 # null on an honesty box, which is never switched off.
 var open_button: ChunkyButton
 # [take and serve, take orders only], empty on an honesty box.
@@ -145,11 +148,11 @@ func redraw() -> void:
 		_body.add_child(_orders(list.get("takes_orders", false)))
 	show_waiting()
 	var listed := listed_of(list)
-	_body.add_child(_sells(listed))
+	_body.add_child(_sells_line(listed.is_empty()))
+	if not listed.is_empty():
+		_body.add_child(_sells(listed))
 	if not keep_boxes.is_empty():
-		var means := Chunky.label(KEEP_MEANS, WORDS, Chunky.FAINT)
-		means.wraps_at = WIDTH - 16.0
-		_body.add_child(means)
+		_body.add_child(Chunky.paragraph(KEEP_MEANS, WIDTH - 16.0, WORDS, Chunky.FAINT))
 	for good in keep_boxes:
 		if going.has(good) and is_instance_valid(going[good]):
 			keep_boxes[good].take_over(going[good])
@@ -241,6 +244,21 @@ func for_sale_words(thing: String) -> String:
 	return FOR_SALE % "\n".join(words)
 
 
+# Over the tiles, apart from them: what they are, or that it sells nothing, and Edit always in the same place on the right.
+func _sells_line(is_empty: bool) -> Control:
+	sells_words = Chunky.label(Tills.SELLS_NOTHING if is_empty else SELLS, WORDS, Chunky.FAINT)
+	sells_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit_button = ChunkyButton.new([{"icon": "pencil"}, {"words": EDIT, "size": WORDS}], func(): edit.emit(till))
+	edit_button.pad = StorageApp.Chip.ROOM
+	edit_button.tooltip_text = "Change what it sells"
+	# With nothing on sale it's the next thing to do.
+	edit_button.is_main = is_empty
+	return Chunky.row([sells_words, gap, edit_button], 10)
+
+
 func _sells(listed: Array) -> Control:
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 4)
@@ -250,17 +268,6 @@ func _sells(listed: Array) -> Control:
 		flow.add_child(_tile(thing))
 	show_keep()
 	_show_ranges()
-	# An empty list says so.
-	empty_words = Chunky.label(Tills.SELLS_NOTHING, WORDS, Chunky.FAINT)
-	empty_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	empty_words.visible = listed.is_empty()
-	flow.add_child(empty_words)
-	edit_button = ChunkyButton.new([{"icon": "pencil"}, {"words": EDIT, "size": WORDS}], func(): edit.emit(till))
-	edit_button.pad = StorageApp.Chip.ROOM
-	edit_button.tooltip_text = "Change what it sells"
-	# With nothing on sale it's the next thing to do.
-	edit_button.is_main = listed.is_empty()
-	flow.add_child(edit_button)
 	return flow
 
 
