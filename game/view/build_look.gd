@@ -678,10 +678,13 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
 
 
-# How high the boards on a stockpile stand, how big they are, and how big a dot of the picture on one is.
-const PILE_BOARD_TOP := 1.0
+# How high the boards on a stockpile stand, how big they are, and how big a dot of the picture on one is. Low enough to sit on
+# its frame, so a row of them side by side isn't a row of backs.
+const PILE_BOARD_TOP := 0.76
 const PILE_BOARD := Vector3(0.8, 0.72, 0.04)
-const PILE_DOT := 0.056
+const PILE_DOT := 0.052
+# Round the edge of the picture, so it stands out from a full heap of the same color.
+const PILE_BOARD_EDGE := Color("4a2f2a")
 
 
 # A board on each side of a stockpile, so one's this side of the heap from wherever I look. What goes in it is painted on
@@ -690,12 +693,12 @@ static func _pile_boards(blocks: Blocks, item: String) -> void:
 	for side: Array in [[0.0, 0.95], [PI, 0.95], [PI / 2.0, 1.45], [-PI / 2.0, 1.45]]:
 		var turn := Basis(Vector3.UP, side[0])
 		var middle := Vector3(0.0, PILE_BOARD_TOP - PILE_BOARD.y / 2.0, -side[1])
-		var face := PILE_BOARD.z / 2.0 + 0.004
-		blocks.box(turn * Vector3(0.0, 0.2, middle.z), Vector3(0.09, 0.4, 0.04), Paint.TIMBER_SHADE, turn)
+		var face := PILE_BOARD.z / 2.0 + 0.003
 		blocks.box(turn * middle, PILE_BOARD, Paint.TIMBER, turn)
-		blocks.box(turn * (middle + Vector3.FORWARD * face), Vector3(PILE_BOARD.x - 0.08, PILE_BOARD.y - 0.06, 0.008), Paint.CHINA, turn)
+		blocks.box(turn * (middle + Vector3.FORWARD * face), Vector3(PILE_BOARD.x, PILE_BOARD.y, 0.006), PILE_BOARD_EDGE, turn)
+		blocks.box(turn * (middle + Vector3.FORWARD * (face + 0.005)), Vector3(PILE_BOARD.x - 0.12, PILE_BOARD.y - 0.12, 0.006), Paint.CHINA, turn)
 		if item != "":
-			_painted_icon(blocks, item, middle + Vector3.FORWARD * (face + 0.006), turn)
+			_painted_icon(blocks, item, middle + Vector3.FORWARD * (face + 0.011), turn)
 
 
 # A thing's picture as flat dots, facing -z before it's turned, each run of one color as one piece.
