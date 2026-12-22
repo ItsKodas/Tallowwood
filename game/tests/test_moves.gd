@@ -250,8 +250,9 @@ func test_side_steps_keep_the_feet_apart(t):
 			one.stand_at(spot, 0.0, 1.0 / 60.0)
 			if i >= 60:
 				var soles: Array = one._with_steps(one._pose).soles
-				closest = minf(closest, soles[1].x - soles[0].x)
-		t.ok(closest > 0.04, "at %.1f the feet came within %.3f" % [speed, closest])
+				# Their hips go partly the way they're going, so one foot may pass in front of the other, but never through it.
+				closest = minf(closest, Vector2(soles[1].x - soles[0].x, soles[1].z - soles[0].z).length())
+		t.ok(closest > 0.1, "at %.1f the feet came within %.3f" % [speed, closest])
 		one.free()
 
 

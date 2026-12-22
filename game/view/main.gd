@@ -498,8 +498,7 @@ func _process(delta: float) -> void:
 		_turn_mill()
 		_work_metal()
 		mine_hands.step(delta, _pointer, _hands_free())
-		if folks.place == Mine.IN_MINE:
-			_aim_light(delta)
+		_aim_light(delta)
 		_walk_to_bed(delta)
 		if folks.work != "" or hands.is_pressed_on():
 			_worked_at = Time.get_ticks_msec()
@@ -1165,14 +1164,27 @@ func _step_mine_slabs(delta: float) -> void:
 	_slab_look.step(delta, mine_hands.people())
 
 
-# In the mine I aim my light: standing still, I ease round to face what the mouse is on, rock or floor. Walking, I face where I walk, as ever, and with the
-# wedges out I face the slab. Whatever else is open has the mouse, so I stay as I am.
+# While my light's lit I face what the mouse is on, rock or ground, standing or walking. Something open has the mouse, so I stay
+# facing the way I was. With the wedges out I face the slab. In the mine without a light, I still turn to the mouse, but only standing.
 func _aim_light(delta: float) -> void:
+	folks.aims_light = not panel is WedgeStrip and _can_aim_light()
 	if panel is WedgeStrip:
 		folks.look_towards(Mine.FACES[panel.face].at, delta)
 		_strike_wedges(delta)
-	elif folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
+	elif folks.aims_light:
+		if _has_mouse():
+			folks.aim_at(_mine_look.under(screen.line_through(_pointer)) if folks.place == Mine.IN_MINE else hands.ground_under.call(_pointer), delta)
+	elif folks.place == Mine.IN_MINE and folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
 		folks.look_towards(_mine_look.under(screen.line_through(_pointer)), delta)
+
+
+# Whether my light's lit and nothing I'm doing says which way I face: a job, a seat, bed, a friend over my head, or being over theirs.
+func _can_aim_light() -> bool:
+	var me: Dictionary = Session.state.people[Session.me]
+	if not me.get("light_on", false) or not Homestead.has_light(Session.state, Session.me):
+		return false
+	return folks.work == "" and not build_mode.is_on and not worker.is_working() and _to_bed == null and not folks.is_seated() \
+		and not folks.is_asleep() and not folks.is_riding() and not Larks.is_busy(Session.state, Session.me)
 
 
 # While I'm striking wedges, my character's at it with a hammer, for everyone to see, and it comes down as mine does.

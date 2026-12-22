@@ -4,6 +4,11 @@ extends Node3D
 # Everyone who lives here. Mine walks with the keys, and the others go where Session says.
 
 const TURN_SPEED := 14.0
+# Aiming a light with the mouse is quicker. Nearer than AIMS_NEAR the mouse is as good as on me and says nothing about which way,
+# and it counts for more and more until it's as far as AIMS_FAR, or the least move of it by my feet would spin me round.
+const AIM_SPEED := 20.0
+const AIMS_NEAR := 0.35
+const AIMS_FAR := 1.3
 # Swinging, they stroll, and going sideways or back from what they face, this much slower again.
 const WORKS_ASIDE := 0.6
 # If the window freezes with a key held, carry on from there instead of leaping.
@@ -61,6 +66,8 @@ var held := ""
 var held_count := 1
 var work := ""
 var pace := Homestead.SWING_SECONDS
+# My flashlight's lit and nothing else says which way I face, so I aim it with the mouse, and walking doesn't turn me. Main says so.
+var aims_light := false
 # Working out what to make. Everyone can see that.
 var is_thinking := false
 # How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
@@ -544,6 +551,12 @@ func look_towards(there: Vector2, seconds: float) -> void:
 		facing = lerp_angle(facing, (there - spot).angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
 
+# Round to what I'm pointing my light at.
+func aim_at(there: Vector2, seconds: float) -> void:
+	var sure := smoothstep(AIMS_NEAR, AIMS_FAR, there.distance_to(spot))
+	facing = wrapf(lerp_angle(facing, (there - spot).angle(), 1.0 - exp(-AIM_SPEED * sure * seconds)), -PI, PI)
+
+
 func step(seconds: float) -> void:
 	# Once a player who's gone has left the tree, the faces only they wore go too: at most once a second.
 	if _has_removed and _now() >= _let_go_after:
@@ -1001,7 +1014,7 @@ func _walk(seconds: float) -> void:
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
-	if work == "":
+	if work == "" and not aims_light:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
 
