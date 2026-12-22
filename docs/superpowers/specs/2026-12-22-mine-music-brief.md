@@ -1,7 +1,7 @@
 # Music for the mine
 
 *A brief for the mine in [the mine and metal design](2026-12-22-mine-and-metal-design.md), 22 December 2026. The owner has
-made two songs and picked how each loops. Nothing here is in the game yet: the mine comes after scrap and copper, and has
+made three songs, and has settled the first two. Nothing here is in the game yet: the mine comes after scrap and copper, and has
 only its sounds until then.*
 
 ## What the owner wants
@@ -49,6 +49,18 @@ loop, blended at the same points.
 **The files** are in the main checkout and stay out of git, like the other originals. The songs are in `music/originals/`. The
 dark versions, the clips and `make-dark.py`, which makes the dark versions, are in `music/sketches/crystal-mine/`.
 
+### A third song: *Weightless Wonder*
+
+Made by the owner on 22 December 2026, kept as `music/originals/Weightless Wonder.wav`. 3 minutes 8 seconds and about 85 beats
+a minute, so it's the longest and slowest. It speeds up very slightly as it goes, so its loop blends over 4 beats, not 8.
+Not picked yet:
+
+- **Where it plays:** only in the glow-worm chamber, whose prompt it seems to come from, or at random with the other two.
+- **Its loop:** join A goes from 146.192 s back to 50.100, so 96 seconds repeat. Join B goes from 109.941 s back to 53.330, so 57
+  seconds repeat. The clips are `weightless-wonder-join-A.wav` and `weightless-wonder-join-B.wav`.
+- **Its dark version,** made the same way: `weightless-wonder-dark-to-lanterns.wav`. It isn't needed if the song only plays in
+  the chamber.
+
 ## How it should play
 
 - **Which version you hear goes by where you stand,** on each player's own PC. Suggested rule: the dark version starts past the
@@ -62,16 +74,15 @@ dark versions, the clips and `make-dark.py`, which makes the dark versions, are 
 - **Which song is on** can use the shuffle the game already has. Every PC gets the same order for the day, so friends
   usually hear the same song, though not at the same point in it. It starts each visit that day with the same one and moves on
   after six minutes, so it's mostly one song a day.
-  The two run at slightly different speeds, so going from one to the other is an ordinary fade.
+  The songs run at different speeds, so going from one to the other is an ordinary fade.
 - **Change to and from the mine's music straight away.** Today `Music` waits for a rain, storm or clearing song to play right
   through before leaving it, which would let storm music follow people underground.
 - Add the mine's mood last in `MOODS`: a mood's place in that list feeds the shuffle, so putting it earlier would change the
   other songs' order in every save.
-- **Volume:** both songs are louder than all 17 of the game's songs. Bring each to about -19 LUFS,
-  and turn its dark version down by the same amount.
+- **Volume:** all three are louder than the game's 17 songs. Bring each to about -19 LUFS, and turn its dark version down by the same amount.
 - Leave room for drips, footsteps and hammers. The ring of a wedge must always be easy to hear over the music.
 - `SONGS` is also the list radios pick from, so the dark versions shouldn't be ordinary entries in it. The songs can be, but a
-  name on the radio can be 12 characters at most. "Deep Sonar" fits and "Crystal Caverns" doesn't, so it needs a short one.
+  name on the radio can be 12 characters at most. "Deep Sonar" fits. "Crystal Caverns" and "Weightless Wonder" don't, so they need short ones.
 
 ## Ready-to-use descriptions
 
@@ -101,9 +112,9 @@ spacey underground cavern instrumental, soft sonar pings echoing into the distan
 - **Leave out:** vocals, strings, guitar, distortion, 8-bit, buzzy synth, muddy
 - **Length:** two to three minutes, at a steady volume.
 
-### The glow-worm chamber, if it gets its own song
+### *Weightless Wonder*
 
-Offered to the owner, who hasn't said yet whether they want one.
+The glow-worm chamber prompt, which its name and speed fit. It isn't confirmed as the exact one.
 
 ```text
 awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearing one by one, lead melody on soft round glass synth, slow blooming airy synth pad, gentle kalimba pattern, warm electric piano chords, smooth deep sine bass, rhythm on very soft shaker and water-drop clicks, starry, weightless, hushed, breathtaking, clean modern production, crisp clear mix, long clean delay echoes, gentle steady pulse, E flat lydian, 84 bpm
@@ -114,10 +125,10 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 
 ## Still the owner's to decide
 
-- **A short radio name for *Crystal Caverns*,** 12 characters at most.
-- **The glow-worm chamber:** its own song, or the music fading right down so the quiet is the special part.
+- **Where *Weightless Wonder* plays,** which also settles the glow-worm chamber, and its loop.
+- **Short radio names for *Crystal Caverns* and *Weightless Wonder*,** 12 characters at most.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
-- **The wet lower level:** the same two songs for now. It can have its own when that level is built.
+- **The wet lower level:** the same songs for now. It can have its own when that level is built.
 
 ## What to avoid
 
