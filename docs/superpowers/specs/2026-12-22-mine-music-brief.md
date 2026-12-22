@@ -31,6 +31,9 @@ sound, and a decent pace. In the owner's words about the crystal prompt: "thats 
 The last 8 beats before each jump blend into the 8 beats before the point it goes back to, as the other songs' loops do. The
 owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`.
 
+The loop in *Crystal Caverns* is short, about six times round in a five-minute visit. The owner was given five-minute clips of it
+and of a longer one, and said "Keep B".
+
 **Where they play:** anywhere in the mine, at random. The owner: "I think the songs can just be random where they play for
 now."
 
@@ -112,9 +115,6 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 ## Still the owner's to decide
 
 - **The dark version of *Deep Sonar*,** by ear: `deep-sonar-dark-to-lanterns.wav`.
-- **Whether 35 seconds is too short a loop for *Crystal Caverns*.** It would come round about six times in a five-minute visit.
-  Join A goes from 113.493 back to 22.100 instead, so 91 seconds repeat, with a small lift in volume at the join.
-  `crystal-caverns-5-minutes-B.mp3` and `crystal-caverns-5-minutes-A.mp3` play each for five minutes.
 - **A short radio name for *Crystal Caverns*,** 12 characters at most.
 - **The glow-worm chamber:** its own song, or the music fading right down so the quiet is the special part.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
