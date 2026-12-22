@@ -671,6 +671,23 @@ func person_at_pointer(people: Array) -> Person:
 	return best
 
 
+# In the middle of a swing, or of holding the button down on something.
+func is_pressed_on() -> bool:
+	return _swing > 0.0 or _is_pressed and not target.is_empty()
+
+
+# Whether a click here would do something other than to a friend: a job for what's in my hand, a door, or something I can use
+# from here. So a friend in front of the oven's never picked up by mistake.
+func has_something_here() -> bool:
+	if _swing > 0.0 or not target.is_empty():
+		return true
+	var id := _build_at_pointer(_can_use_held)
+	if id != 0 and _can_use_now(id):
+		return true
+	var door: Variant = _door_at_pointer()
+	return door != null and Pieces.far_from(_folks.spot, door) <= Homestead.REACH
+
+
 # The button came up somewhere that nobody told me about.
 func let_go() -> void:
 	_is_pressed = false

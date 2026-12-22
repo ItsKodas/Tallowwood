@@ -319,5 +319,6 @@ static func fitted(words: String, width: float, font_size := Brush.WORDS - 1, li
 # One of my own was clicked.
 func put_in(slot: int, is_right: bool) -> void:
 	var stack: Variant = null if _is_pallet else Session.my_bar()[slot]
-	if stack != null:
+	# A right click never puts a tool away: a plain click or a drag does.
+	if stack != null and not (is_right and Hands.stays_with_me(stack.item)):
 		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)})

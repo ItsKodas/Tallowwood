@@ -18,8 +18,12 @@ const STEPS_ASIDE := 0.8
 const FLIES := 0.7
 const LIES := 0.8
 const HOPS := 0.3
-# How long before whoever did the lifting can lift anyone again, and before anyone can lift whoever they lifted.
+# How long before whoever did the lifting can lift anyone again, and before anyone can lift whoever they lifted, so nobody's
+# picked on. Whoever was lifted can get them back straight away.
 const RESTS := 15.0
+const LEFT_BE := 60.0
+# Thrown this lately and hit by a car, the ambulance is free: see Rescue.
+const THROWN_LATELY := 5.0
 # How long a key's held to get free.
 const WRIGGLES := 1.0
 
@@ -27,6 +31,7 @@ const OFF := "The host has mucking around switched off."
 const TOO_FAR := "Get right beside them first."
 const ASLEEP := "%s is asleep. Leave them be."
 const HAS_HANDS_FULL := "%s has their hands full."
+const BUSY := "%s is busy."
 const NOT_NOW := "You can't pick %s up right now."
 const BREATHER := "Give %s a breather first (%d s)."
 const CATCH_BREATH := "Catch your breath first (%d s)."
@@ -36,6 +41,7 @@ var _land: WeakRef
 var _held_for := {}
 var _down_for := {}
 var _rests := {}
+var _left_be := {}
 
 
 func _init(land: Homestead) -> void:
@@ -101,16 +107,21 @@ func pick_up(name: String, who: String) -> String:
 		return NOT_NOW % who
 	if holds(state, who) != "":
 		return HAS_HANDS_FULL % who
+	if _is_in_the_middle(who):
+		return BUSY % who
+	if not state.people[name].get("plates", []).is_empty():
+		return Homestead.HANDS_HAVE_PLATES
 	if _rests.has(name):
 		return CATCH_BREATH % ceili(_rests[name])
-	if _rests.has(who):
-		return BREATHER % [who, ceili(_rests[who])]
+	if _left_be.has(who):
+		return BREATHER % [who, ceili(_left_be[who])]
 	var from := land.spot_of(name)
 	var at := land.spot_of(who)
 	if from.distance_to(at) > REACH + SLACK or not Edges.is_clear(from, at, land.in_the_way().edges):
 		return TOO_FAR
 	for one in [name, who]:
 		land.drop_everything(one)
+	land.kitchen.stop(name)
 	if not state.people[name].get("seat", {}).is_empty():
 		land.set_person(name, {"seat": {}})
 	_held_for[who] = 0.0
@@ -176,7 +187,7 @@ func _let_go(who: String, how: String, to: Vector2) -> void:
 	var by := held_by(land.state.people[who])
 	_held_for.erase(who)
 	_down_for[who] = FLIES + LIES if how == "thrown" else HOPS
-	_rests[who] = RESTS
+	_left_be[who] = LEFT_BE
 	_rests[by] = RESTS
 	land.set_person(who, {"lark": {"to": to, "how": how}})
 	land.stand(who, to)
@@ -184,10 +195,11 @@ func _let_go(who: String, how: String, to: Vector2) -> void:
 
 
 func step(seconds: float) -> void:
-	for name in _rests.keys():
-		_rests[name] -= seconds
-		if _rests[name] <= 0.0:
-			_rests.erase(name)
+	for list: Dictionary in [_rests, _left_be]:
+		for name in list.keys():
+			list[name] -= seconds
+			if list[name] <= 0.0:
+				list.erase(name)
 	var land := _home()
 	for name in land.state.people:
 		var lark := of(land.state.people[name])
@@ -206,6 +218,18 @@ func step(seconds: float) -> void:
 			if _down_for[name] <= 0.0:
 				_down_for.erase(name)
 				land.set_person(name, {"lark": {}})
+
+
+# Making something by hand, with plates to serve or talking to a driver: not the time.
+func _is_in_the_middle(name: String) -> bool:
+	var land := _home()
+	return land.state.get("prepping", {}).has(name) or not land.state.people[name].get("plates", []).is_empty() \
+		or land.traffic.shoppers.any(func(one): return one.get("chatting", "") == name)
+
+
+# Whether a friend's only just thrown them, so what comes of it isn't their fault.
+func was_just_thrown(name: String) -> bool:
+	return of(_home().state.people[name]).get("how", "") == "thrown" or _left_be.get(name, 0.0) > LEFT_BE - THROWN_LATELY
 
 
 # Here at the stop, awake and not knocked down.
@@ -232,6 +256,7 @@ func clear() -> void:
 	_held_for.clear()
 	_down_for.clear()
 	_rests.clear()
+	_left_be.clear()
 	for name in _home().state.people:
 		if not of(_home().state.people[name]).is_empty():
 			_home().set_person(name, {"lark": {}})

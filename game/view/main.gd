@@ -460,7 +460,7 @@ func _process(delta: float) -> void:
 		_chop_while_prepping()
 		_turn_mill()
 		_walk_to_bed(delta)
-		if folks.work != "":
+		if folks.work != "" or hands.is_pressed_on():
 			_worked_at = Time.get_ticks_msec()
 		_wriggle(delta)
 		if folks.can_walk() and folks.walking_keys() != Vector2.ZERO:
@@ -1615,17 +1615,17 @@ func _friend_beside() -> String:
 		if name != Session.me and person != null and folks.spot.distance_to(Vector2(person.position.x, person.position.z)) <= Larks.REACH:
 			here[person] = name
 	var person := hands.person_at_pointer(here.keys())
-	if person == null:
+	if person == null or hands.has_something_here():
 		return ""
 	var one: Dictionary = Session.state.people[here[person]]
 	return "" if one.asleep or Rescue.is_out(one) or not Larks.of(one).is_empty() else here[person]
 
 
-# Over someone's head, any key held for a second gets me down. Whatever was down already as I went up has to come up first,
+# Over someone's head, any key held for a second gets me down, even with the menu open. It has to be pressed after I went up,
 # so running along doesn't count.
 func _wriggle(delta: float) -> void:
 	var is_held := Session.is_in() and Larks.held_by(Session.state.people[Session.me]) != ""
-	var is_down := is_held and Input.is_anything_pressed() and not around.has_menu()
+	var is_down := is_held and Input.is_anything_pressed()
 	_has_let_go = _has_let_go or not is_down
 	if is_down and _has_let_go:
 		_wriggled += minf(delta, 0.1)
@@ -2670,8 +2670,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if panel is TakeDownPanel and event is InputEventKey and panel.hear_key(event):
 		get_viewport().set_input_as_handled()
 		return
+	if folks.is_larking() and event.is_pressed() and not event.is_echo():
+		_has_let_go = true
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+		# Over someone's head Esc's any key too, unless there's a menu to close.
+		if folks.is_larking() and not around.has_menu():
+			return
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
 			_to_bed = null
