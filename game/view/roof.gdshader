@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled;
 
-// Shingles or tiles, in rows that go down the slope. It goes thin around anyone it hides, like block.gdshader.
+// Shingles or tiles, in rows that go down the slope, or sheets of copper with a seam between each. It goes thin around anyone it hides, like block.gdshader.
 #include "block.gdshaderinc"
 #include "thin.gdshaderinc"
 #include "cutaway.gdshaderinc"
@@ -10,6 +10,11 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled;
 // How many rows there are in a tile, and how many shingles along each.
 const float ROWS = 3.0;
 const float ALONG = 2.5;
+// How many sheets there are in a tile, and in how many tiles down the slope one ends and the next starts.
+const float SHEETS = 2.0;
+const float SHEET_LONG = 1.5;
+
+uniform bool is_sheets = false;
 
 varying vec3 spot;
 varying vec3 slope;
@@ -36,6 +41,15 @@ void fragment() {
 	float shade = fract(sin(dot(vec2(floor(down), floor(across)), vec2(12.9898, 78.233))) * 43758.5453);
 	float edge = step(0.72, fract(down));
 	ALBEDO = COLOR.rgb * mix(0.86, 1.14, shade) * mix(1.0, 0.62, edge) * (fract(across) < 0.12 ? 0.8 : 1.0);
+	if (is_sheets) {
+		float sheet = (is_along_x ? spot.z : spot.x) * SHEETS;
+		// Joins are staggered from one sheet to the next.
+		float length_down = down / ROWS / SHEET_LONG + 0.5 * mod(floor(sheet), 2.0);
+		float tint = fract(sin(dot(vec2(floor(length_down), floor(sheet)), vec2(12.9898, 78.233))) * 43758.5453);
+		// A raised seam, dark on one side and catching the light on the other.
+		float seam = fract(sheet) < 0.14 ? 0.66 : fract(sheet) < 0.28 ? 1.16 : 1.0;
+		ALBEDO = COLOR.rgb * mix(0.93, 1.07, tint) * seam * (fract(length_down) < 0.06 ? 0.8 : 1.0);
+	}
 	ROUGHNESS = 1.0;
 	EMISSION = shine(vec4(ALBEDO, COLOR.a)) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
 }

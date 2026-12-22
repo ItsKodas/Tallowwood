@@ -242,6 +242,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	Roofs.fill_in(state)
 	Tutorial.drop_bad(state)
 	Unlocks.drop_bad(state)
 	Discovered.drop_bad(state)
@@ -536,7 +537,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 						to.plans[at].way = change.way
 		"roof":
 			for cell in change.cells:
+				var was: Dictionary = to.roofs.get(cell, {})
 				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
+				# Copper that's already there keeps its age in its new shape, and so does a roof that's moved, which says its day.
+				if change.of == Roofs.COPPER:
+					to.roofs[cell].laid = change.laid if change.has("laid") else Roofs.laid_on(was, to.day)
 		"unroof":
 			for cell in change.cells:
 				to.roofs.erase(cell)

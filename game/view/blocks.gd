@@ -124,6 +124,14 @@ static func roof() -> ShaderMaterial:
 	return keep("roof", _hanging.bind(preload("res://view/roof.gdshader")))
 
 
+# One in sheets of copper: long ones down the slope, instead of rows.
+static func copper_roof() -> ShaderMaterial:
+	return keep("copper roof", func():
+		var out := _hanging(preload("res://view/roof.gdshader"))
+		out.set_shader_parameter("is_sheets", true)
+		return out)
+
+
 # The ends and edges of one.
 static func eaves() -> ShaderMaterial:
 	return keep("eaves", _hanging.bind(preload("res://view/block.gdshader")))

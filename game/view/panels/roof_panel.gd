@@ -8,6 +8,7 @@ signal closed
 const WIDTH := 250.0
 const OPENED_UP := "There's a gap in the walls. Close it to change the roof, or take the roof off."
 const SAME_TURNED := "This shape looks the same both ways"
+const GOES_GREEN := " Copper goes brown, then green."
 
 # A tile of the building.
 var at: Vector2i
@@ -90,7 +91,9 @@ func refresh() -> void:
 		_designs[what].is_main = what == _look.what
 	for of in _covers:
 		_covers[of].is_main = of == _look.of
-	_about.text = Roofs.DESIGNS[_look.what].about
+	# Copper only shows once there's a way to have some, or it's there already.
+	_covers[Roofs.COPPER].visible = _look.of == Roofs.COPPER or Unlocks.is_open(Session.state, Roofs.COPPER) or _has.call(Roofs.COPPER) > 0
+	_about.text = Roofs.DESIGNS[_look.what].about + (GOES_GREEN if _look.of == Roofs.COPPER else "")
 	var others := {}
 	for cell in cells:
 		if Session.state.roofs.has(cell) and Session.state.roofs[cell].by != Session.me:

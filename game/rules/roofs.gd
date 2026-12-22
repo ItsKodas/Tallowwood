@@ -2,7 +2,8 @@ class_name Roofs
 extends RefCounted
 
 # Which buildings can have a roof, and the shapes one can be. state.roofs has every tile that's under one: {cell: {what, of, turn, by}},
-# where what is one of DESIGNS and of is one of COVERS. Everything's worked out from the floor, the same on every PC.
+# where what is one of DESIGNS and of is one of COVERS. A copper tile has laid too, the day it went on, which its colour goes by.
+# Everything's worked out from the floor, the same on every PC.
 
 const DESIGNS := {
 	"gable": {"name": "Gable", "about": "Two slopes with a ridge along the middle.", "turns": 2},
@@ -11,7 +12,11 @@ const DESIGNS := {
 	"flat": {"name": "Flat front", "about": "Flat, behind low walls, like an old shop.", "turns": 1},
 }
 # What it's covered in, one for each tile.
-const COVERS := {"planks": "Shingles", "bricks": "Tiles"}
+const COVERS := {"planks": "Shingles", "bricks": "Tiles", "copper_sheets": "Copper"}
+const COPPER := "copper_sheets"
+# Copper looks a step older every this many days: bright, brown, brown going green, then green for good.
+const AGES_EVERY := 5
+const OLDEST := 3
 
 const NOT_CLOSED := "Close in all the walls first."
 const ROOF_FIRST := "Take the roof off first."
@@ -97,6 +102,33 @@ static func worth(state: Dictionary, cells: Dictionary) -> Dictionary:
 		if state.roofs.has(cell):
 			out[state.roofs[cell].of] = out.get(state.roofs[cell].of, 0) + 1
 	return out
+
+
+# How old a copper tile looks on this day, from 0 to OLDEST. One that doesn't say when it was laid looks new.
+static func age(tile: Dictionary, day: int) -> int:
+	return clampi((day - laid_on(tile, day)) / AGES_EVERY, 0, OLDEST)
+
+
+# The day this tile's copper went on, or today if it isn't copper yet, or doesn't say, or says something silly.
+static func laid_on(tile: Dictionary, day: int) -> int:
+	var laid: Variant = tile.get("laid")
+	return laid if tile.get("of") == COPPER and laid is int and laid >= 1 and laid <= day else day
+
+
+# How old each of these looks as copper, as {cell: age}. What isn't copper yet would be new.
+static func ages(state: Dictionary, cells: Dictionary) -> Dictionary:
+	var out := {}
+	var day: int = state.get("day", 1)
+	for cell in cells:
+		out[cell] = age(state.roofs.get(cell, {}), day)
+	return out
+
+
+# For a save where a copper tile's day is missing or silly: it counts as laid today, and gets older from here.
+static func fill_in(state: Dictionary) -> void:
+	for cell in state.roofs:
+		if state.roofs[cell].get("of") == COPPER:
+			state.roofs[cell].laid = laid_on(state.roofs[cell], state.day)
 
 
 static func is_a_roof(what: Variant, of: Variant, turn: Variant) -> bool:
