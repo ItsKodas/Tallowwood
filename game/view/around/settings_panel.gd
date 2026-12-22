@@ -17,6 +17,7 @@ const INVITE_ONLY_TIP := "Whether friends can only come by Steam invite or code,
 const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
+const UNDERGROUND_TIP := "Whether the black down the mine is a little lighter, for anyone who can't see in it"
 const GUIDE_TIP := "Whether a new game starts with the first-days guide: one small goal at a time, up to your first salad sold"
 
 # The tab I had open last, until the game closes.
@@ -179,6 +180,9 @@ func _game_rows() -> Array:
 	var rows := [
 		_row("UI size", SizeRow.new(_parts.ui), "How big words and boxes are"),
 		_row("Night", NightRow.new(_parts.night), "How bright nights are"),
+		_row("Brighter underground", _switch("On", "Off", func() -> bool: return _parts.night.is_brighter_underground, func() -> void:
+			_parts.night.set_brighter_underground(not _parts.night.is_brighter_underground)
+			_parts.night.save_settings()), UNDERGROUND_TIP),
 	]
 	var full_screen: FullScreen = _parts.get("full_screen")
 	_full_switch = _switch("On", "Off", func() -> bool: return full_screen != null and full_screen.is_full(), func() -> void:
