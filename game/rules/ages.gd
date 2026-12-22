@@ -234,6 +234,34 @@ static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
 	return "On the turn. Use it soon."
 
 
+# How much of its time food has left, for the bar in FoodTip: {share, stage, words, advice}, or {} for what has no time to show
+# (see words for those). share is 0 to 1 and stage is as stage's. A dish's is out of the two days a fridge gives it, so one left
+# out starts at half.
+static func left(slot: Dictionary, place := "", in_shop := false) -> Dictionary:
+	var item: String = slot.get("item", "")
+	var in_fridge := place == "fridge"
+	if Dishes.is_hot(item):
+		return Hot.slot_left(slot)
+	if by_nights(item):
+		var till_six := fposmod(6.0 - now, 24.0)
+		var is_new := in_fridge and day_of(slot) >= today
+		return {"share": clampf((till_six + (24.0 if is_new else 0.0)) / 48.0, 0.0, 1.0), "stage": stage(slot, in_fridge),
+			"words": "Till tomorrow night" if is_new else "Till tonight", "advice": "" if in_fridge or day_of(slot) < today else "It keeps a day longer in a fridge."}
+	if not LIVES.has(item):
+		return {}
+	var hours := hours_left(slot)
+	var best := best_place(item)
+	var words := "Use it soon"
+	if hours > 48.0:
+		words = "%d days" % int(hours / 24.0)
+	elif hours > TODAY_HOURS:
+		words = "About a day"
+	elif hours > TURN_HOURS:
+		words = "Use it today"
+	return {"share": clampf(hours / life(item, slot.get("at", "shelf")), 0.0, 1.0), "stage": mini(stage(slot, in_fridge), 2), "words": words,
+		"advice": "Keep it in a %s." % best if place != "" and not in_shop and best != "" and place != best else ""}
+
+
 # How many in these slots won't last till 6:00 tomorrow, kept at this place. Produce counts when its hours left run out before the
 # next 6:00; a dish counts unless it's in a fridge and was made today. Rotten food isn't counted: see rotten_in.
 static func goes_off_soon(slots: Array, place: String) -> int:
