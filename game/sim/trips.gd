@@ -563,6 +563,9 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 		return false
 	_unload(walker, stop.item, put, stop.id if stop.kind == "back" else 0)
 	_home().set_build(stop.id, {"slots": slots})
+	# Into a shop that needs it, not tidied or put back where it was.
+	if not stop.kind in ["back", "tidy"]:
+		_home().staff.worth.carried(walker.name, stop.item, put)
 	return true
 
 

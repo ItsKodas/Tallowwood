@@ -6,7 +6,7 @@ extends RefCounted
 #
 # state.staff is {name: {look, job, post, start, end, worked}}. look is the id their face comes from, job is "needed"
 # (Whatever's needed), "counter", "prep", "stocker" or "farmhand", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
-# paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
+# paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). made and days are what they make us (see StaffWorth). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
 const MOST := 4
 # Works in: a zone id, or Anywhere (every zone).
@@ -65,6 +65,7 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 var walkers: Array[Dictionary] = []
 var trips: Trips
 var farm: Farmhands
+var worth: StaffWorth
 var _until_applicant := 40.0
 var _until_ask := 0.0
 var _luck := RandomNumberGenerator.new()
@@ -76,6 +77,7 @@ func _init(land: Homestead) -> void:
 	_luck.randomize()
 	trips = Trips.new(land)
 	farm = Farmhands.new(land)
+	worth = StaffWorth.new(land)
 
 
 func _home() -> Homestead:
@@ -1164,6 +1166,7 @@ func let_go(by: String, name: String) -> String:
 	if not home.state.get("staff", {}).has(name):
 		return NOBODY
 	home.change({"do": "staff", "name": name, "by": by, "staff": {}})
+	worth.forget(name)
 	if home.state.get("prepping", {}).has(name):
 		home.kitchen.stop(name)
 	return ""
@@ -1219,7 +1222,8 @@ func set_up(by: String, name: String, fields: Dictionary) -> String:
 	return ""
 
 
-# At the end of the day: what they worked, from the shared wallet. Whoever can't be paid goes. {paid, left: [names]}
+# At the end of the day: what they worked, from the shared wallet, and what they made us that day goes out to every PC.
+# Whoever can't be paid goes. {paid, left: [names]}
 func pay() -> Dictionary:
 	var home := _home()
 	var state := home.state
@@ -1231,10 +1235,13 @@ func pay() -> Dictionary:
 		if owed <= money:
 			money -= owed
 			paid += owed
-			state.staff[name].worked = 0.0
+			var after := StaffWorth.after_day(state.staff[name], owed)
+			if after != state.staff[name]:
+				home.change({"do": "staff", "name": name, "by": "", "staff": after})
 		else:
 			left.append(LEFT_UNPAID % [name, owed])
 			home.change({"do": "staff", "name": name, "staff": {}})
+			worth.forget(name)
 	if paid > 0:
 		home.change({"do": "money", "money": money})
 	return {"paid": paid, "left": left}

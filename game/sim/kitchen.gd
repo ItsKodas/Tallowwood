@@ -145,6 +145,8 @@ func _finish(name: String, job: Dictionary) -> void:
 		_stop(name, Dishes.NO_FRIDGE)
 		return
 	pockets.keep()
+	home.staff.worth.turned(recipe.takes, job.dish, recipe.gives)
+	home.staff.worth.made(name, job.dish, recipe.gives)
 	var left: int = recipe.gives
 	var like := Ages.stamp(job.dish, "fridge")
 	if is_home_batch(took):
