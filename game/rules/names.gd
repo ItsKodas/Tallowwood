@@ -70,7 +70,8 @@ const LAST := [
 
 # Pairs that are rude said aloud, or someone well known. Anyone who'd have one picks again.
 const NEVER := [
-	"Wayne King", "Di Young", "Fred West", "Eric Harris", "Jim Jones", "Mark Chapman",
+	"Wayne King", "Wayne Kerr", "Di Young", "Rosie West", "Norm Bates", "Rob Banks", "Holly Wood", "Diana Spencer", "Helen Keller",
+	"Travis Scott", "Tony Bennett", "Mel Brooks", "Kelly Slater", "Wayne Swan", "Fred West", "Eric Harris", "Jim Jones", "Mark Chapman",
 	"Aaron Carter", "Adam Scott", "Adam West", "Alan Jones", "Alice Cooper", "Amy Adams", "Andy Murray", "Angus Young", "Barry Hall", "Barry White", "Bernie Sanders", "Bonnie Tyler", "Brenda Lee", "Brett Lee", "Bruce Lee",
 	"Cam Smith", "Carol King", "Chris Brown", "Chris Evans", "Chris Martin", "Clive James", "Colin Farrell", "Colin Powell", "Dave Hughes", "Dawn Fraser", "Dawn French", "Dean Jones", "Dean Martin", "Diana Ross", "Dylan Thomas",
 	"Ed Harris", "Eddie Murphy", "Eli Manning", "Errol Flynn", "Gary Barlow", "Gary Cooper", "Grace Jones", "Grace Kelly", "Graeme Kennedy", "Guy Pearce", "Harry Kane", "Helen Clarke", "Helen Reddy", "Henry Ford", "Henry Lawson", "Hugh Grant",

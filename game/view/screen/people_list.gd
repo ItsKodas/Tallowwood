@@ -19,6 +19,8 @@ const FOLD := "Click to fold this away"
 const UNFOLD := "Click to see what everyone's doing"
 # Names and doings are never cut narrower than this many letters.
 const LEAST := 6
+# As long as what they're doing usually gets.
+const USUAL := "Making garden salads"
 # Walked at least this far between two looks: on the move.
 const MOVED := 0.3
 # Never over more of the screen's height than this.
@@ -156,7 +158,8 @@ func _face_size() -> Vector2:
 
 
 # Cuts the rows to fit this room and sizes the list to them. Gives how good that is: more for each one shown, less for each
-# bit of width cut off their words, and nothing if it's too wide.
+# bit of width a usual line would lose, and nothing if it's too wide. What they're doing right now doesn't count, or the list
+# would move each time it changed.
 func _fit_in(wide: float, high: float, until: String) -> float:
 	var heading := _wide(HEADING % _rows.size()) + BETWEEN + _wide("+")
 	var line := _line()
@@ -184,17 +187,15 @@ func _fit_in(wide: float, high: float, until: String) -> float:
 	for row: Array in _drawn:
 		for i in 3:
 			_widths[i] = maxf(_widths[i], _wide(row[i]))
-	var cut := 0.0
+	var cut := maxf(_across() - _widths[1] + _wide(USUAL) + PAD.x * 2.0 - wide, 0.0)
 	for i in [0, 1]:
 		var over := _across() + PAD.x * 2.0 - wide
 		if over <= 0.0:
 			break
-		var was: float = _widths[i]
 		_widths[i] = maxf(_widths[i] - over, _wide("n".repeat(LEAST) + "…"))
 		for row: Array in _drawn:
 			if _wide(row[i]) > _widths[i]:
 				row[i] = Brush.trimmed(row[i], _widths[i], WORDS)
-		cut += was - _widths[i]
 	if _shown.size() < _rows.size():
 		_drawn.append([MORE % (_rows.size() - _shown.size())])
 	size = Vector2(maxf(size.x, _across() + PAD.x * 2.0), size.y + each * _drawn.size()).ceil()

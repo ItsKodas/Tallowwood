@@ -60,12 +60,12 @@ static func _busy_with(state: Dictionary, one: Dictionary, walker: Dictionary) -
 	# Called to a till, they're serving from when they set off, not still at whatever they were doing.
 	if walker.get("till", 0) != 0:
 		return "serving"
+	if walker.carries != "" or walker.doing == "fetching":
+		return "serving"
 	if one.job != "needed" and walker.doing in ["to_post", "aside"]:
 		return "heading" if walker.doing == "to_post" else "aside"
 	if walker.has("farm") and walker.doing == "farming":
 		return _farming(state, walker)
-	if walker.carries != "" or walker.doing == "fetching":
-		return "serving"
 	if walker.doing == "at_post":
 		var build: Dictionary = state.builds.get(Dishes.spot_for(state, one.post), {}) if one.job == "counter" else {}
 		if build.get("ticket") != null or build.get("waiting", 0) > 0:

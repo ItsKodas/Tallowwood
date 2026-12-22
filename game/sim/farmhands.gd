@@ -26,6 +26,8 @@ var _land: WeakRef
 var _clock := 0.0
 # {cell or id: when it's tried again}, for each walker's name.
 var _skips := {}
+# {[zone, crop]: when to look again} for what nowhere had room for. A look goes through all the storage there is.
+var _full := {}
 
 
 func _init(land: Homestead) -> void:
@@ -38,6 +40,7 @@ func _home() -> Homestead:
 
 func clear() -> void:
 	_skips.clear()
+	_full.clear()
 
 
 func step(seconds: float) -> void:
@@ -345,12 +348,15 @@ func _stores_for(walker: Dictionary, zone: int, item: String, like: Dictionary) 
 
 # Whether there's room somewhere for another picking of this, on top of what they hold.
 func _has_room(walker: Dictionary, zone: int, item: String) -> bool:
+	if _clock < _full.get([zone, item], 0.0):
+		return false
 	var like := Trips.like_of(walker.loads, item)
 	var needs: int = Things.CROPS[item].gives + walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
 	for id: int in _stores_for(walker, zone, item, like):
 		needs -= _home().staff.trips.room(_home().state, id, item, like)
 		if needs <= 0:
 			return true
+	_full[[zone, item]] = _clock + TRIES_AGAIN
 	return false
 
 
