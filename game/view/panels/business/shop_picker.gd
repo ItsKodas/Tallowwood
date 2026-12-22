@@ -267,6 +267,7 @@ func refresh() -> void:
 			_was_on[thing] = true
 			if not picks.has(thing) and (kind == EVERY_KIND or kind_of(thing) == kind):
 				_add_pick(thing)
+				_pad()
 	_light(listed)
 
 
