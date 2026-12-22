@@ -123,7 +123,7 @@ func test_an_empty_list_says_so(t):
 	var zone := a_cafe()
 	land.request(SAM, "till_sells", {"id": box_id, "what": Tills.EVERYTHING, "is_on": false})
 	var panel: BusinessPanel = await shown(BusinessPanel.new(BusinessPanel.COUNTERS, zone))
-	t.eq(panel.card_of(box_id).empty_words.text, Tills.SELLS_NOTHING, "")
+	t.eq(panel.card_of(box_id).sells_words.text, Tills.SELLS_NOTHING, "")
 	panel.free()
 	leave_session()
 
