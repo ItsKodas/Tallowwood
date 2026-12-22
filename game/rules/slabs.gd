@@ -27,6 +27,8 @@ const FIELDS: Array[String] = ["slabs", "took", "owed", "on"]
 # How many swings of a pickaxe clear one, and break it up.
 const LOOSE := 3
 const BREAKS := 4
+# One that snapped short comes away in a heap and takes more, or snapping them on purpose would be quicker than going gently.
+const BREAKS_SHORT := 7
 # How many clicks a wedge stuck in a hollow takes to work loose.
 const JAMS := 3
 # What a blow's worth, and how far one wedge can be ahead of the next along that isn't singing yet before the slab groans.
@@ -202,7 +204,7 @@ static func struck(slab: Dictionary, slab_shape: Dictionary, i: int, worth: int)
 	if did.groans:
 		out.groans += 1
 	if out.groans >= GROANS:
-		out.merge({"is_down": true, "is_short": true, "left": BREAKS}, true)
+		out.merge({"is_down": true, "is_short": true, "left": BREAKS_SHORT}, true)
 	elif out.wedges.all(func(one): return sings(one, slab_shape)):
 		out.merge({"is_down": true, "left": BREAKS}, true)
 	return out
@@ -301,7 +303,7 @@ static func _is_slab(state: Dictionary, face: int, slab: Variant) -> bool:
 	if slab.back_at > 0.0:
 		return true
 	var about := shape(state, face, slab.n)
-	if slab.loose < 0 or slab.loose > LOOSE or slab.groans < 0 or slab.groans > GROANS or slab.is_down != (slab.left > 0) or slab.left > BREAKS:
+	if slab.loose < 0 or slab.loose > LOOSE or slab.groans < 0 or slab.groans > GROANS or slab.is_down != (slab.left > 0) or slab.left > (BREAKS_SHORT if slab.is_short else BREAKS):
 		return false
 	if not slab.is_down and slab.groans >= GROANS or not slab.by.all(func(name): return name is String):
 		return false

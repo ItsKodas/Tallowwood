@@ -171,9 +171,12 @@ func _loose(gone: int, luck: RandomNumberGenerator) -> Blocks:
 func _heap(slab: Dictionary, luck: RandomNumberGenerator) -> Blocks:
 	var out := Blocks.new()
 	var big := 0.44 if slab.is_short else 0.6
-	for i in Slabs.BREAKS:
+	for i in Slabs.BREAKS_SHORT if slab.is_short else Slabs.BREAKS:
 		var size := big * luck.randf_range(0.85, 1.1)
 		var middle := Vector3((i - 1.5) * 0.44, size * 0.36, 0.42 + 0.16 * (i % 2))
+		# Past the first row, they're on top of it.
+		if i >= Slabs.BREAKS:
+			middle = Vector3((i - Slabs.BREAKS - 1) * 0.44, 0.44, 0.46)
 		var flecks := []
 		for k in 3 if slab.is_short else 6:
 			flecks.append(Vector3(luck.randf_range(-0.34, 0.34), luck.randf_range(0.0, 0.3), luck.randf_range(0.2, 0.42)))
