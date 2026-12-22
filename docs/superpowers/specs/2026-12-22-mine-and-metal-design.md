@@ -78,7 +78,7 @@ game, or if a group that skips it falls behind.
 
 A good split gives about three lumps, so a day's ore is about four slabs, in three to five real minutes. A bad one gives rubble
 and about a third less, never nothing. Friends can work one slab: one taps and calls the line while others strike. **A shared
-slab pays everyone who worked it in full**, up to their own limit, so working together is never slower. Every sound has
+slab pays everyone who set or struck a wedge in it in full**, up to their own limit, so working together is never slower. Every sound has
 something
 to see as well.
 
@@ -102,16 +102,16 @@ grows with the crew. The smith reworks it at the anvil into steel things. A late
 
 ## 6. What metal is for
 
-New and optional things only, and nothing that building a second of something old would do as well. In the first release, built
-from one to three copper bars and ordinary materials:
+New and optional things only, each saving space or trips that building more of something old wouldn't. In the first release, built
+from one to three copper bars and ordinary materials, and opened by the Copper node:
 
 - **Tall shelves** that hold twice as much in the same space, for any shop or kitchen store.
 - **A copper watering can** that holds twice as much, and **a wider sprinkler**, for gardens.
 - **A copper lamp post**, brighter than a lantern on a wooden post, for car parks and paths.
 
-In the second release, forged from copper or steel, and **costing nails**: a second oven tray, a bench, one steel tool head that
-takes fewer swings, fittings, and things to sell. Nails are sold by phone at about double what they're worth made, so a group
-without a mine can still build them. Bars are never sold by phone.
+In the second release: a second oven tray, a bench, one steel tool head that takes fewer swings, fittings, and things to sell.
+These cost **nails, steel from scrap and ordinary materials, never copper**. Nails are sold by phone at about double what they're
+worth made, so a group without a mine can still build them. Bars are never sold by phone.
 
 **The rule that no existing cost gains metal is firm.** Taking a build down gives back what it costs now
 (`Things.given_back`), so old builds would hand out nails nobody made, and groups without a mine would be locked out.
@@ -170,7 +170,10 @@ Not at the same time as town step 3, which touches some of the same files.
 ## Left to the builder
 
 Where things stand at Hollow Hill, the exact strips, sounds and looks, the state's shape (`state.mine`, not `state.wild`), and
-every number marked as a guess.
+every number marked as a guess. Two things in the code to plan for:
+
+- Water is kept on the person with one limit (`Water.CAN_HOLDS`), so the limit has to come from the best can they carry.
+- `RECIPES` allows one recipe for each item, and bricks already come from stone, so clay needs its own way in.
 
 ## For the owner
 
