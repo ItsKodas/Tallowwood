@@ -73,6 +73,8 @@ const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 const NOT_FRIEND := "Only the host's Steam friends can join this game."
 const KICKED := "The host took you out of this game. You can't come back until they let you."
+# To someone new from the house of someone who was.
+const HOUSE_KICKED := "The host took someone from your house out of this game, so nobody new can join from there until they let them back."
 const STALE := "That invite has run out. Ask for a new one."
 # Wrong passwords from one house before it has to wait. The key in a code is far too long to guess.
 const MOST_WRONG := 5
@@ -157,6 +159,8 @@ var _took := {}
 # character, their Steam account ("" if this land has never known it) and, for characters this land has never seen, where
 # they connected from.
 var _kicked := {}
+# When the last step was, by the real clock.
+var _stepped_at := 0
 
 
 func _process(delta: float) -> void:
@@ -494,9 +498,12 @@ func step(seconds: float) -> void:
 	var link := _link
 	if link == null:
 		return
-	# Before anything's heard: what's been waiting was held up here, not on anyone's line.
-	if seconds > HELD_UP_SECONDS:
+	# Before anything's heard: what's been waiting was held up here, not on anyone's line. By the real clock, as Godot never
+	# says a frame took longer than a moment.
+	var now := Time.get_ticks_msec()
+	if now - _stepped_at > HELD_UP_SECONDS * 1000.0:
 		_pings.clear()
+	_stepped_at = now
 	link.step(seconds)
 	if _link != link:
 		return
@@ -831,11 +838,13 @@ func _why_not(peer: int, hello: Dictionary) -> String:
 		return OLD_VERSION
 	var account := _player_of(peer)
 	var house := _link.house_of(peer)
+	if _kicked.values().any(func(one): return token is String and one.token == token or account != "" and one.account == account):
+		return KICKED
 	# Someone new from where a kicked player was is taken for them, as another character is all it takes. Anyone else who's
 	# played here from the same house still comes in.
 	var is_new: bool = token is String and not _is_known(token)
-	if _kicked.values().any(func(one): return token is String and one.token == token or account != "" and one.account == account or is_new and house != "" and one.house == house):
-		return KICKED
+	if is_new and house != "" and _kicked.values().any(func(one): return one.house == house):
+		return HOUSE_KICKED
 	if token is String and token == _tokens[me]:
 		return SAME_PC
 	if _peer_of.size() >= MOST_PLAYERS and not _peer_of.has(_tokens.find_key(token)):

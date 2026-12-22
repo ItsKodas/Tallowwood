@@ -15,7 +15,7 @@ const GOOD := 100
 const OKAY := 250
 const ALONE := "Nobody else is here."
 const LATENCY_IS := "The number is their latency: how long a message takes to the host and back. Lower is better."
-const KEPT_OUT := "Kicked. They can't join until you let them back, or next open this game."
+const KEPT_OUT := "Kicked. They can't join until you let them back, or next open this game. If they turn up as someone else, set a new password under Invite friends."
 
 var _rows := Chunky.stack([], 8)
 # What's shown, as _wanted gives it, so the rows are only made again when who's here changes and never under the mouse.
