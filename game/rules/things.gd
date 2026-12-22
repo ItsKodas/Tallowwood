@@ -16,9 +16,9 @@ const WATERING_CAN := "watering_can"
 const COPPER_CAN := "copper_can"
 # Either does for watering. Water.can_holds says how much each carries.
 const CANS := [WATERING_CAN, COPPER_CAN]
-# What scrap and the furnace give. None has a price or is a good, so drivers, the road sign, the phone and the town never
+# What scrap, the furnace and the mine give. None has a price or is a good, so drivers, the road sign, the phone and the town never
 # deal in it, and it never counts as made (NOT_MADE).
-const METAL := ["copper_bits", "copper_bars", "copper_sheets"]
+const METAL := ["copper_bits", "copper_bars", "copper_sheets", "copper_ore"]
 # What the Making deeds leave out, as Metal has deeds of its own.
 const NOT_MADE := METAL + [COPPER_CAN]
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
@@ -134,6 +134,8 @@ const _ITEMS := {
 	# From Hillcrest, only for the look of a kitchen.
 	"crockery": {"name": "Crockery", "one": "stack of crockery", "many": "stacks of crockery", "stack": 1, "tags": ["Gear"]},
 	"tea_towels": {"name": "Tea towels", "one": "rail of tea towels", "many": "rails of tea towels", "stack": 1, "tags": ["Gear"]},
+	# Split out of the rock at the mine.
+	"copper_ore": {"name": "Copper ore", "one": "lump of copper ore", "many": "lumps of copper ore", "tags": ["Building"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
