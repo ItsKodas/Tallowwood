@@ -19,7 +19,7 @@ In: the yard, the mouth, one way in that forks to two working ends, the dark, th
 alone or together, copper ore, the 12 lumps a day.
 
 Not yet, and nothing in the game may mention them: the lease, the cab and map, headings moving forward, props, lanterns,
-the crushing block, Glenys, the glow-worms, the mine's songs, the mining deed. **The only way in is the console**, so nobody
+the ore cart, the crushing block, Glenys, the glow-worms, the mine's songs, the mining deed. **The only way in is the console**, so nobody
 finds a half-built mine by playing. Ore has no use yet.
 
 ## Global Constraints
@@ -43,7 +43,8 @@ finds a half-built mine by playing. Ore has no use yet.
 
 ## Review Focus
 
-- Two people on one slab: both strike at once, one leaves halfway, one's bag is full, one's at the day's limit.
+- Two people on one slab: both strike at once with lag, one leaves halfway, one's bag is full, one's at the day's limit.
+- Opening the phone or a picture of a build underground: it's not left dark afterwards.
 - Someone in the mine when the day ends, when they disconnect, when they reconnect, when the host reloads: they're back at the
   stop, with their things.
 - A spot sent from the stop, town or the mine, arriving while they're somewhere else: dropped.
@@ -59,114 +60,151 @@ finds a half-built mine by playing. Ore has no use yet.
 | Ore | item `copper_ore`, "Copper ore", one "lump of copper ore" | stack 20, tag Building, storable |
 | A day's limit | `Slabs.A_DAY` | 12 lumps a player, by `Unlocks.player_of` |
 | A slab pays | `Slabs.CLEAN`, `Slabs.SHORT` | 3 lumps, or 2 if it snapped short, and 1 stone either way |
-| Console | `mine`, `mine everyone`, `home` | the host only |
+| Console | `mine`, `mine everyone`, `mine fresh`, `home`, `home everyone` | the host only |
 
 ---
 
-### Task 1: Places, and the mine's shape (first, alone)
+### Task 1: Places, the mine's shape, and somewhere for the other two to plug in (first, alone)
 
-**Files:** create `rules/places.gd`, `rules/mine.gd`, `sim/digging.gd` (empty but for what Task 1 needs). Change
-`rules/town.gd`, `sim/homestead.gd`, `sim/taxi.gd`, `net/session.gd`, `view/folks.gd`, `view/main.gd`,
-`sim/console_commands.gd`, `rules/things.gd`.
+**Files:** create `rules/places.gd`, `rules/mine.gd`, `rules/slabs.gd` (names and empty shape only), `sim/digging.gd`,
+`view/mine/mine_hands.gd`, `view/mine/mine_look.gd`, `view/mine/slab_look.gd`, `view/panels/wedge_strip.gd` (these last three do
+next to nothing yet). Change `rules/town.gd`, `rules/people.gd`, `rules/things.gd`, `sim/homestead.gd`, `sim/taxi.gd`,
+`sim/console_commands.gd`, `net/session.gd`, `view/folks.gd`, `view/hands.gd`, `view/main.gd`, `view/screen/hud.gd`,
+`view/around/around.gd`, `view/panels/phone/taxi_app.gd`, `view/town/cab_look.gd`, `view/goods_look.gd`, `view/icon_pictures.gd`.
 
-- [ ] `Places` is a table by place name: `offset`, `size`, whether a sent spot is in it, `blocked()`, where people arrive, and
-  the actions allowed there on top of `ANYWHERE`. The stop, riding, town and mine are its rows. A place it doesn't know allows
-  nothing, and a person with an unknown `where` is at the stop.
-- [ ] Every check that asks "is it town, or else the stop?" goes through it: `Homestead._request`, `where_of`,
-  `Session._is_where_now`, the return to a start spot on joining, `Folks` (`blocked`, `is_here`, `to_sent`, `to_drawn`), and
-  `Main.show_place`, `is_at_stop`, `_shown_turn`. **Cabs stay town's alone:** a cab never collects anyone from the mine, and
-  `Taxi.who_is_in_town` splits into who's away from the stop (used at day's end) and who's in town.
-- [ ] `Mine` has the fixed shape in local cells: a yard about 16 by 10 in daylight, the timbered mouth, a drift two to three
-  tiles wide running in about 12 tiles with one bend, then a fork to two working ends, each a chamber about 6 by 5.
-  - `Mine.is_floor(cell)`, `Mine.is_rock(cell)`, `Mine.is_underground(spot)` (past the mouth), `Mine.blocked() -> Obstacles`,
-    `Mine.ARRIVES` (ten spots in the yard, `Taxi.LANDS_APART` apart), `Mine.MOUTH_LAMP`, `Mine.RAILS` (cells the rails run on,
-    from the mouth to both ends), `Mine.CART` (the ore cart by the mouth, in the light).
-  - `Mine.clear_line(from: Vector2, to: Vector2) -> bool`: no rock between two spots.
-  - `Mine.FACES: Array[Dictionary]`, four in each chamber: `{"at": Vector2, "out": Vector2, "end": 0 or 1}`. `at` is the
-    middle of the slab's foot against the wall, and `out` the way it faces. Every face can be stood at from in front, and from
-    both sides at 60 degrees or more off square, two tiles away, with a clear line. **None faces away from the camera** at the
-    turn the mine's first shown at. Leave free floor for four people in each chamber.
-- [ ] People get there with `Homestead.send_to(name, Mine.IN_MINE, spot)`. The day's end brings them home as it does from town.
-- [ ] Console: `mine` sends the host from the stop to the yard, `mine everyone` sends everyone at the stop, and `home` brings
-  back whoever typed it, or everyone with `home everyone`. Its help says it's unfinished.
-- [ ] In the yard, F at a signpost, "Head home", takes anyone back to the stop (action `mine_home`). Friends have no console,
-  so nobody's ever stuck.
-- [ ] `copper_ore` goes at the end of `_ITEMS`, as what someone holds is sent by its place there. It can be stored.
-- [ ] Until Task 2 the mine may be drawn as plainly as you like.
+**Places**
+- [ ] `Places` is a table by name: offset, size, whether a sent spot is in it, `blocked()`, where people arrive, and what's allowed
+  there on top of `ANYWHERE`. Stop, riding, town and mine are its rows. A place it doesn't know allows nothing, and a person
+  whose `where` is unknown is at the stop.
+- [ ] Every check that asks "town, or else the stop?" goes through it. Known: `Homestead._request` and `where_of`;
+  `Session._is_where_now` and the start spot on rejoining; `Folks.blocked`, `is_here`, `to_sent`, `to_drawn`, `go_to_place`;
+  `Main.show_place`, `_shown_turn`, `_process` into `_step_town`, `_what_now`, the F chain, `empty`, and `Builds.shown`;
+  `CabLook.found`. `not is_at_stop()` means "in town" in several of them. Search for the rest.
+- [ ] Cabs stay town's alone. `Taxi.who_is_in_town` splits into who's away from the stop (the day's end) and who's in town or
+  riding (`around.gd`, `taxi_app.gd`), so nobody in the mine is said to be in town, and no cab waits for them.
+- [ ] Every action of the mine's first checks `where_of(state, name) == Mine.IN_MINE`, as `TownTrade.buy` does for town.
 
-### Task 2: The dark (after Task 1, beside Task 3)
+**The shape**
+- [ ] `Mine`, in local cells: a yard about 16 by 10 in daylight, the timbered mouth, a drift two to three tiles wide running in
+  about 12 with one bend, then a fork to two chambers, each about 8 by 7.
+  - `is_floor(cell)`, `is_rock(cell)`, `is_underground(spot)` (past the mouth), `blocked() -> Obstacles` (with a ring round
+    the edge as town's has), `layout()` (every key the stop's drawing expects, as `Town._make`), `ARRIVES` (ten spots in the yard),
+    `MOUTH_LAMP`, `RAILS` (cells, from the mouth to both chambers), `SIGNPOST`, `clear_line(from, to) -> bool`.
+  - `FACES: Array[Dictionary]`, three in each chamber: `{"at", "out", "end"}`. `at` is the middle of the slab's foot against the
+    wall, `out` the way it faces, `end` the chamber, 0 or 1. Each can be stood at from in front and from **both** sides at 60 degrees off
+    square, two tiles away, with a clear line and a person's width to spare. **None faces away from the camera** at `Mine.TURN`.
+  - Prove it with a throwaway script, and print the shape as text in the report.
+- [ ] The mine always opens at `Mine.TURN`, whatever I keep for the stop. Turning there is forgotten when I leave, and never saved
+  as the stop's.
+- [ ] `state.mine` is filled in for old saves. `Homestead.apply` has one change, `{"do": "mine", ...}`, for everything in it.
+  `Digging` has `request`, `step`, `let_go`, `forget` and `end_of_day`, called from the right places. `send_to` calls
+  `digging.let_go(name)` as anyone leaves the mine. `People.rename` covers every name in `state.mine`.
+- [ ] `copper_ore` goes at the end of `_ITEMS`, in `Things.METAL`, with a pile and a picture. It has no price, so it's never sold.
 
-**Files:** create `view/mine/mine_look.gd`, `view/mine/mine_ground.gdshader`. Change `view/night.gdshaderinc`,
-`view/block.gdshaderinc`, `view/person.gdshader`, `view/sky.gd`, `view/lamp_list.gd`, `view/main.gd`, `view/land_sounds.gd`,
-`view/view_settings.gd`, `project.godot` (shader globals).
+**The light someone carries**
+- [ ] `Homestead.has_light(state, name)`: a flashlight in the Off hand, or being in the mine. Nothing's stored for the loan and
+  it's never an item. `light_on` stays the one switch. The host turns it on as someone passes the mouth going in, and off as they
+  leave if they've none of their own. `_light`, `Main.flashlights()`, `Folks._off_hand_of`, the HUD, the hint and the click all go by
+  `has_light`. The click and key work in the mine, whatever else the Off hand has, plates too.
+- [ ] **I can aim it.** In the mine, standing still, I turn to face the mouse, smoothly. Walking, I face where I walk, as ever. With the
+  strip open I keep facing the slab. Facing is sent already.
+
+**Getting there**
+- [ ] Console, the host's: `mine` sends the host to the yard and `mine everyone` everyone at the stop, but nobody asleep, knocked out, in a
+  lark, holding plates or on a job by hand, and it says who it left. `home` and `home everyone` only move people who are in the mine.
+  `mine fresh` clears today's lumps for everyone and puts a new slab on every face. Help says the mine isn't finished.
+- [ ] `MineHands`, wired to the hint, F and the click as `TownHands` is. In the yard, F at the signpost, "Head home" (action
+  `mine_home`), takes anyone back to the stop. Friends have no console, so nobody's ever stuck.
+- [ ] `Main` adds `MineLook` and `SlabLook`, steps them in `_step_mine()`, and opens and closes `WedgeStrip`. Draw the mine as plainly
+  as you like: a floor, and blocks for rock.
+
+### Task 2: The dark (after Task 1, in its own worktree)
+
+**Owns:** every shader, `view/mine/mine_look.gd`, `view/mine/mine_ground.gdshader`, `view/sky.gd`, `view/lamp_list.gd`, `view/sparks.gd`,
+`view/build_shot.gd`, `view/pixel_screen.gd`, `view/land_sounds.gd`, `view/music.gd`, the settings, `project.godot`. In `view/main.gd`,
+only `lights_shown`, `flashlights`, `_show_night`, the weather and `_step_mine`'s dark. In `view/folks.gd`, only the outlines.
 
 - [ ] One number, `underground`, 0 to 1, a shader global. It eases to 1 over about 0.6 seconds as I step past the mouth, and back.
-  It's 0 everywhere else, at once, whenever I change place, leave the game or go to the title.
-- [ ] At 1 there is no light but lamps: no sun, moon, sky, fill, `night_floor`, `lift` or `indoor_night`, and no rain,
-  lightning, sunbeams or clouds. Lamps shine in full whatever the hour. The Night brightness setting makes no difference.
+  It's 0 at once whenever I change place, leave the game or go to the title (`Main.empty`).
+- [ ] At 1 there's no light but lamps: no sun, moon, sky, fill, `night_floor`, `lift` or `indoor_night`, and no rain, lightning,
+  sunbeams or clouds. Lamps shine in full whatever the hour, the mouth's by day too. What glows without being lit (chips off a
+  pickaxe, marks) is dimmed to suit. Night brightness makes no difference.
+- [ ] Pictures drawn in a world of their own (`BuildShot` and the like) take no notice of `underground`: they're made once and kept.
 - [ ] **Rock stops light.** A shader global map of the mine's rock, one dot a cell. While `underground` is over 0, a light only
-  reaches a spot if the line between them crosses no rock. A wall's own face is lit by what's in front of it, so nudge the
-  spot toward the light first. Keep it cheap: only lights within reach walk the map, and nobody walks it above ground.
-- [ ] **The flashlight's a beam underground:** from the hand, the way I aim, about 7 tiles long and 50 degrees wide, soft at the
-  edges in the same stepped dots, plus the small glow round me. LampList gets a third row for which way a light points and how
-  wide, where nothing means all round. Above ground the flashlight is exactly as it is now.
-- [ ] **Anyone without a flashlight is lent one there,** in the Off hand's place on screen and in their hand, never an item. It
-  comes on by itself on going in. The click and key that work today's flashlight work it. It goes when they leave.
-- [ ] Friends, and I, always show as a faint outline with the name, even in the black.
+  reaches a spot if the line between them crosses no rock. Step off along the face's own normal, about 0.3 of a tile, before
+  walking the map, or a face lit from the side goes black. Drawn rock stays within 0.2 of its cell's edge. A beam's walk starts
+  at the person's middle. Check reach, then the beam's angle, then walk, at most 12 cells. Nobody walks it above ground, where
+  the lights of anyone underground aren't listed at all.
+- [ ] **The flashlight's a beam underground:** the way the person faces, about 5.5 tiles long and 50 degrees wide, soft at the edges in the
+  same stepped dots, plus a small glow round them. LampList gets a third row for which way and how wide, where nothing means all round.
+  The far side of a chamber stays black. Above ground it's exactly as it is now.
+- [ ] Friends, and I, always show as a faint outline with the name, even in the black. The finished picture has 16 steps to a
+  colour, so anything under about 1/16 is black: the outline and "Brighter underground" must both be over that.
 - [ ] The look: rough rock about two tiles high in the game's chunky blocks and dusk colours, darker as it goes in, timber at
-  the mouth, rusty rails, puddles that catch the light. Rock between me and the camera is cut down to a low stub, worked out
-  again at each camera turn, so the floor and the faces can always be seen. The uncut rock behind is plain black from above.
-  From the yard the hill hides the tunnels. From inside, the yard is dark but for the mouth's lamp.
-- [ ] An option in Settings beside Night brightness, "Brighter underground", off to begin with, that lifts the black a little.
-- [ ] Sounds underground: no rain, traffic, birds or crickets. Drips now and then, stone footsteps, a little echo if the sound
-  code allows it simply. The game's music fades right down while I'm underground, and comes back.
-- [ ] Pictures, at the default zoom and 1280x720: the yard by day and at night, just inside, the fork, each chamber with the
-  flashlight on, and off, two people with crossing beams, at all four main camera turns.
+  the mouth, rusty rails. Rock between me and the camera is cut to a low stub, worked out again at each camera turn, so the
+  floor and the faces can always be seen. Uncut rock is plain black from above. From the yard the hill hides the
+  tunnels, and from inside the yard's dark but for the mouth's lamp.
+- [ ] Settings, beside Night brightness: "Brighter underground", off to begin with. It lifts the black a little. The first time I go in:
+  "Too dark? Settings has Brighter underground."
+- [ ] Sounds underground: no rain, traffic, birds or crickets, stone footsteps, and a drip now and then (write its maker in the
+  same way as the others in `sounds/make-sounds.py`, at the end of the file). The music fades right down, and comes back.
+- [ ] Pictures at the default zoom and 1280x720: the yard by day and night, just inside, the fork, each chamber with the flashlight on
+  and off, two people with crossing beams, at all four main camera turns. And the stop at night, before and after, the same.
 
-### Task 3: Splitting a slab (after Task 1, beside Task 2)
+### Task 3: Splitting a slab (after Task 1, in its own worktree, beside Task 2)
 
-**Files:** create `rules/slabs.gd`, `view/panels/wedge_strip.gd`, `view/panels/wedge_board.gd`, `view/mine/slab_look.gd`.
-Change `sim/digging.gd`, `sim/homestead.gd`, `view/hands.gd`, `view/main.gd`, `sounds/make-sounds.py`.
+**Owns:** `rules/slabs.gd`, `sim/digging.gd`, `rules/people.gd`, `view/panels/wedge_strip.gd`, `view/panels/wedge_board.gd`, `view/mine/slab_look.gd`,
+`view/mine/mine_hands.gd`, and its own sounds in `sounds/make-sounds.py`, put before the lines Task 2 adds at the end. In `view/main.gd`,
+only the strip and `_step_mine`'s slabs. No shaders.
 
-State: `state.mine = {"slabs": {face index: slab}, "took": {player: {"day", "lumps"}}, "cart": {name: lumps}}`. A slab is
-`{"n", "loose", "chalked", "wedges", "groans", "is_down", "is_short", "left", "by"}`. How its crack runs, how many wedges it
-wants, which spots are hollow and how much each wedge needs all come from `n` and the land's number, the same on every PC.
-Everything is saved, and `Slabs.drop_bad` clears anything that makes no sense on loading.
+`state.mine = {"slabs": {face: slab}, "took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "on": {name: face}}`. A slab is
+`{"n", "loose", "chalked", "wedges", "groans", "is_down", "is_short", "left", "by", "back_at"}`. Its crack, how many wedges it wants, which spots are
+hollow and what each needs come from `n` and the land's number, the same on every PC. `on` is never saved. `Slabs.drop_bad` clears
+anything that makes no sense on loading. `took` drops other days.
 
+- [ ] Every slab action carries the slab's `n`, and one for a slab that's gone is refused quietly.
 - [ ] **1. Clear:** three swings of a pickaxe knock the loose rock off the face.
-- [ ] **2. Read by light:** the slab juts out. Its crack is only drawn when a flashlight falls on it from the side: somebody's lit
-  light within 5 tiles, a clear line, 45 to 85 degrees off square to the face. `Slabs.is_raked(state, spots, index)` is the
-  one rule both the drawing and the host use, going by where people stand and not by exactly where they aim. Then F or a
-  click chalks it ("Mark the crack"), and it stays marked for everyone, for good. Copper glints green in any light, so a slab
-  is easy to find.
-- [ ] **3. Set the wedges, in a strip** like the furnace's, along the bottom, with the slab's face large and the crack across it.
-  Six to seven spots are marked along the crack. Tap one: a clean ring with a bright ripple is solid, a dull knock with a puff of
-  dust is hollow. Drag or click a wedge into a solid spot. Three to five are wanted. In a hollow one it drops out at the
-  first blow, which costs only time.
-- [ ] **4. Strike them.** A click is a light blow, worth 1. Held for 0.4 seconds or more, a heavy one, worth 2. Each wedge needs 4
-  to 7. It sinks, its note rises and the crack opens beneath it as it nears, and at its need it sings and shines.
-  - Striking one that's 2 or more ahead of a neighbour loosens that neighbour by 1. So going along the line evenly is quickest.
-  - Past its need, the slab groans and short cracks show, for all to see. Past it a second time, on any wedge, and it snaps short.
-  - All singing: it splits clean, and comes down with a crash and dust. Nobody can be under it or hurt.
-  - The host decides every blow. At most one blow a person every 0.25 seconds. **Up to two people work one slab, in any
-    order** (the design had them take turns, but this way neither ever waits on someone who's gone quiet). Each sees the
-    other's blows. A third is told who's on it.
-- [ ] **5. Break it up:** four swings of the pickaxe, or fewer if they land on the green.
-- [ ] **Paid** on the last swing, in full, to everyone who set a wedge in it or struck one, or was raking it with a light at the
-  blow that brought it down, each up to their own 12 a day. Anyone at their limit still helps and gets nothing, and it's said
-  before they start: "You've got your 12 for today. This one's for the others."
-- [ ] Ore goes in the bag. What doesn't fit goes in the **ore cart by the mouth** under their name, and F there takes it. It's
-  never lost. Someone home at the end of the day has it waiting the next time.
-- [ ] A cleared face gets a new slab from behind after 30 seconds on the cook clock, with a rumble of stones. Three faces of the
-  four in each chamber start full. One chamber's slabs have clear cracks, the other's have more hollows.
-- [ ] Time to aim for, with practice: 60 to 90 seconds a slab alone, of which reading the light is 10 to 20.
-- [ ] New sounds in `make-sounds.py`: a wedge's ring that goes up in pitch, a dull knock, a groan, the split. Only add. Don't
-  change how the others are made.
-- [ ] Pictures: a slab unlit, lit from the front with no crack showing, raked with it showing, chalked, with wedges in, down
-  and broken. The strip at 1280x720 and 1090x617.
+- [ ] **2. Read by light.** The crack runs in two stretches, sometimes three. Each only shows when a light falls across it from **its own side**,
+  left or right: somebody's lit light within 5 tiles, facing within 45 degrees of the slab, a clear line, 45 to 85 degrees off square.
+  Between 30 and 45 it shows faintly, so moving the right way helps. F or a click chalks what's showing ("Mark the crack"), and it stays
+  for everyone. Alone you cross over. With a friend on the other side it all shows at once.
+  - `Slabs.raked(state, people, face) -> {"left": 0 to 1, "right": 0 to 1}` is the one rule for the drawing and the host. `people` is
+    `{name: {"at", "facing"}}` in the mine's own cells. The host allows 10 degrees and 0.9 tiles more.
+  - Lit wrongly, the hint says: "No crack from here. Try your light from the side." It stops once I've chalked two slabs.
+  - Copper shows as pale, twinkling flecks as well as green, so it's found without telling colours apart.
+- [ ] **3. Set the wedges, in a strip** like the furnace's, along the bottom, the slab's face large and the crack across it. Six to seven
+  spots are marked. Drag along the crack and each rings or knocks as I pass: a clean ring and a bright ripple is solid, a dull knock
+  and a puff of dust is hollow. Click a solid spot to set a wedge. Three to five are wanted. One in a hollow jams, and takes three
+  clicks to work loose. While a friend rakes the slab, the hollows show as dark gaps with no tapping.
+- [ ] **4. Strike them.** A click is a light blow, worth 1. A heavy one is worth 3: hold for 0.4 seconds, or right click. Each wedge
+  needs 4 to 7. Every wedge starts the same height and sits flush at its need, with three marks on its side for the last three
+  blows' worth, its note rising as it goes. At its need it sings and shines, and stays so.
+  - The slab groans, with short cracks everyone sees, if a blow goes past a wedge's need, or leaves it 4 or more ahead of a
+    neighbour that isn't singing. The second groan snaps it short.
+  - All singing: it splits clean, with a crash and dust. Nobody can be under it or hurt.
+  - At most one blow a person every 0.5 seconds, with slack for lag. A blow says how deep its sender saw the wedge. If a friend's
+    blow got in first and this one would now go wrong, it does nothing. Two honest strikers never snap a slab by lag.
+  - **Up to two people work one slab, in any order,** so neither waits on someone who's gone quiet. Each sees the other's blows. The host
+    lets go of anyone who closes the strip, leaves, drops out, steps out of reach or does nothing for 20 seconds. A third person's told:
+    "Sam and Alex are on it. Hold your light on it from the side to share it."
+- [ ] **5. Break it up:** four swings of the pickaxe.
+- [ ] **Paid** on the last swing, in full, 3 lumps or 2 and a stone, to everyone who cleared, chalked, set, struck or broke it up, or raked it for the
+  last blow, each up to their own 12 a day (by `Unlocks.player_of`, or the name when that's empty). Anyone at their limit still helps and
+  gets nothing, said before they start: "You've got your 12 for today. This one's for the others."
+- [ ] What doesn't fit, or belongs to someone who's gone, is `owed` to them, and goes in their bag as soon as they're in the game
+  with room for it. It's said once: "No room for 2 lumps. They're yours when you've got space." A stone that doesn't fit isn't given.
+- [ ] A cleared face gets a new slab 30 seconds later on the cook clock, with a rumble. Two faces of the three in each chamber start full.
+  One chamber's slabs have few hollows, the other's more.
+- [ ] Aim for about 60 seconds the first time and 35 to 50 with practice, alone. Don't pad it with clicks.
+- [ ] A throwaway script plays 20,000 slabs each way: one at a time and heavy only should nearly always snap, careful light blows
+  never, and heavy then light be quickest by about a third. Report the numbers.
+- [ ] New sounds: a wedge's ring that goes up in pitch, a dull knock, a groan, the split.
+- [ ] Pictures of the strip at 1280x720 and 1090x617, at each stage. Slabs in the dark wait for Task 4.
 
 ### Task 4: Join, review, fix, try
 
-- [ ] Join both lanes. One reviewer for code, multiplayer and saves. One for the feel, the dark and the words. One plays it through
-  with two real processes. Fix what's real, and have the fixes checked.
-- [ ] Merge into local main, open the game for the owner on a spare save, and ask them one thing: is it fun?
+- [ ] Join both lanes. Pictures of a slab: unlit, lit square on with no crack, lit from each side, chalked, wedged, down and broken.
+- [ ] One reviewer for code, multiplayer and saves. One for the feel, the dark and the words. One plays it through with two real
+  processes. Fix what's real, and have the fixes checked.
+- [ ] Merge into local main, open the game for the owner on a spare save, and ask one thing: is it fun? Tell them about `mine fresh`,
+  which parts need a friend, and that a visit's length comes later, with the tunnels moving forward.
