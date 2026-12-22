@@ -26,7 +26,7 @@ sound, and a decent pace. In the owner's words about the crystal prompt: "thats 
 | Speed | About 110 beats a minute | About 111.5 |
 | Plays to, then jumps back to | **90.081 s, then 55.300 s** (join B) | **105.704 s, then 41.120 s** (join A) |
 | The part that repeats | 35 seconds, 16 bars | 65 seconds, 30 bars |
-| Dark version | Approved by the owner: "Yes, use it" | Made the same way, **not heard by the owner yet** |
+| Dark version | Approved by the owner: "Yes, use it" | Approved by the owner: "Yes, use it" |
 
 The last 8 beats before each jump blend into the 8 beats before the point it goes back to, as the other songs' loops do. The
 owner heard these as `crystal-caverns-join-B.wav` and `deep-sonar-join-A.wav`.
@@ -41,7 +41,7 @@ now."
 
 - **By the lanterns:** the song as it is.
 - **In the dark:** the same recording, muffled and about 5 dB quieter, as if it's coming down the tunnel. Curious, never
-  horror. The low beat is still in it, which the owner accepted for *Crystal Caverns*.
+  horror. The low beat is still in it, which the owner accepted.
 
 A song and its dark version are exactly in time, so they can fade into each other anywhere. The dark versions need the same
 loop, blended at the same points.
@@ -114,7 +114,6 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 
 ## Still the owner's to decide
 
-- **The dark version of *Deep Sonar*,** by ear: `deep-sonar-dark-to-lanterns.wav`.
 - **A short radio name for *Crystal Caverns*,** 12 characters at most.
 - **The glow-worm chamber:** its own song, or the music fading right down so the quiet is the special part.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
