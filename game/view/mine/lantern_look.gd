@@ -8,30 +8,35 @@ const HANGS_AT := 0.85
 # A light's this high whatever its wall's cut to, so turning the camera never changes what's lit.
 const LIGHT_HIGH := 0.9
 const COLOR := Color(6.4, 4.2, 1.9)
-const FRAME := Color("4a4450")
-# Its iron with its own light on it, so its shape shows against the dark.
-const FRAME_LIT := Color("6b6880")
-const HOOK := Color("6b6470")
-const GLASS := Color("ffb347")
-const FLAME := Color("fff2c0")
+const TIN := Color("5b4038")
+const TANK := Color("8a5a3a")
+# Its tin with its own light on it, so its shape shows against the dark: brightest right by the glass.
+const TIN_LIT := Color("4a2f2c")
+const TANK_LIT := Color("6e3f2b")
+const RIM := Color("d98a45")
+const WIRE := Color("8a5f4a")
+const HOOK := Color("6b5148")
+const GLASS := Color("f59a3a")
+const GLOWS := Color("ffcf6e")
+const FLAME := Color("fff4cc")
 const DIM := Color("5a3d22")
 const DEAD := Color("5f6468")
-# What shows on an old one's glass with some light on it, or it'd only be a black shape: a band all round, as the flame is, so it's never a
-# pair of eyes.
+# What shows on an old one's glass with some light on it, or it'd only be a black shape: a band all round, so it's never a pair of eyes.
 const GLINT := Color("dfeaf0")
-# Faint, or its iron would be lost in the glow.
-const HALO := Color("ff9a40") * 0.16
-const HALO_WIDE := 1.6
+# Wide and faint, and a small bright one round the flame.
+const HALO := Color("ff9a40") * 0.17
+const HALO_WIDE := 1.7
+const SHINE := Color("ffb85c") * 0.2
+const SHINE_WIDE := 0.62
 # How much bigger one's drawn hung up than in someone's hands, to be made out from up here.
-const HUNG := 1.25
-# How big one is.
-const SIZE := Vector3(0.32, 0.56, 0.32)
+const HUNG := 1.2
+# How big one is, to the top of its handle.
+const SIZE := Vector3(0.26, 0.56, 0.26)
+# How high the middle of its flame is.
+const FLAME_HIGH := 0.2
 # How far one drops onto its hook as it's hung.
 const DROPS := 0.25
 const DROPS_IN := 0.16
-
-# A dig this near one may have cut its wall lower.
-const CUTS_NEAR := 6.0
 
 # With less of its light than this handed over (see LampList), its glass goes dim, so it never glows over ground that's black.
 const DIM_UNDER := 0.35
@@ -60,14 +65,16 @@ func arrive(hill: HillLook) -> void:
 		_show(i, all[i], hill)
 
 
+# The rock some hang on has gone up or down.
+func settle(hill: HillLook) -> void:
+	var all := Lanterns.all(Session.state)
+	for i: int in all:
+		if all[i] % Lanterns.DARK != Lanterns.STANDS and Lanterns.hangs_on(i, all[i]) in hill.moved:
+			_show(i, all[i], hill)
+
+
 func heard(change: Dictionary, hill: HillLook) -> void:
 	if change.field == "hill" and change.has("key"):
-		# The wall one's on may have been cut lower by the dig.
-		var cell := Hill.cell_of(change.key)
-		var all := Lanterns.all(Session.state)
-		for i: int in all:
-			if Vector2(Hill.cell_of(i) - cell).length() < CUTS_NEAR or change.get("breaks_in", 0) > 0:
-				_show(i, all[i], hill)
 		return
 	if not change.has("key"):
 		arrive(hill)
@@ -136,20 +143,25 @@ func _show(i: int, way: int, hill: HillLook) -> void:
 			at -= out * 0.42
 		else:
 			var hook := Blocks.new()
-			hook.box(Vector3(-out.x * 0.1, 0.7, -out.y * 0.1), Vector3(0.05 + absf(out.x) * 0.24, 0.05, 0.05 + absf(out.y) * 0.24), HOOK)
+			hook.box(Vector3(-out.x * 0.1, SIZE.y * HUNG, -out.y * 0.1), Vector3(0.05 + absf(out.x) * 0.24, 0.05, 0.05 + absf(out.y) * 0.24), HOOK)
 			node.add_child(hook.node())
 	node.position = Vector3(at.x, high, at.y)
+	# Its handle and the wires either side of the glass face the camera, so they're never across the flame.
+	var faces := Basis(Vector3.UP, atan2(-Iso.up().x, -Iso.up().y))
 	var parts := []
 	for mesh: Mesh in [_frame_lit, _flame] if Lanterns.is_lit(way) else [_frame, _dead, _glint]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
+		part.basis = faces
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(part)
 		parts.append(part)
 	_flames.erase(i)
 	if Lanterns.is_lit(way):
-		var halo := Sparks.glow(HALO, HALO_WIDE)
-		halo.position.y = 0.3
+		var halo := Node3D.new()
+		halo.position.y = FLAME_HIGH * HUNG
+		for one: Array in [[HALO, HALO_WIDE], [SHINE, SHINE_WIDE]]:
+			halo.add_child(Sparks.glow(one[0], one[1]))
 		node.add_child(halo)
 		_flames[i] = [parts[0], parts[1], halo, true]
 	add_child(node)
@@ -163,14 +175,14 @@ static func _make() -> void:
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.vertex_color_use_as_albedo = true
 	lit.vertex_color_is_srgb = true
-	_frame_lit = body(Blocks.new(), Vector3.ZERO, HUNG, FRAME_LIT).mesh(lit)
+	_frame_lit = body(Blocks.new(), Vector3.ZERO, HUNG, true).mesh(lit)
 	_flame = _glass(Blocks.new(), Vector3.ZERO, HUNG).mesh(lit)
 	_dim = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DIM, 1.0).mesh(lit)
 	_dead = _glass(Blocks.new(), Vector3.ZERO, HUNG).tint(DEAD, 1.0).mesh(Blocks.matte())
 	var shines := ShaderMaterial.new()
 	shines.shader = preload("res://view/mine/mark.gdshader")
 	shines.set_shader_parameter("paint", GLINT)
-	_glint = Blocks.new().box(Vector3(0.0, 0.29, 0.0) * HUNG, Vector3(0.22, 0.07, 0.22) * HUNG, Color.WHITE).mesh(shines)
+	_glint = Blocks.new().tube(Vector3(0.0, 0.2, 0.0) * HUNG, 0.045 * HUNG, 0.1 * HUNG, 0.095 * HUNG, Color.WHITE).mesh(shines)
 
 
 # One in someone's hands or a pile, standing at foot and by times as big.
@@ -179,17 +191,25 @@ static func whole(blocks: Blocks, foot: Vector3, by: float) -> void:
 	_glass(blocks, foot, by)
 
 
-# Amber glass, brightest low down where the flame is. It's the same all round, as a flame on each side looked like a pair of eyes.
+# Its glass, round, and brightest in the middle where the flame is. It's the same all round, as a flame on each side looked like a pair of eyes.
 static func _glass(blocks: Blocks, foot: Vector3, by: float) -> Blocks:
-	blocks.box(foot + Vector3(0.0, 0.29, 0.0) * by, Vector3(0.2, 0.2, 0.2) * by, GLASS)
-	return blocks.box(foot + Vector3(0.0, 0.15, 0.0) * by, Vector3(0.21, 0.12, 0.21) * by, FLAME)
+	blocks.tube(foot + Vector3(0.0, 0.1, 0.0) * by, 0.05 * by, 0.066 * by, 0.092 * by, GLOWS)
+	blocks.tube(foot + Vector3(0.0, 0.15, 0.0) * by, 0.09 * by, 0.092 * by, 0.092 * by, FLAME)
+	return blocks.tube(foot + Vector3(0.0, 0.24, 0.0) * by, 0.07 * by, 0.092 * by, 0.058 * by, GLASS)
 
 
-# Only its iron: a wide foot, a peaked cap and a ring, with nothing in front of the glass, as bars there only made it look like a pair of
-# eyes.
-static func body(blocks: Blocks, foot: Vector3, by: float, iron := FRAME) -> Blocks:
-	blocks.box(foot + Vector3(0.0, 0.045, 0.0) * by, Vector3(0.32, 0.09, 0.32) * by, iron)
-	blocks.box(foot + Vector3(0.0, 0.41, 0.0) * by, Vector3(0.32, 0.07, 0.32) * by, iron)
-	blocks.box(foot + Vector3(0.0, 0.47, 0.0) * by, Vector3(0.2, 0.06, 0.2) * by, iron.darkened(0.15))
-	blocks.box(foot + Vector3(0.0, 0.53, 0.0) * by, Vector3(0.09, 0.06, 0.09) * by, HOOK if iron == FRAME else iron)
+# All but its glass: the tank of oil it stands on, a cap with a little chimney, a wire up either side, and its handle.
+static func body(blocks: Blocks, foot: Vector3, by: float, is_lit := false) -> Blocks:
+	var tin := TIN_LIT if is_lit else TIN
+	var tank := TANK_LIT if is_lit else TANK
+	blocks.tube(foot, 0.03 * by, 0.12 * by, 0.12 * by, tank.darkened(0.3))
+	blocks.tube(foot + Vector3(0.0, 0.03, 0.0) * by, 0.05 * by, 0.112 * by, 0.08 * by, tank)
+	# The brass round the foot of the glass catches it.
+	blocks.tube(foot + Vector3(0.0, 0.08, 0.0) * by, 0.022 * by, 0.086 * by, 0.076 * by, RIM if is_lit else TANK)
+	blocks.tube(foot + Vector3(0.0, 0.31, 0.0) * by, 0.05 * by, 0.098 * by, 0.06 * by, tin)
+	blocks.tube(foot + Vector3(0.0, 0.36, 0.0) * by, 0.05 * by, 0.045 * by, 0.052 * by, tin.darkened(0.25))
+	for side: float in [-1.0, 1.0]:
+		blocks.box(foot + Vector3(side * 0.128, 0.21, 0.0) * by, Vector3(0.022, 0.34, 0.03) * by, tin)
+		blocks.box(foot + Vector3(side * 0.105, 0.44, 0.0) * by, Vector3(0.022, 0.15, 0.022) * by, WIRE, Basis(Vector3.BACK, side * 0.42))
+		blocks.box(foot + Vector3(side * 0.04, 0.53, 0.0) * by, Vector3(0.09, 0.022, 0.022) * by, WIRE, Basis(Vector3.BACK, -side * 0.42))
 	return blocks

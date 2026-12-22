@@ -5,9 +5,9 @@ extends Node3D
 # HillLook has it, the lanterns in it as LanternLook does, and what's left in the old shafts as OldLook does. And how dark it is where I am: underground, one number that every shader
 # reads (see underground.gdshaderinc).
 #
-# All of it but the hill is made once, the first time it's shown. As the camera turns only cuts change, a dot for each cell saying how
-# high the rock there is, so that what's between me and the camera is cut low. From the yard the hill hides the tunnels, and it opens as
-# I step in.
+# All of it but the hill is made once, the first time it's shown. As the camera turns and I walk about only cuts change, a dot for each
+# cell saying how high the rock there is, so that what's between me and the camera is cut low. From the yard the hill hides the tunnels,
+# and it opens as I step in.
 
 # How long it takes to go dark as I step past the mouth, and light again on the way out.
 const DARKENS_IN := 0.6
@@ -90,13 +90,13 @@ func _init() -> void:
 	add_child(old)
 
 
-# I've come to the mine.
-func arrive() -> void:
+# I've come to the mine, and I'm here in it.
+func arrive(me: Vector2) -> void:
 	visible = true
 	if not _is_made:
 		_is_made = true
 		_make()
-	hill.arrive()
+	hill.arrive(me)
 	_is_planted = false
 	_go_dark(0.0)
 	_move_plants()
@@ -117,6 +117,8 @@ func step(seconds: float, me: Vector2) -> void:
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive(hill)
+	elif not hill.moved.is_empty():
+		lanterns.settle(hill)
 	_move_plants()
 
 
