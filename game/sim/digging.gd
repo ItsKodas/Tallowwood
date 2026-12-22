@@ -128,11 +128,6 @@ func take_lease(name: String, cost: int) -> String:
 	return ""
 
 
-# Whether it was the console that sent someone here, and not the cab.
-func was_sent(name: String) -> bool:
-	return _came_from.has(name)
-
-
 # Straight into the yard, on a spot of their own, for the console. Everyone else comes in Wal's cab.
 func send_in(name: String) -> void:
 	var home := _home()

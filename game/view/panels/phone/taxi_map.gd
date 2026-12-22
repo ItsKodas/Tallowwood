@@ -138,7 +138,7 @@ static func cabs_at(in_state: Dictionary, now: float) -> Array:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.is_empty() or Taxi.is_dropping_off(cab):
 			continue
-		var place: String = Taxi.goes_to(cab) if key == "out" else Taxi.leaves_from(in_state, key)[0]
+		var place := Taxi.goes_to(cab) if key == "out" else Taxi.leaves_from(key)
 		var line := way_to(place)
 		match cab.doing:
 			"coming":

@@ -306,6 +306,6 @@ func test_no_traffic_for_town_players(t):
 	t.eq(_seen[jo].traffic, 0, "nor riding on the road")
 	# In the cab while it waits at the stand, the road's right there.
 	var now := Pages.now(sam.state)
-	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": now, "until": now + 1.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "last": {}, "empty_until": 0.0}
+	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": now, "until": now + 1.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "empty_until": 0.0}
 	run(1.0)
 	t.ok(_seen[jo].traffic > 3, "but in the cab at the stand")

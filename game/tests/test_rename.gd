@@ -76,7 +76,7 @@ static func state_with_zed() -> Dictionary:
 		"taxi": {
 			"out": {"by": ZED, "doing": "waiting", "at": 10.0, "until": 10.5, "warned": false, "riders": [ZED, "Jo"], "holds": {ZED: 10.4, "Sam": 10.3}},
 			"home": {"by": "Jo", "doing": "going", "at": 11.0, "until": 11.2, "warned": true, "riders": ["Jo"], "holds": {}},
-			"last": {}, "empty_until": 0.0,
+			"empty_until": 0.0,
 		},
 		"zones": {1: {"name": "Shop", "cells": {}, "by": ZED, "is_auto": false, "is_painted": false}},
 		"floors": {Vector2i(6, 6): {"what": "floor", "drew": ZED, "built": ZED}},

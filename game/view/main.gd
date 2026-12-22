@@ -1155,12 +1155,10 @@ func _step_mine(delta: float) -> void:
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
-	# In the last cab I'm out in the yard, wherever it found me.
-	_mine_look.step(delta, Mine.RANK if folks.is_riding() else folks.spot)
+	_mine_look.step(delta, folks.spot)
 	var dark := _mine_look.underground
 	screen.edge_people(folks.places().values(), dark)
-	# Not once I'm in the last cab, wherever it found me: that's the cab's radio, playing the outside song.
-	var is_under := not folks.is_riding() and Mine.is_underground(folks.spot)
+	var is_under := Mine.is_underground(folks.spot)
 	_radios.music.go_under(is_under, is_under and MineLook.is_past_lamps(folks.spot))
 	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
 	if dark >= 1.0 and not _has_looked_told:
@@ -1685,7 +1683,7 @@ func _heard_taxi(change: Dictionary) -> void:
 	var where := Homestead.where_of(Session.state, Session.me)
 	var words := TownWords.taxi(change, Session.me, where)
 	if words != "":
-		around.news.say(words, 6.0, News.WARNING if change.what == "last_warning" else News.INFO)
+		around.news.say(words, 6.0, News.INFO)
 	match change.what:
 		"in_town":
 			for name in change.riders:

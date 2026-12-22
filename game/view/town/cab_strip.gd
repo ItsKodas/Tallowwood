@@ -36,7 +36,7 @@ func show_for(in_state: Dictionary, me: String) -> void:
 	if words.text != text:
 		words.wraps_at = WORDS_WIDE if Brush.words_size(text, -1.0, WORDS_SIZE).x > WORDS_WIDE else -1.0
 		words.text = text
-	coming_button.visible = not is_in and shows_coming(cab, me, now, Taxi.today_at(in_state, Taxi.LEAVES_BY if key == "out" else Taxi.LAST_HOME))
+	coming_button.visible = not is_in and shows_coming(cab, me, now, Taxi.latest(in_state, key))
 	go_button.visible = shows_go(cab, me)
 	out_button.visible = is_in
 
@@ -48,7 +48,7 @@ static func cab_for(in_state: Dictionary, me: String) -> String:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.get("doing", "") != "waiting":
 			continue
-		if me in cab.get("riders", []) or where == (Town.STOP if key == "out" else Taxi.leaves_from(in_state, key)[0]):
+		if me in cab.get("riders", []) or where == (Town.STOP if key == "out" else Taxi.leaves_from(key)):
 			return key
 	return ""
 

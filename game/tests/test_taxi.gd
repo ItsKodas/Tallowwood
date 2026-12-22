@@ -1,7 +1,7 @@
 extends "res://tests/helper.gd"
 
-# Wal's Cabs, on the host: ringing for a cab to town, hopping in, Coming! and Let's go, the fare, the cabs home, the last
-# cab at five, and the day's end.
+# Wal's Cabs, on the host: ringing for a cab to town, hopping in, Coming! and Let's go, the fare, the cabs home at
+# any hour, and the day's end.
 
 const ALL := [SAM, JO, "Ali", "Bo", "Cy", "Di"]
 # A tick's worth of game hours, for times that land between ticks.
@@ -147,9 +147,14 @@ func test_ringing_takes_no_contact_or_call(t):
 func test_taxis_only_run_in_the_day(t):
 	on_land()
 	land.state.hour = 8.4
-	t.eq(land.request(SAM, "ring_taxi", {}), Taxi.NOT_RUNNING)
+	t.eq(land.request(SAM, "ring_taxi", {}), "Wal's goes to town from 8:30 am to 4 pm.")
 	land.state.hour = 16.0
-	t.eq(land.request(SAM, "ring_taxi", {}), Taxi.NOT_RUNNING)
+	t.eq(land.request(SAM, "ring_taxi", {}), "Wal's goes to town from 8:30 am to 4 pm.")
+	land.change({"do": "mine", "field": "lease", "value": true, "by": SAM})
+	land.state.hour = 22.0
+	t.eq(land.request(SAM, "ring_taxi", {"to": Mine.IN_MINE}), "Wal's goes to the mine from 8:30 am to 10 pm.")
+	land.state.hour = 21.9
+	t.eq(Taxi.why_not_ring(land.state, SAM, Mine.IN_MINE), "", "the mine's later")
 	land.state.hour = 8.5
 	t.eq(land.request(SAM, "ring_taxi", {}), "", "from half past eight")
 
@@ -215,9 +220,9 @@ func test_coming_holds_it_but_not_forever(t):
 				left_at = now()
 				break
 		t.ok(left_at > 0.0, "it left")
-		var cap := Taxi.today_at(land.state, Taxi.LEAVES_BY)
+		var cap := Taxi.latest(land.state, "out")
 		t.ok(left_at <= minf(pulled_up + Taxi.HOLDS_AT_MOST, cap) + SLACK, "by %.3f, %.3f after pulling up" % [left_at, left_at - pulled_up])
-		t.ok(left_at <= cap + SLACK, "never after LEAVES_BY")
+		t.ok(left_at <= cap + SLACK, "never after its latest")
 		if hour == 10.0:
 			t.ok(left_at >= pulled_up + Taxi.HOLDS_AT_MOST - 10.0 / 60.0 - SLACK, "but held well past WAITS")
 
@@ -449,56 +454,6 @@ func test_cab_home_runs_after_quarter_past_four(t):
 	pass_time(1.0)
 	t.eq(land.state.taxi.home.doing, "waiting", "doesn't leave at once")
 	t.ok(land.state.taxi.home.until > now() + Taxi.HOLDS / 2.0, "held for Jo")
-
-
-# Jo's cab home is already on the road at five, with Sam left in town: Sam goes in the last cab.
-func test_last_cab_home_takes_everyone(t):
-	on_land([SAM, JO], 16.0 + 48.0 / 60.0)
-	in_town(SAM, 0)
-	in_town(JO, 1)
-	var money: int = land.state.money
-	t.eq(hop_in_at_the_rank(JO), "", "")
-	t.eq(land.request(JO, "taxi_go", {}), "", "")
-	pass_time(11.0)
-	t.eq(land.state.taxi.home.doing, "going", "Jo's cab home left at 4:58")
-	t.ok(land.state.hour < Taxi.LAST_HOME, "")
-	pass_time(2.0)
-	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "Sam goes in the last cab")
-	t.eq([land.state.taxi.last.doing, land.state.taxi.last.riders], ["going", [SAM]], "")
-	t.eq(news("last").size(), 1, "")
-	pass_time(15.0)
-	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both home by a quarter past")
-	t.ok(land.spot_of(SAM).distance_to(land.spot_of(JO)) >= 1.0, "")
-	t.eq(land.state.money, money - 2 * Taxi.FARE, "two cabs")
-	t.eq([land.state.taxi.home, land.state.taxi.last], [{}, {}], "")
-
-
-# 4:59, Jo waiting in the cab home and Sam still in town: at five Sam's put in with Jo, and it goes, for one fare.
-func test_last_cab_home_is_the_waiting_one(t):
-	on_land([SAM, JO], 16.0 + 59.0 / 60.0)
-	in_town(SAM, 0)
-	in_town(JO, 1)
-	var money: int = land.state.money
-	t.eq(hop_in_at_the_rank(JO), "", "")
-	pass_time(2.0)
-	t.eq([land.state.taxi.home.doing, land.state.taxi.home.riders], ["going", [JO, SAM]], "Sam's in Jo's cab")
-	t.eq(land.state.taxi.last, {}, "no last cab")
-	t.eq(news("last").map(func(change): return change.riders), [[SAM]], "Sam, swept in, hears why")
-	t.eq(TownWords.taxi(news("last")[0], SAM, Town.RIDING), TownWords.LAST, "")
-	pass_time(15.0)
-	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both home by a quarter past")
-	t.eq(land.state.money, money - Taxi.FARE, "one fare")
-	t.eq([land.state.taxi.home, land.state.taxi.last], [{}, {}], "")
-
-
-func test_last_warning_is_for_town(t):
-	on_land([SAM, JO], 16.74)
-	in_town(JO, 0)
-	pass_time(2.0)
-	t.eq(news("last_warning").size(), 1, "")
-	t.eq(news("last_warning")[0].riders, [JO], "to whoever's in town")
-	pass_time(2.0)
-	t.eq(news("last_warning").size(), 1, "once")
 
 
 func test_fares_never_go_below_zero(t):
