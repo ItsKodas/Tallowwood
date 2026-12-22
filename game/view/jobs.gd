@@ -67,13 +67,20 @@ var _keys := {}
 var _serial := 0
 
 
-# Where a build or a planned build is, as a job keeps it.
+# Where a build or a planned build is, as a job keeps it. A stockpile's only a stockpile, so a job on one goes on whatever's
+# chosen to go in it meanwhile.
 static func place_of(build: Dictionary) -> Dictionary:
 	var out := {}
 	for field in _BUILD_FIELDS:
 		if build.has(field):
 			out[field] = build[field]
+	if out.has("what"):
+		out.what = _kind_of(out.what)
 	return out
+
+
+static func _kind_of(what: String) -> String:
+	return Things.BLANK_PILE if Things.BUILDS.has(what) and Things.is_stockpile(what) else what
 
 
 static func key_of(job: Dictionary) -> String:
@@ -595,7 +602,7 @@ static func _build_at(state: Dictionary, place: Dictionary) -> int:
 
 
 static func _is_at(build: Dictionary, place: Dictionary) -> bool:
-	return build.get("what") == place.what and Homestead.same_place(build, place)
+	return _kind_of(build.get("what", "")) == place.what and Homestead.same_place(build, place)
 
 
 static func _is_floor(state: Dictionary, job: Dictionary) -> bool:

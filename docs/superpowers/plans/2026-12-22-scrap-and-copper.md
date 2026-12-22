@@ -52,7 +52,7 @@
 | Copper shelves | `tall_shelves` | 2 bars, planks 8. As `shelves`, with 16 slots |
 | Wide sprinkler | `wide_sprinkler` | 2 bars, stone 2. 40 tiles: every one within 4 steps |
 | Copper lamp post | `copper_lamp` | 1 bar, glass 1, wood 1 |
-| Research node | `metal_1` | "Copper", chapter 3, cost 18, after `making_1` and `making_4` |
+| Research node | `metal_1` | "Copper", chapter 3, cost 25, after `making_2` |
 
 ---
 

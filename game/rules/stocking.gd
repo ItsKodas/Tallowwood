@@ -983,7 +983,10 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 	for id: int in ids:
 		var build: Dictionary = builds[id]
 		if Things.is_stockpile(build.what) and build.left <= 0 and not skip.has(id) and not carried.has(id):
-			own_piles.get_or_add(Things.BUILDS[build.what].only[0], []).append(id)
+			# A blank one isn't for anything yet.
+			var piled := Things.piled_in(build.what)
+			if piled != "":
+				own_piles.get_or_add(piled, []).append(id)
 	# {[zone, item]: whether a shop there sells it}, as it's asked (see _is_sold_in).
 	var sold := {}
 	# Back-store storage set up for something, for where things go (see _tidy_into).

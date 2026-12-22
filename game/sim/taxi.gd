@@ -35,6 +35,8 @@ const RIDE := 10.0 / 60.0
 # A cab from the stop leaves no later than this after the last hour anyone can ring for one there.
 const LEAVES_WITHIN := 15.0 / 60.0
 const DROPS_OFF := 3.0 / 60.0
+# Anyone home from here on, a quarter to three, counts as riding at three.
+const HOME_LATE := Day.PASS_OUT - 15.0 / 60.0
 const AFTER_EMPTY := 15.0 / 60.0
 # Cabs home get to the stop at least this far apart, so the stand's clear for each: the ride of the later one is a little longer.
 const APART := 5.0 / 60.0
@@ -498,6 +500,9 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
+	# Home this late, there's no time left to get to bed, so it counts as still riding at three.
+	if home.state.hour >= HOME_LATE:
+		home.today.rode_home = home.today.get("rode_home", []) + arrived
 	var now := home.finding.now()
 	_put(key, cab.merged({"at": now, "until": now + DROPS_OFF, "riders": [], "holds": {}}, true))
 	home.change({"do": "taxi", "what": "home", "cab": key, "by": cab.by, "riders": arrived, "from": from})

@@ -133,7 +133,8 @@ static func finder_at(scene: Dictionary, since: float) -> Dictionary:
 
 
 # It's three. If anyone's in town or at the mine, they're all found first: gives whether there's that to wait for. Whoever's in a cab
-# rides on home, and isn't sore, and whoever's up at the stop drops where they are too, so nobody can lie down once it's struck.
+# rides on home, and isn't sore, nor's anyone only just home, and whoever else is up at the stop drops where they are too, so nobody can lie
+# down once it's struck.
 func starts() -> bool:
 	var home := _home()
 	var state := home.state
@@ -153,7 +154,8 @@ func starts() -> bool:
 	# In case it's all played again from a save: the morning's card still says.
 	home.today.found = found
 	for name: String in _up_in(Town.STOP):
-		_drop(name, Town.STOP)
+		if not name in home.today.rode_home:
+			_drop(name, Town.STOP)
 	_since = 0.0
 	_skipped.clear()
 	home.change({"do": "clock", "hour": state.hour, "cook": state.get("cook_clock", 0.0)})

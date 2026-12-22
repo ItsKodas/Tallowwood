@@ -901,12 +901,14 @@ static func _last_needed(seen: Dictionary, key: String) -> float:
 
 
 # Each cab drawn where it is, at now, by one of looks: one drawing a cab goes on drawing it, so its wheels roll on. Gives the
-# poses.
-static func follow_all(looks: Array, in_state: Dictionary, now: float, place: String, cars: Variant, seen: Dictionary, mine := "") -> Array:
+# poses. With are_hidden none's drawn, but how they go is still followed.
+static func follow_all(looks: Array, in_state: Dictionary, now: float, place: String, cars: Variant, seen: Dictionary, mine := "", are_hidden := false) -> Array:
 	for key: String in seen.keys():
 		if "@" in key and _last_needed(seen, key) < now - FORGETS_AFTER:
 			seen.erase(key)
 	var all := poses(in_state, now, place, seen, cars, mine)
+	if are_hidden:
+		all.clear()
 	for pose: Dictionary in all:
 		pose.on_dirt = _is_on_dirt(place, pose)
 	var left := all.duplicate()

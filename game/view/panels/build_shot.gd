@@ -28,10 +28,10 @@ func _init(what: String) -> void:
 	# A build with no look of its own yet is a cell's worth of nothing, so the camera still has something to frame.
 	if box.size == Vector3.ZERO:
 		box = AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
-	if Things.BUILDS.has(what) and Things.is_stockpile(what):
-		# They only differ by what's on them.
+	if Things.BUILDS.has(what) and Things.piled_in(what) != "":
+		# They mostly differ by what's on them.
 		var heap := MeshInstance3D.new()
-		heap.mesh = BuildLook.heap(Things.BUILDS[what].only[0], GoodsLook.HEAP)
+		heap.mesh = BuildLook.heap(Things.piled_in(what), GoodsLook.HEAP)
 		heap.material_override = Blocks.person()
 		add_child(heap)
 		box = box.merge(heap.mesh.get_aabb())

@@ -171,7 +171,8 @@ func change(id: int) -> void:
 	else:
 		furnaces.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
-	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
+	# A stockpile that's for something else now looks like that one, so it's made again as if it had moved.
+	var has_moved: bool = not before.is_empty() and _builds.has(id) and (not Homestead.same_place(_builds[id], before) or _builds[id].what != before.what)
 	if not _builds.has(id) or has_moved:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()

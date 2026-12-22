@@ -2366,7 +2366,8 @@ func _mark_sprinkles(sprinkler: Dictionary) -> Array:
 
 # Dotted boxes over these builds, as over what's picked out in build mode, until they're shown again. [] takes them away.
 func show_outlines(ids: Array) -> void:
-	var builds: Dictionary = Session.state.get("builds", {})
+	# A plan's outlined as well as what's built.
+	var builds: Dictionary = Session.state.get("builds", {}).merged(Session.state.get("wanted", {}))
 	outlined = ids.filter(func(id): return builds.has(id))
 	while _outline_marks.size() < outlined.size():
 		var one := MeshInstance3D.new()

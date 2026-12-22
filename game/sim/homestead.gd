@@ -78,6 +78,8 @@ const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
 const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
+const CHOOSE_FIRST := "Choose what goes in it first."
+const NOT_BULKY := "Stockpiles only take bulky materials, like wood and stone."
 const NOTHING_TO_STORE := "Nothing to put in."
 const EMPTY_BOX := "Nothing in it yet."
 const NOTHING_ROTTEN := "Nothing rotten, burnt or cold on you."
@@ -98,7 +100,7 @@ const IN_THE_CAB := "You're in the cab."
 # at the stop.
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
-	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
+	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
@@ -1320,6 +1322,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return zoning.put_in_zone(name, args.id, args.zone) if _are(args, {"id": TYPE_INT, "zone": TYPE_INT}) else NONSENSE
 		"private":
 			return _make_private(name, args.id, args.is_private) if _are(args, {"id": TYPE_INT, "is_private": TYPE_BOOL}) else NONSENSE
+		"stockpile_for":
+			return _stockpile_for(args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"takes", "paste_takes":
 			# Anyone, from anywhere: it's what storage takes, not a hand on it.
 			if not _are(args, {"ids": TYPE_ARRAY}) or args.ids.size() > Storing.MOST_AT_ONCE or not args.ids.all(func(id): return id is int):
@@ -2525,6 +2529,11 @@ func _store(name: String, id: int, slot: int, many: int, list := "bar", item := 
 		return NONSENSE
 	if item != "" and bar[slot].item != item:
 		return GONE
+	# The first bulky thing put in a stockpile nobody's chosen anything for makes it a stockpile for that.
+	if state.builds[id].what == Things.BLANK_PILE:
+		if not bar[slot].item in Things.BULKY:
+			return NOT_BULKY
+		set_build(id, {"what": Things.pile_for(bar[slot].item)})
 	var build: Dictionary = state.builds[id]
 	if not Storing.wants(build, bar[slot].item):
 		return WONT_TAKE
@@ -2605,6 +2614,8 @@ func _store_all(name: String, id: int, only_matching: bool, from_near := false) 
 	if why != "":
 		return why
 	var build: Dictionary = state.builds[id]
+	if build.what == Things.BLANK_PILE:
+		return CHOOSE_FIRST
 	var carry := carried(name)
 	var no_home := with_no_home(state, _spots[name], in_the_way(), carry, [id]) if only_matching and _spots.has(name) else {}
 	var slots: Array = build.slots.duplicate(true)
@@ -2966,6 +2977,37 @@ func _paste_takes(name: String, ids: Array, takes: Variant) -> String:
 			if takes == null or kept != null:
 				_write_takes(name, id, kept)
 	return ""
+
+
+# What goes in a stockpile, built, half built or only planned: one of Things.BULKY, or "" for nothing chosen. Anyone, from
+# anywhere, and the last to choose has it. Only while it's empty, so what's in it never has to go anywhere.
+func _stockpile_for(id: int, item: String) -> String:
+	if item != "" and not item in Things.BULKY:
+		return NONSENSE
+	var is_plan: bool = state.wanted.has(id)
+	if not is_plan and not state.builds.has(id):
+		return GONE
+	var build: Dictionary = state.wanted[id] if is_plan else state.builds[id]
+	if not Things.is_stockpile(build.what):
+		return NONSENSE
+	var what := Things.pile_for(item)
+	if what == build.what:
+		return ""
+	if item != "" and not Discovered.knows(state, item):
+		return Discovered.NOT_YET
+	if is_plan:
+		change({"do": "wanted", "id": id, "want": build.merged({"what": what}, true)})
+		return ""
+	var why := why_not_choose(build)
+	if why == "":
+		set_build(id, {"what": what})
+	return why
+
+
+# Why what goes in a stockpile can't be changed, or "".
+static func why_not_choose(build: Dictionary) -> String:
+	var many := Bag.count(build.get("slots", []), Things.piled_in(build.what))
+	return "" if many == 0 else "It has %s in it. Empty it to change what goes in it." % Things.some(Things.piled_in(build.what), many)
 
 
 # Sets the setup, with whoever set it, if it's different from what's there.
@@ -3355,7 +3397,7 @@ func end_day() -> void:
 		if state.builds.has(person.bed):
 			sore = Things.BUILDS[state.builds[person.bed].what].get("sore_until", 0.0)
 		# Nor does anyone who was rushed, because the others went to bed.
-		if _came_late.has(name) or is_out and is_rushed:
+		if _came_late.has(name) or is_out and is_rushed or name in rode_home:
 			sore = 0.0
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
