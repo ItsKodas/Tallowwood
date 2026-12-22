@@ -41,11 +41,12 @@ var _claims_since := 0.0
 # {name: [customer id, since]}: the customer one of us carrying a plate has been nearer than their own claimed one since
 # then (on _clock).
 var _leaning := {}
-# {till: true} for tills with someone at the front after a dish they'll be handed there (a Take and serve ticket). Pruned on
-# each pass.
+# {till: which it was, counting up} for tills with someone at the front after a dish they'll be handed there (a Take and serve
+# ticket). Pruned on each pass.
 var _plated := {}
+var _plated_so_far := 0
 # The ones of those with no plate to give them, that a prep table could make: {till: an order as MealOrders.entry gives, Make
-# it, with its station}. Worked out each pass, host only. Staff make these (Staff._call_cooks), and nobody stands at the
+# it, with tables, the ones that could}. Worked out each pass, host only. Staff make these (Staff._call_cooks), and nobody stands at the
 # till for one in the meantime.
 var short := {}
 # {customer id: the store or station the plate claimed for it came from}, for moving a claim on (bring).
@@ -105,11 +106,12 @@ func ticketed(till: int) -> void:
 # made, is worked out at the next chance and on each pass after.
 func plated(till: int) -> void:
 	if not _plated.has(till):
-		_plated[till] = true
+		_plated_so_far += 1
+		_plated[till] = _plated_so_far
 		poke()
 
 
-# What's short (see short), the first to the front first. A plate in someone's hands counts for one of them.
+# What's short (see short), the first to the front first. A plate staff are carrying counts for one of them.
 func _work_out_short() -> void:
 	var home := _home()
 	var state := home.state
@@ -121,21 +123,41 @@ func _work_out_short() -> void:
 		if not ticket is Dictionary or ticket.get("order", false) or ticket.get("dish", "") == "":
 			_plated.erase(till)
 			continue
-		wanted[till] = MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), ticket.id)
+		wanted[till] = MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), _plated[till])
 	if wanted.is_empty():
 		return
 	var out: Dictionary = MealOrders.work_out(state, wanted).orders
+	# {dish: [where each is]}: the plates staff are bringing to a till.
 	var held := {}
 	for walker in home.staff.walkers:
 		if walker.carries != "" and walker.get("order", 0) == 0 and Staff.is_servable(walker):
 			held.get_or_add(walker.carries, []).append(walker.at)
 	for till: int in MealOrders.in_order(wanted):
 		var one: Dictionary = wanted[till].merged(out[till], true)
-		if one.state != MealOrders.MAKE or state.builds[one.station].what != "prep_table" or MealOrders.use_held(held, one.dish, one.at):
+		if one.state != MealOrders.MAKE or Dishes.made_at(one.dish) != "prep_table" or MealOrders.use_held(held, one.dish, one.at):
 			continue
-		if state.people.keys().any(func(name): return home.has_spot(name) and in_hand(state.people[name], one.dish) > 0 and home.spot_of(name).distance_to(one.at) < MealOrders.HELD_WITHIN):
+		# One of us at the till with a plate of it is about to hand it over. Anywhere else, they may never.
+		if state.people.keys().any(func(name): return _can_bring(state.people[name]) and home.has_spot(name) and in_hand(state.people[name], one.dish) > 0 \
+				and Dishes.can_serve_from(state, state.builds[till], home.spot_of(name))):
 			continue
-		short[till] = one
+		one.tables = MealOrders.makers_for(state, one, one.dish).filter(func(id): return MealOrders.can_make_at(state, id, one.dish) and _lands_near(id, one))
+		if not one.tables.is_empty():
+			short[till] = one
+
+
+# Whether a lot of the order's dish made at this table has room, and goes first into a fridge the order's till fetches from. If
+# not, making more of it would never serve them.
+func _lands_near(table: int, order: Dictionary) -> bool:
+	var state := _home().state
+	var fridges: Array = Kitchen.fridges(state, state.builds[table], MealOrders.near_station(state, table)).filter(func(id): return state.builds[id].has("slots"))
+	var room := 0
+	var first := 0
+	for id: int in Storing.wanting_first(state, fridges, order.dish):
+		var fits := Bag.room_for(state.builds[id].slots, order.dish)
+		if first == 0 and fits > 0:
+			first = id
+		room += fits
+	return room >= Dishes.RECIPES[order.dish].gives and first in MealOrders.stores_of(state, order)
 
 
 # Something's changed that could change what an order is: it's worked out at the next chance.
@@ -320,6 +342,8 @@ func seated(id: int, where: String, is_seated: bool) -> void:
 
 func end_of_day() -> void:
 	_ticketed.clear()
+	_plated.clear()
+	short.clear()
 	_leaning.clear()
 	_from.clear()
 	_taker.clear()
@@ -631,7 +655,7 @@ func make_next(table: int, skip := {}) -> String:
 		return orders[best].dish
 	for till: int in MealOrders.in_order(short):
 		var one: Dictionary = short[till]
-		if not making.has(one.dish) and Dishes.made_at(one.dish) == build.what and state.builds.has(one.station) and is_ours.call(one.station):
+		if not making.has(one.dish) and table in one.tables:
 			return one.dish
 	return ""
 

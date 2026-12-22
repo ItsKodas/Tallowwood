@@ -1612,7 +1612,7 @@ func _ask(walker: Dictionary, table: Dictionary) -> String:
 	return wanted_dish(_home(), walker.name, table)
 
 
-# A finished prep table nobody else (staff or us) is making something at, that's not the post of a Prep hand on shift and no
+# A finished prep table nobody else (staff or us) is making something at, that's not the post of a Prep hand who's here and no
 # other walker's table.
 func _is_table_free(walker: Dictionary, id: int) -> bool:
 	var state := _home().state
@@ -1623,10 +1623,13 @@ func _is_table_free(walker: Dictionary, id: int) -> bool:
 	for name: String in prepping:
 		if name != walker.name and prepping[name].get("id", 0) == id:
 			return false
-	for one: Dictionary in state.get("staff", {}).values():
-		if one.get("job", "") == "prep" and one.get("post", 0) == id and is_on(one, state.hour):
+	return not walkers.any(func(w):
+		if w.name == walker.name:
 			return false
-	return not walkers.any(func(w): return w.name != walker.name and w.get("table", w.get("cooking", 0)) == id)
+		var one: Dictionary = state.get("staff", {}).get(w.name, {})
+		if one.get("job", "") == "prep" and one.get("post", 0) == id and not w.doing in ["home", "gone"]:
+			return true
+		return w.get("table", w.get("cooking", 0)) == id)
 
 
 # Where someone serving at a counter or bell stands: the middle of the tile behind it.
@@ -2049,8 +2052,12 @@ func _call_cooks() -> void:
 	if _clock < _calls_in:
 		return
 	_calls_in = _clock + CALLS_EVERY
+	# Whether it could be made is this step's slow look (_look_to_make), so whoever's next waits for the next step.
 	var short: Dictionary = home.service.short
 	for till: int in MealOrders.in_order(short):
+		if _planned:
+			_calls_in = _clock
+			return
 		if state.builds.has(till):
 			_call_cook(till, short[till])
 	var orders: Dictionary = state.get("meal_orders", {})
@@ -2059,13 +2066,16 @@ func _call_cooks() -> void:
 	for id: int in MealOrders.in_order(orders):
 		var order: Dictionary = orders[id]
 		var till: Dictionary = state.builds.get(order.till, {})
+		if _planned:
+			return
 		if order.state == MealOrders.MAKE and order.by == "" and not till.is_empty() and till.get("waiting", 0) == 0 and till.get("ticket") == null:
 			_call_keeper(order.till, order)
 
 
 # The tables that could make this order's dish now, nearest its till first.
 func _tables_to_make(order: Dictionary) -> Array:
-	return MealOrders.makers_for(_home().state, order, order.dish).filter(func(id): return _order_at(id) == order.dish)
+	var tables: Array = order.tables if order.has("tables") else MealOrders.makers_for(_home().state, order, order.dish)
+	return tables.filter(func(id): return _home().state.builds.has(id) and _order_at(id) == order.dish)
 
 
 func _call_cook(till: int, order: Dictionary) -> void:
@@ -2094,6 +2104,9 @@ func _call_cook(till: int, order: Dictionary) -> void:
 	if best.is_empty():
 		_call_keeper(till, order)
 		return
+	# Before they drop what they're doing: refused, it's left till something there changes.
+	if not _look_to_make(best, to, order.dish):
+		return
 	if best.get("till", 0) != 0:
 		_release(best)
 	farm.stop(best)
@@ -2109,9 +2122,10 @@ func _call_cook(till: int, order: Dictionary) -> void:
 		best.way = []
 
 
-# Someone's on their way to one of these tables already.
+# Someone's on their way to one of these tables already. One in the middle of a lot there is making something else.
 func _is_coming_to_make(tables: Array) -> bool:
-	return walkers.any(func(w): return w.get("table", w.get("cooking", 0)) in tables)
+	var prepping: Dictionary = _home().state.get("prepping", {})
+	return walkers.any(func(w): return w.get("table", w.get("cooking", 0)) in tables and not prepping.has(w.name))
 
 
 # The Counter hand keeping this till makes it, if nobody here whose job it is could.
@@ -2130,8 +2144,9 @@ func _call_keeper(till: int, order: Dictionary) -> void:
 			continue
 		for table: int in tables:
 			if _is_table_free(walker, table):
-				walker.cooking = table
-				walker.way = []
+				if _look_to_make(walker, table, order.dish):
+					walker.cooking = table
+					walker.way = []
 				return
 
 
@@ -2146,6 +2161,10 @@ func _cook(walker: Dictionary, one: Dictionary) -> void:
 		return
 	if walker.get("cooked", false) or not _is_table_free(walker, table) or _order_at(table) == "":
 		walker.erase("cooked")
+		walker.erase("cooking")
+		return
+	# Called for an order already taken, and someone's come up to their till meanwhile: them first.
+	if _home().service.short.is_empty() and state.builds.get(Dishes.spot_for(state, one.post), {}).get("waiting", 0) > 0:
 		walker.erase("cooking")
 		return
 	var spot := _spot_at(walker, one, state.builds[table])
