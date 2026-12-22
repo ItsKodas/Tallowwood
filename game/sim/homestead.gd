@@ -75,6 +75,7 @@ const NOT_STARTED := "The day hasn't started yet."
 const NOT_NAMED := "The place needs a name first."
 # What can still be done while the day waits at dawn: start it, get up, put down what you hold, and talk.
 const BEFORE_THE_DAY := ["start_day", "get_up", "heading", "said", "chat_over"]
+const EVENING_ALREADY := "It's evening already, so there's no time for a nap."
 const FULL := "It's full."
 const WONT_TAKE := "That doesn't go in here."
 const NOTHING_TO_STORE := "Nothing to put in."
@@ -3007,7 +3008,7 @@ func _wake_up() -> void:
 		var wake := wake_of(state.people[name])
 		if wake > 0.0 and state.hour >= wake:
 			set_person(name, {"asleep": false, "bed": 0, "seat": {}, "wake": 0.0})
-			change({"do": "woke", "name": name})
+			change({"do": "woke", "name": name, "hour": state.hour})
 			_until_clock = 0.0
 
 
@@ -3028,10 +3029,12 @@ static func is_hurrying(in_state: Dictionary) -> bool:
 
 
 # wake is when they want to get up again today, up to when the evening starts, or 0 for in the morning. If it's gone by
-# while they walked to bed, they still have a short nap.
+# while they walked to bed, they still have a short nap, but never one into the evening: that would be the whole night.
 func _lie_down(name: String, bed: int, wake := 0.0) -> String:
 	if not is_finite(wake) or wake < 0.0 or wake > Day.CAN_SLEEP_FROM:
 		return NONSENSE
+	if wake > 0.0 and state.hour >= Day.CAN_SLEEP_FROM:
+		return EVENING_ALREADY
 	if bed != 0:
 		if not state.builds.has(bed) or not Things.BUILDS[state.builds[bed].what].get("is_bed", false) or state.builds[bed].left > 0:
 			return GONE
@@ -3041,7 +3044,7 @@ func _lie_down(name: String, bed: int, wake := 0.0) -> String:
 		if state.people.values().any(func(person): return person.bed == bed):
 			return TAKEN
 	if wake > 0.0:
-		wake = maxf(wake, state.hour + Day.SHORTEST_NAP) if state.hour < Day.CAN_SLEEP_FROM else 0.0
+		wake = minf(maxf(wake, state.hour + Day.SHORTEST_NAP), Day.CAN_SLEEP_FROM)
 	set_person(name, {"asleep": true, "bed": bed, "seat": {}, "wake": wake})
 	return ""
 

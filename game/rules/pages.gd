@@ -117,10 +117,10 @@ static func when(state: Dictionary, at: float) -> String:
 	return "%s, about %s" % ["tomorrow" if days == 1 else "today", Day.words(fposmod(at, 24.0))]
 
 
-# The hour today the next delivery sets out, or -1 with none still to come today.
+# The hour today the next delivery sets out, or -1 with none still to come before the evening, when a nap has to be over.
 static func next_today(state: Dictionary) -> float:
 	var hours: Array = state.get("orders", {}).values().filter(func(one): return not one.is_out).map(func(one): return one.due - state.day * 24.0) \
-		.filter(func(hour): return hour > state.hour and hour < SHUTS)
+		.filter(func(hour): return hour > state.hour and hour <= Day.CAN_SLEEP_FROM)
 	return hours.min() if not hours.is_empty() else -1.0
 
 

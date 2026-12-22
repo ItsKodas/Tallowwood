@@ -1153,7 +1153,7 @@ func _on_changed(change: Dictionary) -> void:
 				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
 			"woke":
 				if change.name == Session.me:
-					around.news.say("You're up. It's %s" % Day.words(Session.state.hour), 5.0)
+					around.news.say("You're up. It's %s" % Day.words(change.hour), 5.0)
 			"taxi":
 				_heard_taxi(change)
 			"put_off":
