@@ -5,10 +5,11 @@ extends RefCounted
 # been dug is in state.mine (see Slabs), and the mine's shape is Mine's.
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
-const ACTIONS: Array[String] = ["mine_home", "slab_hit", "slab_chalk", "slab_start", "slab_off", "slab_wedge", "slab_loosen", "slab_strike"]
+const ACTIONS: Array[String] = ["slab_hit", "slab_chalk", "slab_start", "slab_off", "slab_wedge", "slab_loosen", "slab_strike"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 const NO_CRACK := "No crack from here. Walk round to the side."
+const PRICE_MOVED := "It's $%d now. Have another look."
 const HOLD_LIGHT := "%s are on it. Hold your light on it from the side to share it."
 
 # At most one blow this often each, in seconds. One that comes early, as the line catches up, counts against the next.
@@ -26,7 +27,7 @@ var _is_under := {}
 var _facing := {}
 var _did := {}
 var _strikes_from := {}
-# {name: where they were at the stop before they came here}, for going home.
+# {name: where they were at the stop} for whoever the console sent here, to send them back.
 var _came_from := {}
 var _time := 0.0
 var _until_owed := 0.0
@@ -44,8 +45,6 @@ func _home() -> Homestead:
 func request(name: String, action: String, args: Dictionary) -> String:
 	if Homestead.where_of(_home().state, name) != Mine.IN_MINE:
 		return NOT_IN_MINE
-	if action == "mine_home":
-		return _go_home(name)
 	if action == "slab_off":
 		_off(name)
 		return ""
@@ -106,7 +105,26 @@ func spot_in(name: String) -> Vector2:
 	return Mine.to_local(_home().spot_of(name))
 
 
-# Into the yard, on a spot of their own.
+# The lease on it, for the whole stop, by anyone. cost is what they were told it was, so nobody pays more than they said yes to.
+func take_lease(name: String, cost: int) -> String:
+	var home := _home()
+	var why := Lease.why_not(home.state)
+	if why != "":
+		return why
+	if cost != Lease.cost(home.state):
+		return PRICE_MOVED % Lease.cost(home.state)
+	home.today.lease = home.today.get("lease", 0) + cost
+	home.change({"do": "money", "money": home.state.money - cost})
+	home.change({"do": "mine", "field": "lease", "value": true, "by": name})
+	return ""
+
+
+# Whether it was the console that sent someone here, and not the cab.
+func was_sent(name: String) -> bool:
+	return _came_from.has(name)
+
+
+# Straight into the yard, on a spot of their own, for the console. Everyone else comes in Wal's cab.
 func send_in(name: String) -> void:
 	var home := _home()
 	if Homestead.where_of(home.state, name) == Town.STOP and home.has_spot(name):
@@ -115,7 +133,7 @@ func send_in(name: String) -> void:
 	home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
 
 
-# Back to the stop, where they left it, or as near as there's room: with no cab there yet, nobody's let out by the road.
+# Straight back to the stop, where they left it, or as near as there's room, for the console.
 func send_home(name: String) -> void:
 	var spot: Vector2 = _came_from.get(name, Plot.START_SPOTS[0])
 	_came_from.erase(name)
@@ -123,14 +141,6 @@ func send_home(name: String) -> void:
 	if spot.y < Plot.ROAD_EDGE:
 		spot.y = Rescue.LANDS
 	_home().send_to(name, Town.STOP, Walking.way_out(spot, _home().in_the_way()))
-
-
-# From the signpost in the yard.
-func _go_home(name: String) -> String:
-	if spot_in(name).distance_to(Mine.SIGNPOST) > Homestead.REACH + Homestead.REACH_SLACK:
-		return Homestead.TOO_FAR
-	send_home(name)
-	return ""
 
 
 # Today's lumps are forgotten and there's a new slab on every face, for the host to try it again. What anyone's owed is still theirs.
@@ -372,6 +382,7 @@ func _pay(name: String, on_face: int, slab: Dictionary) -> void:
 		var whose := Slabs.taker(home.state, one)
 		var had := Slabs.A_DAY - Slabs.left_today(home.state, one)
 		home.change({"do": "mine", "field": "took", "key": whose, "value": {"day": home.state.day, "lumps": had + lumps}})
+		home.today.mined = home.today.get("mined", 0) + lumps
 		var gets := {}
 		var is_here: bool = home.state.people[one].here
 		if is_here:
@@ -418,6 +429,7 @@ func _lend_lights() -> void:
 func let_go(name: String) -> void:
 	var home := _home()
 	_is_under.erase(name)
+	_came_from.erase(name)
 	_facing.erase(name)
 	_strikes_from.erase(name)
 	_off(name)

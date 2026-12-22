@@ -183,6 +183,8 @@ var _slab_look := SlabLook.new()
 # the cab at the rank.
 var cab_look := CabLook.new()
 var other_cab := CabLook.new()
+# Cabs from town and the mine can get back together, with one waiting at the stand.
+var third_cab := CabLook.new()
 var _cabs_seen := {}
 var cab_strip := CabStrip.new()
 var ride_view := RideView.new()
@@ -273,7 +275,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _slab_look, cab_look, other_cab, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _slab_look, cab_look, other_cab, third_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -580,7 +582,7 @@ func _process(delta: float) -> void:
 		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
 		var cabs := {}
-		for look: CabLook in [cab_look, other_cab]:
+		for look: CabLook in [cab_look, other_cab, third_cab]:
 			if look.visible:
 				cabs[" cab " + look.drawing] = look.seen_spots()
 		_hiding.step(delta, _in_the_open(folks.seen_spots()), cabs)
@@ -935,18 +937,22 @@ func _show_cab(delta: float) -> void:
 	var ride := {}
 	if riding != "":
 		var cab := Taxi.cab_of(state, riding)
-		var since: float = (now - CabLook.departs_at(state, riding, _cabs_seen)) * Day.SECONDS_AN_HOUR
+		var since: float = (now - CabLook.departs_at(state, riding, _cabs_seen, Taxi.rides_for(state, Session.me))) * Day.SECONDS_AN_HOUR
 		var left: float = (cab.at - now) * Day.SECONDS_AN_HOUR
 		ride = {"key": riding, "phase": RideView.phase(since, left), "at": cab.at}
 		# In the dark, where I'm going is drawn under it, so I step out there the moment the cab stops.
-		var ahead := Town.IN_TOWN if riding == "out" else Town.STOP
+		var ahead := Taxi.goes_to(cab) if riding == "out" else Town.STOP
 		if not ride.phase in ["off", "fading_out"] and folks.place != ahead:
 			folks.show_ahead(ahead)
 			show_place(ahead)
-		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left))
+		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left), ahead)
 	else:
 		ride_view.ease_out(delta)
-	var poses := CabLook.follow_all([cab_look, other_cab], state, now, folks.place, _highway.heard, _cabs_seen, riding)
+	var poses := CabLook.follow_all([cab_look, other_cab, third_cab], state, now, folks.place, _highway.heard, _cabs_seen, riding)
+	# Its lights would float out there in the black.
+	if folks.place == Mine.IN_MINE and riding == "" and _mine_look.underground > 0.9:
+		for look: CabLook in [cab_look, other_cab, third_cab]:
+			look.visible = false
 	_follow_my_cab(ride, poses, state, now, delta)
 	cab_strip.show_for(state, Session.me)
 	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
@@ -983,6 +989,7 @@ func _follow_my_cab(ride: Dictionary, poses: Array, state: Dictionary, now: floa
 func _put_cab_away() -> void:
 	cab_look.show_pose({})
 	other_cab.show_pose({})
+	third_cab.show_pose({})
 	_cabs_seen.clear()
 	cab_strip.visible = false
 	ride_view.put_away()
@@ -1106,7 +1113,7 @@ func _leave_mine() -> void:
 # which only the place's own frames bring up to date. Anything kept by a cab and a time (with "@"), such as my own ride's, stays.
 static func forget_cabs_at(seen: Dictionary, where: String) -> void:
 	for key: String in seen.keys():
-		if not "@" in key and (":%s:" % where in key or where == Town.IN_TOWN and key == "rank filled"):
+		if not "@" in key and ":%s:" % where in key:
 			seen.erase(key)
 
 
@@ -1138,7 +1145,8 @@ func _step_mine(delta: float) -> void:
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
-	_mine_look.step(delta, folks.spot)
+	# In the last cab I'm out in the yard, wherever it found me.
+	_mine_look.step(delta, Mine.RANK if folks.is_riding() else folks.spot)
 	var dark := _mine_look.underground
 	screen.edge_people(folks.places().values(), dark)
 	# Not once I'm in the last cab, wherever it found me: that's the cab's radio, playing the outside song.
@@ -1184,6 +1192,8 @@ func _heard_unlock(change: Dictionary) -> void:
 	var nodes: Array = change.get("nodes", []).filter(func(node): return not node in change.get("free", []))
 	if not nodes.is_empty() and not change.get("quiet", false):
 		around.news.say("Research done: %s" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
+		if Lease.NODE in nodes and not Lease.is_held(Session.state):
+			around.news.say(Lease.UP_FOR_LEASE, 8.0)
 	var named := []
 	for what: String in change.news:
 		var name := PieceKinds.shape_name(what)
@@ -1260,6 +1270,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.land(change.by)
 	if change.do == "mine":
 		mine_hands.heard(change)
+		if change.field == "lease":
+			around.news.say(Lease.PAID % ("You" if change.by == Session.me else change.by), 8.0)
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN:
@@ -1553,7 +1565,7 @@ func _heard_taxi(change: Dictionary) -> void:
 			var trips := {}
 			for name in friends:
 				trips[name] = this_trip(name)
-			for line in TownWords.home_lines(friends, trips):
+			for line in TownWords.home_lines(friends, trips, change.get("from", {})):
 				around.news.say(line, 8.0)
 
 
@@ -3142,7 +3154,7 @@ func _hear_key(event: InputEvent) -> void:
 		if panel is StoragePanel:
 			f_hold = {"id": panel.id, "held": 0.0, "in_panel": true}
 		# Wal's cab, at the stand facing it or at the rank, comes before anything else.
-		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in()):
+		elif panel == null and (hands.can_hop_in() or town_hands.can_hop_in() or mine_hands.can_hop_in()):
 			Session.ask("taxi_hop_in")
 		elif customer != 0:
 			Session.ask(order_ask(Session.state, Session.me, customer), {"id": customer})

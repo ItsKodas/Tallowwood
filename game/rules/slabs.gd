@@ -70,7 +70,7 @@ static var _shapes := {}
 
 
 static func none() -> Dictionary:
-	return {"slabs": {}, "took": {}, "owed": {}, "on": {}}
+	return {"slabs": {}, "took": {}, "owed": {}, "on": {}, "lease": false}
 
 
 # A slab nobody's touched.
@@ -279,6 +279,7 @@ static func drop_bad(state: Dictionary) -> void:
 	var mine: Variant = state.get("mine")
 	var out := none()
 	if mine is Dictionary:
+		out.lease = mine.get("lease") is bool and mine.lease
 		if mine.get("slabs") is Dictionary:
 			for face: Variant in mine.slabs:
 				if face is int and face >= 0 and face < Mine.FACES.size() and _is_slab(state, face, mine.slabs[face]):
@@ -331,7 +332,7 @@ static func _is_slab(state: Dictionary, face: int, slab: Variant) -> bool:
 static func apply(state: Dictionary, change: Dictionary) -> void:
 	var mine: Dictionary = state.get_or_add("mine", none())
 	if not change.has("key"):
-		mine[change.field] = change.value.duplicate(true)
+		mine[change.field] = change.value.duplicate(true) if change.value is Dictionary else change.value
 	elif change.value == null:
 		mine[change.field].erase(change.key)
 	else:

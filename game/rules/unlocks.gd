@@ -188,8 +188,6 @@ const TIERS := {
 	"busy_days": ["Days", [1, 5, 15, 40, 100]],
 	"best_trucks": ["Days", [3, 10, 25, 50, 100]],
 }
-# Deeds that can't be done yet. They're in TIERS so that what their business's others pay never changes, but nothing says so.
-const HIDDEN_DEEDS := ["mined"]
 # The crew is the players a day, on average, over the last this many days played (state.crew_days).
 const CREW_DAYS := 10
 # Whether nodes cost more with a bigger crew. Everyone can chip in from the tree's phone page.
@@ -228,6 +226,7 @@ const WORDS := {
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
 	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
 	"made": ["Make something", "Make %s things"],
+	"mined": ["Dig a lump of copper ore", "Dig %s lumps of copper ore"],
 	"scrapped": ["Get a copper bit from scrap", "Get %s copper bits from scrap"],
 	"poured": ["Pour a copper bar", "Pour %s copper bars"],
 	"metal": ["Build something with copper in it", "Build %s things with copper in them"],
@@ -740,13 +739,15 @@ static func is_secret(state: Dictionary, node: String, stand: Dictionary) -> boo
 
 # The deed nearest its next tier for a business (a TIERS group, such as Kitchen): {deed: [key, count], pays, is_due}, or {}
 # once they've all reached their last. is_due is for one that's there and pays at dawn, given only with nothing else left.
-# Never one of HIDDEN_DEEDS.
 static func next_deed(state: Dictionary, business: String, stand: Dictionary) -> Dictionary:
 	var best := {}
 	var best_share := -1.0
 	for deed: String in TIERS:
 		var tier := int(state.get("tiers", {}).get(deed, 0))
-		if TIERS[deed][0] != business or tier >= WEIGHTS.size() or deed in HIDDEN_DEEDS:
+		if TIERS[deed][0] != business or tier >= WEIGHTS.size():
+			continue
+		# Not one nobody can do yet.
+		if deed == "mined" and not Lease.is_held(state):
 			continue
 		var share := value(state, deed, stand) / float(TIERS[deed][1][tier])
 		# What's done and waiting for dawn comes after anything still to do.

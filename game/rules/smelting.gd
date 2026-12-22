@@ -5,15 +5,14 @@ extends RefCounted
 # FurnaceStrip for the work itself. Like an oven's tray, whether a bar's cool is worked out from the cook clock (Ages.cook_now),
 # so every PC gets the same and nothing's sent while they cool.
 #
-# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, the bars it'll make (one of what MELTS gives), how many
+# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, the bars it'll make (BARS, for now), how many
 # are still in it, and how many of its QUARTERS have melted. moulds is the cook clock each full mould is cool at, first poured
 # first, up to MOST. Both stay as they are for as long as nobody touches them. cools_for is the cook clock the last bar each
 # person poured is cool at, {name: when}, so theirs can be said to them wherever they've got to.
 
 const FURNACE := "furnace"
-# {what goes in: the bars that come out}, NEEDS of the first to one of the second, with WOOD burnt for each bar.
-const MELTS := {"copper_bits": "copper_bars"}
-const BITS := "copper_bits"
+# What goes in, NEEDS of them to a bar in any mix, the first used up first, with WOOD burnt for each bar. Ore goes in as it's dug.
+const MELTS: Array[String] = ["copper_bits", "copper_ore"]
 const BARS := "copper_bars"
 const NEEDS := 3
 const WOOD := 1
@@ -60,11 +59,26 @@ static func cooled(cool_at: float, now: float) -> float:
 
 # How many bars there's enough for. has is how many of an item there are to hand.
 static func can_load(has: Callable) -> int:
-	return clampi(mini(has.call(BITS) / NEEDS, has.call("wood") / WOOD), 0, MOST)
+	return clampi(mini(_copper(has) / NEEDS, has.call("wood") / WOOD), 0, MOST)
 
 
-static func takes(bars: int) -> Dictionary:
-	return {BITS: bars * NEEDS, "wood": bars * WOOD}
+static func _copper(has: Callable) -> int:
+	return MELTS.reduce(func(sum, item): return sum + has.call(item), 0)
+
+
+# What this many bars use up, from what there is. Short of enough, the rest is asked for as the first of MELTS.
+static func takes(bars: int, has: Callable) -> Dictionary:
+	var out := {}
+	var left := bars * NEEDS
+	for item in MELTS:
+		var some := mini(left, has.call(item))
+		if some > 0:
+			out[item] = some
+			left -= some
+	if left > 0:
+		out[MELTS[0]] = out.get(MELTS[0], 0) + left
+	out["wood"] = bars * WOOD
+	return out
 
 
 # Which part of the work is next, leaving out bars to take: "load", "melt", "pour", or "wait" while every mould's full.
@@ -104,7 +118,7 @@ static func words(build: Dictionary, has: Callable, now: float) -> String:
 
 # What's missing for even one bar, or "".
 static func why_not_load(has: Callable) -> String:
-	return "" if can_load(has) > 0 else "Needs %s and %s to make a bar" % [Things.some(BITS, NEEDS), Things.some("wood", WOOD)]
+	return "" if can_load(has) > 0 else "Needs %s or ore, and %s, to make a bar" % [Things.some(MELTS[0], NEEDS), Things.some("wood", WOOD)]
 
 
 # Why it can't be moved or taken down, or "".
@@ -139,7 +153,7 @@ static func drop_bad(state: Dictionary) -> void:
 				build.erase("cools_for")
 		if build.has("pot"):
 			var one: Variant = build.pot
-			if build.what != FURNACE or not one is Dictionary or not one.get("item") in MELTS.values() or not one.get("bars") is int \
+			if build.what != FURNACE or not one is Dictionary or one.get("item") != BARS or not one.get("bars") is int \
 					or not one.get("melted") is int or one.bars < 1 or one.bars > MOST or one.melted < 0 or one.melted > QUARTERS:
 				build.erase("pot")
 		if build.has("moulds"):

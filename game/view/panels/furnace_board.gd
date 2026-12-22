@@ -255,7 +255,7 @@ func _draw_load() -> void:
 		for k in i + 1:
 			var at := slot.position + Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6)
 			_bar(at, 7, 1.0 if is_there else -1.0)
-		words("%d bits" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+		words("%d copper" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
 
 
 # A bar, or what there isn't enough for as an outline.
