@@ -32,11 +32,8 @@ const MOUTH_FROM := 42.0
 const MOUTH_TO := 45.0
 # The lamp that's always lit, on the mouth's middle beam: a little out from the rock, so it lights the yard and the way in.
 const MOUTH_LAMP := Vector2(43.5, 50.2)
-# The sign that says where the cab stops, just behind it.
-const SIGNPOST := Vector2(39.6, 58.6)
-const POST := Vector2(0.16, 0.16)
 
-# One for each player, by the cab, at least Taxi.LANDS_APART from each other and clear of the signpost.
+# One for each player, by the cab, at least Taxi.LANDS_APART from each other.
 const ARRIVES: Array[Vector2] = [
 	Vector2(42.0, 58.3), Vector2(43.5, 58.3), Vector2(40.8, 57.6), Vector2(45.0, 58.3), Vector2(42.7, 56.9),
 	Vector2(44.2, 56.9), Vector2(41.3, 56.2), Vector2(45.7, 56.9), Vector2(43.4, 55.5), Vector2(44.9, 55.5),
@@ -297,7 +294,7 @@ static func layout() -> Dictionary:
 	return _layout
 
 
-# What nobody can walk through, as the hill is now (see open_up): the rock, a ring of tiles round SIZE as Town.blocked has, the cattle grids, and the signpost.
+# What nobody can walk through, as the hill is now (see open_up): the rock, a ring of tiles round SIZE as Town.blocked has, and the cattle grids.
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = Plot.blocked(layout())
@@ -307,7 +304,6 @@ static func blocked() -> Obstacles:
 		for grid in GRIDS:
 			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
-		_blocked.add_box(-1, Box.of(SIGNPOST, POST))
 	return _blocked
 
 
