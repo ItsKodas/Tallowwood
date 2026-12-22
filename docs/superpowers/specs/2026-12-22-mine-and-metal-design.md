@@ -4,6 +4,11 @@
 isn't approved to build yet. Numbers are first guesses for playtesting unless it says otherwise. A fifth reviewer checked the
 draft, and what changed is at the end.*
 
+> **Changed by the owner, 22 December 2026, and not worked in yet:** the mine is underground, not an open face. "I would rather
+> underground, actually have real use to having a flashlight, etc.. pitch blackness without a light. Maybe I can get some music
+> made for in the mines too." Section 3, "tunnels" under Not goals and the first build step are out of date until the owner picks
+> how the digging works.
+
 ## Why
 
 The owner: "right now everything just uses wood and stone." They want more materials, more places for the taxi to go, and a
