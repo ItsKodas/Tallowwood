@@ -179,13 +179,13 @@ var _dig_look := DigLook.new(_mine_look.hill)
 # Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
 var _has_looked_told := false
 var _slab_look := SlabLook.new()
-# Wal's cabs, drawn from state.taxi wherever I am, two at most, with what the view's seen of them (see CabLook.poses); the
+# Wal's cabs, drawn from state.taxi wherever I am, with what the view's seen of them (see CabLook.poses); the
 # strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
 # the cab at the rank.
 var cab_look := CabLook.new()
 var other_cab := CabLook.new()
-# Cabs from town and the mine can get back together, with one waiting at the stand.
-var third_cab := CabLook.new()
+# Cabs from town and the mine can get back together, with one waiting at the stand and others still driving off up the road.
+var _cab_looks: Array[CabLook] = [cab_look, other_cab, CabLook.new(), CabLook.new(), CabLook.new()]
 var _cabs_seen := {}
 var cab_strip := CabStrip.new()
 var ride_view := RideView.new()
@@ -284,7 +284,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look, cab_look, other_cab, third_cab, _sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
 		var cabs := {}
-		for look: CabLook in [cab_look, other_cab, third_cab]:
+		for look in _cab_looks:
 			if look.visible:
 				cabs[" cab " + look.drawing] = look.seen_spots()
 		_hiding.step(delta, _in_the_open(folks.seen_spots()), cabs)
@@ -957,10 +957,10 @@ func _show_cab(delta: float) -> void:
 		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left), ahead)
 	else:
 		ride_view.ease_out(delta)
-	var poses := CabLook.follow_all([cab_look, other_cab, third_cab], state, now, folks.place, _highway.heard, _cabs_seen, riding)
+	var poses := CabLook.follow_all(_cab_looks, state, now, folks.place, _highway.heard, _cabs_seen, riding)
 	# Its lights would float out there in the black.
 	if folks.place == Mine.IN_MINE and riding == "" and _mine_look.underground > 0.9:
-		for look: CabLook in [cab_look, other_cab, third_cab]:
+		for look in _cab_looks:
 			look.visible = false
 	_follow_my_cab(ride, poses, state, now, delta)
 	cab_strip.show_for(state, Session.me)
@@ -996,9 +996,8 @@ func _follow_my_cab(ride: Dictionary, poses: Array, state: Dictionary, now: floa
 
 # No cab, strip or black, at once, and the music back to its own.
 func _put_cab_away() -> void:
-	cab_look.show_pose({})
-	other_cab.show_pose({})
-	third_cab.show_pose({})
+	for look in _cab_looks:
+		look.show_pose({})
 	_cabs_seen.clear()
 	cab_strip.visible = false
 	ride_view.put_away()

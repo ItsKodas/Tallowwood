@@ -622,7 +622,7 @@ func test_nothing_grows_under_the_cab(t):
 			t.ok(not around.has(cell), "%d grows %s at %s" % [number, around.get(cell), cell])
 		grew += 1 if around.has(Vector2i(-11, 0)) else 0
 	t.ok(grew > 0, "the verge beside it still grows things")
-	t.ok(WildLand.grows_at(Vector2i(-4, 0)) and WildLand.grows_at(Vector2i(-9, 0)), "either side of it")
+	t.ok(WildLand.grows_at(Vector2i(-2, 0)) and WildLand.grows_at(Vector2i(-9, 0)), "either side of it")
 
 
 func test_gate_lets_town_and_riders_use_the_cab(t):

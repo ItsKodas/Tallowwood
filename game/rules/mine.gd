@@ -20,8 +20,11 @@ const YARD := Rect2i(34, 50, 16, 9)
 # ends. A cattle grid across it either side of the yard is as far as anyone walks.
 const TRACK := Rect2i(0, 59, 88, 4)
 const GRIDS: Array[Rect2i] = [Rect2i(30, 59, 2, 4), Rect2i(52, 59, 2, 4)]
-# Where the cab home waits, nose east: at the edge of the yard, with room to go round it.
-const RANK := Vector2(42.0, 59.9)
+# Cabs drive along the track here, in the ruts, and between the rails of the grids.
+const CAB_LANE := 60.05
+# Where the cab home waits, nose east: in the yard, clear of the track, with room to turn in past the west grid, for another to stop
+# behind it, and to be back on the track by the east one. The way to the mouth is between the two.
+const RANK := Vector2(45.95, 57.95)
 # What's open past the mouth before anyone digs, in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(42, 43, 3, 7), Rect2i(45, 43, 6, 3), Rect2i(49, 37, 2, 6), Rect2i(51, 43, 5, 2)]
 # By FACES' end.
@@ -35,8 +38,8 @@ const MOUTH_LAMP := Vector2(43.5, 50.2)
 
 # One for each player, by the cab, at least Taxi.LANDS_APART from each other.
 const ARRIVES: Array[Vector2] = [
-	Vector2(42.0, 58.3), Vector2(43.5, 58.3), Vector2(40.8, 57.6), Vector2(45.0, 58.3), Vector2(42.7, 56.9),
-	Vector2(44.2, 56.9), Vector2(41.3, 56.2), Vector2(45.7, 56.9), Vector2(43.4, 55.5), Vector2(44.9, 55.5),
+	Vector2(46.0, 56.3), Vector2(47.5, 56.3), Vector2(44.8, 55.6), Vector2(49.0, 56.3), Vector2(46.7, 54.9),
+	Vector2(48.2, 54.9), Vector2(45.3, 54.2), Vector2(43.5, 56.3), Vector2(47.4, 53.5), Vector2(48.9, 53.5),
 ]
 
 # Where a slab can be: at is the middle of its foot, against the wall, out the way it faces, into the chamber, and end the chamber.

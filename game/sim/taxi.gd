@@ -42,18 +42,22 @@ const AFTER_EMPTY := 15.0 / 60.0
 # Cabs home get to the stop at least this far apart, so the stand's clear for each: the ride of the later one is a little longer.
 const APART := 5.0 / 60.0
 
-# Where the cab waits at the stop when nobody's said: on the verge just past the land's west end, facing -x, as long as a car
-# and as wide as the drawn one. A cab that's rung waits by whoever rang instead, at the same depth (see stand_for).
-const STAND := Vector2(-6.5, -0.45)
+# Where the cab waits at the stop when nobody's said: on the verge just past the land's west end, facing -x, in the middle between
+# the road and the land, so its nose is over neither the lane nor whoever's waiting along the land as it comes in. It's as long as a car
+# and as wide as the drawn one. A cab that's rung waits by whoever rang instead, at the same depth (see stand_for). BOX is what's
+# kept bare for it there: where it stands, and on to SWINGS_TO, the ground its nose swings over as it pulls in.
+const STAND := Vector2(-6.5, -0.8)
 const SIZE := Vector2(3.0, 1.22)
-const BOX := Rect2(STAND - SIZE / 2.0, SIZE)
+const SWINGS_TO := Vector2(-2.9, 0.25)
+const BOX := Rect2(STAND - SIZE / 2.0, SWINGS_TO - STAND + SIZE / 2.0)
 const CABS: Array[String] = ["out", "home", "mine", "last"]
 # The cabs that come home.
 const HOMEWARD: Array[String] = ["home", "mine", "last"]
-# Everywhere Wal goes from the stop: the cab home from there, where it waits, in the place's own cells, and its name.
+# Everywhere Wal goes from the stop: the cab home from there, where it waits, in the place's own cells, how far
+# across the road there its cabs drive, and its name.
 const RANKS := {
-	Town.IN_TOWN: {"cab": "home", "at": Town.RANK, "name": "Tallowwood"},
-	Mine.IN_MINE: {"cab": "mine", "at": Mine.RANK, "name": "Hollow Hill"},
+	Town.IN_TOWN: {"cab": "home", "at": Town.RANK, "lane": Town.CAB_LANE, "name": "Tallowwood"},
+	Mine.IN_MINE: {"cab": "mine", "at": Mine.RANK, "lane": Mine.CAB_LANE, "name": "Hollow Hill"},
 }
 # A cab rung waits by the road at the land's front, no nearer its ends than STANDS_IN, nor across a way in from the road
 # within CLEAR_OF either side. While one's about, no car stops on the roadside from KEEPS_BEHIND west of it to KEEPS_AHEAD east
@@ -153,7 +157,7 @@ static func is_about(in_state: Dictionary) -> bool:
 static func keeps_clear(in_state: Dictionary) -> Dictionary:
 	var out := {}
 	var stand := stand_of(in_state)
-	if stand == STAND or not is_about(in_state):
+	if not is_about(in_state):
 		return out
 	for x in range(maxi(floori(stand.x - KEEPS_BEHIND), 0), mini(ceili(stand.x + KEEPS_AHEAD), Plot.SIZE.x)):
 		out[x] = true

@@ -392,8 +392,9 @@ const STEEL := Color("e9e2d2")
 const ALLOY := Color("5b5560")
 
 
-static func wheel_mesh(radius: float, hub: String) -> Mesh:
-	return Blocks.keep("vehicle wheels %.3f %s" % [radius, hub], func():
+# With side_only it's just the one on that side, -1 or 1, for wheels that steer.
+static func wheel_mesh(radius: float, hub: String, side_only := 0) -> Mesh:
+	return Blocks.keep("vehicle wheels %.3f %s %s" % [radius, hub, side_only], func():
 		var blocks := Blocks.new()
 		var across := Basis(Vector3.RIGHT, PI / 2.0)
 		var color: Color = {"chrome": CHROME, "steel": STEEL, "alloy": ALLOY, "all_terrain": ALLOY}[hub]
@@ -401,6 +402,8 @@ static func wheel_mesh(radius: float, hub: String) -> Mesh:
 		var many: int = {"chrome": 5, "steel": 4, "alloy": 5, "all_terrain": 6}[hub]
 		var out_at: float = {"chrome": 0.28, "steel": 0.4, "alloy": 0.32, "all_terrain": 0.32}[hub]
 		for side in [[-0.43, -0.44], [0.29, 0.43]]:
+			if side[0] * side_only < 0.0:
+				continue
 			blocks.tube(Vector3(0.0, 0.0, side[0]), 0.14, radius, radius, TYRE, 8, across)
 			blocks.tube(Vector3(0.0, 0.0, side[1]), 0.02, radius * 0.58, radius * 0.58, color, 8, across)
 			var face: float = side[1] - 0.005 if side[1] < 0.0 else side[1] + 0.025

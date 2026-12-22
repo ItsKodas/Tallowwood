@@ -79,6 +79,16 @@ static func dust(color: Color, many: int, width: float) -> CPUParticles3D:
 	return out
 
 
+# Behind the wheels of something on dirt, for as long as it's rolling: low, and gone in a moment.
+static func kicked_up(color: Color, width: float) -> CPUParticles3D:
+	var out := dust(color, 16, width)
+	out.one_shot = false
+	out.explosiveness = 0.0
+	out.scale_amount_min = 1.2
+	out.scale_amount_max = 1.9
+	return out
+
+
 # A thin stream of grit running down a wall, till it's told to stop.
 static func trickle(color: Color) -> CPUParticles3D:
 	var out := _cubes(8, 0.55, 0.1, 0.05)

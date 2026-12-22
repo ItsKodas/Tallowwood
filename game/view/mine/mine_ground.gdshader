@@ -22,7 +22,7 @@ uniform sampler2D tiles : filter_nearest, repeat_disable;
 // The mouth: from here in, no daylight.
 uniform float mouth = 50.0;
 // The track along the front of the yard: where it starts, and the middle of where cabs drive.
-uniform vec2 track = vec2(59.0, 59.9);
+uniform vec2 track = vec2(59.0, 60.05);
 // How soaked it is after rain, from 0 to 1.
 uniform float soaked = 0.0;
 
