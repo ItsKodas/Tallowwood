@@ -1211,6 +1211,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"scrap_start":
 			return scrapping.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_on":
+			return scrapping.keep_on(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"scrap_done":
 			return scrapping.done(name, args.id, args.n) if _are(args, {"id": TYPE_INT, "n": TYPE_INT}) else NONSENSE
 		"furnace_start":

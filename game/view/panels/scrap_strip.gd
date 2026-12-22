@@ -59,7 +59,7 @@ func _init(build_id: int, play := Callable(), has_friend := Callable()) -> void:
 		titles.add_child(title)
 	board.custom_minimum_size = BOARD_SIZE
 	board.heard.connect(_sound)
-	board.part_done.connect(_show)
+	board.part_done.connect(_part_done)
 	board.finished.connect(_finish)
 	_take = ChunkyButton.new([{"words": "Take the bits"}], _finish, true)
 	_take.visible = false
@@ -127,8 +127,8 @@ func refresh() -> void:
 			closed.emit()
 		elif _waiting == "" and _until_next <= 0.0:
 			_go_on()
-	elif mine != piece and _waiting != "done":
-		# The host has me off it: I was too far away, or worse.
+	elif mine != piece and _waiting != "done" and not Scrap.piece(bay, piece).is_empty():
+		# The host has me off it: I was too far away, or worse. With the piece gone too, it's mine, however late the host says so.
 		closed.emit()
 
 
@@ -165,6 +165,12 @@ func _begin(one: Dictionary) -> void:
 	_from.text = "Off %s. %d %s in it" % [one.from, one.bits, "bit" if one.bits == 1 else "bits"]
 	board.start(one)
 	_sound("put_stone", 0.4)
+	_show()
+
+
+# The host lets go of a piece that nothing's happened to for a while.
+func _part_done() -> void:
+	Session.ask("scrap_on", {"id": id})
 	_show()
 
 

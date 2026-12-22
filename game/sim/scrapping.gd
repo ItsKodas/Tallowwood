@@ -73,6 +73,14 @@ func start(name: String, id: int) -> String:
 	return ""
 
 
+# They've got through a part of the piece they're on, so they haven't wandered off. See Homestead.take_in_hand.
+func keep_on(name: String, id: int) -> String:
+	var home := _home()
+	if home.state.get("hands_on", {}).get(name, {}).get("id", 0) == id:
+		home.still_at_it(name)
+	return ""
+
+
 # All apart: the bits go into my hands, or the storage in reach when they're full, and the piece goes.
 func done(name: String, id: int, n: int) -> String:
 	var home := _home()
@@ -91,6 +99,7 @@ func done(name: String, id: int, n: int) -> String:
 		return Homestead.NONSENSE
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(bay))
 	if not pockets.give({Scrap.BITS: piece.bits}):
+		home.still_at_it(name)
 		return home.no_room()
 	pockets.keep()
 	home.set_build(id, {"scrap": Scrap.on(bay).filter(func(one): return one.n != n)})

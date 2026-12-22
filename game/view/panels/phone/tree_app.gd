@@ -36,9 +36,9 @@ const NODE := "node"
 const POINTS := "points"
 const DAYS := "Days"
 # What can change what's shown.
-const HEARS := ["deeds", "tiers", "chip", "unlock", "share", "player", "seen", "crew_days", "build", "piece", "person", "renamed", "tutorial", "morning"]
+const HEARS := ["deeds", "tiers", "chip", "unlock", "share", "player", "seen", "crew_days", "build", "piece", "roof", "unroof", "person", "renamed", "tutorial", "morning"]
 # What changes what stands, for the deeds counted from it.
-const STANDS := ["build", "piece"]
+const STANDS := ["build", "piece", "roof", "unroof"]
 const WORDS := Brush.WORDS - 1
 const WIDE := ParkingApp.WIDE
 const INNER := ParkingApp.INNER
