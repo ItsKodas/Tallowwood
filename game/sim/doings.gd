@@ -119,6 +119,8 @@ static func player_words(state: Dictionary, name: String, heard: Dictionary, has
 			return "In town"
 		Town.RIDING:
 			return "In the cab"
+		Mine.IN_MINE:
+			return "Splitting a slab" if state.get("mine", Slabs.none()).on.has(name) else "In the mine"
 	if person.get("asleep", false):
 		return "Asleep"
 	var holder := Larks.held_by(person)
