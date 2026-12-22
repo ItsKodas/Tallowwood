@@ -145,7 +145,7 @@ func start_afresh() -> void:
 # The slabs.
 
 # A slab as it is now, for everyone. news is what happened to it, for the pictures and sounds: {"did", "by"}, where did is "loose",
-# "chalk", "wedge", "loosen", "strike", "break" or "fresh". A strike says its spot and what it's worth, and whether the slab groaned,
+# "seen", "chalk", "wedge", "loosen", "strike", "break" or "fresh". A strike says its spot and what it's worth, and whether the slab groaned,
 # and the last break who was "paid" what: {name: {item: how many}}.
 func _show(on_face: int, slab: Dictionary, news: Dictionary) -> void:
 	_home().change({"do": "mine", "field": "slabs", "key": on_face, "value": slab}.merged(news))
@@ -213,8 +213,8 @@ func _hit(name: String, on_face: int, slab: Dictionary) -> String:
 	return ""
 
 
-# Whatever shows of the crack now, by anyone's light, stays marked.
 # Once a light's shown a stretch of crack it stays showing, for everyone, or it would go again as they walk up to mark it.
+# Finding one doesn't count as helping by itself: a light passing by isn't work, and helping uses up someone's ore for the day.
 func _see_cracks() -> void:
 	var people := _where_all_are()
 	if people.is_empty():
@@ -233,10 +233,10 @@ func _see_cracks() -> void:
 		var after := slab.duplicate(true)
 		for i in new:
 			after.seen[i] = true
-		_thank_lights(on_face, after)
 		_show(on_face, after, {"did": "seen"})
 
 
+# Whatever shows of the crack now, by anyone's light, stays marked.
 func _chalk(name: String, on_face: int, slab: Dictionary) -> String:
 	var about := _shape(on_face, slab)
 	if Slabs.stage(slab, about) != Slabs.READ:

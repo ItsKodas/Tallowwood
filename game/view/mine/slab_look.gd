@@ -30,7 +30,7 @@ const UP := 5
 const DROPS_IN := 0.28
 const COMES_UP_IN := 0.9
 
-# {face: {"node", "crack", "twinkles", "slab", "levels", "stage", "deeps"}}. deeps is how far out each of its blocks stands, by _block.
+# {face: {"node", "crack", "twinkles", "slab", "levels", "stage", "deeps"}}. deeps is how far out each of its blocks stands, across then up (_deep_at).
 var _drawn := {}
 var _time := 0.0
 var _turn := -1
@@ -212,9 +212,7 @@ func _show_crack(face: int) -> void:
 	var about := Slabs.shape(Session.state, face, slab.n)
 	var out := Blocks.new()
 	var pieces := 48
-	var front := SIZE.z + 0.065
 	var luck := RandomNumberGenerator.new()
-	luck.seed = slab.n * 613 + face
 	for i in pieces:
 		var across := (i + 0.5) / pieces
 		var stretch := 0
@@ -256,7 +254,8 @@ func _show_crack(face: int) -> void:
 		var spot: Dictionary = about.spots[wedge.spot]
 		var still: float = 1.0 - float(wedge.driven) / spot.needs
 		var sings := Slabs.sings(wedge, about)
-		var at := Vector3((spot.at - 0.5) * CRACK_WIDE, _crack_high(about, spot.at), front)
+		var on := Vector2((spot.at - 0.5) * CRACK_WIDE, _crack_high(about, spot.at))
+		var at := Vector3(on.x, on.y, _deep_at(one.deeps, on))
 		var long: float = 0.05 + 0.3 * still
 		var lean := Basis(Vector3.UP, 0.5) if wedge.jam > 0 else Basis.IDENTITY
 		out.box(at + lean * Vector3(0.0, 0.0, long / 2.0), Vector3(0.11, 0.13, long), GOLD if sings else STEEL, lean)
@@ -265,17 +264,21 @@ func _show_crack(face: int) -> void:
 		for k in 3:
 			var across := float((slab.n * 23 + g * 41 + k * 31) % 100) / 100.0
 			for down in 4:
-				out.box(Vector3((across * 0.9 - 0.45) * SIZE.x + (down % 2) * 0.05, _crack_high(about, across) - 0.12 - down * 0.08, front), Vector3(0.05, 0.09, 0.03), DEEP)
+				_on_rock(out, one.deeps, Vector2((across - 0.5) * CRACK_WIDE + (down % 2) * 0.05, _crack_high(about, across) - 0.12 - down * 0.08), Vector2(0.05, 0.09), 0.012, DEEP)
 	one.crack = out.node()
 	one.node.add_child(one.crack)
 
 
 # Something thin on the slab's own uneven face, standing this far off it. Nothing's put where there's no rock.
 static func _on_rock(out: Blocks, deeps: Array, at: Vector2, size: Vector2, off: float, color: Color) -> void:
-	var x := floori((at.x / SIZE.x + 0.5) * ACROSS)
-	var y := floori(at.y / SIZE.y * UP)
-	if x >= 0 and x < ACROSS and y >= 0 and y < UP:
-		out.box(Vector3(at.x, at.y, deeps[x * UP + y] + off / 2.0), Vector3(size.x, size.y, off), color)
+	if absf(at.x) < SIZE.x / 2.0 and at.y >= 0.0 and at.y < SIZE.y:
+		out.box(Vector3(at.x, at.y, _deep_at(deeps, at) + off / 2.0), Vector3(size.x, size.y, off), color)
+
+
+# How far out the slab's face stands there.
+static func _deep_at(deeps: Array, at: Vector2) -> float:
+	var x := clampi(floori((at.x / SIZE.x + 0.5) * ACROSS), 0, ACROSS - 1)
+	return deeps[x * UP + clampi(floori(at.y / SIZE.y * UP), 0, UP - 1)]
 
 
 # What's just been done to one, seen and heard. My own blows have been heard already, as they landed on my strip.
@@ -290,6 +293,9 @@ func _play_out(change: Dictionary, was: Dictionary) -> void:
 			_chips(face, Vector3((was.get("loose", 0) - 1) * 0.6, 0.7, 0.5))
 			if slab.loose >= Slabs.LOOSE:
 				_hear("crumble", spot, 0.5)
+		# A bit of grit falls as it opens up in the light.
+		"seen":
+			_hear("crumble", spot, 0.25, 1.5)
 		"chalk":
 			_hear("pencil", spot, 1.2)
 		"wedge":
