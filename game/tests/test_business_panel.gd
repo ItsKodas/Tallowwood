@@ -176,7 +176,7 @@ func test_every_good_shows_its_keep_back(t):
 		var box: KeepBox = card.keep_boxes[good]
 		t.ok(box.is_visible_in_tree() and card.tiles[good].is_ancestor_of(box), "%s's is on its tile" % good)
 		var number: PixelLabel = box.find_children("*", "PixelLabel", false, false)[0]
-		t.eq(number.text, str(box.many), "")
+		t.eq(number.text, str(box.many) if box.many > 0 else KeepBox.NONE, "")
 		t.ok(number.tooltip_text.begins_with(TillCard.KEEP_BACK) and number.tooltip_text.contains(Things.ITEMS[good].name), number.tooltip_text)
 		for way in ways(box):
 			t.ok(way.tooltip_text.begins_with(TillCard.KEEP_BACK), way.tooltip_text)

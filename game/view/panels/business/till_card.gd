@@ -3,7 +3,7 @@ extends ChunkyPanel
 
 # One till on Y's Counters tab: its name, how many are waiting, its Open switch (counters and bells only), and what it
 # sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
-# takes it off, and on a good's, its Keep back with - and +, so every number shows at once. Edit, on a line of its own over
+# takes it off, and on a good's, its Keep back, as "Keep 50" and a button in two halves, - and +, so every number shows at once. Edit, on a line of its own over
 # them, opens everything it could sell in a window of its own (SellPanel). Every click asks the host to set a value, never to flip one, so two friends clicking the same
 # tile agree.
 
@@ -23,7 +23,7 @@ const WAITING := "%d waiting"
 const EDIT := "Edit"
 const SELLS := "Sells"
 const KEEP_BACK := "Keep back"
-# In front of its - and +, and what that means, under the tiles.
+# In front of its number, and what that means, under the tiles.
 const KEEP := "Keep"
 const KEEP_MEANS := "Keep is how many each shop holds back for you. Drivers only buy what it has over that."
 # Over a good's Keep back, which good it's for, and over its number, what it means.
@@ -44,11 +44,13 @@ const NAMES := 8
 const RANGE_SECONDS := 0.5
 # Over a tile's x, and over what's lit in Edit's window.
 const STOP_SELLING := "Stop selling %s"
-# Room inside a tile, round its - and +, between them and the number, and before its x, which is well off and looks
+# Room inside a tile, round its - and +, between the number and them, and before its x, which is well off and looks
 # unlike them so it isn't pressed for +.
 const TILE_ROOM := 6.0
 const TILE_PAD := Vector2(6.0, 1.0)
 const TILE_GAP := 6
+# Between a good's price and its Keep.
+const AFTER_PRICE := 14
 const X_PAD := Vector2(4.0, 1.0)
 const BEFORE_X := 18
 const OPEN := "Open"
@@ -281,14 +283,16 @@ func _tile(thing: String) -> ChunkyPanel:
 		else [ChunkyLine.new([{"icon": thing}]), Chunky.label(PRICE % Things.ITEMS[thing].price, WORDS, PRICE_COLOR)]
 	if Things.IS_GOOD.has(thing):
 		var box := KeepBox.new()
-		box.tighten(TILE_PAD, TILE_GAP)
+		box.join(TILE_PAD, TILE_GAP, WORDS)
 		box.say(KEEP_FOR % words_for(thing), LEFT_FOR_US)
 		box.changed.connect(func(many: int): Session.ask("keep", {"item": thing, "many": many}))
 		keep_boxes[thing] = box
 		var keep := Chunky.label(KEEP, WORDS)
 		keep.tooltip_text = box_words(thing)
 		keep.mouse_filter = Control.MOUSE_FILTER_PASS
-		parts.append(Chunky.row([keep, box], TILE_GAP))
+		for part: Control in parts:
+			part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		parts = [Chunky.row([Chunky.row(parts, 4), Chunky.row([keep, box], TILE_GAP)], AFTER_PRICE)]
 	var off := Off.new([{"words": "x", "size": WORDS}], _ask.bind("till_sells", {"id": till, "what": thing, "is_on": false}))
 	off.pad = X_PAD
 	off.tooltip_text = STOP_SELLING % words_for(thing)
