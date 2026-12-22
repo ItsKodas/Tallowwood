@@ -27,6 +27,7 @@ const ENOUGH := "You've got your %d for today. %s"
 const FOR_OTHERS := "This one's for the others."
 const TOMORROW := "There's more tomorrow."
 const NO_ROOM := "No room for %s. %s yours when you've got space."
+const HERE_IT_IS := "There's room now: you've got the %s you were owed."
 # How many slabs I've to chalk before I'm not told how any more.
 const LEARNS_IN := 2
 # How much being further off counts, against being further round from the way I face, in picking which slab I mean: radians a tile.
@@ -213,9 +214,9 @@ func press(is_down: bool) -> void:
 # Folks here stands. is_free is false while a panel or a box has the mouse.
 func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_pointer = pointer
+	_owed = Session.state.get("mine", Slabs.none()).owed.get(Session.me, 0)
 	if not is_in():
 		return
-	_owed = Session.state.mine.owed.get(Session.me, 0)
 	if not is_free or _folks.is_asleep() or Larks.is_busy(Session.state, Session.me):
 		_is_pressed = false
 		_wants_one = false
@@ -262,7 +263,7 @@ func _step_pickaxe(seconds: float) -> void:
 func heard(change: Dictionary) -> void:
 	if change.field == "slabs" and change.has("key"):
 		var gives: Dictionary = change.get("paid", {}).get(Session.me, {})
-		if gives.values().any(func(many): return many > 0):
+		if is_in() and gives.values().any(func(many): return many > 0):
 			var about: Dictionary = Mine.FACES[change.key]
 			got.emit(_only_some(gives), about.at + about.out * 0.6)
 		if change.get("did", "") == "chalk" and change.by == Session.me \
@@ -272,8 +273,14 @@ func heard(change: Dictionary) -> void:
 		var owed: int = change.value if change.value != null else 0
 		if owed > _owed:
 			var over := owed - _owed
-			said.emit(NO_ROOM % ["%d %s" % [over, "lump" if over == 1 else "lumps"], "It's" if over == 1 else "They're"])
+			said.emit(NO_ROOM % [_lumps(over), "It's" if over == 1 else "They're"])
+		elif owed < _owed:
+			said.emit(HERE_IT_IS % _lumps(_owed - owed))
 		_owed = owed
+
+
+static func _lumps(many: int) -> String:
+	return "%d %s" % [many, "lump" if many == 1 else "lumps"]
 
 
 static func _only_some(gives: Dictionary) -> Dictionary:

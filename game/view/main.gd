@@ -490,8 +490,8 @@ func _process(delta: float) -> void:
 		_chop_while_prepping()
 		_turn_mill()
 		_work_metal()
+		mine_hands.step(delta, _pointer, _hands_free())
 		if folks.place == Mine.IN_MINE:
-			mine_hands.step(delta, _pointer, _hands_free())
 			_aim_light(delta)
 		_walk_to_bed(delta)
 		if folks.work != "" or hands.is_pressed_on():
@@ -1251,6 +1251,7 @@ func _on_changed(change: Dictionary) -> void:
 		_slab_look.heard(change)
 		if change.get("did", "") in ["loose", "strike", "break"]:
 			folks.land(change.by)
+	if change.do == "mine":
 		mine_hands.heard(change)
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
@@ -1522,9 +1523,9 @@ func _on_changed(change: Dictionary) -> void:
 		_houses.look_in_front()
 	if panel is BusinessPanel:
 		panel.refresh_for(change)
-	elif panel is BuyCard and change.do == "town":
+	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out", "mine"]:
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
 
 
@@ -2210,7 +2211,9 @@ func _open(with: ChunkyPanel) -> void:
 	panel.connect("closed", _close_sell if panel is SellPanel else close_panel)
 	_sounds.play("store_open" if panel is StoragePanel else "open_up")
 	add_child(panel)
-	move_child(panel, around.get_index())
+	# On the host, what it asked for as it opened may have been refused already, and that shuts it.
+	if panel != null:
+		move_child(panel, around.get_index())
 
 
 func close_panel() -> void:

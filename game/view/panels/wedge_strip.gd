@@ -101,7 +101,8 @@ func _ask(action: String, args := {}) -> void:
 
 
 func _hear_answer(action: String, why: String) -> void:
-	if action == "slab_start" and why != "" and not _is_mine:
+	# Once it's down there's nothing to be at, but what came of it stays up a moment.
+	if action == "slab_start" and why != "" and not _is_mine and board.stage != Slabs.BREAK:
 		closed.emit()
 
 

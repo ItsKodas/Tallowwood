@@ -26,6 +26,8 @@ var _is_under := {}
 var _facing := {}
 var _did := {}
 var _strikes_from := {}
+# {name: where they were at the stop before they came here}, for going home.
+var _came_from := {}
 var _time := 0.0
 var _until_owed := 0.0
 
@@ -106,13 +108,17 @@ func spot_in(name: String) -> Vector2:
 # Into the yard, on a spot of their own.
 func send_in(name: String) -> void:
 	var home := _home()
+	if Homestead.where_of(home.state, name) == Town.STOP and home.has_spot(name):
+		_came_from[name] = home.spot_of(name)
 	var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 	home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
 
 
-# Back to the stop, where a cab home would let them out.
+# Back to the stop, where they left it, or as near as there's room: with no cab there yet, nobody's let out by the road.
 func send_home(name: String) -> void:
-	_home().send_to(name, Town.STOP, _home().taxi.landing([]))
+	var spot: Vector2 = _came_from.get(name, Plot.START_SPOTS[0])
+	_came_from.erase(name)
+	_home().send_to(name, Town.STOP, Walking.way_out(spot, _home().in_the_way()))
 
 
 # From the signpost in the yard.
@@ -214,6 +220,7 @@ func _chalk(name: String, on_face: int, slab: Dictionary) -> String:
 	var after := _by(slab, name)
 	for i in shows:
 		after.chalked[i] = true
+	_thank_lights(on_face, after)
 	_show(on_face, after, {"did": "chalk", "by": name, "marks": shows})
 	return ""
 
@@ -299,14 +306,18 @@ func _strike(name: String, on_face: int, slab: Dictionary, spot: int, is_heavy: 
 	if groans and slab.wedges[i].driven != saw or not _can_strike(name):
 		return ""
 	var after := Slabs.struck(_by(slab, name), about, i, worth)
-	# As it comes away, whoever's light is on its crack has a share of it too.
 	if after.is_down:
-		var people := _where_all_are()
-		for one: String in people:
-			if not one in after.by and Slabs.is_raking(_home().state, one, people[one], on_face, true):
-				after.by.append(one)
+		_thank_lights(on_face, after)
 	_show(on_face, after, {"did": "strike", "by": name, "spot": spot, "worth": worth, "groaned": groans})
 	return ""
+
+
+# Whoever's light is on its crack as it's marked, or as it comes away, has helped with it too.
+func _thank_lights(on_face: int, slab: Dictionary) -> void:
+	var people := _where_all_are()
+	for one: String in people:
+		if not one in slab.by and Slabs.is_raking(_home().state, one, people[one], on_face, true):
+			slab.by.append(one)
 
 
 func _can_strike(name: String) -> bool:
@@ -395,13 +406,13 @@ func forget(name: String) -> void:
 
 # For someone back under a new name. What's in the shared state is People.rename's.
 func rename(from: String, to: String) -> void:
-	for list in [_is_under, _facing, _did, _strikes_from]:
+	for list in [_is_under, _facing, _did, _strikes_from, _came_from]:
 		People.rekey(list, from, to)
 
 
 # The day's over. Everyone's home already (see Taxi.bring_everyone_home).
 func end_of_day() -> void:
-	for list in [_is_under, _facing, _did, _strikes_from]:
+	for list in [_is_under, _facing, _did, _strikes_from, _came_from]:
 		list.clear()
 	# A new day's lumps are counted from nothing.
 	for field in ["on", "took"]:
