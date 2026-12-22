@@ -108,6 +108,7 @@ const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
 const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
 const HANDS_FULL := "You can't do that right now."
+const GET_UP_FIRST := "Get up first."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
 const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
@@ -142,6 +143,8 @@ var kitchen: Kitchen
 var service: Service
 var fryers: Fryers
 var ovens: Ovens
+var scrapping: Scrapping
+var furnaces: Furnaces
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -172,6 +175,8 @@ var _spots := {}
 var _swung := {}
 var _time := 0.0
 var _until_clock := 0.0
+# {name: cook clock} of the last thing each person in state.hands_on got done.
+var _last_did := {}
 var _asleep_for := 0.0
 # Who came after bedtime, and hadn't been here earlier in the day. They never wake up sore.
 var _came_late := {}
@@ -242,9 +247,12 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
+	Roofs.fill_in(state)
 	Tutorial.drop_bad(state)
 	Unlocks.drop_bad(state)
 	Discovered.drop_bad(state)
+	Scrap.drop_bad(state)
+	Smelting.drop_bad(state)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -261,6 +269,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
+	state.hands_on = {}
 	state.meal_orders = {}
 	for build in state.builds.values():
 		for field in ["ticket", "waiting", "served_by"]:
@@ -328,6 +337,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	service = Service.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
+	scrapping = Scrapping.new(self)
+	furnaces = Furnaces.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -536,7 +547,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 						to.plans[at].way = change.way
 		"roof":
 			for cell in change.cells:
+				var was: Dictionary = to.roofs.get(cell, {})
 				to.roofs[cell] = {"what": change.what, "of": change.of, "turn": change.turn, "by": change.by}
+				# Copper that's already there keeps its age in its new shape, and so does a roof that's moved, which says its day.
+				if change.of == Roofs.COPPER:
+					to.roofs[cell].laid = change.laid if change.has("laid") else Roofs.laid_on(was, to.day)
 		"unroof":
 			for cell in change.cells:
 				to.roofs.erase(cell)
@@ -556,7 +571,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.work[change.who] = change.work
 		"person":
-			to.people[change.name] = change.person
+			to.people[change.name] = Watering.spilt(change.person)
 		# Someone back under a new name, everywhere they were known by the old one. See People.
 		"renamed":
 			People.rename(to, change.from, change.to)
@@ -678,6 +693,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("prepping", {}).erase(change.name)
 			else:
 				to.get_or_add("prepping", {})[change.name] = change.job
+		"hands_on":
+			if change.on.is_empty():
+				to.get_or_add("hands_on", {}).erase(change.name)
+			else:
+				to.get_or_add("hands_on", {})[change.name] = change.on
+		"scrap_left":
+			to.scrap_came = {"day": to.day, "bits": change.came}
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -906,6 +928,7 @@ func go_away(name: String) -> void:
 func _let_go(name: String) -> void:
 	larks.forget(name)
 	drop_everything(name)
+	put_out_of_hand(name)
 	if state.people.has(name) and state.people[name].here:
 		making.put_away(name)
 		rescue.forget(name)
@@ -1038,6 +1061,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 	if action == "controls_done":
 		if not state.people[name].get("knows_controls", false):
 			set_person(name, {"knows_controls": true})
+		return ""
+	# Letting go of what they were working at is never refused, or a late answer could leave them with hold of it.
+	if action == "hands_off":
+		put_out_of_hand(name)
 		return ""
 	# The stop's tree, from wherever they are, asleep or not.
 	if action in ["chip", "unchip"]:
@@ -1182,6 +1209,22 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return ovens.bake(name, args.id, args.does, args.slot, args.seen, args.now) if _are(args, {"id": TYPE_INT, "does": TYPE_STRING, "slot": TYPE_INT, "seen": TYPE_INT, "now": TYPE_FLOAT}) else NONSENSE
 		"mill":
 			return ovens.mill(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_start":
+			return scrapping.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_on":
+			return scrapping.keep_on(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"scrap_done":
+			return scrapping.done(name, args.id, args.n) if _are(args, {"id": TYPE_INT, "n": TYPE_INT}) else NONSENSE
+		"furnace_start":
+			return furnaces.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_load":
+			return furnaces.load_up(name, args.id, args.bars) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT}) else NONSENSE
+		"furnace_melt":
+			return furnaces.melt(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_pour":
+			return furnaces.pour(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_take":
+			return furnaces.take(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"dough":
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
@@ -1333,7 +1376,7 @@ func _carry(name: String, id: int) -> String:
 		return CARRIED
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
-	var why := Parking.why_not_lift(state, id)
+	var why := why_not_lift(state, id)
 	if why == "":
 		why = why_not_touch_seat(state, id)
 	if why != "":
@@ -1362,6 +1405,63 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 		if carrying[name] == id:
 			return name
 	return ""
+
+
+# state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
+# -1 at a furnace}}. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
+# down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST, and what they were working at stays as it was.
+func take_in_hand(name: String, id: int, piece := -1) -> void:
+	var on := {"id": id, "piece": piece}
+	if state.get("hands_on", {}).get(name) != on:
+		change({"do": "hands_on", "name": name, "on": on})
+	still_at_it(name)
+
+
+# They've just got something done where they're working.
+func still_at_it(name: String) -> void:
+	_last_did[name] = state.get("cook_clock", 0.0)
+
+
+func is_seated(name: String) -> bool:
+	return not state.people[name].get("seat", {}).is_empty()
+
+
+func put_out_of_hand(name: String) -> void:
+	_last_did.erase(name)
+	if state.get("hands_on", {}).has(name):
+		change({"do": "hands_on", "name": name, "on": {}})
+
+
+# Who's working at this piece of a build, or at the build with -1, or "".
+static func hands_on_by(in_state: Dictionary, id: int, piece := -1) -> String:
+	var hands_on: Dictionary = in_state.get("hands_on", {})
+	for name in hands_on:
+		if hands_on[name].id == id and hands_on[name].piece == piece:
+			return name
+	return ""
+
+
+# Whoever's walked off from what they were working at, or dropped off beside it, isn't at it any more. Nor is whoever's left a
+# strip open and gone to make a cup of tea.
+func _check_hands() -> void:
+	for name in state.get("hands_on", {}).keys():
+		var id: int = state.hands_on[name].id
+		var person: Dictionary = state.people.get(name, {})
+		if not state.builds.has(id) or not _spots.has(name) or not person.get("here", false) or person.asleep or Rescue.is_out(person) \
+				or not person.get("seat", {}).is_empty() or where_of(state, name) != Town.STOP \
+				or Plot.far_from(_spots[name], Plot.area(state.builds[id])) > Dishes.STAYS_WITHIN \
+				or state.cook_clock - _last_did.get(name, -INF) > Dishes.HAND_LONGEST:
+			put_out_of_hand(name)
+
+
+# Why something can't be lifted, to move it or take it down, for what's on it or in it, or "".
+static func why_not_lift(in_state: Dictionary, id: int) -> String:
+	if not Scrap.on(in_state.builds[id]).is_empty():
+		return Scrap.FIRST
+	var in_it := Smelting.why_not_lift(in_state.builds[id])
+	if in_it != "":
+		return in_it
+	return Parking.why_not_lift(in_state, id)
 
 
 # Where my character is walking to build or take down, for friends to see: a plan or piece's place, a planned or built
@@ -1906,8 +2006,8 @@ static func can_afford(in_state: Dictionary, name: String, spot: Vector2, what: 
 
 
 func _place(name: String, build: Dictionary) -> String:
-	# Town things are only ever set down from someone's hands.
-	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
+	# Town things and Hillcrest's are only ever set down from someone's hands.
+	if build.is_empty() or Things.is_loose(build.what) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return NONSENSE
 	var what: String = build.what
 	if not placing_plan and not Unlocks.is_open(state, what):
@@ -2092,7 +2192,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 	var used := why_not_touch_seat(in_state, id)
 	if used != "":
 		return used
-	var lifted := Parking.why_not_lift(in_state, id)
+	var lifted := why_not_lift(in_state, id)
 	if lifted != "":
 		return lifted
 	var why := why_not_there(in_state, to, spots, id)
@@ -2117,7 +2217,7 @@ func _take_down(name: String, id: int) -> String:
 		return TOO_FAR
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
-	var lifted := Parking.why_not_lift(state, id)
+	var lifted := why_not_lift(state, id)
 	if lifted != "":
 		return lifted
 	if Things.is_pile(build.what):
@@ -3019,6 +3119,7 @@ func tick(seconds: float) -> void:
 	crowd.players_at(players)
 	traffic.step(seconds)
 	kitchen.step(seconds)
+	_check_hands()
 	ageing.step(seconds)
 	staff.step(seconds)
 	service.step(seconds)
@@ -3156,6 +3257,9 @@ func end_day() -> void:
 	today.burnt += fried.burnt
 	today.rotted += fried.rotted
 	ovens.end_of_day()
+	furnaces.end_of_day()
+	for name in state.get("hands_on", {}).keys():
+		put_out_of_hand(name)
 	ageing.run()
 	today.rotted += kitchen.spoil()
 	# Before wages, so a shop nobody emptied still pays them.
@@ -3345,6 +3449,7 @@ func saved() -> Dictionary:
 	loads.append_array(staff.trips.carried())
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
+	copy.erase("hands_on")
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted

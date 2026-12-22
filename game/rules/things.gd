@@ -13,6 +13,14 @@ const TOOLS := [AXE, PICKAXE, SCYTHE]
 const HOE := "hoe"
 # Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
 const WATERING_CAN := "watering_can"
+const COPPER_CAN := "copper_can"
+# Either does for watering. Water.can_holds says how much each carries.
+const CANS := [WATERING_CAN, COPPER_CAN]
+# What scrap and the furnace give. None has a price or is a good, so drivers, the road sign, the phone and the town never
+# deal in it, and it never counts as made (NOT_MADE).
+const METAL := ["copper_bits", "copper_bars", "copper_sheets"]
+# What the Making deeds leave out, as Metal has deeds of its own.
+const NOT_MADE := METAL + [COPPER_CAN]
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
@@ -118,6 +126,14 @@ const _ITEMS := {
 	"butter": {"name": "Butter", "one": "block of butter", "many": "blocks of butter", "tags": ["Food"]},
 	"butter_dough": {"name": "Butter dough", "one": "ball of butter dough", "many": "balls of butter dough", "tags": ["Food"]},
 	"plain_dough": {"name": "Plain dough", "one": "ball of plain dough", "many": "balls of plain dough", "tags": ["Food"]},
+	# Bits come off scrap, bars out of a furnace, and the rest from a workbench.
+	"copper_bits": {"name": "Copper bits", "tags": ["Building"]},
+	"copper_bars": {"name": "Copper bars", "tags": ["Building"]},
+	"copper_sheets": {"name": "Copper sheets", "tags": ["Building"]},
+	"copper_can": {"name": "Copper watering can", "many": "copper watering cans", "stack": 1, "tags": ["Farming", "Gear"]},
+	# From Hillcrest, only for the look of a kitchen.
+	"crockery": {"name": "Crockery", "one": "stack of crockery", "many": "stacks of crockery", "stack": 1, "tags": ["Gear"]},
+	"tea_towels": {"name": "Tea towels", "one": "rail of tea towels", "many": "rails of tea towels", "stack": 1, "tags": ["Gear"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -142,7 +158,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -176,6 +192,8 @@ const RECIPES := {
 	"hoe": {"takes": {"wood": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"watering_can": {"takes": {"planks": 2, "stone": 1}, "gives": 1, "seconds": 3.0},
 	"flashlight": {"takes": {"glass": 1, "sticks": 2}, "gives": 1, "seconds": 3.0},
+	"copper_sheets": {"takes": {"copper_bars": 1}, "gives": 2, "seconds": 2.0},
+	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0},
 }
 # Flour is ground at a hand mill and bread baked in an oven, each of which works its own way: see Baking.
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
@@ -235,6 +253,8 @@ const BUILDS := {
 		"only": ["stone", "gravel"], "about": "Four stacks of stone or gravel."},
 	"shelves": {"name": "Shelves", "in": "Storage", "tab": "Storage", "cost": {"wood": 12, "sticks": 4}, "hits": 5, "size": Vector2i(2, 1), "slots": 8, "sides": {"front": ANYONE},
 		"about": "Eight stacks of anything."},
+	"tall_shelves": {"name": "Copper shelves", "in": "Storage", "tab": "Storage", "cost": {"copper_bars": 2, "planks": 8}, "hits": 5, "size": Vector2i(2, 1), "slots": 16, "sides": {"front": ANYONE},
+		"about": "Sixteen stacks of anything, in the space shelves take."},
 	"wood_stockpile": {"name": "Wood stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["wood"], "is_stockpile": true,
 		"about": "600 wood, for the building beside it and anything near."},
 	"sticks_stockpile": {"name": "Stick stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["sticks"], "is_stockpile": true,
@@ -255,10 +275,10 @@ const BUILDS := {
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
 		"about": "Keeps food cold, so it lasts longer, and what's made till tomorrow night."},
-	# Ordered from Hillcrest and set down from your hands, never built: the build tray shows them greyed.
-	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer", "is_ordered": true,
+	# Each comes back as itself when it's taken down, never as its bricks, as the ones sold by phone once cost none.
+	"fryer": {"name": "Deep fryer", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 8, "planks": 4, "glass": 1}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.6), "item": "fryer",
 		"about": "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift."},
-	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox", "is_ordered": true,
+	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "bricks": 4, "glass": 3}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox",
 		"about": "Keeps hot chips and wings hot for about 10 hours. A fryer beside it tips its batch straight in."},
 	"bin": {"name": "Wheelie bin", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
 		"about": "Rotten food goes in here, and it's gone."},
@@ -283,6 +303,10 @@ const BUILDS := {
 		"about": "Two millstones and a crank. Turn it to grind wheat into flour."},
 	"oven": {"name": "Brick oven", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8),
 		"about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
+	"scrap_bay": {"name": "Scrap bay", "in": "Making", "tab": "Making", "cost": {"wood": 4, "planks": 2}, "hits": 3, "size": Vector2i(2, 2),
+		"about": "Drivers leave old copper here. Click it to take a piece apart for bits."},
+	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1),
+		"about": "Melts copper bits, to pour into bars. Burns wood."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "tab": "Land", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "tab": "Land", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
@@ -300,6 +324,9 @@ const BUILDS := {
 		# Only the post's in the way. The lamp hangs out over whoever's walking past.
 		"foot": Vector2(0.14, 0.14),
 		"about": "Lights up after dark."},
+	"copper_lamp": {"name": "Copper lamp post", "in": "Comforts", "tab": "Looks", "cost": {"copper_bars": 1, "glass": 1, "wood": 1}, "hits": 2, "size": Vector2i(1, 1), "counts_as": "lantern",
+		"foot": Vector2(0.14, 0.14),
+		"about": "Lights up after dark, and reaches further than a lantern."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
 		"about": "Somewhere to look at the road from."},
 	"log_bench": {"name": "Log bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
@@ -318,6 +345,12 @@ const BUILDS := {
 	# item is what it is in someone's hands: taking it down gives that one back, and it can be set down from there without building.
 	"wireless": {"name": "Radio", "in": "Comforts", "tab": "Looks", "cost": {"planks": 4, "glass": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "wireless",
 		"about": "Plays the stations on the dial. Click it to tune in."},
+	# Hillcrest's, for the look of a kitchen. They're in no tab and cost nothing, as they're only ever set down from someone's
+	# hands (is_set_down), on a table or a ledge as a radio is, and they count for nothing beside a seat.
+	"crockery": {"name": "Crockery", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.46, 0.28), "item": "crockery",
+		"about": "Plates and cups, stacked. From Hillcrest."},
+	"tea_towels": {"name": "Tea towels", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "tea_towels",
+		"about": "Three on a rail. From Hillcrest."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "tab": "Shopfront", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
@@ -353,6 +386,8 @@ const BUILDS := {
 		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
+	"wide_sprinkler": {"name": "Wide sprinkler", "in": "Garden", "tab": "Garden", "cost": {"copper_bars": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Waters 40 tiles around it each morning, from a tank within 8 tiles."},
 	# From town (see TownStock), so in Town, which build mode never lists. They cost nothing, as they're only ever set down
 	# from someone's hands. counts_as is what one counts for beside a seat (see Rest.town_counts), and lit is when it's lit:
 	# while the place is open, at night, or by day. The small ones ride on tables and ledges, as a radio does.
@@ -486,7 +521,7 @@ static func made_at(item: String) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS or item == HOE or item == WATERING_CAN
+	return item in TOOLS or item == HOE or item in CANS
 
 
 static func is_solid_build(what: String) -> bool:
@@ -513,7 +548,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp"]
 
 
 static func has_front(what: String) -> bool:
@@ -566,9 +601,9 @@ static func builds_in(category: String) -> Array:
 	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what))
 
 
-# Bought from Hillcrest and set down from your hands: the tray shows it, but it can't be built or planned.
-static func is_ordered(what: String) -> bool:
-	return BUILDS[what].get("is_ordered", false)
+# Bought, and only ever set down from someone's hands. It has no cost, so building one would give it away.
+static func is_set_down(what: String) -> bool:
+	return BUILDS[what].has("item") and BUILDS[what].cost.is_empty()
 
 
 static func is_retired(what: String) -> bool:

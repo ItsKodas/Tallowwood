@@ -31,7 +31,7 @@ static func kinds_of(piece: String) -> Array:
 
 static func shape_name(piece: String) -> String:
 	var shape := shape_of(piece)
-	return SHAPES[shape].name if shape >= 0 else Things.PIECES[piece].name if Things.PIECES.has(piece) else Things.BUILDS[piece].name
+	return SHAPES[shape].name if shape >= 0 else Unlocks.thing_name(piece)
 
 
 # The next kind of the same shape, wrapping round. One with no other kinds is its own next.

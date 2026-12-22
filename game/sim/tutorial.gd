@@ -462,7 +462,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			var line := _hand_line(state, Things.SEEDS, name)
 			return line if line != "" else "Nothing's growing. Plant some seeds first."
 		"dig", "fill", "water":
-			return _hand_line(state, [HAND_FOR[mark.does]], name)
+			return _hand_line(state, HAND_FOR[mark.does], name)
 		"plant":
 			if has_empty_bed(state):
 				return _hand_line(state, Things.SEEDS, name)
@@ -655,7 +655,7 @@ static func _reach_line(state: Dictionary, cost: Dictionary, name: String) -> St
 
 const TAKE_FIRST := "Take your %s first, at the workbench {craft}."
 # What has to be in hand to dig, to fill a can and to water, and what the first crate's stocked with.
-const HAND_FOR := {"dig": Things.HOE, "fill": Things.WATERING_CAN, "water": Things.WATERING_CAN}
+const HAND_FOR := {"dig": [Things.HOE], "fill": Things.CANS, "water": Things.CANS}
 const STOCK := ["wood", "stone"]
 
 

@@ -245,8 +245,8 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 # nothing and is only a mark, and building it still needs someone there.
 func want(name: String, build: Dictionary) -> String:
 	var land := _home()
-	# A plan never goes on a table or a ledge, and nobody plans a town thing: it's only ever set down.
-	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
+	# A plan never goes on a table or a ledge, and nobody plans what's only ever set down, as a town thing is.
+	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return Homestead.NONSENSE
 	if not Unlocks.is_open(land.state, build.what):
 		return Unlocks.LOCKED

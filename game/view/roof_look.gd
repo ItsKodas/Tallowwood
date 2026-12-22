@@ -7,6 +7,8 @@ extends RefCounted
 # squares cut the right way across show all of them.
 
 const COLORS := {"planks": Color("8f7468"), "bricks": Color("b5583f")}
+# Copper by how old it looks, as Roofs.age has it: bright, brown, brown going green, and green.
+const COPPERS := [Color("ee8a52"), Color("93704f"), Color("8f9470"), Color("60af90")]
 # Its lowest edge clears the top of the walls.
 const BASE := PieceLook.HIGH + 0.11
 const HALF := 0.5
@@ -21,15 +23,24 @@ const ROW := 0.21
 const NOTCH_DEEP := 4
 
 
-# look is {what, of, turn}, and walls is the state's, for what the ends are made of. Gives {top, under}.
+# look is {what, of, turn, ages}, with ages from Roofs.ages for copper, and walls is the state's, for what the ends are made of. Gives {top, under}.
 static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dictionary:
 	var top := Blocks.new()
 	var under := Blocks.new()
 	if look.what == "flat":
-		_flat(top, under, cells, COLORS[look.of], walls)
+		_flat(top, under, cells, _colors(cells, look), walls)
 	else:
-		_sloping(top, under, cells, _shape(cells, look), COLORS[look.of], walls)
-	return {"top": top.mesh(Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+		_sloping(top, under, cells, _shape(cells, look), _colors(cells, look), walls)
+	return {"top": top.mesh(Blocks.copper_roof() if look.of == Roofs.COPPER else Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+
+
+# Each tile's colour, as {cell: color}. Only copper's goes by the tile, and never its shape.
+static func _colors(cells: Dictionary, look: Dictionary) -> Dictionary:
+	var ages: Dictionary = look.get("ages", {})
+	var out := {}
+	for cell in cells:
+		out[cell] = COPPERS[ages.get(cell, 0)] if look.of == Roofs.COPPER else COLORS[look.of]
+	return out
 
 
 # Gives how high it is over a spot. The second spot is the middle of the square being drawn, which says which rectangles count.
@@ -212,11 +223,11 @@ static func _is_across(one: Dictionary, other: Dictionary) -> bool:
 	return facing.size() * 4 >= maxi(one.cells.size(), other.cells.size()) * 3 and one.deep + other.deep > absi(far - one.cells[0][axis])
 
 
-static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, color: Color, walls: Dictionary) -> void:
+static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary, walls: Dictionary) -> void:
 	for cell in cells:
 		for x in [0.0, HALF]:
 			for y in [0.0, HALF]:
-				_square(top, Vector2(cell) + Vector2(x, y), HALF, shape, color)
+				_square(top, Vector2(cell) + Vector2(x, y), HALF, shape, colors[cell])
 	for edge in _rim(cells):
 		var from: Vector2 = edge.from
 		for i in 2:
@@ -224,7 +235,7 @@ static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Calla
 			var b: Vector2 = from + edge.along * HALF * (i + 1)
 			var inside: Vector2 = (a + b) / 2.0 - edge.out * QUARTER
 			_end_wall(under, a, b, shape.call(a, inside), shape.call(b, inside), edge.out, _is_stone(walls, edge.at))
-	_eaves(top, under, cells, shape, color)
+	_eaves(top, under, cells, shape, colors)
 
 
 # One square of it, folded whichever way the middle says.
@@ -283,18 +294,24 @@ static func _rim(cells: Dictionary) -> Array:
 	return out
 
 
-# What sticks out past the walls, with a board along the end of it.
-static func _eaves(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, color: Color) -> void:
+# What sticks out past the walls, with a board along the end of it. Each bit is the colour of the tile it's beside, or at a
+# corner the tile it's off the corner of.
+static func _eaves(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary) -> void:
 	var around := {}
+	var is_beside := {}
 	for cell in cells:
 		for x in range(-1, 5):
 			for y in range(-1, 5):
 				var small: Vector2i = cell * 4 + Vector2i(x, y)
 				if not cells.has(Vector2i((Vector2(small) / 4.0).floor())):
-					around[small] = true
+					var beside := x == clampi(x, 0, 3) or y == clampi(y, 0, 3)
+					if beside or not is_beside.has(small):
+						around[small] = colors[cell]
+					if beside:
+						is_beside[small] = true
 	for small in around:
 		var at := Vector2(small) * QUARTER
-		_square(top, at, QUARTER, shape, color)
+		_square(top, at, QUARTER, shape, around[small])
 		var middle := at + Vector2.ONE * QUARTER / 2.0
 		for side in Plot.SIDES:
 			var next: Vector2i = small + side
@@ -306,9 +323,9 @@ static func _eaves(top: Blocks, under: Blocks, cells: Dictionary, shape: Callabl
 			under.face([_up(ends[0], highs[0] - TRIM_DEEP), _up(ends[1], highs[1] - TRIM_DEEP), _up(ends[1], highs[1] + 0.01), _up(ends[0], highs[0] + 0.01)], Vector3(out.x, 0.0, out.y), PieceLook.TRIM)
 
 
-static func _flat(top: Blocks, under: Blocks, cells: Dictionary, color: Color, walls: Dictionary) -> void:
+static func _flat(top: Blocks, under: Blocks, cells: Dictionary, covers: Dictionary, walls: Dictionary) -> void:
 	for cell in cells:
-		top.face([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN].map(func(corner): return _up(Vector2(cell) + corner, DECK - 0.1)), Vector3.UP, color)
+		top.face([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN].map(func(corner): return _up(Vector2(cell) + corner, DECK - 0.1)), Vector3.UP, covers[cell])
 	var high := FRONT_HIGH + BASE - PieceLook.HIGH
 	for edge in _rim(cells):
 		var is_stone := _is_stone(walls, edge.at)

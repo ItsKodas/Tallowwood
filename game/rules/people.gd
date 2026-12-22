@@ -7,7 +7,7 @@ extends RefCounted
 # Anything new that keeps a player's name goes in rename too. test_rename's whole-game sweep looks for any that doesn't.
 
 # In state, keyed by a player's name. Players and staff share prepping.
-const KEYED := ["contacts", "heard", "work", "heading", "carrying"]
+const KEYED := ["contacts", "heard", "work", "heading", "carrying", "hands_on"]
 const KEYED_IN_PHONE := ["swapped", "rang"]
 const KEYED_IN_REPORT := ["drew", "built", "praised"]
 const LISTS_IN_REPORT := ["has_paid", "passed_out", "stored_for"]
@@ -74,6 +74,11 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				if basket.get("in_by") is Array and basket.in_by.has(from):
 					basket = basket.merged({"in_by": swapped(basket.in_by, from, to)}, true)
 				build = build.merged({"basket": basket}, true)
+			# A furnace knows when each person's bars are cool.
+			if build.get("cools_for") is Dictionary and build.cools_for.has(from):
+				var cools: Dictionary = build.cools_for.duplicate()
+				rekey(cools, from, to)
+				build = build.merged({"cools_for": cools}, true)
 			# An oven knows who put its tray in.
 			if build.get("tray") is Dictionary and not build.tray.is_empty():
 				build = build.merged({"tray": _with(build.tray, "in_by", from, to)}, true)

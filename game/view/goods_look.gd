@@ -20,6 +20,10 @@ const ROT := Color("6f7a4a")
 const ROT_MOULD := Color("8a9a62")
 const CHAR := Color("2b2623")
 const CHAR_ASH := Color("4a423c")
+# Pinker and brighter than bricks, so the two never look alike.
+const COPPER := Color("dd7f4e")
+const COPPER_SHADE := Color("a8542f")
+const COPPER_SHINE := Color("ffb98a")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -49,6 +53,12 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 				var off := Vector3((i % 2 + 0.5) / 2.0, 0.0, (i % 4 / 2 + 0.5) / 2.0)
 				var size := Vector3(across.x / 2.0, high, across.z / 2.0) - Vector3(0.025 if is_long else 0.05, 0.015, 0.05 if is_long else 0.025)
 				blocks.box(space.position + off * Vector3(across.x, 0.0, across.z) + Vector3.UP * (i / 4 + 0.5) * high, size, Paint.BRICKS[(i + i / 4) % 3])
+		"copper_sheets":
+			# Flat, one on another, each a little off the one below.
+			var thick := minf(across.y / FULL, 0.05)
+			for i in count:
+				var at := space.position + Vector3(across.x / 2.0 + luck.randf_range(-0.015, 0.015), (i + 0.5) * thick, across.z / 2.0 + luck.randf_range(-0.015, 0.015))
+				blocks.box(at, Vector3(across.x - 0.06, thick * 0.75, across.z - 0.06), [COPPER, COPPER_SHINE, COPPER_SHADE][i % 3])
 		"glass":
 			# Standing on edge with paper between, as glass travels.
 			var each := across.x / FULL
@@ -76,16 +86,23 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / BELL.x, across.y / BELL.y), across.z / BELL.z)
 			bell(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0))
+		"crockery", "tea_towels":
+			# One to a slot, as big as fits but no bigger than itself.
+			var most := CROCKERY if item == "crockery" else TEA_TOWELS
+			var by := minf(minf(minf(across.x / most.x, across.y / most.y), across.z / most.z) * 0.92, 1.0)
+			# On a shelf a rail of towels goes at the front, or the board above it hides all but its feet.
+			var back := most.z * by * 0.5 if item == "tea_towels" and by < 0.9 else across.z * 0.5
+			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, back), by)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
 			blocks.box(foot + Vector3.UP * long / 2.0, Vector3(0.06, long, 0.06), Paint.SLATS)
 			blocks.box(foot + Vector3(0.0, long - 0.04, -0.1), Vector3(0.24, 0.07, 0.2), Paint.STEEL)
-		Things.WATERING_CAN:
+		Things.WATERING_CAN, Things.COPPER_CAN:
 			# One, with its spout out along x so it looks like a can from up there. As big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / CAN_SIZE.z, across.y / CAN_SIZE.y), across.z / CAN_SIZE.x)
 			var by := minf(fits * 0.92, 1.0)
-			watering_can(blocks, space.position + Vector3(across.x * 0.5 - CAN_MIDDLE * by, 0.0, across.z * 0.5), by, Basis(Vector3.UP, PI / 2.0))
+			watering_can(blocks, space.position + Vector3(across.x * 0.5 - CAN_MIDDLE * by, 0.0, across.z * 0.5), by, Basis(Vector3.UP, PI / 2.0), COPPER if item == Things.COPPER_CAN else Paint.STEEL)
 		_:
 			var each := pow(across.x * across.y * across.z / FULL, 1.0 / 3.0)
 			var wide := maxi(roundi(across.x / each), 1)
@@ -137,7 +154,7 @@ static func radio(blocks: Blocks, foot: Vector3, by := 1.0, is_folded := false, 
 		blocks.box(foot + turn * (Vector3(0.2, 0.43, 0.08) * by) + lean * (Vector3.UP * 0.225 * by), Vector3.ONE * 0.035 * by, Paint.STEEL, lean)
 
 
-# A galvanised watering can: a round body with rolled bands, a handle over the top and a long spout out the front, towards z,
+# A watering can, galvanised unless metal says: a round body with rolled bands, a handle over the top and a long spout out the front, towards z,
 # with a rose on the end. Its feet are at foot and it's by times as big. CAN_SIZE is how big it is at full size, CAN_MIDDLE how
 # far forward its middle is from its feet, and CAN_GRIP where a hand holds it.
 const CAN_SIZE := Vector3(0.26, 0.38, 0.52)
@@ -146,17 +163,17 @@ const CAN_GRIP := Vector3(0.0, 0.36, -0.035)
 const WATER := Color("5f9fe0")
 
 
-static func watering_can(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+static func watering_can(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis.IDENTITY, metal := Paint.STEEL) -> void:
 	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
 		blocks.box(foot + turn * (middle * by), size * by, color, turn)
 	var round_it := func(bottom: Vector3, high: float, radius: float, top: float, color: Color, lean := Basis.IDENTITY) -> void:
 		blocks.tube(foot + turn * (bottom * by), high * by, radius * by, top * by, color, 8, turn * lean)
-	var dark := Paint.STEEL.darkened(0.22)
-	round_it.call(Vector3.ZERO, 0.26, 0.12, 0.11, Paint.STEEL)
+	var dark := metal.darkened(0.22)
+	round_it.call(Vector3.ZERO, 0.26, 0.12, 0.11, metal)
 	# Bands round the bottom and the top, and the water showing through the hole in the top.
 	round_it.call(Vector3.ZERO, 0.03, 0.125, 0.125, dark)
 	round_it.call(Vector3(0.0, 0.235, 0.0), 0.03, 0.116, 0.116, dark)
-	round_it.call(Vector3(0.0, 0.26, 0.0), 0.02, 0.11, 0.07, Paint.STEEL.lightened(0.12))
+	round_it.call(Vector3(0.0, 0.26, 0.0), 0.02, 0.11, 0.07, metal.lightened(0.12))
 	round_it.call(Vector3(0.0, 0.275, 0.0), 0.007, 0.05, 0.05, WATER.darkened(0.3))
 	# The handle, from the back up and over to the top.
 	put.call(Vector3(0.0, 0.31, -0.105), Vector3(0.03, 0.12, 0.03), dark)
@@ -165,7 +182,7 @@ static func watering_can(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis
 	# The spout, from low on the front, and the rose on the end of it.
 	var lean := Basis(Vector3.RIGHT, 0.9)
 	var spout := Vector3(0.0, 0.05, 0.1)
-	round_it.call(spout, 0.3, 0.024, 0.016, Paint.STEEL, lean)
+	round_it.call(spout, 0.3, 0.024, 0.016, metal, lean)
 	round_it.call(spout + lean * Vector3(0.0, 0.29, 0.0), 0.05, 0.018, 0.045, dark, lean)
 
 
@@ -188,6 +205,65 @@ static func bell(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
 	# The button.
 	blocks.tube(foot + Vector3.UP * 0.17 * by, 0.04 * by, 0.012 * by, 0.012 * by, Paint.STEEL, 5)
 	blocks.lump(foot + Vector3.UP * 0.225 * by, Vector3(0.05, 0.035, 0.05) * by, BRASS_SHINE, 6)
+
+
+# Hillcrest's crockery or tea towels, at foot and by times as big, the front to -z before it's turned.
+static func kitchen_piece(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	if item == "crockery":
+		_crockery(blocks, foot, by, turn)
+	else:
+		_tea_towels(blocks, foot, by, turn)
+
+
+# White plates with blue rims, stacked, and two cups beside them. CROCKERY is how big it
+# all is at full size, and bigger than life so it reads on a table.
+const CROCKERY := Vector3(0.46, 0.18, 0.28)
+const PLATE := Color("fff3d6")
+const PLATE_RIM := Color("4f7fc0")
+
+
+static func _crockery(blocks: Blocks, foot: Vector3, by: float, turn: Basis) -> void:
+	var disc := func(middle: Vector3, high: float, low: float, top: float, color: Color) -> void:
+		blocks.tube(foot + turn * (middle * by), high * by, low * by, top * by, color, 10, turn)
+	for i in 5:
+		disc.call(Vector3(-0.1, i * 0.034, 0.0), 0.022, 0.075, 0.125, PLATE if i % 2 == 0 else PLATE.darkened(0.12))
+	# The top one's blue rim, round a white middle.
+	disc.call(Vector3(-0.1, 0.158, 0.0), 0.006, 0.125, 0.125, PLATE_RIM)
+	disc.call(Vector3(-0.1, 0.164, 0.0), 0.006, 0.088, 0.088, PLATE)
+	# Two cups, one blue and one white, each with its handle out to the side.
+	for cup: Array in [[Vector3(0.12, 0.0, -0.065), PLATE_RIM], [Vector3(0.12, 0.0, 0.075), PLATE]]:
+		var at: Vector3 = cup[0]
+		disc.call(at, 0.13, 0.05, 0.064, cup[1])
+		disc.call(at + Vector3.UP * 0.13, 0.006, 0.046, 0.046, cup[1].darkened(0.35))
+		blocks.box(foot + turn * ((at + Vector3(0.08, 0.07, 0.0)) * by), Vector3(0.04, 0.07, 0.025) * by, cup[1], turn)
+
+
+# Three tea towels over a timber rail: red checks, a blue stripe and yellow, with their folds down the front.
+const TEA_TOWELS := Vector3(0.6, 0.42, 0.2)
+const TOWELS := [[Color("fff3d6"), Color("d94a3d")], [Color("dbe8f2"), Color("4f7fc0")], [Color("ffd45c"), Color("fff3d6")]]
+
+
+static func _tea_towels(blocks: Blocks, foot: Vector3, by: float, turn: Basis) -> void:
+	var put := func(middle: Vector3, size: Vector3, color: Color) -> void:
+		blocks.box(foot + turn * (middle * by), size * by, color, turn)
+	for x in [-0.28, 0.28]:
+		put.call(Vector3(x, 0.015, 0.0), Vector3(0.04, 0.03, 0.2), Paint.TIMBER_SHADE)
+		put.call(Vector3(x, 0.2, 0.0), Vector3(0.035, 0.4, 0.035), Paint.TIMBER)
+	put.call(Vector3(0.0, 0.39, 0.0), Vector3(0.6, 0.03, 0.03), Paint.SLATS)
+	for i in 3:
+		var x := (i - 1) * 0.17
+		var long := 0.27 + 0.03 * (i % 2)
+		var cloth: Color = TOWELS[i][0]
+		var stripe: Color = TOWELS[i][1]
+		for side in [-1.0, 1.0]:
+			put.call(Vector3(x, 0.41 - long / 2.0, side * 0.026), Vector3(0.15, long, 0.014), cloth if side < 0.0 else cloth.darkened(0.08))
+			# Stripes across near the bottom, on both sides, standing just proud of the cloth.
+			for y in [0.05, 0.1]:
+				put.call(Vector3(x, 0.41 - long + y, side * 0.034), Vector3(0.152, 0.024, 0.006), stripe)
+		put.call(Vector3(x, 0.412, 0.0), Vector3(0.15, 0.014, 0.066), cloth)
+	# The first is checked, so it has stripes down it too.
+	for x in [-0.21, -0.13]:
+		put.call(Vector3(x, 0.275, -0.035), Vector3(0.022, 0.27, 0.006), TOWELS[0][1])
 
 
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.
@@ -367,6 +443,25 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			# A paper sack, folded over at the top.
 			blocks.box(at + Vector3.DOWN * size.y * 0.05, size * Vector3(0.7, 0.85, 0.5), Paint.CHINA.darkened(0.04 * (number % 2)))
 			blocks.box(at + Vector3.UP * size.y * 0.4, size * Vector3(0.72, 0.08, 0.3), Paint.CUT_WOOD)
+			return
+		"copper_bits":
+			# Offcuts lying every way, with a short end of pipe among them.
+			var color: Color = [COPPER, COPPER_SHADE, COPPER_SHINE][number % 3]
+			if number % 3 == 0:
+				blocks.tube(at + off - Vector3.UP * size.y * 0.3, size.y * 0.6, size.x * 0.24, size.x * 0.24, color, 6)
+			else:
+				blocks.box(at + off + Vector3.DOWN * size.y * 0.1, size * Vector3(0.75, 0.35, 0.5), color, Basis(Vector3.UP, number * 0.9))
+			return
+		"copper_bars":
+			# Wider at the bottom, as they come out of a mould.
+			blocks.box(at + Vector3.DOWN * size.y * 0.2, size * Vector3(0.92, 0.55, 0.92), COPPER.darkened(0.08 * (number % 2)))
+			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.76, 0.28, 0.76), COPPER_SHINE.darkened(0.08 * (number % 2)))
+			return
+		"copper_sheets":
+			blocks.box(at, size * Vector3(0.96, 0.7, 0.96), [COPPER, COPPER_SHINE, COPPER_SHADE][number % 3])
+			return
+		Things.COPPER_CAN:
+			watering_can(blocks, at + Vector3.DOWN * size.y / 2.0, minf(size.y / CAN_SIZE.y, size.x / CAN_SIZE.x), Basis.IDENTITY, COPPER)
 			return
 		"wraps":
 			blocks.box(at, size * Vector3(0.9, 0.3, 0.9), Paint.CHINA)

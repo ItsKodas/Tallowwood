@@ -289,7 +289,7 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	for id: int in all_ids:
 		var why := Homestead.why_not_there(after, after.builds[id], spots, id, {"on": on})
 		if why == "":
-			why = Parking.why_not_lift(state, id)
+			why = Homestead.why_not_lift(state, id)
 		if why == "" and at_done:
 			why = Homestead.why_not_touch_seat(state, id)
 		if why == "" and at_done and Homestead.carried_by(state, id) != "":
@@ -477,9 +477,12 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 		var roofs := {}
 		for cell: Vector2i in rode.roofs:
 			var roof: Dictionary = state.roofs[cell]
-			roofs.get_or_add([roof.what, roof.of, roof.turn, roof.by], []).append(cell + off)
+			roofs.get_or_add([roof.what, roof.of, roof.turn, roof.by, roof.get("laid", 0)], []).append(cell + off)
 		for key: Array in roofs:
 			out.append({"do": "roof", "at": roofs[key][0], "cells": roofs[key], "what": key[0], "of": key[1], "turn": key[2], "by": key[3], "gives": {}})
+			# Copper's as old where it lands as it was.
+			if key[4] != 0:
+				out.back().laid = key[4]
 		for id: int in rode.strings:
 			var string: Dictionary = state.strings[id]
 			if string.from is Vector2i or string.to is Vector2i:

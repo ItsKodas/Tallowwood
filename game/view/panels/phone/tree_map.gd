@@ -7,8 +7,8 @@ extends Control
 
 signal picked(node: String)
 
-const COLORS := {"shop": Color("f2c14e"), "kitchen": Color("ff8a75"), "garden": Color("8fd694"), "making": Color("d9a074"), "yard": Color("8fb4d9"), "comfort": Color("cf9fe0")}
-const ICONS := {"shop": "sign", "kitchen": "fruit_cup", "garden": "watering_can", "making": "hammer", "yard": "path", "comfort": "camp_chair"}
+const COLORS := {"shop": Color("f2c14e"), "kitchen": Color("ff8a75"), "garden": Color("8fd694"), "making": Color("d9a074"), "yard": Color("8fb4d9"), "comfort": Color("cf9fe0"), "metal": Color("e2703a")}
+const ICONS := {"shop": "sign", "kitchen": "fruit_cup", "garden": "watering_can", "making": "hammer", "yard": "path", "comfort": "camp_chair", "metal": "copper_bars"}
 const WORDS := Brush.WORDS - 2
 const UNKNOWN := "?"
 # In chunky pixels: the way down beside each branch, under each row for links across, and the least and most of a node.
@@ -78,7 +78,7 @@ func rect_of(node: String) -> Rect2:
 
 
 # {node: Vector2i(lane, row)} for a branch's nodes: each a row below the last of its own branch it needs, straight under it
-# if there's room.
+# if there's room, and never level with or above what it needs on another branch, so links always run down.
 static func spots(branch: String, shown: Array) -> Dictionary:
 	var out := {}
 	for node: String in shown:
@@ -88,10 +88,17 @@ static func spots(branch: String, shown: Array) -> Dictionary:
 		for before: String in Unlocks.NODES[node].after:
 			if out.has(before) and out[before].y >= at.y:
 				at = out[before] + Vector2i(0, 1)
+			elif not out.has(before):
+				at.y = maxi(at.y, _depth(before) + 1)
 		while at in out.values():
 			at = Vector2i(at.x + 1, at.y) if at.x + 1 < LANES else Vector2i(0, at.y + 1)
 		out[node] = at
 	return out
+
+
+# How many nodes come before one, along the longest way down to it: its row, or near enough, on its own branch.
+static func _depth(node: String) -> int:
+	return Unlocks.NODES[node].after.reduce(func(most, before): return maxi(most, _depth(before) + 1), 0)
 
 
 func _lay_out() -> void:
@@ -114,7 +121,7 @@ func _lay_out() -> void:
 	var lane := (size.x - GUTTER * _each * Unlocks.BRANCHES.size()) / all_lanes
 	# Names go under the heads' icons only if they all fit.
 	var line := Brush.words_size("Ag", -1.0, WORDS).y
-	_has_names = Unlocks.BRANCHES.all(func(branch): return Brush.words_size(branch.capitalize(), -1.0, WORDS).x <= lane * lanes[branch] + GUTTER * _each - 2.0)
+	_has_names = Unlocks.BRANCHES.all(func(branch): return Brush.words_size(branch.capitalize(), -1.0, WORDS).x <= lane * lanes[branch] + GUTTER * _each - 1.0)
 	_head = 13.0 * _each + (line if _has_names else 0.0) + _each * 2.0
 	var under := capstones.size() * (CAPSTONE + GAP / 2.0) * _each
 	var room := size.y - _head - under

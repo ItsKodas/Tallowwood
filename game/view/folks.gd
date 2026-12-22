@@ -466,6 +466,16 @@ func milling() -> Dictionary:
 	return out
 
 
+# {player: [where they are, which of Messages.METAL]} for everyone else here who's at it.
+func at_metal() -> Dictionary:
+	var out := {}
+	for player in _last_heard:
+		var heard: Dictionary = _last_heard[player]
+		if player != Session.me and _people.has(player) and heard.get("work", "") in Messages.METAL and heard.get("position") is Vector2 and is_here(heard.position):
+			out[player] = [to_drawn(heard.position), heard.work]
+	return out
+
+
 # {player: where they are} for everyone who can be seen.
 func places() -> Dictionary:
 	var out := {}

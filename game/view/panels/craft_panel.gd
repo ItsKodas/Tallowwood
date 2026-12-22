@@ -3,7 +3,7 @@ extends ChunkyPanel
 
 # What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
 # of each are here, and one button makes as many as I ask. Only what I can make where I stand shows: what takes a workbench
-# only beside one. Anything I'm short of is greyed. Flour and bread aren't here: a hand mill and an oven have their own ways. Under them is what's being made, and by a bench what
+# only beside one. Anything I'm short of is greyed, and what Research hasn't opened isn't there. Flour and bread aren't here: a hand mill and an oven have their own ways. Under them is what's being made, and by a bench what
 # the biggest unfinished plans still need.
 
 signal closed
@@ -300,7 +300,7 @@ func refresh() -> void:
 	# Only what can be made here shows: by hand, or at the bench I'm beside. Dashed means short of something.
 	var at := 0
 	for item in squares:
-		squares[item].is_here = _by_hand(item) or _is_at(item)
+		squares[item].is_here = (_by_hand(item) or _is_at(item)) and Unlocks.is_item_open(Session.state, item)
 		squares[item].is_greyed = not _can_make(item)
 		if squares[item].is_here:
 			_grid.move_child(squares[item], at)

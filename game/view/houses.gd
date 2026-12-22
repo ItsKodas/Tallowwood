@@ -75,8 +75,10 @@ var preview := {}:
 		if preview != value:
 			preview = value
 			_is_old = true
-# [{cells, what, of, turn, node, top}]
+# [{cells, what, of, turn, ages, node, top}]
 var _roofs := []
+# The day they were last drawn for, as copper changes colour with its age.
+var _roofs_day := 0
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
 # The serving windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
@@ -174,6 +176,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	if _is_old:
 		_is_old = false
 		_fill()
+	elif _roofs_day != _state.get("day", 0):
+		_age_roofs()
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
@@ -568,8 +572,21 @@ func _fill() -> void:
 	_put_roofs()
 
 
-# One for each stretch that's all the same. They're only made again when they've changed.
+# A new day, so any copper that looks older now is drawn again. Any other roof stays as it is.
+func _age_roofs() -> void:
+	_roofs_day = _state.get("day", 0)
+	if _roofs.any(func(one): return one.ages != _ages_of(one)):
+		_put_roofs()
+
+
+func _ages_of(one: Dictionary) -> Dictionary:
+	return Roofs.ages(_state, one.cells) if one.of == Roofs.COPPER else {}
+
+
+# One for each stretch that's all the same. They're only made again when they've changed. Copper of different ages is still one
+# stretch, so it's one shape with one ridge: only the colour of each tile goes by its age.
 func _put_roofs() -> void:
+	_roofs_day = _state.get("day", 0)
 	var roofs: Dictionary = _state.get("roofs", {})
 	var wanted := []
 	var done := {}
@@ -586,6 +603,7 @@ func _put_roofs() -> void:
 	_roofs = []
 	for one in wanted:
 		one.walls = RoofLook.stones(one.cells, _state.walls)
+		one.ages = _ages_of(one)
 		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
 		if same.is_empty():
 			_roofs.append(one.merged(_make_roof(one)))
