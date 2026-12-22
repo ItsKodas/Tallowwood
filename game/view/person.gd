@@ -256,9 +256,9 @@ func stand_at(spot: Vector2, facing: float, seconds: float) -> void:
 	elif _sits >= 0.0 or high > 0.0 or flails or _lies >= 0.0 or _lying > 0.0:
 		_footing.turn_whole(to, seconds)
 	elif is_walking:
-		_footing.walk(to, atan2(went.x, went.y), _work != "", seconds)
+		_footing.walk(to, atan2(went.x, went.y), _work != "", _is_lit(), seconds)
 	else:
-		_footing.stand(to, _work != "", seconds)
+		_footing.stand(to, _work != "", _is_lit(), seconds)
 	visible = true
 	position = Vector3(spot.x, high, spot.y)
 	var turned := _footing.hips - hips

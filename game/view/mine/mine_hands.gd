@@ -22,6 +22,7 @@ const POINT := "Point your light at the slab"
 const CLOSER := "Get closer to mark the crack"
 const LIGHT_ON := "Turn your light on to find the crack"
 const NEARLY := "Something's showing. A bit further round"
+const HOLD_IT := "Hold your light there"
 const FURTHER := "The rest shows further round this side"
 const BACK_A_BIT := "Too far round. Come back a bit"
 const OTHER_SIDE := "The rest shows from the other side"
@@ -90,7 +91,7 @@ func _is_too_far() -> bool:
 	if face < 0 or absf(angle_difference(_folks.facing, (Mine.FACES[face].at - _folks.spot).angle())) > deg_to_rad(Slabs.LIT_AHEAD):
 		return false
 	var slab := Slabs.at(Session.state, face)
-	return slab.seen.keys().any(func(i): return not slab.chalked.has(i))
+	return not Slabs.showing(slab).is_empty()
 
 
 # What there is to work at for someone standing at spot, in the mine's own cells, facing that way: the slab in reach that's most in front of them.
@@ -151,7 +152,7 @@ func hint() -> Array:
 				return [{"words": NEEDS_PICKAXE}]
 			words = CLEAR_IT if _stage() == Slabs.CLEAR else BREAK_IT
 		Slabs.READ:
-			if not Slabs.showing(_slab(), _about(), _lit).is_empty():
+			if not Slabs.showing(_slab()).is_empty():
 				# In the dark, how to get my light back on comes first.
 				if not Session.state.people[Session.me].get("light_on", false) and not _lit.values().any(func(shows): return shows > 0.0):
 					return []
@@ -179,7 +180,7 @@ func _help_to_read() -> String:
 	var about := _about()
 	for i in about.stretches.size():
 		if not slab.chalked.has(i) and _lit[about.stretches[i].side] > 0.0:
-			return NEARLY
+			return HOLD_IT if _lit[about.stretches[i].side] >= 1.0 else NEARLY
 	# Round at a side with more to see already, it's only my light that's off it.
 	var away: Vector2 = _folks.spot - Mine.FACES[_face].at
 	var out: Vector2 = Mine.FACES[_face].out
@@ -225,7 +226,7 @@ func _do_next() -> bool:
 				said.emit(NEEDS_PICKAXE + ".")
 			return true
 		Slabs.READ:
-			if Slabs.showing(slab, _about(), _lit).is_empty():
+			if Slabs.showing(slab).is_empty():
 				said.emit(_help_to_read().trim_suffix(".") + ".")
 				return true
 			Session.ask("slab_chalk", {"face": _face, "n": slab.n})

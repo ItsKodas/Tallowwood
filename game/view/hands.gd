@@ -69,6 +69,8 @@ const MARK_FAR := Color("b3a78f")
 # Who I'm pointing at is this far to either side of their middle, and this high.
 const PERSON_WIDE := 0.3
 const PERSON_HIGH := 1.2
+# How far in front of me Use ahead looks for something to work at.
+const SPACE_AHEAD := 1.2
 # How high each thing stands, for pointing at it.
 const HEIGHTS := {"gum": 3.6, "wattle": 1.9, "boulder": 0.9, "bush": 0.7, "sapling": 0.8, "gum_stump": 0.35, "wattle_stump": 0.3}
 const BUILD_HEIGHT := 0.9
@@ -159,6 +161,8 @@ var cursor := Cursors.ARROW
 var drafting: Drafting
 # Where the pointer is on the ground: the 3D view's, or the map's while I'm building from it.
 var ground_under: Callable
+# Swinging at something, or picking it by hand, which turns me to it. It's still so between one swing and the next.
+var is_at_it := false
 # What the line through each place was found to meet this frame: {pointer: [[id, far, is_ground]]}.
 var _hits := {}
 var _hits_frame := -1
@@ -682,6 +686,11 @@ func person_at_pointer(people: Array) -> Person:
 	return best
 
 
+# Whether the mouse is on my own character, as drawn.
+func is_on_me() -> bool:
+	return _off_pointer(_folks.spot, PERSON_HIGH) < PERSON_WIDE
+
+
 # In the middle of a swing, or of holding the button down on something.
 func is_pressed_on() -> bool:
 	return _swing > 0.0 or _is_pressed and not target.is_empty()
@@ -717,7 +726,7 @@ func let_go() -> void:
 # Whether F hops me into Wal's cab: it's waiting at the stand, I'm at the stop at the land's west end, and I'm facing it.
 # Then it comes before anything else F would use.
 func can_hop_in() -> bool:
-	return Session.is_in() and faces_the_cab(Session.state, Session.me, _folks.spot, _folks.facing)
+	return Session.is_in() and faces_the_cab(Session.state, Session.me, _folks.spot, _folks.f_faces())
 
 
 # Facing the cab within this much (west, at the land's west end), the cab's what I mean.
@@ -746,7 +755,7 @@ func usable() -> int:
 	var best := 0
 	# Whether it's a pile, and how far off it is.
 	var least := [true, Homestead.REACH]
-	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
+	var ahead := _folks.spot + Vector2.from_angle(_folks.f_faces()) * 0.6
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		var rank := [Things.is_pile(build.what), Plot.far_from(ahead, Plot.area(build))]
@@ -769,7 +778,7 @@ func bell_behind() -> int:
 			continue
 		var far := _folks.spot.distance_to(Dishes.behind(Session.state, build))
 		var middle := Plot.middle_of(build)
-		var faces := _folks.spot.distance_to(middle) > 0.05 and Vector2.from_angle(_folks.facing).dot((middle - _folks.spot).normalized()) >= cos(FACES_THE_CAB)
+		var faces := _folks.spot.distance_to(middle) > 0.05 and Vector2.from_angle(_folks.f_faces()).dot((middle - _folks.spot).normalized()) >= cos(FACES_THE_CAB)
 		if far < least and (Dishes.is_behind(Session.state, build, _folks.spot) or faces and Dishes.can_serve_from(Session.state, build, _folks.spot)):
 			best = id
 			least = far
@@ -845,7 +854,7 @@ func seat_beside() -> int:
 	# Behind a bell on a picnic table, I'm there to serve. Away from the stop there's nothing to sit on of ours.
 	if _folks.is_away() or bell_behind() != 0:
 		return 0
-	var ahead := _folks.spot + Vector2.from_angle(_folks.facing) * 0.6
+	var ahead := _folks.spot + Vector2.from_angle(_folks.f_faces()) * 0.6
 	var best := 0
 	var least := INF
 	for id in Session.state.builds:
@@ -1615,6 +1624,7 @@ func _say_which_side() -> void:
 
 func _stop_working() -> void:
 	_folks.work = ""
+	is_at_it = false
 	_swing = 0.0
 	target = {}
 
@@ -1633,11 +1643,14 @@ func _is_by_hand(tool: String) -> bool:
 func _step_working(seconds: float) -> void:
 	var tool: String = _folks.held if Things.is_a_tool(_folks.held) else ""
 	var by_keys := Input.is_action_pressed("use_ahead") and _folks.keys.are_free()
-	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * 1.2 if by_keys and not _is_pressed else _ground(_pointer)
+	var aim := _folks.spot + Vector2.from_angle(_folks.facing) * SPACE_AHEAD if by_keys and not _is_pressed else _ground(_pointer)
 	if _was_pressed or not _is_pressed and not by_keys:
 		_is_gathering = false
 	if _swing <= 0.0:
 		target = {} if _folks.is_seated() else _pick(aim, tool, by_keys and not _is_pressed)
+		# Nothing where I point my light: what I walked up to, then.
+		if target.is_empty() and by_keys and not _is_pressed and _folks.has_light_out and not _folks.is_seated():
+			target = _pick(_folks.spot + Vector2.from_angle(_folks.walked) * SPACE_AHEAD, tool, true)
 	var door: Variant = _door_at_pointer() if _swing <= 0.0 else null
 	if _was_pressed and door != null:
 		_is_pressed = false
@@ -1682,7 +1695,8 @@ func _step_working(seconds: float) -> void:
 		_has_hit = false
 		_is_gathering = target.has("cell") or target.has("soil")
 		_folks.work = "hammer" if not _is_gathering else "" if _is_by_hand(tool) else tool
-	if _swing <= 0.0:
+	is_at_it = _swing > 0.0
+	if not is_at_it:
 		_folks.work = ""
 		return
 	_folks.pace = BY_HAND_SECONDS if _is_by_hand(tool) else Homestead.swing_seconds(Session.state.people[Session.me], Session.state.hour)
@@ -1702,6 +1716,7 @@ func _step_working(seconds: float) -> void:
 			Session.ask("swing", {"slot": slot, "cells": cells})
 	if _swing <= 0.0 and not wants:
 		_folks.work = ""
+		is_at_it = false
 
 
 # A row to water: Shift as the button goes down, with the can in my hand.

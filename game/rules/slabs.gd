@@ -53,6 +53,8 @@ const LIT_AHEAD := 32.0
 const FAINT_FROM := 30.0
 const SHOWS_FROM := 45.0
 const SHOWS_TO := 85.0
+# How long one light has to be on a side, in seconds, before its crack's seen for good. Friends' lights add up.
+const SEEN_AFTER := 0.4
 # What the host allows besides, as what it knows is a moment old.
 const KIND_BY := 10.0
 const KIND_TILES := 0.9
@@ -215,18 +217,31 @@ static func struck(slab: Dictionary, slab_shape: Dictionary, i: int, worth: int)
 
 
 # How well the crack on a face shows from each side, {"left", "right"} from 0 to 1, by everyone's lights. It's all there at 1, and
-# what's under that is only a hint of it. people is {name: {"at", "facing"}} in the mine's own cells. is_kind is for the host, which
-# hears where everyone is a moment late.
-static func raked(state: Dictionary, people: Dictionary, face: int, is_kind := false) -> Dictionary:
+# what's under that is only a hint of it. people is {name: {"at", "facing"}} in the mine's own cells.
+static func raked(state: Dictionary, people: Dictionary, face: int) -> Dictionary:
 	var out := {"left": 0.0, "right": 0.0}
 	for name: String in people:
-		var one := _rakes(state, name, people[name], face, is_kind)
+		var one := _rakes(state, name, people[name], face, false)
 		if one[1] > 0.0:
 			out[one[0]] = maxf(out[one[0]], one[1])
 	return out
 
 
-# Whether someone's light alone shows any of it fully.
+# How long each side's had a light showing its crack fully, {"left", "right"} in seconds, this much later. Every light on it counts, and
+# with none on it, it goes as it came.
+static func lit_for(had: Dictionary, state: Dictionary, people: Dictionary, face: int, seconds: float) -> Dictionary:
+	var lights := {"left": 0, "right": 0}
+	for name: String in people:
+		var one := _rakes(state, name, people[name], face, false)
+		if one[1] >= 1.0:
+			lights[one[0]] += 1
+	var out := {}
+	for side: String in lights:
+		out[side] = clampf(had.get(side, 0.0) + seconds * (lights[side] if lights[side] > 0 else -1), 0.0, SEEN_AFTER)
+	return out
+
+
+# Whether someone's light alone shows any of it fully. is_kind is for the host, which hears where everyone is a moment late.
 static func is_raking(state: Dictionary, name: String, person: Dictionary, face: int, is_kind := false) -> bool:
 	return _rakes(state, name, person, face, is_kind)[1] >= 1.0
 
@@ -250,9 +265,9 @@ static func _rakes(state: Dictionary, name: String, person: Dictionary, face: in
 	return [side, 1.0 if off >= SHOWS_FROM - by else 0.2 + 0.4 * (off - FAINT_FROM + by) / (SHOWS_FROM - FAINT_FROM)]
 
 
-# The stretches that can be chalked: a light's on them now, or has been since the slab came up.
-static func showing(slab: Dictionary, slab_shape: Dictionary, lit: Dictionary) -> Array:
-	return range(slab_shape.stretches.size()).filter(func(i): return not slab.chalked.has(i) and (slab.seen.has(i) or lit[slab_shape.stretches[i].side] >= 1.0))
+# The stretches that can be chalked: a light's been on them for long enough since the slab came up.
+static func showing(slab: Dictionary) -> Array:
+	return slab.seen.keys().filter(func(i): return not slab.chalked.has(i))
 
 
 # Who's working at a face.

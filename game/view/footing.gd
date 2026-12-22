@@ -24,8 +24,11 @@ const CLOSES := 0.45
 # How long a step round takes with little to turn and with a lot, and how high the foot comes up.
 const STEP_TAKES := Vector2(0.2, 0.06)
 const LIFTS := 0.075
-# Working, they hurry round, to be there before the swing lands.
+# Working, they hurry round, to be there before the swing lands. Aiming a light, their feet hurry nearly as much, and the rest of
+# them turns this many times as quickly, so the light's soon where they point it.
 const HURRIES := 0.55
+const AIMING := 0.6
+const AIMS_QUICKER := 1.6
 # The hips go a little of the way before the feet do.
 const HIPS_LEAD := 0.3
 const HIPS_LEAD_MOST := 0.22
@@ -75,14 +78,15 @@ func is_stepping() -> bool:
 
 
 # Standing on their own feet.
-func stand(to: float, is_working: bool, seconds: float) -> void:
+func stand(to: float, is_working: bool, is_aiming: bool, seconds: float) -> void:
 	_tell(to)
+	var quicker := AIMS_QUICKER if is_aiming else 1.0
 	var off := told - _middle()
 	_off_for = _off_for + seconds if absf(off) > SETTLES_FROM else 0.0
 	if absf(off) > (WORKS_FROM if is_working else STEPS_FROM) or _off_for > SETTLES_AFTER:
 		_is_coming_round = true
 	if _stepping < 0 and _is_coming_round:
-		_start_step(is_working)
+		_start_step(HURRIES if is_working else AIMING if is_aiming else 1.0)
 	if _stepping >= 0:
 		_through = minf(_through + seconds / _takes, 1.0)
 		feet[_stepping] = lerpf(_from, _to, smoothstep(0.0, 1.0, _through))
@@ -91,12 +95,12 @@ func stand(to: float, is_working: bool, seconds: float) -> void:
 		if _through >= 1.0:
 			lifted[_stepping] = 0.0
 			_stepping = -1
-	hips = lerpf(hips, _middle() + clampf(off * HIPS_LEAD, -HIPS_LEAD_MOST, HIPS_LEAD_MOST), 1.0 - exp(-HIPS * seconds))
-	_turn_shoulders(TWISTS, seconds)
+	hips = lerpf(hips, _middle() + clampf(off * HIPS_LEAD, -HIPS_LEAD_MOST, HIPS_LEAD_MOST), 1.0 - exp(-HIPS * quicker * seconds))
+	_turn_shoulders(seconds * quicker)
 
 
 # Going this way over the land, whichever way they face. With a tool swinging they twist enough already, so their hips stay nearer.
-func walk(to: float, way: float, is_working: bool, seconds: float) -> void:
+func walk(to: float, way: float, is_working: bool, is_aiming: bool, seconds: float) -> void:
 	_tell(to)
 	_down()
 	var off := angle_difference(told, way)
@@ -104,11 +108,12 @@ func walk(to: float, way: float, is_working: bool, seconds: float) -> void:
 	if _is_backing:
 		off = angle_difference(PI, off)
 	var most := WORKS_FROM if is_working else TWISTS
-	var soon := 1.0 - exp(-HIPS * seconds)
+	var quicker := AIMS_QUICKER if is_aiming else 1.0
+	var soon := 1.0 - exp(-HIPS * quicker * seconds)
 	hips = lerpf(hips, told + clampf(off, -most, most), soon)
 	for i in 2:
 		feet[i] = lerpf(feet[i], hips, soon)
-	_turn_shoulders(TWISTS, seconds)
+	_turn_shoulders(seconds * quicker)
 
 
 # Sitting, lying or off the ground, all of them turn together, and whatever they were twisted soon goes.
@@ -143,7 +148,7 @@ func _down() -> void:
 
 
 # The foot with further to go steps next, and from square the one on the side they're turning to, so the feet never cross.
-func _start_step(is_working: bool) -> void:
+func _start_step(hurries: float) -> void:
 	var gaps := [told - feet[0], told - feet[1]]
 	if maxf(absf(gaps[0]), absf(gaps[1])) < SQUARE:
 		_is_coming_round = false
@@ -158,10 +163,10 @@ func _start_step(is_working: bool) -> void:
 	_through = 0.0
 	_from = feet[foot]
 	_to = to
-	_takes = lerpf(STEP_TAKES.x, STEP_TAKES.y, clampf(inverse_lerp(0.4, 2.6, absf(told - _middle())), 0.0, 1.0)) * (HURRIES if is_working else 1.0)
+	_takes = lerpf(STEP_TAKES.x, STEP_TAKES.y, clampf(inverse_lerp(0.4, 2.6, absf(told - _middle())), 0.0, 1.0)) * hurries
 
 
-func _turn_shoulders(most: float, seconds: float) -> void:
+func _turn_shoulders(seconds: float) -> void:
 	var by := (told - shoulders) * (1.0 - exp(-SHOULDERS * seconds))
 	shoulders += clampf(by, -FASTEST * seconds, FASTEST * seconds)
-	shoulders = clampf(shoulders, hips - most, hips + most)
+	shoulders = clampf(shoulders, hips - TWISTS, hips + TWISTS)

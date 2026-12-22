@@ -4,11 +4,12 @@ extends Node3D
 # Everyone who lives here. Mine walks with the keys, and the others go where Session says.
 
 const TURN_SPEED := 14.0
-# Aiming a light with the mouse is quicker. Nearer than AIMS_NEAR the mouse is as good as on me and says nothing about which way,
-# and it counts for more and more until it's as far as AIMS_FAR, or the least move of it by my feet would spin me round.
-const AIM_SPEED := 20.0
+# Aiming a light with the mouse is quicker. Nearer than AIMS_NEAR the mouse is as good as on me and says nothing about which way.
+# Out to AIMS_FAR I'm a little slower, as the least move of it by my feet is a long way round.
+const AIM_SPEED := 30.0
 const AIMS_NEAR := 0.35
-const AIMS_FAR := 1.3
+const AIMS_FAR := 0.8
+const AIMS_SLOWEST := 0.35
 # Swinging, they stroll, and going sideways or back from what they face, this much slower again.
 const WORKS_ASIDE := 0.6
 # If the window freezes with a key held, carry on from there instead of leaping.
@@ -66,8 +67,13 @@ var held := ""
 var held_count := 1
 var work := ""
 var pace := Homestead.SWING_SECONDS
-# My flashlight's lit and nothing else says which way I face, so I aim it with the mouse, and walking doesn't turn me. Main says so.
+# My flashlight's lit and nothing else says which way I face, so that's for the mouse, and whether the mouse is pointing it at
+# anything just now: then walking doesn't turn me. Main says both.
+var has_light_out := false
 var aims_light := false
+# The way I last walked, and the way F goes by with my light out, which is that or the way I face. See Main._pick_f_way.
+var walked := 0.0
+var f_way := 0.0
 # Working out what to make. Everyone can see that.
 var is_thinking := false
 # How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
@@ -164,6 +170,8 @@ func enter(at: Vector2, my_facing: float) -> void:
 	clear()
 	spot = at
 	facing = my_facing
+	walked = my_facing
+	f_way = my_facing
 	# Everyone joins at the stop. Main isn't made again between games, so moves is taken afresh with each one.
 	place = Town.STOP
 	moves = Session.state.people[Session.me].get("moves", 0) if Session.state.get("people", {}).has(Session.me) else 0
@@ -553,8 +561,13 @@ func look_towards(there: Vector2, seconds: float) -> void:
 
 # Round to what I'm pointing my light at.
 func aim_at(there: Vector2, seconds: float) -> void:
-	var sure := smoothstep(AIMS_NEAR, AIMS_FAR, there.distance_to(spot))
+	var sure := lerpf(AIMS_SLOWEST, 1.0, smoothstep(AIMS_NEAR, AIMS_FAR, there.distance_to(spot)))
 	facing = wrapf(lerp_angle(facing, (there - spot).angle(), 1.0 - exp(-AIM_SPEED * sure * seconds)), -PI, PI)
+
+
+# Which way counts as in front of me for F, and for its hint.
+func f_faces() -> float:
+	return f_way if has_light_out else facing
 
 
 func step(seconds: float) -> void:
@@ -1014,6 +1027,7 @@ func _walk(seconds: float) -> void:
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
+	walked = direction.angle()
 	if work == "" and not aims_light:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
