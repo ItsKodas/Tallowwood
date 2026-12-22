@@ -254,6 +254,7 @@ func _ready() -> void:
 	hands.stands_on = _builds.on_cell
 	mine_hands.ground_under = screen.on_ground
 	mine_hands.wedges_asked.connect(open_wedges)
+	mine_hands.got.connect(_float_goods)
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
 	_fields.dug.connect(_land.show_dug)
@@ -1104,7 +1105,7 @@ func _step_mine_dark(delta: float) -> void:
 
 # The slabs, and what's being done to them.
 func _step_mine_slabs(delta: float) -> void:
-	_slab_look.step(delta)
+	_slab_look.step(delta, mine_hands.people())
 
 
 # In the mine I aim my light: standing still, I ease round to face the mouse. Walking, I face where I walk, as ever, and with the
@@ -1112,8 +1113,19 @@ func _step_mine_slabs(delta: float) -> void:
 func _aim_light(delta: float) -> void:
 	if panel is WedgeStrip:
 		folks.look_towards(Mine.FACES[panel.face].at, delta)
+		_strike_wedges(delta)
 	elif folks.can_walk() and folks.walking_keys() == Vector2.ZERO and folks.work == "" and _has_mouse() and get_viewport().gui_get_hovered_control() == null:
 		folks.look_towards(screen.on_ground(_pointer), delta)
+
+
+# While I'm striking wedges, my character's at it with a hammer, for everyone to see, and it comes down as mine does.
+func _strike_wedges(delta: float) -> void:
+	if not panel.is_busy():
+		return
+	folks.work = Things.HAMMER
+	folks.pace = Digging.BLOW_EVERY
+	if panel.since_blow() <= delta:
+		folks.land_mine()
 
 
 # Something's open to build: everyone's told, and its tab gets a dot until someone looks. Nodes of the tree that open, and
@@ -1195,6 +1207,8 @@ func _on_changed(change: Dictionary) -> void:
 		_orders_are_old = true
 	if change.do == "mine" and folks.place == Mine.IN_MINE:
 		_slab_look.heard(change)
+		if change.get("did", "") in ["loose", "strike", "break"]:
+			folks.land(change.by)
 		mine_hands.heard(change)
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
@@ -2302,7 +2316,7 @@ func _place_strip() -> void:
 
 # The wedges, for the slab I'm at. It closes once I walk off, or I'm not in the mine any more.
 func open_wedges(face: int) -> void:
-	_open(WedgeStrip.new(face, _sounds.play))
+	_open(WedgeStrip.new(face, _sounds.play, mine_hands.people))
 
 
 func _place_wedges() -> void:
