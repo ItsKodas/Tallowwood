@@ -336,7 +336,9 @@ func build(name: String, at: Vector2i) -> String:
 	var riders: Array[int] = []
 	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
 		riders = Tops.riders_at(state, at)
-	back.merge(Tops.given_back(state, riders))
+	var ridden := Tops.given_back(state, riders)
+	for item in ridden:
+		back[item] = back.get(item, 0) + ridden[item]
 	if not old.is_empty() and not old.get("old", false):
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
@@ -390,7 +392,9 @@ func take_down(name: String, at: Vector2i) -> String:
 		riders = Tops.riders_at(land.state, at)
 	var cost := Tops.given_back(land.state, riders)
 	if not piece.get("old", false):
-		cost.merge(Things.PIECES[piece.what].cost)
+		var own_cost: Dictionary = Things.PIECES[piece.what].cost
+		for item in own_cost:
+			cost[item] = cost.get(item, 0) + own_cost[item]
 	# Strings hung on a wall come down with it.
 	var strings := Strings.on_hook(land.state, at) if Edges.is_edge(at) else ([] as Array[int])
 	for string in strings:
@@ -413,9 +417,10 @@ func take_down(name: String, at: Vector2i) -> String:
 		# The last of each kind are the ones that didn't fit.
 		var short := lost.duplicate()
 		for i in range(riders.size() - 1, -1, -1):
-			var item: String = Things.BUILDS[land.state.builds[riders[i]].what].item
-			if short.get(item, 0) > 0:
-				short[item] -= 1
+			var gives := Things.given_back(land.state.builds[riders[i]].what)
+			if gives.keys().all(func(item): return short.get(item, 0) >= gives[item]):
+				for item in gives:
+					short[item] -= gives[item]
 				set_down.append(riders[i])
 	for id in riders:
 		if id in set_down:
