@@ -9,9 +9,16 @@ signal back
 
 const ABOUT := "$%d a cab. Click where to."
 const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
-# From this hour, how long there'd be there.
-const LATE_FROM := 15.0
+const PICKAXE := "Bring your pickaxe."
+# How to get back, for the phone in town or at the mine.
+const HOME := {Town.IN_TOWN: "Wal's cab home waits by the taxi sign in the main street. The last one's at five.",
+	Mine.IN_MINE: "Wal's cab home waits by the taxi sign in the yard. The last one's at five."}
+# From this hour, how long there'd be there. Digging takes longer than shopping, so it's said sooner for the mine, and in slabs.
+const LATE_FROM := {Town.IN_TOWN: 15.0, Mine.IN_MINE: 13.0}
 const LATE := "You'd have about %d minutes there."
+const FEW_SLABS := "Time for a few slabs before the last cab home."
+const ONE_SLAB := "Time for a slab or two before the last cab home."
+const FEW_FROM := 90.0
 const LEASE := "Lease it for $%d, paid once for the whole stop. Then you can dig copper there."
 const LEASE_BUTTON := "Lease the mine"
 const SURE := "Yes, $%d"
@@ -86,7 +93,8 @@ func refresh() -> void:
 	var state := Session.state
 	var is_leasing := _to == Mine.IN_MINE and not Lease.is_held(state)
 	var reason := Lease.why_not(state) if is_leasing else why_not(state, Session.me, _to)
-	ring_button.visible = not is_leasing
+	var here := Homestead.where_of(state, Session.me)
+	ring_button.visible = not is_leasing and not HOME.has(here)
 	lease_button.visible = is_leasing
 	var button := lease_button if is_leasing else ring_button
 	button.disabled = reason != ""
@@ -97,8 +105,9 @@ func refresh() -> void:
 	map.picked_place = _to
 	map.places = places(state)
 	map.cabs = TaxiMap.cabs_at(state, Pages.now(state))
-	_say(where_to, GOES[_to] + (" " + LEASE % Lease.cost(state) if is_leasing else ""))
-	_say(why, reason)
+	var more: String = LEASE % Lease.cost(state) if is_leasing else PICKAXE if _to == Mine.IN_MINE else ""
+	_say(where_to, HOME[here] if HOME.has(here) and not is_leasing else (GOES[_to] + " " + more).strip_edges())
+	_say(why, reason if button.visible else "")
 	_say(status_words, status(state))
 	_say(late, late_line(state, Session.me, _to))
 	_say(away, away_line(state))
@@ -141,14 +150,16 @@ static func status(in_state: Dictionary) -> String:
 	return ""
 
 
-# After 3 pm, while I could ring for a cab: the minutes from getting there, if I rang now, to the last cab home, rounded down
-# to 5.
+# After LATE_FROM, while I could ring for a cab: the time from getting there, if I rang now, to the last cab home. For town, in
+# minutes, rounded down to 5.
 static func late_line(in_state: Dictionary, me: String, to := Town.IN_TOWN) -> String:
 	var hour: float = in_state.hour
-	if hour < LATE_FROM or why_not(in_state, me, to) != "":
+	if hour < LATE_FROM[to] or why_not(in_state, me, to) != "":
 		return ""
 	var arrives := hour + Taxi.COMES + Taxi.WAITS + Taxi.RIDE
 	var minutes := snappedf((Taxi.LAST_HOME - arrives) * 60.0, 0.001)
+	if to == Mine.IN_MINE:
+		return FEW_SLABS if minutes >= FEW_FROM else ONE_SLAB
 	return LATE % maxi(floori(minutes / 5.0) * 5, 0)
 
 

@@ -15,6 +15,7 @@ signal cheered(text: String)
 # What the host's just put in my hands out of a slab, and where it stood.
 signal got(gives: Dictionary, at: Vector2)
 
+const HOP_IN := "Hop in, to go home"
 const CLEAR_IT := "Knock off the loose rock"
 const NEEDS_PICKAXE := "You need your pickaxe"
 const POINT := "Point your light at the slab"
@@ -139,7 +140,7 @@ func _stage() -> String:
 func hint() -> Array:
 	var now := target()
 	if now.has("cab"):
-		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
+		return [Keys.part("use_facing"), {"words": HOP_IN}]
 	_look(now.get("face", -1))
 	if _face < 0:
 		return [{"words": CLOSER}] if _is_too_far() else []

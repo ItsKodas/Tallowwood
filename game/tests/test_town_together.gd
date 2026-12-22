@@ -279,7 +279,7 @@ func test_old_save_plays_the_same(t):
 	for name in [SAM, JO]:
 		t.eq(Homestead.where_of(sam.state, name), Town.STOP, name)
 		t.ok(is_on_the_land(sam, name), "%s on the land" % name)
-	t.eq(Taxi.who_is_in_town(sam.world.state), [], "")
+	t.eq(Taxi.who_is_at(sam.world.state, Town.IN_TOWN), [], "")
 	run_until(func(): return again.state.town == sam.state.town)
 	t.eq(again.state.town, sam.state.town, "Jo has the same town")
 	sam.world.change({"do": "money", "money": 1000})

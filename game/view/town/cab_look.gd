@@ -97,7 +97,7 @@ static func view_now(in_state: Dictionary, since_clock: float) -> float:
 	return Pages.now(in_state) + minf(since_clock, 2.0 * Homestead.CLOCK_SECONDS) / Day.SECONDS_AN_HOUR
 
 
-# Where the cabs are drawn in a place, at now: up to two {at, facing, key, id}, in the place's own cells. key is the cab's
+# Where the cabs are drawn in a place, at now: {at, facing, key, id}, in the place's own cells. key is the cab's
 # ("out", "home", "mine", "last"), or "parked" for the one at the rank. A pose that's after the cab's ride is over, drawn from what the
 # view saw, has after true. One that's another cab as well, as the cab pulling in is the one a friend's just hopped into at the
 # rank, has also, with that cab's key.
@@ -217,7 +217,7 @@ static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, ca
 			continue
 		var id := "%s@%s" % [key, cab.at]
 		var takes_lane := _lane(seen, id, cars)
-		var to := _target(seen, Town.STOP, key, id, func(): return _behind_stand() if _stand_is_held(in_state, seen, key, cab.at, now, clears(takes_lane)) else Taxi.STAND)
+		var to := _target(seen, Town.STOP, key, id, func(): return _behind_stand(in_state, seen, key) if _stand_is_held(in_state, seen, key, cab.at, now, clears(takes_lane)) else Taxi.STAND)
 		if Taxi.is_dropping_off(cab):
 			_arrived(seen, Town.STOP, key, cab.at, to)
 		else:
@@ -240,7 +240,7 @@ static func _at_the_stand(in_state: Dictionary, now: float, seen: Dictionary, ca
 				if not seen.has("to:%s" % id):
 					seen.erase("clears:%s:out" % Town.STOP)
 				var takes_lane := _lane(seen, id, cars)
-				var to := _target(seen, Town.STOP, "out", id, func(): return _behind_stand() if _stand_is_held(in_state, seen, "out", to_town.at, now, clears(takes_lane)) else Taxi.STAND)
+				var to := _target(seen, Town.STOP, "out", id, func(): return _behind_stand(in_state, seen, "out") if _stand_is_held(in_state, seen, "out", to_town.at, now, clears(takes_lane)) else Taxi.STAND)
 				seen["gets there:%s:out" % Town.STOP] = to_town.at
 				out.append(_pulling_up(left, "out", id, takes_lane, to))
 		"waiting":
@@ -400,8 +400,20 @@ static func clears(takes_lane: bool) -> float:
 	return sqrt(Taxi.SIZE.x / a + Taxi.SIZE.x / b) + CLEARS_MARGIN
 
 
-static func _behind_stand() -> Vector2:
-	return Taxi.STAND + Vector2(BEHIND, 0.0)
+# Where the cab key stops with the stand taken: behind it, and behind any other cab home that's stopped there or heading there, as
+# the ones from town and the mine can get back together.
+static func _behind_stand(in_state: Dictionary, seen: Dictionary, key: String) -> Vector2:
+	var furthest: float = Taxi.STAND.x
+	for other: String in Taxi.HOMEWARD:
+		if other == key:
+			continue
+		var cab := Taxi.cab_of(in_state, other)
+		var to: Variant = seen.get("to:%s@%s" % [other, cab.at]) if cab.get("doing", "") == "going" else null
+		if to == null:
+			to = seen.get("arrived:%s:%s" % [Town.STOP, other], {}).get("to")
+		if to is Vector2:
+			furthest = maxf(furthest, to.x)
+	return Vector2(furthest + BEHIND, Taxi.STAND.y)
 
 
 # When a cab home that's dropped everyone at the stop sets off, in game hours, or INF while it's waiting. At the stand it
@@ -609,6 +621,7 @@ static func follow_all(looks: Array, in_state: Dictionary, now: float, place: St
 			left.remove_at(i)
 		else:
 			free.append(look)
+	# The rest go to whichever drawings are free, the one I'm riding in first, as poses has them.
 	for look: CabLook in free:
 		look.show_pose(left.pop_front() if not left.is_empty() else {})
 	return all

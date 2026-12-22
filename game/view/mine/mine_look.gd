@@ -410,17 +410,17 @@ func _yard_things() -> MeshInstance3D:
 	var blocks := Blocks.new()
 	for cell in Mine.RAILS:
 		_rails(blocks, cell)
-	blocks.box(Vector3(Mine.SIGNPOST.x, 0.8, Mine.SIGNPOST.y), Vector3(Mine.POST.x, 1.6, Mine.POST.y), POST)
-	blocks.box(Vector3(Mine.SIGNPOST.x, 1.35, Mine.SIGNPOST.y + 0.1), Vector3(1.5, 0.56, 0.06), BOARD)
+	blocks.box(Vector3(Mine.SIGNPOST.x, 0.9, Mine.SIGNPOST.y), Vector3(Mine.POST.x, 1.8, Mine.POST.y), POST)
+	blocks.box(Vector3(Mine.SIGNPOST.x, 1.5, Mine.SIGNPOST.y + 0.1), Vector3(2.0, 0.76, 0.06), BOARD)
 	for grid in Mine.GRIDS:
 		_grid(blocks, Rect2(grid))
 	var out := blocks.node()
 	var words := Blocks.new()
 	var rows := PixelFont.rows_of(CabLook.TAXI_WORDS)
-	var dot := Vector2.ONE * (1.24 / (rows[0] as String).length())
+	var dot := Vector2.ONE * (1.7 / (rows[0] as String).length())
 	TownThingsLook._words(words, rows, CabLook.ROOF_WORDS, Vector3(0.0, rows.size() * dot.y / 2.0, 0.0), dot)
 	var on_board := words.node()
-	on_board.position = Vector3(Mine.SIGNPOST.x, 1.35, Mine.SIGNPOST.y + 0.135)
+	on_board.position = Vector3(Mine.SIGNPOST.x, 1.5, Mine.SIGNPOST.y + 0.135)
 	# It's read from the track.
 	on_board.rotation.y = PI
 	out.add_child(on_board)

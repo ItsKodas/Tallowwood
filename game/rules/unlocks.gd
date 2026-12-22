@@ -224,6 +224,7 @@ const WORDS := {
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
 	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
 	"made": ["Make something", "Make %s things"],
+	"mined": ["Dig a lump of copper ore", "Dig %s lumps of copper ore"],
 	"scrapped": ["Get a copper bit from scrap", "Get %s copper bits from scrap"],
 	"poured": ["Pour a copper bar", "Pour %s copper bars"],
 	"metal": ["Build something with copper in it", "Build %s things with copper in them"],
@@ -742,6 +743,9 @@ static func next_deed(state: Dictionary, business: String, stand: Dictionary) ->
 	for deed: String in TIERS:
 		var tier := int(state.get("tiers", {}).get(deed, 0))
 		if TIERS[deed][0] != business or tier >= WEIGHTS.size():
+			continue
+		# Not one nobody can do yet.
+		if deed == "mined" and not Lease.is_held(state):
 			continue
 		var share := value(state, deed, stand) / float(TIERS[deed][1][tier])
 		# What's done and waiting for dawn comes after anything still to do.

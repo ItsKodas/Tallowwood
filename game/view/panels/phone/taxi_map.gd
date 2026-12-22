@@ -9,6 +9,8 @@ signal picked(place: String)
 const WORDS := Brush.WORDS - 2
 # How big it is, in the phone's units. Everything on it is placed by its share of that.
 const HIGH := 192.0
+# The fewest chunky pixels high, however small the window, so the places never run into each other's names.
+const LEAST_CELLS := 84.0
 # How each place is drawn, where, how big its picture is in chunky pixels, and whether its name goes over it.
 const PLACES := {
 	Town.STOP: {"at": Vector2(0.80, 0.755), "size": Vector2(26, 15), "over": false},
@@ -207,7 +209,8 @@ func _name_at(place: String) -> Vector2:
 	var tall := Brush.words_size("Ag", -1.0, WORDS).y
 	var wide := _name_wide(place)
 	var x := clampf(rect.get_center().x - wide / 2.0, _each * 2.0, maxf(size.x - wide - _each * 2.0, 0.0))
-	return Vector2(x, rect.position.y - tall - _each * 2.0 if PLACES[place].over else rect.end.y + _each * 2.0)
+	var y := rect.position.y - tall - _each * 2.0 if PLACES[place].over else rect.end.y + _each * 2.0
+	return Vector2(x, clampf(y, 0.0, maxf(size.y - tall, 0.0)))
 
 
 func _draw_ring(rect: Rect2, color: Color) -> void:
@@ -231,6 +234,7 @@ func _paint() -> void:
 	if not is_inside_tree():
 		return
 	_each = Brush.new(self).each
+	custom_minimum_size.y = maxf(HIGH, LEAST_CELLS * _each)
 	var cells := Vector2i((size / _each).floor())
 	if cells.x < 8 or cells.y < 8 or _land != null and Vector2i(_land.get_size()) == cells:
 		return

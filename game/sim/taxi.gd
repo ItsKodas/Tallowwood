@@ -68,6 +68,8 @@ const LINGERS := 0.1
 const NOT_RUNNING := "Wal's runs from 8:30 am to 4 pm."
 const ON_ITS_WAY := "Wal's already on the way."
 const WAITING := "Wal's cab is waiting by the road."
+# While there's a cab for somewhere else.
+const ELSEWHERE := "Wal's taking someone to %s first. Ring again once he's gone."
 const JUST_BEEN := "Wal's only just left. Give him a minute."
 const NOT_YOURS := "Whoever's in the cab first says when to go."
 const NO_CAB := "There's no cab to get into."
@@ -191,12 +193,7 @@ static func home_spot(in_state: Dictionary, i: int) -> Vector2:
 	return Vector2(clampf(floorf(stand.x) + 0.5 + off, 1.5, Plot.SIZE.x - 1.5), 0.5)
 
 
-# Who's here and in town, or in a cab to or from it.
-static func who_is_in_town(in_state: Dictionary) -> Array:
-	return who_is_at(in_state, Town.IN_TOWN)
-
-
-# The same for any of RANKS.
+# Who's here and at one of RANKS, or in a cab to or from it.
 static func who_is_at(in_state: Dictionary, place: String) -> Array:
 	return who_is_away(in_state).filter(func(name): return place in [Homestead.where_of(in_state, name), rides_for(in_state, name)])
 
@@ -231,6 +228,8 @@ static func why_not_ring(in_state: Dictionary, name: String, to := Town.IN_TOWN)
 		return NOT_RUNNING
 	var out := cab_of(in_state, "out")
 	if not out.is_empty():
+		if goes_to(out) != to and out.doing != "going":
+			return ELSEWHERE % TownWords.THERE[goes_to(out)]
 		return WAITING if out.doing == "waiting" else JUST_BEEN if out.doing == "going" else ON_ITS_WAY
 	if Pages.now(in_state) < in_state.get("taxi", {}).get("empty_until", 0.0):
 		return JUST_BEEN
