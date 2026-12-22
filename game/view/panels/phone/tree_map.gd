@@ -22,15 +22,17 @@ const CAPSTONE := 17.0
 const TRACK := 2.0
 # A branch is never more nodes across than this: any more go down a row.
 const LANES := 2
-# Along the bottom while there are later chapters' nodes to come.
-const GROWS := "The tree grows with each chapter"
 const NOT_YET := Color(0.55, 0.55, 0.6)
+# Later chapters' nodes: nearly black.
+const FAR := Color("100d18")
+const FAR_EDGE := Color("2e2a3c")
+const FAR_WORDS := Color("7d7893")
 const TICK := ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
 
 # Where the pictures of builds are drawn: Main's, so they outlive the phone. Without it there are none.
 static var shots: Node = null
 
-# {node: {at: Unlocks.OPEN, NEXT or LATER, in, cost, shows: what's pictured or "", tip}}, only those that show.
+# {node: {at: Unlocks.OPEN, NEXT or LATER, is_far: a later chapter's, in, cost, shows: what's pictured or "", tip}}.
 var nodes := {}:
 	set(value):
 		if nodes != value:
@@ -235,15 +237,12 @@ func _draw() -> void:
 			if (link.to == picked_node) == is_picked:
 				var is_met: bool = nodes[link.from].at == Unlocks.OPEN
 				var color: Color = COLORS[Unlocks.branch_of(link.from)]
-				_draw_line(link.line, Brush.LIGHT if is_picked else color if is_met else color.darkened(0.4))
+				_draw_line(link.line, Brush.LIGHT if is_picked else color if is_met else color.darkened(0.75 if nodes[link.to].is_far else 0.4))
 	for node: String in _rects:
 		if Unlocks.branch_of(node) == "":
 			_draw_capstone(brush, node)
 		else:
 			_draw_node(brush, node)
-	if nodes.size() < Unlocks.NODES.size():
-		var need := Brush.words_size(GROWS, size.x, WORDS)
-		Brush.write(self, GROWS, Vector2(0.0, size.y - need.y + Brush.line_up(WORDS)), Chunky.FAINT, WORDS, size.x, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_head(brush: Brush, branch: String) -> void:
@@ -277,18 +276,22 @@ func _box(brush: Brush, node: String, color: Color) -> void:
 	var rect: Rect2 = _rects[node]
 	var fill := color.darkened(0.6) if it.at == Unlocks.OPEN else PlainLook.FIELD
 	var edge := color if it.at == Unlocks.OPEN else PlainLook.HIGHLIGHT if it.at == Unlocks.NEXT else PlainLook.FAINT.darkened(0.5)
+	if it.is_far:
+		fill = FAR
+		edge = FAR_EDGE
 	brush.box(rect, fill.lightened(0.12) if node == _hover else fill, Brush.LIGHT if node == _hover else edge, true)
 	if node == picked_node:
 		_draw_ring(rect)
 
 
-# Open: its picture and a tick. Can be bought: its picture, dimmer, and how full it is. Anything else: a question mark.
+# Open: its picture and a tick. Can be bought: its picture, dimmer, and how full it is. Anything else: only its name,
+# or as much of it as fits.
 func _draw_node(brush: Brush, node: String) -> void:
 	var it: Dictionary = nodes[node]
 	var rect: Rect2 = _rects[node]
 	_box(brush, node, COLORS[Unlocks.branch_of(node)])
 	if it.at == Unlocks.LATER:
-		_write_in(UNKNOWN, rect, Chunky.FAINT)
+		_write_in(Brush.trimmed(Unlocks.node_name(node), rect.size.x - _each, WORDS), rect, FAR_WORDS if it.is_far else Brush.LIGHT)
 		return
 	var is_open: bool = it.at == Unlocks.OPEN
 	var inside := rect.grow(-_each * 2.0)
@@ -352,7 +355,7 @@ func _draw_capstone(brush: Brush, node: String) -> void:
 	var has_name := wide + lights + _each * 8.0 <= rect.size.x
 	var x := rect.position.x + (rect.size.x - lights - (wide + _each * 4.0 if has_name else 0.0)) / 2.0
 	if has_name:
-		_write_in(name, Rect2(x, rect.position.y, wide, rect.size.y), Brush.LIGHT, Brush.WORDS)
+		_write_in(name, Rect2(x, rect.position.y, wide, rect.size.y), FAR_WORDS if it.is_far else Brush.LIGHT, Brush.WORDS)
 		x += wide + _each * 4.0
 	for before: String in needs:
 		var is_met: bool = nodes.get(before, {}).get("at", Unlocks.LATER) == Unlocks.OPEN

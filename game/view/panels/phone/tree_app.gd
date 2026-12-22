@@ -10,6 +10,7 @@ const HOW := "Deeds pay every player points. Click a node to see it and chip you
 const ALL_OPEN := "Everything's open on this land, so there's no tree."
 const YOURS := "You've %d point%s"
 const SECRET := "What it opens is a mystery till you can chip in."
+const COMES_LATER := "Still to come, in chapter %d."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
 const GUIDE_FREE := "The first-days guide opens this free."
@@ -119,7 +120,7 @@ func go_to(page: Variant) -> void:
 		refresh()
 
 
-# Shows a node, if it's one that shows yet.
+# Shows a node, if there is one.
 func pick(node: String) -> void:
 	if map.nodes.has(node):
 		map.picked_node = node
@@ -176,24 +177,30 @@ static func balance_of(state: Dictionary, player: String) -> int:
 	return maxi(Unlocks.balance(state, player), 0) if player != "" else 0
 
 
-# What the map shows of each node up to this chapter. What's in one that can't be bought yet is never told, and later
-# chapters' aren't there at all.
+# What the map shows of each node. One that can't be bought yet only says roughly what it's about, never what's in it, and
+# later chapters' are blacked out (is_far).
 static func shown_nodes(state: Dictionary, stand: Dictionary) -> Dictionary:
 	var out := {}
 	for node: String in Unlocks.NODES:
-		if Unlocks.NODES[node].chapter > int(state.get("chapter", 1)) and not state.nodes.has(node):
-			continue
 		var is_open: bool = state.nodes.has(node)
 		var is_next := not is_open and Unlocks.why_not(state, node, stand) == ""
 		var inside := Unlocks.things_in(node) if is_open or is_next else []
 		var price := Unlocks.cost(state, node)
 		var many := Unlocks.chipped_in(state, node)
 		var told := Things.names(inside.map(func(what): return Unlocks.thing_name(what))) if not inside.is_empty() else TreeMap.UNKNOWN
-		if Unlocks.NODES[node].has("capstone"):
+		var is_far := is_to_come(state, node)
+		if is_far:
+			told = COMES_LATER % Unlocks.NODES[node].chapter
+		elif Unlocks.NODES[node].has("capstone"):
 			told = NEW_CHAPTER
-		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "in": many, "cost": price,
+		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "is_far": is_far, "in": many, "cost": price,
 			"shows": inside[0] if not inside.is_empty() else "", "tip": "%s: %s%s" % [Unlocks.node_name(node), told, "\n" + IN % [many, price] if is_next else ""]}
 	return out
+
+
+# Whether it's in a later chapter than the stop's in, and not open anyway.
+static func is_to_come(state: Dictionary, node: String) -> bool:
+	return Unlocks.NODES[node].chapter > int(state.get("chapter", 1)) and not state.nodes.has(node)
 
 
 # What the panel says, as plain parts (see _fill).
@@ -204,7 +211,9 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 	var why := Unlocks.why_not(state, node, stand)
 	var is_open: bool = state.nodes.has(node)
 	var out := [["title", Unlocks.node_name(node), "Open" if is_open else ""]]
-	if it.has("capstone"):
+	if is_to_come(state, node):
+		out.append(["words", COMES_LATER % it.chapter, Brush.LIGHT])
+	elif it.has("capstone"):
 		out.append(["words", NEW_CHAPTER, Brush.LIGHT])
 	elif Unlocks.is_secret(state, node, stand):
 		out.append(["words", SECRET, Chunky.FAINT])
@@ -226,6 +235,8 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 			needs.append(["check", Unlocks.node_name(before), state.nodes.has(before), ""])
 	if why != "":
 		out.append_array(needs)
+	if is_to_come(state, node):
+		return out
 	if it.has("capstone") and why != "":
 		var cap: Dictionary = Unlocks.CHAPTERS[it.capstone - 1]
 		for deed: Array in Unlocks.scaled(state, cap.needs):

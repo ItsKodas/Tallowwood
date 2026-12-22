@@ -101,37 +101,37 @@ const THINGS := {
 
 # The stop's tree, a branch for each way of running a stop. A node opens what's in it (THINGS) for the whole stop once the
 # points players chip into it reach its cost times the crew (cost_crew()). after is the nodes it needs first. Its things show
-# from its chapter on. capstone is the chapter it ends: it needs that chapter's capstone deeds, and opening it starts the next.
+# from its chapter on. name is roughly what it's about, and shows from the start. capstone is the chapter it ends: it needs that chapter's capstone deeds, and opening it starts the next.
 const BRANCHES := ["shop", "kitchen", "garden", "making", "yard", "comfort"]
 const NODES := {
-	"shop_1": {"chapter": 1, "cost": 3, "after": []},
-	"shop_2": {"chapter": 2, "cost": 6, "after": ["shop_1"]},
-	"shop_3": {"chapter": 3, "cost": 8, "after": ["shop_2"]},
-	"shop_4": {"chapter": 3, "cost": 24, "after": ["shop_3"]},
-	"kitchen_1": {"chapter": 1, "cost": 4, "after": []},
-	"kitchen_2": {"chapter": 2, "cost": 6, "after": ["kitchen_1"]},
-	"kitchen_3": {"chapter": 3, "cost": 8, "after": ["kitchen_2"]},
-	"kitchen_4": {"chapter": 3, "cost": 24, "after": ["kitchen_3", "shop_3"]},
-	"kitchen_5": {"chapter": 3, "cost": 34, "after": ["kitchen_4", "comfort_4"]},
-	"garden_1": {"chapter": 2, "cost": 5, "after": []},
-	"garden_2": {"chapter": 3, "cost": 8, "after": ["garden_1"]},
-	"garden_3": {"chapter": 3, "cost": 22, "after": ["garden_2"]},
-	"garden_4": {"chapter": 3, "cost": 34, "after": ["garden_3", "yard_4"]},
-	"making_1": {"chapter": 2, "cost": 6, "after": []},
-	"making_2": {"chapter": 3, "cost": 8, "after": ["making_1", "garden_1"]},
-	"making_3": {"chapter": 3, "cost": 24, "after": ["making_2", "kitchen_2"]},
-	"making_4": {"chapter": 3, "cost": 9, "after": ["making_1"]},
-	"yard_1": {"chapter": 2, "cost": 5, "after": []},
-	"yard_2": {"chapter": 2, "cost": 8, "after": ["yard_1"]},
-	"yard_3": {"chapter": 2, "cost": 8, "after": ["yard_1"]},
-	"yard_4": {"chapter": 3, "cost": 9, "after": ["yard_1"]},
-	"yard_5": {"chapter": 3, "cost": 10, "after": ["yard_2"]},
-	"yard_6": {"chapter": 3, "cost": 24, "after": ["yard_4", "making_1"]},
-	"comfort_1": {"chapter": 1, "cost": 3, "after": []},
-	"comfort_2": {"chapter": 2, "cost": 6, "after": ["comfort_1"]},
-	"comfort_3": {"chapter": 2, "cost": 8, "after": ["comfort_2"]},
-	"comfort_4": {"chapter": 3, "cost": 8, "after": ["comfort_2"]},
-	"comfort_5": {"chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
+	"shop_1": {"name": "Service", "chapter": 1, "cost": 3, "after": []},
+	"shop_2": {"name": "Shelves", "chapter": 2, "cost": 6, "after": ["shop_1"]},
+	"shop_3": {"name": "Menus", "chapter": 3, "cost": 8, "after": ["shop_2"]},
+	"shop_4": {"name": "Tips", "chapter": 3, "cost": 24, "after": ["shop_3"]},
+	"kitchen_1": {"name": "Cooking", "chapter": 1, "cost": 4, "after": []},
+	"kitchen_2": {"name": "Counter", "chapter": 2, "cost": 6, "after": ["kitchen_1"]},
+	"kitchen_3": {"name": "Frying", "chapter": 3, "cost": 8, "after": ["kitchen_2"]},
+	"kitchen_4": {"name": "Warming", "chapter": 3, "cost": 24, "after": ["kitchen_3", "shop_3"]},
+	"kitchen_5": {"name": "Grill", "chapter": 3, "cost": 34, "after": ["kitchen_4", "comfort_4"]},
+	"garden_1": {"name": "Hay", "chapter": 2, "cost": 5, "after": []},
+	"garden_2": {"name": "Water", "chapter": 3, "cost": 8, "after": ["garden_1"]},
+	"garden_3": {"name": "Flowers", "chapter": 3, "cost": 22, "after": ["garden_2"]},
+	"garden_4": {"name": "Ponds", "chapter": 3, "cost": 34, "after": ["garden_3", "yard_4"]},
+	"making_1": {"name": "Storage", "chapter": 2, "cost": 6, "after": []},
+	"making_2": {"name": "Milling", "chapter": 3, "cost": 8, "after": ["making_1", "garden_1"]},
+	"making_3": {"name": "Baking", "chapter": 3, "cost": 24, "after": ["making_2", "kitchen_2"]},
+	"making_4": {"name": "Bricks", "chapter": 3, "cost": 9, "after": ["making_1"]},
+	"yard_1": {"name": "Fences", "chapter": 2, "cost": 5, "after": []},
+	"yard_2": {"name": "Parking", "chapter": 2, "cost": 8, "after": ["yard_1"]},
+	"yard_3": {"name": "Lights", "chapter": 2, "cost": 8, "after": ["yard_1"]},
+	"yard_4": {"name": "Paving", "chapter": 3, "cost": 9, "after": ["yard_1"]},
+	"yard_5": {"name": "Trucks", "chapter": 3, "cost": 10, "after": ["yard_2"]},
+	"yard_6": {"name": "Decks", "chapter": 3, "cost": 24, "after": ["yard_4", "making_1"]},
+	"comfort_1": {"name": "Windows", "chapter": 1, "cost": 3, "after": []},
+	"comfort_2": {"name": "Seating", "chapter": 2, "cost": 6, "after": ["comfort_1"]},
+	"comfort_3": {"name": "Beds", "chapter": 2, "cost": 8, "after": ["comfort_2"]},
+	"comfort_4": {"name": "Picnics", "chapter": 3, "cost": 8, "after": ["comfort_2"]},
+	"comfort_5": {"name": "Festive", "chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
 	# Nobody gets here by one business alone.
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
@@ -507,9 +507,9 @@ static func things_in(node: String) -> Array:
 	return THINGS.keys().filter(func(what): return THINGS[what].get("node", "") == node)
 
 
-# "Kitchen 3", or the Café.
+# "Frying", or the Café.
 static func node_name(node: String) -> String:
-	return NODES[node].get("name", node.capitalize())
+	return NODES[node].name
 
 
 # A thing's name, as the build menu has it.
@@ -871,7 +871,7 @@ const CREW_TIP := ", %d for each of %d players"
 const GUIDE_STEP := "Guide step %d opens it"
 
 
-# What a next card says: {words, progress, tip}. In the tree: "Tree: Kitchen 3, 8 points" and what's in it.
+# What a next card says: {words, progress, tip}. In the tree: "Tree: Frying, 8 points" and what's in it.
 static func tree_line(state: Dictionary, what: String) -> Dictionary:
 	var it: Dictionary = THINGS.get(what, {})
 	if Tutorial.is_on(state) and it.has("guide"):
