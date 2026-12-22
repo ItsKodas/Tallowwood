@@ -1146,7 +1146,8 @@ func _on_changed(change: Dictionary) -> void:
 				elif change.paid > 0:
 					around.news.say("%s is all right. The ambulance cost $%d" % [change.by, change.paid], 5.0)
 			"delivered":
-				var came := TownWords.pallet(change.get("buyers", [])) if change.from == TownTrade.FROM else "%s has been" % Pages.BUSINESSES[change.from].name
+				var buyers: Array = change.get("buyers", [])
+				var came := "The things from town for %s are here" % TownWords.names(buyers) if change.from == TownTrade.FROM and not buyers.is_empty() else "Your delivery from %s is here" % Pages.BUSINESSES[change.from].name
 				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
 			"taxi":
 				_heard_taxi(change)

@@ -9,7 +9,8 @@ const TITLE := "The stop's tree"
 const HOW := "Deeds pay every player points. Click a node to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
 const ALL_OPEN := "Everything's open on this land, so there's no tree."
 const YOURS := "You've %d point%s"
-const SECRET := "What it opens is a mystery till you can chip in."
+const SECRET := "You'll see what's in it once you can chip in."
+const NEEDS_FIRST := "needs %s first"
 const COMES_LATER := "Still to come, in chapter %d."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
@@ -193,6 +194,9 @@ static func shown_nodes(state: Dictionary, stand: Dictionary) -> Dictionary:
 			told = COMES_LATER % Unlocks.NODES[node].chapter
 		elif Unlocks.NODES[node].has("capstone"):
 			told = NEW_CHAPTER
+		elif not is_open and not is_next:
+			var before: Array = Unlocks.NODES[node].after.filter(func(one): return not state.nodes.has(one))
+			told = NEEDS_FIRST % " and ".join(before.map(func(one): return Unlocks.node_name(one))) if not before.is_empty() else TreeMap.UNKNOWN
 		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "is_far": is_far, "in": many, "cost": price,
 			"shows": inside[0] if not inside.is_empty() else "", "tip": "%s: %s%s" % [Unlocks.node_name(node), told, "\n" + IN % [many, price] if is_next else ""]}
 	return out

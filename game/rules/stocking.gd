@@ -1036,7 +1036,7 @@ static func tidy(state: Dictionary, from: Vector2, held: Dictionary, zone := 0) 
 		var holding: Dictionary = held.from.get(id, {})
 		for item: String in for_piles:
 			var many: int = for_piles[item] - holding.get(item, 0)
-			if many > 0 and (middles.has(id) or not _is_sold_in(state, Zones.indexed_zone(state, id), item, sold)):
+			if many > 0 and (middles.has(id) or stays_out(state, Zones.indexed_zone(state, id), item, sold)):
 				mixed.append([far, id, item, many])
 		if goods == null:
 			continue
@@ -1062,8 +1062,34 @@ static func _is_sold_in(state: Dictionary, zone: int, item: String, kept: Dictio
 	if not kept.has(key):
 		kept[key] = Tills.in_zone(state, zone).any(func(id):
 			var list := Tills.list_of(state, id)
-			return list.get("everything", false) or item in list.items)
+			return item in list.items or Things.IS_GOOD.has(item) and Tills.everything_applies(state, state.builds[id], zone, list))
 	return kept[key]
+
+
+# Whether a zone has no use for this good, so it can go to a stockpile: no shop there sells it, and none is still waiting to
+# be told what it sells.
+static func stays_out(state: Dictionary, zone: int, item: String, kept := {}) -> bool:
+	return not _is_sold_in(state, zone, item, kept) and not Tills.in_zone(state, zone).any(func(id): return Tills.is_blank(state, id))
+
+
+# Whether goods from one zone (0 for the back store) can go in a stockpile in another. Only a shop is stocked from a
+# stockpile in its own zone, so goods from anywhere else only go in one if that shop sells them, or is the only shop, and
+# no other sells them.
+static func _suits_pile(state: Dictionary, from_zone: int, pile_zone: int, item: String, kept: Dictionary) -> bool:
+	if pile_zone == 0 or pile_zone == from_zone:
+		return true
+	var others := _zones_stocked(state).filter(func(zone): return zone != pile_zone)
+	return (others.is_empty() or _is_sold_in(state, pile_zone, item, kept)) \
+		and not others.any(func(zone): return _is_sold_in(state, zone, item, kept))
+
+
+# The item's finished stockpiles anywhere that goods from this zone can go in, for when a trip's own had no room left.
+static func piles_for(state: Dictionary, item: String, from_zone: int, held: Dictionary) -> Array:
+	var kept := {}
+	return state.builds.keys().filter(func(id):
+		var build: Dictionary = state.builds[id]
+		return Things.is_stockpile(build.what) and build.left <= 0 and Storing.is_own_pile(build, item) and not held.skip.has(id) \
+			and Homestead.carried_by(state, id) == "" and _suits_pile(state, from_zone, Zones.zone_of(state, id), item, kept))
 
 
 # What tidying does with a kind: [STORAGE, PILE or LEFT_ALONE (a pallet, or a fridge unless it's set up out the back), Storing.holds(what)], kept in kinds.
@@ -1136,7 +1162,7 @@ static func _tidy_load(p: Dictionary, sources: Array) -> Dictionary:
 
 
 # Where the item tidied from this source goes next, or 0: its nearest stockpile with room, the back store's before a shop's,
-# and a shop's only when no other shop sells it, as only that shop is stocked from there. Then, unless only_piles,
+# and a shop's only when _suits_pile says so. Then, unless only_piles,
 # back-store storage that wants it with room, set up for it first, then nearest the source (a tie to the lower id), in every reach in keep. squares is kept from one call to the next for the
 # same source. like is how old the goods are.
 static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, keep: Array, squares: Array, like: Dictionary) -> int:
@@ -1152,10 +1178,8 @@ static func _tidy_into(p: Dictionary, source: int, item: String, at: Vector2, ke
 			var far: float = at.distance_to(Plot.middle_of(state.builds[id]))
 			if far > least or far == least and id > best or _room(p, id, item, true, like) <= 0:
 				continue
-			if not is_back:
-				var zone := Zones.indexed_zone(state, id)
-				if _zones_stocked(state).any(func(other): return other != zone and _is_sold_in(state, other, item, p.sold)):
-					continue
+			if not is_back and not _suits_pile(state, Zones.indexed_zone(state, source), Zones.indexed_zone(state, id), item, p.sold):
+				continue
 			best = id
 			least = far
 		if best != 0:

@@ -15,6 +15,8 @@ extends RefCounted
 
 # How far from the walker goods with nowhere else to go are put down, before looking further.
 const SPILLS_WITHIN := 12
+# A stockpile that took too long to walk to is left out of plans for this long.
+const FAR_PILE_SECONDS := 600.0
 
 # What's held for the trips being walked (see Stocking.no_holds). Every plan is given it.
 var held := Stocking.no_holds()
@@ -49,11 +51,11 @@ func step(seconds: float) -> void:
 
 
 # Left out of plans for a while: it didn't work out.
-func skip(id: int) -> void:
-	held.skip[id] = Stocking.SKIPS_FOR
+func skip(id: int, seconds := Stocking.SKIPS_FOR) -> void:
+	held.skip[id] = seconds
 
 
-# Off on a trip, holding its goods and room, if the first pick-up can be walked to, and a bin it goes to.
+# Off on a trip, holding its goods and room, if the first pick-up can be walked to, and a bin or stockpile it goes to.
 func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	starts += 1
 	var state := _home().state
@@ -62,9 +64,9 @@ func start(walker: Dictionary, trip: Dictionary, is_help := false) -> void:
 	if way == null:
 		skip(first)
 		return
-	# A bin there's no way to would only have the rotten food lifted and put back: it's left out for a while instead.
+	# A bin or stockpile there's no way to would only have the goods lifted and put back: it's left out for a while instead.
 	for drop in trip.drops:
-		if drop.kind == "bin" and _way_to(walker, state.builds.get(drop.id, {})) == null:
+		if (drop.kind == "bin" or _is_pile_drop(state, drop)) and _way_to(walker, state.builds.get(drop.id, {})) == null:
 			skip(drop.id)
 			return
 	var one: Dictionary = trip.duplicate(true)
@@ -91,7 +93,13 @@ func walked(walker: Dictionary, seconds: float) -> void:
 	trip.too_long = true
 	var stop := _stop(trip)
 	if not stop.is_empty():
-		skip(stop.id)
+		# A stockpile this far off will be as far next time, and what they carry goes back where it was.
+		skip(stop.id, FAR_PILE_SECONDS if _is_pile_drop(_home().state, stop) else Stocking.SKIPS_FOR)
+
+
+# Whether this stop puts tidied goods in a stockpile.
+static func _is_pile_drop(state: Dictionary, stop: Dictionary) -> bool:
+	return stop.get("kind", "") == "tidy" and state.builds.has(stop.id) and Things.is_stockpile(state.builds[stop.id].what)
 
 
 # Whoever's on their way to this build looks for it again.
@@ -508,8 +516,10 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		if not Ages.is_waste(stop.item):
 			return
 	elif kind == "tidy":
-		# Goods on their way to their own stockpile are fine where they are, unless it's been set up for them since.
-		var is_moved: bool = stop.get("to_pile", false) and build.get("takes") == null
+		# Goods on their way to their own stockpile are fine where they are, unless it's been set up for them since, or the
+		# shop there has started selling them.
+		var here := Zones.zone_of(state, stop.id)
+		var is_moved: bool = stop.get("to_pile", false) and build.get("takes") == null and (here == 0 or Stocking.stays_out(state, here, stop.item))
 		if not Things.is_loose(build.what) and Storing.wants(build, stop.item) and not is_moved:
 			return
 	elif Zones.zone_of(state, stop.id) != 0 and not (Things.is_stockpile(build.what) and Zones.zone_of(state, stop.id) == walker.trip.zone):
@@ -594,6 +604,15 @@ func _fall_back(walker: Dictionary) -> void:
 	var kind := _kind_of(trip, item)
 	var keep := _keep_of(walker.loads, item)
 	var like := _like_of(walker.loads, item)
+	# Their own stockpile was full, or gone: another one, before a crate or shelf.
+	if kind == "tidy":
+		var from: int = Zones.zone_of(state, walker.loads[0].from) if state.builds.has(walker.loads[0].from) else 0
+		var others := Stocking.piles_for(state, item, from, held) \
+			.filter(func(id): return not trip.tried.has(id) and _room(state, id, item, like) > 0 and Stocking.is_kept(keep, id))
+		if not others.is_empty():
+			others.sort_custom(func(a, b): return Plot.middle_of(state.builds[a]).distance_squared_to(walker.at) < Plot.middle_of(state.builds[b]).distance_squared_to(walker.at))
+			_add_stop(trip, others[0], item, mini(many, _room(state, others[0], item, like)), kind, like)
+			return
 	var ids := Stocking.destinations(state, {"zone": trip.zone, "kind": kind, "item": item}, held) \
 		.filter(func(id): return not trip.tried.has(id) and _room(state, id, item, like) > 0 and Stocking.is_kept(keep, id))
 	if not ids.is_empty():
@@ -601,7 +620,6 @@ func _fall_back(walker: Dictionary) -> void:
 		for id in ids:
 			near[id] = Plot.middle_of(state.builds[id]).distance_to(walker.at)
 		ids.sort_custom(func(a, b): return near[a] < near[b] if near[a] != near[b] else a < b)
-		ids = _piles_first(state, ids, item)
 		_add_stop(trip, ids[0], item, mini(many, _room(state, ids[0], item, like)), kind, like)
 		return
 	if not _back_where_from(walker, item, like):

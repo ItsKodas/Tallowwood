@@ -135,7 +135,7 @@ static func found_by(in_state: Dictionary, item: String) -> String:
 	return FOUND_BY % by if by != "" else ""
 
 
-# On a town pallet's card, and in the news when it comes: who bought what's on it.
+# On a town pallet's card: who bought what's on it.
 static func pallet(buyers: Array) -> String:
 	return PALLET % names(buyers) if not buyers.is_empty() else Pages.BUSINESSES[TownTrade.FROM].name
 
