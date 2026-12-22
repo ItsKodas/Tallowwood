@@ -19,9 +19,9 @@ const APPS := {
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
 	TAXI: {"name": "Taxi", "icon": "taxi"},
-	TREE: {"name": "Tree", "icon": "tree"},
+	TREE: {"name": "Research", "icon": "research"},
 }
-# Storage, Parking and Tree turn it sideways, so their maps have room. Every other app has it upright.
+# Storage, Parking and Research turn it sideways, so their maps have room. Every other app has it upright.
 const SIDEWAYS := [PARKING, STORAGE, TREE]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
 const BIG_BAR := 1.5

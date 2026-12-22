@@ -5,7 +5,7 @@ extends "res://tests/helper.gd"
 
 func test_tab_fills_in_names_and_what_follows(t) -> void:
 	t.eq(ConsoleCommands.completions("we"), ["weather"])
-	t.eq(ConsoleCommands.completions(""), ["help", "weather", "time", "give", "unlock", "points", "tree", "chip", "unchip", "share"])
+	t.eq(ConsoleCommands.completions(""), ["help", "weather", "time", "give", "unlock", "points", "research", "chip", "unchip", "share"])
 	t.eq(ConsoleCommands.completions("weather "), ["weather clear", "weather showers", "weather rain", "weather storm", "weather auto"])
 	t.eq(ConsoleCommands.completions("Weather s"), ["weather showers", "weather storm"])
 	t.eq(ConsoleCommands.completions("weather storm "), [])

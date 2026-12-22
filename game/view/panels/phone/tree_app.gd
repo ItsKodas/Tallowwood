@@ -1,13 +1,13 @@
 class_name TreeApp
 extends VBoxContainer
 
-# The stop's tree (Unlocks): the branches, and beside them the picked node with its buttons for chipping points in and
-# taking them back, or everyone's points and the next deeds that pay. The phone turns sideways for it. It works the same
-# for everyone: each button asks the host, who knows whose points they are.
+# Research on the phone, the stop's tree (Unlocks): the branches, and beside them the picked node with its buttons for
+# chipping points in and taking them back, or everyone's points and the next deeds that pay. The phone turns sideways for
+# it. It works the same for everyone: each button asks the host, who knows whose points they are.
 
-const TITLE := "The stop's tree"
-const HOW := "Deeds pay every player points. Click a node to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
-const ALL_OPEN := "Everything's open on this land, so there's no tree."
+const TITLE := "Research"
+const HOW := "Deeds pay every player points. Click something to see it and chip yours in. Once it's full, what's in it opens for the whole stop."
+const ALL_OPEN := "Everything's open on this land, so there's nothing to research."
 const YOURS := "You've %d point%s"
 const SECRET := "You'll see what's in it once you can chip in."
 const NEEDS_FIRST := "needs %s first"
@@ -16,7 +16,7 @@ const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
 const GUIDE_FREE := "The first-days guide opens this free."
 const CREW_WHY := "That counts who's played today and who shares points, or the usual crew over %d days if it's more." % Unlocks.CREW_DAYS
-const CAFE_ENDS := "Open %s to finish it. Click it on the tree."
+const CAFE_ENDS := "Open %s to finish it. Click it on the left to see how."
 const ANY_OF := "Any %d of these"
 const AND_ANY_OF := "And any %d of these"
 const IN := "%d of %d in"
@@ -80,7 +80,7 @@ func _init() -> void:
 	left.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# As tall as there's room for, and it scrolls only when that's too little.
 	map.get_parent().size_flags_vertical = Control.SIZE_EXPAND_FILL
-	node_tab = ChunkyButton.new([{"words": "Node"}], show_tab.bind(NODE))
+	node_tab = ChunkyButton.new([{"words": "Picked"}], show_tab.bind(NODE))
 	points_tab = ChunkyButton.new([{"words": "Points"}], show_tab.bind(POINTS))
 	for button: ChunkyButton in [node_tab, points_tab]:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL

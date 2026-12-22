@@ -15,7 +15,7 @@ signal side_changed(is_build: bool)
 signal top_down_pressed
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)
-# A "Tree:" card was clicked: the node that opens what's on it.
+# A "Research:" card was clicked: the node that opens what's on it.
 signal tree_asked(node: String)
 
 const BUILDINGS := "Building"
@@ -442,7 +442,7 @@ class Tile:
 	const TIMBER := Color("b07a45")
 	const STONE := Color("9a9aa0")
 	const PANE := Color("a8dcf0")
-	const SEE_TREE := " Click to see it on the tree."
+	const SEE_TREE := " Click to see it in Research."
 	const LATER_TIP := "Something for later in this chapter"
 	# What's not open yet is drawn this dark.
 	const SHADOW := Color(0.16, 0.15, 0.2)
