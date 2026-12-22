@@ -1,7 +1,7 @@
 class_name Farmhands
 extends RefCounted
 
-# What a Farmhand does, on the host: waters the dry crops in the gardens of their zone (Staff.works_in; Anywhere is every
+# What a Farmhand does, on the host, and a Whatever's needed hand when it's quiet: waters the dry crops in the gardens of their zone (Staff.works_in; Anywhere is every
 # garden) and picks what's ripe, as one of us would, then carries the harvest to storage. Nothing's replanted.
 #
 # On their walker, host only (never saved or sent): farm, {cell, id, leg} for where they're off to (a tile, or a tank, pond or
@@ -61,10 +61,18 @@ func walked(walker: Dictionary, seconds: float) -> void:
 func stop(walker: Dictionary) -> void:
 	if not walker.has("farm"):
 		return
-	walker.erase("farm")
-	_pour_back(walker)
+	leave(walker)
 	walker.way = []
 	_skips.erase(walker.name)
+
+
+# Something else wants them (a Whatever's needed hand): their harvest and water are put away at once, and the way they're on
+# is left alone, as it may be for what's next. Before a trip, not after: put_away_now ends one.
+func leave(walker: Dictionary) -> void:
+	if not walker.has("farm"):
+		return
+	walker.erase("farm")
+	_pour_back(walker)
 	_home().staff.trips.put_away_now(walker)
 
 
