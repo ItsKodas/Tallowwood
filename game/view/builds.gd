@@ -669,7 +669,7 @@ func _make(build: Dictionary) -> Dictionary:
 		out.plate = MeshInstance3D.new()
 		out.plate.mesh = QuadMesh.new()
 		out.plate.mesh.size = MetalLook.SIGN_SIZE
-		out.plate.material_override = Blocks.keep("scrap wanted", _plate_paint.bind(MetalLook.SIGN))
+		out.plate.material_override = Blocks.keep("scrap sign", _plate_paint.bind(MetalLook.SIGN))
 		out.plate.position = MetalLook.SIGN_AT
 		# A quad faces +z, and the front's the other way.
 		out.plate.rotation.y = PI
@@ -826,16 +826,17 @@ static func _name_paint(words: String) -> StandardMaterial3D:
 	return _flat(ImageTexture.create_from_image(image))
 
 
-# w is the writing and everything else is the plate.
+# w is the writing and everything else is the plate. around is how much plate there is round the writing, its edge included.
 static func _plate_paint(plate: Dictionary) -> StandardMaterial3D:
 	var rows: Array = plate.rows
-	var image := Image.create_empty(rows[0].length() + 4, rows.size() + 4, false, Image.FORMAT_RGBA8)
+	var around: Vector2i = plate.get("around", Vector2i(2, 2))
+	var image := Image.create_empty(rows[0].length() + around.x * 2, rows.size() + around.y * 2, false, Image.FORMAT_RGBA8)
 	image.fill(plate.edge)
 	image.fill_rect(Rect2i(Vector2i.ONE, image.get_size() - Vector2i.ONE * 2), plate.color)
 	for y in rows.size():
 		for x in rows[y].length():
 			if rows[y][x] == "w":
-				image.set_pixel(x + 2, y + 2, Paint.CHINA)
+				image.set_pixel(x + around.x, y + around.y, Paint.CHINA)
 	return _flat(ImageTexture.create_from_image(image))
 
 

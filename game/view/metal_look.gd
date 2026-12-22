@@ -4,20 +4,17 @@ extends RefCounted
 # What's lying on a scrap bay, by kind, and what shows of the work going on in a furnace. Facing -z, with the middle of the
 # build's tiles at 0, 0, as BuildLook has it.
 
-# The writing on the board over the back of a bay, for Builds to paint. See Builds._plate_paint. The green is one that comes out
-# plain and not dotted, so it's easier to read.
-const SIGN := {"color": Color("2e4a3f"), "edge": Color("f4ecd8"), "rows": [
-	"..ww...ww..ww....w...ww...",
-	".w....w....w.w..w.w..w.w..",
-	"..w...w....ww...www..ww...",
-	"...w..w....w.w..w.w..w....",
-	".ww....ww..w.w..w.w..w....",
-	"..........................",
-	"w...w..w..w..w.www.www.ww.",
-	"w...w.w.w.ww.w..w..w...w.w",
-	"w.w.w.www.w.ww..w..ww..w.w",
-	"w.w.w.w.w.w..w..w..w...w.w",
-	".w.w..w.w.w..w..w..www.ww.",
+# The writing on the board over the back of a bay, for Builds to paint. See Builds._plate_paint. One short word with no light edge
+# and little round it, so at the zoom a game starts at, each dot of it is at least one on the screen and it can be read. The green is one
+# that comes out plain and not dotted.
+const SIGN := {"color": Color("2e4a3f"), "edge": Color("2e4a3f"), "around": Vector2i(1, 2), "rows": [
+	"www.www.ww..www.www",
+	"w...w...w.w.w.w.w.w",
+	"w...w...w.w.w.w.w.w",
+	"www.w...ww..www.www",
+	"..w.w...w.w.w.w.w..",
+	"..w.w...w.w.w.w.w..",
+	"www.www.w.w.w.w.w..",
 ]}
 # Big, and up on posts with a gap under it, so it shows from the road and doesn't hide the scrap from behind.
 const SIGN_SIZE := Vector2(1.92, 0.96)
