@@ -655,7 +655,9 @@ func make_next(table: int, skip := {}) -> String:
 		return orders[best].dish
 	for till: int in MealOrders.in_order(short):
 		var one: Dictionary = short[till]
-		if not making.has(one.dish) and table in one.tables:
+		# Its tables may be in more than one zone, or none: one lot among them all is enough.
+		var is_made := func(job: Dictionary) -> bool: return job.get("dish", "") == one.dish and job.get("id", 0) in one.tables
+		if not making.has(one.dish) and table in one.tables and not state.get("prepping", {}).values().any(is_made) and not _just_made.any(is_made):
 			return one.dish
 	return ""
 

@@ -1012,7 +1012,8 @@ static func _has_fryer_near(state: Dictionary, table: Dictionary) -> bool:
 func _go_to(walker: Dictionary, spot: Vector2) -> void:
 	var goal := Vector2i(spot.floor())
 	var way: Variant = Plot.way(Vector2i(walker.at.floor()), {goal: true}, _home().in_the_way())
-	walker.way = [goal] if way == null else way
+	# Stopped partway onto the spot's own tile, there's still the last step to take.
+	walker.way = [goal] if way == null or way.is_empty() else way
 
 
 func _walk(walker: Dictionary, seconds: float) -> void:
@@ -2095,6 +2096,9 @@ func _call_cook(till: int, order: Dictionary) -> void:
 		for walker in walkers:
 			var one: Dictionary = state.staff.get(walker.name, {})
 			if one.get("job", "") != "needed" or walker.get("till", 0) not in [0, till] or not is_free(walker) or not covers(state, one, till) or not _is_table_free(walker, table):
+				continue
+			# On their way to make something for someone else already.
+			if walker.get("table", 0) != 0 and _order_at(walker.table) != "":
 				continue
 			if best.is_empty() or walker.at.distance_to(middle) < best.at.distance_to(middle):
 				best = walker
