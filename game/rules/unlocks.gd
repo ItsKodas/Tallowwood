@@ -646,7 +646,7 @@ static func newcomer_balance(state: Dictionary) -> int:
 	return all[middle] if all.size() % 2 == 1 else floori((all[middle - 1] + all[middle]) / 2.0)
 
 
-const NO_NODE := "There's no %s in the tree."
+const NO_NODE := "There's no %s to research."
 const IS_OPEN := "%s is open already."
 const NOT_YET_NODE := "%s isn't in this chapter."
 const NEEDS := "%s needs %s first."
@@ -866,12 +866,12 @@ static func progress(state: Dictionary, deed: Array, stand: Dictionary) -> Strin
 	return ("$%d/$%d" if deed[0] in MONEY else "%d/%d") % [got, deed[1]]
 
 
-const TREE_TIP := "%s in the stop's tree opens this, with %s. It costs %d points%s, and %d are in it. Players chip their points in."
+const TREE_TIP := "Researching %s opens this, with %s. It costs %d points%s, and %d are in it. Players chip their points in."
 const CREW_TIP := ", %d for each of %d players"
 const GUIDE_STEP := "Guide step %d opens it"
 
 
-# What a next card says: {words, progress, tip}. In the tree: "Tree: Frying, 8 points" and what's in it.
+# What a next card says: {words, progress, tip}. In the tree: "Research: Frying, 8 points" and what's in it.
 static func tree_line(state: Dictionary, what: String) -> Dictionary:
 	var it: Dictionary = THINGS.get(what, {})
 	if Tutorial.is_on(state) and it.has("guide"):
@@ -884,7 +884,7 @@ static func tree_line(state: Dictionary, what: String) -> Dictionary:
 	var price := cost(state, node)
 	var others: Array = things_in(node).filter(func(one): return one != what).map(func(one): return thing_name(one))
 	var crew_line := CREW_TIP % [NODES[node].cost, cost_crew(state)] if cost_crew(state) > 1 else ""
-	return {"words": "Tree: %s, %d points" % [named, price], "progress": "%d in" % chipped_in(state, node),
+	return {"words": "Research: %s, %d points" % [named, price], "progress": "%d in" % chipped_in(state, node),
 		"tip": TREE_TIP % [named, Things.names(others) if not others.is_empty() else "nothing else", price, crew_line, chipped_in(state, node)]}
 
 
