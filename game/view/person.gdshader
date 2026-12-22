@@ -26,5 +26,5 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
-	EMISSION = shine(COLOR) + ALBEDO * (bounce + sunglow(spot)) + ALBEDO * night_light(spot, FRAGCOORD.xy + ground_scroll);
+	EMISSION = shine(COLOR, dark_for(CAMERA_VISIBLE_LAYERS)) + ALBEDO * (bounce + sunglow(spot)) + ALBEDO * night_light(spot, vec3(0.0), FRAGCOORD.xy + ground_scroll);
 }

@@ -8,6 +8,8 @@ extends Volume
 const FADE_SECONDS := 3.0
 # Seconds to go all the way down for a radio, or back up.
 const DUCK_FADE := 1.0
+# And for the dark of the mine, which it fades into and back out of.
+const HUSH_FADE := 2.5
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
 const DAWN_TO := 8.0
@@ -67,6 +69,9 @@ var track := ""
 # How far the music is let down while a radio is loud where I stand. Radios says, and the music eases there.
 var duck := 1.0
 var duck_now := 1.0
+# How far it's hushed for the dark of the mine, from 0 to 1. Main says, and the music eases there.
+var hushed := 0.0
+var hushed_now := 0.0
 # In Wal's cab, the music's the cab's radio: it plays through the radios' small speaker at the radio's level, this, instead of
 # the music's own. Below 0 out of the cab.
 var cab_level := -1.0
@@ -269,6 +274,7 @@ func _current_player() -> AudioStreamPlayer:
 
 func step(seconds: float) -> void:
 	duck_now = move_toward(duck_now, duck, seconds / DUCK_FADE)
+	hushed_now = move_toward(hushed_now, hushed, seconds / HUSH_FADE)
 	_song_for += seconds
 	if mood != "" and _song_for >= NEXT_SONG_SECONDS:
 		_next_song()
@@ -310,7 +316,7 @@ func _voice_sounds(voice: Dictionary) -> void:
 	var bus: StringName = Radios.BUS if in_the_cab else &"Master"
 	if voice.player.bus != bus:
 		voice.player.bus = bus
-	voice.player.volume_db = to_db(voice.fade * (cab_level if in_the_cab else gain()) * duck_now)
+	voice.player.volume_db = to_db(voice.fade * (cab_level if in_the_cab else gain()) * duck_now * (1.0 - hushed_now))
 
 
 func _stream(name: String) -> AudioStream:

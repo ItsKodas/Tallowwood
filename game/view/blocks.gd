@@ -149,8 +149,8 @@ static func bulbs() -> ShaderMaterial:
 
 
 # For things that shine by themselves, whatever the light.
-static func bright() -> StandardMaterial3D:
-	return keep("bright", _shining)
+static func bright() -> ShaderMaterial:
+	return keep("bright", _painted.bind(preload("res://view/shining.gdshader")))
 
 
 # How bright every lamp and window is, from 0 to 1.
@@ -218,11 +218,9 @@ static func _tree(what: String) -> ShaderMaterial:
 	return out
 
 
-static func _shining() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.vertex_color_use_as_albedo = true
-	out.vertex_color_is_srgb = true
+static func _painted(shader: Shader) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = shader
 	return out
 
 

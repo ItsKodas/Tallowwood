@@ -31,6 +31,9 @@ const WET_GREY := Color("8a9098")
 const WET_GREYS := 0.5
 # How far the lamps come on in a storm, even at noon.
 const STORM_LAMPS := 0.6
+# The even light down the mine with Brighter underground on: how much, and its colour. Enough to tell the floor from the rock.
+const BRIGHTER := 1.1
+const BRIGHTER_COLOR := Color("b9a8d6")
 # How much of the sky's light is left at full dark, with Night brightness at its lowest and its highest.
 const DARKEST_LEFT := 0.15
 const LIGHTEST_LEFT := 0.45
@@ -41,6 +44,9 @@ var wet := 0.0
 var storm := 0.0
 # The Night brightness setting, 0 to 1.
 var night_brightness := 0.5
+# From MineLook, how dark the mine is where I am: at 1 none of the sky's light gets there. And the Brighter underground setting.
+var underground := 0.0
+var is_brighter := false
 
 var _sun := DirectionalLight3D.new()
 # A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
@@ -93,6 +99,9 @@ func step(seconds: float) -> void:
 	light = dim(_light_at(_shown), wet)
 	_sun.light_color = light.sun
 	_sun.light_energy = light.sun_energy * SUN_BOOST
+	if underground > 0.0:
+		# Never hidden for the dark, as with one light fewer every shader's made again, which stops the game a moment.
+		_sun.light_energy *= 1.0 - underground
 	_sun.visible = light.sun_energy > 0.01
 	# It glides round with the camera.
 	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * TAU / Iso.TURNS) * FILL_FROM)
@@ -100,6 +109,12 @@ func step(seconds: float) -> void:
 	_fill.light_energy = fill_for(light, night_brightness)
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)
 	_environment.ambient_light_energy = ambient_for(light, night_brightness)
+	if underground > 0.0:
+		_fill.light_energy *= 1.0 - underground
+		_environment.ambient_light_energy *= 1.0 - underground
+		if is_brighter:
+			_environment.ambient_light_color = _environment.ambient_light_color.lerp(BRIGHTER_COLOR, underground)
+			_environment.ambient_light_energy += BRIGHTER * underground
 	# The light as it was before nights got dark, rain and all, which is what a room had then.
 	var undarkened := _light_at(_shown)
 	undarkened.dark = 0.0

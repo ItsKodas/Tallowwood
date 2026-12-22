@@ -22,6 +22,11 @@ const FLASHLIGHT_AHEAD := 2.8
 const FLASHLIGHT_REACH := 3.0
 const FLASHLIGHT_GLOW := 1.8
 const FLASHLIGHT_COLOR := Color(7.0, 6.4, 5.0)
+# Down the mine it's a beam instead, from their middle: how far it reaches, and how far either side of the way they face, in radians.
+const BEAM_REACH := 5.5
+const BEAM_COLOR := Color(14.0, 13.2, 10.6)
+const BEAM_WIDE := deg_to_rad(25.0)
+const BEAM_HIGH := 0.9
 # To black when I'm hit, and back again.
 const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
@@ -31,6 +36,7 @@ const FURNACE_WORDS_MSEC := 300
 const HOLD_F_SECONDS := 0.5
 # Moving further than this calls off carrying on to storage nearby, which is all measured from where I stood.
 const F_HOLD_MOVES := 0.3
+const TOO_DARK := "Too dark? Settings has Brighter underground."
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
 # Any smaller and the character screen doesn't fit.
@@ -165,6 +171,8 @@ var _land := Land.new()
 var _town := TownGround.new()
 var _town_folk := TownFolk.new()
 var _mine_look := MineLook.new()
+# Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
+var _has_looked_told := false
 var _slab_look := SlabLook.new()
 # Wal's cabs, drawn from state.taxi wherever I am, two at most, with what the view's seen of them (see CabLook.poses); the
 # strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
@@ -259,7 +267,7 @@ func _ready() -> void:
 	_builds.paths_changed.connect(_land.show_paths)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
-	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut)))
+	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _slab_look, cab_look, other_cab, _sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
@@ -311,8 +319,9 @@ func _ready() -> void:
 	_music_button = MusicButton.new(music, _sounds, _radios.volume, ui)
 	all_volume = AllVolume.new()
 	var night := NightBrightness.new()
-	night.changed.connect(func(): set_night_brightness(night.volume))
+	night.changed.connect(func(): set_night_brightness(night.volume, night.is_brighter_underground))
 	_sky.night_brightness = night.volume
+	_sky.is_brighter = night.is_brighter_underground
 	around = Around.new(self, music, _sounds, _radios.volume, night)
 	if uses_discord:
 		discord = Discord.new()
@@ -514,12 +523,14 @@ func _process(delta: float) -> void:
 			_wild.step(delta)
 			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
+		_sky.underground = _mine_look.underground
 		_sky.wet = maxf(_weather.wet, _weather.cloud)
 		_sky.storm = _weather.storm
 		_sky.show_hour(state.hour)
 		_sky.step(delta)
 		_land.soak(_weather.ground)
 		_town.soak(_weather.ground)
+		_mine_look.soak(_weather.ground)
 		if _signs_are_old and is_here:
 			_signs_are_old = false
 			_builds.show_signs(state)
@@ -554,9 +565,9 @@ func _process(delta: float) -> void:
 			_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
-		screen.rain(WeatherView.rain_shown(_weather.wet), WeatherView.rain_density(_weather.heavy))
+		screen.rain(WeatherView.rain_shown(_weather.wet) * (1.0 - _mine_look.underground), WeatherView.rain_density(_weather.heavy))
 		screen.keep_rain_out(_houses.inside_picture, _shut)
-		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut))
+		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut) * (1.0 - _mine_look.underground))
 		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
 		var cabs := {}
@@ -1061,6 +1072,11 @@ func _leave_town() -> void:
 
 func _leave_mine() -> void:
 	_mine_look.leave()
+	if _sky.underground > 0.0:
+		_sky.underground = 0.0
+		_sky.step(0.0)
+	screen.edge_people([], 0.0)
+	_radios.music.hushed = 0.0
 	_slab_look.leave()
 	mine_hands.let_go()
 
@@ -1098,9 +1114,19 @@ func _step_mine(delta: float) -> void:
 	_step_mine_slabs(delta)
 
 
-# The rock, and how dark it is where I am.
+# The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
+# there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
 	_mine_look.step(delta, folks.spot)
+	var dark := _mine_look.underground
+	screen.edge_people(folks.places().values(), dark)
+	_radios.music.hushed = dark
+	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
+	if dark >= 1.0 and not _has_looked_told:
+		_has_looked_told = true
+		if not _sky.is_brighter and not ViewSettings.load_told_of_dark(settings_path):
+			ViewSettings.save_told_of_dark(settings_path)
+			around.news.say(TOO_DARK, 8.0)
 
 
 # The slabs, and what's being done to them.
@@ -3568,34 +3594,44 @@ func _middle() -> Vector2:
 	return build_mode.eye if build_mode.is_on else folks.spot
 
 
-# From the Night row. The Esc menu stops the game in solo, so the land is lit again here, or nothing would change until the
-# menu shut. A step of no time leaves the clock and the weather where they are.
-func set_night_brightness(brightness: float) -> void:
+# From the Night row and Brighter underground. The Esc menu stops the game in solo, so the land is lit again here, or nothing would
+# change until the menu shut. A step of no time leaves the clock and the weather where they are.
+func set_night_brightness(brightness: float, is_brighter_underground := false) -> void:
 	_sky.night_brightness = brightness
+	_sky.is_brighter = is_brighter_underground
 	if Session.is_in():
 		_sky.step(0.0)
 
 
-# The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE.
+# The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE. Down the mine they're in full
+# whatever the hour.
 func lights_shown() -> Array:
 	var middle := _middle()
-	var share := lerpf(DUSK_SHARE, 1.0, _sky.dark())
+	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
 	var lights := _builds.lights() + flashlights() + _town.lights() + _mine_look.lights()
 	for light in lights:
 		light["color"] *= share
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
-# Everyone's lit flashlight: a pool on the ground a few steps the way they face, and a glow where they stand.
+# Everyone's lit flashlight: a pool on the ground a few steps the way they face, and a glow where they stand. From the dark of the mine
+# it's a beam instead of a pool, one turning into the other as I step in or out. From the yard, nobody inside the hill lights any of it.
 func flashlights() -> Array:
+	var dark := _mine_look.underground
 	var out := []
 	for name: String in Session.state.people:
 		var person: Dictionary = Session.state.people[name]
 		var spot: Variant = folks.spot_of(name)
 		if not person.get("here", false) or not person.get("light_on", false) or not Homestead.has_light(Session.state, name) or spot == null:
 			continue
-		var ahead: Vector2 = spot + Vector2.from_angle(folks.person_of(name).aim()) * FLASHLIGHT_AHEAD
-		out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR})
+		if folks.place == Mine.IN_MINE and dark <= 0.0 and Mine.is_underground(spot):
+			continue
+		var way := Vector2.from_angle(folks.person_of(name).aim())
+		var ahead: Vector2 = spot + way * FLASHLIGHT_AHEAD
+		if dark < 1.0:
+			out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR * (1.0 - dark)})
+		if dark > 0.0:
+			out.append({"at": Vector3(spot.x, BEAM_HIGH, spot.y), "reach": BEAM_REACH, "color": BEAM_COLOR * dark, "way": way, "wide": BEAM_WIDE})
 		out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35})
 	return out
 
@@ -3614,8 +3650,9 @@ func strings_shown() -> Array:
 func _show_night() -> void:
 	LampList.show(lights_shown())
 	StringList.show(strings_shown())
-	var taken := _sky.taken()
-	RenderingServer.global_shader_parameter_set("night_floor", _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
+	var open := 1.0 - _mine_look.underground
+	var taken := _sky.taken() * open
+	RenderingServer.global_shader_parameter_set("night_floor", open * _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
 
 
