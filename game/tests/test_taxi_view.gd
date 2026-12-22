@@ -520,7 +520,7 @@ func test_a_friends_trip_in_the_news(t):
 	main._trip_from[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
 	t.eq(main.this_trip(JO), {"carried": {}, "coming": {}}, "")
 	Session.changed.emit({"do": "delivered", "from": TownTrade.FROM, "by": JO, "id": 0, "buyers": [SAM, JO]})
-	t.ok("From town: Sam and Jo. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
+	t.ok("The things from town for Sam and Jo are here. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
 	close_main()
 
 
