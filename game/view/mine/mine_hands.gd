@@ -15,7 +15,6 @@ signal cheered(text: String)
 # What the host's just put in my hands out of a slab, and where it stood.
 signal got(gives: Dictionary, at: Vector2)
 
-const HEAD_HOME := "Head home"
 const CLEAR_IT := "Knock off the loose rock"
 const NEEDS_PICKAXE := "You need your pickaxe"
 const POINT := "Point your light at the slab"
@@ -70,9 +69,16 @@ func is_in() -> bool:
 	return Session.is_in() and _folks.place == Mine.IN_MINE and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE
 
 
-# What F does now: {"home": true}, {"face": which slab}, or {} for nothing.
+# What F does now: {"cab": true} to hop in and go home, {"face": which slab}, or {} for nothing.
 func target() -> Dictionary:
-	return pick(_folks.spot, _folks.facing, Session.state) if is_in() else {}
+	if not is_in():
+		return {}
+	return {"cab": true} if can_hop_in() else pick(_folks.spot, _folks.facing, Session.state)
+
+
+# Whether F hops me into the cab in the yard.
+func can_hop_in() -> bool:
+	return is_in() and Taxi.by_the_rank(Session.state, Session.me, _folks.spot)
 
 
 # Whether there's a crack showing on the slab my light's on, too far off to mark.
@@ -86,10 +92,8 @@ func _is_too_far() -> bool:
 	return slab.seen.keys().any(func(i): return not slab.chalked.has(i))
 
 
-# What F means for someone standing at spot, in the mine's own cells, facing that way: the slab in reach that's most in front of them.
+# What there is to work at for someone standing at spot, in the mine's own cells, facing that way: the slab in reach that's most in front of them.
 static func pick(spot: Vector2, facing := 0.0, state := {}, reach := Homestead.REACH) -> Dictionary:
-	if spot.distance_to(Mine.SIGNPOST) <= Homestead.REACH and not Mine.is_underground(spot):
-		return {"home": true}
 	var best := -1
 	var least := INF
 	for face in Mine.FACES.size():
@@ -134,8 +138,8 @@ func _stage() -> String:
 # The line above the hotbar, or [].
 func hint() -> Array:
 	var now := target()
-	if now.has("home"):
-		return [Keys.part("use_facing"), {"words": HEAD_HOME}]
+	if now.has("cab"):
+		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
 	_look(now.get("face", -1))
 	if _face < 0:
 		return [{"words": CLOSER}] if _is_too_far() else []
@@ -202,9 +206,6 @@ func _look(face: int) -> void:
 # F, with no panel open. Whether it did anything.
 func use() -> bool:
 	var now := target()
-	if now.has("home"):
-		Session.ask("mine_home")
-		return true
 	_look(now.get("face", -1))
 	if _face < 0 and _is_too_far():
 		said.emit(CLOSER + ".")

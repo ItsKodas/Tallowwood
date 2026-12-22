@@ -1,8 +1,8 @@
 class_name CabStrip
 extends MarginContainer
 
-# One small strip over the hotbar while Wal's cab waits, for whoever's in the cab's place: everyone at the stop while the cab to
-# town waits by the road, and everyone in town while a cab home waits at the rank. Not in it: Coming!, to hold it for me. In
+# One small strip over the hotbar while Wal's cab waits, for whoever's in the cab's place: everyone at the stop while a cab to
+# town or the mine waits by the road, and everyone in either while a cab home waits there. Not in it: Coming!, to hold it for me. In
 # it: Let's go, for whoever got in first, and Hop out. The countdown is worked out on each PC from Pages.now and the cab's until.
 
 # Words wider than this go onto another line, so the strip never runs off the smallest window.
@@ -41,14 +41,14 @@ func show_for(in_state: Dictionary, me: String) -> void:
 	out_button.visible = is_in
 
 
-# Which cab waits where I am: "out" at the stop or in it, "home" in town or in it, or "".
+# Which cab waits where I am, or has me in it: "out" at the stop, "home" in town, "mine" at the mine, or "".
 static func cab_for(in_state: Dictionary, me: String) -> String:
 	var where := Homestead.where_of(in_state, me)
-	for key in ["out", "home"]:
+	for key in ["out", "home", "mine"]:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.get("doing", "") != "waiting":
 			continue
-		if me in cab.get("riders", []) or where == (Town.STOP if key == "out" else Town.IN_TOWN):
+		if me in cab.get("riders", []) or where == (Town.STOP if key == "out" else Taxi.leaves_from(in_state, key)[0]):
 			return key
 	return ""
 
@@ -83,7 +83,8 @@ static func line(cab: Dictionary, me: String, now: float, key := "out") -> Strin
 	var riders: Array = cab.get("riders", [])
 	var holds := holding(cab, now)
 	if not me in riders:
-		var here := "Wal's cab is here for town." if key == "out" else "Wal's cab home is at the rank."
+		var here := "Wal's cab is here for %s." % TownWords.THERE[Taxi.goes_to(cab)] if key == "out" \
+				else "Wal's cab home is at the rank." if key == "home" else "Wal's cab home is in the yard."
 		var start := "You're coming." if holds.has(me) else here
 		return "%s %s" % [start, "Leaving in %s…" % left if cab.get("warned", false) else left]
 	if cab.get("warned", false):

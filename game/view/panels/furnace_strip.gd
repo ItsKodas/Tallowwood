@@ -133,6 +133,11 @@ static func _bars(many: int) -> String:
 	return "%d %s" % [many, "bar" if many == 1 else "bars"]
 
 
+# "3 bits, 3 ore and 2 wood".
+static func takes_words(takes: Dictionary) -> String:
+	return Things.names(takes.keys().map(func(item): return "%d %s" % [takes[item], {"copper_bits": "bits", "copper_ore": "ore"}.get(item, item)]))
+
+
 static func has(item: String, build: Dictionary) -> int:
 	return Homestead.has_of(Session.state, Session.me, Plot.middle_of(build), item, true)
 
@@ -179,9 +184,9 @@ func _show() -> void:
 	_load.disabled = board.bars <= 0
 	_show_moulds(build)
 	if board.part == FurnaceBoard.LOAD and board.bars > 0:
-		_in_it.text = "Takes %d bits and %d wood" % [board.bars * Smelting.NEEDS, board.bars * Smelting.WOOD]
+		_in_it.text = "Takes " + takes_words(Smelting.takes(board.bars, has.bind(build)))
 	elif not pot.is_empty():
-		_in_it.text = ("%s to pour" if pot.melted >= Smelting.QUARTERS else "Bits for %s") % _bars(pot.bars)
+		_in_it.text = ("%s to pour" if pot.melted >= Smelting.QUARTERS else "Copper for %s") % _bars(pot.bars)
 	else:
 		_in_it.text = ""
 	if _said_for >= SAID_FOR:

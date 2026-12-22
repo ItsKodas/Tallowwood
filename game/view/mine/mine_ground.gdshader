@@ -18,6 +18,8 @@ uniform sampler2D patches : filter_linear, repeat_enable;
 uniform sampler2D cuts : filter_nearest, repeat_disable;
 // The mouth: from here in, no daylight.
 uniform float mouth = 27.0;
+// The track along the front of the yard: where it starts, and the middle of where cabs drive.
+uniform vec2 track = vec2(36.0, 36.9);
 // How soaked it is after rain, from 0 to 1.
 uniform float soaked = 0.0;
 
@@ -29,6 +31,9 @@ const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 // The yard: red dirt, and gravel where trucks have been.
 const vec3 DIRT[3] = vec3[3](vec3(0.59, 0.46, 0.35), vec3(0.64, 0.51, 0.39), vec3(0.71, 0.58, 0.45));
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
+// Where wheels go on the track: two ruts this far either side of the middle, and about this wide.
+const float RUTS = 0.42;
+const float RUT = 0.17;
 // The tunnels' floor: trodden stone, with crumbs of it along the walls.
 const vec3 STONE[3] = vec3[3](vec3(0.44, 0.41, 0.40), vec3(0.50, 0.46, 0.44), vec3(0.57, 0.53, 0.49));
 const vec3 CRUMBS = vec3(0.66, 0.58, 0.52);
@@ -88,7 +93,11 @@ void fragment() {
 	vec2 pixel = FRAGCOORD.xy + ground_scroll;
 	if (part == GROUND) {
 		if (spot.z >= mouth) {
-			color = wet > 0.6 + speck * 0.2 ? GRAVEL[int(speck * 2.99)] : DIRT[int(speck * 2.99)];
+			// The track's nearly all gravel, but for its ruts and a ragged edge.
+			float in_track = min(at.y - track.x, track.x + 4.0 - at.y);
+			float rut = min(abs(abs(at.y - track.y) - RUTS), abs(abs(at.y - track.y - 1.9) - RUTS));
+			bool is_track = in_track > 0.1 + speck * 0.35 && rut > RUT * (0.6 + speck * 0.6);
+			color = wet > (is_track ? 0.2 : 0.6) + speck * 0.2 ? GRAVEL[int(speck * 2.99)] : DIRT[int(speck * 2.99)];
 		} else {
 			color = speck > 0.93 ? CRUMBS : STONE[int(speck * 2.99)];
 			open = clamp(1.0 - (mouth - spot.z) / DAYLIGHT, 0.0, 1.0);

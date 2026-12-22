@@ -80,7 +80,7 @@ func test_found_by_and_the_pallet(t):
 # Each line goes to the players it's about, wherever they are.
 func test_who_hears_the_cab(t):
 	var coming := {"do": "taxi", "what": "coming", "cab": "out", "by": SAM, "riders": []}
-	t.eq(TownWords.taxi(coming, JO), "Sam rang Wal's Cabs. The cab's on its way.")
+	t.eq(TownWords.taxi(coming, JO), "Sam rang Wal's Cabs for town. The cab's on its way.")
 	t.eq(TownWords.taxi(coming, SAM), "", "Sam rang")
 	t.eq(TownWords.taxi(coming, JO, Town.IN_TOWN), "", "only at the stop")
 	var leaving := {"do": "taxi", "what": "leaving", "cab": "out", "by": SAM, "riders": [SAM]}

@@ -51,6 +51,8 @@ const POST := Color("a87c54")
 # How far each rail is from the middle of the line.
 const GAUGE := 0.25
 const BOARD := Color("e8dcc0")
+const PIT := Color("3a2e2c")
+const GRID_BARS := 7
 const LAMP := Color(3.4, 2.2, 1.0)
 const LAMP_REACH := 4.8
 const LAMP_HIGH := 1.7
@@ -150,6 +152,7 @@ func _make() -> void:
 		paint.set_shader_parameter("patches", patches)
 		paint.set_shader_parameter("cuts", _cuts_picture)
 		paint.set_shader_parameter("mouth", Mine.MOUTH_Y)
+		paint.set_shader_parameter("track", Vector2(Mine.TRACK.position.y, Mine.RANK.y))
 		_paints.append(paint)
 	for shape: Shape in [_ground(), _rock(), _lid()]:
 		var node := MeshInstance3D.new()
@@ -196,7 +199,8 @@ static func cuts_at(turn: int) -> Image:
 	# From all over the floor towards the camera: whatever rock's in the way.
 	var to_camera := -Iso.up(turn)
 	for cell in Plot.cells(all):
-		if not Mine.is_floor(cell):
+		# There's nothing but a low bank between the track and any camera.
+		if not Mine.is_floor(cell) or Mine.TRACK.has_point(cell):
 			continue
 		var is_yard := cell.y >= Mine.MOUTH_Y
 		for off: Vector2 in FLOOR_SPOTS:
@@ -307,6 +311,7 @@ func _ground() -> Shape:
 	for rect: Rect2i in [Mine.YARD] + Mine.DRIFTS + Mine.CHAMBERS:
 		# A little under the walls, whose stones may sit back from the edge of it.
 		out.top(Rect2(rect).grow(0.2), 0.0 if rect == Mine.YARD else -0.004)
+	out.top(Rect2(Mine.TRACK).grow_individual(AROUND, 0.2, AROUND, 0.2), -0.004)
 	return out
 
 
@@ -332,6 +337,11 @@ func _rock() -> Shape:
 				# What shows between them.
 				var back := middle + outwards * (0.5 + JUTS.x - 0.02)
 				out.side(back - along * 0.5, back + along * 0.5, 0.0, UNCUT, outwards, Color(stone.darkened(0.45), 1.0), outwards, at)
+			elif cell.y < Mine.MOUTH_Y and cell.y + way.y >= Mine.MOUTH_Y:
+				# The hill's face goes on past the yard, behind the bank.
+				_stones(out, luck, at, middle + outwards * 0.5, outwards, along, true, near)
+				var behind := middle + outwards * (0.5 + JUTS.x - 0.02)
+				out.side(behind - along * 0.5, behind + along * 0.5, 0.0, UNCUT, outwards, Color(stone.darkened(0.45), 1.0), outwards, at)
 			elif hill_at(cell + way) != hill_at(cell) or _is_near_floor(cell):
 				var edge := middle + outwards * 0.5
 				out.side(edge - along * 0.5, edge + along * 0.5, 0.0, UNCUT, outwards, stone, Vector2.ZERO, at)
@@ -339,11 +349,17 @@ func _rock() -> Shape:
 	var size := Vector2(Mine.SIZE)
 	var hill := HILL + HILL_STEP * HILL_STEPS
 	for one: Array in [[Rect2(-AROUND, -AROUND, size.x + AROUND * 2.0, AROUND), hill], [Rect2(-AROUND, 0.0, AROUND, Mine.MOUTH_Y), hill], [Rect2(size.x, 0.0, AROUND, Mine.MOUTH_Y), hill],
-			[Rect2(-AROUND, Mine.MOUTH_Y, AROUND, size.y - Mine.MOUTH_Y), BANK], [Rect2(size.x, Mine.MOUTH_Y, AROUND, size.y - Mine.MOUTH_Y), BANK], [Rect2(-AROUND, size.y, size.x + AROUND * 2.0, AROUND), BANK]]:
+			[Rect2(-AROUND, Mine.MOUTH_Y, AROUND, Mine.TRACK.position.y - Mine.MOUTH_Y), BANK], [Rect2(size.x, Mine.MOUTH_Y, AROUND, Mine.TRACK.position.y - Mine.MOUTH_Y), BANK],
+			[Rect2(-AROUND, Mine.TRACK.end.y, AROUND, size.y - Mine.TRACK.end.y), BANK], [Rect2(size.x, Mine.TRACK.end.y, AROUND, size.y - Mine.TRACK.end.y), BANK], [Rect2(-AROUND, size.y, size.x + AROUND * 2.0, AROUND), BANK]]:
 		out.top(one[0], UNCUT, Color(DEEP[0], 0.0), Vector2(-1.0, -one[1]))
-		if one[1] == hill:
-			var rect: Rect2 = one[0]
-			out.side(Vector2(rect.position.x, rect.end.y), rect.end, 0.0, UNCUT, Vector2.DOWN, Color(DEEP[0], 0.0), Vector2.ZERO, Vector2(-1.0, -hill))
+		var rect: Rect2 = one[0]
+		if one[1] == hill or rect.end.y == Mine.TRACK.position.y:
+			out.side(Vector2(rect.position.x, rect.end.y), rect.end, 0.0, UNCUT, Vector2.DOWN, Color(DEEP[0], 0.0), Vector2.ZERO, Vector2(-1.0, -one[1]))
+		if rect.position.y == Mine.TRACK.end.y:
+			out.side(rect.position, Vector2(rect.end.x, rect.position.y), 0.0, UNCUT, Vector2.UP, Color(DEEP[0], 0.0), Vector2.ZERO, Vector2(-1.0, -one[1]))
+	for i in int(AROUND) * 2:
+		var x := -0.5 - i if i < AROUND else size.x + i - AROUND + 0.5
+		_stones(out, luck, Vector2(-1.0, -hill), Vector2(x, Mine.MOUTH_Y), Vector2.DOWN, Vector2.LEFT, true, 1.0)
 	return out
 
 
@@ -389,14 +405,38 @@ func _lid() -> Shape:
 	return out
 
 
-# The rails, and the signpost in the yard.
+# The rails, the sign where the cab stops, and the cattle grids across the track.
 func _yard_things() -> MeshInstance3D:
 	var blocks := Blocks.new()
 	for cell in Mine.RAILS:
 		_rails(blocks, cell)
-	blocks.box(Vector3(Mine.SIGNPOST.x, 0.7, Mine.SIGNPOST.y), Vector3(Mine.POST.x, 1.4, Mine.POST.y), POST)
-	blocks.box(Vector3(Mine.SIGNPOST.x, 1.2, Mine.SIGNPOST.y + 0.1), Vector3(0.9, 0.32, 0.06), BOARD)
-	return blocks.node()
+	blocks.box(Vector3(Mine.SIGNPOST.x, 0.8, Mine.SIGNPOST.y), Vector3(Mine.POST.x, 1.6, Mine.POST.y), POST)
+	blocks.box(Vector3(Mine.SIGNPOST.x, 1.35, Mine.SIGNPOST.y + 0.1), Vector3(1.5, 0.56, 0.06), BOARD)
+	for grid in Mine.GRIDS:
+		_grid(blocks, Rect2(grid))
+	var out := blocks.node()
+	var words := Blocks.new()
+	var rows := PixelFont.rows_of(CabLook.TAXI_WORDS)
+	var dot := Vector2.ONE * (1.24 / (rows[0] as String).length())
+	TownThingsLook._words(words, rows, CabLook.ROOF_WORDS, Vector3(0.0, rows.size() * dot.y / 2.0, 0.0), dot)
+	var on_board := words.node()
+	on_board.position = Vector3(Mine.SIGNPOST.x, 1.35, Mine.SIGNPOST.y + 0.135)
+	# It's read from the track.
+	on_board.rotation.y = PI
+	out.add_child(on_board)
+	return out
+
+
+# Bars over a pit, which stock won't cross, with a post at each corner and a white rail between them at either end.
+func _grid(blocks: Blocks, rect: Rect2) -> void:
+	var middle := rect.get_center()
+	blocks.box(Vector3(middle.x, 0.0, middle.y), Vector3(rect.size.x, 0.02, rect.size.y), PIT)
+	for i in GRID_BARS:
+		blocks.box(Vector3(rect.position.x + (i + 0.5) * rect.size.x / GRID_BARS, 0.03, middle.y), Vector3(0.13, 0.05, rect.size.y), RAIL if i % 3 else RAIL_WORN)
+	for y in [rect.position.y - 0.1, rect.end.y + 0.1]:
+		for x in [rect.position.x + 0.1, rect.end.x - 0.1]:
+			blocks.box(Vector3(x, 0.4, y), Vector3(0.14, 0.8, 0.14), POST)
+		blocks.box(Vector3(middle.x, 0.66, y), Vector3(rect.size.x, 0.12, 0.07), BOARD)
 
 
 # One cell of the line: out each side it goes on from, and across the middle, whether that's straight on, round a corner or a split.
@@ -458,7 +498,8 @@ func _plant() -> void:
 	var alike := {}
 	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Mine.SIZE).grow(10)):
 		var roll := luck.randf()
-		if Mine.is_floor(cell):
+		# The track goes on past the edge.
+		if Mine.is_floor(cell) or cell.y >= Mine.TRACK.position.y and cell.y < Mine.TRACK.end.y:
 			continue
 		for what: String in GROWS:
 			roll -= GROWS[what]
@@ -485,4 +526,6 @@ func _plant() -> void:
 
 
 static func _is_clear_of_floor(cell: Vector2i) -> bool:
+	if cell.y >= Mine.TRACK.position.y - TREES_CLEAR and cell.y < Mine.TRACK.end.y + TREES_CLEAR:
+		return false
 	return Plot.cells(Rect2i(cell - Vector2i.ONE * TREES_CLEAR, Vector2i.ONE * (TREES_CLEAR * 2 + 1))).all(Mine.is_rock)

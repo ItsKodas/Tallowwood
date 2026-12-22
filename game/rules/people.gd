@@ -143,7 +143,8 @@ static func _rename_in_town(state: Dictionary, from: String, to: String) -> void
 			cab = _with(cab, "by", from, to)
 			if cab.get("riders") is Array:
 				cab = cab.merged({"riders": swapped(cab.riders, from, to)}, true)
-			rekey(cab.get("holds"), from, to)
+			for list in ["holds", "from"]:
+				rekey(cab.get(list), from, to)
 			taxi[key] = cab
 	var orders: Variant = state.get("orders")
 	if orders is Dictionary:

@@ -99,11 +99,12 @@ const IN_THE_CAB := "You're in the cab."
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
-	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
 ]
-# And besides those, what can be done in town (the cab home's, and buying in the shops), and in a cab. Ringing Wal's Cabs
-# (ring_taxi) is from the stop only.
+# And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, and what's
+# Digging's), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
+const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
 const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
@@ -1216,7 +1217,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"offer_work":
 			return phone.offer_work(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"ring_taxi":
-			return taxi.ring(name)
+			return taxi.ring(name, args.get("to", Town.IN_TOWN)) if _may_be(args, {"to": TYPE_STRING}) else NONSENSE
 		"taxi_hop_in":
 			return taxi.hop_in(name)
 		"taxi_hop_out":
@@ -1225,6 +1226,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return taxi.coming(name)
 		"taxi_go":
 			return taxi.go(name)
+		"mine_lease":
+			return digging.take_lease(name, args.cost) if _are(args, {"cost": TYPE_INT}) else NONSENSE
 		"buy":
 			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
 				return NONSENSE
@@ -3331,7 +3334,7 @@ func end_day() -> void:
 		told.told = true
 		change({"do": "town", "town": told})
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - today.get("lease", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	report.erase("finds_noticed")
 	if not at_berts.is_empty():
