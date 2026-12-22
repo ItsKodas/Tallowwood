@@ -45,6 +45,8 @@ func start(name: String, id: int) -> String:
 	if why != "":
 		return why
 	var home := _home()
+	if home.is_seated(name):
+		return Homestead.GET_UP_FIRST
 	var by := Homestead.hands_on_by(home.state, id)
 	if by not in ["", name]:
 		return Smelting.ON_IT % by
@@ -67,6 +69,7 @@ func load_up(name: String, id: int, bars: int) -> String:
 	pockets.keep()
 	_melted[id] = _clock()
 	home.set_build(id, {"pot": {"item": Smelting.BARS, "bars": bars, "melted": 0}})
+	home.still_at_it(name)
 	_tell(name, id, "load", bars)
 	return ""
 
@@ -81,6 +84,7 @@ func melt(name: String, id: int) -> String:
 		return Homestead.NONSENSE
 	_melted[id] = _clock()
 	home.set_build(id, {"pot": pot.merged({"melted": pot.melted + 1}, true)})
+	home.still_at_it(name)
 	_tell(name, id, "melt", 1)
 	return ""
 
@@ -96,10 +100,19 @@ func pour(name: String, id: int) -> String:
 		return Homestead.NONSENSE
 	_poured[id] = _clock()
 	var pot := Smelting.pot(build)
+	var cool_at := _clock() + Smelting.COOLS
+	# Whoever's have gone cool since has been told.
+	var whose := Smelting.whose(build)
+	for who in whose.keys():
+		if whose[who] <= _clock():
+			whose.erase(who)
+	whose[name] = cool_at
 	home.set_build(id, {
 		"pot": pot.merged({"bars": pot.bars - 1}, true) if pot.bars > 1 else {},
-		"moulds": Smelting.moulds(build) + [_clock() + Smelting.COOLS],
+		"moulds": Smelting.moulds(build) + [cool_at],
+		"cools_for": whose,
 	})
+	home.still_at_it(name)
 	home.today.poured = home.today.get("poured", 0) + 1
 	_tell(name, id, "pour", 1)
 	return ""
@@ -137,4 +150,4 @@ func end_of_day() -> void:
 	for id in home.state.builds.keys():
 		var build: Dictionary = home.state.builds[id]
 		if build.what == Smelting.FURNACE and Smelting.cool_ones(build, _clock()) < Smelting.moulds(build).size():
-			home.set_build(id, {"moulds": Smelting.moulds(build).map(func(at): return minf(at, _clock()))})
+			home.set_build(id, {"moulds": Smelting.moulds(build).map(func(at): return minf(at, _clock())), "cools_for": {}})

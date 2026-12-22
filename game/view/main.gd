@@ -25,6 +25,8 @@ const FLASHLIGHT_COLOR := Color(7.0, 6.4, 5.0)
 # To black when I'm hit, and back again.
 const OUT_SECONDS := Vector2(0.22, 2.2)
 const SECOND_CLICK_MSEC := 350
+# How long a furnace's hint is kept before it's worked out again.
+const FURNACE_WORDS_MSEC := 300
 # Holding F this long at storage puts things in. Letting go sooner opens it, or closes it if it's open.
 const HOLD_F_SECONDS := 0.5
 # Moving further than this calls off carrying on to storage nearby, which is all measured from where I stood.
@@ -101,6 +103,8 @@ var _sounds := Sounds.new()
 var _land_sounds: LandSounds
 # The steady cook clock the ovens were last looked at, or -1 before the first look. See _hear_ovens.
 var _ovens_at := -1.0
+# What a furnace's hint says, kept a moment, as working it out looks through all the storage in reach: {id, until, words}.
+var _furnace_words := {}
 # The radios I hear, and how loud I like them.
 var _radios: Radios
 # The slot I'm on.
@@ -1559,8 +1563,10 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(MillStrip.new(id, _sounds.play))
 	elif build.what == Scrap.BAY:
 		var why := Scrap.why_not(Session.state, id, Session.me)
+		if why == "" and _is_seated():
+			why = Homestead.GET_UP_FIRST
 		if why == "":
-			_open(ScrapStrip.new(id, _sounds.play))
+			_open(ScrapStrip.new(id, _sounds.play, _has_friend_at.bind(id)))
 		else:
 			around.news.say(why, 4.0)
 	elif build.what == Smelting.FURNACE:
@@ -2375,7 +2381,7 @@ func _what_now() -> Array:
 		if build.what == Smelting.FURNACE:
 			var by := Homestead.hands_on_by(state, hands.usable())
 			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0
-			return [{"words": Smelting.ON_IT % by if is_theirs else Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)}]
+			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -3132,12 +3138,38 @@ func _use_furnace(id: int) -> void:
 	var why := ""
 	if by not in ["", Session.me]:
 		why = Smelting.ON_IT % by
+	elif _is_seated():
+		why = Homestead.GET_UP_FIRST
 	elif next == "load" and Smelting.why_not_load(FurnaceStrip.has.bind(build)) != "" or next == "wait" and not has_cool:
 		why = Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)
 	if why == "":
 		_open(FurnaceStrip.new(id, _sounds.play))
 	elif not has_cool:
 		around.news.say(why, 4.0)
+
+
+# What the hint over a furnace says.
+func _words_for_furnace(id: int) -> String:
+	var now := Time.get_ticks_msec()
+	if _furnace_words.get("id", 0) != id or now >= _furnace_words.until:
+		var build: Dictionary = Session.state.builds[id]
+		_furnace_words = {"id": id, "until": now + FURNACE_WORDS_MSEC, "words": Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)}
+	return _furnace_words.words
+
+
+# Whether the host has me sitting down, or getting up and not all the way there yet.
+func _is_seated() -> bool:
+	return not Session.state.people[Session.me].get("seat", {}).is_empty()
+
+
+# Whether a friend's awake and close enough to work at this.
+func _has_friend_at(id: int) -> bool:
+	var build: Variant = Session.state.builds.get(id)
+	if not build is Dictionary:
+		return false
+	var places := folks.places()
+	return places.keys().any(func(name): return name != Session.me and not Session.state.people.get(name, {}).get("asleep", false) \
+		and Plot.far_from(places[name], Plot.area(build)) <= Homestead.REACH + Homestead.REACH_SLACK)
 
 
 # Each oven that's just baked, smells done or burnt is told once, on every PC alike, from the stamps (see Baking.crossed).
@@ -3159,6 +3191,9 @@ func _hear_ovens() -> void:
 					_overlay.float_up(Ages.BURNT, "Burnt!", at)
 		for id in Smelting.just_cooled(Session.state, _builds.furnaces, _ovens_at, now):
 			_overlay.float_up(Smelting.BARS, "Cool!", Plot.middle_of(Session.state.builds[id]))
+		# Whoever poured them may be anywhere at the stop by now.
+		if Homestead.where_of(Session.state, Session.me) == Town.STOP and Smelting.is_theirs_cool(Session.state, _builds.furnaces, Session.me, _ovens_at, now):
+			around.news.say(Smelting.YOURS_ARE_COOL, 5.0)
 	_ovens_at = now
 
 

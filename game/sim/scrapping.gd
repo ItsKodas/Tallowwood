@@ -34,8 +34,7 @@ func put(id: int, vehicle_kind: String) -> bool:
 		and Homestead.carried_by(state, bay) == "")
 	if bays.is_empty():
 		return false
-	var came: int = home.today.get("scrap_came", 0)
-	var piece := Scrap.draw(Scrap.room(state, came), _luck)
+	var piece := Scrap.draw(Scrap.room(state), vehicle_kind, _luck)
 	if piece.is_empty():
 		return false
 	var emptiest: int = bays[0]
@@ -45,11 +44,10 @@ func put(id: int, vehicle_kind: String) -> bool:
 	var build: Dictionary = state.builds[emptiest]
 	var n: int = build.get("scrap_n", 0) + 1
 	piece.merge({"n": n, "from": Scrap.off(state, id, vehicle_kind)})
-	home.today.scrap_came = came + piece.bits
+	var came := Scrap.came(state)
 	home.set_build(emptiest, {"scrap": Scrap.on(build) + [piece], "scrap_n": n})
 	# Only the day's first is news.
-	home.change({"do": "scrap_left", "id": emptiest, "kind": piece.kind, "from": piece.from, "at": Plot.middle_of(build), "is_first": not home.today.get("scrap_told", false)})
-	home.today.scrap_told = true
+	home.change({"do": "scrap_left", "id": emptiest, "kind": piece.kind, "from": piece.from, "at": Plot.middle_of(build), "came": came + piece.bits, "is_first": came == 0})
 	return true
 
 
@@ -62,6 +60,8 @@ func start(name: String, id: int) -> String:
 	var off := home.why_not_reach(name, bay)
 	if off != "":
 		return off
+	if home.is_seated(name):
+		return Homestead.GET_UP_FIRST
 	var why := Scrap.why_not(home.state, id, name)
 	if why != "":
 		return why

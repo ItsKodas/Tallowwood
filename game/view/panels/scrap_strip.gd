@@ -2,8 +2,8 @@ class_name ScrapStrip
 extends ChunkyPanel
 
 # Taking scrap apart by hand at a scrap bay, in a strip along the bottom of the screen like the hand mill's. The host says which
-# piece I'm on (state.hands_on), and gives me the bits once it's apart. Then it goes on to the next piece nobody's on. Closing it
-# leaves the piece as it was, for anyone.
+# piece I'm on (state.hands_on), and gives me the bits once it's apart. Then it goes on to the next piece nobody's on, or with a
+# friend beside the bay, asks first, so whoever's quickest doesn't get the lot. Closing it leaves the piece as it was, for anyone.
 
 signal closed
 
@@ -15,12 +15,15 @@ const ICON_DOTS := 3.0
 # An answer that doesn't come in this long is given up on.
 const GIVES_UP := 3.0
 const ALL_DONE := "That's all of it for now"
+const ONE_MORE := "There's another piece here, for you or a friend"
 
 var id: int
 var board := ScrapBoard.new()
 # The number of the piece on the board, or 0.
 var piece := 0
 var _play: Callable
+# Gives whether a friend's close enough to work at this bay.
+var _has_friend: Callable
 var _name := Chunky.label("Scrap bay")
 var _from := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
@@ -28,6 +31,7 @@ var _got := Chunky.label("0 bits", Brush.WORDS)
 var _icon := TextureRect.new()
 var _titles: Array[PixelLabel] = []
 var _take: ChunkyButton
+var _next_piece: ChunkyButton
 # "start" or "done" while the host hasn't answered that yet, and for how long.
 var _waiting := ""
 var _waited := 0.0
@@ -37,9 +41,10 @@ var _made := 0
 var _bump := 0.0
 
 
-func _init(build_id: int, play := Callable()) -> void:
+func _init(build_id: int, play := Callable(), has_friend := Callable()) -> void:
 	id = build_id
 	_play = play
+	_has_friend = has_friend
 	_icon.texture = Icons.texture(Scrap.BITS)
 	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -58,8 +63,10 @@ func _init(build_id: int, play := Callable()) -> void:
 	board.finished.connect(_finish)
 	_take = ChunkyButton.new([{"words": "Take the bits"}], _finish, true)
 	_take.visible = false
+	_next_piece = ChunkyButton.new([{"words": "Next piece"}], _next, true)
+	_next_piece.visible = false
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([Chunky.row([_icon, _got], 6), _take, done], 8)
+	var right := Chunky.stack([Chunky.row([_icon, _got], 6), _take, _next_piece, done], 8)
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	_show()
@@ -77,8 +84,8 @@ func _exit_tree() -> void:
 
 # Main calls this as it closes, however that comes about: whatever's on the bench is anyone's again.
 func put_away() -> void:
-	if _waiting == "start" or _mine() != 0:
-		Session.ask("hands_off")
+	# Whether or not the host has said I'm on a piece: it may be about to.
+	Session.ask("hands_off")
 
 
 # Whether I'm working at something, for my character to show.
@@ -93,7 +100,12 @@ func _mine() -> int:
 
 
 func _next() -> void:
-	if _waiting != "" or not is_inside_tree():
+	if _waiting != "" or piece != 0 or not is_inside_tree():
+		return
+	_next_piece.visible = false
+	var bay: Variant = Session.state.get("builds", {}).get(id)
+	if not Scrap.is_bay(bay) or not _is_one_free(bay):
+		_say_none()
 		return
 	# Set first: the host answers before ask returns.
 	_waiting = "start"
@@ -111,11 +123,33 @@ func refresh() -> void:
 	if piece == 0:
 		if mine != 0 and not Scrap.piece(bay, mine).is_empty():
 			_begin(Scrap.piece(bay, mine))
-		elif _waiting == "" and _until_next <= 0.0 and _is_one_free(bay):
-			_next()
+		elif not Session.state.people.get(Session.me, {}).get("seat", {}).is_empty():
+			closed.emit()
+		elif _waiting == "" and _until_next <= 0.0:
+			_go_on()
 	elif mine != piece and _waiting != "done":
 		# The host has me off it: I was too far away, or worse.
 		closed.emit()
+
+
+# On to the next, or with a friend here, the offer of it. Once it's offered it stays that way, or it could start under my mouse
+# as they walk off.
+func _go_on() -> void:
+	var bay: Variant = Session.state.get("builds", {}).get(id)
+	var is_free: bool = Scrap.is_bay(bay) and _is_one_free(bay)
+	if is_free and (_next_piece.visible or _has_friend.is_valid() and _has_friend.call()):
+		_next_piece.visible = true
+		_words.text = ONE_MORE
+	elif is_free:
+		_next()
+	else:
+		_next_piece.visible = false
+		_say_none()
+
+
+func _say_none() -> void:
+	var why := Scrap.why_not(Session.state, id, Session.me) if Session.state.get("builds", {}).has(id) else ""
+	_words.text = ALL_DONE if why == Scrap.NOTHING and _made > 0 else why
 
 
 func _is_one_free(bay: Dictionary) -> bool:
@@ -124,6 +158,7 @@ func _is_one_free(bay: Dictionary) -> bool:
 
 func _begin(one: Dictionary) -> void:
 	_waiting = ""
+	_next_piece.visible = false
 	piece = one.n
 	_worked = 0.0
 	_name.text = Scrap.KINDS[one.kind].name
@@ -163,7 +198,7 @@ func _hear_answer(action: String, why: String) -> void:
 	if action == "scrap_start" and why != "" and _waiting == "start":
 		_waiting = ""
 		_show()
-		_words.text = why if _made == 0 else ALL_DONE
+		_words.text = why
 	elif action == "scrap_done" and why != "" and _waiting == "done":
 		# Nowhere to put them: they stay on the bench until there is.
 		_waiting = ""
@@ -177,7 +212,7 @@ func _show() -> void:
 		_from.text = ""
 	var is_wiring := board.kind == "wiring"
 	for i in _titles.size():
-		_titles[i].text = ["1 Cut" if is_wiring else "1 Undo", "2 Pull", "3 Sort"][i]
+		_titles[i].text = ["1 Cut" if is_wiring else "1 Unbolt", "2 Pull", "3 Sort"][i]
 		_titles[i].color = PlainLook.HIGHLIGHT if piece != 0 and i == board.part else Chunky.FAINT
 	_words.text = board.says()
 
@@ -198,7 +233,7 @@ func _process(delta: float) -> void:
 	elif _until_next > 0.0:
 		_until_next -= delta
 		if _until_next <= 0.0:
-			_next()
+			_go_on()
 	if _bump > 0.0:
 		_bump = maxf(_bump - delta * 4.0, 0.0)
 		_icon.pivot_offset = _icon.size / 2.0

@@ -7,7 +7,8 @@ extends RefCounted
 #
 # A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, the bars it'll make (one of what MELTS gives), how many
 # are still in it, and how many of its QUARTERS have melted. moulds is the cook clock each full mould is cool at, first poured
-# first, up to MOST. Both stay as they are for as long as nobody touches them.
+# first, up to MOST. Both stay as they are for as long as nobody touches them. cools_for is the cook clock the last bar each
+# person poured is cool at, {name: when}, so theirs can be said to them wherever they've got to.
 
 const FURNACE := "furnace"
 # {what goes in: the bars that come out}, NEEDS of the first to one of the second, with WOOD burnt for each bar.
@@ -27,6 +28,7 @@ const COOLS := 60.0
 
 const ON_IT := "%s is at the furnace"
 const POT_FIRST := "Pour what's in the pot first."
+const YOURS_ARE_COOL := "Your copper bars are cool."
 const BARS_FIRST := "Take the bars out first."
 
 
@@ -40,6 +42,11 @@ static func pot(build: Dictionary) -> Dictionary:
 
 static func moulds(build: Dictionary) -> Array:
 	return build.get("moulds", [])
+
+
+# A copy of cools_for, to change.
+static func whose(build: Dictionary) -> Dictionary:
+	return build.get("cools_for", {}).duplicate()
 
 
 static func cool_ones(build: Dictionary, now: float) -> int:
@@ -114,9 +121,22 @@ static func just_cooled(state: Dictionary, furnaces: Array, was: float, now: flo
 		return is_furnace(build) and not moulds(build).is_empty() and moulds(build).max() > was and moulds(build).max() <= now)
 
 
+# Whether the last bar someone poured went cool between was and now, at any of the furnaces of these ids.
+static func is_theirs_cool(state: Dictionary, furnaces: Array, name: String, was: float, now: float) -> bool:
+	return furnaces.any(func(id):
+		var at: float = state.builds.get(id, {}).get("cools_for", {}).get(name, INF)
+		return at > was and at <= now)
+
+
 # As a save opens: a pot or moulds that make no sense go, and so do any on something that isn't a furnace.
 static func drop_bad(state: Dictionary) -> void:
+	# Nothing takes longer to cool than it would have if it had only just been poured.
+	var longest: float = state.get("cook_clock", 0.0) + COOLS
 	for build: Dictionary in state.builds.values():
+		if build.has("cools_for"):
+			var whose: Variant = build.cools_for
+			if build.what != FURNACE or not whose is Dictionary or not whose.keys().all(func(who): return who is String and (whose[who] is float or whose[who] is int) and whose[who] <= longest):
+				build.erase("cools_for")
 		if build.has("pot"):
 			var one: Variant = build.pot
 			if build.what != FURNACE or not one is Dictionary or not one.get("item") in MELTS.values() or not one.get("bars") is int \
@@ -126,7 +146,5 @@ static func drop_bad(state: Dictionary) -> void:
 			if build.what != FURNACE or not build.moulds is Array:
 				build.erase("moulds")
 			else:
-				# None takes longer than it would have if it had only just been poured.
-				var longest: float = state.get("cook_clock", 0.0) + COOLS
 				build.moulds = build.moulds.filter(func(at): return at is float or at is int).slice(0, MOST).map(func(at): return minf(at, longest))
 				build.moulds.sort()

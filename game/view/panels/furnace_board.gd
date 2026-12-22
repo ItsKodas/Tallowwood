@@ -38,6 +38,8 @@ const FILLS_IN := 1.9
 const TIP_BY := 34.0
 const TIP_SPEED := 1.6
 const GLIDE := 90.0
+# As good as upright.
+const LEVEL := 0.12
 
 const HEATS := [Color("5a2430"), Color("a3312c"), Color("ef7d2a"), Color("ffb13d"), Color("fff3c8")]
 const HOT := Color("ff9a33")
@@ -77,6 +79,9 @@ var _grab := Vector2.ZERO
 var _drops: Array = []
 var _since_sound := 0.0
 var _was_held := false
+# A mould's just filled with my hand still down, so the pot stays level till it's come back up, or let go. The next pour would
+# start out too steep otherwise.
+var _stays_level := false
 
 
 # From FurnaceStrip, whenever what's in the furnace changes.
@@ -90,6 +95,7 @@ func show_part(now: String, build: Dictionary) -> void:
 		if now == POUR:
 			tip = 0.0
 			_pot_x = -1.0
+			_stays_level = false
 	elif now == MELT and pot.melted != melted or now == POUR and pot.bars != in_pot:
 		share = 0.0
 	part = now
@@ -177,7 +183,13 @@ func _pour(delta: float) -> void:
 		_pot_x = to
 	_pot_x = move_toward(_pot_x, to, GLIDE * delta)
 	var wants := clampf((mouse.y - _grab.y) / TIP_BY, 0.0, 1.0) if is_held else 0.0
-	tip = move_toward(tip, wants, TIP_SPEED * delta * (1.0 if is_held else 2.0))
+	if share >= 1.0:
+		_stays_level = true
+	elif not is_held or wants <= LEVEL and tip <= LEVEL:
+		_stays_level = false
+	if _stays_level:
+		wants = 0.0
+	tip = move_toward(tip, wants, TIP_SPEED * delta * (1.0 if is_held and not _stays_level else 2.0))
 	if _pot_x != to or share >= 1.0:
 		if share >= 1.0:
 			mould_filled.emit()
@@ -229,7 +241,7 @@ func _draw() -> void:
 				_draw_pour()
 				_draw_gauge(tip, steady(), false)
 				var band := steady()
-				words("Tip more" if tip < band.x else "Too steep" if tip > band.y else "Steady", Vector2(83, 9), HOT_LIGHT if tip >= band.x and tip <= band.y else Brush.LIGHT)
+				words("Lift up" if _stays_level else "Tip more" if tip < band.x else "Too steep" if tip > band.y else "Steady", Vector2(83, 9), HOT_LIGHT if tip >= band.x and tip <= band.y else Brush.LIGHT)
 
 
 func _draw_load() -> void:

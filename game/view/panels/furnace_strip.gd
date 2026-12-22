@@ -82,8 +82,8 @@ func _exit_tree() -> void:
 
 # Main calls this as it closes, however that comes about: the furnace is anyone's again, with whatever's in it.
 func put_away() -> void:
-	if _waiting == "furnace_start" or _has_hold():
-		Session.ask("hands_off")
+	# Whether or not the host has said I have hold of it: it may be about to.
+	Session.ask("hands_off")
 
 
 # Whether I'm working at it, for my character to show.

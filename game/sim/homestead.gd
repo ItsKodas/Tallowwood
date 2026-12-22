@@ -106,8 +106,9 @@ const ANYWHERE: Array[String] = [
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
-const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep", "hands_off"]
+const LARKING_TOO: Array[String] = ["throw_friend", "put_down_friend", "wriggle", "knocked", "heading", "stop_prep"]
 const HANDS_FULL := "You can't do that right now."
+const GET_UP_FIRST := "Get up first."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
 const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
@@ -174,6 +175,8 @@ var _spots := {}
 var _swung := {}
 var _time := 0.0
 var _until_clock := 0.0
+# {name: cook clock} of the last thing each person in state.hands_on got done.
+var _last_did := {}
 var _asleep_for := 0.0
 # Who came after bedtime, and hadn't been here earlier in the day. They never wake up sore.
 var _came_late := {}
@@ -695,6 +698,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("hands_on", {}).erase(change.name)
 			else:
 				to.get_or_add("hands_on", {})[change.name] = change.on
+		"scrap_left":
+			to.scrap_came = {"day": to.day, "bits": change.came}
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -1057,6 +1062,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not state.people[name].get("knows_controls", false):
 			set_person(name, {"knows_controls": true})
 		return ""
+	# Letting go of what they were working at is never refused, or a late answer could leave them with hold of it.
+	if action == "hands_off":
+		put_out_of_hand(name)
+		return ""
 	# The stop's tree, from wherever they are, asleep or not.
 	if action in ["chip", "unchip"]:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
@@ -1214,9 +1223,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return furnaces.pour(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_take":
 			return furnaces.take(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
-		"hands_off":
-			put_out_of_hand(name)
-			return ""
 		"dough":
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
@@ -1401,14 +1407,25 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 
 # state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
 # -1 at a furnace}}. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
-# down, go to town, sleep or leave, and what they were working at stays as it was.
+# down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST, and what they were working at stays as it was.
 func take_in_hand(name: String, id: int, piece := -1) -> void:
 	var on := {"id": id, "piece": piece}
 	if state.get("hands_on", {}).get(name) != on:
 		change({"do": "hands_on", "name": name, "on": on})
+	still_at_it(name)
+
+
+# They've just got something done where they're working.
+func still_at_it(name: String) -> void:
+	_last_did[name] = state.get("cook_clock", 0.0)
+
+
+func is_seated(name: String) -> bool:
+	return not state.people[name].get("seat", {}).is_empty()
 
 
 func put_out_of_hand(name: String) -> void:
+	_last_did.erase(name)
 	if state.get("hands_on", {}).has(name):
 		change({"do": "hands_on", "name": name, "on": {}})
 
@@ -1422,14 +1439,16 @@ static func hands_on_by(in_state: Dictionary, id: int, piece := -1) -> String:
 	return ""
 
 
-# Whoever's walked off from what they were working at, or dropped off beside it, isn't at it any more.
+# Whoever's walked off from what they were working at, or dropped off beside it, isn't at it any more. Nor is whoever's left a
+# strip open and gone to make a cup of tea.
 func _check_hands() -> void:
 	for name in state.get("hands_on", {}).keys():
 		var id: int = state.hands_on[name].id
 		var person: Dictionary = state.people.get(name, {})
 		if not state.builds.has(id) or not _spots.has(name) or not person.get("here", false) or person.asleep or Rescue.is_out(person) \
 				or not person.get("seat", {}).is_empty() or where_of(state, name) != Town.STOP \
-				or Plot.far_from(_spots[name], Plot.area(state.builds[id])) > Dishes.STAYS_WITHIN:
+				or Plot.far_from(_spots[name], Plot.area(state.builds[id])) > Dishes.STAYS_WITHIN \
+				or state.cook_clock - _last_did.get(name, -INF) > Dishes.HAND_LONGEST:
 			put_out_of_hand(name)
 
 
@@ -3277,8 +3296,6 @@ func end_day() -> void:
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	report.erase("finds_noticed")
-	report.erase("scrap_came")
-	report.erase("scrap_told")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:

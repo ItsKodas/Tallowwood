@@ -107,7 +107,7 @@ func is_busy() -> bool:
 func says() -> String:
 	match part:
 		LOOSEN:
-			return "Hold a bolt and drag it round until it drops" if not bolts.is_empty() else "Hold the cutter and drag it along the cover"
+			return "Hold a bolt and drag round it, or back and forth, until it drops" if not bolts.is_empty() else "Hold the cutter and drag it along the cover"
 		PULL:
 			return "Hold the pliers and drag the copper off"
 		SORT:
