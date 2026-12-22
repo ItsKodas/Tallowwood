@@ -1482,7 +1482,7 @@ func cancel_at_pointer() -> void:
 
 
 func _is_started(under: Dictionary) -> bool:
-	return under.kind == "moves" and Shifts.is_started(Session.state, Session.state.moves[under.key])
+	return under.kind == "moves" and Shifts.is_started(Session.state.moves[under.key])
 
 
 # Del, or the card's button, on what's picked out: plans are cancelled, whoever's they are, and the rest is marked to come

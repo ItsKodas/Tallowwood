@@ -5,6 +5,7 @@ extends RefCounted
 # calling it off. The rules of what can move where are Shifting's, the same on every PC. While a move is planned it holds
 # its place: see why_not_put and why_not_draw. state.moves is {id: {"by", "ids", "ats", "off" or "to", "pack", "set_up",
 # "of"}}: pack and set_up are the swings left at each end, and of is what it's called in a note.
+# "worked" is there once anyone's swung at it.
 
 var _land: WeakRef
 
@@ -137,7 +138,7 @@ func work(name: String, id: int) -> String:
 		return ""
 	if end >= 0:
 		var field := "pack" if end == 0 else "set_up"
-		move = move.merged({field: move[field] - 1}, true)
+		move = move.merged({field: move[field] - 1, "worked": true}, true)
 		home.change({"do": "move_plan", "id": id, "move": move})
 		var rect: Rect2i = ends[end]
 		home.change({"do": "move_tap", "by": name, "id": id, "at": spot.clamp(Vector2(rect.position), Vector2(rect.end))})
@@ -202,15 +203,14 @@ func call_off(name: String, id: int) -> String:
 	var move: Dictionary = state.moves[id]
 	home.change({"do": "move_plan", "id": id, "move": null})
 	# Work lost is worth a word. One nobody had started just goes, like any one plan.
-	if is_started(state, move):
+	if is_started(move):
 		home.carpentry.tell_whose(name, {move.get("by", ""): 1})
 	return ""
 
 
-# Whether any of the work on it's been done.
-static func is_started(state: Dictionary, move: Dictionary) -> bool:
-	var whole := Shifting.halves(Shifting.work(state, move))
-	return move.pack < whole.x or move.set_up < whole.y
+# Whether any of the work on it's been done. Kept on the move, as goods going in or out of it change how much work it is.
+static func is_started(move: Dictionary) -> bool:
+	return move.get("worked", false)
 
 
 # The tiles it covers where it is, and where it's going: [Rect2i, Rect2i], or [] if nothing in it is there.

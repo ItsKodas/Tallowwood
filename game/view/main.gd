@@ -702,7 +702,7 @@ func _ask_to_clear_plans() -> void:
 	var all := Carpentry.how_many_planned(Session.state)
 	if all == 0:
 		return
-	var is_moving: bool = Session.state.get("moves", {}).values().any(func(move): return Shifts.is_started(Session.state, move))
+	var is_moving: bool = Session.state.get("moves", {}).values().any(Shifts.is_started)
 	var asking := ClearPlansPanel.new(Carpentry.how_many_planned(Session.state, Session.me), all, is_moving)
 	asking.sure.connect(func(everyone: bool):
 		Session.ask("clear_plans", {"everyone": everyone})
