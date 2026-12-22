@@ -49,15 +49,16 @@ dark versions, the clips and `make-dark.py`, which makes the dark versions, are 
 ## How it should play
 
 - **Which version you hear goes by where you stand,** on each player's own PC. Suggested rule: the dark version starts past the
-  last hung lantern in a tunnel. The black gaps between lanterns don't count, and nor do flashlights, or the music would keep
+  last hung lantern in a tunnel, or past the mouth's lamp if it has none yet. The black gaps between lanterns don't count, and nor do flashlights, or the music would keep
   changing as people walk. The fade takes about 8 seconds, as in `crystal-caverns-dark-to-lanterns.wav`.
 - **So people digging mostly hear the dark version,** because the working end never has a lantern. Walking back out is when the
   full song comes in.
 - **The yard** is outside, so it keeps the outside music.
 - **A song and its dark version play together the whole time,** and only their volumes change. Starting one as the other fades
   would put them out of step, which is what `Music` does with songs today.
-- **Which song is on** can use the shuffle the game already has. Every PC gets the same order for the day, so friends hear the
-  same song. It starts each visit that day with the same one and moves on after six minutes, so it's mostly one song a day.
+- **Which song is on** can use the shuffle the game already has. Every PC gets the same order for the day, so friends
+  usually hear the same song, though not at the same point in it. It starts each visit that day with the same one and moves on
+  after six minutes, so it's mostly one song a day.
   The two run at slightly different speeds, so going from one to the other is an ordinary fade.
 - **Change to and from the mine's music straight away.** Today `Music` waits for a rain, storm or clearing song to play right
   through before leaving it, which would let storm music follow people underground.
