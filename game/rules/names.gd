@@ -3,8 +3,8 @@ extends RefCounted
 
 # What strangers are called: a first name and a last one, worked out from their number, so every PC agrees. Whoever we've met
 # has theirs kept (Known), so these lists can grow or change and nobody we know is renamed. Nobody has the name of anyone
-# with a shop in town, or a last name that would give us someone famous (no Potter, for Harry), and there's nothing the
-# pixel letters can't draw.
+# with a shop in town, or a name in NEVER, and there's nothing the pixel letters can't draw. A last name that's rude after a
+# lot of the first ones isn't here at all.
 
 const FIRST := {
 	"male": [
@@ -13,7 +13,7 @@ const FIRST := {
 		"Clancy", "Clive", "Colin", "Craig", "Curtis", "Dale", "Damo", "Danny", "Darcy", "Darren", "Dave", "Dean", "Declan", "Dennis", "Deepak", "Des",
 		"Dimitri", "Dinesh", "Doug", "Duncan", "Dylan", "Ed", "Eddie", "Eli", "Emil", "Enzo", "Eric", "Errol", "Ethan", "Ewan", "Farid", "Felix", "Finn",
 		"Francis", "Frank", "Fred", "Gary", "Gavin", "Gaz", "Gino", "Glen", "Goran", "Graeme", "Grant", "Greg", "Guido", "Guy", "Hamish", "Harry", "Harvey",
-		"Hassan", "Henry", "Hugh", "Hung", "Hugo", "Ian", "Imran", "Ivan", "Jack", "Jai", "Jake", "Jamal", "Jarrod", "Jason", "Jeff", "Jerome", "Jim", "Joe",
+		"Hassan", "Henry", "Hugh", "Hugo", "Ian", "Imran", "Ivan", "Jack", "Jai", "Jake", "Jamal", "Jarrod", "Jason", "Jeff", "Jerome", "Jim", "Joe",
 		"Joel", "Jonah", "Josh", "Karim", "Keith", "Ken", "Kev", "Khalid", "Kieran", "Kim", "Kirk", "Kumar", "Kurt", "Kyle", "Lachlan", "Lance", "Lars",
 		"Laurie", "Lee", "Len", "Leo", "Les", "Liam", "Lionel", "Lloyd", "Lou", "Luca", "Luke", "Mal", "Manny", "Marco", "Mario", "Mark", "Marty", "Matt",
 		"Max", "Merv", "Mick", "Mike", "Milan", "Minh", "Mitch", "Murray", "Nathan", "Neil", "Neville", "Nick", "Nico", "Nigel", "Noah", "Noel", "Norm",
@@ -43,18 +43,18 @@ const FIRST := {
 }
 const LAST := [
 	"Adams", "Ahmed", "Aitken", "Ali", "Allen", "Amos", "Anders", "Andrews", "Archer", "Arnold", "Atkins", "Bailey", "Baker", "Bala", "Banks", "Barker",
-	"Barlow", "Barrett", "Barton", "Bates", "Baxter", "Beck", "Bell", "Bennett", "Berg", "Bianchi", "Bird", "Bishop", "Blair", "Bolton", "Booth",
+	"Barlow", "Barrett", "Barton", "Bates", "Baxter", "Beck", "Bell", "Bennett", "Berg", "Bianchi", "Bird", "Blair", "Bolton", "Booth",
 	"Boyd", "Bradley", "Brennan", "Briggs", "Brooks", "Brown", "Bruno", "Burgess", "Burke", "Burns", "Butler", "Byrne", "Cameron", "Carey", "Carr",
-	"Carter", "Casey", "Chan", "Chandra", "Chang", "Chapman", "Chen", "Clarke", "Cole", "Collins", "Conti", "Cook", "Cooper", "Costa", "Cox", "Craig",
+	"Carter", "Casey", "Chan", "Chandra", "Chang", "Chapman", "Chen", "Clarke", "Cole", "Collins", "Conti", "Cook", "Cooper", "Costa", "Craig",
 	"Crane", "Cross", "Cullen", "Curtis", "Dalton", "Daly", "Das", "Davey", "Davis", "Dawson", "Day", "Dean", "Desai", "Diaz", "Dixon", "Dobson", "Dolan",
-	"Doyle", "Drew", "Duffy", "Duggan", "Dunn", "Dutton", "Dwyer", "Eaton", "Edwards", "Egan", "Ellis", "Emery", "Evans", "Farrell", "Faulkner", "Fenton",
-	"Ferrari", "Fischer", "Fisher", "Fleming", "Fletcher", "Flynn", "Foley", "Forbes", "Ford", "Foster", "Fox", "Fraser", "French", "Fry", "Fuller",
+	"Doyle", "Drew", "Duffy", "Duggan", "Dunn", "Dwyer", "Eaton", "Edwards", "Egan", "Ellis", "Emery", "Evans", "Farrell", "Faulkner", "Fenton",
+	"Fischer", "Fisher", "Fleming", "Fletcher", "Flynn", "Foley", "Forbes", "Ford", "Foster", "Fox", "Fraser", "French", "Fry", "Fuller",
 	"Galea", "Gallo", "Garcia", "Gibbs", "Gibson", "Gill", "Glover", "Gomez", "Goodwin", "Gordon", "Graham", "Grant", "Gray", "Green", "Greco", "Griffin",
 	"Gupta", "Hale", "Hall", "Halloran", "Hamid", "Hansen", "Harding", "Harris", "Hart", "Hartley", "Hayes", "Healy", "Heath", "Henry", "Hewitt", "Hill",
-	"Ho", "Hobbs", "Hodge", "Holmes", "Hooper", "Hope", "Horvat", "Huang", "Hughes", "Hunt", "Hussain", "Huynh", "Ito", "Iyer", "Jackson",
+	"Hobbs", "Hodge", "Holmes", "Hooper", "Hope", "Horvat", "Huang", "Hughes", "Hussain", "Huynh", "Ito", "Iyer", "Jackson",
 	"James", "Jansen", "Jarvis", "Jensen", "Johns", "Jones", "Joseph", "Joshi", "Joyce", "Kane", "Kapoor", "Kaur", "Kay", "Keane", "Keller", "Kelly",
 	"Kemp", "Kennedy", "Kerr", "Khan", "King", "Kirby", "Klein", "Knight", "Knox", "Kovac", "Kowalski", "Kumar", "Lacey", "Lam", "Lambert", "Lane",
-	"Larsen", "Lawson", "Le", "Leach", "Lee", "Lewis", "Li", "Lim", "Little", "Liu", "Lloyd", "Long", "Lopez", "Love", "Lowe", "Lucas", "Lynch", "Mackay",
+	"Larsen", "Lawson", "Le", "Leach", "Lee", "Lewis", "Li", "Lim", "Little", "Liu", "Lloyd", "Lopez", "Love", "Lowe", "Lucas", "Lynch", "Mackay",
 	"Maher", "Mahoney", "Malik", "Manning", "Marino", "Marks", "Marsh", "Martin", "Mason", "Mehta", "Mendis", "Meyer", "Miles", "Miller", "Mills",
 	"Milne", "Moore", "Moran", "Morgan", "Morris", "Moss", "Muller", "Murphy", "Murray", "Nair", "Nash", "Nelson", "Newman", "Ng", "Nguyen", "Nicholls",
 	"Nolan", "Norris", "Novak", "O'Brien", "O'Dea", "O'Neill", "Oliver", "Olsen", "Ortiz", "Osborne", "Owens", "Page", "Papas", "Park", "Parker",
@@ -62,10 +62,24 @@ const LAST := [
 	"Powell", "Price", "Pritchard", "Quinn", "Rahman", "Ramos", "Rao", "Reddy", "Reed", "Reid", "Reilly", "Reyes", "Rice", "Richards", "Riley", "Rizzo",
 	"Roberts", "Robson", "Romano", "Rose", "Ross", "Rossi", "Rowe", "Russo", "Ryan", "Salter", "Sanders", "Santos", "Sato", "Saunders", "Savage", "Scott",
 	"Shah", "Sharma", "Sharpe", "Shaw", "Shields", "Short", "Sims", "Singh", "Slater", "Sloan", "Smith", "Snow", "Sousa", "Spencer", "Stanley", "Steele",
-	"Stokes", "Stubbs", "Suzuki", "Swan", "Sweeney", "Tait", "Tan", "Tanner", "Tate", "Taylor", "Teague", "Thomas", "Thorpe", "Tran", "Tranter",
+	"Stokes", "Stubbs", "Suzuki", "Swan", "Sweeney", "Tait", "Tan", "Tanner", "Tate", "Taylor", "Teague", "Thomas", "Tran", "Tranter",
 	"Tucker", "Tully", "Turner", "Tyler", "Vella", "Vince", "Vu", "Wade", "Walker", "Wall", "Walsh", "Wang", "Ward", "Watts", "Weaver", "Webb",
 	"Webster", "Weir", "Wells", "West", "Wheeler", "White", "Wilcox", "Wilson", "Winter", "Wong", "Wood", "Woods", "Wright", "Wu", "Yang", "Yates",
 	"Yilmaz", "Young", "Zammit", "Zhang",
+]
+
+# Pairs that are rude said aloud, or someone well known. Anyone who'd have one picks again.
+const NEVER := [
+	"Wayne King", "Wayne Kerr", "Di Young", "Rosie West", "Norm Bates", "Rob Banks", "Holly Wood", "Diana Spencer", "Helen Keller",
+	"Travis Scott", "Tony Bennett", "Mel Brooks", "Kelly Slater", "Wayne Swan", "Fred West", "Eric Harris", "Jim Jones", "Mark Chapman",
+	"Aaron Carter", "Adam Scott", "Adam West", "Alan Jones", "Alice Cooper", "Amy Adams", "Andy Murray", "Angus Young", "Barry Hall", "Barry White", "Bernie Sanders", "Bonnie Tyler", "Brenda Lee", "Brett Lee", "Bruce Lee",
+	"Cam Smith", "Carol King", "Chris Brown", "Chris Evans", "Chris Martin", "Clive James", "Colin Farrell", "Colin Powell", "Dave Hughes", "Dawn Fraser", "Dawn French", "Dean Jones", "Dean Martin", "Diana Ross", "Dylan Thomas",
+	"Ed Harris", "Eddie Murphy", "Eli Manning", "Errol Flynn", "Gary Barlow", "Gary Cooper", "Grace Jones", "Grace Kelly", "Graeme Kennedy", "Guy Pearce", "Harry Kane", "Helen Clarke", "Helen Reddy", "Henry Ford", "Henry Lawson", "Hugh Grant",
+	"Ian Curtis", "Ian Fleming", "Ian Smith", "Imran Khan", "Jack White", "Jason Day", "Jim Carey", "Joan Collins", "Jodie Foster", "Judy Davis", "Julie Andrews", "Julie Goodwin", "Kate Fischer", "Kate Miller", "Kate Moss", "Keith Richards", "Kerry O'Brien",
+	"Les Murray", "Lou Reed", "Lucy Liu", "Luke Perry", "Maggie Smith", "Mal Fraser", "Mal Young", "Mandy Moore", "Mark Taylor", "Max Walker", "Meg Ryan", "Mel Gibson", "Merv Hughes", "Mick Taylor", "Naomi Watts", "Neil Young", "Nick Carter", "Nora Jones",
+	"Owen Wilson", "Paul Kelly", "Paul Newman", "Paul Walker", "Paul Young", "Penny Wong", "Pete Evans", "Pete Murray", "Phil Collins", "Phil Hughes", "Ricky Martin", "Rob Lowe", "Roger Moore", "Roger Taylor", "Rosa Park", "Ruby Rose", "Ryan Adams",
+	"Sam Kerr", "Sam Smith", "Stan Grant", "Stan Lee", "Steve Martin", "Steve Smith", "Ted Kennedy", "Ted Turner", "Tim Allen", "Tim Cook", "Tina Turner", "Tom Baker", "Tom Ford", "Tom Jones", "Tony Blair", "Tony Martin", "Warwick Davis", "Wayne Carey",
+	"Will Farrell", "Will Smith", "Will Young",
 ]
 
 
@@ -73,7 +87,10 @@ static func made(id: int, gender: String) -> String:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = id + 7000003
 	var firsts: Array = FIRST.get(gender, FIRST.male)
-	return "%s %s" % [firsts[luck.randi() % firsts.size()], LAST[luck.randi() % LAST.size()]]
+	var name := ""
+	while name == "" or name in NEVER:
+		name = "%s %s" % [firsts[luck.randi() % firsts.size()], LAST[luck.randi() % LAST.size()]]
+	return name
 
 
 static func first_of(name: String) -> String:
@@ -88,7 +105,7 @@ static func unused(wanted: String, id: int, taken: Dictionary) -> String:
 	var first := first_of(wanted)
 	for i in LAST.size():
 		var name := "%s %s" % [first, LAST[posmod(id + i, LAST.size())]]
-		if not taken.has(name):
+		if not taken.has(name) and not name in NEVER:
 			return name
 	var many := 2
 	while taken.has("%s %d" % [wanted, many]):

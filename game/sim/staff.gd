@@ -1161,10 +1161,18 @@ func hire(by: String, id: int) -> String:
 	return ""
 
 
+# Before someone's off the list, while it still says where they work: what they've picked goes where they'd have carried it.
+func _harvest_in(name: String) -> void:
+	var walker := walker_of(name)
+	if not walker.is_empty():
+		farm.stop(walker)
+
+
 func let_go(by: String, name: String) -> String:
 	var home := _home()
 	if not home.state.get("staff", {}).has(name):
 		return NOBODY
+	_harvest_in(name)
 	home.change({"do": "staff", "name": name, "by": by, "staff": {}})
 	worth.forget(name)
 	if home.state.get("prepping", {}).has(name):
@@ -1240,6 +1248,7 @@ func pay() -> Dictionary:
 				home.change({"do": "staff", "name": name, "by": "", "staff": after})
 		else:
 			left.append(LEFT_UNPAID % [name, owed])
+			_harvest_in(name)
 			home.change({"do": "staff", "name": name, "staff": {}})
 			worth.forget(name)
 	if paid > 0:
