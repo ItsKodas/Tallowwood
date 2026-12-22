@@ -25,7 +25,7 @@ const COMES_UP_IN := 0.3
 const SEES_BY_FRIENDS := 2
 # How long rock stays down once it's out of the way, or walls would flap as I walk along the edge of a tile.
 const STAYS_FOR := 0.4
-# How near a slab I can be with its rock never cut in front of me.
+# How near a slab I can be with its rock never cut for what I'd see behind it.
 const NEAR_SLAB := 6.0
 
 # What draws the ground, the rock and the lid, in that order (see mine_ground.gdshader).
@@ -53,9 +53,13 @@ var _cut: Image
 var _cuts := {}
 var _cuts_picture: ImageTexture
 var _drawn_at := -1
-# Which cells are cut low for us, {cell: true}, and the tiles we were on, me first, and what the floor was like then.
+# Which cells are cut low, {cell: true}: for me, for my friends, and all of them. And where I was, and where they were, with what the floor
+# was like then, so a friend's step doesn't have all of mine worked out again.
+var _low_for_me := {}
+var _low_for_friends := {}
 var _low := {}
-var _low_for := []
+var _i_was := []
+var _they_were := []
 # {cell: true} for the rock on its way up or down, and {cell: seconds} for what'll go up unless it's in the way again by then.
 var _moving := {}
 var _waits := {}
@@ -168,14 +172,17 @@ func _show_cuts(us: Array, seconds: float) -> void:
 		_cut = _cuts[Iso.turn].duplicate()
 		settled = _cut.duplicate()
 		_low.clear()
-		_low_for = []
+		_i_was = []
+		_they_were = []
 		_moving.clear()
 		_waits.clear()
-	var now := [us.map(func(spot: Vector2): return Vector2i(spot.floor())), Mine.floors]
-	if now != _low_for:
-		_low_for = now
+	if _look_again(us):
 		var was := _low
-		_low = low_for(us, Iso.turn)
+		_low = _low_for_friends.duplicate()
+		_low.merge(_low_for_me)
+		# The slab I'm at never goes down because someone's behind it.
+		for cell in cells_kept(us[0], Homestead.REACH, Iso.turn):
+			_low.erase(cell)
 		for cell: Vector2i in was:
 			if not _low.has(cell):
 				_waits[cell] = STAYS_FOR
@@ -201,6 +208,27 @@ func _show_cuts(us: Array, seconds: float) -> void:
 		if high == to:
 			_moving.erase(cell)
 	_cuts_picture.update(_cut)
+
+
+# Works out what's in the way again for whichever of us has moved to another tile. Whether anyone has.
+func _look_again(us: Array) -> bool:
+	var me: Vector2 = us[0]
+	var is_under := Mine.is_underground(me)
+	var i_am := [Vector2i(me.floor()), Mine.floors]
+	var they_are := [us.slice(1).filter(func(spot): return is_under and Mine.is_underground(spot)).map(func(spot): return Vector2i(spot.floor())), Mine.floors]
+	var have_i := i_am != _i_was
+	var have_they := they_are != _they_were
+	if have_i:
+		_i_was = i_am
+		_low_for_me = low_for(me, SEES, Iso.turn) if is_under else {}
+		for cell in cells_kept(me, NEAR_SLAB, Iso.turn):
+			_low_for_me.erase(cell)
+	if have_they:
+		_they_were = they_are
+		_low_for_friends = {}
+		for tile: Vector2i in they_are[0]:
+			_low_for_friends.merge(low_for(Vector2(tile) + Vector2.ONE * 0.5, SEES_BY_FRIENDS, Iso.turn))
+	return have_i or have_they
 
 
 # How high a tile's cut now, seen from inside.
@@ -439,33 +467,32 @@ static func cuts_at(turn: int) -> Image:
 	return Image.create_from_data(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF, both.to_byte_array())
 
 
-# The rock that hides any floor I can see from here, or that's right by a friend, {cell: true}. But not what a slab's in while I'm near it, in
-# front of it, unless that's between me and the camera. us is where we all are, me first.
-static func low_for(us: Array, turn: int) -> Dictionary:
-	var out := {}
-	if not Mine.is_underground(us[0]):
-		return out
+# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}.
+static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
 	var room := Rect2i(Vector2i.ZERO, Mine.SIZE)
+	var out := {}
 	# The same rock hides many of them, and is only asked about once.
 	var asked := {}
-	for i in us.size():
-		if not Mine.is_underground(us[i]):
-			continue
-		for cell in seen_from(us[i], SEES if i == 0 else SEES_BY_FRIENDS):
-			for off: Vector2i in _hides[turn]:
-				var rock := cell + off
-				if asked.has(rock):
-					continue
-				asked[rock] = true
-				if room.has_point(rock) and Mine.is_rock(rock):
-					out[rock] = true
+	for cell in seen_from(from, far):
+		for off: Vector2i in _hides[turn]:
+			var rock := cell + off
+			if asked.has(rock):
+				continue
+			asked[rock] = true
+			if room.has_point(rock) and Mine.is_rock(rock):
+				out[rock] = true
+	return out
+
+
+# The rock behind every slab I'm near and in front of, but for one that's between me and the camera.
+static func cells_kept(me: Vector2, near: float, turn: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	for face in Mine.FACES:
-		var from: Vector2 = us[0] - face.at
-		if from.dot(face.out) > 0.0 and from.length() < NEAR_SLAB and face.out.dot(Iso.up(turn)) < 0.01:
-			for cell in cells_behind(face):
-				out.erase(cell)
+		var from: Vector2 = me - face.at
+		if from.dot(face.out) > 0.0 and from.length() < near and face.out.dot(Iso.up(turn)) < 0.01:
+			out.append_array(cells_behind(face))
 	return out
 
 

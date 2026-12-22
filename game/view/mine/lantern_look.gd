@@ -8,7 +8,7 @@ const HANGS_AT := 0.85
 # A light's this high whatever its wall's cut to, so turning the camera never changes what's lit.
 const LIGHT_HIGH := 0.9
 const COLOR := Color(6.4, 4.2, 1.9)
-const TIN := Color("7a5547")
+const TIN := Color("946a57")
 const TANK := Color("8a5a3a")
 # Its tin with its own light on it, so its shape shows against the dark: brightest right by the glass.
 const TIN_LIT := Color("4a2f2c")
