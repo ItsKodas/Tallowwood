@@ -53,11 +53,13 @@ dark versions, the clips and `make-dark.py`, which makes the dark versions, are 
 
 Made by the owner on 22 December 2026, kept as `music/originals/Weightless Wonder.wav`. 3 minutes 8 seconds and about 85 beats
 a minute, so it's the longest and slowest. It speeds up very slightly as it goes, so its loop blends over 4 beats, not 8.
+
+**Its loop:** the owner picked join A. It plays to **146.192 seconds, then jumps back to 50.100**, so 96 seconds repeat. The clip is
+`weightless-wonder-join-A.wav`.
+
 Not picked yet:
 
 - **Where it plays:** only in the glow-worm chamber, whose prompt it seems to come from, or at random with the other two.
-- **Its loop:** join A goes from 146.192 s back to 50.100, so 96 seconds repeat. Join B goes from 109.941 s back to 53.330, so 57
-  seconds repeat. The clips are `weightless-wonder-join-A.wav` and `weightless-wonder-join-B.wav`.
 - **Its dark version,** made the same way: `weightless-wonder-dark-to-lanterns.wav`. It isn't needed if the song only plays in
   the chamber.
 
@@ -125,7 +127,7 @@ awe-inspiring glowing cavern instrumental, tiny twinkling celesta notes appearin
 
 ## Still the owner's to decide
 
-- **Where *Weightless Wonder* plays,** which also settles the glow-worm chamber, and its loop.
+- **Where *Weightless Wonder* plays,** which also settles the glow-worm chamber, and its dark version, by ear.
 - **Short radio names for *Crystal Caverns* and *Weightless Wonder*,** 12 characters at most.
 - **Silence in the dark:** suggested, letting the music drop out for a minute or so now and then, which also rests the loops.
 - **The wet lower level:** the same songs for now. It can have its own when that level is built.
