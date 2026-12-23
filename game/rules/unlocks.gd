@@ -97,6 +97,7 @@ const THINGS := {
 	"christmas_lights": {"node": "comfort_5"},
 	"scrap_bay": {"node": "metal_1"},
 	"furnace": {"node": "metal_1"},
+	"anvil": {"node": "metal_1"},
 	"tall_shelves": {"node": "metal_1"},
 	"copper_lamp": {"node": "metal_1"},
 	"copper_sheets": {"node": "metal_1"},
@@ -135,7 +136,7 @@ const NODES := {
 	"comfort_3": {"name": "Beds", "chapter": 2, "cost": 8, "after": ["comfort_2"]},
 	"comfort_4": {"name": "Picnics", "chapter": 3, "cost": 8, "after": ["comfort_2"]},
 	"comfort_5": {"name": "Festive", "chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
-	"metal_1": {"name": "Copper", "chapter": 3, "cost": 25, "after": ["making_2"]},
+	"metal_1": {"name": "Copper", "chapter": 2, "cost": 10, "after": ["making_2"]},
 	# Nobody gets here by one business alone.
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
