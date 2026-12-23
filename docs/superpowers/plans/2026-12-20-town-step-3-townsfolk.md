@@ -498,7 +498,7 @@ func test_the_traffic_light_never_shines(t):
     ground, so townsfolk crossing at x -7 (Task 4) are on a track and not on bare grass. It's there for
     their crossing, and shows at the west end of the street: an arriving rider's view fades in further along, with the cab
     already at about x 15 to 18. Nothing about where players can walk changes.
-  - `static func TownThingsLook.flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int) -> void`.
+  - `static func TownThingsLook.flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int, bare := 0.0, line := BUNTING_LINE) -> void`.
     - It draws a sagging line of `_rod` pieces, with `many` pennants in `BUNTING`'s colours in turn, both sides.
     - `_bunting` uses it, and `bunting`'s mesh keeps exactly the AABB it has before this task. Record it in the test
       first.
