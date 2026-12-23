@@ -25,7 +25,7 @@ const LIST := {
 			"gathered:wood": 520, "gathered:stone": 320, "gathered:grass": 140, "gathered:sticks": 160}},
 	"metal": {"name": "Metal yard", "says": "Day 18, in chapter 2: copper's researched, with a mould, copper and tin in your bag for the first bronze pickaxe",
 		"day": 18, "chapter": 2, "money": 1800, "nodes": ["yard_3", "comfort_3", "metal_1"],
-		"deeds": {"days": 15, "best_day": 520, "took": 3900, "took_box": 590, "took_self": 800, "took_meals": 2300, "served": 520, "meals": 290, "busy_days": 2,
+		"deeds": {"days": 10, "best_day": 520, "took": 3900, "took_box": 590, "took_self": 800, "took_meals": 2300, "served": 520, "meals": 290, "busy_days": 2,
 			"sold:salad_sandwich": 120, "sold:pumpkin_wrap": 60, "picked": 380, "made": 230, "stopped": 430, "trucks": 24, "best_trucks": 5, "sat": 110, "slept": 17, "dusk_days": 6,
 			"scrapped": 30, "poured": 4, "made:copper_bars": 4, "made:copper_sheets": 2, "gathered:wood": 700, "gathered:stone": 440, "gathered:grass": 200}},
 	"truckstop": {"name": "Truck stop", "says": "Day 24. Chapter 3's just begun: long bays, a fryer, beds and lights, and the mine's open",
@@ -38,9 +38,9 @@ const LIST := {
 		"deeds": {"days": 43, "best_day": 1650, "took": 24000, "took_box": 1300, "took_self": 3600, "took_meals": 14600, "served": 2300, "meals": 1500, "dishes": 6, "hot": 420, "busy_days": 17, "tips": 130,
 			"sold:hot_chips": 240, "sold:chicken_wings": 180, "sold:loaves": 160, "picked": 1500, "made": 980, "made:loaves": 200, "stopped": 2000, "trucks": 230, "best_trucks": 27, "sat": 640, "slept": 45, "dusk_days": 30,
 			"mined": 150, "scrapped": 110, "poured": 24, "gathered:wood": 1500, "gathered:stone": 1300, "gathered:grass": 800}},
-	"everything": {"name": "The lot", "says": "Day 100, chapter 4: everything's researched and most of it's built",
-		"day": 100, "chapter": 4, "money": 60000, "nodes": ["kitchen_5", "garden_4", "cafe"],
-		"deeds": {"days": 96, "best_day": 3100, "took": 118000, "took_box": 3200, "took_self": 13000, "took_meals": 82000, "served": 9800, "meals": 8200, "hot": 3200, "busy_days": 70, "tips": 900,
+	"everything": {"name": "The lot", "says": "Day 107, chapter 4: everything's researched and most of it's built",
+		"day": 107, "chapter": 4, "money": 60000, "nodes": ["kitchen_5", "garden_4", "cafe"],
+		"deeds": {"days": 103, "best_day": 3100, "took": 118000, "took_box": 3200, "took_self": 13000, "took_meals": 82000, "served": 9800, "meals": 8200, "hot": 3200, "busy_days": 70, "tips": 900,
 			"picked": 6100, "made": 3900, "stopped": 8100, "trucks": 1100, "best_trucks": 61, "sat": 4100, "slept": 99, "dusk_days": 82,
 			"mined": 900, "scrapped": 320, "poured": 120, "gathered:wood": 3600, "gathered:stone": 3900, "gathered:grass": 2300}},
 }
@@ -108,7 +108,7 @@ func build(which: String, player: String) -> Dictionary:
 	# Made afresh for the day it is as it's opened, so Bert's shelves don't all change at once.
 	state.erase("town")
 	Discovered.for_old(state)
-	for item: String in Things.GATHERED + Things.SEEDS + Things.PRODUCE:
+	for item: String in Things.GATHERED + (Things.SEEDS + Things.PRODUCE if _has("diner") else []):
 		state.discovered[item] = true
 	var out := _land.saved()
 	_land = null
@@ -254,7 +254,7 @@ func _shack() -> void:
 
 func _stall() -> void:
 	var sells := ["tomatoes", "lettuces", "radishes"] + (["pumpkins", "strawberries", "potatoes"] if _has("diner") else [])
-	_put(Tills.BOX, Vector2i(28, 1), 0, {"till": Tills.only(sells), "coins": 24})
+	_put(Tills.BOX, Vector2i(28, 1), 0, {"till": Tills.only(sells)})
 	_store("crate", Vector2i(27, 1), {"tomatoes": 24}, 0, ["Produce"])
 	_store("crate", Vector2i(29, 1), {"lettuces": 14, "radishes": 16}, 0, ["Produce"])
 	if _has("diner"):
@@ -292,8 +292,11 @@ func _diner() -> void:
 	var instead := {_edge(54, 3, Vector2i.UP): "serving_window", _edge(58, 3, Vector2i.UP): "door", _edge(59, 8, Vector2i.DOWN): "door"}
 	for edge: Vector2i in glass:
 		instead[edge] = "timber_glass_window"
+	if _has("cafe"):
+		instead[_edge(56, 3, Vector2i.UP)] = "serving_window"
 	_house(DINER, instead, "hip", Roofs.COPPER if _has("everything") else "bricks" if _has("cafe") else WOOD)
-	_put("counter", Vector2i(54, 3), 0, {"till": Tills.only(["loaves", "pumpkins", "strawberries"]).merged({"every_dish": true}, true)})
+	for x: int in [54, 56] if _has("cafe") else [54]:
+		_put("counter", Vector2i(x, 3), 0, {"till": Tills.only(["loaves", "pumpkins", "strawberries"]).merged({"every_dish": true}, true)})
 	_put("prep_table", Vector2i(52, 8))
 	_put("prep_table", Vector2i(54, 8))
 	var cold := {"garden_salad": 10, "salad_sandwich": 12, "pumpkin_wrap": 14, "lettuces": 20, "tomatoes": 40, "radishes": 20}
@@ -308,7 +311,7 @@ func _diner() -> void:
 		_put("fryer", Vector2i(52, 4), 1)
 		_put("menu_board", Vector2i(57, 1), 0, {"meal": "salad_sandwich"})
 	if _has("cafe"):
-		_store("hotbox", Vector2i(52, 5), {"hot_chips": 8, "chicken_wings": 8}, 1)
+		_store("hotbox", Vector2i(52, 5), {"hot_chips": 4, "chicken_wings": 4}, 1)
 		_put("oven", Vector2i(52, 6), 1)
 		_put("wireless", Vector2i(58, 8))
 		_put("donation_box", Vector2i(59, 1))
@@ -316,8 +319,10 @@ func _diner() -> void:
 
 # A lane in from the road with spaces along both sides of it.
 func _car_park() -> void:
-	_lay(Parking.DRIVEWAY, Plot.cells(Rect2i(74, -2, 6, 17)) + Plot.cells(Rect2i(70, 3, 4, 8)) + Plot.cells(Rect2i(80, 3, 4, 8)))
-	for y in range(3, 11, 2):
+	# Twice as many once it's a big stop.
+	var deep := 16 if _has("cafe") else 8
+	_lay(Parking.DRIVEWAY, Plot.cells(Rect2i(74, -2, 6, deep + 9)) + Plot.cells(Rect2i(70, 3, 4, deep)) + Plot.cells(Rect2i(80, 3, 4, deep)))
+	for y in range(3, 3 + deep, 2):
 		_put(Parking.SPACE, Vector2i(70, y), 1)
 		_put(Parking.SPACE, Vector2i(80, y), 3)
 	if _has("truckstop"):
@@ -437,7 +442,7 @@ func _hire() -> void:
 	# One on the counter by day, and once it's busy enough another for the evening.
 	var jobs := [["counter", counter, 7, 15] if _has("truckstop") else ["counter", counter, 11, 19], ["prep", _first("prep_table"), 9, 17], ["farmhand", 0, 7, 15]]
 	if _has("truckstop"):
-		jobs.append(["counter", counter, 14, 22])
+		jobs.append(["counter", _last("counter"), 11, 19] if _has("cafe") else ["counter", counter, 14, 22])
 	for i in jobs.size():
 		var id: int = STAFF[i]
 		var known := Known.entry(id, "car")
@@ -452,6 +457,10 @@ func _first(what: String) -> int:
 		if _land.state.builds[id].what == what:
 			return id
 	return 0
+
+
+func _last(what: String) -> int:
+	return _land.state.builds.keys().filter(func(id: int) -> bool: return _land.state.builds[id].what == what).max()
 
 
 func _sign() -> void:

@@ -23,9 +23,9 @@ const DISCORD_SECONDS := 1.0
 const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
 const NAME_FIRST := "Make your character, then press Join."
-# With the character's name, for a joiner the host made someone new for, when this PC has other characters too.
 const PRESET_FRIENDS := "Friends are here. Open one on your own, so nobody gets left behind."
 const PRESET_OPENING := "Opening %s..."
+# With the character's name, for a joiner the host made someone new for, when this PC has other characters too.
 const FIRST_TIME := "First time here as %s."
 const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
 const BAD_STEAM_JOIN := "That Steam invite didn't say which game. Ask for a new one."
@@ -233,7 +233,11 @@ func _start_preset(which: String, look: Dictionary, token: String) -> void:
 		return
 	Presets.hand_out(Session.world, Session.me, which)
 	Session.save()
-	for old in Session.saves():
+	# If this one couldn't be written, the last one stays.
+	var kept := Session.saves()
+	if not kept.any(func(one: Dictionary) -> bool: return one.path == save.path):
+		return
+	for old in kept:
 		if old.path != save.path and not old.is_earlier and old.state.get("preset") == which and Session.name_of(old) == Presets.title(which):
 			Session.delete_save(old)
 
@@ -268,6 +272,8 @@ func press_esc() -> void:
 func open_settings() -> void:
 	if _settings != null:
 		return
+	# It may be turned off in there.
+	console.close()
 	_settings = SettingsPanel.new({
 		"music": _music, "sounds": _sounds, "radio": _radio, "all": _main.all_volume, "night": _night, "ui": _main.ui,
 		"full_screen": _main.full_screen, "discord": _main.discord, "steam": _main.steam,

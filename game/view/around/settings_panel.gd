@@ -18,7 +18,7 @@ const PORT_TIP := "The port friends join on, from 1024 to 65535"
 const ROUTER_TIP := "Whether I ask your router to let friends in when you host"
 const NEXT_HOST := "Used from the next time you host"
 const UNDERGROUND_TIP := "Whether the black down the mine is a little lighter, for anyone who can't see in it"
-const CONSOLE_TIP := "Commands for testing, such as giving yourself things or opening a stop part way through the game"
+const CONSOLE_TIP := "Commands for testing, on the title screen and while you host: give yourself things, or open a stop part way through the game"
 const GUIDE_TIP := "Whether a new game starts with the first-days guide: one small goal at a time, up to your first salad sold"
 
 # The tab I had open last, until the game closes.
@@ -195,9 +195,12 @@ func _game_rows() -> Array:
 	rows.append(_row("First-days guide", _switch("Yes", "No", func() -> bool: return Session.guides, func() -> void:
 		Session.guides = not Session.guides
 		ViewSettings.save_guide(Session.guides, _settings_path)), GUIDE_TIP, "For new games you host"))
-	rows.append(_row("Console", _switch("On", "Off", func() -> bool: return Console.is_on, func() -> void:
+	var console_switch := _switch("On", "Off", func() -> bool: return Console.is_on, func() -> void:
 		Console.is_on = not Console.is_on
-		ViewSettings.save_console(Console.is_on, _settings_path)), CONSOLE_TIP, "The key left of 1, on the title screen and while you host"))
+		ViewSettings.save_console(Console.is_on, _settings_path))
+	var console_key := Chunky.label("The key left of 1", Brush.WORDS - 1, Chunky.FAINT)
+	console_key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rows.append(_row("Console", Chunky.row([console_switch, console_key], 10), CONSOLE_TIP))
 	return rows
 
 
