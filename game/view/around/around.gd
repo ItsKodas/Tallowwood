@@ -23,6 +23,8 @@ const DISCORD_SECONDS := 1.0
 const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
 const NAME_FIRST := "Make your character, then press Join."
+const PRESET_FRIENDS := "Friends are here. Open one on your own, so nobody gets left behind."
+const PRESET_OPENING := "Opening %s..."
 # With the character's name, for a joiner the host made someone new for, when this PC has other characters too.
 const FIRST_TIME := "First time here as %s."
 const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
@@ -105,7 +107,7 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: 
 	_night = night
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	console = Console.new(_can_open_console)
+	console = Console.new(_can_open_console, _open_preset)
 	add_child(console)
 	add_child(notice)
 	if main.uses_router:
@@ -192,10 +194,52 @@ func _leave_for(wanted: String) -> void:
 	_swap(wanted)
 
 
-# Only the host's, while playing, and not while typing somewhere else.
+# Only once it's been turned on, on the title screen or for the host while playing, and not while typing somewhere else.
 func _can_open_console() -> bool:
 	var typing: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
-	return Session.is_in() and Session.is_host() and showing == "" and arrival == null and _menu == null and not notice.visible and not (typing is LineEdit or typing is TextEdit)
+	if not Console.is_on or notice.visible or has_menu() or _main.loading.is_busy or typing is LineEdit or typing is TextEdit:
+		return false
+	return showing == "title" or Session.is_in() and Session.is_host() and showing == "" and arrival == null
+
+
+# For the console: opens a stop part way through the game (Presets) to test, on my own as whoever I play as. Whatever I'm playing is saved and
+# left first, as from the Esc menu. Gives what to say.
+func _open_preset(which: String) -> String:
+	if Session.is_in() and not Session.is_alone():
+		return PRESET_FRIENDS
+	var character := _playing()
+	if character.is_empty():
+		return ConnectWords.NO_NAME
+	_leave_for_preset.call_deferred(which, character)
+	return PRESET_OPENING % Presets.LIST[which].name
+
+
+func _leave_for_preset(which: String, character: Dictionary) -> void:
+	if Session.is_in():
+		open()
+	console.close()
+	var kept := PcAddresses.port_from(Remembered.read(Session.folder).port)
+	port = kept if kept != 0 else Session.PORT
+	_way = Opening.LOAD
+	_main.load_land("Setting up the stop", _start_preset.bind(which, Characters.look_of(character), character.token))
+
+
+# Only once it's open does the last one of the same go, and only if it still has the name it was given.
+func _start_preset(which: String, look: Dictionary, token: String) -> void:
+	var save := Presets.save_of(which, Session.player_hosting())
+	save.path = Session.new_path()
+	if not host(look, save, false, token):
+		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
+		return
+	Presets.hand_out(Session.world, Session.me, which)
+	Session.save()
+	# If this one couldn't be written, the last one stays.
+	var kept := Session.saves()
+	if not kept.any(func(one: Dictionary) -> bool: return one.path == save.path):
+		return
+	for old in kept:
+		if old.path != save.path and not old.is_earlier and old.state.get("preset") == which and Session.name_of(old) == Presets.title(which):
+			Session.delete_save(old)
 
 
 func has_menu() -> bool:
@@ -228,6 +272,8 @@ func press_esc() -> void:
 func open_settings() -> void:
 	if _settings != null:
 		return
+	# It may be turned off in there.
+	console.close()
 	_settings = SettingsPanel.new({
 		"music": _music, "sounds": _sounds, "radio": _radio, "all": _main.all_volume, "night": _night, "ui": _main.ui,
 		"full_screen": _main.full_screen, "discord": _main.discord, "steam": _main.steam,

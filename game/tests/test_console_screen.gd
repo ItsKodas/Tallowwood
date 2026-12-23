@@ -24,6 +24,7 @@ func _start(tree: SceneTree, is_host: bool) -> Array:
 	await tree.process_frame
 	tree.root.add_child(main)
 	main.around.arrives = false
+	Console.is_on = true
 	main._on_joined(Plot.START, 0.0)
 	main.get_window().size = Vector2i(1280, 720)
 	await tree.process_frame

@@ -3,15 +3,19 @@ extends Control
 
 # The host's console, a strip at the top of the screen. The key left of 1 opens and closes it, and Esc closes it too. Tab
 # fills in what's being typed, again for the next that fits, and Up and Down bring back earlier lines. It only opens on the
-# host's PC: see ConsoleCommands for what it can do.
+# host's PC, and on the title screen for the few things that need no game, and only once it's been turned on in Settings: see
+# ConsoleCommands for what it can do.
 
 const WIDTH := 680.0
 const MARGIN := 10.0
 # Lines shown above the box, enough for all of help and what was typed for it, and how many earlier typed lines Up can reach.
-const SHOWN := 14
+const SHOWN := 15
 const KEPT := 30
-const HELLO := "Host console. Type help to see what you can do."
+const HELLO := "Console. Type help to see what you can do."
 const HINT := "Tab fills in. Up for the last line. Esc closes."
+
+# Whether this PC's turned it on. Main sets it from what's kept (ViewSettings.load_console).
+static var is_on := false
 
 var _edit := LineEdit.new()
 var _list := Chunky.stack([], 4)
@@ -20,6 +24,7 @@ const HINT_MOST := 12
 var _panel: ChunkyPanel
 var _hint := Chunky.label("", Brush.WORDS, PlainLook.FAINT)
 var _can_open: Callable
+var _opens: Callable
 # {text, color}, the newest last.
 var _lines: Array[Dictionary] = []
 var _said: Array[String] = []
@@ -30,8 +35,10 @@ var _matches: Array[String] = []
 var _match := -1
 
 
-func _init(can_open: Callable) -> void:
+# opens is what the preset command opens one with: see ConsoleCommands.run.
+func _init(can_open: Callable, opens := Callable()) -> void:
 	_can_open = can_open
+	_opens = opens
 	hide()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,10 +139,10 @@ func _submit() -> void:
 	_said.append(line)
 	_said = _said.slice(-KEPT)
 	_add("> " + line, PlainLook.FAINT)
-	if not Session.is_host():
+	if Session.is_in() and not Session.is_host():
 		close()
 		return
-	for reply in ConsoleCommands.run(Session.world, line, Session.me).split("\n", false):
+	for reply in ConsoleCommands.run(Session.world, line, Session.me, _opens).split("\n", false):
 		_add(reply, Brush.LIGHT)
 
 

@@ -376,6 +376,7 @@ func _ready() -> void:
 	Session.friends_of_friends = ViewSettings.load_friends_of_friends(settings_path)
 	Session.invite_only = ViewSettings.load_invite_only(settings_path)
 	Session.guides = ViewSettings.load_guide(settings_path)
+	Console.is_on = ViewSettings.load_console(settings_path)
 	Session.locks = true
 	if uses_steam:
 		steam = SteamApp.new()
