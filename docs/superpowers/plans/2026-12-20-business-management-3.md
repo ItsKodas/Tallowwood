@@ -49,15 +49,19 @@ Tools, planks, raw pastries and town goods can be on a till, but no driver comes
   `Tills.sells` alone isn't enough: under those two chips it only gives what's in stock now, so a pie that's sold out
   would say "no till sells it" when it's only out.
 - **A good is on offer** when `Homestead.on_offer(state, traffic.carried_goods())` has it.
-- **What's to hand for a dish at a till** (`Promotion.to_hand`): `MealOrders.work_out` with one pretend order added,
-  numbered after every waiting order, so a plate an older order has spoken for doesn't count. It gives `READY`, `MAKE` or
-  `OUT`, and doesn't look at whether anything's open.
+- **What's to hand for a dish at a till** (`Promotion.to_hand`): one pretend order, asked of what's left once every
+  waiting order's worked out, so a plate an older order has spoken for doesn't count. It gives `READY`, `MAKE` or `OUT`, and
+  doesn't look at whether anything's open. It takes no plate, so any number can be asked, each as if it were the only one.
+- **The waiting orders are worked out once for each `lit`**, not once for each till and dish. `MealOrders.work_out` is in two
+  parts for this: `work_out_waiting(state, orders)` does everyone waiting and keeps what's left, and `one_more(state, order,
+  so_far)` asks one more of it. `work_out` is built on the same rules and gives what it always did.
 - **A dish is on offer at a till** when the place isn't closed, `Tills.menu(state, till)` has it, and it's `READY`, or
   `MAKE` with someone on staff who could make it now (`Staff.could_make_now`). This is the same at Take and serve and at
   Take orders only, because staff now cook for both. A dish only a player could make stays dim.
 - **Lit** means on offer: a promoted thing anywhere, a board's meal at its own till. **Dim** means shown but not lit. A dim
-  thing pulls nobody and has one reason, the first that applies: `"closed"`, `"unsold"` (no finished till lists it) or
-  `"out"`.
+  thing pulls nobody and has one reason, the first that applies: `"closed"` (the whole stop), `"unsold"` (no finished
+  till lists it), `"off"` (every finished till that lists it is closed: switched off, or its front's walled in) or `"out"`.
+  Goods and dishes alike.
 - **Can feed** (`Traffic.can_feed`) is looser, for people already here: `READY` or `MAKE`, or a plate of it in hand near the
   till. It ignores open and shut, so closing lets down nobody who's already queueing.
 
@@ -108,13 +112,17 @@ const SIGN_SAID := "Sign said %s, mate"
 const NOT_SOLD := "No counter, bell or box sells that."
 const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
-const DIM_WORDS := {"out": "Dim: out of that", "unsold": "Dim: no till sells it now", "closed": "Dim: we're closed"}
+const DIM_WORDS := {"out": "Dim: out of that", "off": "Dim: its till is closed", "unsold": "Dim: no till sells it now",
+	"closed": "Dim: we're closed"}
 ```
 
 Functions:
 
 - `can_promote(item) -> bool`: `Things.IS_GOOD.has(item) or Dishes.is_dish(item)`. Neither has cut chips or raw pastries.
-- `lists(state, till, item) -> bool`: as above.
+- **`seen`**, the last argument of `lists`, `to_hand` and `on_offer_at`, and of `Homestead.on_offer`: `{}` unless given. It
+  keeps what each till sells (`Tills.sells_once`), whether it's open (`Tills.is_open_once`) and what the waiting orders leave.
+  Hand the same one to every question asked at one moment, then drop it: it's wrong once anything changes. `lit` makes one.
+- `lists(state, till, item, seen := {}) -> bool`: as above.
 - `promotable(state) -> Array`: everything finished tills in any zone sell now (`Tills.sells`, open or shut) that
   `can_promote`, each once: dishes in `Dishes.ALL` order, then goods in the order the tills list them.
 - `tidy(list: Variant) -> Array` and `tidy_by(by: Variant, list: Array) -> Dictionary`: a broken save made sound. Strings
@@ -127,10 +135,10 @@ Functions:
     `STRAWBERRY & PINEAPPLE PASTIES` (149 dots, letters about 0.08 m). `PixelFont` has "&", "," and "-".
 - `said_words(item)`: the same in lower case, for speech and the card. `one_words(item)`: one of it: a pastry's short name
   with `SHAPES[shape].word` ("chicken & pumpkin pie"), or else `Things.ITEMS[item].one` ("garden salad", "loaf of bread").
-- `to_hand(state, till, dish) -> Dictionary`: `{state, plate, station, order}`. `order` is the pretend order,
+- `to_hand(state, till, dish, seen := {}) -> Dictionary`: `{state, plate, station, order}`. `order` is the pretend order,
   `MealOrders.entry(dish, till, kind, Plot.middle_of(build), Zones.zone_of(state, till), n)` with `n` one past the highest
-  waiting order's, given to `work_out` under the id `-till`.
-- `on_offer_at(state, till, dish, can_make: Callable) -> bool`: as above. `can_make` is called with `(till, order)`, only on
+  waiting order's, given to `MealOrders.one_more`.
+- `on_offer_at(state, till, dish, can_make: Callable, seen := {}) -> bool`: as above. `can_make` is called with `(till, order)`, only on
   `MAKE`.
 - `lit(state, carried, can_make) -> Dictionary`: the whole of `promo_lit`. Returns `NOTHING_LIT.duplicate(true)` at once with
   nothing promoted and no board showing a meal. Call `Homestead.on_offer` only when a promoted good or a board's shelf food
@@ -237,6 +245,8 @@ Two notes in `noted` after `"no_way"`, read with `report.get` so old reports sti
   each time, `let_down` 1 each, no give-up. A buyer who wanted wood anyway says "Oh, you're out".
 - **Sold out, not unsold:** a counter on Every pastry sells its last promoted pie: the reason is `"out"`. Take Every pastry
   off: `"unsold"`. Close the place: `"closed"`.
+- **Its till is closed:** switch off the only till that lists a thing, with the stop open: `"off"`, whether there's any left or
+  not. With a second till open that lists it: lit, or `"out"` with none left.
 - **Make it:** a promoted garden salad with makings and no plate is dim with nobody hired, and lights with a Prep hand at
   that table, a Whatever's needed hand covering the till, or only a Counter hand at it. Hot chips never light that way.
 - **Closing while someone queues** for a promoted dish: they're still served.
@@ -267,7 +277,8 @@ Two notes in `noted` after `"no_way"`, read with `report.get` so old reports sti
 - `board_meal(state, board) -> String`: its `meal` while it has a till that `lists` it, else `""` (blank). Using `lists`
   keeps a sold-out pie on the board, dim, rather than blank.
 - `lit` now fills `boards` for every board that isn't blank: a dish is lit when `on_offer_at` its till; shelf food when
-  `Homestead.on_offer` has it on a shelf in the till's zone and the till's open.
+  `Homestead.on_offer` has it on a shelf in the till's zone and the till's open. Ask with the `seen` that `lit` already has
+  (and `Tills.is_open_once`), so the waiting orders and each till's list aren't worked out again for each board.
 - `lit_meals_at(state, till) -> Array`: meals of that till's lit boards, lowest board first, each once.
 - Words: `NOT_ON_LIST := "That isn't on the list there."`, `NO_TILL := "Stand it by a counter or bell first."`,
   `ADDS_ON := "Throw in the %s too"`, `WALKS_IN := "That %s looks the go"` (both with `one_words`).
