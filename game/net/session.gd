@@ -106,7 +106,7 @@ var folder := "user://"
 var version: String = ProjectSettings.get_setting("application/config/version")
 # For tests only.
 var test_speed := 1.0
-# While I'm in the menu. Time only stops if nobody else could be here.
+# While I'm in the menu. Time only stops if nobody else is here.
 var wants_pause := false
 # Why I'm not in any more: the host took me out. Until I next host or join.
 var was_kicked := false
@@ -356,7 +356,12 @@ static func _new_party() -> String:
 
 
 func is_paused() -> bool:
-	return wants_pause and is_host() and not is_open()
+	return wants_pause and is_host() and is_alone()
+
+
+# For the host: whether nobody else is in the game, even if friends could join. One who does starts time again as they're let in.
+func is_alone() -> bool:
+	return _peer_of.values().all(func(peer: int) -> bool: return peer == Link.HOST)
 
 
 func is_open() -> bool:

@@ -25,6 +25,8 @@ const STILL_GOING := 0.5
 var over := 0.0
 # They go to the right of this, such as the phone, or in the middle with 0.
 var beside := 0.0
+# While the game waits behind the Esc menu none runs out of time, though a new one still finds its place.
+var is_held := false
 
 # The newest is last, and lowest. {text, kind, left, age, since, up}: up is how far its bottom is above over.
 var _lines: Array[Dictionary] = []
@@ -95,7 +97,8 @@ func _process(delta: float) -> void:
 	if _lines.is_empty():
 		return
 	for line in _lines:
-		line.left -= delta
+		if not is_held:
+			line.left -= delta
 		line.age += delta
 		line.since += delta
 	_lines = _lines.filter(func(line): return line.left > 0.0)
