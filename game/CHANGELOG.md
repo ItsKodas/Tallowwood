@@ -13,6 +13,7 @@ version, and the title screen says which one you've got.
   scythe in there stay for as long as someone has none, so nobody's stuck without one.
 - Nobody's lent a flashlight in the mine any more. Make one at a workbench with a pane of glass and two sticks. It goes
   straight in your Off hand, and the Taxi app tells you if you haven't got one.
+- Rain is drawn a safer way while you're outdoors. On at least one friend's PC the day went dark but no rain fell.
 - Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
   own.
 

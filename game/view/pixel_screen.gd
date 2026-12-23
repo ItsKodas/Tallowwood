@@ -47,8 +47,12 @@ var _walls_camera := Camera3D.new()
 var _walls_picture := TextureRect.new()
 
 var _camera := Camera3D.new()
-# Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too.
+# Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too. There are two
+# kinds of rain and only one shows: _rain while I'm indoors at all, which knows what to keep dry, and _open_rain otherwise.
 var _rain := _over_all(preload("res://view/rainfall.gdshader"), Material.RENDER_PRIORITY_MAX)
+var _open_rain := ColorRect.new()
+var _is_raining := false
+var _is_indoors := false
 # In the dark of the mine, a faint line round everyone. It's before anything see-through, as the dark lines are.
 var _people_edge := _over_all(preload("res://view/people_edge.gdshader"), Material.RENDER_PRIORITY_MIN + 1)
 # It's drawn once with nothing to show, on arriving at the mine, so stepping in doesn't stop for it.
@@ -187,7 +191,7 @@ func look_at_spot(spot: Vector3) -> void:
 	_walls_camera.position = _camera.position
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
 	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
-	for layer in [_rain.material_override, _finish.material]:
+	for layer in [_rain.material_override, _open_rain.material, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	# The same for the light at night, on every surface. See night.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
@@ -210,13 +214,22 @@ func show_through(walls: Node3D, gone: float) -> void:
 func keep_rain_out(room: Texture2D, shut: float) -> void:
 	_rain.material_override.set_shader_parameter("room", room)
 	_rain.material_override.set_shader_parameter("shut", shut)
+	_is_indoors = shut > 0.0
+	_pick_rain()
 
 
 # amount is how much rain shows, from 0 to 1, and density how many streaks fall.
 func rain(amount: float, density: float) -> void:
-	_rain.material_override.set_shader_parameter("strength", amount)
-	_rain.material_override.set_shader_parameter("density", density)
-	_rain.visible = amount > 0.0
+	for paint: ShaderMaterial in [_rain.material_override, _open_rain.material]:
+		paint.set_shader_parameter("strength", amount)
+		paint.set_shader_parameter("density", density)
+	_is_raining = amount > 0.0
+	_pick_rain()
+
+
+func _pick_rain() -> void:
+	_rain.visible = _is_raining and _is_indoors
+	_open_rain.visible = _is_raining and not _is_indoors
 
 
 # A faint line round everyone, for the dark: people is where they stand, and dark how dark it is, from 0 to 1.
@@ -304,6 +317,7 @@ func _fit() -> void:
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
 	_flash.size = world.size
+	_open_rain.size = world.size
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
@@ -336,6 +350,11 @@ func _add_flat_layers() -> void:
 	_flash.material = ShaderMaterial.new()
 	_flash.material.shader = preload("res://view/lightning.gdshader")
 	_flash.visible = false
+	_open_rain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_open_rain.material = ShaderMaterial.new()
+	_open_rain.material.shader = preload("res://view/rain_flat.gdshader")
+	_open_rain.visible = false
+	layer.add_child(_open_rain)
 	layer.add_child(_flash)
 	layer.add_child(_finish)
 	_walls_picture.material = ShaderMaterial.new()
