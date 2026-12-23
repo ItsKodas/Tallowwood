@@ -91,6 +91,7 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 			for at in pieces:
 				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
 	_swap_values(state.get("no_parking"), from, to)
+	_swap_values(state.get("promoted_by"), from, to)
 	_rename_in_town(state, from, to)
 	_rename_in_mine(state, from, to)
 	var regulars: Variant = state.get("regulars")

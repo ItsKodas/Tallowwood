@@ -102,6 +102,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
+	"promote",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -124,6 +125,8 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
+# promotes: [item] is what the road sign promotes, promoted_by: {item: name} who put each up, and promo_lit what of it's on
+# offer now: see Promotion.
 # town is the town's lasting facts, Bert's shelves and who found what: see TownTrade. taxi is Wal's cabs: see Taxi.
 # A build is {what, cell, turn, left, slots, till, is_private}. left is how many more hits finish it. till is what a till
 # sells: see Tills. is_private is only on seats, kept for us. Drivers leave storage in no shop, the back store, alone: see
@@ -204,6 +207,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
+		"promotes": [], "promoted_by": {}, "board_meals": true,
 	}
 	if shack:
 		Shack.put_up(fresh)
@@ -273,6 +277,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.heading = {}
 	state.carrying = {}
 	state.rest_open = false
+	# What the sign promotes lasts, made sound. What's lit is worked out afresh (Traffic.work_out_lit).
+	state.promotes = Promotion.tidy(state.get("promotes"))
+	state.promoted_by = Promotion.tidy_by(state.get("promoted_by"), state.promotes)
+	state.promo_lit = Promotion.NOTHING_LIT.duplicate(true)
 	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
 	state.taxi = Taxi.none()
 	state.erase("finding")
@@ -651,6 +659,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("heading", {})[change.name] = change.to
 		"rest_open":
 			to.rest_open = change.is
+		# What the road sign promotes, and who put each up, whole. And what of it's on offer now. See Promotion.
+		"promotes":
+			to.promotes = change.list
+			to.promoted_by = change.by
+		"promo_lit":
+			to.promo_lit = change.lit
 		"day_started":
 			to.awaits_start = false
 		"staff":
@@ -1219,6 +1233,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _till_name(name, args.id, args.called) if _are(args, {"id": TYPE_INT, "called": TYPE_STRING}) else NONSENSE
 		"till_orders":
 			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
+		"promote":
+			return _promote(name, args.what, args.is_on) if _are(args, {"what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
 		"till_open":
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"till_news":
@@ -2906,6 +2922,31 @@ func _open_up(name: String, is_closed: bool) -> String:
 	return ""
 
 
+# Something for sale up on the road sign, or off it. Anyone, from anywhere. Up already, it stays, and so does the name of
+# whoever put it up.
+func _promote(name: String, what: String, is_on: bool) -> String:
+	if not Promotion.can_promote(what):
+		return NONSENSE
+	var list: Array = state.promotes.duplicate()
+	var by: Dictionary = state.promoted_by.duplicate()
+	if list.has(what) == is_on:
+		return ""
+	if is_on:
+		if not what in Promotion.promotable(state):
+			return Promotion.NOT_SOLD
+		if list.size() >= Promotion.MOST:
+			return Promotion.ROOM_FOR_THREE
+		list.append(what)
+		by[what] = name
+	else:
+		list.erase(what)
+		by.erase(what)
+	change({"do": "promotes", "list": list, "by": by})
+	# So whoever asked sees it light at once.
+	traffic.work_out_lit()
+	return ""
+
+
 # How many of a good drivers leave for us, the same in every zone. From anywhere.
 func _keep(item: String, many: int) -> String:
 	if not Things.IS_GOOD.has(item) or many < 0 or many > MOST_KEPT:
@@ -3115,8 +3156,8 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 
 # Someone pays at an honesty box for up to this many, with share of the price (rounded down). The goods leave the zone's
 # shop storage nearest the box now, and the cash goes into the box, not the wallet: the wallet gets it when the box is
-# emptied. Today's takings count it now. Gives how many.
-func box_sale(item: String, many: int, box: int, share: float) -> int:
+# emptied. Today's takings count it now. Gives how many. is_extra is as for sell_goods.
+func box_sale(item: String, many: int, box: int, share: float, is_extra := false) -> int:
 	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
 		return 0
 	var at := Plot.middle_of(state.builds[box])
@@ -3127,7 +3168,7 @@ func box_sale(item: String, many: int, box: int, share: float) -> int:
 	# A tip for what's made here goes in the box too, as honestly as the rest.
 	var paid := floori((got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP) * share)
 	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
-	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true})
+	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
 	return got
 
