@@ -22,8 +22,10 @@ const CHECK_SECONDS := 1.0
 const SEEDS := {"lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
 static var ALL_SEEDS: int = SEEDS.values().reduce(func(sum, many): return sum + many)
 # Enough for the workbench (10 wood, 2 stone), a hoe (2 and 1) and a watering can (a wood's planks and 1), with one spare.
-const WOOD := 14
-const STONE := 4
+# Enough for everything made up to the first watering, so nobody's sent back for more halfway: the workbench, mending the old
+# shack, a seat, a hoe and a watering can.
+static var WOOD: int = _takes("wood")
+static var STONE: int = _takes("stone")
 # Game hours a new hand has to work before "Let them work" is done, so it's seen, not skipped past the moment they're hired.
 const WORKED := 0.5
 const KITCHEN := ["bell", "prep_table", "fridge"]
@@ -429,7 +431,9 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"start":
 			return not state.get("awaits_start", false)
 		"gather":
-			return have(state, "wood") >= WOOD and have(state, "stone") >= STONE or _is_built(state, "workbench")
+			# What's been ticked off stays done, whatever's been used since.
+			return have(state, "wood") >= WOOD and have(state, "stone") >= STONE or _is_built(state, "workbench") \
+				or "wood" in kept(state) and "stone" in kept(state)
 		"workbench":
 			return _is_built(state, "workbench")
 		"fix_shack":
@@ -830,6 +834,15 @@ static func _garden_line(state: Dictionary, at: String) -> String:
 		if at != "water" and Water.needs_water(state, cell):
 			return "Some crops need water today."
 	return "Some crops died. Dig them up and plant again." if dead else ""
+
+
+# How much of this everything up to the first watering takes, with planks made from wood.
+static func _takes(item: String) -> int:
+	var planks: Dictionary = Things.RECIPES.planks
+	var out := 0
+	for cost: Dictionary in [Things.BUILDS.workbench.cost, Things.BUILDS.stump.cost, Things.RECIPES[Things.HOE].takes, Things.RECIPES[Things.WATERING_CAN].takes]:
+		out += cost.get(item, 0) + ceili(float(cost.get("planks", 0)) / planks.gives) * planks.takes.get(item, 0)
+	return out + ceili(float(Shack.planks()) / planks.gives) * planks.takes.get(item, 0)
 
 
 # How many of something there are: carried by anyone, here or not, in any storage, on the ground, or made and waiting at a
