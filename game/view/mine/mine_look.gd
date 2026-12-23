@@ -2,7 +2,7 @@ class_name MineLook
 extends Node3D
 
 # The mine, drawn from Mine's shape in its own cells: the yard, the mouth and what grows on the hill here, the hill people dig out as
-# HillLook has it, the lanterns in it as LanternLook does, and what's left in the old shafts as OldLook does. And how dark it is where I am: underground, one number that every shader
+# HillLook has it, the lanterns in it as LanternLook does, what's left in the old shafts as OldLook does, and the lumps of ore as DepositLook does. And how dark it is where I am: underground, one number that every shader
 # reads (see underground.gdshaderinc).
 #
 # All of it but the hill is made once, the first time it's shown. As the camera turns and I walk about only cuts change, a dot for each
@@ -74,6 +74,7 @@ var underground := 0.0
 var hill := HillLook.new()
 var lanterns := LanternLook.new(hill)
 var old := OldLook.new(hill)
+var deposits := DepositLook.new(hill)
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
 # [MultiMesh, [cell, transform] for each of them, what]
@@ -91,6 +92,7 @@ func _init() -> void:
 	add_child(hill)
 	add_child(lanterns)
 	add_child(old)
+	add_child(deposits)
 
 
 # I've come to the mine. us is where we all are in it, me first.

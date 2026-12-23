@@ -23,6 +23,7 @@ const SLAB := 4
 # An old shaft or a pocket nobody's broken into. It's as good as rock till someone does, and then all of it's floor. Kept apart from
 # FLOOR so nothing gives it away: not the walls round it being cut low, nor Brighter underground.
 const HOLLOW := 5
+# After these, a tile's part of a lump of ore: see Deposits.
 
 const BLOCK := 64
 # How far the hill goes to either side and back, which is hours of digging. Past here it's all hard.
@@ -87,8 +88,12 @@ static func kind_at(hill: Dictionary, cell: Vector2i) -> int:
 
 # A tile's opened up.
 static func open_up(hill: Dictionary, cell: Vector2i) -> void:
+	make_it(hill, cell, FLOOR)
+
+
+static func make_it(hill: Dictionary, cell: Vector2i, kind: int) -> void:
 	if has(cell) and hill.has(block_of(cell)):
-		hill[block_of(cell)][_in_block(cell)] = FLOOR
+		hill[block_of(cell)][_in_block(cell)] = kind
 
 
 # Every tile of floor in a block.
@@ -98,6 +103,27 @@ static func floor_in(block: Vector2i, rock: PackedByteArray) -> Array[Vector2i]:
 	while i >= 0:
 		out.append(_cell_in(block, i))
 		i = rock.find(FLOOR, i + 1)
+	return out
+
+
+# The first tile of every deposit in a block.
+static func deposits_in(block: Vector2i, rock: PackedByteArray) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for byte in range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0)):
+		var i := rock.find(byte)
+		while i >= 0:
+			out.append(_cell_in(block, i))
+			i = rock.find(byte, i + 1)
+	return out
+
+
+# The same for all the blocks a stretch is in.
+static func deposits_within(hill: Dictionary, rect: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var from := block_of(rect.position)
+	for block in Plot.cells(Rect2i(from, block_of(rect.end - Vector2i.ONE) - from + Vector2i.ONE)):
+		if hill.has(block):
+			out.append_array(deposits_in(block, hill[block]))
 	return out
 
 

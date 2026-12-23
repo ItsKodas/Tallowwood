@@ -313,6 +313,9 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
 - In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with its lease and
   slabs as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`).
+- `Deposits` (`rules/deposits.gd`) is the lumps of ore, in the rock's own bytes: the first tile says what kind, how big and which way round, and
+  the rest that they're part of one. Once there's floor beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go
+  over it, and the pictures the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
 - **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
 - `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
   the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more people dig.
@@ -336,7 +339,8 @@ What draws it is in `view/mine/`:
 - `HillLook` says `put_together` and `went` for each piece, which is how `OldLook` keeps to the same ones. `LanternLook` asks `shows`.
 - Rock near the camera is cut low so it never hides a tile of floor. What's cut for the yard is kept for all eight turns of the camera.
 - `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound and trickling grit
-  from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, and `SlabLook` the slabs.
+  from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, `DepositLook` the lumps
+  of ore, each in two halves so its crack is a real gap, and `SlabLook` the slabs.
 - There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
 - `MineHands` is what the mouse and F do there. It asks `DigHands` about the rock: which tile I mean, and walking on into the gap while
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse

@@ -42,6 +42,8 @@ const COMES_UP_IN := 0.3
 const SEES_BY_FRIENDS := 2
 # How long rock stays down once it's out of the way, or walls would flap as I walk along the edge of a tile.
 const STAYS_FOR := 0.4
+# How near a lump of ore whatever hides it is cut, even a wall I can see the front of, as it's what I'm there for.
+const NEAR_ORE := 6
 # How near a slab I can be with its rock never cut for what I'd see behind it.
 const NEAR_SLAB := 6.0
 
@@ -427,7 +429,7 @@ func _show_tile(cell: Vector2i) -> void:
 
 # One tile's shapes, as it is now, from its piece's own corner: [its ground, its rock, its lid], each a Shape or null.
 func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
-	if not Mine.is_floor(cell):
+	if not Mine.is_open(cell):
 		return [null, _rock(piece, cell, at), null]
 	if _lid_tile == null:
 		_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
@@ -440,8 +442,8 @@ func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
 static func _ground(cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var rect := Rect2(Vector2(at), Vector2.ONE)
-	out.top(rect.grow_individual(0.2 if Mine.is_rock(cell + Vector2i.LEFT) else 0.0, 0.2 if Mine.is_rock(cell + Vector2i.UP) else 0.0,
-		0.2 if Mine.is_rock(cell + Vector2i.RIGHT) else 0.0, 0.2 if cell.y < Hill.ALL.end.y - 1 and Mine.is_rock(cell + Vector2i.DOWN) else 0.0), -0.004)
+	out.top(rect.grow_individual(0.0 if Mine.is_open(cell + Vector2i.LEFT) else 0.2, 0.0 if Mine.is_open(cell + Vector2i.UP) else 0.2,
+		0.0 if Mine.is_open(cell + Vector2i.RIGHT) else 0.2, 0.2 if cell.y < Hill.ALL.end.y - 1 and not Mine.is_open(cell + Vector2i.DOWN) else 0.0), -0.004)
 	return out
 
 
@@ -450,7 +452,7 @@ func _rock(piece: Piece, cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var plain := []
 	for i in 4:
-		if Mine.is_floor(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
+		if Mine.is_open(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
 			if not piece.sides.has([cell, i]):
 				piece.sides[[cell, i]] = _stone_side(cell, at, i)
 			out.add(piece.sides[[cell, i]])
@@ -619,7 +621,8 @@ static func yard_cuts(turn: int) -> Dictionary:
 	return out
 
 
-# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there.
+# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there, but
+# for one that hides a lump of ore.
 static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
@@ -629,8 +632,13 @@ static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	var cut_within := {}
 	for cell in seen_from(from, far):
 		var how_far := (Vector2(cell) + Vector2.ONE * 0.5).distance_squared_to(middle)
+		var is_ore := how_far <= NEAR_ORE * NEAR_ORE and Mine.deposit_at(cell) != Mine.NOWHERE
 		for off: Vector2i in _hides[turn]:
 			var rock := cell + off
+			if is_ore:
+				if Mine.AREA.has_point(rock) and not Mine.is_open(rock):
+					out[rock] = true
+				continue
 			if not cut_within.has(rock):
 				cut_within[rock] = _cut_within(rock, middle, far, turn)
 			if how_far <= cut_within[rock]:
@@ -659,11 +667,11 @@ static func _is_left_alone(rock: Vector2i, cut_within: Dictionary, low: Dictiona
 
 # How far off floor can be, squared, and still have a tile of rock cut for hiding it from someone here, or -1 for never.
 static func _cut_within(rock: Vector2i, me: Vector2, far: int, turn: int) -> int:
-	if not Mine.AREA.has_point(rock) or not Mine.is_rock(rock):
+	if not Mine.AREA.has_point(rock) or Mine.is_open(rock):
 		return -1
 	var within := far
 	for way: Vector2i in Plot.SIDES:
-		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_floor(rock + way):
+		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_open(rock + way):
 			continue
 		if _sees_side(me, rock, way):
 			return -1
@@ -687,7 +695,7 @@ static func cells_kept(me: Vector2, near: float, turn: int) -> Array[Vector2i]:
 	return out
 
 
-# The floor within far tiles of someone with no rock between, looking out from the middle of their tile.
+# The floor, and any lumps of ore, within far tiles of someone with no rock between, looking out from the middle of their tile.
 static func seen_from(me: Vector2, far: int) -> Array[Vector2i]:
 	var mine := Vector2i(me.floor())
 	var out: Array[Vector2i] = [mine]
@@ -700,7 +708,7 @@ static func seen_from(me: Vector2, far: int) -> Array[Vector2i]:
 				if asked.has(next) or (next - mine).length_squared() > far * far:
 					continue
 				asked[next] = true
-				if Mine.is_floor(next) and Mine.clear_line(Vector2(mine) + Vector2.ONE * 0.5, Vector2(next) + Vector2.ONE * 0.5):
+				if Mine.is_open(next) and Mine.clear_line(Vector2(mine) + Vector2.ONE * 0.5, Vector2(next) + Vector2.ONE * 0.5):
 					out.append(next)
 		i += 1
 	return out
