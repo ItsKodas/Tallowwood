@@ -78,8 +78,8 @@ const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
 const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
-# Seconds, for the shaders. See _hold_still.
-var _land_clock := 0.0
+# Seconds, for the shaders and steam. See _hold_still. It goes on from one game's screen to the next, as TIME did.
+static var land_clock := 0.0
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
@@ -472,6 +472,8 @@ func _process(delta: float) -> void:
 	# Y waits for me on my own, as the menus do.
 	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel or panel is SellPanel and panel.is_edit
 	_hold_still(delta)
+	# For what goes on easing along whether or not the day does.
+	var moves := 0.0 if is_held() else delta
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
 		layer.visible = is_in
@@ -486,7 +488,7 @@ func _process(delta: float) -> void:
 	_highway.is_loading = loading.is_busy
 	if not is_in or _needs_me() or map.visible and (folks.is_riding() or map.place != folks.place):
 		map.close()
-	_tip_camera(delta if is_in else INF)
+	_tip_camera(moves if is_in else INF)
 	if not is_in:
 		_to_bed = null
 		orders_list.visible = false
@@ -512,7 +514,8 @@ func _process(delta: float) -> void:
 		_move_looks.redraw(state)
 	var arrival := around.arrival
 	if arrival != null:
-		arrival.step(delta)
+		if not is_held():
+			arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	_keep_storage_map()
 	# On a client the cook clock goes on by its own frames between the host's changes, unless the game is paused or waits at dawn.
@@ -622,8 +625,8 @@ func _process(delta: float) -> void:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
-	_show_cab(delta)
-	_show_finding(delta)
+	_show_cab(moves)
+	_show_finding(moves)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	map.step(delta)
@@ -665,7 +668,7 @@ func _process(delta: float) -> void:
 		orders_list.refresh(state, orders_shown)
 	if _wheel != null:
 		_wheel.point(_pointer)
-	_darken(delta)
+	_darken(moves)
 	_ask_new_tills(delta)
 	_ask_new_piles(delta)
 	_place_panel()
@@ -683,10 +686,10 @@ func is_held() -> bool:
 func _hold_still(delta: float) -> void:
 	var how := Node.PROCESS_MODE_DISABLED if is_held() else Node.PROCESS_MODE_INHERIT
 	screen.world.process_mode = how
-	around.news.process_mode = how
+	around.news.is_held = is_held()
 	if not is_held():
-		_land_clock = fposmod(_land_clock + delta, LAND_CLOCK_ROUND)
-		RenderingServer.global_shader_parameter_set("land_clock", _land_clock)
+		land_clock = fposmod(land_clock + delta, LAND_CLOCK_ROUND)
+		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
