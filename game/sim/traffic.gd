@@ -3855,8 +3855,8 @@ static func _pass_boards(one: Dictionary, boards: Array) -> void:
 
 
 # Once a second: anyone resting or paid up who walks past a lit board may stop for a meal, rolled once for all of its till's
-# boards, and it's one of the meals on those. Each walker only looks at the boards in the square they're in, each board being in
-# every square it can be read from.
+# boards, and it's one of the meals on those near them. Each walker only looks at the boards in the square they're in, each board
+# being in every square it can be read from.
 func _tempt_walkers() -> void:
 	var state := _home().state
 	var on: Dictionary = state.promo_lit.boards
@@ -3874,21 +3874,27 @@ func _tempt_walkers() -> void:
 				squares.get_or_add(Vector2i(x, y), []).append([id, at])
 	if squares.is_empty():
 		return
-	# {till: [its boards, the meals on them]}, each looked up once however many walk by.
+	# {till: its boards}, looked up once however many walk by.
 	var tills := {}
 	for one in shoppers:
 		if not one.doing in ["back", "to_seat"] or not _may_be_tempted(one):
 			continue
-		for board: Array in squares.get(Vector2i((one.at / wide).floor()), []):
+		var here: Array = squares.get(Vector2i((one.at / wide).floor()), [])
+		for board: Array in here:
 			var id: int = board[0]
 			var passed: Dictionary = one.get_or_add("passed", {})
 			if passed.has(id) or one.at.distance_to(board[1]) > Promotion.WALK_BY_WITHIN:
 				continue
 			var till: int = on[id].till
 			if not tills.has(till):
-				tills[till] = [Promotion.boards_of(state, till), Promotion.lit_meals_at(state, till)]
-			_pass_boards(one, tills[till][0])
-			var meal := Promotion.pick_meal(tills[till][1], walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
+				tills[till] = Promotion.boards_of(state, till)
+			_pass_boards(one, tills[till])
+			# Only what they can read from where they are.
+			var meals := []
+			for other: Array in here:
+				if on[other[0]].till == till and one.at.distance_to(other[1]) <= Promotion.WALK_BY_WITHIN and not on[other[0]].meal in meals:
+					meals.append(on[other[0]].meal)
+			var meal := Promotion.pick_meal(meals, walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
 			if meal != "" and _stops_for(one, till, meal):
 				break
 
