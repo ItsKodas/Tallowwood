@@ -369,8 +369,9 @@ static func flame_colours(level: int) -> Array:
 
 
 # Steam off hot food: two pale pixels above the picture, one up and to the side of the other, swapping sides each game hour so
-# it reads as rising, and each second for a plate in hand: by this PC's own clock, which stops while the game's paused, since a client's cook clock can step back a
-# little when the host's reading arrives, and the wisp needn't keep time with anyone else's. The HUD's plates box draws the same.
+# it reads as rising, and each second for a plate in hand. That's by this PC's own clock, which stops while the game's paused:
+# a client's cook clock can step back a little when the host's reading arrives, and the wisp needn't keep time with anyone
+# else's. The HUD's plates box draws the same.
 func _draw_wisp(rect: Rect2, each: float) -> void:
 	var tick := floori(Main.land_clock) if not warm.is_empty() else floori(Ages.now)
 	var side := 1 if posmod(tick, 2) == 0 else -1
