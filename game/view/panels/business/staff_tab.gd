@@ -35,6 +35,9 @@ const BACK := "All staff"
 const FIRE := "Fire"
 const SURE := "Fire %s?"
 const SURE_SAYS := "They'll drop what they're doing and leave straight away."
+const SURE_OFF := "They won't come in any more."
+# After No, how many seconds before their controls take a press, as they come back under the mouse.
+const SETTLES := 0.4
 const YES := "Yes, fire them"
 const NO := "No, keep them"
 
@@ -44,6 +47,8 @@ var editing := ""
 var _is_sure := false
 # How tall their controls were as it asked, so the window stays the size it was.
 var _was_tall := 0.0
+# When their controls take presses again, in Time's ticks.
+var _settled_at := 0
 var _staff := Chunky.stack([], 10)
 # {name: StaffCard}
 var _cards := {}
@@ -232,17 +237,32 @@ static func _gap(wide: float) -> Control:
 
 
 # Firing someone takes two presses. The question takes the place of all their controls, so it can't be missed. The window doesn't
-# move and nothing's where Fire was, so pressing twice by accident does nothing.
+# move and nothing's where Fire was, so pressing twice by accident does nothing. No
+# has their controls come back under it, so those wait a moment. See SETTLES.
 func _asks_if_sure(name: String) -> Array:
-	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(SURE_SAYS),
+	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(SURE_SAYS if Staff.is_on(Session.state.staff[name], Session.state.hour) else SURE_OFF),
 		Chunky.row([ChunkyButton.new([{"words": NO}], _ask_if_sure.bind(false), true), _gap(12.0),
 			RedButton.new([{"words": YES}], func(): Session.ask("let_go", {"name": name}))], 8)]
 
 
 func _ask_if_sure(is_sure: bool) -> void:
+	if is_sure and not _is_settled():
+		return
+	if not is_sure:
+		_settled_at = Time.get_ticks_msec() + int(SETTLES * 1000.0)
 	_was_tall = _staff.size.y
 	_is_sure = is_sure
 	refresh()
+
+
+func _is_settled() -> bool:
+	return Time.get_ticks_msec() >= _settled_at
+
+
+# Asks for a change to someone, unless it's the second press of a double click on No.
+func _set_up(name: String, fields: Dictionary) -> void:
+	if _is_settled():
+		Session.ask("staff_set", {"name": name, "fields": fields})
 
 
 # Chips that wrap onto more rows rather than past the tab's edge.
@@ -262,17 +282,17 @@ func _pick_zone(name: String, zone: int) -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(name, {})
 	if one.is_empty() or Staff.zone_shown(Session.state, one) == zone:
 		return
-	Session.ask("staff_set", {"name": name, "fields": {"works_in": zone}})
+	_set_up(name, {"works_in": zone})
 
 
 # Their own job is already theirs, so pressing it asks for nothing.
 func _pick_job(name: String, job: String) -> void:
 	if Session.state.get("staff", {}).get(name, {}).get("job") != job:
-		Session.ask("staff_set", {"name": name, "fields": {"job": job}})
+		_set_up(name, {"job": job})
 
 
 func _nudge(sign: String, name: String, start: int, end: int) -> ChunkyButton:
-	return ChunkyButton.new([{"words": sign}], func(): Session.ask("staff_set", {"name": name, "fields": {"start": posmod(start, 24), "end": posmod(end, 24)}}))
+	return ChunkyButton.new([{"words": sign}], func(): _set_up(name, {"start": posmod(start, 24), "end": posmod(end, 24)}))
 
 
 # Red, as nothing else here is: for firing someone.

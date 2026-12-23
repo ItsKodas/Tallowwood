@@ -1220,9 +1220,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"light":
 			return _light(name)
 		"carry_move":
-			if args.get("from_list") == "off" or args.get("to_list") == "off":
-				return _off_hand_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
-			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item) if _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+			if not _are(args, {"from_list": TYPE_STRING, "from": TYPE_INT, "to_list": TYPE_STRING, "to": TYPE_INT, "item": TYPE_STRING}):
+				return NONSENSE
+			if args.from_list == "off" or args.to_list == "off":
+				return _off_hand_move(name, args.from_list, args.from, args.to_list, args.to, args.item)
+			return _carry_move(name, args.from_list, args.from, args.to_list, args.to, args.item)
 		"carry_send":
 			return _carry_send(name, args.list, args.slot, args.item) if _are(args, {"list": TYPE_STRING, "slot": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"wear_pack":
@@ -2605,7 +2607,7 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	if why != "":
 		return why
 	var there: Array = state.builds[id].slots
-	if drop.has("item") and (slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
+	if drop.has("item") and (not drop.item is String or slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
 		return GONE
 	# Food comes out a plate at a time, into your hands.
 	if state.builds[id].what in Kitchen.PLATES_FROM:
