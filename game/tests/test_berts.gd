@@ -252,7 +252,7 @@ func test_big_finds_go_up_only_on_the_floor_and_first(t):
 		for slot in 3:
 			t.ok(not TownStock.is_big(shown[slot]), "seed %d shelf %d: %s" % [seed, slot, shown[slot]])
 		for slot in [3, 4, 5]:
-			t.ok(TownStock.is_big(shown[slot]), "seed %d floor %d: %s, with nine big finds unfound" % [seed, slot, shown[slot]])
+			t.ok(TownStock.is_big(shown[slot]), "seed %d floor %d: %s, with fourteen big finds unfound" % [seed, slot, shown[slot]])
 
 
 # Six ordinary pieces on show, the given since, the given finds found, and tomorrow a change day.

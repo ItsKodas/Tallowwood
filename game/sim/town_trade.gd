@@ -291,8 +291,9 @@ func _on_the_pallet(name: String, item: String, many: int) -> String:
 # As the day ends, before the card: today's trips are forgotten, and every slot sold today gets an ordinary piece, so Bert's
 # is never bare. When tomorrow is the day, a couple of finds nobody's bought and that aren't on show go up: onto the slots
 # sold today first, then the oldest ordinary pieces, and only then in place of the oldest finds on show. A slot no find left
-# fits is passed over: a shelf takes a small find, and a floor spot a big one while there are any. With no finds left to put
-# up, nothing more changes. Gives the finds newly on show.
+# fits is passed over: a shelf takes a small find, and a floor spot a big one while there are any. When there are too few finds
+# for a couple, the oldest ordinary pieces change for ones that aren't on show, so his shelves keep changing. Gives the finds
+# newly on show: a changed ordinary piece is no news.
 func morning() -> Array:
 	var land := _home()
 	var state := land.state
@@ -329,17 +330,28 @@ func morning() -> Array:
 			town.shown[slot] = pool.pop_at(at)
 			town.since[slot] = tomorrow
 			put_up.append(town.shown[slot])
+		_change_ordinary(town, state.town.shown, TownStock.CHANGES - put_up.size(), tomorrow)
 		town.changes_on += TownStock.CHANGES_EVERY
 	land.change({"do": "town", "town": town})
 	return put_up
 
 
-# The ordinary piece for a slot that's emptied: by how many are on show, as fresh_shelves goes, but one that isn't on show
-# already where there is one.
-static func ordinary_for(shown: Array) -> String:
+# Changes up to many of the ordinary pieces on show, the longest there first, for ones that weren't on show today, so nothing
+# just moves along a shelf. One that only went up for tomorrow stays.
+static func _change_ordinary(town: Dictionary, today: Array, many: int, tomorrow: int) -> void:
+	var slots := range(TownStock.SHOWS).filter(func(slot: int) -> bool: return town.shown[slot] in TownStock.ORDINARY and town.since[slot] != tomorrow)
+	slots.sort_custom(func(a: int, b: int) -> bool: return [town.since[a], a] < [town.since[b], b])
+	for slot: int in slots.slice(0, many):
+		town.shown[slot] = ordinary_for(town.shown, today)
+		town.since[slot] = tomorrow
+
+
+# The ordinary piece for a slot that's emptied or changed: by how many are on show, as fresh_shelves goes, but one that isn't
+# on show already, or in but, where there is one.
+static func ordinary_for(shown: Array, but := []) -> String:
 	var many: int = shown.filter(func(item): return item in TownStock.ORDINARY).size()
 	for i in TownStock.ORDINARY.size():
 		var item: String = TownStock.ORDINARY[(many + i) % TownStock.ORDINARY.size()]
-		if not shown.has(item):
+		if not shown.has(item) and not but.has(item):
 			return item
 	return TownStock.ORDINARY[many % TownStock.ORDINARY.size()]

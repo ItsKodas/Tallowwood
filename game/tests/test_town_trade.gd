@@ -381,14 +381,14 @@ func test_fresh_shelves_leave_out_what_was_found(t):
 		if item != "find_cream_can":
 			found[item] = {"by": SAM, "day": 1}
 	var shelves: Dictionary = TownTrade.fresh_shelves(found, 4, luck)
-	t.eq(shelves.shown, ["find_cream_can", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_milk_crate", "old_enamel_jug"], "a small one goes on a shelf")
+	t.eq(shelves.shown, ["find_cream_can", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap"], "a small one goes on a shelf")
 	t.eq(shelves.since, [4, 4, 4, 4, 4, 4], "")
 	found = {}
 	for item in TownStock.FINDS:
 		if item != "find_bowser":
 			found[item] = {"by": SAM, "day": 1}
 	shelves = TownTrade.fresh_shelves(found, 4, luck)
-	t.eq(shelves.shown, ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "find_bowser", "old_milk_crate", "old_enamel_jug"], "a big one on the floor")
+	t.eq(shelves.shown, ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "find_bowser", "old_teapot", "old_hubcap"], "a big one on the floor")
 	t.eq(shelves.since, [4, 4, 4, 4, 4, 4], "")
 	var a: Array = TownTrade.fresh_shelves({}, 1, luck).shown
 	var b: Array = TownTrade.fresh_shelves({}, 1, luck).shown

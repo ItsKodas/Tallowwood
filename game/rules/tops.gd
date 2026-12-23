@@ -20,7 +20,8 @@ const LEDGE_DEPTHS := {"timber_window": 0.32, "stone_window": 0.32, "serving_win
 # a candle.
 const RIDERS := ["wireless", "bell", "crockery", "tea_towels", "neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "neon_arrow", "valve_radio", "pot_fern",
 	"find_kero_lamp", "find_rail_lamp", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_oil_rack", "find_water_bag",
-	"find_thermos", "find_school_bell", "old_milk_crate", "old_enamel_jug", "old_kero_tin", "candle"]
+	"find_thermos", "find_school_bell", "find_lunch_tin", "find_fruit_crate", "find_suitcase", "find_tin_truck", "find_typewriter", "old_milk_crate",
+	"old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle", "old_fishing_reel", "old_picture_frame", "candle"]
 
 const OVER_EDGE := "That would hang over the edge."
 const NO_LEDGE := "There's no ledge there."
