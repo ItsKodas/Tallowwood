@@ -351,7 +351,7 @@ static func is_done(state: Dictionary, id: String) -> bool:
 		"stone":
 			return have(state, "stone") >= STONE
 		"bench_down":
-			return _stands(state, "workbench")
+			return stands(state, "workbench")
 		"shack_planks":
 			return have(state, "planks") >= Shack.still_takes(state)
 		"shack_floor":
@@ -857,5 +857,5 @@ static func _is_built(state: Dictionary, what: String) -> bool:
 
 
 # Built, half built or planned.
-static func _stands(state: Dictionary, what: String) -> bool:
+static func stands(state: Dictionary, what: String) -> bool:
 	return (state.builds.values() + state.get("wanted", {}).values()).any(func(one): return one.get("what", "") == what)

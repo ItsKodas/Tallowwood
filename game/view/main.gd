@@ -3532,7 +3532,7 @@ func _takes_button(event: InputEventMouseButton) -> bool:
 	if event.button_index == MOUSE_BUTTON_MIDDLE and (map.visible or _storage_map() != null):
 		return false
 	var action := Keys.action_for(event, _places())
-	return action != "" and not (talk != null and action in ["use_ahead", "use_facing"])
+	return action != "" and not (talk != null and action in ["use_ahead", "use_facing", "stop"])
 
 
 # Where the keys are heard now.
@@ -3831,7 +3831,8 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("business"):
 		toggle_business()
 	elif event.is_action_pressed("stop"):
-		if not _stop_wal():
+		# In the mine it's my hands it stops, and he can wait.
+		if Mine.is_underground(folks.spot) and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE or not _stop_wal():
 			hands.stop()
 	elif event.is_action_pressed("sleep"):
 		if _is_sleep(event):
