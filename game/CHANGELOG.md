@@ -14,6 +14,10 @@ version, and the title screen says which one you've got.
   That takes in anything you'd left on the Plan side, so cancel what you don't want built.
 - Pointing at a plan says when it's already on your jobs.
 - The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
+- Rooms look the same in build mode as they do while you play. The walls in front stay low, where they used to go back to full height and
+  block the view. Other buildings with a roof open up the same way.
+- Build mode always opens in the view you're playing in, even if you were looking straight down when you last left it.
+- The corner marks round a selected area or a big thing stay one size, instead of stretching with it.
 - Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
   mode key on Tab, it stays on C.
 

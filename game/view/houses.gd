@@ -63,13 +63,15 @@ var _has_new_walls := false
 # The roofed building I'm in, or {} outdoors. Its roof goes as I come in, and shut is how far that's got, from 0 to 1.
 var inside := {}
 var shut := 0.0
-# In build mode every building is open: the roofs are hidden, though they still keep the sun off, every floor and wall
-# can be pointed at, and the room I'm in doesn't darken or cut away round me.
+# In build mode every building is open: the roofs are hidden, though they still keep the sun off, and every floor and wall
+# can be pointed at. The room I'm in looks as it does the rest of the time.
 var open_all := false:
 	set(value):
 		if open_all != value:
 			open_all = value
 			_show_roofs()
+# While they're open like that, the walls in front of every roofed room are low too, as in the one I'm in.
+var _opens_all := false
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
 var _goes_to := {}
 var _has_come := false
@@ -223,9 +225,14 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_show_roofed()
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
-	# Looking down there's nothing in front to see through, so nothing's cut away either.
-	if open_all or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0:
+	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
+	# choosing in build mode, or there'd be no roof to look at.
+	var is_whole := Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
+	if is_whole:
 		me = NOWHERE
+	if _opens_all != (open_all and not is_whole):
+		_opens_all = not _opens_all
+		_is_old = true
 	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
@@ -434,8 +441,13 @@ static func indoors(state: Dictionary) -> Dictionary:
 
 
 # Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.
-# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on.
+# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on. In build mode, that and
+# everything with a roof.
 func building_around(cell: Vector2i) -> Dictionary:
+	if _opens_all:
+		var all := roofed(_state)
+		all.merge(building_of(_state, cell))
+		return all
 	if not inside.is_empty():
 		return inside
 	var out := building_of(_state, cell)

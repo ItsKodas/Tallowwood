@@ -18,6 +18,7 @@ var is_on := false
 var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
+# Looking straight down, till I leave. It always opens in the view I'm playing in.
 var top_down := false
 # Follow me: the camera stays on my character as it walks, until I pan away.
 var follows := false
@@ -33,7 +34,6 @@ var _is_panning := false
 
 func _init(main: Main) -> void:
 	_main = main
-	top_down = ViewSettings.load_build_top_down(main.settings_path)
 	follows = ViewSettings.load_build_follow(main.settings_path)
 
 
@@ -53,6 +53,7 @@ func open() -> void:
 	_main.hands.stop()
 	_main.hands.let_go()
 	is_on = true
+	top_down = false
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
 	_main.folks.lets_walk = self
@@ -136,7 +137,6 @@ func set_follow(on: bool) -> void:
 
 func toggle_top_down() -> void:
 	top_down = not top_down
-	ViewSettings.save_build_top_down(top_down, _main.settings_path)
 
 
 # Build mode's keys. Turning and zooming the picture work as ever, and so do turning, spinning and freely placing what I'm

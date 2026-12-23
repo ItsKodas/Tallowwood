@@ -275,7 +275,7 @@ var _outline_marks: Array[MeshInstance3D] = []
 var _outlines_placing := false
 # Where the till I'm placing is, and the storage it would sell from there.
 var _would_sell := [{}, []]
-var _off_paint := StandardMaterial3D.new()
+var _off_paint := corner_paint(MARK_OFF)
 # A drag of driveway, Shift for a line and Ctrl+Shift for a rectangle: the tile it began on, or null.
 var _lay_from: Variant = null
 var _lay_area := false
@@ -286,11 +286,11 @@ var _is_plan := false
 # What the tanks catch the rain off, from _catches, and what it was for.
 var _caught := {}
 var _catch_key: Variant = null
-var _tank_paint := StandardMaterial3D.new()
+var _tank_paint := corner_paint(MARK)
 # The sides it can be used from.
 var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
-var _mark_paint := StandardMaterial3D.new()
+var _mark_paint := corner_paint(MARK)
 # Whether a click while hanging keeps the hook I started from, for a fan of strings. Ctrl, unless a test says otherwise.
 var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
 # The hook the next string starts from, or null before the first click.
@@ -313,7 +313,6 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_screen = screen
 	ground_under = screen.on_ground
 	_ghost_paint.shader = preload("res://view/ghost.gdshader")
-	_mark_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var corners := Blocks.new()
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
@@ -322,10 +321,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_far_mark.mesh = _mark.mesh
-	var far_paint := StandardMaterial3D.new()
-	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	far_paint.albedo_color = MARK_FAR
-	_far_mark.material_override = far_paint
+	_far_mark.material_override = corner_paint(MARK_FAR)
 	var lit := Blocks.new()
 	lit.box(Vector3(0.0, 0.06, 0.0), Vector3(1.0, 0.01, 1.0), MARK)
 	_box_mark.mesh = lit.mesh()
@@ -340,10 +336,6 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	corners_too.material_override = _tank_paint
 	corners_too.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_box_mark.add_child(corners_too)
-	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tank_paint.albedo_color = MARK
-	_off_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_off_paint.albedo_color = MARK_OFF
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
 	_ring.mesh = ring_mesh(Homestead.BUILD_REACH)
@@ -1192,7 +1184,7 @@ func _thing_at_pointer() -> Dictionary:
 	if string != 0:
 		return {"kind": "strings", "key": string}
 	var is_open := _houses.open_all
-	var roof: Variant = _house_under_pointer(is_open) if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
+	var roof: Variant = _house_under_pointer(is_open) if (is_open or _houses.inside.is_empty()) and piece_at_pointer(false, true) == null else null
 	if roof != null and state.roofs.has(roof) and not is_open:
 		return {"kind": "roofs", "key": roof}
 	var found := _build_at_pointer(func(_build): return true)
@@ -2390,13 +2382,21 @@ func _show_tile_marks(marks: Array) -> void:
 			one.material_override = paint
 
 
+# For the corner marks, which stay one size however far the mark's stretched. See corners.gdshader.
+static func corner_paint(color: Color) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = preload("res://view/corners.gdshader")
+	out.set_shader_parameter("tint", color)
+	return out
+
+
 func _put_mark(rect: Rect2i, color: Color) -> void:
 	var middle := Plot.middle(rect)
 	_mark.visible = true
 	_mark.position = Vector3(middle.x, 0.0, middle.y)
 	_mark.rotation.y = 0.0
 	_mark.scale = Vector3(rect.size.x, 1.0, rect.size.y)
-	_mark_paint.albedo_color = color
+	_mark_paint.set_shader_parameter("tint", color)
 
 
 # Placing.

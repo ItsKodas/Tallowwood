@@ -92,13 +92,10 @@ func test_leaving_tips_back(t):
 		frames_taken += 1
 	t.near(Iso.slope, Iso.SLOPE, "and back up on leaving")
 	t.near(Iso.eighth, 0.0, "")
-	t.ok(ViewSettings.load_build_top_down(main.settings_path), "remembered")
 	press(KEY_B)
-	frames_taken = 0
-	while Iso.slope < Iso.TOP_DOWN - 0.0001 and frames_taken < 600:
-		await frames(1)
-		frames_taken += 1
-	t.near(Iso.slope, Iso.TOP_DOWN, "the next time it opens looking down")
+	t.ok(not main.build_mode.top_down, "the next time it opens in the view I play in")
+	await frames(10)
+	t.near(Iso.slope, Iso.SLOPE, "and stays there")
 	press(KEY_B)
 	close_main()
 

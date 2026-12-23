@@ -148,18 +148,6 @@ static func save_window(size: Vector2i, screen: int, maximized: bool, full_scree
 	file.save(path)
 
 
-# Whether build mode was last looking straight down.
-static func load_build_top_down(path := SETTINGS_FILE) -> bool:
-	var file := ConfigFile.new()
-	if file.load(path) != OK:
-		return false
-	return file.get_value(PART, "build_top_down", false) == true
-
-
-static func save_build_top_down(top_down: bool, path := SETTINGS_FILE) -> void:
-	_keep("build_top_down", top_down, path)
-
-
 # Follow me, in build mode: the camera stays on my character.
 static func load_build_follow(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()

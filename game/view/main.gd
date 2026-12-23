@@ -606,7 +606,7 @@ func _process(delta: float) -> void:
 		var job_spots := _job_spots() if is_here else []
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
 		_houses.mark_jobs(job_spots)
-		_wishes.visible = is_here and _houses.shut < 1.0
+		_wishes.visible = is_here and (_houses.shut < 1.0 or build_mode.is_on)
 		_move_looks.visible = _wishes.visible
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
