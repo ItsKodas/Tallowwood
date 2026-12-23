@@ -55,6 +55,8 @@ const BOARD_NEAR := 3.2
 # How high over the ground the tag's foot is, just clear of the top of each.
 const SIGN_HIGH := 2.15
 const BOARD_HIGH := 1.05
+# How often a tag that's moved aside looks for a nearer place.
+const READ_LOOKS := 1.0
 const READ_PAD := Vector2(8.0, 5.0)
 const READ_GAP := 2.0
 const ME_HIGH := 1.7
@@ -82,9 +84,10 @@ var _read_from := []
 var _reads := 0
 # What the sign's tag keeps clear of, as drawn this frame.
 var _drawn: Array[Rect2] = []
-# Where the tag is, and how far that has it from its place over the sign.
-var _read_rect := Rect2()
+# How far the tag is from its place over the sign, when it last looked for a nearer place, and how far off the one it found was.
 var _read_moved := Vector2.ZERO
+var _read_looked := 0.0
+var _read_nearer := Vector2.INF
 # Drawn after everything else is in its place, and under all of it.
 var _read_tag := ReadTag.new(self)
 
@@ -160,12 +163,16 @@ func _draw() -> void:
 			at = at.clamp(KEEPS_IN, Vector2(size.x, _main.hud.top_of_bar()) - KEEPS_IN)
 		if player in names:
 			brush.words(player, at - Vector2(0.0, 8.0), Brush.WORDS - 1, Folks.colour_of(person).lightened(0.35))
+			var room := Brush.words_size(player, -1.0, Brush.WORDS - 1)
+			_drawn.append(Rect2(at - Vector2(0.0, 8.0) - room / 2.0, room))
 	# On a little dark tag edged in their colour, as it sits on a plan's checks.
 	for tag in on_it() if is_at_stop else []:
 		var at := _main.screen.on_screen(Vector3(tag.ground.x, 0.6, tag.ground.y))
 		var room := Brush.words_size(tag.words, -1.0, Brush.WORDS - 1) + TAG_PAD * 2.0
-		brush.box(Rect2((at - room / 2.0).round(), room.round()), Brush.DARK, tag.colour.lightened(0.2))
+		var plate := Rect2((at - room / 2.0).round(), room.round())
+		brush.box(plate, Brush.DARK, tag.colour.lightened(0.2))
 		brush.words(tag.words, at, Brush.WORDS - 1, tag.colour.lightened(0.35))
+		_drawn.append(plate)
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
@@ -642,9 +649,10 @@ func _draw_benches(brush: Brush) -> void:
 
 
 # What's near enough to read, looked for again only once I've moved or something's been built. The tag's only drawn while there's
-# something, and not in build mode or behind a panel, as order marks aren't.
+# something, and not in build mode or behind a panel, as order marks aren't. In the cab the view's still the stop's for a while.
 func _look_for_words() -> void:
-	var is_out: bool = not Session.is_in() or not _main.is_at_stop() or _main.build_mode.is_on or _main.panel != null
+	var is_out: bool = not Session.is_in() or not _main.is_at_stop() or _main.folks.is_away() or _main.build_mode.is_on or _main.panel != null
+	var was := _reads
 	if is_out:
 		_reads = 0
 		_read_from = []
@@ -654,6 +662,8 @@ func _look_for_words() -> void:
 		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit):
 			_read_from = [_main.folks.spot, boards, lit]
 			_reads = to_read(Session.state, _main.folks.spot, _main.can_see)
+	if _reads != was:
+		_read_moved = Vector2.ZERO
 	var is_shown := _reads != 0
 	if is_shown or _read_tag.visible:
 		_read_tag.visible = is_shown
@@ -681,7 +691,7 @@ static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
 
 
 # What the tag over a sign or a board says, a line each, as Brush.line's parts. The sign's is its top line, then what it promotes:
-# bright when it's lit, or faint with why. Closed, it's all dim and CLOSED says why, as on the sign itself.
+# bright when it's lit, or faint with why in brackets. Closed, it's all dim and CLOSED says why, as on the sign itself.
 static func words_on(state: Dictionary, id: int) -> Array:
 	if state.builds[id].what == "menu_board":
 		var on: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards.get(id, {})
@@ -706,7 +716,7 @@ static func words_on(state: Dictionary, id: int) -> Array:
 static func _read_line(item: String, is_lit: bool, why: String) -> Array:
 	var out := [{"words": Promotion.short_name(item), "size": Brush.WORDS - 1, "tint": Brush.LIGHT if is_lit else Chunky.FAINT.darkened(0.15)}]
 	if why != "":
-		out.append({"words": why, "size": Brush.WORDS - 1, "tint": News.COLORS[News.WARNING]})
+		out.append({"words": "(%s)" % why, "size": Brush.WORDS - 1, "tint": News.COLORS[News.WARNING]})
 	return out
 
 
@@ -718,10 +728,12 @@ func _draw_words(on: CanvasItem) -> void:
 	var lines := words_on(Session.state, _reads)
 	var middle := Plot.middle_of(build)
 	var foot := _main.screen.on_screen(Vector3(middle.x, SIGN_HIGH if build.what == "sign" else BOARD_HIGH, middle.y))
-	var land := Rect2(Vector2.ZERO, Vector2(size.x, _main.hud.bar_room().position.y))
-	if lines.is_empty() or not land.has_point(foot):
-		return
 	var brush := Brush.new(on)
+	var gap := brush.each * 2.0
+	var land := Rect2(Vector2.ZERO, Vector2(size.x, _main.hud.bar_room().position.y)).grow(-gap)
+	# In a tiny window the hotbar can leave no land at all.
+	if lines.is_empty() or land.size.x <= 0.0 or land.size.y <= 0.0 or not land.grow(gap).has_point(foot):
+		return
 	var sizes := lines.map(func(line): return brush.line_size(line))
 	var room := Vector2.ZERO
 	for one: Vector2 in sizes:
@@ -734,10 +746,10 @@ func _draw_words(on: CanvasItem) -> void:
 	var area := Rect2(Plot.area(build))
 	var from := _main.screen.on_screen(Vector3(middle.x, 0.0, middle.y))
 	var wide := absf((_main.screen.on_screen(Vector3(area.end.x, 0.0, middle.y)) - from).x)
-	covers.append(Rect2(from.x - wide, foot.y + brush.each * 2.0 + 1.0, wide * 2.0, from.y - foot.y))
+	covers.append(Rect2(from.x - wide, foot.y + gap + 1.0, wide * 2.0, from.y - foot.y))
 	var home := Rect2((foot - room * Vector2(0.5, 1.0)).round(), room.round())
-	var rect := clear_spot(home, land.grow(-brush.each * 2.0), covers, brush.each * 2.0, _read_moved)
-	_read_rect = rect
+	home.position = home.position.clamp(land.position, (land.end - home.size).max(land.position))
+	var rect := _place_words(home, land, covers, gap)
 	_read_moved = rect.position - home.position
 	brush.box(rect, Brush.DARK, STORE_EDGE)
 	var y := rect.position.y + READ_PAD.y
@@ -766,36 +778,77 @@ func _corners() -> Array[Rect2]:
 	return out
 
 
-# The nearest place to home, inside land, that covers none of these, this far off each. moved is how far off it was last time:
-# it stays there while that's still clear and home isn't, or it would jump from side to side. With nowhere clear it's home, under
-# whatever's there.
-static func clear_spot(home: Rect2, land: Rect2, covers: Array[Rect2], gap: float, moved := Vector2.ZERO) -> Rect2:
-	var most := (land.end - home.size).max(land.position)
-	home.position = home.position.clamp(land.position, most)
-	var near: Array[Rect2] = []
-	# What's further off than this can't matter: there's room beside anything nearer.
+# Where the tag goes this frame, home being its place over the sign. Moved aside, it stays there while that's clear, and goes back
+# only to a place it's found clear twice running, or it would jump about as people walk past.
+func _place_words(home: Rect2, land: Rect2, covers: Array[Rect2], gap: float) -> Rect2:
+	var near := covers_near(home, covers, gap)
+	var kept := Rect2(home.position + _read_moved, home.size)
+	var is_kept: bool = land.grow(0.05).encloses(kept) and _is_clear(kept, near)
+	if is_kept and (_read_moved == Vector2.ZERO or _time - _read_looked < READ_LOOKS):
+		return kept
+	_read_looked = _time
+	var was := _read_nearer
+	var nearest := clear_spot(home, land, near)
+	_read_nearer = nearest.position - home.position
+	return kept if is_kept and _read_nearer.distance_to(was) > gap else nearest
+
+
+# Just touching one is clear, whichever way that's rounded.
+static func _is_clear(rect: Rect2, near: Array[Rect2]) -> bool:
+	var inside := rect.grow(-0.05)
+	for one in near:
+		if one.intersects(inside):
+			return false
+	return true
+
+
+# Of these, what could be in the way of a tag at home or beside it, each this much bigger all round, for the space between them. What's
+# further off can't matter: a tag that far from its sign is no use.
+static func covers_near(home: Rect2, covers: Array[Rect2], gap: float) -> Array[Rect2]:
 	var reach := home.grow_individual(home.size.x * 2.0, home.size.y * 3.0, home.size.x * 2.0, home.size.y * 3.0)
+	var out: Array[Rect2] = []
 	for one in covers:
 		if one.grow(gap).intersects(reach):
-			near.append(one.grow(gap - 0.1))
-	var is_clear := func(at: Vector2) -> bool: return not near.any(func(one): return one.intersects(Rect2(at, home.size)))
-	if is_clear.call(home.position):
-		return home
-	var xs := [home.position.x]
-	var ys := [home.position.y]
+			out.append(one.grow(gap - 0.1))
+	return out
+
+
+# The nearest place to home, inside land, that covers none of these. The nearest always touches a side of one of them, or is straight
+# up, down or across from home. So for each such column, nearest first, it goes up and down from home past what's in that
+# column, and stops once the columns are further off than the best so far. With nowhere clear it's home, under whatever's there.
+static func clear_spot(home: Rect2, land: Rect2, near: Array[Rect2]) -> Rect2:
+	var most := land.end - home.size
+	# (how far, which way and how far), which sorts by itself, nearest first.
+	var asides := PackedVector2Array([Vector2.ZERO])
 	for one in near:
-		xs.append_array([one.position.x - home.size.x, one.end.x])
-		ys.append_array([one.position.y - home.size.y, one.end.y])
+		for x: float in [one.position.x - home.size.x, one.end.x]:
+			if x >= land.position.x and x <= most.x:
+				asides.append(Vector2(absf(x - home.position.x), x - home.position.x))
+	asides.sort()
 	var best := home.position
 	var least := INF
-	for x: float in xs:
-		for y: float in ys:
-			var at := Vector2(x, y)
-			var far := at.distance_to(home.position)
-			if at.distance_to(home.position + moved) < gap * 4.0:
-				far *= 0.7
-			if far < least and at == at.clamp(land.position, most) and is_clear.call(at):
-				best = at
+	for aside in asides:
+		if aside.x >= least:
+			break
+		var x := home.position.x + aside.y
+		var end := x + home.size.x
+		var column: Array[Rect2] = []
+		for one in near:
+			if one.position.x < end and one.end.x > x:
+				column.append(one)
+		for way: int in [-1, 1]:
+			var y := home.position.y
+			# Past at least one more of them each time round.
+			for i in column.size():
+				var was := y
+				for one in column:
+					if one.position.y < y + home.size.y and one.end.y > y:
+						y = one.position.y - home.size.y if way < 0 else one.end.y
+				if y == was:
+					break
+			var far := Vector2(aside.x, y - home.position.y).length()
+			if far < least and y >= land.position.y and y <= most.y:
+				best = Vector2(x, y)
 				least = far
 	return Rect2(best, home.size)
 
