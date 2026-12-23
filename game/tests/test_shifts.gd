@@ -162,7 +162,6 @@ func test_as_many_moves_as_one_person_can_plan(t):
 		crates.append(put({"what": "crate", "cell": Vector2i(12 + i * 2, 12), "turn": 0, "slots": Bag.empty(4)}, SAM if i < Shifting.MOST_EACH else JO))
 	for i in Shifting.MOST_EACH:
 		t.eq(land.request(SAM, "plan_move", {"ids": [crates[i]], "ats": [], "off": Vector2i.DOWN}), "", "")
-	land.state.marks[crates.back()] = {"by": JO}
 	t.eq(land.request(SAM, "plan_move", {"ids": [crates.back()], "ats": [], "off": Vector2i.DOWN}), Shifting.TOO_MANY, "")
 	t.eq(land.request(JO, "plan_move", {"ids": [crates.back()], "ats": [], "off": Vector2i.DOWN}), "", "a friend can still plan theirs")
 
@@ -286,9 +285,8 @@ func test_calling_one_off(t):
 	land.stand(SAM, Vector2(80.5, 5.5))
 	t.eq(land.request(SAM, "call_off_move", {"id": id}), "", "my own from anywhere")
 	t.ok(not land.state.moves.has(id), "")
-	# Jo's crate in Sam's move, marked for Sam.
+	# Jo's crate in Sam's move.
 	var crate := put({"what": "crate", "cell": AT + Vector2i(2, 2), "turn": 0, "slots": Bag.empty(4)}, JO)
-	land.state.marks[crate] = {"by": JO}
 	id = land.state.next_id
 	t.eq(ask(SAM), "", "")
 	land.stand(JO, Vector2(80.5, 5.5))
@@ -413,20 +411,6 @@ func test_a_pile_emptied_mid_move_drops_out(t):
 	land.set_build(lone, {"slots": Bag.empty(1)})
 	t.ok(not land.state.moves.has(id), "nothing's left, so the move goes")
 	t.eq(news_of(land.take_changes(), "move_off").size(), 1, "with a note")
-
-
-# Jo marks a crate of Jo's, and Sam plans its move: Jo can't clear the mark till the move's called off.
-func test_unmarking_whats_in_a_move_is_refused(t):
-	begin()
-	var crate := put({"what": "crate", "cell": Vector2i(52, 26), "turn": 0, "slots": Bag.empty(4)}, JO)
-	t.eq(land.request(JO, "mark", {"ids": [crate], "ats": []}), "", "Jo marks it")
-	var id: int = land.state.next_id
-	t.eq(land.request(SAM, "plan_move", {"ids": [crate], "ats": [], "off": Vector2i(0, 2)}), "", "Sam plans its move")
-	t.eq(land.request(JO, "unmark", {"ids": [crate], "ats": []}), Shifting.CALL_OFF_FIRST, "")
-	t.ok(land.state.marks.has(crate), "the mark stays")
-	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "")
-	t.eq(land.request(JO, "unmark", {"ids": [crate], "ats": []}), "", "once it's called off")
-	t.ok(not land.state.marks.has(crate), "")
 
 
 # Where a move's landing, nothing's dug, planted or dropped, and nothing's spilled there.

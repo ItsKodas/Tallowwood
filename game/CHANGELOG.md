@@ -3,6 +3,16 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+**Building**
+
+- Build mode no longer has a Plan side. Whatever you put down gets built as soon as your character can, and until then it waits
+  as a plan, as it did in Build.
+- The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
+- Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
+  mode key on Tab, it stays on C.
+
 ## 0.13.0 (23 December 2026)
 
 Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.

@@ -52,7 +52,7 @@ func test_card_shows_what_it_is_given(t):
 
 func test_card_from_a_real_selection(t):
 	var card := make_card()
-	var out := {"name": "23 things", "what": "", "icon": "", "button": Selection.MARK, "greyed": ""}
+	var out := {"name": "23 things", "what": "", "icon": "", "button": Selection.TAKE_DOWN, "greyed": ""}
 	card.show_for(out)
 	await frames()
 	t.eq(card.name_text(), "23 things", "many things")

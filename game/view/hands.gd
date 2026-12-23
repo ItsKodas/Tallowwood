@@ -50,8 +50,8 @@ const HITS_AT := Moves.LANDS
 const CAN := 0.06
 const CANT := 0.75
 const TOO_FAR_IN_BUILD := "Too far: walk closer"
-const SWITCH_TO_TAKE := "Switch to Build to take this down"
 const ADD_JOB := "Click to add it to your jobs"
+const ON_JOBS := "On your jobs"
 # Dragging what's picked out when it can't move on its own.
 const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
 const SOIL_STAYS := "Soil stays where it is"
@@ -179,11 +179,9 @@ var stands_on := func(_cell: Vector2i) -> Array: return []
 var bays_in_use := func() -> Dictionary: return {}
 # In build mode, what's picked from the tray stays picked after each click, and plans go down from anywhere.
 var in_build := false
-# Build mode's Build side, rather than Plan.
-var is_build_side := true
 # Build mode's tool, from BuildMode.
 var build_tool := ""
-# My character's jobs, for what I mark in Build.
+# My character's jobs, for what I put down or pick out in build mode.
 var worker: Builder
 # How far my character can reach from where it stands, on the ground, while Move, Roof or something for a table is picked.
 var _ring := MeshInstance3D.new()
@@ -203,10 +201,9 @@ var _to := {}
 # Whether a lamp for a wall goes on the side of it I can't see.
 var _other_side := false
 var _is_pressed := false
-# Build mode with nothing picked: what's picked out, as Selection.of_box or of_one gives it, or {}. Which side it was
-# picked on, as switching lets go of it, and whether something's changed on the land since it was last looked at.
+# Build mode with nothing picked: what's picked out, as Selection.of_box or of_one gives it, or {}. And whether something's
+# changed on the land since it was last looked at.
 var _held := {}
-var _held_on_build := true
 var _held_is_old := false
 # What Del would do with it, for the note: [what it was worked out for, the words].
 var _del_note := [[], ""]
@@ -936,7 +933,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		PLACING:
 			_stop_working()
 			_step_placing()
-			cursor = _pen() + ("" if _why == "" else Cursors.OFF)
+			cursor = Things.HAMMER + ("" if _why == "" else Cursors.OFF)
 		MOVING:
 			_stop_working()
 			_step_moving()
@@ -944,7 +941,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		DRAWING:
 			_stop_working()
 			_step_drawing()
-			cursor = _pen()
+			cursor = Things.HAMMER
 		HANGING:
 			_stop_working()
 			_step_hanging()
@@ -962,33 +959,31 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 				_stop_setting_down()
 				_step_working(seconds)
 	if in_build:
-		_say_which_side()
+		_say_shapes()
 	_ring.visible = reach_ring_shows()
 	if _ring.visible:
 		_ring.position = Vector3(_folks.spot.x, 0.03, _folks.spot.y)
 	_was_pressed = false
 
 
-# Whether the ring for how far my character can reach shows: in Build, while Roof is picked, or something that sits on a
+# Whether the ring for how far my character can reach shows: in build mode, while Roof is picked, or something that sits on a
 # table, which only goes down from where my character stands.
 func reach_ring_shows() -> bool:
-	if not in_build or not is_build_side:
+	if not in_build:
 		return false
 	return build_tool == BuildMode.ROOF or mode == PLACING and what in Tops.RIDERS
 
 
-# Whether what I mark goes on my character's jobs.
+# Whether what I put down goes on my character's jobs.
 func _adds_jobs() -> bool:
-	return in_build and is_build_side and worker != null
+	return in_build and worker != null
 
 
 # In build mode with nothing picked: a click picks out one thing, a drag picks out a box or, from what's picked out, plans
 # its move. Roof opens the roof panel instead.
 func _step_build_tool() -> void:
-	if build_tool == BuildMode.ROOF or _held_on_build != is_build_side:
-		clear_selection()
-		_held_on_build = is_build_side
 	if build_tool == BuildMode.ROOF:
+		clear_selection()
 		_drag = ""
 		_step_roof_tool()
 		return
@@ -1020,7 +1015,6 @@ func _hold(held: Dictionary) -> void:
 		return
 	_held = held
 	_held_serial += 1
-	_held_on_build = is_build_side
 	selection_changed.emit()
 
 
@@ -1111,10 +1105,10 @@ func _is_on_held(under: Dictionary, cell: Vector2i) -> bool:
 # What Del would do, for the note: with box, what's in it; with Rect2i(), what's picked out. Counted again when it changes and
 # now and then, as counting looks through everything built.
 func _del_words(box: Rect2i) -> String:
-	var key := [box, _held_serial, _adds_jobs()]
+	var key := [box, _held_serial]
 	if _del_note[0] != key or Engine.get_process_frames() % 30 == 0:
 		var held := Selection.of_box(Session.state, box) if box != Rect2i() else _held
-		_del_note = [key, Selection.describe(Selection.to_clear(Session.state, Session.me, held, _adds_jobs()))]
+		_del_note = [key, Selection.describe(Selection.to_clear(Session.state, held))]
 	return _del_note[1]
 
 
@@ -1249,7 +1243,7 @@ func _outlines_now() -> Dictionary:
 	return _outlines
 
 
-# A click picks out what's under the pointer in place of what was, and with nothing there lets go. In Build a plan, a
+# A click picks out what's under the pointer in place of what was, and with nothing there lets go. A plan, a
 # planned or half-built thing, or a planned move's outline, also goes on my jobs.
 func _click(under: Dictionary) -> void:
 	if under.is_empty():
@@ -1261,7 +1255,7 @@ func _click(under: Dictionary) -> void:
 		worker.add(job.kind, job.place, _folks.spot)
 
 
-# The job a click in Build adds for this, or {}.
+# The job a click adds for this, or {}.
 func _job_of(under: Dictionary) -> Dictionary:
 	var state := Session.state
 	var key: Variant = under.key
@@ -1294,7 +1288,7 @@ func _point_out_under(cell: Vector2i) -> void:
 	match under.kind:
 		"builds":
 			var build: Dictionary = state.builds[key]
-			if build.left <= 0 and in_build and is_build_side:
+			if build.left <= 0 and in_build:
 				var why: String = Parking.PARKED_THERE if bays_in_use.call().has(key) else Homestead.why_not_lift(state, key)
 				if why != "":
 					color = MARK_OFF
@@ -1309,8 +1303,9 @@ func _point_out_under(cell: Vector2i) -> void:
 			_show_string_ghost(ends[0], ends[1], color)
 		_:
 			_put_mark(_tiles_of(under.kind, key), color)
-	if _adds_jobs() and not _job_of(under).is_empty():
-		words = ADD_JOB
+	var job := _job_of(under)
+	if _adds_jobs() and not job.is_empty():
+		words = "%s\n%s" % [words, ON_JOBS] if worker.jobs.has(job) else ADD_JOB
 	if under.kind in ONLY_PLANNED and not _is_started(under):
 		words += "\n" + RIGHT_CANCELS
 	if _is_on_held(under, cell):
@@ -1359,7 +1354,7 @@ func _step_boxing(cell: Vector2i) -> void:
 		_let_go_of_box()
 
 
-# Letting go of a box picks out what's in it, and in Build puts its plans on my jobs.
+# Letting go of a box picks out what's in it, and puts its plans on my jobs.
 func _let_go_of_box() -> void:
 	var box := _box
 	var had := _box_from != null
@@ -1497,7 +1492,7 @@ func cancel_at_pointer() -> void:
 	if _is_started(under):
 		_hold(Selection.still_there(Session.state, one))
 		return
-	for ask in Selection.to_clear(Session.state, Session.me, one, _adds_jobs()).asks:
+	for ask in Selection.to_clear(Session.state, one).asks:
 		Session.ask(ask[0], ask[1])
 
 
@@ -1505,16 +1500,16 @@ func _is_started(under: Dictionary) -> bool:
 	return under.kind == "moves" and Shifts.is_started(Session.state.moves[under.key])
 
 
-# Del, or the card's button, on what's picked out: plans are cancelled, whoever's they are, and the rest is marked to come
-# down in Plan, or comes down in Build, whoever put it up. Strings and roofs come off and planned
-# moves are called off at once. Taking down more than Selection.ASKS_OVER things in Build asks first.
+# Del, or the card's button, on what's picked out: plans are cancelled and the rest comes down, whoever's
+# they are. Strings and roofs come off and planned moves are called off at once. Taking down more than Selection.ASKS_OVER
+# things asks first.
 func delete_selection() -> void:
 	var held := selection()
 	if held.is_empty() or _drag == SHIFTING or _moves_held:
 		return
-	var out := Selection.to_clear(Session.state, Session.me, held, _adds_jobs())
+	var out := Selection.to_clear(Session.state, held)
 	var many := Selection.takes_down(out)
-	if _adds_jobs() and many > Selection.ASKS_OVER:
+	if many > Selection.ASKS_OVER:
 		asks_to_take_down.emit(many)
 		return
 	_take_down(held, out)
@@ -1524,28 +1519,19 @@ func delete_selection() -> void:
 func confirm_take_down() -> void:
 	var held := selection()
 	if not held.is_empty():
-		_take_down(held, Selection.to_clear(Session.state, Session.me, held, _adds_jobs()))
+		_take_down(held, Selection.to_clear(Session.state, held))
 
 
 func _take_down(held: Dictionary, out: Dictionary) -> void:
 	var state := Session.state
-	var marking: int = out.marks.ids.size() + out.marks.ats.size() + out.unmarks.ids.size() + out.unmarks.ats.size()
 	# Nothing it can do, as with things in a planned move: it stays picked out, and the note says why.
-	if out.asks.is_empty() and out.jobs.is_empty() and marking == 0:
-		var why: String = Selection.card(state, Session.me, held, _adds_jobs(), _folks.spot).greyed
+	if out.asks.is_empty() and out.jobs.is_empty():
+		var why: String = Selection.card(state, held, _folks.spot).greyed
 		if why != "":
 			_say(why)
 		return
 	for ask in out.asks:
 		Session.ask(ask[0], ask[1])
-	var mine: int = state.get("marks", {}).values().filter(func(one): return one.by == Session.me).size()
-	var room := Selection.trimmed(out.marks, Carpentry.MOST_MARKED - mine)
-	if room.ids.size() + room.ats.size() < out.marks.ids.size() + out.marks.ats.size():
-		_say(Carpentry.TOO_MANY_MARKS)
-	for some in Selection.chunks(room):
-		Session.ask("mark", some)
-	for some in Selection.chunks(out.unmarks):
-		Session.ask("unmark", some)
 	if _adds_jobs() and held.box != Rect2i():
 		# What letting go put on my jobs comes off, as it's coming down instead.
 		var building := {}
@@ -1608,19 +1594,10 @@ static func ring_mesh(radius: float, thick := 0.06) -> ArrayMesh:
 	return mesh
 
 
-# A pencil in Plan, the hammer in Build.
-func _pen() -> String:
-	return "pencil" if in_build and not is_build_side else Things.HAMMER
-
-
-# In build mode the note always says which side I'm on, and while drawing or clearing, how to make a line or an area.
-func _say_which_side() -> void:
-	var side := "Build" if is_build_side else "Plan"
-	# A plan's name says so itself.
-	var lines := [side if note == "" else note if note.begins_with(side + ": ") else "%s: %s" % [side, note]]
+# While drawing in build mode, the note also says how to make a line or an area.
+func _say_shapes() -> void:
 	if mode == DRAWING and drafting.wants() == Drafting.PAINT and not drafting.is_dragging():
-		lines.append("Shift: line, Ctrl+Shift: area")
-	note = "\n".join(lines)
+		note = "\n".join([note, "Shift: line, Ctrl+Shift: area"].filter(func(words: String) -> bool: return words != ""))
 
 
 # Working.
@@ -2458,7 +2435,7 @@ func _step_placing() -> void:
 			if not keeps_placing() and not in_build:
 				stop()
 		elif _was_pressed:
-			# In Build, a click on a plan that's already there, or something half built, adds it to my jobs instead.
+			# In build mode, a click on a plan that's already there, or something half built, adds it to my jobs instead.
 			var job := _existing_job() if _adds_jobs() else {}
 			if job.is_empty():
 				_say(_why)
@@ -2484,7 +2461,7 @@ func _step_laying() -> void:
 	if _is_pressed and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		return
 	var cells: Array = _lay_shown.sends
-	# In build mode it's all planned, and on the Build side it's my jobs.
+	# In build mode it's all planned, and goes on my jobs.
 	if _adds_jobs() and not cells.is_empty():
 		worker.expect(Jobs.WANT, cells.map(func(cell: Vector2i) -> Dictionary: return Jobs.place_of({"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})), _folks.spot)
 	for i in range(0, cells.size(), Carpentry.MOST_AT_ONCE):
@@ -2680,10 +2657,10 @@ func would_plan() -> bool:
 		and Homestead.why_not_kept(Session.state, _to, []) in Carpentry.CAN_WAIT and not Carpentry.is_wanted_in(Session.state, _to))
 
 
-# From the map and in build mode, it's only ever a plan: in Build my character then walks over and builds it. A radio or a
-# bell can't be planned on a top, so in Build it goes down from where my character stands, or it's too far.
+# In build mode it's only ever a plan, and my character then walks over and builds it. A radio or a bell can't be planned on
+# a top, so it goes down from where my character stands, or it's too far.
 func _plans_from_afar() -> bool:
-	return in_build and (not is_build_side or not Tops.is_up(_to))
+	return in_build and not Tops.is_up(_to)
 
 
 # Paths and fences go down one after another while the button's held.

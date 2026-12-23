@@ -62,8 +62,7 @@ static func _wall_goes(state: Dictionary, edge: Vector2i, floors: Dictionary) ->
 
 
 # What comes along: {"ids": what rides on moved tables, moved windows' ledges, walls and floors, "roofs": [cell] over moved floors,
-# "strings": [id] with every hook moving, "marks": {key: by} on anything moving, rider or not}. index is from riding(),
-# only for speed.
+# "strings": [id] with every hook moving}. index is from riding(), only for speed.
 static func riders(state: Dictionary, move: Dictionary, index := {}) -> Dictionary:
 	var ids := rider_ids(state, move, index)
 	var ats: Array = move.get("ats", [])
@@ -77,12 +76,7 @@ static func riders(state: Dictionary, move: Dictionary, index := {}) -> Dictiona
 		var string: Dictionary = state.strings[id]
 		if keys.has(string.from) and keys.has(string.to):
 			strings.append(id)
-	var marks := {}
-	var marked: Dictionary = state.get("marks", {})
-	for key in move.ids + ids + ats:
-		if marked.has(key):
-			marks[key] = marked[key].by
-	return {"ids": ids, "roofs": roofs, "strings": strings, "marks": marks}
+	return {"ids": ids, "roofs": roofs, "strings": strings}
 
 
 # {key: true} for everything in it, ids and places. A hook is one or the other.
@@ -462,7 +456,7 @@ static func zone_note(state: Dictionary, move: Dictionary) -> String:
 
 
 # The changes that make the move, in order, each marked "moved": roofs off, pieces off, pieces on, builds and what rides on
-# them, roofs on, strings, marks put back where they now are, and one "moved" for everyone's job lists.
+# them, roofs on, strings, and one "moved" for everyone's job lists.
 static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var rode := riders(state, move)
@@ -499,11 +493,6 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 		out.append({"do": "build", "id": id, "build": moved})
 		for rider in rode.ids:
 			out.append({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
-	var marks := {}
-	for key in rode.marks:
-		marks.get_or_add(rode.marks[key], []).append(key + half if key is Vector2i else key)
-	for marker in marks:
-		out.append({"do": "marks", "by": marker, "keys": marks[marker], "on": true})
 	var news := {"do": "moved", "by": by, "ids": all_ids, "ats": move.ats.duplicate()}
 	if is_group(move):
 		news.off = move.off

@@ -1,6 +1,6 @@
 extends "res://tests/build_main.gd"
 
-# The tray along the bottom of build mode: Plan or Build, the categories, the tools, and a row of pictures.
+# The tray along the bottom of build mode: the categories, the tools, and a row of pictures.
 
 
 func make_tray(has: Callable) -> BuildTray:
@@ -36,7 +36,7 @@ func test_tray_fits_at_every_ui_size(t):
 				t.ok(tile.words_fit(), "%s fits its picture at %s" % [tile.what, scale])
 		# The holding card, with a window's chips and its key, stays inside the window and above the box.
 		tray.holding = "stone_glass_window"
-		for keys in [[{"key": "C"}, {"words": "Kind"}], [{"key": "R"}, {"words": "Turn"}, {"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Place freely"}]]:
+		for keys in [[{"key": "Tab"}, {"words": "Kind"}], [{"key": "R"}, {"words": "Turn"}, {"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Place freely"}]]:
 			tray.hint = keys
 			await tree.process_frame
 			await tree.process_frame
@@ -60,15 +60,14 @@ func test_picking_keeps_placing(t):
 	window.size = Vector2i(1280, 720)
 	await open_main()
 	press(KEY_B)
-	main.build_mode.set_side(false)
 	main.tray.picked.emit("crate")
 	t.eq(main.hands.mode, Hands.PLACING, "")
 	main.build_mode.eye = main.folks.spot + Vector2(5, 6)
 	await frames(4)
 	main._pointer = main.get_viewport_rect().size / 2.0
 	await frames(2)
-	t.eq(main.hands.cursor, "pencil", "a pencil in Plan")
-	t.ok(main.hands.note.begins_with("Plan: "), main.hands.note)
+	t.ok(main.hands.cursor.begins_with(Things.HAMMER), "a hammer: %s" % main.hands.cursor)
+	t.eq(main.hands.note, Things.BUILDS.crate.name, "")
 	main.hands.press(true)
 	await frames(2)
 	main.hands.press(false)
@@ -78,36 +77,8 @@ func test_picking_keeps_placing(t):
 	main.tray.piece_picked.emit("timber_wall")
 	await frames(2)
 	t.ok(main.hands.note.ends_with("Shift: line, Ctrl+Shift: area"), main.hands.note)
-	main.build_mode.set_side(true)
-	main.tray.picked.emit("crate")
-	await frames(2)
-	t.ok(main.hands.cursor.begins_with(Things.HAMMER), "a hammer in Build: %s" % main.hands.cursor)
-	t.ok(main.hands.note.begins_with("Build: "), main.hands.note)
 	close_main()
 	window.size = was_size
-
-
-func test_plan_greys_roof_and_table_tops(t):
-	var tray := make_tray(func(_item: String) -> int: return 9)
-	await frames()
-	t.eq(BuildTray.TOOLS, [BuildMode.ROOF], "Roof is the one tool left")
-	t.ok(not tray.has_method("place_switch"), "no Place and Take down switch")
-	tray.set_side(false)
-	t.ok(tray.tool_button(BuildMode.ROOF).disabled, "Roof can't in Plan")
-	t.eq(tray.tool_button(BuildMode.ROOF).tooltip_text, "Switch to Build", "")
-	tray.open_category("Looks")
-	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
-	t.ok(radio.disabled, "a radio goes on a table")
-	t.eq(radio.tooltip_text, "Switch to Build to put this on a table", "")
-	for tile in tray.tiles().filter(func(one): return Strings.is_kind(one.what)):
-		t.ok(tile.disabled and tile.tooltip_text == "Switch to Build to hang these", "%s hangs from hooks" % tile.what)
-	tray.set_side(true)
-	t.ok(not tray.tool_button(BuildMode.ROOF).disabled and not radio.disabled, "all of them in Build")
-	var sides := []
-	tray.side_changed.connect(func(is_build): sides.append(is_build))
-	tray.side_button(false).pressed.emit()
-	t.eq(sides, [false], "the switch says so")
-	tray.free()
 
 
 # Roof is a button that stays lit while it's picked, and pressing it again puts it away.
@@ -255,13 +226,13 @@ func test_holding_card_isnt_remade_for_nothing(t):
 	await frames()
 	var card := tray.card()
 	tray.holding = "stone_wall"
-	tray.hint = [{"key": "C"}, {"words": "Kind"}]
+	tray.hint = [{"key": "Tab"}, {"words": "Kind"}]
 	await frames(2)
 	var made := card.refreshes
 	t.ok(made > 0, "it was made")
 	for i in 5:
 		tray.holding = "stone_wall"
-		tray.hint = [{"key": "C"}, {"words": "Kind"}]
+		tray.hint = [{"key": "Tab"}, {"words": "Kind"}]
 		await frames()
 	t.eq(card.refreshes, made, "the same again, and it's left alone")
 	tray.holding = "crate"

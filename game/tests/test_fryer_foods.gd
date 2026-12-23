@@ -181,11 +181,6 @@ func test_tray_builds_fryer_and_hotbox(t):
 		if tile.what == "bin":
 			await _click(tray, tile)
 	t.eq(picked, ["bin"], "the same click on the bin does pick it")
-	for build in [true, false]:
-		tray.set_side(build)
-		for tile in tray.tiles():
-			if tile.what in ["fryer", "hotbox", "bin"]:
-				t.ok(not tile.disabled, "%s can be picked in either mode" % tile.what)
 	t.eq(seen, 2, "both are shown")
 	t.eq(Things.BUILDS.fryer.about, "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift.", "")
 	tray.free()

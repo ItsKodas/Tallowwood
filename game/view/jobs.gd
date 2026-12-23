@@ -87,6 +87,11 @@ static func key_of(job: Dictionary) -> String:
 	return "%s %s" % [job.kind, var_to_str(job.place)]
 
 
+# Whether a job's on the list already.
+func has(job: Dictionary) -> bool:
+	return _keys.has(key_of(job))
+
+
 # Adds the jobs that aren't on the list already, and says how many. A batch is one drag, or one click: it's put in order
 # once, here, and never shuffled after. Anything to take down that's in the way of a job already on the list goes just
 # before it. The rest go on the end: what's in the way first, then every floor, then everything else, and each of those

@@ -46,7 +46,7 @@ func test_caps_follow_a_rebind(t):
 	var caps: Array = crafting.parts.duplicate() if crafting != null else []
 	var found := crafting != null
 	var clearing := Hands.clear_dead()
-	var described := Selection.describe(Selection.to_clear(Session.state, Session.me, Selection.of_box(Session.state, Rect2i()), false))
+	var described := Selection.describe(Selection.to_clear(Session.state, Selection.of_box(Session.state, Rect2i())))
 	panel.free()
 	Keys.start()
 	t.ok(asleep.has({"key": "L"}), "the hint for getting up says my Sleep key")
@@ -169,7 +169,7 @@ func _gd_files(folder: String) -> Array:
 
 
 func _empty_clear() -> Dictionary:
-	return {"plans": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "jobs": [], "at_once": 0}
+	return {"plans": 0, "jobs": [], "at_once": 0}
 
 
 func test_hotbar_flashlight_and_delete_follow(t):
@@ -183,9 +183,9 @@ func test_hotbar_flashlight_and_delete_follow(t):
 	hud._show_off_hand({"off_hand": {"item": "flashlight", "count": 1}, "plates": []}, false)
 	var numbers: Array = hud.bar.keys.duplicate()
 	var light: Array = hud.off_hand.keys.duplicate()
-	var marked := _empty_clear()
-	marked.marks.ids = [1]
-	var said := Selection.describe(marked)
+	var cancelling := _empty_clear()
+	cancelling.plans = 1
+	var said := Selection.describe(cancelling)
 	var nothing := Selection.describe(_empty_clear())
 	Keys.start()
 	hud.show_state(Session.state, Session.me, 0)
@@ -206,22 +206,17 @@ func test_caps_built_once_follow_a_rebind_while_alive(t):
 	main.add_child(tray)
 	await frames()
 	_bind("phone", KEY_O)
-	_bind("plan_build", KEY_BACKSPACE)
 	_bind("top_down", KEY_U)
 	Keys.version += 1
 	hud.show_state(Session.state, Session.me, 0)
 	await frames()
 	var phone: Array = hud._pages.parts.duplicate()
-	var flip: Array = tray._flips[0].parts.duplicate()
 	var top: Array = tray._top_downs[0].parts.duplicate()
-	var tip: String = tray._sides[true][0].tooltip_text
 	Keys.start()
 	hud.show_state(Session.state, Session.me, 0)
 	await frames()
 	t.ok(phone.has({"key": "O"}), "the Phone button says my key: %s" % str(phone))
-	t.eq(flip, [{"key": "Backspace"}], "the flip cap says my key")
 	t.ok(top.has({"key": "U"}), "the Top-down cap says my key")
-	t.ok(tip.contains("Backspace"), "the side tooltip says my key: %s" % tip)
 	t.ok(hud._pages.parts.has({"key": "Tab"}), "and the Phone button goes back")
 	t.eq(tray._flips[0].parts, [{"key": "Tab"}], "and so does the flip")
 	tray.free()

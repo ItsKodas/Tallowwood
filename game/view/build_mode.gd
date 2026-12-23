@@ -1,7 +1,7 @@
 class_name BuildMode
 extends Node
 
-# B: planning and building from above. The camera roams the land on the walking keys, or by dragging with the right
+# B: building from above. Whatever I put down is a plan first, and my character walks over and builds it as soon as it can. The camera roams the land on the walking keys, or by dragging with the right
 # button, while the Pan keys (the arrows) walk my character. That's Swap with walking, on to start with; turned off in
 # Settings → Controls, it's the other way round. The tray stays open until B or Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
 
@@ -15,8 +15,6 @@ const ROOF := "roof"
 const PAN_SPEED := 14.0
 
 var is_on := false
-# Build, rather than Plan: my character walks over and does the jobs.
-var is_build := true
 var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
@@ -35,7 +33,6 @@ var _is_panning := false
 
 func _init(main: Main) -> void:
 	_main = main
-	is_build = ViewSettings.load_build_side(main.settings_path)
 	top_down = ViewSettings.load_build_top_down(main.settings_path)
 	follows = ViewSettings.load_build_follow(main.settings_path)
 
@@ -67,7 +64,6 @@ func open() -> void:
 	_main.worker.jobs.wake_all()
 	_main.tray.visible = true
 	_main.tray.show_counts(_main.tray_counts())
-	set_side(is_build)
 	pick_tool(PLACE)
 	_main.tray.show_follow(follows)
 	opened.emit()
@@ -108,20 +104,7 @@ func back() -> void:
 		close()
 
 
-func set_side(build: bool) -> void:
-	if build != is_build:
-		ViewSettings.save_build_side(build, _main.settings_path)
-	is_build = build
-	_main.tray.set_side(build)
-	_main.hands.is_build_side = build
-	# Roof is only for Build.
-	if not build and tool == ROOF:
-		pick_tool(PLACE)
-
-
 func pick_tool(picked: String) -> void:
-	if picked == ROOF and not is_build:
-		return
 	tool = picked
 	_main.tray.set_tool(picked)
 	_main.hands.build_tool = picked
@@ -162,8 +145,6 @@ func hear_key(event: InputEvent) -> void:
 		close()
 	elif event.is_action_pressed("back_to_me"):
 		eye = _main.folks.spot
-	elif event.is_action_pressed("plan_build"):
-		set_side(not is_build)
 	elif event.is_action_pressed("top_down"):
 		toggle_top_down()
 	elif event.is_action_pressed("turn"):
@@ -220,8 +201,8 @@ func pan_keys() -> Vector2:
 	return Folks.wasd() if Keys.build_swap else Folks.pans()
 
 
-# Whether I'm walking my character with the keys. Its jobs wait while I do, in Plan as in Build, or the two would pull it
-# different ways.
+# Whether I'm walking my character with the keys. Its jobs wait while I do, or the two would pull it different
+# ways.
 func is_walking() -> bool:
 	return is_on and _main.folks.can_walk() and _main.folks.walking_keys() != Vector2.ZERO
 

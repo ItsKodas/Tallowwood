@@ -177,7 +177,6 @@ var _houses := Houses.new()
 var _wishes := Wishes.new()
 # Everyone's planned moves.
 var _move_looks := MoveLooks.new()
-var _crosses := Crosses.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
 # Which call-out it's up to, so the paramedics don't repeat themselves.
@@ -308,7 +307,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -333,7 +332,6 @@ func _ready() -> void:
 		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
 			hands.swap_piece(piece))
 	tray.tool_picked.connect(build_mode.pick_tool)
-	tray.side_changed.connect(build_mode.set_side)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
 	tray.clear_asked.connect(_ask_to_clear_plans)
@@ -610,8 +608,6 @@ func _process(delta: float) -> void:
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = is_here and _houses.shut < 1.0
 		_move_looks.visible = _wishes.visible
-		if is_here:
-			_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
 		_show_weather()
@@ -793,12 +789,12 @@ func _show_selection_card() -> void:
 	var shows := build_mode.is_on and hands.mode == "" and build_mode.tool == BuildMode.PLACE and not hands.is_dragging() and hands.has_selection()
 	var held := hands.selection() if shows else {}
 	var by_reach: bool = shows and not (held.roofs + held.strings + held.moves).is_empty()
-	var now := [shows, hands.is_build_side, Vector2i((folks.spot * 4.0).floor()) if by_reach else Vector2i.ZERO]
+	var now := [shows, Vector2i((folks.spot * 4.0).floor()) if by_reach else Vector2i.ZERO]
 	if not _card_is_old and now == _card_for:
 		return
 	_card_is_old = false
 	_card_for = now
-	tray.selection_card.show_for(Selection.card(Session.state, Session.me, held, hands.is_build_side, folks.spot) if shows else {})
+	tray.selection_card.show_for(Selection.card(Session.state, held, folks.spot) if shows else {})
 
 
 func _on_selection_changed() -> void:
@@ -808,7 +804,7 @@ func _on_selection_changed() -> void:
 		close_panel()
 
 
-# Del in Build on more than Selection.ASKS_OVER things to take down asks first. Esc keeps them picked out.
+# Del on more than Selection.ASKS_OVER things to take down asks first. Esc keeps them picked out.
 func _ask_to_take_down(count: int) -> void:
 	var asking := TakeDownPanel.new(count)
 	asking.sure.connect(func():
@@ -1213,7 +1209,6 @@ func _draw_stop() -> void:
 	hands.pieces_changed()
 	_wishes.show_all(state.wanted)
 	_move_looks.show_all(state)
-	_crosses.changed()
 	_no_parking.show_marks(state.get("no_parking", {}))
 	_orders_are_old = true
 
@@ -1236,7 +1231,7 @@ func _draw_whole_place() -> void:
 
 # What's only at the stop, hidden while I'm in town or the mine.
 func _stop_parts() -> Array:
-	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _crosses, _highway, _no_parking, _car_parks]
+	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking, _car_parks]
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
@@ -1605,13 +1600,11 @@ func _on_changed(change: Dictionary) -> void:
 		_heard_tiers(change)
 	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"]:
 		tray.deeds_changed()
-	# Only what the selection card reads: what can take away what's picked out, marks, moves, and me, for reach.
-	if change.do in Hands.TAKES_AWAY or change.do == "marks" or change.do == "person" and change.get("name") == Session.me:
+	# Only what the selection card reads: what can take away what's picked out, moves, and me, for reach.
+	if change.do in Hands.TAKES_AWAY or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true
-	if change.do in ["marks", "build", "piece", "plans", "wanted"]:
-		_crosses.changed()
 	_tray_is_old = true
-	worker.heard(change, build_mode.is_on, hands.is_build_side)
+	worker.heard(change, build_mode.is_on)
 	hands.forget_catches()
 	Hands.heard(change)
 	if change.do == "placed" and change.get("is_new", false) or change.do == "tap" and change.is_last:
@@ -2946,10 +2939,10 @@ func _place_panel() -> void:
 	# Y works from anywhere, so walking never closes it.
 	if panel is BusinessPanel or panel is SellPanel:
 		return
-	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
+	# Asking about taking down sits over the land above the tray. It stops if build mode closes or
 	# nothing's picked out.
 	if panel is TakeDownPanel or panel is ClearPlansPanel:
-		if not build_mode.is_on or panel is TakeDownPanel and (not hands.is_build_side or not hands.has_selection()):
+		if not build_mode.is_on or panel is TakeDownPanel and not hands.has_selection():
 			close_panel()
 			return
 		var land := Vector2(size.x, size.y - tray.height())

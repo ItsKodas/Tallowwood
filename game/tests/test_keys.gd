@@ -8,8 +8,8 @@ const DEFAULTS := {
 	"off_hand": [KEY_H], "private_seat": [KEY_G], "undo_string": [KEY_BACKSPACE],
 	"backpack": [KEY_I], "craft": [KEY_C], "phone": [KEY_TAB, KEY_P], "phone_back": [KEY_BACKSPACE], "business": [KEY_Y], "map": [KEY_M], "build_mode": [KEY_B], "sleep": [KEY_Z],
 	"turn_left": [KEY_Q], "turn_right": [KEY_E], "zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT], "zoom_in": [KEY_EQUAL, KEY_KP_ADD],
-	"show_names": [KEY_N], "back_to_me": [KEY_SPACE], "plan_build": [KEY_TAB], "top_down": [KEY_V],
-	"next_kind": [KEY_C], "delete_picked": [KEY_DELETE], "pan_up": [KEY_UP], "pan_left": [KEY_LEFT], "pan_down": [KEY_DOWN],
+	"show_names": [KEY_N], "back_to_me": [KEY_SPACE], "top_down": [KEY_V],
+	"next_kind": [KEY_TAB], "delete_picked": [KEY_DELETE], "pan_up": [KEY_UP], "pan_left": [KEY_LEFT], "pan_down": [KEY_DOWN],
 	"pan_right": [KEY_RIGHT],
 }
 
@@ -86,8 +86,8 @@ func test_parts(t):
 
 func test_action_for_respects_places(t):
 	t.eq(Keys.action_for(_key(KEY_C), [Keys.ON_FOOT]), "craft", "")
-	t.eq(Keys.action_for(_key(KEY_C), [Keys.BUILD]), "next_kind", "")
-	t.eq(Keys.action_for(_key(KEY_TAB), [Keys.BUILD]), "plan_build", "")
+	t.eq(Keys.action_for(_key(KEY_C), [Keys.BUILD]), "", "C does nothing in build mode")
+	t.eq(Keys.action_for(_key(KEY_TAB), [Keys.BUILD]), "next_kind", "")
 	t.eq(Keys.action_for(_key(KEY_TAB), [Keys.ON_FOOT]), "phone", "Tab is the phone on foot")
 	t.eq(Keys.action_for(_key(KEY_P), [Keys.ON_FOOT]), "phone", "and so is P")
 	t.eq(Keys.action_for(_key(KEY_I), [Keys.ON_FOOT]), "backpack", "I is the backpack")

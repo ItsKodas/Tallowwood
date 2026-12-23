@@ -214,7 +214,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		wild.erase(cell)
 	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "marks": {}, "moves": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
 		"promotes": [], "promoted_by": {}, "board_meals": true,
 	}
@@ -236,8 +236,10 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# A save from before zones gets them once its stockpiles are sorted out, below.
 	var is_old := not state.has("zones")
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "marks", "moves", "zones", "kept_out"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "moves", "zones", "kept_out"]:
 		state.get_or_add(field, {})
+	# Take-down marks went along with build mode's Plan side.
+	state.erase("marks")
 	# Mends a broken zone, and works out next_zone.
 	Zones.drop_bad(state)
 	# A save from before fryers starts the cook clock at nothing.
@@ -247,7 +249,6 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Before plans are checked, so old plans for string lights become plans for posts.
 	Strings.convert_old(state)
 	Carpentry.drop_bad_plans(state)
-	Carpentry.drop_bad_marks(state)
 	Making.drop_bad_work(state)
 	Orders.drop_bad_orders(state)
 	for build in state.builds.values():
@@ -528,9 +529,6 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
-			# A mark's on it where it is: it goes when it's taken down or moved, and stays when it's only filled or built up.
-			if to.get("marks", {}).has(change.id) and (change.build == null or not (was is Dictionary and same_place(was, change.build))):
-				to.marks.erase(change.id)
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:
@@ -549,7 +547,6 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.next_id = maxi(to.next_id, change.id + 1)
 		"piece":
 			_buildings_of = {}
-			to.get("marks", {}).erase(change.at)
 			var into: Dictionary = to.floors if Edges.is_cell(change.at) else to.walls
 			var place: Vector2i = Edges.cell_of(change.at) if Edges.is_cell(change.at) else change.at
 			if change.piece == null:
@@ -578,7 +575,6 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.next_id = maxi(to.next_id, change.id + 1)
 		"plans":
 			for at in change.list:
-				to.get("marks", {}).erase(at)
 				if change.what == "":
 					to.plans.erase(at)
 				else:
@@ -601,7 +597,6 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.walls[change.at].is_open = change.is_open
 		"wanted":
 			if change.want == null:
-				to.get("marks", {}).erase(change.id)
 				to.wanted.erase(change.id)
 			else:
 				to.wanted[change.id] = change.want
@@ -658,13 +653,6 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				moves[change.id] = change.move.duplicate(true)
 				to.next_id = maxi(to.next_id, change.id + 1)
-		"marks":
-			var marks: Dictionary = to.get_or_add("marks", {})
-			for key in change.keys:
-				if change.on:
-					marks[key] = {"by": change.by}
-				else:
-					marks.erase(key)
 		"carrying":
 			if change.id == 0:
 				to.get_or_add("carrying", {}).erase(change.name)
@@ -1428,11 +1416,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return carpentry.unroof(name, args.at) if _are(args, {"at": TYPE_VECTOR2I}) else NONSENSE
 		"door":
 			return carpentry.hold_door(name, args.at, args.is_open) if _are(args, {"at": TYPE_VECTOR2I, "is_open": TYPE_BOOL}) else NONSENSE
-		"mark", "unmark":
-			if not _are(args, {"ids": TYPE_ARRAY, "ats": TYPE_ARRAY}) or args.ids.size() + args.ats.size() > Carpentry.MOST_IN_A_MARK \
-					or not args.ids.all(func(id): return id is int) or not args.ats.all(func(at): return at is Vector2i):
-				return NONSENSE
-			return carpentry.mark(name, args.ids, args.ats) if action == "mark" else carpentry.unmark(name, args.ids, args.ats)
 		"unplan":
 			if not _are(args, {"from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I}) or not args.get("mine_only", false) is bool or not args.get("wants", false) is bool:
 				return NONSENSE

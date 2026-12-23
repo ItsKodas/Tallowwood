@@ -237,9 +237,8 @@ func _settle() -> void:
 
 
 # News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
-# arriving goes on the list. on_build_side: in build mode, I'm on the Build side, not Plan, where a move is left for whoever
-# does it.
-func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
+# arriving goes on the list.
+func heard(change: Dictionary, in_build: bool) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
 		"plans":
@@ -251,7 +250,7 @@ func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
 				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
 		# A move I've just planned in Build goes on my jobs. Only its planning is new: every swing at it is news too.
 		"move_plan":
-			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build and on_build_side:
+			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build:
 				add(Jobs.SHIFT, {"move": change.id}, _body.spot)
 		# What's moved has gone from where it was, and something else may have moved in there.
 		"moved":
