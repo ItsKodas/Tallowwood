@@ -17,12 +17,13 @@ const TIGHT_GAP := 4
 # Notes that always stay, however full the card is: who's left, what wages came to, and the town's news.
 const KEEPS := ["staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
-const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "sign_brought", "let_down", "stopped",
+const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
 	"closed", "passed_out", "news", "stored_for"]
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
 const MORE_SOLD := "%d more things"
 const SIGN_BROUGHT := "The sign brought in %d %s."
+const BOARDS_SOLD := "The menu boards sold %s."
 const LET_DOWN := "%d %s found the sign's %s gone."
 
 var _report := {}
@@ -185,6 +186,9 @@ static func noted(report: Dictionary) -> Array:
 	var brought: int = report.get("sign_brought", 0)
 	if brought > 0:
 		out.append(["sign_brought", SIGN_BROUGHT % [brought, "driver" if brought == 1 else "drivers"]])
+	var by_boards: Dictionary = report.get("boards_sold", {})
+	if not by_boards.is_empty():
+		out.append(["boards_sold", BOARDS_SOLD % Things.names(by_boards.keys().map(func(meal): return Things.some(meal, by_boards[meal])))])
 	var let_down: Dictionary = report.get("let_down", {})
 	if not let_down.is_empty():
 		var many: int = let_down.values().reduce(func(sum, one): return sum + one, 0)
