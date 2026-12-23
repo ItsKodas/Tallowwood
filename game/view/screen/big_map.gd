@@ -49,6 +49,8 @@ var tile := 4.0
 var window := Vector2i(1090, 617)
 # {name: where}, for everyone who can be seen.
 var places := func() -> Dictionary: return {}
+# The boxes there are over it, such as the clock, in units.
+var covers := func() -> Array[Rect2]: return []
 
 # Window pixels to a unit.
 var _scale := 1.0
@@ -59,6 +61,8 @@ var _room := Rect2()
 var _key := Rect2()
 var _is_dragging := false
 var _until_look := 0.0
+# Where it was and what was over it when everyone was last looked at.
+var _looked_from := []
 # How long till the world's drawn again, and what it was last drawn from.
 var _until_drawn := 0.0
 var _drawn_from := []
@@ -229,11 +233,11 @@ func pan(by: Vector2) -> void:
 	_keep_in()
 
 
-# Small enough to fit, it stays in the middle. Bigger, it always fills the room. The mine's has only rock past the end of it, so I'm in the
-# middle of that wherever I am.
+# Small enough to fit, it stays in the middle. Bigger, it always fills the room. The mine's has only rock past the end of it, so closer in
+# I'm in the middle of that wherever I am.
 func _keep_in() -> void:
 	var area := _area()
-	if place == Mine.IN_MINE:
+	if place == Mine.IN_MINE and _step > _furthest():
 		eye = eye.clamp(area.position, area.end)
 		return
 	var seen := _room.size / (tile * DOT)
@@ -324,8 +328,10 @@ func step(delta: float) -> void:
 		_until_drawn = WHOLE_EVERY
 		_drawn_from = from
 	_until_look -= delta
-	if _until_look <= 0.0:
+	var under := [eye, tile, window, covered()]
+	if _until_look <= 0.0 or under != _looked_from:
 		_until_look = LOOKS_EVERY
+		_looked_from = under
 		_look()
 	queue_redraw()
 
@@ -533,6 +539,15 @@ func _draw_edge() -> void:
 
 func key_room() -> Rect2:
 	return Rect2(_key.position / _scale, _key.size / _scale)
+
+
+# Its own key, and whatever's over it, in units.
+func covered() -> Array[Rect2]:
+	var out: Array[Rect2] = [key_room()]
+	for box: Rect2 in covers.call():
+		if box.intersects(room()):
+			out.append(box)
+	return out
 
 
 func room() -> Rect2:

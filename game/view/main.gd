@@ -338,6 +338,7 @@ func _ready() -> void:
 		for i in many:
 			worker.jobs.drop(from))
 	map.places = folks.all_places
+	map.covers = _boxes_over_map
 	TreeMap.shots = _shots
 	map.closed.connect(func():
 		folks.keys.give_back(map)
@@ -817,7 +818,7 @@ func _hands_free() -> bool:
 
 # Something's happened to me, or someone wants me, so the map gets out of the way.
 func _needs_me() -> bool:
-	return map.visible and (folks.is_asleep() or folks.is_out() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
+	return map.visible and (folks.is_asleep() or folks.is_out() or folks.is_larking() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
 
 
 
@@ -4016,6 +4017,16 @@ func toggle_map() -> void:
 		folks.keys.take(map)
 		_show_for_map()
 		_sounds.play("open_up")
+
+
+# What's on the screen over the map, for nobody on it to be hidden under.
+func _boxes_over_map() -> Array[Rect2]:
+	var out := hud.boxes()
+	out.append_array(around.news.boxes())
+	for one: Control in [cab_strip, job_sheet]:
+		if one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	return out
 
 
 # The stop's map and town's are the world itself, from straight above on a clear midday, and the mine's is painted over it. Nothing about the
