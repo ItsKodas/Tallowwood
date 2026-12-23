@@ -665,7 +665,9 @@ The first release. It's an early look at the start of the game, so there's nothi
 ## Making a new release
 
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
-2. Add what changed to the top of this list.
+2. Add what changed to the top of this list. The first release after 0.11.0 also has to say: "The download is a folder now,
+   with the music and sounds in it to look at. Unzip all of it into a new folder before you open Tallowwood.exe." Then
+   take this reminder out.
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Build it, in PowerShell: `.\tools\build.ps1`. It makes `dist/Tallowwood/`, which is the folder people play from, checks
