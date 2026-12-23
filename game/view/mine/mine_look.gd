@@ -2,7 +2,7 @@ class_name MineLook
 extends Node3D
 
 # The mine, drawn from Mine's shape in its own cells: the yard, the mouth and what grows on the hill here, the hill people dig out as
-# HillLook has it, the lanterns in it as LanternLook does, and what's left in the old shafts as OldLook does. And how dark it is where I am: underground, one number that every shader
+# HillLook has it, the lanterns in it as LanternLook does, what's left in the old shafts as OldLook does, and the lumps of ore as DepositLook does. And how dark it is where I am: underground, one number that every shader
 # reads (see underground.gdshaderinc).
 #
 # All of it but the hill is made once, the first time it's shown. As the camera turns and I walk about only cuts change, a dot for each
@@ -74,6 +74,7 @@ var underground := 0.0
 var hill := HillLook.new()
 var lanterns := LanternLook.new(hill)
 var old := OldLook.new(hill)
+var deposits := DepositLook.new(hill)
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
 # [MultiMesh, [cell, transform] for each of them, what]
@@ -91,6 +92,7 @@ func _init() -> void:
 	add_child(hill)
 	add_child(lanterns)
 	add_child(old)
+	add_child(deposits)
 
 
 # I've come to the mine. us is where we all are in it, me first.
@@ -99,6 +101,11 @@ func arrive(us: Array) -> void:
 	if not _is_made:
 		_is_made = true
 		_make()
+	# Every hill's colours change its own way.
+	var luck := RandomNumberGenerator.new()
+	luck.seed = Session.state.get("mine", {}).get("number", 0)
+	for paint in _paints:
+		paint.set_shader_parameter("drifts", Vector2(luck.randf(), luck.randf()))
 	hill.arrive(us)
 	_is_planted = false
 	_go_dark(0.0)
@@ -116,6 +123,7 @@ func leave() -> void:
 func step(seconds: float, us: Array) -> void:
 	_go_dark(move_toward(underground, 1.0 if Mine.is_underground(us[0]) else 0.0, seconds / DARKENS_IN))
 	hill.step(seconds, us)
+	old.step(seconds, us[0])
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive()
@@ -126,9 +134,16 @@ func step(seconds: float, us: Array) -> void:
 	_move_plants()
 
 
-# Something in state.mine changed (see Slabs.apply), wherever I am.
+# Where I am and which way I face, and whether my light's on: flecks of ore twinkle in it, and in nobody else's.
+func shine(spot: Vector2, facing: float, is_on: bool) -> void:
+	var way := Vector2.from_angle(facing) if is_on else Vector2.ZERO
+	_paints[1].set_shader_parameter("my_light", Vector4(spot.x, spot.y, way.x, way.y))
+
+
+# Something in state.mine changed (see MineState.apply), wherever I am.
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
+	deposits.heard(change)
 	if visible and change.field == "hill":
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":
@@ -226,9 +241,10 @@ func _move_plants() -> void:
 
 
 # What's under the mouse, as a spot on the floor: the wall it's on, or the top of one that's cut low, if that's in the way, or else the
-# ground behind. Without this, pointing at the middle of a slab would mean somewhere far behind its wall. The top of whole rock is only
+# ground behind. Without this, pointing at the middle of a wall would mean somewhere far behind its wall. The top of whole rock is only
 # black, with nothing to say how high it is, so there it's the ground too: level with me on the screen is level with me. line is as
-# PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down.
+# PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down, and a lump of ore that shows
+# is only as high as its boulder.
 func under(line: Array) -> Vector2:
 	var from: Vector3 = line[0]
 	var towards: Vector3 = line[1]
@@ -237,7 +253,7 @@ func under(line: Array) -> Vector2:
 	var is_first := true
 	while at.y > 0.0:
 		var cell := Vector2i(floori(at.x), floori(at.z))
-		if cell.y < int(Mine.MOUTH_Y) and not Mine.is_floor(cell) and at.y <= hill.settled_at(cell):
+		if cell.y < int(Mine.MOUTH_Y) and not Mine.is_floor(cell) and at.y <= _high_at(cell):
 			if is_first:
 				break
 			return Vector2(at.x, at.z)
@@ -245,6 +261,11 @@ func under(line: Array) -> Vector2:
 		at += step
 	at -= towards * (at.y / towards.y)
 	return Vector2(at.x, at.z)
+
+
+func _high_at(cell: Vector2i) -> float:
+	var first := Mine.deposit_at(cell)
+	return hill.settled_at(cell) if first == Mine.NOWHERE else DepositLook.high_of(Mine.kind(first))
 
 
 func _standing(plant: Array) -> Transform3D:

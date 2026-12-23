@@ -1,9 +1,9 @@
 class_name WedgeBoard
 extends MetalBoard
 
-# A slab's face up close, with its crack across it. Dragged along, each marked spot rings or knocks as I pass: solid or hollow. A click
+# A deposit up close, with its crack across it. Dragged along, each marked spot rings or knocks as I pass: solid or hollow. A click
 # at a solid one sets a wedge, and once they're all in they're struck, a click for a light blow or a hold for a heavy one, until
-# each sits flush and sings. WedgeStrip shows it the slab as the host has it, and hears what I want done.
+# each sits flush and turns gold. WedgeStrip shows it the deposit as the host has it, and hears what I want done.
 
 # At a spot, by its place along the crack.
 signal wedge_wanted(spot: int)
@@ -28,7 +28,10 @@ const DRAGS := 4.0
 const CRACK_TOP := 20.0
 const CRACK_HIGH := 14.0
 const STANDS := 15.0
-const ROCKS := [Color("6d5450"), Color("7b605a"), Color("8a6e65")]
+const ROCKS := {
+	Deposits.COPPER: [Color("6d5450"), Color("7b605a"), Color("8a6e65")],
+	Deposits.EGG: [Color("6f6764"), Color("7d7470"), Color("8d837e")],
+}
 const ROCK_LIGHT := Color("a38577")
 const ROCK_DARK := Color("533f41")
 const DEEP := Color("271a22")
@@ -46,17 +49,33 @@ const FLECK := Color("f3dcc0")
 const FRIENDS := Color("9fd0e6")
 
 # How big the picture of the rock is, in dots, to go right to the edges of the widest board, and how big each lump in it is.
+# What was wrong, by Splitting.trouble: when the rock groans, and when it's cracked for it.
+const GROANED := {
+	Splitting.TOO_HARD: "Too hard! That one was nearly in.",
+	Splitting.ALREADY_IN: "That one was in already!",
+	Splitting.TOO_FAR_AHEAD: "Too far ahead of the next one!",
+}
+const CRACKED := {
+	Splitting.TOO_HARD: "It cracked. Too hard, and that one was nearly in.",
+	Splitting.ALREADY_IN: "It cracked. That one was in already.",
+	Splitting.TOO_FAR_AHEAD: "It cracked. That one was too far ahead of the next.",
+	Splitting.OUT_OF_BLOWS: "It cracked. Out of blows, with a wedge still to go in.",
+	Splitting.ONE_BENT: "All in, but one was hit too hard and bent.",
+}
 const PICTURE := Vector2i(168, 64)
 const LUMPS := 12
 
-# {a slab's number: its rock}. Only the last few are kept.
+# {[a deposit's number, its kind]: its rock}. Only the last few are kept.
 static var _rocks := {}
 
-# What's shown: the slab and what it's like inside, whether a friend's light shows the hollows, and what there is to do.
-var slab := {}
+# What's shown: what's been done to the deposit, what it's like inside, a number of its own, whether a friend's light shows the hollows, and what there is to do.
+var work := {}
 var shape := {}
+var number := 0
 var is_lit := false
 var stage := ""
+# What was wrong with the last blow, if anything: see Splitting.trouble.
+var _trouble := ""
 # {spot: whether it's hollow} for what I've heard so far.
 var known := {}
 # Which wedge each friend's just struck: {name: {"spot", "since"}}.
@@ -79,27 +98,30 @@ var _spot := -1
 var _wound := 0.0
 var _is_right := false
 var _was_let_go := false
-# Asked for before I'd recovered from the last one. If the wedge sings by the time it would land, it was a click too many.
+# Asked for before I'd recovered from the last one. If the wedge is gold by the time it would land, it was a click too many.
 var _was_early := false
 var _rests := 0.0
+# How long till I can strike again, after I've made it groan.
+var _waits := 0.0
 # The hammer coming down: the spot it's on, and since when.
 var _fell_on := -1
 var _fell_since := 9.0
 var _has_struck := false
 
 
-# From WedgeStrip, whenever the slab changes. did is what happened to it (see Digging._show), or {}.
-func show_slab(now: Dictionary, about: Dictionary, doing: String, did := {}) -> void:
-	slab = now
+# From WedgeStrip, whenever it changes. did is what happened to it (see Digging._show), or {}.
+func show_work(now: Dictionary, about: Dictionary, its_number: int, doing: String, did := {}) -> void:
+	work = now
+	number = its_number
 	shape = about
 	if doing != stage:
 		_spot = -1
 		_press_spot = -1
 	stage = doing
-	for one in slab.wedges:
+	for one in work.wedges:
 		_out.get_or_add(one.spot, 1.0)
 	for spot in _out.keys():
-		if Slabs.wedge_at(slab, spot) < 0:
+		if Splitting.wedge_at(work, spot) < 0:
 			_out.erase(spot)
 	match did.get("did", ""):
 		"wedge":
@@ -112,11 +134,15 @@ func show_slab(now: Dictionary, about: Dictionary, doing: String, did := {}) -> 
 			if did.by != Session.me:
 				_friends[did.by] = {"spot": did.spot, "since": 0.0}
 			_puff(spot_at(did.spot), 3 + did.worth)
-			var i := Slabs.wedge_at(slab, did.spot)
-			if i >= 0 and Slabs.sings(slab.wedges[i], shape):
+			_trouble = did.trouble
+			var i := Splitting.wedge_at(work, did.spot)
+			if i >= 0 and Splitting.is_right(work.wedges[i], shape):
 				_ripples.append({"at": spot_at(did.spot), "t": 0.0, "color": GOLD})
-			if did.groaned or slab.is_down:
+			if did.groaned or work.is_down:
 				_shakes = 0.45
+			if did.groaned and did.by == Session.me:
+				_waits = Splitting.WAITS
+				_spot = -1
 
 
 # How long since my hammer last came down.
@@ -130,25 +156,27 @@ func is_busy() -> bool:
 
 # At most four lines each, which is what WedgeStrip has room for, so it never changes size under the mouse.
 func says() -> String:
-	if slab.is_empty():
+	if work.is_empty():
 		return ""
 	match stage:
-		Slabs.WEDGE:
-			if slab.wedges.any(func(one): return one.jam > 0):
+		Splitting.WEDGE:
+			if work.wedges.any(func(one): return one.jam > 0):
 				return "Stuck in a hollow! Click it till it comes loose"
-			if slab.wedges.is_empty() and known.is_empty() and not is_lit:
+			if work.wedges.is_empty() and known.is_empty() and not is_lit:
 				return "Drag along the crack. A ring is solid, a dull knock is hollow"
 			return "Click a solid spot to set a wedge"
-		Slabs.STRIKE:
-			if slab.groans > 0:
-				return "It groaned! Once more and it snaps. Go gently, and keep them even"
-			if range(slab.wedges.size()).any(func(i): return not Slabs.sings(slab.wedges[i], shape) and Slabs.lead(slab, shape, i, slab.wedges[i].driven) >= Slabs.AHEAD - 1):
-				return "One's well ahead. Do the next, or the slab will groan"
-			if slab.wedges.all(func(one): return one.driven == 0):
-				return "Click to tap one. Hold to hit as hard as three taps"
-			return "Gold lines are its last three taps. Stop when it sings"
-		Slabs.BREAK:
-			return "It snapped short. Break it up with your pickaxe" if slab.is_short else "A clean split! Break it up with your pickaxe"
+		Splitting.STRIKE:
+			if _waits > 0.0:
+				return GROANED.get(_trouble, "It groaned!") + " Hold off till it settles"
+			if work.groans > 0:
+				return "Once more and it cracks. Go gently, and keep them even"
+			if range(work.wedges.size()).any(func(i): return not Splitting.is_gold(work.wedges[i], shape) and Splitting.lead(work, shape, i, work.wedges[i].driven) >= Splitting.AHEAD - 1):
+				return "One's well ahead. Do the next, or the rock will groan"
+			if work.blows == 0:
+				return "The rock only takes %d blows. Click for a light one, hold for one worth three" % shape.blows
+			return "Gold lines are its last three taps. Stop when it's gold"
+		Splitting.COLLECT:
+			return "A clean split! Collect it with your pickaxe" if Splitting.is_clean(work, shape) else CRACKED.get(_trouble, "It's cracked.") + " Collect what's there"
 	return ""
 
 
@@ -159,7 +187,7 @@ func spot_at(spot: int) -> Vector2:
 
 
 func _crack_y(across: float) -> float:
-	return roundf(CRACK_TOP + CRACK_HIGH * Slabs.crack_at(shape, across))
+	return roundf(CRACK_TOP + CRACK_HIGH * Splitting.crack_at(shape, across))
 
 
 # The spot the mouse is at, or -1. Anywhere up or down the board counts, as only one's that far along.
@@ -175,8 +203,8 @@ func _spot_under() -> int:
 
 
 func _wedge(spot: int) -> Dictionary:
-	var i := Slabs.wedge_at(slab, spot) if spot >= 0 else -1
-	return slab.wedges[i] if i >= 0 else {}
+	var i := Splitting.wedge_at(work, spot) if spot >= 0 else -1
+	return work.wedges[i] if i >= 0 else {}
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -191,11 +219,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _pressed() -> void:
-	if stage == Slabs.STRIKE:
+	if stage == Splitting.STRIKE:
 		_wind_up(false)
 		return
 	_press_spot = -1
-	if stage != Slabs.WEDGE:
+	if stage != Splitting.WEDGE:
 		return
 	_pressed_at = mouse
 	_heard_x = mouse.x
@@ -212,10 +240,10 @@ func _pressed() -> void:
 # A click that never moved sets a wedge where it was, unless I've heard already that it's hollow. Hearing it as I press, there's time
 # to slide off before letting go.
 func _let_go() -> void:
-	if stage == Slabs.STRIKE:
+	if stage == Splitting.STRIKE:
 		_was_let_go = true
 		return
-	if stage != Slabs.WEDGE or _press_spot < 0 or _is_drag:
+	if stage != Splitting.WEDGE or _press_spot < 0 or _is_drag:
 		return
 	var one := _wedge(_press_spot)
 	if one.get("jam", 0) > 0:
@@ -243,7 +271,7 @@ func _listen(spot: int) -> void:
 
 func _wind_up(is_right: bool) -> void:
 	var one := _wedge(_spot_under())
-	if stage != Slabs.STRIKE or one.is_empty() or _spot >= 0:
+	if stage != Splitting.STRIKE or one.is_empty() or _spot >= 0 or _waits > 0.0:
 		return
 	_spot = one.spot
 	_was_early = _rests > 0.0
@@ -256,8 +284,9 @@ func _work(delta: float) -> void:
 	_since_stir += delta
 	_fell_since += delta
 	_rests = maxf(_rests - delta, 0.0)
+	_waits = maxf(_waits - delta, 0.0)
 	_shakes = maxf(_shakes - delta, 0.0)
-	_split_since = _split_since + delta if stage == Slabs.BREAK else 0.0
+	_split_since = _split_since + delta if stage == Splitting.COLLECT else 0.0
 	for name in _friends.keys():
 		_friends[name].since += delta
 		if _friends[name].since > 0.5:
@@ -270,10 +299,10 @@ func _work(delta: float) -> void:
 		one.speed.y += 60.0 * delta
 	_dusts = _dusts.filter(func(one): return one.t < one.ends)
 	_ripples = _ripples.filter(func(one): return one.t < 0.5)
-	for one in slab.get("wedges", []):
+	for one in work.get("wedges", []):
 		var still: float = 1.0 - float(one.driven) / shape.spots[one.spot].needs
 		_out[one.spot] = move_toward(_out.get(one.spot, 1.0), still, delta * 5.0)
-	if stage == Slabs.WEDGE and is_held:
+	if stage == Splitting.WEDGE and is_held:
 		_drag_along()
 	if _spot >= 0 and _rests <= 0.0:
 		_swing(delta)
@@ -297,7 +326,7 @@ func _drag_along() -> void:
 # Let go early it's a light blow. Held, or with the right button, it comes down hard by itself once it's wound right up.
 func _swing(delta: float) -> void:
 	var one := _wedge(_spot)
-	if one.is_empty() or _was_early and Slabs.sings(one, shape):
+	if one.is_empty() or _was_early and Splitting.is_gold(one, shape):
 		_spot = -1
 		return
 	_wound += delta
@@ -310,15 +339,15 @@ func _swing(delta: float) -> void:
 	_fell_on = spot
 	_fell_since = 0.0
 	_has_struck = true
-	var worth := Slabs.HEAVY if is_heavy else Slabs.LIGHT
-	var after := Slabs.blow(slab, shape, Slabs.wedge_at(slab, spot), worth)
-	rang.emit("wedge", 1.0 if is_heavy else 0.6, high_of(after.driven, shape.spots[spot].needs))
+	var worth := Splitting.HEAVY if is_heavy else Splitting.LIGHT
+	var after := Splitting.blow(work, shape, Splitting.wedge_at(work, spot), worth)
+	rang.emit("wedge", 1.0 if is_heavy else 0.6, high_of(after.driven, shape.spots[spot].needs, after.is_over))
 	struck.emit(spot, is_heavy, one.driven)
 
 
-# How high a wedge rings: up as it goes in, and well up once it sings.
-static func high_of(driven: int, needs: int) -> float:
-	return 1.7 if driven >= needs else lerpf(0.7, 1.3, float(driven) / needs)
+# How high a wedge rings: up as it goes in, and well up once it's gold. One that's gone past gold thuds.
+static func high_of(driven: int, needs: int, is_over := false) -> float:
+	return 0.5 if is_over else 1.7 if driven >= needs else lerpf(0.7, 1.3, float(driven) / needs)
 
 
 func _puff(at: Vector2, many: int) -> void:
@@ -329,20 +358,20 @@ func _puff(at: Vector2, many: int) -> void:
 # Drawing.
 
 func _draw() -> void:
-	if slab.is_empty() or shape.is_empty():
+	if work.is_empty() or shape.is_empty():
 		return
 	var shake := Vector2(roundf(sin(_time * 90.0)), 0.0) if _shakes > 0.0 else Vector2.ZERO
 	_draw_rock(shake)
 	_draw_crack(shake)
-	if stage == Slabs.BREAK:
+	if stage == Splitting.COLLECT:
 		_draw_dust()
 		return
 	for i in shape.spots.size():
 		if _wedge(i).is_empty():
 			_draw_spot(i)
-	if stage == Slabs.STRIKE:
+	if stage == Splitting.STRIKE:
 		_draw_strain()
-	for one in slab.wedges:
+	for one in work.wedges:
 		_draw_wedge(one, shake)
 	for one in _ripples:
 		_draw_ripple(one)
@@ -357,23 +386,24 @@ func _draw() -> void:
 # Rough rock right to the board's edges, with copper showing in it, some of it twinkling.
 func _draw_rock(shake: Vector2) -> void:
 	var each := dot()
-	draw_rect(Rect2(Vector2.ZERO, size), ROCKS[0])
+	draw_rect(Rect2(Vector2.ZERO, size), ROCKS[shape.kind][0])
 	var from := (Vector2(WIDE, HIGH) - Vector2(PICTURE)) / 2.0
-	draw_texture_rect(_rock_of(slab.n), Rect2(corner() + (from + shake) * each, Vector2(PICTURE) * each), false)
-	for i in 10:
+	draw_texture_rect(_rock_of(number, shape.kind), Rect2(corner() + (from + shake) * each, Vector2(PICTURE) * each), false)
+	for i in 10 if shape.kind == Deposits.COPPER else 0:
 		if int(_time * 1.6 + i * 1.7) % 4 == 0:
-			var at := _fleck(slab.n, i) + from + shake
+			var at := _fleck(number, i) + from + shake
 			px(at.x + 1, at.y, 1, 1, FLECK)
 
 
 static func _fleck(n: int, i: int) -> Vector2:
-	return Vector2((i * 53 + n * 17) % (PICTURE.x - 8) + 4, (i * 29 + n * 11) % (PICTURE.y - 20) + 10)
+	return Vector2(posmod(i * 53 + n * 17, PICTURE.x - 8) + 4, posmod(i * 29 + n * 11, PICTURE.y - 20) + 10)
 
 
-# A picture of a slab's rock, always the same for the same one: lumps with a light side and a dark one, each shaded in dots.
-static func _rock_of(n: int) -> Texture2D:
-	if _rocks.has(n):
-		return _rocks[n]
+# A picture of its rock, always the same for the same one: lumps with a light side and a dark one, each shaded in dots.
+static func _rock_of(n: int, kind: int) -> Texture2D:
+	var key := Vector2i(n, kind)
+	if _rocks.has(key):
+		return _rocks[key]
 	if _rocks.size() > 6:
 		_rocks.clear()
 	var luck := RandomNumberGenerator.new()
@@ -410,7 +440,7 @@ static func _rock_of(n: int) -> Texture2D:
 			var from := spot - middles[which]
 			var slope := from.x * 0.5 + from.y
 			var is_dot := (x + y) % 2 == 0
-			var color: Color = ROCKS[shades[which]]
+			var color: Color = ROCKS[kind][shades[which]]
 			if next - near < 1.1:
 				color = ROCK_DARK if slope > -1.5 else ROCK_LIGHT if is_dot else color
 			elif slope > 3.0 and is_dot:
@@ -418,38 +448,41 @@ static func _rock_of(n: int) -> Texture2D:
 			elif slope < -3.5 and is_dot:
 				color = ROCK_LIGHT
 			image.set_pixel(x, y, color)
-	for i in 10:
+	# There's nothing to see on the outside of an egg.
+	for i in 10 if kind == Deposits.COPPER else 0:
 		var at := Vector2i(_fleck(n, i))
 		image.fill_rect(Rect2i(at, Vector2i(3, 2)), GREEN)
 		image.fill_rect(Rect2i(at + Vector2i(1, -1), Vector2i(2, 1)), GREEN.lightened(0.25))
-	_rocks[n] = ImageTexture.create_from_image(image)
-	return _rocks[n]
+	_rocks[key] = ImageTexture.create_from_image(image)
+	return _rocks[key]
 
 
 func _draw_crack(shake: Vector2) -> void:
-	# Once it's come away, the lower part drops and there's copper all along the break.
-	var gap := roundf(minf(_split_since * 26.0, 9.0)) if stage == Slabs.BREAK else 0.0
+	# Once it's come away, the lower part drops and there's what's in it all along the break.
+	var gap := roundf(minf(_split_since * 26.0, 9.0)) if stage == Splitting.COLLECT else 0.0
 	var from := -int(corner().x / dot()) - 1
+	var is_clean := Splitting.is_clean(work, shape)
+	var bands: Array = [GREEN, GoodsLook.COPPER_SHINE] if shape.kind == Deposits.COPPER else EggLook.BANDS[ThunderEggs.COLORINGS[shape.coloring]].slice(1, 3)
 	for x in range(from, WIDE - from):
 		var across := float(x) / WIDE
 		var y := _crack_y(across) + shake.y
-		if slab.is_short and gap > 0.0:
+		if not is_clean and gap > 0.0:
 			# Short, it's broken off in steps, not along the crack.
-			y += float(absi((int(x / 9.0) * 37 + slab.n) % 9)) - 4.0
+			y += float(posmod(int(x / 9.0) * 37 + number, 9)) - 4.0
 		px(x + shake.x, y, 1, 2 + gap, DEEP)
 		px(x + shake.x, y + 2 + gap, 1, 1, LIP)
 		# In clumps, more of them in a clean one.
-		var clump := posmod(int(x / 4.0) * 5 + slab.n, 9)
-		if gap > 3.0 and clump < (2 if slab.is_short else 5):
+		var clump := posmod(int(x / 4.0) * 5 + number, 9)
+		if gap > 3.0 and clump < (2 if not is_clean else 5):
 			var tall := minf(gap - 2.0, 2.0 + clump % 3)
-			px(x, y + 2 + gap - tall, 1, tall, GREEN if clump != 1 else GoodsLook.COPPER_SHINE)
-			px(x, y + 2 + gap - tall, 1, 1, GREEN.lightened(0.3) if clump != 1 else FLECK)
-		if stage in [Slabs.WEDGE, Slabs.STRIKE] and posmod(x, 5) < 3 and not _is_near_spot(x):
+			px(x, y + 2 + gap - tall, 1, tall, bands[0] if clump != 1 else bands[1])
+			px(x, y + 2 + gap - tall, 1, 1, bands[0].lightened(0.3) if clump != 1 else FLECK)
+		if stage in [Splitting.WEDGE, Splitting.STRIKE] and posmod(x, 5) < 3 and not _is_near_spot(x):
 			px(x + shake.x, y - 2, 1, 1, CHALK)
 	# A groan leaves short cracks running down from the main one.
-	for g in slab.groans:
+	for g in work.groans:
 		for k in 3:
-			var x := float((slab.n * 23 + g * 41 + k * 31) % (WIDE - 16) + 8)
+			var x := float(posmod(number * 23 + g * 41 + k * 31, WIDE - 16) + 8)
 			var y := _crack_y(x / WIDE) + 3.0 + gap
 			for step in 9:
 				px(x + shake.x, y + step, 1 if step > 5 else 2, 1, DEEP)
@@ -481,7 +514,7 @@ func _draw_spot(i: int) -> void:
 	if is_known:
 		px(at.x - 1, at.y - 1, 3, 3, GOLD)
 		px(at.x, at.y - 1, 1, 1, Color.WHITE)
-	elif i == 0 and known.is_empty() and slab.wedges.is_empty() and not is_held:
+	elif i == 0 and known.is_empty() and work.wedges.is_empty() and not is_held:
 		arrow(at + Vector2(0, -3))
 
 
@@ -505,7 +538,15 @@ func _draw_wedge(one: Dictionary, shake: Vector2) -> void:
 		return
 	var needs: int = shape.spots[one.spot].needs
 	var tall := roundf(STANDS * _out.get(one.spot, 1.0))
-	if Slabs.sings(one, shape) and tall <= 1.0:
+	if one.is_over and tall <= 1.0:
+		# In too far, and bent: dull, with its head knocked over to one side.
+		px(at.x - 6, at.y - 2, 12, 5, DEEP)
+		px(at.x - 5, at.y, 9, 2, STEEL_DARK)
+		px(at.x - 2, at.y - 2, 8, 2, STEEL_DARK)
+		px(at.x + 2, at.y - 4, 5, 2, STEEL)
+		px(at.x + 5, at.y - 3, 3, 2, STEEL_DARK)
+		return
+	if Splitting.is_gold(one, shape) and tall <= 1.0:
 		# Flush, and shining.
 		px(at.x - 5, at.y - 2, 11, 5, DEEP)
 		px(at.x - 4, at.y - 1, 9, 3, GOLD)
@@ -533,10 +574,10 @@ func _draw_wedge(one: Dictionary, shake: Vector2) -> void:
 
 # Between one wedge and a next that it's a long way ahead of, the rock's under strain: one hairline, then two before it groans.
 func _draw_strain() -> void:
-	for i in slab.wedges.size() - 1:
-		var one: Dictionary = slab.wedges[i]
-		var other: Dictionary = slab.wedges[i + 1]
-		var ahead: int = one.driven - other.driven if not Slabs.sings(other, shape) and one.driven > other.driven else other.driven - one.driven if not Slabs.sings(one, shape) else 0
+	for i in work.wedges.size() - 1:
+		var one: Dictionary = work.wedges[i]
+		var other: Dictionary = work.wedges[i + 1]
+		var ahead: int = one.driven - other.driven if not Splitting.is_gold(other, shape) and one.driven > other.driven else other.driven - one.driven if not Splitting.is_gold(one, shape) else 0
 		var from := spot_at(one.spot).x + 6.0
 		var to := spot_at(other.spot).x - 6.0
 		for line in clampi(ahead - 1, 0, 2):
@@ -560,7 +601,11 @@ func _draw_dust() -> void:
 
 # My hammer: over the wedge I'm at, up behind as it's wound up, and down on its head. A ring fills as it winds up.
 func _draw_mine() -> void:
-	if stage != Slabs.STRIKE and not (stage == Slabs.WEDGE and _fell_since < 0.3):
+	if stage != Splitting.STRIKE and not (stage == Splitting.WEDGE and _fell_since < 0.3):
+		return
+	if _waits > 0.0 and _fell_since > 0.3:
+		# How long there still is to wait, where the hammer would be.
+		ring(mouse.clamp(Vector2.ONE * 10.0, Vector2(WIDE, HIGH) - Vector2.ONE * 10.0), 7.0, 1.0 - _waits / Splitting.WAITS, STEEL_LIGHT)
 		return
 	if _fell_since < 0.25 and not _wedge(_fell_on).is_empty():
 		_draw_hammer(_top_of(_fell_on), 0.45 if _fell_since < FALLS * 0.4 else 0.0, GOLD)
@@ -568,8 +613,8 @@ func _draw_mine() -> void:
 	var spot := _spot if _spot >= 0 else _spot_under()
 	var one := _wedge(spot)
 	if one.is_empty():
-		if stage == Slabs.STRIKE and not _has_struck:
-			arrow(_top_of(slab.wedges[0].spot) + Vector2(0, -3))
+		if stage == Splitting.STRIKE and not _has_struck:
+			arrow(_top_of(work.wedges[0].spot) + Vector2(0, -3))
 		return
 	var top := _top_of(spot)
 	var up := clampf(_wound / WINDS_UP, 0.0, 1.0) if _spot >= 0 and _rests <= 0.0 else 0.0

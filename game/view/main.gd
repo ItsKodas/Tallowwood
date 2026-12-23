@@ -188,7 +188,6 @@ var _mine_look := MineLook.new()
 var _dig_look := DigLook.new(_mine_look.hill)
 # Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
 var _has_looked_told := false
-var _slab_look := SlabLook.new(_mine_look.hill)
 # Wal's cabs, drawn from state.taxi wherever I am, with what the view's seen of them (see CabLook.poses); the
 # strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
 # the cab at the rank.
@@ -297,7 +296,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -410,6 +409,9 @@ func _ready() -> void:
 		if action == "buy":
 			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display, panel.ask):
 				_heard_buy(why)
+			return
+		# The strip says these itself, as it's over the news.
+		if action in WedgeStrip.ASKS and panel is WedgeStrip:
 			return
 		_hear_drop(action, why)
 		if action == "store" and why != "" and panel is StockpilePanel:
@@ -1156,7 +1158,7 @@ func _stop_parts() -> Array:
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
-# and Builds, with the town's ground and people round it in town, and MineLook and SlabLook in the mine.
+# and Builds, with the town's ground and people round it in town, and MineLook in the mine.
 func show_place(where: String) -> void:
 	places_shown += 1
 	build_mode.close()
@@ -1193,7 +1195,6 @@ func show_place(where: String) -> void:
 		_mine_turn = Mine.TURN
 		_mine_look.arrive([folks.spot])
 		_dig_look.visible = true
-		_slab_look.arrive()
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
 	_draw_whole_place()
@@ -1213,7 +1214,6 @@ func _leave_mine() -> void:
 		_sky.step(0.0)
 	screen.edge_people([], 0.0)
 	_radios.music.go_under(false, false)
-	_slab_look.leave()
 	mine_hands.let_go()
 
 
@@ -1247,7 +1247,7 @@ func _step_town(delta: float, may_make: bool) -> void:
 # In the mine, once a frame.
 func _step_mine(delta: float) -> void:
 	_step_mine_dark(delta)
-	_step_mine_slabs(delta)
+	_step_mine_marks()
 
 
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
@@ -1259,6 +1259,7 @@ func _step_mine_dark(delta: float) -> void:
 	var finder := _finder_look.beam()
 	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
 	_mine_look.step(delta, us)
+	_mine_look.shine(folks.spot, folks.facing, Session.state.people[Session.me].get("light_on", false))
 	var dark := _mine_look.underground
 	screen.edge_people(us, dark)
 	var is_under := Mine.is_underground(folks.spot)
@@ -1271,9 +1272,8 @@ func _step_mine_dark(delta: float) -> void:
 			around.news.say(TOO_DARK, 8.0)
 
 
-# The slabs, and what's being done to them, and the tile of rock I mean, or where the lantern in my hand would go.
-func _step_mine_slabs(delta: float) -> void:
-	_slab_look.step(delta, mine_hands.people())
+# The tile of rock I mean, or where the lantern in my hand would go.
+func _step_mine_marks() -> void:
 	var marks := mine_hands.marks()
 	_dig_look.show_mark(marks[0], marks[1])
 
@@ -1289,7 +1289,12 @@ func _on_struck(what: Dictionary, is_hard: bool) -> void:
 # The hill's been dug, or a lantern's gone up or come down.
 func _hill_changed(change: Dictionary) -> void:
 	_mine_look.heard(change)
-	if folks.place != Mine.IN_MINE or not change.has("by") or not change.has("key"):
+	if folks.place != Mine.IN_MINE or not change.has("by"):
+		return
+	if change.has("gone") and change.breaks_in > 0:
+		_dig_look.broke_into(Rect2(Deposits.tiles(change.gone, change.was)).get_center())
+		around.news.say(DigHands.broke_in(change.by, change.breaks_in, change.into), 6.0)
+	if not change.has("key"):
 		return
 	var cell: Vector2i = change.key
 	if change.did in ["dig", "dug"] and change.by != Session.me:
@@ -1300,13 +1305,13 @@ func _hill_changed(change: Dictionary) -> void:
 	if change.did == "dug":
 		_dig_look.dug(cell, change.was, change.breaks_in)
 		if change.breaks_in > 0:
-			around.news.say(DigHands.broke_in(change.by, change.breaks_in), 6.0)
+			around.news.say(DigHands.broke_in(change.by, change.breaks_in, change.into), 6.0)
 	elif change.did in ["hung", "taken"]:
 		folks.reach_for(change.by)
 
 
 # While my light's lit I face what the mouse is on, rock or ground, standing or walking. With the mouse on anything else I stay facing
-# the way I was, and after a moment of that, walking turns me as it does without a light. With the wedges out I face the slab. In the
+# the way I was, and after a moment of that, walking turns me as it does without a light. With the wedges out I face the deposit. In the
 # mine without a light, I still turn to the mouse, but only standing.
 func _aim_light(delta: float) -> void:
 	folks.has_light_out = not panel is WedgeStrip and _can_aim_light()
@@ -1314,7 +1319,7 @@ func _aim_light(delta: float) -> void:
 	_off_spot_for = 0.0 if lit_spot != null else _off_spot_for + delta
 	folks.aims_light = folks.has_light_out and _off_spot_for < OFF_SPOT_SECONDS
 	if panel is WedgeStrip:
-		folks.look_towards(Mine.FACES[panel.face].at, delta)
+		folks.look_towards(MineHands.middle_of(panel.first), delta)
 		_strike_wedges(delta)
 	elif folks.has_light_out:
 		# What I'm swinging at, or picking by hand, turns me itself.
@@ -1331,7 +1336,7 @@ func _light_spot() -> Variant:
 		return null
 	var is_in_mine := folks.place == Mine.IN_MINE
 	var at: Vector2 = _mine_look.under(screen.line_through(_pointer)) if is_in_mine else hands.ground_under.call(_pointer)
-	# Close to a slab I'm drawn over part of it, and rock behind me is still what's pointed at.
+	# Close to a wall I'm drawn over part of it, and rock behind me is still what's pointed at.
 	if hands.is_on_me() and not (is_in_mine and Mine.is_rock(Vector2i(at.floor()))):
 		return null
 	return at if at.distance_to(folks.spot) > Folks.AIMS_NEAR else null
@@ -1498,8 +1503,7 @@ func _on_changed(change: Dictionary) -> void:
 	if change.do in ["meal_order", "meal_orders"]:
 		_orders_are_old = true
 	if change.do == "mine" and folks.place == Mine.IN_MINE:
-		_slab_look.heard(change)
-		if change.get("did", "") in ["loose", "strike", "break"]:
+		if change.get("did", "") in ["strike", "collect", "collected"]:
 			folks.land(change.by)
 	if change.do == "finding" and not change.scenes.is_empty():
 		_finding_starts(change.scenes)
@@ -2781,8 +2785,7 @@ func _place_panel() -> void:
 
 
 # My backpack and crafting go under the clock and what I'm making, and above the hotbar, which stacks are dragged to. The top
-# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves. Only
-# with crafting folded away and the orders in the way does it stand beside them.
+# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves.
 func _place_menu() -> void:
 	hud.make_way(0.0)
 	var top := hud.corner().end.y + Hud.GAP
@@ -2796,11 +2799,6 @@ func _place_menu() -> void:
 	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
 	panel.at_most = space.end.y - panel.position.y
 	panel.reset_size()
-	if is_nan(panel.stands_from):
-		var is_over: bool = orders_list.visible and not panel.shows_crafting and panel.get_rect().intersects(orders_list.get_rect())
-		var beside := orders_list.get_rect().end.x + Hud.GAP
-		panel.stands_from = beside if is_over and beside + panel.size.x <= space.end.x else 0.0
-	panel.position.x = maxf(panel.position.x, minf(panel.stands_from, space.end.x - panel.size.x))
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
@@ -2812,13 +2810,13 @@ func _place_strip() -> void:
 	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip else PrepStrip.WIDE)
 
 
-# The wedges, for the slab I'm at. It closes once I walk off, or I'm not in the mine any more.
-func open_wedges(face: int) -> void:
-	_open(WedgeStrip.new(face, _sounds.play, mine_hands.people))
+# The wedges, for the deposit I'm at. It closes once I walk off, or I'm not in the mine any more.
+func open_wedges(first: Vector2i) -> void:
+	_open(WedgeStrip.new(first, _sounds.play, mine_hands.people))
 
 
 func _place_wedges() -> void:
-	if not mine_hands.is_in() or folks.spot.distance_to(Mine.FACES[panel.face].at) > Homestead.REACH + 0.4:
+	if not mine_hands.is_in() or Mine.deposit_at(panel.first) != panel.first or Mine.far_from_deposit(folks.spot, panel.first) > Homestead.REACH + 0.4:
 		close_panel()
 		return
 	_sit_strip(WedgeStrip.WIDE)

@@ -44,8 +44,8 @@ const COMES_UP_IN := 0.3
 const SEES_BY_FRIENDS := 2
 # How long rock stays down once it's out of the way, or walls would flap as I walk along the edge of a tile.
 const STAYS_FOR := 0.4
-# How near a slab I can be with its rock never cut for what I'd see behind it.
-const NEAR_SLAB := 6.0
+# How near a lump of ore whatever hides it is cut, even a wall I can see the front of, as it's what I'm there for.
+const NEAR_ORE := 6
 
 # What draws the ground, the rock and the lid, in that order (see mine_ground.gdshader).
 var paints: Array[ShaderMaterial] = []
@@ -68,6 +68,8 @@ var _kinds_picture: ImageTexture
 # How cracked each tile is in red, how hard it's jolting in green, and whether it's the one I mean in blue.
 var _tiles: Image
 var _tiles_picture: ImageTexture
+# Where there are flecks of ore: see Mine.flecks.
+var _flecks_picture: ImageTexture
 var _jolts := {}
 var _meant := Mine.NOWHERE
 # How high the rock in each cell is drawn now: from the yard in red, and from inside in green. It starts from how it is with nobody
@@ -87,7 +89,7 @@ var _moving := {}
 var _waits := {}
 # {cell: how high its walls will be} for the rock on its way up or down, which is what the mouse goes by: it would throw off where that points.
 var _settles := {}
-# The rock that's gone up or down since the last frame, so a slab goes with what it stands in.
+# The rock that's gone up or down since the last frame, for whatever has to be looked at again with it.
 var moved: Array[Vector2i] = []
 # Whether the camera's turned since the last frame, or _window's moved, so that whatever stands on the rock has to be looked at again.
 var has_turned := false
@@ -137,6 +139,7 @@ func arrive(us: Array) -> void:
 		_jolts.clear()
 	else:
 		_catch_up()
+		_show_flecks()
 	_drawn_at = -1
 	_look_round(us[0], 0)
 	while not _stale.is_empty():
@@ -221,6 +224,7 @@ func _look_round(me: Vector2, strays: int) -> bool:
 		_kinds_picture.update(_kinds)
 		_cuts_picture.update(_cut)
 	RenderingServer.global_shader_parameter_set("mine_from", _window.position)
+	_show_flecks()
 	_show_tiles()
 	for piece: Vector2i in _pieces.keys():
 		if not shows(piece * PIECE):
@@ -230,6 +234,16 @@ func _look_round(me: Vector2, strays: int) -> bool:
 			_add(piece)
 	_past.mesh = _all_past(_window.grow(-PIECE))
 	return true
+
+
+func _show_flecks() -> void:
+	var flecks := Mine.flecks(_window)
+	if _flecks_picture == null:
+		_flecks_picture = ImageTexture.create_from_image(flecks)
+		for paint in paints:
+			paint.set_shader_parameter("flecks", _flecks_picture)
+	else:
+		_flecks_picture.update(flecks)
 
 
 func _still_in(cells: Dictionary) -> Dictionary:
@@ -280,7 +294,7 @@ func _solid_mesh(piece: Vector2i) -> Mesh:
 	return _solid[which]
 
 
-# Something about the hill changed (see Slabs.apply). Away from the mine, that waits till I'm back.
+# Something about the hill changed (see MineState.apply). Away from the mine, that waits till I'm back.
 func heard(change: Dictionary) -> void:
 	if _which < 0 or not change.field in ["hill", "hits"] or not is_visible_in_tree():
 		return
@@ -288,6 +302,8 @@ func heard(change: Dictionary) -> void:
 		arrive(_us)
 	elif change.field == "hill":
 		_catch_up()
+		if change.has("gone") or change.has("block"):
+			_show_flecks()
 	elif change.has("key"):
 		_show_tile(change.key)
 		_tiles_picture.update(_tiles)
@@ -357,9 +373,6 @@ func _show_cuts(us: Array, seconds: float) -> void:
 		_low = _low_for_friends.duplicate()
 		_low.merge(_low_for_me)
 		_low = _still_in(_low)
-		# The slab I'm at never goes down because someone's behind it.
-		for cell in cells_kept(us[0], Homestead.REACH, Iso.turn):
-			_low.erase(cell)
 		for cell: Vector2i in was:
 			if not _low.has(cell):
 				_waits[cell] = STAYS_FOR
@@ -400,8 +413,6 @@ func _look_again(us: Array) -> bool:
 	if have_i:
 		_i_was = i_am
 		_low_for_me = low_for(me, SEES, Iso.turn) if is_under else {}
-		for cell in cells_kept(me, NEAR_SLAB, Iso.turn):
-			_low_for_me.erase(cell)
 	if have_they:
 		_they_were = they_are
 		_low_for_friends = {}
@@ -440,7 +451,7 @@ func _show_tile(cell: Vector2i) -> void:
 
 # One tile's shapes, as it is now, from its piece's own corner: [its ground, its rock, its lid], each a Shape or null.
 func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
-	if not Mine.is_floor(cell):
+	if not Mine.is_open(cell):
 		return [null, _rock(piece, cell, at), null]
 	if _lid_tile == null:
 		_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
@@ -453,8 +464,8 @@ func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
 static func _ground(cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var rect := Rect2(Vector2(at), Vector2.ONE)
-	out.top(rect.grow_individual(0.2 if Mine.is_rock(cell + Vector2i.LEFT) else 0.0, 0.2 if Mine.is_rock(cell + Vector2i.UP) else 0.0,
-		0.2 if Mine.is_rock(cell + Vector2i.RIGHT) else 0.0, 0.2 if cell.y < Hill.ALL.end.y - 1 and Mine.is_rock(cell + Vector2i.DOWN) else 0.0), -0.004)
+	out.top(rect.grow_individual(0.0 if Mine.is_open(cell + Vector2i.LEFT) else 0.2, 0.0 if Mine.is_open(cell + Vector2i.UP) else 0.2,
+		0.0 if Mine.is_open(cell + Vector2i.RIGHT) else 0.2, 0.2 if cell.y < Hill.ALL.end.y - 1 and not Mine.is_open(cell + Vector2i.DOWN) else 0.0), -0.004)
 	return out
 
 
@@ -463,7 +474,7 @@ func _rock(piece: Piece, cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var plain := []
 	for i in 4:
-		if Mine.is_floor(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
+		if Mine.is_open(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
 			if not piece.sides.has([cell, i]):
 				piece.sides[[cell, i]] = _stone_side(cell, at, i)
 			out.add(piece.sides[[cell, i]])
@@ -632,7 +643,8 @@ static func yard_cuts(turn: int) -> Dictionary:
 	return out
 
 
-# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there.
+# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there, but
+# for one that hides a lump of ore.
 static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
@@ -642,8 +654,13 @@ static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	var cut_within := {}
 	for cell in seen_from(from, far):
 		var how_far := (Vector2(cell) + Vector2.ONE * 0.5).distance_squared_to(middle)
+		var is_ore := how_far <= NEAR_ORE * NEAR_ORE and Mine.deposit_at(cell) != Mine.NOWHERE
 		for off: Vector2i in _hides[turn]:
 			var rock := cell + off
+			if is_ore:
+				if Mine.AREA.has_point(rock) and not Mine.is_open(rock):
+					out[rock] = true
+				continue
 			if not cut_within.has(rock):
 				cut_within[rock] = _cut_within(rock, middle, far, turn)
 			if how_far <= cut_within[rock]:
@@ -672,11 +689,11 @@ static func _is_left_alone(rock: Vector2i, cut_within: Dictionary, low: Dictiona
 
 # How far off floor can be, squared, and still have a tile of rock cut for hiding it from someone here, or -1 for never.
 static func _cut_within(rock: Vector2i, me: Vector2, far: int, turn: int) -> int:
-	if not Mine.AREA.has_point(rock) or not Mine.is_rock(rock):
+	if not Mine.AREA.has_point(rock) or Mine.is_open(rock):
 		return -1
 	var within := far
 	for way: Vector2i in Plot.SIDES:
-		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_floor(rock + way):
+		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_open(rock + way):
 			continue
 		if _sees_side(me, rock, way):
 			return -1
@@ -690,17 +707,7 @@ static func _sees_side(me: Vector2, rock: Vector2i, way: Vector2i) -> bool:
 	return [0.0, -0.4, 0.4].any(func(off: float) -> bool: return Mine.clear_line(me, side + Vector2(way.y, way.x) * off))
 
 
-# The rock behind every slab I'm near and in front of, but for one that's between me and the camera.
-static func cells_kept(me: Vector2, near: float, turn: int) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for face in Mine.FACES:
-		var from: Vector2 = me - face.at
-		if from.dot(face.out) > 0.0 and from.length() < near and face.out.dot(Iso.up(turn)) < 0.01:
-			out.append_array(cells_behind(face))
-	return out
-
-
-# The floor within far tiles of someone with no rock between, looking out from the middle of their tile.
+# The floor, and any lumps of ore, within far tiles of someone with no rock between, looking out from the middle of their tile.
 static func seen_from(me: Vector2, far: int) -> Array[Vector2i]:
 	var mine := Vector2i(me.floor())
 	var out: Array[Vector2i] = [mine]
@@ -713,17 +720,10 @@ static func seen_from(me: Vector2, far: int) -> Array[Vector2i]:
 				if asked.has(next) or (next - mine).length_squared() > far * far:
 					continue
 				asked[next] = true
-				if Mine.is_floor(next) and Mine.clear_line(Vector2(mine) + Vector2.ONE * 0.5, Vector2(next) + Vector2.ONE * 0.5):
+				if Mine.is_open(next) and Mine.clear_line(Vector2(mine) + Vector2.ONE * 0.5, Vector2(next) + Vector2.ONE * 0.5):
 					out.append(next)
 		i += 1
 	return out
-
-
-# The rock a slab stands against.
-static func cells_behind(face: Dictionary) -> Array[Vector2i]:
-	var middle := Vector2i((face.at - face.out * 0.5).floor())
-	var along := Vector2i(absi(roundi(face.out.y)), absi(roundi(face.out.x)))
-	return [middle - along, middle, middle + along]
 
 
 # Which cells hide some of a tile of floor, from it: the same for every tile, so it's worked out once a turn. And whatever hides the top

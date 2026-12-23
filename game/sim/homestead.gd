@@ -260,7 +260,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
-	var lanterns_from_old := Slabs.drop_bad(state)
+	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
@@ -815,7 +815,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.keeps.erase(change.item)
 		"mine":
-			Slabs.apply(to, change)
+			MineState.apply(to, change)
 		"shop":
 			to.is_closed = change.is_closed
 		"called":

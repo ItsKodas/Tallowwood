@@ -118,7 +118,7 @@ func heard(change: Dictionary) -> void:
 		var there := hung.position.y
 		hung.position.y = there + DROPS
 		hung.create_tween().tween_property(hung, "position:y", there, DROPS_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	SlabLook._hear("put_wood", Lanterns.spot_of(change.key, 0), 0.8, 1.3)
+	Sounds.hear_at("put_wood", Lanterns.spot_of(change.key, 0), 0.8, 1.3)
 
 
 # The lights they give, as LampList wants them, each with whose it is for show_lit.
