@@ -243,7 +243,8 @@ func _move_plants() -> void:
 # What's under the mouse, as a spot on the floor: the wall it's on, or the top of one that's cut low, if that's in the way, or else the
 # ground behind. Without this, pointing at the middle of a wall would mean somewhere far behind its wall. The top of whole rock is only
 # black, with nothing to say how high it is, so there it's the ground too: level with me on the screen is level with me. line is as
-# PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down.
+# PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down, and a lump of ore that shows
+# is only as high as its boulder.
 func under(line: Array) -> Vector2:
 	var from: Vector3 = line[0]
 	var towards: Vector3 = line[1]
@@ -252,7 +253,7 @@ func under(line: Array) -> Vector2:
 	var is_first := true
 	while at.y > 0.0:
 		var cell := Vector2i(floori(at.x), floori(at.z))
-		if cell.y < int(Mine.MOUTH_Y) and not Mine.is_floor(cell) and at.y <= hill.settled_at(cell):
+		if cell.y < int(Mine.MOUTH_Y) and not Mine.is_floor(cell) and at.y <= _high_at(cell):
 			if is_first:
 				break
 			return Vector2(at.x, at.z)
@@ -260,6 +261,11 @@ func under(line: Array) -> Vector2:
 		at += step
 	at -= towards * (at.y / towards.y)
 	return Vector2(at.x, at.z)
+
+
+func _high_at(cell: Vector2i) -> float:
+	var first := Mine.deposit_at(cell)
+	return hill.settled_at(cell) if first == Mine.NOWHERE else DepositLook.high_of(Mine.kind(first))
 
 
 func _standing(plant: Array) -> Transform3D:

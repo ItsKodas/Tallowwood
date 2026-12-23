@@ -408,6 +408,9 @@ func _ready() -> void:
 			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display, panel.ask):
 				_heard_buy(why)
 			return
+		# The strip says these itself, as it's over the news.
+		if action in WedgeStrip.ASKS and panel is WedgeStrip:
+			return
 		_hear_drop(action, why)
 		if action == "store" and why != "" and panel is StockpilePanel:
 			panel.putting = ""

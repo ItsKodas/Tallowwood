@@ -2877,7 +2877,9 @@ func _pick_up(shopper: Dictionary) -> void:
 	var item: String = shopper.item
 	var many := 0
 	if state.builds.has(shopper.from) and Zones.sells(state, Zones.zone_of(state, shopper.from), item):
-		many = mini(maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1), Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
+		# However many of them there are, one thunder egg's enough.
+		var wants: int = 1 if not ThunderEggs.about(item).is_empty() else maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1)
+		many = mini(wants, Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
 	if many <= 0:
 		_home().change({"do": "says", "id": shopper.id, "words": OUT})
 		_head_back(shopper)

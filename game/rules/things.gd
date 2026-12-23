@@ -138,7 +138,7 @@ const _ITEMS := {
 	"copper_ore": {"name": "Copper ore", "one": "lump of copper ore", "many": "lumps of copper ore", "tags": ["Building"]},
 	# For the tunnels people dig: see Lanterns.
 	"mine_lantern": {"name": "Mine lantern", "many": "mine lanterns", "tags": ["Gear"]},
-	# Thunder eggs out of the mine: see ThunderEggs. Dear enough that nobody buys more than one.
+	# Thunder eggs out of the mine: see ThunderEggs. Nobody buys more than one: see Traffic._pick_up.
 	"blue_egg_half": {"name": "Blue thunder egg halves", "one": "blue thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
 	"honey_egg_half": {"name": "Honey thunder egg halves", "one": "honey thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
 	"red_egg_half": {"name": "Red thunder egg halves", "one": "red thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},

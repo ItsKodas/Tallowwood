@@ -49,7 +49,7 @@ var _did := {}
 var _strikes_from := {}
 # {a deposit: {third: seconds}}: how long there's been a light on each third of its crack that nobody's found yet.
 var _lit_for := {}
-# The block that's being made on another thread, or {}: {"block", "number", "task", "rock" once it's done}.
+# The block that's being made on another thread, or {}: {"block", "number", "task", "rock": [it, once it's done]}.
 var _making := {}
 # {name: where they were at the stop} for whoever the console sent here, to send them back.
 var _came_from := {}
@@ -205,9 +205,11 @@ func _make_ahead() -> void:
 
 
 func _start_making(block: Vector2i) -> void:
-	var making := {"block": block, "number": _home().state.mine.number}
-	making.task = WorkerThreadPool.add_task(func() -> void: making.rock = Hill.make(making.number, making.block))
-	_making = making
+	var number: int = _home().state.mine.number
+	# The other thread only ever touches this, and nothing here does till it's done.
+	var rock := [null]
+	var task := WorkerThreadPool.add_task(func() -> void: rock[0] = Hill.make(number, block))
+	_making = {"block": block, "number": number, "task": task, "rock": rock}
 
 
 # The one that was being made is done, or will be in a moment. If it's for another hill by now it's no use.
@@ -217,7 +219,7 @@ func _have_made() -> void:
 	_making = {}
 	WorkerThreadPool.wait_for_task_completion(made.task)
 	if made.number == home.state.mine.number and not home.state.mine.hill.has(made.block):
-		home.change({"do": "mine", "field": "hill", "block": made.block, "value": made.rock})
+		home.change({"do": "mine", "field": "hill", "block": made.block, "value": made.rock[0]})
 
 
 # Makes everything within this many tiles of a spot now, if there's any that isn't yet.
@@ -464,7 +466,8 @@ func _strike(name: String, first: Vector2i, work: Dictionary, spot: int, is_heav
 		return ""
 	if groans:
 		_strikes_from[name] = _time + Splitting.WAITS
-	_show(first, Splitting.struck(_by(work, name), about, i, worth), {"did": "strike", "by": name, "spot": spot, "worth": worth, "groaned": groans})
+	var after := Splitting.struck(_by(work, name), about, i, worth)
+	_show(first, after, {"did": "strike", "by": name, "spot": spot, "worth": worth, "groaned": groans, "trouble": Splitting.trouble(work, after, about, spot, worth)})
 	return ""
 
 
@@ -505,14 +508,19 @@ func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 # Paying for them.
 
 # What's in one goes to everyone who helped, the same each: all of the lumps to whoever has any left for today, even if that's more than they've
-# left. What doesn't fit, or is for someone who's gone, is owed to them. Gives {name: {item: how many they have now}}.
+# left. Two characters of one player's only get the one share, whichever's here. What doesn't fit, or is for someone who's gone, is owed to them. Gives {name: {item: how many they have now}}.
 func _pay(first: Vector2i, work: Dictionary) -> Dictionary:
 	var home := _home()
 	var about := _shape(first)
 	var paid := {}
-	for one: String in work.by:
-		if not home.state.people.has(one):
+	var by: Array = work.by.filter(func(one: String) -> bool: return home.state.people.has(one) and home.state.people[one].here)
+	by += work.by.filter(func(one: String) -> bool: return home.state.people.has(one) and not one in by)
+	var had := {}
+	for one: String in by:
+		var taker := MineState.taker(home.state, one)
+		if had.has(taker):
 			continue
+		had[taker] = true
 		var item := MineState.ORE
 		var many: int = work.gives
 		if about.kind == Deposits.EGG:
@@ -521,7 +529,7 @@ func _pay(first: Vector2i, work: Dictionary) -> Dictionary:
 		elif MineState.left_today(home.state, one) <= 0:
 			continue
 		else:
-			home.change({"do": "mine", "field": "took", "key": MineState.taker(home.state, one), "value": {"day": home.state.day, "lumps": MineState.had_today(home.state, one) + many}})
+			home.change({"do": "mine", "field": "took", "key": taker, "value": {"day": home.state.day, "lumps": MineState.had_today(home.state, one) + many}})
 			home.today.mined = home.today.get("mined", 0) + many
 		var over := many
 		if home.state.people[one].here:

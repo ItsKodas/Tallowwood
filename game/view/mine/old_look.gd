@@ -14,7 +14,7 @@ const STONE: Array[Color] = [Color("a3948f"), Color("8b7d7c"), Color("b8a9a0")]
 const BY_WALL := 0.36
 # What water lays down over a long time, wet stone, a puddle, and what's caught in it.
 const PALE: Array[Color] = [Color("d8c9ae"), Color("c4b295"), Color("e8dcc4")]
-const FLOW := Color("8f7f6b")
+const FLOW := Color("8c867c")
 const WET := Color("4e4a55")
 const PUDDLE := Color("5d7c8c")
 const GLEAM := Color("a9cbd6")
@@ -24,15 +24,21 @@ const DRIPS_EVERY := Vector2(1.6, 4.2)
 const DRIPS_FROM := 1.5
 const DRIPS_IN := 0.42
 const DRIPS_WITHIN := 9.0
+# How high a wall has to be for all of what's on it to show. Under that it's shorter by as much, as the wall is.
+const WALL_FOR_ALL := 1.6
 
 
 # {piece: MeshInstance3D}
 var _pieces := {}
 # {tile: seconds to its next drip} for each seep there is to see.
 var _seeps := {}
+# {tile: [the node of what's up its wall, which tile the wall is]} for each seep and lot of roots.
+var _up_walls := {}
+var _hill: HillLook
 
 
 func _init(hill: HillLook) -> void:
+	_hill = hill
 	hill.put_together.connect(_show)
 	hill.went.connect(_drop)
 
@@ -44,6 +50,10 @@ func _drop(piece: Vector2i) -> void:
 	for cell: Vector2i in _seeps.keys():
 		if HillLook.piece_of(cell) == piece:
 			_seeps.erase(cell)
+	for cell: Vector2i in _up_walls.keys():
+		if HillLook.piece_of(cell) == piece:
+			_up_walls[cell][0].queue_free()
+			_up_walls.erase(cell)
 
 
 func _show(piece: Vector2i) -> void:
@@ -66,10 +76,14 @@ func _show(piece: Vector2i) -> void:
 			OldWorks.STONES:
 				_stones(blocks, luck, middle)
 			OldWorks.SEEP:
-				_seep(blocks, luck, middle, turn)
+				var up := Blocks.new()
+				_seep(blocks, up, luck, middle, turn)
+				_put_up(up, cell, cell + out)
 				_seeps[cell] = luck.randf_range(0.2, DRIPS_EVERY.y)
 			OldWorks.ROOTS:
-				_roots(blocks, luck, middle, turn)
+				var up := Blocks.new()
+				_roots(blocks, up, luck, middle, turn)
+				_put_up(up, cell, cell + out)
 			OldWorks.FLOWS:
 				_flow(blocks, luck, middle)
 			OldWorks.POINTS:
@@ -77,6 +91,20 @@ func _show(piece: Vector2i) -> void:
 	if blocks.size() > 0:
 		_pieces[piece] = blocks.node()
 		add_child(_pieces[piece])
+
+
+func _put_up(up: Blocks, cell: Vector2i, wall: Vector2i) -> void:
+	var node := up.node()
+	_up_walls[cell] = [node, wall]
+	add_child(node)
+	_cut(cell)
+
+
+# As high as its wall's cut. Anything standing over a low one would be a black post against whatever's past it.
+func _cut(cell: Vector2i) -> void:
+	var high := clampf(_hill.high_at(_up_walls[cell][1]) / WALL_FOR_ALL, 0.05, 1.0)
+	if _up_walls[cell][0].scale.y != high:
+		_up_walls[cell][0].scale.y = high
 
 
 # turn has x along the line. A sleeper's slipped here and there, and now and then one rail's gone or lies loose.
@@ -109,8 +137,10 @@ static func _stones(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3
 		blocks.lump(middle + Vector3(luck.randf_range(-0.38, 0.38), wide * 0.25, luck.randf_range(-0.38, 0.38)), Vector3(wide, wide * 0.7, wide * 0.85), STONE[luck.randi() % 3], 5)
 
 
-# Once a frame while I'm in the mine: a drip falls from each seep near me now and then.
+# Once a frame while I'm in the mine, after HillLook's: what's up a wall goes down with it, and a drip falls from each seep near me now and then.
 func step(seconds: float, me: Vector2) -> void:
+	for cell: Vector2i in _up_walls:
+		_cut(cell)
 	for cell: Vector2i in _seeps:
 		_seeps[cell] -= seconds
 		if _seeps[cell] > 0.0:
@@ -145,11 +175,11 @@ func _drip(at: Vector2) -> void:
 		drop.queue_free())
 
 
-# turn has x into the wall. Wet stone down it, and a puddle at its foot.
-static func _seep(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
+# turn has x into the wall. Wet stone down it, which goes in up, and a puddle at its foot.
+static func _seep(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
 	for i in 5:
 		var high := luck.randf_range(0.35, 1.0)
-		blocks.box(middle + turn * Vector3(0.44, high / 2.0, (i - 2) * 0.1), Vector3(0.08, high, 0.1), WET.lightened(0.12 * (i % 2)), turn)
+		up.box(middle + turn * Vector3(0.44, high / 2.0, (i - 2) * 0.1), Vector3(0.08, high, 0.1), WET.lightened(0.12 * (i % 2)), turn)
 	var puddle := middle + turn * Vector3(0.12, 0.0, 0.0)
 	blocks.lump(puddle + Vector3.UP * 0.005, Vector3(0.74, 0.03, 0.6), PALE[1].darkened(0.25), 9)
 	blocks.lump(puddle + Vector3.UP * 0.014, Vector3(0.62, 0.03, 0.48), PUDDLE, 9)
@@ -157,8 +187,8 @@ static func _seep(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3, 
 	blocks.box(puddle + Vector3(0.08, 0.031, -0.07), Vector3(0.09, 0.004, 0.03), GLEAM)
 
 
-# turn has x into the wall. They come down it, and splay out over the floor.
-static func _roots(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
+# turn has x into the wall. They come down it, which goes in up, and splay out over the floor.
+static func _roots(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
 	for i in 5:
 		var over := (i - 2) * 0.17 + luck.randf_range(-0.05, 0.05)
 		var color: Color = ROOT[i % 3]
@@ -166,7 +196,7 @@ static func _roots(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3,
 		var ends := Vector3(luck.randf_range(-0.38, 0.05), 0.03, over * 1.9 + luck.randf_range(-0.1, 0.1))
 		var knee := Vector3(0.36, 0.1, over * 1.2)
 		var thick := luck.randf_range(0.06, 0.1)
-		_stick(blocks, middle, turn, at, knee, thick, color)
+		_stick(up, middle, turn, at, knee, thick, color)
 		_stick(blocks, middle, turn, knee, ends, thick * 0.75, color.darkened(0.1))
 
 

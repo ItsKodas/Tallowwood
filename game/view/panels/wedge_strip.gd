@@ -21,6 +21,11 @@ const EGG_GIVES := {Splitting.GRAVEL: "Only gravel", Splitting.HALF: "One good h
 const TITLES := {Splitting.WEDGE: "1 Wedges", Splitting.STRIKE: "2 Strike"}
 # How long what came of it stays up before it closes by itself, so the pickaxe can be got on with.
 const SPLIT_FOR := 1.6
+# The same when it cracked short, with why to read.
+const POOR_FOR := 3.2
+# What the board asks for, and how long why it can't be done stays up.
+const ASKS: Array[String] = ["ore_wedge", "ore_loosen", "ore_strike"]
+const TOLD_FOR := 5.0
 
 # The deposit it's for, by its first tile.
 var first: Vector2i
@@ -40,6 +45,9 @@ var _titles := {}
 var _is_mine := false
 var _waited := 0.0
 var _split_since := 0.0
+# Why what I last asked for can't be done, and how much longer it's up.
+var _told := ""
+var _told_left := 0.0
 
 
 func _init(on_first: Vector2i, play := Callable(), people := Callable()) -> void:
@@ -105,6 +113,15 @@ func _hear_answer(action: String, why: String) -> void:
 	# Once it's down there's nothing to be at, but what came of it stays up a moment.
 	if action == "ore_start" and why != "" and not _is_mine and board.stage != Splitting.COLLECT:
 		closed.emit()
+	elif action in ASKS and why != Homestead.NONSENSE:
+		_told = why
+		_told_left = TOLD_FOR if why != "" else 0.0
+		_say()
+
+
+# What to do next, or why the last thing couldn't be done.
+func _say() -> void:
+	_words.text = _told if _told_left > 0.0 else board.says()
 
 
 func _hear_change(change: Dictionary) -> void:
@@ -135,7 +152,7 @@ func _show(did: Dictionary) -> void:
 		_titles[part].color = PlainLook.HIGHLIGHT if part == stage else Chunky.FAINT
 	var is_egg: bool = about.kind == Deposits.EGG
 	_count.text = "%d of %d in" % [Splitting.set_in(work), about.wants] if stage == Splitting.WEDGE \
-			else "%d of %d gold" % [work.wedges.filter(func(one): return Splitting.is_gold(one, about)).size(), about.wants]
+			else "%d of %d gold" % [work.wedges.filter(func(one): return Splitting.is_right(one, about)).size(), about.wants]
 	var blows := Splitting.blows_left(work, about)
 	_blows.text = "" if stage == Splitting.COLLECT else "%d %s left" % [blows, "blow" if blows == 1 else "blows"]
 	_blows.color = Brush.LIGHT if blows > about.wants or stage != Splitting.STRIKE else PlainLook.HIGHLIGHT
@@ -147,7 +164,7 @@ func _show(did: Dictionary) -> void:
 		_egg.text = EGG_GIVES[Splitting.gives(work, about)] if stage != Splitting.WEDGE else ""
 	else:
 		_lumps.show_them(about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0)
-	_words.text = board.says()
+	_say()
 	var with := on.filter(func(name): return name != Session.me)
 	_about.text = "With %s" % TownWords.names(with) if not with.is_empty() else "Every wedge gold gives a whole pair" if is_egg \
 			else HAD_ENOUGH % MineState.A_DAY if MineState.left_today(Session.state, Session.me) <= 0 else "%d %s today" % _left()
@@ -168,7 +185,8 @@ func _process(delta: float) -> void:
 			return
 	if board.stage == Splitting.COLLECT:
 		_split_since += delta
-		if _split_since > SPLIT_FOR:
+		_told_left = 0.0
+		if _split_since > (SPLIT_FOR if Splitting.is_clean(board.work, board.shape) else POOR_FOR):
 			closed.emit()
 			return
 	# A friend's light shows me where the hollows are.
@@ -179,7 +197,8 @@ func _process(delta: float) -> void:
 		lit = people.keys().any(func(name: String) -> bool: return range(Deposits.THIRDS).any(func(third: int) -> bool: return Splitting.is_lighting(Session.state, name, people[name], first, Mine.kind(first), third)))
 	if lit != board.is_lit:
 		board.is_lit = lit
-	_words.text = board.says()
+	_told_left -= delta
+	_say()
 
 
 # A lump for each there could be, filling up one after another to what it'd give now, with those it'd round to standing out.

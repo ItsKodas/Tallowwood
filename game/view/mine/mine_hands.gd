@@ -23,7 +23,8 @@ const NEEDS_PICKAXE := "You need your pickaxe"
 const CLOSER := "Get closer"
 const HANG_CLOSER := "Get closer to hang it there"
 const LIGHT_ON := "Turn your light on to find its crack"
-const SWEEP := "Run your light along it to find its crack"
+const SWEEP := "Run your light along the %s to find its crack"
+const ORES := {Deposits.COPPER: "copper", Deposits.EGG: "thunder egg"}
 const THE_REST := "Run your light along the rest of its crack"
 const SET_WEDGES := "Set the wedges"
 const STRIKE_THEM := "Strike the wedges"
@@ -238,11 +239,11 @@ func _at() -> Variant:
 	return rock_under.call(_pointer) if rock_under.is_valid() else null
 
 
-# How to find the crack, or the rest of it. The hint says so till I've found a couple, and F always does.
+# How to find the crack, or the rest of it, for someone who's found one before. The hint says so till I've found a couple, and F always does.
 func _help_to_read(first: Vector2i) -> String:
 	if not Session.state.people[Session.me].get("light_on", false):
 		return LIGHT_ON
-	return SWEEP if Deposits.seen(Session.state, first).is_empty() else THE_REST
+	return SWEEP % ORES[Deposits.kind_of(Mine.kind(first))] if _learnt == 0 or Deposits.seen(Session.state, first).is_empty() else THE_REST
 
 
 # Whoever's at one already, if that's as many as there's room for.

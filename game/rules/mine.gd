@@ -394,7 +394,8 @@ static func clear_line(from: Vector2, to: Vector2, is_walking := false) -> bool:
 			each[axis] = absf(1.0 / way[axis])
 			next[axis] = (float(cell[axis] + (1 if step[axis] > 0 else 0)) - from[axis]) / way[axis]
 	while cell != last:
-		if is_equal_approx(next.x, next.y):
+		# At a corner. One it ends on isn't gone past, so it's only gone round to the side it's still to get to.
+		if is_equal_approx(next.x, next.y) and cell.x != last.x and cell.y != last.y:
 			if _stops(cell + Vector2i(step.x, 0), is_walking) and _stops(cell + Vector2i(0, step.y), is_walking):
 				return false
 			cell += step

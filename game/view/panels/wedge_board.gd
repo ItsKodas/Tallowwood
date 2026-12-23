@@ -49,6 +49,19 @@ const FLECK := Color("f3dcc0")
 const FRIENDS := Color("9fd0e6")
 
 # How big the picture of the rock is, in dots, to go right to the edges of the widest board, and how big each lump in it is.
+# What was wrong, by Splitting.trouble: when the rock groans, and when it's cracked for it.
+const GROANED := {
+	Splitting.TOO_HARD: "Too hard! That one was nearly in.",
+	Splitting.ALREADY_IN: "That one was in already!",
+	Splitting.TOO_FAR_AHEAD: "Too far ahead of the next one!",
+}
+const CRACKED := {
+	Splitting.TOO_HARD: "It cracked. Too hard, and that one was nearly in.",
+	Splitting.ALREADY_IN: "It cracked. That one was in already.",
+	Splitting.TOO_FAR_AHEAD: "It cracked. That one was too far ahead of the next.",
+	Splitting.OUT_OF_BLOWS: "It cracked. Out of blows, with a wedge still to go in.",
+	Splitting.ONE_BENT: "All in, but one was hit too hard and bent.",
+}
 const PICTURE := Vector2i(168, 64)
 const LUMPS := 12
 
@@ -61,6 +74,8 @@ var shape := {}
 var number := 0
 var is_lit := false
 var stage := ""
+# What was wrong with the last blow, if anything: see Splitting.trouble.
+var _trouble := ""
 # {spot: whether it's hollow} for what I've heard so far.
 var known := {}
 # Which wedge each friend's just struck: {name: {"spot", "since"}}.
@@ -119,8 +134,9 @@ func show_work(now: Dictionary, about: Dictionary, its_number: int, doing: Strin
 			if did.by != Session.me:
 				_friends[did.by] = {"spot": did.spot, "since": 0.0}
 			_puff(spot_at(did.spot), 3 + did.worth)
+			_trouble = did.trouble
 			var i := Splitting.wedge_at(work, did.spot)
-			if i >= 0 and Splitting.is_gold(work.wedges[i], shape):
+			if i >= 0 and Splitting.is_right(work.wedges[i], shape):
 				_ripples.append({"at": spot_at(did.spot), "t": 0.0, "color": GOLD})
 			if did.groaned or work.is_down:
 				_shakes = 0.45
@@ -151,7 +167,7 @@ func says() -> String:
 			return "Click a solid spot to set a wedge"
 		Splitting.STRIKE:
 			if _waits > 0.0:
-				return "It groaned! Hold off till it settles"
+				return GROANED.get(_trouble, "It groaned!") + " Hold off till it settles"
 			if work.groans > 0:
 				return "Once more and it cracks. Go gently, and keep them even"
 			if range(work.wedges.size()).any(func(i): return not Splitting.is_gold(work.wedges[i], shape) and Splitting.lead(work, shape, i, work.wedges[i].driven) >= Splitting.AHEAD - 1):
@@ -160,7 +176,7 @@ func says() -> String:
 				return "The rock only takes %d blows. Click for a light one, hold for one worth three" % shape.blows
 			return "Gold lines are its last three taps. Stop when it's gold"
 		Splitting.COLLECT:
-			return "A clean split! Collect it with your pickaxe" if Splitting.is_clean(work, shape) else "It's cracked. Collect what's there with your pickaxe"
+			return "A clean split! Collect it with your pickaxe" if Splitting.is_clean(work, shape) else CRACKED.get(_trouble, "It's cracked.") + " Collect what's there"
 	return ""
 
 
@@ -325,13 +341,13 @@ func _swing(delta: float) -> void:
 	_has_struck = true
 	var worth := Splitting.HEAVY if is_heavy else Splitting.LIGHT
 	var after := Splitting.blow(work, shape, Splitting.wedge_at(work, spot), worth)
-	rang.emit("wedge", 1.0 if is_heavy else 0.6, high_of(after.driven, shape.spots[spot].needs))
+	rang.emit("wedge", 1.0 if is_heavy else 0.6, high_of(after.driven, shape.spots[spot].needs, after.is_over))
 	struck.emit(spot, is_heavy, one.driven)
 
 
-# How high a wedge rings: up as it goes in, and well up once it's gold.
-static func high_of(driven: int, needs: int) -> float:
-	return 1.7 if driven >= needs else lerpf(0.7, 1.3, float(driven) / needs)
+# How high a wedge rings: up as it goes in, and well up once it's gold. One that's gone past gold thuds.
+static func high_of(driven: int, needs: int, is_over := false) -> float:
+	return 0.5 if is_over else 1.7 if driven >= needs else lerpf(0.7, 1.3, float(driven) / needs)
 
 
 func _puff(at: Vector2, many: int) -> void:
@@ -522,6 +538,14 @@ func _draw_wedge(one: Dictionary, shake: Vector2) -> void:
 		return
 	var needs: int = shape.spots[one.spot].needs
 	var tall := roundf(STANDS * _out.get(one.spot, 1.0))
+	if one.is_over and tall <= 1.0:
+		# In too far, and bent: dull, with its head knocked over to one side.
+		px(at.x - 6, at.y - 2, 12, 5, DEEP)
+		px(at.x - 5, at.y, 9, 2, STEEL_DARK)
+		px(at.x - 2, at.y - 2, 8, 2, STEEL_DARK)
+		px(at.x + 2, at.y - 4, 5, 2, STEEL)
+		px(at.x + 5, at.y - 3, 3, 2, STEEL_DARK)
+		return
 	if Splitting.is_gold(one, shape) and tall <= 1.0:
 		# Flush, and shining.
 		px(at.x - 5, at.y - 2, 11, 5, DEEP)

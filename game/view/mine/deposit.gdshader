@@ -21,6 +21,8 @@ const float FOOT_DARK = 0.5;
 const float FOOT_HIGH = 0.34;
 // Light on one part of it finds its way round the rest: this share of what's on it, looked at from its middle and this far to each side.
 const float ROUND_IT = 0.65;
+// Loose lumps have COLOR.a at 0. They get no darker at the foot, and lean this much less than they do, for the light.
+const float LOOSE_UP = 0.8;
 const float LOOKS_AT = 0.6;
 
 varying vec3 spot;
@@ -56,8 +58,9 @@ void fragment() {
 		color = much < SHOWS + EDGE_WIDE ? ore_edge : speck > 0.86 ? ore_bright : ore * mix(0.86, 1.12, speck);
 		color *= clamp(shade, 0.6, 1.15);
 	}
-	color *= mix(1.0 - FOOT_DARK, 1.0, smoothstep(0.0, FOOT_HIGH, spot.y));
+	color *= mix(1.0 - FOOT_DARK, 1.0, max(smoothstep(0.0, FOOT_HIGH, spot.y), 1.0 - COLOR.a));
 	color = pow(color, vec3(2.2));
+	way = normalize(mix(way, vec3(0.0, 1.0, 0.0), (1.0 - COLOR.a) * LOOSE_UP));
 	vec3 light = night_light(spot, underground > 0.0 ? way : vec3(0.0), FRAGCOORD.xy + ground_scroll) + round_it;
 	ALBEDO = color;
 	ROUGHNESS = 1.0;

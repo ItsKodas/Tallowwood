@@ -41,6 +41,13 @@ const HALF := 1
 const PAIR := 2
 const HALF_FROM := 0.6
 
+# What went wrong with a blow, or had one crack short: see trouble.
+const TOO_HARD := "too hard"
+const ALREADY_IN := "already in"
+const TOO_FAR_AHEAD := "too far ahead"
+const OUT_OF_BLOWS := "out of blows"
+const ONE_BENT := "one bent"
+
 # What there is to do at one.
 const READ := "read"
 const WEDGE := "wedge"
@@ -132,6 +139,24 @@ static func is_gold(wedge: Dictionary, about: Dictionary) -> bool:
 	return wedge.jam <= 0 and wedge.driven >= about.spots[wedge.spot].needs
 
 
+# Whether one's in and went in just right. One that's been driven past gold is bent, and only counts for OVER.
+static func is_right(wedge: Dictionary, about: Dictionary) -> bool:
+	return is_gold(wedge, about) and not wedge.is_over
+
+
+# What was wrong with a blow on the wedge at a spot, or "": why the rock groaned, or why it's cracked with less in it than there could be.
+static func trouble(before: Dictionary, after: Dictionary, about: Dictionary, spot: int, worth: int) -> String:
+	var i := wedge_at(before, spot)
+	if i < 0 or after.is_down and is_clean(after, about):
+		return ""
+	if after.is_down and after.groans < GROANS:
+		return ONE_BENT if after.wedges.all(func(one: Dictionary) -> bool: return is_gold(one, about)) else OUT_OF_BLOWS
+	var did := blow(before, about, i, worth)
+	if did.is_over:
+		return ALREADY_IN if is_gold(before.wedges[i], about) else TOO_HARD
+	return TOO_FAR_AHEAD if did.groans else ""
+
+
 static func blows_left(work: Dictionary, about: Dictionary) -> int:
 	return maxi(about.blows - work.blows, 0)
 
@@ -209,13 +234,15 @@ static func on_it(state: Dictionary, first: Vector2i) -> Array:
 const LIT_WITHIN := 5.0
 const LIT_AHEAD := 5.0
 const SEEN_AFTER := 0.05
+# How much of the length of its foot the crack goes along the top, by kind, as that's where anyone runs a light. An egg's rounder.
+const ON_TOP: Array[float] = [0.85, 0.65, 0.85]
 
 
 # Where the middle of a third of its crack is, on the ground.
 static func third_at(first: Vector2i, byte: int, third: int) -> Vector2:
 	var tiles := Rect2(Deposits.tiles(first, byte))
-	var off := (third + 0.5) / Deposits.THIRDS - 0.5
-	return tiles.get_center() + (Vector2(tiles.size.x * off, 0.0) if Deposits.turn_of(byte) == 0 else Vector2(0.0, tiles.size.y * off))
+	var off := ((third + 0.5) / Deposits.THIRDS - 0.5) * (Deposits.SIZES[Deposits.size_of(byte)].x - Deposits.OFF_EDGE[Deposits.kind_of(byte)] * 2.0) * ON_TOP[Deposits.kind_of(byte)]
+	return tiles.get_center() + (Vector2(off, 0.0) if Deposits.turn_of(byte) == 0 else Vector2(0.0, off))
 
 
 # Whether someone's light is on a third of its crack. person is {"at", "facing"}, in the mine's own cells.

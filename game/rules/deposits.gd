@@ -18,6 +18,9 @@ const LARGE := 2
 # How many tiles each is, along its crack and then across it.
 const SIZES: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 3)]
 
+# How far the foot of each kind keeps off the edge of its tiles.
+const OFF_EDGE: Array[float] = [0.1, 0.3, 0.1]
+
 # A tile that's only part of one, after the last of Hill's own kinds. And the first tile of each, from here on.
 const PART := 6
 const FIRST := 8
