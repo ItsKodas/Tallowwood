@@ -1,6 +1,6 @@
 # The blocked mine, and bronze
 
-*For the owner to approve, 23 December 2026, changed after two critics. Not built. Numbers are first guesses for playtesting.*
+*Approved by the owner, 23 December 2026, after two critics. Not built yet. Numbers are first guesses for playtesting.*
 
 ## What the owner asked for
 

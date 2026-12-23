@@ -2775,8 +2775,7 @@ func _place_panel() -> void:
 
 
 # My backpack and crafting go under the clock and what I'm making, and above the hotbar, which stacks are dragged to. The top
-# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves. Only
-# with crafting folded away and the orders in the way does it stand beside them.
+# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves.
 func _place_menu() -> void:
 	hud.make_way(0.0)
 	var top := hud.corner().end.y + Hud.GAP
@@ -2790,11 +2789,6 @@ func _place_menu() -> void:
 	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
 	panel.at_most = space.end.y - panel.position.y
 	panel.reset_size()
-	if is_nan(panel.stands_from):
-		var is_over: bool = orders_list.visible and not panel.shows_crafting and panel.get_rect().intersects(orders_list.get_rect())
-		var beside := orders_list.get_rect().end.x + Hud.GAP
-		panel.stands_from = beside if is_over and beside + panel.size.x <= space.end.x else 0.0
-	panel.position.x = maxf(panel.position.x, minf(panel.stands_from, space.end.x - panel.size.x))
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
