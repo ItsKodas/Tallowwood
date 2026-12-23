@@ -196,7 +196,9 @@ var vehicles: Array[Dictionary] = []
 # awaits, stand or faces. Someone a line on the road sign brought in has for_sign, what they came for, until they've paid for
 # something or been let down, and anyone who's paid has bought. passed is {menu board: true}, the boards that have had their
 # chance with them, and put_off is on anyone who gave up or found nothing left. tempted is on someone a board got a meal into
-# the head of, until they go: they're never tempted twice. paid_for is what someone it turned back for shelf food had in their hands
+# the head of, until they go: they're never tempted twice. has_added is on
+# someone who added shelf food at the till, so no board asks them again either: it's counted as they buy it, not when they next
+# pay. paid_for is what someone it turned back for shelf food had in their hands
 # already, bought.
 var shoppers: Array[Dictionary] = []
 
@@ -3784,7 +3786,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var home := _home()
 	var state := home.state
 	var one := shopper(id)
-	if one.is_empty() or one.get("tempted", false):
+	if one.is_empty() or one.get("tempted", false) or one.get("has_added", false):
 		return false
 	# Asked here, they aren't asked again by the same boards on their way out.
 	_pass_boards(one, till)
@@ -3797,6 +3799,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 		# Not one somebody else is on their way to pay for.
 		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true) > 0:
 			home.change(says)
+			one.has_added = true
 			_board_sold(meal)
 		return false
 	if not can_feed(till, meal) or not has_hungry_room():
@@ -3871,7 +3874,7 @@ func _tempt_walkers() -> void:
 func _may_be_tempted(one: Dictionary) -> bool:
 	if one.way.is_empty() or not (one.rests or one.get("bought", false)):
 		return false
-	for field in ["is_stuck", "eats", "tempted", "put_off", "unpaid"]:
+	for field in ["is_stuck", "eats", "tempted", "has_added", "put_off", "unpaid"]:
 		if one.get(field, false):
 			return false
 	for field in ["counter", "awaits", "steps_aside"]:
