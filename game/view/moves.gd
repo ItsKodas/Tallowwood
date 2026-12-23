@@ -86,6 +86,12 @@ const SWINGS := {
 		0.0: {"lean": 0.14, "twist": 0.0, "drop": 0.02, "at": Vector3(-0.12, 0.78, 0.28), "along": Vector3(0.3, 0.0, 0.95), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.0, "left": Vector3(0.12, 0.78, 0.28)},
 		0.45: {"lean": 0.36, "twist": 0.0, "drop": 0.08, "at": Vector3(-0.12, 0.54, 0.32), "along": Vector3(0.3, 0.0, 0.95), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.0, "left": Vector3(0.12, 0.54, 0.32), "fast": 1.6},
 	},
+	# Tapping along an edge on an anvil: short strokes from the elbow, the other hand holding the tool still.
+	"mallet": {
+		0.1: {"lean": 0.24, "twist": -0.08, "drop": 0.04, "at": Vector3(-0.18, 0.86, 0.22), "along": Vector3(0.1, 0.55, 0.75), "edge": Vector3(0.0, -0.75, 0.55), "slide": 0.08, "left": Vector3(0.16, 0.6, 0.34)},
+		0.45: {"lean": 0.32, "twist": 0.1, "drop": 0.05, "at": Vector3(-0.12, 0.68, 0.32), "along": Vector3(0.15, 0.0, 1.0), "edge": Vector3(0.0, -1.0, 0.0), "slide": 0.08, "left": Vector3(0.16, 0.58, 0.34), "fast": 2.6},
+		0.6: {"lean": 0.3, "twist": 0.06, "drop": 0.05, "at": Vector3(-0.13, 0.72, 0.31), "along": Vector3(0.15, 0.15, 0.95), "edge": Vector3(0.0, -0.95, 0.15), "slide": 0.08, "left": Vector3(0.16, 0.58, 0.34)},
+	},
 	# Back and forth, leaning on the plank with the other hand.
 	"saw": {
 		0.0: {"lean": 0.38, "twist": -0.22, "drop": 0.05, "at": Vector3(-0.2, 0.78, 0.12), "along": Vector3(0.06, -0.3, 1.0), "edge": Vector3(0.0, -1.0, -0.3), "slide": 0.06, "left": Vector3(0.2, 0.64, 0.3)},

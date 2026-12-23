@@ -194,7 +194,7 @@ const PACKS := {"day_pack": [Vector3(0.34, 0.42, 0.2), Color("4f7fa0")], "hiking
 const PACK_STRAP := Color("3a3533")
 const MAT := Color("e0c060")
 # Bert's moulds lean back on a display, so what they're of shows from the front.
-const MOULD_LEAN := 0.35
+const MOULD_LEAN := 0.8
 # Dot's seeds as they stand on a display: the piles a storage shelf shows, half a stack in this much room.
 const SEED_ROOM := AABB(Vector3(-0.8, 0.0, -0.35), Vector3(1.6, 0.3, 0.7))
 
@@ -357,7 +357,7 @@ static func _parts(what: String) -> Array:
 				_pack(body, what)
 			_:
 				if what in Things.MOULDS:
-					GoodsLook.mould(body, what, Vector3.ZERO, 1.0, Basis(Vector3.RIGHT, MOULD_LEAN))
+					GoodsLook.mould(body, what, Vector3.UP * GoodsLook.MOULD.z / 2.0 * sin(MOULD_LEAN), 1.0, Basis(Vector3.LEFT, MOULD_LEAN) * Basis(Vector3.UP, PI))
 				elif TownStock.business_of(what) == "seeds":
 					GoodsLook.pile(body, what, Things.STACK / 2, SEED_ROOM)
 	return [body, lit]

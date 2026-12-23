@@ -16,7 +16,7 @@ const SCYTHE_SLOPE := 0.55
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "copper_can": 0.8, "knife": 0.5, "spanner": 0.55, "bellows": 1.0}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "copper_can": 0.8, "knife": 0.5, "spanner": 0.55, "bellows": 1.0, "mallet": 0.62}
 # A larger build is the same shapes made wider, side to side and front to back, so it needs no shapes of its own. The head
 # stays as it is.
 const LARGER := {"torso": 1.18, "limbs": 1.12, "boots": 1.05}
@@ -464,6 +464,12 @@ static func _make_tool(what: String) -> Mesh:
 	if what == "bellows":
 		# They're the furnace's own, so there's only the handle across both hands.
 		blocks.box(Vector3.ZERO, Vector3(0.3, 0.05, 0.05), Paint.SLATS)
+		return blocks.mesh(Blocks.person())
+	if what == "mallet":
+		# A round stone tied to a short handle.
+		blocks.box(Vector3(0.0, 0.2, 0.0), Vector3(0.06, 0.4, 0.06), Paint.SLATS)
+		blocks.box(Vector3(0.0, 0.4, 0.01), Vector3(0.14, 0.15, 0.24), Paint.STONES[0])
+		blocks.box(Vector3(0.0, 0.4, 0.01), Vector3(0.155, 0.165, 0.06), Paint.HAY)
 		return blocks.mesh(Blocks.person())
 	if what == "spanner":
 		# All steel, with an open jaw at the end.

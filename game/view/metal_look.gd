@@ -65,6 +65,20 @@ static func _piece(blocks: Blocks, kind: String, at: Vector3, turn: Basis) -> vo
 				blocks.box(at + turn * (way * 0.17 + Vector3.UP * 0.07), Vector3(0.09, 0.14, 0.17), Paint.BLANKET if i % 2 == 0 else Paint.BLANKET.darkened(0.25), along)
 			put.call(Vector3(0.24, 0.05, 0.16), Vector3(0.2, 0.05, 0.05), GoodsLook.COPPER_SHINE)
 			put.call(Vector3(0.2, 0.05, 0.24), Vector3(0.05, 0.05, 0.16), GoodsLook.COPPER)
+		"mug":
+			# Standing up, dark inside, with a square handle.
+			blocks.tube(at, 0.3, 0.15, 0.13, GoodsLook.TIN, 8, turn)
+			blocks.tube(at, 0.04, 0.17, 0.17, GoodsLook.TIN_SHADE, 8, turn)
+			blocks.tube(at + Vector3.UP * 0.27, 0.04, 0.15, 0.15, GoodsLook.TIN_SHINE, 8, turn)
+			blocks.tube(at + Vector3.UP * 0.312, 0.004, 0.11, 0.11, GoodsLook.TIN_SHADE.darkened(0.45), 8, turn)
+			for y in [0.07, 0.21]:
+				put.call(Vector3(0.18, y, 0.0), Vector3(0.12, 0.04, 0.05), GoodsLook.TIN_SHADE)
+			put.call(Vector3(0.24, 0.14, 0.0), Vector3(0.04, 0.18, 0.05), GoodsLook.TIN)
+		"plate":
+			# A wide one lying flat, and a smaller one leaning up against its rim.
+			blocks.tube(at, 0.05, 0.16, 0.26, GoodsLook.TIN, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.051, 0.004, 0.17, 0.17, GoodsLook.TIN_SHADE, 10, turn)
+			blocks.tube(at + turn * Vector3(0.0, 0.17, 0.2), 0.03, 0.13, 0.17, GoodsLook.TIN_SHINE, 10, turn * Basis(Vector3.RIGHT, -1.1))
 
 
 # A furnace.
@@ -98,9 +112,49 @@ static func fire() -> Mesh:
 		return blocks.mesh(Blocks.bright()))
 
 
+# An anvil's rough tool, lying on it while someone's at it.
+const ANVIL_TOP := Vector3(0.0, 0.645, 0.0)
+
+
+static func on_anvil(item: String) -> Mesh:
+	if item == "":
+		return null
+	return Blocks.keep("on anvil " + item, func():
+		var blocks := Blocks.new()
+		GoodsLook.rough_tool(blocks, item, ANVIL_TOP)
+		return blocks.mesh(Blocks.vivid()))
+
+
 # How far each bar has cooled, in steps, to tell when their mesh needs making again.
 static func cooling(build: Dictionary, now: float) -> Array:
 	return Smelting.moulds(build).map(func(at): return int(Smelting.cooled(at, now) * COOLS_IN))
+
+
+# The same for Bert's mould: [which tool, how far it's cooled], a mould waiting to be poured into at -1, or [] for none.
+static func cast_steps(build: Dictionary, now: float) -> Array:
+	if not Smelting.casting(build).is_empty():
+		return [build.casting.item, int(Smelting.cooled(build.casting.at, now) * COOLS_IN)]
+	return [build.pot.item, -1] if Smelting.is_for_tool(build) else []
+
+
+# Bert's mould, leaning on the ledge's front edge where the iron ones don't hide it, with what's in it.
+const CAST_AT := Vector3(0.55, 0.62, -0.02)
+const CAST_BIG := 1.05
+
+
+static func cast(steps: Array) -> Mesh:
+	if steps.is_empty():
+		return null
+	var hot := Blocks.new()
+	var cool := Blocks.new()
+	var turn := Basis(Vector3.LEFT, 0.3)
+	var kind := Bronze.kind_of(steps[0])
+	GoodsLook.mould(cool, Bronze.mould(kind), CAST_AT, CAST_BIG, turn)
+	if steps[1] >= 0:
+		var share := float(steps[1]) / COOLS_IN
+		GoodsLook.head(cool if share >= 1.0 else hot, kind, CAST_AT + turn * Vector3(0.0, GoodsLook.MOULD.y * CAST_BIG, 0.0), 0.02,
+			HOT.lerp(GoodsLook.ROUGH, share), Color("ffe08a").lerp(GoodsLook.ROUGH_SHADE, share), CAST_BIG, turn)
+	return cool.mesh(Blocks.vivid()) if hot.size() == 0 else _with(hot.mesh(Blocks.bright()), cool)
 
 
 # The bars in the moulds. Hot ones shine by themselves, less and less.

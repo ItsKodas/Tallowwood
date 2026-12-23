@@ -2,10 +2,12 @@ class_name FurnaceStrip
 extends ChunkyPanel
 
 # Working a furnace by hand, in a strip along the bottom of the screen like the scrap bay's: loading it, pumping the bellows and
-# pouring the bars. It's always on whichever part the furnace itself is up to (Smelting.next), so it carries on from wherever
+# pouring the bars, or a tool into one of Bert's moulds. It's always on whichever part the furnace itself is up to (Smelting.next), so it carries on from wherever
 # anyone left it. One person's at a furnace at a time (state.hands_on), and closing the strip lets someone else have it.
 
 signal closed
+# Break it out was clicked, for Main to ask first when it's someone else's.
+signal breaks_out
 
 const WIDE := ScrapStrip.WIDE
 const HIGH := ScrapStrip.HIGH
@@ -26,6 +28,7 @@ var _got := Chunky.label("0 bars")
 var _titles := {}
 var _load: ChunkyButton
 var _take: ChunkyButton
+var _break: ChunkyButton
 # What the host hasn't answered yet, such as "furnace_melt", and for how long.
 var _waiting := ""
 var _waited := 0.0
@@ -34,6 +37,8 @@ var _holds_off := 0.0
 var _is_mine := false
 var _said_for := SAID_FOR
 var _made := 0
+# Whether I've clicked on what to make, so what's picked for me doesn't change it.
+var _has_picked := false
 var _bump := 0.0
 # The most I could load as I last looked, so finding more moves the pick up with it.
 var _most := -1
@@ -57,14 +62,27 @@ func _init(build_id: int, play := Callable()) -> void:
 	board.heard.connect(_sound)
 	board.picked.connect(func(bars):
 		board.bars = bars
+		board.mould = ""
+		_has_picked = true
+		_sound("tick", 0.4)
+		_show())
+	board.picked_mould.connect(func(item):
+		board.mould = item
+		board.bars = 0
+		_has_picked = true
 		_sound("tick", 0.4)
 		_show())
 	board.quarter_melted.connect(func(): _ask("furnace_melt"))
 	board.mould_filled.connect(func(): _ask("furnace_pour"))
-	_load = ChunkyButton.new([{"words": "Load it"}], func(): _ask("furnace_load", {"bars": board.bars}), true)
+	_load = ChunkyButton.new([{"words": "Load it"}], func():
+		if board.mould != "":
+			_ask("furnace_mould", {"mould": board.mould})
+		else:
+			_ask("furnace_load", {"bars": board.bars}), true)
 	_take = ChunkyButton.new([{"words": "Take bars"}], func(): _ask("furnace_take"), true)
+	_break = ChunkyButton.new([{"words": "Break it out"}], func(): breaks_out.emit(), true)
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([Chunky.row([_icon, _got], 6), _load, _take, done], 8)
+	var right := Chunky.stack([Chunky.row([_icon, _got], 6), _load, _take, _break, done], 8)
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	refresh()
@@ -124,7 +142,17 @@ func refresh() -> void:
 		_most = most
 		board.most = most
 		# As many as there's enough for, to begin with.
-		board.bars = most
+		if board.mould == "":
+			board.bars = most
+	board.to_hand = Smelting.moulds_to_hand(has.bind(build))
+	if not board.mould in board.to_hand:
+		if board.mould != "":
+			board.bars = most
+		board.mould = ""
+	# With no copper for bars, or a tool there's everything for, the tool's what they've come to make.
+	if board.mould == "" and not _has_picked and not board.to_hand.is_empty() and (most <= 0 or Smelting.why_not_cast(build, board.to_hand[0], has.bind(build)) == ""):
+		board.mould = board.to_hand[0]
+		board.bars = 0
 	board.show_part(Smelting.next(build), build)
 	_show()
 
@@ -133,9 +161,10 @@ static func _bars(many: int) -> String:
 	return "%d %s" % [many, "bar" if many == 1 else "bars"]
 
 
-# "3 bits, 3 ore and 2 wood".
+# "3 bits, 3 ore and 2 wood", or "the mould, 6 bits and 2 tin".
 static func takes_words(takes: Dictionary) -> String:
-	return Things.names(takes.keys().map(func(item): return "%d %s" % [takes[item], {"copper_bits": "bits", "copper_ore": "ore"}.get(item, item)]))
+	var parts := takes.keys().map(func(item): return "the mould" if item in Things.MOULDS else "%d %s" % [takes[item], {"copper_bits": "bits", "copper_ore": "ore", Bronze.TIN: "tin"}.get(item, item)])
+	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 
 static func has(item: String, build: Dictionary) -> int:
@@ -157,6 +186,8 @@ func worked(did: String, many: int) -> void:
 			_bump = 1.0
 			_got.text = _bars(_made)
 			_sound("lifted", 0.6)
+		"break":
+			_sound("crumble", 0.6)
 	_said_for = SAID_FOR
 	refresh()
 
@@ -181,16 +212,21 @@ func _show() -> void:
 	for part in _titles:
 		_titles[part].color = PlainLook.HIGHLIGHT if part == board.part or part == FurnaceBoard.POUR and board.part == FurnaceBoard.WAIT else Chunky.FAINT
 	_load.visible = board.part == FurnaceBoard.LOAD
-	_load.disabled = board.bars <= 0
+	var short := Smelting.why_not_cast(build, board.mould, has.bind(build)) if board.mould != "" else ""
+	_load.disabled = board.bars <= 0 if board.mould == "" else short != ""
 	_show_moulds(build)
-	if board.part == FurnaceBoard.LOAD and board.bars > 0:
+	if board.part == FurnaceBoard.LOAD and board.mould != "":
+		_in_it.text = short if short != "" else "Takes " + takes_words(Smelting.cast_takes(board.mould, has.bind(build)))
+	elif Smelting.is_for_tool(build):
+		_in_it.text = "Bronze for %s %s" % ["your" if pot.by == Session.me else pot.by + "'s", board.tool]
+	elif board.part == FurnaceBoard.LOAD and board.bars > 0:
 		_in_it.text = "Takes " + takes_words(Smelting.takes(board.bars, has.bind(build)))
 	elif not pot.is_empty():
 		_in_it.text = ("%s to pour" if pot.melted >= Smelting.QUARTERS else "Copper for %s") % _bars(pot.bars)
 	else:
 		_in_it.text = ""
 	if _said_for >= SAID_FOR:
-		_words.text = Smelting.why_not_load(has.bind(build)) if board.part == FurnaceBoard.LOAD and board.most <= 0 else board.says()
+		_words.text = Smelting.why_not_load(has.bind(build)) if board.part == FurnaceBoard.LOAD and board.most <= 0 and board.to_hand.is_empty() else board.says()
 
 
 # What's in the moulds changes with the clock, so it's looked at each frame.
@@ -198,7 +234,12 @@ func _show_moulds(build: Dictionary) -> void:
 	var cool := Smelting.cool_ones(build, Ages.cook_now)
 	if _take.visible != (cool > 0):
 		_take.visible = cool > 0
-	if board.part in [FurnaceBoard.LOAD, FurnaceBoard.WAIT] and cool <= 0 and not Smelting.moulds(build).is_empty() and (board.bars <= 0 or board.part == FurnaceBoard.WAIT):
+	var is_cool := Smelting.is_cast_cool(build, Ages.cook_now)
+	if _break.visible != is_cool:
+		_break.visible = is_cool
+	if board.part == FurnaceBoard.LOAD and board.bars <= 0 and not Smelting.casting(build).is_empty():
+		_in_it.text = Smelting.cast_words(build, Session.me, Ages.cook_now)
+	elif board.part in [FurnaceBoard.LOAD, FurnaceBoard.WAIT] and board.mould == "" and cool <= 0 and not Smelting.moulds(build).is_empty() and (board.bars <= 0 or board.part == FurnaceBoard.WAIT):
 		_in_it.text = "Bars cooling. About %d minutes to go" % Smelting.minutes(build, Ages.cook_now)
 
 

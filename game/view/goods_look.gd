@@ -238,8 +238,8 @@ const HEADS := {
 # How big a mould is, and how much room a rough tool takes up, at full size.
 const MOULD := Vector3(0.64, 0.13, 0.44)
 const ROUGH_SIZE := Vector3(0.62, 0.1, 0.34)
-const CLAY := Color("c98f68")
-const CLAY_SHADE := Color("96603f")
+const CLAY := Color("e2b8a0")
+const CLAY_SHADE := Color("a8785f")
 const CLAY_HOLLOW := Color("4a2a20")
 
 

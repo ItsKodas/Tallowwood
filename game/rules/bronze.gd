@@ -16,6 +16,13 @@ const TIN_NEEDS := 2
 const PRICES := {"pickaxe_mould": 500, "axe_mould": 400, "scythe_mould": 400}
 const PICKAXES_BEFORE_LESS := 4
 const LESS := 250
+# What Bert says of each, and what the card says to do with it.
+const STORIES := {
+	"pickaxe_mould": "Out of an old foundry that shut. Makes one bronze pickaxe, then it's broken clay.",
+	"axe_mould": "Same foundry, same clay. Makes one bronze axe, then it's done.",
+	"scythe_mould": "The biggest one they ever did. Makes one bronze scythe, and only one.",
+}
+const GOES_IN := "Goes in a furnace with %d copper and %d tin" % [COPPER_NEEDS, TIN_NEEDS]
 
 
 # Which kind of tool a mould or a rough one is for, or "" for anything else.

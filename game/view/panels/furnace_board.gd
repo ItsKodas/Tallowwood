@@ -1,13 +1,14 @@
 class_name FurnaceBoard
 extends MetalBoard
 
-# The furnace up close, in three parts: picking how much to load, pumping the bellows to keep the fire orange while the copper
+# The furnace up close, in three parts: picking how many bars to load, or which of Bert's moulds, pumping the bellows to keep the fire orange while the copper
 # melts, and tipping the pot over the moulds. FurnaceStrip says which part it's on, from what the host has in the furnace, and
 # hears as a quarter melts or a mould fills. How well it goes only changes how long it takes: too cold or too hot just doesn't
 # melt, and a spill runs back into the pot.
 
-# Clicked to load this many.
+# Clicked to load this many bars, or this one of Bert's moulds.
 signal picked(bars: int)
+signal picked_mould(item: String)
 # Said each frame until the strip starts the next.
 signal quarter_melted
 signal mould_filled
@@ -59,11 +60,22 @@ const LEATHER := Color("8a5236")
 const LEATHER_DARK := Color("5f3627")
 const INSIDE := Color("2a1d18")
 const WOODEN := Color("c79a6b")
+const CLAY := GoodsLook.CLAY
+const CLAY_LIGHT := Color("e0ad86")
+const CLAY_DARK := GoodsLook.CLAY_SHADE
+# How many dots to one of HEADS' own measures.
+const HEAD_DOTS := 66.0
 
 var part := LOAD
 # For loading: how many bars there's enough for, and how many are picked.
 var most := 0
 var bars := 0
+# Bert's moulds that are to hand, and which is picked, or "" for bars.
+var to_hand: Array = []
+var mould := ""
+# Which kind of tool's in the pot, or "", and what's in Bert's mould, as Smelting has it.
+var tool := ""
+var casting := {}
 # What the host has in it.
 var melted := 0
 var in_pot := 0
@@ -102,6 +114,9 @@ func show_part(now: String, build: Dictionary) -> void:
 	melted = pot.get("melted", 0)
 	in_pot = pot.get("bars", 0)
 	moulds = Smelting.moulds(build)
+	casting = Smelting.casting(build)
+	if not pot.is_empty():
+		tool = Smelting.tool_word(pot.item) if Smelting.is_for_tool(build) else ""
 
 
 func is_busy() -> bool:
@@ -121,17 +136,26 @@ func steady() -> Vector2:
 func says() -> String:
 	match part:
 		LOAD:
-			return "Pick how many bars to make, then load it"
+			return "Pick how many bars to make, then load it" if to_hand.is_empty() else "Pick bars or a tool to make, then load it"
 		MELT:
 			return "Hold to pump the bellows, let go to refill. Stay between the marks"
 		POUR:
 			return "Hold the pot and drag down to tip it. Stay between the marks"
-	return "The moulds are full. Pour the rest once a bar's cool"
+	return "The moulds are full. Pour the rest once a bar's cool" if tool == "" else "Take the tool out of its mould first"
 
 
-# Loading's four piles, and the four moulds.
-static func _slot(i: int) -> Rect2:
-	return Rect2(6 + i * 28, 5, 24, 32)
+# Loading's four piles. They squeeze up to leave room for the moulds, when there are any.
+func _slot(i: int) -> Rect2:
+	return Rect2(6 + i * 28, 5, 24, 32) if to_hand.is_empty() else Rect2(3 + i * 12, 5, 10, 32)
+
+
+func _mould_slot(i: int) -> Rect2:
+	return Rect2(51 + i * 23, 5, 21, 32)
+
+
+# Where the copper's going: the next bar's mould, or the middle of Bert's.
+func _pours_at() -> Vector2:
+	return mould_at(moulds.size()) if tool == "" else Vector2(38, 24)
 
 
 static func mould_at(i: int) -> Vector2:
@@ -143,6 +167,9 @@ func _pressed() -> void:
 		for i in Smelting.MOST:
 			if _slot(i).has_point(mouse) and i < most:
 				picked.emit(i + 1)
+		for i in to_hand.size():
+			if _mould_slot(i).has_point(mouse):
+				picked_mould.emit(to_hand[i])
 	_grab = mouse - Vector2(0.0, tip * TIP_BY)
 
 
@@ -178,7 +205,7 @@ func _melt(delta: float) -> void:
 
 
 func _pour(delta: float) -> void:
-	var to := mould_at(moulds.size()).x + 1.0
+	var to := _pours_at().x + 1.0
 	if _pot_x < 0.0:
 		_pot_x = to
 	_pot_x = move_toward(_pot_x, to, GLIDE * delta)
@@ -235,8 +262,11 @@ func _draw() -> void:
 			words("Too cold" if heat < BAND.x else "Too hot" if heat > BAND.y else "Melting", Vector2(83, 9), HOT_LIGHT if is_melting() else Brush.LIGHT)
 		_:
 			_draw_stones()
-			for i in Smelting.MOST:
-				_draw_mould(i)
+			if tool != "":
+				_draw_cast(tool, share if casting.is_empty() else 1.0, 0.0)
+			else:
+				for i in Smelting.MOST:
+					_draw_mould(i)
 			if part == POUR:
 				_draw_pour()
 				_draw_gauge(tip, steady(), false)
@@ -253,9 +283,52 @@ func _draw_load() -> void:
 		px(slot.position.x, slot.position.y, slot.size.x, slot.size.y, STONE_DARK if is_there else CLOTH_EDGE)
 		# As many bars as it makes, in a pile.
 		for k in i + 1:
-			var at := slot.position + Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6)
+			var at := slot.position + (Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6) if to_hand.is_empty() else Vector2(2, 26 - k * 5))
 			_bar(at, 7, 1.0 if is_there else -1.0)
-		words("%d copper" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+		words("%d copper" % ((i + 1) * Smelting.NEEDS) if to_hand.is_empty() else "%d" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+	for i in to_hand.size():
+		var slot := _mould_slot(i)
+		px(slot.position.x - 1, slot.position.y - 1, slot.size.x + 2, slot.size.y + 2, PlainLook.HIGHLIGHT if to_hand[i] == mould else Brush.DARK)
+		px(slot.position.x, slot.position.y, slot.size.x, slot.size.y, CLAY_DARK)
+		px(slot.position.x + 1, slot.position.y + 1, slot.size.x - 2, slot.size.y - 3, CLAY)
+		var kind := Bronze.kind_of(to_hand[i])
+		_draw_head(kind, slot.position + Vector2(10, 20), 0.5, func(_x, _y): return INSIDE)
+		words(kind.capitalize(), slot.position + Vector2(1, 7), Brush.LIGHT)
+
+
+# A tool's head from above, a dot at a time, as each of GoodsLook.HEADS says. paint gives the colour of a dot from the middle, or null
+# to leave it out. by is how big: 1 is about 40 dots across.
+func _draw_head(kind: String, middle: Vector2, by: float, paint: Callable) -> void:
+	for y in range(-14, 15):
+		for x in range(-24, 25):
+			if is_head(kind, Vector2(x, y) / by) != 0:
+				var color: Variant = paint.call(x, y)
+				if color != null:
+					px(middle.x + x, middle.y + y, 1, 1, color)
+
+
+# Whether a dot from the middle of a tool's head is on it: 0 not, 1 on it, 2 on the edge that's sharpened.
+static func is_head(kind: String, at: Vector2) -> int:
+	var out := 0
+	for one: Array in GoodsLook.HEADS[kind]:
+		var off := ((at / HEAD_DOTS) - Vector2(one[0], one[1])).rotated(one[4])
+		if absf(off.x) <= one[2] / 2.0 and absf(off.y) <= one[3] / 2.0:
+			out = maxi(out, 2 if one[5] else 1)
+	return out
+
+
+# Bert's mould on the stones, filled so far from one side to the other, and cooled so far.
+func _draw_cast(kind: String, full: float, cooled: float) -> void:
+	var at := Vector2(3, 20)
+	px(at.x, at.y + 1, 72, 21, Brush.DARK)
+	px(at.x, at.y, 72, 20, CLAY_DARK)
+	px(at.x + 1, at.y, 70, 18, CLAY)
+	px(at.x + 1, at.y, 70, 1, CLAY_LIGHT)
+	var reach := lerpf(-25.0, 25.0, full)
+	_draw_head(kind, at + Vector2(36, 9), 1.0, func(x, y):
+		if full <= 0.0 or x > reach:
+			return INSIDE
+		return HOT_LIGHT if x > reach - 2.0 or (x + y * 3) % 11 == 0 else HOT.lerp(GoodsLook.ROUGH, cooled))
 
 
 # A bar, or what there isn't enough for as an outline.
@@ -403,7 +476,7 @@ func _draw_pour() -> void:
 	var turn := tip * 1.35
 	var out := Vector2.RIGHT.rotated(turn)
 	var down := Vector2.DOWN.rotated(turn)
-	var full := clampf(float(in_pot) - share, 0.0, float(Smelting.MOST)) / Smelting.MOST
+	var full := clampf(float(in_pot) - share, 0.0, float(Smelting.MOST)) / (Smelting.MOST if tool == "" else 1)
 	for y in range(-14, 15):
 		for x in range(-14, 15):
 			var spot := Vector2(x, y)
@@ -419,10 +492,10 @@ func _draw_pour() -> void:
 				color = HOT if y > 6.0 - 11.0 * full - tip * 4.0 else INSIDE
 			px(middle.x + x, middle.y + y, 1, 1, color)
 	var band := steady()
-	if tip >= band.x and share < 1.0 and _pot_x == mould_at(moulds.size()).x + 1.0:
+	if tip >= band.x and share < 1.0 and _pot_x == _pours_at().x + 1.0:
 		var lip := _lip()
 		var thick := 2.0 if tip <= band.y else 4.0
-		var bottom := mould_at(moulds.size()).y + 7.0 - 6.0 * share
+		var bottom := _pours_at().y + 7.0 - (6.0 * share if tool == "" else 0.0)
 		px(lip.x, lip.y, thick, bottom - lip.y, HOT)
 		px(lip.x, lip.y, 1, bottom - lip.y, HOT_LIGHT)
 	for one in _drops:

@@ -2,7 +2,7 @@ class_name ScrapBoard
 extends MetalBoard
 
 # One piece of scrap on the bench, taken apart in three short parts: its bolts are undone (or its cover cut off, for wiring),
-# the copper's pulled off along its length, and the bits are sorted from the rust. How well it goes only changes how long it
+# the copper or tin's pulled off along its length, and the bits are sorted from the rust. How well it goes only changes how long it
 # takes. It works on its own: ScrapStrip gives it a piece and hears when it's all apart.
 
 signal finished
@@ -30,9 +30,8 @@ const FASTEST := 260.0
 const TRAY := Vector2(27.0, 34.0)
 const TRAYS_Y := 4.0
 
-const COPPER := GoodsLook.COPPER
-const SHADE := GoodsLook.COPPER_SHADE
-const SHINE := GoodsLook.COPPER_SHINE
+# What the metal in it's painted with.
+const METALS := {Scrap.BITS: [GoodsLook.COPPER, GoodsLook.COPPER_SHADE, GoodsLook.COPPER_SHINE], Bronze.TIN: [GoodsLook.TIN, GoodsLook.TIN_SHADE, GoodsLook.TIN_SHINE]}
 const IRON := Color("6f7f88")
 const IRON_LIGHT := Color("a9b6ba")
 const IRON_DARK := Color("46525c")
@@ -43,12 +42,15 @@ const COVER := Color("b8433a")
 const COVER_LIGHT := Color("dc6a55")
 
 var kind := ""
+var _metal: Color = METALS[Scrap.BITS][0]
+var _shade: Color = METALS[Scrap.BITS][1]
+var _shine: Color = METALS[Scrap.BITS][2]
 var part := DONE
 # {at, turned, fall}: how far round each bolt has gone, and once it's off, how fast it's falling.
 var bolts: Array = []
 # How far along the cutter or the pliers have got, from FROM.
 var along := 0.0
-# {at, home, speed, is_copper, look, is_in}
+# {at, home, speed, is_metal, look, is_in}
 var bits: Array = []
 var _bolt := -1
 var _bit := -1
@@ -64,6 +66,10 @@ var _pause := 0.0
 
 func start(piece: Dictionary) -> void:
 	kind = piece.kind
+	var paint: Array = METALS[Scrap.of(kind)]
+	_metal = paint[0]
+	_shade = paint[1]
+	_shine = paint[2]
 	part = LOOSEN
 	along = 0.0
 	_bolt = -1
@@ -71,7 +77,7 @@ func start(piece: Dictionary) -> void:
 	_is_pulling = false
 	_pause = 0.0
 	bolts = []
-	var spots: Array = {"radiator": [Vector2(32, 11), Vector2(88, 11), Vector2(32, 31), Vector2(88, 31)], "pipe": [Vector2(42, 21), Vector2(78, 21)]}.get(kind, [])
+	var spots: Array = {"radiator": [Vector2(32, 11), Vector2(88, 11), Vector2(32, 31), Vector2(88, 31)], "pipe": [Vector2(42, 21), Vector2(78, 21)], "mug": [Vector2(42, 21), Vector2(78, 21)], "plate": [Vector2(38, 21), Vector2(82, 21)]}.get(kind, [])
 	for at: Vector2 in spots:
 		bolts.append({"at": at, "turned": 0.0, "fall": 0.0})
 	bits = []
@@ -79,17 +85,17 @@ func start(piece: Dictionary) -> void:
 	# The same piece is always in the same bits, mixed up by its number.
 	var luck := RandomNumberGenerator.new()
 	luck.seed = piece.n * 31 + 7
-	var is_copper := []
+	var is_metal := []
 	for i in many:
-		is_copper.append(i < piece.bits)
+		is_metal.append(i < piece.bits)
 	for i in range(many - 1, 0, -1):
 		var other := luck.randi_range(0, i)
-		var one: bool = is_copper[i]
-		is_copper[i] = is_copper[other]
-		is_copper[other] = one
+		var one: bool = is_metal[i]
+		is_metal[i] = is_metal[other]
+		is_metal[other] = one
 	for i in many:
 		var at := Vector2(40.0 + (i % 3) * 20.0 + luck.randf_range(-3.0, 3.0), 13.0 + (i / 3) * 15.0 + luck.randf_range(-2.0, 2.0))
-		bits.append({"at": at, "home": at, "speed": Vector2.ZERO, "is_copper": is_copper[i], "look": luck.randi() % 3, "is_in": false})
+		bits.append({"at": at, "home": at, "speed": Vector2.ZERO, "is_metal": is_metal[i], "look": luck.randi() % 3, "is_in": false})
 
 
 func clear() -> void:
@@ -109,10 +115,15 @@ func says() -> String:
 		LOOSEN:
 			return "Hold a bolt and drag round it, or back and forth, until it drops" if not bolts.is_empty() else "Hold the cutter and drag it along the cover"
 		PULL:
-			return "Hold the pliers and drag the copper off"
+			return "Hold the pliers and drag the %s off" % _called()
 		SORT:
-			return "Flick copper into the left tray and rust into the right"
+			return "Flick %s into the left tray and rust into the right" % _called()
 	return ""
+
+
+# What's in it, in words.
+func _called() -> String:
+	return "tin" if kind != "" and Scrap.of(kind) == Bronze.TIN else "copper"
 
 
 # Wiring's pulled from the end the cutter got to, so it goes there and back.
@@ -244,12 +255,12 @@ func _sort(delta: float) -> void:
 		var is_left: bool = one.at.x < TRAY.x + 3.0
 		if not is_left and one.at.x <= WIDE - TRAY.x - 3.0:
 			continue
-		if is_left == one.is_copper:
+		if is_left == one.is_metal:
 			one.is_in = true
 			one.speed = Vector2.ZERO
-			var before := bits.filter(func(other): return other.is_in and other.is_copper == one.is_copper).size() - 1
+			var before := bits.filter(func(other): return other.is_in and other.is_metal == one.is_metal).size() - 1
 			one.at = Vector2(9.0 + (before % 2) * 11.0, 19.0 + (before / 2) * 9.0) + Vector2(0.0 if is_left else WIDE - TRAY.x - 1.0, 0.0)
-			heard.emit("tick" if one.is_copper else "put_stone", 0.45 if one.is_copper else 0.3)
+			heard.emit("tick" if one.is_metal else "put_stone", 0.45 if one.is_metal else 0.3)
 		else:
 			# The wrong tray: it bounces off the rim, back to the middle.
 			one.at.x = clampf(one.at.x, TRAY.x + 4.0, WIDE - TRAY.x - 4.0)
@@ -310,6 +321,12 @@ func _draw_frame() -> void:
 			px(18, 14, 84, 1, IRON_LIGHT)
 			for x in [22, 58, 95]:
 				px(x, 19, 3, 3, IRON_DARK)
+		"mug", "plate":
+			# Screwed to a board, as they hung on some pub's wall.
+			px(20, 6, 80, 31, IRON_DARK)
+			px(20, 6, 80, 29, Color("8a6a52"))
+			for y in [6, 16, 26]:
+				px(20, y, 80, 1, Color("a98668"))
 		"wiring":
 			px(20, 11, 80, 21, IRON_DARK)
 			px(20, 11, 80, 19, Color("8a6a52"))
@@ -318,13 +335,16 @@ func _draw_frame() -> void:
 
 # The copper itself. What's been pulled is up off the frame, with a gap of shadow under it.
 func _draw_copper(gone: float) -> void:
+	if kind in ["mug", "plate"]:
+		_draw_pewter(gone)
+		return
 	var rows: Array = {"radiator": [12, 18, 24], "pipe": [18], "wiring": [19]}[kind]
 	var thick: int = {"radiator": 4, "pipe": 7, "wiring": 4}[kind]
 	for y: int in rows:
 		var left := FROM + (0.0 if _is_back() else gone)
-		px(left, y, TO - FROM - gone, thick, SHADE)
-		px(left, y, TO - FROM - gone, thick - 1, COPPER)
-		px(left, y + 1, TO - FROM - gone, 1, SHINE)
+		px(left, y, TO - FROM - gone, thick, _shade)
+		px(left, y, TO - FROM - gone, thick - 1, _metal)
+		px(left, y + 1, TO - FROM - gone, 1, _shine)
 		if gone > 1.0:
 			var from := TO - gone if _is_back() else FROM
 			px(from, y + 1, gone, thick, Color(0.0, 0.0, 0.0, 0.35))
@@ -332,12 +352,51 @@ func _draw_copper(gone: float) -> void:
 				# It bows up from the pliers, further the more that's off.
 				var share := x / maxf(gone, 1.0)
 				var up := (1.0 - share if not _is_back() else share) * minf(gone * 0.18, 6.0) + 1.0
-				px(from + x, y - up, 2, thick, SHADE)
-				px(from + x, y - up, 2, thick - 1, SHINE if x % 8 < 2 else COPPER)
+				px(from + x, y - up, 2, thick, _shade)
+				px(from + x, y - up, 2, thick - 1, _shine if x % 8 < 2 else _metal)
 	if kind == "radiator" and gone <= 0.0:
 		# The bends that join one row to the next.
-		px(TO - 3, 12, 3, 10, COPPER)
-		px(FROM, 18, 3, 10, COPPER)
+		px(TO - 3, 12, 3, 10, _metal)
+		px(FROM, 18, 3, 10, _metal)
+
+
+# How far up and down from the middle a mug lying on its side goes, or a plate, at so far along it from FROM.
+func _half(x: float) -> float:
+	if kind == "mug":
+		return 11.0 if x < 4.0 or x > TO - FROM - 5.0 else 9.0
+	var off := (x - (TO - FROM) / 2.0) / ((TO - FROM) / 2.0)
+	return roundf(12.5 * sqrt(maxf(1.0 - off * off, 0.06)))
+
+
+# A mug's side, or a plate, a column at a time. What's been pulled curls up over what's left.
+func _draw_pewter(gone: float) -> void:
+	var long := TO - FROM
+	if kind == "mug" and gone <= 0.0:
+		# Its handle, over the top.
+		px(FROM + 18, 7, 28, 3, _shade)
+		px(FROM + 18, 7, 28, 1, _metal)
+	for i in int(long):
+		var half := _half(i)
+		if i < gone:
+			px(FROM + i, 21 - half, 1, half * 2.0, Color(0.0, 0.0, 0.0, 0.3))
+			if i % 2 == 0:
+				var up := roundf((1.0 - i / maxf(gone, 1.0)) * 5.0) + 2.0
+				px(FROM + i, 21 - half * 0.6 - up, 2, half * 1.2, _shine if i % 8 < 2 else _metal)
+			continue
+		px(FROM + i, 21 - half, 1, half * 2.0, _shade)
+		px(FROM + i, 21 - half, 1, half * 2.0 - 2.0, _metal)
+		if kind == "mug":
+			px(FROM + i, 15, 1, 2, _shine)
+			if i in [3, 4, int(long) - 6]:
+				px(FROM + i, 21 - half, 1, half * 2.0, _shade)
+		else:
+			px(FROM + i, 21 - half, 1, 1, _shine)
+	if kind == "plate" and gone <= 0.0:
+		# The dip in the middle of it.
+		for i in range(12, int(long) - 12):
+			var half := roundf(_half(i) * 0.62)
+			px(FROM + i, 21 - half, 1, 1, _shade)
+			px(FROM + i, 20 + half, 1, 1, _shine)
 
 
 func _draw_cover() -> void:
@@ -402,36 +461,36 @@ func _draw_way() -> void:
 func _draw_trays() -> void:
 	for is_left in [true, false]:
 		var x := 1.0 if is_left else WIDE - TRAY.x - 1.0
-		var rim := COPPER if is_left else RUST_SPOT
+		var rim := _metal if is_left else RUST_SPOT
 		px(x, TRAYS_Y, TRAY.x, TRAY.y, Brush.DARK)
 		px(x, TRAYS_Y, TRAY.x, TRAY.y - 1.0, rim)
 		px(x + 2, TRAYS_Y + 2, TRAY.x - 4, TRAY.y - 5, IRON_DARK)
 		px(x + 2, TRAYS_Y + 2, TRAY.x - 4, 1, Brush.DARK)
-		words("Copper" if is_left else "Rust", Vector2(x + 3.0, TRAYS_Y + 7.0), SHINE if is_left else Brush.LIGHT)
+		words(_called().capitalize() if is_left else "Rust", Vector2(x + 3.0, TRAYS_Y + 7.0), _shine if is_left else Brush.LIGHT)
 
 
-# Copper is clean cut, bright and square. Rust is dark, ragged and spotted, so they're told apart by shape too.
+# Copper and tin are clean cut, bright and square. Rust is dark, ragged and spotted, so they're told apart by shape too.
 func _draw_bit(one: Dictionary, is_up: bool) -> void:
 	var at: Vector2 = one.at.round()
 	var lift := 2.0 if is_up else 0.0
 	px(at.x - 3, at.y + 3, 8, 2, Color(0.0, 0.0, 0.0, 0.35))
 	at.y -= lift
-	if one.is_copper:
+	if one.is_metal:
 		match one.look:
 			0:
-				px(at.x - 4, at.y - 2, 9, 6, SHADE)
-				px(at.x - 4, at.y - 2, 9, 5, COPPER)
-				px(at.x - 3, at.y - 1, 6, 1, SHINE)
+				px(at.x - 4, at.y - 2, 9, 6, _shade)
+				px(at.x - 4, at.y - 2, 9, 5, _metal)
+				px(at.x - 3, at.y - 1, 6, 1, _shine)
 			1:
-				px(at.x - 3, at.y - 3, 7, 7, SHADE)
-				px(at.x - 3, at.y - 3, 7, 6, COPPER)
-				px(at.x - 1, at.y - 1, 3, 2, SHADE)
-				px(at.x - 3, at.y - 3, 7, 1, SHINE)
+				px(at.x - 3, at.y - 3, 7, 7, _shade)
+				px(at.x - 3, at.y - 3, 7, 6, _metal)
+				px(at.x - 1, at.y - 1, 3, 2, _shade)
+				px(at.x - 3, at.y - 3, 7, 1, _shine)
 			_:
-				px(at.x - 4, at.y - 3, 4, 7, COPPER)
-				px(at.x - 4, at.y, 9, 4, COPPER)
-				px(at.x - 4, at.y + 3, 9, 1, SHADE)
-				px(at.x - 3, at.y - 3, 1, 5, SHINE)
+				px(at.x - 4, at.y - 3, 4, 7, _metal)
+				px(at.x - 4, at.y, 9, 4, _metal)
+				px(at.x - 4, at.y + 3, 9, 1, _shade)
+				px(at.x - 3, at.y - 3, 1, 5, _shine)
 		return
 	px(at.x - 2, at.y - 3, 4, 1, RUST_DARK)
 	px(at.x - 4, at.y - 2, 7, 2, RUST)

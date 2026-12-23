@@ -14,7 +14,7 @@ const WORDS := {
 # Each of Messages.WORK a player can be at.
 const WORK := {
 	"axe": "Chopping wood", "pickaxe": "Breaking rock", "scythe": "Cutting grass", "hammer": "Building", "hoe": "Digging", "knife": "Making food",
-	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", Messages.THINKS: "Thinking",
+	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", "mallet": "At the anvil", Messages.THINKS: "Thinking",
 }
 const MAKING := "Making %s"
 const WALKING := "Walking"

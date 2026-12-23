@@ -147,6 +147,7 @@ var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
 var furnaces: Furnaces
+var anvils: Anvils
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -259,6 +260,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
+	Sharpening.drop_bad(state)
 	var lanterns_from_old := Slabs.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
@@ -358,6 +360,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
 	furnaces = Furnaces.new(self)
+	anvils = Anvils.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -730,7 +733,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.get_or_add("hands_on", {})[change.name] = change.on
 		"scrap_left":
-			to.scrap_came = {"day": to.day, "bits": change.came}
+			to.scrap_came = {"day": to.day, "bits": change.came, "tin": change.tin}
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -1281,12 +1284,20 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return furnaces.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_load":
 			return furnaces.load_up(name, args.id, args.bars) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT}) else NONSENSE
+		"furnace_mould":
+			return furnaces.load_mould(name, args.id, args.mould) if _are(args, {"id": TYPE_INT, "mould": TYPE_STRING}) else NONSENSE
 		"furnace_melt":
 			return furnaces.melt(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_pour":
 			return furnaces.pour(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_take":
 			return furnaces.take(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_break":
+			return furnaces.take_cast(name, args.id, args.sure) if _are(args, {"id": TYPE_INT, "sure": TYPE_BOOL}) else NONSENSE
+		"anvil_start":
+			return anvils.start(name, args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"anvil_tap":
+			return anvils.tap(name, args.id, args.item, args.taps) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "taps": TYPE_INT}) else NONSENSE
 		"dough":
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
@@ -1472,10 +1483,12 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 
 
 # state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
-# -1 at a furnace}}. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
+# -1 at a furnace or an anvil}}, with "item" too at an anvil, the rough tool on it. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
 # down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST, and what they were working at stays as it was.
-func take_in_hand(name: String, id: int, piece := -1) -> void:
+func take_in_hand(name: String, id: int, piece := -1, item := "") -> void:
 	var on := {"id": id, "piece": piece}
+	if item != "":
+		on.item = item
 	if state.get("hands_on", {}).get(name) != on:
 		change({"do": "hands_on", "name": name, "on": on})
 	still_at_it(name)

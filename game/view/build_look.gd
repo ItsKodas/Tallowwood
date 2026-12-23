@@ -10,7 +10,9 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil"]
+# An anvil's stump, greyer than sawn timber.
+const STUMP := Color("9a8258")
 # The bare earth inside a stockpile that's for nothing yet.
 const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
@@ -400,6 +402,13 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(-0.7, 1.4, 0.2), Vector3(0.3, 0.7, 0.3), Paint.BRICKS[2])
 			blocks.box(Vector3(0.55, 0.25, 0.0), Vector3(0.76, 0.5, 0.8), Paint.STONES[1])
 			MetalLook.empty_moulds(blocks)
+		"anvil":
+			# A big flat stone on a stump, with the bark still on.
+			blocks.tube(Vector3.ZERO, 0.46, 0.34, 0.3, STUMP, 9)
+			blocks.tube(Vector3(0.0, 0.02, 0.0), 0.1, 0.39, 0.33, STUMP.darkened(0.12), 9)
+			blocks.tube(Vector3(0.0, 0.46, 0.0), 0.015, 0.29, 0.29, Paint.CUT_WOOD, 9)
+			blocks.box(Vector3(0.0, 0.55, 0.0), Vector3(0.84, 0.15, 0.58), Paint.STONES[0])
+			blocks.box(Vector3(0.0, 0.56, 0.0), Vector3(0.72, 0.16, 0.66), Paint.STONES[0])
 		"oven":
 			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
 			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])

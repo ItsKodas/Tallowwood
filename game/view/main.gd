@@ -575,6 +575,7 @@ func _process(delta: float) -> void:
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
 		_builds.milling = _builds.turned_by(folks.milling()) if is_here else {}
 		_builds.carried = _carried_spots() if is_here else {}
+		_builds.hands_on = state.get("hands_on", {})
 		_builds.step(delta, fposmod(state.hour, 24.0), _sky.lamps(), folks.spot, _sky.dark())
 		if is_here:
 			_hear_ovens()
@@ -1673,17 +1674,25 @@ func _on_changed(change: Dictionary) -> void:
 			"scrapped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
-					_overlay.float_up(Scrap.BITS, "+%d" % change.many, change.at)
+					_overlay.float_up(change.item, "+%d" % change.many, change.at)
 					if panel is ScrapStrip and change.id == panel.id:
 						panel.scrapped(change.n, change.many)
 			"furnace":
-				if change.did in ["load", "take"]:
+				if change.did in ["load", "take", "break"]:
 					folks.reach_for(change.by)
 				if change.by == Session.me:
-					if change.did == "take":
-						_overlay.float_up(Smelting.BARS, "+%d" % change.many, change.at)
+					if change.did in ["take", "break"]:
+						_overlay.float_up(change.item, "+%d" % change.many, change.at)
 					if panel is FurnaceStrip and change.id == panel.id:
 						panel.worked(change.did, change.many)
+			"sharpened":
+				folks.please(change.by)
+				if change.by == Session.me:
+					_overlay.float_up(change.item, "Sharp!", change.at)
+					if panel is AnvilStrip and change.id == panel.id:
+						panel.sharpened(change.item)
+				else:
+					around.news.say(Sharpening.DONE % [change.by, Things.kind_of(change.item)], 5.0)
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
@@ -1947,6 +1956,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 			around.news.say(why, 4.0)
 	elif build.what == Smelting.FURNACE:
 		_use_furnace(id)
+	elif build.what == Sharpening.ANVIL:
+		_use_anvil(id)
 	elif build.what == "menu_board":
 		# What's sold is chosen in Y now: the board opens it on its own zone.
 		var zone := Zones.zone_of(Session.state, id)
@@ -2631,7 +2642,7 @@ func close_panel() -> void:
 	if panel is CharacterPanel or panel is StoragePanel or panel is StockpilePanel:
 		drag.settle()
 		drag.targets = _slot_targets()
-	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is WedgeStrip:
+	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip:
 		panel.put_away()
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel else "shut")
@@ -2672,7 +2683,7 @@ static func buy_tag(display: int, ask: int) -> String:
 # closes.
 func _heard_buy(why: String) -> void:
 	if why == "":
-		_overlay.float_up("coin", "-$%d" % panel.cost(), folks.spot, -1, false)
+		_overlay.float_up("coin", "-$%d" % panel.paid, folks.spot, -1, false)
 	panel.hear(why)
 
 
@@ -2712,7 +2723,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip:
 		_place_strip()
 		return
 	if panel is WedgeStrip:
@@ -2799,7 +2810,7 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip else PrepStrip.WIDE)
+	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip else PrepStrip.WIDE)
 
 
 # The wedges, for the slab I'm at. It closes once I walk off, or I'm not in the mine any more.
@@ -2843,13 +2854,15 @@ func _turn_mill() -> void:
 		folks.work = ""
 
 
-# While I'm taking scrap apart or working a furnace, my character's at it too, for everyone to see.
+# While I'm taking scrap apart, working a furnace or tapping at an anvil, my character's at it too, for everyone to see.
 func _work_metal() -> void:
 	var doing := ""
 	if panel is ScrapStrip and panel.is_busy():
 		doing = "spanner"
 	elif panel is FurnaceStrip and panel.is_busy():
 		doing = "bellows"
+	elif panel is AnvilStrip and panel.is_busy():
+		doing = "mallet"
 	if doing != "" and (folks.work == "" or folks.work in Messages.METAL):
 		folks.work = doing
 		folks.pace = METAL_PACE
@@ -2990,8 +3003,10 @@ func _what_now() -> Array:
 			return [{"words": why if why != "" else Scrap.CLICK}]
 		if build.what == Smelting.FURNACE:
 			var by := Homestead.hands_on_by(state, hands.usable())
-			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0
+			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0 and not Smelting.is_cast_cool(build, Ages.cook_now)
 			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
+		if build.what == Sharpening.ANVIL:
+			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item())}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -3779,6 +3794,9 @@ func _use_furnace(id: int) -> void:
 	if has_cool:
 		Session.ask("furnace_take", {"id": id})
 		build = Session.state.builds[id]
+	elif Smelting.is_cast_cool(build, Ages.cook_now):
+		_break_out(id)
+		return
 	var by := Homestead.hands_on_by(Session.state, id)
 	var next := Smelting.next(build)
 	var why := ""
@@ -3786,12 +3804,40 @@ func _use_furnace(id: int) -> void:
 		why = Smelting.ON_IT % by
 	elif _is_seated():
 		why = Homestead.GET_UP_FIRST
-	elif next == "load" and Smelting.why_not_load(FurnaceStrip.has.bind(build)) != "" or next == "wait" and not has_cool:
-		why = Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)
+	elif next == "load" and Smelting.why_not_start(build, FurnaceStrip.has.bind(build)) != "" or next == "wait" and not has_cool:
+		why = Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now, Session.me)
 	if why == "":
-		_open(FurnaceStrip.new(id, _sounds.play))
+		var strip := FurnaceStrip.new(id, _sounds.play)
+		strip.breaks_out.connect(_break_out.bind(id))
+		_open(strip)
 	elif not has_cool:
 		around.news.say(why, 4.0)
+
+
+# The tool in Bert's mould comes out. If it's someone else's, I'm asked first.
+func _break_out(id: int) -> void:
+	var casting := Smelting.casting(Session.state.builds.get(id, {}))
+	if casting.is_empty():
+		return
+	if casting.by == Session.me:
+		Session.ask("furnace_break", {"id": id, "sure": false})
+		return
+	around.notice.say(Smelting.IS_THEIRS % [casting.by, Smelting.tool_word(casting.item)], {
+		"Leave it": func(): pass,
+		"Take it": func(): Session.ask("furnace_break", {"id": id, "sure": true})}, 0)
+
+
+# With a rough tool on me that I haven't got in bronze already, and nobody there. Otherwise it says why not.
+func _use_anvil(id: int) -> void:
+	var me: Dictionary = Session.state.people[Session.me]
+	var item := Sharpening.next_for(me, _held_item())
+	var by := Homestead.hands_on_by(Session.state, id)
+	if by not in ["", Session.me] or item == "" or Sharpening.why_not(me, item) != "":
+		around.news.say(Sharpening.words(Session.state, id, Session.me, _held_item()), 4.0)
+	elif _is_seated():
+		around.news.say(Homestead.GET_UP_FIRST, 4.0)
+	else:
+		_open(AnvilStrip.new(id, item, _sounds.play))
 
 
 # What the hint over a furnace says.
@@ -3799,7 +3845,7 @@ func _words_for_furnace(id: int) -> String:
 	var now := Time.get_ticks_msec()
 	if _furnace_words.get("id", 0) != id or now >= _furnace_words.until:
 		var build: Dictionary = Session.state.builds[id]
-		_furnace_words = {"id": id, "until": now + FURNACE_WORDS_MSEC, "words": Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now)}
+		_furnace_words = {"id": id, "until": now + FURNACE_WORDS_MSEC, "words": Smelting.words(build, FurnaceStrip.has.bind(build), Ages.cook_now, Session.me)}
 	return _furnace_words.words
 
 
@@ -3840,6 +3886,11 @@ func _hear_ovens() -> void:
 		# Whoever poured them may be anywhere at the stop by now.
 		if Homestead.where_of(Session.state, Session.me) == Town.STOP and Smelting.is_theirs_cool(Session.state, _builds.furnaces, Session.me, _ovens_at, now):
 			around.news.say(Smelting.YOURS_ARE_COOL, 5.0)
+		for id in Smelting.casts_cooled(Session.state, _builds.furnaces, _ovens_at, now):
+			var casting: Dictionary = Session.state.builds[id].casting
+			_overlay.float_up(casting.item, "Cool!", Plot.middle_of(Session.state.builds[id]))
+			if casting.by == Session.me and Homestead.where_of(Session.state, Session.me) == Town.STOP:
+				around.news.say(Smelting.YOURS_IS_COOL % Smelting.tool_word(casting.item), 5.0)
 	_ovens_at = now
 
 
