@@ -233,6 +233,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .release ul { padding-left: 20px; max-width: 44em; display: grid; gap: 10px; }
 .release li::marker { content: "- "; color: var(--orange); }
 .release .notes > p { max-width: 44em; margin-bottom: 14px; }
+.release .notes > div + p { margin-top: 24px; }
 .release h3 { font-size: calc(var(--dot) * 10); color: var(--yellow); margin: 14px 0 8px; }
 .release summary { cursor: pointer; color: var(--yellow); margin-top: 14px; }
 .release details ul { margin-top: 14px; }
