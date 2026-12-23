@@ -577,7 +577,7 @@ func _throw_in(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 	if build.what != "bin" or not Ages.is_waste(stop.item) or many <= 0:
 		return false
 	_unload(walker, stop.item, many, 0)
-	_home().throw_away(many)
+	_home().throw_away(stop.id, {stop.item: many})
 	return true
 
 
@@ -685,8 +685,9 @@ static func _least(ids: Array, cost: Callable) -> int:
 func _put_away_rotten(loads: Array, item: String, many: int, near: Vector2) -> int:
 	var home := _home()
 	var state := home.state
-	if Stocking.bins(state).any(func(id): return Homestead.carried_by(state, id) == ""):
-		home.throw_away(many)
+	var bins := Stocking.bins(state).filter(func(id): return Homestead.carried_by(state, id) == "")
+	if not bins.is_empty():
+		home.throw_away(_least(bins, func(id): return near.distance_to(Plot.middle_of(state.builds[id]))), {item: many})
 		return 0
 	# {from: how many came from there}: each place only takes back what it gave.
 	var gave := {}

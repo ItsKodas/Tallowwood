@@ -379,7 +379,10 @@ func test_hints(t):
 	var bin := _in_front("bin")
 	await tree.process_frame
 	t.eq(main.hands.usable(), bin, "")
-	t.eq(main._what_now(), [{"words": "Click to throw out rotten, burnt or cold food you carry"}], "")
+	t.eq(main._what_now(), [{"key": "F"}, {"words": "Look in the bin"}], "")
+	land.set_person(SAM, {"plates": ["hot_chips"], "warm": []})
+	t.eq(main._what_now(), [{"words": "Click to throw out rotten, burnt or cold food you carry"}], "with something for it")
+	land.set_person(SAM, {"plates": []})
 	land.change({"do": "build", "id": bin, "build": null})
 	t.eq(Main.wants_words(land.state, SAM, "hot_chips"), [{"words": "Wants a bag of hot chips. It's in the hotbox"}], "")
 	t.eq(Main.wants_words(land.state, SAM, "garden_salad"), [{"words": "Wants a garden salad. It's in the fridge"}], "")

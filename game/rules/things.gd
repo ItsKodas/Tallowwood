@@ -342,7 +342,7 @@ const BUILDS := {
 	"hotbox": {"name": "Hotbox", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "bricks": 4, "glass": 3}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.6), "slots": 8, "only": Dishes.HOT, "item": "hotbox",
 		"about": "Keeps hot chips and wings hot for about 10 hours. A fryer beside it tips its batch straight in."},
 	"bin": {"name": "Wheelie bin", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 3}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.6),
-		"about": "Rotten food goes in here, and it's gone."},
+		"about": "Throw anything out. You can take it back till the end of the day, when it's emptied."},
 	"counter": {"name": "Counter", "in": "Kitchen", "tab": "Shopfront", "cost": {"planks": 4}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.6),
 		"about": "Customers queue at the front. Stand behind it to serve."},
 	# Anywhere a radio goes, and it makes that somewhere to serve from. Taking it down gives back what it cost, and never the

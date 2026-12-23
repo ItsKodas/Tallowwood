@@ -417,13 +417,20 @@ func _finish(who: Variant, lots: int) -> void:
 	_home().change({"do": "made", "who": who, "by": job.by, "item": job.item, "many": made, "is_last": job.many == 0, "in_hand": left == 0})
 
 
-# A tool goes straight to whoever asked for it, if they're still about. Gives how many are left over.
+# A tool or a flashlight goes straight to whoever asked for it, if they're still about, and a flashlight into their Off hand if
+# that's free, so it's ready to light. Gives how many are left over.
 func _hand_over(name: String, who: Variant, item: String, many: int) -> int:
 	var land := _home()
-	if not Things.is_a_tool(item) or who is String or not land.state.people.get(name, {}).get("here", false):
+	if not (Things.is_a_tool(item) or item in Things.OFF_HAND) or who is String or not land.state.people.get(name, {}).get("here", false):
 		return many
 	if not land.has_spot(name) or land.spot_of(name).distance_to(Plot.middle_of(land.state.builds[who])) > Homestead.USES_STORAGE_WITHIN:
 		return many
+	var person: Dictionary = land.state.people[name]
+	if item in Things.OFF_HAND and person.get("off_hand") == null and person.get("plates", []).is_empty():
+		land.set_person(name, {"off_hand": {"item": item, "count": 1}, "light_on": false})
+		many -= 1
+	if many == 0:
+		return 0
 	var bar := land.carried(name)
 	var left := Carry.put(bar, item, many)
 	if left != many:

@@ -7,6 +7,8 @@ extends Node3D
 # Something I should know, in a few words.
 signal said(text: String)
 signal opened(id: int)
+# What's in my hand, right clicked into a wheelie bin.
+signal binned(id: int, slot: int, many: int)
 # In build mode with Roof picked: the roof panel for the building there.
 signal roof_asked(at: Vector2i)
 # What's picked out in build mode has been picked, let go of, or trimmed as the land changed.
@@ -2056,7 +2058,7 @@ func put_in_at_pointer() -> void:
 		return
 	# With the can in my hand, it goes into a tank, or fills up at a pond.
 	var is_pouring := _folks.held in Things.CANS
-	var id := _build_at_pointer(func(build): return (build.has("slots") or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
+	var id := _build_at_pointer(func(build): return (build.has("slots") or build.what == Bin.WHAT or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
 	var is_water: bool = id != 0 and Session.state.builds[id].what in ["tank", "pond"]
 	if in_hand() != null and stays_with_me(in_hand().item) and not is_water:
 		_say(STAYS_WITH_ME if id != 0 and not Things.is_pile(Session.state.builds[id].what) else Homestead.KEEP_TOOLS)
@@ -2073,6 +2075,8 @@ func put_in_at_pointer() -> void:
 		_point_out_sides(Session.state.builds[id], why)
 	elif in_hand() == null:
 		_say(Homestead.NOTHING_TO_STORE)
+	elif Session.state.builds[id].what == Bin.WHAT:
+		binned.emit(id, slot, Clicks.of_stack(Session.my_bar()[slot].count, false))
 	elif Session.state.builds[id].what == "pond":
 		Session.ask("fill", {"id": id, "slot": slot})
 	elif Session.state.builds[id].what == "tank":

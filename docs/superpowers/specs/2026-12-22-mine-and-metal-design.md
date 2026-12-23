@@ -75,8 +75,8 @@ supervised mine: hard hats go on by themselves, and **Glenys's tag board** shows
 
 - Past the first few steps there's no light at all but what people bring. No moon, no sky, no floor of light on the ground.
 - **The flashlight** is the one in the game now, in the Off hand, so the pickaxe is still in the main hand. It lights a patch
-  ahead and a small glow round you. It never runs down. Anyone without one is lent a light while they're there. It's never an
-  item, so it can't be carried off.
+  ahead and a small glow round you. It never runs down. (The first build lent one to anyone without. The owner ended that on
+  23 December 2026: you make your own at a workbench, and the Taxi app says so before the ride.)
 - **Rock stops light.** Today a lamp's pool goes straight through walls, so this is new work. From the yard, the hill hides
   the tunnels; step inside and the yard goes dark but for the mouth's lamp.
 - **Friends always show** as a faint outline with their name, the owner's rule from the dark nights design.

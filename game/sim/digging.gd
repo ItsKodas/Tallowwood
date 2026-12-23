@@ -130,7 +130,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 
 func step(seconds: float) -> void:
 	_time += seconds
-	_lend_lights()
+	_light_up()
 	_make_ahead()
 	_find_cracks(seconds)
 	_let_go_of_deposits()
@@ -702,21 +702,20 @@ func _pay_owed() -> void:
 			home.change({"do": "mine", "field": "owed_eggs", "key": name, "value": left if not left.is_empty() else null})
 
 
-# Whoever's just stepped past the mouth has their light on, so nobody walks into the black with it off. Out again and back in, it's
-# on again. In there it's theirs to put out.
-func _lend_lights() -> void:
+# Whoever's just stepped past the mouth with a flashlight in their Off hand has it on, so nobody walks into the black with it off.
+# Out again and back in, it's on again. In there it's theirs to put out.
+func _light_up() -> void:
 	var home := _home()
 	var under := {}
 	for name in people_in():
 		if home.has_spot(name) and Mine.is_underground(spot_in(name)):
 			under[name] = true
-			if not _is_under.has(name) and not home.state.people[name].get("light_on", false):
+			if not _is_under.has(name) and not home.state.people[name].get("light_on", false) and Homestead.has_flashlight(home.state.people[name]):
 				home.set_person(name, {"light_on": true})
 	_is_under = under
 
 
-# Someone's leaving the mine, however they go: they let go of what they're at, a friend's pickaxe goes back on the hook, and the light they
-# were lent goes out. One of their own stays as it is.
+# Someone's leaving the mine, however they go: they let go of what they're at, and a friend's pickaxe goes back on the hook.
 func let_go(name: String) -> void:
 	var home := _home()
 	_is_under.erase(name)
@@ -726,9 +725,6 @@ func let_go(name: String) -> void:
 	let_go_of_deposit(name)
 	if CrewHook.is_lent_to(home.state, name):
 		_put_back(false)
-	var person: Dictionary = home.state.people.get(name, {})
-	if person.get("light_on", false) and not Homestead.has_flashlight(person):
-		home.set_person(name, {"light_on": false})
 
 
 # Someone's gone from the game.

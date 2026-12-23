@@ -660,11 +660,11 @@ static func colour_of(person: Dictionary) -> Color:
 
 
 # Where they stand, or the bed they're in.
-# What's in someone's Off hand to draw: the flashlight, lit or not, the one they're lent in the mine too. Plates are drawn in both
+# What's in someone's Off hand to draw: the flashlight, lit or not. Plates are drawn in both
 # hands instead.
 func _off_hand_of(player: String) -> Dictionary:
 	var person: Dictionary = Session.state.people[player]
-	if not Homestead.has_light(Session.state, player) or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
+	if not Homestead.has_flashlight(person) or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
 		return {}
 	return {"item": "flashlight", "lit": person.get("light_on", false)}
 

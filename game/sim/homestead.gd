@@ -83,6 +83,9 @@ const EMPTY_BOX := "Nothing in it yet."
 const NOTHING_ROTTEN := "Nothing rotten, burnt or cold on you."
 const NOTHING_ROTTEN_IN := "Nothing rotten in there."
 const NO_BIN := "No bin within 4 tiles."
+const BIN_FULL := "The bin's full. It's emptied at the end of the day."
+const BIN_NOT_EMPTY := "There's something good in the bin. Take it out first."
+const NO_PLATES := "You've no plates to throw out."
 # How far, in tiles, from the middle of storage to the middle of a finished bin.
 const BIN_REACH := 4.0
 const KEEP_TOOLS := "Tools stay with you."
@@ -90,7 +93,8 @@ const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
 const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
 const HANDS_HAVE_PLATES := "Your Off hand's full of plates."
-const NOTHING_TO_LIGHT := "Put a flashlight in your Off hand to light it."
+const NOTHING_TO_LIGHT := "Put your flashlight in your Off hand to light it."
+const NO_FLASHLIGHT := "You haven't got a flashlight. Make one at a workbench."
 const WONT_FIT := "Your things won't fit in a smaller pack."
 const AWAY := "You're not at the stop."
 const IN_THE_CAB := "You're in the cab."
@@ -324,8 +328,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	for person in state.people.values():
 		Carry.fill_in(person)
 		Watering.fill_in(person)
-		# Nobody's ever opened in town, a cab or the mine: everyone's at the stop, and Session puts them there. A light lent in the
-		# mine stays there.
+		# Nobody's ever opened in town, a cab or the mine: everyone's at the stop, and Session puts them there. The mine
+		# used to lend a light, and one that was lit stays there.
 		person.where = Town.STOP
 		if person.get("light_on", false) and not has_flashlight(person):
 			person.light_on = false
@@ -1022,10 +1026,9 @@ static func has_flashlight(person: Dictionary) -> bool:
 	return off is Dictionary and off.get("item", "") == "flashlight"
 
 
-# Whether someone has a light to turn on: their own flashlight, or the one everyone's lent in the mine, whatever's in their hands.
-# The loan's only this. It's never an item, so it can't be kept, stored or dropped. light_on says whether either's lit.
-static func has_light(in_state: Dictionary, name: String) -> bool:
-	return has_flashlight(in_state.get("people", {}).get(name, {})) or where_of(in_state, name) == Mine.IN_MINE
+# Why someone's got no light to turn on: theirs isn't in their Off hand, or they haven't got one.
+static func why_no_light(person: Dictionary) -> String:
+	return "" if has_flashlight(person) else NOTHING_TO_LIGHT if Carry.count(person, "flashlight") > 0 else NO_FLASHLIGHT
 
 
 # For someone away, as they come back under a new name: everywhere they're known by the old one, on every PC, and in what only
@@ -1240,6 +1243,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bin":
 			return throw_in_bin(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bin_put":
+			return _bin_put(name, args.id, args.slot, args.many, args.list, args.item) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT, "list": TYPE_STRING, "item": TYPE_STRING}) else NONSENSE
+		"bin_take":
+			return _bin_take(name, args.id, args.slot, args.many, args.item, args) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT, "many": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"bin_plates":
+			return _bin_plates(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"throw_out":
 			return throw_out(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"till_sells":
@@ -2325,6 +2334,8 @@ func _take_down(name: String, id: int) -> String:
 		return _fetch(name, id, 0, Things.STACK)
 	if build.has("slots") and not Bag.is_empty(build.slots):
 		return NOT_EMPTY
+	if Bin.has_good(build):
+		return BIN_NOT_EMPTY
 	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
 		return NOT_EMPTY
 	if build.what == "oven" and not build.get("tray", {}).is_empty():
@@ -2470,14 +2481,12 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 	return ""
 
 
-# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off,
-# but in the mine there's still the one they're lent, so nobody's left in the black.
+# Into the Off hand from the hotbar or backpack, or out again. Only a flashlight goes in, never over plates. Out, it's off.
 func _off_hand_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
 	var person: Dictionary = state.people[name]
 	var off: Variant = person.get("off_hand")
 	var carry := carried(name)
 	var ends := {"bar": carry.bar.size(), "pack": Carry.room_in(carry)}
-	var stays_on: bool = person.get("light_on", false) and where_of(state, name) == Mine.IN_MINE
 	if from_list == "off" and to_list == "off":
 		return ""
 	if to_list == "off":
@@ -2490,7 +2499,7 @@ func _off_hand_move(name: String, from_list: String, from: int, to_list: String,
 		var taken: Dictionary = carry[from_list][from]
 		carry[from_list][from] = off
 		set_carried(name, carry)
-		set_person(name, {"off_hand": taken, "light_on": stays_on})
+		set_person(name, {"off_hand": taken, "light_on": false})
 		return ""
 	if from != 0 or off == null or off.item != item or not to_list in LISTS or to < 0 or to >= ends[to_list]:
 		return NONSENSE
@@ -2499,14 +2508,15 @@ func _off_hand_move(name: String, from_list: String, from: int, to_list: String,
 		return NO_ROOM_THERE
 	carry[to_list][to] = off
 	set_carried(name, carry)
-	set_person(name, {"off_hand": other, "light_on": stays_on})
+	set_person(name, {"off_hand": other, "light_on": false})
 	return ""
 
 
-# H: the flashlight in my Off hand on or off, or the one I'm lent in the mine.
+# H: the flashlight in my Off hand on or off.
 func _light(name: String) -> String:
-	if not has_light(state, name):
-		return NOTHING_TO_LIGHT
+	var why := why_no_light(state.people[name])
+	if why != "":
+		return why
 	set_person(name, {"light_on": not state.people[name].get("light_on", false)})
 	return ""
 
@@ -2612,6 +2622,18 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	if slot < 0 or slot >= slots.size() or slots[slot] == null or many < 1:
 		return GONE
 	var bar := carried(name)
+	if not _into_bag(slots, slot, bar, many, drop):
+		return no_room()
+	if Things.is_loose(state.builds[id].what):
+		change({"do": "placed", "by": name, "id": id})
+	set_build(id, {"slots": slots})
+	set_carried(name, bar)
+	return ""
+
+
+# Out of a row and into what someone's carrying, both working copies: into the slot drop says if it's empty, and otherwise
+# wherever there's room. Whether any went.
+static func _into_bag(slots: Array, slot: int, bar: Dictionary, many: int, drop: Dictionary) -> bool:
 	var into: Array = bar[drop.to_list] if drop.get("to_list") in ["bar", "pack"] else []
 	var ends := Carry.room_in(bar) if drop.get("to_list") == "pack" else into.size()
 	var to: int = drop.to if drop.get("to") is int else -1
@@ -2619,13 +2641,8 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 		var one := Bag.empty(1)
 		Bag.pour(slots, slot, one, many)
 		into[to] = one[0]
-	elif Carry.pour_like_in(slots, slot, bar, many) == 0:
-		return no_room()
-	if Things.is_loose(state.builds[id].what):
-		change({"do": "placed", "by": name, "id": id})
-	set_build(id, {"slots": slots})
-	set_carried(name, bar)
-	return ""
+		return true
+	return Carry.pour_like_in(slots, slot, bar, many) > 0
 
 
 # Puts some of a stack down on the ground, as a pile of its own.
@@ -2832,29 +2849,125 @@ func _empty_box(name: String, id: int) -> String:
 	return ""
 
 
-# Everything rotten or burnt they carry, and hot plates gone cold in their hands, into a wheelie bin they can reach.
-func throw_in_bin(name: String, id: int) -> String:
+func _why_not_bin(name: String, id: int) -> String:
 	if not state.builds.has(id) or state.builds[id].left > 0:
 		return GONE
-	if state.builds[id].what != "bin":
+	if state.builds[id].what != Bin.WHAT:
 		return NONSENSE
-	var off := why_not_reach(name, state.builds[id])
+	return why_not_reach(name, state.builds[id])
+
+
+# Whether someone has anything rotten or burnt on them, or a hot plate gone cold in their hands, for the bin.
+static func has_waste(person: Dictionary) -> bool:
+	return Ages.rotten_in(Carry.everything(person)) > 0 or not _cold_plates_gone(person).is_empty()
+
+
+# Everything rotten or burnt they carry, and hot plates gone cold in their hands, into a wheelie bin they can reach.
+func throw_in_bin(name: String, id: int) -> String:
+	var off := _why_not_bin(name, id)
 	if off != "":
 		return off
 	var carry := Carry.copy(state.people[name])
-	var many := 0
+	var waste := {}
 	for item: String in [Ages.ROTTEN, Ages.BURNT]:
-		many += Carry.take(carry, item, Carry.count(carry, item))
+		waste[item] = Carry.take(carry, item, Carry.count(carry, item))
+	var has_some: bool = waste.values().max() > 0
 	var hands := _cold_plates_gone(state.people[name])
-	if many <= 0 and hands.is_empty():
+	if not has_some and hands.is_empty():
 		return NOTHING_ROTTEN
-	if many > 0:
+	if has_some:
 		set_carried(name, carry)
 	if not hands.is_empty():
-		many += state.people[name].get("plates", []).size() - hands.plates.size()
+		waste[Ages.ROTTEN] += state.people[name].get("plates", []).size() - hands.plates.size()
 		set_person(name, hands)
-	throw_away(many)
+	throw_away(id, waste)
 	return ""
+
+
+# Anything in someone's hotbar or backpack into a bin, till it's full. Asking first about what's dear is up to the one
+# throwing it: it's all there to take out again till the end of the day. item is what they meant, so a slot that's changed
+# since loses nothing.
+func _bin_put(name: String, id: int, slot: int, many: int, list: String, item: String) -> String:
+	var off := _why_not_bin(name, id)
+	if off != "":
+		return off
+	var carry := carried(name)
+	if not list in ["bar", "pack"] or many < 1:
+		return NONSENSE
+	if not _is_there(carry, list, slot, item):
+		return GONE
+	if Ages.is_waste(item):
+		var gone := mini(many, carry[list][slot].count)
+		Bag.take_from(carry[list], slot, gone)
+		set_carried(name, carry)
+		throw_away(id, {item: gone})
+		return ""
+	var rubbish := Bin.rubbish(state.builds[id])
+	if Bag.pour_like(carry[list], slot, rubbish, many) == 0:
+		return BIN_FULL
+	set_build(id, {"rubbish": rubbish})
+	set_carried(name, carry)
+	return ""
+
+
+# Something back out of a bin. drop is as in _fetch.
+func _bin_take(name: String, id: int, slot: int, many: int, item: String, drop: Dictionary) -> String:
+	var off := _why_not_bin(name, id)
+	if off != "":
+		return off
+	var rubbish := Bin.rubbish(state.builds[id])
+	if many < 1 or slot < 0 or slot >= rubbish.size() or rubbish[slot] == null or rubbish[slot].item != item:
+		return GONE
+	var had := Bag.count(rubbish, item)
+	var carry := carried(name)
+	if not _into_bag(rubbish, slot, carry, many, drop):
+		return no_room()
+	# So throwing the same rotten food out over and over only counts once.
+	if Ages.is_waste(item):
+		today.thrown_out = maxi(today.thrown_out - (had - Bag.count(rubbish, item)), 0)
+	set_build(id, {"rubbish": rubbish})
+	set_carried(name, carry)
+	return ""
+
+
+# The plates in someone's hands into a bin. A cold dish comes out again as it would from a crate, and a hot one's rotten food.
+func _bin_plates(name: String, id: int) -> String:
+	var off := _why_not_bin(name, id)
+	if off != "":
+		return off
+	var person: Dictionary = state.people[name]
+	var plates: Array = person.get("plates", [])
+	if plates.is_empty():
+		return NO_PLATES
+	var rubbish := Bin.rubbish(state.builds[id])
+	var old: Array = person.get("old_plates", []).duplicate()
+	var home_made: Array = person.get("home_plates", []).duplicate()
+	var hot := 0
+	for dish: String in plates:
+		if Dishes.is_hot(dish):
+			hot += 1
+			continue
+		var like := {"day": Ages.today - 1 if dish in old else Ages.today}
+		if dish in home_made:
+			like[Ages.HOME] = true
+		old.erase(dish)
+		home_made.erase(dish)
+		if Bag.put(rubbish, dish, 1, like) > 0:
+			return BIN_FULL
+	set_build(id, {"rubbish": rubbish})
+	set_person(name, {"plates": [], "old_plates": [], "home_plates": [], "warm": []})
+	if hot > 0:
+		throw_away(id, {Ages.ROTTEN: hot})
+	return ""
+
+
+# Every bin, at the end of the day.
+func _empty_bins() -> void:
+	var held := Discovered.held(state)
+	for id: int in state.builds.keys():
+		var build: Dictionary = state.builds[id]
+		if build.what == Bin.WHAT and not build.get("rubbish", []).is_empty():
+			set_build(id, {"rubbish": Bin.after_emptying(build, held, state.people.size())})
 
 
 # Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
@@ -2885,11 +2998,23 @@ static func _cold_plates_gone(person: Dictionary) -> Dictionary:
 # Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks
 # this too, to show the button, and the host checks it again.
 static func why_no_bin(on: Dictionary, build: Dictionary) -> String:
+	return "" if bin_near(on, build) != 0 else NO_BIN
+
+
+# The closest finished wheelie bin to some storage, near enough to throw its rotten food into, or 0.
+static func bin_near(on: Dictionary, build: Dictionary) -> int:
 	var from := Plot.middle_of(build)
-	for other: Dictionary in on.builds.values():
-		if other.what == "bin" and other.left <= 0 and from.distance_to(Plot.middle_of(other)) <= BIN_REACH:
-			return ""
-	return NO_BIN
+	var best := 0
+	var least := BIN_REACH
+	for id: int in on.builds:
+		var other: Dictionary = on.builds[id]
+		if other.what != Bin.WHAT or other.left > 0:
+			continue
+		var far := from.distance_to(Plot.middle_of(other))
+		if far <= least and (best == 0 or far < least):
+			best = id
+			least = far
+	return best
 
 
 # All the rotten and burnt food in some storage, and a hotbox's dried-out food, to a bin near it.
@@ -2905,24 +3030,29 @@ func throw_out(name: String, id: int) -> String:
 	if off != "":
 		return off
 	var slots: Array = state.builds[id].slots.duplicate(true)
-	var many := 0
+	var waste := {}
 	for item: String in [Ages.ROTTEN, Ages.BURNT]:
-		many += Bag.take(slots, item, Bag.count(slots, item))
+		waste[item] = Bag.take(slots, item, Bag.count(slots, item))
 	if Hot.dried_in(state.builds[id]) > 0:
 		for i in slots.size():
 			if slots[i] != null and Dishes.is_hot(slots[i].item) and not Hot.slot_is_hot(slots[i]):
-				many += slots[i].count
+				waste[Ages.ROTTEN] += slots[i].count
 				slots[i] = null
-	if many <= 0:
+	if waste.values().max() <= 0:
 		return NOTHING_ROTTEN_IN
 	set_build(id, {"slots": slots})
-	throw_away(many)
+	throw_away(bin_near(state, state.builds[id]), waste)
 	return ""
 
 
-# Rotten or burnt food gone in a bin, by hand or by staff: counted for the morning.
-func throw_away(many: int) -> void:
-	today.thrown_out += many
+# Rotten or burnt food, {item: many}, gone in a bin, by hand or by staff: counted for the morning. A full bin still takes it,
+# and what there's no room to show is gone.
+func throw_away(bin: int, waste: Dictionary) -> void:
+	var rubbish := Bin.rubbish(state.builds[bin])
+	for item: String in waste:
+		Bag.put(rubbish, item, waste[item])
+		today.thrown_out += waste[item]
+	set_build(bin, {"rubbish": rubbish})
 
 
 # Only a seat: storage sells or not by its zone.
@@ -3482,6 +3612,7 @@ func end_day() -> void:
 		put_out_of_hand(name)
 	ageing.run()
 	today.rotted += kitchen.spoil()
+	_empty_bins()
 	# Before wages, so a shop nobody emptied still pays them.
 	_sweep_boxes()
 	var wages := staff.pay()

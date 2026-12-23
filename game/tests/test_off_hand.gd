@@ -93,7 +93,7 @@ func test_an_old_save_has_an_empty_off_hand(t):
 	start()
 	me().erase("off_hand")
 	me().erase("light_on")
-	t.eq(land.request(SAM, "light", {}), Homestead.NOTHING_TO_LIGHT, "")
+	t.eq(land.request(SAM, "light", {}), Homestead.NO_FLASHLIGHT, "")
 	t.eq(me().get("light_on", false), false, "")
 	var saved := land.saved()
 	var back := Homestead.new(saved.state, saved.today)
