@@ -14,8 +14,8 @@ func _reset() -> void:
 
 
 func test_lives_match_the_spec(t):
-	t.eq(Ages.LIVES.tomatoes, {"shelf": 96.0, "fridge": 192.0}, "tomatoes")
-	t.eq(Ages.LIVES.lettuces, {"shelf": 72.0, "fridge": 144.0}, "lettuces")
+	t.eq(Ages.LIVES.tomatoes, {"shelf": 168.0, "fridge": 336.0}, "tomatoes")
+	t.eq(Ages.LIVES.lettuces, {"shelf": 144.0, "fridge": 288.0}, "lettuces")
 	t.eq(Ages.LIVES.pumpkins, {"shelf": 240.0, "fridge": 240.0}, "pumpkins")
 	t.eq(Ages.LIVES.loaves, {"shelf": 96.0, "fridge": 192.0}, "loaves")
 	t.ok(Things.ITEMS.has(Ages.ROTTEN), "rotten food is an item")
@@ -25,7 +25,7 @@ func test_lives_match_the_spec(t):
 
 func test_stamp_now(t):
 	_clock(1, 30.0)
-	t.eq(Ages.stamp("tomatoes", "shelf"), {"day": 1, "off": 126.0, "at": "shelf"}, "food")
+	t.eq(Ages.stamp("tomatoes", "shelf"), {"day": 1, "off": 198.0, "at": "shelf"}, "food")
 	t.eq(Ages.stamp("garden_salad", "fridge"), {"day": 1}, "a dish has only its day")
 	t.eq(Ages.stamp("planks", "shelf"), {}, "not food")
 	_reset()
@@ -37,7 +37,7 @@ func test_fridge_halves_the_rate(t):
 	slot["item"] = "tomatoes"
 	_clock(2, 54.0)
 	var in_fridge: Dictionary = Ages.moved(slot, "fridge")
-	t.eq(in_fridge.off, 54.0 + 0.75 * 192.0, "three quarters left, spread over the fridge's life")
+	t.eq(in_fridge.off, 54.0 + 288.0, "six sevenths left, spread over the fridge's life")
 	t.eq(in_fridge.at, "fridge", "now in a fridge")
 	t.eq(in_fridge.day, 1, "still from day 1")
 	_reset()
@@ -90,6 +90,6 @@ func test_place_of(t):
 
 func test_a_place_with_no_row_lasts_as_long_as_a_fridge(t):
 	_clock(1, 30.0)
-	t.eq(Ages.stamp("tomatoes", "freezer").off, 30.0 + 192.0, "a freezer, for now")
-	t.eq(Ages.life("tomatoes", "shelf"), 96.0, "a known place")
+	t.eq(Ages.stamp("tomatoes", "freezer").off, 30.0 + 336.0, "a freezer, for now")
+	t.eq(Ages.life("tomatoes", "shelf"), 168.0, "a known place")
 	_reset()

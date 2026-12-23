@@ -6,10 +6,11 @@ extends RefCounted
 # day. Food with none of these counts as fresh today.
 
 const _LIVES := {
-	"lettuces": {"shelf": 72.0, "fridge": 144.0},
-	"radishes": {"shelf": 72.0, "fridge": 144.0},
-	"strawberries": {"shelf": 72.0, "fridge": 144.0},
-	"tomatoes": {"shelf": 96.0, "fridge": 192.0},
+	# Long enough that whichever's ripe first is still good once the slowest thing it goes in a dish with is ripe too.
+	"lettuces": {"shelf": 144.0, "fridge": 288.0},
+	"radishes": {"shelf": 144.0, "fridge": 288.0},
+	"strawberries": {"shelf": 144.0, "fridge": 288.0},
+	"tomatoes": {"shelf": 168.0, "fridge": 336.0},
 	"loaves": {"shelf": 96.0, "fridge": 192.0},
 	"wraps": {"shelf": 96.0, "fridge": 192.0},
 	"pumpkins": {"shelf": 240.0, "fridge": 240.0},

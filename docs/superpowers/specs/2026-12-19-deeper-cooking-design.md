@@ -344,8 +344,9 @@ menu. A crew running today's four cold dishes would lose about 38% of its hungry
 
 | Food | On a shelf, in a crate, in hand or on the sign | In a fridge | In a freezer |
 |---|---|---|---|
-| Lettuces, radishes, strawberries | 3 days | 6 days | – |
-| Tomatoes, loaves, wraps | 4 days | 8 days | – |
+| Lettuces, radishes, strawberries | 6 days *(was 3)* | 12 days *(was 6)* | – |
+| Tomatoes | 7 days *(was 4)* | 14 days *(was 8)* | – |
+| Loaves, wraps | 4 days | 8 days | – |
 | Pumpkins, pineapples, potatoes | 10 days | 10 days | – |
 | Cold dishes, the sandwich, cut chips | 1 night | 2 nights *(today's rule, kept)* | – |
 | Hot dishes and cooked food (hot chips, wings, pies, toasties, steak and chips, lasagne, a cooked steak) | 1 night | not taken: hot food doesn't go in a fridge | – |
@@ -353,6 +354,8 @@ menu. A crew running today's four cold dishes would lose about 38% of its hungry
 | Frozen chips, pies, lasagne | thaws, then 1 day | 2 days | 30 days |
 | Rotten food, burnt food | forever | forever | – |
 
+  *(The garden's own were made longer on 23 December 2026, at the owner's ask: what's ripe first was close to going bad by the time
+  the rest was.)*
   *(my call, agreed by the owner. "Days" are game days, about 24 real minutes each, and the night counts too.)*
 - **The age is a share of its life used up.** A food uses up its life at the rate of wherever it is. A tomato that spends a
   day on a shelf and then goes in the fridge has a quarter of its life gone, and the rest goes half as fast.

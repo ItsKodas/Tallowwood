@@ -1,7 +1,7 @@
 class_name Tutorial
 extends RefCounted
 
-# The first-days guide: one small goal at a time, from starting the first day to selling the first garden salad. It watches
+# The first-days guide: one small goal at a time, from starting the first day to selling the first garden salad and picking the first crop. It watches
 # the land, so whoever does a step does it for everyone, and there's nothing to click through. The host checks the step
 # that's showing about once a second, and moves it on with a "tutorial" change, so it saves and syncs like anything else.
 #
@@ -10,7 +10,7 @@ extends RefCounted
 #
 # state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, from, sold, made_salad, sold_salad}, only on land started with
 # the guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
-# for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad and sold_salad are set by the
+# for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad, sold_salad and picked are set by the
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
 # about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
 # whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. from is the first id a build
@@ -109,10 +109,10 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "glass", "words": "Order glass from Bev's on your phone {phone}", "mark": {"does": "order", "from": "glass", "item": "glass"}},
 		{"id": "fridge", "words": "Build a fridge near the bell", "needs": ["glass"], "mark": {"does": "build", "what": "fridge"},
 			"tip": "Hold {use_facing} at a pallet to unpack it all."}]},
-	{"id": "pick", "title": "Pick your crops", "about": "Click a ripe one to pick it. Keep them on you: the shop could sell them from a crate.", "tasks": [
-		{"id": "lettuces", "words": "Pick a lettuce", "mark": {"does": "pick", "crop": "lettuces"}},
-		{"id": "tomatoes", "words": "Pick a tomato", "mark": {"does": "pick", "crop": "tomatoes"}},
-		{"id": "radishes", "words": "Pick a radish", "mark": {"does": "pick", "crop": "radishes"}}]},
+	{"id": "farmer", "title": "Something to start with", "about": "Your crops need a few days yet. Someone's heard you've got a kitchen, and has some to spare.", "tasks": [
+		{"id": "farmer_came", "words": "Wait for a farmer to come by, 7 am to 6 pm"},
+		{"id": "farmer_met", "words": "Click them to talk", "needs": ["farmer_came"], "mark": {"does": "farmer"},
+			"tip": "Keep what they give you on you, or in the fridge. The shop could sell it from a crate."}]},
 	{"id": "salad", "title": "Make a garden salad", "about": "One of each crop makes %d salads. They go in the fridge." % Dishes.RECIPES[SALAD].gives, "tasks": [
 		{"id": "begun", "words": "Click the prep table and pick Garden salad", "mark": {"does": "use", "what": "prep_table"}},
 		{"id": "made", "words": "Follow the steps to make it", "needs": ["begun"], "mark": {"does": "use", "what": "prep_table"}}]},
@@ -120,6 +120,9 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "carried", "words": "Click the fridge and take a salad", "mark": {"does": "use", "what": "fridge"}},
 		{"id": "ordered", "words": "Stand behind the bell till a driver orders one", "needs": ["carried"], "mark": {"does": "behind_bell"}},
 		{"id": "served", "words": "Click the bell to serve it", "needs": ["ordered"], "mark": {"does": "use", "what": "bell"}}]},
+	{"id": "pick", "title": "Pick your own crop", "about": "From here on you grow your own. Water them every day, and radishes are ready first.", "tasks": [
+		{"id": "picked", "words": "Click a ripe crop to pick it", "mark": {"does": "pick"},
+			"tip": "Vegies last about twice as long in the fridge."}]},
 ]
 
 # The controls, before the crew's list, once the day's started and there's something to control. Everyone does their own, on
@@ -163,7 +166,7 @@ static func step_of(state: Dictionary) -> int:
 # A save that's been tampered with, or broken, loses its guide rather than showing nonsense. Nothing is added.
 static func drop_bad(state: Dictionary) -> void:
 	var guide: Variant = state.get("tutorial")
-	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool):
+	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool and guide.get("picked", false) is bool):
 		state.erase("tutorial")
 	elif guide is Dictionary and not (guide.get("ticks", []) is Array and guide.get("ticks", []).all(func(id): return id is String)):
 		guide.erase("ticks")
@@ -183,6 +186,9 @@ static func fill_in(state: Dictionary) -> void:
 		guide.shack = false
 		if step_of(state) > step_at("workbench"):
 			guide.step = mini(guide.step + SHACK_STEPS.size(), STEPS.size())
+	# From before the farmer came by, when picking came before the first salad.
+	if not guide.has("picked"):
+		guide.picked = step_of(state) > step_at("farmer") or CROPS.any(func(item): return have(state, item) > 0)
 	if not guide.has("ticks"):
 		guide.ticks = ticked(state, step_of(state))
 	if not guide.has("controls"):
@@ -250,6 +256,8 @@ const SHACK_KITCHEN := "Salads are made at a prep table, kept in a fridge and so
 
 
 static func has_step(state: Dictionary, step: int) -> bool:
+	if STEPS[step - 1].id == "farmer":
+		return state.has("farmer")
 	return state.get("tutorial", {}).get("shack", false) or not STEPS[step - 1].id in SHACK_STEPS
 
 
@@ -395,8 +403,10 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return state.get("staff", {}).values().any(func(one): return one.get("worked", 0.0) > 0.0)
 		"glass":
 			return have(state, "glass") > 0 or is_coming(state, "glass")
-		"lettuces", "tomatoes", "radishes":
-			return have(state, id) > 0
+		"farmer_came":
+			return Farmer.waiting_id(state) != 0
+		"picked":
+			return state.get("tutorial", {}).get("picked", false)
 		"begun":
 			return state.get("prepping", {}).values().any(func(job): return job.get("dish", "") == SALAD)
 		"carried":
@@ -445,9 +455,9 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			# and this one's never met before it's shown.
 			return step == step_of(state) and state.builds.keys().any(func(id): return id >= guide.get("from", 0) and state.builds[id].what == "stump" and state.builds[id].left <= 0)
 		"plant":
-			return made or is_done(state, "planted") or CROPS.any(func(item): return have(state, item) > 0)
+			return is_done(state, "planted") or is_done(state, "picked")
 		"water":
-			return made or is_done(state, "watered") or state.soil.values().any(func(soil): return Garden.is_ripe(soil, state.day))
+			return is_done(state, "picked") or is_done(state, "watered") or state.soil.values().any(func(soil): return Garden.is_ripe(soil, state.day))
 		"sell":
 			return guide.get("sold", false) or state.get("takings", {}).get("paid", 0) > 0
 		"hire":
@@ -456,8 +466,10 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			return state.get("staff", {}).values().any(func(one): return one.get("worked", 0.0) >= WORKED)
 		"kitchen":
 			return KITCHEN.all(func(what): return _is_built(state, what))
+		"farmer":
+			return Farmer.has_been(state)
 		"pick":
-			return made or CROPS.all(func(item): return have(state, item) > 0)
+			return is_done(state, "picked")
 		"salad":
 			return made or have(state, SALAD) > 0
 		"serve":
@@ -537,8 +549,16 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 		"glass":
 			if state.money < glass_cost():
 				return "Glass costs $%d, delivered. Click the honesty box to bank its money." % glass_cost()
-		"lettuces", "tomatoes", "radishes":
-			return _crop_line(state, task.id)
+		"farmer_came":
+			if not _is_built(state, "fridge"):
+				return "You need a fridge first."
+			if not Farmer.is_about(state.hour):
+				return "It's late. Sleep, and they'll come tomorrow."
+		"farmer_met":
+			if Farmer.waiting_id(state) == 0:
+				return Farmer.GONE
+		"picked":
+			return _crop_line(state)
 		"begun", "made":
 			for item in CROPS:
 				if have(state, item) == 0:
@@ -786,15 +806,14 @@ static func _bell_line(state: Dictionary) -> String:
 	return QUIET if _is_dark(state) else ""
 
 
-static func _crop_line(state: Dictionary, item: String) -> String:
-	# Any that are ripe and still to pick will do first.
+static func _crop_line(state: Dictionary) -> String:
 	if not ripe_wanted(state).is_empty():
 		return ""
-	if not _is_growing(state, item):
-		return "No %s growing. Plant more, or order some from Kerr's {phone}." % Things.ITEMS[item].name.to_lower()
+	if not has_crops(state):
+		return "Nothing's growing. Plant some more seeds."
 	var soonest := -1
 	for soil: Dictionary in state.soil.values():
-		if soil.get("what", "") == item and not Garden.is_dead(soil):
+		if Garden.is_planted(soil) and not Garden.is_dead(soil):
 			var left := Garden.days_left(soil, state.day)
 			soonest = left if soonest == -1 else mini(soonest, left)
 	if soonest <= 0:
@@ -803,15 +822,9 @@ static func _crop_line(state: Dictionary, item: String) -> String:
 	return line if line != "" else "Ripe in %d %s." % [soonest, "day" if soonest == 1 else "days"]
 
 
-# The crops still to pick on the step that's showing that have a ripe one now.
+# The crops with a ripe one now.
 static func ripe_wanted(state: Dictionary) -> Array:
-	var ticks := ticked(state, step_of(state))
-	return CROPS.filter(func(crop): return not crop in ticks and state.soil.values().any(func(soil): return soil.get("what", "") == crop and Garden.is_ripe(soil, state.day)))
-
-
-# Whether a crop of this is in the ground and alive.
-static func _is_growing(state: Dictionary, crop: String) -> bool:
-	return state.soil.values().any(func(soil): return soil.get("what", "") == crop and not Garden.is_dead(soil))
+	return Things.PRODUCE.filter(func(crop): return state.soil.values().any(func(soil): return soil.get("what", "") == crop and Garden.is_ripe(soil, state.day)))
 
 
 # Whether an order on its way brings some of this.
@@ -826,7 +839,7 @@ static func glass_cost() -> int:
 
 # What's wrong in the garden, from when there's something planted until the crops are picked, or "".
 static func _garden_line(state: Dictionary, at: String) -> String:
-	if not at in ["water", "sell", "hire", "work", "kitchen", "pick"]:
+	if not at in ["water", "sell", "hire", "work", "kitchen", "farmer", "salad", "serve", "pick"]:
 		return ""
 	var dead := false
 	for cell: Vector2i in state.soil:

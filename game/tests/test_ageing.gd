@@ -44,7 +44,7 @@ func test_unstamped_gets_stamped(t):
 	_at(1, 10.0)
 	var id := crate_of([{"item": "lettuces", "count": 3}])
 	land.ageing.run()
-	t.eq(slot_of(id), {"item": "lettuces", "count": 3, "day": 1, "off": 106.0, "at": "shelf"}, "stamped for a shelf, 72 hours on")
+	t.eq(slot_of(id), {"item": "lettuces", "count": 3, "day": 1, "off": 178.0, "at": "shelf"}, "stamped for a shelf, 144 hours on")
 	_reset()
 
 
@@ -127,8 +127,8 @@ func test_rotting_in_hands(t):
 	land.ageing.run()
 	var bar: Array = land.state.people[SAM].bar
 	var at := bar.find(bar.filter(func(slot): return slot != null and slot.item == "tomatoes")[0])
-	t.eq(bar[at].get("off"), 130.0, "tomatoes in hands are stamped for a shelf")
-	_at(5, 10.0)
+	t.eq(bar[at].get("off"), 202.0, "tomatoes in hands are stamped for a shelf")
+	_at(8, 10.0)
 	land.ageing.run()
 	t.eq(land.state.people[SAM].bar[at], {"item": "rotten_food", "count": 4}, "rotten in place")
 	t.eq(bar_count(SAM, "tomatoes"), 0, "")
@@ -152,11 +152,11 @@ func test_night_counts(t):
 	_at(1, 22.0)
 	var id := crate_of([{"item": "lettuces", "count": 3}])
 	land.ageing.run()
-	t.near(Ages.hours_left(slot_of(id)), 72.0, "a whole shelf life at bedtime")
+	t.near(Ages.hours_left(slot_of(id)), 144.0, "a whole shelf life at bedtime")
 	land.end_day()
 	t.eq([land.state.day, land.state.hour], [2, Day.STARTS], "the morning")
-	t.eq(slot_of(id).get("off"), 118.0, "still going off when it did")
-	t.near(Ages.hours_left(slot_of(id)), 64.0, "8 hours older")
+	t.eq(slot_of(id).get("off"), 190.0, "still going off when it did")
+	t.near(Ages.hours_left(slot_of(id)), 136.0, "8 hours older")
 	_reset()
 
 

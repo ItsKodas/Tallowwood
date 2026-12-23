@@ -7,6 +7,11 @@ version, and the title screen says which one you've got.
 
 - The guide asks for enough wood for everything you build up to the first watering. It used to leave you short for the
   shack's floor, walls and roof.
+- A farmer drops by once, soon after you build your first fridge, with lettuces, tomatoes and radishes to make your first salads
+  from while your own crops grow. They come whether or not the guide's on.
+- The guide has you meet the farmer and sell a salad first, and pick your own crop last, so you're not left waiting on the garden.
+- Lettuces, radishes and strawberries last 6 days, or 12 in a fridge, and tomatoes last 7 days, or 14. That's about twice as
+  long as before, so what's ripe first is still good when the rest is ready.
 - Throw anything in the wheelie bin, not just rotten food. Open it to click or drag things in, or right click it with
   something in your hand. Anything expensive asks if you're sure first.
 - You can look through the bin and take things back till the end of the day, when it's emptied. The axe, pickaxe and

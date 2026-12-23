@@ -173,6 +173,8 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			_mark_stock(state)
 		"applicant":
 			at = _main.above_speaker(state.get("applicant", {}).get("id", 0))
+		"farmer":
+			at = _main.above_speaker(Farmer.waiting_id(state))
 		"staff":
 			_mark_staff(state)
 		"order":
