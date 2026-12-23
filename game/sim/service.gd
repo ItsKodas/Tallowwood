@@ -487,7 +487,13 @@ func bring(name: String, id: int) -> String:
 	_from.erase(id)
 	_taker.erase(id)
 	home.change({"do": "money", "money": state.money + paid})
-	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}.merged({"took": took} if took != name else {}))
+	var sale := {"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}
+	if took != name:
+		sale.took = took
+	# They paid for goods first, so they're counted already.
+	if home.traffic.has_bought(id):
+		sale.extra = true
+	home.change(sale)
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:
