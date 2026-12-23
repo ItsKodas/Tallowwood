@@ -85,6 +85,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them.
+- `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world itself:
+  `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a clear midday
+  with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on opening and
+  closing, so it can't be left behind. Never change the world for the map any other way. `MapMarks` puts everyone's place and
+  name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the map: a dot under a box has an arrow beside
+  it. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
+  the world does. `Main._draw_whole_place()` draws all of a place once while nobody can see it, so the map opens without a hitch.
+- `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
@@ -222,7 +230,8 @@ with `world.take_changes()`. It sends them to everyone in `changes` messages, up
 **10. Every PC hears it.** On anyone else's PC, `Session._hear_host()` gets `changes`, applies each with
 `Homestead.apply(state, change)`, then emits `Session.changed`. So when `changed` fires, `state` already has the change, on
 every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a build, `_crosses` redraws marks, and
-`worker.heard()` lets my jobs see what's done. Other panels and the map listen to `Session.changed` themselves.
+`worker.heard()` lets my jobs see what's done. Other panels listen to `Session.changed` themselves, and the map looks at
+`state` a few times a second while it's open.
 
 ### Adding a request
 
@@ -374,6 +383,9 @@ What draws it is in `view/mine/`:
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
   is moved. `Folks.walks_on` does the walking, and only while no key is down. A deposit and a lantern both in reach go by
   `MineHands.score`: whichever's more in front of me has F.
+- `MineMap` (`view/screen/`) paints the map of it. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
+  the blocks with more open than it knew of, and which deposits show. One that's split is drawn open, and one that's collected is gone. Keep it so, or the map would give away what nobody's found. It keeps a picture a
+  block, and draws only when the map moves or something's changed.
 - `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
   would take me there.
 

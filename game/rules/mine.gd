@@ -167,6 +167,16 @@ static func deposit_at(cell: Vector2i) -> Vector2i:
 	return _shown.get(cell, NOWHERE)
 
 
+# Every deposit that shows, by its first tile.
+static func deposits() -> Array[Vector2i]:
+	_have_one()
+	var out: Array[Vector2i] = []
+	for cell: Vector2i in _shown:
+		if _shown[cell] == cell:
+			out.append(cell)
+	return out
+
+
 # How far a spot is from the nearest side of a deposit, in tiles.
 static func far_from_deposit(spot: Vector2, first: Vector2i) -> float:
 	return Plot.far_from(spot, Deposits.tiles(first, kind(first)))

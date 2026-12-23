@@ -122,10 +122,10 @@ func soak(amount: float) -> void:
 
 
 # Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen, and the neon on
-# Ray's front goes with it. The neon glows at night.
-func step(me: Vector2, lamps: float) -> void:
+# Ray's front goes with it. The neon glows at night. lifts_all is for looking into every shop on the map.
+func step(me: Vector2, lamps: float, lifts_all := false) -> void:
 	for rect: Rect2i in _fronts:
-		_fronts[rect].visible = not Rect2(rect).has_point(me)
+		_fronts[rect].visible = not lifts_all and not Rect2(rect).has_point(me)
 	if _glow != null:
 		_glow.visible = lamps > 0.1
 
