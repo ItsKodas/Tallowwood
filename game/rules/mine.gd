@@ -103,11 +103,16 @@ static func _have_one() -> void:
 		use({})
 
 
-# A new block of the hill, which is never anything but rock and hollows. One that's here already may have been dug since, so it stays.
+# A new block of the hill. The host's have just been made and are only rock and hollows, but one that's sent to someone who's just come in
+# may have been dug. One that's here already may have been dug since, so it stays.
 static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
 	_have_one()
-	if not _hill.has(block):
-		_hill[block] = rock.duplicate()
+	if _hill.has(block):
+		return
+	_hill[block] = rock.duplicate()
+	var dug := Hill.floor_in(block, rock)
+	if not dug.is_empty():
+		open_up(dug)
 
 
 # These tiles have just been opened up. Only ever told of rock turning to floor, so everything's mended for those tiles alone.

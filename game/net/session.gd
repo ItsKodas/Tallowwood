@@ -71,6 +71,11 @@ const OLD_VERSION := "You've got an older version. Ask for the new zip."
 const FULL := "There's no room. Ten is the most."
 const SAME_PC := "This PC is already hosting."
 const WRONG := "That isn't right."
+# The mine's hill for someone who's just come in: how many blocks go at a time, how often, and how many lots can be on their way at once,
+# so everything else still gets through on a slow line.
+const HILL_BLOCKS := 32
+const HILL_SECONDS := 0.05
+const HILLS_ON_THE_WAY := 4
 const TOO_BIG := "This land's grown too big to send."
 const TOO_MANY := "Too many wrong tries. Wait a minute."
 const NOT_FRIEND := "Only the host's Steam friends can join this game."
@@ -148,6 +153,11 @@ var _host_name := ""
 # The host's only.
 var _tokens := {}
 var _peer_of := {}
+# {peer: what's still to go to them of the mine's hill}: see _whole_hill. And for a player, whether there's still some to come, and what's
+# happened to it since I came in.
+var _hill_for := {}
+var _waits_for_hill := false
+var _since_hill: Array[Dictionary] = []
 # {peer: {seconds, hello, salt}}
 var _strangers := {}
 # See Door.read.
@@ -448,8 +458,10 @@ func leave() -> void:
 	_quiet = 0.0
 	was_kicked = false
 	_host_name = ""
-	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _doings, _pings, _took, _kicked]:
+	for list in [_waits, _peer_of, _strangers, _wrong, _latencies, _doings, _pings, _took, _kicked, _hill_for]:
 		list.clear()
+	_waits_for_hill = false
+	_since_hill.clear()
 
 
 # False if it couldn't be asked at all, so no answer will come. The tag comes back with the answer, in answer_tag, so
@@ -540,6 +552,8 @@ func _step_host(seconds: float) -> void:
 	_tell_changes()
 	if _link != link:
 		return
+	if _is_time("hill", seconds, HILL_SECONDS):
+		_send_hills()
 	if _is_time("places", seconds, PLACE_SECONDS):
 		_tell_everyone("places", {"places": _places_here()})
 	if _is_time("traffic", seconds, TRAFFIC_SECONDS):
@@ -630,6 +644,11 @@ static func fitted_traffic(traffic: Dictionary, kept := 0) -> Dictionary:
 func _tell_changes(welcomed := Link.HOST) -> void:
 	var link := _link
 	var changes := world.take_changes()
+	for change in changes:
+		if change.do == "person" and change.person.get("where") == Mine.IN_MINE:
+			_send_all_hill(_peer_of.get(change.name, 0))
+		elif is_new_hill(change):
+			_hill_for.clear()
 	for from in range(0, changes.size(), MOST_CHANGES_AT_ONCE):
 		_tell_everyone("changes", {"changes": changes.slice(from, from + MOST_CHANGES_AT_ONCE)}, welcomed)
 	for change in changes:
@@ -835,7 +854,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 		if knock.kind == Door.PASSWORD:
 			_wrong[house] = {"count": count + 1, "seconds": WRONG_SECONDS}
 	# Better told than left waiting for a land they can't open.
-	if why == "" and Messages.is_too_big("welcome", {"state": state}):
+	if why == "" and Messages.is_too_big("welcome", {"state": _without_hill()}):
 		why = TOO_BIG
 	if why != "":
 		_refuse(peer, why)
@@ -849,8 +868,66 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 	_tell_changes(peer)
 	if _link != link:
 		return
-	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": state, "party": _party, "steam_host": steam_host(), "is_new": is_new})
+	_link.send([peer], "welcome", {"player": player, "position": _places[player].position, "facing": _places[player].facing, "state": _without_hill(), "party": _party, "steam_host": steam_host(), "is_new": is_new})
 	_link.send([peer], "invite_only", {"on": invite_only})
+	_hill_for[peer] = _whole_hill()
+
+
+# The mine's hill for whoever's just come in.
+
+# The state for a welcome: only the blocks round the way in, and nothing of what's in the old shafts. The rest comes after: see _send_hills.
+func _without_hill() -> Dictionary:
+	var out := state.duplicate()
+	out.mine = state.mine.duplicate()
+	out.mine.hill = {}
+	for block in Hill.FIRST_BLOCKS:
+		out.mine.hill[block] = state.mine.hill[block]
+	out.mine.old = {}
+	return out
+
+
+# All of it, as it is right now, for _send_hills to send bit by bit: {blocks: {block: its rock}, old: {block: {tile: what's there}},
+# left: the blocks still to go, on_the_way: how many lots they haven't said they've got}.
+func _whole_hill() -> Dictionary:
+	var out := {"blocks": state.mine.hill.duplicate(true), "old": {}, "left": state.mine.hill.keys(), "on_the_way": 0}
+	for cell: Vector2i in state.mine.old:
+		out.old.get_or_add(Hill.block_of(cell), {})[cell] = state.mine.old[cell]
+	return out
+
+
+# One more lot to each of them, as long as they're keeping up.
+func _send_hills() -> void:
+	for peer: int in _hill_for.keys():
+		if not peer in _peer_of.values():
+			_hill_for.erase(peer)
+		elif _hill_for[peer].on_the_way < HILLS_ON_THE_WAY:
+			_send_some_hill(peer)
+
+
+func _send_some_hill(peer: int) -> void:
+	var hill: Dictionary = _hill_for[peer]
+	var blocks := {}
+	var old := {}
+	for block: Vector2i in hill.left.slice(0, HILL_BLOCKS):
+		blocks[block] = hill.blocks[block]
+		old.merge(hill.old.get(block, {}))
+	hill.left = hill.left.slice(HILL_BLOCKS)
+	hill.on_the_way += 1
+	var is_last: bool = hill.left.is_empty()
+	_link.send([peer], "hill", {"hill": Hill.pack(blocks), "old": old, "is_last": is_last})
+	if is_last:
+		_hill_for.erase(peer)
+
+
+# They're off to the mine, so they get the lot before they hear that they're there. Nobody's ever in a hill they've only got some of.
+func _send_all_hill(peer: int) -> void:
+	while _hill_for.has(peer):
+		_send_some_hill(peer)
+
+
+# Whether a change is a whole other hill, instead of something happening to the one there is.
+static func is_new_hill(change: Dictionary) -> bool:
+	return change.do == "mine" and change.field == "hill" and not change.has("block") and not change.has("key")
 
 
 # Why they can't come in whatever they know, or "".
@@ -1141,6 +1218,9 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 	match kind:
 		"pong":
 			_hear_pong(peer, player, body.id)
+		"got_hill":
+			if _hill_for.has(peer):
+				_hill_for[peer].on_the_way -= 1
 		"request":
 			var tag: String = body.tag.left(MOST_TAG) if body.get("tag") is String else ""
 			_link.send([peer], "answer", {"action": body.action, "why": world.request(player, body.action, body.args), "tag": tag})
@@ -1181,13 +1261,13 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			Ages.set_clock(state)
 			me = body.player
 			_places[me] = {"position": body.position, "facing": body.facing, "held": "", "work": "", "moves": state.people[me].get("moves", 0)}
+			_waits_for_hill = true
 			joined.emit(body.position, body.facing)
 		"changes":
-			var link := _link
-			for change in body.changes:
-				if _link == link and is_in():
-					Homestead.apply(state, change)
-					changed.emit(change)
+			_hear_changes(body.changes)
+		"hill":
+			if is_in():
+				_hear_hill(body)
 		"answer":
 			answer_tag = body.tag if body.get("tag") is String else ""
 			answered.emit(body.action, body.why)
@@ -1215,6 +1295,38 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			if body.on != _host_invite_only:
 				_host_invite_only = body.on
 				invite_only_changed.emit()
+
+
+func _hear_changes(changes: Array) -> void:
+	var link := _link
+	for change in changes:
+		if _link != link or not is_in():
+			return
+		if _waits_for_hill and change.do == "mine" and change.field == "hill":
+			if not is_new_hill(change):
+				_since_hill.append(change)
+				continue
+			_waits_for_hill = false
+			_since_hill.clear()
+		Homestead.apply(state, change)
+		changed.emit(change)
+
+
+# Some more of the hill, as it was when I came in. What's happened to it since waits until it's all here, then happens in the same order as it
+# did on the host's PC, so it comes out the same.
+func _hear_hill(body: Dictionary) -> void:
+	_link.send([Link.HOST], "got_hill")
+	if not _waits_for_hill:
+		return
+	var blocks := Hill.unpack_blocks(body.hill)
+	for block: Vector2i in blocks:
+		Homestead.apply(state, {"do": "mine", "field": "hill", "block": block, "value": blocks[block]})
+	state.mine.old.merge(body.old)
+	if body.is_last:
+		_waits_for_hill = false
+		var since := _since_hill.duplicate()
+		_since_hill.clear()
+		_hear_changes(since)
 
 
 func _is_time(what: String, seconds: float, every: float) -> bool:
