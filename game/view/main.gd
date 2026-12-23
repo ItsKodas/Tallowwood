@@ -1085,7 +1085,7 @@ func _finding_starts(scenes: Array) -> void:
 	map.close()
 	if build_mode.is_on:
 		build_mode.close()
-	close_panel()
+	put_off_panel()
 	close_wheel(false)
 	hands.stop()
 	hands.let_go()
@@ -1247,7 +1247,7 @@ func _step_mine_dark(delta: float) -> void:
 	others.erase(Session.me)
 	# Whoever's come to find me's one of us too.
 	var finder := _finder_look.beam()
-	var us: Array = [folks.spot] + others.values() + ([] if finder.is_empty() else [finder.at])
+	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
 	_mine_look.step(delta, us)
 	var dark := _mine_look.underground
 	screen.edge_people(us, dark)
@@ -2499,6 +2499,14 @@ func _room_over_bar() -> Rect2:
 	return Rect2(Vector2.ZERO, Vector2(size.x, minf(hud.top_of_bar(), size.y - tray.height()) if build_mode.is_on else hud.top_of_bar()))
 
 
+# Closes whatever's open. New stockpiles it was asking about are asked about again, once I'm back by them.
+func put_off_panel() -> void:
+	var again: Array = panel.ids if panel is StockpilePanel and panel.is_new else []
+	close_panel()
+	for id: int in again:
+		_pile_up(id)
+
+
 # Asking about stockpiles goes to whichever side of them has room, so it's plain which they are. The view never moves for
 # it. It stays where it is until they'd be under it, as when I walk, and closes once I've walked out of sight of them all. In
 # build mode the view goes where I like, so it stays open there.
@@ -2507,11 +2515,7 @@ func _place_beside_piles() -> void:
 	var in_view := _room_over_bar() if build_mode.is_on else Rect2(Vector2.ZERO, size)
 	var seen := choosing.asking().map(_pile_on_screen).filter(func(at): return at.intersects(in_view))
 	if seen.is_empty() and not build_mode.is_on:
-		# New ones are asked about again once I'm back by them.
-		var again: Array = choosing.ids if choosing.is_new else []
-		close_panel()
-		for id: int in again:
-			_pile_up(id)
+		put_off_panel()
 		return
 	if seen.is_empty():
 		if not choosing.is_placed:
@@ -2583,7 +2587,7 @@ func _close_sell() -> void:
 
 
 func _can_ask() -> bool:
-	if not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_out() or map.visible or talk != null or _wheel != null:
+	if not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_out() or _is_down() or map.visible or talk != null or _wheel != null:
 		return false
 	if around.arrival != null or around.has_menu() or around.showing != "" or around.notice.visible:
 		return false
