@@ -4,7 +4,7 @@ extends Node3D
 # The hill over the mine as it's drawn: its rock, the tunnels' floor and the lid of hill over them. It goes on for thousands of tiles, so
 # only what's round me is drawn, in pieces PIECE tiles across, and more's made ahead as I walk, well past the edge of the screen. A tile
 # dug out only makes the shapes of that tile and the ones beside it again, then puts together the pieces they're in: at most A_FRAME of
-# those a frame, the nearest to me first, so nobody's digging stutters.
+# those a frame, the nearest to me first, and one if that's no nearer than AT_ONCE, so nobody's digging or walking stutters.
 #
 # What only changes a tile's looks never touches a shape. How low each tile's cut, what it's made of and how cracked it is are pictures
 # with a dot a tile, which mine_ground.gdshader reads. They cover _window, the tiles round me, and are moved along when I've gone far
@@ -25,6 +25,8 @@ const AROUND := 8
 # _window moves once I'm more than this many pieces off the middle of it, so walking back and forth never has it follow me about.
 const STRAYS := 1
 const A_FRAME := 2
+# In tiles. Past this nobody's looking closely enough to see one come a frame late.
+const AT_ONCE := 20.0
 const PARTS := 3
 # The colours of the stones come round again every this many tiles.
 const STONES_REPEAT := 3
@@ -55,6 +57,8 @@ var _middle := Vector2i.ZERO
 # {its place, in pieces: Piece}, and the ones that want putting together again.
 var _pieces := {}
 var _stale := {}
+# The ones I've left behind. Letting go of all their shapes takes a moment, so they go one a frame.
+var _left_behind: Array[Piece] = []
 # What it is past the pieces, flat, as far as anyone can see.
 var _past := MeshInstance3D.new()
 var _has_lid := true
@@ -144,12 +148,11 @@ func arrive(us: Array) -> void:
 # Once a frame while I'm in the mine.
 func step(seconds: float, us: Array) -> void:
 	has_shifted = _look_round(us[0], STRAYS)
-	for i in mini(A_FRAME, _stale.size()):
-		var nearest: Vector2i = _stale.keys()[0]
-		for piece: Vector2i in _stale:
-			if _far(piece, us[0]) < _far(nearest, us[0]):
-				nearest = piece
-		_put_together(nearest)
+	# Moving _window is enough for one frame.
+	if not has_shifted:
+		_put_some_together(us[0])
+		if not _left_behind.is_empty():
+			_left_behind.pop_back().free()
 	if not _jolts.is_empty():
 		for cell: Vector2i in _jolts.keys():
 			_jolts[cell] -= seconds / JOLTS_FOR
@@ -158,6 +161,17 @@ func step(seconds: float, us: Array) -> void:
 			_show_tile(cell)
 		_tiles_picture.update(_tiles)
 	_show_cuts(us, seconds)
+
+
+func _put_some_together(me: Vector2) -> void:
+	for i in mini(A_FRAME, _stale.size()):
+		var nearest: Vector2i = _stale.keys()[0]
+		for piece: Vector2i in _stale:
+			if _far(piece, me) < _far(nearest, me):
+				nearest = piece
+		if i > 0 and _far(nearest, me) > AT_ONCE * AT_ONCE:
+			return
+		_put_together(nearest)
 
 
 static func _far(piece: Vector2i, me: Vector2) -> float:
@@ -193,8 +207,6 @@ func _look_round(me: Vector2, strays: int) -> bool:
 	_settles = _still_in(_settles)
 	_waits = _still_in(_waits)
 	_low = _still_in(_low)
-	_i_was = []
-	_they_were = []
 	if _kinds_picture == null:
 		_tiles = Image.create_empty(_window.size.x, _window.size.y, false, Image.FORMAT_RGB8)
 		_kinds_picture = ImageTexture.create_from_image(_kinds)
@@ -229,7 +241,8 @@ func _still_in(cells: Dictionary) -> Dictionary:
 
 
 func _drop(piece: Vector2i) -> void:
-	_pieces[piece].queue_free()
+	_pieces[piece].visible = false
+	_left_behind.append(_pieces[piece])
 	_pieces.erase(piece)
 	_stale.erase(piece)
 	went.emit(piece)

@@ -54,6 +54,8 @@ var _lanterns := {}
 # {tile: [its iron, its glass, its halo, whether it's bright]} for the ones that are lit.
 var _flames := {}
 
+# {which side: the post for one on that wall}
+static var _posts := {}
 static var _frame: Mesh
 static var _frame_lit: Mesh
 static var _flame: Mesh
@@ -147,14 +149,12 @@ func _show(cell: Vector2i, way: int) -> void:
 	node.add_child(hung)
 	var at := Lanterns.spot_of(cell, way)
 	if way % Lanterns.DARK != Lanterns.STANDS:
-		var out := -Vector2(Plot.SIDES[way % Lanterns.DARK - 1])
-		var foot := Vector3(out.x, 0.0, out.y) * POST_OUT + Vector3(-out.y, 0.0, out.x) * POST_ALONG
-		var hook_high := HANGS_AT + SIZE.y * HUNG
-		var tall := hook_high + POST_OVER
-		var post := Blocks.new()
-		post.box(foot + Vector3.UP * tall / 2.0, Vector3(POST_WIDE, tall, POST_WIDE), POST)
-		post.box(foot / 2.0 + Vector3.UP * hook_high, Vector3(0.05, 0.05, foot.length() + 0.05), HOOK, Basis(Vector3.UP, atan2(foot.x, foot.z)))
-		node.add_child(post.node())
+		var side := way % Lanterns.DARK - 1
+		if not _posts.has(side):
+			_posts[side] = _post(-Vector2(Plot.SIDES[side]))
+		var post := MeshInstance3D.new()
+		post.mesh = _posts[side]
+		node.add_child(post)
 		hung.position.y = HANGS_AT
 	node.position = Vector3(at.x, 0.0, at.y)
 	# Its handle and the wires either side of the glass face the camera, so they're never across the flame.
@@ -176,6 +176,17 @@ func _show(cell: Vector2i, way: int) -> void:
 		_flames[cell] = [parts[0], parts[1], halo, true]
 	add_child(node)
 	_lanterns[cell] = node
+
+
+# What one on a wall hangs from, with out the way the wall faces.
+static func _post(out: Vector2) -> Mesh:
+	var foot := Vector3(out.x, 0.0, out.y) * POST_OUT + Vector3(-out.y, 0.0, out.x) * POST_ALONG
+	var hook_high := HANGS_AT + SIZE.y * HUNG
+	var tall := hook_high + POST_OVER
+	var blocks := Blocks.new()
+	blocks.box(foot + Vector3.UP * tall / 2.0, Vector3(POST_WIDE, tall, POST_WIDE), POST)
+	blocks.box(foot / 2.0 + Vector3.UP * hook_high, Vector3(0.05, 0.05, foot.length() + 0.05), HOOK, Basis(Vector3.UP, atan2(foot.x, foot.z)))
+	return blocks.mesh()
 
 
 # A little iron lantern on its foot, and the lit glass inside it.
