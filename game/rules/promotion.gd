@@ -30,7 +30,8 @@ const SIGN_SAID := "Sign said %s, mate"
 const NOT_SOLD := "No counter, bell or box sells that."
 const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
-const DIM_WORDS := {"out": "Dim: out of that", "unsold": "Dim: no till sells it now", "closed": "Dim: we're closed"}
+const DIM_WORDS := {"out": "Dim: out of that", "off": "Dim: its till is closed", "unsold": "Dim: no till sells it now",
+	"closed": "Dim: we're closed"}
 # The most fillings a pastry's name has on the sign.
 const FILLINGS_SAID := 2
 
@@ -186,8 +187,19 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 		if is_lit:
 			out.things.append(item)
 		else:
-			out.dim[item] = "out" if tills.any(func(till): return lists(state, till, item, seen)) else "unsold"
+			out.dim[item] = _why_dim(state, item, tills, seen)
 	return out
+
+
+# Why something that isn't on offer is dim while we're open: no till lists it, every till that does is shut, or it's out.
+static func _why_dim(state: Dictionary, item: String, tills: Array, seen: Dictionary) -> String:
+	var why := "unsold"
+	for till: int in tills:
+		if lists(state, till, item, seen):
+			if Tills.is_open_once(state, till, seen):
+				return "out"
+			why = "off"
+	return why
 
 
 static func lit_goods(state: Dictionary) -> Array:
