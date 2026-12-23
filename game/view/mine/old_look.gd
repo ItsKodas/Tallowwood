@@ -1,9 +1,9 @@
 class_name OldLook
-extends MeshInstance3D
+extends Node3D
 
 # What's in the old shafts and pockets people have broken into, in the mine's own cells (see OldWorks): worn rails with bits missing,
-# broken timbers against the walls, and loose stones. None of it's any higher than a knee out on the floor. It's all one shape, made
-# again whenever another's broken into, which isn't often. LanternLook has the old lanterns.
+# broken timbers against the walls, and loose stones. None of it's any higher than a knee out on the floor. There's one shape for each of
+# HillLook's pieces with any in it, made and gone along with that. LanternLook has the old lanterns.
 
 const RAIL := Color("a0705a")
 const SLEEPER := Color("7a5a44")
@@ -14,26 +14,43 @@ const STONE: Array[Color] = [Color("a3948f"), Color("8b7d7c"), Color("b8a9a0")]
 const BY_WALL := 0.36
 
 
-func arrive() -> void:
+# {piece: MeshInstance3D}
+var _pieces := {}
+
+
+func _init(hill: HillLook) -> void:
+	hill.put_together.connect(_show)
+	hill.went.connect(_drop)
+
+
+func _drop(piece: Vector2i) -> void:
+	if _pieces.has(piece):
+		_pieces[piece].queue_free()
+		_pieces.erase(piece)
+
+
+func _show(piece: Vector2i) -> void:
+	_drop(piece)
 	var blocks := Blocks.new()
 	var old: Dictionary = Session.state.get("mine", {}).get("old", {})
 	var luck := RandomNumberGenerator.new()
-	for i: int in old:
-		var cell := Hill.cell_of(i)
-		if not Mine.is_floor(cell):
+	for cell in HillLook.tiles_of(piece):
+		if not old.has(cell):
 			continue
-		luck.seed = i
-		var out := Plot.SIDES[old[i].y]
+		luck.seed = Hill.count_of(cell)
+		var out := Plot.SIDES[old[cell].y]
 		var middle := Vector3(cell.x + 0.5, 0.0, cell.y + 0.5)
 		var turn := Basis(Vector3.UP, -Vector2(out).angle())
-		match old[i].x:
+		match old[cell].x:
 			OldWorks.RAILS, OldWorks.SLEEPERS:
-				_line(blocks, luck, middle, turn, old[i].x == OldWorks.RAILS)
+				_line(blocks, luck, middle, turn, old[cell].x == OldWorks.RAILS)
 			OldWorks.TIMBER:
 				_timber(blocks, luck, middle, turn)
 			OldWorks.STONES:
 				_stones(blocks, luck, middle)
-	mesh = null if blocks.size() == 0 else blocks.mesh()
+	if blocks.size() > 0:
+		_pieces[piece] = blocks.node()
+		add_child(_pieces[piece])
 
 
 # turn has x along the line. A sleeper's slipped here and there, and now and then one rail's gone or lies loose.

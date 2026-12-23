@@ -2,7 +2,8 @@ class_name LanternLook
 extends Node3D
 
 # The lanterns people have hung in the mine, in its own cells, as state.mine.lanterns has them. One on a wall hangs from a post stood by
-# it, so it stays where it is, with something to hold it up, when the wall's cut low.
+# it, so it stays where it is, with something to hold it up, when the wall's cut low. There can be a thousand, so only those where
+# HillLook's drawing are here.
 
 const HANGS_AT := 0.85
 const LIGHT_HIGH := 0.9
@@ -46,12 +47,21 @@ const DROPS_IN := 0.16
 
 # With less of its light than this handed over (see LampList), its glass goes dim, so it never glows over ground that's black.
 const DIM_UNDER := 0.35
+# How far apart along the way to the camera a flame's looked for behind rock.
+const LOOK_STEP := 0.1
 
+var _hill: HillLook
 # {tile: Node3D}
 var _lanterns := {}
 # {tile: [its iron, its glass, its halo, whether it's bright]} for the ones that are lit.
 var _flames := {}
+# {tile: {rock: how high it can be before it hides the flame}} for those, and {tile: true} for the ones that are hidden. A halo's drawn over
+# everything, so without this it would hang in the dark in front of a wall.
+var _in_front := {}
+var _hidden := {}
 
+# {which side: the post for one on that wall}
+static var _posts := {}
 static var _frame: Mesh
 static var _frame_lit: Mesh
 static var _flame: Mesh
@@ -60,28 +70,45 @@ static var _dead: Mesh
 static var _glint: Mesh
 
 
-# Every one of them, as it is now.
+func _init(hill: HillLook) -> void:
+	_hill = hill
+
+
+# Every one of them that's round me, as it is now.
 func arrive() -> void:
-	for i: int in _lanterns:
-		_lanterns[i].queue_free()
-	_lanterns.clear()
-	_flames.clear()
+	for cell: Vector2i in _lanterns.keys():
+		_drop(cell)
+	catch_up()
+
+
+# There's more of the hill to see, and less behind.
+func catch_up() -> void:
+	for cell: Vector2i in _lanterns.keys():
+		if not _hill.shows(cell):
+			_drop(cell)
 	var all := Lanterns.all(Session.state)
-	for i: int in all:
-		_show(i, all[i])
+	for cell: Vector2i in all:
+		if _hill.shows(cell) and not _lanterns.has(cell):
+			_show(cell, all[cell])
+
+
+func _drop(cell: Vector2i) -> void:
+	if _lanterns.has(cell):
+		_lanterns[cell].queue_free()
+		_lanterns.erase(cell)
+		_flames.erase(cell)
+		_in_front.erase(cell)
+		_hidden.erase(cell)
 
 
 func heard(change: Dictionary) -> void:
-	if change.field == "hill" and change.has("key"):
-		return
 	if not change.has("key"):
 		arrive()
 		return
+	if not _hill.shows(change.key):
+		return
 	if change.value == null:
-		if _lanterns.has(change.key):
-			_lanterns[change.key].queue_free()
-			_lanterns.erase(change.key)
-			_flames.erase(change.key)
+		_drop(change.key)
 	else:
 		_show(change.key, change.value)
 		if change.get("did", "") == "found":
@@ -98,11 +125,34 @@ func heard(change: Dictionary) -> void:
 func lights() -> Array:
 	var out := []
 	var all := Lanterns.all(Session.state)
-	for i: int in all:
-		if not Lanterns.is_lit(all[i]):
-			continue
-		var at := Lanterns.spot_of(i, all[i])
-		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": i})
+	for cell: Vector2i in _flames:
+		var at := Lanterns.spot_of(cell, all[cell])
+		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": cell})
+	return out
+
+
+# The rock's changed: which flames are behind a wall that's standing.
+func look_in_front() -> void:
+	for cell: Vector2i in _in_front:
+		_look_in_front(cell)
+
+
+func _look_in_front(cell: Vector2i) -> void:
+	_hidden.erase(cell)
+	for rock: Vector2i in _in_front[cell]:
+		if Mine.is_rock(rock) and _hill.high_at(rock) > _in_front[cell][rock]:
+			_hidden[cell] = true
+	_flames[cell][2].visible = _flames[cell][3] and not _hidden.has(cell)
+
+
+# Each tile between a flame and the camera, as _in_front has them.
+static func _between(flame: Vector3) -> Dictionary:
+	var out := {}
+	var step := Iso.camera_basis().z * LOOK_STEP
+	var at := flame + step
+	while at.y < MineLook.HIGH:
+		out.get_or_add(Vector2i(floori(at.x), floori(at.z)), at.y)
+		at += step
 	return out
 
 
@@ -114,33 +164,30 @@ func show_lit(shown: Array) -> void:
 	for light: Dictionary in shown:
 		if light.has("lantern") and light.share >= DIM_UNDER:
 			bright[light.lantern] = true
-	for i: int in _flames:
-		var one: Array = _flames[i]
-		if one[3] != bright.has(i):
-			one[3] = bright.has(i)
+	for cell: Vector2i in _flames:
+		var one: Array = _flames[cell]
+		if one[3] != bright.has(cell):
+			one[3] = bright.has(cell)
 			one[0].mesh = _frame_lit if one[3] else _frame
 			one[1].mesh = _flame if one[3] else _dim
-			one[2].visible = one[3]
+			one[2].visible = one[3] and not _hidden.has(cell)
 
 
-func _show(i: int, way: int) -> void:
-	if _lanterns.has(i):
-		_lanterns[i].queue_free()
+func _show(cell: Vector2i, way: int) -> void:
+	_drop(cell)
 	if _frame == null:
 		_make()
 	var node := Node3D.new()
 	var hung := Node3D.new()
 	node.add_child(hung)
-	var at := Lanterns.spot_of(i, way)
+	var at := Lanterns.spot_of(cell, way)
 	if way % Lanterns.DARK != Lanterns.STANDS:
-		var out := -Vector2(Plot.SIDES[way % Lanterns.DARK - 1])
-		var foot := Vector3(out.x, 0.0, out.y) * POST_OUT + Vector3(-out.y, 0.0, out.x) * POST_ALONG
-		var hook_high := HANGS_AT + SIZE.y * HUNG
-		var tall := hook_high + POST_OVER
-		var post := Blocks.new()
-		post.box(foot + Vector3.UP * tall / 2.0, Vector3(POST_WIDE, tall, POST_WIDE), POST)
-		post.box(foot / 2.0 + Vector3.UP * hook_high, Vector3(0.05, 0.05, foot.length() + 0.05), HOOK, Basis(Vector3.UP, atan2(foot.x, foot.z)))
-		node.add_child(post.node())
+		var side := way % Lanterns.DARK - 1
+		if not _posts.has(side):
+			_posts[side] = _post(-Vector2(Plot.SIDES[side]))
+		var post := MeshInstance3D.new()
+		post.mesh = _posts[side]
+		node.add_child(post)
 		hung.position.y = HANGS_AT
 	node.position = Vector3(at.x, 0.0, at.y)
 	# Its handle and the wires either side of the glass face the camera, so they're never across the flame.
@@ -153,16 +200,28 @@ func _show(i: int, way: int) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		hung.add_child(part)
 		parts.append(part)
-	_flames.erase(i)
 	if Lanterns.is_lit(way):
 		var halo := Node3D.new()
 		halo.position.y = FLAME_HIGH * HUNG
 		for one: Array in [[HALO, HALO_WIDE], [SHINE, SHINE_WIDE]]:
 			halo.add_child(Sparks.glow(one[0], one[1]))
 		hung.add_child(halo)
-		_flames[i] = [parts[0], parts[1], halo, true]
+		_flames[cell] = [parts[0], parts[1], halo, true]
+		_in_front[cell] = _between(node.position + hung.position + halo.position)
+		_look_in_front(cell)
 	add_child(node)
-	_lanterns[i] = node
+	_lanterns[cell] = node
+
+
+# What one on a wall hangs from, with out the way the wall faces.
+static func _post(out: Vector2) -> Mesh:
+	var foot := Vector3(out.x, 0.0, out.y) * POST_OUT + Vector3(-out.y, 0.0, out.x) * POST_ALONG
+	var hook_high := HANGS_AT + SIZE.y * HUNG
+	var tall := hook_high + POST_OVER
+	var blocks := Blocks.new()
+	blocks.box(foot + Vector3.UP * tall / 2.0, Vector3(POST_WIDE, tall, POST_WIDE), POST)
+	blocks.box(foot / 2.0 + Vector3.UP * hook_high, Vector3(0.05, 0.05, foot.length() + 0.05), HOOK, Basis(Vector3.UP, atan2(foot.x, foot.z)))
+	return blocks.mesh()
 
 
 # A little iron lantern on its foot, and the lit glass inside it.

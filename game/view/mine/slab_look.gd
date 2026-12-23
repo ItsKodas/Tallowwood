@@ -72,7 +72,7 @@ func step(seconds: float, people: Dictionary) -> void:
 	_time += seconds
 	for face: int in _drawn:
 		var one: Dictionary = _drawn[face]
-		if _hill.has_turned or not _hill.moved.is_empty():
+		if _hill.has_turned or _hill.has_shifted or not _hill.moved.is_empty():
 			one.node.basis = _basis(face)
 		for i in one.twinkles.size():
 			one.twinkles[i].visible = int(_time * 2.2 + face * 0.7) % one.twinkles.size() == i

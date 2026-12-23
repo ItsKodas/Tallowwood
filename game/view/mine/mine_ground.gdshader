@@ -16,8 +16,8 @@ uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // One dot a cell: how high the hill or the rock is, from the yard in red and from inside in green. See MineLook.
 uniform sampler2D cuts : filter_nearest, repeat_disable;
-// One dot a tile of the hill: what it's made of in red (see Hill), how cracked it is in green, and how hard it's jolting from a swing in
-// blue, with alpha where it's the one I mean to dig. See HillLook.
+// One dot a cell: how cracked it is in red, how hard it's jolting from a swing in green, and blue where it's the one I mean to dig. See
+// HillLook. What it's made of is mine_rock's (see underground.gdshaderinc). They all start from the cell mine_from.
 uniform sampler2D tiles : filter_nearest, repeat_disable;
 // The mouth: from here in, no daylight.
 uniform float mouth = 50.0;
@@ -68,24 +68,28 @@ varying vec3 spot;
 varying vec3 facing;
 varying flat vec2 wall;
 varying flat float dots;
-// This tile, as tiles has it. Off the hill it's nothing.
-varying flat vec4 made;
+// This tile: what it's made of, how cracked it is, and whether it's the one I mean. Off the hill it's nothing.
+varying flat vec3 made;
 varying flat vec2 cell;
 
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// UV2 is the cell, from the corner of whatever it's part of. There's nothing to look up for what's off the edge, which has how high it is
+	// instead, nor for the banks once I'm a long way in: only the yard's way of seeing those is ever on screen.
+	cell = UV2 + round(MODEL_MATRIX[3].xz);
+	ivec2 at = ivec2(cell) - mine_from;
+	bool has_dot = UV2.x >= 0.0 && is_in_window(at);
 	if (part != GROUND) {
-		// UV2 is the cell. Off the edge there's nothing to look up: only the yard's way of seeing it is ever on screen.
-		vec2 cut = UV2.x < 0.0 ? vec2(-UV2.y, 0.3) : texelFetch(cuts, ivec2(UV2), 0).rg;
+		vec2 cut = has_dot ? texelFetch(cuts, at, 0).rg : vec2(UV2.x < 0.0 ? -UV2.y : 0.3, 0.3);
 		// Each row of stones is cut a hair lower than the one under it, so their tops never fight.
 		VERTEX.y = min(VERTEX.y, (part == LID ? cut.r : mix(cut.r, cut.g, underground)) - COLOR.a * 0.05);
 		spot.y = VERTEX.y;
 	}
-	cell = UV2;
-	made = vec4(0.0);
-	if (part == ROCK && UV2.x >= 0.0 && UV2.y < float(textureSize(tiles, 0).y)) {
-		made = texelFetch(tiles, ivec2(UV2), 0);
-		VERTEX.xz += vec2(JOLT, -JOLT * 0.7) * made.b;
+	made = vec3(0.0);
+	if (part == ROCK && has_dot && cell.y < mouth) {
+		vec3 how = texelFetch(tiles, at, 0).rgb;
+		made = vec3(texelFetch(mine_rock, at, 0).r * 255.0, how.r, how.b);
+		VERTEX.xz += vec2(JOLT, -JOLT * 0.7) * how.g;
 	}
 	facing = NORMAL;
 	// The way the wall faces, however its stones do, or nothing for the top of the rock.
@@ -103,7 +107,7 @@ vec3 grass(float speck, float patch, float wet) {
 // What a tile's made of, over the colour its stones are.
 vec3 rock_of(vec3 color, float speck) {
 	// The hill's face in the yard is only stone.
-	int kind = spot.z >= mouth - 0.3 ? 0 : int(round(made.r * 255.0));
+	int kind = spot.z >= mouth - 0.3 ? 0 : int(round(made.r));
 	if (kind == CRUMBLY) {
 		return mix(color, SAND[int(speck * 2.99)], 0.72) * mix(0.8, 1.12, step(0.3, speck));
 	}
@@ -143,6 +147,9 @@ void fragment() {
 	// Where on its tile's face this is, from the middle of it, for the cracks.
 	vec2 on_tile = is_top ? at - cell - vec2(0.5) : vec2(at.x - (abs(way.x) > abs(way.z) ? cell.y : cell.x) - 0.5, spot.y - CRACK_HIGH);
 	float crack = part == ROCK ? crack_at(on_tile, fract(cell.x * 0.37 + cell.y * 0.71)) : 0.0;
+	// The hill's own face, out in the yard. Once I'm inside, only the mouth's lamp shows any of it, or it'd be a band along the front of the
+	// hill with Brighter underground on.
+	bool is_outside = part == ROCK && wall.y > 0.5 && cell.y == mouth - 1.0 && checker(floor(FRAGCOORD.xy)) + 0.5 < underground;
 	vec3 color;
 	vec3 light;
 	// How much of the sun and sky gets to it: none, inside, while the hill's over it.
@@ -181,7 +188,7 @@ void fragment() {
 		color = is_inside ? mix(rock_of(COLOR.rgb * mix(0.82, 1.16, speck), speck), CRACK, crack) : above;
 		light = vec3(0.0);
 		if (is_top && spot.y < WHOLE && underground > 0.0) {
-			light = lamps_underground(spot, vec3(0.0), vec2(0.0), pixel, true) * (made.g + made.a > 0.0 ? WORKED_LIT : STUB_LIT);
+			light = lamps_underground(spot, vec3(0.0), vec2(0.0), pixel, true) * (made.g + made.b > 0.0 ? WORKED_LIT : STUB_LIT);
 		} else if (underground <= 0.0) {
 			light = night_light(spot, vec3(0.0), pixel);
 		}
@@ -189,7 +196,8 @@ void fragment() {
 	}
 	color = pow(color * (1.0 - SOAKED_DARKER * soaked * (spot.z >= mouth || part == LID ? 1.0 : 0.0)), vec3(2.2));
 	// Once it's dark, all that's left of the light from round about is Brighter underground's, which is even.
-	ALBEDO = color * (part == GROUND || dot(wall, wall) > 0.1 && !(is_top && spot.y > WHOLE) ? mix(open, 1.0, underground) : open);
+	bool is_even = part == GROUND || dot(wall, wall) > 0.1 && !(is_top && spot.y > WHOLE);
+	ALBEDO = is_outside ? vec3(0.0) : color * (is_even ? mix(open, 1.0, underground) : open);
 	ROUGHNESS = 1.0;
 	EMISSION = color * light;
 }

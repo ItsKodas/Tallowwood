@@ -1273,7 +1273,7 @@ func _on_struck(what: Dictionary, is_hard: bool) -> void:
 	if is_hard:
 		_dig_look.clang(what.cell, what.side)
 	else:
-		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(Hill.at(what.cell), 0))
+		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(what.cell, 0))
 
 
 # The hill's been dug, or a lantern's gone up or come down.
@@ -1281,7 +1281,7 @@ func _hill_changed(change: Dictionary) -> void:
 	_mine_look.heard(change)
 	if folks.place != Mine.IN_MINE or not change.has("by") or not change.has("key"):
 		return
-	var cell := Hill.cell_of(change.key)
+	var cell: Vector2i = change.key
 	if change.did in ["dig", "dug"] and change.by != Session.me:
 		folks.land(change.by)
 		var spot: Variant = folks.spot_of(change.by)

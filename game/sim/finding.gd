@@ -26,6 +26,8 @@ const TILES_SHORT := 3
 const TILES_AT_LEAST := 3
 # Anyone this many tiles' walk from someone is found with them.
 const TOGETHER := 6
+# More than it is from where Glenys comes from to anywhere in the yard.
+const TO_THE_MOUTH := 60
 const STOPS_SHORT := 1.3
 # How far someone lying down reaches either way.
 const HALF := 0.75
@@ -210,9 +212,9 @@ func _scenes_in(place: String, who: Array) -> Array:
 	var spots := {}
 	for name: String in who:
 		spots[name] = state.people[name].out.at
-	var steps := _steps_from(COMES_FROM[place], blocked, {})
+	var way_in := _way_in(place)
 	var left := who.duplicate()
-	left.sort_custom(func(a, b): return _far(steps, spots[a]) < _far(steps, spots[b]))
+	left.sort_custom(func(a, b): return _from_way_in(place, way_in, Vector2i(spots[a].floor())) < _from_way_in(place, way_in, Vector2i(spots[b].floor())))
 	var by: String = BY[place]
 	var last: int = state.get("finders", {}).get(by, NOBODY_YET)
 	var lines := range(FoundWords.SAYS[by].size()).filter(func(i): return i != last)
@@ -221,8 +223,8 @@ func _scenes_in(place: String, who: Array) -> Array:
 	var out := []
 	while not left.is_empty():
 		var first: Vector2 = spots[left[0]]
-		var walk := _steps_from(Vector2i(first.floor()), blocked, {})
-		var is_near := func(name: String) -> bool: return name == left[0] or _far(walk, spots[name]) <= TOGETHER
+		var walk := _steps_from(Vector2i(first.floor()), blocked, {}, TOGETHER)
+		var is_near := func(name: String) -> bool: return name == left[0] or walk.has(Vector2i(spots[name].floor()))
 		var near := left.filter(is_near)
 		left = left.filter(func(name): return not name in near)
 		var way := way_to(state, place, first, TILES if last == NOBODY_YET else TILES_SHORT)
@@ -230,21 +232,32 @@ func _scenes_in(place: String, who: Array) -> Array:
 	return out
 
 
-static func _far(steps: Dictionary, spot: Vector2) -> int:
-	return steps.get(Vector2i(spot.floor()), Mine.FAR)
+# How many tiles' walk everywhere in a place is from where they come in. Not much further than the mouth of the mine: there could be miles
+# of tunnel past that. See _from_way_in.
+static func _way_in(place: String) -> Dictionary:
+	return _steps_from(COMES_FROM[place], Places.blocked(place), {}, TO_THE_MOUTH if place == Mine.IN_MINE else Mine.FAR)
 
 
-# How many tiles' walk everywhere is from a tile, never through avoid.
-static func _steps_from(from: Vector2i, blocked: Obstacles, avoid: Dictionary) -> Dictionary:
+# How far along the way in a tile is, for which of two is further.
+static func _from_way_in(place: String, way_in: Dictionary, cell: Vector2i) -> int:
+	if place == Mine.IN_MINE and Mine.steps_out(cell) > 0:
+		return TO_THE_MOUTH + Mine.steps_out(cell)
+	return way_in.get(cell, Mine.FAR)
+
+
+# How many tiles' walk everywhere is from a tile, never through avoid, for as far as within.
+static func _steps_from(from: Vector2i, blocked: Obstacles, avoid: Dictionary, within: int) -> Dictionary:
 	var out := {from: 0}
 	var next: Array[Vector2i] = [from]
 	var i := 0
 	while i < next.size():
 		var cell := next[i]
 		i += 1
+		if out[cell] >= within:
+			break
 		for side: Vector2i in Plot.SIDES:
 			var beside := cell + side
-			if not out.has(beside) and not avoid.has(beside) and Plot.can_walk_on(beside) and blocked.is_open_any(cell, beside):
+			if not out.has(beside) and not avoid.has(beside) and blocked.can_walk_on(beside) and blocked.is_open_any(cell, beside):
 				out[beside] = out[cell] + 1
 				next.append(beside)
 	return out
@@ -257,15 +270,15 @@ static func way_to(in_state: Dictionary, place: String, at: Vector2, tiles := TI
 	var to := Vector2i(at.floor())
 	var avoid := _standing_lanterns(in_state) if place == Mine.IN_MINE else {}
 	avoid.erase(to)
-	var steps := _steps_from(to, blocked, avoid)
-	var from_way_in := _steps_from(COMES_FROM[place], blocked, {})
+	var steps := _steps_from(to, blocked, avoid, tiles)
+	var way_in := _way_in(place)
 	var from := to
 	for cell: Vector2i in steps:
-		if steps[cell] <= tiles and from_way_in.get(cell, Mine.FAR) < from_way_in.get(from, Mine.FAR):
+		if _from_way_in(place, way_in, cell) < _from_way_in(place, way_in, from):
 			from = cell
 	if steps[from] < TILES_AT_LEAST:
 		for cell: Vector2i in steps:
-			if steps[cell] <= tiles and steps[cell] > steps[from]:
+			if steps[cell] > steps[from]:
 				from = cell
 	var cells := [from]
 	while cells[-1] != to:
@@ -287,9 +300,9 @@ static func _nearer(cell: Vector2i, steps: Dictionary, blocked: Obstacles) -> Ve
 static func _standing_lanterns(in_state: Dictionary) -> Dictionary:
 	var out := {}
 	var all := Lanterns.all(in_state)
-	for i: int in all:
-		if all[i] % Lanterns.DARK == Lanterns.STANDS:
-			out[Hill.cell_of(i)] = true
+	for cell: Vector2i in all:
+		if all[cell] % Lanterns.DARK == Lanterns.STANDS:
+			out[cell] = true
 	return out
 
 

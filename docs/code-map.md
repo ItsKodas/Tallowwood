@@ -269,8 +269,8 @@ cleared when the save is opened (`Homestead._init`): `visitors_on`, `in_spaces`,
 land's number and the day. The exception is weather the host forces from the console, which is kept in
 `state.forced_weather` and lasts until the morning.
 
-**The format number.** `Session.SAVE_FORMAT` is 4 now, and `Session.OPENS` is `[1, 2, 3, 4]`. The comment says what each
-added: 2 buildings, 3 the bigger land, 4 shop zones. Bump it when an older version would misread a save from this one, and
+**The format number.** `Session.SAVE_FORMAT` is 5 now, and `Session.OPENS` is `[1, 2, 3, 4, 5]`. The comment says what each
+added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge. Bump it when an older version would misread a save from this one, and
 add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
 versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
 (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
@@ -307,28 +307,38 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 
 - `Mine` (`rules/mine.gd`) is where everything is: the yard, the track, the mouth, the first tunnels and `FACES`, where slabs come up.
   It also keeps the hill I'm in now, and answers for it: `is_floor`, `is_rock`, `can_dig`, `clear_line`, `blocked` and `way_out`.
-- `Hill` (`rules/hill.gd`) is the rock, 88 by 50 tiles, a byte each: floor, rock, crumbly, hard, a slab's rock, or a hollow nobody's
-  broken into. The host makes it once, from the save's number, and it's saved whole and squeezed. Nobody else makes one: it comes with
-  the welcome. So a change to how hills are made never touches one somebody has dug. `mine fresh` in the console makes a new one.
+- `Hill` (`rules/hill.gd`) is the rock, a byte a tile: floor, rock, crumbly, hard, a slab's rock, or a hollow nobody's broken into. It
+  goes on for `FURTHEST` (4,096) tiles left, right and back, so it's made in blocks of 64 by 64, and only `Hill` knows about those.
+  `state.mine.hill` is `{block: its rock}`. Everything else goes by cells, which are below 0 to the left and further back.
+- The host makes a block from `state.mine.number` and the block's place once someone's within `Digging.MADE_WITHIN` of it, one a step,
+  and sends it to everyone. Nobody else makes any. Until then it reads as plain rock. Blocks are saved whole and squeezed, so a change to
+  how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
+- In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with its lease and
+  slabs as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`). The news says so once
+  (`Lease.NEW_HILL`). A newer hill that can't be read goes the same way.
 - **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
 - `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
-  the next.
+  the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more people dig.
 - `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and slabs. Swings at a tile are in `state.mine.hits`, added up
   between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
   with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made down there, like
   anything else that's made by hand.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, or loose stones in a pocket.
-  It's made with the hill, in `state.mine.old`, and saved, as once a shaft's open the hill can't say it was one.
+  The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open
+  the hill can't say it was one.
 - `Slabs` has the slabs' own rules, and applies every change to `state.mine`.
 
 What draws it is in `view/mine/`:
 
-- `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles. A dig puts
-  the pieces it touches in a queue, and at most two are made again each frame, nearest first. A swing only changes one dot of `tiles`,
-  the small picture `mine_ground.gdshader` reads for each tile's rock, cracks and jolt. While I'm away the pictures aren't handed over,
-  so `arrive` hands them all over again.
-- Rock near the camera is cut low so it never hides a tile of floor. The cuts are kept for all eight turns of the camera.
+- `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles, and only
+  those round me are there. A dig puts the pieces it touches in a queue, and at most two are made again each frame, nearest first.
+  When the drawing moves along with me, the new pieces come one a frame and the old ones go one a frame, or it'd hitch.
+- The shaders read three small pictures with a dot a tile: `mine_rock` (what it's made of), `tiles` (cracks and jolts) and `cuts`. They
+  cover `HillLook._window`, the tiles round me, from the cell `mine_from` on, and move along when I've gone two pieces. Off the edge
+  it's all rock. While I'm away they aren't handed over, so `arrive` hands them all over again.
+- `HillLook` says `put_together` and `went` for each piece, which is how `OldLook` keeps to the same ones. `LanternLook` asks `shows`.
+- Rock near the camera is cut low so it never hides a tile of floor. What's cut for the yard is kept for all eight turns of the camera.
 - `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound and trickling grit
   from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, and `SlabLook` the slabs.
 - There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
@@ -418,7 +428,11 @@ Steam party. The password and key are never sent. Five wrong passwords from one 
 from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't got in after 5 seconds is cut off.
 
 **What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
-to 1 MB). The host refuses if the land is too big to send. After that the joiner gets `changes`, `places` (everyone's
+to 1 MB). The host refuses if the land is too big to send. The mine's hill can grow past any limit, so the welcome only has
+the blocks round the way in, and the rest follows in `hill` messages, 32 blocks at a time, no faster than the joiner says
+they've got them (`Session._send_hills`). They're sent as the hill was at the welcome. The joiner keeps back any digging
+that happens meanwhile, and does it in order once the last block's in. Anyone who's sent to the mine first is sent all
+the rest before they hear they're there. After that the joiner gets `changes`, `places` (everyone's
 position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. `is_new` says the host made a new
 person for them. A joiner whose token the host knows comes back as the same person: the body they bring (`Looks.BODY`)
 replaces the save's, and the clothes the save kept (`Looks.CLOTHES`) stay, in `Session._let_in`. A new person gets

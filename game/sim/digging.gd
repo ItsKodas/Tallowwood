@@ -10,13 +10,17 @@ const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 const NO_CRACK := "No crack from here. Walk round to the side."
 const PRICE_MOVED := "It's $%d now. Have another look."
-const TOO_HARD := "That rock's too hard to dig."
+const TOO_HARD := "That's the front of the hill. Daylight's on the other side."
+const NO_FURTHER := "That rock's too hard to dig. The hill goes no further."
 # Over the slabs' own rock, once there's no slab there.
 const SLABS_COME := "Slabs come up there. Dig somewhere else."
 const HOLD_LIGHT := "%s are on it. Hold your light on it from the side to share it."
 
 # How far off a tile of rock can be dug from, from its nearest edge, in tiles: about two from its middle.
 const DIGS_WITHIN := 1.5
+# How far round everyone underground the hill's made, in tiles: further than anyone can see by any light, or dig, before the next few seconds
+# of it are there too. See _make_ahead.
+const MADE_WITHIN := 24.0
 # At most one blow this often each, in seconds. One that comes early, as the line catches up, counts against the next.
 const BLOW_EVERY := 0.5
 const BLOW_SLACK := 0.35
@@ -89,6 +93,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 func step(seconds: float) -> void:
 	_time += seconds
 	_lend_lights()
+	_make_ahead()
 	_bring_up_slabs()
 	_see_cracks(seconds)
 	_let_go_of_slabs()
@@ -155,10 +160,11 @@ func start_afresh() -> void:
 		if home.has_spot(name) and Mine.is_underground(spot_in(name)):
 			var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 			home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
-	var hill := Hill.make(randi())
+	var number := randi()
 	home.change({"do": "mine", "field": "hits", "value": {}})
-	home.change({"do": "mine", "field": "hill", "value": hill})
-	home.change({"do": "mine", "field": "old", "value": OldWorks.make(hill)})
+	home.change({"do": "mine", "field": "number", "value": number})
+	home.change({"do": "mine", "field": "hill", "value": Hill.start(number)})
+	home.change({"do": "mine", "field": "old", "value": {}})
 	home.change({"do": "mine", "field": "lanterns", "value": Lanterns.first()})
 	home.change({"do": "mine", "field": "took", "value": {}})
 	home.change({"do": "mine", "field": "on", "value": {}})
@@ -168,9 +174,28 @@ func start_afresh() -> void:
 
 # The rock.
 
+# The next block of the hill that somebody's getting near, one a step, so there's never a wait for one: they're all made and sent long before
+# anyone could see that far.
+func _make_ahead() -> void:
+	var home := _home()
+	for name in people_in():
+		if home.has_spot(name) and Mine.is_underground(spot_in(name)) and _make_one_near(spot_in(name), MADE_WITHIN):
+			return
+
+
+# One block within this many tiles of a spot, if there's one to make.
+func _make_one_near(spot: Vector2, within: float) -> bool:
+	var home := _home()
+	var block: Variant = Hill.unmade_near(home.state.mine.hill, spot, within)
+	if block == null:
+		return false
+	home.change({"do": "mine", "field": "hill", "block": block, "value": Hill.make(home.state.mine.number, block)})
+	return true
+
+
 # Digging out a tile, or hanging a lantern or taking one down. Each says which tile, by its cell.
 func _on_rock(name: String, action: String, args: Dictionary) -> String:
-	if not Homestead._are(args, {"cell": TYPE_VECTOR2I}) or not Hill.has(args.cell):
+	if not Homestead._are(args, {"cell": TYPE_VECTOR2I}):
 		return Homestead.NONSENSE
 	if Plot.far_from(spot_in(name), Rect2i(args.cell, Vector2i.ONE)) > DIGS_WITHIN + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
@@ -187,35 +212,45 @@ func _dig(name: String, cell: Vector2i) -> String:
 	var home := _home()
 	if Carry.count(home.state.people[name], Things.PICKAXE) <= 0:
 		return NEEDS_PICKAXE
+	# They're made already, unless someone's just been put here and swung before the next step.
+	while _make_one_near(Vector2(cell) + Vector2.ONE * 0.5, 1.0):
+		pass
 	var kind := Mine.kind(cell)
 	if kind == Hill.FLOOR:
 		return ""
 	if not Mine.can_dig(cell):
-		return SLABS_COME if kind == Hill.SLAB else TOO_HARD
+		return why_not_dig(cell)
 	if Lanterns.is_on(home.state, cell):
 		return Lanterns.TAKE_DOWN_FIRST
 	if not Mine.can_reach_into(spot_in(name), cell) or home.is_too_soon(name):
 		return ""
-	var i := Hill.at(cell)
-	var hits: int = home.state.mine.hits.get(i, 0) + 1
+	var hits: int = home.state.mine.hits.get(cell, 0) + 1
 	if hits < Hill.SWINGS[kind]:
-		home.change({"do": "mine", "field": "hits", "key": i, "value": hits, "did": "dig", "by": name})
+		home.change({"do": "mine", "field": "hits", "key": cell, "value": hits, "did": "dig", "by": name})
 	else:
 		var opened := Hill.opens(home.state.mine.hill, cell)
-		home.change({"do": "mine", "field": "hill", "key": i, "was": kind, "breaks_in": opened.size() - 1, "did": "dug", "by": name})
-		_find_lanterns(opened)
+		var old := OldWorks.behind(home.state.mine.hill, cell)
+		home.change({"do": "mine", "field": "hill", "key": cell, "was": kind, "breaks_in": opened.size() - 1, "old": old, "did": "dug", "by": name})
+		_find_lanterns(old)
 	return ""
 
 
+# Why a tile of rock that can't be dug can't be.
+static func why_not_dig(cell: Vector2i) -> String:
+	if Mine.kind(cell) == Hill.SLAB:
+		return SLABS_COME
+	return TOO_HARD if cell.y >= Hill.ALL.end.y - Hill.MOUTH_BACK else NO_FURTHER
+
+
 # The old lantern in a shaft that's just been broken into. From here on it's like any other, but dark.
-func _find_lanterns(opened: Array[Vector2i]) -> void:
+func _find_lanterns(old: Dictionary) -> void:
 	var home := _home()
-	for cell in opened:
-		var one: Vector2i = home.state.mine.old.get(Hill.at(cell), Vector2i(OldWorks.RAILS, 0))
+	for cell: Vector2i in old:
+		var one: Vector2i = old[cell]
 		if one.x == OldWorks.LANTERN:
 			# If it's the wall it hung on that was dug through, it's on the floor.
 			var way := one.y + 1 if Mine.is_rock(cell + Plot.SIDES[one.y]) else Lanterns.STANDS
-			home.change({"do": "mine", "field": "lanterns", "key": Hill.at(cell), "value": way + Lanterns.DARK, "did": "found"})
+			home.change({"do": "mine", "field": "lanterns", "key": cell, "value": way + Lanterns.DARK, "did": "found"})
 
 
 func _hang(name: String, cell: Vector2i, way: int) -> String:
@@ -232,14 +267,14 @@ func _hang(name: String, cell: Vector2i, way: int) -> String:
 		return Homestead.BEHIND_WALL
 	Carry.take(bag, Lanterns.ITEM, 1)
 	home.set_carried(name, bag)
-	home.change({"do": "mine", "field": "lanterns", "key": Hill.at(cell), "value": way, "did": "hung", "by": name})
+	home.change({"do": "mine", "field": "lanterns", "key": cell, "value": way, "did": "hung", "by": name})
 	return ""
 
 
 # Whoever takes one down has it. If a friend was quicker, there's nothing to say.
 func _take_down(name: String, cell: Vector2i) -> String:
 	var home := _home()
-	if not home.state.mine.lanterns.has(Hill.at(cell)):
+	if not home.state.mine.lanterns.has(cell):
 		return ""
 	if not Mine.clear_line(spot_in(name), Vector2(cell) + Vector2.ONE * 0.5):
 		return Homestead.BEHIND_WALL
@@ -247,7 +282,7 @@ func _take_down(name: String, cell: Vector2i) -> String:
 	if Carry.put(bag, Lanterns.ITEM, 1) > 0:
 		return home.no_room()
 	home.set_carried(name, bag)
-	home.change({"do": "mine", "field": "lanterns", "key": Hill.at(cell), "value": null, "did": "taken", "by": name})
+	home.change({"do": "mine", "field": "lanterns", "key": cell, "value": null, "did": "taken", "by": name})
 	return ""
 
 

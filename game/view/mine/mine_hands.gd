@@ -237,7 +237,7 @@ func _click_hint() -> Array:
 		return []
 	if Lanterns.is_on(Session.state, dig.meant.cell):
 		return [{"words": DigHands.TAKE_FIRST}] if _digs and dig.is_near() else []
-	return [{"words": DigHands.DIG if dig.can_dig() else DigHands.TOO_HARD}]
+	return [{"words": DigHands.DIG if dig.can_dig() else Digging.why_not_dig(dig.meant.cell).get_slice(".", 0)}]
 
 
 # Whether it's the rock a click's for. Turned to a slab I'm at, rock out of reach past the edge of it isn't what I mean.
@@ -304,7 +304,7 @@ func use() -> bool:
 	_f_digs = false
 	_f_slab = -1
 	if now.has("lantern"):
-		Session.ask("lantern_take", {"cell": Hill.cell_of(now.lantern)})
+		Session.ask("lantern_take", {"cell": now.lantern})
 		return true
 	if _face < 0 and _is_too_far():
 		said.emit(CLOSER + ".")
@@ -487,7 +487,7 @@ func _step_dig(by_key: bool, seconds: float) -> bool:
 # Something in state.mine changed (see Slabs.apply).
 func heard(change: Dictionary) -> void:
 	if change.field == "hill" and change.get("breaks_in", 0) > 0 and is_in() \
-			and (change.get("by", "") == Session.me or Hill.cell_of(change.key) == dig.meant.get("cell", Mine.NOWHERE)):
+			and (change.get("by", "") == Session.me or change.key == dig.meant.get("cell", Mine.NOWHERE)):
 		dig.broke_through()
 	if change.field == "slabs" and change.has("key"):
 		var gives: Dictionary = change.get("paid", {}).get(Session.me, {})
