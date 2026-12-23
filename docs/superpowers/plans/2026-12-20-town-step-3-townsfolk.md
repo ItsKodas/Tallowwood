@@ -239,8 +239,8 @@ draws each townsperson at their pose, never nudged by anything local.
 
 The revised plan was re-checked and judged ready to build. These six points bind the tasks they name, as if written there:
 
-- **Task 5, late in the day (F2, cut down on 23 December).** After 15:00, strolls and chats keep to the north line, or the
-  south line west of x 20, so nobody parades the whole street to the crossing. There are no second tries when a pick doesn't
+- **Task 5, late in the day (F2, cut down on 23 December).** After 15:00, strolls keep to the north line, or the south line
+  west of x 20, so nobody parades the whole street to the crossing. There are no second tries when a pick doesn't
   fit: worked out over 60 days, they kept nearly everyone out till 4:45 and then emptied the street in a few seconds. Without
   them about 6 of the 8 are out at four, 5 at half past and 4 at a quarter to. Check it: at 16:30, at least 3 are out on most
   days.
@@ -251,8 +251,7 @@ The revised plan was re-checked and judged ready to build. These six points bind
 - **Tasks 4–5, speed (F4).** Cache the cells nobody may stand on (fronts, doors, the rank box) in a `static var`, as
   `windows()` is, so `day_of` keeps its 2 ms bar.
 - **Task 5, chats (F5).** `way_is_clear` also checks the chat follower's spot and the chat settle against posts and gums.
-- **Task 7, the joiner test (F6).** Assert the host's and the joiner's `drawn_at` are both null or both set before measuring
-  the distance.
+- **Task 7, the joiner test (F6).** For anyone whose pose isn't away, `drawn_at` is set on both before measuring the distance.
 
 ---
 
@@ -570,7 +569,7 @@ func test_the_street_is_dressed(t):
 - [ ] **Step 5: In a game window,** with a try-out script that sends me to town at 10 am:
   - Walk from one end of the street to the other.
   - Take pictures of the barber and the draper, both strings of bunting with the cab pulling in under one, and the
-    empty camp chair (its sitter comes in Task 6).
+    empty camp chair (its sitter comes in Task 6), and the gravel out to the west as it's seen on arriving.
   - Take the same pictures at the moment the lamps first pass 0.1 in town (about 5:02 pm): the barber's star glows.
   - Give the pictures' paths in the report: the main session shows them to the owner.
 - [ ] **Step 6: Commit** "Town: a barber and a draper at the ends of the street, bunting across it, and a camp chair out
@@ -607,8 +606,10 @@ func test_the_street_is_dressed(t):
       outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
     - `const AWAY_Y := 6.5`. Shop backs are at y 7 and 8, so a way at `AWAY_Y` keeps 0.5 off them.
-    - `away_spot(who: int, lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - 2.2 - 0.45 * who, AWAY_Y)`, behind the
-      building west of it, each in their own spot so two never stand in one.
+    - `away_spot(who: int, lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - 2.2 - CHAT_APART * SLOTS[who], AWAY_Y)`,
+      with `const SLOTS := [1, 0, 3, 2, 4, 5, 6, 7]`: behind the building west of it, each in their own spot so two never
+      stand in one, and a leader just west of their follower.
+    - `const BACK_WALK := 5.8`: the way along the back, clear of whoever's standing there.
     - `const WINDOW_Y := 16.7`. `windows() -> Array[Vector2]`: one spot at `(x + 0.5, WINDOW_Y)` for every window cell along the fronts of
       `Town.SHOPS` and `Town.FACADES`. Window cells are the front's cells other than its two end cells and its door
       cell. Only spots where `is_clear_to_stand` holds are kept, in x order. Worked out on the first call and kept in a
@@ -636,7 +637,7 @@ func test_the_street_is_dressed(t):
       `lane_of(who)`.
     - `to_line(who: int, at: Vector2) -> Array[Vector2]`: from a stopping place out to its walk line, in order.
       - Inside a shop: `[at, (door + 0.5, 15.5), (door + 0.5, 16.5), (door + 0.5, line)]`.
-      - Behind the shops (y under 7): `[at, (lane, AWAY_Y), (lane, line)]`, lane being the nearest of `SIDE_LANES` east of it.
+      - Behind the shops (y under 7): `[at, (at.x, BACK_WALK), (lane, BACK_WALK), (lane, line)]`, lane being the nearest of `SIDE_LANES` east of it.
       - On its line already (within 0.01): `[at]`.
       - Anywhere else (a window, a seat's stand spot): `[at, (at.x, line)]`.
     - `way(who: int, from: Vector2, to: Vector2) -> Array[Vector2]`: `to_line(from)`; if the two are on different
@@ -768,7 +769,7 @@ loop:
         looping (this pick doesn't fit before five)
     stay = min(stay, Town.SHUTS - home_hours(lead, from) - arrive)    # a stay that straddles five is cut short
     add the walk leg (left out if it has no length), then the stop's leg from arrive for stay (none if no stay); at = from.
-        If the stop is the very one they're at (the same seat, window, shop or out the back), there's no walk and no new
+        If the stop is the very one they're at (the same seat, window, shop, chat or out the back), there's no walk and no new
         leg: the last leg just goes on for longer, so nobody gets up only to sit down again.
 after the loop: walk to home_of(lead, at) (none if at is an away spot already), then away until 24.0. Only the first leg and the last are "away": out the back in the day, they're standing there.
 
@@ -782,7 +783,7 @@ the stops:
     bench (pairs): bench_of(lead, day): leader at seat 0, follower at seat 1, from each seat's stand, for STAYS.bench
     chair (sitter): Town.on_show("camp_chair")'s seat 0, from its stand, for STAYS.chair
     away: to a random side lane's away spot, standing there for STAYS.away, facing north, turned by up to 60 degrees either
-        way; a pair face each other, as in a chat, the follower CHAT_APART west of the leader
+        way; a pair face each other, as in a chat, the follower at their own spot, CHAT_APART east of the leader
 ```
 - Every stop that isn't a seat or away passes `is_clear_to_stand`.
 - Because every stop ends with time to walk home at `least_speed_of`, and nobody walks slower, everyone's away by
@@ -903,7 +904,7 @@ func test_plans_are_quick(t):
 - Edit existing:
   - `test_town_view.gd`, the `town_folk_dressed` helper: wait until `keepers().size() == 5` and every townsperson
     whose pose isn't away is drawn.
-  - `test_town_view.gd:283`: the locals line becomes `townsfolk().size() == Townsfolk.HOW_MANY - away`, where `away`
+  - `test_town_view.gd:283`: the locals line becomes `townsfolk().size() >= Townsfolk.HOW_MANY - away`, where `away`
     counts those whose pose is away at that hour.
 
 **Interfaces:**
@@ -1019,7 +1020,7 @@ func test_townsfolk_step_quickly(t):  # Review Focus 4
   them, or two real game windows: the host in town at 15:00, and a friend who joins at the stop and then rides in. At the
   same moment:
   - the days are the same, and the clocks within a quarter of a real second;
-  - each townsperson is drawn on both or neither, and no further apart than that much walking;
+  - each townsperson whose pose isn't away is drawn on both, and no further apart than that much walking;
   - nothing the host sent has a townsperson in it, and `state.town`'s keys are step 2's: `["shown", "since", "found",
     "changes_on", "trips", "told", "remembers"]`.
 - [ ] **Step 2: An old save.** A `state.town` as step 2 saved it (every one of the first 20 finds found, six ordinary pieces
