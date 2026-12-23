@@ -140,6 +140,9 @@ static func _wants(state: Dictionary, what: String) -> Vector2:
 			var shack := Shack.area(state)
 			return Vector2(shack.end.x + 1.5, shack.position.y - 0.5) if shack.has_area() else Plot.START + Vector2(-3.0, 0.0)
 		BED:
+			# Beside the last one dug, so they make a patch.
+			if not state.soil.is_empty():
+				return Vector2(state.soil.keys()[-1]) + Vector2.ONE / 2.0
 			return Plot.START + Vector2(-2.0, 5.0)
 	return Plot.START
 

@@ -46,7 +46,7 @@ const WAY: Array[Vector2] = [Vector2(46.2, 59.0), Vector2(43.7, 58.8), Vector2(4
 const SPEED := 2.8
 # He stops for a moment before he starts, in real seconds, and waits for me to be this close, in tiles.
 const LOOKS_FOR := 0.4
-const HEARS_WITHIN := 12.0
+const HEARS_WITHIN := 8.0
 
 var _person: Person = null
 var _lines: Array[Dictionary] = []
@@ -73,7 +73,8 @@ func is_telling() -> bool:
 
 # Whether he's there, and I'm near enough to talk to.
 func is_ready(me: Vector2) -> bool:
-	return is_telling() and _person != null and _since * SPEED >= _long() + LOOKS_FOR * SPEED and me.distance_to(WAY[-1]) <= HEARS_WITHIN
+	return is_telling() and _person != null and _since * SPEED >= _long() + LOOKS_FOR * SPEED and me.distance_to(WAY[-1]) <= HEARS_WITHIN \
+		and not Mine.is_underground(me)
 
 
 # What we say, as in Chats.

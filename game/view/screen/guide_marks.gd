@@ -37,6 +37,7 @@ const WALL_OUT := 0.06
 const SHAPE: Array[Vector2] = [Vector2(0.95, 0.0), Vector2(0.05, 0.85), Vector2(0.05, 0.33), Vector2(-0.9, 0.33), Vector2(-0.9, -0.33), Vector2(0.05, -0.33), Vector2(0.05, -0.85)]
 const SHINE := Color("ffc070")
 const WALK_TO_BENCH := "You're too far from the workbench. Close this, walk up to it and press {craft} again."
+const NO_BENCH := "There's no workbench now. Press {build_mode} and build another."
 
 # Drawn over panels, so main adds it further up.
 var pulses := Control.new()
@@ -557,13 +558,16 @@ func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 			elif not crafting.make_button.disabled:
 				_press_on(crafting.make_button)
 			return
-	if _main.panel == null and not _main.build_mode.is_on:
+	if not Tutorial.has_bench(state):
+		says = NO_BENCH
+		_mark_build(state, "workbench", was)
+	elif _main.panel == null and not _main.build_mode.is_on:
 		_mark_nearest(state, func(_id, build): return build.what == "workbench")
 
 
 # Crafting's open, too far from the workbench for what's next.
 func _send_to_bench() -> void:
-	says = WALK_TO_BENCH
+	says = WALK_TO_BENCH if Tutorial.has_bench(Session.state) else NO_BENCH
 	_press_on((_main.panel as CharacterPanel).close_button())
 
 

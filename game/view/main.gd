@@ -658,6 +658,8 @@ func _process(delta: float) -> void:
 		_watch_controls(delta)
 	elif Tutorial.is_on(state):
 		guide_card.watch_placing({"angle": hands.tilt, "off_grid": hands.is_off_grid} if hands.mode == Hands.PLACING and hands.can_tilt() else {})
+	if not panel is CharacterPanel:
+		guide_card.at_most = INF
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
 	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
@@ -2933,11 +2935,25 @@ func _place_menu() -> void:
 	var bottom := minf(_panel_bottom(), hud.phone_button().get_global_rect().position.y) - Hud.GAP
 	# News comes up over the hotbar, and the menu stops short of it unless the window's too small for both.
 	bottom = minf(bottom, maxf(_panel_bottom() - News.high_with(2), top + panel.least_high()))
-	var space := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
+	var whole := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
+	var space := whole
 	# In the middle, unless the guide's there. Then it's only as far over as it takes to clear that.
 	if guide_card.visible:
 		space = space.grow_side(SIDE_LEFT, space.position.x - guide_card.get_global_rect().end.x - Hud.GAP)
 	panel.why_not = why_no_crafting()
+	_put_menu(space)
+	var over: float = panel.position.x + panel.size.x - (size.x - Hud.MARGIN)
+	if not guide_card.visible or over <= 0.5:
+		return
+	# In a small window the card gets narrower first. If that's not enough, it goes, and the menu's back in the middle.
+	if guide_card.at_most > GuideCard.LEAST:
+		guide_card.at_most = maxf(floorf(guide_card.size.x - over), GuideCard.LEAST)
+	else:
+		guide_card.visible = false
+		_put_menu(whole)
+
+
+func _put_menu(space: Rect2) -> void:
 	panel.room = space.size
 	var most: Vector2 = panel.fullest()
 	panel.position = Vector2(maxf((size.x - most.x) / 2.0, space.position.x), space.position.y + (space.size.y - most.y) / 2.0).round()
@@ -3021,9 +3037,10 @@ func _what_in_the_mine() -> Array:
 	var is_lit: bool = Session.state.people[Session.me].get("light_on", false)
 	if hands.is_off_hand:
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
-	# The way home can wait till Wal's done.
-	var hint := [] if _wal.is_telling() and mine_hands.can_hop_in() else mine_hands.hint()
-	if _wal.is_telling():
+	# The way home can wait till Wal's done, unless I've gone in without him.
+	var is_waiting := _wal.is_telling() and not Mine.is_underground(folks.spot)
+	var hint := [] if is_waiting and mine_hands.can_hop_in() else mine_hands.hint()
+	if is_waiting:
 		return hint + [Keys.part("stop"), {"words": WalScene.SKIPS}]
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):
 		return [Keys.part("off_hand"), {"words": "then click: light on"}]

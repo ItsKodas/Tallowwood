@@ -315,6 +315,17 @@ static func count_of(state: Dictionary, task: Dictionary) -> int:
 	return clampi(have(state, task.get("item", task.id)) + used, 0, task.of)
 
 
+# Who's got the seeds, when I've none.
+static func _seeds_line(state: Dictionary, name: String) -> String:
+	var has_some := func(one: String) -> bool: return Things.SEEDS.any(func(item): return Carry.count(state.people[one], item) > 0)
+	if not state.people.has(name) or has_some.call(name):
+		return ""
+	for one: String in state.people:
+		if state.people[one].get("here", false) and has_some.call(one):
+			return "%s has the seeds." % one
+	return ""
+
+
 static func _planted(state: Dictionary) -> int:
 	return state.soil.values().filter(func(soil): return Garden.is_planted(soil)).size()
 
@@ -486,7 +497,8 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			return _hand_line(state, HAND_FOR[mark.does], name)
 		"plant":
 			if has_empty_bed(state):
-				return _hand_line(state, Things.SEEDS, name)
+				var in_hand := _hand_line(state, Things.SEEDS, name)
+				return in_hand if in_hand != "" else _seeds_line(state, name)
 			var line := _hand_line(state, [Things.HOE], name)
 			return line if line != "" else "Dig another bed."
 	match task.id:
@@ -834,6 +846,10 @@ static func have(state: Dictionary, item: String) -> int:
 		if work is Dictionary and work.get("ready") is Dictionary:
 			out += int(work.ready.get(item, 0))
 	return out
+
+
+static func has_bench(state: Dictionary) -> bool:
+	return _is_built(state, "workbench")
 
 
 static func _is_built(state: Dictionary, what: String) -> bool:

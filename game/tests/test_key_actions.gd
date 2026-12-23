@@ -322,9 +322,9 @@ func test_middle_still_opens_expressions_and_map_keeps_middle_drag(t):
 	await frames()
 	button(MOUSE_BUTTON_MIDDLE, true, at)
 	t.eq(main._wheel, null, "the map keeps the middle button")
-	t.ok(main.map._is_dragging, "to drag")
+	t.eq(main.map._dragged_by, MOUSE_BUTTON_MIDDLE, "to drag")
 	button(MOUSE_BUTTON_MIDDLE, false, at)
-	t.ok(not main.map._is_dragging, "and lets go")
+	t.eq(main.map._dragged_by, MOUSE_BUTTON_NONE, "and lets go")
 	main.map.close()
 	main.get_window().size = size_was
 	close_main()
