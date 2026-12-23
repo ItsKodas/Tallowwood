@@ -66,8 +66,10 @@ var _body := Chunky.stack([_list, staff_tab, sign_tab, today_tab], 0)
 var _scroll := ChunkyScroll.new(_body)
 # {till: TillCard}, lowest id first.
 var _cards := {}
-# The tills the cards were drawn for.
+# The tills the cards were drawn for, and every menu board and its till as they were then (Promotion.boards, which makes a new one
+# whenever something's built, moved, finished or taken down).
 var _shown := []
+var _boards_shown := []
 var _hover := 0
 var _note_left := 0.0
 
@@ -177,8 +179,12 @@ func step_zone(way: int) -> void:
 func refresh_for(change: Dictionary) -> void:
 	match change.get("do", ""):
 		"build":
+			var id: int = change.get("id", 0)
+			var is_board: bool = change.build != null and change.build.what == "menu_board" or _cards.values().any(func(card): return card.has_board(id))
 			if tab == COUNTERS and _tills() != _shown:
 				_draw_body()
+			elif is_board or tab == COUNTERS and not is_same(Promotion.boards(Session.state), _boards_shown):
+				_redraw_old()
 			elif _cards.has(change.get("id", 0)):
 				var card: TillCard = _cards[change.id]
 				if card.is_old():
@@ -198,6 +204,12 @@ func refresh_for(change: Dictionary) -> void:
 		"rest_open", "called":
 			_draw_head()
 			sign_tab.refresh()
+		"promotes", "renamed":
+			sign_tab.refresh()
+		# A meal may be off its till's list, or back on it, with nothing done to its board.
+		"promo_lit":
+			sign_tab.refresh()
+			_redraw_old()
 		"keep":
 			for card: TillCard in _cards.values():
 				card.show_keep()
@@ -218,6 +230,15 @@ func refresh_for(change: Dictionary) -> void:
 				show_tab(SIGN)
 			elif tab == COUNTERS and _tills() != _shown:
 				_draw_body()
+
+
+func _redraw_old() -> void:
+	_boards_shown = Promotion.boards(Session.state)
+	for card: TillCard in _cards.values():
+		if card.is_old():
+			card.redraw()
+		else:
+			card.show_waiting()
 
 
 func _zone_ids() -> Array:
@@ -254,12 +275,13 @@ func _draw_body() -> void:
 	# A Keep back number everyone hasn't heard yet stays when a friend's till finishing draws them again.
 	var kept := {}
 	for id in _cards:
-		kept[id] = {"keep_boxes": _cards[id].keep_boxes}
+		kept[id] = {"keep_boxes": _cards[id].keep_boxes, "open_boards": _cards[id].open_boards}
 	for part in _list.get_children():
 		_list.remove_child(part)
 		part.queue_free()
 	_cards = {}
 	_shown = _tills() if tab == COUNTERS else []
+	_boards_shown = Promotion.boards(Session.state)
 	for id in _shown:
 		var card := TillCard.new(id, kept.get(id, {}))
 		card.hovered.connect(_hovered)

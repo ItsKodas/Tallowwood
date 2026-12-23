@@ -4,8 +4,9 @@ extends Control
 # The game's scene. It passes on what Session says to the land and the people, and what's pressed to my hands.
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
-# What F says at the road sign: it opens Y on the Sign tab.
+# What F says at the road sign: it opens Y on the Sign tab. And at a menu board, which opens it on its till's card.
 const SIGN_HINT := "Open, close or name the place"
+const BOARD_HINT := "Click to choose its meal"
 # At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
 const TAKE_ORDER := "Take the order"
 const OUT_HERE := "Out of that."
@@ -1613,7 +1614,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.ground_changed()
 			"plans":
 				_houses.change()
-			"rest_open", "called":
+			"rest_open", "called", "promotes", "promo_lit":
 				_signs_are_old = true
 			"zone", "zone_name", "zone_cells", "kept_out":
 				var line := zone_line(change, Session.me)
@@ -1962,9 +1963,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == Smelting.FURNACE:
 		_use_furnace(id)
 	elif build.what == "menu_board":
-		# What's sold is chosen in Y now: the board opens it on its own zone.
-		var zone := Zones.zone_of(Session.state, id)
+		# Its meal's chosen on its till's card in Y.
+		var till := Promotion.till_of(Session.state, id)
+		var zone := Zones.zone_of(Session.state, till if till != 0 else id)
 		open_business(BusinessPanel.COUNTERS, zone if zone != 0 else BusinessPanel.zone_for(Session.state, Plot.middle_of(build)))
+		if panel is BusinessPanel and till != 0:
+			panel.go_to(till)
 	elif Parking.is_bay(build.what):
 		_open(ParkingPanel.new(id))
 	elif Dishes.spot_for(Session.state, id) != 0 and _asks_what_to_sell(Dishes.spot_for(Session.state, id)):
@@ -3005,7 +3009,7 @@ func _what_now() -> Array:
 			var carried := Baking.carries(state.people[Session.me])
 			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now)}]
 		if build.what == "menu_board":
-			return [{"words": "Click to choose what's sold"}]
+			return [{"words": BOARD_HINT if Promotion.till_of(state, hands.usable()) != 0 else Promotion.NO_TILL}]
 		if build.what == "help_wanted":
 			return [{"words": "Click to see who works here"}]
 		var serves := Dishes.spot_for(state, hands.usable())
