@@ -181,7 +181,7 @@ func _up_in(place: String) -> Array:
 func _drop(name: String, place: String) -> void:
 	var home := _home()
 	if place == Mine.IN_MINE:
-		home.digging.let_go_of_slab(name)
+		home.digging.let_go_of_deposit(name)
 	home.larks.forget(name)
 	home.put_out_of_hand(name)
 	var at := Places.to_local(place, home.spot_of(name))

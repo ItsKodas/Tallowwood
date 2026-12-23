@@ -27,7 +27,7 @@ const TOO_CLOSE := "There's a lantern too close to there."
 const ENOUGH := "The mine's got all %d lanterns it can hold."
 const NOT_HERE := "Lanterns only go in the tunnels."
 const NEEDS_ONE := "You haven't got a lantern."
-const SLAB_THERE := "Not there. That's where slabs come up."
+const NOT_ON_ORE := "It won't hold on that. Hang it on plain rock."
 const TAKE_DOWN_FIRST := "Take the lantern down first."
 
 
@@ -69,8 +69,8 @@ static func why_not(state: Dictionary, cell: Vector2i, way: int) -> String:
 		var on := cell + Plot.SIDES[way - 1]
 		if Mine.is_floor(on):
 			return NOT_HERE
-		if Mine.kind(on) == Hill.SLAB:
-			return SLAB_THERE
+		if Mine.deposit_at(on) != Mine.NOWHERE:
+			return NOT_ON_ORE
 	var lanterns := all(state)
 	if lanterns.size() >= MOST and lanterns.values().filter(is_lit).size() >= MOST:
 		return ENOUGH % MOST
@@ -118,18 +118,16 @@ static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 	return out
 
 
-# How many people had hung in the mine in a save from before the hill went on for ever, when each was kept by its count (see Hill.count_of).
-# That mine's gone, so they're given back (see give_back). The ones it started with are there again in the new one.
-static func in_old(state: Dictionary) -> int:
-	var mine: Variant = state.get("mine")
-	var saved: Variant = mine.get("lanterns") if mine is Dictionary else null
+# How many lit ones people had hung in a hill that can't be kept, for giving back. The ones it started with are there again in the new one.
+# From before the hill went on for ever, each is kept by its count instead of its cell (see Hill.count_of).
+static func hung_in(saved: Variant) -> int:
 	if not saved is Dictionary:
 		return 0
-	var were_first := FIRST.map(func(one: Array) -> int: return Hill.count_of(one[0]))
-	return saved.keys().filter(func(key: Variant) -> bool: return key is int and not key in were_first and saved[key] is int and is_lit(saved[key])).size()
+	var were_first := first().keys()
+	were_first.append_array(were_first.map(Hill.count_of))
+	return saved.keys().filter(func(key: Variant) -> bool: return (key is int or key is Vector2i) and not key in were_first and saved[key] is int and is_lit(saved[key])).size()
 
 
 # This many, on piles by where everyone starts.
 static func give_back(state: Dictionary, many: int) -> void:
-	if many > 0:
-		OldRacks.put_on_piles(state, ITEM, Trips.spill_plan(state, Vector2i(Plot.START.floor()), ITEM, many, {}))
+	OldRacks.put_on_piles(state, ITEM, Trips.spill_plan(state, Vector2i(Plot.START.floor()), ITEM, many, {}))

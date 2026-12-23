@@ -9,7 +9,7 @@ extends RefCounted
 # block_of's to say. A block's a byte a tile, row by row, each one of the kinds below. Floor never turns back into rock, whatever
 # happens: the drawing counts on it.
 #
-# The host makes each block once, from state.mine.number and the block's own place, so it doesn't matter which is made first. Then it's
+# The host makes each block once, from state.mine.number and the block's own place (see HillMaker), so it doesn't matter which is made first. Then it's
 # sent to everyone and saved whole, so no later version of the game ever changes rock somebody's been near. Nobody else makes any.
 
 const FLOOR := 0
@@ -18,11 +18,12 @@ const ROCK := 1
 const CRUMBLY := 2
 # Nothing gets through it: along the front of the hill, round the mouth's timbers, and past FURTHEST.
 const HARD := 3
-# Where today's slabs come up (see Mine.FACES), which can't be dug yet. Once slabs come from seams in the rock, these turn to ROCK.
-const SLAB := 4
 # An old shaft or a pocket nobody's broken into. It's as good as rock till someone does, and then all of it's floor. Kept apart from
 # FLOOR so nothing gives it away: not the walls round it being cut low, nor Brighter underground.
-const HOLLOW := 5
+const HOLLOW := 4
+# The same, but a cavern that was there before anybody dug.
+const CAVERN := 5
+const HOLLOWS := [HOLLOW, CAVERN]
 # After these, a tile's part of a lump of ore: see Deposits.
 
 const BLOCK := 64
@@ -30,7 +31,7 @@ const BLOCK := 64
 const FURTHEST := 4096
 # All of it. The yard's in front.
 const ALL := Rect2i(-FURTHEST, -FURTHEST, FURTHEST * 2 + BLOCK, FURTHEST + 50)
-# The part round the way in. Its hollows are worked out together, so that some are near the way in.
+# The part round the way in.
 const FIRST := Rect2i(0, 0, 88, 50)
 # The blocks that's in, which every hill has.
 const FIRST_BLOCKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0)]
@@ -42,22 +43,7 @@ const FRONT := 2
 # Round the way in, this far to either side and this far back from the front.
 const MOUTH_SIDE := 2
 const MOUTH_BACK := 4
-# Bands of crumbly rock: how wide they are, and how tight they wind.
-const BAND := 0.085
-const WINDS := 0.045
-
-# A shaft or pocket in FIRST is at least this many tiles of rock from the way in, and from the edge of FIRST, and one anywhere is this far
-# from the next.
-const FROM_OPEN := 4
-const FROM_EDGE := 5
-const APART := 5
-# Further out they keep this far inside their own block, so none's ever cut in half and the next block's are as far off.
-const FROM_BLOCK_EDGE := 3
-# This many of each, shafts and pockets, are this near the open tunnels, so somebody's first tunnel has a fair chance of one.
-const NEAR_BY := 3
-const NEAR_WITHIN := 8
-const TRIES := 400
-# A hollow with this many tiles is called a shaft, and any smaller a pocket.
+# An old shaft or a pocket: with this many tiles it's a shaft, and any smaller a pocket.
 const SHAFT_FROM := 14
 
 
@@ -70,7 +56,7 @@ static func block_of(cell: Vector2i) -> Vector2i:
 
 
 # Where a tile is in its block. BLOCK's a power of two, so this counts up from the block's own corner below 0 as well.
-static func _in_block(cell: Vector2i) -> int:
+static func in_block(cell: Vector2i) -> int:
 	return (cell.y & (BLOCK - 1)) * BLOCK + (cell.x & (BLOCK - 1))
 
 
@@ -82,7 +68,7 @@ static func _cell_in(block: Vector2i, i: int) -> Vector2i:
 static func kind_at(hill: Dictionary, cell: Vector2i) -> int:
 	var block := block_of(cell)
 	if hill.has(block) and cell.y < ALL.end.y:
-		return hill[block][_in_block(cell)]
+		return hill[block][in_block(cell)]
 	return ROCK if has(cell) else HARD
 
 
@@ -93,7 +79,7 @@ static func open_up(hill: Dictionary, cell: Vector2i) -> void:
 
 static func make_it(hill: Dictionary, cell: Vector2i, kind: int) -> void:
 	if has(cell) and hill.has(block_of(cell)):
-		hill[block_of(cell)][_in_block(cell)] = kind
+		hill[block_of(cell)][in_block(cell)] = kind
 
 
 # Every tile of floor in a block.
@@ -158,7 +144,7 @@ static func unmade_near(hill: Dictionary, spot: Vector2, within: float) -> Varia
 	return null
 
 
-# Only the way in, the two old chambers and the slabs' own rock, for before there's a game.
+# Only the way in and the two old chambers, for before there's a game.
 static func blank() -> Dictionary:
 	var out := {}
 	for block in FIRST_BLOCKS:
@@ -177,229 +163,24 @@ static func start(number: int) -> Dictionary:
 	return out
 
 
-# What's always there, however the rest's made: the tunnels it opens with, and the rock the slabs come up in.
+# One block, made.
+static func make(number: int, block: Vector2i) -> PackedByteArray:
+	var out := HillMaker.make(number, block)
+	if block in FIRST_BLOCKS:
+		var mouth := Rect2i(int(Mine.MOUTH_FROM) - MOUTH_SIDE, ALL.end.y - MOUTH_BACK, int(Mine.MOUTH_TO - Mine.MOUTH_FROM) + MOUTH_SIDE * 2, MOUTH_BACK)
+		for cell in Plot.cells(mouth):
+			if block_of(cell) == block:
+				out[in_block(cell)] = HARD
+		_open_first(block, out)
+	return out
+
+
+# What's always there, however the rest's made: the tunnels it opens with.
 static func _open_first(block: Vector2i, rock: PackedByteArray) -> void:
 	for rect: Rect2i in Mine.DRIFTS + Mine.CHAMBERS:
 		for cell in Plot.cells(rect):
 			if block_of(cell) == block:
-				rock[_in_block(cell)] = FLOOR
-	for cell in slab_rock():
-		if block_of(cell) == block:
-			rock[_in_block(cell)] = SLAB
-
-
-# The rock each of today's slabs stands in: its own tile, one to each side, and the three behind them.
-static func slab_rock() -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for face: Dictionary in Mine.FACES:
-		var into := -Vector2i(face.out)
-		var along := Vector2i(-into.y, into.x)
-		var foot := Vector2i((face.at - face.out * 0.5).floor())
-		for back in 2:
-			for side in [-1, 0, 1]:
-				out.append(foot + into * back + along * side)
-	return out
-
-
-# One block. The bands are one pattern all over the hill, so they run on from each block into the next.
-static func make(number: int, block: Vector2i) -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize(BLOCK * BLOCK)
-	out.fill(HARD)
-	var luck := RandomNumberGenerator.new()
-	luck.seed = number * 7919 + 17
-	var bands := FastNoiseLite.new()
-	bands.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	bands.fractal_octaves = 2
-	bands.frequency = WINDS
-	bands.seed = luck.randi() & 0x7fffffff
-	# All but the front, which stays hard.
-	var ground := Rect2i(block * BLOCK, Vector2i.ONE * BLOCK).intersection(ALL.grow_individual(0, 0, 0, -FRONT))
-	for y in range(ground.position.y, ground.end.y):
-		var row := (y & (BLOCK - 1)) * BLOCK
-		for x in range(ground.position.x, ground.end.x):
-			# Where the noise crosses nothing is a line that winds, so near it is a band.
-			out[row + (x & (BLOCK - 1))] = CRUMBLY if absf(bands.get_noise_2d(x, y)) < BAND else ROCK
-	if not block in FIRST_BLOCKS:
-		_put_hollows(out, _hollows_in(ground, number, block), ground)
-		return out
-	_put_hollows(out, _first_hollows(luck), ground)
-	# What's in the same block past the edge of FIRST.
-	var past := Rect2i(FIRST.end.x, ground.position.y, ground.end.x - FIRST.end.x, ground.size.y)
-	if past.has_area():
-		_put_hollows(out, _hollows_in(past, number, block), ground)
-	var mouth := Rect2i(int(Mine.MOUTH_FROM) - MOUTH_SIDE, ALL.end.y - MOUTH_BACK, int(Mine.MOUTH_TO - Mine.MOUTH_FROM) + MOUTH_SIDE * 2, MOUTH_BACK)
-	for cell in Plot.cells(mouth):
-		if block_of(cell) == block:
-			out[_in_block(cell)] = HARD
-	_open_first(block, out)
-	return out
-
-
-static func _put_hollows(rock: PackedByteArray, cells: Array[Vector2i], ground: Rect2i) -> void:
-	for cell in cells:
-		if ground.has_point(cell):
-			rock[_in_block(cell)] = HOLLOW
-
-
-# Four old shafts, each of its own kind and in any order, and a few pockets.
-static func _shapes(luck: RandomNumberGenerator) -> Array:
-	var out := [_long_shaft(luck), _bent_shaft(luck), _crossed_shaft(luck), _old_room(luck)]
-	_shuffle(out, luck)
-	for i in luck.randi_range(4, 6):
-		out.insert(NEAR_BY, _pocket(luck))
-	return out
-
-
-static func _shuffle(list: Array, luck: RandomNumberGenerator) -> void:
-	for i in range(list.size() - 1, 0, -1):
-		var other := luck.randi_range(0, i)
-		var was: Variant = list[i]
-		list[i] = list[other]
-		list[other] = was
-
-
-# The hollows round the way in. The first few of each kind go in near the open tunnels, as long as there's room, and anywhere there is if not.
-static func _first_hollows(luck: RandomNumberGenerator) -> Array[Vector2i]:
-	var shapes := _shapes(luck)
-	var open := _far_from_open()
-	# {cell: true} for everywhere too near one that's in already.
-	var taken := {}
-	var out: Array[Vector2i] = []
-	for i in shapes.size():
-		var by: Variant = _room_for(shapes[i], FIRST, FROM_EDGE, taken, luck, open, NEAR_WITHIN) if i < NEAR_BY * 2 else null
-		if by == null:
-			by = _room_for(shapes[i], FIRST, FROM_EDGE, taken, luck, open)
-		if by != null:
-			_take(shapes[i], by, out, taken)
-	return out
-
-
-# The hollows in the rest of the hill, in a stretch of one block: as many for its size as there are in FIRST.
-static func _hollows_in(ground: Rect2i, number: int, block: Vector2i) -> Array[Vector2i]:
-	var luck := RandomNumberGenerator.new()
-	luck.seed = hash([number, block])
-	var shapes := _shapes(luck)
-	_shuffle(shapes, luck)
-	var taken := {}
-	var out: Array[Vector2i] = []
-	for shape: Array in shapes.slice(0, roundi(shapes.size() * float(ground.get_area()) / FIRST.get_area())):
-		var by: Variant = _room_for(shape, ground, FROM_BLOCK_EDGE, taken, luck)
-		if by != null:
-			_take(shape, by, out, taken)
-	return out
-
-
-static func _take(shape: Array, by: Vector2i, out: Array[Vector2i], taken: Dictionary) -> void:
-	for one: Vector2i in shape:
-		out.append(one + by)
-		for near in Plot.cells(Rect2i(one + by - Vector2i.ONE * APART, Vector2i.ONE * (APART * 2 + 1))):
-			taken[near] = true
-
-
-# Somewhere a hollow of this shape fits in some ground, clear of its edge, or null: by luck, and if that doesn't find it any, the first there
-# is. open is how far each tile is from the open tunnels, for no further than within from them, or {} for ground that's nowhere near any.
-static func _room_for(shape: Array, ground: Rect2i, clear_by: int, taken: Dictionary, luck: RandomNumberGenerator, open := {}, within := Mine.FAR) -> Variant:
-	var inside := ground.grow(-clear_by)
-	for go in TRIES:
-		var by := ground.position + Vector2i(luck.randi_range(0, ground.size.x - 1), luck.randi_range(0, ground.size.y - 1))
-		if _fits(shape, by, inside, taken, open, within):
-			return by
-	var from := luck.randi_range(0, ground.get_area() - 1)
-	for i in ground.get_area():
-		var at := (from + i) % ground.get_area()
-		var by := ground.position + Vector2i(at % ground.size.x, at / ground.size.x)
-		if _fits(shape, by, inside, taken, open, within):
-			return by
-	return null
-
-
-static func _fits(shape: Array, by: Vector2i, inside: Rect2i, taken: Dictionary, open: Dictionary, within: int) -> bool:
-	var least := Mine.FAR
-	for one: Vector2i in shape:
-		var cell := one + by
-		if not inside.has_point(cell) or taken.has(cell):
-			return false
-		least = mini(least, open.get(cell, Mine.FAR))
-		if least <= FROM_OPEN:
-			return false
-	return least <= within
-
-
-# {cell: how many tiles it is, across and down, from the nearest that's open at first} for all of FIRST.
-static func _far_from_open() -> Dictionary:
-	var out := {}
-	var next: Array[Vector2i] = []
-	for rect: Rect2i in Mine.DRIFTS + Mine.CHAMBERS:
-		for cell in Plot.cells(rect):
-			out[cell] = 0
-			next.append(cell)
-	var i := 0
-	while i < next.size():
-		var cell := next[i]
-		i += 1
-		for way: Vector2i in Plot.SIDES:
-			var beside := cell + way
-			if FIRST.has_point(beside) and not out.has(beside):
-				out[beside] = out[cell] + 1
-				next.append(beside)
-	return out
-
-
-# Two wide and straight, running off into the dark.
-static func _long_shaft(luck: RandomNumberGenerator) -> Array:
-	var long := luck.randi_range(12, 16)
-	return _turned(Plot.cells(Rect2i(0, 0, long, 2)), luck)
-
-
-# One wide, round two corners. The shortest is still long enough for a shaft: see SHAFT_FROM.
-static func _bent_shaft(luck: RandomNumberGenerator) -> Array:
-	var first := luck.randi_range(6, 8)
-	var down := luck.randi_range(4, 6)
-	var out := {}
-	for rect: Rect2i in [Rect2i(0, 0, first, 1), Rect2i(first - 1, 0, 1, down), Rect2i(first - 1, down - 1, luck.randi_range(6, 8), 1)]:
-		for cell in Plot.cells(rect):
-			out[cell] = true
-	return _turned(out.keys(), luck)
-
-
-# One wide, with short ways off it to either side that never found anything.
-static func _crossed_shaft(luck: RandomNumberGenerator) -> Array:
-	var long := luck.randi_range(10, 13)
-	var out := {}
-	for cell in Plot.cells(Rect2i(0, 0, long, 1)):
-		out[cell] = true
-	for x in range(2, long - 1, 3):
-		var off := luck.randi_range(2, 3)
-		for cell in Plot.cells(Rect2i(x, -off, 1, off) if (x / 3) % 2 == 0 else Rect2i(x, 1, 1, off)):
-			out[cell] = true
-	return _turned(out.keys(), luck)
-
-
-# A worked-out room with a pillar left standing in the middle, to hold the roof.
-static func _old_room(luck: RandomNumberGenerator) -> Array:
-	var size := Vector2i(luck.randi_range(6, 7), luck.randi_range(5, 6))
-	var out := []
-	for cell in Plot.cells(Rect2i(Vector2i.ZERO, size)):
-		var is_corner := cell.x in [0, size.x - 1] and cell.y in [0, size.y - 1]
-		if not is_corner and cell != Vector2i(size.x / 2, size.y / 2):
-			out.append(cell)
-	return _turned(out, luck)
-
-
-# A gap in the rock no bigger than a cupboard, that grows a tile at a time.
-static func _pocket(luck: RandomNumberGenerator) -> Array:
-	var out := [Vector2i.ZERO]
-	var many := luck.randi_range(5, 9)
-	while out.size() < many:
-		var next: Vector2i = out[luck.randi() % out.size()] + Plot.SIDES[luck.randi() % 4]
-		if not next in out:
-			out.append(next)
-	return out
-
-
-static func _turned(cells: Array, luck: RandomNumberGenerator) -> Array:
-	return cells.map(func(cell: Vector2i) -> Vector2i: return Vector2i(-cell.y, cell.x)) if luck.randf() < 0.5 else cells
+				rock[in_block(cell)] = FLOOR
 
 
 # As it's saved, squeezed small: which blocks there are, and all their rock in that order.
@@ -410,7 +191,7 @@ static func pack(hill: Dictionary) -> Dictionary:
 	return {"blocks": hill.keys(), "rock": rock.compress(FileAccess.COMPRESSION_ZSTD)}
 
 
-# A hill out of a save, or an empty one if there's anything wrong with it. The way in and the slabs' rock are always there. number is what
+# A hill out of a save, or an empty one if there's anything wrong with it. The way in's always there. number is what
 # any of it that's missing is made from. In saves from before the hill went on for ever it was something else altogether, and that's not kept.
 static func unpack(saved: Variant, number: int) -> Dictionary:
 	if not saved is Dictionary or not saved.get("blocks") is Array or not saved.get("rock") is PackedByteArray:
@@ -419,7 +200,9 @@ static func unpack(saved: Variant, number: int) -> Dictionary:
 	if saved.blocks.is_empty() or saved.rock.is_empty():
 		return {}
 	var rock: PackedByteArray = saved.rock.decompress(saved.blocks.size() * many, FileAccess.COMPRESSION_ZSTD)
-	if range(HOLLOW + 1).reduce(func(sum: int, kind: int) -> int: return sum + rock.count(kind), 0) != saved.blocks.size() * many:
+	# Every kind a tile can be.
+	var kinds := range(Deposits.PART + 1) + range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0))
+	if kinds.reduce(func(sum: int, kind: int) -> int: return sum + rock.count(kind), 0) != saved.blocks.size() * many:
 		return {}
 	var out := {}
 	for i: int in saved.blocks.size():
@@ -443,7 +226,8 @@ static func count_of(cell: Vector2i) -> int:
 # All of the hollow that a tile's part of, side to side.
 static func hollow_at(hill: Dictionary, cell: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	if kind_at(hill, cell) != HOLLOW:
+	var kind := kind_at(hill, cell)
+	if not kind in HOLLOWS:
 		return out
 	out.append(cell)
 	var seen := {cell: true}
@@ -451,7 +235,7 @@ static func hollow_at(hill: Dictionary, cell: Vector2i) -> Array[Vector2i]:
 	while i < out.size():
 		for way: Vector2i in Plot.SIDES:
 			var next := out[i] + way
-			if not seen.has(next) and kind_at(hill, next) == HOLLOW:
+			if not seen.has(next) and kind_at(hill, next) == kind:
 				seen[next] = true
 				out.append(next)
 		i += 1
@@ -460,18 +244,28 @@ static func hollow_at(hill: Dictionary, cell: Vector2i) -> Array[Vector2i]:
 
 # The tiles that open up when one's dug: it, and all of each hollow it breaks into.
 static func opens(hill: Dictionary, cell: Vector2i) -> Array[Vector2i]:
-	var out: Array[Vector2i] = [cell]
-	for hollow in breaks_into(hill, cell):
+	return opens_with(hill, [cell])
+
+
+# The same for several at once.
+static func opens_with(hill: Dictionary, cells: Array[Vector2i]) -> Array[Vector2i]:
+	var out := cells.duplicate()
+	for hollow in breaks_into(hill, cells):
 		out.append_array(hollow)
 	return out
 
 
-# The hollows a tile breaks into once it's dug, each as all of its tiles.
-static func breaks_into(hill: Dictionary, cell: Vector2i) -> Array[Array]:
+# The hollows that some tiles break into once they're dug, each as all of its tiles.
+static func breaks_into(hill: Dictionary, cells: Array[Vector2i]) -> Array[Array]:
 	var out: Array[Array] = []
-	for way: Vector2i in Plot.SIDES:
-		if not out.any(func(hollow: Array) -> bool: return cell + way in hollow):
-			var hollow := hollow_at(hill, cell + way)
-			if not hollow.is_empty():
-				out.append(hollow)
+	for cell in cells:
+		for way: Vector2i in Plot.SIDES:
+			if not kind_at(hill, cell + way) in HOLLOWS or out.any(func(hollow: Array) -> bool: return cell + way in hollow):
+				continue
+			out.append(hollow_at(hill, cell + way))
 	return out
+
+
+# Which of HOLLOWS there is among some tiles that are about to be opened, a cavern before anything else, or FLOOR for none.
+static func kind_of_hollow(hill: Dictionary, cells: Array[Vector2i]) -> int:
+	return cells.reduce(func(most: int, cell: Vector2i) -> int: return maxi(most, kind_at(hill, cell)) if kind_at(hill, cell) in HOLLOWS else most, FLOOR)

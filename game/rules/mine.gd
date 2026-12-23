@@ -15,7 +15,7 @@ const AREA := Rect2i(Hill.ALL.position, Vector2i(Hill.ALL.size.x, Hill.ALL.size.
 # Far enough down the map that all of it's clear of the stop and town, and near enough that a spot anywhere in it is still good to a
 # thousandth of a tile.
 const OFFSET := Vector2(0.0, 6000.0)
-# Which way round the camera is as the mine opens. Up the screen is in, and every face shows (see FACES).
+# Which way round the camera is as the mine opens. Up the screen is in.
 const TURN := 4
 
 # The yard, in daylight.
@@ -31,7 +31,6 @@ const CAB_LANE := 60.05
 const RANK := Vector2(45.95, 57.95)
 # What's open past the mouth before anyone digs, in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(42, 43, 3, 7), Rect2i(45, 43, 6, 3), Rect2i(49, 37, 2, 6), Rect2i(51, 43, 5, 2)]
-# By FACES' end.
 const CHAMBERS: Array[Rect2i] = [Rect2i(45, 30, 8, 7), Rect2i(56, 40, 8, 7)]
 # Underground from here in: the mouth's timbers stand along it, from MOUTH_FROM to MOUTH_TO.
 const MOUTH_Y := 50.0
@@ -44,18 +43,6 @@ const MOUTH_LAMP := Vector2(43.5, 50.2)
 const ARRIVES: Array[Vector2] = [
 	Vector2(46.0, 56.3), Vector2(47.5, 56.3), Vector2(44.8, 55.6), Vector2(49.0, 56.3), Vector2(46.7, 54.9),
 	Vector2(48.2, 54.9), Vector2(45.3, 54.2), Vector2(43.5, 56.3), Vector2(47.4, 53.5), Vector2(48.9, 53.5),
-]
-
-# Where a slab can be: at is the middle of its foot, against the wall, out the way it faces, into the chamber, and end the chamber.
-# All are on the two walls the camera sees at TURN, and far enough from the corners that someone two tiles off can stand square on
-# to one, and 60 degrees round to either side of it. A face is known by its place in this list, so it only ever grows at the end.
-const FACES: Array[Dictionary] = [
-	{"at": Vector2(47.5, 30.0), "out": Vector2(0.0, 1.0), "end": 0},
-	{"at": Vector2(50.5, 30.0), "out": Vector2(0.0, 1.0), "end": 0},
-	{"at": Vector2(53.0, 33.5), "out": Vector2(-1.0, 0.0), "end": 0},
-	{"at": Vector2(58.5, 40.0), "out": Vector2(0.0, 1.0), "end": 1},
-	{"at": Vector2(61.5, 40.0), "out": Vector2(0.0, 1.0), "end": 1},
-	{"at": Vector2(64.0, 43.5), "out": Vector2(-1.0, 0.0), "end": 1},
 ]
 
 # Further than any way out could be.
@@ -140,9 +127,20 @@ static func open_up(cells: Array[Vector2i]) -> void:
 	_spread(next)
 
 
-# Shows a deposit, if there's floor beside any of it.
+# These tiles were a deposit, and are only rock now.
+static func make_plain(cells: Array[Vector2i]) -> void:
+	_have_one()
+	for cell in cells:
+		Hill.make_it(_hill, cell, Hill.ROCK)
+		_shown.erase(cell)
+
+
+# Shows a deposit, if there's floor beside any of it. Nobody's told of quartz.
 static func _show_deposit(first: Vector2i) -> void:
-	var cells := Plot.cells(Deposits.tiles(first, Hill.kind_at(_hill, first)))
+	var byte := Hill.kind_at(_hill, first)
+	if Deposits.kind_of(byte) == Deposits.QUARTZ:
+		return
+	var cells := Plot.cells(Deposits.tiles(first, byte))
 	if cells.any(func(cell: Vector2i) -> bool: return Plot.SIDES.any(func(way: Vector2i) -> bool: return is_floor(cell + way))):
 		for cell in cells:
 			_shown[cell] = first
@@ -152,6 +150,38 @@ static func _show_deposit(first: Vector2i) -> void:
 static func deposit_at(cell: Vector2i) -> Vector2i:
 	_have_one()
 	return _shown.get(cell, NOWHERE)
+
+
+# How far a spot is from the nearest side of a deposit, in tiles.
+static func far_from_deposit(spot: Vector2, first: Vector2i) -> float:
+	return Plot.far_from(spot, Deposits.tiles(first, kind(first)))
+
+
+# Where someone at a spot can see and get at a deposit, as near them as there is, or null if there's rock in the way of all of it.
+static func way_to_deposit(from: Vector2, first: Vector2i) -> Variant:
+	var tiles := Deposits.tiles(first, kind(first))
+	var inside := Rect2(tiles).grow(-0.05)
+	var nearest := from.clamp(inside.position, inside.end)
+	if clear_line(from, nearest):
+		return nearest
+	var best: Variant = null
+	for cell in Plot.cells(tiles):
+		var middle := Vector2(cell) + Vector2.ONE * 0.5
+		if (best == null or from.distance_to(middle) < from.distance_to(best)) and clear_line(from, middle):
+			best = middle
+	return best
+
+
+# The deposit that shows within this far of a spot, by its first tile, for each there is.
+static func deposits_by(spot: Vector2, within: float) -> Array[Vector2i]:
+	_have_one()
+	var out: Array[Vector2i] = []
+	var from := Vector2i((spot - Vector2.ONE * within).floor())
+	for cell in Plot.cells(Rect2i(from, Vector2i((spot + Vector2.ONE * within).floor()) - from + Vector2i.ONE)):
+		var first: Vector2i = _shown.get(cell, NOWHERE)
+		if first != NOWHERE and not first in out:
+			out.append(first)
+	return out
 
 
 # Works out the way to the mouth from here on: any tile that's nearer by one of these goes by it, and so on out.
@@ -212,9 +242,24 @@ static func has_room_to(spot: Vector2, cell: Vector2i) -> bool:
 	return true
 
 
-# What the hill's made of at a tile (see Hill's kinds). Past the end of it, and in front of it, nothing can be dug.
+# What the hill's made of at a tile (see Hill's kinds), as far as anyone's told: quartz is only rock. Past the end of it, and in front of it,
+# nothing can be dug.
 static func kind(cell: Vector2i) -> int:
-	return Hill.FLOOR if is_floor(cell) else Hill.kind_at(_hill, cell)
+	if is_floor(cell):
+		return Hill.FLOOR
+	var out := Hill.kind_at(_hill, cell)
+	return Hill.ROCK if out >= Deposits.PART and is_quartz(Deposits.first_of(_hill, cell)) else out
+
+
+# Whether a deposit's quartz, from its first tile.
+static func is_quartz(first: Vector2i) -> bool:
+	return first != NOWHERE and Deposits.kind_of(Hill.kind_at(_hill, first)) == Deposits.QUARTZ
+
+
+# The first tile of the quartz a tile's part of, or NOWHERE. Only the host asks.
+static func quartz_at(cell: Vector2i) -> Vector2i:
+	var first := Deposits.first_of(_hill, cell)
+	return first if is_quartz(first) else NOWHERE
 
 
 # The same for all of a stretch at once, as a picture for the shaders (see Hill.picture), with the yard and the track as floor. A deposit
@@ -234,7 +279,7 @@ static func picture(rect: Rect2i) -> Image:
 static func hollow_near(cell: Vector2i) -> float:
 	var least := INF
 	for off in Plot.cells(Rect2i(-Vector2i.ONE * HEARD_WITHIN, Vector2i.ONE * (HEARD_WITHIN * 2 + 1))):
-		if kind(cell + off) == Hill.HOLLOW:
+		if kind(cell + off) in Hill.HOLLOWS:
 			least = minf(least, Vector2(off).length())
 	return clampf(1.0 - (least - 1.0) / HEARD_WITHIN, 0.0, 1.0)
 
