@@ -271,7 +271,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	_party = _new_party() if is_open else ""
 	if save.is_empty():
 		world = Homestead.start(randi(), true, guides, locks, true)
-		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
+		_save_path = new_path()
 	else:
 		OldLand.grow(save.state, save.places)
 		world = Homestead.new(save.state, save.today)
@@ -298,6 +298,11 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	world.take_changes()
 	joined.emit(_places[me].position, _places[me].facing)
 	return OK
+
+
+# Where a new save goes.
+func new_path() -> String:
+	return folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 
 
 # For the host. Lets others join from now on.
@@ -791,6 +796,11 @@ func _player_of(peer: int) -> String:
 		return str(steam.my_id()) if steam != null and steam.is_on() else "local"
 	var id := _link.steam_id_of(peer)
 	return str(id) if id != 0 else ""
+
+
+# Who this PC's host would be, for a game that isn't open yet: see _player_of.
+func player_hosting() -> String:
+	return _player_of(Link.HOST)
 
 
 # A character's own key, for telling whose points are whose. It's made from their token, which only the host may know, and

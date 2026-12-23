@@ -16,6 +16,10 @@ version, and the title screen says which one you've got.
 - Rain is drawn a safer way while you're outdoors. On at least one friend's PC the day went dark but no rain fell.
 - Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
   own.
+- The console is off until you turn it on, in Settings under Game. It opens on the title screen as well as while you host,
+  with the key left of 1.
+- Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
+  diner, metal, truckstop, cafe or everything. Each opens as its own save, in place of the last one of the same.
 
 ## 0.12.0 (23 December 2026)
 

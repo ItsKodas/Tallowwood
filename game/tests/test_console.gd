@@ -4,12 +4,12 @@ extends "res://tests/helper.gd"
 
 
 func test_tab_fills_in_names_and_what_follows(t) -> void:
-	t.eq(ConsoleCommands.completions("we"), ["weather"])
-	t.eq(ConsoleCommands.completions(""), ["help", "weather", "time", "give", "money", "unlock", "points", "research", "chip", "unchip", "share", "mine", "home"])
-	t.eq(ConsoleCommands.completions("weather "), ["weather clear", "weather showers", "weather rain", "weather storm", "weather auto"])
-	t.eq(ConsoleCommands.completions("Weather s"), ["weather showers", "weather storm"])
-	t.eq(ConsoleCommands.completions("weather storm "), [])
-	t.eq(ConsoleCommands.completions("nope "), [])
+	t.eq(ConsoleCommands.completions("we", Homestead.start(7)), ["weather"])
+	t.eq(ConsoleCommands.completions("", Homestead.start(7)), ["help", "weather", "time", "give", "money", "unlock", "points", "research", "chip", "unchip", "share", "mine", "home", "preset"])
+	t.eq(ConsoleCommands.completions("weather ", Homestead.start(7)), ["weather clear", "weather showers", "weather rain", "weather storm", "weather auto"])
+	t.eq(ConsoleCommands.completions("Weather s", Homestead.start(7)), ["weather showers", "weather storm"])
+	t.eq(ConsoleCommands.completions("weather storm ", Homestead.start(7)), [])
+	t.eq(ConsoleCommands.completions("nope ", Homestead.start(7)), [])
 
 
 func test_weather_is_forced_for_everyone_until_morning(t) -> void:
@@ -103,7 +103,7 @@ func test_give_puts_things_in_my_bag(t) -> void:
 	t.eq(Carry.count(land.state.people[SAM], "stone"), Bag.stack_of("stone"))
 	ConsoleCommands.run(land, "give hoe", SAM)
 	t.eq(Carry.count(land.state.people[SAM], "hoe"), 1, "tools come one at a time")
-	t.eq(ConsoleCommands.completions("give pla"), ["give planks"])
+	t.eq(ConsoleCommands.completions("give pla", Homestead.start(7)), ["give planks"])
 	t.ok(ConsoleCommands.run(land, "give planks lots", SAM).begins_with("give planks needs a number"))
 	t.ok(ConsoleCommands.run(land, "give planks 0", SAM).begins_with("give planks needs a number"))
 	t.ok(ConsoleCommands.run(land, "give gold", SAM).begins_with("give what?"))

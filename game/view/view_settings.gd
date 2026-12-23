@@ -95,6 +95,18 @@ static func save_guide(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("guide", on, path)
 
 
+# Whether the console opens with the key left of 1. Off unless it's been turned on.
+static func load_console(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "console", false) == true
+
+
+static func save_console(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("console", on, path)
+
+
 # Whether this PC's been told, the first time down the mine, that Settings has Brighter underground.
 static func load_told_of_dark(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()

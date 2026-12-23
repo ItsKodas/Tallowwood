@@ -28,7 +28,10 @@ const LIST := {
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
 	"mine": {"says": "Takes you to the mine. Open clears the rocks from the way in, and fresh puts them back on a new hill nobody's dug", "takes": [["everyone", "open", "fresh"]], "needs": 0, "hint": "<everyone, open or fresh>"},
 	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
+	"preset": {"says": "Opens a test stop part way through the game, or lists them", "takes": [[]], "needs": 0, "hint": "<name>"},
 }
+# The ones that need no game, for the title screen.
+const AT_TITLE := ["help", "preset"]
 
 const UNKNOWN := "No command called %s. Type help."
 const WHICH := "%s what? %s"
@@ -43,6 +46,10 @@ const TIME_SET := "It's %s."
 const GAVE := "Put %s in your bag."
 const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
+const ONLY_IN_GAME := "%s only works in a game. Type preset to open one to test."
+const PRESET_LINE := "%s: %s"
+const PRESETS_AFTER := "Each opens as a new save, in place of the last one with its name. Rename one to keep it."
+const NOT_FROM_HERE := "That can't be opened from here."
 const NOBODY := "You need to be in the game for that."
 const GAVE_MONEY := "Gave the stop $%d. It has $%d now."
 const ALL_OPEN := "Everything's open to build."
@@ -77,14 +84,17 @@ const WEATHER_SET := {
 }
 
 
-# What the host, me, typed, run on the world. Gives what to say back, a line at a time.
-static func run(world: Homestead, line: String, me := "") -> String:
+# What the host, me, typed, run on the world, or on the title screen with no world. Gives what to say back, a line at a time. opens is what
+# opens a preset, given its name, and says how it went.
+static func run(world: Homestead, line: String, me := "", opens := Callable()) -> String:
 	var words := split(line)
 	if words.is_empty():
 		return ""
 	var name: String = words[0]
 	if not LIST.has(name):
 		return UNKNOWN % name
+	if world == null and not name in AT_TITLE:
+		return ONLY_IN_GAME % name
 	var takes: Array = LIST[name].takes
 	var most: int = LIST[name].get("most", MOST)
 	if words.size() > takes.size() + 1:
@@ -109,7 +119,7 @@ static func run(world: Homestead, line: String, me := "") -> String:
 		words[i + 1] = can_be[found]
 	match name:
 		"help":
-			return "\n".join(LIST.keys().map(func(one): return _help_line(world, one)))
+			return "\n".join(_names(world).map(func(one): return _help_line(world, one)))
 		"weather":
 			var what: String = words[1]
 			world.force_weather("" if what == "auto" else what)
@@ -145,6 +155,10 @@ static func run(world: Homestead, line: String, me := "") -> String:
 			return _mine(world, me, "" if words.size() < 2 else words[1])
 		"home":
 			return _home(world, me, words.size() > 1)
+		"preset":
+			if words.size() < 2:
+				return "\n".join(Presets.LIST.keys().map(func(one): return PRESET_LINE % [one, Presets.LIST[one].says]) + [PRESETS_AFTER])
+			return opens.call(words[1]) if opens.is_valid() else NOT_FROM_HERE
 	if not Unlocks.is_on(world.state):
 		return NO_TREE
 	if not world.state.people.has(me):
@@ -283,7 +297,14 @@ static func choices(_world: Homestead, name: String, at: int) -> Array:
 			return Unlocks.BRANCHES + ["cafe"]
 		"chip", "unchip":
 			return Unlocks.NODES.keys()
+		"preset":
+			return Presets.LIST.keys()
 	return takes[at]
+
+
+# The commands there are: only AT_TITLE's with no world.
+static func _names(world: Homestead) -> Array:
+	return AT_TITLE if world == null else LIST.keys()
 
 
 static func _how_many(many: int) -> String:
@@ -321,11 +342,11 @@ static func completions(line: String, world: Homestead = null) -> Array[String]:
 		part = words[-1]
 		words.remove_at(words.size() - 1)
 	if words.is_empty():
-		for name in LIST:
+		for name: String in _names(world):
 			if name.begins_with(part):
 				out.append(name)
 		return out
-	if not LIST.has(words[0]):
+	if not words[0] in _names(world):
 		return out
 	var before := " ".join(words)
 	for one in choices(world, words[0], words.size() - 1):
