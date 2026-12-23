@@ -22,10 +22,9 @@ const SITTER := 7
 # hide the heads of anyone further in.
 const NORTH_WALK := 17.45
 const SOUTH_WALK := 24.6
-# Where they stop on the north footpath to chat or look about: in from the line, so most people walking along it go by them. The
-# second of a pair, who walks further in (FOLLOWS), can still go through them. Under a verandah its sign hides the tops of their
-# heads.
-const NORTH_STOPS := 17.0
+# Where they stop on the north footpath to chat or look about: at the kerb, between the verandahs' posts, where no sign hides
+# their heads and whoever's walking along goes by behind them.
+const NORTH_STOPS := 17.8
 # Either side of this is the north or the south of the street.
 const MIDDLE := 21.0
 # Where they cross the road: past the west end of town, clear of anywhere a cab's in sight.
@@ -92,6 +91,8 @@ static var _windows: Array[Vector2] = []
 static var _kept_clear := {}
 static var _rank: Box = null
 static var _keepers: Array[Vector2] = []
+# {cell: [[Box, round]]} of the posts, poles, seats, gums and the rest that someone there could be too near.
+static var _things := {}
 # {who: their own speed}
 static var _speeds := {}
 
@@ -413,6 +414,8 @@ static func _walk(lead: int, from: Vector2, to: Vector2, starts: float) -> Dicti
 
 # Someone's next stop, as a leg with no times yet, from where they are and which way they were going.
 static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, going: float, luck: RandomNumberGenerator) -> Dictionary:
+	# A pair stop side by side, along the street.
+	var beside := Vector2(CHAT_APART, 0.0) if PAIRS.has(lead) else Vector2.ZERO
 	match pick:
 		"window":
 			var mine := windows_of(lead, day)
@@ -426,16 +429,15 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 			var is_north := at.y < MIDDLE
 			var y := NORTH_STOPS if is_north and pick == "look" else line_y(lead, at)
 			var to := Vector2(luck.randf_range(STROLLS.x, STROLLS.y if is_north or now < LATE else LATE_SOUTH), y)
-			to = _clear_along(to, -1.0 if to.x < at.x else 1.0, FOLLOWS if PAIRS.has(lead) else Vector2.ZERO)
+			to = _clear_along(to, -1.0 if to.x < at.x else 1.0, beside)
 			var over := PI / 2.0 if is_north else -PI / 2.0
 			var facing := over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
-			return _stand(lead, to, facing, FOLLOWS, over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND))
+			return _stand(lead, to, facing, beside, over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND))
 		"chat":
 			# On the footpath they're on, by where they come out to it.
 			var spot := to_line(lead, at)[-1]
 			if spot.y < MIDDLE:
 				spot.y = NORTH_STOPS
-			var beside := Vector2(CHAT_APART, 0.0)
 			return _stand(lead, _clear_along(spot, going, beside), 0.0, beside, PI)
 		"bench":
 			return _sit(bench_of(lead, day), true)
@@ -466,12 +468,27 @@ static func _sit(build: int, is_pair: bool) -> Dictionary:
 	return {"doing": "sit", "way": [seat.at] as Array[Vector2], "facing": seat.facing, "high": seat.high, "from": seat.stand, "with": with}
 
 
-# The nearest spot along the footpath where they and whoever's beside them can stop: on the way they're going, or else back.
+# The nearest spot along the footpath where they and whoever's beside them can stop, with nothing between them: on the way
+# they're going, or else back.
 static func _clear_along(from: Vector2, going: float, beside: Vector2) -> Vector2:
+	var parts := [0.0] if beside == Vector2.ZERO else [0.0, 0.5, 1.0]
 	for step: float in [going * ALONG, -going * ALONG]:
 		var at := from
 		while at.x >= STROLLS.x and at.x <= STROLLS.y:
-			if is_clear_to_stand(at) and is_clear_to_stand(at + beside):
+			if parts.all(func(part: float) -> bool: return _is_clear_of_things(at + beside * part) and is_clear_to_stand(at + beside * part)):
 				return at
 			at.x += step
 	return from
+
+
+# Whether a spot's CLEAR of every post, pole, seat and gum.
+static func _is_clear_of_things(at: Vector2) -> bool:
+	if _things.is_empty():
+		var blocked := Town.blocked()
+		var bodies: Array = blocked.boxes.values().map(func(box: Box) -> Array: return [box, 0.0])
+		for cell: Vector2i in blocked.grown:
+			bodies.append(WildBody.of(cell, blocked.grown[cell]))
+		for body: Array in bodies:
+			for cell in body[0].around(1):
+				_things.get_or_add(cell, []).append(body)
+	return _things.get(Vector2i(at.floor()), []).all(func(body: Array) -> bool: return body[0].far_from(at) >= CLEAR + body[1])

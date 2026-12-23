@@ -154,10 +154,10 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
       beside the road there. Players still can't leave town: the edge only stops them. The cost is long walks to and from the
       south side (call 3). *Undo:* `CROSSINGS`, with a wait at the kerb while a cab is near.
     - A pair's follower walks a fixed `FOLLOWS` off the leader: the shop side of the north footpath, the road side of
-      the south one, and east of the leader across the road and up a lane.
-    - On the north footpath, chats and looks stand at y 17.0 (`NORTH_STOPS`), in from the walking line, so most walkers go by
-      them. Walkers still go through someone who's stopped about 1.6 times a day (5.1 before), mostly pairs' followers, who
-      walk further in. Under a verandah the sign hides the tops of their heads. *Undo:* `line_y` for both.
+      the south one, and east of the leader across the road and up a lane. Stopped, they're beside each other.
+    - On the north footpath, chats and looks stand at the kerb, y 17.8 (`NORTH_STOPS`), between the verandahs' posts. Heads
+      show in full, and walkers go by behind. Someone still goes through a person who's stopped about 0.7 times a day (5.1
+      when they stopped on the walking line). *Undo:* `line_y` for both.
     - A single's look-about and a pair's chat can now and then meet on the same spot of footpath: about once in three days.
     - *Undo:* each is local to Tasks 4 and 5.
 
@@ -617,8 +617,8 @@ func test_the_street_is_dressed(t):
       the painted signs hide the heads of anyone further in.
     - `lane_of(who: int) -> float`: `-0.1 + 0.2 * who / 7.0`, added to a footpath's walk line and to the crossing, so no two
       walk quite the same one there. Side lanes, `BACK_WALK` and doorways don't get it.
-    - `const NORTH_STOPS := 17.0`: where chats and looks stand on the north footpath, in from the walk line. Plain strolls stay
-      on the line, and on the south side so do chats and looks.
+    - `const NORTH_STOPS := 17.8`: where chats and looks stand on the north footpath, at the kerb, `CLEAR` of the verandahs'
+      posts. Plain strolls stay on the line, and on the south side so do chats and looks.
     - `const CROSSINGS: Array[float] := [-7.0]`: out past the west end, clear of anywhere a cab is in sight (call 13). It's
       outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
@@ -796,10 +796,11 @@ the stops:
     browse: stand at BROWSE[a random one of shops_of(lead, day)]
     stroll: to a random x from 4.0 to 60.0 on its side's line, moved along by 0.5 until is_clear_to_stand; with
         STOPS_TO_LOOK, stand STAYS.look there (at NORTH_STOPS on the north side, not on the line), facing towards y 21,
-        turned by up to 60 degrees either way
+        turned by up to 60 degrees either way; a pair stand CHAT_APART along x, each turned their own way
     chat (pairs): stand at the x where to_line(at) meets its line (at NORTH_STOPS on the north side, on the line on the south),
         facing +x, with the follower CHAT_APART along x, facing -x.
-        If either spot isn't is_clear_to_stand, move along x by 0.5 at a time, the way it was going, until both are.
+        For a stroll, a look or a chat, move along x by 0.5 at a time, the way it was going, until their spot, the one
+        beside it and the middle between are all is_clear_to_stand and CLEAR of every post, pole, seat and gum.
     bench (pairs): bench_of(lead, day): leader at seat 0, follower at seat 1, from each seat's stand, for STAYS.bench
     chair (sitter): Town.on_show("camp_chair")'s seat 0, from its stand, for STAYS.chair
     away: to a random side lane's away spot, standing there for STAYS.away, facing north, turned by up to 60 degrees either
