@@ -36,8 +36,7 @@ const PLAN := MapView.PLAN
 const NO_PARKING := MapView.GHOST_OFF
 const INK := PlainLook.DUSK
 # Closer in than this many dots a tile, the road's own painted lines show.
-const LINES_TO := 8.0
-const TOWN_LINES_TO := 12.0
+const LINES_TO := 12.0
 # A bay's arrow is only drawn once a tile's this many dots.
 const ARROWS_FROM := 4.0
 
@@ -388,7 +387,7 @@ func _draw() -> void:
 		_draw_bays(Session.state)
 		_draw_plans(Session.state)
 		_draw_edge()
-	elif place == Town.IN_TOWN and tile < TOWN_LINES_TO:
+	elif place == Town.IN_TOWN and tile < LINES_TO:
 		_draw_dashes(Rect2(Town.BITUMEN).get_center().y, Rect2(Town.BITUMEN))
 	draw_set_transform(Vector2.ZERO)
 	_marks.draw(self)
@@ -417,20 +416,25 @@ func _outline(rect: Rect2, color: Color) -> void:
 		draw_rect(side, color)
 
 
-# From far out they're thinner than a dot, so they'd come and go. They're drawn a dot thick here, where the world has them.
+# From far out they're about a dot thick or thinner, so they'd come and go. They're drawn over here, where the world has them.
 func _draw_road_lines() -> void:
 	if tile >= LINES_TO:
 		return
 	var seen := _seen()
 	for side in [-1.0, 1.0]:
-		draw_rect(dots_of(Rect2(seen.position.x, MapView.ROAD_MIDDLE + side * MapView.ROAD_LINES, seen.size.x, 0.0)).grow_side(SIDE_BOTTOM, 1.0), MapView.LINES)
+		draw_rect(dots_of(Rect2(seen.position.x, MapView.ROAD_MIDDLE + side * MapView.ROAD_LINES, seen.size.x, 0.0)).grow_individual(0.0, _line_up(), 0.0, 1.0), MapView.LINES)
 	_draw_dashes(MapView.ROAD_MIDDLE, seen)
 
 
 # Down the middle of a road, between the ends of a rectangle.
 func _draw_dashes(y: float, between: Rect2) -> void:
 	for i in range(floori(between.position.x / MapView.DASH.y), ceili(between.end.x / MapView.DASH.y)):
-		draw_rect(dots_of(Rect2(i * MapView.DASH.y, y, MapView.DASH.x, 0.0)).grow_side(SIDE_BOTTOM, 1.0), MapView.LINES)
+		draw_rect(dots_of(Rect2(i * MapView.DASH.y, y, MapView.DASH.x, 0.0)).grow_individual(0.0, _line_up(), 0.0, 1.0), MapView.LINES)
+
+
+# One's a dot thick, or two once the world's own might be on either side of where it goes.
+func _line_up() -> float:
+	return 1.0 if tile >= LINES_TO / 2.0 else 0.0
 
 
 # The ground that's in the window.

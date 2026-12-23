@@ -259,7 +259,7 @@ func test_the_map_never_asks_anything(t):
 	main.toggle_map()
 	await tree.process_frame
 	t.ok(main.map.visible, "open")
-	t.ok("B for build mode" in MapView.key(), "and says where building is")
+	t.ok("B for build mode" in BigMap.key(), "and says where building is")
 	# On the plan and on bare ground: nothing's asked, nothing's picked up, and nothing's cleared.
 	for spot in [Vector2(Plot.START) + Vector2(3.5, 0.5), Vector2(Plot.START) + Vector2(-1.5, 1.5)]:
 		main._pointer = _screen_spot(main.map, spot)
@@ -285,7 +285,7 @@ func test_the_map_never_asks_anything(t):
 
 
 # Where on the screen the map shows this spot, near enough.
-func _screen_spot(map: MapView, spot: Vector2) -> Vector2:
+func _screen_spot(map: BigMap, spot: Vector2) -> Vector2:
 	var best := Vector2.ZERO
 	var size := map.get_viewport().get_visible_rect().size
 	for x in range(0, int(size.x), 3):
