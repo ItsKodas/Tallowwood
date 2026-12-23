@@ -204,9 +204,17 @@ func _fit() -> void:
 
 # How big it gets by a bench, with every plan's line and a full queue, so the menu can be put where it all fits.
 func fullest() -> Vector2:
+	return Vector2(custom_minimum_size.x, _high_to_queues() + bench_queue.high_with(Making.BENCH_JOBS))
+
+
+# How tall it has to be for the button that takes what's made to show, under every plan's line.
+func least_high() -> float:
+	return _high_to_queues() + bench_queue.heading_high()
+
+
+func _high_to_queues() -> float:
 	var line := Brush.words_size("Make").y + ChunkyButton.PAD.y * 2.0
-	var under := line * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1) + GAP + bench_queue.high_with(Making.BENCH_JOBS)
-	return Vector2(custom_minimum_size.x, _top.get_combined_minimum_size().y + GAP + under)
+	return _top.get_combined_minimum_size().y + GAP + line * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1) + GAP
 
 
 func pick(item: String) -> void:

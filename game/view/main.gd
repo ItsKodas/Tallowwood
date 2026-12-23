@@ -677,7 +677,7 @@ func _place_people(delta: float) -> void:
 	if guide_card.visible:
 		highest = maxf(highest, guide_card.get_global_rect().end.y)
 	highest += Hud.GAP + (orders_list.size.y + Hud.GAP if orders_list.visible else 0.0)
-	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2())
+	people_list.step(delta, folks, is_shown, bar, highest, panel.get_global_rect() if panel != null else Rect2(), panel is CharacterPanel)
 	orders_list.keep_clear_of(bar, people_list.position.y - Hud.GAP if people_list.visible else INF)
 
 
@@ -2777,11 +2777,14 @@ func _place_menu() -> void:
 	var top := hud.corner().end.y + Hud.GAP
 	# In a narrow window the Phone button's over the end of the hotbar.
 	var bottom := minf(_panel_bottom(), hud.phone_button().get_global_rect().position.y) - Hud.GAP
+	# News comes up over the hotbar, and the menu stops short of it unless the window's too small for both.
+	bottom = minf(bottom, maxf(_panel_bottom() - News.high_with(2), top + panel.least_high()))
 	var space := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
 	panel.why_not = why_no_crafting()
 	panel.room = space.size
-	panel.reset_size()
 	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
+	panel.at_most = space.end.y - panel.position.y
+	panel.reset_size()
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table

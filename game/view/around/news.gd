@@ -68,6 +68,11 @@ static func flash(age: float) -> float:
 	return ceilf(clampf(1.0 - age / FLASH_SECONDS, 0.0, 1.0) * 3.0) / 3.0
 
 
+# How much room one this many lines long takes, with a gap either side.
+static func high_with(lines: int) -> float:
+	return Brush.words_size("\n".join(range(lines).map(func(_i): return "A"))).y + Brush.PAD.y * 2.0 + GAP * 2.0
+
+
 func _size_of(line: Dictionary) -> Vector2:
 	return Brush.note_size(line.text, minf(WIDEST, size.x - beside - (MARGIN + Brush.PAD.x) * 2.0))
 

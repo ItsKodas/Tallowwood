@@ -29,6 +29,7 @@ var crafting: CraftPanel
 var shows_crafting := false:
 	set(value):
 		shows_crafting = value
+		_goes_to_crafting = value
 		_show_fold()
 # Why I can't craft where I am, or "". It folds crafting away, and the button says why.
 var why_not := "":
@@ -39,9 +40,11 @@ var why_not := "":
 				shows_crafting = false
 			_show_fold()
 # How much of the screen it may have.
-var room := Vector2(INF, INF):
+var room := Vector2(INF, INF)
+# How tall it may be from where it's put. What doesn't fit scrolls.
+var at_most := INF:
 	set(value):
-		room = value
+		at_most = value
 		_arrange()
 
 var _folks: Folks
@@ -54,6 +57,8 @@ var _close: ChunkyButton
 var _fold := ChunkyButton.new([], func(): fold_pressed.emit())
 var _me := Portrait.new(Portrait.WHOLE, ME, FIRST_TURN)
 var _in_hand := ""
+# Crafting's just been opened, so if it's under my backpack it's scrolled to, once.
+var _goes_to_crafting := false
 var _back := ""
 
 
@@ -102,7 +107,8 @@ func _pack_wide(across: int) -> float:
 func _arrange() -> void:
 	if not is_inside_tree():
 		return
-	var space := room - Vector2.ONE * ROOM * 2.0
+	# Whole units, as everything in it is, or it would scroll by part of one.
+	var space := Vector2(room.x, floorf(at_most)) - Vector2.ONE * ROOM * 2.0
 	var beside := _pack_wide(COLUMNS) + GAP + crafting.fullest().x
 	var is_under := shows_crafting and beside > space.x
 	_myself_part.visible = not shows_crafting or _myself_part.get_combined_minimum_size().x + GAP + beside <= space.x
@@ -128,10 +134,15 @@ func fullest() -> Vector2:
 	var space := room.x - ROOM * 2.0
 	var out := Vector2(me.x + GAP + beside, maxf(me.y, making.y))
 	if beside > space:
-		out = Vector2(maxf(folded, making.x), INF)
+		out = Vector2(maxf(folded, making.x + ChunkyScroll.ROOM + ChunkyScroll.BAR), INF)
 	elif out.x > space:
 		out.x = maxf(folded, beside)
 	return (out + Vector2.ONE * ROOM * 2.0).min(room)
+
+
+# How tall it needs to be for what matters on the crafting side to show.
+func least_high() -> float:
+	return crafting.least_high() + ROOM * 2.0
 
 
 func _myself() -> Control:
@@ -163,6 +174,10 @@ func _process(_delta: float) -> void:
 		_in_hand = holds
 		_me.figure.carry(holds)
 	_show_mine()
+	# Not before it's been laid out, and able to scroll.
+	if _goes_to_crafting and is_finite(at_most) and _sides.vertical == (crafting.position.y > 0.0):
+		_scroll.scroll_vertical = roundi(crafting.position.y)
+		_goes_to_crafting = _sides.vertical and _scroll.is_long() and _scroll.scroll_vertical == 0
 
 
 # Something's changed. Crafting looks for itself between times.
