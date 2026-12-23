@@ -1305,6 +1305,9 @@ func _unload(vehicle: Dictionary, seconds: float) -> void:
 
 
 func _drive(vehicle: Dictionary, seconds: float) -> void:
+	# Not an ambulance: someone's waiting for it, and Rescue puts it on its spot if it's held up.
+	if vehicle.doing == PULLING_IN and vehicle.has("waits_for") and vehicle.kind != "ambulance" and _would_shut_in(vehicle, _by(vehicle.waits_for)):
+		_give_up_its_spot(vehicle)
 	match vehicle.doing:
 		DRIVING:
 			# Booked into a space, so it's made up its mind: it only drives on to its turn.
@@ -1424,12 +1427,7 @@ func _room_ahead(vehicle: Dictionary) -> float:
 	var room := 99.0
 	var crossing := {}
 	if vehicle.doing in [PULLING_IN, LEAVING] and not _claims.is_empty():
-		var reach := _strip_reach(vehicle)
-		if reach.x <= reach.y:
-			for x in range(floori(reach.x + CarParkRoute.NUDGE), floori(reach.y - CarParkRoute.NUDGE) + 1):
-				for y in [-2, -1]:
-					for id: int in _claims.get(Vector2i(x, y), {}):
-						crossing[id] = true
+		crossing = _holding_strip(vehicle)
 	var waits_for := 0
 	for other in vehicles:
 		var is_let_in: bool = other.kind == "ambulance" and other.doing == LEAVING and other.speed > 0.0 and vehicle.way < 0
@@ -1445,14 +1443,96 @@ func _room_ahead(vehicle: Dictionary) -> float:
 		var is_crossing: bool = is_other_in and not crossing.is_empty() and crossing.has(other.id)
 		if other.id != vehicle.id and (is_in_lane or is_crossing) and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
-			if ahead > 0.0 and ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0 < room:
-				room = ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+			var gap: float = ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+			# One on its way out may come out onto the road nearer than it is now.
+			if is_crossing and other.doing == BACKING_OUT and not other.get("goes", false):
+				gap = minf(gap, vehicle.x - LENGTHS[vehicle.kind] / 2.0 - _on_the_road(other).y)
+			if ahead > 0.0 and gap < room:
+				room = gap
 				waits_for = other.id if is_crossing else 0
 	if waits_for != 0:
 		vehicle.waits_for = waits_for
 	elif vehicle.has("waits_for"):
 		vehicle.erase("waits_for")
 	return maxf(room - GAP, 0.0) * 1.2
+
+
+# {id: true} for every car park car holding strip this one, pulling in or out, is still to go over.
+func _holding_strip(vehicle: Dictionary) -> Dictionary:
+	var out := {}
+	var reach := _strip_reach(vehicle)
+	if reach.x <= reach.y:
+		for x in range(floori(reach.x + CarParkRoute.NUDGE), floori(reach.y - CarParkRoute.NUDGE) + 1):
+			for y in [-2, -1]:
+				for id: int in _claims.get(Vector2i(x, y), {}):
+					out[id] = true
+	return out
+
+
+# Whether one stopping for this car on its way out of a car park can't stop until it's across the car's way onto the road.
+# The car would wait for it to go and it'd wait for the car, for good. It's the other side of what _road_clear_at lets go.
+static func _would_shut_in(vehicle: Dictionary, leaver: Dictionary) -> bool:
+	if leaver.get("doing", DRIVING) != BACKING_OUT or leaver.get("goes", false) or leaver.x >= vehicle.x:
+		return false
+	var stops: float = vehicle.x - vehicle.speed * vehicle.speed / (4.0 * BRAKES) - LENGTHS[vehicle.kind] / 2.0
+	return stops < _on_the_road(leaver).y + GAP
+
+
+# The cars on their way out of a car park that this one's too close to stop clear of, so it can't pull in past them.
+func _too_near_to_stop_for(vehicle: Dictionary) -> Array:
+	if _claims.is_empty():
+		return []
+	return vehicles.filter(func(other: Dictionary) -> bool: return _would_shut_in(vehicle, other))
+
+
+# Whether pulling in here would take it over strip that one of these cars holds.
+func _goes_over(vehicle: Dictionary, spot: float, in_bay: bool, leavers: Array) -> bool:
+	if leavers.is_empty():
+		return false
+	var held := _holding_strip({"kind": vehicle.kind, "way": vehicle.way, "x": vehicle.x, "doing": PULLING_IN, "spot": spot, "bay": int(in_bay), "eases": _eases(vehicle, spot, in_bay)})
+	return leavers.any(func(leaver: Dictionary) -> bool: return held.has(leaver.id))
+
+
+# A driver who'd shut a car in drives on instead. Still in the lane, it eases back to the middle of it from where it is, and
+# already turning off, it pulls out again. One of our own looks for anywhere further along, and anyone else has missed their
+# stop.
+func _give_up_its_spot(vehicle: Dictionary) -> void:
+	if vehicle.y <= Plot.TURNS_FROM:
+		var far := _undo(_ease, inverse_lerp(Plot.TURNS_FROM, Plot.NEAR_LANE, vehicle.y)) * KEEPS_LEFT
+		vehicle.merge({"doing": DRIVING, "spot": vehicle.x + far, "eases": CAME_OUT}, true)
+	else:
+		var far := _undo(func(t: float) -> float: return smoothstep(0.0, 1.0, t), inverse_lerp(Plot.LAYBY, Plot.TURNS_FROM, vehicle.y)) * turns_out(vehicle.kind, false)
+		vehicle.merge({"doing": LEAVING, "spot": vehicle.x + STRAIGHT_OUT + far}, true)
+	vehicle.bay = 0
+	vehicle.erase("waits_for")
+	if vehicle.has("staff"):
+		vehicle.looks_further = true
+		return
+	if vehicle.has("order"):
+		_home().orders.put_off(vehicle.order, Orders.NO_PARKING)
+		vehicle.erase("order")
+		return
+	for key in ["hungry_for", "is_resting"]:
+		vehicle.erase(key)
+	vehicle.merge({"wants": [], "hungry": [], "rests": false, "passes": true}, true)
+	if vehicle.get("rung", false) or vehicle.has("applying"):
+		_drove_by(vehicle, "park")
+	if not vehicle.has("applying"):
+		_no_place()
+		_home().change({"do": "drove_on", "id": vehicle.id})
+
+
+# How far along a curve, that climbs from 0 at 0 to 1 at 1, it gets to this.
+static func _undo(curve: Callable, to: float) -> float:
+	var low := 0.0
+	var high := 1.0
+	for i in 16:
+		var middle := (low + high) / 2.0
+		if curve.call(middle) < to:
+			low = middle
+		else:
+			high = middle
+	return high
 
 
 # The x the strip (rows -2 and -1) runs from and to under where a vehicle pulling in or out is still to go, as Vector2(from,
@@ -1534,9 +1614,9 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
-# One backing out of a car park doesn't wait for a car stopped in the near lane behind where it turns onto the road, nor for
-# one on the strip waiting for it that's clear of where it goes on the road. One that's waited EDGES_OUT_AFTER at the road's
-# edge needs only half the gap, as an ambulance does.
+# One backing out of a car park doesn't wait for anyone stopped GAP clear behind where it goes on the road, nor for one on
+# the strip waiting for it that's as clear in front. One that's waited EDGES_OUT_AFTER at the road's edge needs only half the
+# gap, as an ambulance does.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 	var is_leaver: bool = vehicle.doing == BACKING_OUT
 	var share := PUSHES_IN if vehicle.kind == "ambulance" or is_leaver and vehicle.get("at_edge", 0.0) >= EDGES_OUT_AFTER else 1.0
@@ -1547,14 +1627,12 @@ func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
 		if other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves:
 			continue
-		if is_leaver and other.doing == DRIVING and other.speed < 0.1 \
-				and other.x - LENGTHS[other.kind] / 2.0 > x + CarParkRoute.TURNS + LENGTHS[vehicle.kind] / 2.0 + GAP:
-			continue
-		if is_leaver and other.get("waits_for", 0) == vehicle.id:
+		var is_for_it: bool = other.get("waits_for", 0) == vehicle.id
+		if is_leaver and (is_for_it or other.speed < 0.1):
 			if road.x > road.y:
 				road = _on_the_road(vehicle)
 			var half: float = LENGTHS[other.kind] / 2.0
-			if maxf(other.x - half - road.y, road.x - other.x - half) >= GAP:
+			if other.x - half - road.y >= GAP or is_for_it and road.x - other.x - half >= GAP:
 				continue
 		return false
 	return true
@@ -1643,10 +1721,11 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 		return spots_for(vehicle, by).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 	var free := []
 	var cab := Taxi.keeps_clear(state)
+	var leavers := _too_near_to_stop_for(vehicle)
 	for id in bays:
 		var bay: Dictionary = state.builds[id]
 		var spot := Parking.spot_of(bay)
-		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN) or Parking.covers(cab, spot, vehicle.kind):
+		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN) or Parking.covers(cab, spot, vehicle.kind) or _goes_over(vehicle, spot, true, leavers):
 			continue
 		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)) and not Parking.shuts_out_deliveries(state, vehicle.kind, spot, vehicles):
 			free.append([Parking._order(bay, vehicle.kind) + [Vector2(spot, Plot.LAYBY).distance_to(near)], {"spot": spot, "bay": id}])
@@ -2667,13 +2746,14 @@ func spots_for(vehicle: Dictionary, by: float, kept_clear: Variant = null) -> Ar
 	var out := []
 	var last := []
 	var clear: Dictionary = Parking.kept_clear(_home().state) if kept_clear == null else kept_clear
+	var leavers := _too_near_to_stop_for(vehicle)
 	for aside in SPOTS:
 		var spot := clampf(by + aside, 4.0, Plot.SIZE.x - 4.0)
 		# Nobody stops over a bay, even one that isn't theirs, across a path to the road, or where it's marked No parking. An
 		# emergency stops anywhere.
 		if vehicle.kind != "ambulance" and (Parking.is_over_a_bay(_home().state, spot, vehicle.kind) or Parking.covers(clear, spot, vehicle.kind)):
 			continue
-		if not (spot in out or spot in last) and vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)):
+		if not (spot in out or spot in last) and vehicle.x - spot > maxf(12.0, ROLLS_ON[vehicle.kind] + TURNS_IN[vehicle.kind]) and vehicles.all(func(other): return _leaves_room(other, vehicle, spot)) and not _goes_over(vehicle, spot, false, leavers):
 			(last if _has_someone_in_it(vehicle.kind, spot) else out).append(spot)
 	return out + last
 

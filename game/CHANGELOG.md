@@ -11,6 +11,8 @@ version, and the title screen says which one you've got.
   They're shut, but the barber's neon star still lights up.
 - Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once you've bought all his finds.
 - Fixed: get to town before nine and the shopkeepers didn't turn up at all. Now they're in when the shops open.
+- Fixed: a car leaving a car park and a truck pulling in just past it could stop across each other for good, with everyone
+  queued up behind.
 
 ## 0.11.0 (22 December 2026)
 
