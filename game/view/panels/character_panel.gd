@@ -143,13 +143,12 @@ func _arrange() -> void:
 	_hint.visible = high + PACK_GAP + _hint.get_combined_minimum_size().y <= space.y
 	# If even the least of it doesn't fit, only the whole menu scrolls, never one inside the other.
 	var under := space.y - _pack_high() - GAP
-	var scrolls := shows_crafting and under < crafting.shortest()
-	crafting.at_most = INF if scrolls else under
+	crafting.at_most = under if under >= crafting.shortest() else INF
 	# Without me it takes my room too, so it's as wide as before and still in the middle.
 	var side := minf(wide, left) if _myself_part.visible or is_inf(left) else minf(wide + GAP + _myself_part.get_combined_minimum_size().x, left)
 	# The bar goes in the room left for it, or the menu would get wider as it starts to scroll.
-	_side.custom_minimum_size.x = side - (BAR_WIDE if scrolls else 0.0)
 	_scroll.at_most = space.y
+	_side.custom_minimum_size.x = side - (BAR_WIDE if _scroll.is_long() else 0.0)
 
 
 # As big as it gets in the room it has, with crafting showing and plenty being made. It's put where that would go, so folding
