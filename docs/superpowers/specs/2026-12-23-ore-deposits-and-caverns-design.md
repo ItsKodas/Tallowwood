@@ -79,8 +79,10 @@ nobody would be paid for, so none is ever wasted. It's still there tomorrow.
 | **Thunder egg** | Now and then, small only | A round knobbly ball | All gold: a whole pair, banded inside. Most of the way: one good half. Smashed: gravel |
 | **Quartz with gold in it** | Rarer, small or medium | White, with a yellow thread | Gold flecks, for gilding the letters on your signs |
 
-- Thunder eggs are **for showing off**: put one on the ground or a table at the stop. Five colourings. They can't be sold, nothing else
-  needs them, and there's no daily limit.
+- Thunder eggs are **for showing off or selling:** put one on the ground or a table at the stop, or sell it to drivers from any counter or
+  honesty box. A good half is $15, a whole pair $40, and a pair in the rarest colouring $60. The dearest thing gathered now is a
+  pineapple at $20, but there are only about three eggs in each block, so one turns up every few minutes of digging: a nice find, not a
+  living. Five colourings. Nothing else needs them, and there's no daily limit. Prices are first guesses.
 - Quartz comes with gold letters in the second step. Its places are kept in the rock from the start, looking like plain rock until then, so
   nobody's mine has to be made again.
 - Large deposits and the rarer egg colourings are more common further from the mouth, which is the reason to go deep.
@@ -88,8 +90,8 @@ nobody would be paid for, so none is ever wasted. It's still there tomorrow.
 
 ## Caverns and little things
 
-In each block of 64 by 64 tiles: about 14 copper deposits, 5 caverns, 3 old workings and 8 small pockets, with a few eggs and places for
-quartz on top. Digging straight, that's something to
+In each block of 64 by 64 tiles: about 14 copper deposits, 5 caverns, 3 old workings and 8 small pockets, with about 3 eggs and 2 places
+for quartz on top. Digging straight, that's something to
 break into about every 25 tiles, which is under a minute, a cavern about every 50, and a deposit's flecks about every 25.
 
 - **Caverns:** rounded and uneven, 15 tiles to about 150, some with pillars of rock left standing. Many have a deposit showing in the wall.
@@ -159,7 +161,7 @@ are found around here.
 - The 12 a day stays, with anything over it coming off tomorrow's.
 - Finding the crack is one sweep of a light, not two sides and chalk.
 - Deposits don't grow back.
-- Thunder eggs are only for show.
+- What thunder eggs sell for. The owner liked them being sold to drivers, 23 December 2026.
 
 ## What the critics changed
 
