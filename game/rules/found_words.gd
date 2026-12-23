@@ -11,7 +11,7 @@ const SAYS := {
 		"I'm only next door. My dog heard you snoring.",
 		"There's a bed with your name on it, and this isn't it.",
 		"Even the wombats have knocked off.",
-		"I saw a light from my place. Nobody's had one on out here in years.",
+		"I saw a light from my place, so I came for a look.",
 		"There's a thermos in the ute. Mind your head.",
 	],
 	"Bert": [

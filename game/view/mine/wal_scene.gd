@@ -21,9 +21,9 @@ const BLOCKED: Array[String] = [
 ]
 const OPENED: Array[String] = ["This lot got it open again."]
 
-# Out of his door, round the back of the cab, clear of where everyone lands, and up to one side of the mouth.
-const WAY: Array[Vector2] = [Vector2(46.2, 59.0), Vector2(43.7, 58.8), Vector2(42.2, 57.0), Vector2(40.9, 53.6), Vector2(41.1, 52.2)]
-const SPEED := 2.6
+# Out of his door, round the back of the cab, clear of where everyone lands, and past the rocks to stand beside them, where his words don't cover them.
+const WAY: Array[Vector2] = [Vector2(46.2, 59.0), Vector2(43.7, 58.8), Vector2(42.2, 57.0), Vector2(42.4, 52.9), Vector2(43.4, 52.2), Vector2(46.2, 52.4)]
+const SPEED := 2.8
 # When he starts talking, and how long each line's up, in real seconds.
 const SAYS_FROM := 1.0
 const SAYS_EACH := 3.6
