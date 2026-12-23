@@ -132,6 +132,10 @@ static func drop_bad(state: Dictionary) -> int:
 		out.lanterns = Lanterns.first(had_lease)
 	if is_older:
 		Hill.shut_mouth(out.hill, not had_lease)
+		# Nobody's been in to light the ones that were there already.
+		for cell: Vector2i in Lanterns.first() if not had_lease else {}:
+			if out.lanterns.has(cell):
+				out.lanterns[cell] = Lanterns.first()[cell]
 	if had_lease:
 		# They've been in and out of there for days.
 		out.lamp = true
