@@ -3897,9 +3897,13 @@ func _stops_for(shopper: Dictionary, till: int, meal: String) -> bool:
 		_queue_at(shopper, till)
 		home.change(says)
 		return true
+	var zone := Zones.zone_of(home.state, till)
+	# Nobody leaves their seat for something they'd find nowhere to pay for.
+	if not has_till_for(zone, meal):
+		return false
 	_turn_back(shopper)
 	shopper.merge({"tempted": true, "many": 1, "adds": false, "doing": "in", "paid_for": shopper.carries}, true)
-	_find_goods(shopper, [meal], Zones.zone_of(home.state, till))
+	_find_goods(shopper, [meal], zone)
 	if shopper.doing != "in":
 		# No way to it.
 		_head_back(shopper)
