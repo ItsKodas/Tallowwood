@@ -279,8 +279,8 @@ cleared when the save is opened (`Homestead._init`): `visitors_on`, `in_spaces`,
 land's number and the day. The exception is weather the host forces from the console, which is kept in
 `state.forced_weather` and lasts until the morning.
 
-**The format number.** `Session.SAVE_FORMAT` is 6 now, and `Session.OPENS` is `[1, 2, 3, 4, 5, 6]`. The comment says what each
-added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it. Bump it when an older version would misread a save from this one, and
+**The format number.** `Session.SAVE_FORMAT` is 7 now, and `Session.OPENS` is `[1, 2, 3, 4, 5, 6, 7]`. The comment says what each
+added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it, 7 the rocks across its way in. Bump it when an older version would misread a save from this one, and
 add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
 versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
 (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
@@ -327,7 +327,11 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   first `Hill.CRACKS_AFTER` swings at one need bronze and the rest take any pickaxe (`MineState.clears`). `MineState.is_open` is the one
   thing that says the mine's open: all three are floor. Loading leaves them as they were, but for swings, which aren't saved. `mine open` in the
   console clears them and `mine fresh` puts them back.
-- `NextSteps` is what the Taxi page says to do about the rocks. The host ticks steps off in `state.mine.done` and nothing unticks them.
+- `state.mine.opened` is set as the last rock goes and kept for good, so a hill that can't be read opens with its way in clear. The rocks spill over
+  the yard tile in front of each (`Mine.is_spill`), which is solid while its rock's there, and `Mine.takes_up` is what a reach is measured to.
+- `NextSteps` is what the Taxi page says to do about the rocks. The host ticks steps off in `state.mine.done`. Only `metal` comes undone, if the copper's
+  gone before a pickaxe is poured. `NextSteps.wants_pickaxe` is why a furnace doesn't pick bars that'd use that copper up.
+- `Taxi._tell_of_mine` has Wal mention the mine once to each player on a ride to town (a person's `heard_of_mine`), while the first ride's still free.
 - `CrewHook` is the hook by the mouth. The pickaxe on it is worked out from who's away with bronze, and `state.mine.hook` is only who's borrowed
   whose. `Digging.let_go` and `look_at_hook` put it back, and it's never kept on loading.
 - `WalScene` is what Wal says on somebody's first trip, on their own screen only. The host hears `mine_told` once it's over, and a person's
@@ -356,7 +360,7 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   waits in `state.mine.owed` and `owed_eggs`. Swings at a tile are in `state.mine.hits`, added up
   between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
-  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made down there, like
+  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST`, dark till somebody lights them. More can be made down there, like
   anything else that's made by hand.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
