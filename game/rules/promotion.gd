@@ -44,9 +44,17 @@ static func can_promote(item: String) -> bool:
 	return Things.IS_GOOD.has(item) or Dishes.is_dish(item)
 
 
+# What everyone waiting for food leaves (MealOrders.work_out_waiting), worked out once for each seen, as Tills.sells_once does.
+# The functions here with a seen use both: hand the same one to each when asking about many things at one moment.
+static func _waiting(state: Dictionary, seen: Dictionary) -> Dictionary:
+	if not seen.has("waiting"):
+		seen.waiting = MealOrders.work_out_waiting(state, state.get("meal_orders", {}))
+	return seen.waiting
+
+
 # Whether a till has this on its list, in stock or not. Tills.sells only gives what's in stock under Everything here and Every
 # pastry, so a pie that's sold out would look like one nobody sells.
-static func lists(state: Dictionary, till: int, item: String) -> bool:
+static func lists(state: Dictionary, till: int, item: String, seen := {}) -> bool:
 	var build: Dictionary = state.builds.get(till, {})
 	var zone := Zones.zone_of(state, till)
 	if build.is_empty() or zone == 0:
@@ -56,7 +64,7 @@ static func lists(state: Dictionary, till: int, item: String) -> bool:
 		return true
 	if Pastries.is_baked(item) and Tills.every_pastry_applies(state, build, list):
 		return true
-	return item in Tills.sells(state, till)
+	return item in Tills.sells_once(state, till, seen)
 
 
 # Every finished till in a zone, zones lowest first.
@@ -135,22 +143,20 @@ static func _pastry_words(item: String, many: String) -> String:
 # What there is of a dish for one more customer at a till, after everyone already waiting for food: {state, plate, station,
 # order}, with state READY, MAKE or OUT as MealOrders has them. order is the pretend one it was worked out with. Open or shut
 # makes no difference.
-static func to_hand(state: Dictionary, till: int, dish: String) -> Dictionary:
+static func to_hand(state: Dictionary, till: int, dish: String, seen := {}) -> Dictionary:
 	var build: Dictionary = state.builds[till]
-	var orders: Dictionary = state.get("meal_orders", {}).duplicate()
-	var n: int = orders.values().reduce(func(most, order): return maxi(most, order.n), 0) + 1
-	var order := MealOrders.entry(dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n)
-	# No customer's id is below 0.
-	orders[-till] = order
-	return MealOrders.work_out(state, orders).orders[-till].merged({"order": order})
+	var waiting := _waiting(state, seen)
+	var order := MealOrders.entry(dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), waiting.next)
+	return MealOrders.one_more(state, order, waiting).merged({"order": order})
 
 
 # Whether a till has this dish to offer now: on its menu, and there's a plate of it, or someone on staff could make it.
 # can_make is Staff.could_make_now, called with (till, order) only when it would have to be made.
-static func on_offer_at(state: Dictionary, till: int, dish: String, can_make: Callable) -> bool:
-	if state.get("is_closed", false) or not dish in Tills.menu(state, till):
+static func on_offer_at(state: Dictionary, till: int, dish: String, can_make: Callable, seen := {}) -> bool:
+	if state.get("is_closed", false) or not Tills.is_open_once(state, till, seen) \
+			or not dish in Tills.sells_once(state, till, seen):
 		return false
-	var found := to_hand(state, till, dish)
+	var found := to_hand(state, till, dish, seen)
 	return found.state == MealOrders.READY or found.state == MealOrders.MAKE and can_make.call(till, found.order)
 
 
@@ -166,20 +172,21 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 			out.dim[item] = "closed"
 		return out
 	var tills := _tills(state)
+	var seen := {}
 	# Worked out once, and only if there's a good to look for.
 	var offer: Variant = null
 	for item: String in promotes:
 		var is_lit := false
 		if Dishes.is_dish(item):
-			is_lit = tills.any(func(till): return on_offer_at(state, till, item, can_make))
+			is_lit = tills.any(func(till): return on_offer_at(state, till, item, can_make, seen))
 		else:
 			if offer == null:
-				offer = Homestead.on_offer(state, carried)
+				offer = Homestead.on_offer(state, carried, seen)
 			is_lit = offer.has(item)
 		if is_lit:
 			out.things.append(item)
 		else:
-			out.dim[item] = "out" if tills.any(func(till): return lists(state, till, item)) else "unsold"
+			out.dim[item] = "out" if tills.any(func(till): return lists(state, till, item, seen)) else "unsold"
 	return out
 
 

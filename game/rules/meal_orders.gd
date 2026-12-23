@@ -495,15 +495,7 @@ static func plates_of(state: Dictionary, store: int, dish: String) -> int:
 # held is {dish: [where each is]} for plates in our hands no order's claimed (Service._claim_held): a ticket otherwise Out
 # of it is Ready with one of those within HELD_WITHIN of its till (use_held), each counted once.
 static func work_out(state: Dictionary, orders: Dictionary, tickets := {}, held := {}) -> Dictionary:
-	# {dish: {store: plates left}}, {station whose reach it is: {item: how many}}, {[station, dish]: whether}.
-	var left := {}
-	var reaches := {}
-	var can := {}
-	var out := {}
-	for id in in_order(orders):
-		var order: Dictionary = orders[id]
-		if order.by == "":
-			out[id] = _work_out_one(state, order, left, reaches, can)
+	var so_far := work_out_waiting(state, orders)
 	var tills := tickets.keys()
 	tills.sort()
 	var told := {}
@@ -511,10 +503,29 @@ static func work_out(state: Dictionary, orders: Dictionary, tickets := {}, held 
 		var build: Dictionary = state.builds.get(till, {})
 		if not build.is_empty():
 			var one := entry(tickets[till], till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), 0)
-			told[till] = _work_out_one(state, one, left, reaches, can).state
+			told[till] = _work_out_one(state, one, so_far).state
 			if told[till] == OUT and use_held(held, one.dish, one.at):
 				told[till] = READY
-	return {"orders": out, "tickets": told}
+	return {"orders": so_far.orders, "tickets": told}
+
+
+# The first part of work_out, everyone who's waiting, kept so more can be asked of what's left (one_more): {orders: {id: {state,
+# plate, station}}, next: the number the next order would have, left: {dish: {store: plates left}}, reaches: {station whose
+# reach it is: {item: how many}}, can: {[station, dish]: whether}}. Only good until anything changes.
+static func work_out_waiting(state: Dictionary, orders: Dictionary) -> Dictionary:
+	var so_far := {"orders": {}, "next": 1, "left": {}, "reaches": {}, "can": {}}
+	for id in in_order(orders):
+		var order: Dictionary = orders[id]
+		so_far.next = maxi(so_far.next, order.n + 1)
+		if order.by == "":
+			so_far.orders[id] = _work_out_one(state, order, so_far)
+	return so_far
+
+
+# What one more order would be after those work_out_waiting did. It takes no plate, so any number can be asked, each as if it
+# were the only one.
+static func one_more(state: Dictionary, order: Dictionary, so_far: Dictionary) -> Dictionary:
+	return _work_out_one(state, order, so_far, false)
 
 
 # One of held's plates of the dish within HELD_WITHIN of the spot, taken off held so it's counted once. Gives whether
@@ -528,19 +539,22 @@ static func use_held(held: Dictionary, dish: String, spot: Vector2) -> bool:
 	return false
 
 
-static func _work_out_one(state: Dictionary, order: Dictionary, left: Dictionary, reaches: Dictionary, can: Dictionary) -> Dictionary:
+# is_taking is whether its plate is spoken for from now on.
+static func _work_out_one(state: Dictionary, order: Dictionary, so_far: Dictionary, is_taking := true) -> Dictionary:
 	var dish: String = order.dish
-	var plates: Dictionary = left.get_or_add(dish, {})
+	var plates: Dictionary = so_far.left.get_or_add(dish, {})
+	var can: Dictionary = so_far.can
 	for store: int in stores_of(state, order):
 		if not plates.has(store):
 			plates[store] = plates_of(state, store, dish)
 		if plates[store] > 0:
-			plates[store] -= 1
+			if is_taking:
+				plates[store] -= 1
 			return {"state": READY, "plate": store, "station": 0}
 	for station: int in makers_for(state, order, dish):
 		var key := [station, dish]
 		if not can.has(key):
-			can[key] = can_make_at(state, station, dish, reaches)
+			can[key] = can_make_at(state, station, dish, so_far.reaches)
 		if can[key]:
 			return {"state": MAKE, "plate": 0, "station": station}
 	return {"state": OUT, "plate": 0, "station": 0}
