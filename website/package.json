@@ -1,0 +1,24 @@
+{
+  "name": "tallowwood-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "tallowwood.dev, the website for the game Tallowwood",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/overpass": "^5.2.0",
+    "next": "16.3.3",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -6,19 +6,20 @@ extends RefCounted
 # To add one, give it an entry in LIST and a line in run()'s match. run() has checked every word by then, so what each
 # does gets them already sorted, written as in the choices. A word that can be anything, such as a name, needs choices()
 # to give them. Each choice is one word, and typing it in small letters is fine. COUNT in place of a list takes any whole
-# number from 1 to MOST.
+# number from 1 to MOST, or to what its entry says is most.
 
 # A word that's any whole number.
 const COUNT := "count"
 const MOST := 999
 
 # {name: {says: what it's for, takes: one list for each word that follows, of what it can be, needs: how many of those
-# have to be there (all of them if it's not said), hint: what help shows for them, if not the lists}}
+# have to be there (all of them if it's not said), most: the biggest number it takes, hint: what help shows for them, if not the lists}}
 const LIST := {
 	"help": {"says": "Lists what you can type", "takes": []},
 	"weather": {"says": "Sets the weather until morning", "takes": [["clear", "showers", "rain", "storm", "auto"]]},
 	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
+	"money": {"says": "Gives the stop money, which everyone shares", "takes": [COUNT], "most": 100000, "hint": "<how much>"},
 	"unlock": {"says": "Opens everything to build, for good", "takes": []},
 	"points": {"says": "Shows your points for research, or gives you more", "takes": [COUNT], "needs": 0, "hint": "<how many>"},
 	"research": {"says": "Lists the stop's research, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
@@ -31,6 +32,7 @@ const LIST := {
 
 const UNKNOWN := "No command called %s. Type help."
 const WHICH := "%s what? %s"
+const CHOICES_SAID := 12
 const TOO_MANY := "%s only needs %s."
 const NOT_A_COUNT := "%s needs a number from 1 to %d."
 # Named times of day, and the whole hours that can be typed. The clock runs past midnight until someone sleeps, so 1 is 25.
@@ -42,6 +44,7 @@ const GAVE := "Put %s in your bag."
 const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
+const GAVE_MONEY := "Gave the stop $%d. It has $%d now."
 const ALL_OPEN := "Everything's open to build."
 const NO_TREE := "This game has everything open, so there's nothing to research."
 const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and research costs %d times its base. The crew %s spend yours."
@@ -81,6 +84,7 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	if not LIST.has(name):
 		return UNKNOWN % name
 	var takes: Array = LIST[name].takes
+	var most: int = LIST[name].get("most", MOST)
 	if words.size() > takes.size() + 1:
 		return TOO_MANY % [name, _how_many(takes.size())]
 	for i in takes.size():
@@ -88,13 +92,17 @@ static func run(world: Homestead, line: String, me := "") -> String:
 			break
 		if takes[i] is String:
 			var number := "" if words.size() <= i + 1 else words[i + 1]
-			if not number.is_valid_int() or int(number) < 1 or int(number) > MOST:
-				return NOT_A_COUNT % [" ".join(words.slice(0, i + 1)), MOST]
+			if not number.is_valid_int() or int(number) < 1 or int(number) > most:
+				return NOT_A_COUNT % [" ".join(words.slice(0, i + 1)), most]
 			continue
 		var can_be := choices(world, name, i)
 		var found := -1 if words.size() <= i + 1 else can_be.map(func(one): return one.to_lower()).find(words[i + 1])
 		if found == -1:
-			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(can_be)]
+			# Not every last thing there is to give.
+			var some := can_be.slice(0, CHOICES_SAID)
+			if can_be.size() > CHOICES_SAID:
+				some.append("and %d more" % (can_be.size() - CHOICES_SAID))
+			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(some)]
 		# As it's written in the choices, such as a name.
 		words[i + 1] = can_be[found]
 	match name:
@@ -123,6 +131,11 @@ static func run(world: Homestead, line: String, me := "") -> String:
 				return NO_ROOM
 			world.set_carried(me, bag)
 			return GAVE % Things.some(item, many - left) if left == 0 else GAVE_SOME % [Things.some(item, many - left), left]
+		"money":
+			# Not earned, so it's no part of today's profit.
+			var many := int(words[1])
+			world.change({"do": "money", "money": world.state.money + many, "at_dawn": world.state.get("money_at_dawn", 0) + many})
+			return GAVE_MONEY % [many, world.state.money]
 		"unlock":
 			world.progress.open_all()
 			return ALL_OPEN

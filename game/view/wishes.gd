@@ -44,6 +44,13 @@ func change(id: int) -> void:
 	node.material_override = Houses.plan_paint(_on_jobs.has(id))
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = BuildLook.standing_at(want).translated(Vector3.UP * 0.03)
+	# What a stockpile's to be for, lying in it.
+	if Things.is_stockpile(want.what) and Things.piled_in(want.what) != "":
+		var inside := MeshInstance3D.new()
+		inside.mesh = BuildLook.heap(Things.piled_in(want.what), 0)
+		inside.material_override = node.material_override
+		inside.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(inside)
 	add_child(node)
 	_drawn[id] = node
 
@@ -63,6 +70,8 @@ func mark_jobs(places: Array, colour: Color) -> void:
 		_on_jobs = mine
 		for id in _drawn:
 			_drawn[id].material_override = Houses.plan_paint(_on_jobs.has(id))
+			for inside in _drawn[id].get_children():
+				inside.material_override = _drawn[id].material_override
 	for at in _job_marks.keys():
 		if not at in places:
 			_job_marks[at].queue_free()

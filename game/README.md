@@ -7,9 +7,9 @@ It's an early version. Tallowwood is a gum tree that grows around the Glass Hous
 
 ## Playing
 
-1. Download the zip from [Releases](https://github.com/ItsKodas/Tallowwood/releases) and unzip it.
-2. Open `Tallowwood.exe`. It's for Windows. Windows may warn you because the game isn't signed. If you're happy to go on, press
-   More info, then Run anyway.
+1. Download the zip from [Releases](https://github.com/ItsKodas/Tallowwood/releases) and unzip all of it into a folder.
+2. Open `Tallowwood.exe` in there. It needs the files beside it, so keep them together. It's for Windows. Windows may warn
+   you because the game isn't signed. If you're happy to go on, press More info, then Run anyway.
 
 **With friends:** one of you presses Co-op, then Host. Press Esc, then Invite friends, and send the join code. Everyone else
 presses Co-op, pastes the code and presses Join. You all need the same version. If Windows asks about the firewall, the host

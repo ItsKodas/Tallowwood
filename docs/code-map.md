@@ -89,7 +89,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
   internet radio, including the AAC decoder under the MPL 2.0).
-- `Music` and `Sounds` play the songs and the sounds.
+- `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
 
 ### The rest
 
@@ -97,13 +97,15 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `build_main.gd` for tests that open a whole `Main`, and pretend Steam and Discord (`fake_steam.gd`, `fake_discord.gd`).
   `bench_people.gd` is a speed bench, not a test, and the runner skips it.
 - `tools/`: scripts run by hand. `make_icons.gd`, `make_splash.gd` and `make_license.gd` make the icon, the splash and the
-  license file. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
+  license file. `build.ps1` builds the folder and zip people download. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
   friends. `trailer/` makes the trailer, and has its own `README.md`.
 - `addons/godotsteam/`: the GodotSteam add-on, Windows DLLs only. The game runs without it, just without Steam.
 - `music/` and `sounds/`: the `.ogg` files the game plays. The sounds are made by `sounds/make-sounds.py` and
   `sounds/rain-sounds.py` in the project's top folder. The songs are the owner's. Their originals and sketches are kept
   outside git, and `music/ready/make-loops.py` makes looping copies of some of them.
-- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`).
+- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`). It leaves out `music/` and `sounds/`
+  too: `tools/build.ps1` puts them beside `Tallowwood.exe` as open folders, and `AudioFiles` opens them from there. Open a
+  song or sound with `AudioFiles.open()`, never `load()`, which won't find it in the real game.
 
 ## Where the state lives
 

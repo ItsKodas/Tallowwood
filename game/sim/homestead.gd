@@ -604,6 +604,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Ages.set_clock(to)
 		"money":
 			to.money = change.money
+			if change.has("at_dawn"):
+				to.money_at_dawn = change.at_dawn
 		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
 		"taxi_cab":
 			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi
