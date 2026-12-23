@@ -2,7 +2,7 @@ class_name LanternLook
 extends Node3D
 
 # The lanterns people have hung in the mine, in its own cells, as state.mine.lanterns has them. One on a wall hangs from a hook, or sits on
-# what's left of the wall when that's cut low, so it's never left in the air.
+# what's left of the wall when that's cut low, so it's never left in the air. There can be a thousand, so only those where HillLook's drawing are here.
 
 const HANGS_AT := 0.85
 # A light's this high whatever its wall's cut to, so turning the camera never changes what's lit.
@@ -54,36 +54,40 @@ static var _dead: Mesh
 static var _glint: Mesh
 
 
-# Every one of them, as it is now and as the rock's cut now.
+# Every one of them that's round me, as it is now and as the rock's cut now.
 func arrive(hill: HillLook) -> void:
-	for i: int in _lanterns:
-		_lanterns[i].queue_free()
-	_lanterns.clear()
-	_flames.clear()
-	var all := Lanterns.all(Session.state)
-	for i: int in all:
-		_show(i, all[i], hill)
+	for cell: Vector2i in _lanterns.keys():
+		_drop(cell)
+	settle(hill)
 
 
-# The rock some hang on has gone up or down.
+# The rock some hang on has gone up or down, or there's more of the hill to see and less behind.
 func settle(hill: HillLook) -> void:
 	var all := Lanterns.all(Session.state)
-	for i: int in all:
-		if all[i] % Lanterns.DARK != Lanterns.STANDS and Lanterns.hangs_on(i, all[i]) in hill.moved:
-			_show(i, all[i], hill)
+	if hill.has_shifted:
+		for cell: Vector2i in _lanterns.keys():
+			if not hill.shows(cell):
+				_drop(cell)
+	for cell: Vector2i in all:
+		if hill.shows(cell) and (not _lanterns.has(cell) or all[cell] % Lanterns.DARK != Lanterns.STANDS and Lanterns.hangs_on(cell, all[cell]) in hill.moved):
+			_show(cell, all[cell], hill)
+
+
+func _drop(cell: Vector2i) -> void:
+	if _lanterns.has(cell):
+		_lanterns[cell].queue_free()
+		_lanterns.erase(cell)
+		_flames.erase(cell)
 
 
 func heard(change: Dictionary, hill: HillLook) -> void:
-	if change.field == "hill" and change.has("key"):
-		return
 	if not change.has("key"):
 		arrive(hill)
 		return
+	if not hill.shows(change.key):
+		return
 	if change.value == null:
-		if _lanterns.has(change.key):
-			_lanterns[change.key].queue_free()
-			_lanterns.erase(change.key)
-			_flames.erase(change.key)
+		_drop(change.key)
 	else:
 		_show(change.key, change.value, hill)
 		if change.get("did", "") == "found":
@@ -100,11 +104,9 @@ func heard(change: Dictionary, hill: HillLook) -> void:
 func lights() -> Array:
 	var out := []
 	var all := Lanterns.all(Session.state)
-	for i: int in all:
-		if not Lanterns.is_lit(all[i]):
-			continue
-		var at := Lanterns.spot_of(i, all[i])
-		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": i})
+	for cell: Vector2i in _flames:
+		var at := Lanterns.spot_of(cell, all[cell])
+		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": cell})
 	return out
 
 
@@ -116,26 +118,25 @@ func show_lit(shown: Array) -> void:
 	for light: Dictionary in shown:
 		if light.has("lantern") and light.share >= DIM_UNDER:
 			bright[light.lantern] = true
-	for i: int in _flames:
-		var one: Array = _flames[i]
-		if one[3] != bright.has(i):
-			one[3] = bright.has(i)
+	for cell: Vector2i in _flames:
+		var one: Array = _flames[cell]
+		if one[3] != bright.has(cell):
+			one[3] = bright.has(cell)
 			one[0].mesh = _frame_lit if one[3] else _frame
 			one[1].mesh = _flame if one[3] else _dim
 			one[2].visible = one[3]
 
 
-func _show(i: int, way: int, hill: HillLook) -> void:
-	if _lanterns.has(i):
-		_lanterns[i].queue_free()
+func _show(cell: Vector2i, way: int, hill: HillLook) -> void:
+	_drop(cell)
 	if _frame == null:
 		_make()
 	var node := Node3D.new()
-	var at := Lanterns.spot_of(i, way)
+	var at := Lanterns.spot_of(cell, way)
 	var high := 0.0
 	if way % Lanterns.DARK != Lanterns.STANDS:
 		var out := -Vector2(Plot.SIDES[way % Lanterns.DARK - 1])
-		var cut := hill.high_at(Lanterns.hangs_on(i, way))
+		var cut := hill.high_at(Lanterns.hangs_on(cell, way))
 		high = HANGS_AT
 		if cut < HANGS_AT:
 			# On top of what's left of the wall.
@@ -156,16 +157,15 @@ func _show(i: int, way: int, hill: HillLook) -> void:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(part)
 		parts.append(part)
-	_flames.erase(i)
 	if Lanterns.is_lit(way):
 		var halo := Node3D.new()
 		halo.position.y = FLAME_HIGH * HUNG
 		for one: Array in [[HALO, HALO_WIDE], [SHINE, SHINE_WIDE]]:
 			halo.add_child(Sparks.glow(one[0], one[1]))
 		node.add_child(halo)
-		_flames[i] = [parts[0], parts[1], halo, true]
+		_flames[cell] = [parts[0], parts[1], halo, true]
 	add_child(node)
-	_lanterns[i] = node
+	_lanterns[cell] = node
 
 
 # A little iron lantern on its foot, and the lit glass inside it.

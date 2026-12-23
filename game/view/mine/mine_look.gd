@@ -26,6 +26,9 @@ const HILL := 2.7
 const HILL_STEP := 0.45
 const HILL_STEPS_EVERY := 3.0
 const HILL_STEPS := 3
+const HIGHEST := HILL + HILL_STEP * HILL_STEPS
+# From this many tiles back it's never any lower than that.
+const STEPS_WITHIN := 14
 # From the yard, how much higher the hill can be for each tile further it is on the camera's side of it, without hiding any of it.
 const HILL_CLEARS := 0.5
 const HILL_CLEARS_TO := 8.0
@@ -70,7 +73,7 @@ var underground := 0.0
 
 var hill := HillLook.new()
 var lanterns := LanternLook.new()
-var old := OldLook.new()
+var old := OldLook.new(hill)
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
 # [MultiMesh, [cell, transform] for each of them, what]
@@ -101,7 +104,6 @@ func arrive(us: Array) -> void:
 	_go_dark(0.0)
 	_move_plants()
 	lanterns.arrive(hill)
-	old.arrive()
 
 
 # Away from it, or out of the game, nothing's dark at once.
@@ -117,7 +119,7 @@ func step(seconds: float, us: Array) -> void:
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive(hill)
-	elif not hill.moved.is_empty():
+	elif hill.has_shifted or not hill.moved.is_empty():
 		lanterns.settle(hill)
 	_move_plants()
 
@@ -125,10 +127,8 @@ func step(seconds: float, us: Array) -> void:
 # Something in state.mine changed (see Slabs.apply), wherever I am.
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
-	if visible and change.field in ["lanterns", "hill"]:
+	if visible and change.field == "lanterns":
 		lanterns.heard(change, hill)
-	if visible and (change.field == "old" or change.get("breaks_in", 0) > 0):
-		old.arrive()
 
 
 # How soaked the yard and the hill are after rain, from 0 to 1.
@@ -203,15 +203,6 @@ func _make() -> void:
 	add_child(_growing)
 
 
-# One dot a cell, white where it's rock, for the shaders. See underground.gdshaderinc.
-static func rock_map() -> Image:
-	var out := Image.create_empty(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_R8)
-	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Mine.SIZE)):
-		if Mine.is_rock(cell):
-			out.set_pixelv(cell, Color.WHITE)
-	return out
-
-
 # How high the hill is over a cell: in steps back from its face, and only a low bank round the yard's other sides.
 static func hill_at(cell: Vector2i) -> float:
 	if cell.y >= Mine.MOUTH_Y:
@@ -225,17 +216,16 @@ func _move_plants() -> void:
 	if _is_planted or not _growing.visible:
 		return
 	_is_planted = true
-	var cuts := hill.cuts()
 	for one: Array in _plants:
 		for i in one[1].size():
-			one[0].set_instance_transform(i, _standing(one[1][i], cuts))
+			one[0].set_instance_transform(i, _standing(one[1][i]))
 
 
 # What's under the mouse, as a spot on the floor: the wall it's on, or the top of one that's cut low, if that's in the way, or else the
 # ground behind. Without this, pointing at the middle of a slab would mean somewhere far behind its wall. The top of whole rock is only
 # black, with nothing to say how high it is, so there it's the ground too: level with me on the screen is level with me. line is as
-# PixelScreen.line_through gives it.
-static func spot_on(line: Array, cuts: Image) -> Vector2:
+# PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down.
+func under(line: Array) -> Vector2:
 	var from: Vector3 = line[0]
 	var towards: Vector3 = line[1]
 	var at := from + towards * ((HIGH - from.y) / towards.y)
@@ -243,7 +233,7 @@ static func spot_on(line: Array, cuts: Image) -> Vector2:
 	var is_first := true
 	while at.y > 0.0:
 		var cell := Vector2i(floori(at.x), floori(at.z))
-		if Rect2i(0, 0, Mine.SIZE.x, int(Mine.MOUTH_Y)).has_point(cell) and not Mine.is_floor(cell) and at.y <= cuts.get_pixelv(cell).g:
+		if cell.y < int(Mine.MOUTH_Y) and not Mine.is_floor(cell) and at.y <= hill.settled_at(cell):
 			if is_first:
 				break
 			return Vector2(at.x, at.z)
@@ -253,15 +243,9 @@ static func spot_on(line: Array, cuts: Image) -> Vector2:
 	return Vector2(at.x, at.z)
 
 
-# That, as the rock will be once it's done going up or down.
-func under(line: Array) -> Vector2:
-	return spot_on(line, hill.settled)
-
-
-func _standing(plant: Array, cuts: Image) -> Transform3D:
+func _standing(plant: Array) -> Transform3D:
 	var stands: Transform3D = plant[1]
-	var cell: Vector2i = plant[0]
-	stands.origin.y = cuts.get_pixelv(cell).r if Rect2i(Vector2i.ZERO, Mine.SIZE).has_point(cell) else hill_at(cell)
+	stands.origin.y = HillLook.uncut(plant[0]).x
 	return stands
 
 
@@ -279,7 +263,7 @@ func _bank() -> HillLook.Shape:
 	var out := HillLook.Shape.new()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(Mine.IN_MINE)
-	for cell in Plot.cells(Rect2i(0, Hill.SIZE.y, Mine.SIZE.x, Mine.SIZE.y - Hill.SIZE.y)):
+	for cell in Plot.cells(Mine.FRONT):
 		if Mine.is_floor(cell):
 			continue
 		var at := Vector2(cell)
@@ -298,22 +282,25 @@ func _bank() -> HillLook.Shape:
 			elif _is_near_floor(cell):
 				var edge := middle + outwards * 0.5
 				out.side(edge - along * 0.5, edge + along * 0.5, 0.0, UNCUT, outwards, stone, Vector2.ZERO, at)
-	# On past the edge of it, as far as anyone can see.
-	var size := Vector2(Mine.SIZE)
-	var high := HILL + HILL_STEP * HILL_STEPS
-	for one: Array in [[Rect2(-AROUND, -AROUND, size.x + AROUND * 2.0, AROUND), high], [Rect2(-AROUND, 0.0, AROUND, Mine.MOUTH_Y), high], [Rect2(size.x, 0.0, AROUND, Mine.MOUTH_Y), high],
-			[Rect2(-AROUND, Mine.MOUTH_Y, AROUND, Mine.TRACK.position.y - Mine.MOUTH_Y), BANK], [Rect2(size.x, Mine.MOUTH_Y, AROUND, Mine.TRACK.position.y - Mine.MOUTH_Y), BANK],
-			[Rect2(-AROUND, Mine.TRACK.end.y, AROUND, size.y - Mine.TRACK.end.y), BANK], [Rect2(size.x, Mine.TRACK.end.y, AROUND, size.y - Mine.TRACK.end.y), BANK], [Rect2(-AROUND, size.y, size.x + AROUND * 2.0, AROUND), BANK]]:
-		out.top(one[0], UNCUT, Color(DEEP[0], 0.0), Vector2(-1.0, -one[1]))
-		var rect: Rect2 = one[0]
-		if one[1] == high or rect.end.y == Mine.TRACK.position.y:
-			out.side(Vector2(rect.position.x, rect.end.y), rect.end, 0.0, UNCUT, Vector2.DOWN, Color(DEEP[0], 0.0), Vector2.ZERO, Vector2(-1.0, -one[1]))
-		if rect.position.y == Mine.TRACK.end.y:
-			out.side(rect.position, Vector2(rect.end.x, rect.position.y), 0.0, UNCUT, Vector2.UP, Color(DEEP[0], 0.0), Vector2.ZERO, Vector2(-1.0, -one[1]))
-	for i in int(AROUND) * 2:
-		var x := -0.5 - i if i < AROUND else size.x + i - AROUND + 0.5
-		HillLook.stones(out, luck, Vector2(-1.0, -high), Vector2(x, Mine.MOUTH_Y), Vector2.DOWN, Vector2.LEFT, true, 1.0)
+	# On past the edges of it, as far as anyone can see.
+	var front := Rect2(Mine.FRONT)
+	var track := Rect2(Mine.TRACK)
+	for x: float in [-AROUND, front.end.x]:
+		flat(out, Rect2(x, front.position.y, AROUND, track.position.y - front.position.y), BANK, true, false)
+		flat(out, Rect2(x, track.end.y, AROUND, front.end.y - track.end.y), BANK, false, true)
+	flat(out, Rect2(-AROUND, front.end.y, front.size.x + AROUND * 2.0, AROUND), BANK, false, false)
 	return out
+
+
+# A stretch of rock past where there's a dot for each cell, this high from the yard, with a side along the front or the back of it. Its cell says so.
+static func flat(out: HillLook.Shape, rect: Rect2, high: float, has_front: bool, has_back: bool) -> void:
+	var stone := Color(DEEP[0], 0.0)
+	var cell := Vector2(-1.0, -high)
+	out.top(rect, UNCUT, stone, cell)
+	if has_front:
+		out.side(Vector2(rect.position.x, rect.end.y), rect.end, 0.0, UNCUT, Vector2.DOWN, stone, Vector2.ZERO, cell)
+	if has_back:
+		out.side(rect.position, Vector2(rect.end.x, rect.position.y), 0.0, UNCUT, Vector2.UP, stone, Vector2.ZERO, cell)
 
 
 static func _is_near_floor(cell: Vector2i) -> bool:
@@ -402,7 +389,7 @@ func _plant() -> void:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash(Mine.IN_MINE) + 1
 	var alike := {}
-	for cell in Plot.cells(Rect2i(Vector2i.ZERO, Mine.SIZE).grow(10)):
+	for cell in Plot.cells(Hill.FIRST.merge(Mine.FRONT).grow(10)):
 		var roll := luck.randf()
 		# The track goes on past the edge. Over a tunnel somebody's dug it grows as it did.
 		if _is_always_floor(cell) or cell.y >= Mine.TRACK.position.y and cell.y < Mine.TRACK.end.y:

@@ -59,11 +59,11 @@ func _corners_at(through: float) -> Mesh:
 # Marks the tile I mean, on the side I'd hit it from, or on the floor for a lantern to stand on, or nothing. what is as DigHands.meant.
 func show_mark(what: Dictionary, is_off := false) -> void:
 	_mark.visible = not what.is_empty()
-	_hill.mean(what.get("cell", HillLook.NOWHERE))
+	_hill.mean(what.get("cell", Mine.NOWHERE))
 	if what.is_empty():
 		return
 	(_mark.material_override as ShaderMaterial).set_shader_parameter("paint", Hands.MARK_OFF if is_off else MARK)
-	var hits: int = Session.state.mine.hits.get(Hill.at(what.cell), 0) if Hill.has(what.cell) else 0
+	var hits: int = Session.state.mine.hits.get(what.cell, 0)
 	_mark.mesh = _corners_at(float(hits) / Hill.SWINGS.get(Mine.kind(what.cell), 1))
 	var middle := Vector2(what.cell) + Vector2.ONE * 0.5
 	var high := _hill.high_at(what.cell) if Mine.is_rock(what.cell) else 0.0

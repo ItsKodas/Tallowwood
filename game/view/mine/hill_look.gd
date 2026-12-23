@@ -1,22 +1,33 @@
 class_name HillLook
 extends Node3D
 
-# The hill over the mine as it's drawn: its rock, the tunnels' floor and the lid of hill over them. People dig it out a tile at a time,
-# so it's drawn in pieces, PIECE tiles across. A tile dug out only makes the shapes of that tile and the ones beside it again, then
-# puts together the pieces they're in: at most A_FRAME of those a frame, the nearest to me first, so nobody's digging stutters.
+# The hill over the mine as it's drawn: its rock, the tunnels' floor and the lid of hill over them. It goes on for thousands of tiles, so
+# only what's round me is drawn, in pieces PIECE tiles across, and more's made ahead as I walk, well past the edge of the screen. A tile
+# dug out only makes the shapes of that tile and the ones beside it again, then puts together the pieces they're in: at most A_FRAME of
+# those a frame, the nearest to me first, so nobody's digging stutters.
 #
 # What only changes a tile's looks never touches a shape. How low each tile's cut, what it's made of and how cracked it is are pictures
-# with a dot a tile, which mine_ground.gdshader reads. MineLook has the yard, the mouth and how dark it is.
+# with a dot a tile, which mine_ground.gdshader reads. They cover _window, the tiles round me, and are moved along when I've gone far
+# enough. MineLook has the yard, the mouth and how dark it is.
 #
 # From inside, rock's only cut low where it hides floor I can see from where I stand, or a friend and what's right by them, and it stands up
 # again once we're past. So what's behind me on the screen is a whole wall, however much has been dug behind it.
 
+# There's rock to draw at a piece now, or there isn't any more, for whatever else goes by where it is.
+signal put_together(piece: Vector2i)
+signal went(piece: Vector2i)
+
 const PIECE := 8
+# How many pieces _window is across. All but the ones round its edge are drawn, so there's always a picture of what's past the last.
+const ACROSS := 16
+# _window moves once I'm this many pieces off the middle of it, so walking back and forth never has it follow me about.
+const STRAYS := 2
 const A_FRAME := 2
 const PARTS := 3
+# The colours of the stones come round again every this many tiles.
+const STONES_REPEAT := 3
 # How long a tile that's been hit jolts for.
 const JOLTS_FOR := 0.12
-const NOWHERE := Vector2i(-1, -1)
 # How far off floor I can see still has the rock in front of it cut, in tiles, and how long rock takes to go down, and to come back up.
 const SEES := 14
 const GOES_DOWN_IN := 0.15
@@ -32,25 +43,25 @@ const NEAR_SLAB := 6.0
 var paints: Array[ShaderMaterial] = []
 # Which of Mine's hills is drawn.
 var _which := -1
-# Three to a tile, by its place in the hill: its ground, its rock and its lid, as Shapes, or null.
-var _shapes := []
-# {place * 4 + side: Shape} of the stones on each side of a tile that faces the floor. Once made, one never changes.
-var _stone_sides := {}
-# {piece: [its three MeshInstance3D]}, and the ones that want putting together again.
+# The tiles the pictures cover, and so what's drawn, but for a piece round the edge.
+var _window := Rect2i()
+# {its place, in pieces: Piece}, and the ones that want putting together again.
 var _pieces := {}
 var _stale := {}
-# White where it's rock, for underground.gdshaderinc.
-var _rock_map: Image
-var _rock_picture: ImageTexture
-# What each tile's made of in red, how cracked it is in green, how hard it's jolting in blue, and whether it's the one I mean in alpha.
+# What it is past the pieces, flat, as far as anyone can see.
+var _past := MeshInstance3D.new()
+var _has_lid := true
+# What each tile's made of (see Mine.picture), which is also how underground.gdshaderinc knows what's rock.
+var _kinds: Image
+var _kinds_picture: ImageTexture
+# How cracked each tile is in red, how hard it's jolting in green, and whether it's the one I mean in blue.
 var _tiles: Image
 var _tiles_picture: ImageTexture
 var _jolts := {}
-var _meant := NOWHERE
-# How high the rock in each cell is drawn now: from the yard in red, and from inside in green. {turn: Image} is how it is with nobody
-# underground, which it starts from. See cuts_at.
+var _meant := Mine.NOWHERE
+# How high the rock in each cell is drawn now: from the yard in red, and from inside in green. It starts from how it is with nobody
+# underground. See uncut.
 var _cut: Image
-var _cuts := {}
 var _cuts_picture: ImageTexture
 var _drawn_at := -1
 # Which cells are cut low, {cell: true}: for me, for my friends, and all of them. And where I was, and where they were, with what the floor
@@ -63,38 +74,69 @@ var _they_were := []
 # {cell: true} for the rock on its way up or down, and {cell: seconds} for what'll go up unless it's in the way again by then.
 var _moving := {}
 var _waits := {}
-# _cut as it'll be once nothing's moving, which is what the mouse goes by: rock on its way up or down would throw off where it points.
-var settled: Image
+# {cell: how high its walls will be} for the rock on its way up or down, which is what the mouse goes by: it would throw off where that points.
+var _settles := {}
 # The rock that's gone up or down since the last frame, so whatever's on it goes with it.
 var moved: Array[Vector2i] = []
-# Whether the camera's turned since the last frame, so that whatever stands on the rock has to move with it.
+# Whether the camera's turned since the last frame, or _window's moved, so that whatever stands on the rock has to be looked at again.
 var has_turned := false
+var has_shifted := false
 var _us := [Vector2.ZERO]
 
 static var _luck := RandomNumberGenerator.new()
 # {which sides: Shape} of a tile of rock with nothing but rock past those sides.
 static var _plain := {}
 static var _lid_tile: Shape
-static var _hill_heights := PackedFloat32Array()
+# A piece that's nothing but rock, with nothing but rock round it: there are only three, by the colours of their stone.
+static var _solid := {}
+# {turn: {cell: how high it's cut}} for what's in the way of the yard. See yard_cuts.
+static var _yard_cuts := {}
 # {turn: which cells beside a tile of floor hide some of it}.
 static var _hides := {}
+
+
+# One piece: its ground, its rock and its lid.
+class Piece extends Node3D:
+	var parts: Array[MeshInstance3D] = []
+	# {tile: [a Shape or null for each of those]} and {[tile, side]: Shape} of the stones on each side that faces the floor. Once made, those never change.
+	var shapes := {}
+	var sides := {}
+
+	func _init() -> void:
+		for part in PARTS:
+			var node := MeshInstance3D.new()
+			if part == 0:
+				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(node)
+			parts.append(node)
+
+
+func _init() -> void:
+	add_child(_past)
 
 
 # Everything as it is now. It's all made the first time and whenever it's another hill, and otherwise only what's changed since I was here.
 # The pictures are only handed over while they're seen, so they're caught up here.
 func arrive(us: Array) -> void:
 	if _which != Mine.which:
-		_make()
+		_which = Mine.which
+		for piece: Vector2i in _pieces.keys():
+			_drop(piece)
+		_window = Rect2i()
+		_jolts.clear()
+	else:
+		_catch_up()
+	_drawn_at = -1
+	_look_round(us[0], 0)
 	while not _stale.is_empty():
 		_put_together(_stale.keys()[0])
-	_tiles_picture.update(_tiles)
-	_rock_picture.update(_rock_map)
-	_drawn_at = -1
+	_show_tiles()
 	_show_cuts(us, 0.0)
 
 
 # Once a frame while I'm in the mine.
 func step(seconds: float, us: Array) -> void:
+	has_shifted = _look_round(us[0], STRAYS)
 	for i in mini(A_FRAME, _stale.size()):
 		var nearest: Vector2i = _stale.keys()[0]
 		for piece: Vector2i in _stale:
@@ -115,49 +157,166 @@ static func _far(piece: Vector2i, me: Vector2) -> float:
 	return ((Vector2(piece) + Vector2.ONE * 0.5) * PIECE).distance_squared_to(me)
 
 
-# Something about the hill changed (see Slabs.apply), wherever I am.
+static func piece_of(cell: Vector2i) -> Vector2i:
+	return Vector2i((Vector2(cell) / PIECE).floor())
+
+
+# The tiles of a piece. In front of the hill it's MineLook's.
+static func tiles_of(piece: Vector2i) -> Array[Vector2i]:
+	return Plot.cells(Rect2i(piece * PIECE, Vector2i.ONE * PIECE).intersection(Hill.ALL))
+
+
+# Whether a tile's among the ones that are drawn.
+func shows(cell: Vector2i) -> bool:
+	return _window.grow(-PIECE).has_point(cell)
+
+
+# Has _window round me, if I'm more than this many pieces from the middle of it. Whether it moved.
+func _look_round(me: Vector2, strays: int) -> bool:
+	var middle := piece_of(Vector2i(me.floor()))
+	var off := (middle - _window.get_center() / PIECE).abs()
+	if _window.has_area() and maxi(off.x, off.y) <= strays:
+		return false
+	var was := _window
+	_window = Rect2i((middle - Vector2i.ONE * (ACROSS / 2)) * PIECE, Vector2i.ONE * ACROSS * PIECE)
+	_kinds = Mine.picture(_window)
+	_cut = _shifted_cuts(was)
+	_moving = _still_in(_moving)
+	_settles = _still_in(_settles)
+	_waits = _still_in(_waits)
+	_low = _still_in(_low)
+	_i_was = []
+	_they_were = []
+	if _kinds_picture == null:
+		_tiles = Image.create_empty(_window.size.x, _window.size.y, false, Image.FORMAT_RGB8)
+		_kinds_picture = ImageTexture.create_from_image(_kinds)
+		_tiles_picture = ImageTexture.create_from_image(_tiles)
+		_cuts_picture = ImageTexture.create_from_image(_cut)
+		RenderingServer.global_shader_parameter_set("mine_rock", _kinds_picture)
+		for paint in paints:
+			paint.set_shader_parameter("cuts", _cuts_picture)
+			paint.set_shader_parameter("tiles", _tiles_picture)
+		_past.material_override = paints[1]
+	else:
+		_kinds_picture.update(_kinds)
+		_cuts_picture.update(_cut)
+	RenderingServer.global_shader_parameter_set("mine_from", _window.position)
+	_show_tiles()
+	for piece: Vector2i in _pieces.keys():
+		if not shows(piece * PIECE):
+			_drop(piece)
+	for y in range(1, ACROSS - 1):
+		for x in range(1, ACROSS - 1):
+			var piece := _window.position / PIECE + Vector2i(x, y)
+			if not _pieces.has(piece) and Hill.ALL.intersects(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
+				_add(piece)
+	_past.mesh = _all_past(_window.grow(-PIECE))
+	return true
+
+
+func _still_in(cells: Dictionary) -> Dictionary:
+	var out := {}
+	for cell: Vector2i in cells:
+		if _window.has_point(cell):
+			out[cell] = cells[cell]
+	return out
+
+
+func _drop(piece: Vector2i) -> void:
+	_pieces[piece].queue_free()
+	_pieces.erase(piece)
+	_stale.erase(piece)
+	went.emit(piece)
+
+
+# A piece that's all rock is there at once, and the rest as there's time.
+func _add(piece: Vector2i) -> void:
+	var node := Piece.new()
+	node.position = Vector3(piece.x, 0.0, piece.y) * PIECE
+	node.parts[2].visible = _has_lid
+	add_child(node)
+	_pieces[piece] = node
+	if _is_solid(piece):
+		node.parts[1].mesh = _solid_mesh(piece)
+	else:
+		_stale[piece] = true
+
+
+# Whether a piece and what's round it is all rock, too far in for the colour of its stone to change along the way.
+static func _is_solid(piece: Vector2i) -> bool:
+	var rect := Rect2i(piece * PIECE, Vector2i.ONE * PIECE).grow(1)
+	return Hill.ALL.encloses(rect) and Mine.MOUTH_LAMP.distance_to(Mine.MOUTH_LAMP.clamp(rect.position, rect.end)) > MineLook.DEEP_AT \
+		and Mine.picture(rect).get_data().find(Hill.FLOOR) < 0
+
+
+func _solid_mesh(piece: Vector2i) -> Mesh:
+	var which := posmod(piece.x * PIECE, STONES_REPEAT)
+	if not _solid.has(which):
+		var all := Shape.new()
+		var whole := _tile(range(4))
+		for cell in Plot.cells(Rect2i(Vector2i.ZERO, Vector2i.ONE * PIECE)):
+			all.copy(whole, Vector3(cell.x, 0.0, cell.y), Color(_stone_of(piece * PIECE + cell), 0.0), cell)
+		_solid[which] = all.mesh(null)
+	_pieces[piece].parts[1].material_override = paints[1]
+	return _solid[which]
+
+
+# Something about the hill changed (see Slabs.apply). Away from the mine, that waits till I'm back.
 func heard(change: Dictionary) -> void:
-	if _which < 0 or not change.field in ["hill", "hits"]:
+	if _which < 0 or not change.field in ["hill", "hits"] or not is_visible_in_tree():
 		return
 	if _which != Mine.which:
-		# Another hill. Away from the mine, that waits till I'm back.
-		if is_visible_in_tree():
-			arrive(_us)
-		return
-	if change.field == "hill" and not change.has("key"):
-		# I came back to the mine since, and it's drawn already.
-		return
-	if change.field == "hill":
-		_open_up(_all_open(Hill.cell_of(change.key)) if change.get("breaks_in", 0) > 0 else [Hill.cell_of(change.key)])
+		arrive(_us)
+	elif change.field == "hill":
+		_catch_up()
 	elif change.has("key"):
-		_show_tile(Hill.cell_of(change.key))
-	else:
-		for cell in Plot.cells(Rect2i(Vector2i.ZERO, Hill.SIZE)):
-			_show_tile(cell)
-	if is_visible_in_tree():
+		_show_tile(change.key)
 		_tiles_picture.update(_tiles)
+	else:
+		_show_tiles()
+
+
+# The hill's as it is now, with whatever's been opened up since it was last looked at made again.
+func _catch_up() -> void:
+	var was := _kinds.get_data()
+	_kinds = Mine.picture(_window)
+	var now := _kinds.get_data()
+	var beside := {}
+	var wide := _window.size.x
+	for y in _window.size.y:
+		if was.slice(y * wide, (y + 1) * wide) == now.slice(y * wide, (y + 1) * wide):
+			continue
+		for x in wide:
+			var i := y * wide + x
+			if now[i] == Hill.FLOOR and was[i] != Hill.FLOOR:
+				var cell := _window.position + Vector2i(x, y)
+				_show_tile(cell)
+				beside[cell] = true
+				for way: Vector2i in Plot.SIDES:
+					beside[cell + way] = true
+	for cell: Vector2i in beside:
+		var piece := piece_of(cell)
+		if _pieces.has(piece):
+			_pieces[piece].shapes.erase(cell)
+			_stale[piece] = true
+	_kinds_picture.update(_kinds)
+	_tiles_picture.update(_tiles)
 
 
 # A tile's been hit, and jolts.
 func jolt(cell: Vector2i) -> void:
-	if Hill.has(cell):
-		_jolts[cell] = 1.0
+	_jolts[cell] = 1.0
 
 
-# The tile I mean to dig, or NOWHERE, so it's lit well enough to see how it's going.
+# The tile I mean to dig, or Mine.NOWHERE, so it's lit well enough to see how it's going.
 func mean(cell: Vector2i) -> void:
 	if cell == _meant:
 		return
-	for one: Vector2i in [_meant, cell]:
-		_meant = cell
-		if Hill.has(one):
-			_show_tile(one)
+	var was := _meant
+	_meant = cell
+	_show_tile(was)
+	_show_tile(cell)
 	_tiles_picture.update(_tiles)
-
-
-# How the rock's cut as it's drawn now.
-func cuts() -> Image:
-	return _cut
 
 
 # Cuts down whatever's in my way from here, and lets the rest back up, a bit at a time. With the camera turned it's all as it should be at once.
@@ -167,14 +326,12 @@ func _show_cuts(us: Array, seconds: float) -> void:
 	has_turned = _drawn_at != Iso.turn
 	if has_turned:
 		_drawn_at = Iso.turn
-		if not _cuts.has(Iso.turn):
-			_cuts[Iso.turn] = cuts_at(Iso.turn)
-		_cut = _cuts[Iso.turn].duplicate()
-		settled = _cut.duplicate()
+		_cut = _shifted_cuts(Rect2i())
 		_low.clear()
 		_i_was = []
 		_they_were = []
 		_moving.clear()
+		_settles.clear()
 		_waits.clear()
 	if _look_again(us):
 		var was := _low
@@ -198,15 +355,16 @@ func _show_cuts(us: Array, seconds: float) -> void:
 	if _moving.is_empty() and not has_turned:
 		return
 	for cell: Vector2i in _moving.keys():
-		var is_at := _cut.get_pixelv(cell)
-		var to: float = minf(_cuts[Iso.turn].get_pixelv(cell).g, MineLook.LOW if _low.has(cell) or _waits.has(cell) else MineLook.HIGH)
+		var is_at := _cut.get_pixelv(cell - _window.position)
+		var to := minf(uncut(cell).y, MineLook.LOW if _low.has(cell) or _waits.has(cell) else MineLook.HIGH)
 		var takes := GOES_DOWN_IN if to < is_at.g else COMES_UP_IN
-		settled.set_pixelv(cell, Color(is_at.r, to, 0.0))
 		var high := to if has_turned else move_toward(is_at.g, to, (MineLook.HIGH - MineLook.LOW) * seconds / takes)
-		_cut.set_pixelv(cell, Color(is_at.r, high, 0.0))
+		_cut.set_pixelv(cell - _window.position, Color(is_at.r, high, 0.0))
 		moved.append(cell)
+		_settles[cell] = to
 		if high == to:
 			_moving.erase(cell)
+			_settles.erase(cell)
 	_cuts_picture.update(_cut)
 
 
@@ -215,7 +373,8 @@ func _look_again(us: Array) -> bool:
 	var me: Vector2 = us[0]
 	var is_under := Mine.is_underground(me)
 	var i_am := [Vector2i(me.floor()), Mine.floors]
-	var they_are := [us.slice(1).filter(func(spot): return is_under and Mine.is_underground(spot)).map(func(spot): return Vector2i(spot.floor())), Mine.floors]
+	var is_near := func(spot: Vector2) -> bool: return is_under and shows(Vector2i(spot.floor())) and Mine.is_underground(spot)
+	var they_are := [us.slice(1).filter(is_near).map(func(spot): return Vector2i(spot.floor())), Mine.floors]
 	var have_i := i_am != _i_was
 	var have_they := they_are != _they_were
 	if have_i:
@@ -233,115 +392,66 @@ func _look_again(us: Array) -> bool:
 
 # How high a tile's cut now, seen from inside.
 func high_at(cell: Vector2i) -> float:
-	return _cut.get_pixelv(cell).g if Rect2i(Vector2i.ZERO, Mine.SIZE).has_point(cell) else MineLook.LOW
+	return _cut.get_pixelv(cell - _window.position).g if _window.has_point(cell) else MineLook.LOW
 
 
-func _make() -> void:
-	_which = Mine.which
-	_rock_map = MineLook.rock_map()
-	_tiles = Image.create_empty(Hill.SIZE.x, Hill.SIZE.y, false, Image.FORMAT_RGBA8)
-	_cuts.clear()
-	_jolts.clear()
-	_drawn_at = -1
-	if _rock_picture == null:
-		_rock_picture = ImageTexture.create_from_image(_rock_map)
-		_tiles_picture = ImageTexture.create_from_image(_tiles)
-		_cuts_picture = ImageTexture.create_from_image(Image.create_empty(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF))
-		RenderingServer.global_shader_parameter_set("mine_rock", _rock_picture)
-		for paint in paints:
-			paint.set_shader_parameter("cuts", _cuts_picture)
-			paint.set_shader_parameter("tiles", _tiles_picture)
-	else:
-		_rock_picture.update(_rock_map)
-	_shapes.resize(Hill.SIZE.x * Hill.SIZE.y * PARTS)
-	for y in Hill.SIZE.y:
-		for x in Hill.SIZE.x:
-			_shape(Vector2i(x, y))
-			_show_tile(Vector2i(x, y))
+# The same, as it'll be once nothing's moving.
+func settled_at(cell: Vector2i) -> float:
+	return _settles[cell] if _settles.has(cell) else high_at(cell)
+
+
+# How cracked every tile is, and the rest: hardly any are.
+func _show_tiles() -> void:
+	_tiles.fill(Color.BLACK)
+	for cell: Vector2i in Session.state.get("mine", {}).get("hits", {}):
+		_show_tile(cell)
+	for cell: Vector2i in _jolts:
+		_show_tile(cell)
+	_show_tile(_meant)
 	_tiles_picture.update(_tiles)
 
 
-# These tiles are floor now.
-func _open_up(cells: Array) -> void:
-	for cell: Vector2i in cells:
-		_rock_map.set_pixelv(cell, Color.BLACK)
-		_show_tile(cell)
-	if is_visible_in_tree():
-		_rock_picture.update(_rock_map)
-	var beside := {}
-	for cell: Vector2i in cells:
-		beside[cell] = true
-		for way: Vector2i in Plot.SIDES:
-			if Hill.has(cell + way):
-				beside[cell + way] = true
-	for cell: Vector2i in beside:
-		_shape(cell)
-
-
-# Every tile that's floor but isn't drawn as it, for a dig that's broken into a hollow. It's all one piece with the tile dug.
-func _all_open(from: Vector2i) -> Array:
-	var out := [from]
-	var seen := {from: true}
-	var i := 0
-	while i < out.size():
-		for way: Vector2i in Plot.SIDES:
-			var next: Vector2i = out[i] + way
-			if not seen.has(next) and Hill.has(next) and Mine.is_floor(next) and _rock_map.get_pixelv(next).r > 0.5:
-				seen[next] = true
-				out.append(next)
-		i += 1
-	return out
-
-
 func _show_tile(cell: Vector2i) -> void:
-	var kind := Mine.kind(cell)
-	var hits: int = Session.state.get("mine", {}).get("hits", {}).get(Hill.at(cell), 0)
-	# A hollow looks like any rock, or it'd be given away.
-	_tiles.set_pixelv(cell, Color((Hill.ROCK if kind == Hill.HOLLOW else kind) / 255.0, float(hits) / Hill.SWINGS.get(kind, 1), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
-
-
-# One tile's shapes, as it is now.
-func _shape(cell: Vector2i) -> void:
-	var i := Hill.at(cell) * PARTS
-	_stale[cell / PIECE] = true
-	if Mine.is_floor(cell):
-		_shapes[i] = _ground(cell)
-		_shapes[i + 1] = null
-		if _lid_tile == null:
-			_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
-		var lid := Shape.new()
-		lid.copy(_lid_tile, Vector3(cell.x, 0.0, cell.y), Color(Color.WHITE, 0.0), cell)
-		_shapes[i + 2] = lid
+	if not _window.has_point(cell):
 		return
-	_shapes[i] = null
-	_shapes[i + 1] = _rock(cell)
-	_shapes[i + 2] = null
+	var hits: int = Session.state.get("mine", {}).get("hits", {}).get(cell, 0)
+	_tiles.set_pixelv(cell - _window.position, Color(float(hits) / Hill.SWINGS.get(Mine.kind(cell), 1), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
+
+
+# One tile's shapes, as it is now, from its piece's own corner: [its ground, its rock, its lid], each a Shape or null.
+func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
+	if not Mine.is_floor(cell):
+		return [null, _rock(piece, cell, at), null]
+	if _lid_tile == null:
+		_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
+	var lid := Shape.new()
+	lid.copy(_lid_tile, Vector3(at.x, 0.0, at.y), Color(Color.WHITE, 0.0), at)
+	return [_ground(cell, at), null, lid]
 
 
 # The floor, on under any wall, whose stones may sit back from the edge of it.
-static func _ground(cell: Vector2i) -> Shape:
+static func _ground(cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
-	var rect := Rect2(Vector2(cell), Vector2.ONE)
+	var rect := Rect2(Vector2(at), Vector2.ONE)
 	out.top(rect.grow_individual(0.2 if Mine.is_rock(cell + Vector2i.LEFT) else 0.0, 0.2 if Mine.is_rock(cell + Vector2i.UP) else 0.0,
-		0.2 if Mine.is_rock(cell + Vector2i.RIGHT) else 0.0, 0.2 if cell.y < Hill.SIZE.y - 1 and Mine.is_rock(cell + Vector2i.DOWN) else 0.0), -0.004)
+		0.2 if Mine.is_rock(cell + Vector2i.RIGHT) else 0.0, 0.2 if cell.y < Hill.ALL.end.y - 1 and Mine.is_rock(cell + Vector2i.DOWN) else 0.0), -0.004)
 	return out
 
 
 # A tile of rock: its top, its sides, and rough stones wherever it faces the floor or the yard.
-func _rock(cell: Vector2i) -> Shape:
+func _rock(piece: Piece, cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var plain := []
 	for i in 4:
-		if Mine.is_floor(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.SIZE.y:
-			var key := Hill.at(cell) * 4 + i
-			if not _stone_sides.has(key):
-				_stone_sides[key] = _stone_side(cell, i)
-			out.add(_stone_sides[key])
+		if Mine.is_floor(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
+			if not piece.sides.has([cell, i]):
+				piece.sides[[cell, i]] = _stone_side(cell, at, i)
+			out.add(piece.sides[[cell, i]])
 		else:
 			plain.append(i)
 	if not _plain.has(plain):
 		_plain[plain] = _tile(plain)
-	out.copy(_plain[plain], Vector3(cell.x, 0.0, cell.y), Color(_stone_of(cell), 0.0), cell)
+	out.copy(_plain[plain], Vector3(at.x, 0.0, at.y), Color(_stone_of(cell), 0.0), at)
 	return out
 
 
@@ -363,20 +473,20 @@ static func _deep(cell: Vector2i) -> float:
 
 
 static func _stone_of(cell: Vector2i) -> Color:
-	var which := posmod(cell.x * 7 + cell.y * 3, 3)
+	var which := posmod(cell.x * 7 + cell.y * 3, STONES_REPEAT)
 	return MineLook.ROCK[which].lerp(MineLook.DEEP[which], _deep(cell))
 
 
 # The stones along one side of a tile, and what shows between them. They come from the tile's own place, so digging one never moves another's.
-static func _stone_side(cell: Vector2i, i: int) -> Shape:
+static func _stone_side(cell: Vector2i, at: Vector2i, i: int) -> Shape:
 	var out := Shape.new()
-	_luck.seed = Hill.at(cell) * 4 + i + 1
+	_luck.seed = Hill.count_of(cell) * 4 + i + 1
 	var outwards := Vector2(Plot.SIDES[i])
 	var along := Vector2(-outwards.y, outwards.x)
-	var middle := Vector2(cell) + Vector2.ONE * 0.5
-	stones(out, _luck, Vector2(cell), middle + outwards * 0.5, outwards, along, cell.y + Plot.SIDES[i].y >= Hill.SIZE.y, _deep(cell))
+	var middle := Vector2(at) + Vector2.ONE * 0.5
+	stones(out, _luck, Vector2(at), middle + outwards * 0.5, outwards, along, cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y, _deep(cell))
 	var back := middle + outwards * (0.5 + MineLook.JUTS.x - 0.02)
-	out.side(back - along * 0.5, back + along * 0.5, 0.0, MineLook.UNCUT, outwards, Color(_stone_of(cell).darkened(0.45), 1.0), outwards, Vector2(cell))
+	out.side(back - along * 0.5, back + along * 0.5, 0.0, MineLook.UNCUT, outwards, Color(_stone_of(cell).darkened(0.45), 1.0), outwards, Vector2(at))
 	return out
 
 
@@ -403,47 +513,85 @@ static func stones(out: Shape, luck: RandomNumberGenerator, cell: Vector2, middl
 
 
 # A piece's three meshes, from its tiles' shapes.
-func _put_together(piece: Vector2i) -> void:
-	_stale.erase(piece)
-	if not _pieces.has(piece):
-		var nodes: Array[MeshInstance3D] = []
-		for part in PARTS:
-			var node := MeshInstance3D.new()
-			if part == 0:
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(node)
-			nodes.append(node)
-		_pieces[piece] = nodes
+func _put_together(where: Vector2i) -> void:
+	_stale.erase(where)
+	var piece: Piece = _pieces[where]
+	var all: Array[Shape] = []
 	for part in PARTS:
-		var all := Shape.new()
-		for y in range(piece.y * PIECE, mini(piece.y * PIECE + PIECE, Hill.SIZE.y)):
-			for x in range(piece.x * PIECE, mini(piece.x * PIECE + PIECE, Hill.SIZE.x)):
-				var one: Shape = _shapes[(y * Hill.SIZE.x + x) * PARTS + part]
-				if one != null:
-					all.add(one)
-		_pieces[piece][part].mesh = all.mesh(paints[part]) if not all.is_empty() else null
+		all.append(Shape.new())
+	for cell in tiles_of(where):
+		if not piece.shapes.has(cell):
+			piece.shapes[cell] = _shape(piece, cell, cell - where * PIECE)
+		for part in PARTS:
+			if piece.shapes[cell][part] != null:
+				all[part].add(piece.shapes[cell][part])
+	for part in PARTS:
+		piece.parts[part].mesh = all[part].mesh(paints[part]) if not all[part].is_empty() else null
+	put_together.emit(where)
+
+
+# The hill past the pieces.
+static func _all_past(drawn: Rect2i) -> Mesh:
+	var out := Shape.new()
+	var wide := MineLook.AROUND
+	var inner := Rect2(drawn)
+	var front := float(Hill.ALL.end.y)
+	var low := minf(inner.end.y, front)
+	for one: Rect2 in [Rect2(inner.position.x - wide, inner.position.y - wide, inner.size.x + wide * 2.0, wide), Rect2(inner.position.x - wide, inner.position.y, wide, low - inner.position.y),
+			Rect2(inner.end.x, inner.position.y, wide, low - inner.position.y), Rect2(inner.position.x - wide, low, inner.size.x + wide * 2.0, minf(front - low, wide))]:
+		if one.has_area():
+			MineLook.flat(out, one, MineLook.HIGHEST, one.end.y == front, false)
+	return out.mesh(null)
 
 
 # From inside, the lid's gone, so there's no need to draw it.
 func show_lid(is_shown: bool) -> void:
+	if is_shown == _has_lid:
+		return
+	_has_lid = is_shown
 	for piece: Vector2i in _pieces:
-		_pieces[piece][2].visible = is_shown
+		_pieces[piece].parts[2].visible = is_shown
 
 
 # How high the rock's cut.
 
-# How high the rock in each cell is from this turn: as the hill, seen from the yard, in red, and as walls, seen from inside, in green.
-# The hill only opens for the yard, so digging never changes it, and the walls are only cut for the yard here. See low_for for the rest.
-static func cuts_at(turn: int) -> Image:
-	if _hill_heights.is_empty():
-		for y in Mine.SIZE.y:
-			for x in Mine.SIZE.x:
-				_hill_heights.append(MineLook.hill_at(Vector2i(x, y)))
-	var hills := _hill_heights.duplicate()
-	var walls := PackedFloat32Array()
-	walls.resize(hills.size())
-	for i in hills.size():
-		walls[i] = MineLook.HIGH if i < Hill.SIZE.x * Hill.SIZE.y else minf(hills[i], MineLook.HIGH)
+# How high the rock in a cell is from this turn with nobody underground: as the hill, seen from the yard, and as walls, seen from inside.
+static func uncut(cell: Vector2i) -> Vector2:
+	var cuts := yard_cuts(Iso.turn)
+	return cuts[cell] if cuts.has(cell) else _whole(cell)
+
+
+static func _whole(cell: Vector2i) -> Vector2:
+	var high := MineLook.hill_at(cell)
+	return Vector2(high, MineLook.HIGH if cell.y < Hill.ALL.end.y else minf(high, MineLook.HIGH))
+
+
+# That for all of _window. was is what _cut covers, and where that's the same tiles they stay as they are.
+func _shifted_cuts(was: Rect2i) -> Image:
+	var out := Image.create_empty(_window.size.x, _window.size.y, false, Image.FORMAT_RGF)
+	out.fill(Color(MineLook.HIGHEST, MineLook.HIGH, 0.0))
+	# Far enough back it's all as high as it gets.
+	var steps := Rect2i(_window.position.x, Hill.ALL.end.y - MineLook.STEPS_WITHIN, _window.size.x, MineLook.STEPS_WITHIN + Mine.FRONT.size.y).intersection(_window)
+	for cell in Plot.cells(steps):
+		if not was.has_point(cell):
+			var high := _whole(cell)
+			out.set_pixelv(cell - _window.position, Color(high.x, high.y, 0.0))
+	var cuts := yard_cuts(Iso.turn)
+	for cell: Vector2i in cuts if steps.has_area() else {}:
+		if _window.has_point(cell):
+			out.set_pixelv(cell - _window.position, Color(cuts[cell].x, cuts[cell].y, 0.0))
+	var both := was.intersection(_window)
+	if both.has_area():
+		out.blit_rect(_cut, Rect2i(both.position - was.position, both.size), both.position - _window.position)
+	return out
+
+
+# {cell: how high it is, as uncut has it} for the rock that's cut for the yard to be seen from this turn. The hill only opens for the yard, so digging never
+# changes it. See low_for for the rest.
+static func yard_cuts(turn: int) -> Dictionary:
+	if _yard_cuts.has(turn):
+		return _yard_cuts[turn]
+	var out := {}
 	# From all over the yard towards the camera, whatever rock's in the way. There's nothing but a low bank between the track and any camera.
 	var to_camera := -Iso.up(turn)
 	for cell in Plot.cells(Mine.YARD):
@@ -452,26 +600,22 @@ static func cuts_at(turn: int) -> Image:
 			while far < MineLook.HILL_CLEARS_TO:
 				far += MineLook.CUT_STEP
 				var over := Vector2i((Vector2(cell) + off + to_camera * far).floor())
-				if over.x < 0 or over.y < 0 or over.x >= Mine.SIZE.x or over.y >= Mine.SIZE.y:
+				if over.y >= Mine.FRONT.end.y:
 					break
-				var i := over.y * Mine.SIZE.x + over.x
+				var high: Vector2 = out[over] if out.has(over) else _whole(over)
 				if far <= MineLook.HIDES:
-					walls[i] = minf(walls[i], MineLook.LOW)
-				if over.y < Hill.SIZE.y:
-					hills[i] = minf(hills[i], MineLook.LOW + maxf(far - 1.0, 0.0) * MineLook.HILL_CLEARS)
-	var both := PackedFloat32Array()
-	both.resize(hills.size() * 2)
-	for i in hills.size():
-		both[i * 2] = hills[i]
-		both[i * 2 + 1] = walls[i]
-	return Image.create_from_data(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF, both.to_byte_array())
+					high.y = minf(high.y, MineLook.LOW)
+				if over.y < Hill.ALL.end.y:
+					high.x = minf(high.x, MineLook.LOW + maxf(far - 1.0, 0.0) * MineLook.HILL_CLEARS)
+				out[over] = high
+	_yard_cuts[turn] = out
+	return out
 
 
 # The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}.
-static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
+func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
-	var room := Rect2i(Vector2i.ZERO, Mine.SIZE)
 	var out := {}
 	# The same rock hides many of them, and is only asked about once.
 	var asked := {}
@@ -481,7 +625,7 @@ static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 			if asked.has(rock):
 				continue
 			asked[rock] = true
-			if room.has_point(rock) and Mine.is_rock(rock):
+			if _window.has_point(rock) and Mine.is_rock(rock):
 				out[rock] = true
 	return out
 
