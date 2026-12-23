@@ -11,17 +11,19 @@ extends Node3D
 # enough. MineLook has the yard, the mouth and how dark it is.
 #
 # From inside, rock's only cut low where it hides floor I can see from where I stand, or a friend and what's right by them, and it stands up
-# again once we're past. So what's behind me on the screen is a whole wall, however much has been dug behind it.
+# again once we're past. A wall I can see the front of never goes, whatever's been dug behind it, unless a friend's right behind it. One
+# between me and another tunnel only opens right by me. So I'm behind whatever's low, and in front of whatever isn't.
 
 # There's rock to draw at a piece now, or there isn't any more, for whatever else goes by where it is.
 signal put_together(piece: Vector2i)
 signal went(piece: Vector2i)
 
 const PIECE := 8
-# How many pieces _window is across. All but the ones round its edge are drawn, so there's always a picture of what's past the last.
-const ACROSS := 16
-# _window moves once I'm this many pieces off the middle of it, so walking back and forth never has it follow me about.
-const STRAYS := 2
+# How many pieces _window goes on for past the one in the middle of it, each way. All but the ones round its edge are drawn, so there's always
+# a picture of what's past the last.
+const AROUND := 8
+# _window moves once I'm more than this many pieces off the middle of it, so walking back and forth never has it follow me about.
+const STRAYS := 1
 const A_FRAME := 2
 const PARTS := 3
 # The colours of the stones come round again every this many tiles.
@@ -30,6 +32,10 @@ const STONES_REPEAT := 3
 const JOLTS_FOR := 0.12
 # How far off floor I can see still has the rock in front of it cut, in tiles, and how long rock takes to go down, and to come back up.
 const SEES := 14
+# The same for rock with a tunnel on its camera side, or a whole wall of that tunnel would go for one that runs along behind it.
+const SEES_THROUGH := 3
+# This much of a wall or less is never left standing on its own between low rock, as it'd be at the end of a side tunnel.
+const LEAST_LEFT := 2
 const GOES_DOWN_IN := 0.15
 const COMES_UP_IN := 0.3
 # The same round a friend, so they're not lost behind a wall.
@@ -45,6 +51,7 @@ var paints: Array[ShaderMaterial] = []
 var _which := -1
 # The tiles the pictures cover, and so what's drawn, but for a piece round the edge.
 var _window := Rect2i()
+var _middle := Vector2i.ZERO
 # {its place, in pieces: Piece}, and the ones that want putting together again.
 var _pieces := {}
 var _stale := {}
@@ -76,7 +83,7 @@ var _moving := {}
 var _waits := {}
 # {cell: how high its walls will be} for the rock on its way up or down, which is what the mouse goes by: it would throw off where that points.
 var _settles := {}
-# The rock that's gone up or down since the last frame, so whatever's on it goes with it.
+# The rock that's gone up or down since the last frame, so a slab goes with what it stands in.
 var moved: Array[Vector2i] = []
 # Whether the camera's turned since the last frame, or _window's moved, so that whatever stands on the rock has to be looked at again.
 var has_turned := false
@@ -174,11 +181,12 @@ func shows(cell: Vector2i) -> bool:
 # Has _window round me, if I'm more than this many pieces from the middle of it. Whether it moved.
 func _look_round(me: Vector2, strays: int) -> bool:
 	var middle := piece_of(Vector2i(me.floor()))
-	var off := (middle - _window.get_center() / PIECE).abs()
+	var off := (middle - _middle).abs()
 	if _window.has_area() and maxi(off.x, off.y) <= strays:
 		return false
 	var was := _window
-	_window = Rect2i((middle - Vector2i.ONE * (ACROSS / 2)) * PIECE, Vector2i.ONE * ACROSS * PIECE)
+	_middle = middle
+	_window = Rect2i(middle * PIECE, Vector2i.ONE * PIECE).grow(AROUND * PIECE)
 	_kinds = Mine.picture(_window)
 	_cut = _shifted_cuts(was)
 	_moving = _still_in(_moving)
@@ -205,11 +213,9 @@ func _look_round(me: Vector2, strays: int) -> bool:
 	for piece: Vector2i in _pieces.keys():
 		if not shows(piece * PIECE):
 			_drop(piece)
-	for y in range(1, ACROSS - 1):
-		for x in range(1, ACROSS - 1):
-			var piece := _window.position / PIECE + Vector2i(x, y)
-			if not _pieces.has(piece) and Hill.ALL.intersects(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
-				_add(piece)
+	for piece in Plot.cells(Rect2i(middle, Vector2i.ONE).grow(AROUND - 1)):
+		if not _pieces.has(piece) and Hill.ALL.intersects(Rect2i(piece * PIECE, Vector2i.ONE * PIECE)):
+			_add(piece)
 	_past.mesh = _all_past(_window.grow(-PIECE))
 	return true
 
@@ -337,6 +343,7 @@ func _show_cuts(us: Array, seconds: float) -> void:
 		var was := _low
 		_low = _low_for_friends.duplicate()
 		_low.merge(_low_for_me)
+		_low = _still_in(_low)
 		# The slab I'm at never goes down because someone's behind it.
 		for cell in cells_kept(us[0], Homestead.REACH, Iso.turn):
 			_low.erase(cell)
@@ -612,22 +619,62 @@ static func yard_cuts(turn: int) -> Dictionary:
 	return out
 
 
-# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}.
-func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
+# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there.
+static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
+	var middle := from.floor() + Vector2.ONE * 0.5
 	var out := {}
-	# The same rock hides many of them, and is only asked about once.
-	var asked := {}
+	# {rock: how far off floor can be and still have it cut, squared}. The same rock hides many of them, and is only asked about once.
+	var cut_within := {}
 	for cell in seen_from(from, far):
+		var how_far := (Vector2(cell) + Vector2.ONE * 0.5).distance_squared_to(middle)
 		for off: Vector2i in _hides[turn]:
 			var rock := cell + off
-			if asked.has(rock):
-				continue
-			asked[rock] = true
-			if _window.has_point(rock) and Mine.is_rock(rock):
+			if not cut_within.has(rock):
+				cut_within[rock] = _cut_within(rock, middle, far, turn)
+			if how_far <= cut_within[rock]:
 				out[rock] = true
+	var left := cut_within.keys().filter(func(rock: Vector2i) -> bool: return cut_within[rock] >= 0 and not out.has(rock) and _is_left_alone(rock, cut_within, out))
+	for rock: Vector2i in left:
+		out[rock] = true
 	return out
+
+
+# Whether a tile of rock that's to be left standing is part of no more than LEAST_LEFT in a row, with low rock at both ends.
+static func _is_left_alone(rock: Vector2i, cut_within: Dictionary, low: Dictionary) -> bool:
+	for along: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		var ends := 0
+		var many := 1
+		for way: Vector2i in [along, -along]:
+			var next := rock + way
+			while many <= LEAST_LEFT and not low.has(next) and cut_within.get(next, -1) >= 0:
+				many += 1
+				next += way
+			ends += int(low.has(next))
+		if ends == 2 and many <= LEAST_LEFT:
+			return true
+	return false
+
+
+# How far off floor can be, squared, and still have a tile of rock cut for hiding it from someone here, or -1 for never.
+static func _cut_within(rock: Vector2i, me: Vector2, far: int, turn: int) -> int:
+	if not Mine.AREA.has_point(rock) or not Mine.is_rock(rock):
+		return -1
+	var within := far
+	for way: Vector2i in Plot.SIDES:
+		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_floor(rock + way):
+			continue
+		if _sees_side(me, rock, way):
+			return -1
+		within = mini(far, SEES_THROUGH)
+	return within * within
+
+
+# Whether any of one side of a tile of rock can be seen from here.
+static func _sees_side(me: Vector2, rock: Vector2i, way: Vector2i) -> bool:
+	var side := Vector2(rock) + Vector2.ONE * 0.5 + Vector2(way) * 0.55
+	return [0.0, -0.4, 0.4].any(func(off: float) -> bool: return Mine.clear_line(me, side + Vector2(way.y, way.x) * off))
 
 
 # The rock behind every slab I'm near and in front of, but for one that's between me and the camera.

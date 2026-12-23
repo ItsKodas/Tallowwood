@@ -72,7 +72,7 @@ const TREES_CLEAR := 5
 var underground := 0.0
 
 var hill := HillLook.new()
-var lanterns := LanternLook.new()
+var lanterns := LanternLook.new(hill)
 var old := OldLook.new(hill)
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
@@ -103,7 +103,7 @@ func arrive(us: Array) -> void:
 	_is_planted = false
 	_go_dark(0.0)
 	_move_plants()
-	lanterns.arrive(hill)
+	lanterns.arrive()
 
 
 # Away from it, or out of the game, nothing's dark at once.
@@ -118,9 +118,9 @@ func step(seconds: float, us: Array) -> void:
 	hill.step(seconds, us)
 	if hill.has_turned:
 		_is_planted = false
-		lanterns.arrive(hill)
-	elif hill.has_shifted or not hill.moved.is_empty():
-		lanterns.settle(hill)
+		lanterns.arrive()
+	elif hill.has_shifted:
+		lanterns.catch_up()
 	_move_plants()
 
 
@@ -128,7 +128,7 @@ func step(seconds: float, us: Array) -> void:
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
 	if visible and change.field == "lanterns":
-		lanterns.heard(change, hill)
+		lanterns.heard(change)
 
 
 # How soaked the yard and the hill are after rain, from 0 to 1.

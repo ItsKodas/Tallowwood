@@ -3534,6 +3534,9 @@ func _hear_key(event: InputEvent) -> void:
 		return
 	if _is_refused_away(event):
 		return
+	# Winds the time to wake up at, unless I've put something of my own on that key.
+	if panel is SleepPanel and Keys.action_for(event, _places()) == "" and panel.hear_key(event):
+		return
 	if event.is_action_pressed("backpack"):
 		toggle_character(false)
 	elif event.is_action_pressed("craft"):

@@ -9,6 +9,8 @@ const CAN_SLEEP_FROM := 20.0
 const PASS_OUT := 27.0
 # Going to bed by day, the soonest anyone can ask to be woken, in hours.
 const SHORTEST_NAP := 0.25
+# And what they pick the time in.
+const WAKE_STEP := 0.25
 const SORE_AFTER_SWAG := 8.0
 const SORE_AFTER_GROUND := 12.0
 const SORE_ALL_DAY := PASS_OUT
@@ -28,9 +30,9 @@ static func traffic(hour: float) -> float:
 	return TRAFFIC[before]
 
 
-# When someone going to bed now could ask to be woken today: on each hour up to the evening.
-static func wake_hours(hour: float) -> Array:
-	return range(ceili(hour + SHORTEST_NAP), int(CAN_SLEEP_FROM) + 1).map(func(at): return float(at))
+# The soonest today that someone going to bed now could ask to be woken. It's past CAN_SLEEP_FROM once there's no time for a nap.
+static func soonest_wake(hour: float) -> float:
+	return ceilf((hour + SHORTEST_NAP) / WAKE_STEP) * WAKE_STEP
 
 
 # "6:15 am", in quarters of an hour so it's calm to look at.
@@ -39,3 +41,13 @@ static func words(hour: float) -> String:
 	var of_day := (minutes / 60) % 24
 	var shown := 12 if of_day % 12 == 0 else of_day % 12
 	return "%d:%02d %s" % [shown, minutes % 60, "am" if of_day < 12 else "pm"]
+
+
+# "3 hours 15 minutes".
+static func how_long(hours: float) -> String:
+	var minutes := roundi(hours * 60.0)
+	var out := []
+	for part in [[minutes / 60, "hour"], [minutes % 60, "minute"]]:
+		if part[0] > 0:
+			out.append("%d %s" % [part[0], part[1] if part[0] == 1 else part[1] + "s"])
+	return " ".join(out)
