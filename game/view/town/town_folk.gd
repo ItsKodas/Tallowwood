@@ -56,7 +56,8 @@ var _people := {}
 var _places := {}
 # {who: Person} for each of the townsfolk who's dressed, drawn now or not.
 var _townsfolk := {}
-# {who: {day, legs}}: the day_of each of them who's nobody's follower. A follower goes by their leader's.
+# {who: {day, weather, legs}}: the day_of each of them who's nobody's follower, and the weather it was for, as [the save's number,
+# what the host set]. A follower goes by their leader's.
 var _plans := {}
 # {who: {pose, facing}} for each of the townsfolk drawn now, as they were last put. Anyone who isn't in it is put down afresh.
 var _drawn := {}
@@ -223,11 +224,15 @@ func _keep_shop(id: String, hour: float, seconds: float, me: Vector2) -> void:
 	person.visible = true
 
 
-# Works out one more of their days, if any's still to do.
+# Works out one more of their days, if any's still to do, or to do again as the host's changed the weather.
 func _plan_one(day: int) -> void:
+	# After midnight, what the host set is still for the day before.
+	var forced: Variant = Weather.forced_in(Session.state) if Session.state.day == day else null
+	var weather := [Session.state.number, forced]
 	for who in Townsfolk.HOW_MANY:
-		if Townsfolk.lead_of(who) == who and _plans.get(who, {}).get("day", -1) != day:
-			_plans[who] = {"day": day, "legs": Townsfolk.day_of(who, day)}
+		var plan: Dictionary = _plans.get(who, {})
+		if Townsfolk.lead_of(who) == who and (plan.get("day", -1) != day or plan.weather != weather):
+			_plans[who] = {"day": day, "weather": weather.duplicate(true), "legs": Townsfolk.day_of(who, day, Session.state.number, forced)}
 			return
 
 

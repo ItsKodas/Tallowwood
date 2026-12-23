@@ -2,8 +2,8 @@ class_name Townsfolk
 extends RefCounted
 
 # Tallowwood's own eight people, who walk its main street from morning till the shops shut. They're for life and look only.
-# Where each one is comes from the day and the shared clock and nothing else, so every PC draws the same street, and nothing
-# about them is sent or saved. Everything here's in the town's own cells.
+# Where each one is comes from the day, its weather and the shared clock and nothing else, so every PC draws the same street, and
+# nothing about them is sent or saved. Everything here's in the town's own cells.
 
 const HOW_MANY := 8
 # The first is numbered this, and the rest count down from it. Negative, so none is ever a driver's or a crew's, as those count
@@ -65,10 +65,18 @@ const LIKES := {
 	"sitter": {"chair": 0.8, "stroll": 0.2},
 }
 const STOPS_TO_LOOK := 0.3
+# What they do next while it's raining: only what's under cover. Whoever shelters waits under a verandah and watches the rain, and
+# a pair may have a chat there instead.
+const RAIN_LIKES := {
+	"single": {"window": 0.35, "browse": 0.3, "shelter": 0.35},
+	"pair": {"shelter": 0.6, "shelter_chat": 0.4},
+	"sitter": {"shelter": 1.0},
+}
 # How long each stop is, in real seconds.
 const STAYS := {
 	"window": Vector2(4, 12), "browse": Vector2(8, 20), "look": Vector2(1.5, 4), "chat": Vector2(8, 25), "bench": Vector2(20, 60),
 	"chair": Vector2(60, 180), "away": Vector2(20, 90),
+	"shelter": Vector2(10, 40), "shelter_chat": Vector2(10, 40),
 }
 # They set out within half an hour of this, in hours of the day.
 const FROM := 8.0
@@ -80,13 +88,20 @@ const LATE := 15.0
 const LATE_SOUTH := 20.0
 # How far along they look for a clear spot at a time.
 const ALONG := 0.5
+# How far apart the places to wait out the rain are, at least: room for a pair, and a gap before whoever's next.
+const SHELTERS_APART := 2.0
 # How far either way they turn, looking about.
 const LOOKS_ROUND := PI / 3.0
+# And watching the rain.
+const WATCHES_ROUND := PI / 6.0
 # How long it takes to step into a stop, and out of it again, in game hours.
 const SETTLE := 0.5 / Day.SECONDS_AN_HOUR
 
 # These never change, so they're worked out once.
 static var _windows: Array[Vector2] = []
+static var _shelters: Array[Vector2] = []
+# The cells the rain doesn't reach: the shops, and under the verandahs.
+static var _covered := {}
 # The cells nobody may stand on, and the cab at the rank.
 static var _kept_clear := {}
 static var _rank: Box = null
@@ -151,22 +166,56 @@ static func windows() -> Array[Vector2]:
 # The windows a single looks in that day. All of them are dealt out afresh each day, a third each.
 static func windows_of(who: int, day: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	out.assign(_dealt(windows(), who, day))
+	out.assign(_dealt(windows(), who, day, SINGLES))
 	return out
 
 
 # And the shops they go into.
 static func shops_of(who: int, day: int) -> Array[String]:
 	var out: Array[String] = []
-	out.assign(_dealt(Town.SHOPS.keys(), who, day))
+	out.assign(_dealt(Town.SHOPS.keys(), who, day, SINGLES))
 	return out
 
 
-static func _dealt(all: Array, who: int, day: int) -> Array:
-	var turn := SINGLES.find(who)
+# Where someone can wait out the rain under the verandahs, with room beside them for the other of a pair, from west to east.
+static func shelters() -> Array[Vector2]:
+	if _shelters.is_empty():
+		var beside := Vector2(-CHAT_APART, 0.0)
+		var at := Vector2(0.0, NORTH_STOPS)
+		while at.x < Town.SIZE.x:
+			if is_covered(at) and is_covered(at + beside) and _can_stop(at, beside):
+				_shelters.append(at)
+				at.x += SHELTERS_APART
+			else:
+				at.x += ALONG
+	return _shelters
+
+
+# The ones that are someone's that day, a pair's by their leader. They're dealt out so nobody waits where another is.
+static func shelters_of(lead: int, day: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	out.assign(_dealt(shelters(), lead, day, PAIRS.keys() + SINGLES + [SITTER]))
+	return out
+
+
+# Whether the rain doesn't reach someone here.
+static func is_covered(at: Vector2) -> bool:
+	if _covered.is_empty():
+		var roofs: Array[Rect2i] = Town.street().verandahs
+		for shop: String in Town.SHOPS:
+			roofs.append(Town.SHOPS[shop].rect)
+		for rect in roofs:
+			for x in range(rect.position.x, rect.end.x):
+				for y in range(rect.position.y, rect.end.y):
+					_covered[Vector2i(x, y)] = true
+	return _covered.has(Vector2i(at.floor()))
+
+
+static func _dealt(all: Array, who: int, day: int, among: Array) -> Array:
+	var turn := among.find(who)
 	if turn < 0:
 		return []
-	var many := SINGLES.size()
+	var many := among.size()
 	return range(all.size()).filter(func(i: int) -> bool: return i % many == (turn + day) % many).map(func(i: int) -> Variant: return all[i])
 
 
@@ -261,10 +310,17 @@ static func length_of(way: Array) -> float:
 
 # The spot out the back that's the shortest walk from here. That's where they go when they're done for the day.
 static func home_of(who: int, at: Vector2) -> Vector2:
-	var best := away_spot(who, 0)
-	var least := INF
+	var spots: Array[Vector2] = []
 	for lane in SIDE_LANES.size():
-		var spot := away_spot(who, lane)
+		spots.append(away_spot(who, lane))
+	return _nearest(who, at, spots)
+
+
+# The spot that's the shortest walk from here.
+static func _nearest(who: int, at: Vector2, spots: Array[Vector2]) -> Vector2:
+	var best := spots[0]
+	var least := INF
+	for spot in spots:
 		var far := length_of(way(who, at, spot))
 		if far < least:
 			least = far
@@ -305,10 +361,14 @@ static func speed_of(who: int, walked: float) -> float:
 # - starts and ends are hours of the day. high is how high they sit, or -1.
 # - with is where the follower of a pair stops, out the back too: {at, facing, high, from}. It's {} on a walk, and for anyone
 #   on their own.
-# A follower's legs are their leader's. The same person and day always give the same legs, whoever works them out.
-static func day_of(who: int, day: int) -> Array[Dictionary]:
+# A follower's legs are their leader's. number is the save's, for the day's weather, and forced is from Weather.forced_in. The same
+# person, day and weather always give the same legs, whoever works them out.
+# Each choice goes by the weather as it's made, never by what's coming, so if the host changes the weather partway through a day,
+# everything up to then stays as it was.
+static func day_of(who: int, day: int, number: int, forced: Variant = null) -> Array[Dictionary]:
 	var lead := lead_of(who)
-	var likes: Dictionary = LIKES[role_of(lead)]
+	var role := role_of(lead)
+	var rains := Weather.rains(number, day, forced)
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([id_of(lead), day, "day"])
 	var first := _stop("away", lead, day, 0.0, Vector2.ZERO, 1.0, luck)
@@ -320,6 +380,7 @@ static func day_of(who: int, day: int) -> Array[Dictionary]:
 	var going := 1.0
 	while true:
 		var now: float = legs[-1].ends
+		var likes: Dictionary = (RAIN_LIKES if _next_rain(rains, now) == now else LIKES)[role]
 		var pick := Kinds.weighted(likes, luck.randf())
 		if pick == "browse" and not Town.is_open(now):
 			pick = "window"
@@ -338,6 +399,10 @@ static func day_of(who: int, day: int) -> Array[Dictionary]:
 		if walk.ends + stays.x / Day.SECONDS_AN_HOUR > leaves_by:
 			break
 		stay = minf(stay, leaves_by - walk.ends)
+		if not (is_covered(stop.way[0]) and (stop.with.is_empty() or is_covered(stop.with.at))):
+			# Rain gets them up, and if it's raining by the time they're there, they don't stop at all.
+			var rain := _next_rain(rains, walk.ends)
+			stay = 0.0 if rain == walk.ends else minf(stay, rain + SETTLE - walk.ends)
 		if pick == was and stop.from == at:
 			# They're there already, so they just stay on.
 			legs[-1].ends += stay
@@ -352,16 +417,25 @@ static func day_of(who: int, day: int) -> Array[Dictionary]:
 			going = signf(stop.from.x - at.x)
 		at = stop.from
 		was = pick
-	if at.y < BACKS:
+	if at.y < BACKS and legs[-1].doing != "walk":
 		# Out the back already, so that was their last stop.
 		legs[-1].merge({"doing": "away", "ends": 24.0}, true)
 		return legs
 	var home := home_of(lead, at)
-	legs.append(_walk(lead, at, home, legs[-1].ends))
+	if home != at:
+		legs.append(_walk(lead, at, home, legs[-1].ends))
 	var last := _out_back(lead, home, luck)
 	last.merge({"doing": "away", "starts": legs[-1].ends, "ends": 24.0}, true)
 	legs.append(last)
 	return legs
+
+
+# The hour rain's next seen falling, from this one on: this one if it's raining now, or INF if there's no more that day.
+static func _next_rain(rains: Array[Dictionary], hour: float) -> float:
+	for rain in rains:
+		if hour < rain.to:
+			return maxf(rain.from, hour)
+	return INF
 
 
 # Where they are at that hour of a day_of, and what they look like they're doing: {at, facing, high, is_away, is_walking}.
@@ -443,7 +517,21 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 			return _sit(bench_of(lead, day), true)
 		"chair":
 			return _sit(Town.on_show("camp_chair"), false)
+		"shelter", "shelter_chat":
+			var spot := _shelter(lead, day, at, luck)
+			if pick == "shelter_chat":
+				return _stand(lead, spot, PI, beside, 0.0)
+			var over := PI / 2.0
+			return _stand(lead, spot, over + luck.randf_range(-WATCHES_ROUND, WATCHES_ROUND), beside,
+				over + luck.randf_range(-WATCHES_ROUND, WATCHES_ROUND))
 	return _out_back(lead, away_spot(lead, luck.randi() % SIDE_LANES.size()), luck)
+
+
+# Where they wait out the rain next: the nearest of their places if they're coming in out of it, or else any
+# of them, the one they're at included.
+static func _shelter(lead: int, day: int, at: Vector2, luck: RandomNumberGenerator) -> Vector2:
+	var mine := shelters_of(lead, day)
+	return mine[luck.randi() % mine.size()] if is_covered(at) else _nearest(lead, at, mine)
 
 
 # Out the back: a pair chat there, and anyone else has a look at the hills.
@@ -468,17 +556,21 @@ static func _sit(build: int, is_pair: bool) -> Dictionary:
 	return {"doing": "sit", "way": [seat.at] as Array[Vector2], "facing": seat.facing, "high": seat.high, "from": seat.stand, "with": with}
 
 
-# The nearest spot along the footpath where they and whoever's beside them can stop, with nothing between them: on the way
-# they're going, or else back.
+# The nearest spot along the footpath where they and whoever's beside them can stop: on the way they're going, or else back.
 static func _clear_along(from: Vector2, going: float, beside: Vector2) -> Vector2:
-	var parts := [0.0] if beside == Vector2.ZERO else [0.0, 0.5, 1.0]
 	for step: float in [going * ALONG, -going * ALONG]:
 		var at := from
 		while at.x >= STROLLS.x and at.x <= STROLLS.y:
-			if parts.all(func(part: float) -> bool: return _is_clear_of_things(at + beside * part) and is_clear_to_stand(at + beside * part)):
+			if _can_stop(at, beside):
 				return at
 			at.x += step
 	return from
+
+
+# Whether they and whoever's beside them can stop here, with nothing between them.
+static func _can_stop(at: Vector2, beside: Vector2) -> bool:
+	var parts := [0.0] if beside == Vector2.ZERO else [0.0, 0.5, 1.0]
+	return parts.all(func(part: float) -> bool: return _is_clear_of_things(at + beside * part) and is_clear_to_stand(at + beside * part))
 
 
 # Whether a spot's CLEAR of every post, pole, seat and gum.

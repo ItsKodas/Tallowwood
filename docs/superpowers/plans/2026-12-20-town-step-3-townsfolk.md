@@ -71,7 +71,7 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
 1. **Eight townsfolk, the same eight people every day.**
    - **A couple and two mates** (`PAIRS`) walk together, chat and sit on a bench; which pair has which bench changes by
      day. **Three singles** window-shop and browse, at windows and shops dealt out afresh each day. **One sitter**, an
-     older local, spends most of every day in a camp chair outside Col's.
+     older local, spends most of every dry day in a camp chair outside Col's.
    - Looks come from the drivers' generator, `Kinds.look_of`: today's wardrobe, strangers' softer colours, Male or
      Female only. Four are Male and four Female, and at least two are older. Each walks as a driver of their kind does.
    - Their ids are negative, so they can never be a driver's or a crew's (those all count up from 1).
@@ -80,7 +80,7 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
    - *Undo:* `Townsfolk.HOW_MANY`, `ID_FROM`, `KINDS`, `PAIRS`, `SINGLES`, `SITTER`, and the day in `windows_of`,
      `shops_of` and `bench_of`.
 2. **They run on the clock, on each PC, and are never sent.**
-   - Where each one is comes from the day and the shared clock alone, and the view draws them exactly at their pose.
+   - Where each one is comes from the day, its weather and the shared clock alone, and the view draws them exactly at their pose.
      The spec's "only PCs in town hear about them" becomes "nobody hears about them, and only PCs in town draw them".
    - *Why:* no network cost, the same for 1 to 10 players, joiners and old saves. At the same clock PCs agree exactly;
      a clock a tenth of a second behind puts someone at most about 0.26 cells back.
@@ -91,6 +91,7 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
      before 9 or after 5. **Chat** and **sit on a bench** (the pairs). **Go up a side lane** and stand about out the back of a
      shop for a while. They're really there: from the street the shop hides them, and whoever walks round or turns the view
      finds them.
+   - **When it rains, they come in out of it** (Task 8).
    - **They're all home by 5.** Nobody starts a stop they can't finish and still walk home by 5 at their own slowest pace,
      and a stop that would run past that is cut short. The longest walk home, from the east end of the south footpath round
      by the crossing, is about 112 cells: about 1.0 to 1.3 game hours, by who's walking. So the street thins from about
@@ -759,7 +760,8 @@ func test_ways_keep_clear(t):  # Review Focus 2
   - `const FROM := 8.0`. `const SETTLE := 0.5 / Day.SECONDS_AN_HOUR`: half a real second to step into or out of a stop.
   - `speed_of(who: int, walked: float) -> float`: `Moving.speed_of(id, kind) * Moving.drift(id, walked)`, with walked
     the real seconds since `FROM`. Never under `least_speed_of`.
-  - `day_of(who: int, day: int) -> Array[Dictionary]`: the legs of the day. A follower gets its leader's legs.
+  - `day_of(who: int, day: int) -> Array[Dictionary]`: the legs of the day. A follower gets its leader's legs. *(Task 8 adds the
+    save's number and the weather the host set.)*
     - Each leg is `{"doing": "walk" | "stand" | "sit" | "away", "way": Array[Vector2], "starts": float, "ends": float,
       "facing": float, "high": float, "from": Vector2, "with": Dictionary}`.
     - Times are hours of the day. `way` is `[at]` for anything but a walk. `high` is -1.0 unless sitting. `from` is
@@ -772,7 +774,7 @@ func test_ways_keep_clear(t):  # Review Focus 2
     - On a stand or sit, over the leg's first `SETTLE` it moves in a straight line from `from` to its spot, and over its
       last `SETTLE` back again; a follower does the same between `with.from` and `with.at`.
 
-**How `day_of` makes a day** (the tests don't fix the order of draws, so this is it):
+**How `day_of` makes a dry day** (Task 8 has the rain; the tests don't fix the order of draws, so this is it):
 ```
 luck seeded hash([id_of(lead), day, "day"]); role = role_of(lead)
 at = away_spot(lead, luck.randi() % 4); legs = [away from 0.0 until FROM + luck.randf_range(0.0, 0.5)]
@@ -945,7 +947,8 @@ func test_plans_are_quick(t):
   - `arrive()` also clears every townsperson's last drawn spot and facing (before its early return once `_places` is filled), so after a long absence each is put down
     where they are now, facing their pose.
   - **Every frame, while in town:**
-    - **Plans:** one townsperson's `day_of` a frame, until all eight have today's. On a new day they're made again.
+    - **Plans:** one townsperson's `day_of` a frame, until all eight have today's. On a new day they're made again, and
+      when the host changes the weather (Task 8).
     - **Dressing:** each is dressed as a keeper is, sharing the one shape a frame, with
       `person.walk_style = WalkStyle.of(Townsfolk.id_of(who), Townsfolk.kind_of(who))`.
     - **Away** is only before their day starts and after they're home. Someone away is hidden once I'm at least `GOES_UNSEEN`
@@ -1064,6 +1067,31 @@ func test_townsfolk_step_quickly(t):  # Review Focus 4
     the owner (call 11, and whether to raise `HOW_MANY`).
   - **The website's "Next update":** one plain line about the town's own people.
 - [ ] **Step 6: Commit** "Town step 3: checked with friends and an old save, timed, and written down".
+
+---
+
+### Task 8: In out of the rain
+
+Added on 23 December 2026, on the owner's word: "Fix the rain first".
+
+**Files:**
+- Modify: `rules/weather.gd`, `rules/townsfolk.gd`, `view/town/town_folk.gd`; `CHANGELOG.md` and the spec.
+
+**What must be true:**
+- `Weather.rains(number, day, forced)` gives when rain can be seen falling: once it's at least `SEEN` strong. forced is what
+  `Weather.forced_in` gives.
+- `Townsfolk.day_of(who, day, number, forced = null)`. Each choice goes by the weather at that moment, never by what's coming:
+  - A choice made while it rains uses `RAIN_LIKES`: windows, shops, and "shelter" or "shelter_chat" under a verandah at `NORTH_STOPS`.
+  - A stop in the open ends as rain starts, with the usual `SETTLE` out of it, and is skipped if it's raining as they get there.
+  - A walk is always finished.
+- `shelters()` are the places to wait, `SHELTERS_APART`, with room for a pair. `shelters_of` deals them out by day, so nobody shares
+  one. Someone coming in from the open goes to the nearest of theirs.
+- A day with no rain has exactly the legs it had before. When the host changes the weather, every leg before that hour stays as it
+  was, and nobody moves more than `TownFolk.SNAP`.
+- Everyone's still home by five, and nobody goes home early because it's raining.
+- The view works the days out again when the number or the set weather changes, one a frame. Nothing is sent or saved.
+
+- [x] Built, checked over 400 wet, showery and stormy days and 300 dry ones, and looked at in a game window.
 
 ---
 

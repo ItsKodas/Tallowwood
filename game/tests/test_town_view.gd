@@ -41,7 +41,8 @@ func town_folk_dressed() -> void:
 func townsfolk_away() -> int:
 	var now := CabLook.view_now(land.state, main._since_clock)
 	return range(Townsfolk.HOW_MANY).filter(func(who: int) -> bool:
-		return Townsfolk.pose(who, Townsfolk.day_of(who, floori(now / 24.0)), fposmod(now, 24.0)).is_away).size()
+		return Townsfolk.pose(who, Townsfolk.day_of(who, floori(now / 24.0), land.state.number, Weather.forced_in(land.state)),
+			fposmod(now, 24.0)).is_away).size()
 
 
 # An honesty box at the stop, finished, so a zone grows round it. Gives its zone.

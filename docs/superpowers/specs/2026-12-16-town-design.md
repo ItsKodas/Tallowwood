@@ -643,6 +643,23 @@ was made for the owner, and each says why and how to undo it. This is how they e
   `TownFolk.MOVES_WITHIN`.
 - **The traffic light, the roo sign and the crossing sign are 1.76 high.** *Why:* any taller and a roofed room cuts their tops off.
   *Undo:* their builds and looks.
+- **When it rains, the townsfolk come in out of it.** The owner asked for this on 23 December: "Fix the rain first". Before, they
+  strolled and sat outside in a storm as if it were fine.
+  - Once the rain's easily seen, about twelve real seconds after it starts, whoever's sitting or standing in the open gets up
+    and walks to cover. Whoever's walking finishes that walk first. On average they're under cover in 16 real seconds. The
+    longest was about a minute, for someone with a long walk to finish across the road.
+  - While it rains they wait under the verandahs at the kerb and watch it, look in windows and go into the shops, and the pairs
+    wait side by side or chat. The older local waits under a verandah too, and the benches and Col's chair are empty. When it
+    stops, they go back to what they like.
+  - Each pair, and each person on their own, has three places to wait, dealt out afresh each day, so no two share one. In 400 wet days nobody stopped on
+    anyone else's spot while it was raining.
+  - All eight stay about while it rains, where on a dry day one or two are out the back at any time. They're still home by five,
+    in the rain if it's raining.
+  - *Why it's done this way:* each choice goes by the weather at that moment and never by what's coming. Every PC works the
+    weather out from the save's number and the day, so still nothing about them is sent or saved. If the host sets the weather from
+    the console, everyone carries on from where they are. Dry days are just as they were.
+  - *Undo:* `Townsfolk.RAIN_LIKES`, and in `Townsfolk.day_of` the line that picks it and the one that cuts a stop short for rain.
+    `Weather.SEEN` is how hard it has to rain.
 - **Fixed on the way: shopkeepers no longer go missing if you come to town before nine.** They stayed away until you left and came
   back. Now they're in when the shops open.
 
@@ -668,16 +685,15 @@ was made for the owner, and each says why and how to undo it. This is how they e
   them and 5.4 without, and the slowest 1 in 100 took 9.0 and 8.1. The slowest frame of all was 18.3 and 12.9. The town's people
   took 0.8 ms of a frame with the eight, and 0.1 without.
 
+**Left as they are, by the owner's choice (23 December 2026):** the shop signs hide window-shoppers' heads from every view that shows
+the shops' fronts, and the barber's star lights at 5:02 pm, over an empty street. In a storm it lights earlier, with people about.
+
 **Open for the owner:**
 
-- **Window-shoppers' heads are hidden by the shop signs** from every view that shows the shops' fronts. Lift the signs, or have them
-  stand further out?
-- **They're out in a storm as if it were fine.** Should they go in, or home?
-- **The barber's star lights at 5:02 pm, over an empty street.** In a storm it lights earlier, with people about. Leave it, light it
-  earlier, or have the shops shut later?
 - **People do pass through each other now and then.** Over the whole street, on an average day, a walker goes through someone
   who's stopped about once, and through another walker about 23 times: once every 25 seconds or so, somewhere along it. Two who've
-  stopped share a spot about once in two or three days. The footpath's too narrow for more lines to walk.
+  stopped share a spot about once in two or three days. The footpath's too narrow for more lines to walk. While it
+  rains they're all on the shops' side, so walkers go through each other about twice as often as when it's dry.
 - **Whether to have more than eight.** This PC has room to spare. The slowest one decides (`Townsfolk.HOW_MANY`; the
   pairs, singles and looks need choosing too).
 - **Still to do:** the Queensland place-names check for "Tallowwood", a speed check on the slowest PC, and a playtest with friends, one
