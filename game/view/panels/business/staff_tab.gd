@@ -2,7 +2,7 @@ class_name StaffTab
 extends VBoxContainer
 
 # Y's Staff tab: a small card for everyone who works here (StaffCard), two side by side, or after a click on one's Edit, that
-# person's controls: where they work, their job, their hours and letting them go. Only one person's show at a time.
+# person's controls: where they work, their job, their hours and firing them. Only one person's show at a time.
 
 # Click where this person on staff works.
 signal pick(name: String)
@@ -11,7 +11,7 @@ signal turned
 
 const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
-const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or let go, four at most."
+const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or fire, four at most."
 const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker", "farmhand": "Farmhand"}
 const JOB_IS := {
 	"needed": "Serves anyone waiting, then restocks, then preps, then waters and picks.",
@@ -32,15 +32,23 @@ const TAKEN := "%s has this %s. Helping out instead."
 const NO_POST := {"counter": "Needs a counter to work at.", "prep": "Needs a prep table to work at."}
 const WORKS_AT := "Works at %s"
 const BACK := "All staff"
-const LET_GO := "Let go"
-const SURE := "Let %s go?"
-const YES := "Yes, let go"
-const NO := "No, keep"
+const FIRE := "Fire"
+const SURE := "Fire %s?"
+const SURE_SAYS := "They'll drop what they're doing and leave straight away."
+const SURE_OFF := "They won't come in any more."
+# After No, how many seconds before their controls take a press, as they come back under the mouse.
+const SETTLES := 0.4
+const YES := "Yes, fire them"
+const NO := "No, keep them"
 
 # Whose controls are showing, or "" for the cards.
 var editing := ""
-# I've pressed Let go, and it's asking whether I'm sure.
+# I've pressed Fire, and it's asking whether I'm sure instead of showing their controls.
 var _is_sure := false
+# How tall their controls were as it asked, so the window stays the size it was.
+var _was_tall := 0.0
+# When their controls take presses again, in Time's ticks.
+var _settled_at := 0
 var _staff := Chunky.stack([], 10)
 # {name: StaffCard}
 var _cards := {}
@@ -175,7 +183,14 @@ func _person(name: String, one: Dictionary) -> Control:
 	_zones[name] = {}
 	var back := ChunkyButton.new([{"words": "<"}, {"words": BACK}], edit.bind(""))
 	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var parts := [Chunky.row([back, face_of(name, one)], 12)]
+	if _is_sure:
+		var asks := Chunky.stack([Chunky.row([back, face_of(name, one)], 12)] + _asks_if_sure(name), 12)
+		asks.custom_minimum_size.y = _was_tall
+		return asks
+	# Beside their name: away from Done, their hours and everything else that's pressed often.
+	var fire := RedButton.new([{"words": FIRE}], _ask_if_sure.bind(true))
+	fire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var parts := [Chunky.row([back, face_of(name, one), _gap(12.0), fire], 12)]
 	for warning: String in warnings(name, one):
 		parts.append(_words(warning, TillCard.WORDS, News.COLORS[News.WARNING]))
 	var shown := Staff.zone_shown(state, one)
@@ -210,7 +225,7 @@ func _person(name: String, one: Dictionary) -> Control:
 	for part in hours.get_children():
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	parts.append_array([Chunky.stack([_words(WORKS_IN), _flow(zone_chips)], 4), Chunky.stack([_words(JOB), _flow(job_chips), _words(JOB_IS.get(one.job, "")), at], 4),
-		Chunky.stack([hours, _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])], 4), _let_go(name)])
+		Chunky.stack([hours, _words("Until %s, $%d a day" % [clock(one.end), long * Staff.WAGE])], 4)])
 	return Chunky.stack(parts, 12)
 
 
@@ -221,24 +236,33 @@ static func _gap(wide: float) -> Control:
 	return out
 
 
-# Letting someone go takes two presses, well away from everything else. The second isn't where the first was: No is, so
-# pressing twice by accident keeps them.
-func _let_go(name: String) -> Control:
-	if not _is_sure:
-		var go := ChunkyButton.new([{"words": LET_GO}], _ask_if_sure.bind(true))
-		go.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
-		return Chunky.row([go])
-	var words := Chunky.label(SURE % Names.first_of(name), TillCard.WORDS, News.COLORS[News.WARNING])
-	words.can_trim = true
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return Chunky.row([words, ChunkyButton.new([{"words": YES}], func(): Session.ask("let_go", {"name": name})),
-		ChunkyButton.new([{"words": NO}], _ask_if_sure.bind(false))], 8)
+# Firing someone takes two presses. The question takes the place of all their controls, so it can't be missed. The window doesn't
+# move and nothing's where Fire was, so pressing twice by accident does nothing. No
+# has their controls come back under it, so those wait a moment. See SETTLES.
+func _asks_if_sure(name: String) -> Array:
+	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(SURE_SAYS if Staff.is_on(Session.state.staff[name], Session.state.hour) else SURE_OFF),
+		Chunky.row([ChunkyButton.new([{"words": NO}], _ask_if_sure.bind(false), true), _gap(12.0),
+			RedButton.new([{"words": YES}], func(): Session.ask("let_go", {"name": name}))], 8)]
 
 
 func _ask_if_sure(is_sure: bool) -> void:
+	if is_sure and not _is_settled():
+		return
+	if not is_sure:
+		_settled_at = Time.get_ticks_msec() + int(SETTLES * 1000.0)
+	_was_tall = _staff.size.y
 	_is_sure = is_sure
 	refresh()
+
+
+func _is_settled() -> bool:
+	return Time.get_ticks_msec() >= _settled_at
+
+
+# Asks for a change to someone, unless it's the second press of a double click on No.
+func _set_up(name: String, fields: Dictionary) -> void:
+	if _is_settled():
+		Session.ask("staff_set", {"name": name, "fields": fields})
 
 
 # Chips that wrap onto more rows rather than past the tab's edge.
@@ -258,17 +282,26 @@ func _pick_zone(name: String, zone: int) -> void:
 	var one: Dictionary = Session.state.get("staff", {}).get(name, {})
 	if one.is_empty() or Staff.zone_shown(Session.state, one) == zone:
 		return
-	Session.ask("staff_set", {"name": name, "fields": {"works_in": zone}})
+	_set_up(name, {"works_in": zone})
 
 
 # Their own job is already theirs, so pressing it asks for nothing.
 func _pick_job(name: String, job: String) -> void:
 	if Session.state.get("staff", {}).get(name, {}).get("job") != job:
-		Session.ask("staff_set", {"name": name, "fields": {"job": job}})
+		_set_up(name, {"job": job})
 
 
 func _nudge(sign: String, name: String, start: int, end: int) -> ChunkyButton:
-	return ChunkyButton.new([{"words": sign}], func(): Session.ask("staff_set", {"name": name, "fields": {"start": posmod(start, 24), "end": posmod(end, 24)}}))
+	return ChunkyButton.new([{"words": sign}], func(): _set_up(name, {"start": posmod(start, 24), "end": posmod(end, 24)}))
+
+
+# Red, as nothing else here is: for firing someone.
+class RedButton extends ChunkyButton:
+	func _draw() -> void:
+		var brush := Brush.new(self)
+		var fill := Overlay.BOARD_CLOSED
+		brush.box(Rect2(Vector2.ZERO, size), fill.lightened(0.15) if is_hovered() else fill, Brush.LIGHT, true)
+		brush.line(parts, ((size - brush.line_size(parts)) / 2.0).round(), Brush.LIGHT)
 
 
 # A face and a name, which isn't a button. A name too long for the room it has ends in dots.

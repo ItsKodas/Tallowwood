@@ -3,6 +3,19 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- The guide asks for enough wood for everything you build up to the first watering. It used to leave you short for the
+  shack's floor, walls and roof.
+- Throw anything in the wheelie bin, not just rotten food. Open it to click or drag things in, or right click it with
+  something in your hand. Anything expensive asks if you're sure first.
+- You can look through the bin and take things back till the end of the day, when it's emptied. The axe, pickaxe and
+  scythe in there stay for as long as someone has none, so nobody's stuck without one.
+- Nobody's lent a flashlight in the mine any more. Make one at a workbench with a pane of glass and two sticks. It goes
+  straight in your Off hand, and the Taxi app tells you if you haven't got one.
+- Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
+  own.
+
 ## 0.12.0 (23 December 2026)
 
 The download is a folder now, with the music and sounds in it to look at. Unzip all of it into a new folder before you open

@@ -247,7 +247,8 @@ static func third_at(first: Vector2i, byte: int, third: int) -> Vector2:
 
 # Whether someone's light is on a third of its crack. person is {"at", "facing"}, in the mine's own cells.
 static func is_lighting(state: Dictionary, name: String, person: Dictionary, first: Vector2i, byte: int, third: int) -> bool:
-	if not state.get("people", {}).get(name, {}).get("light_on", false) or not Homestead.has_light(state, name):
+	var holder: Dictionary = state.get("people", {}).get(name, {})
+	if not holder.get("light_on", false) or not Homestead.has_flashlight(holder):
 		return false
 	var away: Vector2 = third_at(first, byte, third) - person.at
 	return away.length() <= LIT_WITHIN and away.length() > 0.05 and absf(rad_to_deg(angle_difference(person.facing, away.angle()))) <= LIT_AHEAD \

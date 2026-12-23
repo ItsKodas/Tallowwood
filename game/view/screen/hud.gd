@@ -101,12 +101,10 @@ func _show_caps() -> void:
 		_pages.parts = [{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")]
 
 
-# The flashlight, my own or the one I'm lent in the mine, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
+# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
 # the one going cold soonest is shown, steaming while it's hot, and its words say how hot it is.
-func _show_off_hand(person: Dictionary, is_off_hand: bool, is_lent := false) -> void:
+func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
-	if off == null and is_lent:
-		off = {"item": "flashlight", "count": 1}
 	var plates: Array = person.get("plates", [])
 	var warm := soonest_plate(person)
 	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0], "count": plates.size()} if not plates.is_empty() else off]
@@ -165,7 +163,7 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	bar.water = state.people[me].get("water", 0)
 	bar.chosen = slot
 	_show_caps()
-	_show_off_hand(state.people[me], slot < 0, Homestead.has_light(state, me))
+	_show_off_hand(state.people[me], slot < 0)
 	# Before the evening only once someone else has turned in. Z and beds work any time.
 	# Only at the stop, where the beds are.
 	_sleep.visible = Homestead.where_of(state, me) == Town.STOP and not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))

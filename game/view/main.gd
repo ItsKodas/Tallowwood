@@ -73,6 +73,9 @@ const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build"
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
 const LIGHT_HINT := "Click to turn the flashlight %s"
+const NEEDS_LIGHT := "It's pitch black in there. Make a flashlight at a workbench, or bring lanterns"
+const LIGHT_IN_BAG := "Drag your flashlight into the Off hand box to light it"
+const BIN_HINT := "Right click: throw out what you're holding"
 # What only works at the stop, refused in town with Homestead.AWAY.
 const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
@@ -441,6 +444,7 @@ func _ready() -> void:
 		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
 	hands.opened.connect(open_build)
+	hands.binned.connect(_bin_held)
 	hud.slot_clicked.connect(_on_slot_clicked)
 	hud.off_hand_clicked.connect(func():
 		if _is_in_the_cab():
@@ -455,8 +459,7 @@ func _ready() -> void:
 			_on_slot_clicked(slot, false))
 	hud.off_hand.drag_started.connect(func(slot):
 		var off: Variant = hud.off_hand.slots[0]
-		# The light I'm lent in the mine shows there too, but it isn't mine to move.
-		if off != null and (off.item != "flashlight" or Homestead.has_flashlight(Session.state.people[Session.me])) and off.item in Things.OFF_HAND:
+		if off != null and off.item in Things.OFF_HAND:
 			drag.start("off", hud.off_hand, slot))
 	drag.targets = _slot_targets()
 	drag.dropped.connect(_on_dropped)
@@ -1523,7 +1526,7 @@ func _is_ahead(found: Array, way: float) -> bool:
 # Whether my light's lit and nothing I'm doing says which way I face: a seat, bed, a friend over my head, or being over theirs.
 func _can_aim_light() -> bool:
 	var me: Dictionary = Session.state.people[Session.me]
-	if not me.get("light_on", false) or not Homestead.has_light(Session.state, Session.me):
+	if not me.get("light_on", false) or not Homestead.has_flashlight(me):
 		return false
 	return not build_mode.is_on and not worker.is_working() and _to_bed == null and not folks.is_seated() \
 		and not folks.is_asleep() and not folks.is_riding() and not Larks.is_busy(Session.state, Session.me)
@@ -2047,6 +2050,26 @@ func _spot_of(player: String) -> Vector2:
 
 # Panels.
 
+func _open_bin(id: int) -> void:
+	var bin := BinPanel.new(id)
+	bin.drag_with(drag)
+	_open(bin)
+	drag.targets = _slot_targets() + bin.drag_targets()
+
+
+# What's in my hand, right clicked into a bin. Anything dear opens it to ask.
+func _bin_held(id: int, slot: int, many: int) -> void:
+	var stack: Variant = Session.my_bar()[slot]
+	if stack == null:
+		return
+	if Bin.is_dear(stack.item, mini(many, Bag.count(Session.my_bar(), stack.item))):
+		_open_bin(id)
+		if panel is BinPanel:
+			panel.asks_first("bar", slot, many)
+	else:
+		Session.ask("bin_put", {"id": id, "list": "bar", "slot": slot, "many": many, "item": stack.item})
+
+
 # many is how much of a pile to pick up.
 func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	var build: Dictionary = Session.state.builds[id]
@@ -2073,8 +2096,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open_sell(id)
 	elif build.what in ["donation_box", Tills.BOX]:
 		Session.ask("empty_box", {"id": id})
-	elif build.what == "bin":
-		Session.ask("bin", {"id": id})
+	elif build.what == Bin.WHAT:
+		# What's gone off goes straight in, and there's nothing to ask about.
+		if Homestead.has_waste(Session.state.people[Session.me]):
+			Session.ask("bin", {"id": id})
+		else:
+			_open_bin(id)
 	elif build.what == "fryer":
 		# Shift as the button went down fills the basket.
 		_use_fryer(id, Clicks.at_press() >= 100, false)
@@ -2444,6 +2471,11 @@ func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: S
 	var is_asked := false
 	if to_list == "back":
 		is_asked = Session.ask("wear_pack", {"list": from_list, "slot": from, "item": item})
+	elif to_list == "store" and panel is BinPanel:
+		# Dear things glide home while it asks.
+		is_asked = not panel.asks_first(from_list, from, drag.many()) and Session.ask("bin_put", {"id": panel.id, "slot": from, "many": drag.many(), "list": from_list, "item": item}, DRAG_TAG)
+	elif from_list == "store" and panel is BinPanel:
+		is_asked = Session.ask("bin_take", {"id": panel.id, "slot": from, "many": drag.many(), "to_list": to_list, "to": to, "item": item}, DRAG_TAG)
 	elif to_list == "store":
 		if panel is StockpilePanel:
 			panel.putting = item
@@ -2458,9 +2490,9 @@ func _on_dropped(from_list: String, from: int, to_list: String, to: int, item: S
 
 
 func _hear_drop(action: String, why: String) -> void:
-	if not action in ["carry_move", "wear_pack", "carry_send", "store", "fetch"] or _drop_asks == 0:
+	if not action in ["carry_move", "wear_pack", "carry_send", "store", "fetch", "bin_put", "bin_take"] or _drop_asks == 0:
 		return
-	if action in ["store", "fetch"] and Session.answer_tag != DRAG_TAG:
+	if action in ["store", "fetch", "bin_put", "bin_take"] and Session.answer_tag != DRAG_TAG:
 		return
 	_drop_asks -= 1
 	if _drop_asks > 0 or not drag.state in ["gliding", "held"]:
@@ -2774,7 +2806,7 @@ func _open(with: ChunkyPanel) -> void:
 	close_panel()
 	panel = with
 	panel.connect("closed", _close_sell if panel is SellPanel else _close_pile if panel is StockpilePanel else close_panel)
-	_sounds.play("store_open" if panel is StoragePanel else "open_up")
+	_sounds.play("store_open" if panel is StoragePanel or panel is BinPanel else "open_up")
 	add_child(panel)
 	# On the host, what it asked for as it opened may have been refused already, and that shuts it.
 	if panel != null:
@@ -2784,13 +2816,13 @@ func _open(with: ChunkyPanel) -> void:
 func close_panel() -> void:
 	if panel is BusinessPanel or panel is StockpilePanel:
 		hands.show_outlines([])
-	if panel is CharacterPanel or panel is StoragePanel or panel is StockpilePanel:
+	if panel is CharacterPanel or panel is StoragePanel or panel is StockpilePanel or panel is BinPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
 	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip:
 		panel.put_away()
 	if panel != null:
-		_sounds.play("store_close" if panel is StoragePanel else "shut")
+		_sounds.play("store_close" if panel is StoragePanel or panel is BinPanel else "shut")
 		panel.queue_free()
 		panel = null
 
@@ -3034,8 +3066,9 @@ func _work_metal() -> void:
 
 # The same in the mine: with the Off hand picked, my light, and with it out in the dark, how to get it back.
 func _what_in_the_mine() -> Array:
-	var is_lit: bool = Session.state.people[Session.me].get("light_on", false)
-	if hands.is_off_hand:
+	var me: Dictionary = Session.state.people[Session.me]
+	var is_lit: bool = me.get("light_on", false)
+	if hands.is_off_hand and Homestead.has_flashlight(me):
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
 	# The way home can wait till Wal's done, unless I've gone in without him.
 	var is_waiting := _wal.is_telling() and not Mine.is_underground(folks.spot)
@@ -3043,6 +3076,8 @@ func _what_in_the_mine() -> Array:
 	if is_waiting:
 		return hint + [Keys.part("stop"), {"words": WalScene.SKIPS}]
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):
+		if not Homestead.has_flashlight(me):
+			return [{"words": LIGHT_IN_BAG if Carry.count(me, "flashlight") > 0 else NEEDS_LIGHT}]
 		return [Keys.part("off_hand"), {"words": "then click: light on"}]
 	return hint
 
@@ -3195,7 +3230,10 @@ func _what_now() -> Array:
 			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
 			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
 		if build.what == "bin":
-			return [{"words": "Click to throw out rotten, burnt or cold food you carry"}]
+			if Homestead.has_waste(state.people[Session.me]):
+				return [{"words": "Click to throw out rotten, burnt or cold food you carry"}]
+			var throws: Variant = hands.in_hand()
+			return [Keys.part("use_facing"), {"words": "Look in the bin"}] + ([{"words": BIN_HINT}] if throws != null and not Hands.stays_with_me(throws.item) else [])
 		if build.what == "fryer":
 			var held := _held_item()
 			return fryer_words(build, Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now), state.people[Session.me], held, Ages.cook_now)
@@ -3389,7 +3427,7 @@ func _tilts() -> Array:
 func _on_slot_clicked(slot: int, is_right: bool) -> void:
 	if _is_in_the_cab():
 		return
-	if panel is StoragePanel or panel is StockpilePanel:
+	if panel is StoragePanel or panel is StockpilePanel or panel is BinPanel:
 		panel.put_in(slot, is_right)
 	else:
 		take_over()
@@ -4416,7 +4454,7 @@ func flashlights() -> Array:
 	for name: String in Session.state.people:
 		var person: Dictionary = Session.state.people[name]
 		var spot: Variant = folks.spot_of(name)
-		if not person.get("here", false) or not person.get("light_on", false) or not Homestead.has_light(Session.state, name) or spot == null:
+		if not person.get("here", false) or not person.get("light_on", false) or not Homestead.has_flashlight(person) or spot == null:
 			continue
 		if folks.place == Mine.IN_MINE and dark <= 0.0 and Mine.is_underground(spot):
 			continue

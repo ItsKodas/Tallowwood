@@ -11,6 +11,7 @@ const ABOUT := "$%d a cab. Click where to."
 const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
 const NEXT := "Next: %s."
 const FREE := "Your stop's first ride out there is free."
+const DARK := "It's pitch black in there, and you've no flashlight. Make one at a workbench first."
 const BRONZE := "It takes a bronze pickaxe to dig there. Anyone can help split the ore."
 # How to get back, for the phone in town or at the mine.
 const HOME := {Town.IN_TOWN: "Wal's cab home waits in the main street till you're ready.",
@@ -95,7 +96,7 @@ func refresh() -> void:
 	_say(where_to, HOME[here] if HOME.has(here) else (GOES[_to] + " " + about_mine(state) if _to == Mine.IN_MINE else GOES[_to]).strip_edges())
 	_say(why, reason if ring_button.visible else "")
 	_say(status_words, status(state))
-	_say(late, late_line(state, Session.me, _to))
+	_say(late, late_line(state, Session.me, _to) + dark_line(state, Session.me, _to))
 	_say(away, away_line(state))
 	_show_steps(state)
 
@@ -174,6 +175,15 @@ static func late_line(in_state: Dictionary, me: String, to := Town.IN_TOWN) -> S
 	var arrives := hour + Taxi.COMES + Taxi.WAITS + Taxi.RIDE
 	var minutes := snappedf((Town.SHUTS - arrives) * 60.0, 0.001)
 	return LATE % maxi(floori(minutes / 5.0) * 5, 0)
+
+
+# Before I go to an open mine from here with no flashlight on me, or "".
+static func dark_line(in_state: Dictionary, me: String, to: String) -> String:
+	var person: Dictionary = in_state.people[me]
+	if to != Mine.IN_MINE or not MineState.is_open(in_state) or HOME.has(Homestead.where_of(in_state, me)) \
+			or Homestead.has_flashlight(person) or Carry.count(person, "flashlight") > 0:
+		return ""
+	return DARK
 
 
 # "In town: Sam. At the mine: Jo and Kim.", or that nobody is.

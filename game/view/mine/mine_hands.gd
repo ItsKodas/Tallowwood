@@ -391,6 +391,12 @@ func _help_to_read(first: Vector2i) -> String:
 	return SWEEP % ORES[Deposits.kind_of(Mine.kind(first))] if _learnt == 0 or Deposits.seen(Session.state, first).is_empty() else THE_REST
 
 
+# The same, said out loud, or how to get a light for someone with none in their Off hand.
+func _say_how_to_read(first: Vector2i) -> void:
+	var why := Homestead.why_no_light(Session.state.people[Session.me])
+	said.emit(why if why != "" else _help_to_read(first) + ".")
+
+
 # Whoever's at one already, if that's as many as there's room for.
 func _too_many_at(first: Vector2i) -> Array:
 	var others := Splitting.on_it(Session.state, first).filter(func(name: String) -> bool: return name != Session.me)
@@ -412,7 +418,7 @@ func use() -> bool:
 		return true
 	var ahead := _one_ahead() if _first == Mine.NOWHERE else Mine.NOWHERE
 	if ahead != Mine.NOWHERE:
-		said.emit(_help_to_read(ahead) + ".")
+		_say_how_to_read(ahead)
 		return true
 	_f_digs = _first == Mine.NOWHERE or not _do_next()
 	_f_first = _first if _wants_one else Mine.NOWHERE
@@ -429,7 +435,7 @@ func _do_next() -> bool:
 				said.emit((NEEDS_BRONZE if not MineState.has_digger(Session.state, Session.me) else NEEDS_PICKAXE) + ".")
 			return true
 		Splitting.READ:
-			said.emit(_help_to_read(_first) + ".")
+			_say_how_to_read(_first)
 			return true
 		Splitting.WEDGE, Splitting.STRIKE:
 			var others := _too_many_at(_first)
