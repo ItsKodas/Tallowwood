@@ -301,13 +301,36 @@ static func usable(state: Dictionary, kind: String) -> Array[int]:
 	var ids: Array[int] = []
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if is_bay(build.what) and build.get("left", 1) <= 0 and is_on_strip(build) and is_for(build, kind) and fits(build.what, kind):
+		if _is_bay_up(build) and is_for(build, kind) and fits(build.what, kind):
 			ids.append(id)
 	ids.sort_custom(func(a: int, b: int) -> bool:
 		var one: Array = _order(state.builds[a], kind) + [a]
 		var other: Array = _order(state.builds[b], kind) + [b]
 		return one < other)
 	return ids
+
+
+# A finished bay on the roadside.
+static func _is_bay_up(build: Dictionary) -> bool:
+	return is_bay(build.what) and build.get("left", 1) <= 0 and is_on_strip(build)
+
+
+# Every finished bay on the roadside, whoever it's for, kept until a build's put up, moved, finished or taken down, which makes
+# a new Zones index.
+static var _bays_index: Variant = null
+static var _bays_up := []
+
+
+# Whether usable would find this kind of vehicle anything, without going through every build.
+static func has_usable(state: Dictionary, kind: String) -> bool:
+	var index := Zones.index(state)
+	if not is_same(_bays_index, index):
+		_bays_index = index
+		_bays_up = []
+		for id: int in state.builds:
+			if state.builds[id].what in BAYS and _is_bay_up(state.builds[id]):
+				_bays_up.append(id)
+	return _bays_up.any(func(id): return is_for(state.builds[id], kind) and fits(state.builds[id].what, kind))
 
 
 static func _order(build: Dictionary, kind: String) -> Array:

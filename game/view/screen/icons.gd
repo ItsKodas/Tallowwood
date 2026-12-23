@@ -33,13 +33,27 @@ static func struck(name: String) -> ImageTexture:
 	return kept.get_or_add("struck " + name, _strike(texture(name).get_image()))
 
 
-static func _strike(image: Image) -> ImageTexture:
+# Only faded, for what's dim on the road sign and the menu boards.
+static func faded(name: String) -> ImageTexture:
+	var key := "faded " + name
+	if not kept.has(key):
+		kept[key] = ImageTexture.create_from_image(_fade(texture(name).get_image()))
+	return kept[key]
+
+
+static func _fade(image: Image) -> Image:
 	var size := image.get_size()
 	for y in size.y:
 		for x in size.x:
 			var color := image.get_pixel(x, y)
 			if color.a > 0.0:
 				image.set_pixel(x, y, color.lerp(Color(Color("8d8494"), color.a), 0.6))
+	return image
+
+
+static func _strike(image: Image) -> ImageTexture:
+	var size := image.get_size()
+	_fade(image)
 	for pass_color: Array in [[EDGE, 2], [Color("d94a3d"), 1]]:
 		for x in range(1, size.x - 1):
 			var middle := roundi(lerpf(size.y - 3.0, 2.0, (x - 1.0) / (size.x - 3.0)))

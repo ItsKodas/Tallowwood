@@ -17,6 +17,10 @@ const STUMP := Color("9a8258")
 const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
+# A menu board's front: its middle, how far it leans back, and its black.
+const BOARD_AT := Vector3(0.0, 0.5, -0.142)
+const BOARD_LEAN := 0.2
+const BOARD_DARK := Color("2f3a33")
 # The middle of a copper lamp's glass, where its light comes from.
 const COPPER_LAMP_AT := Vector3(0.0, 1.66, -0.36)
 # The same for the lamps that hang and the candle's flame.
@@ -98,6 +102,13 @@ static func mesh(what: String, joins := 0) -> Mesh:
 		if what == "hotbox":
 			_glaze(out, _hotbox_glass())
 		return out)
+
+
+# A menu board's front with nothing chalked on it, over the top two of its lines, for a meal's picture to go on. See Builds.
+static func board_front() -> Mesh:
+	return Blocks.keep("menu board front", func():
+		var leaning := Basis(Vector3.RIGHT, BOARD_LEAN)
+		return Blocks.new().box(BOARD_AT + leaning * Vector3(0.0, 0.13, -0.018), Vector3(0.46, 0.3, 0.01), BOARD_DARK, leaning).mesh(Blocks.matte()))
 
 
 # A finished hand mill is drawn as its stand and, on its own so it can turn, its top stone with the crank. See Builds.
@@ -513,7 +524,7 @@ static func _make(what: String, joins: int) -> Blocks:
 			for z in [-0.12, 0.12]:
 				blocks.box(Vector3(0.0, 0.46, z), Vector3(0.62, 0.88, 0.04), Paint.TIMBER, Basis(Vector3.RIGHT, -0.2 if z > 0.0 else 0.2))
 			# The two sides lean in to meet at the top, and the board's on the front one.
-			blocks.box(Vector3(0.0, 0.5, -0.142), Vector3(0.5, 0.6, 0.02), Color("2f3a33"), Basis(Vector3.RIGHT, 0.2))
+			blocks.box(BOARD_AT, Vector3(0.5, 0.6, 0.02), BOARD_DARK, Basis(Vector3.RIGHT, BOARD_LEAN))
 			for i in 4:
 				blocks.box(Vector3(-0.06 + (i % 2) * 0.08, 0.68 - i * 0.12, -0.12 - i * 0.024), Vector3(0.3 - (i % 2) * 0.1, 0.03, 0.01), Paint.CHINA, Basis(Vector3.RIGHT, 0.2))
 		"picnic_table":

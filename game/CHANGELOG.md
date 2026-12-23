@@ -5,6 +5,16 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+- The road sign promotes up to three things: goods, bread, pastries or dishes, picked on Business (Y)'s Sign tab from
+  what's for sale. Each line lights only while there's some to be had, and Y says why when it's dim. A lit good can bring
+  in a driver who'd have gone past, and a lit dish brings a few more hungry ones. Anyone who came for it and finds it gone
+  says so.
+- A menu board shows one meal, picked on its counter's card in Business: a dish, bread or a pastry. Hungry drivers there are
+  likelier to order it, someone buying goods may add it, and someone walking past may stop for it. A new board starts
+  blank. An old one shows the first dish its counter sells.
+- Walk up to the road sign or a menu board to read it: a tag over it says what's on it, and why anything's dim. "None made yet"
+  means there's what it takes, but none of your staff would make it, so make some ahead.
+- The morning card says how many drivers the sign brought in, what the menu boards sold, and who found something gone.
 - Tallowwood's main street has its own people now. They stroll, window-shop, pop into the shops, stop for a chat, sit on the
   benches, head for the verandahs when it rains, and are all home by the time the shops shut.
 - There's bunting across the street, a local in one of Col's camp chairs, a barber's at one end and a draper's at the other.

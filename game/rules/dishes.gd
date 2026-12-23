@@ -35,6 +35,9 @@ const BATCH := 4
 # little slower than one of us making it by hand, practised.
 const PREP_SECONDS := 30.0
 const STAFF_SLOWER := 1.5
+# About how long staff take over a dish for someone at the front with none made: that bar, and walking to the table and back
+# with it, 5 to 11 seconds in a kitchen of the usual size, with a little over. See Traffic.adds_meal.
+const STAFF_MAKE_IN := PREP_SECONDS * STAFF_SLOWER + 15.0
 # Players make a lot by hand on their own PC. The host never finishes one sooner than this, which is quicker than anyone really
 # makes one, and ends one left sitting this long, so nobody holds a table by wandering off.
 const HAND_SECONDS := 6.0

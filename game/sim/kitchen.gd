@@ -474,19 +474,22 @@ func hand_over(name: String, id: int, dish: String, is_home := false) -> void:
 	var who: int = counter.ticket.id
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.change({"do": "money", "money": state.money + paid})
-	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
+	# Someone who's paid for something already is one customer, not two.
+	var again := {"extra": true} if home.traffic.has_bought(who) else {}
+	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name}.merged(again))
 	home.traffic.count_fed(who)
 	home.traffic.served(who)
 
 
 # Goods handed over at a counter or bell to the goods buyer at the front, paid in full into the wallet: what they picked
-# up, and maybe one more of something else (Traffic.basket_for). With none of what they picked up left, they say so and go,
-# not giving up, and it's Traffic.OUT. Otherwise "". Staff come here from behind the counter.
+# up, and maybe one more of something else (Traffic.basket_for), and maybe what the menu board shows (Traffic.adds_meal), which
+# can keep them at the front. With none of what they picked up left, they say so and go, not giving up, and it's Traffic.OUT.
+# Otherwise "". Staff come here from behind the counter.
 func hand_over_goods(name: String, id: int) -> String:
 	var home := _home()
 	var ticket: Dictionary = home.state.builds[id].ticket
 	var basket := home.traffic.basket_for(ticket.id)
-	var got := home.sell_goods(ticket.item, ticket.many, id, name)
+	var got := home.sell_goods(ticket.item, ticket.many, id, name, home.traffic.has_bought(ticket.id))
 	if got == 0:
 		home.set_build(id, {"ticket": null, "served_by": ""})
 		home.traffic.sold_out(ticket.id)
@@ -494,6 +497,8 @@ func hand_over_goods(name: String, id: int) -> String:
 	for item in basket:
 		if item != ticket.item:
 			home.sell_goods(item, basket[item], id, name, true)
+	if home.traffic.adds_meal(ticket.id, id, name, basket):
+		return ""
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.traffic.served(ticket.id)
 	return ""

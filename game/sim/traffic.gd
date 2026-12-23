@@ -195,7 +195,12 @@ var vehicles: Array[Dictionary] = []
 # sign: whether that till took orders only then, kept whatever it's changed to since. Once their order's taken they have
 # awaits, and patience and patience_of again for the food. At a seat they go "to_seat" and then "sitting", as resters do;
 # standing, they have stand, the spot they're standing on, and faces, doing "to_wait" and then "awaiting". Nobody else has
-# awaits, stand or faces.
+# awaits, stand or faces. Someone a line on the road sign brought in has for_sign, what they came for, until they've paid for
+# something or been let down, and anyone who's paid has bought. passed is {menu board: true}, the boards that have had their
+# chance with them, and put_off is on anyone who gave up or found nothing left. tempted is on someone a board got a meal into
+# the head of, until they go: they're never tempted twice. has_added is on someone who added shelf food at the till, so no
+# board asks them again either: it's counted as they buy it, not when they next pay. paid_for is what someone it turned back
+# for shelf food had in their hands already, bought.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -209,6 +214,22 @@ var grill_odds := -1.0
 var box_roll := -1.0
 # At 0 or more, what every goods buyer at a counter rolls for "Anything else?", in place of luck. For tests.
 var else_roll := -1.0
+# At 0 or more, what every driver rolls for each lit good on the sign, and every hungry one for whether a lit dish brought
+# them, in place of luck. For tests.
+var sign_roll := -1.0
+var came_for_roll := -1.0
+# At 0 or more, what every hungry driver rolls for which dish, every goods buyer at a till with a lit menu board for adding its
+# meal, and everyone walking by one for stopping, in place of luck. For tests.
+var dish_roll := -1.0
+var meal_roll := -1.0
+var walk_roll := -1.0
+# The promoted goods on offer now, as work_out_lit last had them.
+var _lit_goods := []
+# Where the sign's middle was then, or null (Promotion.sign_at).
+var _sign_x: Variant = null
+# The kinds of vehicle with a bay or car spaces they could use, as work_out_lit last had them. They read the sign before the
+# land starts, as _can_decide has it, or those up the road from it would be behind them.
+var _reads_early := []
 # Off in tests that count the seconds things take: everyone walks at WALK, and nobody wanders, stops for a look or stretches.
 var lively := true
 # Seconds of walking about, for how each stranger's speed wanders.
@@ -320,6 +341,8 @@ func step(seconds: float) -> void:
 		var is_open := _has_sign() and not _free_good_seats().is_empty()
 		if _home().state.get("rest_open", false) != is_open:
 			_home().change({"do": "rest_open", "is": is_open})
+		work_out_lit()
+		_tempt_walkers()
 
 
 # Staff and people after work.
@@ -437,11 +460,19 @@ func _send_hungry(seconds: float) -> void:
 	if _until_hungry > 0.0:
 		return
 	var home := _home()
-	var many := hungry_an_hour(home.state.hour) * home.more_hands()
+	# A dish lit on the sign brings a few more.
+	var lit := Promotion.lit_dishes(home.state)
+	var many := hungry_an_hour(home.state.hour) * home.more_hands() * Promotion.hungry_more(lit.size())
 	_until_hungry = Day.SECONDS_AN_HOUR / maxf(many, 0.5) * _luck.randf_range(0.6, 1.4)
 	# Nobody comes for a feed with nothing to read it on, or nothing to order, or once we've closed.
 	if many > 0.0 and not home.state.is_closed and _has_sign() and not _open_counters().is_empty():
-		add_hungry()
+		var car := add_hungry()
+		# Those few came for one of the lit dishes, so it's what they want first.
+		if not lit.is_empty() and (came_for_roll if came_for_roll >= 0.0 else _luck.randf()) < Promotion.came_for_share(lit.size()):
+			var dish: String = lit[_luck.randi() % lit.size()]
+			car.hungry.erase(dish)
+			car.hungry.push_front(dish)
+			car.for_sign = dish
 
 
 func add_hungry(wants := []) -> Dictionary:
@@ -514,7 +545,8 @@ func _in_queue(counter: int) -> Array:
 # Whether to pull in for something to eat: only with a road sign ahead, and something they want on an open counter's list,
 # room in its queue, and not too many already. They decide at the sign, or further up the road at a counter with their dish
 # if they'd come to that first, so the roadside by it is still in reach. They pick the counter with the shortest queue, and
-# what they'll have, there.
+# what they'll have, there. One the sign brought for a dish only looks at counters that have it to hand, and has that. With
+# none, they decide as anyone does: they never stopped, so nobody's let down. A dish on that counter's menu board is likelier.
 func _think_about_eating(vehicle: Dictionary) -> void:
 	var home := _home()
 	var state := home.state
@@ -537,6 +569,12 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			at = maxf(at, x)
 	if not _can_decide(vehicle, at):
 		return
+	if vehicle.has("for_sign"):
+		var has_it := ids.filter(func(id): return vehicle.for_sign in counters[id] and can_feed(id, vehicle.for_sign))
+		if has_it.is_empty():
+			vehicle.erase("for_sign")
+		else:
+			ids = has_it
 	var best := 0
 	for id: int in ids:
 		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
@@ -545,8 +583,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 		# Nothing for them, and they've made up their mind.
 		vehicle.hungry = []
 		return
-	var parked := vehicles.filter(func(one): return one.has("hungry_for") and (one.doing != DRIVING or one.has("lot"))).size()
-	if parked >= roundi(Dishes.MOST_PARKED * home.more_hands()) or _in_queue(best).size() >= Dishes.QUEUE:
+	if not has_hungry_room() or _in_queue(best).size() >= Dishes.QUEUE:
 		vehicle.hungry = []
 		home.today.drove_on = home.today.get("drove_on", 0) + 1
 		return
@@ -557,10 +594,23 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 		vehicle.hungry = []
 		return
 	var wanted: Array = vehicle.hungry.filter(func(dish): return dish in counters[best])
-	vehicle.ordered = wanted[_luck.randi() % wanted.size()]
+	if vehicle.has("for_sign"):
+		vehicle.ordered = vehicle.for_sign
+	else:
+		vehicle.ordered = Promotion.pick_dish(wanted, Promotion.lit_meals_at(state, best), dish_roll if dish_roll >= 0.0 else _luck.randf())
 	vehicle.hungry_for = best
 	vehicle.orders_only = Tills.takes_orders(state, best)
 	_pull_in(vehicle, places[0])
+
+
+# Cars here, or on their way into a car park, with someone after a meal.
+func _hungry_parked() -> int:
+	return vehicles.filter(func(one): return one.has("hungry_for") and (one.doing != DRIVING or one.has("lot"))).size()
+
+
+# Whether there's room for one more, so everyone else who stops still finds some.
+func has_hungry_room() -> bool:
+	return _hungry_parked() < roundi(Dishes.MOST_PARKED * _home().more_hands())
 
 
 var _joined := 0
@@ -659,6 +709,10 @@ func _queues(seconds: float) -> void:
 		var build: Dictionary = state.builds[counter]
 		# What they chose at the sign, or picked up at the shelf, even if the list has changed since.
 		if front.doing == "queued" and build.get("ticket") == null and not front.get("ticketed", false):
+			# They came for the dish on the sign, and there's none to be had by now.
+			if front.get("for_sign", "") != "" and front.for_sign == front.get("ordered", "") and not can_feed(counter, front.for_sign):
+				_let_down(front, front.for_sign)
+				continue
 			var ticket := {}
 			if front.get("ordered", "") != "" and front.get("orders_only", false):
 				ticket = {"id": front.id, "dish": front.ordered, "order": true}
@@ -702,6 +756,7 @@ func _has_nearby(counter: Dictionary, dish: String) -> bool:
 func _give_up(shopper: Dictionary, words: String) -> void:
 	var home := _home()
 	_off_the_line(shopper)
+	shopper.put_off = true
 	if words != "":
 		home.change({"do": "says", "id": shopper.id, "words": words})
 	home.today.gave_up = home.today.get("gave_up", 0) + 1
@@ -758,6 +813,7 @@ func served(id: int) -> void:
 	for shopper in shoppers:
 		if shopper.id == id:
 			shopper.erase("counter")
+			_paid(shopper)
 			if shopper.get("item", "") != "":
 				shopper.unpaid = false
 				shopper.carries = shopper.item
@@ -796,6 +852,7 @@ func fed(id: int) -> void:
 	var one := shopper(id)
 	if one.is_empty():
 		return
+	_paid(one)
 	for field in ["awaits", "stand", "faces", "counter"]:
 		one.erase(field)
 	one.carries = one.get("ordered", "")
@@ -1149,6 +1206,9 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
 		"doing": DRIVING, "spot": NO_SPOT, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
+	# Ordinary traffic going by with nothing to stop for: a lit line on the sign may still bring them in (_sign_pull).
+	if near and kind == "" and wanted.is_empty() and not rests:
+		vehicle.hurried = true
 	_next_id += 1
 	if rests and _luck.randf() < RestTalk.COMES_BACK:
 		_bring_back(vehicle)
@@ -1324,6 +1384,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_think_about_work(vehicle)
 			elif not vehicle.get("hungry", []).is_empty() and not vehicle.has("hungry_for"):
 				_think_about_eating(vehicle)
+			elif _may_read_sign(vehicle):
+				_think_about_stopping(vehicle)
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), BRAKES * 2.0 * seconds)
 		PULLING_IN:
 			var left: float = vehicle.x - vehicle.spot
@@ -1661,8 +1723,9 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var state := _home().state
 	var offer := Homestead.on_offer(state, carried_goods())
 	# Only what a till could take their money for: a box, or a counter or bell with room in its line.
-	var wanted: Array = vehicle.wants.filter(func(item): return offer.has(item) \
-		and offer[item].any(func(id): return has_till_for(Zones.zone_of(state, id), item)))
+	var is_sold := func(item: String) -> bool: return offer.has(item) \
+		and offer[item].any(func(id): return has_till_for(Zones.zone_of(state, id), item))
+	var wanted: Array = _sign_pull(vehicle, vehicle.wants.filter(is_sold), is_sold)
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
 	# Someone we rang said they'd come, so they do, even with nothing on the sign for them, if there's a seat for them.
@@ -2824,6 +2887,8 @@ func _send_in(vehicle: Dictionary) -> void:
 		_leave(vehicle)
 		_drove_by(vehicle)
 		return
+	if vehicle.has("for_sign"):
+		shopper.for_sign = vehicle.for_sign
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
 		_to_apply(shopper, vehicle.applying)
@@ -2856,10 +2921,19 @@ func carried_goods(except := -1) -> Dictionary:
 	return out
 
 
-# Off to the nearest storage with something they want that they can walk to.
-func _find_goods(shopper: Dictionary, wants: Array) -> void:
+# Off to the nearest storage with something they want that they can walk to. Someone who came for what's on the sign, and finds
+# it gone already, looks for nothing else. If we closed while they parked, they go as anyone does: the sign's not to blame.
+# in_zone keeps them to that zone's storage.
+func _find_goods(shopper: Dictionary, wants: Array, in_zone := 0) -> void:
 	var state := _home().state
 	var offer := Homestead.on_offer(state, carried_goods(shopper.id))
+	var came_for: String = shopper.get("for_sign", "")
+	if came_for != "" and not offer.has(came_for) and not state.is_closed:
+		_let_down(shopper, came_for)
+		return
+	if in_zone != 0:
+		for item in offer:
+			offer[item] = offer[item].filter(func(id): return Zones.zone_of(state, id) == in_zone)
 	var blocked := _home().in_the_way()
 	for item in wants:
 		for id in offer.get(item, []):
@@ -2867,8 +2941,11 @@ func _find_goods(shopper: Dictionary, wants: Array) -> void:
 			if way != null:
 				var others := wants.filter(func(want): return want != item)
 				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
+				if item == came_for and Pastries.is_baked(item):
+					var drawn: int = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
+					shopper.many = Promotion.pastries_for_sign(drawn, _home().more_hands())
 				return
-	if wants.any(func(item): return offer.has(item)):
+	if wants.any(func(item): return not offer.get(item, []).is_empty()):
 		_home().today.no_way += 1
 		_home().change({"do": "no_way", "at": shopper.at})
 	shopper.doing = "back"
@@ -2961,8 +3038,7 @@ func _pick_up(shopper: Dictionary) -> void:
 		var wants: int = 1 if not ThunderEggs.about(item).is_empty() else maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1)
 		many = mini(wants, Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
 	if many <= 0:
-		_home().change({"do": "says", "id": shopper.id, "words": OUT})
-		_head_back(shopper)
+		_none_left(shopper)
 		return
 	shopper.many = many
 	shopper.zone = Zones.zone_of(state, shopper.from)
@@ -3087,6 +3163,7 @@ func basket_for(id: int) -> Dictionary:
 
 # Every line too long: they put it back, say so, and go. Counted with the cars that found no room.
 func _queue_full(shopper: Dictionary) -> void:
+	shopper.put_off = true
 	_home().change({"do": "says", "id": shopper.id, "words": QUEUE_FULL})
 	_home().today.no_space += 1
 	_head_back(shopper)
@@ -3109,9 +3186,8 @@ func sold_out(id: int) -> void:
 		return
 	one.erase("counter")
 	one.unpaid = false
-	one.carries = ""
-	_home().change({"do": "says", "id": id, "words": OUT})
-	_head_back(one)
+	_put_down(one)
+	_none_left(one)
 
 
 # Off to the nearest honesty box in their zone that sells what they hold and that they can walk to, out of any line.
@@ -3159,13 +3235,13 @@ func _to_boxes_when_nobody_could_serve() -> void:
 # while they walked over, they're out.
 func _pay_at_box(shopper: Dictionary) -> void:
 	var roll := box_roll if box_roll >= 0.0 else _luck.randf()
-	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll))
+	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll), has_bought(shopper.id))
 	shopper.unpaid = false
 	if got == 0:
-		shopper.carries = ""
-		_home().change({"do": "says", "id": shopper.id, "words": OUT})
-		_head_back(shopper)
+		_put_down(shopper)
+		_none_left(shopper)
 		return
+	_paid(shopper)
 	var notes: Array = _home().state.builds[shopper.till].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
 		notes.append(BOX_NOTES[_luck.randi() % BOX_NOTES.size()])
@@ -3366,7 +3442,8 @@ func _get_up(shopper: Dictionary) -> void:
 		_home().change({"do": "says", "id": shopper.id, "words": words})
 	if is_good:
 		_donate(seat.at)
-	if shopper.rests and _luck.randf() < SHOPS_AFTER:
+	# Someone a menu board stopped has had what they stayed for.
+	if shopper.rests and not shopper.get("tempted", false) and _luck.randf() < SHOPS_AFTER:
 		var wanted := []
 		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 			wanted.append(goods.pick_random())
@@ -3402,11 +3479,12 @@ func _donate(at: Vector2) -> void:
 	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
-# Someone's about to drive on for want of parking, so whoever's been resting longest gets up.
+# Someone's about to drive on for want of parking, so whoever's been resting longest gets up. Not someone who's having a meal, or
+# waiting for one, after a menu board stopped them.
 func _make_room() -> void:
 	var longest: Dictionary = {}
 	for one in shoppers:
-		if one.rests and one.doing == "sitting" and one.get("chatting", "") == "" and (longest.is_empty() or one.sat > longest.sat):
+		if one.rests and one.doing == "sitting" and one.get("chatting", "") == "" and not one.get("eats", false) and not one.has("awaits") and (longest.is_empty() or one.sat > longest.sat):
 			longest = one
 	if not longest.is_empty():
 		longest.wait = 0.0
@@ -3443,12 +3521,17 @@ func _head_back(shopper: Dictionary) -> void:
 	# Goods not paid for go back on the shelf: it's only a look-alike they put down.
 	if shopper.get("unpaid", false):
 		shopper.unpaid = false
-		shopper.carries = ""
+		_put_down(shopper)
 	shopper.doing = "back"
 	shopper.is_stuck = _way_to_door(shopper) == null
 	# Some stop for a look about first, if nobody's about to want the space.
 	if lively and has_room_to_spare():
 		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id, kind_of(shopper)))
+
+
+# The look-alike of goods they haven't paid for, put down: they've still got whatever they'd paid for before it.
+func _put_down(shopper: Dictionary) -> void:
+	shopper.carries = shopper.get("paid_for", "")
 
 
 # The way to their car's door: to its tile, and then from the middle of it to the door itself (ends_at), so someone by
@@ -3666,6 +3749,284 @@ func packed() -> Dictionary:
 			var wants: String = ordered if ordered != "" else one.get("item", "")
 			rings.append_array(PackedFloat32Array([one.id, carry_code(wants), one.get("patience", 0.0), one.get("patience_of", Dishes.PATIENCE)]))
 	return {"vehicles": cars, "people": people, "grills": grills, "rings": rings}
+
+
+# What the road sign promotes (Promotion).
+
+# What's lit now and why the rest isn't, told to everyone only when it changes. Once a second, and as soon as anyone does
+# something in Homestead.RELIGHTS.
+func work_out_lit() -> void:
+	var home := _home()
+	var now := Promotion.lit(home.state, carried_goods(), home.staff.could_make_now)
+	if now != home.state.promo_lit:
+		home.change({"do": "promo_lit", "lit": now})
+	_lit_goods = Promotion.lit_goods(home.state)
+	_sign_x = Promotion.sign_at(home.state)
+	_reads_early.clear()
+	if _lit_goods.is_empty():
+		return
+	var has_spaces := routable_spaces(LaneMap.of(home.state)) > 0
+	for kind: String in KINDS:
+		if not kind in _reads_early and (has_spaces and kind in USES_SPACES or Parking.has_usable(home.state, kind)):
+			_reads_early.append(kind)
+
+
+# Whether a car that wasn't stopping is near enough to make up its mind about the sign, with a good lit on it: where _can_decide
+# has everyone else do it. Every car going by asks this every step, so it's only the cheapest checks, against what work_out_lit
+# last had: nothing here may go through the builds. If the sign's gone or moved since, _think_about_stopping finds out.
+func _may_read_sign(vehicle: Dictionary) -> bool:
+	if not vehicle.has("hurried") or _lit_goods.is_empty():
+		return false
+	if _sign_x == null or vehicle.x <= _sign_x:
+		return false
+	return vehicle.x - _sign_x < READS_FROM or vehicle.x < Plot.SIZE.x + DECIDES_BEFORE and vehicle.kind in _reads_early
+
+
+# What someone deciding at the sign stops for, given what they wanted that's for sale (wanted). With nothing there, each lit good
+# that's for sale may bring them in, rolled once a car: a hurried one's mark goes here, and anyone else's wants go as they
+# decide. One brought in wants that first, and one who was in a hurry then has the usual other wants, for "Anything else?".
+# Anyone already stopping, or that we rang, is left as they are.
+func _sign_pull(vehicle: Dictionary, wanted: Array, is_sold: Callable) -> Array:
+	if not wanted.is_empty() or vehicle.get("rung", false):
+		return wanted
+	var was_hurried: bool = vehicle.erase("hurried")
+	var pulled := _lit_goods.filter(func(item): return is_sold.call(item) and (sign_roll if sign_roll >= 0.0 else _luck.randf()) < Promotion.SIGN_PULL)
+	if pulled.is_empty():
+		return []
+	vehicle.for_sign = pulled[0]
+	if was_hurried:
+		pulled.append_array(_pick_wants().filter(func(item): return not item in pulled and is_sold.call(item)))
+	return pulled
+
+
+# Someone's paid. One the sign brought in counts for the morning card, once, and so does a meal a menu board sold them.
+func _paid(shopper: Dictionary) -> void:
+	if shopper.erase("for_sign"):
+		_home().today.sign_brought = _home().today.get("sign_brought", 0) + 1
+	if shopper.get("tempted", false):
+		var ordered: String = shopper.get("ordered", "")
+		_board_sold(ordered if ordered != "" else shopper.item)
+	shopper.bought = true
+
+
+# Whether they've paid for something already, so what they buy next is the same customer's.
+func has_bought(id: int) -> bool:
+	return shopper(id).get("bought", false)
+
+
+func _board_sold(meal: String) -> void:
+	var sold: Dictionary = _home().today.get_or_add("boards_sold", {})
+	sold[meal] = sold.get(meal, 0) + 1
+
+
+# None left of the good they came to the shelf or the till for.
+func _none_left(shopper: Dictionary) -> void:
+	shopper.put_off = true
+	if shopper.get("for_sign", "") == shopper.item:
+		_let_down(shopper, shopper.item)
+		return
+	_home().change({"do": "says", "id": shopper.id, "words": OUT})
+	_head_back(shopper)
+
+
+# They came for what the sign said and it's gone: they say so and leave. Counted for the morning card, but not as giving up.
+func _let_down(shopper: Dictionary, item: String) -> void:
+	var home := _home()
+	_off_the_line(shopper)
+	shopper.erase("for_sign")
+	home.change({"do": "says", "id": shopper.id, "words": Promotion.SIGN_SAID % Promotion.said_words(item)})
+	var counts: Dictionary = home.today.get_or_add("let_down", {})
+	counts[item] = counts.get(item, 0) + 1
+	_head_back(shopper)
+
+
+# Whether someone here for this dish could still be served it at a till: there's a plate, it could be made, it's in the fryer,
+# or one's on its way in someone's hands. Open or shut makes no difference, so closing lets down nobody who's queueing.
+func can_feed(till: int, dish: String) -> bool:
+	var state := _home().state
+	var found := Promotion.to_hand(state, till, dish)
+	return found.state != MealOrders.OUT or _plate_near(till, dish) \
+		or Dishes.made_at(dish) == "fryer" and MealOrders.makers_for(state, found.order, dish).any(func(id): return Frying.has_coming(state.builds[id], dish, Ages.cook_now))
+
+
+# A plate of it in hand that could come to this till, ours or one staff are bringing, that's for nobody's order. As near as the
+# order rules count one (MealOrders.HELD_WITHIN), so nobody leaves while a friend's walking over with it.
+func _plate_near(till: int, dish: String) -> bool:
+	var home := _home()
+	var state := home.state
+	var middle := Plot.middle_of(state.builds[till])
+	for name in state.people:
+		if not Service._can_bring(state.people[name]) or not home.has_spot(name) or home.spot_of(name).distance_to(middle) > MealOrders.HELD_WITHIN:
+			continue
+		var bringing: int = state.get("meal_orders", {}).values().filter(func(order): return order.by == name and order.dish == dish).size()
+		if Service.in_hand(state.people[name], dish) > bringing:
+			return true
+	return home.staff.walkers.any(func(one): return one.carries == dish and one.get("order", 0) == 0 and Staff.is_servable(one) \
+		and one.at.distance_to(middle) <= MealOrders.HELD_WITHIN)
+
+
+# Menu boards. Someone paying for goods at a till with a lit board may add its meal, and someone walking by a lit board may stop
+# for it.
+
+# Whether the place and this till are open and it has the meal on its list. What's lit can be up to a second old.
+func _sells_now(till: int, meal: String) -> bool:
+	var state := _home().state
+	return not state.is_closed and Tills.is_open(state, till) and meal in Tills.sells(state, till)
+
+
+# A goods buyer has just paid at a till (Kitchen.hand_over_goods) for what's in their basket. One of the lit meals there that
+# aren't in it may go in too, each as likely. Shelf food's sold with the rest. For a dish they stay where they are, at the front
+# with a ticket for it: true, and they aren't served yet. by is whoever's serving.
+func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
+	var home := _home()
+	var state := home.state
+	var one := shopper(id)
+	if one.is_empty() or one.get("tempted", false) or one.get("has_added", false):
+		return false
+	# Asked here, they aren't asked again by the same boards on their way out.
+	_pass_boards(one, Promotion.boards_of(state, till))
+	var meals := Promotion.lit_meals_at(state, till).filter(func(item): return not basket.has(item))
+	var meal := Promotion.pick_meal(meals, meal_roll if meal_roll >= 0.0 else _luck.randf(), Promotion.ADD_ON)
+	if meal == "" or not _sells_now(till, meal):
+		return false
+	var says := {"do": "says", "id": id, "words": Promotion.ADDS_ON % Promotion.one_words(meal)}
+	if not Dishes.is_dish(meal):
+		# Not one somebody else is on their way to pay for.
+		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true) > 0:
+			home.change(says)
+			one.has_added = true
+			_board_sold(meal)
+		return false
+	if not can_feed(till, meal) or not has_hungry_room():
+		return false
+	# With none made, not if they'd give up at the front before it was. At Take orders only they go and wait instead, with new
+	# patience for it.
+	if not Tills.takes_orders(state, till) and one.patience < Dishes.STAFF_MAKE_IN and Promotion.to_hand(state, till, meal).state == MealOrders.MAKE:
+		return false
+	_to_meal(one, till, meal)
+	home.change(says)
+	var ticket := {"id": id, "dish": meal}
+	if one.orders_only:
+		ticket.order = true
+	home.set_build(till, {"ticket": ticket, "served_by": ""})
+	if one.orders_only:
+		home.service.ticketed(till)
+	else:
+		home.service.plated(till)
+	return true
+
+
+# They're after a dish now, whatever they came for. Goods they were buying are paid for, and theirs. Their car counts as a hungry
+# one from here.
+func _to_meal(shopper: Dictionary, till: int, meal: String) -> void:
+	if shopper.get("unpaid", false):
+		shopper.unpaid = false
+		_paid(shopper)
+	shopper.merge({"item": "", "hungry": [meal], "ordered": meal, "orders_only": Tills.takes_orders(_home().state, till), "tempted": true}, true)
+	_car_of(shopper).hungry_for = till
+
+
+# Every board of a till has had its chance with them, so a lot of boards round one till tempt nobody more than one does.
+static func _pass_boards(one: Dictionary, boards: Array) -> void:
+	var passed: Dictionary = one.get_or_add("passed", {})
+	for board: int in boards:
+		passed[board] = true
+
+
+# Once a second: anyone resting or paid up who walks past a lit board may stop for a meal, rolled once for all of its till's
+# boards, and it's one of the meals on those near them. Each walker only looks at the boards in the square they're in, each board
+# being in every square it can be read from.
+func _tempt_walkers() -> void:
+	var state := _home().state
+	var on: Dictionary = state.promo_lit.boards
+	var squares := {}
+	var wide := Promotion.WALK_BY_WITHIN * 2.0
+	var reach := Vector2.ONE * Promotion.WALK_BY_WITHIN
+	var ids := on.keys().filter(func(id): return on[id].lit and state.builds.has(id))
+	ids.sort()
+	for id: int in ids:
+		var at := Plot.middle_of(state.builds[id])
+		var from := Vector2i(((at - reach) / wide).floor())
+		var to := Vector2i(((at + reach) / wide).floor())
+		for x in range(from.x, to.x + 1):
+			for y in range(from.y, to.y + 1):
+				squares.get_or_add(Vector2i(x, y), []).append([id, at])
+	if squares.is_empty():
+		return
+	# {till: its boards}, looked up once however many walk by.
+	var tills := {}
+	for one in shoppers:
+		if not one.doing in ["back", "to_seat"] or not _may_be_tempted(one):
+			continue
+		var here: Array = squares.get(Vector2i((one.at / wide).floor()), [])
+		for board: Array in here:
+			var id: int = board[0]
+			var passed: Dictionary = one.get_or_add("passed", {})
+			if passed.has(id) or one.at.distance_to(board[1]) > Promotion.WALK_BY_WITHIN:
+				continue
+			var till: int = on[id].till
+			if not tills.has(till):
+				tills[till] = Promotion.boards_of(state, till)
+			_pass_boards(one, tills[till])
+			# Only what they can read from where they are.
+			var meals := []
+			for other: Array in here:
+				if on[other[0]].till == till and one.at.distance_to(other[1]) <= Promotion.WALK_BY_WITHIN and not on[other[0]].meal in meals:
+					meals.append(on[other[0]].meal)
+			var meal := Promotion.pick_meal(meals, walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
+			if meal != "" and _stops_for(one, till, meal):
+				break
+
+
+# Someone walking, with nothing on their mind: they're resting, or they've paid, and they aren't eating, buying, waiting,
+# chatting, or getting out of a car's way. Never anyone who gave up or found nothing left, or who a board's stopped before.
+func _may_be_tempted(one: Dictionary) -> bool:
+	if one.way.is_empty() or not (one.rests or one.get("bought", false)):
+		return false
+	for field in ["is_stuck", "eats", "tempted", "has_added", "put_off", "unpaid"]:
+		if one.get(field, false):
+			return false
+	for field in ["counter", "awaits", "steps_aside"]:
+		if one.has(field):
+			return false
+	return one.get("ordered", "") == "" and one.get("chatting", "") == "" and one.carries != GRILLED and not Dishes.is_dish(one.carries)
+
+
+# Off to have what the board shows, if there's some for them. Whether they went.
+func _stops_for(shopper: Dictionary, till: int, meal: String) -> bool:
+	var home := _home()
+	if not _sells_now(till, meal):
+		return false
+	var says := {"do": "says", "id": shopper.id, "words": Promotion.WALKS_IN % Promotion.one_words(meal)}
+	if Dishes.is_dish(meal):
+		if not can_feed(till, meal) or not has_hungry_room() or _in_queue(till).size() >= Dishes.QUEUE:
+			return false
+		_turn_back(shopper)
+		_to_meal(shopper, till, meal)
+		_queue_at(shopper, till)
+		home.change(says)
+		return true
+	var zone := Zones.zone_of(home.state, till)
+	# Nobody leaves their seat for something they'd find nowhere to pay for.
+	if not has_till_for(zone, meal):
+		return false
+	_turn_back(shopper)
+	shopper.merge({"tempted": true, "many": 1, "adds": false, "doing": "in", "paid_for": shopper.carries}, true)
+	_find_goods(shopper, [meal], zone)
+	if shopper.doing != "in":
+		# No way to it.
+		_head_back(shopper)
+	else:
+		home.change(says)
+	return true
+
+
+# Not on their way to a seat or their car any more.
+func _turn_back(shopper: Dictionary) -> void:
+	_leave_seat(shopper)
+	shopper.wait = 0.0
+	for field in ["ends_at", "rerouted"]:
+		shopper.erase(field)
 
 
 # The barbecue.

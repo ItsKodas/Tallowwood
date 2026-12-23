@@ -45,6 +45,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those systems.
+- `Promotion` is what the road sign promotes (up to three things) and the one meal each menu board shows: what may be picked,
+  which till a board is for, the words for all of it, and `lit`, which says what's on offer now and why the rest is dim.
+  `state.promotes`, `state.promoted_by`, each board's `meal` and `state.promo_lit` hold it. The host's `Traffic` works
+  `promo_lit` out once a second and sends it when it changes. Every PC's view only reads it.
 - `Unlocks` is what's open to build: the chapters, the deeds and their tiers, which pay each player points, the stop's
   tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
   `state.chapter`, `state.deeds`, `state.deeds_today`, `state.tiers`, `state.nodes`, `state.spent`, `state.chipped`,

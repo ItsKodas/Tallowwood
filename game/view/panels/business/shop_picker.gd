@@ -344,8 +344,11 @@ func _process(delta: float) -> void:
 class Pick extends ChunkyButton:
 	const ROOM := Vector2(6.0, 4.0)
 	const GAP := 6.0
+	const LINE_GAP := 2.0
 
 	var item: String
+	# A name that's too long goes on two lines, in place of being cut short.
+	var wraps := false
 	# Only what's in sight of this is drawn: there can be hundreds, and each is drawn again every time the list moves.
 	var shows_in: Control
 	# On sale as part of Every dish, Every pastry or Everything here.
@@ -364,8 +367,38 @@ class Pick extends ChunkyButton:
 
 	func _fit() -> void:
 		if is_inside_tree():
-			custom_minimum_size = Vector2(0.0, ceilf(Brush.new(self).line_size(parts).y + ROOM.y * 2.0))
+			var brush := Brush.new(self)
+			var high := brush.line_size(parts).y
+			if wraps and size.x > 0.0:
+				high = maxf(high, _names_high(brush, _names(_name_room(brush))))
+			custom_minimum_size = Vector2(0.0, ceilf(high + ROOM.y * 2.0))
 			queue_redraw()
+
+	# How wide it is says how many lines its name needs.
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_RESIZED and wraps:
+			_fit()
+
+	func _price() -> Array:
+		return [{"words": TillCard.PRICE % Things.ITEMS[item].get("price", 0), "size": ShopPicker.WORDS}]
+
+	func _name_room(brush: Brush) -> float:
+		return size.x - ROOM.x * 2.0 - brush.line_size([parts[0]]).x - brush.line_size(_price()).x - GAP * 2.0
+
+	# Its name as it's written in this much room, a line each.
+	func _names(room: float) -> Array:
+		var name: String = Things.ITEMS[item].name
+		var lines := [name]
+		if wraps and Brush.words_size(name, -1.0, ShopPicker.WORDS).x > room:
+			var words := name.split(" ")
+			var many := words.size()
+			while many > 1 and Brush.words_size(" ".join(words.slice(0, many)), -1.0, ShopPicker.WORDS).x > room:
+				many -= 1
+			lines = [" ".join(words.slice(0, many)), " ".join(words.slice(many))]
+		return lines.map(func(line): return [{"words": Brush.trimmed(line, room, ShopPicker.WORDS), "size": ShopPicker.WORDS}])
+
+	func _names_high(brush: Brush, names: Array) -> float:
+		return names.reduce(func(sum, line): return sum + brush.line_size(line).y, LINE_GAP * (names.size() - 1))
 
 	func _draw() -> void:
 		if shows_in != null and not shows_in.get_global_rect().intersects(get_global_rect()):
@@ -376,13 +409,14 @@ class Pick extends ChunkyButton:
 			fill = fill.lightened(0.2) if is_main else ChunkyButton.LIT
 		brush.box(Rect2(Vector2.ZERO, size), fill, Brush.LIGHT if is_main else PlainLook.HIGHLIGHT if is_covered else PlainLook.FAINT.darkened(0.35))
 		var ink := Brush.DARK if is_main else Brush.LIGHT
-		var price := [{"words": TillCard.PRICE % Things.ITEMS[item].get("price", 0), "size": ShopPicker.WORDS}]
+		var price := _price()
 		var price_size := brush.line_size(price)
 		var icon := [parts[0]]
 		var icon_size := brush.line_size(icon)
-		var name_room := size.x - ROOM.x * 2.0 - icon_size.x - price_size.x - GAP * 2.0
-		var name := [{"words": Brush.trimmed(Things.ITEMS[item].name, name_room, ShopPicker.WORDS), "size": ShopPicker.WORDS}]
-		var name_size := brush.line_size(name)
+		var names := _names(_name_room(brush))
+		var name_at := (size.y - _names_high(brush, names)) / 2.0
 		brush.line(icon, Vector2(ROOM.x, (size.y - icon_size.y) / 2.0).round())
-		brush.line(name, Vector2(ROOM.x + icon_size.x + GAP, (size.y - name_size.y) / 2.0).round(), ink)
+		for name: Array in names:
+			brush.line(name, Vector2(ROOM.x + icon_size.x + GAP, name_at).round(), ink)
+			name_at += brush.line_size(name).y + LINE_GAP
 		brush.line(price, Vector2(size.x - ROOM.x - price_size.x, (size.y - price_size.y) / 2.0).round(), ink if is_main else TillCard.PRICE_COLOR)

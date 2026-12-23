@@ -17,11 +17,14 @@ const TIGHT_GAP := 4
 # Notes that always stay, however full the card is: who's left, what wages came to, and the town's news.
 const KEEPS := ["staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
-const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "stopped",
+const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
 	"closed", "passed_out", "news", "stored_for"]
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
 const MORE_SOLD := "%d more things"
+const SIGN_BROUGHT := "The sign brought in %d %s."
+const BOARDS_SOLD := "The menu boards sold %s."
+const LET_DOWN := "%d %s found the sign's %s gone."
 
 var _report := {}
 var _sore_until := 0.0
@@ -179,6 +182,21 @@ static func noted(report: Dictionary) -> Array:
 		out.append(["no_space", "%d wanted to, but there was nowhere left to park." % report.no_space])
 	if report.no_way > 0:
 		out.append(["no_way", "%d couldn't get to the storage. Clear its green side, or turn it around." % report.no_way])
+	# What the road sign promotes brought in, and who came for some of it and found none.
+	var brought: int = report.get("sign_brought", 0)
+	if brought > 0:
+		out.append(["sign_brought", SIGN_BROUGHT % [brought, "driver" if brought == 1 else "drivers"]])
+	var by_boards: Dictionary = report.get("boards_sold", {})
+	if not by_boards.is_empty():
+		out.append(["boards_sold", BOARDS_SOLD % Things.names(Promotion.counted(by_boards))])
+	var let_down: Dictionary = report.get("let_down", {})
+	if not let_down.is_empty():
+		var many: int = let_down.values().reduce(func(sum, one): return sum + one, 0)
+		# Two pies can be called the same on the sign.
+		var gone := {}
+		for item in let_down:
+			gone[Promotion.said_words(item)] = true
+		out.append(["let_down", LET_DOWN % [many, "driver" if many == 1 else "drivers", Things.names(gone.keys())]])
 	if report.get("drove_on", 0) > 0:
 		out.append(["drove_on", "%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"]])
 	if report.get("wages", 0) > 0:

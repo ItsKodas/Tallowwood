@@ -58,6 +58,16 @@ const SIGN_LINE := 0.24
 const SIGN_WIDE := 1.74
 const SIGN_TOP := 1.82
 const SIGN_INK := Color("3b2f3f")
+# What it promotes goes under that, three lines at most, each this high with this much over it. The third ends where the white
+# board does. A letter's PROMO_ROWS dots high with its edge, whatever hangs under it. Dim ones are in faded ink: the paint's cut
+# out, so it can't be see-through.
+const PROMO_LINE := 0.16
+const PROMO_GAP := 0.02
+const PROMO_ROWS := PixelFont.TALL + 2
+const SIGN_DIM := Color("93858a")
+# The meal's picture on the top of a menu board's front: how big, and how far up and out from its middle (BuildLook.BOARD_AT).
+const MEAL_SIZE := 0.3
+const MEAL_AT := Vector3(0.0, 0.13, -0.026)
 # Hung under a sign while visitors can stop for a rest. Blue and white, like the real ones.
 const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 	"ww..www..ww.www.....w..ww..www..w.",
@@ -355,13 +365,14 @@ func _index(id: int, build: Dictionary, is_in: bool) -> void:
 				_cells.erase(cell)
 
 
-# The lines the road sign shows, top first: the place's name, or with none OPEN or CLOSED; under a name, CLOSED while
-# we're closed; then REST AREA while there's a free seat somewhere nice, open or closed.
+# The lines the road sign shows, top first: the place's name, or with none OPEN or CLOSED; what it promotes (Promotion); under
+# a name, CLOSED while we're closed; then REST AREA while there's a free seat somewhere nice, open or closed.
 static func sign_says(state: Dictionary) -> Array:
 	return sign_rows(state).map(func(row: Dictionary) -> String: return row.text)
 
 
-# The same, as {text, kind}, kind "name", "open", "closed" or "rest", so a place named OPEN is still drawn as a name.
+# The same, as {text, kind}, kind "name", "open", "promo", "promo_dim", "closed" or "rest", so a place named OPEN is still drawn
+# as a name. What's promoted is all dim while we're closed.
 static func sign_rows(state: Dictionary) -> Array:
 	var name: String = state.get("place_name", "")
 	var is_closed: bool = state.get("is_closed", false)
@@ -369,20 +380,31 @@ static func sign_rows(state: Dictionary) -> Array:
 	var out := []
 	if name != "":
 		out.append({"text": name, "kind": "name"})
-		if is_closed:
-			out.append(closed)
 	else:
 		out.append(closed if is_closed else {"text": "OPEN", "kind": "open"})
+	var lit: Array = state.get("promo_lit", Promotion.NOTHING_LIT).things
+	for item: String in state.get("promotes", []):
+		out.append({"text": Promotion.sign_words(item), "kind": "promo" if item in lit and not is_closed else "promo_dim"})
+	if name != "" and is_closed:
+		out.append(closed)
 	if state.get("rest_open", false):
 		out.append({"text": "REST AREA", "kind": "rest"})
 	return out
 
 
-# What each sign says.
+# What each sign says, and what each menu board shows.
 func show_signs(state: Dictionary) -> void:
 	var lines := sign_rows(state)
+	var boards: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
+		if one.build.what == "menu_board":
+			var shows: Dictionary = boards.get(id, {})
+			var showing := [shows.get("meal", ""), shows.get("lit", false), one.build.left > 0]
+			if one.says != showing:
+				one.says = showing
+				_paint_board(one)
+			continue
 		if one.build.what != "sign":
 			continue
 		var says := [lines, one.build.left > 0]
@@ -873,8 +895,8 @@ static func _stakes(build: Dictionary) -> Blocks:
 	return out
 
 
-# The first line goes across the top of the board, with room under it for three more. CLOSED under a name hangs between
-# the posts, and REST AREA under that.
+# The first line goes across the top of the board, with what's promoted under it. CLOSED under a name hangs between the posts,
+# and REST AREA under that.
 func _paint_sign(one: Dictionary) -> void:
 	for face in one.faces:
 		face.queue_free()
@@ -883,6 +905,7 @@ func _paint_sign(one: Dictionary) -> void:
 	var is_unfinished: bool = one.says[1]
 	if is_unfinished:
 		return
+	var promos := 0
 	for i in lines.size():
 		var row: Dictionary = lines[i]
 		var face := MeshInstance3D.new()
@@ -891,6 +914,16 @@ func _paint_sign(one: Dictionary) -> void:
 			face.mesh.size = Vector2(1.38, 0.3)
 			face.material_override = Blocks.keep("sign rest area", _plate_paint.bind(REST_AREA))
 			face.position = Vector3(0.0, 0.34, -0.1)
+		elif row.kind in ["promo", "promo_dim"]:
+			var words := _promo_picture(row.text, row.kind == "promo")
+			var wide := Vector2(words.albedo_texture.get_size())
+			var dot := minf(PROMO_LINE / PROMO_ROWS, SIGN_WIDE / wide.x)
+			face.mesh.size = wide * dot
+			face.material_override = words
+			# The letters go in the middle of the line, and a comma's tail hangs under them.
+			var top := SIGN_TOP - SIGN_LINE - PROMO_GAP - promos * (PROMO_LINE + PROMO_GAP)
+			face.position = Vector3(0.0, top - PROMO_LINE / 2.0 - (wide.y - PROMO_ROWS) * dot / 2.0, -0.13)
+			promos += 1
 		elif i > 0:
 			face.mesh.size = Vector2(1.08, 0.36)
 			face.material_override = Blocks.keep("sign closed", _plate_paint.bind(CLOSED))
@@ -909,6 +942,30 @@ func _paint_sign(one: Dictionary) -> void:
 		one.faces.append(face)
 
 
+# The meal it shows over the top of its front, faded while it's dim, with chalk under it. Blank, there's only the chalk.
+func _paint_board(one: Dictionary) -> void:
+	for face in one.faces:
+		face.queue_free()
+	one.faces = []
+	var meal: String = one.says[0]
+	if meal == "" or one.says[2]:
+		return
+	var is_lit: bool = one.says[1]
+	var face := MeshInstance3D.new()
+	face.mesh = QuadMesh.new()
+	face.material_override = Blocks.keep("board %s %s" % [meal, is_lit], func(): return _flat(Icons.texture(meal) if is_lit else Icons.faded(meal)))
+	var wide := Vector2(face.material_override.albedo_texture.get_size())
+	face.mesh.size = wide * MEAL_SIZE / maxf(wide.x, wide.y)
+	var leaning := Basis(Vector3.RIGHT, BuildLook.BOARD_LEAN)
+	# A quad faces +z, and the front's the other way.
+	face.transform = Transform3D(leaning * Basis(Vector3.UP, PI), BuildLook.BOARD_AT + leaning * MEAL_AT)
+	var front := MeshInstance3D.new()
+	front.mesh = BuildLook.board_front()
+	for part in [front, face]:
+		one.node.add_child(part)
+		one.faces.append(part)
+
+
 # The place's name as painted, kept only while it's the name: {words: material}.
 static var _names := {}
 
@@ -919,8 +976,13 @@ static func _name_picture(words: String) -> StandardMaterial3D:
 	return _names[words]
 
 
+# A line for something promoted, lit or dim.
+static func _promo_picture(words: String, is_lit: bool) -> StandardMaterial3D:
+	return Blocks.keep("sign promo %s %s" % [is_lit, words], _name_paint.bind(words, SIGN_INK if is_lit else SIGN_DIM))
+
+
 # The place's name in the game's letters, painted on the board.
-static func _name_paint(words: String) -> StandardMaterial3D:
+static func _name_paint(words: String, ink := SIGN_INK) -> StandardMaterial3D:
 	var rows := PixelFont.rows_of(words)
 	var wide: int = rows[0].length() if not rows.is_empty() else 1
 	var image := Image.create_empty(wide + 2, rows.size() + 2, false, Image.FORMAT_RGBA8)
@@ -928,7 +990,7 @@ static func _name_paint(words: String) -> StandardMaterial3D:
 	for y in rows.size():
 		for x in rows[y].length():
 			if rows[y][x] == "#":
-				image.set_pixel(x + 1, y + 1, SIGN_INK)
+				image.set_pixel(x + 1, y + 1, ink)
 	return _flat(ImageTexture.create_from_image(image))
 
 

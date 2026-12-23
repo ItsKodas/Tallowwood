@@ -5,7 +5,7 @@ extends ChunkyPanel
 # sells, as small tiles that wrap: each thing's icon and what a driver pays for one (or the words, for Every dish and Everything here) and an x that
 # takes it off, and on a good's, its Keep back, as "Keep 50" and a button in two halves, - and +, so every number shows at once. Edit, on a line of its own over
 # them, opens everything it could sell in a window of its own (SellPanel). Every click asks the host to set a value, never to flip one, so two friends clicking the same
-# tile agree.
+# tile agree. Last is a row for each menu board that's for this till (Promotion), with the meal it shows.
 
 # The pointer's come onto it, or gone: its till is outlined on the land while it's on it.
 signal hovered(till: int, is_in: bool)
@@ -59,6 +59,14 @@ const TAKE_AND_SERVE := "Take and serve"
 const TAKE_ORDERS := "Take orders only"
 const PAYS_LATER := "Pay when the food arrives."
 const CHIP_WORDS := {Tills.EVERY_DISH: "Every dish", Tills.EVERY_PASTRY: "Every pastry", Tills.EVERYTHING: "Everything here"}
+const BOARD := "Menu board"
+const BOARD_N := "Menu board %d"
+const NO_MEAL := "None"
+const BLANK := "Shows nothing: pick a meal sold here"
+# In place of that, once it's clicked and this till sells no meals.
+const NO_MEALS_HERE := "No meals are sold here yet."
+# Letters in a name, over which a menu board's button says it as the road sign does, with all of it on a line under.
+const LONG_NAME := 30
 const EDGE := Color("7d7280")
 
 var till: int
@@ -83,17 +91,26 @@ var keep_boxes := {}
 var ranges := {}
 var _until_range := 0.0
 var edit_button: ChunkyButton
+# {menu board: ChunkyButton}, what each shows. Its grid of meals opens under it.
+var board_buttons := {}
+# {menu board: PickGrid} and {menu board: ChunkyButton}, the grids that are open, and the None over each with a meal to take off.
+var board_grids := {}
+var none_buttons := {}
+# {menu board: true}, whose grids are open, kept when it's drawn again.
+var open_boards := {}
 
 var _body := Chunky.stack([], 6)
 # The list it was drawn from, so a change that leaves the list alone only changes the waiting count.
 var _drawn: Variant = null
 var _drawn_name := ""
+var _drawn_boards := []
 
 
-# kept is {keep_boxes} from the card it takes over from, when the list is drawn again.
+# kept is {keep_boxes, open_boards} from the card it takes over from, when the list is drawn again.
 func _init(till_id: int, kept := {}) -> void:
 	till = till_id
 	keep_boxes = kept.get("keep_boxes", {})
+	open_boards = kept.get("open_boards", {})
 	super([_body], 8.0)
 	line = EDGE
 	custom_minimum_size.x = WIDTH
@@ -104,9 +121,19 @@ func _init(till_id: int, kept := {}) -> void:
 	redraw()
 
 
-# Whether its list or its name has changed since it was drawn.
+# Whether its list, its name, its menu boards or what they show has changed since it was drawn.
 func is_old() -> bool:
-	return Tills.list_of(Session.state, till) != _drawn or Tills.name_of(Session.state, till) != _drawn_name
+	return Tills.list_of(Session.state, till) != _drawn or Tills.name_of(Session.state, till) != _drawn_name or _boards_now() != _drawn_boards
+
+
+# Whether it was drawn with this menu board on it.
+func has_board(id: int) -> bool:
+	return board_buttons.has(id)
+
+
+# Each menu board that's for this till and the meal it shows, "" for blank, as [[id, meal]].
+func _boards_now() -> Array:
+	return Promotion.boards_of(Session.state, till).map(func(id): return [id, Promotion.board_meal(Session.state, id)])
 
 
 func redraw() -> void:
@@ -119,6 +146,9 @@ func redraw() -> void:
 	offs = {}
 	keep_boxes = {}
 	ranges = {}
+	board_buttons = {}
+	board_grids = {}
+	none_buttons = {}
 	var state := Session.state
 	var build: Dictionary = state.builds.get(till, {})
 	if build.is_empty():
@@ -126,6 +156,7 @@ func redraw() -> void:
 	var list := Tills.list_of(state, till)
 	_drawn = list.duplicate(true)
 	_drawn_name = Tills.name_of(state, till)
+	_drawn_boards = _boards_now()
 	title = Chunky.label(_drawn_name, Brush.WORDS + 1)
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	rename_button = IconButton.new("pencil")
@@ -155,6 +186,8 @@ func redraw() -> void:
 		_body.add_child(_sells(listed))
 	if not keep_boxes.is_empty():
 		_body.add_child(Chunky.paragraph(KEEP_MEANS, WIDTH - 16.0, WORDS, Chunky.FAINT))
+	for i in _drawn_boards.size():
+		_body.add_child(_board(_drawn_boards[i][0], _drawn_boards[i][1], BOARD if _drawn_boards.size() == 1 else BOARD_N % (i + 1)))
 	for good in keep_boxes:
 		if going.has(good) and is_instance_valid(going[good]):
 			keep_boxes[good].take_over(going[good])
@@ -311,6 +344,62 @@ func _tile(thing: String) -> ChunkyPanel:
 		tile.tooltip_text = (MOSTLY if Tills.is_box(Session.state.builds[till]) else SELLS_FOR) % [words_for(thing), Things.ITEMS[thing].price]
 	tiles[thing] = tile
 	return tile
+
+
+# A menu board: what it shows, on a button that opens the meals this till sells, and None, to pick from.
+func _board(id: int, meal: String, called: String) -> Control:
+	var words := Chunky.label(called, WORDS)
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var name: String = Things.ITEMS[meal].name if meal != "" else NO_MEAL
+	var is_long := name.length() > LONG_NAME
+	var parts := [{"words": name if not is_long else Promotion.short_name(meal), "size": WORDS}]
+	if meal != "":
+		parts.push_front({"icon": meal})
+	var button := ChunkyButton.new(parts, _open_board.bind(id))
+	button.pad = StorageApp.Chip.ROOM
+	board_buttons[id] = button
+	var out := Chunky.stack([Chunky.row([words, button], 10)], 4)
+	var is_open := open_boards.has(id)
+	var meals := Promotion.meals_at(Session.state, till) if is_open else []
+	var says: PixelLabel = null
+	if meal == "":
+		says = Chunky.label(NO_MEALS_HERE if is_open and meals.is_empty() else BLANK, WORDS, Chunky.FAINT)
+		out.add_child(says)
+	elif is_long:
+		out.add_child(Chunky.paragraph(name, WIDTH - 16.0, WORDS, Chunky.FAINT))
+	if is_open:
+		# One that's blank says None already, and has nothing to take off.
+		if meal != "":
+			var none := ChunkyButton.new([{"words": NO_MEAL, "size": WORDS}], _pick_meal.bind(id, ""))
+			none.pad = StorageApp.Chip.ROOM
+			none.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			none_buttons[id] = none
+			out.add_child(none)
+		var grid := PickGrid.new(meals, [meal], func(item: String): _pick_meal(id, item))
+		grid.looks = func() -> Array: return Promotion.meals_at(Session.state, till) if Session.state.builds.has(till) else []
+		if says != null:
+			# The first meal may turn up while it's open, with nothing else on the card changed.
+			grid.child_entered_tree.connect(func(part: Node) -> void: if part is ShopPicker.Pick: says.text = BLANK)
+		board_grids[id] = grid
+		out.add_child(grid)
+	return out
+
+
+func _open_board(id: int) -> void:
+	if open_boards.has(id):
+		open_boards.erase(id)
+	else:
+		open_boards[id] = true
+	redraw()
+	if board_grids.has(id):
+		board_grids[id].scroll_to()
+
+
+# Not through _ask: what a board shows is no news about what the till sells.
+func _pick_meal(id: int, meal: String) -> void:
+	open_boards.erase(id)
+	Session.ask("board_meal", {"id": id, "meal": meal})
+	redraw()
 
 
 # What a good's Keep is for, over the word as over its number.

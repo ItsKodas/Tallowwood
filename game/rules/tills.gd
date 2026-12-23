@@ -119,6 +119,12 @@ static func stock_in(state: Dictionary, zone: int, item: String) -> int:
 	return shop_storage(state, zone).reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, item), 0)
 
 
+# How many of this the zone has for one more customer: past what's kept, and what drivers are on their way to pay for there
+# (carried: {zone: {item: many}}). Homestead.on_offer goes by the same.
+static func spare_in(state: Dictionary, zone: int, item: String, carried: Dictionary) -> int:
+	return stock_in(state, zone, item) - state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)
+
+
 # Everything the zone's shop storage holds, as {item: many}, for going through many items at once.
 static func stock(state: Dictionary, zone: int) -> Dictionary:
 	var out := {}
@@ -160,6 +166,8 @@ static func sells(state: Dictionary, id: int) -> Array:
 # What a till lists by name that its zone can sell: a hot dish only with a hotbox there (dishes_kept), so a counter with none
 # is never staffed, stocked or shown open for one nobody can fetch. The list itself keeps what the player ticked.
 static func listed_here(state: Dictionary, zone: int, list: Dictionary) -> Array:
+	if not list.items.any(Dishes.is_hot):
+		return list.items.duplicate()
 	var kept := dishes_kept(state, zone)
 	return list.items.filter(func(item): return not Dishes.is_hot(item) or item in kept)
 
@@ -221,6 +229,23 @@ static func is_open(state: Dictionary, id: int) -> bool:
 	if is_box(build):
 		return build.left <= 0
 	return Dishes.why_counter_closed(state, id) == ""
+
+
+# sells and is_open, each worked out once a till for whoever asks many times at one moment. The answers are kept in seen: start
+# with {}, hand the same one to every question, then drop it, as it's wrong once anything changes. Don't change what sells_once
+# gives.
+static func sells_once(state: Dictionary, id: int, seen: Dictionary) -> Array:
+	var kept: Dictionary = seen.get_or_add("sells", {})
+	if not kept.has(id):
+		kept[id] = sells(state, id)
+	return kept[id]
+
+
+static func is_open_once(state: Dictionary, id: int, seen: Dictionary) -> bool:
+	var kept: Dictionary = seen.get_or_add("open", {})
+	if not kept.has(id):
+		kept[id] = is_open(state, id)
+	return kept[id]
 
 
 # Why a counter or bell says CLOSED over it and on hover, or "" for OPEN: shut by itself, the whole place closed at the

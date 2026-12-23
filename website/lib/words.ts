@@ -78,6 +78,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["Scrap and smelting", "Break down old metal, melt it and pour it yourself."],
       ["A cab that waits", "Wal stays put until you're ready to go home."],
       ["One stockpile", "One kind to build for everything, and you choose what each one holds."],
+      ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
       ["Locals in town", "People stroll the main street, look in the windows and stop for a chat, then head home before the shops shut."],
     ],
   },
