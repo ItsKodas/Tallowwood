@@ -100,7 +100,7 @@ const IN_THE_CAB := "You're in the cab."
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
-	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -261,6 +261,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
 	Sharpening.drop_bad(state)
+	var had_lease: bool = state.get("mine") is Dictionary and state.mine.get("lease") is bool and state.mine.lease
 	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
@@ -330,11 +331,13 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
+	if had_lease:
+		old_lines.append(MineState.NO_LEASE)
 	# Only if they'd have been in it.
-	if lanterns_from_old >= 0 and state.mine.lease:
-		old_lines.append(Lease.NEW_HILL)
+	if lanterns_from_old >= 0 and had_lease:
+		old_lines.append(MineState.NEW_HILL)
 		if lanterns_from_old > 0:
-			old_lines.append(Lease.LANTERNS_BACK)
+			old_lines.append(MineState.LANTERNS_BACK)
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
@@ -947,6 +950,8 @@ func arrive(name: String, look: Dictionary) -> void:
 		today.been_here.append(name)
 	if not was_here:
 		change({"do": "came", "name": name})
+	# If a friend's borrowed their pickaxe, they've got it back.
+	digging.look_at_hook()
 
 
 # Away, from wherever they were, and back at the stop next time, with no fare home.
@@ -1256,8 +1261,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return taxi.coming(name)
 		"taxi_go":
 			return taxi.go(name)
-		"mine_lease":
-			return digging.take_lease(name, args.cost) if _are(args, {"cost": TYPE_INT}) else NONSENSE
+		"mine_told":
+			# Wal's told them about the mine, or they've heard enough.
+			if not state.people[name].get("knows_mine", false):
+				set_person(name, {"knows_mine": true})
+			return ""
 		"buy":
 			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
 				return NONSENSE

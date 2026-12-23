@@ -4,7 +4,7 @@ extends RefCounted
 # What my hands can do in the mine, as TownHands is for town. Hands stands down away from the stop, so Main sends the F key and the
 # mouse button here instead, except with the Off hand picked, when a click's for my light. The hint, F and a click all go by target(), so
 # they always agree. F, a click, or Use ahead does the next thing there is to do at the deposit I'm facing: held down, the pickaxe
-# keeps swinging. With the mouse on any other rock it's that a click digs, and F takes down a lantern if one's more in front of me than
+# keeps swinging, though a copper one only bounces off, but for a fallen rock that's cracked. With the mouse on any other rock it's that a click digs, and F takes down a lantern if one's more in front of me than
 # the deposit is (see DigHands). Then the hint has both.
 
 # F or a click at a deposit whose wedges can be set or struck: Main opens its strip.
@@ -20,6 +20,18 @@ signal got(gives: Dictionary, at: Vector2)
 
 const HOP_IN := "Hop in, to go home"
 const NEEDS_PICKAXE := "You need your pickaxe"
+const NEEDS_BRONZE := "You need a bronze pickaxe to break it up"
+const LIGHT_LAMP := "Light the lamp"
+const LIGHT_LANTERN := "Light the lantern"
+const LOOK_IN_CART := "Take the ore out of the cart"
+# What to do about it, for whoever's only got copper: while the way in's shut, and once it's open.
+const ON_HOOK := "%s's pickaxe is on the hook by the mouth. You can borrow it."
+const ASK_FRIEND := "%s can crack it with bronze, then you can help."
+const NEXT_IS := "Wal's page on your phone says what's next."
+const OWN_BRONZE := "You'll need a bronze pickaxe to dig in here."
+const STONE_LOST := "No room for all the stone, so some's lost."
+# How near the mouse has to be to something up off the ground to be on it, in tiles.
+const ON_IT := 0.45
 const CLOSER := "Get closer"
 const HANG_CLOSER := "Get closer to hang it there"
 const LIGHT_ON := "Turn your light on to find its crack"
@@ -46,6 +58,8 @@ static var _learnt := 0
 # Where a spot in the window is in the mine's own cells, on the rock if that's in the way, or null with the mouse on something else. See
 # MineLook.under.
 var rock_under: Callable
+# The line from a spot in the window into the mine, as PixelScreen.line_through has it, for what's up off the ground.
+var line_under: Callable
 var dig: DigHands
 var _folks: Folks
 # Whether the mouse button's down on the mine, and where the mouse is.
@@ -62,6 +76,8 @@ var _digs := false
 # Whether I've been told there's a lantern on it, since the button went down.
 var _has_told := false
 var _digs_at := {}
+# A copper pickaxe has bounced off since the button or key went down, so it doesn't go on and on.
+var _has_bounced := false
 # Which way I faced as a key was held down to dig ahead of me, or null.
 var _key_way: Variant = null
 # Whether F went down on nothing it could use, so holding it digs, or else the deposit it went down on to swing at, or NOWHERE. It's for nothing else
@@ -86,17 +102,120 @@ func is_in() -> bool:
 	return Session.is_in() and _folks.place == Mine.IN_MINE and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE
 
 
-# What F does now: {"cab": true} to hop in and go home, {"first": which deposit}, {"lantern": which to take down}, or {} for nothing.
+# What F does now: {"cab": true} to hop in and go home, {"first": which deposit}, {"lantern": which to light or take down}, one of
+# {"lamp"}, {"cart"} and {"hook"} for what's in the yard, or {} for nothing.
 func target() -> Dictionary:
 	if not is_in():
 		return {}
 	if can_hop_in():
 		return {"cab": true}
-	var ore := pick(_folks.spot, _folks.facing)
-	var lantern := dig.lantern_ahead()
-	if not lantern.is_empty() and lantern.score < ore.get("score", INF):
-		return lantern
-	return ore
+	var best := pick(_folks.spot, _folks.facing)
+	for other: Dictionary in [dig.lantern_ahead(), _yard_ahead()]:
+		if not other.is_empty() and other.score < best.get("score", INF):
+			best = other
+	return best
+
+
+# What there is to use in the yard, by where each is: {"lamp", "cart" or "hook": where it is up off the ground}.
+static func yard_things(state: Dictionary, me: String) -> Dictionary:
+	var out := {}
+	var mine: Dictionary = state.get("mine", {})
+	if not mine.get("lamp", false):
+		out.lamp = Vector3(Mine.MOUTH_LAMP.x, MineLook.LAMP_HIGH, Mine.MOUTH_LAMP.y)
+	if not mine.get("has_cart", false):
+		var cart := Rect2(Mine.CART).get_center()
+		out.cart = Vector3(cart.x, 0.4, cart.y)
+	if CrewHook.is_lent_to(state, me) or CrewHook.whose(state) != "" and CrewHook.why_not(state, me) == "":
+		out.hook = Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y)
+	return out
+
+
+# The one of those in reach that's most in front of me: {which: true, "score"}, or {}.
+func _yard_ahead() -> Dictionary:
+	var best := {}
+	var all := yard_things(Session.state, Session.me)
+	for which: String in all:
+		var at := Vector2(all[which].x, all[which].z)
+		var its_score := score(_folks.spot, _folks.facing, at)
+		if _is_in_reach(which, at) and its_score < best.get("score", INF) \
+				and (at.distance_to(_folks.spot) < DigHands.BY_ME or rad_to_deg(absf(angle_difference(_folks.facing, (at - _folks.spot).angle()))) < DigHands.TAKES_WITHIN):
+			best = {which: true, "score": its_score}
+	return best
+
+
+func _is_in_reach(which: String, at: Vector2) -> bool:
+	return Plot.far_from(_folks.spot, Mine.CART) <= Digging.DIGS_WITHIN if which == "cart" else at.distance_to(_folks.spot) <= Homestead.REACH
+
+
+# The one the mouse is on, {which: true} as target has them, or a dark lantern, or {}.
+func _on_thing() -> Dictionary:
+	var line: Variant = line_under.call(_pointer) if line_under.is_valid() else null
+	if line == null:
+		return {}
+	var all := yard_things(Session.state, Session.me)
+	for which: String in all:
+		if _is_on(line, all[which], ON_IT * (1.8 if which == "cart" else 1.0)):
+			return {which: true}
+	var lanterns := Lanterns.all(Session.state)
+	for cell in Lanterns.around(Session.state, _folks.spot, Homestead.REACH + 2.0):
+		var at := Lanterns.spot_of(cell, lanterns[cell])
+		if not Lanterns.is_lit(lanterns[cell]) and _is_on(line, Vector3(at.x, 0.2 if lanterns[cell] % Lanterns.DARK == Lanterns.STANDS else LanternLook.HANGS_AT + 0.25, at.y), ON_IT):
+			return {"lantern": cell}
+	return {}
+
+
+static func _is_on(line: Array, at: Vector3, within: float) -> bool:
+	var towards: Vector3 = line[1].normalized()
+	var to: Vector3 = at - line[0]
+	return (to - towards * to.dot(towards)).length() < within
+
+
+# What using one of them does, for the hint, or "" for a deposit.
+func _thing_words(now: Dictionary) -> String:
+	if now.has("lantern"):
+		return DigHands.TAKE_IT if Lanterns.is_lit(Lanterns.all(Session.state).get(now.lantern, Lanterns.STANDS)) else LIGHT_LANTERN
+	if now.has("hook"):
+		return CrewHook.PUT_BACK % CrewHook.loan(Session.state).of if CrewHook.is_lent_to(Session.state, Session.me) else CrewHook.TAKE % CrewHook.whose(Session.state)
+	return LIGHT_LAMP if now.has("lamp") else LOOK_IN_CART if now.has("cart") else ""
+
+
+# Uses it. Whether it was one of them.
+func _use_thing(now: Dictionary) -> bool:
+	if now.has("lantern"):
+		Session.ask("lantern_take" if Lanterns.is_lit(Lanterns.all(Session.state).get(now.lantern, Lanterns.STANDS)) else "lantern_light", {"cell": now.lantern})
+	elif now.has("hook"):
+		Session.ask("hook_put" if CrewHook.is_lent_to(Session.state, Session.me) else "hook_take")
+	elif now.has("lamp"):
+		Session.ask("lamp_light")
+	elif now.has("cart"):
+		Session.ask("cart_take")
+	else:
+		return false
+	return true
+
+
+# Whether I've any pickaxe in my hands, and whether that gets anywhere with a tile of rock.
+func _has_pick() -> bool:
+	return Things.kind_of(_folks.held) == Things.PICKAXE
+
+
+func _clears(cell: Vector2i) -> bool:
+	return MineState.clears(Session.state, Session.me, _folks.held, cell)
+
+
+func _digs_here() -> bool:
+	return MineState.digs(Session.state, Session.me, _folks.held)
+
+
+# That it's too hard for copper, and what to do about that.
+static func too_soft(state: Dictionary, me: String) -> String:
+	var on_hook := CrewHook.whose(state)
+	var more := ON_HOOK % on_hook if on_hook != "" else OWN_BRONZE
+	if on_hook == "" and not MineState.is_open(state):
+		var friends: Array = state.people.keys().filter(func(name: String) -> bool:
+			return name != me and Homestead.where_of(state, name) == Mine.IN_MINE and MineState.has_digger(state, name))
+		more = NEXT_IS if friends.is_empty() else ASK_FRIEND % friends[0]
+	return "%s %s" % [Digging.TOO_SOFT, more]
 
 
 # The deposit I'm at, or NOWHERE. A lantern that's more in front of me has F, but a click's still for the deposit.
@@ -180,16 +299,16 @@ func hint() -> Array:
 
 # What F does, or what's wanted before it can.
 func _f_hint(now: Dictionary) -> Array:
-	if now.has("lantern"):
-		return [Keys.part("use_facing"), {"words": DigHands.TAKE_IT}]
+	if _thing_words(now) != "":
+		return [Keys.part("use_facing"), {"words": _thing_words(now)}]
 	var first := _first if _first != Mine.NOWHERE else _one_ahead()
 	if first == Mine.NOWHERE:
 		return []
 	var words := ""
 	match Splitting.stage(Splitting.at(Session.state, first), Splitting.shape(Session.state, first)):
 		Splitting.COLLECT:
-			if not MineState.digs(_folks.held):
-				return [{"words": NEEDS_PICKAXE}]
+			if not _digs_here():
+				return [{"words": NEEDS_BRONZE if not MineState.has_digger(Session.state, Session.me) else NEEDS_PICKAXE}]
 			words = COLLECT_IT
 		Splitting.READ:
 			var help := _help_to_read(first)
@@ -211,10 +330,12 @@ func _click_hint() -> Array:
 		if hang.is_empty() or hang.why != "":
 			return []
 		return [{"words": DigHands.STAND_IT if hang.way == Lanterns.STANDS else DigHands.HANG_IT}]
-	if not MineState.digs(_folks.held) or not _means_rock():
+	if not _has_pick() or not _means_rock():
 		return []
 	if Lanterns.is_on(Session.state, dig.meant.cell):
 		return [{"words": DigHands.TAKE_FIRST}] if _digs and dig.is_near() else []
+	if dig.can_dig() and not _clears(dig.meant.cell):
+		return [{"words": Digging.TOO_SOFT.trim_suffix(".")}]
 	return [{"words": DigHands.DIG if dig.can_dig() else Digging.why_not_dig(dig.meant.cell).get_slice(".", 0)}]
 
 
@@ -231,7 +352,7 @@ func marks() -> Array:
 	if _folks.held == Lanterns.ITEM:
 		var hang := dig.would_hang(_at())
 		return [hang.get("mark", {}), hang.get("why", "") != ""]
-	return [dig.meant if MineState.digs(_folks.held) and _means_rock() else {}, not dig.can_dig()]
+	return [dig.meant if _has_pick() and _means_rock() else {}, not dig.can_dig() or not _clears(dig.meant.cell)]
 
 
 # Where the mouse is, or null while it's on something that isn't the mine. See rock_under.
@@ -262,8 +383,8 @@ func use() -> bool:
 	_look(now.get("first", Mine.NOWHERE))
 	_f_digs = false
 	_f_first = Mine.NOWHERE
-	if now.has("lantern"):
-		Session.ask("lantern_take", {"cell": now.lantern})
+	_has_bounced = false
+	if _use_thing(now):
 		return true
 	var ahead := _one_ahead() if _first == Mine.NOWHERE else Mine.NOWHERE
 	if ahead != Mine.NOWHERE:
@@ -278,10 +399,10 @@ func use() -> bool:
 func _do_next() -> bool:
 	match _stage():
 		Splitting.COLLECT:
-			if MineState.digs(_folks.held):
+			if _digs_here():
 				_wants_one = true
 			else:
-				said.emit(NEEDS_PICKAXE + ".")
+				said.emit((NEEDS_BRONZE if not MineState.has_digger(Session.state, Session.me) else NEEDS_PICKAXE) + ".")
 			return true
 		Splitting.READ:
 			said.emit(_help_to_read(_first) + ".")
@@ -301,21 +422,36 @@ func press(is_down: bool) -> void:
 	_is_pressed = is_down
 	_digs = false
 	_has_told = false
+	_has_bounced = false
 	if not is_down or not is_in():
 		return
 	dig.look(_at())
 	_look(_at_first())
+	var thing := _on_thing()
+	if not thing.is_empty():
+		var at := Lanterns.spot_of(thing.lantern, Lanterns.all(Session.state)[thing.lantern]) if thing.has("lantern") else Vector2.INF
+		for which: String in yard_things(Session.state, Session.me):
+			if thing.has(which):
+				var there: Vector3 = yard_things(Session.state, Session.me)[which]
+				at = Vector2(there.x, there.z)
+		var is_near := dig.is_in_reach(thing.lantern) if thing.has("lantern") else _is_in_reach(thing.keys()[0], at)
+		if is_near:
+			_use_thing(thing)
+			_is_pressed = false
+		else:
+			said.emit(CLOSER + ".")
+		return
 	if _folks.held == Lanterns.ITEM:
 		_press_lantern()
 		return
-	if MineState.digs(_folks.held) and _means_rock():
+	if _has_pick() and _means_rock():
 		_digs = true
 		return
 	# On a deposit itself, that's the one it's for, whichever I'm facing.
 	var on := Mine.deposit_at(dig.meant.get("cell", Mine.NOWHERE))
 	if on != Mine.NOWHERE and dig.is_near():
 		_look(on)
-		if MineState.digs(_folks.held) and _stage() == Splitting.READ:
+		if _has_pick() and _stage() == Splitting.READ:
 			struck.emit(dig.meant, true)
 			said.emit(Digging.why_not_dig(dig.meant.cell))
 			return
@@ -376,15 +512,17 @@ func _tell_enough() -> void:
 
 # As Hands does it at the stop: the swing starts, lands part way, and goes on to the next while the button or a key's held.
 func _step_pickaxe(seconds: float) -> void:
-	var has_pickaxe := MineState.digs(_folks.held)
+	var has_pickaxe := _has_pick()
 	var by_f := _folks.keys.are_free() and Input.is_action_pressed("use_facing")
 	_f_digs = _f_digs and by_f
 	if not by_f:
 		_f_first = Mine.NOWHERE
 	var by_ahead := _folks.keys.are_free() and Input.is_action_pressed("use_ahead")
+	if not (_is_pressed or by_ahead or by_f):
+		_has_bounced = false
 	var by_key := by_ahead or _f_first != Mine.NOWHERE and _f_first == _first
-	var wants_ore: bool = (_wants_one or _is_pressed or by_key) and has_pickaxe and _stage() == Splitting.COLLECT and not _digs
-	var wants_rock := has_pickaxe and _step_dig((by_ahead or _f_digs) and _first == Mine.NOWHERE, seconds)
+	var wants_ore: bool = (_wants_one or _is_pressed or by_key) and _digs_here() and _stage() == Splitting.COLLECT and not _digs
+	var wants_rock := has_pickaxe and not _has_bounced and _step_dig((by_ahead or _f_digs) and _first == Mine.NOWHERE, seconds)
 	if _swing <= 0.0 and (wants_ore or wants_rock):
 		_swing = 1.0
 		_has_hit = false
@@ -408,6 +546,11 @@ func _step_pickaxe(seconds: float) -> void:
 				Session.ask("ore_collect", {"first": _swings_at})
 		elif Mine.is_rock(_digs_at.cell) and dig.is_in_reach(_digs_at.cell):
 			# Walked off mid-swing, it only hits air. Heard and seen as it lands, whatever the host thinks of it.
+			if not _clears(_digs_at.cell):
+				_has_bounced = true
+				struck.emit(_digs_at, true)
+				said.emit(too_soft(Session.state, Session.me))
+				return
 			struck.emit(_digs_at, false)
 			Session.ask("dig", {"cell": _digs_at.cell})
 
@@ -455,7 +598,10 @@ func heard(change: Dictionary) -> void:
 	if change.has("paid"):
 		var gives: Dictionary = change.paid.get(Session.me, {})
 		if is_in() and gives.values().any(func(many: int) -> bool: return many > 0):
-			got.emit(_only_some(gives), Rect2(Deposits.tiles(change.gone, change.was)).get_center())
+			got.emit(_only_some(gives), Rect2(Deposits.tiles(change.gone, change.was)).get_center() if change.has("gone")
+				else Rect2(Mine.CART).get_center() if change.field == "has_cart" else Vector2(change.key) + Vector2.ONE * 0.5)
+		if change.get("was", Hill.FLOOR) == Hill.FALLEN and not gives.is_empty() and gives != Digging.ROCK_GIVES:
+			said.emit(STONE_LOST)
 	elif change.field == "deposits" and change.get("did", "") == "seen":
 		if change.by == Session.me and change.value.seen.size() == Deposits.THIRDS:
 			_learnt += 1

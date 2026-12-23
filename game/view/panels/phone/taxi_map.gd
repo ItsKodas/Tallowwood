@@ -2,7 +2,7 @@ class_name TaxiMap
 extends Control
 
 # Wal's map: the stop, the highway, Tallowwood and the old mine at Hollow Hill, painted in chunky pixels, with his cab on it wherever
-# it's got to. Clicking a place picks it, and TaxiApp rings for a cab there. A place the stop can't go to yet is darker, with a padlock.
+# it's got to. Clicking a place picks it, and TaxiApp rings for a cab there.
 
 signal picked(place: String)
 
@@ -35,10 +35,8 @@ const HOLE := Color("1d1822")
 const TIMBER := Color("a87c54")
 const WALLS: Array[Color] = [Color("e8d3ae"), Color("d9a074"), Color("b9c4b0")]
 const ROOFS: Array[Color] = [Color("a4523c"), Color("7f8f9a"), Color("c07a3e")]
-const LOCK := [".###.", "#...#", "#...#", "#####", "##.##", "#####"]
-const SHUT := Color(0.42, 0.42, 0.5)
 
-# {place: {"name", "tip", "is_shut"}}
+# {place: {"name", "tip"}}
 var places := {}:
 	set(value):
 		if places != value:
@@ -58,8 +56,6 @@ var cabs := []:
 var _hover := ""
 var _each := 2.0
 var _land: ImageTexture
-# The mine again, for when it's shut.
-var _shut: ImageTexture
 
 
 func _init() -> void:
@@ -185,9 +181,6 @@ func _draw() -> void:
 	brush.picture(_land, Vector2.ZERO)
 	for place: String in PLACES:
 		var rect := rect_of(place)
-		if places[place].is_shut:
-			brush.picture(_shut, rect.position)
-			_draw_lock(rect.get_center())
 		if place == picked_place:
 			_draw_ring(rect, Brush.LIGHT)
 		elif place == _hover and Taxi.RANKS.has(place):
@@ -196,8 +189,7 @@ func _draw() -> void:
 	for at: Vector2 in cabs:
 		brush.picture(icon, at * size - icon.get_size() * _each * Vector2(0.5, 0.7))
 	for place: String in PLACES:
-		var color := PlainLook.FAINT if places[place].is_shut else Brush.LIGHT
-		Brush.write_edged(self, places[place].name, _name_at(place) + Vector2(0.0, Brush.line_up(WORDS)), color, WORDS)
+		Brush.write_edged(self, places[place].name, _name_at(place) + Vector2(0.0, Brush.line_up(WORDS)), Brush.LIGHT, WORDS)
 
 
 func _name_wide(place: String) -> float:
@@ -220,15 +212,6 @@ func _draw_ring(rect: Rect2, color: Color) -> void:
 		draw_rect(edge, color)
 
 
-func _draw_lock(middle: Vector2) -> void:
-	var corner := Brush.snapped_on(self, middle - Vector2(LOCK[0].length(), LOCK.size()) * _each / 2.0)
-	draw_rect(Rect2(corner, Vector2(LOCK[0].length(), LOCK.size()) * _each).grow(_each), Brush.DARK)
-	for y in LOCK.size():
-		for x in LOCK[y].length():
-			if LOCK[y][x] == "#":
-				draw_rect(Rect2(corner + Vector2(x, y) * _each, Vector2.ONE * _each), Brush.LIGHT)
-
-
 # The picture, a dot for each chunky pixel, painted again only when their size changes.
 func _paint() -> void:
 	if not is_inside_tree():
@@ -240,14 +223,6 @@ func _paint() -> void:
 		return
 	var land := painted(cells)
 	_land = ImageTexture.create_from_image(land)
-	# Only the hill's darker, not the grass round it.
-	var big := Vector2i(PLACES[Mine.IN_MINE].size)
-	var shut := Image.create_empty(big.x, big.y, false, Image.FORMAT_RGBA8)
-	_paint_hill(shut, Vector2i.ZERO, RandomNumberGenerator.new())
-	for y in shut.get_height():
-		for x in shut.get_width():
-			shut.set_pixel(x, y, shut.get_pixel(x, y) * SHUT)
-	_shut = ImageTexture.create_from_image(shut)
 	queue_redraw()
 
 

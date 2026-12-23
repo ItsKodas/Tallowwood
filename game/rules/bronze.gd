@@ -42,15 +42,10 @@ static func mould(kind: String) -> String:
 	return kind + "_mould"
 
 
-# Whether the way into the mine's open. For now that's having the lease.
-static func is_mine_open(state: Dictionary) -> bool:
-	return Lease.is_held(state)
-
-
 # Whether Bert has this mould in. The pickaxe's always there, so nobody's ever stuck, and the others wait for the mine, so the
 # first of the metal goes where it matters.
 static func is_in(state: Dictionary, item: String) -> bool:
-	return item == Bronze.mould(Things.PICKAXE) or is_mine_open(state)
+	return item == Bronze.mould(Things.PICKAXE) or MineState.is_open(state)
 
 
 static func price(state: Dictionary, item: String) -> int:

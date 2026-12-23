@@ -24,7 +24,9 @@ const HOLLOW := 4
 # The same, but a cavern that was there before anybody dug.
 const CAVERN := 5
 const HOLLOWS := [HOLLOW, CAVERN]
-# After these, a tile's part of a lump of ore: see Deposits.
+# After these, a tile's part of a lump of ore: see Deposits. But for this one between them: a great rock that came down across the way
+# in, one on each of the mouth's tiles (see Mine.mouth). They're only ever there, and once all of them are floor the mine's open.
+const FALLEN := 7
 
 const BLOCK := 64
 # How far the hill goes to either side and back, which is hours of digging. Past here it's all hard.
@@ -36,7 +38,9 @@ const FIRST := Rect2i(0, 0, 88, 50)
 # The blocks that's in, which every hill has.
 const FIRST_BLOCKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0)]
 # How many swings each takes, everyone's together.
-const SWINGS := {ROCK: 5, CRUMBLY: 2}
+const SWINGS := {ROCK: 5, CRUMBLY: 2, FALLEN: 45}
+# The first of a fallen rock's take bronze, and crack it. Any pickaxe clears the rest away.
+const CRACKS_AFTER := 5
 
 # How deep the hard rock is along the front.
 const FRONT := 2
@@ -144,7 +148,7 @@ static func unmade_near(hill: Dictionary, spot: Vector2, within: float) -> Varia
 	return null
 
 
-# Only the way in and the two old chambers, for before there's a game.
+# Only the two old chambers and the tunnels to them, behind the rocks, for before there's a game.
 static func blank() -> Dictionary:
 	var out := {}
 	for block in FIRST_BLOCKS:
@@ -152,6 +156,7 @@ static func blank() -> Dictionary:
 		out[block].resize(BLOCK * BLOCK)
 		out[block].fill(ROCK)
 		_open_first(block, out[block])
+		_block_mouth(block, out[block])
 	return out
 
 
@@ -172,15 +177,34 @@ static func make(number: int, block: Vector2i) -> PackedByteArray:
 			if block_of(cell) == block:
 				out[in_block(cell)] = HARD
 		_open_first(block, out)
+		_block_mouth(block, out)
 	return out
 
 
-# What's always there, however the rest's made: the tunnels it opens with.
+# What's always there, however the rest's made: the tunnels it opens with. Whether anyone can get to them is the mouth's own.
 static func _open_first(block: Vector2i, rock: PackedByteArray) -> void:
 	for rect: Rect2i in Mine.DRIFTS + Mine.CHAMBERS:
 		for cell in Plot.cells(rect):
-			if block_of(cell) == block:
+			if block_of(cell) == block and not Mine.is_mouth(cell):
 				rock[in_block(cell)] = FLOOR
+
+
+# The rocks across the way in, for a hill nobody's got into.
+static func _block_mouth(block: Vector2i, rock: PackedByteArray) -> void:
+	for cell in Mine.mouth():
+		if block_of(cell) == block:
+			rock[in_block(cell)] = FALLEN
+
+
+# The rocks put back in a hill, or taken out of it.
+static func shut_mouth(hill: Dictionary, is_shut: bool) -> void:
+	for cell in Mine.mouth():
+		make_it(hill, cell, FALLEN if is_shut else FLOOR)
+
+
+# Whether all the rocks are out of the way in.
+static func is_mouth_open(hill: Dictionary) -> bool:
+	return Mine.mouth().all(func(cell: Vector2i) -> bool: return kind_at(hill, cell) == FLOOR)
 
 
 # As it's saved, squeezed small: which blocks there are, and all their rock in that order.
@@ -191,7 +215,7 @@ static func pack(hill: Dictionary) -> Dictionary:
 	return {"blocks": hill.keys(), "rock": rock.compress(FileAccess.COMPRESSION_ZSTD)}
 
 
-# A hill out of a save, or an empty one if there's anything wrong with it. The way in's always there. number is what
+# A hill out of a save, or an empty one if there's anything wrong with it. The tunnels it opens with are always there. number is what
 # any of it that's missing is made from. In saves from before the hill went on for ever it was something else altogether, and that's not kept.
 static func unpack(saved: Variant, number: int) -> Dictionary:
 	var out := unpack_blocks(saved)
@@ -201,6 +225,10 @@ static func unpack(saved: Variant, number: int) -> Dictionary:
 		if not out.has(block):
 			out[block] = make(number, block)
 		_open_first(block, out[block])
+	# There's nothing else those three can be.
+	for cell in Mine.mouth():
+		if kind_at(out, cell) != FLOOR:
+			make_it(out, cell, FALLEN)
 	return out
 
 
@@ -213,7 +241,7 @@ static func unpack_blocks(saved: Variant) -> Dictionary:
 		return {}
 	var rock: PackedByteArray = saved.rock.decompress(saved.blocks.size() * many, FileAccess.COMPRESSION_ZSTD)
 	# Every kind a tile can be.
-	var kinds := range(Deposits.PART + 1) + range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0))
+	var kinds := range(Deposits.PART + 1) + [FALLEN] + range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0))
 	if kinds.reduce(func(sum: int, kind: int) -> int: return sum + rock.count(kind), 0) != saved.blocks.size() * many:
 		return {}
 	var out := {}

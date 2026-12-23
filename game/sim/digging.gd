@@ -1,14 +1,18 @@
 class_name Digging
 extends RefCounted
 
-# The host's side of the mine: getting people there and home again, the light they're lent, the rock they dig out, the lanterns they
-# hang, and the deposits they split. All of it's in state.mine (see MineState), the hill as Hill has it.
+# The host's side of the mine: getting people there and home again, the light they're lent, the rocks across the way in, the rock they dig out,
+# the lanterns they light and hang, the deposits they split, and the pickaxe on the crew's hook. All of it's in state.mine (see MineState), the hill as Hill has it.
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
-const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take"]
+const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take", "lantern_light", "lamp_light", "cart_take",
+	"hook_take", "hook_put"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
-const PRICE_MOVED := "It's $%d now. Have another look."
+# A copper pickaxe at anything that wants bronze.
+const TOO_SOFT := "Too hard for copper."
+const NEEDS_BRONZE := "You need a bronze pickaxe to break that up."
+const CART_EMPTY := "There's nothing left in it."
 const TOO_HARD := "That's the front of the hill. Daylight's on the other side."
 const NO_FURTHER := "That rock's too hard to dig. The hill goes no further."
 # At a deposit, by what there is to do there next.
@@ -37,6 +41,11 @@ const QUIET := 20.0
 # What a thunder egg that's smashed is worth: this much of this.
 const GRAVEL := "gravel"
 const GRAVELS := 2
+# What one of the rocks across the way in gives whoever has the last of it down, as a boulder does. The mine's ground has nowhere to put what
+# doesn't fit, so that's lost.
+const ROCK_GIVES := {"stone": 6, "gravel": 4}
+# What's in the old cart, once for each stop.
+const CART_LUMPS := 3
 # How often what's owed is looked at, in seconds.
 const OWED_EVERY := 1.0
 
@@ -77,8 +86,19 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	if action == "ore_off":
 		let_go_of_deposit(name)
 		return ""
-	if action in ["dig", "lantern_hang", "lantern_take"]:
+	if action in ["dig", "lantern_hang", "lantern_take", "lantern_light"]:
 		return _on_rock(name, action, args)
+	match action:
+		"lamp_light":
+			return _light_lamp(name)
+		"cart_take":
+			return _empty_cart(name)
+		"hook_take":
+			return _borrow(name)
+		"hook_put":
+			if CrewHook.is_lent_to(_home().state, name):
+				_put_back(false)
+			return ""
 	# Everything else says which deposit it's for. One that's gone, or never was, is refused without a word.
 	if not Homestead._are(args, {"first": TYPE_VECTOR2I}) or Mine.deposit_at(args.first) != args.first:
 		return Homestead.NONSENSE
@@ -111,10 +131,12 @@ func step(seconds: float) -> void:
 	_make_ahead()
 	_find_cracks(seconds)
 	_let_go_of_deposits()
+	look_at_hook()
 	_until_owed -= seconds
 	if _until_owed <= 0.0:
 		_until_owed = OWED_EVERY
 		_pay_owed()
+		_look_at_steps()
 
 
 # Which way someone faces, whenever they say where they are. See Session.
@@ -131,20 +153,6 @@ func people_in() -> Array:
 # Where someone is in the mine, in its own cells.
 func spot_in(name: String) -> Vector2:
 	return Mine.to_local(_home().spot_of(name))
-
-
-# The lease on it, for the whole stop, by anyone. cost is what they were told it was, so nobody pays more than they said yes to.
-func take_lease(name: String, cost: int) -> String:
-	var home := _home()
-	var why := Lease.why_not(home.state)
-	if why != "":
-		return why
-	if cost != Lease.cost(home.state):
-		return PRICE_MOVED % Lease.cost(home.state)
-	home.today.lease = home.today.get("lease", 0) + cost
-	home.change({"do": "money", "money": home.state.money - cost})
-	home.change({"do": "mine", "field": "lease", "value": true, "by": name})
-	return ""
 
 
 # Straight into the yard, on a spot of their own, for the console. Everyone else comes in Wal's cab.
@@ -166,7 +174,30 @@ func send_home(name: String) -> void:
 	_home().send_to(name, Town.STOP, Walking.way_out(spot, _home().in_the_way()))
 
 
-# A hill nobody's dug, with today's lumps forgotten, for the host to try it again. What anyone's owed is
+# Somebody's first ride out here has got there, so that was the free one.
+func someone_came() -> void:
+	if not _home().state.mine.has_been:
+		_home().change({"do": "mine", "field": "has_been", "value": true})
+
+
+# Whatever's next about the rocks, as anyone does it. Once they're gone nobody asks.
+func _look_at_steps() -> void:
+	var home := _home()
+	if MineState.is_open(home.state):
+		return
+	var done := NextSteps.now_done(home.state)
+	if done != NextSteps.done(home.state):
+		home.change({"do": "mine", "field": "done", "value": done})
+
+
+# The rocks across the way in, gone at once, for the console.
+func open_mouth(name: String) -> void:
+	for cell in Mine.mouth():
+		if Mine.is_fallen(cell):
+			_open_rock(name, cell, {})
+
+
+# A hill nobody's dug, as it all was before anyone came, with today's lumps forgotten, for the host to try it again. What anyone's owed is
 # still theirs. Everyone underground is put out in the yard first, as where they stand may be rock.
 func start_afresh() -> void:
 	var home := _home()
@@ -183,6 +214,12 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "old", "value": {}})
 	home.change({"do": "mine", "field": "lanterns", "value": Lanterns.first()})
 	home.change({"do": "mine", "field": "took", "value": {}})
+	home.change({"do": "mine", "field": "hook", "value": {}})
+	for field: String in ["lamp", "has_been", "has_cart"]:
+		home.change({"do": "mine", "field": field, "value": false})
+	for name: String in home.state.people:
+		if home.state.people[name].get("knows_mine", false):
+			home.set_person(name, {"knows_mine": false})
 
 
 # The rock.
@@ -244,13 +281,15 @@ func _on_rock(name: String, action: String, args: Dictionary) -> String:
 			return _dig(name, args.cell)
 		"lantern_hang":
 			return _hang(name, args.cell, args.way) if Homestead._are(args, {"way": TYPE_INT}) else Homestead.NONSENSE
+		"lantern_light":
+			return _light(name, args.cell)
 	return _take_down(name, args.cell)
 
 
 # A swing at a tile. Everyone's swings at it add up. One that lands a moment after it's gone does nothing.
 func _dig(name: String, cell: Vector2i) -> String:
 	var home := _home()
-	if not MineState.has_digger(home.state.people[name]):
+	if not Carry.has_tool(home.state.people[name], Things.PICKAXE):
 		return NEEDS_PICKAXE
 	# They're made already, unless someone's just been put here and swung before the next step.
 	_make_all_near(Vector2(cell) + Vector2.ONE * 0.5, 1.0)
@@ -259,6 +298,8 @@ func _dig(name: String, cell: Vector2i) -> String:
 		return ""
 	if not Mine.can_dig(cell):
 		return why_not_dig(cell)
+	if not MineState.has_digger(home.state, name) and not MineState.is_cracked(home.state, cell):
+		return TOO_SOFT
 	if Lanterns.is_on(home.state, cell):
 		return Lanterns.TAKE_DOWN_FIRST
 	if not Mine.can_reach_into(spot_in(name), cell) or home.is_too_soon(name):
@@ -267,12 +308,27 @@ func _dig(name: String, cell: Vector2i) -> String:
 	var hits: int = home.state.mine.hits.get(cell, 0) + 1
 	if hits < Hill.SWINGS[kind]:
 		home.change({"do": "mine", "field": "hits", "key": cell, "value": hits, "did": "dig", "by": name})
+	elif kind == Hill.FALLEN:
+		var bag := home.carried(name)
+		var got := {}
+		for item: String in ROCK_GIVES:
+			got[item] = ROCK_GIVES[item] - Carry.put(bag, item, ROCK_GIVES[item])
+		home.set_carried(name, bag)
+		_open_rock(name, cell, {name: got})
 	else:
 		var opened := Hill.opens(home.state.mine.hill, cell)
 		var old := OldWorks.behind(home.state.mine.hill, [cell])
 		home.change({"do": "mine", "field": "hill", "key": cell, "was": kind, "breaks_in": opened.size() - 1, "into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "dug", "by": name})
 		_find_lanterns(old)
 	return ""
+
+
+# One of the rocks across the way in is gone, and with the last of them the mine's open.
+func _open_rock(name: String, cell: Vector2i, paid: Dictionary) -> void:
+	var home := _home()
+	var is_last := Mine.mouth().all(func(other: Vector2i) -> bool: return other == cell or not Mine.is_fallen(other))
+	home.change({"do": "mine", "field": "hill", "key": cell, "was": Hill.FALLEN, "breaks_in": 0, "into": Hill.FLOOR, "old": {}, "did": "dug", "by": name,
+		"paid": paid, "opens": is_last})
 
 
 # There's no quartz to be had yet. The places it's kept for only look like rock, and all of one is, from when anyone's done anything to it.
@@ -318,6 +374,80 @@ func _hang(name: String, cell: Vector2i, way: int) -> String:
 	_leave_quartz(Lanterns.hangs_on(cell, way))
 	home.change({"do": "mine", "field": "lanterns", "key": cell, "value": way, "did": "hung", "by": name})
 	return ""
+
+
+# An old one that's gone dark, for good and for everyone. If a friend was quicker, there's nothing to say.
+func _light(name: String, cell: Vector2i) -> String:
+	var home := _home()
+	var way: int = home.state.mine.lanterns.get(cell, Lanterns.STANDS)
+	if Lanterns.is_lit(way):
+		return ""
+	if not Mine.clear_line(spot_in(name), Vector2(cell) + Vector2.ONE * 0.5):
+		return Homestead.BEHIND_WALL
+	if home.state.mine.lanterns.values().filter(Lanterns.is_lit).size() >= Lanterns.MOST:
+		return Lanterns.ENOUGH % Lanterns.MOST
+	home.change({"do": "mine", "field": "lanterns", "key": cell, "value": way - Lanterns.DARK, "did": "lit", "by": name})
+	return ""
+
+
+# The lamp at the mouth.
+func _light_lamp(name: String) -> String:
+	var home := _home()
+	if spot_in(name).distance_to(Mine.MOUTH_LAMP) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	if not home.state.mine.lamp:
+		home.change({"do": "mine", "field": "lamp", "value": true, "did": "lamp", "by": name})
+	return ""
+
+
+# What the old cart had in it, for whoever looks first. What doesn't fit is owed to them, as ore is.
+func _empty_cart(name: String) -> String:
+	var home := _home()
+	if Plot.far_from(spot_in(name), Mine.CART) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	if home.state.mine.has_cart:
+		return CART_EMPTY
+	var bag := home.carried(name)
+	var over := Carry.put(bag, MineState.ORE, CART_LUMPS)
+	home.set_carried(name, bag)
+	home.change({"do": "mine", "field": "has_cart", "value": true, "did": "cart", "by": name, "paid": {name: {MineState.ORE: CART_LUMPS - over}}})
+	if over > 0:
+		home.change({"do": "mine", "field": "owed", "key": name, "value": home.state.mine.owed.get(name, 0) + over})
+	return ""
+
+
+# The crew's hook.
+
+func _borrow(name: String) -> String:
+	var home := _home()
+	if spot_in(name).distance_to(CrewHook.AT) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	if CrewHook.is_lent_to(home.state, name):
+		return ""
+	var why := CrewHook.why_not(home.state, name)
+	if why != "":
+		return why
+	home.change({"do": "mine", "field": "hook", "value": {"by": name, "of": CrewHook.whose(home.state)}, "did": "lent"})
+	return ""
+
+
+# It goes back once whoever has it isn't in the mine, or has bronze of their own, and once its owner's here again, or hasn't got one.
+func look_at_hook() -> void:
+	var state := _home().state
+	var loan := CrewHook.loan(state)
+	if loan.is_empty():
+		return
+	if state.people.get(loan.of, {}).get("here", false):
+		_put_back(true)
+	elif not CrewHook.lends(state, loan.of) or not state.people.get(loan.by, {}).get("here", false) or Homestead.where_of(state, loan.by) != Mine.IN_MINE \
+			or Carry.count(state.people[loan.by], Bronze.done(Things.PICKAXE)) > 0:
+		_put_back(false)
+
+
+func _put_back(is_owner_here: bool) -> void:
+	var loan := CrewHook.loan(_home().state)
+	if not loan.is_empty():
+		_home().change({"do": "mine", "field": "hook", "value": {}, "did": "back", "from": loan.by, "of": loan.of, "is_owner_here": is_owner_here})
 
 
 # Whoever takes one down has it. If a friend was quicker, there's nothing to say.
@@ -482,8 +612,8 @@ func _can_strike(name: String) -> bool:
 # A swing of a pickaxe at one that's split. The last has all that's in it, as long as there's someone to have it.
 func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 	var home := _home()
-	if not MineState.has_digger(home.state.people[name]):
-		return NEEDS_PICKAXE
+	if not MineState.has_digger(home.state, name):
+		return NEEDS_BRONZE
 	if not work.is_down:
 		return Homestead.NONSENSE
 	if work.left <= 1 and not _would_pay(_shape(first), work.by):
@@ -579,8 +709,8 @@ func _lend_lights() -> void:
 	_is_under = under
 
 
-# Someone's leaving the mine, however they go: they let go of what they're at, and the light they were lent goes out. One of
-# their own stays as it is.
+# Someone's leaving the mine, however they go: they let go of what they're at, a friend's pickaxe goes back on the hook, and the light they
+# were lent goes out. One of their own stays as it is.
 func let_go(name: String) -> void:
 	var home := _home()
 	_is_under.erase(name)
@@ -588,6 +718,8 @@ func let_go(name: String) -> void:
 	_facing.erase(name)
 	_strikes_from.erase(name)
 	let_go_of_deposit(name)
+	if CrewHook.is_lent_to(home.state, name):
+		_put_back(false)
 	var person: Dictionary = home.state.people.get(name, {})
 	if person.get("light_on", false) and not Homestead.has_flashlight(person):
 		home.set_person(name, {"light_on": false})

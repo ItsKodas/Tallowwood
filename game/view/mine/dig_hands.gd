@@ -20,6 +20,9 @@ const TAKE_FIRST := "Take the lantern down first"
 const SHAFT := "%s broken into an old shaft."
 const CAVERN := "%s broken into a cavern."
 const POCKET := "%s broken into a hollow in the rock."
+const CRACKED := "That's cracked it. Any pickaxe can clear the rest."
+const MINE_OPEN := "The rocks are gone, and the mine's open!"
+const CART_EMPTIED := "%s took the ore out of the old cart."
 
 # Before a go, how far past the mouse the rock can be and still be what I mean.
 const NEAR_ENOUGH := 0.6

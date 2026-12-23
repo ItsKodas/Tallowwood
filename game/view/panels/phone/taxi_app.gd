@@ -2,38 +2,35 @@ class_name TaxiApp
 extends VBoxContainer
 
 # Wal's Cabs: a map of everywhere he goes. Click a place and ring him from the stop to go there, see where the cab's got to, and
-# who's away. The mine needs a lease first, which is paid for here. It isn't a contact, so it never takes one of the numbers or the
+# who's away. Till the mine's open, it says what to do about the rocks across the way in (see NextSteps). It isn't a contact, so it never takes one of the numbers or the
 # day's call.
 
 signal back
 
 const ABOUT := "$%d a cab. Click where to."
 const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
-const PICKAXE := "Bring your pickaxe."
+const FREE := "Your stop's first ride out there is free."
+const BRONZE := "It takes a bronze pickaxe to dig there. Anyone can help split the ore."
 # How to get back, for the phone in town or at the mine.
 const HOME := {Town.IN_TOWN: "Wal's cab home waits in the main street till you're ready.",
 	Mine.IN_MINE: "Wal's cab home waits in the yard till you're ready."}
 # From this hour, how long there'd be in town before the shops shut.
 const LATE_FROM := 15.0
 const LATE := "You'd have about %d minutes before the shops shut."
-const LEASE := "Lease it for $%d, paid once for the whole stop. Then you can dig copper there."
-const LEASE_BUTTON := "Lease the mine"
-const SURE := "Yes, $%d"
-# How long it waits for the second click.
-const SURE_SECONDS := 4.0
 const STOP_NAME := "The stop"
 
 var map := TaxiMap.new()
 var ring_button: ChunkyButton
-var lease_button: ChunkyButton
 var where_to := PhonePanel.words("", Brush.WORDS, Brush.LIGHT)
 # Why the button's greyed, in the request's own words.
 var why := PhonePanel.words("")
 var status_words := PhonePanel.words("", Brush.WORDS, Brush.LIGHT)
 var late := PhonePanel.words("")
 var away := PhonePanel.words("", Brush.WORDS - 1, Brush.LIGHT)
+# What's next for getting into the mine: its heading, then a row for each step and the last, by which it is.
+var steps := VBoxContainer.new()
+var rows := {}
 var _to := Town.IN_TOWN
-var _sure_left := 0.0
 
 
 func _init() -> void:
@@ -45,12 +42,19 @@ func _init() -> void:
 	add_child(map)
 	add_child(where_to)
 	ring_button = ChunkyButton.new([{"icon": "taxi"}, {"words": "Ring Wal"}], func(): Session.ask("ring_taxi", {"to": _to}), true)
-	lease_button = ChunkyButton.new([{"words": LEASE_BUTTON}], _press_lease, true)
-	for button in [ring_button, lease_button]:
-		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		add_child(button)
-	for part in [why, status_words, late, away]:
+	ring_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(ring_button)
+	for part in [why, status_words, late, steps, away]:
 		add_child(part)
+	steps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	steps.add_theme_constant_override("separation", 5)
+	steps.add_child(PhonePanel.words(NextSteps.HEAD, Brush.WORDS, Brush.LIGHT))
+	for step in NextSteps.ALL + [""]:
+		rows[step] = GuideCard.TaskRow.new({"words": NextSteps.WORDS.get(step, NextSteps.LAST)})
+		steps.add_child(rows[step])
+	# At the mine that's what it's opened for.
+	if Session.is_in() and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE:
+		_to = Mine.IN_MINE
 	refresh()
 
 
@@ -66,20 +70,6 @@ func go_to(page: Variant) -> void:
 
 func pick(place: String) -> void:
 	_to = place
-	_sure_left = 0.0
-	refresh()
-
-
-func _process(delta: float) -> void:
-	_sure_left = maxf(_sure_left - delta, 0.0)
-
-
-func _press_lease() -> void:
-	if _sure_left > 0.0:
-		_sure_left = 0.0
-		Session.ask("mine_lease", {"cost": Lease.cost(Session.state)})
-	else:
-		_sure_left = SURE_SECONDS
 	refresh()
 
 
@@ -88,26 +78,43 @@ func refresh() -> void:
 	if not Session.is_in():
 		return
 	var state := Session.state
-	var is_leasing := _to == Mine.IN_MINE and not Lease.is_held(state)
-	var reason := Lease.why_not(state) if is_leasing else why_not(state, Session.me, _to)
+	var reason := why_not(state, Session.me, _to)
 	var here := Homestead.where_of(state, Session.me)
-	ring_button.visible = not is_leasing and not HOME.has(here)
-	lease_button.visible = is_leasing
-	var button := lease_button if is_leasing else ring_button
-	button.disabled = reason != ""
-	button.is_main = reason == ""
-	var words: String = SURE % Lease.cost(state) if _sure_left > 0.0 and reason == "" else LEASE_BUTTON
-	if lease_button.parts[0].words != words:
-		lease_button.parts = [{"words": words}]
+	ring_button.visible = not HOME.has(here)
+	ring_button.disabled = reason != ""
+	ring_button.is_main = reason == ""
 	map.picked_place = _to
 	map.places = places(state)
 	map.cabs = TaxiMap.cabs_at(state, Pages.now(state))
-	var more: String = LEASE % Lease.cost(state) if is_leasing else PICKAXE if _to == Mine.IN_MINE else ""
-	_say(where_to, HOME[here] if HOME.has(here) and not is_leasing else (GOES[_to] + " " + more).strip_edges())
-	_say(why, reason if button.visible else "")
+	_say(where_to, HOME[here] if HOME.has(here) else (GOES[_to] + " " + about_mine(state) if _to == Mine.IN_MINE else GOES[_to]).strip_edges())
+	_say(why, reason if ring_button.visible else "")
 	_say(status_words, status(state))
 	_say(late, late_line(state, Session.me, _to))
 	_say(away, away_line(state))
+	_show_steps(state)
+
+
+# The steps, once there's any reason to ask, and never once the mine's open.
+func _show_steps(state: Dictionary) -> void:
+	steps.visible = _to == Mine.IN_MINE and shows_steps(state)
+	if not steps.visible:
+		return
+	var done := NextSteps.done(state)
+	var next := NextSteps.next(state)
+	for step: String in rows:
+		rows[step].widen(PhonePanel.SCREEN_WIDTH)
+		rows[step].show_as(done.has(step), step == next, false)
+
+
+# Before anyone's been out there, or done any of it, nobody knows about the rocks.
+static func shows_steps(in_state: Dictionary) -> bool:
+	return not MineState.is_open(in_state) and (in_state.get("mine", {}).get("has_been", false) or not NextSteps.done(in_state).is_empty() \
+		or not Taxi.who_is_at(in_state, Mine.IN_MINE).is_empty())
+
+
+# What else there is to say about the mine: what the ride costs the first time, and what to bring once it's open.
+static func about_mine(in_state: Dictionary) -> String:
+	return FREE if Taxi.fare(in_state, Mine.IN_MINE) == 0 else BRONZE if MineState.is_open(in_state) else ""
 
 
 static func _say(part: PixelLabel, text: String) -> void:
@@ -119,13 +126,11 @@ static func _say(part: PixelLabel, text: String) -> void:
 # What the map says about each place.
 static func places(in_state: Dictionary) -> Dictionary:
 	var stop: String = in_state.get("place_name", "")
-	var out := {Town.STOP: {"name": stop if stop != "" else STOP_NAME, "tip": "", "is_shut": false}}
+	var out := {Town.STOP: {"name": stop if stop != "" else STOP_NAME, "tip": ""}}
 	for place in Taxi.RANKS:
 		var there := Taxi.who_is_at(in_state, place)
-		var why_not_in := MineState.why_not_in(in_state) if place == Mine.IN_MINE else ""
-		var is_shut := why_not_in != ""
-		var tip: String = why_not_in if is_shut else GOES[place]
-		out[place] = {"name": Taxi.RANKS[place].name, "is_shut": is_shut, "tip": tip if there.is_empty() else "%s\n%s" % [tip, TownWords.names(there)]}
+		var tip: String = GOES[place]
+		out[place] = {"name": Taxi.RANKS[place].name, "tip": tip if there.is_empty() else "%s\n%s" % [tip, TownWords.names(there)]}
 	return out
 
 

@@ -8,10 +8,10 @@ const SAYS := {
 		"Come on, up you get. The hill's not going anywhere.",
 		"Three in the morning. The rock'll still be here tomorrow.",
 		"There's softer places to sleep than that.",
-		"Thought I'd left a light on.",
+		"I'm only next door. My dog heard you snoring.",
 		"There's a bed with your name on it, and this isn't it.",
 		"Even the wombats have knocked off.",
-		"I weigh trucks, not people. Up you get.",
+		"I saw a light from my place. Nobody's had one on out here in years.",
 		"There's a thermos in the ute. Mind your head.",
 	],
 	"Bert": [

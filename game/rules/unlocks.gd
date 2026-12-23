@@ -243,7 +243,7 @@ static func is_open(state: Dictionary, what: String) -> bool:
 # Whether an item can be ordered or made: what it is, or the build it sets down as, is open.
 static func is_item_open(state: Dictionary, item: String) -> bool:
 	# Whoever can get to the mine can light it.
-	if item == Lanterns.ITEM and Lease.is_held(state):
+	if item == Lanterns.ITEM and MineState.is_open(state):
 		return true
 	if not is_open(state, item):
 		return false
@@ -770,7 +770,7 @@ static func next_deed(state: Dictionary, business: String, stand: Dictionary) ->
 		if TIERS[deed][0] != business or tier >= WEIGHTS.size():
 			continue
 		# Not one nobody can do yet.
-		if deed == "mined" and not Lease.is_held(state):
+		if deed == "mined" and not MineState.is_open(state):
 			continue
 		var share := value(state, deed, stand) / float(TIERS[deed][1][tier])
 		# What's done and waiting for dawn comes after anything still to do.

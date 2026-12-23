@@ -113,6 +113,9 @@ static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void
 		return
 	for field in ["took", "owed", "owed_eggs", "on"]:
 		rekey(mine.get(field), from, to)
+	# Whoever has the pickaxe off the hook, and whose it is.
+	if mine.get("hook") is Dictionary:
+		mine.hook = _with(_with(mine.hook, "by", from, to), "of", from, to)
 	var deposits: Variant = mine.get("deposits")
 	if deposits is Dictionary:
 		for first in deposits:

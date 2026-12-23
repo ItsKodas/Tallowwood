@@ -285,6 +285,7 @@ func _ready() -> void:
 	hands.line_of = screen.line_through
 	hands.stands_on = _builds.on_cell
 	mine_hands.rock_under = func(pointer: Vector2) -> Variant: return _mine_look.under(screen.line_through(pointer)) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null
+	mine_hands.line_under = func(pointer: Vector2) -> Variant: return screen.line_through(pointer) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null
 	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
 	mine_hands.got.connect(_float_goods.bind(false))
@@ -1275,9 +1276,46 @@ func _on_struck(what: Dictionary, is_hard: bool) -> void:
 		_dig_look.clang(what.cell, what.side)
 	else:
 		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(what.cell, 0))
+	_mine_look.fallen.shake(what.cell)
 
 
-# The hill's been dug, or a lantern's gone up or come down.
+# What's happened at the mine that everyone's told, wherever they are, or that's only for me.
+func _mine_news(change: Dictionary) -> void:
+	var is_there := folks.place == Mine.IN_MINE
+	var by := "You" if change.get("by", "") == Session.me else str(change.get("by", ""))
+	match change.get("did", ""):
+		"dig":
+			if is_there and Mine.is_fallen(change.key) and change.value == Hill.CRACKS_AFTER:
+				around.news.say(DigHands.CRACKED, 7.0)
+		"dug":
+			if change.get("opens", false):
+				around.news.say(DigHands.MINE_OPEN, 9.0)
+		"lamp":
+			if is_there:
+				Sounds.hear_at("put_wood", Mine.MOUTH_LAMP, 0.7, 1.4)
+				folks.reach_for(change.by)
+		"cart":
+			if is_there:
+				Sounds.hear_at("crumble", Rect2(Mine.CART).get_center(), 0.5, 1.4)
+				folks.reach_for(change.by)
+				if by != "You":
+					around.news.say(DigHands.CART_EMPTIED % by, 5.0)
+		"lent":
+			var loan: Dictionary = change.value
+			if loan.by == Session.me:
+				around.news.say(CrewHook.TOOK % loan.of, 8.0)
+			elif is_there:
+				around.news.say(CrewHook.FRIEND_TOOK % [loan.by, loan.of], 5.0)
+			if is_there:
+				folks.reach_for(loan.by)
+		"back":
+			if change.from == Session.me and change.is_owner_here:
+				around.news.say(CrewHook.BACK_HOME % change.of, 8.0)
+			elif is_there and not change.is_owner_here:
+				around.news.say(CrewHook.IS_BACK % change.of, 5.0)
+
+
+# The hill's been dug, or a lantern's been lit, gone up or come down.
 func _hill_changed(change: Dictionary) -> void:
 	_mine_look.heard(change)
 	if folks.place != Mine.IN_MINE or not change.has("by"):
@@ -1293,11 +1331,12 @@ func _hill_changed(change: Dictionary) -> void:
 		var spot: Variant = folks.spot_of(change.by)
 		if change.did == "dig" and spot != null:
 			_dig_look.hit(cell, DigLook.side_from(cell, spot), Mine.kind(cell), change.value)
+			_mine_look.fallen.shake(cell)
 	if change.did == "dug":
 		_dig_look.dug(cell, change.was, change.breaks_in)
 		if change.breaks_in > 0:
 			around.news.say(DigHands.broke_in(change.by, change.breaks_in, change.into), 6.0)
-	elif change.did in ["hung", "taken"]:
+	elif change.did in ["hung", "taken", "lit"]:
 		folks.reach_for(change.by)
 
 
@@ -1420,8 +1459,6 @@ func _heard_unlock(change: Dictionary) -> void:
 	var nodes: Array = change.get("nodes", []).filter(func(node): return not node in change.get("free", []))
 	if not nodes.is_empty() and not change.get("quiet", false):
 		around.news.say("Research done: %s" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
-		if Lease.NODE in nodes and not Lease.is_held(Session.state):
-			around.news.say(Lease.UP_FOR_LEASE, 8.0)
 	var named := []
 	for what: String in change.news:
 		var name := PieceKinds.shape_name(what)
@@ -1499,10 +1536,9 @@ func _on_changed(change: Dictionary) -> void:
 	if change.do == "finding" and not change.scenes.is_empty():
 		_finding_starts(change.scenes)
 	if change.do == "mine":
+		_mine_news(change)
 		_hill_changed(change)
 		mine_hands.heard(change)
-		if change.field == "lease":
-			around.news.say(Lease.PAID % ("You" if change.by == Session.me else change.by), 8.0)
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN:

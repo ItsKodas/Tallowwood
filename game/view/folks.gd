@@ -297,7 +297,7 @@ func hear(player: String, heard: Dictionary) -> void:
 		_last_heard[player] = heard
 	if player != Session.me and _people.has(player) and is_here(heard.position):
 		_walks[player].hear(_now(), to_drawn(heard.position), heard.facing)
-		_people[player].carry(heard.held, 6, Session.state.people[player].get("plates", []))
+		_people[player].carry(CrewHook.seen_as(Session.state, player, heard.held), 6, Session.state.people[player].get("plates", []))
 		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = heard.work == Messages.THINKS
 		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
@@ -623,7 +623,7 @@ func step(seconds: float) -> void:
 		work = ""
 	Session.move(to_sent(spot), facing, held, Messages.THINKS if is_thinking and work == "" else work, moves)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
-	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
+	_people[Session.me].carry(CrewHook.seen_as(Session.state, Session.me, held), held_count, Session.state.people[Session.me].get("plates", []))
 	_people[Session.me].hold_off(_off_hand_of(Session.me))
 	# Turning a mill shows on the mill, not in my hands.
 	_people[Session.me].work("" if work in Messages.MILLING else work, pace)

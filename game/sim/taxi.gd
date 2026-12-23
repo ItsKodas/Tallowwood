@@ -1,7 +1,7 @@
 class_name Taxi
 extends RefCounted
 
-# Wal's Cabs, on the host. Anyone at the stop rings for a cab to town, or to the mine once the stop has the lease on it. It comes,
+# Wal's Cabs, on the host. Anyone at the stop rings for a cab to town, or to the old mine. It comes,
 # waits by the road at the west end of the land, and friends hop in or press Coming! to hold it. Whoever's in first says Let's go,
 # and off it goes. Only one leaves the stop at a time, to wherever whoever rang it said. Cabs home wait where they were let out, one
 # in town and one in the mine's yard, at any hour, until someone gets in or the day ends.
@@ -219,6 +219,11 @@ static func who_is_away(in_state: Dictionary) -> Array:
 	return in_state.get("people", {}).keys().filter(func(name): return in_state.people[name].get("here", false) and Homestead.where_of(in_state, name) != Town.STOP)
 
 
+# What it costs from the stop to one of RANKS. The stop's first ride out to the mine's on him, till somebody's got there.
+static func fare(in_state: Dictionary, to: String) -> int:
+	return 0 if to == Mine.IN_MINE and not in_state.get("mine", {}).get("has_been", false) else FARE
+
+
 # That he doesn't go to one of RANKS at this hour, and when he does.
 static func not_running(to: String) -> String:
 	return NOT_RUNNING % [TownWords.THERE[to], Day.words(RANKS[to].rings_until).replace(":00", "")]
@@ -232,8 +237,6 @@ static func why_not_ring(in_state: Dictionary, name: String, to := Town.IN_TOWN)
 		return Homestead.NOT_STARTED
 	if Homestead.where_of(in_state, name) != Town.STOP:
 		return Homestead.AWAY
-	if to == Mine.IN_MINE and MineState.why_not_in(in_state) != "":
-		return MineState.why_not_in(in_state)
 	if in_state.hour < RINGS_FROM or in_state.hour >= RANKS[to].rings_until:
 		return not_running(to)
 	var out := cab_of(in_state, "out")
@@ -243,7 +246,7 @@ static func why_not_ring(in_state: Dictionary, name: String, to := Town.IN_TOWN)
 		return WAITING if out.doing == "waiting" else JUST_BEEN if out.doing == "going" else ON_ITS_WAY
 	if Pages.now(in_state) < in_state.get("taxi", {}).get("empty_until", 0.0):
 		return JUST_BEEN
-	if in_state.money < FARE:
+	if in_state.money < fare(in_state, to):
 		return Orders.TOO_DEAR
 	return ""
 
@@ -453,7 +456,9 @@ func _leave(key: String) -> void:
 		if key == "out":
 			home.change({"do": "taxi_cab", "cab": "empty_until", "taxi": now + AFTER_EMPTY})
 		return
-	home.pay_town(mini(FARE, home.state.money))
+	var costs := fare(home.state, goes_to(cab)) if key == "out" else FARE
+	if costs > 0:
+		home.pay_town(mini(costs, home.state.money))
 	_put(key, cab.merged({"doing": "going", "at": now + RIDE if key == "out" else _gets_home(key, now), "until": now, "left": now}, true))
 	_news("left", key)
 
@@ -485,6 +490,8 @@ func _arrive_there(cab: Dictionary) -> void:
 		trips.get_or_add(arrived[i], {"carried": {}, "coming": {}})
 	if not arrived.is_empty() and place == Town.IN_TOWN:
 		home.change({"do": "town", "town": town})
+	if not arrived.is_empty() and place == Mine.IN_MINE:
+		home.digging.someone_came()
 	_put("out", {})
 	home.change({"do": "taxi", "what": "in_town" if place == Town.IN_TOWN else "there", "cab": "out", "by": cab.by, "riders": arrived})
 
