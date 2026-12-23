@@ -36,8 +36,6 @@ const SIDE_LANES: Array[float] = [17.0, 27.0, 39.0, 49.0]
 const AWAY_Y := 6.5
 const BACK_WALK := 5.8
 const BACKS := 7.0
-# Whose place is how far along out the back, so two never stand in one, and a leader's just west of their follower.
-const SLOTS := [1, 0, 3, 2, 4, 5, 6, 7]
 # How far from the wall they look in a window.
 const WINDOW_Y := 16.7
 # Where someone browses in each shop: clear of its door and of the row in front of every display, facing one.
@@ -48,8 +46,10 @@ const BROWSE := {
 	"cols": {"at": Vector2(6.5, 13.5), "facing": -PI / 2.0},
 	"dots": {"at": Vector2(52.5, 13.5), "facing": -PI / 2.0},
 }
-# Where the second of a pair walks, off the first: always the same way, so a corner never makes them jump.
-const FOLLOWS := Vector2(0.32, -0.32)
+# Where the second of a pair walks, off the first: always the same way, so a corner never makes them jump. It's to the left of
+# them from where the town's first seen (Main.TOWN_TURN), so neither hides the other, and near enough to the kerb that the
+# verandahs' signs don't hide their head. When they stop the second's to the west too, so they never step through each other.
+const FOLLOWS := Vector2(-0.42, -0.16)
 # How far apart two people chatting stand.
 const CHAT_APART := 0.8
 # How near anything solid they ever go, from their middle.
@@ -126,9 +126,9 @@ static func lane_of(who: int) -> float:
 	return -0.1 + 0.2 * who / (HOW_MANY - 1.0)
 
 
-# Where they stand out the back, behind the building west of a side lane.
+# Where they stand out the back, behind the building west of a side lane, each in a place of their own.
 static func away_spot(who: int, lane: int) -> Vector2:
-	return Vector2(SIDE_LANES[lane] - 2.2 - CHAT_APART * SLOTS[who], AWAY_Y)
+	return Vector2(SIDE_LANES[lane] - 2.2 - CHAT_APART * who, AWAY_Y)
 
 
 # Where someone can stand to look in each window along the shops, from west to east.
@@ -415,7 +415,7 @@ static func _walk(lead: int, from: Vector2, to: Vector2, starts: float) -> Dicti
 # Someone's next stop, as a leg with no times yet, from where they are and which way they were going.
 static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, going: float, luck: RandomNumberGenerator) -> Dictionary:
 	# A pair stop side by side, along the street.
-	var beside := Vector2(CHAT_APART, 0.0) if PAIRS.has(lead) else Vector2.ZERO
+	var beside := Vector2(-CHAT_APART, 0.0) if PAIRS.has(lead) else Vector2.ZERO
 	match pick:
 		"window":
 			var mine := windows_of(lead, day)
@@ -438,7 +438,7 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 			var spot := to_line(lead, at)[-1]
 			if spot.y < MIDDLE:
 				spot.y = NORTH_STOPS
-			return _stand(lead, _clear_along(spot, going, beside), 0.0, beside, PI)
+			return _stand(lead, _clear_along(spot, going, beside), PI, beside, 0.0)
 		"bench":
 			return _sit(bench_of(lead, day), true)
 		"chair":
@@ -448,8 +448,8 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 
 # Out the back: a pair chat there, and anyone else has a look at the hills.
 static func _out_back(lead: int, at: Vector2, luck: RandomNumberGenerator) -> Dictionary:
-	var facing := 0.0 if PAIRS.has(lead) else -PI / 2.0 + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
-	return _stand(lead, at, facing, Vector2(CHAT_APART, 0.0), PI)
+	var facing := PI if PAIRS.has(lead) else -PI / 2.0 + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
+	return _stand(lead, at, facing, Vector2(-CHAT_APART, 0.0), 0.0)
 
 
 # beside is where a pair's follower stands, off their leader.
@@ -459,10 +459,10 @@ static func _stand(lead: int, at: Vector2, facing: float, beside := Vector2.ZERO
 
 
 static func _sit(build: int, is_pair: bool) -> Dictionary:
-	var seat := seat_spot(build, 0)
+	var seat := seat_spot(build, 1 if is_pair else 0)
 	var with := {}
 	if is_pair:
-		with = seat_spot(build, 1)
+		with = seat_spot(build, 0)
 		with.erase("stand")
 		with.from = seat.stand + FOLLOWS
 	return {"doing": "sit", "way": [seat.at] as Array[Vector2], "facing": seat.facing, "high": seat.high, "from": seat.stand, "with": with}

@@ -153,12 +153,13 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
       between the ends could be drawn walking through it. It comes into sight with its tail at x -5.2, so they walk out past the end of the footpath, over, and back. No tree or bush grows
       beside the road there. Players still can't leave town: the edge only stops them. The cost is long walks to and from the
       south side (call 3). *Undo:* `CROSSINGS`, with a wait at the kerb while a cab is near.
-    - A pair's follower walks a fixed `FOLLOWS` off the leader: the shop side of the north footpath, the road side of
-      the south one, and east of the leader across the road and up a lane. Stopped, they're beside each other.
+    - A pair's follower walks a fixed `FOLLOWS` off the leader: west of them and a little north, wherever they're going. From
+      the town's first view that's to the left, so neither hides the other, and under a verandah both heads show. A quarter
+      turn round, one partly hides the other. Stopped, they're beside each other, the follower to the west.
     - On the north footpath, chats and looks stand at the kerb, y 17.8 (`NORTH_STOPS`), between the verandahs' posts. Heads
-      show in full, and walkers go by behind. Someone still goes through a person who's stopped about 0.7 times a day (5.1
+      show in full, and walkers go by behind. Someone still goes through a person who's stopped about 0.9 times a day (5.1
       when they stopped on the walking line). *Undo:* `line_y` for both.
-    - A single's look-about and a pair's chat can now and then meet on the same spot of footpath: about once in three days.
+    - A single's look-about and a pair's chat can now and then meet on the same spot of footpath: about once in two or three days.
     - *Undo:* each is local to Tasks 4 and 5.
 
 ## Global Constraints
@@ -623,9 +624,9 @@ func test_the_street_is_dressed(t):
       outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
     - `const AWAY_Y := 6.5`. Shop backs are at y 7 and 8, so a way at `AWAY_Y` keeps 0.5 off them.
-    - `away_spot(who: int, lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - 2.2 - CHAT_APART * SLOTS[who], AWAY_Y)`,
-      with `const SLOTS := [1, 0, 3, 2, 4, 5, 6, 7]`: behind the building west of it, each in their own spot so two never
-      stand in one, and a leader just west of their follower.
+    - `away_spot(who: int, lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - 2.2 - CHAT_APART * who, AWAY_Y)`:
+      behind the building west of it, each in their own spot so two never stand in one, and a follower just west of their
+      leader.
     - `const BACK_WALK := 5.8`: the way along the back, clear of whoever's standing there.
     - `const WINDOW_Y := 16.7`. `windows() -> Array[Vector2]`: one spot at `(x + 0.5, WINDOW_Y)` for every window cell along the fronts of
       `Town.SHOPS` and `Town.FACADES`. Window cells are the front's cells other than its two end cells and its door
@@ -636,9 +637,9 @@ func test_the_street_is_dressed(t):
     - `shops_of(who: int, day: int) -> Array[String]`: the same deal over the keys of `Town.SHOPS`.
     - `const BROWSE := {shop: {"at": Vector2, "facing": float}}`, one for each of the five shops. The builder picks
       each spot to pass `test_browse_spots_are_clear`, facing a display.
-    - `const FOLLOWS := Vector2(0.32, -0.32)`: where a follower walks, off its leader. One fixed offset, so a corner
-      never makes them jump: on the north line it's the shop side, on the south line the road side (24.2 to 24.4, still
-      on the footpath, which starts at y 24), and east of the leader across the road and up a lane.
+    - `const FOLLOWS := Vector2(-0.42, -0.16)`: where a follower walks, off its leader. One fixed offset, so a corner
+      never makes them jump: west of the leader and a little north, everywhere. On the north line that's y 17.19 to 17.25,
+      where the signs still leave their heads in sight, and on the south line 24.34 to 24.40, on the footpath.
   - **Stopping:**
     - `const CHAT_APART := 0.8`, `CLEAR := 0.25`.
     - `is_clear_to_stand(at: Vector2) -> bool`: true unless its cell is a door's cell (`(door, 15)`, `(door, 16)` or
@@ -712,7 +713,7 @@ func test_no_crossing_where_the_cab_drives(t):  # Review Focus 2
 	# cab_west: the least x of any cab CabLook.found draws in town (its tail, so less half Taxi.SIZE.x), sampled every 0.05
 	# real seconds over a cab coming to a free rank, one coming to a taken rank, one leaving and an empty one: about -5.2.
 	for x in Townsfolk.CROSSINGS:
-		t.ok(x + 0.1 + Townsfolk.FOLLOWS.x + 0.25 + 0.75 < cab_west, "the crossing at %s is west of every cab (%s)" % [x, cab_west])
+		t.ok(x + 0.1 + maxf(Townsfolk.FOLLOWS.x, 0.0) + 0.25 + 0.75 < cab_west, "the crossing at %s is west of every cab (%s)" % [x, cab_west])
 
 func test_ways_keep_clear(t):  # Review Focus 2
 	var way := Townsfolk.way(4, Vector2(44.5, 24.6), Townsfolk.away_spot(4, 3))
@@ -796,15 +797,16 @@ the stops:
     browse: stand at BROWSE[a random one of shops_of(lead, day)]
     stroll: to a random x from 4.0 to 60.0 on its side's line, moved along by 0.5 until is_clear_to_stand; with
         STOPS_TO_LOOK, stand STAYS.look there (at NORTH_STOPS on the north side, not on the line), facing towards y 21,
-        turned by up to 60 degrees either way; a pair stand CHAT_APART along x, each turned their own way
+        turned by up to 60 degrees either way; a pair stand CHAT_APART apart along x, the follower to
+        the west, each turned their own way
     chat (pairs): stand at the x where to_line(at) meets its line (at NORTH_STOPS on the north side, on the line on the south),
-        facing +x, with the follower CHAT_APART along x, facing -x.
+        facing -x, with the follower CHAT_APART west of the leader, facing +x.
         For a stroll, a look or a chat, move along x by 0.5 at a time, the way it was going, until their spot, the one
         beside it and the middle between are all is_clear_to_stand and CLEAR of every post, pole, seat and gum.
-    bench (pairs): bench_of(lead, day): leader at seat 0, follower at seat 1, from each seat's stand, for STAYS.bench
+    bench (pairs): bench_of(lead, day): leader at seat 1, follower at seat 0, the west one, for STAYS.bench
     chair (sitter): Town.on_show("camp_chair")'s seat 0, from its stand, for STAYS.chair
     away: to a random side lane's away spot, standing there for STAYS.away, facing north, turned by up to 60 degrees either
-        way; a pair face each other, as in a chat, the follower at their own spot, CHAT_APART east of the leader
+        way; a pair face each other, as in a chat, the follower at their own spot, CHAT_APART west of the leader
 ```
 - Every stop that isn't a seat or away passes `is_clear_to_stand`.
 - Because every stop ends with time to walk home at `least_speed_of`, and nobody walks slower, everyone's away by
@@ -852,7 +854,7 @@ func test_pairs_go_together(t):
 	t.eq(follower.is_away, leader.is_away)
 	if leader.is_walking:
 		t.ok(follower.at.is_equal_approx(leader.at + Townsfolk.FOLLOWS))
-	# And: past the settle, sitting, they're on seats 0 and 1 of bench_of(0, day); chatting, CHAT_APART apart, face to face.
+	# And: past the settle, sitting, they're on seats 1 and 0 of bench_of(0, day); chatting, CHAT_APART apart, face to face.
 
 func test_everyone_does_everything(t):
 	# done[[role_of(who), what]] over days 1..20, what being window, browse, look, chat, bench, chair or away:
