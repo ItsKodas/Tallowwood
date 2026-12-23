@@ -76,6 +76,7 @@ var lanterns := LanternLook.new(hill)
 var old := OldLook.new(hill)
 var deposits := DepositLook.new(hill)
 var fallen := FallenLook.new()
+var xray := XrayLook.new()
 # What's in the yard, from when it's first shown.
 var yard: YardLook
 var _paints: Array[ShaderMaterial] = []
@@ -99,6 +100,7 @@ func _init() -> void:
 	add_child(old)
 	add_child(deposits)
 	add_child(fallen)
+	add_child(xray)
 
 
 # I've come to the mine. us is where we all are in it, me first.
@@ -133,6 +135,7 @@ func step(seconds: float, us: Array) -> void:
 	_go_dark(move_toward(underground, 1.0 if Mine.is_underground(us[0]) else 0.0, seconds / DARKENS_IN))
 	hill.step(seconds, us)
 	old.step(seconds, us[0])
+	xray.step(us[0])
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive()

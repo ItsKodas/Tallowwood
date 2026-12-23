@@ -29,6 +29,7 @@ const LIST := {
 	"mine": {"says": "Takes you to the mine. Open clears the rocks from the way in, and fresh puts them back on a new hill nobody's dug", "takes": [["everyone", "open", "fresh"]], "needs": 0, "hint": "<everyone, open or fresh>"},
 	"town": {"says": "Takes you to Tallowwood", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 	"home": {"says": "Brings you back to the stop from town or the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
+	"xray": {"says": "Shows you everything hidden in the mine's rock, or hides it again", "takes": []},
 	"preset": {"says": "Opens a test stop part way through the game, or lists them", "takes": [[]], "needs": 0, "hint": "<name>"},
 }
 # Other names a command goes by. Tab and help only give the first.
@@ -80,6 +81,10 @@ const BACK_HOME := "You're back at the stop."
 const ALL_HOME := "Brought %s back to the stop."
 const NONE_IN := "Nobody's in town or at the mine."
 const ALREADY_HOME := "You're at the stop already."
+const XRAY_ON := "Showing what's in the mine's rock, down there and on your map (M). Only you see it. Type xray again to hide it."
+const XRAY_LINE := "%s: %d"
+const XRAY_MORE := "That's all there is near where people have been. There's more further in, made as you get there."
+const XRAY_OFF := "It's hidden again."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -165,6 +170,12 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 			return _town(world, me, words.size() > 1)
 		"home":
 			return _home(world, me, words.size() > 1)
+		"xray":
+			MineXray.is_on = not MineXray.is_on
+			if not MineXray.is_on:
+				return XRAY_OFF
+			var many := MineXray.counts()
+			return "\n".join([XRAY_ON] + many.keys().map(func(kind): return XRAY_LINE % [MineXray.NAMES[kind], many[kind]]) + [XRAY_MORE])
 		"preset":
 			if words.size() < 2:
 				return "\n".join(Presets.LIST.keys().map(func(one): return PRESET_LINE % [one, Presets.LIST[one].says]) + [PRESETS_AFTER])

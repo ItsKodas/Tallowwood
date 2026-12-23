@@ -22,6 +22,8 @@ version, and the title screen says which one you've got.
   with the key left of 1.
 - Type town in the console to go straight to Tallowwood, with everyone after it to take the lot of you. Home brings you back, as it
   does from the mine.
+- Type xray in the console to see everything hidden in the mine's rock, down there and on your map: copper, thunder eggs, quartz,
+  old tunnels and caverns. Type it again to hide it. Only you see it.
 - Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
   diner, metal, truckstop, cafe or everything. They're only for testing, so nothing you do in one is saved.
 

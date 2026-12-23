@@ -118,7 +118,7 @@ static func area_of(where: String) -> Rect2:
 
 
 func _area() -> Rect2:
-	return Rect2(_mine.dug).grow(MINE_MARGIN) if place == Mine.IN_MINE else area_of(place)
+	return Rect2(_mine.reach()).grow(MINE_MARGIN) if place == Mine.IN_MINE else area_of(place)
 
 
 # The room for the map in a window, clear of the hotbar and the hints over it, and where the key goes, in window pixels. scale is window
