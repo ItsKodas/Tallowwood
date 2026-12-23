@@ -341,7 +341,8 @@ func test_indoors_doesnt_limit_pointing(t):
 func test_my_jobs_are_marked(t):
 	await open_main()
 	var at := Edges.of_cell(Vector2i(main.folks.spot.floor()) + Vector2i(5, 0))
-	land.change({"do": "plans", "what": "timber_floor", "by": SAM, "list": [at]})
+	# Jo's, as my own would go on my jobs.
+	land.change({"do": "plans", "what": "timber_floor", "by": JO, "list": [at]})
 	for change in land.take_changes():
 		Session.changed.emit(change)
 	press(KEY_B)

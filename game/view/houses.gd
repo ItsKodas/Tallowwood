@@ -748,9 +748,13 @@ static func plan_paint(is_mine := false) -> ShaderMaterial:
 
 # The plans on my jobs, by where they are on the ground, as the job marks are, so they're drawn in the deeper blue.
 func mark_jobs(spots: Array) -> void:
+	# Looked up by spot, as a big layout has thousands of both.
+	var is_spot := {}
+	for spot in spots:
+		is_spot[spot] = true
 	var mine := {}
 	for at in _state.plans:
-		if Edges.middle(at) in spots:
+		if is_spot.has(Edges.middle(at)):
 			mine[at] = true
 	if mine != _on_jobs:
 		_on_jobs = mine

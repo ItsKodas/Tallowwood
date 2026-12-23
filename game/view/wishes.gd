@@ -62,9 +62,13 @@ func paint_of(id: int) -> Material:
 # Marks the plans on my jobs, by where they are on the ground, in my colour.
 func mark_jobs(places: Array, colour: Color) -> void:
 	_job_paint.albedo_color = colour
+	# Looked up by spot, as a big layout has thousands of both.
+	var is_spot := {}
+	for spot in places:
+		is_spot[spot] = true
 	var mine := {}
 	for id in _wanted:
-		if Plot.middle_of(_wanted[id]) in places:
+		if is_spot.has(Plot.middle_of(_wanted[id])):
 			mine[id] = true
 	if mine != _on_jobs:
 		_on_jobs = mine
@@ -73,7 +77,7 @@ func mark_jobs(places: Array, colour: Color) -> void:
 			for inside in _drawn[id].get_children():
 				inside.material_override = _drawn[id].material_override
 	for at in _job_marks.keys():
-		if not at in places:
+		if not is_spot.has(at):
 			_job_marks[at].queue_free()
 			_job_marks.erase(at)
 	for at in places:
