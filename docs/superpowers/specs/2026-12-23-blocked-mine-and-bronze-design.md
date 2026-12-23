@@ -63,7 +63,7 @@ First draft of his words, for the owner to change:
 ## Opening the mine
 
 - **Bronze cracks a rock, and copper clears it.** Whoever has a bronze pickaxe breaks each of the three rocks open. Then everybody there
-  digs the pieces out with the pickaxe they've got. So the whole crew has a job, and the mine opens when the last piece goes.
+  digs the pieces out with the pickaxe they've got. So the whole crew has a job. The way's open once all three are gone.
 - It takes about a minute for one person and less for a crew. It never has to be done again.
 
 ## Scrap
@@ -87,7 +87,7 @@ First draft of his words, for the owner to change:
 - **The anvil is a big flat stone on a log,** for 6 stone and 2 wood. There's no iron to make one from yet.
 - **The rough tool goes in your backpack** and the last tap swaps it for your copper one. So nobody can grab yours off the anvil, and
   leaving halfway loses nothing. You can hand moulds and rough tools to a friend, or store them. A finished tool stays with you, as now.
-- The furnace knows whose mould it was. Anyone else is asked before they take what's in it.
+- A tool in the furnace belongs to whoever put its mould in. Anyone else is asked before they take it.
 
 | Mould | Price | What bronze does |
 |---|---|---|
@@ -96,19 +96,19 @@ First draft of his words, for the owner to change:
 | Scythe | $400 | Clears a wider sweep |
 
 - **Bert only gets the axe and scythe moulds in once the mine's open,** so the first bits of metal go where they matter.
-- Four pickaxes cost what the lease did for a full crew. By a critic's sums $500 is one to three days' takings by then, though nobody has
-  measured that in play.
-- Once it's researched, one player has the metal for a pickaxe in two days. A crew of four has their first in one day and everyone's in
-  four, if they spend no copper on anything else.
+- Four pickaxes cost what the lease did for a full crew. By a critic's sums $500 is two to five days' takings for one player that
+  early, less for a crew, though nobody has measured that in play.
+- By the critic's sums the metal's there for a first pickaxe by day 4 or 5, and for everyone's by day 7 with eight players. Finding the
+  money probably makes it day 7 to 10. The ore in the cart helps with the first.
 - The better axe and scythe are a small help. Copper ones still do every job outside the mine, so nobody's left out by not having them.
 
 ## With friends
 
 - **Without a bronze pickaxe you can still go in** and light the way, hang lanterns, find cracks, set and strike wedges, and be paid in
   full for the copper. You can't dig, or break up what's split.
-- **The crew's hook:** a hook by the mouth where anyone can leave their bronze pickaxe for the crew. Whoever has only copper can borrow it,
-  one person at a time, and it's back on the hook when they leave the mine or the game. So a friend who's away can't leave everyone
-  stuck, and somebody new can dig on their first night. Whoever left it can take it back for good.
+- **The crew's hook,** by the mouth: when a friend who has a bronze pickaxe isn't playing, theirs hangs there by itself, and somebody with
+  only copper can borrow it. One's lent at a time. It's back on the hook when the borrower leaves the mine or the game, and back with its
+  owner the moment they join. So a friend who's away can't leave everyone stuck, and digging side by side still takes one each.
 - **Someone who joins later** starts with copper tools like everyone did. By then the stop has ore from the mine, so what theirs waits on
   is a mould and 2 tin.
 
@@ -125,7 +125,8 @@ Only its shape is set here, so bronze doesn't have to be redone. It gets its own
 
 - **A stop that's paid for the lease** has the rocks gone already, and everyone who's ever played there gets a bronze pickaxe, once. Friends
   who join after that start with copper.
-- **A stop that's opened Copper already** keeps it, whatever chapter it's in. Points already spent stay spent.
+- **A stop that's opened Copper already** keeps it, whatever chapter it's in. If it's part paid, it opens when the points
+  already in cover the new cost, and any over come back.
 - **A stop that hasn't** starts at the blocked mouth.
 - The lease goes from the game. Nobody's refunded, as they got what it paid for.
 
@@ -154,11 +155,19 @@ From the engineer's review:
   sent as work, swings, sounds, sweeps, the guide's key words and the drawing all go by kind. Swing counts come from one function that the
   host and the hands share.
 - The rocks are a new kind of byte in the hill, on the mouth's three tiles, so nothing else needs to know. Loading must stop opening the
-  mouth by itself. A cleared tile has to count as a way out. "Open" is any of the three being floor.
+  mouth by itself. A cleared tile has to count as a way out. "Open" is all
+  three being floor. A rock's first few swings need bronze and the rest take any pickaxe, counted as swings at any rock are. Those aren't
+  saved, so loading makes a half-cleared rock whole again. Stone that won't fit in a bag is lost, as the mine has no piles on its ground.
 - Every new field in `state.mine` goes in its list of fields as well, or reloading gives the free ride and the cart's ore again. The free
   ride's used up on arriving. What won't fit in a bag from the cart is owed, as ore is.
 - The furnace keeps one casting, with what it is, whose, and when it's cool. It's covered wherever moulds are: loading, moving the furnace,
   the day's end and taking it out.
+- The hook is a loan and never an item: who's borrowing, and whose. Whoever's away with bronze is worked out, not kept. The borrower digs
+  as if they had bronze, and it's let go wherever a lent light is, as its owner joins, and on saving and loading. Changing a name changes it
+  there and on the furnace's casting.
+- What's next on the Taxi page keeps the furthest step reached, so pouring the tin away doesn't untick it. Older saves have it worked out
+  once.
+- How many pickaxe moulds have been bought is saved with the town, and the host sets the price.
 - Tin has its own item, count and cap. Taking a piece apart gives what that piece is made of.
 - The scene is its own small thing and doesn't use the 3 am one, which stops the clock. It starts as the cab arrives, so the console skips
   it, and it's marked seen once it's over or skipped. Wal needs drawing.
@@ -180,7 +189,7 @@ Both go into the game together, as the rocks can't be opened without the second.
 ## Calls made here, for the owner to change
 
 - Copper research moves to chapter 2 and costs 10 points, not 25.
-- Everyone needs their own bronze pickaxe to dig, with the crew's hook for sharing one.
+- Everyone needs their own bronze pickaxe to dig, but can borrow one from a friend who isn't playing.
 - $500 for a pickaxe mould, $400 for the others, and the axe and scythe only once the mine's open.
 - The lease is gone altogether.
 - Wal's words, and Hollow Hill's story.
