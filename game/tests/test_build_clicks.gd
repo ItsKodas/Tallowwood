@@ -1,7 +1,6 @@
 extends "res://tests/build_main.gd"
 
-# In Build, what you mark becomes your character's jobs: plans you put down, plans already there, and what you take down.
-# In Plan, nothing does. Sam has nothing to build with here, so jobs that cost something wait on the list.
+# What you mark becomes your character's jobs: plans you put down, plans already there, and what you take down. Sam has nothing to build with here, so jobs that cost something wait on the list.
 
 # Where the pointer is on the ground. Walls are found on the screen, so the pointer goes there too.
 var _under := [Vector2.ZERO]
@@ -443,8 +442,7 @@ func test_esc_clears_the_box_first(t):
 	var here := near(3, 3)
 	put_build("crate", here)
 	tell()
-	point_at_cell(here)
-	await drag_to(Vector2(here + Vector2i(1, 1)) + Vector2.ONE * 0.5)
+	await box_over(here, here + Vector2i(1, 1))
 	t.ok(main.hands.has_selection(), "a box")
 	press(KEY_ESCAPE)
 	t.ok(not main.hands.has_selection(), "the box goes")
@@ -467,9 +465,12 @@ func test_a_click_still_adds_one_job(t):
 	finish()
 
 
+# With Shift, so it's a box even from on top of a crate.
 func box_over(from: Vector2i, to: Vector2i) -> void:
+	main.hands.draws_a_box = func() -> bool: return true
 	point_at_cell(from)
 	await drag_to(Vector2(to) + Vector2.ONE * 0.5)
+	main.hands.draws_a_box = func() -> bool: return false
 
 
 func test_picking_something_or_leaving_clears_the_box(t):
@@ -561,6 +562,7 @@ func test_dragging_back_to_the_start_makes_one_cell(t):
 	var here := near(3, 3)
 	put_build("crate", here)
 	tell()
+	main.hands.draws_a_box = func() -> bool: return true
 	point_at_cell(here)
 	_mouse(true)
 	await frames(1)
@@ -790,6 +792,34 @@ func test_dragging_a_crate_plans_its_move(t):
 	t.eq(main.hands.mode, "", "")
 	finish()
 
+
+
+# No click first: pressing on a crate and dragging plans its move, even with something else picked out. From a floor, or
+# with Shift, it's a box.
+func test_dragging_what_isnt_picked_out_moves_it(t):
+	await begin()
+	var here := far_seen([Vector2i(3, 0), Vector2i(0, 2), Vector2i(3, 2)])
+	var crate := put_build("crate", here)
+	var other := put_build("crate", here + Vector2i(0, 2))
+	land.change({"do": "piece", "at": Edges.of_cell(here + Vector2i(3, 2)), "piece": {"what": "timber_floor", "drew": SAM, "built": SAM}})
+	tell()
+	point_at_cell(here + Vector2i(0, 2))
+	await click()
+	t.eq(held(), {"builds": [other]}, "")
+	point_at_cell(here)
+	await frames(2)
+	t.ok(Hands.DRAG_TO_MOVE in main.hands.note, main.hands.note)
+	await drag_to(Vector2(here + Vector2i(3, 0)) + Vector2.ONE * 0.5)
+	t.eq(land.state.moves.values().map(func(move): return move.ids), [[crate]], "one move, of the crate")
+	point_at_cell(here + Vector2i(3, 2))
+	await hold_and_move_to(Vector2(here + Vector2i(0, 2)) + Vector2.ONE * 0.5)
+	t.eq(main.hands._drag, Hands.BOXING, "from a floor")
+	call_off_and_let_go()
+	await frames(2)
+	await box_over(here + Vector2i(0, 2), here + Vector2i(1, 2))
+	t.eq(held(), {"builds": [other]}, "Shift")
+	t.ok(main.hands.selection().box != Rect2i(), "is a box")
+	finish()
 
 
 # In build mode the roofs are hidden, so a click on what's in a roofed building picks that out, not the roof over it.
@@ -1087,9 +1117,9 @@ func test_a_change_of_selection_closes_the_panel(t):
 	t.eq(kinds(), [], "doing nothing")
 	await ask_about_twelve(here)
 	t.ok(main.panel is TakeDownPanel, "")
-	press(KEY_TAB)
+	main.build_mode.pick("timber_floor", true)
 	await frames(2)
-	t.ok(main.panel == null, "switching to Plan closes it")
+	t.ok(main.panel == null, "picking something from the tray closes it")
 	t.eq(kinds(), [], "")
 	finish()
 

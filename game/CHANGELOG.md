@@ -18,6 +18,9 @@ version, and the title screen says which one you've got.
   block the view. Other buildings with a roof open up the same way.
 - Build mode always opens in the view you're playing in, even if you were looking straight down when you last left it.
 - The corner marks round a selected area or a big thing stay one size, instead of stretching with it.
+- Drag something built to move it, without clicking it first. Dragging from the ground, a floor or a path still draws a box, and
+  so does holding Shift and dragging from anywhere.
+- Shift in build mode no longer changes whether things line up with the grid when you've nothing picked from the tray.
 - Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
   mode key on Tab, it stays on C.
 
