@@ -39,7 +39,7 @@ func test_caps_follow_a_rebind(t):
 	Session.state.people[Session.me].asleep = true
 	var asleep: Array = main._what_now()
 	Session.state.people[Session.me].asleep = false
-	var panel := CharacterPanel.new(main.folks)
+	var panel := CharacterPanel.new(main.folks, main.hands)
 	main.add_child(panel)
 	await frames()
 	var crafting := _with_words(panel, "Crafting")

@@ -42,8 +42,13 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var box := Vector2(cells) * Pixels.of(self)
-	custom_minimum_size = Vector2(maxf(box.x, Brush.words_size(_caption, -1.0, Brush.WORDS - 2).x), box.y + BELOW).ceil()
+	custom_minimum_size = Vector2(maxf(box.x, Brush.words_size(_caption, -1.0, Brush.WORDS - 2).x), box.y + _below()).ceil()
 	queue_redraw()
+
+
+# Room for what it's called. Letters are bigger beside the rest in a small window.
+func _below() -> float:
+	return maxf(BELOW, Brush.words_size(_caption, -1.0, Brush.WORDS - 2).y)
 
 
 func _draw() -> void:
@@ -57,7 +62,7 @@ func _draw() -> void:
 		draw_texture_rect(_picture, Rect2((rect.get_center() - wide / 2.0).floor(), wide), false)
 	if _key != "":
 		brush.words(_key, rect.position + Vector2(5.0, 5.0) * brush.each, Brush.WORDS - 2, Chunky.FAINT)
-	brush.words(_caption, Vector2(rect.get_center().x, rect.end.y + BELOW / 2.0 + 1.0), Brush.WORDS - 2, Chunky.FAINT)
+	brush.words(_caption, Vector2(rect.get_center().x, rect.end.y + _below() / 2.0 + 1.0), Brush.WORDS - 2, Chunky.FAINT)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

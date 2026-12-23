@@ -519,7 +519,7 @@ func _process(delta: float) -> void:
 			_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
 		var pointable := folks.everyone() + (_highway.everyone() if is_here else [])
 		folks.point_at(hands.person_at_pointer(pointable) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
-		folks.is_thinking = panel is CraftPanel
+		folks.is_thinking = crafting() != null
 		_chop_while_prepping()
 		_turn_mill()
 		_work_metal()
@@ -2159,44 +2159,61 @@ func _storage_spots() -> Array:
 	return out
 
 
-# E: sits me down beside a seat, and otherwise shows me and my backpack. With something open, it closes it.
-func toggle_character(sits := true) -> void:
-	if sits and panel == null and hands.mode == "" and not folks.is_seated():
-		var seat := hands.seat_beside()
-		if seat != 0:
-			sit_on(seat, false)
-			return
-	if panel == null or not sits and not panel is CharacterPanel:
-		open_character()
-	else:
+# The backpack key and the Craft key open one menu, with crafting folded away or showing. With it open, the key for what's
+# showing closes it, and the other one switches.
+func toggle_character() -> void:
+	if panel is CharacterPanel and not panel.shows_crafting:
 		close_panel()
+	else:
+		open_character()
 
 
-func open_character() -> void:
-	hands.stop()
-	var me := CharacterPanel.new(folks)
-	me.crafting_pressed.connect(open_crafting)
-	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
-	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
-	_open(me)
-	drag.targets = _slot_targets() + [{"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
-
-
-# C, or the button on the character screen.
 func toggle_crafting() -> void:
-	if panel is CraftPanel:
+	if crafting() != null:
 		close_panel()
 	else:
 		open_crafting()
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one. In the mine it's only by hand: another lantern, say.
+func open_character() -> void:
+	_open_menu(false)
+
+
+# What I can make here: by hand, and at a workbench if I'm beside one.
 func open_crafting() -> void:
-	if folks.is_away() and not mine_hands.is_in():
-		hands.said.emit(Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY)
+	var why := why_no_crafting()
+	if why != "":
+		hands.said.emit(why)
 		return
+	_open_menu(true)
+
+
+# Crafting's only for the stop, and the mine, where it's only by hand: another lantern, say.
+func why_no_crafting() -> String:
+	if not folks.is_away() or mine_hands.is_in():
+		return ""
+	return Homestead.IN_THE_CAB if folks.is_riding() else Homestead.AWAY
+
+
+# The crafting side of the menu, while it's showing, or null.
+func crafting() -> CraftPanel:
+	return panel.crafting if panel is CharacterPanel and panel.shows_crafting else null
+
+
+# Folding crafting away or bringing it back keeps the same menu, so what's picked stays picked.
+func _open_menu(with_crafting: bool) -> void:
 	hands.stop()
-	_open(CraftPanel.new(folks, hands))
+	if panel is CharacterPanel:
+		panel.shows_crafting = with_crafting
+		_sounds.play("tick")
+		return
+	var me := CharacterPanel.new(folks, hands)
+	me.shows_crafting = with_crafting
+	me.fold_pressed.connect(func(): _open_menu(false) if me.shows_crafting else open_crafting())
+	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
+	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
+	_open(me)
+	drag.targets = _slot_targets() + [{"list": "pack", "row": me.pack_row}, {"list": "back", "slot": me.back_slot}]
 
 
 # Y opens the business, and closes it again.
@@ -2260,7 +2277,7 @@ func _rename_zone(id: int) -> void:
 		"Back": func(): pass})
 
 
-# Where a dragged stack can go without the character screen open: the hotbar and the Off hand.
+# Where a dragged stack can go without the backpack's menu open: the hotbar and the Off hand.
 func _slot_targets() -> Array:
 	return [{"list": "bar", "row": hud.bar}, {"list": "off", "row": hud.off_hand}]
 
@@ -2301,7 +2318,7 @@ func _hear_drop(action: String, why: String) -> void:
 		drag.wait_for_change()
 
 
-# Ctrl + click on the character screen: the stack flies to the other list.
+# Ctrl + click with the backpack's menu open: the stack flies to the other list.
 func _send_across(list: String, slot: int) -> void:
 	var me := panel as CharacterPanel
 	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
@@ -2673,8 +2690,12 @@ func _place_buy_card() -> void:
 		var me := screen.on_screen(Vector3(folks.spot.x, 0.0, folks.spot.y)).x
 		var it := screen.on_screen(Vector3(shown_at.x, 0.0, shown_at.y)).x
 		card.side = 1 if (me + it) / 2.0 <= size.x / 2.0 else -1
-	var bottom := cab_strip.position.y - Hud.GAP if cab_strip.visible else hud.top_of_bar()
-	card.position = buy_card_at(card.size, size, bottom, card.side)
+	card.position = buy_card_at(card.size, size, _panel_bottom(), card.side)
+
+
+# How far down a panel may go: to the hotbar, or the cab's strip while it shows.
+func _panel_bottom() -> float:
+	return cab_strip.position.y - Hud.GAP if cab_strip.visible else hud.top_of_bar()
 
 
 # Where the BuyCard goes on a screen this big, with the room above bottom: centred in the third on side (1 right, -1 left),
@@ -2685,7 +2706,7 @@ static func buy_card_at(card: Vector2, screen_size: Vector2, bottom: float, side
 	return Vector2(roundf(x), maxf(0.0, roundf((bottom - card.y) / 2.0)))
 
 
-# Building and crafting stay to the left, so there's land to look at. Walking away from storage, or whatever else a
+# Building stays to the left, so there's land to look at. Walking away from storage, or whatever else a
 # panel's for, closes it.
 func _place_panel() -> void:
 	if panel == null:
@@ -2704,6 +2725,9 @@ func _place_panel() -> void:
 		panel.room = room - Vector2.ONE * Hud.MARGIN
 	if panel is BusinessPanel or panel is SellPanel:
 		panel.room = room - Vector2.ONE * Hud.MARGIN * 2.0
+	if panel is CharacterPanel:
+		_place_menu()
+		return
 	panel.reset_size()
 	if panel is StockpilePanel:
 		hud.make_way(0.0)
@@ -2712,7 +2736,7 @@ func _place_panel() -> void:
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
 	# Y works from anywhere, so walking never closes it.
-	if panel is CharacterPanel or panel is BusinessPanel or panel is SellPanel:
+	if panel is BusinessPanel or panel is SellPanel:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes, I switch to Plan or
 	# nothing's picked out.
@@ -2724,9 +2748,9 @@ func _place_panel() -> void:
 		panel.position = ((land - panel.size) / 2.0).round().max(Vector2.ZERO)
 		return
 	# Always from the same place, and it only grows downwards, so what's under the mouse never moves.
-	if panel is CraftPanel or panel is RoofPanel:
+	if panel is RoofPanel:
 		panel.position = Vector2(Hud.MARGIN, hud.corner().end.y + Guide.GAP)
-		if panel is RoofPanel and Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
+		if Plot.far_from(folks.spot, Rect2i(panel.at, Vector2i.ONE)) > Homestead.BUILD_REACH * 2.0:
 			close_panel()
 		return
 	if panel is PhonePanel:
@@ -2744,6 +2768,20 @@ func _place_panel() -> void:
 		return
 	if Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
+
+
+# My backpack and crafting go under the clock and what I'm making, and above the hotbar, which stacks are dragged to. The top
+# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves.
+func _place_menu() -> void:
+	hud.make_way(0.0)
+	var top := hud.corner().end.y + Hud.GAP
+	# In a narrow window the Phone button's over the end of the hotbar.
+	var bottom := minf(_panel_bottom(), hud.phone_button().get_global_rect().position.y) - Hud.GAP
+	var space := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
+	panel.why_not = why_no_crafting()
+	panel.room = space.size
+	panel.reset_size()
+	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
@@ -3535,7 +3573,7 @@ func _hear_key(event: InputEvent) -> void:
 	if _is_refused_away(event):
 		return
 	if event.is_action_pressed("backpack"):
-		toggle_character(false)
+		toggle_character()
 	elif event.is_action_pressed("craft"):
 		toggle_crafting()
 	elif event.is_action_pressed("use_facing"):

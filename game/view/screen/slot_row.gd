@@ -117,8 +117,13 @@ var in_fridge: bool:
 	get:
 		return place == "fridge"
 
+var columns: int:
+	set(value):
+		if columns != value:
+			columns = value
+			_fit()
+
 static var _spots := {}
-var _columns: int
 var _pressed := -1
 var _pressed_at := Vector2.ZERO
 var _under := -1
@@ -130,8 +135,8 @@ var _cook_second := -1
 var _own_second := -1
 
 
-func _init(columns: int) -> void:
-	_columns = columns
+func _init(across: int) -> void:
+	columns = across
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_exited.connect(_look_at.bind(-1))
 
@@ -174,14 +179,19 @@ func fit_to(count: int) -> void:
 
 func _fit() -> void:
 	if is_inside_tree():
-		var rows := ceili(float(slots.size()) / _columns)
-		custom_minimum_size = (Vector2(_columns, rows) * (CELL + GAP) - Vector2.ONE * GAP) * Pixels.of(self)
+		var rows := ceili(float(slots.size()) / columns)
+		custom_minimum_size = (Vector2(columns, rows) * (CELL + GAP) - Vector2.ONE * GAP) * Pixels.of(self)
 		queue_redraw()
+
+
+# How wide it is with this many slots across.
+func wide_with(across: int) -> float:
+	return (across * (CELL + GAP) - GAP) * Pixels.of(self)
 
 
 func rect_of(slot: int) -> Rect2:
 	var each := Pixels.of(self)
-	return Rect2(Vector2(slot % _columns, slot / _columns) * (CELL + GAP) * each, Vector2.ONE * CELL * each)
+	return Rect2(Vector2(slot % columns, slot / columns) * (CELL + GAP) * each, Vector2.ONE * CELL * each)
 
 
 func global_rect_of(slot: int) -> Rect2:

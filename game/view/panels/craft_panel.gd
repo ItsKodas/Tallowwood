@@ -1,10 +1,11 @@
 class_name CraftPanel
-extends ChunkyPanel
+extends VBoxContainer
 
-# What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
-# of each are here, and one button makes as many as I ask. Only what I can make where I stand shows: what takes a workbench
-# only beside one. Anything I'm short of is greyed, and what Research hasn't opened isn't there. Flour and bread aren't here: a hand mill and an oven have their own ways. Under them is what's being made, and by a bench what
-# the biggest unfinished plans still need.
+# The crafting side of the menu my backpack's in (CharacterPanel): a picture of everything there is to make. The picked one is
+# big under them, with what it needs and how many of each are here, and one button makes as many as I ask. Only what I can make
+# where I stand shows: what takes a workbench only beside one. Anything I'm short of is greyed, and what Research hasn't opened
+# isn't there. Flour and bread aren't here: a hand mill and an oven have their own ways. Under that is what the biggest
+# unfinished plans still need, by a bench, and what's being made. Those two scroll when there isn't room for them.
 
 signal closed
 
@@ -23,6 +24,9 @@ const SQUARE := 22.0
 const BIG := 2.0
 const PLANS_SHOWN := 2
 const PLAN_GAP := 4
+const GAP := 8
+# What's under the Make button always has this much room, or the whole menu scrolls instead.
+const LEAST_UNDER := 90.0
 const MOST_SHOWN := 999
 const ENOUGH := PlainLook.RATINGS.good
 const SHORT := PlainLook.RATINGS.poor
@@ -53,6 +57,11 @@ var my_queue := QueueList.new("In your hands")
 var bench_queue := QueueList.new("At the workbench")
 # What the plans still take, a line each.
 var plans := Chunky.stack([], PLAN_GAP)
+# How tall this may be, before what's under the Make button scrolls.
+var at_most := INF:
+	set(value):
+		at_most = value
+		_under.at_most = maxf(LEAST_UNDER, value - _top.get_combined_minimum_size().y - GAP)
 
 var _folks: Folks
 var _hands: Hands
@@ -67,6 +76,9 @@ var _grid: GridContainer
 var _buttons: HBoxContainer
 var _buttons_or_note: MarginContainer
 var _queues: HBoxContainer
+# The squares and the picked one, which never scroll, and the plans and queues, which may.
+var _top: VBoxContainer
+var _under: ChunkyScroll
 var _counts := {}
 var _last_plans := []
 var _until_look := 0.0
@@ -95,17 +107,14 @@ func _init(folks: Folks, hands: Hands) -> void:
 		square.pressed.connect(pick.bind(item))
 		squares[item] = square
 		grid.add_child(square)
-	# A bench holds more lots, and there's room across for them. Room's kept for all it can hold, so the plans under it stay
-	# put. What's by hand has nothing under it but them, and they're only there by a bench.
-	bench_queue.across = 3
-	bench_queue.keeps_room_for = Making.BENCH_JOBS
 	_queues = Chunky.row([my_queue, bench_queue], 14)
-	super([Chunky.stack([
-		Chunky.row([title, about, close], 14),
-		Chunky.row([grid, _side(items)], 14),
-		_queues,
-		plans], 8)])
-	refresh()
+	_top = Chunky.stack([Chunky.row([title, about, close], 14), grid, _side(items)], GAP)
+	# The queues come last, so nothing's under them to move as they grow.
+	_under = ChunkyScroll.new(Chunky.stack([plans, _queues], GAP))
+	add_theme_constant_override("separation", GAP)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [_top, _under]:
+		add_child(part)
 
 
 static func _by_hand(item: String) -> bool:
@@ -187,11 +196,17 @@ func _fit() -> void:
 	# With room on the row for the most it could ever say.
 	var buttons := Brush.words_size("Most").x + make_widest + ChunkyButton.PAD.x * 4.0
 	_side_box.custom_minimum_size.x = ceilf(step * 2.0 + many_label.wraps_at + buttons + 6.0 * 4.0 + 2.0)
-	# Room for the bench's queue even while it isn't there, so the panel's no wider by a bench. Each queue's worked out its own
-	# width by now.
-	_queues.custom_minimum_size.x = my_queue.custom_minimum_size.x + 14.0 + bench_queue.custom_minimum_size.x
-	# Room for every plan's line, so the panel's bottom stays put as plans come and go.
-	plans.custom_minimum_size.y = step * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1)
+	# Room for the bench's queue even while it isn't there, and for the bar that scrolls them, so it's always as wide. Each
+	# queue's worked out its own width by now.
+	var queues := my_queue.custom_minimum_size.x + 14.0 + bench_queue.custom_minimum_size.x
+	custom_minimum_size.x = maxf(_side_box.custom_minimum_size.x, queues + ChunkyScroll.ROOM + ChunkyScroll.BAR)
+
+
+# How big it gets by a bench, with every plan's line and a full queue, so the menu can be put where it all fits.
+func fullest() -> Vector2:
+	var line := Brush.words_size("Make").y + ChunkyButton.PAD.y * 2.0
+	var under := line * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1) + GAP + bench_queue.high_with(Making.BENCH_JOBS)
+	return Vector2(custom_minimum_size.x, _top.get_combined_minimum_size().y + GAP + under)
 
 
 func pick(item: String) -> void:
@@ -227,6 +242,8 @@ func _who(item: String) -> Variant:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
@@ -292,7 +309,6 @@ func refresh() -> void:
 	bench_queue.visible = _bench != 0
 	# Plans need planks and bricks, which only a workbench makes.
 	var is_bench: bool = _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == "workbench"
-	plans.visible = is_bench
 	bench_queue.bench = _bench
 	if _bench != 0:
 		bench_queue.title = "At the %s" % Things.BUILDS[Session.state.builds[_bench].what].name.to_lower()
@@ -318,6 +334,7 @@ func refresh() -> void:
 		_show_picked()
 	if is_bench:
 		_show_plans()
+	plans.visible = is_bench and plans.get_child_count() > 0
 
 
 func _show_picked() -> void:

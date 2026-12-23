@@ -1,10 +1,11 @@
 class_name QueueList
 extends VBoxContainer
 
-# What's being made, and under it what's next, as many to a line as across says. Any of it can go sooner, or be called off.
+# What's being made, and under it what's next, two to a line. Any of it can go sooner, or be called off.
 # Anything that's made and has nowhere to go is under it, to take away.
 
 const WIDTH := 236.0
+const ACROSS := 2
 # In chunky pixels: a button, and the picture of what it is.
 const BUTTON := 12.0
 const PICTURE := 13.0
@@ -13,12 +14,6 @@ const NO_ROOM := "Made, but there's no room in the storage it uses"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
-# Room for this many jobs is kept, so whatever's under it never moves as more are added.
-var keeps_room_for := 0
-var across := 2:
-	set(value):
-		across = value
-		_rows.columns = value
 
 var _none := Chunky.label("Nothing yet", Brush.WORDS - 1, Chunky.FAINT)
 var _first := Chunky.stack([], 2)
@@ -42,7 +37,7 @@ var title := "":
 
 func _init(heading: String) -> void:
 	add_theme_constant_override("separation", 4)
-	_rows.columns = across
+	_rows.columns = ACROSS
 	_rows.add_theme_constant_override("h_separation", 4)
 	_rows.add_theme_constant_override("v_separation", 2)
 	custom_minimum_size.x = WIDTH
@@ -63,13 +58,17 @@ func _ready() -> void:
 	_fit()
 
 
-# As wide as full rows beside each other, so nothing moves when there are, and as high as keeps_room_for says.
+# As wide as full rows beside each other, so nothing moves when there are.
 func _fit() -> void:
 	var each := Pixels.of(self)
 	var row := (PICTURE + BUTTON * 2.0) * each + Brush.words_size(MOST_DIGITS, -1.0, Brush.WORDS - 1).x + 5.0
-	custom_minimum_size.x = ceilf(maxf(WIDTH, row * across + 4.0 * (across - 1)))
-	if keeps_room_for > 0:
-		_room.custom_minimum_size.y = maxf(BUTTON, PICTURE) * each * (1 + ceili((keeps_room_for - 1) / float(across))) + WorkBar.HIGH + 5.0
+	custom_minimum_size.x = ceilf(maxf(WIDTH, row * ACROSS + 4.0 * (ACROSS - 1)))
+
+
+# About how tall it is with this many jobs in it.
+func high_with(jobs: int) -> float:
+	var rows := 1 + ceili((jobs - 1) / float(ACROSS))
+	return _title.get_combined_minimum_size().y + 4.0 + maxf(BUTTON, PICTURE) * Pixels.of(self) * rows + WorkBar.HIGH + 5.0
 
 
 func _process(_delta: float) -> void:
@@ -138,6 +137,6 @@ func _row(at: int, item: String) -> Control:
 		out = Chunky.stack([row, _bar], 1)
 	else:
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size.x = (WIDTH - 4.0 * (across - 1)) / across
+		row.custom_minimum_size.x = (WIDTH - 4.0 * (ACROSS - 1)) / ACROSS
 	out.set_meta("words", words)
 	return out
