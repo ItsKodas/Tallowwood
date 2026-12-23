@@ -61,8 +61,8 @@ Tools, planks, raw pastries and town goods can be on a till, but no driver comes
   Take orders only, because staff now cook for both. A dish only a player could make stays dim.
 - **Lit** means on offer: a promoted thing anywhere, a board's meal at its own till. **Dim** means shown but not lit. A dim
   thing pulls nobody and has one reason, the first that applies: `"closed"` (the whole stop), `"unsold"` (no finished
-  till lists it), `"off"` (every finished till that lists it is closed: switched off, or its front's walled in) or `"out"`.
-  Goods and dishes alike.
+  till lists it), `"off"` (every finished till that lists it is closed: switched off, or its front's walled in), `"unmade"` (a
+  dish some open till could have made from what's here, but nobody on staff would) or `"out"`. Goods and dishes alike.
 - **Can feed** (`Traffic.can_feed`) is looser, for people already here: `READY` or `MAKE`, or it's in the fryer (cooking,
   or hanging hot), or a plate of it's in hand within `MealOrders.HELD_WITHIN` of the till. It ignores open and shut, so
   closing lets down nobody who's already queueing.
@@ -73,7 +73,7 @@ Tools, planks, raw pastries and town goods can be on a till, but no driver comes
 |---|---|---|
 | `state.promotes` | `[item]`, at most three, in the order they went up | saved |
 | `state.promoted_by` | `{item: name}` | saved |
-| `state.promo_lit` | `{"things": [item], "dim": {item: reason}, "boards": {id: {meal, till, lit}}}` | reset on load |
+| `state.promo_lit` | `{"things": [item], "dim": {item: reason}, "boards": {id: {meal, till, lit, why}}}` | reset on load |
 | `state.board_meals` | true once old boards have their meal | saved |
 | a menu board's `meal` | item, or `""` | saved |
 | `today.let_down`, `today.boards_sold` | `{item: how many}` | the day |
@@ -114,15 +114,17 @@ const SIGN_SAID := "Sign said %s, mate"
 const NOT_SOLD := "No counter, bell or box sells that."
 const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
-const DIM_WORDS := {"out": "Dim: out of that", "off": "Dim: its till is closed", "unsold": "Dim: no till sells it now",
-	"closed": "Dim: we're closed"}
+const DIM_WORDS := {"out": "out of that", "unmade": "none made yet", "off": "its till is closed", "unsold": "no till sells it now",
+	"closed": "we're closed"}
+const DIM := "Dim: %s"  # Y's; the tags in the world put the reason in brackets
 ```
 
 Functions:
 
 - `can_promote(item) -> bool`: `Things.IS_GOOD.has(item) or Dishes.is_dish(item)`. Neither has cut chips or raw pastries.
-- **`seen`**, the last argument of `lists`, `to_hand` and `on_offer_at`, and of `Homestead.on_offer`: `{}` unless given. It
-  keeps what each till sells (`Tills.sells_once`), whether it's open (`Tills.is_open_once`) and what the waiting orders leave.
+- **`seen`**, the last argument of `lists`, `to_hand` and `on_offer_at`: `{}` unless given. It
+  keeps what each till sells (`Tills.sells_once`), whether it's open (`Tills.is_open_once`), what the waiting orders leave and
+  which dishes only we could make (`unmade`, for `_why_dim`).
   Hand the same one to every question asked at one moment, then drop it: it's wrong once anything changes. `lit` makes one.
 - `lists(state, till, item, seen := {}) -> bool`: as above.
 - `promotable(state) -> Array`: everything finished tills in any zone sell now (`Tills.sells`, open or shut) that
@@ -442,13 +444,15 @@ Between `name_words` and `rest_words`. The tab has no Open button of its own (it
 
 - A tile for each promoted thing, in order: icon, its **full** name (`Things.ITEMS[item].name`, as the sign shortens a
   pastry's), and an x (`TillCard.Off`, tooltip `TAKE_OFF`) that asks `promote` off. Under it `UP_BY`, faint, if there's a
-  name. While it's dim, the name's faint and `Promotion.dim_words` is under it.
+  name. Under its name it says `LIT := "Lit"`, or while it's dim, with the name faint, `Promotion.DIM % Promotion.dim_words`.
+- Under the tiles, faint: `WHAT_FOR := "Lit ones bring drivers in. Dim ones don't."` With no road sign up, the tab's first line is
+  `NO_SIGN := "No road sign up. Build one by the highway to bring drivers in."`, and every tile's dim: `NOT_UP := "no road sign up"`.
 - `NOTHING_ON` when there are none. `PROMOTE` button, hidden at three, opens a `PickGrid` of `Promotion.promotable`. Picking
   asks `promote` on. Nothing to pick: `NOTHING_SOLD`.
 - Words: `PROMOTE := "+ Promote"`, `TAKE_OFF := "Take %s off the sign"`,
-  `NOTHING_ON := "Nothing on it yet. Pick up to three things for sale."`, `NOTHING_SOLD := "Nothing's for sale yet."`
-- `refresh()` runs on every change of money, so **redraw the tiles only when** `promotes`, `promoted_by`, `promo_lit.things`
-  or `promo_lit.dim` has changed since they were drawn. The open grid looks again once a second and only adds, as
+  `NOTHING_ON := "Nothing on it yet. Pick up to three things to bring drivers in."`, `NOTHING_SOLD := "Nothing's for sale yet."`
+- `refresh()` runs on every change of money, so **redraw the tiles only when** `promotes` or `promoted_by` has changed
+  since they were drawn, and change what's lit in place: stock at its Keep back can flip every second. The open grid looks again once a second and only adds, as
   `ShopPicker._process` does, so nothing moves under the pointer.
 
 ### C3. The board on its till's card
@@ -467,7 +471,7 @@ some card `has_board`, redraws the cards that are `is_old()`.
 
 ### C4. The board in the world (`main.gd`)
 
-- The hint (2999) is `BOARD_HINT := "Click to choose its meal"`.
+- The hint (2999) is `BOARD_HINT := "Click to choose its meal"`, or `Promotion.why_no_pick`: no till, or a till in no shop.
 - `open_build` (1950) opens Counters on the zone of `Promotion.till_of`, and with no till, as today.
 - `"promotes"` and `"promo_lit"` set `_signs_are_old`, beside `"rest_open"` (1602).
 
@@ -492,7 +496,7 @@ some card `has_board`, redraws the cards that are `is_old()`.
 
 ### C6. Words on the build cards (`things.gd`)
 
-- The sign (286): "Goes beside the highway, so drivers stop. Promote up to three things on it in Business."
+- The sign (286): "Goes beside the highway, so drivers stop. Promote up to three things on it in Business to bring more in."
 - The board (307): "Shows one meal its counter or bell sells, so more people order it. Pick the meal in Business."
 
 ### C7. The changelog, and the spec's calls

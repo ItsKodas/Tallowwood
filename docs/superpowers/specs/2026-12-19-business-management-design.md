@@ -963,14 +963,16 @@ The first 21 were the planner's. The rest came up in the reviews and the buildin
 
 1. **Lit means on offer now** by the rules selling already uses. *Undo:* lit whenever a till lists it.
 2. **Make it lights at Take and serve too, and a Counter hand at the till counts.** Staff now cook for both kinds of
-   till. A dish only a player could make still stays dim. *Undo:* only plates count at Take and serve.
+   till. A dish only a player could make still stays dim, and says "none made yet" (call 33). *Undo:* only plates count at
+   Take and serve.
 3. **Bread, flour, wheat and pastries pull as goods, not as hungry drivers,** since that's how they're bought. *Undo:*
    give them a pull of their own.
 4. **A menu board can show bread or a pastry,** so a bakery's board works. It's added in the same basket, or bought off
    the shelf by someone walking past. The "twice as likely" part does nothing for it. *Undo:* dishes only, and a
    bakery's board stays blank.
 5. **Pastries are shortened on the sign:** no "plain-crust" or "double", and two fillings at most. Two different pies
-   could read the same there; Y shows full names. *Undo:* the full name, in tiny letters.
+   could read the same there, and every thunder egg just says "THUNDER EGGS", so one can be lit beside another that's dim.
+   Y shows full names. *Undo:* the full name, in tiny letters.
 6. **"Out of that" even under Everything here and Every pastry,** where what's sold out drops off the till's list.
    *Undo:* say "no till sells it now".
 7. **Who the sign can pull:** ordinary near-side cars in a hurry, or with nothing they wanted on offer. One roll a lit
@@ -1004,15 +1006,16 @@ The first 21 were the planner's. The rest came up in the reviews and the buildin
     *Undo:* let them down, as when the thing is sold out.
 24. **All the boards of one till count as one try,** and the add-on picks evenly among what they show, so more boards
     don't sell more to the same buyer. *Undo:* a roll for each board.
-25. **The pick grid is one column as soon as there's a pastry in it, and two otherwise.** Pastries' names are long and
-    their icons look alike. A name too long for its row goes on two lines. *Undo:* always two columns, with long names
+25. **The pick grid is one column if there's a pastry in it as it opens, and two otherwise.** One that turns up later goes
+    in the columns there are, so nothing moves under the pointer. Pastries' names are long and their icons look alike. A name too long for its row goes on two lines. *Undo:* always two columns, with long names
     cut short.
 26. **Dim lines on the sign are `93858a`, not the plan's `bfb3a2`,** which nearly vanished into the board and turned
     green in the game's colours. *Undo:* change `Builds.SIGN_DIM`.
 27. **Clicking something in the Sign tab's grid that's already up takes it off,** as the Edit window's picks do. The x
     on its tile does the same. *Undo:* only the x.
 28. **A click on a menu board opens Y at its counter's card.** One with no counter or bell near says "Stand it by a
-    counter or bell first." where the others say "Click to choose its meal". *Undo:* open Y at the top of the shop.
+    counter or bell first." where the others say "Click to choose its meal". One whose counter is in no shop says so, as the
+    counter does, and a click only says it again, since Y has no card for it. *Undo:* open Y at the top of the shop.
 29. **A board's button says a long pastry name as the sign does,** with the whole name on a line under it, as it
     wouldn't fit the card. *Undo:* let the button go onto two lines.
 30. **A board with its grid open at a till with no meals says "No meals are sold here yet."** *Undo:* leave the grid
@@ -1021,9 +1024,22 @@ The first 21 were the planner's. The rest came up in the reviews and the buildin
     picture. A blank one has them all. *Undo:* don't add `BuildLook.board_front`.
 32. **The road sign and the menu boards can be read by walking up to them:** a tag over the nearest one says it in the
     game's letters, as OPEN does over a counter. The sign's has the place's name and a line for each promoted thing,
-    bright when it's lit, or faint with why. A board's has its meal. It shows from 5.5 tiles off a sign and 3.2 off a
-    board, and moves aside for other tags, speech and my own character. It's hidden in build mode and while a panel's
-    open, as the order tags are. *Undo:* take `ReadTag` out of `overlay.gd`.
+    bright when it's lit, or faint with why in brackets: "Garden salads (none made yet)". A board's has its meal. It shows
+    from 5.5 tiles off a sign and 3.2 off a board, and moves aside for other tags, speech, friends' names and my own
+    character. Moved aside, it stays there until a nearer place has been clear for a second or two, so it doesn't jump about
+    as people walk past. It's hidden in build mode, while a panel's open and in the cab. *Undo:* take `ReadTag` out of
+    `overlay.gd`.
+33. **A dish that could be made from what's here, but that nobody on staff would make, says "none made yet",** not "out of
+    that", so a player knows to make some ahead. One open till where that's so is enough. The first of these that's true is
+    the one it says: we're closed, no till sells it, its till is closed, none made yet, out of that. *Undo:* drop
+    `"unmade"` from `Promotion._why_dim`.
+34. **The Sign tab says what it's for:** "Pick up to three things to bring drivers in." with nothing up, then "Lit ones bring
+    drivers in. Dim ones don't." Each thing says "Lit" or why it's dim, so its line is always there and the x never moves
+    from under the pointer. *Undo:* drop `SignTab.WHAT_FOR` and `SignTab.LIT`.
+35. **With no road sign up, the Sign tab says so and nothing there looks lit.** What's picked is kept for the next sign, and
+    can still be changed. *Undo:* show them as the host has them.
+36. **F at the road sign says "Pick what it promotes".** The place's name can't be changed there, only on arriving and from the
+    title screen's list. *Undo:* put a rename button in the Sign tab, and the name back in the hint.
 
 ### For the owner to decide later (not built in step 3)
 
@@ -1048,3 +1064,8 @@ Raised by the planner, the reviewers and the build. Each is a call for the owner
 11. **The letters painted on the road sign itself are still too small to read from the game's camera,** so from further
     off than its tag shows, only lit and dim can be told apart. Options: bigger lettering, or pictures in place of words
     on the sign itself.
+12. **Friends cooking to order don't light a dish, while one Prep hand at the station does.** Four friends running a restaurant
+    by hand stay dim unless they make some ahead. Should one of us near a stocked station light it too? They may wander off
+    and let someone down.
+13. **Taking a friend's pick off the sign is silent** (call 14). Tell just that person? "Jo took your firewood off the sign".
+14. **The sign may be set once and forgotten.** Should the morning card say what pulled best? "4 drivers, 3 for pumpkins".
