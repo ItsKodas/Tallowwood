@@ -68,23 +68,25 @@ func _frames(tree: SceneTree, many := 3) -> void:
 func _open(tree: SceneTree, main: Main) -> CraftPanel:
 	main.open_crafting()
 	await _frames(tree)
-	return main.panel
+	return main.crafting()
 
 
-# Every word and button that's seen is inside the panel, and the panel's above the hotbar.
+# Every word and button that's seen is inside the menu, and the menu's above the hotbar. What scrolls may be further down.
 func _all_inside(t, panel: CraftPanel) -> void:
-	var room := Rect2(Vector2.ZERO, Vector2(panel.get_viewport_rect().size.x, _top_of_bar(panel)))
-	t.ok(room.encloses(panel.get_global_rect()), "above the hotbar: %s in %s" % [panel.get_global_rect(), room])
+	var main := _main_of(panel)
+	var room := Rect2(Vector2.ZERO, Vector2(panel.get_viewport_rect().size.x, main.hud.top_of_bar()))
+	var menu: Rect2 = main.panel.get_global_rect()
+	t.ok(room.encloses(menu), "above the hotbar: %s in %s" % [menu, room])
 	for part in panel.find_children("*", "PixelLabel", true, false) + panel.find_children("*", "BaseButton", true, false):
-		if part.is_visible_in_tree():
+		if part.is_visible_in_tree() and not panel._under.is_ancestor_of(part):
 			t.ok(panel.get_global_rect().encloses(part.get_global_rect()), "%s is inside" % part.get("text") if part is PixelLabel else part.get_class())
 
 
-func _top_of_bar(panel: CraftPanel) -> float:
+func _main_of(panel: CraftPanel) -> Main:
 	var node: Node = panel
 	while node != null and not node is Main:
 		node = node.get_parent()
-	return (node as Main).hud.top_of_bar()
+	return node as Main
 
 
 func _words(button: ChunkyButton) -> String:
@@ -426,7 +428,7 @@ func test_walking_away_from_the_bench(t):
 	main.folks.spot = AWAY
 	land.stand(SAM, AWAY)
 	await tree.create_timer(CraftPanel.LOOKS_EVERY * 3.0).timeout
-	t.eq(main.panel, panel, "still open")
+	t.eq(main.crafting(), panel, "still open")
 	t.ok(not panel.squares.planks.is_here, "planks aren't shown away from the bench")
 	t.ok(Making.is_by_hand(panel.picked), "and something made by hand is picked instead")
 	t.ok(not panel.bench_queue.is_visible_in_tree() and not panel.plans.is_visible_in_tree(), "the bench's queue and plans go")

@@ -214,8 +214,9 @@ func _mark_take(state: Dictionary, item: String) -> bool:
 	var bench := Tutorial.waits_at(state, item)
 	if bench == 0:
 		return false
-	if _main.panel is CraftPanel and _main.panel.bench_queue.bench == bench:
-		_press_on(_main.panel.bench_queue.take_button())
+	var crafting := _main.crafting()
+	if crafting != null and crafting.bench_queue.bench == bench:
+		_press_on(crafting.bench_queue.take_button())
 	else:
 		_point_at(state.builds[bench])
 	return true
@@ -244,7 +245,17 @@ func _press_on(button: Control) -> void:
 	var about: WeakRef = weakref(button)
 	_press = func():
 		var one: Control = about.get_ref()
-		return one.get_global_rect() if one != null and one.is_visible_in_tree() else Rect2()
+		return _seen_of(one, one.get_global_rect()) if one != null and one.is_visible_in_tree() else Rect2()
+
+
+# As much of this as shows, when it's in a list that may be scrolled past it.
+static func _seen_of(on: Control, rect: Rect2) -> Rect2:
+	var over := on.get_parent()
+	while over is Control:
+		if over is ScrollContainer:
+			rect = rect.intersection(over.get_global_rect())
+		over = over.get_parent()
+	return rect
 
 
 # Whether what this needs is in my hand. When it's elsewhere on my hotbar its slot's marked first. When I haven't got one at all,
@@ -256,7 +267,7 @@ func _is_ready_with(wants: Callable) -> bool:
 	if _main.panel != null:
 		if _main.panel is CharacterPanel and in_pack != -1 and _slot_with(Session.my_bar(), wants) == -1:
 			var row: WeakRef = weakref(_main.panel.pack_row)
-			_press = func(): return row.get_ref().global_rect_of(in_pack) if row.get_ref() != null else Rect2()
+			_press = func(): return _seen_of(row.get_ref(), row.get_ref().global_rect_of(in_pack)) if row.get_ref() != null else Rect2()
 		return false
 	var holding: Variant = _main.hands.in_hand()
 	if holding != null and wants.call(holding.item):
@@ -350,7 +361,7 @@ func _point_at(build: Dictionary) -> void:
 
 # One that's planned or half built comes first, then what it's short of, then where it could go.
 func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
-	if _main.panel != null and not _main.panel is CraftPanel and not _main.panel is PhonePanel:
+	if _main.panel != null and _main.crafting() == null and not _main.panel is PhonePanel:
 		return
 	for build: Dictionary in state.builds.values():
 		if build.what == what and build.left > 0:
@@ -383,7 +394,7 @@ func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
 # The old shack's missing floor or walls, all of them at once: whatever's in the way of one first, then planks, then the way
 # to the card, then the gaps.
 func _mark_mend(state: Dictionary, what: String, was: Dictionary) -> void:
-	if Shack.where(state) == null or _main.panel != null and not _main.panel is CraftPanel:
+	if Shack.where(state) == null or _main.panel != null and _main.crafting() == null:
 		return
 	var task := "shack_floor" if Things.PIECES[what].is_floor else "shack_walls"
 	var gaps := Tutorial.shack_gaps(state, task)
@@ -405,7 +416,7 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 	if _main.panel is RoofPanel:
 		_press_on(_main.panel.put_on_button())
 		return
-	if _main.panel != null and not _main.panel is CraftPanel:
+	if _main.panel != null and _main.crafting() == null:
 		return
 	var gaps := Tutorial.shack_gaps(state, "shack_roof")
 	if _mark_blocked(state, gaps):
@@ -528,8 +539,8 @@ func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 		if not mine.is_empty():
 			_mark_short(state, mine, Things.RECIPES[item].takes, was)
 			return
-		if _main.panel is CraftPanel:
-			var crafting: CraftPanel = _main.panel
+		var crafting := _main.crafting()
+		if crafting != null:
 			if crafting.picked != item:
 				if crafting.squares.has(item):
 					_press_on(crafting.squares[item])

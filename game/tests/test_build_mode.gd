@@ -745,7 +745,7 @@ func test_c_does_nothing_else(t):
 	await frames()
 	press(KEY_C)
 	await frames()
-	t.ok(main.panel is CraftPanel, "outside build mode C still opens crafting: %s" % main.panel)
+	t.ok(main.crafting() != null, "outside build mode C still opens crafting: %s" % main.panel)
 	close_main()
 
 
