@@ -3,7 +3,8 @@ extends SubViewport
 
 # The mine on the big map, painted, as the real one's black and only drawn near me. It's a picture with a pixel to a dot, in the game's
 # colors, drawn again only when the map moves or something in it changes. All of the hill it's ever told of is which tiles are open, and
-# which deposits show: see _opened_since and Mine.deposits. What nobody's opened up is the same rock everywhere, whatever's in it.
+# which deposits show: see _opened_since and Mine.deposits. What nobody's opened up is the same rock everywhere, whatever's in it, but with the
+# console's xray on: see MineXray.
 
 # How bright a lantern is on each tile round it.
 const GLOW := 0.95
@@ -91,6 +92,11 @@ static func _opened_since(known: Dictionary) -> Dictionary:
 	return out
 
 
+# All of it there is to see now.
+func reach() -> Rect2i:
+	return MineXray.reach(dug) if MineXray.is_on else dug
+
+
 # Whatever's been opened up since it last looked.
 func look() -> void:
 	var now := [Mine.which, Mine.floors]
@@ -157,7 +163,7 @@ func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
 		var work := Splitting.at(state, one)
 		return [one, work.is_down, work.gives])
-	var now := [first, dots, tile, _hill, lit, lumps]
+	var now := [first, dots, tile, _hill, lit, lumps, Mine.changes if MineXray.is_on else -1]
 	if now == _drawn:
 		return
 	_drawn = now
@@ -227,6 +233,12 @@ func _draw_things() -> void:
 		if Mine.is_fallen(cell):
 			_draw_rock(Vector2(cell) + Vector2(0.5, 0.65), 1.15)
 	_draw_lantern(Mine.MOUTH_LAMP, MineLook.is_lamp_lit())
+	if MineXray.is_on:
+		var found := MineXray.found()
+		for kind in MineXray.KINDS:
+			for cell: Vector2i in found[kind]:
+				if seen.has_point(cell):
+					_things.draw_rect(Rect2(Vector2(cell) * _tile, Vector2.ONE * _tile), MineXray.COLOURS[kind])
 
 
 # The old hut and the cart on its side.

@@ -66,6 +66,8 @@ static var RAILS: Array[Vector2i] = _rails()
 static var which := 0
 # How many times its floor has changed, for what's only worked out again when it has.
 static var floors := 0
+# The same for anything at all about its rock.
+static var changes := 0
 static var _hill := {}
 # {tile: how many steps it is from the mouth, by the shortest way, or FAR if nobody can get there} for every tile of its floor, and no other.
 static var _steps := {}
@@ -81,6 +83,9 @@ static func use(hill: Dictionary) -> void:
 	_hill = Hill.blank() if hill.is_empty() else hill.duplicate(true)
 	which += 1
 	floors += 1
+	changes += 1
+	if hill.is_empty():
+		MineXray.is_on = false
 	_steps.clear()
 	_shown.clear()
 	for block: Vector2i in _hill:
@@ -110,6 +115,7 @@ static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
 	if _hill.has(block):
 		return
 	_hill[block] = rock.duplicate()
+	changes += 1
 	var dug := Hill.floor_in(block, rock)
 	if not dug.is_empty():
 		open_up(dug)
@@ -121,6 +127,7 @@ static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
 static func open_up(cells: Array[Vector2i]) -> void:
 	_have_one()
 	floors += 1
+	changes += 1
 	for cell in cells:
 		Hill.open_up(_hill, cell)
 		_steps.get_or_add(cell, FAR)
@@ -145,6 +152,7 @@ static func open_up(cells: Array[Vector2i]) -> void:
 # These tiles were a deposit, and are only rock now.
 static func make_plain(cells: Array[Vector2i]) -> void:
 	_have_one()
+	changes += 1
 	for cell in cells:
 		Hill.make_it(_hill, cell, Hill.ROCK)
 		_shown.erase(cell)

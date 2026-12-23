@@ -9,7 +9,7 @@ extends Control
 const WIDTH := 680.0
 const MARGIN := 10.0
 # Lines shown above the box, enough for all of help and what was typed for it, and how many earlier typed lines Up can reach.
-const SHOWN := 15
+const SHOWN := 17
 const KEPT := 30
 const HELLO := "Console. Type help to see what you can do."
 const HINT := "Tab fills in. Up for the last line. Esc closes."

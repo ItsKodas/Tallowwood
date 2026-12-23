@@ -27,9 +27,13 @@ const LIST := {
 	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
 	"mine": {"says": "Takes you to the mine. Open clears the rocks from the way in, and fresh puts them back on a new hill nobody's dug", "takes": [["everyone", "open", "fresh"]], "needs": 0, "hint": "<everyone, open or fresh>"},
-	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
+	"town": {"says": "Takes you to Tallowwood", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
+	"home": {"says": "Brings you back to the stop from town or the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
+	"xray": {"says": "Shows you everything hidden in the mine's rock, or hides it again", "takes": []},
 	"preset": {"says": "Opens a test stop part way through the game, or lists them", "takes": [[]], "needs": 0, "hint": "<name>"},
 }
+# Other names a command goes by. Tab and help only give the first.
+const ALSO := {"tallowwood": "town"}
 # The ones that need no game, for the title screen.
 const AT_TITLE := ["help", "preset"]
 
@@ -61,18 +65,27 @@ const NODE_IN := "%s has %d of %d points in it."
 const SHARED := "Whoever's playing may spend your points now."
 const NOT_SHARED := "Only you spend your points now."
 const TO_MINE := "You're in the mine's yard."
-const ALL_TO_MINE := "Took %s to the mine."
-const NONE_TO_MINE := "Nobody could go to the mine."
+const TO_TOWN := "You're in Tallowwood."
+const SHOPS_SHUT := "The shops are open %s to %s."
+const TOOK := "Took %s to %s."
+const ALL_THERE := "Everyone's there already."
+const NONE_WENT := "Nobody could go to %s."
 const LEFT_BEHIND := "Left behind: %s."
 const CANT_GO := "Not while you're %s."
 const MINE_FRESH := "The rocks are back, on a new hill with nothing dug. The lamps are out, the first ride's free, and Wal has his story to tell again."
 const MINE_OPEN := "The rocks are gone. The mine's open."
 const MINE_IS_OPEN := "The mine's open already."
 const ALREADY_IN := "You're in the mine already."
-const NOT_AT_STOP := "You can only go to the mine from the stop."
+const ALREADY_IN_TOWN := "You're in town already."
+const IN_CAB := "in Wal's cab"
 const BACK_HOME := "You're back at the stop."
 const ALL_HOME := "Brought %s back to the stop."
-const NONE_IN := "Nobody's in the mine."
+const NONE_IN := "Nobody's in town or at the mine."
+const ALREADY_HOME := "You're at the stop already."
+const XRAY_ON := "Showing what's in the mine's rock, down there and on your map (M). Only you see it. Type xray again to hide it."
+const XRAY_LINE := "%s: %d"
+const XRAY_MORE := "That's all there is near where people have been. There's more further in, made as you get there."
+const XRAY_OFF := "It's hidden again."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -90,6 +103,7 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 	var words := split(line)
 	if words.is_empty():
 		return ""
+	words[0] = ALSO.get(words[0], words[0])
 	var name: String = words[0]
 	if not LIST.has(name):
 		return UNKNOWN % name
@@ -153,8 +167,16 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 			return ALL_OPEN
 		"mine":
 			return _mine(world, me, "" if words.size() < 2 else words[1])
+		"town":
+			return _town(world, me, words.size() > 1)
 		"home":
 			return _home(world, me, words.size() > 1)
+		"xray":
+			MineXray.is_on = not MineXray.is_on
+			if not MineXray.is_on:
+				return XRAY_OFF
+			var many := MineXray.counts()
+			return "\n".join([XRAY_ON] + many.keys().map(func(kind): return XRAY_LINE % [MineXray.NAMES[kind], many[kind]]) + [XRAY_MORE])
 		"preset":
 			if words.size() < 2:
 				return "\n".join(Presets.LIST.keys().map(func(one): return PRESET_LINE % [one, Presets.LIST[one].says]) + [PRESETS_AFTER])
@@ -197,7 +219,7 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 	return UNKNOWN % name
 
 
-# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. With "open", the rocks across the way
+# Off to the mine's yard: me, or with "everyone" whoever's got nothing on. With "open", the rocks across the way
 # in are gone, and with "fresh" it's a new hill nobody's dug.
 static func _mine(world: Homestead, me: String, what: String) -> String:
 	if what == "fresh":
@@ -208,35 +230,53 @@ static func _mine(world: Homestead, me: String, what: String) -> String:
 			return MINE_IS_OPEN
 		world.digging.open_mouth(me)
 		return MINE_OPEN
+	return _take(world, me, what == "everyone", Mine.IN_MINE, world.digging.send_in, TO_MINE, ALREADY_IN)
+
+
+# Off to town, by the cab rank: me, or with everyone whoever's got nothing on. Any hour will do, so it says when the shops
+# are open if they're shut.
+static func _town(world: Homestead, me: String, is_everyone: bool) -> String:
+	var said := _take(world, me, is_everyone, Town.IN_TOWN, world.taxi.send_in, TO_TOWN, ALREADY_IN_TOWN)
+	var is_there := Homestead.where_of(world.state, me) == Town.IN_TOWN
+	return said if not is_there or Town.is_open(world.state.hour) else said + "\n" + SHOPS_SHUT % [Day.words(Town.OPENS), Day.words(Town.SHUTS)]
+
+
+# Takes me somewhere, or everyone who isn't there, with sends, and gives what to say.
+static func _take(world: Homestead, me: String, is_everyone: bool, to: String, sends: Callable, arrived: String, already: String) -> String:
 	if world.state.get("awaits_start", false):
 		return Homestead.NOT_STARTED
-	if what == "everyone":
+	if is_everyone:
 		var went := []
 		var left := []
-		for name in world.people_here():
+		var others := world.connected().filter(func(name): return Homestead.where_of(world.state, name) != to)
+		if others.is_empty():
+			return ALL_THERE
+		for name in others:
 			var busy := why_left(world.state, name)
 			if busy == "":
-				world.digging.send_in(name)
+				sends.call(name)
 				went.append(name)
 			else:
 				left.append("%s, %s" % [name, busy])
-		var said := NONE_TO_MINE if went.is_empty() else ALL_TO_MINE % TownWords.names(went)
+		var said := NONE_WENT % TownWords.THERE[to] if went.is_empty() else TOOK % [TownWords.names(went), TownWords.THERE[to]]
 		return said if left.is_empty() else said + "\n" + LEFT_BEHIND % "; ".join(left)
 	if not world.state.people.has(me):
 		return NOBODY
 	var where := Homestead.where_of(world.state, me)
-	if where != Town.STOP:
-		return ALREADY_IN if where == Mine.IN_MINE else NOT_AT_STOP
+	if where == to:
+		return already
 	var busy := why_left(world.state, me)
 	if busy != "":
 		return CANT_GO % busy
-	world.digging.send_in(me)
-	return TO_MINE
+	sends.call(me)
+	return arrived
 
 
-# What keeps someone at the stop from being taken off to the mine, or "".
+# What keeps someone from being taken off somewhere, or "".
 static func why_left(state: Dictionary, name: String) -> String:
 	var person: Dictionary = state.people[name]
+	if Homestead.where_of(state, name) == Town.RIDING:
+		return IN_CAB
 	if person.get("asleep", false):
 		return "asleep"
 	if Rescue.is_out(person):
@@ -251,14 +291,16 @@ static func why_left(state: Dictionary, name: String) -> String:
 
 
 static func _home(world: Homestead, me: String, is_everyone: bool) -> String:
-	var inside := world.digging.people_in()
+	if not is_everyone and Homestead.where_of(world.state, me) == Town.RIDING:
+		return CANT_GO % IN_CAB
+	var inside := world.connected().filter(func(name): return Homestead.where_of(world.state, name) in [Town.IN_TOWN, Mine.IN_MINE])
 	if not is_everyone:
 		inside = inside.filter(func(name): return name == me)
 	for name in inside:
 		world.digging.send_home(name)
 	if is_everyone:
 		return NONE_IN if inside.is_empty() else ALL_HOME % TownWords.names(inside)
-	return Digging.NOT_IN_MINE if inside.is_empty() else BACK_HOME
+	return ALREADY_HOME if inside.is_empty() else BACK_HOME
 
 
 # A node, what's in it, named once it can be chipped into, and where it's at: "kitchen_3: Deep fryer. 12 points, 3 in".

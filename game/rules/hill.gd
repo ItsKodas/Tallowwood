@@ -88,11 +88,16 @@ static func make_it(hill: Dictionary, cell: Vector2i, kind: int) -> void:
 
 # Every tile of floor in a block.
 static func floor_in(block: Vector2i, rock: PackedByteArray) -> Array[Vector2i]:
+	return tiles_of(block, rock, FLOOR)
+
+
+# Every tile of one kind in a block.
+static func tiles_of(block: Vector2i, rock: PackedByteArray, kind: int) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	var i := rock.find(FLOOR)
+	var i := rock.find(kind)
 	while i >= 0:
 		out.append(_cell_in(block, i))
-		i = rock.find(FLOOR, i + 1)
+		i = rock.find(kind, i + 1)
 	return out
 
 
