@@ -10,9 +10,11 @@ version, and the title screen says which one you've got.
 - Throw anything in the wheelie bin, not just rotten food. Open it to click or drag things in, or right click it with
   something in your hand. Anything expensive asks if you're sure first.
 - You can look through the bin and take things back till the end of the day, when it's emptied. The axe, pickaxe and
-  scythe you started with stay in there while there isn't one each, as there's no other way to get one.
+  scythe in there stay for as long as someone has none, so nobody's stuck without one.
 - Nobody's lent a flashlight in the mine any more. Make one at a workbench with a pane of glass and two sticks. It goes
   straight in your Off hand, and the Taxi app tells you if you haven't got one.
+- Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
+  own.
 
 ## 0.12.0 (23 December 2026)
 

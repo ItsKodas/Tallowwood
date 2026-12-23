@@ -21,10 +21,10 @@ const CHECK_SECONDS := 1.0
 # The seeds Dot leaves the first to arrive, so the garden steps don't need a trip to town on day 1.
 const SEEDS := {"lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
 static var ALL_SEEDS: int = SEEDS.values().reduce(func(sum, many): return sum + many)
-# Enough for the workbench (10 wood, 2 stone), a hoe (2 and 1) and a watering can (a wood's planks and 1), with one spare.
 # Enough for everything made up to the first watering, so nobody's sent back for more halfway: the workbench, mending the old
-# shack, a seat, a hoe and a watering can.
-static var WOOD: int = _takes("wood")
+# shack, a seat, a hoe and a watering can. There's some wood spare, as Ctrl and a click makes ten lots of planks at once.
+const SPARE_WOOD := 3
+static var WOOD: int = _takes("wood") + SPARE_WOOD
 static var STONE: int = _takes("stone")
 # Game hours a new hand has to work before "Let them work" is done, so it's seen, not skipped past the moment they're hired.
 const WORKED := 0.5

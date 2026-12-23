@@ -41,18 +41,24 @@ static func is_dear(item: String, many: int) -> bool:
 		or Things.BUILDS.has(item) and Things.BUILDS[item].has("cost") or item.begins_with("find_") or worth(item, many) >= ASK_FROM
 
 
-# The rubbish left once a bin's emptied for the night, given how many of each thing there are out of the bins (Discovered.held)
-# and how many people play here. The first axe, pickaxe and scythe can't be made or bought, so one stays in the bin while
-# there'd be fewer of its kind than people. held is counted up as they're kept.
-static func after_emptying(build: Dictionary, held: Dictionary, people: int) -> Array:
+# How many people have no axe, no pickaxe or no scythe on them, copper or bronze, as {kind: many}. Someone away counts too.
+static func without_tools(people: Dictionary) -> Dictionary:
+	var out := {}
+	for kind: String in Things.TOOLS:
+		out[kind] = people.values().filter(func(person): return not Carry.has_tool(person, kind)).size()
+	return out
+
+
+# The rubbish left once a bin's emptied for the night. The first axe, pickaxe and scythe can't be made or bought, and a bronze one
+# costs a lot to make, so for everyone who has none of a kind, one of that kind stays in the bin. without is from without_tools, and is
+# counted down as they're kept.
+static func after_emptying(build: Dictionary, without: Dictionary) -> Array:
 	var out := []
 	for slot: Variant in build.get("rubbish", []):
-		if slot == null or not slot.item in Things.TOOLS:
+		if slot == null:
 			continue
-		var has := 0
-		for one: String in Things.of_kind(slot.item):
-			has += held.get(one, 0)
-		if has < people:
-			held[slot.item] = held.get(slot.item, 0) + 1
+		var kind: String = Things.BRONZE.get(slot.item, slot.item)
+		if without.get(kind, 0) > 0:
+			without[kind] -= 1
 			out.append(slot)
 	return out

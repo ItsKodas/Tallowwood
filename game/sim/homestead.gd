@@ -2634,8 +2634,10 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 # Out of a row and into what someone's carrying, both working copies: into the slot drop says if it's empty, and otherwise
 # wherever there's room. Whether any went.
 static func _into_bag(slots: Array, slot: int, bar: Dictionary, many: int, drop: Dictionary) -> bool:
-	var into: Array = bar[drop.to_list] if drop.get("to_list") in ["bar", "pack"] else []
-	var ends := Carry.room_in(bar) if drop.get("to_list") == "pack" else into.size()
+	# A client can send anything, and comparing a number with a word is an error.
+	var list: String = drop.to_list if drop.get("to_list") is String else ""
+	var into: Array = bar[list] if list in ["bar", "pack"] else []
+	var ends := Carry.room_in(bar) if list == "pack" else into.size()
 	var to: int = drop.to if drop.get("to") is int else -1
 	if to >= 0 and to < mini(ends, into.size()) and into[to] == null:
 		var one := Bag.empty(1)
@@ -2963,11 +2965,11 @@ func _bin_plates(name: String, id: int) -> String:
 
 # Every bin, at the end of the day.
 func _empty_bins() -> void:
-	var held := Discovered.held(state)
+	var without := Bin.without_tools(state.people)
 	for id: int in state.builds.keys():
 		var build: Dictionary = state.builds[id]
 		if build.what == Bin.WHAT and not build.get("rubbish", []).is_empty():
-			set_build(id, {"rubbish": Bin.after_emptying(build, held, state.people.size())})
+			set_build(id, {"rubbish": Bin.after_emptying(build, without)})
 
 
 # Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
