@@ -649,6 +649,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			GoodsLook.bell(blocks, Vector3.ZERO)
 		"crockery", "tea_towels":
 			GoodsLook.kitchen_piece(blocks, what, Vector3.ZERO)
+		_ when not ThunderEggs.about(what).is_empty():
+			EggLook.put(blocks, what, Vector3.ZERO)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)

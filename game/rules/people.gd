@@ -102,25 +102,25 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
 
 
-# Who's working at which slab and who's owed ore, and what's been taken today, by name for whoever has no player id. And who's
-# helped with each slab, and set each wedge.
+# Who's working at which deposit and who's owed ore, and what's been taken today, by name for whoever has no player id. And who's
+# helped with each deposit, and set each wedge.
 static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void:
 	var mine: Variant = state.get("mine")
 	if not mine is Dictionary:
 		return
-	for field in ["took", "owed", "on"]:
+	for field in ["took", "owed", "owed_eggs", "on"]:
 		rekey(mine.get(field), from, to)
-	var slabs: Variant = mine.get("slabs")
-	if slabs is Dictionary:
-		for face in slabs:
-			var slab: Variant = slabs[face]
-			if not slab is Dictionary:
+	var deposits: Variant = mine.get("deposits")
+	if deposits is Dictionary:
+		for first in deposits:
+			var work: Variant = deposits[first]
+			if not work is Dictionary:
 				continue
-			if slab.get("by") is Array:
-				slab = slab.merged({"by": swapped(slab.by, from, to)}, true)
-			if slab.get("wedges") is Array:
-				slab = slab.merged({"wedges": slab.wedges.map(func(wedge): return _with(wedge, "by", from, to))}, true)
-			slabs[face] = slab
+			if work.get("by") is Array:
+				work = work.merged({"by": swapped(work.by, from, to)}, true)
+			if work.get("wedges") is Array:
+				work = work.merged({"wedges": work.wedges.map(func(wedge): return _with(wedge, "by", from, to))}, true)
+			deposits[first] = work
 
 
 # Who found what in town, who's been there today and who the keepers remember, everyone in Wal's cabs, and who bought what's

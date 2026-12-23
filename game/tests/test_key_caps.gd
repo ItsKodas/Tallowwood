@@ -95,14 +95,14 @@ func test_prose_follows(t):
 	var clear := Hands.clear_dead()
 	var dig := Hands.dig_it_up()
 	var tired := Tiredness.words(26.5)
-	var map_words := MapView.key()
+	var map_words := BigMap.key()
 	Keys.start()
 	t.ok(clear.contains("press K"), "clearing a dead crop says K: %s" % clear)
 	t.ok(dig.contains("press K, click it, then Del"), "digging up says K: %s" % dig)
 	t.eq(tired, "You're about to pass out! Press L to sleep", "the warning at 26.5")
 	t.ok(map_words.contains("K for build mode"), "the map's words say K")
-	t.ok(MapView.key().begins_with("M or Esc"), "by default the map says M or Esc")
-	t.ok(MapView.key().contains("WASD to look around"), "and WASD")
+	t.ok(BigMap.key().begins_with("M or Esc"), "by default the map says M or Esc")
+	t.ok(BigMap.key().contains("WASD to look around"), "and WASD")
 	t.eq(Hands.clear_dead(), "To clear it, press B, click it, then Del", "back to B")
 
 

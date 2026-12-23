@@ -24,7 +24,8 @@ const BOARD_CLOSED := Color("b23a34")
 const ARROW_IN := 26.0
 const ARROW_SIZE := 11.0
 # Underground, which way's out: up the top in the middle, out of the way of what's being dug and dim enough to leave the dark alone.
-const WAY_OUT := "Way out"
+# With how far there is to walk: a tile's a metre.
+const WAY_OUT := "Way out, %d m"
 const WAY_OUT_DOWN := 36.0
 const WAY_OUT_CELLS := 15
 const WAY_OUT_STAYS := deg_to_rad(36.0)
@@ -204,7 +205,7 @@ func _draw_way_out(brush: Brush) -> void:
 	var corner := Brush.snapped_on(self, middle - Vector2.ONE * WAY_OUT_CELLS / 2.0 * each)
 	for one in _way_out_arrows[way]:
 		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
-	brush.words(WAY_OUT, middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+	brush.words(WAY_OUT % Mine.steps_out(Vector2i(spot.floor())), middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
 
 
 # Which of eight ways an arrow points on the screen for a way on the ground, round from right: the one whose keys walk nearest to it. was is

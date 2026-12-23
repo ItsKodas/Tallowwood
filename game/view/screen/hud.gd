@@ -223,6 +223,15 @@ func corner() -> Rect2:
 	return _clock.get_global_rect()
 
 
+# Every box of it that's showing.
+func boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for one: Control in [_clock, _making, _sleep, _shapes, _line, _row, _pages]:
+		if one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	return out
+
+
 func phone_button() -> ChunkyButton:
 	return _pages
 

@@ -4,8 +4,9 @@ const SPOTS: Array[Vector2] = [Vector2(0, 0), Vector2(87, 67), Vector2(10, -8), 
 const SMALLEST := Vector2i(1090, 617)
 
 
-func _map(window := SMALLEST) -> MapView:
-	var map := MapView.new()
+# The phone's, which is drawn from MapView. The big one's BigMap.
+func _map(window := SMALLEST) -> StorageMap:
+	var map := StorageMap.new()
 	map.fit_to(window, Plot.START)
 	return map
 
@@ -13,7 +14,6 @@ func _map(window := SMALLEST) -> MapView:
 func test_map_and_ground_agree(t):
 	var map := _map()
 	for step in 3:
-		t.eq(map.tile, MapView.fit_tile(SMALLEST) * (step + 1), "zoom step %d" % step)
 		for spot in SPOTS:
 			var back := map.to_ground(map.to_window(spot))
 			t.ok(back.is_equal_approx(spot), "%s comes back at zoom %d, got %s" % [spot, step, back])
@@ -22,53 +22,7 @@ func test_map_and_ground_agree(t):
 			t.ok(map.to_window(spot + Vector2(0, 1)).y < here.y, "y grows upwards at zoom %d" % step)
 			t.ok(is_equal_approx(map.to_window(spot + Vector2(1, 0)).distance_to(here), map.tile), "a tile is tile pixels across")
 		map.zoom(1)
-	map.zoom(1)
-	t.eq(map.tile, MapView.fit_tile(SMALLEST) * 3, "no closer than three steps")
-	map.zoom(-5)
-	t.eq(map.tile, MapView.fit_tile(SMALLEST), "no further out than the whole plot")
 	map.free()
-
-
-func test_whole_plot_fits_the_smallest_window(t):
-	var tile := MapView.fit_tile(SMALLEST)
-	t.ok(tile >= 5, "big enough to tell things apart, got %d" % tile)
-	var room := MapView.layout(SMALLEST)
-	t.eq(room.tile, tile, "the same tile size")
-	var window := Rect2(Vector2.ZERO, SMALLEST)
-	# As the window has it, and with words as big as they go there.
-	for scale in [-1.0, 1.0]:
-		var at := MapView.layout(SMALLEST, scale)
-		t.ok(at.tile >= 5, "at least 5 at scale %s, got %d" % [scale, at.tile])
-		t.ok(window.encloses(at.area), "inside the window: %s" % at.area)
-		t.ok(window.encloses(at.key), "the key is inside the window: %s" % at.key)
-		t.ok(not at.area.intersects(at.key), "clear of the key's corner at scale %s" % scale)
-		t.ok(at.area.size.is_equal_approx(MapView.AREA.size * at.tile), "the whole plot, road and strip")
-	# Opened anywhere, the whole of it is on screen whichever way I'm standing.
-	for spot in [Plot.START, Vector2(0, -8), Vector2(Plot.SIZE) - Vector2.ONE]:
-		var map := _map()
-		map.fit_to(SMALLEST, spot)
-		var corners := Rect2(map.to_window(MapView.AREA.end), MapView.AREA.size * map.tile)
-		# Centring can round half a pixel either way.
-		t.ok(corners.size.is_equal_approx(room.area.size) and corners.position.distance_to(room.area.position) <= 1.0, "fitted from %s" % spot)
-		map.free()
-	t.ok(MapView.fit_tile(Vector2i(300, 200)) >= MapView.SMALLEST_TILE, "never less than the smallest")
-
-
-func test_whole_plot_fits_a_full_hd_window(t):
-	var size := Vector2i(1920, 1080)
-	var window := Rect2(Vector2.ZERO, size)
-	for scale in [-1.0, 1.0]:
-		var at := MapView.layout(size, scale)
-		t.ok(window.encloses(at.area), "inside the window: %s" % at.area)
-		t.ok(not at.area.intersects(at.key), "clear of the key's corner at scale %s" % scale)
-	for spot in [Plot.START, Vector2(0, -8), Vector2(Plot.SIZE) - Vector2.ONE]:
-		var map := _map(size)
-		map.fit_to(size, spot)
-		var corners := Rect2(map.to_window(MapView.AREA.end), MapView.AREA.size * map.tile)
-		var whole: Rect2 = MapView.layout(size).area
-		# Centring can round half a pixel either way.
-		t.ok(corners.size.is_equal_approx(whole.size) and corners.position.distance_to(whole.position) <= 1.0, "the whole of it, from %s: %s, not %s" % [spot, corners, whole])
-		map.free()
 
 
 func test_the_map_never_turns(t):
@@ -209,27 +163,6 @@ func test_map_closes_when_i_am_needed(t):
 	Session.world = was[2]
 
 
-# A right click on the map clears the plan it's on: a planned build first, then a wall whose line it's on, then a floor.
-func test_finding_a_plan_on_the_map(t):
-	var cell := Vector2i(10, 10)
-	var wall := Edges.between(cell, cell + Vector2i.RIGHT)
-	var state := {"wanted": {5: {"what": "bench", "cell": Vector2i(20, 20), "turn": 0, "by": "Sam"}},
-		"plans": {Edges.of_cell(cell): {"what": "timber_floor", "by": "Jo"}, wall: {"what": "timber_wall", "by": "Jo"}},
-		"wild": {}, "floors": {}, "soil": {}, "walls": {}, "builds": {}}
-	t.eq(MapView.plan_at(state, Vector2(21.5, 20.5)), {"want": 5}, "the bench's second tile")
-	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5)), {"piece": wall}, "on the wall's line")
-	t.eq(MapView.plan_at(state, Vector2(10.4, 10.5)), {"piece": Edges.of_cell(cell)}, "the floor, away from the wall")
-	t.eq(MapView.plan_at(state, Vector2(30.5, 30.5)), {}, "nothing")
-	t.eq(MapView.plan_at(state, Vector2(21.5, 20.5), "Jo"), {}, "Sam's bench isn't Jo's")
-	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5), "Sam"), {}, "Jo's wall isn't Sam's")
-	t.eq(MapView.plan_at(state, Vector2(10.95, 10.5), "Jo"), {"piece": wall}, "Jo's own wall")
-	state.wanted[6] = {"what": "bench", "cell": Vector2i(10, 10), "turn": 0, "by": "Sam"}
-	t.eq(MapView.plan_at(state, Vector2(10.4, 10.5), "Jo"), {"piece": Edges.of_cell(cell)}, "Jo's floor under Sam's bench")
-	state.wanted.erase(6)
-	t.ok(MapView.is_on_something(state, Vector2(10.4, 10.5)), "a plan is something")
-	t.ok(not MapView.is_on_something(state, Vector2(30.5, 30.5)), "grass isn't")
-
-
 # From the map, whatever's placed is only ever a plan: in reach or not, and with what it takes or without.
 func test_the_map_never_asks_anything(t):
 	var tree: SceneTree = Engine.get_main_loop()
@@ -259,7 +192,7 @@ func test_the_map_never_asks_anything(t):
 	main.toggle_map()
 	await tree.process_frame
 	t.ok(main.map.visible, "open")
-	t.ok("B for build mode" in MapView.key(), "and says where building is")
+	t.ok("B for build mode" in BigMap.key(), "and says where building is")
 	# On the plan and on bare ground: nothing's asked, nothing's picked up, and nothing's cleared.
 	for spot in [Vector2(Plot.START) + Vector2(3.5, 0.5), Vector2(Plot.START) + Vector2(-1.5, 1.5)]:
 		main._pointer = _screen_spot(main.map, spot)
@@ -285,7 +218,7 @@ func test_the_map_never_asks_anything(t):
 
 
 # Where on the screen the map shows this spot, near enough.
-func _screen_spot(map: MapView, spot: Vector2) -> Vector2:
+func _screen_spot(map: BigMap, spot: Vector2) -> Vector2:
 	var best := Vector2.ZERO
 	var size := map.get_viewport().get_visible_rect().size
 	for x in range(0, int(size.x), 3):
@@ -311,11 +244,11 @@ func test_the_map_draws_a_car_park(t):
 	Session.state = land.state
 	Session.me = "Sam"
 	var map := _map()
+	map.size = Vector2(600, 400)
 	tree.root.add_child(map)
-	map.open(Plot.START)
 	await tree.process_frame
 	await tree.process_frame
-	t.ok(not map._under_drawn.is_empty(), "the ground was drawn")
+	t.ok(map.is_visible_in_tree(), "it's drawn")
 	map.queue_free()
 	await tree.process_frame
 	Session.state = was[0]

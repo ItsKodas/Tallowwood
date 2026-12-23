@@ -264,7 +264,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
-	Slabs.drop_bad(state)
+	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
@@ -294,6 +294,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.erase(field)
 	# Old wood racks become stick stockpiles where there's room, once everything above is sound and nobody's carrying anything.
 	OldRacks.convert(state)
+	if lanterns_from_old > 0:
+		Lanterns.give_back(state, lanterns_from_old)
 	# Stockpiles from before they started out private.
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):
@@ -335,6 +337,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
+	# Only if they'd have been in it.
+	if lanterns_from_old >= 0 and state.mine.lease:
+		old_lines.append(Lease.NEW_HILL)
+		if lanterns_from_old > 0:
+			old_lines.append(Lease.LANTERNS_BACK)
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	_mend_boards()
@@ -823,7 +830,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.keeps.erase(change.item)
 		"mine":
-			Slabs.apply(to, change)
+			MineState.apply(to, change)
 		"shop":
 			to.is_closed = change.is_closed
 		"called":

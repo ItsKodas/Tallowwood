@@ -47,6 +47,8 @@ var night_brightness := 0.5
 # From MineLook, how dark the mine is where I am: at 1 none of the sky's light gets there. And the Brighter underground setting.
 var underground := 0.0
 var is_brighter := false
+# On the map, which way up that is, so the light doesn't change with how I've turned the camera I play with. -1 off it.
+var map_turn := -1
 
 var _sun := DirectionalLight3D.new()
 # A weak light from beside the camera, so the sides facing us are never black. It turns with the camera, though the sun
@@ -104,7 +106,8 @@ func step(seconds: float) -> void:
 		_sun.light_energy *= 1.0 - underground
 	_sun.visible = light.sun_energy > 0.01
 	# It glides round with the camera.
-	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -Iso.camera_turns * TAU / Iso.TURNS) * FILL_FROM)
+	var turns := Iso.camera_turns if map_turn < 0 else float(map_turn)
+	_fill.basis = Basis.looking_at(Basis(Vector3.UP, -turns * TAU / Iso.TURNS) * FILL_FROM)
 	_fill.light_color = light.ambient
 	_fill.light_energy = fill_for(light, night_brightness)
 	_environment.ambient_light_color = light.ambient.lerp(Color.WHITE, PALER)

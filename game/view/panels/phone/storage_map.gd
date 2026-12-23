@@ -89,10 +89,6 @@ var _zone_shapes := {}
 
 func _init() -> void:
 	super()
-	# It's small, and it only draws what's shown.
-	draws_under = false
-	visible = true
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	clip_contents = true
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -409,8 +405,8 @@ func _draw() -> void:
 	_draw_strip_driveway(state)
 	_draw_no_parking(state.get("no_parking", {}))
 	for id in state.builds:
-		_draw_build(state.builds[id], false)
-	_draw_pieces(state.walls, state.floors, false)
+		_draw_build(state.builds[id])
+	_draw_pieces(state.walls, state.floors)
 	_draw_edge()
 	_draw_back_store(state)
 	_draw_fill(state)

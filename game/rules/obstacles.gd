@@ -145,8 +145,22 @@ func _sizes() -> Array:
 	return [cells.size(), edges.size(), grown.size(), covered.size(), shut.size(), _cars_changed]
 
 
+# Whether the whole tile's in the way.
+func is_solid(cell: Vector2i) -> bool:
+	return cells.has(cell)
+
+
+# Whether a tile's part of the place, for a way through it, or for someone walking about by themselves.
+func can_walk_on(cell: Vector2i) -> bool:
+	return Plot.can_walk_on(cell)
+
+
+func can_wander_to(cell: Vector2i) -> bool:
+	return Plot.can_wander_to(cell)
+
+
 func is_taken(cell: Vector2i) -> bool:
-	return cells.has(cell) or covered.has(cell) or grown.has(cell) or car_covered.has(cell)
+	return is_solid(cell) or covered.has(cell) or grown.has(cell) or car_covered.has(cell)
 
 
 # Whether someone can go from one tile to one beside it, across a corner too. Across a corner, both ways round it have to be
@@ -161,7 +175,7 @@ func is_open_any(from: Vector2i, to: Vector2i) -> bool:
 
 # Whether someone can go straight from one tile to the next.
 func is_open(from: Vector2i, to: Vector2i) -> bool:
-	if cells.has(to) or grown.has(to):
+	if is_solid(to) or grown.has(to):
 		return false
 	var edge := Edges.between(from, to)
 	return not edges.has(edge) and not shut.has(edge) and not car_shut.has(edge)

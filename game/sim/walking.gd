@@ -218,7 +218,7 @@ static func _is_free_of_tiles(spot: Vector2, blocked: Obstacles) -> bool:
 	var reach := ELBOW - CLOSE
 	for corner in [Vector2(-reach, -reach), Vector2(reach, -reach), Vector2(-reach, reach), Vector2(reach, reach)]:
 		var cell := Vector2i((spot + corner).floor())
-		if blocked.cells.has(cell) or not Plot.can_wander_to(cell):
+		if blocked.is_solid(cell) or not blocked.can_wander_to(cell):
 			return false
 	return _walls_at(spot, blocked).is_empty()
 
@@ -229,14 +229,14 @@ static func way_out(spot: Vector2, blocked: Obstacles) -> Vector2:
 		return spot
 	# Just inside something round, like the stump left by a tree they were up against: the shortest way out of it.
 	var pushed := _round(spot, _bodies_near(spot, blocked), blocked)
-	if pushed != spot and is_free(pushed, blocked) and Plot.can_walk_on(Vector2i(pushed.floor())) and Edges.is_clear(spot, pushed, blocked.edges):
+	if pushed != spot and is_free(pushed, blocked) and blocked.can_walk_on(Vector2i(pushed.floor())) and Edges.is_clear(spot, pushed, blocked.edges):
 		return pushed
 	var home := Vector2i(spot.floor())
 	var furthest := 12
 	for walls in [blocked.edges, {}]:
 		for far in range(1, furthest):
 			var free := Plot.cells(Rect2i(home, Vector2i.ONE).grow(far)).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5).filter(
-				func(there): return Plot.can_walk_on(Vector2i(there.floor())) and is_free(there, blocked) and Edges.is_clear(spot, there, walls))
+				func(there): return blocked.can_walk_on(Vector2i(there.floor())) and is_free(there, blocked) and Edges.is_clear(spot, there, walls))
 			if not free.is_empty():
 				return free.reduce(func(best, there): return there if there.distance_to(spot) < best.distance_to(spot) else best)
 	return Plot.START

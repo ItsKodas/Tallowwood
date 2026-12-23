@@ -73,11 +73,18 @@ static func _convert_built(state: Dictionary, id: int) -> void:
 			return
 		for spill in plan:
 			spills.append(spill.merged({"item": other}))
+	for other in kept:
+		put_on_piles(state, other, spills.filter(func(spill): return spill.item == other))
+	Parking.builds_changed()
+
+
+# Puts an item down where a Trips.spill_plan says.
+static func put_on_piles(state: Dictionary, item: String, spills: Array) -> void:
 	for spill in spills:
 		if spill.id != 0:
 			state.builds[spill.id].slots[0].count += spill.many
 		else:
-			state.builds[state.next_id] = {"what": "pile", "cell": spill.cell, "turn": 0, "left": 0, "slots": [{"item": spill.item, "count": spill.many}]}
+			state.builds[state.next_id] = {"what": "pile", "cell": spill.cell, "turn": 0, "left": 0, "slots": [{"item": item, "count": spill.many}]}
 			state.next_id += 1
 	Parking.builds_changed()
 

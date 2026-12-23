@@ -122,8 +122,9 @@ static func places(in_state: Dictionary) -> Dictionary:
 	var out := {Town.STOP: {"name": stop if stop != "" else STOP_NAME, "tip": "", "is_shut": false}}
 	for place in Taxi.RANKS:
 		var there := Taxi.who_is_at(in_state, place)
-		var is_shut: bool = place == Mine.IN_MINE and not Lease.is_held(in_state)
-		var tip: String = Lease.NEEDS if is_shut else GOES[place]
+		var why_not_in := MineState.why_not_in(in_state) if place == Mine.IN_MINE else ""
+		var is_shut := why_not_in != ""
+		var tip: String = why_not_in if is_shut else GOES[place]
 		out[place] = {"name": Taxi.RANKS[place].name, "is_shut": is_shut, "tip": tip if there.is_empty() else "%s\n%s" % [tip, TownWords.names(there)]}
 	return out
 
