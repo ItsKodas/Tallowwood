@@ -22,6 +22,10 @@ const SITTER := 7
 # hide the heads of anyone further in.
 const NORTH_WALK := 17.45
 const SOUTH_WALK := 24.6
+# Where they stop on the north footpath to chat or look about: in from the line, so most people walking along it go by them. The
+# second of a pair, who walks further in (FOLLOWS), can still go through them. Under a verandah its sign hides the tops of their
+# heads.
+const NORTH_STOPS := 17.0
 # Either side of this is the north or the south of the street.
 const MIDDLE := 21.0
 # Where they cross the road: past the west end of town, clear of anywhere a cab's in sight.
@@ -116,7 +120,7 @@ static func role_of(who: int) -> String:
 	return "single" if who in SINGLES else "pair"
 
 
-# Added to every line they walk, so no two walk the same one.
+# Added to the line along each footpath and to the crossing, so no two walk quite the same one there.
 static func lane_of(who: int) -> float:
 	return -0.1 + 0.2 * who / (HOW_MANY - 1.0)
 
@@ -320,6 +324,10 @@ static func day_of(who: int, day: int) -> Array[Dictionary]:
 			pick = "window"
 		elif pick == "stroll" and luck.randf() < STOPS_TO_LOOK:
 			pick = "look"
+		elif pick == "bench" and now >= LATE and at.y < MIDDLE:
+			# It's a long way round to a bench and home again. Late in the day that mostly wouldn't fit, and what doesn't fit ends
+			# their day, so they'd be home early. They have a chat on this side instead.
+			pick = "chat"
 		var stop := _stop(pick, lead, day, now, at, going, luck)
 		var stays: Vector2 = STAYS.get(pick, Vector2.ZERO)
 		var stay := luck.randf_range(stays.x, stays.y) / Day.SECONDS_AN_HOUR
@@ -416,15 +424,19 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 		"stroll", "look":
 			# Along the footpath they're on, looking over the road if they stop.
 			var is_north := at.y < MIDDLE
-			var to := Vector2(luck.randf_range(STROLLS.x, STROLLS.y if is_north or now < LATE else LATE_SOUTH), line_y(lead, at))
+			var y := NORTH_STOPS if is_north and pick == "look" else line_y(lead, at)
+			var to := Vector2(luck.randf_range(STROLLS.x, STROLLS.y if is_north or now < LATE else LATE_SOUTH), y)
 			to = _clear_along(to, -1.0 if to.x < at.x else 1.0, FOLLOWS if PAIRS.has(lead) else Vector2.ZERO)
 			var over := PI / 2.0 if is_north else -PI / 2.0
 			var facing := over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
 			return _stand(lead, to, facing, FOLLOWS, over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND))
 		"chat":
-			# On the footpath they're on, as they come out to it.
+			# On the footpath they're on, by where they come out to it.
+			var spot := to_line(lead, at)[-1]
+			if spot.y < MIDDLE:
+				spot.y = NORTH_STOPS
 			var beside := Vector2(CHAT_APART, 0.0)
-			return _stand(lead, _clear_along(to_line(lead, at)[-1], going, beside), 0.0, beside, PI)
+			return _stand(lead, _clear_along(spot, going, beside), 0.0, beside, PI)
 		"bench":
 			return _sit(bench_of(lead, day), true)
 		"chair":

@@ -95,7 +95,8 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
      and a stop that would run past that is cut short. The longest walk home, from the east end of the south footpath round
      by the crossing, is about 112 cells: about 1.0 to 1.3 game hours, by who's walking. So the street thins from about
      four, the south side first (nobody's on it most days by half past), and it's empty at 5. Singles are never on the south
-     side, as none of their stops is there.
+     side, as none of their stops is there. From 3, a pair on the north side who'd pick the bench have a chat instead: the
+     long way round mostly wouldn't fit, and that would end their day early.
    - *Why:* the spec's "head home as the shops shut", kept honest at 60 real seconds a game hour.
    - *Undo:* `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
 4. **They keep to their own paths, and we walk through them.**
@@ -154,7 +155,10 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
       south side (call 3). *Undo:* `CROSSINGS`, with a wait at the kerb while a cab is near.
     - A pair's follower walks a fixed `FOLLOWS` off the leader: the shop side of the north footpath, the road side of
       the south one, and east of the leader across the road and up a lane.
-    - A single's look-about and a pair's chat can rarely meet on the same spot of footpath.
+    - On the north footpath, chats and looks stand at y 17.0 (`NORTH_STOPS`), in from the walking line, so most walkers go by
+      them. Walkers still go through someone who's stopped about 1.6 times a day (5.1 before), mostly pairs' followers, who
+      walk further in. Under a verandah the sign hides the tops of their heads. *Undo:* `line_y` for both.
+    - A single's look-about and a pair's chat can now and then meet on the same spot of footpath: about once in three days.
     - *Undo:* each is local to Tasks 4 and 5.
 
 ## Global Constraints
@@ -244,10 +248,11 @@ draws each townsperson at their pose, never nudged by anything local.
 The revised plan was re-checked and judged ready to build. These six points bind the tasks they name, as if written there:
 
 - **Task 5, late in the day (F2, cut down on 23 December).** After 15:00, strolls keep to the north line, or the south line
-  west of x 20, so nobody parades the whole street to the crossing. There are no second tries when a pick doesn't
+  west of x 20, so nobody parades the whole street to the crossing. A pair on the north side who pick the bench then chat
+  instead. There are no second tries when a pick doesn't
   fit: worked out over 60 days, they kept nearly everyone out till 4:45 and then emptied the street in a few seconds. Without
-  them about 6 of the 8 are out at four, 5 at half past and 4 at a quarter to. Check it: at 16:30, at least 3 are out on most
-  days.
+  them about 6 of the 8 are out at four, 5 at half past and 3 or 4 at a quarter to, counting anyone out at the crossing
+  (over 200 days). Check it: at 16:30, at least 3 are out on most days.
 - **Task 5, sitting down (F1).** A leg's `high` stays -1.0 until the settle into a seat is half done, and goes back to -1.0
   at the start of the settle out, so nobody sinks while still sliding to the seat.
 - **Task 5, sides and bounds (F3).** Say which side's line each stroll and chat takes. Every "move along by 0.5 until
@@ -610,7 +615,10 @@ func test_the_street_is_dressed(t):
   - **Where they walk** (the town's own cells):
     - `const NORTH_WALK := 17.45`, `const SOUTH_WALK := 24.6`. The north one's as near the kerb as the verandah posts allow, as
       the painted signs hide the heads of anyone further in.
-    - `lane_of(who: int) -> float`: `-0.1 + 0.2 * who / 7.0`, added to a walk line or a crossing so no two share one.
+    - `lane_of(who: int) -> float`: `-0.1 + 0.2 * who / 7.0`, added to a footpath's walk line and to the crossing, so no two
+      walk quite the same one there. Side lanes, `BACK_WALK` and doorways don't get it.
+    - `const NORTH_STOPS := 17.0`: where chats and looks stand on the north footpath, in from the walk line. Plain strolls stay
+      on the line, and on the south side so do chats and looks.
     - `const CROSSINGS: Array[float] := [-7.0]`: out past the west end, clear of anywhere a cab is in sight (call 13). It's
       outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
@@ -771,6 +779,7 @@ loop:
     t = last leg's ends
     pick = Kinds.weighted(LIKES[role], luck.randf())
     if pick == "browse" and not Town.is_open(t): pick = "window"
+    if pick == "bench" and t >= 15.0 and at.y < 21.0: pick = "chat"    # the way round to it mostly wouldn't fit
     choose the stop and its stay as below, minding the time of day (F2); every stay is luck.randf_range(STAYS[x].x, STAYS[x].y) seconds
     the walk: way(lead, at, from), at speed_of(lead, (t - FROM) * Day.SECONDS_AN_HOUR); a pair goes at the slower of
         its two; arrive = t + its length / speed / Day.SECONDS_AN_HOUR
@@ -786,8 +795,10 @@ the stops:
     window: stand at a random spot of windows_of(lead, day), facing -PI / 2
     browse: stand at BROWSE[a random one of shops_of(lead, day)]
     stroll: to a random x from 4.0 to 60.0 on its side's line, moved along by 0.5 until is_clear_to_stand; with
-        STOPS_TO_LOOK, stand STAYS.look there, facing towards y 21, turned by up to 60 degrees either way
-    chat (pairs): stand where to_line(at) meets its line, facing +x, with the follower CHAT_APART along x, facing -x.
+        STOPS_TO_LOOK, stand STAYS.look there (at NORTH_STOPS on the north side, not on the line), facing towards y 21,
+        turned by up to 60 degrees either way
+    chat (pairs): stand at the x where to_line(at) meets its line (at NORTH_STOPS on the north side, on the line on the south),
+        facing +x, with the follower CHAT_APART along x, facing -x.
         If either spot isn't is_clear_to_stand, move along x by 0.5 at a time, the way it was going, until both are.
     bench (pairs): bench_of(lead, day): leader at seat 0, follower at seat 1, from each seat's stand, for STAYS.bench
     chair (sitter): Town.on_show("camp_chair")'s seat 0, from its stand, for STAYS.chair
