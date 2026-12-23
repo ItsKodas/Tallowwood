@@ -289,8 +289,8 @@ static func left_today(state: Dictionary, name: String) -> int:
 	return maxi(A_DAY - (took.lumps if took.get("day") == state.day else 0), 0)
 
 
-# On opening a save: an old one has no mine, or no hill yet, which is made here, and anything in it that makes no sense goes. Nobody's at
-# a slab yet, no tile's half dug, and only today's lumps count.
+# On opening a save. One with no mine, or with one from before the hill went on for ever, gets a new one here, with whatever lease and slabs
+# it had. Anything that makes no sense goes. Nobody's at a slab yet, no tile's half dug, and only today's lumps count.
 static func drop_bad(state: Dictionary) -> void:
 	var mine: Variant = state.get("mine")
 	var out := none()

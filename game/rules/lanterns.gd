@@ -106,10 +106,9 @@ static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 	if not saved is Dictionary:
 		return out
 	var lit := 0
-	for key: Variant in saved:
-		var cell: Variant = Hill.old_cell(key)
-		var way: Variant = saved[key]
-		if cell == null or not Hill.has(cell) or not way is int or way < 0 or way % DARK > Plot.SIDES.size() or way >= DARK * 2 or Hill.kind_at(hill, cell) != Hill.FLOOR:
+	for cell: Variant in saved:
+		var way: Variant = saved[cell]
+		if not cell is Vector2i or not Hill.has(cell) or not way is int or way < 0 or way % DARK > Plot.SIDES.size() or way >= DARK * 2 or Hill.kind_at(hill, cell) != Hill.FLOOR:
 			continue
 		if way % DARK != STANDS and Hill.kind_at(hill, hangs_on(cell, way)) == Hill.FLOOR:
 			continue
@@ -117,3 +116,20 @@ static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 		if lit <= MOST or not is_lit(way):
 			out[cell] = way
 	return out
+
+
+# How many people had hung in the mine in a save from before the hill went on for ever, when each was kept by its count (see Hill.count_of).
+# That mine's gone, so they're given back (see give_back). The ones it started with are there again in the new one.
+static func in_old(state: Dictionary) -> int:
+	var mine: Variant = state.get("mine")
+	var saved: Variant = mine.get("lanterns") if mine is Dictionary else null
+	if not saved is Dictionary:
+		return 0
+	var were_first := FIRST.map(func(one: Array) -> int: return Hill.count_of(one[0]))
+	return saved.keys().filter(func(key: Variant) -> bool: return key is int and not key in were_first and saved[key] is int and is_lit(saved[key])).size()
+
+
+# This many, on piles by where everyone starts.
+static func give_back(state: Dictionary, many: int) -> void:
+	if many > 0:
+		OldRacks.put_on_piles(state, ITEM, Trips.spill_plan(state, Vector2i(Plot.START.floor()), ITEM, many, {}))

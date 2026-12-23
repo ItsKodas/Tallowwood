@@ -47,7 +47,7 @@ const MOST_CHANGES_AT_ONCE := 100
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
 # 3 has the bigger land, which an older game would read as all in the wrong place.
 # 4 has shop zones, and an older game would sell what was private.
-# 5 has a mine that goes on for ever, and an older game would make its hill afresh over everything that's been dug.
+# 5 has a mine that goes on for ever. An older game would lose all that's been dug in it, and a mine in an older save starts afresh here.
 const SAVE_FORMAT := 5
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
@@ -262,8 +262,6 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
 		OldLand.grow(save.state, save.places)
-		if save.get("format", SAVE_FORMAT) < Mine.MOVED_IN:
-			Mine.move_old(save.places)
 		world = Homestead.new(save.state, save.today)
 		if locks and not Unlocks.is_on(world.state):
 			Unlocks.for_old(world.state)
@@ -742,9 +740,9 @@ func _let_in(peer: int, token: String, look: Dictionary) -> String:
 	_peer_of[player] = peer
 	if not _places.has(player):
 		_places[player] = {"position": Plot.START_SPOTS[(_tokens.size() - 1) % Plot.START_SPOTS.size()], "facing": FACING_CAMERA}
-	# Nobody comes back in town, a cab or the mine: they're at a start spot, in the order everyone's let in.
+	# Nobody comes back in town, a cab or the mine, wherever that was in an older save: they're at a start spot, in the order everyone's let in.
 	var was_at: Vector2 = _places[player].position
-	if Places.place_at(was_at) != Town.STOP:
+	if Places.place_at(was_at) != Town.STOP or not Plot.can_wander_to(Vector2i(was_at.floor())):
 		_places[player].position = Plot.START_SPOTS[(_peer_of.size() - 1) % Plot.START_SPOTS.size()]
 	# Nobody comes back in the middle of the road.
 	if _places[player].position.y < Plot.ROAD_EDGE:

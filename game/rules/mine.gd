@@ -15,9 +15,6 @@ const AREA := Rect2i(Hill.ALL.position, Vector2i(Hill.ALL.size.x, Hill.ALL.size.
 # Far enough down the map that all of it's clear of the stop and town, and near enough that a spot anywhere in it is still good to a
 # thousandth of a tile.
 const OFFSET := Vector2(0.0, 6000.0)
-# Where it was in saves from before the hill went on for ever, how big it was, and the save format it moved in. See move_old.
-const OLD_AREA := Rect2(2000.0, 0.0, 88.0, 67.0)
-const MOVED_IN := 5
 # Which way round the camera is as the mine opens. Up the screen is in, and every face shows (see FACES).
 const TURN := 4
 
@@ -224,13 +221,6 @@ static func to_local(sim: Vector2) -> Vector2:
 
 static func is_mine_spot(sim: Vector2) -> bool:
 	return Rect2(AREA).has_point(to_local(sim))
-
-
-# Whoever was in the mine in a save from before it moved goes with it. places is {player: {position, ...}} as Session keeps them.
-static func move_old(places: Dictionary) -> void:
-	for place in places.values():
-		if place is Dictionary and place.get("position") is Vector2 and OLD_AREA.has_point(place.position):
-			place.position = to_sim(place.position - OLD_AREA.position)
 
 
 # Not rock: somewhere to walk, the yard included, and the track, all of it.

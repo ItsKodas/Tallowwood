@@ -260,6 +260,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
+	var lanterns := Lanterns.in_old(state)
 	Slabs.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
@@ -286,6 +287,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			build.erase(field)
 	# Old wood racks become stick stockpiles where there's room, once everything above is sound and nobody's carrying anything.
 	OldRacks.convert(state)
+	Lanterns.give_back(state, lanterns)
 	# Stockpiles from before they started out private.
 	for build in state.builds.values():
 		if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and not build.has("is_private"):

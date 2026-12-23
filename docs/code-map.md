@@ -268,7 +268,7 @@ land's number and the day. The exception is weather the host forces from the con
 `state.forced_weather` and lasts until the morning.
 
 **The format number.** `Session.SAVE_FORMAT` is 5 now, and `Session.OPENS` is `[1, 2, 3, 4, 5]`. The comment says what each
-added: 2 buildings, 3 the bigger land, 4 shop zones. Bump it when an older version would misread a save from this one, and
+added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge. Bump it when an older version would misread a save from this one, and
 add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
 versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
 (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
@@ -311,8 +311,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - The host makes a block from `state.mine.number` and the block's place once someone's within `Digging.MADE_WITHIN` of it, one a step,
   and sends it to everyone. Nobody else makes any. Until then it reads as plain rock. Blocks are saved whole and squeezed, so a change to
   how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
-- The 88 by 50 tiles round the way in (`Hill.FIRST`) were once the whole hill. Old saves have those and count tiles along their rows:
-  `Hill.unpack` and `Hill.old_cell` read them. The mine moved on the host's map too, in format 5 (`Mine.move_old`).
+- In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with its lease and
+  slabs as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`).
 - **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
 - `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
   the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more people dig.

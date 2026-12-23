@@ -10,8 +10,8 @@ hill is no longer 88 by 50 tiles.
   old shafts, worked-out rooms and pockets, all as common as they are near the way in.
 - The front of the hill stays too hard to dig, all the way along, and so does the rock round the mouth, so nobody digs out into
   daylight. The message there says that's what it is.
-- Nothing already dug changes. In a game that's under way, the hard rock along the old left, right and back edges turns into
-  ordinary rock, and the hill goes on past it.
+- An old save's mine starts afresh as the new endless one. The owner said on 23 December: "You may wipe any cave data on old saves
+  to regenerate". The lease, the slabs and any ore owed stay, and lanterns people had hung are on piles at the stop.
 - "Very very far" is 4,096 tiles each way. At a tile every two seconds that's over two hours' digging without a stop, and the cab
   home is much too far off long before. Hard rock stands there, so nothing breaks if someone's sent there from the console.
 
@@ -24,11 +24,11 @@ hill is no longer 88 by 50 tiles.
   new game's first tunnels feel the same.
 - **A block's made before anyone can see or dig into it,** when someone or some dug floor gets near, and it's then sent to everyone
   and saved. As before, no later version of the game changes a hill once it's made, and only the host makes any.
-- A save holds only the blocks that have been made, squeezed. Old saves are read and turned into blocks.
+- A save holds only the blocks that have been made, squeezed. An old save's hill isn't kept.
 - Places in the hill are cells, which can be below 0, not a count from its corner. What's saved by the old count (swings so far,
   old works, lanterns) is turned over on loading.
 - On the host's map the mine moves to somewhere with 4,096 tiles clear all round, so nobody deep in it is ever in reach of town
-  or the stop. Anyone saved in the mine moves with it.
+  or the stop. Anyone saved in the mine comes back at the stop, as before.
 
 ## How it's drawn
 

@@ -29,7 +29,7 @@ const BLOCK := 64
 const FURTHEST := 4096
 # All of it. The yard's in front.
 const ALL := Rect2i(-FURTHEST, -FURTHEST, FURTHEST * 2 + BLOCK, FURTHEST + 50)
-# The part round the way in, which was once the whole hill. Its hollows are worked out together, so that some are near the way in.
+# The part round the way in. Its hollows are worked out together, so that some are near the way in.
 const FIRST := Rect2i(0, 0, 88, 50)
 # The blocks that's in, which every hill has.
 const FIRST_BLOCKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0)]
@@ -385,15 +385,15 @@ static func pack(hill: Dictionary) -> Dictionary:
 
 
 # A hill out of a save, or an empty one if there's anything wrong with it. The way in and the slabs' rock are always there. number is what
-# the rest of it's made from.
+# any of it that's missing is made from. In saves from before the hill went on for ever it was something else altogether, and that's not kept.
 static func unpack(saved: Variant, number: int) -> Dictionary:
-	if saved is PackedByteArray:
-		return _from_old(saved, number)
 	if not saved is Dictionary or not saved.get("blocks") is Array or not saved.get("rock") is PackedByteArray:
 		return {}
 	var many := BLOCK * BLOCK
-	var rock := _unsqueeze(saved.rock, saved.blocks.size() * many)
-	if rock.is_empty():
+	if saved.blocks.is_empty() or saved.rock.is_empty():
+		return {}
+	var rock: PackedByteArray = saved.rock.decompress(saved.blocks.size() * many, FileAccess.COMPRESSION_ZSTD)
+	if range(HOLLOW + 1).reduce(func(sum: int, kind: int) -> int: return sum + rock.count(kind), 0) != saved.blocks.size() * many:
 		return {}
 	var out := {}
 	for i: int in saved.blocks.size():
@@ -408,44 +408,10 @@ static func unpack(saved: Variant, number: int) -> Dictionary:
 	return out
 
 
-# This many tiles' rock, or nothing if it isn't that or any of it's no kind there is.
-static func _unsqueeze(saved: PackedByteArray, many: int) -> PackedByteArray:
-	if saved.is_empty() or many <= 0:
-		return PackedByteArray()
-	var out := saved.decompress(many, FileAccess.COMPRESSION_ZSTD)
-	var good := 0
-	for kind in HOLLOW + 1:
-		good += out.count(kind)
-	return out if out.size() == many and good == many else PackedByteArray()
-
-
-# From before it went on for ever, when FIRST was all there was, with hard rock right round it: squeezed or not, by old_cell. What's been
-# dug stays, and what was hard to the sides and the back is what it would have been without.
-static func _from_old(saved: PackedByteArray, number: int) -> Dictionary:
-	var rock := saved.duplicate() if saved.size() == FIRST.get_area() else _unsqueeze(saved, FIRST.get_area())
-	if rock.is_empty() or Array(rock).max() > HOLLOW:
-		return {}
-	var out := start(number)
-	for i in rock.size():
-		var cell: Vector2i = old_cell(i)
-		if rock[i] != HARD:
-			out[block_of(cell)][_in_block(cell)] = rock[i]
-	for block in FIRST_BLOCKS:
-		_open_first(block, out[block])
-	return out
-
-
 # A number of its own for a tile, for luck that's the same for it every time: its place in FIRST, counted along each row from the back, and the
 # same count carried on for every other.
 static func count_of(cell: Vector2i) -> int:
 	return cell.y * FIRST.size.x + cell.x
-
-
-# The tile something in a save's about: a cell, or in an old one its place in FIRST, counted the same way. Null if it's neither.
-static func old_cell(key: Variant) -> Variant:
-	if key is int and key >= 0 and key < FIRST.get_area():
-		return Vector2i(key % FIRST.size.x, key / FIRST.size.x)
-	return key if key is Vector2i else null
 
 
 # All of the hollow that a tile's part of, side to side.

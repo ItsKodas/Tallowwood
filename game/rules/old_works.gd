@@ -99,10 +99,9 @@ static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 	var out := {}
 	if not saved is Dictionary:
 		return out
-	for key: Variant in saved:
-		var cell: Variant = Hill.old_cell(key)
-		var one: Variant = saved[key]
-		if cell != null and Hill.has(cell) and Hill.kind_at(hill, cell) == Hill.FLOOR \
+	for cell: Variant in saved:
+		var one: Variant = saved[cell]
+		if cell is Vector2i and Hill.has(cell) and Hill.kind_at(hill, cell) == Hill.FLOOR \
 				and one is Vector2i and one.x >= 0 and one.x < KINDS and one.y >= 0 and one.y < Plot.SIDES.size():
 			out[cell] = one
 	return out
