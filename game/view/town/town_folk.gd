@@ -1,10 +1,13 @@
 class_name TownFolk
 extends Node3D
 
-# Tallowwood's own people, the same on every PC and never in the save: Lorna, Bert, Ray, Col and Dot behind their counters,
-# two locals on the benches and one looking in Ray's window. They're figures in fixed looks, drawn as everyone is. A keeper says
-# hello once a visit, when I first come within HELLO_WITHIN of them while their shop is open. Ray, Col and Dot's hello is what
-# they remember, the first time I'm there to hear it (hello_for).
+# Tallowwood's own people, the same on every PC and never in the save: Lorna, Bert, Ray, Col and Dot behind their counters, and
+# the eight townsfolk out on the street. They're figures in fixed looks, drawn as everyone is. A keeper says hello once a visit,
+# when I first come within HELLO_WITHIN of them while their shop is open. Ray, Col and Dot's hello is what they remember, the
+# first time I'm there to hear it (hello_for).
+#
+# The townsfolk are drawn just where Townsfolk says they are by the shared clock, never nudged by anything here, and only while
+# I'm in town.
 #
 # Their wares too: what's on each display, drawn by TownThingsLook on top of it, with a price tag over it ("$45", or "Sold"
 # on one of Bert's that's gone), which Overlay draws for the shop I'm in.
@@ -15,8 +18,14 @@ const RAY := "town:ray"
 const COL := "town:col"
 const DOT := "town:dot"
 const HELLO_WITHIN := 4.0
-# Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish.
+# Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish. So do the townsfolk,
+# once they're out the back for the night.
 const GOES_UNSEEN := 18.0
+# A townsperson who's moved further than this in one frame is put down there, and it isn't counted as walking.
+const SNAP := 1.0
+# In game hours. The clock going back by less than this is a friend's PC a little ahead of the host as its change arrives, so
+# theirs holds still until it catches up. Any bigger step, back or on, is a jump.
+const JUMPS := 2.0 / Day.SECONDS_AN_HOUR
 # Strangers' soft shades, so they never look like one of us.
 const LOOKS := {
 	LORNA: {"gender": "female", "skin": "honey", "build": "regular", "height": "middle", "hair": "bun", "hair_color": "grey",
@@ -29,12 +38,6 @@ const LOOKS := {
 		"beard": "mustache", "hat": "cap", "top": "button", "color": "sage", "pants": "shorts", "pants_color": "khaki"},
 	DOT: {"gender": "female", "skin": "brown", "build": "larger", "height": "short", "hair": "short", "hair_color": "grey",
 		"hat": "widebrim", "top": "tee", "color": "rose", "pants": "shorts", "pants_color": "olive"},
-	"town:local 0": {"gender": "male", "skin": "brown", "build": "regular", "height": "short", "hair": "short", "hair_color": "grey",
-		"hat": "widebrim", "top": "flannel", "color": "brick", "pants": "jeans", "pants_color": "charcoal"},
-	"town:local 1": {"gender": "female", "skin": "ivory", "build": "regular", "height": "middle", "hair": "long", "hair_color": "red",
-		"top": "tee", "color": "sage", "pants": "shorts", "pants_color": "olive", "glasses": "sunnies"},
-	"town:local 2": {"gender": "male", "skin": "bronze", "build": "larger", "height": "middle", "hair": "buzz", "hair_color": "black",
-		"hat": "cap", "top": "polo", "color": "denim", "pants": "track", "pants_color": "navy"},
 }
 const KEEPERS := {LORNA: "lornas", BERT: "berts", RAY: "rays", COL: "cols", DOT: "dots"}
 const SOLD := "Sold"
@@ -43,16 +46,22 @@ const SOLD := "Sold"
 const WARE_MOST := Vector3(1.84, 1.1, 0.9)
 # A price tag's this far over the top of what it's for.
 const TAG_UP := 0.18
-# Where the locals are: on a bench, by its index in Town.BENCHES, or standing, facing Ray's window.
-const LOCALS := [
-	{"id": "town:local 0", "bench": 0},
-	{"id": "town:local 1", "bench": 1},
-	{"id": "town:local 2", "at": Vector2(43.5, 16.6), "facing": -PI / 2.0},
-]
 
+# The keepers.
 var _people := {}
 # Where each one is, and the way they face: fixed.
 var _places := {}
+# {who: Person} for each of the townsfolk who's dressed, drawn now or not.
+var _townsfolk := {}
+# {who: {day, legs}}: the day_of each of them who's nobody's follower. A follower goes by their leader's.
+var _plans := {}
+# {who: {pose, facing}} for each of the townsfolk drawn now, as they were last put. Anyone who isn't in it is put down afresh.
+var _drawn := {}
+# The clock they were last drawn by, as Pages.now has it.
+var _now := 0.0
+# {Person: real seconds} for whoever's keeping still far off, since they were last posed. See _pose.
+var _unposed := {}
+var _frame := 0
 # The shops whose keeper has said hello this visit.
 var _greeted := {}
 # Who's gone home for the night.
@@ -74,6 +83,7 @@ func arrive() -> void:
 	visible = true
 	_greeted.clear()
 	_gone.clear()
+	_put_away()
 	if not Town.is_open(Session.state.get("hour", 12.0)):
 		go_home()
 	show_wares(Session.state, Session.state.get("hour", 12.0))
@@ -84,63 +94,100 @@ func arrive() -> void:
 		var shop: String = KEEPERS[id]
 		var counter: Dictionary = builds[Town.counter(shop)]
 		var way := Vector2(Plot.side_way("front", counter.turn))
-		_places[id] = {"at": Town.keeper_spot(shop), "facing": way.angle(), "high": -1.0}
-	for one in LOCALS:
-		if one.has("bench"):
-			var bench := _bench(builds, Town.BENCHES[one.bench])
-			var seat := Plot.seat(bench, 0, false)
-			var sits: Array = Rest.SITS["bench"]
-			_places[one.id] = {"at": seat.at + Vector2.from_angle(seat.facing) * sits[1], "facing": seat.facing, "high": sits[0]}
-		else:
-			_places[one.id] = {"at": one.at, "facing": one.facing, "high": -1.0}
+		_places[id] = {"at": Town.keeper_spot(shop), "facing": way.angle()}
 
 
-# Dresses the next of them still waiting: one shape if may_make, or puts them in place once their shapes are all made.
+# Dresses the next of them still waiting, the keepers first: one shape if may_make, or puts them in place once their shapes are
+# all made.
 func _dress_one(may_make: bool) -> void:
 	for id in LOOKS:
-		if _people.has(id):
-			continue
-		var look: Dictionary = Looks.filled(LOOKS[id])
-		if not PersonLook.is_ready(look):
-			if may_make:
-				PersonLook.make_one(look)
+		if not _people.has(id):
+			var person := _dressed(Looks.filled(LOOKS[id]), may_make)
+			if person != null:
+				_people[id] = person
+				person.stand_at(_places[id].at, _places[id].facing, 0.0)
 			return
-		var person := Person.new()
-		person.wear(look)
-		person.sit(_places[id].high)
-		add_child(person)
-		_people[id] = person
-		person.stand_at(_places[id].at, _places[id].facing, 0.0)
+	for who in Townsfolk.HOW_MANY:
+		if not _townsfolk.has(who):
+			var person := _dressed(Looks.filled(Townsfolk.look_of(who)), may_make)
+			if person != null:
+				_townsfolk[who] = person
+				person.walk_style = WalkStyle.of(Townsfolk.id_of(who), Townsfolk.kind_of(who))
+			return
 
 
-# All of them, at once.
+# Someone new in this look, or null while its shapes are still being made.
+func _dressed(look: Dictionary, may_make: bool) -> Person:
+	if not PersonLook.is_ready(look):
+		if may_make:
+			PersonLook.make_one(look)
+		return null
+	var person := Person.new()
+	person.wear(look)
+	add_child(person)
+	return person
+
+
+# The keepers, all at once, and any of the townsfolk who are done for the day.
 func go_home() -> void:
 	for id in LOOKS:
 		_gone[id] = true
+	_put_away()
 
 
 func leave() -> void:
 	visible = false
+	_put_away()
+
+
+# None of the townsfolk is drawn until the next step, which puts down whoever's out where they are by then.
+func _put_away() -> void:
+	_drawn.clear()
+	for person: Person in _townsfolk.values():
+		person.visible = false
 
 
 func keepers() -> Array:
 	return KEEPERS.keys().filter(func(id): return _people.has(id)).map(func(id): return _people[id])
 
 
-func locals() -> Array:
-	return LOCALS.filter(func(one): return _people.has(one.id)).map(func(one): return _people[one.id])
+# The townsfolk drawn now.
+func townsfolk() -> Array:
+	return _drawn.keys().map(func(who): return _townsfolk[who])
 
 
-# Once a frame, with where I am and the hour: they breathe and shift as anyone standing does. may_make is whether a shape
-# may be made this frame, when nobody else has. Gives [[who, words]] for each keeper who says hello now.
-func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
+# Where one of the townsfolk is drawn, or null while they aren't.
+func drawn_at(who: int) -> Variant:
+	return _drawn[who].pose.at if _drawn.has(who) else null
+
+
+# Where all of those drawn now are. Doors open for them.
+func spots() -> Array:
+	return _drawn.values().map(func(one): return one.pose.at)
+
+
+# Once a frame, with where I am and the clock, as Pages.now has it: the keepers breathe and shift as anyone standing does, and
+# the townsfolk go about their day. may_make is whether a shape may be made this frame, when nobody else has. Gives
+# [[who, words]] for each keeper who says hello now.
+func step(seconds: float, me: Vector2, now: float, may_make := true) -> Array:
 	var out := []
 	if not visible:
 		return out
+	if absf(now - _now) >= JUMPS:
+		_put_away()
+	else:
+		now = maxf(now, _now)
+	_now = now
+	_frame += 1
+	var hour := fposmod(now, 24.0)
 	show_wares(Session.state, hour)
 	_dress_one(may_make)
+	var day := floori(now / 24.0)
+	_plan_one(day)
+	for who: int in _townsfolk:
+		_step_one(who, day, hour, seconds, me)
 	for id in _people:
-		_people[id].stand_at(_places[id].at, _places[id].facing, seconds)
+		_pose(_people[id], _places[id].at, _places[id].facing, seconds, me)
 		if not Town.is_open(hour) and me.distance_to(_places[id].at) >= GOES_UNSEEN:
 			_gone[id] = true
 		_people[id].visible = not _gone.has(id)
@@ -152,6 +199,55 @@ func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 			_greeted[shop] = true
 			out.append([id, hello_for(Session.state, shop, Session.me, randi(), _heard)])
 	return out
+
+
+# Works out one more of their days, if any's still to do.
+func _plan_one(day: int) -> void:
+	for who in Townsfolk.HOW_MANY:
+		if Townsfolk.lead_of(who) == who and _plans.get(who, {}).get("day", -1) != day:
+			_plans[who] = {"day": day, "legs": Townsfolk.day_of(who, day)}
+			return
+
+
+# One of the townsfolk, at their pose. Anyone away for the night goes from sight once I'm GOES_UNSEEN off, or at once if they'd
+# only just be put down, and they're back when their day starts.
+func _step_one(who: int, day: int, hour: float, seconds: float, me: Vector2) -> void:
+	var person: Person = _townsfolk[who]
+	var was: Dictionary = _drawn.get(who, {})
+	var plan: Dictionary = _plans.get(Townsfolk.lead_of(who), {})
+	var pose := {}
+	if plan.get("day", -1) == day:
+		pose = Townsfolk.pose(who, plan.legs, hour)
+	elif not was.is_empty():
+		# Just past midnight, they stay put for the few frames until today's is worked out.
+		pose = was.pose
+	if pose.is_empty() or pose.is_away and (was.is_empty() or me.distance_to(pose.at) >= GOES_UNSEEN):
+		_drawn.erase(who)
+		person.visible = false
+		return
+	var is_put_down: bool = was.is_empty() or was.pose.at.distance_to(pose.at) > SNAP
+	var facing: float = pose.facing if is_put_down else lerp_angle(was.facing, pose.facing, 1.0 - exp(-Folks.TURN_SPEED * seconds))
+	if is_put_down or was.pose.high != pose.high:
+		person.sit(pose.high)
+	if is_put_down:
+		# Person counts no walk for someone who's only now come into view.
+		person.visible = false
+		person.stand_at(pose.at, facing, 0.0)
+	else:
+		_pose(person, pose.at, facing, seconds, me)
+	_drawn[who] = {"pose": pose, "facing": facing}
+
+
+# Anyone keeping still further from me than Highway.FAR is posed only every other frame, as strangers at the stop are: nobody can
+# tell from there. Anyone moving is posed every frame, so they're always just where they should be.
+func _pose(person: Person, at: Vector2, facing: float, seconds: float, me: Vector2) -> void:
+	seconds += _unposed.get(person, 0.0)
+	var is_still := person.visible and Vector2(person.position.x, person.position.z) == at
+	if is_still and me.distance_to(at) > Highway.FAR and (_frame + person.get_index()) % 2 == 0:
+		_unposed[person] = seconds
+		return
+	_unposed.erase(person)
+	person.stand_at(at, facing, seconds)
 
 
 # A keeper's hello to me, a player's name: what they remember, if I've not heard it yet (and now I have), or else one of their
@@ -188,18 +284,21 @@ static func _tag_for(item: String) -> String:
 # Each display's ware, put up afresh when what's on it changes. Lorna's neon is lit while she's open.
 func show_wares(in_state: Dictionary, hour: float) -> void:
 	var builds: Dictionary = Town.layout().builds
-	for shop in KEEPERS.values():
-		for id in Town.displays(shop):
-			var item := ware_of(in_state, id)
-			var one: Dictionary = _wares.get(id, {})
-			if one.is_empty() or one.item != item:
-				if one.get("node") != null:
-					one.node.queue_free()
-				one = _ware(builds[id], item)
-				_wares[id] = one
-			var lit: Node = one.node.get_node_or_null("Lit") if one.node != null else null
-			if lit != null:
-				lit.visible = Town.is_open(hour)
+	if _wares.is_empty():
+		for shop in KEEPERS.values():
+			for id in Town.displays(shop):
+				_wares[id] = {}
+	for id in _wares:
+		var item := ware_of(in_state, id)
+		var one: Dictionary = _wares[id]
+		if one.is_empty() or one.item != item:
+			if one.get("node") != null:
+				one.node.queue_free()
+			one = _ware(builds[id], item)
+			_wares[id] = one
+		var lit: Node = one.node.get_node_or_null("Lit") if one.node != null else null
+		if lit != null:
+			lit.visible = Town.is_open(hour)
 
 
 # A display's ware, drawn on top of it and turned as it is, and where its tag goes. Off the floor, it's shrunk if it's too big.
@@ -237,10 +336,3 @@ func tags_in(shop: String) -> Array:
 # Where to write over one of them, or null for anyone else.
 func above(id: String) -> Variant:
 	return _people[id].above_head() if _people.has(id) else null
-
-
-func _bench(builds: Dictionary, cell: Vector2i) -> Dictionary:
-	for id in builds:
-		if builds[id].what == "bench" and builds[id].cell == cell:
-			return builds[id]
-	return {"what": "bench", "cell": cell, "turn": 0}

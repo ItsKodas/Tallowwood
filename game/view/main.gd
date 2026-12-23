@@ -591,7 +591,7 @@ func _process(delta: float) -> void:
 		else:
 			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on
-		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else []), _sky.daylight())
+		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else _town_folk.spots()), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
@@ -1222,11 +1222,11 @@ func _shown_turn() -> int:
 	return posmod(_wanted_turn + (TOWN_TURN if folks.place == Town.IN_TOWN else 0), Iso.TURNS)
 
 
-# In town, once a frame: the neon, the verandahs over me, the town's people dressed and the keepers saying hello, and boots
-# on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
+# In town, once a frame: the neon, the verandahs over me, the town's people about their day and the keepers saying hello, and
+# boots on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
 func _step_town(delta: float, may_make: bool) -> void:
 	_town.step(folks.spot, _sky.lamps())
-	for hello in _town_folk.step(delta, folks.spot, Session.state.hour, may_make):
+	for hello in _town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make):
 		_overlay.say_over(hello[0], hello[1])
 	if not Town.is_open(Session.state.hour):
 		for id in TownFolk.KEEPERS:
