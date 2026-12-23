@@ -26,7 +26,8 @@ func _init(items: Array, lit: Array, on_pick: Callable) -> void:
 	# As wide as what it's in: a card's a little narrower inside than the Sign tab.
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Pastries' names only fit on a line of their own, and their icons look alike.
+	# Pastries' names only fit on a line of their own, and their icons look alike. Only as it opens: one turning up later leaves
+	# it as it is, as going from two columns to one would move every pick under the pointer.
 	columns = 1 if items.any(Pastries.is_pastry) else COLUMNS
 	add_theme_constant_override("h_separation", GAP)
 	add_theme_constant_override("v_separation", GAP)

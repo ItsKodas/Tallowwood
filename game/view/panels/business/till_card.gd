@@ -361,8 +361,10 @@ func _board(id: int, meal: String, called: String) -> Control:
 	var out := Chunky.stack([Chunky.row([words, button], 10)], 4)
 	var is_open := open_boards.has(id)
 	var meals := Promotion.meals_at(Session.state, till) if is_open else []
+	var says: PixelLabel = null
 	if meal == "":
-		out.add_child(Chunky.label(NO_MEALS_HERE if is_open and meals.is_empty() else BLANK, WORDS, Chunky.FAINT))
+		says = Chunky.label(NO_MEALS_HERE if is_open and meals.is_empty() else BLANK, WORDS, Chunky.FAINT)
+		out.add_child(says)
 	elif is_long:
 		out.add_child(Chunky.paragraph(name, WIDTH - 16.0, WORDS, Chunky.FAINT))
 	if is_open:
@@ -375,6 +377,9 @@ func _board(id: int, meal: String, called: String) -> Control:
 			out.add_child(none)
 		var grid := PickGrid.new(meals, [meal], func(item: String): _pick_meal(id, item))
 		grid.looks = func() -> Array: return Promotion.meals_at(Session.state, till) if Session.state.builds.has(till) else []
+		if says != null:
+			# The first meal may turn up while it's open, with nothing else on the card changed.
+			grid.child_entered_tree.connect(func(part: Node) -> void: if part is ShopPicker.Pick: says.text = BLANK)
 		board_grids[id] = grid
 		out.add_child(grid)
 	return out

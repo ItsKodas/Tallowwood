@@ -3138,8 +3138,8 @@ func set_build(id: int, fields: Dictionary) -> void:
 # What's for sale: {item: [shop storage holding it]}, over every zone. Only goods an open till there sells, and only while
 # the zone's shop storage has more than what's kept and what drivers are already carrying to a till there (carried:
 # {zone: {item: many}}). Each zone's storage comes nearest its first till first, zones lowest first. Nothing while we're
-# closed. seen is for asking other things at the same moment (Tills.sells_once).
-static func on_offer(in_state: Dictionary, carried := {}, seen := {}) -> Dictionary:
+# closed.
+static func on_offer(in_state: Dictionary, carried := {}) -> Dictionary:
 	if in_state.get("is_closed", false):
 		return {}
 	var out := {}
@@ -3149,8 +3149,8 @@ static func on_offer(in_state: Dictionary, carried := {}, seen := {}) -> Diction
 		var tills := Tills.in_zone(in_state, zone)
 		# {item: true}, in the order the tills list them.
 		var items := {}
-		for id in tills.filter(func(till): return Tills.is_open_once(in_state, till, seen)):
-			for item in Tills.sells_once(in_state, id, seen):
+		for id in tills.filter(func(till): return Tills.is_open(in_state, till)):
+			for item in Tills.sells(in_state, id):
 				if Things.IS_GOOD.has(item):
 					items[item] = true
 		if items.is_empty():

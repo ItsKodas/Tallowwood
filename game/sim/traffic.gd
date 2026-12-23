@@ -198,10 +198,9 @@ var vehicles: Array[Dictionary] = []
 # awaits, stand or faces. Someone a line on the road sign brought in has for_sign, what they came for, until they've paid for
 # something or been let down, and anyone who's paid has bought. passed is {menu board: true}, the boards that have had their
 # chance with them, and put_off is on anyone who gave up or found nothing left. tempted is on someone a board got a meal into
-# the head of, until they go: they're never tempted twice. has_added is on
-# someone who added shelf food at the till, so no board asks them again either: it's counted as they buy it, not when they next
-# pay. paid_for is what someone it turned back for shelf food had in their hands
-# already, bought.
+# the head of, until they go: they're never tempted twice. has_added is on someone who added shelf food at the till, so no
+# board asks them again either: it's counted as they buy it, not when they next pay. paid_for is what someone it turned back
+# for shelf food had in their hands already, bought.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
