@@ -27,7 +27,7 @@ const TOO_CLOSE := "There's a lantern too close to there."
 const ENOUGH := "The mine's got all %d lanterns it can hold."
 const NOT_HERE := "Lanterns only go in the tunnels."
 const NEEDS_ONE := "You haven't got a lantern."
-const SLAB_THERE := "Not there. That's where slabs come up."
+const NOT_ON_ORE := "It won't hold on that. Hang it on plain rock."
 const TAKE_DOWN_FIRST := "Take the lantern down first."
 
 
@@ -69,8 +69,8 @@ static func why_not(state: Dictionary, cell: Vector2i, way: int) -> String:
 		var on := cell + Plot.SIDES[way - 1]
 		if Mine.is_floor(on):
 			return NOT_HERE
-		if Mine.kind(on) == Hill.SLAB:
-			return SLAB_THERE
+		if Mine.deposit_at(on) != Mine.NOWHERE:
+			return NOT_ON_ORE
 	var lanterns := all(state)
 	if lanterns.size() >= MOST and lanterns.values().filter(is_lit).size() >= MOST:
 		return ENOUGH % MOST
