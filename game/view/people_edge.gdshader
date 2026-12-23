@@ -24,7 +24,8 @@ const float LIT_FROM = 0.16;
 const float LIT_TO = 0.4;
 
 void vertex() {
-	POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0);
+	// Off the very edge of what the camera sees, as rainfall.gdshader is.
+	POSITION = vec4(VERTEX.xy * 2.0, 0.5, 1.0);
 }
 
 vec3 seen_at(vec2 uv, mat4 from_screen) {
