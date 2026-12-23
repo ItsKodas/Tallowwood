@@ -30,6 +30,7 @@ var shows_crafting := false:
 	set(value):
 		shows_crafting = value
 		_goes_to_crafting = value
+		stands_from = NAN
 		_show_fold()
 # Why I can't craft where I am, or "". It folds crafting away, and the button says why.
 var why_not := "":
@@ -39,6 +40,9 @@ var why_not := "":
 			if why_not != "":
 				shows_crafting = false
 			_show_fold()
+# How far across it starts at least, to leave the orders showing. It's worked out again only as it opens or folds, so an order
+# coming in never moves it.
+var stands_from := NAN
 # How much of the screen it may have.
 var room := Vector2(INF, INF)
 # How tall it may be from where it's put. What doesn't fit scrolls.
