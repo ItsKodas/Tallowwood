@@ -1,7 +1,7 @@
 class_name AllVolume
 extends Volume
 
-# How loud everything is on this PC, and whether it's all muted: the All row in the options. It moves the Master bus, so
+# How loud everything is on this PC, and whether it's all muted: the Master row in the settings. It moves the Master bus, so
 # Music, Sounds and Radio are each a share of it.
 
 const SETTINGS_FILE := "user://all.json"

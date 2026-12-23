@@ -16,7 +16,7 @@ func _init(music: Volume) -> void:
 	_slider.max_value = 1.0
 	_slider.step = 0.05
 	_slider.value_changed.connect(_music.set_volume)
-	_slider.drag_ended.connect(func(_changed): _music.save_settings())
+	_slider.settled.connect(_music.save_settings)
 	_mute.toggle_mode = true
 	_mute.tooltip_text = "Mute"
 	_mute.toggled.connect(_muted)

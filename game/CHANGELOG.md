@@ -16,6 +16,8 @@ version, and the title screen says which one you've got.
 - Rain is drawn a safer way while you're outdoors. On at least one friend's PC the day went dark but no rain fell.
 - Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
   own.
+- The All slider in Settings, under Sound, is called Master now, and says it turns everything up or down.
+- Sliders in Settings remember what you set with the mouse wheel.
 - The console is off until you turn it on, in Settings under Game. It opens on the title screen as well as while you host,
   with the key left of 1.
 - Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
