@@ -3673,8 +3673,8 @@ func packed() -> Dictionary:
 
 # What the road sign promotes (Promotion).
 
-# What's lit now and why the rest isn't, told to everyone only when it changes. Once a second, and as soon as anyone changes
-# what's promoted.
+# What's lit now and why the rest isn't, told to everyone only when it changes. Once a second, and as soon as anyone does
+# something in Homestead.RELIGHTS.
 func work_out_lit() -> void:
 	var home := _home()
 	var now := Promotion.lit(home.state, carried_goods(), home.staff.could_make_now)

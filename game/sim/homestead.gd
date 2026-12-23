@@ -106,6 +106,11 @@ const ANYWHERE: Array[String] = [
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
 const IN_TOWN_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "buy"]
+# What can be done in Business (Y) that lights or dims what's promoted. It's worked out again at once, as nothing else would
+# while Y pauses the game for someone here alone.
+const RELIGHTS: Array[String] = [
+	"till_sells", "till_open", "till_orders", "open_up", "keep", "staff_set", "let_go", "promote", "board_meal",
+]
 const IN_MINE_TOO: Array[String] = ["taxi_hop_in", "taxi_coming", "taxi_go", "make", "make_sooner", "stop_making"]
 const RIDING_TOO: Array[String] = ["taxi_go", "taxi_hop_out"]
 # What else can be done with a friend over your head, or over a friend's.
@@ -1120,6 +1125,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	asker = name
 	var said := _request(name, action, args)
 	asker = before
+	if said == "" and action in RELIGHTS:
+		traffic.work_out_lit()
 	return said
 
 
@@ -2965,8 +2972,6 @@ func _promote(name: String, what: String, is_on: bool) -> String:
 		list.erase(what)
 		by.erase(what)
 	change({"do": "promotes", "list": list, "by": by})
-	# So whoever asked sees it light at once.
-	traffic.work_out_lit()
 	return ""
 
 
@@ -2983,8 +2988,6 @@ func _board_meal(id: int, meal: String) -> String:
 		if not meal in Promotion.meals_at(state, till):
 			return Promotion.NOT_ON_LIST
 	set_build(id, {"meal": meal})
-	# So whoever asked sees it light at once.
-	traffic.work_out_lit()
 	return ""
 
 
