@@ -3,6 +3,11 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- A car leaving a car park and a truck pulling in just past it could stop across each other and never move again, with
+  everyone queued up behind. Drivers don't pull in past a car on its way out any more if they're too close to stop for it.
+
 ## 0.11.0 (22 December 2026)
 
 - The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to
