@@ -49,7 +49,7 @@ export const QUESTIONS = (release: { version: string; size: string | null; steam
     ["Can I play it now?", `Yes. Version ${release.version} is free on GitHub, and Play now takes you there. It's an early version, so expect rough edges and big changes.`],
     [INSTALL, `Press Play now, and on GitHub, under Assets, get the zip with windows in its name${release.size ? ` (${release.size})` : ""}. The ones called Source code won't run. Unzip it and open Tallowwood.exe. Windows may warn you, because the game isn't signed yet. If you're happy to go on, press More info, then Run anyway.`],
     ["When is it on Steam?", release.steam === "out" ? "Now. It's in early access." : `Early access on Steam is planned for ${SITE.steamDay}.`],
-    ["Can I play by myself?", "Yes. It works solo, you can hire staff to help, and opening the menu pauses the game unless you're hosting."],
+    ["Can I play by myself?", "Yes. It works solo, you can hire staff to help, and opening the menu pauses the game while nobody else is in it."],
     ["How do I play with friends?", "One of you presses Co-op, then Host. Press Esc, then Invite friends, and send the join code. Everyone else presses Co-op, pastes the code and presses Join. You all need the same version. If Windows asks about the firewall, the host needs to allow it. If the host's router won't open by itself, the Invite friends page says which port to forward. The code has the host's internet address in it, so only send it to people you trust."],
     ["What does it run on?", "Windows, 64-bit. There's no Mac or Linux version."],
     ["Was AI used to make it?", "Yes. Tallowwood uses AI for its code, which also draws the pixel art and makes the sound effects, for its writing, this site's included, and for its music. I'm making it on my own and don't have the money to pay artists, musicians and writers yet. I plan to put most of what the game earns into paying them and replacing the AI-made content with their work."],
@@ -78,6 +78,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["Scrap and smelting", "Break down old metal, melt it and pour it yourself."],
       ["A cab that waits", "Wal stays put until you're ready to go home."],
       ["One stockpile", "One kind to build for everything, and you choose what each one holds."],
+      ["Locals in town", "People stroll the main street, look in the windows and stop for a chat, then head home before the shops shut."],
     ],
   },
   {

@@ -1,8 +1,8 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, Settings, who's playing, the address for friends and the way out. The day only goes on behind it if friends
-# could be here.
+# What Esc opens: keep playing, Settings, who's playing, the address for friends and the way out. Everything waits behind it, unless a
+# friend's here.
 
 signal closed
 signal left
@@ -24,6 +24,8 @@ var _discord: Discord
 # What a page that's too long for the window scrolls in, or null.
 var _scroll: ChunkyScroll = null
 var _body := Chunky.stack([], 10)
+# On the first page, and only seen while the game waits: a friend can come or go while this is open.
+var _paused: Control = null
 
 
 func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE, discord: Discord = null) -> void:
@@ -41,13 +43,20 @@ func _ready() -> void:
 	_refit()
 
 
+func _process(_delta: float) -> void:
+	if is_instance_valid(_paused) and not _paused.is_queued_for_deletion() and _paused.visible != Session.is_paused():
+		_paused.visible = Session.is_paused()
+		reset_size()
+
+
 func _show_first() -> void:
 	var rows := [
 		_button([{"icon": "flame"}, {"words": "Keep playing"}], closed.emit, true),
 		_button([{"words": "Settings"}], settings_pressed.emit),
 	]
-	if Session.is_paused():
-		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
+	_paused = Chunky.label("Paused", Brush.WORDS, Chunky.FAINT)
+	_paused.visible = Session.is_paused()
+	rows.push_front(_paused)
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	rows.append(_button([{"words": "Players"}], func(): _show_page("Players", PlayersPage.new())))

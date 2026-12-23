@@ -51,13 +51,24 @@ func test_town_things_can_never_be_sold(t):
 		t.eq(Things.BUILDS[item].item, item)
 
 
-func test_twenty_finds_and_three_ordinary(t):
-	t.eq(TownStock.FINDS.size(), 20)
-	t.eq(TownStock.FINDS.slice(12), ["find_phone_box", "find_truck_grille", "find_wagon_wheel", "find_delivery_bike",
+func test_thirty_finds_and_eight_ordinary(t):
+	t.eq(TownStock.FINDS.size(), 30)
+	t.eq(TownStock.FINDS.slice(12, 20), ["find_phone_box", "find_truck_grille", "find_wagon_wheel", "find_delivery_bike",
 		"find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell"])
-	t.eq(TownStock.ORDINARY.size(), 3)
+	t.eq(TownStock.FINDS.slice(20), ["find_roo_sign", "find_hand_pump", "find_traffic_light", "find_post_box",
+		"find_crossing_sign", "find_lunch_tin", "find_fruit_crate", "find_suitcase", "find_tin_truck", "find_typewriter"])
+	t.eq(TownStock.ORDINARY, ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap",
+		"old_cordial_bottle", "old_fishing_reel", "old_picture_frame"])
+	t.eq(TownStock.FINDS.filter(func(item): return TownStock.is_big(item)).size(), 14)
 	for item in TownStock.FINDS + TownStock.ORDINARY:
 		t.ok(TownStock.ABOUT[item].line != "", item)
+	for item in TownStock.FINDS.slice(20) + TownStock.ORDINARY.slice(3):
+		t.eq(Things.BUILDS[item].about, TownStock.ABOUT[item].line, item)
+		for field in ["counts_as", "seats", "lit"]:
+			t.ok(not Things.BUILDS[item].has(field), "%s has no %s" % [item, field])
+	t.eq(TownStock.a("find_hand_pump"), "a hand pump")
+	t.eq(TownStock.a("old_hubcap"), "an old hubcap")
+	t.eq(TownStock.price("find_traffic_light"), 90)
 	t.eq(TownStock.a("find_bowser"), "an old bowser")
 	t.eq(TownStock.the("neon_star"), "the neon star")
 	t.eq(TownStock.a("find_oil_rack"), "an oil-tin rack")
@@ -85,12 +96,12 @@ func test_the_eight_new_finds(t):
 		t.eq(item in Tops.RIDERS, not TownStock.is_big(item), item)
 	t.eq(TownStock.ABOUT.find_truck_grille.line, "Off a cattle truck that did the coast run for thirty years.")
 	t.eq(TownStock.ABOUT.find_school_bell.line, "Rang the kids in at a one-teacher school up the range.")
-	t.eq(TownStock.FINDS.filter(func(item): return TownStock.is_big(item)).size(), 9, "nine big finds")
+	t.eq(TownStock.FINDS.filter(func(item): return TownStock.is_big(item)).size(), 14, "fourteen big finds")
 
 
 func test_every_town_item_is_described_once(t):
 	var all: Array = TownStock.ALL
-	t.eq(all.size(), 37)
+	t.eq(all.size(), 52)
 	var keys: Array = TownStock.ABOUT.keys()
 	keys.sort()
 	var sorted := all.duplicate()

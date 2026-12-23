@@ -5,8 +5,14 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
-- A car leaving a car park and a truck pulling in just past it could stop across each other and never move again, with
-  everyone queued up behind. Drivers don't pull in past a car on its way out any more if they're too close to stop for it.
+- Tallowwood's main street has its own people now. They stroll, window-shop, pop into the shops, stop for a chat, sit on the
+  benches, head for the verandahs when it rains, and are all home by the time the shops shut.
+- There's bunting across the street, a local in one of Col's camp chairs, a barber's at one end and a draper's at the other.
+  They're shut, but the barber's neon star still lights up.
+- Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once you've bought all his finds.
+- Fixed: get to town before nine and the shopkeepers didn't turn up at all. Now they're in when the shops open.
+- Fixed: a car leaving a car park and a truck pulling in just past it could stop across each other for good, with everyone
+  queued up behind.
 
 ## 0.11.0 (22 December 2026)
 

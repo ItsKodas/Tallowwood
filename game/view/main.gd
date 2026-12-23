@@ -6,6 +6,8 @@ extends Control
 # Starts a game from the command line, for testing. Friends' copies don't have it.
 # What F says at the road sign: it opens Y on the Sign tab.
 const SIGN_HINT := "Open, close or name the place"
+# How long the shaders' clock runs before it starts over, as TIME does.
+const LAND_CLOCK_ROUND := 3600.0
 # At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
 const TAKE_ORDER := "Take the order"
 const OUT_HERE := "Out of that."
@@ -76,6 +78,8 @@ const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
 const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
+# Seconds, for the shaders and steam. See _hold_still. It goes on from one game's screen to the next, as TIME did.
+static var land_clock := 0.0
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
@@ -467,6 +471,9 @@ func _process(delta: float) -> void:
 	var is_in := Session.is_in()
 	# Y waits for me on my own, as the menus do.
 	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel or panel is SellPanel and panel.is_edit
+	_hold_still(delta)
+	# For what goes on easing along whether or not the day does.
+	var moves := 0.0 if is_held() else delta
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
 		layer.visible = is_in
@@ -481,7 +488,7 @@ func _process(delta: float) -> void:
 	_highway.is_loading = loading.is_busy
 	if not is_in or _needs_me() or map.visible and (folks.is_riding() or map.place != folks.place):
 		map.close()
-	_tip_camera(delta if is_in else INF)
+	_tip_camera(moves if is_in else INF)
 	if not is_in:
 		_to_bed = null
 		orders_list.visible = false
@@ -507,7 +514,8 @@ func _process(delta: float) -> void:
 		_move_looks.redraw(state)
 	var arrival := around.arrival
 	if arrival != null:
-		arrival.step(delta)
+		if not is_held():
+			arrival.step(delta)
 		arrival.show_box(not around.has_menu())
 	_keep_storage_map()
 	# On a client the cook clock goes on by its own frames between the host's changes, unless the game is paused or waits at dawn.
@@ -588,7 +596,7 @@ func _process(delta: float) -> void:
 		else:
 			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on or map.lifts_roofs()
-		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else []), _sky.daylight())
+		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else _town_folk.spots()), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
@@ -617,8 +625,8 @@ func _process(delta: float) -> void:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
-	_show_cab(delta)
-	_show_finding(delta)
+	_show_cab(moves)
+	_show_finding(moves)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	map.step(delta)
@@ -660,12 +668,28 @@ func _process(delta: float) -> void:
 		orders_list.refresh(state, orders_shown)
 	if _wheel != null:
 		_wheel.point(_pointer)
-	_darken(delta)
+	_darken(moves)
 	_ask_new_tills(delta)
 	_ask_new_piles(delta)
 	_place_panel()
 	_place_people(delta)
 	_keep_warm()
+
+
+# Behind the Esc menu with nobody else here, everything waits: not only the day, but whatever's falling, flashing or being said. Music and the
+# radio play on.
+func is_held() -> bool:
+	return Session.is_paused() and around.has_menu()
+
+
+# What goes by itself, rather than by what _process does. The shaders' own clock is land_clock, for what falls and twinkles.
+func _hold_still(delta: float) -> void:
+	var how := Node.PROCESS_MODE_DISABLED if is_held() else Node.PROCESS_MODE_INHERIT
+	screen.world.process_mode = how
+	around.news.is_held = is_held()
+	if not is_held():
+		land_clock = fposmod(land_clock + delta, LAND_CLOCK_ROUND)
+		RenderingServer.global_shader_parameter_set("land_clock", land_clock)
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.
@@ -1264,11 +1288,11 @@ func _shown_turn() -> int:
 	return posmod(_wanted_turn + (TOWN_TURN if folks.place == Town.IN_TOWN else 0), Iso.TURNS)
 
 
-# In town, once a frame: the neon, the verandahs over me, the town's people dressed and the keepers saying hello, and boots
-# on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
+# In town, once a frame: the neon, the verandahs over me, the town's people about their day and the keepers saying hello, and
+# boots on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
 func _step_town(delta: float, may_make: bool) -> void:
 	_town.step(folks.spot, _sky.lamps(), map.lifts_roofs())
-	for hello in _town_folk.step(delta, folks.spot, Session.state.hour, may_make):
+	for hello in _town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make):
 		_overlay.say_over(hello[0], hello[1])
 	if not Town.is_open(Session.state.hour):
 		for id in TownFolk.KEEPERS:
@@ -4193,7 +4217,7 @@ func _show_for_map() -> void:
 	if Session.is_in():
 		_light_world(0.0)
 		# So long that every roof and wall is where it's going, not on its way there.
-		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else []), _sky.daylight())
+		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else _town_folk.spots()), _sky.daylight())
 		_show_weather()
 		_show_night()
 

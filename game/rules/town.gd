@@ -49,8 +49,11 @@ const SHOPS := {
 }
 # Where each shop's door is, along its front.
 const DOORS := {"lornas": 21, "berts": 32, "rays": 45, "cols": 9, "dots": 54}
-# Shopfronts with no door that opens: {rect, words}. None now: step 3 may add one or two back as street dressing.
-const FACADES := []
+# Shopfronts with no door, at the two ends of the street, for looks only: {rect, words}, and neon for the sign on the false front.
+const FACADES := [
+	{"rect": Rect2i(0, 8, 4, 8), "words": "BARBER", "neon": "neon_star"},
+	{"rect": Rect2i(60, 8, 4, 8), "words": "DRAPER"},
+]
 # The shop whose false front the neon kookaburra's on.
 const NEON_ON := "rays"
 
@@ -66,6 +69,14 @@ const SIGN_LONG := 4.6
 const SIGN_POST := Vector2(0.1, 0.1)
 const GUMS: Array[Vector2] = [Vector2(6.5, 25.5), Vector2(24.5, 25.5), Vector2(34.5, 25.5), Vector2(54.5, 25.5)]
 const BENCHES: Array[Vector2i] = [Vector2i(14, 25), Vector2i(44, 25)]
+# Things out on the street for looks only: one of Col's camp chairs, across the road from his shop, facing it. Nothing here's
+# for sale, and F never picks it.
+const ON_SHOW := [{"what": "camp_chair", "cell": Vector2i(11, 25), "turn": 0}]
+# The strings of bunting across the street: the x of each, by Col's and by Dot's, clear of the rank and the benches. Each runs
+# from the verandah's sign to a pole at the back of the south footpath.
+const BUNTING_ACROSS: Array[float] = [12.5, 52.5]
+const BUNTING_POLE_Y := 25.85
+const BUNTING_POLE := Vector2(0.08, 0.08)
 # The verandahs' timber posts stand along the kerb side of the north footpath, this far apart at most, and this big.
 const POSTS_EVERY := 3.0
 const POST_Y := 17.9
@@ -153,15 +164,25 @@ static func counter(shop: String) -> int:
 	return -1
 
 
+# The build of a thing that's on show on the street, or -1.
+static func on_show(what: String) -> int:
+	var builds: Dictionary = layout().builds
+	for id: int in builds:
+		if builds[id].what == what and builds[id].get("on_show", false):
+			return id
+	return -1
+
+
 # Where its keeper stands, behind the counter.
 static func keeper_spot(shop: String) -> Vector2:
 	var build: Dictionary = layout().builds[counter(shop)]
 	return Plot.middle_of(build) - Vector2(Plot.side_way("front", build.turn)) * 0.85
 
 
-# The tiles of a display or a counter. A display's size is the same for both kinds, so this works before they're in Things.
+# The tiles of a display, a counter or a thing on show. A display's size is the same for both kinds, so this works before
+# they're in Things.
 static func area_of(build: Dictionary) -> Rect2i:
-	if build.what == "counter":
+	if build.what == "counter" or build.get("on_show", false):
 		return Plot.area(build)
 	return Rect2i(build.cell, Vector2i(DISPLAY.y, DISPLAY.x) if build.turn % 2 == 1 else DISPLAY)
 
@@ -194,7 +215,18 @@ static func blocked() -> Obstacles:
 		var sign_posts := sign_posts()
 		for i in sign_posts.size():
 			_blocked.add_box(-1 - posts.size() - i, Box.of(sign_posts[i], SIGN_POST))
+		var poles := bunting_poles()
+		for i in poles.size():
+			_blocked.add_box(-1 - posts.size() - sign_posts.size() - i, Box.of(poles[i], BUNTING_POLE))
 	return _blocked
+
+
+# Where the pole at the south end of each string of bunting stands.
+static func bunting_poles() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for x in BUNTING_ACROSS:
+		out.append(Vector2(x, BUNTING_POLE_Y))
+	return out
 
 
 # Where the TALLOWWOOD sign's two posts stand.
@@ -267,6 +299,9 @@ static func _make() -> Dictionary:
 		["town_floor", Vector2i(54, 11), 2]])
 	_shows(out, next, "dots", dots)
 	_add(out, next, "counter", Vector2i(56, 13), 2, {})
+	# What's on show on the street comes after every shop's own, so those keep their ids.
+	for one in ON_SHOW:
+		_add(out, next, one.what, one.cell, one.turn, {"on_show": true})
 	# Bert's moulds, on shelves of their own along his east wall, apart from his finds, which change. Last, so everything before
 	# keeps its id. They've no slot, so they come after his six in displays().
 	for one: Array in [["pickaxe_mould", 11], ["axe_mould", 13], ["scythe_mould", 8]]:

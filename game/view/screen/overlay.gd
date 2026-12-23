@@ -103,6 +103,8 @@ func float_up(icon: String, text: String, at: Vector2, step := -1, is_stop := tr
 
 
 func _process(delta: float) -> void:
+	if _main.is_held():
+		delta = 0.0
 	_time += delta
 	for one in _floating:
 		one.left -= delta

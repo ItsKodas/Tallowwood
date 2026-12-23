@@ -4,6 +4,8 @@
 #define TWINKLE_INCLUDED
 
 const float TWINKLE_SECONDS = 4.0;
+// Seconds, like TIME, but it stops while the game's paused. See Main._hold_still.
+global uniform float land_clock;
 
 float twinkle(float phase, float time) {
 	float level = floor(fract(time / TWINKLE_SECONDS + phase) * 3.0);
