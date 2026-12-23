@@ -269,6 +269,8 @@ static func _tea_towels(blocks: Blocks, foot: Vector3, by: float, turn: Basis) -
 
 # A stockpile, where each piece stands for a few of them. It fills up from the ground.
 const HEAP := 60
+# With anything in it at all there's this many, so it's always more than the few pieces lying about in an empty one.
+const LEAST_HEAP := 5
 const HEAP_WIDE := 2.76
 # Where each stick in a bundle lies, across and up from the bundle's middle.
 const STICKS_IN_BUNDLE := [Vector2(-0.06, -0.045), Vector2(0.0, -0.05), Vector2(0.06, -0.045), Vector2(-0.032, 0.04), Vector2(0.032, 0.04)]
@@ -344,15 +346,15 @@ static func strays(blocks: Blocks, item: String) -> void:
 				var lying := Basis(Vector3.UP, one[2]) * Basis(Vector3.RIGHT, PI / 2.0)
 				_log(blocks, item, Vector3(one[0], 0.23, one[1]) - lying * Vector3.UP * 0.45, 0.9, 0.27, lying)
 		"sticks":
-			for i in 7:
+			for i in 4:
 				var lying := Basis(Vector3.UP, luck.randf_range(-1.3, 1.3)) * Basis(Vector3.RIGHT, PI / 2.0)
-				var at := Vector3((i - 3) * 0.36, 0.15 + 0.03 * (i % 2), luck.randf_range(-0.35, 0.35))
+				var at := Vector3((i - 1.5) * 0.55, 0.15 + 0.03 * (i % 2), luck.randf_range(-0.35, 0.35))
 				blocks.tube(at - lying * Vector3.UP * 0.42, 0.84, 0.05, 0.035, [Paint.TIMBER, Paint.BARK, Paint.CUT_WOOD][i % 3], 5, lying)
 		"planks":
 			for one: Array in [[-0.55, 0.05, 0.35, 0], [0.45, 0.0, -0.5, 1], [0.6, 0.15, 0.75, 2]]:
 				blocks.box(Vector3(one[0], 0.14 + 0.04 * one[3], one[1]), Vector3(0.32, 0.07, 1.4), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][one[3]], Basis(Vector3.UP, one[2]))
 		"bricks":
-			for one: Array in [[-0.8, 0.25, 0.4], [-0.35, -0.3, -0.7], [0.3, 0.3, 1.2], [0.85, -0.15, 0.1]]:
+			for one: Array in [[-0.7, 0.2, 0.4], [0.05, -0.3, -0.7], [0.75, 0.2, 1.2]]:
 				blocks.box(Vector3(one[0], 0.22, one[1]), Vector3(0.52, 0.24, 0.28), Paint.BRICKS[int(one[2] * 10.0 + 7.0) % 3].lightened(0.1), Basis(Vector3.UP, one[2]))
 		"grass":
 			# Loose hay, with a few stalks poking out.
@@ -367,7 +369,7 @@ static func strays(blocks: Blocks, item: String) -> void:
 			for i in 12:
 				blocks.box(Vector3(luck.randf_range(-1.2, 1.2), 0.05, luck.randf_range(-0.7, 0.7)), Vector3.ONE * 0.09, Paint.STONES[i % 3].lightened(0.1))
 		_:
-			for one: Array in [[-0.75, 0.25, 1.35], [0.1, -0.3, 1.1], [0.75, 0.25, 1.5]]:
+			for one: Array in [[-0.7, 0.25, 1.2], [0.1, -0.3, 0.95], [0.75, 0.2, 1.1]]:
 				_lump(blocks, item, Vector3(one[0], 0.16 * one[2], one[1]), Vector3(0.44, 0.38, 0.46) * one[2], luck, int(one[2] * 100.0))
 
 

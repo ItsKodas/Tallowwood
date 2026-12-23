@@ -250,7 +250,8 @@ static func contents(what: String, slots: Array) -> Mesh:
 	if Things.is_stockpile(what):
 		var item := Things.piled_in(what)
 		var most: int = Things.BUILDS[what].slots * Things.STACK
-		return heap(item, ceili(float(Bag.count(slots, item)) * GoodsLook.HEAP / most))
+		var many := Bag.count(slots, item)
+		return heap(item, 0 if many == 0 else maxi(ceili(float(many) * GoodsLook.HEAP / most), GoodsLook.LEAST_HEAP))
 	var blocks := Blocks.new()
 	var room := spaces(what)
 	for i in slots.size():
