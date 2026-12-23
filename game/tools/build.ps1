@@ -50,7 +50,7 @@ function Test-Build {
 $version = (Select-String -Path (Join-Path $game "project.godot") -Pattern 'config/version="([^"]+)"').Matches[0].Groups[1].Value
 if ($CheckOnly) {
 	Test-Build
-	$built = if (Test-Path $stamp) { @(Get-Content $stamp) } else { @("an unknown version", "an unknown commit") }
+	$built = @(if (Test-Path $stamp) { Get-Content $stamp } else { "an unknown version", "an unknown commit" })
 	if ($built[0] -ne $version) { throw "The build in $out is $($built[0]), and the project's at $version. Build it again" }
 	Write-Host "It's $version, built from $($built[1])."
 	return
@@ -86,6 +86,7 @@ try {
 		[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $out $name), $name.Replace("\", "/")) | Out-Null
 	}
 } finally { $archive.Dispose() }
-$commit = & git -C $game rev-parse --short HEAD
+$commit = "$(& git -C $game rev-parse --short HEAD)"
+if (& git -C $game status --porcelain) { $commit += " with changes that aren't committed" }
 $version, $commit | Set-Content $stamp -Encoding ascii
 Write-Host "Made $zip ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"
