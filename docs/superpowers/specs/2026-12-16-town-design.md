@@ -587,7 +587,7 @@ was made for the owner, and each says why and how to undo it. This is how they e
    ten, for someone joining midway and for old saves. *Undo:* the host sends where they are, as it does for drivers.
 3. **What they do:** stroll, look in windows, go into the open shops, chat, sit on the benches, and go up the side lanes to
    stand about out the back. Nobody turns back halfway, which the spec had. Nobody's in a shop before 9 or after 5, and
-   **they're all home by 5.** The street thins as the shops get ready to shut: about six are out at 4:00, four at 4:30, three or
+   **they're all home by 5.** The street thins as the shops get ready to shut: about six are out at 4:00, five at 4:30, three or
    four at 4:45 and nobody at 5. *Why:* "head home as the shops shut", without anyone vanishing in sight. *Undo:*
    `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
 4. **They keep to their own paths, and we walk through them,** as we do drivers at the stop. They never stop in a doorway, in
@@ -601,9 +601,9 @@ was made for the owner, and each says why and how to undo it. This is how they e
 7. **Two closed fronts are back:** a barber at the west end and a draper at the east. *Why:* so not every front is a shop. They fill
    the only two gaps that are wide enough. *Undo:* `Town.FACADES` back to `[]`.
 8. **Bert's finds grow from 20 to 30.** The ten new ones are for show: none counts near a seat or seats anyone. There are 14 big
-   and 16 small, and all thirty cost $1,695. A crew who buy what they see have seen them all in about 36 game days, and one who
-   only look, in 50 to 120. *Why:* step 2 said to keep adding a few. *Undo:* `TownStock.FINDS`, though bought ones stay in saves,
-   so add rather than remove.
+   and 16 small, and all thirty cost $1,695. A crew who buy what they see have seen them all in about 36 game days, one who buy
+   only now and then in 45 to 70, and one who never buy in about 120, sometimes 200. *Why:* step 2 said to keep adding a few.
+   *Undo:* `TownStock.FINDS`, though bought ones stay in saves, so add rather than remove.
 9. **Bert's ordinary pieces grow from 3 to 8, and change on change days.** When fewer than two finds go up, the ordinary pieces that
    have been there longest swap for others until two things have changed. The morning card only counts finds. *Why:* once the finds
    were gone, nothing on his shelves ever changed. *Undo:* the ordinary swap in `TownTrade.morning`.
@@ -632,13 +632,15 @@ was made for the owner, and each says why and how to undo it. This is how they e
 - **Bert's can change a third thing on a change day.** *Why:* with only big finds left, two went up on his floor each time and his
   three shelves never changed. Now one of the ordinary pieces on a shelf changes as well. *Undo:* the last swap in
   `TownTrade.morning`.
-- **The bunting across the street hangs on pale rope, and goes when its shop's front does.** *Why:* dark string looked like a stroke
-  through the letters of DISPOSALS and SEEDS. When you're inside, the shop's front is hidden, and the string was left hanging in the
-  air. *Undo:* the rope where `TownGround.across` makes them, and `_strings` in `TownGround.step`.
+- **The bunting across the street hangs on pale rope, and goes when its shop's front does.** *Why:* dark string looked like a
+  stroke through the letters of DISPOSALS and SEEDS. When you're inside, the shop's front is hidden, and the string was left
+  hanging in the air. On the map it goes once the roofs lift, so only its poles show close up. *Undo:* the rope where
+  `TownGround.across` makes them, and `_strings` in `TownGround.step`.
 - **Inside Col's or Dot's, the closed front next door is hidden too.** *Why:* they share a roof, and it would stand between you and the
   shelves. *Undo:* `grow(1)` in `TownGround.step`.
-- **Shopkeepers only move while you're in their shop or within 6 cells.** *Why:* it's about a quarter off the time the town's people
-  take, and you can't see them from further off. *Undo:* `TownFolk.MOVES_WITHIN`.
+- **Shopkeepers only move while you're in their shop or within 6 cells.** *Why:* it's about a quarter off the time the town's
+  people take, and from further off you'd only see them through an open door, or on the map from too high up to tell. *Undo:*
+  `TownFolk.MOVES_WITHIN`.
 - **The traffic light, the roo sign and the crossing sign are 1.76 high.** *Why:* any taller and a roofed room cuts their tops off.
   *Undo:* their builds and looks.
 - **Fixed on the way: shopkeepers no longer go missing if you come to town before nine.** They stayed away until you left and came
@@ -673,9 +675,9 @@ was made for the owner, and each says why and how to undo it. This is how they e
 - **They're out in a storm as if it were fine.** Should they go in, or home?
 - **The barber's star lights at 5:02 pm, over an empty street.** In a storm it lights earlier, with people about. Leave it, light it
   earlier, or have the shops shut later?
-- **People do pass through each other now and then.** Over the whole street, on an average day, a walker goes through someone who's
-  stopped about once, and through another walker 7 or 8 times. Two who've stopped share a spot about once in two or three days. The
-  footpath's too narrow for more lines to walk.
+- **People do pass through each other now and then.** Over the whole street, on an average day, a walker goes through someone
+  who's stopped about once, and through another walker about 23 times: once every 25 seconds or so, somewhere along it. Two who've
+  stopped share a spot about once in two or three days. The footpath's too narrow for more lines to walk.
 - **Whether to have more than eight.** This PC has room to spare. The slowest one decides (`Townsfolk.HOW_MANY`; the
   pairs, singles and looks need choosing too).
 - **Still to do:** the Queensland place-names check for "Tallowwood", a speed check on the slowest PC, and a playtest with friends, one

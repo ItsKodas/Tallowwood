@@ -542,7 +542,7 @@ const BUILDS := {
 	"find_traffic_light": {"name": "Old traffic light", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.4), "item": "find_traffic_light",
 		"about": "Stood at the only crossroads in town till '91."},
 	"find_post_box": {"name": "Old post box", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "item": "find_post_box",
-		"about": "Stood outside the pub, emptied every Tuesday."},
+		"about": "Emptied every Tuesday, outside the pub."},
 	"find_crossing_sign": {"name": "Old crossing sign", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.8, 0.12), "item": "find_crossing_sign",
 		"about": "Warned the road of the cane train till the mill shut."},
 	"find_lunch_tin": {"name": "Old lunch tin", "in": "Town", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.3, 0.2), "item": "find_lunch_tin",

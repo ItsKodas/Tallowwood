@@ -18,11 +18,11 @@ const RAY := "town:ray"
 const COL := "town:col"
 const DOT := "town:dot"
 const HELLO_WITHIN := 4.0
-# Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish. So do the townsfolk,
-# once they're out the back for the night.
+# Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish, but on the map, where
+# they're a few dots each. So do the townsfolk, once they're out the back for the night.
 const GOES_UNSEEN := 18.0
-# A keeper breathes and shifts about while I'm in their shop or this near them. There's no seeing one from further off than that,
-# but through an open door.
+# A keeper breathes and shifts about while I'm in their shop or this near them. From further off there's only seeing one through
+# an open door, or on the map, from too high up to tell.
 const MOVES_WITHIN := 6.0
 # A townsperson who's moved further than this in one frame is put down there, and it isn't counted as walking.
 const SNAP := 1.0

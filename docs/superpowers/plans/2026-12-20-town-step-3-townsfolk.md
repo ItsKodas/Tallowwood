@@ -307,7 +307,7 @@ The revised plan was re-checked and judged ready to build. These six points bind
 | `find_roo_sign` | Old roo sign | 55 | yes | 1×1, 0.7×0.12 | Stood on the range road till a log truck clipped it. |
 | `find_hand_pump` | Hand pump | 65 | yes | 1×1, 0.5×0.5 | Pumped bore water for a farmhouse up the range. |
 | `find_traffic_light` | Old traffic light | 90 | yes | 1×1, 0.4×0.4 | Stood at the only crossroads in town till '91. |
-| `find_post_box` | Old post box | 75 | yes | 1×1, 0.5×0.5 | Stood outside the pub, emptied every Tuesday. |
+| `find_post_box` | Old post box | 75 | yes | 1×1, 0.5×0.5 | Emptied every Tuesday, outside the pub. |
 | `find_crossing_sign` | Old crossing sign | 60 | yes | 1×1, 0.8×0.12 | Warned the road of the cane train till the mill shut. |
 | `find_lunch_tin` | Old lunch tin | 25 | no | 1×1, 0.3×0.2 | Went to the cane fields every day for forty years. |
 | `find_fruit_crate` | Old fruit crate | 25 | no | 1×1, 0.5×0.34 | Carried pineapples down to the rail siding. |

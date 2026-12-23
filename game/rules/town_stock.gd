@@ -80,7 +80,7 @@ const ABOUT := {
 	"find_roo_sign": {"price": 55, "line": "Stood on the range road till a log truck clipped it.", "big": true},
 	"find_hand_pump": {"price": 65, "line": "Pumped bore water for a farmhouse up the range.", "big": true},
 	"find_traffic_light": {"price": 90, "line": "Stood at the only crossroads in town till '91.", "big": true},
-	"find_post_box": {"price": 75, "line": "Stood outside the pub, emptied every Tuesday.", "big": true},
+	"find_post_box": {"price": 75, "line": "Emptied every Tuesday, outside the pub.", "big": true},
 	"find_crossing_sign": {"price": 60, "line": "Warned the road of the cane train till the mill shut.", "big": true},
 	"find_lunch_tin": {"price": 25, "line": "Went to the cane fields every day for forty years.", "big": false},
 	"find_fruit_crate": {"price": 25, "line": "Carried pineapples down to the rail siding.", "big": false},

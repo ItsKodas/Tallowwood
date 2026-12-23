@@ -4042,7 +4042,7 @@ func _show_for_map() -> void:
 	if Session.is_in():
 		_light_world(0.0)
 		# So long that every roof and wall is where it's going, not on its way there.
-		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else []), _sky.daylight())
+		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else _town_folk.spots()), _sky.daylight())
 		_show_weather()
 		_show_night()
 
