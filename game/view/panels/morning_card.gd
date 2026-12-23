@@ -188,7 +188,7 @@ static func noted(report: Dictionary) -> Array:
 		out.append(["sign_brought", SIGN_BROUGHT % [brought, "driver" if brought == 1 else "drivers"]])
 	var by_boards: Dictionary = report.get("boards_sold", {})
 	if not by_boards.is_empty():
-		out.append(["boards_sold", BOARDS_SOLD % Things.names(by_boards.keys().map(func(meal): return Things.some(meal, by_boards[meal])))])
+		out.append(["boards_sold", BOARDS_SOLD % Things.names(Promotion.counted(by_boards))])
 	var let_down: Dictionary = report.get("let_down", {})
 	if not let_down.is_empty():
 		var many: int = let_down.values().reduce(func(sum, one): return sum + one, 0)

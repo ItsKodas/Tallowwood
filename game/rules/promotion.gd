@@ -144,6 +144,26 @@ static func one_words(item: String) -> String:
 	return Things.ITEMS[item].get("one", said_words(item))
 
 
+# So many of each, as the morning card says it: ["3 chicken & pumpkin pies", "1 garden salad"]. sold is {item: many}. Pastries
+# that are called the same are added together.
+static func counted(sold: Dictionary) -> Array:
+	var out := []
+	var pastries := {}
+	for item: String in sold:
+		if Pastries.is_baked(item):
+			var words := said_words(item)
+			if not pastries.has(words):
+				pastries[words] = [item, 0, out.size()]
+				out.append("")
+			pastries[words][1] += sold[item]
+		else:
+			out.append(Things.some(item, sold[item]))
+	for words: String in pastries:
+		var one: Array = pastries[words]
+		out[one[2]] = "%d %s" % [one[1], one_words(one[0]) if one[1] == 1 else words]
+	return out
+
+
 # A pastry with its first two different fillings, no matter its dough or how many of each: "chicken & pumpkin pies". many is
 # "words", or "word" for one of them.
 static func _pastry_words(item: String, many: String) -> String:
