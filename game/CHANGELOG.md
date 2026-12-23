@@ -665,15 +665,19 @@ The first release. It's an early look at the start of the game, so there's nothi
 ## Making a new release
 
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
-2. Add what changed to the top of this list.
+2. Add what changed to the top of this list. The first release after 0.11.0 also has to say: "The download is a folder now,
+   with the music and sounds in it to look at. Unzip all of it into a new folder before you open Tallowwood.exe." Then
+   take this reminder out.
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
-5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`. That puts Steam's two
-   files beside it: `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
+5. Build it, in PowerShell: `.\tools\build.ps1`. It makes `dist/Tallowwood/`, which is the folder people play from, checks
+   nothing's missing, and zips it as `dist/Tallowwood-<version>-windows.zip`. In the folder are `Tallowwood.exe`,
+   `Tallowwood.pck`, `music`, `sounds`, `GODOT-LICENSE.txt` and Steam's two files:
+   `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
+6. Unzip that zip into a new folder somewhere else, open `Tallowwood.exe`, and listen for the music.
 7. With Steam open, check it still talks to Steam: `godot --headless --path . -s tools/steam_check.gd`. Every line says
    PASS.
-8. Push `main` to GitHub (`git push origin main`, from the project folder). Then zip everything in `dist`, and put the
-   zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two Steam files the game still runs, just
-   without Steam.
-9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.
+8. Push `main` to GitHub (`git push origin main`, from the project folder). Then put the zip on a GitHub release tagged
+   with the version, like `v0.1.0`. Don't rename it: the website looks for a name that ends in `windows.zip`.
+9. For Steam: `..\steam\upload.ps1 -Login <your Steam login> -SkipBuild`. It checks `dist/Tallowwood/` again and sends all
+   of it. Without `-SkipBuild` it builds first.

@@ -251,9 +251,9 @@ func test_a_looping_song_is_noticed(t):
 
 func test_every_song_is_there(t):
 	for name in Music.SONGS:
-		var stream: AudioStream = load(Music.SONGS[name].file)
+		var stream: AudioStream = AudioFiles.open(Music.SONGS[name].file)
 		t.ok(stream != null and stream.get_length() > Music.SONGS[name].get("loop_offset", 0.0) + 20.0, name)
 		t.eq(Music.SONGS[name].seasons, [], name)
 	for name in ENDS:
-		var stream: AudioStream = load(Music.SONGS[name].file)
+		var stream: AudioStream = AudioFiles.open(Music.SONGS[name].file)
 		t.ok(absf(stream.get_length() - ENDS[name]) <= 0.05, "%s is %.3f s long" % [name, stream.get_length()])

@@ -3,7 +3,7 @@ extends SceneTree
 # Writes the licenses that have to go with every copy of the game, because it has Godot inside it:
 # godot --headless --path . -s tools/make_license.gd
 
-const FILE := "res://dist/GODOT-LICENSE.txt"
+const FILE := "res://dist/Tallowwood/GODOT-LICENSE.txt"
 
 
 func _init() -> void:
