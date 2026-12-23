@@ -6,6 +6,8 @@ extends Control
 # Starts a game from the command line, for testing. Friends' copies don't have it.
 # What F says at the road sign: it opens Y on the Sign tab.
 const SIGN_HINT := "Open, close or name the place"
+# How long the shaders' clock runs before it starts over, as TIME does.
+const LAND_CLOCK_ROUND := 3600.0
 # At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
 const TAKE_ORDER := "Take the order"
 const OUT_HERE := "Out of that."
@@ -76,6 +78,8 @@ const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
 const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
 var screen := PixelScreen.new()
+# Seconds, for the shaders. See _hold_still.
+var _land_clock := 0.0
 var folks := Folks.new()
 var hands: Hands
 var hud := Hud.new()
@@ -467,6 +471,7 @@ func _process(delta: float) -> void:
 	var is_in := Session.is_in()
 	# Y waits for me on my own, as the menus do.
 	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel or panel is SellPanel and panel.is_edit
+	_hold_still(delta)
 	screen.rests = not is_in
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
 		layer.visible = is_in
@@ -666,6 +671,22 @@ func _process(delta: float) -> void:
 	_place_panel()
 	_place_people(delta)
 	_keep_warm()
+
+
+# Behind the Esc menu with nobody else here, everything waits: not only the day, but whatever's falling, flashing or being said. Music and the
+# radio play on.
+func is_held() -> bool:
+	return Session.is_paused() and around.has_menu()
+
+
+# What goes by itself, rather than by what _process does. The shaders' own clock is land_clock, for what falls and twinkles.
+func _hold_still(delta: float) -> void:
+	var how := Node.PROCESS_MODE_DISABLED if is_held() else Node.PROCESS_MODE_INHERIT
+	screen.world.process_mode = how
+	around.news.process_mode = how
+	if not is_held():
+		_land_clock = fposmod(_land_clock + delta, LAND_CLOCK_ROUND)
+		RenderingServer.global_shader_parameter_set("land_clock", _land_clock)
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. The orders sit on top of it.

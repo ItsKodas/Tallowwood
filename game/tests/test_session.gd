@@ -181,10 +181,15 @@ func test_an_opened_save_sets_the_food_clock(t):
 
 func test_the_menu_only_stops_time_when_alone(t):
 	var sam := hosting()
+	begin(sam)
 	sam.wants_pause = true
 	var hour: float = sam.state.hour
 	run(2.0)
-	t.ok(sam.state.hour > hour, "friends could be here, so the day goes on")
+	t.eq([sam.is_paused(), sam.state.hour], [true, hour], "nobody's joined, so it stops")
+	joining("Jo")
+	hour = sam.state.hour
+	run(2.0)
+	t.ok(not sam.is_paused() and sam.state.hour > hour, "Jo's here, so the day goes on")
 	sam.leave()
 	t.eq(sam.host({"name": "Sam"}, {}, _port, false), OK, "")
 	begin(sam)

@@ -161,7 +161,7 @@ vec3 flecked(vec3 color, vec2 dot_at, inout float shines) {
 	float far = length(to);
 	bool is_mine = dot(my_light.zw, my_light.zw) > 0.5 && far < TWINKLES_TO && dot(to / max(far, 0.01), my_light.zw) > TWINKLES_IN;
 	// Each in its own time, for a moment.
-	float beat = fract(TIME * 0.45 + other / FLECKED * 7.0);
+	float beat = fract(land_clock * 0.45 + other / FLECKED * 7.0);
 	shines = is_mine && beat < 0.13 ? 1.0 : 0.0;
 	return mix(FLECKS[int(fleck + 0.5) - 1] * mix(0.8, 1.1, lot), vec3(1.0, 0.97, 0.88), shines);
 }
