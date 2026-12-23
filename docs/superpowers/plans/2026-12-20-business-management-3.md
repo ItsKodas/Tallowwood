@@ -189,6 +189,9 @@ True when some station could make the order's dish and someone here would. It fo
   - Some pulled: `vehicle.for_sign` is the first. Give the pulled ones, then other wants that pass `is_sold`: a fresh
     `_pick_wants()` if the car was hurried, so "Anything else?" can apply.
 - `_send_in` (2714) and `_join_queue` (569) copy `for_sign` to the shopper.
+- **A pulled driver buys one or two of a promoted pastry** (`PASTRIES_FOR_SIGN := [1, 2]` in `Promotion`), not the two to
+  six an ordinary buyer does. It holds only for the baked pastry in `for_sign`: other goods, their other wants, and
+  drivers who were stopping anyway buy as they always do.
 
 ### A5. `sim/traffic.gd`: paying, and the let-down
 
@@ -355,7 +358,7 @@ reported, not tuned.**
 What one sign pull earns, at the four an ordinary driver buys: grass $4, bread $12, wood $16, stone $20, flour $24; $18 to
 $24 for the bulky crops; $28 to $72 for sausage rolls; $120 for chicken & pumpkin pies ($30 each), and up to $180 for the
 dearest. At dusk three lit goods bring about 1.9 drivers an hour, so everyday goods make about $30 an hour, three dishes
-about $7, and three pies about $230 to $340, if the bakery can bake seven or eight an hour. See "For the owner".
+about $7, and three pies about $85 at one or two each (it would be $230 to $340 at two to six). See "For the owner".
 
 ### Try it (Part B)
 
@@ -530,16 +533,15 @@ Reviewers advise; the owner decides. **New or changed on 23 December** is marked
 19. **The walk-by is within three tiles**, one roll a board, for resters and people who've paid. *Undo:* two or four tiles.
 20. **(New) Someone who adds a meal is one customer, not two**, for the deeds that open builds. *Undo:* count each sale.
 21. **Things can be changed any time**, until the Last Table is built.
+22. **(New) One or two pastries for a driver the sign pulled in.** See "For the owner". *Undo:* two to six, as usual.
 
 ## For the owner
 
-**To decide, though it can be built either way:**
-
-- **Pastries win the sign's three places by a wide margin.** Every good pulls at the same 1 in 12, so the dearest wins: at
-  dusk three pies could bring $230 to $340 an hour, against about $30 for everyday goods and $7 for three dishes. Options:
-  (a) leave it, as pies take the most work and a bakery can't bake that many for long; (b) a pulled driver buys one or two
-  pastries, not two to six; (c) cheaper goods pull more often. *Recommended: build it as (a), and watch it in play.* (b) is
-  one line if it's too much.
+**Call made for the owner (23 December): a driver the sign pulled in for a pastry buys one or two.** Every good pulls at the
+same 1 in 12, so the dearest wins the sign's three places. At two to six each, three pies at dusk could bring $230 to $340
+an hour, against about $30 for everyday goods. At one or two they bring about $85, less than half of it if the bakery
+can't keep up: still the best line for the most work, but not ten times the rest. *Undo:* drop `PASTRIES_FOR_SIGN`.
+Cheaper goods pulling more often is the other way to even it out.
 
 **Raised by the reviewers, not built here:**
 
