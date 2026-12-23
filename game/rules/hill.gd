@@ -117,9 +117,8 @@ static func picture(hill: Dictionary, rect: Rect2i) -> Image:
 	return out
 
 
-# Half a step up, as a picture rounds down.
 static func kind_dot(kind: int) -> Color:
-	return Color((kind + 0.5) / 255.0, 0.0, 0.0)
+	return Color(kind / 255.0, 0.0, 0.0)
 
 
 # A block within this many tiles of a spot that isn't made yet, or null.
