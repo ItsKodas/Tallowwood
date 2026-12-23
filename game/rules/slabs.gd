@@ -289,10 +289,12 @@ static func left_today(state: Dictionary, name: String) -> int:
 	return maxi(A_DAY - (took.lumps if took.get("day") == state.day else 0), 0)
 
 
-# On opening a save. One with no mine, or with one from before the hill went on for ever, gets a new one here, with whatever lease and slabs
-# it had. Anything that makes no sense goes. Nobody's at a slab yet, no tile's half dug, and only today's lumps count.
-static func drop_bad(state: Dictionary) -> void:
+# On opening a save. One with no mine, or whose hill can't be kept, gets a new one here, with whatever lease and slabs it had. Nobody can keep one
+# from before the hill went on for ever. Anything that makes no sense goes. Nobody's at a slab yet, no tile's half dug, and only today's lumps
+# count. Gives how many lanterns people had hung in one that's gone, or -1 if there wasn't one.
+static func drop_bad(state: Dictionary) -> int:
 	var mine: Variant = state.get("mine")
+	var hung := -1
 	var out := none()
 	out.number = int(state.get("number", 0))
 	if mine is Dictionary:
@@ -319,10 +321,13 @@ static func drop_bad(state: Dictionary) -> void:
 				if name is String and mine.owed[name] is int and mine.owed[name] > 0:
 					out.owed[name] = mine.owed[name]
 	if out.hill.is_empty():
+		if mine is Dictionary:
+			hung = Lanterns.hung_in(mine.get("lanterns"))
 		out.hill = Hill.start(out.number)
 		out.old = {}
 		out.lanterns = Lanterns.first()
 	state.mine = out
+	return hung
 
 
 static func _is_slab(state: Dictionary, face: int, slab: Variant) -> bool:
