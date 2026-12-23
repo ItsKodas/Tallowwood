@@ -48,7 +48,8 @@ Tools, planks, raw pastries and town goods can be on a till, but no driver comes
   applies (`Tills.everything_applies`), or it's a baked pastry and Every pastry applies (`Tills.every_pastry_applies`).
   `Tills.sells` alone isn't enough: under those two chips it only gives what's in stock now, so a pie that's sold out
   would say "no till sells it" when it's only out.
-- **A good is on offer** when `Homestead.on_offer(state, traffic.carried_goods())` has it.
+- **A good is on offer** when `Homestead.on_offer(state, traffic.carried_goods())` would have it. `lit` asks only the shops
+  that list it, for the same answer.
 - **What's to hand for a dish at a till** (`Promotion.to_hand`): one pretend order, asked of what's left once every
   waiting order's worked out, so a plate an older order has spoken for doesn't count. It gives `READY`, `MAKE` or `OUT`, and
   doesn't look at whether anything's open. It takes no plate, so any number can be asked, each as if it were the only one.
@@ -142,8 +143,9 @@ Functions:
 - `on_offer_at(state, till, dish, can_make: Callable, seen := {}) -> bool`: as above. `can_make` is called with `(till, order)`, only on
   `MAKE`.
 - `lit(state, carried, can_make) -> Dictionary`: the whole of `promo_lit`. Returns `NOTHING_LIT.duplicate(true)` at once with
-  nothing promoted and no board showing a meal. Call `Homestead.on_offer` only when a promoted good or a board's shelf food
-  needs it, and once. A dish stops at the first till it's on offer at. Part A leaves `boards` empty.
+  nothing promoted and no board showing a meal. A good is on offer when an open till that `lists` it has one in its own shop
+  past what's kept and what's being carried (`Tills.spare_in`): `Homestead.on_offer`'s rule, without going through every
+  shop's shelves for every good, which takes 2.7 ms on a big land. A dish stops at the first till it's on offer at. Part A leaves `boards` empty.
 - `lit_goods(state)`, `lit_dishes(state)`: `promo_lit.things`, split. `dim_words(state, item)`: its line, or `""`.
 - `sign_at(state) -> Variant`: the x of the finished road sign's middle, or null. There's only ever one
   (`Homestead.ONE_SIGN`). Cached while `is_same(Zones.index(state), ...)`: any build put up, moved, finished or taken down
@@ -281,7 +283,8 @@ Two notes in `noted` after `"no_way"`, read with `report.get` so old reports sti
 
 ### B1. Its till and its meal (`Promotion`)
 
-- `can_show(item) -> bool`: a dish, or shelf food: `item == "loaves" or Pastries.is_baked(item)`. Raw produce, flour and
+- `can_show(item) -> bool`: a dish, or shelf food: `item == "loaves" or Pastries.is_baked(item)`. It's in `Things.ITEMS` too,
+  as for `can_promote`: `is_baked` only looks at how the name starts, so a broken save could put up a pastry that isn't real. Raw produce, flour and
   wood aren't meals.
 - `till_by(state, board: Dictionary) -> int`: the finished counter or bell (`Dishes.is_serving_spot`, never a box) whose first
   queue spot is nearest the board's middle, within `BOARD_WITHIN`; the lower id on a tie; 0 for none.
@@ -334,8 +337,10 @@ staying for a meal, so `hand_over_goods` returns `""` there. Otherwise it goes o
   asked again by the same board on the way out.
 - Then, for the meal picked:
   - **Shelf food:** if `Tills.spare_in` has one that nobody else is carrying, `sell_goods(meal, 1, till, by, true)`. If it sold, they say `ADDS_ON` and it's one more in
-    `today.boards_sold`. Give false: it's in the same basket, with no ticket and no cap.
-  - **A dish:** only if `can_feed` and `has_hungry_room()`. `_to_meal(shopper, till, meal)`, they say `ADDS_ON`, and the
+    `today.boards_sold`, and they're marked `has_added`: no board asks them again, and it isn't counted twice. Give false: it's in the same basket, with no ticket and no cap.
+  - **A dish:** only if `can_feed` and `has_hungry_room()`, and at Take and serve, when it's `MAKE`, only with
+    `Dishes.STAFF_MAKE_IN` (60 s) of patience left. Staff took 50 to 56 s from the start: 45 at the table, the rest walking. At Take orders
+    only they go and wait, with new patience. `_to_meal(shopper, till, meal)`, they say `ADDS_ON`, and the
     till's ticket becomes `{"id", "dish"}` with `served_by` `""`. At Take orders only it has `"order": true` too, and then
     `service.ticketed(till)`; at Take and serve, `service.plated(till)`, so staff make it if there's no plate. Give true.
 - `_to_meal`: if they were buying goods, `unpaid` is false and `_paid` runs first (`served` doesn't, on this path). Then
@@ -351,7 +356,7 @@ staying for a meal, so `hand_over_goods` returns `""` there. Otherwise it goes o
 
 Once a second, straight after `work_out_lit`. For each lit board, each shopper who:
 
-- is walking (`doing` `"back"` or `"to_seat"`, `way` not empty) and not `is_stuck`, `eats`, chatting or `tempted`;
+- is walking (`doing` `"back"` or `"to_seat"`, `way` not empty) and not `is_stuck`, `eats`, chatting, `tempted` or `has_added`;
 - is resting or has `bought`, and isn't `put_off`: that's set on anyone who gives up, is let down, finds it gone or finds every
   line full, so a rester who did is left alone too;
 - has no `counter`, `awaits`, `ordered` or `unpaid`, isn't carrying a plate, and isn't `applying` or
@@ -364,9 +369,11 @@ once against `WALK_BY` for one of `lit_meals_at` that till (`pick_meal`, as the 
 
 - **A dish** (needs `can_feed`, `has_hungry_room()` and a line shorter than `Dishes.QUEUE`): `_to_meal`, then
   `_queue_at(shopper, till)`.
-- **Shelf food:** they buy one off the shelf: `tempted` true, `many` 1, `adds` false, `doing` `"in"`, then
+- **Shelf food** (needs `has_till_for` it in the board's zone, before the seat's given up): they buy one off the shelf:
+  `tempted` true, `many` 1, `adds` false, `doing` `"in"`, then
   `_find_goods(shopper, [meal], zone)`. `_find_goods` gains a last argument, `in_zone := 0`, that keeps it to storage in the
-  board's zone. If that leaves them `"back"`, there was no way to it: `_head_back`.
+  board's zone. If that leaves them `"back"`, there was no way to it: `_head_back`. `paid_for` keeps what was in their hands already, so if the pie's gone or can't be paid
+  for they walk off with that (`_put_down`).
 
 Boards are put in squares first, so each walker only looks at those in their own square.
 
@@ -376,8 +383,8 @@ goes home after, rather than shopping on getting up: they'd still have `ordered`
 
 ### B6. The morning card
 
-`BOARDS_SOLD := "The menu boards sold %s."`, after `"sign_brought"`: `Things.names` of `Things.some(meal, n)` ("3 garden
-salads and 1 fruit cup"). It goes in `DROPS` just before `"sign_brought"`.
+`BOARDS_SOLD := "The menu boards sold %s."`, after `"sign_brought"`: `Things.names` of `Promotion.counted(boards_sold)` ("3 garden
+salads and 1 fruit cup"): `Things.some`, but a pastry by its short name, and two called the same added together. It goes in `DROPS` just before `"sign_brought"`.
 
 ### B7. The numbers, worked out again from today's constants
 
