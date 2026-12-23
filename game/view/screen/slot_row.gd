@@ -80,6 +80,13 @@ var water := -1:
 			water = value
 			queue_redraw()
 
+# How much I can hold, which is that bar when it's full.
+var water_most := Water.CAN_HOLDS:
+	set(value):
+		if water_most != value:
+			water_most = value
+			queue_redraw()
+
 # Where this row keeps things, for the food in it: "fridge", "hotbox", "shelf" (any other storage), or "" for hands, the
 # hotbar, the backpack and the Storage app.
 var place := "":
@@ -110,8 +117,13 @@ var in_fridge: bool:
 	get:
 		return place == "fridge"
 
+var columns: int:
+	set(value):
+		if columns != value:
+			columns = value
+			_fit()
+
 static var _spots := {}
-var _columns: int
 var _pressed := -1
 var _pressed_at := Vector2.ZERO
 var _under := -1
@@ -123,8 +135,8 @@ var _cook_second := -1
 var _own_second := -1
 
 
-func _init(columns: int) -> void:
-	_columns = columns
+func _init(across: int) -> void:
+	columns = across
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mouse_exited.connect(_look_at.bind(-1))
 
@@ -167,14 +179,19 @@ func fit_to(count: int) -> void:
 
 func _fit() -> void:
 	if is_inside_tree():
-		var rows := ceili(float(slots.size()) / _columns)
-		custom_minimum_size = (Vector2(_columns, rows) * (CELL + GAP) - Vector2.ONE * GAP) * Pixels.of(self)
+		var rows := ceili(float(slots.size()) / columns)
+		custom_minimum_size = (Vector2(columns, rows) * (CELL + GAP) - Vector2.ONE * GAP) * Pixels.of(self)
 		queue_redraw()
+
+
+# How wide it is with this many slots across.
+func wide_with(across: int) -> float:
+	return (across * (CELL + GAP) - GAP) * Pixels.of(self)
 
 
 func rect_of(slot: int) -> Rect2:
 	var each := Pixels.of(self)
-	return Rect2(Vector2(slot % _columns, slot / _columns) * (CELL + GAP) * each, Vector2.ONE * CELL * each)
+	return Rect2(Vector2(slot % columns, slot / columns) * (CELL + GAP) * each, Vector2.ONE * CELL * each)
 
 
 func global_rect_of(slot: int) -> Rect2:
@@ -314,7 +331,7 @@ func _draw() -> void:
 			brush.words(keys[i], rect.position + Vector2(4.0, 5.0) * brush.each, Brush.WORDS - 4, Chunky.FAINT)
 		if slots[i] == null or i == faded:
 			continue
-		if water >= 0 and slots[i].item == Things.WATERING_CAN:
+		if water >= 0 and slots[i].item in Things.CANS:
 			_draw_water(rect, brush.each)
 		if Bag.stack_of(slots[i].item) > 1 and slots[i].item != Things.HAMMER:
 			var text := str(slots[i].count)
@@ -371,12 +388,23 @@ func _draw_spots(item: String, corner: Vector2, each: float, alpha: float) -> vo
 # A small blue bar along the bottom, under the picture, as full as the can, in a dark groove.
 func _draw_water(rect: Rect2, each: float) -> void:
 	var long := CELL - WATER_IN * 2
-	var full := roundi(long * clampf(float(water) / Water.CAN_HOLDS, 0.0, 1.0))
+	var full := roundi(long * clampf(float(water) / water_most, 0.0, 1.0))
 	var corner := rect.position + Vector2(WATER_IN, CELL - WATER_UP) * each
 	draw_rect(Rect2(corner - Vector2.ONE * each, Vector2(long + 2, 2) * each), Brush.DARK.darkened(0.5))
 	if full > 0:
 		draw_rect(Rect2(corner, Vector2(full, 1) * each), WATER_COLOR)
 
 
+# How long the food under the mouse has left, for its bar, and its name, or {} if it has no time to show.
+func left_under() -> Dictionary:
+	var stack: Variant = slots[_under] if _under >= 0 and _under < slots.size() else null
+	if stack == null or not Ages.is_food(stack.item):
+		return {}
+	var left := Hot.plate_left(warm) if Dishes.is_hot(stack.item) and not warm.is_empty() else Ages.left(stack, place, in_shop)
+	return {} if left.is_empty() else left.merged({"name": Things.ITEMS[stack.item].name})
+
+
 func _make_custom_tooltip(for_text: String) -> Object:
-	return Brush.tip(for_text)
+	if left_under().is_empty():
+		return Brush.tip(for_text)
+	return FoodTip.new(left_under)

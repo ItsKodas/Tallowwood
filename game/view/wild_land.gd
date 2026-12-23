@@ -11,8 +11,11 @@ const FALL_SECONDS := 0.75
 const AROUND := 34
 const CHIPS := {"gum": Color("f2d0a2"), "wattle": Color("f2d0a2"), "log": Color("f2d0a2"), "gum_stump": Color("f2d0a2"), "wattle_stump": Color("f2d0a2"), "rock": Color("b3a89c"), "boulder": Color("b3a89c")}
 const STUMP := 0.28
-const TREES_OFF_THE_ROAD := 14
-const THINGS_OFF_THE_ROAD := 8
+const TREES_OFF_THE_ROAD := 17
+const THINGS_OFF_THE_ROAD := 11
+# Before the highway was widened, nothing was rolled this close to the road. It still isn't, so the bush is rolled as it always
+# was, and only what grew on the new road and verge is gone.
+const NEVER_ROLLED := 8
 
 var _wild := {}
 var _pieces := {}
@@ -60,11 +63,11 @@ static func around(number: int) -> Dictionary:
 	var out := {}
 	var whole := Rect2i(Vector2i.ZERO, Plot.SIZE)
 	for cell in Plot.cells(whole.grow(AROUND)):
-		if whole.has_point(cell) or cell.y >= -THINGS_OFF_THE_ROAD and cell.y < 0:
+		if whole.has_point(cell) or cell.y >= -NEVER_ROLLED and cell.y < 0:
 			continue
 		# Rolled even where nothing grows, so the rest of the bush stays as it always was.
 		var roll := luck.randf()
-		if not grows_at(cell):
+		if not grows_at(cell) or cell.y >= -THINGS_OFF_THE_ROAD and cell.y < 0:
 			continue
 		var has_trees := cell.y >= 0 or cell.y < -TREES_OFF_THE_ROAD
 		if has_trees and roll < 0.2:

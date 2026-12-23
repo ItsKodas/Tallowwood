@@ -7,7 +7,7 @@ extends RefCounted
 # Anything new that keeps a player's name goes in rename too. test_rename's whole-game sweep looks for any that doesn't.
 
 # In state, keyed by a player's name. Players and staff share prepping.
-const KEYED := ["contacts", "heard", "work", "heading", "carrying"]
+const KEYED := ["contacts", "heard", "work", "heading", "carrying", "hands_on"]
 const KEYED_IN_PHONE := ["swapped", "rang"]
 const KEYED_IN_REPORT := ["drew", "built", "praised"]
 const LISTS_IN_REPORT := ["has_paid", "passed_out", "stored_for"]
@@ -44,6 +44,8 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 		for field in LISTS_IN_REPORT:
 			if report.get(field) is Array:
 				report[field] = swapped(report[field], from, to)
+		for one: Dictionary in report.get("found", []):
+			one.who = swapped(one.who, from, to)
 	# Every job at a workbench, or by hand, knows who asked for it: what's made goes to them.
 	var work: Variant = state.get("work")
 	if work is Dictionary:
@@ -74,6 +76,14 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				if basket.get("in_by") is Array and basket.in_by.has(from):
 					basket = basket.merged({"in_by": swapped(basket.in_by, from, to)}, true)
 				build = build.merged({"basket": basket}, true)
+			# A furnace knows when each person's bars are cool.
+			if build.get("cools_for") is Dictionary and build.cools_for.has(from):
+				var cools: Dictionary = build.cools_for.duplicate()
+				rekey(cools, from, to)
+				build = build.merged({"cools_for": cools}, true)
+			# An oven knows who put its tray in.
+			if build.get("tray") is Dictionary and not build.tray.is_empty():
+				build = build.merged({"tray": _with(build.tray, "in_by", from, to)}, true)
 			builds[id] = build
 	for field in PIECES:
 		var pieces: Variant = state.get(field)
@@ -82,6 +92,7 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
 	_swap_values(state.get("no_parking"), from, to)
 	_rename_in_town(state, from, to)
+	_rename_in_mine(state, from, to)
 	var regulars: Variant = state.get("regulars")
 	if regulars is Dictionary:
 		for id in regulars:
@@ -90,7 +101,29 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				regulars[id] = regular.merged({"heard_by": swapped(regular.heard_by, from, to)}, true)
 
 
-# Who found what in town and who's been there today, everyone in Wal's cabs, and who bought what's coming from town.
+# Who's working at which slab and who's owed ore, and what's been taken today, by name for whoever has no player id. And who's
+# helped with each slab, and set each wedge.
+static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void:
+	var mine: Variant = state.get("mine")
+	if not mine is Dictionary:
+		return
+	for field in ["took", "owed", "on"]:
+		rekey(mine.get(field), from, to)
+	var slabs: Variant = mine.get("slabs")
+	if slabs is Dictionary:
+		for face in slabs:
+			var slab: Variant = slabs[face]
+			if not slab is Dictionary:
+				continue
+			if slab.get("by") is Array:
+				slab = slab.merged({"by": swapped(slab.by, from, to)}, true)
+			if slab.get("wedges") is Array:
+				slab = slab.merged({"wedges": slab.wedges.map(func(wedge): return _with(wedge, "by", from, to))}, true)
+			slabs[face] = slab
+
+
+# Who found what in town, who's been there today and who the keepers remember, everyone in Wal's cabs, and who bought what's
+# coming from town.
 static func _rename_in_town(state: Dictionary, from: String, to: String) -> void:
 	var town: Variant = state.get("town")
 	if town is Dictionary:
@@ -99,6 +132,10 @@ static func _rename_in_town(state: Dictionary, from: String, to: String) -> void
 			for item in found:
 				found[item] = _with(found[item], "by", from, to)
 		rekey(town.get("trips"), from, to)
+		var remembers: Variant = town.get("remembers")
+		if remembers is Dictionary:
+			for shop in remembers:
+				remembers[shop] = _with(remembers[shop], "by", from, to)
 	var taxi: Variant = state.get("taxi")
 	if taxi is Dictionary:
 		for key in taxi:

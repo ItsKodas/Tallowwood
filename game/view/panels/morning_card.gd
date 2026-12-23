@@ -26,6 +26,8 @@ const MORE_SOLD := "%d more things"
 var _report := {}
 var _sore_until := 0.0
 var _is_named := true
+# Start day, or null till the place has a name.
+var go_button: ChunkyButton = null
 
 
 # sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
@@ -113,6 +115,8 @@ func _rows(gone: Array, sold: int) -> Array:
 	# Wal's fares and what was bought in town, never in what orders cost.
 	if report.get("town", 0) > 0:
 		rows.append(_line([{"icon": "taxi"}, {"words": "Town"}], "-$%d" % report.town))
+	if report.get("lease", 0) > 0:
+		rows.append(_line([{"icon": "copper_ore"}, {"words": "Mine lease"}], "-$%d" % report.lease))
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
@@ -131,6 +135,7 @@ func _rows(gone: Array, sold: int) -> Array:
 func _go(day: int) -> ChunkyButton:
 	var go := ChunkyButton.new([{"icon": "sun"}, {"words": "Start day %d" % day}], func(): closed.emit(), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_END
+	go_button = go
 	return go
 
 
@@ -158,7 +163,7 @@ static func noted(report: Dictionary) -> Array:
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
 	if report.get("is_closed", false):
-		out.append(["closed", "The store's closed, so nobody will stop. Open up in Business."])
+		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])
 	if report.stopped == 0 and report.get("is_closed", false):
 		pass
 	elif report.stopped == 0:
@@ -198,8 +203,8 @@ static func noted(report: Dictionary) -> Array:
 	var built: Dictionary = report.get("built", {})
 	if not built.is_empty():
 		out.append(["built", "Built %d parts of buildings: %s." % [built.values().reduce(func(sum, many): return sum + many, 0), Things.names(built.keys())]])
-	if not report.passed_out.is_empty():
-		out.append(["passed_out", "%s stayed up too late and passed out." % " and ".join(report.passed_out)])
+	if not report.passed_out.is_empty() or not report.get("found", []).is_empty():
+		out.append(["passed_out", FoundWords.on_card(report)])
 	if not report.get("stored_for", []).is_empty():
 		out.append(["stored_for", "%s went home. Everything left behind is in storage." % " and ".join(report.stored_for)])
 	return out

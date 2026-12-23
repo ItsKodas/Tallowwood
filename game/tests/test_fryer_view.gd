@@ -461,6 +461,6 @@ func test_at_most_three_fry_loops(t):
 
 func test_sound_files(t):
 	for name in ["fry", "smoke_alarm", "basket-1", "basket-2", "basket-3", "plunge-1", "plunge-2", "plunge-3"]:
-		t.ok(ResourceLoader.exists("res://sounds/%s.ogg" % name), name)
+		t.ok(FileAccess.file_exists("res://sounds/%s.ogg" % name), name)
 	t.eq([Sounds.TAKES.get("basket"), Sounds.TAKES.get("plunge")], [3, 3], "")
 	t.ok("fry" in Sounds.LOOPS and "smoke_alarm" in Sounds.LOOPS, "")

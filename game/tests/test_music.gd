@@ -10,6 +10,7 @@ const ENDS := {
 	"light-rain": 122.618, "2am-truck-stop": 182.383, "golden-hour-peace": 184.538,
 	"lazy-afternoon": 139.548, "sunny-dusty-roadside": 92.047,
 	"crowded-truck-stop": 119.139, "trucks-pulling-in": 143.397, "headlights-at-dusk": 102.730, "busy-roadhouse-at-dusk": 126.685,
+	"crystal-caverns": 90.081, "deep-sonar": 105.704,
 }
 
 
@@ -250,9 +251,9 @@ func test_a_looping_song_is_noticed(t):
 
 func test_every_song_is_there(t):
 	for name in Music.SONGS:
-		var stream: AudioStream = load(Music.SONGS[name].file)
+		var stream: AudioStream = AudioFiles.open(Music.SONGS[name].file)
 		t.ok(stream != null and stream.get_length() > Music.SONGS[name].get("loop_offset", 0.0) + 20.0, name)
 		t.eq(Music.SONGS[name].seasons, [], name)
 	for name in ENDS:
-		var stream: AudioStream = load(Music.SONGS[name].file)
+		var stream: AudioStream = AudioFiles.open(Music.SONGS[name].file)
 		t.ok(absf(stream.get_length() - ENDS[name]) <= 0.05, "%s is %.3f s long" % [name, stream.get_length()])

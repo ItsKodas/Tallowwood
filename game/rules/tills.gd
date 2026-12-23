@@ -4,9 +4,16 @@ extends RefCounted
 # What each till sells. A till is a counter, a bell or an honesty box. Its list lives in build.till, never in build.sells.
 
 const BOX := "honesty_box"
+# What can be a till, once it's up.
+const KINDS := ["counter", "bell", BOX]
 const EVERY_DISH := "every_dish"
 const EVERYTHING := "everything"
+# A list field that old saves lack (read as off): every baked pastry on the zone's shop shelves, for a restaurant counter, which
+# Everything here leaves out while there's a prep table.
+const EVERY_PASTRY := "every_pastry"
 const SELLS_NOTHING := "Sells nothing yet"
+# The longest a till's own name can be.
+const NAME_LETTERS := 20
 const NOT_SOLD_THERE := "That can't be sold there."
 
 
@@ -24,6 +31,7 @@ static func only(items: Array) -> Dictionary:
 	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}
 
 
+# One from before new ones started with nothing on them has no list, and still sells everything.
 static func fresh(what: String) -> Dictionary:
 	var is_box_kind := what == BOX
 	return {"items": [], "every_dish": not is_box_kind, "everything": true, "is_open": true}
@@ -47,7 +55,7 @@ static func takes_orders(state: Dictionary, id: int) -> bool:
 static func can_list(what: String, thing: String) -> bool:
 	if thing == EVERYTHING:
 		return true
-	if thing == EVERY_DISH:
+	if thing == EVERY_DISH or thing == EVERY_PASTRY:
 		return what != BOX
 	# Any item, planks and bricks too, but never waste or a lot of cut chips, which only the fryer takes, and nothing from town.
 	if not Things.ITEMS.has(thing) or Ages.is_waste(thing) or thing == "cut_chips" or TownStock.is_town(thing):
@@ -63,6 +71,9 @@ static func set_on(list: Dictionary, thing: String, is_on: bool) -> Dictionary:
 		made.everything = is_on
 		if is_on:
 			made.items = items.filter(func(item): return Dishes.is_dish(item))
+			made.erase(EVERY_PASTRY)
+	elif thing == EVERY_PASTRY:
+		made[EVERY_PASTRY] = is_on
 	elif thing == EVERY_DISH:
 		made.every_dish = is_on
 		if is_on:
@@ -132,7 +143,12 @@ static func sells(state: Dictionary, id: int) -> Array:
 	if everything_applies(state, build, zone, list):
 		for storage in shop_storage(state, zone):
 			for slot in state.builds[storage].slots:
-				if slot != null and slot.count > 0 and slot.item in Things.GOODS and not slot.item in added:
+				if slot != null and slot.count > 0 and Things.IS_GOOD.has(slot.item) and not slot.item in added:
+					added.append(slot.item)
+	elif every_pastry_applies(state, build, list):
+		for storage in shop_storage(state, zone):
+			for slot in state.builds[storage].slots:
+				if slot != null and slot.count > 0 and Pastries.is_baked(slot.item) and not slot.item in added:
 					added.append(slot.item)
 	if every_dish_applies(state, build, zone, list):
 		added.append_array(dishes_kept(state, zone))
@@ -153,6 +169,11 @@ static func everything_applies(state: Dictionary, build: Dictionary, zone: int, 
 	return list.everything and (is_box(build) or Zones.prep_tables_in(state, zone).is_empty())
 
 
+# Whether a till's Every pastry chip counts: on, and not a box (which has Everything here).
+static func every_pastry_applies(_state: Dictionary, build: Dictionary, list: Dictionary) -> bool:
+	return list.get(EVERY_PASTRY, false) and not is_box(build)
+
+
 # Whether a till's Every dish chip counts: a counter or bell in a zone that keeps a dish.
 static func every_dish_applies(state: Dictionary, build: Dictionary, zone: int, list: Dictionary) -> bool:
 	return list.every_dish and not is_box(build) and not dishes_kept(state, zone).is_empty()
@@ -161,12 +182,15 @@ static func every_dish_applies(state: Dictionary, build: Dictionary, zone: int, 
 # The dishes Every dish sells in a zone, in Dishes.ALL order: the cold ones with a fridge or prep table there, and a hot one
 # only with somewhere its plates are kept (Dishes.plates_in, a hotbox) there, so a counter with no hotbox never takes a hot
 # order. An empty hotbox counts, as an empty fridge does, so staff still cut chips and the Stocker still brings potatoes.
+# Never a dish nobody here's come across what goes in it for (Discovered).
 static func dishes_kept(state: Dictionary, zone: int) -> Array:
 	var has_kitchen := _has_kitchen(state, zone)
 	var kinds := {}
 	for id in Zones.storage_in(state, zone):
 		kinds[state.builds[id].what] = true
 	return Dishes.ALL.filter(func(dish):
+		if not Discovered.knows(state, dish):
+			return false
 		if not Dishes.is_hot(dish):
 			return has_kitchen
 		return Dishes.plates_in(dish).any(func(kind): return kinds.has(kind)))
@@ -175,6 +199,12 @@ static func dishes_kept(state: Dictionary, zone: int) -> Array:
 static func _has_kitchen(state: Dictionary, zone: int) -> bool:
 	return not Zones.prep_tables_in(state, zone).is_empty() \
 		or Zones.storage_in(state, zone).any(func(id): return state.builds[id].what == "fridge")
+
+
+# Whether nothing at all is on its list.
+static func is_blank(state: Dictionary, id: int) -> bool:
+	var list := list_of(state, id)
+	return list.items.is_empty() and not list.every_dish and not list.everything and not list.get(EVERY_PASTRY, false)
 
 
 # The dishes a till sells, or nothing while it's shut.
@@ -205,14 +235,49 @@ static func why_shown_closed(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds.get(id, {})
 	var zone := Zones.zone_of(state, id)
 	if listed_here(state, zone, list).is_empty() and not everything_applies(state, build, zone, list) \
-			and not every_dish_applies(state, build, zone, list):
+			and not every_dish_applies(state, build, zone, list) and not every_pastry_applies(state, build, list):
 		return SELLS_NOTHING
 	return ""
 
 
-# What a finished till's called in Y: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its
-# zone, lowest id first.
+const ALL_CLOSED := "The whole stop is closed"
+const NEEDS_HOTBOX := "Hot food needs a hotbox"
+
+
+# Why it's closed, in the few words that fit on the sign over it, and where what's in the way is: {"says", "at"}, with no at when
+# nothing's in the way, and the wall's edge as wall if it's a wall. {} for one that's open.
+static func closed_sign(state: Dictionary, id: int) -> Dictionary:
+	var why := why_shown_closed(state, id)
+	if why == "":
+		return {}
+	if why in [Dishes.FRONT_SHUT, Dishes.BELL_FRONT_SHUT, Dishes.BELL_BACK_SHUT]:
+		return Dishes.in_the_way(state, id)
+	if not list_of(state, id).is_open:
+		return {"says": "Switched off in Business"}
+	if state.get("is_closed", false):
+		return {"says": ALL_CLOSED}
+	var away := Zones.not_in_a_shop(state, state.builds[id])
+	if away != "":
+		return {"says": away}
+	# What's ticked is all hot, with nowhere to keep it hot (listed_here).
+	var ticked: Array = list_of(state, id).items
+	return {"says": NEEDS_HOTBOX if not ticked.is_empty() and ticked.all(func(item): return Dishes.is_hot(item)) else why}
+
+
+# What a finished till's called: the name someone gave it, or its number.
 static func name_of(state: Dictionary, id: int) -> String:
+	var given := given_name(state.builds.get(id, {}))
+	return given if given != "" else numbered(state, id)
+
+
+# The name someone's given a till, or "". It's in build.called, which old saves lack.
+static func given_name(build: Dictionary) -> String:
+	return Looks.tidy(build.get("called"), NAME_LETTERS)
+
+
+# What one with no name's called: "Counter 1", "Bell 1", "Honesty box 2", counting the finished ones of its kind in its zone,
+# lowest id first.
+static func numbered(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds.get(id, {})
 	if build.is_empty():
 		return ""

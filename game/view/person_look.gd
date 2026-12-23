@@ -16,7 +16,7 @@ const SCYTHE_SLOPE := 0.55
 # Tools are made as big as they are on the ground and at the bench. In someone's hands they're smaller, to suit them.
 # Steel tongs with darker tips.
 const TONGS_TIPS := Color("5d666b")
-const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "knife": 0.5}
+const TOOLS := {"axe": 0.68, "pickaxe": 0.68, "hammer": 0.66, "saw": 0.66, "scythe": 1.0, "hoe": 0.72, "tongs": 0.82, "watering_can": 0.8, "copper_can": 0.8, "knife": 0.5, "spanner": 0.55, "bellows": 1.0}
 # A larger build is the same shapes made wider, side to side and front to back, so it needs no shapes of its own. The head
 # stays as it is.
 const LARGER := {"torso": 1.18, "limbs": 1.12, "boots": 1.05}
@@ -56,7 +56,7 @@ static func tall_of(look: Dictionary) -> float:
 # Which of someone's choices change each part's shape. Their colours never do.
 const SHAPED_BY := {
 	"chest": ["gender", "top", "pants"], "head": ["gender", "hair", "beard", "hat"], "arm": ["gender", "top"], "leg": ["gender", "pants"],
-	"boot": ["gender"],
+	"boot": ["gender", "shoes", "shoe_color"],
 }
 # What every shared shape's name in Blocks.kept starts with.
 const SHAPES := "person shape "
@@ -242,6 +242,7 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const HELD_LANTERN := 0.7
 const BOX_CARD := Color("b98a55")
 const BOX_TAPE := Color("d9c08f")
 const BOX_CARD_ALT := Color("8a5f3a")
@@ -282,10 +283,21 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"bricks":
 			piece = Vector3(0.19, 0.075, 0.12)
 			most = 2
+		"copper_bars":
+			piece = Vector3(0.21, 0.09, 0.11)
+			most = 2
+		"copper_sheets":
+			piece = Vector3(0.36, 0.025, 0.26)
+			most = 1
 		"glass":
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true
 			is_one_row = true
+		Lanterns.ITEM:
+			# One in each hand.
+			piece = LanternLook.SIZE * HELD_LANTERN
+			most = 2
+			many = mini(many, 2)
 		"flowers":
 			piece = Vector3(0.07, 0.24, 0.07)
 			is_one_row = true
@@ -294,9 +306,19 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = GoodsLook.RADIO_FOLDED * HELD_RADIO
 			most = 1
 			many = 1
+		"valve_radio":
+			# Held out front as the wireless is.
+			piece = TownThingsLook.VALVE_SIZE * HELD_RADIO
+			most = 1
+			many = 1
 		"bell":
 			# Held out front, a little smaller.
 			piece = GoodsLook.BELL * HELD_BELL
+			most = 1
+			many = 1
+		"crockery", "tea_towels":
+			# Held out front, a little smaller, as the bell is.
+			piece = (GoodsLook.CROCKERY if item == "crockery" else GoodsLook.TEA_TOWELS) * HELD_BELL
 			most = 1
 			many = 1
 		"pumpkins", "pineapples", "lettuces":
@@ -333,8 +355,12 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					blocks.box(at, piece - Vector3(0.0, 0.0, 0.012), GoodsLook.GLASS if number % 2 == 0 else GoodsLook.GLASS.darkened(0.18))
 				"wireless":
 					GoodsLook.radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, true, Basis(Vector3.UP, PI))
+				"valve_radio":
+					TownThingsLook.valve_radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, Basis(Vector3.UP, PI))
 				"bell":
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
+				"crockery", "tea_towels":
+					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
@@ -410,10 +436,10 @@ static func held_rows(many: int, most: int) -> Array:
 # The handle goes up from 0, and it cuts towards z.
 static func _make_tool(what: String) -> Mesh:
 	var blocks := Blocks.new()
-	if what == Things.WATERING_CAN:
+	if what in Things.CANS:
 		# Hanging from the hand by its handle, spout to the front: up the handle is forward and z is down.
 		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
-		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn)
+		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn, GoodsLook.COPPER if what == Things.COPPER_CAN else Paint.STEEL)
 		return blocks.mesh(Blocks.person())
 	if what == Things.SCYTHE:
 		_scythe(blocks)
@@ -424,6 +450,17 @@ static func _make_tool(what: String) -> Mesh:
 		blocks.box(Vector3(0.0, 0.06, 0.0), Vector3(0.06, 0.13, 0.06), Paint.BLANKET)
 		blocks.box(Vector3(0.0, 0.25, 0.02), Vector3(0.025, 0.26, 0.1), Paint.STEEL)
 		blocks.box(Vector3(0.0, 0.25, 0.08), Vector3(0.03, 0.26, 0.025), Paint.CHINA)
+		return blocks.mesh(Blocks.person())
+	if what == "bellows":
+		# They're the furnace's own, so there's only the handle across both hands.
+		blocks.box(Vector3.ZERO, Vector3(0.3, 0.05, 0.05), Paint.SLATS)
+		return blocks.mesh(Blocks.person())
+	if what == "spanner":
+		# All steel, with an open jaw at the end.
+		blocks.box(Vector3(0.0, 0.19, 0.0), Vector3(0.05, 0.38, 0.07), Paint.STEEL)
+		blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.06, 0.08, 0.2), Paint.STEEL.darkened(0.2))
+		for side in [-1.0, 1.0]:
+			blocks.box(Vector3(0.0, 0.48, side * 0.075), Vector3(0.06, 0.1, 0.05), Paint.CHINA)
 		return blocks.mesh(Blocks.person())
 	if what == "tongs":
 		# Two steel arms from a grip, splitting into two dark prongs at the end.

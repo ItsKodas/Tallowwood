@@ -33,6 +33,17 @@ func go_back() -> void:
 		show_all()
 
 
+# Who I'm looking at, for the phone to come back to.
+func where() -> Variant:
+	return id
+
+
+# Back to someone, if they're still in the book. Otherwise the list stays.
+func go_to(page: Variant) -> void:
+	if page is int and page != 0:
+		show_one(page)
+
+
 func _book() -> Dictionary:
 	return Phone.book_of(Session.state, Session.me) if Session.is_in() else {}
 
@@ -50,8 +61,11 @@ func show_all() -> void:
 	var ids := book.keys()
 	ids.reverse()
 	for one in ids:
-		var row := ChunkyButton.new(_face(one) + [{"words": "%s, %s" % [RestTalk.name_of(one), KINDS.get(book[one].kind, "a car")], "size": Brush.WORDS - 1}]
-			+ ([{"words": "Works here", "size": Brush.WORDS - 2}] if _works_here(one) else []), show_one.bind(one))
+		# What they drive, or that they work here: a long name leaves no room for both.
+		var works := _works_here(one)
+		var name := RestTalk.name_of(Session.state, one)
+		var row := ChunkyButton.new(_face(one) + [{"words": name if works else "%s, %s" % [name, KINDS.get(book[one].kind, "a car")], "size": Brush.WORDS - 1}]
+			+ ([{"words": "Works here", "size": Brush.WORDS - 2}] if works else []), show_one.bind(one))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		add_child(row)
 
@@ -63,7 +77,7 @@ func show_one(who: int) -> void:
 		return
 	id = who
 	_clear()
-	var name := RestTalk.name_of(who)
+	var name := RestTalk.name_of(Session.state, who)
 	add_child(PhonePanel.head(name))
 	add_child(Chunky.row([StaffFaceBig.new(Faces.of(Known.look_of(Session.state, who, book[who].kind))), PhonePanel.words("Drives %s.%s" % [KINDS.get(book[who].kind, "a car"), " Works here." if _works_here(who) else ""], Brush.WORDS, Brush.LIGHT, PhonePanel.SCREEN_WIDTH - 90.0)], 12))
 	if not _works_here(who):

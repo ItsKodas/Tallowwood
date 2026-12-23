@@ -27,6 +27,10 @@ func _init() -> void:
 	material.set_shader_parameter("patches", _noise(GRAIN_DOTS, 0.02))
 	material.set_shader_parameter("paths", _paths_picture)
 	material.set_shader_parameter("dug", _dug_picture)
+	material.set_shader_parameter("road_from", Plot.ROAD_FROM)
+	material.set_shader_parameter("road_to", Plot.ROAD_TO)
+	material.set_shader_parameter("road_middle", Plot.ROAD_MIDDLE)
+	material.set_shader_parameter("road_lines", Plot.ROAD_LINES)
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
 	mesh.material = material

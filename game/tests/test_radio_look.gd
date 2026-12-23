@@ -44,24 +44,39 @@ func test_icon_is_the_way_round_the_radio_looks(t):
 	t.eq(rows[0].find("S") < middle, dial_on_left, "the aerial is over the dial: %s" % rows[0])
 
 
+# The wireless and Ray's valve radio.
 func test_a_radio_in_storage_sits_in_its_slot(t):
-	for what in ["pallet", "shelves", "crate", "pile", "bay"]:
-		var room: AABB = BuildLook.spaces(what)[0]
-		var blocks := Blocks.new()
-		GoodsLook.pile(blocks, "wireless", 1, room)
-		var drawn := blocks.mesh()
-		t.ok(drawn.get_surface_count() > 0, "%s: a radio is drawn" % what)
-		t.ok(room.grow(0.001).encloses(drawn.get_aabb()), "%s: it fits its slot: %s in %s" % [what, drawn.get_aabb(), room])
-		t.ok(drawn.get_aabb().size.x > room.size.x * 0.4, "%s: it's big enough to make out" % what)
-	var slots: Array = Bag.empty(Things.BUILDS.shelves.slots)
-	slots[0] = {"item": "wireless", "count": 1}
-	t.ok(BuildLook.contents("shelves", slots).get_surface_count() > 0, "on the shelves")
+	for kind in RadioDial.KINDS:
+		for what in ["pallet", "shelves", "crate", "pile", "bay"]:
+			var room: AABB = BuildLook.spaces(what)[0]
+			var blocks := Blocks.new()
+			GoodsLook.pile(blocks, kind, 1, room)
+			var drawn := blocks.mesh()
+			t.ok(drawn.get_surface_count() > 0, "%s in a %s: a radio is drawn" % [kind, what])
+			t.ok(room.grow(0.001).encloses(drawn.get_aabb()), "%s in a %s: it fits its slot: %s in %s" % [kind, what, drawn.get_aabb(), room])
+			# The valve radio is a different shape: it fills its slot one way or another, or it's full size.
+			var size := drawn.get_aabb().size
+			var fills := maxf(maxf(size.x / room.size.x, size.y / room.size.y), size.z / room.size.z)
+			var is_big := size.x > room.size.x * 0.4 if kind == "wireless" else fills > 0.8 or size.y > TownThingsLook.VALVE_SIZE.y - 0.01
+			t.ok(is_big, "%s in a %s: it's big enough to make out: %s" % [kind, what, drawn.get_aabb()])
+		var slots: Array = Bag.empty(Things.BUILDS.shelves.slots)
+		slots[0] = {"item": kind, "count": 1}
+		t.ok(BuildLook.contents("shelves", slots).get_surface_count() > 0, "%s on the shelves" % kind)
+	# No bigger than itself, in the biggest slot.
+	var blocks := Blocks.new()
+	GoodsLook.pile(blocks, "valve_radio", 1, AABB(Vector3.ZERO, Vector3(3.0, 3.0, 3.0)))
+	t.ok(blocks.mesh().get_aabb().size.y <= TownThingsLook.VALVE_SIZE.y + 0.001, "a valve radio no bigger than itself: %s" % blocks.mesh().get_aabb())
 
 
 func test_a_radio_held(t):
-	var box := PersonLook.handful("wireless", 1).get_aabb()
-	t.ok(box.size.x > 0.2 and box.size.x <= 0.52, "a radio's width in the hands: %.2f" % box.size.x)
-	t.ok(absf(box.get_center().x) < 0.03, "")
+	for kind in RadioDial.KINDS:
+		var box := PersonLook.handful(kind, 1).get_aabb()
+		t.ok(box.size.x > 0.2 and box.size.x <= 0.52, "%s: a radio's width in the hands: %.2f" % [kind, box.size.x])
+		t.ok(absf(box.get_center().x) < 0.03, kind)
+		t.ok(box.position.y >= PersonLook.BOTTOM - 0.01, "%s sits on the hands" % kind)
+	# Held as the wireless is: half size, one at a time.
+	t.ok(PersonLook.handful("valve_radio", 3).get_aabb().size.is_equal_approx(PersonLook.handful("valve_radio", 1).get_aabb().size), "one at a time")
+	t.ok(absf(PersonLook.handful("valve_radio", 1).get_aabb().size.y - TownThingsLook.VALVE_SIZE.y * PersonLook.HELD_RADIO) < 0.01, "half size")
 
 
 func test_the_dial_lights_up_while_it_plays(t):

@@ -124,6 +124,14 @@ static func roof() -> ShaderMaterial:
 	return keep("roof", _hanging.bind(preload("res://view/roof.gdshader")))
 
 
+# One in sheets of copper: long ones down the slope, instead of rows.
+static func copper_roof() -> ShaderMaterial:
+	return keep("copper roof", func():
+		var out := _hanging(preload("res://view/roof.gdshader"))
+		out.set_shader_parameter("is_sheets", true)
+		return out)
+
+
 # The ends and edges of one.
 static func eaves() -> ShaderMaterial:
 	return keep("eaves", _hanging.bind(preload("res://view/block.gdshader")))
@@ -141,8 +149,8 @@ static func bulbs() -> ShaderMaterial:
 
 
 # For things that shine by themselves, whatever the light.
-static func bright() -> StandardMaterial3D:
-	return keep("bright", _shining)
+static func bright() -> ShaderMaterial:
+	return keep("bright", _painted.bind(preload("res://view/shining.gdshader")))
 
 
 # How bright every lamp and window is, from 0 to 1.
@@ -210,11 +218,9 @@ static func _tree(what: String) -> ShaderMaterial:
 	return out
 
 
-static func _shining() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.vertex_color_use_as_albedo = true
-	out.vertex_color_is_srgb = true
+static func _painted(shader: Shader) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = shader
 	return out
 
 
@@ -305,6 +311,16 @@ func lump(middle: Vector3, size: Vector3, color: Color, sides := 7) -> Blocks:
 	return self
 
 
+# All of it so far, this much of the way to one color but as light or dark as it was next to the rest.
+func tint(to: Color, much: float) -> Blocks:
+	for i in _colors.size():
+		var was := _colors[i]
+		var tinted := was.lerp(to * lerpf(0.6, 1.25, was.get_luminance()), much)
+		tinted.a = was.a
+		_colors[i] = tinted
+	return self
+
+
 # How many corners so far, so a piece added after can be told apart.
 func size() -> int:
 	return _points.size()
@@ -316,6 +332,14 @@ func widen(from: int, middle: Vector3, by: float, to := -1) -> void:
 	for i in range(from, _points.size() if to < 0 else to):
 		_points[i] = middle + (_points[i] - middle) * stretch
 		_normals[i] = (_normals[i] / stretch).normalized()
+
+
+# Turns the corners from from on by turn, about 0, 0, 0, then moves them by at: for shapes such as a loft or a lump that can't
+# be turned as they're made.
+func turn_from(from: int, turn: Basis, at := Vector3.ZERO) -> void:
+	for i in range(from, _points.size()):
+		_points[i] = at + turn * _points[i]
+		_normals[i] = (turn * _normals[i]).normalized()
 
 
 # by makes it that much bigger each way. A person's shared shapes carry how much of each of their colours every corner takes,

@@ -2,7 +2,7 @@ class_name TownGround
 extends Node3D
 
 # Tallowwood's main street, round the shops Houses and Builds draw from Town.layout(): the ground, the kerbs, verandahs on
-# timber posts under low iron roofs, the painted fronts above them, the newsagency's neon kookaburra on its front, the
+# timber posts under low iron roofs, the painted fronts above them, the neon kookaburra on Ray's front, the
 # TALLOWWOOD sign, the gums, and the bush round the town. It's all made once, the first time it's shown, since the street
 # never changes. Everything's in the town's own cells.
 
@@ -42,7 +42,7 @@ const FRONTS := {
 	18: {"board": Color("4f7f78"), "trim": Color("e8dcc0"), "words": Color("f4ecd8"), "iron": IRON},
 	28: {"board": Color("c9a46a"), "trim": Color("6b4a2e"), "words": Color("4a3020"), "iron": IRON},
 	40: {"board": Color("9fb8c4"), "trim": Color("f4ecd8"), "words": Color("2c3f5a"), "iron": IRON},
-	50: {"board": Color("d8b0a4"), "trim": Color("7a3a3f"), "words": Color("6a2a33"), "iron": RED_IRON},
+	50: {"board": Color("8fb573"), "trim": Color("f4ecd8"), "words": Color("2f4a2a"), "iron": IRON},
 }
 # A road sign's green, light enough to read as green at midday, with cream letters, on posts this high.
 const SIGN_BOARD := Color("52a774")
@@ -100,6 +100,7 @@ func show_street(street: Dictionary) -> void:
 		child.queue_free()
 	_fronts.clear()
 	_covers.clear()
+	_glow = null
 	_street = street
 	_ground(street)
 	var blocks := Blocks.new()
@@ -109,10 +110,9 @@ func show_street(street: Dictionary) -> void:
 	for facade in street.facades:
 		_front(facade.rect, facade.words)
 	for key in Town.SHOPS:
-		_front(Town.SHOPS[key].rect, Town.SHOPS[key].name.to_upper())
-	var neon: Array = street.facades.filter(func(facade): return facade.get("neon", "") == "kookaburra")
-	if not neon.is_empty():
-		_kookaburra(neon[0].rect)
+		_front(Town.SHOPS[key].rect, Town.painted(key))
+	if street.get("neon") is Rect2i and _fronts.has(street.neon):
+		_kookaburra(street.neon)
 	_trees(street)
 
 
@@ -121,8 +121,8 @@ func soak(amount: float) -> void:
 	_material.set_shader_parameter("soaked", amount)
 
 
-# Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen. The neon glows at
-# night.
+# Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen, and the neon on
+# Ray's front goes with it. The neon glows at night.
 func step(me: Vector2, lamps: float) -> void:
 	for rect: Rect2i in _fronts:
 		_fronts[rect].visible = not Rect2(rect).has_point(me)
@@ -130,11 +130,12 @@ func step(me: Vector2, lamps: float) -> void:
 		_glow.visible = lamps > 0.1
 
 
-# The lights it throws at night, as LampList wants them: the neon on the footpath.
+# The lights it throws at night, as LampList wants them: the neon on the footpath, unless it's hidden with Ray's front.
 func lights() -> Array:
-	if _glow == null or not _glow.visible or not visible:
+	if _glow == null or not _glow.is_visible_in_tree():
 		return []
-	return [{"at": Vector3(_glow.position.x, 0.4, _glow.position.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT}]
+	var at := _glow.global_position
+	return [{"at": Vector3(at.x, 0.4, at.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT}]
 
 
 # What could cover someone here, for Hiding.
@@ -272,9 +273,10 @@ static func words_dot(words: String, width: float, high: float) -> float:
 	return minf(WORDS_DOT, minf((high - WORDS_EDGE * 2.0) / rows.size(), (width - WORDS_IN * 2.0) / rows[0].length()))
 
 
-# The newsagency's neon kookaburra, on the raised middle of its false front where it's seen over the verandah, lit up at
-# night with a glow round it. Its window is under the verandah, where the street can't see in.
+# The neon kookaburra on the raised middle of Ray's false front, where it's seen over the verandah, lit up at night with a
+# glow round it. It's part of the front, so it goes with it while I'm inside.
 func _kookaburra(rect: Rect2i) -> void:
+	var front: Node3D = _fronts[rect]
 	var blocks := Blocks.new()
 	var wide: int = KOOKABURRA[0].length()
 	var middle_x := rect.position.x + rect.size.x / 2.0
@@ -284,11 +286,11 @@ func _kookaburra(rect: Rect2i) -> void:
 	for key in NEON:
 		colors[key] = Blocks.lamp(NEON[key])
 	paint(blocks, KOOKABURRA, colors, top_left, Vector3.RIGHT, Vector3.BACK, NEON_DOT)
-	add_child(blocks.node())
+	front.add_child(blocks.node())
 	_glow = Sparks.glow(NEON_GLOW, 1.8)
 	_glow.position = Vector3(middle_x, FRONT_MIDDLE - 0.06 - KOOKABURRA.size() * NEON_DOT / 2.0, wall + FRONT_OUT + 0.3)
 	_glow.visible = false
-	add_child(_glow)
+	front.add_child(_glow)
 
 
 # TALLOWWOOD in cream on a road-sign green board with a cream edge, on two posts at Town.SIGN, facing the town's camera

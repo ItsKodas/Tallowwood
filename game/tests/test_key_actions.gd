@@ -114,7 +114,7 @@ func test_i_opens_and_closes_the_backpack(t):
 	t.ok(main.panel is CharacterPanel, "I shows me and my backpack")
 	tap(KEY_I)
 	await frames()
-	t.eq(main.panel, null, "and I again closes it")
+	t.eq(main.panel, null, "and T again closes it")
 	tap(KEY_I)
 	await frames()
 	tap(KEY_TAB)
@@ -122,7 +122,7 @@ func test_i_opens_and_closes_the_backpack(t):
 	t.ok(main.panel is PhonePanel, "Tab with the backpack open goes to the phone")
 	tap(KEY_I)
 	await frames()
-	t.ok(main.panel is CharacterPanel, "and I goes back")
+	t.ok(main.panel is CharacterPanel, "and T goes back")
 	close_main()
 
 
@@ -151,7 +151,7 @@ func test_tab_in_build_mode_flips_plan_and_build(t):
 func test_defaults_still_work(t):
 	await open_main()
 	press(KEY_C)
-	t.ok(main.panel is CraftPanel, "C crafts")
+	t.ok(main.crafting() != null, "C crafts")
 	main.close_panel()
 	press(KEY_I)
 	t.ok(main.panel is CharacterPanel, "I shows the backpack")
@@ -203,7 +203,7 @@ func test_rebound_craft_on_k(t):
 	await open_main()
 	bind("craft", {"key": KEY_K})
 	press(KEY_K)
-	var k_crafts: bool = main.panel is CraftPanel
+	var k_crafts: bool = main.crafting() != null
 	main.close_panel()
 	press(KEY_C)
 	var c_does := main.panel != null
@@ -215,24 +215,24 @@ func test_rebound_craft_on_k(t):
 
 func test_rebound_turn_release_stops_spinning(t):
 	await open_main()
-	bind("turn", {"key": KEY_T})
+	bind("turn", {"key": KEY_K})
 	press(KEY_B)
 	await frames()
 	main.build_mode.pick("counter", false)
 	await frames()
-	press(KEY_R)
-	var r_spins: bool = main.hands.is_spinning
 	press(KEY_T)
+	var r_spins: bool = main.hands.is_spinning
+	press(KEY_K)
 	var t_spins: bool = main.hands.is_spinning
-	let_go(KEY_R)
-	var r_lets_go := not main.hands.is_spinning
 	let_go(KEY_T)
+	var r_lets_go := not main.hands.is_spinning
+	let_go(KEY_K)
 	var t_lets_go := not main.hands.is_spinning
 	Keys.start()
 	t.ok(not r_spins, "R does nothing now")
-	t.ok(t_spins, "T held spins it")
+	t.ok(t_spins, "K held spins it")
 	t.ok(not r_lets_go, "letting go of R doesn't stop it")
-	t.ok(t_lets_go, "letting go of T does")
+	t.ok(t_lets_go, "letting go of K does")
 	press(KEY_B)
 	close_main()
 
@@ -241,7 +241,7 @@ func test_ctrl_z_never_fires_what_is_on_z(t):
 	await open_main()
 	bind("craft", {"key": KEY_Z})
 	press_ctrl(KEY_Z)
-	var crafting: bool = main.panel is CraftPanel
+	var crafting: bool = main.crafting() != null
 	# And in build mode, with Top-down on Z.
 	bind("top_down", {"key": KEY_Z})
 	press(KEY_B)
@@ -282,7 +282,7 @@ func test_mouse4_craft_over_panel(t):
 	var over: Vector2 = main.panel.get_global_rect().get_center() if main.panel != null else middle_of_screen()
 	click(MOUSE_BUTTON_XBUTTON1, over)
 	await frames()
-	var crafting: bool = main.panel is CraftPanel
+	var crafting: bool = main.crafting() != null
 	Keys.start()
 	t.ok(backpack, "the backpack's open")
 	t.ok(crafting, "Mouse 4 over it crafts")

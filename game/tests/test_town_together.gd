@@ -1,7 +1,8 @@
 extends "res://tests/playing_together.gd"
 
 # The town with friends, each on a PC of their own: joining while friends are in town, the stop running with the host away,
-# two PCs in town together, ten in one cab, dropping out mid-ride and coming back, and a save from before the town.
+# two PCs in town together, ten in one cab, dropping out mid-ride and coming back, a save from before the town and one from
+# step 1, the keepers' memory for a joiner, and ten buying in Dot's at once.
 
 const BUILD_MAIN := preload("res://tests/build_main.gd")
 const TOWN_VIEW := preload("res://tests/test_town_view.gd")
@@ -92,12 +93,13 @@ func test_join_while_friends_in_town(t):
 	view.main.around.news.clear()
 	view.main.around.arrive()
 	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Ring Wal's Cabs on your phone to join them."], "")
-	# From four, they'll be back by five.
+	# From four, nobody can ring for a cab to town.
 	Session.state = kim.state.duplicate(true)
 	Session.state.hour = 16.5
+	Session.state.taxi.out = {}
 	view.main.around.news.clear()
 	view.main.around.arrive()
-	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town, back by five."], "")
+	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. It's too late to ring for a cab there today."], "")
 	view.close_main()
 
 
@@ -278,7 +280,7 @@ func test_old_save_plays_the_same(t):
 	for name in [SAM, JO]:
 		t.eq(Homestead.where_of(sam.state, name), Town.STOP, name)
 		t.ok(is_on_the_land(sam, name), "%s on the land" % name)
-	t.eq(Taxi.who_is_in_town(sam.world.state), [], "")
+	t.eq(Taxi.who_is_at(sam.world.state, Town.IN_TOWN), [], "")
 	run_until(func(): return again.state.town == sam.state.town)
 	t.eq(again.state.town, sam.state.town, "Jo has the same town")
 	sam.world.change({"do": "money", "money": 1000})
@@ -301,7 +303,169 @@ func test_the_note_names_only_those_away(t):
 	state.taxi.out = {"by": SAM, "doing": "waiting", "riders": [SAM], "holds": {}}
 	state.taxi.home = {"by": ALI, "doing": "going", "riders": [ALI], "holds": {}}
 	state.taxi.last = {"by": "Bo", "doing": "waiting", "riders": ["Bo"], "holds": {}}
-	t.eq(Around.in_town_for(state, KIM), [JO, "Bo"], "Jo in town, and Bo in the cab at the rank")
+	t.eq(Around.away_for(state, KIM, Town.IN_TOWN), [JO, "Bo"], "Jo in town, and Bo in the cab at the rank")
 	state.taxi.out.doing = "going"
-	t.eq(Around.in_town_for(state, KIM), [SAM, JO, "Bo"], "Sam on the way")
-	t.eq(Around.in_town_for(state, JO), [SAM, "Bo"], "never me")
+	t.eq(Around.away_for(state, KIM, Town.IN_TOWN), [SAM, JO, "Bo"], "Sam on the way")
+	t.eq(Around.away_for(state, JO, Town.IN_TOWN), [SAM, "Bo"], "never me")
+
+
+# A save from town step 1: a big find on one of Bert's shelves, trips as lists, and no memories.
+func test_step_one_save_loads(t):  # Review Focus 5
+	var sam := hosting()
+	run(0.3)
+	sam.save()
+	var save: Dictionary = sam.saves()[0]
+	sam.leave()
+	var shown := ["find_bowser", "find_kero_lamp", "find_cream_can", "find_road_map", "old_milk_crate", "old_enamel_jug"]
+	var found := {"find_mile_post": {"by": SAM, "day": 1}}
+	save.state.day = 3
+	save.state.town = {"shown": shown.duplicate(), "since": [1, 1, 1, 1, 1, 1], "found": found.duplicate(true), "changes_on": 4,
+		"trips": {SAM: {"carried": ["neon_star"], "coming": []}}, "told": true}
+	t.eq(sam.host({"name": SAM}, save, _port), OK, "")
+	begin(sam)
+	var town: Dictionary = sam.state.town
+	t.eq(town.remembers, {}, "nobody's remembered")
+	t.eq(town.trips[SAM], {"carried": {"neon_star": 1}, "coming": {}}, "the trip in counts")
+	t.eq([town.shown, town.found, town.changes_on, town.told], [shown, found, 4, true], "the rest as it was")
+	t.ok(not TownTrade.fits_slot("find_bowser", 0), "slot 0 is a shelf")
+	# Tomorrow's the change day: big finds go up only on the floor, and the bowser keeps its shelf.
+	var put_up: Array = sam.world.town_trade.morning()
+	var big_on := []
+	for slot in TownStock.SHOWS:
+		var now: String = sam.state.town.shown[slot]
+		if now != shown[slot] and TownStock.is_big(now):
+			big_on.append(slot)
+	t.eq(put_up.size(), TownStock.CHANGES, "%s" % [put_up])
+	t.ok(not big_on.is_empty(), "a big find went up: %s" % [sam.state.town.shown])
+	t.ok(big_on.all(func(slot): return slot in [3, 4, 5]), "only on floor spots: %s" % [big_on])
+	t.eq(sam.state.town.shown[0], "find_bowser", "still on its shelf")
+	# Sent to town, anyone can get to every display in Ray's, Col's and Dot's.
+	sam.world.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	var from := Town.to_local(sam.world.spot_of(SAM))
+	for shop in ["rays", "cols", "dots"]:
+		for id in Town.displays(shop):
+			var goals := {}
+			for cell in Town.front_cells(Town.layout().builds[id]):
+				goals[cell] = true
+			t.ok(Route.find(from, goals, Town.blocked()) != null, "%s's display %d" % [shop, id])
+
+
+# Someone joining gets what the keepers remember with the rest of the town.
+func test_joiner_gets_the_shops_memory(t):
+	var sam := hosting()
+	var jo := joining(JO)
+	sam.state.hour = 10.0
+	sam.world.change({"do": "money", "money": 500})
+	jo.ask("order", {"from": "radio", "goods": {"wireless": 1}, "way": Pages.EXPRESS})
+	var radio := func() -> Array: return sam.state.orders.keys().filter(func(id): return sam.state.orders[id].from == "radio")
+	run_until(func(): return not radio.call().is_empty())
+	t.eq(_seen[jo].answers, [""], "Jo's order goes in")
+	sam.world.orders.unload(radio.call()[0], 24.0)
+	t.eq(sam.state.town.remembers.get("rays", {}).get("by", ""), JO, "Ray remembers Jo")
+	var kim := joining(KIM)
+	t.eq(kim.state.town.remembers, sam.state.town.remembers, "Kim's PC has it")
+	t.eq(TownWords.remembers(kim.state, "rays", KIM), "Your mate Jo got the radio off me.")
+
+
+# Up to MOST_PLAYERS spots in Dot's, half a tile apart, each within reach of the display, nearest first.
+func spots_by(display: int) -> Array:
+	var area := Town.area_of(Town.layout().builds[display])
+	var blocked := Town.blocked()
+	var out := []
+	for cell in Plot.cells(Town.SHOPS.dots.rect):
+		for corner in [Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
+			var spot: Vector2 = Vector2(cell) + corner
+			if Town.shop_at(spot) == "dots" and Town.can_walk(spot) and not blocked.cells.has(cell) \
+					and Plot.far_from(spot, area) <= Homestead.REACH:
+				out.append(spot)
+	out.sort_custom(func(a: Vector2, b: Vector2) -> bool: return Plot.far_from(a, area) < Plot.far_from(b, area))
+	return out.slice(0, Session.MOST_PLAYERS)
+
+
+# Ten on ten PCs, each buying five radish seeds in Dot's in the same frame.
+func test_ten_in_dots(t):  # Review Focus 3, across PCs
+	var sam := hosting()
+	var names := [SAM, JO, KIM, ALI, "Bo", "Cy", "Di", "Ed", "Fi", "Gus"]
+	for name in names.slice(1):
+		joining(name)
+	open_at(sam)
+	cab_waiting(sam)
+	for session in _sessions:
+		hop_in(session)
+	sam.ask("taxi_go", {})
+	t.ok(pass_until(func(): return _sessions.all(func(session): return names.all(func(name): return Homestead.where_of(session.state, name) == Town.IN_TOWN)), 20.0), "all ten in town")
+	sam.state.hour = 10.0
+	sam.world.change({"do": "money", "money": 500})
+	var radish := -1
+	for id in Town.displays("dots"):
+		if Town.layout().builds[id].get("shows", "") == "radish_seeds":
+			radish = id
+	var spots := spots_by(radish)
+	t.eq(spots.size(), names.size(), "ten half-tile spots in reach of the radishes")
+	for i in names.size():
+		walk_in_town(_sessions[i], spots[i])
+	run_until(func(): return range(names.size()).all(func(i): return sam.world.spot_of(names[i]) == Town.to_sim(spots[i])))
+	var before := {}
+	for name in names:
+		before[name] = Carry.count(sam.state.people[name], "radish_seeds")
+		_seen[_sessions[names.find(name)]].answers.clear()
+	for i in names.size():
+		_sessions[i].ask("buy", {"display": radish, "deliver": false, "many": 5, "ask": 1})
+	run_until(func(): return _sessions.all(func(session): return _seen[session].answers.size() == 1), 10.0)
+	t.eq(_sessions.map(func(session): return _seen[session].answers), names.map(func(_name): return [""]), "every buy goes through")
+	t.eq(sam.state.money, 450, "paid once each")
+	for name in names:
+		t.eq(Carry.count(sam.state.people[name], "radish_seeds") - before[name], 5, name)
+		t.eq(sam.state.town.trips[name].carried, {"radish_seeds": 5}, name)
+	var agrees := func(session: Node) -> bool:
+		return session.state.money == 450 and session.state.town == sam.state.town \
+				and names.all(func(name): return Carry.count(session.state.people[name], "radish_seeds") == Carry.count(sam.state.people[name], "radish_seeds"))
+	run_until(func(): return _sessions.all(agrees), 10.0)
+	for session in _sessions:
+		t.ok(agrees.call(session), "%s's PC agrees" % session.me)
+
+
+# A client's Buy whose answer is lost: the card wakes after ANSWER_WAIT, Buy is pressed again with the same ask, and the host has
+# charged once. The answer isn't dropped on the wire, only never given to the card, which is all the card could tell.
+func test_a_buy_asked_again_is_charged_once(t):
+	var sam := hosting()
+	var jo := joining(JO)
+	open_at(sam)
+	cab_waiting(sam)
+	hop_in(sam)
+	hop_in(jo)
+	sam.ask("taxi_go", {})
+	t.ok(pass_until(func(): return [sam, jo].all(func(session): return Homestead.where_of(session.state, session.me) == Town.IN_TOWN), 15.0), "")
+	sam.state.hour = 10.0
+	sam.world.change({"do": "money", "money": 500})
+	var radish := -1
+	for id in Town.displays("dots"):
+		if Town.layout().builds[id].get("shows", "") == "radish_seeds":
+			radish = id
+	var spot: Vector2 = spots_by(radish)[0]
+	walk_in_town(jo, spot)
+	run_until(func(): return sam.world.spot_of(JO) == Town.to_sim(spot))
+	var before := Carry.count(sam.state.people[JO], "radish_seeds")
+	var was := [Session.state, Session.me]
+	Session.state = jo.state
+	Session.me = JO
+	var card := BuyCard.new(radish)
+	card.wants.connect(func(which: int, deliver: bool):
+		jo.ask("buy", {"display": which, "deliver": deliver, "many": card.many, "ask": card.ask}, Main.buy_tag(which, card.ask)))
+	var ask := card.ask
+	_seen[jo].answers.clear()
+	card.buy_button.pressed.emit()
+	run_until(func(): return _seen[jo].answers.size() == 1)
+	t.eq(_seen[jo].answers, [""], "the host answered, and the card never heard it")
+	t.eq(sam.state.money, 500 - TownStock.price("radish_seeds"), "charged once")
+	card._process(BuyCard.ANSWER_WAIT)
+	t.ok(not card.is_asking and card.waiting and card.ask == ask, "awake, still the same ask")
+	card.buy_button.pressed.emit()
+	run_until(func(): return _seen[jo].answers.size() == 2)
+	t.eq(_seen[jo].answers, ["", ""], "the same answer again")
+	t.eq(Main.buy_tag(radish, ask), jo.answer_tag, "for that ask")
+	t.eq(sam.state.money, 500 - TownStock.price("radish_seeds"), "still charged once")
+	t.eq(Carry.count(sam.state.people[JO], "radish_seeds") - before, 1, "one lot in the bag")
+	card.free()
+	Session.state = was[0]
+	Session.me = was[1]

@@ -68,6 +68,8 @@ func order(name: String, from: String, goods: Dictionary, way: String) -> String
 	var sells: Dictionary = Pages.BUSINESSES[from].sells
 	if not goods.keys().all(func(item): return sells.has(item) and goods[item] is int and goods[item] > 0 and goods[item] <= Things.STACK * Pages.STACKS and goods[item] % Pages.pack_of(item) == 0):
 		return Homestead.NONSENSE
+	if not goods.keys().all(func(item): return Unlocks.is_item_open(land.state, item)):
+		return Unlocks.NOT_YET
 	if Pages.stacks(goods) > Pages.STACKS:
 		return TOO_MUCH % [Pages.stacks(goods), Pages.STACKS]
 	if counted(land.state) >= Pages.MOST_ORDERS:
@@ -271,3 +273,7 @@ func unload(id: int, x: float) -> void:
 		news.buyers = order.buyers.duplicate()
 	land.change({"do": "build", "id": pallet, "build": build})
 	land.change(news)
+	# Ray, Col and Dot remember a phone order once it's here.
+	var shop := Town.shop_for(order.from)
+	if shop != "":
+		land.town_trade.remember(shop, order.by, TownTrade.main_item(order.from, order.goods))

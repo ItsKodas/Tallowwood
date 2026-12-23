@@ -24,6 +24,13 @@ const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck
 const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2, "ambulance": 1.6}
 const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0, "ambulance": 6.5}
 const STRAIGHT_OUT := 0.5
+# Tiles a driver takes to get over to the land side of the near lane before a turn off the road, and back to its middle
+# after coming out. A car on the road keeps left by its spot; NO_SPOT is one that isn't turning anywhere.
+const KEEPS_LEFT := 10.0
+const NO_SPOT := 1e9
+# eases for a car just out of a spot or a car park, back on the road. Only across's DRIVING case reads it; pulling in,
+# a car's eases are always set afresh by _eases.
+const CAME_OUT := Vector2(-2.0, 0.0)
 # Into and out of a parking bay it's slower and tighter than anywhere along the road, so a car fits beside the next bay's.
 # The sharpest it turns stays under 35 degrees. See test_parking.gd.
 const BAY_ROLLS_ON := 0.8
@@ -49,6 +56,11 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
+# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
+# is one we have for sale, any of them.
+const WANTS_PANTRY := 0.33
+const PASTRY := "pastry"
+const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1, PASTRY: 5}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
 const PICKS_FROM := 26.0
@@ -659,8 +671,10 @@ func _queues(seconds: float) -> void:
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			if ticket.get("order", false):
 				home.service.ticketed(counter)
+			elif ticket.has("dish"):
+				home.service.plated(counter)
 			# Goods need no fetching: they're handed over from the shelf. Nor does an order: it's only taken.
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.is_behind(state, build, home.spot_of(one))) \
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.can_serve_from(state, build, home.spot_of(one))) \
 				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter \
 					or home.staff.is_returning(one))) \
 					and (ticket.has("item") or ticket.get("order", false) or _has_nearby(build, ticket.dish)))
@@ -767,7 +781,16 @@ func customer_spot(id: int) -> Variant:
 
 # Their order's brought to where they wait, so they wait no longer, and eat it there: at a seat, sitting as long as eating
 # takes, then up and away as any eater; standing, where they stand.
+# A meal handed to a truck driver, for the deeds.
+func count_fed(id: int) -> void:
+	for car in vehicles:
+		if car.id == id and car.get("kind", "") == "semi":
+			_home().today.fed_trucks = _home().today.get("fed_trucks", 0) + 1
+			return
+
+
 func fed(id: int) -> void:
+	count_fed(id)
 	var one := shopper(id)
 	if one.is_empty():
 		return
@@ -1050,7 +1073,7 @@ func chat(name: String, id: int) -> String:
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": RestTalk.name_of(id)}, RestTalk.name_of(id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
@@ -1122,7 +1145,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
-		"doing": DRIVING, "spot": 0.0, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
+		"doing": DRIVING, "spot": NO_SPOT, "bay": 0, "wants": wanted, "many": roundi(_luck.randi_range(2, 6) * _home().more_hands()),
 	}
 	_next_id += 1
 	if rests and _luck.randf() < RestTalk.COMES_BACK:
@@ -1131,13 +1154,46 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	return vehicle
 
 
+# A number nobody's had, for a car that wants another.
+func new_id() -> int:
+	_next_id += 1
+	return _next_id - 1
+
+
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
 	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 		for i in WANTS:
 			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var pantry := _pantry_want()
+	if pantry != "":
+		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
 	return wanted
+
+
+# Something from the pantry, about one time in three, or "".
+func _pantry_want() -> String:
+	if _luck.randf() >= WANTS_PANTRY:
+		return ""
+	# A pastry only counts while one is on sale, so bread, flour and wheat keep their odds without any.
+	var pastry := _pastry_want()
+	var odds: Dictionary = PANTRY_ODDS.duplicate()
+	if pastry == "":
+		odds.erase(PASTRY)
+	var total: int = odds.values().reduce(func(sum, one): return sum + one, 0)
+	var roll := _luck.randi() % total
+	for item in odds:
+		roll -= odds[item]
+		if roll < 0:
+			return item if item != PASTRY else pastry
+	return ""
+
+
+# Any pastry for sale now, or "" when there's none.
+func _pastry_want() -> String:
+	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -1179,7 +1235,7 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 	var room := orders.room()
 	for spot in spots:
 		if not orders.place_by(spot, room).is_empty():
-			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x}, true)
+			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x, "eases": _eases(vehicle, spot, false)}, true)
 			return
 	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
@@ -1275,6 +1331,9 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), PICKS_UP * seconds)
 			if vehicle.spot - vehicle.x > STRAIGHT_OUT + turns_out(vehicle.kind, vehicle.bay != 0):
 				vehicle.doing = DRIVING
+				# Out on the land side of the lane, and back to its middle from here.
+				vehicle.spot = vehicle.x
+				vehicle.eases = CAME_OUT
 				# Out of the bay, so it's free for the next one.
 				vehicle.bay = 0
 		TURNING_IN, BACKING_OUT:
@@ -1285,24 +1344,53 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_wait_to_leave(vehicle, seconds)
 			return
 	vehicle.x += vehicle.way * vehicle.speed * seconds
-	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x, vehicle.bay != 0)
+	vehicle.y = across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, vehicle.x, vehicle.bay != 0, vehicle.get("eases", Vector2(-1.0, 0.0)))
 
 
 # How far across the road something is, from how far along it's got. The same sum on every PC, so it's smooth however often
 # there's news.
 # in_bay is for one going into, or out of, a parking bay.
-static func across(kind: String, way: float, doing: int, spot: float, x: float, in_bay := false) -> float:
+# eases is, for a car pulling in, how far before its spot it starts easing over and where across the lane it was then (see
+# _eases); x below 0 is one that was in the lane's middle with all the room it wanted.
+static func across(kind: String, way: float, doing: int, spot: float, x: float, in_bay := false, eases := Vector2(-1.0, 0.0)) -> float:
 	if way > 0.0:
 		return Plot.FAR_LANE
 	match doing:
 		PULLING_IN:
 			var rolls := rolls_on(kind, in_bay)
-			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(rolls, rolls + turns_in(kind, in_bay), x - spot))
+			var turned := rolls + turns_in(kind, in_bay)
+			var from := turned + KEEPS_LEFT if eases.x < 0.0 else eases.x
+			var was := Plot.NEAR_LANE if eases.x < 0.0 else eases.y
+			# Over to the land side of the lane in the last KEEPS_LEFT before the turn, or for one that chose late, while it turns.
+			var over := maxf(rolls, from - KEEPS_LEFT)
+			var turning := lerpf(Plot.LAYBY, Plot.TURNS_FROM, smoothstep(rolls, turned, x - spot))
+			return turning + (was - Plot.TURNS_FROM) * (1.0 - _ease((from - (x - spot)) / maxf(from - over, 0.01)))
 		PARKED:
 			return Plot.LAYBY
 		LEAVING:
-			return lerpf(Plot.LAYBY, Plot.NEAR_LANE, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + turns_out(kind, in_bay), spot - x))
-	return Plot.NEAR_LANE
+			return lerpf(Plot.LAYBY, Plot.TURNS_FROM, smoothstep(STRAIGHT_OUT, STRAIGHT_OUT + turns_out(kind, in_bay), spot - x))
+	# On the road it keeps left near its spot: on its way to a car park's turn, or just out of a spot or a car park. One
+	# just out goes by the one side only, so drawn a little behind it never swings out and back.
+	return keeping_left(maxf(spot - x, 0.0) if eases == CAME_OUT else absf(x - spot))
+
+
+# A car choosing its spot eases over from where it is across the lane: from KEEPS_LEFT before its turn, or from here if
+# it's chosen later than that. It never jumps only because spots and spaces are chosen at least their turn ahead (see
+# spots_for and _space_for); one chosen closer would.
+static func _eases(vehicle: Dictionary, spot: float, in_bay: bool) -> Vector2:
+	return Vector2(minf(vehicle.x - spot, rolls_on(vehicle.kind, in_bay) + turns_in(vehicle.kind, in_bay) + KEEPS_LEFT), vehicle.y)
+
+
+# Across the near lane, this far from where a driver's over on its land side for a turn.
+# The ease is one that starts and ends without any turn of the wheel, so it runs into a turn off the road, or out of one,
+# without a jolt.
+static func keeping_left(from: float) -> float:
+	return lerpf(Plot.TURNS_FROM, Plot.NEAR_LANE, _ease(from / KEEPS_LEFT))
+
+
+static func _ease(t: float) -> float:
+	t = clampf(t, 0.0, 1.0)
+	return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 
 
 static func rolls_on(kind: String, in_bay: bool) -> float:
@@ -1374,7 +1462,7 @@ static func _strip_reach(vehicle: Dictionary) -> Vector2:
 	var half: float = LENGTHS[vehicle.kind] / 2.0
 	var at := from
 	while true:
-		if across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, at, in_bay) + HALF_WIDE > -2.0 + CarParkRoute.NUDGE:
+		if across(vehicle.kind, vehicle.way, vehicle.doing, vehicle.spot, at, in_bay, vehicle.get("eases", Vector2(-1.0, 0.0))) + HALF_WIDE > -2.0 + CarParkRoute.NUDGE:
 			out = Vector2(minf(out.x, at - half), maxf(out.y, at + half))
 		if at >= to:
 			return out
@@ -1543,10 +1631,11 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 	if bays.is_empty():
 		return spots_for(vehicle, by).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 	var free := []
+	var cab := Taxi.keeps_clear(state)
 	for id in bays:
 		var bay: Dictionary = state.builds[id]
 		var spot := Parking.spot_of(bay)
-		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN):
+		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN) or Parking.covers(cab, spot, vehicle.kind):
 			continue
 		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)) and not Parking.shuts_out_deliveries(state, vehicle.kind, spot, vehicles):
 			free.append([Parking._order(bay, vehicle.kind) + [Vector2(spot, Plot.LAYBY).distance_to(near)], {"spot": spot, "bay": id}])
@@ -1606,7 +1695,7 @@ func _pull_in(vehicle: Dictionary, place: Dictionary, extra := {}) -> void:
 		_book(vehicle, place.space)
 		vehicle.merge(extra, true)
 		return
-	vehicle.merge({"doing": PULLING_IN, "spot": place.spot, "bay": place.bay}, true)
+	vehicle.merge({"doing": PULLING_IN, "spot": place.spot, "bay": place.bay, "eases": _eases(vehicle, place.spot, place.bay != 0)}, true)
 	vehicle.merge(extra, true)
 
 
@@ -1622,6 +1711,7 @@ func _book(vehicle: Dictionary, id: int) -> void:
 	var front := -Vector2.from_angle(parked.facing)
 	var depth: float = Things.BUILDS[Parking.SPACE].size.y
 	var door: Vector2 = parked.position + front * (depth / 2.0 + 0.3) + Vector2(LaneMap.keep_left(Vector2i(front.round()))) * 0.4
+	vehicle.erase("eases")
 	vehicle.merge({"lot": id, "route": way_in.points, "facings": way_in.facings, "along": way_in.along, "door": door, "spot": way_in.starts, "bay": id}, true)
 	vehicle.merge({"cells": way_in.cells, "moves": way_in.moves, "held_from": 0, "held_to": -1}, true)
 	_in_use = null
@@ -1637,7 +1727,7 @@ func _drive_to_turn(vehicle: Dictionary, seconds: float) -> void:
 		slows = minf(slows, sqrt(2.0 * BRAKES * left))
 	vehicle.speed = move_toward(vehicle.speed, minf(minf(vehicle.cruise, _room_ahead(vehicle)), slows), BRAKES * 2.0 * seconds)
 	vehicle.x = maxf(vehicle.x + vehicle.way * vehicle.speed * seconds, vehicle.spot)
-	vehicle.y = Plot.NEAR_LANE
+	vehicle.y = across(vehicle.kind, vehicle.way, DRIVING, vehicle.spot, vehicle.x)
 	_count_stuck(vehicle, seconds)
 	if vehicle.x <= vehicle.spot and vehicle.held_to >= 0:
 		vehicle.erase("at_turn")
@@ -1836,7 +1926,7 @@ func _wait_to_leave(vehicle: Dictionary, seconds: float) -> void:
 # Out of the car park and onto the near lane, at the speed it's doing, a car on the road again.
 func _rejoin(vehicle: Dictionary) -> void:
 	_let_go(vehicle)
-	vehicle.merge({"doing": DRIVING, "y": Plot.NEAR_LANE, "way": -1, "bay": 0, "passes": true}, true)
+	vehicle.merge({"doing": DRIVING, "y": Plot.TURNS_FROM, "spot": vehicle.x, "eases": CAME_OUT, "way": -1, "bay": 0, "passes": true}, true)
 	for key in ["lot", "route", "facings", "along", "at", "backs", "holds", "goes", "at_edge", "joins", "facing", "door"]:
 		vehicle.erase(key)
 
@@ -2626,6 +2716,9 @@ func _send_in(vehicle: Dictionary) -> void:
 		_home().staff.arrived(vehicle)
 		return
 	_home().today.stopped += 1
+	# Big rigs, for the deeds.
+	if vehicle.kind == "semi":
+		_home().today.trucks = _home().today.get("trucks", 0) + 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
@@ -2761,6 +2854,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
+			_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
 
@@ -2891,7 +2985,7 @@ func basket_for(id: int) -> Dictionary:
 	var sold := Tills.sells(state, one.counter)
 	var gone: Dictionary = carried_goods(id).get(one.zone, {})
 	for other in one.get("others", []):
-		if other != one.item and other in sold and other in Things.GOODS \
+		if other != one.item and other in sold and Things.IS_GOOD.has(other) \
 				and Tills.stock_in(state, one.zone, other) - state.keeps.get(other, 0) - gone.get(other, 0) > 0:
 			out[other] = 1
 			break
@@ -3142,6 +3236,7 @@ func _sit_down(shopper: Dictionary) -> void:
 	if not eats and lively and not shopper.has("awaits"):
 		wait *= Kinds.ALL.get(kind_of(shopper), Kinds.ALL[Kinds.ANYONE]).sits
 	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": wait, "sat": 0.0}, true)
+	_home().today.sat = _home().today.get("sat", 0) + 1
 	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
@@ -3182,6 +3277,9 @@ func _get_up(shopper: Dictionary) -> void:
 		var wanted := []
 		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 			wanted.append(goods.pick_random())
+		var pantry := _pantry_want()
+		if pantry != "":
+			wanted.append(pantry)
 		shopper.doing = "in"
 		_find_goods(shopper, wanted)
 		if shopper.doing == "in":
@@ -3203,7 +3301,9 @@ func _donate(at: Vector2) -> void:
 	var notes: Array = state.builds[box].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
 		notes.append(NOTES[_luck.randi() % NOTES.size()])
-	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + _luck.randi_range(DONATES.x, DONATES.y), "notes": notes})
+	var coins := _luck.randi_range(DONATES.x, DONATES.y)
+	_home().today.tips = _home().today.get("tips", 0) + coins
+	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
 # Someone's about to drive on for want of parking, so whoever's been resting longest gets up.
@@ -3402,8 +3502,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		Crowd.arrived(shopper)
 
 
-# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.
-const DISHES_FROM := 100
+# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing. Past every
+# good, pastries too.
+const DISHES_FROM := 1000
 
 
 # A plate off the barbecue, just under the dishes.
@@ -3433,14 +3534,14 @@ static func is_plate(code: int) -> bool:
 	return code >= DISHES_FROM or code == GRILLED_CODE
 
 
-const VEHICLE_FIELDS := 10
+const VEHICLE_FIELDS := 12
 const SHOPPER_FIELDS := 6
 const GRILL_FIELDS := 2
 # rings is [id, goods, patience, patience_of] for each one waiting in a queue, or for the food they ordered.
 const RING_FIELDS := 4
 
 
-# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay, facing] and people as [id,
+# Small, because it's sent so often: vehicles as [id, kind, x, y, speed, way, doing, spot, bay, facing, eases.x, eases.y] and people as [id,
 # x, y, facing, goods, high], with high how high they're sitting, or -1 when they're standing. grills is [id, barbecue] for
 # whoever's cooking.
 # A car in a car park has its space as bay, and facing the way its nose points, which is 0 by the road. Its speed's
@@ -3452,7 +3553,7 @@ func packed() -> Dictionary:
 			continue
 		var is_in := is_in_car_park(one)
 		var speed: float = -one.speed if one.doing == BACKING_OUT and one.at < one.along[one.backs] else one.speed
-		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, speed, one.way, one.doing, one.spot, one.bay, one.facing if is_in else 0.0]))
+		cars.append_array(PackedFloat32Array([one.id, LENGTHS.keys().find(one.kind), one.x, one.y, speed, one.way, one.doing, one.spot, one.bay, one.facing if is_in else 0.0, one.get("eases", Vector2(-1.0, 0.0)).x, one.get("eases", Vector2(-1.0, 0.0)).y]))
 	var people := PackedFloat32Array()
 	for one in shoppers:
 		people.append_array(PackedFloat32Array([one.id, one.at.x, one.at.y, one.facing, carry_code(one.carries), one.seat.high if one.doing == "sitting" else -1.0]))

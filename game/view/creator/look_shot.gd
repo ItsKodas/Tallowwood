@@ -13,8 +13,14 @@ const VIEWS := {
 	"top": {"middle": {"male": 1.17, "female": 1.1}, "high": 0.82, "turn": 0.3, "cells": Vector2i(19, 19),
 		"needs": ["skin", "top", "color", "pants", "pants_color"]},
 	"pants": {"middle": {"male": 0.71, "female": 0.67}, "high": 1.42, "turn": 0.62, "cells": Vector2i(14, 23),
-		"needs": ["skin", "top", "color", "pants", "pants_color"]},
-	"boots": {"middle": {"male": 0.14, "female": 0.14}, "high": 0.42, "turn": 0.75, "cells": Vector2i(21, 15), "needs": ["pants", "pants_color"]},
+		"needs": ["skin", "top", "color", "pants", "pants_color", "shoes", "shoe_color"]},
+	# Narrower pants from the waist down to the ankles, and the feet alone, for the creator's rows.
+	"legs": {"middle": {"male": 0.56, "female": 0.54}, "high": 0.88, "turn": 0.62, "cells": Vector2i(10, 13),
+		"needs": ["skin", "top", "color", "pants", "pants_color", "shoes", "shoe_color"]},
+	"feet": {"middle": {"male": 0.11, "female": 0.11}, "high": 0.3, "turn": 0.75, "cells": Vector2i(12, 9),
+		"needs": ["skin", "pants", "pants_color", "shoes", "shoe_color"]},
+	"boots": {"middle": {"male": 0.14, "female": 0.14}, "high": 0.42, "turn": 0.75, "cells": Vector2i(21, 15),
+		"needs": ["skin", "pants", "pants_color", "shoes", "shoe_color"]},
 }
 
 var _figure := Figure.new()

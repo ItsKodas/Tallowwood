@@ -36,6 +36,9 @@ const STEAM_ONLY := "Only Steam friends can join for now. This PC's port is busy
 const STEAM_BUT_ROUTER := "Steam friends can join. Codes won't work until the router lets friends in."
 const TRYING := "Trying to join. This can take up to 10 seconds."
 const FIREWALL_HELP := "search Windows for \"Allow an app through Windows Firewall\" and tick both boxes beside %s" % Brand.NAME
+# Under Invite only on the Invite friends page.
+const INVITE_ONLY_ON := "Friends can't click Join on you. Send a Steam invite or a code."
+const INVITE_ONLY_OFF := "Steam and Discord friends can click Join on you."
 const SEND_CODE := "Send friends this join code:"
 const BY_ADDRESS := "Or your IP address and port, with the password:"
 const IN_THE_HOUSE := "In the same house? Send this one:"

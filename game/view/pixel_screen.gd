@@ -15,6 +15,9 @@ const ZOOMS := [7.0, 9.0, 11.5, 15.0, 20.0, 27.0]
 const START := 15.0
 # Looking straight down shows about half as much land top to bottom, so there are two more steps out, each this much more.
 const TOP_DOWN_STEP := 1.35
+# The layer nothing's on, that only the game's own cameras leave out: it's how the shaders tell them from a little picture's, which is
+# never dark because I'm down the mine. NOT_IN_PICTURES in underground.gdshaderinc.
+const NOT_IN_PICTURES := 20
 
 var world := SubViewport.new()
 # Nothing is drawn while something else covers all of it.
@@ -38,6 +41,10 @@ var _walls_picture := TextureRect.new()
 var _camera := Camera3D.new()
 # Rain, over everything else in the world, and lightning. Both are under the finish, so they're in the game's few colors too.
 var _rain := _over_all(preload("res://view/rainfall.gdshader"), Material.RENDER_PRIORITY_MAX)
+# In the dark of the mine, a faint line round everyone. It's before anything see-through, as the dark lines are.
+var _people_edge := _over_all(preload("res://view/people_edge.gdshader"), Material.RENDER_PRIORITY_MIN + 1)
+# It's drawn once with nothing to show, on arriving at the mine, so stepping in doesn't stop for it.
+var _has_drawn_edge := false
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
 var _each_unit := 20.0
@@ -61,6 +68,10 @@ func _init() -> void:
 	_camera.add_child(_over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN))
 	_rain.visible = false
 	_camera.add_child(_rain)
+	_people_edge.visible = false
+	_camera.add_child(_people_edge)
+	for camera: Camera3D in [_camera, _walls_camera]:
+		camera.set_cull_mask_value(NOT_IN_PICTURES, false)
 	_walls.own_world_3d = true
 	_walls.transparent_bg = true
 	_walls.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -172,6 +183,21 @@ func rain(amount: float, density: float) -> void:
 	_rain.material_override.set_shader_parameter("strength", amount)
 	_rain.material_override.set_shader_parameter("density", density)
 	_rain.visible = amount > 0.0
+
+
+# A faint line round everyone, for the dark: people is where they stand, and dark how dark it is, from 0 to 1.
+func edge_people(people: Array, dark: float) -> void:
+	_people_edge.visible = not people.is_empty() and (dark > 0.0 or not _has_drawn_edge)
+	if not _people_edge.visible:
+		return
+	_has_drawn_edge = true
+	var spots := PackedVector4Array()
+	for at: Vector2 in people.slice(0, Session.MOST_PLAYERS):
+		spots.append(Vector4(at.x, 0.0, at.y, dark))
+	var count := spots.size()
+	spots.resize(Session.MOST_PLAYERS)
+	_people_edge.material_override.set_shader_parameter("people", spots)
+	_people_edge.material_override.set_shader_parameter("count", count)
 
 
 # How bright a flash of lightning is, from 0 to 1.

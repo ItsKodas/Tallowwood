@@ -1,7 +1,7 @@
 class_name PieceKinds
 extends RefCounted
 
-# The Buildings tab shows one card for each shape, and each shape comes in a few kinds (its materials). This holds which
+# The Building tab shows one card for each shape, and each shape comes in a few kinds (its materials). This holds which
 # shapes there are, which kinds each has in the order C cycles them, and which kind I last picked for each.
 
 const SHAPES := [
@@ -31,7 +31,7 @@ static func kinds_of(piece: String) -> Array:
 
 static func shape_name(piece: String) -> String:
 	var shape := shape_of(piece)
-	return SHAPES[shape].name if shape >= 0 else Things.PIECES[piece].name if Things.PIECES.has(piece) else Things.BUILDS[piece].name
+	return SHAPES[shape].name if shape >= 0 else Unlocks.thing_name(piece)
 
 
 # The next kind of the same shape, wrapping round. One with no other kinds is its own next.

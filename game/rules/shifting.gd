@@ -4,8 +4,8 @@ extends RefCounted
 # Planned moves: what a move takes, what rides along, how much work it is, whether it can go, and the changes that make it.
 # The same on every PC, so whoever's dragging sees what the host will say. A move is a group going a whole number of
 # tiles, {"ids": [build id], "ats": [piece place], "off": Vector2i}, or one build put where its ghost was, {"ids": [id],
-# "ats": [], "to": {cell, turn[, at, angle, on, ledge]}}. What rides on a table or a window's ledge is never in ids: it
-# comes with what it's on. Places are named as in Edges, so a piece goes off * 2 half tiles.
+# "ats": [], "to": {cell, turn[, at, angle, on, ledge]}}. What rides on a table or a window's ledge, and a lamp hung over a
+# floor or on a wall, is never in a group's ids: it comes with what it's on. Places are named as in Edges, so a piece goes off * 2 half tiles.
 # state.moves, kept by the host: {id: move.merged({"by", "pack", "set_up"})}.
 
 # Things a move, and planned moves a person.
@@ -13,7 +13,6 @@ const MOST := 400
 const MOST_EACH := 20
 
 const FINISH_FIRST := "Finish it first, or clear its plans"
-const NOT_YOURS := "Not yours: someone else has to mark it"
 const ALREADY := "Already being moved"
 const CAR_PARKS := "Move car parks one piece at a time"
 const TOO_MUCH := "Too much to move at once: %d at most"
@@ -62,7 +61,7 @@ static func _wall_goes(state: Dictionary, edge: Vector2i, floors: Dictionary) ->
 	return not sides.any(func(cell): return state.floors.has(cell) and not floors.has(cell))
 
 
-# What comes along: {"ids": what rides on moved tables and moved windows' ledges, "roofs": [cell] over moved floors,
+# What comes along: {"ids": what rides on moved tables, moved windows' ledges, walls and floors, "roofs": [cell] over moved floors,
 # "strings": [id] with every hook moving, "marks": {key: by} on anything moving, rider or not}. index is from riding(),
 # only for speed.
 static func riders(state: Dictionary, move: Dictionary, index := {}) -> Dictionary:
@@ -94,7 +93,7 @@ static func _keys(ids: Array, ats: Array) -> Dictionary:
 	return out
 
 
-# What rides on the move's tables and windows' ledges. index is from riding(), only for speed.
+# What rides on the move's tables and windows' ledges, and the lamps hung over its floors and on its walls. index is from riding(), only for speed.
 static func rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array:
 	if index.is_empty():
 		index = riding(state)
@@ -102,12 +101,12 @@ static func rider_ids(state: Dictionary, move: Dictionary, index := {}) -> Array
 	for id in move.ids:
 		out.append_array(index.on.get(id, []))
 	for at: Vector2i in move.get("ats", []):
-		if Edges.is_edge(at):
-			out.append_array(index.ledge.get(at, []))
+		out.append_array(index.ledge.get(at, []))
 	return out
 
 
-# {"on": {table id: [id]}, "ledge": {edge: [id]}}: everything riding, found once.
+# {"on": {table id: [id]}, "ledge": {piece place: [id]}}: everything riding, found once. A lamp from the roof goes by the floor
+# it's over.
 static func riding(state: Dictionary) -> Dictionary:
 	var out := {"on": {}, "ledge": {}}
 	for id: int in state.builds:
@@ -116,6 +115,8 @@ static func riding(state: Dictionary) -> Dictionary:
 			out.on.get_or_add(build.on, []).append(id)
 		elif build.get("ledge") is Vector2i:
 			out.ledge.get_or_add(build.ledge, []).append(id)
+		elif Hung.is_hung(build.what):
+			out.ledge.get_or_add(Edges.of_cell(build.cell) if Hung.from(build.what) == "roof" else Hung.edge_of(build), []).append(id)
 	return out
 
 
@@ -141,9 +142,9 @@ static func halves(swings: int) -> Vector2i:
 	return Vector2i(pack, swings - pack)
 
 
-# Whether this can be planned at all, before where it's going: "" or why not. busy is moving(), without any move that's
+# Whether this can be planned at all, before where it's going: "" or why not. Whose it is never matters. busy is moving(), without any move that's
 # being finished.
-static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: Dictionary) -> String:
+static func why_not_plan(state: Dictionary, _me: String, move: Dictionary, busy: Dictionary) -> String:
 	var ids: Array = move.get("ids", [])
 	var ats: Array = move.get("ats", [])
 	if not ids.all(func(id): return id is int) or not ats.all(func(at): return at is Vector2i):
@@ -165,8 +166,6 @@ static func why_not_plan(state: Dictionary, me: String, move: Dictionary, busy: 
 		return FINISH_FIRST
 	if ids.size() + ats.size() > 1 and ids.any(func(id): return Things.BUILDS[state.builds[id].what].in == "Parking"):
 		return CAR_PARKS
-	if not (ids + ats).all(func(key): return is_mine(state, me, key, true)):
-		return NOT_YOURS
 	return ""
 
 
@@ -190,6 +189,8 @@ static func _why_not_go(state: Dictionary, move: Dictionary, spots: Array, own: 
 		return why
 	var others := moving(state)
 	if build.get("on") is int and others.ids.get(build.on, own) != own:
+		return MOVE_HERE
+	if Hung.is_hung(build.what) and Hung.move_of(others, build, own) != own:
 		return MOVE_HERE
 	if Tops.rides(build):
 		return ""
@@ -217,8 +218,9 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	var landed := landing(state, own)
 	var wanted := {}
 	for want: Dictionary in state.wanted.values():
-		for cell in Plot.cells_of(want):
-			wanted[cell] = true
+		if not Tops.rides(want):
+			for cell in Plot.cells_of(want):
+				wanted[cell] = true
 	for at: Vector2i in ats:
 		var to: Vector2i = at + half
 		if not moving_ats.has(to) and not Carpentry.piece_at(state, to).is_empty():
@@ -292,7 +294,7 @@ static func _why_not_shift(state: Dictionary, move: Dictionary, spots: Array, ow
 	for id: int in all_ids:
 		var why := Homestead.why_not_there(after, after.builds[id], spots, id, {"on": on})
 		if why == "":
-			why = Parking.why_not_lift(state, id)
+			why = Homestead.why_not_lift(state, id)
 		if why == "" and at_done:
 			why = Homestead.why_not_touch_seat(state, id)
 		if why == "" and at_done and Homestead.carried_by(state, id) != "":
@@ -480,9 +482,12 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 		var roofs := {}
 		for cell: Vector2i in rode.roofs:
 			var roof: Dictionary = state.roofs[cell]
-			roofs.get_or_add([roof.what, roof.of, roof.turn, roof.by], []).append(cell + off)
+			roofs.get_or_add([roof.what, roof.of, roof.turn, roof.by, roof.get("laid", 0)], []).append(cell + off)
 		for key: Array in roofs:
 			out.append({"do": "roof", "at": roofs[key][0], "cells": roofs[key], "what": key[0], "of": key[1], "turn": key[2], "by": key[3], "gives": {}})
+			# Copper's as old where it lands as it was.
+			if key[4] != 0:
+				out.back().laid = key[4]
 		for id: int in rode.strings:
 			var string: Dictionary = state.strings[id]
 			if string.from is Vector2i or string.to is Vector2i:
@@ -508,36 +513,3 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 	for change in out:
 		change.moved = true
 	return out
-
-
-# Whether I can take it down (for_moving false) or move it: it's mine, or nobody's, or it's marked. Only a mark by someone
-# else lets me move a friend's things; my own mark is enough to take them down. key is a build's or planned build's id, or
-# where a piece or a plan is.
-static func is_mine(state: Dictionary, me: String, key: Variant, for_moving: bool) -> bool:
-	var maker: Variant = _maker_of(state, key)
-	if maker == null:
-		return false
-	if maker == "" or maker == me:
-		return true
-	var mark: Dictionary = state.get("marks", {}).get(key, {})
-	if mark.is_empty():
-		return false
-	return not for_moving or mark.get("by", "") != me
-
-
-# Who made it, "" for nobody, or null if it isn't there.
-static func _maker_of(state: Dictionary, key: Variant) -> Variant:
-	var one := {}
-	var field := "by"
-	if key is int:
-		one = state.builds.get(key, state.wanted.get(key, {}))
-	elif key is Vector2i:
-		one = Carpentry.piece_at(state, key)
-		field = "built"
-		if one.is_empty():
-			one = state.plans.get(key, {})
-			field = "by"
-	if one.is_empty():
-		return null
-	var maker: Variant = one.get(field, "")
-	return maker if maker is String else ""

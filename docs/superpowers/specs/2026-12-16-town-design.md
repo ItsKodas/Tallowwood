@@ -132,7 +132,8 @@ brings real benefits.
 
 - **A town item has no numbers of its own.** Each counts as the same kind as the thing you can already make or order: a
   potted plant counts as a planter, bunting and neon both count as string lights, and a camp chair is a seat. It never adds
-  a new kind, so the best spot never needs a trip to town.
+  a new kind, so the best spot never needs a trip to town. (Step 2 changed bunting and potted plants: see "Calls made for
+  town step 2".)
 - **At most one town item counts near any seat** (fix check). Money alone can never make a good spot: one town item is
   worth at most 0.6 of the 1.0 a good spot needs, so a friend's planting, building or fire always has to do the rest.
 - **Awnings count for nothing,** because shade comes from the trees the Grower plants (fix check).
@@ -438,6 +439,135 @@ Left for the owner to decide:
   Keep adding a few with each update?
 - **Big finds stand on Bert's tables shrunk,** rather than full size on the floor. Standing them on the floor needs floor
   spots in Bert's.
+
+### Calls made for town step 2 (20 December 2026)
+
+Step 2 opened Ray's, Col's and Dot's. Its plan is `docs/superpowers/plans/2026-12-20-town-step-2-shops-in-person.md`.
+Each call was made for the owner, and each says how to undo it.
+
+**The plan's ten calls:**
+
+1. **All three closed fronts open.** Col's takes the bank's, Ray's the newsagency's and Dot's the haberdashery's, so the
+   street has no closed shopfront left. The neon kookaburra stays on the same false front, which is now Ray's. Ray's
+   verandah reads RAY'S RADIO, because "RADIO & REPAIRS" doesn't fit 8 tiles. *Undo:* `Town.SHOPS`, `Town.FACADES`,
+   `Town.NEON_ON` and `"painted"`.
+2. **Phone stock costs the phone's price, with no markup, and comes home in your bag only.** It never goes on the town
+   pallet: "No room in your bag. Ring Ray's to have it delivered." *Undo:* a markup in `TownStock.price`.
+3. **What Ray, Col and Dot sell of their own:** a valve radio ($70), a camp chair ($25), bunting ($45), a canvas awning
+   ($60), a potted fern ($50) and a frangipani ($55).
+   - **Bunting counts as string lights by day only** (0.1 by day, nothing at night). This changes "bunting and neon both
+     count as string lights" in "What town things do". *Why:* unlit flags counting at night silenced "Bit dark out
+     here" and beat every neon. *Undo:* bunting's `"lit": "day"`.
+   - **The fern is $50,** not $40. *Why:* at $40, a fern and a wild gum's shade made a good spot with nothing a friend
+     made or planted. *Undo:* its price.
+   - **An awning within 1 tile of a seat stops "Sun's a bit fierce on this seat."** It still adds no worth. *Undo:*
+     `Rest.AWNING_SHADES`.
+   - Bought things stay in saves under their ids, so later changes add rather than remove.
+4. **Bert's finds grow from 12 to 20,** all road heritage. A keen crew sees them all in about three evenings, so later
+   updates keep adding a few. The school bell says "For show. It doesn't ring for service." *Undo:* `TownStock.FINDS`.
+5. **Ray, Col and Dot remember the last order from their shop:** a phone order once it's delivered, or a buy in person,
+   never a cancelled one. It's forgotten after 7 days, or once that friend isn't in the crew. Each player hears it once,
+   as the keeper's hello; nothing is saved or sent for that. A renamed friend is named by their new name. *Undo:*
+   `TownFolk.hello_for` goes back to the ordinary hellos.
+6. **Big finds stand full size on Bert's floor.** His three tables became floor spots. A big find only goes up on a
+   floor spot, and floor spots take big finds first. Lorna's boards stay shrunk on her shelves and tables. *Undo:*
+   `TownTrade.fits_slot` returns true, and the floor spots go back to `town_table`.
+7. **The morning card says "Bert's got 2 new things in."** and not what they are. *Undo:* `TownWords.at_berts`.
+8. **The town goes out to players with step 3, not with step 2 alone.** *Why:* step 2 adds shops, not people, and the
+   street's three locals still stand still. *Undo:* release anyway; nothing breaks.
+   - **A question for the owner, not a block:** should friends playtest steps 1 and 2 together before step 3 is played
+     out? Step 3 is still planned and built after step 2.
+9. **The town is still first mentioned on the morning of day 2.**
+10. **Smaller calls:** buy up to a stack of phone stock at once, set by a count on the buy card; the awning is 2×1;
+    Buy wakes up after 5 seconds with no answer, and pressing it again never charges twice; a price tag is left out
+    where its display can't be seen; trips keep counts; only listed kinds are plural ("some tomato seeds"). *Undo:*
+    each is local to its part.
+
+**Calls made while building step 2:**
+
+- **Call made for the owner: potted plants count as flowers (0.25 by day), not as a planter.** This changes "a potted
+  plant counts as a planter" in "What town things do". *Why:* at any price, a fern by a wild gum made a good spot with
+  nothing a friend made. A friend's planter within reach also stops a pot counting (`Rest.GIVES_WAY`). *Undo:* their
+  `counts_as` back to `"planter"`, and drop `GIVES_WAY`.
+- **Call made for the owner: a keeper's "Your mate … got …" can run to 4 bubble lines** with a 16-letter name. *Why:*
+  the copy is kept word for word, and it's no taller than the drivers' "… built the fire?". Ordinary names take 3 lines.
+  *Undo:* shorter copy, or a wider bubble.
+- **Call made for the owner: the back-from-town line's coming part says "and N more things".** The carried part
+  normally names a single leftover kind ("a radio, a day pack and some tomato seeds"), but leaves it unnamed ("and N
+  more things") when three or more kinds are coming. *Why:* with three kinds each way and a 16-letter name, the line
+  ran past the news box. *Undo:* in `back()`, pass `true` to `things()` for both parts.
+- **Call made for the owner: Bert's counter moved two cells nearer his door,** so he greets you there like the others.
+  *Why:* one cell still left him out of hello range. *Undo:* his counter's cell in `Town`.
+- **Call made for the owner: the wagon wheel is 0.88 across, not 1.0.** *Why:* the look has to sit inside its 0.9 foot.
+  *Undo:* a 1.0 foot and a 0.5 rim in its look.
+- **Call made for the owner: the new big finds with a foot set down freely, at any angle.** Step 1's bowser and sign
+  still lock to tiles. *Why:* as the plan gave them, and each look sits inside its foot. *Undo:* lock them to tiles.
+- **Call made for the owner: the buy card's count box tells the card on every click** (`KeepBox.stepped`), so the price
+  and the money line change as you click. *Undo:* redraw only when the count settles.
+
+**The town against the phone.** Fees: Ray's and Col's $15 standard, $35 express; Dot's $8 and $20. The cab is $10 each
+way, one cab however many ride. A one-item trip takes about a minute of real time, home by about 10 am.
+
+| What | Phone, standard | Phone, express | Town trip |
+|---|---|---|---|
+| Ray's radio ($40) | $55 | $75 | $60 |
+| Col's day pack ($40) | $55 | $75 | $60 |
+| Six of Col's day packs ($240) | $255 | $275 | $260 |
+| Dot's 20 tomato seeds ($80) | $88 | $100 | $100 |
+| A radio and a day pack | $110 | $150 | $100 |
+| A radio, a day pack and 20 tomato seeds | $198 | $250 | $180 |
+
+- While cabs run, the town beats express at Ray's and Col's ($15 cheaper and about two hours sooner). At Dot's it's the
+  same money, but in hand sooner, and it doesn't use one of the six phone orders. Express keeps after 4 pm and on days
+  nobody can leave.
+- Standard still wins for anything planned: $5 cheaper at Ray's or Col's, $12 at Dot's.
+- For two or three shops, the town beats both. Anyone going for finds anyway pays no fee at all: the "reward for going,
+  and it's small".
+
+**Joining and saves.** A friend who joins midway gets the keepers' memories with the rest of the town, and their own PC
+says each one to them once. A step-1 save loads with nothing remembered and its trips counted; a big find already on one
+of Bert's shelves stays there, drawn shrunk, and from then on big finds go up only on his floor.
+
+**Step 3's outline gains:**
+
+- one or two closed shopfronts again, as street dressing, so not every front is a shop;
+- more ordinary pieces for Bert's, so his shelves vary once the finds are found.
+
+**For the owner and the playtest:**
+
+- The valve radio, the camp chair's back, the packs, the fern and the wireless read dark at midday, as step 1's neon
+  does. A colour pass later?
+- A very rich wild spot (two gums and wildflowers) plus a fern can reach "good": nature does most of it.
+- Once the small finds are gone, big finds rotate off Bert's floor sooner.
+- After a counter buy, the keeper says "You got the valve radio off me. All good with it?" Does that read oddly so soon?
+- The night report lists phone stock bought in town under "town".
+- Small finds look tiny at shop zoom, and the water bag's icon reads as a handbag.
+- F on a radio sitting on a table opens the table. This was already so before step 2.
+- Does anyone still ring Ray's, Col's or Dot's, or does everyone go to town for phone stock? (Also on the game plan's
+  playtest checklist.)
+- Ray's front hides Dot's west shelf from the street.
+- The buy card partly covers the keeper's hello bubble.
+- After Buy wakes up with no answer, the count is locked, and the card doesn't say why.
+- The count's cap is fixed when the card opens. If the bag changes meanwhile, the host says "No room" and nothing is
+  lost.
+- Only 9 whole cells are in reach of Dot's radish shelf, so ten friends buying there stand crowded.
+- The truck grille's slats are faint at stop zoom.
+- The awning's guy ropes barely show, and the frangipani almost vanishes at night.
+- Col's cap reads as a blob.
+- Price tags show over wares after hours. This predates step 2, and buying in a shut shop is refused.
+
+For the code (no owner decision needed):
+
+- A friend who joins mid-trip hears Jo's whole day named. This is by design.
+- A rename makes a keeper say a memory once more.
+- A connected PC that misses `in_town` misses a `this_trip` reset. This predates step 2.
+- `test_taken_off_finds_go_back_to_the_pool` is weak. This predates step 2.
+- The doors test compares dict order.
+- `_is_floor` rebuilds the display list each time (negligible).
+- `TownWords.remembers` reads fields unguarded; `fill_in` guarantees their shape.
+- Nothing checks the keeper line with a mid-length name.
+- `_answered` isn't renamed with its player. That isn't needed: asks are random, a rename only happens on rejoin, and `go_away` clears it.
+- A phone order is remembered by its dearest item; a buy in person by the item bought.
 
 ## Calls I made that the owner should check
 

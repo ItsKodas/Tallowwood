@@ -362,7 +362,7 @@ func test_click_on_half_built_finishes_it(t):
 	finish()
 
 
-func test_del_on_a_box_skips_friends_builds(t):
+func test_del_on_a_box_takes_friends_builds_too(t):
 	await begin()
 	# Far enough that my character's still walking when they're looked at.
 	var here := far_seen([Vector2i(1, 0)])
@@ -374,21 +374,13 @@ func test_del_on_a_box_skips_friends_builds(t):
 	main.hands.said.connect(func(text: String) -> void: heard.append(text))
 	await box_over(here, here + Vector2i(1, 0))
 	await del()
-	t.eq(kinds(), [Jobs.TAKE_DOWN], "only mine")
-	t.eq(main.worker.jobs.list[0].place.cell, here, "")
-	t.ok(land.state.builds.has(jos) and land.state.builds.has(mine), "")
-	# A friend's on its own, not marked: Del does nothing, and says why.
-	point_at_cell(here + Vector2i(1, 0))
-	await click()
-	t.eq(held(), {"builds": [jos]}, "picked out")
-	await del()
-	t.eq(kinds(), [Jobs.TAKE_DOWN], "nothing more")
-	t.ok(Selection.NOT_YOURS in heard, "%s" % [heard])
-	t.eq(held(), {"builds": [jos]}, "and it stays picked out")
+	t.eq(kinds(), [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "mine and Jo's")
+	t.ok(land.state.builds.has(jos) and land.state.builds.has(mine), "still walking over")
+	t.eq(heard, [], "")
 	finish()
 
 
-func test_clearing_a_friends_area_is_one_job(t):
+func test_cancelling_a_friends_area_is_no_job(t):
 	await begin()
 	var mine := plan_floor(near(2, 6), SAM)
 	for cell in Plot.cells(Rect2i(near(2, 3), Vector2i(3, 2))):
@@ -396,10 +388,9 @@ func test_clearing_a_friends_area_is_one_job(t):
 	tell()
 	await box_over(near(2, 3), near(4, 6))
 	await del()
-	t.eq(kinds(), [Jobs.UNPLAN], "one job for Jo's six")
-	t.eq(main.worker.jobs.list[0].place.who, JO, "")
+	t.eq(kinds(), [], "")
 	t.ok(not land.state.plans.has(mine), "my own cleared at once")
-	t.eq(land.state.plans.size(), 6, "Jo's wait for my character")
+	t.eq(land.state.plans.size(), 0, "and Jo's six")
 	finish()
 
 
@@ -430,7 +421,7 @@ func test_plan_takedown_leaves_a_mark(t):
 	finish()
 
 
-# In Build, a friend's marked things come down with Del on a box, as mine do.
+# In Build, a friend's things come down with Del on a box, marked or not, as mine do.
 func test_build_takedown_of_a_mark_makes_a_job(t):
 	await begin()
 	var here := far_seen([Vector2i(1, 0)])
@@ -442,8 +433,7 @@ func test_build_takedown_of_a_mark_makes_a_job(t):
 	tell()
 	await box_over(here, here + Vector2i(1, 0))
 	await del()
-	t.eq(kinds(), [Jobs.TAKE_DOWN], "only the marked one")
-	t.eq(main.worker.jobs.list[0].place.cell, here, "")
+	t.eq(kinds(), [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "marked or not")
 	finish()
 
 
@@ -501,7 +491,7 @@ func test_letting_go_in_build_adds_jobs(t):
 	finish()
 
 
-func test_del_in_plan_clears_mine_and_marks_the_rest(t):
+func test_del_in_plan_cancels_plans_and_marks_the_rest(t):
 	await begin()
 	main.build_mode.set_side(false)
 	var here := near(3, 3)
@@ -517,14 +507,14 @@ func test_del_in_plan_clears_mine_and_marks_the_rest(t):
 	await frames(1)
 	tell()
 	t.ok(not land.state.plans.has(mine), "my plan goes")
-	t.ok(land.state.plans.has(jos), "Jo's stays")
-	t.eq(land.state.marks.keys().size(), 3, "and Jo's plan and both crates are marked")
-	t.ok(land.state.marks.has(jos) and land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
+	t.ok(not land.state.plans.has(jos), "and Jo's")
+	t.eq(land.state.marks.keys().size(), 2, "and both crates are marked")
+	t.ok(land.state.marks.has(crate) and land.state.marks.has(my_crate), "")
 	t.ok(not main.hands.has_selection(), "the box goes")
 	finish()
 
 
-func test_del_in_build_takes_down_mine_and_marked(t):
+func test_del_in_build_takes_down_everyones(t):
 	await begin()
 	var here := far_seen([Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)])
 	var mine := plan_floor(here, SAM)
@@ -542,9 +532,8 @@ func test_del_in_build_takes_down_mine_and_marked(t):
 	t.ok(not land.state.plans.has(mine), "my plan goes at once")
 	var got := kinds()
 	got.sort()
-	var want := [Jobs.TAKE_DOWN, Jobs.UNPLAN]
-	want.sort()
-	t.eq(got, want, "Jo's plan to clear, and the marked crate, not Jo's other one")
+	t.eq(land.state.plans, {}, "and Jo's")
+	t.eq(got, [Jobs.TAKE_DOWN, Jobs.TAKE_DOWN], "both of Jo's crates")
 	finish()
 
 
@@ -619,7 +608,7 @@ func test_del_in_build_drops_the_box_build_jobs(t):
 	press(KEY_DELETE)
 	await frames(1)
 	tell()
-	t.eq(kinds(), [Jobs.UNPLAN], "only the clearing")
+	t.eq(kinds(), [], "gone with their plans")
 	finish()
 
 
@@ -662,7 +651,7 @@ func test_the_note_says_what_del_does(t):
 	await box_over(here, here + Vector2i(1, 0))
 	point_at_cell(here)
 	await frames(2)
-	t.eq(main.hands.note, "Plan: Del: 1 of yours goes, 1 marked to come down\n" + Hands.DRAG_TO_MOVE, "")
+	t.eq(main.hands.note, "Plan: Del: 1 plan cancelled, 1 marked to come down\n" + Hands.DRAG_TO_MOVE, "")
 	finish()
 
 
@@ -998,6 +987,32 @@ func test_dragging_a_crate_plans_its_move(t):
 	finish()
 
 
+
+# In build mode the roofs are hidden, so a click on what's in a roofed building picks that out, not the roof over it.
+# Bare floor under the roof still picks the roof.
+func test_a_click_in_a_roofed_building_picks_what_s_there(t):
+	await begin()
+	var at := far_seen([Vector2i(6, 2)])
+	var tiles := Rect2i(at, Vector2i(4, 4))
+	for cell in Plot.cells(tiles):
+		land.state.floors[cell] = {"what": "timber_floor", "drew": SAM, "built": SAM}
+		land.state.roofs[cell] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
+	var crate := put_build("crate", at + Vector2i(1, 1))
+	tell()
+	await drawn_again()
+	await frames(2)
+	point_at_cell(at + Vector2i(1, 1))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer(), {"kind": "builds", "key": crate}, "the crate, not the roof")
+	point_at_cell(at + Vector2i(3, 3))
+	await frames(2)
+	t.eq(main.hands._thing_at_pointer().get("kind"), "roofs", "bare floor under it")
+	point_at_cell(at + Vector2i(1, 1))
+	await click()
+	t.eq(held().keys(), ["builds"], "%s" % [held()])
+	finish()
+
+
 # A shed of floors and walls with a crate in it and a roof on it, at at.
 func shed(at: Vector2i) -> Rect2i:
 	var tiles := Rect2i(at, Vector2i(3, 3))
@@ -1226,28 +1241,6 @@ func test_the_cards_button_takes_it_down(t):
 	await frames(1)
 	tell()
 	t.eq(kinds(), [Jobs.TAKE_DOWN], "on my jobs")
-	finish()
-
-
-# A friend's crate in Build: greyed, and pointing at the button says why.
-func test_a_greyed_card_says_why_by_the_pointer(t):
-	await begin()
-	var here := far_seen([Vector2i(2, 0)])
-	var crate: int = land.state.next_id
-	land.change({"do": "build", "id": crate, "build": {"what": "crate", "cell": here, "turn": 0, "left": 0, "by": JO}})
-	tell()
-	point_at_cell(here)
-	await click()
-	await frames(2)
-	t.ok(card().visible and card().is_greyed(), "greyed")
-	t.eq(card().why_greyed(), Selection.NOT_YOURS, "")
-	main._pointer = card().get_global_transform() * (card().button_rect().get_center())
-	await frames(2)
-	t.ok(main.tray.covers(main._pointer), "the card isn't the land")
-	t.eq(main._overlay.note, Selection.NOT_YOURS, "the note says why")
-	card().press()
-	await frames(1)
-	t.eq(kinds(), [], "and it does nothing")
 	finish()
 
 

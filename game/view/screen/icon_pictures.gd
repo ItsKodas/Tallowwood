@@ -9,8 +9,83 @@ const COLORS := {
 	"g": Color("4fa75a"), "G": Color("2c6b4d"), "l": Color("a5c66b"), "o": Color("ef8a2c"), "y": Color("ffd45c"), "Y": Color("c98f2e"),
 	"b": Color("a5673d"), "B": Color("5c3524"), "t": Color("d9a074"), "s": Color("c3ccd6"), "S": Color("747f92"),
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"), "m": Color("ff5fa8"), "n": Color("5ec8ff"),
+	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
+	"1": Color("ef8a2c"), "2": Color("d94a3d"),
 }
 const PICTURES := {
+	"butter": """
+...........
+...........
+...........
+..yyyyyyy..
+.yyyyyyyyY.
+.wwwwwwwwY.
+.wuuuwwwwY.
+.wwwwwwwwY.
+...........
+...........
+...........""",
+	"butter_dough": """
+...........
+...........
+...........
+....www....
+..wwwwwww..
+.wwcwwwwww.
+.wwwwwwcww.
+.cwwwwwwwc.
+..ccccccc..
+...........
+...........""",
+	"plain_dough": """
+...........
+...........
+...........
+....ccc....
+..ccccccc..
+.cctcccccc.
+.cccccctcc.
+.tccccccct.
+..ttttttt..
+...........
+...........""",
+	# The shapes of pastries, with 1 and 2 where their fillings show. Every pastry is drawn from one of these.
+	"pastry_pie": """
+...........
+...........
+...ccccc...
+.ccttttttc.
+ctt1tttt2tc
+cttttt1tttc
+ct2tttttttc
+SbbbbbbbbbS
+.SSSSSSSSS.
+...........
+...........""",
+	"pastry_pasty": """
+...........
+...........
+....tttt...
+..tt1ttttt.
+.tttttt2tt.
+tt2tttt1ttt
+ttttttttttt
+bYbYbYbYbYb
+...........
+...........
+...........""",
+	"pastry_roll": """
+...........
+...........
+...........
+.tttttttcc.
+ttttttttc1c
+tbtbtbtc212
+btbtbtbc121
+.bbbbbbbcc.
+...........
+...........
+...........""",
 	"flashlight": """
 ...........
 .......yy..
@@ -239,6 +314,102 @@ bbbbbbbbbbb
 .SsssssS..u
 .SsssssS...
 ..SSSSS....""",
+	"crockery": """
+...........
+...........
+.......www.
+.......uuuw
+.......www.
+uwwwwwu....
+.uuuuu.www.
+uwwwwwuuuuw
+.uuuuu.wwww
+uwwwwwuwww.
+.uuuuu.www.""",
+	"tea_towels": """
+...........
+bbbbbbbbbbb
+bwwwuuuyyyb
+bwrwuuuyyyb
+brrruuuyyyb
+bwrwuuuyyyb
+bwrwwwwyyyb
+brrruuuwwwb
+b...wwwyyyb
+b...uuu...b
+bb.......bb""",
+	"copper_can": """
+...........
+..bbbb.....
+.b....b....
+.b....b..bb
+.booooob.ob
+.bocooob.b.
+.bocooobb.u
+.bocooobb..
+.booooob..u
+.booooob...
+..bbbbb....""",
+	"mine_lantern": """
+...SSSSS...
+..S.....S..
+..S.BBB.S..
+..SBbbbBS..
+..SByyyBS..
+..SyywyyS..
+..SywwwyS..
+..SyywyyS..
+..SBoooBS..
+..bbttbbb..
+..BBBBBBB..""",
+	"copper_bits": """
+...........
+...........
+....oo.....
+...oco.....
+...ooo.bb..
+.......bob.
+..bb..ooo..
+.oobb.oco..
+.oco.bbooo.
+..oobbbobb.
+...........""",
+	"copper_ore": """
+...........
+...........
+....sSSs...
+...ssgGsS..
+..sgsssosS.
+..sGgsoocS.
+.ssgsssosS.
+.sosssgsSS.
+.scossGgSS.
+..SSSSSSS..
+...........""",
+	"copper_bars": """
+...........
+...........
+....cccc...
+...coooob..
+...ooooob..
+..bbbbbbb..
+.ccccccccc.
+coooocoooob
+ooooobooobb
+bbbbbbbbbb.
+...........""",
+	"copper_sheets": """
+...........
+...........
+...ccccccc.
+..coooooob.
+.coocoooob.
+.ooooooob..
+.bbbbbbbb..
+.oooooooo..
+.bbbbbbbb..
+...........
+...........""",
 	"hoe": """
 .....sssss.
 .....sSSSs.
@@ -323,6 +494,42 @@ oooYoooYooY
 ..yYyYyYy..
 ...yYyYy...
 ....YYY....""",
+	"wheat": """
+.y..Y..y...
+.YyYyYyYy..
+..yYyYyYy..
+...yYyYy...
+....YyY....
+....BBB....
+....YyY....
+...Y.Y.Y...
+..Y..Y..Y..
+.Y...Y...Y.
+...........""",
+	"wheat_seeds": """
+.ccccccccc.
+.cwwwwwwwc.
+.cwwyYywwc.
+.cwwYyYwwc.
+.cwwyYywwc.
+.cwwwYwwwc.
+.cwwYwYwwc.
+.cwwwwwwwc.
+.cbwbwbwbc.
+.cwwwwwwwc.
+.ttttttttt.""",
+	"flour": """
+...........
+....kkk....
+...cwkwc...
+..cwwwwwc..
+.cwwwwwwwc.
+.cwwYYYwwc.
+.cwwYyYwwc.
+.cwwYYYwwc.
+.cwwwwwwwc.
+..ccccccc..
+...........""",
 	"radish_seeds": """
 .ccccccccc.
 .cwwwwwwwc.
@@ -682,6 +889,30 @@ www.www.www
 ....www....
 ....www....
 ....www....
+...........""",
+	"right": """
+...........
+...ww......
+....ww.....
+.....ww....
+......ww...
+.......ww..
+......ww...
+.....ww....
+....ww.....
+...ww......
+...........""",
+	"left": """
+...........
+......ww...
+.....ww....
+....ww.....
+...ww......
+..ww.......
+...ww......
+....ww.....
+.....ww....
+......ww...
 ...........""",
 	"cross": """
 ...........
@@ -1208,6 +1439,177 @@ ww.wwwwwU..
 ..rrSSSrr..
 ..rrrrrrr..
 ..SSSSSSS..""",
+	# Bert's finds that came after.
+	"find_phone_box": """
+....rrr....
+..rrrrrrr..
+..rsrsrsr..
+..rsrsrsr..
+..rsrkrsr..
+..rrrrrrr..
+..wwwwwww..
+..wcccccw..
+..wcccccw..
+..wwwwwww..
+.SSSSSSSSS.""",
+	"find_truck_grille": """
+...........
+...........
+SSSSSSSSSSS
+SwwsSsSswwS
+SwwsSsSswwS
+SSSsSsSsSSS
+SSSsSsSsSSS
+SSSSSSSSSSS
+.kkkkkk.kk.
+.bb..k..bb.
+...........""",
+	"find_wagon_wheel": """
+...BBBBB...
+.BB..b..BB.
+.Bb..b..bB.
+B..b.b.b..B
+B...bbb...B
+BbbbbBbbbbB
+B...bbb...B
+B..b.b.b..B
+.Bb..b..bB.
+.BB..b..BB.
+...BBBBB...""",
+	# Its iron frame and wheels in steel, as dark ones vanish into the dark edge.
+	"find_delivery_bike": """
+...........
+YYYY.......
+YYYYS..BBB.
+YYYYS...S..
+....SSSSS..
+....SrrrS..
+.SSSS..SSS.
+S...SSS...S
+S.s.SSS.s.S
+S...S.S...S
+.SSS...SSS.""",
+	"find_oil_rack": """
+S...SSS...S
+S.s..s..s.S
+SyyygggrrrS
+SyyygggrrrS
+SSSSSSSSSSS
+S.s..s..s.S
+SgggrrryyyS
+SgggrrryyyS
+SSSSSSSSSSS
+S.........S
+S.........S""",
+	"find_water_bag": """
+...BBB.....
+..B...B..B.
+..B...B.bb.
+.tttttttbb.
+.ttttttttt.
+.ttttttttt.
+.ttttttttt.
+.ttbbbbbtt.
+..tbbbbbt..
+...ttttt...
+...........""",
+	"find_thermos": """
+...........
+....sss....
+...sssss...
+...SSSSS...
+...GgGGG...
+...rrrrr...
+...GgGGG...
+...GgGGG...
+...rrrrr...
+...GgGGG...
+...SSSSS...""",
+	"find_school_bell": """
+....bbb....
+....bbb....
+.....b.....
+.....b.....
+....YYY....
+...YyYYY...
+...YyYYY...
+...YyYYY...
+..YyYYYYY..
+.YYYYYYYYY.
+...........""",
+	# Ray's, Col's and Dot's own.
+	"valve_radio": """
+...BBBBB...
+..BcbcbcB..
+.BcbcbcbcB.
+BbcbcbcbcbB
+BbcbcbcbcbB
+BbbbbbbbbbB
+BbyyykyyybB
+BbbbbbbbbbB
+BbbBbbbBbbB
+BBBBBBBBBBB
+.B.......B.""",
+	"camp_chair": """
+..S.....S..
+..SGGGGGS..
+..SGGGGGS..
+..SGGGGGS..
+SSSGGGGGSSs
+S.SSSSSSS.S
+.GGGGGGGGG.
+..S.....S..
+....S.S....
+....S.S....
+..S.....S..""",
+	"bunting": """
+B.........B
+Bk.......kB
+Brkk...kkwB
+Br.ykkkg.wB
+B..y.u.g..B
+B....u....B
+B.........B
+B.........B
+B.........B
+B.........B
+BB.......BB""",
+	"canvas_awning": """
+...........
+..wrwrwrw..
+.wrwrwrwrw.
+wrwrwrwrwrw
+rrrrrrrrrrr
+rr.ww.rr.ww
+B.........B
+B.B.....B.B
+B.B.....B.B
+B.B.....B.B
+B.B.....B.B""",
+	"pot_fern": """
+....gGg....
+..gg.G.Gg..
+.gG.gGg.Gg.
+gG.gGgGg.Gg
+g.gG.G.Gg.g
+..g.gGg.g..
+..uuuuuuu..
+...uuuuu...
+...uuuuu...
+....uuu....
+....UUU....""",
+	"pot_frangipani": """
+..w.....w..
+.wyw.w.wyw.
+GGwGwywGwGG
+.GGGGwGGGG.
+..GS.S.SG..
+...S.S.S...
+....SSS....
+..bbbbbbb..
+..SSSSSSS..
+..bbbbbbb..
+...SSSSS...""",
 	"taxi": """
 ...........
 ....yy.....
@@ -1219,5 +1621,17 @@ BBBBBBBBBBB
 cccccccccco
 .sSs...sSs.
 ..s.....s..
+...........""",
+	"research": """
+...........
+...wwwww...
+....sws....
+....sws....
+....sws....
+...swwws...
+..swwwwws..
+..snnnnns..
+.snnwnnnns.
+.sssssssss.
 ...........""",
 }

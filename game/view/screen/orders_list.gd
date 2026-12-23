@@ -79,8 +79,8 @@ func shown() -> Array:
 # Bottom left, beside the hotbar: bar is it and the room over it (Hud.bar_room). Names, then where, are cut short to fit
 # beside it, where no narrower than WHERE_LEAST. If it still won't (a small window, where the letters can't get smaller, or
 # long lines), it goes just above it, cut short to stay left of the middle, where I am, with two gaps' room for me (one
-# brushed my shoulder in the smallest window).
-func keep_clear_of(bar: Rect2) -> void:
+# brushed my shoulder in the smallest window). It never goes lower than lowest: the list of who's here is under it.
+func keep_clear_of(bar: Rect2, lowest := INF) -> void:
 	if not visible:
 		return
 	var beside := floorf(bar.position.x - Hud.MARGIN - Hud.GAP)
@@ -89,7 +89,7 @@ func keep_clear_of(bar: Rect2) -> void:
 		_beside = beside
 		_half = half
 		_fit()
-	var corner := Vector2(Hud.MARGIN, get_parent_area_size().y - Hud.MARGIN - size.y)
+	var corner := Vector2(Hud.MARGIN, minf(get_parent_area_size().y - Hud.MARGIN, lowest) - size.y)
 	if Rect2(corner, size).intersects(bar):
 		corner.y = bar.position.y - Hud.GAP - size.y
 	corner = corner.round()

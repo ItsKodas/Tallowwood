@@ -5,16 +5,19 @@ extends Control
 # fills in what's being typed, again for the next that fits, and Up and Down bring back earlier lines. It only opens on the
 # host's PC: see ConsoleCommands for what it can do.
 
-const WIDTH := 560.0
+const WIDTH := 680.0
 const MARGIN := 10.0
-# Lines shown above the box, and how many earlier typed lines Up can reach.
-const SHOWN := 8
+# Lines shown above the box, enough for all of help and what was typed for it, and how many earlier typed lines Up can reach.
+const SHOWN := 14
 const KEPT := 30
 const HELLO := "Host console. Type help to see what you can do."
 const HINT := "Tab fills in. Up for the last line. Esc closes."
 
 var _edit := LineEdit.new()
 var _list := Chunky.stack([], 4)
+# The most choices the hint line shows.
+const HINT_MOST := 12
+var _panel: ChunkyPanel
 var _hint := Chunky.label("", Brush.WORDS, PlainLook.FAINT)
 var _can_open: Callable
 # {text, color}, the newest last.
@@ -43,9 +46,12 @@ func _init(can_open: Callable) -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	middle.add_child(ChunkyPanel.new([_list, Chunky.field(_edit, WIDTH), _hint], 12.0, 8))
+	_panel = ChunkyPanel.new([_list, Chunky.field(_edit, WIDTH), _hint], 12.0, 8)
+	middle.add_child(_panel)
 	top.add_child(middle)
 	add_child(top)
+	# Once the lines have wrapped to the new size.
+	resized.connect(_fit, CONNECT_DEFERRED)
 	_add(HELLO, PlainLook.FAINT)
 
 
@@ -175,7 +181,10 @@ func _show_hint() -> void:
 	if _edit.text.strip_edges() == "" or fits.is_empty():
 		_hint.text = HINT
 		return
-	var last_words: Array = fits.map(func(one): return ConsoleCommands.split(one)[-1])
+	# Only the first few: give can take a thousand things, and laying them all out in pixel letters stalls the game.
+	var last_words: Array = fits.slice(0, HINT_MOST).map(func(one): return ConsoleCommands.split(one)[-1])
+	if fits.size() > HINT_MOST:
+		last_words.append("and %d more" % (fits.size() - HINT_MOST))
 	_hint.text = "  ".join(last_words)
 
 
@@ -187,3 +196,17 @@ func _add(text: String, color: Color) -> void:
 		child.queue_free()
 	for line in _lines:
 		_list.add_child(Chunky.paragraph(line.text, WIDTH, Brush.WORDS, line.color))
+	_fit()
+
+
+# In a small window the oldest lines make way, so the box is never off the bottom.
+func _fit() -> void:
+	if not is_inside_tree():
+		return
+	var rows := _list.get_children()
+	for row: Control in rows:
+		row.show()
+	for row: Control in rows.slice(0, -1):
+		if _panel.get_combined_minimum_size().y <= size.y - MARGIN * 2.0:
+			return
+		row.hide()

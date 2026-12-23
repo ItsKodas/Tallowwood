@@ -5,13 +5,13 @@ extends RefCounted
 # what's drawn and what's in the news, so everyone hears the same things from where they stand.
 
 const FELLED := ["gum", "wattle"]
-const STONES := ["stone", "gravel", "bricks"]
+const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars"]
 const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55], "mine_lantern": ["mallet", 0.55]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
@@ -46,6 +46,10 @@ const CALLS_FROM := Vector2(9.0, 18.0)
 # How loud rain and wind are, and how much of it comes through a roof.
 const WEATHER_LOUD := 0.5
 const UNDER_A_ROOF := 0.4
+# Down the mine, how many seconds between drips, how far off they are, and how loud.
+const DRIPS_EVERY := Vector2(3.5, 12.0)
+const DRIPS_FROM := Vector2(2.0, 9.0)
+const DRIPS_LOUD := 0.8
 # Water out of a can, or into one: a moment of the light rain, higher, as there's no sound of its own. A row goes on a little
 # longer for each tile.
 const SPLASH := "rain_light"
@@ -60,6 +64,9 @@ const FRY_CUES := {"busy": Vector2(1.0, 1.0), "thick": Vector2(0.45, 0.8), "calm
 const MOST_FRYERS := 3
 # A fryer's news, and what it sounds like.
 const FRYER_NEWS := {"put_in": "put_leafy", "lower": "plunge", "shake": "basket", "lift": "lifted"}
+const FURNACE_NEWS := {"load": "put_stone", "pour": "plunge", "take": "lifted"}
+# How loud a furnace's fire is, next to a campfire.
+const FURNACE_LOUD := 0.6
 # The smoke alarm is full anywhere in its zone, and fades to nothing this many tiles past the zone's edge. One outside every
 # zone fades over as far from the fryer.
 const ALARM_FADES := 4.0
@@ -73,12 +80,14 @@ var _luck := RandomNumberGenerator.new()
 var _steps := {}
 var _until_stroke := {}
 var _until_chop := {}
+var _until_clang := {}
 var _strokes := {}
 var _until_call := {}
 var _doing := {}
 var _asleep := {}
 var _tooted := {}
 var _now := 0.0
+var _until_drip := 4.0
 # The water being heard now: {at, until}, or {}.
 var _splash := {}
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
@@ -186,6 +195,10 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at("step_gravel", at, 1.5, 0.62)
 			else:
 				_sounds.play_at("put_leafy", at, 1.0, 1.0 if news.does == "plant" else 1.2)
+		"lark":
+			_sounds.play_at("cloth", news.at)
+			if news.what == "thrown":
+				(Engine.get_main_loop() as SceneTree).create_timer(Larks.FLIES).timeout.connect(func(): _sounds.play_at("thud", news.at))
 		"knocked":
 			_sounds.play_at("thud", news.at)
 		"delivered":
@@ -245,6 +258,21 @@ func hear(news: Dictionary) -> void:
 		"fryer":
 			if FRYER_NEWS.has(news.did):
 				_sounds.play_at(FRYER_NEWS[news.did], news.at, 0.7 if news.did == "put_in" else 1.0)
+		"oven":
+			_sounds.play_at("put_stone" if news.did == "put_in" else "lifted", news.at, 0.8)
+		# Whoever's milling hears their own stones from the mill's strip.
+		"milled":
+			if news.by != Session.me:
+				_sounds.play_at("crush", news.at, 0.6)
+		"scrap_left":
+			_sounds.play_at("put_stone", news.at, 0.8)
+		"scrapped":
+			if news.by != Session.me:
+				_sounds.play_at("put_stone", news.at, 0.7)
+		# Mine are the furnace strip's.
+		"furnace":
+			if news.by != Session.me and FURNACE_NEWS.has(news.did):
+				_sounds.play_at(FURNACE_NEWS[news.did], news.at, 0.7)
 		# A lifted batch tipping into a hotbox.
 		"fried":
 			if news.get("to_hotbox", 0) > 0:
@@ -261,7 +289,7 @@ func hear(news: Dictionary) -> void:
 			_sounds.play("car_door", 0.5)
 		# What's kept under the old name starts again under the new one.
 		"renamed":
-			for list in [_steps, _until_stroke, _until_chop, _strokes, _asleep]:
+			for list in [_steps, _until_stroke, _until_chop, _until_clang, _strokes, _asleep]:
 				list.erase(news.from)
 		"person":
 			var is_asleep: bool = state.people[news.name].asleep
@@ -308,6 +336,29 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	if grill != null:
 		_sounds.keep("sizzle", "sizzle", _sounds.loudness(grill) * 0.7, 1.0, grill)
 	_hear_fryers()
+	_hear_metal(seconds)
+
+
+# The fire in the nearest furnace with something in its pot, and friends at their spanners and bellows.
+func _hear_metal(seconds: float) -> void:
+	var fire: Variant = null
+	for id in _builds.furnaces:
+		var build: Variant = Session.state.builds.get(id)
+		if Smelting.is_furnace(build) and not Smelting.pot(build).is_empty():
+			var at := Plot.middle_of(build)
+			if fire == null or at.distance_squared_to(_sounds.ears) < fire.distance_squared_to(_sounds.ears):
+				fire = at
+	if fire != null:
+		_sounds.keep("furnace", "fire", _sounds.loudness(fire) * FURNACE_LOUD, 1.0, fire)
+	var working := _folks.at_metal()
+	for who in _until_clang.keys():
+		if not working.has(who):
+			_until_clang.erase(who)
+	for who in working:
+		_until_clang[who] = _until_clang.get(who, 0.0) - seconds
+		if _until_clang[who] <= 0.0:
+			_until_clang[who] = _luck.randf_range(0.7, 1.1)
+			_sounds.play_at("chisel" if working[who][1] == "spanner" else "cloth", working[who][0], 0.35)
 
 
 # The nearest MOST_FRYERS fryers' oil by its cue, and one smoke alarm for each zone with food about to burn in it. An alarm
@@ -389,6 +440,28 @@ func step_in_town(seconds: float, weather: WeatherView, shut: float) -> void:
 	var heard := weather_at(weather.wet, weather.heavy, weather.storm, shut)
 	for name in heard:
 		_sounds.keep(name, name, heard[name])
+
+
+# In the mine: boots, and the yard's weather and bush, which fade as I go in. underground is how dark it is, from 0 to 1. In there it's
+# only boots on stone, and a drip now and then from somewhere in the tunnels.
+func step_in_mine(seconds: float, hour: float, weather: WeatherView, underground: float) -> void:
+	_now += seconds
+	_hear_boots({}, mine_underfoot)
+	var open := 1.0 - underground
+	var heard := weather_at(weather.wet, weather.heavy, weather.storm, 0.0)
+	for name in heard:
+		_sounds.keep(name, name, heard[name] * open)
+	if underground < 0.5:
+		_hear_bush(seconds, fposmod(hour, 24.0), weather.wet)
+	_until_drip -= seconds * underground
+	if _until_drip <= 0.0:
+		_until_drip = _luck.randf_range(DRIPS_EVERY.x, DRIPS_EVERY.y)
+		_sounds.play_at("drip", _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(DRIPS_FROM.x, DRIPS_FROM.y), DRIPS_LOUD)
+
+
+# What boots sound like in the mine: gravel in the yard, and stone past the mouth.
+static func mine_underfoot(at: Vector2) -> String:
+	return "step_stone" if Mine.is_underground(at) else "step_gravel"
 
 
 # What boots sound like in town: boards in the shops, the footpaths and the road like stone, gravel out the back and grass
@@ -503,13 +576,17 @@ func _hear_road() -> void:
 		_sounds.keep("tyres %d" % one.id, "tyres", loud * pace * 0.6, (0.7 + 0.3 * pace) * bend, one.at)
 
 
-# Nobody stops for someone on the road, but they let them know.
+# Nobody stops for someone on the road, but they let them know: someone in their lane, near enough to be hit, and not someone
+# standing on the line between the lanes.
+const TOOT_ACROSS := Traffic.HALF_WIDE + Walking.ELBOW + 0.3
+
+
 func _toot(one: Dictionary) -> void:
 	if absf(one.speed) < Rescue.HURTS_FROM or one.kind == "ambulance" or _now - _tooted.get(one.id, -TOOTS_AGAIN) < TOOTS_AGAIN:
 		return
 	for at: Vector2 in _folks.places().values():
 		var ahead: float = (at.x - one.at.x) * one.way
-		if at.y < Plot.ROAD_EDGE and absf(at.y - one.at.y) < 1.7 and ahead > 2.0 and ahead < TOOTS_FROM:
+		if at.y < Plot.ROAD_EDGE and absf(at.y - one.at.y) < TOOT_ACROSS and ahead > 2.0 and ahead < TOOTS_FROM:
 			_tooted[one.id] = _now
 			_sounds.play_at("toot", one.at, 1.2, 0.72 if one.kind in BIG else one.own)
 			return

@@ -24,6 +24,16 @@ static func save_turn(turn: int, path := SETTINGS_FILE) -> void:
 	_keep("eighths", posmod(turn, Iso.TURNS), path)
 
 
+# Whether the list of who's here is folded up to its heading. Open unless it's been folded.
+static func load_people_folded(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	return file.load(path) == OK and file.get_value(PART, "people_folded", false) == true
+
+
+static func save_people_folded(is_folded: bool, path := SETTINGS_FILE) -> void:
+	_keep("people_folded", is_folded, path)
+
+
 # Whether Discord shows what I'm doing and lets friends join. On unless it's been turned off.
 static func load_discord(path := SETTINGS_FILE) -> bool:
 	var file := ConfigFile.new()
@@ -58,6 +68,43 @@ static func load_friends_of_friends(path := SETTINGS_FILE) -> bool:
 
 static func save_friends_of_friends(on: bool, path := SETTINGS_FILE) -> void:
 	_keep("friends_of_friends", on, path)
+
+
+# Whether, while I host, friends get no Join button on anyone in the game, in Steam or Discord. Invites, join codes and
+# the address work either way. On unless it's been turned off.
+static func load_invite_only(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "invite_only", true) != false
+
+
+static func save_invite_only(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("invite_only", on, path)
+
+
+# Whether new land I host starts with the first-days guide. On unless it's been turned off.
+static func load_guide(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return true
+	return file.get_value(PART, "guide", true) != false
+
+
+static func save_guide(on: bool, path := SETTINGS_FILE) -> void:
+	_keep("guide", on, path)
+
+
+# Whether this PC's been told, the first time down the mine, that Settings has Brighter underground.
+static func load_told_of_dark(path := SETTINGS_FILE) -> bool:
+	var file := ConfigFile.new()
+	if file.load(path) != OK:
+		return false
+	return file.get_value(PART, "told_of_dark", false) == true
+
+
+static func save_told_of_dark(path := SETTINGS_FILE) -> void:
+	_keep("told_of_dark", true, path)
 
 
 # How the window was when the game was last left: its size when it's neither maximised nor filling the screen (or null,

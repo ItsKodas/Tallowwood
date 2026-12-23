@@ -6,7 +6,8 @@ extends RefCounted
 # state.prepping is {name: {id, dish, left, of}}: who's at a prep table, making what, with how many seconds to go out of how
 # many. That's staff, who wait out a bar. Players make a lot by hand on their own PC instead: {id, dish, by_hand, took, lot},
 # with how long it's taken so far and which lot in a row it is, and done and again once they've said it's packed. A person's
-# plates are what's in their hands, and old_plates which of those are from yesterday. warm has one {dish, cold_at, dries} for
+# plates are what's in their hands, old_plates which of those are from yesterday, and home_plates which were made with food
+# made here (Ages.HOME), which drivers tip for. warm has one {dish, cold_at, dries} for
 # each hot dish in plates: see Hot.out_of_hotbox. Missing is []. A counter's ticket is {id, dish}: who's at the front and what
 # they want, with order at a till that takes orders only, or for a goods buyer {id, item, many}.
 #
@@ -136,22 +137,40 @@ func _finish(name: String, job: Dictionary) -> void:
 	var table: Dictionary = home.state.builds[job.id]
 	var recipe: Dictionary = Dishes.RECIPES[job.dish]
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(table), cooks_from(home.state, table))
-	if not pockets.take(recipe.takes):
+	var took := {}
+	if not pockets.take(recipe.takes, took):
 		_stop(name, Dishes.RAN_OUT)
 		return
 	if fridge_room(home.state, table, job.dish) < recipe.gives:
 		_stop(name, Dishes.NO_FRIDGE)
 		return
 	pockets.keep()
+	home.staff.worth.turned(recipe.takes, job.dish, recipe.gives)
+	home.staff.worth.made(name, job.dish, recipe.gives)
 	var left: int = recipe.gives
+	var like := Ages.stamp(job.dish, "fridge")
+	if is_home_batch(took):
+		like[Ages.HOME] = true
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
 		var slots: Array = home.state.builds[id].slots.duplicate(true)
-		left = Bag.put(slots, job.dish, left, Ages.stamp(job.dish, "fridge"))
+		left = Bag.put(slots, job.dish, left, like)
 		home.set_build(id, {"slots": slots})
 		if left == 0:
 			break
 	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
 	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)})
+
+
+# Whether a lot made from what Pockets.take took ({item: records}) is made here: only if it took something that could be made
+# here (our oven makes it, see Baking.is_home), and every one of those it took was.
+static func is_home_batch(took: Dictionary) -> bool:
+	var markable := took.keys().filter(Baking.is_home)
+	if markable.is_empty():
+		return false
+	return markable.all(func(item):
+		var records: Array = took[item]
+		var many: int = records.reduce(func(sum, record): return sum + int(record.get("count", 0)), 0)
+		return many > 0 and Ages.home_count(records) == many)
 
 
 # The fridges a table puts what it makes in. In a zone with a counter or bell, the zone's, nearest first, then the back
@@ -268,7 +287,9 @@ func take_plate(name: String, id: int, dish: String) -> String:
 	home.set_build(id, {"slots": out.slots})
 	free_off_hand(name)
 	var old: Array = state.people[name].get("old_plates", [])
-	var change := {"plates": plates + [dish], "old_plates": old + [dish] if out.is_old else old}
+	var home_made: Array = state.people[name].get("home_plates", [])
+	var change := {"plates": plates + [dish], "old_plates": old + [dish] if out.is_old else old,
+		"home_plates": home_made + [dish] if out.is_home else home_made}
 	if out.has("hot"):
 		change["warm"] = state.people[name].get("warm", []) + [Hot.out_of_hotbox(out.hot, state.get("cook_clock", 0.0)).merged({"dish": dish})]
 	home.set_person(name, change)
@@ -304,7 +325,7 @@ static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
 	var took := []
 	if Bag.take(slots, dish, 1, took) == 0:
 		return {}
-	var out := {"slots": slots, "is_old": Ages.day_of(took[0]) < Ages.today}
+	var out := {"slots": slots, "is_old": Ages.day_of(took[0]) < Ages.today, "is_home": Ages.is_home(took[0])}
 	if Dishes.is_hot(dish):
 		out["hot"] = float(took[0].get("hot", 0.0))
 	return out
@@ -312,9 +333,12 @@ static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
 
 # A plate back in a fridge, as old as it was: made yesterday, or today. {slots} for the fridge after, or empty when there's
 # no room.
-static func plate_in(fridge: Dictionary, dish: String, is_old: bool) -> Dictionary:
+static func plate_in(fridge: Dictionary, dish: String, is_old: bool, is_home := false) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
-	if Bag.put(slots, dish, 1, {"day": Ages.today - 1 if is_old else Ages.today}) > 0:
+	var like := {"day": Ages.today - 1 if is_old else Ages.today}
+	if is_home:
+		like[Ages.HOME] = true
+	if Bag.put(slots, dish, 1, like) > 0:
 		return {}
 	return {"slots": slots}
 
@@ -331,6 +355,7 @@ func put_plates(name: String, id: int) -> String:
 		return off
 	var fridge: Dictionary = state.builds[id].duplicate()
 	var old: Array = state.people[name].get("old_plates", []).duplicate()
+	var home_made: Array = state.people[name].get("home_plates", []).duplicate()
 	var warm: Array = state.people[name].get("warm", []).duplicate()
 	var still := []
 	var refused := false
@@ -350,20 +375,21 @@ func put_plates(name: String, id: int) -> String:
 				still.append(dish)
 				dried = true
 				continue
-			into = hot_in(fridge, dish, warm[which])
+			into = hot_in(fridge, dish, warm[which], dish in home_made)
 		else:
-			into = plate_in(fridge, dish, dish in old)
+			into = plate_in(fridge, dish, dish in old, dish in home_made)
 		if into.is_empty():
 			still.append(dish)
 			was_full = true
 			continue
 		went_in = true
 		old.erase(dish)
+		home_made.erase(dish)
 		if which >= 0:
 			warm.remove_at(which)
 		fridge.merge(into, true)
 	home.set_build(id, {"slots": fridge.slots})
-	var change := {"plates": still, "old_plates": old}
+	var change := {"plates": still, "old_plates": old, "home_plates": home_made}
 	if state.people[name].has("warm"):
 		change["warm"] = warm
 	home.set_person(name, change)
@@ -381,9 +407,12 @@ static func _goes_back(warm: Array, dish: String) -> int:
 
 
 # A hot plate into a hotbox, drying when it would have: {slots} for it after, or empty when there's no room.
-static func hot_in(hotbox: Dictionary, dish: String, plate: Dictionary) -> Dictionary:
+static func hot_in(hotbox: Dictionary, dish: String, plate: Dictionary, is_home := false) -> Dictionary:
 	var slots: Array = hotbox.slots.duplicate(true)
-	if Bag.put(slots, dish, 1, {"day": Ages.today, "hot": Hot.into_hotbox(plate)}) > 0:
+	var like := {"day": Ages.today, "hot": Hot.into_hotbox(plate)}
+	if is_home:
+		like[Ages.HOME] = true
+	if Bag.put(slots, dish, 1, like) > 0:
 		return {}
 	return {"slots": slots}
 
@@ -395,7 +424,7 @@ func serve(name: String, id: int) -> String:
 	if not state.builds.has(id) or not Dishes.is_serving_spot(state, state.builds[id]):
 		return Homestead.NONSENSE
 	var counter: Dictionary = state.builds[id]
-	if not Dishes.is_behind(state, counter, home.spot_of(name)):
+	if not Dishes.can_serve_from(state, counter, home.spot_of(name)):
 		return Dishes.NOT_BEHIND_BELL if counter.what == "bell" else Dishes.NOT_BEHIND
 	if counter.get("ticket") == null:
 		var by: String = counter.get("served_by", "")
@@ -424,18 +453,21 @@ func serve(name: String, id: int) -> String:
 	# Yesterday's goes first.
 	var old: Array = state.people[name].get("old_plates", []).duplicate()
 	old.erase(dish)
-	change.merge({"plates": plates, "old_plates": old})
+	var home_made: Array = state.people[name].get("home_plates", []).duplicate()
+	var is_home := home_made.has(dish)
+	home_made.erase(dish)
+	change.merge({"plates": plates, "old_plates": old, "home_plates": home_made})
 	home.set_person(name, change)
-	hand_over(name, id, dish)
+	hand_over(name, id, dish, is_home)
 	return ""
 
 
-# Paid for and on its way to a seat. Staff come here straight from the fridge.
-func hand_over(name: String, id: int, dish: String) -> void:
+# Paid for and on its way to a seat. Staff come here straight from the fridge. A plate made here gets a tip on top.
+func hand_over(name: String, id: int, dish: String, is_home := false) -> void:
 	var home := _home()
 	var state := home.state
 	var counter: Dictionary = state.builds[id]
-	var paid := Dishes.price(dish)
+	var paid := Dishes.price(dish) + (Ages.HOME_TIP if is_home else 0)
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid
@@ -443,6 +475,7 @@ func hand_over(name: String, id: int, dish: String) -> void:
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.change({"do": "money", "money": state.money + paid})
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name})
+	home.traffic.count_fed(who)
 	home.traffic.served(who)
 
 
@@ -460,7 +493,7 @@ func hand_over_goods(name: String, id: int) -> String:
 		return Traffic.OUT
 	for item in basket:
 		if item != ticket.item:
-			home.sell_goods(item, basket[item], id, name)
+			home.sell_goods(item, basket[item], id, name, true)
 	home.set_build(id, {"ticket": null, "served_by": name})
 	home.traffic.served(ticket.id)
 	return ""
@@ -513,7 +546,7 @@ func spoil() -> int:
 		var carry := home.carried(name)
 		var left := Carry.put(carry, Ages.ROTTEN, plates.size())
 		home.set_carried(name, carry)
-		home.set_person(name, {"plates": [], "old_plates": [], "warm": []})
+		home.set_person(name, {"plates": [], "old_plates": [], "home_plates": [], "warm": []})
 		var spot: Variant = home.spot_of(name) if home.state.people[name].here and home.has_spot(name) else null
 		if left > 0 and spot != null:
 			for spilled in home.spill(name, {Ages.ROTTEN: left}):

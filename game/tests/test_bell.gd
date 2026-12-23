@@ -19,10 +19,9 @@ func piece(at: Vector2i, what: String) -> void:
 	land.change({"do": "piece", "at": at, "piece": {"what": what, "drew": SAM, "built": SAM}})
 
 
-# A bell from slot 0, with one put there first if it's empty. Gives its id, or the reason it couldn't.
+# A bell from slot 0, put there first. Gives its id, or the reason it couldn't.
 func set_bell(args: Dictionary) -> Variant:
-	if land.state.people[SAM].bar[0] == null:
-		give(SAM, {"bell": 1})
+	land.state.people[SAM].bar[0] = {"item": "bell", "count": 1}
 	var why := land.request(SAM, "set_down", {"slot": 0, "cell": Vector2i(args.at.floor()) if args.has("at") else Vector2i.ZERO, "turn": 0}.merged(args, true))
 	if why != "":
 		return why
@@ -67,9 +66,9 @@ func test_taking_its_table_or_window_down_gives_it_back(t):
 	t.ok(on_table is int, "%s" % [on_table])
 	land.take_changes()
 	t.eq(land.request(SAM, "take_down", {"id": table}), "", "")
-	t.eq([bar_count(SAM, "bell"), land.state.builds.has(on_table)], [1, false], "the bell comes back")
+	t.eq([bar_count(SAM, "bell"), bar_count(SAM, "planks"), land.state.builds.has(on_table)], [0, 2, false], "the bell's planks come back")
 	var news := land.take_changes().filter(func(one): return one.do == "removed")
-	t.eq(news[0].gives.keys(), ["bell", "wood"], "the bell first")
+	t.eq(news[0].gives.keys(), ["planks", "wood"], "the bell's first")
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	room()
 	land.stand(SAM, Vector2(24.5, 8.5))
@@ -77,8 +76,8 @@ func test_taking_its_table_or_window_down_gives_it_back(t):
 	t.ok(on_ledge is int, "%s" % [on_ledge])
 	land.take_changes()
 	t.eq(land.request(SAM, "take_piece", {"at": HATCH}), "", "")
-	t.eq([bar_count(SAM, "bell"), bar_count(SAM, "planks"), land.state.builds.has(on_ledge)], [1, 3, false], "the bell, then the window's planks")
-	t.eq(land.take_changes().filter(func(one): return one.do == "piece_removed")[0].gives.keys(), ["bell", "planks"], "")
+	t.eq([bar_count(SAM, "bell"), bar_count(SAM, "planks"), land.state.builds.has(on_ledge)], [0, 5, false], "the bell's planks and the window's")
+	t.eq(land.take_changes().filter(func(one): return one.do == "piece_removed")[0].gives, {"planks": 5}, "")
 	# Swapped for a window with a lower ledge, it's handed over too.
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	piece(HATCH, "serving_window")
@@ -87,7 +86,7 @@ func test_taking_its_table_or_window_down_gives_it_back(t):
 	give(SAM, {"planks": 2})
 	land._time += 1.0
 	t.eq(land.request(SAM, "build_piece", {"at": HATCH}), "", "")
-	t.eq([bar_count(SAM, "bell"), land.state.builds.has(again)], [1, false], "")
+	t.eq([bar_count(SAM, "bell"), land.state.builds.has(again)], [0, false], "")
 
 
 # The three places a bell goes, each with an open board near its front: {bell, front, behind}, where front is the first
@@ -315,7 +314,7 @@ func test_taking_the_window_down_sends_the_queue_away(t):
 	land.set_person(SAM, {"bar": Bag.empty(Things.BAR)})
 	land.stand(SAM, at.behind)
 	t.eq(land.request(SAM, "take_piece", {"at": HATCH}), "", "")
-	t.eq(bar_count(SAM, "bell"), 1, "the bell's handed back")
+	t.eq(bar_count(SAM, "bell"), 0, "its planks are handed back, not the bell")
 	var gave_up: int = land.today.get("gave_up", 0)
 	drive(1.0)
 	t.eq(land.today.get("gave_up", 0), gave_up + 1, "")
@@ -353,7 +352,7 @@ func test_picked_up_with_someone_waiting(t):
 	t.ok(land.state.builds[at.bell].get("ticket") != null, "a ticket open")
 	land.stand(SAM, Vector2(25.5, 6.5))
 	t.eq(land.request(SAM, "take_down", {"id": at.bell}), "", "")
-	t.eq(bar_count(SAM, "bell"), 1, "in my hand")
+	t.eq([bar_count(SAM, "bell"), bar_count(SAM, "planks")], [0, 2], "what it cost")
 	var gave_up: int = land.today.get("gave_up", 0)
 	drive(1.0)
 	t.eq([land.today.get("gave_up", 0), is_anyone_queueing()], [gave_up + 1, false], "they give up")
@@ -381,7 +380,7 @@ func test_its_table_taken_down_with_someone_waiting(t):
 	t.ok(land.state.builds[at.bell].get("ticket") != null, "")
 	land.stand(SAM, Vector2(23.0, 5.0))
 	t.eq(land.request(SAM, "take_down", {"id": at.table}), "", "")
-	t.eq(bar_count(SAM, "bell"), 1, "the bell comes back")
+	t.eq(bar_count(SAM, "bell"), 0, "never the bell itself")
 	var gave_up: int = land.today.get("gave_up", 0)
 	drive(1.0)
 	t.eq([land.today.get("gave_up", 0), is_anyone_queueing()], [gave_up + 1, false], "")

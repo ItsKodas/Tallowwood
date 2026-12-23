@@ -72,7 +72,7 @@ func test_staff_keep_their_kind_by_car(t):
 	var highway := Highway.new()
 	PersonLook.body(Kinds.look_of(id, "trucker"))
 	var door := Traffic._door_of({"spot": 20.0, "kind": "car"})
-	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	highway.hear({"vehicles": PackedFloat32Array([id, 0, 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	t.eq(highway._shoppers[id].person.walk_style.stride, WalkStyle.of(id, "trucker").stride, "walks like a trucker")
 	t.eq(highway._shoppers[id].person._look, Kinds.look_of(id, "trucker"), "and looks like one")
 	highway.free()
@@ -196,7 +196,7 @@ func test_bad_known_is_mended(t):
 	t.eq(land.state.known[5].look.pants, RestTalk.look_of(5).pants, "a missing field")
 	t.eq(land.state.known[5].look.color, odd.color, "a soft shade stays")
 	for id in [6, 7]:
-		t.eq(land.state.known[id], {"kind": Kinds.of(id, "car"), "look": RestTalk.look_of(id)}, "%d: as before kinds" % id)
+		t.eq(land.state.known[id], {"kind": Kinds.of(id, "car"), "look": RestTalk.look_of(id), "name": RestTalk.old_name_of(id)}, "%d: as before kinds" % id)
 	var save_again := land.saved()
 	save_again.state.known = "nonsense"
 	land = Homestead.new(save_again.state, save_again.today)
@@ -211,7 +211,7 @@ func test_chat_portrait_matches_the_body(t):
 	var highway := Highway.new()
 	var door := Traffic._door_of({"spot": 20.0, "kind": "ute"})
 	PersonLook.body(Kinds.look_of(id, "farmer"))
-	highway.hear({"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("ute"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
+	highway.hear({"vehicles": PackedFloat32Array([id, Traffic.LENGTHS.keys().find("ute"), 20.0, Plot.LAYBY, 0.0, -1, Traffic.PARKED, 20.0, 0.0, 0.0, -1.0, 0.0]), "people": PackedFloat32Array([id, door.x, door.y, 0.0, -1, -1.0])})
 	t.eq(highway.vehicle_kind(id), "ute", "")
 	t.eq(highway.look_of(id), highway._shoppers[id].person._look, "the face in the chat is who's sitting there")
 	t.eq(highway.look_of(id), Kinds.look_of(id, "farmer"), "a farmer")

@@ -278,3 +278,35 @@ func test_why_a_counter_is_closed(t):
 	var outside := Vector2i(Dishes.queue_spots(state, state.builds[2])[0].floor())
 	state.walls[Edges.between(inside, outside)] = {"what": "timber_wall"}
 	t.eq(Dishes.why_counter_closed(state, 2), Dishes.FRONT_SHUT, "walled in")
+
+
+# A player serves from near behind the counter, not only its one tile: the tiles either side and the row behind do, the
+# counter's front never does.
+func test_a_player_serves_from_near_behind(t):
+	kitchen()
+	var build: Dictionary = land.state.builds[counter]
+	var back := Dishes.behind(land.state, build)
+	var middle := Plot.middle_of(build)
+	var out := (middle - back).normalized()
+	var aside := Vector2(-out.y, out.x)
+	for spot in [back, back + aside, back - aside, back - out, back - out + aside * 0.9]:
+		t.ok(Dishes.can_serve_from(land.state, build, spot), "from %s" % [spot - back])
+	for spot in [middle + out * 0.9, middle + out * 0.9 + aside, back + aside * 1.6, back - out * 1.6, middle + aside]:
+		t.ok(not Dishes.can_serve_from(land.state, build, spot), "not from %s" % [spot - back])
+	# A wall behind the server's tile, or beside it, shuts off what's past it.
+	var walls: Dictionary = land.state.get_or_add("walls", {})
+	var here := Vector2i(back.floor())
+	walls[Edges.between(here, Vector2i((back - out).floor()))] = {"what": "timber_wall"}
+	walls[Edges.between(here, Vector2i((back + aside).floor()))] = {"what": "timber_wall"}
+	t.ok(not Dishes.can_serve_from(land.state, build, back - out), "not through the wall behind")
+	t.ok(not Dishes.can_serve_from(land.state, build, back + aside), "nor the one beside")
+	t.ok(Dishes.can_serve_from(land.state, build, back - aside) and Dishes.can_serve_from(land.state, build, back), "the open side still does")
+	walls.clear()
+	land.state.people[SAM].plates = ["garden_salad"]
+	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
+	drive(60.0)
+	land._spots[SAM] = middle + out * 0.9
+	t.eq(land.request(SAM, "serve", {"id": counter}), Dishes.NOT_BEHIND, "not from the front")
+	land._spots[SAM] = back + aside
+	t.eq(land.request(SAM, "serve", {"id": counter}), "", "from the tile beside")
+

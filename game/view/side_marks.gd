@@ -188,10 +188,10 @@ func _draw_tiles(tiles: Dictionary) -> void:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for cell in tiles:
 		var box := Rect2(Vector2(cell), Vector2.ONE).grow(-INSET)
-		_add(tool, box, Color(tiles[cell], FILL))
+		add_box(tool, box, Color(tiles[cell], FILL))
 		for edge in [Rect2(box.position, Vector2(box.size.x, THICK)), Rect2(box.position + Vector2(0.0, box.size.y - THICK), Vector2(box.size.x, THICK)),
 				Rect2(box.position + Vector2(0.0, THICK), Vector2(THICK, box.size.y - THICK * 2.0)), Rect2(box.position + Vector2(box.size.x - THICK, THICK), Vector2(THICK, box.size.y - THICK * 2.0))]:
-			_add(tool, edge, Color(EDGE, LINE))
+			add_box(tool, edge, Color(EDGE, LINE))
 	_tiles.mesh = tool.commit()
 
 
@@ -229,7 +229,8 @@ static func arrow_shape(way: Vector2) -> PackedVector2Array:
 		tail - across * ARROW_STEM / 2.0, neck - across * ARROW_STEM / 2.0, neck - across * ARROW_WIDE / 2.0])
 
 
-static func _add(tool: SurfaceTool, box: Rect2, color: Color) -> void:
+# A flat box on the ground.
+static func add_box(tool: SurfaceTool, box: Rect2, color: Color) -> void:
 	for spot in [box.position, Vector2(box.end.x, box.position.y), box.end, box.position, box.end, Vector2(box.position.x, box.end.y)]:
 		tool.set_color(color)
 		tool.add_vertex(Vector3(spot.x, HIGH, spot.y))

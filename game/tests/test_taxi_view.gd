@@ -33,12 +33,10 @@ static func pose(in_state: Dictionary, now: float, place: String, cars := []) ->
 
 func test_app_says_whats_happening(t):
 	var day := 3
-	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}, "last": {}}}
-	t.eq(TaxiApp.status(state), "Waiting by the road: 0:22")
-	t.eq(TaxiApp.in_town_line(["Sam", "Jo"]), "In town: Sam and Jo")
-	t.eq(TaxiApp.in_town_line([]), "Nobody's in town.")
+	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}}}
+	t.eq(TaxiApp.status(state), "Waiting by the road for town: 0:22")
 	state.taxi.out = {"doing": "coming", "at": day * 24 + 9.2, "until": day * 24 + 9.2}
-	t.eq(TaxiApp.status(state), "On its way")
+	t.eq(TaxiApp.status(state), "On its way, to go to town")
 	state.taxi.out = {"doing": "going", "at": day * 24 + 9.3, "until": day * 24 + 9.1}
 	t.eq(TaxiApp.status(state), "On the road to town")
 	state.taxi.out = {}
@@ -46,9 +44,9 @@ func test_app_says_whats_happening(t):
 
 
 func test_late_ring_says_how_long_in_town(t):
-	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes in town.", "a ring at 3:35 pm")
-	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes in town.", "at 3 on the dot")
-	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes in town.", "rounded down to 5")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes before the shops shut.", "a ring at 3:35 pm")
+	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes before the shops shut.", "at 3 on the dot")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes before the shops shut.", "rounded down to 5")
 	t.eq(TaxiApp.late_line(a_day(14.9), SAM), "", "only after 3 pm")
 	t.eq(TaxiApp.late_line(a_day(16.0), SAM), "", "nor once Wal's stopped running to town")
 	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)}), SAM), "", "nor once one's coming")
@@ -63,7 +61,7 @@ func test_late_ring_says_how_long_in_town(t):
 
 func test_ring_is_greyed_with_the_reason(t):
 	t.eq(TaxiApp.why_not(a_day(9.0), SAM), "")
-	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.NOT_RUNNING)
+	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.not_running(Town.IN_TOWN))
 	t.eq(TaxiApp.why_not(a_day(9.0, {"out": cab("waiting", 3 * 24 + 9.0, 3 * 24 + 9.4)}), SAM), Taxi.WAITING)
 	var poor := a_day(9.0)
 	poor.money = 9
@@ -114,7 +112,7 @@ func test_coming_shows_while_it_would_buy_time(t):
 	t.ok(CabStrip.shows_coming(held, JO, later, cap), "a press now holds it longer")
 	var still := at + 20.0 * second
 	t.ok(CabStrip.shows_coming(held, JO, still, cap), "while my hold's still on, a press now holds it longer")
-	t.ok(not CabStrip.shows_coming(held, JO, still, at + Taxi.WAITS + 2.0 * second), "but not when the day's last cab can't wait")
+	t.ok(not CabStrip.shows_coming(held, JO, still, at + Taxi.WAITS + 2.0 * second), "but not when the cab can't wait any longer")
 	var most := cab("waiting", at, at + Taxi.HOLDS_AT_MOST, {"holds": {JO: at + Taxi.HOLDS_AT_MOST}})
 	t.ok(not CabStrip.shows_coming(most, JO, at + Taxi.HOLDS_AT_MOST - 1.0 * second, cap), "nor past how long Wal waits at most")
 	# A hold that's run out is as good as none.
@@ -131,10 +129,10 @@ func test_coming_shows_while_it_would_buy_time(t):
 	land.state.taxi.out.merge({"doing": "waiting", "at": Pages.now(land.state), "until": Pages.now(land.state) + Taxi.WAITS}, true)
 	t.eq(land.request(JO, "taxi_coming", {}), "")
 	var now := Pages.now(land.state)
-	t.ok(not CabStrip.shows_coming(land.state.taxi.out, JO, now, Taxi.today_at(land.state, Taxi.LEAVES_BY)), "pressed")
+	t.ok(not CabStrip.shows_coming(land.state.taxi.out, JO, now, Taxi.latest(land.state, "out")), "pressed")
 	var until: float = land.state.taxi.out.until
 	land.state.hour += Taxi.WAITS - 1.0 * second
-	t.ok(CabStrip.shows_coming(land.state.taxi.out, JO, Pages.now(land.state), Taxi.today_at(land.state, Taxi.LEAVES_BY)), "later")
+	t.ok(CabStrip.shows_coming(land.state.taxi.out, JO, Pages.now(land.state), Taxi.latest(land.state, "out")), "later")
 	t.eq(land.request(JO, "taxi_coming", {}), "")
 	t.ok(land.state.taxi.out.until > until + 3.0 * second, "and pressing then did hold it longer")
 
@@ -164,19 +162,20 @@ func test_the_cab_rolls_in_waits_and_rolls_on(t):
 	var at := day + 9.0
 	var state := a_day(9.0, {"out": cab("coming", at, at)})
 	var second := 1.0 / Day.SECONDS_AN_HOUR
-	t.eq(pose(state, at - (CabLook.IN_SIGHT + 1.0) * second, Town.STOP), {}, "not yet in sight")
+	t.eq(pose(state, at - (CabLook.COMES_FROM + 1.0) * second, Town.STOP), {}, "not yet in sight")
 	# It comes with the traffic, nose first: along the near lane from the east, then eases off onto the verge at the stand.
 	var first: Dictionary = pose(state, at - (CabLook.IN_SIGHT - 0.001) * second, Town.STOP)
 	t.near(first.at.y, Plot.NEAR_LANE, "in the near lane: %s" % [first])
-	t.ok(first.at.x > CabLook.PULLS_OFF, "east of where it pulls off")
+	var pulls_off := Taxi.STAND.x + CabLook.PULLS_OFF + 1.0
+	t.ok(first.at.x > pulls_off, "east of where it pulls off")
 	var was: Dictionary = first
 	var on_the_verge := false
 	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0) - 1, -1, -1):
 		var now: Dictionary = pose(state, at - tenth / 10.0 * second, Town.STOP)
-		t.near(now.facing, PI, "facing -x all the way")
+		t.ok(absf(angle_difference(now.facing, PI)) < deg_to_rad(40.0), "nose first all the way: %s" % [now])
 		t.ok(now.at.x < was.at.x, "always on, never back: %s then %s" % [was, now])
-		t.ok(now.at.y >= was.at.y - 0.0001, "only ever towards the verge")
-		if now.at.x > CabLook.PULLS_OFF:
+		t.ok(now.at.y >= was.at.y - 0.05, "only ever towards the verge")
+		if now.at.x > pulls_off:
 			t.near(now.at.y, Plot.NEAR_LANE, "in the lane till it pulls off")
 		on_the_verge = on_the_verge or absf(now.at.y - Taxi.STAND.y) < 0.01 and now.at.x > Taxi.STAND.x + 0.01
 		was = now
@@ -199,67 +198,44 @@ func test_the_cab_rolls_in_waits_and_rolls_on(t):
 	state.taxi.out = cab("going", at + 0.7, at + 0.5)
 	var going: Dictionary = pose(state, at + 0.5 + 1.0 * second, Town.STOP)
 	t.ok(going.at.x < Taxi.STAND.x, "rolling on west: %s" % [going])
-	t.eq(pose(state, at + 0.5 + 4.0 * second, Town.STOP), {}, "and out of sight")
+	t.eq(pose(state, at + 0.5 + 7.0 * second, Town.STOP), {}, "and out of sight")
 
 
-func test_with_no_traffic_it_comes_in_the_lane_from_just_past_the_land(t):
+func test_with_no_traffic_it_comes_in_the_lane_from_as_soon_as_its_rung(t):
 	var at := 3 * 24.0 + 9.0
 	var second := 1.0 / Day.SECONDS_AN_HOUR
 	var state := a_day(9.0, {"out": cab("coming", at, at)})
-	t.ok(CabLook.lane_is_clear([]), "nothing on the road")
-	var first: Dictionary = pose(state, at - (CabLook.IN_SIGHT - 0.001) * second, Town.STOP)
-	t.ok(absf(first.at.x - 9.5) <= 0.5, "from about x 9.5, at the road's speed: %s" % [first])
+	var first: Dictionary = pose(state, at - (CabLook.COMES_FROM - 0.001) * second, Town.STOP)
+	t.ok(first.at.x > Taxi.STAND.x + 20.0, "from well back, at the road's speed: %s" % [first])
 	t.near(first.at.y, Plot.NEAR_LANE, "in the near lane")
 	t.near(first.facing, PI, "nose first")
-	# Cars that aren't in its way leave the lane clear.
-	t.ok(CabLook.lane_is_clear([{"at": Vector2(3.0, Plot.FAR_LANE)}]), "one in the far lane")
-	t.ok(CabLook.lane_is_clear([{"at": Vector2(CabLook.FROM_X + CabLook.CLEAR_BEHIND + 2.0, Plot.NEAR_LANE)}]), "one well back")
-	t.ok(CabLook.lane_is_clear([{"at": Vector2(Taxi.STAND.x - 6.0, Plot.NEAR_LANE)}]), "one gone on past")
+	# Cars that aren't in its way change nothing.
+	for car in [Vector2(3.0, Plot.FAR_LANE), Vector2(40.0, Plot.NEAR_LANE), Vector2(Taxi.STAND.x - 6.0, Plot.NEAR_LANE)]:
+		t.eq(CabLook._how_it_comes([{"at": car}], Taxi.STAND, CabLook.COMES_FROM), CabLook.COMES[0], "a car at %s" % car)
 
 
-func test_a_car_in_the_lane_keeps_the_cab_off_it(t):
+# Cars can't see it, so it's the cab that keeps off them: coming, it brakes later or gets there a little early, and going, it
+# waits for the lane.
+func test_the_cab_keeps_off_a_car_in_the_lane(t):
 	var at := 3 * 24.0 + 9.0
 	var second := 1.0 / Day.SECONDS_AN_HOUR
 	var state := a_day(9.0, {"out": cab("coming", at, at)})
-	var behind := [{"at": Vector2(CabLook.FROM_X + 4.0, Plot.NEAR_LANE)}]
-	t.ok(not CabLook.lane_is_clear(behind), "a car a few tiles east")
-	t.ok(not CabLook.lane_is_clear([{"at": Vector2(-3.0, Plot.NEAR_LANE + 0.3)}]), "a car over its path")
-	# A semi's nose is well ahead of where it's drawn from.
-	var semi_at := CabLook.FROM_X + CabLook.CLEAR_BEHIND + 2.0
-	t.ok(CabLook.lane_is_clear([{"at": Vector2(semi_at, Plot.NEAR_LANE), "kind": "car"}]), "a car's nose there is clear")
-	t.ok(not CabLook.lane_is_clear([{"at": Vector2(semi_at, Plot.NEAR_LANE), "kind": "semi"}]), "a semi's nose isn't")
-	t.ok(not CabLook.lane_is_clear([{"at": Vector2(Taxi.STAND.x - CabLook.CLEAR_AHEAD - 2.0, Plot.NEAR_LANE), "kind": "semi"}]), "nor its trailer still over the path")
-	# Setting off from the stand, only a car close behind can catch it up, so that car a few tiles east lets it into the lane.
-	t.ok(CabLook.lane_is_clear(behind, CabLook.SETS_OFF_FROM), "setting off, that car's far enough back")
-	t.ok(not CabLook.lane_is_clear([{"at": Vector2(CabLook.SETS_OFF_FROM + 4.0, Plot.NEAR_LANE)}], CabLook.SETS_OFF_FROM), "but not one close behind")
-	var leaving := a_day(9.0, {"out": cab("going", at + Taxi.RIDE, at)})
-	var off: Dictionary = pose(leaving, at + 2.4 * second, Town.STOP, behind)
-	t.ok(absf(off.at.y - Plot.NEAR_LANE) < CabLook.LANE_HALF / 2.0, "off up the lane ahead of it: %s" % [off])
-	var was := {}
-	for tenth in range(roundi(CabLook.IN_SIGHT * 10.0), -1, -1):
-		var now: Dictionary = pose(state, at - (tenth / 10.0 - 0.0001) * second, Town.STOP, behind)
-		t.ok(now.at.y > Plot.NEAR_LANE + CabLook.LANE_HALF, "never in the lane: %s" % [now])
-		t.near(now.facing, PI, "nose first")
-		if not was.is_empty():
-			t.ok(now.at.x < was.at.x and now.at.y >= was.at.y - 0.0001, "on towards the stand: %s then %s" % [was, now])
-		was = now
-	near_spot(t, pose(state, at, Town.STOP, behind).at, Taxi.STAND, "at the stand")
-	# The drawn cab decides as it comes into sight, and keeps to it once the car's gone by.
-	var look := CabLook.new()
 	var seen := {}
-	CabLook.follow_all([look], state, at - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, behind, seen)
-	t.ok(look.visible and look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "on the verge from the start: %s" % look.position)
-	CabLook.follow_all([look], state, at - 1.0 * second, Town.STOP, [], seen)
-	t.ok(look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "still: %s" % look.position)
-	# The next one, with the road clear, comes in the lane. And a cab home pulling up goes by the same rule.
-	state.taxi.out = {}
-	state.taxi.home = cab("going", at + 1.0, at + 1.0 - Taxi.RIDE)
-	CabLook.follow_all([look], state, at + 1.0 - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, [], seen)
-	t.near(look.position.z, Plot.NEAR_LANE, "the cab home in the lane")
-	state.taxi.home = cab("going", at + 2.0, at + 2.0 - Taxi.RIDE)
-	CabLook.follow_all([look], state, at + 2.0 - (CabLook.IN_SIGHT - 0.01) * second, Town.STOP, behind, seen)
-	t.ok(look.position.z > Plot.NEAR_LANE + CabLook.LANE_HALF, "the cab home kept off it: %s" % look.position)
-	look.free()
+	for tenth in range(roundi(CabLook.COMES_FROM * 10.0) - 1, -1, -1):
+		var car := {"at": Vector2(20.0 - (CabLook.COMES_FROM - tenth / 10.0) * Traffic.CRUISE, Plot.NEAR_LANE), "kind": "car"}
+		var all := CabLook.poses(state, at - tenth / 10.0 * second, Town.STOP, seen, [car])
+		t.eq(all.size(), 1, "in sight")
+		var road := Vector2(VehicleLook.LONG.car * Highway.SCALE, Highway.WIDE)
+		t.ok(not CabDrive.box(all[0]).overlaps(Box.of(car.at, road)), "never over it, %s s out: %s, %s" % [tenth / 10.0, all[0], car])
+	t.ok(seen.values().has(CabLook.COMES[2]), "it brakes later: %s" % [seen])
+	near_spot(t, CabLook.poses(state, at, Town.STOP, seen)[0].at, Taxi.STAND, "at the stand all the same")
+	# Setting off, a semi beside it keeps it there, blinking, until that's gone by.
+	var beside := [{"at": Vector2(0.0, Plot.NEAR_LANE), "kind": "semi"}]
+	state.taxi.out = cab("going", at + 1.0 + Taxi.RIDE, at + 1.0)
+	for tenth in 20:
+		near_spot(t, CabLook.poses(state, at + 1.0 + tenth / 10.0 * second, Town.STOP, seen, beside)[0].at, Taxi.STAND, "waiting, %s s on" % (tenth / 10.0))
+	CabLook.poses(state, at + 1.0 + 2.0 * second, Town.STOP, seen)
+	t.ok(CabLook.poses(state, at + 1.0 + 2.4 * second, Town.STOP, seen)[0].at.x < Taxi.STAND.x, "then off")
 
 
 func test_the_dropping_off_cab_gives_way(t):
@@ -272,15 +248,17 @@ func test_the_dropping_off_cab_gives_way(t):
 	state.taxi.out = cab("coming", at + 0.5, at + 0.5)
 	t.eq(pose(state, at + second, Town.STOP).get("key", ""), "home", "the cab to town isn't in sight yet: the one dropping off stays")
 	state.taxi.out = cab("coming", at + 2.0 * second, at + 2.0 * second)
-	t.eq(pose(state, at + second, Town.STOP).get("key", ""), "out", "the cab to town is in sight: the one dropping off isn't drawn")
+	var coming := CabLook.poses(state, at + second, Town.STOP).filter(func(one: Dictionary) -> bool: return one.key == "out")
+	t.ok(coming.size() == 1 and coming[0].at.x > Taxi.STAND.x + CabLook.BEHIND, "the cab to town is in sight: it pulls up behind: %s" % [coming])
 	state.taxi.out = cab("waiting", at, at + 0.5)
-	t.eq(pose(state, at + second, Town.STOP).get("key"), "out", "only one at the stand")
+	var both := CabLook.poses(state, at + second, Town.STOP).filter(func(one: Dictionary) -> bool: return one.at == Taxi.STAND)
+	t.eq(both.map(func(one: Dictionary) -> String: return one.key), ["out"], "only one at the stand")
 	# On the road home, it pulls up at the stop over its last seconds.
 	state.taxi.out = {}
 	state.taxi.home = cab("going", at, at - Taxi.RIDE)
-	t.eq(pose(state, at - (CabLook.IN_SIGHT + 1.0) * second, Town.STOP), {}, "")
+	t.eq(pose(state, at - (CabLook.COMES_FROM + 1.0) * second, Town.STOP), {}, "")
 	var pulling: Dictionary = pose(state, at - 1.0 * second, Town.STOP)
-	t.ok(pulling.at.x > Taxi.STAND.x and pulling.facing == PI, "pulling up nose first, from the east: %s" % [pulling])
+	t.ok(pulling.at.x > Taxi.STAND.x and absf(angle_difference(pulling.facing, PI)) < deg_to_rad(40.0), "pulling up nose first, from the east: %s" % [pulling])
 
 
 func test_a_cab_waits_at_the_rank(t):
@@ -301,7 +279,7 @@ func test_a_cab_waits_at_the_rank(t):
 	state.taxi.home = cab("going", at + Taxi.RIDE, at, {"riders": [JO]})
 	t.ok(pose(state, at + second, Town.IN_TOWN).at.x > Town.RANK.x, "rolling off")
 	t.eq(CabLook.poses(state, at + second, Town.IN_TOWN).size(), 1, "and none parked while it's on the road")
-	t.eq(pose(state, at + 5.0 * second, Town.IN_TOWN), {}, "gone home")
+	t.ok(CabLook.poses(state, at + 8.0 * second, Town.IN_TOWN).all(func(one: Dictionary) -> bool: return one.key != "home"), "gone home")
 	state.people[JO].erase("where")
 	state.taxi.home = cab("going", at, at + Taxi.DROPS_OFF)
 	t.ok(pose(state, at + second, Town.IN_TOWN).at.x < Town.RANK.x, "the next one pulls up for Sam")
@@ -328,14 +306,14 @@ func test_f_at_the_rank(t):
 	var state := a_day(9.0)
 	state.people[SAM].where = Town.IN_TOWN
 	var by_the_rank := Town.RANK + Vector2(0.0, -1.4)
-	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "")
-	t.ok(not TownHands.by_the_rank(state, SAM, Town.RANK + Vector2(8.0, -1.4)), "too far")
+	t.ok(Taxi.by_the_rank(state, SAM, by_the_rank), "")
+	t.ok(not Taxi.by_the_rank(state, SAM, Town.RANK + Vector2(8.0, -1.4)), "too far")
 	state.taxi.home = cab("going", at + Taxi.RIDE, at)
-	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "it's on the road")
+	t.ok(not Taxi.by_the_rank(state, SAM, by_the_rank), "it's on the road")
 	state.taxi.home = cab("going", at, at + Taxi.DROPS_OFF)
-	t.ok(TownHands.by_the_rank(state, SAM, by_the_rank), "a new one's there")
+	t.ok(Taxi.by_the_rank(state, SAM, by_the_rank), "a new one's there")
 	state.people[SAM].erase("where")
-	t.ok(not TownHands.by_the_rank(state, SAM, by_the_rank), "not from the stop")
+	t.ok(not Taxi.by_the_rank(state, SAM, by_the_rank), "not from the stop")
 
 
 # A real window, the smallest there is, with a unit to each pixel, so words are as big as they would be. After a frame: the
@@ -411,7 +389,7 @@ func test_the_app_rings_wal(t):
 	phone.refresh()
 	t.ok(app.ring_button.disabled, "greyed now")
 	t.eq(app.why.text, Taxi.ON_ITS_WAY, "with the reason")
-	t.eq(app.status_words.text, "On its way", "")
+	t.eq(app.status_words.text, "On its way, to go to town", "")
 	phone.free()
 	leave_small_window()
 
@@ -428,15 +406,16 @@ func test_the_whole_trip_on_screen(t):
 	land.state.hour = 9.0
 	land.change({"do": "money", "money": 100})
 	tell()
+	land.stand(SAM, BY_THE_CAB)
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
 	t.eq(land.state.taxi.out.doing, "waiting", "")
 	t.ok(main.cab_look.visible, "the cab's drawn")
-	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.STAND, "at the stand")
+	near_spot(t, Vector2(main.cab_look.position.x, main.cab_look.position.z), Taxi.stand_of(land.state), "at the stand")
 	t.ok(main.cab_strip.visible, "the strip shows at the stop")
 	# Walked over to it, facing the other way: F is something else.
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	main.folks.facing = 0.0
 	t.ok(not main.hands.can_hop_in(), "")
 	main.folks.facing = WEST
@@ -487,11 +466,12 @@ func test_a_friends_trip_in_the_news(t):
 	land.change({"do": "money", "money": 100})
 	tell()
 	var news: News = main.around.news
+	land.stand(JO, BY_THE_CAB)
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	tell()
-	t.ok("Jo rang Wal's Cabs. The cab's on its way." in news.showing(), "%s" % [news.showing()])
+	t.ok("Jo rang Wal's Cabs for town. The cab's on its way." in news.showing(), "%s" % [news.showing()])
 	await run_for(6.0)
-	land.stand(JO, BY_THE_CAB)
+	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
 	t.eq(land.request(JO, "taxi_go", {}), "")
 	tell()
@@ -502,7 +482,7 @@ func test_a_friends_trip_in_the_news(t):
 	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
 	# What Jo bought: a star in the bag, the bowser on tomorrow's pallet.
 	var town: Dictionary = land.state.town.duplicate(true)
-	town.trips[JO] = {"carried": ["neon_star"], "coming": ["find_bowser"]}
+	town.trips[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
 	land.change({"do": "town", "town": town})
 	land.stand(JO, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
 	var before := news.showing()
@@ -514,35 +494,65 @@ func test_a_friends_trip_in_the_news(t):
 	t.eq(Homestead.where_of(land.state, JO), Town.STOP, "home")
 	t.ok("Jo's back from town with a neon star. An old bowser's coming tomorrow." in news.showing(), "%s" % [news.showing()])
 	# A second trip the same day names only what came back from it.
-	t.eq(main.this_trip(JO), {"carried": ["neon_star"], "coming": ["find_bowser"]}, "")
-	main._trip_from[JO] = [1, 1]
-	t.eq(main.this_trip(JO), {"carried": [], "coming": []}, "")
+	t.eq(main.this_trip(JO), {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}, "")
+	main._trip_from[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
+	t.eq(main.this_trip(JO), {"carried": {}, "coming": {}}, "")
 	Session.changed.emit({"do": "delivered", "from": TownTrade.FROM, "by": JO, "id": 0, "buyers": [SAM, JO]})
-	t.ok("From town: Sam and Jo. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
+	t.ok("The things from town for Sam and Jo are here. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
 	close_main()
 
 
-# At a quarter to five, whoever's still in town hears the last cab's coming, on screen.
-func test_the_last_warning_shows_in_town(t):
+# A friend's trip in counts: getting home names only what they bought since they last got to town, seeds and all, and a trip
+# reset overnight, or one I never saw start, is named whole.
+func test_a_friends_trip_with_counts(t):
 	await open_main()
 	land.traffic._until_next = [1e9, 1e9]
 	land.arrive(JO, Looks.clean({"name": JO}))
 	land.stand(JO, Plot.START_SPOTS[1])
-	land.state.hour = Taxi.LAST_WARNING - 2.0 / 60.0
-	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
+	land.state.hour = 9.0
+	land.change({"do": "money", "money": 100})
 	tell()
-	await frames()
-	t.eq(main.folks.place, Town.IN_TOWN, "")
 	var news: News = main.around.news
-	t.ok(not TownWords.LAST_WARNING in news.showing(), "")
-	await run_for(3.0)
-	t.ok(TownWords.LAST_WARNING in news.showing(), "said to me in town: %s" % [news.showing()])
-	t.ok(news.is_visible_in_tree(), "and on screen")
-	await run_for(Taxi.LAST_HOME * 60.0 - land.state.hour * 60.0 + 0.5)
-	t.ok(TownWords.LAST in news.showing(), "the last cab: %s" % [news.showing()])
-	await frames()
-	t.ok(main.folks.is_riding(), "riding home")
-	t.near(news.over, main.hud.top_of_bar(), "the news sits over the hotbar, as ever")
+	land.stand(JO, BY_THE_CAB)
+	t.eq(land.request(JO, "ring_taxi", {}), "")
+	tell()
+	await run_for(6.0)
+	land.stand(JO, by_the_cab())
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	# What Jo bought on an earlier trip today.
+	var town: Dictionary = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 3}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	await run_for(22.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.IN_TOWN, "")
+	t.eq(main._trip_from.get(JO), {"carried": {"radish_seeds": 3}, "coming": {}}, "a copy of the trip so far")
+	# Five more radish seeds and a radio.
+	town = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 8, "wireless": 1}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	t.eq(main._trip_from.get(JO), {"carried": {"radish_seeds": 3}, "coming": {}}, "a copy, not the trip itself")
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 5, "wireless": 1}, "coming": {}}, "")
+	land.stand(JO, Town.to_sim(Town.RANK + Vector2(0.0, -1.4)))
+	t.eq(land.request(JO, "taxi_hop_in", {}), "")
+	t.eq(land.request(JO, "taxi_go", {}), "")
+	tell()
+	await run_for(11.0)
+	t.eq(Homestead.where_of(land.state, JO), Town.STOP, "home")
+	t.ok("Jo's back from town with some radish seeds and a radio." in news.showing(), "%s" % [news.showing()])
+	# After the overnight reset: fewer than _trip_from held, so the whole trip.
+	main._trip_from[JO] = {"carried": {"radish_seeds": 3}, "coming": {}}
+	town = land.state.town.duplicate(true)
+	town.trips[JO] = {"carried": {"radish_seeds": 2}, "coming": {}}
+	land.change({"do": "town", "town": town})
+	tell()
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 2}, "coming": {}}, "")
+	main._trip_from.erase(JO)
+	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 2}, "coming": {}}, "never saw Jo get there")
+	t.eq(main._trip_of("Kim"), {"carried": {}, "coming": {}}, "no trip")
+	t.eq(main.this_trip("Kim"), {"carried": {}, "coming": {}}, "")
 	close_main()
 
 
@@ -555,10 +565,11 @@ func test_the_cab_at_odd_moments(t):
 	land.state.hour = 9.0
 	land.change({"do": "money", "money": 100})
 	tell()
+	land.stand(SAM, BY_THE_CAB)
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	main.folks.facing = WEST
 	# A bell in my hand, its outline out: F still hops in, and the hint says so.
 	var bar := Bag.empty(Things.BAR)
@@ -567,7 +578,7 @@ func test_the_cab_at_odd_moments(t):
 	tell()
 	main.hands.pick_slot(0)
 	await frames()
-	main._pointer = main.screen.on_screen(Vector3(BY_THE_CAB.x + 2.0, 0.0, BY_THE_CAB.y + 2.0))
+	main._pointer = main.screen.on_screen(Vector3(by_the_cab().x + 2.0, 0.0, by_the_cab().y + 2.0))
 	main.hands.step(0.016, main._pointer, true)
 	t.ok(main.hands.is_setting_down(), "the bell's outline follows the pointer")
 	t.eq(main._what_now(), [Keys.part("use_facing"), {"words": "Hop in"}], "F and the hint agree")
@@ -688,9 +699,14 @@ func test_news_never_covers_the_cab_strip(t):
 # Leaving a game forgets the trips I'd heard of and the cabs' own clock, so a new game with the same names starts afresh.
 func test_leaving_forgets_trips(t):
 	await open_main()
-	main._trip_from[JO] = [2, 1]
+	main._trip_from[JO] = {"carried": {"neon_star": 2}, "coming": {"find_bowser": 1}}
 	main._since_clock = 3.0
 	main.empty()
 	t.eq(main._trip_from, {}, "")
 	t.eq(main._since_clock, 0.0, "")
 	close_main()
+
+
+# Beside the waiting cab, at its back, where facing west is facing it.
+func by_the_cab() -> Vector2:
+	return Taxi.stand_of(land.state) + Vector2(2.2, 0.0)

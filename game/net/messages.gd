@@ -10,7 +10,11 @@ const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
 # Sent as where they are in this list, so new ones only ever go on the end.
-const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife"]
+const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife", "mill", "mill_back", "spanner", "bellows"]
+# Taking scrap apart and working a furnace, which are heard as well as seen.
+const METAL := ["spanner", "bellows"]
+# Turning a hand mill's handle, which every PC shows by turning its top stone: clockwise seen from above, or the other way.
+const MILLING := ["mill", "mill_back"]
 # A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about
 # 4.2 MB. Squeezed, they're under 64 KB. A land of mixed crates everywhere squeezes less well, to about 200 KB, so the
 # welcome can be up to 1 MB squeezed. The host won't send a welcome that's more than either (see is_too_big).
@@ -32,6 +36,17 @@ const KINDS := {
 	# What's said at the door. See Door.
 	"door": {"from": [FROM_HOST], "fields": {"salt": TYPE_STRING}, "most_bytes": 128},
 	"knock": {"from": [FROM_PLAYER], "fields": {"kind": TYPE_STRING, "proof": TYPE_STRING}, "most_bytes": 256, "per_second": 2},
+	# Whether the host's game is invite only. See Session.is_invite_only.
+	"invite_only": {"from": [FROM_HOST], "fields": {"on": TYPE_BOOL}, "most_bytes": 64},
+	# How long a message takes there and back: the host asks with a number, and it comes straight back. Then everyone hears
+	# {player: thousandths of a second} and who the host is. See Session.latency_of.
+	"ping": {"from": [FROM_HOST], "fields": {"id": TYPE_INT}, "most_bytes": 64},
+	"pong": {"from": [FROM_PLAYER], "fields": {"id": TYPE_INT}, "most_bytes": 64, "per_second": 5},
+	"latencies": {"from": [FROM_HOST], "fields": {"host": TYPE_STRING, "of": TYPE_DICTIONARY}, "most_bytes": 1024},
+	# The host's taken them out of the game. See Session.kick.
+	"kicked": {"from": [FROM_HOST], "fields": {}, "most_bytes": 16},
+	# {name: what they're doing} for the staff who are on. See Doings.
+	"doings": {"from": [FROM_HOST], "fields": {"of": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2I, TYPE_PACKED_INT32_ARRAY]

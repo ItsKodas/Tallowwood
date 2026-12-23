@@ -35,7 +35,7 @@ static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 			return "pick"
 		if Garden.is_dead(soil):
 			return ""
-		if item == Things.WATERING_CAN:
+		if item in Things.CANS:
 			return "water" if Water.needs_water(state, cell) else ""
 		if item == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
@@ -76,7 +76,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		return TOO_LATE
 	if does == "" and Garden.is_dead(land.state.soil.get(cell, {})):
 		return DEAD
-	if does == "" and item == Things.WATERING_CAN:
+	if does == "" and item in Things.CANS:
 		return Watering.NOTHING_TO_WATER
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
@@ -95,6 +95,9 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		"plant":
 			what = Garden.crop_of(item)
 			soil = Garden.plant(what, land.state.day, name)
+			# Where it's rained already today, the sprinklers save their water.
+			if not Water.looks_watered(land.state.merged({"soil": {cell: soil}}, true), cell) and land.watering.sprinkle(cell):
+				soil.watered = land.state.day
 			Bag.take_from(bar, slot, 1)
 		"pick":
 			what = land.state.soil[cell].what

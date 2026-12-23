@@ -8,7 +8,7 @@ extends BaseButton
 const ROOM := 2
 # Around small pictures, so the frame doesn't touch them.
 const SWATCH_ROOM := 4
-const SWATCH := 7
+const SWATCH := 5
 const FRAME := 2.0
 
 var _picture: Texture2D

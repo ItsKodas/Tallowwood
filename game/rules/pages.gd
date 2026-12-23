@@ -23,7 +23,7 @@ const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
 const BUSINESSES := {
 	"seeds": {"name": "Dot's Seeds & Sprouts", "short": "Dot's", "about": "If it grows, Dot's got it. If it doesn't, Dot wants to hear about it.", "phone": "5550 0142", "righto": "Lovely. They'll be on the truck.", "icon": "tomatoes",
-		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2},
+		"sells": {"radish_seeds": 1, "lettuce_seeds": 2, "tomato_seeds": 4, "strawberry_runners": 6, "pumpkin_seeds": 3, "pineapple_tops": 4, "seed_potatoes": 2, "wheat_seeds": 1},
 		"standard": {"days": 1, "hour": 8.0, "fee": 8}, "express": {"hours": 3.0, "fee": 20}},
 	"garden": {"name": "Marlene's Garden Supplies", "short": "Marlene's", "about": "Flowers by the armful, grass by the bundle, and advice you didn't ask for.", "phone": "5550 0167", "righto": "Righto. I'll pick you out some nice ones.", "icon": "flowers",
 		"sells": {"flowers": 5, "grass": 2},
@@ -44,10 +44,10 @@ const BUSINESSES := {
 		"sells": {"radishes": 10, "lettuces": 20, "tomatoes": 10, "strawberries": 8, "pumpkins": 30, "pineapples": 40, "loaves": 4, "wraps": 4, "potatoes": 6},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
 	"butcher": {"name": "Hollis Butchery & Deli", "short": "Hollis's", "about": "Good meat, cut to order. Ask about the snags.", "phone": "5550 0157", "righto": "Righto. Wrapped and on the truck.", "icon": "wings",
-		"sells": {"wings": 26},
+		"sells": {"wings": 26, "butter": 3},
 		"standard": {"days": 1, "hour": 8.0, "fee": 10}, "express": {"hours": 3.0, "fee": 25}},
-	"catering": {"name": "Hillcrest Catering", "short": "Hillcrest", "about": "Kitchen gear for cafés and servos. If it fries, we sell it.", "phone": "5550 0195", "righto": "Good choice. It'll come on a pallet.", "icon": "fryer",
-		"sells": {"fryer": 60, "hotbox": 80},
+	"catering": {"name": "Hillcrest Catering", "short": "Hillcrest", "about": "Plates, cups and tea towels. Makes any kitchen look like it knows what it's doing.", "phone": "5550 0195", "righto": "Good choice. We'll pack it so nothing chips.", "icon": "crockery",
+		"sells": {"crockery": 12, "tea_towels": 8},
 		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
 	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
@@ -115,6 +115,13 @@ static func when(state: Dictionary, at: float) -> String:
 	if now(state) >= at:
 		return "any minute now"
 	return "%s, about %s" % ["tomorrow" if days == 1 else "today", Day.words(fposmod(at, 24.0))]
+
+
+# The hour today the next delivery sets out, or -1 with none still to come before the evening, when a nap has to be over.
+static func next_today(state: Dictionary) -> float:
+	var hours: Array = state.get("orders", {}).values().filter(func(one): return not one.is_out).map(func(one): return one.due - state.day * 24.0) \
+		.filter(func(hour): return hour > state.hour and hour <= Day.CAN_SLEEP_FROM)
+	return hours.min() if not hours.is_empty() else -1.0
 
 
 static func is_an_order(one: Variant) -> bool:

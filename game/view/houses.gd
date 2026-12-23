@@ -39,6 +39,10 @@ const IN_FRONT := 5
 # Closed by hand, a door stays shut until everyone's moved off, or someone's this close to the middle of it.
 const GOES_THROUGH := 0.5
 const SHUT_AT := 0.06
+# As many as a dot of the picture can say.
+const MOST_ROOMS := 255
+# How far short of a wall a light that can't go past it stops.
+const SHORT_OF_WALL := 0.2
 
 var _state := {}
 # {what: MultiMeshInstance3D}, where a look is [piece, whether it's planned, joins, fades], and true after them for a low wall.
@@ -75,8 +79,10 @@ var preview := {}:
 		if preview != value:
 			preview = value
 			_is_old = true
-# [{cells, what, of, turn, node, top}]
+# [{cells, what, of, turn, ages, node, top}]
 var _roofs := []
+# The day they were last drawn for, as copper changes colour with its age.
+var _roofs_day := 0
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
 # The serving windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
@@ -102,8 +108,8 @@ var _opened := {}
 var _openings := []
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
-# One dot per tile, 1 under a roof. Shaders read it as the global roofed.
-var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
+# One dot per tile, 1 in red under a roof, and in green which room it's in (rooms()). Shaders read it as the global roofed.
+var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RG8)
 var _roofed_picture := ImageTexture.create_from_image(_roofed)
 
 
@@ -124,18 +130,19 @@ func show_all(state: Dictionary) -> void:
 	_my_cell = Vector2i(-99, -99)
 	_my_building = {}
 	change()
+	_show_roofed()
 
 
 func change() -> void:
 	_is_old = true
 	_has_new_walls = true
-	_show_roofed()
 
 
 func _show_roofed() -> void:
 	_roofed.fill(Color.BLACK)
-	for cell in roofed(_state):
-		_roofed.set_pixelv(cell, Color.WHITE)
+	var room_of := rooms(_state)
+	for cell in room_of:
+		_roofed.set_pixelv(cell, Color8(255, room_of[cell], 0))
 	_roofed_picture.update(_roofed)
 	RenderingServer.global_shader_parameter_set("roofed", _roofed_picture)
 
@@ -148,6 +155,62 @@ static func roofed(state: Dictionary) -> Dictionary:
 	return out
 
 
+# Which room every tile under a roof is in, as {cell: 1 to MOST_ROOMS}, for lamplight to stop at the walls. Anything on an edge
+# ends a room, doors and windows too. Past the most, numbers are used again, for rooms well away from each other.
+static func rooms(state: Dictionary) -> Dictionary:
+	var roofs: Dictionary = state.get("roofs", {})
+	var walls: Dictionary = state.get("walls", {})
+	var out := {}
+	var room := 0
+	for first: Vector2i in roofs:
+		if out.has(first):
+			continue
+		room = room % MOST_ROOMS + 1
+		out[first] = room
+		var next: Array[Vector2i] = [first]
+		while not next.is_empty():
+			var cell: Vector2i = next.pop_back()
+			for side: Vector2i in Plot.SIDES:
+				var beside := cell + side
+				if roofs.has(beside) and not out.has(beside) and not walls.has(Edges.between(cell, beside)):
+					out[beside] = room
+					next.append(beside)
+	return out
+
+
+# Where a light at from ends up on its way to another spot: there, or just short of the first thing that ends the room it's
+# in, as rooms() has them. Past that it would light the next room and not this one.
+static func short_of_wall(state: Dictionary, from: Vector2, to: Vector2) -> Vector2:
+	var roofs: Dictionary = state.get("roofs", {})
+	var length := from.distance_to(to)
+	if roofs.is_empty() or length == 0.0:
+		return to
+	var walls: Dictionary = state.get("walls", {})
+	var way := (to - from) / length
+	var cell := Vector2i(from.floor())
+	while true:
+		# How far along the next tile starts, and which side that's on.
+		var far := INF
+		var side := Vector2i.ZERO
+		for axis in 2:
+			if way[axis] == 0.0:
+				continue
+			var line := cell[axis] + (1 if way[axis] > 0.0 else 0)
+			var this_far := (line - from[axis]) / way[axis]
+			if this_far < far:
+				far = this_far
+				side = Vector2i.ZERO
+				side[axis] = 1 if way[axis] > 0.0 else -1
+		if far >= length + SHORT_OF_WALL:
+			return to
+		var beside := cell + side
+		var is_in := roofs.has(cell)
+		if is_in != roofs.has(beside) or is_in and walls.has(Edges.between(cell, beside)):
+			return from + way * clampf(far - SHORT_OF_WALL, 0.0, length)
+		cell = beside
+	return to
+
+
 # Once a frame. people is where everyone is who could open a door.
 func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	# Which walls are in front changes when the camera turns.
@@ -157,6 +220,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_has_new_covers = true
 	if _has_new_walls:
 		_has_new_walls = false
+		_show_roofed()
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either.
@@ -174,6 +238,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	if _is_old:
 		_is_old = false
 		_fill()
+	elif _roofs_day != _state.get("day", 0):
+		_age_roofs()
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
@@ -320,7 +386,7 @@ func _is_walled(from: Vector2i, to: Vector2i) -> bool:
 func _find_tall() -> void:
 	_tall = {}
 	for build in _state.get("builds", {}).values():
-		if build.left <= 0 and _opened.has(build.cell):
+		if build.left <= 0 and _opened.has(build.cell) and not Hung.is_hung(build.what):
 			var high: float = BuildLook.mesh(build.what).get_aabb().end.y
 			for cell in Plot.cells_of(build):
 				_tall[cell] = maxf(_tall.get(cell, 0.0), high)
@@ -536,19 +602,20 @@ func _fill() -> void:
 	_ghosts = []
 	_has_new_covers = true
 	for cell in _state.floors:
-		stands.get_or_add([_state.floors[cell].what, false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		stands.get_or_add([PieceLook.look_of(_state.floors[cell]), false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
 	for edge in _state.walls:
 		var what: String = _state.walls[edge].what
 		var joins := _joins(edge, what)
 		var fades := PieceLook.BY_ROOM if clears(edge, what, _opened) else PieceLook.BY_YARD if clears(edge, what, _yard) else PieceLook.STAYS
-		stands.get_or_add([what, false, joins, fades], []).append(PieceLook.standing(edge))
+		var look := PieceLook.look_of(_state.walls[edge])
+		stands.get_or_add([look, false, joins, fades], []).append(PieceLook.standing(edge))
 		if fades == PieceLook.STAYS:
 			continue
 		# A wall or a window drops to a low one as I come in. A serving window stays faintly there, so I can still see where it is.
 		if PieceLook.drops(what):
-			stands.get_or_add([what, false, joins, fades, true], []).append(PieceLook.standing(edge))
+			stands.get_or_add([look, false, joins, fades, true], []).append(PieceLook.standing(edge))
 		else:
-			ghosts.get_or_add([what, joins], []).append(PieceLook.standing(edge))
+			ghosts.get_or_add([look, joins], []).append(PieceLook.standing(edge))
 			_ghosts.append(edge)
 	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
@@ -567,8 +634,21 @@ func _fill() -> void:
 	_put_roofs()
 
 
-# One for each stretch that's all the same. They're only made again when they've changed.
+# A new day, so any copper that looks older now is drawn again. Any other roof stays as it is.
+func _age_roofs() -> void:
+	_roofs_day = _state.get("day", 0)
+	if _roofs.any(func(one): return one.ages != _ages_of(one)):
+		_put_roofs()
+
+
+func _ages_of(one: Dictionary) -> Dictionary:
+	return Roofs.ages(_state, one.cells) if one.of == Roofs.COPPER else {}
+
+
+# One for each stretch that's all the same. They're only made again when they've changed. Copper of different ages is still one
+# stretch, so it's one shape with one ridge: only the colour of each tile goes by its age.
 func _put_roofs() -> void:
+	_roofs_day = _state.get("day", 0)
 	var roofs: Dictionary = _state.get("roofs", {})
 	var wanted := []
 	var done := {}
@@ -585,6 +665,7 @@ func _put_roofs() -> void:
 	_roofs = []
 	for one in wanted:
 		one.walls = RoofLook.stones(one.cells, _state.walls)
+		one.ages = _ages_of(one)
 		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
 		if same.is_empty():
 			_roofs.append(one.merged(_make_roof(one)))

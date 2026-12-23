@@ -7,10 +7,13 @@ const HIGH := 74.0
 const PAD := 12.0
 const ABOUT := Brush.WORDS - 2
 
+# Which business it is, as Pages has it.
+var who: String
 var _kind: Dictionary
 
 
-func _init(who: String, on_press: Callable) -> void:
+func _init(whose: String, on_press: Callable) -> void:
+	who = whose
 	_kind = Pages.BUSINESSES[who]
 	focus_mode = Control.FOCUS_NONE
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND

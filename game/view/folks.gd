@@ -4,6 +4,12 @@ extends Node3D
 # Everyone who lives here. Mine walks with the keys, and the others go where Session says.
 
 const TURN_SPEED := 14.0
+# Aiming a light with the mouse is quicker. Nearer than AIMS_NEAR the mouse is as good as on me and says nothing about which way.
+# Out to AIMS_FAR I'm a little slower, as the least move of it by my feet is a long way round.
+const AIM_SPEED := 30.0
+const AIMS_NEAR := 0.35
+const AIMS_FAR := 0.8
+const AIMS_SLOWEST := 0.35
 # Swinging, they stroll, and going sideways or back from what they face, this much slower again.
 const WORKS_ASIDE := 0.6
 # If the window freezes with a key held, carry on from there instead of leaping.
@@ -38,6 +44,10 @@ const IN_FRONT := 0.72
 const GETS_UP_SPEED := 5.5
 # How high they sit on the edge, and how far down they lie: under the blanket, head on the pillow.
 const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
+# How far over the straight way down a throw goes, how far round they spin on the way, and how fast they go up overhead.
+const THROWN_UP := 0.9
+const SPINS := TAU
+const LIFTED_AT := 6.0
 const LIES_IN := {"swag": 0.14, "bed": 0.42}
 # Into bed: walk round to a side that's free (see ToBed.way_in), sit on the edge, swing in and lie back (see Lying). Out the
 # same way, backwards. How long they sit on the edge, and how far from the middle towards the foot their hips are, lying in it.
@@ -57,13 +67,22 @@ var held := ""
 var held_count := 1
 var work := ""
 var pace := Homestead.SWING_SECONDS
+# My flashlight's lit and nothing else says which way I face, so that's for the mouse, and whether the mouse is pointing it at
+# anything just now: then walking doesn't turn me. Main says both.
+var has_light_out := false
+var aims_light := false
+# Which way I'm walked on without a key down, in tiles, as I dig along a tunnel. My keys always win. See DigHands.
+var walks_on := Vector2.ZERO
+# The way I last walked, and the way F goes by with my light out, which is that or the way I face. See Main._pick_f_way.
+var walked := 0.0
+var f_way := 0.0
 # Working out what to make. Everyone can see that.
 var is_thinking := false
 # How many times I've been sent somewhere, as I last took it: it goes with every place I send, so the host can drop one from
 # before. See Homestead.send_to.
 var moves := 0
-# Which place is drawn: Town.STOP or Town.IN_TOWN. Only those whose where is this one are drawn. In town, spots are the town's
-# own cells, and to_sent() and to_drawn() add or take away Town.OFFSET between what's drawn and what's sent.
+# Which place is drawn: any of Places but the cab. Only those whose where is this one are drawn. Spots are the place's own cells,
+# and to_sent() and to_drawn() add or take away how far off the host keeps it.
 var place := Town.STOP
 
 # Off while I'm still on my way here, and while there's nothing for me to do.
@@ -107,6 +126,8 @@ var _bedding := {}
 var _lay := {}
 # Whoever's off to bed but still getting up off the ground first.
 var _up_for_bed := {}
+# Whoever's been thrown or let down and isn't on their feet yet: {player: {from, high, facing, since}}. See Larks.
+var _flights := {}
 var _my_seat := {}
 var _has_got_up := false
 # The keys I walked up to a seat with are still down.
@@ -151,6 +172,8 @@ func enter(at: Vector2, my_facing: float) -> void:
 	clear()
 	spot = at
 	facing = my_facing
+	walked = my_facing
+	f_way = my_facing
 	# Everyone joins at the stop. Main isn't made again between games, so moves is taken afresh with each one.
 	place = Town.STOP
 	moves = Session.state.people[Session.me].get("moves", 0) if Session.state.get("people", {}).has(Session.me) else 0
@@ -175,8 +198,8 @@ func build_changed(id: int, build: Variant) -> void:
 
 
 func blocked() -> Obstacles:
-	if place == Town.IN_TOWN:
-		return Town.blocked()
+	if place != Town.STOP:
+		return Places.blocked(place)
 	if _is_blocked_old:
 		_is_blocked_old = false
 		_blocked = Plot.blocked(Session.state)
@@ -226,6 +249,11 @@ func change(player: String) -> void:
 	if _looks.get(player) != person.look and not _dressing.has(player):
 		_looks[player] = person.look
 		_people[player].wear(person.look)
+	# Off a seat, or halfway out of bed, and straight up in the air.
+	if not Larks.of(person).is_empty():
+		for list in [_sliding, _bedding, _lay, _up_for_bed]:
+			list.erase(player)
+		_people[player].sit(-1.0)
 	var bed := _bed_of(person)
 	var going: Dictionary = _bedding.get(player, {})
 	if Rescue.is_out(person) or going.get("done", false) and bed.is_empty() and person.asleep:
@@ -244,8 +272,9 @@ func change(player: String) -> void:
 		return
 	elif not going.is_empty():
 		return
-	var how := "fall" if Rescue.is_out(person) else "ground" if bed.is_empty() else "bed"
-	_people[player].lie(0.0 if Rescue.is_out(person) else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0), false, how)
+	var is_flat := Rescue.is_out(person) or Larks.is_flat(person)
+	var how := "fall" if is_flat else "ground" if bed.is_empty() else "bed"
+	_people[player].lie(0.0 if is_flat else -1.0 if not person.asleep else LIES_IN.get(bed.get("what", ""), 0.0), false, how)
 	# Asleep in bed already when I first see them: they'll get out of it the proper way.
 	if not bed.is_empty() and _people[player].lying() >= 1.0 and not _bedding.has(player):
 		_into_bed(player, bed, true)
@@ -271,32 +300,30 @@ func hear(player: String, heard: Dictionary) -> void:
 		_people[player].carry(heard.held, 6, Session.state.people[player].get("plates", []))
 		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = heard.work == Messages.THINKS
-		_people[player].work("" if heard.work == Messages.THINKS else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
+		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, Homestead.swing_seconds(Session.state.people[player], Session.state.hour))
 
 
-# Whether a place the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
-# rider's spot is neither.
+# Whether a spot the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
+# rider's spot is in none.
 func is_here(sent: Vector2) -> bool:
-	if place == Town.IN_TOWN:
-		return Town.is_town_spot(sent)
-	return not Town.is_town_spot(sent) and sent != Town.RIDING_SPOT
+	return Places.has_spot(place, sent)
 
 
 # What's sent for a spot drawn here, and where to draw a spot the host sent.
 func to_sent(drawn: Vector2) -> Vector2:
-	return Town.to_sim(drawn) if place == Town.IN_TOWN else drawn
+	return Places.to_sim(place, drawn)
 
 
 func to_drawn(sent: Vector2) -> Vector2:
-	return Town.to_local(sent) if place == Town.IN_TOWN else sent
+	return Places.to_local(place, sent)
 
 
-# I've been sent somewhere (see Homestead.send_to): moves is taken with it, so what I send next is from there. To the stop or
-# town, that's the place drawn, and I'm put down where I landed at once. Riding, the place and the camera stay, and I'm hidden
+# I've been sent somewhere (see Homestead.send_to): moves is taken with it, so what I send next is from there. To the stop,
+# town or the mine, that's the place drawn, and I'm put down where I landed at once. Riding, the place and the camera stay, and I'm hidden
 # and stay put. Everyone else is drawn or not for the place I'm in now.
 func go_to_place(where: String, landed: Vector2, sent_moves: int) -> void:
 	moves = sent_moves
-	if where == Town.STOP or where == Town.IN_TOWN:
+	if Places.is_walked(where):
 		place = where
 		spot = to_drawn(landed)
 		_is_blocked_old = true
@@ -326,7 +353,7 @@ func is_riding() -> bool:
 	return Session.is_in() and Homestead.where_of(Session.state, Session.me) == Town.RIDING
 
 
-# Whether I'm anywhere but the stop: in the cab or in town. My hands are off the stop then.
+# Whether I'm anywhere but the stop: in the cab, in town or in the mine. My hands are off the stop then.
 func is_away() -> bool:
 	return Session.is_in() and Homestead.where_of(Session.state, Session.me) != Town.STOP
 
@@ -439,6 +466,38 @@ func seen_spots() -> Dictionary:
 	return out
 
 
+# {player: [where they are, which of Messages.MILLING]} for everyone here turning a hand mill's handle, me too.
+func milling() -> Dictionary:
+	var out := {}
+	if work in Messages.MILLING:
+		out[Session.me] = [spot, work]
+	for player in _last_heard:
+		# Only someone still shown: what was last heard from someone who's gone would turn the mill for ever.
+		if not _people.has(player):
+			continue
+		var heard: Dictionary = _last_heard[player]
+		if heard.get("work", "") in Messages.MILLING and heard.get("position") is Vector2 and is_here(heard.position):
+			out[player] = [to_drawn(heard.position), heard.work]
+	return out
+
+
+# What's known here of what someone's doing: {work, held, position}, or {} before anything's been heard.
+func heard_of(player: String) -> Dictionary:
+	if player != Session.me:
+		return _last_heard.get(player, {})
+	return {"work": Messages.THINKS if is_thinking and work == "" else work, "held": held, "position": spot}
+
+
+# {player: [where they are, which of Messages.METAL]} for everyone else here who's at it.
+func at_metal() -> Dictionary:
+	var out := {}
+	for player in _last_heard:
+		var heard: Dictionary = _last_heard[player]
+		if player != Session.me and _people.has(player) and heard.get("work", "") in Messages.METAL and heard.get("position") is Vector2 and is_here(heard.position):
+			out[player] = [to_drawn(heard.position), heard.work]
+	return out
+
+
 # {player: where they are} for everyone who can be seen.
 func places() -> Dictionary:
 	var out := {}
@@ -502,6 +561,17 @@ func look_towards(there: Vector2, seconds: float) -> void:
 		facing = lerp_angle(facing, (there - spot).angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
 
+# Round to what I'm pointing my light at.
+func aim_at(there: Vector2, seconds: float) -> void:
+	var sure := lerpf(AIMS_SLOWEST, 1.0, smoothstep(AIMS_NEAR, AIMS_FAR, there.distance_to(spot)))
+	facing = wrapf(lerp_angle(facing, (there - spot).angle(), 1.0 - exp(-AIM_SPEED * sure * seconds)), -PI, PI)
+
+
+# Which way counts as in front of me for F, and for its hint.
+func f_faces() -> float:
+	return f_way if has_light_out else facing
+
+
 func step(seconds: float) -> void:
 	# Once a player who's gone has left the tree, the faces only they wore go too: at most once a second.
 	if _has_removed and _now() >= _let_go_after:
@@ -509,20 +579,34 @@ func step(seconds: float) -> void:
 		_let_go_after = _now() + 1.0
 		FarFace.let_go()
 	_dress_one()
+	var held_up := []
 	for player in _walks:
 		if player != Session.me and _walks[player].is_known():
+			# Whoever's over someone's head goes where that one does, so they're drawn after everyone else.
+			if _is_held_up(player):
+				held_up.append(player)
+				continue
 			var drawn: Dictionary = _walks[player].step(_now(), seconds)
 			_put(player, drawn.position, drawn.facing, seconds)
 	_look_about(seconds)
 	if not _people.has(Session.me):
+		_put_held(held_up, seconds)
 		return
 	var is_shown := shows_me and not is_riding()
 	if is_riding():
 		pass
+	elif is_larking():
+		# Flat on the road isn't a safe place to be.
+		_until_hit -= seconds
+		var flight: Dictionary = _flights.get(Session.me, {})
+		var hit := Walking.hit_by(spot, vehicles.call()) if _until_hit <= 0.0 and flight.get("since", 0.0) >= Larks.FLIES else 0
+		if hit != 0:
+			_until_hit = HIT_AGAIN
+			Session.ask("knocked", {"id": hit})
 	elif not is_asleep() and not _bedding.has(Session.me) and not _lay.has(Session.me):
 		var was := spot
 		_walk(minf(seconds, LONGEST_STEP))
-		# Nothing drives in town.
+		# Nothing drives in town or the mine.
 		if place == Town.STOP and not is_seated() and shows_me:
 			var on_road: Array = vehicles.call()
 			spot = Walking.round_vehicles(was, spot, minf(seconds, LONGEST_STEP), on_road, blocked())
@@ -531,14 +615,20 @@ func step(seconds: float) -> void:
 			if hit != 0:
 				_until_hit = HIT_AGAIN
 				Session.ask("knocked", {"id": hit})
-	elif is_out():
+	elif is_out() and not is_larking():
 		spot = spot.move_toward(Session.state.people[Session.me].out.at, FLIES * seconds)
+	# With a friend overhead, or over theirs, nothing's in my hands.
+	if Larks.is_busy(Session.state, Session.me):
+		held = ""
+		work = ""
 	Session.move(to_sent(spot), facing, held, Messages.THINKS if is_thinking and work == "" else work, moves)
 	_people[Session.me].manner.is_thinking = is_thinking and work == ""
 	_people[Session.me].carry(held, held_count, Session.state.people[Session.me].get("plates", []))
 	_people[Session.me].hold_off(_off_hand_of(Session.me))
-	_people[Session.me].work(work, pace)
+	# Turning a mill shows on the mill, not in my hands.
+	_people[Session.me].work("" if work in Messages.MILLING else work, pace)
 	_put(Session.me, spot, facing, seconds)
+	_put_held(held_up, seconds)
 	_people[Session.me].visible = is_shown
 	_ring_since += seconds
 	_ring.scale = Vector3.ONE * lerpf(RING_FROM, 1.0, smoothstep(0.0, RING_SECONDS, _ring_since))
@@ -570,17 +660,76 @@ static func colour_of(person: Dictionary) -> Color:
 
 
 # Where they stand, or the bed they're in.
-# What's in someone's Off hand to draw: the flashlight, lit or not. Plates are drawn in both hands instead.
+# What's in someone's Off hand to draw: the flashlight, lit or not, the one they're lent in the mine too. Plates are drawn in both
+# hands instead.
 func _off_hand_of(player: String) -> Dictionary:
 	var person: Dictionary = Session.state.people[player]
-	var off: Variant = person.get("off_hand")
-	if off == null or not person.get("plates", []).is_empty():
+	if not Homestead.has_light(Session.state, player) or not person.get("plates", []).is_empty() or Larks.is_busy(Session.state, player):
 		return {}
-	return {"item": off.item, "lit": person.get("light_on", false)}
+	return {"item": "flashlight", "lit": person.get("light_on", false)}
+
+
+# Over someone's head, and that someone's drawn here.
+func _is_held_up(player: String) -> bool:
+	return _people.has(Larks.held_by(Session.state.people[player]))
+
+
+func _put_held(players: Array, seconds: float) -> void:
+	for player in players:
+		_put(player, Vector2.ZERO, 0.0, seconds)
+
+
+# Whether I'm over someone's head, in the air, or flat on the ground from it.
+func is_larking() -> bool:
+	return Session.is_in() and not Larks.of(Session.state.people[Session.me]).is_empty()
+
+
+# Who I have over my head, or "".
+func holding_up() -> String:
+	return Larks.holds(Session.state, Session.me) if Session.is_in() else ""
+
+
+# Over someone's head they lie across it, wherever that someone goes. Let go, they go over in an arc to where the host says
+# they land. Every PC times that itself, from when it heard.
+func _put_lark(player: String, lark: Dictionary, at: Vector2, their_facing: float, seconds: float) -> void:
+	var person: Person = _people[player]
+	person.flails = Larks.is_flat(Session.state.people[player])
+	if lark.has("by"):
+		_flights.erase(player)
+		var by: Person = _people.get(lark.by)
+		if by != null:
+			at = Vector2(by.position.x, by.position.z)
+			their_facing = by.aim() + PI / 2.0
+			person.high = move_toward(person.high, by.lifts_to(), LIFTED_AT * seconds)
+	else:
+		if not _flights.has(player):
+			var from := Vector2(person.position.x, person.position.z) if person.visible else to_drawn(lark.to)
+			_flights[player] = {"from": from, "high": person.high, "facing": person.aim(), "since": 0.0}
+		var flight: Dictionary = _flights[player]
+		flight.since += seconds
+		var is_thrown: bool = lark.get("how", "") == "thrown"
+		var through := clampf(flight.since / (Larks.FLIES if is_thrown else Larks.HOPS), 0.0, 1.0)
+		at = flight.from.lerp(to_drawn(lark.to), through)
+		person.high = flight.high * (1.0 - through * through) + (THROWN_UP * 4.0 * through * (1.0 - through) if is_thrown else 0.0)
+		their_facing = flight.facing + (SPINS * through if is_thrown else 0.0)
+		person.flails = is_thrown and through < 1.0
+	person.stand_at(at, their_facing, seconds)
+	person.visible = sees.call(at)
+	if player == Session.me:
+		spot = at
+		facing = wrapf(their_facing, -PI, PI)
 
 
 func _put(player: String, at: Vector2, their_facing: float, seconds: float) -> void:
 	var person: Dictionary = Session.state.people[player]
+	_people[player].lifts = Larks.holds(Session.state, player) != ""
+	var lark := Larks.of(person)
+	if not lark.is_empty():
+		_put_lark(player, lark, at, their_facing, seconds)
+		return
+	_flights.erase(player)
+	_people[player].high = 0.0
+	_people[player].flails = false
 	if _up_for_bed.has(player) and _people[player].lying() <= 0.0:
 		_up_for_bed.erase(player)
 		change(player)
@@ -604,13 +753,14 @@ func _put(player: String, at: Vector2, their_facing: float, seconds: float) -> v
 	_people[player].steam(Hot.steams(person))
 
 
-# Which way someone lying on the ground faces: across the screen, turning to it as they go down. Once they're up again, my own
+# Which way someone lying on the ground faces, where there's room: across the screen, turning to it as they go down. Once they're up again, my own
 # character faces the way they got up, and anyone else turns to the way they're heard facing: each PC's screen is turned its
 # own way.
 func _lay_facing(player: String, heard: float, seconds: float) -> float:
 	var person: Person = _people[player]
 	var person_info: Dictionary = Session.state.people[player]
-	var across := ACROSS + Iso.angle()
+	# In a tunnel there's only room to lie along it.
+	var across: float = person_info.get("out", {}).get("facing", ACROSS + Iso.angle())
 	if not _lay.has(player):
 		var now := person.aim() if person.visible else across
 		var flip := absf(angle_difference(now, across)) > PI / 2.0
@@ -878,9 +1028,12 @@ func _walk(seconds: float) -> void:
 		return
 	var direction := Iso.map_direction(walking_keys())
 	if direction == Vector2.ZERO:
+		direction = walks_on
+	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
-	if work == "":
+	walked = direction.angle()
+	if work == "" and not aims_light:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
 
@@ -911,7 +1064,7 @@ static func walking_speed(is_strolling: bool, is_working: bool, direction: Vecto
 func _remove(player: String) -> void:
 	_people[player].queue_free()
 	_has_removed = true
-	for list in [_people, _walks, _looks, _sliding, _bedding, _lay, _up_for_bed]:
+	for list in [_people, _walks, _looks, _sliding, _bedding, _lay, _up_for_bed, _flights]:
 		list.erase(player)
 
 

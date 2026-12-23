@@ -44,7 +44,16 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Some rules work things out instead of saving or sending them. `Weather` and `Water` come from the land's number and the
   day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
-- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops` and `Garden` are the rules for those systems.
+- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those systems.
+- `Unlocks` is what's open to build: the chapters, the deeds and their tiers, which pay each player points, the stop's
+  tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
+  `state.chapter`, `state.deeds`, `state.deeds_today`, `state.tiers`, `state.nodes`, `state.spent`, `state.chipped`,
+  `state.share` and `state.seen` hold it, and each person's `player` is who plays them (a Steam ID, `local` or `pc:<code>`).
+  Land without `open` has everything open, as tests have. The host's side is `Progress` in `sim/`: tiers, chipping in,
+  and `meet`, which `Session` calls as each player comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the
+  nodes and links. Its buttons ask the host `chip`, `unchip` and `share`, as every player's do, and the build tray's "Tree:"
+  cards open it at their node.
+- `GuideSpots` finds good free spots for what the first-days guide says to build, by the placing rules.
 - `OldLand` grows land from before the plot got bigger. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
   goes in `People.rename` too: `test_rename`'s whole-game sweep looks for any name it missed.
@@ -58,6 +67,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   in them are plain rules that every PC may call.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
+- `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
+  tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
+  agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
 - `ConsoleCommands` is what the host can type in the console. The console only opens for the host.
 
@@ -66,15 +78,18 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Main` (`main.gd`, scene `main.tscn`) is the game's scene. It passes what `Session` says to the land and the people, and
   what's pressed to my hands. It creates most of the rest.
 - `Hands` is what I do: swinging tools, placing, drawing walls, taking down, using what's close. `BuildMode` is build mode
-  (B). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
+  (R). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
 - `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
   `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
   `PixelScreen` and `Iso` are the camera and the pixel look.
+- `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
+  (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
+  key caps in them.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
   internet radio, including the AAC decoder under the MPL 2.0).
-- `Music` and `Sounds` play the songs and the sounds.
+- `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
 
 ### The rest
 
@@ -82,13 +97,15 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `build_main.gd` for tests that open a whole `Main`, and pretend Steam and Discord (`fake_steam.gd`, `fake_discord.gd`).
   `bench_people.gd` is a speed bench, not a test, and the runner skips it.
 - `tools/`: scripts run by hand. `make_icons.gd`, `make_splash.gd` and `make_license.gd` make the icon, the splash and the
-  license file. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
+  license file. `build.ps1` builds the folder and zip people download. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
   friends. `trailer/` makes the trailer, and has its own `README.md`.
 - `addons/godotsteam/`: the GodotSteam add-on, Windows DLLs only. The game runs without it, just without Steam.
 - `music/` and `sounds/`: the `.ogg` files the game plays. The sounds are made by `sounds/make-sounds.py` and
   `sounds/rain-sounds.py` in the project's top folder. The songs are the owner's. Their originals and sketches are kept
   outside git, and `music/ready/make-loops.py` makes looping copies of some of them.
-- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`).
+- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`). It leaves out `music/` and `sounds/`
+  too: `tools/build.ps1` puts them beside `Tallowwood.exe` as open folders, and `AudioFiles` opens them from there. Open a
+  song or sound with `AudioFiles.open()`, never `load()`, which won't find it in the real game.
 
 ## Where the state lives
 
@@ -107,6 +124,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
+- `mine`: the lease, the hill, what's been hit, the lanterns and the slabs. See The mine below.
 
 **Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),
 where each person stands (`Homestead._spots`), the traffic itself, who's connected (`Session._peer_of`), each player's
@@ -124,7 +142,7 @@ apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `P
 
 This follows a click in build mode, from the mouse to every PC's screen.
 
-**1. Opening build mode.** B reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
+**1. Opening build mode.** R reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
 `hands.in_build`, shows the `BuildTray`, and picks the Place tool. Build mode has two sides, kept in `BuildMode.is_build`
 and copied to `hands.is_build_side`. On the Plan side you only plan. On the Build side your character also walks over and
 does the work.
@@ -282,6 +300,45 @@ fills in whatever older saves lack:
   a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
 - An old save without the starter tank gets one (`_give_tank`).
 
+## The mine
+
+Wal's cab goes to Hollow Hill once the stop has the lease (`Lease`). It's a place of its own, as town is (`Places`): it has its own
+cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
+
+- `Mine` (`rules/mine.gd`) is where everything is: the yard, the track, the mouth, the first tunnels and `FACES`, where slabs come up.
+  It also keeps the hill I'm in now, and answers for it: `is_floor`, `is_rock`, `can_dig`, `clear_line`, `blocked` and `way_out`.
+- `Hill` (`rules/hill.gd`) is the rock, 88 by 50 tiles, a byte each: floor, rock, crumbly, hard, a slab's rock, or a hollow nobody's
+  broken into. The host makes it once, from the save's number, and it's saved whole and squeezed. Nobody else makes one: it comes with
+  the welcome. So a change to how hills are made never touches one somebody has dug. `mine fresh` in the console makes a new one.
+- **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
+- `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
+  the next.
+- `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and slabs. Swings at a tile are in `state.mine.hits`, added up
+  between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
+- `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
+  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made down there, like
+  anything else that's made by hand.
+- `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, or loose stones in a pocket.
+  It's made with the hill, in `state.mine.old`, and saved, as once a shaft's open the hill can't say it was one.
+- `Slabs` has the slabs' own rules, and applies every change to `state.mine`.
+
+What draws it is in `view/mine/`:
+
+- `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles. A dig puts
+  the pieces it touches in a queue, and at most two are made again each frame, nearest first. A swing only changes one dot of `tiles`,
+  the small picture `mine_ground.gdshader` reads for each tile's rock, cracks and jolt. While I'm away the pictures aren't handed over,
+  so `arrive` hands them all over again.
+- Rock near the camera is cut low so it never hides a tile of floor. The cuts are kept for all eight turns of the camera.
+- `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound and trickling grit
+  from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, and `SlabLook` the slabs.
+- There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
+- `MineHands` is what the mouse and F do there. It asks `DigHands` about the rock: which tile I mean, and walking on into the gap while
+  the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
+  is moved. `Folks.walks_on` does the walking, and only while no key is down. A slab and a lantern both in reach go by
+  `MineHands.score`: whichever's more in front of me has F.
+- `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
+  would take me there.
+
 ## Characters
 
 A character is made on the title screen (`Around` showing `"characters"`, drawn by `CharactersScreen`, the maker is
@@ -323,7 +380,7 @@ if someone there has it, staff and applicant names too; the Load list shows the 
 `_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...), and one `renamed`
 change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that holds that player's
 name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The views forget the old
-name on `renamed`, and my character's queued clearing of a friend's plans (`Jobs.UNPLAN`) follows them to the new name.
+name on `renamed`.
 
 **Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
 its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).

@@ -48,7 +48,7 @@ static func _convert_built(state: Dictionary, id: int) -> void:
 	if place.is_empty():
 		_put_back(state, id, rack)
 		return
-	var item: String = Things.BUILDS[what].only[0]
+	var item := Things.piled_in(what)
 	var pile := rack.duplicate(true)
 	pile.erase("takes")
 	pile.merge({"what": what, "cell": place.cell, "slots": Bag.empty(Things.BUILDS[what].slots)}, true)

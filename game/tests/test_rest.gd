@@ -141,7 +141,7 @@ func test_a_chat_by_the_fire(t):
 	var lines: Array = heard[0].lines
 	t.ok(lines.size() >= 4, "an opening, a topic and a goodbye: %d lines" % lines.size())
 	t.ok(not "{me}" in str(lines) and not "{name}" in str(lines), "names all put in")
-	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(one.id)]), "it's the two of us")
+	t.ok(lines.all(func(line): return line.who in [Chats.ME, RestTalk.name_of(land.state, one.id)]), "it's the two of us")
 	t.eq(land.request(JO, "chat", {"id": one.id}), RestTalk.TALKING, "one at a time")
 	t.ok(one.wait >= RestTalk.LONGEST_CHAT, "they stay for the chat")
 	t.eq(land.state.heard.get(JO, []), [heard[0].topic], "Jo was listening")
@@ -185,7 +185,7 @@ func test_every_piece_is_written_right(t):
 
 func test_the_same_traveller_looks_the_same(t):
 	t.eq(RestTalk.look_of(1234), RestTalk.look_of(1234), "")
-	t.eq(RestTalk.name_of(1234), RestTalk.name_of(1234), "")
+	t.eq(RestTalk.name_of({}, 1234), RestTalk.name_of({}, 1234), "")
 
 
 func test_a_picnic_table_seats_two_each_side_facing_in(t):
@@ -298,3 +298,46 @@ func test_tags_dont_change_odds(t):
 	for i in 4000:
 		tags += 1 if RestTalk._one_of([plain, tagged], luck).id == "tagged" else 0
 	t.ok(tags > 1800 and tags < 2200, "%d of 4000" % tags)
+
+
+# The hint lines, with the same words as before they had keys.
+func test_the_hints_are_listed(t):
+	t.eq(Rest.HINTS, {"dark": "Bit dark out here, isn't it?", "fire": "Cold one tonight. A fire'd go down well.",
+		"colour": "Nice enough spot. Could do with a bit of colour.", "sun": "Sun's a bit fierce on this seat.",
+		"water": "Bit of water about would be nice. For the birds."})
+
+
+func _hints_at(at: Vector2, hour: float) -> Dictionary:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 7
+	var said := {}
+	for i in 200:
+		said[Rest.remark(land.state, at, hour, luck)] = true
+	return said
+
+
+func test_an_awning_quiets_the_sun(t):
+	# A bench on bare ground at noon, with no tree: over 200 lucks, remark gives Rest.HINTS.sun at least once. With a
+	# canvas_awning 1 tile from the seat: never HINTS.sun, and Rest.score is unchanged. With it 3 tiles away: HINTS.sun
+	# comes again.
+	start([SAM])
+	clear_land()
+	put("bench", Vector2i(22, 6))
+	var seat: Vector2 = Rest.seats(land.state, true)[0].at
+	var said := _hints_at(seat, 12.0)
+	t.ok(said.has(Rest.HINTS.sun), "the sun's fierce: %s" % [said.keys()])
+	t.ok(said.keys().all(func(words): return words in [Rest.HINTS.colour, Rest.HINTS.sun, Rest.HINTS.water]), "%s" % [said.keys()])
+	var score := Rest.score(land.state, seat, 12.0)
+	var awning: int = land.state.next_id
+	land.change({"do": "build", "id": awning, "build": {"what": "canvas_awning", "cell": Vector2i(22, 7), "turn": 0, "left": 0, "by": ""}})
+	var far := Plot.far_from(seat, Plot.area(land.state.builds[awning]))
+	t.ok(far <= Rest.AWNING_SHADES, "within a tile: %s" % far)
+	said = _hints_at(seat, 12.0)
+	t.ok(not said.has(Rest.HINTS.sun), "never the sun: %s" % [said.keys()])
+	t.ok(said.has(Rest.HINTS.colour) and said.has(Rest.HINTS.water), "the other hints still come: %s" % [said.keys()])
+	t.near(Rest.score(land.state, seat, 12.0), score, "and it counts for nothing")
+	land.change({"do": "build", "id": awning, "build": null})
+	land.change({"do": "build", "id": land.state.next_id, "build": {"what": "canvas_awning", "cell": Vector2i(22, 9), "turn": 0, "left": 0, "by": ""}})
+	far = Plot.far_from(seat, Plot.area(land.state.builds[land.state.next_id - 1]))
+	t.ok(far > Rest.AWNING_SHADES + 1.0, "3 tiles off: %s" % far)
+	t.ok(_hints_at(seat, 12.0).has(Rest.HINTS.sun), "the sun again")

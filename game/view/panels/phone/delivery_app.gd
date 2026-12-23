@@ -47,6 +47,17 @@ func go_back() -> void:
 		show_all()
 
 
+# Which shop I'm looking at, for the phone to come back to.
+func where() -> Variant:
+	return from
+
+
+# Back to a shop, if it's still listed. Otherwise the list stays.
+func go_to(page: Variant) -> void:
+	if page is String and Pages.BUSINESSES.has(page) and Pages.is_listed(page):
+		show_one(page)
+
+
 # Everyone I can ring.
 func show_all() -> void:
 	from = ""
@@ -125,12 +136,12 @@ static func each(item: String, price: int) -> String:
 
 # Under what someone sells, if there's something to say.
 static func note(who: String) -> String:
-	return PAIR if who == "catering" else ""
+	return PAIR if who == "butcher" else ""
 
 
 # What's worth knowing about something before buying it.
 static func about(item: String) -> String:
-	var special := {"fryer": "Fries 1 to 4 at a time. Set it down anywhere", "hotbox": "Keeps fried food hot. Set it down anywhere", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
+	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
 	if special.has(item):
 		return special[item]
 	var what := Garden.crop_of(item)
@@ -141,6 +152,18 @@ static func about(item: String) -> String:
 	if crop.has("again"):
 		return "Ready in %d days. Pick %d every %d days, %d times. %s" % [crop.days, crop.gives, crop.again, crop.times, pays]
 	return "Ready in %d days. Gives %s. %s" % [crop.days, Things.some(what, crop.gives), pays]
+
+
+# What to press next to get some of this from them: their row, then + beside it, then Ring and order. Null when it can't be.
+func press_for(who: String, item: String) -> Control:
+	if from == "":
+		var rows := get_children().filter(func(part): return part is BusinessRow and part.who == who)
+		return null if rows.is_empty() else rows[0]
+	if from != who or not _boxes.has(item):
+		return null
+	if _boxes[item].many == 0:
+		return _boxes[item].plus_button()
+	return null if _order.disabled else _order
 
 
 func goods() -> Dictionary:

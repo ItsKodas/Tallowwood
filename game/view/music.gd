@@ -1,13 +1,16 @@
 class_name Music
 extends Volume
 
-# The owner's music. One song at a time, picked by the mood: the weather first, then the hour and whether there's anything
-# for sale. It fades into the next song when the mood changes, and moves on to another song of the mood now and then.
+# The owner's music. One song at a time, picked by the mood: the mine's own down there, and otherwise the weather first, then
+# the hour and whether there's anything for sale. It fades into the next song when the mood changes, and moves on to another
+# song of the mood now and then.
 # Each song plays from its start and then loops from its own loop point, or has a rest and starts again. The volume is kept per PC.
 
 const FADE_SECONDS := 3.0
 # Seconds to go all the way down for a radio, or back up.
 const DUCK_FADE := 1.0
+# And for a song in the mine to go over to its dark version, or back.
+const DARK_FADE := 8.0
 const SETTINGS_FILE := "user://music.json"
 const NIGHT := "night"
 const DAWN_TO := 8.0
@@ -23,9 +26,12 @@ const NEXT_SONG_SECONDS := 360.0
 const MUSIC_SALT := 40213
 # For the title screen, and everything before playing.
 const MENU := "menu"
+# Down the mine, past the mouth.
+const MINE := "mine"
 # Which file each song is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
 # again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
-# title is the name players see on the radio.
+# title is the name players see on the radio. dark is the same recording heard from far down a tunnel, for the mine alone: as
+# long as its song to the sample, with the same loop, so the two can play as one.
 const SONGS := {
 	"day": {"title": "Open Road", "file": "res://music/day.ogg", "loop_offset": 116.540, "seasons": []},
 	CLOSED: {"title": "Last Orders", "file": "res://music/dusk-closed.ogg", "rest": 8.0, "seasons": []},
@@ -44,8 +50,11 @@ const SONGS := {
 	"trucks-pulling-in": {"title": "Air Brakes", "file": "res://music/trucks-pulling-in.ogg", "loop_offset": 95.650, "seasons": []},
 	"headlights-at-dusk": {"title": "Headlights", "file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
 	"busy-roadhouse-at-dusk": {"title": "Rush Hour", "file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
+	"crystal-caverns": {"title": "Crystals", "file": "res://music/crystal-caverns.ogg", "dark": "res://music/crystal-caverns-dark.ogg", "loop_offset": 55.300, "seasons": []},
+	"deep-sonar": {"title": "Deep Sonar", "file": "res://music/deep-sonar.ogg", "dark": "res://music/deep-sonar-dark.ogg", "loop_offset": 41.120, "seasons": []},
 }
-# Which songs are in which mood. A song can be in more than one.
+# Which songs are in which mood. A song can be in more than one. A mood's place in here goes into its order, so a new one goes
+# last, or every save's songs would change places.
 const MOODS := {
 	"menu": ["menu"],
 	"storm": ["storms-rolling-in", "wet-weather"],
@@ -56,6 +65,7 @@ const MOODS := {
 	"rush": ["crowded-truck-stop", "trucks-pulling-in", "headlights-at-dusk", "busy-roadhouse-at-dusk"],
 	"closed": ["closed", "golden-hour-peace"],
 	"night": ["night", "2am-truck-stop"],
+	MINE: ["crystal-caverns", "deep-sonar"],
 }
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
 const WEATHER_MOODS := ["storm", "rain", "clearing"]
@@ -67,6 +77,11 @@ var track := ""
 # How far the music is let down while a radio is loud where I stand. Radios says, and the music eases there.
 var duck := 1.0
 var duck_now := 1.0
+# Whether I'm in the mine's tunnels, whether I'm past the light in them, and how far the song's gone over to its dark version,
+# from 0 to 1. Main says where I am (see go_under), and the music eases there.
+var is_under := false
+var is_dark := false
+var dark_now := 0.0
 # In Wal's cab, the music's the cab's radio: it plays through the radios' small speaker at the radio's level, this, instead of
 # the music's own. Below 0 out of the cab.
 var cab_level := -1.0
@@ -172,6 +187,16 @@ func settle(to: String, songs: Array[String], seconds: float) -> void:
 	_consider()
 
 
+# Where I am in the mine, or both false anywhere else. Its music comes and goes at once, whatever's playing.
+func go_under(under: bool, dark: bool) -> void:
+	is_dark = dark
+	if under == is_under:
+		return
+	is_under = under
+	if mood != "" and Session.is_in():
+		_follow_the_sky(0.0)
+
+
 # A song has come to its end (it looped, or a resting one finished).
 func song_ended() -> void:
 	_ended = true
@@ -188,7 +213,7 @@ func play(song: String) -> void:
 
 
 func _waits(from: String, to: String) -> bool:
-	if from == "":
+	if from == "" or MINE in [from, to]:
 		return false
 	return from in WEATHER_MOODS or to in WEATHER_MOODS or (from in ["rush", "closed"] and to in ["rush", "closed"])
 
@@ -208,8 +233,11 @@ func _consider() -> void:
 	_wanted_for = 0.0
 	_ended = false
 	_song_for = 0.0
-	if not track in _songs:
-		_begin(_songs[0])
+	if track in _songs:
+		return
+	# One that's still fading out carries on, for whoever only put their head in the mine.
+	var going := _songs.filter(func(song: String) -> bool: return song in sounding())
+	_begin(_songs[0] if going.is_empty() else going[0])
 
 
 # After a long time on one song, the next one in the order (never the same one again).
@@ -229,8 +257,9 @@ func _begin(song: String) -> void:
 		return
 	track = song
 	for voice in _voices:
-		voice.target = 0.0
-	_sound(song)
+		voice.target = 1.0 if voice.name == song else 0.0
+	if not song in sounding():
+		_sound(song)
 
 
 func _sound(song: String) -> void:
@@ -269,6 +298,7 @@ func _current_player() -> AudioStreamPlayer:
 
 func step(seconds: float) -> void:
 	duck_now = move_toward(duck_now, duck, seconds / DUCK_FADE)
+	dark_now = move_toward(dark_now, 1.0 if is_dark else 0.0, seconds / DARK_FADE)
 	_song_for += seconds
 	if mood != "" and _song_for >= NEXT_SONG_SECONDS:
 		_next_song()
@@ -294,7 +324,7 @@ func _on_changed(change: Dictionary) -> void:
 func _follow_the_sky(seconds: float) -> void:
 	var state: Dictionary = Session.state
 	var weather := Weather.now(state, state.hour)
-	var to := mood_for(state, weather)
+	var to := MINE if is_under else mood_for(state, weather)
 	settle(to, order_for(state, weather, to), seconds)
 
 
@@ -304,23 +334,52 @@ func _apply() -> void:
 	super()
 
 
-# How loud a voice is, and through which speaker: the cab's radio while I ride, and otherwise the music's own.
+# How loud a voice is, how much of it is its dark version, and through which speaker: the cab's radio while I ride, and otherwise
+# the music's own.
 func _voice_sounds(voice: Dictionary) -> void:
 	var in_the_cab := cab_level >= 0.0
 	var bus: StringName = Radios.BUS if in_the_cab else &"Master"
 	if voice.player.bus != bus:
 		voice.player.bus = bus
 	voice.player.volume_db = to_db(voice.fade * (cab_level if in_the_cab else gain()) * duck_now)
+	var pair := voice.player.stream as AudioStreamSynchronized
+	if pair != null:
+		var share := Radios.clear_and_far(dark_now)
+		pair.set_sync_stream_volume(0, to_db(share.x))
+		pair.set_sync_stream_volume(1, to_db(share.y))
 
 
+# A song with a dark version plays both the whole time, as one sound, so they can't drift apart. Only how loud each is changes.
 func _stream(name: String) -> AudioStream:
-	return song_stream(name)
+	if not SONGS[name].has("dark"):
+		return song_stream(name)
+	var pair := AudioStreamSynchronized.new()
+	pair.stream_count = 2
+	pair.set_sync_stream(0, song_stream(name))
+	pair.set_sync_stream(1, _looped(name, SONGS[name].dark))
+	return pair
 
 
 # The song's sound, set to loop from its loop point, or not at all for one with a rest. The same one each time it's asked
 # for, wherever it plays.
 static func song_stream(name: String) -> AudioStream:
-	var stream: AudioStreamOggVorbis = load(SONGS[name].file)
+	return _looped(name, SONGS[name].file)
+
+
+static func _looped(name: String, file: String) -> AudioStream:
+	var stream := AudioFiles.open(file)
+	if stream == null:
+		return AudioFiles.quiet(AudioFiles.SONG_SECONDS, SONGS[name].has("loop_offset"))
 	stream.loop = SONGS[name].has("loop_offset")
 	stream.loop_offset = SONGS[name].get("loop_offset", 0.0)
 	return stream
+
+
+# Every file the songs are in.
+static func files() -> Array:
+	var out := []
+	for song in SONGS.values():
+		out.append(song.file)
+		if song.has("dark"):
+			out.append(song.dark)
+	return out

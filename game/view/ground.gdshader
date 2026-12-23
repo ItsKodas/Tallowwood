@@ -17,11 +17,11 @@ uniform float soaked = 0.0;
 // How many dots the grain has across.
 const float GRAIN = 224.0;
 const float TILE = 32.0;
-const float ROAD_FROM = -7.0;
-const float ROAD_TO = -2.9;
-const float ROAD_MIDDLE = -4.95;
-// How far out from the middle the lines along the edges are.
-const float LINE_AT = 1.7;
+// The highway, as Plot has it: its far and near edges, its middle line, and how far each edge line is from that.
+uniform float road_from = -9.6;
+uniform float road_to = -2.9;
+uniform float road_middle = -6.25;
+uniform float road_lines = 3.0;
 const float GRAVEL_TO = -0.35;
 
 const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
@@ -143,13 +143,13 @@ void fragment() {
 		} else if (looks > 0.25) {
 			color = mix(mix(color, DUST, DRY_PALER * 2.0), vec3(1.0), DRY_PALER * 0.5);
 		}
-	} else if (at.y > ROAD_FROM + edge * 0.5 && at.y < ROAD_TO + edge * 0.5) {
+	} else if (at.y > road_from + edge * 0.5 && at.y < road_to + edge * 0.5) {
 		color = TAR[int(speck * 2.99)];
-		float from_middle = abs(at.y - ROAD_MIDDLE);
-		if (abs(from_middle - LINE_AT) < 0.08 || from_middle < 0.08 && mod(at.x, 3.0) < 1.6) {
+		float from_middle = abs(at.y - road_middle);
+		if (abs(from_middle - road_lines) < 0.08 || from_middle < 0.08 && mod(at.x, 3.0) < 1.6) {
 			color = LINES;
 		}
-	} else if (at.y > ROAD_FROM - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > ROAD_TO) {
+	} else if (at.y > road_from - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > road_to) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
 		color = GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
@@ -169,5 +169,5 @@ void fragment() {
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
 	vec3 here = vec3(at.x, level, at.y);
-	EMISSION = ALBEDO * night_light(here, FRAGCOORD.xy + ground_scroll);
+	EMISSION = ALBEDO * night_light(here, vec3(0.0), FRAGCOORD.xy + ground_scroll);
 }

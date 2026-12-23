@@ -1,14 +1,19 @@
 class_name CraftPanel
-extends ChunkyPanel
+extends VBoxContainer
 
-# What C opens: a picture of everything there is to make. The picked one is big beside them, with what it needs and how many
-# of each are here, and one button makes as many as I ask. What takes a workbench is greyed unless I'm beside one, and so is
-# anything I'm short of. Under them is what's being made, and by a bench what the biggest unfinished plans still need.
+# The crafting side of the menu my backpack's in (CharacterPanel): a picture of everything there is to make. The picked one is
+# big under them, with what it needs and how many of each are here, and one button makes as many as I ask. Only what I can make
+# where I stand shows: what takes a workbench only beside one. Anything I'm short of is greyed, and what Research hasn't opened
+# isn't there. Flour and bread aren't here: a hand mill and an oven have their own ways. Under that is what the biggest
+# unfinished plans still need, by a bench, and what's being made. Those two scroll when there isn't room for them.
 
 signal closed
 
 const ABOUT := "Uses your bag, then storage nearby"
-const AWAY := "Stand by a workbench to make this"
+const ABOUT_AWAY := "Uses what's in your bag"
+const AWAY := "Stand by %s to make this"
+# What each place that makes things is called, for the words.
+const AT_WORDS := {"workbench": "a workbench"}
 const FULL := "The queue's full"
 # More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4
@@ -19,6 +24,9 @@ const SQUARE := 22.0
 const BIG := 2.0
 const PLANS_SHOWN := 2
 const PLAN_GAP := 4
+const GAP := 8
+# What's under the Make button always has this much room, or the whole menu scrolls instead.
+const LEAST_UNDER := 90.0
 const MOST_SHOWN := 999
 const ENOUGH := PlainLook.RATINGS.good
 const SHORT := PlainLook.RATINGS.poor
@@ -44,11 +52,16 @@ var plus := ChunkyButton.new([{"icon": "plus"}], func(): _step(1))
 var most_button := ChunkyButton.new([{"words": "Most"}], _press_most)
 var make_button := ChunkyButton.new([{"words": "Make"}], _make, true)
 # In place of the buttons, when it can only be made at a workbench and I'm not by one.
-var note := Chunky.label(AWAY, Brush.WORDS - 1, Chunky.FAINT)
+var note := Chunky.label(AWAY % AT_WORDS.workbench, Brush.WORDS - 1, Chunky.FAINT)
 var my_queue := QueueList.new("In your hands")
 var bench_queue := QueueList.new("At the workbench")
 # What the plans still take, a line each.
 var plans := Chunky.stack([], PLAN_GAP)
+# How tall this may be, before what's under the Make button scrolls.
+var at_most := INF:
+	set(value):
+		at_most = value
+		_under.at_most = maxf(LEAST_UNDER, value - _top.get_combined_minimum_size().y - GAP)
 
 var _folks: Folks
 var _hands: Hands
@@ -58,9 +71,14 @@ var _big := Picture.new(BIG)
 var _words_part: VBoxContainer
 var _step_boxes := []
 var _side_box: VBoxContainer
+# The squares. What can't be made where I stand goes to the end, unseen, so the grid keeps its size and nothing under it moves.
+var _grid: GridContainer
 var _buttons: HBoxContainer
 var _buttons_or_note: MarginContainer
 var _queues: HBoxContainer
+# The squares and the picked one, which never scroll, and the plans and queues, which may.
+var _top: VBoxContainer
+var _under: ChunkyScroll
 var _counts := {}
 var _last_plans := []
 var _until_look := 0.0
@@ -70,13 +88,14 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_folks = folks
 	_hands = hands
 	var title := Chunky.label("Crafting", Chunky.TITLE)
-	var about := Chunky.label(ABOUT, Brush.WORDS - 1, Chunky.FAINT)
+	var about := Chunky.label(ABOUT_AWAY if folks.is_away() else ABOUT, Brush.WORDS - 1, Chunky.FAINT)
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for part in [title, about]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("craft")], func(): closed.emit())
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
+	_grid = grid
 	grid.columns = clampi(ceili(recipes.size() / 2.0), COLUMNS, MOST_COLUMNS)
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
@@ -88,17 +107,14 @@ func _init(folks: Folks, hands: Hands) -> void:
 		square.pressed.connect(pick.bind(item))
 		squares[item] = square
 		grid.add_child(square)
-	# A bench holds more lots, and there's room across for them. Room's kept for all it can hold, so the plans under it stay
-	# put. What's by hand has nothing under it but them, and they're only there by a bench.
-	bench_queue.across = 3
-	bench_queue.keeps_room_for = Making.BENCH_JOBS
 	_queues = Chunky.row([my_queue, bench_queue], 14)
-	super([Chunky.stack([
-		Chunky.row([title, about, close], 14),
-		Chunky.row([grid, _side(items)], 14),
-		_queues,
-		plans], 8)])
-	refresh()
+	_top = Chunky.stack([Chunky.row([title, about, close], 14), grid, _side(items)], GAP)
+	# The queues come last, so nothing's under them to move as they grow.
+	_under = ChunkyScroll.new(Chunky.stack([plans, _queues], GAP))
+	add_theme_constant_override("separation", GAP)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [_top, _under]:
+		add_child(part)
 
 
 static func _by_hand(item: String) -> bool:
@@ -180,11 +196,25 @@ func _fit() -> void:
 	# With room on the row for the most it could ever say.
 	var buttons := Brush.words_size("Most").x + make_widest + ChunkyButton.PAD.x * 4.0
 	_side_box.custom_minimum_size.x = ceilf(step * 2.0 + many_label.wraps_at + buttons + 6.0 * 4.0 + 2.0)
-	# Room for the bench's queue even while it isn't there, so the panel's no wider by a bench. Each queue's worked out its own
-	# width by now.
-	_queues.custom_minimum_size.x = my_queue.custom_minimum_size.x + 14.0 + bench_queue.custom_minimum_size.x
-	# Room for every plan's line, so the panel's bottom stays put as plans come and go.
-	plans.custom_minimum_size.y = step * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1)
+	# Room for the bench's queue even while it isn't there, and for the bar that scrolls them, so it's always as wide. Each
+	# queue's worked out its own width by now.
+	var queues := my_queue.custom_minimum_size.x + 14.0 + bench_queue.custom_minimum_size.x
+	custom_minimum_size.x = maxf(_side_box.custom_minimum_size.x, queues + ChunkyScroll.ROOM + ChunkyScroll.BAR)
+
+
+# How big it gets by a bench, with every plan's line and a full queue, so the menu can be put where it all fits.
+func fullest() -> Vector2:
+	return Vector2(custom_minimum_size.x, _high_to_queues() + bench_queue.high_with(Making.BENCH_JOBS))
+
+
+# How tall it has to be for the button that takes what's made to show, under every plan's line.
+func least_high() -> float:
+	return _high_to_queues() + bench_queue.heading_high()
+
+
+func _high_to_queues() -> float:
+	var line := Brush.words_size("Make").y + ChunkyButton.PAD.y * 2.0
+	return _top.get_combined_minimum_size().y + GAP + line * PLANS_SHOWN + PLAN_GAP * (PLANS_SHOWN - 1) + GAP
 
 
 func pick(item: String) -> void:
@@ -220,6 +250,8 @@ func _who(item: String) -> Variant:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
@@ -234,7 +266,7 @@ func _count(item: String, of: String) -> int:
 func _count_at(is_at_bench: bool, of: String) -> int:
 	var key := "%s %s" % [is_at_bench, of]
 	if not _counts.has(key):
-		var spot := Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else _folks.spot
+		var spot := Plot.middle(Plot.area(Session.state.builds[_bench])) if is_at_bench else Places.to_sim(_folks.place, _folks.spot)
 		_counts[key] = Homestead.has_of(Session.state, Session.me, spot, of, is_at_bench)
 	return _counts[key]
 
@@ -246,7 +278,16 @@ func _lots(item: String) -> int:
 
 
 func _can_make(item: String) -> bool:
-	return (_by_hand(item) or _bench != 0) and _lots(item) > 0
+	return (_by_hand(item) or _is_at(item)) and _lots(item) > 0
+
+
+# Whether I'm beside the place this is made: a workbench, or what its recipe says.
+func _is_at(item: String) -> bool:
+	return _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == _made_at(item)
+
+
+static func _made_at(item: String) -> String:
+	return recipes[item].get("at", "workbench")
 
 
 func _jobs(item: String) -> Array:
@@ -274,19 +315,34 @@ func refresh() -> void:
 	_counts.clear()
 	_bench = _hands.bench_beside()
 	bench_queue.visible = _bench != 0
-	plans.visible = _bench != 0
+	# Plans need planks and bricks, which only a workbench makes.
+	var is_bench: bool = _bench != 0 and Session.state.builds.has(_bench) and Session.state.builds[_bench].what == "workbench"
 	bench_queue.bench = _bench
+	if _bench != 0:
+		bench_queue.title = "At the %s" % Things.BUILDS[Session.state.builds[_bench].what].name.to_lower()
 	for queue in [my_queue, bench_queue]:
 		queue.refresh()
+	# Only what can be made here shows: by hand, or at the bench I'm beside. Dashed means short of something.
+	var at := 0
 	for item in squares:
+		squares[item].is_here = (_by_hand(item) or _is_at(item)) and Unlocks.is_item_open(Session.state, item)
 		squares[item].is_greyed = not _can_make(item)
-	if picked == "":
-		var can: Array = squares.keys().filter(_can_make)
-		pick(squares.keys()[0] if can.is_empty() else can[0])
+		if squares[item].is_here:
+			_grid.move_child(squares[item], at)
+			at += 1
+	for item in squares:
+		if not squares[item].is_here:
+			_grid.move_child(squares[item], at)
+			at += 1
+	if picked == "" or not squares[picked].is_here:
+		var shown: Array = squares.keys().filter(func(item): return squares[item].is_here)
+		var can: Array = shown.filter(_can_make)
+		pick(shown[0] if can.is_empty() else can[0])
 	else:
 		_show_picked()
-	if _bench != 0:
+	if is_bench:
 		_show_plans()
+	plans.visible = is_bench and plans.get_child_count() > 0
 
 
 func _show_picked() -> void:
@@ -320,7 +376,8 @@ func _show_picked() -> void:
 	var is_over := _can_make(picked) and not is_full and many > can
 	many_label.color = SHORT if is_over else Brush.LIGHT
 	many_label.tooltip_text = "" if not is_over else "Only enough here for %d" % can if _lots(picked) <= _room(picked) else "Only room in the queue for %d" % can
-	note.visible = not _by_hand(picked) and _bench == 0
+	note.visible = not _by_hand(picked) and not _is_at(picked)
+	note.text = AWAY % AT_WORDS.get(_made_at(picked), AT_WORDS.workbench)
 	_buttons.visible = not note.visible
 
 
@@ -399,6 +456,13 @@ class Square extends BaseButton:
 			if is_greyed != value:
 				is_greyed = value
 				queue_redraw()
+	# Made where I stand. One that isn't keeps its place in the grid but can't be seen or pressed.
+	var is_here := true:
+		set(value):
+			is_here = value
+			modulate.a = 1.0 if value else 0.0
+			mouse_filter = Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
+			disabled = not value
 
 
 	func _init(what: String, is_by_hand: bool) -> void:
@@ -406,7 +470,7 @@ class Square extends BaseButton:
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at a workbench")
+		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench))
 		set_notify_transform(true)
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)

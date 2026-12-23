@@ -17,8 +17,8 @@ const MOST_AT_ONCE := 60
 const WAYS := 4
 # How far from the wall a radio or bell off a window ledge is put down, when it can't be carried.
 const INSIDE := 0.4
-# What can be in the way of a build that's only planned, because it can be cleared up before it's started.
-const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE]
+# What can be in the way of a build that's only planned, because it can be cleared up, or put up, before it's started.
+const CAN_WAIT := ["", Homestead.CLEAR_IT, Homestead.PICK_IT_UP, Homestead.SOMEONE_THERE, Hung.ROOF_FIRST, Hung.WALL_FIRST]
 
 const FLOOR_FIRST := "Lay a floor there first."
 const NO_FIRES := "Campfires stay outside."
@@ -61,6 +61,8 @@ func _plan_all(name: String, what: String, places: Array, way := 0) -> String:
 	var state := _home().state
 	if places.is_empty():
 		return Homestead.NONSENSE
+	if not Unlocks.is_open(state, what):
+		return Unlocks.LOCKED
 	var new := places.filter(func(at): return is_new(state, what, at, way))
 	if new.is_empty():
 		return ALREADY
@@ -130,6 +132,7 @@ func roof(name: String, at: Vector2i, what: String, of: String, turn: int) -> St
 	return ""
 
 
+# The lamps hanging from it come down with it.
 func unroof(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var cells := Roofs.under(land.state, at)
@@ -141,9 +144,15 @@ func unroof(name: String, at: Vector2i) -> String:
 	if not _is_near(name, cells):
 		return Homestead.TOO_FAR
 	var gives := Roofs.worth(land.state, cells)
+	var lamps := Hung.under(land.state, cells)
+	var ridden := Tops.given_back(land.state, lamps)
+	for item in ridden:
+		gives[item] = gives.get(item, 0) + ridden[item]
 	var pockets := Pockets.new(land, name)
 	if not pockets.give(gives):
 		return _home().no_room()
+	for id in lamps:
+		land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
 	land.change({"do": "unroof", "at": at, "cells": cells.keys(), "by": name, "gives": gives})
 	return ""
@@ -154,28 +163,79 @@ func _is_near(name: String, cells: Dictionary) -> bool:
 	return cells.keys().any(func(cell): return Plot.far_from(spot, Rect2i(cell, Vector2i.ONE)) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
 
 
-# The plans between two places: my own from anywhere, and other people's only from close by, unless mine_only. With my_wants,
-# my own planned builds there go too. Other people's planned builds only ever go one at a time, with unwant.
-# who, when it's given, is whose plans these are: only theirs go, and only near enough, as my character clears a friend's.
-func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, my_wants := false, who := "") -> String:
+# Someone's told that a friend cancelled their plans from this many at once. Fewer than that they'd only be pestered.
+const WORTH_TELLING := 5
+
+
+# The plans between two places, anyone's, or only my own with mine_only. With wants, planned builds there go too. A plan's
+# only a mark that costs nothing, so anyone can cancel anyone's, from anywhere.
+func unplan(name: String, from: Vector2i, to: Vector2i, mine_only := false, wants := false) -> String:
 	var low := from.min(to)
 	var high := from.max(to)
 	var state := _home().state
-	var spot := _home().spot_of(name)
-	var gone: Array = state.plans.keys().filter(func(at):
-		if at != at.clamp(low, high):
-			return false
-		if who != "":
-			return state.plans[at].by == who and (who == name or Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
-		if state.plans[at].by == name:
-			return true
-		return not mine_only and Pieces.far_from(spot, at) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK)
-	if not gone.is_empty():
-		_home().change({"do": "plans", "what": "", "by": name, "list": gone})
-	if my_wants:
-		for id in wanted_in(state, low, high):
-			if state.wanted[id].by == name:
-				_home().change({"do": "wanted", "id": id, "want": null})
+	var is_going := func(one: Dictionary) -> bool: return not mine_only or one.by == name
+	var plans: Array = state.plans.keys().filter(func(at): return at == at.clamp(low, high) and is_going.call(state.plans[at]))
+	var things: Array = wanted_in(state, low, high).filter(func(id): return is_going.call(state.wanted[id])) if wants else []
+	var whose := _whose(plans.map(func(at): return state.plans[at]) + things.map(func(id): return state.wanted[id]))
+	_drop_plans(name, plans)
+	for id in things:
+		_home().change({"do": "wanted", "id": id, "want": null})
+	for who in whose.keys():
+		if whose[who] < WORTH_TELLING:
+			whose.erase(who)
+	tell_whose(name, whose)
+	return ""
+
+
+# How many of these each person planned: {name: how many}.
+static func _whose(some: Array) -> Dictionary:
+	var out := {}
+	for one in some:
+		var who: String = one.get("by", "")
+		out[who] = out.get(who, 0) + 1
+	return out
+
+
+# Everyone else whose plans went hears who cancelled them and how many.
+func tell_whose(name: String, whose: Dictionary) -> void:
+	whose.erase(name)
+	whose.erase("")
+	if not whose.is_empty():
+		_home().change({"do": "cleared_plans", "by": name, "whose": whose})
+
+
+func _drop_plans(name: String, list: Array) -> void:
+	if not list.is_empty():
+		_home().change({"do": "plans", "what": "", "by": name, "list": list})
+
+
+# Everything planned on the land: {"plans": [where], "wants": [id], "moves": [id]}. With by, only theirs.
+static func planned(state: Dictionary, by := "") -> Dictionary:
+	var is_in := func(one: Dictionary) -> bool: return by == "" or one.get("by", "") == by
+	return {
+		"plans": state.get("plans", {}).keys().filter(func(at): return is_in.call(state.plans[at])),
+		"wants": state.get("wanted", {}).keys().filter(func(id): return is_in.call(state.wanted[id])),
+		"moves": state.get("moves", {}).keys().filter(func(id): return is_in.call(state.moves[id])),
+	}
+
+
+static func how_many_planned(state: Dictionary, by := "") -> int:
+	return planned(state, by).values().reduce(func(sum, some): return sum + some.size(), 0)
+
+
+# Clear plans: every plan, planned build and planned move of mine, or everyone's. What's been built or part built stays,
+# and a move part way through is called off with everything still where it was.
+func clear_plans(name: String, everyone: bool) -> String:
+	var land := _home()
+	var state := land.state
+	var gone := planned(state, "" if everyone else name)
+	var whose := _whose(gone.plans.map(func(at): return state.plans[at]) + gone.wants.map(func(id): return state.wanted[id]) + gone.moves.map(func(id): return state.moves[id]))
+	_drop_plans(name, gone.plans)
+	for id in gone.wants:
+		land.change({"do": "wanted", "id": id, "want": null})
+	for id in gone.moves:
+		land.change({"do": "move_plan", "id": id, "move": null})
+	tell_whose(name, whose)
 	return ""
 
 
@@ -192,9 +252,11 @@ static func wanted_in(state: Dictionary, low: Vector2i, high: Vector2i) -> Array
 # nothing and is only a mark, and building it still needs someone there.
 func want(name: String, build: Dictionary) -> String:
 	var land := _home()
-	# A plan never goes on a table or a ledge, and nobody plans a town thing: it's only ever set down.
-	if build.is_empty() or Things.is_loose(build.what) or Tops.rides(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_ordered(build.what):
+	# A plan never goes on a table or a ledge, and nobody plans what's only ever set down, as a town thing is.
+	if build.is_empty() or Things.is_loose(build.what) or Tops.is_up(build) or Strings.is_kind(build.what) or TownStock.is_town_build(build.what) or Things.is_set_down(build.what):
 		return Homestead.NONSENSE
+	if not Unlocks.is_open(land.state, build.what):
+		return Unlocks.LOCKED
 	var why := Homestead.why_not_there(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why
@@ -230,18 +292,16 @@ func start(name: String, id: int) -> String:
 		return still_needs(cost, pockets.count)
 	if land.is_too_soon(name):
 		return ""
-	return land.request(name, "place", want)
+	land.placing_plan = true
+	var said := land.request(name, "place", want)
+	land.placing_plan = false
+	return said
 
 
-# My own planned build from anywhere, and someone else's only from close by.
-func unwant(name: String, id: int) -> String:
-	var state := _home().state
-	if not state.wanted.has(id):
-		return ""
-	var want: Dictionary = state.wanted[id]
-	if want.by != name and Plot.far_from(_home().spot_of(name), Plot.area(want)) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
-		return ""
-	_home().change({"do": "wanted", "id": id, "want": null})
+# Anyone's planned build, from anywhere, as with unplan.
+func unwant(_name: String, id: int) -> String:
+	if _home().state.wanted.has(id):
+		_home().change({"do": "wanted", "id": id, "want": null})
 	return ""
 
 
@@ -295,7 +355,8 @@ static func makers(state: Dictionary, at: Vector2i) -> Dictionary:
 	for cell in Houses.building_of(state, _tile_of(at, state.floors)):
 		for piece in [state.floors[cell]] + Edges.around(cell).filter(func(edge): return state.walls.has(edge)).map(func(edge): return state.walls[edge]):
 			for field in out:
-				if not piece[field] in out[field]:
+				# Nobody knows who built the old shack.
+				if piece[field] != "" and not piece[field] in out[field]:
 					out[field].append(piece[field])
 	return out
 
@@ -328,8 +389,13 @@ func build(name: String, at: Vector2i) -> String:
 	var riders: Array[int] = []
 	if Edges.is_edge(at) and not old.is_empty() and Tops.LEDGES.get(old.what, -1.0) != Tops.LEDGES.get(plan.what, -2.0):
 		riders = Tops.riders_at(state, at)
-	back.merge(Tops.given_back(state, riders))
-	if not old.is_empty():
+	# So does a lamp on a wall that won't be a solid one any more.
+	if Edges.is_edge(at) and not plan.what in Hung.WALLS:
+		riders.append_array(Hung.on_wall(state, at))
+	var ridden := Tops.given_back(state, riders)
+	for item in ridden:
+		back[item] = back.get(item, 0) + ridden[item]
+	if not old.is_empty() and not old.get("old", false):
 		for item in Things.PIECES[old.what].cost:
 			back[item] = back.get(item, 0) + Things.PIECES[old.what].cost[item]
 	if not pockets.give(back):
@@ -357,7 +423,7 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
-# Everything it cost comes back, after any radio or bell on its ledge.
+# Everything it cost comes back, after any radio or bell on its ledge, or the lamps on it. The old shack's pieces cost nothing (Shack).
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
 	var piece := piece_at(land.state, at)
@@ -379,9 +445,12 @@ func take_down(name: String, at: Vector2i) -> String:
 	var pockets := Pockets.new(land, name)
 	var riders: Array[int] = []
 	if Edges.is_edge(at):
-		riders = Tops.riders_at(land.state, at)
+		riders = Tops.riders_at(land.state, at) + Hung.on_wall(land.state, at)
 	var cost := Tops.given_back(land.state, riders)
-	cost.merge(Things.PIECES[piece.what].cost)
+	if not piece.get("old", false):
+		var own_cost: Dictionary = Things.PIECES[piece.what].cost
+		for item in own_cost:
+			cost[item] = cost.get(item, 0) + own_cost[item]
 	# Strings hung on a wall come down with it.
 	var strings := Strings.on_hook(land.state, at) if Edges.is_edge(at) else ([] as Array[int])
 	for string in strings:
@@ -389,7 +458,7 @@ func take_down(name: String, at: Vector2i) -> String:
 		for item in own:
 			cost[item] = cost.get(item, 0) + own[item]
 	var back := cost.duplicate()
-	# Radios and bells that don't fit stay, on the floor on this side of where the window was.
+	# Radios and bells that don't fit stay, on the floor on this side of where the window was. A lamp has nothing to stay on.
 	var set_down: Array[int] = []
 	if not pockets.give(cost):
 		# Someone shut in with their hands full still has to get out, even if it's wasted.
@@ -404,9 +473,10 @@ func take_down(name: String, at: Vector2i) -> String:
 		# The last of each kind are the ones that didn't fit.
 		var short := lost.duplicate()
 		for i in range(riders.size() - 1, -1, -1):
-			var item: String = Things.BUILDS[land.state.builds[riders[i]].what].item
-			if short.get(item, 0) > 0:
-				short[item] -= 1
+			var gives := Things.given_back(land.state.builds[riders[i]].what)
+			if Tops.is_up(land.state.builds[riders[i]]) and gives.keys().all(func(item): return short.get(item, 0) >= gives[item]):
+				for item in gives:
+					short[item] -= gives[item]
 				set_down.append(riders[i])
 	for id in riders:
 		if id in set_down:
@@ -581,10 +651,10 @@ static func drop_bad_plans(land: Dictionary) -> void:
 
 
 static func _is_a_want(want: Variant) -> bool:
-	return (want is Dictionary and not Tops.rides(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and not Strings.is_kind(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
+	return (want is Dictionary and not Tops.is_up(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and not Strings.is_kind(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
 		and want.turn == clampi(want.turn, 0, 3) and want.get("by") is String
 		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and Plot.cells_of(want).all(Plot.is_land))
 
 
 static func _is_a_piece(piece: Variant, at: Vector2i, names: Array) -> bool:
-	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String) and piece.get("way", 0) is int and piece.get("way", 0) == clampi(piece.get("way", 0), 0, WAYS - 1) and piece.get("is_open", false) is bool
+	return piece is Dictionary and piece.get("what") is String and Things.PIECES.has(piece.what) and Pieces.goes_at(piece.what, at) and names.all(func(field): return piece.get(field) is String) and piece.get("way", 0) is int and piece.get("way", 0) == clampi(piece.get("way", 0), 0, WAYS - 1) and piece.get("is_open", false) is bool and piece.get("old", false) is bool

@@ -81,6 +81,17 @@ func _ready() -> void:
 			_is_stale = true)
 
 
+# The bay that's picked, for the phone to come back to.
+func where() -> Variant:
+	return map.picked_id
+
+
+# Back to a bay, if it's still one. Otherwise nothing's picked.
+func go_to(page: Variant) -> void:
+	if page is int and Parking.is_bay(Session.state.builds.get(page, {}).get("what", "")):
+		pick(page)
+
+
 func pick(id: int) -> void:
 	map.picked_id = id
 	map.queue_redraw()

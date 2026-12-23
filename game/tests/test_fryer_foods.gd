@@ -133,17 +133,17 @@ func test_fridge_takes_cold_food_only(t):
 	t.eq(Things.BUILDS.hotbox.only, Dishes.HOT, "a hotbox takes hot dishes")
 
 
-func test_ordered_builds(t):
+func test_fryer_and_hotbox_are_built(t):
 	start()
 	clear_land()
-	t.ok(Things.is_ordered("fryer") and Things.is_ordered("hotbox") and not Things.is_ordered("fridge"), "")
+	t.ok(not Things.is_set_down("fryer") and not Things.is_set_down("hotbox") and Things.is_set_down("crockery") and Things.is_set_down("tea_towels"), "")
 	var fryer: Dictionary = Things.BUILDS.fryer
-	t.eq([fryer.in, fryer.cost, fryer.hits, fryer.size, fryer.foot, fryer.item], ["Kitchen", {}, 1, Vector2i(1, 1), Vector2(0.7, 0.6), "fryer"], "the fryer")
+	t.eq([fryer.in, fryer.cost, fryer.hits, fryer.size, fryer.foot, fryer.item], ["Kitchen", {"bricks": 8, "planks": 4, "glass": 1}, 4, Vector2i(1, 1), Vector2(0.7, 0.6), "fryer"], "the fryer")
 	var hotbox: Dictionary = Things.BUILDS.hotbox
-	t.eq([hotbox.in, hotbox.cost, hotbox.hits, hotbox.size, hotbox.foot, hotbox.item, hotbox.slots], ["Kitchen", {}, 1, Vector2i(1, 1), Vector2(0.8, 0.6), "hotbox", 8], "the hotbox")
+	t.eq([hotbox.in, hotbox.cost, hotbox.hits, hotbox.size, hotbox.foot, hotbox.item, hotbox.slots], ["Kitchen", {"planks": 8, "bricks": 4, "glass": 3}, 4, Vector2i(1, 1), Vector2(0.8, 0.6), "hotbox", 8], "the hotbox")
 	t.ok("fryer" in Things.builds_in("Kitchen") and "hotbox" in Things.builds_in("Kitchen"), "the tray lists them")
 	t.ok(Things.has_front("fryer") and Things.has_front("hotbox"), "they have fronts")
-	for what in ["fryer", "hotbox"]:
+	for what in ["crockery", "tea_towels"]:
 		var cell := Vector2i(30, 12)
 		t.eq(land.request(SAM, "place", {"what": what, "cell": cell, "turn": 0}), Homestead.NONSENSE, "%s can't be built" % what)
 		var build := Homestead.where(what, {"cell": cell, "turn": 0})
@@ -153,7 +153,7 @@ func test_ordered_builds(t):
 	t.ok(not Zones.is_kitchen({"what": "crate"}), "a crate isn't")
 
 
-func test_tray_greys_ordered(t):
+func test_tray_builds_fryer_and_hotbox(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var window := tree.root
 	var was := [window.content_scale_mode, window.content_scale_factor, window.size]
@@ -173,10 +173,10 @@ func test_tray_greys_ordered(t):
 	for tile in tray.tiles():
 		if tile.what in ["fryer", "hotbox"]:
 			seen += 1
-			t.ok(tile.disabled, "%s is dim" % tile.what)
-			t.eq(tile.tooltip_text, "Order it from Hillcrest", "%s's hover" % tile.what)
+			t.ok(not tile.disabled, "%s can be built" % tile.what)
 			await _click(tray, tile)
-	t.eq(picked, [], "a click on a greyed tile picks nothing")
+	t.eq(picked, ["fryer", "hotbox"], "a click picks each")
+	picked.clear()
 	for tile in tray.tiles():
 		if tile.what == "bin":
 			await _click(tray, tile)
@@ -184,10 +184,8 @@ func test_tray_greys_ordered(t):
 	for build in [true, false]:
 		tray.set_side(build)
 		for tile in tray.tiles():
-			if tile.what in ["fryer", "hotbox"]:
-				t.ok(tile.disabled, "%s dim in either mode" % tile.what)
-			elif tile.what == "bin":
-				t.ok(not tile.disabled, "the bin can still be picked")
+			if tile.what in ["fryer", "hotbox", "bin"]:
+				t.ok(not tile.disabled, "%s can be picked in either mode" % tile.what)
 	t.eq(seen, 2, "both are shown")
 	t.eq(Things.BUILDS.fryer.about, "One basket of hot chips or wings, 1 to 4 at a time. Click it to put food in, lower, shake and lift.", "")
 	tray.free()

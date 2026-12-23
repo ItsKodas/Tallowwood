@@ -87,6 +87,48 @@ def crumble():
     return outside(mix((on_stone(1.4), 0, .8), (thump(R(68, 80), .16, .5), .004, 1), (peak(lumps), .03, .65), (peak(grit), .01, .3)), 1.2)
 
 
+# The mine.
+
+@sound(5, -23, fade=.2)
+def wedge():
+    """A hammer on a steel wedge in tight rock: a clear ring with the rock's knock under it. The game plays it higher the deeper the
+    wedge is."""
+    h = contact(R(.1, .18), .3)
+    f = R(1010, 1050)
+    steel = ring(h, [(f, .34, 1), (f * 2.76, .2, .5), (f * 5.4, .1, .22)], .6, .004, .2)
+    rock = ring(contact(R(.3, .5), .5), body(R(420, 520), .03, LUMP, .6), .1)
+    return outside(mix((peak(steel), 0, .55), (peak(rock), 0, .6), (thump(R(120, 140), .05, .3), 0, .5)), 1.4)
+
+
+@sound(4, -25)
+def hollow():
+    """The same tap where there's nothing behind the rock: a short, boxy knock, and dust running down inside."""
+    h = contact(R(1.2, 2.), .4)
+    box = ring(h, body(R(165, 205), .06, (1, 1.5, 2.3, 3.4), .9, .4), .25)
+    dust = many(.35, curve(.35, [(0, 0), (.05, 240), (.35, 10)]), lambda: chip((1500, 4200), .006), power=2.6)
+    return outside(mix((peak(box), 0, 1), (thump(R(88, 104), .08, .3), 0, .5), (peak(dust), .03, .1)), .8)
+
+
+@sound(3, -21, fade=.3)
+def groan():
+    """Rock under more than it can take: a low, slow grind that sticks and slips, and a crack at the end of it."""
+    t = R(.75, .95)
+    grind = creak(t, curve(t, [(0, 24), (t * .6, 52), (t, 34)]), R(105, 135), .05, LUMP)
+    grind = grind * np.interp(np.arange(len(grind)) / SR, [0, .15, t * .8, t], [.2, 1, .8, .1])
+    under = low(noise(t), 150) * curve(t, [(0, 0), (.2, 1), (t, 0)])
+    return outside(mix((peak(grind), 0, .9), (peak(under), 0, .5), (peak(snap(R(700, 1000), .03)), t * .8, .4)), 1.4)
+
+
+@sound(3, -16, fade=.5)
+def split():
+    """A slab coming away along its crack: one long tear, the weight of it going down, and what's loose after it."""
+    tear = many(.3, curve(.3, [(0, 40), (.2, 260), (.3, 30)]), lambda: snap(R(600, 1700), .02), power=1.8)
+    land = mix((thump(R(46, 56), .34, .6, .8), 0, 1), (low(noise(.4), 260) * np.exp(-np.arange(samples(.4)) / SR * 12), 0, 1.4), (on_stone(1.4), 0, .5))
+    lumps = many(1., curve(1., [(0, 50), (.3, 22), (1., 2)]), lambda: ring(contact(R(.3, .9), .6), body(R(280, 1000), .04, LUMP, .6), .14), power=1.5)
+    grit = many(1.2, curve(1.2, [(0, 700), (.4, 160), (1.2, 6)]), lambda: chip((1700, 5600), .009), power=2.6)
+    return outside(mix((peak(tear), 0, .55), (peak(land), .26, 1), (peak(lumps), .3, .5), (peak(grit), .2, .28)), 1.5)
+
+
 @sound(6, -25)
 def scythe():
     """Hundreds of stems let go as the blade comes round, the most where it's fastest."""
@@ -750,6 +792,23 @@ def smoke_alarm():
         return (np.sin(2 * np.pi * f * s) + .18 * np.sin(4 * np.pi * f * s)) * edge
     t = 1.5 + .05
     return mix((silence(t), 0, 0), (beep(), .3, 1), (beep(), .6, 1), (beep(), 1.05, 1))
+
+
+# Down the mine.
+
+@sound(4, -29, fade=.4, top=7000)
+def drip():
+    """One drop off the roof of a tunnel into a shallow puddle: a round plink that bends up as its bubble closes, then the same
+    again off the rock a few times, each duller and softer."""
+    t = .13
+    s = np.arange(samples(t)) / SR
+    f = R(620, 1050)
+    plink = np.sin(2 * np.pi * np.cumsum(f * (1 + R(.5, .8) * (1 - np.exp(-s * 30)))) / SR) * np.exp(-s * R(38, 55)) * np.minimum(s / .002, 1)
+    tap = band(noise(.02), 1500, 5000, 1) * np.exp(-np.arange(samples(.02)) / SR * 260)
+    drop = mix((peak(plink), .006, 1), (peak(tap), 0, .18))
+    wall = R(.055, .09)
+    back = [(low(drop, 2600 / (1 + i * .5), 1), wall * (i + 1) * vary(1, .12), .34 * .62 ** i) for i in range(7)]
+    return mix((drop, 0, 1), *back)
 
 
 # Saving them.

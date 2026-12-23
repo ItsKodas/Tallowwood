@@ -145,7 +145,8 @@ func test_what_cant_be_planned(t):
 	t.eq(land.request(SAM, "plan_move", {"ids": [], "ats": [Edges.of_cell(AT)], "to": {"cell": AT, "turn": 0}}), Homestead.NONSENSE, "only a build goes by its ghost")
 	t.eq(land.request(SAM, "plan_move", {"ids": [shelves], "ats": [], "to": {"cell": AT, "turn": 0}}), Homestead.NONSENSE, "where it is already")
 	t.eq(land.request(SAM, "plan_move", {"box": BOX, "ids": [], "pieces": 21}), Homestead.NONSENSE, "")
-	t.eq(land.request(JO, "plan_move", Shifts.box_request(land.state, BOX, FAR)), Shifting.NOT_YOURS, "a friend's shed")
+	t.eq(land.request(JO, "plan_move", Shifts.box_request(land.state, BOX, FAR)), "", "a friend's shed")
+	land.state.moves.clear()
 	land.state.builds[33333] = {"what": "crate", "cell": AT + FAR + Vector2i(1, 1), "turn": 0, "left": 0, "by": SAM, "slots": Bag.empty(4)}
 	t.eq(ask(SAM), Homestead.NOT_CLEAR, "something where it's going")
 	land.state.builds.erase(33333)
@@ -278,9 +279,7 @@ func test_calling_one_off(t):
 	var id: int = land.state.next_id
 	t.eq(ask(SAM), "", "")
 	land.stand(JO, Vector2(80.5, 5.5))
-	t.eq(land.request(JO, "call_off_move", {"id": id}), Homestead.TOO_FAR, "a friend from far off")
-	land.stand(JO, BY_LANDING)
-	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "or from close by where it's going")
+	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "a friend, from far off")
 	t.ok(not land.state.moves.has(id), "")
 	id = land.state.next_id
 	t.eq(ask(SAM), "", "")
@@ -293,7 +292,7 @@ func test_calling_one_off(t):
 	id = land.state.next_id
 	t.eq(ask(SAM), "", "")
 	land.stand(JO, Vector2(80.5, 5.5))
-	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "something of mine's in it")
+	t.eq(land.request(JO, "call_off_move", {"id": id}), "", "with something of mine in it")
 	t.eq(land.request(JO, "call_off_move", {"id": id}), Homestead.GONE, "")
 
 

@@ -36,6 +36,16 @@ func test_no_way_in_without_a_code_or_room(t) -> void:
 	t.eq([joiner.party.size, joiner.has("secrets")], [[4, 10], false], "only the host hands out the code")
 
 
+# Invite only: no Join button for friends, but the party and its size still show.
+func test_invite_only_gives_no_join_secret(t) -> void:
+	var now := {"where": "friends", "day": 2, "here": 3, "party": "abc", "code": "SECRET-CODE", "invite_only": true}
+	var shut := DiscordWire.activity_for(now)
+	t.eq([shut.details, shut.state, shut.party, shut.has("secrets")], ["Playing with friends", "Day 2", {"id": "abc", "size": [3, 10]}, false])
+	t.ok(not JSON.stringify(shut).contains("SECRET-CODE"), "the code's nowhere in it")
+	now.invite_only = false
+	t.eq(DiscordWire.activity_for(now).secrets, {"join": "SECRET-CODE"}, "off, Join's as it was")
+
+
 func test_reads_a_join(t) -> void:
 	t.eq(DiscordWire.join_secret_from({"cmd": "DISPATCH", "evt": "ACTIVITY_JOIN", "data": {"secret": "CODE"}}), "CODE")
 	t.eq(DiscordWire.join_secret_from({"cmd": "DISPATCH", "evt": "READY", "data": {}}), "")

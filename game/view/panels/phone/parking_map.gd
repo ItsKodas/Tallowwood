@@ -13,8 +13,8 @@ signal marked(from: int, to: int, is_on: bool)
 # it along.
 const WIDE := 44.0
 # The least of the road, the strip and the front of the land it shows, from the far side of the road back, in tiles.
-const TALL := 28.0
-const FROM := -8.0
+const TALL := 31.0
+const FROM := -11.0
 const SLIDES := 4.0
 const HOVER := Color("fff3c4")
 const KEPT_CLEAR := Color("86dcff")

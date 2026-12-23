@@ -301,7 +301,7 @@ func _old_file(entries: Dictionary, written := 1) -> void:
 
 
 # keys.cfg from 0.6.0, when Tab and I were the backpack's and P the phone's. Only changed keys were written, so someone
-# who never changed the backpack gets Tab and P on the phone and I on the backpack.
+# who never changed the backpack gets Tab and P on the phone and, since version 7, I on the backpack.
 func test_an_old_file_gets_the_new_keys(t):
 	_old_file({"craft": [{"key": KEY_K}]})
 	t.eq(Keys.bindings("backpack"), [{"key": KEY_I}], "the backpack's on I")
@@ -430,4 +430,70 @@ func test_a_new_file_isnt_given_y_twice(t):
 	Keys.start()
 	t.eq(Keys.bindings("stop"), [{"key": KEY_Y}], "Stop keeps Y")
 	t.eq(Keys.clashes().size(), 1, "this version's clash is marked, not moved")
+	_done()
+
+
+# keys.cfg from before 0.5 of the keys (version 4), when Turn was R, Build mode B and the backpack I. Someone who never
+# changed them keeps R for Turn and B for build mode, and gets I for the backpack.
+func test_a_version_4_file_gets_b_i_and_r(t):
+	_old_file({"craft": [{"key": KEY_K}]}, 4)
+	t.eq([_main("build_mode"), _main("backpack"), _main("turn")], [{"key": KEY_B}, {"key": KEY_I}, {"key": KEY_R}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# Someone who'd given T to something else keeps it there, so the backpack stays on I.
+func test_a_version_4_file_with_t_taken_keeps_the_old_keys(t):
+	_old_file({"stop": [{"key": KEY_T}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("stop")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_I}, {"key": KEY_T}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# A Turn and backpack they'd set themselves are left as they were set, and build mode is on B.
+func test_a_version_4_file_with_turn_moved(t):
+	_old_file({"turn": [{"key": KEY_J}], "backpack": [{"key": KEY_O}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_O}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# Turn moved by the player, and R given to something else: build mode's on B and the backpack on I.
+func test_a_version_4_file_with_r_taken(t):
+	_old_file({"turn": [{"key": KEY_J}], "private_seat": [{"key": KEY_R}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("private_seat")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_I}, {"key": KEY_R}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# A spare key counts too: T on the map's spare keeps the backpack on I.
+func test_a_version_4_file_with_t_on_a_spare(t):
+	_old_file({"map": [{"key": KEY_M}, {"key": KEY_T}]}, 4)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_I}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# keys.cfg from 0.7.0 (version 5), when Turn was T, build mode R and the backpack B. Someone who never changed them gets R for
+# Turn, B for build mode and I for the backpack.
+func test_a_version_5_file_gets_r_b_and_i(t):
+	_old_file({"craft": [{"key": KEY_K}]}, 5)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_R}, {"key": KEY_B}, {"key": KEY_I}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# One of the new keys given to something else keeps all three where they were, so nothing lands on a key that's taken.
+func test_a_version_5_file_with_b_taken_keeps_the_old_keys(t):
+	_old_file({"craft": [{"key": KEY_B}], "backpack": [{"key": KEY_I}]}, 5)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack"), _main("craft")], [{"key": KEY_T}, {"key": KEY_R}, {"key": KEY_I}, {"key": KEY_B}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
+	_done()
+
+
+# The ones they'd set are left as they were set, and the rest move.
+func test_a_version_5_file_with_turn_moved(t):
+	_old_file({"turn": [{"key": KEY_J}]}, 5)
+	t.eq([_main("turn"), _main("build_mode"), _main("backpack")], [{"key": KEY_J}, {"key": KEY_B}, {"key": KEY_I}], "")
+	t.eq(Keys.clashes(), [], "nothing clashes")
 	_done()

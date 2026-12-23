@@ -243,6 +243,7 @@ func _run_test(path: String, script: GDScript, test_name: String) -> void:
 	# The phone opens where it was last left, so one test's Storage would be the next one's home screen.
 	var phone: GDScript = load("res://view/panels/phone/phone_panel.gd")
 	phone.set("last_app", phone.get("HOME"))
+	phone.set("last_page", null)
 	root.mode = _window[3]
 	root.size = _window[0]
 	root.content_scale_size = _window[1]

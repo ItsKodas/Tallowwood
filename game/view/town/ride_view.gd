@@ -8,7 +8,7 @@ extends Control
 #
 # A ride is Taxi.RIDE long: since is the real seconds since the cab left, and left the real seconds until it gets there.
 
-const TO_TOWN := "Wal's Cabs. Next stop: Tallowwood."
+const NEXT_STOP := "Wal's Cabs. Next stop: %s."
 const HOME := "Wal's Cabs. Back to the stop."
 # In real seconds: driving off in sight, fading out, and pulling in, with the fade back in before it. The dark is what's left
 # between, 2.4 s.
@@ -21,7 +21,7 @@ const WORDS_SIZE := Brush.WORDS + 1
 const NAMES_SIZE := Brush.WORDS - 1
 const LINE_GAP := 10.0
 
-# Which cab I'm riding in, as last shown: "out", "home" or "last".
+# Which cab I'm riding in, as last shown: one of Taxi.CABS.
 var key := ""
 # How black it is, from 0 to 1. The words come in as it's nearly black, and go first.
 var dark := 0.0
@@ -37,7 +37,7 @@ func _init() -> void:
 	visible = false
 
 
-# The cab I'm riding in while it's on the road, or "": "out" to town, "home" or "last" back to the stop.
+# The cab I'm riding in while it's on the road, or "": "out" from the stop, any other back to it.
 static func cab_of(in_state: Dictionary, me: String) -> String:
 	if Homestead.where_of(in_state, me) != Town.RIDING:
 		return ""
@@ -81,16 +81,17 @@ static func drives_off(since: float, left: float) -> float:
 	return clampf(since + left - 2.0 * FADES - DARK_AT_LEAST - PULLS_IN, 0.0, DRIVES_OFF)
 
 
-static func words(cab_key: String, riders: Array) -> Array[String]:
-	var out: Array[String] = [TO_TOWN if cab_key == "out" else HOME]
+# to is where it's going.
+static func words(riders: Array, to: String) -> Array[String]:
+	var out: Array[String] = [NEXT_STOP % Taxi.RANKS[to].name if Taxi.RANKS.has(to) else HOME]
 	if not riders.is_empty():
 		out.append("In the cab: %s" % TownWords.names(riders))
 	return out
 
 
 # Once a frame while I'm on the road: this dark, with the words for my cab.
-func show_ride(cab_key: String, riders: Array, how_dark: float) -> void:
-	var lines := words(cab_key, riders)
+func show_ride(cab_key: String, riders: Array, how_dark: float, to: String) -> void:
+	var lines := words(riders, to)
 	key = cab_key
 	if lines != _words.lines:
 		_words.lines = lines
