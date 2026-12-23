@@ -73,6 +73,8 @@ var bars := 0
 # Bert's moulds that are to hand, and which is picked, or "" for bars.
 var to_hand: Array = []
 var mould := ""
+# One that isn't to hand yet but the stop's after, shown dimmed with the others, or "".
+var wanted := ""
 # Which kind of tool's in the pot, or "", and what's in Bert's mould, as Smelting has it.
 var tool := ""
 var casting := {}
@@ -136,7 +138,7 @@ func steady() -> Vector2:
 func says() -> String:
 	match part:
 		LOAD:
-			return "Pick how many bars to make, then load it" if to_hand.is_empty() else "Pick bars or a tool to make, then load it"
+			return "Pick how many bars to make, then load it" if _tiles().is_empty() else "Pick bars or a tool to make, then load it"
 		MELT:
 			return "Hold to pump the bellows, let go to refill. Stay between the marks"
 		POUR:
@@ -144,9 +146,14 @@ func says() -> String:
 	return "The moulds are full. Pour the rest once a bar's cool" if tool == "" else "Take the tool out of its mould first"
 
 
+# The moulds there are to see.
+func _tiles() -> Array:
+	return to_hand if wanted == "" else to_hand + [wanted]
+
+
 # Loading's four piles. They squeeze up to leave room for the moulds, when there are any.
 func _slot(i: int) -> Rect2:
-	return Rect2(6 + i * 28, 5, 24, 32) if to_hand.is_empty() else Rect2(3 + i * 12, 5, 10, 32)
+	return Rect2(6 + i * 28, 5, 24, 32) if _tiles().is_empty() else Rect2(3 + i * 12, 5, 10, 32)
 
 
 func _mould_slot(i: int) -> Rect2:
@@ -167,9 +174,10 @@ func _pressed() -> void:
 		for i in Smelting.MOST:
 			if _slot(i).has_point(mouse) and i < most:
 				picked.emit(i + 1)
-		for i in to_hand.size():
+		var tiles := _tiles()
+		for i in tiles.size():
 			if _mould_slot(i).has_point(mouse):
-				picked_mould.emit(to_hand[i])
+				picked_mould.emit(tiles[i])
 	_grab = mouse - Vector2(0.0, tip * TIP_BY)
 
 
@@ -283,17 +291,20 @@ func _draw_load() -> void:
 		px(slot.position.x, slot.position.y, slot.size.x, slot.size.y, STONE_DARK if is_there else CLOTH_EDGE)
 		# As many bars as it makes, in a pile.
 		for k in i + 1:
-			var at := slot.position + (Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6) if to_hand.is_empty() else Vector2(2, 26 - k * 5))
+			var at := slot.position + (Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6) if _tiles().is_empty() else Vector2(2, 26 - k * 5))
 			_bar(at, 7, 1.0 if is_there else -1.0)
-		words("%d copper" % ((i + 1) * Smelting.NEEDS) if to_hand.is_empty() else "%d" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
-	for i in to_hand.size():
+		words("%d copper" % ((i + 1) * Smelting.NEEDS) if _tiles().is_empty() else "%d" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+	var tiles := _tiles()
+	for i in tiles.size():
 		var slot := _mould_slot(i)
-		px(slot.position.x - 1, slot.position.y - 1, slot.size.x + 2, slot.size.y + 2, PlainLook.HIGHLIGHT if to_hand[i] == mould else Brush.DARK)
-		px(slot.position.x, slot.position.y, slot.size.x, slot.size.y, CLAY_DARK)
-		px(slot.position.x + 1, slot.position.y + 1, slot.size.x - 2, slot.size.y - 3, CLAY)
-		var kind := Bronze.kind_of(to_hand[i])
-		_draw_head(kind, slot.position + Vector2(10, 20), 0.5, func(_x, _y): return INSIDE)
-		words(kind.capitalize(), slot.position + Vector2(1, 7), Brush.LIGHT)
+		var is_there: bool = tiles[i] != wanted
+		px(slot.position.x - 1, slot.position.y - 1, slot.size.x + 2, slot.size.y + 2, PlainLook.HIGHLIGHT if tiles[i] == mould else Brush.DARK)
+		px(slot.position.x, slot.position.y, slot.size.x, slot.size.y, CLAY_DARK if is_there else CLOTH_EDGE)
+		if is_there:
+			px(slot.position.x + 1, slot.position.y + 1, slot.size.x - 2, slot.size.y - 3, CLAY)
+		var kind := Bronze.kind_of(tiles[i])
+		_draw_head(kind, slot.position + Vector2(10, 20), 0.5, func(_x, _y): return INSIDE if is_there else CLOTH_SHADE)
+		words(kind.capitalize(), slot.position + Vector2(1, 7), Brush.LIGHT if is_there else Chunky.FAINT)
 
 
 # A tool's head from above, a dot at a time, as each of GoodsLook.HEADS says. paint gives the colour of a dot from the middle, or null

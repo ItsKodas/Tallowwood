@@ -295,6 +295,16 @@ static func is_fallen(cell: Vector2i) -> bool:
 	return is_mouth(cell) and kind(cell) == Hill.FALLEN
 
 
+# Whether it's the yard right in front of one of them, which it's spilled out over: solid as long as the rock's there.
+static func is_spill(cell: Vector2i) -> bool:
+	return cell.y == int(MOUTH_Y) and is_fallen(cell + Vector2i.UP)
+
+
+# What a tile of rock takes up, for how near someone is to it: one of those takes in where it's spilled to.
+static func takes_up(cell: Vector2i) -> Rect2i:
+	return Rect2i(cell, Vector2i(1, 2) if is_fallen(cell) else Vector2i.ONE)
+
+
 # Whether a deposit's quartz, from its first tile.
 static func is_quartz(first: Vector2i) -> bool:
 	return first != NOWHERE and Deposits.kind_of(Hill.kind_at(_hill, first)) == Deposits.QUARTZ
@@ -450,7 +460,7 @@ static func clear_line(from: Vector2, to: Vector2, is_walking := false) -> bool:
 
 
 static func _stops(cell: Vector2i, is_walking: bool) -> bool:
-	return is_rock(cell) and (is_walking or not _shown.has(cell))
+	return is_rock(cell) and (is_walking or not _shown.has(cell)) or is_walking and is_spill(cell)
 
 
 # In the stop's own format, for everything that draws a place: nothing's built here.
@@ -473,7 +483,7 @@ static func blocked() -> Obstacles:
 # There's far too much rock to list, so it's asked about a tile at a time, and the hill goes far past where the stop's land would end.
 class InTheWay extends Obstacles:
 	func is_solid(cell: Vector2i) -> bool:
-		return Mine.is_rock(cell) or cells.has(cell)
+		return Mine.is_rock(cell) or cells.has(cell) or Mine.is_spill(cell)
 
 	func can_walk_on(cell: Vector2i) -> bool:
 		return not is_solid(cell)

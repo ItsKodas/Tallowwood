@@ -15,7 +15,8 @@ const HIGH := 1.15
 const TAKE := "Borrow %s's pickaxe"
 const PUT_BACK := "Hang %s's pickaxe back up"
 const HAS_ONE := "You've got a bronze pickaxe already."
-const NONE_THERE := "There's no pickaxe on the hook."
+# What it's for, as it's clicked with nothing on it.
+const NONE_THERE := "That's the crew's hook. A friend's bronze pickaxe hangs here while they're away, so anyone with copper can borrow it."
 const LENT := "%s has the pickaxe off the hook. One's lent at a time."
 const TOOK := "You've borrowed %s's pickaxe. It goes back on the hook when you leave the mine."
 const FRIEND_TOOK := "%s has borrowed %s's pickaxe."

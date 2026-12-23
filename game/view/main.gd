@@ -1092,7 +1092,8 @@ func _finding_starts(scenes: Array) -> void:
 	mine_hands.let_go()
 
 
-# Wal, telling me about the mine. If I leave it halfway, or it strikes three, that's enough of it.
+# Wal, telling me about the mine. If I leave it halfway that's enough of it. If it strikes three it stops too, but the host turns mine_told down by
+# then, so he tells me again next time.
 func _step_wal(delta: float) -> void:
 	if Homestead.where_of(Session.state, Session.me) != Mine.IN_MINE or Finding.is_on(Session.state):
 		_stop_wal()
@@ -1103,7 +1104,7 @@ func _step_wal(delta: float) -> void:
 	var was_telling := _wal.is_telling()
 	var says := _wal.step(delta, folks.spot)
 	if says != "":
-		_overlay.say_over(WalScene.WAL, says)
+		_overlay.say_over(WalScene.WAL, says, WalScene.says_for(says))
 	if was_telling and not _wal.is_telling():
 		Session.ask("mine_told")
 
@@ -1329,6 +1330,8 @@ func _mine_news(change: Dictionary) -> void:
 		"dug":
 			if change.get("opens", false):
 				around.news.say(DigHands.MINE_OPEN, 9.0)
+			elif is_there and change.get("was", Hill.FLOOR) == Hill.FALLEN and not Mine.mouth().all(Mine.is_floor):
+				around.news.say(DigHands.ROCKS_LEFT[Mine.mouth().filter(Mine.is_fallen).size()], 6.0)
 		"lamp":
 			if is_there:
 				Sounds.hear_at("put_wood", Mine.MOUTH_LAMP, 0.7, 1.4)
@@ -1881,6 +1884,8 @@ func _heard_taxi(change: Dictionary) -> void:
 	var words := TownWords.taxi(change, Session.me, where)
 	if words != "":
 		around.news.say(words, 6.0, News.INFO)
+	if Session.me in change.get("tells", []):
+		around.news.say(TownWords.OF_MINE, 9.0, News.INFO)
 	match change.what:
 		"in_town":
 			for name in change.riders:
@@ -2964,7 +2969,8 @@ func _what_in_the_mine() -> Array:
 	var is_lit: bool = Session.state.people[Session.me].get("light_on", false)
 	if hands.is_off_hand:
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
-	var hint := mine_hands.hint()
+	# The way home can wait till Wal's done.
+	var hint := [] if _wal.is_telling() and mine_hands.can_hop_in() else mine_hands.hint()
 	if _wal.is_telling():
 		return hint + [Keys.part("stop"), {"words": WalScene.SKIPS}]
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):

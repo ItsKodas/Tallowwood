@@ -4,19 +4,20 @@ extends RefCounted
 # What's kept of the mine, and who gets what out of it. Nothing here ticks: see Digging for the host's side.
 #
 # state.mine is {"took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "owed_eggs": {name: [items]}, "on": {name: a deposit}, "number", "hill", "hits": {tile: swings},
-# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "has_cart", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
+# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "has_cart", "opened", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
 # number what it's made from (see Hill), hits how many swings each tile that's been started on has had, which is never saved, lanterns are
 # Lanterns', old is OldWorks' and deposits is Splitting's, each by its first tile. took is the lumps of copper each player's had on which day,
 # by Unlocks.player_of, or their name when that's empty. owed and owed_eggs are what didn't fit in someone's bag, and on is who's working at which
 # deposit, which is never saved.
 #
 # lamp is whether somebody's lit the one at the mouth, has_been whether anyone's come out here in Wal's cab, which has the stop's free ride,
-# has_cart whether what was in the old cart's been had, done is NextSteps', and hook is CrewHook's, which is never saved either.
+# has_cart whether what was in the old cart's been had, opened whether the rocks have ever been cleared, so they never come back whatever happens to
+# the hill, done is NextSteps', and hook is CrewHook's, which is never saved either.
 
 const ORE := "copper_ore"
 # How many lumps each player gets in a day. They always get all of the deposit they're on, and what's over comes off tomorrow's.
 const A_DAY := 12
-const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "has_cart", "done", "hook"]
+const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "has_cart", "opened", "done", "hook"]
 
 
 # In the news as a save opens: one that had paid for a lease, and one whose hill couldn't be kept.
@@ -27,7 +28,7 @@ const LANTERNS_BACK := "The lanterns you'd hung in the mine are in a pile by whe
 
 static func none() -> Dictionary:
 	return {"took": {}, "owed": {}, "owed_eggs": {}, "on": {}, "number": 0, "hill": {}, "hits": {}, "lanterns": {}, "old": {}, "deposits": {},
-		"lamp": false, "has_been": false, "has_cart": false, "done": {}, "hook": {}}
+		"lamp": false, "has_been": false, "has_cart": false, "opened": false, "done": {}, "hook": {}}
 
 
 # Whether what's in someone's hands digs in the mine, and breaks up what's in it: bronze, or their copper one while they've a friend's off the
@@ -93,8 +94,7 @@ static func drop_bad(state: Dictionary) -> int:
 	var hung := -1
 	var out := none()
 	out.number = int(state.get("number", 0))
-	# From when it wanted a lease there's always this, whether it was paid or not.
-	var had_lease: bool = mine is Dictionary and mine.get("lease") is bool and mine.lease
+	var had_lease := _had_lease(mine)
 	var is_older: bool = not mine is Dictionary or mine.has("lease")
 	if mine is Dictionary:
 		if mine.get("number") is int:
@@ -107,7 +107,7 @@ static func drop_bad(state: Dictionary) -> int:
 				if first is Vector2i and Deposits.is_first(Hill.kind_at(out.hill, first)) \
 						and Splitting.is_sound(mine.deposits[first], Splitting.shape_of(out.number, first, Hill.kind_at(out.hill, first))):
 					out.deposits[first] = mine.deposits[first]
-		for field: String in ["lamp", "has_been", "has_cart"]:
+		for field: String in ["lamp", "has_been", "has_cart", "opened"]:
 			out[field] = mine.get(field) is bool and mine[field]
 		out.done = NextSteps.good(mine.get("done"))
 		if mine.get("took") is Dictionary:
@@ -129,13 +129,16 @@ static func drop_bad(state: Dictionary) -> int:
 		out.hill = Hill.start(out.number)
 		out.old = {}
 		out.deposits = {}
-		out.lanterns = Lanterns.first(had_lease)
-	if is_older:
-		Hill.shut_mouth(out.hill, not had_lease)
+		out.lanterns = Lanterns.first(had_lease or out.opened)
+	if is_older and not had_lease:
+		Hill.shut_mouth(out.hill, true)
 		# Nobody's been in to light the ones that were there already.
-		for cell: Vector2i in Lanterns.first() if not had_lease else {}:
+		for cell: Vector2i in Lanterns.first():
 			if out.lanterns.has(cell):
 				out.lanterns[cell] = Lanterns.first()[cell]
+	out.opened = out.opened or had_lease or Hill.is_mouth_open(out.hill)
+	if out.opened:
+		Hill.shut_mouth(out.hill, false)
 	if had_lease:
 		# They've been in and out of there for days.
 		out.lamp = true
@@ -143,6 +146,24 @@ static func drop_bad(state: Dictionary) -> int:
 		_all_have_bronze(state)
 	state.mine = out
 	return hung
+
+
+# From when the mine wanted a lease there's always this, whether it was paid or not.
+static func _had_lease(mine: Variant) -> bool:
+	return mine is Dictionary and mine.get("lease") is bool and mine.lease
+
+
+# What there is to say of that as the save opens. was is the mine as it was saved, and hung what drop_bad gave. A new hill's no news where nobody
+# could have been in the old one.
+static func opening_news(was: Variant, hung: int) -> Array[String]:
+	var out: Array[String] = []
+	if _had_lease(was):
+		out.append(NO_LEASE)
+	if hung >= 0 and was.get("opened", was.get("lease", true)):
+		out.append(NEW_HILL)
+		if hung > 0:
+			out.append(LANTERNS_BACK)
+	return out
 
 
 # A bronze pickaxe for everyone who's ever played here, in their copper one's own place.
@@ -167,7 +188,7 @@ static func _all_have_bronze(state: Dictionary) -> void:
 # The one change for everything in state.mine, on every PC: {"do": "mine", "field": one of FIELDS, "key", "value"}. A null value takes
 # that key out. With no key, value is the whole field. A tile dug out is {"field": "hill", "key": tile, "old"}, and opens any hollow it breaks
 # into, with old what's in there (see OldWorks). A deposit that's gone is {"field": "hill", "gone": its first tile, "to"}: all of it's that kind of
-# tile now, floor once it's been collected, or only rock. A new block of the hill is {"field": "hill", "block", "value": its rock}, for before
+# tile now, floor once it's been collected, or only rock. With "opens" it was the last of the rocks across the way in. A new block of the hill is {"field": "hill", "block", "value": its rock}, for before
 # anyone can see or dig that far. What's changed on a deposit also says what did it, for the pictures and sounds:
 # "did" is what (see Digging._show), "by" who, and the rest is Digging's to say.
 static func apply(state: Dictionary, change: Dictionary) -> void:
@@ -203,6 +224,8 @@ static func _apply_hill(mine: Dictionary, change: Dictionary) -> void:
 		Mine.use(mine.hill)
 		return
 	_open(mine, Hill.opens(mine.hill, change.key), change)
+	if change.get("opens", false):
+		mine.opened = true
 
 
 static func _open(mine: Dictionary, opened: Array[Vector2i], change: Dictionary) -> void:

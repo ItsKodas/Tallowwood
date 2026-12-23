@@ -460,7 +460,18 @@ func _leave(key: String) -> void:
 	if costs > 0:
 		home.pay_town(mini(costs, home.state.money))
 	_put(key, cab.merged({"doing": "going", "at": now + RIDE if key == "out" else _gets_home(key, now), "until": now, "left": now}, true))
-	_news("left", key)
+	_news("left", key, _tell_of_mine(cab.riders) if key == "out" and goes_to(cab) == Town.IN_TOWN else [])
+
+
+# Whoever Wal tells about the mine on this ride to town: once each, and only while the first ride out there's still free.
+func _tell_of_mine(riders: Array) -> Array:
+	var home := _home()
+	if MineState.is_open(home.state) or fare(home.state, Mine.IN_MINE) > 0:
+		return []
+	var told := riders.filter(func(name: String) -> bool: return home.state.people.has(name) and not home.state.people[name].get("heard_of_mine", false))
+	for name: String in told:
+		home.set_person(name, {"heard_of_mine": true})
+	return told
 
 
 # When a cab home setting off now gets to the stop: RIDE later, or once the stand's clear of the others on their way there.
@@ -606,9 +617,12 @@ func _put(key: String, cab: Dictionary) -> void:
 	home.change({"do": "taxi_cab", "cab": key, "taxi": cab})
 
 
-func _news(what: String, key: String) -> void:
+# tells is who hears about the mine as well: see _tell_of_mine.
+func _news(what: String, key: String, tells := []) -> void:
 	var cab := cab_of(_home().state, key)
 	var news := {"do": "taxi", "what": what, "cab": key, "by": cab.get("by", ""), "riders": cab.get("riders", []).duplicate()}
 	if key == "out":
 		news.to = goes_to(cab)
+	if not tells.is_empty():
+		news.tells = tells
 	_home().change(news)

@@ -74,7 +74,7 @@ func show_mark(what: Dictionary, is_off := false) -> void:
 		return
 	# On the wall itself, standing up.
 	var out := Vector2(what.side)
-	var at := middle + out * (0.5 + MARK_OFF)
+	var at := middle + out * (0.5 + MARK_OFF + _spills(what.cell))
 	var up := Vector3(out.x, 0.0, out.y)
 	_mark.transform = Transform3D(Basis(Vector3.UP.cross(up), up, Vector3.UP), Vector3(at.x, LANDS_AT, at.y))
 
@@ -88,8 +88,9 @@ func hit(cell: Vector2i, side: Vector2i, kind: int, hits: int) -> void:
 	_burst(Sparks.chips(CHIPS.get(kind, CHIPS[Hill.ROCK])), at)
 	_burst(Sparks.dust(DUST.get(kind, DUST[Hill.ROCK]), 5, 0.18), at)
 	var spot := Vector2(at.x, at.z)
-	# It rings lower as it goes, and duller in crumbly rock.
-	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.15 * hits / Hill.SWINGS.get(kind, 5))
+	# It rings lower as it goes, and duller in crumbly rock. A friend's swing can be heard the moment after the tile's gone, when there's no saying how
+	# many it took.
+	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.15 * minf(float(hits) / Hill.SWINGS.get(kind, 5), 1.0))
 	if kind == Hill.CRUMBLY:
 		Sounds.hear_at("crumble", spot, 0.22, 1.5)
 	# Near somewhere hollow it sounds it, and grit runs down out of the cracks, more and for longer the nearer it is.
@@ -171,9 +172,14 @@ func broke_into(spot: Vector2) -> void:
 		_burst(Sparks.dust(DUST[Hill.ROCK], 12, 0.6), middle + beside + Vector3.UP * 0.3)
 
 
+# How much further out than the edge of its tile the front of one is.
+static func _spills(cell: Vector2i) -> float:
+	return FallenLook.OUT if Mine.is_fallen(cell) else 0.0
+
+
 # Where a swing lands on a tile: on its side, or on the top of one that's cut low.
 func _face(cell: Vector2i, side: Vector2i) -> Vector3:
-	var middle := Vector2(cell) + Vector2.ONE * 0.5 + Vector2(side) * 0.55
+	var middle := Vector2(cell) + Vector2.ONE * 0.5 + Vector2(side) * (0.55 + _spills(cell))
 	return Vector3(middle.x, minf(LANDS_AT, _hill.high_at(cell) + 0.1), middle.y)
 
 

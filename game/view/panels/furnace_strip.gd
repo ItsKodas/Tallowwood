@@ -14,6 +14,10 @@ const HIGH := ScrapStrip.HIGH
 const ICON_DOTS := ScrapStrip.ICON_DOTS
 const GIVES_UP := ScrapStrip.GIVES_UP
 const TITLES := {FurnaceBoard.LOAD: "1 Load", FurnaceBoard.MELT: "2 Melt", FurnaceBoard.POUR: "3 Pour"}
+# What the stop's first bronze pickaxe is waiting for.
+const NEEDS_MOULD := "Needs a pickaxe mould from Bert"
+# With bars picked while it waits.
+const MINDS := "A bronze pickaxe takes %d copper too, and a mould from Bert"
 const NO_ANSWER := "No answer. Try again"
 # A refusal stays up this long before what to do next is said again.
 const SAID_FOR := 4.0
@@ -155,20 +159,34 @@ func refresh() -> void:
 	if most != _most:
 		_most = most
 		board.most = most
-		# As many as there's enough for, to begin with.
 		if board.mould == "":
-			board.bars = most
+			board.bars = mini(board.bars, most) if _has_picked else _to_begin_with(build)
 	board.to_hand = Smelting.moulds_to_hand(has.bind(build))
-	if not board.mould in board.to_hand:
-		if board.mould != "":
-			board.bars = most
+	var pickaxe := Bronze.mould(Things.PICKAXE)
+	board.wanted = pickaxe if NextSteps.wants_pickaxe(Session.state) and not pickaxe in board.to_hand else ""
+	if board.mould != "" and board.mould != board.wanted and not board.mould in board.to_hand:
+		board.bars = _to_begin_with(build)
 		board.mould = ""
 	# With no copper for bars, or a tool there's everything for, the tool's what they've come to make.
 	if board.mould == "" and not _has_picked and not board.to_hand.is_empty() and (most <= 0 or Smelting.why_not_cast(build, board.to_hand[0], has.bind(build)) == ""):
 		board.mould = board.to_hand[0]
 		board.bars = 0
+	# With only enough copper for the pickaxe, it's what's picked, to say what it's waiting for.
+	elif board.mould == "" and not _has_picked and board.bars <= 0 and board.wanted != "":
+		board.mould = board.wanted
+	elif board.mould == board.wanted and not _has_picked and _to_begin_with(build) > 0:
+		board.mould = ""
+		board.bars = _to_begin_with(build)
 	board.show_part(Smelting.next(build), build)
 	_show()
+
+
+# How many bars are picked to begin with: as many as there's enough for, but for the copper the stop's first bronze pickaxe takes.
+func _to_begin_with(build: Dictionary) -> int:
+	if not NextSteps.wants_pickaxe(Session.state):
+		return board.most
+	var copper: int = Smelting.MELTS.reduce(func(sum: int, item: String) -> int: return sum + has(item, build), 0)
+	return clampi((copper - Bronze.COPPER_NEEDS) / Smelting.NEEDS, 0, board.most)
 
 
 static func _bars(many: int) -> String:
@@ -227,7 +245,7 @@ func _show() -> void:
 	for part in _titles:
 		_titles[part].color = PlainLook.HIGHLIGHT if part == board.part or part == FurnaceBoard.POUR and board.part == FurnaceBoard.WAIT else Chunky.FAINT
 	_load.visible = board.part == FurnaceBoard.LOAD
-	var short := Smelting.why_not_cast(build, board.mould, has.bind(build)) if board.mould != "" else ""
+	var short := "" if board.mould == "" else NEEDS_MOULD if board.mould == board.wanted else Smelting.why_not_cast(build, board.mould, has.bind(build))
 	_load.disabled = board.bars <= 0 if board.mould == "" else short != ""
 	_show_moulds(build)
 	if board.part == FurnaceBoard.LOAD and board.mould != "":
@@ -255,7 +273,7 @@ func _what_next(build: Dictionary) -> String:
 	if not casting.is_empty() and casting.by == Session.me and not _has_picked:
 		return Smelting.BREAK_IT if is_cool else Smelting.LEAVE_IT
 	if board.most > 0 or not board.to_hand.is_empty():
-		return board.says()
+		return board.says() if board.wanted == "" or board.mould == board.wanted else MINDS % Bronze.COPPER_NEEDS
 	return Smelting.why_not_load(has.bind(build)) if casting.is_empty() or is_cool else Smelting.LEAVE_THEIRS % casting.by
 
 

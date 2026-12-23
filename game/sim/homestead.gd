@@ -261,7 +261,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
 	Sharpening.drop_bad(state)
-	var had_lease: bool = state.get("mine") is Dictionary and state.mine.get("lease") is bool and state.mine.lease
+	var old_mine: Variant = state.get("mine")
 	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
@@ -331,13 +331,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
-	if had_lease:
-		old_lines.append(MineState.NO_LEASE)
-	# Only if they'd have been in it.
-	if lanterns_from_old >= 0 and had_lease:
-		old_lines.append(MineState.NEW_HILL)
-		if lanterns_from_old > 0:
-			old_lines.append(MineState.LANTERNS_BACK)
+	old_lines.append_array(MineState.opening_news(old_mine, lanterns_from_old))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far

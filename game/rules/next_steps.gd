@@ -3,23 +3,48 @@ extends RefCounted
 
 # What to do about the rocks across the mine, a step at a time, for the Taxi page: the same for the whole stop, and gone once the mine's open.
 #
-# state.mine.done is {step: true}. A step that's been done stays done, whatever's happened to it since, so pouring the tin away doesn't untick it, and
-# anything further on that needed it ticks it too. The host works it out (see Digging), and an older save has it worked out once it's opened.
+# state.mine.done is {step: true}. A step that's been done stays done, whatever's happened to it since, and anything further on that needed it ticks it
+# too. Only the metal can come undone: till there's a pickaxe poured, it's ticked just while there's enough of it. The host works it out (see Digging), and an older save has it worked out once it's opened.
 
 const ALL: Array[String] = ["copper", "build", "metal", "mould", "pour", "sharpen"]
+const COPPER := "metal_1"
 const HEAD := "To get into the mine:"
+# What each is, but for "copper" and "mould", which are said with what's in the way of them: see words.
 const WORDS := {
 	"copper": "Research Copper",
 	"build": "Build a scrap bay and a furnace",
 	"metal": "Get %d copper and %d tin. Drivers leave both at the scrap bay: tin's in old mugs and plates" % [Bronze.COPPER_NEEDS, Bronze.TIN_NEEDS],
-	"mould": "Buy a pickaxe mould from Bert in Tallowwood",
+	"mould": "Buy a pickaxe mould from Bert in Tallowwood ($%d)",
 	"pour": "Melt it all in the furnace and pour the pickaxe",
-	"sharpen": "Sharpen it on an anvil",
+	"sharpen": "Build an anvil and sharpen it",
 }
+const CHAPTER := "chapter %d"
+const AFTER := "after %s"
 # With all of it done.
 const LAST := "Break up the rocks at the mine. Bronze cracks them, then any pickaxe helps"
 # What each can't have been done without.
 const NEEDS := {"build": ["copper"], "pour": ["copper", "build", "metal", "mould"], "sharpen": ["copper", "build", "metal", "mould", "pour"]}
+
+
+# What a step says to do, or what's left after them all. What's in the way of the research, and what the mould costs, are as they stand now.
+static func words(state: Dictionary, step: String) -> String:
+	if step == "mould":
+		return WORDS.mould % Bronze.price(state, Bronze.mould(Things.PICKAXE))
+	if step != "copper" or not Unlocks.is_on(state) or state.nodes.has(COPPER):
+		return WORDS.get(step, LAST)
+	var node: Dictionary = Unlocks.NODES[COPPER]
+	var waits: Array[String] = []
+	if node.chapter > int(state.get("chapter", 1)):
+		waits.append(CHAPTER % node.chapter)
+	var missing: Array = node.after.filter(func(one: String) -> bool: return not state.nodes.has(one))
+	if not missing.is_empty():
+		waits.append(AFTER % Things.names(missing.map(Unlocks.node_name)))
+	return WORDS.copper if waits.is_empty() else "%s (%s)" % [WORDS.copper, ", ".join(waits)]
+
+
+# Whether the stop's still to make its first bronze pickaxe, so a furnace minds the copper for it.
+static func wants_pickaxe(state: Dictionary) -> bool:
+	return not MineState.is_open(state) and not done(state).has("pour")
 
 
 static func done(state: Dictionary) -> Dictionary:
@@ -32,8 +57,10 @@ static func now_done(state: Dictionary) -> Dictionary:
 	if out.size() >= ALL.size():
 		return out
 	var has := _everything(state)
+	if not out.has("pour"):
+		out.erase("metal")
 	var pickaxe := Things.PICKAXE
-	if not Unlocks.is_on(state) or state.nodes.has("metal_1"):
+	if not Unlocks.is_on(state) or state.nodes.has(COPPER):
 		out.copper = true
 	var builds: Array = state.get("builds", {}).values()
 	var is_built := func(what: String) -> bool: return builds.any(func(build: Dictionary) -> bool: return build.get("what") == what and build.get("left", 0) <= 0)

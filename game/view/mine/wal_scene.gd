@@ -17,16 +17,17 @@ const STORY: Array[String] = [
 ]
 const BLOCKED: Array[String] = [
 	"Then one big wet brought the front down. Nobody was in there, thank goodness.",
-	"The quarry never had a use for it. You'll want bronze for that lot. Copper with a bit of tin in it.",
+	"You'll want bronze for that lot. Copper with a bit of tin in it.",
 ]
-const OPENED: Array[String] = ["This lot got it open again."]
+const OPENED: Array[String] = ["Your lot got it open again."]
 
 # Out of his door, round the back of the cab, clear of where everyone lands, and past the rocks to stand beside them, where his words don't cover them.
 const WAY: Array[Vector2] = [Vector2(46.2, 59.0), Vector2(43.7, 58.8), Vector2(42.2, 57.0), Vector2(42.4, 52.9), Vector2(43.4, 52.2), Vector2(46.2, 52.4)]
 const SPEED := 2.8
-# When he starts talking, and how long each line's up, in real seconds.
+# When he starts talking, and how long each line's up for, in real seconds: time to look at it, and then so long a word.
 const SAYS_FROM := 1.0
-const SAYS_EACH := 3.6
+const LINE_TAKES := 1.0
+const WORD_TAKES := 1.0 / 3.0
 # He looks at the rocks as he says this many of them, and then at us.
 const LOOKS_AT_ROCKS := 1
 
@@ -103,8 +104,18 @@ func above() -> Variant:
 	return null if _person == null or not _person.visible else _person.above_head()
 
 
-static func _line_at(since: float) -> int:
-	return floori((since - SAYS_FROM) / SAYS_EACH)
+# Which line he's on, or -1 before the first, and past the last once he's done.
+func _line_at(since: float) -> int:
+	var left := since - SAYS_FROM
+	for i in _lines.size():
+		if left < 0.0:
+			return i - 1
+		left -= says_for(_lines[i])
+	return _lines.size() - 1 if left < 0.0 else _lines.size()
+
+
+static func says_for(line: String) -> float:
+	return LINE_TAKES + line.split(" ").size() * WORD_TAKES
 
 
 func _gone_by(since: float) -> float:

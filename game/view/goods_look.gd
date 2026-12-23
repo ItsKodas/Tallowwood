@@ -27,7 +27,6 @@ const COPPER_SHINE := Color("ffb98a")
 const COPPER_GREEN := Color("5fae8c")
 # Yellow beside copper's orange, and the handles of what's made of it are darker, so the two are told apart in a hand and a bag.
 const BRONZE := Color("d9ac38")
-const BRONZE_SHADE := Color("8f6a20")
 const BRONZE_SHINE := Color("fff0a2")
 # As it comes out of the mould, dull and not sharp yet.
 const ROUGH := Color("c2953c")

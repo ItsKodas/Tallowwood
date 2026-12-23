@@ -21,6 +21,7 @@ signal got(gives: Dictionary, at: Vector2)
 const HOP_IN := "Hop in, to go home"
 const NEEDS_PICKAXE := "You need your pickaxe"
 const NEEDS_BRONZE := "You need a bronze pickaxe to break it up"
+const CLICK_TO := "Click to %s"
 const LIGHT_LAMP := "Light the lamp"
 const LIGHT_LANTERN := "Light the lantern"
 const LOOK_IN_CART := "Take the ore out of the cart"
@@ -164,6 +165,21 @@ func _on_thing() -> Dictionary:
 	return {}
 
 
+# Whether one of those, as _on_thing gives it, is near enough to use.
+func _is_thing_near(thing: Dictionary) -> bool:
+	if thing.has("lantern"):
+		return dig.is_in_reach(thing.lantern)
+	var which: String = thing.keys()[0]
+	var at: Vector3 = yard_things(Session.state, Session.me)[which]
+	return _is_in_reach(which, Vector2(at.x, at.z))
+
+
+# Whether the mouse is on the crew's hook, with nothing on it for me.
+func _is_on_hook() -> bool:
+	var line: Variant = line_under.call(_pointer) if line_under.is_valid() else null
+	return line != null and _is_on(line, Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y), ON_IT)
+
+
 static func _is_on(line: Array, at: Vector3, within: float) -> bool:
 	var towards: Vector3 = line[1].normalized()
 	var to: Vector3 = at - line[0]
@@ -288,6 +304,12 @@ func hint() -> Array:
 		return [Keys.part("use_facing"), {"words": HOP_IN}]
 	_look(now.get("first", Mine.NOWHERE))
 	var by_f := _f_hint(now)
+	var on := _on_thing()
+	if not on.is_empty() and _is_thing_near(on):
+		# What the mouse is right on is what a click's for. F does the same thing or another.
+		var clicks := [{"words": CLICK_TO % _thing_words(on).left(1).to_lower() + _thing_words(on).substr(1)}]
+		var is_same: bool = now.has(on.keys()[0]) and now.get("lantern") == on.get("lantern")
+		return clicks if is_same or by_f.is_empty() or not by_f[0].has("key") else clicks + by_f
 	var by_click := _click_hint()
 	if by_click.is_empty():
 		return by_f
@@ -335,9 +357,10 @@ func _click_hint() -> Array:
 		return []
 	if Lanterns.is_on(Session.state, dig.meant.cell):
 		return [{"words": DigHands.TAKE_FIRST}] if _digs and dig.is_near() else []
-	if dig.can_dig() and not _clears(dig.meant.cell):
-		return [{"words": Digging.TOO_SOFT.trim_suffix(".")}]
-	return [{"words": DigHands.DIG if dig.can_dig() else Digging.why_not_dig(dig.meant.cell).get_slice(".", 0)}]
+	if dig.can_dig():
+		return [{"words": DigHands.DIG if _clears(dig.meant.cell) else Digging.TOO_SOFT.trim_suffix(".")}]
+	# The front of the hill is all round the mouth, so that it can't be dug is only said on a click.
+	return [] if Mine.kind(dig.meant.cell) == Hill.HARD else [{"words": Digging.why_not_dig(dig.meant.cell, _folks.spot).get_slice(".", 0)}]
 
 
 # Whether it's the rock a click's for. Turned to a deposit I'm at, rock out of reach past the edge of it isn't what I mean.
@@ -430,17 +453,15 @@ func press(is_down: bool) -> void:
 	_look(_at_first())
 	var thing := _on_thing()
 	if not thing.is_empty():
-		var at := Lanterns.spot_of(thing.lantern, Lanterns.all(Session.state)[thing.lantern]) if thing.has("lantern") else Vector2.INF
-		for which: String in yard_things(Session.state, Session.me):
-			if thing.has(which):
-				var there: Vector3 = yard_things(Session.state, Session.me)[which]
-				at = Vector2(there.x, there.z)
-		var is_near := dig.is_in_reach(thing.lantern) if thing.has("lantern") else _is_in_reach(thing.keys()[0], at)
-		if is_near:
+		if _is_thing_near(thing):
 			_use_thing(thing)
 			_is_pressed = false
 		else:
 			said.emit(CLOSER + ".")
+		return
+	if _is_on_hook():
+		_is_pressed = false
+		said.emit(CrewHook.NONE_THERE if CrewHook.whose(Session.state) == "" and CrewHook.loan(Session.state).is_empty() else CrewHook.why_not(Session.state, Session.me))
 		return
 	if _folks.held == Lanterns.ITEM:
 		_press_lantern()
@@ -454,7 +475,7 @@ func press(is_down: bool) -> void:
 		_look(on)
 		if _has_pick() and _stage() == Splitting.READ:
 			struck.emit(dig.meant, true)
-			said.emit(Digging.why_not_dig(dig.meant.cell))
+			said.emit(Digging.why_not_dig(dig.meant.cell, _folks.spot))
 			return
 	if _first != Mine.NOWHERE:
 		_do_next()
@@ -593,7 +614,8 @@ func _step_dig(by_key: bool, seconds: float) -> bool:
 
 # Something in state.mine changed (see MineState.apply).
 func heard(change: Dictionary) -> void:
-	if change.field == "hill" and change.get("breaks_in", 0) > 0 and is_in() \
+	# As one of the rocks across the way in goes too, or holding the button would walk me on into the dark.
+	if change.field == "hill" and (change.get("breaks_in", 0) > 0 or change.get("was", Hill.FLOOR) == Hill.FALLEN) and is_in() \
 			and (change.get("by", "") == Session.me or change.get("key") == dig.meant.get("cell", Mine.NOWHERE)):
 		dig.broke_through()
 	if change.has("paid"):

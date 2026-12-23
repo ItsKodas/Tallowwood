@@ -38,7 +38,7 @@ const FIRST := Rect2i(0, 0, 88, 50)
 # The blocks that's in, which every hill has.
 const FIRST_BLOCKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0)]
 # How many swings each takes, everyone's together.
-const SWINGS := {ROCK: 5, CRUMBLY: 2, FALLEN: 45}
+const SWINGS := {ROCK: 5, CRUMBLY: 2, FALLEN: 30}
 # The first of a fallen rock's take bronze, and crack it. Any pickaxe clears the rest away.
 const CRACKS_AFTER := 5
 

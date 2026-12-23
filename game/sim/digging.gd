@@ -14,6 +14,9 @@ const TOO_SOFT := "Too hard for copper."
 const NEEDS_BRONZE := "You need a bronze pickaxe to break that up."
 const CART_EMPTY := "There's nothing left in it."
 const TOO_HARD := "That's the front of the hill. Daylight's on the other side."
+# The same from out in the yard, while the rocks are there and once they've gone.
+const WAY_IN_BLOCKED := "That's solid. The way in's through the rocks."
+const WAY_IN := "That's solid. The way in's between the timbers."
 const NO_FURTHER := "That rock's too hard to dig. The hill goes no further."
 # At a deposit, by what there is to do there next.
 const NOT_BY_PICKAXE := {
@@ -198,11 +201,11 @@ func open_mouth(name: String) -> void:
 
 
 # A hill nobody's dug, as it all was before anyone came, with today's lumps forgotten, for the host to try it again. What anyone's owed is
-# still theirs. Everyone underground is put out in the yard first, as where they stand may be rock.
+# still theirs. Everyone underground, or right in front of the way in, is put out in the yard first, as where they stand may be rock.
 func start_afresh() -> void:
 	var home := _home()
 	for name in people_in():
-		if home.has_spot(name) and Mine.is_underground(spot_in(name)):
+		if home.has_spot(name) and spot_in(name).y < Mine.MOUTH_Y + 1.0:
 			var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 			home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
 	var number := randi()
@@ -215,11 +218,12 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "lanterns", "value": Lanterns.first()})
 	home.change({"do": "mine", "field": "took", "value": {}})
 	home.change({"do": "mine", "field": "hook", "value": {}})
-	for field: String in ["lamp", "has_been", "has_cart"]:
+	home.change({"do": "mine", "field": "done", "value": {}})
+	for field: String in ["lamp", "has_been", "has_cart", "opened"]:
 		home.change({"do": "mine", "field": field, "value": false})
 	for name: String in home.state.people:
-		if home.state.people[name].get("knows_mine", false):
-			home.set_person(name, {"knows_mine": false})
+		if home.state.people[name].get("knows_mine", false) or home.state.people[name].get("heard_of_mine", false):
+			home.set_person(name, {"knows_mine": false, "heard_of_mine": false})
 
 
 # The rock.
@@ -274,7 +278,7 @@ func _make_all_near(spot: Vector2, within: float) -> void:
 func _on_rock(name: String, action: String, args: Dictionary) -> String:
 	if not Homestead._are(args, {"cell": TYPE_VECTOR2I}):
 		return Homestead.NONSENSE
-	if Plot.far_from(spot_in(name), Rect2i(args.cell, Vector2i.ONE)) > DIGS_WITHIN + Homestead.REACH_SLACK:
+	if Plot.far_from(spot_in(name), Mine.takes_up(args.cell)) > DIGS_WITHIN + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
 	match action:
 		"dig":
@@ -297,7 +301,7 @@ func _dig(name: String, cell: Vector2i) -> String:
 	if kind == Hill.FLOOR:
 		return ""
 	if not Mine.can_dig(cell):
-		return why_not_dig(cell)
+		return why_not_dig(cell, spot_in(name))
 	if not MineState.has_digger(home.state, name) and not MineState.is_cracked(home.state, cell):
 		return TOO_SOFT
 	if Lanterns.is_on(home.state, cell):
@@ -338,12 +342,14 @@ func _leave_quartz(cell: Vector2i) -> void:
 		_home().change({"do": "mine", "field": "hill", "gone": first, "to": Hill.ROCK})
 
 
-# Why a tile of rock that can't be dug can't be.
-static func why_not_dig(cell: Vector2i) -> String:
+# Why a tile of rock that can't be dug can't be, for someone standing there.
+static func why_not_dig(cell: Vector2i, from: Vector2) -> String:
 	var first := Mine.deposit_at(cell)
 	if first != Mine.NOWHERE:
 		return NOT_BY_PICKAXE.get(Splitting.stage(Splitting.at(Session.state, first), Splitting.shape(Session.state, first)), "")
-	return TOO_HARD if cell.y >= Hill.ALL.end.y - Hill.MOUTH_BACK else NO_FURTHER
+	if cell.y < Hill.ALL.end.y - Hill.MOUTH_BACK:
+		return NO_FURTHER
+	return TOO_HARD if from.y < Mine.MOUTH_Y else WAY_IN if Mine.mouth().all(Mine.is_floor) else WAY_IN_BLOCKED
 
 
 # The old lantern in a shaft that's just been broken into. From here on it's like any other, but dark.

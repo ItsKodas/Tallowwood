@@ -51,11 +51,16 @@ func _init() -> void:
 	steps.add_theme_constant_override("separation", 5)
 	steps.add_child(PhonePanel.words(NextSteps.HEAD, Brush.WORDS, Brush.LIGHT))
 	for step in NextSteps.ALL + [""]:
-		rows[step] = GuideCard.TaskRow.new({"words": NextSteps.WORDS.get(step, NextSteps.LAST)})
+		rows[step] = GuideCard.TaskRow.new({"words": ""})
 		steps.add_child(rows[step])
 	# At the mine that's what it's opened for.
 	if Session.is_in() and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE:
 		_to = Mine.IN_MINE
+	refresh()
+
+
+# The steps are as wide as the screen's pixels say, which nothing knows till it's on it.
+func _ready() -> void:
 	refresh()
 
 
@@ -98,11 +103,12 @@ func refresh() -> void:
 # The steps, once there's any reason to ask, and never once the mine's open.
 func _show_steps(state: Dictionary) -> void:
 	steps.visible = _to == Mine.IN_MINE and shows_steps(state)
-	if not steps.visible:
+	if not steps.visible or not is_inside_tree():
 		return
 	var done := NextSteps.done(state)
 	var next := NextSteps.next(state)
 	for step: String in rows:
+		rows[step].say(NextSteps.words(state, step))
 		rows[step].widen(PhonePanel.SCREEN_WIDTH)
 		rows[step].show_as(done.has(step), step == next, false)
 
@@ -120,7 +126,7 @@ static func about_mine(in_state: Dictionary) -> String:
 		return FREE
 	if MineState.is_open(in_state):
 		return BRONZE
-	return NEXT % NextSteps.WORDS.get(NextSteps.next(in_state), NextSteps.LAST) if shows_steps(in_state) else ""
+	return NEXT % NextSteps.words(in_state, NextSteps.next(in_state)) if shows_steps(in_state) else ""
 
 
 static func _say(part: PixelLabel, text: String) -> void:

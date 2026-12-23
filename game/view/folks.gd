@@ -485,7 +485,7 @@ func milling() -> Dictionary:
 func heard_of(player: String) -> Dictionary:
 	if player != Session.me:
 		return _last_heard.get(player, {})
-	return {"work": Messages.THINKS if is_thinking and work == "" else work, "held": held, "position": spot}
+	return {"work": Messages.THINKS if is_thinking and work == "" else work, "held": held, "position": to_sent(spot)}
 
 
 # {player: [where they are, which of Messages.METAL]} for everyone else here who's at it.
