@@ -3,7 +3,7 @@ extends RefCounted
 
 # Stops part way through the game, to try it from there without playing up to it: see the console's preset command. Each is built from
 # code when it's asked for, out of the game's own builds and rules, so there's no old save to go stale. Anything that can't go where
-# it's put any more is left out, and left_out says so.
+# it's put any more is left out, and left_out says so. Nothing done in one is ever saved, so trying things can't leave saves behind.
 #
 # They're one stop as it grows, on the same land: each stage has what the one before had, unless something better has taken its place.
 # x runs along the highway and y away from it, as in Plot. From left to right it's long bays, the yard with a farm stall in front, the old
@@ -44,7 +44,7 @@ const LIST := {
 			"picked": 6100, "made": 3900, "stopped": 8100, "trucks": 1100, "best_trucks": 61, "sat": 4100, "slept": 99, "dusk_days": 82,
 			"mined": 900, "scrapped": 320, "poured": 120, "gathered:wood": 3600, "gathered:stone": 3900, "gathered:grass": 2300}},
 }
-# What each one's save is called, so it's plain which they are.
+# What each one's place is called, so it's plain which they are.
 const CALLED := "Test: %s"
 # The same land every time.
 const NUMBER := 7
@@ -67,7 +67,7 @@ static func title(which: String) -> String:
 	return CALLED % LIST[which].name
 
 
-# A save of this one that Session.host opens. player is who's to have spent the points on what's been researched: the one hosting it.
+# This one as a save that Session.host opens, but with nowhere to be written. player is who's to have spent the points on what's been researched: the one hosting it.
 static func save_of(which: String, player: String) -> Dictionary:
 	return Presets.new().build(which, player)
 
@@ -81,8 +81,6 @@ func build(which: String, player: String) -> Dictionary:
 	state.hour = STARTS
 	Ages.set_clock(state)
 	state.place_name = title(which)
-	# So opening it again can clear away the last one: see Around._start_preset.
-	state.preset = which
 	state.tutorial = {"step": Tutorial.STEPS.size(), "done": true, "ticks": [], "controls": true, "shack": true, "seeded": true}
 	_clear()
 	_ground()
@@ -112,7 +110,7 @@ func build(which: String, player: String) -> Dictionary:
 		state.discovered[item] = true
 	var out := _land.saved()
 	_land = null
-	return out.merged({"format": Session.SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": {}, "places": {}})
+	return out.merged({"format": Session.SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": {}, "places": {}, "path": ""})
 
 
 # What whoever's hosting it has on them, once they're there.

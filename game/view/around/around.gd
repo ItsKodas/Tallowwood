@@ -24,7 +24,7 @@ const LEAVE_TO_JOIN := "Leave to join a friend?"
 const CLOSES_FOR_ALL := " This closes the game for everyone here."
 const NAME_FIRST := "Make your character, then press Join."
 const PRESET_FRIENDS := "Friends are here. Open one on your own, so nobody gets left behind."
-const PRESET_OPENING := "Opening %s..."
+const PRESET_OPENING := "Opening %s. Nothing you do there is saved."
 # With the character's name, for a joiner the host made someone new for, when this PC has other characters too.
 const FIRST_TIME := "First time here as %s."
 const BAD_DISCORD_JOIN := "That Join didn't work. Ask your friend to invite you again."
@@ -224,22 +224,11 @@ func _leave_for_preset(which: String, character: Dictionary) -> void:
 	_main.load_land("Setting up the stop", _start_preset.bind(which, Characters.look_of(character), character.token))
 
 
-# Only once it's open does the last one of the same go, and only if it still has the name it was given.
 func _start_preset(which: String, look: Dictionary, token: String) -> void:
-	var save := Presets.save_of(which, Session.player_hosting())
-	save.path = Session.new_path()
-	if not host(look, save, false, token):
+	if not host(look, Presets.save_of(which, Session.player_hosting()), false, token):
 		notice.say(ConnectWords.PORT_IN_USE, {"OK": func(): pass})
 		return
 	Presets.hand_out(Session.world, Session.me, which)
-	Session.save()
-	# If this one couldn't be written, the last one stays.
-	var kept := Session.saves()
-	if not kept.any(func(one: Dictionary) -> bool: return one.path == save.path):
-		return
-	for old in kept:
-		if old.path != save.path and not old.is_earlier and old.state.get("preset") == which and Session.name_of(old) == Presets.title(which):
-			Session.delete_save(old)
 
 
 func has_menu() -> bool:

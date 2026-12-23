@@ -11,6 +11,7 @@ signal settings_pressed
 const WIDTH := 400.0
 # Left above and below a page, so it never touches the window's edge.
 const ROOM := 24.0
+const NOT_SAVED := "Test stop: nothing here is saved"
 
 var _router: Router
 # Null without Steam. Then there's nothing about it here.
@@ -57,6 +58,10 @@ func _show_first() -> void:
 	_paused = Chunky.label("Paused", Brush.WORDS, Chunky.FAINT)
 	_paused.visible = Session.is_paused()
 	rows.push_front(_paused)
+	# A test stop's gone once it's left.
+	var is_lost := Session.is_host() and not Session.is_saved()
+	if is_lost:
+		rows.push_front(Chunky.label(NOT_SAVED, Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
 	rows.append(_button([{"words": "Players"}], func(): _show_page("Players", PlayersPage.new())))
@@ -65,7 +70,7 @@ func _show_first() -> void:
 	# Only the host invites to an invite-only game.
 	elif _steam != null and Session.steam_host() != "" and not Session.is_invite_only():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite Steam friends"}], func(): _steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))))
-	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
+	rows.append(_button([{"words": "Save and leave" if Session.is_host() and not is_lost else "Leave"}], left.emit))
 	_show(rows)
 
 
