@@ -293,7 +293,8 @@ Two notes in `noted` after `"no_way"`, read with `report.get` so old reports sti
 - `board_meal(state, board) -> String`: its `meal` while it has a till that `lists` it, else `""` (blank). Using `lists`
   keeps a sold-out pie on the board, dim, rather than blank.
 - `lit` now fills `boards` for every board that isn't blank: a dish is lit when `on_offer_at` its till; shelf food when
-  `Homestead.on_offer` has it on a shelf in the till's zone and the till's open. Ask with the `seen` that `lit` already has
+  the till's open and `Tills.spare_in` its zone finds one past what's kept and what's being carried to a till. That's
+  `Homestead.on_offer`'s own rule asked of one shop, not all of them, so a board alone doesn't cost its 2.7 ms. Ask with the `seen` that `lit` already has
   (and `Tills.is_open_once`), so the waiting orders and each till's list aren't worked out again for each board.
 - `lit_meals_at(state, till) -> Array`: meals of that till's lit boards, lowest board first, each once.
 - Words: `NOT_ON_LIST := "That isn't on the list there."`, `NO_TILL := "Stand it by a counter or bell first."`,
@@ -326,10 +327,12 @@ Take the count of parked hungry cars out as `_hungry_parked()`, and `has_hungry_
 staying for a meal, so `hand_over_goods` returns `""` there. Otherwise it goes on as today.
 
 - Take the first of `lit_meals_at(till)` that isn't in the basket. None: false.
-- Mark **every** board of that till in the shopper's `passed`, whatever the roll, so nobody who said no at the counter is
+- Not for someone already `tempted`, nor if the place or till has closed or the meal's come off the list since the board was
+  last worked out (up to a second ago).
+- Mark **every** board of that till in the shopper's `passed`, whatever the roll and even with nothing to add, so nobody who said no at the counter is
   asked again by the same board on the way out.
 - Roll `meal_roll` against `ADD_ON`. Then:
-  - **Shelf food:** `sell_goods(meal, 1, till, by, true)`. If it sold, they say `ADDS_ON` and it's one more in
+  - **Shelf food:** if `Tills.spare_in` has one that nobody else is carrying, `sell_goods(meal, 1, till, by, true)`. If it sold, they say `ADDS_ON` and it's one more in
     `today.boards_sold`. Give false: it's in the same basket, with no ticket and no cap.
   - **A dish:** only if `can_feed` and `has_hungry_room()`. `_to_meal(shopper, till, meal)`, they say `ADDS_ON`, and the
     till's ticket becomes `{"id", "dish"}` with `served_by` `""`. At Take orders only it has `"order": true` too, and then
@@ -348,8 +351,10 @@ staying for a meal, so `hand_over_goods` returns `""` there. Otherwise it goes o
 Once a second, straight after `work_out_lit`. For each lit board, each shopper who:
 
 - is walking (`doing` `"back"` or `"to_seat"`, `way` not empty) and not `is_stuck`, `eats`, chatting or `tempted`;
-- is resting or has `bought`, so never someone who gave up, was let down or found it gone;
-- has no `counter`, `awaits`, `ordered` or `unpaid`, isn't carrying a plate, and isn't `applying`;
+- is resting or has `bought`, and isn't `put_off`: that's set on anyone who gives up, is let down, finds it gone or finds every
+  line full, so a rester who did is left alone too;
+- has no `counter`, `awaits`, `ordered` or `unpaid`, isn't carrying a plate, and isn't `applying` or
+  stepping out of a car's way;
 - is within `WALK_BY_WITHIN` of the board's middle and hasn't it in `passed`.
 
 Mark it `passed` and roll `walk_roll` against `WALK_BY`. If the place and till are open, they give up their seat
@@ -361,7 +366,11 @@ Mark it `passed` and roll `walk_roll` against `WALK_BY`. If the place and till a
   `_find_goods(shopper, [meal], zone)`. `_find_goods` gains a last argument, `in_zone := 0`, that keeps it to storage in the
   board's zone. If that leaves them `"back"`, there was no way to it: `_head_back`.
 
-`_paid` adds one to `today.boards_sold[ordered or item]` for a `tempted` shopper. They're never tempted twice.
+Boards are put in squares first, so each walker only looks at those in their own square.
+
+`_paid` adds one to `today.boards_sold[ordered or item]` for a `tempted` shopper. They're never tempted twice. A rester who was
+goes home after, rather than shopping on getting up: they'd still have `ordered`, and be given the dish again for goods. And
+`_make_room` doesn't pick a rester who's eating or waiting for food.
 
 ### B6. The morning card
 
