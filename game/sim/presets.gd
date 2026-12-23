@@ -19,7 +19,7 @@ const LIST := {
 			"gathered:wood": 180, "gathered:stone": 90, "gathered:grass": 60, "gathered:sticks": 40}},
 	"diner": {"name": "Diner", "says": "Day 14, in chapter 2: a diner with three staff, car spaces, sprinklers and a hand mill",
 		"day": 14, "chapter": 2, "money": 1100, "nodes": ["shop_2", "kitchen_2", "garden_2", "making_2", "yard_1", "yard_2", "comfort_2"],
-		"deeds": {"days": 11, "best_day": 420, "took": 2300, "took_box": 480, "took_self": 780, "took_meals": 1300, "served": 330, "meals": 165, "dishes": 3, "busy_days": 1,
+		"deeds": {"days": 10, "best_day": 420, "took": 2300, "took_box": 480, "took_self": 780, "took_meals": 1300, "served": 330, "meals": 165, "dishes": 3, "busy_days": 1,
 			"sold:salad_sandwich": 60, "sold:pumpkin_wrap": 30, "sold:loaves": 20, "sold:pumpkins": 24, "sold:strawberries": 60, "picked": 240, "made": 115, "made:planks": 300, "made:bricks": 120, "made:flour": 20,
 			"stopped": 260, "trucks": 13, "best_trucks": 3, "sat": 48, "slept": 13, "dusk_days": 4,
 			"gathered:wood": 520, "gathered:stone": 320, "gathered:grass": 140, "gathered:sticks": 160}},
@@ -442,7 +442,7 @@ func _hire() -> void:
 	# One on the counter by day, and once it's busy enough another for the evening.
 	var jobs := [["counter", counter, 7, 15] if _has("truckstop") else ["counter", counter, 11, 19], ["prep", _first("prep_table"), 9, 17], ["farmhand", 0, 7, 15]]
 	if _has("truckstop"):
-		jobs.append(["counter", _last("counter"), 11, 19] if _has("cafe") else ["counter", counter, 14, 22])
+		jobs.append(["counter", _last("counter"), 14, 22] if _has("cafe") else ["counter", counter, 14, 22])
 	for i in jobs.size():
 		var id: int = STAFF[i]
 		var known := Known.entry(id, "car")
