@@ -252,7 +252,7 @@ func test_big_finds_go_up_only_on_the_floor_and_first(t):
 		for slot in 3:
 			t.ok(not TownStock.is_big(shown[slot]), "seed %d shelf %d: %s" % [seed, slot, shown[slot]])
 		for slot in [3, 4, 5]:
-			t.ok(TownStock.is_big(shown[slot]), "seed %d floor %d: %s, with nine big finds unfound" % [seed, slot, shown[slot]])
+			t.ok(TownStock.is_big(shown[slot]), "seed %d floor %d: %s, with fourteen big finds unfound" % [seed, slot, shown[slot]])
 
 
 # Six ordinary pieces on show, the given since, the given finds found, and tomorrow a change day.
@@ -275,17 +275,20 @@ func test_a_change_day_puts_big_finds_on_the_floor(t):
 	var before: Array = land.state.town.shown.duplicate()
 	var card := sleep_through()
 	var shown: Array = land.state.town.shown
-	t.eq([shown[0], shown[1], shown[2], shown[5]], [before[0], before[1], before[2], before[5]], "still ordinary: %s" % [shown])
+	t.eq([shown[1], shown[2], shown[5]], [before[1], before[2], before[5]], "still the same: %s" % [shown])
+	t.ok(shown[0] in TownStock.ORDINARY and not before.has(shown[0]), "the oldest on a shelf changes too: %s" % [shown])
 	t.ok(TownStock.is_big(shown[3]) and TownStock.is_big(shown[4]), "big finds on the floor: %s" % [shown])
 	t.eq(card.at_berts, [shown[3], shown[4]], "")
 	t.eq(MorningCard.notes(card).filter(func(line): return "Bert's" in line), ["Bert's got 2 new things in."], "")
-	# With the shelves the oldest and only big finds left, the shelves are passed over and the floor spots change.
+	# With the shelves the oldest and only big finds left, no find goes on a shelf: the finds go on the floor spots, and one
+	# ordinary piece on a shelf changes.
 	land.state.awaits_start = false
 	ordinary_shelves([1, 1, 1, 2, 2, 2], small)
 	before = land.state.town.shown.duplicate()
 	card = sleep_through()
 	shown = land.state.town.shown
-	t.eq(shown.slice(0, 3), before.slice(0, 3), "no big find on a shelf: %s" % [shown])
+	t.eq(shown.slice(1, 3), before.slice(1, 3), "%s" % [shown])
+	t.ok(shown[0] in TownStock.ORDINARY and not before.has(shown[0]), "no big find on a shelf: %s" % [shown])
 	t.ok(TownStock.is_big(shown[3]) and TownStock.is_big(shown[4]) and shown[5] == before[5], "%s" % [shown])
 	t.eq(card.at_berts.size(), 2, "")
 	# Big and small finds unfound, since [1, 2, 2, 1, 2, 2]: slot 0 gets a small find and slot 3 a big one.

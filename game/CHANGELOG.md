@@ -3,6 +3,15 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- Tallowwood's main street has its own people now. They stroll, window-shop, pop into the shops, stop for a chat, sit on the
+  benches, head for the verandahs when it rains, and are all home by the time the shops shut.
+- There's bunting across the street, a local in one of Col's camp chairs, a barber's at one end and a draper's at the other.
+  They're shut, but the barber's neon star still lights up.
+- Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once you've bought all his finds.
+- Fixed: get to town before nine and the shopkeepers didn't turn up at all. Now they're in when the shops open.
+
 ## 0.11.0 (22 December 2026)
 
 - The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to

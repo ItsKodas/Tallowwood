@@ -2,8 +2,9 @@ shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
 // Tallowwood's ground, painted in dots as the stop's is (see ground.gdshader): the main street's bitumen with a dashed middle
-// line, concrete footpaths in slabs, gravel lanes behind and between the shops, and grass round it all. The kerbs are blocks
-// in TownGround. Everything here is in the town's own cells, as Town has them.
+// line, concrete footpaths in slabs, gravel lanes behind and between the shops, worn gravel where the footpaths carry on out
+// of town to the west, and grass round it all. The kerbs are blocks in TownGround. Everything here is in the town's own cells,
+// as Town has them.
 uniform sampler2D grain : filter_nearest, repeat_enable;
 uniform sampler2D patches : filter_linear, repeat_enable;
 // How soaked it is after rain, from 0 to 1.
@@ -14,6 +15,8 @@ uniform vec4 north_path = vec4(0.0, 16.0, 64.0, 18.0);
 uniform vec4 south_path = vec4(0.0, 24.0, 64.0, 26.0);
 // The town's own cells. The road runs on past both ends.
 uniform vec2 size = vec2(64.0, 40.0);
+// About how far west the footpaths carry on as worn gravel.
+uniform float track_to = -8.0;
 // One dot for each of the town's cells, lit where there's gravel: the lane behind the shops and the ways between them.
 uniform sampler2D gravel : filter_nearest, repeat_disable, hint_default_black;
 #include "res://view/night.gdshaderinc"
@@ -46,6 +49,15 @@ bool is_gravel(vec2 at) {
 
 bool inside(vec2 at, vec4 rect) {
 	return at.x >= rect.x && at.y >= rect.y && at.x < rect.z && at.y < rect.w;
+}
+
+// Whether that's on a footpath's worn gravel out to the west. It's ragged at its end and on the side away from the road, as
+// nobody edges it, and narrower the further out it goes. On the road's side only the odd tuft has grown in. wears is how far in
+// the grass has got, about 0 on average.
+bool on_track(vec2 at, vec4 path, float wears, bool road_is_after) {
+	float from_road = road_is_after ? path.w - at.y : at.y - path.y;
+	float grown = 0.1 + 0.35 * clamp(at.x / track_to, 0.0, 1.0) + wears;
+	return at.x < 0.0 && at.x > track_to + wears * 2.5 && from_road > wears - 0.12 && from_road < path.w - path.y - grown;
 }
 
 void vertex() {
@@ -81,6 +93,8 @@ void fragment() {
 		if (slab.x < 0.04 || abs(at.y - (north_path.y + 1.0)) < 0.03 || abs(at.y - (south_path.y + 1.0)) < 0.03) {
 			color = JOINS;
 		}
+	} else if (on_track(at, north_path, (patch - 0.5) * 0.9 + edge * 0.7, true) || on_track(at, south_path, (wet - 0.5) * 0.9 + edge * 0.7, false)) {
+		color = GRAVEL[int(speck * 2.99)];
 	} else if (is_gravel(at + vec2(edge * 0.4, edge * 0.3))) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {

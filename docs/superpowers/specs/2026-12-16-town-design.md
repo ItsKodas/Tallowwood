@@ -569,6 +569,141 @@ For the code (no owner decision needed):
 - `_answered` isn't renamed with its player. That isn't needed: asks are random, a rename only happens on rejoin, and `go_away` clears it.
 - A phone order is remembered by its dearest item; a buy in person by the item bought.
 
+### Calls made for town step 3 (23 December 2026)
+
+Step 3 gave the main street its people. Its plan is `docs/superpowers/plans/2026-12-20-town-step-3-townsfolk.md`. Each call
+was made for the owner, and each says why and how to undo it. This is how they ended up, where building changed them.
+
+**The plan's thirteen calls:**
+
+1. **Eight townsfolk, the same eight people every day.** A couple and two mates walk in pairs, chat and share a bench. Three
+   on their own look in the windows and go into the shops. An older local spends most of the day in a camp chair across from
+   Col's. Four are Male and four Female, in the strangers' looks and walks. Their windows, shops and benches are dealt out
+   afresh each day. *Why:* the spec asks for "about eight", and the same faces make it a country town, while new plans each day
+   keep it from reading as a loop. *Undo:* `Townsfolk.HOW_MANY`, `ID_FROM`, `KINDS`, `PAIRS`, `SINGLES`, `SITTER`, and the day
+   in `windows_of`, `shops_of` and `bench_of`.
+2. **They run on the clock on each PC, and are never sent or saved.** This changes "only PCs in town hear about them": nobody
+   hears about them, and only PCs in town draw them. *Why:* it costs nothing on the line, and it's the same for one player or
+   ten, for someone joining midway and for old saves. *Undo:* the host sends where they are, as it does for drivers.
+3. **What they do:** stroll, look in windows, go into the open shops, chat, sit on the benches, and go up the side lanes to
+   stand about out the back. Nobody turns back halfway, which the spec had. Nobody's in a shop before 9 or after 5, and
+   **they're all home by 5.** The street thins as the shops get ready to shut. Leaving out anyone out the back, about
+   six are about at 4:00, five at 4:30, three or four at 4:45 and nobody at 5. *Why:* "head home as the shops shut", without anyone vanishing in sight. *Undo:*
+   `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
+4. **They keep to their own paths, and we walk through them,** as we do drivers at the stop. They never stop in a doorway, in
+   front of a display, by the cab or where friends get out of it. *Why:* stepping aside would draw them in different places on
+   different PCs, and could push someone into a wall. *Undo:* add stepping aside in `TownFolk`, with its own wall checks.
+5. **Step 1's three locals who stood still are gone.** The eight replace them. *Undo:* `TownFolk.LOCALS`, from git.
+6. **Things on show:** a string of bunting across the street by Col's and another by Dot's, the local in Col's camp chair, and a
+   neon star on the barber's false front. None can be bought or used. *Why:* they're the spec's three examples. The neon isn't in
+   a window, as the verandahs hide the windows from the street. *Undo:* `Town.BUNTING_ACROSS`, `Town.ON_SHOW` and the
+   barber's `"neon"` in `Town.FACADES`.
+7. **Two closed fronts are back:** a barber at the west end and a draper at the east. *Why:* so not every front is a shop. They fill
+   the only two gaps that are wide enough. *Undo:* `Town.FACADES` back to `[]`.
+8. **Bert's finds grow from 20 to 30.** The ten new ones are for show: none counts near a seat or seats anyone. There are 14 big
+   and 16 small, and all thirty cost $1,695. A crew who buy what they see have seen them all in about 36 game days, one who buy
+   only now and then in 45 to 70, and one who never buy in about 120, sometimes 200. *Why:* step 2 said to keep adding a few.
+   *Undo:* `TownStock.FINDS`, though bought ones stay in saves, so add rather than remove.
+9. **Bert's ordinary pieces grow from 3 to 8, and change on change days.** When fewer than two finds go up, the ordinary pieces that
+   have been there longest swap for others until two things have changed. The morning card only counts finds. *Why:* once the finds
+   were gone, nothing on his shelves ever changed. *Undo:* the ordinary swap in `TownTrade.morning`.
+10. **Speed: no work for the host and nothing on the line,** and none at all on a PC whose player isn't in town. The numbers are below.
+    *Undo:* nothing to undo.
+11. **It goes out with the next release the owner asks for.** The town itself has been out since 0.7.0. *Why:* nothing in it needs to wait.
+    *Undo:* hold the merge.
+12. **Nothing was left to build for shopkeepers who remember orders.** Step 2 did it.
+13. **Smaller calls:**
+    - They say nothing. *Why:* getting to know them is a non-goal.
+    - They cross the road just out of town to the west. *Why:* Wal's cab drives the whole street now, so anywhere nearer they could be
+      drawn walking through it. The cost is a long walk round to the south side. *Undo:* `Townsfolk.CROSSINGS`, with a wait at the
+      kerb while a cab's near.
+    - After 3 pm, strolls on the south side keep to the west end. *Why:* so nobody has the whole street to walk just before five. *Undo:*
+      `LATE` and `LATE_SOUTH`.
+
+**Calls made while building step 3:**
+
+- **People stop at the kerb between the verandah posts, not under the signs.** *Why:* the painted signs hid the heads of anyone who
+  stopped further in, and at the kerb walkers pass behind them. *Undo:* `Townsfolk.NORTH_STOPS`.
+- **A pair walk side by side as you first see the street,** the second one to the west, and they stop that way round too. *Why:* one
+  walked behind the other and was hidden. With the view turned a quarter, one still partly hides the other. *Undo:*
+  `Townsfolk.FOLLOWS`.
+- **After 3 pm, a pair on the shops' side who'd go to a bench have a chat instead.** *Why:* the bench is a long way round, and
+  mostly wouldn't fit before five, which sent them home early. *Undo:* the `"bench"` line in `Townsfolk.day_of`.
+- **Bert's can change a third thing on a change day.** *Why:* with only big finds left, two went up on his floor each time and his
+  three shelves never changed. Now one of the ordinary pieces on a shelf changes as well. *Undo:* the last swap in
+  `TownTrade.morning`.
+- **The bunting across the street hangs on pale rope, and goes when its shop's front does.** *Why:* dark string looked like a
+  stroke through the letters of DISPOSALS and SEEDS. When you're inside, the shop's front is hidden, and the string was left
+  hanging in the air. On the map it goes once the roofs lift, so only its poles show close up. *Undo:* the rope where
+  `TownGround.across` makes them, and `_strings` in `TownGround.step`.
+- **Inside Col's or Dot's, the closed front next door is hidden too.** *Why:* they share a roof, and it would stand between you and the
+  shelves. *Undo:* `grow(1)` in `TownGround.step`.
+- **Shopkeepers only move while you're in their shop or within 6 cells.** *Why:* it's about a quarter off the time the town's
+  people take, and from further off you'd only see them through an open door, or on the map from too high up to tell. *Undo:*
+  `TownFolk.MOVES_WITHIN`.
+- **The traffic light, the roo sign and the crossing sign are 1.76 high.** *Why:* any taller and a roofed room cuts their tops off.
+  *Undo:* their builds and looks.
+- **When it rains, the townsfolk come in out of it.** The owner asked for this on 23 December: "Fix the rain first". Before, they
+  strolled and sat outside in a storm as if it were fine.
+  - Once the rain's easily seen, about twelve real seconds after it starts, whoever's sitting or standing in the open gets up
+    and walks to cover. Whoever's walking finishes that walk first. On average they're under cover in 16 real seconds. The
+    longest was about a minute, for someone with a long walk to finish across the road.
+  - While it rains they wait under the verandahs at the kerb and watch it, look in windows and go into the shops, and the pairs
+    wait side by side or chat. The older local waits under a verandah too, for as long at a time as
+    they'd sit, and the benches and Col's chair are empty. When it
+    stops, they go back to what they like.
+  - Each pair, and each person on their own, has three places to wait, dealt out afresh each day, so no two share one. In 400 wet days nobody stopped on
+    anyone else's spot while it was raining.
+  - All eight stay about while it rains, where on a dry day one or two are out the back at any time. They're still home by five,
+    in the rain if it's raining.
+  - *Why it's done this way:* each choice goes by the weather at that moment and never by what's coming. Every PC works the
+    weather out from the save's number and the day, so still nothing about them is sent or saved. The first time the
+    host sets the weather from the console in a day, everyone carries on from where they are. A second time that day, as when they
+    clear the rain they'd made, puts most people down somewhere else at once, as only the last setting's kept. Every PC still
+    agrees. Dry days are just as they were.
+  - *Undo:* `Townsfolk.RAIN_LIKES`, and in `Townsfolk.day_of` the line that picks it and the one that cuts a stop short for rain.
+    `Weather.SEEN` is how hard it has to rain.
+- **Fixed on the way: shopkeepers no longer go missing if you come to town before nine.** They stayed away until you left and came
+  back. Now they're in when the shops open.
+
+**What was checked (23 December 2026).** With throwaway scripts and by looking, as the owner had said no test files. The PC was a fast one
+(a Radeon RX 7900 XTX), about 40% busy with other work.
+
+- **Two PCs.** Two copies of the game joined over a real connection on one PC. The friend joined at the stop, rang Wal and rode in.
+  The same people were out on both for the whole visit, and nothing the host sent had a townsperson in it. A minute on the friend's
+  PC at 60 frames a second, by how good the line is:
+
+  | Line, there and back | Behind the host | Frames held still | Biggest hop |
+  |---|---|---|---|
+  | None (the same PC) | 0.01 s | 0 to 1 in 3,600 | 0.11 cells |
+  | 40 to 120 ms (made up) | 0.05 s | 18 in 3,600 | 0.11 cells |
+  | 60 to 200 ms, 1 in 100 lost (made up) | 0.08 s, 0.29 s at most | 48 in 3,600 | 0.49 cells |
+
+  A normal step is 0.03 cells a frame. On a good line you wouldn't notice. On the bad one, once in the minute everyone walking
+  stopped for a fifth of a second and then skipped ahead, which you might.
+- **Old saves.** Real ones, written by step 2's own code and by 0.6.0, from before the town. Each loaded and was played on for 45 days.
+  A step 2 save keeps its town just as it was. On the next change day, two of the ten new finds went up: "Bert's got 2 new things in."
+  All ten had come within five change days. The 0.6.0 save gets a fresh town.
+- **Ten friends in town at 3 pm** (nine of them walked by a script), with the five shopkeepers, in turn with and without the townsfolk: a frame took 6.2 ms with
+  them and 5.4 without, and the slowest 1 in 100 took 9.0 and 8.1. The slowest frame of all was 18.3 and 12.9. The town's people
+  took 0.8 ms of a frame with the eight, and 0.1 without.
+
+**Left as they are, by the owner's choice (23 December 2026):** the shop signs hide window-shoppers' heads from every view that shows
+the shops' fronts, and the barber's star lights at 5:02 pm, over an empty street. In a storm it lights earlier, with people about.
+
+**Open for the owner:**
+
+- **People do pass through each other now and then.** Over the whole street, on an average day, a walker goes through someone
+  who's stopped about once, and through another walker about 23 times: once every 25 seconds or so, somewhere along it. Two who've
+  stopped share a spot about once in two or three days. The footpath's too narrow for more lines to walk. While it
+  rains they're all on the shops' side, so walkers go through each other about twice as often as when it's dry.
+- **Whether to have more than eight.** This PC has room to spare. The slowest one decides (`Townsfolk.HOW_MANY`; the
+  pairs, singles and looks need choosing too).
+- **Still to do:** the Queensland place-names check for "Tallowwood", a speed check on the slowest PC, and a playtest with friends, one
+  joining midway. The question for it is in the game plan's checklist.
+- **Smaller things seen:** wait inside a shop as nine strikes and its keeper appears in front of you. Out the back of the shops
+  between 8:00 and 8:30, you can see people appear.
+
 ## Calls I made that the owner should check
 
 - **The town starts with about eight townsfolk,** and grows as far as testing on the slowest PC allows.

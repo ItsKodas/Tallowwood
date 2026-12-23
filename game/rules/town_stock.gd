@@ -19,9 +19,12 @@ const DOTS: Array[String] = ["pot_fern", "pot_frangipani"]
 # Bert's one-offs, in pool order: there's one of each for the whole crew.
 const FINDS: Array[String] = ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_drum_planter", "find_kero_lamp",
 	"find_rail_lamp", "find_tractor_seat", "find_cream_can", "find_road_map", "find_servo_clock", "find_cooler", "find_phone_box",
-	"find_truck_grille", "find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell"]
+	"find_truck_grille", "find_wagon_wheel", "find_delivery_bike", "find_oil_rack", "find_water_bag", "find_thermos", "find_school_bell",
+	"find_roo_sign", "find_hand_pump", "find_traffic_light", "find_post_box", "find_crossing_sign", "find_lunch_tin", "find_fruit_crate",
+	"find_suitcase", "find_tin_truck", "find_typewriter"]
 # Bert's ordinary pieces, which fill his shelves when he's short of finds. There's always another.
-const ORDINARY: Array[String] = ["old_milk_crate", "old_enamel_jug", "old_kero_tin"]
+const ORDINARY: Array[String] = ["old_milk_crate", "old_enamel_jug", "old_kero_tin", "old_teapot", "old_hubcap", "old_cordial_bottle",
+	"old_fishing_reel", "old_picture_frame"]
 # Every town thing, in the order of Things.FROM_TOWN.
 const ALL: Array[String] = LORNAS + RAYS + COLS + DOTS + FINDS + ORDINARY
 # The phone business behind each shop that has one, in Pages.BUSINESSES. What it sells on the phone it sells in person too.
@@ -74,9 +77,24 @@ const ABOUT := {
 	"find_water_bag": {"price": 25, "line": "Hung off a bull bar on every trip to the coast.", "big": false},
 	"find_thermos": {"price": 25, "line": "Kept a truckie's tea hot on the night run.", "big": false},
 	"find_school_bell": {"price": 40, "line": "Rang the kids in at a one-teacher school up the range.", "big": false},
+	"find_roo_sign": {"price": 55, "line": "Stood on the range road till a log truck clipped it.", "big": true},
+	"find_hand_pump": {"price": 65, "line": "Pumped bore water for a farmhouse up the range.", "big": true},
+	"find_traffic_light": {"price": 90, "line": "Stood at the only crossroads in town till '91.", "big": true},
+	"find_post_box": {"price": 75, "line": "Emptied every Tuesday, outside the pub.", "big": true},
+	"find_crossing_sign": {"price": 60, "line": "Warned the road of the cane train till the mill shut.", "big": true},
+	"find_lunch_tin": {"price": 25, "line": "Went to the cane fields every day for forty years.", "big": false},
+	"find_fruit_crate": {"price": 25, "line": "Carried pineapples down to the rail siding.", "big": false},
+	"find_suitcase": {"price": 35, "line": "Left on the platform at the old station. Nobody came back for it.", "big": false},
+	"find_tin_truck": {"price": 30, "line": "Somebody's Christmas present in '62. Still has its tray.", "big": false},
+	"find_typewriter": {"price": 45, "line": "Typed the shire's letters for thirty years.", "big": false},
 	"old_milk_crate": {"price": 10, "line": "There's always one more milk crate.", "big": false},
 	"old_enamel_jug": {"price": 15, "line": "Chipped, but it pours.", "big": false},
 	"old_kero_tin": {"price": 10, "line": "Empty. Bert checked.", "big": false},
+	"old_teapot": {"price": 10, "line": "Pours a bit sideways.", "big": false},
+	"old_hubcap": {"price": 15, "line": "Rolled off something on the range road.", "big": false},
+	"old_cordial_bottle": {"price": 10, "line": "Green glass. Empty a long time.", "big": false},
+	"old_fishing_reel": {"price": 15, "line": "Caught a few in the creek, apparently.", "big": false},
+	"old_picture_frame": {"price": 10, "line": "The picture's long gone.", "big": false},
 }
 
 # When a town build lights up, from its kind's lit: while the place is open, after dark, or by day (bunting, which is only

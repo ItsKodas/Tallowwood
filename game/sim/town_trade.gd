@@ -310,8 +310,10 @@ func _on_the_pallet(name: String, item: String, many: int) -> String:
 # As the day ends, before the card: today's trips are forgotten, and every slot sold today gets an ordinary piece, so Bert's
 # is never bare. When tomorrow is the day, a couple of finds nobody's bought and that aren't on show go up: onto the slots
 # sold today first, then the oldest ordinary pieces, and only then in place of the oldest finds on show. A slot no find left
-# fits is passed over: a shelf takes a small find, and a floor spot a big one while there are any. With no finds left to put
-# up, nothing more changes. Gives the finds newly on show.
+# fits is passed over: a shelf takes a small find, and a floor spot a big one while there are any. When there are too few finds
+# for a couple, the oldest ordinary pieces change for ones that aren't on show. And if all of that was on the floor spots, the
+# oldest ordinary piece on a shelf changes too, even if it's the third, so his shelves don't sit still while only big finds are
+# left. Gives the finds newly on show: a changed ordinary piece is no news.
 func morning() -> Array:
 	var land := _home()
 	var state := land.state
@@ -326,6 +328,7 @@ func morning() -> Array:
 			town.since[slot] = tomorrow
 	var put_up := []
 	if tomorrow >= town.changes_on:
+		var before: Array = town.shown.duplicate()
 		var pool := []
 		for item in TownStock.FINDS:
 			if not town.found.has(item) and not town.shown.has(item):
@@ -348,17 +351,35 @@ func morning() -> Array:
 			town.shown[slot] = pool.pop_at(at)
 			town.since[slot] = tomorrow
 			put_up.append(town.shown[slot])
+		var slots := range(TownStock.SHOWS)
+		_change_ordinary(town, slots, state.town.shown, TownStock.CHANGES - put_up.size(), tomorrow)
+		var shelves := slots.filter(func(slot: int) -> bool: return not _is_floor(slot))
+		if shelves.all(func(slot: int) -> bool: return town.shown[slot] == before[slot]):
+			_change_ordinary(town, shelves, state.town.shown, 1, tomorrow)
 		town.changes_on += TownStock.CHANGES_EVERY
 	land.change({"do": "town", "town": town})
 	return put_up
 
 
-# The ordinary piece for a slot that's emptied: by how many are on show, as fresh_shelves goes, but one that isn't on show
-# already where there is one.
-static func ordinary_for(shown: Array) -> String:
-	var many: int = shown.filter(func(item): return item in TownStock.ORDINARY).size()
-	for i in TownStock.ORDINARY.size():
-		var item: String = TownStock.ORDINARY[(many + i) % TownStock.ORDINARY.size()]
-		if not shown.has(item):
-			return item
-	return TownStock.ORDINARY[many % TownStock.ORDINARY.size()]
+# Changes up to many of the ordinary pieces on these slots, the longest there first, for ones that weren't on show today: each
+# for the next along in ORDINARY, so they all come round. One that only went up for tomorrow stays.
+static func _change_ordinary(town: Dictionary, slots: Array, today: Array, many: int, tomorrow: int) -> void:
+	var old := slots.filter(func(slot: int) -> bool: return town.shown[slot] in TownStock.ORDINARY and town.since[slot] != tomorrow)
+	old.sort_custom(func(a: int, b: int) -> bool: return [town.since[a], a] < [town.since[b], b])
+	for slot: int in old.slice(0, many):
+		town.shown[slot] = ordinary_for(town.shown, today, TownStock.ORDINARY.find(town.shown[slot]) + 1)
+		town.since[slot] = tomorrow
+
+
+# The ordinary piece for a slot that's emptied or changed: the first in ORDINARY that isn't on show or in leave_out, or, if
+# there's none, the first that isn't on show. It looks from place start on and round again. Left out, start is how many
+# ordinary pieces are on show, as fresh_shelves has it.
+static func ordinary_for(shown: Array, leave_out := [], start := -1) -> String:
+	if start < 0:
+		start = shown.filter(func(item): return item in TownStock.ORDINARY).size()
+	for skip: Array in [shown + leave_out, shown]:
+		for i in TownStock.ORDINARY.size():
+			var item: String = TownStock.ORDINARY[(start + i) % TownStock.ORDINARY.size()]
+			if not skip.has(item):
+				return item
+	return TownStock.ORDINARY[start % TownStock.ORDINARY.size()]
