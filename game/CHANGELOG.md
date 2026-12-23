@@ -12,6 +12,7 @@ version, and the title screen says which one you've got.
 - A menu board shows one meal, picked on its counter's card in Business: a dish, bread or a pastry. Hungry drivers there are
   likelier to order it, someone buying goods may add it, and someone walking past may stop for it. A new board starts
   blank. An old one shows the first dish its counter sells.
+- Walk up to the road sign or a menu board to read it: a tag over it says what's on it, and why anything's dim.
 - The morning card says how many drivers the sign brought in, what the menu boards sold, and who found something gone.
 
 ## 0.11.0 (22 December 2026)

@@ -1017,6 +1017,13 @@ The first 21 were the planner's. The rest came up in the reviews and the buildin
     wouldn't fit the card. *Undo:* let the button go onto two lines.
 30. **A board with its grid open at a till with no meals says "No meals are sold here yet."** *Undo:* leave the grid
     empty.
+31. **A board showing a meal has only its two lower chalk lines,** as the ends of the upper ones stuck out beside the
+    picture. A blank one has them all. *Undo:* don't add `BuildLook.board_front`.
+32. **The road sign and the menu boards can be read by walking up to them:** a tag over the nearest one says it in the
+    game's letters, as OPEN does over a counter. The sign's has the place's name and a line for each promoted thing,
+    bright when it's lit, or faint with why. A board's has its meal. It shows from 5.5 tiles off a sign and 3.2 off a
+    board, and moves aside for other tags, speech and my own character. It's hidden in build mode and while a panel's
+    open, as the order tags are. *Undo:* take `ReadTag` out of `overlay.gd`.
 
 ### For the owner to decide later (not built in step 3)
 
@@ -1038,6 +1045,6 @@ Raised by the planner, the reviewers and the build. Each is a call for the owner
 9. **To watch in play:** a line flickering as stock sits at its Keep back, and the same let-down line heard all night.
 10. **The sign's older per-car checks** (`_sign_ahead`, `_open_counters`) still go through every build. Worth caching
     later.
-11. **The words on the road sign can't be read from the game's camera,** at any zoom: its letters are smaller than the
-    world's pixels. That was so for the place's name before this step. Lit and dim can be told apart, and Y shows every
-    line in full. Options: a box with the sign's words when you stand facing it, or fewer, bigger lines.
+11. **The letters painted on the road sign itself are still too small to read from the game's camera,** so from further
+    off than its tag shows, only lit and dim can be told apart. Options: bigger lettering, or pictures in place of words
+    on the sign itself.
