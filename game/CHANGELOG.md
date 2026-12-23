@@ -681,3 +681,4 @@ The first release. It's an early look at the start of the game, so there's nothi
    with the version, like `v0.1.0`. Don't rename it: the website looks for a name that ends in `windows.zip`.
 9. For Steam: `..\steam\upload.ps1 -Login <your Steam login> -SkipBuild`. It checks `dist/Tallowwood/` again and sends all
    of it. Without `-SkipBuild` it builds first.
+10. Update the website to match. The steps are in `website/README.md`, under "With every release or big change".
