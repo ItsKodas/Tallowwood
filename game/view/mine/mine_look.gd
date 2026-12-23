@@ -121,12 +121,16 @@ func step(seconds: float, us: Array) -> void:
 		lanterns.arrive()
 	elif hill.has_shifted:
 		lanterns.catch_up()
+	if not hill.moved.is_empty():
+		lanterns.look_in_front()
 	_move_plants()
 
 
 # Something in state.mine changed (see Slabs.apply), wherever I am.
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
+	if visible and change.field == "hill":
+		lanterns.look_in_front()
 	if visible and change.field == "lanterns":
 		lanterns.heard(change)
 

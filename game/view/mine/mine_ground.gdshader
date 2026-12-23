@@ -147,6 +147,9 @@ void fragment() {
 	// Where on its tile's face this is, from the middle of it, for the cracks.
 	vec2 on_tile = is_top ? at - cell - vec2(0.5) : vec2(at.x - (abs(way.x) > abs(way.z) ? cell.y : cell.x) - 0.5, spot.y - CRACK_HIGH);
 	float crack = part == ROCK ? crack_at(on_tile, fract(cell.x * 0.37 + cell.y * 0.71)) : 0.0;
+	// The hill's own face, out in the yard. Once I'm inside, only the mouth's lamp shows any of it, or it'd be a band along the front of the
+	// hill with Brighter underground on.
+	bool is_outside = part == ROCK && wall.y > 0.5 && cell.y == mouth - 1.0 && checker(floor(FRAGCOORD.xy)) + 0.5 < underground;
 	vec3 color;
 	vec3 light;
 	// How much of the sun and sky gets to it: none, inside, while the hill's over it.
@@ -193,7 +196,8 @@ void fragment() {
 	}
 	color = pow(color * (1.0 - SOAKED_DARKER * soaked * (spot.z >= mouth || part == LID ? 1.0 : 0.0)), vec3(2.2));
 	// Once it's dark, all that's left of the light from round about is Brighter underground's, which is even.
-	ALBEDO = color * (part == GROUND || dot(wall, wall) > 0.1 && !(is_top && spot.y > WHOLE) ? mix(open, 1.0, underground) : open);
+	bool is_even = part == GROUND || dot(wall, wall) > 0.1 && !(is_top && spot.y > WHOLE);
+	ALBEDO = is_outside ? vec3(0.0) : color * (is_even ? mix(open, 1.0, underground) : open);
 	ROUGHNESS = 1.0;
 	EMISSION = color * light;
 }

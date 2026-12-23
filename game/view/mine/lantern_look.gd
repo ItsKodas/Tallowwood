@@ -47,12 +47,18 @@ const DROPS_IN := 0.16
 
 # With less of its light than this handed over (see LampList), its glass goes dim, so it never glows over ground that's black.
 const DIM_UNDER := 0.35
+# How far apart along the way to the camera a flame's looked for behind rock.
+const LOOK_STEP := 0.1
 
 var _hill: HillLook
 # {tile: Node3D}
 var _lanterns := {}
 # {tile: [its iron, its glass, its halo, whether it's bright]} for the ones that are lit.
 var _flames := {}
+# {tile: {rock: how high it can be before it hides the flame}} for those, and {tile: true} for the ones that are hidden. A halo's drawn over
+# everything, so without this it would hang in the dark in front of a wall.
+var _in_front := {}
+var _hidden := {}
 
 # {which side: the post for one on that wall}
 static var _posts := {}
@@ -91,6 +97,8 @@ func _drop(cell: Vector2i) -> void:
 		_lanterns[cell].queue_free()
 		_lanterns.erase(cell)
 		_flames.erase(cell)
+		_in_front.erase(cell)
+		_hidden.erase(cell)
 
 
 func heard(change: Dictionary) -> void:
@@ -123,6 +131,31 @@ func lights() -> Array:
 	return out
 
 
+# The rock's changed: which flames are behind a wall that's standing.
+func look_in_front() -> void:
+	for cell: Vector2i in _in_front:
+		_look_in_front(cell)
+
+
+func _look_in_front(cell: Vector2i) -> void:
+	_hidden.erase(cell)
+	for rock: Vector2i in _in_front[cell]:
+		if Mine.is_rock(rock) and _hill.high_at(rock) > _in_front[cell][rock]:
+			_hidden[cell] = true
+	_flames[cell][2].visible = _flames[cell][3] and not _hidden.has(cell)
+
+
+# Each tile between a flame and the camera, as _in_front has them.
+static func _between(flame: Vector3) -> Dictionary:
+	var out := {}
+	var step := Iso.camera_basis().z * LOOK_STEP
+	var at := flame + step
+	while at.y < MineLook.HIGH:
+		out.get_or_add(Vector2i(floori(at.x), floori(at.z)), at.y)
+		at += step
+	return out
+
+
 # There's only so many lights at once. Any of mine that isn't among these, or hardly, has its glass dimmed to match.
 func show_lit(shown: Array) -> void:
 	if not is_visible_in_tree():
@@ -137,7 +170,7 @@ func show_lit(shown: Array) -> void:
 			one[3] = bright.has(cell)
 			one[0].mesh = _frame_lit if one[3] else _frame
 			one[1].mesh = _flame if one[3] else _dim
-			one[2].visible = one[3]
+			one[2].visible = one[3] and not _hidden.has(cell)
 
 
 func _show(cell: Vector2i, way: int) -> void:
@@ -174,6 +207,8 @@ func _show(cell: Vector2i, way: int) -> void:
 			halo.add_child(Sparks.glow(one[0], one[1]))
 		hung.add_child(halo)
 		_flames[cell] = [parts[0], parts[1], halo, true]
+		_in_front[cell] = _between(node.position + hung.position + halo.position)
+		_look_in_front(cell)
 	add_child(node)
 	_lanterns[cell] = node
 
