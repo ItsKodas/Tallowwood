@@ -16,6 +16,8 @@ const CLEARING_HOURS := 2.0
 const CLEARING_BY := 17.0
 # Hours over which rain and cloud rise and fall.
 const EDGE := 0.5
+# Rain this strong is easily seen falling. Any lighter, the sun still looks to be out.
+const SEEN := 0.4
 # Hours run from 6.0 to 27.0 and all belong to the same day.
 const DAY_START := 6.0
 const DAY_END := 27.0
@@ -121,6 +123,27 @@ static func forced_in(state: Dictionary) -> Variant:
 	if not forced.get("day") is int or forced.day != state.day:
 		return null
 	return forced
+
+
+# When rain can be seen falling that day: [{from, to}], in hours, earliest first. forced is from forced_in: from its hour on, that's
+# the weather instead.
+static func rains(number: int, day: int, forced: Variant = null) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for spell: Dictionary in day_of(number, day).spells:
+		if not out.is_empty() and spell.from <= out[-1].to + 0.0001:
+			out[-1].to = spell.to
+		else:
+			out.append({"from": spell.from, "to": spell.to})
+	for rain in out:
+		rain.from += EDGE * SEEN
+		rain.to -= EDGE * SEEN
+	if forced != null:
+		out = out.filter(func(rain: Dictionary) -> bool: return rain.from < forced.from)
+		if not out.is_empty():
+			out[-1].to = minf(out[-1].to, forced.from)
+		if FORCED[forced.what].what != "clear":
+			out.append({"from": forced.from, "to": INF})
+	return out
 
 
 # How the sky is at an hour: {what, strength (the rain), cloud, kind, spell}

@@ -492,8 +492,10 @@ waiting at the welcome go to everyone else first, so nobody gets a change older 
 refused with "You've got an older version", even if the joiner's is newer. `hello` and `refused` stay first in
 `Messages.KINDS` so an old build can still be told it's old.
 
-**Leaving and pausing.** When the host leaves, the game ends for everyone else: they get `lost_host`. A closed game
-pauses while the host is in a menu. An open one never pauses.
+**Leaving and pausing.** When the host leaves, the game ends for everyone else: they get `lost_host`. The game
+pauses while the host is in a menu, on the Y page or watching the arrival, and nobody else is here, even if friends could
+join (`Session.is_paused`): the world tick stops. Behind the Esc menu so does whatever goes by itself (`Main.is_held`), so
+shaders use `land_clock` rather than `TIME`. A friend joining starts it all again.
 
 **Trying it on one PC.** Start a second copy with `-- --copy=2`, so it has its own characters and tokens. In the first, pick Co-op and
 host. In the second, join `127.0.0.1` on port 24680 with the password shown on the first's Invite friends page.

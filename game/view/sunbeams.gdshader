@@ -4,6 +4,8 @@ render_mode blend_add, depth_draw_never, cull_disabled, specular_disabled, ambie
 // The sun in the dusty air of a room. It's a stack of sheets, each lit only where the sun gets to it, so beams come in through
 // every window and open door, and stop at whatever's in the way. See Sunbeams.
 uniform float dust = 0.02;
+// Seconds, like TIME, but it stops while the game's paused. See Main._hold_still.
+global uniform float land_clock;
 // Which way the sun is, so no other light counts.
 uniform vec3 towards_sun = vec3(0.0, 1.0, 0.0);
 uniform sampler2D room : filter_nearest, repeat_disable, hint_default_black;
@@ -52,16 +54,16 @@ void fragment() {
 	vec3 across = normalize(cross(towards_sun, vec3(0.0, 1.0, 0.001)));
 	vec3 up = cross(across, towards_sun);
 	vec2 at = vec2(dot(spot, across), dot(spot, up));
-	float rays = spread(at * vec2(9.0, 4.0) + vec2(TIME * 0.12, 0.0)) * 0.65 + spread(at * vec2(21.0, 7.0) - vec2(TIME * 0.2, 0.0)) * 0.35;
+	float rays = spread(at * vec2(9.0, 4.0) + vec2(land_clock * 0.12, 0.0)) * 0.65 + spread(at * vec2(21.0, 7.0) - vec2(land_clock * 0.2, 0.0)) * 0.35;
 	vec2 look = normalize(-INV_VIEW_MATRIX[2].xz + vec2(0.0001));
 	vec2 going = normalize(-towards_sun.xz + vec2(0.0001));
 	float facing = 1.0 - smoothstep(0.0, FADED_BY, dot(look, going));
 	ALPHA = facing * UV.x * (UV.y > 0.5 ? 1.0 : mix(0.3, 1.25, smoothstep(0.3, 0.75, rays)));
 	// Dust, one speck here and there, drifting down.
-	vec3 drift = vec3(spot.x + sin(TIME * 0.21 + spot.z * 2.0) * 0.12 + TIME * 0.03, spot.y, spot.z + sin(TIME * 0.17 + spot.x * 2.0) * 0.12);
+	vec3 drift = vec3(spot.x + sin(land_clock * 0.21 + spot.z * 2.0) * 0.12 + land_clock * 0.03, spot.y, spot.z + sin(land_clock * 0.17 + spot.x * 2.0) * 0.12);
 	vec2 grain = floor(drift.xz * SPECKS);
 	float speck = fract(sin(dot(vec3(grain, floor(spot.y * 22.0)), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-	specks = (1.0 - UV.y) * step(0.9965, speck) * (0.5 + 0.5 * sin(TIME * 1.3 + speck * 90000.0));
+	specks = (1.0 - UV.y) * step(0.9965, speck) * (0.5 + 0.5 * sin(land_clock * 1.3 + speck * 90000.0));
 }
 
 void light() {

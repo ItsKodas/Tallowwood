@@ -29,12 +29,20 @@ func home(spot := Plot.START) -> void:
 	await frames()
 
 
-# Until the town's people have come into view, one shape a frame.
+# Until the town's people have come into view, one shape a frame: the keepers, and every townsperson who's out.
 func town_folk_dressed() -> void:
 	for i in 900:
-		if main._town_folk.keepers().size() == 5 and main._town_folk.locals().size() == 3:
+		if main._town_folk.keepers().size() == 5 and main._town_folk.townsfolk().size() >= Townsfolk.HOW_MANY - townsfolk_away():
 			return
 		await frames(1)
+
+
+# How many of the townsfolk are away for the night just now.
+func townsfolk_away() -> int:
+	var now := CabLook.view_now(land.state, main._since_clock)
+	return range(Townsfolk.HOW_MANY).filter(func(who: int) -> bool:
+		return Townsfolk.pose(who, Townsfolk.day_of(who, floori(now / 24.0), land.state.number, Weather.forced_in(land.state)),
+			fposmod(now, 24.0)).is_away).size()
 
 
 # An honesty box at the stop, finished, so a zone grows round it. Gives its zone.
@@ -284,7 +292,7 @@ func test_keepers_say_hello(t):
 	await town_folk_dressed()
 	var lorna: Vector2 = Town.keeper_spot("lornas")
 	t.ok(main._town_folk.keepers().size() == 5, "Lorna, Bert, Ray, Col and Dot")
-	t.eq(main._town_folk.locals().size(), 3, "and three locals")
+	t.ok(main._town_folk.townsfolk().size() >= Townsfolk.HOW_MANY - townsfolk_away(), "and every townsperson who's out")
 	main.folks.spot = Vector2(21.5, 14.5)
 	await frames(3)
 	var says: Dictionary = main._overlay._sayings
