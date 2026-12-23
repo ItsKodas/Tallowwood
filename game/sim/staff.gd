@@ -2126,6 +2126,40 @@ func _call_cook(till: int, order: Dictionary) -> void:
 		best.way = []
 
 
+# Whether someone on staff could make this order's dish now, for a line on the sign that says it's to be had: a station that
+# has what it takes, with room for a lot where the till fetches from, and someone here who'd make it there. That's its own Prep
+# hand; a Whatever's needed hand, who covers the till, or at one that takes orders only, whose Works in has the station; or a
+# Counter hand keeping the till, who makes it when nobody else can. Busy ones count: they'll get to it. Staff never fry.
+# Goes by the same rules as _call_cook, _call_keeper and _make_for_order.
+func could_make_now(till: int, order: Dictionary) -> bool:
+	var home := _home()
+	var state := home.state
+	if Dishes.made_at(order.dish) != "prep_table":
+		return false
+	var here := []
+	for walker in walkers:
+		var one: Dictionary = state.get("staff", {}).get(walker.name, {})
+		if not one.is_empty() and is_on(one, state.hour) and not walker.doing in ["home", "gone"]:
+			here.append(one)
+	if here.is_empty():
+		return false
+	var takes_orders := Tills.takes_orders(state, till)
+	for station: int in MealOrders.makers_for(state, order, order.dish):
+		var zone := Zones.kitchen_zone(state, state.builds[station])
+		var would := func(one: Dictionary) -> bool:
+			match one.get("job", ""):
+				"prep":
+					return one.get("post", 0) == station
+				"needed":
+					return works_in(state, one) in [ANYWHERE, zone] if takes_orders else covers(state, one, till)
+				"counter":
+					return covers(state, one, till)
+			return false
+		if here.any(would) and MealOrders.can_make_at(state, station, order.dish) and home.service._lands_near(station, order):
+			return true
+	return false
+
+
 # Someone's on their way to one of these tables already. One in the middle of a lot there is making something else.
 func _is_coming_to_make(tables: Array) -> bool:
 	var prepping: Dictionary = _home().state.get("prepping", {})

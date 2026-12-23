@@ -1,0 +1,220 @@
+class_name Promotion
+extends RefCounted
+
+# What the road sign promotes: up to three things for sale, goods or dishes, each a line under the place's name that's lit only
+# while it's on offer. state.promotes is the list, in the order they went up, and state.promoted_by who put each up. The host
+# works out state.promo_lit once a second (Traffic.work_out_lit) and everyone draws from it: things (what's lit), dim ({item:
+# why not}) and boards (each menu board's meal).
+#
+# A lit good may bring in someone who was driving past, and a lit dish brings a few more hungry drivers. Bread and pastries are
+# picked off a shelf and paid for, so they count as goods.
+
+const MOST := 3
+# The chance each lit good brings in a driver who wasn't stopping, and how many more hungry drivers come for each lit dish.
+const SIGN_PULL := 1.0 / 12.0
+const DISH_MORE := 0.1
+# Menu boards: how many times likelier a hungry driver is to order the board's meal, the chance a goods buyer adds it, and the
+# chance someone walking by, within so many tiles, stops for it. And how near its till a board stands.
+const BOARD_PULL := 2.0
+const ADD_ON := 0.1
+const WALK_BY := 0.05
+const WALK_BY_WITHIN := 3.0
+const BOARD_WITHIN := 4.0
+# How many of a promoted pastry a driver the sign brought in for it buys, any of these. They're dear, so at the usual two to
+# six they'd be the only thing worth promoting.
+const PASTRIES_FOR_SIGN := [1, 2]
+# Only ever kept as a duplicate(true).
+const NOTHING_LIT := {"things": [], "dim": {}, "boards": {}}
+
+const SIGN_SAID := "Sign said %s, mate"
+const NOT_SOLD := "No counter, bell or box sells that."
+const ROOM_FOR_THREE := "The sign has room for three."
+const UP_BY := "Up by %s"
+const DIM_WORDS := {"out": "Dim: out of that", "unsold": "Dim: no till sells it now", "closed": "Dim: we're closed"}
+# The most fillings a pastry's name has on the sign.
+const FILLINGS_SAID := 2
+
+# See sign_at.
+static var _sign_index: Variant = null
+static var _sign_at: Variant = null
+
+
+# What drivers come for. Never tools, planks, raw pastries, cut chips or anything from town, which a till may sell.
+static func can_promote(item: String) -> bool:
+	return Things.IS_GOOD.has(item) or Dishes.is_dish(item)
+
+
+# Whether a till has this on its list, in stock or not. Tills.sells only gives what's in stock under Everything here and Every
+# pastry, so a pie that's sold out would look like one nobody sells.
+static func lists(state: Dictionary, till: int, item: String) -> bool:
+	var build: Dictionary = state.builds.get(till, {})
+	var zone := Zones.zone_of(state, till)
+	if build.is_empty() or zone == 0:
+		return false
+	var list := Tills.list_of(state, till)
+	if Things.IS_GOOD.has(item) and Tills.everything_applies(state, build, zone, list):
+		return true
+	if Pastries.is_baked(item) and Tills.every_pastry_applies(state, build, list):
+		return true
+	return item in Tills.sells(state, till)
+
+
+# Every finished till in a zone, zones lowest first.
+static func _tills(state: Dictionary) -> Array:
+	var zones: Array = Zones.index(state).keys()
+	zones.sort()
+	var out := []
+	for zone: int in zones:
+		if zone != 0:
+			out.append_array(Tills.in_zone(state, zone))
+	return out
+
+
+# What there is to pick from: everything the tills sell now, open or shut, that can go up, each once. Dishes first, as the menu
+# has them, then goods as the tills list them.
+static func promotable(state: Dictionary) -> Array:
+	var sold := {}
+	for till: int in _tills(state):
+		for item: String in Tills.sells(state, till):
+			if can_promote(item):
+				sold[item] = true
+	return Dishes.ALL.filter(func(dish): return sold.has(dish)) + sold.keys().filter(func(item): return not Dishes.is_dish(item))
+
+
+# A save's list, made sound: what can go up, each once, the first three.
+static func tidy(list: Variant) -> Array:
+	var out := []
+	if not list is Array:
+		return out
+	for item: Variant in list:
+		if out.size() < MOST and item is String and can_promote(item) and not item in out:
+			out.append(item)
+	return out
+
+
+# A save's names, made sound: only for what's on this tidied list.
+static func tidy_by(by: Variant, list: Array) -> Dictionary:
+	var out := {}
+	if not by is Dictionary:
+		return out
+	for item: String in list:
+		if by.get(item) is String and by[item] != "":
+			out[item] = by[item]
+	return out
+
+
+# What the sign says for it. A pastry's shortened, or its letters would be too small to read.
+static func sign_words(item: String) -> String:
+	if Pastries.is_baked(item):
+		return _pastry_words(item, "words").to_upper()
+	var about: Dictionary = Things.ITEMS[item]
+	return about.get("on_sign", about.name).to_upper()
+
+
+# The same, as someone says it, and on the morning card.
+static func said_words(item: String) -> String:
+	return sign_words(item).to_lower()
+
+
+# One of it: "chicken & pumpkin pie", "garden salad", "loaf of bread".
+static func one_words(item: String) -> String:
+	if Pastries.is_baked(item):
+		return _pastry_words(item, "word")
+	return Things.ITEMS[item].get("one", said_words(item))
+
+
+# A pastry with its first two different fillings, no matter its dough or how many of each: "chicken & pumpkin pies". many is
+# "words", or "word" for one of them.
+static func _pastry_words(item: String, many: String) -> String:
+	var parts := Pastries.parts_of(item)
+	var fillings: Array = Pastries.FILLINGS.keys().filter(func(filling): return filling in parts.fillings)
+	var said := fillings.slice(0, FILLINGS_SAID).map(func(filling): return Pastries.FILLINGS[filling].word)
+	return "%s %s" % [" & ".join(said), Pastries.SHAPES[parts.shape][many]]
+
+
+# What there is of a dish for one more customer at a till, after everyone already waiting for food: {state, plate, station,
+# order}, with state READY, MAKE or OUT as MealOrders has them. order is the pretend one it was worked out with. Open or shut
+# makes no difference.
+static func to_hand(state: Dictionary, till: int, dish: String) -> Dictionary:
+	var build: Dictionary = state.builds[till]
+	var orders: Dictionary = state.get("meal_orders", {}).duplicate()
+	var n: int = orders.values().reduce(func(most, order): return maxi(most, order.n), 0) + 1
+	var order := MealOrders.entry(dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n)
+	# No customer's id is below 0.
+	orders[-till] = order
+	return MealOrders.work_out(state, orders).orders[-till].merged({"order": order})
+
+
+# Whether a till has this dish to offer now: on its menu, and there's a plate of it, or someone on staff could make it.
+# can_make is Staff.could_make_now, called with (till, order) only when it would have to be made.
+static func on_offer_at(state: Dictionary, till: int, dish: String, can_make: Callable) -> bool:
+	if state.get("is_closed", false) or not dish in Tills.menu(state, till):
+		return false
+	var found := to_hand(state, till, dish)
+	return found.state == MealOrders.READY or found.state == MealOrders.MAKE and can_make.call(till, found.order)
+
+
+# What's lit, and why the rest isn't: the whole of state.promo_lit. carried is Traffic.carried_goods, and can_make as for
+# on_offer_at.
+static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> Dictionary:
+	var out := NOTHING_LIT.duplicate(true)
+	var promotes: Array = state.get("promotes", [])
+	if promotes.is_empty():
+		return out
+	if state.get("is_closed", false):
+		for item: String in promotes:
+			out.dim[item] = "closed"
+		return out
+	var tills := _tills(state)
+	# Worked out once, and only if there's a good to look for.
+	var offer: Variant = null
+	for item: String in promotes:
+		var is_lit := false
+		if Dishes.is_dish(item):
+			is_lit = tills.any(func(till): return on_offer_at(state, till, item, can_make))
+		else:
+			if offer == null:
+				offer = Homestead.on_offer(state, carried)
+			is_lit = offer.has(item)
+		if is_lit:
+			out.things.append(item)
+		else:
+			out.dim[item] = "out" if tills.any(func(till): return lists(state, till, item)) else "unsold"
+	return out
+
+
+static func lit_goods(state: Dictionary) -> Array:
+	return state.get("promo_lit", NOTHING_LIT).things.filter(func(item): return not Dishes.is_dish(item))
+
+
+static func lit_dishes(state: Dictionary) -> Array:
+	return state.get("promo_lit", NOTHING_LIT).things.filter(func(item): return Dishes.is_dish(item))
+
+
+# Why a line's dim, for Y, or "" for one that's lit or not up.
+static func dim_words(state: Dictionary, item: String) -> String:
+	return DIM_WORDS.get(state.get("promo_lit", NOTHING_LIT).dim.get(item, ""), "")
+
+
+# The x of the finished road sign's middle, or null. There's only ever one (Homestead.ONE_SIGN). Every car going by asks, so
+# it's kept until a build's put up, moved, finished or taken down, which makes a new Zones index.
+static func sign_at(state: Dictionary) -> Variant:
+	var index := Zones.index(state)
+	if not is_same(_sign_index, index):
+		_sign_index = index
+		_sign_at = null
+		for build: Dictionary in state.builds.values():
+			if build.what == "sign" and build.left <= 0:
+				_sign_at = Plot.middle(Plot.area(build)).x
+				break
+	return _sign_at
+
+
+# How many times as many hungry drivers come with this many dishes lit.
+static func hungry_more(dishes: int) -> float:
+	return 1.0 + DISH_MORE * dishes
+
+
+# The share of all the hungry drivers who are the extra ones, come for a lit dish.
+static func came_for_share(dishes: int) -> float:
+	return DISH_MORE * dishes / hungry_more(dishes)
