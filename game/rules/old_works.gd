@@ -35,9 +35,11 @@ const STONES_IN := 0.6
 # How often a pocket has a seep or roots in it instead.
 const SEEPS_IN := 0.2
 const ROOTS_IN := 0.2
-# In a cavern: how likely a tile is to have pale stone over it, what's by a wall to have points on it, and what isn't to have loose stones. And how
+# In a cavern: how many tiles there are for each patch of pale stone, how far one goes, all of it as near its middle as the first of these and less
+# and less of it out to the second, in tiles, how likely what's by a wall is to have points on it, and any tile to have loose stones. And how
 # many tiles there are for each seep, and how likely one is to have roots in it.
-const FLOWS_OVER := 0.34
+const FLOW_EACH := 32
+const FLOW_GOES := Vector2(1.0, 2.7)
 const POINTS_BY := 0.3
 const STONES_OVER := 0.07
 const SEEP_EACH := 45
@@ -87,11 +89,13 @@ static func _fit_cavern(out: Dictionary, hill: Dictionary, cells: Array[Vector2i
 		var what := SEEP if i < seeps else ROOTS if i < seeps + roots else POINTS if luck.randf() < POINTS_BY else -1
 		if what >= 0:
 			out[by_walls[i][0]] = Vector2i(what, by_walls[i][1])
+	var middles := range(cells.size() / FLOW_EACH + 1).map(func(_i: int) -> Vector2i: return cells[luck.randi() % cells.size()])
 	for cell in cells:
-		if not out.has(cell):
-			var lot := luck.randf()
-			if lot < FLOWS_OVER + STONES_OVER:
-				out[cell] = Vector2i(FLOWS if lot < FLOWS_OVER else STONES, luck.randi() % 4)
+		var far: float = middles.map(func(middle: Vector2i) -> float: return Vector2(cell - middle).length()).min()
+		var lot := luck.randf()
+		var is_stones := luck.randf() < STONES_OVER
+		if not out.has(cell) and (is_stones or lot > smoothstep(FLOW_GOES.x, FLOW_GOES.y, far)):
+			out[cell] = Vector2i(STONES if is_stones else FLOWS, luck.randi() % 4)
 
 
 static func _shuffle(list: Array, luck: RandomNumberGenerator) -> void:

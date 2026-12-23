@@ -32,7 +32,9 @@ var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
 var _about := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _count := Chunky.label("")
 var _blows := Chunky.label("", Brush.WORDS - 1)
+# How much it'd give now: lumps, or for an egg, what in words.
 var _lumps := Lumps.new()
+var _egg := Chunky.label("", Brush.WORDS - 1)
 var _titles := {}
 # Whether I've got hold of it, and how long I've waited to hear.
 var _is_mine := false
@@ -59,7 +61,7 @@ func _init(on_first: Vector2i, play := Callable(), people := Callable()) -> void
 	board.struck.connect(func(spot: int, is_heavy: bool, saw: int): _ask("ore_strike", {"spot": spot, "is_heavy": is_heavy, "saw": saw}))
 	board.stirred.connect(func(): _ask("ore_start"))
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([_count, _blows, _lumps, done], 6)
+	var right := Chunky.stack([_count, _blows, _lumps, _egg, done], 6)
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	refresh()
@@ -139,7 +141,12 @@ func _show(did: Dictionary) -> void:
 	_blows.color = Brush.LIGHT if blows > about.wants or stage != Splitting.STRIKE else PlainLook.HIGHLIGHT
 	# What it'd give as it is now, once there's anything to go by.
 	var share := Splitting.evenness(work, about)
-	_lumps.show_them(0 if is_egg else about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0, EGG_GIVES[Splitting.gives(work, about)] if is_egg and stage != Splitting.WEDGE else "")
+	_lumps.visible = not is_egg
+	_egg.visible = is_egg
+	if is_egg:
+		_egg.text = EGG_GIVES[Splitting.gives(work, about)] if stage != Splitting.WEDGE else ""
+	else:
+		_lumps.show_them(about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0)
 	_words.text = board.says()
 	var with := on.filter(func(name): return name != Session.me)
 	_about.text = "With %s" % TownWords.names(with) if not with.is_empty() else "Every wedge gold gives a whole pair" if is_egg \
@@ -175,8 +182,7 @@ func _process(delta: float) -> void:
 	_words.text = board.says()
 
 
-# A lump for each there could be, filling up one after another to what it'd give now, with those it'd round to standing out. Or for an
-# egg, what it'd give in words.
+# A lump for each there could be, filling up one after another to what it'd give now, with those it'd round to standing out.
 class Lumps extends Control:
 	const EACH := 22.0
 	const GAP := 3.0
@@ -186,24 +192,18 @@ class Lumps extends Control:
 	var _most := 0
 	var _share := 0.0
 	var _gives := 0
-	var _words := ""
 
 	func _init() -> void:
 		custom_minimum_size = Vector2((EACH + GAP) * A_ROW - GAP, EACH * 2.0 + GAP)
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
-	func show_them(most: int, share: float, gives: int, words: String) -> void:
+	func show_them(most: int, share: float, gives: int) -> void:
 		_most = most
 		_share = share
 		_gives = gives
-		_words = words
 		queue_redraw()
 
 	func _draw() -> void:
-		if _words != "":
-			for i in _words.split(" ").size():
-				Brush.write_edged(self, _words.split(" ")[i], Vector2(0.0, i * 14.0), Brush.LIGHT, Brush.WORDS - 1)
-			return
 		var picture := Icons.texture(MineState.ORE)
 		var size_of := picture.get_size()
 		for i in _most:

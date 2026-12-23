@@ -13,7 +13,7 @@ const BANDS := {
 }
 # How far out from the middle each of those starts, against the whole cut face, the rind being the rest.
 const OUT: Array[float] = [0.86, 0.72, 0.55, 0.38, 0.2]
-const RIND: Array[Color] = [Color("8a7d76"), Color("7a6e69"), Color("978a82")]
+const RIND: Array[Color] = [Color("a89a92"), Color("968a84"), Color("b8aba2")]
 # How big each is at full size.
 const HALF := Vector3(0.36, 0.3, 0.3)
 const PAIR := Vector3(0.7, 0.3, 0.34)

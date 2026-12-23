@@ -14,6 +14,7 @@ const STONE: Array[Color] = [Color("a3948f"), Color("8b7d7c"), Color("b8a9a0")]
 const BY_WALL := 0.36
 # What water lays down over a long time, wet stone, a puddle, and what's caught in it.
 const PALE: Array[Color] = [Color("d8c9ae"), Color("c4b295"), Color("e8dcc4")]
+const FLOW := Color("8f7f6b")
 const WET := Color("4e4a55")
 const PUDDLE := Color("5d7c8c")
 const GLEAM := Color("a9cbd6")
@@ -175,12 +176,15 @@ static func _stick(blocks: Blocks, middle: Vector3, turn: Basis, from: Vector3, 
 	blocks.box(middle + turn * ((from + to) / 2.0), Vector3(thick, from.distance_to(to) + thick * 0.5, thick), color, turn * Basis(side, way, side.cross(way)))
 
 
-# Pale stone run out over the floor in low steps.
+# Pale stone run out over the floor. It's all one height and colour at its edge, so tiles of it side by side run together, with another
+# skin of it on top here and there.
 static func _flow(blocks: Blocks, luck: RandomNumberGenerator, middle: Vector3) -> void:
-	var at := middle + Vector3(luck.randf_range(-0.1, 0.1), 0.0, luck.randf_range(-0.1, 0.1))
-	var wide := luck.randf_range(0.75, 1.15)
 	for i in 3:
-		blocks.lump(at + Vector3(0.05 * i, 0.012 + 0.02 * i, -0.04 * i), Vector3(wide, 0.045, wide * 0.8) * (1.0 - 0.27 * i) + Vector3(0.0, 0.03, 0.0) * int(i > 0), PALE[(i + 1) % 3].darkened(0.12 * (2 - i)), 8)
+		var at := middle + Vector3(luck.randf_range(-0.3, 0.3), 0.012, luck.randf_range(-0.3, 0.3))
+		blocks.lump(at, Vector3(luck.randf_range(0.6, 1.2), 0.04, luck.randf_range(0.6, 1.2)), FLOW, luck.randi_range(6, 8))
+	if luck.randf() < 0.55:
+		var at := middle + Vector3(luck.randf_range(-0.25, 0.25), 0.03, luck.randf_range(-0.25, 0.25))
+		blocks.lump(at, Vector3(luck.randf_range(0.35, 0.8), 0.05, luck.randf_range(0.3, 0.6)), FLOW.lightened(0.13), luck.randi_range(6, 8))
 
 
 # turn has x into the wall. A few points standing along it, the tallest at the back.
