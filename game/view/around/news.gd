@@ -58,6 +58,15 @@ func clear() -> void:
 	queue_redraw()
 
 
+# Where each is, once it's done bouncing.
+func boxes() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for line in _lines:
+		var box := _size_of(line)
+		out.append(Rect2(global_position + Vector2(left_of(box), over - line.up - box.y).round(), box))
+	return out
+
+
 # How far below its place one is, this long after it came.
 static func bounce(age: float) -> float:
 	return RISES * exp(-SETTLES * age) * cos(BOUNCES * age)
