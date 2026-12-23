@@ -14,8 +14,12 @@ const MIDDAY := 12.0
 const DOT := PixelScreen.SHRINK
 # How much closer each step of the wheel is than the whole of the place, and from which step on the roofs are off.
 const STEPS := {Town.STOP: [1.0, 1.6, 2.5, 3.8, 5.5], Town.IN_TOWN: [1.0, 1.7, 2.6]}
+# In the mine it's how many dots a tile is, as that has no end. The furthest out that's any use is the first that has all of it in.
+const MINE_STEPS := [1.0, 2.0, 3.0, 5.0, 8.0, 12.0]
+# How far past what's been dug the mine's map goes, in tiles.
+const MINE_MARGIN := 6.0
 # The step each opens at first. After that it opens as it was left, till the game's closed.
-const OPENS_AT := {Town.STOP: 1, Town.IN_TOWN: 0}
+const OPENS_AT := {Town.STOP: 1, Town.IN_TOWN: 0, Mine.IN_MINE: 3}
 const LIFTS_FROM := {Town.STOP: 2, Town.IN_TOWN: 1}
 # Of the window's height, each second a key's held.
 const PANS := 0.75
@@ -24,6 +28,8 @@ const PANS := 0.75
 const TURNS := {Town.STOP: 0, Town.IN_TOWN: 4, Mine.IN_MINE: 4}
 # Everything that can move is looked at again this often. In between it only slides with the map.
 const LOOKS_EVERY := 0.2
+# With all of the stop in view it's more to draw than play ever is, and all that moves is a dot or two at a time, so it's only drawn this often.
+const WHOLE_EVERY := 1.0 / 15.0
 
 const EDGE := MapView.EDGE
 const PLAN := MapView.PLAN
@@ -54,7 +60,12 @@ var _room := Rect2()
 var _key := Rect2()
 var _is_dragging := false
 var _until_look := 0.0
+# How long till the world's drawn again, and what it was last drawn from.
+var _until_drawn := 0.0
+var _drawn_from := []
+var _is_still := false
 var _marks := MapMarks.new()
+var _mine := MineMap.new()
 # Two dots by two with one filled, for tinting without hiding what's under it.
 var _weave: ImageTexture
 
@@ -68,11 +79,17 @@ func _init() -> void:
 	weave.set_pixel(0, 0, Color.WHITE)
 	weave.set_pixel(1, 1, Color.WHITE)
 	_weave = ImageTexture.create_from_image(weave)
+	add_child(_mine)
 
 
 # Whether the world's own picture shows through it now, for Main to light it and point the camera.
 func shows_world() -> bool:
 	return visible and place != Mine.IN_MINE
+
+
+# Whether the world's picture can stay as it is for this frame.
+func holds_still() -> bool:
+	return shows_world() and _is_still
 
 
 func lifts_roofs() -> bool:
@@ -89,9 +106,13 @@ func _way() -> Vector2:
 	return -Vector2.ONE if place == Town.STOP else Vector2.ONE
 
 
-# All of the place there is to see, in tiles.
+# All of the place there is to see, in tiles. The mine's is whatever's been dug: see _area.
 static func area_of(where: String) -> Rect2:
 	return Rect2(Vector2.ZERO, Vector2(Town.SIZE)).grow(1.0) if where == Town.IN_TOWN else MapView.AREA
+
+
+func _area() -> Rect2:
+	return Rect2(_mine.dug).grow(MINE_MARGIN) if place == Mine.IN_MINE else area_of(place)
 
 
 # The room for the map in a window, clear of the hotbar and the hints over it, and where the key goes, in window pixels. scale is window
@@ -138,11 +159,27 @@ func fit_to(window_size: Vector2i, scale: float) -> void:
 
 
 func _steps() -> Array:
-	return STEPS[place]
+	return MINE_STEPS if place == Mine.IN_MINE else STEPS[place]
+
+
+# The furthest out it goes. There's no more to see from further.
+func _furthest() -> int:
+	if place != Mine.IN_MINE:
+		return 0
+	for i in range(OPENS_AT[place], 0, -1):
+		var seen: Vector2 = _room.size / (MINE_STEPS[i] * DOT)
+		if seen.x >= _area().size.x and seen.y >= _area().size.y:
+			return i
+	return 0
 
 
 # All but the furthest out are whole dots, so every tile's the same.
 func _set_tile() -> void:
+	if place == Mine.IN_MINE:
+		_step = maxi(_step, _furthest())
+		tile = MINE_STEPS[_step]
+		_keep_in()
+		return
 	var fit := fit_tile(_room.size, place)
 	tile = fit if _step == 0 else roundf(fit * _steps()[_step])
 	_keep_in()
@@ -156,8 +193,12 @@ func open(where: String, me: Vector2) -> void:
 	_is_dragging = false
 	_marks.forget()
 	visible = true
+	if where == Mine.IN_MINE:
+		_mine.look()
 	fit_to(get_window().size, Brush.screen_scale())
 	_until_look = 0.0
+	_drawn_from = []
+	_is_still = false
 
 
 func close() -> void:
@@ -171,7 +212,7 @@ func close() -> void:
 
 # Closer in or further out a step, keeping what's under the pointer where it is. around is in window pixels.
 func zoom(by: int, around: Variant = null) -> void:
-	var to := clampi(_step + by, 0, _steps().size() - 1)
+	var to := clampi(_step + by, _furthest(), _steps().size() - 1)
 	if to == _step:
 		return
 	var at: Vector2 = _room.get_center() if around == null else around
@@ -189,9 +230,13 @@ func pan(by: Vector2) -> void:
 	_keep_in()
 
 
-# Small enough to fit, it stays in the middle. Bigger, it always fills the room.
+# Small enough to fit, it stays in the middle. Bigger, it always fills the room. The mine's has only rock past the end of it, so I'm in the
+# middle of that wherever I am.
 func _keep_in() -> void:
-	var area := area_of(place)
+	var area := _area()
+	if place == Mine.IN_MINE:
+		eye = eye.clamp(area.position, area.end)
+		return
 	var seen := _room.size / (tile * DOT)
 	for axis in 2:
 		if area.size[axis] <= seen[axis] + 0.001:
@@ -271,11 +316,37 @@ func step(delta: float) -> void:
 	var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if keys != Vector2.ZERO:
 		pan(-keys * PANS * window.y * delta)
+	if place == Mine.IN_MINE:
+		_paint_mine()
+	var from := [eye, tile, window]
+	_until_drawn -= delta
+	_is_still = place == Town.STOP and _step == 0 and _until_drawn > 0.0 and from == _drawn_from
+	if not _is_still:
+		_until_drawn = WHOLE_EVERY
+		_drawn_from = from
 	_until_look -= delta
 	if _until_look <= 0.0:
 		_until_look = LOOKS_EVERY
 		_look()
 	queue_redraw()
+
+
+# From the first of the ground's dots that's in the window.
+func _paint_mine() -> void:
+	_mine.show_from(_first_seen(), Vector2i((Vector2(window) / DOT).ceil()) + Vector2i.ONE, tile)
+
+
+func _first_seen() -> Vector2:
+	return (-_first_dot() / DOT).floor()
+
+
+# Painted once where nobody sees it, for the first time is a moment longer.
+func paint_ahead(me: Vector2) -> void:
+	if visible:
+		return
+	open(Mine.IN_MINE, me)
+	_paint_mine()
+	visible = false
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -309,7 +380,9 @@ func _draw() -> void:
 	if not Session.is_in():
 		return
 	in_dots()
-	if place == Town.STOP:
+	if place == Mine.IN_MINE:
+		draw_texture_rect(_mine.get_texture(), Rect2(_first_seen(), Vector2(_mine.size)), false)
+	elif place == Town.STOP:
 		_draw_road_lines()
 		_draw_no_parking(Session.state.get("no_parking", {}))
 		_draw_bays(Session.state)

@@ -18,6 +18,8 @@ const WORDS := Brush.WORDS - 1
 # Clear of the edges of the room, in units.
 const KEEPS_IN := 6.0
 const ARROW := 9
+# Arrows on the edge are this far apart, in units: room for a tag between them.
+const APART := 40.0
 # Mine's ring goes from cream to orange and back this often.
 const BLINKS := 1.2
 const DOT_SHAPE: Array[String] = [
@@ -59,7 +61,8 @@ func forget() -> void:
 
 # people is [{name, at, look, is_me}], on the ground.
 func look(map: BigMap, people: Array, state: Dictionary) -> void:
-	_places = _places_on(map)
+	var mine := people.filter(func(one: Dictionary) -> bool: return one.is_me)
+	_places = _places_on(map, mine[0].at if not mine.is_empty() else map.eye)
 	if map.place == Town.STOP:
 		_count_built(state)
 	else:
@@ -75,11 +78,12 @@ func look(map: BigMap, people: Array, state: Dictionary) -> void:
 	for one: Dictionary in people:
 		var color: Color = PlainLook.PEOPLE.get(one.look.get("color", ""), PlainLook.CREAM)
 		var at := map.to_units(one.at)
-		var is_off := not room.grow(-10.0).has_point(at)
+		var is_off := _is_off(map, at)
 		one.merge({"color": color, "face": Faces.of(one.look), "is_off": is_off, "size": _tag_size(one.name, each)})
 		if is_off:
-			var held := at.clamp(room.position + Vector2.ONE * 14.0, room.end - Vector2.ONE * 14.0)
-			one.arrow = GuideMarks.arrow_pixels(posmod(roundi((at - held).angle() / (PI / 4.0)), 8), ARROW, color, color.lightened(0.45))
+			var held := _clear_of(map, _hold(map, at), dots)
+			one.moved = held - _hold(map, at)
+			one.arrow = _arrow(_hold(map, at), at, color)
 			at = held
 		dots.append(at)
 	var taken: Array[Rect2] = []
@@ -171,9 +175,14 @@ func _count_built(state: Dictionary) -> void:
 			_built[y * wide + x] = along + _built[(y - 1) * wide + x]
 
 
-# In town, each shop's name over it, and where Wal's cab waits.
-static func _places_on(map: BigMap) -> Array:
+# In town, each shop's name over it, and where Wal's cab waits. In the mine, the way out (past the track from far out, so it's not over the yard), how far that is for me, and the cab there.
+static func _places_on(map: BigMap, me: Vector2) -> Array:
 	var out := []
+	if map.place == Mine.IN_MINE:
+		var steps := Mine.steps_out(Vector2i(me.floor()))
+		out.append({"at": Vector2(Mine.MOUTH_LAMP.x, Mine.MOUTH_Y + 0.6 if map.tile >= MineMap.SHAPES_FROM else Mine.TRACK.end.y + 0.5), "words": "Way in" if steps == 0 or steps >= Mine.FAR else Overlay.WAY_OUT % steps, "icon": "", "over": false, "holds": true})
+		if map.tile >= MineMap.SHAPES_FROM:
+			out.append(_taxi(Mine.RANK))
 	if map.place != Town.IN_TOWN:
 		return out
 	for shop: Dictionary in Town.SHOPS.values():
@@ -183,8 +192,32 @@ static func _places_on(map: BigMap) -> Array:
 		if Brush.words_size(words, -1.0, WORDS).x + PAD.x * 2.0 > wide + map.units_a_tile() * 1.4:
 			words = shop.short
 		out.append({"at": Vector2(rect.get_center().x, rect.position.y), "words": words, "icon": "", "over": true, "in": rect})
-	out.append({"at": Town.RANK + Vector2(0.0, 1.2), "words": "Taxi", "icon": "taxi", "over": false})
+	out.append(_taxi(Town.RANK))
 	return out
+
+
+static func _taxi(at: Vector2) -> Dictionary:
+	return {"at": at + Vector2(0.0, 1.2), "words": "Taxi", "icon": "taxi", "over": false}
+
+
+# Off the edge, or too near it to be marked where it is.
+static func _is_off(map: BigMap, at: Vector2) -> bool:
+	return not map.room().grow(-KEEPS_IN - 10.0).has_point(at)
+
+
+# On the edge, towards somewhere that's off it. at is in units.
+static func _hold(map: BigMap, at: Vector2) -> Vector2:
+	var room := map.room().grow(-KEEPS_IN - 14.0)
+	return at.clamp(room.position, room.end)
+
+
+static func _arrow(from: Vector2, to: Vector2, color: Color) -> Array:
+	return GuideMarks.arrow_pixels(posmod(roundi((to - from).angle() / (PI / 4.0)), 8), ARROW, color, color.lightened(0.45))
+
+
+static func _draw_arrow(map: BigMap, dot: Vector2, pixels: Array) -> void:
+	for pixel in pixels:
+		map.draw_rect(Rect2(dot + Vector2(pixel[0]) - Vector2.ONE * floorf(ARROW / 2.0), Vector2.ONE), pixel[1])
 
 
 static func _parts(place: Dictionary) -> Array:
@@ -195,6 +228,12 @@ static func _label_rect(map: BigMap, place: Dictionary) -> Rect2:
 	var size := (Brush.new(map).line_size(_parts(place)) + PAD * 2.0).ceil()
 	var at := map.to_units(place.at)
 	var out := Rect2(at - Vector2(size.x / 2.0, size.y if place.over else 0.0), size)
+	if place.has("holds") and _is_off(map, at):
+		# Inwards from its arrow, which is on the edge.
+		var held := _hold(map, at)
+		var inwards := (map.room().get_center() - held).normalized()
+		var half := size / 2.0
+		out.position = (held + inwards * (minf(half.x / maxf(absf(inwards.x), 0.001), half.y / maxf(absf(inwards.y), 0.001)) + 18.0) - half).round()
 	if not place.has("in"):
 		return out
 	# With only some of it to be seen, its name goes over what there is, clear of the key.
@@ -214,26 +253,31 @@ func draw(map: BigMap) -> void:
 	var brush := Brush.new(map)
 	for place in _places:
 		var rect := _label_rect(map, place)
+		if place.icon != "" and not map.room().encloses(rect):
+			continue
 		brush.box(rect, Brush.DARK, LABEL_EDGE)
 		brush.line(_parts(place), rect.position + PAD)
-	var room := map.room().grow(-KEEPS_IN)
+		var spot := map.to_units(place.at)
+		if place.has("holds") and _is_off(map, spot):
+			map.in_dots()
+			_draw_arrow(map, map.dot_at(_hold(map, spot)), _arrow(_hold(map, spot), spot, PlainLook.HIGHLIGHT))
+			map.draw_set_transform(Vector2.ZERO)
 	# Mine's drawn last, over everyone's.
 	var order := _people.duplicate()
 	order.reverse()
 	map.in_dots()
 	for one: Dictionary in order:
-		var at := _held(map, one, room)
+		var at := _held(map, one)
 		_draw_line(map, map.dot_at(at), map.dot_at(_near_side(at, one)), one.color)
 	for one: Dictionary in order:
-		var dot := map.dot_at(_held(map, one, room))
+		var dot := map.dot_at(_held(map, one))
 		if one.is_off:
-			for pixel in one.arrow:
-				map.draw_rect(Rect2(dot + Vector2(pixel[0]) - Vector2.ONE * floorf(ARROW / 2.0), Vector2.ONE), pixel[1])
+			_draw_arrow(map, dot, one.arrow)
 		else:
 			_draw_shape(map, MY_SHAPE if one.is_me else DOT_SHAPE, dot, one.color)
 	map.draw_set_transform(Vector2.ZERO)
 	for one: Dictionary in order:
-		var rect := Rect2(_held(map, one, room) + one.off - one.size / 2.0, one.size)
+		var rect := Rect2(_held(map, one) + one.off - one.size / 2.0, one.size)
 		brush.box(rect, Brush.DARK, Brush.LIGHT if one.is_me else one.color.lightened(0.15))
 		var face: Vector2 = one.face.get_size() * BigMap.DOT / map.units()
 		map.draw_texture_rect(one.face, Rect2(Brush.snapped_on(map, rect.position + Vector2(PAD.x, (rect.size.y - face.y) / 2.0)), face), false)
@@ -242,9 +286,29 @@ func draw(map: BigMap) -> void:
 
 
 # Where someone's dot goes now, in units: where they are, or on the edge towards them.
-static func _held(map: BigMap, one: Dictionary, room: Rect2) -> Vector2:
+func _held(map: BigMap, one: Dictionary) -> Vector2:
 	var at := map.to_units(one.at)
-	return at.clamp(room.position + Vector2.ONE * 14.0, room.end - Vector2.ONE * 14.0) if one.is_off else at
+	return _hold(map, at) + one.moved if one.is_off else at
+
+
+# The nearest there is to a spot on the edge, along it, that's off every place's name and clear of anyone else's dot.
+func _clear_of(map: BigMap, held: Vector2, dots: Array[Vector2]) -> Vector2:
+	var room := map.room().grow(-KEEPS_IN - 14.0)
+	var keeps_off: Array[Rect2] = []
+	for place in _places:
+		keeps_off.append(_label_rect(map, place).grow(14.0))
+		if place.has("holds"):
+			keeps_off.append(Rect2(_hold(map, map.to_units(place.at)), Vector2.ZERO).grow(APART / 2.0))
+	var is_on_side := is_equal_approx(held.x, room.position.x) or is_equal_approx(held.x, room.end.x)
+	var is_on_end := is_equal_approx(held.y, room.position.y) or is_equal_approx(held.y, room.end.y)
+	for by in range(0, 40):
+		for way: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			if not (is_on_side if way.x == 0.0 else is_on_end):
+				continue
+			var at := (held + way * by * 10.0).clamp(room.position, room.end)
+			if not keeps_off.any(func(rect: Rect2) -> bool: return rect.has_point(at)) and not dots.any(func(other: Vector2) -> bool: return other.distance_to(at) < APART):
+				return at
+	return held
 
 
 static func _near_side(at: Vector2, one: Dictionary) -> Vector2:

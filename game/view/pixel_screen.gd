@@ -28,6 +28,12 @@ var rests := false:
 		if rests != value:
 			rests = value
 			_set_updating()
+# The picture there is stays up a moment longer, as it's all in view and hardly moving: see BigMap.holds_still.
+var is_held := false:
+	set(value):
+		if is_held != value:
+			is_held = value
+			_set_updating()
 # The map covers it, so it isn't drawn. Apart from rests, so nothing else can undo it.
 var is_covered := false:
 	set(value):
@@ -99,7 +105,7 @@ func _ready() -> void:
 
 
 func _set_updating() -> void:
-	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered else SubViewport.UPDATE_ALWAYS
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered or is_held else SubViewport.UPDATE_ALWAYS
 
 
 # Which way the camera looks, in eighths of a turn about the vertical. It's only this PC's view: nothing in the world

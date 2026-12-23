@@ -615,6 +615,7 @@ func _process(delta: float) -> void:
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	map.step(delta)
+	screen.is_held = map.holds_still()
 	_look_at_middle()
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
@@ -816,7 +817,7 @@ func _hands_free() -> bool:
 
 # Something's happened to me, or someone wants me, so the map gets out of the way.
 func _needs_me() -> bool:
-	return map.visible and (folks.is_asleep() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
+	return map.visible and (folks.is_asleep() or folks.is_out() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
 
 
 
@@ -1137,6 +1138,9 @@ func _draw_stop() -> void:
 # everything's drawn takes a moment, and it'd be as the map opened.
 func _draw_whole_place() -> void:
 	var where := folks.place
+	if where == Mine.IN_MINE:
+		map.paint_ahead(folks.spot)
+		return
 	screen.rests = false
 	screen.look_from_above(BigMap.whole_tile(where, get_window().size), BigMap.TURNS[where])
 	var middle := BigMap.area_of(where).get_center()
@@ -1191,8 +1195,7 @@ func show_place(where: String) -> void:
 		_slab_look.arrive()
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
-	if where != Mine.IN_MINE:
-		_draw_whole_place()
+	_draw_whole_place()
 	_look_at_middle()
 
 
@@ -2878,10 +2881,10 @@ func _what_in_the_mine() -> Array:
 func _what_now() -> Array:
 	var state := Session.state
 	if mine_hands.is_in():
-		return _what_in_the_mine() if panel == null else []
+		return _what_in_the_mine() if panel == null and not map.visible else []
 	# Nothing to do at the stop from town or the cab, so no hint about it. At the rank, F hops in.
 	if folks.is_away():
-		return town_hands.hint() if panel == null else []
+		return town_hands.hint() if panel == null and not map.visible else []
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
@@ -4020,6 +4023,7 @@ func toggle_map() -> void:
 # opens and as it closes, however it closes: a paused game would stay as it was, and a frame could show half of each.
 func _show_for_map() -> void:
 	screen.is_covered = map.visible and not map.shows_world()
+	screen.is_held = false
 	_hide_under_map()
 	_aim_for_map()
 	# The light goes straight there, not round by way of the morning.
