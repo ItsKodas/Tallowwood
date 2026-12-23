@@ -3381,11 +3381,12 @@ func _donate(at: Vector2) -> void:
 	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
-# Someone's about to drive on for want of parking, so whoever's been resting longest gets up.
+# Someone's about to drive on for want of parking, so whoever's been resting longest gets up. Not someone who's having a meal, or
+# waiting for one, after a menu board stopped them.
 func _make_room() -> void:
 	var longest: Dictionary = {}
 	for one in shoppers:
-		if one.rests and one.doing == "sitting" and one.get("chatting", "") == "" and (longest.is_empty() or one.sat > longest.sat):
+		if one.rests and one.doing == "sitting" and one.get("chatting", "") == "" and not one.get("eats", false) and not one.has("awaits") and (longest.is_empty() or one.sat > longest.sat):
 			longest = one
 	if not longest.is_empty():
 		longest.wait = 0.0
