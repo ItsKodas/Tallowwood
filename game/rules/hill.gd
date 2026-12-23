@@ -194,6 +194,18 @@ static func pack(hill: Dictionary) -> Dictionary:
 # A hill out of a save, or an empty one if there's anything wrong with it. The way in's always there. number is what
 # any of it that's missing is made from. In saves from before the hill went on for ever it was something else altogether, and that's not kept.
 static func unpack(saved: Variant, number: int) -> Dictionary:
+	var out := unpack_blocks(saved)
+	if out.is_empty():
+		return {}
+	for block in FIRST_BLOCKS:
+		if not out.has(block):
+			out[block] = make(number, block)
+		_open_first(block, out[block])
+	return out
+
+
+# Just the blocks that pack was given, or {} if there's anything wrong with them.
+static func unpack_blocks(saved: Variant) -> Dictionary:
 	if not saved is Dictionary or not saved.get("blocks") is Array or not saved.get("rock") is PackedByteArray:
 		return {}
 	var many := BLOCK * BLOCK
@@ -210,10 +222,6 @@ static func unpack(saved: Variant, number: int) -> Dictionary:
 		if not block is Vector2i or not has(block * BLOCK):
 			return {}
 		out[block] = rock.slice(i * many, (i + 1) * many)
-	for block in FIRST_BLOCKS:
-		if not out.has(block):
-			out[block] = make(number, block)
-		_open_first(block, out[block])
 	return out
 
 

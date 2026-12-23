@@ -89,7 +89,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
   internet radio, including the AAC decoder under the MPL 2.0).
-- `Music` and `Sounds` play the songs and the sounds.
+- `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
 
 ### The rest
 
@@ -97,13 +97,15 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `build_main.gd` for tests that open a whole `Main`, and pretend Steam and Discord (`fake_steam.gd`, `fake_discord.gd`).
   `bench_people.gd` is a speed bench, not a test, and the runner skips it.
 - `tools/`: scripts run by hand. `make_icons.gd`, `make_splash.gd` and `make_license.gd` make the icon, the splash and the
-  license file. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
+  license file. `build.ps1` builds the folder and zip people download. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
   friends. `trailer/` makes the trailer, and has its own `README.md`.
 - `addons/godotsteam/`: the GodotSteam add-on, Windows DLLs only. The game runs without it, just without Steam.
 - `music/` and `sounds/`: the `.ogg` files the game plays. The sounds are made by `sounds/make-sounds.py` and
   `sounds/rain-sounds.py` in the project's top folder. The songs are the owner's. Their originals and sketches are kept
   outside git, and `music/ready/make-loops.py` makes looping copies of some of them.
-- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`).
+- The export leaves out `tests/`, `tools/`, `dist/` and `*.md` (see `export_presets.cfg`). It leaves out `music/` and `sounds/`
+  too: `tools/build.ps1` puts them beside `Tallowwood.exe` as open folders, and `AudioFiles` opens them from there. Open a
+  song or sound with `AudioFiles.open()`, never `load()`, which won't find it in the real game.
 
 ## Where the state lives
 
@@ -312,7 +314,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   and sends it to everyone. Nobody else makes any. Until then it reads as plain rock. Blocks are saved whole and squeezed, so a change to
   how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
 - In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with its lease and
-  slabs as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`).
+  slabs as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`). The news says so once
+  (`Lease.NEW_HILL`). A newer hill that can't be read goes the same way.
 - `Deposits` (`rules/deposits.gd`) is the lumps of ore, in the rock's own bytes: the first tile says what kind, how big and which way round, and
   the rest that they're part of one. Once there's floor beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go
   over it, and the pictures the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
@@ -333,6 +336,7 @@ What draws it is in `view/mine/`:
 
 - `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles, and only
   those round me are there. A dig puts the pieces it touches in a queue, and at most two are made again each frame, nearest first.
+  When the drawing moves along with me, the new pieces come one a frame and the old ones go one a frame, or it'd hitch.
 - The shaders read three small pictures with a dot a tile: `mine_rock` (what it's made of), `tiles` (cracks and jolts) and `cuts`. They
   cover `HillLook._window`, the tiles round me, from the cell `mine_from` on, and move along when I've gone two pieces. Off the edge
   it's all rock. While I'm away they aren't handed over, so `arrive` hands them all over again.
@@ -428,7 +432,11 @@ Steam party. The password and key are never sent. Five wrong passwords from one 
 from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't got in after 5 seconds is cut off.
 
 **What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
-to 1 MB). The host refuses if the land is too big to send. After that the joiner gets `changes`, `places` (everyone's
+to 1 MB). The host refuses if the land is too big to send. The mine's hill can grow past any limit, so the welcome only has
+the blocks round the way in, and the rest follows in `hill` messages, 32 blocks at a time, no faster than the joiner says
+they've got them (`Session._send_hills`). They're sent as the hill was at the welcome. The joiner keeps back any digging
+that happens meanwhile, and does it in order once the last block's in. Anyone who's sent to the mine first is sent all
+the rest before they hear they're there. After that the joiner gets `changes`, `places` (everyone's
 position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. `is_new` says the host made a new
 person for them. A joiner whose token the host knows comes back as the same person: the body they bring (`Looks.BODY`)
 replaces the save's, and the clothes the save kept (`Looks.CLOTHES`) stay, in `Session._let_in`. A new person gets

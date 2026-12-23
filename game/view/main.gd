@@ -2498,7 +2498,7 @@ func _mark_piles(choosing: StockpilePanel) -> void:
 		hands.show_outlines(choosing.asking())
 
 
-# Where a stockpile, or a plan for one, is in the window, with the board on it.
+# Where a stockpile, or a plan for one, is in the window, up to the top of its pegs.
 func _pile_on_screen(id: int) -> Rect2:
 	var build: Dictionary = Session.state.builds.get(id, Session.state.wanted.get(id, {}))
 	if build.is_empty():
@@ -2506,7 +2506,7 @@ func _pile_on_screen(id: int) -> Rect2:
 	var area := Rect2(Plot.area(build))
 	var out := Rect2(screen.on_screen(Vector3(area.position.x, 0.0, area.position.y)), Vector2.ZERO)
 	for corner: Vector2 in [area.position, area.end, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.position.y)]:
-		for high: float in [0.0, BuildLook.PILE_BOARD_TOP]:
+		for high: float in [0.0, BuildLook.PEGS_HIGH]:
 			out = out.expand(screen.on_screen(Vector3(corner.x, high, corner.y)))
 	return out
 
@@ -2975,7 +2975,8 @@ func _what_now() -> Array:
 		if build.what == Things.BLANK_PILE:
 			return [{"words": CHOOSE_PILE}]
 		if Things.is_stockpile(build.what):
-			return [{"words": Things.BUILDS[build.what].name}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
+			var is_empty: bool = Bag.count(build.slots, Things.piled_in(build.what)) == 0
+			return [{"words": Things.BUILDS[build.what].name + (", empty" if is_empty else "")}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put in what matches"}]
 		if Things.BUILDS[build.what].get("makes", false):

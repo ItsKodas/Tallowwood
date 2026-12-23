@@ -329,6 +329,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
+	# Only if they'd have been in it.
+	if lanterns_from_old >= 0 and state.mine.lease:
+		old_lines.append(Lease.NEW_HILL)
+		if lanterns_from_old > 0:
+			old_lines.append(Lease.LANTERNS_BACK)
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	today = so_far
@@ -599,6 +604,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Ages.set_clock(to)
 		"money":
 			to.money = change.money
+			if change.has("at_dawn"):
+				to.money_at_dawn = change.at_dawn
 		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
 		"taxi_cab":
 			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi

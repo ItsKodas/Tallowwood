@@ -6,10 +6,10 @@ extends "res://tests/helper.gd"
 func test_every_take_is_there(t):
 	for name in Sounds.TAKES:
 		for i in Sounds.TAKES[name]:
-			t.ok(ResourceLoader.exists("res://sounds/%s-%d.ogg" % [name, i + 1]), name)
-		t.ok(not ResourceLoader.exists("res://sounds/%s-%d.ogg" % [name, Sounds.TAKES[name] + 1]), "no more of " + name)
+			t.ok(FileAccess.file_exists(Sounds.take_file(name, i)), name)
+		t.ok(not FileAccess.file_exists(Sounds.take_file(name, Sounds.TAKES[name])), "no more of " + name)
 	for name in Sounds.LOOPS:
-		t.ok(ResourceLoader.exists("res://sounds/%s.ogg" % name), name)
+		t.ok(FileAccess.file_exists(Sounds.loop_file(name)), name)
 
 
 func test_everything_i_can_hit_or_make_has_a_sound(t):

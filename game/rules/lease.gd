@@ -16,6 +16,9 @@ const GOT_IT := "The stop has the lease already."
 const OPENS := "And the lease on the old mine, in the Taxi app."
 const UP_FOR_LEASE := "The old mine's up for lease, in the Taxi app."
 const PAID := "%s paid for the lease. Wal runs to the mine now."
+# In the news as a save opens, if its hill couldn't be kept.
+const NEW_HILL := "The old tunnels in the mine are gone. There's a whole new hill to dig."
+const LANTERNS_BACK := "The lanterns you'd hung in the mine are in a pile by where you start."
 
 
 static func is_held(state: Dictionary) -> bool:

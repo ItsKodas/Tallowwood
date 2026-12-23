@@ -70,10 +70,9 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	load_settings()
 	for name in TAKES:
-		_streams[name] = range(TAKES[name]).map(func(i): return load("res://sounds/%s-%d.ogg" % [name, i + 1]))
+		_streams[name] = range(TAKES[name]).map(func(i): return _take(take_file(name, i)))
 	for name in LOOPS:
-		_streams[name] = load("res://sounds/%s.ogg" % name)
-		_streams[name].loop = true
+		_streams[name] = _loop(loop_file(name))
 
 
 func _process(delta: float) -> void:
@@ -86,6 +85,36 @@ func _process(delta: float) -> void:
 			_loops.erase(key)
 		else:
 			one.player.volume_db = to_db(one.loud)
+
+
+# Where the takes of one are, from 0, and where one that goes round and round is.
+static func take_file(name: String, take: int) -> String:
+	return "res://sounds/%s-%d.ogg" % [name, take + 1]
+
+
+static func loop_file(name: String) -> String:
+	return "res://sounds/%s.ogg" % name
+
+
+# Every file the sounds are in.
+static func files() -> Array:
+	var out := LOOPS.map(loop_file)
+	for name in TAKES:
+		out.append_array(range(TAKES[name]).map(func(i): return take_file(name, i)))
+	return out
+
+
+static func _take(file: String) -> AudioStream:
+	var stream := AudioFiles.open(file)
+	return stream if stream != null else AudioFiles.quiet(AudioFiles.SOUND_SECONDS, false)
+
+
+static func _loop(file: String) -> AudioStream:
+	var stream := AudioFiles.open(file)
+	if stream == null:
+		return AudioFiles.quiet(AudioFiles.SONG_SECONDS, true)
+	stream.loop = true
+	return stream
 
 
 # From anywhere, if there's anyone to play it.

@@ -2,7 +2,7 @@
 {
 	"AppID" "5902640"
 	"Desc" "Tallowwood {VERSION}"
-	"ContentRoot" "..\game\dist\"
+	"ContentRoot" "..\game\dist\Tallowwood\"
 	"BuildOutput" "output\"
 	"SetLive" ""
 	"Depots"
@@ -11,23 +11,9 @@
 		{
 			"FileMapping"
 			{
-				"LocalPath" "Tallowwood.exe"
+				"LocalPath" "*"
 				"DepotPath" "."
-			}
-			"FileMapping"
-			{
-				"LocalPath" "GODOT-LICENSE.txt"
-				"DepotPath" "."
-			}
-			"FileMapping"
-			{
-				"LocalPath" "libgodotsteam.windows.template_release.x86_64.dll"
-				"DepotPath" "."
-			}
-			"FileMapping"
-			{
-				"LocalPath" "steam_api64.dll"
-				"DepotPath" "."
+				"Recursive" "1"
 			}
 		}
 	}

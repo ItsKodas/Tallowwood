@@ -23,7 +23,7 @@ hill is no longer 88 by 50 tiles.
 - The 88 by 50 tiles that were the whole hill are made just as they are today, minus the hard left, right and back edges, so a
   new game's first tunnels feel the same.
 - **A block's made before anyone can see or dig into it,** when someone or some dug floor gets near, and it's then sent to everyone
-  and saved. As before, no later version of the game changes a hill once it's made, and only the host makes any.
+  and saved. Someone joining gets the ones round the way in with their welcome, and the rest in batches after it. As before, no later version of the game changes a hill once it's made, and only the host makes any.
 - A save holds only the blocks that have been made, squeezed. An old save's hill isn't kept.
 - Places in the hill are cells, which can be below 0, not a count from its corner.
 - On the host's map the mine moves to somewhere with 4,096 tiles clear all round, so nobody deep in it is ever in reach of town

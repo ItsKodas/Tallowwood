@@ -1,0 +1,7 @@
+node_modules
+.next
+art
+*.tsbuildinfo
+README.md
+Dockerfile
+docker-compose.yml

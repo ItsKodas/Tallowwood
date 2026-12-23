@@ -367,7 +367,19 @@ static func song_stream(name: String) -> AudioStream:
 
 
 static func _looped(name: String, file: String) -> AudioStream:
-	var stream: AudioStreamOggVorbis = load(file)
+	var stream := AudioFiles.open(file)
+	if stream == null:
+		return AudioFiles.quiet(AudioFiles.SONG_SECONDS, SONGS[name].has("loop_offset"))
 	stream.loop = SONGS[name].has("loop_offset")
 	stream.loop_offset = SONGS[name].get("loop_offset", 0.0)
 	return stream
+
+
+# Every file the songs are in.
+static func files() -> Array:
+	var out := []
+	for song in SONGS.values():
+		out.append(song.file)
+		if song.has("dark"):
+			out.append(song.dark)
+	return out
