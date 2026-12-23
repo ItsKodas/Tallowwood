@@ -4,19 +4,19 @@ import { Sign } from "@/components/Sign";
 import { SteamSign } from "@/components/SteamSign";
 import { TitleScene } from "@/components/TitleScene";
 import { Trailer } from "@/components/Trailer";
+import { NARROW } from "@/lib/even";
 import { latest, megabytes, spoken } from "@/lib/releases";
 import { SITE, sharing } from "@/lib/site";
 import { onSteam } from "@/lib/steam";
-import { PLAYED, QUESTIONS, TOGETHER } from "@/lib/words";
+import { INSTALL, PLAYED, QUESTIONS, TOGETHER } from "@/lib/words";
 
 export const metadata: Metadata = { alternates: { canonical: "/" }, openGraph: sharing({ title: "Tallowwood", description: SITE.description, url: "/" }) };
 export const revalidate = 600;
 
 export default async function Home() {
   const [release, steam] = await Promise.all([latest(), onSteam()]);
-  const get = release.download?.url ?? `${SITE.releases}/latest`;
-  const size = release.download ? megabytes(release.download.bytes) : "small";
-  const questions = QUESTIONS({ version: release.version, size });
+  const size = release.download ? megabytes(release.download.bytes) : null;
+  const questions = QUESTIONS({ version: release.version, size, steam });
 
   return (
     <main id="main">
@@ -40,7 +40,7 @@ export default async function Home() {
             inLanguage: "en-AU",
             softwareVersion: release.version,
             dateModified: release.day,
-            downloadUrl: get,
+            downloadUrl: release.download?.url ?? SITE.newest,
             releaseNotes: `${SITE.url}/whats-new`,
             offers: { "@type": "Offer", price: 0, priceCurrency: "AUD", availability: "https://schema.org/InStock", url: SITE.url },
           },
@@ -60,13 +60,17 @@ export default async function Home() {
         ]}
       />
 
+      {/* What's there until the title screen moves. */}
+      <link rel="preload" as="image" href="/art/still_tall.webp" media={NARROW} fetchPriority="high" />
+      <link rel="preload" as="image" href="/art/still.webp" media="(orientation: landscape) and (min-width: 600.02px)" fetchPriority="high" />
+
       <section className="title">
         <TitleScene />
         <div className="name">
           <h1>
           <span className="unseen">Tallowwood</span>
           <picture>
-            <source media="(orientation: portrait)" srcSet="/art/name_stacked.webp" width={188} height={78} />
+            <source media={NARROW} srcSet="/art/name_stacked.webp" width={188} height={78} />
             <img src="/art/name.webp" alt="" width={317} height={35} fetchPriority="high" />
           </picture>
           </h1>
@@ -74,13 +78,13 @@ export default async function Home() {
         </div>
         <div className="title-low">
           <div className="signs">
-            <Sign href={get} note={`version ${release.version} for Windows, ${size}`}>
+            <Sign href={SITE.newest} note={`version ${release.version} for Windows, on GitHub`}>
               Play now
             </Sign>
             <SteamSign state={steam} />
           </div>
           <p className="small-print">
-            Free early version {release.version} for Windows{release.download && `, ${size}`}
+            Free early version {release.version} for Windows{size && `, ${size}`}. <a href="#install">How to install it</a>
           </p>
         </div>
       </section>
@@ -94,10 +98,10 @@ export default async function Home() {
       </section>
 
       <div className="played">
-        {PLAYED.map((one, i) => (
+        {PLAYED.map((one) => (
           <section key={one.shot} className={`shot shot-${one.side}`}>
             <div className="frame">
-              <img src={`/shots/${one.shot}.webp`} alt={one.alt} width={640} height={360} loading={i === 0 ? "eager" : "lazy"} decoding="async" />
+              <img src={`/shots/${one.shot}.webp`} alt={one.alt} width={640} height={360} loading="lazy" decoding="async" />
             </div>
             <div className="box">
               <h2>{one.title}</h2>
@@ -129,7 +133,8 @@ export default async function Home() {
           {questions.map(([question, answer]) => (
             <details key={question}>
               <summary>{question}</summary>
-              <p>{answer}</p>
+              {/* Browsers open the question when a link points inside it. */}
+              <p id={question === INSTALL ? "install" : undefined}>{answer}</p>
             </details>
           ))}
         </div>
@@ -138,7 +143,7 @@ export default async function Home() {
       <section className="last">
         <h2>There&rsquo;s a car slowing down</h2>
         <div className="signs">
-          <Sign href={get} note={`version ${release.version} for Windows, ${size}`}>
+          <Sign href={SITE.newest} note={`version ${release.version} for Windows, on GitHub`}>
             Play now
           </Sign>
           <Sign href="/roadmap">Roadmap</Sign>

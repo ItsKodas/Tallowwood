@@ -33,6 +33,11 @@ export default async function WhatsNew() {
               <p className="when">
                 <time dateTime={one.day}>{spoken(one.day)}</time>
               </p>
+              <p className="when">
+                <a href={one.page}>
+                  Get it on GitHub<span className="unseen"> (version {one.version})</span>
+                </a>
+              </p>
             </div>
             <Notes text={one.notes} />
           </article>

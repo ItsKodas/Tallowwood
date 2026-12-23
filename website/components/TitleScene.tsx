@@ -3,12 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Scene } from "@/lib/scene";
 
-// The fewest small pixels there's ever room for, as in the game. On a phone the name's on two lines, so it takes fewer.
-const ROWS = 240;
-const COLUMNS = 366;
-const PHONE = 200;
-// The most rows there's sky for.
-const SKY = 492;
 const FRAME = 1000 / 30;
 
 export function TitleScene() {
@@ -35,11 +29,12 @@ export function TitleScene() {
       const sharp = devicePixelRatio || 1;
       const wide = box.clientWidth * sharp;
       const high = box.clientHeight * sharp;
-      const each = Math.max(Math.floor(Math.min(high / ROWS, wide / (wide < high ? PHONE : COLUMNS))), Math.ceil(high / SKY));
+      // lib/even.ts works this out before anything's drawn.
+      const said = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--title-px"));
+      const each = Math.max(1, Math.round((said || 3) * sharp));
       scene.size(Math.ceil(wide / each), Math.ceil(high / each));
       on.style.width = `${(on.width * each) / sharp}px`;
       on.style.height = `${(on.height * each) / sharp}px`;
-      box.style.setProperty("--px", `${each / sharp}px`);
       scene.draw();
     };
     const tick = (now: number) => {

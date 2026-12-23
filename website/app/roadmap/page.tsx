@@ -3,9 +3,9 @@ import { Facts, wayTo } from "@/components/Facts";
 import { SteamSign } from "@/components/SteamSign";
 import { onSteam } from "@/lib/steam";
 import { sharing } from "@/lib/site";
-import { ROAD } from "@/lib/words";
+import { road } from "@/lib/words";
 
-const description = "What's in Tallowwood now and what's coming next: a copper mine, smelting, blacksmithing, a servo, a pub, and early access on Steam on 1 February 2027.";
+const description = "What's in Tallowwood now and what's coming next: a copper mine, smelting, blacksmithing, a servo, a pub, and early access on Steam.";
 
 export const metadata: Metadata = {
   title: "Roadmap",
@@ -26,7 +26,7 @@ export default async function Roadmap() {
       </div>
       <div className="on-grass">
         <ol className="stops">
-          {ROAD.map((stop) => (
+          {road(steam).map((stop) => (
             <li key={stop.sign} className="stop">
               <div className={stop.look === "steam" ? "sign board board-steam" : "sign board"}>
                 <h2>{stop.sign}</h2>

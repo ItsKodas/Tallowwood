@@ -1,4 +1,5 @@
 import sizesFrom from "./scene-sizes.json";
+import VERSION from "./scene-version.json";
 
 // The game's title screen, put back together from its own pictures: the last sun on the Glass House Mountains, the pine
 // plantations sliding by in front of them, and everyone driving home. It moves the way the game's does (view/title/ there),
@@ -39,6 +40,7 @@ const LOOKS: Record<Kind, string[]> = {
 const BEYOND = 8;
 const CLOSEST = 1.4;
 const TRAINS = { train_commuter: 6.4, train_freight: 3.3 };
+const FREIGHT_EVERY = 3;
 const BLEND = 0.028;
 
 type Vehicle = { kind: Kind; look: string; at: number; speed: number };
@@ -55,6 +57,7 @@ export class Scene {
   private gaps = [0, 0];
   private train: { name: keyof typeof TRAINS; at: number; way: 1 | -1 } | null = null;
   private quiet = 5;
+  private lastTrain: keyof typeof TRAINS | null = null;
   // Where the still picture that's there first has everything (art/pages.py).
   private time = 20;
   private wide = 0;
@@ -69,7 +72,7 @@ export class Scene {
     await Promise.all(
       names.map(async (name) => {
         const picture = new Image();
-        picture.src = `/art/${name}.webp`;
+        picture.src = `/art/${name}.webp?v=${VERSION}`;
         await picture.decode();
         this.pictures.set(name, picture);
       }),
@@ -246,7 +249,10 @@ export class Scene {
     if (!this.train) {
       this.quiet -= seconds;
       if (this.quiet > 0) return;
-      this.train = { name: Math.random() < 0.25 ? "train_freight" : "train_commuter", at: -1, way: Math.random() < 0.5 ? 1 : -1 };
+      // A freight train only ever comes after a commuter one.
+      const name = this.lastTrain === "train_commuter" && Math.random() < 1 / FREIGHT_EVERY ? "train_freight" : "train_commuter";
+      this.lastTrain = name;
+      this.train = { name, at: -1, way: Math.random() < 0.5 ? 1 : -1 };
     }
     this.train.at += TRAINS[this.train.name] * seconds;
     if (this.train.at - SIZES[this.train.name].at[2] / EACH_UNIT > this.units + 1) {

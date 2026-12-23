@@ -1,5 +1,6 @@
 // What the pages say. Everything about the game here is true of the newest release.
 import { SITE } from "./site";
+import type { OnSteam } from "./steam";
 
 export const PLAYED = [
   {
@@ -19,8 +20,8 @@ export const PLAYED = [
   {
     shot: "first-dusk",
     title: "Sell whatever you like",
-    words: "Grow veggies, grind your own flour, bake bread and pies, or drop chips in the fryer. A fruit stall can pay its way, and so can a bakery or a burger window.",
-    alt: "Dusk at the truck stop. Two players serve at the counter, someone cooks on the barbecue, and a car pulls in with its headlights on.",
+    words: "Start with veggies and salads, then open up a flour mill, a brick oven and a deep fryer. A fruit stall can pay its way, and so can a bakery or a hot chip window.",
+    alt: "Dusk at the truck stop. Two players serve at the counter, a traveller cooks on the barbecue, and a car pulls in with its headlights on.",
     side: "right",
   },
   {
@@ -33,33 +34,37 @@ export const PLAYED = [
 ] as const;
 
 export const TOGETHER = [
-  ["Up to ten of you on one piece of land", "Four to six is about right for a busy night. Send friends a join code and they're in."],
-  ["Nobody gets one job", "Anyone can farm, cook, build or serve, and everyone's work earns points towards what the whole stop can make next."],
+  ["Up to ten of you on one piece of land", "Four to six is about right for a busy night. One of you hosts and sends the rest a join code."],
+  ["Everyone pitches in", "Anyone can farm, cook, build or serve, and everyone's work earns points towards what the whole stop can make next."],
   ["Hire the rest", "Staff can serve, prep food, stock shelves and look after the garden, whether you're short a mate or playing on your own."],
   ["Ride into town", "Ring Wal's Cabs and take the trip together. Dot sells seeds, Col sells camp chairs, and Ray sells radios."],
 ] as const;
 
-export const QUESTIONS = (release: { version: string; size: string }) =>
+// The home page links straight to this one.
+export const INSTALL = "How do I install it?";
+
+// size is null when GitHub couldn't be asked.
+export const QUESTIONS = (release: { version: string; size: string | null; steam: OnSteam }) =>
   [
-    ["Can I play it now?", `Yes. Version ${release.version} is free to download from this page. It's an early version, so expect rough edges and big changes.`],
-    ["When is it on Steam?", `Early access on Steam is planned for ${SITE.steamDay}.`],
-    ["Can I play by myself?", "Yes. It works solo, you can hire staff to help, and opening the menu pauses the game when nobody else is on."],
-    ["How do I play with friends?", "One of you presses Co-op, then Host, and sends the join code from the Invite friends page. Everyone needs the same version. The code has the host's internet address in it, so only send it to people you trust."],
-    ["What does it run on?", `Windows, 64-bit. The download is a ${release.size} zip: unzip it and open Tallowwood.exe. There's no Mac or Linux version.`],
-    ["Why does Windows warn me about it?", "The game isn't signed yet, and Windows warns about any program it hasn't seen much of. If you're happy to go on, press More info, then Run anyway."],
+    ["Can I play it now?", `Yes. Version ${release.version} is free on GitHub, and Play now takes you there. It's an early version, so expect rough edges and big changes.`],
+    [INSTALL, `Press Play now, and on GitHub, under Assets, get the zip with windows in its name${release.size ? ` (${release.size})` : ""}. The ones called Source code won't run. Unzip it and open Tallowwood.exe. Windows may warn you, because the game isn't signed yet. If you're happy to go on, press More info, then Run anyway.`],
+    ["When is it on Steam?", release.steam === "out" ? "Now. It's in early access." : `Early access on Steam is planned for ${SITE.steamDay}.`],
+    ["Can I play by myself?", "Yes. It works solo, you can hire staff to help, and opening the menu pauses the game unless you're hosting."],
+    ["How do I play with friends?", "One of you presses Co-op, then Host. Press Esc, then Invite friends, and send the join code. Everyone else presses Co-op, pastes the code and presses Join. You all need the same version. If Windows asks about the firewall, the host needs to allow it. If the host's router won't open by itself, the Invite friends page says which port to forward. The code has the host's internet address in it, so only send it to people you trust."],
+    ["What does it run on?", "Windows, 64-bit. There's no Mac or Linux version."],
     ["Was AI used to make it?", "Yes. Tallowwood uses AI for its code, which also draws the pixel art and makes the sound effects, for its writing, this site's included, and for its music. I'm making it on my own and don't have the money to pay artists, musicians and writers yet. I plan to put most of what the game earns into paying them and replacing the AI-made content with their work."],
   ] as const;
 
 export type Stop = { sign: string; intro: string; list: readonly (readonly [string, string])[]; look?: "plain" | "steam" };
 
-export const ROAD: readonly Stop[] = [
+export const road = (steam: OnSteam): readonly Stop[] => [
   {
     sign: "Out now",
-    intro: "All of this is in the version you can download today.",
+    intro: "All of this is in the version you can download today. Some of it opens up as you play.",
     list: [
       ["Building", "Shops, sheds, kitchens, car parks and gardens, planned from above and put up together."],
-      ["Farming", "Till it, plant it, water it from a tank and pick it before it wilts."],
-      ["Cooking and baking", "A prep table, a barbecue, a deep fryer and a brick oven for bread, pies and sausage rolls."],
+      ["Farming", "Till it, plant it, water it from a tank before it wilts, and pick it when it's ripe."],
+      ["Cooking and baking", "A prep table for salads and sandwiches, a deep fryer, and a brick oven for bread, pies and sausage rolls."],
       ["Staff", "People to serve, prep, stock and farm when there aren't enough of you."],
       ["The town", "A cab ride away, with shops and people who sell things you can't get at home."],
       ["The tree", "Six branches of things to open up, paid for with points everyone earns by playing."],
@@ -72,18 +77,21 @@ export const ROAD: readonly Stop[] = [
       ["A copper mine", "Ride out to an old mine and dig your own tunnels by torchlight. What you dig stays dug."],
       ["Scrap and smelting", "Break down old metal, melt it and pour it yourself."],
       ["A cab that waits", "Wal stays put until you're ready to go home."],
-      ["One stockpile", "A single stockpile you build once, then choose what goes in it."],
+      ["One stockpile", "One kind to build for everything, and you choose what each one holds."],
     ],
   },
   {
     sign: "Steam",
     look: "steam",
-    intro: `Early access on ${SITE.steamDay}. It's the only date on this road. Everything else gets there when it's ready.`,
+    intro:
+      steam === "out"
+        ? "It's out in early access. The rest of this road gets there when it's ready."
+        : `Early access on ${SITE.steamDay}. It's the only date on this road. Everything else gets there when it's ready.`,
     list: [],
   },
   {
     sign: "After that",
-    intro: "What the mine leads to.",
+    intro: "More to do with what you dig up, and more places to go.",
     list: [
       ["Copper seams", "Follow a streak of green through the rock to a proper find."],
       ["Gold panning", "Wash the rubble you dig out and see what's left in the pan."],

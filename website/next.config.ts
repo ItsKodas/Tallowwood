@@ -20,7 +20,7 @@ const config: NextConfig = {
       },
       {
         source: "/:folder(art|shots|video)/:file*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=86400" }],
       },
     ];
   },

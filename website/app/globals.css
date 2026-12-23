@@ -15,9 +15,6 @@
   --wide: 1280px;
   --side: 24px;
 }
-@media (max-width: 1340px) {
-  :root { --shot: 1.5; --wide: 960px; }
-}
 @media (max-width: 1000px) {
   :root { --px: 2px; --shot: 1; --wide: 640px; --side: 20px; }
 }
@@ -31,7 +28,7 @@ body {
   background: url(/art/grain.png) 0 0 / calc(32 * var(--px)) var(--dusk);
   image-rendering: pixelated;
 }
-h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
 img { display: block; max-width: none; height: auto; }
 a { color: var(--cream); text-underline-offset: 0.2em; }
 a:hover { color: var(--yellow); }
@@ -40,7 +37,7 @@ a:hover { color: var(--yellow); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The game's words. A font size of ten dots makes each dot a whole number of pixels. */
-h1, h2, dt, summary, .tagline, .small-print, .top nav, .hold, .foot, .when {
+h1, h2, h3, dt, summary, .tagline, .small-print, .top nav, .hold, .foot, .when {
   font-family: var(--words), var(--text);
   font-weight: 400;
   -webkit-font-smoothing: none;
@@ -95,31 +92,33 @@ a.sign:active, button.sign:active { transform: translateY(var(--px)); }
 
 /* ---- Title ---- */
 .title {
+  --px: var(--title-px, 3px);
+  --dot: var(--title-dot, 2px);
   position: relative;
   height: 100svh;
   min-height: 600px;
-  /* Something reading it in a window a mile high still gets a picture of an ordinary shape. */
+  /* Something reading it in a window a mile high still gets a picture of an ordinary shape. lib/even.ts works it out too. */
   max-height: max(230vw, 1000px);
   overflow: hidden;
   background: url(/art/still.webp) 0 100% / calc(860 * var(--px)) auto no-repeat #6a4f86;
   image-rendering: pixelated;
 }
-/* About how big TitleScene will make them, for until it's here. */
-@media (min-width: 1464px) and (min-height: 960px) { .title { --px: 4px; --dot: 3px; } }
-@media (orientation: portrait) { .title { background-image: url(/art/still_tall.webp); background-size: calc(300 * var(--px)) auto; } }
-@media (orientation: portrait) and (min-width: 582px) { .title { --px: 3px; } }
+/* With the name on two lines. lib/even.ts has the same rule. */
+@media (orientation: portrait), (max-width: 600px) { .title { background-image: url(/art/still_tall.webp); background-size: calc(300 * var(--px)) auto; } }
 .scene { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; opacity: 0; }
 .scene[data-ready="true"] { opacity: 1; }
 /* Halfway between the top and the treeline, as in the game. The treeline's 130 up. */
 .name { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--px) * 130); display: grid; place-content: center; justify-items: center; text-align: center; padding: 0 var(--side); }
 .name img { width: calc(317 * var(--px)); image-rendering: pixelated; }
-@media (orientation: portrait) { .name img { width: calc(188 * var(--px)); } }
+@media (orientation: portrait), (max-width: 600px) { .name { top: 64px; } .name img { width: calc(188 * var(--px)); } }
 .title-low { position: absolute; left: 0; right: 0; bottom: 18px; padding: 0 var(--side); text-align: center; }
 .tagline { font-size: calc(var(--dot) * 10); line-height: 1.3; margin-top: 14px; text-wrap: balance; }
 .small-print { font-size: calc(var(--dot) * 10); line-height: 1.3; margin-top: 14px; text-wrap: balance; }
 .hold { position: absolute; right: var(--side); top: 20px; z-index: 3; background: none; border: 0; color: var(--cream); font-size: calc(var(--dot) * 10); line-height: 1.2; padding: 6px 0; cursor: pointer; }
+.small-print a { color: inherit; }
+.small-print a:hover { color: var(--yellow); }
 .hold:hover { color: var(--yellow); }
-@media (max-width: 700px) { .hold { top: 62px; } }
+@media (max-width: 700px) { .hold { top: 62px; } .name { top: 104px; } }
 
 /* ---- Home ---- */
 main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) * 2); margin-inline: auto; padding-inline: var(--side); }
@@ -129,7 +128,8 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .played { display: grid; grid-template-columns: minmax(0, 1fr); gap: 96px; }
 .shot { position: relative; }
 .frame { overflow: hidden; background: var(--deep); }
-.frame img { width: calc(640px * var(--shot)); image-rendering: pixelated; }
+/* Always whole pixels, so where there isn't room its sides are cut off instead. */
+.frame img { position: relative; left: 50%; margin-left: calc(-320px * var(--shot)); width: calc(640px * var(--shot)); image-rendering: pixelated; }
 .box {
   position: absolute;
   bottom: 32px;
@@ -147,7 +147,6 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 @media (max-width: 1000px) {
   .played { gap: 64px; }
   .frame { margin-inline: calc(-1 * var(--side)); }
-  .frame img { position: relative; left: 50%; margin-left: -320px; }
   .box { position: relative; inset: auto !important; width: auto; margin-top: -28px; }
 }
 
@@ -168,7 +167,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .questions summary::after { content: "+"; color: var(--orange); font-size: 2em; line-height: 0.6; }
 .questions details[open] summary::after { content: "-"; }
 .questions summary:hover { color: var(--yellow); }
-.questions details p { padding-bottom: 20px; max-width: 40em; }
+.questions details p { scroll-margin-top: 90px; padding-bottom: 20px; max-width: 40em; }
 @media (max-width: 1000px) { .questions { grid-template-columns: 1fr; padding-block: 80px; } }
 
 .last { text-align: center; padding-block: 24px 120px; }
@@ -234,6 +233,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .release ul { padding-left: 20px; max-width: 44em; display: grid; gap: 10px; }
 .release li::marker { content: "- "; color: var(--orange); }
 .release .notes > p { max-width: 44em; margin-bottom: 14px; }
+.release h3 { font-size: calc(var(--dot) * 10); color: var(--yellow); margin: 14px 0 8px; }
 .release summary { cursor: pointer; color: var(--yellow); margin-top: 14px; }
 .release details ul { margin-top: 14px; }
 .release code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }

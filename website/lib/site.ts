@@ -8,6 +8,8 @@ export const SITE = {
   maker: "Koda",
   github: "https://github.com/ItsKodas/Tallowwood",
   releases: "https://github.com/ItsKodas/Tallowwood/releases",
+  // Always the newest one, with its notes and its zip. It's where Play now goes.
+  newest: "https://github.com/ItsKodas/Tallowwood/releases/latest",
   steamId: 5902640,
   steam: "https://store.steampowered.com/app/5902640",
   steamDate: "2027-02-01",

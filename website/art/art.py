@@ -7,6 +7,7 @@ frames, one for each way its wheels stand. Its shadow and its headlights on the 
 website multiplies the one and adds the other before it puts the road in the game's few colors. All of those are on one
 sheet, so there's one picture to fetch and not a hundred.
 """
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -109,6 +110,9 @@ def main():
     sheet()
     path = HERE.parent / "lib" / "scene-sizes.json"
     path.parent.mkdir(exist_ok=True)
+    # A new address whenever the pictures change, so nobody has new sizes with old pictures.
+    every = b"".join(p.read_bytes() for p in sorted(OUT.glob("*.webp")))
+    (path.parent / "scene-version.json").write_text(json.dumps(hashlib.sha256(every).hexdigest()[:8]) + "\n", newline="\n")
     path.write_text(json.dumps(sizes, separators=(",", ":")).replace("},", "},\n") + "\n", newline="\n")
     print(sum(p.stat().st_size for p in OUT.glob("*.webp")) // 1024, "KB in", len(list(OUT.glob("*.webp"))), "pictures")
 

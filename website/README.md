@@ -9,6 +9,7 @@ this folder.
 - The words are in `lib/words.ts`, and the facts the pages share are in `lib/site.ts`.
 - The newest version, its size and every release's notes are read from GitHub's releases every ten minutes. If GitHub can't be
   reached they come from `content/changelog.md`, a copy of `game/CHANGELOG.md`. Copy it again with each release.
+- "Play now" goes to the newest release's page on GitHub, so each release needs its Windows zip on it.
 - The Steam sign is grey until Steam's page can be seen, then turns into a link by itself.
 
 ## With every release or big change

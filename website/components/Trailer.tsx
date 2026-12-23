@@ -10,6 +10,7 @@ export function Trailer() {
       <video
         ref={film}
         controls={started}
+        tabIndex={started ? undefined : -1}
         playsInline
         preload="none"
         poster="/shots/open.webp"
@@ -26,6 +27,8 @@ export function Trailer() {
           className="sign"
           onClick={() => {
             setStarted(true);
+            // The button's about to go, so whoever pressed it by keyboard carries on from the film.
+            film.current?.focus();
             void film.current?.play();
           }}
         >

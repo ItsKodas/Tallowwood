@@ -10,7 +10,7 @@ where friends check what's new and what's coming, and where search engines find 
 ## What the owner decided
 
 - A Next.js site in its own folder of this repo, that runs on their Portfolio's hosting.
-- It links the Steam page, has a "play now" download of the newest GitHub release, and has a roadmap.
+- It links the Steam page, has a "Play now" button that opens the newest release's page on GitHub, not a zip, and has a roadmap.
 - Really good SEO.
 - It looks like the game. The art is the game's own at the game's own pixel size, never redrawn finer.
 

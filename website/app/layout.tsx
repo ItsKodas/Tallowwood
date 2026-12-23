@@ -5,6 +5,7 @@ import "@fontsource-variable/overpass/wght.css";
 import "./globals.css";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { EVEN } from "@/lib/even";
 import { SITE, sharing } from "@/lib/site";
 
 // The game's own letters, made into fonts by art/letters.py.
@@ -29,8 +30,9 @@ export const viewport: Viewport = { themeColor: "#2a2438", colorScheme: "dark" }
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-AU" className={`${words.variable} ${sign.variable} ${signBig.variable}`}>
+    <html lang="en-AU" className={`${words.variable} ${sign.variable} ${signBig.variable}`} suppressHydrationWarning>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: EVEN }} />
         <Header />
         {children}
         <Footer />
