@@ -11,6 +11,29 @@ this folder.
   reached they come from `content/changelog.md`, a copy of `game/CHANGELOG.md`. Copy it again with each release.
 - The Steam sign is grey until Steam's page can be seen, then turns into a link by itself.
 
+## With every release or big change
+
+The site is updated along with the game. The version, the download, its size and the release notes change by themselves. These
+don't:
+
+**A new release**
+
+1. In `lib/words.ts`, move what came out from "Next update" to "Out now", and fill "Next update" with what's being made now.
+2. Read the rest of `lib/words.ts` against the release: the pictures' words, "Better with your mates" and the questions.
+   Everything there has to be true of the version people download.
+3. Copy the changelog: `cp game/CHANGELOG.md website/content/changelog.md`
+4. If the look changed, make the pictures again (see "The art"). A new trailer goes in `public/video`, and its date and length
+   are in `app/page.tsx`.
+
+**A big change that isn't out yet**
+
+Put it under "Next update", or change the roadmap if the plan changed. It only goes under "Out now" once it's released.
+
+**Either way**
+
+Run `npm run build`, look at the pages, and commit to the branch the site is hosted from. The hosting puts it online by itself a
+few minutes after it's pushed.
+
 ## Hosting
 
 `docker-compose.yml` is for the hosting portal. Its paths start at the top of the repo:
