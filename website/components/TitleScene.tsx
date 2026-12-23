@@ -55,6 +55,7 @@ export function TitleScene() {
         if (isOver) return;
         fit();
         sizes.observe(box);
+        addEventListener("resize", fit);
         watch.observe(box);
         setReady(true);
         last = performance.now();
@@ -67,6 +68,7 @@ export function TitleScene() {
       cancelAnimationFrame(frame);
       watch.disconnect();
       sizes.disconnect();
+      removeEventListener("resize", fit);
     };
   }, []);
 

@@ -12,6 +12,8 @@ export const SITE = {
   newest: "https://github.com/ItsKodas/Tallowwood/releases/latest",
   steamId: 5902640,
   steam: "https://store.steampowered.com/app/5902640",
+  // What Steam's page was last known to be, for when Steam can't be asked: hidden, coming or out. Change it at each step.
+  steamKnown: "hidden",
   steamDate: "2027-02-01",
   steamDay: "1 February 2027",
   players: 10,

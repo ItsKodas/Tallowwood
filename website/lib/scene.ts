@@ -106,9 +106,17 @@ export class Scene {
     const spare = Math.max(skyPicture.width - wide, 1);
     // To the end of the clouds and back.
     const drifted = Math.floor(this.time * CLOUD_SPEED) % (spare * 2);
-    pen.fillStyle = "#4a5fa0";
-    pen.fillRect(0, 0, wide, high);
-    pen.drawImage(skyPicture, -(drifted < spare ? drifted : spare * 2 - drifted), ground - sky.ground);
+    const across = -(drifted < spare ? drifted : spare * 2 - drifted);
+    const top = ground - sky.ground;
+    pen.drawImage(skyPicture, across, top);
+    // On a very tall, narrow screen there's more sky than picture, so the top of it's turned over to carry on.
+    if (top > 0) {
+      pen.save();
+      pen.translate(0, top);
+      pen.scale(1, -1);
+      pen.drawImage(skyPicture, across, 0);
+      pen.restore();
+    }
     for (const strip of STRIPS) this.slide(pen, strip.name, ground - strip.high - strip.up, Math.floor(this.time * strip.speed));
     this.drawRoad();
     pen.drawImage(this.road, 0, high - ROAD_HIGH);

@@ -8,7 +8,10 @@ export const NARROW = "(orientation: portrait), (max-width: 600px)";
 const ROWS = 240;
 const COLUMNS = 366;
 const NARROW_COLUMNS = 200;
-// The most rows there's sky for.
+// How wide the name itself is, on one line and on two.
+const NAME = 317;
+const NARROW_NAME = 188;
+// The most rows there's sky for. Past that lib/scene.ts makes more.
 const SKY = 492;
 
 export const EVEN = `(function () {
@@ -28,7 +31,9 @@ export const EVEN = `(function () {
     var fits = Math.min(high / ${ROWS}, wide * sharp / (narrow ? ${NARROW_COLUMNS} : ${COLUMNS}));
     // Room for both lines of the name between the menu above and the trees below.
     if (narrow) fits = Math.min(fits, (high - 180 * sharp) / (78 + 130));
-    var each = Math.max(1, Math.floor(fits), Math.ceil(high / ${SKY}));
+    // Bigger than that if the sky would run out, but never so big the name doesn't fit.
+    var most = Math.floor(wide * sharp / (narrow ? ${NARROW_NAME} : ${NAME}));
+    var each = Math.max(1, Math.floor(fits), Math.min(Math.ceil(high / ${SKY}), most));
     root.style.setProperty("--title-px", each / sharp + "px");
     root.style.setProperty("--title-dot", whole(each / sharp >= 3.5 ? 3 : 2));
     if (small) root.style.removeProperty("--wide");
@@ -36,4 +41,11 @@ export const EVEN = `(function () {
   }
   even();
   addEventListener("resize", even);
+  // Moving to a screen with another scale doesn't always count as a resize.
+  (function follow() {
+    matchMedia("(resolution: " + window.devicePixelRatio + "dppx)").addEventListener("change", function () {
+      dispatchEvent(new Event("resize"));
+      follow();
+    }, { once: true });
+  })();
 })();`;

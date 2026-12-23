@@ -8,7 +8,8 @@ this folder.
 
 - The words are in `lib/words.ts`, and the facts the pages share are in `lib/site.ts`.
 - The newest version, its size and every release's notes are read from GitHub's releases every ten minutes. If GitHub can't be
-  reached they come from `content/changelog.md`, a copy of `game/CHANGELOG.md`. Copy it again with each release.
+  reached, the last good pages stay up. While it's being built or worked on, they come from `content/changelog.md` instead, a
+  copy of `game/CHANGELOG.md`. Copy it again with each release.
 - "Play now" goes to the newest release's page on GitHub, so each release needs its Windows zip on it.
 - The Steam sign is grey until Steam's page can be seen, then turns into a link by itself.
 
@@ -25,6 +26,10 @@ don't:
 3. Copy the changelog: `cp game/CHANGELOG.md website/content/changelog.md`
 4. If the look changed, make the pictures again (see "The art"). A new trailer goes in `public/video`, and its date and length
    are in `app/page.tsx`.
+
+**When Steam's page can be seen, and when the game's out there**
+
+The signs change by themselves. Change `steamKnown` in `lib/site.ts` too, so they don't go back if Steam's ever down.
 
 **A big change that isn't out yet**
 
