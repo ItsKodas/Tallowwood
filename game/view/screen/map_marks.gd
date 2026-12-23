@@ -5,6 +5,7 @@ extends RefCounted
 # covers nobody else's and as little as can be of what's been built. Mine's ringed and edged in cream. Whoever's off the edge, or under the
 # clock or any other box on the screen, has an arrow beside it instead. Names of places go down first, and tags and lines keep off those too.
 
+const BLOCKED := "Blocked by rocks"
 # From its dot to the middle of a tag's near side, in units, nearest first, and the ways round it's tried: over it first.
 const FAR: Array[float] = [9.0, 20.0, 34.0, 50.0, 70.0, 95.0, 125.0, 160.0]
 const WAYS := 12
@@ -245,10 +246,11 @@ func _places_on(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Array:
 	return out.filter(func(one: Dictionary) -> bool: return not one.is_empty())
 
 
-# Beside the mouth, over rock, with a line to its timbers. With the mouth off the edge, or no room there, by an arrow to it.
+# Beside the mouth, over rock, with a line to its timbers. Till one of the rocks
+# across it's gone, it says so. With the mouth off the edge, or no room there, by an arrow to it.
 func _way_out(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Dictionary:
 	var steps := Mine.steps_out(Vector2i(me.floor()))
-	var parts := _parts("Way in" if steps == 0 or steps >= Mine.FAR else Overlay.WAY_OUT % steps)
+	var parts := _parts(BLOCKED if Mine.is_shut() else "Way in" if steps == 0 or steps >= Mine.FAR else Overlay.WAY_OUT % steps)
 	var size := _label_size(map, parts)
 	var room := map.room().grow(-KEEPS_IN)
 	var mouth := map.to_units(Vector2(Mine.MOUTH_LAMP.x, Mine.MOUTH_Y))

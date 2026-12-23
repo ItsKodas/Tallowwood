@@ -150,7 +150,6 @@ func test_taxis_only_run_in_the_day(t):
 	t.eq(land.request(SAM, "ring_taxi", {}), "Wal's goes to town from 8:30 am to 4 pm.")
 	land.state.hour = 16.0
 	t.eq(land.request(SAM, "ring_taxi", {}), "Wal's goes to town from 8:30 am to 4 pm.")
-	land.change({"do": "mine", "field": "lease", "value": true, "by": SAM})
 	land.state.hour = 22.0
 	t.eq(land.request(SAM, "ring_taxi", {"to": Mine.IN_MINE}), "Wal's goes to the mine from 8:30 am to 10 pm.")
 	land.state.hour = 21.9

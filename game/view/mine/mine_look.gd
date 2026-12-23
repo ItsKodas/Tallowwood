@@ -75,6 +75,9 @@ var hill := HillLook.new()
 var lanterns := LanternLook.new(hill)
 var old := OldLook.new(hill)
 var deposits := DepositLook.new(hill)
+var fallen := FallenLook.new()
+# What's in the yard, from when it's first shown.
+var yard: YardLook
 var _paints: Array[ShaderMaterial] = []
 var _growing := Node3D.new()
 # [MultiMesh, [cell, transform] for each of them, what]
@@ -82,6 +85,8 @@ var _plants := []
 # The mouth's timbers, which go thin if they hide someone, and the trees: [mesh, transform, where on the ground].
 var _covers := []
 var _lamp_glow: MeshInstance3D
+# The bulb lit, and dead.
+var _bulbs: Array[MeshInstance3D] = []
 var _is_made := false
 # Whether what grows here stands as the hill's cut now.
 var _is_planted := false
@@ -93,6 +98,7 @@ func _init() -> void:
 	add_child(lanterns)
 	add_child(old)
 	add_child(deposits)
+	add_child(fallen)
 
 
 # I've come to the mine. us is where we all are in it, me first.
@@ -111,6 +117,9 @@ func arrive(us: Array) -> void:
 	_go_dark(0.0)
 	_move_plants()
 	lanterns.arrive()
+	fallen.catch_up()
+	yard.catch_up()
+	_show_lamp()
 
 
 # Away from it, or out of the game, nothing's dark at once.
@@ -132,6 +141,8 @@ func step(seconds: float, us: Array) -> void:
 	if not hill.moved.is_empty():
 		lanterns.look_in_front()
 	_move_plants()
+	# Whoever's gone or come may have left a pickaxe on the hook, or have theirs back.
+	yard.catch_up()
 
 
 # Where I am and which way I face, and whether my light's on: flecks of ore twinkle in it, and in nobody else's.
@@ -144,6 +155,10 @@ func shine(spot: Vector2, facing: float, is_on: bool) -> void:
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
 	deposits.heard(change)
+	if visible:
+		fallen.heard(change)
+		if change.field == "lamp":
+			_show_lamp()
 	if visible and change.field == "hill":
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":
@@ -156,17 +171,17 @@ func soak(amount: float) -> void:
 		paint.set_shader_parameter("soaked", amount)
 
 
-# The lights that are always lit in it, as LampList wants them: the mouth's, and every lantern once I'm in where they show.
+# The lights that are lit in it, as LampList wants them: the mouth's, and every lantern once I'm in where they show.
 func lights() -> Array:
 	if not visible:
 		return []
-	var out := [{"at": Vector3(Mine.MOUTH_LAMP.x, LAMP_HIGH, Mine.MOUTH_LAMP.y), "reach": LAMP_REACH, "color": LAMP}]
+	var out := [{"at": Vector3(Mine.MOUTH_LAMP.x, LAMP_HIGH, Mine.MOUTH_LAMP.y), "reach": LAMP_REACH, "color": LAMP}] if is_lamp_lit() else []
 	return out + lanterns.lights() if underground > 0.0 else out
 
 
 # Past where any lamp's light gets to, the mouth's or a lantern's, where the music goes dark.
 static func is_past_lamps(spot: Vector2) -> bool:
-	return spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH and not Lanterns.is_near(Session.state, spot)
+	return (not is_lamp_lit() or spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH) and not Lanterns.is_near(Session.state, spot)
 
 
 # [mesh, transform] for each thing that could cover someone standing there, as Hiding wants them. The rock's cut low instead, and once
@@ -177,7 +192,14 @@ func before(spot: Vector2) -> Array:
 		for one: Array in _covers:
 			if (one[3] or _growing.visible) and one[2].any(func(at: Vector2) -> bool: return Hiding.could_cover(at, spot)):
 				out.append([one[0], one[1]])
+		for one: Array in fallen.covers() + yard.covers:
+			if Hiding.could_cover(one[2], spot):
+				out.append([one[0], one[1]])
 	return out
+
+
+static func is_lamp_lit() -> bool:
+	return Session.state.get("mine", {}).get("lamp", false)
 
 
 func _go_dark(to: float) -> void:
@@ -211,6 +233,8 @@ func _make() -> void:
 		if part == 0:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_yard_things())
+	yard = YardLook.new()
+	add_child(yard)
 	var timbers := _timbers()
 	add_child(timbers)
 	var along: Array[Vector2] = []
@@ -264,6 +288,8 @@ func under(line: Array) -> Vector2:
 
 
 func _high_at(cell: Vector2i) -> float:
+	if Mine.is_fallen(cell):
+		return FallenLook.high_of(cell, Session.state.mine.hits.get(cell, 0))
 	var first := Mine.deposit_at(cell)
 	return hill.settled_at(cell) if first == Mine.NOWHERE else DepositLook.high_of(Mine.kind(first))
 
@@ -390,23 +416,31 @@ func _timbers() -> MeshInstance3D:
 	return blocks.node()
 
 
-# The mouth's lamp: a bulb that's always lit, on a bracket off the beam.
+# The mouth's lamp: a bulb on a bracket off the beam, dead till somebody lights it.
 func _hang_lamp() -> void:
 	var at := Vector3(Mine.MOUTH_LAMP.x, LAMP_HIGH, Mine.MOUTH_LAMP.y)
 	var blocks := Blocks.new()
 	blocks.box(at + Vector3(0.0, 0.24, 0.0), Vector3(0.05, 0.2, 0.05), Color("3c4756"))
 	blocks.box(at + Vector3(0.0, 0.14, 0.0), Vector3(0.24, 0.05, 0.24), Color("3c4756"))
 	add_child(blocks.node())
-	var bulb := Blocks.new()
-	bulb.box(at, Vector3(0.15, 0.2, 0.15), BULB)
 	var lit := StandardMaterial3D.new()
 	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	lit.vertex_color_use_as_albedo = true
 	lit.vertex_color_is_srgb = true
-	add_child(bulb.node(lit))
+	for color: Color in [BULB, LanternLook.DEAD]:
+		var bulb := Blocks.new()
+		bulb.box(at, Vector3(0.15, 0.2, 0.15), color)
+		_bulbs.append(bulb.node(lit if color == BULB else Blocks.matte()))
+		add_child(_bulbs[-1])
 	_lamp_glow = Sparks.glow(HALO, HALO_WIDE)
 	_lamp_glow.position = at
 	add_child(_lamp_glow)
+
+
+func _show_lamp() -> void:
+	_bulbs[0].visible = is_lamp_lit()
+	_bulbs[1].visible = not is_lamp_lit()
+	_lamp_glow.visible = is_lamp_lit()
 
 
 # Bush on the hill and round the yard, the same every time. It stands on the hill, so it's moved as that's cut.

@@ -124,6 +124,9 @@ var ovens: Array = []
 var mills: Array = []
 # And every furnace's.
 var furnaces: Array = []
+# And every anvil's, with who's working at what, as state.hands_on, for the tool on each. Main keeps it up to date.
+var anvils: Array = []
+var hands_on := {}
 
 
 func show_all(builds: Dictionary) -> void:
@@ -137,6 +140,7 @@ func show_all(builds: Dictionary) -> void:
 	ovens.clear()
 	mills.clear()
 	furnaces.clear()
+	anvils.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -170,6 +174,11 @@ func change(id: int) -> void:
 			furnaces.append(id)
 	else:
 		furnaces.erase(id)
+	if _builds.has(id) and _builds[id].what == Sharpening.ANVIL:
+		if not id in anvils:
+			anvils.append(id)
+	else:
+		anvils.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	# A stockpile that's for something else now looks like that one, so it's made again as if it had moved.
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and (not Homestead.same_place(_builds[id], before) or _builds[id].what != before.what)
@@ -447,6 +456,10 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in furnaces:
 		if _drawn.has(id):
 			_show_furnace(_drawn[id], _cooked)
+	for id in anvils:
+		if _drawn.has(id):
+			var by := Homestead.hands_on_by({"hands_on": hands_on}, id)
+			_show_anvil(_drawn[id], hands_on[by].get("item", "") if by != "" else "")
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -506,6 +519,17 @@ static func _show_furnace(one: Dictionary, now: float) -> void:
 	if one.cooling != cooling:
 		one.cooling = cooling
 		one.bars.mesh = MetalLook.bars(cooling)
+	var casting := MetalLook.cast_steps(one.build, now) if one.build.left <= 0 else []
+	if one.casting != casting:
+		one.casting = casting
+		one.cast.mesh = MetalLook.cast(casting)
+
+
+# The rough tool that whoever's at it has on it.
+static func _show_anvil(one: Dictionary, item: String) -> void:
+	if one.on_it != item:
+		one.on_it = item
+		one.tool.mesh = MetalLook.on_anvil(item)
 
 
 # A mill's top stone gets up to speed the way it's being turned, and slows to a stop once nobody is. Clockwise from above
@@ -731,8 +755,14 @@ func _make(build: Dictionary) -> Dictionary:
 		out.furnace_smoke.position = MetalLook.CHIMNEY
 		out.bars = MeshInstance3D.new()
 		out.cooling = []
-		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars]:
+		out.cast = MeshInstance3D.new()
+		out.casting = []
+		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars, out.cast]:
 			node.add_child(part)
+	if build.what == Sharpening.ANVIL:
+		out.tool = MeshInstance3D.new()
+		out.on_it = ""
+		node.add_child(out.tool)
 	if build.what == Scrap.BAY:
 		out.scrap = MeshInstance3D.new()
 		node.add_child(out.scrap)

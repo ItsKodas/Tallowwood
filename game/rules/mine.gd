@@ -29,14 +29,17 @@ const CAB_LANE := 60.05
 # Where the cab home waits, nose east: in the yard, clear of the track, with room to turn in past the west grid, for another to stop
 # behind it, and to be back on the track by the east one. The way to the mouth is between the two.
 const RANK := Vector2(45.95, 57.95)
-# What's open past the mouth before anyone digs, in the order it's walked: in, round the bend, then a way to each chamber.
+# What there is past the mouth before anyone digs, though the first row of it's under the rocks (see Hill.FALLEN), in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(42, 43, 3, 7), Rect2i(45, 43, 6, 3), Rect2i(49, 37, 2, 6), Rect2i(51, 43, 5, 2)]
 const CHAMBERS: Array[Rect2i] = [Rect2i(45, 30, 8, 7), Rect2i(56, 40, 8, 7)]
 # Underground from here in: the mouth's timbers stand along it, from MOUTH_FROM to MOUTH_TO.
 const MOUTH_Y := 50.0
 const MOUTH_FROM := 42.0
 const MOUTH_TO := 45.0
-# The lamp that's always lit, on the mouth's middle beam: a little out from the rock, so it lights the yard and the way in.
+# What's been left in the yard since the mine shut: a boarded-up hut, and an ore cart on its side.
+const HUT := Rect2i(35, 50, 3, 2)
+const CART := Rect2i(47, 51, 2, 1)
+# The lamp on the mouth's middle beam, a little out from the rock, so it lights the yard and the way in once somebody's lit it.
 const MOUTH_LAMP := Vector2(43.5, 50.2)
 
 # One for each player, by the cab, at least Taxi.LANDS_APART from each other.
@@ -83,12 +86,13 @@ static func use(hill: Dictionary) -> void:
 	for block: Vector2i in _hill:
 		for cell in Hill.floor_in(block, _hill[block]):
 			_steps[cell] = FAR
-	var mouth: Array[Vector2i] = []
-	for x in range(int(MOUTH_FROM), int(MOUTH_TO)):
-		var cell := Vector2i(x, int(MOUTH_Y) - 1)
-		_steps[cell] = 1
-		mouth.append(cell)
-	_spread(mouth)
+	# With rocks across it there's no way out by them.
+	var ways_out: Array[Vector2i] = []
+	for cell in mouth():
+		if _steps.has(cell):
+			_steps[cell] = 1
+			ways_out.append(cell)
+	_spread(ways_out)
 	for block: Vector2i in _hill:
 		for first in Hill.deposits_in(block, _hill[block]):
 			_show_deposit(first)
@@ -121,12 +125,16 @@ static func open_up(cells: Array[Vector2i]) -> void:
 		Hill.open_up(_hill, cell)
 		_steps.get_or_add(cell, FAR)
 		_shown.erase(cell)
+	var next: Array[Vector2i] = []
+	for cell in cells:
+		if is_mouth(cell):
+			_steps[cell] = 1
+			next.append(cell)
 	for cell in cells:
 		for way: Vector2i in Plot.SIDES:
 			var first := Deposits.first_of(_hill, cell + way)
 			if first != NOWHERE and not _shown.has(first):
 				_show_deposit(first)
-	var next: Array[Vector2i] = []
 	for cell in cells:
 		for way: Vector2i in Plot.SIDES:
 			if _steps.get(cell + way, FAR) < FAR:
@@ -265,7 +273,36 @@ static func kind(cell: Vector2i) -> int:
 	if is_floor(cell):
 		return Hill.FLOOR
 	var out := Hill.kind_at(_hill, cell)
-	return Hill.ROCK if out >= Deposits.PART and is_quartz(Deposits.first_of(_hill, cell)) else out
+	return Hill.ROCK if out >= Deposits.PART and out != Hill.FALLEN and is_quartz(Deposits.first_of(_hill, cell)) else out
+
+
+# The three tiles just inside the mouth, where the rocks came down: see Hill.FALLEN.
+static func mouth() -> Array[Vector2i]:
+	return Plot.cells(Rect2i(int(MOUTH_FROM), int(MOUTH_Y) - 1, int(MOUTH_TO - MOUTH_FROM), 1))
+
+
+static func is_mouth(cell: Vector2i) -> bool:
+	return cell.y == int(MOUTH_Y) - 1 and cell.x >= int(MOUTH_FROM) and cell.x < int(MOUTH_TO)
+
+
+# Whether nobody can get in at all, with all three rocks still there. One gone's enough to squeeze past.
+static func is_shut() -> bool:
+	return mouth().all(is_fallen)
+
+
+# Whether there's still one of those rocks on a tile.
+static func is_fallen(cell: Vector2i) -> bool:
+	return is_mouth(cell) and kind(cell) == Hill.FALLEN
+
+
+# Whether it's the yard right in front of one of them, which it's spilled out over: solid as long as the rock's there.
+static func is_spill(cell: Vector2i) -> bool:
+	return cell.y == int(MOUTH_Y) and is_fallen(cell + Vector2i.UP)
+
+
+# What a tile of rock takes up, for how near someone is to it: one of those takes in where it's spilled to.
+static func takes_up(cell: Vector2i) -> Rect2i:
+	return Rect2i(cell, Vector2i(1, 2) if is_fallen(cell) else Vector2i.ONE)
 
 
 # Whether a deposit's quartz, from its first tile.
@@ -423,7 +460,7 @@ static func clear_line(from: Vector2, to: Vector2, is_walking := false) -> bool:
 
 
 static func _stops(cell: Vector2i, is_walking: bool) -> bool:
-	return is_rock(cell) and (is_walking or not _shown.has(cell))
+	return is_rock(cell) and (is_walking or not _shown.has(cell)) or is_walking and is_spill(cell)
 
 
 # In the stop's own format, for everything that draws a place: nothing's built here.
@@ -433,11 +470,11 @@ static func layout() -> Dictionary:
 	return _layout
 
 
-# What nobody can walk through, as the hill is now: the rock and the cattle grids.
+# What nobody can walk through, as the hill is now: the rock, the cattle grids, and what's in the yard.
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = InTheWay.new()
-		for grid in GRIDS:
+		for grid: Rect2i in GRIDS + [HUT, CART]:
 			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
 	return _blocked
@@ -446,7 +483,7 @@ static func blocked() -> Obstacles:
 # There's far too much rock to list, so it's asked about a tile at a time, and the hill goes far past where the stop's land would end.
 class InTheWay extends Obstacles:
 	func is_solid(cell: Vector2i) -> bool:
-		return Mine.is_rock(cell) or cells.has(cell)
+		return Mine.is_rock(cell) or cells.has(cell) or Mine.is_spill(cell)
 
 	func can_walk_on(cell: Vector2i) -> bool:
 		return not is_solid(cell)

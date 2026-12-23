@@ -1,14 +1,16 @@
 class_name Smelting
 extends RefCounted
 
-# Melting copper at a furnace and pouring it into bars. Nothing here ticks or writes: see Furnaces for the host's side and
+# Melting copper at a furnace and pouring it into bars, or with tin into one of Bert's moulds for a bronze tool. Nothing here ticks or writes: see Furnaces for the host's side and
 # FurnaceStrip for the work itself. Like an oven's tray, whether a bar's cool is worked out from the cook clock (Ages.cook_now),
 # so every PC gets the same and nothing's sent while they cool.
 #
-# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, the bars it'll make (BARS, for now), how many
-# are still in it, and how many of its QUARTERS have melted. moulds is the cook clock each full mould is cool at, first poured
+# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, what it'll make (BARS, or one of Things.ROUGH), how many
+# are still in it, and how many of its QUARTERS have melted. One for a tool has "by" too, whoever put its mould in. moulds is the cook clock each full mould is cool at, first poured
 # first, up to MOST. Both stay as they are for as long as nobody touches them. cools_for is the cook clock the last bar each
 # person poured is cool at, {name: when}, so theirs can be said to them wherever they've got to.
+# casting is the tool in Bert's mould, one at a time, {} for none: {"item", "by", "at"}, which rough tool, whose it is, as by the pot,
+# and the cook clock it's cool at. Bars can be made while one cools.
 
 const FURNACE := "furnace"
 # What goes in, NEEDS of them to a bar in any mix, the first used up first, with WOOD burnt for each bar. Ore goes in as it's dug.
@@ -29,6 +31,12 @@ const ON_IT := "%s is at the furnace"
 const POT_FIRST := "Pour what's in the pot first."
 const YOURS_ARE_COOL := "Your copper bars are cool."
 const BARS_FIRST := "Take the bars out first."
+const CAST_FIRST := "Take the tool out of its mould first."
+const YOURS_IS_COOL := "Your %s is cool. Take it out of the furnace."
+const LEAVE_IT := "Leave it to cool, then break it out"
+const LEAVE_THEIRS := "Leave it to cool. It's %s's"
+const BREAK_IT := "It's cool. Break it out"
+const IS_THEIRS := "That's %s's %s. Take it anyway?"
 
 
 static func is_furnace(build: Variant) -> bool:
@@ -41,6 +49,24 @@ static func pot(build: Dictionary) -> Dictionary:
 
 static func moulds(build: Dictionary) -> Array:
 	return build.get("moulds", [])
+
+
+static func casting(build: Dictionary) -> Dictionary:
+	return build.get("casting", {})
+
+
+static func is_cast_cool(build: Dictionary, now: float) -> bool:
+	return not casting(build).is_empty() and casting(build).at <= now
+
+
+# Whether what's in the pot is for a tool and not bars.
+static func is_for_tool(build: Dictionary) -> bool:
+	return pot(build).get("item", "") in Things.ROUGH
+
+
+# "pickaxe" for a rough one, or its mould.
+static func tool_word(item: String) -> String:
+	return Bronze.kind_of(item)
 
 
 # A copy of cools_for, to change.
@@ -68,8 +94,18 @@ static func _copper(has: Callable) -> int:
 
 # What this many bars use up, from what there is. Short of enough, the rest is asked for as the first of MELTS.
 static func takes(bars: int, has: Callable) -> Dictionary:
+	var out := _copper_for(bars * NEEDS, has)
+	out["wood"] = bars * WOOD
+	return out
+
+
+# The same for a tool, with this mould.
+static func cast_takes(mould: String, has: Callable) -> Dictionary:
+	return {mould: 1}.merged(_copper_for(Bronze.COPPER_NEEDS, has)).merged({Bronze.TIN: Bronze.TIN_NEEDS})
+
+
+static func _copper_for(left: int, has: Callable) -> Dictionary:
 	var out := {}
-	var left := bars * NEEDS
 	for item in MELTS:
 		var some := mini(left, has.call(item))
 		if some > 0:
@@ -77,8 +113,21 @@ static func takes(bars: int, has: Callable) -> Dictionary:
 			left -= some
 	if left > 0:
 		out[MELTS[0]] = out.get(MELTS[0], 0) + left
-	out["wood"] = bars * WOOD
 	return out
+
+
+# Bert's moulds that are to hand, the pickaxe's first.
+static func moulds_to_hand(has: Callable) -> Array:
+	return Things.MOULDS.filter(func(mould): return has.call(mould) > 0)
+
+
+# Why a tool can't go in with this mould just now, or "".
+static func why_not_cast(build: Dictionary, mould: String, has: Callable) -> String:
+	if not casting(build).is_empty():
+		return CAST_FIRST
+	if _copper(has) < Bronze.COPPER_NEEDS or has.call(Bronze.TIN) < Bronze.TIN_NEEDS:
+		return "Needs %s or ore, and %s, to make a bronze %s" % [Things.some(MELTS[0], Bronze.COPPER_NEEDS), Things.some(Bronze.TIN, Bronze.TIN_NEEDS), tool_word(mould)]
+	return "" if has.call(mould) > 0 else "You need the mould for it"
 
 
 # Which part of the work is next, leaving out bars to take: "load", "melt", "pour", or "wait" while every mould's full.
@@ -88,32 +137,71 @@ static func next(build: Dictionary) -> String:
 		return "load"
 	if in_pot.melted < QUARTERS:
 		return "melt"
-	return "pour" if moulds(build).size() < MOST else "wait"
+	var is_full := not casting(build).is_empty() if is_for_tool(build) else moulds(build).size() >= MOST
+	return "wait" if is_full else "pour"
 
 
 # Game minutes till the next bar's cool, or 0 with none cooling.
 static func minutes(build: Dictionary, now: float) -> int:
 	var hot := moulds(build).filter(func(at): return at > now)
-	return 0 if hot.is_empty() else maxi(ceili((hot.min() - now) / Day.SECONDS_AN_HOUR * 60.0), 1)
+	return 0 if hot.is_empty() else _minutes_to(hot.min(), now)
+
+
+static func _minutes_to(at: float, now: float) -> int:
+	return maxi(ceili((at - now) / Day.SECONDS_AN_HOUR * 60.0), 1)
+
+
+# "Your pickaxe", or "Jo's pickaxe", for what's in Bert's mould.
+static func whose_cast(build: Dictionary, me: String) -> String:
+	var it := casting(build)
+	return ("Your %s" if it.by == me else it.by + "'s %s") % tool_word(it.item)
+
+
+# How the tool in the mould's getting on, for me, or "" for none.
+static func cast_words(build: Dictionary, me: String, now: float) -> String:
+	if casting(build).is_empty():
+		return ""
+	if is_cast_cool(build, now):
+		return "%s is cool" % whose_cast(build, me)
+	return "%s is cooling. About %d minutes to go" % [whose_cast(build, me), _minutes_to(casting(build).at, now)]
 
 
 # What the hint says a click does. has is how many of an item I have to hand.
-static func words(build: Dictionary, has: Callable, now: float) -> String:
+static func words(build: Dictionary, has: Callable, now: float, me := "") -> String:
 	var cool := cool_ones(build, now)
 	if cool > 0:
 		return "Click to take out %s" % Things.some(BARS, cool)
+	if is_cast_cool(build, now) and casting(build).by == me:
+		return "Click to break out %s" % whose_cast(build, me).replace("Your", "your")
 	var to_go := minutes(build, now)
 	match next(build):
 		"melt":
 			return "Click to work the bellows"
 		"pour":
-			return "Click to pour %s" % Things.some(BARS, pot(build).bars)
+			return "Click to pour the bronze %s" % tool_word(pot(build).item) if is_for_tool(build) else "Click to pour %s" % Things.some(BARS, pot(build).bars)
 		"wait":
+			if is_for_tool(build):
+				return cast_words(build, me, now)
 			return "Bars cooling. About %d minutes to go" % to_go
-	var short := why_not_load(has)
+	var short := why_not_start(build, has)
 	if short == "":
 		return "Click to load the furnace"
-	return "Bars cooling. About %d minutes to go" % to_go if to_go > 0 else short
+	if to_go > 0:
+		return "Bars cooling. About %d minutes to go" % to_go
+	return cast_words(build, me, now) if not casting(build).is_empty() else short
+
+
+# What's missing for anything at all to go in, bars or a tool, or "". With a mould to hand it's what the tool needs that's said.
+static func why_not_start(build: Dictionary, has: Callable) -> String:
+	var short := why_not_load(has)
+	if short == "":
+		return ""
+	for mould in moulds_to_hand(has):
+		var why := why_not_cast(build, mould, has)
+		if why == "":
+			return ""
+		short = why
+	return short
 
 
 # What's missing for even one bar, or "".
@@ -125,7 +213,9 @@ static func why_not_load(has: Callable) -> String:
 static func why_not_lift(build: Dictionary) -> String:
 	if build.what != FURNACE:
 		return ""
-	return POT_FIRST if not pot(build).is_empty() else BARS_FIRST if not moulds(build).is_empty() else ""
+	if not pot(build).is_empty():
+		return POT_FIRST
+	return BARS_FIRST if not moulds(build).is_empty() else CAST_FIRST if not casting(build).is_empty() else ""
 
 
 # The furnaces of these ids whose last bar went cool between was and now, so each PC can say so once.
@@ -142,7 +232,14 @@ static func is_theirs_cool(state: Dictionary, furnaces: Array, name: String, was
 		return at > was and at <= now)
 
 
-# As a save opens: a pot or moulds that make no sense go, and so do any on something that isn't a furnace.
+# The same furnaces for the tools in Bert's moulds: those whose casting went cool between was and now.
+static func casts_cooled(state: Dictionary, furnaces: Array, was: float, now: float) -> Array:
+	return furnaces.filter(func(id):
+		var build: Variant = state.builds.get(id)
+		return is_furnace(build) and is_cast_cool(build, now) and casting(build).at > was)
+
+
+# As a save opens: a pot, a casting or moulds that make no sense go, and so do any on something that isn't a furnace.
 static func drop_bad(state: Dictionary) -> void:
 	# Nothing takes longer to cool than it would have if it had only just been poured.
 	var longest: float = state.get("cook_clock", 0.0) + COOLS
@@ -153,12 +250,22 @@ static func drop_bad(state: Dictionary) -> void:
 				build.erase("cools_for")
 		if build.has("pot"):
 			var one: Variant = build.pot
-			if build.what != FURNACE or not one is Dictionary or one.get("item") != BARS or not one.get("bars") is int \
+			if build.what != FURNACE or not one is Dictionary or not (one.get("item") == BARS or _is_someones_tool(one) and one.get("bars") == 1) or not one.get("bars") is int \
 					or not one.get("melted") is int or one.bars < 1 or one.bars > MOST or one.melted < 0 or one.melted > QUARTERS:
 				build.erase("pot")
+		if build.has("casting"):
+			var one: Variant = build.casting
+			if build.what != FURNACE or not one is Dictionary or not _is_someones_tool(one) or not (one.get("at") is float or one.get("at") is int):
+				build.erase("casting")
+			else:
+				one.at = minf(one.at, longest)
 		if build.has("moulds"):
 			if build.what != FURNACE or not build.moulds is Array:
 				build.erase("moulds")
 			else:
 				build.moulds = build.moulds.filter(func(at): return at is float or at is int).slice(0, MOST).map(func(at): return minf(at, longest))
 				build.moulds.sort()
+
+
+static func _is_someones_tool(one: Dictionary) -> bool:
+	return one.get("item") is String and one.item in Things.ROUGH and one.get("by") is String

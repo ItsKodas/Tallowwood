@@ -316,6 +316,10 @@ class TaskRow extends HBoxContainer:
 		add_child(_words)
 		set_process(false)
 
+	func say(words: String) -> void:
+		task.words = words
+		_words.text = words
+
 	# The box is drawn in chunky pixels, so it takes what they do now.
 	func widen(across: float) -> void:
 		var box := ceilf(BOX * Pixels.of(self))

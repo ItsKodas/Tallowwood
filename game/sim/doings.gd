@@ -14,7 +14,7 @@ const WORDS := {
 # Each of Messages.WORK a player can be at.
 const WORK := {
 	"axe": "Chopping wood", "pickaxe": "Breaking rock", "scythe": "Cutting grass", "hammer": "Building", "hoe": "Digging", "knife": "Making food",
-	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", Messages.THINKS: "Thinking",
+	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", "mallet": "At the anvil", Messages.THINKS: "Thinking",
 }
 const MAKING := "Making %s"
 const WALKING := "Walking"
@@ -109,7 +109,7 @@ static func lingers(words: String) -> bool:
 	return words in WORK.values()
 
 
-# What a player's doing. heard is what's known of them now, {work, held}, and has_moved whether they've gone anywhere since the last look.
+# What a player's doing. heard is what's known of them now, {work, held, position}, and has_moved whether they've gone anywhere since the last look.
 static func player_words(state: Dictionary, name: String, heard: Dictionary, has_moved: bool) -> String:
 	var person: Dictionary = state.people[name]
 	if Rescue.is_out(person):
@@ -120,7 +120,10 @@ static func player_words(state: Dictionary, name: String, heard: Dictionary, has
 		Town.RIDING:
 			return "In the cab"
 		Mine.IN_MINE:
-			return "Splitting a rock" if state.get("mine", MineState.none()).on.has(name) else "In the mine"
+			if state.get("mine", MineState.none()).on.has(name):
+				return "Splitting a rock"
+			var at: Variant = heard.get("position")
+			return "In the mine" if at is Vector2 and Mine.is_underground(Mine.to_local(at)) else "At the mine"
 	if person.get("asleep", false):
 		return "Asleep"
 	var holder := Larks.held_by(person)
