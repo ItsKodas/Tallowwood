@@ -19,8 +19,6 @@ const TAKE_DOWN := "take_down"
 const TAKE_PIECE := "take_piece"
 # Clear soil, or what's growing in it. place: {cell, what}, with what growing there when it was asked.
 const CLEAR_SOIL := "clear_soil"
-# Clear a friend's plans, which takes being close by. place: {rect, who}, rect in half tiles as Edges names them.
-const UNPLAN := "unplan"
 # Work at a planned move: packing it up where it is, then setting it up where it's going. place: {move}, the move's id.
 const SHIFT := "shift"
 
@@ -34,6 +32,7 @@ const CLEAR_OF_MOVE := Walking.ELBOW + 0.1
 const CANT_GET_THERE := "Can't get there"
 const FAR_STORAGE := "%s in storage too far away: carry some"
 const WALKING := "walking"
+const FETCHING := "fetching %s"
 const BUILDING := "building"
 const STOPPED := "Stopped while you were away"
 const COUNTDOWN := "Stopping in %d s: move the mouse"
@@ -43,15 +42,16 @@ const MOST_NEAREST := 64
 # What's in the way on the land, which may change when anything's built, taken down or moved.
 const _LAND_REASONS := [Homestead.CLEAR_IT, Homestead.NOT_CLEAR, Homestead.SOMEONE_THERE, Carpentry.FLOOR_FIRST,
 	Carpentry.WALLS_FIRST, Farming.GROWING, Carpentry.NO_FIRES, Carpentry.ON_A_FLOOR, Carpentry.MOVE_IT_FIRST,
-	Homestead.TOO_FAR, Homestead.BEHIND_WALL]
+	Homestead.TOO_FAR, Homestead.BEHIND_WALL, Hung.NO_ROOF, Hung.NO_WALL, Hung.ROOF_FIRST, Hung.WALL_FIRST]
 const _SHORT := {
 	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
 	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
 	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
+	Hung.NO_ROOF: "no roof there", Hung.NO_WALL: "no wall there", Hung.ROOF_FIRST: "roof first", Hung.WALL_FIRST: "wall first",
 	# What holds a planned move up.
 	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
-	Shifting.NOT_YOURS: "needs a mark", Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
+	Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
 	Shifting.NO_FLOOR: "wall left bare", Shifting.WHATS_ON: "move what's on it", Shifting.PATH: "path there",
 	Homestead.PLANNED: "planned there", Shifting.MOVE_HERE: "move planned there", Shifting.FINISH_FIRST: "finish it first",
 	Shifting.ALREADY: "already moving", Shifting.CAR_PARKS: "car park piece",
@@ -67,13 +67,20 @@ var _keys := {}
 var _serial := 0
 
 
-# Where a build or a planned build is, as a job keeps it.
+# Where a build or a planned build is, as a job keeps it. A stockpile's only a stockpile, so a job on one goes on whatever's
+# chosen to go in it meanwhile.
 static func place_of(build: Dictionary) -> Dictionary:
 	var out := {}
 	for field in _BUILD_FIELDS:
 		if build.has(field):
 			out[field] = build[field]
+	if out.has("what"):
+		out.what = _kind_of(out.what)
 	return out
+
+
+static func _kind_of(what: String) -> String:
+	return Things.BLANK_PILE if Things.BUILDS.has(what) and Things.is_stockpile(what) else what
 
 
 static func key_of(job: Dictionary) -> String:
@@ -189,16 +196,6 @@ func clear() -> void:
 	_keys.clear()
 
 
-# A friend came back under a new name: clearing their plans still finds them.
-func renamed(from: String, to: String) -> void:
-	for job in list:
-		if job.kind == UNPLAN and job.place.get("who") == from:
-			job.place.who = to
-	_keys.clear()
-	for job in list:
-		_keys[key_of(job)] = true
-
-
 # Drops what's done. A planned build someone has started stays where it is on the list, as something to finish.
 func prune(state: Dictionary) -> void:
 	var kept: Array[Dictionary] = []
@@ -232,12 +229,6 @@ static func is_done(state: Dictionary, job: Dictionary) -> bool:
 			return Carpentry.piece_at(state, place.at).get("what", "") != place.what
 		CLEAR_SOIL:
 			return not state.soil.has(place.cell) or state.soil[place.cell].get("what", "") != place.what
-		# A name that's nobody's now was just renamed: the host has the new name already, and the job follows it once
-		# the change is heard.
-		UNPLAN:
-			if not state.get("people", {}).has(place.who):
-				return false
-			return _friends_plans_in(state, place).is_empty() and _friends_wants_in(state, place).is_empty()
 		# Moved, or called off.
 		SHIFT:
 			return not state.get("moves", {}).has(place.move)
@@ -347,13 +338,69 @@ static func reason(state: Dictionary, me: String, job: Dictionary, host_why: Str
 	return host_why
 
 
+# Fetching what a job's short of from storage too far from it: {id, item, many, goals}, the storage, what to take, as
+# many as the jobs on the list want of it (what fits comes), and the cells to stand at for it. {} if it's not short of
+# something that's in storage somewhere, or nowhere it's kept can be stood by, or it's in skip. From the back store
+# first, nearest to spot first, then the shop's; never a pallet, which is for putting away. Only jobs short of it count,
+# and out of build mode only those in the budget.
+static func fetch_for(state: Dictionary, me: String, job: Dictionary, list: Array, spot: Vector2, blocked: Obstacles, in_build := true, skip := {}) -> Dictionary:
+	var cost := cost_of(state, job)
+	var at := middle(state, job)
+	var item := ""
+	for one in cost:
+		if Homestead.has_of(state, me, at, one) < cost[one]:
+			item = one
+			break
+	if item == "" or skip.has(item):
+		return {}
+	var many := 0
+	for other: Dictionary in list:
+		if not (other.why == "" or _is_goods(other.why) or other.serial == job.serial) or not (in_build or other.in_budget):
+			continue
+		var wants: int = cost_of(state, other).get(item, 0)
+		if wants > 0 and Homestead.has_of(state, me, middle(state, other), item) < wants:
+			many += wants
+	many -= Carry.count(state.people[me], item)
+	if many <= 0:
+		return {}
+	var ids: Array = state.builds.keys().filter(func(id):
+		var build: Dictionary = state.builds[id]
+		return build.has("slots") and build.get("left", 0) <= 0 and not build.what in Kitchen.PLATES_FROM and build.what != "pallet" and Bag.count(build.slots, item) > 0)
+	var key := func(id: int) -> Array: return [Zones.zone_of(state, id) != 0, Plot.far_from(spot, Plot.area(state.builds[id]))]
+	ids.sort_custom(func(a, b): return key.call(a) < key.call(b))
+	for id in ids:
+		var goals := _fetch_goals(state.builds[id], blocked)
+		if not goals.is_empty():
+			return {"id": id, "item": item, "many": many, "goals": goals}
+	return {}
+
+
+# Where my character can stand to take from this: in reach, with nothing but air between.
+static func _fetch_goals(build: Dictionary, blocked: Obstacles) -> Dictionary:
+	var area := Plot.area(build)
+	var reach := Homestead.REACH - STAND_IN
+	var out := {}
+	for cell in Plot.cells(area.grow(ceili(reach) + 1)):
+		if area.has_point(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+			continue
+		var spot := Vector2(cell) + Vector2.ONE * 0.5
+		if Plot.far_from(spot, area) <= reach and Plot.is_at_side(spot, build) and Homestead.is_clear_to_build(spot, build, blocked):
+			out[cell] = true
+	return out
+
+
 # The few words the job sheet has room for. Pointing at the line shows the whole reason.
 static func short_words(why: String) -> String:
 	if _SHORT.has(why):
 		return _SHORT[why]
 	if why.begins_with("Needs ") and why.ends_with("."):
 		return "short " + why.trim_prefix("Needs ").trim_suffix(".").replace(" more ", " ")
+	if not why.ends_with(" in storage too far away: carry some"):
+		return "can't do it"
+	# Pastries are never a build's cost, so they're skipped.
 	for item in Things.ITEMS:
+		if Pastries.is_pastry(item):
+			continue
 		if why == FAR_STORAGE % Things.ITEMS[item].name:
 			return "%s too far away" % Things.ITEMS[item].name.to_lower()
 	return "can't do it"
@@ -438,8 +485,6 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 			return Edges.middle(place.at)
 		CLEAR_SOIL:
 			return Vector2(place.cell) + Vector2.ONE * 0.5
-		UNPLAN:
-			return (Vector2(place.rect.position) + Vector2(place.rect.size) * 0.5) / 2.0
 		SHIFT:
 			var rect := end_rect(_state, job)
 			return Vector2(rect.position) + Vector2(rect.size) * 0.5
@@ -450,13 +495,11 @@ static func middle(_state: Dictionary, job: Dictionary) -> Vector2:
 # for a build, with nothing but air between. Never on a floor being laid or a build's own tiles, nor where a wall is going
 # up. Never somewhere a wall going up would shut it in. Goals are always the middles of tiles, and a wall's strip never
 # reaches a tile's middle, so nobody stands where a wall is going up.
-# near is where my character is: clearing a friend's plans looks for somewhere to stand by the nearest of them still there, so
-# a long line or a wide area is cleared a stretch at a time.
-static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near := Vector2.INF) -> Dictionary:
+static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dictionary:
 	if job.kind == SHIFT:
 		return _shift_goals(state, job, blocked)
 	var place: Dictionary = job.place
-	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS or job.kind == UNPLAN else Homestead.REACH) - STAND_IN
+	var reach := (Homestead.BUILD_REACH if job.kind in _TAKE_DOWNS else Homestead.REACH) - STAND_IN
 	var at: Vector2i = Carpentry.first_for(state, place.at) if job.kind == PIECE and state.plans.has(place.at) else place.get("at", Vector2i.ZERO)
 	var own := {}
 	if job.kind in [WANT, FINISH, TAKE_DOWN]:
@@ -464,20 +507,10 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near :
 			own[cell] = true
 	elif job.kind == PIECE and Edges.is_cell(at):
 		own[Edges.cell_of(at)] = true
-	var targets: Array = []
-	if job.kind == UNPLAN:
-		targets = _friends_plans_in(state, place) + _friends_wants_in(state, place).map(func(id): return Plot.area(state.wanted[id]))
 	var shut := {}
 	if job.kind == PIECE and Edges.is_edge(place.at) and state.plans.has(place.at) and Things.PIECES[state.plans[place.at].what].stops:
 		shut = _shut_in_by(place.at, blocked)
 	var middle := middle(state, job)
-	if job.kind == UNPLAN and not targets.is_empty():
-		var nearest: Variant = targets[0]
-		if near != Vector2.INF:
-			for one in targets:
-				if (Plot.far_from(near, one) if one is Rect2i else Pieces.far_from(near, one)) < (Plot.far_from(near, nearest) if nearest is Rect2i else Pieces.far_from(near, nearest)):
-					nearest = one
-		middle = Vector2(nearest.get_center()) if nearest is Rect2i else Edges.middle(nearest)
 	var out := {}
 	var most := ceili(reach) + 2
 	var from := Vector2i(middle.floor())
@@ -487,7 +520,7 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles, near :
 			if own.has(cell) or shut.has(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
 				continue
 			var spot := Vector2(cell) + Vector2.ONE * 0.5
-			if _can_reach(state, job, at, targets, spot, reach, blocked):
+			if _can_reach(state, job, at, spot, reach, blocked):
 				out[cell] = true
 	return out
 
@@ -512,7 +545,7 @@ static func _shift_goals(state: Dictionary, job: Dictionary, blocked: Obstacles)
 	return out
 
 
-static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, targets: Array, spot: Vector2, reach: float, blocked: Obstacles) -> bool:
+static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, spot: Vector2, reach: float, blocked: Obstacles) -> bool:
 	var place: Dictionary = job.place
 	match job.kind:
 		PIECE, TAKE_PIECE:
@@ -520,9 +553,6 @@ static func _can_reach(_state: Dictionary, job: Dictionary, at: Vector2i, target
 		CLEAR_SOIL:
 			var rect := Rect2i(place.cell, Vector2i.ONE)
 			return Plot.far_from(spot, rect) <= reach and Homestead.is_clear_to(spot, rect, blocked)
-		# Pieces are where they are on the edges, and planned builds are the tiles they cover.
-		UNPLAN:
-			return targets.any(func(one): return (Plot.far_from(spot, one) if one is Rect2i else Pieces.far_from(spot, one)) <= reach)
 	return Plot.far_from(spot, Plot.area(place)) <= reach and Homestead.is_clear_to_build(spot, place, blocked)
 
 
@@ -557,16 +587,6 @@ static func _shut_in_by(at: Vector2i, blocked: Obstacles) -> Dictionary:
 	return seen[small]
 
 
-# My friend's plans in an UNPLAN job's rectangle.
-static func _friends_plans_in(state: Dictionary, place: Dictionary) -> Array:
-	return state.plans.keys().filter(func(at): return place.rect.has_point(at) and state.plans[at].by == place.who)
-
-
-static func _friends_wants_in(state: Dictionary, place: Dictionary) -> Array:
-	return state.wanted.keys().filter(func(id):
-		return state.wanted[id].by == place.who and place.rect.has_point(Edges.of_cell(Plot.area(state.wanted[id]).position)))
-
-
 static func _wanted_at(state: Dictionary, place: Dictionary) -> int:
 	for id in state.wanted:
 		if _is_at(state.wanted[id], place):
@@ -582,7 +602,7 @@ static func _build_at(state: Dictionary, place: Dictionary) -> int:
 
 
 static func _is_at(build: Dictionary, place: Dictionary) -> bool:
-	return build.get("what") == place.what and Homestead.same_place(build, place)
+	return _kind_of(build.get("what", "")) == place.what and Homestead.same_place(build, place)
 
 
 static func _is_floor(state: Dictionary, job: Dictionary) -> bool:
@@ -596,7 +616,7 @@ static func _cells_of(job: Dictionary) -> Array:
 			return [Edges.cell_of(job.place.at)] if Edges.is_cell(job.place.at) else Array(Edges.sides(job.place.at))
 		CLEAR_SOIL:
 			return [job.place.cell]
-		UNPLAN, SHIFT:
+		SHIFT:
 			return []
 	return Array(Plot.cells_of(job.place))
 

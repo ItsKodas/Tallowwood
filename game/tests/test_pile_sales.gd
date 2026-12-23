@@ -43,11 +43,12 @@ func test_no_stockpile_sells(t):
 	var piles := {}
 	var x := 12
 	for what in Things.BUILDS:
-		if not Things.is_stockpile(what):
+		# One nobody's chosen anything for holds nothing, and there's no room by the box for the copper ones.
+		if Things.piled_in(what) in ["", "copper_bits", "copper_ore"]:
 			continue
 		land.stand(SAM, Vector2(x + 1.5, 6.5))
 		var id := build(SAM, what, Vector2i(x, 4))
-		var item: String = Things.BUILDS[what].only[0]
+		var item: String = Things.piled_in(what)
 		give(SAM, {item: 20})
 		land.request(SAM, "store_matching", {"id": id})
 		t.eq([Zones.zone_of(land.state, id), Bag.count(land.state.builds[id].slots, item)], [Zones.zone_of(land.state, box), 20], what)
@@ -57,7 +58,7 @@ func test_no_stockpile_sells(t):
 	for item in piles:
 		t.eq(land.request(SAM, "till_sells", {"id": box, "what": item, "is_on": true}), "", item)
 	t.eq(Homestead.on_offer(land.state), {}, "")
-	t.eq(piles.values().map(func(id): return land.sell(Things.BUILDS[land.state.builds[id].what].only[0], 1, id, Vector2.ZERO)), piles.values().map(func(_id): return 0), "")
+	t.eq(piles.values().map(func(id): return land.sell(Things.piled_in(land.state.builds[id].what), 1, id, Vector2.ZERO)), piles.values().map(func(_id): return 0), "")
 
 
 # Saves from before zones: stockpiles of what drivers buy, which all started out private, go in a shop once, and any made

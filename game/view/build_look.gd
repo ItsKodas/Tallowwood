@@ -10,9 +10,19 @@ const JOINED := ["fence", "wall"]
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace"]
+# The bare earth inside a stockpile that's for nothing yet.
+const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
+# The middle of a copper lamp's glass, where its light comes from.
+const COPPER_LAMP_AT := Vector3(0.0, 1.66, -0.36)
+# The same for the lamps that hang and the candle's flame.
+const HANGING_LAMP_AT := Vector3(0.0, 1.4, 0.0)
+const WALL_LAMP_AT := Vector3(0.0, 1.3, -0.27)
+const CANDLE_AT := Vector3(0.0, 0.26, 0.0)
+# What each lamp that hangs is fixed by. The ceiling's is as high as the walls, so it isn't cut away with the roof.
+const HUNG_BY := {"hanging_lamp": Vector3(0.0, 1.92, 0.0), "wall_lamp": Vector3(0.0, 1.38, -0.42)}
 
 
 # Pulled up over whoever's asleep in it, from the foot. Its z is 0 at the foot and goes back towards the pillow.
@@ -86,6 +96,39 @@ static func mesh(what: String, joins := 0) -> Mesh:
 		if what == "hotbox":
 			_glaze(out, _hotbox_glass())
 		return out)
+
+
+# A finished hand mill is drawn as its stand and, on its own so it can turn, its top stone with the crank. See Builds.
+static func mill_stand() -> Mesh:
+	return Blocks.keep("mill stand", func():
+		var blocks := Blocks.new()
+		_mill_stand(blocks)
+		return blocks.mesh(Blocks.work()))
+
+
+static func mill_top() -> Mesh:
+	return Blocks.keep("mill top", func():
+		var blocks := Blocks.new()
+		_mill_top(blocks)
+		return blocks.mesh(Blocks.work()))
+
+
+# Two millstones on a timber stand, with a spout at the front for the flour.
+static func _mill_stand(blocks: Blocks) -> void:
+	for x in [-0.26, 0.26]:
+		for z in [-0.26, 0.26]:
+			blocks.box(Vector3(x, 0.25, z), Vector3(0.08, 0.5, 0.08), Paint.TIMBER)
+	blocks.box(Vector3(0.0, 0.52, 0.0), Vector3(0.66, 0.06, 0.66), Paint.SLATS)
+	blocks.tube(Vector3(0.0, 0.55, 0.0), 0.1, 0.27, 0.27, Paint.STONES[1], 8)
+	blocks.box(Vector3(0.0, 0.58, -0.3), Vector3(0.1, 0.05, 0.12), Paint.CUT_WOOD)
+
+
+# The top stone and the crank on it, round the middle of the stand, where it turns.
+static func _mill_top(blocks: Blocks) -> void:
+	blocks.tube(Vector3(0.0, 0.65, 0.0), 0.1, 0.25, 0.25, Paint.STONES[0], 8)
+	blocks.box(Vector3(0.0, 0.76, 0.0), Vector3(0.08, 0.02, 0.08), Paint.IRON)
+	blocks.box(Vector3(0.17, 0.84, 0.0), Vector3(0.04, 0.18, 0.04), Paint.TIMBER_SHADE)
+	blocks.box(Vector3(0.08, 0.76, 0.0), Vector3(0.2, 0.03, 0.04), Paint.IRON)
 
 
 # Glass sides as a second part of the mesh, in window glass, so what's inside shows through. Its own colour is only for a
@@ -196,14 +239,19 @@ static func spaces(what: String) -> Array[AABB]:
 			for y in 4:
 				for x in 2:
 					out.append(AABB(Vector3(-0.88 + x * 0.9, 0.16 + y * 0.46, -0.3), Vector3(0.84, 0.34, 0.56)))
+		"tall_shelves":
+			for y in 4:
+				for x in 4:
+					out.append(AABB(Vector3(-0.88 + x * 0.445, 0.16 + y * 0.46, -0.3), Vector3(0.42, 0.34, 0.56)))
 	return out
 
 
 static func contents(what: String, slots: Array) -> Mesh:
 	if Things.is_stockpile(what):
-		var item: String = Things.BUILDS[what].only[0]
+		var item := Things.piled_in(what)
 		var most: int = Things.BUILDS[what].slots * Things.STACK
-		return heap(item, ceili(float(Bag.count(slots, item)) * GoodsLook.HEAP / most))
+		var many := Bag.count(slots, item)
+		return heap(item, 0 if many == 0 else maxi(ceili(float(many) * GoodsLook.HEAP / most), GoodsLook.LEAST_HEAP))
 	var blocks := Blocks.new()
 	var room := spaces(what)
 	for i in slots.size():
@@ -212,10 +260,14 @@ static func contents(what: String, slots: Array) -> Mesh:
 	return blocks.mesh(Blocks.vivid())
 
 
+# An empty one has a few loose pieces lying in it, so it's plain what goes there.
 static func heap(item: String, pieces: int) -> Mesh:
 	return Blocks.keep("heap %s %d" % [item, pieces], func():
 		var blocks := Blocks.new()
-		GoodsLook.heap(blocks, item, pieces)
+		if pieces > 0:
+			GoodsLook.heap(blocks, item, pieces)
+		elif item != "":
+			GoodsLook.strays(blocks, item)
 		return blocks.mesh(Blocks.vivid()))
 
 
@@ -234,7 +286,7 @@ static func _bay(blocks: Blocks, long: float) -> void:
 static func _make(what: String, joins: int) -> Blocks:
 	var blocks := Blocks.new()
 	if Things.is_stockpile(what):
-		_stockpile(blocks, Things.BUILDS[what].only[0])
+		_stockpile(blocks, Things.piled_in(what))
 		return blocks
 	match what:
 		"parking_bay", "long_bay":
@@ -277,6 +329,19 @@ static func _make(what: String, joins: int) -> Blocks:
 			# Boards across the back, with a gap between.
 			for y in 5:
 				blocks.box(Vector3(0.0, 0.25 + y * 0.375, 0.36), Vector3(1.9, 0.35, 0.03), Paint.SLATS_SHADE if y % 2 == 0 else Paint.TIMBER)
+		"tall_shelves":
+			# No higher than shelves, as a roof has to clear them, but with a stack for every hand's width. Copper pipe for posts,
+			# braced across the back where the other has boards.
+			for x in [-0.92, 0.92]:
+				for z in [-0.33, 0.33]:
+					blocks.tube(Vector3(x, 0.0, z), 1.98, 0.045, 0.045, GoodsLook.COPPER, 8)
+					for y in 5:
+						blocks.tube(Vector3(x, 0.06 + y * 0.46, z), 0.12, 0.06, 0.06, GoodsLook.COPPER_SHADE, 8)
+			for y in 5:
+				blocks.box(Vector3(0.0, 0.12 + y * 0.46, 0.0), Vector3(1.84, 0.06, 0.68), Paint.SLATS if y < 4 else Paint.SLATS_SHADE)
+				blocks.box(Vector3(0.0, 0.13 + y * 0.46, -0.35), Vector3(1.8, 0.08, 0.03), GoodsLook.COPPER_SHINE)
+			for side in [-1.0, 1.0]:
+				blocks.box(Vector3(0.0, 1.04, 0.35), Vector3(0.05, 2.5, 0.025), GoodsLook.COPPER_SHADE, Basis(Vector3.BACK, side * 0.79))
 		"sign":
 			for x in [-0.7, 0.7]:
 				blocks.box(Vector3(x, 0.95, 0.06), Vector3(0.13, 1.9, 0.13), Paint.TIMBER)
@@ -310,6 +375,39 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.28, 0.81, 0.06), Vector3(1.0, 0.06, 0.2), Paint.CUT_WOOD)
 			blocks.box(Vector3(0.1, 0.9, 0.08), Vector3(0.03, 0.16, 0.46), Paint.STEEL)
 			blocks.box(Vector3(0.1, 0.96, -0.2), Vector3(0.07, 0.16, 0.14), Paint.BLANKET)
+		"hand_mill":
+			_mill_stand(blocks)
+			_mill_top(blocks)
+		"scrap_bay":
+			# Boards on the ground with low sides, open at the front, and a sign up on two posts at the back that drivers can see.
+			# It's open under the sign, so what's on the bay shows from behind too.
+			for i in 5:
+				blocks.box(Vector3(0.0, 0.04, -0.76 + i * 0.38), Vector3(1.9, 0.08, 0.36), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+			# A canvas sheet over them, which copper shows up on.
+			blocks.box(Vector3(0.0, 0.085, -0.02), Vector3(1.74, 0.02, 1.7), Paint.CANVAS)
+			blocks.box(Vector3(0.0, 0.15, 0.93), Vector3(1.94, 0.14, 0.07), Paint.SLATS)
+			for x in [-0.93, 0.93]:
+				blocks.box(Vector3(x, 0.15, 0.1), Vector3(0.08, 0.14, 1.6), Paint.SLATS)
+			# Its words are painted on by Builds.
+			for x in [-0.84, 0.84]:
+				blocks.box(Vector3(x, MetalLook.SIGN_AT.y / 2.0, 0.93), Vector3(0.1, MetalLook.SIGN_AT.y, 0.08), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, MetalLook.SIGN_AT.y, 0.89), Vector3(MetalLook.SIGN_SIZE.x + 0.08, MetalLook.SIGN_SIZE.y + 0.08, 0.05), Paint.TIMBER)
+		"furnace":
+			# A brick block with a dark mouth, a chimney at one end and a stone ledge at the other.
+			blocks.box(Vector3(-0.4, 0.5, 0.0), Vector3(1.1, 1.0, 0.86), Paint.BRICKS[0])
+			blocks.box(Vector3(-0.4, 1.04, 0.0), Vector3(1.16, 0.08, 0.92), Paint.STONES[0])
+			blocks.box(Vector3(-0.4, 0.5, -0.44), Vector3(0.5, 0.4, 0.02), Color("2a1d18"))
+			blocks.box(Vector3(-0.7, 1.4, 0.2), Vector3(0.3, 0.7, 0.3), Paint.BRICKS[2])
+			blocks.box(Vector3(0.55, 0.25, 0.0), Vector3(0.76, 0.5, 0.8), Paint.STONES[1])
+			MetalLook.empty_moulds(blocks)
+		"oven":
+			# A brick dome on a brick base, with a dark mouth at the front and a little chimney.
+			blocks.box(Vector3(0.0, 0.3, 0.0), Vector3(0.9, 0.6, 0.8), Paint.BRICKS[0])
+			blocks.box(Vector3(0.0, 0.62, 0.0), Vector3(0.92, 0.06, 0.82), Paint.STONES[0])
+			blocks.lump(Vector3(0.0, 0.9, 0.04), Vector3(0.8, 0.56, 0.72), Paint.BRICKS[1], 8)
+			blocks.box(Vector3(0.0, 0.8, -0.33), Vector3(0.34, 0.2, 0.06), Paint.BRICKS[2])
+			blocks.box(Vector3(0.0, 0.78, -0.36), Vector3(0.24, 0.14, 0.02), Color("2a1d18"))
+			blocks.box(Vector3(0.18, 1.22, 0.18), Vector3(0.12, 0.3, 0.12), Paint.BRICKS[2])
 		"gravel_path":
 			blocks.box(Vector3(0.0, 0.01, 0.0), Vector3(1.0, 0.03, 1.0), Color("b9a891"))
 			for i in 9:
@@ -471,6 +569,38 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.72, -0.16), Vector3(0.09, 0.09, 0.4), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.48, -0.3), Vector3(0.22, 0.28, 0.22), Blocks.lamp(Paint.LAMP))
 			blocks.box(Vector3(0.0, 1.64, -0.3), Vector3(0.28, 0.06, 0.28), Paint.IRON)
+		"hanging_lamp":
+			# A glass under a wide limewashed timber shade, on a rope.
+			blocks.box(Vector3(0.0, 1.9, 0.0), Vector3(0.16, 0.04, 0.16), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 1.76, 0.0), Vector3(0.035, 0.26, 0.035), Paint.ROPE)
+			blocks.tube(Vector3(0.0, 1.51, 0.0), 0.14, 0.23, 0.07, Paint.CHINA.darkened(0.12), 8)
+			blocks.tube(Vector3(0.0, 1.49, 0.0), 0.025, 0.24, 0.24, Paint.SLATS, 8)
+			blocks.tube(HANGING_LAMP_AT + Vector3.DOWN * 0.08, 0.17, 0.08, 0.12, Blocks.lamp(Paint.LAMP), 8)
+		"wall_lamp":
+			# A board on the wall, with a glass hung off its arm.
+			blocks.box(Vector3(0.0, 1.38, -0.405), Vector3(0.16, 0.42, 0.03), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 1.52, -0.31), Vector3(0.06, 0.06, 0.2), Paint.TIMBER)
+			blocks.box(WALL_LAMP_AT + Vector3.UP * 0.15, Vector3(0.23, 0.04, 0.23), Paint.TIMBER_SHADE)
+			blocks.box(WALL_LAMP_AT, Vector3(0.17, 0.26, 0.17), Blocks.lamp(Paint.LAMP))
+			blocks.box(WALL_LAMP_AT + Vector3.DOWN * 0.145, Vector3(0.2, 0.03, 0.2), Paint.TIMBER_SHADE)
+		"candle":
+			# In a turned timber dish.
+			blocks.tube(Vector3.ZERO, 0.025, 0.07, 0.1, Paint.TIMBER, 8)
+			blocks.tube(Vector3(0.0, 0.025, 0.0), 0.02, 0.1, 0.11, Paint.SLATS, 8)
+			blocks.tube(Vector3(0.0, 0.03, 0.0), 0.17, 0.045, 0.04, Paint.CHINA, 6)
+			blocks.tube(Vector3(0.0, 0.2, 0.0), 0.1, 0.035, 0.008, Blocks.lamp(Paint.LAMP), 6)
+		"copper_lamp":
+			# A pipe with a swan neck, and a round glass under a wide copper hat.
+			blocks.tube(Vector3.ZERO, 0.1, 0.11, 0.08, GoodsLook.COPPER_SHADE, 8)
+			blocks.tube(Vector3(0.0, 0.1, 0.0), 1.9, 0.05, 0.05, GoodsLook.COPPER, 8)
+			blocks.tube(Vector3(0.0, 0.9, 0.0), 0.07, 0.068, 0.068, GoodsLook.COPPER_SHADE, 8)
+			blocks.box(Vector3(0.0, 2.05, -0.08), Vector3(0.08, 0.08, 0.24), GoodsLook.COPPER, Basis(Vector3.RIGHT, 0.7))
+			blocks.box(Vector3(0.0, 2.11, -0.25), Vector3(0.08, 0.08, 0.26), GoodsLook.COPPER)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.3, 0.16, 0.035, 0.035, GoodsLook.COPPER_SHADE, 6)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.17, 0.15, 0.25, 0.06, GoodsLook.COPPER, 10)
+			blocks.tube(COPPER_LAMP_AT + Vector3.UP * 0.15, 0.025, 0.26, 0.26, GoodsLook.COPPER_SHINE, 10)
+			blocks.tube(COPPER_LAMP_AT + Vector3.DOWN * 0.15, 0.3, 0.1, 0.15, Blocks.lamp(Paint.LAMP), 8)
+			blocks.tube(COPPER_LAMP_AT + Vector3.DOWN * 0.19, 0.05, 0.05, 0.11, GoodsLook.COPPER_SHADE, 8)
 		"bench":
 			# As high as their knees. See Folks.SEATS.
 			blocks.box(Vector3(0.0, 0.24, -0.05), Vector3(1.8, 0.08, 0.44), Paint.SLATS)
@@ -504,8 +634,21 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.06, 0.54, 0.0), Vector3(0.24, 0.035, 0.035), BRASS.darkened(0.25), Basis(Vector3.BACK, 0.3))
 			blocks.box(Vector3(0.17, 0.585, 0.0), Vector3(0.05, 0.05, 0.05), Paint.STEEL)
 			blocks.box(Vector3(0.0, 0.53, 0.0), Vector3(0.04, 0.06, 0.04), Paint.IRON)
+		"wide_sprinkler":
+			# Taller than the other, on a round footing, with four long arms that spin and a nozzle turned up on the end of each.
+			blocks.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.42, 0.12, 0.4), Paint.STONES[1], 7)
+			blocks.tube(Vector3(0.0, 0.08, 0.0), 0.56, 0.045, 0.04, GoodsLook.COPPER, 8)
+			blocks.tube(Vector3(0.0, 0.3, 0.0), 0.06, 0.062, 0.062, GoodsLook.COPPER_SHADE, 8)
+			blocks.tube(Vector3(0.0, 0.62, 0.0), 0.1, 0.09, 0.07, GoodsLook.COPPER_SHADE, 8)
+			blocks.lump(Vector3(0.0, 0.75, 0.0), Vector3.ONE * 0.1, GoodsLook.COPPER_SHINE, 6)
+			for i in 4:
+				var way := Basis(Vector3.UP, PI / 4.0 + i * PI / 2.0)
+				blocks.box(way * Vector3(0.18, 0.67, 0.0), Vector3(0.3, 0.045, 0.045), GoodsLook.COPPER, way)
+				blocks.box(way * Vector3(0.33, 0.7, 0.03), Vector3(0.055, 0.1, 0.07), GoodsLook.COPPER_SHINE, way)
 		"bell":
 			GoodsLook.bell(blocks, Vector3.ZERO)
+		"crockery", "tea_towels":
+			GoodsLook.kitchen_piece(blocks, what, Vector3.ZERO)
 		"planter":
 			blocks.box(Vector3(0.0, 0.18, 0.0), Vector3(0.9, 0.36, 0.6), Paint.SLATS_SHADE)
 			blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.8, 0.04, 0.5), Paint.TIMBER_SHADE)
@@ -518,7 +661,10 @@ static func _make(what: String, joins: int) -> Blocks:
 
 # Bearers to keep it off the ground, with posts to hold up what would roll, or low boards round what would spill.
 static func _stockpile(blocks: Blocks, item: String) -> void:
-	if item in ["stone", "gravel"]:
+	if item == "":
+		_blank_stockpile(blocks)
+		return
+	if item in ["stone", "gravel", "copper_bits", "copper_ore"]:
 		for z in [-0.92, 0.92]:
 			blocks.box(Vector3(0.0, 0.13, z), Vector3(2.94, 0.26, 0.1), Paint.TIMBER)
 		for x in [-1.42, 1.42]:
@@ -534,6 +680,21 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 		for x in [-1.44, 1.44]:
 			for z in [-0.6, 0.6]:
 				blocks.box(Vector3(x, high / 2.0, z), Vector3(0.1, high, 0.1), Paint.TIMBER)
+
+
+const PEGS_HIGH := 0.5
+
+
+# One that's for nothing yet: a bare patch pegged out with rope.
+static func _blank_stockpile(blocks: Blocks) -> void:
+	blocks.box(Vector3(0.0, 0.015, 0.0), Vector3(2.8, 0.03, 1.8), PEGGED_GROUND)
+	for x in [-1.4, 1.4]:
+		for z in [-0.9, 0.9]:
+			blocks.box(Vector3(x, PEGS_HIGH / 2.0, z), Vector3(0.1, PEGS_HIGH, 0.1), Paint.TIMBER)
+	for z in [-0.9, 0.9]:
+		blocks.box(Vector3(0.0, 0.4, z), Vector3(2.8, 0.045, 0.045), Paint.ROPE)
+	for x in [-1.4, 1.4]:
+		blocks.box(Vector3(x, 0.4, 0.0), Vector3(0.045, 0.045, 1.8), Paint.ROPE)
 
 
 # A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip

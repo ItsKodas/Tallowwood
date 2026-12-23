@@ -3,7 +3,77 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.11.0 (22 December 2026)
+
+- The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to
+  build get a marked patch of ground, and buttons to press glow.
+- New players get a quick go at the controls first: walking, turning and zooming the view, the hotbar, the backpack and
+  the map. There are handy tips along the way too.
+- New land comes with a run-down old shack beside the water tank. The guide shows you how to mend its floor, walls and roof,
+  then how to put seats at any angle and off the grid. Games you've already started don't get one.
+- Hide shrinks the guide to a Show guide button in the same place, which brings it straight back.
+- Anyone can move or take down anything, whoever put it up. It used to need a friend to mark it first.
+- A new counter, bell or honesty box sells nothing until you choose. It asks what to sell as soon as it's up, and a click
+  on one that sells nothing asks again. The ones you've already got keep selling what they did.
+- Drag stacks between your hotbar or backpack and open storage, both ways, as well as clicking them.
+- The backpack opens with I now, not T. If you'd kept T, it moves for you, unless you'd put something else on I.
+
+## 0.10.0 (21 December 2026)
+
+- You earn what you can build now. A new game starts with the basics, and deeds like selling, serving meals and laying
+  paths pay every player points as you go. Chip them into the stop's tree to open new things for everyone.
+- The tree has six branches: Shop, Kitchen, Garden, Making, Yard and Comfort. Grow whichever you like first. The Café, at
+  the end, needs some of all of them.
+- The phone's new Tree app shows it all: what each node opens, costs and needs, everyone's points, what finishes the
+  chapter you're in, and the next deed for each branch. Chip in from there, or take your own points back from a node
+  that isn't open yet. A switch lets the crew spend your points.
+- Nodes cost more for a bigger crew, as everyone earns points. A friend who joins for the first time starts with the
+  middle of what the crew has to spend.
+- The build menu has new tabs. It names what you could open next, and the rest waits behind question marks. Click a
+  "Tree:" card to see it in the tree.
+- Old saves keep everything they've built, and start with points for the paths, fences and furniture standing there.
+  Sales, meals and other deeds count from now on.
+
+## 0.9.0 (21 December 2026)
+- Grow wheat from Dot's wheat seeds, grind it into flour at a hand mill, and bake loaves in a brick oven, a tray of four
+  an hour. Take it out within three hours or it burns. Wheat, flour and bread go on shelves, in honesty boxes and in
+  sandwiches, and drivers tip a dollar for bread baked here, or a sandwich made with it.
+- The oven works like the deep fryer: put two bags of flour in, take the loaves out when they're done. At the hand mill
+  you turn the handle yourself, dragging it round to grind wheat into flour.
+- Pies, pasties and sausage rolls: make dough at the prep table from flour and butter (from Hollis's) or plain, pick a
+  shape and up to three fillings to see its name and price, then bake the tray in the oven. Classic and loved pairings
+  pay extra, and everyone at the stop sees the ones found so far. They sell on shelves and in honesty boxes.
+- A first-days guide on new games: one small goal at a time in the top left, from starting the first day to selling your
+  first garden salad, with Dot's seeds to get the garden going. Anyone's work counts for everyone, and anyone can skip it.
+  Turn it off for new games in Esc > Settings > Game. Old saves never get it.
+- More to wear: chinos, stubbies, boardies, a skirt and a long skirt; work boots, sneakers or thongs in six colours; and
+  six new hairstyles, among them a bob, shoulder length, long wavy, a plait and pigtails. Singlet straps, flannel checks
+  and shirt collars sit properly now, shoulders run smoothly into the sleeves, straps go right over the shoulder, and
+  cardigans hang open up to the neck.
+- The crafting list only shows what you can make with the benches and tables near you. A dashed outline means you're
+  short of something.
+- Everyone sees the hand mill's top turn while someone's grinding, and it grinds whichever way you turn it.
+- Pies and pastries are in the prep table's list beside everything else, and the prep table no longer changes size.
+- Typing "give " in the console no longer freezes the game. Dot sells "Wheat seeds" now, not "Seed wheat".
+
+## 0.8.0 (21 December 2026)
+
+- Wal's cab waits on the verge at the front of your land, as near as it can to whoever rang, clear of paths, driveways
+  and cars stopped by the road. Cars leave room for it while it's about.
+- Serve from near a counter or bell, not only the one tile behind it: the tiles either side and the row behind do too,
+  never through a wall. A bell takes F from there only when you're facing it.
+- R turns things again, B is build mode and T the backpack. If you'd kept 0.7.0's keys, they move for you.
+- Holding F puts what no storage nearby holds into storage set up for it, by its tag or by name.
+- In build mode, clicking something inside a roofed building picks it out, not the hidden roof over it.
+- Games are invite only to start: friends get no Join button in Steam or Discord, and Discord invites don't work. Steam
+  invites, join codes and the address still do. Switch it on the Invite friends page or in Settings, Online.
+- In Build, when what a job needs is in storage too far from it, your character walks over and takes as much as your
+  jobs want, then gets on with them.
+- Today's profit or loss shows beside your money: what's come in since dawn, less what today's staff are owed so far.
+- New staff job, Farmhand: they water the dry crops in the gardens where they work, filling up at a tank or pond, and pick
+  what's ripe, then carry it to storage, set up for it first. With nowhere to put it, they hang on to it and try again.
+
+## 0.7.0 (20 December 2026)
 
 - Drivers pay at tills now: counters, service bells, and the new honesty box (4 wood, in Selling). Each till has its own
   list of what it sells; a new one sells what's in its zone's crates and shelves, and a counter by a kitchen sells
@@ -595,15 +665,20 @@ The first release. It's an early look at the start of the game, so there's nothi
 ## Making a new release
 
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
-2. Add what changed to the top of this list.
+2. Add what changed to the top of this list. The first release after 0.11.0 also has to say: "The download is a folder now,
+   with the music and sounds in it to look at. Unzip all of it into a new folder before you open Tallowwood.exe." Then
+   take this reminder out.
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
-5. Make the license file, and the `dist` folder: `godot --headless --path . -s tools/make_license.gd`
-6. Export it: `godot --headless --path . --export-release "Tallowwood" "dist/Tallowwood.exe"`. That puts Steam's two
-   files beside it: `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
+5. Build it, in PowerShell: `.\tools\build.ps1`. It makes `dist/Tallowwood/`, which is the folder people play from, checks
+   nothing's missing, and zips it as `dist/Tallowwood-<version>-windows.zip`. In the folder are `Tallowwood.exe`,
+   `Tallowwood.pck`, `music`, `sounds`, `GODOT-LICENSE.txt` and Steam's two files:
+   `libgodotsteam.windows.template_release.x86_64.dll` and `steam_api64.dll`.
+6. Unzip that zip into a new folder somewhere else, open `Tallowwood.exe`, and listen for the music.
 7. With Steam open, check it still talks to Steam: `godot --headless --path . -s tools/steam_check.gd`. Every line says
    PASS.
-8. Push `main` to GitHub (`git push origin main`, from the project folder). Then zip everything in `dist`, and put the
-   zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two Steam files the game still runs, just
-   without Steam.
-9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.
+8. Push `main` to GitHub (`git push origin main`, from the project folder). Then put the zip on a GitHub release tagged
+   with the version, like `v0.1.0`. Don't rename it: the website looks for a name that ends in `windows.zip`.
+9. For Steam: `..\steam\upload.ps1 -Login <your Steam login> -SkipBuild`. It checks `dist/Tallowwood/` again and sends all
+   of it. Without `-SkipBuild` it builds first.
+10. Update the website to match. The steps are in `website/README.md`, under "With every release or big change".

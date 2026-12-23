@@ -56,6 +56,11 @@ const ONTO_THE_GRASS := 0.6
 # How many things they might stop for, out of what's gathered and again out of what's grown. Each only buys one of them, so selling
 # both means more of them stop, not that they spend more.
 const WANTS := 2
+# About one driver in three also might stop for something from the pantry, bread most and wheat sheaves seldom. A pastry
+# is one we have for sale, any of them.
+const WANTS_PANTRY := 0.33
+const PASTRY := "pastry"
+const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1, PASTRY: 5}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
 const PICKS_FROM := 26.0
@@ -666,8 +671,10 @@ func _queues(seconds: float) -> void:
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
 			if ticket.get("order", false):
 				home.service.ticketed(counter)
+			elif ticket.has("dish"):
+				home.service.plated(counter)
 			# Goods need no fetching: they're handed over from the shelf. Nor does an order: it's only taken.
-			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.is_behind(state, build, home.spot_of(one))) \
+			var is_served: bool = state.people.keys().any(func(one): return state.people[one].here and home.has_spot(one) and Dishes.can_serve_from(state, build, home.spot_of(one))) \
 				or (home.staff.walkers.any(func(one): return _serves_at(one, counter) and (Dishes.is_behind(state, build, one.at) or one.get("helping", false) or one.get("till", 0) == counter \
 					or home.staff.is_returning(one))) \
 					and (ticket.has("item") or ticket.get("order", false) or _has_nearby(build, ticket.dish)))
@@ -774,7 +781,16 @@ func customer_spot(id: int) -> Variant:
 
 # Their order's brought to where they wait, so they wait no longer, and eat it there: at a seat, sitting as long as eating
 # takes, then up and away as any eater; standing, where they stand.
+# A meal handed to a truck driver, for the deeds.
+func count_fed(id: int) -> void:
+	for car in vehicles:
+		if car.id == id and car.get("kind", "") == "semi":
+			_home().today.fed_trucks = _home().today.get("fed_trucks", 0) + 1
+			return
+
+
 func fed(id: int) -> void:
+	count_fed(id)
 	var one := shopper(id)
 	if one.is_empty():
 		return
@@ -1057,7 +1073,7 @@ func chat(name: String, id: int) -> String:
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": RestTalk.name_of(id)}, RestTalk.name_of(id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
@@ -1138,13 +1154,46 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	return vehicle
 
 
+# A number nobody's had, for a car that wants another.
+func new_id() -> int:
+	_next_id += 1
+	return _next_id - 1
+
+
 # A few of what's gathered and what's grown, in no order.
 func _pick_wants() -> Array:
 	var wanted := []
 	for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 		for i in WANTS:
 			wanted.insert(_luck.randi() % (wanted.size() + 1), goods.pop_at(_luck.randi() % goods.size()))
+	var pantry := _pantry_want()
+	if pantry != "":
+		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
 	return wanted
+
+
+# Something from the pantry, about one time in three, or "".
+func _pantry_want() -> String:
+	if _luck.randf() >= WANTS_PANTRY:
+		return ""
+	# A pastry only counts while one is on sale, so bread, flour and wheat keep their odds without any.
+	var pastry := _pastry_want()
+	var odds: Dictionary = PANTRY_ODDS.duplicate()
+	if pastry == "":
+		odds.erase(PASTRY)
+	var total: int = odds.values().reduce(func(sum, one): return sum + one, 0)
+	var roll := _luck.randi() % total
+	for item in odds:
+		roll -= odds[item]
+		if roll < 0:
+			return item if item != PASTRY else pastry
+	return ""
+
+
+# Any pastry for sale now, or "" when there's none.
+func _pastry_want() -> String:
+	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -1582,10 +1631,11 @@ func _places_by_road(vehicle: Dictionary, near: Vector2, by: float) -> Array:
 	if bays.is_empty():
 		return spots_for(vehicle, by).map(func(spot: float) -> Dictionary: return {"spot": spot, "bay": 0})
 	var free := []
+	var cab := Taxi.keeps_clear(state)
 	for id in bays:
 		var bay: Dictionary = state.builds[id]
 		var spot := Parking.spot_of(bay)
-		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN):
+		if is_parked_in(id) or vehicle.x - spot <= maxf(12.0, BAY_ROLLS_ON + BAY_TURNS_IN) or Parking.covers(cab, spot, vehicle.kind):
 			continue
 		if vehicles.all(func(other: Dictionary) -> bool: return _leaves_room(other, vehicle, spot, true)) and not Parking.shuts_out_deliveries(state, vehicle.kind, spot, vehicles):
 			free.append([Parking._order(bay, vehicle.kind) + [Vector2(spot, Plot.LAYBY).distance_to(near)], {"spot": spot, "bay": id}])
@@ -2666,6 +2716,9 @@ func _send_in(vehicle: Dictionary) -> void:
 		_home().staff.arrived(vehicle)
 		return
 	_home().today.stopped += 1
+	# Big rigs, for the deeds.
+	if vehicle.kind == "semi":
+		_home().today.trucks = _home().today.get("trucks", 0) + 1
 	var shopper := {
 		"id": vehicle.id, "at": _door_of(vehicle), "facing": PI / 2.0, "way": [], "doing": "in", "item": "", "many": vehicle.many,
 		"from": 0, "wait": 0.6, "carries": "", "rests": vehicle.get("is_resting", false), "seat": {}, "sat": 0.0, "rung": vehicle.get("rung", false),
@@ -2801,6 +2854,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
+			_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
 
@@ -2931,7 +2985,7 @@ func basket_for(id: int) -> Dictionary:
 	var sold := Tills.sells(state, one.counter)
 	var gone: Dictionary = carried_goods(id).get(one.zone, {})
 	for other in one.get("others", []):
-		if other != one.item and other in sold and other in Things.GOODS \
+		if other != one.item and other in sold and Things.IS_GOOD.has(other) \
 				and Tills.stock_in(state, one.zone, other) - state.keeps.get(other, 0) - gone.get(other, 0) > 0:
 			out[other] = 1
 			break
@@ -3182,6 +3236,7 @@ func _sit_down(shopper: Dictionary) -> void:
 	if not eats and lively and not shopper.has("awaits"):
 		wait *= Kinds.ALL.get(kind_of(shopper), Kinds.ALL[Kinds.ANYONE]).sits
 	shopper.merge({"doing": "sitting", "at": shopper.seat.at, "facing": shopper.seat.facing, "wait": wait, "sat": 0.0}, true)
+	_home().today.sat = _home().today.get("sat", 0) + 1
 	shopper.story = _luck.randf() < RestTalk.STORY_CHANCE
 	_seats_changed()
 
@@ -3222,6 +3277,9 @@ func _get_up(shopper: Dictionary) -> void:
 		var wanted := []
 		for goods: Array in [Things.GATHERED.duplicate(), Things.PRODUCE.duplicate()]:
 			wanted.append(goods.pick_random())
+		var pantry := _pantry_want()
+		if pantry != "":
+			wanted.append(pantry)
 		shopper.doing = "in"
 		_find_goods(shopper, wanted)
 		if shopper.doing == "in":
@@ -3243,7 +3301,9 @@ func _donate(at: Vector2) -> void:
 	var notes: Array = state.builds[box].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
 		notes.append(NOTES[_luck.randi() % NOTES.size()])
-	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + _luck.randi_range(DONATES.x, DONATES.y), "notes": notes})
+	var coins := _luck.randi_range(DONATES.x, DONATES.y)
+	_home().today.tips = _home().today.get("tips", 0) + coins
+	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
 # Someone's about to drive on for want of parking, so whoever's been resting longest gets up.
@@ -3442,8 +3502,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 		Crowd.arrived(shopper)
 
 
-# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing.
-const DISHES_FROM := 100
+# What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing. Past every
+# good, pastries too.
+const DISHES_FROM := 1000
 
 
 # A plate off the barbecue, just under the dishes.

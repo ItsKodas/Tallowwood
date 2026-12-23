@@ -39,7 +39,7 @@ func test_caps_follow_a_rebind(t):
 	Session.state.people[Session.me].asleep = true
 	var asleep: Array = main._what_now()
 	Session.state.people[Session.me].asleep = false
-	var panel := CharacterPanel.new(main.folks)
+	var panel := CharacterPanel.new(main.folks, main.hands)
 	main.add_child(panel)
 	await frames()
 	var crafting := _with_words(panel, "Crafting")
@@ -103,7 +103,7 @@ func test_prose_follows(t):
 	t.ok(map_words.contains("K for build mode"), "the map's words say K")
 	t.ok(MapView.key().begins_with("M or Esc"), "by default the map says M or Esc")
 	t.ok(MapView.key().contains("WASD to look around"), "and WASD")
-	t.eq(Hands.clear_dead(), "To clear it, press R, click it, then Del", "back to R")
+	t.eq(Hands.clear_dead(), "To clear it, press B, click it, then Del", "back to B")
 
 
 func test_friend_reads_own_key_for_dead_crop(t):
@@ -169,7 +169,7 @@ func _gd_files(folder: String) -> Array:
 
 
 func _empty_clear() -> Dictionary:
-	return {"unplan": false, "mine": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "friends": 0, "jobs": [], "at_once": 0}
+	return {"plans": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "jobs": [], "at_once": 0}
 
 
 func test_hotbar_flashlight_and_delete_follow(t):

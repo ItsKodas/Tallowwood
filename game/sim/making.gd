@@ -6,6 +6,8 @@ extends RefCounted
 #
 # state.work is {who: {jobs: [{item, many, by}], ready: {item: many}, left}}. who is a person's name, for what they make by hand,
 # or a workbench's number. left is how many seconds the one being made now still takes. ready is what's made but has nowhere to go.
+# A hand mill or an oven used to be a workbench for flour or bread. Neither is now (see Ovens), so what an old save had queued
+# at one is given back, or put in the oven as a tray, when it's opened (see drop_bad_work).
 
 const MOST_AT_ONCE := 1000
 # How many lots can be waiting, so neither is a place to hide goods.
@@ -17,6 +19,8 @@ const BENCH_PILES_UP := 40
 const BENCH_JOBS := 6
 const HAND_JOBS := 3
 const LOOKS_FOR_ROOM_EVERY := 0.5
+# What the recipes that went took, so what an old save had queued of them can be given back.
+const GONE_RECIPES := {"flour": {"wheat": 2}, "loaves": {"flour": 2}}
 
 const ENOUGH := "That's plenty to be going on with."
 const FULL_QUEUE := "The queue's full."
@@ -83,6 +87,8 @@ static func drop_bad_work(state: Dictionary) -> void:
 		if not is_theirs or not one is Dictionary or not one.get("jobs") is Array or not one.get("ready") is Dictionary or not one.get("left") is float:
 			state.work.erase(who)
 			continue
+		one.erase("burns_in")
+		_give_back_gone(state, who, one)
 		var first: Variant = null if one.jobs.is_empty() else one.jobs[0]
 		one.jobs = one.jobs.filter(_is_a_job)
 		for item in one.ready.keys():
@@ -92,6 +98,45 @@ static func drop_bad_work(state: Dictionary) -> void:
 			state.work.erase(who)
 		elif one.jobs.is_empty() or not is_same(one.jobs[0], first):
 			one.left = _first_takes(one)
+
+
+# Flour or bread queued in an old save: what went into it is ready to take away again. An empty oven gets a tray back first,
+# from loaves or burnt food that were waiting in it, or else from that flour, baking from now. What's left goes into the
+# storage beside it, or comes back when it's taken down.
+static func _give_back_gone(state: Dictionary, who: Variant, one: Dictionary) -> void:
+	if not one.ready is Dictionary or not one.jobs is Array:
+		return
+	var kept := []
+	for job in one.jobs:
+		if job is Dictionary and GONE_RECIPES.has(job.get("item")) and job.get("many") is int and job.many > 0:
+			for item in GONE_RECIPES[job.item]:
+				var had: Variant = one.ready.get(item, 0)
+				one.ready[item] = (had if had is int else 0) + GONE_RECIPES[job.item][item] * job.many
+		else:
+			kept.append(job)
+	if kept.size() != one.jobs.size():
+		one.jobs = kept
+		var next: Variant = null if one.jobs.is_empty() else one.jobs[0]
+		one.left = _first_takes(one) if next is Dictionary and Things.RECIPES.has(next.get("item")) else 0.0
+	var oven: Dictionary = state.builds.get(who, {}) if who is int else {}
+	if oven.get("what", "") != "oven" or not oven.get("tray", {}).is_empty():
+		return
+	var now: float = state.get("cook_clock", 0.0)
+	var bake: Dictionary = Baking.BAKES.flour
+	var tray := {}
+	for item in ["loaves", Ages.BURNT, "flour"]:
+		var many: int = one.ready.get(item, 0) if one.ready.get(item, 0) is int else 0
+		if item == "flour" and many < bake.needs or many <= 0:
+			continue
+		# Loaves come out just done, burnt food as burnt, and flour goes in as a tray.
+		var at: float = now - bake.bakes if item == "loaves" else now - bake.bakes - bake.burns if item == Ages.BURNT else now
+		tray = {"food": "flour", "count": many if item != "flour" else bake.gives, "in_at": at, "in_by": ""}
+		one.ready[item] = many - (bake.needs if item == "flour" else many)
+		if one.ready[item] <= 0:
+			one.ready.erase(item)
+		break
+	if not tray.is_empty():
+		oven.tray = tray
 
 
 static func _is_a_job(job: Variant) -> bool:
@@ -105,11 +150,15 @@ func make(name: String, id: int, item: String, many: int) -> String:
 	var state := _home().state
 	if not Things.RECIPES.has(item) or many < 1 or many > MOST_AT_ONCE:
 		return Homestead.NONSENSE
+	if not Unlocks.is_item_open(state, item):
+		return Unlocks.NOT_YET
 	if is_by_hand(item) != (id == 0):
 		return MADE_AT_BENCH if id == 0 else Homestead.NONSENSE
 	var off := _why_not_at(name, id)
 	if off != "":
 		return off
+	if id != 0 and Things.made_at(item) != state.builds[id].what:
+		return Homestead.NONSENSE
 	var recipe: Dictionary = Things.RECIPES[item]
 	var pockets := _pockets(name, id)
 	var enough: int = recipe.takes.keys().map(func(one): return pockets.count(one) / recipe.takes[one]).min()
@@ -210,6 +259,12 @@ func collect(name: String, id: int) -> String:
 	var over := pockets.give_what_fits(work.ready)
 	if over == work.ready:
 		return _home().no_room()
+	# What came away counts for the deeds, but not metal, which has its own.
+	var made: Dictionary = _home().today.get_or_add("made", {})
+	for item: String in work.ready:
+		if item in Things.NOT_MADE:
+			continue
+		made[item] = made.get(item, 0) + work.ready[item] - over.get(item, 0)
 	work.ready = over
 	pockets.keep()
 	_put(_who(name, id), work)

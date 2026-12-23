@@ -13,6 +13,9 @@ signal shape_picked(shape: String)
 
 const MARGIN := 12.0
 const GAP := 8.0
+# Today's profit beside the money, up and down.
+const PROFIT := Color("9fd67a")
+const LOSS := Color("ef7a62")
 const LIGHT_ON := Color(1.0, 0.9, 0.6)
 # Between the hotbar and the lines over it.
 const STACKED := 8
@@ -98,10 +101,12 @@ func _show_caps() -> void:
 		_pages.parts = [{"icon": "phone"}, {"words": "Phone"}, Keys.part("phone")]
 
 
-# The flashlight, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
+# The flashlight, my own or the one I'm lent in the mine, or the plates I'm carrying. Faded while empty, and lit up while the flashlight's on. With a hot plate in hand,
 # the one going cold soonest is shown, steaming while it's hot, and its words say how hot it is.
-func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
+func _show_off_hand(person: Dictionary, is_off_hand: bool, is_lent := false) -> void:
 	var off: Variant = person.get("off_hand")
+	if off == null and is_lent:
+		off = {"item": "flashlight", "count": 1}
 	var plates: Array = person.get("plates", [])
 	var warm := soonest_plate(person)
 	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0], "count": plates.size()} if not plates.is_empty() else off]
@@ -135,10 +140,20 @@ static func soonest_plate(person: Dictionary) -> Dictionary:
 	return out
 
 
+# Today's profit beside the money: green when up, red when down.
+static func _profit_part(state: Dictionary) -> Dictionary:
+	var profit := Homestead.profit_today(state)
+	if profit > 0:
+		return {"words": "+$%d" % profit, "tint": PROFIT}
+	if profit < 0:
+		return {"words": "-$%d" % -profit, "tint": LOSS}
+	return {"words": "+$0"}
+
+
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
-	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}]
+	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
 	if _clock.parts != parts:
 		_clock.parts = parts
 	# Every time, because the window may have changed too.
@@ -146,10 +161,11 @@ func show_state(state: Dictionary, me: String, slot: int) -> void:
 	_show_making(state, me)
 	_lift_pages()
 	bar.slots = state.people[me].bar
+	bar.water_most = Water.can_holds(state.people[me])
 	bar.water = state.people[me].get("water", 0)
 	bar.chosen = slot
 	_show_caps()
-	_show_off_hand(state.people[me], slot < 0)
+	_show_off_hand(state.people[me], slot < 0, Homestead.has_light(state, me))
 	# Before the evening only once someone else has turned in. Z and beds work any time.
 	# Only at the stop, where the beds are.
 	_sleep.visible = Homestead.where_of(state, me) == Town.STOP and not state.people[me].asleep and (state.hour >= Day.CAN_SLEEP_FROM or state.people.values().any(func(person): return person.here and person.asleep))
@@ -169,7 +185,8 @@ func _lift_pages() -> void:
 	var up := MARGIN + (bar.size.y + 8.0 if ends + 8.0 > size.x - MARGIN - _pages.size.x else 0.0)
 	if _pages.offset_bottom != -up:
 		_pages.offset_bottom = -up
-		_pages.offset_top = -up - _pages.size.y
+		# Not its size now, which is still the old one just after the window's changed.
+		_pages.offset_top = -up - _pages.get_combined_minimum_size().y
 
 
 # Beside the clock, because it goes on wherever I walk.
@@ -204,6 +221,10 @@ func make_way(x: float) -> void:
 # Where the corner is, so nothing else goes there.
 func corner() -> Rect2:
 	return _clock.get_global_rect()
+
+
+func phone_button() -> ChunkyButton:
+	return _pages
 
 
 func clock_box() -> Control:

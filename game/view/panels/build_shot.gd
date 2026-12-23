@@ -1,7 +1,7 @@
 class_name BuildShot
 extends SubViewport
 
-# A little picture of something to build, seen the way it'll stand on the land.
+# A little picture of something to build, seen the way it'll stand on the land, or of a stack of something that's made.
 
 const CELLS := Vector2i(46, 34)
 
@@ -22,16 +22,16 @@ func _init(what: String) -> void:
 	size = CELLS
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	var shape := MeshInstance3D.new()
-	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
+	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else _stack(what) if not Things.BUILDS.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
 	shape.material_override = Blocks.person()
 	var box := shape.mesh.get_aabb()
 	# A build with no look of its own yet is a cell's worth of nothing, so the camera still has something to frame.
 	if box.size == Vector3.ZERO:
 		box = AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
-	if Things.BUILDS.has(what) and Things.is_stockpile(what):
-		# They only differ by what's on them.
+	if Things.BUILDS.has(what) and Things.piled_in(what) != "":
+		# They mostly differ by what's on them.
 		var heap := MeshInstance3D.new()
-		heap.mesh = BuildLook.heap(Things.BUILDS[what].only[0], GoodsLook.HEAP)
+		heap.mesh = BuildLook.heap(Things.piled_in(what), GoodsLook.HEAP)
 		heap.material_override = Blocks.person()
 		add_child(heap)
 		box = box.merge(heap.mesh.get_aabb())
@@ -46,3 +46,10 @@ func _init(what: String) -> void:
 	for part in [shape, camera]:
 		add_child(part)
 	Stage.light_figure(self)
+
+
+# Research opens a few things that aren't builds, such as copper sheets: a full stack of them.
+static func _stack(item: String) -> Mesh:
+	var blocks := Blocks.new()
+	GoodsLook.pile(blocks, item, Bag.stack_of(item), AABB(Vector3(-0.5, 0.0, -0.4), Vector3(1.0, 0.8, 0.8)))
+	return blocks.mesh()

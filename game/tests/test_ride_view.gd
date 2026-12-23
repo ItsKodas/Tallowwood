@@ -61,9 +61,9 @@ func test_the_ride_goes_off_dark_and_pulls_in(t):
 
 
 func test_the_black_says_where_and_who(t):
-	t.eq(RideView.words("out", [SAM, JO]), ["Wal's Cabs. Next stop: Tallowwood.", "In the cab: Sam and Jo"] as Array[String])
-	t.eq(RideView.words("home", [SAM]), ["Wal's Cabs. Back to the stop.", "In the cab: Sam"] as Array[String])
-	t.eq(RideView.words("last", [SAM]), ["Wal's Cabs. Back to the stop.", "In the cab: Sam"] as Array[String])
+	t.eq(RideView.words([SAM, JO], Town.IN_TOWN), ["Wal's Cabs. Next stop: Tallowwood.", "In the cab: Sam and Jo"] as Array[String])
+	t.eq(RideView.words([SAM], Mine.IN_MINE), ["Wal's Cabs. Next stop: Hollow Hill.", "In the cab: Sam"] as Array[String])
+	t.eq(RideView.words([SAM], Town.STOP), ["Wal's Cabs. Back to the stop.", "In the cab: Sam"] as Array[String])
 	var now := DAY + 9.0
 	var state := a_day(9.0, {"out": cab("waiting", now, now + 0.3, {"riders": [SAM]})})
 	state.people[SAM].where = Town.RIDING
@@ -103,8 +103,8 @@ func test_the_cab_stays_in_sight_through_the_fades(t):
 	for left in [3.5, RideView.PULLS_IN + RideView.FADES - 0.01, 1.0]:
 		t.eq(of_key(CabLook.poses(home, left_at + Taxi.RIDE - left * SECOND, Town.STOP), "home").size(), 1, "and at the stop, %s s to go" % left)
 	# Out of sight in the dark between.
-	t.eq(of_key(CabLook.poses(out, left_at + 5.0 * SECOND, Town.STOP), "out"), [], "gone up the highway")
-	t.eq(of_key(CabLook.poses(out, left_at + 5.0 * SECOND, Town.IN_TOWN), "out"), [], "not in town yet")
+	t.eq(of_key(CabLook.poses(out, left_at + 7.0 * SECOND, Town.STOP), "out"), [], "gone up the highway")
+	t.eq(of_key(CabLook.poses(out, left_at + 3.5 * SECOND, Town.IN_TOWN), "out"), [], "not in town yet")
 
 
 # Sampled every tenth of a second, from the ring to the cab driving on: never faster than the road's traffic.
@@ -153,11 +153,11 @@ func test_the_cab_pulls_in_to_the_middle_of_town(t):
 	var coming: Array = of_key(CabLook.poses(state, left_at + Taxi.RIDE - 2.0 * SECOND, Town.IN_TOWN), "out")
 	t.eq(coming.size(), 1, "")
 	if coming.size() == 1:
-		t.near(coming[0].at.y, Town.RANK.y, "on the street: %s" % [coming[0]])
+		t.ok(coming[0].at.y > Town.RANK.y - 0.1 and coming[0].at.y <= Town.CAB_LANE, "on the street: %s" % [coming[0]])
 		t.ok(coming[0].at.x < Town.RANK.x, "west of the rank")
-		t.near(coming[0].facing, 0.0, "facing +x")
+		t.ok(absf(coming[0].facing) < deg_to_rad(30.0), "nose first, along +x")
 	var first: Array = of_key(CabLook.poses(state, left_at + Taxi.RIDE - (CabLook.IN_SIGHT - 0.001) * SECOND, Town.IN_TOWN), "out")
-	t.ok(first.size() == 1 and first[0].at.distance_to(Town.RANK - Vector2(16.0, 0.0)) < 0.05, "from 16 along: %s" % [first])
+	t.ok(first.size() == 1 and first[0].at.x < Town.RANK.x - 20.0 and absf(first[0].at.y - Town.CAB_LANE) < 0.001, "along its lane, from well back: %s" % [first])
 	var there: Array = of_key(CabLook.poses(state, left_at + Taxi.RIDE, Town.IN_TOWN), "out")
 	t.ok(there.size() == 1 and there[0].at.distance_to(Town.RANK) < 0.001, "at the rank: %s" % [there])
 
@@ -184,9 +184,9 @@ func test_one_cab_at_the_rank_at_a_time(t):
 	state.taxi.out = {}
 	state.people[SAM].where = Town.IN_TOWN
 	var after := CabLook.poses(state, left_at + Taxi.RIDE + SECOND, Town.IN_TOWN, seen)
-	t.eq(after.filter(func(pose): return pose.at.x < Town.RANK.x + CabLook.TOWN_FROM).map(func(pose): return pose.at), [Town.RANK], "one at the rank: %s" % [after])
+	t.eq(after.filter(func(pose): return pose.at.x < Town.RANK.x + 16.0).map(func(pose): return pose.at), [Town.RANK], "one at the rank: %s" % [after])
 	t.ok(after.all(func(pose): return pose.at == Town.RANK or pose.id == "after parked"), "and the one that gave way, still driving off: %s" % [after])
-	after = CabLook.poses(state, left_at + Taxi.RIDE + 2.0 * SECOND, Town.IN_TOWN, seen)
+	after = CabLook.poses(state, left_at + Taxi.RIDE + 3.0 * SECOND, Town.IN_TOWN, seen)
 	t.eq(after.map(func(pose): return pose.at), [Town.RANK], "then only the one at the rank: %s" % [after])
 	# A cab home waits at the rank with Jo in it while Sam's cab comes in: Sam's stops one length behind.
 	state = riding("out", left_at)
@@ -298,7 +298,7 @@ func test_the_cab_home_waits_behind_at_the_stand(t):
 func test_riders_hear_the_road(t):
 	var was := Session.state
 	var left_at := DAY + 9.0
-	for key in ["out", "home", "last"]:
+	for key in ["out", "home"]:
 		Session.state = riding(key, left_at)
 		t.ok(Session._hears_the_road(SAM), "riding in the %s cab" % key)
 		t.ok(Session._hears_the_road(JO), "at the stop")
@@ -342,7 +342,7 @@ func test_the_ride_words_fit(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var view := RideView.new()
 	tree.root.add_child(view)
-	view.show_ride("out", LONG, 1.0)
+	view.show_ride("out", LONG, 1.0, Town.IN_TOWN)
 	await tree.process_frame
 	t.ok(view.visible, "")
 	t.eq(view.lines().size(), 2, "")
@@ -361,8 +361,8 @@ func test_the_rider_sees_the_town_before_stepping_out(t):
 	tell()
 	t.eq(land.request(SAM, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(SAM, BY_THE_CAB)
-	main.folks.spot = BY_THE_CAB
+	land.stand(SAM, by_the_cab())
+	main.folks.spot = by_the_cab()
 	t.eq(land.request(SAM, "taxi_hop_in", {}), "")
 	t.eq(land.request(SAM, "taxi_go", {}), "")
 	tell()
@@ -370,7 +370,7 @@ func test_the_rider_sees_the_town_before_stepping_out(t):
 	# Off up the highway: my eye's on the cab, and there's no black yet.
 	t.eq(Homestead.where_of(land.state, SAM), Town.RIDING, "")
 	t.eq(main.folks.place, Town.STOP, "")
-	t.ok(main.cab_look.visible and main.cab_look.position.x < Taxi.STAND.x - 1.0, "the cab's off: %s" % main.cab_look.position)
+	t.ok(main.cab_look.visible and main.cab_look.position.x < Taxi.stand_of(land.state).x - 1.0, "the cab's off: %s" % main.cab_look.position)
 	t.ok(main._middle().distance_to(Vector2(main.cab_look.position.x, main.cab_look.position.z)) < 0.01, "the camera's on it: %s" % main._middle())
 	t.ok(not main.ride_view.visible, "")
 	t.ok(main._radios.music.cab_level >= 0.0, "the cab's radio")
@@ -420,7 +420,7 @@ func test_friends_at_the_stop_see_no_fade(t):
 	tell()
 	t.eq(land.request(JO, "ring_taxi", {}), "")
 	await run_for(6.0)
-	land.stand(JO, BY_THE_CAB)
+	land.stand(JO, by_the_cab())
 	t.eq(land.request(JO, "taxi_hop_in", {}), "")
 	t.eq(land.request(JO, "taxi_go", {}), "")
 	tell()
@@ -475,13 +475,13 @@ static func goes_on(t, was: Array, poses: Array, place: String, note: String) ->
 			t.ok(same[0].at.distance_to(old.at) < 1.5, "%s never jumps, %s: %s then %s" % [old.id, note, old.at, same[0].at])
 			continue
 		var is_replaced := poses.any(func(pose: Dictionary) -> bool: return pose.at.distance_to(old.at) < 0.5)
-		var is_out_of_sight: bool = old.at.x > CabLook.GONE_IN_TOWN - 1.5 if place == Town.IN_TOWN else old.at.x < CabLook.GONE_AT_STOP + 1.5
+		var is_out_of_sight: bool = old.at.x > Town.RANK.x + CabLook.GONE_ALONG - 1.5 if place == Town.IN_TOWN else old.at.x < CabLook.GONE_WEST + 1.5
 		t.ok(is_replaced or is_out_of_sight, "%s goes on, %s: %s then %s" % [old.id, note, was, poses])
 
 
 # At the stop: Sam gets home, and Jo rings Wal at rung real seconds from Sam's cab getting there. Gives what the cab to town
 # did, and checks every cab's drawn on every frame and goes on smoothly. With at_stand, the cab to town's made to pull up at the
-# stand whatever: closest is then how near the two cabs come, nose to tail.
+# stand whatever: closest is then how near the two cabs come, from middle to middle, and touches whether they ever do.
 func stop_run(t, rung: float, at_stand := false) -> Dictionary:
 	var left_at := DAY + 9.0
 	var state := riding("home", left_at)
@@ -493,6 +493,7 @@ func stop_run(t, rung: float, at_stand := false) -> Dictionary:
 		seen["to:out@%s" % arrives] = Taxi.STAND
 	var was := []
 	var closest := INF
+	var touches := false
 	for tenth in range(-roundi(CabLook.IN_SIGHT * 10.0) + 1, 200):
 		var now := home_at + tenth / 10.0 * SECOND
 		if now >= home_at + Taxi.DROPS_OFF:
@@ -507,8 +508,8 @@ func stop_run(t, rung: float, at_stand := false) -> Dictionary:
 			var all := CabLook.found(state, now, Town.STOP, seen)
 			for one: Dictionary in of_key(all, "out"):
 				for other: Dictionary in of_key(all, "home"):
-					if absf(one.at.y - other.at.y) < Taxi.SIZE.y:
-						closest = minf(closest, absf(one.at.x - other.at.x))
+					closest = minf(closest, one.at.distance_to(other.at))
+					touches = touches or CabLook.overlaps(one, other)
 			continue
 		var poses := drawn(t, state, now, Town.STOP, seen, "home" if now < home_at else "", note)
 		# The cab home's drawn from coming into sight until it's well on its way, and the cab to town once it's in sight.
@@ -519,7 +520,7 @@ func stop_run(t, rung: float, at_stand := false) -> Dictionary:
 		goes_on(t, was, poses, Town.STOP, note)
 		was = poses
 	var out := of_key(was, "out")
-	return {"behind": seen.get("to:out@%s" % arrives) != Taxi.STAND, "closest": closest, "ends": out[0].at if out.size() == 1 else null}
+	return {"behind": seen.get("to:out@%s" % arrives) != Taxi.STAND, "closest": closest, "touches": touches, "ends": out[0].at if out.size() == 1 else null}
 
 
 # At the stop: Sam gets home, and Jo rings Wal from 5 s before Sam's there to 4 s after. The cab to town stops behind the cab
@@ -536,11 +537,11 @@ func test_a_cab_rung_as_friends_get_home_stops_behind(t):
 		# touching (drawn() checks the guard never fires).
 		if run.behind:
 			behinds += 1
-			t.ok(at_stand.closest < Taxi.SIZE.x + 1.0, "rung at %s s: behind, as at the stand they'd come %s apart" % [rung, at_stand.closest])
+			t.ok(at_stand.closest < Taxi.SIZE.x + 1.5, "rung at %s s: behind, as at the stand they'd come %s apart" % [rung, at_stand.closest])
 		else:
-			t.ok(at_stand.closest >= Taxi.SIZE.x, "rung at %s s: at the stand, %s apart" % [rung, at_stand.closest])
+			t.ok(not at_stand.touches, "rung at %s s: at the stand, %s apart" % [rung, at_stand.closest])
 	t.ok(behinds > 0 and behinds < 91, "some behind, some not: %s" % behinds)
-	t.ok(CabLook.clears(true) > 2.0 and CabLook.clears(true) < 2.4, "clears along the lane: %s" % CabLook.clears(true))
+	t.ok(CabLook.clears() > 2.0 and CabLook.clears() < 2.6, "clears: %s" % CabLook.clears())
 
 
 # In town: Sam's cab pulls in, Jo hops in at the rank as it does and says let's go. Sam's cab is the one Jo's in: it gets there,
@@ -584,7 +585,7 @@ func test_hopping_in_as_a_cab_pulls_in_rides_off_in_it(t):
 				if jos_was.is_finite():
 					t.ok(mine[0].at.distance_to(jos_was) < 1.5 and mine[0].at.x >= jos_was.x - 0.001, "Jo's cab goes on smoothly, %s: %s then %s" % [note, jos_was, mine[0].at])
 				jos_was = mine[0].at
-	t.near(CabLook.departs_at(state, "home", jos), arrives, "Jo's cab drives off once it's there")
+	t.near(CabLook.departs_at(state, "home", jos, Town.IN_TOWN), arrives, "Jo's cab drives off once it's there")
 
 
 # In town: the cab parked at the rank never starts pulling in from a cab home's last ride when the cab to town will come into
@@ -604,7 +605,7 @@ func test_the_parked_cab_never_pulls_in_only_to_give_way(t):
 		t.ok(parked.all(func(pose: Dictionary) -> bool: return pose.at.x >= Town.RANK.x - 0.001), "never pulling in, %s s on: %s" % [tenth / 10.0, parked])
 
 
-# The cab parked at the rank gives way the moment the cab to town comes into sight, worked out once: at no moment are both or
+# The cab parked at the rank gives way the moment it's settled where the cab to town stops, worked out once: at no moment are both or
 # neither of them where they shouldn't be.
 func test_the_rank_hands_over_in_one_moment(t):
 	var left_at := DAY + 9.0
@@ -615,7 +616,7 @@ func test_the_rank_hands_over_in_one_moment(t):
 		var now := gives_way + step * 0.0005 * SECOND
 		var poses := CabLook.poses(state, now, Town.IN_TOWN)
 		t.eq(of_key(poses, "parked").size(), 1, "the parked one, %s" % step)
-		t.eq(of_key(poses, "out").size(), 1 if now >= gives_way else 0, "Sam's, %s" % step)
+		t.eq(of_key(poses, "out").size(), 1, "Sam's, %s" % step)
 
 
 # In town: Sam's cab stops behind Jo's waiting at the rank. Jo goes, and once Sam's out, Sam's cab eases up to the rank and is
@@ -724,7 +725,7 @@ func test_the_parked_cab_giving_way_drives_on_out_of_sight(t):
 # sight, as their view was in town, sees it at the stand.
 func test_where_the_last_cab_stopped_is_forgotten(t):
 	var state := a_day(9.0)
-	var seen := {"to:%s:out" % Town.STOP: CabLook._behind_stand(), "clears:%s:out" % Town.STOP: INF, "gets there:%s:out" % Town.STOP: DAY + 9.0}
+	var seen := {"to:%s:out" % Town.STOP: Taxi.STAND + Vector2(CabLook.BEHIND, 0.0), "clears:%s:out" % Town.STOP: INF, "gets there:%s:out" % Town.STOP: DAY + 9.0}
 	CabLook.poses(state, DAY + 9.1, Town.STOP, seen)
 	t.ok(not seen.has("to:%s:out" % Town.STOP) and not seen.has("clears:%s:out" % Town.STOP), "forgotten: %s" % [seen])
 	var now := DAY + 9.2
@@ -736,16 +737,16 @@ func test_where_the_last_cab_stopped_is_forgotten(t):
 # What I'd seen of the stop's cabs before I left is forgotten as I get back, and the town's as I get there: a cab rung while
 # I was away is never drawn where an old one stopped. What's kept by a cab and a time stays.
 func test_stale_cab_memory_goes_with_the_place(t):
-	var seen := {"to:stop:out": CabLook._behind_stand(), "clears:stop:out": INF, "gets there:stop:out": DAY + 9.0,
-		"arrived:stop:home": {"at": DAY + 9.0, "to": Taxi.STAND}, "rank filled": DAY + 9.0, "to:town:out": Town.RANK,
-		"arrived:town:out": {"at": DAY + 9.0, "to": Town.RANK}, "departs:home@75.5": 75.6, "to:home@75.7": Taxi.STAND,
-		"lane:out@75.1": true}
+	var seen := {"to:stop:out": Taxi.STAND + Vector2(CabLook.BEHIND, 0.0), "clears:stop:out": INF, "gets there:stop:out": DAY + 9.0,
+		"arrived:stop:home": {"at": DAY + 9.0, "to": Taxi.STAND}, "rank filled:town:": DAY + 9.0, "to:town:out": Town.RANK,
+		"arrived:town:out": {"at": DAY + 9.0, "to": Town.RANK}, "departs:town:home@75.5": 75.6, "to:home@75.7": Taxi.STAND,
+		"comes:out@75.1": [3.8, 0.0]}
 	var at_stop := seen.duplicate(true)
 	Main.forget_cabs_at(at_stop, Town.STOP)
-	t.eq(at_stop.keys(), ["rank filled", "to:town:out", "arrived:town:out", "departs:home@75.5", "to:home@75.7", "lane:out@75.1"], "")
+	t.eq(at_stop.keys(), ["rank filled:town:", "to:town:out", "arrived:town:out", "departs:town:home@75.5", "to:home@75.7", "comes:out@75.1"], "")
 	var in_town := seen.duplicate(true)
 	Main.forget_cabs_at(in_town, Town.IN_TOWN)
-	t.eq(in_town.keys(), ["to:stop:out", "clears:stop:out", "gets there:stop:out", "arrived:stop:home", "departs:home@75.5", "to:home@75.7", "lane:out@75.1"], "")
+	t.eq(in_town.keys(), ["to:stop:out", "clears:stop:out", "gets there:stop:out", "arrived:stop:home", "departs:town:home@75.5", "to:home@75.7", "comes:out@75.1"], "")
 	# On screen: back home from town, a cab that waits now is at the stand, whatever was seen there before.
 	await open_main()
 	land.traffic._until_next = [1e9, 1e9]
@@ -753,7 +754,7 @@ func test_stale_cab_memory_goes_with_the_place(t):
 	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
 	tell()
 	await frames()
-	main._cabs_seen["to:stop:out"] = CabLook._behind_stand()
+	main._cabs_seen["to:stop:out"] = Taxi.STAND + Vector2(CabLook.BEHIND, 0.0)
 	main._cabs_seen["clears:stop:out"] = INF
 	var now := Pages.now(land.state)
 	land.change({"do": "taxi_cab", "cab": "out", "taxi": cab("waiting", now, now + Taxi.WAITS, {"by": JO})})
@@ -796,3 +797,40 @@ func test_a_turn_across_a_place_change(t):
 	await frames(2)
 	t.eq(Iso.turn, main._wanted_turn, "home, at the stop's turn")
 	close_main()
+
+
+# A cab rung away along the road comes, waits and goes the same way there as at the land's west end, moved along with it,
+# and picks how it comes by the cars there.
+func test_a_cab_away_along_the_road_is_drawn_there(t):
+	var along := Vector2(66.5, 0.0)
+	var now := DAY + 9.2
+	var at_end := a_day(9.0)
+	at_end.taxi.out = cab("waiting", now - SECOND, now + Taxi.WAITS)
+	var by_me := a_day(9.0)
+	by_me.taxi.out = at_end.taxi.out.duplicate(true)
+	by_me.taxi.stand = Taxi.STAND.x + along.x
+	t.eq(of_key(CabLook.poses(by_me, now, Town.STOP, {}), "out").map(func(pose): return pose.at), [Taxi.STAND + along], "waiting there")
+	for left in [CabLook.IN_SIGHT - 0.5, 2.0, 0.5]:
+		var coming: float = now + left / Day.SECONDS_AN_HOUR
+		at_end.taxi.out = cab("coming", coming, coming)
+		by_me.taxi.out = at_end.taxi.out.duplicate(true)
+		var here := of_key(CabLook.poses(at_end, now, Town.STOP, {}), "out")
+		var there := of_key(CabLook.poses(by_me, now, Town.STOP, {}), "out")
+		t.eq([here.size(), there.size()], [1, 1], "coming, %s s off" % left)
+		if here.size() == 1 and there.size() == 1:
+			t.ok(there[0].at.distance_to(here[0].at + along) < 0.001, "the same way, %s s off: %s, %s" % [left, here, there])
+	# In the lane, right where it'd be.
+	var car := Vector2(CabDrive.still_to_go(CabLook.IN_SIGHT - 0.5), Plot.NEAR_LANE - Taxi.STAND.y)
+	var soon := now + (CabLook.IN_SIGHT - 0.5) / Day.SECONDS_AN_HOUR
+	by_me.taxi.out = cab("coming", soon, soon)
+	var seen := {}
+	CabLook.poses(by_me, now, Town.STOP, seen, [{"at": Taxi.STAND + along + car, "kind": "car"}])
+	t.ok(not seen.values().has(CabLook.COMES[0]), "it comes another way for a car in the lane by it: %s" % [seen])
+	seen = {}
+	CabLook.poses(by_me, now, Town.STOP, seen, [{"at": Taxi.STAND + car, "kind": "car"}])
+	t.ok(seen.values().has(CabLook.COMES[0]), "but not one by the land's west end: %s" % [seen])
+
+
+# Beside the waiting cab, at its back, where facing west is facing it.
+func by_the_cab() -> Vector2:
+	return Taxi.stand_of(land.state) + Vector2(2.2, 0.0)

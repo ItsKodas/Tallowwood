@@ -68,23 +68,25 @@ func _frames(tree: SceneTree, many := 3) -> void:
 func _open(tree: SceneTree, main: Main) -> CraftPanel:
 	main.open_crafting()
 	await _frames(tree)
-	return main.panel
+	return main.crafting()
 
 
-# Every word and button that's seen is inside the panel, and the panel's above the hotbar.
+# Every word and button that's seen is inside the menu, and the menu's above the hotbar. What scrolls may be further down.
 func _all_inside(t, panel: CraftPanel) -> void:
-	var room := Rect2(Vector2.ZERO, Vector2(panel.get_viewport_rect().size.x, _top_of_bar(panel)))
-	t.ok(room.encloses(panel.get_global_rect()), "above the hotbar: %s in %s" % [panel.get_global_rect(), room])
+	var main := _main_of(panel)
+	var room := Rect2(Vector2.ZERO, Vector2(panel.get_viewport_rect().size.x, main.hud.top_of_bar()))
+	var menu: Rect2 = main.panel.get_global_rect()
+	t.ok(room.encloses(menu), "above the hotbar: %s in %s" % [menu, room])
 	for part in panel.find_children("*", "PixelLabel", true, false) + panel.find_children("*", "BaseButton", true, false):
-		if part.is_visible_in_tree():
+		if part.is_visible_in_tree() and not panel._under.is_ancestor_of(part):
 			t.ok(panel.get_global_rect().encloses(part.get_global_rect()), "%s is inside" % part.get("text") if part is PixelLabel else part.get_class())
 
 
-func _top_of_bar(panel: CraftPanel) -> float:
+func _main_of(panel: CraftPanel) -> Main:
 	var node: Node = panel
 	while node != null and not node is Main:
 		node = node.get_parent()
-	return (node as Main).hud.top_of_bar()
+	return node as Main
 
 
 func _words(button: ChunkyButton) -> String:
@@ -102,7 +104,9 @@ func test_every_recipe_has_a_square(t):
 	t.eq(items, recipes, "one square each")
 	for item in panel.squares:
 		var square: CraftPanel.Square = panel.squares[item]
-		t.ok(square.is_visible_in_tree() and square.size.x > 10.0, "%s shows" % item)
+		var is_here: bool = Making.is_by_hand(item) or Things.RECIPES[item].get("at", "workbench") == "workbench"
+		t.ok(square.is_visible_in_tree() and square.size.x > 10.0, "%s keeps its room" % item)
+		t.eq(square.is_here, is_here, "%s shows only if it's made here" % item)
 	t.eq(panel.squares.keys().slice(0, 2), ["sticks", "gravel"], "what's made by hand comes first")
 	await _end(tree, started[1], started[2])
 
@@ -112,9 +116,9 @@ func test_the_first_pick_is_something_i_can_make(t):
 	var started: Array = await _start(tree, [{"item": "stone", "count": 4}], AWAY)
 	var panel := await _open(tree, started[1])
 	t.eq(panel.picked, "gravel", "sticks need wood, which I haven't got")
-	panel.pick("hoe")
+	panel.pick("sticks")
 	panel.refresh()
-	t.eq(panel.picked, "hoe", "and what I pick stays")
+	t.eq(panel.picked, "sticks", "and what I pick stays, if it's made here")
 	await _end(tree, started[1], started[2])
 	started = await _start(tree, [], AWAY)
 	panel = await _open(tree, started[1])
@@ -127,11 +131,8 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	var started: Array = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], AWAY)
 	var panel := await _open(tree, started[1])
 	for item in Things.RECIPES:
-		t.eq(panel.squares[item].is_greyed, not Making.is_by_hand(item), "%s away from the bench" % item)
-	panel.pick("planks")
-	await _frames(tree)
-	t.eq([panel.note.text, panel.note.is_visible_in_tree()], ["Stand by a workbench to make this", true], "")
-	t.ok(panel.make_button.disabled and not panel.make_button.is_visible_in_tree(), "can't make it here")
+		t.eq(panel.squares[item].is_here, Making.is_by_hand(item), "%s away from the bench shows only if made by hand" % item)
+	t.ok(Making.is_by_hand(panel.picked), "and what's picked is something shown")
 	var queue_at := panel.my_queue.get_global_rect()
 	panel.pick("sticks")
 	await _frames(tree)
@@ -142,7 +143,8 @@ func test_bench_squares_are_greyed_away_from_a_bench(t):
 	started = await _start(tree, [{"item": "wood", "count": 12}, {"item": "stone", "count": 4}], BESIDE)
 	panel = await _open(tree, started[1])
 	for item in Things.RECIPES:
-		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight"], "%s beside it, and there aren't any planks for wood or a can, or glass for a flashlight" % item)
+		t.ok(panel.squares[item].is_here, "%s beside it" % item)
+		t.eq(panel.squares[item].is_greyed, item in ["wood", Things.WATERING_CAN, "flashlight", "copper_sheets", Things.COPPER_CAN, "mine_lantern"], "%s beside it, and there aren't any planks for wood or a can, glass for a flashlight or a lantern, or copper" % item)
 	await _end(tree, started[1], started[2])
 
 
@@ -422,16 +424,16 @@ func test_walking_away_from_the_bench(t):
 	await _frames(tree)
 	t.ok(panel.make_button.is_visible_in_tree() and panel.bench_queue.is_visible_in_tree(), "by the bench")
 	var queue_at := panel.my_queue.get_global_rect().position
-	var squares_at: Array = panel.squares.values().map(func(square): return square.get_global_rect())
+	var grid_at: Rect2 = panel.squares.planks.get_parent().get_global_rect()
 	main.folks.spot = AWAY
 	land.stand(SAM, AWAY)
 	await tree.create_timer(CraftPanel.LOOKS_EVERY * 3.0).timeout
-	t.eq(main.panel, panel, "still open")
-	t.ok(panel.note.is_visible_in_tree() and not panel.make_button.is_visible_in_tree(), "it says to stand by a bench")
-	t.ok(panel.squares.planks.is_greyed, "")
+	t.eq(main.crafting(), panel, "still open")
+	t.ok(not panel.squares.planks.is_here, "planks aren't shown away from the bench")
+	t.ok(Making.is_by_hand(panel.picked), "and something made by hand is picked instead")
 	t.ok(not panel.bench_queue.is_visible_in_tree() and not panel.plans.is_visible_in_tree(), "the bench's queue and plans go")
 	t.eq(panel.my_queue.get_global_rect().position, queue_at, "mine stays put")
-	t.eq(panel.squares.values().map(func(square): return square.get_global_rect()), squares_at, "and so do the squares")
+	t.eq(panel.squares.planks.get_parent().get_global_rect(), grid_at, "and the squares keep their room")
 	await _end(tree, started[1], started[2])
 
 

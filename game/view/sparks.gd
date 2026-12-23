@@ -63,6 +63,62 @@ static func chips(color: Color) -> CPUParticles3D:
 	return out
 
 
+# Puffed out all round where rock's been hit or come down, once, and hanging a moment before it's gone.
+static func dust(color: Color, many: int, width: float) -> CPUParticles3D:
+	var out := _cubes(many, 0.75, 0.15, width)
+	out.one_shot = true
+	out.explosiveness = 0.95
+	out.direction = Vector3.UP
+	out.spread = 85.0
+	out.initial_velocity_min = 0.3
+	out.initial_velocity_max = 0.9
+	out.damping_min = 0.8
+	out.damping_max = 1.2
+	out.scale_amount_curve = _curve(0.7, 1.5)
+	out.color_ramp = _ramp([Color(color, 0.7), Color(color, 0.45), Color(color, 0.0)])
+	return out
+
+
+# Behind the wheels of something on dirt, for as long as it's rolling: low, and gone in a moment.
+static func kicked_up(color: Color, width: float) -> CPUParticles3D:
+	var out := dust(color, 16, width)
+	out.one_shot = false
+	out.explosiveness = 0.0
+	out.scale_amount_min = 1.2
+	out.scale_amount_max = 1.9
+	return out
+
+
+# A thin stream of grit running down a wall, till it's told to stop.
+static func trickle(color: Color) -> CPUParticles3D:
+	var out := _cubes(8, 0.55, 0.1, 0.05)
+	out.direction = Vector3.DOWN
+	out.spread = 4.0
+	out.gravity = Vector3.DOWN * 7.0
+	out.initial_velocity_min = 0.4
+	out.initial_velocity_max = 0.8
+	out.scale_amount_curve = _curve(1.0, 0.8)
+	out.color_initial_ramp = _ramp([color.darkened(0.2), color, color.lightened(0.15)])
+	return out
+
+
+# Lumps of rock coming down, once, from as high as they start to the floor and out of sight under it.
+static func rubble(color: Color, many: int) -> CPUParticles3D:
+	var out := _cubes(many, 0.65, 0.24, 0.38)
+	out.emission_box_extents = Vector3(0.38, 0.55, 0.38)
+	out.one_shot = true
+	out.explosiveness = 0.9
+	out.direction = Vector3.UP
+	out.spread = 70.0
+	out.gravity = Vector3.DOWN * 9.0
+	out.initial_velocity_min = 0.2
+	out.initial_velocity_max = 1.3
+	out.scale_amount_min = 0.5
+	out.scale_amount_curve = _curve(1.0, 0.8)
+	out.color_initial_ramp = _ramp([color.darkened(0.25), color, color.lightened(0.12)])
+	return out
+
+
 # One that stays put, for FirstLook. Particles take a few frames to turn up, so they can't be drawn right away.
 static func still() -> MultiMeshInstance3D:
 	var out := MultiMeshInstance3D.new()
@@ -104,7 +160,7 @@ static func _cubes(amount: int, seconds: float, size: float, width: float) -> CP
 static func _cube(size: float) -> BoxMesh:
 	var out := BoxMesh.new()
 	out.size = Vector3.ONE * size
-	out.material = Blocks.keep("see-through", _see_through)
+	out.material = Blocks.keep("see-through", Blocks._painted.bind(preload("res://view/sparks.gdshader")))
 	return out
 
 
@@ -119,15 +175,6 @@ static func _glowing(color: Color) -> StandardMaterial3D:
 	out.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	out.no_depth_test = true
 	out.render_priority = 10
-	return out
-
-
-static func _see_through() -> StandardMaterial3D:
-	var out := StandardMaterial3D.new()
-	out.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	out.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	out.vertex_color_use_as_albedo = true
-	out.vertex_color_is_srgb = true
 	return out
 
 

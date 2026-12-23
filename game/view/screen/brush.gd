@@ -232,7 +232,8 @@ func line(parts: Array, corner: Vector2, ink := LIGHT) -> void:
 			var font_size: int = part.get("size", WORDS)
 			write(_on, part.words, _baseline(part.words, rect.get_center(), font_size), part.ink, font_size)
 		else:
-			words(part.words, rect.get_center(), part.get("size", WORDS), ink)
+			# tint: words in a colour of their own, edged like the rest.
+			words(part.words, rect.get_center(), part.get("size", WORDS), part.get("tint", ink))
 		x += size.x
 
 

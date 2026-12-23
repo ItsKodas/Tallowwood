@@ -93,12 +93,13 @@ func test_join_while_friends_in_town(t):
 	view.main.around.news.clear()
 	view.main.around.arrive()
 	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Ring Wal's Cabs on your phone to join them."], "")
-	# From four, they'll be back by five.
+	# From four, nobody can ring for a cab to town.
 	Session.state = kim.state.duplicate(true)
 	Session.state.hour = 16.5
+	Session.state.taxi.out = {}
 	view.main.around.news.clear()
 	view.main.around.arrive()
-	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town, back by five."], "")
+	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. It's too late to ring for a cab there today."], "")
 	view.close_main()
 
 
@@ -279,7 +280,7 @@ func test_old_save_plays_the_same(t):
 	for name in [SAM, JO]:
 		t.eq(Homestead.where_of(sam.state, name), Town.STOP, name)
 		t.ok(is_on_the_land(sam, name), "%s on the land" % name)
-	t.eq(Taxi.who_is_in_town(sam.world.state), [], "")
+	t.eq(Taxi.who_is_at(sam.world.state, Town.IN_TOWN), [], "")
 	run_until(func(): return again.state.town == sam.state.town)
 	t.eq(again.state.town, sam.state.town, "Jo has the same town")
 	sam.world.change({"do": "money", "money": 1000})
@@ -302,10 +303,10 @@ func test_the_note_names_only_those_away(t):
 	state.taxi.out = {"by": SAM, "doing": "waiting", "riders": [SAM], "holds": {}}
 	state.taxi.home = {"by": ALI, "doing": "going", "riders": [ALI], "holds": {}}
 	state.taxi.last = {"by": "Bo", "doing": "waiting", "riders": ["Bo"], "holds": {}}
-	t.eq(Around.in_town_for(state, KIM), [JO, "Bo"], "Jo in town, and Bo in the cab at the rank")
+	t.eq(Around.away_for(state, KIM, Town.IN_TOWN), [JO, "Bo"], "Jo in town, and Bo in the cab at the rank")
 	state.taxi.out.doing = "going"
-	t.eq(Around.in_town_for(state, KIM), [SAM, JO, "Bo"], "Sam on the way")
-	t.eq(Around.in_town_for(state, JO), [SAM, "Bo"], "never me")
+	t.eq(Around.away_for(state, KIM, Town.IN_TOWN), [SAM, JO, "Bo"], "Sam on the way")
+	t.eq(Around.away_for(state, JO, Town.IN_TOWN), [SAM, "Bo"], "never me")
 
 
 # A save from town step 1: a big find on one of Bert's shelves, trips as lists, and no memories.

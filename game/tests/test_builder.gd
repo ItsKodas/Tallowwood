@@ -499,48 +499,6 @@ func test_two_on_one_piece_one_gives_way(t):
 		t.eq(mine[1].headings().back() == on, who[2], "%s %s" % [who[0], "keeps it" if who[2] else "gives way to " + who[1]])
 
 
-# A friend's planned build can be cleared from Build: my character walks over to it.
-func test_clears_a_friends_planned_build(t):
-	begin()
-	var cell := Vector2i(12, 12)
-	land.stand(JO, Vector2(12.5, 10.5))
-	t.eq(land.request(JO, "want", {"what": "crate", "cell": cell, "turn": 0}), "", "Jo plans a crate")
-	land.take_changes()
-	var sam := hire(SAM)
-	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(Edges.of_cell(cell), Vector2i.ONE), "who": JO}, sam[2].spot)
-	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
-	t.eq(land.state.wanted.size(), 0, "cleared")
-	t.eq(sam[0].jobs.list, [], "and done")
-
-
-# Jo's plans run further than my character reaches from one spot: it walks on to the rest.
-func test_clears_a_long_line_of_friends_plans(t):
-	begin()
-	var from := Edges.of_cell(Vector2i(4, 12))
-	var to := Edges.of_cell(Vector2i(56, 12))
-	land.stand(JO, Vector2(6.5, 10.5))
-	t.eq(draw("timber_floor", from, to, false, JO), "", "Jo plans a long path of floor")
-	land.take_changes()
-	var sam := hire(SAM)
-	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(from, to - from + Vector2i.ONE), "who": JO}, sam[2].spot)
-	work(60.0, true, func(): return sam[0].jobs.list.is_empty())
-	t.eq(land.state.plans.size(), 0, "all of it cleared")
-
-
-# Clearing Jo's plans leaves mine alone, though they're in the same place.
-func test_clearing_a_friends_plans_keeps_mine(t):
-	begin()
-	land.stand(JO, Vector2(12.5, 10.5))
-	draw("timber_floor", Edges.of_cell(Vector2i(12, 12)), Edges.of_cell(Vector2i(12, 12)), false, JO)
-	draw("timber_floor", Edges.of_cell(Vector2i(13, 12)), Edges.of_cell(Vector2i(13, 12)), false, SAM)
-	land.take_changes()
-	var sam := hire(SAM)
-	var rect := Rect2i(Edges.of_cell(Vector2i(12, 12)), Edges.of_cell(Vector2i(13, 12)) - Edges.of_cell(Vector2i(12, 12)) + Vector2i.ONE)
-	sam[0].add(Jobs.UNPLAN, {"rect": rect, "who": JO}, sam[2].spot)
-	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
-	t.eq(land.state.plans.keys(), [Edges.of_cell(Vector2i(13, 12))], "only Jo's went")
-
-
 # Asleep or knocked out, nobody's carrying anything or heading anywhere any more, so friends can have it.
 func test_sleep_and_knocks_let_go(t):
 	begin()
@@ -580,25 +538,6 @@ func test_waiting_puts_back_what_is_carried(t):
 	land.state["carrying"] = {SAM: 5}
 	sam[0].step(STEP, false, true)
 	t.eq(sam[1].asked.map(func(one): return [one.action, one.args]), [["carry", {"id": 0}]], "")
-
-
-# Jo comes back as Joanne while my character's on its way to clear her plans: it still clears them, under her new name.
-func test_clearing_a_friends_plans_follows_a_rename(t):
-	begin()
-	var from := Edges.of_cell(Vector2i(40, 12))
-	land.stand(JO, Vector2(40.5, 10.5))
-	t.eq(draw("timber_floor", from, from + Vector2i(4, 0), false, JO), "", "Jo plans some floor")
-	land.take_changes()
-	var sam := hire(SAM)
-	sam[0].add(Jobs.UNPLAN, {"rect": Rect2i(from, Vector2i(5, 1)), "who": JO}, sam[2].spot)
-	land.go_away(JO)
-	land.rename_person(JO, "Joanne")
-	# As Session tells the view, before the next step.
-	for change in land.take_changes():
-		sam[0].heard(change, true)
-	t.ok(land.state.plans.values().all(func(plan): return plan.by == "Joanne"), "her plans are under her new name")
-	work(30.0, true, func(): return sam[0].jobs.list.is_empty())
-	t.eq(land.state.plans.size(), 0, "and they're cleared")
 
 
 func put_crate(cell: Vector2i, by := SAM) -> int:
@@ -780,3 +719,83 @@ func test_never_holds_up_its_own_move(t):
 	work(20.0, true, func(): return not land.state.moves.has(id))
 	t.ok(not land.state.moves.has(id), "moved: %s" % [sam[0].jobs.list.map(func(job): return job.why)])
 	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "")
+
+
+# A crate of planks across the land, too far from the room for its planks to count: my character walks over, takes as
+# many as the room wants, and builds it.
+func test_fetches_what_s_too_far_away(t):
+	begin()
+	room(Vector2i(14, 8))
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 40}, {"item": "planks", "count": 40}, null, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(STEP * 3)
+	t.ok(sam[0].doing().values().has(Jobs.FETCHING % "planks"), "off for planks: %s" % [sam[0].doing()])
+	work(300.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	t.eq(land.state.plans.size(), 0, "all built")
+	t.eq(80 - Bag.count(land.state.builds[id].slots, "planks"), cost, "took what the room wanted")
+	t.eq(all_planks(), 0, "and used it all")
+
+
+# With no room to carry them, my character doesn't walk back and forth: the jobs wait, and it tries again now and then.
+func test_no_room_to_fetch_waits(t):
+	begin()
+	room(Vector2i(14, 8))
+	var full := []
+	for slot in land.state.people[SAM].bar.size():
+		full.append({"item": "stone", "count": Bag.stack_of("stone")})
+	var pack := []
+	for slot in land.state.people[SAM].get("pack", []).size():
+		pack.append({"item": "stone", "count": Bag.stack_of("stone")})
+	land.set_person(SAM, {"bar": full, "pack": pack})
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 40}, null, null, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(120.0)
+	var fetches: int = sam[1].asked.filter(func(one): return one.action == "fetch").size()
+	t.ok(fetches >= 1 and fetches <= ceili(120.0 / Builder.FETCH_RETRY) + 1, "tried now and then, not every moment: %d" % fetches)
+	t.ok(sam[0].jobs.list.all(func(job): return job.why != ""), "the jobs wait")
+	t.ok(sam[2].spot.distance_to(Vector2(60, 40)) < 6.0, "and it stays by the crate: %s" % sam[2].spot)
+	# Room made: it tries again, and the planks come.
+	full[0] = null
+	land.set_person(SAM, {"bar": full})
+	work(Builder.FETCH_RETRY + 30.0, true, func(): return all_planks() > 0 or land.state.plans.size() < 12)
+	t.ok(all_planks() > 0 or land.state.plans.size() < 12, "with room, it fetched")
+
+
+# Room for one stack of planks, and a room that wants more: my character goes back for the rest.
+func test_fetches_again_for_the_rest(t):
+	begin()
+	var corner := Vector2i(12, 8)
+	draw("timber_floor", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(5, 5)), true, SAM)
+	draw("timber_wall", Edges.of_cell(corner), Edges.of_cell(corner + Vector2i(5, 5)), true, SAM)
+	var cost := 0
+	for at in land.state.plans:
+		cost += Things.PIECES[land.state.plans[at].what].cost.get("planks", 0)
+	t.ok(cost > Bag.stack_of("planks"), "more than one stack: %d" % cost)
+	var full := []
+	for slot in land.state.people[SAM].bar.size():
+		full.append({"item": "stone", "count": Bag.stack_of("stone")})
+	full[0] = null
+	var pack := []
+	for slot in land.state.people[SAM].get("pack", []).size():
+		pack.append({"item": "stone", "count": Bag.stack_of("stone")})
+	land.set_person(SAM, {"bar": full, "pack": pack})
+	var id: int = land.state.next_id
+	land.change({"do": "build", "id": id, "build": {"what": "crate", "cell": Vector2i(60, 40), "turn": 0, "left": 0, "slots": [{"item": "planks", "count": 50}, {"item": "planks", "count": 50}, {"item": "planks", "count": 50}, null]}})
+	land.take_changes()
+	var sam := hire(SAM)
+	piece_jobs(sam[0])
+	work(1500.0, true, func(): return sam[0].jobs.list.is_empty())
+	work(STEP)
+	t.eq(land.state.plans.size(), 0, "all built")
+	t.ok(sam[1].asked.filter(func(one): return one.action == "fetch").size() >= 2, "more than one trip")
+

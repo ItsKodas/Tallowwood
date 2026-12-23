@@ -8,7 +8,7 @@ func sign_up() -> int:
 
 
 func test_stocker_is_a_job(t):
-	t.eq(Staff.JOBS, ["needed", "counter", "prep", "stocker"], "")
+	t.eq(Staff.JOBS, ["needed", "counter", "prep", "stocker", "farmhand"], "")
 	shop()
 	land.change({"do": "staff", "name": "Mo", "by": SAM, "staff": {"look": 5, "job": "counter", "post": counter, "start": 8, "end": 16, "worked": 0.0}})
 	t.eq(land.request(SAM, "staff_set", {"name": "Mo", "fields": {"job": "stocker"}}), "", "")
@@ -81,6 +81,7 @@ func test_the_staff_tab_shows_a_stocker(t):
 	Session.world = land
 	land.state.staff = {"Mo": {"look": 7, "job": "stocker", "post": 0, "start": 9, "end": 17, "worked": 0.0}}
 	var app := StaffTab.new()
+	app.edit("Mo")
 	t.ok(app.job_button("Mo", "stocker").is_main, "a button for their job")
 	app.job_button("Mo", "counter").pressed.emit()
 	t.eq(land.state.staff.Mo.job, "counter", "the switch goes to the counter")
@@ -104,7 +105,7 @@ func test_the_interview_fits_the_chat_board(t):
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	window.size = Vector2i(UiSize.LEAST_ROOM)
 	start([SAM])
-	var name := RestTalk.name_of(1)
+	var name := RestTalk.name_of({}, 1)
 	var lines := RestTalk.fill(land.staff.interview(1), {"{me}": SAM, "{name}": name}, name)
 	for steps in [-20, 20]:
 		var scale := UiSize.pixels(UiSize.LEAST_ROOM, steps)

@@ -3,7 +3,7 @@ extends RefCounted
 # What people can look like. Anyone made before there were more choices looks just as they did.
 
 const OLD_FIELDS := ["gender", "skin", "hair", "hair_color", "beard", "hat", "top", "color", "pants", "pants_color"]
-const NEW_FIELDS := ["build", "height", "eyes", "nose", "mouth", "glasses"]
+const NEW_FIELDS := ["build", "height", "eyes", "nose", "mouth", "glasses", "shoes", "shoe_color"]
 # The lists as they were before.
 const TODAY := {
 	"gender": ["male", "female"],
@@ -40,7 +40,7 @@ func _first_of_new(look: Dictionary) -> bool:
 
 
 func test_new_fields_come_last(t):
-	t.eq(Looks.CHOICES.keys().slice(-6), NEW_FIELDS, "")
+	t.eq(Looks.CHOICES.keys().slice(-NEW_FIELDS.size()), NEW_FIELDS, "")
 	t.eq(Looks.CHOICES.keys().slice(0, 10), OLD_FIELDS, "")
 	for field: String in TODAY:
 		t.eq(Looks.CHOICES[field].slice(0, TODAY[field].size()), TODAY[field], field)

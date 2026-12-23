@@ -6,7 +6,8 @@ extends RefCounted
 # gives the same morning.
 #
 # The water a can holds is kept with the person, as people[name].water, so handing a can over or putting it away doesn't move
-# the water, and two cans hold no more than one.
+# the water, and two cans hold no more than one. A copper can anywhere on someone lets them carry more (Water.can_holds), and once
+# it leaves them the extra goes with it: see spilt.
 
 const CAN_EMPTY := "The can's empty. Fill it at a tank or a pond."
 const CAN_FULL := "The can's full."
@@ -72,11 +73,11 @@ func morning(ended: float, been_here: Array) -> void:
 	var tomorrow := day + 1
 	for id: int in ids:
 		var sprinkler: Dictionary = state.builds[id]
-		if sprinkler.what != "sprinkler" or sprinkler.left > 0:
+		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
 			continue
 		var from: Vector2i = sprinkler.cell
 		var sources: Array = Water.tanks_for(state, sprinkler)
-		for offset in Water.SPRINKLES:
+		for offset in Water.sprinkles(sprinkler.what):
 			var cell: Vector2i = from + offset
 			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
 			if soil.is_empty() or not Garden.is_growing(soil, tomorrow) or soil.get("watered", -1) == tomorrow:
@@ -102,11 +103,26 @@ func morning(ended: float, been_here: Array) -> void:
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
 
 
-# A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than a can holds. pond is how
+# Waters seeds that have just gone in where a finished sprinkler reaches, out of its nearest tank with any. Gives whether one did.
+func sprinkle(cell: Vector2i) -> bool:
+	var land := _home()
+	for id: int in land.state.builds:
+		var sprinkler: Dictionary = land.state.builds[id]
+		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0 or not (cell - sprinkler.cell) in Water.sprinkles(sprinkler.what):
+			continue
+		for tank: int in Water.tanks_for(land.state, sprinkler):
+			var level: int = land.state.builds[tank].get("water", 0)
+			if level > 0:
+				land.set_build(tank, {"water": level - 1})
+				return true
+	return false
+
+
+# A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than their can holds. pond is how
 # much of it came from a pond, which can't go in a tank. Older saves have none.
 static func fill_in(person: Dictionary) -> void:
 	var water: Variant = person.get("water")
-	person.water = clampi(water, 0, Water.CAN_HOLDS) if water is int else 0
+	person.water = clampi(water, 0, Water.can_holds(person)) if water is int else 0
 	var pond: Variant = person.get("pond")
 	person.pond = clampi(pond, 0, person.water) if pond is int else 0
 
@@ -119,6 +135,16 @@ static func after_watering(person: Dictionary, used: int) -> Dictionary:
 	return {"water": water - used, "pond": maxi(pond - used, 0)}
 
 
+# Someone as they are now, with no more water than they can hold. Homestead.apply asks this of every change to a person, so
+# however a copper can leaves them, they never keep its water in an ordinary one.
+static func spilt(person: Dictionary) -> Dictionary:
+	var water: Variant = person.get("water")
+	if not water is int or water <= Water.CAN_HOLDS:
+		return person
+	var over: int = water - Water.can_holds(person)
+	return person if over <= 0 else person.merged(after_watering(person, over), true)
+
+
 # The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry. Filling and pouring both
 # send poured, which is only news, so anyone near hears the water.
 func fill(name: String, id: int, slot: int) -> String:
@@ -129,10 +155,11 @@ func fill(name: String, id: int, slot: int) -> String:
 	if why != "":
 		return why
 	var has: int = land.state.people[name].water
-	if has >= Water.CAN_HOLDS:
+	var most := Water.can_holds(land.state.people[name])
+	if has >= most:
 		return CAN_FULL
 	var build: Dictionary = land.state.builds[id]
-	var gets := Water.CAN_HOLDS - has
+	var gets := most - has
 	if build.what == "tank":
 		var level: int = build.get("water", 0)
 		if level <= 0:
@@ -176,7 +203,7 @@ func pour(name: String, id: int, slot: int) -> String:
 # passed over and the rest still get watered.
 func water_row(name: String, slot: int, cells: Array) -> String:
 	var land := _home()
-	if not _is_can(name, slot) or cells.size() > Water.CAN_HOLDS * 2 or not cells.all(func(cell: Variant) -> bool: return cell is Vector2i):
+	if not _is_can(name, slot) or cells.size() > Water.can_holds(_home().state.people[name]) * 2 or not cells.all(func(cell: Variant) -> bool: return cell is Vector2i):
 		return Homestead.NONSENSE
 	var state: Dictionary = land.state
 	var has: int = state.people[name].water
@@ -211,7 +238,7 @@ static func reaches(spot: Vector2, cell: Vector2i, around: Obstacles) -> bool:
 
 func _is_can(name: String, slot: int) -> bool:
 	var bar: Array = _home().state.people[name].bar
-	return slot >= 0 and slot < bar.size() and bar[slot] != null and bar[slot].item == Things.WATERING_CAN
+	return slot >= 0 and slot < bar.size() and bar[slot] != null and bar[slot].item in Things.CANS
 
 
 # Why someone can't fill from or pour into this, or "". kinds is what it has to be.

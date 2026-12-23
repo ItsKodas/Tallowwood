@@ -13,17 +13,32 @@ const FIRE_FROM := 17.0
 const FIRE_TO := 7.0
 # How far each kind of light reaches, in tiles. Strings of lights have their own, in StringList.
 const LANTERN_REACH := 5.5
+# Half as far again.
+const COPPER_LAMP_REACH := LANTERN_REACH * 1.5
 const FIRE_REACH := 6.0
 # Their colour and how bright they are, well over 1 because the grass they light is dark at night. More red than
 # green, so a pool reads amber on grass too.
 const LAMP_COLOR := Color(5.0, 2.4, 0.8)
 const FIRE_COLOR := Color(5.6, 2.4, 0.7)
+# The lamps for indoors: where each one's light comes from, how far it reaches, its colour, and how big its halo is. They reach
+# no further than they need to. Those in a building I can't see into only get the places the lights on screen leave (see
+# lights), so a pub full of them doesn't put out the car park's.
+const INDOOR_LAMPS := {
+	"hanging_lamp": {"at": BuildLook.HANGING_LAMP_AT, "reach": 5.0, "color": Color(1.6, 1.12, 0.7), "halo": 1.2},
+	"wall_lamp": {"at": BuildLook.WALL_LAMP_AT, "reach": 3.6, "color": Color(1.6, 1.05, 0.6), "halo": 1.0},
+	"candle": {"at": BuildLook.CANDLE_AT, "reach": 2.4, "color": Color(1.8, 1.05, 0.5), "halo": 0.7},
+}
+# How far a lamp on a wall goes down with it, when it drops low so I can see in.
+const DROPS_BY := 1.6
+# How big one is while it's going up.
+const HALF_HUNG := 0.6
 # The halo round each bulb or flame, and how bright it is before the night closes in, at dusk or in a storm by day.
 const HALO := Color("ff9a40") * 0.45
 const HALO_DUSK := 0.3
 # A fire changes this many times a second, by up to this much either way, and holds between changes.
 const FLICKERS := 4.0
 const FLICKER_BY := 0.08
+const FLICKERING := ["campfire", "candle"]
 const OPEN := {"color": Color("3f7d46"), "edge": Color("f4ecd8"), "rows": [
 	".w..ww..www.w.w",
 	"w.w.w.w.w...www",
@@ -55,6 +70,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # The one I'm moving, which is drawn where it's going instead.
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
+# Whether I can see what's on a tile, or it's under a roof that's on. See Houses.can_point_at().
+var can_see_in := func(_cell: Vector2i) -> bool: return true
 # The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
 # shown, and the builds drawn are always that world's.
 var shown := func() -> Dictionary: return Session.state
@@ -66,6 +83,11 @@ const CARRIED_UP := 0.7
 var tucked_in := []
 # Barbecues someone's cooking on.
 var cooking := []
+# Hand mills someone's turning the handle of: {id: 1 clockwise from above, or -1}. See turned_by().
+var milling := {}
+# How fast a turning mill's top stone goes, in radians a second, and how quickly it gets up to that and stops.
+const MILL_SPIN := TAU * 1.2
+const MILL_EASES := MILL_SPIN / 0.35
 var _time := 0.0
 # The material every halo shares. See Sparks.glow().
 var _halo: StandardMaterial3D
@@ -96,6 +118,12 @@ var _cells := {}
 var fryers: Array = []
 # The cook clock as the fryers were last drawn at. See FryerLook.steady().
 var _cooked := 0.0
+# Every oven's id, for the same reason.
+var ovens: Array = []
+# And every hand mill's.
+var mills: Array = []
+# And every furnace's.
+var furnaces: Array = []
 
 
 func show_all(builds: Dictionary) -> void:
@@ -106,6 +134,9 @@ func show_all(builds: Dictionary) -> void:
 	_joined.clear()
 	_paths.clear()
 	fryers.clear()
+	ovens.clear()
+	mills.clear()
+	furnaces.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -124,8 +155,24 @@ func change(id: int) -> void:
 			fryers.append(id)
 	else:
 		fryers.erase(id)
+	if _builds.has(id) and _builds[id].what == "oven":
+		if not id in ovens:
+			ovens.append(id)
+	else:
+		ovens.erase(id)
+	if _builds.has(id) and _builds[id].what == "hand_mill":
+		if not id in mills:
+			mills.append(id)
+	else:
+		mills.erase(id)
+	if _builds.has(id) and _builds[id].what == Smelting.FURNACE:
+		if not id in furnaces:
+			furnaces.append(id)
+	else:
+		furnaces.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
-	var has_moved: bool = not before.is_empty() and _builds.has(id) and not Homestead.same_place(_builds[id], before)
+	# A stockpile that's for something else now looks like that one, so it's made again as if it had moved.
+	var has_moved: bool = not before.is_empty() and _builds.has(id) and (not Homestead.same_place(_builds[id], before) or _builds[id].what != before.what)
 	if not _builds.has(id) or has_moved:
 		if _drawn.has(id):
 			_drawn[id].node.queue_free()
@@ -159,6 +206,8 @@ func change(id: int) -> void:
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
 		one.pop = POP_SECONDS
+	if one.has("scrap") and (before.is_empty() or before.get("scrap") != build.get("scrap")):
+		one.scrap.mesh = MetalLook.scrap(Scrap.on(build))
 	# What's in it: goods, or a tank's water up its level strip.
 	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water"):
 		var water: int = build.get("water", 0)
@@ -353,6 +402,10 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		var build: Dictionary = _drawn[id].build
 		if build.has("ledge"):
 			_drawn[id].node.position.y = Tops.high_of(shown.call(), build, lowered)
+		elif Hung.from(build.what) == "wall" and build.left <= 0:
+			var gone := _gone_down(build)
+			_drawn[id].shape.position.y = -DROPS_BY * gone
+			_drawn[id].shape.visible = gone < 1.0
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.has("covers"):
@@ -385,6 +438,15 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in fryers:
 		if _drawn.has(id):
 			_show_fryer(_drawn[id], _cooked)
+	for id in ovens:
+		if _drawn.has(id):
+			_show_oven(_drawn[id], _cooked)
+	for id in mills:
+		if _drawn.has(id):
+			_turn_mill(_drawn[id], milling.get(id, 0.0), seconds)
+	for id in furnaces:
+		if _drawn.has(id):
+			_show_furnace(_drawn[id], _cooked)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -403,11 +465,11 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			brightness = 0.0
 		for fire in one.fires:
 			fire.emitting = is_fire_time
-		one.glow.visible = brightness > 0.1
+		one.glow.visible = brightness > 0.1 and _shows_halo(one)
 		if brightness > 0.1:
 			one.lit = brightness
-		# A fire's halo flickers with its light.
-		if one.build.what == "campfire":
+		# A flame's halo flickers with its light.
+		if one.build.what in FLICKERING:
 			one.glow.scale = Vector3.ONE * _flicker(id)
 	# Halos glow softly until the night closes in, like the pools. They all share one material.
 	if _halo != null:
@@ -426,6 +488,53 @@ static func _show_fryer(one: Dictionary, now: float) -> void:
 	one.fry_steam.position = FryerLook.steam_at(build)
 
 
+# Wood smoke from the chimney while a tray's in, and smoke from the mouth once it smells done or has burnt.
+static func _show_oven(one: Dictionary, now: float) -> void:
+	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
+	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
+	one.oven_smoke.emitting = stage in [Baking.SMELLS, Baking.BURNT]
+
+
+# The fire's in while there's something in the pot, with smoke from the chimney, and the bars go from orange to copper.
+static func _show_furnace(one: Dictionary, now: float) -> void:
+	var is_lit: bool = one.build.left <= 0 and not Smelting.pot(one.build).is_empty()
+	one.fire.visible = is_lit
+	# A halo shows through what's in front of it, so one with its back to me has none.
+	one.fire_glow.visible = is_lit and (one.node.basis * Vector3.FORWARD).dot(Iso.camera_basis().z) > 0.1
+	one.furnace_smoke.emitting = is_lit
+	var cooling := MetalLook.cooling(one.build, now) if one.build.left <= 0 else []
+	if one.cooling != cooling:
+		one.cooling = cooling
+		one.bars.mesh = MetalLook.bars(cooling)
+
+
+# A mill's top stone gets up to speed the way it's being turned, and slows to a stop once nobody is. Clockwise from above
+# is a turn the other way round y.
+static func _turn_mill(one: Dictionary, way: float, seconds: float) -> void:
+	one.spin = move_toward(one.spin, -way * MILL_SPIN, MILL_EASES * seconds)
+	one.mill_top.rotation.y = fposmod(one.mill_top.rotation.y + one.spin * seconds, TAU)
+
+
+# Which hand mills these people are turning, from milling() in Folks: {player: [where they stand, which of
+# Messages.MILLING]}. Each turns the nearest finished mill they can reach, so two at one mill turn it the way the first does.
+func turned_by(turning: Dictionary) -> Dictionary:
+	var out := {}
+	for player in turning:
+		var at: Vector2 = turning[player][0]
+		var nearest := Homestead.REACH + 0.6
+		var turned := 0
+		for id in mills:
+			if not _builds.has(id) or _builds[id].left > 0:
+				continue
+			var far := Plot.far_from(at, Plot.area(_builds[id]))
+			if far <= nearest:
+				nearest = far
+				turned = id
+		if turned != 0 and not out.has(turned):
+			out[turned] = 1.0 if turning[player][1] == Messages.MILLING[0] else -1.0
+	return out
+
+
 # A finished hotbox steams while any food in it is still hot, by the clock every PC reads.
 static func steams(build: Dictionary) -> bool:
 	return build.left <= 0 and build.get("slots", []).any(func(slot): return slot != null and Dishes.is_hot(slot.item) and Hot.slot_is_hot(slot))
@@ -437,7 +546,15 @@ static func cooked_on(state: Dictionary, grilling: Array) -> Array:
 
 
 # Every finished light that's on, as LampList wants them. Worked out in step().
+# One under a roof I can't see into only shows through the windows, so it's marked is_hidden. See LampList.nearest.
 func lights() -> Array:
+	var out := _all_lights()
+	for light in out:
+		light["is_hidden"] = not can_see_in.call(Vector2i(floori(light.at.x), floori(light.at.z)))
+	return out
+
+
+func _all_lights() -> Array:
 	var out := []
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
@@ -447,15 +564,59 @@ func lights() -> Array:
 		var stands: Transform3D = one.node.transform
 		match one.build.what:
 			"lantern":
-				out.append({"at": stands * Vector3(0.0, 1.45, -0.3), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+				out.append({"at": _on_its_side(stands, Vector3(0.0, 1.45, -0.3)), "reach": LANTERN_REACH, "color": LAMP_COLOR * one.lit})
+			"copper_lamp":
+				out.append({"at": _on_its_side(stands, BuildLook.COPPER_LAMP_AT), "reach": COPPER_LAMP_REACH, "color": LAMP_COLOR * one.lit})
 			"campfire":
 				var flicker := _flicker(id)
 				out.append({"at": stands * Vector3(0.0, 0.5, 0.0), "reach": FIRE_REACH * flicker, "color": FIRE_COLOR * (one.lit * flicker)})
+			"hanging_lamp", "wall_lamp", "candle":
+				var light: Dictionary = INDOOR_LAMPS[one.build.what]
+				var flicker := _flicker(id) if one.build.what in FLICKERING else 1.0
+				out.append({"at": _off_sill(one, stands * (light.at as Vector3)), "reach": light.reach * flicker, "color": (light.color as Color) * (one.lit * flicker)})
 			_:
 				var light := TownThingsLook.light_of(one.build.what)
 				if not light.is_empty():
-					out.append({"at": stands * (light.at as Vector3), "reach": light.reach, "color": (light.color as Color) * one.lit})
+					var at: Vector3 = stands * (light.at as Vector3)
+					out.append({"at": _off_sill(one, at) if Things.BUILDS[one.build.what].get("counts_as", "") == "lantern" else at, "reach": light.reach, "color": (light.color as Color) * one.lit})
 	return out
+
+
+# A lamp out on an arm can reach over a wall its post is put against. Its light stays on the post's side.
+func _on_its_side(stands: Transform3D, light_at: Vector3) -> Vector3:
+	var at := stands * light_at
+	var lands := Houses.short_of_wall(shown.call(), Vector2(stands.origin.x, stands.origin.z), Vector2(at.x, at.z))
+	return Vector3(lands.x, at.y, lands.y)
+
+
+# A candle or a lamp on a windowsill is right in the wall, so its light's a little way into the room, or it'd only light one side by luck.
+func _off_sill(one: Dictionary, at: Vector3) -> Vector3:
+	if not one.build.has("ledge"):
+		return at
+	var roofs: Dictionary = shown.call().get("roofs", {})
+	for cell: Vector2i in Edges.sides(one.build.ledge):
+		if roofs.has(cell):
+			var off := (Vector2(cell) + Vector2.ONE * 0.5 - Edges.middle(one.build.ledge)) * 0.3
+			return at + Vector3(off.x, 0.0, off.y)
+	return at
+
+
+# Halos draw over everything, so one under a roof only shows once I can see in, and one on a wall only from its side of it, while
+# the wall's up.
+# On a windowsill it shows from both sides.
+func _shows_halo(one: Dictionary) -> bool:
+	if one.build.has("ledge"):
+		return true
+	if not can_see_in.call(Vector2i(Plot.middle_of(one.build).floor())):
+		return false
+	if Hung.from(one.build.what) != "wall":
+		return true
+	return _gone_down(one.build) == 0.0 and not Houses.hides(Hung.edge_of(one.build), {one.build.cell: true})
+
+
+# How far the wall this is on has dropped, from 0 to 1.
+func _gone_down(build: Dictionary) -> float:
+	return lowered.call(Hung.edge_of(build)) / (PieceLook.LEDGE - PieceLook.LOW)
 
 
 # 1.0 give or take FLICKER_BY, new a few times a second and the same in between. Each fire has its own.
@@ -506,7 +667,7 @@ func _make(build: Dictionary) -> Dictionary:
 	for part in [shape, inside, stakes]:
 		node.add_child(part)
 	var out := {"node": node, "shape": shape, "inside": inside, "stakes": stakes, "build": build, "pop": 0.0, "glow": null, "lit": 0.0, "fires": [], "faces": [], "says": []}
-	if build.what in ["campfire", "lantern"]:
+	if build.what in ["campfire", "lantern", "copper_lamp"] or INDOOR_LAMPS.has(build.what):
 		_add_light(out)
 	if TownStock.is_town_build(build.what) and TownThingsLook.lit_mesh(build.what) != null:
 		_light_town(out)
@@ -548,6 +709,41 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.fry_smoke)
 		out.fry_steam = Sparks.steam(0.25)
 		node.add_child(out.fry_steam)
+	if build.what == "oven":
+		out.chimney = Sparks.smoke(0.08)
+		out.chimney.position = Vector3(0.18, 1.4, 0.18)
+		node.add_child(out.chimney)
+		out.oven_smoke = Sparks.smoke(0.2)
+		out.oven_smoke.position = Vector3(0.0, 0.86, -0.4)
+		node.add_child(out.oven_smoke)
+	if build.what == "hand_mill":
+		out.mill_top = MeshInstance3D.new()
+		out.mill_top.mesh = BuildLook.mill_top()
+		out.spin = 0.0
+		node.add_child(out.mill_top)
+	if build.what == Smelting.FURNACE:
+		out.fire = MeshInstance3D.new()
+		out.fire.mesh = MetalLook.fire()
+		out.fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.fire_glow = Sparks.glow(MetalLook.GLOW, MetalLook.GLOW_SIZE)
+		out.fire_glow.position = MetalLook.MOUTH + Vector3.FORWARD * 0.1
+		out.furnace_smoke = Sparks.smoke(0.12)
+		out.furnace_smoke.position = MetalLook.CHIMNEY
+		out.bars = MeshInstance3D.new()
+		out.cooling = []
+		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars]:
+			node.add_child(part)
+	if build.what == Scrap.BAY:
+		out.scrap = MeshInstance3D.new()
+		node.add_child(out.scrap)
+		out.plate = MeshInstance3D.new()
+		out.plate.mesh = QuadMesh.new()
+		out.plate.mesh.size = MetalLook.SIGN_SIZE
+		out.plate.material_override = Blocks.keep("scrap sign", _plate_paint.bind(MetalLook.SIGN))
+		out.plate.position = MetalLook.SIGN_AT
+		# A quad faces +z, and the front's the other way.
+		out.plate.rotation.y = PI
+		node.add_child(out.plate)
 	if build.what == "hotbox":
 		out.steam = Sparks.steam(0.25)
 		out.steam.position = Vector3.UP * (BuildLook.HOTBOX_TO + 0.1)
@@ -562,13 +758,18 @@ func _make(build: Dictionary) -> Dictionary:
 	add_child(node)
 	if build.what == "fryer" and node.is_inside_tree():
 		_show_fryer(out, FryerLook.steady(Ages.cook_now, _cooked))
+	if build.what == "oven":
+		_show_oven(out, FryerLook.steady(Ages.cook_now, _cooked))
+	if build.what == Smelting.FURNACE:
+		_show_furnace(out, FryerLook.steady(Ages.cook_now, _cooked))
 	return out
 
 
 func _add_light(one: Dictionary) -> void:
 	var is_fire: bool = one.build.what == "campfire"
-	var at := Vector3(0.0, 0.5, 0.0) if is_fire else Vector3(0.0, 1.45, -0.3)
-	one.glow = Sparks.glow(HALO, 4.0)
+	var indoor: Dictionary = INDOOR_LAMPS.get(one.build.what, {})
+	var at: Vector3 = indoor.at if not indoor.is_empty() else Vector3(0.0, 0.5, 0.0) if is_fire else BuildLook.COPPER_LAMP_AT if one.build.what == "copper_lamp" else Vector3(0.0, 1.45, -0.3)
+	one.glow = Sparks.glow(HALO, indoor.get("halo", 4.0))
 	_halo = one.glow.material_override
 	one.glow.position = at
 	one.glow.visible = false
@@ -601,11 +802,22 @@ func _show_progress(one: Dictionary) -> void:
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
 	# The ground has the gravel painted on it already, and CarParkLook draws car parks.
-	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mesh(build.what, one.joins)
+	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mill_stand() if build.what == "hand_mill" and is_done else BuildLook.mesh(build.what, one.joins)
+	# A finished mill's top stone is drawn on its own, so it can turn.
+	if one.has("mill_top"):
+		one.mill_top.visible = is_done
+	# Nor's a bay's sign painted till it's up.
+	if one.has("plate"):
+		one.plate.visible = is_done
 	# Joined pieces already point the right way.
 	one.node.rotation.y = 0.0 if one.joins != 0 else -Plot.angle_of(build)
-	one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
-	one.stakes.visible = not is_done
+	if Hung.is_hung(build.what):
+		# Small, up where it's fixed, with nothing on the ground under it.
+		one.shape.scale = Vector3.ONE * (1.0 if is_done else HALF_HUNG)
+		one.shape.position = BuildLook.HUNG_BY[build.what] * (1.0 - one.shape.scale.y)
+	else:
+		one.shape.scale.y = 1.0 if is_done else lerpf(0.12, 0.8, 1.0 - float(build.left) / hits)
+	one.stakes.visible = not is_done and not Hung.is_hung(build.what)
 	one.inside.visible = is_done
 
 
@@ -690,16 +902,17 @@ static func _name_paint(words: String) -> StandardMaterial3D:
 	return _flat(ImageTexture.create_from_image(image))
 
 
-# w is the writing and everything else is the plate.
+# w is the writing and everything else is the plate. around is how much plate there is round the writing, its edge included.
 static func _plate_paint(plate: Dictionary) -> StandardMaterial3D:
 	var rows: Array = plate.rows
-	var image := Image.create_empty(rows[0].length() + 4, rows.size() + 4, false, Image.FORMAT_RGBA8)
+	var around: Vector2i = plate.get("around", Vector2i(2, 2))
+	var image := Image.create_empty(rows[0].length() + around.x * 2, rows.size() + around.y * 2, false, Image.FORMAT_RGBA8)
 	image.fill(plate.edge)
 	image.fill_rect(Rect2i(Vector2i.ONE, image.get_size() - Vector2i.ONE * 2), plate.color)
 	for y in rows.size():
 		for x in rows[y].length():
 			if rows[y][x] == "w":
-				image.set_pixel(x + 2, y + 2, Paint.CHINA)
+				image.set_pixel(x + around.x, y + around.y, Paint.CHINA)
 	return _flat(ImageTexture.create_from_image(image))
 
 

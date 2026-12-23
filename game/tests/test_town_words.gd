@@ -58,13 +58,14 @@ func test_whats_new_at_berts_and_the_town(t):
 	t.eq(TownWords.at_berts(["find_bowser", "find_cream_can"]), "Bert's got 2 new things in.")
 	t.eq(TownWords.town_news(), "Wal's Cabs runs to Tallowwood now. Ring him from your phone.")
 	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0), "Sam and Jo are in town. Ring Wal's Cabs on your phone to join them.")
-	t.eq(TownWords.join_note(["Sam", "Jo"], 16.0), "Sam and Jo are in town, back by five.")
+	t.eq(TownWords.join_note(["Sam", "Jo"], 16.0), "Sam and Jo are in town. It's too late to ring for a cab there today.")
+	t.eq(TownWords.join_note(["Sam"], 16.0, false, Mine.IN_MINE), "Sam's at the mine. Ring Wal's Cabs on your phone to go too.", "the mine's later")
 	t.eq(TownWords.join_note(["Sam"], 10.0), "Sam's in town. Ring Wal's Cabs on your phone to go too.")
 	t.eq(TownWords.join_note([], 10.0), "")
 	# With Wal's cab waiting already, ringing's refused, so the note says where it is.
 	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0, true), "Sam and Jo are in town. Wal's cab is waiting by the road.")
 	t.eq(TownWords.join_note(["Sam"], 10.0, true), "Sam's in town. Wal's cab is waiting by the road.")
-	t.eq(TownWords.join_note(["Sam"], 16.0, true), "Sam's in town, back by five.", "after four, as ever")
+	t.eq(TownWords.join_note(["Sam"], 16.0, true), "Sam's in town. Wal's cab is waiting by the road.", "after four too")
 
 
 func test_found_by_and_the_pallet(t):
@@ -80,7 +81,7 @@ func test_found_by_and_the_pallet(t):
 # Each line goes to the players it's about, wherever they are.
 func test_who_hears_the_cab(t):
 	var coming := {"do": "taxi", "what": "coming", "cab": "out", "by": SAM, "riders": []}
-	t.eq(TownWords.taxi(coming, JO), "Sam rang Wal's Cabs. The cab's on its way.")
+	t.eq(TownWords.taxi(coming, JO), "Sam rang Wal's Cabs for town. The cab's on its way.")
 	t.eq(TownWords.taxi(coming, SAM), "", "Sam rang")
 	t.eq(TownWords.taxi(coming, JO, Town.IN_TOWN), "", "only at the stop")
 	var leaving := {"do": "taxi", "what": "leaving", "cab": "out", "by": SAM, "riders": [SAM]}
@@ -93,12 +94,6 @@ func test_who_hears_the_cab(t):
 	t.eq(TownWords.taxi(left, "Kim", Town.IN_TOWN), "Sam and Jo went to town.", "wherever they are")
 	t.eq(TownWords.taxi(left, JO, Town.RIDING), "", "apart from the riders")
 	t.eq(TownWords.taxi(left.merged({"cab": "home"}, true), "Kim"), "", "a cab home has back()")
-	var warning := {"do": "taxi", "what": "last_warning", "cab": "last", "by": "", "riders": [SAM]}
-	t.eq(TownWords.taxi(warning, SAM, Town.IN_TOWN), "Wal's last cab goes at five.")
-	t.eq(TownWords.taxi(warning, JO), "", "only to those in town")
-	var last := {"do": "taxi", "what": "last", "cab": "last", "by": SAM, "riders": [SAM]}
-	t.eq(TownWords.taxi(last, SAM, Town.RIDING), "Better get you back before the trucks.")
-	t.eq(TownWords.taxi(last, JO), "", "")
 	for what in ["here", "in_town", "home"]:
 		for me in [SAM, JO]:
 			t.eq(TownWords.taxi({"do": "taxi", "what": what, "cab": "out", "by": SAM, "riders": [SAM]}, me), "", "%s has no line" % what)
@@ -263,8 +258,6 @@ func test_every_town_line_fits(t):
 		TownWords.taxi({"what": "coming", "cab": "out", "by": long, "riders": []}, LONG[1]),
 		TownWords.taxi({"what": "leaving", "cab": "out", "by": long, "riders": LONG}, "x"),
 		TownWords.taxi({"what": "left", "cab": "out", "by": long, "riders": LONG}, "x"),
-		TownWords.taxi({"what": "last_warning", "cab": "last", "by": "", "riders": LONG}, long, Town.IN_TOWN),
-		TownWords.taxi({"what": "last", "cab": "last", "by": long, "riders": LONG}, long, Town.RIDING),
 		TownWords.back(long, {"carried": {"neon_kookaburra": 1, "find_tractor_seat": 1, "find_servo_clock": 1, "neon_open": 2},
 			"coming": {"board_roos": 1, "find_enamel_sign": 1, "find_drum_planter": 1, "board_drive_safe": 1}}),
 		TownWords.back(long, {"carried": {"strawberry_runners": 20, "pineapple_tops": 20, "seed_potatoes": 20, "lettuce_seeds": 20},

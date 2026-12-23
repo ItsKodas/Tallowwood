@@ -5,7 +5,7 @@ extends RefCounted
 # carry {day, off, at}: the day it was made or picked, the game hour it goes off, and where it's been kept. Dishes carry only the
 # day. Food with none of these counts as fresh today.
 
-const LIVES := {
+const _LIVES := {
 	"lettuces": {"shelf": 72.0, "fridge": 144.0},
 	"radishes": {"shelf": 72.0, "fridge": 144.0},
 	"strawberries": {"shelf": 72.0, "fridge": 144.0},
@@ -16,10 +16,19 @@ const LIVES := {
 	"pineapples": {"shelf": 240.0, "fridge": 240.0},
 	"potatoes": {"shelf": 240.0, "fridge": 240.0},
 	"wings": {"shelf": 24.0, "fridge": 72.0},
+	"butter": {"shelf": 48.0, "fridge": 240.0},
+	"butter_dough": {"shelf": 24.0, "fridge": 72.0},
+	"plain_dough": {"shelf": 24.0, "fridge": 72.0},
 }
+# With every baked pastry's (see Pastries.LIFE).
+static var LIVES: Dictionary = _LIVES.merged(Pastries.lives())
 # Made food that keeps by nights, like a dish, not by hours: a lot of cut chips.
 const NIGHTS := ["cut_chips"]
 const ROTTEN := "rotten_food"
+# Food made here, from our own oven (and, later, our own pastry), carries HOME: true in its stamp, so it never stacks with
+# bought food and keeps the mark through every move. Drivers tip HOME_TIP for each one they buy, on top of its price.
+const HOME := "home"
+const HOME_TIP := 1
 const BURNT := "burnt_food"
 # Hours left at or under which food is to be used today, and on the turn.
 const TODAY_HOURS := 24.0
@@ -59,6 +68,16 @@ static func by_nights(item: String) -> bool:
 # Rotten or burnt: waste, thrown in a bin, never stocked, and never of any day.
 static func is_waste(item: String) -> bool:
 	return item == ROTTEN or item == BURNT
+
+
+# A slot or a Bag.take record of food made here.
+static func is_home(slot: Dictionary) -> bool:
+	return slot.get(HOME, false) == true
+
+
+# How many of Bag.take's records' goods were made here.
+static func home_count(took: Array) -> int:
+	return took.reduce(func(sum, record): return sum + (int(record.get("count", 0)) if is_home(record) else 0), 0)
 
 
 static func is_food(item: String) -> bool:
@@ -119,6 +138,9 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 		got["at"] = b.at
 	if a.has("hot") or b.has("hot"):
 		got["hot"] = minf(a.get("hot", 0.0), b.get("hot", 0.0))
+	# Made here only if both were.
+	if is_home(a) and is_home(b):
+		got[HOME] = true
 	return got
 
 
@@ -210,6 +232,34 @@ static func _time_words(slot: Dictionary, in_fridge: bool) -> String:
 	if left > TURN_HOURS:
 		return "Use it today."
 	return "On the turn. Use it soon."
+
+
+# How much of its time food has left, for the bar in FoodTip: {share, stage, words, advice}, or {} for what has no time to show
+# (see words for those). share is 0 to 1 and stage is as stage's. A dish's is out of the two days a fridge gives it, so one left
+# out starts at half.
+static func left(slot: Dictionary, place := "", in_shop := false) -> Dictionary:
+	var item: String = slot.get("item", "")
+	var in_fridge := place == "fridge"
+	if Dishes.is_hot(item):
+		return Hot.slot_left(slot)
+	if by_nights(item):
+		var till_six := fposmod(6.0 - now, 24.0)
+		var is_new := in_fridge and day_of(slot) >= today
+		return {"share": clampf((till_six + (24.0 if is_new else 0.0)) / 48.0, 0.0, 1.0), "stage": stage(slot, in_fridge),
+			"words": "Till tomorrow night" if is_new else "Till tonight", "advice": "" if in_fridge or day_of(slot) < today else "It keeps a day longer in a fridge."}
+	if not LIVES.has(item):
+		return {}
+	var hours := hours_left(slot)
+	var best := best_place(item)
+	var words := "Use it soon"
+	if hours > 48.0:
+		words = "%d days" % int(hours / 24.0)
+	elif hours > TODAY_HOURS:
+		words = "About a day"
+	elif hours > TURN_HOURS:
+		words = "Use it today"
+	return {"share": clampf(hours / life(item, slot.get("at", "shelf")), 0.0, 1.0), "stage": mini(stage(slot, in_fridge), 2), "words": words,
+		"advice": "Keep it in a %s." % best if place != "" and not in_shop and best != "" and place != best else ""}
 
 
 # How many in these slots won't last till 6:00 tomorrow, kept at this place. Produce counts when its hours left run out before the

@@ -1,34 +1,85 @@
 class_name TaxiApp
 extends VBoxContainer
 
-# Wal's Cabs, to Tallowwood and back. Ring Wal from the stop, see where the cab's got to, and who's in town. It isn't a
-# contact, so it never takes one of the numbers or the day's call.
+# Wal's Cabs: a map of everywhere he goes. Click a place and ring him from the stop to go there, see where the cab's got to, and
+# who's away. The mine needs a lease first, which is paid for here. It isn't a contact, so it never takes one of the numbers or the
+# day's call.
 
 signal back
 
-const ABOUT := "To Tallowwood, $10 a cab."
-# From this hour, how long there'd be in town.
+const ABOUT := "$%d a cab. Click where to."
+const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
+const PICKAXE := "Bring your pickaxe."
+# How to get back, for the phone in town or at the mine.
+const HOME := {Town.IN_TOWN: "Wal's cab home waits in the main street till you're ready.",
+	Mine.IN_MINE: "Wal's cab home waits in the yard till you're ready."}
+# From this hour, how long there'd be in town before the shops shut.
 const LATE_FROM := 15.0
-const LATE := "You'd have about %d minutes in town."
+const LATE := "You'd have about %d minutes before the shops shut."
+const LEASE := "Lease it for $%d, paid once for the whole stop. Then you can dig copper there."
+const LEASE_BUTTON := "Lease the mine"
+const SURE := "Yes, $%d"
+# How long it waits for the second click.
+const SURE_SECONDS := 4.0
+const STOP_NAME := "The stop"
 
+var map := TaxiMap.new()
 var ring_button: ChunkyButton
-# Why Ring Wal is greyed, in the request's own words.
+var lease_button: ChunkyButton
+var where_to := PhonePanel.words("", Brush.WORDS, Brush.LIGHT)
+# Why the button's greyed, in the request's own words.
 var why := PhonePanel.words("")
 var status_words := PhonePanel.words("", Brush.WORDS, Brush.LIGHT)
 var late := PhonePanel.words("")
-var in_town := PhonePanel.words("", Brush.WORDS - 1, Brush.LIGHT)
+var away := PhonePanel.words("", Brush.WORDS - 1, Brush.LIGHT)
+var _to := Town.IN_TOWN
+var _sure_left := 0.0
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(PhonePanel.head("Wal's Cabs"))
-	add_child(PhonePanel.words(ABOUT, Brush.WORDS, Brush.LIGHT))
-	ring_button = ChunkyButton.new([{"icon": "taxi"}, {"words": "Ring Wal"}], func(): Session.ask("ring_taxi"), true)
-	ring_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	add_child(ring_button)
-	for part in [why, status_words, late, in_town]:
+	add_child(PhonePanel.words(ABOUT % Taxi.FARE))
+	map.picked.connect(pick)
+	add_child(map)
+	add_child(where_to)
+	ring_button = ChunkyButton.new([{"icon": "taxi"}, {"words": "Ring Wal"}], func(): Session.ask("ring_taxi", {"to": _to}), true)
+	lease_button = ChunkyButton.new([{"words": LEASE_BUTTON}], _press_lease, true)
+	for button in [ring_button, lease_button]:
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		add_child(button)
+	for part in [why, status_words, late, away]:
 		add_child(part)
+	refresh()
+
+
+# Which place is picked, for the phone to bring back.
+func where() -> Variant:
+	return _to
+
+
+func go_to(page: Variant) -> void:
+	if page is String and Taxi.RANKS.has(page):
+		pick(page)
+
+
+func pick(place: String) -> void:
+	_to = place
+	_sure_left = 0.0
+	refresh()
+
+
+func _process(delta: float) -> void:
+	_sure_left = maxf(_sure_left - delta, 0.0)
+
+
+func _press_lease() -> void:
+	if _sure_left > 0.0:
+		_sure_left = 0.0
+		Session.ask("mine_lease", {"cost": Lease.cost(Session.state)})
+	else:
+		_sure_left = SURE_SECONDS
 	refresh()
 
 
@@ -37,13 +88,26 @@ func refresh() -> void:
 	if not Session.is_in():
 		return
 	var state := Session.state
-	var reason := why_not(state, Session.me)
-	ring_button.disabled = reason != ""
-	ring_button.is_main = reason == ""
-	_say(why, reason)
+	var is_leasing := _to == Mine.IN_MINE and not Lease.is_held(state)
+	var reason := Lease.why_not(state) if is_leasing else why_not(state, Session.me, _to)
+	var here := Homestead.where_of(state, Session.me)
+	ring_button.visible = not is_leasing and not HOME.has(here)
+	lease_button.visible = is_leasing
+	var button := lease_button if is_leasing else ring_button
+	button.disabled = reason != ""
+	button.is_main = reason == ""
+	var words: String = SURE % Lease.cost(state) if _sure_left > 0.0 and reason == "" else LEASE_BUTTON
+	if lease_button.parts[0].words != words:
+		lease_button.parts = [{"words": words}]
+	map.picked_place = _to
+	map.places = places(state)
+	map.cabs = TaxiMap.cabs_at(state, Pages.now(state))
+	var more: String = LEASE % Lease.cost(state) if is_leasing else PICKAXE if _to == Mine.IN_MINE else ""
+	_say(where_to, HOME[here] if HOME.has(here) and not is_leasing else (GOES[_to] + " " + more).strip_edges())
+	_say(why, reason if button.visible else "")
 	_say(status_words, status(state))
-	_say(late, late_line(state, Session.me))
-	_say(in_town, in_town_line(Taxi.who_is_in_town(state)))
+	_say(late, late_line(state, Session.me, _to))
+	_say(away, away_line(state))
 
 
 static func _say(part: PixelLabel, text: String) -> void:
@@ -52,34 +116,53 @@ static func _say(part: PixelLabel, text: String) -> void:
 	part.visible = text != ""
 
 
+# What the map says about each place.
+static func places(in_state: Dictionary) -> Dictionary:
+	var stop: String = in_state.get("place_name", "")
+	var out := {Town.STOP: {"name": stop if stop != "" else STOP_NAME, "tip": "", "is_shut": false}}
+	for place in Taxi.RANKS:
+		var there := Taxi.who_is_at(in_state, place)
+		var is_shut: bool = place == Mine.IN_MINE and not Lease.is_held(in_state)
+		var tip: String = Lease.NEEDS if is_shut else GOES[place]
+		out[place] = {"name": Taxi.RANKS[place].name, "is_shut": is_shut, "tip": tip if there.is_empty() else "%s\n%s" % [tip, TownWords.names(there)]}
+	return out
+
+
 # Why I can't ring Wal now, or "".
-static func why_not(in_state: Dictionary, me: String) -> String:
-	return Taxi.why_not_ring(in_state, me)
+static func why_not(in_state: Dictionary, me: String, to := Town.IN_TOWN) -> String:
+	return Taxi.why_not_ring(in_state, me, to)
 
 
-# Where the cab to town has got to, or "" with none.
+# Where the cab from the stop has got to, or "" with none.
 static func status(in_state: Dictionary) -> String:
 	var cab := Taxi.cab_of(in_state, "out")
+	var there: String = TownWords.THERE[Taxi.goes_to(cab)]
 	match cab.get("doing", ""):
 		"coming":
-			return "On its way"
+			return "On its way, to go to %s" % there
 		"waiting":
-			return "Waiting by the road: %s" % CabStrip.countdown(cab.until, Pages.now(in_state))
+			return "Waiting by the road for %s: %s" % [there, CabStrip.countdown(cab.until, Pages.now(in_state))]
 		"going":
-			return "On the road to town"
+			return "On the road to %s" % there
 	return ""
 
 
-# After 3 pm, while I could ring for a cab: the minutes from getting there, if I rang now, to the last cab home, rounded down
-# to 5.
-static func late_line(in_state: Dictionary, me: String) -> String:
+# After LATE_FROM, while I could ring for a cab to town: the minutes from getting there, if I rang now, to when the shops shut,
+# rounded down to 5. The mine never shuts.
+static func late_line(in_state: Dictionary, me: String, to := Town.IN_TOWN) -> String:
 	var hour: float = in_state.hour
-	if hour < LATE_FROM or why_not(in_state, me) != "":
+	if to != Town.IN_TOWN or hour < LATE_FROM or why_not(in_state, me, to) != "":
 		return ""
 	var arrives := hour + Taxi.COMES + Taxi.WAITS + Taxi.RIDE
-	var minutes := snappedf((Taxi.LAST_HOME - arrives) * 60.0, 0.001)
+	var minutes := snappedf((Town.SHUTS - arrives) * 60.0, 0.001)
 	return LATE % maxi(floori(minutes / 5.0) * 5, 0)
 
 
-static func in_town_line(names: Array) -> String:
-	return "Nobody's in town." if names.is_empty() else "In town: %s" % TownWords.names(names)
+# "In town: Sam. At the mine: Jo and Kim.", or that nobody is.
+static func away_line(in_state: Dictionary) -> String:
+	var out := []
+	for place in Taxi.RANKS:
+		var there := Taxi.who_is_at(in_state, place)
+		if not there.is_empty():
+			out.append("%s: %s." % ["In town" if place == Town.IN_TOWN else "At the mine", TownWords.names(there)])
+	return "Everyone's at the stop." if out.is_empty() else " ".join(out)

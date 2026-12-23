@@ -18,6 +18,8 @@ const RIDING_SPOT := Vector2(-500.0, 0.0)
 # The cab at the town rank, facing along +x: in the middle of the main street, in front of Bert's, its box clear of the
 # verandah posts.
 const RANK := Vector2(31.0, 19.0)
+# Cabs drive along the street here, in their own half of it and out from the kerb the rank is at.
+const CAB_LANE := 20.25
 # One for each player, nearest first, on the north footpath beside the rank, as Plot.START_SPOTS: clear of the verandah posts
 # and of the cells in front of the doors, and at least Taxi.LANDS_APART from each other, so ten friends land on ten spots.
 const ARRIVES: Array[Vector2] = [
@@ -56,7 +58,7 @@ const NEON_ON := "rays"
 const BITUMEN := Rect2i(0, 18, 64, 6)
 const FOOTPATHS: Array[Rect2i] = [Rect2i(0, 16, 64, 2), Rect2i(0, 24, 64, 2)]
 # The TALLOWWOOD sign's middle: on the grass across the road, between the bench and the gum, where the cab drives past it as it
-# pulls in (see CabLook.TOWN_FROM). Its board runs along SIGN_ALONG, so it faces the town's camera as Main first turns it (see
+# pulls in (see CabLook.ALONG_FROM). Its board runs along SIGN_ALONG, so it faces the town's camera as Main first turns it (see
 # Main.TOWN_TURN), and its two posts are SIGN_LONG apart less a little at each end.
 const SIGN := Vector2(21.0, 27.6)
 const SIGN_ALONG := Vector2(0.70710678, 0.70710678)

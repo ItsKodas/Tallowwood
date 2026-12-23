@@ -1,6 +1,6 @@
 extends "res://tests/building_land.gd"
 
-# Clearing plans: your own from anywhere, a friend's only from close by, and planned builds only when asked.
+# Cancelling plans: anyone's, from anywhere, and planned builds along with the rest only when asked.
 # Sam and Jo stand up by the road, a long way from FAR_CELL.
 
 const FAR_CELL := Vector2i(12, 30)
@@ -30,12 +30,12 @@ func test_own_plans_clear_from_anywhere(t):
 	t.eq(land.state.plans, {}, "Sam's own, far away")
 
 
-func test_a_friends_far_plan_stays(t):
+func test_a_friends_far_plan_goes_too(t):
 	begin()
 	var at := Edges.of_cell(FAR_CELL)
 	draw("timber_floor", at, at, false, JO)
-	t.eq(clear(at), "", "no complaint")
-	t.ok(land.state.plans.has(at), "Jo's plan is still there")
+	t.eq(clear(at), "", "")
+	t.ok(not land.state.plans.has(at), "a plan's only a mark")
 
 
 func test_a_friends_near_plan_clears_unless_mine_only(t):
@@ -57,18 +57,17 @@ func test_unplan_leaves_wants_unless_asked(t):
 	var high := Edges.of_cell(FAR_CELL + Vector2i(8, 4))
 	land.request(SAM, "unplan", {"from": low, "to": high})
 	t.eq(land.state.wanted.size(), 2, "no flag, no wants cleared")
-	land.request(SAM, "unplan", {"from": low, "to": high, "my_wants": true})
-	t.eq(land.state.wanted.keys(), [jos], "only Sam's own want goes")
+	land.request(SAM, "unplan", {"from": low, "to": high, "mine_only": true, "wants": true})
+	t.eq(land.state.wanted.keys(), [jos], "only Sam's own with mine_only")
+	land.request(SAM, "unplan", {"from": low, "to": high, "wants": true})
+	t.eq(land.state.wanted, {}, "and Jo's without it")
 
 
-func test_a_friends_far_want_stays(t):
+func test_a_friends_far_want_goes_too(t):
 	begin()
 	var id := want(JO, FAR_CELL)
 	t.eq(land.request(SAM, "unwant", {"id": id}), "", "")
-	t.ok(land.state.wanted.has(id), "too far to clear Jo's")
-	land.stand(SAM, Vector2(FAR_CELL) + Vector2(-1.5, 0.5))
-	land.request(SAM, "unwant", {"id": id})
-	t.ok(not land.state.wanted.has(id), "standing beside it, it goes")
+	t.ok(not land.state.wanted.has(id), "")
 
 
 func test_own_want_clears_from_anywhere(t):

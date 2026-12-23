@@ -79,6 +79,7 @@ func test_the_signs_fit_every_window(t):
 			holder.add_child(music_button)
 			tree.root.add_child(holder)
 			screen.show_newer("9.9.9", "https://example.com")
+			screen.show_silent()
 			music_button._toggle()
 			await _frames()
 			var where := "%s at %.2f" % [size, scale]
@@ -89,7 +90,10 @@ func test_the_signs_fit_every_window(t):
 			parts["exit"] = screen._exit
 			parts["settings"] = screen._settings
 			parts["newer"] = screen.newer
-			t.ok(not screen.newer.get_global_rect().intersects(view._sign.get_global_rect()), "the newer sign clears the title, %s" % where)
+			parts["silent"] = screen.silent
+			for note: Control in [screen.newer, screen.silent]:
+				t.ok(room.encloses(note.get_global_rect()), "a note is in the window, %s: %s" % [where, note.get_global_rect()])
+				t.ok(not note.get_global_rect().intersects(view._sign.get_global_rect()), "a note clears the title, %s: %s, %s" % [where, note.get_global_rect(), view._sign.get_global_rect()])
 			parts["music"] = music_button
 			parts["credit"] = screen._credit
 			if screen._version.visible:

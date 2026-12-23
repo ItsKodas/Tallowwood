@@ -169,5 +169,5 @@ void fragment() {
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));
 	ROUGHNESS = 1.0;
 	vec3 here = vec3(at.x, level, at.y);
-	EMISSION = ALBEDO * night_light(here, FRAGCOORD.xy + ground_scroll);
+	EMISSION = ALBEDO * night_light(here, vec3(0.0), FRAGCOORD.xy + ground_scroll);
 }

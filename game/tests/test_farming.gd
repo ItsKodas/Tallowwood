@@ -179,9 +179,9 @@ func test_ripe_and_dead_dont_count(t):
 	t.eq(dry_night(soil, 5), soil, "dead")
 
 
-func test_planting_and_picking_count_as_watered(t):
+func test_seeds_go_in_dry_and_picking_counts_as_watered(t):
 	var soil := Garden.plant("radishes", 4)
-	t.eq([soil.watered, soil.dry], [4, 0])
+	t.eq([soil.watered, soil.dry], [Garden.NEVER, 0])
 	var berries := Garden.plant("strawberries", 1)
 	berries.dry = 2
 	var again := Garden.picked(berries, 9)
@@ -199,6 +199,6 @@ func test_dead_soil_does_nothing(t):
 	for item in ["radish_seeds", "hoe"]:
 		t.eq(tend(slot_of(item)), Farming.DEAD, "%s is told how to clear it" % item)
 	t.eq(Farming.DEAD, "It's dead.", "the host names no key")
-	t.ok(Hands.dead_words().contains(Hands.clear_dead()) and Hands.dig_it_up().contains("press R, click it, then Del"), "I'm told in the same words as digging up")
+	t.ok(Hands.dead_words().contains(Hands.clear_dead()) and Hands.dig_it_up().contains("press B, click it, then Del"), "I'm told in the same words as digging up")
 	t.eq(land.request(SAM, "clear_soil", {"cell": HERE}), "", "cleared")
 	t.eq([land.state.soil[HERE], bar_count(SAM, "radish_seeds")], [Garden.BARE, 1], "bare, and no seeds back")

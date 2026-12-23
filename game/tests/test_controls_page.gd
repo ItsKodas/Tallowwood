@@ -194,7 +194,7 @@ func test_refused_key_says_why(t):
 func test_swap_lights_the_other_row(t):
 	var page := await _open()
 	page.cap_for("craft", 0).pressed.emit()
-	_press(KEY_B)
+	_press(KEY_I)
 	await frames(1)
 	t.eq(page.cap_for("backpack", 0).parts, [{"key": "C"}], "Backpack took C")
 	t.ok(page.is_lit("backpack"), "and its row lights")

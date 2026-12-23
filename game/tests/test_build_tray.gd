@@ -36,7 +36,7 @@ func test_tray_fits_at_every_ui_size(t):
 				t.ok(tile.words_fit(), "%s fits its picture at %s" % [tile.what, scale])
 		# The holding card, with a window's chips and its key, stays inside the window and above the box.
 		tray.holding = "stone_glass_window"
-		for keys in [[{"key": "C"}, {"words": "Kind"}], [{"key": "T"}, {"words": "Turn"}, {"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Place freely"}]]:
+		for keys in [[{"key": "C"}, {"words": "Kind"}], [{"key": "R"}, {"words": "Turn"}, {"words": "or hold it to spin"}, {"key": "Shift"}, {"words": "Place freely"}]]:
 			tray.hint = keys
 			await tree.process_frame
 			await tree.process_frame
@@ -59,7 +59,7 @@ func test_picking_keeps_placing(t):
 	var was_size := window.size
 	window.size = Vector2i(1280, 720)
 	await open_main()
-	press(KEY_R)
+	press(KEY_B)
 	main.build_mode.set_side(false)
 	main.tray.picked.emit("crate")
 	t.eq(main.hands.mode, Hands.PLACING, "")
@@ -95,7 +95,7 @@ func test_plan_greys_roof_and_table_tops(t):
 	tray.set_side(false)
 	t.ok(tray.tool_button(BuildMode.ROOF).disabled, "Roof can't in Plan")
 	t.eq(tray.tool_button(BuildMode.ROOF).tooltip_text, "Switch to Build", "")
-	tray.open_category("Comforts")
+	tray.open_category("Looks")
 	var radio: Variant = tray.tiles().filter(func(tile): return tile.what == "wireless")[0]
 	t.ok(radio.disabled, "a radio goes on a table")
 	t.eq(radio.tooltip_text, "Switch to Build to put this on a table", "")

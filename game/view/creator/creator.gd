@@ -17,16 +17,20 @@ const PAGE_OF := {
 	"skin": BODY, "build": BODY, "height": BODY, "hair": BODY, "hair_color": BODY,
 	"eyes": FACE_PAGE, "nose": FACE_PAGE, "mouth": FACE_PAGE, "beard": FACE_PAGE,
 	"glasses": FACE_PAGE, "hat": CLOTHES, "top": CLOTHES, "color": CLOTHES, "pants": CLOTHES, "pants_color": CLOTHES,
+	"shoes": CLOTHES, "shoe_color": CLOTHES,
 }
 # Picture rows longer than this go onto two lines.
 const PER_LINE := 6
+# Narrow pictures that fit more to a line.
+const LONGER_LINES := {"pants": 10}
 # What each choice is called under the mouse. Skins speak for themselves.
 const NAMES := {
 	"gender": {"male": "Male", "female": "Female"},
 	"build": {"regular": "Medium build", "larger": "Larger build"},
 	"height": {"short": "Short", "middle": "Medium height", "tall": "Tall"},
-	"hair": {"none": "No hair", "buzz": "Buzz cut", "short": "Short", "curly": "Curly", "short_curly": "Short curly", "ponytail": "Ponytail",
-		"long": "Long", "bun": "Bun", "thinning": "Thinning"},
+	"hair": {"none": "No hair", "buzz": "Buzz cut", "thinning": "Thinning", "short": "Short", "short_curly": "Short curly", "curly": "Curly",
+		"mullet": "Mullet", "bob": "Bob", "shoulder": "Shoulder length", "long": "Long", "wavy": "Long wavy", "ponytail": "Ponytail",
+		"pigtails": "Pigtails", "plait": "Plait", "bun": "Bun"},
 	"hair_color": {"black": "Black hair", "dark_brown": "Dark brown hair", "brown": "Brown hair", "red": "Red hair", "blonde": "Blonde hair",
 		"grey": "Grey hair", "white": "White hair", "pink": "Pink hair"},
 	"eyes": {"plain": "Almond eyes", "round": "Round eyes", "hooded": "Hooded eyes"},
@@ -38,8 +42,12 @@ const NAMES := {
 	"top": {"work": "Work shirt", "longsleeve": "Long-sleeve work shirt", "button": "Button shirt", "polo": "Polo", "tee": "T-shirt",
 		"singlet": "Singlet", "flannel": "Flannel", "cardigan": "Cardigan", "hoodie": "Hoodie", "hivis": "Hi-vis", "hivis_polo": "Hi-vis polo"},
 	"color": {"red": "Red", "orange": "Orange", "yellow": "Yellow", "green": "Green", "blue": "Blue", "purple": "Purple", "pink": "Pink", "white": "White"},
-	"pants": {"jeans": "Jeans", "shorts": "Shorts", "cargo": "Cargo pants", "track": "Trackies", "overalls": "Overalls"},
+	"pants": {"jeans": "Jeans", "chinos": "Chinos", "cargo": "Cargo pants", "track": "Trackies", "overalls": "Overalls", "shorts": "Shorts",
+		"stubbies": "Stubbies", "boardies": "Boardies", "skirt": "Skirt", "long_skirt": "Long skirt"},
 	"pants_color": {"navy": "Navy pants", "blue": "Blue pants", "khaki": "Khaki pants", "olive": "Olive pants", "brown": "Brown pants", "charcoal": "Charcoal pants"},
+	"shoes": {"boots": "Work boots", "sneakers": "Sneakers", "thongs": "Thongs"},
+	"shoe_color": {"tan": "Tan shoes", "brown": "Brown shoes", "black": "Black shoes", "white": "White shoes", "red": "Red shoes",
+		"blue": "Blue shoes"},
 }
 const MALE := """
 ......WWWWW
@@ -203,8 +211,9 @@ func _init(figure: Figure, name_field: LineEdit, starts_as: Dictionary, is_new: 
 			_row("Hat", _pick_shots("hat", "head", {})),
 			_row("Shirt", _pick_shots("top", "top", {"pants": "jeans"})),
 			_row("", _pick("color", func(color): return _swatch(PlainLook.PEOPLE[color]))),
-			_row("Pants", _pick_shots("pants", "pants", {})),
+			_row("Pants", _pick_shots("pants", "legs", {})),
 			_row("", _pick("pants_color", func(color): return _swatch(PlainLook.PANTS[color]))),
+			_row("Shoes", Chunky.row([_pick_shots("shoes", "feet", {}), _pick("shoe_color", func(color): return _swatch(PlainLook.SHOES[color]))], 10)),
 		], 2),
 	}
 	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -346,11 +355,12 @@ func _pick(field: String, shows: Callable, has_words := false) -> Control:
 		button.pressed.connect(_choose.bind(field, choice))
 		_buttons[field][choice] = button
 	var buttons: Array = _buttons[field].values()
-	if buttons.size() <= PER_LINE or field in ["skin", "hair_color", "color", "pants_color"]:
+	var per: int = LONGER_LINES.get(field, PER_LINE)
+	if buttons.size() <= per or field in ["skin", "hair_color", "color", "pants_color", "shoe_color"]:
 		return Chunky.row(buttons, 5)
 	var lines := []
-	for from in range(0, buttons.size(), PER_LINE):
-		lines.append(Chunky.row(buttons.slice(from, from + PER_LINE), 5))
+	for from in range(0, buttons.size(), per):
+		lines.append(Chunky.row(buttons.slice(from, from + per), 5))
 	return Chunky.stack(lines, 5)
 
 
@@ -363,10 +373,11 @@ func _pick_shots(field: String, part: String, always: Dictionary) -> Control:
 		return shot.get_texture())
 
 
+# Flat, so the outfit's three rows of them leave room for everything else.
 static func _swatch(color: Color) -> Texture2D:
-	var out := Image.create_empty(9, 7, false, Image.FORMAT_RGBA8)
+	var out := Image.create_empty(9, PickButton.SWATCH, false, Image.FORMAT_RGBA8)
 	out.fill(color)
-	out.fill_rect(Rect2i(0, 5, 9, 2), color.darkened(0.18))
+	out.fill_rect(Rect2i(0, PickButton.SWATCH - 1, 9, 1), color.darkened(0.18))
 	return ImageTexture.create_from_image(out)
 
 

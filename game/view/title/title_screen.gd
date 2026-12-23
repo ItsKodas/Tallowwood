@@ -21,6 +21,8 @@ const CREDIT := "The Glass House Mountains are on the Country of the Jinibara an
 const NOTHING_SAVED := "Nothing's saved on this PC yet"
 const NEWER := "%s %s is out. Get it"
 const NEWER_TIP := "Opens the download page in your web browser"
+const SILENT := "Some music or sounds are missing. Unzip the whole download again, or verify the game's files on Steam."
+const SILENT_WIDTH := 400.0
 
 # Only the real game asks GitHub whether there's a newer one. Tests set what opens a page.
 static var asks_for_updates := OS.has_feature("template")
@@ -34,6 +36,8 @@ var _credit: Control
 var _version: Control
 # Up in the top corner, once there's a newer version out.
 var newer: ChunkyButton = null
+# Under the game's name, if any of the music or sounds didn't come with the game.
+var silent: ChunkyPanel = null
 
 
 func _init(view: TitleView, can_load: bool) -> void:
@@ -58,6 +62,8 @@ func _init(view: TitleView, can_load: bool) -> void:
 func _ready() -> void:
 	_view.fitted.connect(_fit)
 	_fit()
+	if not AudioFiles.missing().is_empty():
+		show_silent()
 	if asks_for_updates:
 		var updates := Updates.new(Session.version)
 		updates.found.connect(show_newer)
@@ -73,6 +79,14 @@ func show_newer(version: String, page: String) -> void:
 	_fit()
 
 
+func show_silent() -> void:
+	if silent != null:
+		return
+	silent = ChunkyPanel.new([Chunky.paragraph(SILENT, SILENT_WIDTH)], 8.0)
+	add_child(silent)
+	_fit()
+
+
 func _fit() -> void:
 	# There's only room for one in a small window. The next screen says the version too.
 	_version.visible = _credit.get_combined_minimum_size().x + _version.get_combined_minimum_size().x + MARGIN * 3.0 < size.x
@@ -84,6 +98,10 @@ func _fit() -> void:
 		# In the top left corner, opposite the music button.
 		newer.position = Vector2(MARGIN, MARGIN) * _view.unit()
 		newer.size = newer.get_combined_minimum_size()
+	if silent != null:
+		var under_name := TitleView.sign_top(roundi(_view.cells.y)) + TitleSign.size().y + MARGIN
+		silent.size = silent.get_combined_minimum_size()
+		silent.position = Vector2((size.x - silent.size.x) / 2.0, under_name * _view.unit()).round()
 
 
 # Side by side in the middle, this far down.

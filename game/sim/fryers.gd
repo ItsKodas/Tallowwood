@@ -124,6 +124,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 		home.today.burnt += count
 		home.today.fried.append(record)
 		return out
+	home.staff.worth.turned({food: count}, dish, count)
 	var left := count
 	for box in Frying.hotboxes_for(state, fryer):
 		var slots: Array = state.builds[box].get("slots", []).duplicate(true)

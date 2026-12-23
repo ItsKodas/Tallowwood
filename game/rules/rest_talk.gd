@@ -3,7 +3,7 @@ extends RefCounted
 
 # Chatting with travellers at the rest area: who they are, and what they say, put together from the pieces in TalkLines.
 
-# What travellers are called. A traveller's look and name come from their id, so everyone sees the same person.
+# What travellers were called before Names. Anyone met back then keeps this name, so it must never change.
 const NAMES := {
 	"male": ["Barry", "Col", "Darren", "Ray", "Trev", "Mick", "Gaz", "Neville", "Luke", "Hamish", "Tuan", "Raj", "Stavros", "Wayne", "Rob"],
 	"female": ["Bev", "Deb", "Narelle", "Tash", "Kylie", "Joy", "Fiona", "Lin", "Sonia", "Rhonda", "Mel", "Anh", "Carmel", "Jodie", "Gail"],
@@ -54,7 +54,13 @@ static func look_of(id: int) -> Dictionary:
 	return Looks.filled(look)
 
 
-static func name_of(id: int) -> String:
+# What someone's called: as they were when we met them, or for a stranger, worked out from their id.
+static func name_of(state: Dictionary, id: int) -> String:
+	var known: Variant = state.get("known", {}).get(id)
+	return known.name if known is Dictionary and known.get("name") is String else Names.made(id, look_of(id).gender)
+
+
+static func old_name_of(id: int) -> String:
 	var names: Array = NAMES.get(look_of(id).gender, NAMES.male)
 	return names[(id * 7 + 3) % names.size()]
 
@@ -94,7 +100,7 @@ static func chat(state: Dictionary, at: Vector2, kind: String, id: int, me: Stri
 	var topic: Dictionary = stories.pick_random() if tells_story and not stories.is_empty() else small.pick_random() if not small.is_empty() else {}
 	var lines: Array = _one_of(TalkLines.OPENINGS.filter(fit), luck).lines + topic.get("lines", []) + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
 	var place: String = state.get("place_name", "")
-	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": topic.get("id", ""), "is_story": topic.get("story", false)}
+	return {"lines": fill(lines, {"{me}": me, "{name}": Names.first_of(name_of(state, id)), "{place}": place if place != "" else "this place"}, name_of(state, id)), "topic": topic.get("id", ""), "is_story": topic.get("story", false)}
 
 
 # Picking up where we left off with someone who's been before: {lines, topic}, or {} if there's nothing to pick up.
@@ -105,7 +111,7 @@ static func again(state: Dictionary, at: Vector2, kind: String, id: int, me: Str
 	var fit := func(piece: Dictionary) -> bool: return fits(piece.get("when", {}), state, at, kind, who)
 	var lines: Array = follows[0].lines + _one_of(TalkLines.GOODBYES.filter(fit), luck).lines
 	var place: String = state.get("place_name", "")
-	return {"lines": fill(lines, {"{me}": me, "{name}": name_of(id), "{place}": place if place != "" else "this place"}, name_of(id)), "topic": follows[0].id, "is_story": false}
+	return {"lines": fill(lines, {"{me}": me, "{name}": Names.first_of(name_of(state, id)), "{place}": place if place != "" else "this place"}, name_of(state, id)), "topic": follows[0].id, "is_story": false}
 
 
 # Whether a topic has more to it next time.

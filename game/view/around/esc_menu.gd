@@ -1,7 +1,7 @@
 class_name EscMenu
 extends ChunkyPanel
 
-# What Esc opens: keep playing, Settings, the address for friends and the way out. The day only goes on behind it if friends
+# What Esc opens: keep playing, Settings, who's playing, the address for friends and the way out. The day only goes on behind it if friends
 # could be here.
 
 signal closed
@@ -9,21 +9,36 @@ signal left
 signal settings_pressed
 
 const WIDTH := 400.0
+# Left above and below a page, so it never touches the window's edge.
+const ROOM := 24.0
 
 var _router: Router
 # Null without Steam. Then there's nothing about it here.
 var _steam: SteamApp
 # Off while Settings is open on top, so Enter presses that and not this.
 var hears_enter := true
+# Where Invite only is kept.
+var _settings_path := ViewSettings.SETTINGS_FILE
+# Null without Discord.
+var _discord: Discord
+# What a page that's too long for the window scrolls in, or null.
+var _scroll: ChunkyScroll = null
 var _body := Chunky.stack([], 10)
 
 
-func _init(router: Router, steam: SteamApp = null) -> void:
+func _init(router: Router, steam: SteamApp = null, settings_path := ViewSettings.SETTINGS_FILE, discord: Discord = null) -> void:
 	_steam = steam if steam != null and steam.is_on() else null
+	_settings_path = settings_path
+	_discord = discord
 	_router = router
 	super([_body], 18.0)
 	_body.custom_minimum_size.x = WIDTH
 	_show_first()
+
+
+func _ready() -> void:
+	get_viewport().size_changed.connect(_refit)
+	_refit()
 
 
 func _show_first() -> void:
@@ -35,9 +50,11 @@ func _show_first() -> void:
 		rows.push_front(Chunky.label("Paused", Brush.WORDS, Chunky.FAINT))
 	if Session.state.place_name != "":
 		rows.push_front(Chunky.label(Session.state.place_name, Chunky.TITLE))
+	rows.append(_button([{"words": "Players"}], func(): _show_page("Players", PlayersPage.new())))
 	if Session.is_host():
-		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam))))
-	elif _steam != null and Session.steam_host() != "":
+		rows.append(_button([{"icon": "ute"}, {"words": "Invite friends"}], func(): _show_page("Invite friends", Invite.new(_router, _steam, _settings_path, _discord))))
+	# Only the host invites to an invite-only game.
+	elif _steam != null and Session.steam_host() != "" and not Session.is_invite_only():
 		rows.append(_button([{"icon": "ute"}, {"words": "Invite Steam friends"}], func(): _steam.invite(SteamWire.connect_for(Session.steam_host(), Session.party()))))
 	rows.append(_button([{"words": "Save and leave" if Session.is_host() else "Leave"}], left.emit))
 	_show(rows)
@@ -51,10 +68,29 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_page(title: String, page: Control) -> void:
-	_show([Chunky.label(title, Chunky.TITLE), page, _button([{"words": "Back"}], _show_first)])
+	_scroll = ChunkyScroll.new(page)
+	# Tabbing to a button below the fold brings it into view.
+	_scroll.follow_focus = true
+	_show([Chunky.label(title, Chunky.TITLE), _scroll, _button([{"words": "Back"}], _show_first)])
+	_refit()
+
+
+# What this much window leaves for the page: the title and Back stay, and the rest scrolls.
+func _refit() -> void:
+	var scroll := _scroll
+	if scroll == null or not is_inside_tree():
+		return
+	scroll.at_most = INF
+	await get_tree().process_frame
+	if not is_inside_tree() or scroll != _scroll:
+		return
+	var chrome := _body.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y + 36.0
+	scroll.at_most = maxf(60.0, get_viewport_rect().size.y - chrome - ROOM * 2.0)
+	reset_size()
 
 
 func _show(rows: Array) -> void:
+	_scroll = null if not rows.has(_scroll) else _scroll
 	for row in _body.get_children():
 		_body.remove_child(row)
 		row.queue_free()

@@ -6,23 +6,33 @@ extends RefCounted
 # To add one, give it an entry in LIST and a line in run()'s match. run() has checked every word by then, so what each
 # does gets them already sorted, written as in the choices. A word that can be anything, such as a name, needs choices()
 # to give them. Each choice is one word, and typing it in small letters is fine. COUNT in place of a list takes any whole
-# number from 1 to MOST.
+# number from 1 to MOST, or to what its entry says is most.
 
 # A word that's any whole number.
 const COUNT := "count"
 const MOST := 999
 
 # {name: {says: what it's for, takes: one list for each word that follows, of what it can be, needs: how many of those
-# have to be there (all of them if it's not said), hint: what help shows for them, if not the lists}}
+# have to be there (all of them if it's not said), most: the biggest number it takes, hint: what help shows for them, if not the lists}}
 const LIST := {
 	"help": {"says": "Lists what you can type", "takes": []},
 	"weather": {"says": "Sets the weather until morning", "takes": [["clear", "showers", "rain", "storm", "auto"]]},
 	"time": {"says": "Sets the clock for everyone", "takes": [[]], "hint": "morning/noon/dusk/night or an hour"},
 	"give": {"says": "Puts things in your bag", "takes": [[], COUNT], "needs": 1, "hint": "<thing> <how many>"},
+	"money": {"says": "Gives the stop money, which everyone shares", "takes": [COUNT], "most": 100000, "hint": "<how much>"},
+	"unlock": {"says": "Opens everything to build, for good", "takes": []},
+	"points": {"says": "Shows your points for research, or gives you more", "takes": [COUNT], "needs": 0, "hint": "<how many>"},
+	"research": {"says": "Lists the stop's research, or one branch of it", "takes": [[]], "needs": 0, "hint": "<branch>"},
+	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
+	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
+	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
+	"mine": {"says": "Takes you to the mine, which isn't finished yet. Fresh makes it a new hill nobody's dug", "takes": [["everyone", "fresh"]], "needs": 0, "hint": "<everyone or fresh>"},
+	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 }
 
 const UNKNOWN := "No command called %s. Type help."
 const WHICH := "%s what? %s"
+const CHOICES_SAID := 12
 const TOO_MANY := "%s only needs %s."
 const NOT_A_COUNT := "%s needs a number from 1 to %d."
 # Named times of day, and the whole hours that can be typed. The clock runs past midnight until someone sleeps, so 1 is 25.
@@ -34,6 +44,26 @@ const GAVE := "Put %s in your bag."
 const GAVE_SOME := "Put %s in your bag. No room for %d more."
 const NO_ROOM := "No room in your bag."
 const NOBODY := "You need to be in the game for that."
+const GAVE_MONEY := "Gave the stop $%d. It has $%d now."
+const ALL_OPEN := "Everything's open to build."
+const NO_TREE := "This game has everything open, so there's nothing to research."
+const POINTS := "You have %d points. The deeds have paid each player %d. %d play a day, and research costs %d times its base. The crew %s spend yours."
+const GOT_POINTS := "Gave you %d. You have %d to spend."
+const NODE_OPEN := "%s is open."
+const NODE_IN := "%s has %d of %d points in it."
+const SHARED := "Whoever's playing may spend your points now."
+const NOT_SHARED := "Only you spend your points now."
+const TO_MINE := "You're in the mine's yard. It isn't finished yet."
+const ALL_TO_MINE := "Took %s to the mine. It isn't finished yet."
+const NONE_TO_MINE := "Nobody could go to the mine."
+const LEFT_BEHIND := "Left behind: %s."
+const CANT_GO := "Not while you're %s."
+const MINE_FRESH := "It's a new hill, with nothing dug and nobody's lanterns in it, and nobody's had any ore today."
+const ALREADY_IN := "You're in the mine already."
+const NOT_AT_STOP := "You can only go to the mine from the stop."
+const BACK_HOME := "You're back at the stop."
+const ALL_HOME := "Brought %s back to the stop."
+const NONE_IN := "Nobody's in the mine."
 # Other words for things, as players know them.
 const CALLED := {"radio": "wireless"}
 const WEATHER_SET := {
@@ -54,6 +84,7 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	if not LIST.has(name):
 		return UNKNOWN % name
 	var takes: Array = LIST[name].takes
+	var most: int = LIST[name].get("most", MOST)
 	if words.size() > takes.size() + 1:
 		return TOO_MANY % [name, _how_many(takes.size())]
 	for i in takes.size():
@@ -61,13 +92,17 @@ static func run(world: Homestead, line: String, me := "") -> String:
 			break
 		if takes[i] is String:
 			var number := "" if words.size() <= i + 1 else words[i + 1]
-			if not number.is_valid_int() or int(number) < 1 or int(number) > MOST:
-				return NOT_A_COUNT % [" ".join(words.slice(0, i + 1)), MOST]
+			if not number.is_valid_int() or int(number) < 1 or int(number) > most:
+				return NOT_A_COUNT % [" ".join(words.slice(0, i + 1)), most]
 			continue
 		var can_be := choices(world, name, i)
 		var found := -1 if words.size() <= i + 1 else can_be.map(func(one): return one.to_lower()).find(words[i + 1])
 		if found == -1:
-			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(can_be)]
+			# Not every last thing there is to give.
+			var some := can_be.slice(0, CHOICES_SAID)
+			if can_be.size() > CHOICES_SAID:
+				some.append("and %d more" % (can_be.size() - CHOICES_SAID))
+			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(some)]
 		# As it's written in the choices, such as a name.
 		words[i + 1] = can_be[found]
 	match name:
@@ -96,7 +131,121 @@ static func run(world: Homestead, line: String, me := "") -> String:
 				return NO_ROOM
 			world.set_carried(me, bag)
 			return GAVE % Things.some(item, many - left) if left == 0 else GAVE_SOME % [Things.some(item, many - left), left]
+		"money":
+			# Not earned, so it's no part of today's profit.
+			var many := int(words[1])
+			world.change({"do": "money", "money": world.state.money + many, "at_dawn": world.state.get("money_at_dawn", 0) + many})
+			return GAVE_MONEY % [many, world.state.money]
+		"unlock":
+			world.progress.open_all()
+			return ALL_OPEN
+		"mine":
+			return _mine(world, me, "" if words.size() < 2 else words[1])
+		"home":
+			return _home(world, me, words.size() > 1)
+	if not Unlocks.is_on(world.state):
+		return NO_TREE
+	if not world.state.people.has(me):
+		return NOBODY
+	var state := world.state
+	match name:
+		"points":
+			var player := Unlocks.player_of(state, me)
+			if words.size() > 1:
+				var why := world.progress.gift(me, int(words[1]))
+				return why if why != "" else GOT_POINTS % [int(words[1]), Unlocks.balance(state, player)]
+			var points := Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
+			return POINTS % [points, Unlocks.earned(state), Unlocks.crew(state), Unlocks.cost_crew(state), "may" if state.share.has(player) else "may not"]
+		"research":
+			if words.size() > 1:
+				return "\n".join(Unlocks.NODES.keys().filter(func(node): return node.begins_with(words[1])).map(func(node): return node_line(state, node)))
+			var lines := []
+			for branch: String in Unlocks.BRANCHES:
+				var nodes: Array = Unlocks.NODES.keys().filter(func(node): return node.begins_with(branch + "_"))
+				var shut: Array = nodes.filter(func(node): return not state.nodes.has(node))
+				var next: Array = shut.filter(func(node): return Unlocks.why_not(state, node, {}) == "")
+				lines.append("%s: %d of %d open.%s" % [branch.capitalize(), nodes.size() - shut.size(), nodes.size(), "" if next.is_empty() else " Next " + node_line(state, next[0])])
+			lines.append(node_line(state, "cafe"))
+			return "\n".join(lines)
+		"chip", "unchip":
+			var node: String = words[1]
+			var why := world.progress.chip(me, node, int(words[2])) if name == "chip" else world.progress.unchip(me, node, int(words[2]))
+			if why != "":
+				return why
+			if state.nodes.has(node):
+				return NODE_OPEN % Unlocks.node_name(node)
+			return NODE_IN % [Unlocks.node_name(node), Unlocks.chipped_in(state, node), Unlocks.cost(state, node)]
+		"share":
+			var why := world.progress.share(me, words[1] == "on")
+			return why if why != "" else SHARED if words[1] == "on" else NOT_SHARED
 	return UNKNOWN % name
+
+
+# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. Or with "fresh", a new hill nobody's dug.
+static func _mine(world: Homestead, me: String, what: String) -> String:
+	if what == "fresh":
+		world.digging.start_afresh()
+		return MINE_FRESH
+	if world.state.get("awaits_start", false):
+		return Homestead.NOT_STARTED
+	if what == "everyone":
+		var went := []
+		var left := []
+		for name in world.people_here():
+			var busy := why_left(world.state, name)
+			if busy == "":
+				world.digging.send_in(name)
+				went.append(name)
+			else:
+				left.append("%s, %s" % [name, busy])
+		var said := NONE_TO_MINE if went.is_empty() else ALL_TO_MINE % TownWords.names(went)
+		return said if left.is_empty() else said + "\n" + LEFT_BEHIND % "; ".join(left)
+	if not world.state.people.has(me):
+		return NOBODY
+	var where := Homestead.where_of(world.state, me)
+	if where != Town.STOP:
+		return ALREADY_IN if where == Mine.IN_MINE else NOT_AT_STOP
+	var busy := why_left(world.state, me)
+	if busy != "":
+		return CANT_GO % busy
+	world.digging.send_in(me)
+	return TO_MINE
+
+
+# What keeps someone at the stop from being taken off to the mine, or "".
+static func why_left(state: Dictionary, name: String) -> String:
+	var person: Dictionary = state.people[name]
+	if person.get("asleep", false):
+		return "asleep"
+	if Rescue.is_out(person):
+		return "knocked out"
+	if Larks.is_busy(state, name):
+		return "playing about"
+	if not person.get("plates", []).is_empty():
+		return "holding plates"
+	if state.get("hands_on", {}).has(name) or state.get("prepping", {}).has(name) or state.get("carrying", {}).has(name):
+		return "in the middle of a job"
+	return ""
+
+
+static func _home(world: Homestead, me: String, is_everyone: bool) -> String:
+	var inside := world.digging.people_in()
+	if not is_everyone:
+		inside = inside.filter(func(name): return name == me)
+	for name in inside:
+		world.digging.send_home(name)
+	if is_everyone:
+		return NONE_IN if inside.is_empty() else ALL_HOME % TownWords.names(inside)
+	return Digging.NOT_IN_MINE if inside.is_empty() else BACK_HOME
+
+
+# A node, what's in it, named once it can be chipped into, and where it's at: "kitchen_3: Deep fryer. 12 points, 3 in".
+static func node_line(state: Dictionary, node: String) -> String:
+	var why := Unlocks.why_not(state, node, Unlocks.standing(state))
+	var inside := Unlocks.things_in(node).map(func(what): return Unlocks.thing_name(what))
+	var named := "?" if why != "" and not state.nodes.has(node) else "nothing yet" if inside.is_empty() else Things.names(inside)
+	var at := "open" if state.nodes.has(node) else "%d points, %d in" % [Unlocks.cost(state, node), Unlocks.chipped_in(state, node)] if why == "" else why
+	return "%s: %s. %s" % [node, named, at]
 
 
 # The clock's hour for a time typed into time: a name or a whole hour, with 0 to 2 after midnight.
@@ -122,6 +271,10 @@ static func choices(_world: Homestead, name: String, at: int) -> Array:
 			var items: Array = Things.ITEMS.keys() + CALLED.keys()
 			items.sort()
 			return items
+		"research":
+			return Unlocks.BRANCHES + ["cafe"]
+		"chip", "unchip":
+			return Unlocks.NODES.keys()
 	return takes[at]
 
 

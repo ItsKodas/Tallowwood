@@ -1,49 +1,54 @@
 class_name QueueList
 extends VBoxContainer
 
-# What's being made, and under it what's next, as many to a line as across says. Any of it can go sooner, or be called off.
-# Anything that's made and has nowhere to go is under it, to take away.
+# What's being made, and under it what's next, two to a line. Any of it can go sooner, or be called off.
+# Anything that's made and has nowhere to go is taken away with the button beside the heading, which always has room for it.
 
 const WIDTH := 236.0
+const ACROSS := 2
 # In chunky pixels: a button, and the picture of what it is.
 const BUTTON := 12.0
 const PICTURE := 13.0
 const MOST_DIGITS := "300"
+const HEADING_GAP := 8
+const NO_ROOM := "Made, but there's no room in the storage it uses"
 
 # The workbench, or 0 for what I'm making by hand.
 var bench := 0
-# Room for this many jobs is kept, so whatever's under it never moves as more are added.
-var keeps_room_for := 0
-var across := 2:
-	set(value):
-		across = value
-		_rows.columns = value
 
 var _none := Chunky.label("Nothing yet", Brush.WORDS - 1, Chunky.FAINT)
 var _first := Chunky.stack([], 2)
 var _rows := GridContainer.new()
 # Every job's own row, in order.
 var _jobs: Array[Control] = []
-var _ready_words := Chunky.paragraph("", WIDTH - 80.0, Brush.WORDS - 1)
-var _ready_row: Control
-var _room: VBoxContainer
+var _heading: HBoxContainer
 var _shown := []
 var _bar: WorkBar = null
+var _title: PixelLabel
+var _take: ChunkyButton
+# What it's headed. A bench's changes with the bench beside.
+var title := "":
+	set(value):
+		title = value
+		if _title != null and _title.text != value:
+			_title.text = value
 
 
-func _init(title: String) -> void:
+func _init(heading: String) -> void:
 	add_theme_constant_override("separation", 4)
-	_rows.columns = across
+	_rows.columns = ACROSS
 	_rows.add_theme_constant_override("h_separation", 4)
 	_rows.add_theme_constant_override("v_separation", 2)
 	custom_minimum_size.x = WIDTH
-	_ready_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ready_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var take := ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
-	take.tooltip_text = "Made, but there's no room in the storage it uses"
-	_ready_row = Chunky.row([_ready_words, take], 8)
-	_room = Chunky.stack([_none, _first, _rows], 4)
-	for part in [Chunky.label(title), _room, _ready_row]:
+	_take = ChunkyButton.new([{"words": "Take"}], func(): Session.ask("collect", {"id": bench}), true)
+	_take.pad = Vector2(8.0, 4.0)
+	_take.visible = false
+	_title = Chunky.label(heading)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title = heading
+	_heading = Chunky.row([_title, _take], HEADING_GAP)
+	for part in [_heading, Chunky.stack([_none, _first, _rows], 4)]:
 		add_child(part)
 
 
@@ -52,19 +57,33 @@ func _ready() -> void:
 	_fit()
 
 
-# As wide as full rows beside each other, so nothing moves when there are, and as high as keeps_room_for says.
+# As wide as full rows beside each other, so nothing moves when there are.
 func _fit() -> void:
 	var each := Pixels.of(self)
 	var row := (PICTURE + BUTTON * 2.0) * each + Brush.words_size(MOST_DIGITS, -1.0, Brush.WORDS - 1).x + 5.0
-	custom_minimum_size.x = ceilf(maxf(WIDTH, row * across + 4.0 * (across - 1)))
-	if keeps_room_for > 0:
-		_room.custom_minimum_size.y = maxf(BUTTON, PICTURE) * each * (1 + ceili((keeps_room_for - 1) / float(across))) + WorkBar.HIGH + 5.0
+	custom_minimum_size.x = ceilf(maxf(WIDTH, row * ACROSS + 4.0 * (ACROSS - 1)))
+	_heading.custom_minimum_size.y = heading_high()
+
+
+# As tall with nothing to take, so what's under it stays put.
+func heading_high() -> float:
+	return _take.get_combined_minimum_size().y
+
+
+# About how tall it is with this many jobs in it.
+func high_with(jobs: int) -> float:
+	var rows := 1 + ceili((jobs - 1) / float(ACROSS))
+	return heading_high() + 4.0 + maxf(BUTTON, PICTURE) * Pixels.of(self) * rows + WorkBar.HIGH + 5.0
 
 
 func _process(_delta: float) -> void:
 	var work := _work()
 	if _bar != null and not work.is_empty():
 		_bar.share = Making.share(work)
+
+
+func take_button() -> ChunkyButton:
+	return _take
 
 
 func _work() -> Dictionary:
@@ -74,8 +93,9 @@ func _work() -> Dictionary:
 func refresh() -> void:
 	var work := _work()
 	var ready: Dictionary = work.get("ready", {})
-	_ready_row.visible = not ready.is_empty() and bench != 0
-	_ready_words.text = "\n".join(ready.keys().map(func(item): return Things.some(item, ready[item])))
+	_take.visible = not ready.is_empty() and bench != 0
+	if _take.visible:
+		_show_take(ready)
 	var jobs: Array = work.get("jobs", [])
 	var now := jobs.map(func(job): return [job.item, job.many, job.by])
 	_none.visible = jobs.is_empty() and ready.is_empty()
@@ -101,6 +121,18 @@ func refresh() -> void:
 		words.tooltip_text = "%s, for %s" % [Things.some(jobs[i].item, many), jobs[i].by]
 
 
+# What there is to take, or only how many when that won't fit beside the heading. Resting on it says the rest.
+func _show_take(ready: Dictionary) -> void:
+	var all: Array = ready.keys().map(func(item): return Things.some(item, ready[item]))
+	var words: String = "Take %s" % all[0]
+	var room := custom_minimum_size.x - _title.get_combined_minimum_size().x - HEADING_GAP - _take.pad.x * 2.0
+	if all.size() > 1 or Brush.words_size(words).x > room:
+		words = "Take %d" % Making.total(ready)
+	if _take.parts != [{"words": words}]:
+		_take.parts = [{"words": words}]
+	_take.tooltip_text = "%s\n%s" % ["\n".join(all), NO_ROOM]
+
+
 func _row(at: int, item: String) -> Control:
 	var icon := ChunkyLine.new([{"icon": item}])
 	var words := Chunky.label("", Brush.WORDS - 1)
@@ -123,6 +155,6 @@ func _row(at: int, item: String) -> Control:
 		out = Chunky.stack([row, _bar], 1)
 	else:
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.custom_minimum_size.x = (WIDTH - 4.0 * (across - 1)) / across
+		row.custom_minimum_size.x = (WIDTH - 4.0 * (ACROSS - 1)) / ACROSS
 	out.set_meta("words", words)
 	return out

@@ -23,6 +23,15 @@ const BOARD_CLOSED := Color("b23a34")
 # In build mode, how far in from the edge the arrow to my character sits, and how big it is.
 const ARROW_IN := 26.0
 const ARROW_SIZE := 11.0
+# Underground, which way's out: up the top in the middle, out of the way of what's being dug and dim enough to leave the dark alone.
+const WAY_OUT := "Way out"
+const WAY_OUT_DOWN := 36.0
+const WAY_OUT_CELLS := 15
+const WAY_OUT_STAYS := deg_to_rad(36.0)
+# How long it's been wrong for before it turns, so squeezing past a corner doesn't make it jump and back.
+const WAY_OUT_WAITS := 0.12
+const WAY_OUT_COLOUR := Color("9a8f86")
+const WAY_OUT_SHINE := Color("c4b8a6")
 const ON_IT := "%s's on it"
 const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
@@ -49,6 +58,14 @@ var _floating: Array[Dictionary] = []
 var _time := 0.0
 # What visitors are saying: {id: {words, left}}.
 var _sayings := {}
+# The tile to walk at to get out of the mine (see Mine.way_out), and what that was worked out for.
+var _way_out := Mine.NOWHERE
+var _way_out_for := []
+# Which of eight ways it points, or -1, and when that was last still right.
+var _way_out_shown := -1
+var _way_out_since := 0.0
+# Its pixels for each way it points, as GuideMarks.arrow_pixels has them.
+var _way_out_arrows := {}
 
 
 func _init(main: Main) -> void:
@@ -128,6 +145,7 @@ func _draw() -> void:
 	var arrow: Variant = edge_arrow()
 	if arrow != null:
 		_draw_arrow(arrow.at, arrow.angle, _main.folks.marker_colour())
+	_draw_way_out(brush)
 	if not is_at_stop:
 		_draw_price_tags(brush)
 	if is_at_stop:
@@ -151,7 +169,51 @@ func _draw() -> void:
 		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
-		brush.note(note, Rect2((pointer + NOTE_OFF).min(size - room).round(), room))
+		# In build mode it stays above the tray, or its second line would be under it.
+		var low := size.y
+		if _main.build_mode.is_on and _main.tray.visible and pointer.y < _main.tray.top():
+			low = _main.tray.top()
+		brush.note(note, Rect2((pointer + NOTE_OFF).min(Vector2(size.x, low) - room).round(), room))
+
+
+# Follows the way I'd walk, not straight there through the rock. It points the way the keys would take me, so holding those is all it
+# takes. Worked out again only when I've moved or the floor's changed.
+func _draw_way_out(brush: Brush) -> void:
+	if _main.folks.place != Mine.IN_MINE or _main.folks.is_riding() or _main.folks.is_out() or not Mine.is_underground(_main.folks.spot):
+		_way_out = Mine.NOWHERE
+		_way_out_for = []
+		_way_out_shown = -1
+		return
+	var spot: Vector2 = _main.folks.spot
+	var now := [spot, Mine.floors]
+	if now != _way_out_for:
+		_way_out_for = now
+		_way_out = Mine.way_out(spot, _way_out)
+	if _way_out == Mine.NOWHERE:
+		return
+	var way := way_shown(Vector2(_way_out) + Vector2.ONE * 0.5 - spot, _way_out_shown)
+	if way == _way_out_shown:
+		_way_out_since = _time
+	elif _way_out_shown < 0 or _time - _way_out_since > WAY_OUT_WAITS:
+		_way_out_shown = way
+	way = _way_out_shown
+	if not _way_out_arrows.has(way):
+		_way_out_arrows[way] = GuideMarks.arrow_pixels(way, WAY_OUT_CELLS, WAY_OUT_COLOUR, WAY_OUT_SHINE)
+	var each := Pixels.of(self)
+	var middle := Vector2(size.x / 2.0, WAY_OUT_DOWN)
+	var corner := Brush.snapped_on(self, middle - Vector2.ONE * WAY_OUT_CELLS / 2.0 * each)
+	for one in _way_out_arrows[way]:
+		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
+	brush.words(WAY_OUT, middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+
+
+# Which of eight ways an arrow points on the screen for a way on the ground, round from right: the one whose keys walk nearest to it. was is
+# how it points now, or -1. It stays that way until it's well off, or halfway between two it would flicker as I walked.
+static func way_shown(way: Vector2, was := -1) -> int:
+	var on_screen := Vector2(way.dot(Iso.right()), -way.dot(Iso.up())).angle()
+	if was >= 0 and absf(angle_difference(on_screen, was * PI / 4.0)) < WAY_OUT_STAYS:
+		return was
+	return posmod(roundi(on_screen / (PI / 4.0)), 8)
 
 
 # In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.
@@ -213,17 +275,22 @@ func edge_arrow() -> Variant:
 	# A window too small for the tray has no land showing to point across.
 	if room.size.x <= 0.0 or room.size.y <= 0.0 or room.has_point(me):
 		return null
-	var at := me.clamp(room.position, room.end)
-	# Never under the clock, the music note or the clipboard: beside or below whichever it's under, whichever's nearer.
+	var at := out_from_under(me.clamp(room.position, room.end), room, arrow_covers(), ARROW_SIZE)
+	return {"at": at, "angle": (me - at).angle()}
+
+
+# An arrow never goes under the clock, the music note, the clipboard and so on: it's beside or below whichever it's under,
+# whichever's nearer.
+static func out_from_under(at: Vector2, room: Rect2, covers: Array[Rect2], keeps_off: float) -> Vector2:
 	for i in 3:
-		for cover: Rect2 in arrow_covers():
-			cover = cover.grow(ARROW_SIZE)
+		for cover in covers:
+			cover = cover.grow(keeps_off)
 			if cover.has_point(at):
 				var sideways := cover.position.x if at.x - cover.position.x < cover.end.x - at.x else cover.end.x
 				var beside := Vector2(sideways, at.y).clamp(room.position, room.end)
 				var below := Vector2(at.x, cover.end.y)
 				at = beside if not cover.has_point(beside) and at.distance_to(beside) < at.distance_to(below) else below
-	return {"at": at, "angle": (me - at).angle()}
+	return at
 
 
 # Where on the screen the corners' own things are, that the arrow keeps out from under.
@@ -442,8 +509,11 @@ static func ticket_parts(ticket: Dictionary) -> Array:
 
 
 # OPEN or CLOSED over each counter and bell, the same colours as the shop sign's: CLOSED too while the whole place is, or
-# it has nothing on its list. Not while it shows an order.
+# it has nothing on its list. If something's in the way, it's marked on the ground. CLOSED says why under it, the one nearest
+# me first: one that would cover another's reason only says CLOSED till I'm nearer to it, and only one says the whole place is
+# shut. Not while it shows an order.
 func _draw_open(brush: Brush) -> void:
+	var signs := []
 	for id in Session.state.builds:
 		var build: Dictionary = Session.state.builds[id]
 		if not Dishes.is_serving_spot(Session.state, build) or build.left > 0 or build.get("ticket") != null:
@@ -451,12 +521,72 @@ func _draw_open(brush: Brush) -> void:
 		var middle := Plot.middle_of(build)
 		if not _main.can_see(middle):
 			continue
-		var is_open := Tills.why_shown_closed(Session.state, id) == ""
-		var words := [{"words": "OPEN" if is_open else "CLOSED"}]
-		var room := brush.line_size(words) + Vector2(12.0, 8.0)
-		var corner := (_main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round()
-		brush.box(Rect2(corner, room), BOARD_OPEN if is_open else BOARD_CLOSED, Color("f4ecd8"))
-		brush.line(words, corner + Vector2(6.0, 4.0))
+		var closed := Tills.closed_sign(Session.state, id)
+		if closed.has("at"):
+			_draw_in_the_way(closed)
+		signs.append({"foot": _main.screen.on_screen(Vector3(middle.x, OPEN_HIGH, middle.y)), "far": middle.distance_to(_main.folks.spot),
+			"says": closed.get("says", ""), "tells": false})
+	signs.sort_custom(func(a, b): return a.far < b.far)
+	var told: Array[Rect2] = []
+	var is_all_told := false
+	for sign: Dictionary in signs:
+		# An OPEN nearer to me isn't covered either.
+		if sign.says == "":
+			told.append(_sign_at(brush, sign.foot, "", true))
+			continue
+		if sign.says == Tills.ALL_CLOSED and is_all_told:
+			continue
+		var room := _sign_at(brush, sign.foot, sign.says)
+		if told.any(func(other): return other.intersects(room)):
+			continue
+		sign.tells = true
+		is_all_told = is_all_told or sign.says == Tills.ALL_CLOSED
+		told.append(room)
+	# Those that say why go over the rest, and lower on the screen, so nearer, over higher.
+	signs.sort_custom(func(a, b): return a.foot.y < b.foot.y if a.tells == b.tells else b.tells)
+	for sign: Dictionary in signs:
+		var why: String = sign.says if sign.tells else ""
+		var room := _sign_at(brush, sign.foot, why, sign.says == "")
+		var words := _sign_words(sign.says == "")
+		brush.box(room, BOARD_OPEN if sign.says == "" else BOARD_CLOSED, Color("f4ecd8"))
+		var wide := brush.line_size(words)
+		brush.line(words, room.position + Vector2(roundf((room.size.x - wide.x) / 2.0), 4.0))
+		if why != "":
+			var under := _why_words(why)
+			brush.line(under, room.position + Vector2(roundf((room.size.x - brush.line_size(under).x) / 2.0), 7.0 + wide.y))
+
+
+static func _sign_words(is_open: bool) -> Array:
+	return [{"words": "OPEN" if is_open else "CLOSED"}]
+
+
+static func _why_words(why: String) -> Array:
+	return [{"words": why, "size": Brush.WORDS - 1}]
+
+
+# Where a sign goes, standing on foot, with why under its word or "" for none.
+func _sign_at(brush: Brush, foot: Vector2, why: String, is_open := false) -> Rect2:
+	var size := brush.line_size(_sign_words(is_open))
+	var under := brush.line_size(_why_words(why)) if why != "" else Vector2.ZERO
+	var room := Vector2(maxf(size.x, under.x) + 12.0, size.y + under.y + (11.0 if why != "" else 8.0))
+	return Rect2((foot - room * Vector2(0.5, 1.0)).round(), room)
+
+
+# What's in the way of a till, in the CLOSED sign's red: the wall, or else the tile that has to be clear.
+func _draw_in_the_way(closed: Dictionary) -> void:
+	var at: Vector2 = closed.at
+	var spots := [Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(0.45, 0.45), Vector2(-0.45, 0.45), Vector2(-0.45, -0.45)]
+	if closed.has("wall"):
+		var edge: Vector2i = closed.wall
+		at = Vector2(edge) / 2.0
+		var long := Vector2(0.5, 0.0) if edge.x & 1 == 1 else Vector2(0.0, 0.5)
+		var thick := Vector2(long.y, long.x) * 0.36
+		spots = [-long - thick, long - thick, long + thick, -long + thick, -long - thick]
+	var corners := PackedVector2Array()
+	for off: Vector2 in spots:
+		corners.append(_main.screen.on_screen(Vector3(at.x + off.x, 0.02, at.y + off.y)).round())
+	draw_polyline(corners, Color("f4ecd8"), 6.0)
+	draw_polyline(corners, BOARD_CLOSED, 3.0)
 
 
 func _draw_benches(brush: Brush) -> void:

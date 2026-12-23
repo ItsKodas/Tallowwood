@@ -17,7 +17,8 @@ const PARTY_LENGTH := 16
 
 
 # now is what DiscordWire.activity_for takes, plus steam_host: the host's Steam ID, or "" if the host isn't on Steam.
-# Every key is there, with "" for one that isn't wanted, so it's cleared.
+# Every key is there, with "" for one that isn't wanted, so it's cleared. Invite only, there's no connect, so friends get
+# no Join button; invites hand over the connect string themselves.
 static func presence_for(now: Dictionary) -> Dictionary:
 	var where: String = now.get("where", DiscordWire.TITLE)
 	var out := {}
@@ -35,7 +36,7 @@ static func presence_for(now: Dictionary) -> Dictionary:
 	if party != "":
 		out.steam_player_group = party
 		out.steam_player_group_size = str(here)
-	if party != "" and now.get("steam_host", "") != "" and here < MOST:
+	if party != "" and now.get("steam_host", "") != "" and here < MOST and not now.get("invite_only", false):
 		out.connect = connect_for(now.steam_host, party)
 	return out
 

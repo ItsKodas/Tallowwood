@@ -41,8 +41,18 @@ var _claims_since := 0.0
 # {name: [customer id, since]}: the customer one of us carrying a plate has been nearer than their own claimed one since
 # then (on _clock).
 var _leaning := {}
+# {till: which it was, counting up} for tills with someone at the front after a dish they'll be handed there (a Take and serve
+# ticket). Pruned on each pass.
+var _plated := {}
+var _plated_so_far := 0
+# The ones of those with no plate to give them, that a prep table could make: {till: an order as MealOrders.entry gives, Make
+# it, with tables, the ones that could}. Worked out each pass, host only. Staff make these (Staff._call_cooks), and nobody stands at the
+# till for one in the meantime.
+var short := {}
 # {customer id: the store or station the plate claimed for it came from}, for moving a claim on (bring).
 var _from := {}
+# {order: who took it}, for sharing out what it earns (StaffWorth.sold).
+var _taker := {}
 # Lots made, or stopped, since the orders were last worked out ([{id: table, dish}]), and state.prepping as last seen
 # ({name: job}). Until a pass sees a lot's plates its order still says Make it, so make_next counts it as still being made,
 # and nobody starts the same dish over in the second before the pass.
@@ -63,7 +73,7 @@ func _orders() -> Dictionary:
 
 
 func step(seconds: float) -> void:
-	if rests or (_orders().is_empty() and _ticketed.is_empty()):
+	if rests or (_orders().is_empty() and _ticketed.is_empty() and _plated.is_empty()):
 		return
 	_note_made()
 	_clock += seconds
@@ -92,6 +102,64 @@ func ticketed(till: int) -> void:
 		home.set_build(till, {"ticket": ticket.merged({"out": true}, true)})
 
 
+# Someone at the till's front is after a dish they'll be handed there: whether there's a plate for them, or one could be
+# made, is worked out at the next chance and on each pass after.
+func plated(till: int) -> void:
+	if not _plated.has(till):
+		_plated_so_far += 1
+		_plated[till] = _plated_so_far
+		poke()
+
+
+# What's short (see short), the first to the front first. A plate staff are carrying counts for one of them.
+func _work_out_short() -> void:
+	var home := _home()
+	var state := home.state
+	short.clear()
+	var wanted := {}
+	for till: int in _plated.keys():
+		var build: Dictionary = state.builds.get(till, {})
+		var ticket: Variant = build.get("ticket")
+		if not ticket is Dictionary or ticket.get("order", false) or ticket.get("dish", "") == "":
+			_plated.erase(till)
+			continue
+		wanted[till] = MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), _plated[till])
+	if wanted.is_empty():
+		return
+	var out: Dictionary = MealOrders.work_out(state, wanted).orders
+	# {dish: [where each is]}: the plates staff are bringing to a till.
+	var held := {}
+	for walker in home.staff.walkers:
+		if walker.carries != "" and walker.get("order", 0) == 0 and Staff.is_servable(walker):
+			held.get_or_add(walker.carries, []).append(walker.at)
+	for till: int in MealOrders.in_order(wanted):
+		var one: Dictionary = wanted[till].merged(out[till], true)
+		if one.state != MealOrders.MAKE or Dishes.made_at(one.dish) != "prep_table" or MealOrders.use_held(held, one.dish, one.at):
+			continue
+		# One of us at the till with a plate of it is about to hand it over. Anywhere else, they may never.
+		if state.people.keys().any(func(name): return _can_bring(state.people[name]) and home.has_spot(name) and in_hand(state.people[name], one.dish) > 0 \
+				and Dishes.can_serve_from(state, state.builds[till], home.spot_of(name))):
+			continue
+		one.tables = MealOrders.makers_for(state, one, one.dish).filter(func(id): return MealOrders.can_make_at(state, id, one.dish) and _lands_near(id, one))
+		if not one.tables.is_empty():
+			short[till] = one
+
+
+# Whether a lot of the order's dish made at this table has room, and goes first into a fridge the order's till fetches from. If
+# not, making more of it would never serve them.
+func _lands_near(table: int, order: Dictionary) -> bool:
+	var state := _home().state
+	var fridges: Array = Kitchen.fridges(state, state.builds[table], MealOrders.near_station(state, table)).filter(func(id): return state.builds[id].has("slots"))
+	var room := 0
+	var first := 0
+	for id: int in Storing.wanting_first(state, fridges, order.dish):
+		var fits := Bag.room_for(state.builds[id].slots, order.dish)
+		if first == 0 and fits > 0:
+			first = id
+		room += fits
+	return room >= Dishes.RECIPES[order.dish].gives and first in MealOrders.stores_of(state, order)
+
+
 # Something's changed that could change what an order is: it's worked out at the next chance.
 func poke() -> void:
 	_is_poked = true
@@ -109,6 +177,7 @@ func work_out_now(adding := {}) -> void:
 	_since = 0.0
 	_claims_since = 0.0
 	_marker = home.plan_marker
+	_work_out_short()
 	var orders := _orders()
 	for id: int in orders.keys():
 		if home.traffic.shopper(id).is_empty():
@@ -240,6 +309,7 @@ func take_order(name: String, till: int) -> String:
 	var first: Vector2 = Dishes.queue_spots(state, build)[0]
 	var order := MealOrders.entry(ticket.dish, till, build.what, Plot.middle_of(build), Zones.zone_of(state, till), n, first)
 	home.set_build(till, {"ticket": null, "served_by": name})
+	_taker[ticket.id] = name
 	work_out_now({ticket.id: order.merged(home.traffic.wait_for_food(ticket.id, till), true)})
 	return ""
 
@@ -258,6 +328,7 @@ func _off(id: int) -> void:
 	var from: int = _from.get(id, 0)
 	_home().change({"do": "meal_order", "id": id, "order": {}})
 	_from.erase(id)
+	_taker.erase(id)
 	if order.by != "" and _home().state.people.has(order.by):
 		_claim_next(order.by, order.dish, from)
 
@@ -271,8 +342,11 @@ func seated(id: int, where: String, is_seated: bool) -> void:
 
 func end_of_day() -> void:
 	_ticketed.clear()
+	_plated.clear()
+	short.clear()
 	_leaning.clear()
 	_from.clear()
+	_taker.clear()
 	if not _orders().is_empty():
 		_home().change({"do": "meal_orders"})
 
@@ -367,12 +441,14 @@ func bring(name: String, id: int) -> String:
 	var dish: String = order.dish
 	var is_staff: bool = state.get("staff", {}).has(name)
 	var change := {}
+	var is_home := false
 	if is_staff:
 		var walker := home.staff.walker_of(name)
 		if walker.is_empty() or walker.carries != dish:
 			return MealOrders.WRONG_DISH
 		if not Staff.is_servable(walker):
 			return Kitchen.COLD_PLATE
+		is_home = walker.get("is_home", false)
 		walker.carries = ""
 		walker.erase("warm")
 	else:
@@ -394,17 +470,24 @@ func bring(name: String, id: int) -> String:
 		# Yesterday's goes first.
 		var old: Array = person.get("old_plates", []).duplicate()
 		old.erase(dish)
-		change.merge({"plates": plates, "old_plates": old})
-	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0)
+		var home_made: Array = person.get("home_plates", []).duplicate()
+		is_home = home_made.has(dish)
+		home_made.erase(dish)
+		change.merge({"plates": plates, "old_plates": old, "home_plates": home_made})
+	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if is_home else 0)
+	if order.seated:
+		home.today.tips = home.today.get("tips", 0) + MealOrders.TIP
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
 	line.many += 1
 	line.paid += paid
 	var other: String = order.by
 	var from: int = _from.get(id, 0)
+	var took: String = _taker.get(id, name)
 	home.change({"do": "meal_order", "id": id, "order": {}})
 	_from.erase(id)
+	_taker.erase(id)
 	home.change({"do": "money", "money": state.money + paid})
-	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name})
+	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": one.at, "by": name}.merged({"took": took} if took != name else {}))
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:
@@ -534,10 +617,11 @@ func _follow(name: String, at: Dictionary, walking: Dictionary) -> void:
 # The dish of the oldest Make it order this table could make: one made at what the table is (Dishes.made_at), for this
 # table or a table in its Zones.kitchen_zone (a table in no zone, only its own), that nobody's making at a table of that
 # zone (or at this one) already, nor has just made (_just_made), nor is in skip ({dish: true}, those found unmakeable
-# there). "" for none. Reads state.meal_orders and state.prepping only, besides where the tables are.
+# there). With none, the dish of whoever's been at a till's front longest that there's no plate for (short), by the same
+# rules. "" for none. Reads state.meal_orders, short and state.prepping only, besides where the tables are.
 func make_next(table: int, skip := {}) -> String:
 	var orders := _orders()
-	if orders.is_empty():
+	if orders.is_empty() and short.is_empty():
 		return ""
 	var state := _home().state
 	var build: Dictionary = state.builds.get(table, {})
@@ -567,7 +651,15 @@ func make_next(table: int, skip := {}) -> String:
 			continue
 		if is_ours.call(order.station):
 			best = id
-	return "" if best == 0 else orders[best].dish
+	if best != 0:
+		return orders[best].dish
+	for till: int in MealOrders.in_order(short):
+		var one: Dictionary = short[till]
+		# Its tables may be in more than one zone, or none: one lot among them all is enough.
+		var is_made := func(job: Dictionary) -> bool: return job.get("dish", "") == one.dish and job.get("id", 0) in one.tables
+		if not making.has(one.dish) and table in one.tables and not state.get("prepping", {}).values().any(is_made) and not _just_made.any(is_made):
+			return one.dish
+	return ""
 
 
 # Lots that have gone from state.prepping since it was last seen (made, or stopped: either way they're counted until the

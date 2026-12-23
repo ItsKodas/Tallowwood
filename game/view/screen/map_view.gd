@@ -52,9 +52,9 @@ const GROUND := {"timber_floor": Paint.SLATS, "stone_floor": Paint.STONES[1], "g
 const WILD := {"gum": [Color("32483f"), 0.84], "wattle": [Color("4b6147"), 0.7], "sapling": [Paint.STALK, 0.4],
 	"log": [Paint.BARK, 0.6], "gum_stump": [Paint.BARK, 0.4], "wattle_stump": [Paint.BARK, 0.4],
 	"bush": [Color("4b6147"), 0.5], "rock": [Paint.STONES[0], 0.3], "boulder": [Paint.STONES[2], 0.7]}
-# By build-menu category.
-const KINDS := {"Storage": Color("c06c43"), "Selling": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleeping": Color("8d5bc1"),
-	"Making": Color("e8662c"), "Fences": Color("ded0bb"), "Comforts": Color("cf7a78"), "Parking": Color("8a7f74"), "": Color("b39d8c")}
+# By build-menu tab.
+const KINDS := {"Storage": Color("c06c43"), "Shopfront": Color("fbb54a"), "Kitchen": Color("6a92bf"), "Sleep": Color("8d5bc1"),
+	"Making": Color("e8662c"), "Land": Color("ded0bb"), "Seats": Color("cf7a78"), "Looks": Color("d79a6a"), "Parking": Color("8a7f74"), "": Color("b39d8c")}
 # A bay's arrow says who it's for. A closed one is hatched over too.
 const PARKS := {"anyone": PlainLook.CREAM, "big_rigs": Color("fbb54a"), "deliveries": Color("6a92bf"), "closed": Color("8a7f74")}
 const INK := PlainLook.DUSK
@@ -66,6 +66,8 @@ const PLAN_SHARE := 0.62
 const EDGE := Color("d9689a")
 # Something smaller than this, like a lamp post, shows all the room it fills.
 const POSTS_ONLY := 0.5
+# How big a lamp that hangs is drawn, in tiles, so what's under it still shows.
+const HUNG_SIZE := 0.3
 # How close to a planned wall's line a right click has to be to clear it, in tiles.
 const ON_A_LINE := 0.25
 # What's picked, as the world marks it, and where parking's not allowed.
@@ -346,8 +348,11 @@ func _draw() -> void:
 	_draw_road()
 	_draw_strip_driveway(state)
 	_draw_no_parking(state.get("no_parking", {}))
-	for id in state.builds:
-		_draw_build(state.builds[id], false)
+	# Lamps that hang go over what's under them.
+	for is_hung in [false, true]:
+		for id in state.builds:
+			if Hung.is_hung(state.builds[id].what) == is_hung:
+				_draw_build(state.builds[id], false)
 	_draw_pieces(state.walls, state.floors, false)
 	_draw_plans(state)
 	_draw_edge()
@@ -485,7 +490,7 @@ func _draw_build(build: Dictionary, is_plan: bool) -> void:
 		_draw_bay(build, is_plan)
 		return
 	var corners := _corners(build)
-	var color: Color = WATER if build.what == "pond" else KINDS.get(Things.BUILDS[build.what].in, KINDS[""])
+	var color: Color = WATER if build.what == "pond" else KINDS.get(Things.BUILDS[build.what].get("tab", ""), KINDS[""])
 	var line := INK
 	if is_plan:
 		color = Color(color.lerp(PLAN, PLAN_SHARE), 0.7)
@@ -499,7 +504,7 @@ func _draw_build(build: Dictionary, is_plan: bool) -> void:
 		var ahead := Vector2(0.0, -1.0).rotated(box.angle)
 		var edge := box.middle + ahead * box.half.y
 		draw_line(to_window(edge), to_window(edge + ahead * 0.3), PLAN if is_plan else FRONT, maxf(roundf(tile / 6.0), 2.0))
-	if not is_plan:
+	if not is_plan and not Hung.is_hung(build.what):
 		_draw_picture(build.what, corners)
 
 
@@ -528,6 +533,8 @@ func _draw_bay(build: Dictionary, is_plan: bool) -> void:
 func _box_of(build: Dictionary) -> Box:
 	var kind: Dictionary = Things.BUILDS[build.what]
 	var size := Vector2(kind.size)
+	if Hung.is_hung(build.what):
+		return Box.of(Hung.spot_of(build), Vector2.ONE * HUNG_SIZE, Plot.angle_of(build))
 	if build.has("at") and kind.has("foot") and (kind.foot.x > POSTS_ONLY or kind.foot.y > POSTS_ONLY):
 		size = kind.foot
 	return Box.of(Plot.middle_of(build), size, Plot.angle_of(build))

@@ -13,7 +13,7 @@ func test_every_sold_thing_has_words(t):
 
 func test_the_two_lines_about_selling(t):
 	var base := {"day": 2, "sold": {}, "stopped": 0, "no_space": 0, "no_way": 0, "drove_on": 0, "gathered": {}, "passed_out": []}
-	t.ok("The store's closed, so nobody will stop. Open up in Business." in MorningCard.notes(base.merged({"is_closed": true}, true)), "")
+	t.ok("We're closed, so nobody will buy. Click CLOSED in Business." in MorningCard.notes(base.merged({"is_closed": true}, true)), "")
 	t.ok("Nobody stopped. Drivers need a road sign, a till, and goods in a crate near it." in MorningCard.notes(base), "")
 
 
@@ -35,6 +35,33 @@ func test_the_town_on_the_card(t):
 	without.queue_free()
 	with.queue_free()
 	await tree.process_frame
+
+
+
+# Today's profit, beside the money: what's come in since dawn, less what today's staff are owed for their hours so far.
+func test_today_s_profit(t):
+	var state := {"day": 3, "hour": 12.0, "money": 500, "money_at_dawn": 420, "staff": {}}
+	t.eq(Homestead.profit_today(state), 80, "")
+	# On 9 till 5: three hours on by noon. On 11 pm till 7 am, from the night before: one hour on, from dawn.
+	state.staff = {"Bo": {"start": 9, "end": 17}, "Cy": {"start": 23, "end": 7}}
+	t.eq(Staff.cost_so_far(state), (3 + 1) * Staff.WAGE, "")
+	t.eq(Homestead.profit_today(state), 80 - 4 * Staff.WAGE, "")
+	# Coins in an honesty box are today's: boxes are swept up every night.
+	state.builds = {1: {"what": Tills.BOX, "coins": 30}, 2: {"what": "crate", "coins": 99}}
+	t.eq(Homestead.profit_today(state), 80 + 30 - 4 * Staff.WAGE, "with the box")
+	state.hour = 25.0
+	t.eq(Staff.cost_so_far(state), (8 + 1 + 2) * Staff.WAGE, "past midnight, Cy's on again")
+	state.hour = 26.5
+	state.erase("builds")
+	Homestead.apply(state, {"do": "morning", "report": {"day": 3}})
+	t.eq([state.money_at_dawn, Homestead.profit_today(state)], [500, 0], "a new day starts at nothing")
+	# An older save, opened at 3 pm with staff on since 9: today's profit starts at nothing.
+	var old: Dictionary = Homestead.start(7).state
+	old.erase("money_at_dawn")
+	old.merge({"hour": 15.0, "money": 900, "staff": {"Bo": {"start": 9, "end": 17}}}, true)
+	t.eq(Homestead.profit_today(Homestead.new(old, Homestead._blank_day()).state), 0, "an old save starts at nothing")
+	t.eq(Hud._profit_part({"hour": 7.0, "money": 50, "money_at_dawn": 70}), {"words": "-$20", "tint": Hud.LOSS}, "")
+	t.eq(Hud._profit_part({"hour": 7.0, "money": 90, "money_at_dawn": 70}), {"words": "+$20", "tint": Hud.PROFIT}, "")
 
 
 # Every label's and line's words on a card, in order.

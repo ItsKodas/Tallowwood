@@ -23,7 +23,7 @@ func _init(folks: Folks) -> void:
 func target() -> Dictionary:
 	if not Session.is_in() or _folks.place != Town.IN_TOWN:
 		return {}
-	return pick(Session.state, Session.me, _folks.spot, _folks.facing)
+	return pick(Session.state, Session.me, _folks.spot, _folks.f_faces())
 
 
 # Whether F hops me into the cab at the rank.
@@ -54,7 +54,7 @@ static func pick(in_state: Dictionary, me: String, spot: Vector2, facing: float)
 		return {}
 	var ahead := spot + Vector2.from_angle(facing) * AHEAD
 	var shown := display_ahead(in_state, spot, ahead)
-	var is_by_cab := by_the_rank(in_state, me, spot)
+	var is_by_cab := Taxi.by_the_rank(in_state, me, spot)
 	if shown == 0:
 		return {"cab": true} if is_by_cab else {}
 	if not is_by_cab:
@@ -89,14 +89,3 @@ static func can_keep_looking(in_state: Dictionary, me: String, spot: Vector2, di
 		return false
 	return Plot.far_from(spot, Town.area_of(build)) <= Homestead.REACH + CARD_SLACK
 
-
-# Whether I'm in town, within reach of the cab at the rank, and there's one there: one waits at the rank unless the cab home
-# is on the road. spot is in the town's own cells, as it's drawn.
-static func by_the_rank(in_state: Dictionary, me: String, spot: Vector2) -> bool:
-	if Homestead.where_of(in_state, me) != Town.IN_TOWN:
-		return false
-	for key in ["home", "last"]:
-		var cab := Taxi.cab_of(in_state, key)
-		if cab.get("doing", "") == "going" and not Taxi.is_dropping_off(cab):
-			return false
-	return Taxi.rank_box().far_from(Town.to_sim(spot)) <= Homestead.REACH

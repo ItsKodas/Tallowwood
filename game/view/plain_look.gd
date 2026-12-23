@@ -31,6 +31,12 @@ const PANTS := {
 	"navy": Color("46506e"), "blue": Color("5f7ba6"), "khaki": Color("a3a27c"), "olive": Color("6d7350"), "brown": Color("7a5238"),
 	"charcoal": Color("3a3640"),
 }
+# Shoes are drawn in their own colour, not one of the four a person brings, so each colour is its own shape on the land. Tan is
+# the work boots everyone wore before there was a choice.
+const SHOES := {
+	"tan": Color("a06a3c"), "brown": Color("5e3d2a"), "black": Color("2f2a33"), "white": Color("e8e2d6"), "red": Color("b8463a"),
+	"blue": Color("3f5f99"),
+}
 const NORMAL := 16
 
 # How different hair has to be from a dark face, or it all runs together. Pale ones have enough color in between.
@@ -49,6 +55,10 @@ static func skin(look: Dictionary) -> Color:
 
 static func shirt(look: Dictionary) -> Color:
 	return probe.shirt if not probe.is_empty() else PEOPLE[look.color]
+
+
+static func shoes(look: Dictionary) -> Color:
+	return SHOES.get(look.get("shoe_color", ""), SHOES.tan)
 
 
 static func pants(look: Dictionary) -> Color:

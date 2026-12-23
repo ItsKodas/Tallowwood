@@ -2,17 +2,20 @@ class_name StoragePanel
 extends ChunkyPanel
 
 # What's in a crate, a rack, a bay or some shelves. Clicking a stack takes it out, and clicking one in the hotbar puts it
-# in. The right button moves one.
+# in, and so does dragging it (see drag_targets). The right button moves one.
 
 signal closed
 # Open the phone's Storage app on this one.
 signal set_up(id: int)
+# Choose something else for this stockpile.
+signal change_pile(id: int)
 
-const HINT := "Click to move a stack, or right click for one. " + Clicks.HINT + "."
+const HINT := "Click or drag to move a stack, or right click for one. " + Clicks.HINT + "."
 
 const SET_UP := "Set up"
+const CHANGE := "Change what goes in it"
 
-const PALLET_HINT := "Click a stack to take it, or right click for one. The pallet's gone once it's empty."
+const PALLET_HINT := "Click or drag a stack to take it, or right click for one. The pallet's gone once it's empty."
 
 # For a stockpile, which has far too many stacks to show.
 const WITH_BUILDING := "Benches in the building beside it use it, and so does anything nearby."
@@ -47,6 +50,9 @@ var zone_words: PixelLabel = null
 var zone_button: ChunkyButton = null
 # Throws the rotten food out to a bin nearby. Shown only while this holds some.
 var throw_button: ChunkyButton = null
+# On a stockpile: chooses what goes in it, while it's empty, and otherwise why not is said under it.
+var change_button: ChunkyButton = null
+var change_why: PixelLabel = null
 # What the button asks: [action, args].
 var _zone_asks := []
 
@@ -57,7 +63,7 @@ func _init(build_id: int) -> void:
 	# A pallet only gets unpacked.
 	_is_pallet = Things.is_loose(build.what)
 	if Things.is_stockpile(build.what):
-		_heap = Things.BUILDS[build.what].only[0]
+		_heap = Things.piled_in(build.what)
 	_slots = SlotRow.new(4)
 	_slots.place = Ages.place_of(build.what)
 	_slots.in_shop = Zones.zone_of(Session.state, id) != 0
@@ -104,13 +110,18 @@ func _init(build_id: int) -> void:
 		var space := Control.new()
 		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bottom = Chunky.row([throw_button, space, close])
+		if _heap != "":
+			change_button = ChunkyButton.new([{"words": CHANGE}], func(): change_pile.emit(id))
+			change_why = Chunky.paragraph("", 300.0, Brush.WORDS - 1, Chunky.FAINT)
+			bottom = Chunky.stack([change_why, Chunky.row([change_button, throw_button, space, close])])
+		else:
+			bottom = Chunky.row([throw_button, space, close])
 	parts.append(Chunky.paragraph(hint, 300.0, Brush.WORDS - 1, Chunky.FAINT))
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	pack_row.clicked.connect(func(slot, is_right):
 		var mine: Variant = pack_row.slots[slot]
-		if mine != null:
+		if mine != null and not (is_right and Hands.stays_with_me(mine.item)):
 			Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(mine.count, is_right), "list": "pack"}))
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
 	# Where the private switch was, so the tallest panel still fits above the hotbar.
@@ -136,6 +147,21 @@ static func can_sell(what: String) -> bool:
 	var kind: Dictionary = Things.BUILDS[what]
 	return (kind.has("slots") and not Things.is_loose(what) and not Zones.is_kitchen({"what": what})
 		and Storing.items_for(what).any(func(item): return item in Things.GOODS))
+
+
+# Has a stack dragged out of its slots, or out of my backpack beside them, follow the mouse.
+func drag_with(drag: SlotDrag) -> void:
+	pack_row.drag_started.connect(func(slot): drag.start("pack", pack_row, slot))
+	if _heap == "":
+		_slots.drag_started.connect(func(slot): drag.start("store", _slots, slot))
+
+
+# Where a dragged stack can go while this is open, for SlotDrag: my backpack, or anywhere on the rest of the panel to put it in.
+# Nothing goes in a pallet.
+func drag_targets() -> Array:
+	if _is_pallet:
+		return []
+	return [{"list": "pack", "row": pack_row}, {"list": "store", "area": self, "lands": _slots if _heap == "" else _bar}]
 
 
 # How many of item a storage with this many slots holds.
@@ -189,6 +215,11 @@ static func take_everything(build_id: int) -> void:
 		Session.ask("fetch", {"id": build_id, "slot": i, "many": Bag.stack_of(item)})
 
 
+# Whether it's a stockpile that's for something else since this opened, so this is out of date.
+func is_other_pile() -> bool:
+	return _heap != "" and Session.state.builds.has(id) and Things.piled_in(Session.state.builds[id].what) != _heap
+
+
 # Someone may have just taken it down.
 func refresh() -> void:
 	if not Session.state.builds.has(id):
@@ -213,6 +244,10 @@ func refresh() -> void:
 		_strays.visible = not strays.is_empty()
 		_fit(_takes)
 		_fit(_strays)
+	if change_button != null:
+		change_why.text = Homestead.why_not_choose(Session.state.builds[id])
+		change_why.visible = change_why.text != ""
+		change_button.disabled = change_why.visible
 	_show_throw(Session.state.builds[id])
 	if zone_words != null:
 		_show_zone(Session.state, Session.state.builds[id])
@@ -304,5 +339,6 @@ static func fitted(words: String, width: float, font_size := Brush.WORDS - 1, li
 # One of my own was clicked.
 func put_in(slot: int, is_right: bool) -> void:
 	var stack: Variant = null if _is_pallet else Session.my_bar()[slot]
-	if stack != null:
+	# A right click never puts a tool away: a plain click or a drag does.
+	if stack != null and not (is_right and Hands.stays_with_me(stack.item)):
 		Session.ask("store", {"id": id, "slot": slot, "many": Clicks.of_stack(stack.count, is_right)})

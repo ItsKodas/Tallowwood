@@ -5,6 +5,7 @@ extends RefCounted
 # calling it off. The rules of what can move where are Shifting's, the same on every PC. While a move is planned it holds
 # its place: see why_not_put and why_not_draw. state.moves is {id: {"by", "ids", "ats", "off" or "to", "pack", "set_up",
 # "of"}}: pack and set_up are the swings left at each end, and of is what it's called in a note.
+# "worked" is there once anyone's swung at it.
 
 var _land: WeakRef
 
@@ -137,7 +138,7 @@ func work(name: String, id: int) -> String:
 		return ""
 	if end >= 0:
 		var field := "pack" if end == 0 else "set_up"
-		move = move.merged({field: move[field] - 1}, true)
+		move = move.merged({field: move[field] - 1, "worked": true}, true)
 		home.change({"do": "move_plan", "id": id, "move": move})
 		var rect: Rect2i = ends[end]
 		home.change({"do": "move_tap", "by": name, "id": id, "at": spot.clamp(Vector2(rect.position), Vector2(rect.end))})
@@ -193,27 +194,23 @@ func _why_in_use(ids: Array, move: Dictionary) -> String:
 	return ""
 
 
-# call_off_move: whoever planned it, or anyone with something of theirs in it, from anywhere. Anyone else from close by
-# either end.
+# call_off_move: anyone's, from anywhere, as with any plan. Everything in it stays where it is.
 func call_off(name: String, id: int) -> String:
 	var home := _home()
 	var state := home.state
 	if not state.moves.has(id):
 		return Homestead.GONE
 	var move: Dictionary = state.moves[id]
-	if move.by != name and not has_theirs(state, name, move):
-		var spot := home.spot_of(name)
-		if not ends_of(state, move).any(func(rect): return Plot.far_from(spot, rect) <= Homestead.BUILD_REACH + Homestead.REACH_SLACK):
-			return Homestead.TOO_FAR
 	home.change({"do": "move_plan", "id": id, "move": null})
+	# Work lost is worth a word. One nobody had started just goes, like any one plan.
+	if is_started(move):
+		home.carpentry.tell_whose(name, {move.get("by", ""): 1})
 	return ""
 
 
-static func has_theirs(state: Dictionary, name: String, move: Dictionary) -> bool:
-	for one in move.ids + Shifting.riders(state, move).ids:
-		if state.builds.has(one) and state.builds[one].get("by", "") == name:
-			return true
-	return move.ats.any(func(at): return Carpentry.piece_at(state, at).get("built", "") == name)
+# Whether any of the work on it's been done. Kept on the move, as goods going in or out of it change how much work it is.
+static func is_started(move: Dictionary) -> bool:
+	return move.get("worked", false)
 
 
 # The tiles it covers where it is, and where it's going: [Rect2i, Rect2i], or [] if nothing in it is there.
@@ -272,13 +269,15 @@ func after_change(what: Dictionary, was: Variant = null) -> void:
 		home.change({"do": "move_off", "id": id, "of": move.of})
 
 
-# Why a build can't go here while moves are planned, or "": not on what's moving (a floor, or a table or a window's ledge),
+# Why a build can't go here while moves are planned, or "": not on what's moving (a floor, a wall, or a table or a window's ledge),
 # and not where a move is landing.
 static func why_not_put(state: Dictionary, build: Dictionary) -> String:
 	if state.get("moves", {}).is_empty():
 		return ""
 	var busy := Shifting.moving(state)
 	if build.get("on") is int and busy.ids.has(build.on) or build.get("ledge") is Vector2i and busy.ats.has(build.ledge):
+		return Shifting.MOVE_HERE
+	if Hung.is_hung(build.what) and Hung.move_of(busy, build) != 0:
 		return Shifting.MOVE_HERE
 	if Tops.rides(build):
 		return ""

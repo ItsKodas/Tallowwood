@@ -196,7 +196,7 @@ func test_bad_known_is_mended(t):
 	t.eq(land.state.known[5].look.pants, RestTalk.look_of(5).pants, "a missing field")
 	t.eq(land.state.known[5].look.color, odd.color, "a soft shade stays")
 	for id in [6, 7]:
-		t.eq(land.state.known[id], {"kind": Kinds.of(id, "car"), "look": RestTalk.look_of(id)}, "%d: as before kinds" % id)
+		t.eq(land.state.known[id], {"kind": Kinds.of(id, "car"), "look": RestTalk.look_of(id), "name": RestTalk.old_name_of(id)}, "%d: as before kinds" % id)
 	var save_again := land.saved()
 	save_again.state.known = "nonsense"
 	land = Homestead.new(save_again.state, save_again.today)

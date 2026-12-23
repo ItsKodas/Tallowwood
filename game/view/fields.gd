@@ -45,6 +45,7 @@ const PLACES := {
 	"pumpkins": [Vector2.ZERO],
 	"pineapples": [Vector2(-0.24, 0.0), Vector2(0.24, 0.0)],
 	"potatoes": [Vector2(-0.26, -0.2), Vector2(0.26, -0.2), Vector2(0.0, 0.27)],
+	"wheat": [Vector2(-0.25, -0.25), Vector2(0.25, -0.25), Vector2(-0.25, 0.25), Vector2(0.25, 0.25)],
 }
 
 var _soil := {}
@@ -408,6 +409,15 @@ static func _plant(blocks: Blocks, what: String, stage: int, foot: Vector3, numb
 				for i in 3:
 					var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3.0 + number * 1.3) * 0.12
 					blocks.lump(foot + around + Vector3.UP * (high + 0.02), Vector3(0.1, 0.07, 0.1), Paint.CHINA, 5)
+		"wheat":
+			# Thin stalks, green and then gold, with ears on top once it's ripe.
+			var high := 0.6 if is_ripe else 0.4
+			var stalk: Color = color.darkened(0.1) if is_ripe else LEAF
+			for i in 5:
+				var turn := Basis(Vector3.UP, i * TAU / 5.0 + number) * Basis(Vector3.RIGHT, 0.18)
+				blocks.box(foot + turn * Vector3(0.0, high / 2.0, 0.0), Vector3(0.03, high, 0.03), stalk.darkened(0.08 * (i % 2)), turn)
+				if is_ripe:
+					blocks.box(foot + turn * Vector3(0.0, high + 0.06, 0.0), Vector3(0.06, 0.14, 0.06), color.lightened(0.1), turn)
 		"pineapples":
 			for i in 6:
 				var turn := Basis(Vector3.UP, i * TAU / 6.0 + number * 0.5) * Basis(Vector3.RIGHT, 0.75)

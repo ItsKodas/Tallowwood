@@ -12,6 +12,7 @@ const CANT_DELETE := "Some of it is still there. Try again in a moment."
 const STRUGGLING := "Connection's struggling."
 const NOT_KEPT := "The game can't save on this PC. Check the disk isn't full. It'll keep trying."
 const HURRYING := "%s asleep, so the night's going faster."
+const NAP := "%s's having a nap until %s. Once everyone here is asleep, time goes by fast."
 const EARLY_NIGHT := "%s turned in early. Once everyone here is asleep, the rest of the day goes by fast."
 const KEPT_AGAIN := "Saving's working again."
 # For a line that stays up as long as it's said again.
@@ -68,6 +69,8 @@ var _is_kept := true
 var _is_stuck := false
 # How many were asleep early last frame, so the notice comes once each time someone more turns in.
 var _early_asleep := 0
+# The last day I was told, while I was out, that the rest had gone to bed.
+var _told_in_bed := 0
 var _until_open := 0.0
 # A Join from Discord, kept until there's a moment to act on it.
 var _held_join := {}
@@ -116,6 +119,7 @@ func _init(main: Main, music: Music, sounds: Sounds, radio: RadioVolume, night: 
 	Session.keeping_changed.connect(_on_keeping_changed)
 	Session.could_not_join.connect(_on_could_not_join)
 	Session.lost_host.connect(_on_lost_host)
+	Session.invite_only_changed.connect(_on_invite_only_changed)
 
 
 # The title screen. Anything half typed is forgotten.
@@ -211,7 +215,7 @@ func press_esc() -> void:
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
-		_menu = EscMenu.new(router, _main.steam)
+		_menu = EscMenu.new(router, _main.steam, _main.settings_path, _main.discord)
 		_menu.closed.connect(close_menu)
 		_menu.left.connect(open)
 		_menu.settings_pressed.connect(open_settings)
@@ -364,8 +368,10 @@ func _process(delta: float) -> void:
 			news.say(HURRYING % ("%s's" % asleep[0] if asleep.size() == 1 else "%d of you are" % asleep.size()), A_MOMENT)
 		var early: int = asleep.size() if Session.state.hour < Day.CAN_SLEEP_FROM else 0
 		if early > _early_asleep and not Homestead.is_hurrying(Session.state):
-			news.say(EARLY_NIGHT % ("%s has" % asleep[0] if early == 1 else "%d of you have" % early))
+			var wake: float = Homestead.wake_of(Session.state.people[asleep[0]])
+			news.say(NAP % [asleep[0], Day.words(wake)] if early == 1 and wake > 0.0 else EARLY_NIGHT % ("%s has" % asleep[0] if early == 1 else "%d of you have" % early))
 		_early_asleep = early
+		_say_who_is_in_bed()
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	if _main.talk != null:
 		news.over = _main.talk.top_of_board()
@@ -601,14 +607,28 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say("Welcome to %s" % Session.state.place_name)
 
 
-# Once the land's there: who's in town, for anyone joining while friends are away, and the land's first minute, if nobody's
+# Once a night, if I'm still out when everyone at the stop has gone to bed.
+func _say_who_is_in_bed() -> void:
+	var state := Session.state
+	if _told_in_bed == state.day or state.hour < Day.CAN_SLEEP_FROM or Homestead.where_of(state, Session.me) == Town.STOP:
+		return
+	var there := Session.people_here().filter(func(name): return Homestead.where_of(state, name) == Town.STOP)
+	if not there.is_empty() and there.all(func(name): return state.people[name].asleep):
+		_told_in_bed = state.day
+		news.say(TownWords.in_bed(there), SOON)
+
+
+# Once the land's there: who's in town or at the mine, for anyone joining while friends are away, and the land's first minute, if nobody's
 # named it yet. Whatever's news waits until that's over.
 func arrive() -> void:
+	_told_in_bed = 0
 	# A cab that's waiting, or about to, can't be rung for.
-	var cab_waits: bool = Taxi.cab_of(Session.state, "out").get("doing", "") in ["coming", "waiting"]
-	var note := TownWords.join_note(in_town_for(Session.state, Session.me), Session.state.hour, cab_waits)
-	if note != "":
-		news.say(note, SOON)
+	var cab := Taxi.cab_of(Session.state, "out")
+	for place in Taxi.RANKS:
+		var cab_waits: bool = cab.get("doing", "") in ["coming", "waiting"] and Taxi.goes_to(cab) == place
+		var note := TownWords.join_note(away_for(Session.state, Session.me, place), Session.state.hour, cab_waits, place)
+		if note != "":
+			news.say(note, SOON)
 	if not arrives or not Session.is_host() or Session.state.place_name != "":
 		return
 	arrival = Arrival.new(_main.folks, _main.highway(), _main.sounds(), _is_new)
@@ -620,16 +640,16 @@ func arrive() -> void:
 	news.set_process(false)
 
 
-# Who someone joining hears is in town: friends there, or in a cab on the way or waiting at the rank. Not anyone still in the
+# Who someone joining hears is in a place: friends there, or in a cab on the way or waiting at the rank. Not anyone still in the
 # cab at the stand, which the joiner can see, nor anyone on the way home.
-static func in_town_for(in_state: Dictionary, me: String) -> Array:
+static func away_for(in_state: Dictionary, me: String, place: String) -> Array:
 	var at_stand: Array = Taxi.cab_of(in_state, "out").get("riders", []) if Taxi.cab_of(in_state, "out").get("doing", "") == "waiting" else []
 	var going_home: Array = []
-	for key in ["home", "last"]:
+	for key in Taxi.HOMEWARD:
 		var cab := Taxi.cab_of(in_state, key)
 		if cab.get("doing", "") == "going":
 			going_home.append_array(cab.get("riders", []))
-	return Taxi.who_is_in_town(in_state).filter(func(name): return name != me and not name in at_stand and not name in going_home)
+	return Taxi.who_is_at(in_state, place).filter(func(name): return name != me and not name in at_stand and not name in going_home)
 
 
 func _stop_arriving() -> void:
@@ -693,6 +713,9 @@ func _on_keeping_changed(is_kept: bool) -> void:
 func _on_lost_host(was_on_purpose: bool) -> void:
 	close_menu()
 	_main.close_panel()
+	if Session.was_kicked:
+		notice.say(Session.KICKED, {"Back": open_way})
+		return
 	notice.say(ConnectWords.HOST_FINISHED if was_on_purpose else ConnectWords.LOST_HOST, {"Try again": _try_to_join, "Back": open_way})
 
 
@@ -704,7 +727,7 @@ func discord_now() -> Dictionary:
 	if where != _discord_where:
 		_discord_where = where
 		_discord_since = int(Time.get_unix_time_from_system())
-	var out := {"where": where, "since": _discord_since}
+	var out := {"where": where, "since": _discord_since, "invite_only": Session.is_invite_only()}
 	if where != DiscordWire.TITLE:
 		out.day = Session.state.day
 		out.here = Session.people_here().size()
@@ -712,6 +735,11 @@ func discord_now() -> Dictionary:
 	if where == DiscordWire.FRIENDS and Session.has_codes() and router != null and router.address != "":
 		out.code = Session.join_code(router.address, router.port)
 	return out
+
+
+# Steam and Discord are told on the next frame, so a Join button goes, or comes, straight away.
+func _on_invite_only_changed() -> void:
+	_until_discord = 0.0
 
 
 # For SteamWire.presence_for: what Discord's told, and who Join points at.
