@@ -587,8 +587,8 @@ was made for the owner, and each says why and how to undo it. This is how they e
    ten, for someone joining midway and for old saves. *Undo:* the host sends where they are, as it does for drivers.
 3. **What they do:** stroll, look in windows, go into the open shops, chat, sit on the benches, and go up the side lanes to
    stand about out the back. Nobody turns back halfway, which the spec had. Nobody's in a shop before 9 or after 5, and
-   **they're all home by 5.** The street thins as the shops get ready to shut: about six are out at 4:00, five at 4:30, three or
-   four at 4:45 and nobody at 5. *Why:* "head home as the shops shut", without anyone vanishing in sight. *Undo:*
+   **they're all home by 5.** The street thins as the shops get ready to shut. Leaving out anyone out the back, about
+   six are about at 4:00, five at 4:30, three or four at 4:45 and nobody at 5. *Why:* "head home as the shops shut", without anyone vanishing in sight. *Undo:*
    `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
 4. **They keep to their own paths, and we walk through them,** as we do drivers at the stop. They never stop in a doorway, in
    front of a display, by the cab or where friends get out of it. *Why:* stepping aside would draw them in different places on
