@@ -3,6 +3,9 @@ extends HSlider
 
 # A small slider in the same chunky pixels as the icons. Only the mouse works it.
 
+# Once a change is over, for keeping it: let go of, or one turn of the wheel.
+signal settled
+
 # In chunky pixels.
 const LONG := 30.0
 const HIGH := 15.0
@@ -23,7 +26,14 @@ func _init() -> void:
 func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	value_changed.connect(func(_value): queue_redraw())
+	drag_ended.connect(func(_changed): settled.emit())
 	_fit()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		# After it's moved.
+		settled.emit.call_deferred()
 
 
 func _fit() -> void:

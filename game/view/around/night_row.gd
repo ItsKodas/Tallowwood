@@ -16,7 +16,7 @@ func _init(night: NightBrightness) -> void:
 	_slider.step = 0.05
 	_slider.tooltip_text = "How bright nights are"
 	_slider.value_changed.connect(_night.set_volume)
-	_slider.drag_ended.connect(func(_changed): _night.save_settings())
+	_slider.settled.connect(_night.save_settings)
 	add_child(_slider)
 
 
