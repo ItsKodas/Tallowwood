@@ -354,7 +354,6 @@ func tags_in(shop: String) -> Array:
 		return out
 	for id in Town.displays(shop):
 		if _wares.has(id):
-			var item: String = _wares[id].item
 			var cell := Rect2(Town.area_of(Town.layout().builds[id])).get_center()
 			# Worked out afresh, as a mould's price can change with the same one still up.
 			var words := tag_of(Session.state, id)
