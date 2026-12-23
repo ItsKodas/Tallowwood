@@ -677,3 +677,4 @@ The first release. It's an early look at the start of the game, so there's nothi
    zip on a GitHub release tagged with the version, like `v0.1.0`. Without the two Steam files the game still runs, just
    without Steam.
 9. For Steam, the upload has to take the two Steam files too, as well as `Tallowwood.exe` and `GODOT-LICENSE.txt`.
+10. Update the website to match. The steps are in `website/README.md`, under "With every release or big change".
