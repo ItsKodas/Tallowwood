@@ -97,7 +97,7 @@ func _about_words() -> String:
 # When to get up today: at the time I pick, or when the next delivery's due.
 func _add_times() -> void:
 	_picker = WakePicker.new()
-	_wake = ChunkyButton.new([], func(): sure.emit(bed, _picker.hour), true)
+	_wake = ChunkyButton.new([], _wake_then, true)
 	_wake.pad = WAKE_PAD
 	_picker.changed.connect(_name_wake)
 	_name_wake()
@@ -109,7 +109,11 @@ func _add_times() -> void:
 
 
 func _name_wake() -> void:
-	_wake.parts = [{"words": WAKE % Day.words(_picker.hour)}]
+	_wake.parts = [{"words": WAKE % Day.words(_picker.hour)}, {"key": "Enter"}]
+
+
+func _wake_then() -> void:
+	sure.emit(bed, _picker.hour)
 
 
 # Friends come and go, staff are taken on, and deliveries are ordered and go by.
@@ -127,9 +131,15 @@ func _keep_up() -> void:
 	_delivery.parts = [{"icon": "crate"}, {"words": DELIVERY % Day.words(due)}]
 
 
-# True when the key was for the time.
+# By day, the arrow keys wind the time and Enter takes it. True when the key was for that.
 func hear_key(event: InputEvent) -> bool:
-	return is_early and _picker.hear_key(event)
+	if not is_early:
+		return false
+	if event is InputEventKey and event.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		if not event.echo:
+			_wake_then()
+		return true
+	return _picker.hear_key(event)
 
 
 # Nothing to ask once I'm asleep, or the bed's gone or someone else is in it.

@@ -16,7 +16,7 @@ const HOURS_AFTER := 1.2
 const EVERY_HOUR_SECONDS := 0.2
 # It starts on the first whole hour at least this far off: a short nap, so taking it straight away costs little.
 const STARTS_AFTER := 1.0
-const TIP := "Hold to go faster, or turn the mouse wheel"
+const TIP := "Hold to go faster. The mouse wheel and the arrow keys work too."
 
 var hour := 0.0
 
@@ -81,6 +81,8 @@ func _button(icon: String, way: int) -> KeepBox.Way:
 
 
 func _process(delta: float) -> void:
+	if not Session.is_in():
+		return
 	var soonest := Day.soonest_wake(Session.state.hour)
 	if soonest != _soonest:
 		_soonest = soonest
