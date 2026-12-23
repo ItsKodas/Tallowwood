@@ -4,7 +4,7 @@ extends RefCounted
 # What the road sign promotes: up to three things for sale, goods or dishes, each a line under the place's name that's lit only
 # while it's on offer. state.promotes is the list, in the order they went up, and state.promoted_by who put each up. The host
 # works out state.promo_lit once a second (Traffic.work_out_lit) and everyone draws from it: things (what's lit), dim ({item:
-# why not}) and boards ({id: {meal, till, lit}} for each menu board that isn't blank).
+# why not}) and boards ({id: {meal, till, lit, why}} for each menu board that isn't blank, why being "" while it's lit).
 #
 # A lit good may bring in someone who was driving past, and a lit dish brings a few more hungry drivers. Bread and pastries are
 # picked off a shelf and paid for, so they count as goods.
@@ -34,8 +34,10 @@ const SIGN_SAID := "Sign said %s, mate"
 const NOT_SOLD := "No counter, bell or box sells that."
 const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
-const DIM_WORDS := {"out": "Dim: out of that", "off": "Dim: its till is closed", "unsold": "Dim: no till sells it now",
-	"closed": "Dim: we're closed"}
+# Why something's dim, on the tag over a sign or a board. Y says it after DIM.
+const DIM_WORDS := {"out": "out of that", "unmade": "none made yet", "off": "its till is closed", "unsold": "no till sells it now",
+	"closed": "we're closed"}
+const DIM := "Dim: %s"
 const NOT_ON_LIST := "That isn't on the list there."
 const NO_TILL := "Stand it by a counter or bell first."
 # What someone says who adds the board's meal, and who stops for it on their way past.
@@ -191,13 +193,19 @@ static func to_hand(state: Dictionary, till: int, dish: String, seen := {}) -> D
 
 
 # Whether a till has this dish to offer now: on its menu, and there's a plate of it, or someone on staff could make it.
-# can_make is Staff.could_make_now, called with (till, order) only when it would have to be made.
+# can_make is Staff.could_make_now, called with (till, order) only when it would have to be made. Where only we could make it,
+# seen.unmade has [till, dish], for _why_dim.
 static func on_offer_at(state: Dictionary, till: int, dish: String, can_make: Callable, seen := {}) -> bool:
 	if state.get("is_closed", false) or not Tills.is_open_once(state, till, seen) \
 			or not dish in Tills.sells_once(state, till, seen):
 		return false
 	var found := to_hand(state, till, dish, seen)
-	return found.state == MealOrders.READY or found.state == MealOrders.MAKE and can_make.call(till, found.order)
+	if found.state != MealOrders.MAKE:
+		return found.state == MealOrders.READY
+	if can_make.call(till, found.order):
+		return true
+	seen.get_or_add("unmade", {})[[till, dish]] = true
+	return false
 
 
 # What's lit, and why the rest isn't: the whole of state.promo_lit. carried is Traffic.carried_goods, and can_make as for
@@ -209,12 +217,14 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 	for board: Dictionary in boards(state):
 		var meal := board_meal(state, board.id, seen)
 		if meal != "":
-			out.boards[board.id] = {"meal": meal, "till": board.till, "lit": false}
+			out.boards[board.id] = {"meal": meal, "till": board.till, "lit": false, "why": ""}
 	if promotes.is_empty() and out.boards.is_empty():
 		return out
 	if state.get("is_closed", false):
 		for item: String in promotes:
 			out.dim[item] = "closed"
+		for board: Dictionary in out.boards.values():
+			board.why = "closed"
 		return out
 	var tills := _tills(state)
 	for item: String in promotes:
@@ -232,6 +242,8 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 			board.lit = on_offer_at(state, board.till, board.meal, can_make, seen)
 		else:
 			board.lit = _has_spare(state, board.till, board.meal, carried, seen)
+		if not board.lit:
+			board.why = _why_dim(state, board.meal, [board.till], seen)
 	return out
 
 
@@ -241,14 +253,19 @@ static func _has_spare(state: Dictionary, till: int, item: String, carried: Dict
 	return Tills.is_open_once(state, till, seen) and Tills.spare_in(state, Zones.zone_of(state, till), item, carried) > 0
 
 
-# Why something that isn't on offer is dim while we're open: no till lists it, every till that does is shut, or it's out.
+# Why something that isn't on offer at these tills is dim while we're open: none lists it, every one that does is shut, it could
+# be made but nobody on staff would, or it's out. Asked with the seen that on_offer_at has just had.
 static func _why_dim(state: Dictionary, item: String, tills: Array, seen: Dictionary) -> String:
 	var why := "unsold"
 	for till: int in tills:
-		if lists(state, till, item, seen):
-			if Tills.is_open_once(state, till, seen):
-				return "out"
-			why = "off"
+		if not lists(state, till, item, seen):
+			continue
+		if not Tills.is_open_once(state, till, seen):
+			why = "off" if why == "unsold" else why
+		elif seen.get("unmade", {}).has([till, item]):
+			return "unmade"
+		else:
+			why = "out"
 	return why
 
 
@@ -260,17 +277,14 @@ static func lit_dishes(state: Dictionary) -> Array:
 	return state.get("promo_lit", NOTHING_LIT).things.filter(func(item): return Dishes.is_dish(item))
 
 
-# Why a line's dim, for Y, or "" for one that's lit or not up.
+# Why a line's dim, or "" for one that's lit or not up.
 static func dim_words(state: Dictionary, item: String) -> String:
 	return DIM_WORDS.get(state.get("promo_lit", NOTHING_LIT).dim.get(item, ""), "")
 
 
-# Why a menu board's dim, as dim_words is for the sign. It only shows what its till lists, so that's never the reason.
+# Why a menu board's dim, as dim_words is for the sign.
 static func board_dim_words(state: Dictionary, board: int) -> String:
-	var on: Dictionary = state.get("promo_lit", NOTHING_LIT).boards.get(board, {})
-	if on.is_empty() or on.lit or not state.builds.has(on.till):
-		return ""
-	return DIM_WORDS["closed" if state.get("is_closed", false) else "out" if Tills.is_open(state, on.till) else "off"]
+	return DIM_WORDS.get(state.get("promo_lit", NOTHING_LIT).boards.get(board, {}).get("why", ""), "")
 
 
 # The x of the finished road sign's middle, or null. There's only ever one (Homestead.ONE_SIGN). Every car going by asks, so
@@ -338,6 +352,12 @@ static func till_of(state: Dictionary, board: int) -> int:
 		if one.id == board:
 			return one.till
 	return 0
+
+
+# Why a board's meal can't be picked, or "": it has no till, or one in no shop, which has no card in Y and sells nothing.
+static func why_no_pick(state: Dictionary, board: int) -> String:
+	var till := till_of(state, board)
+	return NO_TILL if till == 0 else Zones.not_in_a_shop(state, state.builds[till])
 
 
 # The boards that are for a till, lowest id first.

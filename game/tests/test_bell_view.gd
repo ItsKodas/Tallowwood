@@ -273,5 +273,5 @@ func test_the_signs_hint_says_what_f_does(t):
 	_stand(land, main, Vector2(26.5, 12.8))
 	main.folks.facing = -PI / 2.0
 	t.eq(main.hands.usable(), id, "")
-	t.eq(main._what_now()[1], {"words": "Name the place, or pick what it promotes"}, "")
+	t.eq(main._what_now()[1], {"words": "Pick what it promotes"}, "")
 	await _end(tree, main, started[2])

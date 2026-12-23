@@ -180,6 +180,9 @@ func refresh_for(change: Dictionary) -> void:
 	match change.get("do", ""):
 		"build":
 			var id: int = change.get("id", 0)
+			# The road sign may have gone up, or been taken down.
+			if tab == SIGN:
+				sign_tab.refresh()
 			var is_board: bool = change.build != null and change.build.what == "menu_board" or _cards.values().any(func(card): return card.has_board(id))
 			if tab == COUNTERS and _tills() != _shown:
 				_draw_body()

@@ -5,7 +5,7 @@ extends Control
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
 # What F says at the road sign: it opens Y on the Sign tab. And at a menu board, which opens it on its till's card.
-const SIGN_HINT := "Name the place, or pick what it promotes"
+const SIGN_HINT := "Pick what it promotes"
 const BOARD_HINT := "Click to choose its meal"
 # At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
 const TAKE_ORDER := "Take the order"
@@ -2053,8 +2053,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == Sharpening.ANVIL:
 		_use_anvil(id)
 	elif build.what == "menu_board":
-		# Its meal's chosen on its till's card in Y.
+		# Its meal's chosen on its till's card in Y. A till in no shop has none.
 		var till := Promotion.till_of(Session.state, id)
+		var why := Promotion.why_no_pick(Session.state, id)
+		if till != 0 and why != "":
+			around.news.say(why, 4.0)
+			return
 		var zone := Zones.zone_of(Session.state, till if till != 0 else id)
 		open_business(BusinessPanel.COUNTERS, zone if zone != 0 else BusinessPanel.zone_for(Session.state, Plot.middle_of(build)))
 		if panel is BusinessPanel and till != 0:
@@ -3113,7 +3117,8 @@ func _what_now() -> Array:
 			var carried := Baking.carries(state.people[Session.me])
 			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now)}]
 		if build.what == "menu_board":
-			return [{"words": BOARD_HINT if Promotion.till_of(state, hands.usable()) != 0 else Promotion.NO_TILL}]
+			var why := Promotion.why_no_pick(state, hands.usable())
+			return [{"words": why if why != "" else BOARD_HINT}]
 		if build.what == "help_wanted":
 			return [{"words": "Click to see who works here"}]
 		var serves := Dishes.spot_for(state, hands.usable())

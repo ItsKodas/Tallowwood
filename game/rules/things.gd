@@ -313,7 +313,7 @@ const BUILDS := {
 	"copper_ore_stockpile": {"name": "Copper ore stockpile", "in": "Storage", "tab": "Storage", "cost": {"wood": 20}, "hits": 5, "size": Vector2i(3, 2), "slots": 30, "only": ["copper_ore"], "is_stockpile": true,
 		"about": "600 lumps of copper ore, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "tab": "Shopfront", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
-		"about": "Goes beside the highway, so drivers stop. Promote up to three things on it in Business."},
+		"about": "Goes beside the highway, so drivers stop. Promote up to three things on it in Business to bring more in."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
