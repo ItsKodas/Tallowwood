@@ -32,6 +32,7 @@ const LIST := {
 
 const UNKNOWN := "No command called %s. Type help."
 const WHICH := "%s what? %s"
+const CHOICES_SAID := 12
 const TOO_MANY := "%s only needs %s."
 const NOT_A_COUNT := "%s needs a number from 1 to %d."
 # Named times of day, and the whole hours that can be typed. The clock runs past midnight until someone sleeps, so 1 is 25.
@@ -97,7 +98,11 @@ static func run(world: Homestead, line: String, me := "") -> String:
 		var can_be := choices(world, name, i)
 		var found := -1 if words.size() <= i + 1 else can_be.map(func(one): return one.to_lower()).find(words[i + 1])
 		if found == -1:
-			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(can_be)]
+			# Not every last thing there is to give.
+			var some := can_be.slice(0, CHOICES_SAID)
+			if can_be.size() > CHOICES_SAID:
+				some.append("and %d more" % (can_be.size() - CHOICES_SAID))
+			return WHICH % [" ".join(words.slice(0, i + 1)), ", ".join(some)]
 		# As it's written in the choices, such as a name.
 		words[i + 1] = can_be[found]
 	match name:
