@@ -14,7 +14,7 @@ const STONE: Array[Color] = [Color("a3948f"), Color("8b7d7c"), Color("b8a9a0")]
 const BY_WALL := 0.36
 # What water lays down over a long time, wet stone, a puddle, and what's caught in it.
 const PALE: Array[Color] = [Color("d8c9ae"), Color("c4b295"), Color("e8dcc4")]
-const FLOW := Color("8c867c")
+const FLOW := Color("c0b4a8")
 const WET := Color("4e4a55")
 const PUDDLE := Color("5d7c8c")
 const GLEAM := Color("a9cbd6")
@@ -28,7 +28,7 @@ const DRIPS_WITHIN := 9.0
 const WALL_FOR_ALL := 1.6
 
 
-# {piece: MeshInstance3D}
+# {piece: Node3D}
 var _pieces := {}
 # {tile: seconds to its next drip} for each seep there is to see.
 var _seeps := {}
@@ -59,6 +59,7 @@ func _drop(piece: Vector2i) -> void:
 func _show(piece: Vector2i) -> void:
 	_drop(piece)
 	var blocks := Blocks.new()
+	var pale := Blocks.new()
 	var old: Dictionary = Session.state.get("mine", {}).get("old", {})
 	var luck := RandomNumberGenerator.new()
 	for cell in HillLook.tiles_of(piece):
@@ -85,12 +86,24 @@ func _show(piece: Vector2i) -> void:
 				_roots(blocks, up, luck, middle, turn)
 				_put_up(up, cell, cell + out)
 			OldWorks.FLOWS:
-				_flow(blocks, luck, middle)
+				_flow(pale, luck, middle)
 			OldWorks.POINTS:
 				_points(blocks, luck, middle, turn)
-	if blocks.size() > 0:
-		_pieces[piece] = blocks.node()
+	if blocks.size() + pale.size() > 0:
+		_pieces[piece] = Node3D.new()
+		if blocks.size() > 0:
+			_pieces[piece].add_child(blocks.node())
+		if pale.size() > 0:
+			_pieces[piece].add_child(pale.node(_paint()))
 		add_child(_pieces[piece])
+
+
+static func _paint() -> ShaderMaterial:
+	return Blocks.keep("pale stone", func() -> ShaderMaterial:
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/mine/pale_stone.gdshader")
+		out.set_shader_parameter("grain", Blocks.keep("deposit grain", Land._noise.bind(Land.GRAIN_DOTS, 0.35)))
+		return out)
 
 
 func _put_up(up: Blocks, cell: Vector2i, wall: Vector2i) -> void:
