@@ -3804,6 +3804,10 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 		return false
 	if not can_feed(till, meal) or not has_hungry_room():
 		return false
+	# With none made, not if they'd give up at the front before it was. At Take orders only they go and wait instead, with new
+	# patience for it.
+	if not Tills.takes_orders(state, till) and one.patience < Dishes.STAFF_MAKE_IN and Promotion.to_hand(state, till, meal).state == MealOrders.MAKE:
+		return false
 	_to_meal(one, till, meal)
 	home.change(says)
 	var ticket := {"id": id, "dish": meal}
