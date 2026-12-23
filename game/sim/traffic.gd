@@ -1614,9 +1614,9 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
-# One backing out of a car park doesn't wait for anyone stopped in the near lane behind where it turns onto the road, nor for
-# one on the strip waiting for it that's clear of where it goes on the road. One that's waited EDGES_OUT_AFTER at the road's
-# edge needs only half the gap, as an ambulance does.
+# One backing out of a car park doesn't wait for anyone stopped GAP clear behind where it goes on the road, nor for one on
+# the strip waiting for it that's as clear in front. One that's waited EDGES_OUT_AFTER at the road's edge needs only half the
+# gap, as an ambulance does.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 	var is_leaver: bool = vehicle.doing == BACKING_OUT
 	var share := PUSHES_IN if vehicle.kind == "ambulance" or is_leaver and vehicle.get("at_edge", 0.0) >= EDGES_OUT_AFTER else 1.0
@@ -1627,14 +1627,12 @@ func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
 		if other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves:
 			continue
-		if is_leaver and other.doing in [DRIVING, PULLING_IN] and other.speed < 0.1 \
-				and other.x - LENGTHS[other.kind] / 2.0 > x + CarParkRoute.TURNS + LENGTHS[vehicle.kind] / 2.0 + GAP:
-			continue
-		if is_leaver and other.get("waits_for", 0) == vehicle.id:
+		var is_for_it: bool = other.get("waits_for", 0) == vehicle.id
+		if is_leaver and (is_for_it or other.speed < 0.1):
 			if road.x > road.y:
 				road = _on_the_road(vehicle)
 			var half: float = LENGTHS[other.kind] / 2.0
-			if maxf(other.x - half - road.y, road.x - other.x - half) >= GAP:
+			if other.x - half - road.y >= GAP or is_for_it and road.x - other.x - half >= GAP:
 				continue
 		return false
 	return true
