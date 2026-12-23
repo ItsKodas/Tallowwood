@@ -17,5 +17,5 @@ void vertex() {
 
 void fragment() {
 	float left = clamp(1.0 - length(UV - 0.5) * 2.0, 0.0, 1.0);
-	ALBEDO = left * left * COLOR.rgb * bright * (twinkles ? twinkle(COLOR.a, TIME) : 1.0);
+	ALBEDO = left * left * COLOR.rgb * bright * (twinkles ? twinkle(COLOR.a, land_clock) : 1.0);
 }

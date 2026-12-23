@@ -111,7 +111,7 @@ vec3 string_dots(vec3 spot, vec2 pixel, bool inside) {
 			}
 			float lit = dot_pool(far, pixel) * clamp(1.0 - (spot.y - BOARDS_HIGH) / ANKLE_HIGH, 0.0, 1.0);
 			if (how.y > 0.5) {
-				light += XMAS_LIGHT[int(mod(bulb_at, 4.0))] * twinkle(fract(how.z + bulb_at * TWINKLE_STEP), TIME) * how.x * lit;
+				light += XMAS_LIGHT[int(mod(bulb_at, 4.0))] * twinkle(fract(how.z + bulb_at * TWINKLE_STEP), land_clock) * how.x * lit;
 			} else {
 				light += BULB_LIGHT * how.x * lit * mix(AMBER, vec3(1.0), lit);
 			}
