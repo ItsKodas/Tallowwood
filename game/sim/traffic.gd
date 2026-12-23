@@ -1305,6 +1305,7 @@ func _unload(vehicle: Dictionary, seconds: float) -> void:
 
 
 func _drive(vehicle: Dictionary, seconds: float) -> void:
+	# Not an ambulance: someone's waiting for it, and Rescue puts it on its spot if it's held up.
 	if vehicle.doing == PULLING_IN and vehicle.has("waits_for") and vehicle.kind != "ambulance" and _would_shut_in(vehicle, _by(vehicle.waits_for)):
 		_give_up_its_spot(vehicle)
 	match vehicle.doing:
@@ -1442,8 +1443,12 @@ func _room_ahead(vehicle: Dictionary) -> float:
 		var is_crossing: bool = is_other_in and not crossing.is_empty() and crossing.has(other.id)
 		if other.id != vehicle.id and (is_in_lane or is_crossing) and not (vehicle.doing in [PULLING_IN, LEAVING] and _is_waiting(other) and other.doing != DRIVING):
 			var ahead: float = (other.x - vehicle.x) * vehicle.way
-			if ahead > 0.0 and ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0 < room:
-				room = ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+			var gap: float = ahead - (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
+			# One on its way out may come out onto the road nearer than it is now.
+			if is_crossing and other.doing == BACKING_OUT and not other.get("goes", false):
+				gap = minf(gap, vehicle.x - LENGTHS[vehicle.kind] / 2.0 - _on_the_road(other).y)
+			if ahead > 0.0 and gap < room:
+				room = gap
 				waits_for = other.id if is_crossing else 0
 	if waits_for != 0:
 		vehicle.waits_for = waits_for
@@ -1510,10 +1515,11 @@ func _give_up_its_spot(vehicle: Dictionary) -> void:
 	for key in ["hungry_for", "is_resting"]:
 		vehicle.erase(key)
 	vehicle.merge({"wants": [], "hungry": [], "rests": false, "passes": true}, true)
-	_no_place()
-	_home().change({"do": "drove_on", "id": vehicle.id})
 	if vehicle.get("rung", false) or vehicle.has("applying"):
 		_drove_by(vehicle, "park")
+	if not vehicle.has("applying"):
+		_no_place()
+		_home().change({"do": "drove_on", "id": vehicle.id})
 
 
 # How far along a curve, that climbs from 0 at 0 to 1 at 1, it gets to this.
@@ -1608,7 +1614,7 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
-# One backing out of a car park doesn't wait for a car stopped in the near lane behind where it turns onto the road, nor for
+# One backing out of a car park doesn't wait for anyone stopped in the near lane behind where it turns onto the road, nor for
 # one on the strip waiting for it that's clear of where it goes on the road. One that's waited EDGES_OUT_AFTER at the road's
 # edge needs only half the gap, as an ambulance does.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
@@ -1621,7 +1627,7 @@ func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
 		if other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves:
 			continue
-		if is_leaver and other.doing == DRIVING and other.speed < 0.1 \
+		if is_leaver and other.doing in [DRIVING, PULLING_IN] and other.speed < 0.1 \
 				and other.x - LENGTHS[other.kind] / 2.0 > x + CarParkRoute.TURNS + LENGTHS[vehicle.kind] / 2.0 + GAP:
 			continue
 		if is_leaver and other.get("waits_for", 0) == vehicle.id:
