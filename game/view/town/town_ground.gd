@@ -53,6 +53,8 @@ const CLOSED_NEON_FROM := 2.78
 const ACROSS_SAG := 0.35
 const ACROSS_FLAGS := 24
 const ACROSS_POLE := 2.95
+# Its first flag's this far out from the verandah's sign, so none hangs over the shop's name.
+const ACROSS_BARE := 1.05
 # Both footpaths carry on out of town to the west as worn gravel, to about this x.
 const TRACK_TO := -8.0
 # A road sign's green, light enough to read as green at midday, with cream letters, on posts this high.
@@ -90,7 +92,9 @@ var _street := {}
 var _material := ShaderMaterial.new()
 # Each front's verandah and painted board, by its rect, so the one I'm in can go while I'm inside.
 var _fronts := {}
-# [[mesh, transform]] of what could cover someone: the fronts and the trees.
+# Each string of bunting across the street, by the rect of the front it's tied to.
+var _strings := {}
+# [[mesh, transform, points, front]] of what could cover someone: the fronts and the trees. front is a front's node, or null.
 var _covers := []
 var _glow: MeshInstance3D
 # The lit parts of the neon on closed fronts.
@@ -112,6 +116,7 @@ func show_street(street: Dictionary) -> void:
 	for child in get_children():
 		child.queue_free()
 	_fronts.clear()
+	_strings.clear()
 	_covers.clear()
 	_glow = null
 	_lit.clear()
@@ -120,11 +125,6 @@ func show_street(street: Dictionary) -> void:
 	var blocks := Blocks.new()
 	_kerbs(blocks, street)
 	_sign(blocks, street.sign)
-	for x in Town.BUNTING_ACROSS:
-		var string := MeshInstance3D.new()
-		string.name = "Across%d" % int(x)
-		string.mesh = across(x)
-		add_child(string)
 	for pole in Town.bunting_poles():
 		blocks.box(Vector3(pole.x, ACROSS_POLE / 2.0, pole.y), Vector3(Town.BUNTING_POLE.x, ACROSS_POLE, Town.BUNTING_POLE.y), Paint.TIMBER)
 	add_child(blocks.node())
@@ -134,6 +134,14 @@ func show_street(street: Dictionary) -> void:
 			_neon(facade.rect, facade.neon)
 	for key in Town.SHOPS:
 		_front(Town.SHOPS[key].rect, Town.painted(key))
+	for x in Town.BUNTING_ACROSS:
+		var string := MeshInstance3D.new()
+		string.name = "Across%d" % int(x)
+		string.mesh = across(x)
+		add_child(string)
+		for rect: Rect2i in _fronts:
+			if rect.position.x <= x and x < rect.end.x:
+				_strings[rect] = string
 	if street.get("neon") is Rect2i and _fronts.has(street.neon):
 		_kookaburra(street.neon)
 	_trees(street)
@@ -145,12 +153,14 @@ func soak(amount: float) -> void:
 
 
 # Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen, and the neon on
-# Ray's front goes with it. So does the closed front beside Col's or Dot's: it's under the same roof, which comes off both. All
-# the neon glows at night.
+# Ray's front goes with it. So does the closed front beside Col's or Dot's: it's under the same roof, which comes off both. A
+# string of bunting goes with the front it's tied to, or its end would hang in the air. All the neon glows at night.
 func step(me: Vector2, lamps: float) -> void:
 	var mine: Array = _fronts.keys().filter(func(rect: Rect2i) -> bool: return Rect2(rect).has_point(me))
 	for rect: Rect2i in _fronts:
 		_fronts[rect].visible = not mine.any(func(one: Rect2i) -> bool: return one.grow(1).intersects(rect))
+		if _strings.has(rect):
+			_strings[rect].visible = _fronts[rect].visible
 	if _glow != null:
 		_glow.visible = lamps > 0.1
 	for lit in _lit:
@@ -165,12 +175,14 @@ func lights() -> Array:
 	return [{"at": Vector3(at.x, 0.4, at.z + 1.2), "reach": NEON_REACH, "color": NEON_LIGHT}]
 
 
-# What could cover someone here, for Hiding.
+# What could cover someone here, for Hiding. A front that's gone while I'm inside covers nobody.
 func before(spot: Vector2) -> Array:
 	var out := []
 	if not visible:
 		return out
 	for one: Array in _covers:
+		if one[3] != null and not one[3].visible:
+			continue
 		var points: Array = one[2]
 		if points.any(func(point): return Hiding.could_cover(point, spot)):
 			out.append([one[0], one[1]])
@@ -282,7 +294,7 @@ func _front(rect: Rect2i, words: String) -> void:
 	var points := []
 	for x in range(rect.position.x, rect.end.x + 1, 2):
 		points.append(Vector2(x, wall + depth / 2.0))
-	_covers.append([node.mesh, node.transform, points])
+	_covers.append([node.mesh, node.transform, points, node])
 
 
 # A shop's name as [on the false front, on the verandah's sign]: all on the sign if it fits there big enough, or else its first
@@ -334,10 +346,13 @@ func _neon(rect: Rect2i, item: String) -> void:
 
 
 # The bunting across the street at this x, its line and flags: from the top of the verandah's sign to the top of its pole. It's
-# made of what people are: as bright on the side in the shade, which the camera sees first, and it never goes thin over them.
+# made of what people are: as bright on the side in the shade, which the camera sees first, and it never goes thin over them. The
+# line's pale rope, as a dark one over the shop's name looks like part of a letter.
 static func across(x: float) -> Mesh:
 	var blocks := Blocks.new()
-	TownThingsLook.flags(blocks, Vector3(x, SIGN_TO - 0.05, Town.POST_Y + 0.08), Vector3(x, ACROSS_POLE, Town.BUNTING_POLE_Y), ACROSS_SAG, ACROSS_FLAGS)
+	var from := Vector3(x, SIGN_TO - 0.05, Town.POST_Y + 0.08)
+	var to := Vector3(x, ACROSS_POLE, Town.BUNTING_POLE_Y)
+	TownThingsLook.flags(blocks, from, to, ACROSS_SAG, ACROSS_FLAGS, ACROSS_BARE, TownThingsLook.ROPE)
 	return blocks.mesh(Blocks.person())
 
 
@@ -412,7 +427,7 @@ func _trees(street: Dictionary) -> void:
 			var stands: Transform3D = alike[key][i][1]
 			many.set_instance_transform(i, stands)
 			if key[0] in ["gum", "wattle"]:
-				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)]])
+				_covers.append([many.mesh, stands, [Vector2(stands.origin.x, stands.origin.z)], null])
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = many
 		if key[0] in WildLook.FINE:

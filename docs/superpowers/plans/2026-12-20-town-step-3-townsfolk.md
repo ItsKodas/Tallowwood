@@ -495,8 +495,9 @@ func test_the_traffic_light_never_shines(t):
     - `blocked()` adds each pole as a box, as it adds the sign's posts, with ids that come after both the verandah posts' and
       the sign posts'.
   - **The way out of town to the west:** both footpaths carry on as worn gravel from x 0 to about x -8, on `TownGround`'s own
-    ground, so townsfolk crossing at x -7 (Task 4) are on a track and not on bare grass. Each arriving rider's view starts
-    there. Nothing about where players can walk changes.
+    ground, so townsfolk crossing at x -7 (Task 4) are on a track and not on bare grass. It's there for
+    their crossing, and shows at the west end of the street: an arriving rider's view fades in further along, with the cab
+    already at about x 15 to 18. Nothing about where players can walk changes.
   - `static func TownThingsLook.flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int) -> void`.
     - It draws a sagging line of `_rod` pieces, with `many` pennants in `BUNTING`'s colours in turn, both sides.
     - `_bunting` uses it, and `bunting`'s mesh keeps exactly the AABB it has before this task. Record it in the test
@@ -577,7 +578,7 @@ func test_the_street_is_dressed(t):
 - [ ] **Step 5: In a game window,** with a try-out script that sends me to town at 10 am:
   - Walk from one end of the street to the other.
   - Take pictures of the barber and the draper, both strings of bunting with the cab pulling in under one, and the
-    empty camp chair (its sitter comes in Task 6), and the gravel out to the west as it's seen on arriving.
+    empty camp chair (its sitter comes in Task 6), and the gravel out to the west.
   - Take the same pictures at the moment the lamps first pass 0.1 in town (about 5:02 pm): the barber's star glows.
   - Give the pictures' paths in the report: the main session shows them to the owner.
 - [ ] **Step 6: Commit** "Town: a barber and a draper at the ends of the street, bunting across it, and a camp chair out

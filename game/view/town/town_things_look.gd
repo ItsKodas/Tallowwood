@@ -166,10 +166,13 @@ const ROPE := Color("c8b88a")
 const BUNTING := [Color("d94a3d"), Color("ffd45c"), Color("5f9fe0"), Color("4fa75a"), Color("fff3d6")]
 const BUNTING_HIGH := 1.5
 const BUNTING_SAG := 0.15
+# How far its poles stand either side of its middle.
+const BUNTING_END := 0.95
+const BUNTING_LINE := Color("2a2438")
 const PENNANTS := 9
 # A pennant's half width and how far it hangs, and how thick its line is, for each unit from one to the next.
-const PENNANT := Vector2(0.36, 0.2 * PENNANTS / 1.9)
-const PENNANT_LINE := 0.012 * PENNANTS / 1.9
+const PENNANT := Vector2(0.36, 0.2 * PENNANTS / (BUNTING_END * 2.0))
+const PENNANT_LINE := 0.012 * PENNANTS / (BUNTING_END * 2.0)
 const AWNING_FRONT := 1.9
 const AWNING_BACK := 1.6
 # Dot's.
@@ -1497,7 +1500,7 @@ static func _camp_chair(blocks: Blocks) -> void:
 
 # Bunting: a line of flags between two thin poles at the ends of its tiles, sagging in the middle, the flags in turn.
 static func _bunting(blocks: Blocks) -> void:
-	var end := 0.95
+	var end := BUNTING_END
 	var tied := BUNTING_HIGH - 0.06
 	for x in [-end, end]:
 		blocks.box(Vector3(x, BUNTING_HIGH / 2.0, 0.0), Vector3(0.04, BUNTING_HIGH, 0.04), Paint.TIMBER)
@@ -1506,18 +1509,20 @@ static func _bunting(blocks: Blocks) -> void:
 
 
 # A line of many pennants, their colours in turn, from one end to the other and sagging this far in the middle. The pennants
-# and the line are as big as there's room for, so a longer line with bigger gaps has bigger flags.
-static func flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int) -> void:
+# and the line are as big as there's room for, so a longer line with bigger gaps has bigger flags. The first bare units of the
+# line have none.
+static func flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int, bare := 0.0, line := BUNTING_LINE) -> void:
 	var on_line := func(share: float) -> Vector3: return from.lerp(to, share) + Vector3.DOWN * sag * (1.0 - pow(share * 2.0 - 1.0, 2.0))
-	var each := from.distance_to(to) / many
+	var long := from.distance_to(to)
+	var each := (long - bare) / many
+	var at := func(flag: float) -> Vector3: return on_line.call((bare + flag * each) / long)
 	var thick := each * PENNANT_LINE
 	var pieces := 12
 	for i in pieces:
-		_rod(blocks, on_line.call(float(i) / pieces), on_line.call(float(i + 1) / pieces), thick, Color("2a2438"), thick)
+		_rod(blocks, on_line.call(float(i) / pieces), on_line.call(float(i + 1) / pieces), thick, line, thick)
 	var out := Vector3.UP.cross(to - from).normalized()
 	for i in many:
-		var corners := [on_line.call((i + 0.5 - PENNANT.x) / many), on_line.call((i + 0.5 + PENNANT.x) / many),
-			on_line.call((i + 0.5) / many) + Vector3.DOWN * each * PENNANT.y]
+		var corners := [at.call(i + 0.5 - PENNANT.x), at.call(i + 0.5 + PENNANT.x), at.call(i + 0.5) + Vector3.DOWN * each * PENNANT.y]
 		var color: Color = BUNTING[i % BUNTING.size()]
 		blocks.face(corners, out, color)
 		blocks.face(corners, -out, color.darkened(0.08))
