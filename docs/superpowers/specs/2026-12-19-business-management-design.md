@@ -527,6 +527,27 @@ it.** Today that's "a fridge" and "the prep table".
 
 Old menu boards start with the first dish on their till's list. The road sign starts with no promoted things.
 
+### Notes: 23 December 2026
+
+The text above was written on 19 and 20 December, before bread, pastries and the hot food changes. These say how it reads
+in today's game. The plan is `docs/superpowers/plans/2026-12-20-business-management-3.md`.
+
+- **"Goods or dishes" now takes in bread, flour, wheat and pastries.** They're picked off a shelf and paid for, so on the
+  sign they pull as goods do (1 in 12), not as dishes do.
+- **"One meal" on a menu board can be bread or a pastry too,** so a bakery's board works. Hungry drivers don't order those,
+  so "twice as likely" does nothing for them. A buyer adds one to the same basket, with no plate and no cap, and someone
+  walking past buys one off the shelf. *(planner's call, for the owner to confirm)*
+- **A pastry's name is shortened on the sign:** no "plain-crust" or "double", and two fillings at most. Y shows it whole.
+- **What's sold out stays on offer to pick again.** Everything here and Every pastry only list what's in stock, so the sign
+  and the boards ask whether the till would sell it, and show it dim when it's out.
+- **Staff now cook for Take and serve tills too,** and a Counter hand does when nobody else can. So a dish lights when there's
+  a plate, or when someone on staff could make it now, at either kind of till.
+- **"+ Add" is an Edit button now,** and the whole stop is opened and closed at the top right of Y. The board's meal is last
+  on its till's card, and the Sign tab has no button of its own for opening.
+- **The numbers hold,** worked out again: three lit goods bring about 30% more goods stops, and the board about a fifth more
+  meals at dusk. If every buyer walked past a board on the way out, it would be nearer a third. **Pastries now earn far more
+  on the sign than anything else** (about $120 a driver, against $16 for wood). That's for the owner to decide.
+
 ---
 
 ## Part 1 of the game plan
