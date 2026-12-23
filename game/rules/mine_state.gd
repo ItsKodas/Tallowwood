@@ -161,8 +161,8 @@ static func opening_news(was: Variant, hung: int) -> Array[String]:
 		out.append(NO_LEASE)
 	if hung >= 0 and was.get("opened", was.get("lease", true)):
 		out.append(NEW_HILL)
-		if hung > 0:
-			out.append(LANTERNS_BACK)
+	if hung > 0:
+		out.append(LANTERNS_BACK)
 	return out
 
 

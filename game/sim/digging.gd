@@ -205,7 +205,7 @@ func open_mouth(name: String) -> void:
 func start_afresh() -> void:
 	var home := _home()
 	for name in people_in():
-		if home.has_spot(name) and spot_in(name).y < Mine.MOUTH_Y + 1.0:
+		if home.has_spot(name) and spot_in(name).y < Mine.MOUTH_Y + 1.0 + Walking.ELBOW:
 			var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 			home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
 	var number := randi()

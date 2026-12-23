@@ -167,8 +167,8 @@ func refresh() -> void:
 	if board.mould != "" and board.mould != board.wanted and not board.mould in board.to_hand:
 		board.bars = _to_begin_with(build)
 		board.mould = ""
-	# With no copper for bars, or a tool there's everything for, the tool's what they've come to make.
-	if board.mould == "" and not _has_picked and not board.to_hand.is_empty() and (most <= 0 or Smelting.why_not_cast(build, board.to_hand[0], has.bind(build)) == ""):
+	# With no copper to spare for bars, or a tool there's everything for, the tool's what they've come to make.
+	if board.mould == "" and not _has_picked and not board.to_hand.is_empty() and (board.bars <= 0 or Smelting.why_not_cast(build, board.to_hand[0], has.bind(build)) == ""):
 		board.mould = board.to_hand[0]
 		board.bars = 0
 	# With only enough copper for the pickaxe, it's what's picked, to say what it's waiting for.
