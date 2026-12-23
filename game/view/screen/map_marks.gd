@@ -40,7 +40,7 @@ const LABEL_EDGE := Color("b59b6a")
 
 # [{name, at, is_me, color, face, size, off, dir}], where off is from the dot to the tag's middle, in units.
 var _people := []
-# [{at, words, icon, size, under}], names of places: under is how far down from the spot the middle is, in units.
+# [{at, words, icon, over, in}], names of places, standing over the spot or hanging under it. in is the ground it's the name of, if it has any.
 var _places := []
 # {name: off}, where each tag was, so they don't jump about.
 var _were := {}
@@ -182,7 +182,7 @@ static func _places_on(map: BigMap) -> Array:
 		var words: String = shop.name
 		if Brush.words_size(words, -1.0, WORDS).x + PAD.x * 2.0 > wide + map.units_a_tile() * 1.4:
 			words = shop.short
-		out.append({"at": Vector2(rect.get_center().x, rect.position.y), "words": words, "icon": "", "over": true})
+		out.append({"at": Vector2(rect.get_center().x, rect.position.y), "words": words, "icon": "", "over": true, "in": rect})
 	out.append({"at": Town.RANK + Vector2(0.0, 1.2), "words": "Taxi", "icon": "taxi", "over": false})
 	return out
 
@@ -194,7 +194,19 @@ static func _parts(place: Dictionary) -> Array:
 static func _label_rect(map: BigMap, place: Dictionary) -> Rect2:
 	var size := (Brush.new(map).line_size(_parts(place)) + PAD * 2.0).ceil()
 	var at := map.to_units(place.at)
-	return Rect2(at - Vector2(size.x / 2.0, size.y if place.over else 0.0), size)
+	var out := Rect2(at - Vector2(size.x / 2.0, size.y if place.over else 0.0), size)
+	if not place.has("in"):
+		return out
+	# With only some of it to be seen, its name goes over what there is, clear of the key.
+	var room := map.room().grow(-KEEPS_IN)
+	var part := Rect2(map.to_units(place.in.position), place.in.size * map.units_a_tile())
+	var key := map.key_room().grow(KEEPS_IN)
+	out.position.y = maxf(out.position.y, room.position.y)
+	if part.size.x > size.x:
+		out.position.x = clampf(clampf(out.position.x, room.position.x, maxf(room.end.x - size.x, room.position.x)), part.position.x, part.end.x - size.x)
+	if out.intersects(key):
+		out.position.y = key.end.y
+	return out
 
 
 # On the map, in units, but for dots and lines, which are in the world's own dots.
