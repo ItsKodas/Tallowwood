@@ -161,10 +161,16 @@ func spot_in(name: String) -> Vector2:
 # Straight into the yard, on a spot of their own, for the console. Everyone else comes in Wal's cab.
 func send_in(name: String) -> void:
 	var home := _home()
-	if Homestead.where_of(home.state, name) == Town.STOP and home.has_spot(name):
-		_came_from[name] = home.spot_of(name)
+	leaves_from(name)
 	var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
 	home.send_to(name, Mine.IN_MINE, Mine.to_sim(Places.landing(Mine.IN_MINE, others, others.size())))
+
+
+# Remembers where someone at the stop is, for send_home, before the console takes them off somewhere.
+func leaves_from(name: String) -> void:
+	var home := _home()
+	if Homestead.where_of(home.state, name) == Town.STOP and home.has_spot(name):
+		_came_from[name] = home.spot_of(name)
 
 
 # Straight back to the stop, where they left it, or as near as there's room, for the console.

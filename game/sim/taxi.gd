@@ -490,21 +490,35 @@ func _arrive_there(cab: Dictionary) -> void:
 	var home := _home()
 	var place := goes_to(cab)
 	var arrived: Array = cab.riders.filter(func(name): return home.state.people.get(name, {}).get("here", false) and Homestead.where_of(home.state, name) == Town.RIDING)
-	var town: Dictionary = home.state.get("town", {}).duplicate(true)
-	var trips: Dictionary = town.get_or_add("trips", {})
 	var landed: Array = []
 	for i in arrived.size():
 		var spot := _place_landing(place, landed, i)
 		landed.append(spot)
 		home.send_to(arrived[i], place, spot)
-		# A second trip the same day keeps what the first carried and has coming.
-		trips.get_or_add(arrived[i], {"carried": {}, "coming": {}})
 	if not arrived.is_empty() and place == Town.IN_TOWN:
-		home.change({"do": "town", "town": town})
+		_start_trips(arrived)
 	if not arrived.is_empty() and place == Mine.IN_MINE:
 		home.digging.someone_came()
 	_put("out", {})
 	home.change({"do": "taxi", "what": "in_town" if place == Town.IN_TOWN else "there", "cab": "out", "by": cab.by, "riders": arrived})
+
+
+# A second trip the same day keeps what the first carried and has coming.
+func _start_trips(names: Array) -> void:
+	var home := _home()
+	var town: Dictionary = home.state.get("town", {}).duplicate(true)
+	var trips: Dictionary = town.get_or_add("trips", {})
+	for name in names:
+		trips.get_or_add(name, {"carried": {}, "coming": {}})
+	home.change({"do": "town", "town": town})
+
+
+# Straight to town without a cab, on a spot of their own by the rank, for the console.
+func send_in(name: String) -> void:
+	var home := _home()
+	home.digging.leaves_from(name)
+	home.send_to(name, Town.IN_TOWN, _place_landing(Town.IN_TOWN, [], _who_is_out_at(Town.IN_TOWN).size()))
+	_start_trips([name])
 
 
 func _arrive_home(key: String, cab: Dictionary) -> void:

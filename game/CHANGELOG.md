@@ -20,6 +20,8 @@ version, and the title screen says which one you've got.
 - Sliders in Settings remember what you set with the mouse wheel.
 - The console is off until you turn it on, in Settings under Game. It opens on the title screen as well as while you host,
   with the key left of 1.
+- Type town in the console to go straight to Tallowwood, with everyone after it to take the lot of you. Home brings you back, as it
+  does from the mine.
 - Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
   diner, metal, truckstop, cafe or everything. They're only for testing, so nothing you do in one is saved.
 
