@@ -190,16 +190,12 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 			out.dim[item] = "closed"
 		return out
 	var tills := _tills(state)
-	# Worked out once, and only if there's a good to look for.
-	var offer: Variant = null
 	for item: String in promotes:
 		var is_lit := false
 		if Dishes.is_dish(item):
 			is_lit = tills.any(func(till): return on_offer_at(state, till, item, can_make, seen))
 		else:
-			if offer == null:
-				offer = Homestead.on_offer(state, carried, seen)
-			is_lit = offer.has(item)
+			is_lit = tills.any(func(till): return lists(state, till, item, seen) and _has_spare(state, till, item, carried, seen))
 		if is_lit:
 			out.things.append(item)
 		else:
@@ -208,9 +204,14 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 		if Dishes.is_dish(board.meal):
 			board.lit = on_offer_at(state, board.till, board.meal, can_make, seen)
 		else:
-			# Its till lists it, so it's for sale while there's some in that shop: no need to go through every shop's shelves.
-			board.lit = Tills.is_open_once(state, board.till, seen) and Tills.spare_in(state, Zones.zone_of(state, board.till), board.meal, carried) > 0
+			board.lit = _has_spare(state, board.till, board.meal, carried, seen)
 	return out
+
+
+# Whether a till that lists this good is open, with one in its shop for the next customer. It's what Homestead.on_offer says for
+# one good at one till: that goes through every shop's shelves for every good, too slow to ask each second for a few.
+static func _has_spare(state: Dictionary, till: int, item: String, carried: Dictionary, seen: Dictionary) -> bool:
+	return Tills.is_open_once(state, till, seen) and Tills.spare_in(state, Zones.zone_of(state, till), item, carried) > 0
 
 
 # Why something that isn't on offer is dim while we're open: no till lists it, every till that does is shut, or it's out.
