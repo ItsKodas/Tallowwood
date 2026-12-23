@@ -95,6 +95,8 @@ break into about every 25 tiles, which is under a minute, a cavern about every 5
 - **Caverns:** rounded and uneven, 15 tiles to about 150, some with pillars of rock left standing. Many have a deposit showing in the wall.
   They have their own look and words, and nothing left by miners.
 - **Old workings,** as now.
+- **The rock changes slowly as you go:** its colour, and how wide the crumbly bands are, drift over hundreds of tiles, so far out doesn't look
+  like the first minute.
 - **Little things:** a seep that drips, tree roots, a pocket of loose stones.
 - In the second step some caverns nobody's found yet turn out special: a **still black pool** that throws your light back, a **crystal
   hollow**, a **bat roost** where small bats flutter off when your light finds them, and, rarely, the **glow-worm hall**, which shows only
@@ -129,6 +131,8 @@ For whoever builds it, from the engineer's review:
 - Until step 2, a place kept for quartz turns to ordinary rock, all of it, as soon as anyone digs into it or hangs a lantern on it.
 - What's over 12 is written against the new day as the old one ends. Only someone with lumps left is paid, and the last collecting swing
   is refused, as the first wedge is, if nobody would be. So one split and left waits for tomorrow.
+- Today no hollow comes within three tiles of a block's edge, which leaves an empty strip every 64 tiles. Pockets and deposits go across the
+  edges too, worked out from the edge's own number so both blocks agree.
 - What's special about a cavern is only ever things placed in it, never a change to the rock.
 - A large deposit always has seven spots, no more than two of them hollow. Deposits and hollows keep 3 tiles apart, not 5.
 - The save format goes up once more, and lanterns are given back from both older kinds of mine.
