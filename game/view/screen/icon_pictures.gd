@@ -775,15 +775,15 @@ q...qqqq..Q
 ...........""",
 	"rough_scythe": """
 ...........
-...qqqqq...
-..qqzqqqqQ.
-.qqqQQQqqqQ
-.qzQ...QqqQ
-.qqQ....QqQ
-qqqqQ....QQ
-qq.qQ......
-qqqqQ......
-.QQQ.......
+.qqqqqq....
+qqzqqqqqq..
+qqqqqzqqqq.
+.QQQQQqqqqQ
+......QqzqQ
+.......qqqQ
+.......QqqQ
+........qqQ
+........qQ.
 ...........""",
 	"axe_mould": """
 ...........

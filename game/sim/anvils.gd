@@ -46,6 +46,9 @@ func start(name: String, id: int, item: String) -> String:
 # it again until I've caught up. The last swaps it for their copper one, wherever that is.
 func tap(name: String, id: int, item: String, taps: int) -> String:
 	var home := _home()
+	# Told again after the last one landed, as a slow answer has them: it's done, so there's nothing to say.
+	if Sharpening.why_not(home.state.people[name], item) != "":
+		return ""
 	var why := _why_not(name, id, item)
 	if why != "":
 		return why
