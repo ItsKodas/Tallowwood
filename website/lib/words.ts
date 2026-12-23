@@ -67,7 +67,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["Cooking and baking", "A prep table for salads and sandwiches, a deep fryer, and a brick oven for bread, pies and sausage rolls."],
       ["Staff", "People to serve, prep, stock and farm when there aren't enough of you."],
       ["The town", "A cab ride away, with locals strolling the main street and shops that sell things you can't get at home."],
-      ["A copper mine", "Get past the fallen rocks and dig your own tunnels by torchlight. What you dig stays dug."],
+      ["A copper mine", "Get past the fallen rocks and dig your own tunnels in the pitch dark. What you dig stays dug."],
       ["Scrap and smelting", "Pull old metal apart, melt it, pour it yourself, and make bronze tools."],
       ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
       ["Research", "Things to open up, paid for with points everyone earns by playing."],
@@ -79,7 +79,6 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     list: [
       ["More under the hill", "Quartz, gold and stranger caverns to break into."],
       ["Gold panning", "Wash the rubble you dig out and see what's left in the pan."],
-      ["Iron", "Deeper down, for when you've had your fill of copper."],
     ],
   },
   {
@@ -93,10 +92,11 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "After that",
-    intro: "More to do with what you dig up, and more places to go.",
+    intro: "More to do with what you dig up, and the first full shop.",
     list: [
-      ["Blacksmithing", "A forge, an anvil and a trade of its own."],
-      ["More of the town", "New places to go and more reasons to make the trip."],
+      ["Iron", "Further into the hill, for when you've had your fill of copper."],
+      ["Blacksmithing", "Steel from old truck springs and rail, and a trade of its own."],
+      ["A proper café", "A full shop of its own, regulars with stories to tell, and big nights that take the whole crew."],
     ],
   },
   {

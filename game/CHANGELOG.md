@@ -13,13 +13,14 @@ Tallowwood.exe.
 - Wal's cab goes to Hollow Hill, an old copper mine that's been shut for decades. Pick it on the map in the Taxi app. The
   stop's first ride there is free, and the first time you arrive, Wal gets out for a yarn about it.
 - Three big fallen rocks block the way in, and copper won't mark them. It takes a bronze pickaxe to crack them, then
-  everyone can help clear the pieces. The Taxi app lists what to do next until it's open.
+  everyone can help clear the pieces. If a friend who's got one is away, you can borrow theirs from the hook at the mouth.
+  The Taxi app lists what to do next until it's open.
 - Once you're in, dig wherever you like. The hill goes on for thousands of tiles, there are old tunnels and caverns to
   break into, and what you dig stays dug.
-- It's pitch black in there. Take your flashlight, light the old lanterns and hang your own. An arrow shows the way out
-  and how far it is.
+- It's pitch black in there. You're lent a flashlight (H), and you can light the old lanterns and hang your own. Brighter
+  underground, in Settings, helps if it's too dark for you. An arrow shows the way out and how far it is.
 - Copper comes in big lumps in the rock. Find the crack with your light, set wedges along it and drive them in evenly. The
-  better you do it, the more you get.
+  better you do it, the more you get. There's enough for each of you to crack 12 lumps a day.
 - Some lumps are thunder eggs, with coloured agate inside. Put them on show, or sell them to drivers.
 - The mine has its own music, which is on the radio too, and its own map on M.
 
@@ -30,7 +31,8 @@ Tallowwood.exe.
   take apart, and a furnace, where you work the bellows and pour the metal yourself.
 - For a bronze tool, buy a mould from Bert in town, pour copper and tin into it, then sharpen it on an anvil. A bronze
   pickaxe digs in the mine. The axe and scythe are quicker too, and Bert has their moulds once the mine's open.
-- Make copper roofs that go green as they age, a bigger watering can, a wide sprinkler, tall shelves and a copper lamp.
+- Make copper roofs that go green as they age, a copper watering can that holds twice as much, a wide sprinkler, copper
+  shelves and a copper lamp post.
 
 **Selling**
 
@@ -68,10 +70,10 @@ Tallowwood.exe.
 
 **Building**
 
-- There's one stockpile to build. Choose what goes in it after: any one bulky thing, like logs, hay or bricks. Research
-  doesn't open stockpiles any more, so points you'd put into those come back.
+- There's one stockpile to build. Choose what goes in it after: any one bulky thing, like wood, grass or bricks. Research
+  doesn't open stockpiles any more, so the points your stop put into those come back.
 - Roofs join up properly over any shape of building.
-- Right click a plan in build mode to cancel it, drag a box over several, or press Clear plans.
+- Right click a plan in build mode to cancel it, drag a box over several and press Delete, or press Clear plans.
 - Light up indoors with a hanging lamp, a wall lamp or a candle.
 - The fryer and hotbox are built now, not ordered.
 - A rubbish bin is open from the start, and new land has one beside the old shack.
@@ -89,7 +91,7 @@ Tallowwood.exe.
 
 - The backpack and crafting are one bigger menu in the middle of the screen. I opens the backpack, and C opens it with
   crafting underneath.
-- The maps of the stop and the town show the real place from above, and you can drag any map around with the mouse.
+- The big map (M) shows the real stop and town from above, and you can drag it around with the mouse, in the mine too.
 - Going to bed by day asks when to wake up.
 - How long food has left is a coloured bar.
 - The stop's tree is called Research now, and shows what's still to come, blacked out.
