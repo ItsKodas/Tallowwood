@@ -20,8 +20,8 @@ const ADD_ON := 0.1
 const WALK_BY := 0.05
 const WALK_BY_WITHIN := 3.0
 const BOARD_WITHIN := 4.0
-# How many of a promoted pastry a driver the sign brought in for it buys, any of these. They're dear, so at the usual two to
-# six they'd be the only thing worth promoting.
+# How many of a promoted pastry a driver the sign brought in for it buys with one of us here, any of these. They're dear, so at
+# the usual two to six they'd be the only thing worth promoting. See pastries_for_sign.
 const PASTRIES_FOR_SIGN := [1, 2]
 # Only ever kept as a duplicate(true).
 const NOTHING_LIT := {"things": [], "dim": {}, "boards": {}}
@@ -227,6 +227,13 @@ static func sign_at(state: Dictionary) -> Variant:
 				_sign_at = Plot.middle(Plot.area(build)).x
 				break
 	return _sign_at
+
+
+# How many of a promoted pastry someone the sign brought in for it buys, given which of PASTRIES_FOR_SIGN they drew. Everything
+# else sells more_hands times as many. Pastries grow by its square root, so they stay worth baking with a full crew and still
+# don't leave the rest behind.
+static func pastries_for_sign(drawn: int, more_hands: float) -> int:
+	return roundi(drawn * sqrt(more_hands))
 
 
 # How many times as many hungry drivers come with this many dishes lit.

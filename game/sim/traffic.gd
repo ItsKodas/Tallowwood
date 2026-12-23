@@ -2808,12 +2808,12 @@ func carried_goods(except := -1) -> Dictionary:
 
 
 # Off to the nearest storage with something they want that they can walk to. Someone who came for what's on the sign, and finds
-# it gone already, looks for nothing else.
+# it gone already, looks for nothing else. If we closed while they parked, they go as anyone does: the sign's not to blame.
 func _find_goods(shopper: Dictionary, wants: Array) -> void:
 	var state := _home().state
 	var offer := Homestead.on_offer(state, carried_goods(shopper.id))
 	var came_for: String = shopper.get("for_sign", "")
-	if came_for != "" and not offer.has(came_for):
+	if came_for != "" and not offer.has(came_for) and not state.is_closed:
 		_let_down(shopper, came_for)
 		return
 	var blocked := _home().in_the_way()
@@ -2824,7 +2824,8 @@ func _find_goods(shopper: Dictionary, wants: Array) -> void:
 				var others := wants.filter(func(want): return want != item)
 				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
 				if item == came_for and Pastries.is_baked(item):
-					shopper.many = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
+					var drawn: int = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
+					shopper.many = Promotion.pastries_for_sign(drawn, _home().more_hands())
 				return
 	if wants.any(func(item): return offer.has(item)):
 		_home().today.no_way += 1
