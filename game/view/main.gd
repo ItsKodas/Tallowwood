@@ -3551,7 +3551,7 @@ func _right_click() -> void:
 		hands.stop()
 		_stopped_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _stopped_at < SECOND_CLICK_MSEC:
-		_draw_whole_place()
+		pass
 	elif build_mode.is_on:
 		if _hands_free():
 			hands.cancel_at_pointer()
