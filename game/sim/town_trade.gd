@@ -353,8 +353,8 @@ static func _change_ordinary(town: Dictionary, slots: Array, today: Array, many:
 
 
 # The ordinary piece for a slot that's emptied or changed: the first in ORDINARY that isn't on show or in leave_out, or, if
-# there's none, the first that isn't on show. It looks from place start on and round again. Left out, start is how many are on
-# show, as fresh_shelves has it.
+# there's none, the first that isn't on show. It looks from place start on and round again. Left out, start is how many
+# ordinary pieces are on show, as fresh_shelves has it.
 static func ordinary_for(shown: Array, leave_out := [], start := -1) -> String:
 	if start < 0:
 		start = shown.filter(func(item): return item in TownStock.ORDINARY).size()
