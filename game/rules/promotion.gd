@@ -52,9 +52,9 @@ static var _boards_index: Variant = null
 static var _boards := []
 
 
-# What drivers come for. Never tools, planks, raw pastries, cut chips or anything from town, which a till may sell.
+# What drivers come for, and is a real thing: a broken save may name one that isn't. Never tools, planks, raw pastries, cut chips or anything from town, which a till may sell.
 static func can_promote(item: String) -> bool:
-	return Things.IS_GOOD.has(item) or Dishes.is_dish(item)
+	return Things.ITEMS.has(item) and (Things.IS_GOOD.has(item) or Dishes.is_dish(item))
 
 
 # What everyone waiting for food leaves (MealOrders.work_out_waiting), worked out once for each seen, as Tills.sells_once does.
@@ -272,9 +272,10 @@ static func sign_at(state: Dictionary) -> Variant:
 	return _sign_at
 
 
-# What a menu board can show: a dish, bread or a pastry. Raw food, flour and wood aren't meals.
+# What a menu board can show: a dish, bread or a pastry, and a real one, as is_baked only looks at how the name starts. Raw food,
+# flour and wood aren't meals.
 static func can_show(item: String) -> bool:
-	return Dishes.is_dish(item) or item == "loaves" or Pastries.is_baked(item)
+	return Things.ITEMS.has(item) and (Dishes.is_dish(item) or item == "loaves" or Pastries.is_baked(item))
 
 
 # The till a menu board is for: the finished counter or bell, never an honesty box, whose front is nearest it, close enough by,
