@@ -329,6 +329,12 @@ static func lit_meals_at(state: Dictionary, till: int) -> Array:
 	return out
 
 
+# Which of these meals on a till's boards someone's tempted by, each as likely as the next, or "" for none: they are for a roll
+# under chance, however many there are.
+static func pick_meal(meals: Array, roll: float, chance: float) -> String:
+	return "" if meals.is_empty() or roll >= chance else meals[mini(int(roll / chance * meals.size()), meals.size() - 1)]
+
+
 # Which of the dishes they'd have there (wanted, not empty) a hungry driver orders, for a roll from 0 to 1. One on a lit board
 # (shown) is BOARD_PULL times as likely as each of the rest.
 static func pick_dish(wanted: Array, shown: Array, roll: float) -> String:

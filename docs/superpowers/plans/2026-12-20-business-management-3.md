@@ -326,12 +326,13 @@ Take the count of parked hungry cars out as `_hungry_parked()`, and `has_hungry_
 `adds_meal(id, till, by, basket) -> bool`, called after the basket's sold and before the ticket's cleared. True means they're
 staying for a meal, so `hand_over_goods` returns `""` there. Otherwise it goes on as today.
 
-- Take the first of `lit_meals_at(till)` that isn't in the basket. None: false.
+- Roll `meal_roll` against `ADD_ON` for one of `lit_meals_at(till)` that aren't in the basket, each as likely
+  (`Promotion.pick_meal`). None: false.
 - Not for someone already `tempted`, nor if the place or till has closed or the meal's come off the list since the board was
   last worked out (up to a second ago).
 - Mark **every** board of that till in the shopper's `passed`, whatever the roll and even with nothing to add, so nobody who said no at the counter is
   asked again by the same board on the way out.
-- Roll `meal_roll` against `ADD_ON`. Then:
+- Then, for the meal picked:
   - **Shelf food:** if `Tills.spare_in` has one that nobody else is carrying, `sell_goods(meal, 1, till, by, true)`. If it sold, they say `ADDS_ON` and it's one more in
     `today.boards_sold`. Give false: it's in the same basket, with no ticket and no cap.
   - **A dish:** only if `can_feed` and `has_hungry_room()`. `_to_meal(shopper, till, meal)`, they say `ADDS_ON`, and the
@@ -357,7 +358,8 @@ Once a second, straight after `work_out_lit`. For each lit board, each shopper w
   stepping out of a car's way;
 - is within `WALK_BY_WITHIN` of the board's middle and hasn't it in `passed`.
 
-Mark it `passed` and roll `walk_roll` against `WALK_BY`. If the place and till are open, they give up their seat
+Mark every board of its till `passed`, so a lot of boards round one till stop nobody more than one does, and roll `walk_roll`
+once against `WALK_BY` for one of `lit_meals_at` that till (`pick_meal`, as the add-on does). If the place and till are open, they give up their seat
 (`_leave_seat`), lose `ends_at` and any `wait`, say `WALKS_IN`, and:
 
 - **A dish** (needs `can_feed`, `has_hungry_room()` and a line shorter than `Dishes.QUEUE`): `_to_meal`, then

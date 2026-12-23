@@ -3777,9 +3777,9 @@ func _sells_now(till: int, meal: String) -> bool:
 	return not state.is_closed and Tills.is_open(state, till) and meal in Tills.sells(state, till)
 
 
-# A goods buyer has just paid at a till (Kitchen.hand_over_goods) for what's in their basket. The first lit meal there that
-# isn't in it may go in too. Shelf food's sold with the rest. For a dish they stay where they are, at the front with a ticket for
-# it: true, and they aren't served yet. by is whoever's serving.
+# A goods buyer has just paid at a till (Kitchen.hand_over_goods) for what's in their basket. One of the lit meals there that
+# aren't in it may go in too, each as likely. Shelf food's sold with the rest. For a dish they stay where they are, at the front
+# with a ticket for it: true, and they aren't served yet. by is whoever's serving.
 func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var home := _home()
 	var state := home.state
@@ -3787,12 +3787,11 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	if one.is_empty() or one.get("tempted", false):
 		return false
 	# Asked here, they aren't asked again by the same boards on their way out.
-	for board: int in Promotion.boards_of(state, till):
-		one.get_or_add("passed", {})[board] = true
+	_pass_boards(one, till)
 	var meals := Promotion.lit_meals_at(state, till).filter(func(item): return not basket.has(item))
-	if meals.is_empty() or (meal_roll if meal_roll >= 0.0 else _luck.randf()) >= Promotion.ADD_ON or not _sells_now(till, meals[0]):
+	var meal := Promotion.pick_meal(meals, meal_roll if meal_roll >= 0.0 else _luck.randf(), Promotion.ADD_ON)
+	if meal == "" or not _sells_now(till, meal):
 		return false
-	var meal: String = meals[0]
 	var says := {"do": "says", "id": id, "words": Promotion.ADDS_ON % Promotion.one_words(meal)}
 	if not Dishes.is_dish(meal):
 		# Not one somebody else is on their way to pay for.
@@ -3825,8 +3824,16 @@ func _to_meal(shopper: Dictionary, till: int, meal: String) -> void:
 	_car_of(shopper).hungry_for = till
 
 
-# Once a second: anyone resting or paid up who walks past a lit board may stop for its meal, rolled once for each board. Each
-# walker only looks at the boards in the square they're in, each board being in every square it can be read from.
+# Every board of a till has had its chance with them, so a lot of boards round one till tempt nobody more than one does.
+func _pass_boards(one: Dictionary, till: int) -> void:
+	var passed: Dictionary = one.get_or_add("passed", {})
+	for board: int in Promotion.boards_of(_home().state, till):
+		passed[board] = true
+
+
+# Once a second: anyone resting or paid up who walks past a lit board may stop for a meal, rolled once for all of its till's
+# boards, and it's one of the meals on those. Each walker only looks at the boards in the square they're in, each board being in
+# every square it can be read from.
 func _tempt_walkers() -> void:
 	var state := _home().state
 	var on: Dictionary = state.promo_lit.boards
@@ -3852,8 +3859,10 @@ func _tempt_walkers() -> void:
 			var passed: Dictionary = one.get_or_add("passed", {})
 			if passed.has(id) or one.at.distance_to(board[1]) > Promotion.WALK_BY_WITHIN:
 				continue
-			passed[id] = true
-			if (walk_roll if walk_roll >= 0.0 else _luck.randf()) < Promotion.WALK_BY and _stops_for(one, on[id].till, on[id].meal):
+			var till: int = on[id].till
+			_pass_boards(one, till)
+			var meal := Promotion.pick_meal(Promotion.lit_meals_at(state, till), walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
+			if meal != "" and _stops_for(one, till, meal):
 				break
 
 
