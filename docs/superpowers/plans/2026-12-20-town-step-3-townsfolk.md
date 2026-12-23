@@ -46,14 +46,13 @@ finds grow from 20 to 30, and his ordinary pieces from 3 to 8, so his shelves ke
 
 Step 1's plan (`docs/superpowers/plans/2026-12-19-town-step-1-taxi-and-finds.md`, "Later steps") outlines this step.
 Step 2's plan (`docs/superpowers/plans/2026-12-20-town-step-2-shops-in-person.md`) sets the conventions this plan follows.
-The review rulings this revision answers are in `.superpowers/sdd/town-step-3/plan-review-rulings.md`.
 
 **Builds on:** local main at bf06daf (23 December 2026), which has town steps 1 and 2.
 
 **Where to work:**
 - The worktree `D:\Projects\Plan Ahead\.claude\worktrees\mine-music-274128`, branch `claude/town-step-3-b54fe2`. Never
   push. Never use bare `git stash`.
-- Paths below are relative to the worktree's `game/` folder.
+- Paths below are relative to the worktree's `game/` folder, but for `docs/` and `website/`, which are at its root.
 - `game/override.cfg` is already there and git-excluded: its own user folder, no file log, `no_focus`, and the Dummy audio
   driver, so every run is silent. Keep it, and never commit it.
 - Every Godot run goes under `timeout`. After adding a `class_name`, and to check that everything parses, run
@@ -88,11 +87,14 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
 3. **What they do.**
    - **Stroll**, about one stroll in three ending with a stop for a look. Nobody turns back halfway (the review dropped
      it). **Window-shop** and **browse** at the windows and open shops dealt them that day; nobody goes into a shop
-     before 9 or after 5. **Chat** and **sit on a bench** (the pairs). **Go up a side lane** for a while.
+     before 9 or after 5. **Chat** and **sit on a bench** (the pairs). **Go up a side lane** and stand about out the back of a
+     shop for a while. They're really there: from the street the shop hides them, and whoever walks round or turns the view
+     finds them.
    - **They're all home by 5.** Nobody starts a stop they can't finish and still walk home by 5 at their own slowest pace,
      and a stop that would run past that is cut short. The longest walk home, from the east end of the south footpath round
      by the crossing, is about 112 cells: about 1.0 to 1.3 game hours, by who's walking. So the street thins from about
-     four, more on the south side, and it's empty at 5.
+     four, the south side first (nobody's on it most days by half past), and it's empty at 5. Singles are never on the south
+     side, as none of their stops is there.
    - *Why:* the spec's "head home as the shops shut", kept honest at 60 real seconds a game hour.
    - *Undo:* `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
 4. **They keep to their own paths, and we walk through them.**
@@ -120,8 +122,9 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
    - None of the ten counts near a seat or seats anyone, so they add looks, not numbers. Five are big and five small:
      14 big and 16 small in all, so three shelves and three floor spots stay fed.
    - *Recomputed:* 6 on show, plus 2 new every 3 days. All 30 are seen after 12 change days, about 36 game days,
-     matching the spec's "Known limits". *Assumes* a find taken down unbought stays out of the pool until the unseen
-     ones have been shown, and about seven game days an evening, so 36 game days is five evenings.
+     matching the spec's "Known limits". That's for a crew who buy most of
+     what they see. A find taken down unbought goes back in the pool, so a crew who only look see them all in 50 to 120 days
+     (worked out over 400 games at each rate). About seven game days are an evening. All thirty cost $1,695.
    - *Undo:* `TownStock.FINDS`. Bought items stay in saves under their ids, so add rather than remove.
 9. **Bert's ordinary pieces grow from 3 to 8, and they change on change days.**
    - Counting only the finds put up that morning: when fewer than `CHANGES` go up, the oldest ordinary pieces swap for
@@ -236,10 +239,11 @@ draws each townsperson at their pose, never nudged by anything local.
 
 The revised plan was re-checked and judged ready to build. These six points bind the tasks they name, as if written there:
 
-- **Task 5, more people late in the day (F2).** Raised in importance by the longer way round (call 13). When a pick doesn't fit before five, try up to three north-side picks (window
-  or stroll) before sending them home. After 15:00, strolls and chats keep to the north line, or the south line west of
-  x 20, so nobody parades the whole street to the crossing. Check it: at 16:30, at least 3 of the 8 are out on most
-  days (say the measured share).
+- **Task 5, late in the day (F2, cut down on 23 December).** After 15:00, strolls and chats keep to the north line, or the
+  south line west of x 20, so nobody parades the whole street to the crossing. There are no second tries when a pick doesn't
+  fit: worked out over 60 days, they kept nearly everyone out till 4:45 and then emptied the street in a few seconds. Without
+  them about 6 of the 8 are out at four, 5 at half past and 4 at a quarter to. Check it: at 16:30, at least 3 are out on most
+  days.
 - **Task 5, sitting down (F1).** A leg's `high` stays -1.0 until the settle into a seat is half done, and goes back to -1.0
   at the start of the settle out, so nobody sinks while still sliding to the seat.
 - **Task 5, sides and bounds (F3).** Say which side's line each stroll and chat takes. Every "move along by 0.5 until
@@ -481,7 +485,11 @@ func test_the_traffic_light_never_shines(t):
       clear of the rank (x 31) and the benches (x 14 to 16, and 44 to 46).
     - `Town.BUNTING_POLE_Y := 25.85` (the back of the south footpath) and `Town.BUNTING_POLE := Vector2(0.08, 0.08)`.
     - `static func Town.bunting_poles() -> Array[Vector2]`.
-    - `blocked()` adds each pole as a box, as it adds the sign's posts.
+    - `blocked()` adds each pole as a box, as it adds the sign's posts, with ids that come after both the verandah posts' and
+      the sign posts'.
+  - **The way out of town to the west:** both footpaths carry on as worn gravel from x 0 to about x -8, on `TownGround`'s own
+    ground, so townsfolk crossing at x -7 (Task 4) are on a track and not on bare grass. Each arriving rider's view starts
+    there. Nothing about where players can walk changes.
   - `static func TownThingsLook.flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int) -> void`.
     - It draws a sagging line of `_rod` pieces, with `many` pennants in `BUNTING`'s colours in turn, both sides.
     - `_bunting` uses it, and `bunting`'s mesh keeps exactly the AABB it has before this task. Record it in the test
@@ -592,14 +600,16 @@ func test_the_street_is_dressed(t):
       kind_of(who))`), `lead_of(who) -> int` (the pair's leader for a follower, else `who`), and `role_of(who) -> String`
       (`"pair"`, `"single"` or `"sitter"`).
   - **Where they walk** (the town's own cells):
-    - `const NORTH_WALK := 17.25`, `const SOUTH_WALK := 24.6`.
+    - `const NORTH_WALK := 17.45`, `const SOUTH_WALK := 24.6`. The north one's as near the kerb as the verandah posts allow, as
+      the painted signs hide the heads of anyone further in.
     - `lane_of(who: int) -> float`: `-0.1 + 0.2 * who / 7.0`, added to a walk line or a crossing so no two share one.
     - `const CROSSINGS: Array[float] := [-7.0]`: out past the west end, clear of anywhere a cab is in sight (call 13). It's
       outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
-    - `const AWAY_Y := 6.5`, `const BEHIND := 3.0`. Shop backs are at y 7, so a way at `AWAY_Y` keeps 0.5 off them.
-    - `away_spot(lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - BEHIND, AWAY_Y)`, behind the building west of it.
-    - `const WINDOW_Y := 16.5`. `windows() -> Array[Vector2]`: one spot at `(x + 0.5, WINDOW_Y)` for every window cell along the fronts of
+    - `const AWAY_Y := 6.5`. Shop backs are at y 7 and 8, so a way at `AWAY_Y` keeps 0.5 off them.
+    - `away_spot(who: int, lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - 2.2 - 0.45 * who, AWAY_Y)`, behind the
+      building west of it, each in their own spot so two never stand in one.
+    - `const WINDOW_Y := 16.7`. `windows() -> Array[Vector2]`: one spot at `(x + 0.5, WINDOW_Y)` for every window cell along the fronts of
       `Town.SHOPS` and `Town.FACADES`. Window cells are the front's cells other than its two end cells and its door
       cell. Only spots where `is_clear_to_stand` holds are kept, in x order. Worked out on the first call and kept in a
       `static var`.
@@ -612,21 +622,21 @@ func test_the_street_is_dressed(t):
       never makes them jump: on the north line it's the shop side, on the south line the road side (24.2 to 24.4, still
       on the footpath, which starts at y 24), and east of the leader across the road and up a lane.
   - **Stopping:**
-    - `const CHAT_APART := 0.8`, `IN_FRONT := 0.72`, `CLEAR := 0.25`.
+    - `const CHAT_APART := 0.8`, `CLEAR := 0.25`.
     - `is_clear_to_stand(at: Vector2) -> bool`: true unless its cell is a door's cell (`(door, 15)`, `(door, 16)` or
       `(door, 17)`) or in any display's `Town.front_cells`, or it's within 0.8 of an `ARRIVES` spot, or within 1.0 of the
       rank box (`Taxi.rank_box().far_from(Town.to_sim(at))`) or a keeper's spot.
     - `bench(i: int) -> int`: the bench build at `Town.BENCHES[i]`. `bench_of(lead: int, day: int) -> int`: pair 0 has
       `bench(day % 2)`, pair 2 the other.
-    - `seat_spot(build: int, place: int) -> Dictionary`: `{at, facing, high, stand}`. `at` and `facing` come from
-      `Plot.seat(build, place, false)`, `high` from `Rest.SITS[what]`, and `stand` is `Plot.off_seat(build, place,
-      IN_FRONT)`, where they stand before sitting down.
+    - `seat_spot(build: int, place: int) -> Dictionary`: `{at, facing, high, stand}`, as `Rest`'s seats are worked out: `seat =
+      Plot.seat(the build, place, false)`, then `at` is moved forward by `Rest.SITS[what][1]` the way it faces, `high` is
+      `Rest.SITS[what][0]`, and `stand` is `Plot.off_seat(the build, seat, Rest.IN_FRONT)`, where they stand before sitting.
   - **The ways:**
     - `line_y(who: int, at: Vector2) -> float`: `NORTH_WALK` for a spot with y under 21, else `SOUTH_WALK`, plus
       `lane_of(who)`.
     - `to_line(who: int, at: Vector2) -> Array[Vector2]`: from a stopping place out to its walk line, in order.
       - Inside a shop: `[at, (door + 0.5, 15.5), (door + 0.5, 16.5), (door + 0.5, line)]`.
-      - Behind the shops (y under 7): `[at, (at.x + BEHIND, AWAY_Y), (at.x + BEHIND, line)]`.
+      - Behind the shops (y under 7): `[at, (lane, AWAY_Y), (lane, line)]`, lane being the nearest of `SIDE_LANES` east of it.
       - On its line already (within 0.01): `[at]`.
       - Anywhere else (a window, a seat's stand spot): `[at, (at.x, line)]`.
     - `way(who: int, from: Vector2, to: Vector2) -> Array[Vector2]`: `to_line(from)`; if the two are on different
@@ -675,8 +685,8 @@ func test_browse_spots_are_clear(t):
 		t.ok(Townsfolk.is_clear_to_stand(spot), shop)
 
 func test_away_is_out_of_sight(t):
-	for lane in 4:
-		var spot := Townsfolk.away_spot(lane)
+	# for each who and lane:
+		var spot := Townsfolk.away_spot(who, lane)
 		t.ok(spot.y < 7.0 and Town.shop_at(spot) == "", "behind the shops")
 		t.ok(Town.SHOPS.values().any(func(shop): return shop.rect.position.x <= spot.x and spot.x < shop.rect.end.x), "a shop hides it")
 
@@ -687,7 +697,7 @@ func test_no_crossing_where_the_cab_drives(t):  # Review Focus 2
 		t.ok(x + 0.1 + Townsfolk.FOLLOWS.x + 0.25 + 0.75 < cab_west, "the crossing at %s is west of every cab (%s)" % [x, cab_west])
 
 func test_ways_keep_clear(t):  # Review Focus 2
-	var way := Townsfolk.way(4, Vector2(44.5, 24.6), Townsfolk.away_spot(3))
+	var way := Townsfolk.way(4, Vector2(44.5, 24.6), Townsfolk.away_spot(4, 3))
 	t.ok(way.any(func(at): return is_equal_approx(at.x, Townsfolk.CROSSINGS[0] + Townsfolk.lane_of(4))), "over at the west end")
 	t.ok(way_is_clear(way), "south bench to behind Bert's, 0.5 off his back wall")
 	t.ok(Townsfolk.home_hours(4, Vector2(60.0, 24.6)) < 1.5, "the longest walk home")
@@ -746,19 +756,21 @@ func test_ways_keep_clear(t):  # Review Focus 2
 **How `day_of` makes a day** (the tests don't fix the order of draws, so this is it):
 ```
 luck seeded hash([id_of(lead), day, "day"]); role = role_of(lead)
-at = away_spot(luck.randi() % 4); legs = [away from 0.0 until FROM + luck.randf_range(0.0, 0.5)]
+at = away_spot(lead, luck.randi() % 4); legs = [away from 0.0 until FROM + luck.randf_range(0.0, 0.5)]
 loop:
     t = last leg's ends
     pick = Kinds.weighted(LIKES[role], luck.randf())
     if pick == "browse" and not Town.is_open(t): pick = "window"
-    choose the stop and its stay as below; every stay is luck.randf_range(STAYS[x].x, STAYS[x].y) seconds
+    choose the stop and its stay as below, minding the time of day (F2); every stay is luck.randf_range(STAYS[x].x, STAYS[x].y) seconds
     the walk: way(lead, at, from), at speed_of(lead, (t - FROM) * Day.SECONDS_AN_HOUR); a pair goes at the slower of
         its two; arrive = t + its length / speed / Day.SECONDS_AN_HOUR
     if arrive + least stay (STAYS[x].x, or 0 for a stroll with no look) + home_hours(lead, from) > Town.SHUTS: stop
         looping (this pick doesn't fit before five)
     stay = min(stay, Town.SHUTS - home_hours(lead, from) - arrive)    # a stay that straddles five is cut short
-    add the walk leg (left out if it has no length), then the stop's leg from arrive for stay (none if no stay); at = from
-after the loop: walk to home_of(lead, at) (none if at is an away spot already), then away until 24.0
+    add the walk leg (left out if it has no length), then the stop's leg from arrive for stay (none if no stay); at = from.
+        If the stop is the very one they're at (the same seat, window, shop or out the back), there's no walk and no new
+        leg: the last leg just goes on for longer, so nobody gets up only to sit down again.
+after the loop: walk to home_of(lead, at) (none if at is an away spot already), then away until 24.0. Only the first leg and the last are "away": out the back in the day, they're standing there.
 
 the stops:
     window: stand at a random spot of windows_of(lead, day), facing -PI / 2
@@ -769,7 +781,8 @@ the stops:
         If either spot isn't is_clear_to_stand, move along x by 0.5 at a time, the way it was going, until both are.
     bench (pairs): bench_of(lead, day): leader at seat 0, follower at seat 1, from each seat's stand, for STAYS.bench
     chair (sitter): Town.on_show("camp_chair")'s seat 0, from its stand, for STAYS.chair
-    away: to a random side lane's away spot, away for STAYS.away
+    away: to a random side lane's away spot, standing there for STAYS.away, facing north, turned by up to 60 degrees either
+        way; a pair face each other, as in a chat, the follower CHAT_APART west of the leader
 ```
 - Every stop that isn't a seat or away passes `is_clear_to_stand`.
 - Because every stop ends with time to walk home at `least_speed_of`, and nobody walks slower, everyone's away by
@@ -905,13 +918,19 @@ func test_plans_are_quick(t):
   - `func TownFolk.step(seconds: float, me: Vector2, now: float, may_make := true) -> Array`.
     - `now` is `Pages.now`'s kind: `day * 24 + hour`. The hour is `fposmod(now, 24.0)` and the day `floori(now / 24.0)`.
     - It still gives the keepers' hellos, as before.
-  - `arrive()` also clears every townsperson's last drawn spot and facing, so after a long absence each is put down
+  - `arrive()` also clears every townsperson's last drawn spot and facing (before its early return once `_places` is filled), so after a long absence each is put down
     where they are now, facing their pose.
   - **Every frame, while in town:**
     - **Plans:** one townsperson's `day_of` a frame, until all eight have today's. On a new day they're made again.
     - **Dressing:** each is dressed as a keeper is, sharing the one shape a frame, with
       `person.walk_style = WalkStyle.of(Townsfolk.id_of(who), Townsfolk.kind_of(who))`.
-    - **Away:** someone whose pose is away is hidden.
+    - **Away** is only before their day starts and after they're home. Someone away is hidden once I'm at least `GOES_UNSEEN`
+      from them, as the keepers are, and at once on arriving, after a jump or as a scene starts. Until then they stand at
+      their pose. Someone whose day has started is always drawn.
+    - **Doors:** `func TownFolk.spots() -> Array`, where each townsperson drawn now is, goes to `_houses.step` with
+      `folks.spots()` while I'm in town (`view/main.gd`, beside `_highway.spots()`), so doors open for them as they do for us.
+      Check how often a door's then heard: if it's more than now and then, only doors within hearing of me should sound, by
+      whatever `Houses` does already for drivers' doors.
     - **Placing:** the rest are drawn exactly at their pose's `at`, the same on every PC.
       - Facing turns towards the pose's at `Folks.TURN_SPEED`, or is set at once when they're put down.
       - `person.sit(pose.high)` when that changes.
@@ -934,7 +953,7 @@ func test_townsfolk_walk_the_street(t):
 	var now := CabLook.view_now(land.state, main._since_clock)
 	for who in 8:
 		var pose := Townsfolk.pose(who, Townsfolk.day_of(who, land.state.day), fposmod(now, 24.0))
-		t.eq(main._town_folk.drawn_at(who) == null, pose.is_away, "who %d" % who)
+		t.ok(pose.is_away or main._town_folk.drawn_at(who) != null, "who %d" % who)
 		if not pose.is_away:
 			t.ok(main._town_folk.drawn_at(who).distance_to(pose.at) < 0.001, "who %d exactly at their pose" % who)
 	# And ten real seconds on, a frame at a time: someone who was walking has moved, and their Person's steps() went up.
@@ -973,7 +992,8 @@ func test_townsfolk_step_quickly(t):  # Review Focus 4
   expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that sends me to town at 9:30:
   - Stand still for two minutes and watch. Someone window-shops, someone goes into a shop and comes out, the couple chat
-    and sit, the sitter sits in Col's chair, and someone goes up a lane and is out of sight before they vanish.
+    and sit, the sitter sits in Col's chair, and someone goes up a lane and is behind the shop. Walk round
+    the back with the view turned (E four times): they're standing there, and nobody appears or vanishes in sight.
   - Walk into a shop where a single is browsing. Walk through a walker: they don't step aside, and you pass through.
   - From 3:45 pm, watch the street thin out, and see it empty at 5.
   - At the moment the lamps first pass 0.1 in town (about 5:02 pm), picture the street: in fair weather it's empty, and
