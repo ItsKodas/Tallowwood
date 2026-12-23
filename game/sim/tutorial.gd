@@ -190,7 +190,8 @@ static func fill_in(state: Dictionary) -> void:
 	if not guide.has("picked"):
 		guide.picked = step_of(state) > step_at("farmer") or CROPS.any(func(item): return have(state, item) > 0)
 	if not guide.has("ticks"):
-		guide.ticks = ticked(state, step_of(state))
+		# Whether there's a farmer still to come isn't known yet (Farmer.fill_in).
+		guide.ticks = [] if step_of(state) == step_at("farmer") else ticked(state, step_of(state))
 	if not guide.has("controls"):
 		guide.controls = true
 		if step_of(state) > step_at("gather"):
@@ -540,7 +541,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			if not _is_built(state, "help_wanted"):
 				return "There's no Help Wanted sign now. Build another."
 			if state.hour < Staff.APPLIES_FROM.x:
-				return "It's early. Someone will come after %s." % Day.words(Staff.APPLIES_FROM.x)
+				return "It's early. Someone will come after %d am." % int(Staff.APPLIES_FROM.x)
 			if state.hour >= Staff.APPLIES_FROM.y:
 				return "It's late. Sleep, and someone will come tomorrow."
 		"hired":
@@ -558,7 +559,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			if not _is_built(state, "fridge"):
 				return "They won't come till you've got a fridge."
 			if state.hour < Staff.APPLIES_FROM.x:
-				return "It's early. They'll come after %s." % Day.words(Staff.APPLIES_FROM.x)
+				return "It's early. They'll come after %d am." % int(Staff.APPLIES_FROM.x)
 			if state.hour >= Staff.APPLIES_FROM.y:
 				return "It's late. Sleep, and they'll come tomorrow."
 			if task.id == "farmer_met":
