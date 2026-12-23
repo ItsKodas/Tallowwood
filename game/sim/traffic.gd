@@ -3789,7 +3789,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	if one.is_empty() or one.get("tempted", false) or one.get("has_added", false):
 		return false
 	# Asked here, they aren't asked again by the same boards on their way out.
-	_pass_boards(one, till)
+	_pass_boards(one, Promotion.boards_of(state, till))
 	var meals := Promotion.lit_meals_at(state, till).filter(func(item): return not basket.has(item))
 	var meal := Promotion.pick_meal(meals, meal_roll if meal_roll >= 0.0 else _luck.randf(), Promotion.ADD_ON)
 	if meal == "" or not _sells_now(till, meal):
@@ -3832,9 +3832,9 @@ func _to_meal(shopper: Dictionary, till: int, meal: String) -> void:
 
 
 # Every board of a till has had its chance with them, so a lot of boards round one till tempt nobody more than one does.
-func _pass_boards(one: Dictionary, till: int) -> void:
+static func _pass_boards(one: Dictionary, boards: Array) -> void:
 	var passed: Dictionary = one.get_or_add("passed", {})
-	for board: int in Promotion.boards_of(_home().state, till):
+	for board: int in boards:
 		passed[board] = true
 
 
@@ -3858,6 +3858,8 @@ func _tempt_walkers() -> void:
 				squares.get_or_add(Vector2i(x, y), []).append([id, at])
 	if squares.is_empty():
 		return
+	# {till: [its boards, the meals on them]}, each looked up once however many walk by.
+	var tills := {}
 	for one in shoppers:
 		if not one.doing in ["back", "to_seat"] or not _may_be_tempted(one):
 			continue
@@ -3867,8 +3869,10 @@ func _tempt_walkers() -> void:
 			if passed.has(id) or one.at.distance_to(board[1]) > Promotion.WALK_BY_WITHIN:
 				continue
 			var till: int = on[id].till
-			_pass_boards(one, till)
-			var meal := Promotion.pick_meal(Promotion.lit_meals_at(state, till), walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
+			if not tills.has(till):
+				tills[till] = [Promotion.boards_of(state, till), Promotion.lit_meals_at(state, till)]
+			_pass_boards(one, tills[till][0])
+			var meal := Promotion.pick_meal(tills[till][1], walk_roll if walk_roll >= 0.0 else _luck.randf(), Promotion.WALK_BY)
 			if meal != "" and _stops_for(one, till, meal):
 				break
 
