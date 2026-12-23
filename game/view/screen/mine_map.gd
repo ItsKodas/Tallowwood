@@ -183,14 +183,15 @@ func _draw_things() -> void:
 	for cell: Vector2i in old:
 		if not seen.has_point(cell) or not Mine.is_floor(cell):
 			continue
-		var way: Vector2i = Plot.SIDES[old[cell].y]
 		var middle := Vector2(cell) + Vector2.ONE * 0.5
 		match old[cell].x:
 			OldWorks.RAILS, OldWorks.SLEEPERS:
+				var way: Vector2i = Plot.SIDES[old[cell].y]
 				_draw_rails(cell, [way, -way], old[cell].x == OldWorks.RAILS)
 			OldWorks.TIMBER:
 				if _tile >= SHAPES_FROM:
-					_box(middle + Vector2(way) * 0.35, Vector2(0.7, 0.7) - Vector2(way).abs() * 0.5, TIMBER)
+					var against := Vector2(Plot.SIDES[old[cell].y])
+					_box(middle + against * 0.35, Vector2(0.7, 0.7) - against.abs() * 0.5, TIMBER)
 			OldWorks.STONES:
 				if _tile >= SHAPES_FROM:
 					_box(middle + Vector2(-0.2, 0.1), Vector2.ONE * 0.2, STONES)
