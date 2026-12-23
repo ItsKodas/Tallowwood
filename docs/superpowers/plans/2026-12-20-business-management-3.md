@@ -62,8 +62,9 @@ Tools, planks, raw pastries and town goods can be on a till, but no driver comes
   thing pulls nobody and has one reason, the first that applies: `"closed"` (the whole stop), `"unsold"` (no finished
   till lists it), `"off"` (every finished till that lists it is closed: switched off, or its front's walled in) or `"out"`.
   Goods and dishes alike.
-- **Can feed** (`Traffic.can_feed`) is looser, for people already here: `READY` or `MAKE`, or a plate of it in hand near the
-  till. It ignores open and shut, so closing lets down nobody who's already queueing.
+- **Can feed** (`Traffic.can_feed`) is looser, for people already here: `READY` or `MAKE`, or it's in the fryer (cooking,
+  or hanging hot), or a plate of it's in hand within `MealOrders.HELD_WITHIN` of the till. It ignores open and shut, so
+  closing lets down nobody who's already queueing.
 
 ### State, changes and requests
 
@@ -175,19 +176,25 @@ True when some station could make the order's dish and someone here would. It fo
   - a Prep hand whose post is the station;
   - a Whatever's needed hand: at Take and serve, one who `covers` the till; at Take orders only, one whose `works_in` is
     `ANYWHERE` or the station's `Zones.kitchen_zone`;
-  - a Counter hand who `covers` the till. Hands keeping a till make a dish when nobody else can.
+  - a Counter hand who `covers` the till. Hands keeping a till make a dish when nobody else can. At Take orders only, not while
+    a Whatever's needed hand here covers the till too: `_call_keeper` leaves it to that hand, even one whose Works in doesn't
+    reach the table. (That gap is older, and stays.)
 
 ### A4. `sim/traffic.gd`: what's lit, and pulling drivers in
 
 - `work_out_lit()`: `Promotion.lit(state, carried_goods(), _home().staff.could_make_now)`, sent only when it differs from
-  `state.promo_lit`. Sets `_lit_goods` every time (host only). Called last in `step`'s once-a-second block (312–320), and
+  `state.promo_lit`. Sets `_lit_goods` every time (host only), `_sign_x` (`sign_at`), and with a good lit `_reads_early`: the
+  kinds in `KINDS` with a bay they could use (`Parking.has_usable`, which keeps the land's bays until something's built) or,
+  for `USES_SPACES`, a car space with a way in and out. Called last in `step`'s once-a-second block (312–320), and
   by the two requests.
 - Rolls for scripts to force, beside `else_roll` (209), each `-1.0` for luck: `sign_roll`, `came_for_roll`.
 - **`hurried`**: set in `add` (1140) on a near-side car with `kind == ""` that drew no wants and isn't resting. Everything
   else that calls `add` (staff, trucks, the ambulance, `add_hungry`, `call_in`) passes a kind, so is never hurried.
 - `_may_read_sign(vehicle) -> bool`, cheapest first: `hurried`; `_lit_goods` isn't empty; `sign_at` isn't null and the car
-  is ahead of it by less than `READS_FROM`. It must not call `_can_decide`, `_sign_ahead` or `Parking.usable`, which go
-  through every build. It's a new last `elif` in `_drive`'s DRIVING chain (1296), calling `_think_about_stopping`.
+  is ahead of it by less than `READS_FROM`, or its kind is in `_reads_early` and `x < Plot.SIZE.x + DECIDES_BEFORE`. That's
+  where `_can_decide` has everyone else decide: any later and the car park or bays up the road are behind them. It must not
+  call `_can_decide`, `_sign_ahead` or `Parking.usable`, which go through every build, so it reads what `work_out_lit` last
+  had. It's a new last `elif` in `_drive`'s DRIVING chain (1296), calling `_think_about_stopping`.
 - `_think_about_stopping` (1568): take the "on offer, with a till for it" filter out as a Callable, `is_sold`. After it
   gives `wanted`, and before `vehicle.wants = []`, call `wanted = _sign_pull(vehicle, wanted, is_sold)`.
 - `_sign_pull(vehicle, wanted, is_sold) -> Array`:
@@ -198,7 +205,8 @@ True when some station could make the order's dish and someone here would. It fo
     `_pick_wants()` if the car was hurried, so "Anything else?" can apply.
 - `_send_in` (2714) and `_join_queue` (569) copy `for_sign` to the shopper.
 - **A pulled driver buys one or two of a promoted pastry** (`PASTRIES_FOR_SIGN := [1, 2]` in `Promotion`), not the two to
-  six an ordinary buyer does. It holds only for the baked pastry in `for_sign`: other goods, their other wants, and
+  six an ordinary buyer does. That's times the square root of `more_hands()`, rounded (`Promotion.pastries_for_sign`): 1 or 2
+  alone, 1 or 3 with four here, 2 or 3 with six. Everything else grows by `more_hands()` in full. It holds only for the baked pastry in `for_sign`: other goods, their other wants, and
   drivers who were stopping anyway buy as they always do.
 
 ### A5. `sim/traffic.gd`: paying, and the let-down
@@ -209,12 +217,15 @@ True when some station could make the order's dish and someone here would. It fo
 - `_let_down(shopper, item)`: out of any line (`_off_the_line`), says `SIGN_SAID % said_words(item)`, adds one to
   `today.let_down[item]`, and `_head_back`. It isn't giving up.
 - Goods. `_find_goods` (2769): `for_sign` set and not in the offer any more: `_let_down`, and look for nothing else.
+  If the whole stop closed while they parked, they leave as anyone does there, saying and counting nothing.
   `_pick_up` (2864), `sold_out` (3013) and `_pay_at_box`: where they say `OUT` to someone whose `item == for_sign`, count the
   let-down and say `SIGN_SAID` instead. Anyone else still hears "Oh, you're out".
 - Dishes. `_queues` (590): just before a front customer's meal ticket is made, if `for_sign` is what they ordered and
   `can_feed` is false, `_let_down` and make no ticket. Once there's a ticket, step 2's rules hold.
-- `can_feed(till, dish)` and `_plate_near(till, dish)`: one of us within `SERVES_WITHIN` of the till with
-  `Service.in_hand(person, dish) > 0`, or a walker carrying it who `Staff.is_servable`.
+- `can_feed(till, dish)` and `_plate_near(till, dish)`: one of us within `MealOrders.HELD_WITHIN` of the
+  till, awake and not knocked out (`Service._can_bring`), with more in `Service.in_hand(person, dish)` than they're bringing to
+  orders, or a walker that near carrying it for nobody's order who `Staff.is_servable`. In `can_feed` only, a fryer in
+  `MealOrders.makers_for` with the dish cooking (not burnt) or hanging hot counts too (`Frying.has_coming`).
 
 ### A6. `sim/traffic.gd`: promoted dishes
 
@@ -249,7 +260,12 @@ Two notes in `noted` after `"no_way"`, read with `report.get` so old reports sti
   not. With a second till open that lists it: lit, or `"out"` with none left.
 - **Make it:** a promoted garden salad with makings and no plate is dim with nobody hired, and lights with a Prep hand at
   that table, a Whatever's needed hand covering the till, or only a Counter hand at it. Hot chips never light that way.
-- **Closing while someone queues** for a promoted dish: they're still served.
+- **Closing while someone queues** for a promoted dish: they're still served. Closing while a pulled goods driver parks: they
+  leave, with nothing said or counted.
+- **A car park up the road:** with the roadside marked No parking and a car park near the far edge, a pulled car or ute books a
+  space, as an ordinary one does. Caravans and semis still decide 32 tiles from the sign, unless there's a bay for them.
+- **A plate on its way:** a friend 8 tiles off with the last salad: the driver at the front gets a ticket. Asleep, knocked out or
+  31 tiles off: let down.
 - **No sign:** take it down with things promoted: nobody's pulled, and the list stays.
 - **Old saves and joiners:** a save with no `promotes` opens with `[]`, one with rubbish in it opens tidied, and a PC that
   joins has the same `promotes`, `promoted_by` and `promo_lit` as the host.
@@ -552,6 +568,8 @@ Reviewers advise; the owner decides. **New or changed on 23 December** is marked
 same 1 in 12, so the dearest wins the sign's three places. At two to six each, three pies at dusk could bring $230 to $340
 an hour, against about $30 for everyday goods. At one or two they bring about $85, less than half of it if the bakery
 can't keep up: still the best line for the most work, but not ten times the rest. *Undo:* drop `PASTRIES_FOR_SIGN`.
+With more friends here it grows by the square root of `more_hands()`. With six, a driver spends about $113 on the dearest pies,
+against $72 to $80 on flour or pineapples. Left at one or two it'd be $68, less than flour for far more work.
 Cheaper goods pulling more often is the other way to even it out.
 
 **Raised by the reviewers, not built here:**
