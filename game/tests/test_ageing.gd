@@ -48,15 +48,15 @@ func test_unstamped_gets_stamped(t):
 	_reset()
 
 
-func test_lettuce_rots_after_three_days(t):
+func test_lettuce_rots_after_six_days(t):
 	begin()
 	_at(1, 23.0)
 	var id := crate_of([{"item": "lettuces", "count": 3}])
 	land.ageing.run()
-	_at(3, 23.0)
-	t.eq(land.ageing.run(), 0, "nothing rotten two days on")
-	t.eq(slot_of(id).item, "lettuces", "still lettuces at day 3, 23:00")
-	_at(4, 23.0)
+	_at(6, 23.0)
+	t.eq(land.ageing.run(), 0, "nothing rotten five days on")
+	t.eq(slot_of(id).item, "lettuces", "still lettuces at day 6, 23:00")
+	_at(7, 23.0)
 	t.eq(land.ageing.run(), 3, "three rotted")
 	t.eq(slot_of(id), {"item": "rotten_food", "count": 3}, "rotten food in the same slot, the same count")
 	t.eq(land.today.rotted, 3, "counted for today")
@@ -174,7 +174,7 @@ func test_clients_follow_the_clock(t):
 func test_moving_food_is_rated_again(t):
 	kitchen()
 	_at(2, 12.0)
-	# Half its 96 shelf hours left, so half of 192 in a fridge.
+	# 48 shelf hours left, and a fridge doubles what's left.
 	var slots: Array = Bag.empty(Things.BUILDS.fridge.slots)
 	slots[0] = {"item": "tomatoes", "count": 2, "day": 1, "off": 108.0, "at": "shelf"}
 	land.set_build(fridge, {"slots": slots})
@@ -204,7 +204,7 @@ func test_piles_age_on_the_ground(t):
 	land.change({"do": "build", "id": id, "build": {"what": "pile", "cell": Vector2i(30, 14), "turn": 0, "left": 0, "slots": [{"item": "radishes", "count": 6}]}})
 	land.ageing.run()
 	t.eq(slot_of(id).get("at"), "shelf", "")
-	_at(5, 10.0)
+	_at(8, 10.0)
 	land.ageing.run()
 	t.eq(slot_of(id), {"item": "rotten_food", "count": 6}, "a pile of rotten food")
 	_reset()
@@ -222,7 +222,7 @@ func test_stocker_loads_get_stamped(t):
 	land.staff.walkers.append(walker)
 	land.take_changes()
 	land.ageing.run()
-	t.eq(walker.loads[0].get("like"), {"day": 1, "off": 143.0, "at": "shelf"}, "an unstamped load is stamped for a shelf")
+	t.eq(walker.loads[0].get("like"), {"day": 1, "off": 215.0, "at": "shelf"}, "an unstamped load is stamped for a shelf")
 	t.eq(walker.loads[1].like, stamped, "a stamped one is left, even past its hour: loads only get stamped")
 	t.ok(not walker.loads[2].has("like"), "wood never ages")
 	t.eq(land.take_changes(), [], "loads are the host's own: nothing's sent")
@@ -238,7 +238,7 @@ func test_step_runs_once_an_hour(t):
 	land.ageing.step(Day.SECONDS_AN_HOUR - 2.0)
 	t.ok(not slot_of(id).has("off"), "not yet")
 	land.ageing.step(1.0)
-	t.eq(slot_of(id).get("off"), 106.0, "after a game hour of play, on the clock as it is")
+	t.eq(slot_of(id).get("off"), 178.0, "after a game hour of play, on the clock as it is")
 	land.set_build(id, {"slots": [{"item": "lettuces", "count": 3}, null, null, null]})
 	# Everyone asleep early, so the hours fly by.
 	land.state.hour += 1.0

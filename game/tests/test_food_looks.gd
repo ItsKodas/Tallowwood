@@ -41,7 +41,7 @@ func test_a_tomato_on_the_turn_says_so(t):
 
 func test_an_unstamped_tomato_reads_fresh(t):
 	var tip := _tip({"item": "tomatoes", "count": 1})
-	t.ok("Good for about 4 more days." in tip, tip)
+	t.ok("Good for about 7 more days." in tip, tip)
 
 
 func test_rotten_food_says_so(t):

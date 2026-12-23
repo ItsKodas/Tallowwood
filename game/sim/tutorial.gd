@@ -122,7 +122,7 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "served", "words": "Click the bell to serve it", "needs": ["ordered"], "mark": {"does": "use", "what": "bell"}}]},
 	{"id": "pick", "title": "Pick your own crop", "about": "From here on you grow your own. Water them every day, and radishes are ready first.", "tasks": [
 		{"id": "picked", "words": "Click a ripe crop to pick it", "mark": {"does": "pick"},
-			"tip": "Vegies last about twice as long in the fridge."}]},
+			"tip": "Salad vegies last twice as long in the fridge."}]},
 ]
 
 # The controls, before the crew's list, once the day's started and there's something to control. Everyone does their own, on
@@ -467,7 +467,8 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"kitchen":
 			return KITCHEN.all(func(what): return _is_built(state, what))
 		"farmer":
-			return Farmer.has_been(state)
+			# Whoever's made a salad already doesn't have to wait for them. They still come.
+			return Farmer.has_been(state) or made
 		"pick":
 			return is_done(state, "picked")
 		"salad":
@@ -538,7 +539,9 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 		"came":
 			if not _is_built(state, "help_wanted"):
 				return "There's no Help Wanted sign now. Build another."
-			if state.hour < Staff.APPLIES_FROM.x or state.hour >= Staff.APPLIES_FROM.y:
+			if state.hour < Staff.APPLIES_FROM.x:
+				return "It's early. Someone will come after %s." % Day.words(Staff.APPLIES_FROM.x)
+			if state.hour >= Staff.APPLIES_FROM.y:
 				return "It's late. Sleep, and someone will come tomorrow."
 		"hired":
 			if state.get("applicant", {}).is_empty():
@@ -549,13 +552,16 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 		"glass":
 			if state.money < glass_cost():
 				return "Glass costs $%d, delivered. Click the honesty box to bank its money." % glass_cost()
-		"farmer_came":
+		"farmer_came", "farmer_met":
+			if Farmer.waiting_id(state) != 0:
+				return ""
 			if not _is_built(state, "fridge"):
-				return "You need a fridge first."
-			if not Farmer.is_about(state.hour):
+				return "They won't come till you've got a fridge."
+			if state.hour < Staff.APPLIES_FROM.x:
+				return "It's early. They'll come after %s." % Day.words(Staff.APPLIES_FROM.x)
+			if state.hour >= Staff.APPLIES_FROM.y:
 				return "It's late. Sleep, and they'll come tomorrow."
-		"farmer_met":
-			if Farmer.waiting_id(state) == 0:
+			if task.id == "farmer_met":
 				return Farmer.GONE
 		"picked":
 			return _crop_line(state)
