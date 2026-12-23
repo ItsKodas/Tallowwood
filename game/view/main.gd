@@ -5,7 +5,7 @@ extends Control
 
 # Starts a game from the command line, for testing. Friends' copies don't have it.
 # What F says at the road sign: it opens Y on the Sign tab. And at a menu board, which opens it on its till's card.
-const SIGN_HINT := "Open, close or name the place"
+const SIGN_HINT := "Name the place, or pick what it promotes"
 const BOARD_HINT := "Click to choose its meal"
 # At a till that takes orders, and to a waiting customer. "the" fits every dish's name, so there's no a or an to get wrong.
 const TAKE_ORDER := "Take the order"

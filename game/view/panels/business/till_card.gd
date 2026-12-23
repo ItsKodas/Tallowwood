@@ -352,7 +352,7 @@ func _board(id: int, meal: String, called: String) -> Control:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var name: String = Things.ITEMS[meal].name if meal != "" else NO_MEAL
 	var is_long := name.length() > LONG_NAME
-	var parts := [{"words": name if not is_long else Promotion.said_words(meal).left(1).to_upper() + Promotion.said_words(meal).substr(1), "size": WORDS}]
+	var parts := [{"words": name if not is_long else Promotion.short_name(meal), "size": WORDS}]
 	if meal != "":
 		parts.push_front({"icon": meal})
 	var button := ChunkyButton.new(parts, _open_board.bind(id))

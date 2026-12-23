@@ -126,7 +126,12 @@ static func _build(what: String) -> Array:
 
 # How far down the screen the hint comes, or 0 when there's none.
 func bottom() -> float:
-	return _note.get_global_rect().end.y if _note.is_visible_in_tree() else 0.0
+	return box().end.y
+
+
+# Its line's box, or an empty one while it says nothing. The guide itself covers the window.
+func box() -> Rect2:
+	return _note.get_global_rect() if _note.is_visible_in_tree() else Rect2()
 
 
 func show_state(state: Dictionary, corner: Rect2) -> void:

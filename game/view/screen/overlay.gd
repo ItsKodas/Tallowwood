@@ -48,6 +48,16 @@ const RING_REACH := 4.0
 const SAYS_FOR := 5.0
 const SAYS_WIDTH := 220.0
 const COUNTER_NEAR := 7.0
+# The road sign's words, and a menu board's, on a tag over it while I'm this many tiles away or less: theirs are too small to read.
+# The sign's shows before F does anything there. A board's is only as near as its hint, as boards stand where we serve.
+const SIGN_NEAR := 5.5
+const BOARD_NEAR := 3.2
+# How high over the ground the tag's foot is, just clear of the top of each.
+const SIGN_HIGH := 2.15
+const BOARD_HIGH := 1.05
+const READ_PAD := Vector2(8.0, 5.0)
+const READ_GAP := 2.0
+const ME_HIGH := 1.7
 
 # For beside the pointer, or "".
 var note := ""
@@ -67,6 +77,16 @@ var _way_out_shown := -1
 var _way_out_since := 0.0
 # Its pixels for each way it points, as GuideMarks.arrow_pixels has them.
 var _way_out_arrows := {}
+# Where I was and what was built when I last looked for something to read, and the sign or board that is, or 0.
+var _read_from := []
+var _reads := 0
+# What the sign's tag keeps clear of, as drawn this frame.
+var _drawn: Array[Rect2] = []
+# Where the tag is, and how far that has it from its place over the sign.
+var _read_rect := Rect2()
+var _read_moved := Vector2.ZERO
+# Drawn after everything else is in its place, and under all of it.
+var _read_tag := ReadTag.new(self)
 
 
 func _init(main: Main) -> void:
@@ -74,6 +94,7 @@ func _init(main: Main) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(_read_tag)
 
 
 func clear() -> void:
@@ -112,9 +133,11 @@ func _process(delta: float) -> void:
 		if _sayings[id].left <= 0.0:
 			_sayings.erase(id)
 	queue_redraw()
+	_look_for_words()
 
 
 func _draw() -> void:
+	_drawn.clear()
 	if not Session.is_in():
 		return
 	var brush := Brush.new(self)
@@ -154,6 +177,7 @@ func _draw() -> void:
 		_draw_counters(brush)
 		var tags: Array[Rect2] = []
 		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
+		_drawn.append_array(tags)
 		_draw_rings(brush)
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
@@ -161,7 +185,9 @@ func _draw() -> void:
 			continue
 		var tip := _main.screen.on_screen(head)
 		var room := Brush.note_size(_sayings[id].words, SAYS_WIDTH)
-		brush.speech(_sayings[id].words, Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room), tip.x)
+		var bubble := Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room)
+		brush.speech(_sayings[id].words, bubble, tip.x)
+		_drawn.append(bubble.grow_side(SIDE_BOTTOM, brush.each * 3.0))
 	for one in _floating:
 		var gone: float = 1.0 - one.left / SECONDS
 		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)
@@ -453,6 +479,9 @@ func _draw_rings(brush: Brush) -> void:
 		if mark.is_ticketed:
 			# No icon beside it, so the ring comes down to just over their head, clear of the ticket above the counter.
 			middle = Brush.snapped_on(self, tip - Vector2(0.0, 6.0 + ring / 2.0))
+		else:
+			_drawn.append(Rect2(corner, icon.get_size() * brush.each))
+		_drawn.append(Rect2(middle - Vector2.ONE * ring / 2.0, Vector2.ONE * ring))
 		# A pixel-crisp arc, as many dots as the patience left. Each dot is a plain draw_rect on purpose: Brush.box would give
 		# each dot an edge and a weave.
 		for dot in ring_dots(middle, mark.share, brush.each):
@@ -491,12 +520,14 @@ func _draw_counters(brush: Brush) -> void:
 			var corner := (at - room * Vector2(0.5, 1.0)).round()
 			brush.box(Rect2(corner, room), Color("f4ecd8"), Color("8a6a4a"))
 			brush.line(parts, corner + Vector2(8.0, 5.0), Brush.DARK)
+			_drawn.append(Rect2(corner, room))
 	if waiting > 0 and not is_near:
 		var words := [{"words": "%d waiting at the %s" % [waiting, "bell" if at_bells else "counter"]}]
 		var room := brush.line_size(words) + Vector2(20.0, 12.0)
 		var corner := Vector2(((size.x - room.x) / 2.0), Hud.MARGIN).round()
 		brush.box(Rect2(corner, room))
 		brush.line(words, corner + Vector2(10.0, 6.0))
+		_drawn.append(Rect2(corner, room))
 
 
 # What a ticket says: the dish or goods, and on an order ticket whose dish is Out of it there, Out of that, in the CLOSED
@@ -550,6 +581,7 @@ func _draw_open(brush: Brush) -> void:
 		var room := _sign_at(brush, sign.foot, why, sign.says == "")
 		var words := _sign_words(sign.says == "")
 		brush.box(room, BOARD_OPEN if sign.says == "" else BOARD_CLOSED, Color("f4ecd8"))
+		_drawn.append(room)
 		var wide := brush.line_size(words)
 		brush.line(words, room.position + Vector2(roundf((room.size.x - wide.x) / 2.0), 4.0))
 		if why != "":
@@ -605,3 +637,178 @@ func _draw_benches(brush: Brush) -> void:
 		brush.line(parts, (at - brush.line_size(parts) * Vector2(0.5, 1.0)).round())
 		if is_going:
 			WorkBar.paint(self, Rect2((at + Vector2(-BAR.x / 2.0, 3.0)).round(), BAR), Making.share(work))
+		var room := brush.line_size(parts).max(Vector2(BAR.x, 0.0))
+		_drawn.append(Rect2(at - room * Vector2(0.5, 1.0), room + Vector2(0.0, BAR.y + 3.0)))
+
+
+# What's near enough to read, looked for again only once I've moved or something's been built. The tag's only drawn while there's
+# something, and not in build mode or behind a panel, as order marks aren't.
+func _look_for_words() -> void:
+	var is_out: bool = not Session.is_in() or not _main.is_at_stop() or _main.build_mode.is_on or _main.panel != null
+	if is_out:
+		_reads = 0
+		_read_from = []
+	else:
+		var lit: Dictionary = Session.state.get("promo_lit", Promotion.NOTHING_LIT)
+		var boards := Promotion.boards(Session.state)
+		if _read_from.is_empty() or _read_from[0] != _main.folks.spot or not is_same(_read_from[1], boards) or not is_same(_read_from[2], lit):
+			_read_from = [_main.folks.spot, boards, lit]
+			_reads = to_read(Session.state, _main.folks.spot, _main.can_see)
+	var is_shown := _reads != 0
+	if is_shown or _read_tag.visible:
+		_read_tag.visible = is_shown
+		_read_tag.queue_redraw()
+
+
+# The road sign or the menu board near enough to someone at this spot to read, the nearest if there's more than one, or 0. Never a
+# blank board: its hint says what to do.
+static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
+	var best := 0
+	var least := INF
+	var on: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards
+	var ids := Promotion.boards(state).map(func(one): return one.id).filter(func(id): return on.has(id))
+	var sign := Promotion.sign_id(state)
+	if sign != 0:
+		ids.append(sign)
+	for id: int in ids:
+		if not state.builds.has(id):
+			continue
+		var far := Plot.far_from(spot, Plot.area(state.builds[id]))
+		if far <= (SIGN_NEAR if id == sign else BOARD_NEAR) and far < least and can_see.call(Plot.middle_of(state.builds[id])):
+			best = id
+			least = far
+	return best
+
+
+# What the tag over a sign or a board says, a line each, as Brush.line's parts. The sign's is its top line, then what it promotes:
+# bright when it's lit, or faint with why. Closed, it's all dim and CLOSED says why, as on the sign itself.
+static func words_on(state: Dictionary, id: int) -> Array:
+	if state.builds[id].what == "menu_board":
+		var on: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards.get(id, {})
+		return [] if on.is_empty() else [_read_line(on.meal, on.lit, Promotion.board_dim_words(state, id))]
+	var is_closed: bool = state.get("is_closed", false)
+	var promotes: Array = state.get("promotes", [])
+	var out := []
+	var promo := 0
+	for row: Dictionary in Builds.sign_rows(state):
+		match row.kind:
+			"promo", "promo_dim":
+				var item: String = promotes[promo]
+				promo += 1
+				out.append(_read_line(item, row.kind == "promo", "" if is_closed else Promotion.dim_words(state, item)))
+			"closed":
+				out.append([{"words": row.text, "tint": PlainLook.RATINGS.poor}])
+			"name", "open":
+				out.append([{"words": row.text}])
+	return out
+
+
+static func _read_line(item: String, is_lit: bool, why: String) -> Array:
+	var out := [{"words": Promotion.short_name(item), "size": Brush.WORDS - 1, "tint": Brush.LIGHT if is_lit else Chunky.FAINT.darkened(0.15)}]
+	if why != "":
+		out.append({"words": why, "size": Brush.WORDS - 1, "tint": News.COLORS[News.WARNING]})
+	return out
+
+
+func _draw_words(on: CanvasItem) -> void:
+	# Taken down, or friends have come in, since I last looked.
+	if _reads == 0 or not Session.is_in() or not Session.state.builds.has(_reads):
+		return
+	var build: Dictionary = Session.state.builds[_reads]
+	var lines := words_on(Session.state, _reads)
+	var middle := Plot.middle_of(build)
+	var foot := _main.screen.on_screen(Vector3(middle.x, SIGN_HIGH if build.what == "sign" else BOARD_HIGH, middle.y))
+	var land := Rect2(Vector2.ZERO, Vector2(size.x, _main.hud.bar_room().position.y))
+	if lines.is_empty() or not land.has_point(foot):
+		return
+	var brush := Brush.new(on)
+	var sizes := lines.map(func(line): return brush.line_size(line))
+	var room := Vector2.ZERO
+	for one: Vector2 in sizes:
+		room = Vector2(maxf(room.x, one.x), room.y + one.y + READ_GAP)
+	room += READ_PAD * 2.0 - Vector2(0.0, READ_GAP)
+	var covers := _drawn.duplicate()
+	covers.append_array(_corners())
+	covers.append(_me())
+	# Nor over the very thing it's for.
+	var area := Rect2(Plot.area(build))
+	var from := _main.screen.on_screen(Vector3(middle.x, 0.0, middle.y))
+	var wide := absf((_main.screen.on_screen(Vector3(area.end.x, 0.0, middle.y)) - from).x)
+	covers.append(Rect2(from.x - wide, foot.y + brush.each * 2.0 + 1.0, wide * 2.0, from.y - foot.y))
+	var home := Rect2((foot - room * Vector2(0.5, 1.0)).round(), room.round())
+	var rect := clear_spot(home, land.grow(-brush.each * 2.0), covers, brush.each * 2.0, _read_moved)
+	_read_rect = rect
+	_read_moved = rect.position - home.position
+	brush.box(rect, Brush.DARK, STORE_EDGE)
+	var y := rect.position.y + READ_PAD.y
+	for i in lines.size():
+		brush.line(lines[i], Vector2(roundf(rect.position.x + (rect.size.x - sizes[i].x) / 2.0), y))
+		y += sizes[i].y + READ_GAP
+
+
+# Where my character is on the screen: a tag never hides me while I walk about behind it.
+func _me() -> Rect2:
+	var spot: Vector2 = _main.folks.spot
+	var feet := _main.screen.on_screen(Vector3(spot.x, 0.0, spot.y))
+	var head := _main.screen.on_screen(Vector3(spot.x, ME_HIGH, spot.y))
+	var wide := (feet.y - head.y) * 0.5
+	return Rect2(feet.x - wide / 2.0, head.y, wide, feet.y - head.y)
+
+
+# Everything of the screen's own round the edges that's showing now.
+func _corners() -> Array[Rect2]:
+	var out := arrow_covers()
+	if _main._guide.box().has_area():
+		out.append(_main._guide.box())
+	for one: Control in [_main.guide_card, _main.orders_list, _main.people_list]:
+		if one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	return out
+
+
+# The nearest place to home, inside land, that covers none of these, this far off each. moved is how far off it was last time:
+# it stays there while that's still clear and home isn't, or it would jump from side to side. With nowhere clear it's home, under
+# whatever's there.
+static func clear_spot(home: Rect2, land: Rect2, covers: Array[Rect2], gap: float, moved := Vector2.ZERO) -> Rect2:
+	var most := (land.end - home.size).max(land.position)
+	home.position = home.position.clamp(land.position, most)
+	var near: Array[Rect2] = []
+	# What's further off than this can't matter: there's room beside anything nearer.
+	var reach := home.grow_individual(home.size.x * 2.0, home.size.y * 3.0, home.size.x * 2.0, home.size.y * 3.0)
+	for one in covers:
+		if one.grow(gap).intersects(reach):
+			near.append(one.grow(gap - 0.1))
+	var is_clear := func(at: Vector2) -> bool: return not near.any(func(one): return one.intersects(Rect2(at, home.size)))
+	if is_clear.call(home.position):
+		return home
+	var xs := [home.position.x]
+	var ys := [home.position.y]
+	for one in near:
+		xs.append_array([one.position.x - home.size.x, one.end.x])
+		ys.append_array([one.position.y - home.size.y, one.end.y])
+	var best := home.position
+	var least := INF
+	for x: float in xs:
+		for y: float in ys:
+			var at := Vector2(x, y)
+			var far := at.distance_to(home.position)
+			if at.distance_to(home.position + moved) < gap * 4.0:
+				far *= 0.7
+			if far < least and at == at.clamp(land.position, most) and is_clear.call(at):
+				best = at
+				least = far
+	return Rect2(best, home.size)
+
+
+class ReadTag extends Control:
+	var _overlay: Overlay
+
+	func _init(overlay: Overlay) -> void:
+		_overlay = overlay
+		show_behind_parent = true
+		visible = false
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func _draw() -> void:
+		_overlay._draw_words(self)

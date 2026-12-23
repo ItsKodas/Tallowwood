@@ -47,6 +47,7 @@ const FILLINGS_SAID := 2
 # See sign_at.
 static var _sign_index: Variant = null
 static var _sign_at: Variant = null
+static var _sign_id := 0
 # See boards.
 static var _boards_index: Variant = null
 static var _boards := []
@@ -135,6 +136,12 @@ static func sign_words(item: String) -> String:
 # The same, as someone says it, and on the morning card.
 static func said_words(item: String) -> String:
 	return sign_words(item).to_lower()
+
+
+# The same, as it starts a line on a tag or a button: "Chicken & pumpkin pies".
+static func short_name(item: String) -> String:
+	var words := said_words(item)
+	return words.left(1).to_upper() + words.substr(1)
 
 
 # One of it: "chicken & pumpkin pie", "garden salad", "loaf of bread".
@@ -258,6 +265,14 @@ static func dim_words(state: Dictionary, item: String) -> String:
 	return DIM_WORDS.get(state.get("promo_lit", NOTHING_LIT).dim.get(item, ""), "")
 
 
+# Why a menu board's dim, as dim_words is for the sign. It only shows what its till lists, so that's never the reason.
+static func board_dim_words(state: Dictionary, board: int) -> String:
+	var on: Dictionary = state.get("promo_lit", NOTHING_LIT).boards.get(board, {})
+	if on.is_empty() or on.lit or not state.builds.has(on.till):
+		return ""
+	return DIM_WORDS["closed" if state.get("is_closed", false) else "out" if Tills.is_open(state, on.till) else "off"]
+
+
 # The x of the finished road sign's middle, or null. There's only ever one (Homestead.ONE_SIGN). Every car going by asks, so
 # it's kept until a build's put up, moved, finished or taken down, which makes a new Zones index.
 static func sign_at(state: Dictionary) -> Variant:
@@ -265,11 +280,19 @@ static func sign_at(state: Dictionary) -> Variant:
 	if not is_same(_sign_index, index):
 		_sign_index = index
 		_sign_at = null
-		for build: Dictionary in state.builds.values():
+		_sign_id = 0
+		for id: int in state.builds:
+			var build: Dictionary = state.builds[id]
 			if build.what == "sign" and build.left <= 0:
 				_sign_at = Plot.middle(Plot.area(build)).x
+				_sign_id = id
 				break
 	return _sign_at
+
+
+# The finished road sign, or 0.
+static func sign_id(state: Dictionary) -> int:
+	return _sign_id if sign_at(state) != null else 0
 
 
 # What a menu board can show: a dish, bread or a pastry, and a real one, as is_baked only looks at how the name starts. Raw food,
