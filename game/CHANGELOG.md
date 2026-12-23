@@ -7,8 +7,10 @@ version, and the title screen says which one you've got.
 
 **Building**
 
-- Build mode no longer has a Plan side. Whatever you put down gets built as soon as your character can, and until then it waits
-  as a plan, as it did in Build.
+- Build mode no longer has a Plan side. Your character builds what you put down. If you're short of something it waits as a
+  plan, and gets built when you're in build mode with the goods on you or in storage nearby.
+- After you load a game or join one, what you'd put down and not finished goes back on your jobs when you first open build mode.
+- Pointing at a plan says when it's already on your jobs.
 - The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
 - Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
   mode key on Tab, it stays on C.

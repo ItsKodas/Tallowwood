@@ -62,6 +62,7 @@ func open() -> void:
 	# Anything can have changed while I was away, and the whole list is mine to do again.
 	_main.worker.jobs.clear_budget()
 	_main.worker.jobs.wake_all()
+	_main.worker.take_up()
 	_main.tray.visible = true
 	_main.tray.show_counts(_main.tray_counts())
 	pick_tool(PLACE)

@@ -126,19 +126,20 @@ func test_i_opens_and_closes_the_backpack(t):
 	close_main()
 
 
-func test_tab_in_build_mode_flips_plan_and_build(t):
+func test_tab_in_build_mode_swaps_the_kind(t):
+	PieceKinds.forget()
 	await open_main()
 	tap(KEY_B)
 	await frames()
 	t.ok(main.build_mode.is_on, "B opens build mode")
-	var was: bool = main.build_mode.is_build
+	main.build_mode.pick("timber_wall", true)
+	await frames()
 	tap(KEY_TAB)
 	await frames()
-	t.eq(main.build_mode.is_build, not was, "Tab flips Plan and Build")
+	t.eq(main.hands.what, "stone_wall", "Tab swaps the kind")
 	t.eq(main.panel, null, "and opens no phone")
-	tap(KEY_TAB)
-	await frames()
-	t.eq(main.build_mode.is_build, was, "and flips back")
+	main.hands.stop()
+	PieceKinds.forget()
 	tap(KEY_B)
 	await frames()
 	t.ok(not main.build_mode.is_on, "out of build mode")

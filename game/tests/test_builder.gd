@@ -665,17 +665,6 @@ func test_a_move_held_up_waits_and_tries_again(t):
 	t.eq(land.state.builds[crate].cell, Vector2i(22, 8), "then it goes")
 
 
-# On the Plan side, a move I plan is left for whoever does it: it doesn't go on my jobs.
-func test_a_move_planned_on_the_plan_side_isnt_my_job(t):
-	begin()
-	var crate := put_crate(Vector2i(16, 8))
-	var sam := hire(SAM)
-	plan_move(SAM, crate, Vector2i(0, 6))
-	for change in land.take_changes():
-		sam[0].heard(change, true, false)
-	t.eq(sam[0].jobs.list, [], "")
-
-
 # A move held up by someone sitting on it waits without pulling my character away from the floors after it, again and
 # again: it's tried again once there's nothing else to do.
 func test_a_held_up_move_doesnt_pull_me_off_other_jobs(t):
@@ -798,4 +787,3 @@ func test_fetches_again_for_the_rest(t):
 	work(STEP)
 	t.eq(land.state.plans.size(), 0, "all built")
 	t.ok(sam[1].asked.filter(func(one): return one.action == "fetch").size() >= 2, "more than one trip")
-

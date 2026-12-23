@@ -67,7 +67,7 @@ func test_picking_keeps_placing(t):
 	main._pointer = main.get_viewport_rect().size / 2.0
 	await frames(2)
 	t.ok(main.hands.cursor.begins_with(Things.HAMMER), "a hammer: %s" % main.hands.cursor)
-	t.eq(main.hands.note, Things.BUILDS.crate.name, "")
+	t.ok(main.hands.note.begins_with(Things.BUILDS.crate.name), main.hands.note)
 	main.hands.press(true)
 	await frames(2)
 	main.hands.press(false)

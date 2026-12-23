@@ -218,6 +218,5 @@ func test_caps_built_once_follow_a_rebind_while_alive(t):
 	t.ok(phone.has({"key": "O"}), "the Phone button says my key: %s" % str(phone))
 	t.ok(top.has({"key": "U"}), "the Top-down cap says my key")
 	t.ok(hud._pages.parts.has({"key": "Tab"}), "and the Phone button goes back")
-	t.eq(tray._flips[0].parts, [{"key": "Tab"}], "and so does the flip")
 	tray.free()
 	close_main()

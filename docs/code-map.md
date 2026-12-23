@@ -131,8 +131,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
   it. `next_id` numbers builds, planned builds, orders and strings of lights together.
 - `people` (`{name: {look, bar, pack, asleep, here, ...}}`). Anyone who's ever been here stays in it, with `here` false
   while away.
-- Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`, and
-  take-down marks in `marks`.
+- Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`.
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
@@ -156,9 +155,9 @@ apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `P
 This follows a click in build mode, from the mouse to every PC's screen.
 
 **1. Opening build mode.** R reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
-`hands.in_build`, shows the `BuildTray`, and picks the Place tool. Build mode has two sides, kept in `BuildMode.is_build`
-and copied to `hands.is_build_side`. On the Plan side you only plan. On the Build side your character also walks over and
-does the work.
+`hands.in_build`, shows the `BuildTray`, and picks the Place tool. Your character walks over and builds what you put down,
+and what can't be built yet waits as a plan. The first time it opens after you join, `worker.take_up()` puts your own
+unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
@@ -171,15 +170,14 @@ plans a move.
 - Placing: `Hands._step_placing()` works out why it can't go there with `why_not()`. That uses the same static checks the
   host uses, such as `Homestead.why_not_there()` and `Homestead.can_afford()`, so the ghost and the note are right before
   anything is sent. In build mode a placement is a plan (`would_plan()`, `_plans_from_afar()`), so a click sends
-  `Session.ask("want", _to)`. On the Build side it first tells `worker` (the `Builder`) to expect the plan, so it becomes
-  a job. The exception is a radio or bell on a table or window ledge on the Build side, which sends `place` straight away.
+  `Session.ask("want", _to)`. It first tells `worker` (the `Builder`) to expect the plan, so it becomes
+  a job. The exception is a radio or bell on a table or window ledge, which sends `place` straight away.
 - Taking down: Del (the `delete_picked` action) or the selection card's button calls `Hands.delete_selection()`, which
-  runs `Selection.to_clear()` on what's selected. On the Plan side that marks or unmarks with `Session.ask("mark", ...)` or
-  `Session.ask("unmark", ...)`. On the Build side it adds `Jobs.TAKE_DOWN` jobs instead.
+  runs `Selection.to_clear()` on what's selected. That cancels plans at once and adds `Jobs.TAKE_DOWN` jobs for the rest.
 - Other things work the same way. Walls and floors are drawn by `Drafting`, which sends `plan` or `plan_these`, and
   `Builder` then sends `build_piece`. String lights send `hang`.
 
-**4. Jobs (Build side only).** `Builder` walks my character into reach and swings the hammer. As each blow lands,
+**4. Jobs.** `Builder` walks my character into reach and swings the hammer. As each blow lands,
 `Builder._ask()` sends the request for that job, with the tag `"job:<serial>"`. A planned build sends `start`, a half
 built one `hammer`, and a take-down `take_down`. Once a planned build appears on the land, `Jobs.prune()` turns its job
 into a `FINISH` job, which sends `hammer`.
@@ -224,7 +222,6 @@ what kind. For example:
 
 - `{"do": "wanted", "id": 12, "want": {...}}` adds a plan, and `"want": null` removes it.
 - `{"do": "build", "id": 12, "build": {...}}` puts up or changes a build, and `"build": null` takes it away.
-- `{"do": "marks", "keys": [...], "on": true, "by": "Sam"}` sets or clears take-down marks.
 - Some changes are only news and alter nothing, like `placed` and `removed`, so everyone hears who did what.
 
 **9. Sending it.** Each frame, `Session._step_host()` ticks the world, then `_tell_changes()` takes the waiting changes
@@ -233,7 +230,7 @@ with `world.take_changes()`. It sends them to everyone in `changes` messages, up
 
 **10. Every PC hears it.** On anyone else's PC, `Session._hear_host()` gets `changes`, applies each with
 `Homestead.apply(state, change)`, then emits `Session.changed`. So when `changed` fires, `state` already has the change, on
-every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a build, `_crosses` redraws marks, and
+every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a build, and
 `worker.heard()` lets my jobs see what's done. Other panels listen to `Session.changed` themselves, and the map looks at
 `state` a few times a second while it's open.
 
