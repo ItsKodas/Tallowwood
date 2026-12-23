@@ -13,7 +13,8 @@ func test_town_fits_the_drawn_frame(t):
 		t.ok(id >= Town.FIRST_ID, "build %d is numbered on its own" % id)
 	for edge in layout.walls:
 		t.ok(Edges.is_edge(edge), "wall %s is on an edge" % edge)
-		t.ok(Edges.sides(edge).all(func(cell): return Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell)), "wall %s is inside" % edge)
+		# The closed fronts stand at the very ends, so their end walls are along the town's edge.
+		t.ok(Edges.sides(edge).any(func(cell): return Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell)), "wall %s is inside" % edge)
 		t.ok(Pieces.goes_at(layout.walls[edge].what, edge), "a %s goes at %s" % [layout.walls[edge].what, edge])
 	for cell in layout.roofs:
 		t.ok(Rect2i(Vector2i.ZERO, Town.SIZE).has_point(cell), "roof %s inside" % cell)
@@ -83,7 +84,7 @@ func test_shops_and_hours(t):
 
 func test_the_street(t):
 	var street := Town.street()
-	t.eq(street.facades, [], "every front on the street is a shop now")
+	t.eq(street.facades, Town.FACADES, "a closed front at each end of the street")
 	t.eq(street.gums.size(), 4)
 	# The sign's on the grass across from the rank, off the road and the footpaths, and nobody walks through its posts.
 	t.eq(street.sign, Town.SIGN)
@@ -125,9 +126,13 @@ func test_arrival_spots_are_clear_and_apart(t):
 			t.ok(Town.ARRIVES[i].distance_to(Town.ARRIVES[j]) >= Taxi.LANDS_APART, "%s and %s apart" % [Town.ARRIVES[i], Town.ARRIVES[j]])
 
 
-func test_five_shops_and_no_closed_fronts(t):
+func test_five_shops_and_two_closed_fronts(t):
 	t.eq(Town.SHOPS.keys(), ["lornas", "berts", "rays", "cols", "dots"])
-	t.eq(Town.FACADES, [])
+	t.eq(Town.FACADES.map(func(one): return [one.rect, one.words]), [[Rect2i(0, 8, 4, 8), "BARBER"], [Rect2i(60, 8, 4, 8), "DRAPER"]])
+	for facade in Town.FACADES:
+		for key in Town.SHOPS:
+			t.ok(not facade.rect.intersects(Town.SHOPS[key].rect), "%s clear of %s" % [facade.words, key])
+		t.eq(Town.shop_at(Vector2(facade.rect.get_center())), "", "nobody goes in")
 	t.eq([Town.SHOPS.rays.rect, Town.SHOPS.cols.rect, Town.SHOPS.dots.rect], [Rect2i(40, 8, 8, 8), Rect2i(4, 8, 12, 8), Rect2i(50, 8, 10, 8)])
 	for shop in TownStock.BUSINESSES:
 		var phone: Dictionary = Pages.BUSINESSES[TownStock.BUSINESSES[shop]]
@@ -175,6 +180,9 @@ func test_painted_names_fit(t):
 		var width := float(Town.SHOPS[shop].rect.size.x)
 		var lines := TownGround.sign_lines(Town.painted(shop), width)
 		t.ok(TownGround.words_dot(lines[1], width, TownGround.SIGN_TO - TownGround.SIGN_FROM) >= TownGround.WORDS_LEAST, shop)
+	for facade in Town.FACADES:
+		t.eq(TownGround.sign_lines(facade.words, 4.0), ["", facade.words])
+		t.ok(TownGround.words_dot(facade.words, 4.0, TownGround.SIGN_TO - TownGround.SIGN_FROM) >= TownGround.WORDS_LEAST, facade.words)
 	t.eq(TownGround.sign_lines(Town.painted("rays"), 8.0), ["", "RAY'S RADIO"], "the kookaburra keeps Ray's false front")
 	t.eq(Town.painted("lornas"), "LORNA'S SIGNS & NEON", "a shop with no painted words has its name")
 

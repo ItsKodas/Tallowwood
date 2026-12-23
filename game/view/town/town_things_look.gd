@@ -167,6 +167,9 @@ const BUNTING := [Color("d94a3d"), Color("ffd45c"), Color("5f9fe0"), Color("4fa7
 const BUNTING_HIGH := 1.5
 const BUNTING_SAG := 0.15
 const PENNANTS := 9
+# A pennant's half width and how far it hangs, and how thick its line is, for each unit from one to the next.
+const PENNANT := Vector2(0.36, 0.2 * PENNANTS / 1.9)
+const PENNANT_LINE := 0.012 * PENNANTS / 1.9
 const AWNING_FRONT := 1.9
 const AWNING_BACK := 1.6
 # Dot's.
@@ -1495,21 +1498,25 @@ static func _bunting(blocks: Blocks) -> void:
 	for x in [-end, end]:
 		blocks.box(Vector3(x, BUNTING_HIGH / 2.0, 0.0), Vector3(0.04, BUNTING_HIGH, 0.04), Paint.TIMBER)
 		blocks.box(Vector3(x, 0.03, 0.0), Vector3(0.1, 0.06, 0.1), Paint.TIMBER_SHADE)
-	var sag := func(x: float) -> float: return tied - BUNTING_SAG * (1.0 - pow(x / end, 2.0))
+	flags(blocks, Vector3(-end, tied, 0.0), Vector3(end, tied, 0.0), BUNTING_SAG, PENNANTS)
+
+
+# A line of many pennants, their colours in turn, from one end to the other and sagging this far in the middle. The pennants
+# and the line are as big as there's room for, so a longer line with bigger gaps has bigger flags.
+static func flags(blocks: Blocks, from: Vector3, to: Vector3, sag: float, many: int) -> void:
+	var on_line := func(share: float) -> Vector3: return from.lerp(to, share) + Vector3.DOWN * sag * (1.0 - pow(share * 2.0 - 1.0, 2.0))
+	var each := from.distance_to(to) / many
+	var thick := each * PENNANT_LINE
 	var pieces := 12
 	for i in pieces:
-		var a: float = -end + i * end * 2.0 / pieces
-		var b: float = a + end * 2.0 / pieces
-		_rod(blocks, Vector3(a, sag.call(a), 0.0), Vector3(b, sag.call(b), 0.0), 0.012, Color("2a2438"), 0.012)
-	var each := end * 2.0 / PENNANTS
-	for i in PENNANTS:
-		var middle: float = -end + (i + 0.5) * each
-		var half := each * 0.36
-		var corners := [Vector3(middle - half, sag.call(middle - half), 0.0), Vector3(middle + half, sag.call(middle + half), 0.0),
-			Vector3(middle, sag.call(middle) - 0.2, 0.0)]
+		_rod(blocks, on_line.call(float(i) / pieces), on_line.call(float(i + 1) / pieces), thick, Color("2a2438"), thick)
+	var out := Vector3.UP.cross(to - from).normalized()
+	for i in many:
+		var corners := [on_line.call((i + 0.5 - PENNANT.x) / many), on_line.call((i + 0.5 + PENNANT.x) / many),
+			on_line.call((i + 0.5) / many) + Vector3.DOWN * each * PENNANT.y]
 		var color: Color = BUNTING[i % BUNTING.size()]
-		blocks.face(corners, Vector3.FORWARD, color)
-		blocks.face(corners, Vector3.BACK, color.darkened(0.08))
+		blocks.face(corners, out, color)
+		blocks.face(corners, -out, color.darkened(0.08))
 
 
 # A canvas awning on four poles, higher at the front, with a red stripe and a scalloped valance along its front edge and a

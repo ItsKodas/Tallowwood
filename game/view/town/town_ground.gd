@@ -2,9 +2,9 @@ class_name TownGround
 extends Node3D
 
 # Tallowwood's main street, round the shops Houses and Builds draw from Town.layout(): the ground, the kerbs, verandahs on
-# timber posts under low iron roofs, the painted fronts above them, the neon kookaburra on Ray's front, the
-# TALLOWWOOD sign, the gums, and the bush round the town. It's all made once, the first time it's shown, since the street
-# never changes. Everything's in the town's own cells.
+# timber posts under low iron roofs, the painted fronts above them, the neon on Ray's front and the barber's, the bunting
+# across the street, the TALLOWWOOD sign, the gums, and the bush round the town. It's all made once, the first time it's shown,
+# since the street never changes. Everything's in the town's own cells.
 
 # How far the ground and the bush go on past the town, in cells.
 const AROUND := 40.0
@@ -38,12 +38,23 @@ const IRON_STRIP := 0.12
 const KERB_COLOR := Color("b9b2a4")
 # How each front's painted: the board, its trim and the words, and the iron over it. By its x.
 const FRONTS := {
+	0: {"board": Color("f4ecd8"), "trim": Color("2c3f5a"), "words": Color("b8352c"), "iron": RED_IRON},
 	4: {"board": Color("e8dcc0"), "trim": Color("8c3b2e"), "words": Color("7a2e24"), "iron": RED_IRON},
 	18: {"board": Color("4f7f78"), "trim": Color("e8dcc0"), "words": Color("f4ecd8"), "iron": IRON},
 	28: {"board": Color("c9a46a"), "trim": Color("6b4a2e"), "words": Color("4a3020"), "iron": IRON},
 	40: {"board": Color("9fb8c4"), "trim": Color("f4ecd8"), "words": Color("2c3f5a"), "iron": IRON},
 	50: {"board": Color("8fb573"), "trim": Color("f4ecd8"), "words": Color("2f4a2a"), "iron": IRON},
+	60: {"board": Color("d8c39a"), "trim": Color("6e4526"), "words": Color("4a3020"), "iron": IRON},
 }
+# A neon sign on a closed front is one of Lorna's this much bigger, with its foot this high, so it fills the raised middle.
+const CLOSED_NEON_BIGGER := 1.6
+const CLOSED_NEON_FROM := 2.78
+# A string of bunting across the street: how far it sags, how many flags it has, and how high its pole is.
+const ACROSS_SAG := 0.35
+const ACROSS_FLAGS := 24
+const ACROSS_POLE := 2.95
+# Both footpaths carry on out of town to the west as worn gravel, to about this x.
+const TRACK_TO := -8.0
 # A road sign's green, light enough to read as green at midday, with cream letters, on posts this high.
 const SIGN_BOARD := Color("52a774")
 const SIGN_EDGE := Color("f4ecd8")
@@ -82,6 +93,8 @@ var _fronts := {}
 # [[mesh, transform]] of what could cover someone: the fronts and the trees.
 var _covers := []
 var _glow: MeshInstance3D
+# The lit parts of the neon on closed fronts.
+var _lit: Array[Node3D] = []
 
 
 func _init() -> void:
@@ -101,14 +114,24 @@ func show_street(street: Dictionary) -> void:
 	_fronts.clear()
 	_covers.clear()
 	_glow = null
+	_lit.clear()
 	_street = street
 	_ground(street)
 	var blocks := Blocks.new()
 	_kerbs(blocks, street)
 	_sign(blocks, street.sign)
+	for x in Town.BUNTING_ACROSS:
+		var string := MeshInstance3D.new()
+		string.name = "Across%d" % int(x)
+		string.mesh = across(x)
+		add_child(string)
+	for pole in Town.bunting_poles():
+		blocks.box(Vector3(pole.x, ACROSS_POLE / 2.0, pole.y), Vector3(Town.BUNTING_POLE.x, ACROSS_POLE, Town.BUNTING_POLE.y), Paint.TIMBER)
 	add_child(blocks.node())
 	for facade in street.facades:
 		_front(facade.rect, facade.words)
+		if facade.has("neon"):
+			_neon(facade.rect, facade.neon)
 	for key in Town.SHOPS:
 		_front(Town.SHOPS[key].rect, Town.painted(key))
 	if street.get("neon") is Rect2i and _fronts.has(street.neon):
@@ -122,12 +145,16 @@ func soak(amount: float) -> void:
 
 
 # Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen, and the neon on
-# Ray's front goes with it. The neon glows at night.
+# Ray's front goes with it. So does the closed front beside Col's or Dot's: it's under the same roof, which comes off both. All
+# the neon glows at night.
 func step(me: Vector2, lamps: float) -> void:
+	var mine: Array = _fronts.keys().filter(func(rect: Rect2i) -> bool: return Rect2(rect).has_point(me))
 	for rect: Rect2i in _fronts:
-		_fronts[rect].visible = not Rect2(rect).has_point(me)
+		_fronts[rect].visible = not mine.any(func(one: Rect2i) -> bool: return one.grow(1).intersects(rect))
 	if _glow != null:
 		_glow.visible = lamps > 0.1
+	for lit in _lit:
+		lit.visible = lamps > 0.1
 
 
 # The lights it throws at night, as LampList wants them: the neon on the footpath, unless it's hidden with Ray's front.
@@ -157,6 +184,7 @@ func _ground(street: Dictionary) -> void:
 	_material.set_shader_parameter("north_path", _rect(paths[0]))
 	_material.set_shader_parameter("south_path", _rect(paths[1]))
 	_material.set_shader_parameter("size", Vector2(Town.SIZE))
+	_material.set_shader_parameter("track_to", TRACK_TO)
 	_material.set_shader_parameter("gravel", ImageTexture.create_from_image(gravel_of(street)))
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2.ONE * PIECE
@@ -291,6 +319,26 @@ func _kookaburra(rect: Rect2i) -> void:
 	_glow.position = Vector3(middle_x, FRONT_MIDDLE - 0.06 - KOOKABURRA.size() * NEON_DOT / 2.0, wall + FRONT_OUT + 0.3)
 	_glow.visible = false
 	front.add_child(_glow)
+
+
+# One of Lorna's neon signs, up on the raised middle of a closed front as the kookaburra is on Ray's, facing the street. It
+# lights up at night but throws no light.
+func _neon(rect: Rect2i, item: String) -> void:
+	var neon := TownThingsLook.make(item)
+	neon.name = item.to_pascal_case()
+	neon.position = Vector3(rect.position.x + rect.size.x / 2.0, CLOSED_NEON_FROM, rect.end.y + FRONT_OUT + FRONT_THICK / 2.0 + Things.BUILDS[item].foot.y / 2.0 * CLOSED_NEON_BIGGER)
+	neon.rotation.y = PI
+	neon.scale = Vector3.ONE * CLOSED_NEON_BIGGER
+	(_fronts[rect] as Node3D).add_child(neon)
+	_lit.append(neon.get_node("Lit"))
+
+
+# The bunting across the street at this x, its line and flags: from the top of the verandah's sign to the top of its pole. It's
+# made of what people are: as bright on the side in the shade, which the camera sees first, and it never goes thin over them.
+static func across(x: float) -> Mesh:
+	var blocks := Blocks.new()
+	TownThingsLook.flags(blocks, Vector3(x, SIGN_TO - 0.05, Town.POST_Y + 0.08), Vector3(x, ACROSS_POLE, Town.BUNTING_POLE_Y), ACROSS_SAG, ACROSS_FLAGS)
+	return blocks.mesh(Blocks.person())
 
 
 # TALLOWWOOD in cream on a road-sign green board with a cream edge, on two posts at Town.SIGN, facing the town's camera
