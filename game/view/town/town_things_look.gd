@@ -1048,8 +1048,10 @@ static func _school_bell(blocks: Blocks) -> void:
 
 # A roo crossing sign: a black roo leaping on a yellow diamond, on a steel post, the board knocked a bit crooked.
 static func _roo_sign(blocks: Blocks) -> void:
-	var middle := 1.565
-	blocks.box(Vector3(0.0, 0.9, 0.025), Vector3(0.055, 1.8, 0.045), Paint.STEEL)
+	# No taller, as for the traffic light below.
+	var middle := 1.43
+	var post := 1.665
+	blocks.box(Vector3(0.0, post / 2.0, 0.025), Vector3(0.055, post, 0.045), Paint.STEEL)
 	var from := blocks.size()
 	var diamond := Basis(Vector3.BACK, PI / 4.0)
 	var side := 0.66 / sqrt(2.0)
@@ -1135,9 +1137,11 @@ static func _post_box(blocks: Blocks) -> void:
 
 # A railway crossing sign: two white boards edged in red, crossed on a steel post.
 static func _crossing_sign(blocks: Blocks) -> void:
-	var middle := 1.41
+	# No taller, as for the traffic light above.
+	var middle := 1.37
+	var post := 1.62
 	var board := Vector2(0.94, 0.16)
-	blocks.box(Vector3(0.0, 0.83, 0.03), Vector3(0.055, 1.66, 0.045), Paint.STEEL)
+	blocks.box(Vector3(0.0, post / 2.0, 0.03), Vector3(0.055, post, 0.045), Paint.STEEL)
 	for i in 2:
 		var lean := Basis(Vector3.BACK, PI / 4.0 if i == 0 else -PI / 4.0)
 		var at := Vector3(0.0, middle, -0.002 - i * 0.022)

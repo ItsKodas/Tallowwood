@@ -34,7 +34,8 @@ finds grow from 20 to 30, and his ordinary pieces from 3 to 8, so his shelves ke
 - **The street stays fixed data:** `Town.FACADES` (two closed fronts at the ends), `Town.ON_SHOW` (a camp chair) and
   `Town.BUNTING_ACROSS` (two strings of flags over the road).
 - **Bert's is still `state.town`, with no new fields.** The ten new finds join the pool by being in `TownStock.FINDS`.
-  On a change day, ordinary pieces swap for ones not on show whenever fewer than `CHANGES` finds go up.
+  On a change day, ordinary pieces swap for ones not on show whenever fewer than `CHANGES` finds go up, and one on a shelf
+  swaps whenever no shelf has changed.
 
 **Tech Stack:** Godot 4.8, GDScript, gl_compatibility. Checked with throwaway scripts (see Checks).
 
@@ -128,8 +129,11 @@ copies them into the spec as "Calls made for town step 3 (23 December 2026)". Ea
    - *Undo:* `TownStock.FINDS`. Bought items stay in saves under their ids, so add rather than remove.
 9. **Bert's ordinary pieces grow from 3 to 8, and they change on change days.**
    - Counting only the finds put up that morning: when fewer than `CHANGES` go up, the oldest ordinary pieces swap for
-     ones not on show, until `CHANGES` slots have changed. A swap never counts as a new thing on the morning card.
-   - *Why:* the outline gain "so his shelves vary once the finds are found". Today nothing changes once they're gone.
+     ones not on show, until `CHANGES` slots have changed. If no shelf has changed by then, the oldest ordinary piece on a
+     shelf swaps too, even if it's the third change. A swap never counts as a new thing on the morning card.
+   - *Why:* the outline gain "so his shelves vary once the finds are found". Today nothing changes once they're gone. The
+     shelf's own swap is for a crew who've bought every small find while big ones are left: two big finds a change day go
+     up on the floor spots, and the three shelves would sit still.
    - *Undo:* the ordinary swap in `TownTrade.morning`.
 10. **Speed.**
     - No host work, no network, and nothing at all while nobody's in town.
@@ -284,16 +288,20 @@ The revised plan was re-checked and judged ready to build. These six points bind
     - it counts only the finds put up this morning. Sold slots refilled with `ordinary_for` don't count.
     - If that's fewer than `TownStock.CHANGES`, the slots holding an ordinary piece whose `since` isn't tomorrow,
       oldest `since` first, then lowest slot,
-    - each take `ordinary_for(town.shown)`, with `since` set to tomorrow,
+    - each take the next piece along in `ORDINARY` that isn't on show (`ordinary_for`), with `since` set to tomorrow,
     - until finds plus swaps make `CHANGES`.
+    - Then, if no find went up on a shelf and no ordinary piece swapped on one, the oldest ordinary piece on a shelf whose
+      `since` isn't tomorrow swaps too, even if that makes three changes. A sold shelf's refill doesn't count as a change.
+      Shelves holding only finds stay as they are.
+    - A swap takes a piece that wasn't on show today. When there's none left, it takes one that came down this morning.
     - The return value is still the finds put up, so the morning card never names a swap.
 
 | Item id | Name | Price | Big | Size, foot | Line |
 |---|---|---|---|---|---|
 | `find_roo_sign` | Old roo sign | 55 | yes | 1×1, 0.7×0.12 | Stood on the range road till a log truck clipped it. |
 | `find_hand_pump` | Hand pump | 65 | yes | 1×1, 0.5×0.5 | Pumped bore water for a farmhouse up the range. |
-| `find_traffic_light` | Old traffic light | 90 | yes | 1×1, 0.4×0.4 | Hung over the only crossroads in town till '91. |
-| `find_post_box` | Old post box | 75 | yes | 1×1, 0.5×0.5 | Stood at the crossroads, emptied every Tuesday. |
+| `find_traffic_light` | Old traffic light | 90 | yes | 1×1, 0.4×0.4 | Stood at the only crossroads in town till '91. |
+| `find_post_box` | Old post box | 75 | yes | 1×1, 0.5×0.5 | Stood outside the pub, emptied every Tuesday. |
 | `find_crossing_sign` | Old crossing sign | 60 | yes | 1×1, 0.8×0.12 | Warned the road of the cane train till the mill shut. |
 | `find_lunch_tin` | Old lunch tin | 25 | no | 1×1, 0.3×0.2 | Went to the cane fields every day for forty years. |
 | `find_fruit_crate` | Old fruit crate | 25 | no | 1×1, 0.5×0.34 | Carried pineapples down to the rail siding. |
@@ -393,18 +401,18 @@ func test_a_day_off_changes_nothing(t):
 
 **The looks** (One Dusk: `Blocks` boxes, tubes, lumps and lofts in flat colours, front to −z, the middle of its cells at
 0, 0). Colours are new constants in `TownThingsLook` unless they're from `Paint` or steps 1 and 2.
-- **Old roo sign** (1.9 high): a `Paint.STEEL` post, with a yellow diamond board `ROO_YELLOW := Color("e8b830")` 0.66
-  across on top, edged in `Color("2a2438")`, a black roo leaping on it in pixel rows as the kookaburra is, and the board
-  tilted 6° where the truck clipped it.
+- **Old roo sign** (1.76 high, as anything over 1.77 is cut off on Bert's floor spots): a `Paint.STEEL` post, with a
+  yellow diamond board `ROO_YELLOW := Color("e8b830")` 0.66 across on top, edged in `Color("2a2438")`, a black roo
+  leaping on it in pixel rows as the kookaburra is, and the board tilted 6° where the truck clipped it.
 - **Hand pump** (1.0 high): on a squat `Paint.TIMBER` stand, a cast-iron body (a tube) in `PUMP_GREEN :=
   Color("3f6b4a")`, a spout curving out front, and a long `Paint.IRON` handle angled up behind.
-- **Old traffic light** (2.2 high): a `Paint.STEEL` pole, with a dark housing `Color("2e2a2c")` 0.3×0.8×0.25 at the top
-  and three round lenses under little hoods: dull red `Color("8a3a32")`, amber `Color("a8862e")` and green
-  `Color("3f7a4a")`. Never lit: `lit_mesh` and `light_of` give nothing for it.
+- **Old traffic light** (1.76 high, for the same reason): a `Paint.STEEL` pole, with a dark housing `Color("2e2a2c")`
+  0.3×0.8×0.25 at the top and three round lenses under little hoods: dull red `Color("8a3a32")`, amber `Color("a8862e")`
+  and green `Color("3f7a4a")`. Never lit: `lit_mesh` and `light_of` give nothing for it.
 - **Old post box** (1.15 high): a pillar (a tube 0.4 across) in `PHONE_RED` with a domed loft cap, a dark slot near the
   top, and a small cream `Paint.CHINA` plate below it with no words.
-- **Old crossing sign** (1.8 high): two white boards `Color("f4ecd8")` crossed in an X, each edged in `Color("c8402f")`,
-  on a `Paint.STEEL` post, with no words.
+- **Old crossing sign** (1.76 high, for the same reason): two white boards `Color("f4ecd8")` crossed in an X, each edged
+  in `Color("c8402f")`, on a `Paint.STEEL` post, with no words.
 - **Old lunch tin** (0.18 high): a `TIN` box with a domed lid, a wire handle on top and a dent on one side.
 - **Old fruit crate** (0.3 high): `Paint.TIMBER` slats with dark gaps, a faded orange label `Color("e0a040")` on the end
   with no words, and a pineapple top's spiky green tuft peeking out.
