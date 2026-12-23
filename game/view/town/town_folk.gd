@@ -21,6 +21,9 @@ const HELLO_WITHIN := 4.0
 # Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish. So do the townsfolk,
 # once they're out the back for the night.
 const GOES_UNSEEN := 18.0
+# A keeper breathes and shifts about while I'm in their shop or this near them. There's no seeing one from further off than that,
+# but through an open door.
+const MOVES_WITHIN := 6.0
 # A townsperson who's moved further than this in one frame is put down there, and it isn't counted as walking.
 const SNAP := 1.0
 # In game hours. The clock going back by less than this is a friend's PC a little ahead of the host as its change arrives, so
@@ -64,7 +67,7 @@ var _unposed := {}
 var _frame := 0
 # The shops whose keeper has said hello this visit.
 var _greeted := {}
-# Who's gone home for the night.
+# Which keepers have gone home. They're back when the shops open.
 var _gone := {}
 # Each memory I've heard a keeper say, [shop, by, item, day], so it's said to me once. This PC's own, for the session: never
 # saved or sent.
@@ -166,7 +169,7 @@ func spots() -> Array:
 	return _drawn.values().map(func(one): return one.pose.at)
 
 
-# Once a frame, with where I am and the clock, as Pages.now has it: the keepers breathe and shift as anyone standing does, and
+# Once a frame, with where I am and the clock, as Pages.now has it: any keeper near me breathes and shifts as anyone standing does, and
 # the townsfolk go about their day. may_make is whether a shape may be made this frame, when nobody else has. Gives
 # [[who, words]] for each keeper who says hello now.
 func step(seconds: float, me: Vector2, now: float, may_make := true) -> Array:
@@ -186,19 +189,38 @@ func step(seconds: float, me: Vector2, now: float, may_make := true) -> Array:
 	_plan_one(day)
 	for who: int in _townsfolk:
 		_step_one(who, day, hour, seconds, me)
+	if Town.is_open(hour):
+		_gone.clear()
 	for id in _people:
-		_pose(_people[id], _places[id].at, _places[id].facing, seconds, me)
-		if not Town.is_open(hour) and me.distance_to(_places[id].at) >= GOES_UNSEEN:
-			_gone[id] = true
-		_people[id].visible = not _gone.has(id)
+		_keep_shop(id, hour, seconds, me)
 	if not Town.is_open(hour):
 		return out
 	for id in KEEPERS:
 		var shop: String = KEEPERS[id]
-		if not _greeted.has(shop) and _people.has(id) and me.distance_to(_places[id].at) <= HELLO_WITHIN and Town.shop_at(me) == shop:
+		if _greeted.has(shop) or not _people.has(id) or not _people[id].visible:
+			continue
+		if me.distance_to(_places[id].at) <= HELLO_WITHIN and Town.shop_at(me) == shop:
 			_greeted[shop] = true
 			out.append([id, hello_for(Session.state, shop, Session.me, randi(), _heard)])
 	return out
+
+
+# One of the keepers. Away from me they're left standing as they were, and carry on from there when I'm back: given all the time
+# they'd missed at once, they'd jump straight into a stretch. They finish what they're at first, so nobody's left with a hand in
+# the air or their eyes shut.
+func _keep_shop(id: String, hour: float, seconds: float, me: Vector2) -> void:
+	var person: Person = _people[id]
+	var at: Vector2 = _places[id].at
+	if not Town.is_open(hour) and me.distance_to(at) >= GOES_UNSEEN:
+		_gone[id] = true
+	if _gone.has(id):
+		person.visible = false
+		return
+	var manner := person.manner
+	var is_busy := manner.idle != "" or manner.is_blinking() or manner.face() != "plain"
+	if is_busy or Town.shop_at(me) == KEEPERS[id] or me.distance_to(at) <= MOVES_WITHIN:
+		_pose(person, at, _places[id].facing, seconds, me)
+	person.visible = true
 
 
 # Works out one more of their days, if any's still to do.
