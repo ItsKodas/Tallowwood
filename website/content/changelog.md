@@ -106,7 +106,8 @@ Tallowwood.exe.
 - The lettering on Wal's cab hung off the end of its roof light on one side.
 - If you got to town before nine, the shopkeepers didn't turn up at all.
 
-**Old saves** open as they are. Your stockpiles keep what's in them, and your tools become copper ones.
+**Old saves** open as they are. Your stockpiles keep what's in them, and your tools become copper ones. Any bell you're carrying
+turns into planks, and staff who shared a name get a last name.
 
 ## 0.11.0 (22 December 2026)
 
