@@ -532,3 +532,19 @@ changes go at the top of that file.
 
 Plans and designs are records of what was planned at the time. Things changed as they were built and tested, so not
 everything in them is in the game. The code is the truth.
+
+## Copper and bronze
+
+- `Things.kind_of(item)` says which tool something is: a bronze pickaxe's kind is `pickaxe`. Everything that asks for a tool, and the
+  work friends are sent, goes by kind (`Carry.has_tool`). The starting three keep their ids and are copper. `Things.swings(what, tool)`
+  is how many swings something takes, for the host and the hands alike, and `Things.sweep_of(tool)` how far a scythe reaches.
+- `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, what one takes, and `is_mine_open`, the one place that says whether the
+  mine's open. `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
+  no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.
+- `Scrap` has tin as well as copper: a mug or a plate, with a roll and a daily count of its own (`state.scrap_came.tin`).
+- `Smelting` and `Furnaces`: a furnace's `pot` for a tool has `by`, whoever put the mould in, and `casting` is the one tool cooling in its
+  mould, `{item, by, at}`. Anyone can do the melting and pouring. `furnace_break` by anyone but `by` is refused unless `sure`,
+  which `Main._break_out` sends once they've said so. A furnace with a casting in it can't be moved or taken down.
+- `Sharpening` and `Anvils`: the rough tool stays in the bag, and a person's `sharpened` is how many taps each has had. `hands_on` has the
+  tool's `item` too, so everyone sees it on the anvil. The last tap swaps it for the copper one, in the same slot. `AnvilStrip` and
+  `AnvilBoard` are the work itself.

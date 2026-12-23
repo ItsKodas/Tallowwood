@@ -16,6 +16,7 @@ const TELLS_EVERY := 3
 const TELLS_AFTER := 0.5
 const STAYS := "It stays in your bag, so you can stop any time"
 const SWAPPED := "It's where your copper one was"
+const IN_BAG := "It's in your bag"
 
 var id: int
 # The rough tool I'm on.
@@ -28,6 +29,8 @@ var _about := Chunky.paragraph(STAYS, LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
 var _icon := TextureRect.new()
 var _is_mine := false
+# Whether there's a copper one on me for it to take the place of.
+var _has_copper := false
 var _waited := 0.0
 # How many taps the host was last told of, and how long ago.
 var _told := 0
@@ -51,6 +54,7 @@ func _init(build_id: int, rough: String, play := Callable()) -> void:
 	board.tapped.connect(_on_tap)
 	_told = Sharpening.taps(Session.state.people[Session.me], item)
 	board.start(Bronze.kind_of(item), _told)
+	_has_copper = Carry.count(Session.state.people[Session.me], Bronze.kind_of(item)) > 0
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	var right := Chunky.stack([_icon, done], 8)
 	super([Chunky.row([left, Chunky.stack([Chunky.label("Sharpen the edge", Brush.WORDS - 1, PlainLook.HIGHLIGHT), board], 5), right], 14)], 12.0)
@@ -115,7 +119,7 @@ func sharpened(made: String) -> void:
 	is_finished = true
 	_icon.texture = Icons.texture(made)
 	_words.text = board.says()
-	_about.text = SWAPPED
+	_about.text = SWAPPED if _has_copper else IN_BAG
 	_sound("finished", 0.5)
 
 
