@@ -6,16 +6,28 @@
 They window-shop, pop into the open shops, stop for a look, chat in pairs, sit on the benches, go off up the side lanes,
 and are all home by the time the shops shut. Things are on show around the street: bunting strung across it, a local in
 one of Col's camp chairs, and a neon star on a barber's front. Two closed shopfronts come back as street dressing. Bert's
-finds grow from 20 to 30, and his ordinary pieces from 3 to 8, so his shelves keep changing once the finds are gone. The
-whole town then goes out to players, once the owner has cleared Task 7's release gates.
+finds grow from 20 to 30, and his ordinary pieces from 3 to 8, so his shelves keep changing once the finds are gone.
+
+**Refreshed on 23 December 2026** against local main bf06daf. What changed since the plan was written, and what it means here:
+
+| Since the plan | What it changes |
+|---|---|
+| Steps 1 and 2 have been in every release since v0.7.0. | The town is already out. The "release gates" are open questions for the owner, and block neither the merge nor this step (call 11). |
+| Wal's cab was rewritten (`cab_drive.gd`). In town it now drives the whole street: it comes into sight with its middle at x -3.7 and its tail at x -5.2 (measured), and leaves past the east end. | The one crossing at x 2.5 was right in its path. It moves out of town, to x -7.0 (call 13). |
+| The cab home waits at any hour, and being out at 3 am is a scene (`sim/finding.gd`). | People can be in town after five now, so the barber's star is seen glowing (call 6). Nobody but the keepers is on the street then. Bert's walk to whoever's found goes by `Town.blocked()`, so the chair and the poles are allowed for. |
+| `TownFolk.step` takes `Session.state.hour`; `Main` keeps `_since_clock` for the cabs. | Task 6 is as written. On a friend's PC that clock can step back a fraction when the host's change arrives, so the townsfolk's holds still until it catches up (Task 6). |
+| Clothes, shoes and hair were added. | `Kinds.look_of` hands them out already. `ID_FROM` is searched for against today's wardrobe. |
+| Strangers and staff have last names, and a list at the bottom left says who's here. | Neither covers townsfolk: they're nameless and silent, and the list is of players and staff. No change. |
+| Only discovered goods can be sold, and builds open in Research. | Town things are never sold at the stop and are in no node, as steps 1 and 2 left them. No change. |
+| The owner said "no testing" (21 December), and no full suite runs (20 December). | See "Checks" under Global Constraints: throwaway check scripts, not test files. |
 
 **Architecture:**
 - **Townsfolk run on the clock, on each PC.** Nothing about them is sent or saved, and the host does no work for them.
   `Townsfolk` (rules) turns a person and a day into legs (walk, stand, sit or away), seeded by the person and the day.
   `Townsfolk.pose` gives where each one is at any hour, and the view draws them exactly there from the shared clock
   (`CabLook.view_now`), so at the same clock every PC draws the same street. Joiners and old saves need nothing new.
-- **They walk a fixed street plan, not a path search:** walk lines along both footpaths, one crossing at the west end
-  where no cab drives, and the four side lanes. Windows, browse spots in each shop, the benches and Col's chair are
+- **They walk a fixed street plan, not a path search:** walk lines along both footpaths, one crossing just out of town to
+  the west, where no cab is ever in sight, and the four side lanes. Windows, browse spots in each shop, the benches and Col's chair are
   places to stop. A day's plan is a few hundred legs of arithmetic; drawing one is a binary search and a lerp.
 - **Their looks and walks are the drivers'.** `Kinds.look_of`, `WalkStyle.of`, `Moving.speed_of` and `Moving.drift`
   work from an id, so every PC agrees on them.
@@ -24,7 +36,7 @@ whole town then goes out to players, once the owner has cleared Task 7's release
 - **Bert's is still `state.town`, with no new fields.** The ten new finds join the pool by being in `TownStock.FINDS`.
   On a change day, ordinary pieces swap for ones not on show whenever fewer than `CHANGES` finds go up.
 
-**Tech Stack:** Godot 4.8, GDScript, gl_compatibility. Tests run headless with `tests/run.gd`.
+**Tech Stack:** Godot 4.8, GDScript, gl_compatibility. Checked with throwaway scripts (see Checks).
 
 **Spec:** `docs/superpowers/specs/2026-12-16-town-design.md`. Read all of it, especially:
 - "In town" (things on show), "The second-hand shop" and "Townsfolk";
@@ -36,26 +48,25 @@ Step 1's plan (`docs/superpowers/plans/2026-12-19-town-step-1-taxi-and-finds.md`
 Step 2's plan (`docs/superpowers/plans/2026-12-20-town-step-2-shops-in-person.md`) sets the conventions this plan follows.
 The review rulings this revision answers are in `.superpowers/sdd/town-step-3/plan-review-rulings.md`.
 
-**Builds on:** town step 2, merged into local main at 15bfe4a.
+**Builds on:** local main at bf06daf (23 December 2026), which has town steps 1 and 2.
 
 **Where to work:**
-- The worktree `D:\Projects\Plan Ahead\.claude\worktrees\steam-store-9b3aac`, branch `claude/blissful-matsumoto-bb58d1`,
-  brought up to local main first. Never push. Never use bare `git stash`.
+- The worktree `D:\Projects\Plan Ahead\.claude\worktrees\mine-music-274128`, branch `claude/town-step-3-b54fe2`. Never
+  push. Never use bare `git stash`.
 - Paths below are relative to the worktree's `game/` folder.
-- `game/override.cfg` is already there and git-excluded. It holds its own user folder, no file log, `no_focus`, and the
-  Dummy audio driver, so test runs and windows are silent. Keep it, and never commit it.
-- Tests run from `game/`, always under `timeout`:
-  `timeout 900 godot_console --headless --path . -s tests/run.gd -- res://tests/<file>.gd`. After adding a `class_name`,
-  first run `timeout 300 godot_console --headless --path . --import`.
+- `game/override.cfg` is already there and git-excluded: its own user folder, no file log, `no_focus`, and the Dummy audio
+  driver, so every run is silent. Keep it, and never commit it.
+- Every Godot run goes under `timeout`. After adding a `class_name`, and to check that everything parses, run
+  `timeout 300 godot_console --headless --path . --import`.
 - Game windows go on the side monitor, under a bounded timeout:
-  `timeout 500 godot --path . --position 4640,90 -s <try-out script>`. Try-out scripts and pictures go in the scratchpad,
-  never in git. Reference photos never go in git.
+  `timeout 500 godot --path . --position 4640,90 -s <try-out script>`. Try-out and check scripts and pictures go in the
+  scratchpad, never in git. Reference photos never go in git. Stop only the Godot processes you started, by their id.
 - Commit the `.gd.uid` file Godot makes beside each new script.
 
 ## Calls made for the owner
 
 The owner said "go with your calls". These come from the spec's open points, this plan and the review rulings. Task 7
-copies them into the spec as "Calls made for town step 3 (20 December 2026)". Each one says why, and how to undo it.
+copies them into the spec as "Calls made for town step 3 (23 December 2026)". Each one says why, and how to undo it.
 
 1. **Eight townsfolk, the same eight people every day.**
    - **A couple and two mates** (`PAIRS`) walk together, chat and sit on a bench; which pair has which bench changes by
@@ -78,12 +89,12 @@ copies them into the spec as "Calls made for town step 3 (20 December 2026)". Ea
    - **Stroll**, about one stroll in three ending with a stop for a look. Nobody turns back halfway (the review dropped
      it). **Window-shop** and **browse** at the windows and open shops dealt them that day; nobody goes into a shop
      before 9 or after 5. **Chat** and **sit on a bench** (the pairs). **Go up a side lane** for a while.
-   - **They're all home by 5.** Nobody starts a stop they can't finish and still walk home by 5 at the slowest pace, and
-     a stop that would run past that is cut short. The longest walk home, from the east end of the south footpath, is
-     about 93 cells: 74 real seconds, 1.23 game hours. So the street thins from about a quarter to four, and it's empty
-     at 5, before the last cab reaches the stop (5:15).
+   - **They're all home by 5.** Nobody starts a stop they can't finish and still walk home by 5 at their own slowest pace,
+     and a stop that would run past that is cut short. The longest walk home, from the east end of the south footpath round
+     by the crossing, is about 112 cells: about 1.0 to 1.3 game hours, by who's walking. So the street thins from about
+     four, more on the south side, and it's empty at 5.
    - *Why:* the spec's "head home as the shops shut", kept honest at 60 real seconds a game hour.
-   - *Undo:* `Townsfolk.LIKES`, `STAYS` and `LEAST_SPEED`.
+   - *Undo:* `Townsfolk.LIKES`, `STAYS` and `least_speed_of`.
 4. **They keep to their own paths, and we walk through them.**
    - None ever stops in a doorway, on a display's front, on an arrival spot or by the cab. They never step aside: we
      walk through them, as we do drivers at the stop. They're "for life and look only".
@@ -97,8 +108,8 @@ copies them into the spec as "Calls made for town step 3 (20 December 2026)". Ea
    kookaburra is.
    - None can be bought or used, and nothing in town is scored. Dot's pots out front were left out: on the north
      footpath they'd sit where pairs walk.
-   - The lamps pass 0.1 at about 5:02 pm, after the street is empty, so in fair weather the star never glows with
-     townsfolk about; in a storm (the sky's storm lamps) it does. Shop hours stay as they are. That's for the owner.
+   - The lamps pass 0.1 at about 5:02 pm, after the townsfolk are home. Since Wal's cab waits at any hour, whoever stays on
+     in town sees the star glow over an empty street; in a storm it glows with townsfolk about. Shop hours stay as they are.
    - *Undo:* `Town.BUNTING_ACROSS`, `Town.ON_SHOW` and the facade's `"neon"`.
 7. **Two closed fronts come back as street dressing:** a **BARBER** at `Rect2i(0, 8, 4, 8)` and a **DRAPER** at
    `Rect2i(60, 8, 4, 8)`.
@@ -119,22 +130,21 @@ copies them into the spec as "Calls made for town step 3 (20 December 2026)". Ea
    - *Undo:* the ordinary swap in `TownTrade.morning`.
 10. **Speed.**
     - No host work, no network, and nothing at all while nobody's in town.
-    - Headless tests bar each person's day under 2 ms (Task 5), and `TownFolk.step`'s mean and worst frame with eight on
+    - The check scripts bar each person's day under 2 ms (Task 5), and `TownFolk.step`'s mean and worst frame with eight on
       screen (Task 6). `windows()` is worked out once and kept.
-    - `bench_town` times "five at the stop, five in town, host in town", and ten friends in town (Task 7). It reports
-      numbers and asserts nothing. Five keepers, eight townsfolk and ten friends make 23 people, under
-      `bench_people`'s 50. The owner can raise `HOW_MANY` after it runs on the slowest PC, as the spec says.
-11. **The town goes out to players with this step** (step 2's call 8), behind three gates, each the owner's: the
-    Queensland place-names check for "Tallowwood"; the bench run on the slowest PC; and the owner playing about 20
-    minutes with two or more friends, one joining midway, to answer Task 7's game-plan question. Task 7 writes the
-    changelog. Publishing is asked of the owner, as every release is.
+    - Task 7 times ten friends in town on this PC and reports the numbers. Five keepers, eight townsfolk and ten friends make
+      23 people, under `bench_people`'s 50. The owner can raise `HOW_MANY` after a look on the slowest PC, as the spec says.
+      *(Changed on 23 December: the plan's own bench files were cut, to keep to "no testing".)*
+11. **This step goes out with the next release the owner asks for,** like anything else on main. The town itself has been out
+    since v0.7.0. Still open for the owner, and holding nothing up here: the Queensland place-names check for "Tallowwood"; a
+    speed check on the slowest PC; and a playtest with friends, one joining midway, to answer Task 7's game-plan question.
 12. **Shopkeepers who remember orders were built in step 2.** Nothing in the spec is left over, so there's no task.
 13. **Smaller calls:**
     - Townsfolk say nothing. Getting to know them is a non-goal.
-    - **One crossing, at the west end by the barber** (x 2.5). Cabs come into sight no further west than x 10 and leave
-      east, so no townsperson is ever drawn crossing where a cab moves. The cost is long walks from the east end of the
-      south footpath (call 3). *Undo:* add 61.0 to `CROSSINGS` (clear of the draper's post at 62.0), with a wait at
-      the kerb while a cab is near.
+    - **One crossing, just out of town to the west** (x -7.0). Wal's cab drives the whole street now, so anyone crossing
+      between the ends could be drawn walking through it. It comes into sight with its tail at x -5.2, so they walk out past the end of the footpath, over, and back. No tree or bush grows
+      beside the road there. Players still can't leave town: the edge only stops them. The cost is long walks to and from the
+      south side (call 3). *Undo:* `CROSSINGS`, with a wait at the kerb while a cab is near.
     - A pair's follower walks a fixed `FOLLOWS` off the leader: the shop side of the north footpath, the road side of
       the south one, and east of the leader across the road and up a lane.
     - A single's look-about and a pair's chat can rarely meet on the same spot of footpath.
@@ -178,19 +188,21 @@ draws each townsperson at their pose, never nudged by anything local.
   as `TownThingsLook` draws steps 1 and 2.
 
 **A stop nobody leaves plays exactly as before.**
-- Existing tests are edited only where a task names the lines.
-- New items have no looks or icons until Task 2. Until then `test_town_looks.gd`, `test_fryer_icons.gd` and
-  `test_piles.gd` fail for their ids, so run them from Task 2.
+- New items have no looks or icons until Task 2, so Tasks 1 and 2 are built and reviewed together.
 
-**Speed.** Townsfolk cost nothing at the stop and nothing on the host's sim. In town, Tasks 5 and 6's speed tests hold.
+**Speed.** Townsfolk cost nothing at the stop and nothing on the host's sim. In town, Tasks 5 and 6's speed checks hold.
 
-**Tests.**
-- Each task runs only the test files it touches.
-- The whole suite (`timeout 3000 godot_console --headless --path . -s tests/run.gd -- res://tests 2700`) runs once, at
-  the end of the step, after asking the owner.
-- Each task ends by seeing it working in a game window at `--position 4640,90`, with pictures.
-- No stub test is left as a comment: every test below has its key assertion written out, and the builder fills in the
-  rest.
+**Checks** (this replaces every test step below).
+- The owner said "no testing" for now. Write no new test files, and run neither the suite nor any test file.
+- **Where a task shows test code, read it as what must be true.** Tasks 4 to 7's facts are proved by one throwaway check
+  script in the scratchpad's `town3` folder (`check_<task>.gd`, `extends SceneTree`), which prints each fact with PASS or FAIL
+  and its numbers. The rest are proved by the import check and by looking.
+- An existing test whose expectation a task makes wrong has that expectation corrected, unrun, so it's right when tests are
+  run again. The tasks name them; correct only those and any other you know your change breaks. Say in the report that they
+  weren't run.
+- Each task ends with a clean `--import` (no script errors), its check script passing, and pictures from a game window at
+  `--position 4640,90`, which the builder looks at themselves.
+- Tasks 1 and 2 are built and reviewed together, and so are 4 and 5.
 
 ## Review Focus
 
@@ -198,35 +210,35 @@ draws each townsperson at their pose, never nudged by anything local.
    same clock, the same townsfolk in exactly the same places, whatever else each PC drew at random; a second behind,
    nobody further back than one second's walk. No pose jumps more than 0.25 cells in 0.05 real seconds, sitting down
    and getting up included. A clock jump, or coming back to town after a while, puts them down at once with no walk
-   counted. Pinned in Task 5 (`test_the_same_on_every_pc`, `test_a_second_behind`, `test_nobody_jumps`), Task 6
+   counted. Checked in Task 5 (`test_the_same_on_every_pc`, `test_a_second_behind`, `test_nobody_jumps`), Task 6
    (`test_a_clock_jump_puts_them_down`, `test_arriving_again_puts_them_down`) and Task 7
    (`test_two_pcs_see_the_same_townsfolk`).
 2. **Doors, display fronts, the arrival spots and the cab.** Expected over 40 days: nobody stops there, nobody walks
-   through a wall, post, gum, bench, chair or bunting pole, and nobody crosses where a cab drives. Pinned in Task 4
+   through a wall, post, gum, bench, chair or bunting pole, and nobody crosses where a cab drives. Checked in Task 4
    (`test_no_crossing_where_the_cab_drives`, `test_ways_keep_clear`) and Task 5 (`test_nobody_stands_in_anyones_way`,
    `test_nobody_walks_through_anything`).
 3. **Five o'clock.** Expected: nobody's on the street one real second after 5 pm on any of 40 days, and a stop that
-   would have run past five was cut short. Pinned in Task 5 (`test_the_street_empties_by_five`,
+   would have run past five was cut short. Checked in Task 5 (`test_the_street_empties_by_five`,
    `test_a_stay_is_cut_short_for_five`).
 4. **Ten friends in town.** Expected: we walk through townsfolk, nothing is sent for them, and a frame stays under the
-   speed bar. Pinned in Task 6 (`test_townsfolk_step_quickly`) and Task 7 (`test_nothing_is_sent_for_townsfolk`, and
-   the bench's numbers for the owner).
+   speed bar. Checked in Task 6 (`test_townsfolk_step_quickly`) and Task 7 (`test_nothing_is_sent_for_townsfolk`, and
+   the numbers for the owner).
 5. **A step-1 or step-2 save.** Expected: `state.town`'s keys unchanged, the ten new finds in the pool on the next change
-   day, and ordinary pieces still changing once every find is found. Pinned in Task 1
+   day, and ordinary pieces still changing once every find is found. Checked in Task 1
    (`test_ordinary_pieces_change_once_the_finds_are_gone`) and Task 7 (`test_step_two_save_gets_the_new_finds`).
 6. **Long words.** Expected: BARBER and DRAPER fit 4 tiles at `TownGround.WORDS_LEAST`; "Old crossing sign" and "Old
    traffic light" fit the buy card at the smallest window with "Found by" and a 16-letter name; the longest joined
-   driver bubble still fits. Pinned in Task 3 (`test_painted_names_fit`) and Task 2 (`test_card_fits_the_smallest_window`
+   driver bubble still fits. Checked in Task 3 (`test_painted_names_fit`) and Task 2 (`test_card_fits_the_smallest_window`
    and `test_the_longest_joined_bubble_fits` loop over `TownStock.ABOUT` and the finds).
 
 
-## Folded in after the last plan check (20 December 2026)
+## Folded in after the last plan check (20 December 2026, still binding)
 
 The revised plan was re-checked and judged ready to build. These six points bind the tasks they name, as if written there:
 
-- **Task 5, more people late in the day (F2).** When a pick doesn't fit before five, try up to three north-side picks (window
+- **Task 5, more people late in the day (F2).** Raised in importance by the longer way round (call 13). When a pick doesn't fit before five, try up to three north-side picks (window
   or stroll) before sending them home. After 15:00, strolls and chats keep to the north line, or the south line west of
-  x 30, so nobody parades the whole street to the west crossing. Pin it: at 16:30, at least 3 of the 8 are out on most
+  x 20, so nobody parades the whole street to the crossing. Check it: at 16:30, at least 3 of the 8 are out on most
   days (say the measured share).
 - **Task 5, sitting down (F1).** A leg's `high` stays -1.0 until the settle into a seat is half done, and goes back to -1.0
   at the start of the settle out, so nobody sinks while still sliding to the seat.
@@ -305,7 +317,7 @@ The revised plan was re-checked and judged ready to build. These six points bind
 - **Why these:** each is road or district heritage from the hinterland between Brisbane and the Sunshine Coast. Cane
   trains crossed roads near Nambour until the mill shut.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 # test_town_stock.gd
@@ -350,11 +362,9 @@ func test_a_day_off_changes_nothing(t):
 	t.eq([state.town.shown, state.town.since], [before.shown, before.since])
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_town_stock.gd`, `test_berts.gd` and `test_town_trade.gd`.
-  Expected: FAIL (20 finds, 3 ordinary, no swap).
 - [ ] **Step 3: Implement** the fifteen items and builds, the riders, and the ordinary swap in `morning()`.
-- [ ] **Step 4: Run** `test_town_stock.gd`, `test_berts.gd`, `test_town_trade.gd`, `test_town_words.gd`,
-  `test_morning_card.gd` and `test_storing.gd`. Expected: PASS.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that marks every find found and ends a day on a change day:
   - The morning card has no Bert's line.
   - In town, two of Bert's price tags show different prices from the day before. The new pieces aren't drawn until
@@ -415,7 +425,7 @@ func test_a_day_off_changes_nothing(t):
   `k` with `w` keys; teapot, `B` with a spout; hubcap, an `s` disc with an `S` middle; cordial bottle, `G` with a `b`
   cork; fishing reel, an `S` spool with an `s` rim; picture frame, a `Y` frame around `B`.
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 # test_town_looks.gd: its loops already go over TownStock.ALL, so the fifteen new ids fail until drawn.
@@ -427,16 +437,15 @@ func test_the_traffic_light_never_shines(t):
   fifteen through `Things.ITEMS` and `TownStock.ABOUT`. `test_town_words.gd`'s `test_the_longest_joined_bubble_fits`
   covers the ten new finds' "Who found …?" lines.
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_town_looks.gd`. Expected: FAIL for the fifteen new ids.
 - [ ] **Step 3: Implement** the fifteen looks and icons.
-- [ ] **Step 4: Run** `test_town_looks.gd`, `test_fryer_icons.gd`, `test_piles.gd`, `test_job_sheet.gd`,
-  `test_buy_card.gd` and `test_town_words.gd`. Expected: PASS.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script:
   - Set each of the fifteen down at the stop, by day and at dusk.
   - In town, put the traffic light, the post box and the crossing sign on Bert's floor spots, and the typewriter and the
     suitcase on his shelves.
   - Open the buy card on the crossing sign with a 16-letter finder's name.
-  - **Show the owner the pictures before the task counts as done.**
+  - Give the pictures' paths in the report: the main session shows them to the owner.
 - [ ] **Step 6: Commit** "Town: ten more finds and five ordinary pieces, drawn in the One Dusk look".
 
 ---
@@ -491,7 +500,7 @@ func test_the_traffic_light_never_shines(t):
   - `TownGround.FRONTS[60] := {"board": Color("d8c39a"), "trim": Color("6e4526"), "words": Color("4a3020"), "iron":
     IRON}` (the draper's).
 
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 # test_town_layout.gd
@@ -547,17 +556,15 @@ func test_the_street_is_dressed(t):
 	# Town.on_show("camp_chair"). Node names follow TownGround's own; the builder matches them.
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_town_layout.gd`, `test_town_looks.gd` and `test_town_view.gd`.
-  Expected: FAIL.
 - [ ] **Step 3: Implement** the facades, the chair, the poles, `flags`, `across` and the barber's neon.
-- [ ] **Step 4: Run** `test_town_layout.gd`, `test_town_looks.gd`, `test_town_view.gd`, `test_taxi_view.gd` (the cab
-  still pulls in and drives off) and `test_buy_card.gd`. Expected: PASS.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that sends me to town at 10 am:
   - Walk from one end of the street to the other.
   - Take pictures of the barber and the draper, both strings of bunting with the cab pulling in under one, and the
     empty camp chair (its sitter comes in Task 6).
   - Take the same pictures at the moment the lamps first pass 0.1 in town (about 5:02 pm): the barber's star glows.
-  - **Show the owner the pictures before the task counts as done.**
+  - Give the pictures' paths in the report: the main session shows them to the owner.
 - [ ] **Step 6: Commit** "Town: a barber and a draper at the ends of the street, bunting across it, and a camp chair out
   front".
 
@@ -566,13 +573,12 @@ func test_the_street_is_dressed(t):
 ### Task 4: Who the townsfolk are, and the ways they walk
 
 **Files:**
-- Create: `rules/townsfolk.gd` (`class_name Townsfolk`), `tests/test_townsfolk.gd` (from `tests/helper.gd`).
+- Create: `rules/townsfolk.gd` (`class_name Townsfolk`).
 
 **Interfaces:**
 - Consumes: `Town` (layout, `DOORS`, `SHOPS`, `FACADES`, `BENCHES`, `ARRIVES`, `RANK`, `blocked`, `on_show`,
   `front_cells`, `keeper_spot`, `shop_at`); `Taxi.rank_box`, `Taxi.SIZE`, `Plot.seat`, `Plot.off_seat`, `Rest.SITS`;
-  `Kinds.look_of`, `Kinds.is_old`; `Moving.SLOWEST`, `Moving.DRIFT`, `Day.SECONDS_AN_HOUR`; `CabLook.TOWN_FROM`,
-  `TOWN_BEHIND` (tests only).
+  `Kinds.look_of`, `Kinds.is_old`; `Moving.speed_of`, `Moving.DRIFT`, `Day.SECONDS_AN_HOUR`.
 - Produces (all `static`, and pure: nothing reads `Session` or the state):
   - **Who they are:**
     - `const HOW_MANY := 8`. `const ID_FROM: int`, negative. Search down from -1_000_000 for the first base whose eight looks pass
@@ -588,8 +594,8 @@ func test_the_street_is_dressed(t):
   - **Where they walk** (the town's own cells):
     - `const NORTH_WALK := 17.25`, `const SOUTH_WALK := 24.6`.
     - `lane_of(who: int) -> float`: `-0.1 + 0.2 * who / 7.0`, added to a walk line or a crossing so no two share one.
-    - `const CROSSINGS: Array[float] := [2.5]`: by the barber, west of anywhere a cab drives (call 13). Its posts are at
-      x 0.15, 2.0 and 3.85: the leader passes at least 0.34 from one, and the follower 0.74.
+    - `const CROSSINGS: Array[float] := [-7.0]`: out past the west end, clear of anywhere a cab is in sight (call 13). It's
+      outside `Town.SIZE`, in the bare verge `TownGround._trees` keeps clear, on the ground it draws `AROUND` the town.
     - `const SIDE_LANES: Array[float] := [17.0, 27.0, 39.0, 49.0]`: the middles of the 2-tile gaps between the shops.
     - `const AWAY_Y := 6.5`, `const BEHIND := 3.0`. Shop backs are at y 7, so a way at `AWAY_Y` keeps 0.5 off them.
     - `away_spot(lane: int) -> Vector2`: `Vector2(SIDE_LANES[lane] - BEHIND, AWAY_Y)`, behind the building west of it.
@@ -627,11 +633,13 @@ func test_the_street_is_dressed(t):
       sides, on along the line to `CROSSINGS[0] + lane_of(who)` and over the road; then `to_line(to)` reversed. The same
       point twice in a row is dropped. `length_of(way: Array) -> float`.
     - `home_of(who: int, at: Vector2) -> Vector2`: the away spot with the shortest way from `at`.
-    - `const LEAST_SPEED := Moving.SLOWEST * (1.0 - Moving.DRIFT)` (1.26 cells a second, slower than anyone walks).
-    - `home_hours(who: int, at: Vector2) -> float`: `length_of(way(who, at, home_of(who, at))) / LEAST_SPEED /
-      Day.SECONDS_AN_HOUR`. The longest, from (60, 24.6), is about 93 cells, 1.23 game hours.
+    - `least_speed_of(who: int) -> float`: `Moving.speed_of(id, kind) * (1.0 - Moving.DRIFT)`, and for a pair the slower of
+      its two. Never under 1.26 cells a second.
+    - `home_hours(who: int, at: Vector2) -> float`: `length_of(way(who, at, home_of(who, at))) / least_speed_of(who) /
+      Day.SECONDS_AN_HOUR`. The longest, from (60, 24.6), is about 112 cells: 1.48 game hours at the very slowest anyone
+      could walk, and nearer 1.1 for most.
 
-- [ ] **Step 1: Write the failing tests** (`test_townsfolk.gd`)
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 func test_eight_townsfolk_and_their_looks(t):
@@ -673,28 +681,29 @@ func test_away_is_out_of_sight(t):
 		t.ok(Town.SHOPS.values().any(func(shop): return shop.rect.position.x <= spot.x and spot.x < shop.rect.end.x), "a shop hides it")
 
 func test_no_crossing_where_the_cab_drives(t):  # Review Focus 2
-	var cab_west := Town.RANK.x - CabLook.TOWN_FROM - CabLook.TOWN_BEHIND - Taxi.SIZE.x / 2.0
+	# cab_west: the least x of any cab CabLook.found draws in town (its tail, so less half Taxi.SIZE.x), sampled every 0.05
+	# real seconds over a cab coming to a free rank, one coming to a taken rank, one leaving and an empty one: about -5.2.
 	for x in Townsfolk.CROSSINGS:
-		t.ok(x + 0.1 + Townsfolk.FOLLOWS.x + 1.0 < cab_west, "the crossing at %s is west of every cab (%s)" % [x, cab_west])
+		t.ok(x + 0.1 + Townsfolk.FOLLOWS.x + 0.25 + 0.75 < cab_west, "the crossing at %s is west of every cab (%s)" % [x, cab_west])
 
 func test_ways_keep_clear(t):  # Review Focus 2
 	var way := Townsfolk.way(4, Vector2(44.5, 24.6), Townsfolk.away_spot(3))
 	t.ok(way.any(func(at): return is_equal_approx(at.x, Townsfolk.CROSSINGS[0] + Townsfolk.lane_of(4))), "over at the west end")
 	t.ok(way_is_clear(way), "south bench to behind Bert's, 0.5 off his back wall")
-	t.ok(Townsfolk.home_hours(4, Vector2(60.0, 24.6)) < 1.3, "the longest walk home")
+	t.ok(Townsfolk.home_hours(4, Vector2(60.0, 24.6)) < 1.5, "the longest walk home")
 	# And every way from each window, BROWSE spot, stand spot and away spot to every away spot and to (32, line) on each
 	# side is clear, for who 4 and for who 0 (whose way + FOLLOWS is too).
 
 # way_is_clear(way, except := -1), the helper Tasks 4 and 5 use: for each segment, sampled every 0.25 cells, no cell is
-# Town.blocked().is_taken and each new cell is is_open_any from the last; and its exact distance to each box within 3
+# Town.blocked().is_taken (but for the ring of tiles round the town's edge, which only keeps players in) and each new cell is is_open_any from the last; and its exact distance to each box within 3
 # cells is at least CLEAR (0 if it crosses an edge, else the least of each corner's Geometry2D.get_closest_point_to_segment
 # distance and each end's Box.far_from). `except` leaves out a seat's own box while settling into it.
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_townsfolk.gd`. Expected: FAIL (no `Townsfolk`).
 - [ ] **Step 3: Implement** the parts of `rules/townsfolk.gd` above. Pick `ID_FROM` and the five `BROWSE` spots to pass
   the tests. Run `--import` once.
-- [ ] **Step 4: Run** `test_townsfolk.gd` and `test_town_layout.gd`. Expected: PASS.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that draws the town at noon: draw every window, browse spot,
   stand spot and away spot as a dot, and the ways from each to every away spot as lines, with each way + `FOLLOWS` in
   another colour. Take pictures of both ends and the middle.
@@ -705,7 +714,7 @@ func test_ways_keep_clear(t):  # Review Focus 2
 ### Task 5: The townsfolk's day
 
 **Files:**
-- Modify: `rules/townsfolk.gd`, `tests/test_townsfolk.gd`.
+- Modify: `rules/townsfolk.gd`.
 
 **Interfaces:**
 - Consumes: Task 4; `Town.is_open`, `Town.SHUTS`; `Kinds.weighted`, `Moving.speed_of`, `Moving.drift`,
@@ -720,7 +729,7 @@ func test_ways_keep_clear(t):  # Review Focus 2
     hours, so seconds / `Day.SECONDS_AN_HOUR`.
   - `const FROM := 8.0`. `const SETTLE := 0.5 / Day.SECONDS_AN_HOUR`: half a real second to step into or out of a stop.
   - `speed_of(who: int, walked: float) -> float`: `Moving.speed_of(id, kind) * Moving.drift(id, walked)`, with walked
-    the real seconds since `FROM`. Never under `LEAST_SPEED`.
+    the real seconds since `FROM`. Never under `least_speed_of`.
   - `day_of(who: int, day: int) -> Array[Dictionary]`: the legs of the day. A follower gets its leader's legs.
     - Each leg is `{"doing": "walk" | "stand" | "sit" | "away", "way": Array[Vector2], "starts": float, "ends": float,
       "facing": float, "high": float, "from": Vector2, "with": Dictionary}`.
@@ -763,10 +772,10 @@ the stops:
     away: to a random side lane's away spot, away for STAYS.away
 ```
 - Every stop that isn't a seat or away passes `is_clear_to_stand`.
-- Because every stop ends with time to walk home at `LEAST_SPEED`, and nobody walks slower, everyone's away by
+- Because every stop ends with time to walk home at `least_speed_of`, and nobody walks slower, everyone's away by
   `Town.SHUTS`. The test checks one real second later.
 
-- [ ] **Step 1: Write the failing tests** (`test_townsfolk.gd`)
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 func test_likes_add_up_to_one(t):
@@ -858,10 +867,9 @@ func test_plans_are_quick(t):
 	t.ok(mean < 150, "eight poses under 150 us a frame: %d us" % mean)
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_townsfolk.gd`. Expected: FAIL for the new tests.
 - [ ] **Step 3: Implement** `day_of` and `pose`. Record `GOLDEN`.
-- [ ] **Step 4: Run** `test_townsfolk.gd`. Expected: PASS, the whole file well under its 900 s timeout (the walk check
-  under 30 s, `test_nobody_jumps` a few seconds). Print and note the file's time.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that draws the town from 9 am:
   - Draw a dot for each townsperson's `pose`, moved on by the try-out's own clock at 1 game minute a second. Take
     pictures 5 seconds apart.
@@ -880,7 +888,7 @@ func test_plans_are_quick(t):
   - `view/main.gd` (`_step_town` passes the shared clock).
 - Test: `tests/test_town_view.gd`.
 - Edit existing:
-  - `test_town_view.gd:35`, the `town_folk_dressed` helper: wait until `keepers().size() == 5` and every townsperson
+  - `test_town_view.gd`, the `town_folk_dressed` helper: wait until `keepers().size() == 5` and every townsperson
     whose pose isn't away is drawn.
   - `test_town_view.gd:283`: the locals line becomes `townsfolk().size() == Townsfolk.HOW_MANY - away`, where `away`
     counts those whose pose is away at that hour.
@@ -910,10 +918,12 @@ func test_plans_are_quick(t):
       - Then `person.stand_at(at, facing, seconds)`, so their walk comes from how far they moved, as everyone's does.
         A move over `SNAP`, or a first frame in view, places them with no walk counted.
     - Someone with no plan or no shape yet isn't drawn.
+    - **The clock:** if `now` is behind the last frame's by less than 2 real seconds (a friend's PC, as the host's clock change
+      arrives), the last frame's is used until it catches up, so nobody steps backwards. Any bigger step back is a jump.
   - In `Main._step_town`: `_town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make)`.
-    The open-hours checks still read `Session.state.hour`.
+    The open-hours checks still read `Session.state.hour`, and `_finding_starts` still sends everyone home.
 
-- [ ] **Step 1: Write the failing tests** (`test_town_view.gd`)
+- [ ] **Step 1: What must be true** (see Checks: facts, not test files)
 
 ```gdscript
 func test_townsfolk_walk_the_street(t):
@@ -958,10 +968,9 @@ func test_townsfolk_step_quickly(t):  # Review Focus 4
 	t.ok(slowest < 3000, "under 3 ms at its slowest, with room for a day's plan: %d us" % slowest)
 ```
 
-- [ ] **Step 2: Run them to see them fail.** Run `test_town_view.gd`. Expected: FAIL.
 - [ ] **Step 3: Implement** the townsfolk in `TownFolk`, and the clock from `Main`.
-- [ ] **Step 4: Run** `test_town_view.gd`, `test_townsfolk.gd`, `test_taxi_view.gd` and `test_buy_card.gd`. Expected:
-  PASS.
+- [ ] **Step 4: Check:** `--import` is clean, and the check script for this task passes. Correct, unrun, any existing test
+  expectation this made wrong.
 - [ ] **Step 5: In a game window,** with a try-out script that sends me to town at 9:30:
   - Stand still for two minutes and watch. Someone window-shops, someone goes into a shop and comes out, the couple chat
     and sit, the sitter sits in Col's chair, and someone goes up a lane and is out of sight before they vanish.
@@ -971,96 +980,46 @@ func test_townsfolk_step_quickly(t):  # Review Focus 4
     the star glows over nobody. Then picture 3 pm in a storm, when the storm lamps light the star with people about.
     Tell the owner which they saw.
   - Take pictures, and a short run of frames, of each.
-  - **Show the owner the pictures before the task counts as done.**
+  - Give the pictures' paths in the report: the main session shows them to the owner.
 - [ ] **Step 6: Commit** "Town: eight townsfolk walk Tallowwood's street, window-shop, chat and sit, and are home by
   five".
 
 ---
 
-### Task 7: Ten friends, old saves, the speed bench, the record and the release gates
+### Task 7: Two PCs, ten friends, an old save, and the record
 
 **Files:**
-- Test: `tests/test_town_together.gd` (sessions via `playing_together.gd`).
-- Create: `tests/bench_town.gd` and `tests/bench_town_body.gd`, after `bench_people.gd` and `bench_people_body.gd`.
-  They're not in the suite, as `bench_people` isn't.
 - Modify:
-  - `CHANGELOG.md` (under `## Next version`);
-  - `docs/superpowers/specs/2026-12-16-town-design.md` (a new section, "Calls made for town step 3 (20 December
-    2026)");
-  - `docs/game-plan.md` (the playtest checklist gains a line).
+  - `CHANGELOG.md` (at its end of `## Next version`, made if it isn't there);
+  - `docs/superpowers/specs/2026-12-16-town-design.md` (a new section, "Calls made for town step 3 (23 December 2026)");
+  - `docs/game-plan.md` (the playtest list gains a line);
+  - `website/lib/words.ts` (a line under "Next update", never "Out now": the owner's rule for big changes).
 
-**Interfaces:**
-- Consumes: everything above.
-
-- [ ] **Step 1: Write the tests**
-
-```gdscript
-func test_two_pcs_see_the_same_townsfolk(t):  # Review Focus 1, across PCs
-	# Host SAM in town at 15.0 (as test_two_pcs_see_the_same_town gets there). JO joins at the stop, then rides in.
-	# When a clock change reaches JO, in the same frame:
-	var host_now := CabLook.view_now(sam.state, sam_since)
-	var jo_now := CabLook.view_now(jo.state, jo_since)
-	t.eq(jo.state.day, sam.state.day)
-	t.ok(absf(jo_now - host_now) <= 0.25 / Day.SECONDS_AN_HOUR, "clocks within a quarter of a second")
-	for who in 8:  # sam_folk, jo_folk: each PC's TownFolk; each draws exactly its own pose
-		t.ok(sam_folk.drawn_at(who) == null or sam_folk.drawn_at(who).distance_to(jo_folk.drawn_at(who)) <= 0.25 * Moving.QUICKEST * (1.0 + Moving.DRIFT) + 0.01)
-
-func test_nothing_is_sent_for_townsfolk(t):  # Review Focus 4
-	# The same two in town for 30 game seconds, recording every change and message the host sends:
-	for sent in host_sent:
-		t.ok(not "townsfolk" in var_to_str(sent) and not str(Townsfolk.id_of(0)) in var_to_str(sent))
-	t.eq(sam.state.town.keys(), ["shown", "since", "found", "changes_on", "trips", "told", "remembers"])
-
-func test_step_two_save_gets_the_new_finds(t):  # Review Focus 5
-	# A state.town as step 2 saved it: every one of the first 20 finds found, shown six ordinary pieces from the first
-	# three, since [1, 1, 1, 1, 1, 1], changes_on 4. It loads as the host's save:
-	t.eq(state.town.keys(), STEP_TWO_KEYS)
-	# On the change day, two of the ten new finds go up, one big one on a floor spot if any floor slot changes:
-	t.eq(put_up.filter(func(item): return item in TownStock.FINDS.slice(20)).size(), 2)
-	t.eq(TownWords.at_berts(put_up), "Bert's got 2 new things in.")
-
-# test_step_one_save_loads and test_ten_in_town are unchanged, and run here as they are.
-```
-
-- [ ] **Step 2: Run them.** Run `test_town_together.gd`. Expected: PASS. If any fails, find out why, fix the owning
-  task's code, and run that task's tests again.
-- [ ] **Step 3: Write the bench.** It reports numbers and asserts nothing.
-  - `bench_town` hosts one land, with five players at the stop and 20 strangers stepped by the host, as `bench_people`
-    steps them.
-  - It draws the town as the host's screen does: `TownGround.show_street`, `Houses` and `Builds` showing
-    `Town.layout()`, and `TownFolk` with five friends' Persons walking the footpaths.
-  - Each frame it steps both. For 60 seconds it prints the slowest 1 in 100 frames and the slowest, `TownFolk.step`'s
-    average and slowest, the host's stepping, and draw calls. Then once more with ten friends in town and none at the
-    stop.
-  - Run it: `timeout 500 godot --path . -s tests/bench_town.gd --position 4640,90`.
-  - Report the numbers to the owner. Hoped for on this PC: the slowest 1 in 100 frames under 16.7 ms, and
-    `TownFolk.step` averaging under 1 ms. Missing them is for the owner to weigh, not a failure.
-- [ ] **Step 4: Write the record.**
-  - **CHANGELOG** (the owner's voice, Australian English): "Tallowwood's main street has its own people now. They
-    stroll, window-shop, pop into the shops, stop for a chat, sit on the benches, and are all home by the time the shops
-    shut." "There's bunting across the street, a local in one of Col's camp chairs, and a barber's and a draper's at
-    either end." "Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once the finds are
-    gone."
-  - **game-plan.md**, under the town playtest lines: "Town step 3 (20 December 2026): does the street feel lived in,
-    or do the townsfolk look like they're on a loop?"
-  - **The spec's new section:** this plan's thirteen calls, each with its undo, including the review's changes (no
-    stepping aside, no turning back, one crossing, home by five, stops dealt out by day, the star glowing after they've
-    gone); the bench's numbers; and for the owner, whether to raise `HOW_MANY`, and the three release gates (call 11).
-- [ ] **Step 5: In two game windows** (the host, plus a joiner, both at `--position 4640,90`, one after the other):
-  - The host is in town at 2 pm. The joiner joins at the stop and rides in.
-  - Take pictures from both screens at the same moment: the townsfolk stand in the same places.
-- [ ] **Step 6: Ask the owner before running the whole suite.** On their yes, run
-  `timeout 3000 godot_console --headless --path . -s tests/run.gd -- res://tests 2700`. Expected: PASS. Report anything
-  else that fails with its output.
-- [ ] **Step 7: Commit** "Town step 3: tested with friends and old saves, timed, and written down".
-- [ ] **Step 8: The release gates.** The whole town goes out with this step, but only after each of these is the
-  owner's yes, asked one at a time:
-  - the Queensland place-names register check for "Tallowwood" (the spec puts it before any release);
-  - `bench_town` run on the slowest PC, with its numbers;
-  - the owner plays about 20 minutes with two or more friends, one joining midway, and answers the game-plan line's
-    question.
-  - Then, after the merge into local main, ask the owner whether to publish the release and push. Do neither without
-    their yes.
+- [ ] **Step 1: Two PCs agree** (Review Focus 1, 4). A throwaway script with two sessions, as `tests/playing_together.gd` makes
+  them, or two real game windows: the host in town at 15:00, and a friend who joins at the stop and then rides in. At the
+  same moment:
+  - the days are the same, and the clocks within a quarter of a real second;
+  - each townsperson is drawn on both or neither, and no further apart than that much walking;
+  - nothing the host sent has a townsperson in it, and `state.town`'s keys are step 2's: `["shown", "since", "found",
+    "changes_on", "trips", "told", "remembers"]`.
+- [ ] **Step 2: An old save.** A `state.town` as step 2 saved it (every one of the first 20 finds found, six ordinary pieces
+  from the first three, `changes_on` 4) loads unchanged, and on the change day two of the ten new finds go up: `"Bert's got 2
+  new things in."`
+- [ ] **Step 3: Ten friends in town.** In a game window, ten people walking the footpaths with the eight townsfolk and five
+  keepers: print the mean, the slowest 1 in 100 and the slowest frame, `TownFolk.step`'s mean and slowest, and the same with
+  no townsfolk. Numbers for the owner, not a pass or fail.
+- [ ] **Step 4: Pictures from both PCs** at the same moment, at 2 pm: the townsfolk stand in the same places.
+- [ ] **Step 5: Write the record.**
+  - **CHANGELOG** (the owner's voice, Australian English): "Tallowwood's main street has its own people now. They stroll,
+    window-shop, pop into the shops, stop for a chat, sit on the benches, and are all home by the time the shops shut."
+    "There's bunting across the street, a local in one of Col's camp chairs, and a barber's and a draper's at either end."
+    "Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once the finds are gone."
+  - **game-plan.md**, under the town playtest lines: "Town step 3 (23 December 2026): does the street feel lived in, or do
+    the townsfolk look like they're on a loop?"
+  - **The spec's new section:** this plan's thirteen calls, each with why and its undo, Task 7's numbers, and what's open for
+    the owner (call 11, and whether to raise `HOW_MANY`).
+  - **The website's "Next update":** one plain line about the town's own people.
+- [ ] **Step 6: Commit** "Town step 3: checked with friends and an old save, timed, and written down".
 
 ---
 
@@ -1068,10 +1027,9 @@ func test_step_two_save_gets_the_new_finds(t):  # Review Focus 5
 
 - **Spec coverage:** townsfolk, about eight, walking, window-shopping, in and out of shops, chatting in pairs, on
   benches, each with their own walk and speed, pausing and wandering (Tasks 4 to 6; turning back dropped, call 3); never
-  saved and only drawn in town (Tasks 4 to 7); "as far as testing allows" (`HOW_MANY`, Task 7's bench); the three things
-  on show (Tasks 3 and 6); Bert's to 30 and ordinary pieces that vary (Tasks 1 and 2); closed fronts (Task 3); "five at
-  the stop, five in town" (Task 7's bench); keepers who remember (step 2, call 12); release behind the owner's gates
-  (call 11, Task 7).
+  saved and only drawn in town (Tasks 4 to 7); "as far as testing allows" (`HOW_MANY`, Task 7's numbers); the three things
+  on show (Tasks 3 and 6); Bert's to 30 and ordinary pieces that vary (Tasks 1 and 2); closed fronts (Task 3);
+  keepers who remember (step 2, call 12).
 - **Review rulings:** R1 (Task 5's `LIKES`, `test_likes_add_up_to_one`, `test_everyone_does_everything`); R2 (call 3,
   Task 5's loop, `test_the_street_empties_by_five`, `test_a_stay_is_cut_short_for_five`); R3 (call 4, Task 6's
   placing); R4 (call 13, `FOLLOWS`, `SOUTH_WALK`); R5 (call 13, `test_no_crossing_where_the_cab_drives`); R6 (`SETTLE`,
@@ -1100,8 +1058,8 @@ func test_step_two_save_gets_the_new_finds(t):  # Review Focus 5
   wander their town and know you. Ours are nameless, silent locals in a Queensland country street, there for the feel of
   the place, while the keepers and truckers are the ones who know you. Shared genre idea only.
 - **Costly in multiplayer:** nothing is sent, so it's the same for 1 to 10 players, whoever's on, joining midway or from
-  an old save. Ten friends in town make 23 figures, which Task 7's bench times. Each townsperson is drawn exactly at
+  an old save. Ten friends in town make 23 figures, which Task 7 times. Each townsperson is drawn exactly at
   their pose, so at the same clock PCs agree exactly, tested across two sessions with the clocks checked within a
   quarter of a second, and no PC's other random draws can change it.
-- **Broken?** Every task has tests, a game-window check with pictures, and the owner shown pictures where it's about
-  looks. The full suite runs once at the end, on the owner's yes.
+- **Broken?** Every task has a check script or a parse check, a look in a game window with pictures, and a fresh reviewer. No
+  tests are written or run, by the owner's word.
