@@ -106,6 +106,9 @@ func build(which: String, player: String) -> Dictionary:
 	state.money_at_dawn = about.money
 	# Made afresh for the day it is as it's opened, so Bert's shelves don't all change at once.
 	state.erase("town")
+	# With a fridge already, they're past the farmer dropping by.
+	state.erase("farmer")
+	Farmer.fill_in(state)
 	Discovered.for_old(state)
 	for item: String in Things.GATHERED + (Things.SEEDS + Things.PRODUCE if _has("diner") else []):
 		state.discovered[item] = true

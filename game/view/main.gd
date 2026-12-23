@@ -1594,6 +1594,8 @@ func _on_changed(change: Dictionary) -> void:
 		var words := guide_card.heard(change)
 		if words != "":
 			around.news.say(words, 4.0)
+	if change.do == "farmer":
+		_heard_farmer(change)
 	if change.do == "unlock":
 		_heard_unlock(change)
 	if change.do == "cleared_plans" and Session.me in change.whose:
@@ -1926,6 +1928,20 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh()
 	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
 		panel.refresh()
+
+
+const FARMER_HERE := "%s from the farm up the road is here with something for you."
+const FARMER_GAVE := "%s gave %s %s."
+
+
+# The farmer's here, or has given someone what they brought.
+func _heard_farmer(change: Dictionary) -> void:
+	if change.has("name"):
+		around.news.say(FARMER_HERE % Names.first_of(change.name), 7.0, News.INFO)
+	if change.has("gives"):
+		if is_at_stop():
+			_float_goods(change.gives, _spot_of(change.by))
+		around.news.say(FARMER_GAVE % ["The farmer", "you" if change.by == Session.me else change.by, Things.names(change.gives.keys().map(func(item): return Things.some(item, change.gives[item])))], 7.0)
 
 
 # What Wal's cabs say to me, where I am, and as friends get home to the stop, what each brought back. See TownWords.taxi.
@@ -2569,7 +2585,9 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 			if does == "hire":
 				Session.ask("hire", {"id": chat_id})
 			elif does == "swap":
-				Session.ask("swap_numbers", {"id": chat_id}))
+				Session.ask("swap_numbers", {"id": chat_id})
+			elif does == "take_produce":
+				Session.ask("take_produce", {"id": chat_id}))
 		# The first line came before anyone was listening.
 		say_it.call()
 	talk.finished.connect(end_talk)
@@ -3156,6 +3174,8 @@ func _what_now() -> Array:
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
 		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(Session.state, chat)}]
+	if chat != 0 and chat == Farmer.waiting_id(Session.state):
+		return [{"words": "Click to talk to %s" % RestTalk.name_of(Session.state, chat)}]
 	if chat != 0:
 		return [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
 	if not far.is_empty():

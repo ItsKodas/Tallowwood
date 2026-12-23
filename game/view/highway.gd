@@ -421,7 +421,7 @@ func _box(part: Node3D, from: float, to: float) -> Box:
 # The visitor this is, if they're sitting down, or 0.
 func sitter_id(person: Person) -> int:
 	for id in _shoppers:
-		if _shoppers[id].person == person and (_shoppers[id].get("sits", false) or id == Session.state.get("applicant", {}).get("id", 0)):
+		if _shoppers[id].person == person and (_shoppers[id].get("sits", false) or id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state)]):
 			return id
 	return 0
 

@@ -174,6 +174,7 @@ var larks: Larks
 var zoning: Zoning
 var shifts: Shifts
 var tutorial: Tutorial
+var farmer: Farmer
 var progress: Progress
 # Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
 var placing_plan := false
@@ -390,6 +391,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
 	Tutorial.fill_in(state)
+	Farmer.fill_in(state)
+	farmer = Farmer.new(self)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
 
@@ -689,6 +692,13 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("staff", {})[change.name] = change.staff
 		"applicant":
 			to.applicant = change.applicant
+		# The farmer who drops by once: see Farmer.
+		"farmer":
+			to.farmer = change.farmer
+		# Only news, but the first-days guide keeps that something's been picked.
+		"tended":
+			if to.get("tutorial") is Dictionary and change.does == "pick":
+				to.tutorial.picked = true
 		"sale":
 			# Today's takings so far, for the phone. The host has more in today.
 			var takings: Dictionary = to.get("takings", {})
@@ -1275,6 +1285,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return kitchen.prep(name, args.id, args.dish) if _are(args, {"id": TYPE_INT, "dish": TYPE_STRING}) else NONSENSE
 		"hire":
 			return staff.hire(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"take_produce":
+			return farmer.give(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"swap_numbers":
 			return phone.swap(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"drop_contact":
@@ -3463,6 +3475,7 @@ func tick(seconds: float) -> void:
 	_check_hands()
 	ageing.step(seconds)
 	staff.step(seconds)
+	farmer.step(seconds)
 	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)

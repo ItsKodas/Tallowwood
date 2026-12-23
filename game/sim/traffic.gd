@@ -410,10 +410,19 @@ func _roadside_anywhere(vehicle: Dictionary, near: float) -> Array:
 func _to_apply(shopper: Dictionary, sign: int) -> void:
 	var state := _home().state
 	shopper.sign = sign
+	var blocked := _home().in_the_way()
+	if shopper.get("farmer", false):
+		# With no way to any of them, they wait where they got out.
+		shopper.merge({"way": [], "doing": "to_apply"}, true)
+		for id: int in _home().farmer.stands():
+			var there: Variant = Plot.way(Vector2i(shopper.at.floor()), Staff.round_about(state.builds[id], blocked), blocked)
+			if there != null:
+				shopper.merge({"way": there, "sign": id}, true)
+				return
+		return
 	if not state.builds.has(sign):
 		_head_back(shopper)
 		return
-	var blocked := _home().in_the_way()
 	var way: Variant = Plot.way(Vector2i(shopper.at.floor()), Staff.round_about(state.builds[sign], blocked), blocked)
 	if way == null:
 		_head_back(shopper)
@@ -1132,7 +1141,7 @@ func chat(name: String, id: int) -> String:
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.farmer.lines() if shopper.get("farmer", false) else home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
@@ -1163,6 +1172,10 @@ func chat_over(name: String, id: int) -> void:
 	for shopper in shoppers:
 		if shopper.id == id and shopper.get("chatting", "") == name:
 			shopper.chatting = ""
+			# The farmer's still got it all if I was called away, so they wait for one of us to come back.
+			if Farmer.waiting_id(_home().state) == id:
+				shopper.wait = Farmer.WAITS
+				continue
 			shopper.wait = minf(shopper.wait, _luck.randf_range(8.0, 20.0))
 
 
@@ -2891,6 +2904,8 @@ func _send_in(vehicle: Dictionary) -> void:
 		shopper.for_sign = vehicle.for_sign
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
+		if vehicle.has("farmer"):
+			shopper.farmer = true
 		_to_apply(shopper, vehicle.applying)
 	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
@@ -3004,7 +3019,11 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			shopper.wait = Staff.WAITS
 			if _home().state.builds.has(shopper.sign):
 				shopper.facing = (Plot.middle_of(_home().state.builds[shopper.sign]) - shopper.at).angle()
-			_home().staff.waiting(shopper, shopper.sign)
+			if shopper.get("farmer", false):
+				shopper.wait = Farmer.WAITS
+				_home().farmer.waiting(shopper)
+			else:
+				_home().staff.waiting(shopper, shopper.sign)
 		"applying":
 			_head_back(shopper)
 		"to_wait":
