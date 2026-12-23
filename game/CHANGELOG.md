@@ -3,6 +3,17 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+- The road sign promotes up to three things: goods, bread, pastries or dishes, picked on Business (Y)'s Sign tab from
+  what's for sale. Each line lights only while there's some to be had, and Y says why when it's dim. A lit good can bring
+  in a driver who'd have gone past, and a lit dish brings a few more hungry ones. Anyone who came for it and finds it gone
+  says so.
+- A menu board shows one meal, picked on its counter's card in Business: a dish, bread or a pastry. Hungry drivers there are
+  likelier to order it, someone buying goods may add it, and someone walking past may stop for it. A new board starts
+  blank. An old one shows the first dish its counter sells.
+- The morning card says how many drivers the sign brought in, what the menu boards sold, and who found something gone.
+
 ## 0.11.0 (22 December 2026)
 
 - The first-days guide is now a list you tick off, and an orange arrow in the world shows where the next thing is. Things to

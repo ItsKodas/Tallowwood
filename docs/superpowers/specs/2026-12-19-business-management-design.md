@@ -915,8 +915,8 @@ Raised by the planner and the reviewers. Each is a call for the owner.
 11. **Speed follow-up after hot food:** `kitchen.prep` could use the station lists (`near_station`) instead of looking
     through storage each time. Starting a lot costs about 6 ms on the host today.
 12. **Ordered dishes are made at any hour** (see the call above). Say if staff should stop at 7 pm for orders too.
-13. **Step 1b's decide-later #8** (`wanted_dish` cost) is now about 2.8 ms a table; nothing more here. Step 3 (the menu
-    board's meal on the Orders list) is planned with step 3.
+13. **Step 1b's decide-later #8** (`wanted_dish` cost) is now about 2.8 ms a table; nothing more here. **Settled in
+    step 3:** a menu board's meal at a Take orders only till goes on the Orders list, like any other order there.
 14. **A station that also holds things (an oven with a tray) would never be a maker** (final review M2): `Zones._kind_of`
     calls anything with slots storage. Options: list it under makers too whenever it makes a dish; or leave it to the hot
     food session.
@@ -956,3 +956,88 @@ without clicking. These are the calls made building it. Each says how to undo it
   kept across redraws. A card drawn again (a friend changed its list) takes over each Keep back number that hasn't been
   heard back yet, so it isn't put back while the host hears it. *Undo:* none needed.
 - **Call made for the owner: + Add stays the last tile,** as tall as the tiles beside it. *Undo:* shrink it to its words.
+
+## Calls made for the owner while building step 3
+
+The first 21 were the planner's. The rest came up in the reviews and the building. Each says how to undo it.
+
+1. **Lit means on offer now** by the rules selling already uses. *Undo:* lit whenever a till lists it.
+2. **Make it lights at Take and serve too, and a Counter hand at the till counts.** Staff now cook for both kinds of
+   till. A dish only a player could make still stays dim. *Undo:* only plates count at Take and serve.
+3. **Bread, flour, wheat and pastries pull as goods, not as hungry drivers,** since that's how they're bought. *Undo:*
+   give them a pull of their own.
+4. **A menu board can show bread or a pastry,** so a bakery's board works. It's added in the same basket, or bought off
+   the shelf by someone walking past. The "twice as likely" part does nothing for it. *Undo:* dishes only, and a
+   bakery's board stays blank.
+5. **Pastries are shortened on the sign:** no "plain-crust" or "double", and two fillings at most. Two different pies
+   could read the same there; Y shows full names. *Undo:* the full name, in tiny letters.
+6. **"Out of that" even under Everything here and Every pastry,** where what's sold out drops off the till's list.
+   *Undo:* say "no till sells it now".
+7. **Who the sign can pull:** ordinary near-side cars in a hurry, or with nothing they wanted on offer. One roll a lit
+   good, once a car. Never resters, staff, trucks, hungry drivers or anyone we rang. *Undo:* let turned-away resters
+   roll.
+8. **A pulled driver wants the promoted thing first,** then others on offer. *Undo:* only the promoted thing.
+9. **The extra hungry drivers come for the dish,** and go to a counter that has it. *Undo:* only raise the rate.
+10. **Let down, they leave at once,** and it isn't a give-up. Closing lets down nobody already queueing. *Undo:* they
+    look for something else first.
+11. **The morning card says what promotion brought in and sold.** Doubled odds can't be told from ordinary orders, so
+    they aren't counted. *Undo:* only let-downs.
+12. **Dim, not hidden, and Y gives one reason.** Something no till sells stays up, dim, until it's taken off. *Undo:*
+    hide it, or take it off by itself.
+13. **The list belongs to the place, not the sign,** so it's kept if the sign's taken down. *Undo:* keep it on the
+    build.
+14. **"Up by Sam" on each line in Y,** and no news to everyone. *Undo:* drop the names.
+15. **New boards start blank.** Old ones get their till's first dish, once. *Undo:* give new ones a dish too.
+16. **A board belongs to the nearest counter or bell within four tiles,** the lower id on a tie, and shows its meal only
+    while that till has it listed. *Undo:* clear the pick when it comes off the list.
+17. **A dim board does nothing.** *Undo:* it still doubles the odds.
+18. **The add-on is only at the board's own till,** one roll, and that till's boards don't roll again as they leave.
+    *Undo:* any till that sells it.
+19. **The walk-by is within three tiles,** one roll a board, for resters and people who've paid. *Undo:* two or four
+    tiles (`WALK_BY_WITHIN`).
+20. **Someone who adds a meal is one customer, not two,** for the deeds that open builds. *Undo:* count each sale.
+21. **What's promoted can be changed any time,** until the Last Table is built. *Undo:* one change a day.
+22. **A driver the sign pulled in for a pastry buys one or two,** growing gently with the group (by the square root of
+    `more_hands()`). At two to six, three pies at dusk could bring $230 to $340 an hour, against about $30 for everyday
+    goods. *Undo:* drop `PASTRIES_FOR_SIGN`.
+23. **Someone who finds the whole stop closed while they're parking just leaves:** nothing's said and nothing's counted.
+    *Undo:* let them down, as when the thing is sold out.
+24. **All the boards of one till count as one try,** and the add-on picks evenly among what they show, so more boards
+    don't sell more to the same buyer. *Undo:* a roll for each board.
+25. **The pick grid is one column as soon as there's a pastry in it, and two otherwise.** Pastries' names are long and
+    their icons look alike. A name too long for its row goes on two lines. *Undo:* always two columns, with long names
+    cut short.
+26. **Dim lines on the sign are `93858a`, not the plan's `bfb3a2`,** which nearly vanished into the board and turned
+    green in the game's colours. *Undo:* change `Builds.SIGN_DIM`.
+27. **Clicking something in the Sign tab's grid that's already up takes it off,** as the Edit window's picks do. The x
+    on its tile does the same. *Undo:* only the x.
+28. **A click on a menu board opens Y at its counter's card.** One with no counter or bell near says "Stand it by a
+    counter or bell first." where the others say "Click to choose its meal". *Undo:* open Y at the top of the shop.
+29. **A board's button says a long pastry name as the sign does,** with the whole name on a line under it, as it
+    wouldn't fit the card. *Undo:* let the button go onto two lines.
+30. **A board with its grid open at a till with no meals says "No meals are sold here yet."** *Undo:* leave the grid
+    empty.
+
+### For the owner to decide later (not built in step 3)
+
+Raised by the planner, the reviewers and the build. Each is a call for the owner.
+
+1. **The dearest pie is still the best thing to promote.** Played alone it earns 2.8 times the next best good, with six
+   players 1.4 times, and with ten 1.2 times. Options: let cheaper goods pull more often, or buy fewer pies.
+2. **A small roadside stop gains little from a board:** about 7% more meals at dusk, because parking is its limit.
+3. **A farm shop gets nothing from a menu board.** Raw produce isn't a meal, and an honesty box can't have a board. The
+   sign does work for it. Option: let a board show a good.
+4. **A Counter hand still stands down for a Whatever's needed hand who can't work in the back store**
+   (`Staff._call_keeper`). It's older than this step.
+5. **Dishes come a long way behind goods on the sign,** and between meals a promoted dish adds next to nothing. Option:
+   a lit dish pulls passing drivers at meal times.
+6. **Someone who adds a meal keeps the ring they had,** so it can run out on a customer who's already paid. Option: top
+   it up.
+7. **Take orders only gets more out of this than Take and serve:** an add-on there doesn't hold up the front.
+8. **A let-down costs nothing yet.** When regulars arrive, it could cost a little goodwill.
+9. **To watch in play:** a line flickering as stock sits at its Keep back, and the same let-down line heard all night.
+10. **The sign's older per-car checks** (`_sign_ahead`, `_open_counters`) still go through every build. Worth caching
+    later.
+11. **The words on the road sign can't be read from the game's camera,** at any zoom: its letters are smaller than the
+    world's pixels. That was so for the place's name before this step. Lit and dim can be told apart, and Y shows every
+    line in full. Options: a box with the sign's words when you stand facing it, or fewer, bigger lines.

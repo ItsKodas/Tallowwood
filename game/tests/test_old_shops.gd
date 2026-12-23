@@ -91,7 +91,7 @@ func test_menu_boards_become_the_counters_lists(t):
 	clear_land()
 	var counter := old({"what": "counter", "cell": Vector2i(23, 8)})
 	old({"what": "menu_board", "cell": Vector2i(25, 7), "menu": ["garden_salad"], "is_open": true})
-	# Both boards are within MENU_WITHIN (4 tiles) of this counter and nowhere near the other.
+	# Both boards are within Promotion.BOARD_WITHIN (4 tiles) of this counter and nowhere near the other.
 	old({"what": "menu_board", "cell": Vector2i(22, 7), "menu": ["fruit_cup"], "is_open": false})
 	var lonely := old({"what": "counter", "cell": Vector2i(60, 30)})
 	reopen_old()
