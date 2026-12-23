@@ -100,7 +100,7 @@ func arrive(us: Array) -> void:
 	_is_planted = false
 	_go_dark(0.0)
 	_move_plants()
-	lanterns.arrive(hill)
+	lanterns.arrive()
 	old.arrive()
 
 
@@ -116,9 +116,7 @@ func step(seconds: float, us: Array) -> void:
 	hill.step(seconds, us)
 	if hill.has_turned:
 		_is_planted = false
-		lanterns.arrive(hill)
-	elif not hill.moved.is_empty():
-		lanterns.settle(hill)
+		lanterns.arrive()
 	_move_plants()
 
 
@@ -126,7 +124,7 @@ func step(seconds: float, us: Array) -> void:
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
 	if visible and change.field in ["lanterns", "hill"]:
-		lanterns.heard(change, hill)
+		lanterns.heard(change)
 	if visible and (change.field == "old" or change.get("breaks_in", 0) > 0):
 		old.arrive()
 
