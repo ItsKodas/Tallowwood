@@ -233,7 +233,8 @@ const HEADS := {
 	"pickaxe": [[0.0, 0.02, 0.13, 0.13, 0.0, false], [-0.14, 0.03, 0.18, 0.09, 0.25, false], [0.14, 0.03, 0.18, 0.09, -0.25, false],
 		[-0.25, 0.09, 0.1, 0.07, 0.6, true], [0.25, 0.09, 0.1, 0.07, -0.6, true]],
 	"axe": [[-0.13, 0.0, 0.12, 0.13, 0.0, false], [0.0, 0.0, 0.18, 0.18, 0.0, false], [0.13, 0.0, 0.1, 0.27, 0.0, true]],
-	"scythe": [[-0.22, 0.08, 0.09, 0.14, 0.0, false], [-0.13, 0.0, 0.18, 0.1, 0.6, false], [0.03, -0.05, 0.18, 0.09, 0.05, true], [0.18, 0.0, 0.17, 0.07, -0.6, true]],
+	# Straight along the back, then one long hook at the end, so it never looks like the pickaxe's two points.
+	"scythe": [[-0.2, -0.13, 0.16, 0.07, 0.0, false], [-0.02, -0.12, 0.24, 0.1, 0.0, true], [0.16, -0.07, 0.2, 0.09, -0.6, true], [0.24, 0.07, 0.2, 0.06, -1.3, true]],
 }
 # How big a mould is, and how much room a rough tool takes up, at full size.
 const MOULD := Vector3(0.64, 0.13, 0.44)

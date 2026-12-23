@@ -33,12 +33,16 @@ const EDGE_LIGHT := GoodsLook.BRONZE_SHINE
 # Which kind of tool, and how many taps have landed on it in all.
 var kind := ""
 var taps := 0
+# Whether the host has said it's sharp. Until then the last of the edge isn't.
+var is_sharp := false
 # How much of the spot under the mark sloppy taps have done.
 var share := 0.0
 # How far through a tap the hammer is, from 1 down to 0, and where it's coming down.
 var _swing := 0.0
 var _has_landed := true
 var _hits_at := Vector2.ZERO
+# Where I clicked while the hammer was still going, for it to hit next, or null.
+var _then: Variant = null
 # {at, speed, t} for each spark, and what to say about the last tap, for a moment.
 var _sparks: Array = []
 var _said := ""
@@ -65,7 +69,7 @@ func is_busy() -> bool:
 
 func says() -> String:
 	if is_done():
-		return "Sharp all the way along"
+		return "Sharp all the way along" if is_sharp else "Nearly there"
 	return "Tap on the mark to knock the edge flat" if taps < Sharpening.ALONG else "Along it once more, to bring it up sharp"
 
 
@@ -105,11 +109,18 @@ func _back(x: float) -> float:
 
 
 func _pressed() -> void:
-	if _swing > 0.0 or is_done() or kind == "":
+	if is_done() or kind == "":
 		return
+	if _swing > 0.0:
+		_then = mouse
+		return
+	_hit(mouse)
+
+
+func _hit(at: Vector2) -> void:
 	_swing = 1.0
 	_has_landed = false
-	_hits_at = mouse
+	_hits_at = at
 	_since_tap = 0.0
 
 
@@ -120,6 +131,11 @@ func _work(delta: float) -> void:
 	if not _has_landed and _swing <= 1.0 - LANDS_AT:
 		_has_landed = true
 		_land()
+	if _swing <= 0.0 and _then != null:
+		var next: Vector2 = _then
+		_then = null
+		if not is_done():
+			_hit(next)
 	for one in _sparks:
 		one.t += delta
 		one.at += one.speed * delta
@@ -178,7 +194,12 @@ func _draw_stone() -> void:
 
 # How many times over a spot has been done: 0 rough, 1 flat, 2 sharp.
 func _times(i: int) -> int:
-	return int(i < taps) + int(i + Sharpening.ALONG < taps)
+	return int(i < _shown()) + int(i + Sharpening.ALONG < _shown())
+
+
+# How many taps show. The last one only once the host has it.
+func _shown() -> int:
+	return taps if is_sharp else mini(taps, Sharpening.TAPS - 1)
 
 
 # A column at a time: its back, its dull middle, and the edge, which is ragged until it's knocked flat and bright once it's sharp.
@@ -206,7 +227,7 @@ func _draw_tool() -> void:
 			px(x, end - 5.0, 1, 5, EDGE if times == 2 else BODY_LIGHT)
 			px(x, end - 6.0, 1, 1, BODY_DARK)
 			px(x, end - 1.0, 1, 1, EDGE_LIGHT if times == 2 else EDGE)
-	if is_done():
+	if is_sharp:
 		# A glint going along it.
 		var at := FROM + fposmod(_time * 60.0, STEP * Sharpening.ALONG + 30.0)
 		if at < till:
@@ -217,7 +238,7 @@ func _draw_tool() -> void:
 func _draw_far() -> void:
 	for i in Sharpening.TAPS:
 		px(47 + i * 3, 2, 3, 4, Brush.DARK)
-		px(48 + i * 3 - 1, 3, 2, 2, EDGE_LIGHT if i < taps else STONE_DARK)
+		px(48 + i * 3 - 1, 3, 2, 2, EDGE_LIGHT if i < _shown() else STONE_DARK)
 
 
 func _draw_mark() -> void:

@@ -33,6 +33,9 @@ const YOURS_ARE_COOL := "Your copper bars are cool."
 const BARS_FIRST := "Take the bars out first."
 const CAST_FIRST := "Take the tool out of its mould first."
 const YOURS_IS_COOL := "Your %s is cool. Take it out of the furnace."
+const LEAVE_IT := "Leave it to cool, then break it out"
+const LEAVE_THEIRS := "Leave it to cool. It's %s's"
+const BREAK_IT := "It's cool. Break it out"
 const IS_THEIRS := "That's %s's %s. Take it anyway?"
 
 
@@ -168,7 +171,7 @@ static func words(build: Dictionary, has: Callable, now: float, me := "") -> Str
 	var cool := cool_ones(build, now)
 	if cool > 0:
 		return "Click to take out %s" % Things.some(BARS, cool)
-	if is_cast_cool(build, now):
+	if is_cast_cool(build, now) and casting(build).by == me:
 		return "Click to break out %s" % whose_cast(build, me).replace("Your", "your")
 	var to_go := minutes(build, now)
 	match next(build):
@@ -177,6 +180,8 @@ static func words(build: Dictionary, has: Callable, now: float, me := "") -> Str
 		"pour":
 			return "Click to pour the bronze %s" % tool_word(pot(build).item) if is_for_tool(build) else "Click to pour %s" % Things.some(BARS, pot(build).bars)
 		"wait":
+			if is_for_tool(build):
+				return cast_words(build, me, now)
 			return "Bars cooling. About %d minutes to go" % to_go
 	var short := why_not_start(build, has)
 	if short == "":

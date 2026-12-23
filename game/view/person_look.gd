@@ -499,14 +499,14 @@ static func _make_tool(what: String) -> Mesh:
 			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.03, 0.52, 0.17), Paint.STEEL)
 			blocks.box(Vector3(0.0, 0.4, 0.09), Vector3(0.04, 0.52, 0.03), Paint.CHINA)
 		"axe":
-			blocks.box(Vector3(0.0, long - 0.07, 0.1), Vector3(0.07, 0.19, 0.2), metal.body)
-			blocks.box(Vector3(0.0, long - 0.07, 0.22), Vector3(0.05, 0.28, 0.08), metal.edge)
+			blocks.box(Vector3(0.0, long - 0.07, 0.1 * metal.big), Vector3(0.07, 0.19, 0.2) * metal.big, metal.body)
+			blocks.box(Vector3(0.0, long - 0.07, 0.22 * metal.big), Vector3(0.05, 0.28, 0.08) * metal.big, metal.edge)
 			blocks.box(Vector3(0.0, long - 0.07, -0.05), Vector3(0.09, 0.14, 0.1), Paint.BLANKET)
 		"pickaxe":
 			blocks.box(Vector3(0.0, long - 0.05, 0.0), Vector3(0.11, 0.13, 0.13), metal.dark)
 			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(0.0, long - 0.04, side * 0.16), Vector3(0.08, 0.1, 0.24), metal.body, Basis(Vector3.RIGHT, side * 0.25))
-				blocks.box(Vector3(0.0, long - 0.1, side * 0.32), Vector3(0.06, 0.07, 0.14), metal.edge, Basis(Vector3.RIGHT, side * 0.55))
+				blocks.box(Vector3(0.0, long - 0.04, side * 0.16 * metal.big), Vector3(0.08, 0.1, 0.24) * metal.big, metal.body, Basis(Vector3.RIGHT, side * 0.25))
+				blocks.box(Vector3(0.0, long - 0.04 - 0.06 * metal.big, side * 0.32 * metal.big), Vector3(0.06, 0.07, 0.14) * metal.big, metal.edge, Basis(Vector3.RIGHT, side * 0.55))
 		"hoe":
 			blocks.box(Vector3(0.0, long - 0.02, 0.03), Vector3(0.1, 0.1, 0.12), Paint.STEEL.darkened(0.2))
 			blocks.box(Vector3(0.0, long - 0.04, 0.18), Vector3(0.28, 0.06, 0.2), Paint.STEEL)
@@ -514,11 +514,18 @@ static func _make_tool(what: String) -> Mesh:
 	return blocks.mesh(Blocks.person())
 
 
-# What a starting tool's head, or a bronze one's, is painted with. Anything else isn't made of either.
+# In someone's hand a head's only a few dots, half of them behind their arm. So there a bronze one's yellower and a size bigger, on a
+# near-black handle, and a copper one's edge is less pale.
+const BRONZE_HEAD := Color("f4d04a")
+const BRONZE_HANDLE := Color("3d3438")
+const COPPER_EDGE := Color("ee9560")
+
+
+# What a starting tool's head, or a bronze one's, is painted with, and how big it is. Anything else isn't made of either.
 static func _metal_of(what: String) -> Dictionary:
 	if Things.BRONZE.has(what):
-		return {"body": GoodsLook.BRONZE, "edge": GoodsLook.BRONZE_SHINE, "dark": GoodsLook.BRONZE_SHADE, "handle": Paint.BLANKET}
-	return {"body": GoodsLook.COPPER, "edge": GoodsLook.COPPER_SHINE, "dark": GoodsLook.COPPER_SHADE, "handle": Paint.SLATS}
+		return {"body": BRONZE_HEAD, "edge": GoodsLook.BRONZE_SHINE, "dark": GoodsLook.BRONZE, "handle": BRONZE_HANDLE, "big": 1.3}
+	return {"body": GoodsLook.COPPER, "edge": COPPER_EDGE, "dark": GoodsLook.COPPER_SHADE, "handle": Paint.SLATS, "big": 1.0}
 
 
 # A long shaft about as tall as whoever holds it, bent a little, with a handle near the top for one hand and one partway

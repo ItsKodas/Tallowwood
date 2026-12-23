@@ -546,5 +546,6 @@ everything in them is in the game. The code is the truth.
   mould, `{item, by, at}`. Anyone can do the melting and pouring. `furnace_break` by anyone but `by` is refused unless `sure`,
   which `Main._break_out` sends once they've said so. A furnace with a casting in it can't be moved or taken down.
 - `Sharpening` and `Anvils`: the rough tool stays in the bag, and a person's `sharpened` is how many taps each has had. `hands_on` has the
-  tool's `item` too, so everyone sees it on the anvil. The last tap swaps it for the copper one, in the same slot. `AnvilStrip` and
+  tool's `item` too, so everyone sees it on the anvil. `Anvils.tap` takes as
+  many as could have been done by now, and the strip tells it again until it has them all, so a slow host loses none. The last tap swaps it for the copper one, in the same slot. `AnvilStrip` and
   `AnvilBoard` are the work itself.

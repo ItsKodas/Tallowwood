@@ -2,8 +2,8 @@ class_name FurnaceStrip
 extends ChunkyPanel
 
 # Working a furnace by hand, in a strip along the bottom of the screen like the scrap bay's: loading it, pumping the bellows and
-# pouring the bars, or a tool into one of Bert's moulds. It's always on whichever part the furnace itself is up to (Smelting.next), so it carries on from wherever
-# anyone left it. One person's at a furnace at a time (state.hands_on), and closing the strip lets someone else have it.
+# pouring the bars, or a tool into one of Bert's moulds. It's always on whichever part the furnace itself is up to
+# (Smelting.next), so it carries on from wherever anyone left it. One person's at a furnace at a time (state.hands_on), and closing the strip lets someone else have it.
 
 signal closed
 # Break it out was clicked, for Main to ask first when it's someone else's.
@@ -25,6 +25,8 @@ var _words := Chunky.paragraph("", ScrapStrip.LEFT_WIDE, Brush.WORDS - 1)
 var _in_it := Chunky.paragraph("", ScrapStrip.LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _icon := TextureRect.new()
 var _got := Chunky.label("0 bars")
+# The picture of the bars and how many I've got, away while it's a tool that's being made.
+var _tally: Control
 var _titles := {}
 var _load: ChunkyButton
 var _take: ChunkyButton
@@ -82,7 +84,8 @@ func _init(build_id: int, play := Callable()) -> void:
 	_take = ChunkyButton.new([{"words": "Take bars"}], func(): _ask("furnace_take"), true)
 	_break = ChunkyButton.new([{"words": "Break it out"}], func(): breaks_out.emit(), true)
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([Chunky.row([_icon, _got], 6), _load, _take, _break, done], 8)
+	_tally = Chunky.row([_icon, _got], 6)
+	var right := Chunky.stack([_tally, _load, _take, _break, done], 8)
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	refresh()
@@ -104,6 +107,17 @@ func put_away() -> void:
 	Session.ask("hands_off")
 
 
+# Main says to, once I've been asked if it's someone else's.
+func break_out(is_sure: bool) -> void:
+	_ask("furnace_break", {"sure": is_sure})
+
+
+# Something to say for this long, in place of what to do next.
+func say(text: String, seconds := SAID_FOR) -> void:
+	_words.text = text
+	_said_for = SAID_FOR - seconds
+
+
 # Whether I'm working at it, for my character to show.
 func is_busy() -> bool:
 	return _is_mine and board.is_busy()
@@ -115,7 +129,7 @@ func _has_hold() -> bool:
 
 func _ask(action: String, args := {}) -> void:
 	# Before I've got hold of it, nothing but that and taking cool bars.
-	if _waiting != "" or _holds_off > 0.0 or not is_inside_tree() or not _is_mine and not action in ["furnace_start", "furnace_take"]:
+	if _waiting != "" or _holds_off > 0.0 or not is_inside_tree() or not _is_mine and not action in ["furnace_start", "furnace_take", "furnace_break"]:
 		return
 	# Set first: the host answers before ask returns.
 	_waiting = action
@@ -174,6 +188,8 @@ static func has(item: String, build: Dictionary) -> int:
 # Main tells me what the host did for me here.
 func worked(did: String, many: int) -> void:
 	_waiting = ""
+	# What's next is picked for me again.
+	_has_picked = false
 	match did:
 		"load":
 			_sound("put_stone", 0.5)
@@ -199,8 +215,7 @@ func _hear_answer(action: String, why: String) -> void:
 	if action == "furnace_start":
 		closed.emit()
 		return
-	_words.text = why
-	_said_for = 0.0
+	say(why)
 	_holds_off = 0.5
 
 
@@ -226,7 +241,22 @@ func _show() -> void:
 	else:
 		_in_it.text = ""
 	if _said_for >= SAID_FOR:
-		_words.text = Smelting.why_not_load(has.bind(build)) if board.part == FurnaceBoard.LOAD and board.most <= 0 and board.to_hand.is_empty() else board.says()
+		_words.text = _what_next(build)
+	var makes_bars := board.bars > 0 if board.part == FurnaceBoard.LOAD else not Smelting.is_for_tool(build)
+	_tally.visible = _made > 0 or makes_bars or not Smelting.moulds(build).is_empty()
+
+
+# What to do next. A tool of mine that's cooling comes before anything that could go in after it.
+func _what_next(build: Dictionary) -> String:
+	if board.part != FurnaceBoard.LOAD:
+		return board.says()
+	var casting := Smelting.casting(build)
+	var is_cool := Smelting.is_cast_cool(build, Ages.cook_now)
+	if not casting.is_empty() and casting.by == Session.me and not _has_picked:
+		return Smelting.BREAK_IT if is_cool else Smelting.LEAVE_IT
+	if board.most > 0 or not board.to_hand.is_empty():
+		return board.says()
+	return Smelting.why_not_load(has.bind(build)) if casting.is_empty() or is_cool else Smelting.LEAVE_THEIRS % casting.by
 
 
 # What's in the moulds changes with the clock, so it's looked at each frame.
@@ -237,6 +267,7 @@ func _show_moulds(build: Dictionary) -> void:
 	var is_cool := Smelting.is_cast_cool(build, Ages.cook_now)
 	if _break.visible != is_cool:
 		_break.visible = is_cool
+		_show()
 	if board.part == FurnaceBoard.LOAD and board.bars <= 0 and not Smelting.casting(build).is_empty():
 		_in_it.text = Smelting.cast_words(build, Session.me, Ages.cook_now)
 	elif board.part in [FurnaceBoard.LOAD, FurnaceBoard.WAIT] and board.mould == "" and cool <= 0 and not Smelting.moulds(build).is_empty() and (board.bars <= 0 or board.part == FurnaceBoard.WAIT):

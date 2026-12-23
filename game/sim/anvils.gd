@@ -5,7 +5,8 @@ extends RefCounted
 # own bag. How far they've got is theirs too, so stopping loses nothing and leaves nothing behind.
 
 var _land: WeakRef
-# {name: cook clock} of when taps of theirs last landed. Only the host's, so it isn't saved or sent.
+# {name: {at, room}}: how many taps of theirs could still land when some last did, by the cook clock. It fills back up as time goes by,
+# so ones held up on the way all count, and nobody's tool is done at once. Only the host's, so it isn't saved or sent.
 var _tapped := {}
 
 
@@ -41,7 +42,8 @@ func start(name: String, id: int, item: String) -> String:
 	return ""
 
 
-# This many good taps have landed on it in all. The last swaps it for their copper one, wherever that is.
+# This many good taps have landed on it in all. If that's more than could have by now, as many as could count, and AnvilStrip says
+# it again until I've caught up. The last swaps it for their copper one, wherever that is.
 func tap(name: String, id: int, item: String, taps: int) -> String:
 	var home := _home()
 	var why := _why_not(name, id, item)
@@ -54,11 +56,17 @@ func tap(name: String, id: int, item: String, taps: int) -> String:
 	# The same ones told twice, as a slow answer has them told again.
 	if taps <= had:
 		return ""
-	var now: float = home.state.get("cook_clock", 0.0)
-	if taps > Sharpening.TAPS or taps - had > Sharpening.MOST_AT_ONCE or now - _tapped.get(name, -INF) < Sharpening.TAP_LEAST:
+	if taps > Sharpening.TAPS:
 		return Homestead.NONSENSE
-	_tapped[name] = now
 	home.still_at_it(name)
+	var now: float = home.state.get("cook_clock", 0.0)
+	var last: Dictionary = _tapped.get(name, {"at": now, "room": Sharpening.MOST_AT_ONCE})
+	var room := minf(last.room + maxf(now - last.at, 0.0) * Sharpening.A_SECOND, Sharpening.MOST_AT_ONCE)
+	var lands := mini(taps - had, floori(room))
+	_tapped[name] = {"at": now, "room": room - lands}
+	if lands <= 0:
+		return ""
+	taps = had + lands
 	var sharpened: Dictionary = person.get("sharpened", {}).duplicate()
 	if taps < Sharpening.TAPS:
 		sharpened[item] = taps

@@ -89,13 +89,17 @@ func is_busy() -> bool:
 func refresh() -> void:
 	if is_finished or not Session.state.get("people", {}).has(Session.me):
 		return
+	var me: Dictionary = Session.state.people[Session.me]
+	# It's sharp, and the host's about to say so.
+	if board.is_done() and Carry.count(me, Bronze.done(Bronze.kind_of(item))) > 0:
+		return
 	var has_hold := Homestead.hands_on_by(Session.state, id) == Session.me
-	if _is_mine and not has_hold and not board.is_done():
+	if _is_mine and not has_hold:
 		# The host has me off it: I was too far away, or worse.
 		closed.emit()
 		return
 	_is_mine = _is_mine or has_hold
-	if Carry.count(Session.state.people[Session.me], item) <= 0 and not board.is_done():
+	if Carry.count(me, item) <= 0:
 		# Handed over, or put away.
 		closed.emit()
 
@@ -117,6 +121,7 @@ func _tell() -> void:
 # Main tells me it's sharp, and mine.
 func sharpened(made: String) -> void:
 	is_finished = true
+	board.is_sharp = true
 	_icon.texture = Icons.texture(made)
 	_words.text = board.says()
 	_about.text = SWAPPED if _has_copper else IN_BAG
@@ -136,9 +141,8 @@ func _process(delta: float) -> void:
 		return
 	if is_finished or not _is_mine or _since_told < TELLS_AFTER or not Session.state.get("people", {}).has(Session.me):
 		return
-	if board.taps > Sharpening.taps(Session.state.people[Session.me], item):
-		if _since_told > (TELLS_AFTER if board.taps != _told else 1.0):
-			_tell()
+	# Again and again until the host has every one, however far behind it's got.
+	_tell()
 
 
 func _sound(name: String, loud: float) -> void:

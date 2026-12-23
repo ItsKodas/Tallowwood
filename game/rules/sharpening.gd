@@ -12,15 +12,18 @@ const ANVIL := "anvil"
 # How many good taps it takes. They go along the edge twice: once to knock it flat, and again to bring it up sharp.
 const TAPS := 24
 const ALONG := 12
-# The host has no more than this many land at once, and none sooner than this after the last lot, in seconds on the cook clock.
+# The host has no more than this many land at once, and gives this many a second on the cook clock, a little quicker than anyone can
+# tap. Any more wait to be told again.
 const MOST_AT_ONCE := 6
-const TAP_LEAST := 0.2
+const A_SECOND := 5.0
 
 const ON_IT := "%s is at the anvil"
 const NEEDS_ROUGH := "Pour a tool at the furnace first, then sharpen it here"
 const NOT_ON_YOU := "The rough tool has to be in your bag."
 const HAVE_ONE := "You've got a bronze %s already. This one's for a friend."
 const CLICK := "Click to sharpen the bronze %s"
+const NEXT := "Sharpen it at an anvil"
+const BUILD_ONE := "Sharpen it at an anvil. Build one first: it's under Making in build mode"
 const DONE := "%s has a bronze %s now"
 
 
@@ -66,6 +69,14 @@ static func words(state: Dictionary, id: int, me: String, held: String) -> Strin
 		return NEEDS_ROUGH
 	var why := why_not(state.people[me], item)
 	return why if why != "" else CLICK % Bronze.kind_of(item)
+
+
+# What to do with a rough tool that's just come out of its mould.
+static func after(state: Dictionary, me: String, item: String) -> String:
+	var why := why_not(state.people[me], item)
+	if why != "":
+		return why
+	return NEXT if state.builds.values().any(is_anvil) else BUILD_ONE
 
 
 # As a save opens: taps that make no sense go.

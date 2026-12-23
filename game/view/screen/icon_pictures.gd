@@ -813,12 +813,12 @@ tttttttbbbb
 ...........
 .ttttttttt.
 tpptttttttb
-ttBBBBBtttb
-tBBtttBBttb
-tBttttttBtb
-tBtttttttbb
-tBBttttttbb
-ttttttttbbb
+tBBBBBBtttb
+tBBBBBBBBtb
+tttttttBBtb
+ttttttttBbb
+ttttttttBbb
+tttttttBbbb
 .bbbbbbbbb.
 ...........""",
 	"tin_bits": """
