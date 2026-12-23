@@ -169,18 +169,6 @@ func test_a_spill_goes_on_bare_ground_before_flattening_flowers(t):
 	t.eq(piles(), {Vector2i(22, 4): ["sticks", 1]}, "with none bare, the nearest flowers")
 
 
-func test_before_the_first_crate_a_full_stack_puts_nothing_down(t):
-	start()
-	clear_land()
-	give(SAM, {"stone": 20 * 4, "wood": 20})
-	fill_pack(SAM)
-	grow(Vector2i(22, 5), "gum")
-	for i in Things.WILD.gum.hits - 1:
-		swing(SAM, 0, [Vector2i(22, 5)])
-	t.eq(swing(SAM, 0, [Vector2i(22, 5)]), Homestead.ONE_STACK, "")
-	t.eq([land.state.wild.get(Vector2i(22, 5), ""), piles()], ["gum", {}], "")
-
-
 func test_a_stack_that_isnt_full_still_fills_up_first(t):
 	start()
 	clear_land()
@@ -507,37 +495,6 @@ func test_people_walk_round_things(t):
 	t.ok(Walking.is_free(Walking.way_out(Vector2(23.5, 4.5), blocked), blocked), "nobody's stuck")
 
 
-# Grass and all, six kinds of goods always leave room in the hotbar and backpack for a crate's wood. A stack can run a little
-# over, so some of it may land in the backpack.
-func test_the_hotbar_never_locks_before_the_first_crate(t):
-	start()
-	clear_land()
-	var cells := [Vector2i(22, 5), Vector2i(23, 5), Vector2i(21, 5)]
-	var by := {"grass": 2, "flowers": 2, "boulder": 1, "rock": 1, "bush": 0}
-	for i in 60:
-		for what in by:
-			grow(cells[0], what)
-			for hit in Things.WILD[what].hits:
-				swing(SAM, by[what], [cells[0]])
-	grow(cells[0], "grass")
-	t.eq(swing(SAM, 2, [cells[0]]), Homestead.ONE_STACK, "enough grass")
-	for i in 2:
-		grow(cells[0], "log")
-		for hit in Things.WILD.log.hits:
-			swing(SAM, 0, [cells[0]])
-	t.eq(Carry.count(land.state.people[SAM], "wood"), 6, "still room for wood")
-	grow(cells[0], "gum")
-	for hit in Things.WILD.gum.hits + Things.WILD.gum_stump.hits:
-		swing(SAM, 0, [cells[0]])
-	t.eq(Carry.count(land.state.people[SAM], "wood"), 10, "and for a whole tree, sticks and all")
-	grow(cells[0], "")
-	var crate := build(SAM, "crate", Vector2i(24, 6))
-	t.ok(crate != 0, "so there can be a crate")
-	land.request(SAM, "store_all", {"id": crate})
-	grow(cells[0], "grass")
-	t.eq(swing(SAM, 2, [cells[0]]), "", "and then there's more")
-
-
 # Before the first crate, cuts it down and says why not, with this already carried.
 func gather_before_a_crate(what: String, goods: Dictionary) -> String:
 	start()
@@ -568,46 +525,6 @@ func test_what_comes_along_never_stops_it_before_the_first_crate(t):
 		t.eq(gather_before_a_crate(one[0], one[1]), "", "%s with %s" % [one[0], one[1]])
 		for item in one[2]:
 			t.eq(Carry.count(land.state.people[SAM], item), one[2][item], "%s from %s" % [item, one[0]])
-
-
-func test_a_full_stack_still_stops_it_before_the_first_crate(t):
-	var cases := [["gum", {"wood": 20}], ["log", {"wood": 21}], ["boulder", {"stone": 20}], ["rock", {"gravel": 20}], ["bush", {"sticks": 20}],
-		["sapling", {"sticks": 20}], ["grass", {"grass": 20}], ["weeds", {"grass": 20}], ["flowers", {"flowers": 20}],
-		# A wattle's for its wood, though it gives more sticks.
-		["wattle", {"wood": 20, "sticks": 3}],
-		# What comes along stops it at two stacks, so spending the wood never lets the sticks pile up for ever.
-		["gum", {"wood": 5, "sticks": 40}], ["boulder", {"stone": 5, "gravel": 40}]]
-	for one in cases:
-		t.eq(gather_before_a_crate(one[0], one[1]), Homestead.ONE_STACK, "%s onto %s" % [one[0], one[1]])
-		t.eq(land.state.wild.get(Vector2i(22, 5), ""), one[0], "%s still stands" % one[0])
-
-
-# The most anyone can carry before the first crate, gathered in the order that runs each kind furthest over a stack: sticks to
-# 41 by saplings then wattles, wood to 22 by stumps then a log. That's 11 slots. Gravel only comes two at a time, so it stops at
-# 40, unless some's made by hand first: then 41, and 12 slots. There's still room for the wood a crate takes.
-func test_the_most_before_the_first_crate_leaves_room_for_a_crate(t):
-	start()
-	clear_land()
-	var cell := Vector2i(22, 5)
-	for one in [["sapling", "sticks", 19], ["wattle", "sticks", 99], ["wattle_stump", "wood", 19], ["log", "wood", 99], ["rock", "gravel", 99],
-			["boulder", "stone", 99], ["grass", "grass", 99], ["weeds", "grass", 99], ["flowers", "flowers", 99]]:
-		var slot: int = Things.TOOLS.find(Things.WILD[one[0]].tools[0])
-		for i in 80:
-			if Carry.count(land.state.people[SAM], one[1]) >= one[2]:
-				break
-			grow(cell, one[0])
-			var why := ""
-			for hit in Things.WILD[one[0]].hits:
-				why = swing(SAM, slot, [cell])
-			if why != "":
-				break
-	var sam: Dictionary = land.state.people[SAM]
-	t.eq(["wood", "sticks", "stone", "gravel", "grass", "flowers"].map(func(item): return Carry.count(sam, item)), [22, 41, 21, 34, 20, 20], "wood, sticks, stone, gravel, grass, flowers")
-	var used := Carry.everything(sam).filter(func(stack): return stack != null and not Things.is_a_tool(stack.item)).size()
-	var room := Things.BAR - Things.TOOLS.size() + Carry.room_in(sam)
-	t.ok(used <= room - 2, "%d of %d slots" % [used, room])
-	grow(cell, "")
-	t.ok(build(SAM, "crate", Vector2i(24, 6)) != 0, "and a crate")
 
 
 func test_the_night_hurries_once_half_are_asleep(t):

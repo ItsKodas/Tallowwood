@@ -95,6 +95,11 @@ func _init(folks: Folks, hands: Hands) -> void:
 	refresh()
 
 
+# For the guide to point at.
+func close_button() -> Control:
+	return _close
+
+
 func _show_fold() -> void:
 	crafting.visible = shows_crafting
 	_close.parts = [{"words": "Close"}, Keys.part("craft" if shows_crafting else "backpack")]

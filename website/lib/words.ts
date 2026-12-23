@@ -47,7 +47,7 @@ export const INSTALL = "How do I install it?";
 export const QUESTIONS = (release: { version: string; size: string | null; steam: OnSteam }) =>
   [
     ["Can I play it now?", `Yes. Version ${release.version} is free on GitHub, and Play now takes you there. It's an early version, so expect rough edges and big changes.`],
-    [INSTALL, `Press Play now, and on GitHub, under Assets, get the zip with windows in its name${release.size ? ` (${release.size})` : ""}. The ones called Source code won't run. Unzip it and open Tallowwood.exe. Windows may warn you, because the game isn't signed yet. If you're happy to go on, press More info, then Run anyway.`],
+    [INSTALL, `Press Play now, and on GitHub, under Assets, get the zip with windows in its name${release.size ? ` (${release.size})` : ""}. The ones called Source code won't run. Unzip all of it into a new folder, keep the files together, then open Tallowwood.exe. Windows may warn you, because the game isn't signed yet. If you're happy to go on, press More info, then Run anyway.`],
     ["When is it on Steam?", release.steam === "out" ? "Now. It's in early access." : `Early access on Steam is planned for ${SITE.steamDay}.`],
     ["Can I play by myself?", "Yes. It works solo, you can hire staff to help, and opening the menu pauses the game while nobody else is in it."],
     ["How do I play with friends?", "One of you presses Co-op, then Host. Press Esc, then Invite friends, and send the join code. Everyone else presses Co-op, pastes the code and presses Join. You all need the same version. If Windows asks about the firewall, the host needs to allow it. If the host's router won't open by itself, the Invite friends page says which port to forward. The code has the host's internet address in it, so only send it to people you trust."],
@@ -66,20 +66,19 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["Farming", "Till it, plant it, water it from a tank before it wilts, and pick it when it's ripe."],
       ["Cooking and baking", "A prep table for salads and sandwiches, a deep fryer, and a brick oven for bread, pies and sausage rolls."],
       ["Staff", "People to serve, prep, stock and farm when there aren't enough of you."],
-      ["The town", "A cab ride away, with shops and people who sell things you can't get at home."],
-      ["The tree", "Six branches of things to open up, paid for with points everyone earns by playing."],
+      ["The town", "A cab ride away, with locals strolling the main street and shops that sell things you can't get at home."],
+      ["A copper mine", "Get past the fallen rocks and dig your own tunnels in the pitch dark. What you dig stays dug."],
+      ["Scrap and smelting", "Pull old metal apart, melt it, pour it yourself, and make bronze tools."],
+      ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
+      ["Research", "Things to open up, paid for with points everyone earns by playing."],
     ],
   },
   {
     sign: "Next update",
-    intro: "I'm building and testing these now.",
+    intro: "This is what I'm making next.",
     list: [
-      ["A copper mine", "Ride out to an old mine and dig your own tunnels by torchlight. What you dig stays dug."],
-      ["Scrap and smelting", "Break down old metal, melt it and pour it yourself."],
-      ["A cab that waits", "Wal stays put until you're ready to go home."],
-      ["One stockpile", "One kind to build for everything, and you choose what each one holds."],
-      ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
-      ["Locals in town", "People stroll the main street, look in the windows and stop for a chat, then head home before the shops shut."],
+      ["More under the hill", "Quartz, gold and stranger caverns to break into."],
+      ["Gold panning", "Wash the rubble you dig out and see what's left in the pan."],
     ],
   },
   {
@@ -93,12 +92,11 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "After that",
-    intro: "More to do with what you dig up, and more places to go.",
+    intro: "More to do with what you dig up, and the first full shop.",
     list: [
-      ["Copper seams", "Follow a streak of green through the rock to a proper find."],
-      ["Gold panning", "Wash the rubble you dig out and see what's left in the pan."],
-      ["Blacksmithing", "A forge, an anvil and a trade of its own."],
-      ["More of the town", "New places to go and more reasons to make the trip."],
+      ["Iron", "Further into the hill, for when you've had your fill of copper."],
+      ["Blacksmithing", "Steel from old truck springs and rail, and a trade of its own."],
+      ["A proper café", "A full shop of its own, regulars with stories to tell, and big nights that take the whole crew."],
     ],
   },
   {

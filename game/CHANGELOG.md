@@ -3,26 +3,113 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.12.0 (23 December 2026)
 
-- The road sign promotes up to three things: goods, bread, pastries or dishes, picked on Business (Y)'s Sign tab from
-  what's for sale. Each line lights only while there's some to be had, and Y says why when it's dim. A lit good can bring
-  in a driver who'd have gone past, and a lit dish brings a few more hungry ones. Anyone who came for it and finds it gone
-  says so.
-- A menu board shows one meal, picked on its counter's card in Business: a dish, bread or a pastry. Hungry drivers there are
-  likelier to order it, someone buying goods may add it, and someone walking past may stop for it. A new board starts
-  blank. An old one shows the first dish its counter sells.
-- Walk up to the road sign or a menu board to read it: a tag over it says what's on it, and why anything's dim. "None made yet"
-  means there's what it takes, but none of your staff would make it, so make some ahead.
-- The morning card says how many drivers the sign brought in, what the menu boards sold, and who found something gone.
-- Tallowwood's main street has its own people now. They stroll, window-shop, pop into the shops, stop for a chat, sit on the
-  benches, head for the verandahs when it rains, and are all home by the time the shops shut.
-- There's bunting across the street, a local in one of Col's camp chairs, a barber's at one end and a draper's at the other.
-  They're shut, but the barber's neon star still lights up.
+The download is a folder now, with the music and sounds in it to look at. Unzip all of it into a new folder before you open
+Tallowwood.exe.
+
+**The mine**
+
+- Wal's cab goes to Hollow Hill, an old copper mine that's been shut for decades. Pick it on the map in the Taxi app. The
+  stop's first ride there is free, and the first time you arrive, Wal gets out for a yarn about it.
+- Three big fallen rocks block the way in, and copper won't mark them. It takes a bronze pickaxe to crack them, then
+  everyone can help clear the pieces. If a friend who's got one is away, you can borrow theirs from the hook at the mouth.
+  The Taxi app lists what to do next until it's open.
+- Once you're in, dig wherever you like. The hill goes on for thousands of tiles, there are old tunnels and caverns to
+  break into, and what you dig stays dug.
+- It's pitch black in there. You're lent a flashlight (H), and you can light the old lanterns and hang your own. Brighter
+  underground, in Settings, helps if it's too dark for you. An arrow shows the way out and how far it is.
+- Copper comes in big lumps in the rock. Find the crack with your light, set wedges along it and drive them in evenly. The
+  better you do it, the more you get. There's enough for each of you to crack 12 lumps a day.
+- Some lumps are thunder eggs, with coloured agate inside. Put them on show, or sell them to drivers.
+- The mine has its own music, which is on the radio too, and its own map on M.
+
+**Metal**
+
+- Your axe, pickaxe and scythe are copper now, and do everything they did before.
+- Copper is a new part of Research, in chapter 2. It opens a scrap bay, where drivers leave old copper and tin for you to
+  take apart, and a furnace, where you work the bellows and pour the metal yourself.
+- For a bronze tool, buy a mould from Bert in town, pour copper and tin into it, then sharpen it on an anvil. A bronze
+  pickaxe digs in the mine. The axe and scythe are quicker too, and Bert has their moulds once the mine's open.
+- Make copper roofs that go green as they age, a copper watering can that holds twice as much, a wide sprinkler, copper
+  shelves and a copper lamp post.
+
+**Selling**
+
+- The road sign promotes up to three things you sell. Pick them on the Sign tab in Business (Y). They light up while
+  you've got some, and lit ones bring in more drivers.
+- A menu board shows one meal, which hungry drivers at that counter are likelier to order. Pick it on the counter's card
+  in Business. New boards start blank, and old ones show the first dish their counter sells.
+- Walk up to the road sign or a menu board to read it, and to see why anything's dim.
+- The morning card says how many drivers the sign brought in, what the boards sold, and who found something gone.
+- Edit what a shop sells in a window of its own, with filters. Things turn up there once your crew has come across them,
+  and you can see what each one sells for.
+- The OPEN button at the top of Business opens and closes the whole stop. A counter or bell that's shut says why on its
+  sign.
+- Rename counters, bells, honesty boxes and shops from Business.
+- "Keep" on each thing a shop sells is how many it holds back for you.
+
+**Staff**
+
+- Each of your staff has a card in Business with their job, where they work, their pay, and what they make you a day.
+- If someone orders a dish you've run out of, staff who can will make it.
+- Staff on Whatever's needed look after the crops when there's nothing else to do.
+- Staff put things in a stockpile made for them before a crate or shelf.
+- There are many more names, with last names too.
+
+**The town and the cab**
+
+- Tallowwood's main street has its own people now. They stroll, window-shop, pop into the shops, stop for a chat, sit on
+  the benches, head for the verandahs when it rains, and are home by the time the shops shut.
+- There's bunting across the street, a local in one of Col's camp chairs, a barber's at one end and a draper's at the
+  other. They're shut, but the barber's neon star still lights up.
 - Bert has ten more finds, thirty in all, and more ordinary pieces that keep changing once you've bought all his finds.
-- Fixed: get to town before nine and the shopkeepers didn't turn up at all. Now they're in when the shops open.
-- Fixed: a car leaving a car park and a truck pulling in just past it could stop across each other for good, with everyone
-  queued up behind.
+- The cab home waits as long as you like. There's no last cab at five any more. Stay out past three in the morning and a
+  local finds you and drives you home.
+- Wal's cab drives like a car. It pulls off the road, parks, signals and waits for a gap.
+
+**Building**
+
+- There's one stockpile to build. Choose what goes in it after: any one bulky thing, like wood, grass or bricks. Research
+  doesn't open stockpiles any more, so the points your stop put into those come back.
+- Roofs join up properly over any shape of building.
+- Right click a plan in build mode to cancel it, drag a box over several and press Delete, or press Clear plans.
+- Light up indoors with a hanging lamp, a wall lamp or a candle.
+- The fryer and hotbox are built now, not ordered.
+- A rubbish bin is open from the start, and new land has one beside the old shack.
+- A bell you take down turns back into planks.
+
+**Playing together**
+
+- Click a friend beside you to pick them up, run off with them and throw them. They can hold any key for a second to get
+  down. The host can switch it off.
+- The Esc menu has a Players page with everyone's latency, and the host can kick people from there.
+- Who's here, at the bottom left, shows everyone, what they're doing and when staff knock off.
+- Esc pauses the whole game while you're the only one in it, even if friends could join.
+
+**Getting around**
+
+- The backpack and crafting are one bigger menu in the middle of the screen. I opens the backpack, and C opens it with
+  crafting underneath.
+- The big map (M) shows the real stop and town from above, and you can drag it around with the mouse, in the mine too.
+- Going to bed by day asks when to wake up.
+- How long food has left is a coloured bar.
+- The stop's tree is called Research now, and shows what's still to come, blacked out.
+- You face the mouse while your flashlight's on, and step round when you turn on the spot.
+- Right click never puts a tool down.
+- The first-days guide stays on screen beside the backpack and crafting, and says when you're too far from the workbench.
+  It gets you to plant all of Dot's seeds, then water them, as seeds go in dry now.
+- You can carry as much of one thing as you've room for before you've built a crate. It used to stop you at 20.
+
+**Fixed**
+
+- A car leaving a car park and a truck pulling in just past it could stop across each other for good, with everyone queued
+  up behind.
+- The lettering on Wal's cab hung off the end of its roof light on one side.
+- If you got to town before nine, the shopkeepers didn't turn up at all.
+
+**Old saves** open as they are. Your stockpiles keep what's in them, and your tools become copper ones. Any bell you're carrying
+turns into planks, and staff who shared a name get a last name.
 
 ## 0.11.0 (22 December 2026)
 
@@ -686,9 +773,7 @@ The first release. It's an early look at the start of the game, so there's nothi
 ## Making a new release
 
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
-2. Add what changed to the top of this list. The first release after 0.11.0 also has to say: "The download is a folder now,
-   with the music and sounds in it to look at. Unzip all of it into a new folder before you open Tallowwood.exe." Then
-   take this reminder out.
+2. Add what changed to the top of this list.
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
 4. Run the tests: `godot --headless --path . -s tests/run.gd`
 5. Build it, in PowerShell: `.\tools\build.ps1`. It makes `dist/Tallowwood/`, which is the folder people play from, checks

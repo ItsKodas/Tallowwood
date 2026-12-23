@@ -23,6 +23,8 @@ const OPENS_AT := {Town.STOP: 1, Town.IN_TOWN: 0, Mine.IN_MINE: 3}
 const LIFTS_FROM := {Town.STOP: 2, Town.IN_TOWN: 1}
 # Of the window's height, each second a key's held.
 const PANS := 0.75
+# How far it can be moved past where it would stop, of what's in view, so it always gives when it's dragged.
+const GIVES := 0.25
 # The stop goes up the screen away from the highway, and so x grows to the left. Town and the mine open the other way up: the street's
 # seen from the front, and in is up.
 const TURNS := {Town.STOP: 0, Town.IN_TOWN: 4, Mine.IN_MINE: 4}
@@ -59,7 +61,8 @@ var _step := 0
 var _left_at := {}
 var _room := Rect2()
 var _key := Rect2()
-var _is_dragging := false
+# The mouse button it's being dragged with.
+var _dragged_by := MOUSE_BUTTON_NONE
 var _until_look := 0.0
 # Where it was and what was over it when everyone was last looked at.
 var _looked_from := []
@@ -141,7 +144,7 @@ static func whole_tile(where: String, window_size: Vector2i) -> float:
 # What the map says of its keys, as I have them now.
 static func key(where := Town.STOP) -> String:
 	var build := "%s for build mode\n" % Keys.cap("build_mode") if where == Town.STOP else ""
-	return "%s or Esc to close\n%sWheel to zoom\n%s to look around" % [Keys.cap("map"), build, Keys.walk_caps()]
+	return "%s or Esc to close\n%sWheel to zoom\nDrag or %s to look around" % [Keys.cap("map"), build, Keys.walk_caps()]
 
 
 # As Brush.note_size works it out, in window pixels.
@@ -193,7 +196,7 @@ func open(where: String, me: Vector2) -> void:
 	place = where
 	eye = me
 	_step = _left_at.get(where, OPENS_AT[where])
-	_is_dragging = false
+	_dragged_by = MOUSE_BUTTON_NONE
 	_marks.forget()
 	visible = true
 	if where == Mine.IN_MINE:
@@ -208,7 +211,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	_is_dragging = false
+	_dragged_by = MOUSE_BUTTON_NONE
 	_left_at[place] = _step
 	closed.emit()
 
@@ -230,22 +233,24 @@ func zoom(by: int, around: Variant = null) -> void:
 # Moves the picture this many window pixels.
 func pan(by: Vector2) -> void:
 	eye -= by * _way() / (tile * DOT)
-	_keep_in()
+	_keep_in(GIVES)
 
 
-# Small enough to fit, it stays in the middle. Bigger, it always fills the room. The mine's has only rock past the end of it, so closer in
-# I'm in the middle of that wherever I am.
-func _keep_in() -> void:
+# Small enough to fit, it goes in the middle. Bigger, it fills the room. Moving it can go past that by this much of what's in view. The
+# mine's has only rock past the end of it, so closer in I'm in the middle of that wherever I am.
+func _keep_in(gives := 0.0) -> void:
 	var area := _area()
-	if place == Mine.IN_MINE and _step > _furthest():
-		eye = eye.clamp(area.position, area.end)
-		return
 	var seen := _room.size / (tile * DOT)
+	if place == Mine.IN_MINE and _step > _furthest():
+		eye = eye.clamp(area.position - seen * gives, area.end + seen * gives)
+		return
 	for axis in 2:
-		if area.size[axis] <= seen[axis] + 0.001:
-			eye[axis] = area.get_center()[axis]
-		else:
-			eye[axis] = clampf(eye[axis], area.position[axis] + seen[axis] / 2.0, area.end[axis] - seen[axis] / 2.0)
+		var from := area.get_center()[axis]
+		var to := from
+		if area.size[axis] > seen[axis] + 0.001:
+			from = area.position[axis] + seen[axis] / 2.0
+			to = area.end[axis] - seen[axis] / 2.0
+		eye[axis] = clampf(eye[axis], from - seen[axis] * gives, to + seen[axis] * gives)
 
 
 # The ground in the middle of the window, for the camera.
@@ -358,11 +363,18 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position * _scale)
-		elif event.button_index == MOUSE_BUTTON_MIDDLE:
-			_is_dragging = event.pressed
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+			if _dragged_by == MOUSE_BUTTON_NONE:
+				_dragged_by = event.button_index
+		elif event.button_index == _dragged_by:
+			_dragged_by = MOUSE_BUTTON_NONE
 		accept_event()
-	elif event is InputEventMouseMotion and _is_dragging:
-		pan(event.relative * _scale)
+	elif event is InputEventMouseMotion and _dragged_by != MOUSE_BUTTON_NONE:
+		# It can be let go where nobody hears, such as over another window.
+		if event.button_mask & (1 << (_dragged_by - 1)):
+			pan(event.relative * _scale)
+		else:
+			_dragged_by = MOUSE_BUTTON_NONE
 		accept_event()
 
 
@@ -426,7 +438,10 @@ func _outline(rect: Rect2, color: Color) -> void:
 func _draw_road_lines() -> void:
 	if tile >= LINES_TO:
 		return
-	var seen := _seen()
+	# Only as far as there's ground.
+	var seen := _seen().intersection(Rect2(-Vector2.ONE * Land.AROUND, Vector2(Plot.SIZE) + Vector2.ONE * Land.AROUND * 2.0))
+	if not seen.has_area():
+		return
 	for side in [-1.0, 1.0]:
 		draw_rect(dots_of(Rect2(seen.position.x, MapView.ROAD_MIDDLE + side * MapView.ROAD_LINES, seen.size.x, 0.0)).grow_individual(0.0, _line_up(), 0.0, 1.0), MapView.LINES)
 	_draw_dashes(MapView.ROAD_MIDDLE, seen)

@@ -50,9 +50,8 @@ const TOO_FAR := "That's too far away."
 const BEHIND_WALL := "There's a wall in the way."
 const FROM_FRONT := "You can only use that from the front."
 # Until there's storage, one stack of each, so there's always room for the wood a crate takes.
-const ONE_STACK := "That's all you can carry of that for now. Build a crate to keep it in."
 const NO_ROOM := "No room in your hotbar or backpack. Put some things in storage."
-const NO_ROOM_YET := "No room in your hotbar or backpack. Build a crate to keep things in."
+const NO_ROOM_YET := "No room in your hotbar or backpack. Build a crate, or put something on the ground."
 const NOT_CLEAR := "Something's in the way."
 const PICK_IT_UP := "Pick up what's on the ground there first."
 const CLEAR_IT := "Clear the land there first."
@@ -1659,10 +1658,6 @@ func _hit(name: String, cell: Vector2i, tool: String, is_first: bool) -> String:
 	var spots := _spill_spots(name, spills)
 	if spots.size() < spills.size():
 		return no_room()
-	# Until there's storage, gathering stops once there's a full stack of what it's for, so a stack that isn't full always takes
-	# more, and the last of it can go a little over. What comes with it, like a tree's sticks, only stops it at two stacks.
-	if not has_storage(state) and kind.gives.keys().any(func(item): return Carry.count(bar, item) >= Things.STACK * (1 if item == main else 2)):
-		return ONE_STACK
 	for item in kind.gives:
 		Carry.put(bar, item, kind.gives[item] - spills.get(item, 0))
 		today.gathered[item] = today.gathered.get(item, 0) + kind.gives[item]

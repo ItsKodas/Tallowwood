@@ -88,13 +88,6 @@ func test_no_room_only_once_both_are_full(t):
 	t.eq(swing(SAM, 0, [TREE]), Homestead.NO_ROOM, "then put things in storage")
 
 
-func test_one_stack_counts_the_backpack(t):
-	open_up()
-	land.set_person(SAM, {"pack": [{"item": "wood", "count": 20}] + Bag.empty(7)})
-	grow(TREE, "log")
-	t.eq(chop(SAM), Homestead.ONE_STACK, "")
-
-
 func test_picking_spills_into_the_backpack(t):
 	open_up()
 	land.stand(SAM, Vector2(22.5, 4.0))

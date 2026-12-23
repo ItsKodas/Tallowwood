@@ -13,6 +13,8 @@ const STRIPE := Color("b45f28")
 const ROOF_LIGHT := Color("fff3c4")
 const ROOF_WORDS := Color("2a2438")
 const TAXI_WORDS := "TAXI"
+# The middle of the roof light, along the cab.
+const ROOF_LIGHT_AT := -0.08
 # As big as a car on the road, and about this high to the top of the roof light.
 const SCALE := Highway.SCALE
 const HIGH := 1.4
@@ -143,6 +145,7 @@ func _init() -> void:
 	# TAXI on both sides of the roof light.
 	for side in [0.0, PI]:
 		var words := roof_words().node()
+		words.position.x = ROOF_LIGHT_AT
 		words.rotation.y = side
 		_shell.add_child(words)
 	for lamps: MeshInstance3D in [_brakes] + _blinkers.values():
@@ -987,8 +990,8 @@ static func body() -> Blocks:
 		blocks.box(Vector3(x, 0.58, 0.0), Vector3(0.06, 0.23, 0.68), CREAM)
 	blocks.box(Vector3(-0.08, 0.72, 0.0), Vector3(0.8, 0.05, 0.66), CREAM.lightened(0.12))
 	# The roof light, a box of warm light across the roof.
-	blocks.box(Vector3(-0.08, 0.84, 0.0), Vector3(0.52, 0.19, 0.2), Blocks.lamp(ROOF_LIGHT))
-	blocks.box(Vector3(-0.08, 0.755, 0.0), Vector3(0.56, 0.02, 0.24), STRIPE)
+	blocks.box(Vector3(ROOF_LIGHT_AT, 0.84, 0.0), Vector3(0.52, 0.19, 0.2), Blocks.lamp(ROOF_LIGHT))
+	blocks.box(Vector3(ROOF_LIGHT_AT, 0.755, 0.0), Vector3(0.56, 0.02, 0.24), STRIPE)
 	blocks.box(Vector3(-0.94, 0.42, 0.0), Vector3(0.04, 0.08, 0.7), Blocks.lamp(VehicleLook.TAIL))
 	# Grille, bumper and headlights, as every car has.
 	blocks.box(Vector3(0.92, 0.36, 0.0), Vector3(0.04, 0.24, 0.3), VehicleLook.TYRE)
@@ -999,10 +1002,10 @@ static func body() -> Blocks:
 	return blocks
 
 
-# TAXI on the roof light's side that looks out to -z, as big as the game's letters ever are on a sign, so it reads.
+# TAXI on the roof light's side that looks out to -z, from the light's middle, as big as the game's letters ever are on a sign, so it reads.
 static func roof_words() -> Blocks:
 	var blocks := Blocks.new()
 	var rows := PixelFont.rows_of(TAXI_WORDS)
 	var dot := Vector2(0.46 / (rows[0] as String).length(), 0.15 / rows.size())
-	TownThingsLook._words(blocks, rows, ROOF_WORDS, Vector3(-0.08, 0.84 + rows.size() * dot.y / 2.0, -0.101), dot)
+	TownThingsLook._words(blocks, rows, ROOF_WORDS, Vector3(0.0, 0.84 + rows.size() * dot.y / 2.0, -0.101), dot)
 	return blocks

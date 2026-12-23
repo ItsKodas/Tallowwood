@@ -207,6 +207,8 @@ var ride_view := RideView.new()
 var found_view := FoundView.new()
 var _finder_look := FinderLook.new()
 var _wal := WalScene.new()
+# Our talk's instance id, while it's on, or 0. A talk that's gone counts as null, so it can't be kept itself.
+var _wal_talk := 0
 var town_hands := TownHands.new(folks)
 var mine_hands := MineHands.new(folks)
 # Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
@@ -649,12 +651,15 @@ func _process(delta: float) -> void:
 		and not guide_card.wants(state)
 	# Over the morning card too, as the first step is to start the day, and in build mode, where a lot of the steps are done. The
 	# build tray's along the bottom.
-	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
+	# The backpack makes room for it, and any other panel only has it hidden if it's in the way: see where it's placed.
+	guide_card.visible = guide_card.wants(state) and talk == null and arrival == null and around.showing in ["", "morning"] \
 		and not around.has_menu() and not _is_down() and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
 		_watch_controls(delta)
 	elif Tutorial.is_on(state):
 		guide_card.watch_placing({"angle": hands.tilt, "off_grid": hands.is_off_grid} if hands.mode == Hands.PLACING and hands.can_tilt() else {})
+	if not panel is CharacterPanel:
+		guide_card.at_most = INF
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
 	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
@@ -672,7 +677,10 @@ func _process(delta: float) -> void:
 	_darken(moves)
 	_ask_new_tills(delta)
 	_ask_new_piles(delta)
+	guide_card.says = guide_marks.says
 	_place_panel()
+	if panel != null and guide_card.visible and guide_card.get_global_rect().grow(Hud.GAP / 2.0).intersects(panel.get_global_rect()):
+		guide_card.visible = false
 	_place_people(delta)
 	_keep_warm()
 
@@ -960,6 +968,7 @@ func empty() -> void:
 	_put_cab_away()
 	_put_finding_away()
 	_wal.put_away()
+	_wal_talk = 0
 	for part in _stop_parts():
 		part.visible = true
 	_hiding.clear()
@@ -1117,8 +1126,8 @@ func _finding_starts(scenes: Array) -> void:
 	mine_hands.let_go()
 
 
-# Wal, telling me about the mine. If I leave it halfway that's enough of it. If it strikes three it stops too, but the host turns mine_told down by
-# then, so he tells me again next time.
+# Wal, telling me about the mine: a talk like any other, once he's walked up to the rocks and I'm not in the middle of something. If I leave it
+# halfway that's enough of it. If it strikes three it stops too, but the host turns mine_told down by then, so he tells me again next time.
 func _step_wal(delta: float) -> void:
 	if Homestead.where_of(Session.state, Session.me) != Mine.IN_MINE or Finding.is_on(Session.state):
 		_stop_wal()
@@ -1126,20 +1135,31 @@ func _step_wal(delta: float) -> void:
 		return
 	if not mine_hands.is_in():
 		return
-	var was_telling := _wal.is_telling()
-	var says := _wal.step(delta, folks.spot)
-	if says != "":
-		_overlay.say_over(WalScene.WAL, says, WalScene.says_for(says))
-	if was_telling and not _wal.is_telling():
-		Session.ask("mine_told")
+	if _wal_talk != 0:
+		if not _is_with_wal():
+			_stop_wal()
+		else:
+			_wal.is_at_rocks = talk.line_now().get("at_rocks", false)
+	elif _wal.is_ready(folks.spot) and panel == null and talk == null and around.arrival == null and _wheel == null and not map.visible \
+			and around.showing == "" and not around.has_menu() and not around.notice.visible and not _is_down():
+		mine_hands.let_go()
+		start_talk(_wal.lines(), false, Looks.filled(WalScene.LOOK))
+		_wal_talk = talk.get_instance_id()
+	_wal.step(delta, folks.spot)
+
+
+func _is_with_wal() -> bool:
+	return talk != null and talk.get_instance_id() == _wal_talk
 
 
 # Whether there was any more of it to hear.
 func _stop_wal() -> bool:
+	if _is_with_wal():
+		end_talk()
+	_wal_talk = 0
 	if not _wal.is_telling():
 		return false
 	_wal.stop_telling()
-	_overlay.forget(WalScene.WAL)
 	Session.ask("mine_told")
 	return true
 
@@ -2151,8 +2171,6 @@ func above_speaker(who: Variant) -> Variant:
 		return _town_folk.above(who)
 	if who is String and who == FINDER:
 		return _finder_look.above()
-	if who is String and who == WalScene.WAL:
-		return _wal.above()
 	return folks.name_places().get(who)
 
 
@@ -2917,10 +2935,28 @@ func _place_menu() -> void:
 	var bottom := minf(_panel_bottom(), hud.phone_button().get_global_rect().position.y) - Hud.GAP
 	# News comes up over the hotbar, and the menu stops short of it unless the window's too small for both.
 	bottom = minf(bottom, maxf(_panel_bottom() - News.high_with(2), top + panel.least_high()))
-	var space := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
+	var whole := Rect2(Hud.MARGIN, top, size.x - Hud.MARGIN * 2.0, bottom - top)
+	var space := whole
+	# In the middle, unless the guide's there. Then it's only as far over as it takes to clear that.
+	if guide_card.visible:
+		space = space.grow_side(SIDE_LEFT, space.position.x - guide_card.get_global_rect().end.x - Hud.GAP)
 	panel.why_not = why_no_crafting()
+	_put_menu(space)
+	var over: float = panel.position.x + panel.size.x - (size.x - Hud.MARGIN)
+	if not guide_card.visible or over <= 0.5:
+		return
+	# In a small window the card gets narrower first. If that's not enough, it goes, and the menu's back in the middle.
+	if guide_card.at_most > GuideCard.LEAST:
+		guide_card.at_most = maxf(floorf(guide_card.size.x - over), GuideCard.LEAST)
+	else:
+		guide_card.visible = false
+		_put_menu(whole)
+
+
+func _put_menu(space: Rect2) -> void:
 	panel.room = space.size
-	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
+	var most: Vector2 = panel.fullest()
+	panel.position = Vector2(maxf((size.x - most.x) / 2.0, space.position.x), space.position.y + (space.size.y - most.y) / 2.0).round()
 	panel.at_most = space.end.y - panel.position.y
 	panel.reset_size()
 
@@ -3001,9 +3037,10 @@ func _what_in_the_mine() -> Array:
 	var is_lit: bool = Session.state.people[Session.me].get("light_on", false)
 	if hands.is_off_hand:
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
-	# The way home can wait till Wal's done.
-	var hint := [] if _wal.is_telling() and mine_hands.can_hop_in() else mine_hands.hint()
-	if _wal.is_telling():
+	# The way home can wait till Wal's done, unless I've gone in without him.
+	var is_waiting := _wal.is_telling() and not Mine.is_underground(folks.spot)
+	var hint := [] if is_waiting and mine_hands.can_hop_in() else mine_hands.hint()
+	if is_waiting:
 		return hint + [Keys.part("stop"), {"words": WalScene.SKIPS}]
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):
 		return [Keys.part("off_hand"), {"words": "then click: light on"}]
@@ -3495,7 +3532,7 @@ func _takes_button(event: InputEventMouseButton) -> bool:
 	if event.button_index == MOUSE_BUTTON_MIDDLE and (map.visible or _storage_map() != null):
 		return false
 	var action := Keys.action_for(event, _places())
-	return action != "" and not (talk != null and action in ["use_ahead", "use_facing"])
+	return action != "" and not (talk != null and action in ["use_ahead", "use_facing", "stop"])
 
 
 # Where the keys are heard now.
@@ -3794,7 +3831,8 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("business"):
 		toggle_business()
 	elif event.is_action_pressed("stop"):
-		if not _stop_wal():
+		# In the mine it's my hands it stops, and he can wait.
+		if Mine.is_underground(folks.spot) and Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE or not _stop_wal():
 			hands.stop()
 	elif event.is_action_pressed("sleep"):
 		if _is_sleep(event):

@@ -15,6 +15,7 @@ extends ChunkyPanel
 # How wide its words go, and in a small window, where the pixels and so the words are bigger, more, up to this much of it.
 const WIDTH := 300.0
 const MOST_ACROSS := 0.4
+const LEAST := WIDTH + ROOM * 2.0
 const GAP := 8.0
 const ROW_GAP := 6
 const ROOM := 12.0
@@ -34,6 +35,14 @@ const SKIPPED_LINE := "%s skipped the first-days guide."
 
 # Hide was pressed: only the button to bring it back shows, on this PC.
 var is_put_away := false
+# What's stopping me where I am, from GuideMarks, or "". It goes before anything else that's in the way.
+var says := ""
+# How wide it may be, when the backpack's beside it and short of room, edges and all. Never less than LEAST.
+var at_most := INF:
+	set(value):
+		if value != at_most:
+			_looked_at = 0.0
+		at_most = value
 var _is_finale := false
 var _count := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
 var _title := KeyWords.new(WIDTH, Brush.WORDS + 1)
@@ -152,7 +161,7 @@ func watch(now: Dictionary, delta: float) -> void:
 	_was = now
 	if next_control() != "":
 		return
-	# The backpack and the map cover the card, so the last tick waits for it to be back.
+	# The map covers the card, so the last tick waits for it to be back.
 	if visible or is_put_away:
 		_full_for += delta
 	if _full_for >= FULL_SECONDS:
@@ -217,7 +226,7 @@ func _fill(state: Dictionary, now: float) -> void:
 		var step := Tutorial.step_of(state)
 		var about: Dictionary = Tutorial.STEPS[step - 1]
 		_show_list(about.id, about.tasks, Tutorial.ticked(state, step) + _tried.keys(), "First days: %d of %d" % [step, Tutorial.STEPS.size()], about.title, Tutorial.about_of(state, step))
-		help = Tutorial.help_line(state, Session.me)
+		help = says if says != "" else Tutorial.help_line(state, Session.me)
 		for row: TaskRow in _list.get_children():
 			if row.task.has("of"):
 				row.show_count(Tutorial.count_of(state, row.task))
@@ -252,7 +261,7 @@ func _show_list(id: String, tasks: Array, ticks: Array, count: String, title: St
 
 
 func _widen() -> void:
-	var across := clampf(WIDTH * Pixels.of(self) / Pixels.UNITS, WIDTH, maxf(get_viewport_rect().size.x * MOST_ACROSS, WIDTH))
+	var across := clampf(WIDTH * Pixels.of(self) / Pixels.UNITS, WIDTH, maxf(minf(get_viewport_rect().size.x * MOST_ACROSS, at_most - ROOM * 2.0), WIDTH))
 	for words: KeyWords in [_title, _about, _help, _tip]:
 		words.wide = across
 	_buttons.custom_minimum_size.x = across

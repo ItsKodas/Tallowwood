@@ -281,7 +281,8 @@ const OLD_NODES := {"garden_1": 5, "making_1": 6, "making_4": 9}
 
 
 # Nodes that aren't in the tree any more. What players had chipped into one that wasn't open yet goes back to them, and so
-# does what one that was open cost each of them. They go from the save with it, so it's only paid back once.
+# does what one that was open would cost the crew now (cost_crew). The save doesn't say who paid for those, so it's shared out
+# (_pay_back). They go from the save with it, so it's only paid back once.
 static func _drop_old_nodes(state: Dictionary) -> void:
 	for node: Variant in state.chipped.keys():
 		if NODES.has(node):
@@ -295,10 +296,29 @@ static func _drop_old_nodes(state: Dictionary) -> void:
 		if NODES.has(node):
 			continue
 		state.nodes.erase(node)
-		# Never below nothing, and what the console gave stays given.
-		for player: Variant in state.spent:
-			var spent := int(state.spent[player])
-			state.spent[player] = mini(spent, maxi(spent - OLD_NODES.get(node, 0), 0))
+		_pay_back(state, OLD_NODES.get(node, 0) * cost_crew(state))
+
+
+# Shares this many points out between whoever's spent any, by how much they have, and never more than that. It's only between
+# who's played lately, if anyone has: someone who came once counts as having spent what they weren't here to earn. What the
+# console gave counts as less than nothing spent, and stays given.
+static func _pay_back(state: Dictionary, many: int) -> void:
+	var out_of: Array = state.spent.keys().filter(func(player): return int(state.spent[player]) > 0)
+	var lately := out_of.filter(func(player): return int(state.seen.get(player, 0)) > int(state.get("day", 1)) - CREW_DAYS)
+	if not lately.is_empty():
+		out_of = lately
+	out_of.sort_custom(func(a, b): return state.spent[a] > state.spent[b] or state.spent[a] == state.spent[b] and str(a) < str(b))
+	var total := 0
+	for player: Variant in out_of:
+		total += int(state.spent[player])
+	var left := mini(many, total)
+	for player: Variant in out_of:
+		var spent := int(state.spent[player])
+		# Rounded up while there's any left, so it all goes.
+		var back := ceili(float(left) * spent / total)
+		state.spent[player] = spent - back
+		left -= back
+		total -= spent
 
 
 const TREE_FIELDS := ["nodes", "tiers", "spent", "chipped", "share", "seen"]
