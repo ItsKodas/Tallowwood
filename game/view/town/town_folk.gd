@@ -38,6 +38,7 @@ const LOOKS := {
 }
 const KEEPERS := {LORNA: "lornas", BERT: "berts", RAY: "rays", COL: "cols", DOT: "dots"}
 const SOLD := "Sold"
+const TO_COME := "Not in yet"
 # A ware's no bigger than this on a shelf or a table, across, from front to back and high: a bowser's shrunk to sit on one.
 # On a floor spot it stands full size.
 const WARE_MOST := Vector3(1.84, 1.1, 0.9)
@@ -176,13 +177,12 @@ static func ware_of(in_state: Dictionary, display: int) -> String:
 	return item
 
 
-# A display's price tag: "$45", or "Sold".
+# A display's price tag: "$45", "Sold", or "Not in yet".
 static func tag_of(in_state: Dictionary, display: int) -> String:
-	return _tag_for(ware_of(in_state, display))
-
-
-static func _tag_for(item: String) -> String:
-	return SOLD if item == "" else "$%d" % TownStock.price(item)
+	var item := ware_of(in_state, display)
+	if item != "":
+		return "$%d" % TownTrade.price(in_state, item)
+	return TO_COME if TownTrade.is_to_come(in_state, display) else SOLD
 
 
 # Each display's ware, put up afresh when what's on it changes. Lorna's neon is lit while she's open.
@@ -197,6 +197,8 @@ func show_wares(in_state: Dictionary, hour: float) -> void:
 					one.node.queue_free()
 				one = _ware(builds[id], item)
 				_wares[id] = one
+			# A mould's price can change with the same one still up.
+			one.tag = tag_of(in_state, id)
 			var lit: Node = one.node.get_node_or_null("Lit") if one.node != null else null
 			if lit != null:
 				lit.visible = Town.is_open(hour)
@@ -230,7 +232,7 @@ func tags_in(shop: String) -> Array:
 		if _wares.has(id):
 			var item: String = _wares[id].item
 			var cell := Rect2(Town.area_of(Town.layout().builds[id])).get_center()
-			out.append({"at": _wares[id].tag_at, "words": _tag_for(item), "is_sold": item == "", "cell": cell})
+			out.append({"at": _wares[id].tag_at, "words": _wares[id].tag, "is_sold": _wares[id].tag == SOLD, "cell": cell})
 	return out
 
 

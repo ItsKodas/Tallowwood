@@ -78,9 +78,12 @@ func _init() -> void:
 	add_child(_things)
 
 
-# All the map ever asks of the hill: each block with more floor in it than known says, as {block: its open tiles}.
+# All the map ever asks of the hill: each block with more floor in it than known says, as {block: its open tiles}. Nobody's been in while the
+# rocks are across the mouth, so till one's gone there's nothing to know.
 static func _opened_since(known: Dictionary) -> Dictionary:
 	var out := {}
+	if Mine.is_shut():
+		return out
 	for block: Vector2i in Mine._hill:
 		var rock: PackedByteArray = Mine._hill[block]
 		if rock.count(Hill.FLOOR) > known.get(block, 0):
@@ -122,6 +125,8 @@ func _look_at_floor(now: Array) -> void:
 # A deposit that shows sits in a hollow its own size. Once it's been collected that's floor, so it never closes up again.
 func _look_at_lumps() -> void:
 	var has_more := false
+	if Mine.is_shut():
+		return
 	for first in Mine.deposits():
 		if _lumps.has(first):
 			continue
@@ -147,7 +152,8 @@ func _put(block: Vector2i) -> void:
 func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	look()
 	var state := Session.state
-	var lit := hash([Lanterns.all(state), state.get("mine", {}).get("old", {}).size()])
+	var mine: Dictionary = state.get("mine", {})
+	var lit := hash([Mine.is_shut(), Lanterns.all(state), mine.get("lamp", false), mine.get("has_cart", false), state.get("mine", {}).get("old", {}).size()])
 	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
 		var work := Splitting.at(state, one)
 		return [one, work.is_down, work.gives])
@@ -196,8 +202,9 @@ func _light(state: Dictionary) -> void:
 	var image := Image.create_empty(_held.size.x * Hill.BLOCK, _held.size.y * Hill.BLOCK, false, Image.FORMAT_LA8)
 	var whole := Rect2i(starts, image.get_size()).grow(half)
 	var lanterns := Lanterns.all(state)
-	var cells := lanterns.keys().filter(func(cell: Vector2i) -> bool: return Lanterns.is_lit(lanterns[cell]) and whole.has_point(cell) and Mine.is_floor(cell))
-	cells.append(Vector2i(Mine.MOUTH_LAMP))
+	var cells := lanterns.keys().filter(func(cell: Vector2i) -> bool: return Lanterns.is_lit(lanterns[cell]) and whole.has_point(cell) and Mine.is_floor(cell) and not Mine.is_shut())
+	if MineLook.is_lamp_lit():
+		cells.append(Vector2i(Mine.MOUTH_LAMP))
 	for cell: Vector2i in cells:
 		image.blend_rect(_stamp, Rect2i(Vector2i.ZERO, _stamp.get_size()), cell - starts - Vector2i.ONE * half)
 	_glow_picture = ImageTexture.create_from_image(image)
@@ -213,6 +220,37 @@ func _draw_things() -> void:
 		_draw_grid(Rect2(grid))
 	for x in [Mine.MOUTH_FROM, Mine.MOUTH_TO]:
 		_box(Vector2(x, Mine.MOUTH_Y), Vector2.ONE * 0.4, POST)
+	_draw_yard()
+	if not Mine.is_shut():
+		_draw_inside(seen)
+	for cell in Mine.mouth():
+		if Mine.is_fallen(cell):
+			_draw_rock(Vector2(cell) + Vector2(0.5, 0.65), 1.15)
+	_draw_lantern(Mine.MOUTH_LAMP, MineLook.is_lamp_lit())
+
+
+# The old hut and the cart on its side.
+func _draw_yard() -> void:
+	var hut := Rect2(Mine.HUT).grow(-0.15)
+	_box(hut.get_center(), hut.size + Vector2.ONE * 0.25, BigMap.INK)
+	for i in 3:
+		_box(hut.position + Vector2(hut.size.x * (i * 2 + 1) / 6.0, hut.size.y / 2.0), Vector2(hut.size.x / 3.0, hut.size.y), YardLook.IRON_ROOF[i])
+	var cart := Rect2(Mine.CART).get_center()
+	_box(cart, Vector2(1.5, 0.9), BigMap.INK)
+	_box(cart, Vector2(1.2, 0.6), YardLook.RUST[1])
+	if not Session.state.get("mine", {}).get("has_cart", false):
+		_box(cart + Vector2(0.1, 0.65), Vector2(0.7, 0.3), ORE)
+
+
+# One of the rocks across the way in: round, dark at the edge and light at its top left.
+func _draw_rock(middle: Vector2, wide: float) -> void:
+	for one: Array in [[0.0, wide, BigMap.INK], [0.0, wide - 0.3, FallenLook.ROCKS[1]], [-0.12, wide - 0.6, FallenLook.FRESH[2]]]:
+		var at: Vector2 = middle + Vector2.ONE * one[0]
+		_box(at, Vector2(one[1], one[1] * 0.7), one[2])
+		_box(at, Vector2(one[1] * 0.7, one[1]), one[2])
+
+
+func _draw_inside(seen: Rect2) -> void:
 	for cell in Mine.RAILS:
 		if seen.has_point(cell):
 			_draw_rails(cell, Plot.SIDES.filter(func(way: Vector2i) -> bool: return cell + way in Mine.RAILS or cell.y + way.y == int(Mine.MOUTH_Y)), true)
@@ -242,7 +280,6 @@ func _draw_things() -> void:
 	for cell: Vector2i in lanterns:
 		if seen.has_point(cell) and Mine.is_floor(cell):
 			_draw_lantern(Lanterns.spot_of(cell, lanterns[cell]), Lanterns.is_lit(lanterns[cell]))
-	_draw_lantern(Mine.MOUTH_LAMP, true)
 
 
 # A picture of one that shows, as it is now.

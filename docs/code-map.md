@@ -132,7 +132,8 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
-- `mine`: the lease, the hill, what's been hit, the lanterns and what's been done to each deposit. See The mine below.
+- `mine`: the hill, what's been hit, the lanterns, what's been done to each deposit, whether the mouth's lamp is lit,
+  the cart's empty and the free ride's gone, how far the stop's got towards opening it, and who's borrowed a pickaxe. See The mine below.
 
 **Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),
 where each person stands (`Homestead._spots`), the traffic itself, who's connected (`Session._peer_of`), each player's
@@ -278,8 +279,8 @@ cleared when the save is opened (`Homestead._init`): `visitors_on`, `in_spaces`,
 land's number and the day. The exception is weather the host forces from the console, which is kept in
 `state.forced_weather` and lasts until the morning.
 
-**The format number.** `Session.SAVE_FORMAT` is 6 now, and `Session.OPENS` is `[1, 2, 3, 4, 5, 6]`. The comment says what each
-added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it. Bump it when an older version would misread a save from this one, and
+**The format number.** `Session.SAVE_FORMAT` is 7 now, and `Session.OPENS` is `[1, 2, 3, 4, 5, 6, 7]`. The comment says what each
+added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it, 7 the rocks across its way in. Bump it when an older version would misread a save from this one, and
 add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
 versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
 (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
@@ -311,7 +312,7 @@ fills in whatever older saves lack:
 
 ## The mine
 
-Wal's cab goes to Hollow Hill once the stop has the lease (`Lease`). It's a place of its own, as town is (`Places`): it has its own
+Wal's cab goes to Hollow Hill from the start, and the stop's first ride is free (`Taxi.fare`). It's a place of its own, as town is (`Places`): it has its own
 cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 
 - `Mine` (`rules/mine.gd`) is where everything is: the yard, the track, the mouth and the first tunnels.
@@ -322,14 +323,29 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - The host makes a block from `state.mine.number` and the block's place once someone's within `Digging.MADE_WITHIN` of it, one at a
   time on another thread, and sends it to everyone. Nobody else makes any. Until then it reads as plain rock. Blocks are saved whole and squeezed, so a change to
   how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
+- **The way in starts blocked.** The mouth's three tiles are `Hill.FALLEN`, which is rock to everything but `FallenLook` and `HillLook`. The
+  first `Hill.CRACKS_AFTER` swings at one need bronze and the rest take any pickaxe (`MineState.clears`). `MineState.is_open` is the one
+  thing that says the mine's open: all three are floor. Loading leaves them as they were, but for swings, which aren't saved. `mine open` in the
+  console clears them and `mine fresh` puts them back.
+- `state.mine.opened` is set as the last rock goes and kept for good, so a hill that can't be read opens with its way in clear. The rocks spill over
+  the yard tile in front of each (`Mine.is_spill`), which is solid while its rock's there, and `Mine.takes_up` is what a reach is measured to.
+- `NextSteps` is what the Taxi page says to do about the rocks. The host ticks steps off in `state.mine.done`. Only `metal` comes undone, if the copper's
+  gone before a pickaxe is poured. `NextSteps.wants_pickaxe` is why a furnace doesn't pick bars that'd use that copper up.
+- `Taxi._tell_of_mine` has Wal mention the mine once to each player on a ride to town (a person's `heard_of_mine`), while the first ride's still free.
+- `CrewHook` is the hook by the mouth. The pickaxe on it is worked out from who's away with bronze, and `state.mine.hook` is only who's borrowed
+  whose. `Digging.let_go` and `look_at_hook` put it back, and it's never kept on loading.
+- `WalScene` is what Wal says on somebody's first trip, on their own screen only. The host hears `mine_told` once it's over, and a person's
+  `knows_mine` is saved.
 - `HillMaker` (`rules/hill_maker.gd`) is what goes in a block: bands, deposits, caverns, old shafts and pockets. What crosses an edge is
   worked out from the edge's own number, so both sides agree and blocks come out the same in any order.
 - `MineState` (`rules/mine_state.gd`) says what's in `state.mine`, applies every change to it on every PC, mends it on opening a save, and counts
-  who's had how many lumps. `MineState.digs`, `has_digger` and `why_not_in` are all that says what digs there and who can get in.
-- In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with its lease,
+  who's had how many lumps. `MineState.digs`, `has_digger` and `clears` are all that says what digs there and who can.
+- In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with
   today's lumps and owed ore as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`). The news says so once
-  (`Lease.NEW_HILL`). Format 5's hill had no deposits, so it goes the same way, as does
+  (`MineState.NEW_HILL`). Format 5's hill had no deposits, so it goes the same way, as does
   any that can't be read.
+- The mine used to want a lease. A save that had paid it opens with the rocks gone and the lamps lit, and everyone who's played there gets a bronze
+  pickaxe in place of their copper one, once (`MineState.drop_bad`). `mine.lease` being there at all is how it knows a save's from then.
 - `Deposits` (`rules/deposits.gd`) is the lumps of ore, in the rock's own bytes: the first tile says what kind, how big and which way round, and
   the rest that they're part of one. Once there's floor beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go
   over it, and the pictures the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
@@ -344,7 +360,7 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   waits in `state.mine.owed` and `owed_eggs`. Swings at a tile are in `state.mine.hits`, added up
   between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
-  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST` lit. More can be made down there, like
+  with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST`, dark till somebody lights them. More can be made down there, like
   anything else that's made by hand.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
@@ -353,7 +369,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 
 What draws it is in `view/mine/`:
 
-- `MineLook` is the yard, the mouth, its lamp and the plants. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles, and only
+- `MineLook` is the yard, the mouth, its lamp and the plants. `YardLook` is what was left in it: the hut, the cart, the long grass and the hook.
+  `FallenLook` is the three rocks, whole and then in lumps that go one by one. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles, and only
   those round me are there. A dig puts the pieces it touches in a queue, and at most two are made again each frame, nearest first.
   When the drawing moves along with me, the new pieces come one a frame and the old ones go one a frame, or it'd hitch.
 - The shaders read three small pictures with a dot a tile: `mine_rock` (what it's made of), `tiles` (cracks and jolts) and `cuts`. They
@@ -370,7 +387,7 @@ What draws it is in `view/mine/`:
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
   is moved. `Folks.walks_on` does the walking, and only while no key is down. A deposit and a lantern both in reach go by
   `MineHands.score`: whichever's more in front of me has F.
-- `MineMap` (`view/screen/`) paints the map of it. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
+- `MineMap` (`view/screen/`) paints the map of it. While `Mine.is_shut` it knows of nothing past the rocks. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
   the blocks with more open than it knew of, and which deposits show. One that's split is drawn open, and one that's collected is gone. Keep it so, or the map would give away what nobody's found. It keeps a picture a
   block, and draws only when the map moves or something's changed.
 - `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
@@ -559,3 +576,20 @@ changes go at the top of that file.
 
 Plans and designs are records of what was planned at the time. Things changed as they were built and tested, so not
 everything in them is in the game. The code is the truth.
+
+## Copper and bronze
+
+- `Things.kind_of(item)` says which tool something is: a bronze pickaxe's kind is `pickaxe`. Everything that asks for a tool, and the
+  work friends are sent, goes by kind (`Carry.has_tool`). The starting three keep their ids and are copper. `Things.swings(what, tool)`
+  is how many swings something takes, for the host and the hands alike, and `Things.sweep_of(tool)` how far a scythe reaches.
+- `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, and what one takes. The axe and scythe ones come once the mine's open
+  (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
+  no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.
+- `Scrap` has tin as well as copper: a mug or a plate, with a roll and a daily count of its own (`state.scrap_came.tin`).
+- `Smelting` and `Furnaces`: a furnace's `pot` for a tool has `by`, whoever put the mould in, and `casting` is the one tool cooling in its
+  mould, `{item, by, at}`. Anyone can do the melting and pouring. `furnace_break` by anyone but `by` is refused unless `sure`,
+  which `Main._break_out` sends once they've said so. A furnace with a casting in it can't be moved or taken down.
+- `Sharpening` and `Anvils`: the rough tool stays in the bag, and a person's `sharpened` is how many taps each has had. `hands_on` has the
+  tool's `item` too, so everyone sees it on the anvil. `Anvils.tap` takes as
+  many as could have been done by now, and the strip tells it again until it has them all, so a slow host loses none. The last tap swaps it for the copper one, in the same slot. `AnvilStrip` and
+  `AnvilBoard` are the work itself.

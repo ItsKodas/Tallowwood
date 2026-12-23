@@ -73,8 +73,8 @@ static func cap_of(name: String) -> String:
 		var bar: Array = Session.my_bar() if Session.is_in() else []
 		var tool := name.trim_prefix("tool:")
 		for i in bar.size():
-			# A copper can does for the watering can.
-			if bar[i] != null and (bar[i].item == tool or tool in Things.CANS and bar[i].item in Things.CANS):
+			# A bronze axe does for the axe, and a copper can for the watering can.
+			if bar[i] != null and (Things.kind_of(bar[i].item) == tool or tool in Things.CANS and bar[i].item in Things.CANS):
 				return Keys.cap("hotbar_%d" % (i + 1))
 		return ""
 	return Keys.cap(name) if InputMap.has_action(name) else name

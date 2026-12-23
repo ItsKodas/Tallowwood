@@ -449,9 +449,14 @@ func _show_tile(cell: Vector2i) -> void:
 	_tiles.set_pixelv(cell - _window.position, Color(float(hits) / Hill.SWINGS.get(Mine.kind(cell), 1), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
 
 
+# Whether there's floor to draw at a tile, whatever's lying on it: a lump of ore that shows, or one of the rocks across the way in.
+static func _is_clear(cell: Vector2i) -> bool:
+	return Mine.is_open(cell) or Mine.is_fallen(cell)
+
+
 # One tile's shapes, as it is now, from its piece's own corner: [its ground, its rock, its lid], each a Shape or null.
 func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
-	if not Mine.is_open(cell):
+	if not _is_clear(cell):
 		return [null, _rock(piece, cell, at), null]
 	if _lid_tile == null:
 		_lid_tile = _tile(range(4), MineLook.HIGH + 0.05)
@@ -464,8 +469,8 @@ func _shape(piece: Piece, cell: Vector2i, at: Vector2i) -> Array:
 static func _ground(cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var rect := Rect2(Vector2(at), Vector2.ONE)
-	out.top(rect.grow_individual(0.0 if Mine.is_open(cell + Vector2i.LEFT) else 0.2, 0.0 if Mine.is_open(cell + Vector2i.UP) else 0.2,
-		0.0 if Mine.is_open(cell + Vector2i.RIGHT) else 0.2, 0.2 if cell.y < Hill.ALL.end.y - 1 and not Mine.is_open(cell + Vector2i.DOWN) else 0.0), -0.004)
+	out.top(rect.grow_individual(0.0 if _is_clear(cell + Vector2i.LEFT) else 0.2, 0.0 if _is_clear(cell + Vector2i.UP) else 0.2,
+		0.0 if _is_clear(cell + Vector2i.RIGHT) else 0.2, 0.2 if cell.y < Hill.ALL.end.y - 1 and not _is_clear(cell + Vector2i.DOWN) else 0.0), -0.004)
 	return out
 
 
@@ -474,7 +479,7 @@ func _rock(piece: Piece, cell: Vector2i, at: Vector2i) -> Shape:
 	var out := Shape.new()
 	var plain := []
 	for i in 4:
-		if Mine.is_open(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
+		if _is_clear(cell + Plot.SIDES[i]) or cell.y + Plot.SIDES[i].y >= Hill.ALL.end.y:
 			if not piece.sides.has([cell, i]):
 				piece.sides[[cell, i]] = _stone_side(cell, at, i)
 			out.add(piece.sides[[cell, i]])

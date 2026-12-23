@@ -228,8 +228,6 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 			var too := Unlocks.needs_too(state, what, node)
 			var name := Unlocks.thing_name(what)
 			out.append(["thing", what, name if too.is_empty() else NEEDS_TOO % [name, Things.names(too.map(func(one): return Unlocks.node_name(one)))]])
-		if node == Lease.NODE:
-			out.append(["words", Lease.OPENS, Brush.LIGHT])
 		if inside.is_empty():
 			out.append(["words", NOTHING, Chunky.FAINT])
 		elif not is_open and Tutorial.is_on(state) and inside.all(func(what): return Unlocks.THINGS[what].has("guide")):
