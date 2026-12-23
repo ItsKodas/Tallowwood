@@ -29,6 +29,8 @@ const BEAM_WIDE := deg_to_rad(25.0)
 const BEAM_HIGH := 0.9
 # To black when I'm hit, and back again.
 const OUT_SECONDS := Vector2(0.22, 2.2)
+# Whoever's come to find me, as Overlay knows them.
+const FINDER := "finder:"
 const SECOND_CLICK_MSEC := 350
 # How long a furnace's hint is kept before it's worked out again.
 const FURNACE_WORDS_MSEC := 300
@@ -195,6 +197,9 @@ var _cab_looks: Array[CabLook] = [cab_look, other_cab, CabLook.new(), CabLook.ne
 var _cabs_seen := {}
 var cab_strip := CabStrip.new()
 var ride_view := RideView.new()
+# Being found at three in the morning, and whoever finds me: see Finding.
+var found_view := FoundView.new()
+var _finder_look := FinderLook.new()
 var town_hands := TownHands.new(folks)
 var mine_hands := MineHands.new(folks)
 # Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
@@ -290,7 +295,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -375,7 +380,7 @@ func _ready() -> void:
 	_sounds.on_screen = screen.on_screen
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -610,12 +615,13 @@ func _process(delta: float) -> void:
 		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
-		_tiredness.step(delta, state.hour, folks.is_asleep())
+		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding())
 	else:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
 		screen.lightning(0.0)
 	_show_cab(delta)
+	_show_finding(delta)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	_look_at_middle()
@@ -631,20 +637,20 @@ func _process(delta: float) -> void:
 	_guide.show_state(state, hud.corner())
 	_hear_hands()
 	# The first-days guide says what to do instead, while it's going.
-	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and _out < 0.5 and not map.visible and not build_mode.is_on \
+	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and not _is_down() and not map.visible and not build_mode.is_on \
 		and not guide_card.wants(state)
 	# Over the morning card too, as the first step is to start the day, and in build mode, where a lot of the steps are done. The
 	# build tray's along the bottom.
 	guide_card.visible = guide_card.wants(state) and panel == null and talk == null and arrival == null and around.showing in ["", "morning"] \
-		and not around.has_menu() and _out < 0.5 and not map.visible
+		and not around.has_menu() and not _is_down() and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
 		_watch_controls(delta)
 	elif Tutorial.is_on(state):
 		guide_card.watch_placing({"angle": hands.tilt, "off_grid": hands.is_off_grid} if hands.mode == Hands.PLACING and hands.can_tilt() else {})
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
-	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and _out < 0.5 and not map.visible)
-	hud.visible = talk == null and arrival == null and _out < 0.5
+	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
+	hud.visible = talk == null and arrival == null and not _is_down()
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
 	# orders are.
@@ -928,6 +934,7 @@ func empty() -> void:
 	_leave_town()
 	_leave_mine()
 	_put_cab_away()
+	_put_finding_away()
 	for part in _stop_parts():
 		part.visible = true
 	_hiding.clear()
@@ -953,9 +960,12 @@ func _show_cab(delta: float) -> void:
 		return
 	var state := Session.state
 	# Between the host's clock changes a friend's PC keeps the ride's clock going by its own frames, as the cook clock does.
-	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
+	if not Session.is_host() and not Session.is_paused() and not around.awaits_start() and not Finding.is_on(state):
 		_since_clock += delta
 	var now := CabLook.view_now(state, _since_clock)
+	# While the clock stands still for someone being found, they drive on: see Finding.now.
+	if Finding.is_on(state):
+		now += found_view.gone / Day.SECONDS_AN_HOUR
 	var riding := RideView.cab_of(state, Session.me)
 	var ride := {}
 	if riding != "":
@@ -971,14 +981,16 @@ func _show_cab(delta: float) -> void:
 		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left), ahead)
 	else:
 		ride_view.ease_out(delta)
-	var poses := CabLook.follow_all(_cab_looks, state, now, folks.place, _highway.heard, _cabs_seen, riding)
+	# Nor is one leaving seen by whoever's being found, once their eyes have shut: it'd drive over them.
+	var is_found := not Finding.scene_of(state, Session.me).is_empty() and Finding.have_shut(found_view.gone)
+	var poses := CabLook.follow_all(_cab_looks, state, now, folks.place, _highway.heard, _cabs_seen, riding, is_found)
 	# Its lights would float out there in the black.
 	if folks.place == Mine.IN_MINE and riding == "" and _mine_look.underground > 0.9:
 		for look in _cab_looks:
 			look.visible = false
 	_follow_my_cab(ride, poses, state, now, delta)
 	cab_strip.show_for(state, Session.me)
-	cab_strip.visible = cab_strip.visible and around.arrival == null and _out < 0.5
+	cab_strip.visible = cab_strip.visible and around.arrival == null and not _is_down()
 	if cab_strip.visible:
 		cab_strip.reset_size()
 		var under := talk.top_of_board() if talk != null else tray.top() if build_mode.is_on and tray.visible else hud.top_of_bar()
@@ -1019,6 +1031,67 @@ func _put_cab_away() -> void:
 	_radios.music.cab_level = -1.0
 
 
+# Three in the morning: if it's me they've come for, whoever's come and what I see of it, which holding any key skips. Everyone else
+# goes black along with them.
+func _show_finding(delta: float) -> void:
+	if not Session.is_in() or not Finding.is_on(Session.state):
+		_put_finding_away()
+		return
+	if not Session.is_paused():
+		found_view.step(delta)
+	var mine := Finding.scene_of(Session.state, Session.me)
+	if mine.is_empty():
+		# It's in the black, bigger.
+		if not found_view.visible and Finding.goes_black(Finding.longest(Session.state), found_view.gone) > 0.0:
+			around.news.clear()
+			found_view.show_black(Session.state)
+		elif found_view.visible:
+			found_view.show_black(Session.state)
+		return
+	_finder_look.show_scene(mine, found_view.since, delta)
+	if found_view.since >= Finding.fades_from(mine):
+		_overlay.forget(FINDER)
+	elif found_view.since >= Finding.says_from(mine) and found_view.since - delta < Finding.says_from(mine):
+		_overlay.say_over(FINDER, FoundWords.says(mine))
+	if found_view.hold(Input.is_anything_pressed() and not around.has_menu(), mine, delta):
+		Session.ask("skip_finding")
+	if found_view.held > 0.0:
+		hold_ring.show_at(found_view.ring_at(), found_view.held)
+	else:
+		hold_ring.stop()
+	found_view.show_scene(mine)
+
+
+func _put_finding_away() -> void:
+	if found_view.visible:
+		found_view.put_away()
+		hold_ring.stop()
+	_finder_look.put_away()
+
+
+# It's struck three with someone still away. Whatever I was doing, I've dropped, unless I'm in bed. If it isn't me they've come for,
+# I'm told who's being brought home.
+func _finding_starts(scenes: Array) -> void:
+	found_view.start()
+	_town_folk.go_home()
+	# What it was warning me of has happened.
+	around.news.clear()
+	if Finding.scene_of(Session.state, Session.me).is_empty():
+		for line: String in FoundWords.bringing(scenes):
+			around.news.say(line, 9.0)
+	if Session.state.people[Session.me].asleep:
+		return
+	end_talk()
+	map.close()
+	if build_mode.is_on:
+		build_mode.close()
+	put_off_panel()
+	close_wheel(false)
+	hands.stop()
+	hands.let_go()
+	mine_hands.let_go()
+
+
 # What Session says.
 
 func _on_joined(spot: Vector2, facing: float) -> void:
@@ -1032,6 +1105,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	screen.turn_to(_wanted_turn)
 	folks.enter(spot, facing)
 	around.arrive()
+	found_view.start()
 	_orders_are_old = true
 
 
@@ -1169,14 +1243,15 @@ func _step_mine(delta: float) -> void:
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
-	# In the last cab I'm out in the yard, wherever it found me.
-	var us := folks.places()
-	us.erase(Session.me)
-	_mine_look.step(delta, [Mine.RANK if folks.is_riding() else folks.spot] + us.values())
+	var others := folks.places()
+	others.erase(Session.me)
+	# Whoever's come to find me's one of us too.
+	var finder := _finder_look.beam()
+	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
+	_mine_look.step(delta, us)
 	var dark := _mine_look.underground
-	screen.edge_people(folks.places().values(), dark)
-	# Not once I'm in the last cab, wherever it found me: that's the cab's radio, playing the outside song.
-	var is_under := not folks.is_riding() and Mine.is_underground(folks.spot)
+	screen.edge_people(us, dark)
+	var is_under := Mine.is_underground(folks.spot)
 	_radios.music.go_under(is_under, is_under and MineLook.is_past_lamps(folks.spot))
 	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
 	if dark >= 1.0 and not _has_looked_told:
@@ -1416,6 +1491,8 @@ func _on_changed(change: Dictionary) -> void:
 		_slab_look.heard(change)
 		if change.get("did", "") in ["loose", "strike", "break"]:
 			folks.land(change.by)
+	if change.do == "finding" and not change.scenes.is_empty():
+		_finding_starts(change.scenes)
 	if change.do == "mine":
 		_hill_changed(change)
 		mine_hands.heard(change)
@@ -1709,7 +1786,7 @@ func _heard_taxi(change: Dictionary) -> void:
 	var where := Homestead.where_of(Session.state, Session.me)
 	var words := TownWords.taxi(change, Session.me, where)
 	if words != "":
-		around.news.say(words, 6.0, News.WARNING if change.what == "last_warning" else News.INFO)
+		around.news.say(words, 6.0, News.INFO)
 	match change.what:
 		"in_town":
 			for name in change.riders:
@@ -1936,6 +2013,8 @@ func above_speaker(who: Variant) -> Variant:
 		return _highway.above(who) if is_at_stop() else null
 	if who is String and who.begins_with("town:"):
 		return _town_folk.above(who)
+	if who is String and who == FINDER:
+		return _finder_look.above()
 	return folks.name_places().get(who)
 
 
@@ -2420,6 +2499,14 @@ func _room_over_bar() -> Rect2:
 	return Rect2(Vector2.ZERO, Vector2(size.x, minf(hud.top_of_bar(), size.y - tray.height()) if build_mode.is_on else hud.top_of_bar()))
 
 
+# Closes whatever's open. New stockpiles it was asking about are asked about again, once I'm back by them.
+func put_off_panel() -> void:
+	var again: Array = panel.ids if panel is StockpilePanel and panel.is_new else []
+	close_panel()
+	for id: int in again:
+		_pile_up(id)
+
+
 # Asking about stockpiles goes to whichever side of them has room, so it's plain which they are. The view never moves for
 # it. It stays where it is until they'd be under it, as when I walk, and closes once I've walked out of sight of them all. In
 # build mode the view goes where I like, so it stays open there.
@@ -2428,11 +2515,7 @@ func _place_beside_piles() -> void:
 	var in_view := _room_over_bar() if build_mode.is_on else Rect2(Vector2.ZERO, size)
 	var seen := choosing.asking().map(_pile_on_screen).filter(func(at): return at.intersects(in_view))
 	if seen.is_empty() and not build_mode.is_on:
-		# New ones are asked about again once I'm back by them.
-		var again: Array = choosing.ids if choosing.is_new else []
-		close_panel()
-		for id: int in again:
-			_pile_up(id)
+		put_off_panel()
 		return
 	if seen.is_empty():
 		if not choosing.is_placed:
@@ -2504,7 +2587,7 @@ func _close_sell() -> void:
 
 
 func _can_ask() -> bool:
-	if not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_out() or map.visible or talk != null or _wheel != null:
+	if not is_at_stop() or folks.is_away() or folks.is_asleep() or folks.is_out() or _is_down() or map.visible or talk != null or _wheel != null:
 		return false
 	if around.arrival != null or around.has_menu() or around.showing != "" or around.notice.visible:
 		return false
@@ -2753,6 +2836,12 @@ func _what_now() -> Array:
 		var words := "Asleep until %s" % Day.words(wake) if wake > 0.0 else "Good night"
 		if here.size() > 1:
 			words = "%d of %d asleep" % [asleep, here.size()] + (", you until %s" % Day.words(wake) if wake > 0.0 else "")
+			# Why the night isn't going any faster.
+			var still_out := TownWords.still_out(state) if state.hour >= Day.CAN_SLEEP_FROM and not Finding.is_on(state) else ""
+			if still_out != "":
+				words += ". " + still_out.trim_suffix(".")
+		if Finding.is_on(state):
+			return [{"words": words}]
 		return [{"words": words}, Keys.part("sleep"), {"words": "Get up"}]
 	var held_by := Larks.held_by(state.people[Session.me])
 	if held_by != "":
@@ -3248,7 +3337,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		# Over someone's head Esc's any key too, unless there's a menu to close.
-		if folks.is_larking() and not around.has_menu():
+		if (folks.is_larking() or found_view.visible) and not around.has_menu():
 			return
 		# Placing from the map stops first, and the map closes with the next one.
 		if _to_bed != null:
@@ -3422,6 +3511,9 @@ func _is_sleep(event: InputEvent) -> bool:
 
 
 func _hear_key(event: InputEvent) -> void:
+	# Nothing's done while someone's being found.
+	if Finding.is_on(Session.state):
+		return
 	if folks.is_asleep():
 		if _is_sleep(event):
 			Session.ask("get_up")
@@ -3978,13 +4070,23 @@ func flashlights() -> Array:
 			continue
 		if folks.place == Mine.IN_MINE and dark <= 0.0 and Mine.is_underground(spot):
 			continue
-		var way := Vector2.from_angle(folks.person_of(name).aim())
-		var ahead := Houses.short_of_wall(_builds.shown.call(), spot, spot + way * FLASHLIGHT_AHEAD)
-		if dark < 1.0:
-			out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR * (1.0 - dark)})
-		if dark > 0.0:
-			out.append({"at": Vector3(spot.x, BEAM_HIGH, spot.y), "reach": BEAM_REACH, "color": BEAM_COLOR * dark, "way": way, "wide": BEAM_WIDE, "comes_first": true})
-		out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35, "comes_first": dark > 0.0})
+		out.append_array(_beam_from(spot, Vector2.from_angle(folks.person_of(name).aim())))
+	var beam := _finder_look.beam()
+	if not beam.is_empty() and (folks.place != Mine.IN_MINE or dark > 0.0 or not Mine.is_underground(beam.at)):
+		out.append_array(_beam_from(beam.at, beam.way))
+	return out
+
+
+# One lit flashlight's lights, from a spot, pointing a way.
+func _beam_from(spot: Vector2, way: Vector2) -> Array:
+	var dark := _mine_look.underground
+	var out := []
+	var ahead := Houses.short_of_wall(_builds.shown.call(), spot, spot + way * FLASHLIGHT_AHEAD)
+	if dark < 1.0:
+		out.append({"at": Vector3(ahead.x, 0.3, ahead.y), "reach": FLASHLIGHT_REACH, "color": FLASHLIGHT_COLOR * (1.0 - dark)})
+	if dark > 0.0:
+		out.append({"at": Vector3(spot.x, BEAM_HIGH, spot.y), "reach": BEAM_REACH, "color": BEAM_COLOR * dark, "way": way, "wide": BEAM_WIDE, "comes_first": true})
+	out.append({"at": Vector3(spot.x, 0.9, spot.y), "reach": FLASHLIGHT_GLOW, "color": FLASHLIGHT_COLOR * 0.35, "comes_first": dark > 0.0})
 	return out
 
 
@@ -4012,10 +4114,16 @@ func _show_night() -> void:
 
 # Dark once everyone's asleep, then light again in the morning.
 func _darken(seconds: float) -> void:
+	var is_out_cold := folks.is_out() and not Rescue.is_late(Session.state.people[Session.me])
 	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep) and not folks.is_getting_into_bed()
 	_darkness = move_toward(_darkness, 1.0 if is_night_over else 0.0, seconds / DAWN_SECONDS)
-	_out = move_toward(_out, 1.0, seconds / OUT_SECONDS.x) if folks.is_out() else move_toward(_out, 0.0, seconds / OUT_SECONDS.y)
+	_out = move_toward(_out, 1.0, seconds / OUT_SECONDS.x) if is_out_cold else move_toward(_out, 0.0, seconds / OUT_SECONDS.y)
 	_night.color.a = maxf(smoothstep(0.0, 1.0, _darkness), smoothstep(0.0, 1.0, _out))
+
+
+# Whether I'm out cold, or up while someone's being found: nothing of mine shows.
+func _is_down() -> bool:
+	return _out >= 0.5 or Session.is_in() and Finding.is_on(Session.state) and not Session.state.people[Session.me].asleep
 
 
 # A second copy on one PC needs its own folder, because the host tells people apart by what's in it. Any other option is

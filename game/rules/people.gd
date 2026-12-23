@@ -44,6 +44,8 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 		for field in LISTS_IN_REPORT:
 			if report.get(field) is Array:
 				report[field] = swapped(report[field], from, to)
+		for one: Dictionary in report.get("found", []):
+			one.who = swapped(one.who, from, to)
 	# Every job at a workbench, or by hand, knows who asked for it: what's made goes to them.
 	var work: Variant = state.get("work")
 	if work is Dictionary:
@@ -143,8 +145,7 @@ static func _rename_in_town(state: Dictionary, from: String, to: String) -> void
 			cab = _with(cab, "by", from, to)
 			if cab.get("riders") is Array:
 				cab = cab.merged({"riders": swapped(cab.riders, from, to)}, true)
-			for list in ["holds", "from"]:
-				rekey(cab.get(list), from, to)
+			rekey(cab.get("holds"), from, to)
 			taxi[key] = cab
 	var orders: Variant = state.get("orders")
 	if orders is Dictionary:

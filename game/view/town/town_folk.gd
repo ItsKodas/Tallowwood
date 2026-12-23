@@ -15,6 +15,8 @@ const RAY := "town:ray"
 const COL := "town:col"
 const DOT := "town:dot"
 const HELLO_WITHIN := 4.0
+# Once the shops shut, each of them goes home while I'm at least this far off, so nobody's seen to vanish.
+const GOES_UNSEEN := 18.0
 # Strangers' soft shades, so they never look like one of us.
 const LOOKS := {
 	LORNA: {"gender": "female", "skin": "honey", "build": "regular", "height": "middle", "hair": "bun", "hair_color": "grey",
@@ -53,6 +55,8 @@ var _people := {}
 var _places := {}
 # The shops whose keeper has said hello this visit.
 var _greeted := {}
+# Who's gone home for the night.
+var _gone := {}
 # Each memory I've heard a keeper say, [shop, by, item, day], so it's said to me once. This PC's own, for the session: never
 # saved or sent.
 var _heard := []
@@ -69,6 +73,9 @@ func _init() -> void:
 func arrive() -> void:
 	visible = true
 	_greeted.clear()
+	_gone.clear()
+	if not Town.is_open(Session.state.get("hour", 12.0)):
+		go_home()
 	show_wares(Session.state, Session.state.get("hour", 12.0))
 	if not _places.is_empty():
 		return
@@ -106,6 +113,12 @@ func _dress_one(may_make: bool) -> void:
 		person.stand_at(_places[id].at, _places[id].facing, 0.0)
 
 
+# All of them, at once.
+func go_home() -> void:
+	for id in LOOKS:
+		_gone[id] = true
+
+
 func leave() -> void:
 	visible = false
 
@@ -128,6 +141,9 @@ func step(seconds: float, me: Vector2, hour: float, may_make := true) -> Array:
 	_dress_one(may_make)
 	for id in _people:
 		_people[id].stand_at(_places[id].at, _places[id].facing, seconds)
+		if not Town.is_open(hour) and me.distance_to(_places[id].at) >= GOES_UNSEEN:
+			_gone[id] = true
+		_people[id].visible = not _gone.has(id)
 	if not Town.is_open(hour):
 		return out
 	for id in KEEPERS:

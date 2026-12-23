@@ -4,10 +4,10 @@ extends RefCounted
 # Wal's Cabs, on the host. Anyone at the stop rings for a cab to town, or to the mine once the stop has the lease on it. It comes,
 # waits by the road at the west end of the land, and friends hop in or press Coming! to hold it. Whoever's in first says Let's go,
 # and off it goes. Only one leaves the stop at a time, to wherever whoever rang it said. Cabs home wait where they were let out, one
-# in town and one in the mine's yard, and at five one last cab takes everyone still away, from both.
+# in town and one in the mine's yard, at any hour, until someone gets in or the day ends.
 #
-# state.taxi is {out, home, mine, last, empty_until}. out is the cab from the stop, home the cab home from town, mine the cab home
-# from the mine, and last the last cab home. Each is {} when there's none, or {by, doing, at, until, warned, riders, holds}:
+# state.taxi is {out, home, mine, empty_until}. out is the cab from the stop, home the cab home from town and mine the cab home
+# from the mine. Each is {} when there's none, or {by, doing, at, until, warned, riders, holds}:
 #   by: whoever says when to go. Once anyone's in, it's always one of the riders.
 #   doing: "coming", "waiting" or "going".
 #   at: when it pulls up (Pages.now units), or once it's going, when the ride ends. A cab home that's going and has a until
@@ -17,7 +17,6 @@ extends RefCounted
 #   riders: names, in the order they got in.
 #   holds: {name: when} for whoever pressed Coming!, until when.
 #   to: only on out, where it's going, one of RANKS. Without one it's town.
-#   from: only on last, {name: where they were picked up, one of RANKS}.
 # empty_until: nobody can ring for a cab before this, after one left with nobody in it.
 # stand: where along the road cabs wait at the stop, picked when a cab's rung (see stand_for). Without one, as in an
 #   opened save, it's STAND, just past the land's west end. A cab home picks again as it sets off.
@@ -26,9 +25,6 @@ extends RefCounted
 
 const FARE := 10
 const RINGS_FROM := 8.5
-const RINGS_UNTIL := 16.0
-const LAST_HOME := 17.0
-const LAST_WARNING := 16.75
 # In game hours. A game minute is a real second.
 const COMES := 5.0 / 60.0
 const WAITS := 30.0 / 60.0
@@ -36,28 +32,32 @@ const HOLDS := 25.0 / 60.0
 const HOLDS_AT_MOST := 90.0 / 60.0
 const WARNS := 10.0 / 60.0
 const RIDE := 10.0 / 60.0
-const LEAVES_BY := 16.25
+# A cab from the stop leaves no later than this after the last hour anyone can ring for one there.
+const LEAVES_WITHIN := 15.0 / 60.0
 const DROPS_OFF := 3.0 / 60.0
+# Anyone home from here on, a quarter to three, counts as riding at three.
+const HOME_LATE := Day.PASS_OUT - 15.0 / 60.0
 const AFTER_EMPTY := 15.0 / 60.0
 # Cabs home get to the stop at least this far apart, so the stand's clear for each: the ride of the later one is a little longer.
 const APART := 5.0 / 60.0
 
-# Where the cab waits at the stop when nobody's said: on the verge just past the land's west end, facing -x, in the middle between
-# the road and the land, so its nose is over neither the lane nor whoever's waiting along the land as it comes in. It's as long as a car
-# and as wide as the drawn one. A cab that's rung waits by whoever rang instead, at the same depth (see stand_for). BOX is what's
-# kept bare for it there: where it stands, and on to SWINGS_TO, the ground its nose swings over as it pulls in.
-const STAND := Vector2(-6.5, -0.8)
+# Where the cab waits at the stop when nobody's said: just off the tar past the land's west end, facing -x, its wheels nearer the
+# road than a customer's who's pulled over (Plot.LAYBY), and clear of cars in the lane beside it. It's as long as a car and as wide
+# as the drawn one. A cab that's rung waits by whoever rang instead, as far off the road (see stand_for). BOX is what's kept bare for
+# it there: where it stands, and on to SWINGS_TO, the ground its nose swings over as it pulls in.
+const STAND := Vector2(-6.5, -2.15)
 const SIZE := Vector2(3.0, 1.22)
-const SWINGS_TO := Vector2(-2.9, 0.25)
+const SWINGS_TO := Vector2(-2.8, -1.1)
 const BOX := Rect2(STAND - SIZE / 2.0, SWINGS_TO - STAND + SIZE / 2.0)
-const CABS: Array[String] = ["out", "home", "mine", "last"]
+const CABS: Array[String] = ["out", "home", "mine"]
 # The cabs that come home.
-const HOMEWARD: Array[String] = ["home", "mine", "last"]
+const HOMEWARD: Array[String] = ["home", "mine"]
 # Everywhere Wal goes from the stop: the cab home from there, where it waits, in the place's own cells, how far
-# across the road there its cabs drive, and its name.
+# across the road there its cabs drive, its name, and until when he can be rung to go there: town's shops shut at five, and the
+# mine never does.
 const RANKS := {
-	Town.IN_TOWN: {"cab": "home", "at": Town.RANK, "lane": Town.CAB_LANE, "name": "Tallowwood"},
-	Mine.IN_MINE: {"cab": "mine", "at": Mine.RANK, "lane": Mine.CAB_LANE, "name": "Hollow Hill"},
+	Town.IN_TOWN: {"cab": "home", "at": Town.RANK, "lane": Town.CAB_LANE, "name": "Tallowwood", "rings_until": 16.0},
+	Mine.IN_MINE: {"cab": "mine", "at": Mine.RANK, "lane": Mine.CAB_LANE, "name": "Hollow Hill", "rings_until": 22.0},
 }
 # A cab rung waits by the road at the land's front, no nearer its ends than STANDS_IN, nor across a way in from the road
 # within CLEAR_OF either side. While one's about, no car stops on the roadside from KEEPS_BEHIND west of it to KEEPS_AHEAD east
@@ -69,7 +69,8 @@ const KEEPS_AHEAD := 12.0
 # In game hours: how long after a cab home's driven on it's still drawn going, so the stand and the cars' gap stay put.
 const LINGERS := 0.1
 
-const NOT_RUNNING := "Wal's runs from 8:30 am to 4 pm."
+# Where to, and until when.
+const NOT_RUNNING := "Wal's goes to %s from 8:30 am to %s."
 const ON_ITS_WAY := "Wal's already on the way."
 const WAITING := "Wal's cab is waiting by the road."
 # While there's a cab for somewhere else.
@@ -83,8 +84,6 @@ const HANDS_HAVE_PLATES := "Put the plates down first."
 const LANDS_APART := 1.0
 
 var _land: WeakRef
-# The day town players were last warned of the last cab. Only the host's, and not saved.
-var _warned_day := -1
 
 
 func _init(land: Homestead) -> void:
@@ -97,7 +96,7 @@ func _home() -> Homestead:
 
 # No cabs at all, as a new day or an opened save has.
 static func none() -> Dictionary:
-	return {"out": {}, "home": {}, "mine": {}, "last": {}, "empty_until": 0.0}
+	return {"out": {}, "home": {}, "mine": {}, "empty_until": 0.0}
 
 
 static func cab_of(in_state: Dictionary, key: String) -> Dictionary:
@@ -111,12 +110,9 @@ static func goes_to(cab: Dictionary) -> String:
 	return cab.to if RANKS.has(cab.get("to", "")) else Town.IN_TOWN
 
 
-# Where a cab home picks people up, or did: all of RANKS it's from.
-static func leaves_from(in_state: Dictionary, key: String) -> Array:
-	if key != "last":
-		return RANKS.keys().filter(func(place): return RANKS[place].cab == key)
-	var from: Dictionary = cab_of(in_state, "last").get("from", {})
-	return [Town.IN_TOWN] if from.is_empty() else RANKS.keys().filter(func(place): return place in from.values())
+# Where a cab home picks people up, one of RANKS.
+static func leaves_from(key: String) -> String:
+	return RANKS.keys().filter(func(place): return RANKS[place].cab == key)[0]
 
 
 # The cab home that waits in a place, or "" with none there.
@@ -127,6 +123,12 @@ static func home_key(place: String) -> String:
 # An hour of today, in Pages.now units.
 static func today_at(in_state: Dictionary, hour: float) -> float:
 	return in_state.day * 24.0 + hour
+
+
+# The latest a cab ever leaves, in Pages.now units: one from the stop soon after the last ring for where it's going, so nobody gets
+# there late, and a cab home whenever it likes.
+static func latest(in_state: Dictionary, key: String) -> float:
+	return today_at(in_state, RANKS[goes_to(cab_of(in_state, key))].rings_until + LEAVES_WITHIN) if key == "out" else INF
 
 
 # Where cabs wait at the stop now.
@@ -175,10 +177,9 @@ static func by_the_rank(in_state: Dictionary, name: String, spot: Vector2) -> bo
 	var place := Homestead.where_of(in_state, name)
 	if not RANKS.has(place):
 		return false
-	for key in [home_key(place), "last"]:
-		var cab := cab_of(in_state, key)
-		if cab.get("doing", "") == "going" and not is_dropping_off(cab) and place in leaves_from(in_state, key):
-			return false
+	var cab := cab_of(in_state, home_key(place))
+	if cab.get("doing", "") == "going" and not is_dropping_off(cab):
+		return false
 	return rank_box(place).far_from(Places.to_sim(place, spot)) <= Homestead.REACH
 
 
@@ -209,13 +210,18 @@ static func rides_for(in_state: Dictionary, name: String) -> String:
 	for key in CABS:
 		var cab := cab_of(in_state, key)
 		if name in cab.get("riders", []):
-			return goes_to(cab) if key == "out" else cab.get("from", {}).get(name, leaves_from(in_state, key)[0])
+			return goes_to(cab) if key == "out" else leaves_from(key)
 	return Town.IN_TOWN
 
 
 # Who's here and anywhere but the stop: who the day's end brings home.
 static func who_is_away(in_state: Dictionary) -> Array:
 	return in_state.get("people", {}).keys().filter(func(name): return in_state.people[name].get("here", false) and Homestead.where_of(in_state, name) != Town.STOP)
+
+
+# That he doesn't go to one of RANKS at this hour, and when he does.
+static func not_running(to: String) -> String:
+	return NOT_RUNNING % [TownWords.THERE[to], Day.words(RANKS[to].rings_until).replace(":00", "")]
 
 
 # Why name can't ring for a cab to one of RANKS now, in the request's own words, or "". The Taxi app greys Ring Wal with it.
@@ -228,8 +234,8 @@ static func why_not_ring(in_state: Dictionary, name: String, to := Town.IN_TOWN)
 		return Homestead.AWAY
 	if to == Mine.IN_MINE and not Lease.is_held(in_state):
 		return Lease.NEEDS
-	if in_state.hour < RINGS_FROM or in_state.hour >= RINGS_UNTIL:
-		return NOT_RUNNING
+	if in_state.hour < RINGS_FROM or in_state.hour >= RANKS[to].rings_until:
+		return not_running(to)
 	var out := cab_of(in_state, "out")
 	if not out.is_empty():
 		if goes_to(out) != to and out.doing != "going":
@@ -284,7 +290,7 @@ func hop_in(name: String) -> String:
 	var now := Pages.now(state)
 	var cab := cab_of(state, key).duplicate(true)
 	if cab.is_empty() or is_dropping_off(cab):
-		cab = {"by": name, "doing": "waiting", "at": now, "until": minf(now + WAITS, today_at(state, LAST_HOME)), "warned": false, "riders": [], "holds": {}}
+		cab = {"by": name, "doing": "waiting", "at": now, "until": now + WAITS, "warned": false, "riders": [], "holds": {}}
 	if not cab.by in cab.riders:
 		cab.by = name
 	cab.riders.append(name)
@@ -310,12 +316,12 @@ func hop_out(name: String) -> String:
 	if key == "out":
 		home.send_to(name, Town.STOP, landing([]))
 	else:
-		var place: String = leaves_from(home.state, key)[0]
+		var place := leaves_from(key)
 		home.send_to(name, place, _place_landing(place))
 	return ""
 
 
-# "Coming!": wait for me. It holds the cab for HOLDS, but never past HOLDS_AT_MOST after it pulled up, nor its cap. Once
+# "Coming!": wait for me. It holds the cab for HOLDS, but never past HOLDS_AT_MOST after it pulled up, nor its latest. Once
 # everyone's been warned it's leaving, it never makes it leave any sooner than they were told.
 func coming(name: String) -> String:
 	var home := _home()
@@ -326,7 +332,7 @@ func coming(name: String) -> String:
 	if cab.get("doing", "") != "waiting":
 		return NO_CAB
 	var now := Pages.now(state)
-	var most := minf(cab.at + HOLDS_AT_MOST, _cap(key))
+	var most := minf(cab.at + HOLDS_AT_MOST, latest(state, key))
 	cab.holds[name] = minf(now + HOLDS, most)
 	var until := minf(maxf(cab.until, cab.holds[name]), most)
 	cab.until = maxf(cab.until, until) if cab.warned else until
@@ -350,10 +356,10 @@ func go(name: String) -> String:
 	if cab.warned:
 		return ""
 	var now := Pages.now(home.state)
-	var latest: float = now + WARNS
+	var leaves: float = now + WARNS
 	for held: float in cab.holds.values():
-		latest = maxf(latest, held)
-	_put(key, cab.merged({"until": minf(latest, _cap(key)), "warned": true}, true))
+		leaves = maxf(leaves, held)
+	_put(key, cab.merged({"until": minf(leaves, latest(home.state, key)), "warned": true}, true))
 	_news("leaving", key)
 	return ""
 
@@ -386,18 +392,21 @@ func bring_everyone_home() -> void:
 			_put(key, {})
 
 
+# Everyone in a cab.
+func riders() -> Array:
+	return _home().connected().filter(func(name): return Homestead.where_of(_home().state, name) == Town.RIDING)
+
+
+# It's three: Wal goes with whoever's already in, and waits for nobody else.
+func leave_now() -> void:
+	for key in HOMEWARD:
+		if cab_of(_home().state, key).get("doing", "") == "waiting":
+			_leave(key)
+
+
 func step(_seconds: float) -> void:
-	var state := _home().state
-	var now := Pages.now(state)
+	var now := _home().finding.now()
 	_step_out(now)
-	if state.hour >= LAST_WARNING and _warned_day != state.day:
-		_warned_day = state.day
-		var away := _waiting_for_the_last()
-		if not away.is_empty():
-			_home().change({"do": "taxi", "what": "last_warning", "cab": "last", "by": "", "riders": away})
-	# Before the cabs home, so one waiting until five takes everyone left there with it.
-	if state.hour >= LAST_HOME:
-		_last_cab(now)
 	for key in HOMEWARD:
 		_step_home(key, now)
 
@@ -409,7 +418,7 @@ func _step_out(now: float) -> void:
 	match cab.doing:
 		"coming":
 			if now >= cab.at:
-				_put("out", cab.merged({"doing": "waiting", "at": now, "until": minf(now + WAITS, _cap("out"))}, true))
+				_put("out", cab.merged({"doing": "waiting", "at": now, "until": minf(now + WAITS, latest(_home().state, "out"))}, true))
 				_news("here", "out")
 		"waiting":
 			if now >= cab.until or cab.warned and _all_in("out"):
@@ -435,10 +444,10 @@ func _step_home(key: String, now: float) -> void:
 
 # It leaves: with anyone in, they pay, once, whatever's left up to the fare. With nobody in, it's gone, and the one from the stop needs a
 # rest before anyone rings again.
-func _leave(key: String, what := "left") -> void:
+func _leave(key: String) -> void:
 	var home := _home()
 	var cab := cab_of(home.state, key)
-	var now := Pages.now(home.state)
+	var now := home.finding.now()
 	if cab.riders.is_empty():
 		_put(key, {})
 		if key == "out":
@@ -446,7 +455,7 @@ func _leave(key: String, what := "left") -> void:
 		return
 	home.pay_town(mini(FARE, home.state.money))
 	_put(key, cab.merged({"doing": "going", "at": now + RIDE if key == "out" else _gets_home(key, now), "until": now, "left": now}, true))
-	_news(what, key)
+	_news("left", key)
 
 
 # When a cab home setting off now gets to the stop: RIDE later, or once the stand's clear of the others on their way there.
@@ -491,80 +500,18 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 		var spot := landing(landed)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
-	var now := Pages.now(home.state)
+	# Home this late, there's no time left to get to bed, so it counts as still riding at three.
+	if home.state.hour >= HOME_LATE:
+		home.today.rode_home = home.today.get("rode_home", []) + arrived
+	var now := home.finding.now()
 	_put(key, cab.merged({"at": now, "until": now + DROPS_OFF, "riders": [], "holds": {}}, true))
 	home.change({"do": "taxi", "what": "home", "cab": key, "by": cab.by, "riders": arrived, "from": from})
-
-
-# From five, anyone still away goes home straight away, for one fare: from town in the cab home if one's waiting, with everyone in
-# it, or else in the last cab. With anyone at the mine, the last cab picks up from both, along with whoever's in a cab waiting at
-# either.
-func _last_cab(now: float) -> void:
-	var state := _home().state
-	var away := _waiting_for_the_last()
-	if away.any(func(name): return Homestead.where_of(state, name) == Mine.IN_MINE) or _is_waiting_with_riders("mine"):
-		for place: String in RANKS:
-			var key := home_key(place)
-			if _is_waiting_with_riders(key):
-				away.append_array(cab_of(state, key).riders)
-		_send_last(away, now)
-		return
-	var waiting := cab_of(_home().state, "home")
-	if waiting.get("doing", "") == "waiting":
-		waiting = waiting.duplicate(true)
-		for name in away:
-			waiting.riders.append(name)
-			_home().send_to(name, Town.RIDING, Town.RIDING_SPOT)
-		if not waiting.by in waiting.riders and not waiting.riders.is_empty():
-			waiting.by = waiting.riders[0]
-		_put("home", waiting)
-		_leave("home")
-		# Those swept in hear why, as they would in the last cab.
-		if not away.is_empty():
-			_home().change({"do": "taxi", "what": "last", "cab": "home", "by": waiting.by, "riders": away})
-		return
-	if not away.is_empty():
-		_send_last(away, now)
-
-
-# The last cab, with these in it, or in the one that's already left. Some may be in a cab that was waiting, which goes.
-func _send_last(away: Array, now: float) -> void:
-	var state := _home().state
-	var cab := cab_of(state, "last").duplicate(true)
-	var is_new := cab.is_empty() or is_dropping_off(cab)
-	if is_new:
-		cab = {"by": away[0], "doing": "waiting", "at": now, "until": now, "warned": true, "riders": [], "holds": {}, "from": {}}
-	for name: String in away:
-		var is_riding := Homestead.where_of(state, name) == Town.RIDING
-		cab.get_or_add("from", {})[name] = rides_for(state, name) if is_riding else Homestead.where_of(state, name)
-		cab.riders.append(name)
-		if not is_riding:
-			_home().send_to(name, Town.RIDING, Town.RIDING_SPOT)
-	for key in ["home", "mine"]:
-		if cab_of(state, key).get("doing", "") == "waiting":
-			_put(key, {})
-	_put("last", cab)
-	if is_new:
-		_leave("last", "last")
-
-
-func _is_waiting_with_riders(key: String) -> bool:
-	var cab := cab_of(_home().state, key)
-	return cab.get("doing", "") == "waiting" and not cab.riders.is_empty()
 
 
 # Everyone in one of RANKS and not in a cab.
 func _who_is_out_at(place: String) -> Array:
 	var state := _home().state
 	return _home().connected().filter(func(name): return Homestead.where_of(state, name) == place)
-
-
-# Who the last cab's for. Not anyone the console sent to the mine, who's there to try it out, whatever the hour.
-func _waiting_for_the_last() -> Array:
-	var out := []
-	for place: String in RANKS:
-		out.append_array(_who_is_out_at(place).filter(func(name): return not _home().digging.was_sent(name)))
-	return out
 
 
 # The cab name is in, or "".
@@ -582,13 +529,8 @@ func _riding_in(name: String) -> String:
 func _all_in(key: String) -> bool:
 	var home := _home()
 	var riders: Array = cab_of(home.state, key).get("riders", [])
-	var place: String = Town.STOP if key == "out" else leaves_from(home.state, key)[0]
+	var place := Town.STOP if key == "out" else leaves_from(key)
 	return home.connected().all(func(name): return name in riders or Homestead.where_of(home.state, name) != place)
-
-
-# The latest a cab leaves: one from the stop by LEAVES_BY, so nobody gets there late, and a cab home by LAST_HOME.
-func _cap(key: String) -> float:
-	return today_at(_home().state, LEAVES_BY if key == "out" else LAST_HOME)
 
 
 # Somewhere to land at the stop, near the stand, at least LANDS_APART from anyone at the stop and from those landing with them.
@@ -653,7 +595,7 @@ func _put(key: String, cab: Dictionary) -> void:
 		if x != stand_of(home.state).x:
 			home.change({"do": "taxi_cab", "cab": "stand", "taxi": x})
 	if key != "out" and cab.is_empty() and was.get("doing", "") == "going":
-		home.change({"do": "taxi_cab", "cab": "left_at", "taxi": Pages.now(home.state)})
+		home.change({"do": "taxi_cab", "cab": "left_at", "taxi": home.finding.now()})
 	home.change({"do": "taxi_cab", "cab": key, "taxi": cab})
 
 

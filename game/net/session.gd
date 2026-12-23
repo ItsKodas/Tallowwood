@@ -490,7 +490,7 @@ func _is_where_now(player: String, position: Vector2, moves: int) -> bool:
 
 
 # For the host: whether they get the road's news. At the stop, in the cab while it waits at the stand there, and in any cab on
-# the road, out, home or last, whose rider watches it drive off up the highway or pull in along it.
+# the road, out or home, whose rider watches it drive off up the highway or pull in along it.
 func _hears_the_road(player: String) -> bool:
 	var where_now := Homestead.where_of(state, player)
 	if where_now == Town.STOP:

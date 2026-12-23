@@ -93,12 +93,13 @@ func test_join_while_friends_in_town(t):
 	view.main.around.news.clear()
 	view.main.around.arrive()
 	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Ring Wal's Cabs on your phone to join them."], "")
-	# From four, they'll be back by five.
+	# From four, nobody can ring for a cab to town.
 	Session.state = kim.state.duplicate(true)
 	Session.state.hour = 16.5
+	Session.state.taxi.out = {}
 	view.main.around.news.clear()
 	view.main.around.arrive()
-	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town, back by five."], "")
+	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. It's too late to ring for a cab there today."], "")
 	view.close_main()
 
 

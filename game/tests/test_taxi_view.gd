@@ -33,7 +33,7 @@ static func pose(in_state: Dictionary, now: float, place: String, cars := []) ->
 
 func test_app_says_whats_happening(t):
 	var day := 3
-	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}, "last": {}}}
+	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}}}
 	t.eq(TaxiApp.status(state), "Waiting by the road for town: 0:22")
 	state.taxi.out = {"doing": "coming", "at": day * 24 + 9.2, "until": day * 24 + 9.2}
 	t.eq(TaxiApp.status(state), "On its way, to go to town")
@@ -44,9 +44,9 @@ func test_app_says_whats_happening(t):
 
 
 func test_late_ring_says_how_long_in_town(t):
-	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes there.", "a ring at 3:35 pm")
-	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes there.", "at 3 on the dot")
-	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes there.", "rounded down to 5")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 35.0 / 60.0), SAM), "You'd have about 40 minutes before the shops shut.", "a ring at 3:35 pm")
+	t.eq(TaxiApp.late_line(a_day(15.0), SAM), "You'd have about 75 minutes before the shops shut.", "at 3 on the dot")
+	t.eq(TaxiApp.late_line(a_day(15.0 + 37.0 / 60.0), SAM), "You'd have about 35 minutes before the shops shut.", "rounded down to 5")
 	t.eq(TaxiApp.late_line(a_day(14.9), SAM), "", "only after 3 pm")
 	t.eq(TaxiApp.late_line(a_day(16.0), SAM), "", "nor once Wal's stopped running to town")
 	t.eq(TaxiApp.late_line(a_day(15.5, {"out": cab("coming", 3 * 24 + 15.6, 3 * 24 + 15.6)}), SAM), "", "nor once one's coming")
@@ -61,7 +61,7 @@ func test_late_ring_says_how_long_in_town(t):
 
 func test_ring_is_greyed_with_the_reason(t):
 	t.eq(TaxiApp.why_not(a_day(9.0), SAM), "")
-	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.NOT_RUNNING)
+	t.eq(TaxiApp.why_not(a_day(8.0), SAM), Taxi.not_running(Town.IN_TOWN))
 	t.eq(TaxiApp.why_not(a_day(9.0, {"out": cab("waiting", 3 * 24 + 9.0, 3 * 24 + 9.4)}), SAM), Taxi.WAITING)
 	var poor := a_day(9.0)
 	poor.money = 9
@@ -112,7 +112,7 @@ func test_coming_shows_while_it_would_buy_time(t):
 	t.ok(CabStrip.shows_coming(held, JO, later, cap), "a press now holds it longer")
 	var still := at + 20.0 * second
 	t.ok(CabStrip.shows_coming(held, JO, still, cap), "while my hold's still on, a press now holds it longer")
-	t.ok(not CabStrip.shows_coming(held, JO, still, at + Taxi.WAITS + 2.0 * second), "but not when the day's last cab can't wait")
+	t.ok(not CabStrip.shows_coming(held, JO, still, at + Taxi.WAITS + 2.0 * second), "but not when the cab can't wait any longer")
 	var most := cab("waiting", at, at + Taxi.HOLDS_AT_MOST, {"holds": {JO: at + Taxi.HOLDS_AT_MOST}})
 	t.ok(not CabStrip.shows_coming(most, JO, at + Taxi.HOLDS_AT_MOST - 1.0 * second, cap), "nor past how long Wal waits at most")
 	# A hold that's run out is as good as none.
@@ -129,10 +129,10 @@ func test_coming_shows_while_it_would_buy_time(t):
 	land.state.taxi.out.merge({"doing": "waiting", "at": Pages.now(land.state), "until": Pages.now(land.state) + Taxi.WAITS}, true)
 	t.eq(land.request(JO, "taxi_coming", {}), "")
 	var now := Pages.now(land.state)
-	t.ok(not CabStrip.shows_coming(land.state.taxi.out, JO, now, Taxi.today_at(land.state, Taxi.LEAVES_BY)), "pressed")
+	t.ok(not CabStrip.shows_coming(land.state.taxi.out, JO, now, Taxi.latest(land.state, "out")), "pressed")
 	var until: float = land.state.taxi.out.until
 	land.state.hour += Taxi.WAITS - 1.0 * second
-	t.ok(CabStrip.shows_coming(land.state.taxi.out, JO, Pages.now(land.state), Taxi.today_at(land.state, Taxi.LEAVES_BY)), "later")
+	t.ok(CabStrip.shows_coming(land.state.taxi.out, JO, Pages.now(land.state), Taxi.latest(land.state, "out")), "later")
 	t.eq(land.request(JO, "taxi_coming", {}), "")
 	t.ok(land.state.taxi.out.until > until + 3.0 * second, "and pressing then did hold it longer")
 
@@ -553,30 +553,6 @@ func test_a_friends_trip_with_counts(t):
 	t.eq(main.this_trip(JO), {"carried": {"radish_seeds": 2}, "coming": {}}, "never saw Jo get there")
 	t.eq(main._trip_of("Kim"), {"carried": {}, "coming": {}}, "no trip")
 	t.eq(main.this_trip("Kim"), {"carried": {}, "coming": {}}, "")
-	close_main()
-
-
-# At a quarter to five, whoever's still in town hears the last cab's coming, on screen.
-func test_the_last_warning_shows_in_town(t):
-	await open_main()
-	land.traffic._until_next = [1e9, 1e9]
-	land.arrive(JO, Looks.clean({"name": JO}))
-	land.stand(JO, Plot.START_SPOTS[1])
-	land.state.hour = Taxi.LAST_WARNING - 2.0 / 60.0
-	land.send_to(SAM, Town.IN_TOWN, Town.to_sim(Town.ARRIVES[0]))
-	tell()
-	await frames()
-	t.eq(main.folks.place, Town.IN_TOWN, "")
-	var news: News = main.around.news
-	t.ok(not TownWords.LAST_WARNING in news.showing(), "")
-	await run_for(3.0)
-	t.ok(TownWords.LAST_WARNING in news.showing(), "said to me in town: %s" % [news.showing()])
-	t.ok(news.is_visible_in_tree(), "and on screen")
-	await run_for(Taxi.LAST_HOME * 60.0 - land.state.hour * 60.0 + 0.5)
-	t.ok(TownWords.LAST in news.showing(), "the last cab: %s" % [news.showing()])
-	await frames()
-	t.ok(main.folks.is_riding(), "riding home")
-	t.near(news.over, main.hud.top_of_bar(), "the news sits over the hotbar, as ever")
 	close_main()
 
 

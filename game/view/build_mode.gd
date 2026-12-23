@@ -52,7 +52,7 @@ func open() -> void:
 		return
 	_main.map.close()
 	if _main.panel != null:
-		_main.close_panel()
+		_main.put_off_panel()
 	_main.hands.stop()
 	_main.hands.let_go()
 	is_on = true

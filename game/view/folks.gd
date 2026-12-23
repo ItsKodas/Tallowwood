@@ -753,13 +753,14 @@ func _put(player: String, at: Vector2, their_facing: float, seconds: float) -> v
 	_people[player].steam(Hot.steams(person))
 
 
-# Which way someone lying on the ground faces: across the screen, turning to it as they go down. Once they're up again, my own
+# Which way someone lying on the ground faces, where there's room: across the screen, turning to it as they go down. Once they're up again, my own
 # character faces the way they got up, and anyone else turns to the way they're heard facing: each PC's screen is turned its
 # own way.
 func _lay_facing(player: String, heard: float, seconds: float) -> float:
 	var person: Person = _people[player]
 	var person_info: Dictionary = Session.state.people[player]
-	var across := ACROSS + Iso.angle()
+	# In a tunnel there's only room to lie along it.
+	var across: float = person_info.get("out", {}).get("facing", ACROSS + Iso.angle())
 	if not _lay.has(player):
 		var now := person.aim() if person.visible else across
 		var flip := absf(angle_difference(now, across)) > PI / 2.0

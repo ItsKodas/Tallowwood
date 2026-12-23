@@ -69,6 +69,8 @@ var _is_kept := true
 var _is_stuck := false
 # How many were asleep early last frame, so the notice comes once each time someone more turns in.
 var _early_asleep := 0
+# The last day I was told, while I was out, that the rest had gone to bed.
+var _told_in_bed := 0
 var _until_open := 0.0
 # A Join from Discord, kept until there's a moment to act on it.
 var _held_join := {}
@@ -369,6 +371,7 @@ func _process(delta: float) -> void:
 			var wake: float = Homestead.wake_of(Session.state.people[asleep[0]])
 			news.say(NAP % [asleep[0], Day.words(wake)] if early == 1 and wake > 0.0 else EARLY_NIGHT % ("%s has" % asleep[0] if early == 1 else "%d of you have" % early))
 		_early_asleep = early
+		_say_who_is_in_bed()
 	news.over = _main.hud.top_of_bar() if Session.is_in() and _main.hud.is_visible_in_tree() else size.y - News.MARGIN
 	if _main.talk != null:
 		news.over = _main.talk.top_of_board()
@@ -604,9 +607,21 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say("Welcome to %s" % Session.state.place_name)
 
 
+# Once a night, if I'm still out when everyone at the stop has gone to bed.
+func _say_who_is_in_bed() -> void:
+	var state := Session.state
+	if _told_in_bed == state.day or state.hour < Day.CAN_SLEEP_FROM or Homestead.where_of(state, Session.me) == Town.STOP:
+		return
+	var there := Session.people_here().filter(func(name): return Homestead.where_of(state, name) == Town.STOP)
+	if not there.is_empty() and there.all(func(name): return state.people[name].asleep):
+		_told_in_bed = state.day
+		news.say(TownWords.in_bed(there), SOON)
+
+
 # Once the land's there: who's in town or at the mine, for anyone joining while friends are away, and the land's first minute, if nobody's
 # named it yet. Whatever's news waits until that's over.
 func arrive() -> void:
+	_told_in_bed = 0
 	# A cab that's waiting, or about to, can't be rung for.
 	var cab := Taxi.cab_of(Session.state, "out")
 	for place in Taxi.RANKS:

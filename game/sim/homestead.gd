@@ -158,6 +158,7 @@ var digging: Digging
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var finding: Finding
 var larks: Larks
 var zoning: Zoning
 var shifts: Shifts
@@ -274,6 +275,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	state.rest_open = false
 	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
 	state.taxi = Taxi.none()
+	state.erase("finding")
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
@@ -360,6 +362,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	finding = Finding.new(self)
 	larks = Larks.new(self)
 	zoning = Zoning.new(self)
 	shifts = Shifts.new(self)
@@ -597,6 +600,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# One of Wal's cabs, {} when it's gone, or when the next cab to town can be rung: see Taxi. "taxi" changes are only news.
 		"taxi_cab":
 			to.get_or_add("taxi", Taxi.none())[change.cab] = change.taxi
+		# Three in the morning, and whoever's still away being found, until the morning: see Finding.
+		"finding":
+			to.finding = change.scenes
+			for scene: Dictionary in change.scenes:
+				to.get_or_add("finders", {})[scene.by] = scene.says
 		# The town's lasting facts, such as who's been there today.
 		"town":
 			to.town = change.town
@@ -819,6 +827,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.awaits_start = true
 			# What the host set yesterday's weather to is over.
 			to.erase("forced_weather")
+			to.erase("finding")
 
 
 func change(what: Dictionary) -> void:
@@ -997,9 +1006,11 @@ func rename_person(from: String, to: String) -> void:
 		return
 	change({"do": "renamed", "from": from, "to": to})
 	service.rename(from, to)
-	for list in ["been_here", "has_paid"]:
+	for list in ["been_here", "has_paid", "rode_home"]:
 		if today.get(list) is Array:
 			today[list] = People.swapped(today[list], from, to)
+	for one: Dictionary in today.get("found", []):
+		one.who = People.swapped(one.who, from, to)
 	# Today's credits are tonight's report.
 	for list in People.KEYED_IN_REPORT:
 		People.rekey(today.get(list), from, to)
@@ -1107,6 +1118,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
 			return NONSENSE
 		return progress.chip(name, args.node, args.many) if action == "chip" else progress.unchip(name, args.node, args.many)
+	# While someone's being found, that's all there is.
+	if action == "skip_finding":
+		return finding.skip(name)
+	if Finding.is_on(state):
+		return NONSENSE
 	if action == "share":
 		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
@@ -3176,7 +3192,15 @@ func tick(seconds: float) -> void:
 	# The day hasn't started yet: the clock, traffic and everything else wait at dawn.
 	if connected().is_empty() or state.get("awaits_start", false):
 		return
+	# Nor does it go on while someone's being found, apart from the cars and cabs on the road.
+	if Finding.is_on(state):
+		traffic.step(seconds)
+		taxi.step(seconds)
+		if finding.step(seconds):
+			end_day()
+		return
 	var later: float = state.hour + seconds / Day.SECONDS_AN_HOUR * (FAST_FORWARD if is_fast_forward(state) else HURRY if is_hurrying(state) else 1.0)
+	later = minf(later, maxf(Day.PASS_OUT, state.hour))
 	# Never past when someone wants waking.
 	for name in connected():
 		var wake := wake_of(state.people[name])
@@ -3215,6 +3239,8 @@ func tick(seconds: float) -> void:
 	# An early night still has the rest of the day to get through, going by fast, so days can't be skipped for free.
 	var is_night: bool = state.hour >= Day.CAN_SLEEP_FROM
 	_asleep_for = _asleep_for + seconds if is_night and connected().all(func(name): return state.people[name].asleep) else 0.0
+	if state.hour >= Day.PASS_OUT and finding.starts():
+		return
 	if state.hour >= Day.PASS_OUT or _asleep_for >= NIGHT_SECONDS:
 		end_day()
 
@@ -3240,9 +3266,17 @@ static func is_fast_forward(in_state: Dictionary) -> bool:
 	return in_state.hour < Day.CAN_SLEEP_FROM and not here.is_empty() and here.all(func(person): return person.asleep)
 
 
+# Everyone up and away from the stop, wherever they are.
+static func still_out(in_state: Dictionary) -> Array:
+	return in_state.people.keys().filter(func(name): return in_state.people[name].here and not in_state.people[name].asleep and where_of(in_state, name) != Town.STOP)
+
+
 # Whether the night's going by faster, because at least half of everyone here is asleep. Before the evening it takes all of
-# them, so one early night doesn't cut short anyone else's day.
+# them, so one early night doesn't cut short anyone else's day. Never while anyone's up and out in town, at the mine or in a cab:
+# they come home when they like.
 static func is_hurrying(in_state: Dictionary) -> bool:
+	if not still_out(in_state).is_empty():
+		return false
 	var here: Array = in_state.people.values().filter(func(person): return person.here)
 	var asleep := here.filter(func(person): return person.asleep).size()
 	if in_state.hour < Day.CAN_SLEEP_FROM:
@@ -3316,6 +3350,9 @@ func force_weather(what: String) -> void:
 
 
 func end_day() -> void:
+	# As it was when it struck, while everyone's still where they are.
+	var is_rushed: bool = is_hurrying(state) and today.get("found", []).is_empty()
+	var rode_home: Array = today.get("rode_home", []) + taxi.riders()
 	taxi.bring_everyone_home()
 	digging.end_of_day()
 	# The cars in car spaces go with the rest of the traffic.
@@ -3349,10 +3386,9 @@ func end_day() -> void:
 	_sweep_boxes()
 	var wages := staff.pay()
 	var passed_out := []
-	var is_rushed := is_hurrying(state)
 	for name in people_here():
 		var person: Dictionary = state.people[name]
-		var is_out: bool = not person.asleep and not _came_late.has(name)
+		var is_out: bool = not person.asleep and not _came_late.has(name) and not name in rode_home
 		if person.asleep and state.builds.has(person.bed):
 			today.slept = 1
 		if is_out:
@@ -3361,7 +3397,7 @@ func end_day() -> void:
 		if state.builds.has(person.bed):
 			sore = Things.BUILDS[state.builds[person.bed].what].get("sore_until", 0.0)
 		# Nor does anyone who was rushed, because the others went to bed.
-		if _came_late.has(name) or is_out and is_rushed:
+		if _came_late.has(name) or is_out and is_rushed or name in rode_home:
 			sore = 0.0
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
@@ -3381,6 +3417,7 @@ func end_day() -> void:
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - today.get("lease", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
+	report.erase("rode_home")
 	report.erase("finds_noticed")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
@@ -3534,6 +3571,7 @@ func saved() -> Dictionary:
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
+	copy.erase("finding")
 	copy.mine.on.clear()
 	copy.mine.hits.clear()
 	copy.mine.hill = Hill.pack(copy.mine.hill)

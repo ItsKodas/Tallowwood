@@ -10,8 +10,6 @@ const THERE := {Town.IN_TOWN: "town", Mine.IN_MINE: "the mine"}
 const COMING := "%s rang Wal's Cabs for %s. The cab's on its way."
 const LEAVING := "Wal's leaving for %s in 10 seconds."
 const LEFT := "%s went to %s."
-const LAST_WARNING := "Wal's last cab goes at five."
-const LAST := "Better get you back before the trucks."
 const BACK := "%s's back from town"
 const ALL_BACK := "%s are back from town."
 const BACK_FROM_MINE := "%s's back from the mine."
@@ -25,10 +23,12 @@ const PALLET := "From town: %s"
 # Who's in town or at the mine, for someone who's just joined.
 const JOIN := "%s %s. Ring Wal's Cabs on your phone to %s."
 const JOIN_WAITING := "%s %s. Wal's cab is waiting by the road."
-const JOIN_LATE := "%s %s, back by five."
+const JOIN_LATE := "%s %s. It's too late to ring for a cab there today."
 const AT := {Town.IN_TOWN: "in town", Mine.IN_MINE: "at the mine"}
-# From this hour, the note says they'll be back by five, not how to join them.
-const LATE_FROM := 16.0
+# For whoever's in bed: who's keeping the night from going faster, all in one place or not. And for them: that the rest are in bed.
+const STILL := "%s still %s."
+const STILL_OUT := "%s still out."
+const IN_BED := "%s gone to bed."
 # A list of things names this many kinds, then how many more.
 const MOST_THINGS := 2
 # What Ray, Col or Dot remember, said as their hello: to whoever placed the order, and to anyone else.
@@ -48,10 +48,26 @@ static func names(list: Array) -> String:
 	return "%s and %d %s" % [", ".join(list.slice(0, 3)), others, "other" if others == 1 else "others"]
 
 
+# Who's still out, and where, or "" if nobody is.
+static func still_out(in_state: Dictionary) -> String:
+	var who := Homestead.still_out(in_state)
+	if who.is_empty():
+		return ""
+	var where := Homestead.where_of(in_state, who[0])
+	var are := names(who) + ("'s" if who.size() == 1 else " are")
+	if AT.has(where) and who.all(func(name): return Homestead.where_of(in_state, name) == where):
+		return STILL % [are, AT[where]]
+	return STILL_OUT % are
+
+
+# Everyone at the stop has gone to bed.
+static func in_bed(who: Array) -> String:
+	return IN_BED % (names(who) + ("'s" if who.size() == 1 else " have"))
+
+
 # What a taxi change says to me, where I am, or "" when it's not for me. Lines go to the players each is about: the cab coming
-# and leaving to everyone at the stop who isn't in it, who went where to everyone but them, and the last cab's lines to those
-# still away. Wal's cab pulling up, getting to town and getting home have no line here: the strip and the ride say them,
-# and getting home has home_lines().
+# and leaving to everyone at the stop who isn't in it, and who went where to everyone but them. Wal's cab pulling up, getting to
+# town and getting home have no line here: the strip and the ride say them, and getting home has home_lines().
 static func taxi(change: Dictionary, me: String, where := Town.STOP) -> String:
 	var riders: Array = change.get("riders", [])
 	var is_out: bool = change.get("cab", "") == "out"
@@ -63,10 +79,6 @@ static func taxi(change: Dictionary, me: String, where := Town.STOP) -> String:
 			return LEAVING % there if is_out and where == Town.STOP and not me in riders else ""
 		"left":
 			return LEFT % [names(riders), there] if is_out and not riders.is_empty() and not me in riders else ""
-		"last_warning":
-			return LAST_WARNING if me in riders else ""
-		"last":
-			return LAST if me in riders else ""
 	return ""
 
 
@@ -172,14 +184,14 @@ static func town_news() -> String:
 	return TOWN_NEWS
 
 
-# For someone who's just joined while friends are away somewhere: how to join them, or that Wal's cab is waiting already (and can't be
-# rung), or from four that they'll be back by five.
+# For someone who's just joined while friends are away somewhere: how to join them, that Wal's cab is waiting already (and can't be
+# rung), or that he's stopped going there today.
 static func join_note(friends: Array, hour: float, cab_waits := false, place := Town.IN_TOWN) -> String:
 	if friends.is_empty():
 		return ""
 	var who := names(friends) + (" are" if friends.size() > 1 else "'s")
-	if hour >= LATE_FROM:
-		return JOIN_LATE % [who, AT[place]]
 	if cab_waits:
 		return JOIN_WAITING % [who, AT[place]]
+	if hour >= Taxi.RANKS[place].rings_until:
+		return JOIN_LATE % [who, AT[place]]
 	return JOIN % [who, AT[place], "join them" if friends.size() > 1 else "go too"]

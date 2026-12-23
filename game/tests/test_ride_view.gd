@@ -298,7 +298,7 @@ func test_the_cab_home_waits_behind_at_the_stand(t):
 func test_riders_hear_the_road(t):
 	var was := Session.state
 	var left_at := DAY + 9.0
-	for key in ["out", "home", "last"]:
+	for key in ["out", "home"]:
 		Session.state = riding(key, left_at)
 		t.ok(Session._hears_the_road(SAM), "riding in the %s cab" % key)
 		t.ok(Session._hears_the_road(JO), "at the stop")

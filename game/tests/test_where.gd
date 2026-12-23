@@ -284,7 +284,7 @@ func test_the_day_ends_with_everyone_at_the_stop(t):
 	t.eq(Taxi.who_is_at(land.state, Town.IN_TOWN), [], "")
 	t.eq(land.people_here(), [SAM, JO], "")
 	t.ok([SAM, JO].all(func(name): return Plot.is_land(Vector2i(land.spot_of(name).floor()))), "both on the land")
-	t.eq(land.state.report.passed_out, [SAM, JO], "both counted as up all night, as anyone at the stop would be")
+	t.eq(land.state.report.passed_out, [SAM], "up all night, as anyone at the stop would be, but Jo was on the way home")
 
 
 func test_no_traffic_for_town_players(t):
@@ -306,6 +306,6 @@ func test_no_traffic_for_town_players(t):
 	t.eq(_seen[jo].traffic, 0, "nor riding on the road")
 	# In the cab while it waits at the stand, the road's right there.
 	var now := Pages.now(sam.state)
-	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": now, "until": now + 1.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "last": {}, "empty_until": 0.0}
+	sam.state.taxi = {"out": {"by": JO, "doing": "waiting", "at": now, "until": now + 1.0, "warned": false, "riders": [JO], "holds": {}}, "home": {}, "empty_until": 0.0}
 	run(1.0)
 	t.ok(_seen[jo].traffic > 3, "but in the cab at the stand")
