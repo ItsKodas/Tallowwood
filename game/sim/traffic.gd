@@ -196,7 +196,8 @@ var vehicles: Array[Dictionary] = []
 # awaits, stand or faces. Someone a line on the road sign brought in has for_sign, what they came for, until they've paid for
 # something or been let down, and anyone who's paid has bought. passed is {menu board: true}, the boards that have had their
 # chance with them, and put_off is on anyone who gave up or found nothing left. tempted is on someone a board got a meal into
-# the head of, until they go: they're never tempted twice.
+# the head of, until they go: they're never tempted twice. paid_for is what someone it turned back for shelf food had in their hands
+# already, bought.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -3091,7 +3092,7 @@ func sold_out(id: int) -> void:
 		return
 	one.erase("counter")
 	one.unpaid = false
-	one.carries = ""
+	_put_down(one)
 	_none_left(one)
 
 
@@ -3143,7 +3144,7 @@ func _pay_at_box(shopper: Dictionary) -> void:
 	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll), has_bought(shopper.id))
 	shopper.unpaid = false
 	if got == 0:
-		shopper.carries = ""
+		_put_down(shopper)
 		_none_left(shopper)
 		return
 	_paid(shopper)
@@ -3423,12 +3424,17 @@ func _head_back(shopper: Dictionary) -> void:
 	# Goods not paid for go back on the shelf: it's only a look-alike they put down.
 	if shopper.get("unpaid", false):
 		shopper.unpaid = false
-		shopper.carries = ""
+		_put_down(shopper)
 	shopper.doing = "back"
 	shopper.is_stuck = _way_to_door(shopper) == null
 	# Some stop for a look about first, if nobody's about to want the space.
 	if lively and has_room_to_spare():
 		shopper.wait = maxf(shopper.wait, Moving.pause_of(shopper.id, kind_of(shopper)))
+
+
+# The look-alike of goods they haven't paid for, put down: they've still got whatever they'd paid for before it.
+func _put_down(shopper: Dictionary) -> void:
+	shopper.carries = shopper.get("paid_for", "")
 
 
 # The way to their car's door: to its tile, and then from the middle of it to the door itself (ends_at), so someone by
@@ -3880,7 +3886,7 @@ func _stops_for(shopper: Dictionary, till: int, meal: String) -> bool:
 		home.change(says)
 		return true
 	_turn_back(shopper)
-	shopper.merge({"tempted": true, "many": 1, "adds": false, "doing": "in"}, true)
+	shopper.merge({"tempted": true, "many": 1, "adds": false, "doing": "in", "paid_for": shopper.carries}, true)
 	_find_goods(shopper, [meal], Zones.zone_of(home.state, till))
 	if shopper.doing != "in":
 		# No way to it.
