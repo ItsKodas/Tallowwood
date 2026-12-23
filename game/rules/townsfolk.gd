@@ -55,6 +55,33 @@ const CLEAR := 0.25
 const OFF_ARRIVES := 0.8
 const OFF_OTHERS := 1.0
 
+# What each does next, by a draw from 0 to 1, and how often a stroll ends with a stop to look about.
+const LIKES := {
+	"single": {"window": 0.35, "browse": 0.25, "stroll": 0.3, "away": 0.1},
+	"pair": {"stroll": 0.35, "chat": 0.3, "bench": 0.2, "away": 0.15},
+	"sitter": {"chair": 0.8, "stroll": 0.2},
+}
+const STOPS_TO_LOOK := 0.3
+# How long each stop is, in real seconds.
+const STAYS := {
+	"window": Vector2(4, 12), "browse": Vector2(8, 20), "look": Vector2(1.5, 4), "chat": Vector2(8, 25), "bench": Vector2(20, 60),
+	"chair": Vector2(60, 180), "away": Vector2(20, 90),
+}
+# They set out within half an hour of this, in hours of the day.
+const FROM := 8.0
+const SETS_OUT_WITHIN := 0.5
+# A stroll goes anywhere between these along the street. From LATE, one on the south side keeps to the end by the crossing, so
+# nobody has the whole street to walk just as the shops shut.
+const STROLLS := Vector2(4.0, 60.0)
+const LATE := 15.0
+const LATE_SOUTH := 20.0
+# How far along they look for a clear spot at a time.
+const ALONG := 0.5
+# How far either way they turn, looking about.
+const LOOKS_ROUND := PI / 3.0
+# How long it takes to step into a stop, and out of it again, in game hours.
+const SETTLE := 0.5 / Day.SECONDS_AN_HOUR
+
 # These never change, so they're worked out once.
 static var _windows: Array[Vector2] = []
 # The cells nobody may stand on, and the cab at the rank.
@@ -259,3 +286,180 @@ static func least_speed_of(who: int) -> float:
 # How many game hours the walk home could take them from here, at their slowest.
 static func home_hours(who: int, at: Vector2) -> float:
 	return length_of(way(who, at, home_of(who, at))) / least_speed_of(who) / Day.SECONDS_AN_HOUR
+
+
+# How fast they walk, this many real seconds after FROM. It's never under least_speed_of.
+static func speed_of(who: int, walked: float) -> float:
+	return _own_speed(who) * Moving.drift(id_of(who), walked)
+
+
+# Everything they do in a day, one leg after another: {doing, way, starts, ends, facing, high, from, with}.
+# - doing is "walk", "stand", "sit" or "away". Only the first leg and the last are away: out the back in the day, they're
+#   standing there.
+# - way is where they walk, or just the spot they stop at. from is where the walk there left them.
+# - starts and ends are hours of the day. high is how high they sit, or -1.
+# - with is where the follower of a pair stops, out the back too: {at, facing, high, from}. It's {} on a walk, and for anyone
+#   on their own.
+# A follower's legs are their leader's. The same person and day always give the same legs, whoever works them out.
+static func day_of(who: int, day: int) -> Array[Dictionary]:
+	var lead := lead_of(who)
+	var likes: Dictionary = LIKES[role_of(lead)]
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([id_of(lead), day, "day"])
+	var first := _stop("away", lead, day, 0.0, Vector2.ZERO, 1.0, luck)
+	first.merge({"doing": "away", "starts": 0.0, "ends": FROM + luck.randf_range(0.0, SETS_OUT_WITHIN)}, true)
+	var legs: Array[Dictionary] = [first]
+	var at: Vector2 = first.from
+	var was := "away"
+	# Which way along the street they last went.
+	var going := 1.0
+	while true:
+		var now: float = legs[-1].ends
+		var pick := Kinds.weighted(likes, luck.randf())
+		if pick == "browse" and not Town.is_open(now):
+			pick = "window"
+		elif pick == "stroll" and luck.randf() < STOPS_TO_LOOK:
+			pick = "look"
+		var stop := _stop(pick, lead, day, now, at, going, luck)
+		var stays: Vector2 = STAYS.get(pick, Vector2.ZERO)
+		var stay := luck.randf_range(stays.x, stays.y) / Day.SECONDS_AN_HOUR
+		var walk := _walk(lead, at, stop.from, now)
+		# They only start what they can finish and still be home by the time the shops shut, and a longer stay's cut short for it.
+		var leaves_by := Town.SHUTS - home_hours(lead, stop.from)
+		if walk.ends + stays.x / Day.SECONDS_AN_HOUR > leaves_by:
+			break
+		stay = minf(stay, leaves_by - walk.ends)
+		if pick == was and stop.from == at:
+			# They're there already, so they just stay on.
+			legs[-1].ends += stay
+			continue
+		if walk.ends > now:
+			legs.append(walk)
+		if stay > 0.0:
+			stop.starts = walk.ends
+			stop.ends = walk.ends + stay
+			legs.append(stop)
+		if stop.from.x != at.x:
+			going = signf(stop.from.x - at.x)
+		at = stop.from
+		was = pick
+	if at.y < BACKS:
+		# Out the back already, so that was their last stop.
+		legs[-1].merge({"doing": "away", "ends": 24.0}, true)
+		return legs
+	var home := home_of(lead, at)
+	legs.append(_walk(lead, at, home, legs[-1].ends))
+	var last := _out_back(lead, home, luck)
+	last.merge({"doing": "away", "starts": legs[-1].ends, "ends": 24.0}, true)
+	legs.append(last)
+	return legs
+
+
+# Where they are at that hour of a day_of, and what they look like they're doing: {at, facing, high, is_away, is_walking}.
+static func pose(who: int, legs: Array, hour: float) -> Dictionary:
+	# The last leg that's started.
+	var low := 0
+	var high := legs.size() - 1
+	while low < high:
+		var middle := (low + high + 1) / 2
+		if legs[middle].starts <= hour:
+			low = middle
+		else:
+			high = middle - 1
+	var leg: Dictionary = legs[low]
+	var is_behind := lead_of(who) != who
+	var out := {"at": leg.way[0], "facing": leg.facing, "high": -1.0, "is_away": leg.doing == "away", "is_walking": leg.doing == "walk"}
+	if out.is_walking:
+		var left := length_of(leg.way) * clampf(inverse_lerp(leg.starts, leg.ends, hour), 0.0, 1.0)
+		for i in range(1, leg.way.size()):
+			var piece: Vector2 = leg.way[i] - leg.way[i - 1]
+			out.at = leg.way[i - 1] + piece.limit_length(left)
+			out.facing = piece.angle()
+			left -= piece.length()
+			if left <= 0.0:
+				break
+		if is_behind:
+			out.at += FOLLOWS
+		return out
+	var stop: Dictionary = leg.with if is_behind else {"at": leg.way[0], "facing": leg.facing, "high": leg.high, "from": leg.from}
+	# How much of the step into it they've done, or have left of the step out.
+	var since: float = (hour - leg.starts) / SETTLE
+	var until: float = (leg.ends - hour) / SETTLE
+	out.at = stop.from.lerp(stop.at, clampf(minf(since, until), 0.0, 1.0))
+	out.facing = stop.facing
+	# They sit down once they're half way to the seat, and stand up before they leave it.
+	if since >= 0.5 and until >= 1.0:
+		out.high = stop.high
+	return out
+
+
+static func _walk(lead: int, from: Vector2, to: Vector2, starts: float) -> Dictionary:
+	var along := way(lead, from, to)
+	var walked := (starts - FROM) * Day.SECONDS_AN_HOUR
+	var speed := speed_of(lead, walked)
+	if PAIRS.has(lead):
+		speed = minf(speed, speed_of(PAIRS[lead], walked))
+	return {"doing": "walk", "way": along, "starts": starts, "ends": starts + length_of(along) / speed / Day.SECONDS_AN_HOUR,
+		"facing": 0.0, "high": -1.0, "from": from, "with": {}}
+
+
+# Someone's next stop, as a leg with no times yet, from where they are and which way they were going.
+static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, going: float, luck: RandomNumberGenerator) -> Dictionary:
+	match pick:
+		"window":
+			var mine := windows_of(lead, day)
+			return _stand(lead, mine[luck.randi() % mine.size()], -PI / 2.0)
+		"browse":
+			var mine := shops_of(lead, day)
+			var spot: Dictionary = BROWSE[mine[luck.randi() % mine.size()]]
+			return _stand(lead, spot.at, spot.facing)
+		"stroll", "look":
+			# Along the footpath they're on, looking over the road if they stop.
+			var is_north := at.y < MIDDLE
+			var to := Vector2(luck.randf_range(STROLLS.x, STROLLS.y if is_north or now < LATE else LATE_SOUTH), line_y(lead, at))
+			to = _clear_along(to, -1.0 if to.x < at.x else 1.0, FOLLOWS if PAIRS.has(lead) else Vector2.ZERO)
+			var over := PI / 2.0 if is_north else -PI / 2.0
+			var facing := over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
+			return _stand(lead, to, facing, FOLLOWS, over + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND))
+		"chat":
+			# On the footpath they're on, as they come out to it.
+			var beside := Vector2(CHAT_APART, 0.0)
+			return _stand(lead, _clear_along(to_line(lead, at)[-1], going, beside), 0.0, beside, PI)
+		"bench":
+			return _sit(bench_of(lead, day), true)
+		"chair":
+			return _sit(Town.on_show("camp_chair"), false)
+	return _out_back(lead, away_spot(lead, luck.randi() % SIDE_LANES.size()), luck)
+
+
+# Out the back: a pair chat there, and anyone else has a look at the hills.
+static func _out_back(lead: int, at: Vector2, luck: RandomNumberGenerator) -> Dictionary:
+	var facing := 0.0 if PAIRS.has(lead) else -PI / 2.0 + luck.randf_range(-LOOKS_ROUND, LOOKS_ROUND)
+	return _stand(lead, at, facing, Vector2(CHAT_APART, 0.0), PI)
+
+
+# beside is where a pair's follower stands, off their leader.
+static func _stand(lead: int, at: Vector2, facing: float, beside := Vector2.ZERO, their_facing := 0.0) -> Dictionary:
+	var with := {"at": at + beside, "facing": their_facing, "high": -1.0, "from": at + FOLLOWS} if PAIRS.has(lead) else {}
+	return {"doing": "stand", "way": [at] as Array[Vector2], "facing": facing, "high": -1.0, "from": at, "with": with}
+
+
+static func _sit(build: int, is_pair: bool) -> Dictionary:
+	var seat := seat_spot(build, 0)
+	var with := {}
+	if is_pair:
+		with = seat_spot(build, 1)
+		with.erase("stand")
+		with.from = seat.stand + FOLLOWS
+	return {"doing": "sit", "way": [seat.at] as Array[Vector2], "facing": seat.facing, "high": seat.high, "from": seat.stand, "with": with}
+
+
+# The nearest spot along the footpath where they and whoever's beside them can stop: on the way they're going, or else back.
+static func _clear_along(from: Vector2, going: float, beside: Vector2) -> Vector2:
+	for step: float in [going * ALONG, -going * ALONG]:
+		var at := from
+		while at.x >= STROLLS.x and at.x <= STROLLS.y:
+			if is_clear_to_stand(at) and is_clear_to_stand(at + beside):
+				return at
+			at.x += step
+	return from
