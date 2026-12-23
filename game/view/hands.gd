@@ -57,6 +57,8 @@ const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
 const SOIL_STAYS := "Soil stays where it is"
 # Over what's picked out, so dragging it is something you find.
 const DRAG_TO_MOVE := "Drag to move"
+# With one thing picked out, so a crowded storeroom can still be boxed.
+const SHIFT_FOR_A_BOX := "Shift and drag for a box"
 # On anything that's only planned.
 const RIGHT_CANCELS := "Right click to cancel it"
 const ONLY_PLANNED := ["plans", "wants", "moves"]
@@ -293,6 +295,8 @@ var _ghost_paint := ShaderMaterial.new()
 var _mark_paint := StandardMaterial3D.new()
 # Whether a click while hanging keeps the hook I started from, for a fan of strings. Ctrl, unless a test says otherwise.
 var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
+# Whether a drag draws a box even from on top of something that would move. Shift, unless a test says otherwise.
+var draws_a_box := func() -> bool: return Input.is_key_pressed(KEY_SHIFT)
 # The hook the next string starts from, or null before the first click.
 var _hang_from: Variant = null
 # The strings I've hung since picking up the lights, newest last, so Backspace can take them back.
@@ -979,8 +983,8 @@ func _adds_jobs() -> bool:
 	return in_build and worker != null
 
 
-# In build mode with nothing picked: a click picks out one thing, a drag picks out a box or, from what's picked out, plans
-# its move. Roof opens the roof panel instead.
+# In build mode with nothing picked: a click picks out one thing, and a drag moves what it starts on or, from open ground,
+# picks out a box. Roof opens the roof panel instead.
 func _step_build_tool() -> void:
 	if build_tool == BuildMode.ROOF:
 		clear_selection()
@@ -1057,7 +1061,12 @@ func _step_select() -> void:
 		_press_under = _thing_at_pointer()
 		_is_press_on_held = _is_on_held(_press_under, cell)
 	if _drag == PRESSED and _is_pressed and _pointer.distance_to(_press_at) > DRAGS_FROM:
-		if _is_press_on_held:
+		var is_box: bool = draws_a_box.call()
+		if _is_press_on_held and not is_box:
+			_start_shift()
+		elif _drags_at_once(_press_under) and not is_box:
+			# Picked out as a click would, so there's no need to click it first.
+			_hold(Selection.still_there(Session.state, Selection.of_one(_press_under.kind, _press_under.key)))
 			_start_shift()
 		else:
 			clear_selection()
@@ -1312,7 +1321,24 @@ func _point_out_under(cell: Vector2i) -> void:
 		words += "\n" + _del_words(Rect2i())
 		if _drag == "" and _can_drag():
 			words += "\n" + DRAG_TO_MOVE
+			if _held.box == Rect2i():
+				words += "\n" + SHIFT_FOR_A_BOX
+	elif _drag == "" and color != MARK_OFF and _drags_at_once(under):
+		words += "\n" + DRAG_TO_MOVE
 	note = words
+
+
+# Whether dragging this moves it without a click first: something built that stands on the ground, a wall, a window or a
+# door. Dragging from a floor or a path draws a box, or there'd be nowhere in a building to start one, and so does
+# dragging from what isn't built yet or can't move on its own.
+func _drags_at_once(under: Dictionary) -> bool:
+	var state := Session.state
+	match under.get("kind", ""):
+		"builds":
+			return state.builds.has(under.key) and state.builds[under.key].left <= 0 and not Things.lies_flat(state.builds[under.key].what)
+		"pieces":
+			return not Edges.is_cell(under.key)
+	return false
 
 
 # Whether what's picked out is the kind that moves when it's dragged: built things and pieces, not a roof, a string, soil,

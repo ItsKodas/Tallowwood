@@ -14,6 +14,8 @@ version, and the title screen says which one you've got.
   That takes in anything you'd left on the Plan side, so cancel what you don't want built.
 - Pointing at a plan says when it's already on your jobs.
 - The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
+- Drag something built to move it, without clicking it first. Dragging from the ground, a floor or a path still draws a box, and
+  so does holding Shift and dragging from anywhere.
 - Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
   mode key on Tab, it stays on C.
 
