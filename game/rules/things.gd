@@ -138,6 +138,17 @@ const _ITEMS := {
 	"copper_ore": {"name": "Copper ore", "one": "lump of copper ore", "many": "lumps of copper ore", "tags": ["Building"]},
 	# For the tunnels people dig: see Lanterns.
 	"mine_lantern": {"name": "Mine lantern", "many": "mine lanterns", "tags": ["Gear"]},
+	# Thunder eggs out of the mine: see ThunderEggs. Dear enough that nobody buys more than one.
+	"blue_egg_half": {"name": "Blue thunder egg halves", "one": "blue thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
+	"honey_egg_half": {"name": "Honey thunder egg halves", "one": "honey thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
+	"red_egg_half": {"name": "Red thunder egg halves", "one": "red thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
+	"smoky_egg_half": {"name": "Smoky thunder egg halves", "one": "smoky thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
+	"opal_egg_half": {"name": "Opal thunder egg halves", "one": "opal thunder egg half", "on_sign": "Thunder eggs", "price": 15, "bulk": 6, "tags": ["Stone"]},
+	"blue_egg_pair": {"name": "Blue thunder egg pairs", "one": "blue thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
+	"honey_egg_pair": {"name": "Honey thunder egg pairs", "one": "honey thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
+	"red_egg_pair": {"name": "Red thunder egg pairs", "one": "red thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
+	"smoky_egg_pair": {"name": "Smoky thunder egg pairs", "one": "smoky thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
+	"opal_egg_pair": {"name": "Opal thunder egg pairs", "one": "opal thunder egg pair", "on_sign": "Thunder eggs", "price": 60, "bulk": 6, "tags": ["Stone"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -149,7 +160,7 @@ const PANTRY := ["wheat", "flour", "loaves"]
 # What can go on the sign, and be sold anywhere. New ones go on the end, as a good's place in here is how it's sent: baked
 # pastries come last.
 const _GOODS := GATHERED + PRODUCE + PANTRY
-static var GOODS: Array = _GOODS + Pastries.baked_ids()
+static var GOODS: Array = _GOODS + ThunderEggs.items() + Pastries.baked_ids()
 # The same as sets, for the checks that run per vehicle or per frame.
 static var IS_GOOD: Dictionary = _set_of(GOODS)
 const SEEDS := ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes", "wheat_seeds"]
@@ -162,7 +173,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -371,6 +382,27 @@ const BUILDS := {
 		"about": "Plates and cups, stacked. From Hillcrest."},
 	"tea_towels": {"name": "Tea towels", "in": "Kitchen", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.6, 0.2), "item": "tea_towels",
 		"about": "Three on a rail. From Hillcrest."},
+	# Thunder eggs, for show, set down on anything Hillcrest's are.
+	"blue_egg_half": {"name": "Blue thunder egg half", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.34, 0.3), "item": "blue_egg_half",
+		"about": "Bands of blue, right into the middle."},
+	"blue_egg_pair": {"name": "Blue thunder egg", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.68, 0.34), "item": "blue_egg_pair",
+		"about": "Bands of blue, right into the middle."},
+	"honey_egg_half": {"name": "Honey thunder egg half", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.34, 0.3), "item": "honey_egg_half",
+		"about": "Like honey with the light behind it."},
+	"honey_egg_pair": {"name": "Honey thunder egg", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.68, 0.34), "item": "honey_egg_pair",
+		"about": "Like honey with the light behind it."},
+	"red_egg_half": {"name": "Red thunder egg half", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.34, 0.3), "item": "red_egg_half",
+		"about": "Red as the dirt it came out of."},
+	"red_egg_pair": {"name": "Red thunder egg", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.68, 0.34), "item": "red_egg_pair",
+		"about": "Red as the dirt it came out of."},
+	"smoky_egg_half": {"name": "Smoky thunder egg half", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.34, 0.3), "item": "smoky_egg_half",
+		"about": "Smoke and milk, in rings."},
+	"smoky_egg_pair": {"name": "Smoky thunder egg", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.68, 0.34), "item": "smoky_egg_pair",
+		"about": "Smoke and milk, in rings."},
+	"opal_egg_half": {"name": "Opal thunder egg half", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.34, 0.3), "item": "opal_egg_half",
+		"about": "Every colour there is. They don't come any rarer."},
+	"opal_egg_pair": {"name": "Opal thunder egg", "in": "Comforts", "cost": {}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.68, 0.34), "item": "opal_egg_pair",
+		"about": "Every colour there is. They don't come any rarer."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "tab": "Shopfront", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
 		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},

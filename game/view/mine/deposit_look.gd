@@ -3,7 +3,9 @@ extends Node3D
 
 # The lumps of ore people have dug up to (see Deposits), in the mine's own cells: each one boulder a bit under waist high, in a hollow in
 # the rock its own size. It's made in two halves that meet along its crack, so the crack's a real gap between them once a light's found it,
-# a third at a time, and there's nothing to see there before. HillLook cuts down whatever rock would hide one.
+# a third at a time, and there's nothing to see there before. Wedges stand in it as they're set, and once it's split each half falls back
+# with what's inside showing, till it's collected. HillLook cuts down whatever rock would hide one. What's done to them is seen and heard
+# here, whoever does it.
 
 # How high each size is, and how far its foot keeps off the edge of its tiles.
 const HIGH: Array[float] = [0.66, 0.74, 0.82]
@@ -48,14 +50,33 @@ const ROCKS := {
 	Deposits.EGG: [Color("8a7d76"), Color("7a6e69"), Color("978a82")],
 }
 const LIP := {Deposits.COPPER: Color("867468"), Deposits.EGG: Color("a89c94")}
+# What shows on the inside once it's open: how far out from the middle each ring of it goes, the rock behind the ore, and what's under it.
+const INSIDE: Array[float] = [1.0, 0.84, 0.62, 0.36, 0.0]
+const INSIDE_ROCK := Color("5a4438")
+const UNDER := Color("2c2225")
+# How far each half falls back, in degrees, how big it is by then, so that it stays on its own tiles, and how long it takes.
+const FALLS := 42.0
+const FALLEN := 0.76
+const FALLS_IN := 0.32
+# How big what's left is by the last swing it takes to collect.
+const LAST := 0.6
+# A wedge: how wide it is, how high it stands before it's been hit, and once it's in.
+const WEDGE_WIDE := 0.11
+const WEDGE_HIGH := Vector2(0.34, 0.06)
+const STEEL := Color("9aa7ad")
+const GOLD := Color("ffd45c")
+const DUST := {Deposits.COPPER: Color("a89a8c"), Deposits.EGG: Color("b4aaa4")}
+
 const IN_CRACK := Color("2a1512")
 const DEEPEST := Color("0c0608")
 
-# {its first tile: [its node, what it was made from]}
+# {its first tile: {"node", "from", "wedges", "halves"}}: what it was made from, the node with its wedges in, and each half of it if it's open.
 var _drawn := {}
+var _hill: HillLook
 
 
 func _init(hill: HillLook) -> void:
+	_hill = hill
 	hill.put_together.connect(_show)
 	hill.went.connect(_drop)
 
@@ -67,7 +88,7 @@ func _drop(piece: Vector2i) -> void:
 
 
 func _forget(first: Vector2i) -> void:
-	_drawn[first][0].queue_free()
+	_drawn[first].node.queue_free()
 	_drawn.erase(first)
 
 
@@ -82,68 +103,199 @@ func _show(piece: Vector2i) -> void:
 
 func _show_one(first: Vector2i) -> void:
 	var byte := Mine.kind(first)
-	var seen := Deposits.seen(Session.state, first)
-	var from := [byte, seen.duplicate()]
-	if _drawn.has(first):
-		if _drawn[first][1] == from:
-			return
-		_forget(first)
-	var node := MeshInstance3D.new()
-	var middle := Rect2(Deposits.tiles(first, byte)).get_center()
-	node.position = Vector3(middle.x, 0.0, middle.y)
-	node.rotation.y = -PI / 2.0 * Deposits.turn_of(byte)
-	node.mesh = boulder(Deposits.kind_of(byte), Deposits.size_of(byte), Hill.count_of(first), seen)
-	add_child(node)
-	_drawn[first] = [node, from]
+	var work := Splitting.at(Session.state, first)
+	var from := [byte, work.seen.duplicate(), work.is_down, work.left]
+	if not _drawn.has(first) or _drawn[first].from != from:
+		if _drawn.has(first):
+			_forget(first)
+		var node := Node3D.new()
+		var middle := Rect2(Deposits.tiles(first, byte)).get_center()
+		node.position = Vector3(middle.x, 0.0, middle.y)
+		node.rotation.y = -PI / 2.0 * Deposits.turn_of(byte)
+		_drawn[first] = {"node": node, "from": from, "wedges": null, "halves": []}
+		add_child(node)
+		if work.is_down:
+			_drawn[first].halves = _add_open(node, first, byte, work)
+		else:
+			var whole := MeshInstance3D.new()
+			whole.mesh = boulder(Deposits.kind_of(byte), Deposits.size_of(byte), Hill.count_of(first), work.seen)
+			node.add_child(whole)
+	if not work.is_down:
+		_show_wedges(first, byte, work)
+
+
+# Each wedge standing in the crack, lower the further it's been driven.
+func _show_wedges(first: Vector2i, byte: int, work: Dictionary) -> void:
+	var one: Dictionary = _drawn[first]
+	if one.wedges != null:
+		one.wedges.queue_free()
+		one.wedges = null
+	if work.wedges.is_empty():
+		return
+	var about := Splitting.shape(Session.state, first)
+	var out := Blocks.new()
+	for wedge: Dictionary in work.wedges:
+		var spot: Dictionary = about.spots[wedge.spot]
+		var is_gold := Splitting.is_gold(wedge, about)
+		var high := lerpf(WEDGE_HIGH.x, WEDGE_HIGH.y, float(wedge.driven) / spot.needs)
+		var foot := _on_crack(Deposits.kind_of(byte), Deposits.size_of(byte), Hill.count_of(first), spot.at)
+		# One stuck in a hollow leans right over.
+		var lean := Basis(Vector3.BACK, 0.55) if wedge.jam > 0 else Basis.IDENTITY
+		out.box(foot + lean * Vector3(0.0, high / 2.0 - 0.05, 0.0), Vector3(WEDGE_WIDE, high + 0.1, WEDGE_WIDE * 0.8), GOLD if is_gold else STEEL, lean)
+		out.box(foot + lean * Vector3(0.0, high, 0.0), Vector3(WEDGE_WIDE * 1.6, 0.05, WEDGE_WIDE * 1.5), GOLD.lightened(0.3) if is_gold else STEEL.lightened(0.3), lean)
+	one.wedges = out.node()
+	one.node.add_child(one.wedges)
+
+
+# Split, with its halves fallen back, or whatever of them there is to see, and loose lumps between. Gives the halves.
+func _add_open(node: Node3D, first: Vector2i, byte: int, work: Dictionary) -> Array:
+	var kind := Deposits.kind_of(byte)
+	var size := Deposits.size_of(byte)
+	var about := Splitting.shape(Session.state, first)
+	var is_egg := kind == Deposits.EGG
+	var halves := []
+	for turn: float in [-1.0, 1.0]:
+		# An egg that didn't split clean has only one half worth having, or none.
+		if is_egg and work.gives < (Splitting.PAIR if turn > 0.0 else Splitting.HALF):
+			continue
+		var half := MeshInstance3D.new()
+		half.mesh = opened(kind, size, Hill.count_of(first), turn, about.coloring)
+		half.set_meta("turn", turn)
+		half.set_meta("half", _half(kind, size))
+		half.set_meta("left", 1.0 if is_egg else lerpf(LAST, 1.0, float(work.left - 1) / (Splitting.COLLECTS[size] - 1)))
+		_fall(1.0, half)
+		node.add_child(half)
+		halves.append(half)
+	var lumps := MeshInstance3D.new()
+	lumps.mesh = _loose(kind, size, Hill.count_of(first), work)
+	node.add_child(lumps)
+	return halves
+
+
+# A half this much of the way over, from 0 to 1.
+static func _fall(far: float, half: MeshInstance3D) -> void:
+	var turn: float = half.get_meta("turn")
+	var big: float = lerpf(1.0, FALLEN * half.get_meta("left"), far)
+	var foot := Vector3(0.0, 0.0, turn * half.get_meta("half").y * big)
+	half.transform = Transform3D(Basis(Vector3.RIGHT, turn * deg_to_rad(FALLS) * far), Vector3.ZERO).translated(foot) * Transform3D(Basis.from_scale(Vector3.ONE * big), -foot)
+
+
+# The lumps lying round one that's split, fewer with each swing.
+static func _loose(kind: int, size: int, number: int, work: Dictionary) -> ArrayMesh:
+	var out := Facets.new()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = number * 17 + 3
+	var half := _half(kind, size)
+	var is_egg := kind == Deposits.EGG
+	# Smashed, that's all there is of it.
+	var each := 5 if is_egg and work.gives == Splitting.GRAVEL else 3 if is_egg and work.gives == Splitting.HALF else 2
+	for i in Splitting.COLLECTS[size] * each:
+		var at := Vector3(luck.randf_range(-0.85, 0.85) * half.x, 0.0, luck.randf_range(-0.5, 0.5) * half.y)
+		if is_egg and work.gives == Splitting.HALF:
+			at.z = absf(at.z) + 0.1
+		var wide := luck.randf_range(0.18, 0.32) * (0.8 if is_egg else 1.0)
+		var has_ore := not is_egg and luck.randf() < 0.75
+		var color: Color = ROCKS[kind][luck.randi() % 3]
+		# Its shape's worked out even once it's gone, so the rest stay as they were.
+		var into := Facets.new() if i >= work.left * each else out
+		into.bump(at, Vector3.UP, wide, 0.75, luck, color, 1.0 if has_ore else 0.0)
+	return out.mesh(paint(kind))
+
+
+# Something in state.mine changed (see MineState.apply).
+func heard(change: Dictionary) -> void:
+	if not is_visible_in_tree():
+		return
+	if change.has("gone"):
+		if _drawn.has(change.gone):
+			_forget(change.gone)
+		if change.has("did"):
+			var tiles := Rect2(Deposits.tiles(change.gone, change.was))
+			Sounds.hear_at("pick", tiles.get_center())
+			Sounds.hear_at("crumble", tiles.get_center(), 0.8)
+			_puff(tiles, Deposits.kind_of(change.was), 4)
+	elif change.field == "deposits":
+		if not change.has("key"):
+			for first: Vector2i in _drawn.keys():
+				_forget(first)
+		elif Mine.deposit_at(change.key) == change.key and _hill.shows(change.key):
+			_show_one(change.key)
+			_play_out(change)
+
+
+# What's just been done to one, seen and heard. My own blows have been heard already, as they landed on my strip.
+func _play_out(change: Dictionary) -> void:
+	var first: Vector2i = change.key
+	var work: Dictionary = change.value
+	var byte := Mine.kind(first)
+	var tiles := Rect2(Deposits.tiles(first, byte))
+	var kind := Deposits.kind_of(byte)
+	var spot := tiles.get_center()
+	var is_mine: bool = change.get("by", "") == Session.me
+	match change.get("did", ""):
+		# A bit of grit falls as it opens up in the light.
+		"seen":
+			Sounds.hear_at("crumble", Splitting.third_at(first, byte, change.third), 0.3, 1.5)
+		"wedge":
+			Sounds.hear_at("wedge", spot, 0.45, 0.65)
+		"loosen":
+			if not is_mine:
+				Sounds.hear_at("hollow", spot, 0.7, 1.2)
+		"strike":
+			var about := Splitting.shape(Session.state, first)
+			var i := Splitting.wedge_at(work, change.spot)
+			if not is_mine and i >= 0:
+				Sounds.hear_at("wedge", spot, 1.0 if change.worth == Splitting.HEAVY else 0.6, WedgeBoard.high_of(work.wedges[i].driven, about.spots[change.spot].needs))
+			if change.groaned:
+				Sounds.hear_at("groan", spot)
+				_puff(tiles, kind, 2)
+				_shake(_drawn[first].node)
+			if work.is_down:
+				var is_clean := Splitting.is_clean(work, about)
+				Sounds.hear_at("split", spot, 1.0 if is_clean else 0.8, 1.0 if is_clean else 1.2)
+				_puff(tiles, kind, 4)
+				for half: MeshInstance3D in _drawn[first].halves:
+					_fall(0.0, half)
+					half.create_tween().tween_method(_fall.bind(half), 0.0, 1.0, FALLS_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		"collect":
+			Sounds.hear_at("pick", spot)
+			_puff(tiles, kind, 1)
+
+
+# Bits of rock and dust off so many places on it, once.
+func _puff(tiles: Rect2, kind: int, many: int) -> void:
+	for i in many:
+		var at := tiles.get_center() + tiles.size * Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+		for out: CPUParticles3D in [Sparks.chips(DUST[kind]), Sparks.dust(DUST[kind], 6, 0.3)]:
+			out.position = Vector3(at.x, 0.5, at.y)
+			add_child(out)
+			out.finished.connect(out.queue_free)
+			out.emitting = true
+
+
+static func _shake(node: Node3D) -> void:
+	var there := node.position
+	var tween := node.create_tween()
+	for off: float in [0.05, -0.04, 0.02, 0.0]:
+		tween.tween_property(node, "position", there + Vector3(off, 0.0, -off * 0.5), 0.05)
 
 
 # One boulder, with its crack along x, standing on the middle of its foot. The same number always makes the same one, however much of its
 # crack shows.
 static func boulder(kind: int, size: int, number: int, seen: Dictionary) -> ArrayMesh:
 	var out := Facets.new()
-	var luck := RandomNumberGenerator.new()
-	luck.seed = number * 31 + 7
+	var made := _made(kind, size, number)
+	var luck: RandomNumberGenerator = made.luck
 	var is_egg := kind == Deposits.EGG
-	var half := Vector2(Deposits.SIZES[size]) / 2.0 - Vector2.ONE * (EGG_OFF_EDGE if is_egg else OFF_EDGE)
-	var high: float = EGG_HIGH if is_egg else HIGH[size]
-	var many := Deposits.SIZES[size].x * PIECES
-	var rings: Array = EGG_ROUND if is_egg else ROUND
-	var ore := FastNoiseLite.new()
-	ore.seed = luck.randi() & 0x7fffffff
-	ore.frequency = 1.05
-	# Where the crack runs: how far along, and how far to one side.
-	var crack: Array[Vector2] = []
-	var side := 1.0 if luck.randf() < 0.5 else -1.0
-	for i in many + 1:
-		var is_end := i in [0, many]
-		crack.append(Vector2(lerpf(-half.x, half.x, float(i) / many) + (0.0 if is_end else luck.randf_range(-0.05, 0.05)), side * luck.randf_range(WANDERS.x, WANDERS.y) * (0.6 if is_egg else 1.0)))
-		if luck.randf() < 0.75:
-			side = -side
+	var half: Vector2 = made.half
+	var high: float = made.high
+	var many: int = made.many
+	var top: int = made.top
+	var seam: Dictionary = made.seam
+	var corners: Dictionary = made.corners
+	var ore: FastNoiseLite = made.ore
 	# How open it is at each corner along it, from 0 to 1.
 	var open := range(many + 1).map(func(i: int) -> float: return _open_at(float(i) / many, seen))
-	var top: int = rings.size() - 1
-	# The corners of each half, ring by ring from the floor up to the lip of the crack, each ring from one end of the crack to the other. Where
-	# the halves meet they've the same corners, but for how open the crack is.
-	var seam := {}
-	var corners := {}
-	for turn: float in [-1.0, 1.0]:
-		var rows := []
-		for ring in top + 3:
-			var row := []
-			for i in many + 1:
-				var is_seam: bool = i in [0, many] or ring == top + 2
-				var at: Vector3
-				if is_seam and seam.has([ring, i]):
-					at = seam[[ring, i]]
-				else:
-					at = _corner(crack[i], half, turn, rings, ring, high, SQUARE if not is_egg else 2.0)
-					var rough := ROUGH * (0.6 if ring == 0 or ring > top else 1.0)
-					at += Vector3(luck.randf_range(-rough, rough), luck.randf_range(-rough, rough) * (0.0 if ring == 0 else 0.6), luck.randf_range(-rough, rough))
-					if is_seam:
-						seam[[ring, i]] = at
-				row.append(at)
-			rows.append(row)
-		corners[turn] = rows
 	# How much more or less there is all over, so that every one has its share.
 	var all := []
 	for turn: float in corners:
@@ -190,6 +342,112 @@ static func boulder(kind: int, size: int, number: int, seen: Dictionary) -> Arra
 		var foot := round_it / maxf(absf(round_it.x) / (half.x + 0.02), absf(round_it.y) / (half.y + 0.02))
 		foot = foot.lerp(round_it * minf(half.x, half.y), 0.3 if is_egg else 0.12)
 		out.bump(Vector3(foot.x, 0.0, foot.y), Vector3.UP, luck.randf_range(STONE.x, STONE.y), 0.7, luck, ROCKS[kind][luck.randi() % 3], 0.0)
+	return out.mesh(paint(kind))
+
+
+# How far its foot goes from the middle: along its crack, and to either side.
+static func _half(kind: int, size: int) -> Vector2:
+	return Vector2(Deposits.SIZES[size]) / 2.0 - Vector2.ONE * (EGG_OFF_EDGE if kind == Deposits.EGG else OFF_EDGE)
+
+
+# The shape of one before any of its crack's open: {"luck", "half", "high", "many", "rings", "top", "crack", "seam", "corners", "ore"}. luck is
+# for whatever comes after.
+static func _made(kind: int, size: int, number: int) -> Dictionary:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = number * 31 + 7
+	var is_egg := kind == Deposits.EGG
+	var half := _half(kind, size)
+	var high: float = EGG_HIGH if is_egg else HIGH[size]
+	var many := Deposits.SIZES[size].x * PIECES
+	var rings: Array = EGG_ROUND if is_egg else ROUND
+	var ore := FastNoiseLite.new()
+	ore.seed = luck.randi() & 0x7fffffff
+	ore.frequency = 1.05
+	# Where the crack runs: how far along, and how far to one side.
+	var crack: Array[Vector2] = []
+	var side := 1.0 if luck.randf() < 0.5 else -1.0
+	for i in many + 1:
+		var is_end := i in [0, many]
+		crack.append(Vector2(lerpf(-half.x, half.x, float(i) / many) + (0.0 if is_end else luck.randf_range(-0.05, 0.05)), side * luck.randf_range(WANDERS.x, WANDERS.y) * (0.6 if is_egg else 1.0)))
+		if luck.randf() < 0.75:
+			side = -side
+	var top: int = rings.size() - 1
+	# The corners of each half, ring by ring from the floor up to the lip of the crack, each ring from one end of the crack to the other. Where
+	# the halves meet they've the same corners, but for how open the crack is.
+	var seam := {}
+	var corners := {}
+	for turn: float in [-1.0, 1.0]:
+		var rows := []
+		for ring in top + 3:
+			var row := []
+			for i in many + 1:
+				var is_seam: bool = i in [0, many] or ring == top + 2
+				var at: Vector3
+				if is_seam and seam.has([ring, i]):
+					at = seam[[ring, i]]
+				else:
+					at = _corner(crack[i], half, turn, rings, ring, high, SQUARE if not is_egg else 2.0)
+					var rough := ROUGH * (0.6 if ring == 0 or ring > top else 1.0)
+					at += Vector3(luck.randf_range(-rough, rough), luck.randf_range(-rough, rough) * (0.0 if ring == 0 else 0.6), luck.randf_range(-rough, rough))
+					if is_seam:
+						seam[[ring, i]] = at
+				row.append(at)
+			rows.append(row)
+		corners[turn] = rows
+	return {"luck": luck, "half": half, "high": high, "many": many, "rings": rings, "top": top, "crack": crack, "seam": seam, "corners": corners, "ore": ore}
+
+
+# A spot on top of one, this much of the way along its crack.
+static func _on_crack(kind: int, size: int, number: int, along: float) -> Vector3:
+	var made := _made(kind, size, number)
+	var at: float = along * made.many
+	var i := mini(int(at), made.many - 1)
+	var a: Vector3 = made.seam[[made.top + 2, i]]
+	return a.lerp(made.seam[[made.top + 2, i + 1]], at - i) + Vector3.DOWN * DIPS
+
+
+# One half of one that's split, stood where it was: its outside, and all that's inside on the face it split along.
+static func opened(kind: int, size: int, number: int, turn: float, coloring: int) -> ArrayMesh:
+	var out := Facets.new()
+	var made := _made(kind, size, number)
+	var luck: RandomNumberGenerator = made.luck
+	var many: int = made.many
+	var rows: Array = made.corners[turn]
+	for ring in made.top + 2:
+		for i in many:
+			var four: Array[Vector3] = [rows[ring][i], rows[ring][i + 1], rows[ring + 1][i + 1], rows[ring + 1][i]]
+			var color: Color = ROCKS[kind][luck.randi() % 3]
+			for three: Array in [[0, 1, 2], [0, 2, 3]]:
+				out.three(three.map(func(k: int) -> Vector3: return four[k]), turn, color, 1.0, [0.0, 0.0, 0.0])
+	# Round the edge of the face: up one end, along the top and down the other.
+	var edge: Array[Vector3] = []
+	for ring in made.top + 1:
+		edge.append(rows[ring][0])
+	edge.append_array(rows[made.top + 2])
+	for ring in range(made.top, -1, -1):
+		edge.append(rows[ring][many])
+	edge.append(edge[0].lerp(edge[-1], 0.5))
+	var middle := Vector3(0.0, made.high * 0.48, 0.0)
+	var way := Vector3(0.0, 0.0, -turn)
+	var is_egg := kind == Deposits.EGG
+	# From the outside in. An egg's bands are the same all round, and copper's in patches.
+	var rings: Array = [1.0] + EggLook.OUT + [0.0] if is_egg else INSIDE
+	var ores := []
+	for ring in rings.size():
+		ores.append(range(edge.size()).map(func(_i: int) -> float: return 0.0 if is_egg or ring == 0 else luck.randf_range(0.46, 0.86)))
+	for ring in rings.size() - 1:
+		var color: Color = INSIDE_ROCK
+		if is_egg:
+			color = ROCKS[kind][2] if ring == 0 else EggLook.BANDS[ThunderEggs.COLORINGS[coloring]][ring - 1]
+		for i in edge.size():
+			var next := (i + 1) % edge.size()
+			var points := [middle.lerp(edge[i], rings[ring]), middle.lerp(edge[next], rings[ring]), middle.lerp(edge[next], rings[ring + 1]), middle.lerp(edge[i], rings[ring + 1])]
+			var ore := [ores[ring][i], ores[ring][next], ores[ring + 1][next], ores[ring + 1][i]]
+			for three: Array in [[0, 1, 2], [0, 2, 3]]:
+				out.flat(three.map(func(k: int) -> Vector3: return points[k]), way, color, three.map(func(k: int) -> float: return ore[k]))
+	# What it stood on, for when it's tipped back.
+	for i in many - 1:
+		out.flat([rows[0][0], rows[0][i + 1], rows[0][i + 2]], Vector3.DOWN, UNDER, [0.0, 0.0, 0.0])
 	return out.mesh(paint(kind))
 
 
@@ -290,6 +548,10 @@ class Facets:
 			three([foot[k], top[next], top[k]], 1.0, color, 1.0, ores)
 			if k in [1, 2, 3]:
 				three([top[0], top[k], top[next]], 1.0, color, 1.0, ores)
+
+	# One that's all the same brightness.
+	func flat(points: Array, normal: Vector3, color: Color, ore: Array) -> void:
+		_add(points, normal, [color, color, color], ore.map(func(much: float) -> Vector2: return Vector2(much, 0.0)))
 
 	# Four corners in the crack.
 	func dark(points: Array, out: Vector3, colors: Array) -> void:

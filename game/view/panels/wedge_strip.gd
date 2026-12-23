@@ -1,10 +1,10 @@
 class_name WedgeStrip
 extends ChunkyPanel
 
-# Setting and striking wedges in a slab, in a strip along the bottom of the screen like the furnace's. MineHands asks for it
-# (wedges_asked), and Main opens it, keeps it in place, turns me to face the slab while it's open and closes it as I walk off. It's
-# always wherever the slab itself is up to, so it carries on from what anyone's done. Up to two people have theirs out at one
-# slab (state.mine.on), and closing it lets a friend in.
+# Setting and striking wedges in a deposit, in a strip along the bottom of the screen like the furnace's. MineHands asks for it
+# (wedges_asked), and Main opens it, keeps it in place, turns me to face the deposit while it's open and closes it as I walk off. It's
+# always wherever the deposit itself is up to, so it carries on from what anyone's done. Two people can have theirs out at one,
+# or three at a large one (state.mine.on), and closing it lets a friend in.
 
 signal closed
 
@@ -14,21 +14,25 @@ const LEFT_WIDE := ScrapStrip.LEFT_WIDE
 # Room for four lines of what it says on the smallest window, so it keeps its size, and the wedges stay put under the mouse, whatever
 # it's saying.
 const LEFT_HIGH := 198.0
-const HAD_ENOUGH := "You've got your 12 for today"
-const TITLES := {Slabs.WEDGE: "1 Wedges", Slabs.STRIKE: "2 Strike"}
+const HAD_ENOUGH := "You've got your %d for today"
+const NAMES := {Deposits.COPPER: "Copper", Deposits.EGG: "A thunder egg"}
+# What an egg would give, by what Splitting.gives says.
+const EGG_GIVES := {Splitting.GRAVEL: "Only gravel", Splitting.HALF: "One good half", Splitting.PAIR: "A whole pair"}
+const TITLES := {Splitting.WEDGE: "1 Wedges", Splitting.STRIKE: "2 Strike"}
 # How long what came of it stays up before it closes by itself, so the pickaxe can be got on with.
 const SPLIT_FOR := 1.6
 
-# Which of Mine.FACES it's for, and the number of the slab there as it opened.
-var face: int
-var n := 0
+# The deposit it's for, by its first tile.
+var first: Vector2i
 var board := WedgeBoard.new()
 var _play: Callable
-# Gives {name: {"at", "facing"}} for everyone in the mine, as Slabs.raked wants them.
+# Gives {name: {"at", "facing"}} for everyone in the mine, as Splitting.is_lighting wants them.
 var _people: Callable
 var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
 var _about := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _count := Chunky.label("")
+var _blows := Chunky.label("", Brush.WORDS - 1)
+var _lumps := Lumps.new()
 var _titles := {}
 # Whether I've got hold of it, and how long I've waited to hear.
 var _is_mine := false
@@ -36,11 +40,11 @@ var _waited := 0.0
 var _split_since := 0.0
 
 
-func _init(on_face: int, play := Callable(), people := Callable()) -> void:
-	face = on_face
+func _init(on_first: Vector2i, play := Callable(), people := Callable()) -> void:
+	first = on_first
 	_play = play
 	_people = people
-	var left := Chunky.stack([Chunky.label("The slab"), _about, _words], 8)
+	var left := Chunky.stack([Chunky.label(NAMES[Deposits.kind_of(Mine.kind(first))]), _about, _words], 8)
 	left.custom_minimum_size = Vector2(LEFT_WIDE, LEFT_HIGH)
 	var titles := Chunky.row([], 16)
 	for part in TITLES:
@@ -50,22 +54,21 @@ func _init(on_face: int, play := Callable(), people := Callable()) -> void:
 	board.rang.connect(func(name: String, loud: float, high: float):
 		if _play.is_valid():
 			_play.call(name, loud, high))
-	board.wedge_wanted.connect(func(spot: int): _ask("slab_wedge", {"spot": spot}))
-	board.loosen_wanted.connect(func(spot: int): _ask("slab_loosen", {"spot": spot}))
-	board.struck.connect(func(spot: int, is_heavy: bool, saw: int): _ask("slab_strike", {"spot": spot, "is_heavy": is_heavy, "saw": saw}))
-	board.stirred.connect(func(): _ask("slab_start"))
+	board.wedge_wanted.connect(func(spot: int): _ask("ore_wedge", {"spot": spot}))
+	board.loosen_wanted.connect(func(spot: int): _ask("ore_loosen", {"spot": spot}))
+	board.struck.connect(func(spot: int, is_heavy: bool, saw: int): _ask("ore_strike", {"spot": spot, "is_heavy": is_heavy, "saw": saw}))
+	board.stirred.connect(func(): _ask("ore_start"))
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
-	var right := Chunky.stack([_count, done], 8)
+	var right := Chunky.stack([_count, _blows, _lumps, done], 6)
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
-	n = _slab().get("n", 0)
 	refresh()
 
 
 func _ready() -> void:
 	Session.answered.connect(_hear_answer)
 	Session.changed.connect(_hear_change)
-	_ask("slab_start")
+	_ask("ore_start")
 
 
 func _exit_tree() -> void:
@@ -78,7 +81,7 @@ func _exit_tree() -> void:
 # Main calls this as it closes, however that comes about: a friend can have a go. Sent home, the host's let go of it for me.
 func put_away() -> void:
 	if Homestead.where_of(Session.state, Session.me) == Mine.IN_MINE:
-		Session.ask("slab_off")
+		Session.ask("ore_off")
 
 
 # Whether I'm striking, for my character to show.
@@ -91,23 +94,19 @@ func since_blow() -> float:
 	return board.since_blow()
 
 
-func _slab() -> Dictionary:
-	return Slabs.at(Session.state, face)
-
-
 func _ask(action: String, args := {}) -> void:
 	if is_inside_tree():
-		Session.ask(action, {"face": face, "n": n}.merged(args))
+		Session.ask(action, {"first": first}.merged(args))
 
 
 func _hear_answer(action: String, why: String) -> void:
 	# Once it's down there's nothing to be at, but what came of it stays up a moment.
-	if action == "slab_start" and why != "" and not _is_mine and board.stage != Slabs.BREAK:
+	if action == "ore_start" and why != "" and not _is_mine and board.stage != Splitting.COLLECT:
 		closed.emit()
 
 
 func _hear_change(change: Dictionary) -> void:
-	if change.do == "mine" and change.field == "slabs" and change.get("key", -1) == face:
+	if change.do == "mine" and (change.field == "deposits" and change.get("key", first) == first or change.has("gone") and change.gone == first):
 		_show(change)
 
 
@@ -117,53 +116,102 @@ func refresh() -> void:
 
 
 func _show(did: Dictionary) -> void:
-	var slab := _slab()
-	if slab.is_empty() or slab.n != n:
+	if Mine.deposit_at(first) != first:
 		closed.emit()
 		return
-	var about := Slabs.shape(Session.state, face, n)
-	var stage := Slabs.stage(slab, about)
-	var on := Slabs.on_it(Session.state, face)
+	var work := Splitting.at(Session.state, first)
+	var about := Splitting.shape(Session.state, first)
+	var stage := Splitting.stage(work, about)
+	var on := Splitting.on_it(Session.state, first)
 	# The host has me off it: I was too far away, or nothing was happening. Once it's split there's no more to hold on to.
-	if _is_mine and not Session.me in on and stage != Slabs.BREAK:
+	if _is_mine and not Session.me in on and stage != Splitting.COLLECT:
 		closed.emit()
 		return
 	_is_mine = Session.me in on
-	board.show_slab(slab, about, stage, did)
+	board.show_work(work, about, posmod(Hill.count_of(first), 100003), stage, did)
 	for part in _titles:
 		_titles[part].color = PlainLook.HIGHLIGHT if part == stage else Chunky.FAINT
-	_count.text = "%d of %d in" % [Slabs.set_in(slab), about.wants] if stage == Slabs.WEDGE \
-			else "%d of %d sing" % [slab.wedges.filter(func(one): return Slabs.sings(one, about)).size(), about.wants]
+	var is_egg: bool = about.kind == Deposits.EGG
+	_count.text = "%d of %d in" % [Splitting.set_in(work), about.wants] if stage == Splitting.WEDGE \
+			else "%d of %d gold" % [work.wedges.filter(func(one): return Splitting.is_gold(one, about)).size(), about.wants]
+	var blows := Splitting.blows_left(work, about)
+	_blows.text = "" if stage == Splitting.COLLECT else "%d %s left" % [blows, "blow" if blows == 1 else "blows"]
+	_blows.color = Brush.LIGHT if blows > about.wants or stage != Splitting.STRIKE else PlainLook.HIGHLIGHT
+	# What it'd give as it is now, once there's anything to go by.
+	var share := Splitting.evenness(work, about)
+	_lumps.show_them(0 if is_egg else about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0, EGG_GIVES[Splitting.gives(work, about)] if is_egg and stage != Splitting.WEDGE else "")
 	_words.text = board.says()
 	var with := on.filter(func(name): return name != Session.me)
-	_about.text = HAD_ENOUGH if Slabs.left_today(Session.state, Session.me) <= 0 else "With %s" % TownWords.names(with) if not with.is_empty() else "%d %s today" % _left()
+	_about.text = "With %s" % TownWords.names(with) if not with.is_empty() else "Every wedge gold gives a whole pair" if is_egg \
+			else HAD_ENOUGH % MineState.A_DAY if MineState.left_today(Session.state, Session.me) <= 0 else "%d %s today" % _left()
 	_about.visible = _about.text != ""
 
 
 # How much ore I can still have today.
 func _left() -> Array:
-	var left := Slabs.left_today(Session.state, Session.me)
+	var left := MineState.left_today(Session.state, Session.me)
 	return [left, "more lump for you" if left == 1 else "more lumps for you"]
 
 
 func _process(delta: float) -> void:
-	if not _is_mine and board.stage != Slabs.BREAK:
+	if not _is_mine and board.stage != Splitting.COLLECT:
 		_waited += delta
 		if _waited > ScrapStrip.GIVES_UP:
 			closed.emit()
 			return
-	if board.stage == Slabs.BREAK:
+	if board.stage == Splitting.COLLECT:
 		_split_since += delta
 		if _split_since > SPLIT_FOR:
 			closed.emit()
 			return
 	# A friend's light shows me where the hollows are.
 	var lit := false
-	if _people.is_valid():
+	if _people.is_valid() and Mine.deposit_at(first) == first:
 		var people: Dictionary = _people.call()
 		people.erase(Session.me)
-		var from := Slabs.raked(Session.state, people, face)
-		lit = maxf(from.left, from.right) >= 1.0
+		lit = people.keys().any(func(name: String) -> bool: return range(Deposits.THIRDS).any(func(third: int) -> bool: return Splitting.is_lighting(Session.state, name, people[name], first, Mine.kind(first), third)))
 	if lit != board.is_lit:
 		board.is_lit = lit
 	_words.text = board.says()
+
+
+# A lump for each there could be, filling up one after another to what it'd give now, with those it'd round to standing out. Or for an
+# egg, what it'd give in words.
+class Lumps extends Control:
+	const EACH := 22.0
+	const GAP := 3.0
+	const A_ROW := 4
+	const EMPTY := Color(1.0, 1.0, 1.0, 0.22)
+
+	var _most := 0
+	var _share := 0.0
+	var _gives := 0
+	var _words := ""
+
+	func _init() -> void:
+		custom_minimum_size = Vector2((EACH + GAP) * A_ROW - GAP, EACH * 2.0 + GAP)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+	func show_them(most: int, share: float, gives: int, words: String) -> void:
+		_most = most
+		_share = share
+		_gives = gives
+		_words = words
+		queue_redraw()
+
+	func _draw() -> void:
+		if _words != "":
+			for i in _words.split(" ").size():
+				Brush.write_edged(self, _words.split(" ")[i], Vector2(0.0, i * 14.0), Brush.LIGHT, Brush.WORDS - 1)
+			return
+		var picture := Icons.texture(MineState.ORE)
+		var size_of := picture.get_size()
+		for i in _most:
+			var at := Vector2(i % A_ROW, i / A_ROW) * (EACH + GAP)
+			draw_texture_rect(picture, Rect2(at, Vector2.ONE * EACH), false, EMPTY)
+			# From the bottom up, in whole rows of its own dots.
+			var full := clampf(_share * _most - i, 0.0, 1.0)
+			var rows := roundf(full * size_of.y) if i >= _gives else size_of.y
+			if rows > 0.0:
+				var from := size_of.y - rows
+				draw_texture_rect_region(picture, Rect2(at + Vector2(0.0, from / size_of.y * EACH), Vector2(EACH, rows / size_of.y * EACH)), Rect2(0.0, from, size_of.x, rows), Color.WHITE if i < _gives else Color(1.0, 1.0, 1.0, 0.6))

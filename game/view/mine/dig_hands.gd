@@ -1,12 +1,12 @@
 class_name DigHands
 extends RefCounted
 
-# Digging with the mouse, and hanging lanterns. MineHands has the slabs, and asks here for the rock itself.
+# Digging with the mouse, and hanging lanterns. MineHands has the deposits, and asks here for the rock itself.
 #
 # What I mean is the first tile of rock between me and the mouse, not the exact tile under it, as a wall near the camera's cut low and
 # hard to be exact about. If it's further off than I can reach, I walk up to it. Held down, I swing till it gives way. If the mouse is past
 # it I walk on into the gap and start on the next, along one straight line from where I began, so a tunnel's one long go. With the mouse on
-# the tile itself I stay put, for widening a room. A go ends at a slab, or on breaking into somewhere old, till the button's pressed again.
+# the tile itself I stay put, for widening a room. A go ends at a deposit, or on breaking into somewhere old, till the button's pressed again.
 # The keys I walk with always win.
 #
 # The camera comes along with me, so as I walk a mouse nobody's touched slides over the rock. What it was on is only looked at as the button
@@ -18,6 +18,7 @@ const STAND_IT := "Click to stand the lantern here"
 const TAKE_IT := "Take the lantern down"
 const TAKE_FIRST := "Take the lantern down first"
 const SHAFT := "%s broken into an old shaft."
+const CAVERN := "%s broken into a cavern."
 const POCKET := "%s broken into a hollow in the rock."
 
 # Before a go, how far past the mouse the rock can be and still be what I mean.
@@ -163,24 +164,9 @@ func is_near() -> bool:
 	return not meant.is_empty() and is_in_reach(meant.cell) and Mine.can_reach_into(_folks.spot, meant.cell)
 
 
-# Whether it's rock I'd be digging, or would be if I could, and not a slab's.
+# Whether it's rock I'd be digging, or would be if I could, and not a deposit.
 func is_rock() -> bool:
-	return not meant.is_empty() and Mine.is_rock(meant.cell) and Mine.kind(meant.cell) != Hill.SLAB
-
-
-# Whether it's the slabs' own rock, with no slab on that side of it to work at.
-func is_bare() -> bool:
-	return not meant.is_empty() and Mine.kind(meant.cell) == Hill.SLAB and not _is_a_slab()
-
-
-# Whether it's a slab that's there now, from in front.
-func _is_a_slab() -> bool:
-	for face in Mine.FACES.size():
-		var about: Dictionary = Mine.FACES[face]
-		var foot := Vector2i((about.at - about.out * 0.5).floor())
-		if Vector2(meant.side) == about.out and Vector2(meant.cell - foot).length() <= 1.0:
-			return not Slabs.at(Session.state, face).is_empty()
-	return false
+	return not meant.is_empty() and Mine.is_rock(meant.cell) and Mine.deposit_at(meant.cell) == Mine.NOWHERE
 
 
 # I've broken into somewhere old, or a friend has through what I was digging.
@@ -312,6 +298,6 @@ func lantern_ahead() -> Dictionary:
 	return best
 
 
-# What breaking into somewhere is told as.
-static func broke_in(by: String, breaks_in: int) -> String:
-	return (SHAFT if breaks_in >= Hill.SHAFT_FROM else POCKET) % ("You've" if by == Session.me else by + " has")
+# What breaking into somewhere is told as. into is which of Hill.HOLLOWS it was.
+static func broke_in(by: String, breaks_in: int, into: int) -> String:
+	return (CAVERN if into == Hill.CAVERN else SHAFT if breaks_in >= Hill.SHAFT_FROM else POCKET) % ("You've" if by == Session.me else by + " has")

@@ -45,6 +45,8 @@ const ARRIVES: Array[Vector2] = [
 	Vector2(48.2, 54.9), Vector2(45.3, 54.2), Vector2(43.5, 56.3), Vector2(47.4, 53.5), Vector2(48.9, 53.5),
 ]
 
+# How far off a lump of ore there are flecks of it in the rock, in tiles.
+const FLECKS_WITHIN := 2
 # Further than any way out could be.
 const FAR := 100000
 # How far along the way out is looked at, for which way to point.
@@ -277,6 +279,20 @@ static func picture(rect: Rect2i) -> Image:
 	for first in Hill.deposits_within(_hill, rect):
 		var tiles := Deposits.tiles(first, Hill.kind_at(_hill, first))
 		out.fill_rect(Rect2i(tiles.position - rect.position, tiles.size), Hill.kind_dot(Hill.FLOOR if _shown.has(first) else Hill.ROCK))
+	return out
+
+
+# Where flecks of ore show in the rock, over a stretch, as a picture for mine_ground.gdshader with a dot a tile: which of Deposits' kinds is
+# near there and 1, out of 255, or 0. Nobody's told of quartz.
+static func flecks(rect: Rect2i) -> Image:
+	_have_one()
+	var out := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_R8)
+	for first in Hill.deposits_within(_hill, rect.grow(FLECKS_WITHIN + 2)):
+		var byte := Hill.kind_at(_hill, first)
+		if Deposits.kind_of(byte) != Deposits.QUARTZ:
+			var over := Deposits.tiles(first, byte).grow(FLECKS_WITHIN)
+			over.position -= rect.position
+			out.fill_rect(over.intersection(Rect2i(Vector2i.ZERO, rect.size)), Hill.kind_dot(Deposits.kind_of(byte) + 1))
 	return out
 
 

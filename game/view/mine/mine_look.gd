@@ -101,6 +101,11 @@ func arrive(us: Array) -> void:
 	if not _is_made:
 		_is_made = true
 		_make()
+	# Every hill's colours change its own way.
+	var luck := RandomNumberGenerator.new()
+	luck.seed = Session.state.get("mine", {}).get("number", 0)
+	for paint in _paints:
+		paint.set_shader_parameter("drifts", Vector2(luck.randf(), luck.randf()))
 	hill.arrive(us)
 	_is_planted = false
 	_go_dark(0.0)
@@ -118,6 +123,7 @@ func leave() -> void:
 func step(seconds: float, us: Array) -> void:
 	_go_dark(move_toward(underground, 1.0 if Mine.is_underground(us[0]) else 0.0, seconds / DARKENS_IN))
 	hill.step(seconds, us)
+	old.step(seconds, us[0])
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive()
@@ -128,9 +134,16 @@ func step(seconds: float, us: Array) -> void:
 	_move_plants()
 
 
-# Something in state.mine changed (see Slabs.apply), wherever I am.
+# Where I am and which way I face, and whether my light's on: flecks of ore twinkle in it, and in nobody else's.
+func shine(spot: Vector2, facing: float, is_on: bool) -> void:
+	var way := Vector2.from_angle(facing) if is_on else Vector2.ZERO
+	_paints[1].set_shader_parameter("my_light", Vector4(spot.x, spot.y, way.x, way.y))
+
+
+# Something in state.mine changed (see MineState.apply), wherever I am.
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
+	deposits.heard(change)
 	if visible and change.field == "hill":
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":
@@ -228,7 +241,7 @@ func _move_plants() -> void:
 
 
 # What's under the mouse, as a spot on the floor: the wall it's on, or the top of one that's cut low, if that's in the way, or else the
-# ground behind. Without this, pointing at the middle of a slab would mean somewhere far behind its wall. The top of whole rock is only
+# ground behind. Without this, pointing at the middle of a wall would mean somewhere far behind its wall. The top of whole rock is only
 # black, with nothing to say how high it is, so there it's the ground too: level with me on the screen is level with me. line is as
 # PixelScreen.line_through gives it. It goes by how high the rock will be once it's done going up or down.
 func under(line: Array) -> Vector2:
