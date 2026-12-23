@@ -37,7 +37,9 @@ var _waiting := ""
 var _waited := 0.0
 var _worked := 0.0
 var _until_next := 0.0
-var _made := 0
+# {item: how many bits of it I've got here}, and which is shown: what's on the board, or was last.
+var _made := {}
+var _shows := Scrap.BITS
 var _bump := 0.0
 
 
@@ -149,7 +151,7 @@ func _go_on() -> void:
 
 func _say_none() -> void:
 	var why := Scrap.why_not(Session.state, id, Session.me) if Session.state.get("builds", {}).has(id) else ""
-	_words.text = ALL_DONE if why == Scrap.NOTHING and _made > 0 else why
+	_words.text = ALL_DONE if why == Scrap.NOTHING and not _made.is_empty() else why
 
 
 func _is_one_free(bay: Dictionary) -> bool:
@@ -161,8 +163,9 @@ func _begin(one: Dictionary) -> void:
 	_next_piece.visible = false
 	piece = one.n
 	_worked = 0.0
+	_show_got(Scrap.of(one.kind))
 	_name.text = Scrap.KINDS[one.kind].name
-	_from.text = "Off %s. %d %s in it" % [one.from, one.bits, "bit" if one.bits == 1 else "bits"]
+	_from.text = "Off %s. %s in it" % [one.from, Things.some(Scrap.of(one.kind), one.bits)]
 	board.start(one)
 	_sound("put_stone", 0.4)
 	_show()
@@ -185,15 +188,23 @@ func _finish() -> void:
 		_waiting = ""
 
 
+# How many bits of this I've got here.
+func _show_got(item: String) -> void:
+	_shows = item
+	var many: int = _made.get(item, 0)
+	_icon.texture = Icons.texture(item)
+	_got.text = "%d %s" % [many, "bit" if many == 1 else "bits"]
+
+
 # Main tells me the host gave me what was in it.
 func scrapped(n: int, many: int) -> void:
 	if n != piece:
 		return
 	_waiting = ""
 	piece = 0
-	_made += many
+	_made[_shows] = _made.get(_shows, 0) + many
 	_bump = 1.0
-	_got.text = "%d %s" % [_made, "bit" if _made == 1 else "bits"]
+	_show_got(_shows)
 	board.clear()
 	_until_next = 0.7
 	_sound("finished", 0.4)

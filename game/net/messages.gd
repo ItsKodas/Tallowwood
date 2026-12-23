@@ -10,9 +10,9 @@ const MOST_DEPTH := 8
 # What someone can be seen doing.
 const THINKS := "thinks"
 # Sent as where they are in this list, so new ones only ever go on the end.
-const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife", "mill", "mill_back", "spanner", "bellows"]
-# Taking scrap apart and working a furnace, which are heard as well as seen.
-const METAL := ["spanner", "bellows"]
+const WORK := ["", "axe", "pickaxe", "scythe", "hammer", THINKS, "hoe", "knife", "mill", "mill_back", "spanner", "bellows", "mallet"]
+# Taking scrap apart, working a furnace and tapping at an anvil, which are heard as well as seen.
+const METAL := ["spanner", "bellows", "mallet"]
 # Turning a hand mill's handle, which every PC shows by turning its top stone: clockwise seen from above, or the other way.
 const MILLING := ["mill", "mill_back"]
 # A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about

@@ -7,7 +7,9 @@ extends RefCounted
 # tomorrow's free town pallet: an order from "town", which the phone never shows, counts or cancels. When one's full, another
 # starts, up to MOST_PALLETS a day. Phone stock goes in your bag or not at all: the phone's there to have it delivered.
 #
-# state.town is {shown, since, found, changes_on, trips, told, remembers}:
+# Bert's moulds have displays of their own and never sell out (see Bronze).
+#
+# state.town is {shown, since, found, changes_on, trips, told, remembers, moulds}:
 #   shown: what's on each of Bert's displays, by slot, or "" for one sold today. By morning it has an ordinary piece.
 #   since: the day each slot's item went on show.
 #   found: {item: {by, day}} for each find that's been bought, by whom and on what day.
@@ -17,10 +19,12 @@ extends RefCounted
 #   told: whether the morning card has said there's a town to go to.
 #   remembers: {shop: {by, item, day}} for Ray's, Col's and Dot's: the last order from each, a phone order once it's delivered
 #     or a buy in person, who placed it, its dearest thing and the day. Each keeper says so as their hello (TownWords.remembers).
+#   moulds: how many pickaxe moulds the stop's bought, ever, which is what Bert goes by for the price of the next.
 
 const NOT_IN_TOWN := "You're not in town."
 const SHUT := "%s is shut. Opens at 9."
 const SOLD := "Someone's just bought that."
+const NOT_IN_YET := "Bert hasn't got that in yet."
 const FULL := "No room in your bag. Put it on tomorrow's town pallet?"
 const PALLET_FULL := "Tomorrow's town pallets are full. Come back another day."
 # Phone stock that won't fit in your bag, with the shop's short name.
@@ -66,6 +70,8 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 	if not town.get("told") is bool:
 		town.told = false
 	town.remembers = _memories(town.get("remembers"))
+	if not town.get("moulds") is int or town.moulds < 0:
+		town.moulds = 0
 
 
 # The memories kept from a save: only Ray's, Col's and Dot's, each {by, item, day} with a name, a real item and a whole day.
@@ -158,13 +164,24 @@ static func on_display(in_state: Dictionary, display: int) -> String:
 	if not build is Dictionary or build.get("shop", "") == "":
 		return ""
 	if build.has("shows"):
-		return build.shows
+		return "" if is_to_come(in_state, display) else build.shows
 	var town: Variant = in_state.get("town")
 	var shown: Variant = town.get("shown") if town is Dictionary else null
 	var slot: int = build.get("slot", -1)
 	if not shown is Array or slot < 0 or slot >= shown.size() or not shown[slot] is String:
 		return ""
 	return shown[slot]
+
+
+# Whether a display's for one of Bert's moulds that he hasn't got in yet.
+static func is_to_come(in_state: Dictionary, display: int) -> bool:
+	var shows: String = Town.layout().builds.get(display, {}).get("shows", "")
+	return shows in Things.MOULDS and not Bronze.is_in(in_state, shows)
+
+
+# What one costs now. Only a mould's ever changes.
+static func price(in_state: Dictionary, item: String) -> int:
+	return Bronze.price(in_state, item) if item in Things.MOULDS else TownStock.price(item)
 
 
 # Today's town orders, due on tomorrow's pallets, first started first.
@@ -206,7 +223,7 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 		return SHUT % Town.SHOPS[build.shop].short
 	var item := on_display(state, display)
 	if item == "":
-		return SOLD
+		return NOT_IN_YET if is_to_come(state, display) else SOLD
 	# A shelf change, or an edited save, can't put a find that's been bought back on sale.
 	if TownStock.is_find(item) and state.town.found.has(item):
 		return SOLD
@@ -216,8 +233,8 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 	var is_phone_stock := TownStock.is_phone_stock(item)
 	if is_phone_stock and deliver:
 		return Homestead.NONSENSE
-	var price := TownStock.price(item) * many
-	if price > state.money:
+	var costs := price(state, item) * many
+	if costs > state.money:
 		return Orders.TOO_DEAR
 	var is_coming := not is_phone_stock and (deliver or TownStock.is_big(item))
 	if is_coming:
@@ -231,11 +248,13 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 		if Carry.put(carried, item, many) > 0:
 			return FULL
 		land.set_carried(name, carried)
-	land.pay_town(price)
+	land.pay_town(costs)
 	var town: Dictionary = state.town.duplicate(true)
 	if TownStock.is_find(item):
 		town.found[item] = {"by": name, "day": state.day}
 		town.shown[build.slot] = ""
+	if item == Bronze.mould(Things.PICKAXE):
+		town.moulds += many
 	var trip: Dictionary = town.trips.get_or_add(name, {"carried": {}, "coming": {}})
 	var counts: Dictionary = trip["coming" if is_coming else "carried"]
 	counts[item] = counts.get(item, 0) + many

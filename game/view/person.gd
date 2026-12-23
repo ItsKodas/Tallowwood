@@ -479,8 +479,14 @@ static func _is_tool(item: String) -> bool:
 	return Things.is_a_tool(item) or item == Things.HAMMER
 
 
+# What they're using, whatever it's made of: what they hold a tool like, and how they swing it, go by this.
 func _in_use() -> String:
-	return _work if _work != "" else _holding if _is_tool(_holding) else ""
+	return _work if _work != "" else Things.kind_of(_holding) if _is_tool(_holding) else ""
+
+
+# The tool that's seen in their hands. What they're doing only says which kind, so it's the one they hold if it's that kind.
+func _seen_tool() -> String:
+	return _holding if Things.kind_of(_holding) == _in_use() else _in_use()
 
 
 # As in Idles.
@@ -496,7 +502,7 @@ func _is_making() -> bool:
 
 
 func _show_tool() -> void:
-	var tool := _in_use()
+	var tool := _seen_tool()
 	_tool.mesh = PersonLook.tool(tool) if tool != "" else null
 	_held.visible = _work == ""
 

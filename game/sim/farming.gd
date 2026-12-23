@@ -37,7 +37,7 @@ static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 			return ""
 		if item in Things.CANS:
 			return "water" if Water.needs_water(state, cell) else ""
-		if item == Things.PICKAXE:
+		if Things.kind_of(item) == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
 		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
 	return "till" if item == Things.HOE and why_not_till(state, cell) == "" else ""

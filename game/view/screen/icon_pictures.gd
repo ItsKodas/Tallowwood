@@ -9,6 +9,9 @@ const COLORS := {
 	"g": Color("4fa75a"), "G": Color("2c6b4d"), "l": Color("a5c66b"), "o": Color("ef8a2c"), "y": Color("ffd45c"), "Y": Color("c98f2e"),
 	"b": Color("a5673d"), "B": Color("5c3524"), "t": Color("d9a074"), "s": Color("c3ccd6"), "S": Color("747f92"),
 	"p": Color("f0b48a"), "u": Color("5f9fe0"), "U": Color("2c4f96"), "m": Color("ff5fa8"), "n": Color("5ec8ff"),
+	# Copper, bronze, bronze that's still rough, and tin: the body of each, then its shade, then its shine.
+	"e": Color("dd7f4e"), "E": Color("a8542f"), "f": Color("ffb98a"), "z": Color("e3b23a"), "Z": Color("8f6a20"), "x": Color("fff0a2"),
+	"q": Color("a8853a"), "Q": Color("6d5426"), "i": Color("c4ced6"), "I": Color("8493a3"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
 	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
@@ -701,40 +704,160 @@ SSSSSSSSSSS
 ...........""",
 	"axe": """
 ......bb...
-...ss.bb...
-..swsbbss..
-.wssssbbss.
-.wsssbbsss.
-.wssSbbss..
-..wSbb.....
+...ee.bb...
+..efebbee..
+.feeeebbee.
+.feeebbeee.
+.feeEbbee..
+..fEbb.....
 ....bb.....
 ...bb......
 ...bb......
 ..bb.......""",
 	"pickaxe": """
-..ssssss...
-.sSSSswssb.
-.S...sbbss.
-.....bb.sss
-....bb...ss
-...bb....Ss
-...bb....Ss
-..bb.....Ss
-.bb.....SS.
+..eeeeee...
+.eEEEefeeb.
+.E...ebbee.
+.....bb.eee
+....bb...ee
+...bb....Ee
+...bb....Ee
+..bb.....Ee
+.bb.....EE.
 bb.........
 b..........""",
 	"scythe": """
-..sssssss..
-.bswwwww.s.
-.Bb.....w.s
-..Bb.....ws
-...Bb.....S
+..eeeeeee..
+.befffff.e.
+.Bb.....f.e
+..Bb.....fe
+...Bb.....E
 ...BBb.....
 .....Bb....
 ......Bb...
 .......Bb..
 ........Bb.
 .........Bb""",
+	"bronze_axe": """
+......BB...
+...zz.BB...
+..zxzBBzz..
+.xzzzzBBzz.
+.xzzzBBzzz.
+.xzzZBBzz..
+..xZBB.....
+....BB.....
+...BB......
+...BB......
+..BB.......""",
+	"bronze_pickaxe": """
+..zzzzzz...
+.zZZZzxzzB.
+.Z...zBBzz.
+.....BB.zzz
+....BB...zz
+...BB....Zz
+...BB....Zz
+..BB.....Zz
+.BB.....ZZ.
+BB.........
+B..........""",
+	"bronze_scythe": """
+..zzzzzzz..
+.Bzxxxxx.z.
+.kB.....x.z
+..kB.....xz
+...kB.....Z
+...kkB.....
+.....kB....
+......kB...
+.......kB..
+........kB.
+.........kB""",
+	"rough_axe": """
+...........
+...........
+...qq......
+..qqqqQ....
+.qqzqqQQqq.
+.qqqqqqqqqQ
+.qqqzqqQqqQ
+.qqqqqQ.QQ.
+..qqQQ.....
+...QQ......
+...........""",
+	"rough_pickaxe": """
+...........
+...........
+....qqqq...
+..qqqzqqqQ.
+.qqzqqqqqqQ
+qqQ.qqqqQqQ
+qQ..qq.qQQQ
+q...qqqq..Q
+.....QQQ...
+...........
+...........""",
+	"rough_scythe": """
+...........
+.qqqqqq....
+qqzqqqqqq..
+qqqqqzqqqq.
+.QQQQQqqqqQ
+......QqzqQ
+.......qqqQ
+.......QqqQ
+........qqQ
+........qQ.
+...........""",
+	"axe_mould": """
+...........
+.ttttttttt.
+tpptttttttb
+tptBBttttbb
+ttBBBBBBttb
+ttBBBBBBttb
+ttBBBBBBttb
+tttBBttttbb
+ttttttttbbb
+.bbbbbbbbb.
+...........""",
+	"pickaxe_mould": """
+...........
+.ttttttttt.
+tppttttpttb
+tttBBBBBttb
+ttBBtttBBtb
+tBBttBttBBb
+tBtttBtttBb
+tttttttttbb
+tttttttbbbb
+.bbbbbbbbb.
+...........""",
+	"scythe_mould": """
+...........
+.ttttttttt.
+tpptttttttb
+tBBBBBBtttb
+tBBBBBBBBtb
+tttttttBBtb
+ttttttttBbb
+ttttttttBbb
+tttttttBbbb
+.bbbbbbbbb.
+...........""",
+	"tin_bits": """
+...........
+...........
+....ii.....
+...iwI.....
+...iiI.II..
+.......Iwi.
+..II..iii..
+.iiII.iwI..
+.iwI.IIiii.
+..iiIIIIiI.
+...........""",
 	"wood": """
 ...........
 ...bbbbb...

@@ -26,7 +26,7 @@ const LIST := {
 	"chip": {"says": "Puts your points into something to research", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"unchip": {"says": "Takes your points back out of research that isn't finished yet", "takes": [[], COUNT], "hint": "<name> <points>"},
 	"share": {"says": "Lets the crew spend your points, or stops it", "takes": [["on", "off"]]},
-	"mine": {"says": "Takes you to the mine, which isn't finished yet. Fresh makes it a new hill nobody's dug", "takes": [["everyone", "fresh"]], "needs": 0, "hint": "<everyone or fresh>"},
+	"mine": {"says": "Takes you to the mine. Open clears the rocks from the way in, and fresh puts them back on a new hill nobody's dug", "takes": [["everyone", "open", "fresh"]], "needs": 0, "hint": "<everyone, open or fresh>"},
 	"home": {"says": "Brings you back from the mine", "takes": [["everyone"]], "needs": 0, "hint": "<everyone>"},
 }
 
@@ -53,12 +53,14 @@ const NODE_OPEN := "%s is open."
 const NODE_IN := "%s has %d of %d points in it."
 const SHARED := "Whoever's playing may spend your points now."
 const NOT_SHARED := "Only you spend your points now."
-const TO_MINE := "You're in the mine's yard. It isn't finished yet."
-const ALL_TO_MINE := "Took %s to the mine. It isn't finished yet."
+const TO_MINE := "You're in the mine's yard."
+const ALL_TO_MINE := "Took %s to the mine."
 const NONE_TO_MINE := "Nobody could go to the mine."
 const LEFT_BEHIND := "Left behind: %s."
 const CANT_GO := "Not while you're %s."
-const MINE_FRESH := "It's a new hill, with nothing dug and nobody's lanterns in it, and nobody's had any ore today."
+const MINE_FRESH := "The rocks are back, on a new hill with nothing dug. The lamps are out, the first ride's free, and Wal has his story to tell again."
+const MINE_OPEN := "The rocks are gone. The mine's open."
+const MINE_IS_OPEN := "The mine's open already."
 const ALREADY_IN := "You're in the mine already."
 const NOT_AT_STOP := "You can only go to the mine from the stop."
 const BACK_HOME := "You're back at the stop."
@@ -181,11 +183,17 @@ static func run(world: Homestead, line: String, me := "") -> String:
 	return UNKNOWN % name
 
 
-# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. Or with "fresh", a new hill nobody's dug.
+# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. With "open", the rocks across the way
+# in are gone, and with "fresh" it's a new hill nobody's dug.
 static func _mine(world: Homestead, me: String, what: String) -> String:
 	if what == "fresh":
 		world.digging.start_afresh()
 		return MINE_FRESH
+	if what == "open":
+		if MineState.is_open(world.state):
+			return MINE_IS_OPEN
+		world.digging.open_mouth(me)
+		return MINE_OPEN
 	if world.state.get("awaits_start", false):
 		return Homestead.NOT_STARTED
 	if what == "everyone":

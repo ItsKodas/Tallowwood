@@ -4,9 +4,9 @@ extends Node3D
 # Bert or Glenys, coming along with a flashlight for whoever's still out at three in the morning. See Finding: they walk as it says,
 # and everyone found together sees the same.
 
-# Strangers' soft shades, as TownFolk's.
+# Strangers' soft shades, as TownFolk's. Glenys has the place next door to the mine, and keeps an eye on it.
 const GLENYS := {"gender": "female", "skin": "bronze", "build": "larger", "height": "middle", "hair": "short_curly", "hair_color": "grey",
-	"hat": "cap", "top": "hivis", "color": "denim", "pants": "cargo", "pants_color": "charcoal", "shoes": "boots", "shoe_color": "tan"}
+	"hat": "widebrim", "top": "flannel", "color": "green", "pants": "cargo", "pants_color": "charcoal", "shoes": "boots", "shoe_color": "tan"}
 const LIT := {"item": "flashlight", "lit": true}
 
 # Null until they're dressed and there.

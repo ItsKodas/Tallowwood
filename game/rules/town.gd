@@ -299,9 +299,13 @@ static func _make() -> Dictionary:
 		["town_floor", Vector2i(54, 11), 2]])
 	_shows(out, next, "dots", dots)
 	_add(out, next, "counter", Vector2i(56, 13), 2, {})
-	# What's on show on the street comes last, so every build before keeps its id.
+	# What's on show on the street comes after every shop's own, so those keep their ids.
 	for one in ON_SHOW:
 		_add(out, next, one.what, one.cell, one.turn, {"on_show": true})
+	# Bert's moulds, on shelves of their own along his east wall, apart from his finds, which change. Last, so everything before
+	# keeps its id. They've no slot, so they come after his six in displays().
+	for one: Array in [["pickaxe_mould", 11], ["axe_mould", 13], ["scythe_mould", 8]]:
+		_add(out, next, "town_shelf", Vector2i(37, one[1]), 3, {"shop": "berts", "shows": one[0]})
 	return out
 
 

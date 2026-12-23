@@ -171,7 +171,7 @@ func carry(what: String) -> void:
 		return
 	# The way it's carried about on the land.
 	var long: float = 1.0 if _look.gender == "male" else 0.93
-	var how := Moves.resting(what)
+	var how := Moves.resting(Things.kind_of(what))
 	var along: Vector3 = how.along.normalized()
 	var edge: Vector3 = (how.edge - along * how.edge.dot(along)).normalized()
 	_tool.transform = Transform3D(Basis(along.cross(edge), along, edge).scaled(Vector3.ONE * TOOLS), Vector3(0.0, HAND * long, 0.0) - along * how.slide * TOOLS)

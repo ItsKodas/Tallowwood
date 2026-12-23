@@ -43,8 +43,6 @@ const STRING_GHOST_PIECES := 12
 # How near the pointer has to be to something to mean it, in units of the map.
 const POINTS_WITHIN := 0.55
 const RIGHT_ON := 0.3
-# How far the scythe reaches either side of what it's aimed at.
-const SWEEPS_WITHIN := 1.6
 const HITS_AT := Moves.LANDS
 # How much paler, or redder, what I'm placing is.
 const CAN := 0.06
@@ -841,7 +839,7 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held in Things.CANS
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "menu_board", "counter", "bell", "help_wanted"] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted"] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:
@@ -1697,7 +1695,7 @@ func _step_working(seconds: float) -> void:
 		_swing = 1.0
 		_has_hit = false
 		_is_gathering = target.has("cell") or target.has("soil")
-		_folks.work = "hammer" if not _is_gathering else "" if _is_by_hand(tool) else tool
+		_folks.work = "hammer" if not _is_gathering else "" if _is_by_hand(tool) else Things.kind_of(tool)
 	is_at_it = _swing > 0.0
 	if not is_at_it:
 		_folks.work = ""
@@ -1714,7 +1712,7 @@ func _step_working(seconds: float) -> void:
 		else:
 			var cells := _swept(target.cell, tool)
 			for cell in cells:
-				if Session.state.wild.has(cell) and Session.state.dents.get(cell, 0) + 1 >= Things.WILD[Session.state.wild[cell]].hits:
+				if Session.state.wild.has(cell) and Session.state.dents.get(cell, 0) + 1 >= Things.swings(Session.state.wild[cell], tool):
 					_just_hit[cell] = LEAVE_BE_SECONDS
 			Session.ask("swing", {"slot": slot, "cells": cells})
 	if _swing <= 0.0 and not wants:
@@ -1921,7 +1919,7 @@ func _is_on_part(at: Vector2i, part: Rect2) -> bool:
 
 
 func _can_hit(cell: Vector2i, tool: String) -> bool:
-	return Session.state.wild.has(cell) and not _just_hit.has(cell) and tool in Things.WILD[Session.state.wild[cell]].tools
+	return Session.state.wild.has(cell) and not _just_hit.has(cell) and Things.kind_of(tool) in Things.WILD[Session.state.wild[cell]].tools
 
 
 # The lowest is what's meant. Right under the pointer beats everything, and behind me doesn't count.
@@ -1943,16 +1941,17 @@ func _off_pointer(middle: Vector2, high: float) -> float:
 	return Geometry2D.get_closest_point_to_segment(_pointer, foot, top).distance_to(_pointer) / _screen.unit()
 
 
-# Only the scythe takes more than one at a time, nearest to the aim first.
+# Only a scythe takes more than one at a time, nearest to the aim first.
 func _swept(cell: Vector2i, tool: String) -> Array:
 	var out := [cell]
-	if tool != Things.SCYTHE:
+	var sweep := Things.sweep_of(tool)
+	if sweep.many <= 1:
 		return out
-	var around := Plot.cells(Rect2i(cell, Vector2i.ONE).grow(1)).filter(func(one):
+	var around := Plot.cells(Rect2i(cell, Vector2i.ONE).grow(ceili(sweep.within))).filter(func(one):
 		return (one != cell and _can_hit(one, tool)
-			and Vector2(one - cell).length() < SWEEPS_WITHIN and Plot.far_from(_folks.spot, Rect2i(one, Vector2i.ONE)) <= Homestead.REACH))
+			and Vector2(one - cell).length() < sweep.within and Plot.far_from(_folks.spot, Rect2i(one, Vector2i.ONE)) <= Homestead.REACH))
 	around.sort_custom(func(a, b): return (a - cell).length_squared() < (b - cell).length_squared())
-	return out + around.slice(0, Homestead.SWEEP - 1)
+	return out + around.slice(0, sweep.many - 1)
 
 
 func _middle_of(one: Dictionary) -> Vector2:
@@ -2123,7 +2122,7 @@ func _explain() -> void:
 	if Plot.far_from(_folks.spot, Rect2i(best, Vector2i.ONE)) > Homestead.REACH:
 		_say(CLOSER)
 	else:
-		_say("%s: use the %s." % [kind.name, Things.ITEMS[kind.tools[0]].name.to_lower()])
+		_say("%s: use the %s." % [kind.name, kind.tools[0]])
 
 
 func _explain_soil() -> void:
@@ -2131,7 +2130,7 @@ func _explain_soil() -> void:
 	var is_seed := Garden.crop_of(_folks.held) != ""
 	var soil: Dictionary = Session.state.soil.get(cell, {})
 	var is_can := _folks.held in Things.CANS and Garden.is_planted(soil)
-	if _just_hit.has(cell) or _folks.held != Things.HOE and not is_seed and not is_can and (_folks.held != Things.PICKAXE or soil.is_empty()):
+	if _just_hit.has(cell) or _folks.held != Things.HOE and not is_seed and not is_can and (Things.kind_of(_folks.held) != Things.PICKAXE or soil.is_empty()):
 		return
 	if _why_not_touch({"what": "pile", "cell": cell, "turn": 0}) != "":
 		_say(CLOSER)
@@ -2139,7 +2138,7 @@ func _explain_soil() -> void:
 		_say(dead_words())
 	elif is_can:
 		_say(Watering.NOTHING_TO_WATER)
-	elif _folks.held == Things.PICKAXE:
+	elif Things.kind_of(_folks.held) == Things.PICKAXE:
 		_say(dig_it_up())
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
@@ -2223,7 +2222,7 @@ func _tell_of_crop() -> String:
 	if soil.is_empty() or not _houses.can_point_at(cell):
 		return ""
 	if not Garden.is_planted(soil):
-		if _folks.held == Things.PICKAXE:
+		if Things.kind_of(_folks.held) == Things.PICKAXE:
 			return "Let the grass grow back"
 		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
 	var crop: String = Things.ITEMS[soil.what].name
@@ -2302,7 +2301,8 @@ func _cursor_for(tool: String) -> String:
 		return Cursors.ARROW
 	var tools: Array = Things.WILD[Session.state.wild[wild]].tools
 	var is_near := Plot.far_from(_folks.spot, Rect2i(wild, Vector2i.ONE)) <= Homestead.REACH
-	return tool if tool in tools and is_near else (tool if tool in tools else tools[0]) + Cursors.OFF
+	var does := Things.kind_of(tool) in tools
+	return tool if does and is_near else (tool if does else tools[0]) + Cursors.OFF
 
 
 func _show_mark() -> void:

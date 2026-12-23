@@ -378,6 +378,9 @@ func _process(delta: float) -> void:
 	# Wal's strip sits over the hotbar, or the chat's board, or the build tray, and the news goes over it, never across it.
 	if _main.cab_strip.visible:
 		news.over = minf(news.over, _main.cab_strip.get_global_rect().position.y - Hud.GAP)
+	# The same for a furnace's, a bench's or any other strip for working by hand.
+	if _main.has_strip():
+		news.over = minf(news.over, _main.panel.get_global_rect().position.y - Hud.GAP)
 	# Not over the phone's Close button. A sideways phone fills most of the window, so news goes over it in the middle.
 	var is_upright_phone: bool = _main.panel is PhonePanel and not _main.panel.is_sideways
 	news.beside = _main.panel.get_global_rect().end.x - news.get_global_rect().position.x if is_upright_phone else 0.0

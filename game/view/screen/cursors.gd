@@ -117,4 +117,4 @@ static func _make(kind: String, each: int) -> ImageTexture:
 
 static func tip(kind: String, each: int) -> Vector2:
 	var name := kind.trim_suffix(OFF)
-	return TIPS.get(name, Vector2(6, 6)) * each
+	return TIPS.get(Things.kind_of(name), Vector2(6, 6)) * each

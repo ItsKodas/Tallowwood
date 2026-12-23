@@ -3,7 +3,8 @@ extends RefCounted
 
 # Furnaces, on the host (see Smelting). One person works at one at a time (state.hands_on, with no piece): they load it, melt it a
 # quarter at a time and fill the moulds one at a time. What's in the pot and the moulds is only ever changed here, a step at a
-# time, so whoever leaves partway leaves it for anyone to carry on with. Cool bars can be taken by anyone, whoever's working.
+# time, so whoever leaves partway leaves it for anyone to carry on with. Cool bars can be taken by anyone, whoever's working. A
+# tool's whoever's put its mould in, however much of the work somebody else does, and anyone else has to mean it to take it.
 
 var _land: WeakRef
 # {furnace id: cook clock} of the last quarter melted, or load put in, and the last mould filled at each. By the furnace and not
@@ -75,6 +76,29 @@ func load_up(name: String, id: int, bars: int) -> String:
 	return ""
 
 
+# One of Bert's moulds, with the copper and tin for its tool. It's theirs from here on.
+func load_mould(name: String, id: int, mould: String) -> String:
+	var why := _why_not_work(name, id)
+	if why != "":
+		return why
+	var home := _home()
+	var build: Dictionary = home.state.builds[id]
+	if not mould in Things.MOULDS or not Smelting.pot(build).is_empty():
+		return Homestead.NONSENSE
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(build))
+	why = Smelting.why_not_cast(build, mould, pockets.count)
+	if why != "":
+		return why
+	if not pockets.take(Smelting.cast_takes(mould, pockets.count)):
+		return Homestead.NONSENSE
+	pockets.keep()
+	_melted[id] = _clock()
+	home.set_build(id, {"pot": {"item": Bronze.rough(Bronze.kind_of(mould)), "bars": 1, "melted": 0, "by": name}})
+	home.still_at_it(name)
+	_tell(name, id, "load", 1)
+	return ""
+
+
 func melt(name: String, id: int) -> String:
 	var why := _why_not_work(name, id)
 	if why != "":
@@ -102,6 +126,11 @@ func pour(name: String, id: int) -> String:
 	_poured[id] = _clock()
 	var pot := Smelting.pot(build)
 	var cool_at := _clock() + Smelting.COOLS
+	if Smelting.is_for_tool(build):
+		home.set_build(id, {"pot": {}, "casting": {"item": pot.item, "by": pot.by, "at": cool_at}})
+		home.still_at_it(name)
+		_tell(name, id, "pour", 1)
+		return ""
 	# Whoever's have gone cool since has been told.
 	var whose := Smelting.whose(build)
 	for who in whose.keys():
@@ -140,15 +169,38 @@ func take(name: String, id: int) -> String:
 	return ""
 
 
-func _tell(name: String, id: int, did: String, many: int) -> void:
+# The tool broken out of its mould, once it's cool. sure is whether they've been told it's someone else's and want it anyway.
+func take_cast(name: String, id: int, sure: bool) -> String:
+	var why := _why_not(name, id)
+	if why != "":
+		return why
 	var home := _home()
-	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "at": Plot.middle_of(home.state.builds[id])})
+	var build: Dictionary = home.state.builds[id]
+	if not Smelting.is_cast_cool(build, _clock()):
+		return Homestead.NONSENSE
+	var casting := Smelting.casting(build)
+	if casting.by != name and not sure:
+		return Smelting.IS_THEIRS % [casting.by, Smelting.tool_word(casting.item)]
+	var pockets := Pockets.new(home, name, 0, Plot.middle_of(build))
+	if not pockets.give({casting.item: 1}):
+		return home.no_room()
+	pockets.keep()
+	home.set_build(id, {"casting": {}})
+	_tell(name, id, "break", 1, casting.item)
+	return ""
 
 
-# Every bar's cool by dawn. The pot stays as it is.
+func _tell(name: String, id: int, did: String, many: int, item := Smelting.BARS) -> void:
+	var home := _home()
+	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "item": item, "at": Plot.middle_of(home.state.builds[id])})
+
+
+# Every bar and tool's cool by dawn. The pot stays as it is.
 func end_of_day() -> void:
 	var home := _home()
 	for id in home.state.builds.keys():
 		var build: Dictionary = home.state.builds[id]
 		if build.what == Smelting.FURNACE and Smelting.cool_ones(build, _clock()) < Smelting.moulds(build).size():
 			home.set_build(id, {"moulds": Smelting.moulds(build).map(func(at): return minf(at, _clock())), "cools_for": {}})
+		if build.what == Smelting.FURNACE and not Smelting.casting(build).is_empty() and not Smelting.is_cast_cool(build, _clock()):
+			home.set_build(id, {"casting": Smelting.casting(build).merged({"at": _clock()}, true)})
