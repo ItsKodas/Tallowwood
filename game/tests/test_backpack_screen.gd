@@ -78,7 +78,7 @@ func test_i_c_q_and_e(t):
 	await _frames(tree)
 	t.ok(main.crafting() != null and main.panel == me, "C crafts, on the same menu")
 	t.eq(me.position, corner, "which stays where it was")
-	t.ok(absf(me.get_rect().get_center().x - main.size.x / 2.0) <= 2.0, "in the middle with crafting beside me: %s in %s" % [me.get_rect(), main.size])
+	t.ok(absf(me.get_rect().get_center().x - main.size.x / 2.0) <= 2.0, "in the middle with crafting under it: %s in %s" % [me.get_rect(), main.size])
 	_key(main, KEY_I)
 	await _frames(tree)
 	t.ok(main.panel == me and main.crafting() == null, "I folds it away again")
