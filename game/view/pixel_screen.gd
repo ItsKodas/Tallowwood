@@ -227,6 +227,13 @@ func rain(amount: float, density: float) -> void:
 	_pick_rain()
 
 
+# The next picture has the indoor rain in it with none falling, as the first time it's drawn stops the game a moment. For while nobody can
+# see: rain() and keep_rain_out() put it right the frame after.
+func ready_indoor_rain() -> void:
+	_rain.material_override.set_shader_parameter("strength", 0.0)
+	_rain.visible = true
+
+
 func _pick_rain() -> void:
 	_rain.visible = _is_raining and _is_indoors
 	_open_rain.visible = _is_raining and not _is_indoors

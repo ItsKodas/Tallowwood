@@ -1228,6 +1228,7 @@ func _draw_whole_place() -> void:
 	screen.look_from_above(BigMap.whole_tile(where, get_window().size), BigMap.TURNS[where])
 	var middle := BigMap.area_of(where).get_center()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+	screen.ready_indoor_rain()
 	RenderingServer.force_draw(false)
 	screen.look_from_above(0.0)
 
