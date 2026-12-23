@@ -119,6 +119,12 @@ static func stock_in(state: Dictionary, zone: int, item: String) -> int:
 	return shop_storage(state, zone).reduce(func(sum, id): return sum + Bag.count(state.builds[id].slots, item), 0)
 
 
+# How many of this the zone has for one more customer: past what's kept, and what drivers are on their way to pay for there
+# (carried: {zone: {item: many}}). Homestead.on_offer goes by the same.
+static func spare_in(state: Dictionary, zone: int, item: String, carried: Dictionary) -> int:
+	return stock_in(state, zone, item) - state.keeps.get(item, 0) - carried.get(zone, {}).get(item, 0)
+
+
 # Everything the zone's shop storage holds, as {item: many}, for going through many items at once.
 static func stock(state: Dictionary, zone: int) -> Dictionary:
 	var out := {}

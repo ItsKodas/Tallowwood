@@ -3789,9 +3789,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var says := {"do": "says", "id": id, "words": Promotion.ADDS_ON % Promotion.one_words(meal)}
 	if not Dishes.is_dish(meal):
 		# Not one somebody else is on their way to pay for.
-		var zone := Zones.zone_of(state, till)
-		var gone: int = carried_goods(id).get(zone, {}).get(meal, 0)
-		if Tills.stock_in(state, zone, meal) - state.keeps.get(meal, 0) - gone > 0 and home.sell_goods(meal, 1, till, by, true) > 0:
+		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true) > 0:
 			home.change(says)
 			_board_sold(meal)
 		return false

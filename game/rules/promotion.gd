@@ -207,11 +207,9 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 	for board: Dictionary in out.boards.values():
 		if Dishes.is_dish(board.meal):
 			board.lit = on_offer_at(state, board.till, board.meal, can_make, seen)
-		elif Tills.is_open_once(state, board.till, seen):
-			if offer == null:
-				offer = Homestead.on_offer(state, carried, seen)
-			var zone := Zones.zone_of(state, board.till)
-			board.lit = offer.get(board.meal, []).any(func(id): return Zones.indexed_zone(state, id) == zone)
+		else:
+			# Its till lists it, so it's for sale while there's some in that shop: no need to go through every shop's shelves.
+			board.lit = Tills.is_open_once(state, board.till, seen) and Tills.spare_in(state, Zones.zone_of(state, board.till), board.meal, carried) > 0
 	return out
 
 
