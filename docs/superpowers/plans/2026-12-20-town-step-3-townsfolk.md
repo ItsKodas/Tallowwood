@@ -1089,7 +1089,7 @@ Added on 23 December 2026, on the owner's word: "Fix the rain first".
 - A day with no rain has exactly the legs it had before. When the host changes the weather, every leg before that hour stays as it
   was, and nobody moves more than `TownFolk.SNAP`. Only the last change of a day is kept, so a second one may put people down afresh.
 - The sitter waits out the rain for as long at a time as they'd sit (`wait_out`).
-- Everyone's still home by five, and nobody goes home early because it's raining.
+- Everyone's still home by five. Only the sitter may go home a little earlier for rain, from about half past three, as a long wait doesn't fit late in the day.
 - The view works the days out again when the number or the set weather changes, one a frame. Nothing is sent or saved.
 
 - [x] Built, checked over 400 wet, showery and stormy days and 300 dry ones, and looked at in a game window.
