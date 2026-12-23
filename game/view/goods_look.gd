@@ -334,6 +334,43 @@ static func heap(blocks: Blocks, item: String, pieces: int) -> void:
 				done += mini(pieces - done, layer.x * layer.y)
 
 
+# What's lying about in a stockpile with nothing in it: a few pieces, flung down any old how, so it never looks like a stack.
+static func strays(blocks: Blocks, item: String) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash(item)
+	match item:
+		"wood":
+			for one: Array in [[-0.72, 0.1, 0.5], [0.25, -0.25, -0.95], [0.8, 0.35, 0.2]]:
+				var lying := Basis(Vector3.UP, one[2]) * Basis(Vector3.RIGHT, PI / 2.0)
+				_log(blocks, item, Vector3(one[0], 0.23, one[1]) - lying * Vector3.UP * 0.45, 0.9, 0.27, lying)
+		"sticks":
+			for i in 7:
+				var lying := Basis(Vector3.UP, luck.randf_range(-1.3, 1.3)) * Basis(Vector3.RIGHT, PI / 2.0)
+				var at := Vector3((i - 3) * 0.36, 0.15 + 0.03 * (i % 2), luck.randf_range(-0.35, 0.35))
+				blocks.tube(at - lying * Vector3.UP * 0.42, 0.84, 0.05, 0.035, [Paint.TIMBER, Paint.BARK, Paint.CUT_WOOD][i % 3], 5, lying)
+		"planks":
+			for one: Array in [[-0.55, 0.05, 0.35, 0], [0.45, 0.0, -0.5, 1], [0.6, 0.15, 0.75, 2]]:
+				blocks.box(Vector3(one[0], 0.14 + 0.04 * one[3], one[1]), Vector3(0.32, 0.07, 1.4), [Paint.SLATS, Paint.CUT_WOOD, Paint.SLATS_SHADE][one[3]], Basis(Vector3.UP, one[2]))
+		"bricks":
+			for one: Array in [[-0.8, 0.25, 0.4], [-0.35, -0.3, -0.7], [0.3, 0.3, 1.2], [0.85, -0.15, 0.1]]:
+				blocks.box(Vector3(one[0], 0.22, one[1]), Vector3(0.52, 0.24, 0.28), Paint.BRICKS[int(one[2] * 10.0 + 7.0) % 3].lightened(0.1), Basis(Vector3.UP, one[2]))
+		"grass":
+			# Loose hay, with a few stalks poking out.
+			for one: Array in [[-0.65, 0.2, 0.7], [0.15, -0.25, 0.55], [0.75, 0.25, 0.6]]:
+				var at := Vector3(one[0], 0.14, one[1])
+				blocks.lump(at, Vector3(one[2], 0.2, one[2] * 0.8), Paint.HAY.darkened(luck.randf_range(0.0, 0.15)), 7)
+				for i in 4:
+					blocks.box(at + Vector3.UP * 0.06, Vector3(one[2] * 1.25, 0.03, 0.04), Paint.HAY.darkened(0.25 * (i % 2)), Basis(Vector3.UP, i * 0.8 + one[0]))
+		"gravel":
+			for one: Array in [[-0.6, 0.15, 0.75], [0.4, -0.15, 0.9]]:
+				blocks.lump(Vector3(one[0], 0.05, one[1]), Vector3(one[2], 0.16, one[2] * 0.7), GRAVEL, 8)
+			for i in 12:
+				blocks.box(Vector3(luck.randf_range(-1.2, 1.2), 0.05, luck.randf_range(-0.7, 0.7)), Vector3.ONE * 0.09, Paint.STONES[i % 3].lightened(0.1))
+		_:
+			for one: Array in [[-0.75, 0.25, 1.35], [0.1, -0.3, 1.1], [0.75, 0.25, 1.5]]:
+				_lump(blocks, item, Vector3(one[0], 0.16 * one[2], one[1]), Vector3(0.44, 0.38, 0.46) * one[2], luck, int(one[2] * 100.0))
+
+
 # One of something from the garden, about this big.
 static func _grown(blocks: Blocks, item: String, at: Vector3, size: Vector3, number: int) -> void:
 	var color: Color = COLORS[item].lightened(0.1 * (number % 2))
