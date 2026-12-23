@@ -59,11 +59,11 @@ func _corners_at(through: float) -> Mesh:
 # Marks the tile I mean, on the side I'd hit it from, or on the floor for a lantern to stand on, or nothing. what is as DigHands.meant.
 func show_mark(what: Dictionary, is_off := false) -> void:
 	_mark.visible = not what.is_empty()
-	_hill.mean(what.get("cell", HillLook.NOWHERE))
+	_hill.mean(what.get("cell", Mine.NOWHERE))
 	if what.is_empty():
 		return
 	(_mark.material_override as ShaderMaterial).set_shader_parameter("paint", Hands.MARK_OFF if is_off else MARK)
-	var hits: int = Session.state.mine.hits.get(Hill.at(what.cell), 0) if Hill.has(what.cell) else 0
+	var hits: int = Session.state.mine.hits.get(what.cell, 0)
 	_mark.mesh = _corners_at(float(hits) / Hill.SWINGS.get(Mine.kind(what.cell), 1))
 	var middle := Vector2(what.cell) + Vector2.ONE * 0.5
 	var high := _hill.high_at(what.cell) if Mine.is_rock(what.cell) else 0.0
@@ -87,13 +87,13 @@ func hit(cell: Vector2i, side: Vector2i, kind: int, hits: int) -> void:
 	_burst(Sparks.dust(DUST.get(kind, DUST[Hill.ROCK]), 5, 0.18), at)
 	var spot := Vector2(at.x, at.z)
 	# It rings lower as it goes, and duller in crumbly rock.
-	SlabLook._hear("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.03 * hits)
+	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.03 * hits)
 	if kind == Hill.CRUMBLY:
-		SlabLook._hear("crumble", spot, 0.22, 1.5)
+		Sounds.hear_at("crumble", spot, 0.22, 1.5)
 	# Near somewhere hollow it sounds it, and grit runs down out of the cracks, more and for longer the nearer it is.
 	var near := Mine.hollow_near(cell)
 	if near > 0.0:
-		SlabLook._hear("hollow", spot, lerpf(0.3, 0.95, near), lerpf(0.95, 0.7, near))
+		Sounds.hear_at("hollow", spot, lerpf(0.3, 0.95, near), lerpf(0.95, 0.7, near))
 		_run(cell, side, near)
 
 
@@ -135,7 +135,7 @@ func _stop_running(cell: Vector2i) -> void:
 func clang(cell: Vector2i, side: Vector2i) -> void:
 	var at := _face(cell, side)
 	_burst(Sparks.dust(DUST[Hill.HARD], 3, 0.1), at)
-	SlabLook._hear("wedge", Vector2(at.x, at.z), 0.5, 0.7)
+	Sounds.hear_at("wedge", Vector2(at.x, at.z), 0.5, 0.7)
 
 
 # A tile's given way.
@@ -147,12 +147,17 @@ func dug(cell: Vector2i, kind: int, breaks_in: int) -> void:
 	var spot := Vector2(middle.x, middle.z)
 	_burst(Sparks.rubble(CHIPS.get(kind, CHIPS[Hill.ROCK]), 16), middle + Vector3.UP * 0.8)
 	_burst(Sparks.dust(DUST.get(kind, DUST[Hill.ROCK]), 14, 0.42), middle + Vector3.UP * 0.25)
-	SlabLook._hear("crumble", spot, 1.0, 1.15 if kind == Hill.CRUMBLY else 0.95)
-	if breaks_in <= 0:
-		return
+	Sounds.hear_at("crumble", spot, 1.0, 1.15 if kind == Hill.CRUMBLY else 0.95)
+	if breaks_in > 0:
+		broke_into(spot)
+
+
+# There was somewhere hollow past what's just gone.
+func broke_into(spot: Vector2) -> void:
+	var middle := Vector3(spot.x, 0.0, spot.y)
 	# The rest of the wall goes with a groan, and the air in there comes out with it.
-	SlabLook._hear("groan", spot, 1.0, 0.7)
-	SlabLook._hear("crumble", spot, 1.2, 0.6)
+	Sounds.hear_at("groan", spot, 1.0, 0.7)
+	Sounds.hear_at("crumble", spot, 1.2, 0.6)
 	for way: Vector2i in Plot.SIDES:
 		var beside := Vector3(way.x, 0.0, way.y) * 0.7
 		_burst(Sparks.rubble(CHIPS[Hill.ROCK], 10), middle + beside + Vector3.UP * 1.1)

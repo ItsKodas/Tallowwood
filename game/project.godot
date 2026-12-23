@@ -79,6 +79,10 @@ mine_rock={
 "type": "sampler2D",
 "value": ""
 }
+mine_from={
+"type": "ivec2",
+"value": Vector2i(0, 0)
+}
 
 [rendering]
 

@@ -17,7 +17,8 @@ const METAL := ["spanner", "bellows"]
 const MILLING := ["mill", "mill_back"]
 # A whole land floored, roofed and walled all over unpacks to about 3.3 MB, and a full crate on every tile to about
 # 4.2 MB. Squeezed, they're under 64 KB. A land of mixed crates everywhere squeezes less well, to about 200 KB, so the
-# welcome can be up to 1 MB squeezed. The host won't send a welcome that's more than either (see is_too_big).
+# welcome can be up to 1 MB squeezed. The host won't send a welcome that's more than either (see is_too_big). The mine's hill can grow far
+# past that, so all but the way in comes after it, in "hill" messages.
 const MOST_UNSQUEEZED_BYTES := 16777216
 const SQUEEZED_HEADER_BYTES := 5
 # What the welcome carries besides the land.
@@ -47,6 +48,10 @@ const KINDS := {
 	"kicked": {"from": [FROM_HOST], "fields": {}, "most_bytes": 16},
 	# {name: what they're doing} for the staff who are on. See Doings.
 	"doings": {"from": [FROM_HOST], "fields": {"of": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
+	# Some more of the mine's hill for whoever's just come in, and what's in its old shafts, with whether that's the last of it. They say
+	# they've got each. See Session._send_hills.
+	"hill": {"from": [FROM_HOST], "fields": {"hill": TYPE_DICTIONARY, "old": TYPE_DICTIONARY, "deposits": TYPE_DICTIONARY, "is_last": TYPE_BOOL}, "most_bytes": 262144, "squeezed": true},
+	"got_hill": {"from": [FROM_PLAYER], "fields": {}, "most_bytes": 16, "per_second": 60},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.
 const PLAIN_TYPES := [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_VECTOR2, TYPE_VECTOR2I, TYPE_RECT2I, TYPE_PACKED_INT32_ARRAY]

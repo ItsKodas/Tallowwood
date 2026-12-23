@@ -67,9 +67,11 @@ const TOWN_TURN := 4
 const RIDE_EYE_GLIDES := 10.0
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "hit", "tap", "says", "chat_line"]
+# Seconds that are enough for anything that glides or fades to be done.
+const AT_ONCE := 100.0
 const LIGHT_HINT := "Click to turn the flashlight %s"
 # What only works at the stop, refused in town with Homestead.AWAY.
-const STOP_KEYS := ["build_mode", "map", "craft", "private_seat"]
+const STOP_KEYS := ["build_mode", "craft", "private_seat"]
 # In the cab, all that works. The rest says Homestead.IN_THE_CAB, if it would have done something.
 const CAB_KEYS := ["phone", "phone_back", "backpack", "business", "turn_left", "turn_right", "zoom_in", "zoom_out"]
 const CAB_REFUSES := ["use_facing", "build_mode", "map", "craft", "sleep", "expressions", "turn", "off_hand", "private_seat", "place_freely"]
@@ -130,8 +132,8 @@ var _in_hands := []
 var _cursors := Cursors.new()
 var _tiredness := Tiredness.new()
 var panel: ChunkyPanel = null
-# The plan of the whole place from above. Hidden until M.
-var map := MapView.new()
+# The whole of wherever I am from above. Hidden until M.
+var map := BigMap.new()
 var build_mode: BuildMode
 # My character working through my jobs.
 var worker: Builder
@@ -186,7 +188,6 @@ var _mine_look := MineLook.new()
 var _dig_look := DigLook.new(_mine_look.hill)
 # Whether I've been in the dark since the game started, so the file that says I've been told of the setting is only read once.
 var _has_looked_told := false
-var _slab_look := SlabLook.new(_mine_look.hill)
 # Wal's cabs, drawn from state.taxi wherever I am, with what the view's seen of them (see CabLook.poses); the
 # strip over the hotbar while one waits where I am; the ride's black, over everything but news while I'm on the road; and F at
 # the cab at the rank.
@@ -295,7 +296,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _slab_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -336,12 +337,12 @@ func _ready() -> void:
 		for i in many:
 			worker.jobs.drop(from))
 	map.places = folks.all_places
-	map.shots = _shots
+	map.covers = _boxes_over_map
 	TreeMap.shots = _shots
 	map.closed.connect(func():
 		folks.keys.give_back(map)
 		hands.let_go()
-		screen.is_covered = false
+		_show_for_map()
 		_sounds.play("shut"))
 	_night.color = DARK
 	_night.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -409,6 +410,9 @@ func _ready() -> void:
 			if panel is BuyCard and Session.answer_tag == buy_tag(panel.display, panel.ask):
 				_heard_buy(why)
 			return
+		# The strip says these itself, as it's over the news.
+		if action in WedgeStrip.ASKS and panel is WedgeStrip:
+			return
 		_hear_drop(action, why)
 		if action == "store" and why != "" and panel is StockpilePanel:
 			panel.putting = ""
@@ -462,10 +466,9 @@ func _process(delta: float) -> void:
 	# Y waits for me on my own, as the menus do.
 	Session.wants_pause = around.has_menu() or around.arrival != null or panel is BusinessPanel or panel is SellPanel and panel.is_edit
 	screen.rests = not is_in
-	# The game goes on under the map, only the drawing stops. It starts again the frame the map goes, before it is drawn.
-	screen.is_covered = map.visible
 	for layer in [screen, _overlay, _tiredness, _night, hud, _guide, guide_card]:
 		layer.visible = is_in
+	_hide_under_map()
 	job_sheet.visible = job_sheet.visible and is_in
 	# The corner note is for the menus. In a game, Esc has the volumes.
 	_music_button.showing(not is_in)
@@ -474,7 +477,7 @@ func _process(delta: float) -> void:
 		screen.visible = true
 	_cursors.show_one(hands.cursor if is_in and _hands_free() and get_viewport().gui_get_hovered_control() in [null, map] else Cursors.ARROW)
 	_highway.is_loading = loading.is_busy
-	if not is_in or _needs_me():
+	if not is_in or _needs_me() or map.visible and (folks.is_riding() or map.place != folks.place):
 		map.close()
 	_tip_camera(delta if is_in else INF)
 	if not is_in:
@@ -491,12 +494,9 @@ func _process(delta: float) -> void:
 		return
 	var state := Session.state
 	var is_here := is_at_stop()
-	# Away, nothing at the stop can be built or looked at on the map.
-	if folks.is_away():
-		if build_mode.is_on:
-			build_mode.close()
-		if map.visible:
-			map.close()
+	# Away, nothing at the stop can be built.
+	if folks.is_away() and build_mode.is_on:
+		build_mode.close()
 	if _walls_are_old and is_here:
 		_walls_are_old = false
 		_houses.change()
@@ -560,14 +560,7 @@ func _process(delta: float) -> void:
 			_wild.step(delta)
 			_fields.step(state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)), state)
 		_weather.step(state, delta, _weather_luck)
-		_sky.underground = _mine_look.underground
-		_sky.wet = maxf(_weather.wet, _weather.cloud)
-		_sky.storm = _weather.storm
-		_sky.show_hour(state.hour)
-		_sky.step(delta)
-		_land.soak(_weather.ground)
-		_town.soak(_weather.ground)
-		_mine_look.soak(_weather.ground)
+		_light_world(delta)
 		if _signs_are_old and is_here:
 			_signs_are_old = false
 			_builds.show_signs(state)
@@ -590,7 +583,7 @@ func _process(delta: float) -> void:
 			_step_mine(delta)
 		else:
 			_step_town(delta, PersonLook.made == made)
-		_houses.open_all = build_mode.is_on
+		_houses.open_all = build_mode.is_on or map.lifts_roofs()
 		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else _town_folk.spots()), _sky.daylight())
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []
@@ -602,16 +595,16 @@ func _process(delta: float) -> void:
 			_crosses.show_all(state)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
-		screen.rain(WeatherView.rain_shown(_weather.wet) * (1.0 - _mine_look.underground), WeatherView.rain_density(_weather.heavy))
+		_show_weather()
 		screen.keep_rain_out(_houses.inside_picture, _shut)
-		screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut) * (1.0 - _mine_look.underground))
-		_hiding.thin_over(_thin_spots() if is_here and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
+		_hiding.thin_over(_thin_spots() if is_here and not map.visible and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
 		var cabs := {}
 		for look in _cab_looks:
 			if look.visible:
 				cabs[" cab " + look.drawing] = look.seen_spots()
-		_hiding.step(delta, _in_the_open(folks.seen_spots()), cabs)
+		# On the map everyone's marked over whatever they're under, so nothing thins for them.
+		_hiding.step(delta, {} if map.visible else _in_the_open(folks.seen_spots()), {} if map.visible else cabs)
 		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
@@ -624,6 +617,8 @@ func _process(delta: float) -> void:
 	_show_finding(delta)
 	# A radio plays on while the game waits behind the Esc menu. From town or the cab on the road none is heard.
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
+	map.step(delta)
+	screen.is_held = map.holds_still()
 	_look_at_middle()
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
@@ -825,7 +820,7 @@ func _hands_free() -> bool:
 
 # Something's happened to me, or someone wants me, so the map gets out of the way.
 func _needs_me() -> bool:
-	return map.visible and (folks.is_asleep() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
+	return map.visible and (folks.is_asleep() or folks.is_out() or folks.is_larking() or talk != null or around.showing != "" or around.arrival != null or around.notice.visible)
 
 
 
@@ -1103,6 +1098,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	# Everyone joins at the stop, with the camera where I keep it.
 	_draw_stop()
 	screen.turn_to(_wanted_turn)
+	_draw_whole_place()
 	folks.enter(spot, facing)
 	around.arrive()
 	found_view.start()
@@ -1141,13 +1137,28 @@ func _draw_stop() -> void:
 	_orders_are_old = true
 
 
+# All of the place that's on the map, drawn once where nobody sees it: behind the loading screen, or in the cab's black. The first time
+# everything's drawn takes a moment, and it'd be as the map opened.
+func _draw_whole_place() -> void:
+	var where := folks.place
+	if where == Mine.IN_MINE:
+		map.paint_ahead(folks.spot)
+		return
+	screen.rests = false
+	screen.look_from_above(BigMap.whole_tile(where, get_window().size), BigMap.TURNS[where])
+	var middle := BigMap.area_of(where).get_center()
+	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
+	RenderingServer.force_draw(false)
+	screen.look_from_above(0.0)
+
+
 # What's only at the stop, hidden while I'm in town or the mine.
 func _stop_parts() -> Array:
 	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _crosses, _highway, _no_parking, _car_parks]
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
-# and Builds, with the town's ground and people round it in town, and MineLook and SlabLook in the mine.
+# and Builds, with the town's ground and people round it in town, and MineLook in the mine.
 func show_place(where: String) -> void:
 	places_shown += 1
 	build_mode.close()
@@ -1184,9 +1195,9 @@ func show_place(where: String) -> void:
 		_mine_turn = Mine.TURN
 		_mine_look.arrive([folks.spot])
 		_dig_look.visible = true
-		_slab_look.arrive()
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
+	_draw_whole_place()
 	_look_at_middle()
 
 
@@ -1203,7 +1214,6 @@ func _leave_mine() -> void:
 		_sky.step(0.0)
 	screen.edge_people([], 0.0)
 	_radios.music.go_under(false, false)
-	_slab_look.leave()
 	mine_hands.let_go()
 
 
@@ -1225,7 +1235,7 @@ func _shown_turn() -> int:
 # In town, once a frame: the neon, the verandahs over me, the town's people about their day and the keepers saying hello, and
 # boots on the town's ground. may_make is whether a shape may be made this frame. Once the shops shut, no hello hangs on.
 func _step_town(delta: float, may_make: bool) -> void:
-	_town.step(folks.spot, _sky.lamps())
+	_town.step(folks.spot, _sky.lamps(), map.lifts_roofs())
 	for hello in _town_folk.step(delta, folks.spot, CabLook.view_now(Session.state, _since_clock), may_make):
 		_overlay.say_over(hello[0], hello[1])
 	if not Town.is_open(Session.state.hour):
@@ -1237,7 +1247,7 @@ func _step_town(delta: float, may_make: bool) -> void:
 # In the mine, once a frame.
 func _step_mine(delta: float) -> void:
 	_step_mine_dark(delta)
-	_step_mine_slabs(delta)
+	_step_mine_marks()
 
 
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
@@ -1249,6 +1259,7 @@ func _step_mine_dark(delta: float) -> void:
 	var finder := _finder_look.beam()
 	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
 	_mine_look.step(delta, us)
+	_mine_look.shine(folks.spot, folks.facing, Session.state.people[Session.me].get("light_on", false))
 	var dark := _mine_look.underground
 	screen.edge_people(us, dark)
 	var is_under := Mine.is_underground(folks.spot)
@@ -1261,9 +1272,8 @@ func _step_mine_dark(delta: float) -> void:
 			around.news.say(TOO_DARK, 8.0)
 
 
-# The slabs, and what's being done to them, and the tile of rock I mean, or where the lantern in my hand would go.
-func _step_mine_slabs(delta: float) -> void:
-	_slab_look.step(delta, mine_hands.people())
+# The tile of rock I mean, or where the lantern in my hand would go.
+func _step_mine_marks() -> void:
 	var marks := mine_hands.marks()
 	_dig_look.show_mark(marks[0], marks[1])
 
@@ -1273,15 +1283,20 @@ func _on_struck(what: Dictionary, is_hard: bool) -> void:
 	if is_hard:
 		_dig_look.clang(what.cell, what.side)
 	else:
-		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(Hill.at(what.cell), 0))
+		_dig_look.hit(what.cell, what.side, Mine.kind(what.cell), Session.state.mine.hits.get(what.cell, 0))
 
 
 # The hill's been dug, or a lantern's gone up or come down.
 func _hill_changed(change: Dictionary) -> void:
 	_mine_look.heard(change)
-	if folks.place != Mine.IN_MINE or not change.has("by") or not change.has("key"):
+	if folks.place != Mine.IN_MINE or not change.has("by"):
 		return
-	var cell := Hill.cell_of(change.key)
+	if change.has("gone") and change.breaks_in > 0:
+		_dig_look.broke_into(Rect2(Deposits.tiles(change.gone, change.was)).get_center())
+		around.news.say(DigHands.broke_in(change.by, change.breaks_in, change.into), 6.0)
+	if not change.has("key"):
+		return
+	var cell: Vector2i = change.key
 	if change.did in ["dig", "dug"] and change.by != Session.me:
 		folks.land(change.by)
 		var spot: Variant = folks.spot_of(change.by)
@@ -1290,13 +1305,13 @@ func _hill_changed(change: Dictionary) -> void:
 	if change.did == "dug":
 		_dig_look.dug(cell, change.was, change.breaks_in)
 		if change.breaks_in > 0:
-			around.news.say(DigHands.broke_in(change.by, change.breaks_in), 6.0)
+			around.news.say(DigHands.broke_in(change.by, change.breaks_in, change.into), 6.0)
 	elif change.did in ["hung", "taken"]:
 		folks.reach_for(change.by)
 
 
 # While my light's lit I face what the mouse is on, rock or ground, standing or walking. With the mouse on anything else I stay facing
-# the way I was, and after a moment of that, walking turns me as it does without a light. With the wedges out I face the slab. In the
+# the way I was, and after a moment of that, walking turns me as it does without a light. With the wedges out I face the deposit. In the
 # mine without a light, I still turn to the mouse, but only standing.
 func _aim_light(delta: float) -> void:
 	folks.has_light_out = not panel is WedgeStrip and _can_aim_light()
@@ -1304,7 +1319,7 @@ func _aim_light(delta: float) -> void:
 	_off_spot_for = 0.0 if lit_spot != null else _off_spot_for + delta
 	folks.aims_light = folks.has_light_out and _off_spot_for < OFF_SPOT_SECONDS
 	if panel is WedgeStrip:
-		folks.look_towards(Mine.FACES[panel.face].at, delta)
+		folks.look_towards(MineHands.middle_of(panel.first), delta)
 		_strike_wedges(delta)
 	elif folks.has_light_out:
 		# What I'm swinging at, or picking by hand, turns me itself.
@@ -1321,7 +1336,7 @@ func _light_spot() -> Variant:
 		return null
 	var is_in_mine := folks.place == Mine.IN_MINE
 	var at: Vector2 = _mine_look.under(screen.line_through(_pointer)) if is_in_mine else hands.ground_under.call(_pointer)
-	# Close to a slab I'm drawn over part of it, and rock behind me is still what's pointed at.
+	# Close to a wall I'm drawn over part of it, and rock behind me is still what's pointed at.
 	if hands.is_on_me() and not (is_in_mine and Mine.is_rock(Vector2i(at.floor()))):
 		return null
 	return at if at.distance_to(folks.spot) > Folks.AIMS_NEAR else null
@@ -1488,8 +1503,7 @@ func _on_changed(change: Dictionary) -> void:
 	if change.do in ["meal_order", "meal_orders"]:
 		_orders_are_old = true
 	if change.do == "mine" and folks.place == Mine.IN_MINE:
-		_slab_look.heard(change)
-		if change.get("did", "") in ["loose", "strike", "break"]:
+		if change.get("did", "") in ["strike", "collect", "collected"]:
 			folks.land(change.by)
 	if change.do == "finding" and not change.scenes.is_empty():
 		_finding_starts(change.scenes)
@@ -2771,8 +2785,7 @@ func _place_panel() -> void:
 
 
 # My backpack and crafting go under the clock and what I'm making, and above the hotbar, which stacks are dragged to. The top
-# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves. Only
-# with crafting folded away and the orders in the way does it stand beside them.
+# left corner stays put as crafting folds away and comes back, and as more's made, so what's under the mouse never moves.
 func _place_menu() -> void:
 	hud.make_way(0.0)
 	var top := hud.corner().end.y + Hud.GAP
@@ -2786,11 +2799,6 @@ func _place_menu() -> void:
 	panel.position = (space.position + (space.size - panel.fullest()) / 2.0).round()
 	panel.at_most = space.end.y - panel.position.y
 	panel.reset_size()
-	if is_nan(panel.stands_from):
-		var is_over: bool = orders_list.visible and not panel.shows_crafting and panel.get_rect().intersects(orders_list.get_rect())
-		var beside := orders_list.get_rect().end.x + Hud.GAP
-		panel.stands_from = beside if is_over and beside + panel.size.x <= space.end.x else 0.0
-	panel.position.x = maxf(panel.position.x, minf(panel.stands_from, space.end.x - panel.size.x))
 
 
 # Making food goes along the bottom, so the counter and the road stay in view. Walking off closes it, which frees the table
@@ -2802,13 +2810,13 @@ func _place_strip() -> void:
 	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip else PrepStrip.WIDE)
 
 
-# The wedges, for the slab I'm at. It closes once I walk off, or I'm not in the mine any more.
-func open_wedges(face: int) -> void:
-	_open(WedgeStrip.new(face, _sounds.play, mine_hands.people))
+# The wedges, for the deposit I'm at. It closes once I walk off, or I'm not in the mine any more.
+func open_wedges(first: Vector2i) -> void:
+	_open(WedgeStrip.new(first, _sounds.play, mine_hands.people))
 
 
 func _place_wedges() -> void:
-	if not mine_hands.is_in() or folks.spot.distance_to(Mine.FACES[panel.face].at) > Homestead.REACH + 0.4:
+	if not mine_hands.is_in() or Mine.deposit_at(panel.first) != panel.first or Mine.far_from_deposit(folks.spot, panel.first) > Homestead.REACH + 0.4:
 		close_panel()
 		return
 	_sit_strip(WedgeStrip.WIDE)
@@ -2872,10 +2880,10 @@ func _what_in_the_mine() -> Array:
 func _what_now() -> Array:
 	var state := Session.state
 	if mine_hands.is_in():
-		return _what_in_the_mine() if panel == null else []
+		return _what_in_the_mine() if panel == null and not map.visible else []
 	# Nothing to do at the stop from town or the cab, so no hint about it. At the rank, F hops in.
 	if folks.is_away():
-		return town_hands.hint() if panel == null else []
+		return town_hands.hint() if panel == null and not map.visible else []
 	if state.people[Session.me].asleep:
 		var here := Session.people_here()
 		var asleep := here.filter(func(name): return state.people[name].asleep).size()
@@ -2923,9 +2931,9 @@ func _what_now() -> Array:
 			var short := Carpentry.still_needs(Things.BUILDS[hands.what].cost, hands.has_of)
 			why = "%s You can still plan it" % short if short != "" else "%s, as a plan" % hands.name_to_place()
 		return [{"words": hands.name_to_place() if why == "" else why}] + _turns() + _tilts() + [{"key": "Esc"}, {"words": "Stop"}]
-	# Only plans are made from the map, so nothing else is offered there.
+	# Nothing's done from the map, so nothing else is offered there.
 	if map.visible:
-		return [Keys.part("build_mode"), {"words": "Build mode"}]
+		return [Keys.part("build_mode"), {"words": "Build mode"}] if is_at_stop() else []
 	if _picking_post != "":
 		var one: Dictionary = Session.state.get("staff", {}).get(_picking_post, {})
 		if one.is_empty() or not one.job in ["counter", "prep"]:
@@ -3704,8 +3712,11 @@ func _hear_map_key(event: InputEvent) -> void:
 	if event.is_action_pressed("map"):
 		toggle_map()
 	elif event.is_action_pressed("build_mode"):
-		map.close()
-		build_mode.open()
+		if folks.is_away():
+			hands.said.emit(Homestead.AWAY)
+		else:
+			map.close()
+			build_mode.open()
 	elif event.is_action_pressed("off_hand"):
 		take_over()
 		hands.pick_off_hand()
@@ -3991,17 +4002,80 @@ func _call_off_f() -> void:
 	hold_ring.stop()
 
 
-# I stand still while it's open. Placing carries on from it, as a plan, but moving and taking down need me there.
+# I stand still while it's open. It works wherever I am but in the cab.
 func toggle_map() -> void:
 	take_over()
 	if map.visible:
 		map.close()
-	elif Session.is_in():
+	elif Session.is_in() and not folks.is_riding():
 		hands.stop()
 		hands.let_go()
-		map.open(folks.spot)
+		mine_hands.let_go()
+		map.open(folks.place, folks.spot)
 		folks.keys.take(map)
+		_show_for_map()
 		_sounds.play("open_up")
+
+
+# What's on the screen over the map, for nobody on it to be hidden under.
+func _boxes_over_map() -> Array[Rect2]:
+	var out := hud.boxes()
+	out.append_array(around.news.boxes())
+	# A panel that was open stays open, over it.
+	for one: Control in [cab_strip, job_sheet, panel]:
+		if one != null and one.is_visible_in_tree():
+			out.append(one.get_global_rect())
+	return out
+
+
+# The stop's map and town's are the world itself, from straight above on a clear midday, and the mine's is painted over it. Nothing about the
+# world is changed for it that isn't set again every frame, so nothing can be left behind, and this puts it all right at once, as the map
+# opens and as it closes, however it closes: a paused game would stay as it was, and a frame could show half of each.
+func _show_for_map() -> void:
+	screen.is_covered = map.visible and not map.shows_world()
+	screen.is_held = false
+	_hide_under_map()
+	_aim_for_map()
+	# The light goes straight there, not round by way of the morning.
+	_sky.clear()
+	_houses.open_all = build_mode.is_on or map.lifts_roofs()
+	if Session.is_in():
+		_light_world(0.0)
+		# So long that every roof and wall is where it's going, not on its way there.
+		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else []), _sky.daylight())
+		_show_weather()
+		_show_night()
+
+
+# The map has its own names, and it's never dim for my being tired.
+func _hide_under_map() -> void:
+	for layer in [_overlay, _tiredness]:
+		layer.visible = Session.is_in() and not map.visible
+
+
+# Straight above the map's own spot while it shows the world, or the camera I play with.
+func _aim_for_map() -> void:
+	screen.look_from_above(map.tile if map.shows_world() else 0.0, map.turn())
+
+
+# The sun and the sky, and how wet the ground is: as they are, or as they'd be on a clear midday.
+func _light_world(seconds: float) -> void:
+	var is_map := map.shows_world()
+	_sky.underground = 0.0 if is_map else _mine_look.underground
+	_sky.wet = 0.0 if is_map else maxf(_weather.wet, _weather.cloud)
+	_sky.storm = 0.0 if is_map else _weather.storm
+	_sky.map_turn = map.turn() if is_map else -1
+	_sky.show_hour(BigMap.MIDDAY if is_map else Session.state.hour)
+	_sky.step(seconds)
+	for ground in [_land, _town, _mine_look]:
+		ground.soak(0.0 if is_map else _weather.ground)
+
+
+# The rain and the lightning. There's none on the map.
+func _show_weather() -> void:
+	var shown_here := 0.0 if map.shows_world() else 1.0 - _mine_look.underground
+	screen.rain(WeatherView.rain_shown(_weather.wet) * shown_here, WeatherView.rain_density(_weather.heavy))
+	screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut) * shown_here)
 
 
 # Eighths of a turn, 1 for E: a corner view, then straight on to a side, then the next corner. The last picture is held for a
@@ -4069,6 +4143,7 @@ func _tip_camera(seconds: float) -> void:
 
 
 func _look_at_middle() -> void:
+	_aim_for_map()
 	var middle := _middle()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
 
@@ -4080,6 +4155,8 @@ func tray_counts() -> Callable:
 
 # Where the camera looks, on the ground.
 func _middle() -> Vector2:
+	if map.shows_world():
+		return map.looks_at()
 	var arrival := around.arrival
 	if arrival != null:
 		return arrival.eye

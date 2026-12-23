@@ -4,8 +4,10 @@
 #define UNDERGROUND_INCLUDED
 
 global uniform float underground;
-// One dot a cell of the mine, 1 where it's rock, as Mine.is_rock has it. Off the edge it's rock too.
+// What each cell of the mine round me is made of, a dot each from the cell mine_from on, as Mine.picture has it: 0 is floor. Off the edge it's
+// all rock.
 global uniform sampler2D mine_rock;
+global uniform ivec2 mine_from;
 
 // Only the game's own cameras leave this layer out (see PixelScreen), so little pictures drawn in a world of their own, which are
 // made once and kept, are never dark.
@@ -25,11 +27,14 @@ vec3 faces(vec3 normal, mat4 to_world) {
 	return underground > 0.0 ? (to_world * vec4(normal, 0.0)).xyz : vec3(0.0);
 }
 
+// Whether there's a dot for a cell, this many along and down from mine_from.
+bool is_in_window(ivec2 at) {
+	return all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, textureSize(mine_rock, 0)));
+}
+
 bool is_mine_rock(ivec2 cell) {
-	if (any(lessThan(cell, ivec2(0))) || any(greaterThanEqual(cell, textureSize(mine_rock, 0)))) {
-		return true;
-	}
-	return texelFetch(mine_rock, cell, 0).r > 0.5;
+	ivec2 at = cell - mine_from;
+	return !is_in_window(at) || texelFetch(mine_rock, at, 0).r > 0.002;
 }
 
 // Whether a line crosses no rock, cell by cell, as Mine.clear_line has it. A line through the very corner where two rocks meet

@@ -173,13 +173,17 @@ func test_hands_stand_down_in_town(t):
 	t.eq(main.hands.usable(), 0, "nothing at the stop to use from town")
 	t.eq(main.hands.seat_beside(), 0, "")
 	t.eq(main.hands.bell_behind(), 0, "")
-	for key in [KEY_B, KEY_M, KEY_C]:
+	for key in [KEY_B, KEY_C]:
 		press(key)
 	await frames()
 	t.eq(asked, [], "nothing asked of the session")
-	t.ok(not main.build_mode.is_on and not main.map.visible and main.crafting() == null, "no build mode, map or crafting")
-	t.ok(said.count(Homestead.AWAY) >= 3, "each key says why: %s" % [said])
-	# The phone, the backpack and Y still work.
+	t.ok(not main.build_mode.is_on and main.crafting() == null, "no build mode or crafting")
+	t.ok(said.count(Homestead.AWAY) >= 2, "each key says why: %s" % [said])
+	# The map, the phone, the backpack and Y still work.
+	press(KEY_M)
+	t.ok(main.map.visible and main.map.place == Town.IN_TOWN, "town's map")
+	press(KEY_M)
+	t.ok(not main.map.visible, "and shut again")
 	press(KEY_I)
 	t.ok(main.panel is CharacterPanel, "the backpack")
 	press(KEY_I)

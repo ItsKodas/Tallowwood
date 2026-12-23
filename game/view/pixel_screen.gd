@@ -15,6 +15,8 @@ const ZOOMS := [7.0, 9.0, 11.5, 15.0, 20.0, 27.0]
 const START := 15.0
 # Looking straight down shows about half as much land top to bottom, so there are two more steps out, each this much more.
 const TOP_DOWN_STEP := 1.35
+# From a corner, this many quarter turns more has the tiles square to the screen. See _square_eighth.
+const SQUARES := -0.5
 # The layer nothing's on, that only the game's own cameras leave out: it's how the shaders tell them from a little picture's, which is
 # never dark because I'm down the mine. NOT_IN_PICTURES in underground.gdshaderinc.
 const NOT_IN_PICTURES := 20
@@ -25,6 +27,12 @@ var rests := false:
 	set(value):
 		if rests != value:
 			rests = value
+			_set_updating()
+# The picture there is stays up a moment longer, as it's all in view and hardly moving: see BigMap.holds_still.
+var is_held := false:
+	set(value):
+		if is_held != value:
+			is_held = value
 			_set_updating()
 # The map covers it, so it isn't drawn. Apart from rests, so nothing else can undo it.
 var is_covered := false:
@@ -52,6 +60,10 @@ var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
 # How far towards straight down, from 0 to 1.
 var _tip := 0.0
+# For the map: how many small pixels a tile is, looking straight down, or 0 for the camera I play with. That one goes on being turned and
+# tipped underneath, so it's as it was once the map goes. _above_turn is which way up the map is.
+var _above := 0.0
+var _above_turn := 0
 
 
 func _init() -> void:
@@ -93,7 +105,7 @@ func _ready() -> void:
 
 
 func _set_updating() -> void:
-	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered else SubViewport.UPDATE_ALWAYS
+	world.render_target_update_mode = SubViewport.UPDATE_DISABLED if rests or is_covered or is_held else SubViewport.UPDATE_ALWAYS
 
 
 # Which way the camera looks, in eighths of a turn about the vertical. It's only this PC's view: nothing in the world
@@ -109,17 +121,39 @@ func turn_to(turn: int) -> void:
 # The camera partway round, in eighths of a turn, while everything else stays at Iso.turn. turn_to finishes it.
 func glide(turns: float) -> void:
 	Iso.camera_turns = turns
-	_camera.basis = Iso.camera_basis_at(turns)
+	_aim()
+
+
+# Straight down for the map, or as I play. The map's own way round is none of Iso's business, but how steep it is is: Houses cuts nothing
+# away for a camera that's right overhead.
+func _aim() -> void:
+	Iso.slope = Iso.TOP_DOWN if is_for_map() else lerpf(Iso.SLOPE, Iso.TOP_DOWN, _tip)
+	_camera.basis = Iso.camera_basis_at(_above_turn, Iso.TOP_DOWN, SQUARES) if is_for_map() else Iso.camera_basis_at(Iso.camera_turns)
 	_walls_camera.basis = _camera.basis
 	# For what goes thin or is cut away in front of me. See thin.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+
+
+# The map's camera: straight above, square to the tiles, with this many small pixels to a tile, and a corner view's turn for which way up it
+# is. 0 for the tile puts back the camera I play with, just as it was.
+func look_from_above(tile: float, turn := 0) -> void:
+	if _above == tile and _above_turn == turn:
+		return
+	_above = tile
+	_above_turn = turn
+	_aim()
+	if is_inside_tree():
+		_fit()
+
+
+func is_for_map() -> bool:
+	return _above > 0.0
 
 
 # From 0, as we play, to 1, straight down and square to the tiles. Past halfway the tiles count as square.
 func tip(amount: float) -> void:
 	var was_square := is_square()
 	_tip = clampf(amount, 0.0, 1.0)
-	Iso.slope = lerpf(Iso.SLOPE, Iso.TOP_DOWN, _tip)
 	Iso.eighth = _square_eighth() * _tip
 	_zoom = mini(_zoom, zooms().size() - 1)
 	glide(Iso.camera_turns)
@@ -130,7 +164,7 @@ func tip(amount: float) -> void:
 # From a corner, looking down turns an eighth back, anticlockwise, half a quarter, to have the tiles square, and from the
 # first view that leaves the highway along the bottom. Straight on they already are.
 func _square_eighth() -> float:
-	return -0.5 if posmod(Iso.turn, 2) == 0 else 0.0
+	return SQUARES if posmod(Iso.turn, 2) == 0 else 0.0
 
 
 func is_square() -> bool:
@@ -265,7 +299,7 @@ func _fit() -> void:
 	world.size = small.max(Vector2i.ONE * 16)
 	_walls.size = world.size
 	_walls_picture.size = world.size
-	_each_unit = Iso.pixels_per_unit(window.y / SHRINK, zooms()[_zoom], is_square())
+	_each_unit = _above if is_for_map() else Iso.pixels_per_unit(window.y / SHRINK, zooms()[_zoom], is_square())
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size

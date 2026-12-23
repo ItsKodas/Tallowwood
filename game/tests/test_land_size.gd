@@ -105,22 +105,6 @@ func test_filling_a_shelf_keeps_whats_worked_out(t):
 	t.ok(land.in_the_way() != blocked, "worked out again once it's moved")
 
 
-# The map only draws the ground again when a build's put down, moved or taken up.
-func test_the_map_ground_only_redraws_when_builds_move(t):
-	var map := MapView.new()
-	var crate := {"what": "crate", "cell": Vector2i(30, 6), "turn": 0, "left": 0, "slots": []}
-	map._under_places = {5: Plot.place_of(crate)}
-	map._is_under_stale = false
-	map._on_changed({"do": "build", "id": 5, "build": crate.merged({"slots": [["timber", 3]]}, true)})
-	t.eq(map._is_under_stale, false, "filled")
-	map._on_changed({"do": "build", "id": 5, "build": crate.merged({"cell": Vector2i(31, 6)}, true)})
-	t.eq(map._is_under_stale, true, "moved")
-	map._is_under_stale = false
-	map._on_changed({"do": "build", "id": 5, "build": null})
-	t.eq(map._is_under_stale, true, "taken up")
-	map.free()
-
-
 # Each player's view works out what's in the way again the same way, only when a build's put down, moved or taken up.
 func test_the_view_only_works_out_the_way_again_when_builds_move(t):
 	var folks := Folks.new()

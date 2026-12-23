@@ -36,10 +36,6 @@ var view := Rect2(0, FROM, WIDE, TALL)
 
 func _init() -> void:
 	super()
-	# It's small, and it only draws what's shown.
-	draws_under = false
-	visible = true
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	clip_contents = true
 	# It fills the room the app gives it, and never holds the phone bigger than that.
 	custom_minimum_size = Vector2(WIDE, TALL) * 2.0
@@ -177,8 +173,8 @@ func _draw() -> void:
 		_fill(Rect2(x, NO_PARKING_FROM, 1.0, GRAVEL_TO - NO_PARKING_FROM), Color(KEPT_CLEAR, 0.45))
 	_draw_no_parking(marks_now())
 	for id in state.builds:
-		_draw_build(state.builds[id], false)
-	_draw_pieces(state.walls, state.floors, false)
+		_draw_build(state.builds[id])
+	_draw_pieces(state.walls, state.floors)
 	_draw_edge()
 	_draw_pointing(state)
 	draw_set_transform(Vector2.ZERO)

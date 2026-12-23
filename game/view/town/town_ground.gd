@@ -155,10 +155,11 @@ func soak(amount: float) -> void:
 # Once a frame. Inside a shop its verandah and board go, as its walls in front do, so the room can be seen, and the neon on
 # Ray's front goes with it. So does the closed front beside Col's or Dot's: it's under the same roof, which comes off both. A
 # string of bunting goes with the front it's tied to, or its end would hang in the air. All the neon glows at night.
-func step(me: Vector2, lamps: float) -> void:
+# lifts_all is for looking into every shop on the map.
+func step(me: Vector2, lamps: float, lifts_all := false) -> void:
 	var mine: Array = _fronts.keys().filter(func(rect: Rect2i) -> bool: return Rect2(rect).has_point(me))
 	for rect: Rect2i in _fronts:
-		_fronts[rect].visible = not mine.any(func(one: Rect2i) -> bool: return one.grow(1).intersects(rect))
+		_fronts[rect].visible = not lifts_all and not mine.any(func(one: Rect2i) -> bool: return one.grow(1).intersects(rect))
 		if _strings.has(rect):
 			_strings[rect].visible = _fronts[rect].visible
 	if _glow != null:

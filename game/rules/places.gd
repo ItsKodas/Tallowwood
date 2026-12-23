@@ -5,16 +5,16 @@ extends RefCounted
 # far enough apart that nothing in one is in reach of another, and each is drawn in its own cells. Anything that asks which place
 # someone's in, or whether a spot or an action belongs there, asks here, so a new place is a new row.
 #
-# offset is how far along the host's map it is, and size how big, in tiles. The stop has no size: it's wherever isn't one of the others.
+# offset is where on the host's map its cell 0, 0 is, and area the cells it covers. The stop has no area: it's wherever isn't one of the others.
 # Nobody walks in the cab, so no spot sent from there is any good. blocked gives what can't be walked through, for the places nobody
 # builds in. Town's never changes, and the mine's does as it's dug (see Mine.open_up). arrives is where people land, in the place's own cells. too is what can be done there besides
 # Homestead.ANYWHERE, and away what someone's told who asks for anything else.
 static var _ALL := {
 	Town.STOP: {"offset": Vector2.ZERO},
 	Town.RIDING: {"offset": Town.RIDING_SPOT, "too": Homestead.RIDING_TOO, "away": Homestead.IN_THE_CAB},
-	Town.IN_TOWN: {"offset": Town.OFFSET, "size": Town.SIZE, "blocked": Town.blocked, "arrives": Town.ARRIVES,
+	Town.IN_TOWN: {"offset": Town.OFFSET, "area": Rect2i(Vector2i.ZERO, Town.SIZE), "blocked": Town.blocked, "arrives": Town.ARRIVES,
 		"too": Homestead.IN_TOWN_TOO, "away": Homestead.AWAY},
-	Mine.IN_MINE: {"offset": Mine.OFFSET, "size": Mine.SIZE, "blocked": Mine.blocked, "arrives": Mine.ARRIVES,
+	Mine.IN_MINE: {"offset": Mine.OFFSET, "area": Mine.AREA, "blocked": Mine.blocked, "arrives": Mine.ARRIVES,
 		"too": Digging.ACTIONS + Homestead.IN_MINE_TOO, "away": Homestead.AWAY},
 }
 
@@ -25,7 +25,7 @@ static func knows(place: Variant) -> bool:
 
 # Whether it's somewhere to walk about, and so to draw: not the cab.
 static func is_walked(place: String) -> bool:
-	return place == Town.STOP or _ALL.get(place, {}).has("size")
+	return place == Town.STOP or _ALL.get(place, {}).has("area")
 
 
 # Where on the host's map a spot in the place's own cells is, and back.
@@ -45,7 +45,7 @@ static func has_spot(place: String, sim: Vector2) -> bool:
 # The place a spot on the host's map is in.
 static func place_at(sim: Vector2) -> String:
 	for place: String in _ALL:
-		if _ALL[place].has("size") and Rect2(_ALL[place].offset, Vector2(_ALL[place].size)).has_point(sim):
+		if _ALL[place].has("area") and Rect2(_ALL[place].area).has_point(sim - _ALL[place].offset):
 			return place
 	return Town.RIDING if sim.distance_to(Town.RIDING_SPOT) < 1.0 else Town.STOP
 
