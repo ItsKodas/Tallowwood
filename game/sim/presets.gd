@@ -67,7 +67,8 @@ static func title(which: String) -> String:
 	return CALLED % LIST[which].name
 
 
-# This one as a save that Session.host opens, but with nowhere to be written. player is who's to have spent the points on what's been researched: the one hosting it.
+# This one as a save that Session.host opens, but with nowhere to be written. player is who's to have spent the points on
+# what's been researched: the one hosting it.
 static func save_of(which: String, player: String) -> Dictionary:
 	return Presets.new().build(which, player)
 

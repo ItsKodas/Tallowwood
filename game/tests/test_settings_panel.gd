@@ -41,10 +41,13 @@ func _esc() -> InputEventKey:
 
 func test_esc_panel_is_short(t):
 	await open_main()
+	# Only while the menu's made: land without a path is a test stop, which has other words.
+	Session._save_path = TEST_FOLDER + "land_test.save"
 	main.around.press_esc()
+	Session._save_path = ""
 	await frames(2)
 	var words := _words(main.around._menu)
-	var wanted := ["Keep playing", "Settings", "Invite friends", "Save and leave"]
+	var wanted := ["Keep playing", "Settings", "Players", "Invite friends", "Save and leave"]
 	if Session.state.place_name != "":
 		wanted.push_front(Session.state.place_name)
 	if Session.is_paused():

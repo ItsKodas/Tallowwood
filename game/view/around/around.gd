@@ -202,8 +202,8 @@ func _can_open_console() -> bool:
 	return showing == "title" or Session.is_in() and Session.is_host() and showing == "" and arrival == null
 
 
-# For the console: opens a stop part way through the game (Presets) to test, on my own as whoever I play as. Whatever I'm playing is saved and
-# left first, as from the Esc menu. Gives what to say.
+# For the console: opens a stop part way through the game (Presets) to test, on my own as whoever I play as. Whatever I'm playing is
+# left first, as from the Esc menu, so it's saved unless it's another of these. Gives what to say.
 func _open_preset(which: String) -> String:
 	if Session.is_in() and not Session.is_alone():
 		return PRESET_FRIENDS
