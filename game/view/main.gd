@@ -4023,8 +4023,9 @@ func toggle_map() -> void:
 func _boxes_over_map() -> Array[Rect2]:
 	var out := hud.boxes()
 	out.append_array(around.news.boxes())
-	for one: Control in [cab_strip, job_sheet]:
-		if one.is_visible_in_tree():
+	# A panel that was open stays open, over it.
+	for one: Control in [cab_strip, job_sheet, panel]:
+		if one != null and one.is_visible_in_tree():
 			out.append(one.get_global_rect())
 	return out
 
