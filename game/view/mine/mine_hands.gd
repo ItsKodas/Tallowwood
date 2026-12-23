@@ -200,7 +200,7 @@ func _f_hint(now: Dictionary) -> Array:
 	var words := ""
 	match _stage():
 		Slabs.CLEAR, Slabs.BREAK:
-			if _folks.held != Things.PICKAXE:
+			if Things.kind_of(_folks.held) != Things.PICKAXE:
 				return [{"words": NEEDS_PICKAXE}]
 			words = CLEAR_IT if _stage() == Slabs.CLEAR else BREAK_IT
 		Slabs.READ:
@@ -229,7 +229,7 @@ func _click_hint() -> Array:
 		if hang.is_empty() or hang.why != "":
 			return []
 		return [{"words": DigHands.STAND_IT if hang.way == Lanterns.STANDS else DigHands.HANG_IT}]
-	if _folks.held != Things.PICKAXE:
+	if Things.kind_of(_folks.held) != Things.PICKAXE:
 		return []
 	if dig.is_bare():
 		return [{"words": Digging.SLABS_COME.trim_suffix(".")}]
@@ -253,7 +253,7 @@ func marks() -> Array:
 	if _folks.held == Lanterns.ITEM:
 		var hang := dig.would_hang(_at())
 		return [hang.get("mark", {}), hang.get("why", "") != ""]
-	return [dig.meant if _folks.held == Things.PICKAXE and (_means_rock() or dig.is_bare()) else {}, not dig.can_dig()]
+	return [dig.meant if Things.kind_of(_folks.held) == Things.PICKAXE and (_means_rock() or dig.is_bare()) else {}, not dig.can_dig()]
 
 
 # Where the mouse is, or null while it's on something that isn't the mine. See rock_under.
@@ -319,7 +319,7 @@ func _do_next() -> bool:
 	var slab := _slab()
 	match _stage():
 		Slabs.CLEAR, Slabs.BREAK:
-			if _folks.held == Things.PICKAXE:
+			if Things.kind_of(_folks.held) == Things.PICKAXE:
 				_wants_one = true
 			else:
 				said.emit(NEEDS_PICKAXE + ".")
@@ -352,9 +352,9 @@ func press(is_down: bool) -> void:
 	if _folks.held == Lanterns.ITEM:
 		_press_lantern()
 		return
-	if _folks.held == Things.PICKAXE and _means_rock():
+	if Things.kind_of(_folks.held) == Things.PICKAXE and _means_rock():
 		_digs = true
-	elif _folks.held == Things.PICKAXE and dig.is_bare():
+	elif Things.kind_of(_folks.held) == Things.PICKAXE and dig.is_bare():
 		if dig.is_near():
 			struck.emit(dig.meant, true)
 		said.emit(Digging.SLABS_COME)
@@ -412,7 +412,7 @@ func _tell_enough() -> void:
 
 # As Hands does it at the stop: the swing starts, lands part way, and goes on to the next while the button or a key's held.
 func _step_pickaxe(seconds: float) -> void:
-	var has_pickaxe := _folks.held == Things.PICKAXE
+	var has_pickaxe := Things.kind_of(_folks.held) == Things.PICKAXE
 	var by_f := _folks.keys.are_free() and Input.is_action_pressed("use_facing")
 	_f_digs = _f_digs and by_f
 	if not by_f:

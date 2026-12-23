@@ -51,6 +51,11 @@ static func count(person: Dictionary, item: String) -> int:
 	return Bag.count(everything(person), item)
 
 
+# Whether they've a tool of this kind on them, copper or bronze.
+static func has_tool(person: Dictionary, kind: String) -> bool:
+	return Things.of_kind(kind).any(func(item): return count(person, item) > 0)
+
+
 # First onto stacks of the same thing, in the hotbar and then the backpack. Then into empty hotbar slots, then empty backpack
 # slots. Gives back how many didn't fit.
 static func put(person: Dictionary, item: String, many: int, like: Dictionary = {}) -> int:

@@ -25,6 +25,16 @@ const COPPER := Color("dd7f4e")
 const COPPER_SHADE := Color("a8542f")
 const COPPER_SHINE := Color("ffb98a")
 const COPPER_GREEN := Color("5fae8c")
+# Yellow beside copper's orange, and the handles of what's made of it are darker, so the two are told apart in a hand and a bag.
+const BRONZE := Color("d9ac38")
+const BRONZE_SHADE := Color("8f6a20")
+const BRONZE_SHINE := Color("fff0a2")
+# As it comes out of the mould, dull and not sharp yet.
+const ROUGH := Color("c2953c")
+const ROUGH_SHADE := Color("86652a")
+const TIN := Color("c4ced6")
+const TIN_SHADE := Color("8493a3")
+const TIN_SHINE := Color("f2f7fb")
 
 
 # Piles this many into a space, from the bottom up, with room left for a full stack. The front is towards z 0.
@@ -94,6 +104,15 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# On a shelf a rail of towels goes at the front, or the board above it hides all but its feet.
 			var back := most.z * by * 0.5 if item == "tea_towels" and by < 0.9 else across.z * 0.5
 			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, back), by)
+		"pickaxe_mould", "axe_mould", "scythe_mould", "rough_pickaxe", "rough_axe", "rough_scythe":
+			# One to a slot, lying flat, as big as fits but no bigger than itself.
+			var most := MOULD if item in Things.MOULDS else ROUGH_SIZE
+			var by := minf(minf(minf(across.x / most.x, across.y / most.y), across.z / most.z) * 0.92, 1.0)
+			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
+			if item in Things.MOULDS:
+				mould(blocks, item, foot, by)
+			else:
+				rough_tool(blocks, item, foot, by)
 		Things.HOE:
 			var foot := space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5)
 			var long := minf(across.y, 0.9)
@@ -206,6 +225,43 @@ static func bell(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
 	# The button.
 	blocks.tube(foot + Vector3.UP * 0.17 * by, 0.04 * by, 0.012 * by, 0.012 * by, Paint.STEEL, 5)
 	blocks.lump(foot + Vector3.UP * 0.225 * by, Vector3(0.05, 0.035, 0.05) * by, BRASS_SHINE, 6)
+
+
+# The heads of tools, lying flat as they come out of a mould and seen from above, each a box: across, deep, how wide and how deep it
+# is, which way it's turned, and whether it's the edge that's sharpened.
+const HEADS := {
+	"pickaxe": [[0.0, 0.02, 0.13, 0.13, 0.0, false], [-0.14, 0.03, 0.18, 0.09, 0.25, false], [0.14, 0.03, 0.18, 0.09, -0.25, false],
+		[-0.25, 0.09, 0.1, 0.07, 0.6, true], [0.25, 0.09, 0.1, 0.07, -0.6, true]],
+	"axe": [[-0.13, 0.0, 0.12, 0.13, 0.0, false], [0.0, 0.0, 0.18, 0.18, 0.0, false], [0.13, 0.0, 0.1, 0.27, 0.0, true]],
+	"scythe": [[-0.22, 0.08, 0.09, 0.14, 0.0, false], [-0.13, 0.0, 0.18, 0.1, 0.6, false], [0.03, -0.05, 0.18, 0.09, 0.05, true], [0.18, 0.0, 0.17, 0.07, -0.6, true]],
+}
+# How big a mould is, and how much room a rough tool takes up, at full size.
+const MOULD := Vector3(0.64, 0.13, 0.44)
+const ROUGH_SIZE := Vector3(0.62, 0.1, 0.34)
+const CLAY := Color("c98f68")
+const CLAY_SHADE := Color("96603f")
+const CLAY_HOLLOW := Color("4a2a20")
+
+
+# A tool's head lying flat with its middle at at, by times as big and thick up. The edge is painted in its own colour.
+static func head(blocks: Blocks, kind: String, at: Vector3, thick: float, color: Color, edge: Color, by := 1.0, turn := Basis.IDENTITY) -> void:
+	for one: Array in HEADS[kind]:
+		# The edge stands a hair lower, so where they cross neither flickers.
+		var high := thick * (0.9 if one[5] else 1.0)
+		blocks.box(at + turn * Vector3(one[0] * by, high / 2.0, one[1] * by), Vector3(one[2] * by, high, one[3] * by), edge if one[5] else color, turn * Basis(Vector3.UP, one[4]))
+
+
+# One of Bert's clay moulds at foot, with the shape of its tool hollowed out of the top.
+static func mould(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	blocks.box(foot + turn * (Vector3(0.0, MOULD.y * 0.42, 0.0) * by), Vector3(MOULD.x, MOULD.y * 0.84, MOULD.z) * by, CLAY_SHADE, turn)
+	blocks.box(foot + turn * (Vector3(0.0, MOULD.y * 0.6, 0.0) * by), Vector3(MOULD.x - 0.03, MOULD.y * 0.7, MOULD.z - 0.03) * by, CLAY, turn)
+	head(blocks, Bronze.kind_of(item), foot + turn * (Vector3(0.0, MOULD.y * 0.96, 0.0) * by), 0.012 * by, CLAY_HOLLOW, CLAY_HOLLOW, by, turn)
+
+
+# A tool as it comes out of one: a dull head with a lump still on it where the bronze went in.
+static func rough_tool(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	head(blocks, Bronze.kind_of(item), foot, ROUGH_SIZE.y * 0.7 * by, ROUGH, ROUGH_SHADE, by, turn)
+	blocks.box(foot + turn * (Vector3(0.02, ROUGH_SIZE.y * 0.8, 0.02) * by), Vector3(0.07, 0.03, 0.06) * by, ROUGH_SHADE, turn)
 
 
 # Hillcrest's crockery or tea towels, at foot and by times as big, the front to -z before it's turned.
@@ -491,6 +547,13 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 				blocks.tube(at + off - Vector3.UP * size.y * 0.3, size.y * 0.6, size.x * 0.24, size.x * 0.24, color, 6)
 			else:
 				blocks.box(at + off + Vector3.DOWN * size.y * 0.1, size * Vector3(0.75, 0.35, 0.5), color, Basis(Vector3.UP, number * 0.9))
+			return
+		"tin_bits":
+			# Bent offcuts of pewter, thin and pale, with a curl of a rim among them.
+			var color: Color = [TIN, TIN_SHADE, TIN_SHINE][number % 3]
+			blocks.box(at + off + Vector3.DOWN * size.y * 0.15, size * Vector3(0.8, 0.22, 0.5), color, Basis(Vector3.UP, number * 1.1) * Basis(Vector3.BACK, 0.25 * (number % 2)))
+			if number % 3 == 0:
+				blocks.tube(at + off - Vector3.UP * size.y * 0.2, size.y * 0.42, size.x * 0.26, size.x * 0.3, color, 7)
 			return
 		"copper_ore":
 			# Broken rock, with copper showing in it, some still bright and most gone green, so a heap's never taken for stone.

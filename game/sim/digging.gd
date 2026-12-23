@@ -210,7 +210,7 @@ func _on_rock(name: String, action: String, args: Dictionary) -> String:
 # A swing at a tile. Everyone's swings at it add up. One that lands a moment after it's gone does nothing.
 func _dig(name: String, cell: Vector2i) -> String:
 	var home := _home()
-	if Carry.count(home.state.people[name], Things.PICKAXE) <= 0:
+	if not Carry.has_tool(home.state.people[name], Things.PICKAXE):
 		return NEEDS_PICKAXE
 	# They're made already, unless someone's just been put here and swung before the next step.
 	while _make_one_near(Vector2(cell) + Vector2.ONE * 0.5, 1.0):
@@ -339,7 +339,7 @@ static func _by(slab: Dictionary, name: String) -> Dictionary:
 # A swing of a pickaxe, at the loose rock on the front or what's come away.
 func _hit(name: String, on_face: int, slab: Dictionary) -> String:
 	var home := _home()
-	if Carry.count(home.state.people[name], Things.PICKAXE) <= 0:
+	if not Carry.has_tool(home.state.people[name], Things.PICKAXE):
 		return NEEDS_PICKAXE
 	var doing := Slabs.stage(slab, _shape(on_face, slab))
 	if not doing in [Slabs.CLEAR, Slabs.BREAK] or home.is_too_soon(name):

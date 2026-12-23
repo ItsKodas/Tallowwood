@@ -25,7 +25,6 @@ const SELLS_WITHIN := 10.0
 const MOST_KEPT := 999
 # The most tills one till_news can name: more than any plot has.
 const TILL_NEWS_MOST := 200
-const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
 # A little early is only the connection.
@@ -1575,15 +1574,14 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or not Things.is_a_tool(bar[slot].item):
 		return NONSENSE
 	var tool: String = bar[slot].item
-	var most := SWEEP if tool == Things.SCYTHE else 1
-	if cells.is_empty() or cells.size() > most or not cells.all(func(cell): return cell is Vector2i):
+	if cells.is_empty() or cells.size() > Things.sweep_of(tool).many or not cells.all(func(cell): return cell is Vector2i):
 		return NONSENSE
 	if is_too_soon(name):
 		return ""
 	var why := ""
 	var is_first := true
 	for cell: Vector2i in cells:
-		if not state.wild.has(cell) or not tool in Things.WILD[state.wild[cell]].tools:
+		if not state.wild.has(cell) or not Things.kind_of(tool) in Things.WILD[state.wild[cell]].tools:
 			continue
 		if Plot.far_from(_spots[name], Rect2i(cell, Vector2i.ONE)) > REACH + REACH_SLACK:
 			why = TOO_FAR
@@ -1591,17 +1589,17 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 		if not is_clear_to(_spots[name], Rect2i(cell, Vector2i.ONE), in_the_way()):
 			why = BEHIND_WALL
 			continue
-		var said := _hit(name, cell, is_first)
+		var said := _hit(name, cell, tool, is_first)
 		is_first = false
 		why = said if said != "" else why
 	return why
 
 
-func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
+func _hit(name: String, cell: Vector2i, tool: String, is_first: bool) -> String:
 	var what: String = state.wild[cell]
 	var kind: Dictionary = Things.WILD[what]
 	var hits: int = state.dents.get(cell, 0) + 1
-	if hits < kind.hits:
+	if hits < Things.swings(what, tool):
 		change({"do": "dent", "cell": cell, "hits": hits})
 		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
 		return ""

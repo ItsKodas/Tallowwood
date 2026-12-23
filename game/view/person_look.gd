@@ -243,6 +243,7 @@ const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
 const HELD_LANTERN := 0.7
+const HELD_MOULD := 0.8
 const BOX_CARD := Color("b98a55")
 const BOX_TAPE := Color("d9c08f")
 const BOX_CARD_ALT := Color("8a5f3a")
@@ -289,6 +290,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"copper_sheets":
 			piece = Vector3(0.36, 0.025, 0.26)
 			most = 1
+		"pickaxe_mould", "axe_mould", "scythe_mould", "rough_pickaxe", "rough_axe", "rough_scythe":
+			# Held out flat in both hands, tipped up a little so what it is can be seen.
+			piece = Vector3(0.5, 0.2, 0.3)
+			most = 1
+			many = 1
 		"glass":
 			piece = Vector3(0.36, 0.22, 0.035)
 			is_deep = true
@@ -361,6 +367,10 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
 				"crockery", "tea_towels":
 					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
+				"pickaxe_mould", "axe_mould", "scythe_mould":
+					GoodsLook.mould(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
+				"rough_pickaxe", "rough_axe", "rough_scythe":
+					GoodsLook.rough_tool(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:
@@ -441,8 +451,8 @@ static func _make_tool(what: String) -> Mesh:
 		var turn := Basis(Vector3.RIGHT, -PI / 2.0)
 		GoodsLook.watering_can(blocks, -(turn * GoodsLook.CAN_GRIP), 1.0, turn, GoodsLook.COPPER if what == Things.COPPER_CAN else Paint.STEEL)
 		return blocks.mesh(Blocks.person())
-	if what == Things.SCYTHE:
-		_scythe(blocks)
+	if Things.kind_of(what) == Things.SCYTHE:
+		_scythe(blocks, what)
 		return blocks.mesh(Blocks.person())
 	var long: float = {"hammer": 0.42, "saw": 0.16, "hoe": 0.92, "tongs": 0.58}.get(what, 0.8)
 	if what == "knife":
@@ -469,8 +479,12 @@ static func _make_tool(what: String) -> Mesh:
 			blocks.box(Vector3(side * 0.022, long * 0.46, 0.0), Vector3(0.03, long * 0.68, 0.05), Paint.STEEL)
 			blocks.box(Vector3(side * 0.05, long * 0.9, 0.0), Vector3(0.03, long * 0.22, 0.05), TONGS_TIPS, Basis(Vector3.BACK, -side * 0.3))
 		return blocks.mesh(Blocks.person())
-	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), Paint.SLATS)
-	match what:
+	var metal := _metal_of(what)
+	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), metal.handle)
+	if Things.BRONZE.has(what):
+		# A pale binding under the head.
+		blocks.box(Vector3(0.0, long - 0.24, 0.0), Vector3(0.09, 0.07, 0.09), Paint.CHINA)
+	match Things.kind_of(what):
 		"hammer":
 			blocks.box(Vector3(0.0, long, 0.03), Vector3(0.13, 0.14, 0.2), Paint.STEEL)
 			blocks.box(Vector3(0.0, long, -0.11), Vector3(0.07, 0.07, 0.12), Paint.STEEL.darkened(0.25))
@@ -479,14 +493,14 @@ static func _make_tool(what: String) -> Mesh:
 			blocks.box(Vector3(0.0, 0.4, 0.0), Vector3(0.03, 0.52, 0.17), Paint.STEEL)
 			blocks.box(Vector3(0.0, 0.4, 0.09), Vector3(0.04, 0.52, 0.03), Paint.CHINA)
 		"axe":
-			blocks.box(Vector3(0.0, long - 0.07, 0.1), Vector3(0.07, 0.19, 0.2), Paint.STEEL)
-			blocks.box(Vector3(0.0, long - 0.07, 0.22), Vector3(0.05, 0.28, 0.08), Paint.CHINA)
+			blocks.box(Vector3(0.0, long - 0.07, 0.1), Vector3(0.07, 0.19, 0.2), metal.body)
+			blocks.box(Vector3(0.0, long - 0.07, 0.22), Vector3(0.05, 0.28, 0.08), metal.edge)
 			blocks.box(Vector3(0.0, long - 0.07, -0.05), Vector3(0.09, 0.14, 0.1), Paint.BLANKET)
 		"pickaxe":
-			blocks.box(Vector3(0.0, long - 0.05, 0.0), Vector3(0.11, 0.13, 0.13), Paint.STEEL.darkened(0.2))
+			blocks.box(Vector3(0.0, long - 0.05, 0.0), Vector3(0.11, 0.13, 0.13), metal.dark)
 			for side in [-1.0, 1.0]:
-				blocks.box(Vector3(0.0, long - 0.04, side * 0.16), Vector3(0.08, 0.1, 0.24), Paint.STEEL, Basis(Vector3.RIGHT, side * 0.25))
-				blocks.box(Vector3(0.0, long - 0.1, side * 0.32), Vector3(0.06, 0.07, 0.14), Paint.CHINA, Basis(Vector3.RIGHT, side * 0.55))
+				blocks.box(Vector3(0.0, long - 0.04, side * 0.16), Vector3(0.08, 0.1, 0.24), metal.body, Basis(Vector3.RIGHT, side * 0.25))
+				blocks.box(Vector3(0.0, long - 0.1, side * 0.32), Vector3(0.06, 0.07, 0.14), metal.edge, Basis(Vector3.RIGHT, side * 0.55))
 		"hoe":
 			blocks.box(Vector3(0.0, long - 0.02, 0.03), Vector3(0.1, 0.1, 0.12), Paint.STEEL.darkened(0.2))
 			blocks.box(Vector3(0.0, long - 0.04, 0.18), Vector3(0.28, 0.06, 0.2), Paint.STEEL)
@@ -494,16 +508,24 @@ static func _make_tool(what: String) -> Mesh:
 	return blocks.mesh(Blocks.person())
 
 
+# What a starting tool's head, or a bronze one's, is painted with. Anything else isn't made of either.
+static func _metal_of(what: String) -> Dictionary:
+	if Things.BRONZE.has(what):
+		return {"body": GoodsLook.BRONZE, "edge": GoodsLook.BRONZE_SHINE, "dark": GoodsLook.BRONZE_SHADE, "handle": Paint.BLANKET}
+	return {"body": GoodsLook.COPPER, "edge": GoodsLook.COPPER_SHINE, "dark": GoodsLook.COPPER_SHADE, "handle": Paint.SLATS}
+
+
 # A long shaft about as tall as whoever holds it, bent a little, with a handle near the top for one hand and one partway
 # down for the other. At the far end a long blade curves out along z, set so it lies flat on the grass when the shaft
 # slopes down to it at SCYTHE_SLOPE, its sharp edge on the inside of the curve.
-static func _scythe(blocks: Blocks) -> void:
+static func _scythe(blocks: Blocks, what: String) -> void:
+	var metal := _metal_of(what)
 	var flat := Basis(Vector3.BACK, -SCYTHE_SLOPE)
-	blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.05, 0.72, 0.05), Paint.SLATS)
-	blocks.box(Vector3(0.0, SCYTHE_LONG - 0.22, -0.015), Vector3(0.05, 0.46, 0.05), Paint.SLATS, Basis(Vector3.RIGHT, 0.07))
+	blocks.box(Vector3(0.0, 0.36, 0.0), Vector3(0.05, 0.72, 0.05), metal.handle)
+	blocks.box(Vector3(0.0, SCYTHE_LONG - 0.22, -0.015), Vector3(0.05, 0.46, 0.05), metal.handle, Basis(Vector3.RIGHT, 0.07))
 	for y in [Moves.BUTT, Moves.SCYTHE_HAND]:
 		blocks.box(Vector3(0.05, y, 0.0), Vector3(0.1, 0.045, 0.045), Paint.TIMBER)
-	blocks.box(Vector3(0.0, SCYTHE_LONG, 0.03), Vector3(0.07, 0.07, 0.1), Paint.STEEL.darkened(0.25))
+	blocks.box(Vector3(0.0, SCYTHE_LONG, 0.03), Vector3(0.07, 0.07, 0.1), metal.dark)
 	var bend := 0.0
 	var at := Vector3(0.0, SCYTHE_LONG, 0.06)
 	for i in 4:
@@ -511,7 +533,7 @@ static func _scythe(blocks: Blocks) -> void:
 		var wide := 0.1 - i * 0.018
 		var turn := flat * Basis(Vector3.RIGHT, bend)
 		var middle := at + turn * Vector3(0.0, 0.0, piece / 2.0)
-		blocks.box(middle, Vector3(0.025, wide, piece), Paint.STEEL, turn)
-		blocks.box(middle + turn * Vector3(0.0, -wide / 2.0, 0.0), Vector3(0.03, 0.025, piece), Paint.CHINA, turn)
+		blocks.box(middle, Vector3(0.025, wide, piece), metal.body, turn)
+		blocks.box(middle + turn * Vector3(0.0, -wide / 2.0, 0.0), Vector3(0.03, 0.025, piece), metal.edge, turn)
 		at += turn * Vector3(0.0, 0.0, piece)
 		bend += 0.22
