@@ -6,7 +6,7 @@ extends RefCounted
 # What I mean is the first tile of rock between me and the mouse, not the exact tile under it, as a wall near the camera's cut low and
 # hard to be exact about. If it's further off than I can reach, I walk up to it. Held down, I swing till it gives way. If the mouse is past
 # it I walk on into the gap and start on the next, along one straight line from where I began, so a tunnel's one long go. With the mouse on
-# the tile itself I stay put, for widening a room. A go ends at a deposit, or on breaking into somewhere old, till the button's pressed again.
+# the tile itself I stay put, for widening a room. A go ends at a deposit, on breaking into somewhere old, or as one of the rocks across the way in goes, till the button's pressed again.
 # The keys I walk with always win.
 #
 # The camera comes along with me, so as I walk a mouse nobody's touched slides over the rock. What it was on is only looked at as the button
@@ -20,6 +20,11 @@ const TAKE_FIRST := "Take the lantern down first"
 const SHAFT := "%s broken into an old shaft."
 const CAVERN := "%s broken into a cavern."
 const POCKET := "%s broken into a hollow in the rock."
+const CRACKED := "That's cracked it. Any pickaxe can clear the rest."
+const MINE_OPEN := "The rocks are gone, and the mine's open!"
+# As one of the rocks goes, by how many are still there.
+const ROCKS_LEFT := {1: "Two down, one to go.", 2: "One down, two to go."}
+const CART_EMPTIED := "%s took the ore out of the old cart."
 
 # Before a go, how far past the mouse the rock can be and still be what I mean.
 const NEAR_ENOUGH := 0.6
@@ -169,7 +174,7 @@ func is_rock() -> bool:
 	return not meant.is_empty() and Mine.is_rock(meant.cell) and Mine.deposit_at(meant.cell) == Mine.NOWHERE
 
 
-# I've broken into somewhere old, or a friend has through what I was digging.
+# I've broken into somewhere old or had one of the rocks across the way in down, or a friend has through what I was digging.
 func broke_through() -> void:
 	_is_spent = true
 	_go = {}
@@ -181,7 +186,7 @@ func why_not() -> String:
 	if _has_said or meant.is_empty() or can_dig() or walks != Vector2.ZERO:
 		return ""
 	_has_said = true
-	return Digging.why_not_dig(meant.cell)
+	return Digging.why_not_dig(meant.cell, _folks.spot)
 
 
 # A go starts through a tile, the way the mouse is from me. lead is the floor on the way there.
@@ -260,7 +265,7 @@ func _first_in_reach(from: Vector2, to: Vector2) -> Dictionary:
 
 
 func is_in_reach(cell: Vector2i) -> bool:
-	return Plot.far_from(_folks.spot, Rect2i(cell, Vector2i.ONE)) <= Digging.DIGS_WITHIN
+	return Plot.far_from(_folks.spot, Mine.takes_up(cell)) <= Digging.DIGS_WITHIN
 
 
 # Lanterns.

@@ -81,6 +81,10 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				var cools: Dictionary = build.cools_for.duplicate()
 				rekey(cools, from, to)
 				build = build.merged({"cools_for": cools}, true)
+			# And whose tool is in its pot, and in its mould.
+			for field in ["pot", "casting"]:
+				if build.get(field) is Dictionary and build[field].has("by"):
+					build = build.merged({field: _with(build[field], "by", from, to)}, true)
 			# An oven knows who put its tray in.
 			if build.get("tray") is Dictionary and not build.tray.is_empty():
 				build = build.merged({"tray": _with(build.tray, "in_by", from, to)}, true)
@@ -110,6 +114,9 @@ static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void
 		return
 	for field in ["took", "owed", "owed_eggs", "on"]:
 		rekey(mine.get(field), from, to)
+	# Whoever has the pickaxe off the hook, and whose it is.
+	if mine.get("hook") is Dictionary:
+		mine.hook = _with(_with(mine.hook, "by", from, to), "of", from, to)
 	var deposits: Variant = mine.get("deposits")
 	if deposits is Dictionary:
 		for first in deposits:

@@ -7,8 +7,13 @@ extends RefCounted
 const AXE := "axe"
 const PICKAXE := "pickaxe"
 const SCYTHE := "scythe"
-# Everyone starts with these.
+# Everyone starts with these, and they've copper heads. What they're called in here never changes, so old saves' tools are copper too.
 const TOOLS := [AXE, PICKAXE, SCYTHE]
+# {the bronze one: which of those it is}. Ask kind_of() for anything that goes by what a tool does and not what it's made of.
+const BRONZE := {"bronze_axe": AXE, "bronze_pickaxe": PICKAXE, "bronze_scythe": SCYTHE}
+# How much a scythe takes in one swing: this many tiles, all within this far of the one it's aimed at.
+const SWEEPS := {"many": 5, "within": 1.6}
+const BRONZE_SWEEPS := {"many": 9, "within": 2.3}
 # One that's made, so it can be put away as well.
 const HOE := "hoe"
 # Waters crops. The water's kept with whoever's holding it, not in the can. See Watering.
@@ -18,9 +23,12 @@ const COPPER_CAN := "copper_can"
 const CANS := [WATERING_CAN, COPPER_CAN]
 # What scrap, the furnace and the mine give. None has a price or is a good, so drivers, the road sign, the phone and the town never
 # deal in it, and it never counts as made (NOT_MADE).
-const METAL := ["copper_bits", "copper_bars", "copper_sheets", "copper_ore"]
+const METAL := ["copper_bits", "copper_bars", "copper_sheets", "copper_ore", "tin_bits"]
+# What Bert's moulds and the furnace make bronze tools with, as in Bronze. Never sold either.
+const MOULDS := ["pickaxe_mould", "axe_mould", "scythe_mould"]
+const ROUGH := ["rough_pickaxe", "rough_axe", "rough_scythe"]
 # What the Making deeds leave out, as Metal has deeds of its own.
-const NOT_MADE := METAL + [COPPER_CAN]
+const NOT_MADE := METAL + [COPPER_CAN] + MOULDS + ROUGH
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
@@ -32,9 +40,9 @@ const STARTING_PACK := "small_pack"
 # tags are what storage can be set up to take. See Storing. on_sign is what the highway reads. price is for one. one is what a single one's called, where leaving off the s won't do.
 # bulk is how many times fewer of them anyone buys at once.
 const _ITEMS := {
-	"axe": {"name": "Axe", "many": "axes"},
-	"pickaxe": {"name": "Pickaxe", "many": "pickaxes"},
-	"scythe": {"name": "Scythe", "many": "scythes"},
+	"axe": {"name": "Copper axe", "many": "copper axes"},
+	"pickaxe": {"name": "Copper pickaxe", "many": "copper pickaxes"},
+	"scythe": {"name": "Copper scythe", "many": "copper scythes"},
 	"wood": {"name": "Wood", "on_sign": "Firewood", "price": 4, "tags": ["Raw", "Wood", "Building"]},
 	"sticks": {"name": "Sticks", "on_sign": "Kindling", "price": 2, "tags": ["Raw", "Wood", "Building"]},
 	"stone": {"name": "Stone", "on_sign": "Stone", "price": 5, "tags": ["Raw", "Stone", "Building"]},
@@ -149,6 +157,17 @@ const _ITEMS := {
 	"red_egg_pair": {"name": "Red thunder egg pairs", "one": "red thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
 	"smoky_egg_pair": {"name": "Smoky thunder egg pairs", "one": "smoky thunder egg pair", "on_sign": "Thunder eggs", "price": 40, "bulk": 6, "tags": ["Stone"]},
 	"opal_egg_pair": {"name": "Opal thunder egg pairs", "one": "opal thunder egg pair", "on_sign": "Thunder eggs", "price": 60, "bulk": 6, "tags": ["Stone"]},
+	# Bronze: off scrap, from Bert's, out of a furnace, then off an anvil. See Bronze.
+	"tin_bits": {"name": "Tin bits", "tags": ["Building"]},
+	"pickaxe_mould": {"name": "Pickaxe mould", "many": "pickaxe moulds", "stack": 1, "tags": ["Gear"]},
+	"axe_mould": {"name": "Axe mould", "many": "axe moulds", "stack": 1, "tags": ["Gear"]},
+	"scythe_mould": {"name": "Scythe mould", "many": "scythe moulds", "stack": 1, "tags": ["Gear"]},
+	"rough_pickaxe": {"name": "Rough bronze pickaxe", "many": "rough bronze pickaxes", "stack": 1, "tags": ["Gear"]},
+	"rough_axe": {"name": "Rough bronze axe", "many": "rough bronze axes", "stack": 1, "tags": ["Gear"]},
+	"rough_scythe": {"name": "Rough bronze scythe", "many": "rough bronze scythes", "stack": 1, "tags": ["Gear"]},
+	"bronze_pickaxe": {"name": "Bronze pickaxe", "many": "bronze pickaxes"},
+	"bronze_axe": {"name": "Bronze axe", "many": "bronze axes"},
+	"bronze_scythe": {"name": "Bronze scythe", "many": "bronze scythes"},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -173,7 +192,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_enamel_jug", "old_kero_tin"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -218,23 +237,23 @@ const OFF_HAND := ["flashlight"]
 # tools are the ones that work on it, best first. The first of what it gives is what it's for. leaves is what's still there once it's down, and that has to go too
 # before anything's built there. is_solid keeps travellers and staff off its whole tile. People only bump into its body:
 # anywhere within round of its foot, or of a line long through it. Rocks lie to one side, at a spot for each shape. A bush slows them to slows of their speed
-# instead. See WildBody.
+# instead. See WildBody. hits is how many swings it takes, and bronze how many with a bronze tool, where that's fewer: see swings().
 const WILD := {
-	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump",
+	"gum": {"name": "Gum tree", "tools": [AXE], "hits": 6, "bronze": 4, "gives": {"wood": 3, "sticks": 1}, "is_solid": true, "leaves": "gum_stump",
 		"body": {"round": 0.16}},
 	"gum_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.24}},
-	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump",
+	"wattle": {"name": "Wattle", "tools": [AXE], "hits": 3, "bronze": 2, "gives": {"wood": 1, "sticks": 2}, "is_solid": true, "leaves": "wattle_stump",
 		"body": {"round": 0.1}},
 	"wattle_stump": {"name": "Stump", "tools": [AXE], "hits": 2, "gives": {"wood": 1}, "is_solid": true, "body": {"round": 0.15}},
 	"sapling": {"name": "Sapling", "tools": [AXE, SCYTHE], "hits": 1, "gives": {"sticks": 1}, "is_solid": false},
-	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "gives": {"wood": 3}, "is_solid": true, "body": {"round": 0.2, "long": 0.6}},
+	"log": {"name": "Fallen log", "tools": [AXE], "hits": 4, "bronze": 3, "gives": {"wood": 3}, "is_solid": true, "body": {"round": 0.2, "long": 0.6}},
 	"bush": {"name": "Bush", "tools": [AXE, SCYTHE], "hits": 2, "gives": {"sticks": 2}, "is_solid": true, "slows": 0.5},
 	"grass": {"name": "Long grass", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"weeds": {"name": "Weeds", "tools": [SCYTHE], "hits": 1, "gives": {"grass": 1}, "is_solid": false},
 	"flowers": {"name": "Wildflowers", "tools": [SCYTHE], "hits": 1, "gives": {"flowers": 1}, "is_solid": false},
-	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "gives": {"gravel": 2}, "is_solid": true, "body": {"round": 0.21, "long": 0.28,
+	"rock": {"name": "Rocks", "tools": [PICKAXE], "hits": 3, "bronze": 2, "gives": {"gravel": 2}, "is_solid": true, "body": {"round": 0.21, "long": 0.28,
 		"at": [Vector2(-0.2, 0.04), Vector2(0.05, 0.05), Vector2(-0.05, 0.01)]}},
-	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "gives": {"stone": 3, "gravel": 2}, "is_solid": true, "body": {"round": 0.42,
+	"boulder": {"name": "Boulder", "tools": [PICKAXE], "hits": 8, "bronze": 6, "gives": {"stone": 3, "gravel": 2}, "is_solid": true, "body": {"round": 0.42,
 		"at": [Vector2(-0.04, -0.02), Vector2(-0.04, -0.02), Vector2(-0.04, -0.02)]}},
 }
 
@@ -328,9 +347,11 @@ const BUILDS := {
 	"oven": {"name": "Brick oven", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8),
 		"about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
 	"scrap_bay": {"name": "Scrap bay", "in": "Making", "tab": "Making", "cost": {"wood": 4, "planks": 2}, "hits": 3, "size": Vector2i(2, 2),
-		"about": "Drivers leave old copper here. Click it to take a piece apart for bits."},
+		"about": "Drivers leave old copper and pewter here. Click it to take a piece apart for copper or tin."},
 	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1),
-		"about": "Melts copper bits or ore, to pour into bars. Burns wood."},
+		"about": "Melts copper bits or ore, to pour into bars. Burns wood. With tin and one of Bert's moulds, makes bronze tools."},
+	"anvil": {"name": "Anvil", "in": "Making", "tab": "Making", "cost": {"stone": 6, "wood": 2}, "hits": 4, "size": Vector2i(1, 1),
+		"about": "A big flat stone on a log. Tap a bronze tool sharp on it once it's out of the furnace."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "tab": "Land", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "tab": "Land", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
@@ -573,7 +594,29 @@ static func made_at(item: String) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS or item == HOE or item in CANS
+	return item in TOOLS or BRONZE.has(item) or item == HOE or item in CANS
+
+
+# Which of the starting tools this is, whatever it's made of, or just itself for anything else.
+static func kind_of(item: String) -> String:
+	return BRONZE.get(item, item)
+
+
+# Every tool that's one of these, copper first.
+static func of_kind(kind: String) -> Array:
+	return [kind] + BRONZE.keys().filter(func(item): return BRONZE[item] == kind)
+
+
+# How many swings something wild takes in all with this tool. Everyone's add up, whatever each of them swings.
+static func swings(what: String, tool: String) -> int:
+	return WILD[what].get("bronze", WILD[what].hits) if BRONZE.has(tool) else WILD[what].hits
+
+
+# What one swing of this takes, as in SWEEPS: only a scythe takes more than what it's aimed at.
+static func sweep_of(tool: String) -> Dictionary:
+	if kind_of(tool) != SCYTHE:
+		return {"many": 1, "within": 0.0}
+	return BRONZE_SWEEPS if BRONZE.has(tool) else SWEEPS
 
 
 static func is_solid_build(what: String) -> bool:

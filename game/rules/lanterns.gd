@@ -10,7 +10,7 @@ extends RefCounted
 const ITEM := "mine_lantern"
 const STANDS := 0
 const DARK := 8
-# Lit already in a new hill, floor tile and wall, so there's some light on a first visit and a few to take further in: just inside, at the
+# In a new hill already, floor tile and wall, gone dark with nobody there for decades. Lit, they're some light on a first visit and a few to take further in: just inside, at the
 # corner where the way splits, by the second chamber, and one in each. Each is on rock nobody would dig first: too hard to, with
 # only hard rock behind it, or out of the way in a corner.
 const FIRST: Array = [
@@ -35,11 +35,11 @@ static func all(state: Dictionary) -> Dictionary:
 	return state.get("mine", {}).get("lanterns", {})
 
 
-# The ones a new hill starts with.
-static func first() -> Dictionary:
+# The ones a new hill starts with. They're only lit for a stop that had the mine before anyone had to light them.
+static func first(are_lit := false) -> Dictionary:
 	var out := {}
 	for one: Array in FIRST:
-		out[one[0]] = Plot.SIDES.find(one[1]) + 1
+		out[one[0]] = Plot.SIDES.find(one[1]) + 1 + (0 if are_lit else DARK)
 	return out
 
 

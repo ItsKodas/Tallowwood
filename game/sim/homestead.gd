@@ -25,7 +25,6 @@ const SELLS_WITHIN := 10.0
 const MOST_KEPT := 999
 # The most tills one till_news can name: more than any plot has.
 const TILL_NEWS_MOST := 200
-const SWEEP := 5
 const SWING_SECONDS := 0.42
 const SORE_SWING_SECONDS := 0.6
 # A little early is only the connection.
@@ -101,7 +100,7 @@ const IN_THE_CAB := "You're in the cab."
 const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
-	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
+	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
 	"promote", "board_meal",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
@@ -151,6 +150,7 @@ var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
 var furnaces: Furnaces
+var anvils: Anvils
 var ageing: Ageing
 var staff: Staff
 var orders: Orders
@@ -264,6 +264,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Discovered.drop_bad(state)
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
+	Sharpening.drop_bad(state)
+	var old_mine: Variant = state.get("mine")
 	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
@@ -337,11 +339,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
-	# Only if they'd have been in it.
-	if lanterns_from_old >= 0 and state.mine.lease:
-		old_lines.append(Lease.NEW_HILL)
-		if lanterns_from_old > 0:
-			old_lines.append(Lease.LANTERNS_BACK)
+	old_lines.append_array(MineState.opening_news(old_mine, lanterns_from_old))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
 	_mend_boards()
@@ -368,6 +366,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
 	furnaces = Furnaces.new(self)
+	anvils = Anvils.new(self)
 	ageing = Ageing.new(self)
 	staff = Staff.new(self)
 	orders = Orders.new(self)
@@ -746,7 +745,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.get_or_add("hands_on", {})[change.name] = change.on
 		"scrap_left":
-			to.scrap_came = {"day": to.day, "bits": change.came}
+			to.scrap_came = {"day": to.day, "bits": change.came, "tin": change.tin}
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -960,6 +959,8 @@ func arrive(name: String, look: Dictionary) -> void:
 		today.been_here.append(name)
 	if not was_here:
 		change({"do": "came", "name": name})
+	# If a friend's borrowed their pickaxe, they've got it back.
+	digging.look_at_hook()
 
 
 # Away, from wherever they were, and back at the stop next time, with no fare home.
@@ -1273,8 +1274,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return taxi.coming(name)
 		"taxi_go":
 			return taxi.go(name)
-		"mine_lease":
-			return digging.take_lease(name, args.cost) if _are(args, {"cost": TYPE_INT}) else NONSENSE
+		"mine_told":
+			# Wal's told them about the mine, or they've heard enough.
+			if not state.people[name].get("knows_mine", false):
+				set_person(name, {"knows_mine": true})
+			return ""
 		"buy":
 			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
 				return NONSENSE
@@ -1301,12 +1305,20 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return furnaces.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_load":
 			return furnaces.load_up(name, args.id, args.bars) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT}) else NONSENSE
+		"furnace_mould":
+			return furnaces.load_mould(name, args.id, args.mould) if _are(args, {"id": TYPE_INT, "mould": TYPE_STRING}) else NONSENSE
 		"furnace_melt":
 			return furnaces.melt(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_pour":
 			return furnaces.pour(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_take":
 			return furnaces.take(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"furnace_break":
+			return furnaces.take_cast(name, args.id, args.sure) if _are(args, {"id": TYPE_INT, "sure": TYPE_BOOL}) else NONSENSE
+		"anvil_start":
+			return anvils.start(name, args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"anvil_tap":
+			return anvils.tap(name, args.id, args.item, args.taps) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "taps": TYPE_INT}) else NONSENSE
 		"dough":
 			return ovens.dough(name, args.id, args.kind) if _are(args, {"id": TYPE_INT, "kind": TYPE_STRING}) else NONSENSE
 		"shape":
@@ -1492,10 +1504,12 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 
 
 # state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
-# -1 at a furnace}}. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
+# -1 at a furnace or an anvil}}, with "item" too at an anvil, the rough tool on it. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
 # down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST, and what they were working at stays as it was.
-func take_in_hand(name: String, id: int, piece := -1) -> void:
+func take_in_hand(name: String, id: int, piece := -1, item := "") -> void:
 	var on := {"id": id, "piece": piece}
+	if item != "":
+		on.item = item
 	if state.get("hands_on", {}).get(name) != on:
 		change({"do": "hands_on", "name": name, "on": on})
 	still_at_it(name)
@@ -1594,15 +1608,14 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 	if slot < 0 or slot >= bar.size() or bar[slot] == null or not Things.is_a_tool(bar[slot].item):
 		return NONSENSE
 	var tool: String = bar[slot].item
-	var most := SWEEP if tool == Things.SCYTHE else 1
-	if cells.is_empty() or cells.size() > most or not cells.all(func(cell): return cell is Vector2i):
+	if cells.is_empty() or cells.size() > Things.sweep_of(tool).many or not cells.all(func(cell): return cell is Vector2i):
 		return NONSENSE
 	if is_too_soon(name):
 		return ""
 	var why := ""
 	var is_first := true
 	for cell: Vector2i in cells:
-		if not state.wild.has(cell) or not tool in Things.WILD[state.wild[cell]].tools:
+		if not state.wild.has(cell) or not Things.kind_of(tool) in Things.WILD[state.wild[cell]].tools:
 			continue
 		if Plot.far_from(_spots[name], Rect2i(cell, Vector2i.ONE)) > REACH + REACH_SLACK:
 			why = TOO_FAR
@@ -1610,17 +1623,17 @@ func _swing(name: String, slot: int, cells: Array) -> String:
 		if not is_clear_to(_spots[name], Rect2i(cell, Vector2i.ONE), in_the_way()):
 			why = BEHIND_WALL
 			continue
-		var said := _hit(name, cell, is_first)
+		var said := _hit(name, cell, tool, is_first)
 		is_first = false
 		why = said if said != "" else why
 	return why
 
 
-func _hit(name: String, cell: Vector2i, is_first: bool) -> String:
+func _hit(name: String, cell: Vector2i, tool: String, is_first: bool) -> String:
 	var what: String = state.wild[cell]
 	var kind: Dictionary = Things.WILD[what]
 	var hits: int = state.dents.get(cell, 0) + 1
-	if hits < kind.hits:
+	if hits < Things.swings(what, tool):
 		change({"do": "dent", "cell": cell, "hits": hits})
 		change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": false, "is_first": is_first, "gives": {}})
 		return ""

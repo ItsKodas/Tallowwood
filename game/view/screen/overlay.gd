@@ -103,8 +103,8 @@ func clear() -> void:
 
 
 # A speech bubble over a visitor, for a few seconds.
-func say_over(id: Variant, words: String) -> void:
-	_sayings[id] = {"words": words, "left": SAYS_FOR}
+func say_over(id: Variant, words: String, seconds := SAYS_FOR) -> void:
+	_sayings[id] = {"words": words, "left": seconds}
 
 
 # A friend's been renamed: what they were saying goes with the old name.

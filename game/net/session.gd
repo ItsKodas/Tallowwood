@@ -49,10 +49,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 4 has shop zones, and an older game would sell what was private.
 # 5 has a mine that goes on for ever. An older game would lose all that's been dug in it, and a mine in an older save starts afresh here.
 # 6 has deposits and caverns in the hill's rock, which an older game would throw out as wrong, and again a mine in an older save starts afresh.
-const SAVE_FORMAT := 6
+# 7 has the rocks across the way into the mine, which are a kind of rock of their own (Hill.FALLEN), so an older game would throw the hill out too.
+const SAVE_FORMAT := 7
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6]
+const OPENS := [1, 2, 3, 4, 5, 6, 7]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.

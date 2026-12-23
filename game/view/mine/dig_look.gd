@@ -5,8 +5,10 @@ extends Node3D
 # giving way, chips and dust off a swing, rock coming down as a tile goes, and breaking into somewhere old. HillLook has the rock
 # itself, and how cracked it is.
 
-const CHIPS := {Hill.ROCK: Color("a08a86"), Hill.CRUMBLY: Color("c79a68"), Hill.HARD: Color("6a6a7c")}
-const DUST := {Hill.ROCK: Color("8d7f7d"), Hill.CRUMBLY: Color("b08c66"), Hill.HARD: Color("6a6a7c")}
+const CHIPS := {Hill.ROCK: Color("a08a86"), Hill.CRUMBLY: Color("c79a68"), Hill.HARD: Color("6a6a7c"), Hill.FALLEN: Color("a89180")}
+const DUST := {Hill.ROCK: Color("8d7f7d"), Hill.CRUMBLY: Color("b08c66"), Hill.HARD: Color("6a6a7c"), Hill.FALLEN: Color("a08d7c")}
+# Off a rock that a pickaxe only bounced off.
+const SPARK := Color("ffd27a")
 # Out of somewhere shut up for years, paler than any off the rock.
 const HOLLOW_DUST := Color("cfc4b4")
 # As high as a pickaxe lands.
@@ -72,7 +74,7 @@ func show_mark(what: Dictionary, is_off := false) -> void:
 		return
 	# On the wall itself, standing up.
 	var out := Vector2(what.side)
-	var at := middle + out * (0.5 + MARK_OFF)
+	var at := middle + out * (0.5 + MARK_OFF + _spills(what.cell))
 	var up := Vector3(out.x, 0.0, out.y)
 	_mark.transform = Transform3D(Basis(Vector3.UP.cross(up), up, Vector3.UP), Vector3(at.x, LANDS_AT, at.y))
 
@@ -86,8 +88,9 @@ func hit(cell: Vector2i, side: Vector2i, kind: int, hits: int) -> void:
 	_burst(Sparks.chips(CHIPS.get(kind, CHIPS[Hill.ROCK])), at)
 	_burst(Sparks.dust(DUST.get(kind, DUST[Hill.ROCK]), 5, 0.18), at)
 	var spot := Vector2(at.x, at.z)
-	# It rings lower as it goes, and duller in crumbly rock.
-	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.03 * hits)
+	# It rings lower as it goes, and duller in crumbly rock. A friend's swing can be heard the moment after the tile's gone, when there's no saying how
+	# many it took.
+	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.15 * minf(float(hits) / Hill.SWINGS.get(kind, 5), 1.0))
 	if kind == Hill.CRUMBLY:
 		Sounds.hear_at("crumble", spot, 0.22, 1.5)
 	# Near somewhere hollow it sounds it, and grit runs down out of the cracks, more and for longer the nearer it is.
@@ -131,9 +134,10 @@ func _stop_running(cell: Vector2i) -> void:
 	_running.erase(cell)
 
 
-# Nothing came off it: rock that's too hard.
+# Nothing came off it but a spark or two: rock that's too hard.
 func clang(cell: Vector2i, side: Vector2i) -> void:
 	var at := _face(cell, side)
+	_burst(Sparks.chips(SPARK), at)
 	_burst(Sparks.dust(DUST[Hill.HARD], 3, 0.1), at)
 	Sounds.hear_at("wedge", Vector2(at.x, at.z), 0.5, 0.7)
 
@@ -145,7 +149,11 @@ func dug(cell: Vector2i, kind: int, breaks_in: int) -> void:
 	_stop_running(cell)
 	var middle := Vector3(cell.x + 0.5, 0.0, cell.y + 0.5)
 	var spot := Vector2(middle.x, middle.z)
-	_burst(Sparks.rubble(CHIPS.get(kind, CHIPS[Hill.ROCK]), 16), middle + Vector3.UP * 0.8)
+	_burst(Sparks.rubble(CHIPS.get(kind, CHIPS[Hill.ROCK]), 40 if kind == Hill.FALLEN else 16), middle + Vector3.UP * 0.8)
+	if kind == Hill.FALLEN:
+		_burst(Sparks.dust(DUST[kind], 26, 0.7), middle + Vector3.UP * 0.6)
+		Sounds.hear_at("split", spot, 1.0, 0.7)
+		Sounds.hear_at("crumble", spot, 1.2, 0.6)
 	_burst(Sparks.dust(DUST.get(kind, DUST[Hill.ROCK]), 14, 0.42), middle + Vector3.UP * 0.25)
 	Sounds.hear_at("crumble", spot, 1.0, 1.15 if kind == Hill.CRUMBLY else 0.95)
 	if breaks_in > 0:
@@ -164,9 +172,14 @@ func broke_into(spot: Vector2) -> void:
 		_burst(Sparks.dust(DUST[Hill.ROCK], 12, 0.6), middle + beside + Vector3.UP * 0.3)
 
 
+# How much further out than the edge of its tile the front of one is.
+static func _spills(cell: Vector2i) -> float:
+	return FallenLook.OUT if Mine.is_fallen(cell) else 0.0
+
+
 # Where a swing lands on a tile: on its side, or on the top of one that's cut low.
 func _face(cell: Vector2i, side: Vector2i) -> Vector3:
-	var middle := Vector2(cell) + Vector2.ONE * 0.5 + Vector2(side) * 0.55
+	var middle := Vector2(cell) + Vector2.ONE * 0.5 + Vector2(side) * (0.55 + _spills(cell))
 	return Vector3(middle.x, minf(LANDS_AT, _hill.high_at(cell) + 0.1), middle.y)
 
 
