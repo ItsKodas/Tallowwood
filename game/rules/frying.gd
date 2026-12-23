@@ -147,6 +147,15 @@ static func how_well(basket: Dictionary, now: float) -> float:
 	return clampf(well, 0.0, 1.0)
 
 
+# Whether some of this dish is on its way out of the fryer: in the oil and not burnt yet, or lifted, hanging and still hot.
+static func has_coming(fryer: Dictionary, dish: String, now: float) -> bool:
+	var hanging: Dictionary = fryer.get("hanging", {})
+	if hanging.get("item", "") == dish and hanging.get("count", 0) > 0 and float(hanging.get("cold_at", 0.0)) > now:
+		return true
+	var basket: Dictionary = fryer.get("basket", {})
+	return is_down(basket) and _times(basket).get("makes", "") == dish and basket.get("count", 0) > 0 and stage(basket, now) != BURNT
+
+
 static func is_alarming(basket: Dictionary, now: float) -> bool:
 	var times := _times(basket)
 	if times.is_empty() or not is_down(basket):

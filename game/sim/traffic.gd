@@ -3694,20 +3694,26 @@ func _let_down(shopper: Dictionary, item: String) -> void:
 	_head_back(shopper)
 
 
-# Whether someone here for this dish could still be served it at a till: there's a plate, it could be made, or one's on its way
-# in someone's hands. Open or shut makes no difference, so closing lets down nobody who's queueing.
+# Whether someone here for this dish could still be served it at a till: there's a plate, it could be made, it's in the fryer,
+# or one's on its way in someone's hands. Open or shut makes no difference, so closing lets down nobody who's queueing.
 func can_feed(till: int, dish: String) -> bool:
-	return Promotion.to_hand(_home().state, till, dish).state != MealOrders.OUT or _plate_near(till, dish)
+	var state := _home().state
+	var found := Promotion.to_hand(state, till, dish)
+	return found.state != MealOrders.OUT or _plate_near(till, dish) \
+		or Dishes.made_at(dish) == "fryer" and MealOrders.makers_for(state, found.order, dish).any(func(id): return Frying.has_coming(state.builds[id], dish, Ages.cook_now))
 
 
-# A plate of it in hand for this till: one of ours near enough to serve, or one staff are bringing that's for nobody's order.
+# A plate of it in hand that could come to this till, ours or one staff are bringing, that's for nobody's order. As near as the
+# order rules count one (MealOrders.HELD_WITHIN), so nobody leaves while a friend's walking over with it.
 func _plate_near(till: int, dish: String) -> bool:
 	var home := _home()
 	var state := home.state
 	var middle := Plot.middle_of(state.builds[till])
 	for name in state.people:
-		if state.people[name].get("here", false) and home.has_spot(name) and home.spot_of(name).distance_to(middle) <= SERVES_WITHIN \
-				and Service.in_hand(state.people[name], dish) > 0:
+		if not Service._can_bring(state.people[name]) or not home.has_spot(name) or home.spot_of(name).distance_to(middle) > MealOrders.HELD_WITHIN:
+			continue
+		var bringing: int = state.get("meal_orders", {}).values().filter(func(order): return order.by == name and order.dish == dish).size()
+		if Service.in_hand(state.people[name], dish) > bringing:
 			return true
 	return home.staff.walkers.any(func(one): return one.carries == dish and one.get("order", 0) == 0 and Staff.is_servable(one) \
 		and one.at.distance_to(middle) <= MealOrders.HELD_WITHIN)
