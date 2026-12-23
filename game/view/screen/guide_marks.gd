@@ -36,6 +36,7 @@ const WALL_OUT := 0.06
 # Its shape pointing right, from -1 to 1 each way.
 const SHAPE: Array[Vector2] = [Vector2(0.95, 0.0), Vector2(0.05, 0.85), Vector2(0.05, 0.33), Vector2(-0.9, 0.33), Vector2(-0.9, -0.33), Vector2(0.05, -0.33), Vector2(0.05, -0.85)]
 const SHINE := Color("ffc070")
+const WALK_TO_BENCH := "You're too far from the workbench. Close this, walk up to it and press {craft} again."
 
 # Drawn over panels, so main adds it further up.
 var pulses := Control.new()
@@ -43,6 +44,8 @@ var pulses := Control.new()
 var at: Variant = null
 # The patch to build on, as GuideSpots has it, or {}. For the old shack's gaps it's {"ats"}, each named as in Edges.
 var spot := {}
+# What to say when I can't do the next thing from where I am, or "", for the guide's card.
+var says := ""
 # Gives where on the screen to pulse, as a Rect2 with no size when it's not there, or an empty Callable.
 var _press := Callable()
 var _main: Main
@@ -89,6 +92,7 @@ func step(delta: float, shown: bool) -> void:
 	if not shown:
 		at = null
 		spot = {}
+		says = ""
 		_press = Callable()
 		_until_look = 0.0
 	elif _until_look <= 0.0:
@@ -106,6 +110,7 @@ func _look(state: Dictionary) -> void:
 	_press = Callable()
 	var was := spot
 	spot = {}
+	says = ""
 	if _main.guide_card.is_put_away or not Tutorial.is_on(state):
 		return
 	if Tutorial.needs_controls(state, Session.me):
@@ -217,6 +222,8 @@ func _mark_take(state: Dictionary, item: String) -> bool:
 	var crafting := _main.crafting()
 	if crafting != null and crafting.bench_queue.bench == bench:
 		_press_on(crafting.bench_queue.take_button())
+	elif crafting != null:
+		_send_to_bench()
 	else:
 		_point_at(state.builds[bench])
 	return true
@@ -542,14 +549,22 @@ func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 			return
 		var crafting := _main.crafting()
 		if crafting != null:
-			if crafting.picked != item:
-				if crafting.squares.has(item):
-					_press_on(crafting.squares[item])
+			# Only what can be made where I'm standing shows.
+			if not crafting.squares.has(item) or not crafting.squares[item].is_here:
+				_send_to_bench()
+			elif crafting.picked != item:
+				_press_on(crafting.squares[item])
 			elif not crafting.make_button.disabled:
 				_press_on(crafting.make_button)
 			return
 	if _main.panel == null and not _main.build_mode.is_on:
 		_mark_nearest(state, func(_id, build): return build.what == "workbench")
+
+
+# Crafting's open, too far from the workbench for what's next.
+func _send_to_bench() -> void:
+	says = WALK_TO_BENCH
+	_press_on((_main.panel as CharacterPanel).close_button())
 
 
 # Wood or stone in my hand, then the crate.

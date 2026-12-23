@@ -34,6 +34,8 @@ const SKIPPED_LINE := "%s skipped the first-days guide."
 
 # Hide was pressed: only the button to bring it back shows, on this PC.
 var is_put_away := false
+# What's stopping me where I am, from GuideMarks, or "". It goes before anything else that's in the way.
+var says := ""
 var _is_finale := false
 var _count := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
 var _title := KeyWords.new(WIDTH, Brush.WORDS + 1)
@@ -152,7 +154,7 @@ func watch(now: Dictionary, delta: float) -> void:
 	_was = now
 	if next_control() != "":
 		return
-	# The backpack and the map cover the card, so the last tick waits for it to be back.
+	# The map covers the card, so the last tick waits for it to be back.
 	if visible or is_put_away:
 		_full_for += delta
 	if _full_for >= FULL_SECONDS:
@@ -217,7 +219,7 @@ func _fill(state: Dictionary, now: float) -> void:
 		var step := Tutorial.step_of(state)
 		var about: Dictionary = Tutorial.STEPS[step - 1]
 		_show_list(about.id, about.tasks, Tutorial.ticked(state, step) + _tried.keys(), "First days: %d of %d" % [step, Tutorial.STEPS.size()], about.title, Tutorial.about_of(state, step))
-		help = Tutorial.help_line(state, Session.me)
+		help = says if says != "" else Tutorial.help_line(state, Session.me)
 		for row: TaskRow in _list.get_children():
 			if row.task.has("of"):
 				row.show_count(Tutorial.count_of(state, row.task))

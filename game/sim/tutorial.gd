@@ -20,6 +20,7 @@ extends RefCounted
 const CHECK_SECONDS := 1.0
 # The seeds Dot leaves the first to arrive, so the garden steps don't need a trip to town on day 1.
 const SEEDS := {"lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
+static var ALL_SEEDS: int = SEEDS.values().reduce(func(sum, many): return sum + many)
 # Enough for the workbench (10 wood, 2 stone), a hoe (2 and 1) and a watering can (a wood's planks and 1), with one spare.
 const WOOD := 14
 const STONE := 4
@@ -67,10 +68,10 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
 		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
 		{"id": "seat", "words": "Put it down by the shack", "mark": {"does": "build", "what": "stump"}}]},
-	{"id": "plant", "title": "Plant Dot's seeds", "about": "Dot left you lettuce, tomato and radish seeds.", "tasks": [
+	{"id": "plant", "title": "Plant Dot's seeds", "about": "Dot left you lettuce, tomato and radish seeds. Each takes a bed of its own.", "tasks": [
 		{"id": "hoe", "words": "Press {craft} at the workbench and make a hoe", "mark": {"does": "make", "item": Things.HOE}},
 		{"id": "dug", "words": "Click bare ground with the hoe {tool:hoe} to dig a bed", "needs": ["hoe"], "mark": {"does": "dig"}},
-		{"id": "planted", "words": "Pick the seeds, then click the bed", "needs": ["dug"], "mark": {"does": "plant"},
+		{"id": "planted", "words": "Pick some seeds and click a bed. Dig more until every seed's in", "of": ALL_SEEDS, "needs": ["dug"], "mark": {"does": "plant"},
 			"tip": "Dug the wrong spot? Click it with the pickaxe {tool:pickaxe} before you plant, and it's grass again."}]},
 	{"id": "water", "title": "Water the seeds", "about": "Seeds go in dry. Water them today, and every day after: a dry day sets them back, and too many kill them.", "tasks": [
 		{"id": "planks", "words": "Press {craft} at the workbench and make planks", "mark": {"does": "make", "item": "planks"},
@@ -307,9 +308,26 @@ static func wants_kept(state: Dictionary) -> bool:
 
 # How far along a counted task is.
 static func count_of(state: Dictionary, task: Dictionary) -> int:
+	if task.id == "planted":
+		return clampi(maxi(_planted(state), ALL_SEEDS - _seeds_left(state)), 0, ALL_SEEDS) if _planted(state) > 0 else 0
 	# Planks that have gone into the shack still count.
 	var used: int = task.of - Shack.still_takes(state) if task.id == "shack_planks" else 0
 	return clampi(have(state, task.get("item", task.id)) + used, 0, task.of)
+
+
+static func _planted(state: Dictionary) -> int:
+	return state.soil.values().filter(func(soil): return Garden.is_planted(soil)).size()
+
+
+# How many of the kinds Dot left are still to plant, not counting any on someone who isn't here.
+static func _seeds_left(state: Dictionary) -> int:
+	var out := 0
+	for item: String in SEEDS:
+		out += have(state, item)
+		for person: Dictionary in state.people.values():
+			if not person.get("here", false):
+				out -= Carry.count(person, item)
+	return out
 
 
 # Whether a task's done, going by the land as it is now.
@@ -333,6 +351,9 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return have(state, Things.HOE) > 0
 		"dug":
 			return not state.soil.is_empty()
+		"planted":
+			# As many as Dot left, or all there are, if some were lost or sold.
+			return _planted(state) >= ALL_SEEDS or _planted(state) > 0 and _seeds_left(state) == 0
 		"planks":
 			return have(state, "planks") >= Things.RECIPES[Things.WATERING_CAN].takes.planks
 		"can":
@@ -408,7 +429,7 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			# and this one's never met before it's shown.
 			return step == step_of(state) and state.builds.keys().any(func(id): return id >= guide.get("from", 0) and state.builds[id].what == "stump" and state.builds[id].left <= 0)
 		"plant":
-			return made or state.soil.values().any(func(soil): return Garden.is_planted(soil)) or CROPS.any(func(item): return have(state, item) > 0)
+			return made or is_done(state, "planted") or CROPS.any(func(item): return have(state, item) > 0)
 		"water":
 			return made or is_done(state, "watered") or state.soil.values().any(func(soil): return Garden.is_ripe(soil, state.day))
 		"sell":
