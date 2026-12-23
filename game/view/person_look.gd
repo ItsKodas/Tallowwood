@@ -242,6 +242,7 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const HELD_EGG := 0.8
 const HELD_LANTERN := 0.7
 const HELD_MOULD := 0.8
 const BOX_CARD := Color("b98a55")
@@ -327,6 +328,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = (GoodsLook.CROCKERY if item == "crockery" else GoodsLook.TEA_TOWELS) * HELD_BELL
 			most = 1
 			many = 1
+		_ when not ThunderEggs.about(item).is_empty():
+			# One held out front, with its bands to whoever's looking.
+			piece = EggLook.size_of(item) * HELD_EGG
+			most = 1
+			many = 1
 		"pumpkins", "pineapples", "lettuces":
 			piece = Vector3(0.19, 0.17, 0.19)
 			most = 2
@@ -371,6 +377,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					GoodsLook.mould(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
 				"rough_pickaxe", "rough_axe", "rough_scythe":
 					GoodsLook.rough_tool(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
+				_ when not ThunderEggs.about(item).is_empty():
+					EggLook.put(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_EGG, Basis(Vector3.UP, PI))
 				"flowers":
 					GoodsLook._flower(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.03 * (number % 2)), piece.y * luck.randf_range(0.8, 1.0), number)
 				_:

@@ -1,11 +1,12 @@
 class_name CharacterPanel
 extends ChunkyPanel
 
-# Me, with what I'm wearing, my backpack beside me, and crafting beside that. The Backpack key opens it with crafting folded
+# Me, with what I'm wearing, my backpack beside me, and crafting under that. The Backpack key opens it with crafting folded
 # away, and the Craft key with it showing. With it open, the key for what's showing closes it and the other one switches, and
 # the buttons that do the same say which key.
 #
-# In a small window I step out of the way while crafting shows, and in the smallest crafting goes under my backpack.
+# It's as wide either way, so it stays in the middle and only grows downwards. In a small window I step out of the way while
+# crafting shows.
 
 signal closed
 # The button that folds crafting away or brings it back.
@@ -13,13 +14,16 @@ signal fold_pressed
 
 const ME := Vector2(128.0, 330.0)
 const FIRST_TURN := 0.35
-const COLUMNS := 4
-# With crafting under it.
-const WIDE_COLUMNS := 8
+const COLUMNS := 8
+# In a window too narrow for that.
+const FEW_COLUMNS := 4
 const ROOM := 14.0
 const GAP := 16
 const PACK_GAP := 10
-const HINT_WIDE := 190.0
+# Between the end of my slots and the button beside them, at least.
+const FOLD_GAP := 14
+const BAR_WIDE := ChunkyScroll.ROOM + ChunkyScroll.BAR
+const HINT_WIDE := 440.0
 
 var pack_row := SlotRow.new(COLUMNS)
 var back_slot: WearSlot
@@ -30,7 +34,6 @@ var shows_crafting := false:
 	set(value):
 		shows_crafting = value
 		_goes_to_crafting = value
-		stands_from = NAN
 		_show_fold()
 # Why I can't craft where I am, or "". It folds crafting away, and the button says why.
 var why_not := "":
@@ -40,9 +43,6 @@ var why_not := "":
 			if why_not != "":
 				shows_crafting = false
 			_show_fold()
-# How far across it starts at least, to leave the orders showing. It's worked out again only as it opens or folds, so an order
-# coming in never moves it.
-var stands_from := NAN
 # How much of the screen it may have.
 var room := Vector2(INF, INF)
 # How tall it may be from where it's put. What doesn't fit scrolls.
@@ -52,7 +52,11 @@ var at_most := INF:
 		_arrange()
 
 var _folks: Folks
-var _sides := BoxContainer.new()
+var _sides: HBoxContainer
+# My backpack, with crafting under it.
+var _side: VBoxContainer
+# My slots, with the button that folds crafting beside them, or under them if there's no room.
+var _slots_and_fold := BoxContainer.new()
 var _scroll: ChunkyScroll
 var _myself_part: Control
 var _heading: HBoxContainer
@@ -61,7 +65,7 @@ var _close: ChunkyButton
 var _fold := ChunkyButton.new([], func(): fold_pressed.emit())
 var _me := Portrait.new(Portrait.WHOLE, ME, FIRST_TURN)
 var _in_hand := ""
-# Crafting's just been opened, so if it's under my backpack it's scrolled to, once.
+# Crafting's just been opened, so if it all scrolls, the button that makes things is scrolled to, once.
 var _goes_to_crafting := false
 var _back := ""
 
@@ -70,21 +74,21 @@ func _init(folks: Folks, hands: Hands) -> void:
 	_folks = folks
 	pack_row.list = "pack"
 	pack_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	# Crafting has a Close of its own, so the one that's seen always says the key that does it.
 	_close = ChunkyButton.new([{"words": "Close"}, Keys.part("backpack")], func(): closed.emit())
-	_fold.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_fold.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
+	_fold.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# It asks for as much as it's ever been given, so it's never given more.
 	_hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_myself_part = _myself()
 	crafting = CraftPanel.new(folks, hands)
-	crafting.closed.connect(func(): closed.emit())
 	_heading = Chunky.row([title, _close], 10)
-	var pack := Chunky.stack([_heading, pack_row, _hint, _fold], PACK_GAP)
-	for side in [_myself_part, pack, crafting]:
-		_sides.add_child(side)
-	_sides.add_theme_constant_override("separation", GAP)
-	_sides.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in [pack_row, _fold]:
+		_slots_and_fold.add_child(part)
+	_slots_and_fold.add_theme_constant_override("separation", FOLD_GAP)
+	_slots_and_fold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_side = Chunky.stack([Chunky.stack([_heading, _slots_and_fold, _hint], PACK_GAP), crafting], GAP)
+	_sides = Chunky.row([_myself_part, _side], GAP)
 	_scroll = ChunkyScroll.new(_sides)
 	super([_scroll], ROOM)
 	_show_fold()
@@ -93,8 +97,8 @@ func _init(folks: Folks, hands: Hands) -> void:
 
 func _show_fold() -> void:
 	crafting.visible = shows_crafting
-	_close.visible = not shows_crafting
-	_fold.parts = [{"icon": "left"}, {"words": "Hide crafting"}, Keys.part("backpack")] if shows_crafting else [{"words": "Crafting"}, Keys.part("craft"), {"icon": "right"}]
+	_close.parts = [{"words": "Close"}, Keys.part("craft" if shows_crafting else "backpack")]
+	_fold.parts = _fold_says(shows_crafting)
 	_fold.disabled = why_not != ""
 	_fold.tooltip_text = why_not
 	if shows_crafting:
@@ -102,51 +106,62 @@ func _show_fold() -> void:
 	_arrange()
 
 
-# How wide my backpack's side is, with its slots this many across.
-func _pack_wide(across: int) -> float:
-	return [title, _hint, _fold].reduce(func(most, part): return maxf(most, part.get_combined_minimum_size().x), pack_row.wide_with(across))
+static func _fold_says(is_open: bool) -> Array:
+	return [{"words": "Hide crafting"}, Keys.part("backpack")] if is_open else [{"words": "Crafting"}, Keys.part("craft")]
 
 
-# Side by side if there's room for me too, then without me, and then one under the other.
+# How wide my backpack's side is, whether or not crafting's under it, with room for the bar that scrolls it all.
+func _side_wide() -> float:
+	return maxf(crafting.fullest().x, _line_wide()) + BAR_WIDE
+
+
+# My slots and the button beside them, with room for the most it says, so it's as wide either way.
+func _line_wide() -> float:
+	var brush := Brush.new(self)
+	var says := maxf(brush.line_size(_fold_says(true)).x, brush.line_size(_fold_says(false)).x)
+	return ceilf(pack_row.wide_with(COLUMNS) + FOLD_GAP + ceilf(says + ChunkyButton.PAD.x * 2.0))
+
+
+# How tall my backpack's part is, without the hint.
+func _pack_high() -> float:
+	return _heading.get_combined_minimum_size().y + PACK_GAP + _slots_and_fold.get_combined_minimum_size().y
+
+
+# Me and my backpack side by side, or only my backpack while crafting's under it if there isn't room for me too.
 func _arrange() -> void:
 	if not is_inside_tree():
 		return
 	# Whole units, as everything in it is, or it would scroll by part of one.
 	var space := Vector2(room.x, floorf(at_most)) - Vector2.ONE * ROOM * 2.0
-	var beside := _pack_wide(COLUMNS) + GAP + crafting.fullest().x
-	var is_under := shows_crafting and beside > space.x
-	_myself_part.visible = not shows_crafting or _myself_part.get_combined_minimum_size().x + GAP + beside <= space.x
+	var wide := _side_wide()
+	_myself_part.visible = not shows_crafting or _myself_part.get_combined_minimum_size().x + GAP + wide <= space.x
+	var left := space.x - (_myself_part.get_combined_minimum_size().x + GAP if _myself_part.visible else 0.0)
+	pack_row.columns = COLUMNS if pack_row.wide_with(COLUMNS) + BAR_WIDE <= left else FEW_COLUMNS
+	_slots_and_fold.vertical = _line_wide() + BAR_WIDE > left
 	# The hint's the first thing to go when it's short of room.
-	var pack_high: float = [_heading, pack_row, _hint, _fold].reduce(func(sum, part): return sum + part.get_combined_minimum_size().y + PACK_GAP, -PACK_GAP)
-	_hint.visible = not is_under and pack_high <= space.y
-	# As tall with no Close in it, so the slots under it stay put.
-	_heading.custom_minimum_size.y = _close.get_combined_minimum_size().y
-	if _sides.vertical != is_under:
-		_sides.vertical = is_under
-	pack_row.columns = WIDE_COLUMNS if is_under else COLUMNS
-	crafting.at_most = INF if is_under else space.y
+	var high := _pack_high() + (GAP + crafting.fullest().y if shows_crafting else 0.0)
+	_hint.visible = high + PACK_GAP + _hint.get_combined_minimum_size().y <= space.y
+	# If even the least of it doesn't fit, only the whole menu scrolls, never one inside the other.
+	var under := space.y - _pack_high() - GAP
+	crafting.at_most = under if under >= crafting.shortest() else INF
+	# Without me it takes my room too, so it's as wide as before and still in the middle.
+	var side := minf(wide, left) if _myself_part.visible or is_inf(left) else minf(wide + GAP + _myself_part.get_combined_minimum_size().x, left)
+	# The bar goes in the room left for it, or the menu would get wider as it starts to scroll.
 	_scroll.at_most = space.y
+	_side.custom_minimum_size.x = side - (BAR_WIDE if _scroll.is_long() else 0.0)
 
 
 # As big as it gets in the room it has, with crafting showing and plenty being made. It's put where that would go, so folding
 # crafting away or bringing it back moves nothing.
 func fullest() -> Vector2:
 	var me := _myself_part.get_combined_minimum_size()
-	var making := crafting.fullest()
-	var folded := me.x + GAP + _pack_wide(COLUMNS)
-	var beside := _pack_wide(COLUMNS) + GAP + making.x
-	var space := room.x - ROOM * 2.0
-	var out := Vector2(me.x + GAP + beside, maxf(me.y, making.y))
-	if beside > space:
-		out = Vector2(maxf(folded, making.x + ChunkyScroll.ROOM + ChunkyScroll.BAR), INF)
-	elif out.x > space:
-		out.x = maxf(folded, beside)
+	var out := Vector2(me.x + GAP + _side_wide(), maxf(me.y, _pack_high() + GAP + crafting.fullest().y))
 	return (out + Vector2.ONE * ROOM * 2.0).min(room)
 
 
 # How tall it needs to be for what matters on the crafting side to show.
 func least_high() -> float:
-	return crafting.least_high() + ROOM * 2.0
+	return _pack_high() + GAP + crafting.least_high() + ROOM * 2.0
 
 
 func _myself() -> Control:
@@ -179,9 +194,11 @@ func _process(_delta: float) -> void:
 		_me.figure.carry(holds)
 	_show_mine()
 	# Not before it's been laid out, and able to scroll.
-	if _goes_to_crafting and is_finite(at_most) and _sides.vertical == (crafting.position.y > 0.0):
-		_scroll.scroll_vertical = roundi(crafting.position.y)
-		_goes_to_crafting = _sides.vertical and _scroll.is_long() and _scroll.scroll_vertical == 0
+	if _goes_to_crafting and is_finite(at_most) and crafting.position.y > 0.0 and _scroll.size.y <= _scroll.at_most:
+		# Only as far as it takes, so Close stays in view if it can.
+		var past := ceili(crafting.position.y + crafting.high_to_make() - _scroll.size.y)
+		_scroll.scroll_vertical = maxi(past, 0)
+		_goes_to_crafting = past > 0 and _scroll.is_long() and _scroll.scroll_vertical == 0
 
 
 # Something's changed. Crafting looks for itself between times.

@@ -7,8 +7,6 @@ extends VBoxContainer
 # isn't there. Flour and bread aren't here: a hand mill and an oven have their own ways. Under that is what the biggest
 # unfinished plans still need, by a bench, and what's being made. Those two scroll when there isn't room for them.
 
-signal closed
-
 const ABOUT := "Uses your bag, then storage nearby"
 const ABOUT_AWAY := "Uses what's in your bag"
 const AWAY := "Stand by %s to make this"
@@ -92,8 +90,6 @@ func _init(folks: Folks, hands: Hands) -> void:
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for part in [title, about]:
 		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var close := ChunkyButton.new([{"words": "Close"}, Keys.part("craft")], func(): closed.emit())
-	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var grid := GridContainer.new()
 	_grid = grid
 	grid.columns = clampi(ceili(recipes.size() / 2.0), COLUMNS, MOST_COLUMNS)
@@ -108,7 +104,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 		squares[item] = square
 		grid.add_child(square)
 	_queues = Chunky.row([my_queue, bench_queue], 14)
-	_top = Chunky.stack([Chunky.row([title, about, close], 14), grid, _side(items)], GAP)
+	_top = Chunky.stack([Chunky.row([title, about], 14), grid, _side(items)], GAP)
 	# The queues come last, so nothing's under them to move as they grow.
 	_under = ChunkyScroll.new(Chunky.stack([plans, _queues], GAP))
 	add_theme_constant_override("separation", GAP)
@@ -210,6 +206,16 @@ func fullest() -> Vector2:
 # How tall it has to be for the button that takes what's made to show, under every plan's line.
 func least_high() -> float:
 	return _high_to_queues() + bench_queue.heading_high()
+
+
+# How far down the bottom of the Make button is.
+func high_to_make() -> float:
+	return _top.get_combined_minimum_size().y
+
+
+# The least it can be without the whole menu scrolling.
+func shortest() -> float:
+	return high_to_make() + GAP + LEAST_UNDER
 
 
 func _high_to_queues() -> float:

@@ -128,6 +128,12 @@ func play(name: String, loud := 1.0, high := 1.0) -> void:
 	_start(name, loud, high, null)
 
 
+# The same as play_at, from whatever has no way to ask for Sounds.
+static func hear_at(name: String, at: Vector2, loud := 1.0, high := 1.0) -> void:
+	if here != null:
+		here.play_at(name, at, loud, high)
+
+
 # On the land. least is how loud it still is from anywhere.
 func play_at(name: String, at: Vector2, loud := 1.0, high := 1.0, least := 0.0) -> void:
 	var heard := maxf(loudness(at), least)

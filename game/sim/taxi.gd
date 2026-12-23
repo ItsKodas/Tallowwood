@@ -232,8 +232,8 @@ static func why_not_ring(in_state: Dictionary, name: String, to := Town.IN_TOWN)
 		return Homestead.NOT_STARTED
 	if Homestead.where_of(in_state, name) != Town.STOP:
 		return Homestead.AWAY
-	if to == Mine.IN_MINE and not Lease.is_held(in_state):
-		return Lease.NEEDS
+	if to == Mine.IN_MINE and MineState.why_not_in(in_state) != "":
+		return MineState.why_not_in(in_state)
 	if in_state.hour < RINGS_FROM or in_state.hour >= RANKS[to].rings_until:
 		return not_running(to)
 	var out := cab_of(in_state, "out")

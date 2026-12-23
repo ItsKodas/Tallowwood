@@ -15,7 +15,7 @@ const AREA := Rect2i(Hill.ALL.position, Vector2i(Hill.ALL.size.x, Hill.ALL.size.
 # Far enough down the map that all of it's clear of the stop and town, and near enough that a spot anywhere in it is still good to a
 # thousandth of a tile.
 const OFFSET := Vector2(0.0, 6000.0)
-# Which way round the camera is as the mine opens. Up the screen is in, and every face shows (see FACES).
+# Which way round the camera is as the mine opens. Up the screen is in.
 const TURN := 4
 
 # The yard, in daylight.
@@ -31,7 +31,6 @@ const CAB_LANE := 60.05
 const RANK := Vector2(45.95, 57.95)
 # What's open past the mouth before anyone digs, in the order it's walked: in, round the bend, then a way to each chamber.
 const DRIFTS: Array[Rect2i] = [Rect2i(42, 43, 3, 7), Rect2i(45, 43, 6, 3), Rect2i(49, 37, 2, 6), Rect2i(51, 43, 5, 2)]
-# By FACES' end.
 const CHAMBERS: Array[Rect2i] = [Rect2i(45, 30, 8, 7), Rect2i(56, 40, 8, 7)]
 # Underground from here in: the mouth's timbers stand along it, from MOUTH_FROM to MOUTH_TO.
 const MOUTH_Y := 50.0
@@ -46,18 +45,8 @@ const ARRIVES: Array[Vector2] = [
 	Vector2(48.2, 54.9), Vector2(45.3, 54.2), Vector2(43.5, 56.3), Vector2(47.4, 53.5), Vector2(48.9, 53.5),
 ]
 
-# Where a slab can be: at is the middle of its foot, against the wall, out the way it faces, into the chamber, and end the chamber.
-# All are on the two walls the camera sees at TURN, and far enough from the corners that someone two tiles off can stand square on
-# to one, and 60 degrees round to either side of it. A face is known by its place in this list, so it only ever grows at the end.
-const FACES: Array[Dictionary] = [
-	{"at": Vector2(47.5, 30.0), "out": Vector2(0.0, 1.0), "end": 0},
-	{"at": Vector2(50.5, 30.0), "out": Vector2(0.0, 1.0), "end": 0},
-	{"at": Vector2(53.0, 33.5), "out": Vector2(-1.0, 0.0), "end": 0},
-	{"at": Vector2(58.5, 40.0), "out": Vector2(0.0, 1.0), "end": 1},
-	{"at": Vector2(61.5, 40.0), "out": Vector2(0.0, 1.0), "end": 1},
-	{"at": Vector2(64.0, 43.5), "out": Vector2(-1.0, 0.0), "end": 1},
-]
-
+# How far off a lump of ore there are flecks of it in the rock, in tiles.
+const FLECKS_WITHIN := 2
 # Further than any way out could be.
 const FAR := 100000
 # How far along the way out is looked at, for which way to point.
@@ -77,6 +66,9 @@ static var floors := 0
 static var _hill := {}
 # {tile: how many steps it is from the mouth, by the shortest way, or FAR if nobody can get there} for every tile of its floor, and no other.
 static var _steps := {}
+# {tile: the first tile of the deposit it's part of} for every deposit with floor beside it, which all of shows. The rest are only rock, as far as
+# anyone can tell.
+static var _shown := {}
 static var _layout := {}
 static var _blocked: Obstacles = null
 
@@ -87,6 +79,7 @@ static func use(hill: Dictionary) -> void:
 	which += 1
 	floors += 1
 	_steps.clear()
+	_shown.clear()
 	for block: Vector2i in _hill:
 		for cell in Hill.floor_in(block, _hill[block]):
 			_steps[cell] = FAR
@@ -96,6 +89,9 @@ static func use(hill: Dictionary) -> void:
 		_steps[cell] = 1
 		mouth.append(cell)
 	_spread(mouth)
+	for block: Vector2i in _hill:
+		for first in Hill.deposits_in(block, _hill[block]):
+			_show_deposit(first)
 
 
 static func _have_one() -> void:
@@ -113,6 +109,8 @@ static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
 	var dug := Hill.floor_in(block, rock)
 	if not dug.is_empty():
 		open_up(dug)
+	for first in Hill.deposits_in(block, rock):
+		_show_deposit(first)
 
 
 # These tiles have just been opened up. Only ever told of rock turning to floor, so everything's mended for those tiles alone.
@@ -122,12 +120,75 @@ static func open_up(cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		Hill.open_up(_hill, cell)
 		_steps.get_or_add(cell, FAR)
+		_shown.erase(cell)
+	for cell in cells:
+		for way: Vector2i in Plot.SIDES:
+			var first := Deposits.first_of(_hill, cell + way)
+			if first != NOWHERE and not _shown.has(first):
+				_show_deposit(first)
 	var next: Array[Vector2i] = []
 	for cell in cells:
 		for way: Vector2i in Plot.SIDES:
 			if _steps.get(cell + way, FAR) < FAR:
 				next.append(cell + way)
 	_spread(next)
+
+
+# These tiles were a deposit, and are only rock now.
+static func make_plain(cells: Array[Vector2i]) -> void:
+	_have_one()
+	for cell in cells:
+		Hill.make_it(_hill, cell, Hill.ROCK)
+		_shown.erase(cell)
+
+
+# Shows a deposit, if there's floor beside any of it. Nobody's told of quartz.
+static func _show_deposit(first: Vector2i) -> void:
+	var byte := Hill.kind_at(_hill, first)
+	if Deposits.kind_of(byte) == Deposits.QUARTZ:
+		return
+	var cells := Plot.cells(Deposits.tiles(first, byte))
+	if cells.any(func(cell: Vector2i) -> bool: return Plot.SIDES.any(func(way: Vector2i) -> bool: return is_floor(cell + way))):
+		for cell in cells:
+			_shown[cell] = first
+
+
+# The first tile of the deposit that shows at a tile, or NOWHERE.
+static func deposit_at(cell: Vector2i) -> Vector2i:
+	_have_one()
+	return _shown.get(cell, NOWHERE)
+
+
+# How far a spot is from the nearest side of a deposit, in tiles.
+static func far_from_deposit(spot: Vector2, first: Vector2i) -> float:
+	return Plot.far_from(spot, Deposits.tiles(first, kind(first)))
+
+
+# Where someone at a spot can see and get at a deposit, as near them as there is, or null if there's rock in the way of all of it.
+static func way_to_deposit(from: Vector2, first: Vector2i) -> Variant:
+	var tiles := Deposits.tiles(first, kind(first))
+	var inside := Rect2(tiles).grow(-0.05)
+	var nearest := from.clamp(inside.position, inside.end)
+	if clear_line(from, nearest):
+		return nearest
+	var best: Variant = null
+	for cell in Plot.cells(tiles):
+		var middle := Vector2(cell) + Vector2.ONE * 0.5
+		if (best == null or from.distance_to(middle) < from.distance_to(best)) and clear_line(from, middle):
+			best = middle
+	return best
+
+
+# The deposit that shows within this far of a spot, by its first tile, for each there is.
+static func deposits_by(spot: Vector2, within: float) -> Array[Vector2i]:
+	_have_one()
+	var out: Array[Vector2i] = []
+	var from := Vector2i((spot - Vector2.ONE * within).floor())
+	for cell in Plot.cells(Rect2i(from, Vector2i((spot + Vector2.ONE * within).floor()) - from + Vector2i.ONE)):
+		var first: Vector2i = _shown.get(cell, NOWHERE)
+		if first != NOWHERE and not first in out:
+			out.append(first)
+	return out
 
 
 # Works out the way to the mouth from here on: any tile that's nearer by one of these goes by it, and so on out.
@@ -183,22 +244,55 @@ static func has_room_to(spot: Vector2, cell: Vector2i) -> bool:
 	var there := Vector2(cell) + Vector2.ONE * 0.5
 	for corner: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(-1.0, 1.0), Vector2(1.0, 1.0)]:
 		var off := corner * (Walking.ELBOW - 0.01)
-		if not clear_line(spot + off, there + off):
+		if not clear_line(spot + off, there + off, true):
 			return false
 	return true
 
 
-# What the hill's made of at a tile (see Hill's kinds). Past the end of it, and in front of it, nothing can be dug.
+# What the hill's made of at a tile (see Hill's kinds), as far as anyone's told: quartz is only rock. Past the end of it, and in front of it,
+# nothing can be dug.
 static func kind(cell: Vector2i) -> int:
-	return Hill.FLOOR if is_floor(cell) else Hill.kind_at(_hill, cell)
+	if is_floor(cell):
+		return Hill.FLOOR
+	var out := Hill.kind_at(_hill, cell)
+	return Hill.ROCK if out >= Deposits.PART and is_quartz(Deposits.first_of(_hill, cell)) else out
 
 
-# The same for all of a stretch at once, as a picture for the shaders (see Hill.picture), with the yard and the track as floor.
+# Whether a deposit's quartz, from its first tile.
+static func is_quartz(first: Vector2i) -> bool:
+	return first != NOWHERE and Deposits.kind_of(Hill.kind_at(_hill, first)) == Deposits.QUARTZ
+
+
+# The first tile of the quartz a tile's part of, or NOWHERE. Only the host asks.
+static func quartz_at(cell: Vector2i) -> Vector2i:
+	var first := Deposits.first_of(_hill, cell)
+	return first if is_quartz(first) else NOWHERE
+
+
+# The same for all of a stretch at once, as a picture for the shaders (see Hill.picture), with the yard and the track as floor. A deposit
+# that shows is floor there too, as light gets over it (see DepositLook), and one that doesn't is only rock.
 static func picture(rect: Rect2i) -> Image:
 	_have_one()
 	var out := Hill.picture(_hill, rect)
 	for open: Rect2i in [YARD, TRACK]:
 		out.fill_rect(Rect2i(open.position - rect.position, open.size), Hill.kind_dot(Hill.FLOOR))
+	for first in Hill.deposits_within(_hill, rect):
+		var tiles := Deposits.tiles(first, Hill.kind_at(_hill, first))
+		out.fill_rect(Rect2i(tiles.position - rect.position, tiles.size), Hill.kind_dot(Hill.FLOOR if _shown.has(first) else Hill.ROCK))
+	return out
+
+
+# Where flecks of ore show in the rock, over a stretch, as a picture for mine_ground.gdshader with a dot a tile: which of Deposits' kinds is
+# near there and 1, out of 255, or 0. Nobody's told of quartz.
+static func flecks(rect: Rect2i) -> Image:
+	_have_one()
+	var out := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_R8)
+	for first in Hill.deposits_within(_hill, rect.grow(FLECKS_WITHIN + 2)):
+		var byte := Hill.kind_at(_hill, first)
+		if Deposits.kind_of(byte) != Deposits.QUARTZ:
+			var over := Deposits.tiles(first, byte).grow(FLECKS_WITHIN)
+			over.position -= rect.position
+			out.fill_rect(over.intersection(Rect2i(Vector2i.ZERO, rect.size)), Hill.kind_dot(Deposits.kind_of(byte) + 1))
 	return out
 
 
@@ -206,7 +300,7 @@ static func picture(rect: Rect2i) -> Image:
 static func hollow_near(cell: Vector2i) -> float:
 	var least := INF
 	for off in Plot.cells(Rect2i(-Vector2i.ONE * HEARD_WITHIN, Vector2i.ONE * (HEARD_WITHIN * 2 + 1))):
-		if kind(cell + off) == Hill.HOLLOW:
+		if kind(cell + off) in Hill.HOLLOWS:
 			least = minf(least, Vector2(off).length())
 	return clampf(1.0 - (least - 1.0) / HEARD_WITHIN, 0.0, 1.0)
 
@@ -239,6 +333,11 @@ static func is_floor(cell: Vector2i) -> bool:
 # Solid. Where nobody's been near it's rock too, so no light gets out there.
 static func is_rock(cell: Vector2i) -> bool:
 	return not is_floor(cell)
+
+
+# Somewhere light and a look get over: floor, or a deposit that shows, which is lower than anyone's eyes. Nobody walks over one.
+static func is_open(cell: Vector2i) -> bool:
+	return is_floor(cell) or _shown.has(cell)
 
 
 # Past the mouth, in the dark.
@@ -278,11 +377,12 @@ static func can_reach_into(from: Vector2, cell: Vector2i) -> bool:
 
 
 # Whether a line crosses no rock: what a light does, and whether someone can see a face. Both ends count, so one that's on a wall
-# should be stepped off it first. A line through the very corner where two rocks meet doesn't get through.
-static func clear_line(from: Vector2, to: Vector2) -> bool:
+# should be stepped off it first. A line through the very corner where two rocks meet doesn't get through. It goes over a deposit, but for
+# somebody walking.
+static func clear_line(from: Vector2, to: Vector2, is_walking := false) -> bool:
 	var cell := Vector2i(from.floor())
 	var last := Vector2i(to.floor())
-	if is_rock(cell) or is_rock(last):
+	if _stops(cell, is_walking) or _stops(last, is_walking):
 		return false
 	var way := to - from
 	var step := Vector2i(signi(last.x - cell.x), signi(last.y - cell.y))
@@ -294,8 +394,9 @@ static func clear_line(from: Vector2, to: Vector2) -> bool:
 			each[axis] = absf(1.0 / way[axis])
 			next[axis] = (float(cell[axis] + (1 if step[axis] > 0 else 0)) - from[axis]) / way[axis]
 	while cell != last:
-		if is_equal_approx(next.x, next.y):
-			if is_rock(cell + Vector2i(step.x, 0)) and is_rock(cell + Vector2i(0, step.y)):
+		# At a corner. One it ends on isn't gone past, so it's only gone round to the side it's still to get to.
+		if is_equal_approx(next.x, next.y) and cell.x != last.x and cell.y != last.y:
+			if _stops(cell + Vector2i(step.x, 0), is_walking) and _stops(cell + Vector2i(0, step.y), is_walking):
 				return false
 			cell += step
 			next += each
@@ -306,9 +407,13 @@ static func clear_line(from: Vector2, to: Vector2) -> bool:
 				axis = 1 - axis
 			cell[axis] += step[axis]
 			next[axis] += each[axis]
-		if is_rock(cell):
+		if _stops(cell, is_walking):
 			return false
 	return true
+
+
+static func _stops(cell: Vector2i, is_walking: bool) -> bool:
+	return is_rock(cell) and (is_walking or not _shown.has(cell))
 
 
 # In the stop's own format, for everything that draws a place: nothing's built here.

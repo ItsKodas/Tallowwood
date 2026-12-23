@@ -13,7 +13,7 @@ const COLORS := {
 	"e": Color("dd7f4e"), "E": Color("a8542f"), "f": Color("ffb98a"), "z": Color("e3b23a"), "Z": Color("8f6a20"), "x": Color("fff0a2"),
 	"q": Color("a8853a"), "Q": Color("6d5426"), "i": Color("c4ced6"), "I": Color("8493a3"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
-	"1": Color("ef8a2c"), "2": Color("d94a3d"),
+	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
 const PICTURES := {
 	"butter": """
@@ -377,6 +377,31 @@ bb.......bb""",
 .oco.bbooo.
 ..oobbbobb.
 ...........""",
+	# A thunder egg's own colours go over its bands (see Icons).
+	"egg_half": """
+...........
+...sssss...
+..s11111S..
+.s1133311S.
+.s1322231S.
+.s132w231S.
+.s1322231S.
+.s1133311S.
+..S11111S..
+...SSSSS...
+...........""",
+	"egg_pair": """
+...........
+...........
+.ssss......
+s1111S.....
+s1331Sssss.
+s13w1S1111S
+s1331S1331S
+s1111S1w31S
+.SSSSs1331S
+.....s1111S
+......SSSS.""",
 	"copper_ore": """
 ...........
 ...........

@@ -19,6 +19,9 @@ const MISSING := "...........\n...........\n...........\n...........\n..........
 static func texture(name: String) -> ImageTexture:
 	if Pastries.is_pastry(name):
 		return _pastry(name)
+	if not ThunderEggs.about(name).is_empty():
+		var bands: Array = EggLook.BANDS[ThunderEggs.COLORINGS[ThunderEggs.about(name).coloring]]
+		return _kept(name, IconPictures.PICTURES["egg_pair" if ThunderEggs.about(name).is_pair else "egg_half"], {"1": bands[1], "2": bands[4], "3": bands[2], "w": bands[3]})
 	if not IconPictures.PICTURES.has(name) and not warned.has(name):
 		warned[name] = true
 		push_warning("Icons: no picture for \"%s\"" % name)

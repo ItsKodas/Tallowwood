@@ -48,10 +48,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 3 has the bigger land, which an older game would read as all in the wrong place.
 # 4 has shop zones, and an older game would sell what was private.
 # 5 has a mine that goes on for ever. An older game would lose all that's been dug in it, and a mine in an older save starts afresh here.
-const SAVE_FORMAT := 5
+# 6 has deposits and caverns in the hill's rock, which an older game would throw out as wrong, and again a mine in an older save starts afresh.
+const SAVE_FORMAT := 6
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5]
+const OPENS := [1, 2, 3, 4, 5, 6]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
@@ -875,7 +876,7 @@ func _hear_knock(peer: int, knock: Dictionary) -> void:
 
 # The mine's hill for whoever's just come in.
 
-# The state for a welcome: only the blocks round the way in, and nothing of what's in the old shafts. The rest comes after: see _send_hills.
+# The state for a welcome: only the blocks round the way in, and nothing of what's in the old shafts or been done to any deposit. The rest comes after: see _send_hills.
 func _without_hill() -> Dictionary:
 	var out := state.duplicate()
 	out.mine = state.mine.duplicate()
@@ -883,15 +884,18 @@ func _without_hill() -> Dictionary:
 	for block in Hill.FIRST_BLOCKS:
 		out.mine.hill[block] = state.mine.hill[block]
 	out.mine.old = {}
+	out.mine.deposits = {}
 	return out
 
 
-# All of it, as it is right now, for _send_hills to send bit by bit: {blocks: {block: its rock}, old: {block: {tile: what's there}},
-# left: the blocks still to go, on_the_way: how many lots they haven't said they've got}.
+# All of it, as it is right now, for _send_hills to send bit by bit: {blocks: {block: its rock}, old: {block: {tile: what's there}}, deposits: the same for what's been
+# done to those, left: the blocks still to go, on_the_way: how many lots they haven't said they've got}.
 func _whole_hill() -> Dictionary:
-	var out := {"blocks": state.mine.hill.duplicate(true), "old": {}, "left": state.mine.hill.keys(), "on_the_way": 0}
+	var out := {"blocks": state.mine.hill.duplicate(true), "old": {}, "deposits": {}, "left": state.mine.hill.keys(), "on_the_way": 0}
 	for cell: Vector2i in state.mine.old:
 		out.old.get_or_add(Hill.block_of(cell), {})[cell] = state.mine.old[cell]
+	for first: Vector2i in state.mine.deposits:
+		out.deposits.get_or_add(Hill.block_of(first), {})[first] = state.mine.deposits[first].duplicate(true)
 	return out
 
 
@@ -908,13 +912,15 @@ func _send_some_hill(peer: int) -> void:
 	var hill: Dictionary = _hill_for[peer]
 	var blocks := {}
 	var old := {}
+	var deposits := {}
 	for block: Vector2i in hill.left.slice(0, HILL_BLOCKS):
 		blocks[block] = hill.blocks[block]
 		old.merge(hill.old.get(block, {}))
+		deposits.merge(hill.deposits.get(block, {}))
 	hill.left = hill.left.slice(HILL_BLOCKS)
 	hill.on_the_way += 1
 	var is_last: bool = hill.left.is_empty()
-	_link.send([peer], "hill", {"hill": Hill.pack(blocks), "old": old, "is_last": is_last})
+	_link.send([peer], "hill", {"hill": Hill.pack(blocks), "old": old, "deposits": deposits, "is_last": is_last})
 	if is_last:
 		_hill_for.erase(peer)
 
@@ -927,7 +933,7 @@ func _send_all_hill(peer: int) -> void:
 
 # Whether a change is a whole other hill, instead of something happening to the one there is.
 static func is_new_hill(change: Dictionary) -> bool:
-	return change.do == "mine" and change.field == "hill" and not change.has("block") and not change.has("key")
+	return change.do == "mine" and change.field == "hill" and not change.has("block") and not change.has("key") and not change.has("gone")
 
 
 # Why they can't come in whatever they know, or "".
@@ -1322,6 +1328,8 @@ func _hear_hill(body: Dictionary) -> void:
 	for block: Vector2i in blocks:
 		Homestead.apply(state, {"do": "mine", "field": "hill", "block": block, "value": blocks[block]})
 	state.mine.old.merge(body.old)
+	# Anything that's been done to one since is here already, and stays.
+	state.mine.deposits.merge(body.deposits)
 	if body.is_last:
 		_waits_for_hill = false
 		var since := _since_hill.duplicate()

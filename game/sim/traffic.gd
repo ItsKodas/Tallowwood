@@ -60,6 +60,8 @@ const WANTS := 2
 # is one we have for sale, any of them.
 const WANTS_PANTRY := 0.33
 const PASTRY := "pastry"
+# And about one in four would have a thunder egg, if there's one for sale.
+const WANTS_EGG := 0.25
 const PANTRY_ODDS := {"loaves": 6, "flour": 3, "wheat": 1, PASTRY: 5}
 # How long a truck stands there before and after its pallet's down, and how far off it picks where to stop.
 const UNLOADS := Vector2(1.6, 1.4)
@@ -1169,6 +1171,9 @@ func _pick_wants() -> Array:
 	var pantry := _pantry_want()
 	if pantry != "":
 		wanted.insert(_luck.randi() % (wanted.size() + 1), pantry)
+	var egg := _egg_want()
+	if egg != "":
+		wanted.insert(_luck.randi() % (wanted.size() + 1), egg)
 	return wanted
 
 
@@ -1194,6 +1199,12 @@ func _pantry_want() -> String:
 func _pastry_want() -> String:
 	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
 	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
+
+
+# Any thunder egg for sale now, now and then, or "".
+func _egg_want() -> String:
+	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(func(item: String) -> bool: return not ThunderEggs.about(item).is_empty())
+	return "" if sold.is_empty() or _luck.randf() >= WANTS_EGG else sold[_luck.randi() % sold.size()]
 
 
 # Someone we rang, in what they drive. They're not in a hurry: they shop, then sit down if there's somewhere good.
@@ -2866,7 +2877,9 @@ func _pick_up(shopper: Dictionary) -> void:
 	var item: String = shopper.item
 	var many := 0
 	if state.builds.has(shopper.from) and Zones.sells(state, Zones.zone_of(state, shopper.from), item):
-		many = mini(maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1), Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
+		# However many of them there are, one thunder egg's enough.
+		var wants: int = 1 if not ThunderEggs.about(item).is_empty() else maxi(shopper.many / Things.ITEMS[item].get("bulk", 1), 1)
+		many = mini(wants, Homestead.can_spare(state, item, shopper.from, carried_goods(shopper.id)))
 	if many <= 0:
 		_home().change({"do": "says", "id": shopper.id, "words": OUT})
 		_head_back(shopper)
@@ -3280,6 +3293,9 @@ func _get_up(shopper: Dictionary) -> void:
 		var pantry := _pantry_want()
 		if pantry != "":
 			wanted.append(pantry)
+		var egg := _egg_want()
+		if egg != "":
+			wanted.append(egg)
 		shopper.doing = "in"
 		_find_goods(shopper, wanted)
 		if shopper.doing == "in":

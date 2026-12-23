@@ -123,6 +123,15 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			var fits := minf(minf(across.x / CAN_SIZE.z, across.y / CAN_SIZE.y), across.z / CAN_SIZE.x)
 			var by := minf(fits * 0.92, 1.0)
 			watering_can(blocks, space.position + Vector3(across.x * 0.5 - CAN_MIDDLE * by, 0.0, across.z * 0.5), by, Basis(Vector3.UP, PI / 2.0), COPPER if item == Things.COPPER_CAN else Paint.STEEL)
+		_ when not ThunderEggs.about(item).is_empty():
+			# In rows of four, as big as fits but no bigger than itself. A whole pile of them hides all but the first few.
+			var most := EggLook.size_of(item)
+			var by := minf(minf(across.x / most.x / 2.0, across.z / most.z / 2.0) * 0.94, 1.0)
+			var rows := ceili(minf(count, FULL) / 4.0)
+			var high := minf(most.y * by, (across.y - most.y * by * 0.5) / maxf(rows, 1.0))
+			for i in count:
+				var at := Vector3((i % 2 + 0.5) / 2.0, 0.0, (i / 2 % 2 + 0.5) / 2.0) * across
+				EggLook.put(blocks, item, space.position + at + Vector3.UP * (i / 4) * high, by)
 		_:
 			var each := pow(across.x * across.y * across.z / FULL, 1.0 / 3.0)
 			var wide := maxi(roundi(across.x / each), 1)
@@ -561,6 +570,10 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.lump(at + off, size * Vector3(0.95, 0.9, 0.95), Paint.STONES[number % 3].lerp(COPPER_GREEN, 0.3 + 0.25 * (number % 2)), 6)
 			for fleck in [Vector3(0.24, 0.3, 0.3), Vector3(-0.28, 0.12, 0.34), Vector3(0.38, 0.02, -0.1), Vector3(-0.05, 0.4, -0.1)]:
 				blocks.box(at + off + fleck * size, size * Vector3(0.24, 0.2, 0.22), COPPER_GREEN if fleck.x > 0.3 or (number + int(fleck.x < 0.0)) % 2 == 0 else COPPER_SHINE)
+			return
+		_ when not ThunderEggs.about(item).is_empty():
+			var most := EggLook.size_of(item)
+			EggLook.put(blocks, item, at + Vector3.DOWN * size.y / 2.0, minf(minf(size.x / most.x, size.y / most.y), size.z / most.z))
 			return
 		"copper_bars":
 			# Wider at the bottom, as they come out of a mould.
