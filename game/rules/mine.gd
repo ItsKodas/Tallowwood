@@ -3,14 +3,21 @@ extends RefCounted
 
 # The old mine: a yard in daylight with a track past it, a timbered mouth, and a hill behind them that people dig out themselves. The
 # yard's fixed data every PC has, like Town's, and so is what the hill opens with: a tunnel in that forks to two chambers. The rest of
-# the hill is this game's own, in state.mine.hill (see Hill), and use() has it here for everything that asks what's rock. It's drawn at
-# local cells 0..SIZE, and the host keeps people in it at OFFSET plus their place in it. Every cell inside SIZE is floor or rock.
+# the hill is this game's own, in state.mine.hill (see Hill), and use() has it here for everything that asks what's rock. The hill goes on
+# for thousands of tiles to the left, the right and back, so cells go well below 0, and nothing here ever looks over all of it.
+# The host keeps people in it at OFFSET plus their place in it.
 
 const IN_MINE := "mine"
-# Local cells, inside Plot.SIZE so the shader maps hold it: the hill's (Hill.SIZE), then the yard's in front of it.
-const SIZE := Vector2i(88, 67)
-# Further along than town, so nothing at the stop or in town is ever in reach.
-const OFFSET := Vector2(2000.0, 0.0)
+# The land in front of the hill, the yard's and the track's, as far as it's drawn.
+const FRONT := Rect2i(0, 50, 88, 17)
+# All the cells there are: the hill's, and on past the front of it.
+const AREA := Rect2i(Hill.ALL.position, Vector2i(Hill.ALL.size.x, Hill.ALL.size.y + FRONT.size.y))
+# Far enough down the map that all of it's clear of the stop and town, and near enough that a spot anywhere in it is still good to a
+# thousandth of a tile.
+const OFFSET := Vector2(0.0, 6000.0)
+# Where it was in saves from before the hill went on for ever, how big it was, and the save format it moved in. See move_old.
+const OLD_AREA := Rect2(2000.0, 0.0, 88.0, 67.0)
+const MOVED_IN := 5
 # Which way round the camera is as the mine opens. Up the screen is in, and every face shows (see FACES).
 const TURN := 4
 
@@ -58,7 +65,8 @@ const FACES: Array[Dictionary] = [
 const FAR := 100000
 # How far along the way out is looked at, for which way to point.
 const LOOKS_ALONG := 6
-const NOWHERE := Vector2i(-1, -1)
+# No tile there could ever be.
+const NOWHERE := Vector2i(99999, 99999)
 # How many tiles of rock off somewhere hollow can be heard from.
 const HEARD_WITHIN := 3
 
@@ -69,48 +77,54 @@ static var RAILS: Array[Vector2i] = _rails()
 static var which := 0
 # How many times its floor has changed, for what's only worked out again when it has.
 static var floors := 0
-static var _hill := PackedByteArray()
-# How many steps each tile of its floor is from the mouth, by the shortest way, or FAR if nobody can get there.
-static var _steps := PackedInt32Array()
+static var _hill := {}
+# {tile: how many steps it is from the mouth, by the shortest way, or FAR if nobody can get there} for every tile of its floor, and no other.
+static var _steps := {}
 static var _layout := {}
 static var _blocked: Obstacles = null
 
 
 # This game's hill from now on, as the host made it or as I was sent it. An empty one is for being in no game: only what's always there.
-static func use(hill: PackedByteArray) -> void:
-	_hill = hill.duplicate() if hill.size() == Hill.SIZE.x * Hill.SIZE.y else Hill.blank()
+static func use(hill: Dictionary) -> void:
+	_hill = Hill.blank() if hill.is_empty() else hill.duplicate(true)
 	which += 1
 	floors += 1
-	_blocked = null
-	_steps.resize(_hill.size())
-	_steps.fill(FAR)
+	_steps.clear()
+	for block: Vector2i in _hill:
+		for cell in Hill.floor_in(block, _hill[block]):
+			_steps[cell] = FAR
 	var mouth: Array[Vector2i] = []
 	for x in range(int(MOUTH_FROM), int(MOUTH_TO)):
 		var cell := Vector2i(x, int(MOUTH_Y) - 1)
-		_steps[Hill.at(cell)] = 1
+		_steps[cell] = 1
 		mouth.append(cell)
 	_spread(mouth)
 
 
 static func _have_one() -> void:
 	if _hill.is_empty():
-		use(PackedByteArray())
+		use({})
+
+
+# A new block of the hill, which is never anything but rock and hollows. One that's here already may have been dug since, so it stays.
+static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
+	_have_one()
+	if not _hill.has(block):
+		_hill[block] = rock.duplicate()
 
 
 # These tiles have just been opened up. Only ever told of rock turning to floor, so everything's mended for those tiles alone.
 static func open_up(cells: Array[Vector2i]) -> void:
 	_have_one()
 	floors += 1
+	for cell in cells:
+		Hill.open_up(_hill, cell)
+		_steps.get_or_add(cell, FAR)
 	var next: Array[Vector2i] = []
 	for cell in cells:
-		_hill[Hill.at(cell)] = Hill.FLOOR
-		if _blocked != null:
-			_blocked.cells.erase(cell)
-	for cell in cells:
 		for way: Vector2i in Plot.SIDES:
-			var beside := cell + way
-			if Hill.has(beside) and _hill[Hill.at(beside)] == Hill.FLOOR and _steps[Hill.at(beside)] < FAR:
-				next.append(beside)
+			if _steps.get(cell + way, FAR) < FAR:
+				next.append(cell + way)
 	_spread(next)
 
 
@@ -120,12 +134,11 @@ static func _spread(next: Array[Vector2i]) -> void:
 	while i < next.size():
 		var cell := next[i]
 		i += 1
-		var steps := _steps[Hill.at(cell)] + 1
+		var steps: int = _steps[cell] + 1
 		for way: Vector2i in Plot.SIDES:
-			var beside := cell + way
-			if Hill.has(beside) and _hill[Hill.at(beside)] == Hill.FLOOR and _steps[Hill.at(beside)] > steps:
-				_steps[Hill.at(beside)] = steps
-				next.append(beside)
+			if _steps.get(cell + way, 0) > steps:
+				_steps[cell + way] = steps
+				next.append(cell + way)
 
 
 # How many steps it is to the mouth from a tile, or FAR. The yard's none.
@@ -133,7 +146,7 @@ static func steps_out(cell: Vector2i) -> int:
 	_have_one()
 	if cell.y >= int(MOUTH_Y):
 		return 0
-	return _steps[Hill.at(cell)] if Hill.has(cell) else FAR
+	return _steps.get(cell, FAR)
 
 
 # The tile to walk straight at to get out from a spot underground: the furthest along the way there with room for a whole person to walk
@@ -173,12 +186,18 @@ static func has_room_to(spot: Vector2, cell: Vector2i) -> bool:
 	return true
 
 
-# What the hill's made of at a tile (see Hill's kinds). Off the hill, and in front of it, nothing can be dug.
+# What the hill's made of at a tile (see Hill's kinds). Past the end of it, and in front of it, nothing can be dug.
 static func kind(cell: Vector2i) -> int:
+	return Hill.FLOOR if is_floor(cell) else Hill.kind_at(_hill, cell)
+
+
+# The same for all of a stretch at once, as a picture for the shaders (see Hill.picture), with the yard and the track as floor.
+static func picture(rect: Rect2i) -> Image:
 	_have_one()
-	if Hill.has(cell):
-		return _hill[Hill.at(cell)]
-	return Hill.FLOOR if is_floor(cell) else Hill.HARD
+	var out := Hill.picture(_hill, rect)
+	for open: Rect2i in [YARD, TRACK]:
+		out.fill_rect(Rect2i(open.position - rect.position, open.size), Hill.kind_dot(Hill.FLOOR))
+	return out
 
 
 # How near a tile is to a hollow nobody's found: 1 right beside one, less further off, and 0 from past HEARD_WITHIN.
@@ -204,18 +223,25 @@ static func to_local(sim: Vector2) -> Vector2:
 
 
 static func is_mine_spot(sim: Vector2) -> bool:
-	return Rect2(OFFSET, Vector2(SIZE)).has_point(sim)
+	return Rect2(AREA).has_point(to_local(sim))
+
+
+# Whoever was in the mine in a save from before it moved goes with it. places is {player: {position, ...}} as Session keeps them.
+static func move_old(places: Dictionary) -> void:
+	for place in places.values():
+		if place is Dictionary and place.get("position") is Vector2 and OLD_AREA.has_point(place.position):
+			place.position = to_sim(place.position - OLD_AREA.position)
 
 
 # Not rock: somewhere to walk, the yard included, and the track, all of it.
 static func is_floor(cell: Vector2i) -> bool:
 	if cell.y < int(MOUTH_Y):
 		_have_one()
-		return Hill.has(cell) and _hill[Hill.at(cell)] == Hill.FLOOR
+		return _steps.has(cell)
 	return YARD.has_point(cell) or TRACK.has_point(cell)
 
 
-# Solid. Past the mine's edge it's rock too, so no light gets out of it.
+# Solid. Where nobody's been near it's rock too, so no light gets out there.
 static func is_rock(cell: Vector2i) -> bool:
 	return not is_floor(cell)
 
@@ -297,17 +323,29 @@ static func layout() -> Dictionary:
 	return _layout
 
 
-# What nobody can walk through, as the hill is now (see open_up): the rock, a ring of tiles round SIZE as Town.blocked has, and the cattle grids.
+# What nobody can walk through, as the hill is now: the rock and the cattle grids.
 static func blocked() -> Obstacles:
 	if _blocked == null:
-		_blocked = Plot.blocked(layout())
-		for cell in Plot.cells(Rect2i(Vector2i(-1, -1), SIZE + Vector2i(2, 2))):
-			if is_rock(cell):
-				_blocked.cells[cell] = true
+		_blocked = InTheWay.new()
 		for grid in GRIDS:
 			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
 	return _blocked
+
+
+# There's far too much rock to list, so it's asked about a tile at a time, and the hill goes far past where the stop's land would end.
+class InTheWay extends Obstacles:
+	func is_solid(cell: Vector2i) -> bool:
+		return Mine.is_rock(cell) or cells.has(cell)
+
+	func can_walk_on(cell: Vector2i) -> bool:
+		return not is_solid(cell)
+
+	func can_wander_to(cell: Vector2i) -> bool:
+		return not is_solid(cell)
+
+	func _sizes() -> Array:
+		return [Mine.which, Mine.floors]
 
 
 static func _rails() -> Array[Vector2i]:

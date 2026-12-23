@@ -47,10 +47,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 2 has buildings in it. Both open here, but a game from before buildings must never open a 2.
 # 3 has the bigger land, which an older game would read as all in the wrong place.
 # 4 has shop zones, and an older game would sell what was private.
-const SAVE_FORMAT := 4
+# 5 has a mine that goes on for ever, and an older game would make its hill afresh over everything that's been dug.
+const SAVE_FORMAT := 5
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4]
+const OPENS := [1, 2, 3, 4, 5]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
@@ -261,6 +262,8 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 		_save_path = folder + SAVE_START + "%d" % (Time.get_unix_time_from_system() * 1000.0) + SAVE_END
 	else:
 		OldLand.grow(save.state, save.places)
+		if save.get("format", SAVE_FORMAT) < Mine.MOVED_IN:
+			Mine.move_old(save.places)
 		world = Homestead.new(save.state, save.today)
 		if locks and not Unlocks.is_on(world.state):
 			Unlocks.for_old(world.state)
@@ -434,7 +437,7 @@ func leave() -> void:
 	is_new_here = false
 	state = {}
 	# So the next game never starts with this one's hill.
-	Mine.use(PackedByteArray())
+	Mine.use({})
 	_save_path = ""
 	_tokens = {}
 	_places = {}

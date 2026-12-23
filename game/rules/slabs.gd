@@ -5,8 +5,8 @@ extends RefCounted
 # lights from the side and chalked, wedges go in along it and are struck until each sings, and what comes away is broken up. Nothing
 # here ticks: see Digging for the host's side, and SlabLook, WedgeStrip and MineHands for what's seen and done.
 #
-# state.mine is {"slabs": {face: slab}, "took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "on": {name: face}, "lease", "hill",
-# "hits": {tile: swings}, "lanterns": {tile: way}, "old": {tile: what}}. The hill's the rock itself (see Hill), hits how many swings each
+# state.mine is {"slabs": {face: slab}, "took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "on": {name: face}, "lease", "number",
+# "hill", "hits": {tile: swings}, "lanterns": {tile: way}, "old": {tile: what}}. Each tile's its cell. The hill's the rock itself, and number what it's made from (see Hill), hits how many swings each
 # tile that's been started on has had, which is never saved, lanterns are Lanterns' and old is OldWorks'. A face is its place in Mine.FACES. took is the lumps each player's had on which day, by Unlocks.player_of, or their name when that's empty. owed is what
 # didn't fit in someone's bag, and on is who's working at which face, which is never saved.
 #
@@ -23,7 +23,7 @@ const A_DAY := 12
 const CLEAN := 3
 const SHORT := 2
 const STONES := 1
-const FIELDS: Array[String] = ["slabs", "took", "owed", "on", "lease", "hill", "hits", "lanterns", "old"]
+const FIELDS: Array[String] = ["slabs", "took", "owed", "on", "lease", "number", "hill", "hits", "lanterns", "old"]
 
 # How many swings of a pickaxe clear one, and break it up.
 const LOOSE := 3
@@ -73,7 +73,7 @@ static var _shapes := {}
 
 
 static func none() -> Dictionary:
-	return {"slabs": {}, "took": {}, "owed": {}, "on": {}, "lease": false, "hill": PackedByteArray(), "hits": {}, "lanterns": {}, "old": {}}
+	return {"slabs": {}, "took": {}, "owed": {}, "on": {}, "lease": false, "number": 0, "hill": {}, "hits": {}, "lanterns": {}, "old": {}}
 
 
 # A slab nobody's touched.
@@ -294,11 +294,13 @@ static func left_today(state: Dictionary, name: String) -> int:
 static func drop_bad(state: Dictionary) -> void:
 	var mine: Variant = state.get("mine")
 	var out := none()
+	out.number = int(state.get("number", 0))
 	if mine is Dictionary:
-		out.hill = Hill.unpack(mine.get("hill"))
+		if mine.get("number") is int:
+			out.number = mine.number
+		out.hill = Hill.unpack(mine.get("hill"), out.number)
 		out.lanterns = Lanterns.good(mine.get("lanterns"), out.hill)
-		if not out.hill.is_empty():
-			out.old = OldWorks.good(mine.get("old"), out.hill)
+		out.old = OldWorks.good(mine.get("old"), out.hill)
 		out.lease = mine.get("lease") is bool and mine.lease
 		if mine.get("slabs") is Dictionary:
 			for face: Variant in mine.slabs:
@@ -317,8 +319,8 @@ static func drop_bad(state: Dictionary) -> void:
 				if name is String and mine.owed[name] is int and mine.owed[name] > 0:
 					out.owed[name] = mine.owed[name]
 	if out.hill.is_empty():
-		out.hill = Hill.make(int(state.get("number", 0)))
-		out.old = OldWorks.make(out.hill)
+		out.hill = Hill.start(out.number)
+		out.old = {}
 		out.lanterns = Lanterns.first()
 	state.mine = out
 
@@ -351,7 +353,9 @@ static func _is_slab(state: Dictionary, face: int, slab: Variant) -> bool:
 
 
 # The one change for everything in state.mine, on every PC: {"do": "mine", "field": one of FIELDS, "key", "value"}. A null value takes
-# that key out. With no key, value is the whole field. A tile dug out is {"field": "hill", "key": tile}, and opens any hollow it breaks into. What's changed on a slab also says what did it, for the pictures and sounds:
+# that key out. With no key, value is the whole field. A tile dug out is {"field": "hill", "key": tile, "old"}, and opens any hollow it breaks
+# into, with old what's in there (see OldWorks). A new block of the hill is {"field": "hill", "block", "value": its rock}, for before
+# anyone can see or dig that far. What's changed on a slab also says what did it, for the pictures and sounds:
 # "did" is what (see Digging._show), "by" who, and the rest is Digging's to say.
 static func apply(state: Dictionary, change: Dictionary) -> void:
 	var mine: Dictionary = state.get_or_add("mine", none())
@@ -367,14 +371,17 @@ static func apply(state: Dictionary, change: Dictionary) -> void:
 
 # Mine keeps the hill too, for everything that asks what's rock.
 static func _apply_hill(mine: Dictionary, change: Dictionary) -> void:
+	if change.has("block"):
+		mine.hill[change.block] = change.value.duplicate()
+		Mine.add_block(change.block, change.value)
+		return
 	if not change.has("key"):
-		mine.hill = change.value.duplicate()
+		mine.hill = change.value.duplicate(true)
 		Mine.use(mine.hill)
 		return
-	var hill: PackedByteArray = mine.hill
-	var opened := Hill.opens(hill, Hill.cell_of(change.key))
+	var opened := Hill.opens(mine.hill, change.key)
 	for cell in opened:
-		hill[Hill.at(cell)] = Hill.FLOOR
-		mine.hits.erase(Hill.at(cell))
-	mine.hill = hill
+		Hill.open_up(mine.hill, cell)
+		mine.hits.erase(cell)
+	mine.old.merge(change.get("old", {}))
 	Mine.open_up(opened)

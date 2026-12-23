@@ -5,8 +5,8 @@ extends RefCounted
 # broken timber or two along the walls, and a lantern gone dark that's anyone's to take. A pocket nobody ever dug, so it has only
 # loose stones. All of it's low or against a wall, and none of it's in the way.
 #
-# state.mine.old is {tile: Vector2i(what, way)}, by its place in the hill (Hill.at). The host makes it with the hill, and it's saved,
-# as once a shaft's open the hill no longer says it was one. way is which of Plot.SIDES a line runs, or which wall something's against.
+# state.mine.old is {tile: Vector2i(what, way)}. The host works out what's in a shaft or a pocket as somebody breaks into it, and it's sent
+# with the dig and saved, as once one's open the hill no longer says it was one. way is which of Plot.SIDES a line runs, or which wall something's against.
 
 const RAILS := 0
 # Its sleepers are there, and its rails are gone.
@@ -27,23 +27,21 @@ const LOOSE := 0.35
 const STONES_IN := 0.6
 
 
-static func make(hill: PackedByteArray) -> Dictionary:
+# What's in the hollows that digging out a tile breaks into. The same hollow always has the same.
+static func behind(hill: Dictionary, cell: Vector2i) -> Dictionary:
 	var out := {}
 	var luck := RandomNumberGenerator.new()
-	var seen := {}
-	for i in hill.size():
-		if hill[i] != Hill.HOLLOW or seen.has(i):
-			continue
-		var cells := Hill.hollow_at(hill, Hill.cell_of(i))
-		for cell in cells:
-			seen[Hill.at(cell)] = true
-		luck.seed = i * 31 + cells.size()
+	for hollow in Hill.breaks_into(hill, cell):
+		# From its own first tile, so it doesn't matter which side they came in by.
+		var first: Vector2i = hollow.reduce(func(one: Vector2i, other: Vector2i) -> Vector2i: return other if other.y < one.y or other.y == one.y and other.x < one.x else one)
+		var cells := Hill.hollow_at(hill, first)
+		luck.seed = Hill.count_of(first) * 31 + cells.size()
 		if cells.size() >= Hill.SHAFT_FROM:
 			_fit_shaft(out, cells, luck)
 		else:
-			for cell in cells:
+			for one in cells:
 				if luck.randf() < STONES_IN:
-					out[Hill.at(cell)] = Vector2i(STONES, luck.randi() % 4)
+					out[one] = Vector2i(STONES, luck.randi() % 4)
 	return out
 
 
@@ -75,11 +73,11 @@ static func _fit_shaft(out: Dictionary, cells: Array[Vector2i], luck: RandomNumb
 	by_walls.sort_custom(func(a: Array, b: Array) -> bool: return not a[0] in line and b[0] in line)
 	for cell in cells:
 		if not line.has(cell) and luck.randf() < LOOSE:
-			out[Hill.at(cell)] = Vector2i(SLEEPERS, luck.randi() % 4)
+			out[cell] = Vector2i(SLEEPERS, luck.randi() % 4)
 	for cell: Vector2i in line:
-		out[Hill.at(cell)] = Vector2i(SLEEPERS if luck.randf() < LOST else RAILS, line[cell])
+		out[cell] = Vector2i(SLEEPERS if luck.randf() < LOST else RAILS, line[cell])
 	for i in mini(TIMBERS + 1, by_walls.size()):
-		out[Hill.at(by_walls[i][0])] = Vector2i(LANTERN if i == 0 else TIMBER, by_walls[i][1])
+		out[by_walls[i][0]] = Vector2i(LANTERN if i == 0 else TIMBER, by_walls[i][1])
 
 
 static func _longest(cells: Array[Vector2i]) -> Array[Vector2i]:
@@ -96,14 +94,15 @@ static func _longest(cells: Array[Vector2i]) -> Array[Vector2i]:
 	return best
 
 
-# On opening a save, only what makes sense. One from before there was any has it made for the shafts nobody's found yet.
-static func good(saved: Variant, hill: PackedByteArray) -> Dictionary:
-	if not saved is Dictionary:
-		return make(hill)
+# On opening a save, only what makes sense, in what's been dug.
+static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 	var out := {}
-	for i: Variant in saved:
-		var one: Variant = saved[i]
-		if i is int and i >= 0 and i < hill.size() and one is Vector2i and one.x >= 0 and one.x < KINDS and one.y >= 0 and one.y < Plot.SIDES.size() \
-				and hill[i] in [Hill.FLOOR, Hill.HOLLOW]:
-			out[i] = one
+	if not saved is Dictionary:
+		return out
+	for key: Variant in saved:
+		var cell: Variant = Hill.old_cell(key)
+		var one: Variant = saved[key]
+		if cell != null and Hill.has(cell) and Hill.kind_at(hill, cell) == Hill.FLOOR \
+				and one is Vector2i and one.x >= 0 and one.x < KINDS and one.y >= 0 and one.y < Plot.SIDES.size():
+			out[cell] = one
 	return out
