@@ -4,10 +4,14 @@ extends RefCounted
 # What the road sign promotes: up to three things for sale, goods or dishes, each a line under the place's name that's lit only
 # while it's on offer. state.promotes is the list, in the order they went up, and state.promoted_by who put each up. The host
 # works out state.promo_lit once a second (Traffic.work_out_lit) and everyone draws from it: things (what's lit), dim ({item:
-# why not}) and boards (each menu board's meal).
+# why not}) and boards ({id: {meal, till, lit}} for each menu board that isn't blank).
 #
 # A lit good may bring in someone who was driving past, and a lit dish brings a few more hungry drivers. Bread and pastries are
 # picked off a shelf and paid for, so they count as goods.
+#
+# A menu board shows one meal its till sells, a dish or bread or a pastry (its build's meal, "" for none). Its till is the
+# nearest counter or bell. While it's lit, more hungry drivers order the meal, some goods buyers add it, and now and then
+# someone walking by stops for it (Traffic).
 
 const MOST := 3
 # The chance each lit good brings in a driver who wasn't stopping, and how many more hungry drivers come for each lit dish.
@@ -32,12 +36,20 @@ const ROOM_FOR_THREE := "The sign has room for three."
 const UP_BY := "Up by %s"
 const DIM_WORDS := {"out": "Dim: out of that", "off": "Dim: its till is closed", "unsold": "Dim: no till sells it now",
 	"closed": "Dim: we're closed"}
+const NOT_ON_LIST := "That isn't on the list there."
+const NO_TILL := "Stand it by a counter or bell first."
+# What someone says who adds the board's meal, and who stops for it on their way past.
+const ADDS_ON := "Throw in the %s too"
+const WALKS_IN := "That %s looks the go"
 # The most fillings a pastry's name has on the sign.
 const FILLINGS_SAID := 2
 
 # See sign_at.
 static var _sign_index: Variant = null
 static var _sign_at: Variant = null
+# See boards.
+static var _boards_index: Variant = null
+static var _boards := []
 
 
 # What drivers come for. Never tools, planks, raw pastries, cut chips or anything from town, which a till may sell.
@@ -162,18 +174,22 @@ static func on_offer_at(state: Dictionary, till: int, dish: String, can_make: Ca
 
 
 # What's lit, and why the rest isn't: the whole of state.promo_lit. carried is Traffic.carried_goods, and can_make as for
-# on_offer_at.
+# on_offer_at. A board that's out, or whose till is shut, or any while we're closed, keeps its meal and isn't lit.
 static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> Dictionary:
 	var out := NOTHING_LIT.duplicate(true)
 	var promotes: Array = state.get("promotes", [])
-	if promotes.is_empty():
+	var seen := {}
+	for board: Dictionary in boards(state):
+		var meal := board_meal(state, board.id, seen)
+		if meal != "":
+			out.boards[board.id] = {"meal": meal, "till": board.till, "lit": false}
+	if promotes.is_empty() and out.boards.is_empty():
 		return out
 	if state.get("is_closed", false):
 		for item: String in promotes:
 			out.dim[item] = "closed"
 		return out
 	var tills := _tills(state)
-	var seen := {}
 	# Worked out once, and only if there's a good to look for.
 	var offer: Variant = null
 	for item: String in promotes:
@@ -188,6 +204,14 @@ static func lit(state: Dictionary, carried: Dictionary, can_make: Callable) -> D
 			out.things.append(item)
 		else:
 			out.dim[item] = _why_dim(state, item, tills, seen)
+	for board: Dictionary in out.boards.values():
+		if Dishes.is_dish(board.meal):
+			board.lit = on_offer_at(state, board.till, board.meal, can_make, seen)
+		elif Tills.is_open_once(state, board.till, seen):
+			if offer == null:
+				offer = Homestead.on_offer(state, carried, seen)
+			var zone := Zones.zone_of(state, board.till)
+			board.lit = offer.get(board.meal, []).any(func(id): return Zones.indexed_zone(state, id) == zone)
 	return out
 
 
@@ -227,6 +251,95 @@ static func sign_at(state: Dictionary) -> Variant:
 				_sign_at = Plot.middle(Plot.area(build)).x
 				break
 	return _sign_at
+
+
+# What a menu board can show: a dish, bread or a pastry. Raw food, flour and wood aren't meals.
+static func can_show(item: String) -> bool:
+	return Dishes.is_dish(item) or item == "loaves" or Pastries.is_baked(item)
+
+
+# The till a menu board is for: the finished counter or bell, never an honesty box, whose front is nearest it, close enough by,
+# the lower id on a tie. 0 for none.
+static func till_by(state: Dictionary, board: Dictionary) -> int:
+	var middle := Plot.middle_of(board)
+	var best := 0
+	var least := BOARD_WITHIN
+	for zone: Dictionary in Zones.index(state).values():
+		for id: int in zone.shops:
+			var build: Dictionary = state.builds[id]
+			if build.left > 0 or not Dishes.is_serving_spot(state, build):
+				continue
+			var far: float = Dishes.queue_spots(state, build)[0].distance_to(middle)
+			if far < least or far == least and (best == 0 or id < best):
+				best = id
+				least = far
+	return best
+
+
+# Each finished menu board and its till, as {id, till}, lowest id first. Kept as sign_at's is.
+static func boards(state: Dictionary) -> Array:
+	var index := Zones.index(state)
+	if not is_same(_boards_index, index):
+		_boards_index = index
+		var ids := []
+		for zone: Dictionary in index.values():
+			ids.append_array(zone.boards.filter(func(id): return state.builds[id].left <= 0))
+		ids.sort()
+		_boards = ids.map(func(id): return {"id": id, "till": till_by(state, state.builds[id])})
+	return _boards
+
+
+# A board's till, or 0 with none near it, or for what isn't a finished board.
+static func till_of(state: Dictionary, board: int) -> int:
+	for one: Dictionary in boards(state):
+		if one.id == board:
+			return one.till
+	return 0
+
+
+# The boards that are for a till, lowest id first.
+static func boards_of(state: Dictionary, till: int) -> Array:
+	return boards(state).filter(func(one): return one.till == till).map(func(one): return one.id)
+
+
+# What a board by this till can be set to: the meals it sells now, dishes first.
+static func meals_at(state: Dictionary, till: int) -> Array:
+	var sold := Tills.sells(state, till).filter(can_show)
+	return sold.filter(func(item): return Dishes.is_dish(item)) + sold.filter(func(item): return not Dishes.is_dish(item))
+
+
+# What a board shows: its meal while that's on its till's list, or "" for blank. In stock or not makes no difference, so a pie
+# that's sold out stays up, dim.
+static func board_meal(state: Dictionary, board: int, seen := {}) -> String:
+	var meal: String = state.builds.get(board, {}).get("meal", "")
+	if meal == "":
+		return ""
+	var till := till_of(state, board)
+	return meal if till != 0 and lists(state, till, meal, seen) else ""
+
+
+# The meals of a till's lit boards, the lowest board's first, each once.
+static func lit_meals_at(state: Dictionary, till: int) -> Array:
+	var on: Dictionary = state.get("promo_lit", NOTHING_LIT).boards
+	var ids := on.keys().filter(func(id): return on[id].lit and on[id].till == till)
+	ids.sort()
+	var out := []
+	for id: int in ids:
+		if not on[id].meal in out:
+			out.append(on[id].meal)
+	return out
+
+
+# Which of the dishes they'd have there (wanted, not empty) a hungry driver orders, for a roll from 0 to 1. One on a lit board
+# (shown) is BOARD_PULL times as likely as each of the rest.
+static func pick_dish(wanted: Array, shown: Array, roll: float) -> String:
+	var weights := wanted.map(func(dish): return BOARD_PULL if dish in shown else 1.0)
+	var left: float = roll * weights.reduce(func(sum, one): return sum + one, 0.0)
+	for i in wanted.size():
+		left -= weights[i]
+		if left < 0.0:
+			return wanted[i]
+	return wanted[-1]
 
 
 # How many of a promoted pastry someone the sign brought in for it buys, given which of PASTRIES_FOR_SIGN they drew. Everything

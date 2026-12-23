@@ -15,8 +15,6 @@ const SOME_DOWN := "Some of what was owed from the old signs is on a pallet by t
 const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the road. What's owed goes down once there's space."
 const OWED_DOWN := "What was owed from the old signs is on a pallet by the road now."
 const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
-# How far a menu board's counter's front could be from it, as Dishes used to say.
-const MENU_WITHIN := 4.0
 const SIGN := "sign"
 # Where the pallet goes when there's no sign: along the road's middle.
 const ROAD_MIDDLE := 0.5
@@ -133,6 +131,8 @@ static func _box_for(state: Dictionary, zone: int, near: Vector2i, sells: Array,
 # Each counter and bell sells the dishes of the boards that were for it.
 static func _boards_to_counters(state: Dictionary) -> void:
 	var lists := {}
+	# Builds have been mended since anyone last asked where the tills are.
+	Zones.builds_changed()
 	for id in state.builds.keys():
 		var counter: Dictionary = state.builds[id]
 		if id is int and Dishes.is_serving_spot(state, counter):
@@ -143,7 +143,7 @@ static func _boards_to_counters(state: Dictionary) -> void:
 		# An unfinished board never set a menu.
 		if board.get("left", 0) > 0:
 			continue
-		var counter := _counter_for(state, board)
+		var counter := Promotion.till_by(state, board)
 		if counter == 0:
 			continue
 		var list: Dictionary = lists[counter]
@@ -154,20 +154,6 @@ static func _boards_to_counters(state: Dictionary) -> void:
 		list.is_open = list.is_open or board.get("is_open", false) == true
 	for id in lists:
 		state.builds[id].till = lists[id]
-
-
-# The serving spot a menu board was for: the nearest whose front was close enough, or 0.
-static func _counter_for(state: Dictionary, board: Dictionary) -> int:
-	var best := 0
-	var least := MENU_WITHIN
-	for id in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.left <= 0 and Dishes.is_serving_spot(state, build):
-			var far: float = Dishes.queue_spots(state, build)[0].distance_to(Plot.middle_of(board))
-			if far <= least:
-				best = id
-				least = far
-	return best
 
 
 # Whether the zone has this in a stockpile and nowhere set up for it that sells.

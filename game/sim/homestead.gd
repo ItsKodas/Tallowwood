@@ -102,7 +102,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_lease",
-	"promote",
+	"promote", "board_meal",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -337,6 +337,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		old_lines.append(OldShops.down_line(state))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
+	_mend_boards()
 	today = so_far
 	# Days saved before they were counted.
 	today.get_or_add("rotted", 0)
@@ -1235,6 +1236,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _till_orders(name, args.id, args.takes_orders) if _are(args, {"id": TYPE_INT, "takes_orders": TYPE_BOOL}) else NONSENSE
 		"promote":
 			return _promote(name, args.what, args.is_on) if _are(args, {"what": TYPE_STRING, "is_on": TYPE_BOOL}) else NONSENSE
+		"board_meal":
+			return _board_meal(args.id, args.meal) if _are(args, {"id": TYPE_INT, "meal": TYPE_STRING}) else NONSENSE
 		"till_open":
 			return _till_open(name, args.id, args.is_open) if _are(args, {"id": TYPE_INT, "is_open": TYPE_BOOL}) else NONSENSE
 		"till_news":
@@ -2945,6 +2948,42 @@ func _promote(name: String, what: String, is_on: bool) -> String:
 	# So whoever asked sees it light at once.
 	traffic.work_out_lit()
 	return ""
+
+
+# What a menu board shows, "" for nothing: one of the meals its till sells. Anyone, from anywhere.
+func _board_meal(id: int, meal: String) -> String:
+	if state.builds.get(id, {}).get("what", "") != "menu_board" or state.builds[id].left > 0:
+		return GONE
+	if meal != "":
+		if not Promotion.can_show(meal):
+			return NONSENSE
+		var till := Promotion.till_of(state, id)
+		if till == 0:
+			return Promotion.NO_TILL
+		if not meal in Promotion.meals_at(state, till):
+			return Promotion.NOT_ON_LIST
+	set_build(id, {"meal": meal})
+	# So whoever asked sees it light at once.
+	traffic.work_out_lit()
+	return ""
+
+
+# Menu boards when a save's opened: anything that's no meal is taken off. The first time, each board from when they did nothing
+# (or set a counter's menu, before that) starts on the first thing its till sells. Boards put up since start blank.
+func _mend_boards() -> void:
+	for build in state.builds.values():
+		if build.get("what") == "menu_board" and build.has("meal") and not (build.meal is String and (build.meal == "" or Promotion.can_show(build.meal))):
+			build.erase("meal")
+	if state.get("board_meals") == true:
+		return
+	for board: Dictionary in Promotion.boards(state):
+		var meals := Promotion.meals_at(state, board.till)
+		state.builds[board.id].meal = "" if meals.is_empty() else meals[0]
+	for build in state.builds.values():
+		if build.get("what") == "menu_board":
+			build.erase("menu")
+			build.erase("is_open")
+	state.board_meals = true
 
 
 # How many of a good drivers leave for us, the same in every zone. From anywhere.
