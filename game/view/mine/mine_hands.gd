@@ -27,7 +27,7 @@ const LOOK_IN_CART := "Take the ore out of the cart"
 # What to do about it, for whoever's only got copper: while the way in's shut, and once it's open.
 const ON_HOOK := "%s's pickaxe is on the hook by the mouth. You can borrow it."
 const ASK_FRIEND := "%s can crack it with bronze, then you can help."
-const NEXT_IS := "Wal's page on your phone says what's next."
+const NEXT_IS := "The Taxi page on your phone says what's next."
 const OWN_BRONZE := "You'll need a bronze pickaxe to dig in here."
 const STONE_LOST := "No room for all the stone, so some's lost."
 # How near the mouse has to be to something up off the ground to be on it, in tiles.
@@ -210,7 +210,8 @@ func _digs_here() -> bool:
 # That it's too hard for copper, and what to do about that.
 static func too_soft(state: Dictionary, me: String) -> String:
 	var on_hook := CrewHook.whose(state)
-	var more := ON_HOOK % on_hook if on_hook != "" else OWN_BRONZE
+	var loan := CrewHook.loan(state)
+	var more := ON_HOOK % on_hook if on_hook != "" else CrewHook.LENT % loan.by if not loan.is_empty() else OWN_BRONZE
 	if on_hook == "" and not MineState.is_open(state):
 		var friends: Array = state.people.keys().filter(func(name: String) -> bool:
 			return name != me and Homestead.where_of(state, name) == Mine.IN_MINE and MineState.has_digger(state, name))

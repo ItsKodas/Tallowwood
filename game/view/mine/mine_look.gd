@@ -141,6 +141,8 @@ func step(seconds: float, us: Array) -> void:
 	if not hill.moved.is_empty():
 		lanterns.look_in_front()
 	_move_plants()
+	# Whoever's gone or come may have left a pickaxe on the hook, or have theirs back.
+	yard.catch_up()
 
 
 # Where I am and which way I face, and whether my light's on: flecks of ore twinkle in it, and in nobody else's.
@@ -157,8 +159,6 @@ func heard(change: Dictionary) -> void:
 		fallen.heard(change)
 		if change.field == "lamp":
 			_show_lamp()
-		elif change.field in ["hook", "has_cart"]:
-			yard.catch_up()
 	if visible and change.field == "hill":
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":

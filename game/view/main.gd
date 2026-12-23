@@ -199,6 +199,7 @@ var ride_view := RideView.new()
 # Being found at three in the morning, and whoever finds me: see Finding.
 var found_view := FoundView.new()
 var _finder_look := FinderLook.new()
+var _wal := WalScene.new()
 var town_hands := TownHands.new(folks)
 var mine_hands := MineHands.new(folks)
 # Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
@@ -295,7 +296,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _crosses, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -527,6 +528,7 @@ func _process(delta: float) -> void:
 		_turn_mill()
 		_work_metal()
 		mine_hands.step(delta, _pointer, _hands_free())
+		_step_wal(delta)
 		_aim_light(delta)
 		_pick_f_way(delta)
 		_walk_to_bed(delta)
@@ -939,6 +941,7 @@ func empty() -> void:
 	_leave_mine()
 	_put_cab_away()
 	_put_finding_away()
+	_wal.put_away()
 	for part in _stop_parts():
 		part.visible = true
 	_hiding.clear()
@@ -1094,6 +1097,32 @@ func _finding_starts(scenes: Array) -> void:
 	hands.stop()
 	hands.let_go()
 	mine_hands.let_go()
+
+
+# Wal, telling me about the mine. If I leave it halfway, or it strikes three, that's enough of it.
+func _step_wal(delta: float) -> void:
+	if Homestead.where_of(Session.state, Session.me) != Mine.IN_MINE or Finding.is_on(Session.state):
+		_stop_wal()
+		_wal.put_away()
+		return
+	if not mine_hands.is_in():
+		return
+	var was_telling := _wal.is_telling()
+	var says := _wal.step(delta, folks.spot)
+	if says != "":
+		_overlay.say_over(WalScene.WAL, says)
+	if was_telling and not _wal.is_telling():
+		Session.ask("mine_told")
+
+
+# Whether there was any more of it to hear.
+func _stop_wal() -> bool:
+	if not _wal.is_telling():
+		return false
+	_wal.stop_telling()
+	_overlay.forget(WalScene.WAL)
+	Session.ask("mine_told")
+	return true
 
 
 # What Session says.
@@ -1846,6 +1875,9 @@ func _heard_taxi(change: Dictionary) -> void:
 		"in_town":
 			for name in change.riders:
 				_trip_from[name] = _trip_of(name).duplicate(true)
+		"there":
+			if Session.me in change.riders and not Session.state.people[Session.me].get("knows_mine", false):
+				_wal.start(MineState.is_open(Session.state))
 		"home":
 			if where != Town.STOP:
 				return
@@ -2072,6 +2104,8 @@ func above_speaker(who: Variant) -> Variant:
 		return _town_folk.above(who)
 	if who is String and who == FINDER:
 		return _finder_look.above()
+	if who is String and who == WalScene.WAL:
+		return _wal.above()
 	return folks.name_places().get(who)
 
 
@@ -2921,6 +2955,8 @@ func _what_in_the_mine() -> Array:
 	if hands.is_off_hand:
 		return [{"words": LIGHT_HINT % ("off" if is_lit else "on")}]
 	var hint := mine_hands.hint()
+	if _wal.is_telling():
+		return hint + [Keys.part("stop"), {"words": WalScene.SKIPS}]
 	if hint.is_empty() and not is_lit and Mine.is_underground(folks.spot):
 		return [Keys.part("off_hand"), {"words": "then click: light on"}]
 	return hint
@@ -3709,7 +3745,8 @@ func _hear_key(event: InputEvent) -> void:
 	elif event.is_action_pressed("business"):
 		toggle_business()
 	elif event.is_action_pressed("stop"):
-		hands.stop()
+		if not _stop_wal():
+			hands.stop()
 	elif event.is_action_pressed("sleep"):
 		if _is_sleep(event):
 			sleep()

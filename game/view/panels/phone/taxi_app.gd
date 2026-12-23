@@ -9,6 +9,7 @@ signal back
 
 const ABOUT := "$%d a cab. Click where to."
 const GOES := {Town.IN_TOWN: "To Tallowwood, for the shops.", Mine.IN_MINE: "To the old mine at Hollow Hill."}
+const NEXT := "Next: %s."
 const FREE := "Your stop's first ride out there is free."
 const BRONZE := "It takes a bronze pickaxe to dig there. Anyone can help split the ore."
 # How to get back, for the phone in town or at the mine.
@@ -112,9 +113,14 @@ static func shows_steps(in_state: Dictionary) -> bool:
 		or not Taxi.who_is_at(in_state, Mine.IN_MINE).is_empty())
 
 
-# What else there is to say about the mine: what the ride costs the first time, and what to bring once it's open.
+# What else there is to say about the mine: what the ride costs the first time, what to do next about the rocks, as the list can go on past the
+# foot of the screen, and what to bring once it's open.
 static func about_mine(in_state: Dictionary) -> String:
-	return FREE if Taxi.fare(in_state, Mine.IN_MINE) == 0 else BRONZE if MineState.is_open(in_state) else ""
+	if Taxi.fare(in_state, Mine.IN_MINE) == 0:
+		return FREE
+	if MineState.is_open(in_state):
+		return BRONZE
+	return NEXT % NextSteps.WORDS.get(NextSteps.next(in_state), NextSteps.LAST) if shows_steps(in_state) else ""
 
 
 static func _say(part: PixelLabel, text: String) -> void:

@@ -123,8 +123,8 @@ static func _lumps() -> MeshInstance3D:
 # A board on the hill's face with a peg in it. It's always there, with a pickaxe on it or not.
 static func _hook() -> MeshInstance3D:
 	var blocks := Blocks.new()
-	blocks.box(Vector3(0.0, 0.0, 0.02), Vector3(0.62, 0.2, 0.07), MineLook.TIMBER)
-	blocks.box(Vector3(0.0, 0.0, 0.035), Vector3(0.66, 0.05, 0.06), MineLook.TIMBER_ENDS)
+	blocks.box(Vector3(0.0, 0.0, 0.02), Vector3(0.7, 0.24, 0.07), NAILED[0])
+	blocks.box(Vector3(0.0, 0.0, 0.035), Vector3(0.74, 0.05, 0.06), NAILED[1])
 	for side: float in [-1.0, 1.0]:
 		blocks.box(Vector3(side * 0.13, 0.02, 0.14), Vector3(0.05, 0.05, 0.2), PEG)
 		blocks.box(Vector3(side * 0.13, 0.06, 0.23), Vector3(0.05, 0.1, 0.04), PEG)
