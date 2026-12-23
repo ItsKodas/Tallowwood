@@ -214,6 +214,11 @@ var sign_roll := -1.0
 var came_for_roll := -1.0
 # The promoted goods on offer now, as work_out_lit last had them.
 var _lit_goods := []
+# Where the sign's middle was then, or null (Promotion.sign_at).
+var _sign_x: Variant = null
+# The kinds of vehicle with a bay or car spaces they could use, as work_out_lit last had them. They read the sign before the
+# land starts, as _can_decide has it, or those up the road from it would be behind them.
+var _reads_early := []
 # Off in tests that count the seconds things take: everyone walks at WALK, and nobody wanders, stops for a look or stretches.
 var lively := true
 # Seconds of walking about, for how each stranger's speed wanders.
@@ -3624,15 +3629,25 @@ func work_out_lit() -> void:
 	if now != home.state.promo_lit:
 		home.change({"do": "promo_lit", "lit": now})
 	_lit_goods = Promotion.lit_goods(home.state)
+	_sign_x = Promotion.sign_at(home.state)
+	_reads_early.clear()
+	if _lit_goods.is_empty():
+		return
+	var has_spaces := routable_spaces(LaneMap.of(home.state)) > 0
+	for kind: String in KINDS:
+		if not kind in _reads_early and (has_spaces and kind in USES_SPACES or Parking.has_usable(home.state, kind)):
+			_reads_early.append(kind)
 
 
-# Whether a car that wasn't stopping is near enough to read the sign, with a good lit on it. Every car going by asks this every
-# step, so it's only the cheapest checks: nothing here may go through the builds.
+# Whether a car that wasn't stopping is near enough to make up its mind about the sign, with a good lit on it: where _can_decide
+# has everyone else do it. Every car going by asks this every step, so it's only the cheapest checks, against what work_out_lit
+# last had: nothing here may go through the builds. If the sign's gone or moved since, _think_about_stopping finds out.
 func _may_read_sign(vehicle: Dictionary) -> bool:
 	if not vehicle.has("hurried") or _lit_goods.is_empty():
 		return false
-	var at: Variant = Promotion.sign_at(_home().state)
-	return at != null and vehicle.x > at and vehicle.x - at < READS_FROM
+	if _sign_x == null or vehicle.x <= _sign_x:
+		return false
+	return vehicle.x - _sign_x < READS_FROM or vehicle.x < Plot.SIZE.x + DECIDES_BEFORE and vehicle.kind in _reads_early
 
 
 # What someone deciding at the sign stops for, given what they wanted that's for sale (wanted). With nothing there, each lit good
