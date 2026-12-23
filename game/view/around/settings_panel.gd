@@ -170,7 +170,7 @@ func _rows(name: String) -> Array:
 
 func _sound_rows() -> Array:
 	return [
-		_row("All", MusicRow.new(_parts.all), "How loud everything is. Music, Sounds and Radio are each a share of it"),
+		_row("Master", MusicRow.new(_parts.all), "How loud the whole game is. Music, Sounds and Radio are each a share of it", "Turns everything below up or down"),
 		_row("Music", MusicRow.new(_parts.music), "How loud the music is"),
 		_row("Sounds", MusicRow.new(_parts.sounds), "How loud the sounds are"),
 		_row("Radio", MusicRow.new(_parts.radio), "How loud the radios are"),

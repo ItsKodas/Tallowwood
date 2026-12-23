@@ -64,7 +64,7 @@ func test_settings_tabs_and_rows(t):
 		t.ok(_button(panel, tab) != null, "a %s tab" % tab)
 	panel.show_tab("Sound")
 	await frames(1)
-	for row in ["All", "Music", "Sounds", "Radio"]:
+	for row in ["Master", "Music", "Sounds", "Radio"]:
 		t.ok(_words(panel).has(row), "Sound has %s" % row)
 	panel.show_tab("Game")
 	await frames(1)
