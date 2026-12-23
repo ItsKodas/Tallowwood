@@ -1,0 +1,36 @@
+# tallowwood.dev
+
+The website for the game: a home page with a download, a roadmap, and what's new. It's a Next.js app that stands on its own in
+this folder.
+
+    npm install
+    npm run dev
+
+- The words are in `lib/words.ts`, and the facts the pages share are in `lib/site.ts`.
+- The newest version, its size and every release's notes are read from GitHub's releases every ten minutes. If GitHub can't be
+  reached they come from `content/changelog.md`, a copy of `game/CHANGELOG.md`. Copy it again with each release.
+- The Steam sign is grey until Steam's page can be seen, then turns into a link by itself.
+
+## Hosting
+
+`docker-compose.yml` is for the hosting portal. Its paths start at the top of the repo:
+
+    docker compose --project-directory . -f website/docker-compose.yml up --build
+
+## The art
+
+It's all the game's own, at the game's own pixel size. Don't redraw or smooth it. When the title screen changes, run these from
+the top of the repo. The first two open the game in a window for a few seconds.
+
+    godot_console --path game --screen 1 --audio-driver Dummy -s ../website/art/title.gd
+    godot_console --path game --screen 1 --audio-driver Dummy -s ../website/art/stop.gd
+    python website/art/art.py
+    python website/art/letters.py
+    python website/art/pages.py
+
+`title.gd` takes the title screen apart and `lib/scene.ts` puts it back together in the browser. `stop.gd` takes pictures of
+the trailer's scenes. `letters.py` makes the fonts from the game's letters, and needs `fonttools` and `brotli`.
+
+The trailer is the full one made smaller, with whole pixels kept whole:
+
+    ffmpeg -i tallowwood-trailer.mp4 -vf "fps=30,scale=640:360:flags=neighbor,scale=1280:720:flags=neighbor" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart website/public/video/tallowwood-trailer.mp4

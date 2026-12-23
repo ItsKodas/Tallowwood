@@ -1,3 +1,6 @@
 node_modules/
 .next/
 art/raw/
+art/__pycache__/
+*.tsbuildinfo
+next-env.d.ts

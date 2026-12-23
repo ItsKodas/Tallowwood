@@ -1,0 +1,243 @@
+/* Everything's sized in the game's pixels. --px is one of them. The words' dots are a little smaller, as they are in the game. */
+:root {
+  --px: 3px;
+  --dot: 2px;
+  --shot: 2;
+  --dusk: #2a2438;
+  --deep: #211c2d;
+  --cream: #f7ead7;
+  --faint: #bfb0c4;
+  --orange: #ef8a2c;
+  --green: #2c6b4d;
+  --edge: #17131f;
+  --yellow: #f4d03f;
+  --text: "Overpass Variable", system-ui, sans-serif;
+  --wide: 1280px;
+  --side: 24px;
+}
+@media (max-width: 1340px) {
+  :root { --shot: 1.5; --wide: 960px; }
+}
+@media (max-width: 1000px) {
+  :root { --px: 2px; --shot: 1; --wide: 640px; --side: 20px; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--dusk); color: var(--cream); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  font: 400 18px/1.6 var(--text);
+  background: url(/art/grain.png) 0 0 / calc(32 * var(--px)) var(--dusk);
+  image-rendering: pixelated;
+}
+h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+img { display: block; max-width: none; height: auto; }
+a { color: var(--cream); text-underline-offset: 0.2em; }
+a:hover { color: var(--yellow); }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
+
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* The game's words. A font size of ten dots makes each dot a whole number of pixels. */
+h1, h2, dt, summary, .tagline, .small-print, .top nav, .hold, .foot, .when {
+  font-family: var(--words), var(--text);
+  font-weight: 400;
+  -webkit-font-smoothing: none;
+}
+h2 { font-size: calc(var(--dot) * 20); line-height: 1.2; text-wrap: balance; }
+dt, summary { font-size: calc(var(--dot) * 10); line-height: 1.3; }
+@media (max-width: 1000px) { h2 { font-size: calc(var(--dot) * 15); } }
+
+/* Words over the picture have a dark edge, as the game's do. */
+.top-over nav, .tagline, .title-low, .hold {
+  --e: var(--dot);
+  text-shadow: var(--e) 0 var(--edge), calc(-1 * var(--e)) 0 var(--edge), 0 var(--e) var(--edge), 0 calc(-1 * var(--e)) var(--edge),
+    var(--e) var(--e) var(--edge), calc(-1 * var(--e)) var(--e) var(--edge), var(--e) calc(-1 * var(--e)) var(--edge), calc(-1 * var(--e)) calc(-1 * var(--e)) var(--edge);
+}
+
+/* ---- The top ---- */
+.top { position: relative; z-index: 2; padding: 20px var(--side); }
+.top-over { position: absolute; inset: 0 0 auto; }
+.top nav { display: flex; gap: 28px; font-size: calc(var(--dot) * 10); line-height: 1.2; }
+.top nav a { text-decoration: none; padding: 6px 0; }
+.top nav a[aria-current] { color: var(--yellow); }
+.skip { position: absolute; left: var(--side); top: -80px; background: var(--dusk); padding: 8px 12px; z-index: 3; }
+.skip:focus { top: 8px; }
+
+/* ---- Road signs ---- */
+.sign {
+  display: inline-block;
+  font-family: var(--sign-big);
+  font-size: calc(var(--px) * 10);
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: #fbf3e2;
+  text-shadow: none;
+  border: calc(var(--px) * 5) solid transparent;
+  border-image: url(/art/plate.png) 5 fill / calc(var(--px) * 5) stretch;
+  padding: 0 calc(var(--px) * 5);
+  background: none;
+  cursor: pointer;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+}
+/* The gap after the last letter. */
+.sign > span:first-child { margin-right: calc(var(--px) * -3); }
+a.sign:hover, button.sign:hover { color: var(--edge); border-image-source: url(/art/plate_lit.png); }
+a.sign:active, button.sign:active { transform: translateY(var(--px)); }
+.sign-cant { color: #a9b6c0; border-image-source: url(/art/plate_cant.png); cursor: default; }
+.sign-small { font-family: var(--sign); line-height: 0.7; border-width: calc(var(--px) * 4); border-image-width: calc(var(--px) * 4); border-image-slice: 4 fill; }
+.sign-small > span:first-child { margin-right: calc(var(--px) * -2); }
+.signs { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--px) * 5); }
+
+/* ---- Title ---- */
+.title {
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  /* Something reading it in a window a mile high still gets a picture of an ordinary shape. */
+  max-height: max(230vw, 1000px);
+  overflow: hidden;
+  background: url(/art/still.webp) 0 100% / calc(860 * var(--px)) auto no-repeat #6a4f86;
+  image-rendering: pixelated;
+}
+/* About how big TitleScene will make them, for until it's here. */
+@media (min-width: 1464px) and (min-height: 960px) { .title { --px: 4px; --dot: 3px; } }
+@media (orientation: portrait) { .title { background-image: url(/art/still_tall.webp); background-size: calc(300 * var(--px)) auto; } }
+@media (orientation: portrait) and (min-width: 582px) { .title { --px: 3px; } }
+.scene { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; opacity: 0; }
+.scene[data-ready="true"] { opacity: 1; }
+/* Halfway between the top and the treeline, as in the game. The treeline's 130 up. */
+.name { position: absolute; left: 0; right: 0; top: 0; bottom: calc(var(--px) * 130); display: grid; place-content: center; justify-items: center; text-align: center; padding: 0 var(--side); }
+.name img { width: calc(317 * var(--px)); image-rendering: pixelated; }
+@media (orientation: portrait) { .name img { width: calc(188 * var(--px)); } }
+.title-low { position: absolute; left: 0; right: 0; bottom: 18px; padding: 0 var(--side); text-align: center; }
+.tagline { font-size: calc(var(--dot) * 10); line-height: 1.3; margin-top: 14px; text-wrap: balance; }
+.small-print { font-size: calc(var(--dot) * 10); line-height: 1.3; margin-top: 14px; text-wrap: balance; }
+.hold { position: absolute; right: var(--side); top: 20px; z-index: 3; background: none; border: 0; color: var(--cream); font-size: calc(var(--dot) * 10); line-height: 1.2; padding: 6px 0; cursor: pointer; }
+.hold:hover { color: var(--yellow); }
+@media (max-width: 700px) { .hold { top: 62px; } }
+
+/* ---- Home ---- */
+main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) * 2); margin-inline: auto; padding-inline: var(--side); }
+.lead { padding-block: 112px 96px; }
+.lead p { max-width: 36em; margin-top: 20px; font-size: 20px; }
+
+.played { display: grid; grid-template-columns: minmax(0, 1fr); gap: 96px; }
+.shot { position: relative; }
+.frame { overflow: hidden; background: var(--deep); }
+.frame img { width: calc(640px * var(--shot)); image-rendering: pixelated; }
+.box {
+  position: absolute;
+  bottom: 32px;
+  width: min(440px, 46%);
+  padding: 20px 24px 22px;
+  border: var(--px) solid transparent;
+  border-image: url(/art/box.png) 1 / var(--px) stretch;
+  background: url(/art/grain.png) 0 0 / calc(32 * var(--px)) padding-box, linear-gradient(rgb(42 36 56 / 0.92) 0 0) padding-box;
+  image-rendering: pixelated;
+}
+.shot-right .box { right: 32px; }
+.shot-left .box { left: 32px; }
+.box h2 { font-size: calc(var(--dot) * 15); }
+.box p { margin-top: 10px; }
+@media (max-width: 1000px) {
+  .played { gap: 64px; }
+  .frame { margin-inline: calc(-1 * var(--side)); }
+  .frame img { position: relative; left: 50%; margin-left: -320px; }
+  .box { position: relative; inset: auto !important; width: auto; margin-top: -28px; }
+}
+
+.together { padding-block: 128px 112px; }
+.together dl { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 64px; margin-top: 40px; }
+.together dt { color: var(--yellow); }
+.together dd { margin-top: 6px; max-width: 32em; }
+@media (max-width: 1000px) { .together { padding-block: 80px; } .together dl { grid-template-columns: 1fr; gap: 28px; } }
+
+.film { position: relative; display: grid; place-items: center; background: var(--deep); }
+.film video { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.film .sign { position: absolute; }
+
+.questions { padding-block: 112px; display: grid; grid-template-columns: 1fr 2fr; gap: 32px 64px; }
+.questions details { border-bottom: var(--px) solid #433a57; }
+.questions summary { padding: 16px 0; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 24px; }
+.questions summary::-webkit-details-marker { display: none; }
+.questions summary::after { content: "+"; color: var(--orange); font-size: 2em; line-height: 0.6; }
+.questions details[open] summary::after { content: "-"; }
+.questions summary:hover { color: var(--yellow); }
+.questions details p { padding-bottom: 20px; max-width: 40em; }
+@media (max-width: 1000px) { .questions { grid-template-columns: 1fr; padding-block: 80px; } }
+
+.last { text-align: center; padding-block: 24px 120px; }
+.last .signs { margin-top: 32px; }
+
+.foot { padding: 28px var(--side); font-size: calc(var(--dot) * 10); line-height: 1.4; color: var(--faint); background: var(--deep); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; }
+
+/* ---- Roadmap ---- */
+.on-grass { background: url(/art/grass.webp) 0 0 / calc(256 * var(--px)); image-rendering: pixelated; padding-block: 72px 160px; position: relative; overflow: hidden; }
+.on-grass::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto;
+  left: calc(50% - 64 * var(--px));
+  width: calc(128 * var(--px));
+  background: url(/art/road_down.webp) 0 0 / 100% auto repeat-y;
+  image-rendering: pixelated;
+}
+.stops { position: relative; max-width: calc(var(--wide) + var(--side) * 2); margin: 0 auto; padding: 0 var(--side); list-style: none; display: grid; gap: 56px; }
+.stop { width: calc(50% - 72 * var(--px)); }
+.stop:nth-child(even) { justify-self: end; }
+.stop + .stop { margin-top: -120px; }
+.board { position: relative; z-index: 1; display: block; width: fit-content; margin: 0 auto calc(var(--px) * -2); }
+.board { cursor: default; text-align: center; }
+.stop .board { max-width: 100%; }
+/* On two lines when it's long, like the real ones. */
+.board h2 { font: inherit; line-height: 1.6; margin: -0.2em calc(var(--px) * -3) -0.2em 0; }
+.board-steam { border-image-source: url(/art/plate_brown.png); }
+.stop .box { position: relative; inset: auto; width: auto; margin-top: 0; background-color: var(--dusk); padding: 24px 26px 28px; }
+.stop .box > p { font-size: 18px; margin: 0; }
+.stop dl { margin-top: 18px; display: grid; gap: 14px; }
+.stop dt { color: var(--yellow); }
+.stop dd { margin-top: 3px; }
+/* Its two posts. */
+.stop::after {
+  content: "";
+  display: block;
+  height: calc(var(--px) * 16);
+  margin: 0 18%;
+  border: solid #5b5666;
+  border-width: 0 calc(var(--px) * 4);
+}
+.page-top { max-width: calc(var(--wide) + var(--side) * 2); margin: 0 auto; padding: 56px var(--side) 56px; }
+.page-top h1 { font-size: calc(var(--dot) * 30); line-height: 1.1; }
+.page-top p { max-width: 38em; margin-top: 16px; font-size: 20px; }
+@media (max-width: 1000px) {
+  .page-top { padding-block: 32px 40px; }
+  .page-top h1 { font-size: calc(var(--dot) * 20); }
+  .on-grass { padding-block: 48px 96px; }
+  .on-grass::before { left: calc(-76 * var(--px)); }
+  .stops { max-width: none; padding-left: calc(56 * var(--px)); padding-right: 14px; gap: 40px; }
+  .stop { width: auto; max-width: 520px; }
+  .stop:nth-child(even) { justify-self: start; }
+  .stop + .stop { margin-top: 0; }
+  .stop .box { padding: 18px 18px 22px; }
+}
+
+/* ---- What's new ---- */
+.news { max-width: calc(var(--wide) + var(--side) * 2); margin: 0 auto; padding: 0 var(--side) 120px; }
+.release { display: grid; grid-template-columns: 220px 1fr; gap: 16px 48px; padding: 40px 0; border-top: var(--px) solid #433a57; scroll-margin-top: 16px; }
+.release h2 a { text-decoration: none; }
+.when { color: var(--faint); font-size: calc(var(--dot) * 10); line-height: 1.3; margin-top: 8px; }
+.release ul { padding-left: 20px; max-width: 44em; display: grid; gap: 10px; }
+.release li::marker { content: "- "; color: var(--orange); }
+.release .notes > p { max-width: 44em; margin-bottom: 14px; }
+.release summary { cursor: pointer; color: var(--yellow); margin-top: 14px; }
+.release details ul { margin-top: 14px; }
+.release code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
+@media (max-width: 1000px) { .release { grid-template-columns: 1fr; } }
+
+.lost { min-height: 60vh; }
+.lost .sign { margin-top: 28px; }

@@ -1,0 +1,19 @@
+# The website on its own, for the hosting portal. Its paths start at the top of the repo, because that's where compose is
+# run from:
+#
+#   docker compose --project-directory . -f website/docker-compose.yml up --build
+name: tallowwood
+
+services:
+  web:
+    build:
+      context: ./website
+    restart: unless-stopped
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

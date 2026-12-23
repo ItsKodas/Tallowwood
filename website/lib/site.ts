@@ -1,0 +1,41 @@
+// The facts the pages share, so each is only written once.
+export const SITE = {
+  url: "https://tallowwood.dev",
+  name: "Tallowwood",
+  tagline: "Build a truck stop with your friends beside an old Queensland highway.",
+  description:
+    "Tallowwood is a co-op truck stop game for up to ten friends, or just you. Clear the bush, grow and cook the food, put up the building, and feed whoever pulls in off an old Queensland highway.",
+  maker: "Koda",
+  github: "https://github.com/ItsKodas/Tallowwood",
+  releases: "https://github.com/ItsKodas/Tallowwood/releases",
+  steamId: 5902640,
+  steam: "https://store.steampowered.com/app/5902640",
+  steamDate: "2027-02-01",
+  steamDay: "1 February 2027",
+  players: 10,
+  country: "The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples.",
+} as const;
+
+export const PAGES = [
+  { href: "/", name: "Home" },
+  { href: "/roadmap", name: "Roadmap" },
+  { href: "/whats-new", name: "What's new" },
+] as const;
+
+export const at = (path: string) => (path === "/" ? SITE.url : SITE.url + path);
+
+// How a page looks when it's shared. A page that says any of it has to say all of it.
+export const sharing = (page: { title: string; description: string; url: string }) => ({
+  type: "website" as const,
+  siteName: SITE.name,
+  locale: "en_AU",
+  images: [
+    {
+      url: "/share.png",
+      width: 1200,
+      height: 630,
+      alt: "The Tallowwood title screen: the last sun on the Glass House Mountains, with trucks and cars driving home on the highway below.",
+    },
+  ],
+  ...page,
+});
