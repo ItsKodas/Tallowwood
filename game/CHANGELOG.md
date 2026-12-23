@@ -19,7 +19,7 @@ version, and the title screen says which one you've got.
 - The console is off until you turn it on, in Settings under Game. It opens on the title screen as well as while you host,
   with the key left of 1.
 - Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
-  diner, metal, truckstop, cafe or everything. Each opens as its own save, in place of the last one of the same.
+  diner, metal, truckstop, cafe or everything. They're only for testing, so nothing you do in one is saved.
 
 ## 0.12.0 (23 December 2026)
 

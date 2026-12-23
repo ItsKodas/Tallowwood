@@ -257,7 +257,8 @@ func my_bar() -> Array:
 
 
 # Starts new land, or carries on from a save. Only lets others in if is_open, or once open_up() is called, so playing alone
-# needs no connection at all. token is the character's, and "" is this PC's first.
+# needs no connection at all. token is the character's, and "" is this PC's first. A save whose path is "" is played without ever being
+# written: see is_saved.
 func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := "") -> Error:
 	leave()
 	if not keep_unopened(save):
@@ -298,6 +299,11 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 	world.take_changes()
 	joined.emit(_places[me].position, _places[me].facing)
 	return OK
+
+
+# For the host. False on a stop that's only for testing (Presets), which is gone once it's left.
+func is_saved() -> bool:
+	return _save_path != ""
 
 
 # Where a new save goes.
@@ -583,7 +589,7 @@ func _step_host(seconds: float) -> void:
 		_waits.save = 0.0
 	if _is_time("save", seconds, SAVE_SECONDS):
 		save()
-		if state.day != day:
+		if state.day != day and is_saved():
 			_keep_morning()
 
 
@@ -1006,8 +1012,8 @@ func _drop_strangers(seconds: float) -> void:
 # Saving.
 
 func save() -> void:
-	# A host always has a path. Without one, it'd be written beside the game as ".new".
-	if _save_path == "":
+	# Without a path, it'd be written beside the game as ".new".
+	if not is_saved():
 		return
 	var what := world.saved()
 	what.merge({
