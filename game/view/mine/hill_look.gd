@@ -9,7 +9,8 @@ extends Node3D
 # with a dot a tile, which mine_ground.gdshader reads. MineLook has the yard, the mouth and how dark it is.
 #
 # From inside, rock's only cut low where it hides floor I can see from where I stand, or a friend and what's right by them, and it stands up
-# again once we're past. So what's behind me on the screen is a whole wall, however much has been dug behind it.
+# again once we're past. A wall I can see the front of never goes, whatever's been dug behind it, unless a friend's right behind it. One
+# between me and another tunnel only opens right by me. So I'm behind whatever's low, and in front of whatever isn't.
 
 const PIECE := 8
 const A_FRAME := 2
@@ -19,6 +20,10 @@ const JOLTS_FOR := 0.12
 const NOWHERE := Vector2i(-1, -1)
 # How far off floor I can see still has the rock in front of it cut, in tiles, and how long rock takes to go down, and to come back up.
 const SEES := 14
+# The same for rock with a tunnel on its camera side, or a whole wall of that tunnel would go for one that runs along behind it.
+const SEES_THROUGH := 3
+# This much of a wall or less is never left standing on its own between low rock, as it'd be at the end of a side tunnel.
+const LEAST_LEFT := 2
 const GOES_DOWN_IN := 0.15
 const COMES_UP_IN := 0.3
 # The same round a friend, so they're not lost behind a wall.
@@ -65,7 +70,7 @@ var _moving := {}
 var _waits := {}
 # _cut as it'll be once nothing's moving, which is what the mouse goes by: rock on its way up or down would throw off where it points.
 var settled: Image
-# The rock that's gone up or down since the last frame, so whatever's on it goes with it.
+# The rock that's gone up or down since the last frame, so a slab goes with what it stands in.
 var moved: Array[Vector2i] = []
 # Whether the camera's turned since the last frame, so that whatever stands on the rock has to move with it.
 var has_turned := false
@@ -467,23 +472,62 @@ static func cuts_at(turn: int) -> Image:
 	return Image.create_from_data(Mine.SIZE.x, Mine.SIZE.y, false, Image.FORMAT_RGF, both.to_byte_array())
 
 
-# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}.
+# The rock that hides any floor within far tiles that can be seen from a spot, {cell: true}. Never a wall that's seen from the front there.
 static func low_for(from: Vector2, far: int, turn: int) -> Dictionary:
 	if not _hides.has(turn):
 		_hides[turn] = _hides_from(turn)
-	var room := Rect2i(Vector2i.ZERO, Mine.SIZE)
+	var middle := from.floor() + Vector2.ONE * 0.5
 	var out := {}
-	# The same rock hides many of them, and is only asked about once.
-	var asked := {}
+	# {rock: how far off floor can be and still have it cut, squared}. The same rock hides many of them, and is only asked about once.
+	var cut_within := {}
 	for cell in seen_from(from, far):
+		var how_far := (Vector2(cell) + Vector2.ONE * 0.5).distance_squared_to(middle)
 		for off: Vector2i in _hides[turn]:
 			var rock := cell + off
-			if asked.has(rock):
-				continue
-			asked[rock] = true
-			if room.has_point(rock) and Mine.is_rock(rock):
+			if not cut_within.has(rock):
+				cut_within[rock] = _cut_within(rock, middle, far, turn)
+			if how_far <= cut_within[rock]:
 				out[rock] = true
+	var left := cut_within.keys().filter(func(rock: Vector2i) -> bool: return cut_within[rock] >= 0 and not out.has(rock) and _is_left_alone(rock, cut_within, out))
+	for rock: Vector2i in left:
+		out[rock] = true
 	return out
+
+
+# Whether a tile of rock that's to be left standing is part of no more than LEAST_LEFT in a row, with low rock at both ends.
+static func _is_left_alone(rock: Vector2i, cut_within: Dictionary, low: Dictionary) -> bool:
+	for along: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		var ends := 0
+		var many := 1
+		for way: Vector2i in [along, -along]:
+			var next := rock + way
+			while many <= LEAST_LEFT and not low.has(next) and cut_within.get(next, -1) >= 0:
+				many += 1
+				next += way
+			ends += int(low.has(next))
+		if ends == 2 and many <= LEAST_LEFT:
+			return true
+	return false
+
+
+# How far off floor can be, squared, and still have a tile of rock cut for hiding it from someone here, or -1 for never.
+static func _cut_within(rock: Vector2i, me: Vector2, far: int, turn: int) -> int:
+	if not Rect2i(Vector2i.ZERO, Mine.SIZE).has_point(rock) or not Mine.is_rock(rock):
+		return -1
+	var within := far
+	for way: Vector2i in Plot.SIDES:
+		if Vector2(way).dot(-Iso.up(turn)) < 0.01 or not Mine.is_floor(rock + way):
+			continue
+		if _sees_side(me, rock, way):
+			return -1
+		within = mini(far, SEES_THROUGH)
+	return within * within
+
+
+# Whether any of one side of a tile of rock can be seen from here.
+static func _sees_side(me: Vector2, rock: Vector2i, way: Vector2i) -> bool:
+	var side := Vector2(rock) + Vector2.ONE * 0.5 + Vector2(way) * 0.55
+	return [0.0, -0.4, 0.4].any(func(off: float) -> bool: return Mine.clear_line(me, side + Vector2(way.y, way.x) * off))
 
 
 # The rock behind every slab I'm near and in front of, but for one that's between me and the camera.
