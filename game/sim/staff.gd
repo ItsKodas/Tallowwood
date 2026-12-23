@@ -2129,7 +2129,9 @@ func _call_cook(till: int, order: Dictionary) -> void:
 # Whether someone on staff could make this order's dish now, for a line on the sign that says it's to be had: a station that
 # has what it takes, with room for a lot where the till fetches from, and someone here who'd make it there. That's its own Prep
 # hand; a Whatever's needed hand, who covers the till, or at one that takes orders only, whose Works in has the station; or a
-# Counter hand keeping the till, who makes it when nobody else can. Busy ones count: they'll get to it. Staff never fry.
+# Counter hand keeping the till, who makes it when nobody else can, but never at one that takes orders only while a Whatever's
+# needed hand covers the till: _call_keeper leaves it to them, whether or not their Works in has the station. Busy ones count:
+# they'll get to it. Staff never fry.
 # Goes by the same rules as _call_cook, _call_keeper and _make_for_order.
 func could_make_now(till: int, order: Dictionary) -> bool:
 	var home := _home()
@@ -2144,6 +2146,7 @@ func could_make_now(till: int, order: Dictionary) -> bool:
 	if here.is_empty():
 		return false
 	var takes_orders := Tills.takes_orders(state, till)
+	var is_left_to_them: bool = takes_orders and here.any(func(one): return one.get("job", "") == "needed" and covers(state, one, till))
 	for station: int in MealOrders.makers_for(state, order, order.dish):
 		var zone := Zones.kitchen_zone(state, state.builds[station])
 		var would := func(one: Dictionary) -> bool:
@@ -2153,7 +2156,7 @@ func could_make_now(till: int, order: Dictionary) -> bool:
 				"needed":
 					return works_in(state, one) in [ANYWHERE, zone] if takes_orders else covers(state, one, till)
 				"counter":
-					return covers(state, one, till)
+					return covers(state, one, till) and not is_left_to_them
 			return false
 		if here.any(would) and MealOrders.can_make_at(state, station, order.dish) and home.service._lands_near(station, order):
 			return true
