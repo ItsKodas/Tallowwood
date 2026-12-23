@@ -383,7 +383,7 @@ What draws it is in `view/mine/`:
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
   is moved. `Folks.walks_on` does the walking, and only while no key is down. A deposit and a lantern both in reach go by
   `MineHands.score`: whichever's more in front of me has F.
-- `MineMap` (`view/screen/`) paints the map of it. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
+- `MineMap` (`view/screen/`) paints the map of it. While `Mine.is_shut` it knows of nothing past the rocks. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
   the blocks with more open than it knew of, and which deposits show. One that's split is drawn open, and one that's collected is gone. Keep it so, or the map would give away what nobody's found. It keeps a picture a
   block, and draws only when the map moves or something's changed.
 - `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys

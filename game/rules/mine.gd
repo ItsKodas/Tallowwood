@@ -285,6 +285,11 @@ static func is_mouth(cell: Vector2i) -> bool:
 	return cell.y == int(MOUTH_Y) - 1 and cell.x >= int(MOUTH_FROM) and cell.x < int(MOUTH_TO)
 
 
+# Whether nobody can get in at all, with all three rocks still there. One gone's enough to squeeze past.
+static func is_shut() -> bool:
+	return mouth().all(is_fallen)
+
+
 # Whether there's still one of those rocks on a tile.
 static func is_fallen(cell: Vector2i) -> bool:
 	return is_mouth(cell) and kind(cell) == Hill.FALLEN
