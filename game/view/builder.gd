@@ -12,7 +12,7 @@ const ANSWER_SECONDS := 1.5
 # With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
 const IDLE_STOP := 300.0
 const COUNTDOWN_SECONDS := 30.0
-# What I've just planned in Build goes on the list as it arrives from the host, all of one drag together. Whatever hasn't
+# What I've just put down goes on the list as it arrives from the host, all of one drag together. Whatever hasn't
 # arrived by now never will.
 const EXPECT_SECONDS := 5.0
 # How quickly my character turns to face the job.
@@ -72,9 +72,11 @@ var _no_fetch := {}
 var _landing := {}
 # For a planned move, the end my character's way was found for: 0 where it is, 1 where it's going.
 var _end := -1
-# Plans I've asked for in Build and am waiting to see arrive, one for each drag or click:
+# Plans I've asked for in build mode and am waiting to see arrive, one for each drag or click:
 # {pending: {match: job}, ready: [job], from, left: seconds}. A job here is {kind, place}.
 var _batches: Array[Dictionary] = []
+# Whether my own plans from before I joined have gone on the list (take_up).
+var _has_taken_up := false
 
 
 # session: anything with state, me and ask(action, args, tag). body: anything with spot, facing, held, held_count, work and
@@ -197,7 +199,31 @@ func expect(kind: String, places: Array, from: Vector2, held := []) -> void:
 	_settle()
 
 
-# Something already there, clicked in Build: straight onto the list.
+# The first time I open build mode after joining: what I put down before and nobody's finished goes back on my list, as the list
+# isn't saved. Only that once, so what I drop from the list stays off it.
+func take_up() -> void:
+	if _has_taken_up:
+		return
+	_has_taken_up = true
+	var state: Dictionary = _session.state
+	var is_mine := func(one: Dictionary) -> bool: return one.get("by", "") is String and one.get("by", "") == _session.me
+	var left := []
+	for at in state.get("plans", {}):
+		if is_mine.call(state.plans[at]):
+			left.append({"kind": Jobs.PIECE, "place": {"at": at}})
+	for id in state.get("wanted", {}):
+		if is_mine.call(state.wanted[id]):
+			left.append({"kind": Jobs.WANT, "place": Jobs.place_of(state.wanted[id])})
+	for id in state.get("builds", {}):
+		if state.builds[id].get("left", 0) > 0 and is_mine.call(state.builds[id]):
+			left.append({"kind": Jobs.FINISH, "place": Jobs.place_of(state.builds[id])})
+	for id in state.get("moves", {}):
+		if is_mine.call(state.moves[id]):
+			left.append({"kind": Jobs.SHIFT, "place": {"move": id}})
+	jobs.add_batch(state, left, _body.spot)
+
+
+# Something already there, clicked in build mode: straight onto the list.
 func add(kind: String, place: Dictionary, from: Vector2) -> void:
 	jobs.add_batch(_session.state, [{"kind": kind, "place": place}], from)
 
@@ -237,9 +263,8 @@ func _settle() -> void:
 
 
 # News from the host: what's done drops off the list, and what's waiting may be able to go on. What I planned in Build
-# arriving goes on the list. on_build_side: in build mode, I'm on the Build side, not Plan, where a move is left for whoever
-# does it.
-func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
+# arriving goes on the list.
+func heard(change: Dictionary, in_build: bool) -> void:
 	var state: Dictionary = _session.state
 	match change.get("do", ""):
 		"plans":
@@ -251,7 +276,7 @@ func heard(change: Dictionary, in_build: bool, on_build_side := true) -> void:
 				_arrived({"kind": Jobs.WANT, "place": Jobs.place_of(change.want)})
 		# A move I've just planned in Build goes on my jobs. Only its planning is new: every swing at it is news too.
 		"move_plan":
-			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build and on_build_side:
+			if change.move != null and change.get("new", false) and change.move.by == _session.me and in_build:
 				add(Jobs.SHIFT, {"move": change.id}, _body.spot)
 		# What's moved has gone from where it was, and something else may have moved in there.
 		"moved":
@@ -290,6 +315,7 @@ func take_over() -> void:
 
 
 func forget() -> void:
+	_has_taken_up = false
 	jobs.clear()
 	_batches.clear()
 	_closer.clear()

@@ -52,10 +52,9 @@ const ACTIONS := [
 	{"id": "pan_down", "group": "Build mode", "name": "Pan down", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_DOWN}], "heard": [BUILD]},
 	{"id": "pan_right", "group": "Build mode", "name": "Pan right", "tip": "Walk me in build mode while Swap with walking, above, is on, as it is to start with. Off, these move the view", "keys": [{"key": KEY_RIGHT}], "heard": [BUILD]},
 	{"id": "back_to_me", "group": "Build mode", "name": "Back to me", "tip": "Bring the view back to me", "keys": [{"key": KEY_SPACE}], "heard": [BUILD]},
-	{"id": "plan_build", "group": "Build mode", "name": "Plan / Build", "tip": "Switch between planning and building", "keys": [{"key": KEY_TAB}], "heard": [BUILD]},
 	{"id": "top_down", "group": "Build mode", "name": "Top-down", "tip": "Look straight down", "keys": [{"key": KEY_V}], "heard": [BUILD]},
-	{"id": "next_kind", "group": "Build mode", "name": "Next kind", "tip": "Switch to the next kind of thing to put down", "keys": [{"key": KEY_C}], "heard": [BUILD]},
-	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Cancel the plans that are selected, and take down what's built, or mark it to come down in Plan", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
+	{"id": "next_kind", "group": "Build mode", "name": "Next kind", "tip": "Switch to the next kind of thing to put down", "keys": [{"key": KEY_TAB}], "heard": [BUILD]},
+	{"id": "delete_picked", "group": "Build mode", "name": "Take down what's picked", "tip": "Cancel the plans that are selected, and take down what's built", "keys": [{"key": KEY_DELETE}], "heard": [BUILD]},
 ]
 
 # Pairs that may share a key. Walk and Place freely are both Shift, held for different things. Phone back is only heard with
@@ -71,10 +70,11 @@ const FIXED_SAY := "That key's fixed"
 # 5: Build mode moved from B to R, the backpack from I to B, and Turn from R to T (_from_before_r).
 # 6: Turn back on R, build mode on B, and the backpack on T (_from_before_t).
 # 7: the backpack back on I (_from_before_i).
-const VERSION := 7
+# 8: Next kind moved from C to Tab, which was Plan / Build's before that went (_from_before_next_kind).
+const VERSION := 8
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
-const RETIRED := ["flashlight"]
+const RETIRED := ["flashlight", "plan_build"]
 
 static var kept_in := "user://keys.cfg"
 # Swap with walking: in build mode the walking keys move the view and the Pan keys walk. Nothing else changes. On for
@@ -337,6 +337,8 @@ static func load_from(path: String) -> void:
 		_from_before_t()
 	if _file_version < 7:
 		_from_before_i()
+	if _file_version < 8:
+		_from_before_next_kind()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -404,6 +406,12 @@ static func _from_before_t() -> void:
 # it stays on T.
 static func _from_before_i() -> void:
 	_keep_clear_of([["backpack", KEY_T]])
+
+
+# Before version 8, Next kind was C. One not in the file takes Tab, unless something else heard with it was given Tab, and then
+# it stays on C.
+static func _from_before_next_kind() -> void:
+	_keep_clear_of([["next_kind", KEY_C]])
 
 
 # Never changed by the player, nor by an older file's move.

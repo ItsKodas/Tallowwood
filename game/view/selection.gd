@@ -1,6 +1,6 @@
 class_name Selection
 
-# What a box dragged in build mode with nothing picked takes in, and what Build letting go or Del does with it. A box is
+# What a box dragged in build mode with nothing picked takes in, and what letting go or Del does with it. A box is
 # cells; pieces and plans count as the take-down drag counts them, walls along its edges included.
 
 
@@ -26,20 +26,17 @@ static func in_box(state: Dictionary, box: Rect2i) -> Dictionary:
 # picking one thing out does. A roof is held by one cell and stands for all of Roofs.under it.
 const KINDS := ["plans", "wants", "builds", "pieces", "strings", "roofs", "soil", "moves"]
 
-const MARKS_OF := "Marked by %s: take it down in Build"
 const TAKE_DOWN := "Take down"
 const NOTHING_CHOSEN := "Nothing chosen for it yet"
-const MARK := "Mark to come down"
 const CANCEL := "Cancel plan"
 const CANCEL_ALL := "Cancel %d plans"
 const TOO := "Cancels 1 plan too"
 const TOO_ALL := "Cancels %d plans too"
-const CLEAR_MARKS := "Clear marks"
 const CALL_OFF := "Call off the move"
 # A planned move's card: whose it is, and how many swings are done of each end's.
 const MOVE_OF := "%s's move: %s"
 const PROGRESS := "Packed %d/%d, set up %d/%d"
-# Taking down more than this many built things and pieces in Build asks first.
+# Taking down more than this many built things and pieces asks first.
 const ASKS_OVER := 10
 
 
@@ -116,18 +113,13 @@ static func to_build(state: Dictionary, box: Rect2i) -> Array:
 	return out
 
 
-# Del: {"plans": how many plans and planned builds to cancel, "marks": {"ids", "ats"} to mark, "unmarks": the same to
-# clear, "all_marked": whether what's left to mark is all marked already, "marker": whose marks they are if none are mine,
-# "jobs": [...], "asks": [[request, args]] to make at once, "at_once": how many strings, roofs and moves come off,
-# "in_moves": things left alone as a planned move holds them}. Plans are cancelled at once, whoever's they are. In Plan
-# everything else is marked, or if it's all marked already, my marks in it are cleared. In Build built things come down,
-# whoever put them up. Strings and roofs come off, soil is cleared in Build, and a planned move is called off, in Plan or
-# Build.
-static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: bool) -> Dictionary:
-	var marks: Dictionary = state.get("marks", {})
+# Del: {"plans": how many plans and planned builds to cancel, "jobs": [...], "asks": [[request, args]] to make at once,
+# "at_once": how many strings, roofs and moves come off, "in_moves": things left alone as a planned move holds them}. Plans are
+# cancelled at once, whoever's they are, and built things come down, whoever put them up. Strings and roofs come off, soil is
+# cleared, and a planned move is called off.
+static func to_clear(state: Dictionary, held: Dictionary) -> Dictionary:
 	var busy := Shifting.moving(state) if not state.get("moves", {}).is_empty() else {"ids": {}, "ats": {}, "cells": {}}
-	var out := {"plans": 0, "marks": {"ids": [], "ats": []}, "unmarks": {"ids": [], "ats": []}, "all_marked": false,
-			"marker": "", "jobs": [], "asks": [], "at_once": 0, "in_moves": 0}
+	var out := {"plans": 0, "jobs": [], "asks": [], "at_once": 0, "in_moves": 0}
 	var box: Rect2i = held.get("box", Rect2i())
 	var low := box.position * 2
 	var high := box.end * 2
@@ -146,9 +138,7 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 	for id: int in held.builds:
 		if not state.builds.has(id):
 			continue
-		if not in_build:
-			out.marks.ids.append(id)
-		elif busy.ids.has(id):
+		if busy.ids.has(id):
 			out.in_moves += 1
 		else:
 			out.jobs.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(state.builds[id])})
@@ -156,9 +146,7 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 		var piece := Carpentry.piece_at(state, at)
 		if piece.is_empty():
 			continue
-		if not in_build:
-			out.marks.ats.append(at)
-		elif busy.ats.has(at):
+		if busy.ats.has(at):
 			out.in_moves += 1
 		else:
 			out.jobs.append({"kind": Jobs.TAKE_PIECE, "place": {"at": at, "what": piece.what}})
@@ -180,30 +168,13 @@ static func to_clear(state: Dictionary, me: String, held: Dictionary, in_build: 
 		else:
 			out.asks.append(["unroof", {"at": at}])
 			out.at_once += 1
-	if in_build:
-		for cell: Vector2i in held.soil:
-			if state.soil.has(cell):
-				out.jobs.append({"kind": Jobs.CLEAR_SOIL, "place": {"cell": cell, "what": state.soil[cell].what}})
+	for cell: Vector2i in held.soil:
+		if state.soil.has(cell):
+			out.jobs.append({"kind": Jobs.CLEAR_SOIL, "place": {"cell": cell, "what": state.soil[cell].what}})
 	for id: int in held.moves:
 		if state.get("moves", {}).has(id):
 			out.asks.append(["call_off_move", {"id": id}])
 			out.at_once += 1
-	# Marking what's all marked already clears my marks instead, so a box marked by mistake comes off with one more Del.
-	var keys: Array = out.marks.ids + out.marks.ats
-	if not keys.is_empty() and keys.all(func(key): return marks.has(key)):
-		var my_own := keys.filter(func(key): return marks[key].by == me)
-		# A move may need its marks, so they stay till it's called off.
-		var moving := my_own.filter(func(key): return _is_busy(busy, key))
-		out.in_moves += moving.size()
-		if not moving.is_empty():
-			my_own = my_own.filter(func(key): return not moving.has(key))
-		out.unmarks = {"ids": my_own.filter(func(key): return key is int), "ats": my_own.filter(func(key): return key is Vector2i)}
-		out.marks = {"ids": [], "ats": []}
-		out.all_marked = true
-		if my_own.is_empty() and moving.is_empty():
-			out.marker = marks[keys[0]].by
-	else:
-		out.marks = {"ids": out.marks.ids.filter(func(key): return not marks.has(key)), "ats": out.marks.ats.filter(func(key): return not marks.has(key))}
 	return out
 
 
@@ -211,7 +182,7 @@ static func _is_busy(busy: Dictionary, key: Variant) -> bool:
 	return busy.ids.has(key) if key is int else busy.ats.has(key)
 
 
-# How many take-down jobs, for asking first: built things and pieces, never plans or marks or soil.
+# How many take-down jobs, for asking first: built things and pieces, never plans or soil.
 static func takes_down(out: Dictionary) -> int:
 	return out.jobs.filter(func(job): return job.kind in [Jobs.TAKE_DOWN, Jobs.TAKE_PIECE]).size()
 
@@ -219,13 +190,13 @@ static func takes_down(out: Dictionary) -> int:
 # The card: {"name", "line": a second line under it, or "", "what" (to draw it as the tray does) or "icon" ("roof", "soil" or
 # "move"), "button", "greyed": why the button does nothing, or "", "piles": the stockpiles held that what goes in can be chosen
 # for}. spot is where I'm standing. {} when nothing's held.
-static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool, spot: Vector2) -> Dictionary:
+static func card(state: Dictionary, held: Dictionary, spot: Vector2) -> Dictionary:
 	var out := {"name": "", "line": "", "what": "", "icon": "", "button": "", "greyed": "", "piles": []}
 	var many := count(held)
 	if many == 0:
 		return out
 	out.piles = piles_of(state, held)
-	var did := to_clear(state, me, held, in_build)
+	var did := to_clear(state, held)
 	if many > 1:
 		out.name = "%d things" % many
 	else:
@@ -239,9 +210,7 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 		out.button = TAKE_DOWN
 		if did.in_moves > 0:
 			out.greyed = Shifting.CALL_OFF_FIRST
-		elif not held.soil.is_empty():
-			out.greyed = "" if in_build else Hands.SWITCH_TO_TAKE
-		elif not _in_reach(state, held, spot):
+		elif held.soil.is_empty() and not _in_reach(state, held, spot):
 			out.greyed = Hands.TOO_FAR_IN_BUILD
 		return out
 	if held.plans.size() + held.wants.size() == many:
@@ -250,14 +219,9 @@ static func card(state: Dictionary, me: String, held: Dictionary, in_build: bool
 	# The button names what happens to the rest.
 	if did.plans > 0:
 		out.line = TOO if did.plans == 1 else TOO_ALL % did.plans
-	if in_build:
-		out.button = TAKE_DOWN
-		if did.plans == 0 and did.jobs.is_empty():
-			out.greyed = Shifting.CALL_OFF_FIRST if did.in_moves > 0 else ""
-		return out
-	out.button = CLEAR_MARKS if did.all_marked and did.plans == 0 else MARK
-	if did.all_marked and did.plans == 0 and did.unmarks.ids.is_empty() and did.unmarks.ats.is_empty():
-		out.greyed = MARKS_OF % did.marker if did.marker != "" else Shifting.CALL_OFF_FIRST
+	out.button = TAKE_DOWN
+	if did.plans == 0 and did.jobs.is_empty() and did.in_moves > 0:
+		out.greyed = Shifting.CALL_OFF_FIRST
 	return out
 
 
@@ -329,12 +293,6 @@ static func describe(out: Dictionary) -> String:
 	var parts := []
 	if out.plans > 0:
 		parts.append("%d %s cancelled" % [out.plans, "plan" if out.plans == 1 else "plans"])
-	var marking: int = out.marks.ids.size() + out.marks.ats.size()
-	if marking > 0:
-		parts.append("%d marked to come down" % marking)
-	var unmarking: int = out.unmarks.ids.size() + out.unmarks.ats.size()
-	if unmarking > 0:
-		parts.append("%d %s cleared" % [unmarking, "mark" if unmarking == 1 else "marks"])
 	var taking := takes_down(out)
 	if taking > 0:
 		parts.append("%d to take down" % taking)
@@ -345,19 +303,3 @@ static func describe(out: Dictionary) -> String:
 		parts.append("%d to come off" % out.at_once)
 	var key := Keys.cap("delete_picked")
 	return "%s: %s" % [key, ", ".join(parts)] if not parts.is_empty() else "Nothing here for %s" % key
-
-
-# As many marks as there's room for.
-static func trimmed(marks: Dictionary, room: int) -> Dictionary:
-	var keys: Array = (marks.ids + marks.ats).slice(0, maxi(room, 0))
-	return {"ids": keys.filter(func(key): return key is int), "ats": keys.filter(func(key): return key is Vector2i)}
-
-
-# Marks to ask for, a request at a time.
-static func chunks(marks: Dictionary) -> Array:
-	var keys: Array = marks.ids + marks.ats
-	var out := []
-	for i in range(0, keys.size(), Carpentry.MOST_IN_A_MARK):
-		var some := keys.slice(i, i + Carpentry.MOST_IN_A_MARK)
-		out.append({"ids": some.filter(func(key): return key is int), "ats": some.filter(func(key): return key is Vector2i)})
-	return out

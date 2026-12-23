@@ -438,9 +438,7 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 		return
 	if _mark_no_planks(state, "shack_roof", Tutorial.shack_cost(state, "shack_roof"), was) or _main.panel != null:
 		return
-	if _main.build_mode.is_on and not _main.build_mode.is_build:
-		_press_on(_main.tray.side_button(true))
-	elif _main.build_mode.is_on and _main.build_mode.tool != BuildMode.ROOF:
+	if _main.build_mode.is_on and _main.build_mode.tool != BuildMode.ROOF:
 		_press_on(_main.tray.tool_button(BuildMode.ROOF))
 	var middle := Plot.middle(Shack.area(state))
 	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
@@ -479,12 +477,10 @@ func _show_gaps(gaps: Array[Vector2i]) -> void:
 	at = Vector3(middle.x, GROUND_HIGH, middle.y)
 
 
-# The way to its card: Build, then its tab, then the card.
+# The way to its card: its tab, then the card.
 func _mark_tray(what: String) -> void:
 	var tray := _main.tray
-	if not _main.build_mode.is_build:
-		_press_on(tray.side_button(true))
-	elif BuildTray.category != BuildTray.tab_of(what):
+	if BuildTray.category != BuildTray.tab_of(what):
 		_press_on(tray.tab_button(BuildTray.tab_of(what)))
 	else:
 		# A floor or a wall's card shows whichever kind I last picked.

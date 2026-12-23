@@ -65,9 +65,10 @@ func show_jobs(jobs: Jobs, state: Dictionary, top_line: String, doing := {}, has
 	var i := 0
 	while i < jobs.list.size() and lines.size() < SHOWN:
 		var line := _line_of(jobs.list[i], state, doing)
+		var same := line.duplicate()
 		line.from = i
 		i += 1
-		while i < jobs.list.size() and _line_of(jobs.list[i], state, doing) == _line_of(jobs.list[line.from], state, doing):
+		while i < jobs.list.size() and _line_of(jobs.list[i], state, doing) == same:
 			line.count += 1
 			i += 1
 		lines.append(line)

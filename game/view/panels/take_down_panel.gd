@@ -1,7 +1,7 @@
 class_name TakeDownPanel
 extends ChunkyPanel
 
-# Making sure before taking down a lot at once in Build, since the take-down key is easy to press by mistake.
+# Making sure before taking down a lot at once, since the take-down key is easy to press by mistake.
 
 signal closed
 signal sure

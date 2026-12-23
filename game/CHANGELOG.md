@@ -3,6 +3,20 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+**Building**
+
+- Build mode no longer has a Plan side. Your character builds what you put down. If you're short of something it waits as a
+  plan, and gets built when you're in build mode with the goods on you or in storage nearby.
+  String lights, roofs, and things on tables or window ledges still need the goods first.
+- After you load a game or join one, what you'd put down and not finished goes back on your jobs when you first open build mode.
+  That takes in anything you'd left on the Plan side, so cancel what you don't want built.
+- Pointing at a plan says when it's already on your jobs.
+- The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
+- Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
+  mode key on Tab, it stays on C.
+
 ## 0.13.0 (23 December 2026)
 
 Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.

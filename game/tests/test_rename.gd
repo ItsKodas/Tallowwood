@@ -54,7 +54,6 @@ static func state_with_zed() -> Dictionary:
 		"prepping": {ZED: {"id": 8, "dish": "garden_salad"}, "Kim": {"id": 8, "dish": "garden_salad"}},
 		"plans": {Vector2i(1, 2): {"what": "wall", "by": ZED}},
 		"wanted": {9: {"what": "crate", "cell": Vector2i(3, 3), "turn": 0, "by": ZED}},
-		"marks": {7: {"by": ZED}, Vector2i(1, 2): {"by": "Jo"}},
 		"roofs": {Vector2i(4, 4): {"what": "roof", "of": "tin", "turn": 0, "by": ZED}},
 		"builds": {
 			7: {"what": "workbench", "cell": Vector2i(8, 8), "turn": 0, "left": 0, "by": ZED, "takes": {"tags": [], "items": ["wood"], "by": ZED}},
@@ -154,7 +153,7 @@ const HERE := Vector2(40.5, 8.5)
 const ON_ROAD := Vector2(40.5, -3.95)
 # Each field Zed's name should turn up in, in the save, once Zed's done everything.
 const SAVED_FIELDS := [
-	"people", "contacts", "phone/rang", "phone/swapped", "phone/callers", "work", "plans", "wanted", "marks", "roofs", "builds",
+	"people", "contacts", "phone/rang", "phone/swapped", "phone/callers", "work", "plans", "wanted", "roofs", "builds",
 	"strings", "soil", "orders", "zones", "floors", "walls", "no_parking", "carrying", "heading", "prepping", "report/drew",
 	"report/built", "report/has_paid", "report/passed_out",
 ]
@@ -293,7 +292,6 @@ func test_whole_game_sweep(t):
 	_hold(Things.BUILDS.string_lights.cost)
 	t.eq(_ask("hang", {"what": "string_lights", "from": posts[0], "to": posts[1]}), "", "hangs lights")
 	t.eq(_ask("want", {"what": "crate", "cell": Vector2i(36, 8), "turn": 0}), "", "plans a crate")
-	t.eq(_ask("mark", {"ids": [crate], "ats": []}), "", "marks one to come down")
 	# A room of one tile, with a roof.
 	var room := Vector2i(39, 14)
 	var floor_at := Edges.of_cell(room)

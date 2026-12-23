@@ -52,11 +52,11 @@ func test_card_shows_what_it_is_given(t):
 
 func test_card_from_a_real_selection(t):
 	var card := make_card()
-	var out := {"name": "23 things", "what": "", "icon": "", "button": Selection.MARK, "greyed": ""}
+	var out := {"name": "23 things", "what": "", "icon": "", "button": Selection.TAKE_DOWN, "greyed": ""}
 	card.show_for(out)
 	await frames()
 	t.eq(card.name_text(), "23 things", "many things")
-	t.eq(card.button_text(), "Mark to come down", "in Plan")
+	t.eq(card.button_text(), "Take down", "")
 	for icon in ["roof", "soil", "move"]:
 		card.show_for({"name": "x", "what": "", "icon": icon, "button": "Take down", "greyed": ""})
 		await frames()
@@ -100,7 +100,7 @@ func test_card_fits_at_every_ui_size(t):
 		var second := [Selection.PROGRESS % [999, 999, 999, 999], TownWords.pallet([planner, planner.left(-1) + "A", planner.left(-1) + "B", "x", "y"]),
 			TownWords.FOUND_BY % planner]
 		second.sort_custom(func(a: String, b: String) -> bool: return Brush.words_size(a).x > Brush.words_size(b).x)
-		for words: String in [Selection.CALL_OFF, "Mark to come down", "Take down"]:
+		for words: String in [Selection.CALL_OFF, "Take down"]:
 			card.show_for({"name": longest, "line": second[0], "what": "", "icon": "move", "button": words, "greyed": ""})
 			await frames()
 			await frames()

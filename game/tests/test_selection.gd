@@ -39,10 +39,6 @@ func plan_at(cell: Vector2i, by := SAM) -> Vector2i:
 	return at
 
 
-func mark(key: Variant, by := KIM) -> void:
-	land.state.marks[key] = {"by": by}
-
-
 func test_a_box_is_held_with_its_box(t):
 	begin()
 	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)})
@@ -92,7 +88,7 @@ func test_in_build_everything_comes_down_whoever_put_it_up(t):
 	var nobody := put({"what": "crate", "cell": AT + Vector2i(1, 0), "slots": Bag.empty(4)}, null)
 	var friend := put({"what": "crate", "cell": AT + Vector2i(2, 0), "slots": Bag.empty(4)}, KIM)
 	var box := Rect2i(AT, Vector2i(3, 1))
-	var out := Selection.to_clear(land.state, SAM, Selection.of_box(land.state, box), true)
+	var out := Selection.to_clear(land.state, Selection.of_box(land.state, box))
 	var taken: Array = out.jobs.map(func(job): return job.place)
 	t.eq(out.jobs.size(), 3, "all three come down")
 	for id: int in [mine, nobody, friend]:
@@ -104,7 +100,7 @@ func test_pieces_come_down_whoever_built_them(t):
 	begin()
 	var at := floor_at(AT, null)
 	var friends := floor_at(AT + Vector2i(1, 0), KIM)
-	var out := Selection.to_clear(land.state, SAM, Selection.of_box(land.state, Rect2i(AT, Vector2i(2, 1))), true)
+	var out := Selection.to_clear(land.state, Selection.of_box(land.state, Rect2i(AT, Vector2i(2, 1))))
 	var taken: Array = out.jobs.map(func(job): return job.place.at)
 	t.ok(at in taken and friends in taken, "")
 	t.eq(Selection.takes_down(out), 2, "")
@@ -114,14 +110,12 @@ func test_things_in_a_move_are_left_out(t):
 	begin()
 	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)})
 	land.state.moves[land.state.next_id] = {"by": SAM, "ids": [crate], "ats": [], "off": Vector2i(10, 0), "pack": 1, "set_up": 1}
-	var out := Selection.to_clear(land.state, SAM, Selection.of_one("builds", crate), true)
+	var out := Selection.to_clear(land.state, Selection.of_one("builds", crate))
 	t.eq(out.jobs, [], "no take-down")
 	t.eq(out.in_moves, 1, "")
-	var card := Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, Vector2(41.0, 23.0))
+	var card := Selection.card(land.state, Selection.of_one("builds", crate), Vector2(41.0, 23.0))
 	t.eq(card.button, "Take down", "")
 	t.eq(card.greyed, Shifting.CALL_OFF_FIRST, "greyed, and says why")
-	var plan := Selection.card(land.state, SAM, Selection.of_one("builds", crate), false, Vector2(41.0, 23.0))
-	t.eq(plan.greyed, "", "marking one is fine")
 
 
 func test_plans_go_at_once_whoever_planned_them(t):
@@ -130,69 +124,46 @@ func test_plans_go_at_once_whoever_planned_them(t):
 	var jos := plan_at(AT + Vector2i(1, 0), JO)
 	var box := Rect2i(AT, Vector2i(2, 1))
 	var held := Selection.of_box(land.state, box)
-	var out := Selection.to_clear(land.state, SAM, held, true)
+	var out := Selection.to_clear(land.state, held)
 	t.eq([out.plans, out.jobs], [2, []], "")
 	t.eq(out.asks, [["unplan", {"from": box.position * 2, "to": box.end * 2, "wants": true}]], "one request")
 	t.eq(Selection.takes_down(out), 0, "plans aren't take-downs")
-	var plan := Selection.to_clear(land.state, SAM, held, false)
-	t.eq([plan.asks, plan.marks.ats], [out.asks, []], "the same in Plan, with none marked")
-	t.eq(Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0)).button, "Cancel 2 plans", "")
+	t.eq(Selection.card(land.state, held, Vector2(41.0, 23.0)).button, "Cancel 2 plans", "")
 	t.ok(mine != jos, "")
 
 
 func test_one_plan_and_one_planned_thing(t):
 	begin()
 	var mine := plan_at(AT, SAM)
-	var out := Selection.to_clear(land.state, SAM, Selection.of_one("plans", mine), true)
+	var out := Selection.to_clear(land.state, Selection.of_one("plans", mine))
 	t.eq(out.asks, [["unplan", {"from": mine, "to": mine}]], "")
 	var jos := plan_at(AT + Vector2i(3, 0), JO)
-	out = Selection.to_clear(land.state, SAM, Selection.of_one("plans", jos), true)
+	out = Selection.to_clear(land.state, Selection.of_one("plans", jos))
 	t.eq([out.asks, out.jobs], [[["unplan", {"from": jos, "to": jos}]], []], "a friend's the same")
 	var want_id := 77
 	land.state.wanted[want_id] = {"what": "crate", "cell": AT + Vector2i(5, 0), "turn": 0, "by": SAM}
-	out = Selection.to_clear(land.state, SAM, Selection.of_one("wants", want_id), false)
+	out = Selection.to_clear(land.state, Selection.of_one("wants", want_id))
 	t.eq(out.asks, [["unwant", {"id": want_id}]], "")
 	land.state.wanted[want_id].by = JO
-	out = Selection.to_clear(land.state, SAM, Selection.of_one("wants", want_id), false)
-	t.eq([out.asks, out.marks.ids], [[["unwant", {"id": want_id}]], []], "a friend's the same")
-
-
-func test_in_plan_everything_else_is_marked_or_the_marks_cleared(t):
-	begin()
-	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)}, JO)
-	var held := Selection.of_one("builds", crate)
-	var out := Selection.to_clear(land.state, SAM, held, false)
-	t.eq(out.marks.ids, [crate], "marked")
-	t.ok(not out.all_marked, "")
-	mark(crate, SAM)
-	out = Selection.to_clear(land.state, SAM, held, false)
-	t.eq([out.marks.ids, out.unmarks.ids, out.all_marked], [[], [crate], true], "my mark comes off")
-	var card := Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0))
-	t.eq([card.button, card.greyed], ["Clear marks", ""], "")
-	mark(crate, KIM)
-	out = Selection.to_clear(land.state, SAM, held, false)
-	t.eq([out.unmarks.ids, out.marker], [[], KIM], "not mine to clear")
-	card = Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0))
-	t.eq([card.button, card.greyed], ["Clear marks", "Marked by Kim: take it down in Build"], "")
+	out = Selection.to_clear(land.state, Selection.of_one("wants", want_id))
+	t.eq([out.asks, out.jobs], [[["unwant", {"id": want_id}]], []], "a friend's the same")
 
 
 func test_strings_roofs_soil_and_moves_are_asked_for_one_off(t):
 	begin()
 	var held := Selection.of_one("strings", 5)
 	land.state.strings[5] = {"what": "string_lights", "from": 1, "to": 2, "by": KIM}
-	t.eq(Selection.to_clear(land.state, SAM, held, true).asks, [["unhang", {"id": 5}]], "")
-	t.eq(Selection.to_clear(land.state, SAM, held, false).asks, [["unhang", {"id": 5}]], "Plan too")
+	t.eq(Selection.to_clear(land.state, held).asks, [["unhang", {"id": 5}]], "")
 	var roof := Selection.of_one("roofs", AT)
 	land.state.roofs[AT] = {"what": "gable", "of": "planks", "turn": 0, "by": KIM}
-	t.eq(Selection.to_clear(land.state, SAM, roof, false).asks, [["unroof", {"at": AT}]], "")
+	t.eq(Selection.to_clear(land.state, roof).asks, [["unroof", {"at": AT}]], "")
 	land.state.soil[AT] = {"what": "tomatoes"}
 	var soil := Selection.of_one("soil", AT)
-	var out := Selection.to_clear(land.state, SAM, soil, true)
+	var out := Selection.to_clear(land.state, soil)
 	t.eq(out.jobs, [{"kind": Jobs.CLEAR_SOIL, "place": {"cell": AT, "what": "tomatoes"}}], "a clearing job")
-	t.eq(Selection.to_clear(land.state, SAM, soil, false).jobs, [], "nothing in Plan")
 	var id := 88
 	land.state.moves[id] = {"by": SAM, "ids": [], "ats": [], "off": Vector2i(1, 0), "pack": 1, "set_up": 1}
-	t.eq(Selection.to_clear(land.state, SAM, Selection.of_one("moves", id), true).asks, [["call_off_move", {"id": id}]], "")
+	t.eq(Selection.to_clear(land.state, Selection.of_one("moves", id)).asks, [["call_off_move", {"id": id}]], "")
 	t.eq(Selection.takes_down(out), 0, "soil isn't a take-down")
 
 
@@ -200,17 +171,15 @@ func test_the_card_names_and_buttons(t):
 	begin()
 	var spot := Vector2(41.0, 23.0)
 	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)})
-	var card := Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, spot)
+	var card := Selection.card(land.state, Selection.of_one("builds", crate), spot)
 	t.eq([card.name, card.what, card.button, card.greyed], [Things.BUILDS.crate.name, "crate", "Take down", ""], "one build")
-	card = Selection.card(land.state, SAM, Selection.of_one("builds", crate), false, spot)
-	t.eq([card.button, card.greyed], ["Mark to come down", ""], "in Plan")
 	var plan := plan_at(AT + Vector2i(4, 0))
-	card = Selection.card(land.state, SAM, Selection.of_one("plans", plan), true, spot)
+	card = Selection.card(land.state, Selection.of_one("plans", plan), spot)
 	t.eq([card.name, card.what], ["Plan: %s" % Things.PIECES.timber_floor.name, "timber_floor"], "a plan")
 	var piece := floor_at(AT + Vector2i(5, 0))
-	card = Selection.card(land.state, SAM, Selection.of_one("pieces", piece), true, spot)
+	card = Selection.card(land.state, Selection.of_one("pieces", piece), spot)
 	t.eq([card.name, card.what], [Things.PIECES.timber_floor.name, "timber_floor"], "a piece")
-	card = Selection.card(land.state, SAM, Selection.of_box(land.state, Rect2i(AT, Vector2i(6, 1))), true, spot)
+	card = Selection.card(land.state, Selection.of_box(land.state, Rect2i(AT, Vector2i(6, 1))), spot)
 	t.eq(card.name, "3 things", "a crowd")
 	t.eq(card.what, "", "no picture for many")
 
@@ -223,49 +192,42 @@ func test_found_by_and_from_town_on_the_card(t):
 	town.found["find_bowser"] = {"by": JO, "day": 1}
 	land.change({"do": "town", "town": town})
 	var bowser := put({"what": "find_bowser", "cell": AT}, "")
-	var card := Selection.card(land.state, SAM, Selection.of_one("builds", bowser), false, spot)
+	var card := Selection.card(land.state, Selection.of_one("builds", bowser), spot)
 	t.eq([card.name, card.line], [Things.BUILDS.find_bowser.name, "Found by Jo"], "")
 	var star := put({"what": "neon_star", "cell": AT + Vector2i(3, 0)}, "")
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", star), false, spot).line, "", "Lorna's things aren't finds")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", star), spot).line, "", "Lorna's things aren't finds")
 	var pallet := put({"what": "pallet", "cell": AT + Vector2i(0, 3), "slots": Bag.empty(Pages.STACKS), "from_town": [SAM, JO]}, null)
-	card = Selection.card(land.state, SAM, Selection.of_one("builds", pallet), false, spot)
+	card = Selection.card(land.state, Selection.of_one("builds", pallet), spot)
 	t.eq([card.name, card.line], [Things.BUILDS.pallet.name, "From town: Sam and Jo"], "")
 	var other := put({"what": "pallet", "cell": AT + Vector2i(4, 3), "slots": Bag.empty(Pages.STACKS)}, null)
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", other), false, spot).line, "", "an ordinary pallet")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", other), spot).line, "", "an ordinary pallet")
 	var crate := put({"what": "crate", "cell": AT + Vector2i(8, 0), "slots": Bag.empty(4)})
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, spot).line, "", "")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), spot).line, "", "")
 
 
-func test_a_friends_things_are_open_in_build(t):
+func test_a_friends_things_are_open(t):
 	begin()
 	var spot := Vector2(41.0, 23.0)
 	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)}, KIM)
 	var held := Selection.of_one("builds", crate)
-	var card := Selection.card(land.state, SAM, held, true, spot)
+	var card := Selection.card(land.state, held, spot)
 	t.eq([card.button, card.greyed], ["Take down", ""], "")
-	mark(crate)
-	card = Selection.card(land.state, SAM, held, true, spot)
-	t.eq(card.greyed, "", "marked, it's open")
-	card = Selection.card(land.state, SAM, held, false, spot)
-	t.eq([card.button, card.greyed], ["Clear marks", "Marked by Kim: take it down in Build"], "in Plan, all a friend's marks")
 
 
 func test_a_roof_or_string_out_of_reach_is_greyed(t):
 	begin()
 	land.state.roofs[AT] = {"what": "gable", "of": "planks", "turn": 0, "by": SAM}
 	var held := Selection.of_one("roofs", AT)
-	var card := Selection.card(land.state, SAM, held, true, Vector2(41.0, 23.0))
+	var card := Selection.card(land.state, held, Vector2(41.0, 23.0))
 	t.eq([card.name, card.icon, card.button, card.greyed], ["Roof", "roof", "Take down", ""], "in reach")
-	card = Selection.card(land.state, SAM, held, false, Vector2(41.0, 23.0))
-	t.eq(card.greyed, "", "Plan is fine")
-	card = Selection.card(land.state, SAM, held, true, Vector2(41.0, 23.0) + Vector2(Homestead.BUILD_REACH + 3.0, 0.0))
+	card = Selection.card(land.state, held, Vector2(41.0, 23.0) + Vector2(Homestead.BUILD_REACH + 3.0, 0.0))
 	t.eq(card.greyed, Hands.TOO_FAR_IN_BUILD, "out of reach")
 	var post := put({"what": "light_post", "cell": AT + Vector2i(5, 5)})
 	var other := put({"what": "light_post", "cell": AT + Vector2i(8, 5)})
 	land.state.strings[3] = {"what": "string_lights", "from": post, "to": other, "by": JO}
-	card = Selection.card(land.state, SAM, Selection.of_one("strings", 3), true, Vector2(80.0, 5.0))
+	card = Selection.card(land.state, Selection.of_one("strings", 3), Vector2(80.0, 5.0))
 	t.eq([card.name, card.what, card.greyed], [Things.BUILDS.string_lights.name, "string_lights", Hands.TOO_FAR_IN_BUILD], "a string far away")
-	card = Selection.card(land.state, SAM, Selection.of_one("strings", 3), true, Vector2(46.0, 27.0))
+	card = Selection.card(land.state, Selection.of_one("strings", 3), Vector2(46.0, 27.0))
 	t.eq(card.greyed, "", "a friend's string close by")
 
 
@@ -274,44 +236,27 @@ func test_soil_and_moves_on_the_card(t):
 	var spot := Vector2(41.0, 23.0)
 	land.state.soil[AT] = {"what": ""}
 	var soil := Selection.of_one("soil", AT)
-	var card := Selection.card(land.state, SAM, soil, true, spot)
+	var card := Selection.card(land.state, soil, spot)
 	t.eq([card.name, card.icon, card.button, card.greyed], ["Tilled soil", "soil", "Take down", ""], "")
-	card = Selection.card(land.state, SAM, soil, false, spot)
-	t.eq(card.greyed, Hands.SWITCH_TO_TAKE, "not in Plan")
 	land.state.soil[AT] = {"what": "tomatoes"}
-	card = Selection.card(land.state, SAM, soil, true, spot)
+	card = Selection.card(land.state, soil, spot)
 	t.eq(card.name, Things.ITEMS.tomatoes.name, "a crop")
 	var crate := put({"what": "crate", "cell": AT + Vector2i(2, 0), "slots": Bag.empty(4)}, KIM)
 	var id := 90
 	land.state.moves[id] = {"by": SAM, "ids": [crate], "ats": [], "off": Vector2i(10, 0), "pack": 1, "set_up": 1}
-	card = Selection.card(land.state, SAM, Selection.of_one("moves", id), true, spot)
+	card = Selection.card(land.state, Selection.of_one("moves", id), spot)
 	t.eq([card.name, card.icon, card.button, card.greyed], ["Sam's move: %s" % Things.BUILDS.crate.name, "move", "Call off the move", ""], "")
 	t.eq(card.line, "Packed 0/1, set up 0/1", "how far it's got")
 	land.state.moves[id].by = KIM
-	card = Selection.card(land.state, SAM, Selection.of_one("moves", id), true, Vector2(41.0, 40.0))
+	card = Selection.card(land.state, Selection.of_one("moves", id), Vector2(41.0, 40.0))
 	t.eq(card.greyed, "", "someone else's, far from both ends")
 
 
 func test_describe_covers_the_one_offs(t):
 	begin()
 	land.state.strings[5] = {"what": "string_lights", "from": 1, "to": 2, "by": KIM}
-	var out := Selection.to_clear(land.state, SAM, Selection.of_one("strings", 5), true)
+	var out := Selection.to_clear(land.state, Selection.of_one("strings", 5))
 	t.ok(Selection.describe(out).contains("1 to come off"), Selection.describe(out))
-
-
-# Jo marks a crate of Jo's and Sam plans its move: Jo's Clear marks is greyed, as the host would refuse it.
-func test_marks_in_a_move_cant_be_cleared(t):
-	begin()
-	var crate := put({"what": "crate", "cell": AT, "slots": Bag.empty(4)}, JO)
-	mark(crate, JO)
-	var held := Selection.of_one("builds", crate)
-	var card := Selection.card(land.state, JO, held, false, Vector2(41.0, 23.0))
-	t.eq([card.button, card.greyed], ["Clear marks", ""], "Jo can clear Jo's mark")
-	land.state.moves[90] = {"by": SAM, "ids": [crate], "ats": [], "off": Vector2i(0, 3), "pack": 1, "set_up": 1, "of": "Crate"}
-	var out := Selection.to_clear(land.state, JO, held, false)
-	t.eq([out.unmarks.ids, out.in_moves], [[], 1], "not while it's in a move")
-	card = Selection.card(land.state, JO, held, false, Vector2(41.0, 23.0))
-	t.eq([card.button, card.greyed], ["Clear marks", Shifting.CALL_OFF_FIRST], "")
 
 
 # A planned move's card says whose it is and how far the work's got at each end.
@@ -320,7 +265,7 @@ func test_a_moves_card_says_whose_and_how_far(t):
 	var crate := put({"what": "shelves", "cell": AT, "slots": Bag.empty(8)}, KIM)
 	var whole := Shifting.halves(Shifting.work(land.state, {"ids": [crate], "ats": []}))
 	land.state.moves[90] = {"by": KIM, "ids": [crate], "ats": [], "off": Vector2i(0, 3), "pack": whole.x - 1, "set_up": whole.y, "of": "Shelves"}
-	var card := Selection.card(land.state, SAM, Selection.of_one("moves", 90), true, Vector2(41.0, 23.0))
+	var card := Selection.card(land.state, Selection.of_one("moves", 90), Vector2(41.0, 23.0))
 	t.eq(card.name, "Kim's move: %s" % Things.BUILDS.shelves.name, "")
 	t.eq(card.line, "Packed 1/%d, set up 0/%d" % [whole.x, whole.y], "")
-	t.eq(Selection.card(land.state, SAM, Selection.of_one("builds", crate), true, Vector2(41.0, 23.0)).line, "", "only a move has a second line")
+	t.eq(Selection.card(land.state, Selection.of_one("builds", crate), Vector2(41.0, 23.0)).line, "", "only a move has a second line")

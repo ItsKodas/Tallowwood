@@ -1,17 +1,16 @@
 class_name BuildTray
 extends Control
 
-# Build mode's tray, along the bottom while it's open. One strip holds the Plan/Build switch, the categories and Roof,
+# Build mode's tray, along the bottom while it's open. One strip holds the categories and Roof,
 # and under it a row of pictures of what's in the open category, each with what I have of its first part and what one
-# takes. The edge is warm for Build and faint for Plan, so it's always plain which.
+# takes.
 
 signal picked(what: String)
 signal piece_picked(what: String)
-# A kind chip was clicked, for the piece it names. Not said when C picks the kind.
+# A kind chip was clicked, for the piece it names. Not said when Next kind picks it.
 signal kind_chosen(piece: String)
 # Roof was pressed: BuildMode.ROOF to pick it, or BuildMode.PLACE to put it away again.
 signal tool_picked(tool: String)
-signal side_changed(is_build: bool)
 signal top_down_pressed
 # Clear plans was pressed.
 signal clear_asked
@@ -27,16 +26,9 @@ const GAP := 6
 const TOOLS := [BuildMode.ROOF]
 const TOOL_WORDS := {BuildMode.ROOF: "Roof"}
 const TOOL_ICONS := {BuildMode.ROOF: "house"}
-# Roof only works from where my character is, so it's for Build.
-const BUILD_ONLY := [BuildMode.ROOF]
-const SWITCH := "Switch to Build"
-const ON_A_TABLE := "Switch to Build to put this on a table"
-const TO_HANG := "Switch to Build to hang these"
 const CLEAR_PLANS := "Clear plans (%d)"
 # Icons only need a little room round them, so all the categories fit across.
 const ICON_PAD := Vector2(5.0, 6.0)
-const BUILD_EDGE := PlainLook.HIGHLIGHT
-const PLAN_EDGE := Color("7d7088")
 
 # The one I had open last time.
 static var category: String = BUILDINGS
@@ -49,13 +41,8 @@ var _deeds_old := false
 
 var _shots: Node
 var _has: Callable
-var _is_build := true
 var _box: ChunkyPanel
 var _strip := Chunky.row([], 10)
-# {is_build: [with words, with only an icon]}, like the tools.
-var _sides := {}
-var _long_sides := Chunky.row([], 4)
-var _short_sides := Chunky.row([], 4)
 var _tabs := Chunky.row([], 4)
 # {tool: [with words, with only an icon]} for Roof. One row or the other shows, whichever fits.
 var _tools := {}
@@ -73,7 +60,6 @@ var selection_card := SelectionCard.new()
 var _card_is_old := false
 # The keys I had when the caps and tooltips here were made.
 var _keys_were := -1
-var _flips: Array = []
 var _top_downs: Array = []
 # Clear plans, just above the tray on the right, only while something's planned. It says how many.
 var _clear := ChunkyButton.new([])
@@ -108,24 +94,6 @@ func _init(shots: Node, has: Callable) -> void:
 	_has = has
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for is_short in [false, true]:
-		for is_build in [false, true]:
-			var icon := {"icon": "hammer" if is_build else "pencil"}
-			var side := ChunkyButton.new([icon] if is_short else [icon, {"words": "Build" if is_build else "Plan"}], func():
-				set_side(is_build)
-				side_changed.emit(is_build))
-			side.tooltip_text = _side_tip(is_build)
-			if is_short:
-				side.pad = ICON_PAD
-			_sides.get_or_add(is_build, []).append(side)
-			(_short_sides if is_short else _long_sides).add_child(side)
-	var flip := ChunkyButton.new([Keys.part("plan_build")], func():
-		set_side(not _is_build)
-		side_changed.emit(_is_build))
-	flip.tooltip_text = "Plan or Build"
-	_flips.append(flip)
-	_long_sides.add_child(flip)
-	_short_sides.visible = false
 	for name in names():
 		var tab := ChunkyButton.new([{"icon": TAB_ICONS[name]}], open_category.bind(name))
 		tab.has_dot = dots.has(name)
@@ -159,7 +127,7 @@ func _init(shots: Node, has: Callable) -> void:
 	_short_tools.visible = false
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for part in [_long_sides, _short_sides, _tabs, space, _long_tools, _short_tools]:
+	for part in [_tabs, space, _long_tools, _short_tools]:
 		_strip.add_child(part)
 	_strip.minimum_size_changed.connect(_fit)
 	# A card's size can change after the row is rebuilt, so the strip follows the row as well.
@@ -169,6 +137,7 @@ func _init(shots: Node, has: Callable) -> void:
 	_scroll.focus_mode = Control.FOCUS_NONE
 	_scroll.add_child(_tiles)
 	_box = ChunkyPanel.new([_strip, _scroll], ROOM, GAP)
+	_box.line = PlainLook.HIGHLIGHT
 	_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_box.offset_left = Hud.MARGIN
@@ -180,7 +149,6 @@ func _init(shots: Node, has: Callable) -> void:
 	_clear.visible = false
 	_clear.pressed.connect(func(): clear_asked.emit())
 	add_child(_clear)
-	set_side(true)
 	open_category(category)
 	_keys_were = Keys.version
 
@@ -223,18 +191,9 @@ func show_follow(on: bool) -> void:
 		button.queue_redraw()
 
 
-static func _side_tip(is_build: bool) -> String:
-	return "%s (%s)" % [("Build" if is_build else "Plan"), Keys.cap("plan_build")]
-
-
 # The caps and tooltips that name keys, again, for the keys I have now.
 func _remake_caps() -> void:
 	_keys_were = Keys.version
-	for side in _sides:
-		for button in _sides[side]:
-			button.tooltip_text = _side_tip(side)
-	for flip in _flips:
-		flip.parts = [Keys.part("plan_build")]
 	for i in _top_downs.size():
 		_top_downs[i].parts = [Keys.part("top_down")] if i == 1 else [{"words": "Top-down"}, Keys.part("top_down")]
 
@@ -311,17 +270,13 @@ func _fit() -> void:
 	if not is_inside_tree():
 		return
 	var room := get_viewport_rect().size.x - Hud.MARGIN * 2.0 - ROOM * 2.0
-	var shorts := [_short_sides, _short_tools]
-	var longs := [_long_sides, _long_tools]
 	var others := _strip.get_combined_minimum_size().x
-	for part in shorts + longs:
+	for part in [_short_tools, _long_tools]:
 		if part.visible:
 			others -= part.get_combined_minimum_size().x
-	var is_short: bool = others + longs.reduce(func(sum, part): return sum + part.get_combined_minimum_size().x, 0.0) > room
-	for part in longs:
-		part.visible = not is_short
-	for part in shorts:
-		part.visible = is_short
+	var is_short: bool = others + _long_tools.get_combined_minimum_size().x > room
+	_long_tools.visible = not is_short
+	_short_tools.visible = is_short
 	_scroll.custom_minimum_size.y = _tiles.get_combined_minimum_size().y + ChunkyScroll.BAR
 
 
@@ -344,20 +299,6 @@ func covers(pointer: Vector2) -> bool:
 	if not visible:
 		return false
 	return [_box, selection_card, _clear].any(func(part): return part.visible and part.get_global_rect().has_point(pointer))
-
-
-func set_side(is_build: bool) -> void:
-	_is_build = is_build
-	for side in _sides:
-		for button in _sides[side]:
-			button.is_main = side == is_build
-	for tool in BUILD_ONLY:
-		for button in _tools[tool]:
-			button.disabled = not is_build
-			button.tooltip_text = TOOL_WORDS[tool] if is_build else SWITCH
-	_box.line = BUILD_EDGE if is_build else PLAN_EDGE
-	for tile in tiles():
-		tile.refresh(_has, is_build)
 
 
 func set_tool(tool: String) -> void:
@@ -391,7 +332,7 @@ func open_category(name: String) -> void:
 			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
 		tile.lock = shown[1]
 		tile.on_tree = tree_asked.emit
-		tile.refresh(_has, _is_build)
+		tile.refresh(_has)
 		_tiles.add_child(tile)
 	_show_deeds()
 	_fit()
@@ -403,7 +344,7 @@ func choose_kind(piece: String) -> void:
 	for tile in tiles():
 		if tile.kinds.has(piece) and tile.what != piece:
 			tile.set_kind(piece)
-			tile.refresh(_has, _is_build)
+			tile.refresh(_has)
 
 
 # A click on a chip: the card shows it, and what I'm drawing of that shape follows.
@@ -438,15 +379,11 @@ func clear_button() -> ChunkyButton:
 	return _clear
 
 
-func side_button(is_build: bool) -> ChunkyButton:
-	return _sides[is_build][1 if _short_sides.visible else 0]
-
-
 # What I have may have changed.
 func show_counts(has: Callable) -> void:
 	_has = has
 	for tile in tiles():
-		tile.refresh(_has, _is_build)
+		tile.refresh(_has)
 	if _deeds_old:
 		_show_deeds()
 	_card_is_old = false
@@ -688,7 +625,7 @@ class Tile:
 		var words := Brush.words_size(part.text, -1.0, WORDS)
 		Brush.write(self, part.text, Vector2(corner.x + icon.x + PART_GAP, corner.y + (size.y - words.y) / 2.0 + Brush.line_up(WORDS)), color, WORDS)
 
-	func refresh(has: Callable, is_build: bool) -> void:
+	func refresh(has: Callable) -> void:
 		if lock != Unlocks.OPEN:
 			_show_locked()
 			return
@@ -701,10 +638,8 @@ class Tile:
 		var most := can_make(cost, has)
 		_make = "" if cost.is_empty() else CAN_MAKE % most
 		_is_short = most == 0
-		# Radios and bells go on a table, and strings hang from hooks, from where my character stands. None of them can be a plan.
-		var is_hung := Strings.is_kind(what)
-		disabled = not is_build and (what in Tops.RIDERS or is_hung)
-		tooltip_text = (TO_HANG if is_hung else ON_A_TABLE) if disabled else "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
+		disabled = false
+		tooltip_text = "%s: %s" % [kind().name, ", ".join(cost.keys().map(func(item): return Things.some(item, cost[item])))]
 		queue_redraw()
 
 	# Nothing to pick, but one in the tree can be clicked to see its node.

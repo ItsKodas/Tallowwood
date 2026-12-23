@@ -75,9 +75,6 @@ func shed(at := AT) -> void:
 	lights = land.state.next_id
 	land.state.next_id += 1
 	land.state.strings[lights] = {"what": "string_lights", "from": Edges.between(at + Vector2i(-1, 0), at), "to": Edges.between(at + Vector2i(2, 1), at + Vector2i(3, 1)), "by": SAM}
-	land.state.marks[shelves] = {"by": JO}
-	land.state.marks[door] = {"by": SAM}
-	land.state.marks[window] = {"by": JO}
 
 
 func whole_shed(off: Vector2i, at := AT) -> Dictionary:
@@ -132,7 +129,6 @@ func test_what_rides_along(t):
 	t.eq(sorted(rode.ids), [radio, bell], "the radio on the crate, the bell on the window's ledge")
 	t.eq(sorted(rode.roofs), sorted(Plot.cells(Rect2i(AT, Vector2i(3, 3)))), "the roof over its floors")
 	t.eq(rode.strings, [lights], "the string with both ends on its walls")
-	t.eq(rode.marks, {shelves: JO, door: SAM, window: JO}, "each mark keeps who made it")
 	var alone := {"ids": [crate], "ats": [], "to": {"cell": Vector2i(40, 30), "turn": 0}}
 	t.eq(Shifting.riders(land.state, alone).ids, [radio], "one table on its own takes its radio")
 	t.eq(Shifting.riders(land.state, alone).roofs, [], "")
@@ -197,8 +193,7 @@ func test_what_can_be_planned(t):
 	t.eq(Shifting.why_not_plan(land.state, SAM, {"ids": [drive, shelves], "ats": [], "off": Vector2i.RIGHT}, none), Shifting.CAR_PARKS, "")
 	# A friend's things.
 	land.state.builds[shelves].by = JO
-	land.state.marks.erase(shelves)
-	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), "", "anyone can move anything, marked or not")
+	t.eq(Shifting.why_not_plan(land.state, SAM, move, none), "", "anyone can move anything")
 	t.eq(Shifting.why_not_plan(land.state, JO, move, none), "", "")
 
 
@@ -375,10 +370,9 @@ func test_the_changes_make_the_move(t):
 	for change in list:
 		if kinds.is_empty() or kinds.back() != change.do:
 			kinds.append(change.do)
-	t.eq(kinds, ["unroof", "piece", "build", "roof", "string", "marks", "moved"], "in order")
+	t.eq(kinds, ["unroof", "piece", "build", "roof", "string", "moved"], "in order")
 	t.eq(list.filter(func(change): return change.do == "piece").size(), 42, "each piece off, then on")
 	t.eq(list.filter(func(change): return change.do == "piece").slice(0, 21).all(func(change): return change.piece == null), true, "")
-	t.eq(list.filter(func(change): return change.do == "marks").size(), 2, "one for each who marked")
 	var copy: Dictionary = state.duplicate(true)
 	for change in list:
 		Homestead.apply(copy, change)
@@ -398,7 +392,6 @@ func test_the_changes_make_the_move(t):
 	t.eq([copy.builds[radio].on, copy.builds[radio].at, copy.builds[radio].cell], [crate, state.builds[radio].at + Vector2(off), state.builds[radio].cell + off], "the radio stays on the crate")
 	t.eq([copy.builds[bell].ledge, copy.builds[bell].at], [window + half, state.builds[bell].at + Vector2(off)], "the bell stays on the window")
 	t.eq([copy.strings[lights].from, copy.strings[lights].to], [state.strings[lights].from + half, state.strings[lights].to + half], "")
-	t.eq(copy.marks, {shelves: {"by": JO}, door + half: {"by": SAM}, window + half: {"by": JO}}, "marks follow, still by whoever made them")
 	t.eq(copy.people, state.people, "nobody's goods change")
 	t.eq([copy.builds[shelves].slots, copy.builds[crate].slots], [state.builds[shelves].slots, state.builds[crate].slots], "nor what's stored")
 	t.eq(copy.next_id, state.next_id, "")
@@ -412,18 +405,15 @@ func test_the_changes_for_one_build(t):
 	begin()
 	shed()
 	var state := land.state
-	land.state.marks[crate] = {"by": JO}
-	land.state.marks[radio] = {"by": KIM}
 	var to := {"cell": Vector2i(40, 30), "turn": 1}
 	var list := Shifting.changes(state, SAM, {"ids": [crate], "ats": [], "to": to})
-	t.eq(list.map(func(change): return change.do), ["build", "build", "marks", "marks", "moved"], "")
+	t.eq(list.map(func(change): return change.do), ["build", "build", "moved"], "")
 	var copy: Dictionary = state.duplicate(true)
 	for change in list:
 		Homestead.apply(copy, change)
 	t.eq([copy.builds[crate].cell, copy.builds[crate].turn, copy.builds[crate].slots], [Vector2i(40, 30), 1, state.builds[crate].slots], "")
 	var carried := Tops.carried(state.builds[radio], state.builds[crate], copy.builds[crate])
 	t.eq([copy.builds[radio].at, copy.builds[radio].angle, copy.builds[radio].on], [carried.at, carried.angle, crate], "the radio rides, turning with it")
-	t.eq([copy.marks[crate], copy.marks[radio]], [{"by": JO}, {"by": KIM}], "")
 	t.eq(list.back().to, to, "")
 
 

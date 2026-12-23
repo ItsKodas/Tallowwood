@@ -76,7 +76,7 @@ func test_shared_pair_doesnt_clash(t):
 	t.ok(not Keys.heard_together("walk", "place_freely"), "Shift is shared")
 	t.ok(not Keys.heard_together("place_freely", "walk"), "either way round")
 	t.ok(Keys.heard_together("craft", "phone"), "two on-foot actions")
-	t.ok(not Keys.heard_together("craft", "plan_build"), "on foot and build never meet")
+	t.ok(not Keys.heard_together("phone", "next_kind"), "on foot and build never meet")
 	_done()
 
 
