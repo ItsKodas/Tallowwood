@@ -1,7 +1,7 @@
 class_name MineXray
 extends RefCounted
 
-# Everything there is in the hill's rock that nobody's been told of, for the console's xray: each deposit, quartz too, and each hollow nobody's broken
+# Everything there is in the hill's rock, whether it shows yet or not, for the console's xray: each deposit, quartz too, and each hollow nobody's broken
 # into. It's only ever on this PC, and it's off again once the game's left (see Mine.use). XrayLook shows it in the mine and MineMap on the map.
 # Crumbly rock isn't here, as that's only rock.
 
@@ -22,6 +22,9 @@ static var _found := {}
 # A box round all of that.
 static var _round := Rect2i()
 static var _found_at := -1
+static var _found_in := -1
+# {block: [its rock, {kind: its tiles}]}, so a tile dug out only has its own block looked at again.
+static var _blocks := {}
 
 
 # {kind: {tile: true}}, in all the hill that's been made so far.
@@ -29,25 +32,37 @@ static func found() -> Dictionary:
 	if _found_at == Mine.changes:
 		return _found
 	_found_at = Mine.changes
-	_found = {}
-	for kind in KINDS:
-		_found[kind] = {}
+	if _found_in != Mine.which:
+		_found_in = Mine.which
+		_blocks.clear()
+		_round = Rect2i()
+		for kind in KINDS:
+			_found[kind] = {}
 	for block: Vector2i in Mine._hill:
 		var rock: PackedByteArray = Mine._hill[block]
-		for first in Hill.deposits_in(block, rock):
-			var byte := Hill.kind_at(Mine._hill, first)
-			for cell in Plot.cells(Deposits.tiles(first, byte)):
-				_found[Deposits.kind_of(byte)][cell] = true
-		for cell in Hill.tiles_of(block, rock, Hill.HOLLOW):
-			_found[OLD][cell] = true
-		for cell in Hill.tiles_of(block, rock, Hill.CAVERN):
-			_found[CAVERN][cell] = true
-	_round = Rect2i()
-	for kind in KINDS:
-		for cell: Vector2i in _found[kind]:
-			var tile := Rect2i(cell, Vector2i.ONE)
-			_round = _round.merge(tile) if _round.has_area() else tile
+		if _blocks.has(block):
+			if _blocks[block][0] == rock:
+				continue
+			for kind in KINDS:
+				for cell in _blocks[block][1][kind]:
+					_found[kind].erase(cell)
+		_blocks[block] = [rock.duplicate(), _in_block(block, rock)]
+		for kind in KINDS:
+			for cell: Vector2i in _blocks[block][1][kind]:
+				_found[kind][cell] = true
+				var tile := Rect2i(cell, Vector2i.ONE)
+				_round = _round.merge(tile) if _round.has_area() else tile
 	return _found
+
+
+static func _in_block(block: Vector2i, rock: PackedByteArray) -> Dictionary:
+	var out := {Deposits.COPPER: [], Deposits.EGG: [], Deposits.QUARTZ: []}
+	for first in Hill.deposits_in(block, rock):
+		var byte := Hill.kind_at(Mine._hill, first)
+		out[Deposits.kind_of(byte)].append_array(Plot.cells(Deposits.tiles(first, byte)))
+	out[OLD] = Hill.tiles_of(block, rock, Hill.HOLLOW)
+	out[CAVERN] = Hill.tiles_of(block, rock, Hill.CAVERN)
+	return out
 
 
 # How many of each there are, {kind: how many}. Tiles side by side are all one, as two of anything are never that close.

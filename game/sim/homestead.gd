@@ -1008,6 +1008,8 @@ func send_to(name: String, place_to: String, spot: Vector2) -> void:
 		_let_go(name)
 	if where_of(state, name) == Mine.IN_MINE and place_to != Mine.IN_MINE:
 		digging.let_go(name)
+	if place_to == Town.STOP:
+		digging.came_home(name)
 	var person: Dictionary = state.people[name]
 	set_person(name, {"where": place_to, "landed": spot, "moves": person.get("moves", 0) + 1})
 	_spots[name] = spot

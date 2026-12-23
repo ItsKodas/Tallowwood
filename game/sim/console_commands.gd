@@ -68,6 +68,7 @@ const TO_MINE := "You're in the mine's yard."
 const TO_TOWN := "You're in Tallowwood."
 const SHOPS_SHUT := "The shops are open %s to %s."
 const TOOK := "Took %s to %s."
+const ALL_THERE := "Everyone's there already."
 const NONE_WENT := "Nobody could go to %s."
 const LEFT_BEHIND := "Left behind: %s."
 const CANT_GO := "Not while you're %s."
@@ -218,7 +219,7 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 	return UNKNOWN % name
 
 
-# Off to the mine's yard: me, or with "everyone" whoever's at the stop with nothing on. With "open", the rocks across the way
+# Off to the mine's yard: me, or with "everyone" whoever's got nothing on. With "open", the rocks across the way
 # in are gone, and with "fresh" it's a new hill nobody's dug.
 static func _mine(world: Homestead, me: String, what: String) -> String:
 	if what == "fresh":
@@ -232,7 +233,7 @@ static func _mine(world: Homestead, me: String, what: String) -> String:
 	return _take(world, me, what == "everyone", Mine.IN_MINE, world.digging.send_in, TO_MINE, ALREADY_IN)
 
 
-# Off to town, by the cab rank: me, or with everyone whoever's at the stop with nothing on. Any hour will do, so it says when the shops
+# Off to town, by the cab rank: me, or with everyone whoever's got nothing on. Any hour will do, so it says when the shops
 # are open if they're shut.
 static func _town(world: Homestead, me: String, is_everyone: bool) -> String:
 	var said := _take(world, me, is_everyone, Town.IN_TOWN, world.taxi.send_in, TO_TOWN, ALREADY_IN_TOWN)
@@ -240,14 +241,17 @@ static func _town(world: Homestead, me: String, is_everyone: bool) -> String:
 	return said if not is_there or Town.is_open(world.state.hour) else said + "\n" + SHOPS_SHUT % [Day.words(Town.OPENS), Day.words(Town.SHUTS)]
 
 
-# Takes me somewhere, or whoever's at the stop, with sends, and gives what to say.
+# Takes me somewhere, or everyone who isn't there, with sends, and gives what to say.
 static func _take(world: Homestead, me: String, is_everyone: bool, to: String, sends: Callable, arrived: String, already: String) -> String:
 	if world.state.get("awaits_start", false):
 		return Homestead.NOT_STARTED
 	if is_everyone:
 		var went := []
 		var left := []
-		for name in world.people_here():
+		var others := world.connected().filter(func(name): return Homestead.where_of(world.state, name) != to)
+		if others.is_empty():
+			return ALL_THERE
+		for name in others:
 			var busy := why_left(world.state, name)
 			if busy == "":
 				sends.call(name)
@@ -261,8 +265,6 @@ static func _take(world: Homestead, me: String, is_everyone: bool, to: String, s
 	var where := Homestead.where_of(world.state, me)
 	if where == to:
 		return already
-	if where == Town.RIDING:
-		return CANT_GO % IN_CAB
 	var busy := why_left(world.state, me)
 	if busy != "":
 		return CANT_GO % busy
@@ -273,6 +275,8 @@ static func _take(world: Homestead, me: String, is_everyone: bool, to: String, s
 # What keeps someone from being taken off somewhere, or "".
 static func why_left(state: Dictionary, name: String) -> String:
 	var person: Dictionary = state.people[name]
+	if Homestead.where_of(state, name) == Town.RIDING:
+		return IN_CAB
 	if person.get("asleep", false):
 		return "asleep"
 	if Rescue.is_out(person):

@@ -176,7 +176,6 @@ func leaves_from(name: String) -> void:
 # Straight back to the stop, where they left it, or as near as there's room, for the console.
 func send_home(name: String) -> void:
 	var spot: Vector2 = _came_from.get(name, Plot.START_SPOTS[0])
-	_came_from.erase(name)
 	# Not back in the middle of the highway.
 	if spot.y < Plot.ROAD_EDGE:
 		spot.y = Rescue.LANDS
@@ -725,7 +724,6 @@ func _light_up() -> void:
 func let_go(name: String) -> void:
 	var home := _home()
 	_is_under.erase(name)
-	_came_from.erase(name)
 	_facing.erase(name)
 	_strikes_from.erase(name)
 	let_go_of_deposit(name)
@@ -736,6 +734,12 @@ func let_go(name: String) -> void:
 # Someone's gone from the game.
 func forget(name: String) -> void:
 	let_go(name)
+	came_home(name)
+
+
+# Someone's back at the stop, however they came, so where they left it from is over with.
+func came_home(name: String) -> void:
+	_came_from.erase(name)
 
 
 # For someone back under a new name. What's in the shared state is People.rename's.

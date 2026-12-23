@@ -519,6 +519,8 @@ func send_in(name: String) -> void:
 	home.digging.leaves_from(name)
 	home.send_to(name, Town.IN_TOWN, _place_landing(Town.IN_TOWN, [], _who_is_out_at(Town.IN_TOWN).size()))
 	_start_trips([name])
+	# As when the cab gets there, so what they buy from here on is what friends hear about. With no cab, nothing's said.
+	home.change({"do": "taxi", "what": "in_town", "cab": "", "by": name, "riders": [name]})
 
 
 func _arrive_home(key: String, cab: Dictionary) -> void:

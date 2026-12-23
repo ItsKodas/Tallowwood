@@ -325,6 +325,9 @@ func step(delta: float) -> void:
 	if keys != Vector2.ZERO:
 		pan(-keys * PANS * window.y * delta)
 	if place == Mine.IN_MINE:
+		# There's less of it once the console's xray is off, so this may be further out than it goes.
+		if _step < _furthest():
+			_set_tile()
 		_paint_mine()
 	var from := [eye, tile, window]
 	_until_drawn -= delta
