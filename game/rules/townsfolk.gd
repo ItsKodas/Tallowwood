@@ -66,17 +66,17 @@ const LIKES := {
 }
 const STOPS_TO_LOOK := 0.3
 # What they do next while it's raining: only what's under cover. Whoever shelters waits under a verandah and watches the rain, and
-# a pair may have a chat there instead.
+# a pair may have a chat there instead. The sitter waits it out in one place for as long as they'd sit.
 const RAIN_LIKES := {
 	"single": {"window": 0.35, "browse": 0.3, "shelter": 0.35},
 	"pair": {"shelter": 0.6, "shelter_chat": 0.4},
-	"sitter": {"shelter": 1.0},
+	"sitter": {"wait_out": 1.0},
 }
 # How long each stop is, in real seconds.
 const STAYS := {
 	"window": Vector2(4, 12), "browse": Vector2(8, 20), "look": Vector2(1.5, 4), "chat": Vector2(8, 25), "bench": Vector2(20, 60),
 	"chair": Vector2(60, 180), "away": Vector2(20, 90),
-	"shelter": Vector2(10, 40), "shelter_chat": Vector2(10, 40),
+	"shelter": Vector2(10, 40), "shelter_chat": Vector2(10, 40), "wait_out": Vector2(60, 180),
 }
 # They set out within half an hour of this, in hours of the day.
 const FROM := 8.0
@@ -364,7 +364,7 @@ static func speed_of(who: int, walked: float) -> float:
 # A follower's legs are their leader's. number is the save's, for the day's weather, and forced is from Weather.forced_in. The same
 # person, day and weather always give the same legs, whoever works them out.
 # Each choice goes by the weather as it's made, never by what's coming, so if the host changes the weather partway through a day,
-# everything up to then stays as it was.
+# everything up to then stays as it was. Only their last change of the day is kept, so a second one can put people somewhere else.
 static func day_of(who: int, day: int, number: int, forced: Variant = null) -> Array[Dictionary]:
 	var lead := lead_of(who)
 	var role := role_of(lead)
@@ -517,7 +517,7 @@ static func _stop(pick: String, lead: int, day: int, now: float, at: Vector2, go
 			return _sit(bench_of(lead, day), true)
 		"chair":
 			return _sit(Town.on_show("camp_chair"), false)
-		"shelter", "shelter_chat":
+		"shelter", "shelter_chat", "wait_out":
 			var spot := _shelter(lead, day, at, luck)
 			if pick == "shelter_chat":
 				return _stand(lead, spot, PI, beside, 0.0)

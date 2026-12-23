@@ -1087,7 +1087,8 @@ Added on 23 December 2026, on the owner's word: "Fix the rain first".
 - `shelters()` are the places to wait, `SHELTERS_APART`, with room for a pair. `shelters_of` deals them out by day, so nobody shares
   one. Someone coming in from the open goes to the nearest of theirs.
 - A day with no rain has exactly the legs it had before. When the host changes the weather, every leg before that hour stays as it
-  was, and nobody moves more than `TownFolk.SNAP`.
+  was, and nobody moves more than `TownFolk.SNAP`. Only the last change of a day is kept, so a second one may put people down afresh.
+- The sitter waits out the rain for as long at a time as they'd sit (`wait_out`).
 - Everyone's still home by five, and nobody goes home early because it's raining.
 - The view works the days out again when the number or the set weather changes, one a frame. Nothing is sent or saved.
 

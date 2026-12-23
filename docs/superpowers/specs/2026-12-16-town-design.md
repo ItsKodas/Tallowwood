@@ -649,15 +649,18 @@ was made for the owner, and each says why and how to undo it. This is how they e
     and walks to cover. Whoever's walking finishes that walk first. On average they're under cover in 16 real seconds. The
     longest was about a minute, for someone with a long walk to finish across the road.
   - While it rains they wait under the verandahs at the kerb and watch it, look in windows and go into the shops, and the pairs
-    wait side by side or chat. The older local waits under a verandah too, and the benches and Col's chair are empty. When it
+    wait side by side or chat. The older local waits under a verandah too, for as long at a time as
+    they'd sit, and the benches and Col's chair are empty. When it
     stops, they go back to what they like.
   - Each pair, and each person on their own, has three places to wait, dealt out afresh each day, so no two share one. In 400 wet days nobody stopped on
     anyone else's spot while it was raining.
   - All eight stay about while it rains, where on a dry day one or two are out the back at any time. They're still home by five,
     in the rain if it's raining.
   - *Why it's done this way:* each choice goes by the weather at that moment and never by what's coming. Every PC works the
-    weather out from the save's number and the day, so still nothing about them is sent or saved. If the host sets the weather from
-    the console, everyone carries on from where they are. Dry days are just as they were.
+    weather out from the save's number and the day, so still nothing about them is sent or saved. The first time the
+    host sets the weather from the console in a day, everyone carries on from where they are. A second time that day, as when they
+    clear the rain they'd made, puts most people down somewhere else at once, as only the last setting's kept. Every PC still
+    agrees. Dry days are just as they were.
   - *Undo:* `Townsfolk.RAIN_LIKES`, and in `Townsfolk.day_of` the line that picks it and the one that cuts a stop short for rain.
     `Weather.SEEN` is how hard it has to rain.
 - **Fixed on the way: shopkeepers no longer go missing if you come to town before nine.** They stayed away until you left and came
