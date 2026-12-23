@@ -3,6 +3,48 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.13.0 (23 December 2026)
+
+Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.
+
+**Starting out**
+
+- A farmer drops by once, soon after you build your first fridge, with lettuces, tomatoes and radishes to make your first salads
+  from while your own crops grow. They come whether or not the guide's on.
+- The guide has you meet the farmer and sell a salad first, and pick your own crop last, so you're not left waiting on the garden.
+- Lettuces, radishes and strawberries last 6 days, or 12 in a fridge, and tomatoes last 7 days, or 14. That's about twice as
+  long as before, so what's ripe first is still good when the rest is ready.
+- The guide asks for enough wood for everything you build up to the first watering. It used to leave you short for the
+  shack's floor, walls and roof.
+
+**Around the stop**
+
+- Throw anything in the wheelie bin, not just rotten food. Open it to click or drag things in, or right click it with
+  something in your hand. Anything expensive asks if you're sure first.
+- You can look through the bin and take things back till the end of the day, when it's emptied. The axe, pickaxe and
+  scythe in there stay for as long as someone has none, so nobody's stuck without one.
+- Let go is a red Fire button beside a staff member's name now, away from Done, and it asks if you're sure on a page of its
+  own.
+- Nobody's lent a flashlight in the mine any more. Make one at a workbench with a pane of glass and two sticks. It goes
+  straight in your Off hand, and the Taxi app tells you if you haven't got one.
+
+**Fixed**
+
+- Rain is drawn a safer way while you're outdoors. On at least one friend's PC the day went dark but no rain fell.
+- Sliders in Settings remember what you set with the mouse wheel.
+
+**Settings and the console**
+
+- The All slider in Settings, under Sound, is called Master now, and says it turns everything up or down.
+- The console is off until you turn it on, in Settings under Game. It opens on the title screen as well as while you host,
+  with the key left of 1.
+- Type town in the console to go straight to Tallowwood, with everyone after it to take the lot of you. Home brings you back, as it
+  does from the mine.
+- Type xray in the console to see everything hidden in the mine's rock, down there and on your map: copper, thunder eggs, quartz,
+  old tunnels and caverns. Type it again to hide it. Only you see it.
+- Type preset in the console to open a stop part way through the game, for trying things without playing up to them: stall,
+  diner, metal, truckstop, cafe or everything. They're only for testing, so nothing you do in one is saved.
+
 ## 0.12.0 (23 December 2026)
 
 The download is a folder now, with the music and sounds in it to look at. Unzip all of it into a new folder before you open
