@@ -2,8 +2,8 @@ class_name MineMap
 extends SubViewport
 
 # The mine on the big map, painted, as the real one's black and only drawn near me. It's a picture with a pixel to a dot, in the game's
-# colors, drawn again only when the map moves or something in it changes. All of the hill it's ever told of is which tiles are open: see
-# _opened_since. What nobody's opened up is the same rock everywhere, whatever's in it.
+# colors, drawn again only when the map moves or something in it changes. All of the hill it's ever told of is which tiles are open, and
+# which deposits show: see _opened_since and Mine.deposits. What nobody's opened up is the same rock everywhere, whatever's in it.
 
 # How bright a lantern is on each tile round it.
 const GLOW := 0.95
@@ -24,6 +24,12 @@ const LAMP := Color("fbb54a")
 const LAMP_EDGE := Color("e8662c")
 const UNLIT := Color("5b6a78")
 const PIT := Color("2f2848")
+# Copper ore, as deposit.gdshader has it: most of it, along its edges, and where it's bare metal.
+const ORE := Color("5fae8c")
+const ORE_EDGE := Color("336659")
+const ORE_BRIGHT := Color("e09a62")
+# From this many dots across, a deposit has a dark edge round it.
+const EDGED_FROM := 5
 
 # All the open tiles there are, as a box round them, with the yard.
 var dug := Rect2i(Mine.YARD)
@@ -31,6 +37,10 @@ var dug := Rect2i(Mine.YARD)
 # {block: a picture of it with a dot a tile, white where it's open}, and how many tiles that is.
 var _blocks := {}
 var _counts := {}
+# {its first tile: true} for every deposit that's shown so far. And {what it was drawn from: a picture of one}, for this many dots a tile.
+var _lumps := {}
+var _lump_pictures := {}
+var _pictures_for := 0.0
 # Which hill they're of, and how many times its floor had changed.
 var _hill := [-1, -1]
 var _paint := ShaderMaterial.new()
@@ -78,12 +88,17 @@ static func _opened_since(known: Dictionary) -> Dictionary:
 	return out
 
 
-# Whatever's been opened up since it last looked. True if anything has.
-func look() -> bool:
+# Whatever's been opened up since it last looked.
+func look() -> void:
 	var now := [Mine.which, Mine.floors]
-	if now == _hill:
-		return false
+	if now != _hill:
+		_look_at_floor(now)
+	_look_at_lumps()
+
+
+func _look_at_floor(now: Array) -> void:
 	if _hill[0] != Mine.which:
+		_lumps.clear()
 		_blocks.clear()
 		_counts.clear()
 		_held = Rect2i()
@@ -102,7 +117,26 @@ func look() -> bool:
 			_put(block)
 	if not more.is_empty() and _open_picture != null and _held.has_area():
 		_open_picture.update(_open_image)
-	return true
+
+
+# A deposit that shows sits in a hollow its own size. Once it's been collected that's floor, so it never closes up again.
+func _look_at_lumps() -> void:
+	var has_more := false
+	for first in Mine.deposits():
+		if _lumps.has(first):
+			continue
+		_lumps[first] = true
+		has_more = true
+		for cell in Plot.cells(Deposits.tiles(first, Mine.kind(first))):
+			var block := Hill.block_of(cell)
+			if not _blocks.has(block):
+				_blocks[block] = Image.create_empty(Hill.BLOCK, Hill.BLOCK, false, Image.FORMAT_L8)
+			_blocks[block].set_pixelv(cell - block * Hill.BLOCK, Color.WHITE)
+			dug = dug.merge(Rect2i(cell, Vector2i.ONE))
+			if _held.has_point(block):
+				_put(block)
+	if has_more and _open_picture != null and _held.has_area():
+		_open_picture.update(_open_image)
 
 
 func _put(block: Vector2i) -> void:
@@ -114,7 +148,10 @@ func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	look()
 	var state := Session.state
 	var lit := hash([Lanterns.all(state), state.get("mine", {}).get("old", {}).size()])
-	var now := [first, dots, tile, _hill, lit]
+	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
+		var work := Splitting.at(state, one)
+		return [one, work.is_down, work.gives])
+	var now := [first, dots, tile, _hill, lit, lumps]
 	if now == _drawn:
 		return
 	_drawn = now
@@ -196,11 +233,90 @@ func _draw_things() -> void:
 				if _tile >= SHAPES_FROM:
 					_box(middle + Vector2(-0.2, 0.1), Vector2.ONE * 0.2, STONES)
 					_box(middle + Vector2(0.2, -0.15), Vector2.ONE * 0.15, STONES)
+	for first in Mine.deposits():
+		var tiles := Rect2(Deposits.tiles(first, Mine.kind(first)))
+		if seen.intersects(tiles):
+			var picture := _lump(first)
+			_things.draw_texture(picture, (tiles.get_center() * _tile - picture.get_size() / 2.0).round())
 	var lanterns := Lanterns.all(Session.state)
 	for cell: Vector2i in lanterns:
 		if seen.has_point(cell) and Mine.is_floor(cell):
 			_draw_lantern(Lanterns.spot_of(cell, lanterns[cell]), Lanterns.is_lit(lanterns[cell]))
 	_draw_lantern(Mine.MOUTH_LAMP, true)
+
+
+# A picture of one that shows, as it is now.
+func _lump(first: Vector2i) -> Texture2D:
+	if _pictures_for != _tile:
+		_pictures_for = _tile
+		_lump_pictures.clear()
+	var byte := Mine.kind(first)
+	var work := Splitting.at(Session.state, first)
+	var from := [first, byte, work.is_down, work.gives]
+	if not _lump_pictures.has(from):
+		var about := Splitting.shape(Session.state, first)
+		_lump_pictures[from] = ImageTexture.create_from_image(lump_picture(byte, _tile, Hill.count_of(first), work, about))
+	return _lump_pictures[from]
+
+
+# One from above, in dots: a boulder with copper showing green on it, or a round pale egg. Once it's split it's in two halves with a gap
+# between, and what's inside shows, until it's collected and there's nothing left of it. What's in an egg isn't given away before then.
+static func lump_picture(byte: int, dots_a_tile: float, number: int, work: Dictionary, about: Dictionary) -> Image:
+	var kind := Deposits.kind_of(byte)
+	var is_egg := kind == Deposits.EGG
+	var tiles := Vector2(Deposits.tiles(Vector2i.ZERO, byte).size)
+	var big := Vector2i(((tiles - Vector2.ONE * Deposits.OFF_EDGE[kind]) * dots_a_tile).round()).max(Vector2i(2, 2))
+	var half := Vector2(big) / 2.0
+	var rocks: Array = DepositLook.ROCKS[kind]
+	var bands: Array = EggLook.BANDS[ThunderEggs.COLORINGS[about.coloring]]
+	var share: float = float(work.gives) / about.most
+	var has_edge := mini(big.x, big.y) >= EDGED_FROM
+	var luck := RandomNumberGenerator.new()
+	# How far along each row it reaches, either side of its middle, in dots. The first and last are for the rows past its ends.
+	var square := 2.0 if is_egg else DepositLook.SQUARE
+	var reach := PackedFloat32Array([-1.0])
+	for y in big.y:
+		var down := absf(y + 0.5 - half.y) / half.y
+		reach.append(half.x * pow(maxf((1.0 if has_edge else 1.6) - pow(down, square), 0.0), 1.0 / square))
+	reach.append(-1.0)
+	# It's in lumps of two dots each way.
+	var specks := PackedFloat32Array()
+	luck.seed = number
+	for i in (big.x / 2 + 1) * (big.y / 2 + 1):
+		specks.append(luck.randf())
+	var out := Image.create_empty(big.x, big.y, false, Image.FORMAT_RGBA8)
+	for y in big.y:
+		for x in big.x:
+			var side := absf(x + 0.5 - half.x)
+			if side > reach[y + 1]:
+				continue
+			var at := (Vector2(x, y) + Vector2.ONE * 0.5 - half) / half
+			var is_edge := has_edge and (side + 1.0 > reach[y + 1] or side > reach[y] or side > reach[y + 2])
+			var speck := specks[y / 2 * (big.x / 2 + 1) + x / 2]
+			var light := -at.x * 0.5 - at.y * 0.8
+			var color: Color = rocks[int(speck * 2.99)]
+			if is_egg:
+				color = color.lightened(0.25)
+			if work.is_down:
+				# Off the crack, from 0 at it to 1 at the far side.
+				var off := at.y if Deposits.turn_of(byte) == 0 else at.x
+				if absf(off) * (half.y if Deposits.turn_of(byte) == 0 else half.x) < maxf(dots_a_tile * 0.1, 0.6) or is_egg and work.gives == Splitting.HALF and off < 0.0:
+					continue
+				if is_egg and work.gives != Splitting.GRAVEL:
+					var ring := Vector2(at.y if Deposits.turn_of(byte) == 1 else at.x, (absf(off) - 0.5) * 2.0).length()
+					for i in EggLook.OUT.size():
+						if ring < EggLook.OUT[i]:
+							color = bands[i]
+				elif not is_egg and absf(off) < 0.72 and speck < 0.35 + share * 0.6:
+					color = ORE_BRIGHT if speck < 0.14 else ORE
+			elif not is_egg and speck < 0.42:
+				color = ORE if light > -0.3 else ORE_EDGE
+			elif light > 0.45:
+				color = color.lightened(0.2)
+			elif light < -0.45:
+				color = color.darkened(0.3)
+			out.set_pixel(x, y, BigMap.INK if is_edge else color)
+	return out
 
 
 # So big in tiles, and never less than a dot.

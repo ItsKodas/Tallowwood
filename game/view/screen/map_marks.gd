@@ -282,14 +282,14 @@ func _way_out(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Dictionary:
 	return {"rect": Rect2(dot + _way_was - size / 2.0, size), "parts": parts, "dot": dot, "arrow": _arrow(dot, mouth, PlainLook.HIGHLIGHT)}
 
 
-# How much of a box is over what's been dug, or outside, from 0 to 1.
+# How much of a box is over what's been dug or found, or outside, from 0 to 1.
 static func _dug_under(map: BigMap, rect: Rect2) -> float:
 	var many := (rect.size / maxf(map.units_a_tile(), 6.0)).ceil() + Vector2.ONE
 	var dug := 0
 	for x in int(many.x):
 		for y in int(many.y):
 			var cell := Vector2i(map.from_units(rect.position + rect.size * Vector2(x, y) / (many - Vector2.ONE)).floor())
-			if cell.y >= int(Mine.MOUTH_Y) or Mine.is_floor(cell):
+			if cell.y >= int(Mine.MOUTH_Y) or Mine.is_open(cell):
 				dug += 1
 	return dug / (many.x * many.y)
 

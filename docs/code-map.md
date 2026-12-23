@@ -89,7 +89,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a clear midday
   with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on opening and
   closing, so it can't be left behind. Never change the world for the map any other way. `MapMarks` puts everyone's place and
-  name and the names of places on top. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
+  name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the map: a dot under a box has an arrow beside
+  it. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
   the world does. `Main._draw_whole_place()` draws all of a place once while nobody can see it, so the map opens without a hitch.
 - `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
@@ -369,8 +370,8 @@ What draws it is in `view/mine/`:
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
   is moved. `Folks.walks_on` does the walking, and only while no key is down. A deposit and a lantern both in reach go by
   `MineHands.score`: whichever's more in front of me has F.
-- `MineMap` (`view/screen/`) paints the map of it. `_opened_since` is all it ever asks of the hill: which tiles are open, for the
-  blocks with more open than it knew of. Keep it so, or the map would give away what nobody's found. It keeps a picture a
+- `MineMap` (`view/screen/`) paints the map of it. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
+  the blocks with more open than it knew of, and which deposits show. One that's split is drawn open, and one that's collected is gone. Keep it so, or the map would give away what nobody's found. It keeps a picture a
   block, and draws only when the map moves or something's changed.
 - `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
   would take me there.
