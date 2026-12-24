@@ -3,6 +3,68 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.14.0 (24 December 2026)
+
+Staff who can run a garden from seed to shelf, a simpler build mode, and no more hours-long traffic jams.
+
+**Farming**
+
+- Farmhands plant as well as water and pick. They work out what your menu needs and what's running short, fetch the seeds from
+  storage, plant them, and clear away dead crops. They'll do this with seeds you've already got, so keep any you want for
+  yourself in your own bag.
+- Soil you dig or clear is left for you until the next morning.
+- New Farming app on the phone. Drag out fields on the map and pick what grows in each: anything that's needed, one crop, an even
+  mix, or leave it alone. Farmhands dig, plant, water and pick there. It says about how much a field gives and what's in the way.
+- Tick "Order seeds when we run low" in the app and staff order from Dot's by themselves. It starts off.
+- Farmhands take the harvest to kitchens that need it first, then shops that sell it, then storage, and they carry proper armfuls.
+  One keeps about 150 tiles going. A big garden empties a tank in a few days without rain, so put a pond in.
+- Dug soil with nothing in it wears away. The rows flatten, then grass comes through, then it's ordinary ground again. Rough soil
+  needs the hoe before you can plant it.
+
+**Building**
+
+- Build mode no longer has a Plan side. Your character builds what you put down. If you're short of something it waits as a
+  plan, and gets built when you're in build mode with the goods on you or in storage nearby.
+  String lights, roofs, and things on tables or window ledges still need the goods first.
+- After you load a game or join one, what you'd put down and not finished goes back on your jobs when you first open build mode.
+  That takes in anything you'd left on the Plan side, so cancel what you don't want built.
+- Pointing at a plan says when it's already on your jobs.
+- The orange marks for things to come down have gone too, as only Plan made them. Take things down with Del instead.
+- Rooms look the same in build mode as they do while you play. The walls in front stay low, where they used to go back to full height and
+  block the view. Other buildings with a roof open up the same way.
+- Build mode always opens in the view you're playing in, even if you were looking straight down when you last left it.
+- The corner marks round a selected area or a big thing stay one size, instead of stretching with it.
+- Drag something built to move it, without clicking it first. Dragging from the ground, a floor or a path still draws a box, and
+  so does holding Shift and dragging from anywhere.
+- Shift in build mode no longer changes whether things line up with the grid when you've nothing picked from the tray.
+- Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
+  mode key on Tab, it stays on C.
+
+**Starting out**
+
+- The guide says Shift + click to send a stack between your backpack and hotbar, as most games do. Ctrl + click still works.
+
+**Looks**
+
+- Long wavy hair runs in waves from the crown, with no hard edge halfway down the back. Long and shoulder-length hair are smoother
+  there too.
+
+**Serving**
+
+- Click someone who's waiting for food to hand over the dish you're holding. Clicking used to start a chat instead, and only F
+  handed it over.
+
+**Around the stop**
+
+- Donation boxes empty into your money at the end of each day, the same as honesty boxes. The morning card shows what visitors left,
+  and any notes stay in the box to read. Taking one down no longer loses the coins in it.
+- Fixed traffic jams that could last for hours, with everyone queued up and nobody able to stop and eat. Cars pulling out of a
+  car park or off the roadside no longer get stuck waiting for someone who's waiting for them.
+- Doors open for customers and staff who are going through them, and stay shut for anyone just walking past.
+- Hover over a tool to see what it does: how many swings an axe or pickaxe takes, how many tiles a can waters, how much a pack
+  holds. Seeds say how long they take and what they give, and some materials say what they're for.
+- Tips on the hotbar sit above it now, so they don't cover the slots beside them.
+
 ## 0.13.0 (23 December 2026)
 
 Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.

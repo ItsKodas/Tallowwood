@@ -13,7 +13,7 @@ export const PLAYED = [
   {
     shot: "stall",
     title: "Build it a wall at a time",
-    words: "Floors, walls, doors, serving windows and a roof that works itself out. Plan the lot for free, then anyone in the crew can put it up.",
+    words: "Floors, walls, doors, serving windows and a roof that works itself out. Put down what you want and your character gets to work. Short on timber? It waits until you've got enough.",
     alt: "Four players hammering together a small timber shop with a tiled roof, beside a road sign that reads Tallowwood.",
     side: "left",
   },
@@ -36,7 +36,7 @@ export const PLAYED = [
 export const TOGETHER = [
   ["Up to ten of you on one piece of land", "Four to six is about right for a busy night. One of you hosts and sends the rest a join code."],
   ["Everyone pitches in", "Anyone can farm, cook, build or serve, and everyone's work earns points towards what the whole stop can make next."],
-  ["Hire the rest", "Staff can serve, prep food, stock shelves and look after the garden, whether you're short a mate or playing on your own."],
+  ["Hire the rest", "Staff can serve, prep food, stock shelves and plant, water and pick the garden, whether you're short a mate or playing on your own."],
   ["Ride into town", "Ring Wal's Cabs and take the trip together. Dot sells seeds, Col sells camp chairs, and Ray sells radios."],
 ] as const;
 
@@ -62,8 +62,8 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     sign: "Out now",
     intro: "All of this is in the version you can download today. Some of it opens up as you play.",
     list: [
-      ["Building", "Shops, sheds, kitchens, car parks and gardens, planned from above and put up together."],
-      ["Farming", "Till it, plant it, water it from a tank before it wilts, and pick it when it's ripe."],
+      ["Building", "Shops, sheds, kitchens and car parks, put up piece by piece, on your own or together."],
+      ["Farming", "Till it, plant it, water it before it wilts and pick it when it's ripe, or mark out fields on your phone for staff to look after."],
       ["Cooking and baking", "A prep table for salads and sandwiches, a deep fryer, and a brick oven for bread, pies and sausage rolls."],
       ["Staff", "People to serve, prep, stock and farm when there aren't enough of you."],
       ["The town", "A cab ride away, with locals strolling the main street and shops that sell things you can't get at home."],

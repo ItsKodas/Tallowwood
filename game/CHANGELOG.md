@@ -3,7 +3,9 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.14.0 (24 December 2026)
+
+Staff who can run a garden from seed to shelf, a simpler build mode, and no more hours-long traffic jams.
 
 **Farming**
 
