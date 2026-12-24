@@ -28,6 +28,11 @@ version, and the title screen says which one you've got.
 
 - The guide says Shift + click to send a stack between your backpack and hotbar, as most games do. Ctrl + click still works.
 
+**Serving**
+
+- Click someone who's waiting for food to hand over the dish you're holding. Clicking used to start a chat instead, and only F
+  handed it over.
+
 ## 0.13.0 (23 December 2026)
 
 Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.

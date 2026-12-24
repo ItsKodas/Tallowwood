@@ -426,6 +426,14 @@ func sitter_id(person: Person) -> int:
 	return 0
 
 
+# Whoever's waiting for a meal, sitting or standing, by how they're drawn, or 0.
+func diner_id(person: Person) -> int:
+	for id in Session.state.get("meal_orders", {}):
+		if _shoppers.has(id) and _shoppers[id].person == person:
+			return id
+	return 0
+
+
 # The barbecues someone's cooking at.
 func grilling() -> Array:
 	return _grilling.duplicate()

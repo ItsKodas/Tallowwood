@@ -2212,10 +2212,30 @@ func above_speaker(who: Variant) -> Variant:
 	return folks.name_places().get(who)
 
 
+# Whether a click could be for someone at the stop. Never from the cab, or in build mode, where it's for what's built.
+func _may_click_people() -> bool:
+	return panel == null and talk == null and hands.mode == "" and not build_mode.is_on and _has_mouse() and not folks.is_asleep() and is_at_stop() and not folks.is_away()
+
+
+# The customer under the mouse waiting for a dish I'm holding, if I'm near enough to hand it over, or 0. far is set when they're
+# too far. It comes before a chat.
+func _diner_at_pointer(far := []) -> int:
+	if not _may_click_people():
+		return 0
+	var person := hands.person_at_pointer(_highway.everyone())
+	var id := _highway.diner_id(person) if person != null else 0
+	if id == 0 or order_ask(Session.state, Session.me, id) != "bring":
+		return 0
+	if folks.spot.distance_to(Vector2(person.position.x, person.position.z)) > Homestead.REACH:
+		far.append(id)
+		return 0
+	return id
+
+
 # The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far. Never from the
 # cab, even as it drives off past them.
 func _chat_with(far := []) -> int:
-	if panel != null or talk != null or hands.mode != "" or not _has_mouse() or folks.is_asleep() or not is_at_stop() or folks.is_away():
+	if not _may_click_people():
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
@@ -3163,6 +3183,12 @@ func _what_now() -> Array:
 	# something down, as F does.
 	if panel == null and hands.can_hop_in():
 		return [Keys.part("use_facing"), {"words": TownHands.HOP_IN}]
+	var far_diner := []
+	var diner := _diner_at_pointer(far_diner)
+	if diner != 0:
+		return order_hint(state, Session.me, diner, true)
+	if not far_diner.is_empty():
+		return [{"words": "Go closer to hand over the %s" % dish_name(state.meal_orders[far_diner[0]].dish)}]
 	var far := []
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
@@ -3170,7 +3196,9 @@ func _what_now() -> Array:
 	if chat != 0 and chat == Farmer.waiting_id(Session.state):
 		return [{"words": "Click to talk to %s" % RestTalk.name_of(Session.state, chat)}]
 	if chat != 0:
-		return [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
+		var waits_for: String = state.get("meal_orders", {}).get(chat, {}).get("dish", "")
+		var first := [] if waits_for == "" else [{"words": "%s." % (WAITING_FOR % dish_name(waits_for))}]
+		return first + [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
 	if not far.is_empty():
 		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(Session.state, far[0])}]
 	var friend := _friend_beside()
@@ -3382,7 +3410,8 @@ static func order_ask(state: Dictionary, me: String, id: int) -> String:
 
 
 # The hint over a waiting customer in front of me: say we're out of it, hand over the dish, or what they're waiting for.
-static func order_hint(state: Dictionary, me: String, id: int) -> Array:
+# by_click is for one under the mouse.
+static func order_hint(state: Dictionary, me: String, id: int, by_click := false) -> Array:
 	var order: Dictionary = state.meal_orders[id]
 	var one := dish_name(order.dish)
 	match order_ask(state, me, id):
@@ -3392,7 +3421,7 @@ static func order_hint(state: Dictionary, me: String, id: int) -> Array:
 			var person: Dictionary = state.people[me]
 			if Dishes.is_hot(order.dish) and Kitchen.soonest_cold(person.get("warm", []), order.dish) == -1:
 				return [{"words": Kitchen.COLD_PLATE}]
-			return [Keys.part("use_facing"), {"words": HAND_OVER % one}]
+			return [{"words": "Click to hand over the %s" % one}] if by_click else [Keys.part("use_facing"), {"words": HAND_OVER % one}]
 	return [{"words": WAITING_FOR % one}]
 
 
@@ -3720,6 +3749,10 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 				if event.pressed and _hands_free():
 					var towards: Vector2 = hands.ground_under.call(_pointer) - folks.spot
 					Session.ask("throw_friend", {"way": towards.angle() if towards.length() > 0.1 else folks.facing})
+				return
+			var diner := _diner_at_pointer() if event.pressed else 0
+			if diner != 0:
+				Session.ask("bring", {"id": diner})
 				return
 			var chat := _chat_with() if event.pressed else 0
 			if chat != 0:
