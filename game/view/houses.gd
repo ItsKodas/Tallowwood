@@ -45,8 +45,13 @@ const MOST_ROOMS := 255
 const SHORT_OF_WALL := 0.2
 
 var _state := {}
-# {what: MultiMeshInstance3D}, where a look is [piece, whether it's planned, joins, fades], and true after them for a low wall.
+# {look: MultiMeshInstance3D}, where a look is [piece, whether it's planned, shape, fades], and true after them for a low wall. A
+# shape is as PieceLook has it.
 var _drawn := {}
+# The same for the posts where walls meet, and the beams where the shack's floor's gone.
+var _posts := {}
+# Roofs.closed() as it is now.
+var _closed := {}
 # {edge: {hinge, at, turn, opens, open, way, is_held, stays_shut}}
 var _doors := {}
 # A plan on my jobs is planned this way, not true, so it's drawn in its own blue.
@@ -123,7 +128,7 @@ var _shades: MultiMeshInstance3D
 
 func _init() -> void:
 	add_child(_sunbeams)
-	_shades = _many(PieceLook.hatch_shade(), self)
+	_shades = many(PieceLook.hatch_shade(), self)
 	_shades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
@@ -225,6 +230,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_has_new_covers = true
 	if _has_new_walls:
 		_has_new_walls = false
+		_closed = Roofs.closed(_state)
 		_dry = {}
 		_show_roofed()
 		_show_indoors()
@@ -570,16 +576,18 @@ func mesh_at(at: Vector2i) -> Mesh:
 	var is_plan: bool = _state.plans.has(at)
 	var one: Dictionary = _state.plans[at] if is_plan else _state.walls[at]
 	var is_low := is_low_plan(at) if is_plan else is_clear(at) and PieceLook.drops(one.what)
-	return PieceLook.mesh(one.what, _joins(at, one.what), PieceLook.STAYS, is_low)
+	return PieceLook.mesh(one.what, _shape(at), PieceLook.STAYS, is_low)
 
 
-# A finished window or door joins up with finished ones, and a planned one with those too.
-func _joins(at: Vector2i, what: String) -> int:
-	if not what.ends_with("_window") and what != "door":
-		return 0
-	var is_plan: bool = _state.plans.has(at)
-	var look_at := func(edge): return _state.plans[edge].what if is_plan and _state.plans.has(edge) else _state.walls.get(edge, {}).get("what", "")
-	return PieceLook.door_joins(at, look_at) if what == "door" else PieceLook.joins(at, look_at)
+# A finished piece goes by the finished ones beside it, and a planned one by the plans too.
+func _shape(at: Vector2i, is_plan := false) -> int:
+	return PieceLook.shape_of(at, func(other): return _piece_at(other, is_plan).get("what", ""), _closed)
+
+
+func _piece_at(at: Vector2i, is_plan := false) -> Dictionary:
+	if is_plan and _state.plans.has(at):
+		return _state.plans[at]
+	return _state.floors.get(Edges.cell_of(at), {}) if Edges.is_cell(at) else _state.walls.get(at, {})
 
 
 static func building_of(state: Dictionary, cell: Vector2i) -> Dictionary:
@@ -649,7 +657,7 @@ func before(spot: Vector2) -> Array:
 		for side in [Iso.way(Vector2i.UP), Iso.way(Vector2i.LEFT)]:
 			var edge: Vector2i = Edges.of_cell(cell) + side
 			if _state.walls.has(edge) and not is_clear(edge):
-				out.append([PieceLook.mesh(_state.walls[edge].what, _joins(edge, _state.walls[edge].what)), PieceLook.standing(edge), _state.walls[edge].what == "door"])
+				out.append([PieceLook.mesh(_state.walls[edge].what, _shape(edge)), PieceLook.standing(edge), _state.walls[edge].what == "door"])
 				if _state.walls[edge].what == "door" and _doors.has(edge):
 					out.append([_doors[edge].hinge.mesh, _doors[edge].hinge.transform, true])
 	# The one over the room I'm in has gone, but any other can still be in the way.
@@ -668,36 +676,75 @@ func _fill() -> void:
 	_ghosts = []
 	_has_new_covers = true
 	for cell in _state.floors:
-		stands.get_or_add([PieceLook.look_of(_state.floors[cell]), false, 0, PieceLook.STAYS], []).append(PieceLook.standing(Edges.of_cell(cell)))
+		var at := Edges.of_cell(cell)
+		stands.get_or_add([PieceLook.look_of(_state.floors[cell]), false, _shape(at), PieceLook.STAYS], []).append(PieceLook.standing(at))
+	var shapes := {}
+	var fade := {}
 	for edge in _state.walls:
 		var what: String = _state.walls[edge].what
-		var joins := _joins(edge, what)
+		var shape := _shape(edge)
+		shapes[edge] = shape
+		# Some of the old shack's boards are off until there's a roof over them.
+		if _state.walls[edge].get("old", false) and not Edges.sides(edge).any(func(cell): return _state.get("roofs", {}).has(cell)):
+			shape |= PieceLook.BROKEN
 		var fades := PieceLook.BY_ROOM if clears(edge, what, _opened) else PieceLook.BY_YARD if clears(edge, what, _yard) else PieceLook.STAYS
+		fade[edge] = fades
 		var look := PieceLook.look_of(_state.walls[edge])
-		stands.get_or_add([look, false, joins, fades], []).append(PieceLook.standing(edge))
+		stands.get_or_add([look, false, shape, fades], []).append(PieceLook.standing(edge))
 		if fades == PieceLook.STAYS:
 			continue
 		# A wall or a window drops to a low one as I come in. A serving window stays faintly there, so I can still see where it is.
 		if PieceLook.drops(what):
-			stands.get_or_add([look, false, joins, fades, true], []).append(PieceLook.standing(edge))
+			stands.get_or_add([look, false, shape, fades, true], []).append(PieceLook.standing(edge))
 		else:
-			ghosts.get_or_add([look, joins], []).append(PieceLook.standing(edge))
+			ghosts.get_or_add([look, shape], []).append(PieceLook.standing(edge))
 			_ghosts.append(edge)
-	_stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
+	stand(_shades, _state.walls.keys().filter(func(edge): return _state.walls[edge].what == "serving_window").map(PieceLook.standing))
 	for at in _state.plans:
 		var what: String = _state.plans[at].what
-		var look := [what, ON_MY_JOBS if _on_jobs.has(at) else true, _joins(at, what), PieceLook.STAYS]
+		var look := [what, ON_MY_JOBS if _on_jobs.has(at) else true, _shape(at, true), PieceLook.STAYS]
 		if is_low_plan(at):
 			look.append(true)
 		stands.get_or_add(look, []).append(PieceLook.standing(at).translated(Vector3.UP * 0.02))
 	for look in _drawn.keys() + stands.keys():
-		_put(look, stands.get(look, []))
+		_put(_drawn, look, stands.get(look, []))
+	_put_posts(shapes, fade)
 	for look in _seen_through.keys() + ghosts.keys():
 		if not _seen_through.has(look):
-			_seen_through[look] = _many(PieceLook.seen_through(look[0], look[1]), seen_through)
-		_stand(_seen_through[look], ghosts.get(look, []))
+			_seen_through[look] = many(PieceLook.seen_through(look[0], look[1]), seen_through)
+		stand(_seen_through[look], ghosts.get(look, []))
 	_hang_doors()
 	_put_roofs()
+
+
+# A post goes, and drops low, once every wall it holds does.
+func _put_posts(shapes: Dictionary, fade: Dictionary) -> void:
+	var stands := {}
+	var there := {}
+	for post in PieceLook.posts(_state.walls, func(edge): return shapes[edge]):
+		there[post.at] = post.what
+		var fades: int = post.edges.reduce(func(least, edge): return mini(least, fade[edge]), PieceLook.BY_YARD)
+		stands.get_or_add([post.what, false, post.shape, fades], []).append(PieceLook.post_standing(post))
+		if fades != PieceLook.STAYS:
+			stands.get_or_add([post.what, false, post.shape, fades, true], []).append(PieceLook.post_standing(post))
+	var planned: Array = _state.plans.keys().filter(Edges.is_edge)
+	var ends := {}
+	for edge in planned:
+		for end in PieceLook.ends_of(edge):
+			ends[end] = true
+	if not planned.is_empty():
+		for post in PieceLook.posts(PieceLook.with_neighbours(planned, _piece_at.bind(true)), _shape.bind(true), ends):
+			if there.get(post.at, "") == post.what:
+				continue
+			var plans: Array = post.edges.filter(func(edge): return _state.plans.has(edge))
+			var look := [post.what, ON_MY_JOBS if plans.any(func(edge): return _on_jobs.has(edge)) else true, post.shape, PieceLook.STAYS]
+			if plans.all(is_low_plan):
+				look.append(true)
+			stands.get_or_add(look, []).append(PieceLook.post_standing(post).translated(Vector3.UP * 0.02))
+	for at in Shack.floor_gaps(_state):
+		stands.get_or_add([PieceLook.BEAMS + PieceLook.OLD, false, 0, PieceLook.STAYS], []).append(PieceLook.standing(at))
+	for look in _posts.keys() + stands.keys():
+		_put(_posts, look, stands.get(look, []))
 
 
 # A new day, so any copper that looks older now is drawn again. Any other roof stays as it is.
@@ -772,22 +819,22 @@ func _make_roof(one: Dictionary) -> Dictionary:
 	return {"node": node, "sheet": made.sheet}
 
 
-# look is [what, whether it's planned, joins, fades], and true at the end for the low one that comes instead of it.
-func _put(look: Array, stands: Array) -> void:
-	if not _drawn.has(look):
+# look is [what, whether it's planned, shape, fades], and true at the end for the low one that comes instead of it.
+func _put(drawn: Dictionary, look: Array, stands: Array) -> void:
+	if not drawn.has(look):
 		var is_low := look.size() > 4
-		var out := _many(PieceLook.mesh(look[0], look[2], look[3], is_low), self)
+		var out := many(PieceLook.mesh(look[0], look[2], look[3], is_low), self)
 		# The whole one still keeps the sun out when it can't be seen.
 		if is_low:
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if look[1]:
 			out.material_override = plan_paint(look[1] is String)
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_drawn[look] = out
-	_stand(_drawn[look], stands)
+		drawn[look] = out
+	stand(drawn[look], stands)
 
 
-static func _many(mesh: Mesh, on: Node3D) -> MultiMeshInstance3D:
+static func many(mesh: Mesh, on: Node3D) -> MultiMeshInstance3D:
 	var out := MultiMeshInstance3D.new()
 	out.multimesh = MultiMesh.new()
 	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -796,11 +843,10 @@ static func _many(mesh: Mesh, on: Node3D) -> MultiMeshInstance3D:
 	return out
 
 
-static func _stand(on: MultiMeshInstance3D, stands: Array) -> void:
-	var many := on.multimesh
-	many.instance_count = stands.size()
+static func stand(on: MultiMeshInstance3D, stands: Array) -> void:
+	on.multimesh.instance_count = stands.size()
 	for i in stands.size():
-		many.set_instance_transform(i, stands[i])
+		on.multimesh.set_instance_transform(i, stands[i])
 
 
 # Pale for a plan, and a deeper blue for one on my jobs, that my character's getting built.
@@ -847,7 +893,7 @@ func _hang_doors() -> void:
 		if not _doors.has(edge):
 			_doors[edge] = {"hinge": MeshInstance3D.new(), "open": 0.0, "is_held": false, "stays_shut": false}
 			add_child(_doors[edge].hinge)
-		var joins := _joins(edge, "door")
+		var joins := PieceLook.door_joins(edge, func(at): return _piece_at(at).get("what", ""))
 		var other: Variant = Carpentry.other_door(_state, edge)
 		var hung := PieceLook.hang(edge, _state.walls[edge].get("way", 0), joins)
 		hung.opens = PieceLook.opens_beside(hung, _state.walls.get(PieceLook.beside_hinge(hung), {}).get("what", ""))

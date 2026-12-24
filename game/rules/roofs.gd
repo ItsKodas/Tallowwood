@@ -52,6 +52,17 @@ static func buildings(state: Dictionary) -> Array:
 	return out
 
 
+# All the floor on the land that the weather can't get to, as {cell: true}.
+static func closed(state: Dictionary) -> Dictionary:
+	var out := {}
+	var seen := {}
+	for cell in state.floors:
+		if not seen.has(cell):
+			seen.merge(spread(cell, func(_from, to): return state.floors.has(to)))
+			out.merge(_closed_in(state, cell))
+	return out
+
+
 # All the floor joined to this tile that the weather can't get to.
 static func _closed_in(state: Dictionary, cell: Vector2i) -> Dictionary:
 	var floor := spread(cell, func(_from, to): return state.floors.has(to))
