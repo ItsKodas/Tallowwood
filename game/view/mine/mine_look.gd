@@ -78,6 +78,7 @@ var deposits := DepositLook.new(hill)
 var fallen := FallenLook.new()
 var xray := XrayLook.new()
 var coal := CoalLook.new()
+var landings := LandingLook.new(hill)
 # What's in the yard, from when it's first shown.
 var yard: YardLook
 var _paints: Array[ShaderMaterial] = []
@@ -103,6 +104,7 @@ func _init() -> void:
 	add_child(fallen)
 	add_child(xray)
 	add_child(coal)
+	add_child(landings)
 
 
 # I've come to the mine. us is where we all are in it, me first.
@@ -124,6 +126,7 @@ func arrive(us: Array) -> void:
 	fallen.catch_up()
 	yard.catch_up()
 	coal.catch_up()
+	landings.arrive()
 	_show_lamp()
 
 
@@ -145,6 +148,7 @@ func step(seconds: float, us: Array) -> void:
 		lanterns.arrive()
 	elif hill.has_shifted:
 		lanterns.catch_up()
+		landings.catch_up()
 	if not hill.moved.is_empty():
 		lanterns.look_in_front()
 	_move_plants()
@@ -168,7 +172,8 @@ func heard(change: Dictionary) -> void:
 			_show_lamp()
 		elif change.field == "coal":
 			coal.catch_up()
-	if visible and change.field == "hill":
+		landings.heard(change)
+	if visible and change.field == "hill" and hill.sees(change):
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":
 		lanterns.heard(change)
@@ -185,12 +190,12 @@ func lights() -> Array:
 	if not visible:
 		return []
 	var out := [{"at": Vector3(Mine.MOUTH_LAMP.x, LAMP_HIGH, Mine.MOUTH_LAMP.y), "reach": LAMP_REACH, "color": LAMP}] if is_lamp_lit() else []
-	return out + lanterns.lights() if underground > 0.0 else out
+	return out + lanterns.lights() + landings.lights() if underground > 0.0 else out
 
 
-# Past where any lamp's light gets to, the mouth's or a lantern's, where the music goes dark.
+# Past where any lamp's light gets to, the mouth's, a lantern's or a landing's, where the music goes dark.
 static func is_past_lamps(spot: Vector2) -> bool:
-	return (not is_lamp_lit() or spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH) and not Lanterns.is_near(Session.state, spot)
+	return (not is_lamp_lit() or spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH) and not Lanterns.is_near(Session.state, spot) and not Landings.is_lit(Session.state, spot)
 
 
 # [mesh, transform] for each thing that could cover someone standing there, as Hiding wants them. The rock's cut low instead, and once
@@ -201,7 +206,7 @@ func before(spot: Vector2) -> Array:
 		for one: Array in _covers:
 			if (one[3] or _growing.visible) and one[2].any(func(at: Vector2) -> bool: return Hiding.could_cover(at, spot)):
 				out.append([one[0], one[1]])
-		for one: Array in fallen.covers() + yard.covers:
+		for one: Array in fallen.covers() + yard.covers + landings.covers():
 			if Hiding.could_cover(one[2], spot):
 				out.append([one[0], one[1]])
 	return out

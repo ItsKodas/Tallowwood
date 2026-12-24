@@ -16,6 +16,11 @@ const BY_WALL := 0.36
 const PALE: Array[Color] = [Color("d8c9ae"), Color("c4b295"), Color("e8dcc4")]
 const FLOW := Color("c0b4a8")
 const WET := Color("4e4a55")
+# In The Rust it's all iron: what drips there is red, and roots have gone to stone.
+const RED_WET: Array[Color] = [Color("6e3a30"), Color("8a4634")]
+const RED_PUDDLE := Color("9c4a35")
+const RED_GLEAM := Color("e08a63")
+const STONE_ROOT: Array[Color] = [Color("a99a94"), Color("8f8280"), Color("c0b2a6")]
 const PUDDLE := Color("5d7c8c")
 const GLEAM := Color("a9cbd6")
 const ROOT: Array[Color] = [Color("7d5b40"), Color("65482f"), Color("94704e")]
@@ -78,12 +83,12 @@ func _show(piece: Vector2i) -> void:
 				_stones(blocks, luck, middle)
 			OldWorks.SEEP:
 				var up := Blocks.new()
-				_seep(blocks, up, luck, middle, turn)
+				_seep(blocks, up, luck, middle, turn, Mine.layer(cell) == Layers.RUST)
 				_put_up(up, cell, cell + out)
 				_seeps[cell] = luck.randf_range(0.2, DRIPS_EVERY.y)
 			OldWorks.ROOTS:
 				var up := Blocks.new()
-				_roots(blocks, up, luck, middle, turn)
+				_roots(blocks, up, luck, middle, turn, Mine.layer(cell) == Layers.RUST)
 				_put_up(up, cell, cell + out)
 			OldWorks.FLOWS:
 				_flow(pale, luck, middle)
@@ -161,7 +166,7 @@ func step(seconds: float, me: Vector2) -> void:
 		_seeps[cell] = randf_range(DRIPS_EVERY.x, DRIPS_EVERY.y)
 		var at := puddle_of(cell)
 		if at.distance_to(me) < DRIPS_WITHIN:
-			_drip(at)
+			_drip(at, Mine.layer(cell) == Layers.RUST)
 
 
 # Where a seep's puddle is, on the ground.
@@ -170,16 +175,17 @@ static func puddle_of(cell: Vector2i) -> Vector2:
 	return Vector2(cell) + Vector2.ONE * 0.5 + (Vector2(Plot.SIDES[old[cell].y]) * 0.12 if old.has(cell) else Vector2.ZERO)
 
 
-func _drip(at: Vector2) -> void:
+func _drip(at: Vector2, is_red := false) -> void:
+	var color := RED_GLEAM if is_red else GLEAM
 	var drop := MeshInstance3D.new()
-	drop.mesh = Blocks.keep("mine drip", func() -> Mesh: return Blocks.new().box(Vector3.ZERO, Vector3(0.05, 0.13, 0.05), GLEAM).mesh())
+	drop.mesh = Blocks.keep("mine drip %s" % is_red, func() -> Mesh: return Blocks.new().box(Vector3.ZERO, Vector3(0.05, 0.13, 0.05), color).mesh())
 	drop.position = Vector3(at.x, DRIPS_FROM, at.y)
 	add_child(drop)
 	var tween := drop.create_tween()
 	tween.tween_property(drop, "position:y", 0.05, DRIPS_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tween.tween_callback(func() -> void:
 		Sounds.hear_at("drip", at, 0.7, randf_range(0.95, 1.1))
-		var splash := Sparks.chips(GLEAM)
+		var splash := Sparks.chips(color)
 		splash.scale_amount_max = 0.5
 		splash.position = Vector3(at.x, 0.06, at.y)
 		add_child(splash)
@@ -189,22 +195,22 @@ func _drip(at: Vector2) -> void:
 
 
 # turn has x into the wall. Wet stone down it, which goes in up, and a puddle at its foot.
-static func _seep(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
+static func _seep(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis, is_red := false) -> void:
 	for i in 5:
 		var high := luck.randf_range(0.35, 1.0)
-		up.box(middle + turn * Vector3(0.44, high / 2.0, (i - 2) * 0.1), Vector3(0.08, high, 0.1), WET.lightened(0.12 * (i % 2)), turn)
+		up.box(middle + turn * Vector3(0.44, high / 2.0, (i - 2) * 0.1), Vector3(0.08, high, 0.1), RED_WET[i % 2] if is_red else WET.lightened(0.12 * (i % 2)), turn)
 	var puddle := middle + turn * Vector3(0.12, 0.0, 0.0)
 	blocks.lump(puddle + Vector3.UP * 0.005, Vector3(0.74, 0.03, 0.6), PALE[1].darkened(0.25), 9)
-	blocks.lump(puddle + Vector3.UP * 0.014, Vector3(0.62, 0.03, 0.48), PUDDLE, 9)
-	blocks.box(puddle + Vector3(-0.1, 0.031, 0.06), Vector3(0.16, 0.004, 0.04), GLEAM)
-	blocks.box(puddle + Vector3(0.08, 0.031, -0.07), Vector3(0.09, 0.004, 0.03), GLEAM)
+	blocks.lump(puddle + Vector3.UP * 0.014, Vector3(0.62, 0.03, 0.48), RED_PUDDLE if is_red else PUDDLE, 9)
+	blocks.box(puddle + Vector3(-0.1, 0.031, 0.06), Vector3(0.16, 0.004, 0.04), RED_GLEAM if is_red else GLEAM)
+	blocks.box(puddle + Vector3(0.08, 0.031, -0.07), Vector3(0.09, 0.004, 0.03), RED_GLEAM if is_red else GLEAM)
 
 
 # turn has x into the wall. They come down it, which goes in up, and splay out over the floor.
-static func _roots(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis) -> void:
+static func _roots(blocks: Blocks, up: Blocks, luck: RandomNumberGenerator, middle: Vector3, turn: Basis, are_stone := false) -> void:
 	for i in 5:
 		var over := (i - 2) * 0.17 + luck.randf_range(-0.05, 0.05)
-		var color: Color = ROOT[i % 3]
+		var color: Color = STONE_ROOT[i % 3] if are_stone else ROOT[i % 3]
 		var at := Vector3(0.43, luck.randf_range(0.9, 1.4), over)
 		var ends := Vector3(luck.randf_range(-0.38, 0.05), 0.03, over * 1.9 + luck.randf_range(-0.1, 0.1))
 		var knee := Vector3(0.36, 0.1, over * 1.2)

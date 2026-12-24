@@ -78,8 +78,8 @@ As the bronze one is: a mould from Bert, the furnace, then the anvil.
 
 Nobody should walk four minutes to start work.
 
-- **Landings.** Clear a space of four tiles by three in a tunnel and build one: 10 planks and 4 bars of any metal. It has a lamp and a bench.
-- **The ore cart** at the mouth then takes you to any landing, and back, for nothing. The screen fades, as it does for the cab. Friends can ride together.
+- **Landings.** Clear a space of four tiles by three in a tunnel and build one: 10 planks and 4 bars of any metal. It has a lamp and a bench. *As built:* hold planks in a tunnel and click, as with a lantern. Iron bars go first. They're at least 25 steps apart, 40 at most, numbered as they're built, and stay for good.
+- **The ore cart** at the mouth then takes you to any landing, and back, for nothing. The screen fades, as it does for the cab. Friends can ride together. *As built:* alone, it leaves at once. With friends beside it, it waits five seconds, or till they're all in.
 - The way-out arrow points to the nearest landing or the mouth, whichever's closer.
 
 ## Something different in every layer
@@ -91,7 +91,7 @@ Nobody should walk four minutes to start work.
 | The Blue, outline | Crystal-lined bubbles, warm air | Still pools that throw your light back | |
 | The Deep, outline | Glittering specks, water you hear before you see | Rooms of clear crystal | |
 
-- **You will find the special one.** It turns up by the fourth cavern your lot breaks into in that layer. Left to luck, most groups would never see it, as The Rust alone is 286,000 tiles.
+- **You will find the special one.** It turns up by the fourth cavern your lot breaks into in that layer. Left to luck, most groups would never see it, as The Rust alone is 286,000 tiles. *As built:* the winding house is put into whichever cavern it is as people break into it, so it needs nothing in the saved hill. Its lamps take 64 pushes between everyone, about 40 seconds for one person, and then the cart stops there for nothing.
 - **Sound changes** as you go: drips, then creaks. The owner makes the mine's music, so each layer could add a part to it.
 - Nothing attacks, falls in or hurts. No bones, artefacts, art, stories or legends.
 
@@ -138,7 +138,7 @@ Nobody should walk four minutes to start work.
 - The way-out arrow counts steps to the mouth, which other things need too, so landings get a count of their own. A ride has to call the same drawing the cab's arrival does, or the tunnel appears in pieces.
 - Drawing is what ten players over several layers would strain: every tile dug anywhere redraws everyone's window now. Skip what's outside it.
 - The save format goes up. New kinds need entries in the shader's flecks, `OFF_EDGE`, `ON_TOP` and `MineXray`.
-- **Count over many made hills:** a straight tunnel from 100 to 220 should find enough iron for one pickaxe nine times in ten, counting flecks dug out within two tiles. A checker's copy of the rules says 95 in 100 if every lump from 100 on is iron, and 71 if half are.
+- **Count over many made hills:** a straight tunnel from 100 to 220 should find enough iron for one pickaxe nine times in ten, counting flecks dug out within two tiles. A checker's copy of the rules says 95 in 100 if every lump from 100 on is iron, and 71 if half are. *Measured over 450 made hills:* 93 in 100 for a tunnel one tile wide, 96 for two, and 86 and 91 if rough splitting loses a lump from every deposit.
 - **First thing to look at:** The Rust's stone and its edge, by flashlight, from all eight camera angles.
 
 ## Build order

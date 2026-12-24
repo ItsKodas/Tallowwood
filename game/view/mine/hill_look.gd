@@ -306,6 +306,8 @@ func heard(change: Dictionary) -> void:
 		return
 	if _which != Mine.which:
 		arrive(_us)
+	elif not sees(change):
+		return
 	elif change.field == "hill":
 		_catch_up()
 		if change.has("gone") or change.has("block"):
@@ -315,6 +317,15 @@ func heard(change: Dictionary) -> void:
 		_tiles_picture.update(_tiles)
 	else:
 		_show_tiles()
+
+
+# Whether any of what's changed about the rock could be where it's drawn. With ten people digging all over the hill, most of it isn't.
+func sees(change: Dictionary) -> bool:
+	if change.has("block"):
+		return _window.intersects(Rect2i(change.block * Hill.BLOCK, Vector2i.ONE * Hill.BLOCK))
+	if change.get("breaks_in", 0) > 0 or change.has("also"):
+		return true
+	return not change.has("key") and not change.has("gone") or _window.grow(1).has_point(change.get("key", change.get("gone")))
 
 
 # The hill's as it is now, with whatever's been opened up since it was last looked at made again.

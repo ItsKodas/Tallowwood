@@ -33,6 +33,9 @@ const LIST := {
 		"deeds": {"days": 21, "best_day": 760, "took": 6900, "took_box": 720, "took_self": 1600, "took_meals": 4100, "served": 860, "meals": 510, "dishes": 5, "hot": 45, "busy_days": 4,
 			"sold:hot_chips": 45, "sold:fruit_cup": 30, "picked": 620, "made": 390, "stopped": 720, "trucks": 58, "best_trucks": 9, "sat": 210, "slept": 23, "dusk_days": 11,
 			"mined": 40, "scrapped": 60, "poured": 9, "gathered:wood": 900, "gathered:stone": 640, "gathered:grass": 320}},
+	"rust": {"name": "The Rust", "says": "Day 30, in chapter 3: a tunnel to where The Rust starts with a landing by it, and iron, coal and a mould in your bag for the first iron pickaxe",
+		"day": 30, "chapter": 3, "money": 6000, "nodes": [],
+		"deeds": {"days": 27, "mined": 90}},
 	"cafe": {"name": "Nearly a cafe", "says": "Day 46, the end of chapter 3: everything's done to open the Café, with the points for it",
 		"day": 46, "chapter": 3, "money": 12000, "nodes": ["shop_4", "kitchen_4", "garden_3", "making_3", "yard_4", "yard_6", "comfort_4", "comfort_5"],
 		"deeds": {"days": 43, "best_day": 1650, "took": 24000, "took_box": 1300, "took_self": 3600, "took_meals": 14600, "served": 2300, "meals": 1500, "dishes": 6, "hot": 420, "busy_days": 17, "tips": 130,
@@ -96,6 +99,8 @@ func build(which: String, player: String) -> Dictionary:
 	if _has("truckstop"):
 		_bunkhouse()
 		_open_mine()
+	if which == "rust":
+		_tunnel()
 	_seats()
 	_garden()
 	_lights()
@@ -126,6 +131,8 @@ static func hand_out(world: Homestead, name: String, which: String) -> void:
 		goods.merge({"flashlight": 1, "radish_seeds": 10})
 	if which == "metal":
 		goods.merge({Bronze.mould(Things.PICKAXE): 1, "copper_bits": Bronze.COPPER_NEEDS, Bronze.TIN: Bronze.TIN_NEEDS, "wood": 20}, true)
+	if which == "rust":
+		goods.merge({"iron_ore": 5, "coal": 3, "iron_pickaxe_mould": 1, "planks": 30, "copper_bars": 8}, true)
 	if at >= LIST.keys().find("truckstop"):
 		goods[Lanterns.ITEM] = 6
 		# In the place of their copper one.
@@ -354,6 +361,25 @@ func _open_mine() -> void:
 	var mine: Dictionary = _land.state.mine
 	Hill.shut_mouth(mine.hill, false)
 	mine.merge({"opened": true, "lamp": true, "has_been": true}, true)
+
+
+# Three wide from the second chamber straight back to a room where The Rust starts, lit all the way, with a landing in it. The first iron's home already, so there's a forge.
+func _tunnel() -> void:
+	var mine: Dictionary = _land.state.mine
+	var room := Rect2i(44, -176, 9, 7)
+	var way := Rect2i(48, room.position.y, 3, Mine.CHAMBERS[0].position.y - room.position.y)
+	for y in range(way.end.y, room.position.y - 30, -30):
+		_land.digging._make_all_near(Vector2(48, y), 34.0)
+	for cell in Plot.cells(way) + Plot.cells(room):
+		var first := Deposits.first_of(mine.hill, cell)
+		for tile: Vector2i in [cell] if first == Mine.NOWHERE else Plot.cells(Deposits.tiles(first, Hill.kind_at(mine.hill, first))):
+			Hill.open_up(mine.hill, tile)
+	for y in range(way.end.y - 6, room.end.y, -9):
+		mine.lanterns[Vector2i(48, y)] = Lanterns.STANDS
+	mine.landings = {room.position + Vector2i(0, 3): 0}
+	mine.metals = {Metals.RUST: true, Metals.IRON: true}
+	mine.heard = true
+	_put("forge", Vector2i(14, 6))
 
 
 func _seats() -> void:

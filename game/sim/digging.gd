@@ -6,7 +6,7 @@ extends RefCounted
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
 const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take", "lantern_light", "lamp_light", "cart_take",
-	"hook_take", "hook_put", "hook_leave", "hook_have"]
+	"hook_take", "hook_put", "hook_leave", "hook_have", "landing_build", "cart_ride", "wheel_push"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 # A pickaxe at rock that wants a better one.
@@ -62,6 +62,9 @@ var _strikes_from := {}
 var _lit_for := {}
 # The block that's being made on another thread, or {}: {"block", "number", "task", "made": [its rock and its layers, once it's done]}.
 var _making := {}
+# When whoever's turning the old wheel can next push it, and {where a cart's being got into: seconds until it's off, or has got there}.
+var _pushes_from := {}
+var _carts := {}
 # {name: where they were at the stop} for whoever the console sent here, to send them back.
 var _came_from := {}
 var _time := 0.0
@@ -103,6 +106,12 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return ""
 		"hook_leave", "hook_have":
 			return _pass_on(name, action == "hook_leave")
+		"landing_build":
+			return _build_landing(name, args.first, args.way) if Homestead._are(args, {"first": TYPE_VECTOR2I, "way": TYPE_INT}) else Homestead.NONSENSE
+		"cart_ride":
+			return _get_in_cart(name, args.to) if Homestead._are(args, {"to": TYPE_VECTOR2I}) else Homestead.NONSENSE
+		"wheel_push":
+			return _push_wheel(name)
 	# Everything else says which deposit it's for. One that's gone, or never was, is refused without a word.
 	if not Homestead._are(args, {"first": TYPE_VECTOR2I}) or Mine.deposit_at(args.first) != args.first:
 		return Homestead.NONSENSE
@@ -136,6 +145,7 @@ func step(seconds: float) -> void:
 	_find_cracks(seconds)
 	_let_go_of_deposits()
 	look_at_hook()
+	_step_carts(seconds)
 	_until_owed -= seconds
 	if _until_owed <= 0.0:
 		_until_owed = OWED_EVERY
@@ -249,6 +259,10 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "done", "value": {}})
 	home.change({"do": "mine", "field": "metals", "value": {}})
 	home.change({"do": "mine", "field": "coal", "value": {}})
+	home.change({"do": "mine", "field": "landings", "value": {}})
+	home.change({"do": "mine", "field": "winding", "value": {}})
+	home.change({"do": "mine", "field": "ride", "value": {}})
+	_carts.clear()
 	for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 		home.change({"do": "mine", "field": field, "value": false})
 	for name: String in home.state.people:
@@ -356,11 +370,142 @@ func _dig(name: String, cell: Vector2i, pick: String) -> String:
 	else:
 		var opened := Hill.opens(home.state.mine.hill, cell)
 		var old := OldWorks.behind(home.state.mine.hill, [cell])
-		home.change({"do": "mine", "field": "hill", "key": cell, "was": kind, "breaks_in": opened.size() - 1, "into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "dug", "by": name})
+		var winding := _look_for_winding(opened, old)
+		home.change({"do": "mine", "field": "hill", "key": cell, "was": kind, "breaks_in": opened.size() - 1, "into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "dug", "by": name}.merged(_also(winding)))
 		_find_lanterns(old)
+		_found_winding(name, winding)
 		if kind == Hill.COAL:
 			_fill_cart(name, cell)
 	return ""
+
+
+# Whether tiles that are about to open up break into a cavern in The Rust, and whether the old winding house is in this one (see Winding). Gives
+# state.mine.winding as it'll be, or {} for no change. What there'd have been where it stands is taken out of old.
+func _look_for_winding(opened: Array[Vector2i], old: Dictionary) -> Dictionary:
+	var mine: Dictionary = _home().state.mine
+	var cave := opened.filter(func(cell: Vector2i) -> bool: return Hill.kind_at(mine.hill, cell) == Hill.CAVERN)
+	if Winding.is_found(_home().state) or not cave.any(func(cell: Vector2i) -> bool: return Layers.at(mine.layers, cell) == Layers.RUST):
+		return {}
+	var out := {"broken": mine.winding.get("broken", 0) + 1}
+	if randf() < Winding.LUCK[mini(out.broken, Winding.LUCK.size()) - 1]:
+		var inside: Array[Vector2i] = []
+		inside.assign(cave)
+		var first := Winding.fit(mine.hill, mine.layers, inside)
+		if first != Mine.NOWHERE:
+			out.merge({"at": first, "turned": 0})
+			for cell in Plot.cells(Rect2i(first, Winding.SIZE)):
+				old.erase(cell)
+	return out
+
+
+static func _also(winding: Dictionary) -> Dictionary:
+	return {"also": Plot.cells(Rect2i(winding.at, Winding.SIZE))} if winding.has("at") else {}
+
+
+func _found_winding(name: String, winding: Dictionary) -> void:
+	if not winding.is_empty():
+		_home().change({"do": "mine", "field": "winding", "value": winding}.merged({"did": "winding", "by": name} if winding.has("at") else {}))
+
+
+# One push of the old wheel. Everyone's go to the same turning.
+func _push_wheel(name: String) -> String:
+	var home := _home()
+	if not Winding.can_push(home.state, spot_in(name)):
+		return Homestead.TOO_FAR if Winding.is_found(home.state) and not Winding.is_done(Winding.of(home.state)) else ""
+	if _pushes_from.get(name, 0.0) > _time:
+		return ""
+	_pushes_from[name] = _time + Winding.PUSH_EVERY * 0.7
+	var winding := Winding.of(home.state).duplicate()
+	var had := Winding.lamps_up(winding)
+	winding.turned += 1
+	home.change({"do": "mine", "field": "winding", "value": winding, "did": "wheel", "by": name, "lamp": Winding.lamps_up(winding) > had})
+	if Winding.is_done(winding):
+		home.change({"do": "mine", "field": "landings", "key": winding.at, "value": Landings.WINDING, "did": "wound", "by": name})
+	return ""
+
+
+# Landings, and the cart that goes between them.
+
+func _build_landing(name: String, first: Vector2i, way: int) -> String:
+	var home := _home()
+	if way < 0 or way >= Landings.WINDING:
+		return Homestead.NONSENSE
+	if Plot.far_from(spot_in(name), Landings.rect_of(first, way)) > DIGS_WITHIN + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	var bag := home.carried(name)
+	var count := func(item: String) -> int: return Carry.count(bag, item)
+	var why := Landings.why_not(home.state, first, way, count)
+	if why != "":
+		return why
+	var takes := Landings.cost(count)
+	for item: String in takes:
+		Carry.take(bag, item, takes[item])
+	home.set_carried(name, bag)
+	home.change({"do": "mine", "field": "landings", "key": first, "value": way, "did": "landing", "by": name})
+	return ""
+
+
+# Into the cart beside someone, to go to another stop. With friends by it, it waits a few seconds for them, and whoever gets in goes where it's going.
+func _get_in_cart(name: String, to: Vector2i) -> String:
+	var home := _home()
+	var from := Landings.at(home.state, spot_in(name), Landings.GETS_IN + Homestead.REACH_SLACK)
+	if from == Mine.NOWHERE:
+		return Homestead.TOO_FAR
+	var ride: Dictionary = home.state.mine.ride.get(from, {}).duplicate(true)
+	if ride.is_empty():
+		if to == from or not to in Landings.stops(home.state):
+			return Homestead.NONSENSE
+		ride = {"to": to, "by": [name], "goes": false}
+		_carts[from] = Landings.WAITS
+	elif ride.goes or name in ride.by:
+		return ""
+	else:
+		ride.by.append(name)
+	let_go_of_deposit(name)
+	home.change({"do": "mine", "field": "ride", "key": from, "value": ride, "did": "gets_in", "by": name})
+	return ""
+
+
+func _by_cart(from: Vector2i, within: float) -> Array:
+	var home := _home()
+	return people_in().filter(func(name: String) -> bool:
+		return home.has_spot(name) and not home.state.people[name].asleep and spot_in(name).distance_to(Landings.cart_at(home.state, from)) <= within)
+
+
+func _step_carts(seconds: float) -> void:
+	var home := _home()
+	for from: Vector2i in home.state.mine.ride.keys():
+		var ride: Dictionary = home.state.mine.ride[from]
+		_carts[from] = _carts.get(from, 0.0) - seconds
+		# Anyone who's walked off isn't coming.
+		var by := (people_in().filter(func(name: String) -> bool: return not home.state.people[name].asleep) if ride.goes else _by_cart(from, Landings.GETS_IN + 1.0)).filter(func(name: String) -> bool: return name in ride.by)
+		if by.is_empty():
+			home.change({"do": "mine", "field": "ride", "key": from, "value": null})
+			_carts.erase(from)
+		elif ride.goes:
+			if _carts[from] <= 0.0:
+				_put_out(by, ride.to)
+				home.change({"do": "mine", "field": "ride", "key": from, "value": null})
+				_carts.erase(from)
+		elif _carts[from] <= 0.0 or _by_cart(from, Landings.WAITS_FOR).all(func(name: String) -> bool: return name in by):
+			_carts[from] = Landings.DARKENS
+			home.change({"do": "mine", "field": "ride", "key": from, "value": {"to": ride.to, "by": by, "goes": true}, "did": "sets_off"})
+
+
+func _put_out(who: Array, stop: Vector2i) -> void:
+	var home := _home()
+	var others := people_in().filter(func(name: String) -> bool: return not name in who and home.has_spot(name)).map(spot_in)
+	var i := 0
+	for name: String in who:
+		var spot := Landings.steps_out_at(home.state, stop, i)
+		for go in 12:
+			if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= 0.6):
+				break
+			i += 1
+			spot = Landings.steps_out_at(home.state, stop, i)
+		i += 1
+		others.append(spot)
+		home.send_to(name, Mine.IN_MINE, Mine.to_sim(spot))
 
 
 # A tile of coal goes in the cart, and once that's full it's shared out between everyone who's put some in, the same each. Two characters of one player's
@@ -742,9 +887,11 @@ func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 	var tiles := Deposits.tiles(first, Mine.kind(first))
 	var opened := Hill.opens_with(home.state.mine.hill, Plot.cells(tiles))
 	var old := OldWorks.behind(home.state.mine.hill, Plot.cells(tiles))
+	var winding := _look_for_winding(opened, old)
 	home.change({"do": "mine", "field": "hill", "gone": first, "to": Hill.FLOOR, "was": Mine.kind(first), "breaks_in": opened.size() - tiles.get_area(),
-		"into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "collected", "by": name, "paid": paid})
+		"into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "collected", "by": name, "paid": paid}.merged(_also(winding)))
 	_find_lanterns(old)
+	_found_winding(name, winding)
 	return ""
 
 
@@ -840,6 +987,7 @@ func let_go(name: String) -> void:
 	_is_under.erase(name)
 	_facing.erase(name)
 	_strikes_from.erase(name)
+	_pushes_from.erase(name)
 	let_go_of_deposit(name)
 	if CrewHook.is_lent_to(home.state, name):
 		_put_back(false)
@@ -858,15 +1006,17 @@ func came_home(name: String) -> void:
 
 # For someone back under a new name. What's in the shared state is People.rename's.
 func rename(from: String, to: String) -> void:
-	for list in [_is_under, _facing, _did, _strikes_from, _came_from]:
+	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from]:
 		People.rekey(list, from, to)
 
 
 # The day's over. Everyone's home already (see Taxi.bring_everyone_home).
 func end_of_day() -> void:
-	for list in [_is_under, _facing, _did, _strikes_from, _came_from]:
+	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from, _carts]:
 		list.clear()
 	var home := _home()
+	if not home.state.mine.ride.is_empty():
+		home.change({"do": "mine", "field": "ride", "value": {}})
 	if not home.state.mine.on.is_empty():
 		home.change({"do": "mine", "field": "on", "value": {}})
 	# A new day's lumps are counted from nothing, but for what anyone's had over.

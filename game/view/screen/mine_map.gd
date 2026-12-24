@@ -166,7 +166,7 @@ func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
 		var work := Splitting.at(state, one)
 		return [one, work.is_down, work.gives])
-	var now := [first, dots, tile, _hill, lit, lumps, Mine.changes if MineXray.is_on else -1]
+	var now := [first, dots, tile, _hill, lit, lumps, Landings.all(Session.state).size(), Winding.of(Session.state).size(), Mine.changes if MineXray.is_on else -1]
 	if now == _drawn:
 		return
 	_drawn = now
@@ -291,6 +291,20 @@ func _draw_inside(seen: Rect2) -> void:
 		if seen.intersects(tiles):
 			var picture := _lump(first)
 			_things.draw_texture(picture, (tiles.get_center() * _tile - picture.get_size() / 2.0).round())
+	var landings := Landings.all(Session.state)
+	for landing: Vector2i in landings:
+		if landings[landing] != Landings.WINDING:
+			var deck := Rect2(Landings.rect_of(landing, landings[landing]))
+			if seen.intersects(deck):
+				_box(deck.get_center(), deck.size, BigMap.INK)
+				_box(deck.get_center(), deck.size - Vector2.ONE * 0.4, LandingLook.PLANKS[1])
+				_box(Landings.cart_on(landing, landings[landing]), Vector2.ONE * 1.1, YardLook.RUST[1])
+	var winding := Winding.of(Session.state)
+	if winding.has("at"):
+		var shaft := Rect2(Winding.shaft_of(winding.at))
+		if seen.intersects(shaft):
+			_box(shaft.get_center(), shaft.size + Vector2.ONE * 0.4, TIMBER)
+			_box(shaft.get_center(), shaft.size - Vector2.ONE * 0.4, BigMap.INK)
 	var lanterns := Lanterns.all(Session.state)
 	for cell: Vector2i in lanterns:
 		if seen.has_point(cell) and Mine.is_floor(cell):

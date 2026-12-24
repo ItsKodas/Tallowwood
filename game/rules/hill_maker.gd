@@ -54,6 +54,9 @@ const EDGE_EGGS := 0.5
 # How many tiles a cavern has, most of them nearer the least. For each PILLARS_EACH of them there's a pillar of rock left standing in it.
 # And how likely one is to have copper showing in its wall.
 const CAVERN_SIZE := Vector2i(15, 150)
+# In The Rust they're this much bigger, and this much wider than they're deep, or the other way.
+const HALLS_BIGGER := 1.4
+const HALLS_FLAT := 0.72
 const PILLARS_EACH := 45
 const HAS_COPPER := 0.65
 
@@ -166,13 +169,17 @@ static func _things_in(number: int, block: Vector2i) -> Array[Dictionary]:
 	for i: int in near.pocket:
 		room.fit(_pocket(luck), luck, true)
 	var sizes := range(roundi(CAVERNS * share) - near.cavern).map(func(_i: int) -> int: return roundi(CAVERN_SIZE.x * pow(float(CAVERN_SIZE.y) / CAVERN_SIZE.x, pow(luck.randf(), 0.8))))
+	# The Rust's are wide halls.
+	var halls := Layers.far(rect.get_center()) >= Layers.FROM[Layers.RUST]
+	if halls:
+		sizes = sizes.map(func(many: int) -> int: return mini(roundi(many * HALLS_BIGGER), CAVERN_SIZE.y))
 	sizes.sort()
 	sizes.reverse()
 	for many: int in sizes:
 		var has_copper := luck.randf() < HAS_COPPER
 		# With no room for one that big, a smaller one might go in.
 		while many >= CAVERN_SIZE.x:
-			var one := _cavern(luck, many)
+			var one := _cavern(luck, many, halls)
 			var has := has_copper and _add_copper(one, luck, far)
 			if room.fit(one, luck):
 				copper -= int(has)
@@ -320,13 +327,17 @@ static func _some(kind: int, luck: RandomNumberGenerator, far: float) -> int:
 
 
 # Hollowed out by water, not by anyone: a few rounded rooms run together, about this many tiles in all, none of them quite round.
-static func _cavern(luck: RandomNumberGenerator, many: int) -> Dictionary:
+# A hall is all stretched the one way, and goes on that way too.
+static func _cavern(luck: RandomNumberGenerator, many: int, is_hall := false) -> Dictionary:
 	var cells := {}
 	var big := sqrt(many / PI)
+	var lies := luck.randi() % 2 if is_hall else 0
 	var middle := Vector2.ZERO
 	for go in 14:
 		var wide := maxf(big * luck.randf_range(0.45, 0.8), 1.6)
 		var squash := luck.randf_range(0.72, 1.35)
+		if is_hall:
+			squash = HALLS_FLAT if lies == 0 else 1.0 / HALLS_FLAT
 		var lumps := luck.randi_range(2, 4)
 		var turn := luck.randf() * TAU
 		var room := {}
@@ -339,7 +350,7 @@ static func _cavern(luck: RandomNumberGenerator, many: int) -> Dictionary:
 			cells.merge(room)
 		if cells.size() >= many:
 			break
-		middle += Vector2.from_angle(luck.randf() * TAU) * wide * luck.randf_range(0.9, 1.3)
+		middle += (Vector2.from_angle(luck.randf() * TAU) * (Vector2.ONE if not is_hall else Vector2(1.5, 0.35) if lies == 0 else Vector2(0.35, 1.5))) * wide * luck.randf_range(0.9, 1.3)
 	# No dead ends a tile wide, or crumbs off on their own.
 	for go in 2:
 		for cell: Vector2i in cells.keys():

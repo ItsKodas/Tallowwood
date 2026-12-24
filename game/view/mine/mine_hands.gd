@@ -9,6 +9,8 @@ extends RefCounted
 
 # F or a click at a deposit whose wedges can be set or struck: Main opens its strip.
 signal wedges_asked(first: Vector2i)
+# F or a click at the ore cart: Main asks where to, or goes.
+signal ride_asked(from: Vector2i)
 # Why something can't be done, for the news.
 signal said(text: String)
 # Good news.
@@ -87,8 +89,14 @@ var _f_digs := false
 var _f_first := Mine.NOWHERE
 # F's been pressed for one swing, however quickly it's let go.
 var _wants_one := false
+# Whether I'm turning the old wheel: "click" or "f" for what's held down, or "", and how long till my next push.
+var _turns_by := ""
+var _until_push := 0.0
 # What I'm owed, as I last looked, and which day I was last told I'd had enough of each ore.
 var _owed := {}
+# The landing I'd build, and what that was worked out from: see _landing.
+var _landing_is := {}
+var _landing_for := []
 var _owed_eggs := []
 var _told_on := {}
 
@@ -104,21 +112,21 @@ func is_in() -> bool:
 
 
 # What F does now: {"cab": true} to hop in and go home, {"first": which deposit}, {"lantern": which to light or take down}, one of
-# {"lamp"}, {"cart"} and {"hook"} for what's in the yard, or {} for nothing.
+# {"lamp"}, {"cart"} and {"hook"} for what's in the yard, {"ride"} for the ore cart and {"wheel"} for the old winding wheel, or {} for nothing.
 func target() -> Dictionary:
 	if not is_in():
 		return {}
 	if can_hop_in():
 		return {"cab": true}
 	var best := pick(_folks.spot, _folks.facing)
-	for other: Dictionary in [dig.lantern_ahead(), _yard_ahead()]:
+	for other: Dictionary in [dig.lantern_ahead(), _thing_ahead()]:
 		if not other.is_empty() and other.score < best.get("score", INF):
 			best = other
 	return best
 
 
-# What there is to use in the yard, by where each is: {"lamp", "cart" or "hook": where it is up off the ground}.
-static func yard_things(state: Dictionary, me: String) -> Dictionary:
+# What there is to use near a spot that isn't rock, by where each is: {"lamp", "cart", "hook", "ride" or "wheel": where it is up off the ground}.
+static func things(state: Dictionary, me: String, spot: Vector2) -> Dictionary:
 	var out := {}
 	var mine: Dictionary = state.get("mine", {})
 	if not mine.get("lamp", false):
@@ -128,13 +136,21 @@ static func yard_things(state: Dictionary, me: String) -> Dictionary:
 		out.cart = Vector3(cart.x, 0.4, cart.y)
 	if CrewHook.does(state, me) != "":
 		out.hook = Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y)
+	var stop := Landings.at(state, spot, Landings.WAITS_FOR) if MineState.is_open(state) else Mine.NOWHERE
+	if stop != Mine.NOWHERE:
+		var ride := Landings.cart_at(state, stop)
+		out.ride = Vector3(ride.x, 0.5, ride.y)
+	var winding := Winding.of(state)
+	if winding.has("at") and not Winding.is_done(winding) and Plot.far_from(spot, Winding.shaft_of(winding.at)) < Landings.WAITS_FOR:
+		var middle := Winding.middle_of(winding.at)
+		out.wheel = Vector3(middle.x, LandingLook.AXLE_HIGH, middle.y)
 	return out
 
 
 # The one of those in reach that's most in front of me: {which: true, "score"}, or {}.
-func _yard_ahead() -> Dictionary:
+func _thing_ahead() -> Dictionary:
 	var best := {}
-	var all := yard_things(Session.state, Session.me)
+	var all := things(Session.state, Session.me, _folks.spot)
 	for which: String in all:
 		var at := Vector2(all[which].x, all[which].z)
 		var its_score := score(_folks.spot, _folks.facing, at)
@@ -145,6 +161,10 @@ func _yard_ahead() -> Dictionary:
 
 
 func _is_in_reach(which: String, at: Vector2) -> bool:
+	if which == "ride":
+		return at.distance_to(_folks.spot) <= Landings.GETS_IN
+	if which == "wheel":
+		return Winding.can_push(Session.state, _folks.spot)
 	return Plot.far_from(_folks.spot, Mine.CART) <= Digging.DIGS_WITHIN if which == "cart" else at.distance_to(_folks.spot) <= Homestead.REACH
 
 
@@ -153,9 +173,9 @@ func _on_thing() -> Dictionary:
 	var line: Variant = line_under.call(_pointer) if line_under.is_valid() else null
 	if line == null:
 		return {}
-	var all := yard_things(Session.state, Session.me)
+	var all := things(Session.state, Session.me, _folks.spot)
 	for which: String in all:
-		if _is_on(line, all[which], ON_IT * (1.8 if which == "cart" else 1.0)):
+		if _is_on(line, all[which], ON_IT * (1.8 if which in ["cart", "ride", "wheel"] else 1.0)):
 			return {which: true}
 	var lanterns := Lanterns.all(Session.state)
 	for cell in Lanterns.around(Session.state, _folks.spot, Homestead.REACH + 2.0):
@@ -170,7 +190,7 @@ func _is_thing_near(thing: Dictionary) -> bool:
 	if thing.has("lantern"):
 		return dig.is_in_reach(thing.lantern)
 	var which: String = thing.keys()[0]
-	var at: Vector3 = yard_things(Session.state, Session.me)[which]
+	var at: Vector3 = things(Session.state, Session.me, _folks.spot)[which]
 	return _is_in_reach(which, Vector2(at.x, at.z))
 
 
@@ -192,7 +212,24 @@ func _thing_words(now: Dictionary) -> String:
 		return DigHands.TAKE_IT if Lanterns.is_lit(Lanterns.all(Session.state).get(now.lantern, Lanterns.STANDS)) else LIGHT_LANTERN
 	if now.has("hook"):
 		return CrewHook.words(Session.state, Session.me)
+	if now.has("ride"):
+		return _ride_words()
+	if now.has("wheel"):
+		return Winding.TURN_IT
 	return LIGHT_LAMP if now.has("lamp") else LOOK_IN_CART if now.has("cart") else ""
+
+
+# What getting in the cart by me does.
+func _ride_words() -> String:
+	var state := Session.state
+	var from := Landings.at(state, _folks.spot)
+	var ride: Dictionary = state.mine.ride.get(from, {})
+	if not ride.is_empty():
+		return Landings.WAITING if Session.me in ride.by else Landings.HOP_IN % [TownWords.names(ride.by), Landings.called(state, ride.to)]
+	var stops := Landings.stops(state)
+	if stops.size() < 2:
+		return Landings.LOOKS
+	return Landings.RIDES % Landings.called(state, stops[0] if from == stops[1] else stops[1]) if stops.size() == 2 else Landings.RIDE_TO
 
 
 # Uses it. Whether it was one of them.
@@ -205,6 +242,12 @@ func _use_thing(now: Dictionary) -> bool:
 		Session.ask("lamp_light")
 	elif now.has("cart"):
 		Session.ask("cart_take")
+	elif now.has("ride"):
+		ride_asked.emit(Landings.at(Session.state, _folks.spot))
+	elif now.has("wheel"):
+		# Whichever's down, for as long as it is.
+		_turns_by = "click" if _is_pressed else "f"
+		_until_push = 0.0
 	else:
 		return false
 	return true
@@ -356,6 +399,9 @@ func _click_hint() -> Array:
 		if hang.is_empty() or hang.why != "":
 			return []
 		return [{"words": DigHands.STAND_IT if hang.way == Lanterns.STANDS else DigHands.HANG_IT}]
+	if _folks.held == Landings.PLANK:
+		var landing := _landing()
+		return [{"words": Landings.BUILD if landing.why == "" else landing.why.trim_suffix(".")}] if not landing.is_empty() else []
 	if not _has_pick() or not _means_rock():
 		return []
 	if Lanterns.is_on(Session.state, dig.meant.cell):
@@ -364,6 +410,33 @@ func _click_hint() -> Array:
 		return [{"words": DigHands.DIG if _clears(dig.meant.cell) else (Digging.TOO_SOFT % Picks.METALS[Picks.in_hand(Session.state, Session.me, _folks.held)]).trim_suffix(".")}]
 	# The front of the hill is all round the mouth, so that it can't be dug is only said on a click.
 	return [] if Mine.kind(dig.meant.cell) == Hill.HARD else [{"words": Digging.why_not_dig(dig.meant.cell, _folks.spot).get_slice(".", 0)}]
+
+
+# Where the landing I'd build would go, with planks in my hands and the mouse on the ground of a tunnel: {"first", "way", "why"}, why being
+# what's wrong with it, or {} for the mouse anywhere else. With no room for one there's no first.
+func _landing() -> Dictionary:
+	var at: Variant = _at()
+	if at == null or _folks.held != Landings.PLANK or not Mine.is_underground(at) or not Mine.is_floor(Vector2i(at.floor())):
+		return {}
+	var bag: Dictionary = Session.state.people[Session.me]
+	var count := func(item: String) -> int: return Carry.count(bag, item)
+	var now := [at.snapped(Vector2.ONE * 0.1), Mine.floors, Lanterns.all(Session.state).size(), _folks.spot.snapped(Vector2.ONE * 0.1), Landings.can_pay(count)]
+	if now != _landing_for:
+		_landing_for = now
+		_landing_is = Landings.fit(Session.state, at)
+		if _landing_is.is_empty():
+			_landing_is = {"why": Landings.NEEDS_SPACE}
+		else:
+			_landing_is.why = Landings.why_not(Session.state, _landing_is.first, _landing_is.way, count)
+			if _landing_is.why == "" and Plot.far_from(_folks.spot, Landings.rect_of(_landing_is.first, _landing_is.way)) > Digging.DIGS_WITHIN:
+				_landing_is.why = CLOSER + "."
+	return _landing_is
+
+
+# The outline of it, for LandingLook, and whether it's no good.
+func landing_mark() -> Array:
+	var landing := _landing() if is_in() else {}
+	return [landing if landing.has("first") else {}, landing.get("why", "") != ""]
 
 
 # Whether it's the rock a click's for. Turned to a deposit I'm at, rock out of reach past the edge of it isn't what I mean.
@@ -453,6 +526,8 @@ func _do_next() -> bool:
 # The left button going down or coming up on the mine.
 func press(is_down: bool) -> void:
 	_is_pressed = is_down
+	if not is_down and _turns_by == "click":
+		_turns_by = ""
 	_digs = false
 	_has_told = false
 	_has_bounced = false
@@ -474,6 +549,14 @@ func press(is_down: bool) -> void:
 		return
 	if _folks.held == Lanterns.ITEM:
 		_press_lantern()
+		return
+	var landing := _landing()
+	if not landing.is_empty():
+		_is_pressed = false
+		if landing.why == "":
+			Session.ask("landing_build", {"first": landing.first, "way": landing.way})
+		else:
+			said.emit(landing.why)
 		return
 	if _has_pick() and _means_rock():
 		_digs = true
@@ -524,13 +607,29 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_digs = false
 		_f_digs = false
 		_f_first = Mine.NOWHERE
+		_turns_by = ""
 		dig.let_go()
 		dig.meant = {}
 		return
+	_turn_wheel(seconds)
 	if _swing <= 0.0:
 		_look(_at_first())
 	_tell_enough()
 	_step_pickaxe(seconds)
+
+
+# A push of the old wheel every so often while the button or F's held down, by it.
+func _turn_wheel(seconds: float) -> void:
+	if _turns_by == "f" and not (_folks.keys.are_free() and Input.is_action_pressed("use_facing")) or not Winding.can_push(Session.state, _folks.spot):
+		_turns_by = ""
+	if _turns_by == "":
+		return
+	_folks.look_towards(Winding.middle_of(Winding.of(Session.state).at), seconds)
+	_until_push -= seconds
+	if _until_push <= 0.0:
+		_until_push = Winding.PUSH_EVERY
+		_folks.reach_for(Session.me)
+		Session.ask("wheel_push")
 
 
 # The first lot of each ore I come to each day once I've had mine, I'm told so.
@@ -676,6 +775,7 @@ func let_go() -> void:
 	_digs = false
 	_f_digs = false
 	_f_first = Mine.NOWHERE
+	_turns_by = ""
 	dig.let_go()
 	dig.meant = {}
 	_folks.walks_on = Vector2.ZERO

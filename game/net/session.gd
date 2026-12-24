@@ -1297,6 +1297,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			is_new_here = body.is_new
 			state = body.state
 			Mine.use(state.mine.hill, state.mine.layers)
+			MineState.show_stops(state.mine)
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)
 			me = body.player

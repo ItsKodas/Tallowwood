@@ -26,6 +26,9 @@ const ARROW_SIZE := 11.0
 # Underground, which way's out: up the top in the middle, out of the way of what's being dug and dim enough to leave the dark alone.
 # With how far there is to walk: a tile's a metre.
 const WAY_OUT := "Way out, %d m"
+const TO_LANDING := "Landing, %d m"
+# With one this near there's nothing to point to.
+const AT_LANDING := 4
 const WAY_OUT_DOWN := 36.0
 const WAY_OUT_CELLS := 15
 const WAY_OUT_STAYS := deg_to_rad(36.0)
@@ -212,7 +215,7 @@ func _draw() -> void:
 		brush.note(note, Rect2((pointer + NOTE_OFF).min(Vector2(size.x, low) - room).round(), room))
 
 
-# Follows the way I'd walk, not straight there through the rock. It points the way the keys would take me, so holding those is all it
+# To the mouth, or the nearest landing if that's nearer. Follows the way I'd walk, not straight there through the rock. It points the way the keys would take me, so holding those is all it
 # takes. Worked out again only when I've moved or the floor's changed.
 func _draw_way_out(brush: Brush) -> void:
 	if _main.folks.place != Mine.IN_MINE or _main.folks.is_riding() or _main.folks.is_out() or not Mine.is_underground(_main.folks.spot):
@@ -225,7 +228,8 @@ func _draw_way_out(brush: Brush) -> void:
 	if now != _way_out_for:
 		_way_out_for = now
 		_way_out = Mine.way_out(spot, _way_out)
-	if _way_out == Mine.NOWHERE:
+	var here := Vector2i(spot.floor())
+	if _way_out == Mine.NOWHERE or Mine.is_by_landing(here) and Mine.steps_to_stop(here) <= AT_LANDING:
 		return
 	var way := way_shown(Vector2(_way_out) + Vector2.ONE * 0.5 - spot, _way_out_shown)
 	if way == _way_out_shown:
@@ -240,7 +244,7 @@ func _draw_way_out(brush: Brush) -> void:
 	var corner := Brush.snapped_on(self, middle - Vector2.ONE * WAY_OUT_CELLS / 2.0 * each)
 	for one in _way_out_arrows[way]:
 		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
-	brush.words(WAY_OUT % Mine.steps_out(Vector2i(spot.floor())), middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+	brush.words((TO_LANDING if Mine.is_by_landing(here) else WAY_OUT) % Mine.steps_to_stop(here), middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
 
 
 # Which of eight ways an arrow points on the screen for a way on the ground, round from right: the one whose keys walk nearest to it. was is

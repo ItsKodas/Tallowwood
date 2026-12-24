@@ -73,6 +73,10 @@ static var _hill := {}
 static var _layers := {}
 # {tile: how many steps it is from the mouth, by the shortest way, or FAR if nobody can get there} for every tile of its floor, and no other.
 static var _steps := {}
+# The same to the nearest place the ore cart stops, the mouth among them (see Landings), or empty while the mouth is the only one.
+static var _to_stop := {}
+# {tile: true} for the winding house's shaft, which nobody walks over (see Winding).
+static var _shaft := {}
 # {tile: the first tile of the deposit it's part of} for every deposit with floor beside it, which all of shows. The rest are only rock, as far as
 # anyone can tell.
 static var _shown := {}
@@ -90,6 +94,8 @@ static func use(hill: Dictionary, layers := {}) -> void:
 	if hill.is_empty():
 		MineXray.is_on = false
 	_steps.clear()
+	_to_stop.clear()
+	_shaft.clear()
 	_shown.clear()
 	for block: Vector2i in _hill:
 		for cell in Hill.floor_in(block, _hill[block]):
@@ -100,7 +106,7 @@ static func use(hill: Dictionary, layers := {}) -> void:
 		if _steps.has(cell):
 			_steps[cell] = 1
 			ways_out.append(cell)
-	_spread(ways_out)
+	_spread(ways_out, _steps)
 	for block: Vector2i in _hill:
 		for first in Hill.deposits_in(block, _hill[block]):
 			_show_deposit(first)
@@ -136,6 +142,8 @@ static func open_up(cells: Array[Vector2i]) -> void:
 	for cell in cells:
 		Hill.open_up(_hill, cell)
 		_steps.get_or_add(cell, FAR)
+		if not _to_stop.is_empty():
+			_to_stop.get_or_add(cell, FAR)
 		_shown.erase(cell)
 	var next: Array[Vector2i] = []
 	for cell in cells:
@@ -151,7 +159,49 @@ static func open_up(cells: Array[Vector2i]) -> void:
 		for way: Vector2i in Plot.SIDES:
 			if _steps.get(cell + way, FAR) < FAR:
 				next.append(cell + way)
-	_spread(next)
+	_spread(next, _steps)
+	if not _to_stop.is_empty():
+		var by: Array[Vector2i] = []
+		for cell in cells:
+			for way: Vector2i in Plot.SIDES:
+				if _to_stop.get(cell + way, FAR) < FAR:
+					by.append(cell + way)
+		_spread(by, _to_stop)
+
+
+# Everywhere the ore cart stops but the mouth, by the tile it's at, and the winding house's shaft, or no tiles if nobody's found it. Told whenever either
+# changes, after the hill.
+static func stops_at(tiles: Array[Vector2i], shaft := Rect2i()) -> void:
+	_have_one()
+	floors += 1
+	if shaft.has_area() and _shaft.is_empty():
+		# The ways round it are longer than through it was.
+		for cell in Plot.cells(shaft):
+			_shaft[cell] = true
+		for cell: Vector2i in _steps:
+			_steps[cell] = FAR
+		var ways_out: Array[Vector2i] = []
+		for cell in mouth():
+			if _steps.has(cell):
+				_steps[cell] = 1
+				ways_out.append(cell)
+		_spread(ways_out, _steps)
+		_to_stop.clear()
+	if tiles.is_empty():
+		_to_stop.clear()
+		return
+	if _to_stop.is_empty():
+		_to_stop = _steps.duplicate()
+	var next: Array[Vector2i] = []
+	for cell in tiles:
+		if _to_stop.get(cell, 0) > 1:
+			_to_stop[cell] = 1
+			next.append(cell)
+	_spread(next, _to_stop)
+
+
+static func is_in_shaft(cell: Vector2i) -> bool:
+	return _shaft.has(cell)
 
 
 # These tiles were a deposit, and are only rock now.
@@ -223,15 +273,15 @@ static func deposits_by(spot: Vector2, within: float) -> Array[Vector2i]:
 
 
 # Works out the way to the mouth from here on: any tile that's nearer by one of these goes by it, and so on out.
-static func _spread(next: Array[Vector2i]) -> void:
+static func _spread(next: Array[Vector2i], steps_to: Dictionary) -> void:
 	var i := 0
 	while i < next.size():
 		var cell := next[i]
 		i += 1
-		var steps: int = _steps[cell] + 1
+		var steps: int = steps_to[cell] + 1
 		for way: Vector2i in Plot.SIDES:
-			if _steps.get(cell + way, 0) > steps:
-				_steps[cell + way] = steps
+			if steps_to.get(cell + way, 0) > steps and not _shaft.has(cell + way):
+				steps_to[cell + way] = steps
 				next.append(cell + way)
 
 
@@ -243,15 +293,24 @@ static func steps_out(cell: Vector2i) -> int:
 	return _steps.get(cell, FAR)
 
 
-# The tile to walk straight at to get out from a spot underground: the furthest along the way there with room for a whole person to walk
+# The same to the nearest place the ore cart stops, and whether that's a landing and not the mouth.
+static func steps_to_stop(cell: Vector2i) -> int:
+	return steps_out(cell) if _to_stop.is_empty() or cell.y >= int(MOUTH_Y) else _to_stop.get(cell, FAR)
+
+
+static func is_by_landing(cell: Vector2i) -> bool:
+	return steps_to_stop(cell) < steps_out(cell)
+
+
+# The tile to walk straight at to get out from a spot underground, or to a landing if one's nearer: the furthest along the way there with room for a whole person to walk
 # straight at the middle of it, so nobody's sent into a corner. With no room for that even to the next, it's the middle of the tile
 # they're in. to is what it was a moment ago, which it only moves on from, so it never dithers between two ways. The way out ends in the
 # yard. NOWHERE if they're not in the tunnels.
 static func way_out(spot: Vector2, to := NOWHERE) -> Vector2i:
 	var here := Vector2i(spot.floor())
-	if not is_underground(spot) or steps_out(here) >= FAR:
+	if not is_underground(spot) or steps_to_stop(here) >= FAR:
 		return NOWHERE
-	var best := to if to != NOWHERE and steps_out(to) < steps_out(here) and has_room_to(spot, to) else here
+	var best := to if to != NOWHERE and steps_to_stop(to) < steps_to_stop(here) and has_room_to(spot, to) else here
 	var next := best
 	for i in LOOKS_ALONG:
 		next = _next_out(next)
@@ -262,10 +321,10 @@ static func way_out(spot: Vector2, to := NOWHERE) -> Vector2i:
 
 # The tile beside this one that's a step nearer out, and past the mouth, the first of the yard.
 static func _next_out(cell: Vector2i) -> Vector2i:
-	if steps_out(cell) <= 1:
-		return Vector2i(cell.x, int(MOUTH_Y) + 1)
+	if steps_to_stop(cell) <= 1:
+		return Vector2i(cell.x, int(MOUTH_Y) + 1) if is_mouth(cell) else cell
 	for way: Vector2i in Plot.SIDES:
-		if steps_out(cell + way) < steps_out(cell):
+		if steps_to_stop(cell + way) < steps_to_stop(cell):
 			return cell + way
 	return cell
 
@@ -483,7 +542,7 @@ static func clear_line(from: Vector2, to: Vector2, is_walking := false) -> bool:
 
 
 static func _stops(cell: Vector2i, is_walking: bool) -> bool:
-	return is_rock(cell) and (is_walking or not _shown.has(cell)) or is_walking and is_spill(cell)
+	return is_rock(cell) and (is_walking or not _shown.has(cell)) or is_walking and (is_spill(cell) or _shaft.has(cell))
 
 
 # In the stop's own format, for everything that draws a place: nothing's built here.
@@ -497,7 +556,7 @@ static func layout() -> Dictionary:
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = InTheWay.new()
-		for grid: Rect2i in GRIDS + [HUT, CART]:
+		for grid: Rect2i in GRIDS + [HUT, CART, Landings.MOUTH_CART]:
 			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
 	return _blocked
@@ -506,7 +565,7 @@ static func blocked() -> Obstacles:
 # There's far too much rock to list, so it's asked about a tile at a time, and the hill goes far past where the stop's land would end.
 class InTheWay extends Obstacles:
 	func is_solid(cell: Vector2i) -> bool:
-		return Mine.is_rock(cell) or cells.has(cell) or Mine.is_spill(cell)
+		return Mine.is_rock(cell) or cells.has(cell) or Mine.is_spill(cell) or Mine.is_in_shaft(cell)
 
 	func can_walk_on(cell: Vector2i) -> bool:
 		return not is_solid(cell)

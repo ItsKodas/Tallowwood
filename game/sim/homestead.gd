@@ -285,6 +285,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	var old_mine: Variant = state.get("mine")
 	var lanterns_from_old := MineState.drop_bad(state)
 	Mine.use(state.mine.hill, state.mine.layers)
+	MineState.show_stops(state.mine)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -3856,6 +3857,7 @@ func saved() -> Dictionary:
 	copy.erase("hands_on")
 	copy.erase("finding")
 	copy.mine.on.clear()
+	copy.mine.ride.clear()
 	copy.mine.hits.clear()
 	copy.mine.hill = Hill.pack(copy.mine.hill)
 	copy.mine.layers = Hill.pack(copy.mine.layers)
