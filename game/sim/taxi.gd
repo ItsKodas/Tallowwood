@@ -2,7 +2,7 @@ class_name Taxi
 extends RefCounted
 
 # Wal's Cabs, on the host. Anyone at the stop rings for a cab to town, or to the old mine. It comes,
-# waits by the road at the west end of the land, and friends hop in or press Coming! to hold it. Whoever's in first says Let's go,
+# waits by the road at the mailbox, and friends hop in or press Coming! to hold it. Whoever's in first says Let's go,
 # and off it goes. Only one leaves the stop at a time, to wherever whoever rang it said. Cabs home wait where they were let out, one
 # in town and one in the mine's yard, at any hour, until someone gets in or the day ends.
 #
@@ -43,7 +43,7 @@ const APART := 5.0 / 60.0
 
 # Where the cab waits at the stop when nobody's said: just off the tar past the land's west end, facing -x, its wheels nearer the
 # road than a customer's who's pulled over (Plot.LAYBY), and clear of cars in the lane beside it. It's as long as a car and as wide
-# as the drawn one. A cab that's rung waits by whoever rang instead, as far off the road (see stand_for). BOX is what's kept bare for
+# as the drawn one. A cab that's rung waits at the mailbox instead, as far off the road (see stand_for). BOX is what's kept bare for
 # it there: where it stands, and on to SWINGS_TO, the ground its nose swings over as it pulls in.
 const STAND := Vector2(-6.5, -2.15)
 const SIZE := Vector2(3.0, 1.22)
@@ -317,7 +317,7 @@ func hop_out(name: String) -> String:
 		cab.by = cab.riders[0]
 	_put(key, cab)
 	if key == "out":
-		home.send_to(name, Town.STOP, landing([]))
+		home.send_to(name, Town.STOP, landing([], _reached()))
 	else:
 		var place := leaves_from(key)
 		home.send_to(name, place, _place_landing(place))
@@ -386,8 +386,9 @@ func forget(name: String) -> void:
 func bring_everyone_home() -> void:
 	var home := _home()
 	var landed: Array = []
+	var reached := _reached()
 	for name in who_is_away(home.state):
-		var spot := landing(landed)
+		var spot := landing(landed, reached)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
 	for key in CABS:
@@ -530,8 +531,9 @@ func _arrive_home(key: String, cab: Dictionary) -> void:
 	var from := {}
 	for name in arrived:
 		from[name] = rides_for(home.state, name)
+	var reached := _reached()
 	for name in arrived:
-		var spot := landing(landed)
+		var spot := landing(landed, reached)
 		landed.append(spot)
 		home.send_to(name, Town.STOP, spot)
 	# Home this late, there's no time left to get to bed, so it counts as still riding at three.
@@ -568,25 +570,33 @@ func _all_in(key: String) -> bool:
 
 
 # Somewhere to land at the stop, near the stand, at least LANDS_APART from anyone at the stop and from those landing with them.
-func landing(landed: Array) -> Vector2:
+# Only where they can walk from: reached is _reached(), worked out once for everyone landing together. With nowhere like that along
+# the front of the land, it's the roadside, which can always be walked along.
+func landing(landed: Array, reached: Dictionary) -> Vector2:
 	var home := _home()
 	var blocked := home.in_the_way()
 	var others: Array = home.spots_here() + landed
-	for i in Plot.SIZE.x - 2:
-		var spot := Walking.way_out(home_spot(home.state, i), blocked)
-		if others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
-			return spot
-	return Walking.way_out(home_spot(home.state, 0), blocked)
+	for off: Vector2 in [Vector2.ZERO, Vector2.UP]:
+		for i in Plot.SIZE.x - 2:
+			var spot := Walking.way_out(home_spot(home.state, i) + off, blocked)
+			if reached.has(Vector2i(spot.floor())) and others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
+				return spot
+	return Walking.way_out(home_spot(home.state, 0) + Vector2.UP, blocked)
 
 
-# Where along the road a cab rung by name waits: by the road at the land's front, as near as it can be to where they are, not
-# across a way in from the road, and where no car's stopped or stopping on the roadside it pulls in and out over. While a cab's
-# still about, it's where that one is. With nowhere, it's STAND.
+# Every tile that can be walked to from the road, so nobody's let out in a room with no door, or a yard that's fenced off.
+func _reached() -> Dictionary:
+	return Orders._walked_to(_home().in_the_way())
+
+
+# Where along the road a cab rung by name waits: at the mailbox, or as near as it can be, not across a way in from the road, and
+# where no car's stopped or stopping on the roadside it pulls in and out over. With no mailbox, it's near where they are. While a
+# cab's still about, it's where that one is. With nowhere, it's STAND.
 func stand_for(name: String) -> float:
 	var home := _home()
 	if is_about(home.state):
 		return stand_of(home.state).x
-	return _free_stand(home.spot_of(name).x if home.has_spot(name) else STANDS_IN)
+	return _free_stand(Mailbox.along(home.state, home.spot_of(name).x if home.has_spot(name) else STANDS_IN))
 
 
 # The free stand nearest near: not across a path to the road, with no driveway into a car park, and no car stopped or
@@ -624,8 +634,8 @@ func _put(key: String, cab: Dictionary) -> void:
 	var home := _home()
 	var was := cab_of(home.state, key)
 	if key != "out" and cab.get("doing", "") == "going" and was.get("doing", "") != "going" and not is_about(home.state):
-		# A cab home setting off finds its stand afresh: cars may have stopped where the last one was.
-		var x := _free_stand(stand_of(home.state).x)
+		# A cab home setting off finds its stand afresh: cars may have stopped where the last one was, or the mailbox moved.
+		var x := _free_stand(Mailbox.along(home.state, stand_of(home.state).x))
 		if x != stand_of(home.state).x:
 			home.change({"do": "taxi_cab", "cab": "stand", "taxi": x})
 	if key != "out" and cab.is_empty() and was.get("doing", "") == "going":

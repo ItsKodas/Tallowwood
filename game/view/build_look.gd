@@ -519,6 +519,18 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.0, -0.085), Vector3(0.5, 0.3, 0.01), Color("c8402f"))
 			for i in 2:
 				blocks.box(Vector3(0.0, 1.06 - i * 0.12, -0.092), Vector3(0.38 - i * 0.1, 0.05, 0.01), Paint.CHINA)
+		"mailbox":
+			# An old cream can on its side on a post, its lid to the road for a door, with a tin pipe under it for the paper.
+			var along := Basis(Vector3.RIGHT, -PI / 2.0)
+			blocks.box(Vector3(0.0, 0.42, 0.02), Vector3(0.12, 0.84, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.86, 0.02), Vector3(0.2, 0.05, 0.56), Paint.TIMBER_SHADE)
+			blocks.tube(Vector3(0.0, 1.09, 0.34), 0.5, 0.21, 0.21, Paint.CHINA, 10, along)
+			blocks.tube(Vector3(0.0, 1.09, 0.16), 0.1, 0.22, 0.22, Paint.BLANKET, 10, along)
+			blocks.tube(Vector3(0.0, 1.09, -0.16), 0.08, 0.21, 0.15, Paint.CHINA.darkened(0.12), 10, along)
+			blocks.tube(Vector3(0.0, 1.09, -0.24), 0.07, 0.18, 0.18, Paint.BLANKET, 10, along)
+			blocks.box(Vector3(0.0, 1.09, -0.33), Vector3(0.05, 0.12, 0.05), Paint.IRON)
+			blocks.tube(Vector3(0.0, 0.7, 0.24), 0.46, 0.1, 0.1, Paint.STEEL, 8, along)
+			blocks.tube(Vector3(0.0, 0.7, -0.2), 0.08, 0.07, 0.07, Paint.CHINA, 8, along)
 		"menu_board":
 			# An A-frame, chalk on black.
 			for z in [-0.12, 0.12]:
