@@ -202,7 +202,7 @@ func _show_joins() -> void:
 	var is_piping := _tool == BuildMode.PIPES
 	_pipe_card.visible = is_piping
 	if is_piping:
-		_pipe_card.show_for(pipes_does, _unjoined.size() + _dry_roofs)
+		_pipe_card.show_for(pipes_does, _unjoined.size() + _dry_roofs, Unlocks.is_open(state, "sprinkler"))
 		_pipe_card.size = _pipe_card.get_combined_minimum_size()
 		_pipe_card.position = Vector2(_box.position.x, _box.position.y - _pipe_card.size.y - GAP).round()
 	_join.visible = not is_piping and not _unjoined.is_empty()

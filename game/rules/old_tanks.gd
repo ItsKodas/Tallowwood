@@ -12,8 +12,9 @@ const COST := {"planks": 10, "bricks": 4}
 const ROOF_WITHIN := 2.0
 const HOSE := 8.0
 
-const ONE_NOW := "All your water's in one tank now, a %s that holds %s. Pipes underground run to everything that used it."
-const MADE_ONE := "Your water tank's an %s now, which holds %s. Pipes underground run to everything that used it."
+const ONE_NOW := "All your water's in one tank now, %s that holds %d."
+const MADE_ONE := "Your water tank's %s now, which holds %d."
+const PIPED := "Pipes underground run to everything that used it."
 const COST_BACK := "What the other tanks cost is on a pallet by the highway."
 const COST_OWED := "What the other tanks cost goes on a pallet by the highway once there's space."
 const SEE_PIPES := "Pipes in build mode shows them."
@@ -62,14 +63,16 @@ static func convert(state: Dictionary) -> Array:
 		state.pipes[cell] = true
 	Pipes.changed()
 	var called: String = Water.TANKS[size].name.to_lower()
+	called = ("an " if called[0] in "aeiou" else "a ") + called
+	var after := [] if state.pipes.is_empty() else [PIPED, SEE_PIPES]
 	var holds: int = Water.TANKS[size].holds
 	if tanks.size() == 1:
-		return [" ".join([MADE_ONE % [called, holds], SEE_PIPES])]
+		return [" ".join([MADE_ONE % [called, holds]] + after)]
 	var goods := {}
 	for item: String in COST:
 		goods[item] = COST[item] * (tanks.size() - 1)
 	OldShops.owe(state, goods)
-	return [" ".join([ONE_NOW % [called, holds], SEE_PIPES]), COST_OWED if state.has("owed_goods") else COST_BACK]
+	return [" ".join([ONE_NOW % [called, holds]] + after), COST_OWED if state.has("owed_goods") else COST_BACK]
 
 
 # The one that stays first: a finished one before one that's half built, and then the lowest number.

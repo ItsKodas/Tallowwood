@@ -103,6 +103,27 @@ func after_moved(id: int) -> void:
 	_lay("", Pipes.way_to_all(_home().state, [id]), true)
 
 
+# The tiles of these that are under a roof joined to the tank, asked before they're moved.
+func joined_of(cells: Array) -> Array:
+	var out := []
+	for roof: Dictionary in Pipes.net(_home().state).roofs:
+		if roof.is_joined:
+			out += roof.cells.filter(func(cell: Vector2i) -> bool: return cell in cells)
+	return out
+
+
+# And afterwards, by how far they went, so a building that's moved still fills the tank.
+func after_roofs_moved(cells: Array, off: Vector2i) -> void:
+	if cells.is_empty():
+		return
+	var state := _home().state
+	var goals := []
+	for roof: Dictionary in Pipes.net(state).roofs:
+		if not roof.is_joined and cells.any(func(cell: Vector2i) -> bool: return cell + off in roof.cells):
+			goals.append(Pipes.goals_of_roof(roof.cells))
+	_lay("", Pipes.lay_to(state, goals), true)
+
+
 func _lay(name: String, cells: Array, is_on: bool) -> void:
 	if not cells.is_empty():
 		_home().change({"do": "pipes", "cells": cells, "is_on": is_on, "by": name})

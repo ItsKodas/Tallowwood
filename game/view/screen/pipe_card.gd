@@ -7,7 +7,9 @@ const DRAW := "Draw"
 const RUB_OUT := "Rub out"
 const JOIN_ALL := "Join everything (%d)"
 const ALL_JOINED := "Everything's joined"
-const SAYS := "Drag from the tank to a roof, a sprinkler or a tap.\nPipes are free and go under anything."
+const SAYS := "Drag from the tank to a roof%s.\nPipes are free and go under anything."
+const AND_TAPS := " or a tap"
+const AND_SPRINKLERS := ", a sprinkler or a tap"
 
 # PipeTool.DRAW or RUB_OUT.
 signal picked(does: String)
@@ -16,17 +18,19 @@ signal join_asked
 var _draw_it := ChunkyButton.new([{"icon": "pipe"}, {"words": DRAW}], func(): picked.emit(PipeTool.DRAW))
 var _rub_out := ChunkyButton.new([{"icon": "cross"}, {"words": RUB_OUT}], func(): picked.emit(PipeTool.RUB_OUT))
 var _join := ChunkyButton.new([{"words": ALL_JOINED}], func(): join_asked.emit())
+var _says := Chunky.label(SAYS % AND_TAPS)
 var _many := -1
 
 
 func _init() -> void:
-	super([Chunky.label(SAYS), Chunky.row([_draw_it, _rub_out, _join])], 10.0, 8)
+	super([_says, Chunky.row([_draw_it, _rub_out, _join])], 10.0, 8)
 	visible = false
 	show_for(PipeTool.DRAW, 0)
 
 
-# many is how much isn't joined.
-func show_for(does: String, many: int) -> void:
+# many is how much isn't joined. Sprinklers are only spoken of once they can be built.
+func show_for(does: String, many: int, has_sprinklers := false) -> void:
+	_says.text = SAYS % (AND_SPRINKLERS if has_sprinklers else AND_TAPS)
 	_draw_it.is_main = does == PipeTool.DRAW
 	_rub_out.is_main = does == PipeTool.RUB_OUT
 	if many != _many:

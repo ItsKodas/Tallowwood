@@ -469,6 +469,7 @@ func leave() -> void:
 	_my_token = ""
 	is_new_here = false
 	state = {}
+	Pipes.changed()
 	# So the next game never starts with this one's hill.
 	Mine.use({})
 	_save_path = ""
@@ -1293,6 +1294,8 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_steam_host = body.steam_host
 			is_new_here = body.is_new
 			state = body.state
+			# Anything counted up from another land, or this one as it was, is out of date.
+			Pipes.changed()
 			Mine.use(state.mine.hill)
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)

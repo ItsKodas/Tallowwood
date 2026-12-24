@@ -466,14 +466,19 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
 
 
-# The Pipes button, then the shack to drag from.
+# The Pipes button, then the first building with a roof to drag from.
 func _mark_join(state: Dictionary) -> void:
 	if _main.panel != null or Water.tank_in(state) == 0:
 		return
 	if _main.build_mode.is_on and _main.build_mode.tool != BuildMode.PIPES:
 		_press_on(_main.tray.tool_button(BuildMode.PIPES))
 		return
-	var middle := Plot.middle(Shack.area(state)) if Shack.where(state) != null else Plot.middle_of(state.builds[Water.tank_in(state)])
+	var roofs: Array = Pipes.net(state).roofs
+	if roofs.is_empty():
+		return
+	var middle := Vector2.ZERO
+	for cell: Vector2i in roofs[0].cells:
+		middle += (Vector2(cell) + Vector2.ONE / 2.0) / roofs[0].cells.size()
 	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
 
 

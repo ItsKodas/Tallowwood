@@ -67,7 +67,7 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "shack_walls", "words": "Pick Wall, then hold {Shift} and drag along each gap for a straight line of them", "mark": {"does": "mend", "what": "timber_wall"},
 			"tip": "{Ctrl} + {Shift} and drag puts walls all the way round a rectangle."},
 		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"}},
-		{"id": "shack_joined", "words": "Press Pipes in build mode, then drag from the shack to the water tank", "needs": ["shack_roof"], "mark": {"does": "join"},
+		{"id": "shack_joined", "words": "Press Pipes in build mode, then drag from the building to the water tank", "needs": ["shack_roof"], "mark": {"does": "join"},
 			"tip": "Rain off the roof goes down the pipe and fills the tank. Pipes are free and go under anything."}]},
 	{"id": "make_yours", "title": "Make it yours", "about": "Benches and other comforts go anywhere, at any angle. Press {build_mode} and pick a stump seat, from Seats.", "tasks": [
 		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
@@ -383,12 +383,13 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return have(state, "stone") >= STONE
 		"bench_down":
 			return stands(state, "workbench")
+		# Or one of their own, closed in with a roof on, and the shack can wait.
 		"shack_planks":
-			return have(state, "planks") >= Shack.still_takes(state)
+			return have(state, "planks") >= Shack.still_takes(state) or Shack.is_any_roofed(state)
 		"shack_floor":
-			return Shack.where(state) != null and Shack.floor_gaps(state).is_empty()
+			return Shack.where(state) != null and Shack.floor_gaps(state).is_empty() or Shack.is_any_roofed(state)
 		"shack_walls":
-			return Shack.where(state) != null and Shack.wall_gaps(state).is_empty()
+			return Shack.where(state) != null and Shack.wall_gaps(state).is_empty() or Shack.is_any_roofed(state)
 		"shack_roof":
 			return Shack.is_mended(state) or Shack.is_any_roofed(state)
 		"shack_joined":
@@ -478,7 +479,6 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"workbench":
 			return _is_built(state, "workbench")
 		"fix_shack":
-			# Or one of their own: it's all been done, and the shack can wait.
 			return is_done(state, "shack_joined")
 		"make_yours":
 			# One from before the step was never turned or taken off the grid, so it takes another. Several steps can go by at once,
