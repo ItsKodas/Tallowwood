@@ -1589,6 +1589,9 @@ func _heard_unlock(change: Dictionary) -> void:
 		around.news.say("Open now: %s" % Things.names(named), 6.0)
 	if change.chapter > change.from:
 		around.news.say("%s begins" % Unlocks.chapter_name(change.chapter), 8.0)
+		# Not with that many already, from before there was a limit.
+		if not Staff.is_full(Session.state):
+			around.news.say("There's room for %d on staff now" % Staff.most(Session.state), 6.0)
 
 
 # A deed reached a tier, and everyone's told what it paid each of them.

@@ -8,6 +8,7 @@ extends RefCounted
 # (Whatever's needed), "counter", "prep", "stocker" or "farmhand", post the build they work at (0 for nowhere yet), start and end whole hours, and worked the hours since they were last
 # paid, and works_in the zone they work in (ANYWHERE, or missing, for every zone; see works_in). made and days are what they make us (see StaffWorth). state.applicant is whoever's waiting by the Help Wanted sign: {id, name, sign}, or nothing.
 
+# The most there can be. Each chapter up to this has room for one more: see most.
 const MOST := 4
 # Works in: a zone id, or Anywhere (every zone).
 const ANYWHERE := 0
@@ -48,6 +49,9 @@ const DETOUR := 4.0
 const NAME_TRIES := 60
 
 const FULL := "There's four working here already."
+const FULL_YET := "There's only room for %d on staff till the next chapter."
+# With more than that already, the next chapter may not make room either.
+const FULL_OVER := "This chapter only has room for %d on staff."
 const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
@@ -1079,6 +1083,24 @@ func _sign() -> int:
 	return _sign_is
 
 
+# How many can work here for now, whatever the size of the crew: one in the first chapter and one more each chapter, so staff
+# help out rather than run the place. Everything's open on land with no chapters (Unlocks.is_on). Staff from before the limit
+# all stay, but nobody else can be hired till there's room.
+static func most(state: Dictionary) -> int:
+	return clampi(int(state.get("chapter", 1)), 1, MOST) if Unlocks.is_on(state) else MOST
+
+
+static func is_full(state: Dictionary) -> bool:
+	return state.get("staff", {}).size() >= most(state)
+
+
+static func full_words(state: Dictionary) -> String:
+	var room := most(state)
+	if room == MOST:
+		return FULL
+	return (FULL_OVER if state.get("staff", {}).size() > room else FULL_YET) % room
+
+
 func _applicants(seconds: float) -> void:
 	var home := _home()
 	var state := home.state
@@ -1096,7 +1118,7 @@ func _applicants(seconds: float) -> void:
 				home.change({"do": "says", "id": app.id, "words": ASKS})
 		return
 	var sign := _sign()
-	if sign == 0 or state.get("staff", {}).size() >= MOST or state.hour < APPLIES_FROM.x or state.hour >= APPLIES_FROM.y:
+	if sign == 0 or is_full(state) or state.hour < APPLIES_FROM.x or state.hour >= APPLIES_FROM.y:
 		return
 	if home.traffic.vehicles.any(func(one): return one.has("applying")):
 		return
@@ -1171,8 +1193,8 @@ func hire(by: String, id: int) -> String:
 	var app: Dictionary = state.get("applicant", {})
 	if app.is_empty() or app.id != id:
 		return NOBODY
-	if state.get("staff", {}).size() >= MOST:
-		return FULL
+	if is_full(state):
+		return full_words(state)
 	var shopper := home.traffic.shopper(id)
 	if shopper.is_empty():
 		return NOBODY

@@ -11,7 +11,7 @@ signal turned
 
 const WIDTH := TillCard.WIDTH
 const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a contact and offer work."
-const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or fire, four at most."
+const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or fire."
 const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker", "farmhand": "Farmhand"}
 const JOB_IS := {
 	"needed": "Serves anyone waiting, then restocks, then preps, then does the garden.",
@@ -24,7 +24,11 @@ const WORKS_IN := "Works in"
 const ANYWHERE := "Anywhere"
 const JOB := "Job"
 # Under the cards.
-const NOTE := "$%d an hour, paid each night. Four staff at most." % Staff.WAGE
+const NOTE := "$%d an hour, paid each night." % Staff.WAGE
+# How many work here, of how many there's room for (Staff.most).
+const ROOM := "%d of %d staff."
+const ROOM_LATER := "%d of %d staff. The next chapter makes room for another."
+const TOO_MANY := "%d staff, and this chapter has room for %d. They can stay as long as they're paid, but you can't hire anyone else yet."
 const MOVED := "Works in %s now, to match the post."
 const NO_PARK := "Can't find a park. Clear a spot by the road."
 const TAKEN := "%s has this %s. Helping out instead."
@@ -36,6 +40,8 @@ const FIRE := "Fire"
 const SURE := "Fire %s?"
 const SURE_SAYS := "They'll drop what they're doing and leave straight away."
 const SURE_OFF := "They won't come in any more."
+# With more staff than there's room for, from before the limit.
+const SURE_LAST := "You can't hire anyone in their place yet: this chapter only has room for %d."
 # After No, how many seconds before their controls take a press, as they come back under the mouse.
 const SETTLES := 0.4
 const YES := "Yes, fire them"
@@ -110,7 +116,7 @@ func _shown() -> Dictionary:
 	var zones := {}
 	for id in state.get("zones", {}):
 		zones[id] = state.zones[id].name
-	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure}
+	return {"staff": staff, "zones": zones, "on": on, "where": where, "editing": editing, "is_sure": _is_sure, "most": Staff.most(state)}
 
 
 func refresh() -> void:
@@ -134,6 +140,7 @@ func refresh() -> void:
 	if staff.is_empty():
 		_staff.add_child(_words(NOBODY, Brush.WORDS, Brush.LIGHT))
 		_staff.add_child(_words(WAGES % Staff.WAGE))
+		_staff.add_child(_words(room_words(Session.state)))
 		return
 	if editing != "":
 		_staff.add_child(_person(editing, Session.state.staff[editing]))
@@ -141,8 +148,18 @@ func refresh() -> void:
 	for name in staff:
 		_cards[name] = StaffCard.new(name, Session.state.staff[name])
 		_cards[name].edit.connect(edit)
+	# Above the cards, so it shows without scrolling.
+	_staff.add_child(_words(room_words(Session.state)))
 	_staff.add_child(_flow(_cards.values(), StaffCard.GAP))
 	_staff.add_child(_words(NOTE))
+
+
+static func room_words(state: Dictionary) -> String:
+	var here: int = state.get("staff", {}).size()
+	var most := Staff.most(state)
+	if here > most:
+		return TOO_MANY % [here, most]
+	return (ROOM if most == Staff.MOST else ROOM_LATER) % [here, most]
 
 
 static func _words(text: String, size := Brush.WORDS - 1, color := Chunky.FAINT) -> PixelLabel:
@@ -240,7 +257,12 @@ static func _gap(wide: float) -> Control:
 # move and nothing's where Fire was, so pressing twice by accident does nothing. No
 # has their controls come back under it, so those wait a moment. See SETTLES.
 func _asks_if_sure(name: String) -> Array:
-	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(SURE_SAYS if Staff.is_on(Session.state.staff[name], Session.state.hour) else SURE_OFF),
+	var state: Dictionary = Session.state
+	var most := Staff.most(state)
+	var says := SURE_SAYS if Staff.is_on(state.staff[name], state.hour) else SURE_OFF
+	if state.staff.size() > most:
+		says += " " + SURE_LAST % most
+	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(says),
 		Chunky.row([ChunkyButton.new([{"words": NO}], _ask_if_sure.bind(false), true), _gap(12.0),
 			RedButton.new([{"words": YES}], func(): Session.ask("let_go", {"name": name}))], 8)]
 

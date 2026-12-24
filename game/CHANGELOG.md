@@ -3,6 +3,16 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## Next version
+
+**Staff**
+
+- How many staff you can have goes by the chapter you're in: one in the first, two in the second, three in the third and four in
+  the fourth, however many of you play. Nobody new asks for work while you're full. The Staff tab in Business (Y) shows how many
+  you've got room for, and you're told when a new chapter makes room for another.
+- If you've already got more than your chapter has room for, they all stay as long as they're paid. You can't hire anyone else
+  until you're under the limit, and it says so before you fire someone you couldn't replace.
+
 ## 0.15.0 (24 December 2026)
 
 Friends can join from the start, food stacks whatever its age, and an arrow shows you to your deliveries.

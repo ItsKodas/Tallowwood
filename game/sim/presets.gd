@@ -17,7 +17,7 @@ const LIST := {
 		"deeds": {"days": 4, "best_day": 170, "took": 520, "took_box": 210, "took_self": 210, "took_meals": 260, "served": 70, "meals": 34, "dishes": 1,
 			"sold:garden_salad": 34, "sold:lettuces": 12, "sold:tomatoes": 22, "sold:radishes": 9, "picked": 84, "made": 60, "made:planks": 90, "stopped": 60, "sat": 12, "slept": 5,
 			"gathered:wood": 180, "gathered:stone": 90, "gathered:grass": 60, "gathered:sticks": 40}},
-	"diner": {"name": "Diner", "says": "Day 14, in chapter 2: a diner with three staff, car spaces, sprinklers and a hand mill",
+	"diner": {"name": "Diner", "says": "Day 14, in chapter 2: a diner with two staff, car spaces, sprinklers and a hand mill",
 		"day": 14, "chapter": 2, "money": 1100, "nodes": ["shop_2", "kitchen_2", "garden_2", "making_2", "yard_1", "yard_2", "comfort_2"],
 		"deeds": {"days": 10, "best_day": 420, "took": 2300, "took_box": 480, "took_self": 780, "took_meals": 1300, "served": 330, "meals": 165, "dishes": 3, "busy_days": 1,
 			"sold:salad_sandwich": 60, "sold:pumpkin_wrap": 30, "sold:loaves": 20, "sold:pumpkins": 24, "sold:strawberries": 60, "picked": 240, "made": 115, "made:planks": 300, "made:bricks": 120, "made:flour": 20,
@@ -441,10 +441,9 @@ func _hire() -> void:
 		return
 	var state := _land.state
 	var counter := _first("counter")
-	# One on the counter by day, and once it's busy enough another for the evening.
-	var jobs := [["counter", counter, 7, 15] if _has("truckstop") else ["counter", counter, 11, 19], ["prep", _first("prep_table"), 9, 17], ["farmhand", 0, 7, 15]]
-	if _has("truckstop"):
-		jobs.append(["counter", _last("counter"), 14, 22] if _has("cafe") else ["counter", counter, 14, 22])
+	# As many as the chapter has room for (Staff.most). One's on the counter by day, and in the last chapter another for the evening.
+	var jobs := [["counter", counter, 7, 15] if _has("everything") else ["counter", counter, 11, 19], ["prep", _first("prep_table"), 9, 17], ["farmhand", 0, 7, 15],
+		["counter", _last("counter"), 14, 22]].slice(0, Staff.most(state))
 	for i in jobs.size():
 		var id: int = STAFF[i]
 		var known := Known.entry(id, "car")
