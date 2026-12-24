@@ -226,15 +226,15 @@ func change(id: int) -> void:
 		_light_dial(one)
 	if before.has("slots") and before.slots != build.get("slots"):
 		_say_moved(before.slots, build)
-	if before.is_empty() or before.left != build.left:
+	if before.is_empty() or before.left != build.left or before.get("size") != build.get("size"):
 		_show_progress(one)
 		one.pop = POP_SECONDS
 	if one.has("scrap") and (before.is_empty() or before.get("scrap") != build.get("scrap")):
 		one.scrap.mesh = MetalLook.scrap(Scrap.on(build))
 	# What's in it: goods, or a tank's water up its level strip.
-	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water"):
+	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water") or before.get("size") != build.get("size"):
 		var water: int = build.get("water", 0)
-		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else BuildLook.tank_level(water) if build.what == "tank" else null
+		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else BuildLook.tank_level(water, Water.size_of(build)) if build.what == Water.TANK else null
 
 
 # Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line
@@ -885,7 +885,7 @@ func _show_progress(one: Dictionary) -> void:
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
 	# The ground has gravel and roads painted on it already.
-	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mill_stand() if build.what == "hand_mill" and is_done else BuildLook.mesh(build.what, one.joins)
+	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mill_stand() if build.what == "hand_mill" and is_done else BuildLook.mesh(build.what, Water.size_of(build) if build.what == Water.TANK else one.joins)
 	# A finished mill's top stone is drawn on its own, so it can turn.
 	if one.has("mill_top"):
 		one.mill_top.visible = is_done

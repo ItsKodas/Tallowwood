@@ -114,7 +114,7 @@ func test_a_busy_evening_fits_the_smallest_window(t):
 # Which notes can go when the card is full, least useful first: never who's left, wages, the town's news or Bert's.
 func test_which_notes_can_go(t):
 	var report := {"day": 2, "sold": {}, "stopped": 3, "no_space": 1, "no_way": 0, "drove_on": 0, "gathered": {"wood": 2}, "passed_out": [],
-		"wages": 40, "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."]}
+		"wages": 40, "not_joined": ["sprinkler", "garden_tap"], "staff_left": ["Bazza left."], "town_news": true, "at_berts": ["find_bowser"], "news": ["Hello."]}
 	var noted := MorningCard.noted(report)
 	t.eq(noted.map(func(note): return note[1]), MorningCard.notes(report), "the same notes")
 	var goes: Array = MorningCard.droppable(report).map(func(i): return noted[i][0])
@@ -138,7 +138,7 @@ func test_everything_at_once_still_fits(t):
 	var big := 99999
 	var long := ["WWWWWWWWWWWWWWWA", "WWWWWWWWWWWWWWWB", "WWWWWWWWWWWWWWWC", "WWWWWWWWWWWWWWWD", "WWWWWWWWWWWWWWWE"]
 	var report := {
-		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "wages": big,
+		"day": 999, "sold": {}, "spent": big, "profit": -big, "care": big, "town": big, "not_joined": ["sprinkler", "sprinkler", "garden_tap"], "wages": big,
 		"stopped": big, "no_space": big, "no_way": big, "drove_on": big, "rotted": big, "burnt": big, "thrown_out": big,
 		"news": ["%s renamed the place." % long[0]], "town_news": true, "at_berts": ["find_enamel_sign", "find_tractor_seat"],
 		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],

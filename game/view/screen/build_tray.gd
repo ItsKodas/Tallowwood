@@ -1,7 +1,7 @@
 class_name BuildTray
 extends Control
 
-# Build mode's tray, along the bottom while it's open. One strip holds the categories and Roof,
+# Build mode's tray, along the bottom while it's open. One strip holds the categories, Roof and Pipes,
 # and under it a row of pictures of what's in the open category, each with what I have of its first part and what one
 # takes.
 
@@ -9,11 +9,15 @@ signal picked(what: String)
 signal piece_picked(what: String)
 # A kind chip was clicked, for the piece it names. Not said when Next kind picks it.
 signal kind_chosen(piece: String)
-# Roof was pressed: BuildMode.ROOF to pick it, or BuildMode.PLACE to put it away again.
+# Roof or Pipes was pressed: BuildMode.ROOF or PIPES to pick it, or BuildMode.PLACE to put it away again.
 signal tool_picked(tool: String)
 signal top_down_pressed
 # Clear plans was pressed.
 signal clear_asked
+# Join it up, for these sprinklers and taps, or for everything there is with none.
+signal join_asked(ids: Array)
+# Draw or Rub out was picked, for Pipes.
+signal pipes_do(does: String)
 # Follow me was switched, on or off.
 signal follow_toggled(on: bool)
 # A "Research:" card was clicked: the node that opens what's on it.
@@ -23,10 +27,12 @@ const BUILDINGS := "Building"
 const TAB_ICONS := {"Building": "house", "Land": "path", "Storage": "crate", "Making": "hammer", "Garden": "watering_can", "Shopfront": "sign", "Kitchen": "fruit_cup", "Seats": "camp_chair", "Looks": "flowers", "Parking": "parking", "Sleep": "bed"}
 const ROOM := 8.0
 const GAP := 6
-const TOOLS := [BuildMode.ROOF]
-const TOOL_WORDS := {BuildMode.ROOF: "Roof"}
-const TOOL_ICONS := {BuildMode.ROOF: "house"}
+const TOOLS := [BuildMode.ROOF, BuildMode.PIPES]
+const TOOL_WORDS := {BuildMode.ROOF: "Roof", BuildMode.PIPES: "Pipes"}
+const TOOL_ICONS := {BuildMode.ROOF: "house", BuildMode.PIPES: "pipe"}
 const CLEAR_PLANS := "Clear plans (%d)"
+const JOIN_UP := "Join it to the tank"
+const JOIN_UP_ALL := "Join %d to the tank"
 # Icons only need a little room round them, so all the categories fit across.
 const ICON_PAD := Vector2(5.0, 6.0)
 
@@ -44,7 +50,7 @@ var _has: Callable
 var _box: ChunkyPanel
 var _strip := Chunky.row([], 10)
 var _tabs := Chunky.row([], 4)
-# {tool: [with words, with only an icon]} for Roof. One row or the other shows, whichever fits.
+# {tool: [with words, with only an icon]} for Roof and Pipes. One row or the other shows, whichever fits.
 var _tools := {}
 # The tool that's picked, so pressing it again puts it away.
 var _tool := BuildMode.PLACE
@@ -64,6 +70,16 @@ var _top_downs: Array = []
 # Clear plans, just above the tray on the right, only while something's planned. It says how many.
 var _clear := ChunkyButton.new([])
 var _to_clear := 0
+# Beside it, only while a sprinkler or a tap, planned or built, isn't joined to the tank. While Pipes is picked, its own card says so.
+var _join := ChunkyButton.new([])
+var _pipe_card := PipeCard.new()
+# What isn't joined, and how many roofs, and what they were counted from.
+var _unjoined := []
+var _dry_roofs := 0
+var _joins_from := []
+var _joins_shown := -1
+# Whether Pipes draws or rubs out.
+var pipes_does := PipeTool.DRAW
 # Where the job sheet is, or nothing: it can reach down to the tray, and Clear plans moves over for it.
 var beside := Rect2()
 # Follow me, with words and with only an icon. Switches: lit while the camera stays on me.
@@ -149,6 +165,12 @@ func _init(shots: Node, has: Callable) -> void:
 	_clear.visible = false
 	_clear.pressed.connect(func(): clear_asked.emit())
 	add_child(_clear)
+	_join.visible = false
+	_join.pressed.connect(func(): join_asked.emit(_unjoined.slice(0, Pipes.MOST_AT_ONCE)))
+	add_child(_join)
+	_pipe_card.picked.connect(func(does: String): pipes_do.emit(does))
+	_pipe_card.join_asked.connect(func(): join_asked.emit([]))
+	add_child(_pipe_card)
 	open_category(category)
 	_keys_were = Keys.version
 
@@ -166,6 +188,35 @@ func _process(_delta: float) -> void:
 		selection_card.position = Vector2(_box.position.x, _box.position.y - selection_card.size.y - GAP).round()
 	if is_visible_in_tree():
 		_show_clear()
+		_show_joins()
+
+
+# What isn't joined to the tank: counted again when a pipe, a roof or something built that matters changes, or the plans do.
+func _show_joins() -> void:
+	var state := Session.state
+	var from := [Pipes.version, state.get("wanted", {}).keys()]
+	if from != _joins_from:
+		_joins_from = from
+		_unjoined = [] if Water.tank_in(state) == 0 else Pipes.left_out(state, true) + Pipes.planned_left_out(state)
+		_dry_roofs = 0 if Water.tank_in(state) == 0 else Pipes.net(state).roofs.filter(func(roof: Dictionary) -> bool: return not roof.is_joined).size()
+	var is_piping := _tool == BuildMode.PIPES
+	_pipe_card.visible = is_piping
+	if is_piping:
+		_pipe_card.show_for(pipes_does, _unjoined.size() + _dry_roofs, Unlocks.is_open(state, "sprinkler"))
+		_pipe_card.size = _pipe_card.get_combined_minimum_size()
+		_pipe_card.position = Vector2(_box.position.x, _box.position.y - _pipe_card.size.y - GAP).round()
+	_join.visible = not is_piping and not _unjoined.is_empty()
+	if not _join.visible:
+		return
+	if _joins_shown != _unjoined.size():
+		_joins_shown = _unjoined.size()
+		_join.parts = [{"icon": "pipe"}, {"words": JOIN_UP if _joins_shown == 1 else JOIN_UP_ALL % _joins_shown}]
+	_join.size = _join.get_combined_minimum_size()
+	# Left of Clear plans, or where that would be.
+	var right := _clear.position.x - GAP if _clear.visible else _box.position.x + _box.size.x
+	_join.position = Vector2(right - _join.size.x, _box.position.y - _join.size.y - GAP).round()
+	if beside.has_area() and beside.grow(GAP).intersects(_join.get_global_rect()):
+		_join.position.x = roundf(beside.position.x - global_position.x - _join.size.x - GAP)
 
 
 func _show_clear() -> void:
@@ -294,11 +345,11 @@ func top() -> float:
 	return _box.get_global_rect().position.y
 
 
-# The tray, or the selection card or Clear plans above it.
+# The tray, or whatever's just above it.
 func covers(pointer: Vector2) -> bool:
 	if not visible:
 		return false
-	return [_box, selection_card, _clear].any(func(part): return part.visible and part.get_global_rect().has_point(pointer))
+	return [_box, selection_card, _clear, _join, _pipe_card].any(func(part): return part.visible and part.get_global_rect().has_point(pointer))
 
 
 func set_tool(tool: String) -> void:
@@ -370,9 +421,17 @@ func cards_room() -> Rect2:
 	return _scroll.get_global_rect()
 
 
-# The Roof button showing.
+# The Roof or Pipes button showing.
 func tool_button(tool: String) -> ChunkyButton:
 	return _tools[tool][1 if _short_tools.visible else 0]
+
+
+func join_button() -> ChunkyButton:
+	return _join
+
+
+func pipe_card() -> PipeCard:
+	return _pipe_card
 
 
 func clear_button() -> ChunkyButton:

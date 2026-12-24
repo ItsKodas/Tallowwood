@@ -8,11 +8,11 @@ extends RefCounted
 # What to plant is worked out once for everyone, every LOOKS_EVERY: see _look. They fetch up to SEEDS_AT_ONCE seeds, plant the
 # lot, then water them. Bare soil is planted anywhere they work, hoed first if it's worn, and new ground is only dug in a field.
 #
-# On their walker, host only (never saved or sent): farm, {cell, id, leg} for where they're off to (a tile, or a tank, pond or
+# On their walker, host only (never saved or sent): farm, {cell, id, leg} for where they're off to (a tile, or the tank, a tap, a pond or
 # storage) and how long they've walked, and store_at, when to look for storage again after none had room; water, what's in
-# their can, and tank, the tank it came from (0 for a pond). They fill it only when it's empty, and only with as much as the
-# dry crops need, so it's all from one place; when they stop, tank water goes back in its tank (pond water's just tipped
-# out), and a save has it back in the tank too. seeds is what they're planting, as loads are, and goes back the same way.
+# their can, and tank, whether it came out of the tank (not from a pond, nor from a dry one). They fill it only when it's empty, and
+# only with as much as the dry crops need; when they stop, the tank's water goes back in it (any other's just tipped out), and a save
+# has it back in the tank too. seeds is what they're planting, as loads are, and goes back the same way.
 # fetch is {seed: many} they're on their way for, so nobody else counts on them. The harvest is in loads, as a Stocker's goods are, so bedtime, a save and going home put it away as they do.
 
 # They pick until their arms hold this many stacks, then take it to storage.
@@ -126,20 +126,22 @@ func _put_in(walker: Dictionary, id: int, item: String, held: int, like: Diction
 	return put
 
 
-# What's left in their can back in the tank it came from, as far as it fits, if it's still there. Pond water's tipped out.
+# What's left in their can back in the tank, as far as it fits. A pond's, or what a dry tank gave, is tipped out.
 func _pour_back(walker: Dictionary) -> void:
 	var home := _home()
-	var id: int = walker.get("tank", 0)
-	var water: int = walker.get("water", 0)
+	var id := Water.tank_in(home.state)
+	var goes := _goes_back(home.state, walker)
 	walker.erase("water")
 	walker.erase("tank")
-	var build: Dictionary = home.state.builds.get(id, {})
-	if water <= 0 or build.get("what", "") != "tank":
-		return
-	var level: int = build.get("water", 0)
-	var goes := mini(water, Water.TANK_HOLDS - level)
 	if goes > 0:
-		home.set_build(id, {"water": level + goes})
+		home.set_build(id, {"water": Water.level(home.state) + goes})
+
+
+static func _goes_back(state: Dictionary, walker: Dictionary) -> int:
+	var id := Water.tank_in(state)
+	if id == 0 or not walker.get("tank", false):
+		return 0
+	return mini(walker.get("water", 0), Water.holds(state.builds[id]) - Water.level(state))
 
 
 # The seeds in their hand back where they came from, or, if that's gone or full, wherever goods in their arms would be put.
@@ -166,12 +168,12 @@ func _seeds_back(walker: Dictionary) -> void:
 	walker.loads = arms
 
 
-# A save never has water in anyone's can: tank water's put back in its tank in the copy only, and they carry on with it here.
+# A save never has water in anyone's can: the tank's water is put back in it in the copy only, and they carry on with it here.
 func water_back_in(copy: Dictionary) -> void:
 	for walker: Dictionary in _home().staff.walkers:
-		var build: Variant = copy.builds.get(walker.get("tank", 0))
-		if walker.get("water", 0) > 0 and build is Dictionary and build.what == "tank":
-			build.water = mini(build.get("water", 0) + walker.water, Water.TANK_HOLDS)
+		var goes := _goes_back(copy, walker)
+		if goes > 0:
+			copy.builds[Water.tank_in(copy)].water = Water.level(copy) + goes
 
 
 # Gives whether they found something to do. In order: a full armful to storage; a dry crop watered, or their can filled
@@ -380,7 +382,7 @@ func _walk_to_tile(walker: Dictionary, cells: Array) -> bool:
 #     whatever's short. None in a field set to Leave it, dug or cleared by one of us today, or with a move planned on it
 #   dead: {cell: true} for what's to be cleared
 #   seeds: {id: {seed: many}}, where there are any
-#   water: {id: {part: true}}: the tanks with water in them, and the ponds, with the parts of the land they can be got at from
+#   water: {id: {part: true}}: where a can can be filled (Water.fills_cans), with the parts of the land they can be got at from
 func _look() -> bool:
 	var home := _home()
 	var state := home.state
@@ -405,7 +407,7 @@ func _look() -> bool:
 	var blocked := home.in_the_way()
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if build.what in ["tank", "pond"] and build.get("left", 0) <= 0 and (build.what == "pond" or build.get("water", 0) > 0):
+		if Water.fills_cans(state, id):
 			var from := {}
 			for cell: Vector2i in Trips.beside(build, blocked):
 				from[part_at(cell)] = true
@@ -711,28 +713,24 @@ func _takes_off(walker: Dictionary, zone: int, id: int) -> Dictionary:
 	return {}
 
 
-# Their can filled at the nearest tank with water in it, or a pond, as Watering.fill does, with only as much as this many dry
-# tiles need; else they walk to it.
+# Their can filled at the nearest of the tank, a tap or a pond, as Watering.fill does, with only as much as this many dry tiles need;
+# else they walk to it.
 func _fill(walker: Dictionary, needed: int) -> bool:
 	var home := _home()
 	var state := home.state
-	var ids := []
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what in ["tank", "pond"] and build.get("left", 0) <= 0 and not _is_skipped(walker, id) \
-				and (build.what == "pond" or build.get("water", 0) > 0):
-			ids.append(id)
+	var ids: Array = state.builds.keys().filter(func(id: int) -> bool: return Water.fills_cans(state, id) and not _is_skipped(walker, id))
 	_by_distance(state, ids, walker.at)
 	for id: int in ids:
 		var build: Dictionary = state.builds[id]
 		if _is_at(walker, build):
-			var has: int = walker.get("water", 0)
-			var gets := mini(Water.CAN_HOLDS - has, needed)
-			if build.what == "tank":
-				gets = mini(gets, build.water)
-				home.set_build(id, {"water": build.water - gets})
-			walker.water = has + gets
-			walker.tank = id if build.what == "tank" else 0
+			var gets := mini(Water.CAN_HOLDS, needed)
+			var level := Water.level(state)
+			# A dry tank still fills it, but none of that goes back in.
+			walker.tank = build.what != "pond" and level > 0
+			if walker.tank:
+				gets = mini(gets, level)
+				home.set_build(Water.tank_in(state), {"water": level - gets})
+			walker.water = gets
 			home.change({"do": "poured", "by": walker.name, "id": id})
 			_face(walker, Plot.middle_of(build))
 			walker.farm.erase("id")

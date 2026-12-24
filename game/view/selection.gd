@@ -224,7 +224,7 @@ static func card(state: Dictionary, held: Dictionary, spot: Vector2) -> Dictiona
 	if did.plans == 0 and did.jobs.is_empty() and did.in_moves > 0:
 		out.greyed = Shifting.CALL_OFF_FIRST
 	elif many == 1 and did.plans == 0 and did.jobs.is_empty():
-		out.greyed = Mailbox.STAYS
+		out.greyed = Things.why_it_stays(state.builds[held.builds[0]].what) if not held.builds.is_empty() else Mailbox.STAYS
 	return out
 
 

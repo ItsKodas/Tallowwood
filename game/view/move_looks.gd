@@ -186,7 +186,7 @@ func _ghosts(state: Dictionary, id: int, rider_ids: Array, colour: Color, node: 
 		var spots: Array = kinds[what]
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = BuildLook.mesh(what)
+		many.mesh = BuildLook.mesh(what, Water.size_of(Session.state.builds[Water.tank_in(Session.state)]) if what == Water.TANK else 0)
 		many.instance_count = spots.size()
 		for i in spots.size():
 			many.set_instance_transform(i, spots[i])

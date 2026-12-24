@@ -484,7 +484,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Steel tools", opens: "The next set up", gives: ["Steel pickaxe", "Steel axe", "Steel scythe"], replaces: ["Iron pickaxe", "Iron axe", "Iron scythe"] },
           { name: "Girders", opens: "Wide roofs, no posts", gives: ["Steel girder", "Wide roof", "Welder"], needs: "Order truck" },
           { name: "Sheet steel", opens: "Benches and shelves", gives: ["Steel sheet", "Steel bench", "Steel shelves"], needs: "Drinks" },
-          { name: "Big tanks", opens: "Store much more", gives: ["Big fuel tank", "Big water tank", "Tank gauge"], needs: "Diesel", replaces: ["Buried tank"] },
+          { name: "Big tanks", opens: "Store much more", gives: ["Big fuel tank", "Concrete water tank", "Tank gauge"], needs: "Diesel", replaces: ["Buried tank"] },
         ],
       },
       {
@@ -555,7 +555,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Machines",
         icon: "find_tractor_seat",
         steps: [
-          { name: "Pump", opens: "Waters whole fields", gives: ["Water pump", "Water pipes", "Field sprayer"], replaces: ["Sprinkler", "Wide sprinkler"] },
+          { name: "Pump", opens: "Waters whole fields", gives: ["Water pump", "Steel water tower", "Field sprayer"], replaces: ["Sprinkler", "Wide sprinkler"] },
           { name: "Tractor", opens: "Plough and harvest", gives: ["Tractor", "Plough", "Harvester"], replaces: ["Steel scythe"] },
           { name: "Power mill", opens: "Flour by the sack", gives: ["Power mill", "Flour sacks"], needs: "Wiring", replaces: ["Hand mill"] },
           { name: "Milker", opens: "Milks the mob", gives: ["Milking machine", "Milk tank"], needs: "Solar", replaces: ["Milk pail"] },
@@ -727,7 +727,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Plumbing",
         icon: "find_hand_pump",
         steps: [
-          { name: "Pipes", opens: "Water to every room", gives: ["Copper pipes", "Tap", "Drain"] },
+          { name: "Pipes", opens: "Hot and cold in every room", gives: ["Copper pipes", "Tap", "Drain"] },
           { name: "Bathrooms", opens: "One for each room", gives: ["Bath", "Shower screen", "Basin", "Mirror"] },
           { name: "Hot water", opens: "Boiler, then solar", gives: ["Boiler", "Solar water heater", "Hot tap"], needs: "Laundry" },
           { name: "Tiles", opens: "Fire your own", gives: ["Tile kiln", "Wall tiles", "Patterned tiles"], needs: "Beach day" },

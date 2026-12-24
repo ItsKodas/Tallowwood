@@ -12,13 +12,15 @@ func _high(mesh: Mesh) -> float:
 
 
 func test_the_level_strip_shows_how_full(t):
-	var full: Mesh = BuildLook.tank_level(Water.TANK_HOLDS)
-	var low: Mesh = BuildLook.tank_level(10)
-	t.ok(full != null and low != null, "there's a strip with water in")
-	t.ok(_high(full) > _high(low), "taller when it's full: %s and %s" % [_high(full), _high(low)])
-	t.eq(BuildLook.tank_level(0), null, "nothing when it's dry")
-	t.ok(_high(BuildLook.tank_level(Water.TANK_HOLDS * 2)) <= _high(full) + 0.001, "never more than full")
-	t.ok(_high(full) < _high(BuildLook.mesh("tank")), "inside the tank's own height")
+	for size in Water.TANKS.size():
+		var holds: int = Water.TANKS[size].holds
+		var full: Mesh = BuildLook.tank_level(holds, size)
+		var low: Mesh = BuildLook.tank_level(holds / 10, size)
+		t.ok(full != null and low != null, "there's a strip with water in, size %d" % size)
+		t.ok(_high(full) > _high(low), "taller when it's full: %s and %s" % [_high(full), _high(low)])
+		t.eq(BuildLook.tank_level(0, size), null, "nothing when it's dry")
+		t.ok(_high(BuildLook.tank_level(holds * 2, size)) <= _high(full) + 0.001, "never more than full")
+		t.ok(_high(full) < _high(BuildLook.mesh_of(_tank(0).merged({"size": size}))), "inside the tank's own height")
 
 
 func test_the_tank_and_sprinkler_have_shapes(t):
@@ -32,11 +34,11 @@ func test_a_new_level_remakes_the_strip(t):
 	var all := {4: _tank(0)}
 	builds.show_all(all)
 	t.ok(builds._drawn[4].inside.mesh == null, "a dry tank shows no water")
-	all[4] = all[4].merged({"water": 60}, true)
+	all[4] = all[4].merged({"water": 200}, true)
 	builds.change(4)
 	var mesh: Mesh = builds._drawn[4].inside.mesh
 	t.ok(mesh != null, "the rain or a can's shown")
-	all[4] = all[4].merged({"water": 90}, true)
+	all[4] = all[4].merged({"water": 450}, true)
 	builds.change(4)
 	t.ok(builds._drawn[4].inside.mesh != null and _high(builds._drawn[4].inside.mesh) > _high(mesh), "and goes up with more")
 	builds.free()
@@ -46,13 +48,23 @@ func test_what_can_be_used(t):
 	var can := Things.WATERING_CAN
 	t.ok(Hands.can_use(_tank(0)), "a finished tank, to see how full it is")
 	t.ok(Hands.can_use(_tank(50), can), "and with the can, to fill it")
-	t.ok(not Hands.can_use(_tank(0, 3), can), "not one still going up")
 	var pond := {"what": "pond", "cell": Vector2i(10, 10), "turn": 0, "left": 0}
 	t.ok(Hands.can_use(pond, can), "a pond fills the can")
 	t.ok(not Hands.can_use(pond), "but there's nothing else to do with one")
 	t.ok(not Hands.can_use(pond, Things.HOE), "or with a hoe")
 	t.ok(not Hands.can_use(pond.merged({"left": 1}, true), can), "or one still going up")
-	t.ok(not Hands.can_use({"what": "sprinkler", "cell": Vector2i(10, 10), "turn": 0, "left": 0}, can), "a sprinkler waters by itself")
+	start([SAM], true)
+	clear_land()
+	var was := _as_sam()
+	var sprinkler := {"what": "sprinkler", "cell": Vector2i(45, 13), "turn": 0, "left": 0}
+	land.change({"do": "build", "id": 900, "build": sprinkler})
+	t.ok(Hands.can_use(sprinkler), "one that isn't joined, to join it up")
+	t.eq(land.request(SAM, "join_up", {"ids": [900]}), "")
+	t.ok(not Hands.can_use(sprinkler, can), "and then it waters by itself")
+	var tap := {"what": "garden_tap", "cell": Vector2i(45, 12), "turn": 0, "left": 0}
+	t.ok(Hands.can_use(tap, can), "a tap fills the can")
+	t.ok(not Hands.can_use(tap), "and does nothing else once it's joined")
+	_put_back(was, [])
 
 
 func test_a_row_to_water(t):
@@ -230,10 +242,10 @@ func test_pointing_beside_a_sprinkler_tells_of_the_crop(t):
 		return land.state.builds.keys().filter(func(one: int) -> bool: return Plot.area(land.state.builds[one]).has_point(cell))
 	var name: String = Things.BUILDS.sprinkler.name
 	# A whole step would ask the screen's camera, which isn't in a window here, so just what the note's made from.
-	var told := hands._tell_of_water(hands._water_build_at_pointer())
+	var told := Hands.tell_of_water(land.state, hands._water_build_at_pointer())
 	t.ok(told.begins_with(name), "on it, it's the sprinkler: %s" % told)
 	under[0] = Vector2i(20, 12)
-	t.eq(hands._tell_of_water(hands._water_build_at_pointer()), "", "beside it, it's not")
+	t.eq(Hands.tell_of_water(land.state, hands._water_build_at_pointer()), "", "beside it, it's not")
 	t.ok(hands._tell_of_soil() != "", "but the tomatoes: %s" % hands._tell_of_soil())
 	for part: Object in made:
 		part.free()
@@ -265,54 +277,47 @@ func _shown(hands: Hands) -> Array:
 
 func test_a_sprinkler_shows_where_it_waters(t):
 	_garden()
-	var tank_id := build(SAM, "tank", Vector2i(16, 9))
+	land.change({"do": "build", "id": 900, "build": _tank(100).merged({"cell": Vector2i(16, 9)}, true)})
 	var id := build(SAM, "sprinkler", Vector2i(20, 13))
-	t.ok(tank_id != 0 and id != 0, "a tank, and a sprinkler in reach of it")
+	t.ok(id != 0, "a sprinkler")
 	var was := _as_sam()
 	var under := [Vector2i(20, 13)]
 	var made := _hands(under)
 	var hands: Hands = made[0]
 	hands.stands_on = func(cell: Vector2i) -> Array:
 		return land.state.builds.keys().filter(func(one: int) -> bool: return Plot.area(land.state.builds[one]).has_point(cell))
-	t.eq(hands._mark_sprinkles(land.state.builds[id]), [tank_id], "its tank")
+	# A whole step would ask the screen's camera, which isn't in a window here.
+	t.eq(hands._show_water_at_pointer(), "\n".join([Things.BUILDS.sprinkler.name, Pipes.NOT_JOINED, Hands.CLICK_TO_JOIN]), "pointing at it")
 	var shown := _shown(hands)
-	t.eq(shown.size(), Water.SPRINKLES.size() + 1, "its 12 tiles and the tank")
+	t.eq(shown.size(), Water.SPRINKLES.size(), "its 12 tiles")
 	var spots := shown.map(func(one: MeshInstance3D) -> Vector2: return Vector2(one.position.x, one.position.z))
 	for offset in Water.SPRINKLES:
 		t.ok(Vector2(Vector2i(20, 13) + offset) + Vector2(0.5, 0.5) in spots, "the tile at %s" % offset)
-	t.ok(Plot.middle_of(land.state.builds[tank_id]) in spots, "and round the tank")
-	# Pointing at it shows the same. A whole step would ask the screen's camera, which isn't in a window here.
-	for one in hands._sprinkle_marks:
-		one.visible = false
-	t.ok(hands._show_water_at_pointer().begins_with(Things.BUILDS.sprinkler.name), "pointing at it")
-	t.eq(_shown(hands).size(), Water.SPRINKLES.size() + 1, "marks it all")
+	t.eq(land.request(SAM, "join_up", {"ids": [id]}), "")
+	t.ok(not Pipes.NOT_JOINED in hands._show_water_at_pointer(), "joined up")
 	for one in hands._sprinkle_marks:
 		one.visible = false
 	under[0] = Vector2i(16, 9)
-	t.ok(hands._show_water_at_pointer().begins_with(Things.BUILDS.tank.name), "pointing at the tank")
+	t.ok(hands._show_water_at_pointer().begins_with(Water.TANKS[0].name), "pointing at the tank")
 	t.eq(_shown(hands), [], "marks none of it")
 	_put_back(was, made)
 
 
-func test_placing_a_sprinkler_says_if_no_tank_is_near(t):
+func test_placing_a_sprinkler_says_if_it_isnt_joined(t):
 	_garden()
+	land.change({"do": "build", "id": 900, "build": _tank(100).merged({"cell": Vector2i(16, 9)}, true)})
+	land.change({"do": "pipes", "cells": [Vector2i(18, 9), Vector2i(19, 9), Vector2i(20, 9)], "is_on": true, "by": SAM})
 	var was := _as_sam()
-	var under := [Vector2i(40, 30)]
+	var under := [Vector2i(20, 14)]
 	var made := _hands(under)
 	var hands: Hands = made[0]
 	hands.start_placing("sprinkler")
 	hands.step(0.1, Vector2.ZERO, true)
-	t.ok(Water.NO_TANK in hands.note, "no tank: %s" % hands.note)
+	t.ok(Pipes.NOT_JOINED in hands.note, "no pipe: %s" % hands.note)
 	t.eq(_shown(hands).size(), Water.SPRINKLES.size(), "but its tiles are shown")
-	var tank_id := build(SAM, "tank", Vector2i(16, 9))
-	t.ok(tank_id != 0, "a tank")
-	under[0] = Vector2i(20, 13)
+	under[0] = Vector2i(20, 9)
 	hands.step(0.1, Vector2.ZERO, true)
-	t.ok(not Water.NO_TANK in hands.note, "in reach of one: %s" % hands.note)
-	t.eq(_shown(hands).size(), Water.SPRINKLES.size() + 1, "and the tank's marked")
-	under[0] = Vector2i(40, 30)
-	hands.step(0.1, Vector2.ZERO, true)
-	t.eq(_shown(hands).size(), Water.SPRINKLES.size(), "and not once it's out of reach")
+	t.ok(not Pipes.NOT_JOINED in hands.note, "on the end of one: %s" % hands.note)
 	_put_back(was, made)
 
 

@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# Rain, tanks and sprinklers.
+# Rain, the tank and sprinklers.
 
 
 # The first [number, day, weather] of this kind, looking from day 3 on.
@@ -48,22 +48,28 @@ func test_rain_hours_count_only_what_fell(t) -> void:
 		t.ok(not Water.has_rained(found[0], found[1], spell.from), "not yet")
 
 
-func test_tank_gain_rates(t) -> void:
-	var storm := find_day("storm")
-	var heavy: float = Water.rain_hours(storm[0], storm[1], 27.0).heavy
-	t.eq(Water.tank_gain(storm[0], storm[1], 27.0), roundi(heavy * Water.HEAVY_TIMES * Water.LID_FILLS), "a trickle off its lid")
-	var clear := find_day("clear")
-	t.eq(Water.tank_gain(clear[0], clear[1], 27.0), 0)
-	for d in [1, 2]:
-		for n in range(1, 30):
-			t.eq(Water.tank_gain(n, d, 27.0), 0, "first days of save %d" % n)
-	var last: float = storm[2].spells[storm[2].spells.size() - 1].to
-	t.eq(Water.tank_gain(storm[0], storm[1], 27.0, last), 0)
-	var showers := find_day("showers")
-	var light: float = Water.rain_hours(showers[0], showers[1], 27.0).light
-	t.eq(Water.tank_gain(showers[0], showers[1], 27.0), roundi(light * Water.LID_FILLS))
-	t.eq(Water.tank_gain(showers[0], showers[1], 27.0, Weather.DAY_START, null, 16.0), roundi(light * (Water.LID_FILLS + 16.0 * Water.ROOF_FILLS)), "and more off a roof")
-	t.eq(Water.tank_gain(storm[0], storm[1], 27.0, Weather.DAY_START, null, 16.0), roundi(heavy * Water.HEAVY_TIMES * (Water.LID_FILLS + 16.0 * Water.ROOF_FILLS)), "twice in heavy rain")
+func test_what_an_hour_of_rain_brings(t) -> void:
+	var state := {"roofs": _roof(Rect2i(10, 10, 4, 4)), "pipes": {}, "builds": {1: _tank_at(Vector2i(20, 10))}}
+	t.near(Water.fills_an_hour(state), Water.LID_FILLS, "a trickle off its lid")
+	_pipe(state, Rect2i(14, 10, 6, 1))
+	t.near(Water.fills_an_hour(state), Water.LID_FILLS + 16.0 * Water.ROOF_FILLS, "and more off a roof that's joined")
+	t.eq(Water.brings_a_day(state), 17, "")
+	state.roofs[Vector2i(21, 11)] = {}
+	Pipes.changed()
+	t.near(Water.fills_an_hour(state), 16.0 * Water.ROOF_FILLS, "nothing off its lid under a roof")
+	t.near(Water.fills_an_hour({"roofs": {}, "pipes": {}, "builds": {}}), 0.0, "no tank")
+
+
+# What the numbers on the tank go by.
+func test_rain_a_day_is_what_falls(t) -> void:
+	var hours := 0.0
+	var days := 0
+	for n in range(1, 60):
+		for d in range(3, 40):
+			var fell := Water.rain_hours(n, d, 23.0)
+			hours += fell.light + fell.heavy * Water.HEAVY_TIMES
+			days += 1
+	t.ok(absf(hours / days - Water.RAIN_A_DAY) < 0.2, "%.2f" % (hours / days))
 
 
 func _roof(cells: Rect2i) -> Dictionary:
@@ -77,6 +83,12 @@ func _tank_at(cell: Vector2i, extra := {}) -> Dictionary:
 	return {"what": "tank", "cell": cell, "turn": 0, "left": 0, "water": 0}.merged(extra, true)
 
 
+func _pipe(state: Dictionary, cells: Rect2i) -> void:
+	for cell in Plot.cells(cells):
+		state.pipes[cell] = true
+	Pipes.changed()
+
+
 func test_roofs_join_up_side_by_side(t) -> void:
 	var roofs := _roof(Rect2i(0, 0, 3, 2))
 	roofs.merge(_roof(Rect2i(10, 10, 2, 2)))
@@ -87,51 +99,6 @@ func test_roofs_join_up_side_by_side(t) -> void:
 	t.eq(sizes, [1, 4, 6], "corner to corner is two roofs")
 
 
-func test_tanks_catch_rain_off_roofs_beside_them(t) -> void:
-	var state := {"roofs": _roof(Rect2i(10, 10, 4, 4)), "builds": {
-		1: _tank_at(Vector2i(14, 10)),
-		2: _tank_at(Vector2i(8, 12)),
-		3: _tank_at(Vector2i(20, 10)),
-		4: _tank_at(Vector2i(16, 13)),
-		5: _tank_at(Vector2i(10, 15), {"left": 2}),
-		6: _tank_at(Vector2i(10, 17)),
-		7: _tank_at(Vector2i(16, 15)),
-		8: _tank_at(Vector2i(11, 11)),
-	}}
-	var caught := Water.catches(state)
-	t.ok(not caught.has(5), "not one still being built")
-	t.ok(not caught.has(8), "nor one under the roof")
-	t.near(caught[1], 16.0 / 3.0, "beside it, shared three ways")
-	t.near(caught[2], 16.0 / 3.0, "")
-	t.near(caught[4], 16.0 / 3.0, "two tiles off still catches it")
-	t.near(caught[3], 0.0, "too far off")
-	t.near(caught[6], 0.0, "three tiles off is too far")
-	t.near(caught[7], 0.0, "and so's two along and one across, corner to corner")
-	var lone := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}})
-	t.near(lone[1], 16.0, "a roof to itself")
-	var placing := Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1]}}, _tank_at(Vector2i(8, 10)))
-	t.near(placing[-1], 8.0, "one being placed would share it")
-	t.ok(not Water.catches(state, _tank_at(Vector2i(12, 12))).has(-1), "and one placed under it gets nothing")
-	t.near(Water.catches({"roofs": state.roofs, "builds": {1: state.builds[1], 2: state.builds[2]}}, {}, [2])[1], 16.0, "one left out doesn't share it")
-
-
-func test_a_tank_between_two_roofs_gets_some_of_each(t) -> void:
-	var roofs := _roof(Rect2i(0, 0, 4, 4))
-	roofs.merge(_roof(Rect2i(7, -2, 2, 2)))
-	var state := {"roofs": roofs, "builds": {1: _tank_at(Vector2i(4, 0)), 2: _tank_at(Vector2i(4, 2))}}
-	var caught := Water.catches(state)
-	t.near(caught[1], 8.0 + 4.0, "half the big one and all the small one, which is too far from the other")
-	t.near(caught[2], 8.0, "")
-
-
-func test_what_a_tank_says_it_gets(t) -> void:
-	t.eq(Hands.catch_words(-1.0), Hands.UNDER_ROOF)
-	t.eq(Hands.catch_words(0.0), Hands.NO_ROOF % 1)
-	t.eq(Hands.catch_words(0.4), Hands.NO_ROOF % 1, "not 0 tiles of roof")
-	t.eq(Hands.catch_words(16.0), Hands.OFF_ROOF % [16, 9])
-	t.eq(Hands.catch_words(5.333), Hands.OFF_ROOF % [5, 4], "a share")
-
-
 func test_covered(t) -> void:
 	var state := {"roofs": {Vector2i(3, 3): {}}}
 	t.ok(Water.is_covered(state, [Vector2i(2, 2), Vector2i(3, 3)]), "one under a roof")
@@ -139,31 +106,44 @@ func test_covered(t) -> void:
 	t.ok(not Water.is_covered({"roofs": {}}, [Vector2i(3, 3)]), "no roofs")
 
 
-func test_tanks_for_and_why_idle(t) -> void:
-	var state := {"builds": {
+func test_joined_and_why_idle(t) -> void:
+	var state := {"roofs": {}, "pipes": {}, "builds": {
 		1: {"what": "sprinkler", "cell": Vector2i(10, 10), "turn": 0, "left": 0},
-		2: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0, "water": 0},
-		3: {"what": "tank", "cell": Vector2i(19, 10), "turn": 0, "left": 0, "water": 0},
-		4: {"what": "tank", "cell": Vector2i(12, 10), "turn": 0, "left": 3, "water": 0},
+		2: _tank_at(Vector2i(14, 10)),
+		3: {"what": "garden_tap", "cell": Vector2i(12, 11), "turn": 0, "left": 0},
 	}}
-	var sprinkler: Dictionary = state.builds[1]
-	# The tank 4 tiles off (from the sprinkler's middle, 3.5) is in reach, the one 9 off isn't, and the unbuilt one doesn't count.
-	t.eq(Water.tanks_for(state, sprinkler), [2])
-	t.eq(Water.why_idle(state, sprinkler), Water.TANK_DRY)
+	Pipes.changed()
+	t.eq(Water.why_idle(state, 1), Pipes.NOT_JOINED)
+	t.eq(Pipes.left_out(state), [1, 3])
+	_pipe(state, Rect2i(11, 10, 3, 1))
+	t.eq(Pipes.left_out(state), [], "beside a pipe is joined")
+	t.eq(Water.why_idle(state, 1), Water.TANK_DRY)
+	t.eq(Water.why_idle(state, 3), "", "a tap always gives water")
 	state.builds[2].water = 1
-	t.eq(Water.why_idle(state, sprinkler), "")
-	state.builds.erase(2)
-	t.eq(Water.why_idle(state, sprinkler), Water.NO_TANK)
+	t.eq(Water.why_idle(state, 1), "")
+	state.pipes.erase(Vector2i(13, 10))
+	Pipes.changed()
+	t.eq(Pipes.left_out(state), [1, 3], "a gap in the pipe")
 
 
-func test_nearest_tank_first_then_lower_id(t) -> void:
-	var state := {"builds": {
+func test_joining_up_uses_the_pipes_there_are(t) -> void:
+	var state := {"roofs": {}, "pipes": {}, "builds": {
 		1: {"what": "sprinkler", "cell": Vector2i(10, 10), "turn": 0, "left": 0},
-		7: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0},
-		5: {"what": "tank", "cell": Vector2i(14, 10), "turn": 0, "left": 0},
-		9: {"what": "tank", "cell": Vector2i(12, 10), "turn": 0, "left": 0},
+		2: _tank_at(Vector2i(20, 10)),
+		3: {"what": "sprinkler", "cell": Vector2i(10, 12), "turn": 0, "left": 0},
 	}}
-	t.eq(Water.tanks_for(state, state.builds[1]), [9, 5, 7])
+	Pipes.changed()
+	var cells := Pipes.way_to_all(state, [1, 3])
+	for cell in cells:
+		state.pipes[cell] = true
+	Pipes.changed()
+	t.eq(Pipes.left_out(state), [], "both")
+	t.ok(cells.size() <= 12, "the second goes on from the first: %d" % cells.size())
+	t.eq(Pipes.way_to_all(state, [1, 3]), [] as Array[Vector2i], "nothing more to lay")
+	state.builds.erase(2)
+	Pipes.changed()
+	t.eq(Pipes.way_to_all(state, [1, 3]), [] as Array[Vector2i], "nor without a tank")
+	t.eq(Pipes.lay_to(state, [{Vector2i(3, 3): true}]), [] as Array[Vector2i], "")
 
 
 func test_looks_watered(t) -> void:
