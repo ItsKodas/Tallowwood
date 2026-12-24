@@ -3,6 +3,28 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.16.0 (24 December 2026)
+
+How many staff you can have now goes by your chapter, and some fixes.
+
+**Staff**
+
+- How many staff you can have goes by the chapter you're in: one in the first, two in the second, three in the third and four in
+  the fourth, however many of you play. Nobody new asks for work while you're full. The Staff tab in Business (Y) shows how many
+  you've got room for, and you're told when a new chapter makes room for another.
+- If you've already got more than your chapter has room for, they all stay as long as they're paid. You can't hire anyone else
+  until you're under the limit, and it says so before you fire someone you couldn't replace.
+
+**Fixed**
+
+- Dot sells wheat seeds in her shop in town too, not only on the phone.
+- Caravans, trucks and semis wait for Wal's cab to go, instead of driving through it when it's stopped close by.
+- The morning card no longer holds the game up after a day of selling lots of different things.
+- The copper shelves' panel no longer covers your hotbar.
+- The Farming app fits again when you make the window smaller.
+- Thunder eggs sit on what they're on, and in your hands, instead of sinking in.
+- A friend pasting a very long storage setup onto a lot of crates at once no longer gets nothing.
+
 ## 0.15.0 (24 December 2026)
 
 Friends can join from the start, food stacks whatever its age, and an arrow shows you to your deliveries.
