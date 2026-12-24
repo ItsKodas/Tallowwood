@@ -120,7 +120,7 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 
 # Part 4: The paper
 
-**The Tallowwood Telegraph** (a working name) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
+**Smoko** (the owner's pick, 25 December 2026) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
 
 | Part | What's in it |
 |---|---|
@@ -177,7 +177,6 @@ mine opens, so they're in the paper the morning after it. **It never names what 
 - **Hay Day** has a paper opened from the farm's mailbox, made of ads. **Farming Life** has a daily paper with articles about you, and **My Time at Portia** has the Portia Times.
   **Stardew Valley** has a mark over its mailbox. So a paper isn't new. Ours leads with things your friends did, by name, and is the same paper on everyone's table.
 - Buying land next to yours is in **RollerCoaster Tycoon, Cities: Skylines** and many farm games. Here the road is the prize, and you pull out the pegs together.
-- Brisbane had a real *Telegraph* until 1988. If the name stays, its masthead mustn't look like that one.
 
 # For whoever builds it
 
