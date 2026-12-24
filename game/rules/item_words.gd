@@ -8,6 +8,8 @@ extends RefCounted
 
 const NEEDS_WATER := "Water it daily. A dry day sets it back, and %d kill it." % Water.DIES_AT
 const WEARS := "Drag it to your Backpack box to wear it."
+# On a mould that nothing here can use yet, so nobody buys one without knowing.
+const NOT_YET := "No use until your Research gets that far."
 const FILLS := "Fill it at a rainwater tank."
 # Words from Things.BUILDS any longer than this go on two lines.
 const LONG := 52
@@ -79,7 +81,7 @@ static func _lines(item: String, state: Dictionary, is_better: bool) -> Array:
 		return [grows(item), NEEDS_WATER]
 	var has := func(what: String) -> bool: return Unlocks.is_open(state, what)
 	if item in Things.MOULDS:
-		return ["Makes one bronze %s%s." % [Bronze.kind_of(item), ", to sharpen at an anvil" if has.call("anvil") else ""]] + ([Bronze.GOES_IN + "."] if has.call("furnace") else [])
+		return ["Makes one bronze %s%s." % [Bronze.kind_of(item), ", to sharpen at an anvil" if has.call("anvil") else ""]] + [Bronze.GOES_IN + "." if has.call("furnace") else NOT_YET]
 	if item in Things.ROUGH:
 		return ["No use till it's sharp."] + (["%d good taps at an anvil will do it." % Sharpening.TAPS] if has.call("anvil") else [])
 	if item in MATERIALS:
