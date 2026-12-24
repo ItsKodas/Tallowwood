@@ -5,8 +5,8 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
-- With Invite only off, friends can click Join on you in any game you host, from the moment it starts. Games from New or Load used
-  to stay closed until you opened Invite friends. Invite only is remembered, on or off, from one game to the next.
+- With Invite only off, friends can click Join on you in any game you host, from the moment it starts. New games, and saves no
+  friend had played yet, used to stay closed until you opened Invite friends. Invite only stays how you left it.
 - The first-days guide has a step on stockpiles, after your first sale: build one, choose what goes in it and fill it up. Guides
   already going carry on from where they are.
 

@@ -172,9 +172,9 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 		"stock":
 			_mark_stock(state)
 		"choose_pile":
-			_mark_nearest(state, func(_id, build): return build.what == Things.BLANK_PILE)
+			_mark_choose_pile(state, was)
 		"pile_up":
-			_mark_pile_up(state)
+			_mark_pile_up(state, was)
 		"applicant":
 			at = _main.above_speaker(state.get("applicant", {}).get("id", 0))
 		"farmer":
@@ -599,8 +599,19 @@ func _mark_stock(state: Dictionary) -> void:
 	_mark_nearest(state, func(id, _build): return id in storage)
 
 
+# One that's for nothing yet, or somewhere for another if it's been taken down.
+func _mark_choose_pile(state: Dictionary, was: Dictionary) -> void:
+	if not Tutorial.has_pile(state):
+		_mark_build(state, Things.BLANK_PILE, was)
+	else:
+		_mark_nearest(state, func(_id, build): return build.what == Things.BLANK_PILE)
+
+
 # The stockpile, once I've some of what it's for. It goes in from my backpack too, so it needn't be in my hand.
-func _mark_pile_up(state: Dictionary) -> void:
+func _mark_pile_up(state: Dictionary, was: Dictionary) -> void:
+	if Tutorial.piled_goods(state).is_empty():
+		_mark_choose_pile(state, was)
+		return
 	if _main.panel != null or _main.build_mode.is_on:
 		return
 	var goods := Tutorial.piled_goods(state)

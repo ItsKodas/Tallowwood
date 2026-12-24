@@ -634,17 +634,23 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say(FIRST_TIME % _asked_look.name, SOON)
 	if Session.me != _asked_look.name:
 		news.say("You're %s here." % Session.me, SOON)
-	# Only people from other PCs: a save played by two of mine is still played alone.
-	var has_friends: bool = _way != Opening.COOP and not Session.friends_in(Session.tokens(), _mine()).is_empty()
-	var is_for_friends: bool = has_friends or _way != Opening.COOP and not Session.invite_only and Session.is_saved()
-	if Session.is_host() and is_for_friends and not Session.is_open():
-		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
-		_is_stuck = true
-		_until_open = OPEN_AGAIN_SECONDS
+	if _way != Opening.COOP:
+		_look_if_stuck()
 	if Session.is_open() and router != null:
 		news.say(ConnectWords.ASKING_ROUTER, SOON)
 	if not Session.is_host() and Session.state.place_name != "":
 		news.say("Welcome to %s" % Session.state.place_name)
+
+
+# Whether friends should be able to join what I host and can't, as something else has the port. Then I'm told, and it's tried again
+# every so often. Only people from other PCs count as friends: a save played by two of mine is still played alone.
+func _look_if_stuck() -> void:
+	var is_for_friends: bool = Session.is_host() and Session.is_saved() and (not Session.invite_only or not Session.friends_in(Session.tokens(), _mine()).is_empty())
+	var was := _is_stuck
+	_is_stuck = is_for_friends and not Session.is_open()
+	if _is_stuck and not was:
+		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
+		_until_open = OPEN_AGAIN_SECONDS
 
 
 # Once a night, if I'm still out when everyone at the stop has gone to bed.
@@ -780,6 +786,8 @@ func discord_now() -> Dictionary:
 # Steam and Discord are told on the next frame, so a Join button goes, or comes, straight away.
 func _on_invite_only_changed() -> void:
 	_until_discord = 0.0
+	if Session.is_in():
+		_look_if_stuck()
 
 
 # For SteamWire.presence_for: what Discord's told, and who Join points at.

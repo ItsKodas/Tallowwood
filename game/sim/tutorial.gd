@@ -94,7 +94,7 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "stocked", "words": "With wood or stone in hand, right click the crate", "needs": ["box_sells", "crate"], "mark": {"does": "stock"}},
 		{"id": "sold", "words": "Wait for a driver to buy something", "needs": ["sign", "stocked"],
 			"tip": "Hold {use_facing} at the crate to put in more of what's there. Keep holding and it does storage nearby too."}]},
-	{"id": "stockpile", "title": "Start a stockpile", "about": "A stockpile holds heaps of one bulky thing, like wood or stone. Building and benches nearby use what's in it, and shops never sell it.", "tasks": [
+	{"id": "stockpile", "title": "Start a stockpile", "about": "A stockpile holds heaps of one bulky thing, like wood or stone. Building and benches nearby use what's in it, and drivers can't buy from it.", "tasks": [
 		{"id": "pile", "words": "Build a stockpile near the workbench, from Storage", "mark": {"does": "build", "what": Things.BLANK_PILE}},
 		{"id": "pile_for", "words": "Choose what goes in it, when it asks or by clicking it. Wood's a good start", "needs": ["pile"], "mark": {"does": "choose_pile"},
 			"tip": "You can change what it's for whenever it's empty."},
@@ -557,10 +557,14 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 				return QUIET
 			if task.id == "stocked":
 				return _hand_line(state, STOCK, name)
-		"piled":
+		"pile_for", "piled":
 			var goods := piled_goods(state)
-			if not goods.is_empty() and Carry.count(state.people.get(name, {}), goods[0]) == 0 and not is_carried(state, goods):
-				return "You need some %s to put in it." % _word(goods[0])
+			if not has_pile(state):
+				return "There's no stockpile now. Build another."
+			if task.id == "piled" and goods.is_empty():
+				return "It's not for anything yet. Click it and choose."
+			if task.id == "piled" and not is_carried(state, goods):
+				return "You need some %s to put in it. Or click it to change what it's for." % _word(goods[0])
 		"came":
 			if not _is_built(state, "help_wanted"):
 				return "There's no Help Wanted sign now. Build another."
@@ -922,6 +926,11 @@ static func _is_built(state: Dictionary, what: String) -> bool:
 # Whether a build's one of these. The one stockpile there is to build turns into another kind once someone chooses what goes in it.
 static func is_a(built: String, what: String) -> bool:
 	return built == what or what == Things.BLANK_PILE and Things.BUILDS.has(built) and Things.is_stockpile(built)
+
+
+# Whether there's a stockpile of any kind, built, half built or planned.
+static func has_pile(state: Dictionary) -> bool:
+	return (state.builds.values() + state.get("wanted", {}).values()).any(func(one): return is_a(one.get("what", ""), Things.BLANK_PILE))
 
 
 # What the finished stockpiles are for, in the order they went up.
