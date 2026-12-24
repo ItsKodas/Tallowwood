@@ -576,10 +576,11 @@ func landing(landed: Array, reached: Dictionary) -> Vector2:
 	var home := _home()
 	var blocked := home.in_the_way()
 	var others: Array = home.spots_here() + landed
-	for i in Plot.SIZE.x - 2:
-		var spot := Walking.way_out(home_spot(home.state, i), blocked)
-		if reached.has(Vector2i(spot.floor())) and others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
-			return spot
+	for off: Vector2 in [Vector2.ZERO, Vector2.UP]:
+		for i in Plot.SIZE.x - 2:
+			var spot := Walking.way_out(home_spot(home.state, i) + off, blocked)
+			if reached.has(Vector2i(spot.floor())) and others.all(func(other: Vector2) -> bool: return other.distance_to(spot) >= LANDS_APART):
+				return spot
 	return Walking.way_out(home_spot(home.state, 0) + Vector2.UP, blocked)
 
 
