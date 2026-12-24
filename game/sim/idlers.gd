@@ -9,10 +9,10 @@ const IDLE_AFTER := 10.0
 const STIRS := 0.15
 # Someone nudged is a moment getting there, longer over a slow connection, and that isn't them stirring.
 const SETTLES := 1.5
-# How far they're nudged, the least that's worth it, and how close to where staff stand is in the way.
+# How far they're nudged, how close to where staff stand is in the way, and the least that's clear of it.
 const STEPS_ASIDE := 1.0
-const LEAST := 0.6
 const IN_THE_WAY := 0.75
+const LEAST := 0.8
 # With nowhere to nudge them to, or a nudge that came to nothing, it's this long before the next.
 const RESTS := 5.0
 const SAYS := ["'Scuse me!", "Just squeezing past!", "Coming through!", "Mind if I get in there?"]
@@ -57,7 +57,7 @@ func did_something(name: String) -> void:
 		_stood[name].still = 0.0
 
 
-# What their own PC says they're busy with: a tool in their hands counts, and only having crafting open doesn't.
+# What their own PC says they're busy with: using a tool counts, and only having crafting open doesn't.
 func heard_working(name: String, work: String) -> void:
 	if not work in ["", Messages.THINKS]:
 		did_something(name)
@@ -80,7 +80,7 @@ func nudge_from(spot: Vector2, build: Dictionary, walker: Dictionary) -> void:
 		if not is_idle(name) or one.rests > 0.0 or not _is_on_their_feet(name) or home.spot_of(name).distance_to(spot) >= IN_THE_WAY:
 			continue
 		one.rests = RESTS
-		var to: Variant = _aside(home.spot_of(name), spot, build)
+		var to: Variant = _aside(home.spot_of(name), spot, build, walker)
 		if to == null:
 			continue
 		one.settles = SETTLES
@@ -89,8 +89,8 @@ func nudge_from(spot: Vector2, build: Dictionary, walker: Dictionary) -> void:
 
 
 # Where to nudge someone to: a step off, somewhere they could walk straight to, clear of where the walker stands and of where
-# anyone serves at another till. Beside the build before out behind it. Null if there's nowhere.
-func _aside(from: Vector2, spot: Vector2, build: Dictionary) -> Variant:
+# anyone serves at another till or another of the staff is working. Beside the build before out behind it. Null if there's nowhere.
+func _aside(from: Vector2, spot: Vector2, build: Dictionary, walker: Dictionary) -> Variant:
 	var home := _home()
 	var blocked := home.in_the_way()
 	var back := (spot - Plot.middle_of(build)).normalized()
@@ -100,7 +100,7 @@ func _aside(from: Vector2, spot: Vector2, build: Dictionary) -> Variant:
 		var way := Vector2.from_angle(TAU * i / 8.0)
 		var to := Larks.lands_at(spot, way, STEPS_ASIDE, blocked) if Walking.is_free(spot, blocked) else Larks.lands_at(from, way, STEPS_ASIDE, blocked)
 		var clear := to.distance_to(spot)
-		if clear < LEAST or _is_someones_post(to, build):
+		if clear < LEAST or _is_someones_post(to, build, walker):
 			continue
 		# As far off as a whole step, then beside it, then the side of it they're on already.
 		var score := minf(clear, STEPS_ASIDE) * 4.0 - absf(way.dot(back)) + 0.5 * way.dot(from - spot)
@@ -110,8 +110,10 @@ func _aside(from: Vector2, spot: Vector2, build: Dictionary) -> Variant:
 	return best
 
 
-func _is_someones_post(at: Vector2, not_this: Dictionary) -> bool:
+func _is_someones_post(at: Vector2, not_this: Dictionary, not_them: Dictionary) -> bool:
 	var state := _home().state
+	if _home().staff.walkers.any(func(one): return one.id != not_them.id and one.doing == "at_post" and one.at.distance_to(at) < IN_THE_WAY):
+		return true
 	for build: Dictionary in state.builds.values():
 		if build.what in ["counter", "bell"] and build.left <= 0 and Plot.middle_of(build) != Plot.middle_of(not_this) and Plot.middle_of(build).distance_to(at) < 3.0 \
 				and Dishes.is_serving_spot(state, build) and Dishes.is_behind(state, build, at):
