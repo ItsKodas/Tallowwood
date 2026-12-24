@@ -63,6 +63,7 @@ var _people_edge := _over_all(preload("res://view/people_edge.gdshader"), Materi
 var _has_drawn_edge := false
 var _flash := ColorRect.new()
 var _finish := ColorRect.new()
+var _chunky_finish := ShaderMaterial.new()
 var _each_unit := 20.0
 var _zoom := ZOOMS.find(START)
 var _left_over := Vector2.ZERO
@@ -74,6 +75,14 @@ var _above := 0.0
 var _above_turn := 0
 # Whether it's what I'd see with my own eyes: the console's fpv.
 var is_first_person := false
+# Off, the world's drawn at the window's own size, in all its colours: the console's hd. Words and panels stay as they are.
+var is_chunky := true:
+	set(value):
+		if is_chunky != value:
+			is_chunky = value
+			_change_dots()
+# How many of the window's pixels each of the picture's is across.
+var _shrink := SHRINK
 var _outline := _over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN)
 
 
@@ -244,14 +253,14 @@ func look_at_spot(spot: Vector3) -> void:
 
 # How far the picture's gone, in small pixels right and up, for the patterns that stay with the ground.
 func _scroll(scrolled: Vector2) -> void:
-	for layer in [_rain.material_override, _open_rain.material, _finish.material]:
+	for layer in [_rain.material_override, _open_rain.material, _chunky_finish]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	# The same for the light at night, on every surface. See night.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
 
 
 func _put_picture() -> void:
-	var each := SHRINK * _window_scale()
+	var each := _shrink * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each
 
@@ -325,7 +334,7 @@ func on_level(at: Vector2, high: float) -> Vector2:
 
 # Where something in the world is in the window, for putting text on it.
 func on_screen(spot: Vector3) -> Vector2:
-	return position + _camera.unproject_position(spot) * SHRINK * _window_scale()
+	return position + _camera.unproject_position(spot) * _shrink * _window_scale()
 
 
 # Where something's heard from, across the window. In first person what's behind me has no place in it, but it's still to one side of me.
@@ -338,7 +347,7 @@ func heard_at(spot: Vector3) -> Vector2:
 
 # The other way: the spot on the ground under a place in the window, on the map.
 func on_ground(at: Vector2) -> Vector2:
-	var seen := (at - position) / (SHRINK * _window_scale())
+	var seen := (at - position) / (_shrink * _window_scale())
 	var from := _camera.project_ray_origin(seen)
 	var towards := _camera.project_ray_normal(seen)
 	var ground := from - towards * from.y / towards.y
@@ -347,7 +356,7 @@ func on_ground(at: Vector2) -> Vector2:
 
 # The line from the camera through a place in the window: [from, towards].
 func line_through(at: Vector2) -> Array:
-	var seen := (at - position) / (SHRINK * _window_scale())
+	var seen := (at - position) / (_shrink * _window_scale())
 	return [_camera.project_ray_origin(seen), _camera.project_ray_normal(seen)]
 
 
@@ -374,21 +383,43 @@ func view_height() -> float:
 
 # How big something a unit high is in the window.
 func unit() -> float:
-	return _each_unit * SHRINK * _window_scale()
+	return _each_unit * _shrink * _window_scale()
 
 
 func _fit() -> void:
 	var window := get_window().size
-	var small := Vector2i((Vector2(window) / SHRINK).ceil()) + Vector2i.ONE * SPARE * 2
+	var small := Vector2i((Vector2(window) / _shrink).ceil()) + Vector2i.ONE * SPARE * 2
 	world.size = small.max(Vector2i.ONE * 16)
 	_walls.size = world.size
 	_walls_picture.size = world.size
-	_each_unit = _above if is_for_map() else Iso.pixels_per_unit(window.y / SHRINK, zooms()[_zoom], is_square())
+	# As much of the land either way, however many dots it's drawn with.
+	_each_unit = (_above if is_for_map() else Iso.pixels_per_unit(window.y / SHRINK, zooms()[_zoom], is_square())) * SHRINK / _shrink
 	_camera.size = world.size.y / _each_unit
 	_walls_camera.size = _camera.size
 	_finish.size = world.size
 	_flash.size = world.size
 	_open_rain.size = world.size
+
+
+func _fine_finish() -> ShaderMaterial:
+	return Blocks.keep("fine finish", func() -> ShaderMaterial:
+		var out := ShaderMaterial.new()
+		out.shader = preload("res://view/fine_finish.gdshader")
+		out.set_shader_parameter("soft_color", Palette.soft_colors(Palette.GREENS))
+		return out)
+
+
+func _change_dots() -> void:
+	_shrink = SHRINK if is_chunky else 1
+	RenderingServer.global_shader_parameter_set("dots_across", float(SHRINK) / _shrink)
+	_finish.material = _chunky_finish if is_chunky else _fine_finish()
+	# Not the walls' own picture: walls_over.gdshader needs its edges clean.
+	world.msaa_3d = Viewport.MSAA_DISABLED if is_chunky else Viewport.MSAA_4X
+	if is_inside_tree():
+		_fit()
+	# It's a new size, so it's empty until it's drawn, even while it's not being kept up.
+	if world.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		world.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.
@@ -414,7 +445,7 @@ func _add_flat_layers() -> void:
 	var layer := CanvasLayer.new()
 	world.add_child(layer)
 	_finish.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_finish.material = ShaderMaterial.new()
+	_finish.material = _chunky_finish
 	_finish.material.shader = preload("res://view/finish.gdshader")
 	_finish.material.set_shader_parameter("nearest_color", Palette.kept_colors(Palette.GREENS))
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE

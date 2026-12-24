@@ -137,6 +137,11 @@ static func eaves() -> ShaderMaterial:
 	return keep("eaves", _hanging.bind(preload("res://view/block.gdshader")))
 
 
+# What's up under a roof from in the room: the back of its ends, and what a lamp hangs by. See lining.gdshader.
+static func lining() -> ShaderMaterial:
+	return keep("lining", _shaded.bind(preload("res://view/lining.gdshader")))
+
+
 static func _hanging(shader: Shader) -> ShaderMaterial:
 	var out := _shaded(shader)
 	out.set_shader_parameter("over_from", 1.4)

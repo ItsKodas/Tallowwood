@@ -68,6 +68,11 @@ bool under_roof(vec3 spot) {
 	return texelFetch(roofed, cell, 0).r > 0.5;
 }
 
+// The same spot no higher than the walls, so what's up under a roof is lit as the room is. Only first person sees any of it.
+vec3 in_room(vec3 spot) {
+	return vec3(spot.x, min(spot.y, ROOFED_TO - 0.05), spot.z);
+}
+
 // Which room a spot's in, or 0 for outside, over the roof too.
 float room_at(vec3 spot) {
 	return under_roof(spot) ? texelFetch(roofed, ivec2(floor(spot.xz)), 0).g : 0.0;

@@ -3,6 +3,8 @@
 // Seconds, like TIME, but it stops while the game's paused. See Main._hold_still.
 global uniform float land_clock;
 uniform vec2 scrolled;
+// See PixelScreen.is_chunky. The streaks stay as big as they were.
+global uniform float dots_across;
 uniform float strength = 0.0;
 // How many streaks fall, from 0 to 1.
 uniform float density = 1.0;
@@ -22,7 +24,7 @@ float hash(vec2 p) {
 // How solid the rain is at a small pixel of the picture, counted from its top left. Slanting streaks, a pixel wide, and splashes where they
 // land. Light rain has fewer streaks, not fainter ones, or the game's few colors would lose them.
 float rain_at(vec2 pixel) {
-	vec2 at = floor(pixel) + floor(vec2(scrolled.x, -scrolled.y));
+	vec2 at = floor((floor(pixel) + floor(vec2(scrolled.x, -scrolled.y))) / dots_across);
 	float alpha = 0.0;
 	for (int layer = 0; layer < 2; layer++) {
 		float depth = float(layer);
