@@ -8,7 +8,7 @@ extends RefCounted
 # Places are named as in Edges, from the shack's top left tile, so it's still found after it's been moved.
 
 const SIZE := Vector2i(5, 3)
-# A tile between it and the starter tank, close enough that rain off its roof runs in.
+# A tile between it and the starter tank, so there's a short pipe to lay.
 const CELL := Vector2i(33, 2)
 # In the middle of the front, facing the highway.
 const WINDOW := Vector2i(5, 0)

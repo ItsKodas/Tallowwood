@@ -6,8 +6,7 @@ extends RefCounted
 
 const NOBODY := "Nobody to work it. It needs a Farmhand."
 const OUT_OF := "Out of %s."
-const NO_WATER := "No water in any tank."
-const NO_TANK := "No tank or pond to get water from."
+const NO_TANK := "No tank, tap or pond to get water from."
 const CLEAR_ONE := "1 tile needs clearing first."
 const CLEAR := "%d tiles need clearing first."
 const NO_ROOM := "No room for %s. Add a crate, or set one to Produce."
@@ -128,15 +127,7 @@ static func running_low(state: Dictionary) -> Array:
 
 
 static func _why_dry(state: Dictionary) -> String:
-	var why := NO_TANK
-	for build: Dictionary in state.builds.values():
-		if build.get("left", 0) > 0:
-			continue
-		if build.what == "pond" or build.what == "tank" and build.get("water", 0) > 0:
-			return ""
-		if build.what == "tank":
-			why = NO_WATER
-	return why
+	return "" if state.builds.keys().any(func(id: int) -> bool: return Water.fills_cans(state, id)) else NO_TANK
 
 
 # How many of its tiles staff can't dig until something's cleared. They cut long grass themselves: see Planting.can_dig.

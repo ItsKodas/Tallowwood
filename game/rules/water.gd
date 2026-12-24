@@ -1,22 +1,30 @@
 class_name Water
 extends RefCounted
 
-# Rain, tanks and sprinklers. What the weather gives is worked out from the save's number and the day, as in Weather, so nothing
-# about the rain is saved: a tank only keeps what's in it.
+# Rain, the tank and sprinklers. Every stop has one tank, which came with the land: it can't be taken down, only moved. Rain gets to
+# it off the roofs joined to it by pipe, and water gets to sprinklers and taps the same way (Pipes). What the weather gives is worked out
+# from the save's number and the day, as in Weather, so all that's kept about rain is how much of today's the tank has had: state.rain,
+# {day, to, part}. part is the bit of a tile's water left over.
 
-# How many tiles a can, a copper one and a full tank each water.
+const TANK := "tank"
+# How many tiles a can and a copper one each water.
 const CAN_HOLDS := 10
 const COPPER_CAN_HOLDS := 20
-const TANK_HOLDS := 100
+# The sizes a tank comes in, smallest first, as its size field, from 0. All take up the same tiles.
+const TANKS := [
+	{"name": "Old timber tank", "holds": 500},
+	{"name": "Corrugated tank", "holds": 1500},
+	{"name": "Concrete tank", "holds": 4000},
+	{"name": "Steel tower", "holds": 10000},
+]
 # Tiles of water a tank gets for each hour of light rain: a little off its own lid, and more for each tile of roof it
 # catches the rain off. Heavy rain gives twice as much.
 const LID_FILLS := 1.0
 const ROOF_FILLS := 0.5
 const HEAVY_TIMES := 2.0
-# Rain off a roof runs into a tank this close to it, as if a pipe ran down from the gutter.
-const CATCHES_WITHIN := 2.0
-# How far from a sprinkler to the nearest part of a tank that it can still draw from.
-const HOSE := 8.0
+# How many hours of rain fall by bedtime, 11 pm, on a day, taking one with another, with heavy ones counted HEAVY_TIMES. Counted over
+# 10,000 days of Weather.
+const RAIN_A_DAY := 1.9
 # How far off a row of tiles can be watered with Shift and drag, in tiles. Past that, walk to the beds.
 const ROW_REACH := 5.0
 # Days without water before a crop wilts and before it dies.
@@ -40,9 +48,42 @@ const SPRINKLES_WIDE: Array[Vector2i] = [
 ]
 const SPRINKLERS := ["sprinkler", "wide_sprinkler"]
 
-const NO_TANK := "No tank within 8 tiles."
-const TANK_DRY := "Its tank is dry. Rain off a roof beside it, or a can, fills it."
+const TANK_DRY := "The tank's dry. It needs rain, and more roof joined to it."
+const STAYS := "The tank stays, but you can move it."
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+
+# The tank's number, or 0 with none.
+static func tank_in(state: Dictionary) -> int:
+	var builds: Dictionary = state.get("builds", {})
+	for id: int in builds:
+		if builds[id].what == TANK:
+			return id
+	return 0
+
+
+static func size_of(tank: Dictionary) -> int:
+	return clampi(tank.get("size", 0), 0, TANKS.size() - 1)
+
+
+static func holds(tank: Dictionary) -> int:
+	return TANKS[size_of(tank)].holds
+
+
+static func tank_name(tank: Dictionary) -> String:
+	return TANKS[size_of(tank)].name
+
+
+# How much is in the tank now, or 0 with none.
+static func level(state: Dictionary) -> int:
+	var id := tank_in(state)
+	return state.builds[id].get("water", 0) if id != 0 else 0
+
+
+# Whether a can can be filled at this: the tank or a pond, always, and a tap that's joined up. None of them ever runs out for a can.
+static func fills_cans(state: Dictionary, id: int) -> bool:
+	var build: Dictionary = state.builds[id]
+	return build.get("left", 0) <= 0 and (build.what in [TANK, "pond"] or build.what == Pipes.TAP and Pipes.is_joined(state, id))
 
 
 # How much water someone can carry: more with a copper can anywhere on them, whichever can they pour from.
@@ -87,15 +128,22 @@ static func has_rained_since(number: int, day: int, until: float, since: float, 
 	return hours.light + hours.heavy > 0.0
 
 
-# How many tiles of water the rain has put in a tank that catches it off this many tiles of roof.
-static func tank_gain(number: int, day: int, until: float, since := Weather.DAY_START, forced: Variant = null, roof := 0.0) -> int:
-	var hours := rain_hours(number, day, until, since, forced)
-	return roundi((hours.light + hours.heavy * HEAVY_TIMES) * fills_an_hour(roof))
+# Tiles of water an hour of light rain puts in the tank: off its own lid, unless it's under a roof, and off every roof joined to it.
+static func fills_an_hour(state: Dictionary) -> float:
+	var id := tank_in(state)
+	if id == 0:
+		return 0.0
+	return (0.0 if is_covered(state, Plot.cells_of(state.builds[id])) else LID_FILLS) + ROOF_FILLS * Pipes.net(state).roof
 
 
-# Tiles of water an hour of light rain gives a tank catching it off this many tiles of roof.
-static func fills_an_hour(roof: float) -> float:
-	return LID_FILLS + ROOF_FILLS * roof
+# About how much the rain brings in a day, taking the wet with the dry.
+static func brings_a_day(state: Dictionary) -> int:
+	return roundi(fills_an_hour(state) * RAIN_A_DAY)
+
+
+# How much everything growing wants in a day without rain.
+static func uses_a_day(state: Dictionary) -> int:
+	return state.soil.values().filter(func(soil: Dictionary) -> bool: return Garden.is_growing(soil, state.day)).size()
 
 
 # Each roof: the tiles under it that join up, side by side.
@@ -120,69 +168,17 @@ static func roofs_of(state: Dictionary) -> Array:
 	return out
 
 
-# Whether rain off this roof runs into a tank here: a tile of it within CATCHES_WITHIN tiles, edge to edge.
-static func catches_off(tank: Dictionary, roof: Array) -> bool:
-	var area := Plot.area(tank)
-	var near := area.grow(ceili(CATCHES_WITHIN) + 1)
-	for cell: Vector2i in roof:
-		if near.has_point(cell) and Plot.apart(Rect2i(cell, Vector2i.ONE), area) <= CATCHES_WITHIN:
-			return true
-	return false
-
-
-# The tanks the rain fills, as {id: tiles of roof it catches the rain off}. Tanks sharing a roof split it evenly. extra is a
-# tank that isn't built yet, being placed, as id -1. Those in leave_out don't share in it, like a tank finished after the rain.
-static func catches(state: Dictionary, extra := {}, leave_out := []) -> Dictionary:
-	var tanks := {}
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what == "tank" and build.get("left", 0) <= 0 and not id in leave_out and not is_covered(state, Plot.cells_of(build)):
-			tanks[id] = build
-	if not extra.is_empty() and not is_covered(state, Plot.cells_of(extra)):
-		tanks[-1] = extra
-	var out := {}
-	for id in tanks:
-		out[id] = 0.0
-	for roof: Array in roofs_of(state):
-		var sharing := tanks.keys().filter(func(id: int) -> bool: return catches_off(tanks[id], roof))
-		for id: int in sharing:
-			out[id] += float(roof.size()) / sharing.size()
-	return out
-
-
-
 # Whether any of these cells is under a roof, so the rain doesn't reach it.
 static func is_covered(state: Dictionary, cells: Array) -> bool:
 	var roofs: Dictionary = state.get("roofs", {})
 	return cells.any(func(cell): return roofs.has(cell))
 
 
-# The finished tanks a sprinkler can draw from, as ids: nearest first, and the lower id if they're the same. Whether they have
-# any water doesn't matter here.
-static func tanks_for(state: Dictionary, sprinkler: Dictionary) -> Array:
-	var from := Plot.middle_of(sprinkler)
-	var found: Array = []
-	for id: int in state.builds:
-		var build: Dictionary = state.builds[id]
-		if build.what != "tank" or build.left > 0:
-			continue
-		var far := Plot.far_from(from, Plot.area(build))
-		if far <= HOSE:
-			found.append([far, id])
-	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0] or (one[0] == other[0] and one[1] < other[1]))
-	return found.map(func(each: Array) -> int: return each[1])
-
-
-# Why a sprinkler isn't working, or "" if it is.
-static func why_idle(state: Dictionary, sprinkler: Dictionary) -> String:
-	var tanks := tanks_for(state, sprinkler)
-	if tanks.is_empty():
-		return NO_TANK
-	for id: int in tanks:
-		var build: Dictionary = state.builds[id]
-		if build.get("water", 0) > 0:
-			return ""
-	return TANK_DRY
+# Why a sprinkler or a tap isn't working, or "" if it is. A tap always gives water once it's joined.
+static func why_idle(state: Dictionary, id: int) -> String:
+	if not Pipes.is_joined(state, id):
+		return Pipes.NOT_JOINED
+	return TANK_DRY if level(state) <= 0 and state.builds[id].what in SPRINKLERS else ""
 
 
 # Whether the soil there looks wet: watered today, or rained on so far today and not under a roof.

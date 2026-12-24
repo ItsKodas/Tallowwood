@@ -1,19 +1,20 @@
 class_name Watering
 extends RefCounted
 
-# The morning step of watering: what the rain, the dry day and the sprinklers do between one day and the next, and filling,
-# pouring and watering with a can, and bare soil wearing away. The host's only, apart from what's static. Nothing here is random,
+# The rain getting to the tank as it falls, the morning step of watering (what the dry day and the sprinklers do between one day and the
+# next), and filling, pouring and watering with a can, laying pipes, and bare soil wearing away. The host's only, apart from what's static. Nothing here is random,
 # so the same land always gives the same morning: which soil wears comes from the land's number, the day and the tile.
 #
 # The water a can holds is kept with the person, as people[name].water, so handing a can over or putting it away doesn't move
 # the water, and two cans hold no more than one. A copper can anywhere on someone lets them carry more (Water.can_holds), and once
 # it leaves them the extra goes with it: see spilt.
 
-const CAN_EMPTY := "The can's empty. Fill it at a tank or a pond."
+const CAN_EMPTY := "The can's empty. Fill it at the tank, a tap or a pond."
 const CAN_FULL := "The can's full."
-const TANK_EMPTY := "The tank's empty."
 const NOTHING_TO_WATER := "Nothing there needs water."
-const POND_WATER := "Pond water can't go in a tank."
+const NOT_FROM_TANK := "Only what came out of the tank can go back in."
+const NO_TANK := "There's no tank to join it to."
+const ALL_JOINED := "That's joined already."
 # One bare tile in this many wears a stage further each night.
 const WEARS := 3
 
@@ -28,38 +29,117 @@ func _home() -> Homestead:
 	return _land.get_ref()
 
 
+# The rain, as it falls.
+
+# What a save says of today's rain, made sound. One from before it was kept has had none of it, as it all used to go in at the end
+# of the day.
+static func mend_rain(state: Dictionary) -> void:
+	var rain: Variant = state.get("rain")
+	if not rain is Dictionary or not rain.get("day") is int or not rain.get("to") is float or not rain.get("part") is float or not is_finite(rain.part):
+		state.rain = {"day": state.day, "to": Weather.DAY_START, "part": 0.0}
+
+
+# Every game hour, once it's struck.
+func step() -> void:
+	var state := _home().state
+	if state.rain.day != state.day or floori(state.hour) > floori(state.rain.to):
+		catch_rain(state.hour)
+
+
+# What's fallen since last time, up to this hour today, goes into the tank off everything that's joined to it now. What there's no room
+# for spills.
+func catch_rain(until: float) -> void:
+	var land := _home()
+	var state := land.state
+	var had: Dictionary = state.rain if state.rain.day == state.day else {"day": state.day, "to": Weather.DAY_START, "part": state.rain.part}
+	var id := Water.tank_in(state)
+	var hours := Water.rain_hours(state.number, state.day, until, had.to, Weather.forced_in(state))
+	var now := {"day": state.day, "to": maxf(until, had.to), "part": had.part}
+	if id == 0 or hours.light + hours.heavy <= 0.0:
+		# Nothing anyone else needs to hear of.
+		state.rain = now
+		return
+	var falls: float = (hours.light + hours.heavy * Water.HEAVY_TIMES) * Water.fills_an_hour(state) + had.part
+	var level := Water.level(state)
+	var holds := Water.holds(state.builds[id])
+	var water := mini(level + floori(falls), holds)
+	now.part = 0.0 if water >= holds else falls - floorf(falls)
+	land.change({"do": "rain", "id": id, "water": water, "rain": now})
+
+
+# Pipes.
+
+func pipe(name: String, cells: Array, is_on: bool) -> String:
+	var why := Pipes.why_not_lay(cells)
+	if why != "":
+		return why
+	var pipes: Dictionary = _home().state.pipes
+	_lay(name, cells.filter(func(cell: Vector2i) -> bool: return pipes.has(cell) != is_on), is_on)
+	return ""
+
+
+# Joins these up to the tank, or everything there is with none.
+func join_up(name: String, ids: Array) -> String:
+	var state := _home().state
+	if ids.size() > Pipes.MOST_AT_ONCE or not ids.all(func(id: Variant) -> bool: return id is int):
+		return Homestead.NONSENSE
+	if Water.tank_in(state) == 0:
+		return NO_TANK
+	var wants := Pipes.left_out(state, true) + Pipes.planned_left_out(state)
+	var cells := Pipes.way_to_all(state, wants if ids.is_empty() else ids.filter(func(id: int) -> bool: return id in wants), ids.is_empty())
+	if cells.is_empty():
+		return ALL_JOINED
+	_lay(name, cells, true)
+	return ""
+
+
+# What was joined to the tank stays joined once it's moved from was.
+func after_tank_moved(was: Dictionary) -> void:
+	_lay("", Pipes.way_after_move(_home().state, was), true)
+
+
+# And something that takes water that was joined, once it's been moved.
+func after_moved(id: int) -> void:
+	_lay("", Pipes.way_to_all(_home().state, [id]), true)
+
+
+# The tiles of these that are under a roof joined to the tank, asked before they're moved.
+func joined_of(cells: Array) -> Array:
+	var out := []
+	for roof: Dictionary in Pipes.net(_home().state).roofs:
+		if roof.is_joined:
+			out += roof.cells.filter(func(cell: Vector2i) -> bool: return cell in cells)
+	return out
+
+
+# And afterwards, by how far they went, so a building that's moved still fills the tank.
+func after_roofs_moved(cells: Array, off: Vector2i) -> void:
+	if cells.is_empty():
+		return
+	var state := _home().state
+	var goals := []
+	for roof: Dictionary in Pipes.net(state).roofs:
+		if not roof.is_joined and cells.any(func(cell: Vector2i) -> bool: return cell + off in roof.cells):
+			goals.append(Pipes.goals_of_roof(roof.cells))
+	_lay("", Pipes.lay_to(state, goals), true)
+
+
+func _lay(name: String, cells: Array, is_on: bool) -> void:
+	if not cells.is_empty():
+		_home().change({"do": "pipes", "cells": cells, "is_on": is_on, "by": name})
+
+
+# The morning.
+
 # Run as a day ends, with state.day still the day that's ending. ended is the hour it ended at, and been_here is everyone who
 # was on the land at any point today. Sends one change for all of it, if anything changed.
 func morning(ended: float, been_here: Array) -> void:
+	catch_rain(ended)
 	var land := _home()
 	var state: Dictionary = land.state
 	var day: int = state.day
 	var number: int = state.number
-	var forced: Variant = Weather.forced_in(state)
-	var rained := Water.has_rained(number, day, ended, forced)
-
-	# The tanks the rain fills.
-	var ids: Array = state.builds.keys()
-	ids.sort()
-	var levels := {}
-	var tanks := {}
-	# A tank finished after the rain had none of it, so it doesn't share in a roof's.
-	var dry := ids.filter(func(id: int) -> bool:
-		var build: Dictionary = state.builds[id]
-		return build.what == "tank" and build.get("done_day", -1) == day and build.has("done_hour") and not Water.has_rained_since(number, day, ended, build.done_hour, forced))
-	var roof := Water.catches(state, {}, dry)
-	for id: int in ids:
-		var build: Dictionary = state.builds[id]
-		if build.what != "tank":
-			continue
-		var was: int = build.get("water", 0)
-		levels[id] = was
-		if build.left > 0 or Water.is_covered(state, Plot.cells_of(build)):
-			continue
-		var since: float = build.done_hour if build.get("done_day", -1) == day and build.has("done_hour") else Weather.DAY_START
-		levels[id] = mini(was + Water.tank_gain(number, day, ended, since, forced, roof.get(id, 0.0)), Water.TANK_HOLDS)
-		if levels[id] != was:
-			tanks[id] = levels[id]
+	var rained := Water.has_rained(number, day, ended, Weather.forced_in(state))
 
 	# The crops: watered, rained on, or left to wait.
 	var soils := {}
@@ -71,28 +151,24 @@ func morning(ended: float, been_here: Array) -> void:
 		if after != soil:
 			soils[cell] = after
 
-	# The sprinklers water tomorrow's crops, from the tanks that are left.
+	# The sprinklers joined to the tank water tomorrow's crops, for as long as there's water in it.
 	var tomorrow := day + 1
+	var tank := Water.tank_in(state)
+	var level := Water.level(state)
+	var ids: Array = Pipes.net(state).builds.keys()
+	ids.sort()
 	for id: int in ids:
 		var sprinkler: Dictionary = state.builds[id]
 		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
 			continue
-		var from: Vector2i = sprinkler.cell
-		var sources: Array = Water.tanks_for(state, sprinkler)
 		for offset in Water.sprinkles(sprinkler.what):
-			var cell: Vector2i = from + offset
+			var cell: Vector2i = sprinkler.cell + offset
 			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
 			if soil.is_empty() or not Garden.is_growing(soil, tomorrow) or soil.get("watered", -1) == tomorrow:
 				continue
-			var from_tank := -1
-			for tank: int in sources:
-				if levels[tank] > 0:
-					from_tank = tank
-					break
-			if from_tank < 0:
+			if level <= 0:
 				break
-			levels[from_tank] -= 1
-			tanks[from_tank] = levels[from_tank]
+			level -= 1
 			var wet := soil.duplicate()
 			wet.watered = tomorrow
 			soils[cell] = wet
@@ -103,10 +179,7 @@ func morning(ended: float, been_here: Array) -> void:
 		if not Garden.is_planted(soil) and wears(number, day, cell):
 			soils[cell] = Garden.wear(soil)
 
-	# A tank that ended where it began has nothing to tell.
-	for id: int in tanks.keys():
-		if tanks[id] == state.builds[id].get("water", 0):
-			tanks.erase(id)
+	var tanks := {tank: level} if level != Water.level(state) else {}
 	if not soils.is_empty() or not tanks.is_empty():
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
 
@@ -116,23 +189,23 @@ static func wears(number: int, day: int, cell: Vector2i) -> bool:
 	return hash([number, day, cell]) % WEARS == 0
 
 
-# Waters seeds that have just gone in where a finished sprinkler reaches, out of its nearest tank with any. Gives whether one did.
+# Waters seeds that have just gone in where a finished sprinkler joined to the tank reaches, if there's any in it. Gives whether one did.
 func sprinkle(cell: Vector2i) -> bool:
 	var land := _home()
-	for id: int in land.state.builds:
-		var sprinkler: Dictionary = land.state.builds[id]
-		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0 or not (cell - sprinkler.cell) in Water.sprinkles(sprinkler.what):
-			continue
-		for tank: int in Water.tanks_for(land.state, sprinkler):
-			var level: int = land.state.builds[tank].get("water", 0)
-			if level > 0:
-				land.set_build(tank, {"water": level - 1})
-				return true
+	var state := land.state
+	var level := Water.level(state)
+	if level <= 0:
+		return false
+	for id: int in Pipes.net(state).builds:
+		var sprinkler: Dictionary = state.builds[id]
+		if sprinkler.what in Water.SPRINKLERS and sprinkler.left <= 0 and (cell - sprinkler.cell) in Water.sprinkles(sprinkler.what):
+			land.set_build(Water.tank_in(state), {"water": level - 1})
+			return true
 	return false
 
 
 # A person's water from a save, put right: 0 if it's missing or makes no sense, and never more than their can holds. pond is how
-# much of it came from a pond, which can't go in a tank. Older saves have none.
+# much of it didn't come out of the tank, so can't go back in: from a pond, or what a dry tank gave. Older saves have none.
 static func fill_in(person: Dictionary) -> void:
 	var water: Variant = person.get("water")
 	person.water = clampi(water, 0, Water.can_holds(person)) if water is int else 0
@@ -141,7 +214,7 @@ static func fill_in(person: Dictionary) -> void:
 
 
 # What's in someone's can once they've put some on the garden. Pond water goes first, so as much tank water as can be is kept
-# to go back in a tank.
+# to go back in the tank.
 static func after_watering(person: Dictionary, used: int) -> Dictionary:
 	var water: int = person.get("water", 0)
 	var pond: int = person.get("pond", 0)
@@ -158,42 +231,39 @@ static func spilt(person: Dictionary) -> Dictionary:
 	return person if over <= 0 else person.merged(after_watering(person, over), true)
 
 
-# The can in their hand, from a tank or a pond. A tank gives what it has, and a pond never runs dry. Filling and pouring both
-# send poured, which is only news, so anyone near hears the water.
+# The can in their hand, from the tank, a tap joined to it, or a pond. It always fills: once the tank's dry, the rest only counts as a
+# pond's does, so nobody can fill the tank from nothing. Filling and pouring both send poured, which is only news, so anyone near hears the water.
 func fill(name: String, id: int, slot: int) -> String:
 	var land := _home()
+	var state := land.state
 	if not _is_can(name, slot):
 		return Homestead.NONSENSE
-	var why := _why_not_use(name, id, ["tank", "pond"])
+	var why := _why_not_use(name, id, [Water.TANK, Pipes.TAP, "pond"])
 	if why != "":
 		return why
-	var has: int = land.state.people[name].water
-	var most := Water.can_holds(land.state.people[name])
-	if has >= most:
+	if not Water.fills_cans(state, id):
+		return Pipes.NOT_JOINED
+	var person: Dictionary = state.people[name]
+	var has: int = person.water
+	var gets := Water.can_holds(person) - has
+	if gets <= 0:
 		return CAN_FULL
-	var build: Dictionary = land.state.builds[id]
-	var gets := most - has
-	if build.what == "tank":
-		var level: int = build.get("water", 0)
-		if level <= 0:
-			return TANK_EMPTY
-		gets = mini(gets, level)
-		land.set_build(id, {"water": level - gets})
-		land.set_person(name, {"water": has + gets})
-	else:
-		var pond: int = land.state.people[name].get("pond", 0)
-		land.set_person(name, {"water": has + gets, "pond": pond + gets})
+	var level := Water.level(state)
+	var from_tank := 0 if state.builds[id].what == "pond" else mini(gets, level)
+	if from_tank > 0:
+		land.set_build(Water.tank_in(state), {"water": level - from_tank})
+	land.set_person(name, {"water": has + gets, "pond": int(person.get("pond", 0)) + gets - from_tank})
 	land.change({"do": "poured", "by": name, "id": id})
 	return ""
 
 
-# Empties the can in their hand into a tank, as much as fits. Only water that came from a tank goes in: pond water stays in the
+# Empties the can in their hand into the tank, as much as fits. Only water that came out of it goes back in: the rest stays in the
 # can, so a pond can't stand in for the rain.
 func pour(name: String, id: int, slot: int) -> String:
 	var land := _home()
 	if not _is_can(name, slot):
 		return Homestead.NONSENSE
-	var why := _why_not_use(name, id, ["tank"])
+	var why := _why_not_use(name, id, [Water.TANK])
 	if why != "":
 		return why
 	var has: int = land.state.people[name].water
@@ -201,9 +271,9 @@ func pour(name: String, id: int, slot: int) -> String:
 		return CAN_EMPTY
 	var pond: int = land.state.people[name].get("pond", 0)
 	if has <= pond:
-		return POND_WATER
-	var level: int = land.state.builds[id].get("water", 0)
-	var goes := mini(has - pond, Water.TANK_HOLDS - level)
+		return NOT_FROM_TANK
+	var level := Water.level(land.state)
+	var goes := mini(has - pond, Water.holds(land.state.builds[id]) - level)
 	if goes <= 0:
 		return Homestead.FULL
 	land.set_build(id, {"water": level + goes})

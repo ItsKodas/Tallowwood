@@ -10,7 +10,7 @@ const NEEDS_WATER := "Water it daily. A dry day sets it back, and %d kill it." %
 const WEARS := "Drag it to your Backpack box to wear it."
 # On a mould that nothing here can use yet, so nobody buys one without knowing.
 const NOT_YET := "No use until your Research gets that far."
-const FILLS := "Fill it at a rainwater tank."
+const FILLS := "Fill it at the tank, or at a tap joined to it."
 # Words from Things.BUILDS any longer than this go on two lines.
 const LONG := 52
 

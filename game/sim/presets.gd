@@ -104,6 +104,7 @@ func build(which: String, player: String) -> Dictionary:
 	_seats()
 	_garden()
 	_lights()
+	_water()
 	_research(about, player)
 	_hire()
 	_sign()
@@ -172,8 +173,6 @@ func _add(place: Dictionary, more := {}) -> int:
 		made.merge({"coins": 0, "notes": []})
 	if RadioDial.is_radio(place.what):
 		made.merge(RadioDial.fields({}))
-	if place.what == "tank":
-		made.water = Water.TANK_HOLDS
 	if place.what in Tills.KINDS:
 		made.till = Tills.only([])
 	made.merge(more, true)
@@ -405,14 +404,23 @@ func _garden() -> void:
 	_rows(11, ["lettuces", "tomatoes", "", "radishes"] + (["pumpkins"] if _has("diner") else []))
 	if not _has("diner"):
 		return
-	_put("tank", Vector2i(53, 11))
+	_put(Pipes.TAP, Vector2i(53, 11))
 	_put("sprinkler", Vector2i(45, 13))
 	_put("sprinkler", Vector2i(49, 13))
 	_lay("fence", Plot.cells(Rect2i(43, 10, 1, 3)) + Plot.cells(Rect2i(43, 14, 1, 3)) + Plot.cells(Rect2i(44, 16, 3, 1)) + Plot.cells(Rect2i(49, 16, 3, 1)))
 	if _has("truckstop"):
 		_rows(17, ["wheat", "wheat", "", "potatoes", "strawberries"])
-		_put("tank", Vector2i(53, 18))
+		_put(Pipes.TAP, Vector2i(53, 18))
 		_put("wide_sprinkler", Vector2i(47, 19))
+
+
+# Every roof, sprinkler and tap joined to the tank, which is full, and a bigger one by the truck stop.
+func _water() -> void:
+	var state := _land.state
+	var id := Water.tank_in(state)
+	var size := 1 if _has("truckstop") else 0
+	_land.set_build(id, {"size": size, "water": Water.TANKS[size].holds})
+	_land.change({"do": "pipes", "cells": Pipes.way_to_all(state, Pipes.left_out(state), true), "is_on": true, "by": ""})
 
 
 # Beds from here back, one crop to a row with "" for a gap to walk along: half's ready to pick and the rest went in yesterday.

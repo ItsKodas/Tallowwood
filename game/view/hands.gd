@@ -119,10 +119,14 @@ const WALLS_WITHIN := 3
 # From the map, only plans can be made. Everything else needs me there.
 # Shift and drag with the watering can waters a row of tiles, no more than my can holds.
 const SPRINKLES := "Waters %d tiles each morning"
-# What a tank gets from an hour of light rain, by the roof it catches it off.
-const OFF_ROOF := "Rain off %d tiles of roof\n%d an hour of rain"
-const NO_ROOF := "No roof beside it\n%d an hour of rain"
-const UNDER_ROOF := "Under a roof, so no rain"
+const TAP_FILLS := "Fills a watering can"
+# What rain brings the tank, one day with another, and what the garden wants of it.
+const TANK_BRINGS := "Your roofs bring about %d a day."
+const NO_ROOF := "No roof's joined to it, so rain brings about %d a day."
+const GARDEN_USES := "The garden uses %d."
+const CLICK_TO_JOIN := "Click to join it up"
+# Where a can's filled.
+const WATER_FROM := ["tank", "pond", "garden_tap"]
 
 # How to take down what's in the way, with the key I have for build mode.
 static func dig_it_up() -> String:
@@ -274,7 +278,7 @@ var _far_mark := MeshInstance3D.new()
 var _box_mark := MeshInstance3D.new()
 # Drawn around the plant or rock I'd hit.
 var _edge := MeshInstance3D.new()
-# Round the tiles a sprinkler waters and the tanks it draws from, while I'm placing one or pointing at it. Made as they're
+# Round the tiles a sprinkler waters, while I'm placing one or pointing at it. Made as they're
 # needed, and kept.
 var _sprinkle_marks: Array[MeshInstance3D] = []
 # The builds outlined now, dotted as the box picked out in build mode is: a till hovered in Y, or the shop storage a till I'm
@@ -293,9 +297,8 @@ var _lay_end := Vector2i(-99, -99)
 # What the drag would do, worked out again only when its end moves: {note, marks, sends, ghosts, why}.
 var _lay_shown := {}
 var _is_plan := false
-# What the tanks catch the rain off, from _catches, and what it was for.
-var _caught := {}
-var _catch_key: Variant = null
+# Laying pipes, while Pipes is picked in build mode.
+var pipes := PipeTool.new()
 var _tank_paint := corner_paint(MARK)
 # The sides it can be used from.
 var _sides := SideMarks.new()
@@ -408,6 +411,7 @@ func stop() -> void:
 	_lay_from = null
 	_hide_hanging()
 	drafting.stop()
+	pipes.stop()
 	_moves_held = false
 	_drag = ""
 	_box_from = null
@@ -657,7 +661,7 @@ func press(is_down: bool) -> void:
 # In the middle of something that can go anywhere on the screen, even behind a panel, or of a box or a move dragged with
 # nothing picked. Esc calls it off.
 func is_dragging() -> bool:
-	return mode == MOVING or drafting.is_dragging() or _row_from != null or _drag in [BOXING, SHIFTING]
+	return mode == MOVING or drafting.is_dragging() or _row_from != null or _drag in [BOXING, SHIFTING] or pipes.is_dragging()
 
 
 # Esc while dragging: a box or a move is called off, and what a move was dragging stays picked out. Anything else is put
@@ -847,6 +851,9 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held in Things.CANS
+	# What's not joined to the tank is joined by a click, and a tap that is fills a can.
+	if build.what in Pipes.TAKERS:
+		return build.left <= 0 and (build.what == Pipes.TAP and held in Things.CANS or not Pipes.has_water(Session.state, build))
 	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
@@ -930,6 +937,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 		_row_from = null
 		_lay_from = null
 		drafting.stop()
+		pipes.stop()
 		_stop_working()
 		# A box dragged onto the tray ends there, as if let go. A move dragged there is called off.
 		if _drag == BOXING:
@@ -995,6 +1003,11 @@ func _step_build_tool() -> void:
 		clear_selection()
 		_drag = ""
 		_step_roof_tool()
+		return
+	if build_tool == BuildMode.PIPES:
+		clear_selection()
+		_drag = ""
+		_step_pipes()
 		return
 	_step_select()
 
@@ -1618,6 +1631,13 @@ func _step_roof_tool() -> void:
 		_say(TOO_FAR_IN_BUILD)
 
 
+# Laying pipes, or rubbing them out. PipesLook draws them, and what's about to change.
+func _step_pipes() -> void:
+	note = pipes.step(Session.state, Vector2i(_ground(_pointer).floor()), _was_pressed, _is_pressed)
+	if _was_pressed and pipes.is_dragging():
+		worker.touched()
+
+
 # A flat ring on the ground, this far out and this wide.
 static func ring_mesh(radius: float, thick := 0.06) -> ArrayMesh:
 	var points := PackedVector3Array()
@@ -2116,10 +2136,10 @@ static func stays_with_me(item: String) -> bool:
 func put_in_at_pointer() -> void:
 	if _folks.is_away():
 		return
-	# With the can in my hand, it goes into a tank, or fills up at a pond.
+	# With the can in my hand, it goes into the tank, or fills up at a pond or a tap.
 	var is_pouring := _folks.held in Things.CANS
-	var id := _build_at_pointer(func(build): return (build.has("slots") or build.what == Bin.WHAT or is_pouring and build.what in ["tank", "pond"]) and build.left <= 0)
-	var is_water: bool = id != 0 and Session.state.builds[id].what in ["tank", "pond"]
+	var id := _build_at_pointer(func(build): return (build.has("slots") or build.what == Bin.WHAT or is_pouring and build.what in WATER_FROM) and build.left <= 0)
+	var is_water: bool = id != 0 and Session.state.builds[id].what in WATER_FROM
 	if in_hand() != null and stays_with_me(in_hand().item) and not is_water:
 		_say(STAYS_WITH_ME if id != 0 and not Things.is_pile(Session.state.builds[id].what) else Homestead.KEEP_TOOLS)
 		return
@@ -2137,7 +2157,7 @@ func put_in_at_pointer() -> void:
 		_say(Homestead.NOTHING_TO_STORE)
 	elif Session.state.builds[id].what == Bin.WHAT:
 		binned.emit(id, slot, Clicks.of_stack(Session.my_bar()[slot].count, false))
-	elif Session.state.builds[id].what == "pond":
+	elif Session.state.builds[id].what in ["pond", Pipes.TAP]:
 		Session.ask("fill", {"id": id, "slot": slot})
 	elif Session.state.builds[id].what == "tank":
 		Session.ask("pour", {"id": id, "slot": slot})
@@ -2214,56 +2234,42 @@ func _explain_soil() -> void:
 			_say(why)
 
 
-# How a tank or sprinkler under the pointer is, or "". A sprinkler's tiles and tanks are marked too.
+# How the tank, or a sprinkler or tap, under the pointer is, or "". A sprinkler's tiles are marked too.
 func _show_water_at_pointer() -> String:
 	var id := _water_build_at_pointer()
 	if id != 0 and Session.state.builds[id].what in Water.SPRINKLERS:
 		_mark_sprinkles(Session.state.builds[id])
-	return _tell_of_water(id)
+	return tell_of_water(Session.state, id)
 
 
-# How full the tank is, or whether the sprinkler will work, or "" for 0. id is from _water_build_at_pointer.
-func _tell_of_water(id: int) -> String:
+# How full the tank is and what comes and goes, or whether a sprinkler or tap will work, or "" for 0. id is from _water_build_at_pointer.
+static func tell_of_water(state: Dictionary, id: int) -> String:
 	if id == 0:
 		return ""
-	var build: Dictionary = Session.state.builds[id]
-	if build.what == "tank":
-		var water: int = build.get("water", 0)
-		return "%s\n%d of %d\n%s" % [Things.BUILDS.tank.name, water, Water.TANK_HOLDS, catch_words(_catches().get(id, -1.0))]
-	var why := Water.why_idle(Session.state, build)
-	return "%s\n%s" % [Things.BUILDS[build.what].name, why if why != "" else SPRINKLES % Water.sprinkles(build.what).size()]
+	var build: Dictionary = state.builds[id]
+	if build.what == Water.TANK:
+		return "%s\n%d of %d\n%s" % [Water.tank_name(build), Water.level(state), Water.holds(build), "\n".join(tank_lines(state))]
+	var called: String = Things.BUILDS[build.what].name
+	var why := Water.why_idle(state, id)
+	if why == Pipes.NOT_JOINED:
+		return "\n".join([called, why, CLICK_TO_JOIN])
+	return "%s\n%s" % [called, why if why != "" else TAP_FILLS if build.what == Pipes.TAP else SPRINKLES % Water.sprinkles(build.what).size()]
 
 
-# Water.catches, kept until something changes, as it goes over every roof. extra is a tank being placed.
-func _catches(extra := {}) -> Dictionary:
-	var key := [extra.get("cell"), extra.get("turn")]
-	if _catch_key != key:
-		_catch_key = key
-		_caught = Water.catches(Session.state, extra)
-	return _caught
+# What the rain brings, taking one day with another, and what the garden wants.
+static func tank_lines(state: Dictionary) -> Array[String]:
+	var brings := Water.brings_a_day(state)
+	return [(TANK_BRINGS if Pipes.net(state).roof > 0 else NO_ROOF) % brings, GARDEN_USES % Water.uses_a_day(state)]
 
 
-func forget_catches() -> void:
-	_catch_key = null
-
-
-# What a tank gets from the rain, for a tank catching it off this many tiles of roof. Less than 0 is one under a roof.
-static func catch_words(roof: float) -> String:
-	if roof < 0.0:
-		return UNDER_ROOF
-	if roundi(roof) <= 0:
-		return NO_ROOF % roundi(Water.fills_an_hour(roof))
-	return OFF_ROOF % [roundi(roof), roundi(Water.fills_an_hour(roof))]
-
-
-# A finished tank or sprinkler right under the pointer, or 0. Only its own tiles count, with none of the room round it that
+# The tank, or a finished sprinkler or tap, right under the pointer, or 0. Only its own tiles count, with none of the room round it that
 # clicks get, so the soil beside a sprinkler still tells of its crop. A tank's tall, so pointing at it on the screen counts too.
 func _water_build_at_pointer() -> int:
 	var cell := Vector2i(_ground(_pointer).floor())
 	var is_tank := func(build: Dictionary) -> bool: return build.what == "tank" and build.left <= 0
 	for id: int in stands_on.call(cell):
 		var build: Dictionary = Session.state.builds.get(id, {})
-		if not build.is_empty() and (build.what == "tank" or build.what in Water.SPRINKLERS) and build.left <= 0 and _houses.can_point_at(cell):
+		if not build.is_empty() and (build.what == Water.TANK or build.what in Pipes.TAKERS) and build.left <= 0 and _houses.can_point_at(cell):
 			return id
 	return maxi(_build_on_line(is_tank, _pointer), 0)
 
@@ -2415,19 +2421,14 @@ func _put_mark_on(build: Dictionary, color: Color) -> void:
 		_mark.rotation.y = -Plot.angle_of(build)
 
 
-# Corners on each tile a sprinkler there would water, pale, and round each finished tank it could draw from. Gives those tanks'
-# ids, nearest first.
-func _mark_sprinkles(sprinkler: Dictionary) -> Array:
-	var tanks: Array = Water.tanks_for(Session.state, sprinkler)
+# Corners on each tile a sprinkler there would water, pale.
+func _mark_sprinkles(sprinkler: Dictionary) -> void:
 	var from: Vector2i = sprinkler.cell
 	var marks: Array = []
 	for offset in Water.sprinkles(sprinkler.what):
 		if Plot.is_land(from + offset):
 			marks.append([Rect2i(from + offset, Vector2i.ONE), _far_mark.material_override])
-	for id: int in tanks:
-		marks.append([Plot.area(Session.state.builds[id]), _tank_paint])
 	_show_tile_marks(marks)
-	return tanks
 
 
 # Dotted boxes over these builds, as over what's picked out in build mode, until they're shown again. [] takes them away.
@@ -2515,10 +2516,10 @@ func _step_placing() -> void:
 			_would_sell = [_to.duplicate(), Tills.would_sell_from(Session.state, _to)]
 		show_outlines(_would_sell[1])
 		_outlines_placing = true
-	if what in Water.SPRINKLERS and _mark_sprinkles(_to).is_empty():
-		note = "\n".join([note, Water.NO_TANK].filter(func(words: String) -> bool: return words != ""))
-	elif what == "tank":
-		note = "\n".join([note, catch_words(_catches(_to).get(-1, -1.0))].filter(func(words: String) -> bool: return words != ""))
+	if what in Water.SPRINKLERS:
+		_mark_sprinkles(_to)
+	if what in Pipes.TAKERS and _why == "" and not Pipes.has_water(Session.state, _to):
+		note = "\n".join([note, Pipes.NOT_JOINED].filter(func(words: String) -> bool: return words != ""))
 	if _was_pressed or _is_pressed and keeps_placing() and _cell != _last_placed:
 		if _why == "":
 			_last_placed = _cell
@@ -2880,7 +2881,7 @@ func _step_moving() -> void:
 	_why = why_not_put()
 	_ghost.visible = true
 	_ghost.material_override = _ghost_paint
-	_ghost.mesh = BuildLook.mesh(what, 0) if not Things.is_pile(what) else BuildLook.contents(what, build.slots)
+	_ghost.mesh = BuildLook.mesh_of(build) if not Things.is_pile(what) else BuildLook.contents(what, build.slots)
 	_ghost.transform = BuildLook.standing_at(_to)
 	_ghost.position.y = Tops.high_of(Session.state, _to, _houses.ledge_drop) + 0.04
 	_ghost_paint.set_shader_parameter("tint", Color.WHITE if _why == "" else MARK_OFF)

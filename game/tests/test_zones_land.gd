@@ -417,7 +417,7 @@ func test_zones_reach_a_joiner_and_a_save(t):
 		Homestead.apply(client, change)
 	t.eq([client.zones, client.kept_out, client.next_zone], [land.state.zones, land.state.kept_out, land.state.next_zone], "the joiner's zones")
 	t.eq(Zones.lookup(client), Zones.lookup(land.state), "and lookup")
-	t.eq(Session.SAVE_FORMAT, 8, "")
+	t.eq(Session.SAVE_FORMAT, 9, "")
 	t.ok(4 in Session.OPENS, "")
 	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
 	var found := {"format": Session.SAVE_FORMAT, "saved_at": 0.0, "state": save.state, "today": save.today, "places": {SAM: {}, JO: {}}, "tokens": {SAM: "a", JO: "b"}}

@@ -222,7 +222,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
-		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [],
+		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "pipes": {},
 		"promotes": [], "promoted_by": {}, "board_meals": true,
 	}
 	if shack:
@@ -360,8 +360,12 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		person.erase("landed")
 		person.erase("lark")
 		person.moves = 0
-	if state.get("gave_tank") != true:
-		_give_tank(state)
+	# A save from before pipes gets one tank for all it had, joined to everything they watered.
+	var old_lines := OldTanks.convert(state)
+	var tank := missing_tank(state)
+	if not tank.is_empty():
+		apply(state, {"do": "build", "id": state.next_id, "build": tank})
+	Watering.mend_rain(state)
 	var mailbox := Mailbox.missing(state)
 	if not mailbox.is_empty():
 		apply(state, {"do": "build", "id": state.next_id, "build": mailbox})
@@ -369,15 +373,15 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	_bells_to_planks(state)
 	Paper.fill_in(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
-	var old_lines := []
 	if state.get("has_tills") != true:
-		old_lines = OldShops.convert(state)
+		old_lines.append_array(OldShops.convert(state))
 		state.has_tills = true
 	elif OldShops.put_owed(state, OldShops.applied(state)):
 		old_lines.append(OldShops.down_line(state))
 	old_lines.append_array(MineState.opening_news(old_mine, lanterns_from_old))
 	# Builds were mended above without changes.
 	Zones.builds_changed()
+	Pipes.changed()
 	_mend_boards()
 	today = so_far
 	# Days saved before they were counted.
@@ -480,15 +484,14 @@ static func _mend_fridges(in_state: Dictionary) -> void:
 					left -= moved
 
 
-# A full rainwater tank, so the first crops can be watered before anyone's built one. New land has room for it at
-# Water.STARTER_CELL. An older save gets it at the nearest place to there that's clear, not in a building or anything
-# planned, not where anyone arrives, and not in the only way through to somewhere. If there's nowhere at all, it tries again
-# next time the land's opened.
-static func _give_tank(in_state: Dictionary) -> void:
-	var spot := free_spot_near(in_state, {"what": "tank", "turn": 0}, Water.STARTER_CELL)
-	if not spot.is_empty():
-		apply(in_state, {"do": "build", "id": in_state.next_id, "build": spot.merged({"left": 0, "water": Water.TANK_HOLDS, "is_gift": true, "by": ""})})
-		in_state.gave_tank = true
+# The stop's tank, full, for land that hasn't one, or {} when it has. New land has room for it at Water.STARTER_CELL. An older save
+# with none gets it at the nearest place to there that's clear, not in a building or anything planned, not where anyone arrives, and
+# not in the only way through to somewhere. If there's nowhere at all, it's tried again each morning.
+static func missing_tank(in_state: Dictionary) -> Dictionary:
+	if Water.tank_in(in_state) != 0:
+		return {}
+	var spot := free_spot_near(in_state, {"what": Water.TANK, "turn": 0}, Water.STARTER_CELL)
+	return spot if spot.is_empty() else spot.merged({"left": 0, "size": 0, "water": Water.TANKS[0].holds, "is_gift": true, "by": ""})
 
 
 # Where this build could go nearest to near, as a copy of it with its cell, or {}: as clear as the starter tank needs. With
@@ -562,6 +565,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				Rest.builds_changed()
 			if Zones.moves_zones(was, change.build):
 				Zones.builds_changed()
+			if Pipes.matters(was, change.build):
+				Pipes.changed()
 			if change.build == null:
 				to.builds.erase(change.id)
 			else:
@@ -594,6 +599,19 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.soil.erase(change.cell)
 			else:
 				to.soil[change.cell] = change.soil
+		# Pipes laid, or rubbed out.
+		"pipes":
+			for cell: Vector2i in change.cells:
+				if change.is_on:
+					to.pipes[cell] = true
+				else:
+					to.pipes.erase(cell)
+			Pipes.changed()
+		# Rain that's got to the tank: how much of today's it's had, and what's in it now.
+		"rain":
+			to.rain = change.rain
+			if to.builds.has(change.id):
+				to.builds[change.id] = to.builds[change.id].merged({"water": change.water}, true)
 		"garden":
 			for cell: Vector2i in change.soil:
 				if change.soil[cell] == null:
@@ -625,9 +643,11 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				# Copper that's already there keeps its age in its new shape, and so does a roof that's moved, which says its day.
 				if change.of == Roofs.COPPER:
 					to.roofs[cell].laid = change.laid if change.has("laid") else Roofs.laid_on(was, to.day)
+			Pipes.changed()
 		"unroof":
 			for cell in change.cells:
 				to.roofs.erase(cell)
+			Pipes.changed()
 		"door":
 			if to.walls.has(change.at):
 				to.walls[change.at].is_open = change.is_open
@@ -913,6 +933,8 @@ func change(what: Dictionary) -> void:
 	# Something taken from a shelf or a ticket handed out leaves what's in the way as it was, and what's been worked
 	# out about it.
 	var was: Variant = state.builds.get(what.id) if what.do == "build" else null
+	var is_moved: bool = was is Dictionary and what.build is Dictionary and (was.what == Water.TANK or was.what in Pipes.TAKERS) and not same_place(was, what.build)
+	var was_joined := is_moved and Pipes.is_joined(state, what.id)
 	var moves: bool = what.do in ["wild", "piece"] or (
 		what.do == "build" and Plot.place_of(was) != Plot.place_of(what.build))
 	apply(state, what)
@@ -947,6 +969,11 @@ func change(what: Dictionary) -> void:
 		shifts.after_change(what, was)
 	if moments != null:
 		moments.note(what)
+	# Pipes follow the tank, and whatever was joined to it.
+	if is_moved and was.what == Water.TANK:
+		watering.after_tank_moved(was)
+	elif was_joined:
+		watering.after_moved(what.id)
 	var discovered := Discovered.new_in(state, what)
 	if not discovered.is_empty():
 		change({"do": "discovered", "items": discovered})
@@ -1238,6 +1265,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return watering.fill(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
 		"pour":
 			return watering.pour(name, args.id, args.slot) if _are(args, {"id": TYPE_INT, "slot": TYPE_INT}) else NONSENSE
+		"pipe":
+			return watering.pipe(name, args.cells, args.is_on) if _are(args, {"cells": TYPE_ARRAY, "is_on": TYPE_BOOL}) else NONSENSE
+		# Whatever's named, by the shortest way. With no ids, everything there is, roofs too.
+		"join_up":
+			return watering.join_up(name, args.ids) if _are(args, {"ids": TYPE_ARRAY}) else NONSENSE
 		"water_row":
 			return watering.water_row(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"order":
@@ -1824,11 +1856,7 @@ func _hammer(name: String, id: int) -> String:
 		return off
 	if is_too_soon(name):
 		return ""
-	var fields := {"left": build.left - 1}
-	# A tank only counts the rain that falls once it's done.
-	if build.what == "tank" and build.left == 1:
-		fields.merge({"done_day": state.day, "done_hour": state.hour})
-	set_build(id, fields)
+	set_build(id, {"left": build.left - 1})
 	change({"do": "tap", "by": name, "id": id, "is_last": build.left == 1})
 	return ""
 
@@ -2230,9 +2258,6 @@ func _place(name: String, build: Dictionary) -> String:
 		build.merge({"coins": 0, "notes": []})
 	if RadioDial.is_radio(what):
 		build.merge(RadioDial.fields({}))
-	# Only the starter tank comes full, so taking one down and building it again never makes water.
-	if what == "tank":
-		build.water = 0
 	build.by = name
 	_put_up(name, build)
 	return ""
@@ -2407,7 +2432,7 @@ static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: A
 
 
 # Everything it cost comes back (or the one thing it is, for a radio), and whatever was being made on it. Anything
-# riding on a table comes first. The tank that came with the land gives back what one costs too.
+# riding on a table comes first.
 func _take_down(name: String, id: int) -> String:
 	if not state.builds.has(id):
 		return GONE
@@ -2415,7 +2440,7 @@ func _take_down(name: String, id: int) -> String:
 		return Shifting.CALL_OFF_FIRST
 	var build: Dictionary = state.builds[id]
 	if Things.stays(build.what):
-		return Mailbox.STAYS
+		return Things.why_it_stays(build.what)
 	if carried_by(state, id) not in ["", name]:
 		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -3595,6 +3620,7 @@ func tick(seconds: float) -> void:
 		if _spots.has(name):
 			players[name] = _spots[name]
 	crowd.players_at(players)
+	watering.step()
 	traffic.step(seconds)
 	kitchen.step(seconds)
 	_check_hands()
@@ -3722,6 +3748,8 @@ static func nearest_fire(in_state: Dictionary, build: Dictionary) -> Variant:
 
 # For the host, from the console: the rest of today's weather is what, one of Weather.FORCED, or the day's own with "".
 func force_weather(what: String) -> void:
+	# What's fallen so far today still did.
+	watering.catch_rain(state.hour)
 	change({"do": "weather", "forced": {} if what == "" else {"day": state.day, "what": what, "from": float(state.hour)}})
 
 
@@ -3787,6 +3815,9 @@ func end_day() -> void:
 	var mailbox := Mailbox.missing(state)
 	if not mailbox.is_empty():
 		change({"do": "build", "id": state.next_id, "build": mailbox})
+	var tank := missing_tank(state)
+	if not tank.is_empty():
+		change({"do": "build", "id": state.next_id, "build": tank})
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()
@@ -3807,6 +3838,9 @@ func end_day() -> void:
 	report.erase("made_here")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
+	var unjoined := Pipes.left_out(state).map(func(id: int) -> String: return state.builds[id].what)
+	if not unjoined.is_empty():
+		report.not_joined = unjoined
 	if not was_told:
 		report.town_news = true
 	progress.fold()
