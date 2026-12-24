@@ -357,7 +357,7 @@ func test_same_map_whatever_order_it_was_built(t):
 
 
 func _map_text(lanes: LaneMap) -> String:
-	return var_to_str([lanes.lanes, lanes.ways, lanes.usable, lanes.openings, lanes.spaces, lanes.why_at, lanes.centre, lanes.arrows])
+	return var_to_str([lanes.lanes, lanes.ways, lanes.usable, lanes.openings, lanes.spaces, lanes.why_at, lanes.centre, lanes.arrows, lanes.runs])
 
 
 func test_the_map_is_kept_until_the_layout_changes(t):
@@ -702,7 +702,7 @@ func test_lane_arrows_are_arrow_shaped(t):
 		for x in picture.get_width():
 			dots += 1 if picture.get_pixel(x, y).r > 0.5 else 0
 	var area := float(dots) / CarParkLook.LINE_DOTS / CarParkLook.LINE_DOTS
-	var outline := CarParkLook.ARROW_WIDE * CarParkLook.ARROW_HEAD / 2.0 + CarParkLook.ARROW_STEM * (CarParkLook.ARROW_LONG - CarParkLook.ARROW_HEAD)
+	var outline := CarParkLook.ARROW_WIDE * CarParkLook.ARROW_HEAD / 2.0 + CarParkLook.ARROW_STEM * (LaneMap.ARROW_LONG - CarParkLook.ARROW_HEAD)
 	t.ok(absf(area - outline) < 0.05, "painted %.3f, the outline is %.3f" % [area, outline])
 
 

@@ -32,8 +32,7 @@ const GRAVEL := Color(0.76, 0.67, 0.56)
 const TAR := Color(0.46, 0.44, 0.49)
 const LINES := Color(0.91, 0.86, 0.75)
 const SOIL := Color("7f3d2d")
-# Car parks: packed gravel, and the lines of spaces cars use, or won't.
-# Packed darker than what's loose, as it is on the ground.
+# A gravel road, packed darker than what's loose, as it is on the ground. Then the lines of spaces nobody will use.
 const GRAVEL_ROAD := Color(0.70, 0.56, 0.44)
 const SPACE_UNUSED := Color("6b6661")
 const CROP := Color("a9bd62")

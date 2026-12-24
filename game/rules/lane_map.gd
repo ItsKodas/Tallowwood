@@ -16,7 +16,10 @@ const TWO_WAY := 6
 # A square of lane this big is an open area, not a lane: nobody would know where to drive.
 const TOO_WIDE := 9
 const ARROW_EVERY := 4
-const DASH_WIDE := 0.1
+# No narrower, or it falls between the dots zoomed right out.
+const DASH_WIDE := 0.2
+# Lane arrows are long and thin, as they are on real roads. One near the end of a lane is moved in, so all of it is on the road.
+const ARROW_LONG := 1.8
 # The strip and the land.
 const GRID := Rect2i(0, -2, Plot.SIZE.x, Plot.SIZE.y + 2)
 const MOST_LINES := 3
@@ -509,8 +512,9 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 			if posmod(cell.x, 2) == 0:
 				out.centre.append(Rect2(cell.x, middle - DASH_WIDE / 2.0, 1.0, DASH_WIDE))
 			if posmod(cell.x, ARROW_EVERY) == 0:
+				var along := clampf(cell.x + 0.5, across_from[i] + ARROW_LONG / 2.0, across_from[i] + across[i] - ARROW_LONG / 2.0)
 				for way in [Vector2i.LEFT, Vector2i.RIGHT]:
-					out.arrows.append({"at": Vector2(cell.x + 0.5, middle) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
+					out.arrows.append({"at": Vector2(along, middle) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
 		elif across[i] <= wide and down[i] > wide:
 			out.runs[i] = 2 | (across_from[i] * 2 + across[i] - gx * 2 + 128) << 8 | across[i] << 16
 			if across_from[i] != gx:
@@ -519,5 +523,7 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 			if posmod(cell.y, 2) == 0:
 				out.centre.append(Rect2(middle - DASH_WIDE / 2.0, cell.y, DASH_WIDE, 1.0))
 			if posmod(cell.y, ARROW_EVERY) == 0:
+				var top := float(down_from[i] + GRID.position.y)
+				var along := clampf(cell.y + 0.5, top + ARROW_LONG / 2.0, top + down[i] - ARROW_LONG / 2.0)
 				for way in [Vector2i.UP, Vector2i.DOWN]:
-					out.arrows.append({"at": Vector2(middle, cell.y + 0.5) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
+					out.arrows.append({"at": Vector2(middle, along) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})

@@ -212,7 +212,7 @@ vec3 road_color(ivec4 road, vec2 at, float speck, float patch) {
 	vec3 color = GRAVEL[int(speck * 2.99)];
 	float other = texture(grain, at * dots / GRAIN + vec2(0.37, 0.61)).r;
 	if (road.g == GREYED) {
-		color = mix(color * PACKED, IDLE, 0.62);
+		color = mix(color * PACKED, IDLE, 0.42);
 	} else {
 		vec3 packed = PACKED;
 		if (road.g == ALONG || road.g == AWAY) {

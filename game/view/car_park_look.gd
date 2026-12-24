@@ -23,8 +23,7 @@ const UNUSED := Color(0.5, 0.5, 0.5)
 const LINE_WIDE := 0.15
 const DASH := 0.35
 const GAP := 0.25
-# Lane arrows are long and thin, as they are on real roads: how long, how long and wide the head is, and how wide the stem is.
-const ARROW_LONG := 1.8
+# A lane arrow, LaneMap.ARROW_LONG long: how long and wide its head is, and how wide its stem is.
 const ARROW_HEAD := 0.75
 const ARROW_WIDE := 0.8
 const ARROW_STEM := 0.2
@@ -121,12 +120,12 @@ static func _dots(rect: Rect2, from: Vector2) -> Rect2i:
 static func _arrow(way: Vector2i) -> Image:
 	if _arrows.has(way):
 		return _arrows[way]
-	var half := roundi(ARROW_LONG * LINE_DOTS / 2.0)
+	var half := roundi(LaneMap.ARROW_LONG * LINE_DOTS / 2.0)
 	var out := Image.create_empty(half * 2, half * 2, false, Image.FORMAT_L8)
 	for y in half * 2:
 		for x in half * 2:
 			var at := Vector2(x - half + 0.5, y - half + 0.5) / LINE_DOTS
-			var from_tip := ARROW_LONG / 2.0 - at.dot(Vector2(way))
+			var from_tip := LaneMap.ARROW_LONG / 2.0 - at.dot(Vector2(way))
 			var aside := absf(at.dot(Vector2(way).orthogonal()))
 			if aside < (from_tip / ARROW_HEAD * ARROW_WIDE / 2.0 if from_tip < ARROW_HEAD else ARROW_STEM / 2.0):
 				out.set_pixel(x, y, USED)
