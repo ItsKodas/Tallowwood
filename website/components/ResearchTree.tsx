@@ -170,6 +170,7 @@ const Tree = memo(function Tree({ at, picked, setPicked, isEvery, setIsEvery }: 
           <div className="about-step">
             <h2>{step.name}</h2>
             <p>{step.opens}</p>
+            {step.replaces && <p>Can replace: {step.replaces.map((name, i) => (i ? name.toLowerCase() : name)).join(", ")}. The old one keeps working if you'd rather.</p>}
             <p className="about-links">{STATES.find(([state]) => state === (step.at ?? "planned"))![1]}.</p>
             <p className="about-links">
               Takes {chain.size} {chain.size === 1 ? "step" : "steps"} across {branches} {branches === 1 ? "branch" : "branches"}.

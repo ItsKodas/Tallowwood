@@ -37,7 +37,7 @@ export const PICTURES: Record<string, Picture> = {
   "Anvil": build("anvil"),
   "Copper sheets": build("copper_sheets"),
   "Rail fence": build("fence"),
-  "Driveway": build("driveway"),
+  "Gravel road": build("driveway"),
   "Car space": build("car_space"),
   "Wooden post": build("light_post"),
   "Lantern post": build("lantern"),
