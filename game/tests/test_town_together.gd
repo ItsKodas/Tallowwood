@@ -10,8 +10,6 @@ const SAM := "Sam"
 const JO := "Jo"
 const KIM := "Kim"
 const ALI := "Ali"
-# Where anyone at the stop can hop in from.
-const BY_THE_CAB := Vector2(0.3, -0.45)
 
 
 func host_of() -> Node:
@@ -33,10 +31,11 @@ func pass_until(check: Callable, seconds: float) -> bool:
 	return check.call()
 
 
-# Over to the stand, from wherever they are, and in.
+# Over to where the cab waits, by whoever rang, from wherever they are, and in.
 func hop_in(session: Node) -> void:
-	session.move(BY_THE_CAB, PI, "", "", session.state.people[session.me].get("moves", 0))
-	run_until(func(): return host_of().world.has_spot(session.me) and host_of().world.spot_of(session.me) == BY_THE_CAB)
+	var by_the_cab := Vector2(Taxi.stand_of(host_of().state).x, -0.45)
+	session.move(by_the_cab, PI, "", "", session.state.people[session.me].get("moves", 0))
+	run_until(func(): return host_of().world.has_spot(session.me) and host_of().world.spot_of(session.me) == by_the_cab)
 	session.ask("taxi_hop_in", {})
 	run_until(func(): return Homestead.where_of(host_of().state, session.me) == Town.RIDING)
 

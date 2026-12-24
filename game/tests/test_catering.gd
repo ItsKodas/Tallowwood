@@ -32,8 +32,8 @@ func set_down(slot: int, what: String, cell := HERE) -> String:
 
 func test_hollis_sells_wings_in_fours(t):
 	begin()
-	t.eq(Pages.BUSINESSES.butcher.sells, {"wings": 26}, "")
-	t.eq([Pages.pack_of("wings"), Pages.pack_of("flowers")], [4, 1], "")
+	t.eq(Pages.BUSINESSES.butcher.sells, {"wings": 26, "butter": 3}, "")
+	t.eq([Pages.pack_of("wings"), Pages.pack_of("butter"), Pages.pack_of("flowers")], [4, 1, 1], "")
 	t.eq(Pages.price("butcher", {"wings": 8}), 52, "")
 	t.eq(Pages.price("butcher", {"wings": 4}), 26, "")
 	t.eq(order("butcher", {"wings": 6}), Homestead.NONSENSE, "not whole packs")
