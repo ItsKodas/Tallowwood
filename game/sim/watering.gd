@@ -2,8 +2,8 @@ class_name Watering
 extends RefCounted
 
 # The morning step of watering: what the rain, the dry day and the sprinklers do between one day and the next, and filling,
-# pouring and watering with a can. The host's only, apart from what's static. Nothing here is random, so the same land always
-# gives the same morning.
+# pouring and watering with a can, and bare soil wearing away. The host's only, apart from what's static. Nothing here is random,
+# so the same land always gives the same morning: which soil wears comes from the land's number, the day and the tile.
 #
 # The water a can holds is kept with the person, as people[name].water, so handing a can over or putting it away doesn't move
 # the water, and two cans hold no more than one. A copper can anywhere on someone lets them carry more (Water.can_holds), and once
@@ -14,6 +14,8 @@ const CAN_FULL := "The can's full."
 const TANK_EMPTY := "The tank's empty."
 const NOTHING_TO_WATER := "Nothing there needs water."
 const POND_WATER := "Pond water can't go in a tank."
+# One bare tile in this many wears a stage further each night.
+const WEARS := 3
 
 var _land: WeakRef
 
@@ -95,12 +97,23 @@ func morning(ended: float, been_here: Array) -> void:
 			wet.watered = tomorrow
 			soils[cell] = wet
 
+	# Bare soil wears, a tile here and a tile there. One that's gone back to grass is null.
+	for cell: Vector2i in state.soil:
+		var soil: Dictionary = state.soil[cell]
+		if not Garden.is_planted(soil) and wears(number, day, cell):
+			soils[cell] = Garden.wear(soil)
+
 	# A tank that ended where it began has nothing to tell.
 	for id: int in tanks.keys():
 		if tanks[id] == state.builds[id].get("water", 0):
 			tanks.erase(id)
 	if not soils.is_empty() or not tanks.is_empty():
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
+
+
+# Whether bare soil here wears on the night after this day.
+static func wears(number: int, day: int, cell: Vector2i) -> bool:
+	return hash([number, day, cell]) % WEARS == 0
 
 
 # Waters seeds that have just gone in where a finished sprinkler reaches, out of its nearest tank with any. Gives whether one did.

@@ -104,7 +104,7 @@ const ANYWHERE: Array[String] = [
 	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
-	"promote", "board_meal",
+	"promote", "board_meal", "field", "field_paint", "seed_orders",
 ]
 # And besides those, what can be done in town (the cab home's, and buying in the shops), at the mine (the cab home's, what's
 # Digging's, and making things by hand out of a bag), and in a cab. Ringing Wal's Cabs (ring_taxi) is from the stop only.
@@ -122,7 +122,7 @@ const HANDS_FULL := "You can't do that right now."
 const GET_UP_FIRST := "Get up first."
 const LISTS := ["bar", "pack"]
 # The changes that move plan_marker: builds, walls and floors, zones, what's kept back, staff and who's carrying what.
-const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying"]
+const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kept_out", "keep", "staff", "carrying", "field", "field_grows", "field_cells"]
 
 # Shared with everyone: {number, day, hour, money, wild: {cell: what}, dents: {cell: hits}, builds: {id: build}, next_id,
 # people: {name: {look, bar, sore_until, asleep, bed, here}}, report, keeps: {item: how many to hold back from drivers}}.
@@ -131,6 +131,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
+# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # promotes: [item] is what the road sign promotes, promoted_by: {item: name} who put each up, and promo_lit what of it's on
 # offer now: see Promotion.
@@ -172,6 +173,7 @@ var rescue: Rescue
 var finding: Finding
 var larks: Larks
 var zoning: Zoning
+var fielding: Fielding
 var shifts: Shifts
 var tutorial: Tutorial
 var farmer: Farmer
@@ -216,6 +218,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
+		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [],
 		"promotes": [], "promoted_by": {}, "board_meals": true,
 	}
 	if shack:
@@ -266,6 +269,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
+	Paddocks.drop_bad(state)
 	Parking.drop_bad_marks(state)
 	Shifts.drop_bad(state)
 	Roofs.fill_in(state)
@@ -359,6 +363,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("thrown_out", 0)
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
+	Planting.drop_bad(state, today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)
@@ -390,6 +395,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	finding = Finding.new(self)
 	larks = Larks.new(self)
 	zoning = Zoning.new(self)
+	fielding = Fielding.new(self)
 	shifts = Shifts.new(self)
 	Tutorial.fill_in(state)
 	Farmer.fill_in(state)
@@ -563,7 +569,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.soil[change.cell] = change.soil
 		"garden":
 			for cell: Vector2i in change.soil:
-				to.soil[cell] = change.soil[cell]
+				if change.soil[cell] == null:
+					to.soil.erase(cell)
+				else:
+					to.soil[cell] = change.soil[cell]
 			for id: int in change.tanks:
 				if to.builds.has(id):
 					to.builds[id] = to.builds[id].merged({"water": change.tanks[id]}, true)
@@ -787,6 +796,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				zones[change.id] = change.zone.duplicate(true)
 			to.next_zone = maxi(to.get("next_zone", 1), change.id + 1)
 			Zones.changed()
+		"field", "field_name", "field_grows", "field_cells", "seed_orders":
+			Paddocks.apply(to, change)
 		# Naming a zone keeps it, as painting it does.
 		"zone_name":
 			var zone: Dictionary = to.get("zones", {}).get(change.id, {})
@@ -850,6 +861,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
 			to.report = change.report
+			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
 			to.money_at_dawn = to.money
 			# Nothing goes on until someone presses Start day.
@@ -887,6 +899,7 @@ func change(what: Dictionary) -> void:
 		_count_deeds(what)
 		if staff != null:
 			staff.worth.sold(what)
+			Planting.use(today, {what.item: what.many})
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -1375,6 +1388,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return zoning.ask_zone(name, args)
 		"zone_paint":
 			return zoning.paint(name, args.id, args.from, args.to, args.is_on) if _are(args, {"id": TYPE_INT, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_on": TYPE_BOOL}) else NONSENSE
+		"field":
+			return fielding.ask_field(name, args)
+		"field_paint":
+			return fielding.paint(name, args.id, args.from, args.to, args.is_on) if _are(args, {"id": TYPE_INT, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_on": TYPE_BOOL}) else NONSENSE
+		"seed_orders":
+			return fielding.order_seeds(name, args.is_on) if _are(args, {"is_on": TYPE_BOOL}) else NONSENSE
 		"not_for_sale":
 			return zoning.not_for_sale(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"put_in_zone":
@@ -3652,6 +3671,7 @@ func end_day() -> void:
 	report.erase("been_here")
 	report.erase("rode_home")
 	report.erase("finds_noticed")
+	report.erase("no_seed_orders")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:

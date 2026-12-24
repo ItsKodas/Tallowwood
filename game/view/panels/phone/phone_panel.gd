@@ -12,17 +12,19 @@ const PARKING := "parking"
 const STORAGE := "storage"
 const TAXI := "taxi"
 const TREE := "tree"
+const FARMING := "farming"
 # In the order they're on the home screen.
 const APPS := {
 	DELIVERY: {"name": "Delivery", "icon": "truck"},
 	CONTACTS: {"name": "Contacts", "icon": "contacts"},
 	PARKING: {"name": "Parking", "icon": "parking"},
 	STORAGE: {"name": "Storage", "icon": "crate"},
+	FARMING: {"name": "Farming", "icon": "lettuces"},
 	TAXI: {"name": "Taxi", "icon": "taxi"},
 	TREE: {"name": "Research", "icon": "research"},
 }
-# Storage, Parking and Research turn it sideways, so their maps have room. Every other app has it upright.
-const SIDEWAYS := [PARKING, STORAGE, TREE]
+# Storage, Farming, Parking and Research turn it sideways, so their maps have room. Every other app has it upright.
+const SIDEWAYS := [PARKING, STORAGE, FARMING, TREE]
 # Back and Home are drawn with dots this many times the usual size, so they're easy to hit.
 const BIG_BAR := 1.5
 const SCREEN_WIDTH := 330.0
@@ -135,6 +137,8 @@ func show_app(which: String) -> void:
 			_shown = ParkingApp.new()
 		STORAGE:
 			_shown = StorageApp.new()
+		FARMING:
+			_shown = FarmingApp.new()
 		TAXI:
 			_shown = TaxiApp.new()
 		TREE:
@@ -187,6 +191,10 @@ func parking() -> ParkingApp:
 
 func storage() -> StorageApp:
 	return _shown as StorageApp
+
+
+func farming() -> FarmingApp:
+	return _shown as FarmingApp
 
 
 func taxi() -> TaxiApp:

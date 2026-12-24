@@ -4,7 +4,8 @@ extends MapView
 # The land from above on the sideways phone, drawn the way the M map draws it, for picking storage. A click picks one, a
 # box picks all in it, and Shift-click adds or takes one away. Each storage shows how full it is, a mark if it holds
 # something it doesn't take, and everyone about is a dot. On the Zones tab a click picks a zone instead, and with a zone
-# picked, a drag paints a rectangle into it and a right drag rubs one out. It sends nothing: the app does.
+# picked, a drag paints a rectangle into it and a right drag rubs one out. It sends nothing: the app does. FieldMap is this
+# with the Farming app's fields in the zones' place.
 
 signal picked(ids: Array)
 signal zone_picked(id: int)
@@ -82,7 +83,7 @@ var _kept_drawn := 0
 var _back_drawn := []
 # The tiles a drag would paint and the colour they were drawn in, or nothing.
 var _paint_drawn := []
-# Each zone's tiles, edges and pieces, worked out again only when Zones.lookup is.
+# Each zone's tiles, edges and pieces, worked out again only when _lookup_in is.
 var _zones_of: Variant = null
 var _zone_shapes := {}
 
@@ -204,9 +205,26 @@ static func fullness(build: Dictionary) -> float:
 # By its place among the zones there are, lowest id first, as ids are never used again: with 8 at most, no two share
 # one. A zone that's gone has the first.
 static func zone_color(state: Dictionary, id: int) -> Color:
-	var ids: Array = state.get("zones", {}).keys()
+	return _color_among(state.get("zones", {}), id)
+
+
+static func _color_among(zones: Dictionary, id: int) -> Color:
+	var ids := zones.keys()
 	ids.sort()
 	return ZONE_COLORS[maxi(ids.find(id), 0) % ZONE_COLORS.size()]
+
+
+# The zones on the map, {id: {name, cells}}, and {cell: id}. FieldMap has fields here instead.
+func zones_in(state: Dictionary) -> Dictionary:
+	return state.get("zones", {})
+
+
+func _lookup_in(state: Dictionary) -> Dictionary:
+	return Zones.lookup(state)
+
+
+func color_of(state: Dictionary, id: int) -> Color:
+	return _color_among(zones_in(state), id)
 
 
 # Where a zone's name is drawn on its biggest piece: the middle of the piece's tile nearest the middle of all its tiles,
@@ -360,7 +378,7 @@ func _let_go() -> void:
 	_box_from = Vector2.INF
 	var state := Session.state
 	if mode == ZONES:
-		var zone := Zones.zone_at(state, Vector2i(from.floor()))
+		var zone: int = _lookup_in(state).get(Vector2i(from.floor()), 0)
 		if zone_id != 0 and not was_box and zone != 0 and zone != zone_id:
 			if not _rubs:
 				zone_picked.emit(zone)
@@ -421,9 +439,9 @@ func _draw() -> void:
 
 
 # Each zone's tiles, the ends of the sides along its edge, where its name goes, and how many tiles wide its name can be,
-# from Zones.lookup, so no zone's tiles are gone through on every drawing. Worked out again when the zones change.
+# from _lookup_in, so no zone's tiles are gone through on every drawing. Worked out again when the zones change.
 func _shapes(state: Dictionary) -> Dictionary:
-	var lookup := Zones.lookup(state)
+	var lookup := _lookup_in(state)
 	if is_same(lookup, _zones_of):
 		return _zone_shapes
 	_zones_of = lookup
@@ -466,7 +484,7 @@ func _draw_zones(state: Dictionary, shown: Rect2i) -> void:
 	var shapes := _shapes(state)
 	var line := maxf(floorf(tile / 12.0), 1.0)
 	for id: int in shapes:
-		var color := zone_color(state, id)
+		var color := color_of(state, id)
 		var tint := Color(color, TINT)
 		for cell: Vector2i in shapes[id].cells:
 			if shown.has_point(cell):
@@ -490,7 +508,7 @@ func _draw_edge_of(state: Dictionary, shape: Dictionary, id: int, width: float) 
 	for end: Vector2 in shape.edges:
 		points.append(to_window(end).round())
 	if not points.is_empty():
-		draw_multiline(points, zone_color(state, id), width)
+		draw_multiline(points, color_of(state, id), width)
 
 
 # Each zone's name on each piece of it that's named, on the piece's tile nearest its middle, in pixel letters, whole. A
@@ -498,7 +516,7 @@ func _draw_edge_of(state: Dictionary, shape: Dictionary, id: int, width: float) 
 # spot is on it.
 func _draw_zone_names(state: Dictionary) -> void:
 	_names = {}
-	var zones: Dictionary = state.get("zones", {})
+	var zones := zones_in(state)
 	var shapes := _shapes(state)
 	draw_set_transform(Vector2.ZERO)
 	var brush := Brush.new(self)
@@ -508,7 +526,7 @@ func _draw_zone_names(state: Dictionary) -> void:
 			continue
 		var name: String = zones[id].name
 		var wide := Brush.words_size(name, -1.0, NAMES)
-		var color := zone_color(state, id)
+		var color := color_of(state, id)
 		for piece: Dictionary in shapes[id].pieces:
 			var at := to_window(piece.spot) / _scale
 			if not room.has_point(at):
@@ -628,7 +646,7 @@ func _draw_paint(state: Dictionary) -> void:
 	var cells := painting()
 	if not cells.has_area():
 		return
-	var color := STRAY if _rubs else zone_color(state, zone_id)
+	var color := STRAY if _rubs else color_of(state, zone_id)
 	var box := Rect2(to_window(Vector2(cells.position)).round(), Vector2.ZERO).expand(to_window(Vector2(cells.end)).round())
 	draw_rect(box, Color(color, 0.2))
 	draw_rect(box, color, false, maxf(floorf(tile / 12.0), 1.0) * 2.0)

@@ -208,7 +208,8 @@ func test_sprinklers_skip_and_share(t) -> void:
 	t.eq(land.state.soil[growing].watered, day + 1)
 	for cell in [ripe, dead, far]:
 		t.ok(land.state.soil[cell].watered < day + 1, "not %s" % cell)
-	t.eq(land.state.soil[bare], Garden.BARE)
+	# It might have worn a little overnight.
+	t.eq(land.state.soil[bare].what, "")
 	t.eq(water_of(id), 49)
 	# Unfinished.
 	on_a("clear")

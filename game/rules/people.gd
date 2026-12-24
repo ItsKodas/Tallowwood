@@ -12,7 +12,7 @@ const KEYED_IN_PHONE := ["swapped", "rang"]
 const KEYED_IN_REPORT := ["drew", "built", "praised"]
 const LISTS_IN_REPORT := ["has_paid", "passed_out", "stored_for"]
 # In state, each holding things with a player's name as their by.
-const BY := ["plans", "wanted", "roofs", "builds", "strings", "soil", "orders", "zones", "moves"]
+const BY := ["plans", "wanted", "roofs", "builds", "strings", "soil", "orders", "zones", "moves", "fields"]
 const PIECES := ["floors", "walls"]
 
 

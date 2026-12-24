@@ -71,6 +71,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   in them are plain rules that every PC may call.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
+- `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from the
+  shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app asks too. `SeedOrders` rings Dot's for staff when seeds run low.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
@@ -97,6 +99,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   it. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
   the world does. `Main._draw_whole_place()` draws all of a place once while nobody can see it, so the map opens without a hitch.
 - `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
+- The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
+  `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
+  fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
@@ -135,6 +140,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
 - `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
+- `fields` (what staff plant where), `used_up` (crops used on each of the last three days) and `orders_seeds`.
 - `mine`: the hill, what's been hit, the lanterns, what's been done to each deposit, whether the mouth's lamp is lit,
   the cart's empty and the free ride's gone, how far the stop's got towards opening it, and who's borrowed a pickaxe. See The mine below.
 
@@ -305,8 +311,8 @@ moves along the road to the middle, and new land goes on at both ends of the roa
 fills in whatever older saves lack:
 
 - Empty fields that are missing get `{}`.
-- `drop_bad` functions in `Zones`, `Carpentry`, `Making`, `Orders`, `Tops`, `Phone`, `Known`, `Strings`, `Farming` and
-  `Parking` drop what no longer makes sense.
+- `drop_bad` functions in `Zones`, `Carpentry`, `Making`, `Orders`, `Tops`, `Phone`, `Known`, `Strings`, `Farming`,
+  `Planting` and `Parking` drop what no longer makes sense.
 - `Strings.convert_old`, `Known.fill_old` and `Zones.from_old` turn old data into new. `Carry.fill_in` gives each person
   a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
 - An old save without the starter tank gets one (`_give_tank`).

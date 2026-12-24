@@ -65,6 +65,7 @@ const LEFT_UNPAID := "%s left this morning. Wages came to $%d and there wasn't e
 var walkers: Array[Dictionary] = []
 var trips: Trips
 var farm: Farmhands
+var seed_orders: SeedOrders
 var worth: StaffWorth
 var _until_applicant := 40.0
 var _until_ask := 0.0
@@ -77,6 +78,7 @@ func _init(land: Homestead) -> void:
 	_luck.randomize()
 	trips = Trips.new(land)
 	farm = Farmhands.new(land)
+	seed_orders = SeedOrders.new(land)
 	worth = StaffWorth.new(land)
 
 
@@ -247,6 +249,7 @@ func step(seconds: float) -> void:
 	_claim_tills()
 	for walker in walkers:
 		_work(walker, seconds)
+	seed_orders.step(seconds)
 	walkers = walkers.filter(func(one): return one.doing != "gone")
 
 
@@ -508,8 +511,8 @@ func _bin_runs(state: Dictionary, walker: Dictionary, zone: int) -> Array:
 	]
 
 
-# A Farmhand waters and picks in their zone's gardens (Farmhands). With nothing to do they look again every PLANS_EVERY,
-# and after a while step over by the Help Wanted sign, as a Stocker does.
+# A Farmhand waters, picks and plants in their zone's gardens and every field (Farmhands). With nothing to do they look again
+# every PLANS_EVERY, and after a while step over by the Help Wanted sign, as a Stocker does.
 func _farm(walker: Dictionary, one: Dictionary) -> void:
 	# Off shift, they're on their way home.
 	if not is_on(one, _home().state.hour):

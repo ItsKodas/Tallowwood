@@ -6,7 +6,7 @@ extends RefCounted
 # state.orders is {id: {from, goods, paid, by, due, is_out}}, numbered along with the builds. It stays there until the moment its
 # pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road. A town order,
 # from TownTrade.FROM, also has buyers: everyone who's bought something on it, first to last. Only buying in town makes one,
-# and it's never cancelled or counted towards Pages.MOST_ORDERS.
+# and it's never cancelled or counted towards Pages.MOST_ORDERS. One staff placed (SeedOrders) has staff: true and nobody's name.
 
 const LOOKS_EVERY := 1.0
 # How many hours until it tries again if there was nowhere to stop, or nowhere to put it down. After that it's once a morning.
@@ -61,7 +61,8 @@ static func counted(in_state: Dictionary) -> int:
 
 # What people ask for. Each gives "" if it's done, or why not.
 
-func order(name: String, from: String, goods: Dictionary, way: String) -> String:
+# is_staff is for one staff place themselves, with no name.
+func order(name: String, from: String, goods: Dictionary, way: String, is_staff := false) -> String:
 	var land := _home()
 	if not Pages.is_listed(from) or not way in [Pages.STANDARD, Pages.EXPRESS] or goods.is_empty():
 		return Homestead.NONSENSE
@@ -79,8 +80,11 @@ func order(name: String, from: String, goods: Dictionary, way: String) -> String
 		return TOO_DEAR
 	_pay(-paid)
 	var due := Pages.due(land.state, from, way)
-	land.change({"do": "order", "id": land.state.next_id, "order": {"from": from, "goods": goods.duplicate(), "paid": paid, "by": name, "due": due, "is_out": false}})
-	land.change({"do": "ordered", "by": name, "from": from, "paid": paid})
+	var order := {"from": from, "goods": goods.duplicate(), "paid": paid, "by": name, "due": due, "is_out": false}
+	if is_staff:
+		order.staff = true
+	land.change({"do": "order", "id": land.state.next_id, "order": order})
+	land.change({"do": "ordered", "by": name, "from": from, "paid": paid, "staff": is_staff})
 	return ""
 
 
@@ -95,6 +99,9 @@ func cancel(name: String, id: int) -> String:
 	if order.is_out:
 		return ON_ITS_WAY
 	_pay(order.paid)
+	# They'd only place it again.
+	if SeedOrders.is_theirs(order):
+		land.today.no_seed_orders = true
 	land.change({"do": "order", "id": id, "order": null})
 	land.change({"do": "called_off", "by": name, "from": order.from, "paid": order.paid})
 	return ""
@@ -273,7 +280,7 @@ func unload(id: int, x: float) -> void:
 		news.buyers = order.buyers.duplicate()
 	land.change({"do": "build", "id": pallet, "build": build})
 	land.change(news)
-	# Ray, Col and Dot remember a phone order once it's here.
+	# Ray, Col and Dot remember a phone order of ours once it's here.
 	var shop := Town.shop_for(order.from)
-	if shop != "":
+	if shop != "" and not SeedOrders.is_theirs(order):
 		land.town_trade.remember(shop, order.by, TownTrade.main_item(order.from, order.goods))

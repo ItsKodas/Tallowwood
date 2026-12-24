@@ -3,7 +3,8 @@ extends ChunkyPanel
 
 # The Storage app's side panel on the Zones tab: every shop's zone, to pick one, and New zone. A zone picked here or on
 # the map is the one the map paints, and the panel shows it: its name to type over, what's in it, and Delete zone. The
-# host's refusals show in its own note, as the news is hidden behind the phone.
+# host's refusals show in its own note, as the news is hidden behind the phone. FieldsSide is this with the Farming app's
+# fields in the zones' place.
 
 const HINT := "Pick a zone, then drag on the map to paint it. Right drag rubs out."
 const NEW_ZONE := "New zone"
@@ -30,7 +31,7 @@ const INNER := StorageApp.INNER
 # The zone picked, or 0 for the list.
 var zone_id := 0
 var note := Chunky.paragraph(" ", INNER, WORDS, News.COLORS[News.WARNING])
-var new_button := ChunkyButton.new([{"words": NEW_ZONE}], _make)
+var new_button: ChunkyButton
 var scroll: ChunkyScroll
 # The picked zone's parts, or null while the list shows. The name's box is made once a pick, so typing in it is never
 # lost, and everything else changes in place.
@@ -40,6 +41,12 @@ var delete_button: ChunkyButton = null
 var yes_button: ChunkyButton = null
 var keep_button: ChunkyButton = null
 var all_button: ChunkyButton = null
+# Its words, what it asks the host for (with _paint on the end to paint), and the most letters in a name. Set before _init's
+# super by FieldsSide.
+var says := {"hint": HINT, "new": NEW_ZONE, "all": ALL_ZONES, "delete": DELETE_ZONE, "asks": ASKS}
+var asks_for := "zone"
+var hears := HEARS
+var most_letters := Zones.NAME_LETTERS
 # How it asks the host. The app passes its own on, so tests listen in.
 var ask := func(action: String, args: Dictionary) -> void: Session.ask(action, args)
 var _map: StorageMap
@@ -79,6 +86,7 @@ func _init(map: StorageMap) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	note.self_modulate.a = 0.0
 	_fit_note()
+	new_button = ChunkyButton.new([{"words": says.new}], _make)
 	new_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	super([scroll, _note_room, new_button], StorageApp.PAD, 8)
 	line = PhonePanel.EDGE
@@ -99,6 +107,11 @@ func _exit_tree() -> void:
 			heard[0].disconnect(heard[1])
 
 
+# The zones there are, {id: {name, cells}}.
+func _all() -> Dictionary:
+	return _map.zones_in(Session.state) if Session.is_in() else {}
+
+
 # From the list, the map, or when one I made arrives. 0 goes back to the list. A name being typed is sent first.
 func pick(id: int) -> void:
 	if name_edit != null and name_edit.has_focus():
@@ -115,7 +128,7 @@ func refresh() -> void:
 	if not Session.is_in():
 		return
 	_fit_note()
-	var zones: Dictionary = Session.state.get("zones", {})
+	var zones := _all()
 	if zone_id != 0 and not zones.has(zone_id):
 		zone_id = 0
 		_is_asking = false
@@ -172,14 +185,15 @@ func _show() -> void:
 		part.queue_free()
 	new_button.visible = zone_id == 0
 	if zone_id == 0:
-		_parts.add_child(PhonePanel.words(HINT, WORDS, Brush.LIGHT, INNER))
+		_parts.add_child(PhonePanel.words(says.hint, WORDS, Brush.LIGHT, INNER))
 		if not Session.is_in():
 			return
-		var zones: Dictionary = Session.state.get("zones", {})
+		_add_to_list()
+		var zones := _all()
 		var ids := zones.keys()
 		ids.sort()
 		for id: int in ids:
-			var button := ZoneButton.new(zones[id].name, StorageMap.zone_color(Session.state, id), pick.bind(id))
+			var button := ZoneButton.new(zones[id].name, _map.color_of(Session.state, id), pick.bind(id))
 			_buttons[id] = button
 			_parts.add_child(button)
 		return
@@ -188,9 +202,9 @@ func _show() -> void:
 
 # The picked zone: its name in a box, what's in it, the hint, All zones, and Delete zone, which asks first.
 func _show_zone() -> void:
-	var called: String = Session.state.zones[zone_id].name
+	var called: String = _all()[zone_id].name
 	name_edit = LineEdit.new()
-	name_edit.max_length = Zones.NAME_LETTERS
+	name_edit.max_length = most_letters
 	name_edit.text = called
 	_given = called
 	_called = called
@@ -199,18 +213,11 @@ func _show_zone() -> void:
 	name_edit.focus_exited.connect(_leave_name.bind(name_edit, zone_id))
 	name_field = Chunky.field(name_edit, INNER, FIELD_WORDS)
 	_parts.add_child(name_field)
-	_no_shop = PhonePanel.words(NO_SHOP, WORDS, News.COLORS[News.WARNING], INNER)
-	_parts.add_child(_no_shop)
-	var lines := Chunky.stack([], 0)
-	for each in 5:
-		var line := Chunky.label(" ", WORDS)
-		_counts.append(line)
-		lines.add_child(line)
-	_parts.add_child(lines)
-	_hint = PhonePanel.words(HINT, WORDS, Chunky.FAINT, INNER)
+	_add_about()
+	_hint = PhonePanel.words(says.hint, WORDS, Chunky.FAINT, INNER)
 	_parts.add_child(_hint)
-	all_button = _small(ALL_ZONES, pick.bind(0))
-	delete_button = _small(DELETE_ZONE, func():
+	all_button = _small(says.all, pick.bind(0))
+	delete_button = _small(says.delete, func():
 		_is_asking = true
 		_update())
 	_buttons_row = Chunky.row([all_button, delete_button], 6)
@@ -225,6 +232,33 @@ func _show_zone() -> void:
 	_update()
 
 
+# Between the hint and the zones in the list. Zones have nothing there.
+func _add_to_list() -> void:
+	pass
+
+
+# What's in the picked zone, between its name and the hint. Filled in by _update_about.
+func _add_about() -> void:
+	_no_shop = PhonePanel.words(NO_SHOP, WORDS, News.COLORS[News.WARNING], INNER)
+	_parts.add_child(_no_shop)
+	var lines := Chunky.stack([], 0)
+	for each in 5:
+		var line := Chunky.label(" ", WORDS)
+		_counts.append(line)
+		lines.add_child(line)
+	_parts.add_child(lines)
+
+
+func _update_about(state: Dictionary) -> void:
+	var count := counts(state, zone_id)
+	var words := [BOXES % count.boxes, SERVING % count.serving, PREP_TABLES % count.prep_tables, STORAGE % count.storage,
+		TILES % state.zones[zone_id].cells.size()]
+	for i in words.size():
+		if _counts[i].text != words[i]:
+			_counts[i].text = words[i]
+	_no_shop.visible = not count.has_shop
+
+
 func _small(words: String, on_press: Callable) -> ChunkyButton:
 	var out := ChunkyButton.new([{"words": words, "size": WORDS}], on_press)
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -234,26 +268,20 @@ func _small(words: String, on_press: Callable) -> ChunkyButton:
 # The picked zone's panel, in place: its name while I'm not typing it, its colour, and what's in it.
 func _update() -> void:
 	var state := Session.state
-	var zone: Dictionary = state.zones[zone_id]
+	var zone: Dictionary = _all()[zone_id]
 	if not name_edit.has_focus() and zone.name != _called:
 		name_edit.text = zone.name
 		_given = zone.name
 		_called = zone.name
-	var ink := StorageMap.zone_color(state, zone_id).lightened(0.4)
+	var ink := _map.color_of(state, zone_id).lightened(0.4)
 	if ink != _ink:
 		_ink = ink
 		name_edit.add_theme_color_override("font_color", ink)
-	var count := counts(state, zone_id)
-	var words := [BOXES % count.boxes, SERVING % count.serving, PREP_TABLES % count.prep_tables, STORAGE % count.storage,
-		TILES % zone.cells.size()]
-	for i in words.size():
-		if _counts[i].text != words[i]:
-			_counts[i].text = words[i]
-	_no_shop.visible = not count.has_shop
+	_update_about(state)
 	_hint.visible = not _is_asking
 	_buttons_row.visible = not _is_asking
 	_asking.visible = _is_asking
-	var asks := ASKS % zone.name
+	var asks: String = says.asks % zone.name
 	if _question.text != asks:
 		_question.text = asks
 
@@ -282,14 +310,14 @@ func _submitted() -> void:
 # What's typed is sent as the zone's new name, if it's still there and the name's changed. Left untouched, it's left as it
 # is, and catches up with the zone's name when that changes. Otherwise the box shows the name again.
 func _leave_name(edit: LineEdit, id: int) -> void:
-	var zones: Dictionary = Session.state.get("zones", {}) if Session.is_in() else {}
+	var zones := _all()
 	if not zones.has(id) or edit.text == _given:
 		return
 	var called: String = zones[id].name
-	var typed := Looks.tidy(edit.text, Zones.NAME_LETTERS)
+	var typed := Looks.tidy(edit.text, most_letters)
 	# While a name I sent is on its way, the zone's old name typed back is sent too, or the sent one would win.
 	if typed != "" and (typed != called or _given != _called):
-		ask.call("zone", {"do": "rename", "id": id, "name": typed})
+		ask.call(asks_for, {"do": "rename", "id": id, "name": typed})
 		# Sent: clicking in and out again before it arrives doesn't send it twice, and the box keeps it till then.
 		_given = edit.text
 		return
@@ -301,40 +329,40 @@ func _leave_name(edit: LineEdit, id: int) -> void:
 # A rectangle dragged on the map, painted into the picked zone, or rubbed out of it. The host clips it to the plot, and
 # refuses one that would take the zone past 600 tiles.
 func paint(from: Vector2i, to: Vector2i, is_on: bool) -> void:
-	if zone_id != 0 and Session.is_in() and Session.state.get("zones", {}).has(zone_id):
-		ask.call("zone_paint", {"id": zone_id, "from": from, "to": to, "is_on": is_on})
+	if _all().has(zone_id):
+		ask.call(asks_for + "_paint", {"id": zone_id, "from": from, "to": to, "is_on": is_on})
 
 
 func _delete() -> void:
 	_is_asking = false
-	if Session.is_in() and Session.state.get("zones", {}).has(zone_id):
-		ask.call("zone", {"do": "delete", "id": zone_id})
+	if _all().has(zone_id):
+		ask.call(asks_for, {"do": "delete", "id": zone_id})
 
 
 func _make() -> void:
-	_before = Session.state.get("zones", {}).keys() if Session.is_in() else []
-	ask.call("zone", {"do": "make"})
+	_before = _all().keys()
+	ask.call(asks_for, {"do": "make"})
 
 
 # The zone I made with New zone, as it arrives, is picked. Not a friend's, nor one that grew round my sign.
 func _hear(change: Dictionary) -> void:
-	if _before == null or change.get("do") != "zone" or change.get("by") != Session.me:
+	if _before == null or change.get("do") != asks_for or change.get("by") != Session.me:
 		return
-	var zone: Variant = change.get("zone")
+	var zone: Variant = change.get(asks_for)
 	if zone is Dictionary and not zone.get("is_auto", false) and not _before.has(change.get("id")):
 		_before = null
 		pick(change.id)
 
 
 func _hear_answer(action: String, why: String) -> void:
-	if why == "" or not action in HEARS:
+	if why == "" or not action in hears:
 		return
-	if action == "zone":
+	if action == asks_for:
 		_before = null
 		# A name that was refused: the box shows the zone's own again. If I'm back in the box, what's in it is left, and
 		# counts as typed, so leaving it never keeps a name the zone hasn't got.
-		if name_edit != null and Session.is_in() and Session.state.get("zones", {}).has(zone_id):
-			_given = Session.state.zones[zone_id].name
+		if name_edit != null and _all().has(zone_id):
+			_given = _all()[zone_id].name
 			_called = _given
 			if not name_edit.has_focus():
 				name_edit.text = _given

@@ -105,7 +105,7 @@ decision for whoever loves the garden: "Pumpkin wraps are on the menu. Nobody's 
 
 Every Farmhand works every field, as well as the gardens where they work. A Whatever's needed hand does too if they work Anywhere.
 
-Up to 8 fields, and 600 tiles between them, which is about what one or two Farmhands can keep up with. A tile is in one field at most. Anyone can change them, and everyone
+Up to 8 fields, and 600 tiles between them, which takes all four Farmhands (measured once built: one keeps about 150 going). A tile is in one field at most. Anyone can change them, and everyone
 sees who did. Fields don't show on the ground, only in the app.
 
 ### 4. Soil that wears
