@@ -776,6 +776,10 @@ const TANK_STRIPS := [
 	{"from": 0.22, "to": 2.02, "z": -0.965},
 	{"from": 2.42, "to": 3.64, "z": -0.845},
 ]
+# The pipe it spills from once it's full, round to one side of the strip: how high up it is, and how far out the wall is there.
+const TANK_OVERFLOWS := [{"high": 1.2, "out": 0.85}, {"high": 1.66, "out": 0.85}, {"high": 1.96, "out": 0.95}, {"high": 3.58, "out": 0.82}]
+const OVERFLOW_WAY := Vector3(-0.7071, 0.0, -0.7071)
+const OVERFLOW_LONG := 0.2
 const TANK_SIDES := 14
 const LEVEL_WATER := Color("5f9fe0")
 const BRASS := Color("c9a24a")
@@ -794,6 +798,8 @@ static func _tank(blocks: Blocks, size: int) -> void:
 			_steel_tower(blocks)
 		_:
 			_timber_tank(blocks)
+	var spills: Dictionary = TANK_OVERFLOWS[size]
+	blocks.box(OVERFLOW_WAY * (spills.out + OVERFLOW_LONG / 2.0 - 0.03) + Vector3.UP * spills.high, Vector3(0.13, 0.13, OVERFLOW_LONG + 0.06), Paint.IRON, Basis.looking_at(OVERFLOW_WAY))
 	# A dark slot with a pale frame, empty until there's water in it.
 	var strip: Dictionary = TANK_STRIPS[size]
 	var middle: float = (strip.from + strip.to) / 2.0
@@ -910,6 +916,15 @@ static func tank_level(water: int, size: int) -> Mesh:
 		blocks.box(Vector3(0.0, strip.from + up / 2.0, strip.z - 0.006), Vector3(0.12, up, 0.03), LEVEL_WATER)
 		blocks.box(Vector3(0.0, strip.from + up - 0.015, strip.z - 0.01), Vector3(0.12, 0.03, 0.03), LEVEL_WATER.lightened(0.35))
 		return blocks.mesh())
+
+
+# What spills from a full one in the rain.
+static func tank_spill(size: int) -> Mesh:
+	return Blocks.keep("tank %d spill" % size, func():
+		var water := Gutters.RainMesh.new()
+		var spills: Dictionary = TANK_OVERFLOWS[size]
+		Gutters.pour(water, OVERFLOW_WAY * (spills.out + OVERFLOW_LONG - 0.02) + Vector3.UP * (spills.high - 0.02), OVERFLOW_WAY, OVERFLOW_WAY.rotated(Vector3.UP, PI / 2.0))
+		return water.mesh())
 
 
 static func _crate(blocks: Blocks) -> void:

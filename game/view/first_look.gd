@@ -51,6 +51,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		builds.show_all(built)
 		builds.visible = true
 		houses.show_all(_house())
+		houses.rain = Vector2.ONE
 		houses.step(0.0, Plot.START, [])
 		houses.visible = true)
 	out.append(func():
@@ -78,6 +79,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 			return Loading.one_by_one(parts))
 	out.append(func():
 		hands.show_paints(false)
+		houses.rain = Vector2.ZERO
 		spark.queue_free()
 		highway.clear()
 		builds.show_all({})
@@ -101,6 +103,9 @@ static func _fields() -> Dictionary:
 static func _house() -> Dictionary:
 	var out := {"floors": {}, "walls": {}, "plans": {}, "roofs": {Vector2i(Plot.START) + Vector2i(0, 1): {"what": "gable", "of": "planks", "turn": 0}}}
 	var cell := Vector2i(Plot.START)
+	# Joined to a tank, for a gutter and the water in it.
+	out.builds = {1: {"what": Water.TANK, "cell": cell + Vector2i(1, 1), "turn": 0, "left": 0}}
+	out.pipes = {cell + Vector2i(0, 2): true}
 	for what in Things.PIECES:
 		if Things.PIECES[what].is_floor:
 			out.floors[cell + Vector2i(out.floors.size(), 0)] = {"what": what}

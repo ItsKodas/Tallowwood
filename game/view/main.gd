@@ -652,6 +652,7 @@ func _process(delta: float) -> void:
 		_hiding.step(delta, _in_the_open(folks.seen_spots()) if thins else {}, cabs if thins else {})
 		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
+			_land_sounds.downpipes = _houses.downpipes
 			_land_sounds.step(delta, state.hour, _weather, _shut)
 		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding())
 	else:
@@ -4632,6 +4633,8 @@ func _light_world(seconds: float) -> void:
 func _show_weather() -> void:
 	var shown_here := 0.0 if map.shows_world() else 1.0 - _mine_look.underground
 	screen.rain(WeatherView.rain_shown(_weather.wet) * shown_here, WeatherView.rain_density(_weather.heavy))
+	_houses.rain = Vector2(_weather.wet, _weather.heavy) * shown_here
+	_builds.is_raining = _houses.rain.x > 0.0
 	screen.lightning(WeatherView.flash_shown(_weather.flash, _weather.storm, _shut) * shown_here)
 
 

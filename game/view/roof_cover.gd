@@ -29,7 +29,9 @@ const NEAR := 0.001
 
 
 # faces is [[corner, corner, corner]] or with four corners, each flat, and high is how high the roof is at the walls. colors is {tile: color}.
-static func lay(on: Blocks, faces: Array, high: float, of: String, colors: Dictionary) -> void:
+# Gives which way each corner's slope goes down on the map, as the shingles themselves lean every way, or nothing for a cap.
+static func lay(on: Blocks, faces: Array, high: float, of: String, colors: Dictionary) -> PackedVector2Array:
+	var downs := PackedVector2Array()
 	var rises := {}
 	for slope in _slopes(faces, high):
 		for loop: PackedVector2Array in slope.outlines:
@@ -38,12 +40,22 @@ static func lay(on: Blocks, faces: Array, high: float, of: String, colors: Dicti
 			else:
 				_rows(on, slope, loop, high, of, colors)
 			_find_rises(rises, slope, loop, high)
+		_fill(downs, on.size(), -slope.up)
 	for line in rises.values():
 		for i in line.size():
 			for j in i:
 				# A ridge has a slope coming up to it from both sides.
 				if line[i].out.dot(line[j].out) < 0.0:
 					_cap(on, line[i], line[j], of, colors)
+	_fill(downs, on.size(), Vector2.ZERO)
+	return downs
+
+
+static func _fill(downs: PackedVector2Array, to: int, down: Vector2) -> void:
+	var from := downs.size()
+	downs.resize(to)
+	for i in range(from, to):
+		downs[i] = down
 
 
 # Every flat slope: {up, along, steep, from, outlines, holes}. up is which way on the map it goes up, and d there is spot.dot(up) + from.

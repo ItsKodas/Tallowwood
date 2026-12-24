@@ -60,6 +60,9 @@ const SPLASH_EACH := 0.08
 const LOAD_SECONDS := 2.0
 const SPLASH_LOUD := 0.9
 const SPLASH_HIGH := 1.5
+# The rain in a downpipe: the same sound again, low and hollow.
+const GURGLE_LOUD := 0.45
+const GURGLE_HIGH := 0.55
 # The fryer's oil, by its cue (see Frying.cue): how loud and how high. Busy while it's raw; thick and low when chips want a
 # shake; quiet and slow once it's cooked; and spitting as it smokes.
 const FRY_CUES := {"busy": Vector2(1.0, 1.0), "thick": Vector2(0.45, 0.8), "calm": Vector2(0.35, 1.15), "smoking": Vector2(0.55, 0.9)}
@@ -94,6 +97,8 @@ var _until_drip := 4.0
 var _until_creak := 12.0
 # The water being heard now: {at, until}, or {}.
 var _splash := {}
+# Where every downpipe and spout is, from Houses. Main sets it.
+var downpipes: Array[Vector2] = []
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
 var _cooked := 0.0
 
@@ -339,6 +344,7 @@ func step(seconds: float, hour: float, weather: WeatherView, shut: float) -> voi
 	if fire != null:
 		_sounds.keep("fire", "fire", _sounds.loudness(fire), 1.0, fire)
 	_hear_water(seconds, hour, weather.wet)
+	_hear_downpipes(weather.wet, shut)
 	if not _splash.is_empty():
 		var at: Vector2 = _splash.at
 		if _now < _splash.until:
@@ -418,6 +424,14 @@ static func _from_zone(state: Dictionary, zone: int, at: Vector2) -> float:
 		var off := Vector2(maxf(maxf(cell.x - at.x, at.x - cell.x - 1.0), 0.0), maxf(maxf(cell.y - at.y, at.y - cell.y - 1.0), 0.0))
 		least = minf(least, off.length())
 	return least
+
+
+# The rain in the nearest downpipe, or pouring from a flat roof's spout.
+func _hear_downpipes(wet: float, shut: float) -> void:
+	if wet <= 0.0 or downpipes.is_empty():
+		return
+	var near: Vector2 = downpipes.reduce(func(best, at): return at if at.distance_squared_to(_sounds.ears) < best.distance_squared_to(_sounds.ears) else best)
+	_sounds.keep("gurgle", SPLASH, _sounds.loudness(near) * wet * GURGLE_LOUD * lerpf(1.0, UNDER_A_ROOF, shut), GURGLE_HIGH, near)
 
 
 var _until_water := 3.0

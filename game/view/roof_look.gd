@@ -45,11 +45,12 @@ static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dict
 	var top := Blocks.new()
 	var under := Blocks.new()
 	var colors := _colors(cells, look)
+	var downs := PackedVector2Array()
 	if look.what == "flat":
 		_flat(sheet, under, cells, colors, walls)
 	else:
-		_sloping(sheet, top, under, cells, _shape(cells, look), look.of, colors, walls)
-	return {"sheet": sheet.mesh(Blocks.roof()), "top": top.mesh(Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+		downs = _sloping(sheet, top, under, cells, _shape(cells, look), look.of, colors, walls)
+	return {"sheet": sheet.mesh(Blocks.roof()), "top": top.mesh(Blocks.roof(), Vector3.ONE, downs), "under": under.mesh(Blocks.eaves())}
 
 
 # The ends as they are from in the room, which only shows in first person.
@@ -261,7 +262,7 @@ static func _is_across(one: Dictionary, other: Dictionary) -> bool:
 	return facing.size() * 4 >= maxi(one.cells.size(), other.cells.size()) * 3 and one.deep + other.deep > absi(far - one.cells[0][axis])
 
 
-static func _sloping(sheet: Blocks, top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, of: String, colors: Dictionary, walls: Dictionary) -> void:
+static func _sloping(sheet: Blocks, top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, of: String, colors: Dictionary, walls: Dictionary) -> PackedVector2Array:
 	var faces := []
 	for cell in cells:
 		_tile(faces, Vector2(cell), shape)
@@ -270,8 +271,9 @@ static func _sloping(sheet: Blocks, top: Blocks, under: Blocks, cells: Dictionar
 		# The dark between what's laid on it.
 		var normal: Vector3 = (corners[1] - corners[0]).cross(corners[2] - corners[0]).normalized()
 		sheet.face(corners, normal if normal.y > 0.0 else -normal, COLORS.get(of, COPPERS[1]).darkened(0.6))
-	RoofCover.lay(top, faces, BASE, of, colors)
+	var downs := RoofCover.lay(top, faces, BASE, of, colors)
 	_ends_of(under, cells, shape, walls)
+	return downs
 
 
 # The ends from in the room. This closes the gap over the walls under a slope too.
@@ -463,16 +465,7 @@ static func _rim(cells: Dictionary) -> Array:
 
 # What sticks out past the walls, with a board along the end of it and the ends of the rafters under its low sides.
 static func _eaves(faces: Array, under: Blocks, cells: Dictionary, shape: Callable) -> void:
-	# Each tile's cut in four each way, and a bit's named by its tile times 4 and which of them it is.
-	var around := {}
-	for cell in cells:
-		if _is_inside(cells, cell):
-			continue
-		for x in range(-1, 5):
-			for y in range(-1, 5):
-				var small: Vector2i = cell * 4 + Vector2i(x, y)
-				if not cells.has(_tile_of(small)):
-					around[small] = true
+	var around := _past_walls(cells)
 	for small: Vector2i in around:
 		var room := _room_of(small)
 		_square(faces, room.position, room.size, shape)
@@ -486,7 +479,7 @@ static func _eaves(faces: Array, under: Blocks, cells: Dictionary, shape: Callab
 			var edge := middle + out * room.size / 2.0
 			var ends := [edge - along * room.size / 2.0, edge + along * room.size / 2.0]
 			var highs := ends.map(func(end): return shape.call(end, middle))
-			var is_low: bool = absf(highs[0] - highs[1]) < 0.001 and shape.call(edge - out * 0.05, middle) > highs[0] + 0.001
+			var is_low := _is_low(shape, highs, edge, out, middle)
 			_trim(under, ends, highs, out, is_low)
 			# One each half tile, starting at the walls' corners.
 			var which := posmod(small.x if along.x > 0.0 else small.y, 4)
@@ -494,6 +487,71 @@ static func _eaves(faces: Array, under: Blocks, cells: Dictionary, shape: Callab
 				var turn := Vector3(absf(out.x), 0.0, absf(out.y)) * (Roofs.EAVES - 0.02) + Vector3(along.x, 0.0, along.y) * RAFTER.x + Vector3.UP * RAFTER.y
 				var foot: Vector2 = ends[0] - out * (Roofs.EAVES / 2.0 - 0.03)
 				under.box(_up(foot, highs[0] - 0.1), turn, TimberLook.LOG.darkened(0.12))
+
+
+# The bits of a roof out past its walls. Each tile's cut in four each way, and a bit's named by its tile times 4 and which of them it is.
+static func _past_walls(cells: Dictionary) -> Dictionary:
+	var around := {}
+	for cell in cells:
+		if _is_inside(cells, cell):
+			continue
+		for x in range(-1, 5):
+			for y in range(-1, 5):
+				var small: Vector2i = cell * 4 + Vector2i(x, y)
+				if not cells.has(_tile_of(small)):
+					around[small] = true
+	return around
+
+
+# Whether the rain runs off this edge: it's level, and the roof goes up from it.
+static func _is_low(shape: Callable, highs: Array, edge: Vector2, out: Vector2, middle: Vector2) -> bool:
+	return absf(highs[0] - highs[1]) < 0.001 and shape.call(edge - out * 0.05, middle) > highs[0] + 0.001
+
+
+# Every edge the rain runs off, all along the end of the eaves, as [{from, to, out, high}]. roofs is every tile with a roof, as one
+# that comes up against another roof has no edge there. look is as in make().
+static func low_edges(cells: Dictionary, look: Dictionary, roofs: Dictionary) -> Array:
+	if look.what == "flat":
+		return []
+	var shape := _shape(cells, look)
+	var around := _past_walls(cells)
+	# The bits of edge on each line, as {[out, how far out]: [[from, to, high]]}, along the line.
+	var lines := {}
+	for small: Vector2i in around:
+		if roofs.has(_tile_of(small)):
+			continue
+		var room := _room_of(small)
+		var middle := room.get_center()
+		for side in Plot.SIDES:
+			var next: Vector2i = small + side
+			if around.has(next) or cells.has(_tile_of(next)):
+				continue
+			# Past the end of its own wall, in front of the roof beside it, that one's edge is there.
+			var behind := _tile_of(small) - side
+			if roofs.has(behind) and not cells.has(behind):
+				continue
+			var out := Vector2(side)
+			var along := out.abs().orthogonal().abs()
+			var edge := middle + out * room.size / 2.0
+			var half: Vector2 = along * room.size / 2.0
+			var highs := [shape.call(edge - half, middle), shape.call(edge + half, middle)]
+			if _is_low(shape, highs, edge, out, middle):
+				lines.get_or_add([side, roundi(edge.dot(out) * 20.0)], []).append([(edge - half).dot(along), (edge + half).dot(along), highs[0], edge - half])
+	var found := []
+	for line in lines:
+		var out := Vector2(line[0])
+		var along := out.abs().orthogonal().abs()
+		var bits: Array = lines[line]
+		bits.sort_custom(func(one, other): return one[0] < other[0])
+		var last := {}
+		for bit in bits:
+			if not last.is_empty() and absf(last.end - bit[0]) < 0.01 and absf(last.high - BASE - bit[2]) < 0.01:
+				last.end = bit[1]
+				last.to = bit[3] + along * (bit[1] - bit[0])
+				continue
+			last = {"from": bit[3], "to": bit[3] + along * (bit[1] - bit[0]), "out": out, "high": BASE + bit[2], "end": bit[1]}
+			found.append(last)
+	return found
 
 
 # Whether there's more roof on every side of a tile, and off every corner.
