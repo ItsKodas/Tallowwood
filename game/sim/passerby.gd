@@ -3,11 +3,12 @@ extends RefCounted
 
 # Passersby nudging the stop along towards metal: out to the old mine, then to research Copper, then to a scrap bay. Each of the first two starts
 # with someone pulling in for a proper chat, as the farmer does (Farmer), so it's noticed. After that it's only a line now and then from a
-# customer who's near one of us, gently at first and more often once it's been a while. A nudge stops as soon as it's been done.
+# customer who's near one of us, gently at first, more often once it's been a while, then hardly at all: a stop that wants nothing to do with metal
+# is left alone, mostly. A nudge stops as soon as it's been done.
 #
 # state.passerby is {} with nothing to nudge about, {done: true} for good once a scrap bay's stood, or {about, since, tries, met, last, many, said, id}:
 #   about: MINE, SCRAP or BAY, and since the day that began.
-#   tries: how many have pulled in for a chat, and met the day the chat was over with, or 0.
+#   tries: how many have set off for a chat, one a day at most, and met the day the chat was over with or given up on, or 0.
 #   last: the day of the last visit or line, many how many lines that day, and said the ones used, so none comes round again before the rest.
 #   id: who's here waiting to be talked to, or 0. Nobody still is when a save's opened.
 
@@ -17,22 +18,23 @@ const BAY := "bay"
 const FROM_CHAPTER := 2
 # Days from when each could start till it does.
 const AFTER := {MINE: 3, SCRAP: 2, BAY: 2}
-# After this many nobody talked to, it's only lines.
+# After this many nobody talked to, or with nowhere to pull in, it's only lines.
 const TRIES := 2
 const KIND := "ute"
-# Real seconds they wait to be talked to, between calling out, and till another sets off if the last found nowhere to pull in.
+# Real seconds they wait to be talked to, and between calling out.
 const WAITS := 150.0
 const ASKS_EVERY := 25.0
-const AGAIN := 90.0
 # What they call out, turn about.
 const ASKS := {
 	MINE: ["Anyone here been out to the old mine?", "Anyone got a minute?"],
 	SCRAP: ["Anywhere here to drop off some good scrap?", "Anyone got a minute?"],
 }
 # How often a customer says something: from this many days after the chat, a day in every so many, and how many times on it.
-const PACE := [[0, 2, 1], [4, 1, 1], [10, 1, 2]]
+const PACE := [[0, 2, 1], [4, 1, 1], [10, 1, 2], [EASES, 3, 1]]
 # Lines are blunter from this many days after the chat.
 const BLUNT_FROM := 6
+# And from this many on they've heard it, so it's all of them mixed, and seldom.
+const EASES := 14
 # The hour of a day's first line, and how many hours between two.
 const FIRST := Vector2(8.0, 13.0)
 const APART := Vector2(3.0, 6.0)
@@ -80,7 +82,6 @@ var _luck := RandomNumberGenerator.new()
 var _until := LOOKS_EVERY
 var _until_ask := 0.0
 var _asked := 0
-var _until_send := 0.0
 # The day the next line's hour was picked for, and that hour.
 var _day := 0
 var _next_hour := 0.0
@@ -156,8 +157,11 @@ func step(seconds: float) -> void:
 	if about == MINE and _is_someone_going():
 		return
 	if ASKS.has(about) and it.met == 0:
-		_until_send -= LOOKS_EVERY
-		if _until_send <= 0.0 and it.last < state.day:
+		if it.last == state.day:
+			return
+		if it.tries >= TRIES:
+			_keep({"met": state.day})
+		else:
 			_send(about)
 	else:
 		_chatter(it)
@@ -177,10 +181,12 @@ func _keep(fields: Dictionary, news := {}) -> void:
 # Someone pulling in for a chat, while one of us is here and up to have it.
 func _send(about: String) -> void:
 	var home := _home()
-	var stands := home.farmer.stands()
-	if not Farmer.is_about(home.state.hour) or stands.is_empty() or _awake().is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying")):
+	if not Farmer.is_about(home.state.hour) or _awake().is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying")):
 		return
-	_until_send = AGAIN
+	_keep({"tries": home.state.passerby.tries + 1, "last": home.state.day})
+	var stands := home.farmer.stands()
+	if stands.is_empty():
+		return
 	var car := home.traffic.add(true, KIND)
 	car.merge({"applying": stands[0], "passerby": about, "rests": false, "wants": []}, true)
 	home.staff._be_new(car)
@@ -196,7 +202,7 @@ func waiting(shopper: Dictionary) -> void:
 		return
 	_until_ask = 0.0
 	_asked = 0
-	_keep({"id": shopper.id, "tries": it.tries + 1, "last": home.state.day}, {"name": RestTalk.name_of(home.state, shopper.id)})
+	_keep({"id": shopper.id}, {"name": RestTalk.name_of(home.state, shopper.id)})
 
 
 func _wait_with(shopper: Dictionary) -> void:
@@ -265,7 +271,9 @@ func _chatter(it: Dictionary) -> void:
 	if state.hour < _next_hour or it.met == state.day:
 		return
 	# Nobody hurries them over the bay.
-	var days: int = state.day - it.met if it.met > 0 else 0
+	var days: int = state.day - (it.met if it.met > 0 else it.since)
+	if it.met == 0 and days < EASES:
+		days = 0
 	var pace: Array = PACE.filter(func(one: Array) -> bool: return days >= one[0])[-1]
 	if it.last == state.day and it.many >= pace[2] or it.last != state.day and state.day - it.last < pace[1]:
 		return
@@ -283,7 +291,8 @@ func _chatter(it: Dictionary) -> void:
 # One that hasn't been said, or with all of them said, any but the last. It goes in said.
 func _line(about: String, days: int, said: Array) -> String:
 	var state := _home().state
-	var all: Array = (BLUNT if days >= BLUNT_FROM and BLUNT.has(about) else LINES)[about]
+	var blunt: Array = BLUNT.get(about, [])
+	var all: Array = LINES[about] + blunt if days >= EASES else blunt if days >= BLUNT_FROM and not blunt.is_empty() else LINES[about]
 	var fitting := all.filter(func(one: Dictionary) -> bool: return (not one.has("free") or _is_free(state)) and (not one.has("named") or _is_named(state))) \
 		.map(func(one: Dictionary) -> String: return one.says)
 	var left := fitting.filter(func(says: String) -> bool: return not says in said)

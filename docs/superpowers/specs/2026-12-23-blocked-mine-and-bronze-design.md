@@ -30,7 +30,7 @@ needing metal.
 4. **Swing at them** with a copper pickaxe and it sparks and bounces off: "Too hard for copper."
 5. **The Taxi page says what's next** and ticks it off: research Copper, build a scrap bay and a furnace, get copper and tin, buy a mould,
    pour it, sharpen it. It's the same for the whole stop, and it goes once the mine's open.
-6. **Research Copper.** It moves from chapter 3 to **chapter 2**, and from 25 points to 10, so the mine isn't 15 days off. It opens the
+6. **Research Copper.** Since 24 December it needs one of you to have been out to the mine and heard Wal out. It moves from chapter 3 to **chapter 2**, and from 25 points to 10, so the mine isn't 15 days off. It opens the
    scrap bay, the furnace and now the anvil.
 7. **Drivers leave copper junk, and a little tin:** old pewter mugs and plates.
 8. **Buy a pickaxe mould from Bert** in town, then **melt, pour and hammer** a bronze pickaxe.
