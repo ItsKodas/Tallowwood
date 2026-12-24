@@ -311,6 +311,7 @@ func _ready() -> void:
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
+	_builds.stands_changed.connect(_houses.stands_changed)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
@@ -1753,7 +1754,6 @@ func _on_changed(change: Dictionary) -> void:
 					for cell in Plot.cells_of(change.build):
 						_fields.change(cell)
 				_builds.change(change.id)
-				_houses.ground_changed()
 				_strings.post_changed(change.id)
 				_signs_are_old = true
 				folks.build_changed(change.id, change.build)

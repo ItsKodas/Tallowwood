@@ -54,12 +54,23 @@ static func buildings(state: Dictionary) -> Array:
 
 # All the floor on the land that the weather can't get to, as {cell: true}.
 static func closed(state: Dictionary) -> Dictionary:
+	var floors: Dictionary = state.floors
+	var walls: Dictionary = state.walls
 	var out := {}
-	var seen := {}
-	for cell in state.floors:
-		if not seen.has(cell):
-			seen.merge(spread(cell, func(_from, to): return state.floors.has(to)))
-			out.merge(_closed_in(state, cell))
+	var next: Array[Vector2i] = []
+	for cell: Vector2i in floors:
+		out[cell] = true
+		for side in Plot.SIDES:
+			if not floors.has(cell + side) and not walls.has(cell * 2 + side + Vector2i.ONE):
+				next.append(cell)
+				break
+	# From each of those, the weather gets everywhere there's no wall in the way.
+	while not next.is_empty():
+		var cell: Vector2i = next.pop_back()
+		if out.erase(cell):
+			for side in Plot.SIDES:
+				if out.has(cell + side) and not walls.has(cell * 2 + side + Vector2i.ONE):
+					next.append(cell + side)
 	return out
 
 

@@ -3,6 +3,8 @@ extends Node3D
 
 # Everything that's been built, or is being built, with what's really in it.
 
+# Something's been put up, finished, moved or taken away, not only changed.
+signal stands_changed
 # Which cells have something to walk on: {cell: what}.
 signal paths_changed(paths: Dictionary)
 # Something went into one, or came out.
@@ -206,6 +208,7 @@ func change(id: int) -> void:
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
 			_index(id, before, false)
+			stands_changed.emit()
 			# A pile can sit on a path, which stays.
 			if before.what in BuildLook.JOINED:
 				_joined.erase(before.cell)
@@ -233,6 +236,8 @@ func change(id: int) -> void:
 		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left:
 		_show_progress(one)
+		if before.is_empty() or build.left <= 0:
+			stands_changed.emit()
 		one.pop = POP_SECONDS
 	if one.has("scrap") and (before.is_empty() or before.get("scrap") != build.get("scrap")):
 		one.scrap.mesh = MetalLook.scrap(Scrap.on(build))
