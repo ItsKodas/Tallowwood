@@ -11,7 +11,7 @@ const FADED := Color("7b5a55")
 const WIDTH := 660.0
 const COLUMN := 312.0
 const GAP := 14
-const MASTHEAD := 40
+const MASTHEAD := 52
 const HEADLINE := 30
 const SMALL := Brush.WORDS - 1
 # How many times bigger than on a button the front page's picture is.
@@ -53,7 +53,7 @@ func _laid_out() -> Control:
 	# What was missed matters more than a notice, and there isn't room for both.
 	var right := _section(NOTICES, [page.notice]) if page.late.is_empty() else _section(BEFORE_YOU if page.is_new else LATE, page.late)
 	var columns := Chunky.row([_section(YOUR_STOP, page.moments), _divider(), right], GAP)
-	return Chunky.stack([_masthead(), _rule(2), _dates(), _rule(1), _front(), _rule(2), columns, _done()], 9)
+	return Chunky.stack([_masthead(), _rule(2), _dates(), _rule(1), _front(), _rule(2), columns, _done()], 7)
 
 
 func _masthead() -> Control:
