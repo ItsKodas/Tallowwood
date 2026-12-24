@@ -372,7 +372,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Jewellery",
         icon: "egg_half",
         steps: [
-          { name: "Gold", opens: "Pan and melt", gives: ["Gold pan", "Gold flakes", "Gold bar"] },
+          { name: "Gold", opens: "Pan crushed quartz, melt it", gives: ["Quartz", "Gold pan", "Sluice box", "Gold flecks", "Gold bar"] },
           { name: "Stones", opens: "Cut and polish", gives: ["Stone cutter", "Polished stones", "Polished quartz"] },
           { name: "Thunder eggs", opens: "Sliced and set", gives: ["Sliced thunder egg", "Thunder egg pendant", "Thunder egg bookends"], needs: "Second-hand" },
           { name: "Rings", opens: "Made to order", gives: ["Ring bench", "Gold ring", "Engagement ring"], needs: "Auctions" },
@@ -849,7 +849,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Labels", opens: "From your print bench", gives: ["Label machine", "Your can label", "Glue pot"] },
           { name: "Test kitchen", opens: "Try new mixes", gives: ["Test bench", "Taste testers", "Recipe file"] },
           { name: "Adverts", opens: "On your radio", gives: ["Jingle", "Radio advert", "Billboard"], needs: "Cordials" },
-          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Gold sticker"], needs: "Soups" },
+          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Winner's sticker"], needs: "Soups" },
           { name: "Famous range", opens: "Everyone knows it", gives: ["Famous range stand", "Collector's set"], needs: "Brews" },
         ],
       },
