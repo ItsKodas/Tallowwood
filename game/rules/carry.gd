@@ -59,40 +59,12 @@ static func has_tool(person: Dictionary, kind: String) -> bool:
 # First onto stacks of the same thing, in the hotbar and then the backpack. Then into empty hotbar slots, then empty backpack
 # slots. Gives back how many didn't fit.
 static func put(person: Dictionary, item: String, many: int, like: Dictionary = {}) -> int:
-	return _put_in_rows([person.bar, person.pack], [person.bar.size(), room_in(person)], item, many, like)
+	return Bag.put_in_rows([person.bar, person.pack], [person.bar.size(), room_in(person)], item, many, like)
 
 
 # Only into one of them: "bar" or "pack".
 static func put_in(person: Dictionary, list: String, item: String, many: int, like: Dictionary = {}) -> int:
-	return _put_in_rows([person[list]], [person.bar.size() if list == "bar" else room_in(person)], item, many, like)
-
-
-# ends is how many slots of each row can be filled. Stacks of the same day first; a stack that takes goods keeps the older stamp.
-static func _put_in_rows(rows: Array, ends: Array, item: String, many: int, like: Dictionary = {}) -> int:
-	var food := Ages.is_food(item)
-	for wants_started in [true, false]:
-		for r in rows.size():
-			var slots: Array = rows[r]
-			for i in ends[r]:
-				if many <= 0:
-					return 0
-				if wants_started:
-					if not Bag.same_stack(slots[i], item, like):
-						continue
-				elif slots[i] != null:
-					continue
-				var already: int = slots[i].count if wants_started else 0
-				var moved := mini(Bag.stack_of(item) - already, many)
-				if moved > 0:
-					if wants_started:
-						slots[i] = Bag.with_count(slots[i], already + moved, like)
-					else:
-						var fresh := {"item": item, "count": moved}
-						if food:
-							fresh.merge(Bag.stamp_of(like))
-						slots[i] = fresh
-					many -= moved
-	return many
+	return Bag.put_in_rows([person[list]], [person.bar.size() if list == "bar" else room_in(person)], item, many, like)
 
 
 # True if all of goods, {item: count}, fits at once.
@@ -104,50 +76,29 @@ static func fits(person: Dictionary, goods: Dictionary) -> bool:
 	return true
 
 
-# From the backpack first, so what's in hand goes last. Food goes oldest first across both, a tie going the same way. Says how
-# many it got. Adds a record to took for each stack, as Bag.take does.
+# From the backpack first, so what's in hand goes last. Food goes soonest to go off first across both, a tie going the same way.
+# Says how many it got. Adds a record to took for each lot, as Bag.take does.
 static func take(person: Dictionary, item: String, many: int, took: Array = []) -> int:
-	if not Ages.is_food(item):
-		var taken := Bag.take(person.pack, item, many, took)
-		return taken + Bag.take(person.bar, item, many - taken, took)
-	# [row, slot], in the order Bag.take goes for each row: the last slots first.
-	var order := []
-	for row: Array in [person.pack, person.bar]:
-		for i in range(row.size() - 1, -1, -1):
-			if row[i] != null and row[i].item == item:
-				order.append([row, i, order.size()])
-	order.sort_custom(func(a, b):
-		var one: Dictionary = a[0][a[1]]
-		var other: Dictionary = b[0][b[1]]
-		var da := Ages.day_of(one)
-		var db := Ages.day_of(other)
-		if da != db:
-			return da < db
-		var oa: float = one.get("off", INF)
-		var ob: float = other.get("off", INF)
-		if oa != ob:
-			return oa < ob
-		return a[2] < b[2])
 	var got := 0
-	for one in order:
-		if got >= many:
-			break
-		var row: Array = one[0]
-		var record := Bag.stamp_of(row[one[1]])
-		var off := Bag.take_from(row, one[1], many - got)
-		record["count"] = off
-		took.append(record)
-		got += off
+	while Ages.is_food(item) and got < many:
+		var row: Array = person.pack
+		var first := Bag.soonest(row, item)
+		var in_bar := Bag.soonest(person.bar, item)
+		if first < 0 or in_bar >= 0 and Ages.goes_before(item, person.bar[in_bar], row[first]):
+			row = person.bar
+			first = in_bar
+		if first < 0:
+			return got
+		got += Bag.take(row, item, mini(Bag.lots_of(row[first])[0].count, many - got), took)
+	if got < many:
+		got += Bag.take(person.pack, item, many - got, took)
+		got += Bag.take(person.bar, item, many - got, took)
 	return got
 
 
-# Moves up to this many from a slot of storage into what someone carries, and says how many went.
+# Moves up to this many from a slot of storage into what someone carries, and says how many went. See Bag.draw for which go.
 static func pour_in(from: Array, slot: int, person: Dictionary, many: int) -> int:
-	var wanted := mini(from[slot].count, many)
-	var moved := wanted - put(person, from[slot].item, wanted, Bag.stamp_of(from[slot]))
-	if moved > 0:
-		Bag.take_from(from, slot, moved)
-	return moved
+	return Bag.pour_by(from, slot, many, func(item, wanted, like): return put(person, item, wanted, like))
 
 
 # The same, then from other stacks of the same thing until there are enough.

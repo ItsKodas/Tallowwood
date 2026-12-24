@@ -125,6 +125,23 @@ static func moved(slot: Dictionary, to: String) -> Dictionary:
 	return {"day": day_of(slot), "off": now + share_left * life(item, to), "at": to}
 
 
+# Whether food as old as a goes off before as much of it as old as b.
+static func goes_before(item: String, a: Dictionary, b: Dictionary) -> bool:
+	if Dishes.is_hot(item):
+		return a.get("hot", 0.0) < b.get("hot", 0.0)
+	return day_of(a) < day_of(b) if by_nights(item) else share_left(item, a) < share_left(item, b)
+
+
+# How far apart two ages are: nights for what's kept by the night, and otherwise a share of its time.
+static func gap(item: String, a: Dictionary, b: Dictionary) -> float:
+	return absf(day_of(a) - day_of(b)) if by_nights(item) else absf(share_left(item, a) - share_left(item, b))
+
+
+# How much of its time food that keeps by the hour has left, which is the same wherever it's put next.
+static func share_left(item: String, stamp_is: Dictionary) -> float:
+	return (float(stamp_is.off) - now) / life(item, stamp_is.get("at", "shelf")) if stamp_is.has("off") and LIVES.has(item) else 1.0
+
+
 # Of two stamps, the worse: the earlier day, the earlier time it goes off and the earlier time it dries out (no hot is cold).
 # The place stays the first's.
 static func older(a: Dictionary, b: Dictionary) -> Dictionary:
@@ -273,11 +290,14 @@ static func goes_off_soon(slots: Array, place: String) -> int:
 		if slot == null:
 			continue
 		var item: String = slot.item
-		if by_nights(item):
-			if not (place == "fridge" and day_of(slot) >= today):
-				total += slot.count
-		elif LIVES.has(item) and hours_left(slot) < until:
-			total += slot.count
+		if not is_food(item):
+			continue
+		for lot: Dictionary in Bag.lots_of(slot):
+			if by_nights(item):
+				if not (place == "fridge" and day_of(lot) >= today):
+					total += lot.count
+			elif hours_left(lot.merged({"item": item})) < until:
+				total += lot.count
 	return total
 
 

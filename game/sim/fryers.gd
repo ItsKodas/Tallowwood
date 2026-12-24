@@ -83,7 +83,7 @@ func fry(name: String, id: int, does: String, all: bool, slot: int, seen: int, n
 	return ""
 
 
-# One of what goes in, or with all as many as fit: from the hand first if it holds that, then the oldest carried first.
+# One of what goes in, or with all as many as fit: the oldest carried first, or what doesn't age from the hand first.
 func _put_in(name: String, fryer: Dictionary, held: String, slot: int, all: bool) -> Dictionary:
 	var home := _home()
 	var basket: Dictionary = fryer.get("basket", {}).duplicate(true)
@@ -92,7 +92,7 @@ func _put_in(name: String, fryer: Dictionary, held: String, slot: int, all: bool
 	var wanted := room if all else mini(1, room)
 	var carry := home.carried(name)
 	var got := 0
-	if carry.bar[slot] != null and carry.bar[slot].item == food:
+	if not Ages.is_food(food) and carry.bar[slot] != null and carry.bar[slot].item == food:
 		got += Bag.take_from(carry.bar, slot, wanted)
 	got += Carry.take(carry, food, wanted - got)
 	home.set_carried(name, carry)

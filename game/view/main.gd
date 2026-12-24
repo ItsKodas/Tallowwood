@@ -1690,6 +1690,9 @@ func _on_changed(change: Dictionary) -> void:
 					hands.stop()
 				else:
 					around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+			"nudged":
+				if change.name == Session.me:
+					folks.nudge(change.to)
 			"lark":
 				if change.what == "up" and Session.me in [change.name, change.by]:
 					end_talk()
