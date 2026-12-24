@@ -42,19 +42,15 @@ const GLIDE := 90.0
 # As good as upright.
 const LEVEL := 0.12
 
-const HEATS := [Color("5a2430"), Color("a3312c"), Color("ef7d2a"), Color("ffb13d"), Color("fff3c8")]
-const HOT := Color("ff9a33")
 const HOT_LIGHT := Color("ffe08a")
-const COPPER := GoodsLook.COPPER
-const SHADE := GoodsLook.COPPER_SHADE
-const SHINE := GoodsLook.COPPER_SHINE
 const BRICK := Color("b5583f")
 const BRICK_LIGHT := Color("c46a4c")
 const BRICK_DARK := Color("7d3a30")
+# The furnace's own moulds and pot, duller than bars of it.
+const IRON := DULL
 const STONE := Color("9b938c")
 const STONE_LIGHT := Color("b3a89c")
 const STONE_DARK := Color("6d6765")
-const IRON := Color("46525c")
 const IRON_LIGHT := Color("7f8f98")
 const LEATHER := Color("8a5236")
 const LEATHER_DARK := Color("5f3627")
@@ -70,13 +66,17 @@ var part := LOAD
 # For loading: how many bars there's enough for, and how many are picked.
 var most := 0
 var bars := 0
+# Which bars they are, picked or in the pot, and which are in the moulds. What's painted for them is a body, a shade and a shine.
+var makes := Smelting.BARS
+var made := Smelting.BARS
 # Bert's moulds that are to hand, and which is picked, or "" for bars.
 var to_hand: Array = []
 var mould := ""
 # One that isn't to hand yet but the stop's after, shown dimmed with the others, or "".
 var wanted := ""
-# Which kind of tool's in the pot, or "", and what's in Bert's mould, as Smelting has it.
+# Which kind of tool's in the pot, or "", the rough one it'll be, and what's in Bert's mould, as Smelting has it.
 var tool := ""
+var rough := ""
 var casting := {}
 # What the host has in it.
 var melted := 0
@@ -119,6 +119,14 @@ func show_part(now: String, build: Dictionary) -> void:
 	casting = Smelting.casting(build)
 	if not pot.is_empty():
 		tool = Smelting.tool_word(pot.item) if Smelting.is_for_tool(build) else ""
+		rough = pot.item if tool != "" else ""
+		if tool == "":
+			makes = pot.item
+	made = Smelting.bars_of(build)
+
+
+static func metal_word(bars_made: String) -> String:
+	return "iron" if bars_made == Metals.BARS else "copper"
 
 
 func is_busy() -> bool:
@@ -151,13 +159,18 @@ func _tiles() -> Array:
 	return to_hand if wanted == "" else to_hand + [wanted]
 
 
+# What's going in or in the pot, for its colours.
+func _paint() -> Array:
+	return GoodsLook.bar_paint(makes if rough == "" or part == LOAD else Metals.BARS if Bronze.metal_of(rough) == "iron" else Smelting.BARS)
+
+
 # Loading's four piles. They squeeze up to leave room for the moulds, when there are any.
 func _slot(i: int) -> Rect2:
 	return Rect2(6 + i * 28, 5, 24, 32) if _tiles().is_empty() else Rect2(3 + i * 12, 5, 10, 32)
 
 
 func _mould_slot(i: int) -> Rect2:
-	return Rect2(51 + i * 23, 5, 21, 32)
+	return Rect2(51 + i * 23, 5, 21, 32) if _tiles().size() <= 3 else Rect2(51 + i * 17, 5, 15, 32)
 
 
 # Where the copper's going: the next bar's mould, or the middle of Bert's.
@@ -249,13 +262,6 @@ func _lip() -> Vector2:
 	return Vector2(_pot_x + 9.0, 13.0 + tip * 5.0)
 
 
-# How hot, as a colour.
-static func heat_color(at: float) -> Color:
-	var along := clampf(at, 0.0, 1.0) * (HEATS.size() - 1)
-	var low := mini(int(along), HEATS.size() - 2)
-	return HEATS[low].lerp(HEATS[low + 1], along - low)
-
-
 func _draw() -> void:
 	match part:
 		LOAD:
@@ -266,7 +272,7 @@ func _draw() -> void:
 			_draw_fire()
 			_draw_bellows()
 			_draw_quarters()
-			_draw_gauge(heat, BAND, true)
+			gauge(heat, BAND, true)
 			words("Too cold" if heat < BAND.x else "Too hot" if heat > BAND.y else "Melting", Vector2(83, 9), HOT_LIGHT if is_melting() else Brush.LIGHT)
 		_:
 			_draw_stones()
@@ -277,7 +283,7 @@ func _draw() -> void:
 					_draw_mould(i)
 			if part == POUR:
 				_draw_pour()
-				_draw_gauge(tip, steady(), false)
+				gauge(tip, steady(), false)
 				var band := steady()
 				words("Lift up" if _stays_level else "Tip more" if tip < band.x else "Too steep" if tip > band.y else "Steady", Vector2(83, 9), HOT_LIGHT if tip >= band.x and tip <= band.y else Brush.LIGHT)
 
@@ -293,7 +299,7 @@ func _draw_load() -> void:
 		for k in i + 1:
 			var at := slot.position + (Vector2(4 + (k % 2) * 9, 26 - (k / 2) * 6) if _tiles().is_empty() else Vector2(2, 26 - k * 5))
 			_bar(at, 7, 1.0 if is_there else -1.0)
-		words("%d copper" % ((i + 1) * Smelting.NEEDS) if _tiles().is_empty() else "%d" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+		words("%d %s" % [(i + 1) * Smelting.NEEDS, metal_word(makes)] if _tiles().is_empty() else "%d" % ((i + 1) * Smelting.NEEDS), slot.position + Vector2(2, 7), Brush.LIGHT if is_there else Chunky.FAINT)
 	var tiles := _tiles()
 	for i in tiles.size():
 		var slot := _mould_slot(i)
@@ -303,8 +309,9 @@ func _draw_load() -> void:
 		if is_there:
 			px(slot.position.x + 1, slot.position.y + 1, slot.size.x - 2, slot.size.y - 3, CLAY)
 		var kind := Bronze.kind_of(tiles[i])
-		_draw_head(kind, slot.position + Vector2(10, 20), 0.5, func(_x, _y): return INSIDE if is_there else CLOTH_SHADE)
-		words(kind.capitalize(), slot.position + Vector2(1, 7), Brush.LIGHT if is_there else Chunky.FAINT)
+		_draw_head(kind, slot.position + Vector2(floorf(slot.size.x / 2.0), 20), 0.5 if slot.size.x > 20.0 else 0.36, func(_x, _y): return INSIDE if is_there else CLOTH_SHADE)
+		# There's only room for which metal it is once there are four, and what's picked is named beside them.
+		words("Iron" if Bronze.metal_of(tiles[i]) == "iron" else kind.capitalize() if slot.size.x > 20.0 else "", slot.position + Vector2(1, 7), Brush.LIGHT if is_there else Chunky.FAINT)
 
 
 # A tool's head from above, a dot at a time, as each of GoodsLook.HEADS says. paint gives the colour of a dot from the middle, or null
@@ -339,7 +346,7 @@ func _draw_cast(kind: String, full: float, cooled: float) -> void:
 	_draw_head(kind, at + Vector2(36, 9), 1.0, func(x, y):
 		if full <= 0.0 or x > reach:
 			return INSIDE
-		return HOT_LIGHT if x > reach - 2.0 or (x + y * 3) % 11 == 0 else HOT.lerp(GoodsLook.ROUGH, cooled))
+		return HOT_LIGHT if x > reach - 2.0 or (x + y * 3) % 11 == 0 else HOT.lerp(GoodsLook.rough_paint(rough)[0], cooled))
 
 
 # A bar, or what there isn't enough for as an outline.
@@ -347,10 +354,11 @@ func _bar(at: Vector2, wide: int, cooled: float) -> void:
 	if cooled < 0.0:
 		px(at.x, at.y, wide, 4, CLOTH_SHADE)
 		return
-	var color := HOT.lerp(COPPER, cooled)
-	px(at.x, at.y, wide, 4, HOT.lerp(SHADE, cooled))
+	var paint := _paint()
+	var color := HOT.lerp(paint[0], cooled)
+	px(at.x, at.y, wide, 4, HOT.lerp(paint[1], cooled))
 	px(at.x, at.y, wide, 3, color)
-	px(at.x + 1, at.y, wide - 2, 1, HOT_LIGHT.lerp(SHINE, cooled))
+	px(at.x + 1, at.y, wide - 2, 1, HOT_LIGHT.lerp(paint[2], cooled))
 
 
 func _draw_bricks() -> void:
@@ -383,12 +391,13 @@ func _draw_fire() -> void:
 	var done := (melted + share) / Smelting.QUARTERS
 	var deep := roundf(11.0 * done)
 	# Bits not melted yet, sitting in what has.
+	var paint := _paint()
 	for i in 8:
 		if i >= ceili(8.0 * (1.0 - done)):
 			break
 		var at := Vector2(55 + (i % 4) * 3.4, 26 - deep * 0.6 - (i / 4) * 4)
-		px(at.x, at.y, 3, 3, COPPER.lerp(HOT, heat * 0.5))
-		px(at.x, at.y, 3, 1, SHINE)
+		px(at.x, at.y, 3, 3, paint[0].lerp(HOT, heat * 0.5))
+		px(at.x, at.y, 3, 1, paint[2])
 	px(54, 30 - deep, 15, deep, HOT)
 	if deep > 0.0:
 		px(54, 30 - deep, 15, 1, HOT_LIGHT)
@@ -426,28 +435,6 @@ func _draw_quarters() -> void:
 			px(85 + i * 7, 34, 4, 1, HOT_LIGHT)
 
 
-# How hot, or how far over, along a bar, with the part that's right marked off at both ends as well as coloured in.
-func _draw_gauge(at: float, band: Vector2, is_heat: bool) -> void:
-	var left := 84.0
-	var wide := 30.0
-	var y := 15.0
-	px(left - 1, y - 1, wide + 2, 8, Brush.DARK)
-	for i in int(wide):
-		var along := i / wide
-		var is_right := along >= band.x and along <= band.y
-		px(left + i, y, 1, 6, heat_color(along) if is_heat else HOT if is_right else IRON)
-	for edge in [band.x, band.y]:
-		var x := left + roundf(edge * wide)
-		px(x - 1, y - 3, 3, 12, Brush.DARK)
-		px(x, y - 2, 1, 10, Brush.LIGHT)
-	# Where it is now: a pointer under the bar and a line across it.
-	var here := left + roundf(clampf(at, 0.0, 1.0) * (wide - 1.0))
-	px(here - 1, y - 1, 3, 8, Brush.DARK)
-	px(here, y, 1, 6, Color.WHITE)
-	for row in 3:
-		px(here - row, y + 8 + row, row * 2 + 1, 1, Color.WHITE)
-
-
 func _draw_stones() -> void:
 	var each := dot()
 	draw_rect(Rect2(Vector2.ZERO, size), STONE_DARK)
@@ -466,11 +453,12 @@ func _draw_mould(i: int) -> void:
 	px(at.x + 3, at.y + 2, 12, 6, INSIDE)
 	if i < moulds.size():
 		var cooled := Smelting.cooled(moulds[i], Ages.cook_now)
-		px(at.x + 3, at.y + 2, 12, 6, HOT.lerp(SHADE, cooled))
-		px(at.x + 3, at.y + 2, 12, 5, HOT.lerp(COPPER, cooled))
-		px(at.x + 4, at.y + 2, 10, 1, HOT_LIGHT.lerp(SHINE, cooled))
+		var paint := GoodsLook.bar_paint(made)
+		px(at.x + 3, at.y + 2, 12, 6, HOT.lerp(paint[1], cooled))
+		px(at.x + 3, at.y + 2, 12, 5, HOT.lerp(paint[0], cooled))
+		px(at.x + 4, at.y + 2, 10, 1, HOT_LIGHT.lerp(paint[2], cooled))
 		if cooled >= 1.0:
-			words("Cool", at + Vector2(4, 0), SHINE)
+			words("Cool", at + Vector2(4, 0), paint[2])
 		else:
 			for k in 2:
 				var up := fposmod(_time * 6.0 + k * 4.0, 8.0)

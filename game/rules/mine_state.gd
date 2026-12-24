@@ -4,7 +4,7 @@ extends RefCounted
 # What's kept of the mine, and who gets what out of it. Nothing here ticks: see Digging for the host's side.
 #
 # state.mine is {"took": {player: {"day", "had": {ore: lumps}}}, "owed": {name: {ore: lumps}}, "owed_eggs": {name: [items]}, "on": {name: a deposit}, "number", "hill", "layers", "hits": {tile: how much of it's done},
-# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "heard", "has_cart", "opened", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
+# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "heard", "has_cart", "opened", "done": {step: true}, "hook", "metals": {what: true}, "coal", "spare": [pickaxes]}. Each tile's its cell. The hill's the rock itself, and
 # number what it's made from (see Hill), layers which layer each of them's in (see Layers), hits how much each tile that's been started on has had (see Picks), which is never saved, lanterns are
 # Lanterns', old is OldWorks' and deposits is Splitting's, each by its first tile. took is the lumps of each ore each player's had on which day,
 # by Unlocks.player_of, or their name when that's empty. owed and owed_eggs are what didn't fit in someone's bag, and on is who's working at which
@@ -12,12 +12,12 @@ extends RefCounted
 #
 # lamp is whether somebody's lit the one at the mouth, has_been whether anyone's come out here in Wal's cab, which has the stop's free ride,
 # heard whether anyone's heard Wal out there, which Copper's research waits for (has_heard), has_cart whether what was in the old cart's been had, opened whether the rocks have ever been cleared, so they never come back whatever happens to
-# the hill, done is NextSteps', and hook is CrewHook's, which is never saved either.
+# the hill, done is NextSteps', and hook is CrewHook's, which is never saved either. metals is Metals', coal is CoalCart's and spare is CrewHook's too.
 
 const ORE := "copper_ore"
 # How many lumps of each ore each player gets in a day. They always get all of the deposit they're on, and what's over comes off tomorrow's.
 const A_DAY := 12
-const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "layers", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "heard", "has_cart", "opened", "done", "hook"]
+const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "layers", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "heard", "has_cart", "opened", "done", "hook", "metals", "coal", "spare"]
 
 
 # In the news as a save opens: one that had paid for a lease, and one whose hill couldn't be kept.
@@ -28,7 +28,7 @@ const LANTERNS_BACK := "The lanterns you'd hung in the mine are in a pile by whe
 
 static func none() -> Dictionary:
 	return {"took": {}, "owed": {}, "owed_eggs": {}, "on": {}, "number": 0, "hill": {}, "layers": {}, "hits": {}, "lanterns": {}, "old": {}, "deposits": {},
-		"lamp": false, "has_been": false, "heard": false, "has_cart": false, "opened": false, "done": {}, "hook": {}}
+		"lamp": false, "has_been": false, "heard": false, "has_cart": false, "opened": false, "done": {}, "hook": {}, "metals": {}, "coal": {}, "spare": []}
 
 
 # Whether the mine's open: every rock's gone from the way in. It's all that says so, and it's never shut again.
@@ -100,6 +100,9 @@ static func drop_bad(state: Dictionary) -> int:
 		for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 			out[field] = mine.get(field) is bool and mine[field]
 		out.done = NextSteps.good(mine.get("done"))
+		out.metals = Metals.good(mine.get("metals"))
+		out.coal = CoalCart.good(mine.get("coal"), out.hill)
+		out.spare = CrewHook.good_spare(mine.get("spare"))
 		if mine.get("took") is Dictionary:
 			for player: Variant in mine.took:
 				var took: Variant = mine.took[player]
@@ -125,6 +128,7 @@ static func drop_bad(state: Dictionary) -> int:
 		out.deposits = {}
 		out.lanterns = Lanterns.first(had_lease or out.opened)
 		out.layers = {}
+		out.coal = {}
 	Deposits.mend(out.hill)
 	Layers.bring_over(out)
 	if is_older and not had_lease:
@@ -153,7 +157,7 @@ static func _good_lumps(saved: Variant) -> Dictionary:
 		saved = {ORE: saved}
 	var out := {}
 	for ore: Variant in saved if saved is Dictionary else {}:
-		if ore in Deposits.ORES.values() and saved[ore] is int and saved[ore] > 0:
+		if (ore in Deposits.ORES.values() or ore == CoalCart.ITEM) and saved[ore] is int and saved[ore] > 0:
 			out[ore] = saved[ore]
 	return out
 
@@ -206,7 +210,7 @@ static func apply(state: Dictionary, change: Dictionary) -> void:
 	if change.field == "hill":
 		_apply_hill(mine, change)
 	elif not change.has("key"):
-		mine[change.field] = change.value.duplicate(true) if change.value is Dictionary else change.value
+		mine[change.field] = change.value.duplicate(true) if change.value is Dictionary or change.value is Array else change.value
 	elif change.value == null:
 		mine[change.field].erase(change.key)
 	else:

@@ -20,9 +20,9 @@ func _home() -> Homestead:
 
 
 # A driver who stopped is off back to their car, and may leave a piece at a bay, of each metal the stop's got to: a scrap bay needs
-# Copper, and tin comes with it.
+# Copper, and tin comes with it. Iron comes once there's been some home from the mine.
 func leave(id: int, vehicle_kind: String) -> void:
-	for what in [Scrap.BITS, Bronze.TIN]:
+	for what: String in Scrap.whats(_home().state):
 		if _luck.randf() < Scrap.LEAVES:
 			put(id, vehicle_kind, what)
 
@@ -47,13 +47,13 @@ func put(id: int, vehicle_kind: String, what := Scrap.BITS) -> bool:
 	var n: int = build.get("scrap_n", 0) + 1
 	piece.merge({"n": n, "from": Scrap.off(state, id, vehicle_kind)})
 	var came := {}
-	for one in [Scrap.BITS, Bronze.TIN]:
+	for one: String in Scrap.COUNTS:
 		came[one] = Scrap.came(state, one)
 	var is_first: bool = came.values().all(func(many): return many == 0)
 	came[what] += piece.bits
 	home.set_build(emptiest, {"scrap": Scrap.on(build) + [piece], "scrap_n": n})
 	# Only the day's first is news.
-	home.change({"do": "scrap_left", "id": emptiest, "kind": piece.kind, "from": piece.from, "at": Plot.middle_of(build), "came": came[Scrap.BITS], "tin": came[Bronze.TIN], "is_first": is_first})
+	home.change({"do": "scrap_left", "id": emptiest, "kind": piece.kind, "from": piece.from, "at": Plot.middle_of(build), "came": came[Scrap.BITS], "tin": came[Bronze.TIN], "iron": came[Metals.BITS], "is_first": is_first})
 	return true
 
 

@@ -77,6 +77,7 @@ var old := OldLook.new(hill)
 var deposits := DepositLook.new(hill)
 var fallen := FallenLook.new()
 var xray := XrayLook.new()
+var coal := CoalLook.new()
 # What's in the yard, from when it's first shown.
 var yard: YardLook
 var _paints: Array[ShaderMaterial] = []
@@ -101,6 +102,7 @@ func _init() -> void:
 	add_child(deposits)
 	add_child(fallen)
 	add_child(xray)
+	add_child(coal)
 
 
 # I've come to the mine. us is where we all are in it, me first.
@@ -121,6 +123,7 @@ func arrive(us: Array) -> void:
 	lanterns.arrive()
 	fallen.catch_up()
 	yard.catch_up()
+	coal.catch_up()
 	_show_lamp()
 
 
@@ -136,6 +139,7 @@ func step(seconds: float, us: Array) -> void:
 	hill.step(seconds, us)
 	old.step(seconds, us[0])
 	xray.step(us[0])
+	coal.step(seconds)
 	if hill.has_turned:
 		_is_planted = false
 		lanterns.arrive()
@@ -162,6 +166,8 @@ func heard(change: Dictionary) -> void:
 		fallen.heard(change)
 		if change.field == "lamp":
 			_show_lamp()
+		elif change.field == "coal":
+			coal.catch_up()
 	if visible and change.field == "hill":
 		lanterns.look_in_front()
 	if visible and change.field == "lanterns":

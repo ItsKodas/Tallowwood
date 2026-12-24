@@ -15,7 +15,7 @@ const FILLS := "Fill it at a rainwater tank."
 const LONG := 52
 
 # What says what it's used for, worked out from the recipes and what's built (_uses).
-const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets"]
+const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "iron_bars"]
 const MOST_USES := 3
 # The uses worth saying first. The rest go in the order they're earned.
 const _BEST := ["timber_glass_window", "fridge", "copper_can", "tall_shelves", "shelves", "fence", "flashlight"]
@@ -81,7 +81,10 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 		return [grows(item), NEEDS_WATER]
 	var has := func(what: String) -> bool: return Unlocks.is_open(state, what)
 	if item in Things.MOULDS:
-		return ["Makes one bronze %s%s." % [Bronze.kind_of(item), ", to sharpen at an anvil" if has.call("anvil") else ""]] + [Bronze.GOES_IN + "." if has.call("furnace") else NOT_YET]
+		var after := ", to hammer out hot at an anvil" if Bronze.metal_of(item) == "iron" else ", to sharpen at an anvil"
+		return ["Makes one %s%s." % [Bronze.called(item), after if has.call("anvil") else ""]] + [Bronze.goes_in(item) + "." if has.call("furnace") else NOT_YET]
+	if item in Things.ROUGH and Bronze.metal_of(item) == "iron":
+		return ["No use till it's hammered out.", "Heat it at an anvil with a forge near it, and hammer it while it's hot."]
 	if item in Things.ROUGH:
 		return ["No use till it's sharp."] + (["%d good taps at an anvil will do it." % Sharpening.TAPS] if has.call("anvil") else [])
 	if item in MATERIALS:
@@ -90,6 +93,13 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 	if item in Smelting.MELTS:
 		return ["%d make a copper bar in a furnace." % Smelting.NEEDS] if has.call("furnace") else []
 	match item:
+		Metals.ORE:
+			return ["%d and a mould make an iron pickaxe, or %d make a bar in a furnace." % [Bronze.IRON_NEEDS, Smelting.NEEDS]] if has.call("furnace") else []
+		Metals.BITS:
+			return ["%d make an iron bar in a furnace." % Smelting.NEEDS, "Too old and rusty for a pickaxe."] if has.call("furnace") else []
+		"charcoal", "coal":
+			var out := ["Heats iron %d times at a forge." % Forging.FUEL[item]] if has.call("forge") else []
+			return out + (["One melts a whole pot in a furnace."] if item == Smelting.COAL and has.call("furnace") else [])
 		Bronze.TIN:
 			return ["%d of them, %d copper and a mould make a bronze tool." % [Bronze.TIN_NEEDS, Bronze.COPPER_NEEDS]] if has.call("furnace") else []
 		Lanterns.ITEM:

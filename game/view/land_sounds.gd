@@ -5,13 +5,13 @@ extends RefCounted
 # what's drawn and what's in the news, so everyone hears the same things from where they stand.
 
 const FELLED := ["gum", "wattle"]
-const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits"] + Things.MOULDS + Things.ROUGH
+const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits", "iron_ore", "iron_bits", "iron_bars", "coal"] + Things.MOULDS + Things.ROUGH
 const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55], "mine_lantern": ["mallet", 0.55]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55], "mine_lantern": ["mallet", 0.55], "charcoal": ["break_stick", 1.6]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
@@ -273,6 +273,9 @@ func hear(news: Dictionary) -> void:
 		"furnace":
 			if news.by != Session.me and FURNACE_NEWS.has(news.did):
 				_sounds.play_at(FURNACE_NEWS[news.did], news.at, 0.7)
+		"heated":
+			if news.by != Session.me:
+				_sounds.play_at("cloth", news.at, 0.6)
 		"sharpened":
 			if news.by != Session.me:
 				_sounds.play_at("finished", news.at, 0.6)

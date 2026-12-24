@@ -14,10 +14,11 @@ const HIGH := ScrapStrip.HIGH
 const ICON_DOTS := ScrapStrip.ICON_DOTS
 const GIVES_UP := ScrapStrip.GIVES_UP
 const TITLES := {FurnaceBoard.LOAD: "1 Load", FurnaceBoard.MELT: "2 Melt", FurnaceBoard.POUR: "3 Pour"}
-# What the stop's first bronze pickaxe is waiting for.
-const NEEDS_MOULD := "Needs a pickaxe mould from Bert"
+# What the stop's first bronze pickaxe is waiting for, or its first iron one.
+const NEEDS_MOULD := {"bronze": "Needs a pickaxe mould from Bert", "iron": "Needs an iron pickaxe mould from Bert"}
 # With bars picked while it waits.
-const MINDS := "A bronze pickaxe takes %d copper too, and a mould from Bert"
+const MINDS := {"bronze": "A bronze pickaxe takes %d copper too, and a mould from Bert" % Bronze.COPPER_NEEDS,
+	"iron": "An iron pickaxe takes %d of the ore too, and a mould from Bert" % Bronze.IRON_NEEDS}
 const NO_ANSWER := "No answer. Try again"
 # A refusal stays up this long before what to do next is said again.
 const SAID_FOR := 4.0
@@ -35,6 +36,8 @@ var _titles := {}
 var _load: ChunkyButton
 var _take: ChunkyButton
 var _break: ChunkyButton
+# With copper and iron both to hand, {bars: the button that has me making those}.
+var _instead := {}
 # What the host hasn't answered yet, such as "furnace_melt", and for how long.
 var _waiting := ""
 var _waited := 0.0
@@ -84,12 +87,15 @@ func _init(build_id: int, play := Callable()) -> void:
 		if board.mould != "":
 			_ask("furnace_mould", {"mould": board.mould})
 		else:
-			_ask("furnace_load", {"bars": board.bars}), true)
+			_ask("furnace_load", {"bars": board.bars, "item": board.makes}), true)
 	_take = ChunkyButton.new([{"words": "Take bars"}], func(): _ask("furnace_take"), true)
 	_break = ChunkyButton.new([{"words": "Break it out"}], func(): breaks_out.emit(), true)
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	_tally = Chunky.row([_icon, _got], 6)
 	var right := Chunky.stack([_tally, _load, _take, _break, done], 8)
+	for item: String in Smelting.MAKES:
+		_instead[item] = ChunkyButton.new([{"words": "%s bars" % FurnaceBoard.metal_word(item).capitalize()}], _make_instead.bind(item))
+		titles.add_child(_instead[item])
 	super([Chunky.row([left, Chunky.stack([titles, board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	refresh()
@@ -155,15 +161,19 @@ func refresh() -> void:
 	_is_mine = has_hold
 	if has_hold and _waiting == "furnace_start":
 		_waiting = ""
-	var most := Smelting.can_load(has.bind(build))
-	if most != _most:
+	var was := board.makes
+	var can := _can_make(build)
+	if not can.is_empty() and not board.makes in can:
+		board.makes = can[0]
+	var most := Smelting.can_load(has.bind(build), board.makes) if board.makes in can else 0
+	if most != _most or was != board.makes:
 		_most = most
 		board.most = most
 		if board.mould == "":
 			board.bars = mini(board.bars, most) if _has_picked else _to_begin_with(build)
 	board.to_hand = Smelting.moulds_to_hand(has.bind(build))
-	var pickaxe := Bronze.mould(Things.PICKAXE)
-	board.wanted = pickaxe if NextSteps.wants_pickaxe(Session.state) and not pickaxe in board.to_hand else ""
+	var after := _after(build)
+	board.wanted = after if not after in board.to_hand else ""
 	if board.mould != "" and board.mould != board.wanted and not board.mould in board.to_hand:
 		board.bars = _to_begin_with(build)
 		board.mould = ""
@@ -181,12 +191,41 @@ func refresh() -> void:
 	_show()
 
 
-# How many bars are picked to begin with: as many as there's enough for, but for the copper the stop's first bronze pickaxe takes.
+# Which bars there's enough for, with nothing else in the moulds.
+func _can_make(build: Dictionary) -> Array:
+	return Smelting.MAKES.keys().filter(func(item: String) -> bool: return Smelting.can_load(has.bind(build), item) > 0 and Smelting.why_not_bars(build, item) == "")
+
+
+func _make_instead(item: String) -> void:
+	var build: Variant = Session.state.get("builds", {}).get(id)
+	if not build is Dictionary:
+		return
+	board.makes = item
+	board.mould = ""
+	_most = Smelting.can_load(has.bind(build), item)
+	board.most = _most
+	board.bars = _to_begin_with(build)
+	_has_picked = true
+	_sound("tick", 0.4)
+	_show()
+
+
+# The mould for the first of its pickaxes that the stop's still to pour, iron's once there's any ore here, or "".
+func _after(build: Dictionary) -> String:
+	if has(Metals.ORE, build) > 0 and IronSteps.wants_pickaxe(Session.state):
+		return Bronze.IRON_MOULD
+	return Bronze.mould(Things.PICKAXE) if NextSteps.wants_pickaxe(Session.state) else ""
+
+
+# How many bars are picked to begin with: as many as there's enough for, but for what the stop's first pickaxe of that metal takes.
 func _to_begin_with(build: Dictionary) -> int:
-	if not NextSteps.wants_pickaxe(Session.state):
+	var after := _after(build)
+	if after == "" or (Bronze.metal_of(after) == "iron") != (board.makes == Metals.BARS):
 		return board.most
-	var copper: int = Smelting.MELTS.reduce(func(sum: int, item: String) -> int: return sum + has(item, build), 0)
-	return clampi((copper - Bronze.COPPER_NEEDS) / Smelting.NEEDS, 0, board.most)
+	var kept: Array = Bronze.needs(after)[0]
+	var spare: int = Smelting.MAKES[board.makes].reduce(func(sum: int, item: String) -> int: return sum + has(item, build), 0)
+	spare -= mini(kept[1], kept[0].reduce(func(sum: int, item: String) -> int: return sum + has(item, build), 0))
+	return clampi(spare / Smelting.NEEDS, 0, board.most)
 
 
 static func _bars(many: int) -> String:
@@ -195,7 +234,7 @@ static func _bars(many: int) -> String:
 
 # "3 bits, 3 ore and 2 wood", or "the mould, 6 bits and 2 tin".
 static func takes_words(takes: Dictionary) -> String:
-	var parts := takes.keys().map(func(item): return "the mould" if item in Things.MOULDS else "%d %s" % [takes[item], {"copper_bits": "bits", "copper_ore": "ore", Bronze.TIN: "tin"}.get(item, item)])
+	var parts := takes.keys().map(func(item): return "the mould" if item in Things.MOULDS else "%d %s" % [takes[item], {"copper_bits": "bits", "copper_ore": "ore", Metals.BITS: "bits", Metals.ORE: "ore", Bronze.TIN: "tin"}.get(item, item)])
 	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 
@@ -245,17 +284,21 @@ func _show() -> void:
 	for part in _titles:
 		_titles[part].color = PlainLook.HIGHLIGHT if part == board.part or part == FurnaceBoard.POUR and board.part == FurnaceBoard.WAIT else Chunky.FAINT
 	_load.visible = board.part == FurnaceBoard.LOAD
-	var short := "" if board.mould == "" else NEEDS_MOULD if board.mould == board.wanted else Smelting.why_not_cast(build, board.mould, has.bind(build))
+	var short: String = "" if board.mould == "" else NEEDS_MOULD[Bronze.metal_of(board.mould)] if board.mould == board.wanted else Smelting.why_not_cast(build, board.mould, has.bind(build))
 	_load.disabled = board.bars <= 0 if board.mould == "" else short != ""
+	var can := _can_make(build) if board.part == FurnaceBoard.LOAD else []
+	for item: String in _instead:
+		_instead[item].visible = can.size() > 1 and item != board.makes
+	_icon.texture = Icons.texture(board.makes if Smelting.moulds(build).is_empty() else Smelting.bars_of(build))
 	_show_moulds(build)
 	if board.part == FurnaceBoard.LOAD and board.mould != "":
-		_in_it.text = short if short != "" else "Takes " + takes_words(Smelting.cast_takes(board.mould, has.bind(build)))
+		_in_it.text = short if short != "" else "%s: takes %s" % [Things.ITEMS[Bronze.made_into(board.mould)].name, takes_words(Smelting.cast_takes(board.mould, has.bind(build)))]
 	elif Smelting.is_for_tool(build):
-		_in_it.text = "Bronze for %s %s" % ["your" if pot.by == Session.me else pot.by + "'s", board.tool]
+		_in_it.text = "%s for %s %s" % [Bronze.metal_of(pot.item).capitalize(), "your" if pot.by == Session.me else pot.by + "'s", board.tool]
 	elif board.part == FurnaceBoard.LOAD and board.bars > 0:
 		_in_it.text = "Takes " + takes_words(Smelting.takes(board.bars, has.bind(build)))
 	elif not pot.is_empty():
-		_in_it.text = ("%s to pour" if pot.melted >= Smelting.QUARTERS else "Copper for %s") % _bars(pot.bars)
+		_in_it.text = "%s to pour" % _bars(pot.bars) if pot.melted >= Smelting.QUARTERS else "%s for %s" % [FurnaceBoard.metal_word(pot.item).capitalize(), _bars(pot.bars)]
 	else:
 		_in_it.text = ""
 	if _said_for >= SAID_FOR:
@@ -273,7 +316,7 @@ func _what_next(build: Dictionary) -> String:
 	if not casting.is_empty() and casting.by == Session.me and not _has_picked:
 		return Smelting.BREAK_IT if is_cool else Smelting.LEAVE_IT
 	if board.most > 0 or not board.to_hand.is_empty():
-		return board.says() if board.wanted == "" or board.mould == board.wanted else MINDS % Bronze.COPPER_NEEDS
+		return board.says() if board.wanted == "" or board.mould == board.wanted else MINDS[Bronze.metal_of(board.wanted)]
 	return Smelting.why_not_load(has.bind(build)) if casting.is_empty() or is_cool else Smelting.LEAVE_THEIRS % casting.by
 
 

@@ -286,13 +286,13 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"bricks":
 			piece = Vector3(0.19, 0.075, 0.12)
 			most = 2
-		"copper_bars":
+		"copper_bars", "iron_bars":
 			piece = Vector3(0.21, 0.09, 0.11)
 			most = 2
 		"copper_sheets":
 			piece = Vector3(0.36, 0.025, 0.26)
 			most = 1
-		"pickaxe_mould", "axe_mould", "scythe_mould", "rough_pickaxe", "rough_axe", "rough_scythe":
+		_ when item in Things.MOULDS or item in Things.ROUGH:
 			# Held out flat in both hands, tipped up a little so what it is can be seen.
 			piece = Vector3(0.5, 0.2, 0.3)
 			most = 1
@@ -374,9 +374,9 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
 				"crockery", "tea_towels":
 					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
-				"pickaxe_mould", "axe_mould", "scythe_mould":
+				_ when item in Things.MOULDS:
 					GoodsLook.mould(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
-				"rough_pickaxe", "rough_axe", "rough_scythe":
+				_ when item in Things.ROUGH:
 					GoodsLook.rough_tool(blocks, item, at, HELD_MOULD, Basis(Vector3.RIGHT, 0.6))
 				_ when not ThunderEggs.about(item).is_empty():
 					EggLook.put(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_EGG, Basis(Vector3.UP, PI))
@@ -496,7 +496,7 @@ static func _make_tool(what: String) -> Mesh:
 		return blocks.mesh(Blocks.person())
 	var metal := _metal_of(what)
 	blocks.box(Vector3(0.0, long / 2.0, 0.0), Vector3(0.07, long, 0.07), metal.handle)
-	if Things.BRONZE.has(what):
+	if Things.BETTER.has(what):
 		# A pale binding under the head.
 		blocks.box(Vector3(0.0, long - 0.24, 0.0), Vector3(0.09, 0.07, 0.09), Paint.CHINA)
 	match Things.kind_of(what):
@@ -528,10 +528,15 @@ static func _make_tool(what: String) -> Mesh:
 const BRONZE_HEAD := Color("f4d04a")
 const BRONZE_HANDLE := Color("3d3438")
 const COPPER_EDGE := Color("ee9560")
+# An iron one's blue, pale along its edge, on a red-brown handle.
+const IRON_HEAD := Color("6f83b4")
+const IRON_HANDLE := Color("6e3a2c")
 
 
-# What a starting tool's head, or a bronze one's, is painted with, and how big it is. Anything else isn't made of either.
+# What a starting tool's head, or a bronze or iron one's, is painted with, and how big it is. Anything else isn't made of either.
 static func _metal_of(what: String) -> Dictionary:
+	if what == Metals.PICKAXE:
+		return {"body": IRON_HEAD, "edge": GoodsLook.IRON_SHINE, "dark": GoodsLook.IRON_SHADE, "handle": IRON_HANDLE, "big": 1.35}
 	if Things.BRONZE.has(what):
 		return {"body": BRONZE_HEAD, "edge": GoodsLook.BRONZE_SHINE, "dark": GoodsLook.BRONZE, "handle": BRONZE_HANDLE, "big": 1.3}
 	return {"body": GoodsLook.COPPER, "edge": COPPER_EDGE, "dark": GoodsLook.COPPER_SHADE, "handle": Paint.SLATS, "big": 1.0}

@@ -59,7 +59,7 @@ static func now_done(state: Dictionary) -> Dictionary:
 	var out: Dictionary = done(state).duplicate()
 	if out.size() >= ALL.size():
 		return out
-	var has := _everything(state)
+	var has := everything(state)
 	if not out.has("pour"):
 		out.erase("metal")
 	var pickaxe := Things.PICKAXE
@@ -91,7 +91,7 @@ static func now_done(state: Dictionary) -> Dictionary:
 
 
 # {item: how many} of what these steps are about, on everyone who plays here and in all the storage.
-static func _everything(state: Dictionary) -> Dictionary:
+static func everything(state: Dictionary) -> Dictionary:
 	var out := {}
 	var add := func(stack: Variant) -> void:
 		if stack is Dictionary and stack.has("item"):

@@ -126,7 +126,7 @@ static func yard_things(state: Dictionary, me: String) -> Dictionary:
 	if not mine.get("has_cart", false):
 		var cart := Rect2(Mine.CART).get_center()
 		out.cart = Vector3(cart.x, 0.4, cart.y)
-	if CrewHook.is_lent_to(state, me) or CrewHook.whose(state) != "" and CrewHook.why_not(state, me) == "":
+	if CrewHook.does(state, me) != "":
 		out.hook = Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y)
 	return out
 
@@ -191,7 +191,7 @@ func _thing_words(now: Dictionary) -> String:
 	if now.has("lantern"):
 		return DigHands.TAKE_IT if Lanterns.is_lit(Lanterns.all(Session.state).get(now.lantern, Lanterns.STANDS)) else LIGHT_LANTERN
 	if now.has("hook"):
-		return CrewHook.PUT_BACK % CrewHook.loan(Session.state).of if CrewHook.is_lent_to(Session.state, Session.me) else CrewHook.TAKE % CrewHook.whose(Session.state)
+		return CrewHook.words(Session.state, Session.me)
 	return LIGHT_LAMP if now.has("lamp") else LOOK_IN_CART if now.has("cart") else ""
 
 
@@ -200,7 +200,7 @@ func _use_thing(now: Dictionary) -> bool:
 	if now.has("lantern"):
 		Session.ask("lantern_take" if Lanterns.is_lit(Lanterns.all(Session.state).get(now.lantern, Lanterns.STANDS)) else "lantern_light", {"cell": now.lantern})
 	elif now.has("hook"):
-		Session.ask("hook_put" if CrewHook.is_lent_to(Session.state, Session.me) else "hook_take")
+		Session.ask({CrewHook.GIVES_BACK: "hook_put", CrewHook.LEAVES: "hook_leave", CrewHook.TAKES: "hook_have"}.get(CrewHook.does(Session.state, Session.me), "hook_take"))
 	elif now.has("lamp"):
 		Session.ask("lamp_light")
 	elif now.has("cart"):
@@ -631,7 +631,7 @@ func heard(change: Dictionary) -> void:
 		var gives: Dictionary = change.paid.get(Session.me, {})
 		if is_in() and gives.values().any(func(many: int) -> bool: return many > 0):
 			got.emit(_only_some(gives), Rect2(Deposits.tiles(change.gone, change.was)).get_center() if change.has("gone")
-				else Rect2(Mine.CART).get_center() if change.field == "has_cart" else Vector2(change.key) + Vector2.ONE * 0.5)
+				else Rect2(Mine.CART).get_center() if change.field == "has_cart" else Vector2(change.value.at) + Vector2.ONE * 0.5 if change.field == "coal" else Vector2(change.key) + Vector2.ONE * 0.5)
 		if change.get("was", Hill.FLOOR) == Hill.FALLEN and not gives.is_empty() and gives != Digging.ROCK_GIVES:
 			said.emit(STONE_LOST)
 	elif change.field == "deposits" and change.get("did", "") == "seen":

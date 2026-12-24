@@ -29,6 +29,10 @@ static func tier(item: String) -> int:
 	return TIERS.get(item, NONE)
 
 
+static func metal(item: String) -> String:
+	return METALS[maxi(tier(item), COPPER)]
+
+
 # How good what's in someone's hands is. While they've a friend's off the hook, any of their own digs as that does, if it's better.
 static func in_hand(state: Dictionary, name: String, item: String) -> int:
 	return maxi(tier(item), CrewHook.lent(state, name)) if TIERS.has(item) else NONE

@@ -120,7 +120,7 @@ static func lines_for(thing: String, costs := -1) -> Array:
 		out.append(story_of(thing))
 	out.append("$%d" % costs)
 	if thing in Things.MOULDS:
-		out.append(Bronze.GOES_IN if Unlocks.is_open(Session.state, "furnace") else ItemWords.NOT_YET)
+		out.append(Bronze.goes_in(thing) if Unlocks.is_open(Session.state, "furnace") else ItemWords.NOT_YET)
 	out.append(ON_PALLET if TownStock.is_big(thing) else IN_BAG)
 	if TownStock.is_find(thing):
 		out.append(ONE_OFF)

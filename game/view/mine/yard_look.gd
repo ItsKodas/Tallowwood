@@ -47,7 +47,6 @@ func _init() -> void:
 	hook.position = Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y)
 	add_child(hook)
 	_hanging = MeshInstance3D.new()
-	_hanging.mesh = PersonLook.tool(Bronze.done(Things.PICKAXE))
 	# Head up over the peg, and its handle down the board.
 	_hanging.transform = Transform3D(Basis(Vector3.UP, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.9), hook.position + Vector3(0.0, -0.52, 0.16))
 	add_child(_hanging)
@@ -57,7 +56,10 @@ func _init() -> void:
 # As state.mine and whoever's playing have it now.
 func catch_up() -> void:
 	_ore.visible = not Session.state.get("mine", {}).get("has_cart", false)
-	_hanging.visible = CrewHook.whose(Session.state) != ""
+	var tier := CrewHook.shows(Session.state)
+	_hanging.visible = tier != Picks.NONE
+	if _hanging.visible:
+		_hanging.mesh = PersonLook.tool(Picks.TIERS.find_key(tier))
 
 
 static func _hut() -> MeshInstance3D:

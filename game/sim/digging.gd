@@ -6,7 +6,7 @@ extends RefCounted
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
 const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take", "lantern_light", "lamp_light", "cart_take",
-	"hook_take", "hook_put"]
+	"hook_take", "hook_put", "hook_leave", "hook_have"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 # A pickaxe at rock that wants a better one.
@@ -101,6 +101,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			if CrewHook.is_lent_to(_home().state, name):
 				_put_back(false)
 			return ""
+		"hook_leave", "hook_have":
+			return _pass_on(name, action == "hook_leave")
 	# Everything else says which deposit it's for. One that's gone, or never was, is refused without a word.
 	if not Homestead._are(args, {"first": TYPE_VECTOR2I}) or Mine.deposit_at(args.first) != args.first:
 		return Homestead.NONSENSE
@@ -139,6 +141,7 @@ func step(seconds: float) -> void:
 		_until_owed = OWED_EVERY
 		_pay_owed()
 		_look_at_steps()
+		_look_at_metals()
 
 
 # Which way someone faces, whenever they say where they are. See Session.
@@ -197,6 +200,26 @@ func _look_at_steps() -> void:
 		home.change({"do": "mine", "field": "done", "value": done})
 
 
+# Anyone who's right up against rock that's too hard for bronze has the stop after iron, and the first of them to have any on them at the stop has
+# brought it home, which opens what it makes (see Metals).
+func _look_at_metals() -> void:
+	var home := _home()
+	if not Metals.has(home.state, Metals.RUST) and not Metals.is_home(home.state):
+		for name: String in people_in():
+			if home.has_spot(name) and _is_by_rust(Vector2i(spot_in(name).floor())):
+				home.change({"do": "mine", "field": "metals", "key": Metals.RUST, "value": true})
+				break
+	if not Metals.is_home(home.state):
+		for name: String in home.connected():
+			if Homestead.where_of(home.state, name) == Town.STOP and Carry.count(home.state.people[name], Metals.ORE) > 0:
+				home.change({"do": "mine", "field": "metals", "key": Metals.IRON, "value": true, "did": "metal", "by": name})
+				break
+
+
+static func _is_by_rust(cell: Vector2i) -> bool:
+	return Plot.cells(Rect2i(cell - Vector2i.ONE, Vector2i.ONE * 3)).any(func(one: Vector2i) -> bool: return Mine.layer(one) == Layers.RUST and Mine.is_rock(one))
+
+
 # The rocks across the way in, gone at once, for the console.
 func open_mouth(name: String) -> void:
 	for cell in Mine.mouth():
@@ -224,6 +247,8 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "took", "value": {}})
 	home.change({"do": "mine", "field": "hook", "value": {}})
 	home.change({"do": "mine", "field": "done", "value": {}})
+	home.change({"do": "mine", "field": "metals", "value": {}})
+	home.change({"do": "mine", "field": "coal", "value": {}})
 	for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 		home.change({"do": "mine", "field": field, "value": false})
 	for name: String in home.state.people:
@@ -333,7 +358,36 @@ func _dig(name: String, cell: Vector2i, pick: String) -> String:
 		var old := OldWorks.behind(home.state.mine.hill, [cell])
 		home.change({"do": "mine", "field": "hill", "key": cell, "was": kind, "breaks_in": opened.size() - 1, "into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "dug", "by": name})
 		_find_lanterns(old)
+		if kind == Hill.COAL:
+			_fill_cart(name, cell)
 	return ""
+
+
+# A tile of coal goes in the cart, and once that's full it's shared out between everyone who's put some in, the same each. Two characters of one player's
+# get the one share, as for ore, but nobody's counting how much.
+func _fill_cart(name: String, cell: Vector2i) -> void:
+	var home := _home()
+	var coal := CoalCart.with_one(CoalCart.of(home.state), cell, name)
+	if coal.in < CoalCart.HOLDS:
+		home.change({"do": "mine", "field": "coal", "value": coal, "did": "coal", "by": name})
+		return
+	var paid := {}
+	var had := {}
+	var by: Array = coal.by.filter(func(one: String) -> bool: return home.state.people.has(one))
+	by.sort_custom(func(a: String, b: String) -> bool: return home.state.people[a].here and not home.state.people[b].here)
+	for one: String in by:
+		var taker := MineState.taker(home.state, one)
+		if had.has(taker):
+			continue
+		had[taker] = true
+		var over := CoalCart.LUMPS
+		if home.state.people[one].here:
+			var bag := home.carried(one)
+			over = Carry.put(bag, CoalCart.ITEM, CoalCart.LUMPS)
+			home.set_carried(one, bag)
+		paid[one] = {CoalCart.ITEM: CoalCart.LUMPS - over}
+		_owe(one, CoalCart.ITEM, over)
+	home.change({"do": "mine", "field": "coal", "value": {"at": coal.at, "in": 0, "by": []}, "did": "coal", "by": name, "paid": paid})
 
 
 # One of the rocks across the way in is gone, and with the last of them the mine's open.
@@ -450,6 +504,39 @@ func _borrow(name: String) -> String:
 		return why
 	home.change({"do": "mine", "field": "hook", "value": {"by": name, "of": CrewHook.whose(home.state)}, "did": "lent"})
 	return ""
+
+
+# Someone's old pickaxe goes up for a friend, or one that's there comes down for good, in the place of whatever they had.
+func _pass_on(name: String, is_leaving: bool) -> String:
+	var home := _home()
+	if spot_in(name).distance_to(CrewHook.AT) > Homestead.REACH + Homestead.REACH_SLACK:
+		return Homestead.TOO_FAR
+	# A friend was quicker, or it's been done already.
+	if CrewHook.does(home.state, name) != (CrewHook.LEAVES if is_leaving else CrewHook.TAKES):
+		return ""
+	var bag := home.carried(name)
+	var spare := CrewHook.spare(home.state).duplicate()
+	var item := CrewHook.outgrown(home.state.people[name]) if is_leaving else CrewHook.best_spare(home.state)
+	if is_leaving:
+		Carry.take(bag, item, 1)
+		spare.append(item)
+	else:
+		spare.erase(item)
+		if not _put_in_place(bag, item) and Carry.put(bag, item, 1) > 0:
+			return home.no_room()
+	home.set_carried(name, bag)
+	home.change({"do": "mine", "field": "spare", "value": spare, "did": "left" if is_leaving else "had", "by": name, "item": item})
+	return ""
+
+
+# In the slot of the copper one it's better than, which is the end of that.
+static func _put_in_place(bag: Dictionary, item: String) -> bool:
+	for row: Array in [bag.bar, bag.pack]:
+		for i in row.size():
+			if row[i] != null and row[i].item == Things.kind_of(item):
+				row[i] = {"item": item, "count": 1}
+				return true
+	return false
 
 
 # It goes back once whoever has it isn't in the mine, or has one as good of their own, and once its owner's here again, or hasn't got one.

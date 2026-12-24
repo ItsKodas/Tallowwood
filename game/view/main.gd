@@ -1419,6 +1419,28 @@ func _mine_news(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				if by != "You":
 					around.news.say(DigHands.CART_EMPTIED % by, 5.0)
+		"metal":
+			if change.key == Metals.IRON:
+				around.news.say(Metals.HOME % by, 10.0)
+			elif change.key == Metals.PICKAXE:
+				around.news.say(Metals.MADE, 9.0)
+		"coal":
+			if is_there:
+				_mine_look.coal.hop()
+				Sounds.hear_at("put_stone", Vector2(change.value.at) + Vector2.ONE * 0.5, 0.5, 1.2)
+				if change.has("paid"):
+					around.news.say(CoalCart.IS_FULL % CoalCart.LUMPS, 5.0)
+				elif change.by == Session.me:
+					_overlay.float_up(CoalCart.ITEM, "%d of %d" % [change.value.in, CoalCart.HOLDS], Vector2(change.value.at) + Vector2.ONE * 0.5)
+		"left":
+			around.news.say(CrewHook.YOU_LEFT if by == "You" else CrewHook.LEFT % [change.by, Picks.metal(change.item)], 6.0)
+			if is_there:
+				folks.reach_for(change.by)
+		"had":
+			if by == "You":
+				around.news.say(CrewHook.IS_YOURS, 6.0)
+			if is_there:
+				folks.reach_for(change.by)
 		"lent":
 			var loan: Dictionary = change.value
 			if loan.by == Session.me:
@@ -1870,7 +1892,7 @@ func _on_changed(change: Dictionary) -> void:
 					if panel is AnvilStrip and change.id == panel.id:
 						panel.sharpened(change.item)
 				else:
-					around.news.say(Sharpening.DONE % [change.by, Things.kind_of(change.item)], 5.0)
+					around.news.say(Sharpening.DONE % [change.by, Bronze.a_tool(change.item)], 5.0)
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
@@ -2146,7 +2168,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
 	elif Things.BUILDS[build.what].get("makes", false):
-		open_crafting()
+		open_crafting(id)
 	elif Hands.is_seat(build):
 		sit_on(id, true)
 	elif is_new_box(Session.state, id):
@@ -2467,13 +2489,16 @@ func open_character() -> void:
 	_open_menu(false)
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one.
-func open_crafting() -> void:
+# What I can make here: by hand, and at a workbench if I'm beside one. at is the one I clicked, if I did.
+func open_crafting(at := 0) -> void:
+	hands.bench_clicked = at
 	var why := why_no_crafting()
 	if why != "":
 		hands.said.emit(why)
 		return
 	_open_menu(true)
+	if at != 0 and crafting() != null:
+		crafting().pick_for(Session.state.builds[at].what)
 
 
 # Crafting's only for the stop, and the mine, where it's only by hand: another lantern, say.
@@ -3324,7 +3349,7 @@ func _what_now() -> Array:
 			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0 and not (Smelting.is_cast_cool(build, Ages.cook_now) and Smelting.casting(build).by == Session.me)
 			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
 		if build.what == Sharpening.ANVIL:
-			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item())}]
+			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -4190,8 +4215,9 @@ func _use_anvil(id: int) -> void:
 	var me: Dictionary = Session.state.people[Session.me]
 	var item := Sharpening.next_for(me, _held_item())
 	var by := Homestead.hands_on_by(Session.state, id)
-	if by not in ["", Session.me] or item == "" or Sharpening.why_not(me, item) != "":
-		around.news.say(Sharpening.words(Session.state, id, Session.me, _held_item()), 4.0)
+	var count := FurnaceStrip.has.bind(Session.state.builds[id])
+	if by not in ["", Session.me] or item == "" or Sharpening.why_not_at(Session.state, id, Session.me, item, count) != "":
+		around.news.say(Sharpening.words(Session.state, id, Session.me, _held_item(), count), 4.0)
 	elif _is_seated():
 		around.news.say(Homestead.GET_UP_FIRST, 4.0)
 	else:
@@ -4240,7 +4266,7 @@ func _hear_ovens() -> void:
 					around.news.say("The %s in the oven have burnt. Take them out for the bin" % Things.ITEMS[makes].name.to_lower(), 5.0, News.WARNING)
 					_overlay.float_up(Ages.BURNT, "Burnt!", at)
 		for id in Smelting.just_cooled(Session.state, _builds.furnaces, _ovens_at, now):
-			_overlay.float_up(Smelting.BARS, "Cool!", Plot.middle_of(Session.state.builds[id]))
+			_overlay.float_up(Smelting.bars_of(Session.state.builds[id]), "Cool!", Plot.middle_of(Session.state.builds[id]))
 		# Whoever poured them may be anywhere at the stop by now.
 		if Homestead.where_of(Session.state, Session.me) == Town.STOP and Smelting.is_theirs_cool(Session.state, _builds.furnaces, Session.me, _ovens_at, now):
 			around.news.say(Smelting.YOURS_ARE_COOL, 5.0)
