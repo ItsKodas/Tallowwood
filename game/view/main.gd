@@ -2145,6 +2145,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		drag.targets = _slot_targets() + storage.drag_targets()
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
+	elif build.what == Mailbox.WHAT:
+		_open(PaperPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting()
 	elif Hands.is_seat(build):
@@ -3371,6 +3373,8 @@ func _what_now() -> Array:
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
+		if build.what == Mailbox.WHAT:
+			return [Keys.part("use_facing"), {"words": "Read the paper"}]
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if customer != 0:
 		return order_hint(state, Session.me, customer)

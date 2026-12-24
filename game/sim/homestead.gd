@@ -180,6 +180,7 @@ var tutorial: Tutorial
 var farmer: Farmer
 var passerby: Passerby
 var progress: Progress
+var moments: Moments
 # Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
 var placing_plan := false
 # Whoever's request is being carried out, or "" for what happens by itself.
@@ -364,6 +365,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		apply(state, {"do": "build", "id": state.next_id, "build": mailbox})
 	_mend_fridges(state)
 	_bells_to_planks(state)
+	Paper.fill_in(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
 	var old_lines := []
 	if state.get("has_tills") != true:
@@ -382,6 +384,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
+	Moments.drop_bad(today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)
@@ -414,6 +417,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	larks = Larks.new(self)
 	idlers = Idlers.new(self)
 	zoning = Zoning.new(self)
+	moments = Moments.new(self)
 	fielding = Fielding.new(self)
 	shifts = Shifts.new(self)
 	Tutorial.fill_in(state)
@@ -878,6 +882,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.is_closed = change.is_closed
 		"called":
 			to.place_name = change.name
+		"paper":
+			to.paper = change.paper
 		"weather":
 			if change.forced.is_empty():
 				to.erase("forced_weather")
@@ -937,6 +943,8 @@ func change(what: Dictionary) -> void:
 		change({"do": "money", "money": state.money + was.coins})
 	if shifts != null:
 		shifts.after_change(what, was)
+	if moments != null:
+		moments.note(what)
 	var discovered := Discovered.new_in(state, what)
 	if not discovered.is_empty():
 		change({"do": "discovered", "items": discovered})
@@ -989,6 +997,8 @@ func arrive(name: String, look: Dictionary) -> void:
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
 	person.erase("landed")
 	person.get_or_add("moves", 0)
+	if not person.has("paper"):
+		person.paper = Paper.for_new(state)
 	var was_here: bool = state.people.get(name, {}).get("here", false)
 	# With the first-days guide, the first to arrive finds the seeds Dot left. They always fit: it's only ever on new land, where
 	# the first to arrive has six empty slots in their hotbar and the seeds are three stacks. (Nobody's standing anywhere yet,
@@ -1086,6 +1096,7 @@ func rename_person(from: String, to: String) -> void:
 	# Today's credits are tonight's report.
 	for list in People.KEYED_IN_REPORT:
 		People.rekey(today.get(list), from, to)
+	moments.rename(from, to)
 	for list in [_spots, _swung, _came_late]:
 		People.rekey(list, from, to)
 	rescue.rename(from, to)
@@ -1288,6 +1299,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"store_matching_near":
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"read_paper":
+			return _read_paper(name)
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bin":
@@ -3249,6 +3262,17 @@ func why_not_reach(name: String, build: Dictionary) -> String:
 	return FROM_FRONT if why == "" and not Plot.is_at_side(_spots[name], build, REACH_SLACK) else why
 
 
+# Someone at the mailbox opens the paper, so its "!" goes for them and nobody else.
+func _read_paper(name: String) -> String:
+	var id := Mailbox.id_in(state)
+	if id == 0:
+		return NONSENSE
+	var why := why_not_reach(name, state.builds[id])
+	if why == "" and not state.paper.page.is_empty():
+		set_person(name, {"paper": Paper.read(state, state.people[name].get("paper", {}))})
+	return why
+
+
 # The same for building it, which any side will do for.
 func why_not_touch(name: String, build: Dictionary) -> String:
 	if Plot.far_from(_spots[name], Plot.area(build)) > REACH + REACH_SLACK:
@@ -3750,6 +3774,7 @@ func end_day() -> void:
 			sore = 0.0
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
+	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
@@ -3773,11 +3798,15 @@ func end_day() -> void:
 	report.erase("rode_home")
 	report.erase("finds_noticed")
 	report.erase("no_seed_orders")
+	report.erase("moments")
+	report.erase("made_here")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:
 		report.town_news = true
 	progress.fold()
+	# After the day's deeds, which can bring a new chapter.
+	moments.morning(earned)
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})

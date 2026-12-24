@@ -717,6 +717,9 @@ func _on_changed(change: Dictionary) -> void:
 				_swap("")
 			if change.by != Session.me:
 				news.say(STARTED_BY % change.by)
+			# Once, the morning the paper starts.
+			if Session.state.paper.first == Session.state.day and Mailbox.id_in(Session.state) != 0:
+				news.say(Paper.TOLD_OF % Keys.cap("use_facing"), News.SECONDS * 2.0)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)

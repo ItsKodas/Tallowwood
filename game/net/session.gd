@@ -280,6 +280,7 @@ func host(look: Dictionary, save := {}, port := PORT, is_open := true, token := 
 			Unlocks.for_old(world.state)
 			# Only land that earns what it builds has one, which this only does from here.
 			Farmer.fill_in(world.state)
+			Paper.catch_up(world.state)
 		if locks and not Discovered.is_on(world.state):
 			Discovered.for_old(world.state)
 		_tokens = save.tokens
@@ -1145,7 +1146,7 @@ func name_place(typed: String) -> bool:
 	var name := Looks.tidy(typed, Homestead.PLACE_LETTERS)
 	if name == "" or not is_host():
 		return false
-	world.change({"do": "called", "name": name})
+	world.change({"do": "called", "name": name, "by": me})
 	save()
 	return true
 
