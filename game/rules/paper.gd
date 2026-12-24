@@ -42,8 +42,8 @@ const KINDS := {
 	"tool": {"good": 9, "what": "one", "says": ["{by} put the edge on {what} yesterday. It's a beauty, and so is the grin.",
 		"If you hear ringing out on the highway, that was {by}, sharpening up {what}."]},
 	"lamp": {"good": 9, "says": ["{by} lit the old lamp at the mouth of the mine. It's a good sight."]},
-	"cart": {"good": 9, "says": ["{by} found a cart in the mine with the ore still in it. Whoever left it isn't coming back."]},
-	"egg": {"good": 8, "what": "item", "says": ["{by} cracked a rock out at the mine and found {what} inside.", "It looked like a plain old rock till {by} had a go at it. Now it's {what}."]},
+	"cart": {"good": 9, "says": ["{by} found a cart in the mine with the ore still in it. Whoever left it must have knocked off early."]},
+	"egg": {"good": 8, "what": "one", "says": ["{by} cracked a rock out at the mine and found {what} inside.", "It looked like a plain old rock till {by} had a go at it. Now it's {what}."]},
 	"raved": {"good": 8, "least": 3, "what": "item", "says": ["A driver pulled over just to tell us about {by}'s {what}. We've asked for a sample.",
 		"Word on the highway is that {by}'s {what} are worth stopping for."]},
 	"built": {"good": 7, "what": "build", "says": ["{by} put the finishing touch on {what}, the first {stop} has had.", "There's {what} at {stop} now, the very first. {by} finished the job.",
@@ -66,14 +66,18 @@ const KINDS := {
 	"planted": {"good": 3, "least": 6, "says": ["{by} put in {n} beds of seeds. Now for the waiting."]},
 	"chats": {"good": 3, "least": 3, "says": ["{by} stopped for a yarn with {n} people passing through, and heard all about it.", "If you've got a story, {by} will hear you out. {n} people did yesterday."]},
 	"nodded": {"good": 3, "what": "beside", "says": ["{by} worked till there was nothing left and nodded off {what}. Happens to the best of us.", "{by} slept out {what} last night. The stars were lovely, we're told."]},
+	"watered": {"good": 2, "least": 10, "says": ["{by} had the watering can out all day. {n} beds had a drink.", "The garden got a good soak, thanks to {by}."]},
+	"dug": {"good": 2, "least": 8, "says": ["{by} was down the mine with a pickaxe, and came up blinking.", "The tunnel's a fair bit longer than it was. That'd be {by}."]},
+	"crafted": {"good": 2, "least": 10, "says": ["{by} was busy with the tools and made {n} things we'd have had to buy.", "Bang, bang, bang. {by} made {n} bits and pieces yesterday."]},
+	"here": {"good": 1, "says": ["{by} kept {stop} ticking over yesterday. It doesn't run itself.", "A lot of little jobs got done at {stop}, and {by} was behind them."]},
 	"town": {"good": 2, "says": ["{by} was in town yesterday. Lorna says it was lovely to see you, love.", "{by} had a wander down the main street. The barber waved."]},
 }
 # The kinds with a number. One person's all add up to one moment.
-const COUNTED := ["raved", "dusk", "baked", "served", "cooked", "ore", "scrap", "picked", "trees", "rocks", "planted", "chats"]
+const COUNTED := ["raved", "dusk", "baked", "served", "cooked", "ore", "scrap", "picked", "trees", "rocks", "planted", "chats", "watered", "dug", "crafted"]
 
 # The news that lights the "!", best first. A big story is one line here, whenever there's something new to tell: is_so says, from
 # the state, whether it's happened, head and words are the front page, and line is for whoever missed it. {stop} is the stop's name.
-# It's told the first morning it's so, and once. Don't reuse an id, or name anything Research still keeps to itself.
+# It's told once, the first morning it's so, or the next if something better has the front page. Don't reuse an id, or name anything Research still keeps to itself.
 static var BIG: Array[Dictionary] = _chapters() + ([
 	{"id": "mine_open", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return MineState.is_open(state), "head": "OLD MINE OPEN AGAIN",
 		"words": "The rocks are gone from the mouth of the mine at Hollow Hill, and the crew from {stop} did it by hand. Nobody's been down there in years. Take a light.",
@@ -89,7 +93,7 @@ static func _chapters() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for number in range(Unlocks.CHAPTERS.size(), 1, -1):
 		var name: String = Unlocks.CHAPTERS[number - 1].name
-		out.append({"id": "chapter_%d" % number, "pic": "research", "is_so": func(state: Dictionary) -> bool: return Unlocks.is_on(state) and int(state.get("chapter", 1)) >= number,
+		out.append({"id": "chapter_%d" % number, "pic": "research", "is_so": func(state: Dictionary) -> bool: return Unlocks.is_on(state) and int(state.get("chapter", 1)) == number,
 			"head": name.to_upper(), "words": "A new chapter has begun out at {stop}, and it's called %s. There's more to do and more to work out. Your phone has the rest, under Research." % name,
 			"line": "%s began." % name})
 	return out
@@ -111,10 +115,6 @@ static func none() -> Dictionary:
 static func fill_in(state: Dictionary) -> void:
 	if not _is_sound(state.get("paper")):
 		var paper := none()
-		for one in BIG:
-			if one.is_so.call(state):
-				paper.told[one.id] = {"n": 0, "day": 0}
-		paper.best = round_under(int(state.get("deeds", {}).get("best_day", 0)))
 		for build: Dictionary in state.builds.values():
 			if build.get("left", 0) <= 0:
 				paper.had[build.what] = true
@@ -123,9 +123,28 @@ static func fill_in(state: Dictionary) -> void:
 			if deed is String and deed.get_slice(":", 0) == "sold":
 				paper.had[deed.get_slice(":", 1)] = true
 		state.paper = paper
+		catch_up(state)
 	for person: Dictionary in state.people.values():
-		if not (person.get("paper") is Dictionary and person.paper.get("read") is int):
+		if not _is_mark(person.get("paper")):
 			person.paper = {"read": state.paper.number, "is_new": false}
+
+
+# What's happened already isn't news. Session does this too once it's worked out how far a save from before Research had got.
+static func catch_up(state: Dictionary) -> void:
+	for one in BIG:
+		if not state.paper.told.has(one.id) and one.is_so.call(state):
+			state.paper.told[one.id] = {"n": 0, "day": 0}
+	state.paper.best = maxi(state.paper.best, round_under(int(state.get("deeds", {}).get("best_day", 0))))
+
+
+static func _is_mark(mark: Variant) -> bool:
+	return mark is Dictionary and mark.get("read") is int and mark.get("is_new") is bool and mark.get("on", 0) is int \
+			and mark.get("before", 0) is int and mark.get("was_new", false) is bool
+
+
+static func is_moment(one: Variant) -> bool:
+	return one is Dictionary and one.get("kind") is String and KINDS.has(one.kind) and one.get("n") is int \
+			and ["by", "what", "with"].all(func(field: String) -> bool: return one.get(field) is String)
 
 
 static func _is_sound(paper: Variant) -> bool:
@@ -136,9 +155,13 @@ static func _is_sound(paper: Variant) -> bool:
 		return false
 	if not paper.told.values().all(func(one: Variant) -> bool: return one is Dictionary and one.get("n") is int and one.get("day") is int):
 		return false
+	if not (paper.seen_in.values() + paper.nodded.values()).all(func(day: Variant) -> bool: return day is int):
+		return false
 	var page: Dictionary = paper.page
-	return page.is_empty() or page.get("day") is int and page.get("front") is Dictionary and page.get("moments") is Array \
-			and page.moments.all(func(one: Variant) -> bool: return one is Dictionary and KINDS.has(one.get("kind")) and one.get("by") is String)
+	if page.is_empty():
+		return true
+	return page.get("day") is int and page.get("front") is Dictionary and page.front.get("kind") is String and page.front.get("id", "") is String \
+			and page.front.get("took", 0) is int and page.front.get("mark", 0) is int and page.get("moments") is Array and page.moments.all(is_moment)
 
 
 # What someone who's never been here starts with. They weren't here for what's happened, so theirs is the story so far.
@@ -150,7 +173,7 @@ static func for_new(state: Dictionary) -> Dictionary:
 static func read(state: Dictionary, mark: Dictionary) -> Dictionary:
 	var is_again: bool = mark.get("on", 0) == state.day
 	return {"read": state.paper.number, "is_new": false, "on": state.day,
-		"before": mark.before if is_again else mark.get("read", 0), "was_new": mark.was_new if is_again else mark.get("is_new", false)}
+		"before": mark.get("before", 0) if is_again else mark.get("read", 0), "was_new": mark.get("was_new", false) if is_again else mark.get("is_new", false)}
 
 
 # Whether there's real news somebody hasn't read, which is all that puts the "!" over the mailbox.
@@ -217,7 +240,7 @@ static func _front(state: Dictionary, front: Dictionary) -> Dictionary:
 				"words": _filled(state, "This paper now goes all the way out to {stop}, and there'll be one in the mailbox every morning. If you do something good, don't be shy. We'll hear about it.")}
 		"best":
 			return {"head": "BEST DAY YET", "pic": "coin",
-				"words": _filled(state, "{stop} took $%d yesterday, and it's the first time a day has gone past $%d. Whatever you're all doing out there, keep at it." % [front.took, front.mark])}
+				"words": _filled(state, "{stop} took $%d yesterday, and it's the first time a day has gone past $%d. Whatever's going on out there, keep at it." % [front.get("took", 0), front.get("mark", 0)])}
 	var local := PaperStories.story(front.get("id", ""))
 	if local.is_empty():
 		# One that's gone since.

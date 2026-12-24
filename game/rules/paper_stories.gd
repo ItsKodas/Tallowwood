@@ -18,7 +18,7 @@ const STORIES: Array[Dictionary] = [
 	{"id": "goat_race", "pic": "flowers", "head": "GOAT COMES SECOND", "words": "Bert's goat came second in the garden show, in the class for best hedge. It had eaten the hedge that came first. The judges say the rules will be looked at."},
 	# The pothole and the council.
 	{"id": "hole_birthday", "pic": "coin", "head": "HAPPY BIRTHDAY, HOLE", "words": "The pothole outside the council office is ten years old. There was a cake with ten candles. The mayor made a short speech, stepped back, and is recovering well."},
-	{"id": "hole_fixed", "pic": "gravel", "head": "POTHOLE FIXED", "words": "The council has filled the big pothole on the main street. It used the dirt from a smaller hole beside it. A second truck has been booked for the smaller hole."},
+	{"id": "hole_fixed", "pic": "gravel", "head": "POTHOLE FIXED, BRIEFLY", "words": "The council filled the pothole on the main street yesterday morning. By lunch the pothole had eaten the lot, and a traffic cone. It looks well on it."},
 	{"id": "hole_fish", "pic": "find_water_bag", "head": "FISHING CLUB MOVES", "words": "After a good drop of rain the fishing club held its meet at the pothole, to save on fuel. Nothing was caught, which the club says is about usual."},
 	{"id": "hole_name", "pic": "sign", "head": "NAME THAT HOLE", "words": "The council asked the town to name the pothole. There were sixty-one entries. Fifty-eight of them were the mayor's name, so the council will ask again."},
 	{"id": "hole_listed", "pic": "find_road_map", "head": "HOLE ON THE MAP", "words": "The new district map is out, and the pothole is on it. It's down as a lake. The caravan park has already asked if it can have lake views on its sign."},
@@ -41,7 +41,7 @@ const STORIES: Array[Dictionary] = [
 	{"id": "bert_clocks", "pic": "find_servo_clock", "head": "ALL CLOCKS AGREE", "words": "For one minute yesterday every clock in Bert's Old Wares told the same time. Bert was out the back. Two customers saw it, and one of them cried a little."},
 	# Lorna's neon.
 	{"id": "lorna_bright", "pic": "neon_star", "head": "TOWN GLOWS PINK", "words": "Lorna tested every sign in the shop at once and the whole street went pink. Two people proposed. Lorna says to give some warning next time, love."},
-	{"id": "lorna_moths", "pic": "neon_leaf", "head": "MOTHS LOVE IT", "words": "Lorna's window had its best night yet, with about four thousand visitors. All of them were moths. Not one bought a thing, but they stayed till close."},
+	{"id": "lorna_moths", "pic": "neon_leaf", "head": "MOTHS LOVE IT", "words": "Lorna's window had its best night yet, with about four thousand visitors. All of them were moths. Not one bought a thing, but they stayed till morning."},
 	{"id": "lorna_spelling", "pic": "neon_open", "head": "OPNE FOR BUSINESS", "words": "Lorna made a sign for a cafe up north that says OPNE. The cafe has kept it. More people come in to point it out than ever came in to eat."},
 	{"id": "lorna_kooka", "pic": "neon_kookaburra", "head": "BIRD FOOLED BY BIRD", "words": "A kookaburra has been laughing at the neon one over Ray's for a week. The neon one hasn't laughed back. Lorna says to give it time."},
 	# Ray's radios.

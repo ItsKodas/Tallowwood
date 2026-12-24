@@ -3734,12 +3734,14 @@ func end_day() -> void:
 	report.erase("finds_noticed")
 	report.erase("no_seed_orders")
 	report.erase("moments")
-	moments.morning(earned)
+	report.erase("made_here")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:
 		report.town_news = true
 	progress.fold()
+	# After the day's deeds, which can bring a new chapter.
+	moments.morning(earned)
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})

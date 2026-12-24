@@ -2,7 +2,8 @@ class_name Moments
 extends RefCounted
 
 # The host's side of the paper. It notes the good moments as they happen, from the changes everyone's sent anyway, and puts the
-# new day's page together overnight. today.moments is what it's noted so far: [{kind, by, n, what, with}], as Paper.KINDS says.
+# new day's page together overnight. today.moments is what it's noted so far: [{kind, by, n, what, with}], as Paper.KINDS says, and
+# today.made_here is every kind of build and dish finished today, whoever did it: {what: true}.
 
 # How many moments go in a day.
 const A_DAY := 2
@@ -33,8 +34,9 @@ func _init(land: Homestead) -> void:
 # A save's may have been noted by another version.
 static func drop_bad(today: Dictionary) -> void:
 	var noted: Variant = today.get("moments", [])
-	today.moments = noted.filter(func(one: Variant) -> bool: return one is Dictionary and Paper.KINDS.has(one.get("kind")) \
-			and one.get("by") is String and one.get("n") is int and one.get("what") is String and one.get("with") is String) if noted is Array else []
+	today.moments = noted.filter(Paper.is_moment) if noted is Array else []
+	if not today.get("made_here", {}) is Dictionary:
+		today.made_here = {}
 
 
 # What's just changed, once it's in the state. Most of what's noted is counted up, so a busy day's list is still short.
@@ -47,9 +49,9 @@ func note(what: Dictionary) -> void:
 				if built != "" and not built in NOT_NEWS and not TownStock.is_town_build(built):
 					_first("built", by, built)
 		"made_dish":
-			_first("dish", by, what.dish)
-			_count("cooked", by, what.many)
-			_count("raved", by, what.many, what.dish)
+			_note_dish(by, what.dish, what.many)
+		"fried":
+			_note_dish(what.lifted_by, what.dish, what.many)
 		"sale":
 			if not what.get("extra", false):
 				_count("served", by)
@@ -68,12 +70,14 @@ func note(what: Dictionary) -> void:
 		"oven":
 			if what.did == "take" and what.item != Ages.BURNT:
 				_count("baked", by, what.many, what.item)
+				_count("raved", by, what.many, what.item)
 		"found_pastry":
 			_once("pairing", by, what.item)
 		"sharpened":
 			_once("tool", by, what.item)
 		"scrapped":
-			_count("scrap", by, what.many)
+			if what.item == Scrap.BITS:
+				_count("scrap", by, what.many)
 		"town_bought":
 			if TownStock.is_find(what.item):
 				_once("find", by, what.item)
@@ -93,13 +97,17 @@ func note(what: Dictionary) -> void:
 				_met[[by, what.id]] = true
 				_count("chats", by)
 		"called":
-			# Only naming it the first time. It's whoever asked.
+			# Only naming it the first time.
 			if what.name != "" and not _home().state.paper.had.get("named", false):
-				_once("named", _home().asker)
+				_once("named", by)
 		"taxi":
 			if what.what == "in_town":
 				for one: String in what.riders:
 					_once("town", one)
+		"watered":
+			_count("watered", by, what.cells.size())
+		"made":
+			_count("crafted", by, what.many)
 		"mine":
 			_note_mine(what, by)
 
@@ -110,6 +118,8 @@ func _note_mine(what: Dictionary, by: Variant) -> void:
 			_once("lamp", by)
 		"cart":
 			_once("cart", by)
+		"dug":
+			_count("dug", by)
 		"collected":
 			for one: String in what.paid:
 				for item: String in what.paid[one]:
@@ -119,10 +129,20 @@ func _note_mine(what: Dictionary, by: Variant) -> void:
 						_once("egg", one, item)
 
 
-# Something that's only news the first time it's ever happened here.
+# Something cooked and ready to serve. The makings of something else aren't.
+func _note_dish(by: Variant, dish: String, many: int) -> void:
+	if Dishes.is_dish(dish):
+		_first("dish", by, dish)
+		_count("cooked", by, many)
+		_count("raved", by, many, dish)
+
+
+# Something that's only news the first time it's ever happened here, whoever did it. Staff can be first, and then it's nobody's news.
 func _first(kind: String, by: Variant, what: String) -> void:
-	if not _home().state.paper.had.has(what) and not _list().any(func(one: Dictionary) -> bool: return one.kind == kind and one.what == what):
-		_once(kind, by, what)
+	var today: Dictionary = _home().today.get_or_add("made_here", {})
+	if not today.has(what) and not _home().state.paper.had.has(what) and _is_player(by):
+		_list().append({"kind": kind, "by": by, "n": 1, "what": what, "with": ""})
+	today[what] = true
 
 
 # Something that's news each time, though one line of each is enough for a person in a day.
@@ -182,12 +202,11 @@ func morning(took: int) -> void:
 	var day: int = state.day + 1
 	var front := {}
 	for story in Paper.BIG:
-		if paper.told.has(story.id) or not story.is_so.call(state):
-			continue
-		if front.is_empty():
+		# One a morning, so each gets the front page to itself.
+		if front.is_empty() and not paper.told.has(story.id) and story.is_so.call(state):
 			front = {"kind": "big", "id": story.id}
-		paper.number += 1
-		paper.told[story.id] = {"n": paper.number, "day": day}
+			paper.number += 1
+			paper.told[story.id] = {"n": paper.number, "day": day}
 	var mark := Paper.round_under(took)
 	if front.is_empty() and paper.first == 0:
 		front = {"kind": "first"}
@@ -199,7 +218,7 @@ func morning(took: int) -> void:
 	if paper.first == 0:
 		paper.first = day
 	var had_yesterday: Array = paper.page.get("moments", []).map(func(one: Dictionary) -> String: return one.kind)
-	var chosen := choose(_list(), paper.seen_in, had_yesterday, home.today.get("sold", {}), day)
+	var chosen := choose(_worth_a_look(), paper.seen_in, had_yesterday, home.today.get("sold", {}), day)
 	for one: Dictionary in chosen:
 		one.way = randi() % 100
 		paper.seen_in[one.by] = day
@@ -207,9 +226,7 @@ func morning(took: int) -> void:
 			paper.seen_in[one.with] = day
 		if one.kind == "nodded":
 			paper.nodded[one.by] = state.day
-	for one: Dictionary in _list():
-		if one.kind in ["built", "dish"]:
-			paper.had[one.what] = true
+	paper.had.merge(home.today.get("made_here", {}))
 	paper.had.named = paper.had.get("named", false) or state.place_name != ""
 	for build: Dictionary in state.builds.values():
 		if build.get("left", 0) <= 0:
@@ -217,6 +234,22 @@ func morning(took: int) -> void:
 	paper.page = {"day": day, "front": front, "moments": chosen}
 	_met.clear()
 	home.change({"do": "paper", "paper": paper})
+
+
+# What was noted, less anyone hired who's gone already, and with a line for each player who was here and did none of it, such as
+# whoever kept the shelves full. Nobody needs telling they were here alone.
+func _worth_a_look() -> Array:
+	var home := _home()
+	var out := _list().filter(func(one: Dictionary) -> bool: return is_enough(one) and (one.kind != "hired" or home.state.get("staff", {}).has(one.what)))
+	var here: Array = home.today.get("been_here", [])
+	for name: Variant in here if here.size() > 1 else []:
+		if _is_player(name) and not out.any(func(one: Dictionary) -> bool: return name in [one.by, one.with]):
+			out.append({"kind": "here", "by": name, "n": 1, "what": "", "with": ""})
+	return out
+
+
+static func is_enough(one: Dictionary) -> bool:
+	return one.n >= Paper.KINDS[one.kind].get("least", 1)
 
 
 # One that hasn't been told since they were last all told.
@@ -236,7 +269,7 @@ func _local(paper: Dictionary) -> String:
 # something, and no kind is.
 static func choose(moments: Array, seen_in: Dictionary, had_yesterday: Array, sold: Dictionary, day: int) -> Array:
 	var left := moments.filter(func(one: Dictionary) -> bool:
-		return one.n >= Paper.KINDS[one.kind].get("least", 1) and (one.kind != "raved" or sold.has(one.what)))
+		return is_enough(one) and (one.kind != "raved" or sold.has(one.what)))
 	var worth := func(one: Dictionary) -> float:
 		var waited := mini(day - int(seen_in.get(one.by, -LONGEST_WAIT)), LONGEST_WAIT)
 		return Paper.KINDS[one.kind].good + waited * WAITED - (AGAIN if one.kind in had_yesterday else 0.0)

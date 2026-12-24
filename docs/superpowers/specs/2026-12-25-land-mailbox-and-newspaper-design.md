@@ -153,7 +153,8 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 | New moulds at Bert's | |
 | New shops and faces in town, as they're added | |
 
-A big story is one line of data, so whatever's added later can have one. **It never names what Research still keeps secret:** a new chapter gives its name only.
+A big story is one line of data, so whatever's added later can have one. They come one a morning: Bert's new moulds come in the day the
+mine opens, so they're in the paper the morning after it. **It never names what Research still keeps secret:** a new chapter gives its name only.
 
 ## What it takes over
 
