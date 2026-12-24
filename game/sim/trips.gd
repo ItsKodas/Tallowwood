@@ -531,7 +531,9 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		return
 	var slots: Array = build.slots.duplicate(true)
 	var took := []
-	var got := Bag.take(slots, stop.item, stop.many, took)
+	# Bought food and our own never stack, so all they've got of one item is one or the other, and goes down as one.
+	var mine: Array = walker.loads.filter(func(load): return load.item == stop.item)
+	var got := Bag.take_alike(slots, stop.item, stop.many, took, null if mine.is_empty() else mine[0].get("like", {}))
 	if got <= 0:
 		return
 	var load := {"item": stop.item, "many": got, "from": stop.id, "cell": Vector2i(Plot.middle_of(build).floor())}

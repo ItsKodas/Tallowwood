@@ -35,7 +35,8 @@ const FAINT_ALPHA := 0.5
 # Between the slots and a tip right above them.
 const TIP_GAP := 2
 # Over a stack with food of more than one age in it, whose bar is for what goes off first.
-const MIXED := "First to go: %d. The rest last longer."
+const MIXED := "First to go: %d."
+const REST := "The rest last longer."
 # The wisp over hot food: pale and a little see-through.
 const WISP := Color(0.94, 0.93, 0.9, 0.8)
 
@@ -432,7 +433,7 @@ func left_under() -> Dictionary:
 	if left.is_empty():
 		return {}
 	if stack.has("more"):
-		left.advice = MIXED % Bag.lots_of(stack)[0].count
+		left.advice = "%s %s" % [MIXED % Bag.lots_of(stack)[0].count, left.advice if left.advice != "" else REST]
 	return left.merged({"name": Things.ITEMS[stack.item].name})
 
 

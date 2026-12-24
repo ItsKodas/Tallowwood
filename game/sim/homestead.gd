@@ -326,6 +326,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		state.piles_sell = true
 	# Food of different ages didn't stack.
 	if state.get("mixes_ages") != true:
+		Ages.set_clock(state)
 		for build in state.builds.values():
 			if build.get("slots") is Array:
 				Bag.gather(build.slots)

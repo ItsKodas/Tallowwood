@@ -727,15 +727,13 @@ static func _likes(p: Dictionary, need: Dictionary) -> Array:
 	return out
 
 
-# The oldest stamp of the item in this storage, or {} for none.
+# The stamp of the first of the item in this storage to go off, or {} for none: a pick-up takes only what stacks with that.
 static func source_like(state: Dictionary, id: int, item: String) -> Dictionary:
 	if not Ages.is_food(item):
 		return {}
-	var records := []
-	for slot: Variant in state.builds[id].get("slots", []):
-		if slot != null and slot.item == item:
-			records.append(slot)
-	return Bag.oldest(records)
+	var slots: Array = state.builds[id].get("slots", [])
+	var first := Bag.soonest(slots, item)
+	return Bag.oldest([slots[first]]) if first >= 0 else {}
 
 
 static func _has_room(p: Dictionary, need: Dictionary) -> bool:

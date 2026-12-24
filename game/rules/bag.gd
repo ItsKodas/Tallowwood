@@ -141,8 +141,12 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	return out
 
 
+# Two lots as one, a being the sooner to go off. It goes by a's time and the place that's for: b's could be for somewhere else.
 static func _together(a: Dictionary, b: Dictionary) -> Dictionary:
-	return Ages.older(_own_stamp(a), _own_stamp(b)).merged({"count": a.count + b.count})
+	var out := (_own_stamp(b) if b.has("off") and not a.has("off") else _own_stamp(a)).merged({"count": a.count + b.count})
+	if a.has("day") or b.has("day"):
+		out["day"] = mini(Ages.day_of(a), Ages.day_of(b))
+	return out
 
 
 # Whether this slot holds the item and more of it, as old as like (a stamp; {} is fresh today), would go in with it. Food
@@ -246,6 +250,24 @@ static func take(slots: Array, item: String, many: int, took: Array = []) -> int
 			from = range(slots.size() - 1, -1, -1).filter(func(i): return same_stack(slots[i], item, like))[0]
 			wanted = mini(wanted, lots_of(slots[first])[0].count)
 		var got := draw(slots, from, wanted)
+		took.append_array(got)
+		taken += _sum(got)
+	return taken
+
+
+# The same, but only what would stack with the soonest to go off, or with like if it's given: bought or our own, never both.
+static func take_alike(slots: Array, item: String, many: int, took: Array, like: Variant = null) -> int:
+	var first := soonest(slots, item)
+	if first < 0:
+		return 0
+	if like == null:
+		like = _own_stamp(slots[first])
+	var taken := 0
+	while taken < many:
+		var from: Array = range(slots.size() - 1, -1, -1).filter(func(i): return same_stack(slots[i], item, like))
+		if from.is_empty():
+			break
+		var got := draw(slots, from[0], many - taken)
 		took.append_array(got)
 		taken += _sum(got)
 	return taken
