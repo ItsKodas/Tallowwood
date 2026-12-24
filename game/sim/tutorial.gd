@@ -519,7 +519,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 				var in_hand := _hand_line(state, Things.SEEDS, name)
 				return in_hand if in_hand != "" else _seeds_line(state, name)
 			var line := _hand_line(state, [Things.HOE], name)
-			return line if line != "" else "Dig another bed."
+			return line if line != "" else "The soil's gone rough. Hoe it again." if has_rough_bed(state) else "Dig another bed."
 	match task.id:
 		"stocked", "sold":
 			if state.get("is_closed", false):
@@ -738,9 +738,14 @@ static func is_thirsty(state: Dictionary) -> bool:
 	return state.soil.keys().any(func(cell): return Water.needs_water(state, cell))
 
 
-# Whether a bed's been dug and not planted.
+# Whether there's a bed that's ready for seeds.
 static func has_empty_bed(state: Dictionary) -> bool:
-	return state.soil.values().any(func(soil): return not Garden.is_planted(soil))
+	return state.soil.values().any(func(soil): return Garden.can_plant(soil))
+
+
+# Whether there's one that only needs the hoe again.
+static func has_rough_bed(state: Dictionary) -> bool:
+	return state.soil.keys().any(func(cell): return Farming.is_too_rough(state, cell))
 
 
 # Whether anyone here has any of these on them.

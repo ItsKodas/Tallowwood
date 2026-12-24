@@ -2157,7 +2157,7 @@ func _explain_soil() -> void:
 	elif Garden.is_planted(soil):
 		_say(Farming.NOTHING_TO_PICK)
 	elif is_seed:
-		_say(NEEDS_SOIL)
+		_say(Farming.TOO_ROUGH if Farming.is_too_rough(Session.state, cell) else NEEDS_SOIL)
 	else:
 		var why := Farming.why_not_till(Session.state, cell)
 		if why != "":
@@ -2238,7 +2238,9 @@ func _tell_of_crop() -> String:
 	if not Garden.is_planted(soil):
 		if Things.kind_of(_folks.held) == Things.PICKAXE:
 			return "Let the grass grow back"
-		return "Click to plant" if target.get("soil") == cell and Garden.crop_of(_folks.held) != "" else ""
+		if Garden.crop_of(_folks.held) == "":
+			return ""
+		return "Too rough to plant\nHoe it first" if Farming.is_too_rough(state, cell) else "Click to plant" if target.get("soil") == cell else ""
 	var crop: String = Things.ITEMS[soil.what].name
 	if Garden.is_dead(soil):
 		return "Dead %s\n%s" % [crop.to_lower(), clear_dead()]

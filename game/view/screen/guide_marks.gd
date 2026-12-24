@@ -153,7 +153,7 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			if not Tutorial.has_empty_bed(state):
 				_mark_dig(state, was)
 			elif not _mark_lost(state, Things.SEEDS, was) and _is_ready_with(func(item): return Garden.crop_of(item) != ""):
-				_mark_soil(state, func(cell): return not Garden.is_planted(state.soil[cell]))
+				_mark_soil(state, func(cell): return Garden.can_plant(state.soil[cell]))
 		"fill":
 			if not _mark_lost(state, Things.CANS, was) and _is_ready_with(func(item): return item in Things.CANS):
 				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
@@ -198,7 +198,12 @@ func _mark_behind(state: Dictionary) -> void:
 
 
 func _mark_dig(state: Dictionary, was: Dictionary) -> void:
-	if not _mark_lost(state, [Things.HOE], was) and _is_ready_with(func(item): return item == Things.HOE):
+	if _mark_lost(state, [Things.HOE], was) or not _is_ready_with(func(item): return item == Things.HOE):
+		return
+	# A bed that's gone rough comes before a new one.
+	if Tutorial.has_rough_bed(state):
+		_mark_soil(state, func(cell): return Farming.is_too_rough(state, cell))
+	else:
 		_mark_spot(state, GuideSpots.BED, was)
 
 

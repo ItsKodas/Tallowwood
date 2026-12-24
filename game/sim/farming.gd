@@ -8,6 +8,7 @@ const NO_HOE_HERE := "That's no good for digging."
 const NOTHING_TO_PICK := "It isn't ready to pick yet."
 # How to clear it is said by whoever reads this, in their own keys.
 const DEAD := "It's dead."
+const TOO_ROUGH := "The soil's gone rough. Use the hoe on it first."
 
 # The ones a tool does, instead of a hand.
 const DIGS := ["till", "untill"]
@@ -27,7 +28,7 @@ func _home() -> Homestead:
 
 
 # What someone would do to this tile with this in their hand: "till", "untill", "plant", "pick", "water" or "". Picking takes
-# nothing at all.
+# nothing at all. A hoe freshens up bare soil that's worn, and does nothing to soil that's fresh.
 static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 	if state.soil.has(cell):
 		var soil: Dictionary = state.soil[cell]
@@ -39,7 +40,9 @@ static func job(state: Dictionary, cell: Vector2i, item: String) -> String:
 			return "water" if Water.needs_water(state, cell) else ""
 		if Things.kind_of(item) == Things.PICKAXE:
 			return "" if Garden.is_planted(soil) else "untill"
-		return "plant" if not Garden.is_planted(soil) and Garden.crop_of(item) != "" else ""
+		if item == Things.HOE:
+			return "till" if not Garden.is_planted(soil) and soil.get("worn", Garden.FRESH) > Garden.FRESH else ""
+		return "plant" if Garden.can_plant(soil) and Garden.crop_of(item) != "" else ""
 	return "till" if item == Things.HOE and why_not_till(state, cell) == "" else ""
 
 
@@ -60,6 +63,11 @@ static func why_not_till(state: Dictionary, cell: Vector2i) -> String:
 	return Homestead.PLANNED if state.plans.has(Edges.of_cell(cell)) or Carpentry.is_wanted_in(state, {"what": "pile", "cell": cell, "turn": 0}) else ""
 
 
+# Whether it's bare soil that has to be hoed again before anything's planted.
+static func is_too_rough(state: Dictionary, cell: Vector2i) -> bool:
+	return state.soil.has(cell) and not Garden.is_planted(state.soil[cell]) and not Garden.can_plant(state.soil[cell])
+
+
 # slot is what's in their hand. meant is what they saw that they'd be doing, in case somebody else has been there since.
 func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	var land := _home()
@@ -78,6 +86,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 		return DEAD
 	if does == "" and item in Things.CANS:
 		return Watering.NOTHING_TO_WATER
+	if does == "" and Garden.crop_of(item) != "" and is_too_rough(land.state, cell):
+		return TOO_ROUGH
 	if does == "":
 		return NOTHING_TO_PICK if Garden.is_planted(land.state.soil.get(cell, {})) else why_not_till(land.state, cell)
 	# Nothing's planted where a move's landing, as it would hold the move up.
@@ -87,7 +97,7 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 	if does in DIGS and land.is_too_soon(name):
 		return ""
 	# Nothing there at all is grass again.
-	var soil: Variant = null if does == "untill" else Garden.BARE.duplicate()
+	var soil: Variant = null if does == "untill" else Garden.dug(name, land.state.day)
 	var what := ""
 	var gives := {}
 	var water: int = land.state.people[name].get("water", 0)
@@ -140,7 +150,7 @@ func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
 		if not pockets.give(gives):
 			return _home().no_room()
 		pockets.keep()
-	land.change({"do": "soil", "cell": cell, "soil": Garden.BARE.duplicate() if Garden.is_planted(soil) else null})
+	land.change({"do": "soil", "cell": cell, "soil": Garden.dug(name, land.state.day) if Garden.is_planted(soil) else null})
 	land.change({"do": "tended", "by": name, "cell": cell, "does": "clear", "what": soil.what, "gives": gives})
 	return ""
 
