@@ -120,13 +120,13 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 
 # Part 4: The paper
 
-**The Tallowwood Telegraph** (a working name) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
+**Smoko** (the owner's pick, 25 December 2026) is in the mailbox each morning. Press F at the mailbox to read it: one page, cream paper, big pixel headline.
 
 | Part | What's in it |
 |---|---|
 | **Front page** | The one big thing. On an ordinary day, a short local story |
 | **Around your stop** | One or two good moments from yesterday, with names |
-| **Notices** | Land for sale and its price |
+| **Notices** | Land for sale and its price. Until there's any, a small local ad |
 
 - **Good moments are why you'd open it.** The game doesn't note who did what today, so it starts to: who built something new, found something in the mine,
   baked the pie a driver raved about, served the most in the dusk rush. A few a day, spread around so everyone turns up.
@@ -139,7 +139,8 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 - It bobs over the mailbox **only when there's real news you haven't read,** and only you see yours. Reading the paper clears it.
 - **It's never on for an ordinary day,** and a record day doesn't light it. An "!" every morning becomes a chore, then gets ignored.
 - **Nothing waits for you to read it.** The agency's open whether you've read about it or not.
-- Everyone has their own, so it doesn't matter who gets there first. Someone away for weeks finds every opening they missed, each in a line, under today's front page.
+- Everyone has their own, so it doesn't matter who gets there first. Someone away for weeks finds the openings they missed, each in a line, under today's front page
+  (where Notices goes that day; the newest seven, then "and 2 more").
   Somebody brand new gets one page called "The story so far".
 
 ## What makes the front page
@@ -152,12 +153,13 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 | New moulds at Bert's | |
 | New shops and faces in town, as they're added | |
 
-A big story is one line of data, so whatever's added later can have one. **It never names what Research still keeps secret:** a new chapter gives its name only.
+A big story is one line of data, so whatever's added later can have one. They come one a morning: Bert's new moulds come in the day the
+mine opens, so they're in the paper the morning after it. **It never names what Research still keeps secret:** a new chapter gives its name only.
 
 ## What it takes over
 
 - The pop-up messages for a new chapter and big openings stay. They last six seconds and only reach whoever's playing, so the paper says it again.
-- The guide mentions the mailbox once, on the second morning.
+- One message mentions the mailbox to everyone, the morning the first paper comes: the second day of a new stop, or the first new day in an older save.
 
 # What changes in the chapters
 
@@ -175,7 +177,6 @@ A big story is one line of data, so whatever's added later can have one. **It ne
 - **Hay Day** has a paper opened from the farm's mailbox, made of ads. **Farming Life** has a daily paper with articles about you, and **My Time at Portia** has the Portia Times.
   **Stardew Valley** has a mark over its mailbox. So a paper isn't new. Ours leads with things your friends did, by name, and is the same paper on everyone's table.
 - Buying land next to yours is in **RollerCoaster Tycoon, Cities: Skylines** and many farm games. Here the road is the prize, and you pull out the pegs together.
-- Brisbane had a real *Telegraph* until 1988. If the name stays, its masthead mustn't look like that one.
 
 # For whoever builds it
 

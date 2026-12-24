@@ -37,6 +37,9 @@ const ON_IT := "%s's on it"
 const TAG_PAD := Vector2(5.0, 3.0)
 # Over storage that holds some of what's in my hand.
 const STORE_HIGH := 1.8
+# The "!" over the mailbox, and how long each hop takes.
+const NEWS_HIGH := 1.7
+const NEWS_HOPS := 0.8
 const STORE_EDGE := Color("8a7a5a")
 # A price tag's edge, in town.
 const PRICE_EDGE := Color("b59b6a")
@@ -151,6 +154,7 @@ func _draw() -> void:
 	# Under names, so they're never hidden.
 	if is_at_stop:
 		_draw_open(brush)
+		_draw_news(brush)
 	var places := _main.folks.name_places()
 	var names := shown_names()
 	for player in places:
@@ -250,6 +254,33 @@ static func way_shown(way: Vector2, was := -1) -> int:
 	if was >= 0 and absf(angle_difference(on_screen, was * PI / 4.0)) < WAY_OUT_STAYS:
 		return was
 	return posmod(roundi(on_screen / (PI / 4.0)), 8)
+
+
+# Where the "!" goes, over the mailbox, or null: only while there's real news in the paper that I haven't read. Not in build mode or
+# behind a panel.
+func news_at() -> Variant:
+	if _main.build_mode.is_on or _main.panel != null or not Paper.has_news_for(Session.state, Session.me):
+		return null
+	var id := Mailbox.id_in(Session.state)
+	if id == 0:
+		return null
+	var middle := Plot.middle_of(Session.state.builds[id])
+	return Vector3(middle.x, NEWS_HIGH, middle.y) if _main.can_see(middle) else null
+
+
+# It hops, a chunky pixel at a time.
+func _draw_news(brush: Brush) -> void:
+	var at: Variant = news_at()
+	if at == null:
+		return
+	var room := Vector2(8.0, 13.0) * brush.each
+	var hop := roundf(absf(sin(_time * PI / NEWS_HOPS)) * 3.0) * brush.each
+	var plate := Rect2((_main.screen.on_screen(at) - room * Vector2(0.5, 1.0) - Vector2(0.0, hop)).round(), room)
+	brush.box(plate, PlainLook.HIGHLIGHT, Brush.DARK, true)
+	var corner := Brush.snapped_on(self, plate.position)
+	draw_rect(Rect2(corner + Vector2(3.0, 3.0) * brush.each, Vector2(2.0, 4.0) * brush.each), Brush.LIGHT)
+	draw_rect(Rect2(corner + Vector2(3.0, 8.0) * brush.each, Vector2(2.0, 2.0) * brush.each), Brush.LIGHT)
+	_drawn.append(plate)
 
 
 # In town, the price tags over what's on show in the shop I'm in: [{at, words, is_sold}]. None behind a panel.

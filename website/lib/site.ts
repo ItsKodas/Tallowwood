@@ -23,6 +23,7 @@ export const SITE = {
 export const PAGES = [
   { href: "/", name: "Home" },
   { href: "/roadmap", name: "Roadmap" },
+  { href: "/research", name: "Research" },
   { href: "/whats-new", name: "What's new" },
 ] as const;
 

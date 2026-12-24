@@ -21,8 +21,11 @@ const BEHIND_ROWS := 3
 # A vehicle fits a bay with this much to spare.
 const SPARE := 0.15
 
-# Car parks: driveway you lay, and car spaces on it. Driveway across the strip is a way in from the road.
+# Car parks: roads you lay, and car spaces on them. A road across the strip is a way in from the highway. They're gravel, still
+# called "driveway" in saves, until asphalt goes over the top: that turns the same build into ASPHALT, and taking it up turns
+# it back. Cars drive the same on both.
 const DRIVEWAY := "driveway"
+const ASPHALT := "asphalt_road"
 const SPACE := "car_space"
 # At most this many columns of the strip in one crossing, at least this many between crossings, and this many either side
 # of one kept clear of bays and of anyone stopping, so cars can turn in and out.
@@ -40,6 +43,8 @@ const ON_LAND := "Car spaces go on the land, not the roadside"
 const SPACE_ON_IT := "Take up the car space first"
 const TAKE_UP_FIRST := "Take up the road first"
 const FLOOR_PLANNED := "A floor's planned here"
+const GRAVEL_FIRST := "Asphalt goes over a gravel road"
+const IS_ASPHALT := "That's asphalt already"
 const PARKED_THERE := "Someone's parked there"
 const LONG_ONLY := "Big rigs is for long bays"
 const NO_PALLET := "No room for a pallet"
@@ -51,8 +56,12 @@ static func is_bay(what: String) -> bool:
 	return what in BAYS
 
 
+static func is_road(what: String) -> bool:
+	return what == DRIVEWAY or what == ASPHALT
+
+
 static func is_car_park(what: String) -> bool:
-	return what == DRIVEWAY or what == SPACE
+	return is_road(what) or what == SPACE
 
 
 # How long it is, along the way the car parks.
@@ -81,7 +90,13 @@ static func why_not_put(state: Dictionary, build: Dictionary, moving := 0, strip
 			return ROOM_TO_TURN
 		return ""
 	var cells := Plot.cells_of(build)
-	if what == DRIVEWAY:
+	if what == ASPHALT and moving == 0:
+		var under := roads_under(state, on.get(cells[0], []) if not on.is_empty() else state.builds.keys(), cells[0])
+		if under.is_empty():
+			return GRAVEL_FIRST
+		if state.builds[under[0]].what == ASPHALT:
+			return IS_ASPHALT
+	elif is_road(what):
 		var cell: Vector2i = cells[0]
 		if STRIP.has_point(cell):
 			return why_not_cross(strip if not strip.is_empty() else strip_of(state, moving), cell.x)
@@ -110,15 +125,20 @@ static func _is_floor_planned(state: Dictionary, cell: Vector2i) -> bool:
 
 
 static func _is_paved(build: Dictionary) -> bool:
-	return build.what == DRIVEWAY and build.get("left", 0) <= 0
+	return is_road(build.what) and build.get("left", 0) <= 0
 
 
-# {cell: true} for every finished driveway tile, leaving out build moving.
+# Which of these builds is the finished road on this tile, as a list of one, or none.
+static func roads_under(state: Dictionary, ids: Array, cell: Vector2i) -> Array:
+	return ids.filter(func(id: int) -> bool: return _is_paved(state.builds[id]) and Vector2i(state.builds[id].cell) == cell)
+
+
+# {cell: true} for every finished road tile, leaving out build moving.
 static func driveway_cells(state: Dictionary, moving := 0) -> Dictionary:
 	var out := {}
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
-		if build.what == DRIVEWAY and id != moving and build.get("left", 0) <= 0:
+		if id != moving and _is_paved(build):
 			out[Vector2i(build.cell)] = true
 	return out
 
@@ -139,14 +159,14 @@ static func strip_of(state: Dictionary, moving := 0, plans := true) -> Dictionar
 		var at: Vector2i = build.cell
 		if at.y >= 0:
 			continue
-		if build.what == DRIVEWAY and STRIP.has_point(build.cell):
+		if is_road(build.what) and STRIP.has_point(build.cell):
 			columns[build.cell.x] = true
 		elif is_bay(build.what) and is_on_strip(build):
 			var area := Plot.area(build)
 			bays.append(Vector2i(area.position.x, area.end.x))
 	if plans:
 		for one: Dictionary in state.wanted.values():
-			if one.what == DRIVEWAY and STRIP.has_point(one.cell):
+			if is_road(one.what) and STRIP.has_point(one.cell):
 				columns[one.cell.x] = true
 	return {"columns": columns, "bays": bays}
 
@@ -263,7 +283,7 @@ static func driveway_ends(state: Dictionary) -> Dictionary:
 # Why this can't be taken up or moved as far as car parks go, or "": driveway with a car space on it stays.
 static func why_not_lift(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds[id]
-	if build.what != DRIVEWAY:
+	if not is_road(build.what):
 		return ""
 	for other: Dictionary in state.builds.values():
 		if other.what == SPACE and Plot.area(other).has_point(build.cell):
@@ -447,6 +467,20 @@ static func drop_bad_marks(state: Dictionary) -> void:
 	for x in marks.keys():
 		if not (x is int and x >= 0 and x < Plot.SIZE.x and marks[x] is String):
 			marks.erase(x)
+
+
+# The same for where the line cars wait behind to leave is a Stop: {x: true}.
+static func drop_bad_stop_lines(state: Dictionary) -> void:
+	if not state.stop_lines is Dictionary:
+		state.stop_lines = {}
+	for x in state.stop_lines.keys():
+		if not (x is int and x >= 0 and x < Plot.SIZE.x and state.stop_lines[x] is bool):
+			state.stop_lines.erase(x)
+
+
+# The plans for asphalt on this tile.
+static func asphalt_plans(state: Dictionary, cell: Vector2i) -> Array:
+	return state.wanted.keys().filter(func(id: int) -> bool: return state.wanted[id].what == ASPHALT and Vector2i(state.wanted[id].cell) == cell)
 
 
 # Whether this kind could stop anywhere tonight, in a bay or on the strip, if it were empty.

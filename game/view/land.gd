@@ -50,6 +50,7 @@ func _init() -> void:
 	_guide_posts(posts)
 	_pegs(posts)
 	add_child(posts.node())
+	add_child(roads.signs)
 
 
 # How soaked the ground is after rain, from 0 to 1.
