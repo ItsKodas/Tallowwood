@@ -1691,7 +1691,8 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.
 # One backing out of a car park doesn't wait for anyone stopped GAP clear behind where it goes on the road, nor for one on
 # the strip waiting for it that's as clear in front. One that's waited EDGES_OUT_AFTER at the road's edge needs only half the
-# gap, as an ambulance does.
+# gap, as an ambulance does. So does one with a car stopped for it that can't turn in till it's out of the way: each would
+# wait for the other for good, with everyone behind.
 func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 	var is_leaver: bool = vehicle.doing == BACKING_OUT
 	var share := PUSHES_IN if vehicle.kind == "ambulance" or is_leaver and vehicle.get("at_edge", 0.0) >= EDGES_OUT_AFTER else 1.0
@@ -1707,10 +1708,16 @@ func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 			if road.x > road.y:
 				road = _on_the_road(vehicle)
 			var half: float = LENGTHS[other.kind] / 2.0
-			if other.x - half - road.y >= GAP or is_for_it and road.x - other.x - half >= GAP:
+			var clear := GAP * (PUSHES_IN if _waits_to_turn_in(other, vehicle) else share)
+			if other.x - half - road.y >= clear or is_for_it and road.x - other.x - half >= GAP:
 				continue
 		return false
 	return true
+
+
+# Whether this one's still on the road, stopped by its turn into the car park for tiles that car has.
+static func _waits_to_turn_in(vehicle: Dictionary, holder: Dictionary) -> bool:
+	return vehicle.doing == DRIVING and vehicle.get("held_to", 0) < 0 and vehicle.get("blocked_by", 0) == holder.id
 
 
 # The x its way out runs from and to on the road, as Vector2(from, to).

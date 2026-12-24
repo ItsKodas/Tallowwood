@@ -56,6 +56,8 @@ version, and the title screen says which one you've got.
 
 - Donation boxes empty into your money at the end of each day, the same as honesty boxes. The morning card shows what visitors left,
   and any notes stay in the box to read. Taking one down no longer loses the coins in it.
+- Fixed a traffic jam at car parks. A car leaving and one turning in could each wait for the other, with everyone queued up
+  behind them for hours and nobody able to stop and eat.
 - Doors open for customers and staff who are going through them, and stay shut for anyone just walking past.
 - Hover over a tool to see what it does: how many swings an axe or pickaxe takes, how many tiles a can waters, how much a pack
   holds. Seeds say how long they take and what they give, and some materials say what they're for.
