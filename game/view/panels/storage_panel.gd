@@ -64,7 +64,8 @@ func _init(build_id: int) -> void:
 	_is_pallet = Things.is_loose(build.what)
 	if Things.is_stockpile(build.what):
 		_heap = Things.piled_in(build.what)
-	_slots = SlotRow.new(4)
+	# Copper shelves have twice as many, so twice as many go across, or the panel would cover the hotbar.
+	_slots = SlotRow.new(4 if build.slots.size() <= 8 else 8)
 	_slots.place = Ages.place_of(build.what)
 	_slots.in_shop = Zones.zone_of(Session.state, id) != 0
 	_slots.fit_to(build.slots.size())
