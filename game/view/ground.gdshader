@@ -9,6 +9,7 @@ uniform sampler2D patches : filter_linear, repeat_enable;
 uniform sampler2D paths : filter_nearest, repeat_disable, hint_default_black;
 // The same for soil that's been dug, in red. The rows are drawn on top by Fields. Green is how it looks today, as Fields.WET
 // and Fields.DRY: full where it's watered, half where a crop wants water, and none where it's as it always is.
+// Blue is how worn it is, in thirds of the way back to grass.
 uniform sampler2D dug : filter_nearest, repeat_disable, hint_default_black;
 // How soaked it is after rain, from 0 to 1. Soaked ground is darker.
 uniform float soaked = 0.0;
@@ -39,6 +40,10 @@ const vec3 CRUMBS = vec3(0.66, 0.56, 0.42);
 const float WET_DARKER = 0.26;
 const float DRY_PALER = 0.16;
 const vec3 DUST = vec3(0.804, 0.733, 0.596);
+// How far dug soil goes towards the bare ground's colour for each stage it wears, and how much of it grass is on by each one: fresh,
+// settling, rough and gone.
+const float WORN_PALER = 0.27;
+const float GROWN[4] = float[4](0.0, 0.22, 0.6, 0.9);
 // How far the loose earth around it reaches into the grass, in cells, at most.
 const float SPILL = 0.32;
 
@@ -92,25 +97,57 @@ bool is_dug(ivec2 cell) {
 	return texelFetch(dug, cell, 0).r > 0.5;
 }
 
+// How worn the dug soil in a cell is, from 0 to 2.
+float worn_in(ivec2 cell) {
+	return round(texelFetch(dug, cell, 0).b * 3.0);
+}
+
+// How worn dug soil is at this spot, from 0 to 3. It runs from the middle of one cell to the middle of the next, so there's never
+// a line between them. Grass comes in from the sides of worn soil, but never into fresh.
+float worn_at(vec2 at) {
+	vec2 from = at - 0.5;
+	ivec2 low = ivec2(floor(from));
+	vec2 part = fract(from);
+	float own = worn_in(ivec2(floor(at)));
+	float outside = own > 0.0 ? own + 1.0 : 0.0;
+	float worn[4];
+	for (int i = 0; i < 4; i++) {
+		ivec2 cell = low + ivec2(i % 2, i / 2);
+		worn[i] = is_dug(cell) ? worn_in(cell) : outside;
+	}
+	return mix(mix(worn[0], worn[1], part.x), mix(worn[2], worn[3], part.x), part.y);
+}
+
+vec3 grass(float speck, float patch, float wet) {
+	if (wet > 0.73 + speck * 0.12) {
+		return mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
+	}
+	return GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
+}
+
 // How far it is to the nearest dug soil, in cells: 0 inside, and more than SPILL with none near. The rim reaches less than
-// half a cell, so only this cell and the three on the side of it that this spot is nearest can matter.
-float from_dug(vec2 at) {
+// half a cell, so only this cell and the three on the side of it that this spot is nearest can matter. worn is how worn that soil is.
+float from_dug(vec2 at, out float worn) {
 	ivec2 cell = ivec2(floor(at));
 	vec2 off = fract(at) - 0.5;
 	ivec2 side = ivec2(off.x < 0.0 ? -1 : 1, off.y < 0.0 ? -1 : 1);
 	vec2 edge = 0.5 - abs(off);
+	worn = 0.0;
 	if (is_dug(cell)) {
 		return 0.0;
 	}
 	float nearest = 1.0;
 	if (is_dug(cell + ivec2(side.x, 0))) {
 		nearest = edge.x;
+		worn = worn_in(cell + ivec2(side.x, 0));
 	}
-	if (is_dug(cell + ivec2(0, side.y))) {
-		nearest = min(nearest, edge.y);
+	if (is_dug(cell + ivec2(0, side.y)) && edge.y < nearest) {
+		nearest = edge.y;
+		worn = worn_in(cell + ivec2(0, side.y));
 	}
-	if (is_dug(cell + side)) {
-		nearest = min(nearest, length(edge));
+	if (is_dug(cell + side) && length(edge) < nearest) {
+		nearest = length(edge);
+		worn = worn_in(cell + side);
 	}
 	return nearest;
 }
@@ -130,18 +167,26 @@ void fragment() {
 	float wet = texture(patches, at / TILE / 0.6 + vec2(0.31, 0.77)).r;
 	float edge = (speck - 0.5) * 0.5;
 	vec3 color;
-	float near = from_dug(at);
+	float rim_worn;
+	float near = from_dug(at, rim_worn);
 	if (near <= 0.0) {
 		// Dug soil wins over the gravel and paths that would reach into it. The rows lie along x, a quarter of a cell in from
 		// each side, so the furrows are on the cell's edges and down its middle.
 		float furrow = abs(fract(at.y * 2.0) - 0.5) * 2.0;
-		color = speck > 0.62 ? CRUMBS : furrow > 0.8 - (speck - 0.5) * 0.3 ? DAMP : DUG;
+		// The furrows fill in and dry out as it wears.
+		float worn = worn_at(at);
+		color = speck > 0.62 ? CRUMBS : furrow > 0.8 + worn * 0.1 - (speck - 0.5) * 0.3 ? DAMP : DUG;
+		color = mix(color, SOIL, worn * WORN_PALER);
 		float looks = texelFetch(dug, ivec2(floor(at)), 0).g;
 		if (looks > 0.75) {
 			color *= 1.0 - WET_DARKER;
 			color = mix(vec3(dot(color, vec3(0.299, 0.587, 0.114))), color, 1.12);
 		} else if (looks > 0.25) {
 			color = mix(mix(color, DUST, DRY_PALER * 2.0), vec3(1.0), DRY_PALER * 0.5);
+		}
+		float grown = mix(GROWN[int(worn)], GROWN[min(int(worn) + 1, 3)], fract(worn));
+		if (worn > 0.0 && texture(grain, dot_at / GRAIN + vec2(0.37, 0.61)).r < grown) {
+			color = grass(speck, patch, wet);
 		}
 	} else if (at.y > road_from + edge * 0.5 && at.y < road_to + edge * 0.5) {
 		color = TAR[int(speck * 2.99)];
@@ -152,12 +197,10 @@ void fragment() {
 	} else if (at.y > road_from - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > road_to) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
-		color = GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
-		if (wet > 0.73 + speck * 0.12) {
-			color = mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
-		}
-		// Dug soil, and a ragged rim of loose earth around it: dark near, then paler, then specks in the grass.
-		float rim = SPILL * clamp(0.25 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);
+		color = grass(speck, patch, wet);
+		// Dug soil, and a ragged rim of loose earth around it: dark near, then paler, then specks in the grass. It goes as
+		// the soil wears.
+		float rim = SPILL * (1.0 - rim_worn * 0.45) * clamp(0.25 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);
 		if (near < rim * 0.55) {
 			color = speck > 0.66 ? CRUMBS : DUG;
 		} else if (near < rim) {

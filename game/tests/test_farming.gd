@@ -201,4 +201,4 @@ func test_dead_soil_does_nothing(t):
 	t.eq(Farming.DEAD, "It's dead.", "the host names no key")
 	t.ok(Hands.dead_words().contains(Hands.clear_dead()) and Hands.dig_it_up().contains("press B, click it, then Del"), "I'm told in the same words as digging up")
 	t.eq(land.request(SAM, "clear_soil", {"cell": HERE}), "", "cleared")
-	t.eq([land.state.soil[HERE], bar_count(SAM, "radish_seeds")], [Garden.BARE, 1], "bare, and no seeds back")
+	t.eq([land.state.soil[HERE], bar_count(SAM, "radish_seeds")], [Garden.dug(SAM, land.state.day), 1], "bare, and no seeds back")

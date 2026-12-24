@@ -568,7 +568,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.soil[change.cell] = change.soil
 		"garden":
 			for cell: Vector2i in change.soil:
-				to.soil[cell] = change.soil[cell]
+				if change.soil[cell] == null:
+					to.soil.erase(cell)
+				else:
+					to.soil[cell] = change.soil[cell]
 			for id: int in change.tanks:
 				if to.builds.has(id):
 					to.builds[id] = to.builds[id].merged({"water": change.tanks[id]}, true)
