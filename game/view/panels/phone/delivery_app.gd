@@ -14,7 +14,7 @@ const ABOUT := "One fee covers a whole pallet, and a truck brings it to the high
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
 const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
-const WATER_ABOUT := "It's pumped straight into the tank. If it rains first, you only pay for what fits."
+const WATER_ABOUT := "It's pumped straight into the tank. If it rains first, you only pay for what fits. Your sprinklers run as soon as it's in."
 const WATER_IN := "The tank has %d of %d in it."
 const PAIR := "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute."
 const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then hold the seeds and click it."
