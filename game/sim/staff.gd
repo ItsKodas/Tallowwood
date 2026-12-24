@@ -344,12 +344,17 @@ func _work(walker: Dictionary, seconds: float) -> void:
 	if walker.get("order", 0) != 0 and not walker.way.is_empty():
 		_check_order(walker)
 	if not walker.way.is_empty():
+		# Nearly there, whoever's idling where they'll stand is nudged off it, so they don't stop short of them.
+		if walker.doing == "to_post" and walker.way.size() <= 2:
+			_make_room(walker, Vector2(walker.way[-1]) + Vector2.ONE * 0.5)
 		_walk(walker, seconds)
 		if walker.has("trip"):
 			trips.walked(walker, seconds)
 		elif walker.has("farm"):
 			farm.walked(walker, seconds)
 		return
+	if walker.doing == "at_post":
+		_make_room(walker, walker.at)
 	var state := _home().state
 	if walker.doing == "home":
 		for car in _home().traffic.vehicles:
@@ -618,14 +623,14 @@ func _step_over(walker: Dictionary) -> void:
 		walker.way = way
 
 
-# Players come first.
+# Players come first, but for whoever's only standing there (see Idlers).
 func _is_player_at(one: Dictionary, post: Dictionary) -> bool:
 	var home := _home()
 	for name in home.state.people:
 		if not home.state.people[name].get("here", false) or not home.has_spot(name):
 			continue
 		var at := home.spot_of(name)
-		if one.job == "counter" and Dishes.is_behind(home.state, post, at):
+		if one.job == "counter" and Dishes.is_behind(home.state, post, at) and not home.idlers.is_idle(name):
 			return true
 		if one.job == "prep" and home.state.get("prepping", {}).get(name, {}).get("id", 0) == one.post:
 			return true
@@ -639,11 +644,22 @@ func _is_player_at_build(id: int, post: Dictionary) -> bool:
 	for name in home.state.people:
 		if not home.state.people[name].get("here", false) or not home.has_spot(name):
 			continue
-		if is_serving and Dishes.can_serve_from(home.state, post, home.spot_of(name)):
+		if is_serving and Dishes.can_serve_from(home.state, post, home.spot_of(name)) and not home.idlers.is_idle(name):
 			return true
 		if not is_serving and home.state.get("prepping", {}).get(name, {}).get("id", 0) == id:
 			return true
 	return false
+
+
+# Whoever's idle where they're about to work, or are working, is nudged a step aside.
+func _make_room(walker: Dictionary, spot: Vector2) -> void:
+	var home := _home()
+	var one: Dictionary = home.state.get("staff", {}).get(walker.name, {})
+	for id: int in [walker.get("till", 0), walker.get("table", 0), walker.get("cooking", 0), one.get("post", 0)]:
+		var post: Dictionary = home.state.builds.get(id, {})
+		if not post.is_empty() and Plot.far_from(spot, Plot.area(post)) <= 1.5:
+			home.idlers.nudge_from(spot, post, walker)
+			return
 
 
 func _spot_at(walker: Dictionary, one: Dictionary, post: Dictionary) -> Vector2:

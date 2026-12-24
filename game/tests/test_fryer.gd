@@ -127,9 +127,8 @@ func test_put_in_order(t):
 	land.set_person(SAM, {"bar": bar})
 	carry(SAM, "cut_chips", 3, "pack", {"day": 4})
 	t.eq(fry(SAM, "put_in", false, 0, 3), "", "")
-	t.eq(me().bar[3].count, 1, "the hand's go in first")
-	t.eq(Bag.count(me().pack, "cut_chips"), 3, "though the bag's are older")
-	# The bag only: the oldest first.
+	t.eq([me().bar[3].count, Bag.count(me().pack, "cut_chips")], [2, 2], "the bag's go in first, as they're older")
+	# In one stack: the oldest first.
 	begin()
 	carry(SAM, "cut_chips", 2, "pack", {"day": 5})
 	carry(SAM, "cut_chips", 2, "pack", {"day": 4})
@@ -137,7 +136,8 @@ func test_put_in_order(t):
 	var days := {}
 	for slot in me().pack:
 		if slot != null:
-			days[slot.day] = slot.count
+			for lot in Bag.lots_of(slot):
+				days[lot.day] = lot.count
 	t.eq(days, {4: 1, 5: 2}, "day 4 went in first")
 	_reset()
 

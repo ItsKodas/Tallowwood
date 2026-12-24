@@ -67,7 +67,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Homestead` (`homestead.gd`) is the world. It owns `state`, handles every request in `request()`, and makes every change
   through `change()`. Its static `apply()` is how every PC applies a change.
 - It hands systems to helpers it creates in `_init`: `Traffic`, `Carpentry`, `Making`, `Kitchen`, `Staff`, `Orders`,
-  `Phone`, `Farming`, `Watering`, `Rescue` and `Zoning`, plus `Crowd`. Each runs on the host only. Any static functions
+  `Phone`, `Farming`, `Watering`, `Rescue`, `Idlers` and `Zoning`, plus `Crowd`. Each runs on the host only. Any static functions
   in them are plain rules that every PC may call.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
