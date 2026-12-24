@@ -11,10 +11,29 @@ const BARE := {"what": ""}
 const NEVER := -1
 # The looks of it, from what's only just been planted to ripe.
 const STAGES := 4
+# How worn bare soil is, in soil.worn: it loses its rows a stage at a time while nothing's in it (see Watering.morning), and past
+# ROUGH it's gone. Rough soil has to be hoed again before anything's planted.
+const FRESH := 0
+const SETTLING := 1
+const ROUGH := 2
 
 
 static func is_planted(soil: Dictionary) -> bool:
 	return soil.get("what", "") != ""
+
+
+# Bare, and not too worn.
+static func can_plant(soil: Dictionary) -> bool:
+	return not is_planted(soil) and soil.get("worn", FRESH) < ROUGH
+
+
+# Bare soil one of us has just dug or cleared. Staff leave it alone for the rest of that day, in case there's a plan for it.
+static func dug(by: String, day: int) -> Dictionary:
+	return {"what": "", "by": by, "claimed": day}
+
+
+static func is_claimed(soil: Dictionary, day: int) -> bool:
+	return soil.get("claimed", 0) == day
 
 
 static func is_ripe(soil: Dictionary, day: int) -> bool:
