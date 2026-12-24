@@ -33,7 +33,8 @@ const TAR := Color(0.46, 0.44, 0.49)
 const LINES := Color(0.91, 0.86, 0.75)
 const SOIL := Color("7f3d2d")
 # Car parks: packed gravel, and the lines of spaces cars use, or won't.
-const DRIVEWAY := Color("8d8172")
+# Packed darker than what's loose, as it is on the ground.
+const GRAVEL_ROAD := Color(0.70, 0.56, 0.44)
 const SPACE_UNUSED := Color("6b6661")
 const CROP := Color("a9bd62")
 const WATER := Color("48669f")
@@ -173,7 +174,7 @@ func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) 
 		if _is_ground(build.what):
 			_fill(Rect2(Plot.area(build)), GROUND[build.what])
 		elif build.what == Parking.DRIVEWAY and build.cell.y >= 0:
-			_fill(Rect2(Plot.area(build)), DRIVEWAY)
+			_fill(Rect2(Plot.area(build)), GRAVEL_ROAD)
 	var lanes := LaneMap.of(state)
 	for cell: Vector2i in lanes.spaces:
 		var space: Dictionary = lanes.spaces[cell]
@@ -194,7 +195,7 @@ func _draw_strip_driveway(state: Dictionary) -> void:
 	for build: Dictionary in state.builds.values():
 		if build.what == Parking.DRIVEWAY and build.cell.y < 0:
 			var top := ROAD_TO if build.cell.y == LaneMap.GRID.position.y else float(build.cell.y)
-			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), DRIVEWAY)
+			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), GRAVEL_ROAD)
 
 
 static func _is_ground(what: String) -> bool:

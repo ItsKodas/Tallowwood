@@ -2543,7 +2543,7 @@ func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
 	for cell in cells:
 		marks.append([Rect2i(cell, Vector2i.ONE), paints.get(cell, _off_paint)])
 	var sends: Array = shown.fits + shown.waits
-	var lines: Array[String] = ["%d tiles of driveway, %s" % [sends.size(), Things.some(item, sends.size() * int(cost[item]))]]
+	var lines: Array[String] = ["%d tiles of road, %s" % [sends.size(), Things.some(item, sends.size() * int(cost[item]))]]
 	if planned > 0 and not in_build:
 		lines.append("%d planned for later" % planned)
 	if sends.size() < cells.size() and shown.why != "":

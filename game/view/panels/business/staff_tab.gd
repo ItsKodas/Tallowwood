@@ -30,7 +30,7 @@ const ROOM := "%d of %d staff."
 const ROOM_LATER := "%d of %d staff. The next chapter makes room for another."
 const TOO_MANY := "%d staff, and this chapter has room for %d. They can stay as long as they're paid, but you can't hire anyone else yet."
 const MOVED := "Works in %s now, to match the post."
-const NO_PARK := "Can't find a park. Clear a spot by the road."
+const NO_PARK := "Can't find a park. Clear a spot by the highway."
 const TAKEN := "%s has this %s. Helping out instead."
 # A Counter or Prep hand nobody's shown where to work.
 const NO_POST := {"counter": "Needs a counter to work at.", "prep": "Needs a prep table to work at."}

@@ -4,16 +4,16 @@ extends RefCounted
 # A save from before tills: the road sign sold goods, and menu boards set what a counter served. Now each counter, bell and
 # honesty box has its own list, and the road sign only brings drivers. It's done once for each save (state.has_tills).
 
-const NEED_A_SIGN := "Drivers need a road sign now. Put one up by the road"
+const NEED_A_SIGN := "Drivers need a road sign now. Put one up by the highway"
 const ONE_SIGN_NOW := "There's one road sign now. The others came down. Their wood and sticks are on a pallet by the sign."
 const PILES_DONT_SELL := "Stockpiles don't sell now. Put %s in the new crate by the stall to sell it."
 const BOXES_NOW := "Each shop that sold from the road sign has an honesty box now."
 const NO_ROOM_FOR_A_BOX := "No room for an honesty box in %s. Its wood is on the pallet by the sign."
 const ONE_SIGN_OWED := "There's one road sign now. The others came down."
 const NO_ROOM_FOR_A_BOX_OWED := "No room for an honesty box in %s."
-const SOME_DOWN := "Some of what was owed from the old signs is on a pallet by the road now. The rest goes down once there's space."
-const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the road. What's owed goes down once there's space."
-const OWED_DOWN := "What was owed from the old signs is on a pallet by the road now."
+const SOME_DOWN := "Some of what was owed from the old signs is on a pallet by the highway now. The rest goes down once there's space."
+const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the highway. What's owed goes down once there's space."
+const OWED_DOWN := "What was owed from the old signs is on a pallet by the highway now."
 const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
 const SIGN := "sign"
 # Where the pallet goes when there's no sign: along the road's middle.

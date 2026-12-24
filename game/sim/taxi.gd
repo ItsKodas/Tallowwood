@@ -72,7 +72,7 @@ const LINGERS := 0.1
 # Where to, and until when.
 const NOT_RUNNING := "Wal's goes to %s from 8:30 am to %s."
 const ON_ITS_WAY := "Wal's already on the way."
-const WAITING := "Wal's cab is waiting by the road."
+const WAITING := "Wal's cab is waiting by the highway."
 # While there's a cab for somewhere else.
 const ELSEWHERE := "Wal's taking someone to %s first. Ring again once he's gone."
 const JUST_BEEN := "Wal's only just left. Give him a minute."

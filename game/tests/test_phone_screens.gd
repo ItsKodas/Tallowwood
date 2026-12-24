@@ -392,7 +392,7 @@ func test_parking_app_with_nothing_built(t):
 	var app := phone.parking()
 	var said := app._below.find_children("*", "PixelLabel", true, false).map(func(label: PixelLabel) -> String: return label.text)
 	t.ok(ParkingApp.NO_PARKING_YET in said, "says how to start: %s" % [said])
-	t.ok(ParkingApp.HOW.ends_with("Nobody parks across a path or driveway to the road. The wheel slides along the road."), "")
+	t.ok(ParkingApp.HOW.ends_with("Nobody parks across a path or road to the highway. The wheel slides along the highway."), "")
 	fits(t, phone, "nothing built")
 	phone.free()
 	leave_session()

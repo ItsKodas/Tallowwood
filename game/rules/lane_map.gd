@@ -32,6 +32,8 @@ const MORE_UNUSED := "%d more spaces unused"
 
 # {cell: true}, every finished driveway tile.
 var drive := {}
+# {cell: true}, the road tiles that are asphalt. The rest are gravel.
+var asphalt := {}
 # {cell: width}, driveway with no space on it.
 var lanes := {}
 # {cell: Array[Vector2i]}, the side neighbours a car may move to from a tile it can drive on, in Plot.SIDES order. Only
@@ -55,6 +57,9 @@ var why_at := {}
 # The painted marks, flat, in tiles: centre dashes, and arrows {"at", "way"} on the side traffic going that way keeps to.
 var centre: Array[Rect2] = []
 var arrows: Array[Dictionary] = []
+# For each tile of GRID a car can reach, how its lane runs: 1 along the highway or 2 away from it, how many half tiles its middle
+# is from the tile's corner nearest 0, 0, plus 128, from bit 8, and how wide it is from bit 16. 0 where lanes meet.
+var runs := PackedInt32Array()
 # For a map with ghosts in it, or a build being moved: the map of what's built, so placing can show its routes' answers.
 var base: LaneMap
 
@@ -164,6 +169,14 @@ func why_of(build: Dictionary) -> String:
 	return ""
 
 
+# Whether a way in is asphalt all the way across where it meets the highway.
+func is_asphalt(opening: Dictionary) -> bool:
+	for x in range(opening.from, opening.to):
+		if not asphalt.has(Vector2i(x, GRID.position.y)):
+			return false
+	return true
+
+
 func usable_spaces() -> int:
 	return spaces.values().filter(func(one: Dictionary) -> bool: return one.why == "").size()
 
@@ -201,8 +214,10 @@ static func _index(cell: Vector2i) -> int:
 
 
 
-static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> LaneMap:
+static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary], asphalt_cells: Array[Vector2i] = []) -> LaneMap:
 	var out := LaneMap.new()
+	for cell in asphalt_cells:
+		out.asphalt[cell] = true
 	var w := GRID.size.x
 	var n := w * GRID.size.y
 	var paved := PackedByteArray()
@@ -453,6 +468,7 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 	down.resize(n)
 	var down_from := PackedInt32Array()
 	down_from.resize(n)
+	out.runs.resize(n)
 	var h := n / w
 	for gy in h:
 		var gx := 0
@@ -486,6 +502,7 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 		var gx := i % w
 		var cell := Vector2i(gx, gy + GRID.position.y)
 		if down[i] <= wide and across[i] > wide:
+			out.runs[i] = 1 | (down_from[i] * 2 + down[i] - gy * 2 + 128) << 8 | down[i] << 16
 			if down_from[i] != gy:
 				continue
 			var middle := float(cell.y) + down[i] / 2.0
@@ -495,6 +512,7 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 				for way in [Vector2i.LEFT, Vector2i.RIGHT]:
 					out.arrows.append({"at": Vector2(cell.x + 0.5, middle) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
 		elif across[i] <= wide and down[i] > wide:
+			out.runs[i] = 2 | (across_from[i] * 2 + across[i] - gx * 2 + 128) << 8 | across[i] << 16
 			if across_from[i] != gx:
 				continue
 			var middle := float(cell.x) + across[i] / 2.0

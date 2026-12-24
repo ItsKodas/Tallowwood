@@ -1473,7 +1473,7 @@ static func where_words(state: Dictionary, id: int, item: String) -> String:
 	return (ON_BY if is_on else IN_BY) % [many, name, near]
 
 
-# What a build is by: "garden", the nearest finished landmark's name (a tie to the lower id), "road", or "".
+# What a build is by: "garden", the nearest finished landmark's name (a tie to the lower id), "highway", or "".
 static func landmark(state: Dictionary, build: Dictionary) -> String:
 	var middle := Plot.middle_of(build)
 	var soil: Dictionary = state.get("soil", {})
@@ -1500,7 +1500,7 @@ static func landmark(state: Dictionary, build: Dictionary) -> String:
 					best = one[1]
 	if best != 0:
 		return Things.BUILDS[state.builds[best].what].name.to_lower()
-	return "road" if middle.y <= ROAD_UNTIL else ""
+	return "highway" if middle.y <= ROAD_UNTIL else ""
 
 
 static func _landmarks_of(state: Dictionary) -> Dictionary:

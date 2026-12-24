@@ -884,7 +884,7 @@ func _show_progress(one: Dictionary) -> void:
 	var hits: int = Things.BUILDS[build.what].hits
 	var is_done: bool = build.left <= 0
 	one.joins = joins(build)
-	# The ground has the gravel painted on it already, and CarParkLook draws car parks.
+	# The ground has gravel and roads painted on it already.
 	one.shape.mesh = null if build.what == "gravel_path" or Parking.is_car_park(build.what) else BuildLook.mill_stand() if build.what == "hand_mill" and is_done else BuildLook.mesh(build.what, one.joins)
 	# A finished mill's top stone is drawn on its own, so it can turn.
 	if one.has("mill_top"):
