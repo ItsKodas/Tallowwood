@@ -65,7 +65,7 @@ const KINDS := {
 	"rocks": {"good": 3, "least": 4, "says": ["{by} broke up {n} boulders. The boulders had nothing to say."]},
 	"planted": {"good": 3, "least": 6, "says": ["{by} put in {n} beds of seeds. Now for the waiting."]},
 	"chats": {"good": 3, "least": 3, "says": ["{by} stopped for a yarn with {n} people passing through, and heard all about it.", "If you've got a story, {by} will hear you out. {n} people did yesterday."]},
-	"nodded": {"good": 3, "what": "beside", "says": ["{by} worked till there was nothing left and nodded off {what}. Happens to the best of us.", "{by} slept out {what} last night. The stars were lovely, we're told."]},
+	"nodded": {"good": 0, "what": "beside", "says": ["{by} worked till there was nothing left and nodded off {what}. Happens to the best of us.", "{by} slept out {what} last night. The stars were lovely, we're told."]},
 	"watered": {"good": 2, "least": 10, "says": ["{by} had the watering can out all day. {n} beds had a drink.", "The garden got a good soak, thanks to {by}."]},
 	"dug": {"good": 2, "least": 8, "says": ["{by} was down the mine with a pickaxe, and came up blinking.", "The tunnel's a fair bit longer than it was. That'd be {by}."]},
 	"crafted": {"good": 2, "least": 10, "says": ["{by} was busy with the tools and made {n} things we'd have had to buy.", "Bang, bang, bang. {by} made {n} bits and pieces yesterday."]},
@@ -113,7 +113,8 @@ static func none() -> Dictionary:
 # As a save opens, and for new land. One from before the paper has had its chapters and the rest already: they're told, for the
 # story so far, and light nothing. Everyone who's been here has read all there is.
 static func fill_in(state: Dictionary) -> void:
-	if not _is_sound(state.get("paper")):
+	var is_new := not _is_sound(state.get("paper"))
+	if is_new:
 		var paper := none()
 		for build: Dictionary in state.builds.values():
 			if build.get("left", 0) <= 0:
@@ -125,7 +126,8 @@ static func fill_in(state: Dictionary) -> void:
 		state.paper = paper
 		catch_up(state)
 	for person: Dictionary in state.people.values():
-		if not _is_mark(person.get("paper")):
+		# Its numbers start again, so what they'd read up to does too.
+		if is_new or not _is_mark(person.get("paper")):
 			person.paper = {"read": state.paper.number, "is_new": false}
 
 

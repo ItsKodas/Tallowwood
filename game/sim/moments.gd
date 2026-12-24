@@ -219,8 +219,11 @@ func morning(took: int) -> void:
 		paper.first = day
 	var had_yesterday: Array = paper.page.get("moments", []).map(func(one: Dictionary) -> String: return one.kind)
 	var chosen := choose(_worth_a_look(), paper.seen_in, had_yesterday, home.today.get("sold", {}), day)
+	# Two of a kind are never worded the same.
+	var way := randi() % 100
 	for one: Dictionary in chosen:
-		one.way = randi() % 100
+		way += 1
+		one.way = way
 		paper.seen_in[one.by] = day
 		if one.with != "":
 			paper.seen_in[one.with] = day
@@ -237,13 +240,14 @@ func morning(took: int) -> void:
 
 
 # What was noted, less anyone hired who's gone already, and with a line for each player who was here and did none of it, such as
-# whoever kept the shelves full. Nobody needs telling they were here alone.
+# whoever kept the shelves full, so passing out is never the only thing there is to say about anyone.
+# Nobody needs telling they were here alone.
 func _worth_a_look() -> Array:
 	var home := _home()
 	var out := _list().filter(func(one: Dictionary) -> bool: return is_enough(one) and (one.kind != "hired" or home.state.get("staff", {}).has(one.what)))
 	var here: Array = home.today.get("been_here", [])
 	for name: Variant in here if here.size() > 1 else []:
-		if _is_player(name) and not out.any(func(one: Dictionary) -> bool: return name in [one.by, one.with]):
+		if _is_player(name) and not out.any(func(one: Dictionary) -> bool: return one.kind != "nodded" and name in [one.by, one.with]):
 			out.append({"kind": "here", "by": name, "n": 1, "what": "", "with": ""})
 	return out
 
@@ -266,7 +270,7 @@ func _local(paper: Dictionary) -> String:
 
 
 # Which of a day's moments go in: the best of them, with whoever's waited longest first. Nobody's in twice while someone else has
-# something, and no kind is.
+# something, and no kind is but "here".
 static func choose(moments: Array, seen_in: Dictionary, had_yesterday: Array, sold: Dictionary, day: int) -> Array:
 	var left := moments.filter(func(one: Dictionary) -> bool:
 		return is_enough(one) and (one.kind != "raved" or sold.has(one.what)))
@@ -281,7 +285,7 @@ static func choose(moments: Array, seen_in: Dictionary, had_yesterday: Array, so
 			if best.is_empty() or worth.call(one) > worth.call(best):
 				best = one
 		out.append(best.duplicate())
-		left = left.filter(func(one: Dictionary) -> bool: return one.kind != best.kind)
+		left = left.filter(func(one: Dictionary) -> bool: return one.kind != best.kind or best.kind == "here" and one.by != best.by)
 	return out
 
 
