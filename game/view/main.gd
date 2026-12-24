@@ -324,6 +324,7 @@ func _ready() -> void:
 	_builds.lowered = _houses.ledge_drop
 	_builds.can_see_in = _houses.can_point_at
 	_builds.roof_over = _houses.roof_over
+	_builds.smokes_from = _houses.smokes_from
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -613,6 +614,7 @@ func _process(delta: float) -> void:
 		else:
 			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on or map.lifts_roofs()
+		_houses.aloft = _builds.carried.keys() + ([_builds.lifted] if _builds.lifted != 0 else [])
 		_houses.step(delta, folks.spot, folks.spots() + ([] if is_here else _town_folk.spots()), _sky.daylight(), _highway.at_doors() if is_here else {})
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []

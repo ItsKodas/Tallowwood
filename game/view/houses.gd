@@ -90,6 +90,16 @@ var preview := {}:
 			_is_old = true
 # [{cells, what, of, turn, ages, node, sheet}]
 var _roofs := []
+# What's being moved or carried, by id, which has no chimney meanwhile. Main sets it.
+var aloft := []:
+	set(value):
+		if aloft != value:
+			aloft = value
+			_has_new_chimneys = true
+# As Chimneys.where() has them, and which of _chimneys each id goes with.
+var _chimneys := []
+var _chimney_of := {}
+var _has_new_chimneys := false
 # The day they were last drawn for, as copper changes colour with its age.
 var _roofs_day := 0
 # Where plants aren't drawn.
@@ -261,6 +271,10 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_fill()
 	elif _roofs_day != _state.get("day", 0):
 		_age_roofs()
+	if _has_new_chimneys and Chimneys.where(_state, aloft) != _chimneys:
+		_put_chimneys()
+		_show_roofs()
+	_has_new_chimneys = false
 	_line_roofs()
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
@@ -334,6 +348,7 @@ func roof_over(spot: Vector2) -> float:
 # Something's come, gone or moved outside.
 func look_in_front() -> void:
 	_has_new_covers = true
+	_has_new_chimneys = true
 
 
 func _cover() -> void:
@@ -793,7 +808,39 @@ func _put_roofs() -> void:
 		one.node.queue_free()
 		if one.has("lining"):
 			one.lining.queue_free()
+	_put_chimneys()
 	_show_roofs()
+
+
+# Each on the roof it comes out of, so it goes when that does.
+func _put_chimneys() -> void:
+	for roof in _roofs:
+		if roof.has("chimneys"):
+			for one in roof.chimneys:
+				roof.node.remove_child(one)
+				one.queue_free()
+		roof.chimneys = []
+	_chimneys = Chimneys.where(_state, aloft)
+	_chimney_of = {}
+	for one in _chimneys:
+		for roof in _roofs:
+			if roof.is_preview or not roof.cells.has(Vector2i(one.at.floor())):
+				continue
+			var stack := MeshInstance3D.new()
+			stack.mesh = Chimneys.mesh()
+			stack.position = Vector3(one.at.x, roof_over(one.at), one.at.y)
+			roof.node.add_child(stack)
+			roof.chimneys.append(stack)
+			for id in one.ids:
+				_chimney_of[id] = stack.position + Vector3.UP * Chimneys.MOUTH
+
+
+# Where this one's smoke comes out over the roof, or null while its chimney isn't there to be seen.
+func smokes_from(id: int) -> Variant:
+	if open_all or not preview.is_empty() or not _chimney_of.has(id):
+		return null
+	var at: Vector3 = _chimney_of[id]
+	return null if inside.has(Vector2i(floori(at.x), floori(at.z))) else at
 
 
 # The one over my head is only there to keep the sun out, once there's nothing left of it to see.

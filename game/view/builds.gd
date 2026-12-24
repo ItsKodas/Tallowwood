@@ -84,6 +84,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 var lowered := func(_edge: Vector2i) -> float: return 0.0
 # How high the roof over a spot is, or 0 with none. See Houses.roof_over().
 var roof_over := func(_spot: Vector2) -> float: return 0.0
+# Where the smoke off one comes out of its chimney, or null for where it is itself. See Houses.smokes_from().
+var smokes_from := func(_id: int) -> Variant: return null
 # Whether I can see what's on a tile, or it's under a roof that's on. See Houses.can_point_at().
 var can_see_in := func(_cell: Vector2i) -> bool: return true
 # The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
@@ -93,6 +95,9 @@ var lifted := 0
 # What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
 var carried := {}
 const CARRIED_UP := 0.7
+# Where the smoke comes off a barbecue, and out of an oven's own flue.
+const SMOKE_AT := Vector3(0.0, 0.72, 0.0)
+const FLUE_AT := Vector3(0.18, 1.4, 0.18)
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
 # Barbecues someone's cooking on.
@@ -467,6 +472,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
+			_vent(id, _drawn[id].smoke, SMOKE_AT)
 		if _drawn[id].has("steam"):
 			_drawn[id].steam.emitting = steams(_drawn[id].build)
 	_cooked = FryerLook.steady(Ages.cook_now, _cooked)
@@ -476,12 +482,14 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in ovens:
 		if _drawn.has(id):
 			_show_oven(_drawn[id], _cooked)
+			_vent(id, _drawn[id].chimney, FLUE_AT)
 	for id in mills:
 		if _drawn.has(id):
 			_turn_mill(_drawn[id], milling.get(id, 0.0), seconds)
 	for id in furnaces:
 		if _drawn.has(id):
 			_show_furnace(_drawn[id], _cooked)
+			_vent(id, _drawn[id].furnace_smoke, MetalLook.CHIMNEY)
 	for id in anvils:
 		if _drawn.has(id):
 			var by := Homestead.hands_on_by({"hands_on": hands_on}, id)
@@ -530,7 +538,14 @@ static func _show_fryer(one: Dictionary, now: float) -> void:
 	one.fry_steam.position = FryerLook.steam_at(build)
 
 
-# Wood smoke from the chimney while a tray's in, and smoke from the mouth once it smells done or has burnt.
+# Out of the chimney on the roof when there's one to be seen, or else off the thing itself, from here on it.
+func _vent(id: int, smoke: CPUParticles3D, home: Vector3) -> void:
+	if smoke.emitting:
+		var out: Variant = smokes_from.call(id)
+		smoke.position = home if out == null else _drawn[id].node.transform.affine_inverse() * out
+
+
+# Wood smoke from its flue while a tray's in, and smoke from the mouth once it smells done or has burnt.
 static func _show_oven(one: Dictionary, now: float) -> void:
 	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
 	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
@@ -776,7 +791,7 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.dial)
 	if build.what == "bbq":
 		out.smoke = Sparks.smoke(0.2)
-		out.smoke.position = Vector3.UP * 0.72
+		out.smoke.position = SMOKE_AT
 		node.add_child(out.smoke)
 	if build.what == "fryer":
 		out.basket = MeshInstance3D.new()
@@ -788,7 +803,7 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.fry_steam)
 	if build.what == "oven":
 		out.chimney = Sparks.smoke(0.08)
-		out.chimney.position = Vector3(0.18, 1.4, 0.18)
+		out.chimney.position = FLUE_AT
 		node.add_child(out.chimney)
 		out.oven_smoke = Sparks.smoke(0.2)
 		out.oven_smoke.position = Vector3(0.0, 0.86, -0.4)
