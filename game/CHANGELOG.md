@@ -5,6 +5,18 @@ version, and the title screen says which one you've got.
 
 ## Next version
 
+**Farming**
+
+- Farmhands plant as well as water and pick. They work out what your menu needs and what's running short, fetch the seeds from
+  storage, plant them, and clear away dead crops. They'll do this with seeds you've already got, so keep any you want for
+  yourself in your own bag.
+- Soil you dig or clear is left for you until the next morning.
+- New Farming app on the phone. Drag out fields on the map and pick what grows in each: anything that's needed, one crop, an even
+  mix, or leave it alone. Farmhands dig, plant, water and pick there. It says about how much a field gives and what's in the way.
+- Tick "Order seeds when we run low" in the app and staff order from Dot's by themselves. It starts off.
+- Dug soil with nothing in it wears away. The rows flatten, then grass comes through, then it's ordinary ground again. Rough soil
+  needs the hoe before you can plant it.
+
 **Building**
 
 - Build mode no longer has a Plan side. Your character builds what you put down. If you're short of something it waits as a
