@@ -111,6 +111,16 @@ var _chimney_of := {}
 var _has_new_chimneys := false
 # The day they were last drawn for, as copper changes colour with its age.
 var _roofs_day := 0
+# Pipes.version when the gutters were last looked at, and where the downpipes and spouts with rain in them are.
+var _piped := -1
+var downpipes: Array[Vector2] = []
+# How hard it's raining and how heavy it is, both from 0 to 1. Main sets it.
+var rain := Vector2.ZERO:
+	set(value):
+		if rain != value:
+			rain = value
+			Blocks.rain_on_roofs(rain.x, rain.y)
+			_show_run_off()
 # Where plants aren't drawn.
 var _sunbeams := Sunbeams.new()
 # The serving windows that have gone so I can see in, for PixelScreen to draw faintly, and how far they've gone, from 0 to 1.
@@ -329,6 +339,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_put_chimneys()
 		_show_roofs()
 	_has_new_chimneys = false
+	if _piped != Pipes.version:
+		_put_gutters()
 	_line_roofs()
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
@@ -872,8 +884,71 @@ func _put_roofs() -> void:
 		one.node.queue_free()
 		if one.has("lining"):
 			one.lining.queue_free()
+		if one.has("run_off"):
+			one.run_off.queue_free()
 	_put_chimneys()
+	_put_gutters()
 	_show_roofs()
+
+
+# The gutters and the downpipe of each roof that's joined to the tank, the spout of a flat one, and the rain that comes off them. All
+# the roofs side by side catch as one, whatever they're made of, so there's one downpipe between them.
+func _put_gutters() -> void:
+	_piped = Pipes.version
+	downpipes = []
+	var roofs: Dictionary = _state.get("roofs", {})
+	# Which tiles have a roof at all, for where one comes up against another.
+	var tiles := roofs.keys().hash()
+	var net := Pipes.net(_state)
+	var joined: Dictionary = net.cells
+	for catch: Dictionary in net.roofs:
+		var cells := {}
+		for cell in catch.cells:
+			cells[cell] = true
+		var parts := _roofs.filter(func(roof): return not roof.is_preview and cells.has(roof.cells.keys()[0]))
+		for roof in parts:
+			if not roof.has("edges") or roof.beside != tiles:
+				roof.edges = RoofLook.low_edges(roof.cells, roof, roofs)
+				roof.beside = tiles
+		var down := {}
+		if catch.is_joined:
+			var near := {}
+			for cell in Pipes.touching(catch.cells):
+				if joined.has(cell):
+					near[cell] = true
+			down = Gutters.downpipe(parts, near, _state.walls)
+		for i in parts.size():
+			var roof: Dictionary = parts[i]
+			var its: Dictionary = down if down.get("roof", -1) == i else Gutters.spout(roof, _state.walls) if roof.what == "flat" and not catch.is_joined else {}
+			if not its.is_empty():
+				downpipes.append(its.at)
+			_put_gutter(roof, [catch.is_joined, its, roof.edges])
+	_show_run_off()
+
+
+# of is everything they're made from, so they're only made again when that's changed.
+func _put_gutter(roof: Dictionary, of: Array) -> void:
+	if roof.get("gutter_of", []) == of:
+		return
+	roof.gutter_of = of
+	if not roof.has("gutter"):
+		roof.gutter = MeshInstance3D.new()
+		roof.gutter.cast_shadow = roof.node.get_child(0).cast_shadow
+		roof.node.add_child(roof.gutter)
+		# By itself, as it never keeps the sun off anything.
+		roof.run_off = MeshInstance3D.new()
+		roof.run_off.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(roof.run_off)
+	var made := Gutters.make(roof, of[0], of[1])
+	roof.gutter.mesh = made.metal
+	roof.run_off.mesh = made.water
+
+
+# The water's only there in the rain, and never without the roof it's come off.
+func _show_run_off() -> void:
+	for roof in _roofs:
+		if roof.has("run_off"):
+			roof.run_off.visible = rain.x > 0.0 and not roof.get("is_hidden", false)
 
 
 # Each on the roof it comes out of, so it goes when that does.
@@ -916,10 +991,12 @@ func _show_roofs() -> void:
 		# One that's being swapped for another still keeps the sun off what's under it.
 		var is_swapped: bool = not roof.is_preview and not preview.is_empty() and roof.cells.keys().any(func(cell): return preview.cells.has(cell))
 		roof.is_swapped = is_swapped
+		roof.is_hidden = is_gone or is_swapped
 		# A plan has holes in it, so it'd let the sun in.
 		var is_plan: bool = roof.is_preview and roof.cells.has(_my_cell)
 		for part in roof.node.get_children():
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_plan else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if is_gone or is_swapped else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_show_run_off()
 
 
 func _make_roof(one: Dictionary) -> Dictionary:

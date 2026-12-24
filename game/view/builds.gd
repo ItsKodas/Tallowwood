@@ -150,6 +150,14 @@ var anvils: Array = []
 # And every forge's.
 var forges: Array = []
 var hands_on := {}
+# Whether rain's coming down, for a full tank to spill. Main sets it.
+var is_raining := false:
+	set(value):
+		if is_raining != value:
+			is_raining = value
+			for one in _drawn.values():
+				if one.build.what == Water.TANK:
+					_show_spill(one)
 
 
 func show_all(builds: Dictionary) -> void:
@@ -252,7 +260,22 @@ func change(id: int) -> void:
 	# What's in it: goods, or a tank's water up its level strip.
 	if before.is_empty() or before.get("slots") != build.get("slots") or before.get("water") != build.get("water") or before.get("size") != build.get("size"):
 		var water: int = build.get("water", 0)
+		if build.what == Water.TANK:
+			_show_spill(one)
 		one.inside.mesh = BuildLook.contents(build.what, build.slots) if build.has("slots") else BuildLook.tank_level(water, Water.size_of(build)) if build.what == Water.TANK else null
+
+
+# A full tank spills for as long as it's raining.
+func _show_spill(one: Dictionary) -> void:
+	var is_spilling: bool = is_raining and one.build.left <= 0 and one.build.get("water", 0) >= Water.holds(one.build)
+	if not is_spilling and not one.has("spill"):
+		return
+	if not one.has("spill"):
+		one.spill = MeshInstance3D.new()
+		one.spill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		one.node.add_child(one.spill)
+	one.spill.mesh = BuildLook.tank_spill(Water.size_of(one.build))
+	one.spill.visible = is_spilling
 
 
 # Every drawn build the line from the camera meets, as [id, how far], for those standing within near of where the line

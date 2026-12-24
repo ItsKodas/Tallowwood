@@ -58,7 +58,7 @@ static func _work_out(state: Dictionary, pipes: Dictionary) -> Dictionary:
 		out.roofs.append({"cells": roof, "is_joined": is_joined})
 		if is_joined:
 			out.roof += roof.size()
-	for id: int in state.builds:
+	for id: int in state.get("builds", {}):
 		var build: Dictionary = state.builds[id]
 		if build.what in TAKERS and touching(Plot.cells_of(build)).keys().any(func(cell: Vector2i) -> bool: return out.cells.has(cell)):
 			out.builds[id] = true
