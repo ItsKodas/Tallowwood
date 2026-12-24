@@ -411,7 +411,7 @@ func _to_apply(shopper: Dictionary, sign: int) -> void:
 	var state := _home().state
 	shopper.sign = sign
 	var blocked := _home().in_the_way()
-	if shopper.get("farmer", false):
+	if shopper.get("farmer", false) or shopper.has("passerby"):
 		# With no way to any of them, they wait where they got out.
 		shopper.merge({"way": [], "doing": "to_apply"}, true)
 		for id: int in _home().farmer.stands():
@@ -1141,7 +1141,7 @@ func chat(name: String, id: int) -> String:
 	if shopper.doing == "applying":
 		shopper.chatting = name
 		shopper.wait = maxf(shopper.wait, RestTalk.LONGEST_CHAT)
-		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.farmer.lines() if shopper.get("farmer", false) else home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
+		home.change({"do": "chat", "by": name, "id": id, "lines": RestTalk.fill(home.farmer.lines() if shopper.get("farmer", false) else home.passerby.talk(shopper) if shopper.has("passerby") else home.staff.interview(id), {"{me}": name, "{name}": Names.first_of(RestTalk.name_of(home.state, id))}, RestTalk.name_of(home.state, id)), "topic": "", "near": [], "is_back": false, "regular": {}})
 		return ""
 	var near := _listeners(shopper.at)
 	var heard := []
@@ -2927,6 +2927,8 @@ func _send_in(vehicle: Dictionary) -> void:
 	if vehicle.has("applying"):
 		if vehicle.has("farmer"):
 			shopper.farmer = true
+		if vehicle.has("passerby"):
+			shopper.passerby = vehicle.passerby
 		_to_apply(shopper, vehicle.applying)
 	elif vehicle.has("hungry_for"):
 		_join_queue(shopper, vehicle)
@@ -3043,6 +3045,9 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 			if shopper.get("farmer", false):
 				shopper.wait = Farmer.WAITS
 				_home().farmer.waiting(shopper)
+			elif shopper.has("passerby"):
+				shopper.wait = Passerby.WAITS
+				_home().passerby.waiting(shopper)
 			else:
 				_home().staff.waiting(shopper, shopper.sign)
 		"applying":

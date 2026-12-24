@@ -11,6 +11,9 @@ const ALL_OPEN := "Everything's open on this land, so there's nothing to researc
 const YOURS := "You've got %d point%s"
 const SECRET := "You'll see what's in it once you can chip in."
 const NEEDS_FIRST := "needs %s first"
+# For one that waits till somebody's been out to the mine, in a tip and in what it needs.
+const MINE_TRIP := "a trip to the old mine"
+const HEAR_WAL := "Take a cab to the old mine and hear Wal out"
 const COMES_LATER := "Still to come, in chapter %d."
 const NOTHING := "Nothing to build."
 const NEW_CHAPTER := "Opening it starts the next chapter."
@@ -99,7 +102,7 @@ func _init() -> void:
 func _ready() -> void:
 	Session.changed.connect(func(change: Dictionary):
 		# A person changes with every pocketful. Only who's here matters.
-		if change.do in HEARS and (change.do != "person" or Session.people_here() != _were_here):
+		if change.do in HEARS and (change.do != "person" or Session.people_here() != _were_here) or change.do == "mine" and change.field == "heard":
 			_is_stale = true
 		if change.do in STANDS:
 			_stand_is_old = true)
@@ -196,8 +199,10 @@ static func shown_nodes(state: Dictionary, stand: Dictionary) -> Dictionary:
 		elif Unlocks.NODES[node].has("capstone"):
 			told = NEW_CHAPTER
 		elif not is_open and not is_next:
-			var before: Array = Unlocks.NODES[node].after.filter(func(one): return not state.nodes.has(one))
-			told = NEEDS_FIRST % " and ".join(before.map(func(one): return Unlocks.node_name(one))) if not before.is_empty() else TreeMap.UNKNOWN
+			var before: Array = Unlocks.NODES[node].after.filter(func(one): return not state.nodes.has(one)).map(func(one): return Unlocks.node_name(one))
+			if Unlocks.waits_for_mine(state, node):
+				before.append(MINE_TRIP)
+			told = NEEDS_FIRST % " and ".join(before) if not before.is_empty() else TreeMap.UNKNOWN
 		out[node] = {"at": Unlocks.OPEN if is_open else Unlocks.NEXT if is_next else Unlocks.LATER, "is_far": is_far, "in": many, "cost": price,
 			"shows": inside[0] if not inside.is_empty() else "", "tip": "%s: %s%s" % [Unlocks.node_name(node), told, "\n" + IN % [many, price] if is_next else ""]}
 	return out
@@ -240,6 +245,8 @@ static func node_parts(state: Dictionary, node: String, me: String, stand: Dicti
 		needs.append(["words", "Needs", Chunky.FAINT])
 		for before: String in it.after:
 			needs.append(["check", Unlocks.node_name(before), state.nodes.has(before), ""])
+	if it.get("after_mine", false):
+		needs.append(["check", HEAR_WAL, not Unlocks.waits_for_mine(state, node), ""])
 	if why != "":
 		out.append_array(needs)
 	if is_to_come(state, node):
