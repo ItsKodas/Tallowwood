@@ -216,6 +216,8 @@ var mine_hands := MineHands.new(folks)
 # Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
 var _ride_eye := Vector2.INF
 var _ride_place := ""
+# Whether I was in Wal's cab a moment ago, so getting out of it isn't taken for getting out of the ore cart.
+var _was_in_cab := false
 # Real seconds since the host's last clock change, on a PC that isn't the host, for the view's ride clock.
 var _since_clock := 0.0
 # How many times a place has been drawn afresh by show_place.
@@ -1032,6 +1034,7 @@ func empty() -> void:
 # strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
 # waiting. In build mode it's over the build tray.
 func _show_cab(delta: float) -> void:
+	_was_in_cab = folks.is_riding()
 	if not Session.is_in():
 		_put_cab_away()
 		return
@@ -1675,7 +1678,7 @@ func _on_changed(change: Dictionary) -> void:
 			folks.go_to_place(Homestead.where_of(Session.state, Session.me), landed, me.get("moves", 0))
 			if folks.place != was:
 				show_place(folks.place)
-			elif was == Mine.IN_MINE:
+			elif was == Mine.IN_MINE and not _was_in_cab:
 				_come_out_of_cart()
 	var is_here := is_at_stop()
 	if change.do == "tutorial":
