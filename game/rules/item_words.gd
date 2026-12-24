@@ -15,7 +15,7 @@ const FILLS := "Fill it at a rainwater tank."
 const LONG := 52
 
 # What says what it's used for, worked out from the recipes and what's built (_uses).
-const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "iron_bars"]
+const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "iron_bars", "asphalt"]
 const MOST_USES := 3
 # The uses worth saying first. The rest go in the order they're earned.
 const _BEST := ["timber_glass_window", "fridge", "copper_can", "tall_shelves", "shelves", "fence", "flashlight"]
@@ -136,6 +136,8 @@ static func _uses(item: String, state: Dictionary) -> Array:
 			out.append(word)
 	if Roofs.COVERS.has(item) and Unlocks.is_open(state, item):
 		out.append("%s roofs" % Roofs.COVERS[item].to_lower())
+	if item in Landings.METALS and MineState.is_open(state):
+		out.append("landings in the mine")
 	return out.slice(0, MOST_USES)
 
 

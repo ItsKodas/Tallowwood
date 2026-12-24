@@ -9,6 +9,10 @@ const JOINED := ["fence", "wall"]
 # A bay's packed gravel, and the cream paint of its lines.
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
+# Roads in the build menu's picture: how thick, and what color packed gravel is.
+const ROAD_HIGH := 0.02
+const ROAD_GRAVEL := Color("a79379")
+const ROAD_TAR := Color("4d4757")
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil", "forge"]
 # An anvil's stump, greyer than sawn timber.
@@ -304,14 +308,16 @@ static func _make(what: String, joins: int) -> Blocks:
 	match what:
 		"parking_bay", "long_bay":
 			_bay(blocks, Things.BUILDS[what].size.y)
-		# Only for the ghost while placing and the build menu's picture: built ones are drawn by CarParkLook.
+		# Only for the ghost while placing and the build menu's picture: built ones are painted into the ground (see CarParkLook).
 		"driveway":
-			blocks.box(Vector3(0.0, CarParkLook.SURFACE_HIGH / 2.0, 0.0), Vector3(1.0, CarParkLook.SURFACE_HIGH, 1.0), CarParkLook.SURFACE)
+			blocks.box(Vector3(0.0, ROAD_HIGH / 2.0, 0.0), Vector3(1.0, ROAD_HIGH, 1.0), ROAD_GRAVEL)
+		"asphalt_road":
+			blocks.box(Vector3(0.0, ROAD_HIGH / 2.0, 0.0), Vector3(1.0, ROAD_HIGH, 1.0), ROAD_TAR)
 		"car_space":
 			var space := {"what": Parking.SPACE, "cell": Vector2i(-1, -2), "turn": 0}
 			for line in CarParkLook.space_lines(space, true):
 				var middle := line.get_center()
-				blocks.box(Vector3(middle.x, CarParkLook.LINE_HIGH, middle.y), Vector3(line.size.x, 0.01, line.size.y), BAY_LINE)
+				blocks.box(Vector3(middle.x, ROAD_HIGH + 0.014, middle.y), Vector3(line.size.x, 0.01, line.size.y), BAY_LINE)
 		"pallet":
 			for x in [-0.9, 0.0, 0.9]:
 				blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.14, 0.12, 0.9), Paint.SLATS_SHADE)
@@ -533,6 +539,18 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 1.0, -0.085), Vector3(0.5, 0.3, 0.01), Color("c8402f"))
 			for i in 2:
 				blocks.box(Vector3(0.0, 1.06 - i * 0.12, -0.092), Vector3(0.38 - i * 0.1, 0.05, 0.01), Paint.CHINA)
+		"mailbox":
+			# An old cream can on its side on a post, its lid to the road for a door, with a tin pipe under it for the paper.
+			var along := Basis(Vector3.RIGHT, -PI / 2.0)
+			blocks.box(Vector3(0.0, 0.42, 0.02), Vector3(0.12, 0.84, 0.12), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.86, 0.02), Vector3(0.2, 0.05, 0.56), Paint.TIMBER_SHADE)
+			blocks.tube(Vector3(0.0, 1.09, 0.34), 0.5, 0.21, 0.21, Paint.CHINA, 10, along)
+			blocks.tube(Vector3(0.0, 1.09, 0.16), 0.1, 0.22, 0.22, Paint.BLANKET, 10, along)
+			blocks.tube(Vector3(0.0, 1.09, -0.16), 0.08, 0.21, 0.15, Paint.CHINA.darkened(0.12), 10, along)
+			blocks.tube(Vector3(0.0, 1.09, -0.24), 0.07, 0.18, 0.18, Paint.BLANKET, 10, along)
+			blocks.box(Vector3(0.0, 1.09, -0.33), Vector3(0.05, 0.12, 0.05), Paint.IRON)
+			blocks.tube(Vector3(0.0, 0.7, 0.24), 0.46, 0.1, 0.1, Paint.STEEL, 8, along)
+			blocks.tube(Vector3(0.0, 0.7, -0.2), 0.08, 0.07, 0.07, Paint.CHINA, 8, along)
 		"menu_board":
 			# An A-frame, chalk on black.
 			for z in [-0.12, 0.12]:

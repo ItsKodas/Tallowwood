@@ -23,8 +23,8 @@ const TURNS := 2.5
 const TIGHTEST := 1.2
 # How far along the near lane a way out runs after its turn onto it.
 const RUN_OUT := 8.0
-# How far short of the road's edge a car waiting to leave keeps its nose.
-const HOLDS_BACK := 0.2
+# How far short of the road's edge a car waiting to leave keeps its nose: just behind the give way or stop line.
+const HOLDS_BACK := 0.6
 # A turn into a space ends at least this far before its mouth. Backing out goes on until the nose is this far past it.
 const STRAIGHT_IN := 1.5
 const CLEARS := 0.1

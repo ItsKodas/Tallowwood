@@ -10,7 +10,7 @@ const COLORS = ["#f2c14e", "#7fcfc4", "#ff8a75", "#d9a074", "#8fd694", "#e2703a"
 const TICK = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
 const STATES = [
   ["game", "In the game"],
-  ["loose", "In the game, not researched yet"],
+  ["loose", "In the game, no research step of its own"],
   ["planned", "Planned"],
 ] as const;
 const TREES = CHAPTERS.map(placed);
@@ -278,7 +278,10 @@ export function ResearchTree() {
           Nine chapters, from a stall by the road to a cannery that feeds the whole state. Each has its own tree, and everyone at the stop works on it
           together. Start wherever you like, but the branches need each other: you can't finish one without help from the rest.
         </p>
-        <p>Pick a step to see what it unlocks and what it takes to get there. It's still a plan, so any of it can change.</p>
+        <p>
+          Pick a step to see what it unlocks and what it takes to get there. It's still a plan, so any of it can change, and for now the game has
+          chapters of its own and asks for different things on some steps. Spoilers ahead: this shows things the game hasn't told you yet.
+        </p>
       </div>
 
       <div className="research" style={{ "--grow": `${GROW}ms` } as CSSProperties}>

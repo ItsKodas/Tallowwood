@@ -200,8 +200,8 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Split slabs", opens: "Upright split logs", gives: ["Slab wall", "Slab window", "Barn door", "Slab floor"] },
-          { name: "Slab roofs", opens: "Long wooden shakes", gives: ["Barn roof", "Hayloft roof"], needs: "First cow" },
+          { name: "Split slabs", opens: "Free with the chapter", gives: ["Slab wall", "Slab window", "Barn door", "Slab floor"] },
+          { name: "Slab roofs", opens: "Long wooden shakes", gives: ["Broken-back roof", "Hayloft roof"], needs: "First cow" },
           { name: "Corrugated iron", opens: "Rolled at your forge", gives: ["Iron wall", "Prop-up window", "Sliding iron door", "Cobbled floor"], needs: "Forge" },
           { name: "Iron roofs", opens: "Wavy sheets", gives: ["Round hayshed roof", "Woolshed roof"], needs: "Hay" },
         ],
@@ -213,7 +213,7 @@ export const CHAPTERS: Chapter[] = [
     trades: "Baker, Glassblower",
     place: "The fruit farms. Glass.",
     walls: ["Painted boards", "shop tiles"],
-    benches: ["Coffee machine", "Bean roaster", "Stove", "Mixing bowl", "Rolling machine", "Icing bench", "Ice cream churn", "Glass furnace"],
+    benches: ["Coffee machine", "Bean roaster", "Stove", "Mixing bowl", "Rolling machine", "Icing bench", "Slow pot", "Microwave", "Ice cream churn", "Glass furnace"],
     last: "Host a wedding. The guests want to take your food home",
     branches: [
       {
@@ -297,7 +297,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Painted boards", opens: "Like an old Queenslander", gives: ["Painted wall", "Sash window", "Panel door", "Polished floorboards"] },
+          { name: "Painted boards", opens: "Free with the chapter", gives: ["Painted wall", "Sash window", "Panel door", "Polished floorboards"] },
           { name: "Painted roofs", opens: "Painted iron, fancy trims", gives: ["Pyramid roof", "Fretwork gable"], needs: "Café tables" },
           { name: "Shop tiles", opens: "Shiny, like an old milk bar", gives: ["Tiled wall", "Curved corner window", "Tiled doorway", "Chequered floor"], needs: "Glassblowing" },
           { name: "Shopfront roofs", opens: "Hidden behind a tall front", gives: ["Stepped front", "Striped awning front"], needs: "House style" },
@@ -372,7 +372,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Jewellery",
         icon: "egg_half",
         steps: [
-          { name: "Gold", opens: "Pan and melt", gives: ["Gold pan", "Gold flakes", "Gold bar"] },
+          { name: "Gold", opens: "Pan crushed quartz, melt it", gives: ["Quartz", "Gold pan", "Sluice box", "Gold flecks", "Gold bar"] },
           { name: "Stones", opens: "Cut and polish", gives: ["Stone cutter", "Polished stones", "Polished quartz"] },
           { name: "Thunder eggs", opens: "Sliced and set", gives: ["Sliced thunder egg", "Thunder egg pendant", "Thunder egg bookends"], needs: "Second-hand" },
           { name: "Rings", opens: "Made to order", gives: ["Ring bench", "Gold ring", "Engagement ring"], needs: "Auctions" },
@@ -394,7 +394,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Red brick", opens: "Dig clay, fire it", gives: ["Brick kiln", "Red brick wall", "Arched window", "Shop door", "Herringbone floor"] },
+          { name: "Red brick", opens: "Free with the chapter", gives: ["Brick kiln", "Red brick wall", "Arched window", "Shop door", "Herringbone floor"] },
           { name: "Brick roofs", opens: "Orange clay tiles", gives: ["Dutch gable", "Curved front with your name"], needs: "Print bench" },
           { name: "Moulded plaster", opens: "Like a grand old city store", gives: ["Plaster wall", "Bay window", "Double doors", "Pattern timber floor"], needs: "Your mark" },
           { name: "Grand roofs", opens: "Patterned slate", gives: ["Attic roof", "Corner dome"], needs: "Pottery" },
@@ -491,7 +491,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Concrete", opens: "Mix it and pour it", gives: ["Cement mixer", "Concrete wall", "Long window", "Concrete floor"] },
+          { name: "Concrete", opens: "Free with the chapter", gives: ["Cement mixer", "Concrete wall", "Long window", "Steel door", "Concrete floor"] },
           { name: "Concrete roofs", opens: "Thick, with steel inside", gives: ["Flat slab roof", "Zigzag roof"], needs: "Truck springs" },
           { name: "Enamel panels", opens: "Glossy white with a stripe", gives: ["Enamel wall", "Strip window", "Automatic doors", "Speckled floor"], needs: "Steel tools" },
           { name: "Panel roofs", opens: "Lit up at night", gives: ["Lit box roof", "Wing roof"], needs: "Girders" },
@@ -588,7 +588,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Ribbed steel", opens: "Shed walls, any colour", gives: ["Ribbed steel wall", "High window", "Roller door", "Painted concrete floor"] },
+          { name: "Ribbed steel", opens: "Free with the chapter", gives: ["Ribbed steel wall", "High window", "Roller door", "Painted concrete floor"] },
           { name: "Shed roofs", opens: "Big and simple", gives: ["Spinning vent roof", "Skylight roof"], needs: "Workshop" },
           { name: "Wreck panels", opens: "Old car doors and bonnets", gives: ["Car door wall", "Windscreen window", "Tailgate door", "Checker plate floor"], needs: "Tow truck" },
           { name: "Wreck roofs", opens: "Whatever fits", gives: ["Bonnet roof", "Old bus roof"], needs: "Trailer" },
@@ -600,7 +600,7 @@ export const CHAPTERS: Chapter[] = [
     name: "The Pub",
     trades: "Quizmaster, Brewer, Muso",
     place: "The old sawmill. Hardwood.",
-    walls: ["Sandstone", "hardwood"],
+    walls: ["Sandstone", "hardwood frame"],
     benches: ["Brewing kettle", "Fruit press", "Joiner's bench"],
     last: "Fill the house on opening night. There aren't enough beds to go round",
     branches: [
@@ -685,7 +685,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Sandstone", opens: "Big cut blocks", gives: ["Sandstone wall", "Stone arch window", "Studded door", "Flagstone floor"] },
+          { name: "Sandstone", opens: "Free with the chapter", gives: ["Sandstone wall", "Stone arch window", "Studded door", "Flagstone floor"] },
           { name: "Stone roofs", opens: "Grey slate", gives: ["Steep slate roof", "Chimney roof"], needs: "Old bar" },
           { name: "Hardwood frame", opens: "Dark beams, pale walls", gives: ["Beam wall", "Leadlight window", "Swing doors", "Polished hardwood floor"], needs: "Joinery" },
           { name: "Pub roofs", opens: "Deep shade all round", gives: ["Curved verandah roof", "Corner turret"], needs: "Carving" },
@@ -782,7 +782,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Breeze blocks", opens: "Patterns that let light in", gives: ["Breeze block wall", "Block screen", "Sliding glass door", "Motel carpet"] },
+          { name: "Breeze blocks", opens: "Free with the chapter", gives: ["Breeze block wall", "Block screen", "Sliding glass door", "Motel carpet"] },
           { name: "Motel roofs", opens: "Low and wide", gives: ["Butterfly roof", "Wide flat roof"], needs: "First rooms" },
           { name: "Crazy stone", opens: "Odd flat stones, fitted by eye", gives: ["Crazy stone wall", "Picture window", "Bright front door", "Crazy stone floor"], needs: "Camp kitchen" },
           { name: "Seaside roofs", opens: "You'd stop to take a photo", gives: ["A-frame roof", "Shell roof"], needs: "Postcards" },
@@ -849,7 +849,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Labels", opens: "From your print bench", gives: ["Label machine", "Your can label", "Glue pot"] },
           { name: "Test kitchen", opens: "Try new mixes", gives: ["Test bench", "Taste testers", "Recipe file"] },
           { name: "Adverts", opens: "On your radio", gives: ["Jingle", "Radio advert", "Billboard"], needs: "Cordials" },
-          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Gold sticker"], needs: "Soups" },
+          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Winner's sticker"], needs: "Soups" },
           { name: "Famous range", opens: "Everyone knows it", gives: ["Famous range stand", "Collector's set"], needs: "Brews" },
         ],
       },
@@ -879,7 +879,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Walls and roofs",
         icon: "bricks",
         steps: [
-          { name: "Riveted plate", opens: "Heavy steel sheets", gives: ["Riveted wall", "Factory window", "Big sliding door", "Grate floor"] },
+          { name: "Riveted plate", opens: "Free with the chapter", gives: ["Riveted wall", "Factory window", "Big sliding door", "Grate floor"] },
           { name: "Factory roofs", opens: "Glass to let the day in", gives: ["Sawtooth roof", "Raised glass roof"], needs: "Belts" },
           { name: "Pressed tin", opens: "Your own pattern, off the can press", gives: ["Pressed tin wall", "Porthole window", "Tin door", "Pressed tin floor"], needs: "Can press" },
           { name: "Tin roofs", opens: "Shaped like your cans", gives: ["Can lid roof", "Ribbed barrel roof"], needs: "Lids" },

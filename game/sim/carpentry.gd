@@ -589,7 +589,12 @@ static func drop_bad_plans(land: Dictionary) -> void:
 static func _is_a_want(want: Variant) -> bool:
 	return (want is Dictionary and not Tops.is_up(want) and want.get("what") is String and Things.BUILDS.has(want.what) and not Things.is_loose(want.what) and not Strings.is_kind(want.what) and want.get("cell") is Vector2i and want.get("turn") is int
 		and want.turn == clampi(want.turn, 0, 3) and want.get("by") is String
-		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and Plot.cells_of(want).all(Plot.is_land))
+		and (not want.has("at") or not Homestead.where(want.what, want).is_empty()) and (Plot.cells_of(want).all(Plot.is_land) or _goes_by_the_road(want)))
+
+
+# Whether it's a road or a bay on the roadside, which isn't on the land.
+static func _goes_by_the_road(want: Dictionary) -> bool:
+	return (Parking.is_road(want.what) or Parking.is_bay(want.what)) and Parking.is_on_strip(want)
 
 
 static func _is_a_piece(piece: Variant, at: Vector2i, names: Array) -> bool:

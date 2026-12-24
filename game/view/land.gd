@@ -19,6 +19,8 @@ var _paths_picture := ImageTexture.create_from_image(_paths)
 # thirds of the way back to grass.
 var _dug := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RGBA8)
 var _dug_picture := ImageTexture.create_from_image(_dug)
+# Roads and car spaces.
+var roads := CarParkLook.new(_material)
 
 
 func _init() -> void:
@@ -48,6 +50,7 @@ func _init() -> void:
 	_guide_posts(posts)
 	_pegs(posts)
 	add_child(posts.node())
+	add_child(roads.signs)
 
 
 # How soaked the ground is after rain, from 0 to 1.

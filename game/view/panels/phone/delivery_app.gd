@@ -10,7 +10,7 @@ const PAPER := Color("f2cb4b")
 const INK := Color("3a2a1e")
 const FAINT_INK := Color("75551f")
 const WIDTH := PhonePanel.SCREEN_WIDTH
-const ABOUT := "One fee covers a whole pallet, and a truck brings it to the road."
+const ABOUT := "One fee covers a whole pallet, and a truck brings it to the highway."
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
 const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
@@ -141,7 +141,7 @@ static func note(who: String) -> String:
 
 # What's worth knowing about something before buying it.
 static func about(item: String) -> String:
-	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
+	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "asphalt": "A drum. Covers 20 tiles of gravel road", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
 	if special.has(item):
 		return special[item]
 	var what := Garden.crop_of(item)
@@ -266,7 +266,7 @@ func _card(id: int, order: Dictionary) -> Control:
 
 static func _when(order: Dictionary) -> String:
 	if order.get("tries", 0) > 0 and not order.is_out:
-		return "No room by the road"
+		return "No room by the highway"
 	return "On the road" if order.is_out else _upper(Pages.when(Session.state, order.due))
 
 

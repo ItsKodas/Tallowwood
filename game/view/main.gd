@@ -184,7 +184,6 @@ var _call_outs := randi() % 100
 var _fields := Fields.new()
 var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
-var _car_parks := CarParkLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
 var _land := Land.new()
@@ -316,7 +315,7 @@ func _ready() -> void:
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
-	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _car_parks, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
+	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
 	screen.world.add_child(guide_marks.patch())
@@ -445,6 +444,7 @@ func _ready() -> void:
 			_highway.hear(traffic))
 	folks.vehicles = _highway.in_the_way
 	hands.bays_in_use = _highway.bays_in_use
+	hands.people_about = func() -> Array: return folks.everyone() + _highway.everyone()
 	for some_hands in [hands, mine_hands]:
 		some_hands.said.connect(func(text):
 			around.news.say(text, 2.5, News.WARNING)
@@ -545,7 +545,7 @@ func _process(delta: float) -> void:
 		# Both are kept maps, so this only draws again when something changed.
 		var placing := hands.car_park_preview()
 		if is_here:
-			_car_parks.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
+			_land.roads.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving), state.get("stop_lines", {}))
 		var pointable := folks.everyone() + (_highway.everyone() if is_here else [])
 		folks.point_at(hands.person_at_pointer(pointable) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = crafting() != null
@@ -1266,7 +1266,7 @@ func _draw_whole_place() -> void:
 
 # What's only at the stop, hidden while I'm in town or the mine.
 func _stop_parts() -> Array:
-	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking, _car_parks]
+	return [_land, _wild, _fields, _strings, _wishes, _move_looks, _highway, _no_parking]
 
 
 # I've come to the stop, town or the mine: whatever I was at puts itself away, and the place is drawn by the stop's own Houses
@@ -1779,7 +1779,7 @@ func _on_changed(change: Dictionary) -> void:
 			"delivered":
 				var buyers: Array = change.get("buyers", [])
 				var came := "The things from town for %s are here" % TownWords.names(buyers) if change.from == TownTrade.FROM and not buyers.is_empty() else "Your delivery from %s is here" % Pages.BUSINESSES[change.from].name
-				around.news.say("%s. Click the pallet by the road to unpack it" % came, 8.0)
+				around.news.say("%s. Click the pallet by the highway to unpack it" % came, 8.0)
 			"woke":
 				if change.name == Session.me:
 					around.news.say("You're up. It's %s" % Day.words(change.hour), 5.0)
@@ -2193,6 +2193,8 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		drag.targets = _slot_targets() + storage.drag_targets()
 	elif build.what == "sign":
 		open_business(BusinessPanel.SIGN)
+	elif build.what == Mailbox.WHAT:
+		_open(PaperPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
 		open_crafting(id)
 	elif Hands.is_seat(build):
@@ -3472,6 +3474,8 @@ func _what_now() -> Array:
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])
+		if build.what == Mailbox.WHAT:
+			return [Keys.part("use_facing"), {"words": "Read the paper"}]
 		return [Keys.part("use_facing"), {"words": "Sleep here"}]
 	if customer != 0:
 		return order_hint(state, Session.me, customer)

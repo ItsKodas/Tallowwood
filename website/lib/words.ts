@@ -77,8 +77,11 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     sign: "Next update",
     intro: "This is what I'm making next.",
     list: [
-      ["More under the hill", "Quartz, gold and stranger caverns to break into."],
-      ["Gold panning", "Wash the rubble you dig out and see what's left in the pan."],
+      ["Cosier buildings", "Thicker walls, deeper roofs and a chimney over the oven."],
+      ["Real roads", "Gravel first, then asphalt with painted lines, joined up to the highway."],
+      ["A mailbox and a newspaper", "Somewhere for deliveries to turn up, and the local paper to read."],
+      ["Iron", "Dig further into the hill, for when you've had your fill of copper."],
+      ["Rain you can use", "It runs off your roof, down the gutters and through pipes to your sprinklers."],
     ],
   },
   {
@@ -94,7 +97,6 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     sign: "After that",
     intro: "More to do with what you dig up, and the first full shop.",
     list: [
-      ["Iron", "Further into the hill, for when you've had your fill of copper."],
       ["Blacksmithing", "Steel from old truck springs and rail, and a trade of its own."],
       ["A proper café", "A full shop of its own, regulars with stories to tell, and big nights that take the whole crew."],
     ],

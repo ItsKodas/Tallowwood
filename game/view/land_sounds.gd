@@ -5,7 +5,7 @@ extends RefCounted
 # what's drawn and what's in the news, so everyone hears the same things from where they stand.
 
 const FELLED := ["gum", "wattle"]
-const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits", "iron_ore", "iron_bits", "iron_bars", "coal"] + Things.MOULDS + Things.ROUGH
+const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits", "iron_ore", "iron_bits", "iron_bars", "coal", "asphalt"] + Things.MOULDS + Things.ROUGH
 const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]

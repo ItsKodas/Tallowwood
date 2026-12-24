@@ -1,99 +1,201 @@
 class_name CarParkLook
-extends Node3D
+extends RefCounted
 
-# Car parks as they're painted in the world: packed dark gravel where the driveway is, white lines round each car space,
-# a dashed line down the middle of every lane cars use, and arrows on the side traffic keeps to. Lanes cars can't use are
-# greyed, and so are the lines of spaces nobody will park in, dashed. Drawn from a LaneMap, so it's the same on every PC and
-# while placing it's the preview's map.
+# Roads and car spaces, as pictures for ground.gdshader to paint into the ground: what each tile's road is made of and which
+# way its lane runs, the white lines on it, and where asphalt meets the highway. Made from a LaneMap, so it's the same on
+# every PC, and while placing it's the preview's map.
 
-const SURFACE := Color("8d8172")
-const GREYED := Color("6e6a66")
-const UNUSED := Color("9b9690")
-# How high things lie: the surface just over the roadside gravel, its lines just over that.
-const SURFACE_HIGH := 0.02
-const LINE_HIGH := 0.034
-const LINE_WIDE := 0.1
-const DASH := 0.3
-const GAP := 0.2
-# Lane arrows are bigger than the ones on builds.
-const ARROW_SIZE := 1.5
+# What a tile's road is made of (red). The same as in ground.gdshader, and so are the rest.
+const GRAVEL := 1
+const ASPHALT := 2
+# How its lane runs (green): along the highway, away from it, or both where lanes meet. Lanes cars can't use are greyed.
+const ALONG := 1
+const AWAY := 2
+const BOTH := 3
+const GREYED := 4
+# Blue is how many half tiles the lane's middle is from the tile's corner nearest 0, 0, added to this. Alpha is how wide it is.
+const MIDDLE := 128
+# The lines' picture has this many dots to a tile, and is only as big as the roads are.
+const LINE_DOTS := 20
+# How bright a line is in it: used, and the lines of a space nobody will park in.
+const USED := Color(1.0, 1.0, 1.0)
+const UNUSED := Color(0.5, 0.5, 0.5)
+const LINE_WIDE := 0.15
+const DASH := 0.35
+const GAP := 0.25
+# A lane arrow, LaneMap.ARROW_LONG long: how long and wide its head is, and how wide its stem is.
+const ARROW_HEAD := 0.75
+const ARROW_WIDE := 0.8
+const ARROW_STEM := 0.2
+# The line cars wait behind where asphalt meets the highway.
+const GIVES_WAY := 1
+const STOPS := 2
 
-var surface := MeshInstance3D.new()
-var lines := MeshInstance3D.new()
+# How far left of the way in its sign stands, where that is across the roadside, and how high its middle is.
+const SIGN_ASIDE := 0.45
+const SIGN_AT := -0.55
+const SIGN_HIGH := 1.25
+const SIGN_RED := Color("c8372f")
+const SIGN_WHITE := Color("fbf3e2")
+
+var ground := ImageTexture.new()
+var lines := ImageTexture.new()
+var highway := ImageTexture.new()
+var _material: ShaderMaterial
 var _shown: LaneMap = null
+var _stop_lines := {}
+# The give way and stop signs, one for each of those lines.
+var signs := MeshInstance3D.new()
+static var _arrows := {}
 
 
-func _init() -> void:
-	add_child(surface)
-	add_child(lines)
+func _init(material: ShaderMaterial) -> void:
+	_material = material
 
 
-func show_map(map: LaneMap) -> void:
-	if map == _shown:
+# stop_lines is {x: true}, as in the land's state.
+func show_map(map: LaneMap, stop_lines := {}) -> void:
+	if map == _shown and stop_lines == _stop_lines:
 		return
+	var is_new := map != _shown
 	_shown = map
-	surface.mesh = _surface_of(map) if not map.drive.is_empty() else null
-	lines.mesh = _lines_of(map) if not map.drive.is_empty() else null
+	_stop_lines = stop_lines.duplicate()
+	signs.mesh = _signs_of(map, stop_lines)
+	var is_any := not map.drive.is_empty()
+	_material.set_shader_parameter("has_roads", is_any)
+	if not is_any:
+		return
+	_put(highway, "openings", _highway_of(map, stop_lines))
+	if not is_new:
+		return
+	var around := around_of(map)
+	_put(ground, "roads", _ground_of(map))
+	_put(lines, "road_marks", _lines_of(map, around))
+	_material.set_shader_parameter("marks_from", around.position)
 
 
-# Each row's runs of the same shade, as one slab each. The roadside row reaches out to the tarmac.
-static func _surface_of(map: LaneMap) -> Mesh:
-	var blocks := Blocks.new()
-	var cells := map.drive.keys()
-	var rows := {}
-	for cell: Vector2i in cells:
-		if not rows.has(cell.y):
-			rows[cell.y] = []
-		rows[cell.y].append(cell.x)
-	for y: int in rows:
-		var xs: Array = rows[y]
-		xs.sort()
-		var from: int = xs[0]
-		var last: int = xs[0]
-		var shade := _shade(map, Vector2i(from, y))
-		for i in range(1, xs.size() + 1):
-			var x: int = xs[i] if i < xs.size() else -10
-			var next := _shade(map, Vector2i(x, y)) if i < xs.size() else Color.BLACK
-			if x == last + 1 and next == shade:
-				last = x
-				continue
-			var top := Plot.ROAD_EDGE if y == LaneMap.GRID.position.y else float(y)
-			var long := last + 1 - from
-			blocks.box(Vector3(from + long / 2.0, SURFACE_HIGH / 2.0, (top + y + 1) / 2.0), Vector3(long, SURFACE_HIGH, y + 1 - top), shade)
-			from = x
-			last = x
-			shade = next
-	return blocks.mesh(Blocks.matte())
+func _put(texture: ImageTexture, called: String, image: Image) -> void:
+	if Vector2i(texture.get_size()) == image.get_size() and texture.get_format() == image.get_format():
+		texture.update(image)
+	else:
+		texture.set_image(image)
+		_material.set_shader_parameter(called, texture)
 
 
-static func _shade(map: LaneMap, cell: Vector2i) -> Color:
-	return GREYED if map.lanes.has(cell) and not map.usable.has(cell) else SURFACE
+# The tiles with road on them, all in one rectangle.
+static func around_of(map: LaneMap) -> Rect2i:
+	var low := Vector2i(1 << 20, 1 << 20)
+	var high := -low
+	for cell: Vector2i in map.drive:
+		low = low.min(cell)
+		high = high.max(cell)
+	return Rect2i(low, high - low + Vector2i.ONE)
 
 
-static func _lines_of(map: LaneMap) -> Mesh:
-	var blocks := Blocks.new()
+# A dot for each tile of LaneMap.GRID.
+static func _ground_of(map: LaneMap) -> Image:
+	var size := LaneMap.GRID.size
+	var bytes := PackedByteArray()
+	bytes.resize(size.x * size.y * 4)
+	for cell: Vector2i in map.drive:
+		var i := LaneMap._index(cell)
+		bytes[i * 4] = ASPHALT if map.asphalt.has(cell) else GRAVEL
+		if not map.lanes.has(cell):
+			continue
+		if not map.usable.has(cell):
+			bytes[i * 4 + 1] = GREYED
+			continue
+		var run := map.runs[i]
+		bytes[i * 4 + 1] = run & 3 if run != 0 else BOTH
+		bytes[i * 4 + 2] = (run >> 8) & 255
+		bytes[i * 4 + 3] = (run >> 16) & 255
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, bytes)
+
+
+static func _lines_of(map: LaneMap, around: Rect2i) -> Image:
+	var out := Image.create_empty(around.size.x * LINE_DOTS, around.size.y * LINE_DOTS, false, Image.FORMAT_L8)
+	var from := Vector2(around.position)
 	for dash in map.centre:
-		_flat(blocks, dash, BuildLook.BAY_LINE)
+		out.fill_rect(_dots(dash, from), USED)
 	for arrow: Dictionary in map.arrows:
-		var corners := []
-		for point in SideMarks.arrow_shape(Vector2(arrow.way)):
-			var at: Vector2 = arrow.at + point * ARROW_SIZE
-			corners.append(Vector3(at.x, LINE_HIGH, at.y))
-		# The outline's hollow where the head meets the stem, so the head and the stem go down apart.
-		blocks.face([corners[0], corners[1], corners[6]], Vector3.UP, BuildLook.BAY_LINE)
-		blocks.face([corners[2], corners[3], corners[4], corners[5]], Vector3.UP, BuildLook.BAY_LINE)
+		var picture := _arrow(Vector2i(arrow.way))
+		var size := picture.get_size()
+		out.blit_rect(picture, Rect2i(Vector2i.ZERO, size), Vector2i(((arrow.at - from) * LINE_DOTS).round()) - size / 2)
 	for cell: Vector2i in map.spaces:
 		var space: Dictionary = map.spaces[cell]
 		var is_used := CarParkRoute.why_not(map, cell) == ""
 		var turn := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(space.faces)
 		for line in space_lines({"what": Parking.SPACE, "cell": cell, "turn": turn}, is_used):
-			_flat(blocks, line, BuildLook.BAY_LINE if is_used else UNUSED)
-	return blocks.mesh(Blocks.vivid())
+			out.fill_rect(_dots(line, from), USED if is_used else UNUSED)
+	return out
 
 
-static func _flat(blocks: Blocks, rect: Rect2, color: Color) -> void:
-	var middle := rect.get_center()
-	blocks.box(Vector3(middle.x, LINE_HIGH, middle.y), Vector3(rect.size.x, 0.01, rect.size.y), color)
+static func _dots(rect: Rect2, from: Vector2) -> Rect2i:
+	var low := Vector2i(((rect.position - from) * LINE_DOTS).round())
+	return Rect2i(low, Vector2i(((rect.end - from) * LINE_DOTS).round()) - low)
+
+
+# An arrow pointing this way, in the lines' dots.
+static func _arrow(way: Vector2i) -> Image:
+	if _arrows.has(way):
+		return _arrows[way]
+	var half := roundi(LaneMap.ARROW_LONG * LINE_DOTS / 2.0)
+	var out := Image.create_empty(half * 2, half * 2, false, Image.FORMAT_L8)
+	for y in half * 2:
+		for x in half * 2:
+			var at := Vector2(x - half + 0.5, y - half + 0.5) / LINE_DOTS
+			var from_tip := LaneMap.ARROW_LONG / 2.0 - at.dot(Vector2(way))
+			var aside := absf(at.dot(Vector2(way).orthogonal()))
+			if aside < (from_tip / ARROW_HEAD * ARROW_WIDE / 2.0 if from_tip < ARROW_HEAD else ARROW_STEM / 2.0):
+				out.set_pixel(x, y, USED)
+	_arrows[way] = out
+	return out
+
+
+# A dot for each column: red is GIVES_WAY or STOPS where asphalt meets the highway, green how far the column is from where that opening starts,
+# blue how wide the opening is.
+static func _highway_of(map: LaneMap, stop_lines: Dictionary) -> Image:
+	var wide := LaneMap.GRID.size.x
+	var bytes := PackedByteArray()
+	bytes.resize(wide * 4)
+	for opening: Dictionary in map.openings:
+		if not map.joins(opening):
+			continue
+		for x in range(opening.from, opening.to):
+			bytes[x * 4] = STOPS if map.is_stop(opening, stop_lines) else GIVES_WAY
+			bytes[x * 4 + 1] = x - opening.from
+			bytes[x * 4 + 2] = opening.wide
+	return Image.create_from_data(wide, 1, false, Image.FORMAT_RGBA8, bytes)
+
+
+# A small sign for each line cars wait behind, on their left as they drive out. It's at the land's side of the
+# roadside, as cars stop on the rest of it. Null with none.
+static func _signs_of(map: LaneMap, stop_lines: Dictionary) -> ArrayMesh:
+	var blocks := Blocks.new()
+	var is_any := false
+	for opening: Dictionary in map.openings:
+		if map.joins(opening):
+			sign_at(blocks, Vector3(opening.from - SIGN_ASIDE, 0.0, SIGN_AT), map.is_stop(opening, stop_lines))
+			is_any = true
+	return blocks.mesh(Blocks.matte()) if is_any else null
+
+
+static func sign_at(blocks: Blocks, foot: Vector3, is_stop: bool) -> void:
+	var middle := foot + Vector3.UP * SIGN_HIGH
+	var sides := 8 if is_stop else 3
+	var wide := 0.4 if is_stop else 0.52
+	var inner := wide * (0.84 if is_stop else 0.56)
+	blocks.box(foot + Vector3.UP * SIGN_HIGH / 2.0, Vector3(0.09, SIGN_HIGH, 0.09), Paint.POST)
+	# Both faces are painted, as we mostly look at it from over the highway. A tube's turned so its top faces that way, and with
+	# three sides its point is down.
+	for out: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+		var turn := Basis(Vector3.RIGHT, PI / 2.0) if out == Vector3.BACK else Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI / 2.0)
+		blocks.tube(middle + out * 0.05, 0.03, wide, wide, SIGN_WHITE if is_stop else SIGN_RED, sides, turn)
+		blocks.tube(middle + out * 0.08, 0.02, inner, inner, SIGN_RED if is_stop else SIGN_WHITE, sides, turn)
+		if is_stop:
+			# Its word's four letters, too small to read from here. One bar would make it a No Entry sign.
+			for i in 4:
+				blocks.box(middle + out * 0.11 + Vector3.RIGHT * (i - 1.5) * 0.15, Vector3(0.075, 0.2, 0.02), SIGN_WHITE)
 
 
 # A space's painted lines, flat, in tiles: just inside its two long sides and its back, open at the front. Cut into dashes

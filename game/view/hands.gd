@@ -108,6 +108,8 @@ const NEEDS_SOIL := "Seeds go in soil. Dig some with a hoe first."
 const SHOWS_SIDES_FOR := 2.0
 const STAYS_WITH_ME := "Tools stay with you. Open it to put one away."
 const CLOSER := "Walk a bit closer."
+# About how high a car is, for whether the pointer's on it.
+const CAR_HIGH := 1.5
 const IM_THERE := "You're standing there."
 const LEAVE_BE_SECONDS := 0.5
 # Planting and picking by hand. Much quicker than a swing, so every click counts.
@@ -181,6 +183,8 @@ var meets := func(_from: Vector3, _towards: Vector3) -> Array: return []
 var stands_on := func(_cell: Vector2i) -> Array: return []
 # {bay id: true} for every bay a car's in or heading for, from the traffic news.
 var bays_in_use := func() -> Dictionary: return {}
+# Everyone who could be under the pointer, as Persons.
+var people_about := func() -> Array: return []
 # In build mode, what's picked from the tray stays picked after each click, and plans go down from anywhere.
 var in_build := false
 # Build mode's tool, from BuildMode.
@@ -843,7 +847,7 @@ func _why_not_touch(build: Dictionary) -> String:
 static func can_use(build: Dictionary, held := "") -> bool:
 	if build.what == "pond":
 		return build.left <= 0 and held in Things.CANS
-	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted"] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
+	return build.left <= 0 and (build.what == "tank" or is_seat(build) or build.has("slots") or build.what in ["sign", "donation_box", "honesty_box", "bin", "prep_table", "fryer", "oven", "hand_mill", "scrap_bay", "furnace", "anvil", "menu_board", "counter", "bell", "help_wanted", Mailbox.WHAT] or RadioDial.is_radio(build.what) or Parking.is_bay(build.what) or Things.BUILDS[build.what].get("makes", false) or Things.BUILDS[build.what].get("is_bed", false))
 
 
 func _can_use_held(build: Dictionary) -> bool:
@@ -1303,7 +1307,8 @@ func _point_out_under(cell: Vector2i) -> void:
 		"builds":
 			var build: Dictionary = state.builds[key]
 			if build.left <= 0 and in_build:
-				var why: String = Parking.PARKED_THERE if bays_in_use.call().has(key) else Homestead.why_not_lift(state, key)
+				# Asphalt comes up from under anything, as it leaves the gravel.
+				var why: String = "" if build.what == Parking.ASPHALT else Parking.PARKED_THERE if bays_in_use.call().has(key) else Homestead.why_not_lift(state, key)
 				if why != "":
 					color = MARK_OFF
 					words = why
@@ -1701,6 +1706,17 @@ func _step_working(seconds: float) -> void:
 			note = unused
 	if door == null:
 		cursor = _cursor_for(tool)
+	var opening := _wait_line_at_pointer() if door == null and target.is_empty() and not is_off_hand else {}
+	if not opening.is_empty():
+		var is_stop := LaneMap.of(Session.state).is_stop(opening, Session.state.stop_lines)
+		var mouth := LaneMap.mouth_at(opening)
+		_put_mark(mouth, MARK)
+		cursor = "point"
+		note = "Stop. Click for Give way" if is_stop else "Give way. Click for Stop"
+		if _was_pressed:
+			_is_pressed = false
+			Session.ask("stop_line", {"at": opening.from, "is_on": not is_stop})
+			return
 	var why := ""
 	if _was_pressed and is_off_hand and target.is_empty():
 		_click_off_hand()
@@ -2031,6 +2047,34 @@ func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 func can_put_down() -> bool:
 	var stack: Variant = in_hand()
 	return mode == "" and stack != null and Homestead.takes("pile", stack.item) and not stays_with_me(stack.item)
+
+
+# Where an asphalt road meets the highway, if the pointer's on it, it's close enough and nothing and nobody's in front of it, or
+# {}. A click there swaps its line between Give way and Stop.
+func _wait_line_at_pointer() -> Dictionary:
+	var at := _ground(_pointer)
+	if at.y < Plot.ROAD_TO or at.y >= 0.0:
+		return {}
+	var map := LaneMap.of(Session.state)
+	var opening := map.opening_at(floori(at.x))
+	if opening.is_empty() or not map.joins(opening) or Plot.far_from(_folks.spot, LaneMap.mouth_at(opening)) > Homestead.REACH:
+		return {}
+	if _build_at_pointer(func(build: Dictionary) -> bool: return not Things.lies_flat(build.what)) != 0 or _wild_at_pointer() != null \
+			or piece_at_pointer(false, true, true) != null or person_at_pointer(people_about.call()) != null or _is_on_a_car():
+		return {}
+	return opening
+
+
+# Whether a car, as it's drawn, is under the pointer.
+func _is_on_a_car() -> bool:
+	for one: Dictionary in _folks.vehicles.call():
+		var corners := PackedVector2Array()
+		for corner: Vector2 in one.box.corners():
+			for high: float in [0.0, CAR_HIGH]:
+				corners.append(_screen.on_screen(Vector3(corner.x, high, corner.y)))
+		if Geometry2D.is_point_in_polygon(_pointer, Geometry2D.convex_hull(corners)):
+			return true
+	return false
 
 
 # Puts it down as a pile, in the nearest clear place to the pointer.
@@ -2451,7 +2495,7 @@ func _put_mark(rect: Rect2i, color: Color) -> void:
 # Placing.
 
 func _step_placing() -> void:
-	if what == Parking.DRIVEWAY and (_lay_from != null or _was_pressed and Drafting.held_shape() != Drafting.PAINT):
+	if Parking.is_road(what) and (_lay_from != null or _was_pressed and Drafting.held_shape() != Drafting.PAINT):
 		_step_laying()
 		return
 	_follow_pointer()
@@ -2492,7 +2536,7 @@ func _step_placing() -> void:
 				worker.add(job.kind, job.place, _folks.spot)
 
 
-# Dragging out driveway: marks on each tile, pale for what goes up now, dim for what's planned for later, red for what can't
+# Dragging out a road: marks on each tile, pale for what goes up now, dim for what's planned for later, red for what can't
 # go, and all of it sent when the button comes up.
 func _step_laying() -> void:
 	_follow_pointer()
@@ -2512,9 +2556,9 @@ func _step_laying() -> void:
 	var cells: Array = _lay_shown.sends
 	# In build mode it's all planned, and goes on my jobs.
 	if _adds_jobs() and not cells.is_empty():
-		worker.expect(Jobs.WANT, cells.map(func(cell: Vector2i) -> Dictionary: return Jobs.place_of({"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})), _folks.spot)
+		worker.expect(Jobs.WANT, cells.map(func(cell: Vector2i) -> Dictionary: return Jobs.place_of({"what": what, "cell": cell, "turn": 0})), _folks.spot)
 	for i in range(0, cells.size(), Carpentry.MOST_AT_ONCE):
-		Session.ask("place_these", {"what": Parking.DRIVEWAY, "cells": cells.slice(i, i + Carpentry.MOST_AT_ONCE), "plan": in_build})
+		Session.ask("place_these", {"what": what, "cells": cells.slice(i, i + Carpentry.MOST_AT_ONCE), "plan": in_build})
 	if cells.is_empty() and _lay_shown.why != "":
 		_say(_lay_shown.why)
 	_lay_from = null
@@ -2523,13 +2567,13 @@ func _step_laying() -> void:
 const TOO_BIG := "Too big: %d tiles at most"
 
 
-# What a drag of driveway from one tile to another would do, for _lay_shown.
+# What a drag of road from one tile to another would do, for _lay_shown.
 func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
 	var cells := Parking.laid(from, to, is_area)
 	if cells.is_empty():
 		return {"note": TOO_BIG % Parking.MOST_LAID, "marks": [], "sends": [], "ghosts": [], "why": ""}
-	var shown := Homestead.lay_out(Session.state, Parking.DRIVEWAY, cells, _folks.spots())
-	var cost: Dictionary = Things.BUILDS[Parking.DRIVEWAY].cost
+	var shown := Homestead.lay_out(Session.state, what, cells, _folks.spots())
+	var cost: Dictionary = Things.BUILDS[what].cost
 	var item: String = cost.keys()[0]
 	var can_pay: int = Homestead.has_of(Session.state, Session.me, _folks.spot, item) / int(cost[item])
 	var far_paint: Material = _far_mark.material_override
@@ -2549,12 +2593,12 @@ func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
 	for cell in cells:
 		marks.append([Rect2i(cell, Vector2i.ONE), paints.get(cell, _off_paint)])
 	var sends: Array = shown.fits + shown.waits
-	var lines: Array[String] = ["%d tiles of driveway, %s" % [sends.size(), Things.some(item, sends.size() * int(cost[item]))]]
+	var lines: Array[String] = ["%d tiles of road, %s" % [sends.size(), Things.some(item, sends.size() * int(cost[item]))]]
 	if planned > 0 and not in_build:
 		lines.append("%d planned for later" % planned)
 	if sends.size() < cells.size() and shown.why != "":
 		lines.append(shown.why)
-	var builds := sends.map(func(cell: Vector2i) -> Dictionary: return {"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})
+	var builds := sends.map(func(cell: Vector2i) -> Dictionary: return {"what": what, "cell": cell, "turn": 0})
 	if sends.any(func(cell: Vector2i) -> bool: return cell.y < 0):
 		var now := Parking.with_builds(Session.state, builds)
 		lines.append(Parking.count_change(Session.state, now))
@@ -2871,7 +2915,7 @@ func _planned_move() -> Dictionary:
 	return {"ids": [moving], "ats": [], "to": to}
 
 
-# While placing driveway or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
+# While placing a road or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
 # car park's preview map. {} otherwise.
 func car_park_preview() -> Dictionary:
 	if not Parking.is_car_park(what):

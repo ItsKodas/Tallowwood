@@ -188,6 +188,8 @@ const _ITEMS := {
 	"bronze_pickaxe": {"name": "Bronze pickaxe", "many": "bronze pickaxes"},
 	"bronze_axe": {"name": "Bronze axe", "many": "bronze axes"},
 	"bronze_scythe": {"name": "Bronze scythe", "many": "bronze scythes"},
+	# Comes by the drum, and a drum does this many tiles of road: see Pages.PACKS.
+	"asphalt": {"name": "Asphalt", "tags": ["Building"]},
 	# Iron: from further into the mine, or off scrap once somebody's brought some home, and what the forge burns to work it. See Metals.
 	"iron_ore": {"name": "Iron ore", "one": "lump of iron ore", "many": "lumps of iron ore", "tags": ["Building"]},
 	"iron_bits": {"name": "Iron bits", "tags": ["Building"]},
@@ -223,7 +225,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -347,6 +349,9 @@ const BUILDS := {
 		"about": "600 lumps of copper ore, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "tab": "Shopfront", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop. Promote up to three things on it in Business to bring more in."},
+	# Came with the land, and there's only ever the one: see Mailbox.
+	"mailbox": {"name": "Mailbox", "in": "Mail", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "foot": Vector2(0.42, 0.66), "by_road": true, "stays": true,
+		"about": "Wal's cabs and deliveries come to it. It can be moved, but not taken down."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
@@ -415,7 +420,7 @@ const BUILDS := {
 	"candle": {"name": "Candle", "in": "Comforts", "tab": "Looks", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1), "counts_as": "lantern",
 		"foot": Vector2(0.22, 0.22), "about": "Goes on a table, a windowsill or the floor. A small light after dark."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
-		"about": "Somewhere to look at the road from."},
+		"about": "Somewhere to look at the highway from."},
 	"log_bench": {"name": "Log bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
 		"about": "Half a log, for around a fire. Room for two."},
 	"stump": {"name": "Stump seat", "in": "Comforts", "tab": "Seats", "cost": {"wood": 1}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "seats": [0.0],
@@ -479,16 +484,18 @@ const BUILDS := {
 	"christmas_lights": {"name": "Christmas lights", "in": "Comforts", "tab": "Looks", "cost": {"grass": 2, "glass": 1}, "hits": 0, "size": Vector2i(1, 1), "is_string": true,
 		"about": "Coloured bulbs that twinkle. Hang them like string lights."},
 	# Car parks: driveway you lay, tile by tile, and car spaces on it. See Parking and LaneMap.
-	"driveway": {"name": "Driveway", "in": "Parking", "tab": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Where cars drive. Lay it across the roadside for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
+	"driveway": {"name": "Gravel road", "in": "Parking", "tab": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Where cars drive. Lay it out to the highway for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
+	"asphalt_road": {"name": "Asphalt road", "in": "Parking", "tab": "Parking", "cost": {"asphalt": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Goes over a gravel road and joins up with the highway. Only for looks. Take it up and the gravel's still there."},
 	"car_space": {"name": "Car space", "in": "Parking", "tab": "Parking", "cost": {"gravel": 2}, "hits": 0, "size": Vector2i(2, 4), "is_solid": false,
-		"about": "One car or ute. Goes on driveway, its open end facing a lane."},
+		"about": "One car or ute. Goes on a road, its open end facing a lane."},
 	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road. The parking bay
 	# is retired: the build menu doesn't offer it, but old ones keep working.
 	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false, "is_retired": true,
-		"about": "One car, ute or delivery truck. Goes beside the road."},
+		"about": "One car, ute or delivery truck. Goes beside the highway."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "tab": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
-		"about": "Room for a caravan or a semi. Goes beside the road."},
+		"about": "Room for a caravan or a semi. Goes beside the highway."},
 	# Watering. See Water. A tank that's is_gift came with the land. Taking it down gives back what one costs, like any other.
 	"tank": {"name": "Rainwater tank", "in": "Garden", "tab": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
 		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},
@@ -725,7 +732,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "forge"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "forge", "mailbox"]
 
 
 static func has_front(what: String) -> bool:
@@ -746,13 +753,11 @@ static func given_back(what: String) -> Dictionary:
 
 
 # Whether two things can be on the same tile: a path, and whatever's on it. Parking only shares with itself: a car space on
-# driveway.
+# a road.
 static func can_share(one: String, other: String) -> bool:
-	if one == "driveway" and other == "car_space" or one == "car_space" and other == "driveway":
-		return true
 	# Cars drive over parking, so nothing else goes on it, not even a path.
 	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":
-		return false
+		return one == "car_space" and Parking.is_road(other) or other == "car_space" and Parking.is_road(one)
 	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
 
 
@@ -779,9 +784,14 @@ static func builds_in(category: String) -> Array:
 	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what) and piled_in(what) == "")
 
 
-# Bought, and only ever set down from someone's hands. It has no cost, so building one would give it away.
+# Bought, and only ever set down from someone's hands, or came with the land. It has no cost, so building one would give it away.
 static func is_set_down(what: String) -> bool:
-	return BUILDS[what].has("item") and BUILDS[what].cost.is_empty()
+	return (BUILDS[what].has("item") or stays(what)) and BUILDS[what].cost.is_empty()
+
+
+# Whether it can only be moved, and never taken down.
+static func stays(what: String) -> bool:
+	return BUILDS[what].get("stays", false)
 
 
 static func is_retired(what: String) -> bool:
@@ -790,4 +800,4 @@ static func is_retired(what: String) -> bool:
 
 # What lies flat on the ground, so what stands on it is picked first.
 static func lies_flat(what: String) -> bool:
-	return BUILDS[what].in == "Ground" or what == "driveway"
+	return BUILDS[what].in == "Ground" or Parking.is_road(what)

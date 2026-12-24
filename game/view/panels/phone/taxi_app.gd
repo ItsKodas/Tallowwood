@@ -176,7 +176,7 @@ static func status(in_state: Dictionary) -> String:
 		"coming":
 			return "On its way, to go to %s" % there
 		"waiting":
-			return "Waiting by the road for %s: %s" % [there, CabStrip.countdown(cab.until, Pages.now(in_state))]
+			return "Waiting by the highway for %s: %s" % [there, CabStrip.countdown(cab.until, Pages.now(in_state))]
 		"going":
 			return "On the road to %s" % there
 	return ""

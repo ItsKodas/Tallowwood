@@ -47,6 +47,8 @@ const PUSHES_IN := 0.5
 # A car leaving a car park that's waited this long at the road's edge goes with half that too. At dusk the near lane is
 # rarely clear for the whole of it, and everyone behind on the one way out waits with it.
 const EDGES_OUT_AFTER := 10.0
+# At a stop line everyone pulls up fully first, for this long, even with nothing coming.
+const STOPS_FOR := 0.7
 # The longest one stopped by the road waits for Wal's cab in front of it: a little more than one cab ever stands, so one cab
 # after another can't keep it there.
 const WAITS_FOR_CAB := 110.0
@@ -1308,10 +1310,10 @@ func send_truck(order: int) -> void:
 	add(true, "truck").merge({"wants": [], "order": order}, true)
 
 
-# It stops by the sign, or where everyone first came in, if there's room for it there and for a pallet beside it.
+# It stops at the mailbox, or with none by the sign, or where everyone first came in, if there's room for it there and for a pallet
+# beside it.
 func _think_about_unloading(vehicle: Dictionary) -> void:
-	var sign: Variant = _sign_ahead(vehicle, false)
-	var by: float = Plot.START.x if sign == null else sign
+	var by := _unloads_by(vehicle)
 	if not Parking.usable(_home().state, vehicle.kind).is_empty():
 		_think_about_a_bay(vehicle, by)
 		return
@@ -1319,6 +1321,7 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 		return
 	var orders := _home().orders
 	var spots := spots_for(vehicle, by)
+	_nearest_mailbox_first(vehicle, spots, by, func(spot: float) -> float: return spot)
 	var room := orders.room()
 	for spot in spots:
 		if not orders.place_by(spot, room).is_empty():
@@ -1326,6 +1329,25 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 			return
 	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
+
+
+# Where the delivery truck would like to stop, so its pallet goes down right beside the mailbox.
+func _unloads_by(vehicle: Dictionary) -> float:
+	var sign: Variant = _sign_ahead(vehicle, false)
+	var box := Mailbox.along(_home().state, INF)
+	return box - Orders.BEHIND if box != INF else Plot.START.x if sign == null else sign
+
+
+# Puts places it could stop in order, the nearest to by first, and anywhere someone's standing last, as in spots_for. Only with a
+# mailbox to be near. where gives a place's x.
+func _nearest_mailbox_first(vehicle: Dictionary, places: Array, by: float, where: Callable) -> void:
+	if Mailbox.id_in(_home().state) == 0:
+		return
+	var far := {}
+	for place in places:
+		var x: float = where.call(place)
+		far[place] = absf(x - by) + (1000.0 if _has_someone_in_it(vehicle.kind, x) else 0.0)
+	places.sort_custom(func(a, b): return far[a] < far[b])
 
 
 # Why the delivery truck couldn't drop its pallet: nowhere to stop, or nowhere to put it. The No parking marks, and then the
@@ -1350,13 +1372,16 @@ func _could_stop(vehicle: Dictionary, by: float, clear: Dictionary) -> bool:
 	return spots_for(vehicle, by, clear).any(func(spot: float) -> bool: return not is_overflow or Parking.is_clear_behind(state, spot, vehicle.kind))
 
 
-# With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet.
+# With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet. With no
+# delivery bay, it's whichever of the rest is nearest the mailbox.
 func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
 	if not _can_decide(vehicle, by):
 		return
 	var orders := _home().orders
 	var room := orders.room()
 	var places := places_for(vehicle, Vector2(by, 0.0), by)
+	if not Parking.usable(_home().state, vehicle.kind).any(func(id: int) -> bool: return Parking.setting(_home().state.builds[id]) == "deliveries"):
+		_nearest_mailbox_first(vehicle, places, by, func(place: Dictionary) -> float: return place.spot)
 	var bay_had_no_room := false
 	for place: Dictionary in places:
 		if not orders.place_by(place.spot, room).is_empty():
@@ -1977,7 +2002,7 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 		var cusp: float = along[vehicle.backs]
 		# It looks a tile before it would have to stop, since it needs most of that to stop in, and then, if it had to
 		# stop, every step until there's a gap. Where it comes out is joins, not where it's level with now.
-		if not vehicle.get("goes", false) and at >= holds - 1.0 and _road_clear_at(vehicle, vehicle.joins):
+		if not vehicle.get("goes", false) and at >= holds - 1.0 and not _has_yet_to_stop(vehicle) and _road_clear_at(vehicle, vehicle.joins):
 			vehicle.goes = true
 		if at < cusp:
 			# Backing, and slowing to a stop where it changes to forwards.
@@ -2034,6 +2059,16 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 		_park(vehicle)
 	else:
 		_rejoin(vehicle)
+
+
+# Whether there's a stop line where it's going out, and it hasn't pulled up at it yet.
+func _has_yet_to_stop(vehicle: Dictionary) -> bool:
+	if vehicle.get("at_edge", 0.0) >= STOPS_FOR:
+		return false
+	var state := _home().state
+	var map := LaneMap.of(state)
+	var opening := map.opening_at(floori(vehicle.route[vehicle.holds].x))
+	return not opening.is_empty() and map.is_stop(opening, state.get("stop_lines", {}))
 
 
 # Where it is and which way it's facing, from how far along its route it's got.

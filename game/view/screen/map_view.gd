@@ -32,8 +32,8 @@ const GRAVEL := Color(0.76, 0.67, 0.56)
 const TAR := Color(0.46, 0.44, 0.49)
 const LINES := Color(0.91, 0.86, 0.75)
 const SOIL := Color("7f3d2d")
-# Car parks: packed gravel, and the lines of spaces cars use, or won't.
-const DRIVEWAY := Color("8d8172")
+# A gravel road, packed darker than what's loose, as it is on the ground. Then the lines of spaces nobody will use.
+const GRAVEL_ROAD := Color(0.70, 0.56, 0.44)
 const SPACE_UNUSED := Color("6b6661")
 const CROP := Color("a9bd62")
 const WATER := Color("48669f")
@@ -172,8 +172,8 @@ func _draw_ground(state: Dictionary, shown := Rect2i(Vector2i.ZERO, Plot.SIZE)) 
 		var build: Dictionary = state.builds[id]
 		if _is_ground(build.what):
 			_fill(Rect2(Plot.area(build)), GROUND[build.what])
-		elif build.what == Parking.DRIVEWAY and build.cell.y >= 0:
-			_fill(Rect2(Plot.area(build)), DRIVEWAY)
+		elif Parking.is_road(build.what) and build.cell.y >= 0:
+			_fill(Rect2(Plot.area(build)), _road_color(build))
 	var lanes := LaneMap.of(state)
 	for cell: Vector2i in lanes.spaces:
 		var space: Dictionary = lanes.spaces[cell]
@@ -189,12 +189,16 @@ func _thick(line: Rect2) -> Rect2:
 	return Rect2(line.position, line.size.max(Vector2.ONE * least))
 
 
-# Driveway across the roadside, drawn after the road because the road covers the ground. The front row reaches the tarmac.
+static func _road_color(build: Dictionary) -> Color:
+	return TAR if build.what == Parking.ASPHALT else GRAVEL_ROAD
+
+
+# Roads across the roadside, drawn after the road because the road covers the ground. The front row reaches the tarmac.
 func _draw_strip_driveway(state: Dictionary) -> void:
 	for build: Dictionary in state.builds.values():
-		if build.what == Parking.DRIVEWAY and build.cell.y < 0:
+		if Parking.is_road(build.what) and build.cell.y < 0:
 			var top := ROAD_TO if build.cell.y == LaneMap.GRID.position.y else float(build.cell.y)
-			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), DRIVEWAY)
+			_fill(Rect2(build.cell.x, top, 1.0, build.cell.y + 1 - top), _road_color(build))
 
 
 static func _is_ground(what: String) -> bool:
@@ -222,8 +226,9 @@ func _draw_road() -> void:
 	_fill(Rect2(0, GRAVEL_FROM, width, GRAVEL_TO - GRAVEL_FROM), GRAVEL)
 	_fill(Rect2(0, ROAD_FROM, width, ROAD_TO - ROAD_FROM), TAR)
 	var line := maxf(roundf(tile * 0.14), 1.0) / tile
-	for side in [-1.0, 1.0]:
-		_fill(Rect2(0, ROAD_MIDDLE + side * ROAD_LINES - line / 2.0, width, line), LINES)
+	_fill(Rect2(0, ROAD_MIDDLE - ROAD_LINES - line / 2.0, width, line), LINES)
+	for part in LaneMap.of(Session.state).edge_line(0.0, width):
+		_fill(Rect2(part.x, ROAD_MIDDLE + ROAD_LINES - line / 2.0, part.y - part.x, line), LINES)
 	var x := 0.0
 	while x < width:
 		_fill(Rect2(x, ROAD_MIDDLE - line / 2.0, minf(DASH.x, width - x), line), LINES)

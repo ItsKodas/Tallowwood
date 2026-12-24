@@ -118,7 +118,7 @@ func test_no_driveway_on_a_planned_floor(t):
 
 func test_the_parking_bay_leaves_the_menu(t):
 	fresh()
-	t.eq(Things.builds_in("Parking"), ["driveway", "car_space", "long_bay"], "the Parking tab")
+	t.eq(Things.builds_in("Parking"), ["driveway", "asphalt_road", "car_space", "long_bay"], "the Parking tab")
 	t.ok(Things.is_retired("parking_bay"), "retired")
 	land.stand(SAM, Vector2(14.0, 0.5))
 	var bay := build(SAM, "parking_bay", Vector2i(12, -2), 1)
@@ -357,7 +357,7 @@ func test_same_map_whatever_order_it_was_built(t):
 
 
 func _map_text(lanes: LaneMap) -> String:
-	return var_to_str([lanes.lanes, lanes.ways, lanes.usable, lanes.openings, lanes.spaces, lanes.why_at, lanes.centre, lanes.arrows])
+	return var_to_str([lanes.lanes, lanes.ways, lanes.usable, lanes.openings, lanes.spaces, lanes.why_at, lanes.centre, lanes.arrows, lanes.runs])
 
 
 func test_the_map_is_kept_until_the_layout_changes(t):
@@ -620,18 +620,20 @@ func test_space_lines(t):
 
 func test_look_follows_the_map(t):
 	sample()
-	var look := CarParkLook.new()
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://view/ground.gdshader")
+	var look := CarParkLook.new(material)
 	look.show_map(LaneMap.of(land.state))
-	var first := look.surface.mesh
-	t.ok(first != null and look.lines.mesh != null, "drawn")
-	look.show_map(LaneMap.of(land.state))
-	t.ok(is_same(look.surface.mesh, first), "the same map isn't drawn again")
+	t.eq(material.get_shader_parameter("has_roads"), true, "drawn")
+	var under := Vector2i(22, 3) - LaneMap.GRID.position
+	t.eq(roundi(look.ground.get_image().get_pixelv(under).r * 255.0), CarParkLook.GRAVEL, "gravel")
+	var first := look.lines.get_image().get_size()
+	t.eq(first, CarParkLook.around_of(LaneMap.of(land.state)).size * CarParkLook.LINE_DOTS, "the lines' picture is as big as the roads")
 	for id: int in land.state.builds.keys():
 		if land.state.builds[id].what == "driveway" and land.state.builds[id].cell == Vector2i(22, 3):
 			land.change({"do": "build", "id": id, "build": null})
 	look.show_map(LaneMap.of(land.state))
-	t.ok(not is_same(look.surface.mesh, first), "a tile taken up is")
-	look.free()
+	t.eq(look.ground.get_image().get_pixelv(under).r, 0.0, "a tile taken up goes")
 
 
 # Placing: the words, worked out once per tile the ghost visits.
@@ -694,19 +696,14 @@ func test_pointing_at_or_moving_an_end_space_says_why(t):
 
 # A lane arrow is painted as its outline, not a blob: the head and the stem, no more.
 func test_lane_arrows_are_arrow_shaped(t):
-	var map := LaneMap.new()
-	map.arrows = [{"at": Vector2(5.0, 5.0), "way": Vector2i.UP}]
-	var mesh := CarParkLook._lines_of(map)
-	var points: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var area := 0.0
-	for i in range(0, points.size(), 3):
-		var a := Vector2(points[i].x, points[i].z)
-		var b := Vector2(points[i + 1].x, points[i + 1].z)
-		var c := Vector2(points[i + 2].x, points[i + 2].z)
-		area += absf((b - a).cross(c - a)) / 2.0
-	var size := CarParkLook.ARROW_SIZE * CarParkLook.ARROW_SIZE
-	var outline := (SideMarks.ARROW_WIDE * SideMarks.ARROW_HEAD / 2.0 + SideMarks.ARROW_STEM * (SideMarks.ARROW_LONG - SideMarks.ARROW_HEAD)) * size
-	t.ok(absf(area - outline) < 0.01, "painted %.3f, the outline is %.3f" % [area, outline])
+	var picture := CarParkLook._arrow(Vector2i.UP)
+	var dots := 0
+	for y in picture.get_height():
+		for x in picture.get_width():
+			dots += 1 if picture.get_pixel(x, y).r > 0.5 else 0
+	var area := float(dots) / CarParkLook.LINE_DOTS / CarParkLook.LINE_DOTS
+	var outline := CarParkLook.ARROW_WIDE * CarParkLook.ARROW_HEAD / 2.0 + CarParkLook.ARROW_STEM * (LaneMap.ARROW_LONG - CarParkLook.ARROW_HEAD)
+	t.ok(absf(area - outline) < 0.05, "painted %.3f, the outline is %.3f" % [area, outline])
 
 
 # The whole land under car park, with a sign and crossings: what placing asks every frame, and the count, stay quick.
