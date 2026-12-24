@@ -11,8 +11,8 @@ this folder.
   reached, the last good pages stay up. While it's being built or worked on, they come from `content/changelog.md` instead, a
   copy of `game/CHANGELOG.md`. Copy it again with each release.
 - "Play now" goes to the newest release's page on GitHub, so each release needs its Windows zip on it.
-- `/research` is the plan for the game's research trees (`lib/research.ts`). It's only there with `npm run dev`. Pages called
-  `.dev` are left out of a build.
+- `/research` is the plan for the game's research trees (`lib/research.ts`). Everyone can see it, though it names things the game
+  itself keeps hidden till later.
 - The Steam sign is grey until Steam's page can be seen, then turns into a link by itself.
 
 ## With every release or big change
