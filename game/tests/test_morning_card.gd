@@ -145,7 +145,7 @@ func test_everything_at_once_still_fits(t):
 		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
 		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
 	}
-	for many_sold in [3, Things.GOODS.size()]:
+	for many_sold in [3, 20, Things.GOODS.size()]:
 		report.sold = {}
 		for item in Things.GOODS.slice(0, many_sold):
 			report.sold[item] = {"many": big, "paid": big}
@@ -161,6 +161,18 @@ func test_everything_at_once_still_fits(t):
 		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
 		if many_sold > 3:
 			t.ok(words.any(func(line): return line.ends_with("more things") or line.ends_with("things sold")), "the rest of what sold, or all of it, is one line")
+		# It leaves out no more than it must: trying each way in turn stops at the same one.
+		if many_sold <= 20:
+			var drops := MorningCard.droppable(report)
+			var slow := MorningCard.new(report, Day.SORE_ALL_DAY)
+			tree.root.add_child(slow)
+			for way in MorningCard._ways_to_fit(drops.size(), many_sold):
+				slow._show_way(drops, way)
+				await tree.process_frame
+				if slow.get_combined_minimum_size().y <= MorningCard.most_high(card.get_viewport_rect().size.y):
+					break
+			t.eq(words, _words_in(slow), "the fullest card that fits, with %d sold" % many_sold)
+			slow.free()
 		card.free()
 	tree.root.content_scale_factor = was
 	await tree.process_frame

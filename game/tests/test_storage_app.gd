@@ -105,8 +105,8 @@ func test_chip_states(t):
 func test_chip_click_asks_once_per_chunk(t):
 	var ids := range(1000, 1130)
 	var bodies := StorageApp.requests_for(ids, {"tag": "Food", "item": "", "is_on": true})
-	var chunks := [30, 30, 30, 30, 10]
-	t.eq(bodies.map(func(body): return body.ids.size()), chunks, "five requests, none with more than fits")
+	var chunks := [80, 50]
+	t.eq(bodies.map(func(body): return body.ids.size()), chunks, "two requests, none with more than fits")
 	t.eq(bodies.reduce(func(all, body): return all + body.ids, []), ids, "every id once, in order")
 	for body in bodies:
 		t.eq([body.tag, body.item, body.is_on], ["Food", "", true], "")
