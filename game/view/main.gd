@@ -261,8 +261,9 @@ var _pointer := Vector2.ZERO
 var _chat_id := 0
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
-# When a click last handed someone their food.
+# When a click last handed someone their food, and who.
 var _handed_at := -SECOND_CLICK_MSEC
+var _handed_to := 0
 # On my way to bed after Z, or null.
 var _to_bed: ToBed = null
 # The hour I asked to be woken at today when I get there, or 0 for in the morning.
@@ -2226,21 +2227,27 @@ func _diner_at_pointer(far := []) -> int:
 	if orders.is_empty() or build_mode.is_on or not _may_click_people():
 		return 0
 	var me: Dictionary = Session.state.people.get(Session.me, {})
-	var ids := {}
+	# Each as {person: id}. With only a cold one, a click just says so, where it'd be a chat otherwise.
+	var near := {}
+	var cold := {}
+	var too_far := {}
 	for id: int in orders:
 		var person := _highway.person_of(id)
 		if person == null or order_ask(Session.state, Session.me, id) != "bring":
 			continue
-		# With only a cold one, a click just says so, where it'd be a chat otherwise.
-		if Service.in_hand(me, orders[id].dish) > 0 or _highway.is_sitting(id) and _is_near(person, Homestead.REACH):
-			ids[person] = id
-	var under := hands.person_at_pointer(ids.keys())
-	if under == null:
-		return 0
-	if not _is_near(under, Homestead.REACH):
-		far.append(ids[under])
-		return 0
-	return ids[under]
+		var is_near := _is_near(person, Homestead.REACH)
+		if Service.in_hand(me, orders[id].dish) > 0:
+			(near if is_near else too_far)[person] = id
+		elif is_near and _highway.is_sitting(id):
+			cold[person] = id
+	for ids: Dictionary in [near, cold]:
+		var under := hands.person_at_pointer(ids.keys())
+		if under != null:
+			return ids[under]
+	var under := hands.person_at_pointer(too_far.keys())
+	if under != null:
+		far.append(too_far[under])
+	return 0
 
 
 func _is_near(person: Person, within: float) -> bool:
@@ -3216,7 +3223,7 @@ func _what_now() -> Array:
 		var waits_for: String = state.get("meal_orders", {}).get(chat, {}).get("dish", "")
 		var first := [] if waits_for == "" else [{"words": "%s." % (WAITING_FOR % dish_name(waits_for))}]
 		return first + [{"words": "Click to chat with %s" % RestTalk.name_of(Session.state, chat)}]
-	if not far.is_empty():
+	if not far.is_empty() and _customer_to_serve() == 0:
 		return [{"words": "Go closer to chat with %s" % RestTalk.name_of(Session.state, far[0])}]
 	var friend := _friend_beside()
 	if friend != "":
@@ -3767,13 +3774,15 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 					var towards: Vector2 = hands.ground_under.call(_pointer) - folks.spot
 					Session.ask("throw_friend", {"way": towards.angle() if towards.length() > 0.1 else folks.facing})
 				return
-			# The second click of a double click isn't for a chat.
-			if event.pressed and Time.get_ticks_msec() - _handed_at < SECOND_CLICK_MSEC:
-				return
 			var diner := _diner_at_pointer() if event.pressed else 0
-			if diner != 0:
+			var is_second := event.pressed and Time.get_ticks_msec() - _handed_at < SECOND_CLICK_MSEC
+			if diner != 0 and not (is_second and diner == _handed_to):
 				_handed_at = Time.get_ticks_msec()
+				_handed_to = diner
 				Session.ask("bring", {"id": diner})
+				return
+			# The second click of a double click isn't for a chat.
+			if is_second:
 				return
 			var chat := _chat_with() if event.pressed else 0
 			if chat != 0:

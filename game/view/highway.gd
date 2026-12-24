@@ -48,9 +48,10 @@ var _grilling := []
 # Everyone in a queue: {id: [item, left, of]}.
 var rings := {}
 # The doors strangers and staff are going through: {door: {id: when it was last heard}}. Kept for CLEARS_DOOR seconds after the last
-# news of it, while they're drawn walking out of the way of it.
+# news of it, while they're drawn walking out of the way of it, and for as long as they're held up IN_DOORWAY.
 var _doorways := {}
 const CLEARS_DOOR := 0.7
+const IN_DOORWAY := 0.4
 var _time := 0.0
 # Strangers have gone since faces were last let go, and when they can be let go next: at most once a second.
 var _has_forgotten := false
@@ -184,11 +185,12 @@ func at_doors() -> Dictionary:
 	for door: Vector2i in _doorways.keys():
 		var ids: Dictionary = _doorways[door]
 		for id: int in ids.keys():
-			if not _shoppers.has(id) or _time - ids[id] > CLEARS_DOOR:
+			var person := person_of(id)
+			var at := Vector2(person.position.x, person.position.z) if person != null else Vector2.INF
+			if person == null or _time - ids[id] > CLEARS_DOOR and at.distance_to(Edges.middle(door)) > IN_DOORWAY:
 				ids.erase(id)
 				continue
-			var person: Person = _shoppers[id].person
-			out.get_or_add(door, []).append(Vector2(person.position.x, person.position.z))
+			out.get_or_add(door, []).append(at)
 		if ids.is_empty():
 			_doorways.erase(door)
 	return out

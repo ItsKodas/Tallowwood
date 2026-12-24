@@ -3782,12 +3782,23 @@ func _doors_ahead() -> PackedFloat32Array:
 	for one: Dictionary in shoppers + home.staff.walkers:
 		var from := Vector2i((one.at - one.get("aside", Vector2.ZERO)).floor())
 		for next: Vector2i in one.way.slice(0, DOORS_AHEAD):
-			var by := (next - from).abs()
-			var edge := Edges.between(from, next)
-			if by.x + by.y == 1 and walls.get(edge, {}).get("what", "") == "door":
-				out.append_array(PackedFloat32Array([one.id, edge.x, edge.y]))
+			for edge in _edges_crossed(from, next):
+				if walls.get(edge, {}).get("what", "") == "door":
+					out.append_array(PackedFloat32Array([one.id, edge.x, edge.y]))
 			from = next
 	return out
+
+
+# The edges a step from one tile to the next goes over: across a corner, all four that meet there, as Obstacles.is_open_any has it.
+static func _edges_crossed(from: Vector2i, next: Vector2i) -> Array[Vector2i]:
+	var by := (next - from).abs()
+	if by.x + by.y == 1:
+		return [Edges.between(from, next)]
+	if by != Vector2i.ONE:
+		return []
+	var one := Vector2i(next.x, from.y)
+	var other := Vector2i(from.x, next.y)
+	return [Edges.between(from, one), Edges.between(one, next), Edges.between(from, other), Edges.between(other, next)]
 
 
 # What the road sign promotes (Promotion).
