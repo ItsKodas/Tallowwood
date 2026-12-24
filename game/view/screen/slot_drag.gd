@@ -3,7 +3,7 @@ extends Control
 
 # A stack being dragged between my hotbar, my backpack, my backpack's slot and open storage. It follows the mouse, and once it's let go it
 # glides into the slot it was dropped on and stays drawn there until the host says how it went: then the slots show what's
-# really there, or it glides home if the host said no. Ctrl + click makes a stack fly across the same way. One at a time: a new
+# really there, or it glides home if the host said no. Shift or Ctrl + click makes a stack fly across the same way. One at a time: a new
 # one can't start until the last has settled.
 
 # Where it was dropped, and what was in that slot when it was picked up.
@@ -56,7 +56,7 @@ func start(list: String, row: SlotRow, slot: int) -> void:
 		queue_redraw()
 
 
-# Ctrl + click: it flies to where it's going, and waits there like a drop.
+# Shift or Ctrl + click: it flies to where it's going, and waits there like a drop.
 func send(list: String, row: SlotRow, slot: int, to_row: SlotRow, to_slot: int) -> void:
 	if _pick(list, row, slot):
 		_at = row.global_rect_of(slot).get_center()

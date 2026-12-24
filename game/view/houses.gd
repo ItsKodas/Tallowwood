@@ -213,8 +213,9 @@ static func short_of_wall(state: Dictionary, from: Vector2, to: Vector2) -> Vect
 	return to
 
 
-# Once a frame. people is where everyone is who could open a door.
-func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
+# Once a frame. people is where everyone is who opens any door they come to. through is {door: [where]} for those who only open the
+# one they're going through.
+func step(seconds: float, me: Vector2, people: Array, daylight := {}, through := {}) -> void:
 	# Which walls are in front changes when the camera turns.
 	if _turn != Iso.turn:
 		_turn = Iso.turn
@@ -253,11 +254,14 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
-		var near: float = people.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
+		var comers: Array = people
+		if not through.is_empty():
+			comers = people + through.get(edge, []) + (through.get(door.other, []) if door.other != null else [])
+		var near: float = comers.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
 		var is_held: bool = _state.walls.get(edge, {}).get("is_open", false)
 		# Both halves of a double door open for anyone coming to either.
 		if door.other != null:
-			near = people.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
+			near = comers.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
 		door.stays_shut = (door.stays_shut or door.is_held and not is_held) and not is_held and near < OPENS_WITHIN and near > GOES_THROUGH
 		door.is_held = is_held
 		var wants := 1.0 if is_held or near < OPENS_WITHIN and not door.stays_shut else 0.0

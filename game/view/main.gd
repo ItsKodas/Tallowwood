@@ -93,7 +93,7 @@ var hold_ring := HoldRing.new()
 # The storage F's being held at: {id, held, in_panel}, or nothing.
 var f_hold := {}
 # A drop the host has said yes to, and its change hasn't come yet.
-# Drops and Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
+# Drops and Shift or Ctrl + clicks asked of the host and not answered yet. Answers come in the order asked, so the last one is the drop on screen.
 var _drop_asks := 0
 # On what a drag asks of storage, as clicks ask the same.
 const DRAG_TAG := "drag"
@@ -261,6 +261,8 @@ var _pointer := Vector2.ZERO
 var _chat_id := 0
 # When a right click last stopped what I was placing. Another one straight after doesn't mean anything else.
 var _stopped_at := -SECOND_CLICK_MSEC
+# When a click last handed someone their food.
+var _handed_at := -SECOND_CLICK_MSEC
 # On my way to bed after Z, or null.
 var _to_bed: ToBed = null
 # The hour I asked to be woken at today when I get there, or 0 for in the morning.
@@ -601,7 +603,7 @@ func _process(delta: float) -> void:
 		else:
 			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on or map.lifts_roofs()
-		_houses.step(delta, folks.spot, folks.spots() + (_highway.spots() if is_here else _town_folk.spots()), _sky.daylight())
+		_houses.step(delta, folks.spot, folks.spots() + ([] if is_here else _town_folk.spots()), _sky.daylight(), _highway.at_doors() if is_here else {})
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []
 		_wishes.mark_jobs(job_spots, folks.marker_colour() if build_mode.is_on else Folks.colour_of(state.people[Session.me]))
@@ -2212,34 +2214,49 @@ func above_speaker(who: Variant) -> Variant:
 	return folks.name_places().get(who)
 
 
-# Whether a click could be for someone at the stop. Never from the cab, or in build mode, where it's for what's built.
+# Whether a click could be for a visitor. Never from the cab.
 func _may_click_people() -> bool:
-	return panel == null and talk == null and hands.mode == "" and not build_mode.is_on and _has_mouse() and not folks.is_asleep() and is_at_stop() and not folks.is_away()
+	return panel == null and talk == null and hands.mode == "" and _has_mouse() and not folks.is_asleep() and is_at_stop() and not folks.is_away()
 
 
 # The customer under the mouse waiting for a dish I'm holding, if I'm near enough to hand it over, or 0. far is set when they're
-# too far. It comes before a chat.
+# too far. It comes before a chat, and before whoever else is in front of them at the same table.
 func _diner_at_pointer(far := []) -> int:
-	if not _may_click_people():
+	var orders: Dictionary = Session.state.get("meal_orders", {})
+	if orders.is_empty() or build_mode.is_on or not _may_click_people():
 		return 0
-	var person := hands.person_at_pointer(_highway.everyone())
-	var id := _highway.diner_id(person) if person != null else 0
-	if id == 0 or order_ask(Session.state, Session.me, id) != "bring":
+	var me: Dictionary = Session.state.people.get(Session.me, {})
+	var ids := {}
+	for id: int in orders:
+		var person := _highway.person_of(id)
+		if person == null or order_ask(Session.state, Session.me, id) != "bring":
+			continue
+		# With only a cold one, a click just says so, where it'd be a chat otherwise.
+		if Service.in_hand(me, orders[id].dish) > 0 or _highway.is_sitting(id) and _is_near(person, Homestead.REACH):
+			ids[person] = id
+	var under := hands.person_at_pointer(ids.keys())
+	if under == null:
 		return 0
-	if folks.spot.distance_to(Vector2(person.position.x, person.position.z)) > Homestead.REACH:
-		far.append(id)
+	if not _is_near(under, Homestead.REACH):
+		far.append(ids[under])
 		return 0
-	return id
+	return ids[under]
+
+
+func _is_near(person: Person, within: float) -> bool:
+	return folks.spot.distance_to(Vector2(person.position.x, person.position.z)) <= within
 
 
 # The traveller sitting down under the mouse, if I'm near enough to chat, or 0. far is set when they're too far. Never from the
-# cab, even as it drives off past them.
+# cab, even as it drives off past them. In build mode a click's for what's built, so only for someone who's come to see us.
 func _chat_with(far := []) -> int:
 	if not _may_click_people():
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
-	if id != 0 and folks.spot.distance_to(Vector2(person.position.x, person.position.z)) > RestTalk.CHATS_WITHIN:
+	if build_mode.is_on and not id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state)]:
+		return 0
+	if id != 0 and not _is_near(person, RestTalk.CHATS_WITHIN):
 		far.append(id)
 		return 0
 	return id
@@ -2537,7 +2554,7 @@ func _hear_drop(action: String, why: String) -> void:
 		drag.wait_for_change()
 
 
-# Ctrl + click with the backpack's menu open: the stack flies to the other list.
+# Shift or Ctrl + click with the backpack's menu open: the stack flies to the other list.
 func _send_across(list: String, slot: int) -> void:
 	var me := panel as CharacterPanel
 	var from: SlotRow = hud.bar if list == "bar" else me.pack_row
@@ -3187,7 +3204,7 @@ func _what_now() -> Array:
 	var diner := _diner_at_pointer(far_diner)
 	if diner != 0:
 		return order_hint(state, Session.me, diner, true)
-	if not far_diner.is_empty():
+	if not far_diner.is_empty() and _customer_to_serve() == 0:
 		return [{"words": "Go closer to hand over the %s" % dish_name(state.meal_orders[far_diner[0]].dish)}]
 	var far := []
 	var chat := _chat_with(far)
@@ -3750,8 +3767,12 @@ func _hear_mouse(event: InputEventMouseButton) -> void:
 					var towards: Vector2 = hands.ground_under.call(_pointer) - folks.spot
 					Session.ask("throw_friend", {"way": towards.angle() if towards.length() > 0.1 else folks.facing})
 				return
+			# The second click of a double click isn't for a chat.
+			if event.pressed and Time.get_ticks_msec() - _handed_at < SECOND_CLICK_MSEC:
+				return
 			var diner := _diner_at_pointer() if event.pressed else 0
 			if diner != 0:
+				_handed_at = Time.get_ticks_msec()
 				Session.ask("bring", {"id": diner})
 				return
 			var chat := _chat_with() if event.pressed else 0
@@ -4350,7 +4371,7 @@ func _show_for_map() -> void:
 	if Session.is_in():
 		_light_world(0.0)
 		# So long that every roof and wall is where it's going, not on its way there.
-		_houses.step(AT_ONCE, folks.spot, folks.spots() + (_highway.spots() if is_at_stop() else _town_folk.spots()), _sky.daylight())
+		_houses.step(AT_ONCE, folks.spot, folks.spots() + ([] if is_at_stop() else _town_folk.spots()), _sky.daylight(), _highway.at_doors() if is_at_stop() else {})
 		_show_weather()
 		_show_night()
 

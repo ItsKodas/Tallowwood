@@ -47,6 +47,10 @@ var _is_fresh := true
 var _grilling := []
 # Everyone in a queue: {id: [item, left, of]}.
 var rings := {}
+# The doors strangers and staff are going through: {door: {id: when it was last heard}}. Kept for CLEARS_DOOR seconds after the last
+# news of it, while they're drawn walking out of the way of it.
+var _doorways := {}
+const CLEARS_DOOR := 0.7
 var _time := 0.0
 # Strangers have gone since faces were last let go, and when they can be let go next: at most once a second.
 var _has_forgotten := false
@@ -77,6 +81,7 @@ func clear() -> void:
 	_waiting.clear()
 	_grilling = []
 	rings = {}
+	_doorways = {}
 	_is_fresh = true
 
 
@@ -130,6 +135,7 @@ func hear(traffic: Dictionary) -> void:
 	_is_fresh = false
 	_hear_grills(traffic.get("grills", PackedFloat32Array()))
 	_hear_rings(traffic.get("rings", PackedFloat32Array()))
+	_hear_doors(traffic.get("doors", PackedFloat32Array()))
 
 
 func _heard(id: int, at: Vector2, facing: float, carries: int, sits: float) -> void:
@@ -165,6 +171,27 @@ func _hear_rings(sent: PackedFloat32Array) -> void:
 	rings = {}
 	for from in range(0, sent.size() - Traffic.RING_FIELDS + 1, Traffic.RING_FIELDS):
 		rings[int(sent[from])] = [Traffic.carried(int(sent[from + 1])), sent[from + 2], sent[from + 3]]
+
+
+func _hear_doors(sent: PackedFloat32Array) -> void:
+	for from in range(0, sent.size() - Traffic.DOOR_FIELDS + 1, Traffic.DOOR_FIELDS):
+		_doorways.get_or_add(Vector2i(int(sent[from + 1]), int(sent[from + 2])), {})[int(sent[from])] = _time
+
+
+# Whoever's going through a door, as {door: [where each is drawn]}.
+func at_doors() -> Dictionary:
+	var out := {}
+	for door: Vector2i in _doorways.keys():
+		var ids: Dictionary = _doorways[door]
+		for id: int in ids.keys():
+			if not _shoppers.has(id) or _time - ids[id] > CLEARS_DOOR:
+				ids.erase(id)
+				continue
+			var person: Person = _shoppers[id].person
+			out.get_or_add(door, []).append(Vector2(person.position.x, person.position.z))
+		if ids.is_empty():
+			_doorways.erase(door)
+	return out
 
 
 # Whoever's cooking works the tongs, and everyone else puts them down. News from before there was any cooking has none.
@@ -426,12 +453,13 @@ func sitter_id(person: Person) -> int:
 	return 0
 
 
-# Whoever's waiting for a meal, sitting or standing, by how they're drawn, or 0.
-func diner_id(person: Person) -> int:
-	for id in Session.state.get("meal_orders", {}):
-		if _shoppers.has(id) and _shoppers[id].person == person:
-			return id
-	return 0
+# How a visitor's drawn, or null.
+func person_of(id: int) -> Person:
+	return _shoppers[id].person if _shoppers.has(id) else null
+
+
+func is_sitting(id: int) -> bool:
+	return _shoppers.has(id) and _shoppers[id].get("sits", false)
 
 
 # The barbecues someone's cooking at.
