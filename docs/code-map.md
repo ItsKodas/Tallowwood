@@ -72,7 +72,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
 - `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from the
-  shared state alone, so every PC can ask it. `SeedOrders` rings Dot's for staff when seeds run low.
+  shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app asks too. `SeedOrders` rings Dot's for staff when seeds run low.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.

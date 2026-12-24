@@ -10,7 +10,7 @@ const NO_WATER := "No water in any tank."
 const NO_TANK := "No tank or pond to get water from."
 const CLEAR_ONE := "1 tile needs clearing first."
 const CLEAR := "%d tiles need clearing first."
-const NO_ROOM := "No room in storage for %s."
+const NO_ROOM := "No room for %s. Add a crate, or set one to Produce."
 const A_DAY := "About %s a day."
 const A_WEEK := "About %s a week."
 const ON_MENU := "%s are on the menu."
@@ -155,26 +155,28 @@ static func _grown_in(state: Dictionary, field: Dictionary) -> Array:
 	return out
 
 
-# Whether any storage a Farmhand would take the harvest to has room for some (see Farmhands._stores_for).
+# Whether a Farmhand would find anywhere to take the harvest (Harvest).
 static func _has_room(state: Dictionary, crop: String) -> bool:
-	for zone: int in Zones.index(state):
-		for id: int in Zones.storage_in(state, zone):
-			var build: Dictionary = state.builds[id]
-			var is_wanted := Storing.wants(build, crop) if zone == 0 else Storing.is_set_for(build, crop)
-			if not is_wanted or build.what == "fridge" or Things.is_loose(build.what) or Things.is_stockpile(build.what) and not Storing.is_own_pile(build, crop):
-				continue
-			if Bag.room_for(build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)), crop) > 0:
-				return true
-	return false
+	var places := Harvest.places(state, crop, 1, Zones.index(state).keys())
+	return not (places.shares + places.rest).is_empty()
 
 
-# What we're selling or using that's running low with none of it growing anywhere, in words, most at once at most.
+# What we're selling or using that's running low with none of it growing anywhere, in words, most at once at most. Nothing staff
+# are about to plant: what a field's set to, or what there are seeds for with a field on Anything.
 static func missing(state: Dictionary, most := 2) -> Array:
 	var growing := {}
 	for soil: Dictionary in state.soil.values():
 		if Garden.is_planted(soil) and not Garden.is_dead(soil):
 			growing[soil.what] = true
 	var out := []
+	if has_hands(state):
+		var seeds := Planting.seeds_in(state)
+		for field: Dictionary in state.fields.values():
+			if field.cells.is_empty() or field.how == Paddocks.LEAVE:
+				continue
+			for crop: String in Things.CROPS if field.how == Paddocks.ANYTHING else field.crops:
+				if field.how == Paddocks.CROPS or seeds.get(Things.CROPS[crop].seed, 0) > 0:
+					growing[crop] = true
 	var menus := Stocking.menus(state)
 	for crop: String in running_low(state):
 		if not growing.has(crop) and out.size() < most:

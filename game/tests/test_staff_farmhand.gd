@@ -81,30 +81,31 @@ func test_with_nowhere_to_fill_up_nothing_is_watered(t):
 
 
 func test_a_farmhand_harvests_into_storage_set_up_for_it(t):
+	# Pumpkins, as the shop has no use for them.
 	farm()
 	var open := out_back(Vector2i(32, 17))
 	var set_up := out_back(Vector2i(42, 18))
-	land.set_build(set_up, {"takes": {"tags": [], "items": ["radishes"]}})
-	crop(PATCH, true)
-	crop(PATCH + Vector2i(1, 0), true)
-	var gathered: int = land.today.gathered.get("radishes", 0)
+	land.set_build(set_up, {"takes": {"tags": [], "items": ["pumpkins"]}})
+	crop(PATCH, true, "pumpkins")
+	crop(PATCH + Vector2i(1, 0), true, "pumpkins")
+	var gathered: int = land.today.gathered.get("pumpkins", 0)
 	var walker := farmhand()
 	drive_quiet(90.0)
 	t.eq([land.state.soil[PATCH], land.state.soil[PATCH + Vector2i(1, 0)]], [Garden.BARE, Garden.BARE], "both picked")
-	var gives: int = Things.CROPS.radishes.gives * 2
-	t.eq(count(set_up, "radishes"), gives, "into the crate set up for radishes")
-	t.eq([count(open, "radishes"), count(crate_in, "radishes"), loaded(walker, "radishes")], [0, 0, 0], "not the nearer one")
-	t.eq(land.today.gathered.get("radishes", 0), gathered + gives, "counted as gathered")
+	var gives: int = Things.CROPS.pumpkins.gives * 2
+	t.eq(count(set_up, "pumpkins"), gives, "into the crate set up for pumpkins")
+	t.eq([count(open, "pumpkins"), count(crate_in, "pumpkins"), loaded(walker, "pumpkins")], [0, 0, 0], "not the nearer one")
+	t.eq(land.today.gathered.get("pumpkins", 0), gathered + gives, "counted as gathered")
 
 
 func test_with_nothing_set_up_the_nearest_with_room(t):
 	farm()
 	var near := out_back(Vector2i(32, 17))
 	out_back(Vector2i(50, 30))
-	crop(PATCH, true)
+	crop(PATCH, true, "pumpkins")
 	farmhand()
 	drive_quiet(60.0)
-	t.eq(count(near, "radishes"), Things.CROPS.radishes.gives, "")
+	t.eq(count(near, "pumpkins"), Things.CROPS.pumpkins.gives, "")
 
 
 func test_a_farmhand_keeps_to_their_zone(t):
@@ -245,13 +246,15 @@ func test_at_bedtime_tank_water_goes_back(t):
 	t.eq(land.state.builds[water].water, 50, "")
 
 
-func test_an_anywhere_farmhand_leaves_shop_shelves_alone(t):
+func test_a_shop_crate_open_to_anything_gets_what_the_shop_uses(t):
 	farm()
-	t.ok(Zones.zone_of(land.state, crate_in) != 0 and Storing.wants(land.state.builds[crate_in], "radishes"), "a shop crate open to anything")
+	t.ok(Zones.zone_of(land.state, crate_in) != 0 and Storing.wants(land.state.builds[crate_in], "pumpkins"), "a shop crate open to anything")
 	crop(PATCH, true)
+	crop(PATCH + Vector2i(1, 0), true, "pumpkins")
 	farmhand()
 	drive_quiet(90.0)
-	t.eq([count(crate_in, "radishes"), count(back, "radishes")], [0, Things.CROPS.radishes.gives], "out back instead")
+	t.eq([count(crate_in, "radishes"), count(back, "radishes")], [Things.CROPS.radishes.gives, 0], "radishes for the salads")
+	t.eq([count(crate_in, "pumpkins"), count(back, "pumpkins")], [0, Things.CROPS.pumpkins.gives], "pumpkins out back")
 
 
 func test_a_shop_crate_set_up_for_it_gets_the_harvest(t):

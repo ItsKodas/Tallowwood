@@ -107,15 +107,11 @@ func _store_now(walker: Dictionary) -> void:
 	if walker.has("trip") or not one is Dictionary:
 		return
 	var zone := Staff.works_in(home.state, one)
-	var items := {}
-	for load: Dictionary in walker.get("loads", []):
-		items[load.item] = items.get(load.item, 0) + load.many
-	for item: String in items:
+	for item: String in _held(walker):
 		var like := Trips.like_of(walker.loads, item)
-		var ids := _stores_for(walker, zone, item, like)
-		_by_distance(home.state, ids, walker.at)
-		for id: int in Storing.wanting_first(home.state, ids, item):
-			items[item] -= _put_in(walker, id, item, items[item], like)
+		var places := _places_for(walker, zone, item, _held(walker)[item])
+		for place: Array in places.shares + places.rest:
+			_put_in(walker, place[0], item, place[1], like)
 
 
 # Up to this many off what they hold and into this storage. Gives how many went in.
@@ -338,10 +334,14 @@ func part_at(cell: Vector2i) -> int:
 		_parts_with = blocked
 	if _parts.has(cell):
 		return _parts[cell]
+	var out := 0
 	for side in Plot.SIDES:
 		if _parts.has(cell + side) and blocked.is_open(cell, cell + side):
-			return _parts[cell + side]
-	return 0
+			# Between two parts, such as with a fence put down on them, they could step out to either.
+			if out != 0 and out != _parts[cell + side]:
+				return 0
+			out = _parts[cell + side]
+	return out
 
 
 # Whether a tile's in that part, so there's a way to it that nothing but a parked car could close. As part_at has just left it.
@@ -397,6 +397,9 @@ func _look() -> bool:
 	for walker: Dictionary in home.staff.walkers:
 		for load: Dictionary in walker.get("loads", []):
 			stock.crops[load.item] = stock.crops.get(load.item, 0) + load.many
+	for id: int in stock.seeds.keys():
+		for seed: String in stock.seeds[id].keys():
+			stock.seeds[id][seed] = _spare_seeds(id, seed, stock.seeds[id][seed])
 	_plan = {"again_at": _clock + LOOKS_EVERY, "short": Planting.short(state, stock.crops), "spots": {}, "dead": {}, "seeds": stock.seeds, "water": {}, "fields": fields}
 	var blocked := home.in_the_way()
 	for id: int in state.builds:
@@ -419,6 +422,13 @@ func _look() -> bool:
 		if not state.soil.has(cell) and state.fields[fields[cell]].how != Paddocks.LEAVE and Planting.can_dig(state, cell, planned):
 			_plan.spots[cell] = Paddocks.crop_for(state, cell)
 	return true
+
+
+# How many of these seeds here are for planting. As a Stocker's sources: none from storage left out for a while, nor what somebody's
+# already on their way for.
+func _spare_seeds(id: int, seed: String, many: int) -> int:
+	var held: Dictionary = _home().staff.trips.held
+	return 0 if held.skip.has(id) else maxi(many - held.from.get(id, {}).get(seed, 0), 0)
 
 
 # The next of it: a dead crop cleared, the seeds in their hand planted, or more fetched. None are planted with nothing to water
@@ -581,7 +591,7 @@ func _fetch(walker: Dictionary, spots: Array) -> bool:
 	var slots: Array = build.get("slots", []).duplicate(true) if Homestead.carried_by(state, id) == "" else []
 	var got := []
 	for seed: String in wants:
-		var many := Bag.take(slots, seed, wants[seed])
+		var many := Bag.take(slots, seed, mini(wants[seed], _spare_seeds(id, seed, Bag.count(slots, seed))))
 		if many > 0:
 			got.append({"item": seed, "many": many, "from": id, "cell": Vector2i(Plot.middle_of(build).floor())})
 	walker.farm.erase("id")
@@ -687,58 +697,63 @@ func _fill(walker: Dictionary, needed: int) -> bool:
 	return _walk_to_build(walker, ids)
 
 
-# Where the harvest goes: its own stockpile or storage set up for it first (Storing.wanting_first), then the nearest that takes it, with room.
-# A shop's storage only when it's set up for it: their zone's, or any zone's for Anywhere. Otherwise the back store's. Never
-# a fridge or goods on the ground. With none, they hold it and look again in TRIES_AGAIN.
+# What they hold goes where it's wanted most (Harvest): the nearest of the shops that use it, each up to its share, then the rest
+# wherever's best. Their zone's storage and the back store's, or anywhere's for Anywhere. Whatever there's no place for waits in their arms
+# behind the rest, and with no place for any of it they look again in TRIES_AGAIN.
 func _to_storage(walker: Dictionary, zone: int) -> bool:
-	var home := _home()
-	var state := home.state
-	var item: String = walker.loads[0].item
-	var like := Trips.like_of(walker.loads, item)
-	var ids := _stores_for(walker, zone, item, like)
-	if ids.is_empty():
-		walker.farm.store_at = _clock + TRIES_AGAIN
-		return false
-	_by_distance(state, ids, walker.at)
-	ids = Storing.wanting_first(state, ids, item)
-	var first: Dictionary = state.builds[ids[0]]
-	if not _is_at(walker, first):
-		return _walk_to_build(walker, ids.slice(0, 1))
-	var held: int = walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
-	_put_in(walker, ids[0], item, held, like)
-	_face(walker, Plot.middle_of(first))
-	walker.farm.erase("id")
-	walker.wait = 0.5
-	return true
+	var state := _home().state
+	var held := _held(walker)
+	for item: String in held:
+		var places := _places_for(walker, zone, item, held[item])
+		var goes: Array = places.shares if not places.shares.is_empty() else places.rest
+		if goes.is_empty():
+			continue
+		var many := {}
+		for place: Array in goes:
+			many[place[0]] = place[1]
+		var ids := many.keys()
+		if not places.shares.is_empty():
+			_by_distance(state, ids, walker.at)
+		var first: Dictionary = state.builds[ids[0]]
+		if not _is_at(walker, first):
+			return _walk_to_build(walker, ids.slice(0, 1))
+		_put_in(walker, ids[0], item, many[ids[0]], Trips.like_of(walker.loads, item))
+		_face(walker, Plot.middle_of(first))
+		walker.farm.erase("id")
+		walker.wait = 0.5
+		return true
+	walker.farm.store_at = _clock + TRIES_AGAIN
+	return false
 
 
-# Everywhere this item can go now, with room for some, in no order. See _to_storage.
-func _stores_for(walker: Dictionary, zone: int, item: String, like: Dictionary) -> Array:
+# {item: many} in their arms.
+static func _held(walker: Dictionary) -> Dictionary:
+	var out := {}
+	for load: Dictionary in walker.get("loads", []):
+		out[load.item] = out.get(load.item, 0) + load.many
+	return out
+
+
+# Harvest.places for this many of what they hold, less what they've lately found no way to.
+func _places_for(walker: Dictionary, zone: int, item: String, many: int) -> Dictionary:
 	var home := _home()
-	var state := home.state
-	var zones: Array = Zones.index(state).keys() if zone == Staff.ANYWHERE else [zone, 0]
-	var ids := []
-	for in_zone: int in zones:
-		for id: int in Zones.storage_in(state, in_zone):
-			var build: Dictionary = state.builds[id]
-			var is_wanted := Storing.wants(build, item) if in_zone == 0 else Storing.is_set_for(build, item)
-			if build.what == "fridge" or Things.is_loose(build.what) or not is_wanted or _is_skipped(walker, id) \
-					or home.staff.trips.held.skip.has(id) or Homestead.carried_by(state, id) != "" or home.staff.trips.room(state, id, item, like) <= 0:
-				continue
-			ids.append(id)
-	return ids
+	var held: Dictionary = home.staff.trips.held.duplicate()
+	held.skip = held.skip.duplicate()
+	for what: Variant in _skips.get(walker.name, {}):
+		if what is int and _is_skipped(walker, what):
+			held.skip[what] = true
+	var zones: Array = Zones.index(home.state).keys() if zone == Staff.ANYWHERE else [zone, 0]
+	return Harvest.places(home.state, item, many, zones, walker.at, held, Trips.like_of(walker.loads, item))
 
 
 # Whether there's room somewhere for another picking of this, on top of what they hold.
 func _has_room(walker: Dictionary, zone: int, item: String) -> bool:
 	if _clock < _full.get([zone, item], 0.0):
 		return false
-	var like := Trips.like_of(walker.loads, item)
-	var needs: int = Things.CROPS[item].gives + walker.loads.reduce(func(sum, load): return sum + (load.many if load.item == item else 0), 0)
-	for id: int in _stores_for(walker, zone, item, like):
-		needs -= _home().staff.trips.room(_home().state, id, item, like)
-		if needs <= 0:
-			return true
+	var needs: int = Things.CROPS[item].gives + _held(walker).get(item, 0)
+	var places := _places_for(walker, zone, item, needs)
+	if (places.shares + places.rest).reduce(func(sum, place): return sum + place[1], 0) >= needs:
+		return true
 	_full[[zone, item]] = _clock + TRIES_AGAIN
 	return false
 
@@ -788,15 +803,9 @@ static func _by_distance(state: Dictionary, ids: Array, at: Vector2) -> void:
 	ids.sort_custom(func(a: int, b: int) -> bool: return far[a] < far[b] if far[a] != far[b] else a < b)
 
 
-# How many stacks their arms hold.
-static func _stacks(loads: Array) -> int:
-	var many := {}
-	for load: Dictionary in loads:
-		many[load.item] = many.get(load.item, 0) + load.many
-	var out := 0
-	for item: String in many:
-		out += ceili(float(many[item]) / Bag.stack_of(item))
-	return out
+# How many stacks their arms hold, with part stacks added up, so a bit of everything isn't an armful.
+static func _stacks(loads: Array) -> float:
+	return loads.reduce(func(sum, load): return sum + float(load.many) / Bag.stack_of(load.item), 0.0)
 
 
 static func _target(farm: Dictionary) -> Variant:
