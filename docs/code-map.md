@@ -97,6 +97,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   it. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
   the world does. `Main._draw_whole_place()` draws all of a place once while nobody can see it, so the map opens without a hitch.
 - `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
+- The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
+  `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
+  fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
   `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
