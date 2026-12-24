@@ -8,6 +8,8 @@ const config: NextConfig = {
   outputFileTracingIncludes: { "/*": ["./content/**"] },
   turbopack: { root: import.meta.dirname },
   poweredByHeader: false,
+  // Pages called .dev are only for working on the site: a build leaves them out, and everything only they use.
+  pageExtensions: process.env.NODE_ENV === "development" ? ["dev.tsx", "dev.ts", "tsx", "ts"] : ["tsx", "ts"],
   async headers() {
     return [
       {
