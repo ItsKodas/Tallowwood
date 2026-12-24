@@ -14,6 +14,10 @@ It takes the place of "Rubble and panning" in [Dig your own mine](2026-12-22-dig
 > should also have it as the stuff used to be crushed into finer bits to pan/sift for things like gold if that was still a good idea as the
 > only way to get gold, not exactly sure where we would want to tie in gold though
 
+And on what gold's for, of gold sign letters, gold leaf, jewellery and gold trims:
+
+> honestly the only thing okay here would be The General Store: jewellery
+
 ## The chain
 
 | | You do | You get | About how long |
@@ -24,8 +28,8 @@ It takes the place of "Rubble and panning" in [Dig your own mine](2026-12-22-dig
 
 - **Rubble** has no daily limit and can't be sold. It never takes the last two free slots in your bag. With no room for it, it's left as dust and digging carries on. You can also turn picking it up off.
 - A bag holds roughly 200 to 360, depending on your backpack.
-- **The crusher** is a big iron-jawed thing with a handle. **There's an old one in the mine's yard, beside a free water trough,** so you can crush and pan there and only carry gold home. You can build your own at the stop, with a panning tub that
-  uses a little of the tank's water. It takes stone too, so somebody who never mines can still use it.
+- **The crusher** is a big iron-jawed thing with a handle. **There's an old one in the mine's yard,** and you can build your own at the stop. Panning uses the free water trough in the yard, or a tub at the stop that
+  takes a little of the tank's water. It takes stone too, so somebody who never mines can still use it.
 - One crushing is enough for both asphalt and panning. A second, finer one would be twice the work for the same thing.
 
 ## Asphalt
@@ -45,22 +49,22 @@ is far richer. Quartz was crushed for its gold in Queensland too, with big machi
 | One lump of quartz, crushed | 1 to 3, every time |
 
 - You swirl with the mouse to wash the light stuff out. Too fast and a fleck can go with it. Two can share a tub.
-- A **sluice box**, filled by bucket, washes a whole crate at once. It comes with the gold step in The General Store, when jewellery needs more gold.
+- A **sluice box**, filled by bucket, washes a whole crate at once, for when jewellery takes off.
 
 ## What gold's for
 
-**Never needed for anything. It's for showing off, then for one good trade.**
+**Jewellery in The General Store, and nothing else.** It's melted into a bar, then made into rings and settings for thunder eggs, and sold made, never raw.
 
-1. **From the start: gold letters.** Two flecks gild one letter of the stop's name on the road sign, so it slowly turns gold where the whole highway can see it. A ten-letter name takes about ten lumps of quartz, and then it's finished. Take the
-   sign down or change the name and the flecks come back.
-2. **The General Store: jewellery.** This is where gold earns money. Melted into a bar, then rings and settings for thunder eggs, sold made and never raw.
-3. **Later, if gold letters turn out to be fun:** gold leaf on shop windows, the old bar's trim, and a gold sticker on award-winning tins.
+So **panning and quartz come with The General Store too,** with its Gold step in Research. Until then nobody's asked to pan for something they can't use:
 
-It isn't a pickaxe or a building material, as it's soft, and it would make panning a chore everybody had to do.
+- Quartz goes on looking like plain rock, as it does now, and the crusher only does rock for asphalt.
+- When the Gold step's done, quartz nobody has touched starts to show, in tunnels people already have as well.
+
+This drops the gold sign letters that earlier designs promised.
 
 ## With friends
 
-Somebody new, with no bronze pickaxe, can crush and pan in the yard while the others dig, or hold a light in the tunnel. With the crusher in the yard, they're with everyone, not back at the stop alone.
+Somebody new, with no bronze pickaxe, can crush in the yard, and later pan, while the others dig, or hold a light in the tunnel. With the crusher in the yard, they're with everyone, not back at the stop alone.
 
 ## What this must not do
 
@@ -71,19 +75,16 @@ Somebody new, with no bronze pickaxe, can crush and pan in the yard while the ot
 ## For whoever builds it
 
 - The furnace's pot only takes bars or a tool, four bars at most. Asphalt needs its own way in, with no cooling, so it doesn't hold up a friend's bronze.
-- `Things.given_back` gives a fixed cost, so gilded letters need their own way of giving flecks back.
 - Six people can bring home over 1,200 rubble a trip. Rubble and crushed rock need their own stockpiles, and go in `BULKY`.
-- The research page has the gold pan in chapter 4. It moves to the mine's opening.
 
 ## Build order
 
 1. **Rubble, the crusher and asphalt,** after the roads and the mine's iron layer are in, as it touches both.
-2. **Quartz, the pan and gold letters.**
-3. The sluice and jewellery with The General Store.
+2. **Quartz, the pan, the sluice and jewellery,** all with The General Store.
 
 ## What the critic changed
 
-- Gilding a ten-letter name would have taken 75 pans, 1,500 rubble and hours of turning a handle. Now quartz does most of it.
+- Panning plain rock was a grind: 75 pans and 1,500 rubble for 30 flecks. Now quartz does most of it.
 - Crushing twice is gone, and it's 20 at a time.
-- The sluice came two chapters after the gold it was for.
+- The sluice came two chapters after the jewellery it was for.
 - Everyone would have carried rubble home to crush it.

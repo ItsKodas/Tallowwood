@@ -42,7 +42,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Plot` is the shape of the land. `Edges` names the places a wall or floor piece can go. `Bag` and `Carry` handle hotbars,
   backpacks and storage slots.
 - Some rules work things out instead of saving or sending them. `Weather` and `Water` come from the land's number and the
-  day. `LaneMap` and `CarParkRoute` come from the driveway and car spaces. `Kinds` comes from a stranger's number.
+  day. `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` comes from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those systems.
 - `Promotion` is what the road sign promotes (up to three things) and the one meal each menu board shows: what may be picked,
@@ -91,7 +91,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   (R). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
 - `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
   `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
-  `PixelScreen` and `Iso` are the camera and the pixel look.
+  `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso` are the
+  camera and the pixel look.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.

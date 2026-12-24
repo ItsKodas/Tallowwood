@@ -325,7 +325,7 @@ func test_dragging_driveway(t):
 	var shown: Dictionary = hands._lay_out(at + Vector2i(-2, 4), at + Vector2i(1, 5), true)
 	t.eq(shown.sends.size(), 8, "a 4 by 2 rectangle")
 	t.eq(shown.marks.size(), 8, "a mark on each tile")
-	t.ok(shown.note.begins_with("8 tiles of driveway, 8 gravel"), shown.note)
+	t.ok(shown.note.begins_with("8 tiles of road, 8 gravel"), shown.note)
 	t.ok(shown.note.contains("8 planned for later"), "no gravel on me, so all of it's planned: %s" % shown.note)
 	# Grass and trees there are cleared first, so those tiles are planned and not in the preview yet.
 	var fits: Array = Homestead.lay_out(Session.state, "driveway", Parking.laid(at + Vector2i(-2, 4), at + Vector2i(1, 5), true), main.folks.spots()).fits

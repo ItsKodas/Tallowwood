@@ -16,7 +16,10 @@ const TWO_WAY := 6
 # A square of lane this big is an open area, not a lane: nobody would know where to drive.
 const TOO_WIDE := 9
 const ARROW_EVERY := 4
-const DASH_WIDE := 0.1
+# No narrower, or it falls between the dots zoomed right out.
+const DASH_WIDE := 0.2
+# Lane arrows are long and thin, as they are on real roads. One near the end of a lane is moved in, so all of it is on the road.
+const ARROW_LONG := 1.8
 # The strip and the land.
 const GRID := Rect2i(0, -2, Plot.SIZE.x, Plot.SIZE.y + 2)
 const MOST_LINES := 3
@@ -32,6 +35,8 @@ const MORE_UNUSED := "%d more spaces unused"
 
 # {cell: true}, every finished driveway tile.
 var drive := {}
+# {cell: true}, the road tiles that are asphalt. The rest are gravel.
+var asphalt := {}
 # {cell: width}, driveway with no space on it.
 var lanes := {}
 # {cell: Array[Vector2i]}, the side neighbours a car may move to from a tile it can drive on, in Plot.SIDES order. Only
@@ -55,6 +60,9 @@ var why_at := {}
 # The painted marks, flat, in tiles: centre dashes, and arrows {"at", "way"} on the side traffic going that way keeps to.
 var centre: Array[Rect2] = []
 var arrows: Array[Dictionary] = []
+# For each tile of GRID a car can reach, how its lane runs: 1 along the highway or 2 away from it, how many half tiles its middle
+# is from the tile's corner nearest 0, 0, plus 128, from bit 8, and how wide it is from bit 16. 0 where lanes meet.
+var runs := PackedInt32Array()
 # For a map with ghosts in it, or a build being moved: the map of what's built, so placing can show its routes' answers.
 var base: LaneMap
 
@@ -164,6 +172,14 @@ func why_of(build: Dictionary) -> String:
 	return ""
 
 
+# Whether a way in is asphalt all the way across where it meets the highway.
+func is_asphalt(opening: Dictionary) -> bool:
+	for x in range(opening.from, opening.to):
+		if not asphalt.has(Vector2i(x, GRID.position.y)):
+			return false
+	return true
+
+
 func usable_spaces() -> int:
 	return spaces.values().filter(func(one: Dictionary) -> bool: return one.why == "").size()
 
@@ -201,8 +217,10 @@ static func _index(cell: Vector2i) -> int:
 
 
 
-static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> LaneMap:
+static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary], asphalt_cells: Array[Vector2i] = []) -> LaneMap:
 	var out := LaneMap.new()
+	for cell in asphalt_cells:
+		out.asphalt[cell] = true
 	var w := GRID.size.x
 	var n := w * GRID.size.y
 	var paved := PackedByteArray()
@@ -453,6 +471,7 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 	down.resize(n)
 	var down_from := PackedInt32Array()
 	down_from.resize(n)
+	out.runs.resize(n)
 	var h := n / w
 	for gy in h:
 		var gx := 0
@@ -486,20 +505,25 @@ static func _marks(out: LaneMap, reached: PackedByteArray, width: PackedInt32Arr
 		var gx := i % w
 		var cell := Vector2i(gx, gy + GRID.position.y)
 		if down[i] <= wide and across[i] > wide:
+			out.runs[i] = 1 | (down_from[i] * 2 + down[i] - gy * 2 + 128) << 8 | down[i] << 16
 			if down_from[i] != gy:
 				continue
 			var middle := float(cell.y) + down[i] / 2.0
 			if posmod(cell.x, 2) == 0:
 				out.centre.append(Rect2(cell.x, middle - DASH_WIDE / 2.0, 1.0, DASH_WIDE))
 			if posmod(cell.x, ARROW_EVERY) == 0:
+				var along := clampf(cell.x + 0.5, across_from[i] + ARROW_LONG / 2.0, across_from[i] + across[i] - ARROW_LONG / 2.0)
 				for way in [Vector2i.LEFT, Vector2i.RIGHT]:
-					out.arrows.append({"at": Vector2(cell.x + 0.5, middle) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
+					out.arrows.append({"at": Vector2(along, middle) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
 		elif across[i] <= wide and down[i] > wide:
+			out.runs[i] = 2 | (across_from[i] * 2 + across[i] - gx * 2 + 128) << 8 | across[i] << 16
 			if across_from[i] != gx:
 				continue
 			var middle := float(cell.x) + across[i] / 2.0
 			if posmod(cell.y, 2) == 0:
 				out.centre.append(Rect2(middle - DASH_WIDE / 2.0, cell.y, DASH_WIDE, 1.0))
 			if posmod(cell.y, ARROW_EVERY) == 0:
+				var top := float(down_from[i] + GRID.position.y)
+				var along := clampf(cell.y + 0.5, top + ARROW_LONG / 2.0, top + down[i] - ARROW_LONG / 2.0)
 				for way in [Vector2i.UP, Vector2i.DOWN]:
-					out.arrows.append({"at": Vector2(middle, cell.y + 0.5) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})
+					out.arrows.append({"at": Vector2(middle, along) + Vector2(keep_left(way)) * wide / 4.0, "way": Vector2(way)})

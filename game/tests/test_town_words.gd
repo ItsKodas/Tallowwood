@@ -63,9 +63,9 @@ func test_whats_new_at_berts_and_the_town(t):
 	t.eq(TownWords.join_note(["Sam"], 10.0), "Sam's in town. Ring Wal's Cabs on your phone to go too.")
 	t.eq(TownWords.join_note([], 10.0), "")
 	# With Wal's cab waiting already, ringing's refused, so the note says where it is.
-	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0, true), "Sam and Jo are in town. Wal's cab is waiting by the road.")
-	t.eq(TownWords.join_note(["Sam"], 10.0, true), "Sam's in town. Wal's cab is waiting by the road.")
-	t.eq(TownWords.join_note(["Sam"], 16.0, true), "Sam's in town. Wal's cab is waiting by the road.", "after four too")
+	t.eq(TownWords.join_note(["Sam", "Jo"], 10.0, true), "Sam and Jo are in town. Wal's cab is waiting by the highway.")
+	t.eq(TownWords.join_note(["Sam"], 10.0, true), "Sam's in town. Wal's cab is waiting by the highway.")
+	t.eq(TownWords.join_note(["Sam"], 16.0, true), "Sam's in town. Wal's cab is waiting by the highway.", "after four too")
 
 
 func test_found_by_and_the_pallet(t):
@@ -266,7 +266,7 @@ func test_every_town_line_fits(t):
 		TownWords.back(long, {"carried": THREE_CARRIED, "coming": THREE_COMING}),
 		TownWords.back(long, {"carried": THREE_CARRIED, "coming": {"board_roos": 1}}),
 		TownWords.back(long, {"carried": {"strawberry_runners": 20}, "coming": THREE_COMING}),
-		TownWords.pallet(LONG) + ". Click the pallet by the road to unpack it",
+		TownWords.pallet(LONG) + ". Click the pallet by the highway to unpack it",
 		TownWords.at_berts(["find_enamel_sign", "find_tractor_seat"]),
 		TownWords.town_news(),
 		TownWords.join_note(LONG, 10.0),
