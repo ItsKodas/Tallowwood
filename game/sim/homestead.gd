@@ -220,7 +220,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	Mailbox.make_room(wild)
 	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [],
 		"promotes": [], "promoted_by": {}, "board_meals": true,
@@ -243,7 +243,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# A save from before zones gets them once its stockpiles are sorted out, below.
 	var is_old := not state.has("zones")
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "moves", "zones", "kept_out"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "stop_lines", "strings", "moves", "zones", "kept_out"]:
 		state.get_or_add(field, {})
 	# Take-down marks went along with build mode's Plan side.
 	state.erase("marks")
@@ -275,6 +275,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Paddocks.drop_bad(state)
 	Parking.drop_bad_marks(state)
+	Parking.drop_bad_stop_lines(state)
 	Shifts.drop_bad(state)
 	Roofs.fill_in(state)
 	Tutorial.drop_bad(state)
@@ -548,7 +549,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		"dent":
 			to.dents[change.cell] = change.hits
 		"build":
-			# Any change to driveway or a car space means the lane map has to be worked out again.
+			# Any change to a road or a car space means the lane map has to be worked out again.
 			var was: Variant = to.builds.get(change.id)
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
@@ -814,6 +815,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.no_parking[x] = change.by
 				else:
 					to.no_parking.erase(x)
+		"stop_lines":
+			to.stop_lines = change.columns.duplicate()
 		# A whole zone, or null when it's deleted. Its id is never used again.
 		"zone":
 			var zones: Dictionary = to.get_or_add("zones", {})
@@ -1250,7 +1253,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"move":
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
-			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+			if not _are(args, {"id": TYPE_INT}):
+				return NONSENSE
+			# Asphalt keeps its id as it turns back to gravel, so asking twice, or two of us at once, mustn't take the gravel up too.
+			if str(args.get("what", "")) == Parking.ASPHALT and state.builds.get(args.id, {}).get("what", "") != Parking.ASPHALT:
+				return GONE
+			return _take_down(name, args.id)
 		"plan_move":
 			return shifts.plan(name, args)
 		"work_move":
@@ -1413,6 +1421,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
 			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
+		"stop_line":
+			return set_stop_line(name, args.at, args.is_on) if _are(args, {"at": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
 		"chat_over":
 			if _are(args, {"id": TYPE_INT}):
 				traffic.chat_over(name, args.id)
@@ -1857,7 +1867,8 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	for one in cells:
 		if in_state.soil.has(one) and (Things.is_loose(what) or Garden.is_planted(in_state.soil[one])):
 			return Farming.GROWING if Garden.is_planted(in_state.soil[one]) else DUG
-	# Anything can go on a path. What's on a table or a ledge is never in the way.
+	# Anything can go on a path, and asphalt on a gravel road. What's on a table or a ledge is never in the way.
+	var is_over_gravel := what == Parking.ASPHALT and moving == 0
 	var ids: Array = in_state.builds.keys()
 	if known.has("on"):
 		var near := {}
@@ -1868,13 +1879,15 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	var in_the_way: Array = []
 	for id in ids:
 		var other: Dictionary = in_state.builds[id]
-		if id != moving and not Tops.rides(other) and Plot.is_clash(build, other):
+		if id != moving and not Tops.rides(other) and Plot.is_clash(build, other) and not (is_over_gravel and other.what == Parking.DRIVEWAY):
 			in_the_way.append(other)
 	var is_only_piles := not Things.is_loose(what)
 	for other: Dictionary in in_the_way:
 		if not Things.is_loose(other.what):
 			is_only_piles = false
 	if not in_the_way.is_empty() and not is_only_piles:
+		if what == Parking.DRIVEWAY and in_the_way.any(func(other: Dictionary) -> bool: return other.what == Parking.ASPHALT):
+			return Parking.IS_ASPHALT
 		return NOT_CLEAR
 	var floors: Dictionary = in_state.floors
 	for one in cells:
@@ -1975,20 +1988,21 @@ static func lay_out(in_state: Dictionary, what: String, cells: Array, spots: Arr
 			continue
 		else:
 			continue
-		# Planned driveway counts on the strip too.
+		# A planned road counts on the strip too.
 		if Parking.STRIP.has_point(cell):
 			known.strip.columns[cell.x] = true
 	return {"fits": fits, "waits": waits, "why": why}
 
 
-# Lays a drag of driveway: what's in reach and paid for goes up, and the rest that could go there is planned. From build mode
+# Lays a drag of road: what's in reach and paid for goes up, and the rest that could go there is planned. From build mode
 # (only_plan) all of it's planned.
 func place_these(name: String, what: String, cells: Array, only_plan := false) -> String:
-	if what != Parking.DRIVEWAY or cells.is_empty() or cells.size() > Carpentry.MOST_AT_ONCE or not cells.all(func(one): return one is Vector2i):
+	if not Parking.is_road(what) or cells.is_empty() or cells.size() > Carpentry.MOST_AT_ONCE or not cells.all(func(one): return one is Vector2i):
 		return NONSENSE
 	if not Unlocks.is_open(state, what):
 		return Unlocks.LOCKED
 	var shown := lay_out(state, what, cells, spots_here())
+	var on := Parking.by_cell(state) if what == Parking.ASPHALT else {}
 	var placed := 0
 	var planned := 0
 	var held := ""
@@ -2002,8 +2016,11 @@ func place_these(name: String, what: String, cells: Array, only_plan := false) -
 		var is_near := Plot.far_from(_spots[name], Plot.area(build)) <= BUILD_REACH + REACH_SLACK
 		if not only_plan and cell in shown.fits and is_near and can_afford(state, name, _spots[name], what):
 			_pay(name, Things.BUILDS[what].cost)
-			placed = state.next_id
-			change({"do": "build", "id": placed, "build": build.merged({"left": 0, "by": name})})
+			if what == Parking.ASPHALT:
+				placed = _lay_asphalt(cell, on.get(cell, []))
+			else:
+				placed = state.next_id
+				change({"do": "build", "id": placed, "build": build.merged({"left": 0, "by": name})})
 			for plan in state.wanted.keys():
 				if Plot.is_clash(build, state.wanted[plan]):
 					change({"do": "wanted", "id": plan, "want": null})
@@ -2014,6 +2031,14 @@ func place_these(name: String, what: String, cells: Array, only_plan := false) -
 	if placed != 0 or planned > 0:
 		return ""
 	return shown.why if shown.why != "" else held if held != "" else NOT_CLEAR
+
+
+# Turns the gravel road here into asphalt where it is, so whatever's on it stays, and says which it is. ids are the builds to
+# look for it in.
+func _lay_asphalt(cell: Vector2i, ids: Array) -> int:
+	var id: int = Parking.roads_under(state, ids, cell)[0]
+	change({"do": "build", "id": id, "build": state.builds[id].merged({"what": Parking.ASPHALT}, true)})
+	return id
 
 
 # Where someone wants something, as a build, or {} if it makes no sense. at and angle are only for what can go anywhere. on (a
@@ -2210,11 +2235,13 @@ func _place(name: String, build: Dictionary) -> String:
 
 
 func _put_up(name: String, build: Dictionary) -> void:
-	var id: int = state.next_id
+	var is_asphalt: bool = build.what == Parking.ASPHALT
+	var id: int = _lay_asphalt(build.cell, state.builds.keys()) if is_asphalt else state.next_id
 	# A new till sells nothing till someone says what: see SellPanel.
 	if build.what in Tills.KINDS:
 		build.till = Tills.only([])
-	change({"do": "build", "id": id, "build": build})
+	if not is_asphalt:
+		change({"do": "build", "id": id, "build": build})
 	# Something up on a table or a ledge is in no plan's way.
 	for planned in ([] if Tops.is_up(build) else state.wanted.keys()):
 		if Plot.is_clash(build, state.wanted[planned]):
@@ -2311,6 +2338,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		moved.erase(field)
 	moved.merge(to, true)
 	change({"do": "build", "id": id, "build": moved})
+	if Parking.is_road(build.what):
+		_drop_asphalt_plan(build.cell)
 	# Whatever's on a table goes with it.
 	if Tops.TOPS.has(build.what):
 		for rider in Tops.riders_on(state, id):
@@ -2324,13 +2353,13 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 
 
 # Whether a vehicle's using it, so it can't be moved or taken up: a bay someone's parked in, a car space a car has, or
-# driveway under a car on its way into a space or out of one.
+# road under a car on its way into a space or out of one.
 func _is_in_use(build: Dictionary, id: int) -> bool:
 	if Parking.is_bay(build.what):
 		return traffic.is_parked_in(id)
 	if build.what == Parking.SPACE:
 		return traffic.is_space_in_use(id)
-	return build.what == Parking.DRIVEWAY and traffic.cells_in_use().has(Vector2i(build.cell))
+	return Parking.is_road(build.what) and traffic.cells_in_use().has(Vector2i(build.cell))
 
 
 # Whether this would be a car space put down where a car on its way into a space or out of one will drive.
@@ -2387,6 +2416,8 @@ func _take_down(name: String, id: int) -> String:
 		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
 		return TOO_FAR
+	if build.what == Parking.ASPHALT:
+		return _take_up_asphalt(name, id)
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var lifted := why_not_lift(state, id)
@@ -2427,11 +2458,32 @@ func _take_down(name: String, id: int) -> String:
 	for string in strings:
 		change({"do": "string", "id": string, "string": null})
 	change({"do": "build", "id": id, "build": null})
+	if Parking.is_road(build.what):
+		_drop_asphalt_plan(build.cell)
 	pockets.keep()
 	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
 	if build.has("at"):
 		gone.merge({"at": build.at, "angle": build.angle})
 	change(gone)
+	return ""
+
+
+# Asphalt that's planned over a gravel road goes with the road.
+func _drop_asphalt_plan(cell: Vector2i) -> void:
+	for plan in Parking.asphalt_plans(state, cell):
+		change({"do": "wanted", "id": plan, "want": null})
+
+
+# Only the asphalt comes up. The gravel road's still there with everything on it, so it doesn't matter who's parked.
+func _take_up_asphalt(name: String, id: int) -> String:
+	var build: Dictionary = state.builds[id]
+	var cost: Dictionary = Things.given_back(build.what)
+	var pockets := Pockets.new(self, name, id)
+	if not pockets.give(cost):
+		return no_room()
+	change({"do": "build", "id": id, "build": build.merged({"what": Parking.DRIVEWAY}, true)})
+	pockets.keep()
+	change({"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost})
 	return ""
 
 
@@ -3257,6 +3309,19 @@ func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
 	if from < 0 or to < 0 or from >= Plot.SIZE.x or to >= Plot.SIZE.x:
 		return NONSENSE
 	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
+	return ""
+
+
+# Makes the line where a road meets the highway a Stop, or a Give way again. at is any column of that way in.
+func set_stop_line(name: String, at: int, is_on: bool) -> String:
+	var map := LaneMap.of(state)
+	var opening := map.opening_at(at)
+	if opening.is_empty() or not map.joins(opening):
+		return GONE
+	if Plot.far_from(spot_of(name), LaneMap.mouth_at(opening)) > REACH + REACH_SLACK:
+		return TOO_FAR
+	if map.is_stop(opening, state.stop_lines) != is_on:
+		change({"do": "stop_lines", "columns": map.with_stop(opening, is_on, state.stop_lines)})
 	return ""
 
 

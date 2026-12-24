@@ -69,6 +69,10 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			for i in count:
 				var at := space.position + Vector3(across.x / 2.0 + luck.randf_range(-0.015, 0.015), (i + 0.5) * thick, across.z / 2.0 + luck.randf_range(-0.015, 0.015))
 				blocks.box(at, Vector3(across.x - 0.06, thick * 0.75, across.z - 0.06), [COPPER, COPPER_SHINE, COPPER_SHADE][i % 3])
+		"asphalt":
+			# One drum, however much is left in it.
+			var by := minf(minf(across.x / DRUM.x, across.y / DRUM.y), across.z / DRUM.z)
+			drum(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(by * 0.94, 1.0))
 		"glass":
 			# Standing on edge with paper between, as glass travels.
 			var each := across.x / FULL
@@ -401,6 +405,20 @@ static func heap(blocks: Blocks, item: String, pieces: int) -> void:
 				done += mini(pieces - done, layer.x * layer.y)
 
 
+# A steel drum of asphalt with its lid off, and how big it is.
+const DRUM := Vector3(0.58, 0.86, 0.58)
+
+
+static func drum(blocks: Blocks, foot: Vector3, by := 1.0) -> void:
+	var round := DRUM.x / 2.0 * by
+	var high := DRUM.y * by
+	var steel: Color = Paint.STEEL.darkened(0.35)
+	blocks.tube(foot, high, round * 0.93, round * 0.93, steel, 10)
+	for at in [0.02, 0.33, 0.64, 0.95]:
+		blocks.tube(foot + Vector3.UP * high * at, high * 0.05, round, round, Paint.STEEL, 10)
+	blocks.tube(foot + Vector3.UP * high * 0.985, high * 0.02, round * 0.82, round * 0.82, Color("2a2438"), 10)
+
+
 # What's lying about in a stockpile with nothing in it: a few pieces, flung down any old how, so it never looks like a stack.
 static func strays(blocks: Blocks, item: String) -> void:
 	var luck := RandomNumberGenerator.new()
@@ -578,6 +596,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			# Wider at the bottom, as they come out of a mould.
 			blocks.box(at + Vector3.DOWN * size.y * 0.2, size * Vector3(0.92, 0.55, 0.92), COPPER.darkened(0.08 * (number % 2)))
 			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.76, 0.28, 0.76), COPPER_SHINE.darkened(0.08 * (number % 2)))
+			return
+		"asphalt":
+			drum(blocks, at + Vector3.DOWN * size.y / 2.0, minf(minf(size.x / DRUM.x, size.y / DRUM.y), size.z / DRUM.z))
 			return
 		"copper_sheets":
 			blocks.box(at, size * Vector3(0.96, 0.7, 0.96), [COPPER, COPPER_SHINE, COPPER_SHADE][number % 3])

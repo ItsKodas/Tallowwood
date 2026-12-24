@@ -491,6 +491,9 @@ static func changes(state: Dictionary, by: String, move: Dictionary) -> Array[Di
 		var build: Dictionary = state.builds[id]
 		var moved := placed(build, move.to)
 		out.append({"do": "build", "id": id, "build": moved})
+		if Parking.is_road(build.what):
+			for plan: int in Parking.asphalt_plans(state, build.cell):
+				out.append({"do": "wanted", "id": plan, "want": null})
 		for rider in rode.ids:
 			out.append({"do": "build", "id": rider, "build": state.builds[rider].merged(Tops.carried(state.builds[rider], build, moved), true)})
 	var news := {"do": "moved", "by": by, "ids": all_ids, "ats": move.ats.duplicate()}

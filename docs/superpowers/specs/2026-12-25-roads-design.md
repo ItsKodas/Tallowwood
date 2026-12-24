@@ -1,6 +1,7 @@
 # Roads: gravel, then asphalt
 
-*The owner said to start it on 25 December 2026. Two critics have read it, and this is the version after their changes.*
+*The owner said to start it on 25 December 2026. Two critics have read it, and this is the version after their changes. All three steps were
+built that day, and what building it changed is at the end.*
 
 It changes how [car parks](2026-12-17-car-parks-design.md) look and what they're called. How cars find their way through them stays the same.
 
@@ -71,10 +72,12 @@ Road tiers are in every city builder, such as Cities: Skylines. Ours copies the 
 - `asphalt_road` is a new build. The id `driveway` stays, so saves don't change. Add one `Parking.is_road(what)` and use it everywhere, and look for the bare word too, as in `Things` twice. `Homestead.place_these`
   only takes driveway now.
 - Laying one over the other swaps it where it is, keeping its id.
-- Waiting cars stop 0.2 tiles short of the highway, which would be on the line. `CarParkRoute.HOLDS_BACK` goes to about 0.6.
+- Waiting cars stopped 0.2 tiles short of the highway, which would be on the line. `CarParkRoute.HOLDS_BACK` is 0.6 now, on gravel too.
 - Stop is kept for each column of an opening, and an opening with any is a Stop. Then making it wider on one side doesn't lose it. It's saved, sent and checked on loading.
 - Take every size from `Plot`, as the land design makes the plot bigger.
-- **Check Queensland's own line marking guide** for widths and the dashed edge line before drawing them. The critic couldn't open it.
+- **Line sizes:** a give way line is 0.3 m wide, in 0.6 m dashes with 0.6 m gaps, and a stop line is solid and 0.3 m wide. That's from Austroads' report on
+  matching up pavement markings (AP-R578-18) and New South Wales' delineation guide. Queensland's own part 2 only lists where it differs from the
+  Australian standard, and gives no sizes for these. How long the edge line's dashes are across an opening is by eye: no source for it was found.
 - **First thing to look at:** a gravel opening and an asphalt one, side by side, with a gravel path next to them, by day and at night, from all eight camera angles.
 
 ## Build order
@@ -95,3 +98,17 @@ Road tiers are in every city builder, such as Cities: Skylines. Ours copies the 
 - Gravel was going to have no lines, which undid what the owner asked for before and hid broken spaces.
 - A gravel road would have looked just like a path, and like it reached the highway when it didn't.
 - Asphalt had no chapter to open in yet. It was also far too cheap, and made cars quicker, which nobody asked for.
+
+## What building it changed
+
+- **Asphalt only goes over a gravel road that's finished,** so it can't be planned over gravel that's only planned. Gravel can't be laid over asphalt: take the asphalt up.
+- Moving an asphalt tile takes its gravel with it.
+- An opening only gets its lines, sign and rounded corners when its whole front row is asphalt and cars can use it. Until then it gives way as gravel does, with no line.
+- The sign stands at the land's side of the roadside, a couple of tiles back from the line, as cars stop on the rest of the roadside. Both its faces are painted, or
+  you'd mostly see its grey back.
+- With Stop, a car stands still at the line for 0.7 seconds before it looks for a gap.
+- You have to be standing near the opening to click it, with nobody and nothing in front of the pointer.
+- A Stop is remembered while its road is up, so laying the road again brings it back.
+- Long bays, and the old parking bays, are still drawn the old flat way.
+- Asphalt is an ordinary item, and a tile takes one of it. The phone's drum is only one way to get it, so a recipe from the mine's rock can be added later
+  without changing roads.

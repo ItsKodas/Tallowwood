@@ -118,7 +118,7 @@ func test_no_driveway_on_a_planned_floor(t):
 
 func test_the_parking_bay_leaves_the_menu(t):
 	fresh()
-	t.eq(Things.builds_in("Parking"), ["driveway", "car_space", "long_bay"], "the Parking tab")
+	t.eq(Things.builds_in("Parking"), ["driveway", "asphalt_road", "car_space", "long_bay"], "the Parking tab")
 	t.ok(Things.is_retired("parking_bay"), "retired")
 	land.stand(SAM, Vector2(14.0, 0.5))
 	var bay := build(SAM, "parking_bay", Vector2i(12, -2), 1)

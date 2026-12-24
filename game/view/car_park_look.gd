@@ -27,12 +27,25 @@ const GAP := 0.25
 const ARROW_HEAD := 0.75
 const ARROW_WIDE := 0.8
 const ARROW_STEM := 0.2
+# The line cars wait behind where asphalt meets the highway.
+const GIVES_WAY := 1
+const STOPS := 2
+
+# How far left of the way in its sign stands, where that is across the roadside, and how high its middle is.
+const SIGN_ASIDE := 0.45
+const SIGN_AT := -0.55
+const SIGN_HIGH := 1.25
+const SIGN_RED := Color("c8372f")
+const SIGN_WHITE := Color("fbf3e2")
 
 var ground := ImageTexture.new()
 var lines := ImageTexture.new()
 var highway := ImageTexture.new()
 var _material: ShaderMaterial
 var _shown: LaneMap = null
+var _stop_lines := {}
+# The give way and stop signs, one for each of those lines.
+var signs := MeshInstance3D.new()
 static var _arrows := {}
 
 
@@ -40,18 +53,24 @@ func _init(material: ShaderMaterial) -> void:
 	_material = material
 
 
-func show_map(map: LaneMap) -> void:
-	if map == _shown:
+# stop_lines is {x: true}, as in the land's state.
+func show_map(map: LaneMap, stop_lines := {}) -> void:
+	if map == _shown and stop_lines == _stop_lines:
 		return
+	var is_new := map != _shown
 	_shown = map
+	_stop_lines = stop_lines.duplicate()
+	signs.mesh = _signs_of(map, stop_lines)
 	var is_any := not map.drive.is_empty()
 	_material.set_shader_parameter("has_roads", is_any)
 	if not is_any:
 		return
+	_put(highway, "openings", _highway_of(map, stop_lines))
+	if not is_new:
+		return
 	var around := around_of(map)
 	_put(ground, "roads", _ground_of(map))
 	_put(lines, "road_marks", _lines_of(map, around))
-	_put(highway, "openings", _highway_of(map))
 	_material.set_shader_parameter("marks_from", around.position)
 
 
@@ -133,20 +152,50 @@ static func _arrow(way: Vector2i) -> Image:
 	return out
 
 
-# A dot for each column: red where asphalt meets the highway, green how far the column is from where that opening starts,
+# A dot for each column: red is GIVES_WAY or STOPS where asphalt meets the highway, green how far the column is from where that opening starts,
 # blue how wide the opening is.
-static func _highway_of(map: LaneMap) -> Image:
+static func _highway_of(map: LaneMap, stop_lines: Dictionary) -> Image:
 	var wide := LaneMap.GRID.size.x
 	var bytes := PackedByteArray()
 	bytes.resize(wide * 4)
 	for opening: Dictionary in map.openings:
-		if not map.is_asphalt(opening) or opening.why != "":
+		if not map.joins(opening):
 			continue
 		for x in range(opening.from, opening.to):
-			bytes[x * 4] = 1
+			bytes[x * 4] = STOPS if map.is_stop(opening, stop_lines) else GIVES_WAY
 			bytes[x * 4 + 1] = x - opening.from
 			bytes[x * 4 + 2] = opening.wide
 	return Image.create_from_data(wide, 1, false, Image.FORMAT_RGBA8, bytes)
+
+
+# A small sign for each line cars wait behind, on their left as they drive out. It's at the land's side of the
+# roadside, as cars stop on the rest of it. Null with none.
+static func _signs_of(map: LaneMap, stop_lines: Dictionary) -> ArrayMesh:
+	var blocks := Blocks.new()
+	var is_any := false
+	for opening: Dictionary in map.openings:
+		if map.joins(opening):
+			sign_at(blocks, Vector3(opening.from - SIGN_ASIDE, 0.0, SIGN_AT), map.is_stop(opening, stop_lines))
+			is_any = true
+	return blocks.mesh(Blocks.matte()) if is_any else null
+
+
+static func sign_at(blocks: Blocks, foot: Vector3, is_stop: bool) -> void:
+	var middle := foot + Vector3.UP * SIGN_HIGH
+	var sides := 8 if is_stop else 3
+	var wide := 0.4 if is_stop else 0.52
+	var inner := wide * (0.84 if is_stop else 0.56)
+	blocks.box(foot + Vector3.UP * SIGN_HIGH / 2.0, Vector3(0.09, SIGN_HIGH, 0.09), Paint.POST)
+	# Both faces are painted, as we mostly look at it from over the highway. A tube's turned so its top faces that way, and with
+	# three sides its point is down.
+	for out: Vector3 in [Vector3.BACK, Vector3.FORWARD]:
+		var turn := Basis(Vector3.RIGHT, PI / 2.0) if out == Vector3.BACK else Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, PI / 2.0)
+		blocks.tube(middle + out * 0.05, 0.03, wide, wide, SIGN_WHITE if is_stop else SIGN_RED, sides, turn)
+		blocks.tube(middle + out * 0.08, 0.02, inner, inner, SIGN_RED if is_stop else SIGN_WHITE, sides, turn)
+		if is_stop:
+			# Its word's four letters, too small to read from here. One bar would make it a No Entry sign.
+			for i in 4:
+				blocks.box(middle + out * 0.11 + Vector3.RIGHT * (i - 1.5) * 0.15, Vector3(0.075, 0.2, 0.02), SIGN_WHITE)
 
 
 # A space's painted lines, flat, in tiles: just inside its two long sides and its back, open at the front. Cut into dashes

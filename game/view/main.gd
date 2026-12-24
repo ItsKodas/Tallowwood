@@ -443,6 +443,7 @@ func _ready() -> void:
 			_highway.hear(traffic))
 	folks.vehicles = _highway.in_the_way
 	hands.bays_in_use = _highway.bays_in_use
+	hands.people_about = func() -> Array: return folks.everyone() + _highway.everyone()
 	for some_hands in [hands, mine_hands]:
 		some_hands.said.connect(func(text):
 			around.news.say(text, 2.5, News.WARNING)
@@ -543,7 +544,7 @@ func _process(delta: float) -> void:
 		# Both are kept maps, so this only draws again when something changed.
 		var placing := hands.car_park_preview()
 		if is_here:
-			_land.roads.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving))
+			_land.roads.show_map(LaneMap.of(state) if placing.is_empty() else LaneMap.preview(state, placing.ghosts, placing.moving), state.get("stop_lines", {}))
 		var pointable := folks.everyone() + (_highway.everyone() if is_here else [])
 		folks.point_at(hands.person_at_pointer(pointable) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null)
 		folks.is_thinking = crafting() != null

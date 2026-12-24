@@ -426,6 +426,18 @@ coooocoooob
 ooooobooobb
 bbbbbbbbbb.
 ...........""",
+	"asphalt": """
+...........
+...SSSSS...
+..SkkkkkS..
+..sSSSSSS..
+..sSSSSSS..
+..ssssssS..
+..sSSSSSS..
+..sSSSSSS..
+..ssssssS..
+...SSSSS...
+...........""",
 	"copper_sheets": """
 ...........
 ...........

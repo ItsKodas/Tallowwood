@@ -47,6 +47,8 @@ const PUSHES_IN := 0.5
 # A car leaving a car park that's waited this long at the road's edge goes with half that too. At dusk the near lane is
 # rarely clear for the whole of it, and everyone behind on the one way out waits with it.
 const EDGES_OUT_AFTER := 10.0
+# At a stop line everyone pulls up fully first, for this long, even with nothing coming.
+const STOPS_FOR := 0.7
 # The longest one stopped by the road waits for Wal's cab in front of it: a little more than one cab ever stands, so one cab
 # after another can't keep it there.
 const WAITS_FOR_CAB := 110.0
@@ -2000,7 +2002,7 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 		var cusp: float = along[vehicle.backs]
 		# It looks a tile before it would have to stop, since it needs most of that to stop in, and then, if it had to
 		# stop, every step until there's a gap. Where it comes out is joins, not where it's level with now.
-		if not vehicle.get("goes", false) and at >= holds - 1.0 and _road_clear_at(vehicle, vehicle.joins):
+		if not vehicle.get("goes", false) and at >= holds - 1.0 and not _has_yet_to_stop(vehicle) and _road_clear_at(vehicle, vehicle.joins):
 			vehicle.goes = true
 		if at < cusp:
 			# Backing, and slowing to a stop where it changes to forwards.
@@ -2057,6 +2059,16 @@ func _follow(vehicle: Dictionary, seconds: float) -> void:
 		_park(vehicle)
 	else:
 		_rejoin(vehicle)
+
+
+# Whether there's a stop line where it's going out, and it hasn't pulled up at it yet.
+func _has_yet_to_stop(vehicle: Dictionary) -> bool:
+	if vehicle.get("at_edge", 0.0) >= STOPS_FOR:
+		return false
+	var state := _home().state
+	var map := LaneMap.of(state)
+	var opening := map.opening_at(floori(vehicle.route[vehicle.holds].x))
+	return not opening.is_empty() and map.is_stop(opening, state.get("stop_lines", {}))
 
 
 # Where it is and which way it's facing, from how far along its route it's got.
