@@ -15,7 +15,7 @@ const FILLS := "Fill it at the tank, or at a tap joined to it."
 const LONG := 52
 
 # What says what it's used for, worked out from the recipes and what's built (_uses).
-const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets"]
+const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "asphalt"]
 const MOST_USES := 3
 # The uses worth saying first. The rest go in the order they're earned.
 const _BEST := ["timber_glass_window", "fridge", "copper_can", "tall_shelves", "shelves", "fence", "flashlight"]

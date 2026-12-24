@@ -445,9 +445,15 @@ func _draw_road_lines() -> void:
 	var seen := _seen().intersection(Rect2(-Vector2.ONE * Land.AROUND, Vector2(Plot.SIZE) + Vector2.ONE * Land.AROUND * 2.0))
 	if not seen.has_area():
 		return
-	for side in [-1.0, 1.0]:
-		draw_rect(dots_of(Rect2(seen.position.x, MapView.ROAD_MIDDLE + side * MapView.ROAD_LINES, seen.size.x, 0.0)).grow_individual(0.0, _line_up(), 0.0, 1.0), MapView.LINES)
+	_draw_line(-MapView.ROAD_LINES, Vector2(seen.position.x, seen.end.x))
+	for part in LaneMap.of(Session.state).edge_line(seen.position.x, seen.end.x):
+		_draw_line(MapView.ROAD_LINES, part)
 	_draw_dashes(MapView.ROAD_MIDDLE, seen)
+
+
+# One of the highway's edge lines, this far from its middle, between these columns.
+func _draw_line(off: float, between: Vector2) -> void:
+	draw_rect(dots_of(Rect2(between.x, MapView.ROAD_MIDDLE + off, between.y - between.x, 0.0)).grow_individual(0.0, _line_up(), 0.0, 1.0), MapView.LINES)
 
 
 # Down the middle of a road, between the ends of a rectangle.

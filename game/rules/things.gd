@@ -184,6 +184,8 @@ const _ITEMS := {
 	"bronze_pickaxe": {"name": "Bronze pickaxe", "many": "bronze pickaxes"},
 	"bronze_axe": {"name": "Bronze axe", "many": "bronze axes"},
 	"bronze_scythe": {"name": "Bronze scythe", "many": "bronze scythes"},
+	# Comes by the drum, and a drum does this many tiles of road: see Pages.PACKS.
+	"asphalt": {"name": "Asphalt", "tags": ["Building"]},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -210,7 +212,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -467,6 +469,8 @@ const BUILDS := {
 	# Car parks: driveway you lay, tile by tile, and car spaces on it. See Parking and LaneMap.
 	"driveway": {"name": "Gravel road", "in": "Parking", "tab": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Where cars drive. Lay it out to the highway for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
+	"asphalt_road": {"name": "Asphalt road", "in": "Parking", "tab": "Parking", "cost": {"asphalt": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Goes over a gravel road and joins up with the highway. Only for looks. Take it up and the gravel's still there."},
 	"car_space": {"name": "Car space", "in": "Parking", "tab": "Parking", "cost": {"gravel": 2}, "hits": 0, "size": Vector2i(2, 4), "is_solid": false,
 		"about": "One car or ute. Goes on a road, its open end facing a lane."},
 	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road. The parking bay
@@ -734,13 +738,11 @@ static func given_back(what: String) -> Dictionary:
 
 
 # Whether two things can be on the same tile: a path, and whatever's on it. Parking only shares with itself: a car space on
-# driveway.
+# a road.
 static func can_share(one: String, other: String) -> bool:
-	if one == "driveway" and other == "car_space" or one == "car_space" and other == "driveway":
-		return true
 	# Cars drive over parking, so nothing else goes on it, not even a path.
 	if BUILDS[one].in == "Parking" or BUILDS[other].in == "Parking":
-		return false
+		return one == "car_space" and Parking.is_road(other) or other == "car_space" and Parking.is_road(one)
 	return (BUILDS[one].in == "Ground") != (BUILDS[other].in == "Ground")
 
 
@@ -788,4 +790,4 @@ static func is_retired(what: String) -> bool:
 
 # What lies flat on the ground, so what stands on it is picked first.
 static func lies_flat(what: String) -> bool:
-	return BUILDS[what].in == "Ground" or what == "driveway"
+	return BUILDS[what].in == "Ground" or Parking.is_road(what)

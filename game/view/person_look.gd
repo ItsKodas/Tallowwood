@@ -242,6 +242,7 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const HELD_DRUM := 0.52
 # A pair's no wider than the arms can hold.
 const HELD_EGG := 0.68
 const HELD_LANTERN := 0.7
@@ -289,6 +290,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 		"copper_bars":
 			piece = Vector3(0.21, 0.09, 0.11)
 			most = 2
+		"asphalt":
+			# The drum, hugged out front.
+			piece = GoodsLook.DRUM * HELD_DRUM
+			most = 1
+			many = 1
 		"copper_sheets":
 			piece = Vector3(0.36, 0.025, 0.26)
 			most = 1

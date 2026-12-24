@@ -90,6 +90,7 @@ const THINGS := {
 	"stone_path": {"node": "yard_4"},
 	"wall": {"node": "yard_4"},
 	"long_bay": {"node": "yard_5"},
+	"asphalt_road": {"node": "yard_5"},
 	"deck": {"node": "yard_6"},
 	"picnic_table": {"node": "comfort_4"},
 	"bench": {"node": "comfort_4"},
@@ -247,6 +248,9 @@ static func is_item_open(state: Dictionary, item: String) -> bool:
 		return true
 	if not is_open(state, item):
 		return false
+	# Asphalt's only for roads.
+	if item == "asphalt":
+		return is_open(state, Parking.ASPHALT)
 	for what: String in Things.BUILDS:
 		if Things.BUILDS[what].get("item", "") == item and not is_open(state, what):
 			return false

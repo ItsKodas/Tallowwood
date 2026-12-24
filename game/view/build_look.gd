@@ -12,6 +12,7 @@ const BAY_LINE := Color("ece3cf")
 # Roads in the build menu's picture: how thick, and what color packed gravel is.
 const ROAD_HIGH := 0.02
 const ROAD_GRAVEL := Color("a79379")
+const ROAD_TAR := Color("4d4757")
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil"]
 # An anvil's stump, greyer than sawn timber.
@@ -316,6 +317,8 @@ static func _make(what: String, joins: int) -> Blocks:
 		# Only for the ghost while placing and the build menu's picture: built ones are painted into the ground (see CarParkLook).
 		"driveway":
 			blocks.box(Vector3(0.0, ROAD_HIGH / 2.0, 0.0), Vector3(1.0, ROAD_HIGH, 1.0), ROAD_GRAVEL)
+		"asphalt_road":
+			blocks.box(Vector3(0.0, ROAD_HIGH / 2.0, 0.0), Vector3(1.0, ROAD_HIGH, 1.0), ROAD_TAR)
 		"car_space":
 			var space := {"what": Parking.SPACE, "cell": Vector2i(-1, -2), "turn": 0}
 			for line in CarParkLook.space_lines(space, true):

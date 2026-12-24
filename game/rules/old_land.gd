@@ -31,6 +31,8 @@ static func grow(state: Dictionary, places := {}) -> void:
 			state[field] = _moved_keys(state[field], by_half)
 	if state.get("no_parking") is Dictionary:
 		state.no_parking = _moved_keys(state.no_parking, by.x)
+	if state.get("stop_lines") is Dictionary:
+		state.stop_lines = _moved_keys(state.stop_lines, by.x)
 	# A string of lights on a wall hooks onto it by its half-tile edge. One on a post goes by the post's id.
 	if state.get("strings") is Dictionary:
 		for string in state.strings.values():

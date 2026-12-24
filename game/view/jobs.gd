@@ -42,13 +42,14 @@ const MOST_NEAREST := 64
 # What's in the way on the land, which may change when anything's built, taken down or moved.
 const _LAND_REASONS := [Homestead.CLEAR_IT, Homestead.NOT_CLEAR, Homestead.SOMEONE_THERE, Carpentry.FLOOR_FIRST,
 	Carpentry.WALLS_FIRST, Farming.GROWING, Carpentry.NO_FIRES, Carpentry.ON_A_FLOOR, Carpentry.MOVE_IT_FIRST,
-	Homestead.TOO_FAR, Homestead.BEHIND_WALL, Hung.NO_ROOF, Hung.NO_WALL, Hung.ROOF_FIRST, Hung.WALL_FIRST]
+	Homestead.TOO_FAR, Homestead.BEHIND_WALL, Hung.NO_ROOF, Hung.NO_WALL, Hung.ROOF_FIRST, Hung.WALL_FIRST, Parking.GRAVEL_FIRST]
 const _SHORT := {
 	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
 	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
 	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
 	Hung.NO_ROOF: "no roof there", Hung.NO_WALL: "no wall there", Hung.ROOF_FIRST: "roof first", Hung.WALL_FIRST: "wall first",
+	Parking.GRAVEL_FIRST: "gravel first",
 	# What holds a planned move up.
 	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
 	Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",

@@ -20,6 +20,8 @@ const ARROW_EVERY := 4
 const DASH_WIDE := 0.2
 # Lane arrows are long and thin, as they are on real roads. One near the end of a lane is moved in, so all of it is on the road.
 const ARROW_LONG := 1.8
+# About how long the dashes of the highway's edge line are across a way in. The same as in ground.gdshader.
+const EDGE_DASH := 0.85
 # The strip and the land.
 const GRID := Rect2i(0, -2, Plot.SIZE.x, Plot.SIZE.y + 2)
 const MOST_LINES := 3
@@ -98,12 +100,13 @@ static func preview(state: Dictionary, ghosts: Array, moving := 0) -> LaneMap:
 			return kept.map
 	var drive_cells: Array[Vector2i] = []
 	var spaces_at: Array[Dictionary] = []
+	var asphalt_cells: Array[Vector2i] = []
 	for id: int in state.builds:
 		if id != moving:
-			_gather(state.builds[id], drive_cells, spaces_at)
+			_gather(state.builds[id], drive_cells, spaces_at, asphalt_cells)
 	for ghost: Dictionary in ghosts:
-		_gather(ghost.merged({"left": 0}, true), drive_cells, spaces_at)
-	var out := make(drive_cells, spaces_at)
+		_gather(ghost.merged({"left": 0}, true), drive_cells, spaces_at, asphalt_cells)
+	var out := make(drive_cells, spaces_at, asphalt_cells)
 	if is_built:
 		_built = {"builds": state.builds, "layout": _layout, "map": out}
 		return out
@@ -114,11 +117,13 @@ static func preview(state: Dictionary, ghosts: Array, moving := 0) -> LaneMap:
 	return out
 
 
-static func _gather(build: Dictionary, drive_cells: Array[Vector2i], spaces_at: Array[Dictionary]) -> void:
+static func _gather(build: Dictionary, drive_cells: Array[Vector2i], spaces_at: Array[Dictionary], asphalt_cells: Array[Vector2i]) -> void:
 	if not build.has("cell") or build.get("left", 0) > 0:
 		return
-	if build.what == Parking.DRIVEWAY:
+	if Parking.is_road(build.what):
 		drive_cells.append(Vector2i(build.cell))
+		if build.what == Parking.ASPHALT:
+			asphalt_cells.append(Vector2i(build.cell))
 	elif build.what == Parking.SPACE:
 		spaces_at.append({"cell": Vector2i(build.cell), "turn": int(build.turn)})
 
@@ -178,6 +183,63 @@ func is_asphalt(opening: Dictionary) -> bool:
 		if not asphalt.has(Vector2i(x, GRID.position.y)):
 			return false
 	return true
+
+
+# Whether the highway's tar runs into a way in: it's asphalt, and cars use it.
+func joins(opening: Dictionary) -> bool:
+	return opening.why == "" and is_asphalt(opening)
+
+
+# The way in at this column of the highway, or {}.
+func opening_at(x: int) -> Dictionary:
+	for opening: Dictionary in openings:
+		if x >= opening.from and x < opening.to:
+			return opening
+	return {}
+
+
+# The roadside a way in goes over.
+static func mouth_at(opening: Dictionary) -> Rect2i:
+	return Rect2i(opening.from, GRID.position.y, opening.wide, -GRID.position.y)
+
+
+# Whether the line cars wait behind on their way out here is a Stop, and not a Give way. One marked column is enough, so making
+# it wider doesn't change it. stop_lines is {x: true}. A road with no line on it, as gravel has, is never one.
+func is_stop(opening: Dictionary, stop_lines: Dictionary) -> bool:
+	return joins(opening) and _is_marked(opening, stop_lines)
+
+
+# The columns to mark as Stop once this way in is one, or isn't any more. The rest stay as they are, and marks where there's no way
+# in now are dropped.
+func with_stop(opening: Dictionary, is_on: bool, stop_lines: Dictionary) -> Dictionary:
+	var out := {}
+	for one: Dictionary in openings:
+		if is_on if one.from == opening.from else _is_marked(one, stop_lines):
+			for x in range(one.from, one.to):
+				out[x] = true
+	return out
+
+
+static func _is_marked(opening: Dictionary, stop_lines: Dictionary) -> bool:
+	return range(opening.from, opening.to).any(func(x: int) -> bool: return stop_lines.has(x))
+
+
+# The highway's near edge line from one column to another, in stretches: broken into dashes across every way in it runs into, as
+# ground.gdshader paints it.
+func edge_line(from: float, to: float) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var at := from
+	for opening in openings:
+		if not joins(opening) or opening.from >= to or opening.to <= from:
+			continue
+		out.append(Vector2(at, opening.from))
+		var pieces := floori(opening.wide / EDGE_DASH * 0.5) * 2 + 1
+		var each := float(opening.wide) / pieces
+		for i in range(1, pieces, 2):
+			out.append(Vector2(opening.from + i * each, opening.from + (i + 1) * each))
+		at = opening.to
+	out.append(Vector2(at, to))
+	return out
 
 
 func usable_spaces() -> int:
