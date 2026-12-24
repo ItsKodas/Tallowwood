@@ -1545,7 +1545,8 @@ func _holding_strip(vehicle: Dictionary) -> Dictionary:
 
 
 # Whether one stopping for this car on its way out of a car park can't stop until it's across the car's way onto the road.
-# The car would wait for it to go and it'd wait for the car, for good. It's the other side of what _road_clear_at lets go.
+# The car would wait for it to go and it'd wait for the car, for good, or till it settles for half the gap. It's the other side
+# of what _road_clear_at lets go.
 static func _would_shut_in(vehicle: Dictionary, leaver: Dictionary) -> bool:
 	if leaver.get("doing", DRIVING) != BACKING_OUT or leaver.get("goes", false) or leaver.x >= vehicle.x:
 		return false
@@ -1702,6 +1703,9 @@ func _road_clear_at(vehicle: Dictionary, x: float) -> bool:
 			continue
 		var halves: float = (LENGTHS[other.kind] + LENGTHS[vehicle.kind]) / 2.0
 		if other.way == 1 or _is_waiting(other) or other.x < x - LOOKS_AHEAD * share - halves or other.x > x + LOOKS_BACK * share + halves:
+			continue
+		# Stopped part way out, it goes on again without waiting for whoever's stopped behind it in the lane: they're waiting for it.
+		if vehicle.doing == LEAVING and other.speed < 0.1 and other.x > x and absf(other.y - vehicle.y) < 1.2:
 			continue
 		var is_for_it: bool = other.get("waits_for", 0) == vehicle.id
 		if is_leaver and (is_for_it or other.speed < 0.1):
@@ -2182,10 +2186,20 @@ static func _on_strip(vehicle: Dictionary) -> Array[Vector2i]:
 
 
 # Lets go of what it's left behind, and books what's ahead that it could need to stop in. Once a step for each car with
-# a route, before it moves. A booked car on the road books its turn off the road once it's near it.
+# a route, before it moves. A booked car on the road books its turn off the road once it's near it. Stopped in the queue short
+# of its turn, it lets that go till it's moving again: whoever it's stuck behind may be waiting for a car that needs those tiles
+# to come out.
 func _hold(vehicle: Dictionary, _seconds: float) -> void:
 	var is_refused := false
 	if not is_in_car_park(vehicle):
+		if vehicle.speed < 0.05 and vehicle.x - vehicle.spot >= 0.5 and not vehicle.get("pushes", false):
+			if vehicle.held_to >= 0 or vehicle.has("ticket"):
+				var way := {"cells": vehicle.cells, "moves": vehicle.moves, "held_from": 0, "held_to": -1}
+				_let_go(vehicle)
+				vehicle.merge(way)
+			vehicle.stopped_for = ""
+			vehicle.blocked_by = 0
+			return
 		if vehicle.held_to < 0 and vehicle.x - vehicle.spot <= CLAIMS_FROM:
 			is_refused = not _claim(vehicle, 0, 0)
 	else:
