@@ -99,6 +99,7 @@ Nobody should walk four minutes to start work.
 
 - **12 a day each of every ore,** counted apart, as scrap already is. With one 12 for everything, a deeper mine would be worth less, not more. Coal isn't counted. Sapphires share the
   thunder eggs' rarity, about three in each 64 by 64 tiles, and sell for about the same, $15 to $60.
+- *As built:* reviewers found The Rust thin until there's steel, so each block of it past the edge has 2 more thunder eggs and 3 more lumps of copper, on top of everything else. Iron and coal are just where they were, and rock that's already made in a save stays as it is.
 - **You don't have to mine.** Once anyone from the stop has brought a metal up, drivers leave scrap of it, as already planned. One trip opens it for everyone. The mine's own pickaxes are the only thing that needs what's in the mine.
 - Tin for The Cannery needs a second way to get it before that chapter's built, as it's behind the last pickaxe.
 - Raw ore and bars are never sold to drivers.

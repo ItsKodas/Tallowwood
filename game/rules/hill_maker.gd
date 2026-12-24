@@ -50,6 +50,10 @@ const QUARTZ := 2
 const EDGE_POCKETS := 1
 const EDGE_COPPER := 2
 const EDGE_EGGS := 0.5
+# And this many more in each block of The Rust, so there's something to bring home from there besides iron. They go in after everything else, where there's
+# only plain rock, so all the rest is just where it was without them. The copper stays copper.
+const RUST_EGGS := 2
+const RUST_COPPER := 3
 
 # How many tiles a cavern has, most of them nearer the least. For each PILLARS_EACH of them there's a pillar of rock left standing in it.
 # And how likely one is to have copper showing in its wall.
@@ -78,7 +82,33 @@ static func make(number: int, block: Vector2i) -> PackedByteArray:
 			if here.has_point(cell):
 				out[Hill.in_block(cell)] = thing[cell]
 	Layers.suit(number, block, out)
+	_add_more(number, block, out)
 	return out
+
+
+# What's only in The Rust.
+static func _add_more(number: int, block: Vector2i, rock: PackedByteArray) -> void:
+	var rect := Rect2i(block * BLOCK, Vector2i.ONE * BLOCK).intersection(_hill()).grow(-OFF_EDGE)
+	if Layers.far(rect.get_center()) < Layers.FROM[Layers.RUST]:
+		return
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([number, block, "more"])
+	var far := far_off(rect.get_center())
+	for i in RUST_EGGS + RUST_COPPER:
+		var one := _deposit(_some(Deposits.EGG if i < RUST_EGGS else Deposits.COPPER, luck, far))
+		var size := _box(one).size
+		for go in TRIES:
+			var first := rect.position + Vector2i(luck.randi_range(0, rect.size.x - size.x), luck.randi_range(0, rect.size.y - size.y))
+			if _is_plain(rock, Rect2i(first, size), block):
+				for cell: Vector2i in one:
+					rock[Hill.in_block(first + cell)] = one[cell]
+				break
+
+
+# Whether there's nothing but rock at some tiles and as far off them as things keep apart, all of it in The Rust, as much of that as is in this block.
+static func _is_plain(rock: PackedByteArray, tiles: Rect2i, block: Vector2i) -> bool:
+	return Plot.cells(tiles.grow(APART)).all(func(cell: Vector2i) -> bool:
+		return Hill.block_of(cell) != block or rock[Hill.in_block(cell)] in [Hill.ROCK, Hill.CRUMBLY] and Layers.far(cell) >= Layers.FROM[Layers.RUST])
 
 
 # Only the rock itself. The bands are one pattern all over the hill, so they run on from each block into the next.
