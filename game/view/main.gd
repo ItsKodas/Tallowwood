@@ -52,8 +52,8 @@ const TURN_SECONDS := 0.4
 # How long the camera takes to tip down to the top-down view, or back.
 const TIP_SECONDS := 0.5
 const DARK := Color("17131f")
-# Clicking a tank without a can.
-const TANK_SAYS := "Rainwater tank: %d of %d. Fill a watering can here."
+# Clicking the tank without a can.
+const TANK_SAYS := "%s: %d of %d. %s Fill a watering can here."
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 # How much of the sky's light the night took is given back under a roof at the stop, so a room's dim until there's a lamp in it.
@@ -69,7 +69,7 @@ const TOWN_TURN := 4
 # Out of the cab, how quickly my eye glides from where the cab stopped back to me.
 const RIDE_EYE_GLIDES := 10.0
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
-const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "hit", "tap", "says", "chat_line"]
+const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
 const LIGHT_HINT := "Click to turn the flashlight %s"
@@ -177,6 +177,7 @@ var _houses := Houses.new()
 var _wishes := Wishes.new()
 # Everyone's planned moves.
 var _move_looks := MoveLooks.new()
+var _pipes_look := PipesLook.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
 # Which call-out it's up to, so the paramedics don't repeat themselves.
@@ -318,6 +319,7 @@ func _ready() -> void:
 	for part in [_land, _wild, _fields, _builds, _strings, _houses, _wishes, _highway, _no_parking, _town, _town_folk, _mine_look, _dig_look, _finder_look, _wal] + _cab_looks + [_sky, folks, hands]:
 		screen.world.add_child(part)
 	screen.world.add_child(_move_looks)
+	screen.world.add_child(_pipes_look)
 	screen.world.add_child(guide_marks.patch())
 	_hiding = Hiding.new([
 		func(spot): return _wild.before(spot) if is_at_stop() else [], _builds.before, _houses.before,
@@ -345,6 +347,8 @@ func _ready() -> void:
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
 	tray.clear_asked.connect(_ask_to_clear_plans)
+	tray.join_asked.connect(func(ids: Array): Session.ask("join_up", {"ids": ids}))
+	tray.pipes_do.connect(func(does: String): hands.pipes.does = does)
 	tray.tree_asked.connect(_show_node)
 	tray.selection_card.pressed.connect(func(): hands.delete_selection())
 	tray.selection_card.choose_pressed.connect(func():
@@ -579,6 +583,7 @@ func _process(delta: float) -> void:
 			job_sheet.show_jobs(worker.jobs, state, worker.top_line, worker.doing(), tray_counts())
 		tray.beside = job_sheet.get_global_rect() if job_sheet.visible else Rect2()
 		tray.hint = _placing_keys() if build_mode.is_on else []
+		tray.pipes_does = hands.pipes.does
 		tray.holding = _holding() if build_mode.is_on else ""
 		tray.is_counted = hands.mode != Hands.MOVING
 		_show_selection_card()
@@ -625,6 +630,7 @@ func _process(delta: float) -> void:
 		_houses.mark_jobs(job_spots)
 		_wishes.visible = is_here and (_houses.shut < 1.0 or build_mode.is_on)
 		_move_looks.visible = _wishes.visible
+		_pipes_look.step(state, hands.pipes, is_here and build_mode.is_on and build_mode.tool == BuildMode.PIPES, is_here and hands.mode == Hands.PLACING and hands.what in Pipes.TAKERS)
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
 		var is_first_person := _my_eyes.is_shown()
@@ -1205,7 +1211,6 @@ func _stop_wal() -> bool:
 func _on_joined(spot: Vector2, facing: float) -> void:
 	# Dots are for what opened while playing this game.
 	BuildTray.dots.clear()
-	hands.forget_catches()
 	guide_card.forget()
 	empty()
 	# Everyone joins at the stop, with the camera where I keep it.
@@ -1646,7 +1651,6 @@ func _on_changed(change: Dictionary) -> void:
 		_card_is_old = true
 	_tray_is_old = true
 	worker.heard(change, build_mode.is_on)
-	hands.forget_catches()
 	Hands.heard(change)
 	if change.do == "placed" and change.get("is_new", false) or change.do == "tap" and change.is_last:
 		_till_up(change.id)
@@ -1685,6 +1689,8 @@ func _on_changed(change: Dictionary) -> void:
 				var tanks: Dictionary = change.tanks
 				for id: int in tanks:
 					_builds.change(id)
+			"rain":
+				_builds.change(change.id)
 			"tended":
 				if change.by != Session.me or not change.does in Farming.DIGS:
 					folks.reach_for(change.by)
@@ -2208,11 +2214,12 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		open_business(BusinessPanel.STAFF)
 	elif RadioDial.is_radio(build.what):
 		_open(RadioPanel.new(id, _radios.status_of, _radios.song_of))
-	elif build.what in ["tank", "pond"] and _has_can():
+	elif build.what in Pipes.TAKERS and not Pipes.is_joined(Session.state, id):
+		Session.ask("join_up", {"ids": [id]})
+	elif build.what in Hands.WATER_FROM and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
-	elif build.what == "tank":
-		var water: int = build.get("water", 0)
-		around.news.say(TANK_SAYS % [water, Water.TANK_HOLDS], 5.0)
+	elif build.what == Water.TANK:
+		around.news.say(TANK_SAYS % [Water.tank_name(build), Water.level(Session.state), Water.holds(build), " ".join(Hands.tank_lines(Session.state))], 7.0)
 	else:
 		ask_to_sleep(id)
 
@@ -3373,8 +3380,10 @@ func _what_now() -> Array:
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
 			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
 		if build.what == "tank":
-			return [{"words": "%d of %d. Fill a watering can here" % [build.get("water", 0), Water.TANK_HOLDS]}]
-		if build.what == "pond":
+			return [{"words": "%d of %d. Fill a watering can here" % [Water.level(state), Water.holds(build)]}]
+		if build.what in Pipes.TAKERS and not Pipes.has_water(state, build):
+			return [{"words": "Not joined to the tank. Click to join it up"}]
+		if build.what in ["pond", Pipes.TAP]:
 			return [{"words": "Click to fill the can"}]
 		if build.what == "sign":
 			return [Keys.part("use_facing"), {"words": SIGN_HINT}] + ([{"words": BusinessPanel.CLOSED}] if state.is_closed else [])

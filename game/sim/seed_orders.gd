@@ -58,10 +58,9 @@ static func is_theirs(order: Dictionary) -> bool:
 	return order.get("staff", false) == true
 
 
-# Staff plant nothing with no water, so nothing's ordered with every tank empty and no pond. It's looked at again every LOOKS_EVERY,
-# so orders go on as soon as there's some, and they keep LOW days of seeds, so a dry spell of a day or so makes no difference.
+# Staff plant nothing with no water, so nothing's ordered with nowhere to fill a can.
 static func _has_water(state: Dictionary) -> bool:
-	return state.builds.values().any(func(build): return build.get("left", 0) <= 0 and (build.what == "pond" or build.what == "tank" and build.get("water", 0) > 0))
+	return state.builds.keys().any(func(id: int) -> bool: return Water.fills_cans(state, id))
 
 
 # {seed: how many a day} staff get through. tiles is _tiles. The fields set to a crop are kept full of it. What's needed on top of

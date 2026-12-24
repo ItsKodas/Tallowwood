@@ -515,7 +515,7 @@ func _find_tall() -> void:
 	_tall = {}
 	for build in _state.get("builds", {}).values():
 		if build.left <= 0 and _opened.has(build.cell) and not Hung.is_hung(build.what):
-			var high: float = BuildLook.mesh(build.what).get_aabb().end.y
+			var high: float = BuildLook.mesh_of(build).get_aabb().end.y
 			for cell in Plot.cells_of(build):
 				_tall[cell] = maxf(_tall.get(cell, 0.0), high)
 

@@ -346,6 +346,9 @@ func test_a_save_with_a_building(t):
 	raise("timber_floor", here)
 	raise("door", wall)
 	draw("stone_floor", here + Vector2i(2, 0))
+	# Opened once already, so it has the tank and the mailbox every place gets.
+	var once: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
+	land = Homestead.new(once.state, once.today)
 	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
 	# Nobody's still being picked up or thrown.
 	var live := land.state.duplicate(true)

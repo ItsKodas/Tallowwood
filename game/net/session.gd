@@ -50,10 +50,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 5 has a mine that goes on for ever. An older game would lose all that's been dug in it, and a mine in an older save starts afresh here.
 # 6 has deposits and caverns in the hill's rock, which an older game would throw out as wrong, and again a mine in an older save starts afresh.
 # 7 has the rocks across the way into the mine, which are a kind of rock of their own (Hill.FALLEN), so an older game would throw the hill out too.
-const SAVE_FORMAT := 7
+# 8 has one tank for the whole stop, bigger than an older game knows of, and pipes to it, without which an older game would water nothing.
+const SAVE_FORMAT := 8
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6, 7]
+const OPENS := [1, 2, 3, 4, 5, 6, 7, 8]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
@@ -468,6 +469,7 @@ func leave() -> void:
 	_my_token = ""
 	is_new_here = false
 	state = {}
+	Pipes.changed()
 	# So the next game never starts with this one's hill.
 	Mine.use({})
 	_save_path = ""
@@ -1164,8 +1166,8 @@ static func _is_usable(found: Dictionary) -> bool:
 		return false
 	if not Carpentry.is_sound(land):
 		return false
-	# A broken zone is mended when it opens, and a bad planned move dropped. See Zones.drop_bad and Shifts.drop_bad.
-	if not ["zones", "kept_out", "moves", "fields"].all(func(field): return land.get(field, {}) is Dictionary):
+	# A broken zone is mended when it opens, and a bad planned move or pipe dropped. See Zones.drop_bad, Shifts.drop_bad and Pipes.drop_bad.
+	if not ["zones", "kept_out", "moves", "fields", "pipes"].all(func(field): return land.get(field, {}) is Dictionary):
 		return false
 	return (found.today.has_all(["sold", "gathered"]) and land.has_all(["number", "day", "hour", "money", "wild", "dents", "builds", "next_id", "people", "report"])
 		and land.wild.values().all(func(what): return Things.WILD.has(what)) and land.builds.values().all(func(build): return Things.BUILDS.has(build.what))
@@ -1292,6 +1294,8 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_steam_host = body.steam_host
 			is_new_here = body.is_new
 			state = body.state
+			# Anything counted up from another land, or this one as it was, is out of date.
+			Pipes.changed()
 			Mine.use(state.mine.hill)
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)

@@ -166,8 +166,10 @@ func _finish(name: String, id: int) -> String:
 		why = _why_in_use(all_ids, move)
 	if why != "":
 		return why
+	var roofs := home.watering.joined_of(Shifting.riders(state, move).roofs)
 	for change in Shifting.changes(state, name, move):
 		home.change(change)
+	home.watering.after_roofs_moved(roofs, move.get("off", Vector2i.ZERO))
 	for one in all_ids:
 		home.traffic.has_moved(one)
 		home.staff.has_moved(one)
