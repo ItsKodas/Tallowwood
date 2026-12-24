@@ -112,14 +112,14 @@ static func lines_for(thing: String, costs := -1) -> Array:
 		costs = TownStock.price(thing)
 	if TownStock.is_phone_stock(thing):
 		out.append(("$%d each" if Bag.stack_of(thing) > 1 else "$%d") % TownStock.price(thing))
-		if ItemWords.about(thing) != "":
-			out.append(ItemWords.in_a_line(thing))
+		if ItemWords.about(thing, Session.state) != "":
+			out.append(ItemWords.in_a_line(thing, Session.state))
 		out.append(PHONE_STOCK)
 		return out
 	if story_of(thing) != "":
 		out.append(story_of(thing))
 	out.append("$%d" % costs)
-	if thing in Things.MOULDS:
+	if thing in Things.MOULDS and Unlocks.is_open(Session.state, "furnace"):
 		out.append(Bronze.GOES_IN)
 	out.append(ON_PALLET if TownStock.is_big(thing) else IN_BAG)
 	if TownStock.is_find(thing):

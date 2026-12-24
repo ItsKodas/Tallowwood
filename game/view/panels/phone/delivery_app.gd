@@ -148,8 +148,8 @@ static func about(item: String) -> String:
 	if what == "":
 		if Things.ITEMS[item].has("price"):
 			return "Drivers pay $%d" % Things.ITEMS[item].price
-		var words := ItemWords.in_a_line(item).trim_suffix(".")
-		return "Plays the radio. Set it down anywhere" if item == "wireless" else words if words != "" else "For building with"
+		var words := ItemWords.in_a_line(item, Session.state).trim_suffix(".")
+		return "Plays the radio. Set it down anywhere" if item == "wireless" else words if words != "" else "For cooking with" if Ages.is_food(item) else "For building with"
 	return "%s Drivers pay $%d%s" % [ItemWords.grows(item), Things.ITEMS[what].price, " each" if Things.CROPS[what].gives > 1 else ""]
 
 

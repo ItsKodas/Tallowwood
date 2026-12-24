@@ -99,7 +99,7 @@ func _init(folks: Folks, hands: Hands) -> void:
 	var by_hand := recipes.keys().filter(func(item): return _by_hand(item))
 	var items := by_hand + recipes.keys().filter(func(item): return not item in by_hand)
 	for item in items:
-		var square := Square.new(item, _by_hand(item))
+		var square := Square.new(item)
 		square.pressed.connect(pick.bind(item))
 		squares[item] = square
 		grid.add_child(square)
@@ -333,6 +333,7 @@ func refresh() -> void:
 	for item in squares:
 		squares[item].is_here = (_by_hand(item) or _is_at(item)) and Unlocks.is_item_open(Session.state, item)
 		squares[item].is_greyed = not _can_make(item)
+		squares[item].say()
 		if squares[item].is_here:
 			_grid.move_child(squares[item], at)
 			at += 1
@@ -471,15 +472,21 @@ class Square extends BaseButton:
 			disabled = not value
 
 
-	func _init(what: String, is_by_hand: bool) -> void:
+	func _init(what: String) -> void:
 		item = what
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tooltip_text = ItemWords.under(Things.ITEMS[item].name + ("" if is_by_hand else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench)), item)
+		say()
 		set_notify_transform(true)
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)
+
+
+	# Its name and what it's for, which can change as things open.
+	func say() -> void:
+		var at: String = "" if CraftPanel._by_hand(item) else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench)
+		tooltip_text = ItemWords.under(Things.ITEMS[item].name + at, item, Session.state)
 
 
 	func _ready() -> void:
