@@ -279,11 +279,6 @@ static func drop_bad(state: Dictionary) -> void:
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
 	_drop_old_nodes(state)
-	# And whatever's been added since to a node the stop has already.
-	for what: String in THINGS:
-		var needs := nodes_of(what)
-		if not needs.is_empty() and needs.all(func(node: String) -> bool: return state.nodes.has(node)):
-			state.open[what] = true
 
 
 # What the nodes that opened each kind of stockpile cost each player.

@@ -120,6 +120,17 @@ ivec4 road_in(ivec2 cell) {
 	return ivec4(round(texelFetch(roads, cell, 0) * 255.0));
 }
 
+// The opening a spot's in front of, where asphalt meets the highway: how far along it from its left side, how wide it is, and
+// GIVES_WAY or STOPS. Nothing where there's none.
+vec3 opening_at(float x) {
+	int column = int(floor(x));
+	if (!has_roads || column < 0 || column >= textureSize(openings, 0).x) {
+		return vec3(0.0);
+	}
+	vec4 opening = round(texelFetch(openings, ivec2(column, 0), 0) * 255.0);
+	return vec3(opening.g + fract(x), opening.b, opening.r);
+}
+
 // Whether it's in one of the rounded corners where an asphalt road opens out onto the highway.
 bool in_flare(vec2 at, float ragged) {
 	float up = at.y - road_to;
@@ -129,7 +140,7 @@ bool in_flare(vec2 at, float ragged) {
 	int column = int(floor(at.x));
 	for (int i = 1; i <= int(ceil(FLARE)); i++) {
 		for (int side = -1; side <= 1; side += 2) {
-			if (road_in(ivec2(column + i * side, ROADS_FROM)).r == ASPHALT) {
+			if (opening_at(float(column + i * side) + 0.5).z > 0.5) {
 				float off = side > 0 ? float(column + i) - at.x : at.x - float(column - i + 1);
 				return off < FLARE && distance(vec2(off, up), vec2(FLARE)) > FLARE + ragged;
 			}
@@ -151,17 +162,6 @@ float mark_at(vec2 at) {
 		}
 	}
 	return most;
-}
-
-// The opening a spot's in front of, where asphalt meets the highway: how far along it from its left side, how wide it is, and
-// GIVES_WAY or STOPS. Nothing where there's none.
-vec3 opening_at(float x) {
-	int column = int(floor(x));
-	if (!has_roads || column < 0 || column >= textureSize(openings, 0).x) {
-		return vec3(0.0);
-	}
-	vec4 opening = round(texelFetch(openings, ivec2(column, 0), 0) * 255.0);
-	return vec3(opening.g + fract(x), opening.b, opening.r);
 }
 
 // The line cars wait behind at the highway, across the side they leave by: the left as they drive out. Broken where they give

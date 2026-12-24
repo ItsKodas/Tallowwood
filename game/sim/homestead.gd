@@ -219,7 +219,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	Mailbox.make_room(wild)
 	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
-		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
+		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [],
 		"promotes": [], "promoted_by": {}, "board_meals": true,
@@ -242,7 +242,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# A save from before zones gets them once its stockpiles are sorted out, below.
 	var is_old := not state.has("zones")
 	# Older saves don't have them.
-	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "strings", "moves", "zones", "kept_out"]:
+	for field in ["keeps", "floors", "walls", "plans", "wanted", "roofs", "work", "orders", "soil", "no_parking", "stop_lines", "strings", "moves", "zones", "kept_out"]:
 		state.get_or_add(field, {})
 	# Take-down marks went along with build mode's Plan side.
 	state.erase("marks")
@@ -274,6 +274,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Farming.drop_bad_soil(state)
 	Paddocks.drop_bad(state)
 	Parking.drop_bad_marks(state)
+	Parking.drop_bad_stop_lines(state)
 	Shifts.drop_bad(state)
 	Roofs.fill_in(state)
 	Tutorial.drop_bad(state)
@@ -810,6 +811,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					to.no_parking[x] = change.by
 				else:
 					to.no_parking.erase(x)
+		"stop_lines":
+			to.stop_lines = change.columns.duplicate()
 		# A whole zone, or null when it's deleted. Its id is never used again.
 		"zone":
 			var zones: Dictionary = to.get_or_add("zones", {})
@@ -1239,7 +1242,12 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"move":
 			return _move(name, args.id, args) if _are(args, {"id": TYPE_INT, "cell": TYPE_VECTOR2I, "turn": TYPE_INT}) else NONSENSE
 		"take_down":
-			return _take_down(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+			if not _are(args, {"id": TYPE_INT}):
+				return NONSENSE
+			# Asphalt keeps its id as it turns back to gravel, so asking twice, or two of us at once, mustn't take the gravel up too.
+			if str(args.get("what", "")) == Parking.ASPHALT and state.builds.get(args.id, {}).get("what", "") != Parking.ASPHALT:
+				return GONE
+			return _take_down(name, args.id)
 		"plan_move":
 			return shifts.plan(name, args)
 		"work_move":
@@ -1400,6 +1408,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return set_parking(name, args.id, args.parks) if _are(args, {"id": TYPE_INT, "parks": TYPE_STRING}) else NONSENSE
 		"no_parking":
 			return set_no_parking(name, args.from, args.to, args.is_on) if _are(args, {"from": TYPE_INT, "to": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
+		"stop_line":
+			return set_stop_line(name, args.at, args.is_on) if _are(args, {"at": TYPE_INT, "is_on": TYPE_BOOL}) else NONSENSE
 		"chat_over":
 			if _are(args, {"id": TYPE_INT}):
 				traffic.chat_over(name, args.id)
@@ -1863,6 +1873,8 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 		if not Things.is_loose(other.what):
 			is_only_piles = false
 	if not in_the_way.is_empty() and not is_only_piles:
+		if what == Parking.DRIVEWAY and in_the_way.any(func(other: Dictionary) -> bool: return other.what == Parking.ASPHALT):
+			return Parking.IS_ASPHALT
 		return NOT_CLEAR
 	var floors: Dictionary = in_state.floors
 	for one in cells:
@@ -2313,6 +2325,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		moved.erase(field)
 	moved.merge(to, true)
 	change({"do": "build", "id": id, "build": moved})
+	if Parking.is_road(build.what):
+		_drop_asphalt_plan(build.cell)
 	# Whatever's on a table goes with it.
 	if Tops.TOPS.has(build.what):
 		for rider in Tops.riders_on(state, id):
@@ -2431,12 +2445,20 @@ func _take_down(name: String, id: int) -> String:
 	for string in strings:
 		change({"do": "string", "id": string, "string": null})
 	change({"do": "build", "id": id, "build": null})
+	if Parking.is_road(build.what):
+		_drop_asphalt_plan(build.cell)
 	pockets.keep()
 	var gone := {"do": "removed", "by": name, "cell": build.cell, "what": build.what, "turn": build.turn, "gives": cost}
 	if build.has("at"):
 		gone.merge({"at": build.at, "angle": build.angle})
 	change(gone)
 	return ""
+
+
+# Asphalt that's planned over a gravel road goes with the road.
+func _drop_asphalt_plan(cell: Vector2i) -> void:
+	for plan in Parking.asphalt_plans(state, cell):
+		change({"do": "wanted", "id": plan, "want": null})
 
 
 # Only the asphalt comes up. The gravel road's still there with everything on it, so it doesn't matter who's parked.
@@ -3263,6 +3285,19 @@ func set_no_parking(name: String, from: int, to: int, is_on: bool) -> String:
 	if from < 0 or to < 0 or from >= Plot.SIZE.x or to >= Plot.SIZE.x:
 		return NONSENSE
 	change({"do": "no_parking", "by": name, "from": mini(from, to), "to": maxi(from, to), "is_on": is_on})
+	return ""
+
+
+# Makes the line where a road meets the highway a Stop, or a Give way again. at is any column of that way in.
+func set_stop_line(name: String, at: int, is_on: bool) -> String:
+	var map := LaneMap.of(state)
+	var opening := map.opening_at(at)
+	if opening.is_empty() or not map.joins(opening):
+		return GONE
+	if Plot.far_from(spot_of(name), LaneMap.mouth_at(opening)) > REACH + REACH_SLACK:
+		return TOO_FAR
+	if map.is_stop(opening, state.stop_lines) != is_on:
+		change({"do": "stop_lines", "columns": map.with_stop(opening, is_on, state.stop_lines)})
 	return ""
 
 

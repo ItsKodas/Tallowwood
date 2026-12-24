@@ -553,7 +553,7 @@ func _ask(state: Dictionary, job: Dictionary) -> void:
 		Jobs.FINISH:
 			_session.ask("hammer", {"id": Jobs.id_of(state, job)}, tag)
 		Jobs.TAKE_DOWN:
-			_session.ask("take_down", {"id": Jobs.id_of(state, job)}, tag)
+			_session.ask("take_down", {"id": Jobs.id_of(state, job), "what": place.what}, tag)
 		Jobs.SHIFT:
 			_session.ask("work_move", {"id": place.move}, tag)
 		Jobs.CLEAR_SOIL:

@@ -469,6 +469,20 @@ static func drop_bad_marks(state: Dictionary) -> void:
 			marks.erase(x)
 
 
+# The plans for asphalt on this tile.
+static func asphalt_plans(state: Dictionary, cell: Vector2i) -> Array:
+	return state.wanted.keys().filter(func(id: int) -> bool: return state.wanted[id].what == ASPHALT and Vector2i(state.wanted[id].cell) == cell)
+
+
+# The same for where the line cars wait behind to leave is a Stop: {x: true}.
+static func drop_bad_stop_lines(state: Dictionary) -> void:
+	if not state.stop_lines is Dictionary:
+		state.stop_lines = {}
+	for x in state.stop_lines.keys():
+		if not (x is int and x >= 0 and x < Plot.SIZE.x and state.stop_lines[x] is bool):
+			state.stop_lines.erase(x)
+
+
 # Whether this kind could stop anywhere tonight, in a bay or on the strip, if it were empty.
 static func has_room_for(state: Dictionary, kind: String) -> bool:
 	return _has_room(_roadside(state), kind)

@@ -190,6 +190,40 @@ func joins(opening: Dictionary) -> bool:
 	return opening.why == "" and is_asphalt(opening)
 
 
+# The way in at this column of the highway, or {}.
+func opening_at(x: int) -> Dictionary:
+	for opening: Dictionary in openings:
+		if x >= opening.from and x < opening.to:
+			return opening
+	return {}
+
+
+# The roadside a way in goes over.
+static func mouth_at(opening: Dictionary) -> Rect2i:
+	return Rect2i(opening.from, GRID.position.y, opening.wide, -GRID.position.y)
+
+
+# Whether the line cars wait behind on their way out here is a Stop, and not a Give way. One marked column is enough, so making
+# it wider doesn't change it. stop_lines is {x: true}. A road with no line on it, as gravel has, is never one.
+func is_stop(opening: Dictionary, stop_lines: Dictionary) -> bool:
+	return joins(opening) and _is_marked(opening, stop_lines)
+
+
+# The columns to mark as Stop once this way in is one, or isn't any more. The rest stay as they are, and marks where there's no way
+# in now are dropped.
+func with_stop(opening: Dictionary, is_on: bool, stop_lines: Dictionary) -> Dictionary:
+	var out := {}
+	for one: Dictionary in openings:
+		if is_on if one.from == opening.from else _is_marked(one, stop_lines):
+			for x in range(one.from, one.to):
+				out[x] = true
+	return out
+
+
+static func _is_marked(opening: Dictionary, stop_lines: Dictionary) -> bool:
+	return range(opening.from, opening.to).any(func(x: int) -> bool: return stop_lines.has(x))
+
+
 # The highway's near edge line from one column to another, in stretches: broken into dashes across every way in it runs into, as
 # ground.gdshader paints it.
 func edge_line(from: float, to: float) -> Array[Vector2]:

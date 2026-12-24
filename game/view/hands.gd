@@ -1696,6 +1696,22 @@ func _step_working(seconds: float) -> void:
 			note = unused
 	if door == null:
 		cursor = _cursor_for(tool)
+	var opening := _wait_line_at_pointer() if door == null and target.is_empty() and not is_off_hand else {}
+	if not opening.is_empty():
+		var is_stop := LaneMap.of(Session.state).is_stop(opening, Session.state.stop_lines)
+		var mouth := LaneMap.mouth_at(opening)
+		var is_near := Plot.far_from(_folks.spot, mouth) <= Homestead.REACH
+		_put_mark(mouth, MARK if is_near else MARK_FAR)
+		cursor = "point" + ("" if is_near else Cursors.OFF)
+		if is_near:
+			note = "Stop. Click for Give way" if is_stop else "Give way. Click for Stop"
+		if _was_pressed:
+			_is_pressed = false
+			if is_near:
+				Session.ask("stop_line", {"at": opening.from, "is_on": not is_stop})
+			else:
+				_say(CLOSER)
+			return
 	var why := ""
 	if _was_pressed and is_off_hand and target.is_empty():
 		_click_off_hand()
@@ -2026,6 +2042,19 @@ func _wall_in_front(area: Rect2i, only_built := false, build := {}) -> Variant:
 func can_put_down() -> bool:
 	var stack: Variant = in_hand()
 	return mode == "" and stack != null and Homestead.takes("pile", stack.item) and not stays_with_me(stack.item)
+
+
+# Where an asphalt road meets the highway, if the pointer's on it and nothing's in front of it, or {}. A click there swaps its
+# line between Give way and Stop.
+func _wait_line_at_pointer() -> Dictionary:
+	var at := _ground(_pointer)
+	if at.y < Plot.ROAD_TO or at.y >= 0.0:
+		return {}
+	var map := LaneMap.of(Session.state)
+	var opening := map.opening_at(floori(at.x))
+	if opening.is_empty() or not map.joins(opening) or _build_at_pointer(func(build: Dictionary) -> bool: return not Things.lies_flat(build.what)) != 0:
+		return {}
+	return opening
 
 
 # Puts it down as a pile, in the nearest clear place to the pointer.
