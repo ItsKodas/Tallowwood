@@ -107,5 +107,8 @@ Road tiers are in every city builder, such as Cities: Skylines. Ours copies the 
 - The sign stands at the land's side of the roadside, a couple of tiles back from the line, as cars stop on the rest of the roadside. Both its faces are painted, or
   you'd mostly see its grey back.
 - With Stop, a car stands still at the line for 0.7 seconds before it looks for a gap.
-- You have to be standing near the opening to click it, as with a door.
+- You have to be standing near the opening to click it, with nobody and nothing in front of the pointer.
+- A Stop is remembered while its road is up, so laying the road again brings it back.
 - Long bays, and the old parking bays, are still drawn the old flat way.
+- Asphalt is an ordinary item, and a tile takes one of it. The phone's drum is only one way to get it, so a recipe from the mine's rock can be added later
+  without changing roads.

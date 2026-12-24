@@ -86,7 +86,7 @@ const float ASPHALT_SPILL = 0.2;
 // How round the corners are where asphalt meets the highway, in tiles.
 const float FLARE = 1.8;
 // The line cars wait behind there: how far from the highway its middle is, how wide it is and how long its dashes are, as
-// Queensland paints them. And how long the dashes of the highway's own edge line are across the opening.
+// Australian roads have them. And how long the dashes of the highway's own edge line are across the opening.
 const int GIVES_WAY = 1;
 const int STOPS = 2;
 const float WAIT_LINE = 0.2;
