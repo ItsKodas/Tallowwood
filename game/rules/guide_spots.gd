@@ -127,6 +127,8 @@ static func _wants(state: Dictionary, what: String) -> Vector2:
 			return _by(state, ["sign"], Vector2(2.0, 2.0))
 		"crate":
 			return _by(state, [Tills.BOX], Vector2(2.0, 0.0))
+		Things.BLANK_PILE:
+			return _by(state, ["workbench"], Vector2(3.0, 3.0))
 		"help_wanted":
 			return _by(state, ["sign"], Vector2(-4.0, 2.0))
 		"bell":

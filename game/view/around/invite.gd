@@ -2,7 +2,7 @@ class_name Invite
 extends ChunkyPanel
 
 # The join code to send friends, the address and password for anyone who'd rather type those, whether the router is
-# letting them in, and Invite only. Opening this is also what starts letting friends join.
+# letting them in, and Invite only. Opening this also starts letting friends join, if they can't already.
 
 const WIDTH := 330.0
 const LOOK_SECONDS := 3.0

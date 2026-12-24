@@ -224,7 +224,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	if shack:
 		Shack.put_up(fresh)
 	if guide:
-		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack}
+		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack, "piles": true}
 	if locks:
 		fresh.merge(Unlocks.fresh())
 		fresh.discovered = {}

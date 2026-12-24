@@ -171,6 +171,10 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			_mark_nearest(state, func(id, build): return Tills.is_box(build) and not Tutorial.lists_something(state, id))
 		"stock":
 			_mark_stock(state)
+		"choose_pile":
+			_mark_nearest(state, func(_id, build): return build.what == Things.BLANK_PILE)
+		"pile_up":
+			_mark_pile_up(state)
 		"applicant":
 			at = _main.above_speaker(state.get("applicant", {}).get("id", 0))
 		"farmer":
@@ -381,7 +385,7 @@ func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
 	if _main.panel != null and _main.crafting() == null and not _main.panel is PhonePanel:
 		return
 	for build: Dictionary in state.builds.values():
-		if build.what == what and build.left > 0:
+		if Tutorial.is_a(build.what, what) and build.left > 0:
 			_point_at(build)
 			return
 	var short := Tutorial.lacks(state, Things.BUILDS[what].cost)
@@ -395,7 +399,7 @@ func _mark_build(state: Dictionary, what: String, was: Dictionary) -> void:
 	if _main.panel != null:
 		return
 	for plan: Dictionary in state.get("wanted", {}).values():
-		if plan.what == what:
+		if Tutorial.is_a(plan.what, what):
 			_point_at(plan)
 			return
 	# There's glass, but it's still on the pallet or in a crate somewhere.
@@ -593,6 +597,17 @@ func _mark_stock(state: Dictionary) -> void:
 	for id in shops:
 		storage.append_array(Tills.shop_storage(state, Zones.zone_of(state, id)))
 	_mark_nearest(state, func(id, _build): return id in storage)
+
+
+# The stockpile, once I've some of what it's for. It goes in from my backpack too, so it needn't be in my hand.
+func _mark_pile_up(state: Dictionary) -> void:
+	if _main.panel != null or _main.build_mode.is_on:
+		return
+	var goods := Tutorial.piled_goods(state)
+	if goods.any(func(item): return Carry.count(state.people[Session.me], item) > 0):
+		_mark_nearest(state, func(_id, build): return Carry.count(state.people[Session.me], Things.piled_in(build.what)) > 0 if Things.is_stockpile(build.what) and build.what != Things.BLANK_PILE else false)
+	elif not goods.is_empty() and goods[0] in ["wood", "stone", "sticks", "planks"]:
+		_mark_source(state, goods[0], {})
 
 
 func _mark_staff(state: Dictionary) -> void:

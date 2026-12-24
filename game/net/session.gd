@@ -354,11 +354,14 @@ func is_invite_only() -> bool:
 	return invite_only if is_host() or me == "" else _host_invite_only
 
 
-# Mine, kept for when I host. While I host, everyone here hears it.
+# Mine, kept for when I host. While I host, everyone here hears it. Turning it off opens the game I'm in, or friends would have a
+# Join button for nothing.
 func set_invite_only(on: bool) -> void:
 	if on == invite_only:
 		return
 	invite_only = on
+	if not on and is_host() and _link != null:
+		open_up()
 	if is_host() and _link != null:
 		_tell_everyone("invite_only", {"on": on})
 	invite_only_changed.emit()

@@ -482,9 +482,10 @@ func _delete(save: Dictionary) -> void:
 			notice.say(CANT_DELETE, {"OK": func(): pass})}, 0)
 
 
-# As the character in _asked_token. A save played only by this PC's characters is still played alone.
+# As the character in _asked_token. With Invite only off, friends can join whatever I host. Otherwise a save played only by this
+# PC's characters is still played alone.
 func _start(look: Dictionary, save: Dictionary) -> void:
-	var with_friends: bool = _way == Opening.COOP or not Session.friends_in(save.get("tokens", {}), _mine()).is_empty()
+	var with_friends: bool = _way == Opening.COOP or not Session.invite_only or not Session.friends_in(save.get("tokens", {}), _mine()).is_empty()
 	if with_friends and _way != Opening.COOP and not host(look, save, true, _asked_token):
 		with_friends = false
 	if not Session.is_in() and not host(look, save, with_friends, _asked_token):
@@ -635,7 +636,8 @@ func _on_joined(_position: Vector2, _facing: float) -> void:
 		news.say("You're %s here." % Session.me, SOON)
 	# Only people from other PCs: a save played by two of mine is still played alone.
 	var has_friends: bool = _way != Opening.COOP and not Session.friends_in(Session.tokens(), _mine()).is_empty()
-	if Session.is_host() and has_friends and not Session.is_open():
+	var is_for_friends: bool = has_friends or _way != Opening.COOP and not Session.invite_only and Session.is_saved()
+	if Session.is_host() and is_for_friends and not Session.is_open():
 		news.say(ConnectWords.NOT_OPEN, SOON * 2.0, News.ERROR)
 		_is_stuck = true
 		_until_open = OPEN_AGAIN_SECONDS
