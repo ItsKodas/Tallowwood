@@ -27,7 +27,7 @@ const ON_ITS_WAY := "The truck's already on its way."
 const NO_PARKING := "The delivery truck couldn't find room to stop. It'll come round again soon."
 const NO_PARKING_MARKED := "The delivery truck found the roadside marked No parking. Clear a stretch on the phone, or build a bay for it."
 const NO_PARKING_PATHS := "The delivery truck couldn't stop without blocking a path to the highway. Build a bay for it."
-const NO_ROOM_FOR_IT := "There was nowhere by the highway to put a pallet down. Clear two tiles near the sign, and it'll try again later."
+const NO_ROOM_FOR_IT := "There was nowhere by the highway to put a pallet down. Clear two tiles near the mailbox, and it'll try again later."
 const NO_ROOM_BY_BAY := "There was nowhere beside the delivery bay to put a pallet down. Clear two tiles beside it, and it'll try again later."
 
 var _land: WeakRef

@@ -332,6 +332,9 @@ const BUILDS := {
 		"about": "600 lumps of copper ore, for the building beside it and anything near."},
 	"sign": {"name": "Road sign", "in": "Selling", "tab": "Shopfront", "cost": {"wood": 5, "sticks": 2}, "hits": 4, "size": Vector2i(2, 1), "by_road": true,
 		"about": "Goes beside the highway, so drivers stop. Promote up to three things on it in Business to bring more in."},
+	# Came with the land, and there's only ever the one: see Mailbox.
+	"mailbox": {"name": "Mailbox", "in": "Mail", "cost": {}, "hits": 0, "size": Vector2i(1, 1), "foot": Vector2(0.42, 0.66), "by_road": true, "stays": true,
+		"about": "Wal's cabs and deliveries come to it. It can be moved, but not taken down."},
 	"prep_table": {"name": "Prep table", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 6, "wood": 2}, "hits": 3, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.7),
 		"about": "Make salads, sandwiches, wraps and fruit cups from what you grow, and dough, pies, pasties and sausage rolls. Stand at it while it's made."},
 	"fridge": {"name": "Fridge", "in": "Kitchen", "tab": "Kitchen", "cost": {"planks": 8, "glass": 1}, "hits": 4, "size": Vector2i(2, 1), "slots": 8, "only": Dishes.COLD + PRODUCE + ["loaves", "wraps", "cut_chips", "wings", "butter", "butter_dough", "plain_dough"],
@@ -708,7 +711,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "mailbox"]
 
 
 static func has_front(what: String) -> bool:
@@ -762,9 +765,14 @@ static func builds_in(category: String) -> Array:
 	return BUILDS.keys().filter(func(what): return BUILDS[what].get("tab", "") == category and not is_retired(what) and piled_in(what) == "")
 
 
-# Bought, and only ever set down from someone's hands. It has no cost, so building one would give it away.
+# Bought, and only ever set down from someone's hands, or came with the land. It has no cost, so building one would give it away.
 static func is_set_down(what: String) -> bool:
-	return BUILDS[what].has("item") and BUILDS[what].cost.is_empty()
+	return (BUILDS[what].has("item") or stays(what)) and BUILDS[what].cost.is_empty()
+
+
+# Whether it can only be moved, and never taken down.
+static func stays(what: String) -> bool:
+	return BUILDS[what].get("stays", false)
 
 
 static func is_retired(what: String) -> bool:
