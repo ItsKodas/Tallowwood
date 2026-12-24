@@ -18,8 +18,9 @@ func test_every_tool_has_its_moves(t):
 	for tool in Things.TOOLS + [Things.HAMMER]:
 		t.ok(Moves.SWINGS.has(tool) and Moves.AT_REST.has(tool), tool)
 		t.ok(Moves.SWINGS[tool].has(Moves.LANDS), "%s lands when the work's done" % tool)
+	# Milling's seen by the mill's stone turning.
 	for word in Messages.WORK:
-		t.ok(word in ["", Messages.THINKS] or Moves.SWINGS.has(word), word)
+		t.ok(word in ["", Messages.THINKS] + Messages.MILLING or Moves.SWINGS.has(word), word)
 
 
 # A foot on the ground stays there while they go over it, and never goes under it.

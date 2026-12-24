@@ -330,8 +330,9 @@ func test_taking_down_gives_it_all_back(t):
 		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
-		# What is carried as itself comes back as that, not as what it cost.
-		var back: Dictionary = {Things.BUILDS[what].item: 1} if Things.BUILDS[what].has("item") else Things.BUILDS[what].cost
+		# What is carried as itself comes back as that, not as what it cost. A bell's never carried, so it's its planks.
+		var is_itself: bool = Things.BUILDS[what].has("item") and what != "bell"
+		var back: Dictionary = {Things.BUILDS[what].item: 1} if is_itself else Things.BUILDS[what].cost
 		for item in back:
 			t.eq(all_of(item), back[item], "%s back from the %s" % [item, what])
 
@@ -478,7 +479,10 @@ func test_a_save_carries_on_exactly(t):
 	build(SAM, "shelves", Vector2i(24, 6))
 	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
 	var again := Homestead.new(kept.state, kept.today)
-	t.ok(again.state == land.state, "")
+	# Nobody's still being picked up or thrown.
+	var live := land.state.duplicate(true)
+	live.people[SAM].erase("lark")
+	t.eq(again.state, live, "")
 	t.eq(again.request(SAM, "get_up", {}), Homestead.NONSENSE, "until they've said where they are")
 
 

@@ -182,15 +182,17 @@ func test_put_back_into_a_full_fridge(t):
 	land.set_build(fridge, {"slots": slots})
 	for i in 2:
 		land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"})
-	# Filled up meanwhile with what was made today, but for room for one plate. Yesterday's doesn't go on today's stack.
+	# Filled up meanwhile with what was made today, but for room for one plate. Yesterday's goes on today's stack, as yesterday's.
 	var fruit := {"item": "fruit_cup", "count": 20}
-	land.set_build(fridge, {"slots": [fruit, fruit, fruit, {"item": "garden_salad", "count": 20}, fruit, fruit, fruit, null]})
+	var most := Bag.stack_of("garden_salad")
+	land.set_build(fridge, {"slots": [fruit, fruit, fruit, {"item": "garden_salad", "count": most - 1, "day": Ages.today}, fruit, fruit, fruit, fruit]})
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
 	t.eq([land.state.people[SAM].plates, land.state.people[SAM].old_plates], [["garden_salad"], []], "yesterday's went back")
+	t.eq(Bag.lots_of(land.state.builds[fridge].slots[3]), [{"day": Ages.today - 1, "count": 1}, {"day": Ages.today, "count": most - 1}], "one of yesterday's in the stack")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "and today's has nowhere to go")
 	t.eq(land.state.people[SAM].plates, ["garden_salad"], "")
 	t.eq(night(), 2, "yesterday's, back in the fridge, and today's in my hands")
-	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup"), rotten_in(fridge)], [20, 120, 1], "")
+	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup")], [most - 1, 140], "all of today's in the fridge keep")
 	_reset()
 
 

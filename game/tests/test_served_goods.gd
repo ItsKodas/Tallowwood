@@ -317,8 +317,8 @@ func test_a_save_mid_queue_loses_no_goods(t):
 	t.eq([Bag.count(land.state.builds[crate].slots, "wood"), land.today.get("gave_up", 0)], [20, 0], "")
 
 
-# The spec's anti-goal: a fresh till of each kind, built for real and never touched in Y, sells.
-func test_every_fresh_till_sells_with_nobody_touching_y(t):
+# A fresh till of each kind, built for real, sells nothing until someone says what, and that's all it needs.
+func test_every_fresh_till_sells_once_told_what(t):
 	for what in ["counter", "bell", "honesty_box"]:
 		start()
 		clear_land()
@@ -330,7 +330,11 @@ func test_every_fresh_till_sells_with_nobody_touching_y(t):
 		give(SAM, {"wood": 10})
 		land.request(SAM, "store_all", {"id": crate})
 		var till := put_bell(Vector2i(24, 4)) if what == "bell" else build(SAM, what, Vector2i(24, 4))
-		t.ok(not land.state.builds[till].has("till"), "%s: no till key" % what)
+		t.eq(land.state.builds[till].till, Tills.only([]), "%s: nothing yet" % what)
+		buyer(["wood"], 2)
+		drive(60.0)
+		t.eq([paid(), land.traffic.vehicles], [0, []], "%s: so nobody stops" % what)
+		t.eq(land.request(SAM, "till_sells", {"id": till, "what": "wood", "is_on": true}), "", "%s: told" % what)
 		land._spots[SAM] = Dishes.behind(land.state, land.state.builds[till]) if what != "honesty_box" else Plot.middle_of(land.state.builds[till]) + Vector2(0.0, 1.5)
 		buyer(["wood"], 2)
 		drive_until(func(): return land.state.builds[till].get("ticket") != null or paid() > 0)

@@ -12,7 +12,11 @@ func test_every_new_thing_has_a_picture(t):
 		t.ok(item in Things.STORABLE, "%s can be stored" % item)
 		if item not in names:
 			names.append(item)
-	for name in names:
+	for item in names:
+		# Pastries and thunder eggs share a picture for each shape, painted in their own colours (see Icons.texture).
+		var egg := ThunderEggs.about(item)
+		var name: String = "pastry_" + Pastries.parts_of(item).shape if Pastries.is_pastry(item) else item if egg.is_empty() else "egg_pair" if egg.is_pair else "egg_half"
+		t.eq(Icons.texture(item).get_image().get_width(), IconPictures.SIZE + 2, "%s has the edge round it" % item)
 		t.ok(IconPictures.PICTURES.has(name), "%s is drawn" % name)
 		if not IconPictures.PICTURES.has(name):
 			continue
@@ -21,5 +25,5 @@ func test_every_new_thing_has_a_picture(t):
 		for row in rows:
 			t.eq(row.length(), IconPictures.SIZE, "%s rows are eleven wide" % name)
 			for letter in row:
-				t.ok(letter == "." or IconPictures.COLORS.has(letter), "%s: %s is a color" % [name, letter])
-		t.eq(Icons.texture(name).get_image().get_width(), IconPictures.SIZE + 2, "%s has the edge round it" % name)
+				# The digits, and an egg's w, are what's painted.
+				t.ok(letter == "." or IconPictures.COLORS.has(letter) or name != item and letter in ["1", "2", "3"], "%s: %s is a color" % [name, letter])

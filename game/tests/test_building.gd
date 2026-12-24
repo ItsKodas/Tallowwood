@@ -347,7 +347,12 @@ func test_a_save_with_a_building(t):
 	raise("door", wall)
 	draw("stone_floor", here + Vector2i(2, 0))
 	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
-	t.ok(Carpentry.is_sound(kept.state) and Homestead.new(kept.state, kept.today).state == land.state, "")
+	# Nobody's still being picked up or thrown.
+	var live := land.state.duplicate(true)
+	for person in live.people.values():
+		person.erase("lark")
+	t.ok(Carpentry.is_sound(kept.state), "")
+	t.eq(Homestead.new(kept.state, kept.today).state, live, "just as it was")
 	t.ok(Carpentry.is_sound({}), "nor is one from before there were any a problem")
 	for broken in [{"floors": []}, {"floors": {CELL: {"what": "timber_wall", "drew": "", "built": ""}}}, {"floors": {CELL: 3}}, {"walls": {here: land.state.walls[wall]}},
 		{"walls": {"x": land.state.walls[wall]}}, {"walls": {wall: {"what": "window", "drew": "", "built": ""}}}, {"plans": 3}]:
@@ -355,7 +360,7 @@ func test_a_save_with_a_building(t):
 	kept.state.plans.merge({wall: {"what": "door"}, Vector2i(-40, 3): {"what": "door", "by": SAM}, "x": 4})
 	kept.state.wanted = {1: {"what": "igloo", "cell": CELL, "turn": 0, "by": SAM}, 2: {"what": "crate", "cell": Vector2i(-4, 0), "turn": 0, "by": SAM}}
 	t.ok(Carpentry.is_sound(kept.state), "odd plans don't stop it opening")
-	t.eq(Homestead.new(kept.state, kept.today).state, land.state, "they're just dropped")
+	t.eq(Homestead.new(kept.state, kept.today).state, live, "they're just dropped")
 
 
 func test_dragging_past_the_ends_of_the_land(t):

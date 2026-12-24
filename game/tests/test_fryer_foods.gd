@@ -112,7 +112,7 @@ func test_lives_and_best_places(t):
 func test_fridge_takes_cold_food_only(t):
 	kitchen()
 	var have := {}
-	for item in Things.BUILDS.fridge.only:
+	for item in Storing.items_for("fridge"):
 		have[item] = true
 	var want := {}
 	for item in Dishes.COLD:
@@ -122,7 +122,7 @@ func test_fridge_takes_cold_food_only(t):
 			want[item] = true
 	t.eq(have.keys().filter(func(i): return not want.has(i)), [], "nothing extra")
 	t.eq(want.keys().filter(func(i): return not have.has(i)), [], "nothing missing")
-	t.eq(Things.BUILDS.fridge.only.size(), have.size(), "none twice")
+	t.eq(Storing.items_for("fridge").size(), have.size(), "none twice")
 	t.ok(not have.has("hot_chips") and not have.has("chicken_wings"), "no hot food")
 	land.set_person(SAM, {"bar": Bag.starting_bar()})
 	give(SAM, {"hot_chips": 2})

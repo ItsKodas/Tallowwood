@@ -116,5 +116,6 @@ func test_armfuls_sit_between_the_hands(t):
 			t.ok(absf(middle.x) < 0.03, "%s x%d centred across: %.3f" % [item, count, middle.x])
 			t.ok(box.size.x <= 0.52 and box.size.z <= 0.36, "%s x%d fits the arms: %s" % [item, count, box.size])
 			t.ok(box.position.y >= PersonLook.BOTTOM - 0.01, "%s x%d sits on the hands" % [item, count])
-			t.ok(box.size.y > 0.03, "%s x%d can be seen" % [item, count])
+			# One copper sheet's thinner than that, but it's flat out in both hands.
+			t.ok(box.size.y > 0.03 or box.size.x * box.size.z > 0.08, "%s x%d can be seen" % [item, count])
 			t.ok(box.end.y <= PersonLook.BOTTOM + 0.42, "%s x%d stays below the face: %.2f" % [item, count, box.end.y])

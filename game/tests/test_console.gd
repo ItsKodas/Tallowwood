@@ -103,7 +103,7 @@ func test_give_puts_things_in_my_bag(t) -> void:
 	t.eq(Carry.count(land.state.people[SAM], "stone"), Bag.stack_of("stone"))
 	ConsoleCommands.run(land, "give hoe", SAM)
 	t.eq(Carry.count(land.state.people[SAM], "hoe"), 1, "tools come one at a time")
-	t.eq(ConsoleCommands.completions("give pla", Homestead.start(7)), ["give planks"])
+	t.eq(ConsoleCommands.completions("give pla", Homestead.start(7)), ["give plain_dough", "give planks"])
 	t.ok(ConsoleCommands.run(land, "give planks lots", SAM).begins_with("give planks needs a number"))
 	t.ok(ConsoleCommands.run(land, "give planks 0", SAM).begins_with("give planks needs a number"))
 	t.ok(ConsoleCommands.run(land, "give gold", SAM).begins_with("give what?"))

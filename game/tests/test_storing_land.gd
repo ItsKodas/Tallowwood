@@ -128,7 +128,7 @@ func test_a_chip_on_130_crates_sets_them_all(t):
 	for i in 130:
 		crates.append(put("crate", Vector2i(10 + i % 13 * 2, 20 + i / 13 * 2)))
 	var bodies := StorageApp.requests_for(crates, {"tag": "Food", "item": "", "is_on": true})
-	t.eq(bodies.size(), 2, "")
+	t.eq(bodies.size(), ceili(130.0 / Storing.MOST_AT_ONCE), "")
 	for body in bodies:
 		t.eq(land.request(SAM, "takes", body), "", "")
 	t.ok(crates.all(func(id): return land.state.builds[id].get("takes", {}).get("tags") == ["Food"]), "all 130 take Food")
