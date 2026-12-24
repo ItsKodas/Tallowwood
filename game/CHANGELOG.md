@@ -3,17 +3,41 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
-## Next version
+## 0.15.0 (24 December 2026)
+
+Friends can join from the start, food stacks whatever its age, and an arrow shows you to your deliveries.
+
+**Playing together**
 
 - With Invite only off, friends can click Join on you in any game you host, from the moment it starts. New games, and saves no
   friend had played yet, used to stay closed until you opened Invite friends. Invite only stays how you left it.
-- The first-days guide has a step on stockpiles, after your first sale: build one, choose what goes in it and fill it up. Guides
-  already going carry on from where they are.
+
+**Food**
+
 - Food stacks together whatever its age. A stack shows how long the first of it to go off has left, and taking some always takes
   the oldest first, from any of your stacks. Only the part that's gone off turns rotten. Food you made yourself still stacks
   apart from bought food.
+
+**Deliveries**
+
+- When a delivery comes, an arrow points to it and a task at the top left says what to collect and how, until the pallet's empty.
+  Hide puts it away till the next one.
+- Staff don't order more seeds while their last delivery's still waiting, so pallets don't pile up. When it's holding up the next
+  order, farmhands put what's left on it in storage. The Farming app says when they're waiting on it.
+
+**The mine and metal**
+
+- Copper can be researched once one of you has taken a cab to the old mine and heard Wal out. Once is enough for everyone. If you've
+  already met Wal or researched Copper, nothing changes.
+- From the second chapter, a passing driver might pull in to tell you about the mine, and later to ask where they can leave good
+  scrap. Customers bring it up now and then too, until you've done it.
+
+**Staff and the guide**
+
 - Staff still make way for you at a till, but if you've stood there for 10 seconds without doing anything they'll nudge you a step
   aside and get on with it. Moving, serving or making something keeps your spot.
+- The first-days guide has a step on stockpiles, after your first sale: build one, choose what goes in it and fill it up. Guides
+  already going carry on from where they are.
 
 ## 0.14.0 (24 December 2026)
 
