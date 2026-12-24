@@ -1,6 +1,6 @@
 # Cosier starting buildings
 
-*Not approved yet. The look is picked. Nothing is in the game.*
+*Approved by the owner on 25 December 2026, and built the same day.*
 
 ## What the owner asked for
 

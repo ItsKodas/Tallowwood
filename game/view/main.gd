@@ -400,6 +400,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.heard_at
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
+	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
@@ -1673,6 +1674,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.ground_changed()
 			"soil":
 				_fields.change(change.cell)
+				_houses.ground_changed()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
@@ -1750,6 +1752,7 @@ func _on_changed(change: Dictionary) -> void:
 					for cell in Plot.cells_of(change.build):
 						_fields.change(cell)
 				_builds.change(change.id)
+				_houses.ground_changed()
 				_strings.post_changed(change.id)
 				_signs_are_old = true
 				folks.build_changed(change.id, change.build)

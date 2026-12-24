@@ -134,6 +134,10 @@ var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_
 var _room_of := {}
 var _lit := {}
 var _window_glow := WindowGlow.new()
+var _foot := WallFoot.new()
+var _has_new_ground := false
+# Whether nothing's built on a tile. Main sets it.
+var is_clear_ground := func(_cell: Vector2i) -> bool: return true
 # A lamp this bright lights a room in full, in this many steps, so the picture's hardly ever made again.
 const LIT_BY := 1.1
 const LIT_STEPS := 8.0
@@ -146,6 +150,7 @@ var _shades: MultiMeshInstance3D
 
 func _init() -> void:
 	add_child(_sunbeams)
+	add_child(_foot)
 	_shades = many(PieceLook.hatch_shade(), self)
 	_shades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
@@ -163,6 +168,12 @@ func show_all(state: Dictionary) -> void:
 func change() -> void:
 	_is_old = true
 	_has_new_walls = true
+	_has_new_ground = true
+
+
+# Something's been built or taken away, or soil's been dug, so what's at the foot of a wall may have to go or come back.
+func ground_changed() -> void:
+	_has_new_ground = true
 
 
 func _show_roofed() -> void:
@@ -295,6 +306,9 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_fill()
 	elif _roofs_day != _state.get("day", 0):
 		_age_roofs()
+	if _has_new_ground:
+		_has_new_ground = false
+		_foot.change(_state, is_clear_ground)
 	if _has_new_chimneys and Chimneys.where(_state, aloft) != _chimneys:
 		_put_chimneys()
 		_show_roofs()
