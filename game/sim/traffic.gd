@@ -49,7 +49,7 @@ const PUSHES_IN := 0.5
 const EDGES_OUT_AFTER := 10.0
 # The longest one stopped by the road waits for Wal's cab in front of it: a little more than one cab ever stands, so one cab
 # after another can't keep it there.
-const WAITS_FOR_CAB := 100.0
+const WAITS_FOR_CAB := 110.0
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
