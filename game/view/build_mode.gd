@@ -3,12 +3,12 @@ extends Node
 
 # B: building from above. Whatever I put down is a plan first, and my character walks over and builds it as soon as it can. The camera roams the land on the walking keys, or by dragging with the right
 # button, while the Pan keys (the arrows) walk my character. That's Swap with walking, on to start with; turned off in
-# Settings → Controls, it's the other way round. The tray stays open until B or Esc. With nothing picked from the tray, clicking and dragging select. It never pauses the game.
+# Settings → Controls, it's the other way round. The tray stays open until B or Esc. With nothing picked from the tray, a click selects, and a drag moves a thing or selects a box. It never pauses the game.
 
 signal opened
 signal closed
 
-# Nothing from the tray, or something picked from it: clicking and dragging select, or put it down.
+# Nothing from the tray, so a click selects and a drag moves a thing or draws a box, or something picked from it to put down.
 const PLACE := "place"
 const ROOF := "roof"
 # Tiles a second the camera roams.
@@ -18,6 +18,7 @@ var is_on := false
 var tool := PLACE
 # Where the camera looks, on the ground.
 var eye := Vector2.ZERO
+# Looking straight down, till I leave. It always opens in the view I'm playing in.
 var top_down := false
 # Follow me: the camera stays on my character as it walks, until I pan away.
 var follows := false
@@ -33,7 +34,6 @@ var _is_panning := false
 
 func _init(main: Main) -> void:
 	_main = main
-	top_down = ViewSettings.load_build_top_down(main.settings_path)
 	follows = ViewSettings.load_build_follow(main.settings_path)
 
 
@@ -53,6 +53,7 @@ func open() -> void:
 	_main.hands.stop()
 	_main.hands.let_go()
 	is_on = true
+	top_down = false
 	eye = _main.folks.spot
 	_main.folks.keys.take(self)
 	_main.folks.lets_walk = self
@@ -136,7 +137,6 @@ func set_follow(on: bool) -> void:
 
 func toggle_top_down() -> void:
 	top_down = not top_down
-	ViewSettings.save_build_top_down(top_down, _main.settings_path)
 
 
 # Build mode's keys. Turning and zooming the picture work as ever, and so do turning, spinning and freely placing what I'm

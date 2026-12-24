@@ -161,8 +161,8 @@ unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
-With nothing picked from the tray, a click or a drag selects instead (`Hands._step_select()`), and dragging what's selected
-plans a move.
+With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
+what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
 
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.

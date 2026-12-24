@@ -329,12 +329,9 @@ func test_indoors_doesnt_limit_pointing(t):
 	t.ok(not main._houses.inside.is_empty(), "indoors")
 	t.ok(not main._houses.can_point_at(away + Vector2i.ONE), "another roofed room can't be pointed into")
 	press(KEY_B)
-	for i in 300:
-		if main._houses.shut == 0.0:
-			break
-		await frames(1)
+	await frames(10)
 	t.ok(main._houses.can_point_at(away + Vector2i.ONE) and main._houses.can_point_at_wall(Edges.of_cell(away) + Vector2i(1, 0)), "in build mode it can")
-	t.eq([main._houses.inside, main._houses.shut], [{}, 0.0], "and the room I'm in doesn't darken or cut away")
+	t.eq([main._houses.inside.is_empty(), main._houses.shut], [false, 1.0], "and the room I'm in looks as it does while I play")
 	close_main()
 
 

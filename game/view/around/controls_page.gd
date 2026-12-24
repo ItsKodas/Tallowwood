@@ -24,7 +24,7 @@ const FIXED := [
 	["Right drag", "look around in build mode", "In build mode, drag with the right button to move the view"],
 	["Wheel", "the hotbar; Ctrl + wheel zooms", "Pick from the hotbar. Hold Ctrl and scroll to zoom"],
 	["Ctrl / Shift + click", "10, 100, or both for 1,000", "Click for 10 at once, Shift for 100, or both for 1,000"],
-	["Shift + drag", "a line; Ctrl + Shift an area", "Drag to draw a line or water a row. Ctrl + Shift for an area"],
+	["Shift + drag", "a line; Ctrl + Shift an area", "Drag to draw a line or water a row. Ctrl + Shift for an area. With nothing picked in build mode, it draws a box"],
 	["Shift + click a stack", "send it across", "Send a whole stack to the other side"],
 	["Ctrl + Z", "undo", "Take back the string you just hung"],
 	["Enter", "yes", "Say yes to what's asked"],

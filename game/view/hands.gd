@@ -55,8 +55,10 @@ const ON_JOBS := "On your jobs"
 # Dragging what's picked out when it can't move on its own.
 const SELECT_WHAT_ITS_ON := "Select what it's on to move it"
 const SOIL_STAYS := "Soil stays where it is"
-# Over what's picked out, so dragging it is something you find.
+# Over anything that moves when it's dragged, so dragging it is something you find.
 const DRAG_TO_MOVE := "Drag to move"
+# With one thing picked out, so a crowded storeroom can still be boxed.
+const SHIFT_FOR_A_BOX := "Shift and drag for a box"
 # On anything that's only planned.
 const RIGHT_CANCELS := "Right click to cancel it"
 const ONLY_PLANNED := ["plans", "wants", "moves"]
@@ -234,6 +236,8 @@ var _planning := -1
 # them, change, and for whichever land it was worked out for.
 var _outlines := {}
 var _outlines_are_old := true
+# What's in them, as Shifting.moving gives it, worked out with them.
+var _busy := {"ids": {}, "ats": {}, "cells": {}}
 var _outlines_for := {}
 # Moving one build as its ghost, from what's picked out.
 var _moves_held := false
@@ -275,7 +279,7 @@ var _outline_marks: Array[MeshInstance3D] = []
 var _outlines_placing := false
 # Where the till I'm placing is, and the storage it would sell from there.
 var _would_sell := [{}, []]
-var _off_paint := StandardMaterial3D.new()
+var _off_paint := corner_paint(MARK_OFF)
 # A drag of driveway, Shift for a line and Ctrl+Shift for a rectangle: the tile it began on, or null.
 var _lay_from: Variant = null
 var _lay_area := false
@@ -286,13 +290,15 @@ var _is_plan := false
 # What the tanks catch the rain off, from _catches, and what it was for.
 var _caught := {}
 var _catch_key: Variant = null
-var _tank_paint := StandardMaterial3D.new()
+var _tank_paint := corner_paint(MARK)
 # The sides it can be used from.
 var _sides := SideMarks.new()
 var _ghost_paint := ShaderMaterial.new()
-var _mark_paint := StandardMaterial3D.new()
+var _mark_paint := corner_paint(MARK)
 # Whether a click while hanging keeps the hook I started from, for a fan of strings. Ctrl, unless a test says otherwise.
 var holds_start := func() -> bool: return Input.is_key_pressed(KEY_CTRL)
+# Whether a drag draws a box even from on top of something that would move. Shift, unless a test says otherwise.
+var draws_a_box := func() -> bool: return Input.is_key_pressed(KEY_SHIFT)
 # The hook the next string starts from, or null before the first click.
 var _hang_from: Variant = null
 # The strings I've hung since picking up the lights, newest last, so Backspace can take them back.
@@ -313,7 +319,6 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_screen = screen
 	ground_under = screen.on_ground
 	_ghost_paint.shader = preload("res://view/ghost.gdshader")
-	_mark_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var corners := Blocks.new()
 	for x in [-1.0, 1.0]:
 		for z in [-1.0, 1.0]:
@@ -322,10 +327,7 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	_mark.mesh = corners.mesh()
 	_mark.material_override = _mark_paint
 	_far_mark.mesh = _mark.mesh
-	var far_paint := StandardMaterial3D.new()
-	far_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	far_paint.albedo_color = MARK_FAR
-	_far_mark.material_override = far_paint
+	_far_mark.material_override = corner_paint(MARK_FAR)
 	var lit := Blocks.new()
 	lit.box(Vector3(0.0, 0.06, 0.0), Vector3(1.0, 0.01, 1.0), MARK)
 	_box_mark.mesh = lit.mesh()
@@ -340,10 +342,6 @@ func _init(folks: Folks, screen: PixelScreen, wild: WildLand, houses: Houses) ->
 	corners_too.material_override = _tank_paint
 	corners_too.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_box_mark.add_child(corners_too)
-	_tank_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tank_paint.albedo_color = MARK
-	_off_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_off_paint.albedo_color = MARK_OFF
 	_ghost.material_override = _ghost_paint
 	_edge.material_override = Blocks.picked()
 	_ring.mesh = ring_mesh(Homestead.BUILD_REACH)
@@ -568,7 +566,8 @@ func _hold_middle() -> void:
 
 
 func can_tilt() -> bool:
-	var down := sets_down()
+	# In build mode nothing in my hand is set down, and Shift draws a box.
+	var down := "" if in_build else sets_down()
 	return mode in [PLACING, MOVING] and Things.can_go_anywhere(what) or down != "" and Things.can_go_anywhere(down)
 
 
@@ -979,8 +978,8 @@ func _adds_jobs() -> bool:
 	return in_build and worker != null
 
 
-# In build mode with nothing picked: a click picks out one thing, a drag picks out a box or, from what's picked out, plans
-# its move. Roof opens the roof panel instead.
+# In build mode with nothing picked: a click picks out one thing, and a drag moves what it starts on or, from open ground,
+# picks out a box. Roof opens the roof panel instead.
 func _step_build_tool() -> void:
 	if build_tool == BuildMode.ROOF:
 		clear_selection()
@@ -1057,8 +1056,16 @@ func _step_select() -> void:
 		_press_under = _thing_at_pointer()
 		_is_press_on_held = _is_on_held(_press_under, cell)
 	if _drag == PRESSED and _is_pressed and _pointer.distance_to(_press_at) > DRAGS_FROM:
-		if _is_press_on_held:
+		var is_box: bool = draws_a_box.call()
+		if _is_press_on_held and not is_box:
 			_start_shift()
+		elif _drags_at_once(_press_under) and not is_box:
+			# Picked out as a click would, so there's no need to click it first.
+			_hold(Selection.still_there(Session.state, Selection.of_one(_press_under.kind, _press_under.key)))
+			_start_shift()
+		elif _press_under.get("kind") in ["builds", "pieces"] and Selection.still_there(Session.state, Selection.of_one(_press_under.kind, _press_under.key)).is_empty():
+			# Gone since I pressed on it, so there's nothing to drag.
+			_drag = WAITING
 		else:
 			clear_selection()
 			_drag = BOXING
@@ -1192,7 +1199,7 @@ func _thing_at_pointer() -> Dictionary:
 	if string != 0:
 		return {"kind": "strings", "key": string}
 	var is_open := _houses.open_all
-	var roof: Variant = _house_under_pointer(is_open) if _houses.inside.is_empty() and piece_at_pointer(false, true) == null else null
+	var roof: Variant = _house_under_pointer(is_open) if (is_open or _houses.inside.is_empty()) and piece_at_pointer(false, true) == null else null
 	if roof != null and state.roofs.has(roof) and not is_open:
 		return {"kind": "roofs", "key": roof}
 	var found := _build_at_pointer(func(_build): return true)
@@ -1228,6 +1235,7 @@ func _outlines_now() -> Dictionary:
 	if not _outlines_are_old and is_same(_outlines_for, state):
 		return _outlines
 	_outlines = Shifting.landing(state)
+	_busy = Shifting.moving(state)
 	# What rides holds no land where it's going, but its outline's there to click.
 	for id in state.get("moves", {}):
 		var move: Dictionary = state.moves[id]
@@ -1312,7 +1320,32 @@ func _point_out_under(cell: Vector2i) -> void:
 		words += "\n" + _del_words(Rect2i())
 		if _drag == "" and _can_drag():
 			words += "\n" + DRAG_TO_MOVE
+			if _held.box == Rect2i():
+				words += "\n" + SHIFT_FOR_A_BOX
+	elif _drag == "" and color != MARK_OFF and _drags_at_once(under) and not _is_moving(under):
+		words += "\n" + DRAG_TO_MOVE
 	note = words
+
+
+# Whether this is in a planned move already, so it can't be planned another.
+func _is_moving(under: Dictionary) -> bool:
+	if Session.state.get("moves", {}).is_empty():
+		return false
+	_outlines_now()
+	return _busy["ids" if under.kind == "builds" else "ats"].has(under.key)
+
+
+# Whether dragging this moves it without a click first: something built that isn't a path or driveway, a wall, a window or a
+# door. Dragging from a floor or a path draws a box, or there'd be nowhere in a building to start one, and so does
+# dragging from what isn't built yet or can't move on its own.
+func _drags_at_once(under: Dictionary) -> bool:
+	var state := Session.state
+	match under.get("kind", ""):
+		"builds":
+			return state.builds.has(under.key) and state.builds[under.key].left <= 0 and not Things.lies_flat(state.builds[under.key].what)
+		"pieces":
+			return not Edges.is_cell(under.key)
+	return false
 
 
 # Whether what's picked out is the kind that moves when it's dragged: built things and pieces, not a roof, a string, soil,
@@ -1369,7 +1402,7 @@ func _let_go_of_box() -> void:
 		worker.jobs.add_batch(Session.state, Selection.to_build(Session.state, box), _folks.spot)
 
 
-# Pressed on what's picked out and dragged: one build follows the pointer as its ghost, and anything else goes whole tiles.
+# Dragging what's picked out, or what the press picked out: one build follows the pointer as its ghost, and anything else goes whole tiles.
 # A roof, a string, soil or a planned move picked out on its own doesn't move.
 func _start_shift() -> void:
 	var state := Session.state
@@ -2390,13 +2423,21 @@ func _show_tile_marks(marks: Array) -> void:
 			one.material_override = paint
 
 
+# For the corner marks, which stay one size however far the mark's stretched. See corners.gdshader.
+static func corner_paint(color: Color) -> ShaderMaterial:
+	var out := ShaderMaterial.new()
+	out.shader = preload("res://view/corners.gdshader")
+	out.set_shader_parameter("tint", color)
+	return out
+
+
 func _put_mark(rect: Rect2i, color: Color) -> void:
 	var middle := Plot.middle(rect)
 	_mark.visible = true
 	_mark.position = Vector3(middle.x, 0.0, middle.y)
 	_mark.rotation.y = 0.0
 	_mark.scale = Vector3(rect.size.x, 1.0, rect.size.y)
-	_mark_paint.albedo_color = color
+	_mark_paint.set_shader_parameter("tint", color)
 
 
 # Placing.
@@ -2769,7 +2810,7 @@ static func _name_of(build: Dictionary) -> String:
 	return Things.some(build.slots[0].item, build.slots[0].count) if Things.is_pile(build.what) else Things.BUILDS[build.what].name
 
 
-# Planning where one build goes, by its ghost: dragged from what's picked out, letting go plans its move there, or does
+# Planning where one build goes, by its ghost: dragged in build mode, letting go plans its move there, or does
 # nothing back where it is. Taken hold of otherwise, a click plans it.
 func _step_moving() -> void:
 	if not Session.state.builds.has(moving):
@@ -2890,7 +2931,11 @@ func hook_at_pointer() -> Variant:
 	var best: Variant = null
 	var nearest := maxf(HOOK_GRACE * _screen.unit(), LEAST_GRACE)
 	for hook in hooks_in_reach(SEES_HOOKS_WITHIN):
-		var far := _screen.on_screen(hook_spot(Session.state, hook)).distance_to(_pointer)
+		var spot := hook_spot(Session.state, hook)
+		var far := _screen.on_screen(spot).distance_to(_pointer)
+		# A wall that's dropped out of the way counts from what's left of it as well, as its hook's up in empty air.
+		if hook is Vector2i and _houses.is_clear(hook):
+			far = minf(far, _screen.on_screen(Vector3(spot.x, PieceLook.LOW, spot.z)).distance_to(_pointer))
 		if far < nearest:
 			best = hook
 			nearest = far

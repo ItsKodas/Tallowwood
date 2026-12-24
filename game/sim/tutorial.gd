@@ -101,7 +101,7 @@ static var STEPS: Array[Dictionary] = [
 	{"id": "work", "title": "Let them work", "about": "They do whatever's needed. Staff, in Business {business}, has their job and hours.", "tasks": [
 		{"id": "working", "words": "See them get started", "mark": {"does": "staff"}},
 		{"id": "worked", "words": "Give them half an hour at it", "needs": ["working"], "mark": {"does": "staff"},
-			"tip": "In your backpack {backpack}, {Ctrl} + click sends a stack to the hotbar, or back."}]},
+			"tip": "In your backpack {backpack}, {Shift} + click sends a stack to the hotbar, or back."}]},
 	{"id": "kitchen", "title": "Set up a kitchen", "about": "Salads are made at a prep table, kept in a fridge and sold at a bell.", "tasks": [
 		{"id": "bell", "words": "Build a service bell, from Kitchen", "mark": {"does": "build", "what": "bell"}},
 		{"id": "prep_table", "words": "Build a prep table near the bell", "mark": {"does": "build", "what": "prep_table"},
@@ -754,7 +754,7 @@ static func _hand_line(state: Dictionary, items: Array, name: String) -> String:
 	if items.any(func(item): return Bag.count(me.get("bar", []), item) > 0):
 		return ""
 	if items.any(func(item): return Bag.count(me.get("pack", []), item) > 0):
-		return "It's in your backpack {backpack}. {Ctrl} + click sends it to the hotbar."
+		return "It's in your backpack {backpack}. {Shift} + click sends it to the hotbar."
 	# There's always more wood and stone, and the guide points out where.
 	if items == STOCK or is_carried(state, items):
 		return ""

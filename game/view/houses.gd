@@ -12,7 +12,7 @@ const DOORWAY := 0.15
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 # How many seconds it takes for the roof and the walls in front to go as I come in, and to come back.
 const DARKENS_IN := 0.55
-# Where I'm taken to be while every building's open: nowhere, so no room closes round me.
+# Where I'm taken to be looking straight down, or choosing a roof in build mode: nowhere, so no room closes round me.
 const NOWHERE := Vector2(-99.0, -99.0)
 const LIGHTENS_IN := 0.7
 # How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
@@ -63,13 +63,15 @@ var _has_new_walls := false
 # The roofed building I'm in, or {} outdoors. Its roof goes as I come in, and shut is how far that's got, from 0 to 1.
 var inside := {}
 var shut := 0.0
-# In build mode every building is open: the roofs are hidden, though they still keep the sun off, every floor and wall
-# can be pointed at, and the room I'm in doesn't darken or cut away round me.
+# In build mode every building is open: the roofs are hidden, though they still keep the sun off, and every floor and wall
+# can be pointed at. The room I'm in looks as it does the rest of the time.
 var open_all := false:
 	set(value):
 		if open_all != value:
 			open_all = value
 			_show_roofs()
+# While they're open like that, the walls in front of every roofed room are low too, as in the one I'm in.
+var _opens_all := false
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
 var _goes_to := {}
 var _has_come := false
@@ -211,8 +213,9 @@ static func short_of_wall(state: Dictionary, from: Vector2, to: Vector2) -> Vect
 	return to
 
 
-# Once a frame. people is where everyone is who could open a door.
-func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
+# Once a frame. people is where everyone is who opens any door they come to. through is {door: [where]} for those who only open the
+# one they're going through.
+func step(seconds: float, me: Vector2, people: Array, daylight := {}, through := {}) -> void:
 	# Which walls are in front changes when the camera turns.
 	if _turn != Iso.turn:
 		_turn = Iso.turn
@@ -223,17 +226,25 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_show_roofed()
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
-	# Looking down there's nothing in front to see through, so nothing's cut away either.
-	if open_all or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0:
+	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
+	# choosing in build mode, or there'd be no roof to look at.
+	var is_whole := Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
+	if is_whole:
 		me = NOWHERE
+	if _opens_all != (open_all and not is_whole):
+		_opens_all = not _opens_all
+		_is_old = true
 	_go_inside(seconds, me)
 	var cell := Vector2i(me.floor())
 	if _is_old or cell != _my_cell:
 		_my_cell = cell
 		if _is_old or not _my_building.has(cell):
 			var was := _my_building
-			_my_building = building_around(cell)
-			_is_old = _is_old or was != _my_building
+			var now := building_around(cell)
+			# Kept as it was if it's the same tiles, so _open_yard needn't compare two alike each frame.
+			if was != now:
+				_my_building = now
+				_is_old = true
 	_open_yard(seconds)
 	if _is_old:
 		_is_old = false
@@ -243,11 +254,14 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)
-		var near: float = people.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
+		var comers: Array = people
+		if not through.is_empty():
+			comers = people + through.get(edge, []) + (through.get(door.other, []) if door.other != null else [])
+		var near: float = comers.reduce(func(least, spot): return minf(least, spot.distance_to(middle)), INF)
 		var is_held: bool = _state.walls.get(edge, {}).get("is_open", false)
 		# Both halves of a double door open for anyone coming to either.
 		if door.other != null:
-			near = people.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
+			near = comers.reduce(func(least, spot): return minf(least, spot.distance_to(Edges.middle(door.other))), near)
 		door.stays_shut = (door.stays_shut or door.is_held and not is_held) and not is_held and near < OPENS_WITHIN and near > GOES_THROUGH
 		door.is_held = is_held
 		var wants := 1.0 if is_held or near < OPENS_WITHIN and not door.stays_shut else 0.0
@@ -434,8 +448,13 @@ static func indoors(state: Dictionary) -> Dictionary:
 
 
 # Every floor that joins up with this one, as {cell: true}, or {} if there isn't one here.
-# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on.
+# The part of a building whose walls come down so I can see in: all of it, unless there's a roof on. In build mode, that and
+# everything with a roof.
 func building_around(cell: Vector2i) -> Dictionary:
+	if _opens_all:
+		var all := roofed(_state)
+		all.merge(building_of(_state, cell))
+		return all
 	if not inside.is_empty():
 		return inside
 	var out := building_of(_state, cell)
@@ -502,9 +521,12 @@ func can_point_at_wall(edge: Vector2i) -> bool:
 	return is_roofed == [false, false] or is_roofed != [true, true] and hides(edge, roofs)
 
 
+# As it stands: short where it's dropped out of the way.
 func mesh_at(at: Vector2i) -> Mesh:
-	var one: Dictionary = _state.plans[at] if _state.plans.has(at) else _state.walls[at]
-	return PieceLook.mesh(one.what, _joins(at, one.what))
+	var is_plan: bool = _state.plans.has(at)
+	var one: Dictionary = _state.plans[at] if is_plan else _state.walls[at]
+	var is_low := is_low_plan(at) if is_plan else is_clear(at) and PieceLook.drops(one.what)
+	return PieceLook.mesh(one.what, _joins(at, one.what), PieceLook.STAYS, is_low)
 
 
 # A finished window or door joins up with finished ones, and a planned one with those too.

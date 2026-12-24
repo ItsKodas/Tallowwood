@@ -3703,6 +3703,9 @@ func _walk(shopper: Dictionary, seconds: float) -> void:
 # What someone's carrying, as a number: goods as they're listed, then dishes from DISHES_FROM, or -1 for nothing. Past every
 # good, pastries too.
 const DISHES_FROM := 1000
+# How many tiles ahead someone's way is looked along for a door.
+const DOORS_AHEAD := 2
+const DOOR_FIELDS := 3
 
 
 # A plate off the barbecue, just under the dishes.
@@ -3767,7 +3770,35 @@ func packed() -> Dictionary:
 			var ordered: String = one.get("ordered", "")
 			var wants: String = ordered if ordered != "" else one.get("item", "")
 			rings.append_array(PackedFloat32Array([one.id, carry_code(wants), one.get("patience", 0.0), one.get("patience_of", Dishes.PATIENCE)]))
-	return {"vehicles": cars, "people": people, "grills": grills, "rings": rings}
+	return {"vehicles": cars, "people": people, "grills": grills, "rings": rings, "doors": _doors_ahead()}
+
+
+# The doors visitors and staff are about to go through, by the way each of them is going: their id, then the door's edge. A
+# door opens for them, and not for anyone who's only walking by it.
+func _doors_ahead() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var home := _home()
+	var walls: Dictionary = home.state.walls
+	for one: Dictionary in shoppers + home.staff.walkers:
+		var from := Vector2i((one.at - one.get("aside", Vector2.ZERO)).floor())
+		for next: Vector2i in one.way.slice(0, DOORS_AHEAD):
+			for edge in _edges_crossed(from, next):
+				if walls.get(edge, {}).get("what", "") == "door":
+					out.append_array(PackedFloat32Array([one.id, edge.x, edge.y]))
+			from = next
+	return out
+
+
+# The edges a step from one tile to the next goes over: across a corner, all four that meet there, as Obstacles.is_open_any has it.
+static func _edges_crossed(from: Vector2i, next: Vector2i) -> Array[Vector2i]:
+	var by := (next - from).abs()
+	if by.x + by.y == 1:
+		return [Edges.between(from, next)]
+	if by != Vector2i.ONE:
+		return []
+	var one := Vector2i(next.x, from.y)
+	var other := Vector2i(from.x, next.y)
+	return [Edges.between(from, one), Edges.between(one, next), Edges.between(from, other), Edges.between(other, next)]
 
 
 # What the road sign promotes (Promotion).
