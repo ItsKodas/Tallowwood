@@ -109,6 +109,7 @@ const THINGS := {
 # The stop's tree, a branch for each way of running a stop. A node opens what's in it (THINGS) for the whole stop once the
 # points players chip into it reach its cost times the crew (cost_crew()). after is the nodes it needs first. Its things show
 # from its chapter on. name is roughly what it's about, and shows from the start. capstone is the chapter it ends: it needs that chapter's capstone deeds, and opening it starts the next.
+# after_mine is for one that also waits till somebody's been out to the mine and heard Wal (MineState.has_heard).
 const BRANCHES := ["shop", "kitchen", "garden", "making", "yard", "comfort", "metal"]
 const NODES := {
 	"shop_1": {"name": "Service", "chapter": 1, "cost": 3, "after": []},
@@ -136,7 +137,7 @@ const NODES := {
 	"comfort_3": {"name": "Beds", "chapter": 2, "cost": 8, "after": ["comfort_2"]},
 	"comfort_4": {"name": "Picnics", "chapter": 3, "cost": 8, "after": ["comfort_2"]},
 	"comfort_5": {"name": "Festive", "chapter": 3, "cost": 24, "after": ["comfort_4", "yard_3"]},
-	"metal_1": {"name": "Copper", "chapter": 2, "cost": 10, "after": ["making_2"]},
+	"metal_1": {"name": "Copper", "chapter": 2, "cost": 10, "after": ["making_2"], "after_mine": true},
 	# Nobody gets here by one business alone.
 	"cafe": {"chapter": 3, "cost": 30, "after": ["shop_3", "kitchen_3", "garden_2", "making_2", "yard_2", "comfort_2"], "capstone": 3, "name": "The Café"},
 }
@@ -746,6 +747,7 @@ const NO_NODE := "There's no %s to research."
 const IS_OPEN := "%s is open already."
 const NOT_YET_NODE := "%s isn't in this chapter."
 const NEEDS := "%s needs %s first."
+const NEEDS_MINE := "%s needs a trip to the old mine first. Take a cab there and hear Wal out."
 const NEEDS_DEEDS := "%s needs the chapter's last deeds first: %s."
 const NO_POINTS := "No points to put in."
 const NONE_IN := "None of those points are in %s."
@@ -763,10 +765,17 @@ static func why_not(state: Dictionary, node: String, stand: Dictionary) -> Strin
 	var missing: Array = it.after.filter(func(one): return not state.get("nodes", {}).has(one))
 	if not missing.is_empty():
 		return NEEDS % [node_name(node), Things.names(missing.map(func(one): return node_name(one)))]
+	if waits_for_mine(state, node):
+		return NEEDS_MINE % node_name(node)
 	if it.has("capstone") and not is_capstone_met(state, it.capstone, stand):
 		var cap: Dictionary = CHAPTERS[it.capstone - 1]
 		return NEEDS_DEEDS % [node_name(node), ", ".join(scaled(state, cap.needs + cap.of).map(func(deed): return "%s (%s)" % [asks(state, deed), progress(state, deed, stand)]))]
 	return ""
+
+
+# Whether a node's waiting for somebody to go out to the mine.
+static func waits_for_mine(state: Dictionary, node: String) -> bool:
+	return NODES[node].get("after_mine", false) and not state.get("nodes", {}).has(node) and not MineState.has_heard(state)
 
 
 # The branch a node's on, or "" for a capstone, which is on none.

@@ -1610,6 +1610,8 @@ func _on_changed(change: Dictionary) -> void:
 			around.news.say(words, 4.0)
 	if change.do == "farmer":
 		_heard_farmer(change)
+	if change.do == "passerby" and change.has("name"):
+		around.news.say(PASSERBY_HERE % Names.first_of(change.name), 7.0, News.INFO)
 	if change.do == "unlock":
 		_heard_unlock(change)
 	if change.do == "cleared_plans" and Session.me in change.whose:
@@ -1617,7 +1619,7 @@ func _on_changed(change: Dictionary) -> void:
 		around.news.say("%s cancelled %s" % [change.by, "a plan of yours" if many == 1 else "%d of your plans" % many], 4.0)
 	if change.do == "tiers":
 		_heard_tiers(change)
-	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"]:
+	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"] or change.do == "mine" and change.field == "heard":
 		tray.deeds_changed()
 	# Only what the selection card reads: what can take away what's picked out, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "person" and change.get("name") == Session.me:
@@ -1951,6 +1953,7 @@ func _on_changed(change: Dictionary) -> void:
 
 
 const FARMER_HERE := "%s from the farm up the road is here with something for you."
+const PASSERBY_HERE := "%s has pulled in and wants a word."
 const FARMER_GAVE := "%s gave %s %s."
 
 
@@ -2285,7 +2288,7 @@ func _chat_with(far := []) -> int:
 		return 0
 	var person := hands.person_at_pointer(_highway.everyone())
 	var id := _highway.sitter_id(person) if person != null else 0
-	if build_mode.is_on and not id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state)]:
+	if build_mode.is_on and not id in [Session.state.get("applicant", {}).get("id", 0), Farmer.waiting_id(Session.state), Passerby.waiting_id(Session.state)]:
 		return 0
 	if id != 0 and not _is_near(person, RestTalk.CHATS_WITHIN):
 		far.append(id)
@@ -3248,7 +3251,7 @@ func _what_now() -> Array:
 	var chat := _chat_with(far)
 	if chat != 0 and chat == Session.state.get("applicant", {}).get("id", 0):
 		return [{"words": "Click to talk to %s about work" % RestTalk.name_of(Session.state, chat)}]
-	if chat != 0 and chat == Farmer.waiting_id(Session.state):
+	if chat != 0 and chat in [Farmer.waiting_id(Session.state), Passerby.waiting_id(Session.state)]:
 		return [{"words": "Click to talk to %s" % RestTalk.name_of(Session.state, chat)}]
 	if chat != 0:
 		var waits_for: String = state.get("meal_orders", {}).get(chat, {}).get("dish", "")

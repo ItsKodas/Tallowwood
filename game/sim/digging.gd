@@ -224,7 +224,7 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "took", "value": {}})
 	home.change({"do": "mine", "field": "hook", "value": {}})
 	home.change({"do": "mine", "field": "done", "value": {}})
-	for field: String in ["lamp", "has_been", "has_cart", "opened"]:
+	for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 		home.change({"do": "mine", "field": field, "value": false})
 	for name: String in home.state.people:
 		if home.state.people[name].get("knows_mine", false) or home.state.people[name].get("heard_of_mine", false):

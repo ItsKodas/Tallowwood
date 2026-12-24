@@ -4,20 +4,20 @@ extends RefCounted
 # What's kept of the mine, and who gets what out of it. Nothing here ticks: see Digging for the host's side.
 #
 # state.mine is {"took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "owed_eggs": {name: [items]}, "on": {name: a deposit}, "number", "hill", "hits": {tile: swings},
-# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "has_cart", "opened", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
+# "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "heard", "has_cart", "opened", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
 # number what it's made from (see Hill), hits how many swings each tile that's been started on has had, which is never saved, lanterns are
 # Lanterns', old is OldWorks' and deposits is Splitting's, each by its first tile. took is the lumps of copper each player's had on which day,
 # by Unlocks.player_of, or their name when that's empty. owed and owed_eggs are what didn't fit in someone's bag, and on is who's working at which
 # deposit, which is never saved.
 #
 # lamp is whether somebody's lit the one at the mouth, has_been whether anyone's come out here in Wal's cab, which has the stop's free ride,
-# has_cart whether what was in the old cart's been had, opened whether the rocks have ever been cleared, so they never come back whatever happens to
+# heard whether anyone's heard Wal out there, which Copper's research waits for (has_heard), has_cart whether what was in the old cart's been had, opened whether the rocks have ever been cleared, so they never come back whatever happens to
 # the hill, done is NextSteps', and hook is CrewHook's, which is never saved either.
 
 const ORE := "copper_ore"
 # How many lumps each player gets in a day. They always get all of the deposit they're on, and what's over comes off tomorrow's.
 const A_DAY := 12
-const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "has_cart", "opened", "done", "hook"]
+const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "heard", "has_cart", "opened", "done", "hook"]
 
 
 # In the news as a save opens: one that had paid for a lease, and one whose hill couldn't be kept.
@@ -28,7 +28,7 @@ const LANTERNS_BACK := "The lanterns you'd hung in the mine are in a pile by whe
 
 static func none() -> Dictionary:
 	return {"took": {}, "owed": {}, "owed_eggs": {}, "on": {}, "number": 0, "hill": {}, "hits": {}, "lanterns": {}, "old": {}, "deposits": {},
-		"lamp": false, "has_been": false, "has_cart": false, "opened": false, "done": {}, "hook": {}}
+		"lamp": false, "has_been": false, "heard": false, "has_cart": false, "opened": false, "done": {}, "hook": {}}
 
 
 # Whether what's in someone's hands digs in the mine, and breaks up what's in it: bronze, or their copper one while they've a friend's off the
@@ -56,6 +56,13 @@ static func clears(state: Dictionary, name: String, item: String, cell: Vector2i
 # Whether the mine's open: every rock's gone from the way in. It's all that says so, and it's never shut again.
 static func is_open(state: Dictionary) -> bool:
 	return Hill.is_mouth_open(state.get("mine", {}).get("hill", {}))
+
+
+# Whether anyone from the stop's been out here and heard Wal. One's enough for everyone, and it stays so whoever leaves. Nobody opens it without
+# having been.
+static func has_heard(state: Dictionary) -> bool:
+	var mine: Dictionary = state.get("mine", {})
+	return mine.get("heard", false) or mine.get("opened", false)
 
 
 # Whose lumps someone's are: their player's, or for whoever has none, their name's.
@@ -107,7 +114,7 @@ static func drop_bad(state: Dictionary) -> int:
 				if first is Vector2i and Deposits.is_first(Hill.kind_at(out.hill, first)) \
 						and Splitting.is_sound(mine.deposits[first], Splitting.shape_of(out.number, first, Hill.kind_at(out.hill, first))):
 					out.deposits[first] = mine.deposits[first]
-		for field: String in ["lamp", "has_been", "has_cart", "opened"]:
+		for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 			out[field] = mine.get(field) is bool and mine[field]
 		out.done = NextSteps.good(mine.get("done"))
 		if mine.get("took") is Dictionary:
@@ -144,6 +151,8 @@ static func drop_bad(state: Dictionary) -> int:
 		out.lamp = true
 		out.has_been = true
 		_all_have_bronze(state)
+	# In a save from before the stop kept it, anyone he's told will do.
+	out.heard = out.heard or state.get("people", {}).values().any(func(person: Variant) -> bool: return person is Dictionary and person.get("knows_mine") is bool and person.knows_mine)
 	state.mine = out
 	return hung
 
