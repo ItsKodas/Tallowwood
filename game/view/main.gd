@@ -4576,12 +4576,19 @@ func set_night_brightness(brightness: float, is_brighter_underground := false) -
 		_sky.step(0.0)
 
 
+# Every lamp that was lit when lights_shown() last looked, and how many lights there were with everything else.
+var _lamps := []
+var _many_lights := 0
+
+
 # The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE. Down the mine they're in full
 # whatever the hour.
 func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
-	var lights := _builds.lights() + flashlights() + _town.lights() + _mine_look.lights()
+	_lamps = _builds.lights() + _town.lights()
+	var lights := _lamps + flashlights() + _mine_look.lights()
+	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share
 	if screen.is_first_person:
@@ -4637,7 +4644,12 @@ func strings_shown() -> Array:
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
 	var lights := lights_shown()
-	LampList.show(lights)
+	var spot := Vector3(_middle().x, EYE_HEIGHT, _middle().y)
+	var windows := _houses.light_windows(_lamps, LampList.MOST - _many_lights, spot, get_process_delta_time())
+	if not screen.is_first_person:
+		windows = LampList.in_view(windows, spot, screen.camera_facing(), screen.half_seen())
+	# The lamps come first, so if there are ever too many it's a window's that's left out.
+	LampList.show(lights + windows)
 	_mine_look.lanterns.show_lit(lights)
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground

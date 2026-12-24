@@ -127,8 +127,16 @@ var _opened := {}
 var _openings := []
 var _indoors := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
 var _indoors_picture := ImageTexture.create_from_image(_indoors)
-# One dot per tile, 1 in red under a roof, and in green which room it's in (rooms()). Shaders read it as the global roofed.
-var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RG8)
+# One dot per tile, 1 in red under a roof, in green which room it's in (rooms()), and in blue how lit that room is by its lamps. Shaders
+# read it as the global roofed.
+var _roofed := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_RGB8)
+# rooms() as it is now, and {room: how lit, to 1}.
+var _room_of := {}
+var _lit := {}
+var _window_glow := WindowGlow.new()
+# A lamp this bright lights a room in full, in this many steps, so the picture's hardly ever made again.
+const LIT_BY := 1.1
+const LIT_STEPS := 8.0
 var _roofed_picture := ImageTexture.create_from_image(_roofed)
 
 
@@ -159,11 +167,27 @@ func change() -> void:
 
 func _show_roofed() -> void:
 	_roofed.fill(Color.BLACK)
-	var room_of := rooms(_state)
-	for cell in room_of:
-		_roofed.set_pixelv(cell, Color8(255, room_of[cell], 0))
+	_room_of = rooms(_state)
+	_window_glow.change(_state, _room_of)
+	for cell in _room_of:
+		_roofed.set_pixelv(cell, Color8(255, _room_of[cell], roundi(_lit.get(_room_of[cell], 0.0) * 255.0)))
 	_roofed_picture.update(_roofed)
 	RenderingServer.global_shader_parameter_set("roofed", _roofed_picture)
+
+
+# Which rooms the lamps are on in, so their windows glow, and the light that falls outside those. lamps is every one that's lit, as
+# LampList has them, and spare is how many more lights there can be.
+func light_windows(lamps: Array, spare: int, middle: Vector3, seconds: float) -> Array:
+	var lit := {}
+	for lamp in lamps:
+		var room: int = _room_of.get(Vector2i(floori(lamp.at.x), floori(lamp.at.z)), 0)
+		if room > 0 and lamp.at.y < PieceLook.HIGH:
+			var much := clampf(maxf(lamp.color.r, lamp.color.g) / LIT_BY, 0.0, 1.0)
+			lit[room] = maxf(lit.get(room, 0.0), ceilf(much * LIT_STEPS) / LIT_STEPS)
+	if lit != _lit:
+		_lit = lit
+		_show_roofed()
+	return _window_glow.lights(lit, spare, middle, seconds)
 
 
 # Every tile with a roof over it, as {cell: true}. Old saves have no roofs.
