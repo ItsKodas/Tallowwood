@@ -6,14 +6,14 @@ extends VBoxContainer
 # the left, with what's under the pointer on a line below it, and the panel beside it has the count, the warnings, and
 # how it works or the picked bay's buttons.
 
-const HOW := "Click a bay to choose who parks there. Drag along the road to mark No parking. Drag over a mark to clear it. Nobody parks across a path or driveway to the road. The wheel slides along the road."
-const NO_PARKING_YET := "No parking yet. Lay driveway and car spaces from the Parking tab of the build menu."
+const HOW := "Click a bay to choose who parks there. Drag along the highway to mark No parking. Drag over a mark to clear it. Nobody parks across a path or road to the highway. The wheel slides along the highway."
+const NO_PARKING_YET := "No parking yet. Lay a road and car spaces from the Parking tab of the build menu."
 const NOWHERE := "%s: nowhere to stop"
 # One line under the map, never wider than the screen, even with the longest name.
 const MARKED_BY := "Marked by %s"
 const ROADSIDE := "Drag to mark No parking"
-const PATH_END := "Path to the road, kept clear"
-const DRIVEWAY_END := "Driveway, kept clear"
+const PATH_END := "Path to the highway, kept clear"
+const DRIVEWAY_END := "Road, kept clear"
 const CAR_SPACE := "Car space"
 # Who the count can't tell you about, when they've nowhere at all.
 const ALSO := {"truck": "Delivery truck", "semi": "Big rigs"}

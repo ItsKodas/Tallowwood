@@ -85,7 +85,7 @@ func test_join_while_friends_in_town(t):
 	Session.me = KIM
 	view.main.around.news.clear()
 	view.main._on_joined(at, 0.0)
-	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Wal's cab is waiting by the road."], "with the cab waiting, nobody can ring")
+	t.eq(view.main.around.news.showing(), ["Sam and Jo are in town. Wal's cab is waiting by the highway."], "with the cab waiting, nobody can ring")
 	# Once it's gone, ringing's how to join them.
 	Session.state = kim.state.duplicate(true)
 	Session.state.taxi.out = {}

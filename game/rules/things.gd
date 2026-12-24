@@ -401,7 +401,7 @@ const BUILDS := {
 	"candle": {"name": "Candle", "in": "Comforts", "tab": "Looks", "cost": {"sticks": 2}, "hits": 1, "size": Vector2i(1, 1), "counts_as": "lantern",
 		"foot": Vector2(0.22, 0.22), "about": "Goes on a table, a windowsill or the floor. A small light after dark."},
 	"bench": {"name": "Park bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 3}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.56), "seats": [-0.44, 0.44], "has_back": true,
-		"about": "Somewhere to look at the road from."},
+		"about": "Somewhere to look at the highway from."},
 	"log_bench": {"name": "Log bench", "in": "Comforts", "tab": "Seats", "cost": {"wood": 2}, "hits": 2, "size": Vector2i(2, 1), "foot": Vector2(1.8, 0.48), "seats": [-0.44, 0.44],
 		"about": "Half a log, for around a fire. Room for two."},
 	"stump": {"name": "Stump seat", "in": "Comforts", "tab": "Seats", "cost": {"wood": 1}, "hits": 1, "size": Vector2i(1, 1), "foot": Vector2(0.5, 0.5), "seats": [0.0],
@@ -465,16 +465,16 @@ const BUILDS := {
 	"christmas_lights": {"name": "Christmas lights", "in": "Comforts", "tab": "Looks", "cost": {"grass": 2, "glass": 1}, "hits": 0, "size": Vector2i(1, 1), "is_string": true,
 		"about": "Coloured bulbs that twinkle. Hang them like string lights."},
 	# Car parks: driveway you lay, tile by tile, and car spaces on it. See Parking and LaneMap.
-	"driveway": {"name": "Driveway", "in": "Parking", "tab": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Where cars drive. Lay it across the roadside for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
+	"driveway": {"name": "Gravel road", "in": "Parking", "tab": "Parking", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
+		"about": "Where cars drive. Lay it out to the highway for a way in. Shift drags a line, Ctrl and Shift a rectangle."},
 	"car_space": {"name": "Car space", "in": "Parking", "tab": "Parking", "cost": {"gravel": 2}, "hits": 0, "size": Vector2i(2, 4), "is_solid": false,
-		"about": "One car or ute. Goes on driveway, its open end facing a lane."},
+		"about": "One car or ute. Goes on a road, its open end facing a lane."},
 	# Where drivers park. See Parking. size is across and deep, so turned a quarter they run along the road. The parking bay
 	# is retired: the build menu doesn't offer it, but old ones keep working.
 	"parking_bay": {"name": "Parking bay", "in": "Parking", "cost": {"gravel": 6}, "hits": 0, "size": Vector2i(2, 7), "is_solid": false, "is_retired": true,
-		"about": "One car, ute or delivery truck. Goes beside the road."},
+		"about": "One car, ute or delivery truck. Goes beside the highway."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "tab": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
-		"about": "Room for a caravan or a semi. Goes beside the road."},
+		"about": "Room for a caravan or a semi. Goes beside the highway."},
 	# Watering. See Water. A tank that's is_gift came with the land. Taking it down gives back what one costs, like any other.
 	"tank": {"name": "Rainwater tank", "in": "Garden", "tab": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
 		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},

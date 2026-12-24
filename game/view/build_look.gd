@@ -9,6 +9,9 @@ const JOINED := ["fence", "wall"]
 # A bay's packed gravel, and the cream paint of its lines.
 const BAY_GRAVEL := Color("a49684")
 const BAY_LINE := Color("ece3cf")
+# Roads in the build menu's picture: how thick, and what color packed gravel is.
+const ROAD_HIGH := 0.02
+const ROAD_GRAVEL := Color("a79379")
 # What people work at, which stays readable at night. See Blocks.work().
 const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil"]
 # An anvil's stump, greyer than sawn timber.
@@ -304,14 +307,14 @@ static func _make(what: String, joins: int) -> Blocks:
 	match what:
 		"parking_bay", "long_bay":
 			_bay(blocks, Things.BUILDS[what].size.y)
-		# Only for the ghost while placing and the build menu's picture: built ones are drawn by CarParkLook.
+		# Only for the ghost while placing and the build menu's picture: built ones are painted into the ground (see CarParkLook).
 		"driveway":
-			blocks.box(Vector3(0.0, CarParkLook.SURFACE_HIGH / 2.0, 0.0), Vector3(1.0, CarParkLook.SURFACE_HIGH, 1.0), CarParkLook.SURFACE)
+			blocks.box(Vector3(0.0, ROAD_HIGH / 2.0, 0.0), Vector3(1.0, ROAD_HIGH, 1.0), ROAD_GRAVEL)
 		"car_space":
 			var space := {"what": Parking.SPACE, "cell": Vector2i(-1, -2), "turn": 0}
 			for line in CarParkLook.space_lines(space, true):
 				var middle := line.get_center()
-				blocks.box(Vector3(middle.x, CarParkLook.LINE_HIGH, middle.y), Vector3(line.size.x, 0.01, line.size.y), BAY_LINE)
+				blocks.box(Vector3(middle.x, ROAD_HIGH + 0.014, middle.y), Vector3(line.size.x, 0.01, line.size.y), BAY_LINE)
 		"pallet":
 			for x in [-0.9, 0.0, 0.9]:
 				blocks.box(Vector3(x, 0.06, 0.0), Vector3(0.14, 0.12, 0.9), Paint.SLATS_SHADE)
