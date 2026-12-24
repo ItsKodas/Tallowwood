@@ -18,6 +18,10 @@ static var HIDDEN: Array = []
 # Some things only come in packs: the price is for a pack, and an order is a whole number of them.
 const PACKS := {"wings": 4, "asphalt": 20}
 
+# The water carter. What they bring goes straight in the tank, by the BY, so it's asked for on its own (Orders.order_water).
+const WATER := "water"
+const BY := 100
+
 const STANDARD := "standard"
 const EXPRESS := "express"
 # days is how many mornings off, at that hour. hours is from when it's ordered, or first thing tomorrow if that's too late.
@@ -52,6 +56,9 @@ const BUSINESSES := {
 	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
 		"sells": {"stone": 8, "gravel": 5, "bricks": 4, "asphalt": 90},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
+	WATER: {"name": "Merv's Water Cartage", "short": "Merv's", "about": "Dry spell? Merv fills the truck and drives it out. He's never been thanked by a cloud.", "phone": "5550 0108", "righto": "No worries. Merv's filling the truck.", "icon": "water_truck",
+		"sells": {}, "each": 1,
+		"standard": {"hours": 3.0, "fee": 0}, "express": {"hours": 3.0, "fee": 0}},
 	# What's bought in town and too big to carry, or not wanted in a bag, on tomorrow's free pallet. Only buying in town orders
 	# from it (see TownTrade), so it's never on the phone, sells nothing and can't be rung.
 	"town": {"name": "From town", "short": "Town", "about": "", "phone": "", "righto": "", "icon": "taxi", "sells": {}, "hidden": true,
@@ -124,7 +131,27 @@ static func next_today(state: Dictionary) -> float:
 	return hours.min() if not hours.is_empty() else -1.0
 
 
+# How much water can be ordered now: whole loads of BY that the tank has room for.
+static func most_water(state: Dictionary) -> int:
+	return Water.room_in(state) / BY * BY
+
+
+static func water_price(many: int) -> int:
+	return many * BUSINESSES[WATER].each
+
+
+# The water on its way: the order's id, or 0.
+static func water_order(state: Dictionary) -> int:
+	for id: int in state.get("orders", {}):
+		if state.orders[id].from == WATER:
+			return id
+	return 0
+
+
 static func is_an_order(one: Variant) -> bool:
+	if one is Dictionary and one.get("from") == WATER:
+		return (one.get("water") is int and one.water > 0 and one.get("goods") is Dictionary and one.goods.is_empty()
+			and one.get("paid") is int and one.get("by") is String and one.get("due") is float and is_finite(one.due))
 	return (one is Dictionary and BUSINESSES.has(one.get("from")) and one.get("goods") is Dictionary and not one.goods.is_empty()
 		and one.goods.keys().all(func(item): return Things.ITEMS.has(item) and one.goods[item] is int and one.goods[item] > 0) and stacks(one.goods) <= STACKS
 		and one.get("paid") is int and one.get("by") is String and one.get("due") is float and is_finite(one.due))

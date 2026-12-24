@@ -14,6 +14,8 @@ const ABOUT := "One fee covers a whole pallet, and a truck brings it to the high
 # As many kinds of goods as fit on a card.
 const MOST_KINDS := 3
 const IN_BULK := "Hold + to go faster. " + Clicks.HINT + "."
+const WATER_ABOUT := "It's pumped straight into the tank. If it rains first, you only pay for what fits."
+const WATER_IN := "The tank has %d of %d in it."
 const PAIR := "Fried food sells only with a hotbox in the shop. Without one, it comes out two at a time and goes cold in about a minute."
 const SEEDS_NEED := "Dig soil with a hoe, which you make at a workbench. Then hold the seeds and click it."
 
@@ -87,7 +89,10 @@ func show_one(who: String) -> void:
 		add_child(PhonePanel.words(note(who)))
 	for item in kind.sells:
 		add_child(_row(item, kind.sells[item]))
-	for how in [Pages.STANDARD, Pages.EXPRESS]:
+	if who == Pages.WATER:
+		add_child(_water_row())
+	# Water only comes the one way.
+	for how in [Pages.STANDARD] if who == Pages.WATER else [Pages.STANDARD, Pages.EXPRESS]:
 		_ways[how] = ChunkyButton.new([], func():
 			way = how
 			_shown = [])
@@ -129,6 +134,25 @@ func _row(item: String, price: int) -> Control:
 	return Chunky.stack([Chunky.row([icon, words, box], 8), PhonePanel.words(about(item), Brush.WORDS - 2)], 2)
 
 
+# The one thing the carter brings, by the load.
+func _water_row() -> Control:
+	var words := Chunky.stack([Chunky.label("Water"), Chunky.label("$%d for %d" % [Pages.water_price(Pages.BY), Pages.BY], Brush.WORDS - 1, Chunky.FAINT)], 0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var box := KeepBox.new()
+	box.is_shared = false
+	box.hide_tips()
+	_boxes[Pages.WATER] = box
+	var icon := ChunkyLine.new([{"icon": "water"}])
+	for part in [icon, words, box]:
+		part.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return Chunky.row([icon, words, box], 8)
+
+
+# How much water's picked.
+func water() -> int:
+	return _boxes[Pages.WATER].many * Pages.BY if _boxes.has(Pages.WATER) else 0
+
+
 # What one box click costs: each, or for a pack.
 static func each(item: String, price: int) -> String:
 	return "$%d for %d" % [price, Pages.pack_of(item)] if Pages.pack_of(item) > 1 else "$%d each" % price
@@ -136,7 +160,7 @@ static func each(item: String, price: int) -> String:
 
 # Under what someone sells, if there's something to say.
 static func note(who: String) -> String:
-	return PAIR if who == "butcher" else ""
+	return PAIR if who == "butcher" else WATER_ABOUT if who == Pages.WATER else ""
 
 
 # What's worth knowing about something before buying it.
@@ -168,7 +192,7 @@ func press_for(who: String, item: String) -> Control:
 func goods() -> Dictionary:
 	var out := {}
 	for item in _boxes:
-		if _boxes[item].many > 0:
+		if item != Pages.WATER and _boxes[item].many > 0:
 			out[item] = _boxes[item].many * Pages.pack_of(item)
 	return out
 
@@ -178,6 +202,8 @@ func refresh() -> void:
 		return
 	if from == "":
 		_show_coming()
+	elif from == Pages.WATER:
+		_show_water()
 	else:
 		_show_sum()
 
@@ -205,6 +231,46 @@ func _show_sum() -> void:
 	_order.queue_redraw()
 
 
+func _show_water() -> void:
+	var state := Session.state
+	var box: KeepBox = _boxes[Pages.WATER]
+	var most := Pages.most_water(state)
+	# Never more than there's room for, which the garden and the rain both change.
+	box.most = most / Pages.BY
+	if box.many > box.most:
+		box.many = box.most
+		box._write()
+	var many := water()
+	var when := Pages.when(state, Pages.due(state, Pages.WATER, Pages.STANDARD))
+	var now := [from, many, state.money, when, most, Water.level(state), Pages.water_order(state)]
+	if _shown == now:
+		return
+	_shown = now
+	_ways[Pages.STANDARD].parts = [{"words": _upper(when)}]
+	_ways[Pages.STANDARD].is_main = true
+	var why := why_no_water(state, many)
+	_sum.text = "Total $%d for %d" % [Pages.water_price(many), many] if many > 0 else "Nothing picked yet"
+	_why.text = why if why != "" else water_words(state)
+	_why.color = PlainLook.RATINGS.poor if why != "" else Chunky.FAINT
+	_order.disabled = why != "" or many == 0
+	_order.queue_redraw()
+
+
+# How the tank is, and what's to spend.
+static func water_words(state: Dictionary) -> String:
+	var id := Water.tank_in(state)
+	return (WATER_IN % [Water.level(state), Water.holds(state.builds[id])] + " " if id != 0 else "") + "We have $%d" % state.money
+
+
+# Why this much water can't be ordered, or "".
+static func why_no_water(state: Dictionary, many: int) -> String:
+	if Pages.water_order(state) != 0:
+		return Orders.WATER_COMING
+	if Pages.most_water(state) == 0:
+		return Orders.TANK_FULL
+	return "That's more than the $%d we have." % state.money if Pages.water_price(many) > state.money else ""
+
+
 # Why this can't be ordered, or "".
 static func why_not(state: Dictionary, wants: Dictionary, total: int) -> String:
 	if wants.is_empty():
@@ -217,7 +283,10 @@ static func why_not(state: Dictionary, wants: Dictionary, total: int) -> String:
 
 
 func _place() -> void:
-	Session.ask("order", {"from": from, "goods": goods(), "way": way})
+	if from == Pages.WATER:
+		Session.ask("order_water", {"many": water()})
+	else:
+		Session.ask("order", {"from": from, "goods": goods(), "way": way})
 	show_all()
 
 
@@ -241,7 +310,7 @@ func _show_coming() -> void:
 
 
 func _card(id: int, order: Dictionary) -> Control:
-	var parts := []
+	var parts := [{"icon": "water"}, {"words": str(order.water)}] if order.from == Pages.WATER else []
 	for item in order.goods.keys().slice(0, MOST_KINDS):
 		parts.append_array([{"icon": item}, {"words": str(order.goods[item])}])
 	if order.goods.size() > MOST_KINDS:

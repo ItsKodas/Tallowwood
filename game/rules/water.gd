@@ -7,13 +7,16 @@ extends RefCounted
 # {day, to, part}. part is the bit of a tile's water left over.
 
 const TANK := "tank"
+# What opens the second size. It's never a build of its own.
+const CORRUGATED := "corrugated_tank"
 # How many tiles a can and a copper one each water.
 const CAN_HOLDS := 10
 const COPPER_CAN_HOLDS := 20
-# The sizes a tank comes in, smallest first, as its size field, from 0. All take up the same tiles.
+# The sizes a tank comes in, smallest first, as its size field, from 0. All take up the same tiles, so a bigger one always fits. One
+# with money and cost can be put in where the size before it stands, once opens (see Unlocks) is open.
 const TANKS := [
 	{"name": "Old timber tank", "holds": 500},
-	{"name": "Corrugated tank", "holds": 1500},
+	{"name": "Corrugated tank", "holds": 1500, "money": 300, "cost": {"planks": 20, "bricks": 10}, "opens": CORRUGATED},
 	{"name": "Concrete tank", "holds": 4000},
 	{"name": "Steel tower", "holds": 10000},
 ]
@@ -48,7 +51,7 @@ const SPRINKLES_WIDE: Array[Vector2i] = [
 ]
 const SPRINKLERS := ["sprinkler", "wide_sprinkler"]
 
-const TANK_DRY := "The tank's dry. It needs rain, and more roof joined to it."
+const TANK_DRY := "The tank's dry. Join more roof to it, or ring for a load of water."
 const STAYS := "The tank stays, but you can move it."
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
@@ -72,6 +75,28 @@ static func holds(tank: Dictionary) -> int:
 
 static func tank_name(tank: Dictionary) -> String:
 	return TANKS[size_of(tank)].name
+
+
+# The size that opens with this, or -1.
+static func size_opened_by(what: String) -> int:
+	return range(TANKS.size()).filter(func(size): return TANKS[size].get("opens", "") == what).reduce(func(_so_far, size): return size, -1)
+
+
+# The next size up, if it can be bought now, or {}.
+static func next_size(state: Dictionary) -> Dictionary:
+	var id := tank_in(state)
+	if id == 0:
+		return {}
+	var size := size_of(state.builds[id]) + 1
+	if size >= TANKS.size() or not TANKS[size].has("opens") or not Unlocks.is_open(state, TANKS[size].opens):
+		return {}
+	return TANKS[size]
+
+
+# How much more the tank has room for.
+static func room_in(state: Dictionary) -> int:
+	var id := tank_in(state)
+	return maxi(holds(state.builds[id]) - level(state), 0) if id != 0 else 0
 
 
 # How much is in the tank now, or 0 with none.

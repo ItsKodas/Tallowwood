@@ -22,7 +22,8 @@ func _init(what: String) -> void:
 	size = CELLS
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	var shape := MeshInstance3D.new()
-	shape.mesh = PieceLook.whole(what) if Things.PIECES.has(what) else _stack(what) if not Things.BUILDS.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
+	var tank := Water.size_opened_by(what)
+	shape.mesh = BuildLook.mesh(Water.TANK, tank) if tank >= 0 else PieceLook.whole(what) if Things.PIECES.has(what) else _stack(what) if not Things.BUILDS.has(what) else BuildLook.mesh(what, 5 if what in BuildLook.JOINED else 0)
 	shape.material_override = Blocks.person()
 	var box := shape.mesh.get_aabb()
 	# A build with no look of its own yet is a cell's worth of nothing, so the camera still has something to frame.

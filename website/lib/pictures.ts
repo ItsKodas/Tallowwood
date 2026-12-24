@@ -26,6 +26,7 @@ export const PICTURES: Record<string, Picture> = {
   "Hand mill": build("hand_mill"),
   "Brick oven": build("oven"),
   "Sprinkler": build("sprinkler"),
+  "Corrugated tank": build("corrugated_tank"),
   "Flower box": build("planter"),
   "Birdbath": build("birdbath"),
   "Pond": build("pond"),

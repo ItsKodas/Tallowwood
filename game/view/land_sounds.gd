@@ -34,7 +34,7 @@ const BENDS := 0.085
 # How far off someone on the road gets tooted at, and how long before the same car does it again.
 const TOOTS_FROM := 15.0
 const TOOTS_AGAIN := 5.0
-const BIG := ["semi", "truck"]
+const BIG := ["semi", "truck", "tanker"]
 # What calls out, when, and how many seconds between.
 const CALLS := [
 	{"name": "marsh_frog", "from": 18.5, "to": 4.5, "every": Vector2(5.0, 16.0)},
@@ -55,6 +55,7 @@ const DRIPS_LOUD := 0.8
 const SPLASH := "rain_light"
 const SPLASH_SECONDS := 0.5
 const SPLASH_EACH := 0.08
+const LOAD_SECONDS := 2.0
 const SPLASH_LOUD := 0.9
 const SPLASH_HIGH := 1.5
 # The fryer's oil, by its cue (see Frying.cue): how loud and how high. Busy while it's raw; thick and low when chips want a
@@ -168,6 +169,10 @@ static func splash_of(state: Dictionary, news: Dictionary) -> Dictionary:
 		"poured":
 			if state.builds.has(news.id):
 				return {"at": Plot.middle_of(state.builds[news.id]), "seconds": SPLASH_SECONDS}
+		# A whole load of water going in.
+		"water_came":
+			if news.many > 0 and state.builds.has(news.id):
+				return {"at": Plot.middle_of(state.builds[news.id]), "seconds": LOAD_SECONDS}
 	return {}
 
 
@@ -206,6 +211,9 @@ func hear(news: Dictionary) -> void:
 				_sounds.play_at("stacked", _build_at(news.id), 1.0, 1.0, 0.3)
 		"ordered":
 			_sounds.play("pencil")
+		"bigger_tank":
+			if state.builds.has(news.id):
+				_sounds.play_at("finished", _build_at(news.id))
 		"moved":
 			var at: Variant = moved_at(state, news)
 			if at != null:

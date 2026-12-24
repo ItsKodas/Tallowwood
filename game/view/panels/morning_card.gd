@@ -146,6 +146,8 @@ func _rows(gone: Array, sold: int) -> Array:
 		rows.append(_line([{"icon": "taxi"}, {"words": "Town"}], "-$%d" % report.town))
 	if report.get("lease", 0) > 0:
 		rows.append(_line([{"icon": "copper_ore"}, {"words": "Mine lease"}], "-$%d" % report.lease))
+	if report.get("tank", 0) > 0:
+		rows.append(_line([{"icon": "hammer"}, {"words": "Bigger tank"}], "-$%d" % report.tank))
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))

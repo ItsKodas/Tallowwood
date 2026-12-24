@@ -1,14 +1,15 @@
 class_name VehicleLook
 extends Node3D
 
-# A semi, a delivery truck, an ambulance, a ute, a caravan or an ordinary car, facing along the road, with the middle of its
+# A semi, a delivery truck, a water truck, an ambulance, a ute, a caravan or an ordinary car, facing along the road, with the middle of its
 # length at 0. What's towed is on its own, so it can swing round behind.
 
+const WATER_TANK := Color("5b8fc4")
 # From bumper to bumper, where its wheels turn round, and for what tows, where the hitch and the middle of the trailer's
 # wheels are. All along x.
-const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0, "ambulance": 2.5}
-const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02, "ambulance": 0.8}
-const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86, "ambulance": -0.74}
+const LONG := {"car": 1.9, "ute": 2.0, "caravan": 4.0, "semi": 5.0, "truck": 3.0, "ambulance": 2.5, "tanker": 3.0}
+const FRONT_WHEELS := {"car": 0.58, "ute": 0.62, "caravan": 1.62, "semi": 2.14, "truck": 1.02, "ambulance": 0.8, "tanker": 1.02}
+const BACK_WHEELS := {"car": -0.58, "ute": -0.62, "caravan": 0.38, "semi": 0.84, "truck": -0.86, "ambulance": -0.74, "tanker": -0.86}
 const HITCH := {"caravan": 0.0, "semi": 0.84}
 const TRAILER_WHEELS := {"caravan": -1.14, "semi": -1.86}
 
@@ -83,6 +84,8 @@ func _init(vehicle: Dictionary) -> void:
 				_car(blocks, cab)
 		"truck":
 			_truck(blocks)
+		"tanker":
+			_tanker(blocks)
 		"ambulance":
 			_ambulance(blocks)
 			_add_flashers()
@@ -190,6 +193,32 @@ func _truck(blocks: Blocks) -> void:
 		blocks.box(Vector3(-0.48, 1.26, z), Vector3(0.42, 0.34, 0.02), Paint.SLATS)
 		blocks.box(Vector3(-0.48, 1.26, z * 1.02), Vector3(0.07, 0.34, 0.02), Paint.CHINA)
 	blocks.box(Vector3(-1.49, 0.5, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(TAIL))
+	_front(blocks, 1.48, 0.56, 0.68)
+
+
+# The water carter's: a round blue tank with a drop painted on it, and a coil of hose behind the cab.
+func _tanker(blocks: Blocks) -> void:
+	_wheels(blocks, [FRONT_WHEELS.tanker, BACK_WHEELS.tanker], 0.2)
+	blocks.box(Vector3(0.0, 0.34, 0.0), Vector3(2.9, 0.12, 0.7), TYRE.lightened(0.15))
+	blocks.box(Vector3(1.06, 0.66, 0.0), Vector3(0.82, 0.56, 0.82), Paint.CHINA)
+	blocks.box(Vector3(0.98, 1.06, 0.0), Vector3(0.64, 0.3, 0.76), GLASS)
+	for x in [0.68, 1.02]:
+		blocks.box(Vector3(x, 1.06, 0.0), Vector3(0.07, 0.31, 0.8), Paint.CHINA)
+	blocks.box(Vector3(0.96, 1.24, 0.0), Vector3(0.68, 0.08, 0.8), Paint.CHINA.darkened(0.08))
+	# Lying down, with a band at each end and one round the middle.
+	var along := Basis(Vector3.BACK, PI / 2.0)
+	blocks.tube(Vector3(0.42, 0.98, 0.0), 1.84, 0.5, 0.5, WATER_TANK, 14, along)
+	for x in [0.44, -0.44, -1.32]:
+		blocks.tube(Vector3(x, 0.98, 0.0), 0.1, 0.525, 0.525, Paint.CHINA, 14, along)
+	for x in [-1.1, 0.1]:
+		blocks.box(Vector3(x, 0.46, 0.0), Vector3(0.16, 0.2, 0.74), Paint.IRON)
+	# The hatch it's filled by.
+	blocks.tube(Vector3(-0.44, 1.46, 0.0), 0.1, 0.17, 0.17, Paint.IRON, 8)
+	for z in [-0.505, 0.505]:
+		blocks.box(Vector3(-0.06, 0.94, z), Vector3(0.2, 0.2, 0.03), Paint.CHINA)
+		blocks.box(Vector3(-0.06, 1.05, z), Vector3(0.1, 0.12, 0.03), Paint.CHINA)
+	blocks.tube(Vector3(-1.46, 0.66, 0.0), 0.08, 0.2, 0.2, TYRE, 10, along)
+	blocks.box(Vector3(-1.49, 0.42, 0.0), Vector3(0.03, 0.1, 0.8), Blocks.lamp(TAIL))
 	_front(blocks, 1.48, 0.56, 0.68)
 
 

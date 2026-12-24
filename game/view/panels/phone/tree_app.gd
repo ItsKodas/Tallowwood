@@ -444,8 +444,10 @@ func _share(is_on: bool) -> Control:
 class Bar extends Control:
 	const HIGH := 12.0
 	var _share := 0.0
+	var _fill: Color
 
-	func _init(many: int, price: int) -> void:
+	func _init(many: int, price: int, fill := PlainLook.HIGHLIGHT) -> void:
+		_fill = fill
 		_share = clampf(many / maxf(price, 1.0), 0.0, 1.0)
 		custom_minimum_size = Vector2(0.0, HIGH)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -457,7 +459,7 @@ class Bar extends Control:
 		var brush := Brush.new(self)
 		brush.box(Rect2(Vector2.ZERO, size), PlainLook.FIELD, PlainLook.FAINT.darkened(0.3), true)
 		var inside := Rect2(Vector2.ZERO, size).grow(-brush.each)
-		draw_rect(Rect2(inside.position, Vector2(roundf(inside.size.x * _share), inside.size.y)), PlainLook.HIGHLIGHT)
+		draw_rect(Rect2(inside.position, Vector2(roundf(inside.size.x * _share), inside.size.y)), _fill)
 
 
 # A tick for what's there, or an empty box.

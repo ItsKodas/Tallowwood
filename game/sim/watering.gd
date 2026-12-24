@@ -14,6 +14,8 @@ const CAN_FULL := "The can's full."
 const NOTHING_TO_WATER := "Nothing there needs water."
 const NOT_FROM_TANK := "Only what came out of the tank can go back in."
 const NO_TANK := "There's no tank to join it to."
+const NO_BIGGER := "There's no bigger tank to put in yet."
+const TOO_DEAR := "That's more than you have."
 const ALL_JOINED := "That's joined already."
 # One bare tile in this many wears a stage further each night.
 const WEARS := 3
@@ -127,6 +129,32 @@ func after_roofs_moved(cells: Array, off: Vector2i) -> void:
 func _lay(name: String, cells: Array, is_on: bool) -> void:
 	if not cells.is_empty():
 		_home().change({"do": "pipes", "cells": cells, "is_on": is_on, "by": name})
+
+
+# A bigger tank where this one stands, for what it costs. The water's kept, and so is everything joined to it.
+func bigger_tank(name: String) -> String:
+	var land := _home()
+	var state := land.state
+	var id := Water.tank_in(state)
+	var next := Water.next_size(state)
+	if next.is_empty():
+		return NO_BIGGER
+	var why := land.why_not_touch(name, state.builds[id])
+	if why != "":
+		return why
+	if Homestead.carried_by(state, id) != "":
+		return Homestead.CARRIED
+	if next.money > state.money:
+		return TOO_DEAR
+	var pockets := Pockets.new(land, name)
+	if not pockets.take(next.cost):
+		return Carpentry.still_needs(next.cost, pockets.count)
+	pockets.keep()
+	land.today.tank = land.today.get("tank", 0) + next.money
+	land.change({"do": "money", "money": state.money - next.money})
+	land.set_build(id, {"size": Water.size_of(state.builds[id]) + 1})
+	land.change({"do": "bigger_tank", "by": name, "id": id})
+	return ""
 
 
 # The morning.

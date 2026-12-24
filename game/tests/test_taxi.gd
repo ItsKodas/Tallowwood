@@ -551,7 +551,7 @@ func test_the_stand_is_clear_of_traffic(t):
 				for body in bodies:
 					t.ok(not body.overlaps(cab), "%s leaving %d at x %.2f comes within 0.3 of the cab" % [kind, int(spot), x])
 				x -= 0.05
-	t.eq(waited, {"caravan": [4.0, 5.0, 6.0, 7.0], "semi": [4.0, 5.0, 6.0, 7.0, 10.0, 13.0], "truck": [4.0, 5.0, 6.0], "ambulance": [4.0]}, "only the long ones wait")
+	t.eq(waited, {"caravan": [4.0, 5.0, 6.0, 7.0], "semi": [4.0, 5.0, 6.0, 7.0, 10.0, 13.0], "truck": [4.0, 5.0, 6.0], "ambulance": [4.0], "tanker": [4.0, 5.0, 6.0]}, "only the long ones wait")
 
 
 func test_the_cab_can_be_reached_on_foot(t):
