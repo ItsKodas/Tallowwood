@@ -157,7 +157,7 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 		"roof":
 			_mark_roof(state, was)
 		"join":
-			_mark_join(state)
+			_mark_join(state, was)
 		"make":
 			_mark_make(state, mark.item, was)
 		"dig":
@@ -467,7 +467,10 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 
 
 # The Pipes button, then the first building with a roof to drag from.
-func _mark_join(state: Dictionary) -> void:
+func _mark_join(state: Dictionary, was: Dictionary) -> void:
+	if not Tutorial.is_done(state, "shack_roof"):
+		_mark_roof(state, was)
+		return
 	if _main.panel != null or Water.tank_in(state) == 0:
 		return
 	if _main.build_mode.is_on and _main.build_mode.tool != BuildMode.PIPES:

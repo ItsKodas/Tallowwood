@@ -527,6 +527,9 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			return _build_line(state, mark.what, name)
 		"mend", "roof":
 			return _shack_line(state, task.id, name)
+		"join":
+			# It can come off again before there's a pipe to it.
+			return "" if is_done(state, "shack_roof") else ROOF_FIRST
 		"make":
 			if is_being_made(state, mark.item):
 				return ""
@@ -636,6 +639,7 @@ static func _is_kept_back(state: Dictionary) -> bool:
 
 
 const SHACK_GONE := "The shack's not here to mend now. Any building will do, closed in with a roof on."
+const ROOF_FIRST := "It needs a roof on first."
 const LEFT_A_GAP := "There's a gap in the shack. Close it in first, floor and walls."
 const IN_THE_GAP := "Something's in the way there. Move it or clear it first."
 
