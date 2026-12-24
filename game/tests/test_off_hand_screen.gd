@@ -30,7 +30,7 @@ func test_the_box_shows_what_the_off_hand_holds(t):
 	t.eq(main.hud.off_hand.slots, [{"item": "flashlight", "count": 1}], "")
 	t.eq([main.hud.off_hand.modulate.a, main.hud.off_hand.keys], [1.0, ["H"]], "full strength, with the key that picks it")
 	main.hud.off_hand._look_at(0)
-	t.eq(main.hud.off_hand.tooltip_text, "Flashlight", "")
+	t.eq(main.hud.off_hand.tooltip_text, ItemWords.under("Flashlight", "flashlight"), "")
 	var empty: int = land.state.people[SAM].bar.find(null)
 	land.request(SAM, "carry_move", {"from_list": "off", "from": 0, "to_list": "bar", "to": empty, "item": "flashlight"})
 	land.set_person(SAM, {"plates": ["garden_salad", "garden_salad"]})

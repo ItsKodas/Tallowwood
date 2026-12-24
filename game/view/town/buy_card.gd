@@ -104,13 +104,16 @@ func _init(display_id: int) -> void:
 
 
 # The card's lines, top first: its name, Bert's line for his things or what Lorna's do, the price, where it goes, and for a
-# find, that there's no other. Phone stock has its name, its price, each if it stacks, and that it goes home in the bag.
+# find, that there's no other. Phone stock has its name, its price, each if it stacks, what it's for (see ItemWords), and that it
+# goes home in the bag.
 static func lines_for(thing: String, costs := -1) -> Array:
 	var out := [Things.ITEMS[thing].name]
 	if costs < 0:
 		costs = TownStock.price(thing)
 	if TownStock.is_phone_stock(thing):
 		out.append(("$%d each" if Bag.stack_of(thing) > 1 else "$%d") % TownStock.price(thing))
+		if ItemWords.about(thing) != "":
+			out.append(ItemWords.in_a_line(thing))
 		out.append(PHONE_STOCK)
 		return out
 	if story_of(thing) != "":

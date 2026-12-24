@@ -476,7 +476,7 @@ class Square extends BaseButton:
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tooltip_text = Things.ITEMS[item].name + ("" if is_by_hand else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench))
+		tooltip_text = ItemWords.under(Things.ITEMS[item].name + ("" if is_by_hand else ", at " + AT_WORDS.get(CraftPanel._made_at(item), AT_WORDS.workbench)), item)
 		set_notify_transform(true)
 		for changed in [mouse_entered, mouse_exited]:
 			changed.connect(queue_redraw)

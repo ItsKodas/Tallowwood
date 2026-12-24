@@ -32,6 +32,8 @@ const FLAME_PIXELS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(
 const FLAME_CORE_PIXELS := [Vector2i(1, 2), Vector2i(1, 3)]
 # A faint mark is see-through, so it's there without shouting.
 const FAINT_ALPHA := 0.5
+# Between the slots and a tip right above them.
+const TIP_GAP := 2
 # The wisp over hot food: pale and a little see-through.
 const WISP := Color(0.94, 0.93, 0.9, 0.8)
 
@@ -247,6 +249,8 @@ func _tip_of(stack: Dictionary) -> String:
 		pass
 	elif Ages.is_food(stack.item) or Ages.is_waste(stack.item):
 		tip += "\n" + Ages.words(stack, place, in_shop)
+	else:
+		tip = ItemWords.under(tip, stack.item, CrewHook.is_lent_to(Session.state, Session.me))
 	return tip
 
 
@@ -406,6 +410,17 @@ func left_under() -> Dictionary:
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
-	if left_under().is_empty():
-		return Brush.tip(for_text)
-	return FoodTip.new(left_under)
+	var out := Brush.tip(for_text) if left_under().is_empty() else FoodTip.new(left_under)
+	out.ready.connect(_lift.bind(out), CONNECT_DEFERRED)
+	return out
+
+
+# With no room under the mouse, as on the hotbar, a tip goes over it, where it'd cover the tops of the slots along from this one. So
+# it goes right above them.
+func _lift(tip: Control) -> void:
+	var window := tip.get_window()
+	if _under < 0 or _under >= slots.size() or window == get_window():
+		return
+	var top := floori(global_rect_of(_under).position.y)
+	if window.position.y < top and window.position.y + window.size.y > top:
+		window.position.y = maxi(top - window.size.y - TIP_GAP, 0)

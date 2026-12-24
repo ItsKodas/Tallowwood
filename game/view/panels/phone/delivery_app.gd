@@ -146,12 +146,11 @@ static func about(item: String) -> String:
 		return special[item]
 	var what := Garden.crop_of(item)
 	if what == "":
-		return "Drivers pay $%d" % Things.ITEMS[item].price if Things.ITEMS[item].has("price") else ("Plays the radio. Set it down anywhere" if item == "wireless" else "For building with")
-	var crop: Dictionary = Things.CROPS[what]
-	var pays := "Drivers pay $%d" % Things.ITEMS[what].price + (" each" if crop.gives > 1 else "")
-	if crop.has("again"):
-		return "Ready in %d days. Pick %d every %d days, %d times. %s" % [crop.days, crop.gives, crop.again, crop.times, pays]
-	return "Ready in %d days. Gives %s. %s" % [crop.days, Things.some(what, crop.gives), pays]
+		if Things.ITEMS[item].has("price"):
+			return "Drivers pay $%d" % Things.ITEMS[item].price
+		var words := ItemWords.in_a_line(item).trim_suffix(".")
+		return "Plays the radio. Set it down anywhere" if item == "wireless" else words if words != "" else "For building with"
+	return "%s Drivers pay $%d%s" % [ItemWords.grows(item), Things.ITEMS[what].price, " each" if Things.CROPS[what].gives > 1 else ""]
 
 
 # What to press next to get some of this from them: their row, then + beside it, then Ring and order. Null when it can't be.
