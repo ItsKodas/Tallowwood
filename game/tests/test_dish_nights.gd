@@ -130,7 +130,8 @@ func test_oldest_plate_first(t):
 	for slot in land.state.builds[fridge].slots:
 		if slot != null:
 			days[slot.day] = days.get(slot.day, 0) + slot.count
-	t.eq(days, {1: 1, 2: 3}, "back as old as they were")
+	t.eq(days, {1: 4}, "back in one stack, the old one on top")
+	t.eq(land.state.builds[fridge].slots.filter(func(slot): return slot != null).map(func(slot): return Bag.lots_of(slot).map(func(lot): return [lot.day, lot.count])), [[[1, 1], [2, 3]]], "each as old as it was")
 	t.eq(land.state.builds[fridge].has("yesterdays"), false, "")
 	_reset()
 
@@ -162,7 +163,7 @@ func test_old_save_yesterdays(t):
 	t.eq(fresh.slots.size(), 8, "8 slots")
 	var stacks: Array = fresh.slots.filter(func(slot): return slot != null)
 	stacks.sort_custom(func(a, b): return a.item + str(a.day) < b.item + str(b.day))
-	t.eq(stacks, [{"item": "fruit_cup", "count": 1, "day": 2}, {"item": "garden_salad", "count": 2, "day": 2}, {"item": "garden_salad", "count": 3, "day": 3}], "2 from day 2 and 3 from day 3, and never more old than there are")
+	t.eq(stacks, [{"item": "fruit_cup", "count": 1, "day": 2}, {"item": "garden_salad", "count": 5, "day": 2, "more": [{"count": 3, "day": 3}]}], "2 from day 2 and 3 from day 3, and never more old than there are")
 	# Opened again, nothing changes.
 	var again := Homestead.new(land.saved().state, land.saved().today)
 	t.eq(again.state.builds[fridge].slots, fresh.slots, "only once")

@@ -218,7 +218,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
-		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true,
+		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
 		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [],
 		"promotes": [], "promoted_by": {}, "board_meals": true,
 	}
@@ -324,6 +324,17 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 			if Things.BUILDS.has(build.what) and Things.is_stockpile(build.what) and Things.sells_from(build.what):
 				build.is_private = false
 		state.piles_sell = true
+	# Food of different ages didn't stack.
+	if state.get("mixes_ages") != true:
+		Ages.set_clock(state)
+		for build in state.builds.values():
+			if build.get("slots") is Array:
+				Bag.gather(build.slots)
+		for person in state.people.values():
+			for list in ["bar", "pack"]:
+				if person.get(list) is Array:
+					Bag.gather(person[list])
+		state.mixes_ages = true
 	if is_old:
 		Zones.from_old(state)
 	# Storage isn't private any more: zones say what sells, and the fix-ups above only count for a save from before zones.
@@ -2473,8 +2484,7 @@ static func _is_there(carry: Dictionary, list: String, slot: int, item: String) 
 	return list in LISTS and slot >= 0 and slot < carry[list].size() and carry[list][slot] != null and carry[list][slot].item == item
 
 
-# Swaps two slots, in the hotbar or backpack, or tops up the second if they hold the same thing (food of the same day, keeping
-# the older stamp).
+# Swaps two slots, in the hotbar or backpack, or tops up the second if they'd stack.
 func _carry_move(name: String, from_list: String, from: int, to_list: String, to: int, item: String) -> String:
 	var carry := carried(name)
 	if not _is_there(carry, from_list, from, item) or not to_list in LISTS or to < 0 or to >= carry[to_list].size():
@@ -2495,7 +2505,7 @@ func _carry_move(name: String, from_list: String, from: int, to_list: String, to
 		# Onto a full stack: nothing to do, so it goes back.
 		if moved <= 0:
 			return NONSENSE
-		b[to] = Bag.with_count(other, other.count + moved, like)
+		b[to] = Bag.with_more(other, moved, like)
 		Bag.take_from(a, from, moved)
 	else:
 		b[to] = a[from]
@@ -2544,7 +2554,7 @@ func _light(name: String) -> String:
 	return ""
 
 
-# From the hotbar to the backpack, or back: onto stacks of the same thing (food of the same day), then empty slots. What doesn't
+# From the hotbar to the backpack, or back: onto stacks of the same thing, then empty slots. What doesn't
 # fit stays.
 func _carry_send(name: String, list: String, slot: int, item: String) -> String:
 	var carry := carried(name)

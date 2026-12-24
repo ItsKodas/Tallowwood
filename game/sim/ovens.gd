@@ -54,7 +54,7 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		var needs: int = Baking.BAKES[food].needs
 		var carry := home.carried(name)
 		var got := 0
-		if carry.bar[slot] != null and carry.bar[slot].item == food:
+		if not Ages.is_food(food) and carry.bar[slot] != null and carry.bar[slot].item == food:
 			got += Bag.take_from(carry.bar, slot, needs)
 		got += Carry.take(carry, food, needs - got)
 		if got < needs:

@@ -3,8 +3,8 @@ extends RefCounted
 
 # Food getting older, on the host only: once a game hour and at the end of the day. Food nobody's stamped yet gets its day
 # and the hour it goes off where it's kept; food that's changed place is rated again for where it is now; and produce whose
-# hour has come, or a hot dish dried out in a hotbox, turns into rotten food, onto rotten food in the same row where there's
-# room, and the rest in its own slot.
+# hour has come, or a hot dish dried out in a hotbox, turns into rotten food (see rot). Each lot in a stack ages by itself
+# (see Bag.stamp_of).
 # Dishes only get a day: Kitchen.spoil counts their nights. Only builds and people whose slots really changed are sent.
 # Every PC reads ages off the stamps and the synced clock (Ages.set_clock), so nothing else is.
 
@@ -85,49 +85,55 @@ func _aged(row: Array, at: String) -> Variant:
 		if slot == null:
 			continue
 		var item: String = slot.item
-		var now_slot: Dictionary = slot
+		if not Ages.is_food(item):
+			continue
 		if at == "hotbox" and Dishes.is_hot(item) and not Hot.slot_is_hot(slot):
 			if out == null:
 				out = row.duplicate()
-			_rot(out, i)
+			_rot(out, i, slot.count)
 			continue
-		if Ages.LIVES.has(item):
-			if not slot.has("off") or slot.get("at", "") != at:
-				now_slot = slot.merged(Ages.moved(slot, at), true)
-			if Ages.now >= float(now_slot.off):
-				if out == null:
-					out = row.duplicate()
-				_rot(out, i)
-				continue
-		elif Ages.by_nights(item) and not slot.has("day"):
-			now_slot = slot.merged(Ages.stamp(item, at))
-		if not is_same(now_slot, slot):
+		var lots := Bag.lots_of(slot)
+		var gone := 0
+		var is_changed := false
+		for n in lots.size():
+			var lot: Dictionary = lots[n]
+			if Ages.LIVES.has(item):
+				if not lot.has("off") or lot.get("at", "") != at:
+					lots[n] = lot.merged(Ages.moved(lot.merged({"item": item}), at), true)
+					is_changed = true
+				if Ages.now >= float(lots[n].off):
+					gone += lots[n].count
+			elif not lot.has("day"):
+				lots[n] = lot.merged(Ages.stamp(item, at))
+				is_changed = true
+		if is_changed or gone > 0:
 			if out == null:
 				out = row.duplicate()
-			out[i] = now_slot
+			out[i] = Bag.with_lots(slot, lots)
+			if gone > 0:
+				_rot(out, i, gone)
 	return out
 
 
-# The slot turns into rotten food: onto rotten food in the row first, where there's room, and the rest stays in the slot.
-func _rot(row: Array, i: int) -> void:
-	_rotted += rot(row, i)
+# This many of the slot, the first to go off, turn into rotten food.
+func _rot(row: Array, i: int, many: int) -> void:
+	_rotted += rot(row, i, many)
 
 
-# The same for anyone, such as Kitchen.spoil. Gives how many turned rotten.
-static func rot(row: Array, i: int) -> int:
-	var many: int = row[i].count
-	var left := many
+# The same for anyone, such as Kitchen.spoil. It goes onto rotten food in the row where there's room, then stays in the slot if
+# all of it's rotten, and otherwise goes in an empty one. In a full row, what's left of a stack that's only partly rotten is
+# lost: it's only rubbish, and there's nowhere to see it. Gives how many turned rotten.
+static func rot(row: Array, i: int, many: int) -> int:
+	var gone := Bag.take_from(row, i, many)
+	var left := gone
 	var most := Bag.stack_of(Ages.ROTTEN)
 	for j in row.size():
-		if left <= 0:
-			break
 		var other: Variant = row[j]
-		if j == i or other == null or other.item != Ages.ROTTEN or other.count >= most:
-			continue
-		var moved := mini(most - other.count, left)
-		var topped: Dictionary = other.duplicate()
-		topped.count = other.count + moved
-		row[j] = topped
-		left -= moved
-	row[i] = null if left <= 0 else {"item": Ages.ROTTEN, "count": left}
-	return many
+		if left > 0 and other != null and other.item == Ages.ROTTEN and other.count < most:
+			var moved := mini(most - other.count, left)
+			row[j] = other.merged({"count": other.count + moved}, true)
+			left -= moved
+	var empty := i if row[i] == null else row.find(null)
+	if left > 0 and empty >= 0:
+		row[empty] = {"item": Ages.ROTTEN, "count": left}
+	return gone

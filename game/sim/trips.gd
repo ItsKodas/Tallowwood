@@ -10,8 +10,7 @@ extends RefCounted
 # and waited, leg and too_long for the stop they're on. loads is the goods in their arms:
 # [{item, many, from, cell, keep, like}], cell being the middle tile of where they came from, in case it's gone, keep, for goods
 # picked up tidying, the reaches they stay in (Stocking.kept_in_reach), worked out before a pile picked up is gone, and like,
-# for food, the oldest stamp picked up (Bag.oldest; none is fresh today). Goods of an item go anywhere as old as the oldest of
-# that item in their arms, so moving food never makes it fresher.
+# for food, how old each lot of it was (Bag.stamp_of; none is fresh today), so moving food never makes it any fresher or older.
 
 # How far from the walker goods with nowhere else to go are put down, before looking further.
 const SPILLS_WITHIN := 12
@@ -239,8 +238,10 @@ func put_away_now(walker: Dictionary) -> void:
 			if many > 0:
 				home.set_build(id, {"slots": slots})
 				left[item] -= many
+				like = Bag.past(like, many)
 			if left[item] <= 0:
 				break
+		likes[item] = like
 	var used := {}
 	for item: String in left:
 		if left[item] <= 0:
@@ -255,6 +256,7 @@ func put_away_now(walker: Dictionary) -> void:
 				home.set_build(spot.id, {"slots": slots})
 			else:
 				home.change({"do": "build", "id": state.next_id, "build": {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, like)}})
+			like = Bag.past(like, spot.many)
 
 
 # Where put_away_now puts the item, best first: the zone's storage that wants it as planning would (Stocking.is_wanted_for),
@@ -410,6 +412,7 @@ static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> voi
 		var like: Dictionary = load.get("like", {})
 		if from.has("slots") and not _is_another_pile(from, load.item):
 			many = Bag.put(from.slots, load.item, many, like)
+			like = Bag.past(like, load.many - many)
 			if Things.is_pile(from.what) and from.slots[0] != null:
 				rooms[load.from] = Bag.stack_of(from.slots[0].item) - from.slots[0].count
 		if many > 0:
@@ -417,17 +420,19 @@ static func put_back_in(copy: Dictionary, live: Dictionary, loads: Array) -> voi
 	var used := {}
 	for one in rest:
 		var item: String = one.item
-		var spots := spill_plan(live, one.cell, item, one.many, used, rooms, one.like)
+		var like: Dictionary = one.like
+		var spots := spill_plan(live, one.cell, item, one.many, used, rooms, like)
 		_say_if_lost(spots, item, one.many, "were left out of the save")
 		for spot in spots:
 			var id: int = spot.id
 			if id == 0:
 				id = copy.next_id
 				copy.next_id += 1
-				copy.builds[id] = {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, one.like)}
+				copy.builds[id] = {"what": "pile", "cell": spot.cell, "turn": 0, "left": 0, "slots": _pile_slots(item, spot.many, like)}
 			else:
-				Bag.put(copy.builds[id].slots, item, spot.many, one.like)
+				Bag.put(copy.builds[id].slots, item, spot.many, like)
 			rooms[id] = Bag.stack_of(item) - copy.builds[id].slots[0].count
+			like = Bag.past(like, spot.many)
 
 
 # With the whole plot taken there's no ground for goods with nowhere else to go, and they're lost (Ruling T5a: as good as
@@ -526,11 +531,13 @@ func _pick_up(walker: Dictionary, stop: Dictionary, build: Dictionary) -> void:
 		return
 	var slots: Array = build.slots.duplicate(true)
 	var took := []
-	var got := Bag.take(slots, stop.item, stop.many, took)
+	# Bought food and our own never stack, so all they've got of one item is one or the other, and goes down as one.
+	var mine: Array = walker.loads.filter(func(load): return load.item == stop.item)
+	var got := Bag.take_alike(slots, stop.item, stop.many, took, null if mine.is_empty() else mine[0].get("like", {}))
 	if got <= 0:
 		return
 	var load := {"item": stop.item, "many": got, "from": stop.id, "cell": Vector2i(Plot.middle_of(build).floor())}
-	var like := Bag.oldest(took)
+	var like := Bag.like_of(took) if Ages.is_food(stop.item) else {}
 	if not like.is_empty():
 		load.like = like
 	if kind == "tidy":
@@ -554,8 +561,9 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 		return false
 	var slots: Array = build.get("slots", Bag.empty(Things.BUILDS[build.what].slots)).duplicate(true)
 	var want := mini(stop.many, _loaded(walker, stop.item))
-	var put := want - Bag.put(slots, stop.item, want, _like_of(walker.loads, stop.item))
-	# No food went in though a stack of it had room: a stack of another day, which a plan may have counted on. It's left out
+	var from: int = stop.id if stop.kind == "back" else 0
+	var put := want - Bag.put(slots, stop.item, want, _like_of(walker.loads, stop.item, from))
+	# No food went in though a stack of it had room: bought food and our own don't stack, which a plan may not have seen. It's left out
 	# of plans for a while, so a plan that can't work isn't walked again and again. Anything else, and storage that's simply
 	# full, is planned with the same room it finds, so it's only tried elsewhere.
 	if put <= 0:
@@ -563,7 +571,7 @@ func _drop(walker: Dictionary, stop: Dictionary, build: Dictionary) -> bool:
 		if Ages.is_food(stop.item) and slots.any(func(slot): return slot != null and slot.item == stop.item and slot.count < size):
 			skip(stop.id)
 		return false
-	_unload(walker, stop.item, put, stop.id if stop.kind == "back" else 0)
+	_unload(walker, stop.item, put, from)
 	_home().set_build(stop.id, {"slots": slots})
 	# Into a shop that needs it, not tidied or put back where it was.
 	if not stop.kind in ["back", "tidy"]:
@@ -780,15 +788,16 @@ static func like_of(loads: Array, item: String) -> Dictionary:
 	return _like_of(loads, item)
 
 
-# How old goods of the item in these loads go anywhere: the oldest of them, or {} for fresh today.
-static func _like_of(loads: Array, item: String) -> Dictionary:
+# How old goods of the item in these loads are, lot by lot in the order _unload takes them, or {} for fresh today.
+static func _like_of(loads: Array, item: String, from := 0) -> Dictionary:
 	if not Ages.is_food(item):
 		return {}
-	var records := []
-	for load in loads:
-		if load.item == item:
-			records.append(load.get("like", {}))
-	return Bag.oldest(records)
+	var lots := []
+	for is_from in [true, false]:
+		for load: Dictionary in loads:
+			if load.item == item and (load.from == from) == is_from:
+				lots.append_array(Bag.first_lots(load.get("like", {}), load.many))
+	return Bag.like_of(lots)
 
 
 # A new pile's one slot.
@@ -806,6 +815,7 @@ func _spill(walker: Dictionary, item: String, many: int) -> void:
 	for spot in spill_plan(state, Vector2i(walker.at.floor()), item, many, {}, {}, like):
 		_unload(walker, item, spot.many, 0)
 		lay(home, spot, item, like)
+		like = Bag.past(like, spot.many)
 	if _loaded(walker, item) > 0:
 		walker.wait = Staff.PLANS_EVERY
 	elif walker.loads.is_empty():
@@ -840,7 +850,7 @@ func _loaded_from(walker: Dictionary, item: String, from: int) -> int:
 
 
 # Takes this many of the item out of their arms, from what came from `from` first.
-func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
+static func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
 	var loads: Array = walker.loads
 	for is_from in [true, false]:
 		for load: Dictionary in loads:
@@ -848,6 +858,8 @@ func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
 				var off := mini(many, load.many)
 				load.many -= off
 				many -= off
+				if load.has("like"):
+					load.like = Bag.past(load.like, off)
 	walker.loads = loads.filter(func(load): return load.many > 0)
 
 
@@ -855,7 +867,7 @@ func _unload(walker: Dictionary, item: String, many: int, from: int) -> void:
 # (id) or a new pile (id 0), nearest near first, out to SPILLS_WITHIN tiles, then twice as far each time until it's all
 # down or the whole plot's been looked at, so a crowded plot is never gone through all at once. Within each, bare ground
 # comes before long grass and flowers. rooms is {pile id: its room} when what's in the piles isn't the state's. Cells in
-# used are passed over, and those picked are added to it. like is how old the goods are: food only goes on a pile of the same day.
+# used are passed over, and those picked are added to it. like is how old the goods are.
 static func spill_plan(state: Dictionary, near: Vector2i, item: String, many: int, used: Dictionary, rooms := {}, like := {}) -> Array:
 	var out := []
 	# Never where a planned move's landing, or on a floor that's moving.
