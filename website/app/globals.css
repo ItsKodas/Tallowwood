@@ -23,6 +23,8 @@
 html { background: var(--dusk); color: var(--cream); scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body {
+  min-height: 100vh;
+  min-height: 100svh;
   margin: 0;
   font: 400 18px/1.6 var(--text);
   background: url(/art/grain.png) 0 0 / calc(32 * var(--px)) var(--dusk);
@@ -173,7 +175,8 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .last { text-align: center; padding-block: 24px 120px; }
 .last .signs { margin-top: 32px; }
 
-.foot { padding: 28px var(--side); font-size: calc(var(--dot) * 10); line-height: 1.4; color: var(--faint); background: var(--deep); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; }
+/* At the bottom of the window on a page too short to reach it, and at the end of the page on any other. */
+.foot { position: sticky; top: 100vh; padding: 28px var(--side); font-size: calc(var(--dot) * 10); line-height: 1.4; color: var(--faint); background: var(--deep); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 40px; }
 
 /* ---- Roadmap ---- */
 .on-grass { background: url(/art/grass.webp) 0 0 / calc(256 * var(--px)); image-rendering: pixelated; padding-block: 72px 160px; position: relative; overflow: hidden; }
@@ -240,7 +243,6 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .release code { font-family: ui-monospace, Consolas, monospace; font-size: 0.9em; }
 @media (max-width: 1000px) { .release { grid-template-columns: 1fr; } }
 
-.lost { min-height: 60vh; }
 .lost .sign { margin-top: 28px; }
 
 /* ---- Research ---- */
