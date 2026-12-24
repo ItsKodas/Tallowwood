@@ -231,6 +231,8 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
 	# choosing in build mode, or there'd be no roof to look at.
+	for roof in _roofs:
+		roof.lining.visible = Iso.eyes != null
 	# In first person I'm in the room, so all of it's there round me.
 	var is_whole := Iso.eyes != null or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
 	if is_whole:
@@ -300,6 +302,16 @@ func is_under_roof(me: Vector2) -> bool:
 		_dry = Roofs.under(_state, cell)
 		_picture_room(_dry)
 	return true
+
+
+# How high the roof over a spot is there, or 0 with none.
+func roof_over(spot: Vector2) -> float:
+	for roof in _roofs:
+		if not roof.is_preview and roof.cells.has(Vector2i(spot.floor())):
+			if not roof.has("height"):
+				roof.height = RoofLook.height(roof.cells, roof)
+			return roof.height.call(spot)
+	return 0.0
 
 
 # Something's come, gone or moved outside.
@@ -739,12 +751,14 @@ func _show_roofs() -> void:
 func _make_roof(one: Dictionary) -> Dictionary:
 	var made := RoofLook.make(one.cells, one, _state.walls)
 	var node := Node3D.new()
-	for mesh in [made.top, made.under]:
+	for mesh in [made.top, made.under, made.lining]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		node.add_child(part)
+	var lining: MeshInstance3D = node.get_child(2)
+	lining.visible = Iso.eyes != null
 	add_child(node)
-	return {"node": node, "top": made.top}
+	return {"node": node, "top": made.top, "lining": lining}
 
 
 # look is [what, whether it's planned, joins, fades], and true at the end for the low one that comes instead of it.

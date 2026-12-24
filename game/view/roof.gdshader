@@ -14,6 +14,9 @@ const float ALONG = 2.5;
 const float SHEETS = 2.0;
 const float SHEET_LONG = 1.5;
 
+// The boards under it, from inside. About as brown as the walls' are.
+const vec3 INSIDE = vec3(0.56, 0.37, 0.21);
+
 uniform bool is_sheets = false;
 
 varying vec3 spot;
@@ -50,6 +53,12 @@ void fragment() {
 		// A raised seam, dark on one side and catching the light on the other.
 		float seam = fract(sheet) < 0.14 ? 0.66 : fract(sheet) < 0.28 ? 1.16 : 1.0;
 		ALBEDO = COLOR.rgb * mix(0.965, 1.035, tint) * seam * (fract(length_down) < 0.06 ? 0.8 : 1.0);
+	}
+	// From in the room, which is only ever in first person, it's boards across rafters.
+	if (!FRONT_FACING && PROJECTION_MATRIX[2][3] != 0.0) {
+		bool is_rafter = fract((is_along_x ? spot.z : spot.x) + 0.06) < 0.12;
+		float board = fract(down);
+		ALBEDO = INSIDE * (is_rafter ? 0.62 : board < 0.09 ? 0.72 : mod(floor(down), 2.0) < 0.5 ? 1.0 : 0.92);
 	}
 	ROUGHNESS = 1.0;
 	EMISSION = shine(vec4(ALBEDO, COLOR.a), dark_for(CAMERA_VISIBLE_LAYERS)) + ALBEDO * night_light(spot, faces(NORMAL, INV_VIEW_MATRIX), FRAGCOORD.xy + ground_scroll);

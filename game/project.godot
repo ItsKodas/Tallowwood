@@ -71,6 +71,10 @@ night_floor={
 "type": "float",
 "value": 0.0
 }
+dots_across={
+"type": "float",
+"value": 1.0
+}
 ground_scroll={
 "type": "vec2",
 "value": Vector2(0, 0)

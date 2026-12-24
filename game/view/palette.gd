@@ -25,6 +25,8 @@ const COLORS := [
 # The coast's greens, only for the land.
 const GREENS := ["3a5a3c", "547a45", "7c9e4e", "a9bd62"]
 const STEPS := 16
+# The bigger, the smoother soft_colors is, and the further from the colors it's made of.
+const SOFTLY := 0.0015
 # Eyes notice green most and red least.
 const WEIGHTS := Vector3(0.55, 1.0, 0.65)
 
@@ -45,6 +47,28 @@ static func nearest_colors(extra := []) -> ImageTexture:
 				var mix := (Vector3(red, green, blue) + Vector3.ONE * 0.5) / STEPS * WEIGHTS
 				image.set_pixel(red + blue * STEPS, green, Color(all[_nearest(mix, colors)]))
 	return ImageTexture.create_from_image(image)
+
+
+# The same table without the hard edges between colors, for when there's no pattern to blend them: see fine_finish.gdshader. Each mix is
+# the colors around it, the nearest counting the most.
+static func soft_colors(extra := []) -> ImageTexture:
+	return Blocks.keep("soft colors %d" % extra.size(), func() -> ImageTexture:
+		var all := (COLORS + extra).map(func(code): return Color(code))
+		var points := PackedVector3Array(all.map(_as_point))
+		var image := Image.create_empty(STEPS * STEPS, STEPS, false, Image.FORMAT_RGB8)
+		for blue in STEPS:
+			for green in STEPS:
+				for red in STEPS:
+					var mix := (Vector3(red, green, blue) + Vector3.ONE * 0.5) / STEPS * WEIGHTS
+					var sum := Vector3.ZERO
+					var parts := 0.0
+					for i in points.size():
+						var part := 1.0 / pow(mix.distance_squared_to(points[i]) + SOFTLY, 3.0)
+						sum += points[i] * part
+						parts += part
+					var color := sum / parts / WEIGHTS
+					image.set_pixel(red + blue * STEPS, green, Color(color.x, color.y, color.z))
+		return ImageTexture.create_from_image(image))
 
 
 static func _as_point(color: Color) -> Vector3:

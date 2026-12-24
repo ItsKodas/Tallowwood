@@ -6,6 +6,8 @@ render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled;
 #include "block.gdshaderinc"
 #include "people.gdshaderinc"
 uniform vec3 middle;
+// How many dots one of the game's small pixels is across: 1, or more with the chunky pixels off. See PixelScreen.is_chunky.
+global uniform float dots_across;
 // Daylight in the room I'm in. See cutaway.gdshaderinc.
 uniform vec3 bounce = vec3(0.0);
 #include "sunglow.gdshaderinc"
@@ -33,10 +35,13 @@ const float LOOKS_FROM = 0.3;
 void vertex() {
 	// How many pixels a unit is. Up is down on some of what it draws to.
 	vec2 each = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE * 0.5;
-	// In first person things are bigger the nearer they are, and up close the drawing's dots have to be more than a pixel each.
+	// In first person things are bigger the nearer they are. Up close, or with small dots, each of the drawing's has to be more than one.
 	float dot_size = 1.0;
-	if (PROJECTION_MATRIX[2][3] != 0.0) {
+	bool is_first_person = PROJECTION_MATRIX[2][3] != 0.0;
+	if (is_first_person) {
 		each /= max(-(MODELVIEW_MATRIX * vec4(middle, 1.0)).z, 0.05);
+	}
+	if (is_first_person || dots_across > 1.0) {
 		dot_size = max(round(face_width * abs(each.x) / 14.0), 1.0);
 	}
 	float wide = face_width * each.x;

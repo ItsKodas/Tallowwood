@@ -23,15 +23,25 @@ const ROW := 0.21
 const NOTCH_DEEP := 4
 
 
-# look is {what, of, turn, ages}, with ages from Roofs.ages for copper, and walls is the state's, for what the ends are made of. Gives {top, under}.
+# look is {what, of, turn, ages}, with ages from Roofs.ages for copper, and walls is the state's, for what the ends are made of. Gives {top, under, lining}.
+# The lining is the back of the ends, and what closes the gap over the walls, which only show from in the room: in first person.
 static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dictionary:
 	var top := Blocks.new()
 	var under := Blocks.new()
+	var lining := Blocks.new()
 	if look.what == "flat":
 		_flat(top, under, cells, _colors(cells, look), walls)
 	else:
-		_sloping(top, under, cells, _shape(cells, look), _colors(cells, look), walls)
-	return {"top": top.mesh(Blocks.copper_roof() if look.of == Roofs.COPPER else Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+		_sloping(top, under, lining, cells, _shape(cells, look), _colors(cells, look), walls)
+	return {"lining": lining.mesh(Blocks.eaves()), "top": top.mesh(Blocks.copper_roof() if look.of == Roofs.COPPER else Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+
+
+# How high the roof is over any spot under it, as a function of the spot. look is as in make().
+static func height(cells: Dictionary, look: Dictionary) -> Callable:
+	if look.what == "flat":
+		return func(_at: Vector2) -> float: return BASE + DECK - 0.1
+	var shape := _shape(cells, look)
+	return func(at: Vector2) -> float: return BASE + shape.call(at, at)
 
 
 # Each tile's colour, as {cell: color}. Only copper's goes by the tile, and never its shape.
@@ -223,7 +233,7 @@ static func _is_across(one: Dictionary, other: Dictionary) -> bool:
 	return facing.size() * 4 >= maxi(one.cells.size(), other.cells.size()) * 3 and one.deep + other.deep > absi(far - one.cells[0][axis])
 
 
-static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary, walls: Dictionary) -> void:
+static func _sloping(top: Blocks, under: Blocks, lining: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary, walls: Dictionary) -> void:
 	for cell in cells:
 		for x in [0.0, HALF]:
 			for y in [0.0, HALF]:
@@ -234,7 +244,12 @@ static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Calla
 			var a: Vector2 = from + edge.along * HALF * i
 			var b: Vector2 = from + edge.along * HALF * (i + 1)
 			var inside: Vector2 = (a + b) / 2.0 - edge.out * QUARTER
-			_end_wall(under, a, b, shape.call(a, inside), shape.call(b, inside), edge.out, _is_stone(walls, edge.at))
+			var high_a: float = shape.call(a, inside)
+			var high_b: float = shape.call(b, inside)
+			var is_stone := _is_stone(walls, edge.at)
+			if maxf(high_a, high_b) >= 0.01:
+				_end_wall(under, a, b, high_a, high_b, edge.out, is_stone)
+			_end_wall(lining, a, b, high_a, high_b, -edge.out, is_stone)
 	_eaves(top, under, cells, shape, colors)
 
 
@@ -255,11 +270,9 @@ static func _up(at: Vector2, high: float) -> Vector3:
 	return Vector3(at.x, BASE + high, at.y)
 
 
-# The wall under the end of a gable or the high side of one slope, in boards or stones like the wall it stands on.
+# The wall under the end of a gable or the high side of one slope, in boards or stones like the wall it stands on. out is the side it's seen from.
 static func _end_wall(under: Blocks, a: Vector2, b: Vector2, high_a: float, high_b: float, out: Vector2, is_stone: bool) -> void:
 	var lift := BASE - PieceLook.HIGH
-	if maxf(high_a, high_b) < 0.01:
-		return
 	var colors: Array = [PieceLook.PAVING[0], PieceLook.PAVING[1]] if is_stone else PieceLook.BOARDS
 	var wall := PackedVector2Array([Vector2(0.0, -lift), Vector2(HALF, -lift), Vector2(HALF, maxf(high_b, 0.0) - 0.02), Vector2(0.0, maxf(high_a, 0.0) - 0.02)])
 	for row in ceili((maxf(high_a, high_b) + lift) / ROW):
