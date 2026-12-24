@@ -13,6 +13,7 @@ const NEXT := "Next: %s."
 const FREE := "Your stop's first ride out there is free."
 const DARK := "It's pitch black in there, and you've no flashlight. Make one at a workbench first."
 const BRONZE := "It takes a bronze pickaxe to dig there. Anyone can help split the ore."
+const RED := "Go about %d m in and there's red ore too." % Layers.IRON_FROM
 # How to get back, for the phone in town or at the mine.
 const HOME := {Town.IN_TOWN: "Wal's cab home waits in the main street till you're ready.",
 	Mine.IN_MINE: "Wal's cab home waits in the yard till you're ready."}
@@ -101,7 +102,7 @@ func refresh() -> void:
 	map.picked_place = _to
 	map.places = places(state)
 	map.cabs = TaxiMap.cabs_at(state, Pages.now(state))
-	_say(where_to, HOME[here] if HOME.has(here) else (GOES[_to] + " " + about_mine(state) if _to == Mine.IN_MINE else GOES[_to]).strip_edges())
+	_say(where_to, HOME[here] if HOME.has(here) else (GOES[_to] + " " + about_mine(state, Session.me) if _to == Mine.IN_MINE else GOES[_to]).strip_edges())
 	_say(why, reason if ring_button.visible else "")
 	_say(status_words, status(state))
 	_say(late, late_line(state, Session.me, _to) + dark_line(state, Session.me, _to))
@@ -112,13 +113,13 @@ func refresh() -> void:
 # The steps, once there's any reason to ask: for opening the mine till it is, and then for iron.
 func _show_steps(state: Dictionary) -> void:
 	steps.visible = _to == Mine.IN_MINE and shows_steps(state)
-	iron_steps.visible = _to == Mine.IN_MINE and IronSteps.shows(state)
+	iron_steps.visible = _to == Mine.IN_MINE and IronSteps.shows(state, Session.me)
 	if not is_inside_tree():
 		return
 	if steps.visible:
 		_fill(rows, func(step: String) -> String: return NextSteps.words(state, step), NextSteps.done(state), NextSteps.next(state))
 	if iron_steps.visible:
-		_fill(iron_rows, func(step: String) -> String: return IronSteps.words(state, step), IronSteps.done(state), IronSteps.next(state))
+		_fill(iron_rows, func(step: String) -> String: return IronSteps.words(state, step), IronSteps.done(state, Session.me), IronSteps.next(state, Session.me))
 
 
 static func _fill(into: Dictionary, say: Callable, done: Dictionary, next: String) -> void:
@@ -136,13 +137,13 @@ static func shows_steps(in_state: Dictionary) -> bool:
 
 # What else there is to say about the mine: what the ride costs the first time, what to do next about the rocks, as the list can go on past the
 # foot of the screen, and what to bring once it's open.
-static func about_mine(in_state: Dictionary) -> String:
+static func about_mine(in_state: Dictionary, me := "") -> String:
 	if Taxi.fare(in_state, Mine.IN_MINE) == 0:
 		return FREE
-	if IronSteps.shows(in_state):
-		return NEXT % IronSteps.words(in_state, IronSteps.next(in_state))
+	if IronSteps.shows(in_state, me):
+		return NEXT % IronSteps.words(in_state, IronSteps.next(in_state, me))
 	if MineState.is_open(in_state):
-		return BRONZE
+		return BRONZE if Metals.is_home(in_state) else BRONZE + " " + RED
 	return NEXT % NextSteps.words(in_state, NextSteps.next(in_state)) if shows_steps(in_state) else ""
 
 

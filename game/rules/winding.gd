@@ -22,7 +22,7 @@ const TAKES_IN := 6
 const LAMP_REACH := 7.0
 
 const TURN_IT := "Hold to turn the old wheel"
-const FOUND := "%s found an old winding house, %d steps in. Get everyone down there: its wheel still turns."
+const FOUND := "%s found an old winding house, %d m in. Get everyone down there: its wheel still turns."
 const LAMP_UP := "%d of %d lamps up"
 const WORKS := "Every lamp's up. The ore cart stops at the winding house from now on."
 
@@ -59,8 +59,9 @@ static func can_push(state: Dictionary, spot: Vector2) -> bool:
 
 
 # Where it goes in a cavern that's being broken into: the first tile of the room that takes in the most of it and never breaks into anywhere else, or
-# touches a lump of ore, or NOWHERE. opened is every tile that's opening up.
-static func fit(hill: Dictionary, layers: Dictionary, opened: Array[Vector2i]) -> Vector2i:
+# touches a lump of ore, or NOWHERE. opened is every tile that's opening up, and taken is {tile: true} for whatever else it has to
+# keep off: landings, and rock with a lantern on it.
+static func fit(hill: Dictionary, layers: Dictionary, opened: Array[Vector2i], taken := {}) -> Vector2i:
 	var cavern := {}
 	for cell in opened:
 		cavern[cell] = true
@@ -76,7 +77,7 @@ static func fit(hill: Dictionary, layers: Dictionary, opened: Array[Vector2i]) -
 	for first in Plot.cells(Rect2i(box.position - SIZE + Vector2i.ONE, box.size + SIZE - Vector2i.ONE)):
 		var room := Rect2i(first, SIZE)
 		# What's round it has to be plain too, or it'd break into it.
-		var fits := Plot.cells(room.grow(1)).all(func(cell: Vector2i) -> bool: return ok.get(cell, false))
+		var fits := Plot.cells(room.grow(1)).all(func(cell: Vector2i) -> bool: return ok.get(cell, false)) and not Plot.cells(room).any(func(cell: Vector2i) -> bool: return taken.has(cell))
 		if fits and Plot.cells(shaft_of(first)).all(func(cell: Vector2i) -> bool: return Hill.kind_at(hill, cell) != Hill.FLOOR):
 			var inside := Plot.cells(room).filter(func(cell: Vector2i) -> bool: return cavern.has(cell)).size()
 			if inside > most:

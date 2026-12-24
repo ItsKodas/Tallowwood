@@ -251,6 +251,9 @@ static func _apply_hill(mine: Dictionary, change: Dictionary) -> void:
 	if not change.has("key"):
 		mine.hill = change.value.duplicate(true)
 		mine.layers = change.layers.duplicate(true)
+		# They were in the old one.
+		mine.landings = {}
+		mine.winding = {}
 		Mine.use(mine.hill, mine.layers)
 		return
 	_open(mine, Hill.opens(mine.hill, change.key), change)

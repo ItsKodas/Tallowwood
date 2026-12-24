@@ -30,7 +30,7 @@ const LOOK_IN_CART := "Take the ore out of the cart"
 const ON_HOOK := "%s's pickaxe is on the hook by the mouth. You can borrow it."
 const ASK_FRIEND := "%s can crack it with bronze, then you can help."
 const NEXT_IS := "The Taxi page on your phone says what's next."
-const NEEDS_BETTER := {Picks.BRONZE: "You'll need a bronze pickaxe to dig in here.", Picks.IRON: "You'll need an iron pickaxe to dig any further this way."}
+const NEEDS_BETTER := {Picks.BRONZE: "You'll need a bronze pickaxe to dig in here.", Picks.IRON: "You'll need an iron pickaxe to dig any deeper. The Taxi page on your phone says what's next."}
 const USE_BETTER := "Your %s one will do it."
 const STONE_LOST := "No room for all the stone, so some's lost."
 # How near the mouse has to be to something up off the ground to be on it, in tiles.
@@ -425,7 +425,7 @@ func _landing() -> Dictionary:
 		_landing_for = now
 		_landing_is = Landings.fit(Session.state, at)
 		if _landing_is.is_empty():
-			_landing_is = {"why": Landings.NEEDS_SPACE}
+			_landing_is = {"why": Landings.NEEDS_SPACE if Landings.can_pay(count) else Landings.TAKES}
 		else:
 			_landing_is.why = Landings.why_not(Session.state, _landing_is.first, _landing_is.way, count)
 			if _landing_is.why == "" and Plot.far_from(_folks.spot, Landings.rect_of(_landing_is.first, _landing_is.way)) > Digging.DIGS_WITHIN:

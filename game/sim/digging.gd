@@ -65,6 +65,8 @@ var _making := {}
 # When whoever's turning the old wheel can next push it, and {where a cart's being got into: seconds until it's off, or has got there}.
 var _pushes_from := {}
 var _carts := {}
+# {a tile of coal: [whoever's swung at it]}, so everyone who helped with it gets their share of the cart, and not only the last.
+var _on_coal := {}
 # {name: where they were at the stop} for whoever the console sent here, to send them back.
 var _came_from := {}
 var _time := 0.0
@@ -259,10 +261,9 @@ func start_afresh() -> void:
 	home.change({"do": "mine", "field": "done", "value": {}})
 	home.change({"do": "mine", "field": "metals", "value": {}})
 	home.change({"do": "mine", "field": "coal", "value": {}})
-	home.change({"do": "mine", "field": "landings", "value": {}})
-	home.change({"do": "mine", "field": "winding", "value": {}})
 	home.change({"do": "mine", "field": "ride", "value": {}})
 	_carts.clear()
+	_on_coal.clear()
 	for field: String in ["lamp", "has_been", "heard", "has_cart", "opened"]:
 		home.change({"do": "mine", "field": field, "value": false})
 	for name: String in home.state.people:
@@ -358,6 +359,8 @@ func _dig(name: String, cell: Vector2i, pick: String) -> String:
 	if not Mine.can_reach_into(spot_in(name), cell) or home.is_too_soon(name):
 		return ""
 	_leave_quartz(cell)
+	if kind == Hill.COAL and not name in _on_coal.get_or_add(cell, []):
+		_on_coal[cell].append(name)
 	if had + share < Picks.WHOLE:
 		home.change({"do": "mine", "field": "hits", "key": cell, "value": had + share, "did": "dig", "by": name})
 	elif kind == Hill.FALLEN:
@@ -390,7 +393,14 @@ func _look_for_winding(opened: Array[Vector2i], old: Dictionary) -> Dictionary:
 	if randf() < Winding.LUCK[mini(out.broken, Winding.LUCK.size()) - 1]:
 		var inside: Array[Vector2i] = []
 		inside.assign(cave)
-		var first := Winding.fit(mine.hill, mine.layers, inside)
+		var taken := {}
+		for landing: Vector2i in mine.landings:
+			for cell in Plot.cells(Landings.rect_of(landing, mine.landings[landing])):
+				taken[cell] = true
+		for cell: Vector2i in mine.lanterns:
+			if mine.lanterns[cell] % Lanterns.DARK != Lanterns.STANDS:
+				taken[Lanterns.hangs_on(cell, mine.lanterns[cell])] = true
+		var first := Winding.fit(mine.hill, mine.layers, inside, taken)
 		if first != Mine.NOWHERE:
 			out.merge({"at": first, "turned": 0})
 			for cell in Plot.cells(Rect2i(first, Winding.SIZE)):
@@ -512,7 +522,8 @@ func _put_out(who: Array, stop: Vector2i) -> void:
 # get the one share, as for ore, but nobody's counting how much.
 func _fill_cart(name: String, cell: Vector2i) -> void:
 	var home := _home()
-	var coal := CoalCart.with_one(CoalCart.of(home.state), cell, name)
+	var coal := CoalCart.with_one(CoalCart.of(home.state), cell, _on_coal.get(cell, [name]))
+	_on_coal.erase(cell)
 	if coal.in < CoalCart.HOLDS:
 		home.change({"do": "mine", "field": "coal", "value": coal, "did": "coal", "by": name})
 		return
@@ -1008,11 +1019,13 @@ func came_home(name: String) -> void:
 func rename(from: String, to: String) -> void:
 	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from]:
 		People.rekey(list, from, to)
+	for cell: Vector2i in _on_coal:
+		_on_coal[cell] = People.swapped(_on_coal[cell], from, to)
 
 
 # The day's over. Everyone's home already (see Taxi.bring_everyone_home).
 func end_of_day() -> void:
-	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from, _carts]:
+	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from, _carts, _on_coal]:
 		list.clear()
 	var home := _home()
 	if not home.state.mine.ride.is_empty():

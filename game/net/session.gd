@@ -1344,7 +1344,7 @@ func _hear_changes(changes: Array) -> void:
 	for change in changes:
 		if _link != link or not is_in():
 			return
-		if _waits_for_hill and change.do == "mine" and change.field == "hill":
+		if _waits_for_hill and change.do == "mine" and change.field in ["hill", "landings", "winding"]:
 			if not is_new_hill(change):
 				_since_hill.append(change)
 				continue
@@ -1371,6 +1371,8 @@ func _hear_hill(body: Dictionary) -> void:
 		_waits_for_hill = false
 		var since := _since_hill.duplicate()
 		_since_hill.clear()
+		# The way to a landing couldn't be worked out till its tunnel was here.
+		MineState.show_stops(state.mine)
 		_hear_changes(since)
 
 

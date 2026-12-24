@@ -4,12 +4,12 @@ extends RefCounted
 # The cart that everyone fills between them at a coal seam. Any pickaxe digs coal, so whoever comes along can help, and once it's full everyone who's put
 # some in gets the same. There's the one cart, which turns up beside whoever starts on a seam, with whatever was in it before.
 #
-# state.mine.coal is {"at": the tile it's in, "in": how many tiles of coal are in it, "by": [whoever dug them]}, or {} before there's been any. It
+# state.mine.coal is {"at": the tile it's in, "in": how many tiles of coal are in it, "by": [everyone who swung at them]}, or {} before there's been any. It
 # stands in a tile that's been dug and nobody bumps into it, so it's never in the way.
 
 const ITEM := "coal"
 # How many tiles fill it, and how many lumps everyone gets.
-const HOLDS := 8
+const HOLDS := 12
 const LUMPS := 4
 # It stays put while the digging's within this many tiles, so it isn't always jumping about.
 const STAYS_WITHIN := 7.0
@@ -23,11 +23,12 @@ static func of(state: Dictionary) -> Dictionary:
 	return coal if coal is Dictionary else {}
 
 
-# As it is once someone's dug a tile more. was is as it was.
-static func with_one(was: Dictionary, cell: Vector2i, name: String) -> Dictionary:
+# As it is once a tile more's been dug, by whoever swung at it. was is as it was.
+static func with_one(was: Dictionary, cell: Vector2i, names: Array) -> Dictionary:
 	var by: Array = was.get("by", []).duplicate()
-	if not name in by:
-		by.append(name)
+	for name: String in names:
+		if not name in by:
+			by.append(name)
 	var is_far: bool = was.is_empty() or Vector2(was.at - cell).length() > STAYS_WITHIN
 	return {"at": cell if is_far else was.at, "in": was.get("in", 0) + 1, "by": by}
 

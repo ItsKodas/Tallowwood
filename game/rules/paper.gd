@@ -85,6 +85,9 @@ static var BIG: Array[Dictionary] = _chapters() + ([
 	{"id": "berts_moulds", "pic": "axe_mould", "is_so": func(state: Dictionary) -> bool: return Bronze.is_in(state, Bronze.mould(Things.AXE)), "head": "NEW MOULDS AT BERT'S",
 		"words": "Bert's Old Wares has more moulds in from the old foundry: one for an axe, and one for a scythe. Bert says each is good for one go, so pour it carefully.",
 		"line": "Bert got new moulds in."},
+	{"id": "winding_house", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return Winding.is_found(state), "head": "OLD WINDING HOUSE FOUND",
+		"words": "The crew from {stop} dug their way into the mine's old winding house. The big wheel still turns, with a few hands on it, and there are lamps down the shaft that haven't been seen in years.",
+		"line": "The old winding house turned up in the mine."},
 ] as Array[Dictionary])
 
 

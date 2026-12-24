@@ -7,7 +7,7 @@ signal closed
 signal picked(to: Vector2i)
 
 const ASK := "Ore cart: where to?"
-const STEPS := "%d steps in, %s"
+const STEPS := "%d m in, %s"
 const OUT := "Back out to the yard"
 const MOST_HIGH := 330.0
 

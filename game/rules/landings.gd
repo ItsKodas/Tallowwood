@@ -31,13 +31,14 @@ const DARKENS := 1.1
 # How far its lamp gets.
 const LAMP_REACH := 5.5
 
-const NO_LANDINGS := "The ore cart goes to any landing. Clear a space 4 by 3 a good way in, hold planks and build one."
+const NO_LANDINGS := "The ore cart goes to any landing. Clear a space 4 by 3 a good way in, then hold planks to build one: %d planks and %d bars of any metal." % [PLANKS, BARS]
 const TAKES := "A landing takes %d planks and %d bars of any metal." % [PLANKS, BARS]
 const NEEDS_SPACE := "A landing needs a clear space 4 by 3."
-const TOO_NEAR := "Too close to %s. Go at least %d steps on."
+const TOO_NEAR := "Too close to %s. Go at least %d m on."
+const IN_WINDING := "The cart will stop here once the wheel's turned. No need for a landing."
 const ENOUGH := "The mine's got all %d landings it can hold." % MOST
 const BUILD := "Click to build a landing here"
-const BUILT := "%s built a landing, %d steps in. The ore cart stops there now."
+const BUILT := "%s built a landing, %d m in. The ore cart stops there now."
 const THE_MOUTH := "the mouth"
 const RIDES := "Ride the ore cart to %s"
 const RIDE_TO := "Ride the ore cart"
@@ -137,14 +138,25 @@ static func is_clear(state: Dictionary, rect: Rect2i) -> bool:
 
 # Why one can't go there, or "". count gives how many someone has of an item.
 static func why_not(state: Dictionary, first: Vector2i, way: int, count: Callable) -> String:
+	# Before anything else, so nobody clears the space and then goes home for the bars.
+	if not can_pay(count):
+		return TAKES
 	if way < 0 or way >= WINDING or not is_clear(state, rect_of(first, way)):
 		return NEEDS_SPACE
-	if all(state).size() >= MOST:
+	var winding := Winding.of(state)
+	if winding.has("at") and rect_of(first, way).intersects(Rect2i(winding.at, Winding.SIZE)):
+		return IN_WINDING
+	if _built(all(state)) >= MOST:
 		return ENOUGH
 	var here := Vector2i(Rect2(rect_of(first, way)).get_center().floor())
 	if Mine.steps_to_stop(here) < APART:
 		return TOO_NEAR % ["the mouth" if Mine.steps_to_stop(here) >= Mine.steps_out(here) else "another landing", APART]
-	return "" if can_pay(count) else TAKES
+	return ""
+
+
+# How many of them people have built, which the winding house isn't.
+static func _built(landings: Dictionary) -> int:
+	return landings.values().filter(func(way: int) -> bool: return way != WINDING).size()
 
 
 static func can_pay(count: Callable) -> bool:
@@ -191,7 +203,7 @@ static func steps_out_at(state: Dictionary, stop: Vector2i, i: int) -> Vector2:
 static func good(saved: Variant, hill: Dictionary) -> Dictionary:
 	var out := {}
 	for first: Variant in saved if saved is Dictionary else {}:
-		if first is Vector2i and saved[first] is int and saved[first] >= 0 and saved[first] < SIZES.size() and out.size() < MOST \
+		if first is Vector2i and saved[first] is int and saved[first] >= 0 and saved[first] < SIZES.size() and (saved[first] == WINDING or _built(out) < MOST) \
 				and Plot.cells(rect_of(first, saved[first])).all(func(cell: Vector2i) -> bool: return Hill.has(cell) and Hill.kind_at(hill, cell) == Hill.FLOOR):
 			out[first] = saved[first]
 	return out

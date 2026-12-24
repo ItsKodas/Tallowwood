@@ -118,6 +118,8 @@ static func _rename_in_mine(state: Dictionary, from: String, to: String) -> void
 	# Whoever has the pickaxe off the hook, and whose it is.
 	if mine.get("hook") is Dictionary:
 		mine.hook = _with(_with(mine.hook, "by", from, to), "of", from, to)
+	if mine.get("coal") is Dictionary and mine.coal.get("by") is Array:
+		mine.coal = mine.coal.merged({"by": swapped(mine.coal.by, from, to)}, true)
 	var deposits: Variant = mine.get("deposits")
 	if deposits is Dictionary:
 		for first in deposits:

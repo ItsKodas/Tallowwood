@@ -212,7 +212,7 @@ func _make_instead(item: String) -> void:
 
 # The mould for the first of its pickaxes that the stop's still to pour, iron's once there's any ore here, or "".
 func _after(build: Dictionary) -> String:
-	if has(Metals.ORE, build) > 0 and IronSteps.wants_pickaxe(Session.state):
+	if has(Metals.ORE, build) > 0 and IronSteps.wants_pickaxe(Session.state, Session.me):
 		return Bronze.IRON_MOULD
 	return Bronze.mould(Things.PICKAXE) if NextSteps.wants_pickaxe(Session.state) else ""
 

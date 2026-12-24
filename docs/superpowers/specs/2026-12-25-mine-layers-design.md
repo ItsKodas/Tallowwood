@@ -44,7 +44,7 @@ it is finding enough, and paying for the mould. Everything else made from that m
 
 - The stone changes over about ten tiles, in fingers and patches, so you see it coming. The edge winds. It isn't a line.
 - A pickaxe that's too soft sparks and bounces, as copper does at the mouth: "Too hard for bronze." The Taxi page then lists what's next, as
-  it does for the first pickaxe, and ticks it off.
+  it does for the first pickaxe, and ticks it off. *As built:* once the stop's made its first, the list's still there for each person till they've one of their own.
 - **Nobody's shut out.** Anyone can walk through what a friend has dug, all the way down. With any pickaxe you can still light, hang lanterns, find cracks, set and strike wedges, collect what's
   split, and be paid in full.
 - **The crew's hook** lends the best pickaxe of any friend who's away, one at a time, as now.
@@ -54,7 +54,7 @@ it is finding enough, and paying for the mould. Everything else made from that m
 
 Otherwise it's the same tunnel in a different colour, with one friend digging and the rest holding torches.
 
-- **The Rust: a coal seam.** A long soft black band, two tiles thick, that **any pickaxe digs**, side by side. Everyone works it at once and fills a cart between them.
+- **The Rust: a coal seam.** A long soft black band, two tiles thick, that **any pickaxe digs**, side by side. Everyone works it at once and fills a cart between them. *As built:* six swings a tile and 12 tiles a cart, and everyone who swung at any of it gets 4 lumps when it's full.
 - **The Blue: wash.** Loose old river gravel with sapphires in it, as Queensland's really are. No pickaxe at all: shovel it in a sieve and shake it, two to a sieve.
 - **The Deep:** to be thought up.
 

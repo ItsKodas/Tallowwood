@@ -18,7 +18,8 @@ const WHOLE := 60
 const ROCK: Array[int] = [12, 15, 20]
 # Two swings each, whatever they're done with.
 const CRUMBLY := 30
-const COAL := 30
+# Six, with any of them, so there's time for everyone to get a few in before the cart's full.
+const COAL := 10
 # One of the rocks across the way in takes 30. The first of it takes bronze, and cracks it, and any pickaxe clears the rest away.
 const FALLEN := 2
 const CRACKED := 10

@@ -246,6 +246,10 @@ func _places_on(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Array:
 				if not one.is_empty():
 					taken.append(one.rect)
 					out.append(one)
+			# Named from when it's found, so everyone can find it again. It's a stop too once its wheel's turned.
+			var winding := Winding.of(Session.state)
+			if winding.has("at") and not Winding.is_done(winding):
+				out.append(_by(map, Rect2(winding.at, Winding.SIZE).get_center(), _parts("The winding house"), dots, taken))
 	elif map.place == Town.IN_TOWN:
 		for shop: Dictionary in Town.SHOPS.values():
 			out.append(_shop(map, shop, dots))

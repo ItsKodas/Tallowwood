@@ -90,13 +90,17 @@ static func now_done(state: Dictionary) -> Dictionary:
 	return out
 
 
-# {item: how many} of what these steps are about, on everyone who plays here and in all the storage.
-static func everything(state: Dictionary) -> Dictionary:
+# {item: how many} of what these steps are about, on everyone who plays here, or only on these, and in all the storage.
+static func everything(state: Dictionary, names: Variant = null) -> Dictionary:
 	var out := {}
 	var add := func(stack: Variant) -> void:
 		if stack is Dictionary and stack.has("item"):
 			out[stack.item] = out.get(stack.item, 0) + stack.get("count", 0)
-	for person: Dictionary in state.get("people", {}).values():
+	var people: Dictionary = state.get("people", {})
+	for name: String in people:
+		if names != null and not name in names:
+			continue
+		var person: Dictionary = people[name]
 		for row: Variant in [person.get("bar"), person.get("pack")]:
 			if row is Array:
 				row.map(add)
