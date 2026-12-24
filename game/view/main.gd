@@ -321,6 +321,7 @@ func _ready() -> void:
 		func(spot): return _highway.before(spot) if is_at_stop() else [], _town.before, _mine_look.before])
 	_builds.lowered = _houses.ledge_drop
 	_builds.can_see_in = _houses.can_point_at
+	_builds.roof_over = _houses.roof_over
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -477,6 +478,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# With the console turned off in Settings there'd be no way to type it again.
+	ConsoleCommands.is_fine = ConsoleCommands.is_fine and Console.is_on
+	screen.is_chunky = not ConsoleCommands.is_fine
 	_my_eyes.step(delta)
 	_keep_holding_f(delta)
 	var is_in := Session.is_in()
@@ -955,6 +959,7 @@ func _notification(what: int) -> void:
 # Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
 	ConsoleCommands.is_first_person = false
+	ConsoleCommands.is_fine = false
 	build_mode.close()
 	worker.forget()
 	_radios.stop_all()

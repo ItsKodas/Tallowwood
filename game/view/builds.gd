@@ -30,6 +30,8 @@ const INDOOR_LAMPS := {
 }
 # How far a lamp on a wall goes down with it, when it drops low so I can see in.
 const DROPS_BY := 1.6
+# What a hanging one hangs by in first person. See _hang_from_roof.
+const CORD_WIDE := 0.035
 # How big one is while it's going up.
 const HALF_HUNG := 0.6
 # The halo round each bulb or flame, and how bright it is before the night closes in, at dusk or in a storm by day.
@@ -80,6 +82,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 # The one I'm moving, which is drawn where it's going instead.
 # How far down whatever's on a window's ledge goes, while that window's dropped low. See Houses.ledge_drop().
 var lowered := func(_edge: Vector2i) -> float: return 0.0
+# How high the roof over a spot is, or 0 with none. See Houses.roof_over().
+var roof_over := func(_spot: Vector2) -> float: return 0.0
 # Whether I can see what's on a tile, or it's under a roof that's on. See Houses.can_point_at().
 var can_see_in := func(_cell: Vector2i) -> bool: return true
 # The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
@@ -502,6 +506,8 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			fire.emitting = is_fire_time
 		one.glow.visible = brightness > 0.1 and _shows_halo(one)
 		_keep_behind_walls(one.glow)
+		if one.build.what == "hanging_lamp":
+			_hang_from_roof(one)
 		if brightness > 0.1:
 			one.lit = brightness
 		# A flame's halo flickers with its light.
@@ -652,6 +658,24 @@ func _off_sill(one: Dictionary, at: Vector3) -> Vector3:
 # In first person a wall hides the halo behind it. From the camera I play with, _shows_halo says which are seen.
 static func _keep_behind_walls(glow: MeshInstance3D) -> void:
 	(glow.material_override as StandardMaterial3D).no_depth_test = Iso.eyes == null
+
+
+# A lamp hangs as high as the walls go, which looks right from above. In first person there's a cord from there on up to the roof.
+func _hang_from_roof(one: Dictionary) -> void:
+	if Iso.eyes == null:
+		if one.has("cord"):
+			one.cord.visible = false
+		return
+	if not one.has("cord"):
+		one.cord = MeshInstance3D.new()
+		one.cord.mesh = Blocks.keep("cord", func() -> ArrayMesh: return Blocks.new().box(Vector3.UP * 0.5, Vector3(CORD_WIDE, 1.0, CORD_WIDE), Paint.ROPE).mesh(Blocks.lining()))
+		one.cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		one.cord.position = BuildLook.HUNG_BY.hanging_lamp
+		one.node.add_child(one.cord)
+	var far: float = roof_over.call(Plot.middle_of(one.build)) - one.cord.position.y
+	one.cord.visible = far > 0.0
+	if one.cord.visible:
+		one.cord.scale.y = far
 
 
 # Halos draw over everything, so one under a roof only shows once I can see in, and one on a wall only from its side of it, while

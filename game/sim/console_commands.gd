@@ -34,9 +34,12 @@ const LIST := {
 }
 # A little extra for whoever knows about it: first person. The owner wants it listed nowhere, so it's kept out of LIST, and so out of help and
 # what Tab fills in. Leave it out of the changelog, the website and the docs as well.
-const HIDDEN := "fpv"
+const EYES := "fpv"
 # Whether it's on. Only on this PC, and MyEyes shows it.
 static var is_first_person := false
+# Another, kept out of everything just the same: the world without its chunky pixels. PixelScreen draws it, only on this PC.
+const FINE := "hd"
+static var is_fine := false
 
 # Other names a command goes by. Tab and help only give the first.
 const ALSO := {"tallowwood": "town"}
@@ -89,6 +92,8 @@ const ALL_HOME := "Brought %s back to the stop."
 const NONE_IN := "Nobody's in town or at the mine."
 const ALREADY_HOME := "You're at the stop already."
 const FIRST_PERSON_ON := "You're looking through your own eyes. Close this, then look with the mouse and walk as usual. Type fpv again to go back."
+const FINE_ON := "The pixels are off. Type hd again to have them back."
+const FINE_OFF := "The pixels are back."
 const FIRST_PERSON_OFF := "The camera's back."
 const ONLY_AT_STOP := "That only works at the stop."
 const XRAY_ON := "Showing what's in the mine's rock, down there and on your map (M). Only you see it. Type xray again to hide it."
@@ -121,8 +126,11 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 		return ""
 	words[0] = ALSO.get(words[0], words[0])
 	var name: String = words[0]
-	if name == HIDDEN and words.size() == 1 and world != null:
+	if name == EYES and words.size() == 1 and world != null:
 		return _switch_eyes(world, me)
+	if name == FINE and words.size() == 1 and world != null:
+		is_fine = not is_fine
+		return FINE_ON if is_fine else FINE_OFF
 	if not LIST.has(name):
 		return UNKNOWN % name
 	if world == null and not name in AT_TITLE:
