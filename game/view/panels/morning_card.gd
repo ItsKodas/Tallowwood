@@ -111,6 +111,9 @@ func _rows(gone: Array, sold: int) -> Array:
 		var many: int = rest.reduce(func(sum, line): return sum + line.many, 0)
 		var paid: int = rest.reduce(func(sum, line): return sum + line.paid, 0)
 		rows.append(_line([{"icon": "coin"}, {"words": MORE_SOLD % many}], "$%d" % paid))
+	# What visitors left in donation boxes, whoever emptied them.
+	if report.get("donated", 0) > 0:
+		rows.append(_line([{"icon": "coin"}, {"words": "Donations"}], "$%d" % report.donated))
 	# More can come back for what was called off than was spent.
 	var spent: int = report.get("spent", 0)
 	if spent != 0:

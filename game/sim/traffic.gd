@@ -3495,6 +3495,7 @@ func _donate(at: Vector2) -> void:
 		notes.append(NOTES[_luck.randi() % NOTES.size()])
 	var coins := _luck.randi_range(DONATES.x, DONATES.y)
 	_home().today.tips = _home().today.get("tips", 0) + coins
+	_home().today.donated = _home().today.get("donated", 0) + coins
 	_home().set_build(box, {"coins": state.builds[box].get("coins", 0) + coins, "notes": notes})
 
 
