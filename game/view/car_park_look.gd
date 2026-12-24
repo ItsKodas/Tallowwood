@@ -140,7 +140,7 @@ static func _highway_of(map: LaneMap) -> Image:
 	var bytes := PackedByteArray()
 	bytes.resize(wide * 4)
 	for opening: Dictionary in map.openings:
-		if not map.is_asphalt(opening) or opening.why != "":
+		if not map.joins(opening):
 			continue
 		for x in range(opening.from, opening.to):
 			bytes[x * 4] = 1

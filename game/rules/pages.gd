@@ -16,7 +16,7 @@ const SHUTS := 21.0
 # still hide some.
 static var HIDDEN: Array = []
 # Some things only come in packs: the price is for a pack, and an order is a whole number of them.
-const PACKS := {"wings": 4}
+const PACKS := {"wings": 4, "asphalt": 20}
 
 const STANDARD := "standard"
 const EXPRESS := "express"
@@ -50,7 +50,7 @@ const BUSINESSES := {
 		"sells": {"crockery": 12, "tea_towels": 8},
 		"standard": {"days": 2, "hour": 10.0, "fee": 15}, "express": {"days": 1, "hour": 7.0, "fee": 35}},
 	"quarry": {"name": "Hollow Hill Quarry", "short": "Hollow Hill", "about": "Rocks, smaller rocks, and rocks with corners.", "phone": "5550 0183", "righto": "Rocks are on the way.", "icon": "stone",
-		"sells": {"stone": 8, "gravel": 5, "bricks": 4},
+		"sells": {"stone": 8, "gravel": 5, "bricks": 4, "asphalt": 90},
 		"standard": {"days": 2, "hour": 11.0, "fee": 20}, "express": {"days": 1, "hour": 7.5, "fee": 45}},
 	# What's bought in town and too big to carry, or not wanted in a bag, on tomorrow's free pallet. Only buying in town orders
 	# from it (see TownTrade), so it's never on the phone, sells nothing and can't be rung.

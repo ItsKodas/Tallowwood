@@ -141,7 +141,7 @@ static func note(who: String) -> String:
 
 # What's worth knowing about something before buying it.
 static func about(item: String) -> String:
-	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
+	var special := {"crockery": "A stack of plates and cups. For looks", "tea_towels": "A rail of three. For looks", "asphalt": "A drum. Does 20 tiles of gravel road", "wings": "Fry 1 to 4 at a time. Drivers pay $8 a serve"}
 	if special.has(item):
 		return special[item]
 	var what := Garden.crop_of(item)

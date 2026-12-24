@@ -1297,7 +1297,8 @@ func _point_out_under(cell: Vector2i) -> void:
 		"builds":
 			var build: Dictionary = state.builds[key]
 			if build.left <= 0 and in_build:
-				var why: String = Parking.PARKED_THERE if bays_in_use.call().has(key) else Homestead.why_not_lift(state, key)
+				# Asphalt comes up from under anything, as it leaves the gravel.
+				var why: String = "" if build.what == Parking.ASPHALT else Parking.PARKED_THERE if bays_in_use.call().has(key) else Homestead.why_not_lift(state, key)
 				if why != "":
 					color = MARK_OFF
 					words = why
@@ -2445,7 +2446,7 @@ func _put_mark(rect: Rect2i, color: Color) -> void:
 # Placing.
 
 func _step_placing() -> void:
-	if what == Parking.DRIVEWAY and (_lay_from != null or _was_pressed and Drafting.held_shape() != Drafting.PAINT):
+	if Parking.is_road(what) and (_lay_from != null or _was_pressed and Drafting.held_shape() != Drafting.PAINT):
 		_step_laying()
 		return
 	_follow_pointer()
@@ -2486,7 +2487,7 @@ func _step_placing() -> void:
 				worker.add(job.kind, job.place, _folks.spot)
 
 
-# Dragging out driveway: marks on each tile, pale for what goes up now, dim for what's planned for later, red for what can't
+# Dragging out a road: marks on each tile, pale for what goes up now, dim for what's planned for later, red for what can't
 # go, and all of it sent when the button comes up.
 func _step_laying() -> void:
 	_follow_pointer()
@@ -2506,9 +2507,9 @@ func _step_laying() -> void:
 	var cells: Array = _lay_shown.sends
 	# In build mode it's all planned, and goes on my jobs.
 	if _adds_jobs() and not cells.is_empty():
-		worker.expect(Jobs.WANT, cells.map(func(cell: Vector2i) -> Dictionary: return Jobs.place_of({"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})), _folks.spot)
+		worker.expect(Jobs.WANT, cells.map(func(cell: Vector2i) -> Dictionary: return Jobs.place_of({"what": what, "cell": cell, "turn": 0})), _folks.spot)
 	for i in range(0, cells.size(), Carpentry.MOST_AT_ONCE):
-		Session.ask("place_these", {"what": Parking.DRIVEWAY, "cells": cells.slice(i, i + Carpentry.MOST_AT_ONCE), "plan": in_build})
+		Session.ask("place_these", {"what": what, "cells": cells.slice(i, i + Carpentry.MOST_AT_ONCE), "plan": in_build})
 	if cells.is_empty() and _lay_shown.why != "":
 		_say(_lay_shown.why)
 	_lay_from = null
@@ -2517,13 +2518,13 @@ func _step_laying() -> void:
 const TOO_BIG := "Too big: %d tiles at most"
 
 
-# What a drag of driveway from one tile to another would do, for _lay_shown.
+# What a drag of road from one tile to another would do, for _lay_shown.
 func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
 	var cells := Parking.laid(from, to, is_area)
 	if cells.is_empty():
 		return {"note": TOO_BIG % Parking.MOST_LAID, "marks": [], "sends": [], "ghosts": [], "why": ""}
-	var shown := Homestead.lay_out(Session.state, Parking.DRIVEWAY, cells, _folks.spots())
-	var cost: Dictionary = Things.BUILDS[Parking.DRIVEWAY].cost
+	var shown := Homestead.lay_out(Session.state, what, cells, _folks.spots())
+	var cost: Dictionary = Things.BUILDS[what].cost
 	var item: String = cost.keys()[0]
 	var can_pay: int = Homestead.has_of(Session.state, Session.me, _folks.spot, item) / int(cost[item])
 	var far_paint: Material = _far_mark.material_override
@@ -2548,7 +2549,7 @@ func _lay_out(from: Vector2i, to: Vector2i, is_area: bool) -> Dictionary:
 		lines.append("%d planned for later" % planned)
 	if sends.size() < cells.size() and shown.why != "":
 		lines.append(shown.why)
-	var builds := sends.map(func(cell: Vector2i) -> Dictionary: return {"what": Parking.DRIVEWAY, "cell": cell, "turn": 0})
+	var builds := sends.map(func(cell: Vector2i) -> Dictionary: return {"what": what, "cell": cell, "turn": 0})
 	if sends.any(func(cell: Vector2i) -> bool: return cell.y < 0):
 		var now := Parking.with_builds(Session.state, builds)
 		lines.append(Parking.count_change(Session.state, now))
@@ -2865,7 +2866,7 @@ func _planned_move() -> Dictionary:
 	return {"ids": [moving], "ats": [], "to": to}
 
 
-# While placing driveway or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
+# While placing a road or a car space: {"ghosts": the builds being placed, "moving": the one being moved or 0}, for the
 # car park's preview map. {} otherwise.
 func car_park_preview() -> Dictionary:
 	if not Parking.is_car_park(what):

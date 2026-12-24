@@ -90,6 +90,7 @@ const THINGS := {
 	"stone_path": {"node": "yard_4"},
 	"wall": {"node": "yard_4"},
 	"long_bay": {"node": "yard_5"},
+	"asphalt_road": {"node": "yard_5"},
 	"deck": {"node": "yard_6"},
 	"picnic_table": {"node": "comfort_4"},
 	"bench": {"node": "comfort_4"},
@@ -248,6 +249,9 @@ static func is_item_open(state: Dictionary, item: String) -> bool:
 		return true
 	if not is_open(state, item):
 		return false
+	# Asphalt's only for roads.
+	if item == "asphalt":
+		return is_open(state, Parking.ASPHALT)
 	for what: String in Things.BUILDS:
 		if Things.BUILDS[what].get("item", "") == item and not is_open(state, what):
 			return false
@@ -275,6 +279,11 @@ static func drop_bad(state: Dictionary) -> void:
 	if not state.get("crew_days") is Array:
 		state.crew_days = []
 	_drop_old_nodes(state)
+	# And whatever's been added since to a node the stop has already.
+	for what: String in THINGS:
+		var needs := nodes_of(what)
+		if not needs.is_empty() and needs.all(func(node: String) -> bool: return state.nodes.has(node)):
+			state.open[what] = true
 
 
 # What the nodes that opened each kind of stockpile cost each player.
