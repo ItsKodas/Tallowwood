@@ -911,7 +911,7 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 		_bob(blocks, color, under_hat)
 		return
 	var low := 0.1 if hair in ["short", "mullet"] else 0.07
-	blocks.loft([[low, 0.132, 0.075, 0, -0.074], [low + 0.07, 0.147, 0.105, 0, -0.048], [0.23, 0.148, 0.122, 0, -0.03]], color)
+	blocks.loft([[low, 0.132, 0.075, 0, -0.074], [low + 0.07, 0.147, 0.105, 0, -0.048], [0.23, 0.138 if under_hat else 0.148, 0.112 if under_hat else 0.122, 0, -0.03]], color)
 	if not under_hat:
 		blocks.loft([[0.228, 0.148, 0.146, 0, -0.004], [0.285, 0.138, 0.14, 0, -0.002], [0.328, 0.096, 0.1, 0, -0.006]], color)
 		if hair == "pigtails":
@@ -933,7 +933,7 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 			_down_back(blocks, is_man, color.darkened(0.12), under_hat, 0.008)
 			for i in 7:
 				_wave(blocks, (i - 3) / 3.0, LONG_HAIR[0][0] - 0.02 * (i % 2), is_man, color.lightened(0.07 * (i % 2)), under_hat)
-			_front_strands(blocks, is_man, color, 0.008)
+			_front_strands(blocks, is_man, color, under_hat, 0.008)
 		"plait":
 			# One plait down the back from the crown, its twists side to side, tied off at the end.
 			var top := 0.12 if under_hat else 0.2
@@ -961,7 +961,7 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 		"long":
 			# Straight, down past the shoulder blades, lying on the back, and over each shoulder onto the chest.
 			_down_back(blocks, is_man, color, under_hat)
-			_front_strands(blocks, is_man, color)
+			_front_strands(blocks, is_man, color, under_hat)
 		"bun":
 			if under_hat:
 				blocks.lump(Vector3(0.0, 0.07, -0.17), Vector3(0.13, 0.12, 0.12), color.lightened(0.06), 8)
@@ -988,19 +988,22 @@ static func _wave(blocks: Blocks, across: float, end: float, is_man: bool, color
 		var y := lerpf(end, top, float(i) / steps)
 		var back := _back_at(y, is_man)
 		var wide := _width_at(y)
-		var swing := 0.011 * sin((y - end) * TAU / 0.15) * clampf((0.24 - y) / (0.12 + 0.24 * absf(across)), 0.0, 1.0)
-		var round_side := pow(absf(across), 3.0) * 0.034 * clampf((y + 0.16) / 0.2, 0.0, 1.0)
+		var swing := (0.011 - 0.005 * absf(across)) * sin((y - end) * TAU / 0.15) * clampf((0.24 - y) / (0.12 + 0.24 * absf(across)), 0.0, 1.0)
+		var round_side := pow(absf(across), 5.0) * 0.034 * clampf((y + 0.16) / 0.2, 0.0, 1.0)
 		rows.append([y, wide * (0.13 if i == 0 else 0.19), back[1], across * wide * 0.79 + swing, back[0] + round_side])
 	blocks.loft(rows, color)
 
 
 # The lock in front of each ear. sways is how far it swings from side to side on its way down.
-static func _front_strands(blocks: Blocks, is_man: bool, color: Color, sways := 0.0) -> void:
+static func _front_strands(blocks: Blocks, is_man: bool, color: Color, under_hat: bool, sways := 0.0) -> void:
 	for side in [-1.0, 1.0]:
 		var strand: Array = (FRONT_STRAND if is_man else FRONT_STRAND_F).duplicate(true)
 		for i in strand.size() - 2:
 			strand[i][3] = side * sways * (1 if i % 2 == 0 else -1)
-		strand.back()[3] = -side * 0.018
+		if under_hat:
+			strand.pop_back()
+		else:
+			strand.back()[3] = -side * 0.018
 		blocks.loft(strand, color.lightened(0.05), Vector3(side * 0.137, 0.0, 0.0))
 
 
