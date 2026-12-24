@@ -207,10 +207,11 @@ func test_swap_lights_the_other_row(t):
 
 func test_clash_is_marked_and_said(t):
 	var page := await _open()
-	page.cap_for("craft", 0).pressed.emit()
+	# Turn view left can't have Space in its place: in build mode that's Back to me.
+	page.cap_for("use_ahead", 0).pressed.emit()
 	_press(KEY_Q)
 	await frames(1)
-	t.ok(page.cap_for("craft", 0).clashes and page.cap_for("turn_left", 0).clashes, "both caps are marked")
+	t.ok(page.cap_for("use_ahead", 0).clashes and page.cap_for("turn_left", 0).clashes, "both caps are marked")
 	t.ok(not page.cap_for("phone", 0).clashes, "nothing else is")
 	t.eq(_panel()._help.text, "Q is also Turn view left", "and it's said")
 	_done()

@@ -140,7 +140,7 @@ func test_chips_set_rather_than_toggle(t):
 	edit.picker.picks.tomatoes.pressed.emit()
 	t.eq(Tills.list_of(land.state, counter_id).items, ["tomatoes"], "a click puts it on")
 	edit.free()
-	panel.refresh_for({"do": "build", "id": counter_id})
+	panel.refresh_for({"do": "build", "id": counter_id, "build": land.state.builds[counter_id]})
 	panel.card_of(counter_id).offs.tomatoes.pressed.emit()
 	t.eq(Tills.list_of(land.state, counter_id).items, [], "the chip's x takes it off")
 	var box_card: TillCard = panel.card_of(box_id)

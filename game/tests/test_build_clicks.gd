@@ -1285,17 +1285,17 @@ func test_a_refused_move_keeps_the_selection(t):
 	point_at_cell(here)
 	await click()
 	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
-	# The host knows something my PC hasn't heard yet: the crate's Jo's.
+	# The host knows something my PC hasn't heard yet: the crate isn't finished.
 	var real := land.state
 	Session.state = real.duplicate(true)
-	land.state.builds[crate].by = JO
+	land.state.builds[crate].left = 5
 	_mouse(false)
 	await frames(2)
 	Session.state = real
 	tell()
 	t.eq(land.state.moves, {}, "refused")
 	t.eq(held(), {"builds": [crate]}, "still picked out")
-	land.state.builds[crate].by = SAM
+	land.state.builds[crate].left = 0
 	point_at_cell(here)
 	await hold_and_move_to(Vector2(here + Vector2i(2, 0)) + Vector2.ONE * 0.5)
 	_mouse(false)

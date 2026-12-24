@@ -58,25 +58,47 @@ func _ready() -> void:
 	if _report.is_empty():
 		return
 	var drops := droppable(_report)
-	var gone := 0
-	var sold: int = _report.sold.size()
-	var gap := GAP
+	var ways := _ways_to_fit(drops.size(), _report.sold.size())
 	var most := most_high(get_viewport_rect().size.y)
-	while get_combined_minimum_size().y > most:
-		if gone < drops.size():
-			gone += 1
-		elif sold > FOLDS_TO and _report.sold.size() > FOLDS_TO + 1:
-			sold = mini(sold, _report.sold.size() - 1) - 1
-		elif gap > TIGHT_GAP:
-			gap = TIGHT_GAP
-		elif sold > 0 and _report.sold.size() > 2:
-			sold = mini(sold, _report.sold.size() - 1) - 1
+	if get_combined_minimum_size().y <= most:
+		return
+	# Each way is shorter than the one before, so the first that fits is found by halving. A stop can sell hundreds of kinds of
+	# things in a day, and making the card again for each would stop the game for a while, or crash it.
+	var low := 1
+	var high := ways.size() - 1
+	while low < high:
+		var middle := floori((low + high) / 2.0)
+		_show_way(drops, ways[middle])
+		if get_combined_minimum_size().y > most:
+			low = middle + 1
 		else:
-			break
-		var old := get_child(0)
-		remove_child(old)
-		old.free()
-		add_child(Chunky.stack(_rows(drops.slice(0, gone), sold), gap))
+			high = middle
+	_show_way(drops, ways[low])
+
+
+# Every way the card can be shown, fullest first, as [how many notes are gone, how many of what sold have a row, the gap].
+static func _ways_to_fit(notes_to_go: int, kinds: int) -> Array:
+	var out := []
+	for gone in notes_to_go + 1:
+		out.append([gone, kinds, GAP])
+	# One line for the rest takes a row itself, so there are always at least two kinds on it.
+	var sold := kinds
+	if kinds > FOLDS_TO + 1:
+		for fewer in range(kinds - 2, FOLDS_TO - 1, -1):
+			out.append([notes_to_go, fewer, GAP])
+		sold = FOLDS_TO
+	out.append([notes_to_go, sold, TIGHT_GAP])
+	if kinds > 2:
+		for fewer in range(mini(sold, kinds - 1) - 1, -1, -1):
+			out.append([notes_to_go, fewer, TIGHT_GAP])
+	return out
+
+
+func _show_way(drops: Array, way: Array) -> void:
+	var old := get_child(0)
+	remove_child(old)
+	old.free()
+	add_child(Chunky.stack(_rows(drops.slice(0, way[0]), way[1]), way[2]))
 
 
 # The most the card can be, in a window this many units high. A window always has room for UiSize.LEAST_ROOM, so less than

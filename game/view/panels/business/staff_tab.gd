@@ -346,6 +346,8 @@ class StaffFace extends Control:
 		_fit()
 
 	func _fit() -> void:
+		if not is_inside_tree():
+			return
 		var brush := Brush.new(self)
 		parts = [{"picture": _face}, {"words": _name}]
 		if brush.line_size(parts).x > _width:

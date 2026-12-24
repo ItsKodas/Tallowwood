@@ -89,6 +89,8 @@ func test_map_closes_when_i_am_needed(t):
 	main.settings_path = "user://test_view.cfg"
 	# The tree only gets going after the first frame.
 	await tree.process_frame
+	# A run with no screen has a 64 pixel window, too small for the map. This is the smallest a real one goes.
+	tree.root.size = Main.SMALLEST_WINDOW
 	tree.root.add_child(main)
 	main.around.arrives = false
 	main._on_joined(Plot.START, 0.0)
@@ -182,6 +184,8 @@ func test_the_map_never_asks_anything(t):
 	main.moves_mouse = false
 	main.settings_path = "user://test_view.cfg"
 	await tree.process_frame
+	# A run with no screen has a 64 pixel window, too small for the map. This is the smallest a real one goes.
+	tree.root.size = Main.SMALLEST_WINDOW
 	tree.root.add_child(main)
 	main.around.arrives = false
 	main._on_joined(Plot.START, 0.0)
