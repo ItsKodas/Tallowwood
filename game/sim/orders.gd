@@ -273,6 +273,11 @@ func unload(id: int, x: float) -> void:
 	var pallet: int = land.state.next_id
 	land.change({"do": "order", "id": id, "order": null})
 	var build := place.merged({"left": 0, "slots": slots})
+	# Who sent it, for the card that says to collect it (Deliveries).
+	if order.from != TownTrade.FROM:
+		build.from_shop = order.from
+	if SeedOrders.is_theirs(order):
+		build.for_staff = true
 	var news := {"do": "delivered", "from": order.from, "by": order.by, "id": pallet}
 	# A town pallet says who it's from.
 	if order.from == TownTrade.FROM:

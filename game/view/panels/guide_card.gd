@@ -11,6 +11,10 @@ extends ChunkyPanel
 # Hide shrinks the card on this PC to a Show guide button in the same place, till that's pressed or the next game. The marks go
 # away with it (GuideMarks). Skip guide ends it for everyone, once it's been pressed twice. When the
 # last step is done while I'm here, it says so until I close it.
+#
+# Deliveries standing at the stop (Deliveries) use the same card, whether there's a guide or not. While the guide's showing they're one
+# more task under its own. Without it, or with it put away, the card's theirs, with a task for each, till they're collected.
+# Hide puts away the ones there now, and the next to come shows again.
 
 # How wide its words go, and in a small window, where the pixels and so the words are bigger, more, up to this much of it.
 const WIDTH := 300.0
@@ -32,11 +36,28 @@ const SKIP_CONTROLS := "Skip controls"
 const DONE_LINE := "Done! %s."
 const DONE_MORE := "Done! %s, and %d more."
 const SKIPPED_LINE := "%s skipped the first-days guide."
+const SHOW_GUIDE := "Show guide"
+const SHOW_DELIVERY := "Show delivery"
+const ONE_HERE := "A delivery's here"
+const MANY_HERE := "%d deliveries are here"
+# As many as get a task of their own.
+const MOST_ROWS := 3
+const UNPACK := "Hold {use_facing} at a pallet to unpack it all."
+const UNPACK_FOR_STAFF := UNPACK + " Put the seeds in storage and staff will plant them. They won't order more till it's empty."
+const MANY_UNDER_GUIDE := "Collect the %d deliveries"
 
 # Hide was pressed: only the button to bring it back shows, on this PC.
 var is_put_away := false
 # What's stopping me where I am, from GuideMarks, or "". It goes before anything else that's in the way.
 var says := ""
+# The pallets I could go and collect from now, or [] while I'm away or busy: see main.
+var deliveries: Array = []:
+	set(value):
+		if value != deliveries:
+			_looked_at = -INF
+		deliveries = value
+# The pallets that were here when Hide was pressed: {id: true}.
+var _hidden := {}
 # How wide it may be, when the backpack's beside it and short of room, edges and all. Never less than LEAST.
 var at_most := INF:
 	set(value):
@@ -48,6 +69,8 @@ var _count := Chunky.label("", Brush.WORDS - 2, Chunky.FAINT)
 var _title := KeyWords.new(WIDTH, Brush.WORDS + 1)
 var _about := KeyWords.new(WIDTH, Brush.WORDS - 1)
 var _list := Chunky.stack([], 4)
+# The deliveries, under the guide's own tasks.
+var _delivery := TaskRow.new({"words": ""})
 var _help := KeyWords.new(WIDTH, Brush.WORDS - 1, PlainLook.RATINGS.okay)
 var _tip := KeyWords.new(WIDTH, Brush.WORDS - 2, Chunky.FAINT)
 var _buttons := HFlowContainer.new()
@@ -73,8 +96,9 @@ var _full_for := 0.0
 func _init() -> void:
 	_close = ChunkyButton.new([{"words": "Close"}], func() -> void: _is_finale = false, true)
 	_hide = ChunkyButton.new([{"words": "Hide"}], _put_away.bind(true))
-	_show = ChunkyButton.new([{"words": "Show guide"}], _put_away.bind(false))
+	_show = ChunkyButton.new([{"words": SHOW_GUIDE}], _put_away.bind(false))
 	_show.pad = Vector2(8.0, 4.0)
+	_show.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_skip_controls = ChunkyButton.new([{"words": SKIP_CONTROLS}], func() -> void: Session.ask("controls_done"))
 	_skip = ChunkyButton.new([{"words": SKIP}], _press_skip)
 	_buttons.custom_minimum_size.x = WIDTH
@@ -84,7 +108,7 @@ func _init() -> void:
 	for button in [_close, _hide, _skip_controls, _skip]:
 		button.pad = Vector2(8.0, 4.0)
 		_buttons.add_child(button)
-	super([_count, _title, _about, _list, _help, _tip, _buttons, _show], ROOM, ROW_GAP)
+	super([_count, _title, _about, _list, _delivery, _help, _tip, _buttons, _show], ROOM, ROW_GAP)
 	visible = false
 	# Only the buttons take clicks: the rest of it never gets in the way of the land under it.
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -92,23 +116,46 @@ func _init() -> void:
 
 # The button to bring it back has a box of its own.
 func _draw() -> void:
-	if not _show.visible:
+	if not _is_small():
 		super()
 
 
 # Whether there's anything to show on this land, if only the button to bring it back.
 func wants(state: Dictionary) -> bool:
+	return is_guiding(state) or not deliveries.is_empty()
+
+
+# Whether the guide itself is going, put away or not.
+func is_guiding(state: Dictionary) -> bool:
 	return _is_finale or Tutorial.is_on(state)
 
 
+# The deliveries I haven't put away.
+func shown_deliveries() -> Array:
+	return deliveries.filter(func(id): return not _hidden.has(id))
+
+
+# Only the button to bring it back. With no guide, is_put_away means nothing.
+func _is_small() -> bool:
+	return shown_deliveries().is_empty() and not _is_finale and (is_put_away or not Tutorial.is_on(Session.state))
+
+
+# Show guide, on the deliveries' own card, leaves them there under it.
 func _put_away(away: bool) -> void:
-	is_put_away = away
+	if Tutorial.is_on(Session.state):
+		is_put_away = away
+	_hidden.clear()
+	if away:
+		for id: int in deliveries:
+			_hidden[id] = true
 	_looked_at = -INF
 
 
 # A new game: whatever was put away, finished or tried is forgotten.
 func forget() -> void:
 	is_put_away = false
+	_hidden.clear()
+	deliveries = []
 	_is_finale = false
 	_sure_until = -INF
 	_looked_at = -INF
@@ -193,11 +240,15 @@ func show_state(state: Dictionary, corner: Rect2, lowest: float) -> void:
 	var top := corner.end.y + GAP
 	if now - _looked_at > LOOKS_EVERY:
 		_looked_at = now
-		var is_small := is_put_away and not _is_finale
-		_show.visible = is_small
+		var is_small := _is_small()
+		var is_guided := Tutorial.is_on(state)
+		_show.visible = is_small or is_guided and is_put_away and not _is_finale
+		var show_words := [{"words": SHOW_GUIDE if is_guided else SHOW_DELIVERY}]
+		if _show.parts != show_words:
+			_show.parts = show_words
 		get_theme_stylebox("panel").set_content_margin_all(0.0 if is_small else ROOM)
 		queue_redraw()
-		for part: Control in [_count, _title, _about, _list, _help, _tip, _buttons]:
+		for part: Control in [_count, _title, _about, _list, _delivery, _help, _tip, _buttons]:
 			part.visible = not is_small
 		if not is_small:
 			_fill(state, now)
@@ -208,6 +259,15 @@ func show_state(state: Dictionary, corner: Rect2, lowest: float) -> void:
 
 
 func _fill(state: Dictionary, now: float) -> void:
+	var ids := shown_deliveries().filter(func(id): return state.builds.has(id))
+	if not _is_finale and (is_put_away or not Tutorial.is_on(state)):
+		_fill_deliveries(state, ids)
+		return
+	_delivery.visible = not ids.is_empty()
+	if _delivery.visible:
+		_delivery.say(Deliveries.task(state.builds[ids[0]]) if ids.size() == 1 else MANY_UNDER_GUIDE % ids.size())
+		# Lit up while the arrow's on it: see GuideMarks.
+		_delivery.show_as(false, not Tutorial.is_on(state) or not Tutorial.needs_controls(state, Session.me) and Tutorial.is_waiting(state), false)
 	var controls := not _is_finale and Tutorial.needs_controls(state, Session.me)
 	_close.visible = _is_finale
 	_hide.visible = not _is_finale
@@ -235,6 +295,19 @@ func _fill(state: Dictionary, now: float) -> void:
 				tip = row.task.get("tip", tip)
 	_say(_help, help)
 	_say(_tip, tip)
+
+
+# The card when it's only the deliveries'.
+func _fill_deliveries(state: Dictionary, ids: Array) -> void:
+	for part: Control in [_delivery, _close, _skip, _skip_controls]:
+		part.visible = false
+	_hide.visible = true
+	var tasks := ids.slice(0, MOST_ROWS).map(func(id): return {"id": id, "words": Deliveries.task(state.builds[id]), "optional": true})
+	var are_staffs := ids.any(func(id): return state.builds[id].get("for_staff") == true)
+	_show_list("deliveries %s" % [tasks], tasks, [], "", ONE_HERE if ids.size() == 1 else MANY_HERE % ids.size(), "")
+	_count.visible = false
+	_say(_help, "")
+	_say(_tip, UNPACK_FOR_STAFF if are_staffs else UNPACK)
 
 
 # A list of tasks and what's ticked. A new list's rows are made afresh, so nothing on it flashes for being done already.
@@ -265,7 +338,7 @@ func _widen() -> void:
 	for words: KeyWords in [_title, _about, _help, _tip]:
 		words.wide = across
 	_buttons.custom_minimum_size.x = across
-	for row: TaskRow in _list.get_children():
+	for row: TaskRow in _list.get_children() + [_delivery]:
 		row.widen(across)
 
 

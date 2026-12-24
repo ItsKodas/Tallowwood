@@ -72,7 +72,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
 - `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from the
-  shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app asks too. `SeedOrders` rings Dot's for staff when seeds run low.
+  shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a
+  pallet of theirs still stands. `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
@@ -90,7 +91,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `PixelScreen` and `Iso` are the camera and the pixel look.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
-  key caps in them.
+  key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
 - `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world itself:
   `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a clear midday
   with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on opening and
