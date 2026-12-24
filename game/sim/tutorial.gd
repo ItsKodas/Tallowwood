@@ -8,12 +8,13 @@ extends RefCounted
 # Each step is a short list of tasks to tick off. A box ticks when its task's really been done, by anyone, and stays ticked while
 # its step shows, even if what was gathered is spent.
 #
-# state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, from, sold, made_salad, sold_salad}, only on land started with
+# state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, piles, from, sold, made_salad, sold_salad}, only on land started with
 # the guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
 # for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad, sold_salad and picked are set by the
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
 # about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
-# whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. from is the first id a build
+# whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. piles is whether step counts the
+# one about stockpiles, which older guides didn't have. from is the first id a build
 # put up since this step began can have.
 
 # How often the host looks.
@@ -93,6 +94,12 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "stocked", "words": "With wood or stone in hand, right click the crate", "needs": ["box_sells", "crate"], "mark": {"does": "stock"}},
 		{"id": "sold", "words": "Wait for a driver to buy something", "needs": ["sign", "stocked"],
 			"tip": "Hold {use_facing} at the crate to put in more of what's there. Keep holding and it does storage nearby too."}]},
+	{"id": "stockpile", "title": "Start a stockpile", "about": "A stockpile holds heaps of one bulky thing, like wood or stone. Building and benches nearby use what's in it, and drivers can't buy from it.", "tasks": [
+		{"id": "pile", "words": "Build a stockpile near the workbench, from Storage", "mark": {"does": "build", "what": Things.BLANK_PILE}},
+		{"id": "pile_for", "words": "Choose what goes in it, when it asks or by clicking it. Wood's a good start", "needs": ["pile"], "mark": {"does": "choose_pile"},
+			"tip": "You can change what it's for whenever it's empty."},
+		{"id": "piled", "words": "With some on you, hold {use_facing} at it to put it all in", "needs": ["pile_for"], "mark": {"does": "pile_up"},
+			"tip": "Staff tidy loose wood, stone and the like into a stockpile first, if there's one for it."}]},
 	{"id": "hire", "title": "Hire a hand", "about": "Staff work while you do something else. They cost $%d an hour, paid each night." % Staff.WAGE, "tasks": [
 		{"id": "help_wanted", "words": "Build a Help Wanted sign, from Shopfront", "mark": {"does": "build", "what": "help_wanted"}},
 		{"id": "came", "words": "Wait for someone to come by, 7 am to 6 pm", "needs": ["help_wanted"],
@@ -166,7 +173,7 @@ static func step_of(state: Dictionary) -> int:
 # A save that's been tampered with, or broken, loses its guide rather than showing nonsense. Nothing is added.
 static func drop_bad(state: Dictionary) -> void:
 	var guide: Variant = state.get("tutorial")
-	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool and guide.get("picked", false) is bool):
+	if state.has("tutorial") and not (guide is Dictionary and guide.get("step", 1) is int and guide.get("done", false) is bool and guide.get("shack", false) is bool and guide.get("piles", false) is bool and guide.get("picked", false) is bool):
 		state.erase("tutorial")
 	elif guide is Dictionary and not (guide.get("ticks", []) is Array and guide.get("ticks", []).all(func(id): return id is String)):
 		guide.erase("ticks")
@@ -186,6 +193,11 @@ static func fill_in(state: Dictionary) -> void:
 		guide.shack = false
 		if step_of(state) > step_at("workbench"):
 			guide.step = mini(guide.step + SHACK_STEPS.size(), STEPS.size())
+	# From before the step about stockpiles: past the first sale, the same step's one further on.
+	if not guide.has("piles"):
+		guide.piles = true
+		if step_of(state) >= step_at("stockpile"):
+			guide.step = mini(guide.step + 1, STEPS.size())
 	# From before the farmer came by, when picking came before the first salad.
 	if not guide.has("picked"):
 		guide.picked = step_of(state) > step_at("farmer") or CROPS.any(func(item): return have(state, item) > 0)
@@ -398,6 +410,12 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return state.get("keeps", {}).values().any(func(many): return many > 0) and is_done(state, "box_sells")
 		"stocked":
 			return not Homestead.on_offer(state).is_empty()
+		"pile":
+			return _is_built(state, Things.BLANK_PILE)
+		"pile_for":
+			return not piled_goods(state).is_empty()
+		"piled":
+			return state.builds.values().any(func(build): return Things.is_stockpile(build.what) and not Bag.is_empty(build.slots))
 		"came":
 			return not state.get("applicant", {}).is_empty()
 		"working":
@@ -461,6 +479,8 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			return is_done(state, "picked") or is_done(state, "watered") or state.soil.values().any(func(soil): return Garden.is_ripe(soil, state.day))
 		"sell":
 			return guide.get("sold", false) or state.get("takings", {}).get("paid", 0) > 0
+		"stockpile":
+			return is_done(state, "piled")
 		"hire":
 			return not state.get("staff", {}).is_empty()
 		"work":
@@ -537,6 +557,16 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 				return QUIET
 			if task.id == "stocked":
 				return _hand_line(state, STOCK, name)
+		"pile_for", "piled":
+			var goods := piled_goods(state)
+			if not has_pile(state):
+				return "There's no stockpile now. Build another."
+			if not _is_built(state, Things.BLANK_PILE):
+				return ""
+			if task.id == "piled" and goods.is_empty():
+				return "It's not for anything yet. Click it and choose."
+			if task.id == "piled" and not is_carried(state, goods):
+				return "You need some %s to put in it. Or click it to change what it's for." % _word(goods[0])
 		"came":
 			if not _is_built(state, "help_wanted"):
 				return "There's no Help Wanted sign now. Build another."
@@ -644,7 +674,7 @@ const QUIET := "Not many drive at night. Sleep, and they'll come in the morning.
 # What a build's waiting on, if it's something it takes.
 static func _build_line(state: Dictionary, what: String, name: String) -> String:
 	# Half built, it's been paid for.
-	if state.builds.values().any(func(build): return build.what == what and build.get("left", 0) > 0):
+	if state.builds.values().any(func(build): return is_a(build.what, what) and build.get("left", 0) > 0):
 		return ""
 	if what == "crate" and _is_built(state, "crate"):
 		return "That crate's too far off. It goes within %d tiles of the box." % int(Homestead.SELLS_WITHIN)
@@ -851,7 +881,7 @@ static func glass_cost() -> int:
 
 # What's wrong in the garden, from when there's something planted until the crops are picked, or "".
 static func _garden_line(state: Dictionary, at: String) -> String:
-	if not at in ["water", "sell", "hire", "work", "kitchen", "farmer", "salad", "serve", "pick"]:
+	if not at in ["water", "sell", "stockpile", "hire", "work", "kitchen", "farmer", "salad", "serve", "pick"]:
 		return ""
 	var dead := false
 	for cell: Vector2i in state.soil:
@@ -892,7 +922,23 @@ static func has_bench(state: Dictionary) -> bool:
 
 
 static func _is_built(state: Dictionary, what: String) -> bool:
-	return state.builds.values().any(func(build): return build.get("what", "") == what and build.get("left", 0) <= 0)
+	return state.builds.values().any(func(build): return is_a(build.get("what", ""), what) and build.get("left", 0) <= 0)
+
+
+# Whether a build's one of these. The one stockpile there is to build turns into another kind once someone chooses what goes in it.
+static func is_a(built: String, what: String) -> bool:
+	return built == what or what == Things.BLANK_PILE and Things.BUILDS.has(built) and Things.is_stockpile(built)
+
+
+# Whether there's a stockpile of any kind, built, half built or planned.
+static func has_pile(state: Dictionary) -> bool:
+	return (state.builds.values() + state.get("wanted", {}).values()).any(func(one): return is_a(one.get("what", ""), Things.BLANK_PILE))
+
+
+# What the finished stockpiles are for, in the order they went up.
+static func piled_goods(state: Dictionary) -> Array:
+	return state.builds.values().filter(func(build): return Things.BUILDS.has(build.what) and build.get("left", 0) <= 0 and Things.piled_in(build.what) != "") \
+		.map(func(build): return Things.piled_in(build.what))
 
 
 # Built, half built or planned.
