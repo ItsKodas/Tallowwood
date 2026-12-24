@@ -522,9 +522,11 @@ func spoil() -> int:
 					continue
 				var gone: int = slot.count
 				if is_fridge:
-					gone = Bag.lots_of(slot).reduce(func(sum, lot): return sum + (lot.count if Ages.day_of(lot) < Ages.today else 0), 0)
-					if not slot.has("day"):
-						slots[i] = slot.merged({"day": Ages.today})
+					var lots := Bag.lots_of(slot)
+					gone = lots.reduce(func(sum, lot): return sum + (lot.count if Ages.day_of(lot) < Ages.today else 0), 0)
+					# Every lot in the stack, not only the first to go off.
+					if lots.any(func(lot): return not lot.has("day")):
+						slots[i] = Bag.with_lots(slot, lots.map(func(lot): return lot.merged({"day": Ages.today})))
 						changed = true
 				if gone > 0:
 					rotted += Ageing.rot(slots, i, gone)
