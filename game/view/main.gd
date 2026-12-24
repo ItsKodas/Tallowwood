@@ -1310,7 +1310,7 @@ func show_place(where: String) -> void:
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
-		_mine_look.arrive([folks.spot])
+		_mine_look.arrive([_mine_spot()])
 		_dig_look.visible = true
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
@@ -1370,16 +1370,17 @@ func _step_mine(delta: float) -> void:
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
+	var me := _mine_spot()
 	var others := folks.places()
 	others.erase(Session.me)
 	# Whoever's come to find me's one of us too.
 	var finder := _finder_look.beam()
-	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
+	var us: Array = [me] + ([] if finder.is_empty() else [finder.at]) + others.values()
 	_mine_look.step(delta, us)
-	_mine_look.shine(folks.spot, folks.facing, Session.state.people[Session.me].get("light_on", false))
+	_mine_look.shine(me, folks.facing, Session.state.people[Session.me].get("light_on", false))
 	var dark := _mine_look.underground
 	screen.edge_people(us, dark)
-	var is_under := Mine.is_underground(folks.spot)
+	var is_under := Mine.is_underground(me)
 	_radios.music.go_under(is_under, is_under and MineLook.is_past_lamps(folks.spot))
 	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
 	if dark >= 1.0 and not _has_looked_told:
@@ -3212,6 +3213,11 @@ func _cart_goes_to() -> Vector2i:
 		if rides[from].goes and Session.me in rides[from].by and folks.place == Mine.IN_MINE:
 			return rides[from].to
 	return Mine.NOWHERE
+
+
+# Where I am in the mine. In Wal's cab it's where that stops, as till I'm out of it I'm still down as where I got in at the stop.
+func _mine_spot() -> Vector2:
+	return Mine.RANK if folks.is_riding() else folks.spot
 
 
 # Out of the ore cart, somewhere else in the mine: all of what's drawn is of there, before the black lifts.

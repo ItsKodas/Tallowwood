@@ -109,6 +109,9 @@ func heard(change: Dictionary) -> void:
 		var cart := Landings.cart_at(Session.state, change.key)
 		for side: float in [-0.7, 0.7]:
 			_burst(Sparks.dust(DigLook.DUST[Hill.CRUMBLY], 8, 0.5), Vector3(cart.x + side, 0.15, cart.y))
+	# A whole new hill has none of them.
+	if change.field == "hill" and not change.has("key") and not change.has("gone") and not change.has("block"):
+		arrive()
 	if not change.field in ["landings", "winding"]:
 		return
 	catch_up()

@@ -46,10 +46,13 @@ static func done(state: Dictionary, me: String) -> Dictionary:
 	var rough := Bronze.rough_of(Bronze.IRON_MOULD)
 	var is_poured: bool = has.get(rough, 0) > 0
 	var is_in: bool = is_poured
+	# One in the furnace is whoever's put the mould in, so once everyone's on their own it's only theirs that counts.
+	var is_ours := func(one: Dictionary) -> bool:
+		return one.get("item") == rough and (not Metals.has(state, Metals.PICKAXE) or one.get("by") in who)
 	for build: Dictionary in state.get("builds", {}).values():
 		if Smelting.is_furnace(build):
-			is_in = is_in or Smelting.pot(build).get("item") == rough
-			is_poured = is_poured or Smelting.casting(build).get("item") == rough
+			is_in = is_in or is_ours.call(Smelting.pot(build))
+			is_poured = is_poured or is_ours.call(Smelting.casting(build))
 	if is_in or is_poured or has.get(Metals.ORE, 0) >= Bronze.IRON_NEEDS:
 		out.find = true
 	if is_in or is_poured or has.get(Bronze.IRON_MOULD, 0) > 0:
