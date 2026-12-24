@@ -14,11 +14,11 @@ const NOBODY := "Nobody works here yet. Put up a Help Wanted sign, or ring a con
 const WAGES := "Staff come by car for the hours set here, and get $%d an hour from the shared money at the end of each day. Staff make way for any of us. Anyone can hire or fire, four at most."
 const JOB_NAMES := {"needed": "Whatever's needed", "counter": "Counter", "prep": "Prep", "stocker": "Stocker", "farmhand": "Farmhand"}
 const JOB_IS := {
-	"needed": "Serves anyone waiting, then restocks, then preps, then waters and picks.",
+	"needed": "Serves anyone waiting, then restocks, then preps, then does the garden.",
 	"counter": "Serves at one till, and helps restock when quiet.",
 	"prep": "Makes food at one prep table, and helps restock when quiet.",
 	"stocker": "Brings goods in from the back store, and tidies up.",
-	"farmhand": "Only waters and picks.",
+	"farmhand": "Plants, waters and picks, and works every field.",
 }
 const WORKS_IN := "Works in"
 const ANYWHERE := "Anywhere"

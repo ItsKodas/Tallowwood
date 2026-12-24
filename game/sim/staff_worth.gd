@@ -82,8 +82,10 @@ func made(name: String, dish: String, many: int) -> void:
 	_wait(dish, "made", many, {name: made_from(dish) * many})
 
 
-# Goods made into something else, by anyone: the picking and carrying in them now waits for that to sell.
+# Goods made into something else, by anyone: the picking and carrying in them now waits for that to sell. Every kitchen, fryer,
+# mill and oven says so here, so it's where crops put into food are counted too.
 func turned(takes: Dictionary, item: String, many: int) -> void:
+	Planting.use(_land.get_ref().today, takes)
 	var owed := {}
 	for from: String in takes:
 		var out := _take(from, takes[from])

@@ -1667,7 +1667,9 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 			"ordered":
 				var business: Dictionary = Pages.BUSINESSES[change.from]
-				if change.by != Session.me:
+				if change.get("staff", false):
+					around.news.say("Staff ordered seeds: $%d" % change.paid, 5.0)
+				elif change.by != Session.me:
 					around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
 				else:
 					around.news.say("%s: %s" % [business.short, business.righto], 5.0)

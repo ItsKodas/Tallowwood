@@ -388,11 +388,11 @@ func _back_to(state: Dictionary, walker: Dictionary, kind: String, item: String,
 	return best
 
 
-# Every walker's loads, copied.
+# Every walker's loads, copied, and the seeds a farmhand's planting.
 func carried() -> Array:
 	var out := []
 	for walker in _home().staff.walkers:
-		for load in walker.get("loads", []):
+		for load in walker.get("loads", []) + walker.get("seeds", []):
 			out.append(load.duplicate())
 	return out
 
