@@ -55,6 +55,8 @@ var _sun := DirectionalLight3D.new()
 # doesn't.
 var _fill := DirectionalLight3D.new()
 var _environment := Environment.new()
+# What there is to see up there, for first person. Null until it's first wanted. From the camera I play with none of it can be seen.
+var _dome: SkyDome = null
 var _shown := -1.0
 var _target := Day.STARTS
 var _taken := Color.BLACK
@@ -83,6 +85,20 @@ func daylight() -> Dictionary:
 	if light.is_empty():
 		return {}
 	return {"towards": _sun.basis.z, "color": light.sun * light.sun_energy, "sky": light.ambient * light.ambient_energy * (1.0 - light.lamps), "is_moon": light.sun.b > light.sun.r}
+
+
+# In first person there's a sky to see. Nothing's ever lit by it, so the land looks the same either way.
+func show_dome(is_shown: bool) -> void:
+	if is_shown and _dome == null:
+		_dome = SkyDome.new()
+		_environment.sky = _dome.sky
+		_environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	var wants := Environment.BG_SKY if is_shown else Environment.BG_COLOR
+	if _environment.background_mode != wants:
+		_environment.background_mode = wants
+	if is_shown and not light.is_empty():
+		var by := _light_at(_shown)
+		_dome.show_light(by, _towards_sun(by, 0.0), wet)
 
 
 # As if there had never been an hour.
@@ -192,7 +208,12 @@ static func _light_at(hour: float) -> Dictionary:
 
 # The sun stays put in the world whichever way the camera's turned, so it goes by turn 0.
 func _point_sun(by: Dictionary) -> void:
+	_sun.basis = Basis.looking_at(-_towards_sun(by, LOWEST_SUN))
+
+
+# lowest is as low as it goes, in degrees.
+static func _towards_sun(by: Dictionary, lowest: float) -> Vector3:
 	var around := lerpf(FRONT_ANGLE, BEHIND_ANGLE, by.sun_side)
 	var along := -Iso.RIGHT * cos(around) + Iso.UP * sin(around)
-	var height := deg_to_rad(maxf(by.sun_height, LOWEST_SUN))
-	_sun.basis = Basis.looking_at(-Vector3(along.x * cos(height), sin(height), along.y * cos(height)))
+	var height := deg_to_rad(maxf(by.sun_height, lowest))
+	return Vector3(along.x * cos(height), sin(height), along.y * cos(height))

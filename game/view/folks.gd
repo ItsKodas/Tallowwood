@@ -71,6 +71,10 @@ var pace := Homestead.SWING_SECONDS
 # anything just now: then walking doesn't turn me. Main says both.
 var has_light_out := false
 var aims_light := false
+# Which way I'm looking in first person, or null. The keys walk me by it, and it's the way I face.
+var looks_out: Variant = null
+# My eyes are where my head is then, so I'm not drawn.
+var hides_me := false
 # Which way I'm walked on without a key down, in tiles, as I dig along a tunnel. My keys always win. See DigHands.
 var walks_on := Vector2.ZERO
 # The way I last walked, and the way F goes by with my light out, which is that or the way I face. See Main._pick_f_way.
@@ -592,7 +596,7 @@ func step(seconds: float) -> void:
 	if not _people.has(Session.me):
 		_put_held(held_up, seconds)
 		return
-	var is_shown := shows_me and not is_riding()
+	var is_shown := shows_me and not hides_me and not is_riding()
 	if is_riding():
 		pass
 	elif is_larking():
@@ -1026,14 +1030,15 @@ func _walk(seconds: float) -> void:
 		return
 	if not can_walk():
 		return
-	var direction := Iso.map_direction(walking_keys())
+	var keyed := walking_keys()
+	var direction := Iso.map_direction(keyed) if looks_out == null else Vector2(-keyed.y, keyed.x).rotated(looks_out)
 	if direction == Vector2.ZERO:
 		direction = walks_on
 	if direction == Vector2.ZERO:
 		return
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
 	walked = direction.angle()
-	if work == "" and not aims_light:
+	if work == "" and not aims_light and looks_out == null:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
 
 

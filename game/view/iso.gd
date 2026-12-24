@@ -25,6 +25,8 @@ static var slope := SLOPE
 # a whole turn, so the tiles are square to the screen; straight on to a side they already are, and it's 0. Everything that
 # goes by which way the screen faces turns with it.
 static var eighth := 0.0
+# Which way I'm looking in first person (the console's fpv), or null for the camera I play with. See PixelScreen.look_out.
+static var eyes: Variant = null
 
 
 # Which way is right and up the screen on the map, at a turn (-1 is the current one).
@@ -36,12 +38,19 @@ static func up(at_turn := -1) -> Vector2:
 	return UP.rotated(angle(at_turn) + eighth * PI / 2.0)
 
 
+# Which way on the map is right of me, for what's heard: of the screen, or of me in first person.
+static func heard_right() -> Vector2:
+	return right() if eyes == null else Vector2(eyes.x.x, eyes.x.z).normalized()
+
+
 # How far round the camera is from turn 0.
 static func angle(at_turn := -1) -> float:
 	return (turn if at_turn < 0 else at_turn) * TAU / TURNS
 
 
 static func camera_basis(at_turn := -1) -> Basis:
+	if at_turn < 0 and eyes != null:
+		return eyes
 	return camera_basis_at(turn if at_turn < 0 else at_turn)
 
 

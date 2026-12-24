@@ -16,6 +16,11 @@ const TOP := 88.0
 const GROUND := 222.0
 const LENGTH := int(ACROSS * SCALE)
 const HIGH := int((GROUND - TOP) * SCALE)
+# For whole(): the ends of the skyline laid out once, in the photo's pixels. The furthest ranges run down to the plain at its right end, where the
+# title's would go on behind the low hills.
+const WHOLE_FROM := -330.0
+const WHOLE_TO := 1340.0
+const RANGES_END := [[1300, 203], [1320, 214], [1330, 222]]
 
 const HAZE := Color("a58fb4")
 const RANGE := [Color("8d7aa6"), Color("a792b4")]
@@ -80,7 +85,25 @@ static var _rough := _noise()
 # The whole skyline, one dot for each small pixel, clear where the sky is.
 static func picture() -> Image:
 	var out := Image.create_empty(LENGTH, HIGH, false, Image.FORMAT_RGBA8)
-	for layer in LAYERS:
+	_paint(out, LAYERS, 0)
+	return out
+
+
+# The same skyline the once, from end to end, with nothing from one end put behind the other: for all the way round someone, where the title's
+# would show everything twice.
+static func whole() -> Image:
+	var from := floori(WHOLE_FROM * SCALE)
+	var out := Image.create_empty(ceili(WHOLE_TO * SCALE) - from, HIGH, false, Image.FORMAT_RGBA8)
+	var layers := LAYERS.duplicate(true)
+	layers[0].top += RANGES_END
+	layers.back().top = [[WHOLE_FROM, 216], [WHOLE_TO, 216]]
+	_paint(out, layers, from)
+	return out
+
+
+# from is the column its left edge is, counted as the photo is.
+static func _paint(out: Image, layers: Array, from: int) -> void:
+	for layer: Dictionary in layers:
 		var ends := [layer.top[0][0], layer.top.back()[0]]
 		for column in range(floori(ends[0] * SCALE), ceili(ends[1] * SCALE)):
 			var x := (column + 0.5) / SCALE
@@ -92,8 +115,7 @@ static func picture() -> Image:
 				rock = height_at(layer.rock, x)
 			for row in range(maxi(roundi((top - TOP) * SCALE), 0), HIGH):
 				var y := TOP + (row + 0.5) / SCALE
-				out.set_pixel(posmod(column, LENGTH), row, _color(layer, x, y, top, rock))
-	return out
+				out.set_pixel(posmod(column - from, out.get_width()), row, _color(layer, x, y, top, rock))
 
 
 # How far down an outline is at x.
