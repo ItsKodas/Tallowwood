@@ -20,6 +20,10 @@ const SQUARES := -0.5
 # The layer nothing's on, that only the game's own cameras leave out: it's how the shaders tell them from a little picture's, which is
 # never dark because I'm down the mine. NOT_IN_PICTURES in underground.gdshaderinc.
 const NOT_IN_PICTURES := 20
+# In first person: how much is seen from top to bottom, in degrees, and how near and far.
+const SEES := 65.0
+const SEES_FROM := 0.04
+const SEES_TO := 220.0
 
 var world := SubViewport.new()
 # Nothing is drawn while something else covers all of it.
@@ -68,6 +72,9 @@ var _tip := 0.0
 # tipped underneath, so it's as it was once the map goes. _above_turn is which way up the map is.
 var _above := 0.0
 var _above_turn := 0
+# Whether it's what I'd see with my own eyes: the console's fpv.
+var is_first_person := false
+var _outline := _over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN)
 
 
 func _init() -> void:
@@ -81,7 +88,7 @@ func _init() -> void:
 	_camera.far = FAR
 	world.add_child(_camera)
 	# Before anything see-through, so fire and lamplight glow over the lines.
-	_camera.add_child(_over_all(preload("res://view/outline.gdshader"), Material.RENDER_PRIORITY_MIN))
+	_camera.add_child(_outline)
 	_rain.visible = false
 	_camera.add_child(_rain)
 	_people_edge.visible = false
@@ -131,6 +138,8 @@ func glide(turns: float) -> void:
 # Straight down for the map, or as I play. The map's own way round is none of Iso's business, but how steep it is is: Houses cuts nothing
 # away for a camera that's right overhead.
 func _aim() -> void:
+	if is_first_person:
+		return
 	Iso.slope = Iso.TOP_DOWN if is_for_map() else lerpf(Iso.SLOPE, Iso.TOP_DOWN, _tip)
 	_camera.basis = Iso.camera_basis_at(_above_turn, Iso.TOP_DOWN, SQUARES) if is_for_map() else Iso.camera_basis_at(Iso.camera_turns)
 	_walls_camera.basis = _camera.basis
@@ -148,6 +157,43 @@ func look_from_above(tile: float, turn := 0) -> void:
 	_aim()
 	if is_inside_tree():
 		_fit()
+
+
+# First person, from an eye in the world: facing is which way on the map, as people's is, and tilt how far up, in radians. The view I play with
+# goes on underneath, so look_down() puts it back as it was.
+func look_out(eye: Vector3, facing: float, tilt: float) -> void:
+	if not is_first_person:
+		is_first_person = true
+		_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+		_camera.fov = SEES
+		_camera.near = SEES_FROM
+		_camera.far = SEES_TO
+		# The ground's far edge would be all lines.
+		_outline.visible = false
+		_rain.material_override.set_shader_parameter("looks_out", true)
+	Iso.eyes = Basis(Vector3.UP, -facing - PI / 2.0) * Basis(Vector3.RIGHT, tilt)
+	_camera.basis = Iso.eyes
+	_camera.position = eye
+	RenderingServer.global_shader_parameter_set("to_camera", _camera.basis.z)
+	# As near as the finish's pattern can stay with what's behind it as I look round.
+	var each := world.size.y / 2.0 / tan(deg_to_rad(SEES) / 2.0)
+	_scroll(Vector2(roundf(facing * each), roundf(tilt * each)))
+	_left_over = Vector2.ZERO
+	_put_picture()
+
+
+func look_down() -> void:
+	if not is_first_person:
+		return
+	is_first_person = false
+	Iso.eyes = null
+	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_camera.near = _walls_camera.near
+	_camera.far = FAR
+	_outline.visible = true
+	_rain.material_override.set_shader_parameter("looks_out", false)
+	_aim()
+	_fit()
 
 
 func is_for_map() -> bool:
@@ -185,16 +231,26 @@ func zooms() -> Array:
 
 # Once a frame, with the spot to have in the middle.
 func look_at_spot(spot: Vector3) -> void:
+	if is_first_person:
+		return
 	var snapped := Iso.snap(spot, _each_unit, _camera.basis)
 	_left_over = snapped.left_over
 	_camera.position = snapped.at + _camera.basis.z * CAMERA_AWAY
 	_walls_camera.position = _camera.position
 	var seen: Vector3 = _camera.basis.inverse() * snapped.at * _each_unit
-	var scrolled := Vector2(roundf(seen.x), roundf(seen.y))
+	_scroll(Vector2(roundf(seen.x), roundf(seen.y)))
+	_put_picture()
+
+
+# How far the picture's gone, in small pixels right and up, for the patterns that stay with the ground.
+func _scroll(scrolled: Vector2) -> void:
 	for layer in [_rain.material_override, _open_rain.material, _finish.material]:
 		layer.set_shader_parameter("scrolled", scrolled)
 	# The same for the light at night, on every surface. See night.gdshaderinc.
 	RenderingServer.global_shader_parameter_set("ground_scroll", Vector2(scrolled.x, -scrolled.y))
+
+
+func _put_picture() -> void:
 	var each := SHRINK * _window_scale()
 	position = -(Vector2.ONE * SPARE + _left_over) * each
 	size = Vector2(world.size) * each
@@ -270,6 +326,14 @@ func on_level(at: Vector2, high: float) -> Vector2:
 # Where something in the world is in the window, for putting text on it.
 func on_screen(spot: Vector3) -> Vector2:
 	return position + _camera.unproject_position(spot) * SHRINK * _window_scale()
+
+
+# Where something's heard from, across the window. In first person what's behind me has no place in it, but it's still to one side of me.
+func heard_at(spot: Vector3) -> Vector2:
+	if not is_first_person:
+		return on_screen(spot)
+	var across := (spot - _camera.position).slide(Vector3.UP).normalized().dot(_camera.basis.x)
+	return get_viewport_rect().size * Vector2(0.5 + across * 0.5, 0.5)
 
 
 # The other way: the spot on the ground under a place in the window, on the map.

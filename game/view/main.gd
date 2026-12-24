@@ -240,6 +240,8 @@ var guide_marks := GuideMarks.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
+# First person, for the console's fpv.
+var _my_eyes := MyEyes.new(self)
 var _darkness := 0.0
 var _around_number := -1
 # Whether the land has ever been drawn, and whether it's being drawn for the first time now, behind the loading screen.
@@ -392,7 +394,7 @@ func _ready() -> void:
 			steam.free()
 			steam = null
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
-	_sounds.on_screen = screen.on_screen
+	_sounds.on_screen = screen.heard_at
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
@@ -475,6 +477,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_my_eyes.step(delta)
 	_keep_holding_f(delta)
 	var is_in := Session.is_in()
 	# Y waits for me on my own, as the menus do.
@@ -613,16 +616,20 @@ func _process(delta: float) -> void:
 		_move_looks.visible = _wishes.visible
 		screen.show_through(_houses.seen_through, _houses.gone)
 		_shut = smoothstep(0.0, 1.0, _houses.shut)
+		var is_first_person := _my_eyes.is_shown()
+		if is_first_person:
+			_shut = 1.0 if _houses.is_under_roof(folks.spot) else 0.0
 		_show_weather()
 		screen.keep_rain_out(_houses.inside_picture, _shut)
-		_hiding.thin_over(_thin_spots() if is_here and not map.visible and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
+		_hiding.thin_over(_thin_spots() if is_here and not is_first_person and not map.visible and Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 else [])
 		# What's in front of a cab thins too, as it does in front of people. No name can start with a space.
 		var cabs := {}
 		for look in _cab_looks:
 			if look.visible:
 				cabs[" cab " + look.drawing] = look.seen_spots()
 		# On the map everyone's marked over whatever they're under, so nothing thins for them.
-		_hiding.step(delta, {} if map.visible else _in_the_open(folks.seen_spots()), {} if map.visible else cabs)
+		var thins := not map.visible and not is_first_person
+		_hiding.step(delta, _in_the_open(folks.seen_spots()) if thins else {}, cabs if thins else {})
 		_sounds.ears = folks.spot if arrival == null and not _ride_eye.is_finite() else _middle()
 		if is_here:
 			_land_sounds.step(delta, state.hour, _weather, _shut)
@@ -638,6 +645,7 @@ func _process(delta: float) -> void:
 	map.step(delta)
 	screen.is_held = map.holds_still()
 	_look_at_middle()
+	_sky.show_dome(_my_eyes.is_shown())
 	_show_night()
 	hud.show_state(state, Session.me, -1 if hands.is_off_hand else hands.slot)
 	hud.line = _what_now()
@@ -685,6 +693,8 @@ func _process(delta: float) -> void:
 	if panel != null and guide_card.visible and guide_card.get_global_rect().grow(Hud.GAP / 2.0).intersects(panel.get_global_rect()):
 		guide_card.visible = false
 	_place_people(delta)
+	if _my_eyes.is_shown():
+		_my_eyes.clear_screen([_overlay, _guide, guide_card, guide_marks, guide_marks.pulses, guide_marks.patch(), hud, orders_list, people_list, tray, job_sheet, hold_ring])
 	_keep_warm()
 
 
@@ -855,7 +865,7 @@ func _has_mouse() -> bool:
 
 # The mouse is for my hands, on the land or on the map.
 func _hands_free() -> bool:
-	return panel == null and not map.visible and not tray.covers(_pointer) and not job_sheet.covers(_pointer) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
+	return not _my_eyes.is_shown() and panel == null and not map.visible and not tray.covers(_pointer) and not job_sheet.covers(_pointer) and talk == null and around.arrival == null and _wheel == null and not around.has_menu() and around.showing == "" and not around.notice.visible
 
 
 # Something's happened to me, or someone wants me, so the map gets out of the way.
@@ -944,6 +954,7 @@ func _notification(what: int) -> void:
 
 # Nobody here and nothing going on. Leaving the land comes here, so no radio streams after it.
 func empty() -> void:
+	ConsoleCommands.is_first_person = false
 	build_mode.close()
 	worker.forget()
 	_radios.stop_all()
@@ -3614,6 +3625,9 @@ func _input(event: InputEvent) -> void:
 	# Anything from me says I'm still here, so my character keeps working.
 	if event is InputEventKey or event is InputEventMouse:
 		worker.touched()
+	if _my_eyes.hear(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouse:
 		_pointer = event.position
 	# Wherever the pointer goes, even over the tray, a right drag in build mode pans.
@@ -3756,6 +3770,9 @@ func _route(event: InputEvent) -> void:
 
 
 func _hear_mouse(event: InputEventMouseButton) -> void:
+	# In first person it only gets here while the console's open, and then it's not for the land either.
+	if _my_eyes.is_shown():
+		return
 	# Doing something else instead of going to bed.
 	if event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		_to_bed = null
@@ -4485,6 +4502,9 @@ func _tip_camera(seconds: float) -> void:
 
 
 func _look_at_middle() -> void:
+	if _my_eyes.is_shown():
+		_my_eyes.look()
+		return
 	_aim_for_map()
 	var middle := _middle()
 	screen.look_at_spot(Vector3(middle.x, EYE_HEIGHT, middle.y))
@@ -4524,6 +4544,8 @@ func lights_shown() -> Array:
 	var lights := _builds.lights() + flashlights() + _town.lights() + _mine_look.lights()
 	for light in lights:
 		light["color"] *= share
+	if screen.is_first_person:
+		return LampList.nearest(lights, Vector3(middle.x, EYE_HEIGHT, middle.y))
 	return LampList.shown(lights, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 
@@ -4567,6 +4589,8 @@ func strings_shown() -> Array:
 	var strings := _strings.lit_strings() if is_at_stop() else []
 	for string in strings:
 		string.lit *= share
+	if screen.is_first_person:
+		return StringList.nearest(strings, Vector3(middle.x, EYE_HEIGHT, middle.y))
 	return StringList.shown(strings, Vector3(middle.x, EYE_HEIGHT, middle.y), screen.camera_facing(), screen.half_seen())
 
 

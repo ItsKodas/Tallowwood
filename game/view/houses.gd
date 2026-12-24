@@ -73,6 +73,8 @@ var open_all := false:
 # While they're open like that, the walls in front of every roofed room are low too, as in the one I'm in.
 var _opens_all := false
 var inside_picture := ImageTexture.create_from_image(Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8))
+# The room I'm in in first person. See is_under_roof.
+var _dry := {}
 var _goes_to := {}
 var _has_come := false
 # The roof someone's choosing: {cells, what, of, turn}, or {}.
@@ -223,12 +225,14 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_has_new_covers = true
 	if _has_new_walls:
 		_has_new_walls = false
+		_dry = {}
 		_show_roofed()
 		_show_indoors()
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
 	# choosing in build mode, or there'd be no roof to look at.
-	var is_whole := Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
+	# In first person I'm in the room, so all of it's there round me.
+	var is_whole := Iso.eyes != null or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
 	if is_whole:
 		me = NOWHERE
 	if _opens_all != (open_all and not is_whole):
@@ -283,6 +287,19 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 			Blocks.seen_through().set_shader_parameter(part[0], part[1])
 	if not daylight.is_empty():
 		_sunbeams.show_sun(share * _dimmed, daylight.towards, daylight.is_moon)
+
+
+# In first person nothing's cut away, so shut says nothing about whether I'm indoors. This does, and has inside_picture be the room I'm in, for
+# where the rain doesn't fall.
+func is_under_roof(me: Vector2) -> bool:
+	var cell := Vector2i(me.floor())
+	if not _state.get("roofs", {}).has(cell):
+		_dry = {}
+		return false
+	if not _dry.has(cell):
+		_dry = Roofs.under(_state, cell)
+		_picture_room(_dry)
+	return true
 
 
 # Something's come, gone or moved outside.
@@ -498,15 +515,19 @@ func _change_sides() -> void:
 		return
 	_opened = inside
 	_sunbeams.fill(inside, inside_picture)
+	_picture_room(inside)
+
+
+func _picture_room(cells: Dictionary) -> void:
 	var picture := Image.create_empty(Plot.SIZE.x, Plot.SIZE.y, false, Image.FORMAT_R8)
-	for cell in inside:
+	for cell in cells:
 		picture.set_pixelv(cell, Color.WHITE)
 	inside_picture.update(picture)
 
 
 # Whether I could point at what's on this tile: not under a roof that's on. From indoors everything outside can still be seen.
 func can_point_at(cell: Vector2i) -> bool:
-	return open_all or inside.has(cell) or not _state.get("roofs", {}).has(cell)
+	return open_all or Iso.eyes != null or inside.has(cell) or not _state.get("roofs", {}).has(cell)
 
 
 # With a roof on, only the walls that face the camera can be pointed at.
