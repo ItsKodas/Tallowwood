@@ -61,7 +61,7 @@ const LOAD_SECONDS := 2.0
 const SPLASH_LOUD := 0.9
 const SPLASH_HIGH := 1.5
 # The rain in a downpipe: the same sound again, low and hollow.
-const GURGLE_LOUD := 0.7
+const GURGLE_LOUD := 0.45
 const GURGLE_HIGH := 0.55
 # The fryer's oil, by its cue (see Frying.cue): how loud and how high. Busy while it's raw; thick and low when chips want a
 # shake; quiet and slow once it's cooked; and spitting as it smokes.

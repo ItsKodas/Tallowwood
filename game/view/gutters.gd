@@ -6,8 +6,8 @@ extends RefCounted
 # through its front, that pours on the ground or into the downpipe. It's all worked out from the roof and the pipes, so nothing's saved.
 # RoofLook says where the edges are, and Houses draws these with the roof they're on.
 
-# How far a gutter sticks out past the edge, and how deep it is.
-const WIDE := 0.14
+# How far a gutter sticks out past the edge, and how deep it is. Any further and those of two roofs a tile apart would meet.
+const WIDE := 0.08
 const DEEP := 0.13
 const THIN := 0.03
 # How far out from the wall a downpipe stands, how thick it is, and how far under the gutter it's back at the wall.
@@ -19,8 +19,8 @@ const SPOUT_HIGH := RoofLook.BASE + 0.04
 const SPOUT_LONG := 0.42
 const ZINC := Color("a9aeb0")
 const ZINC_DARK := Color("595f66")
-# A pipe from inside the walls is only used when there's none outside.
-const FROM_INSIDE := 100.0
+# No gutter's shorter than this, as in a notch one tile wide.
+const LEAST := 0.5
 # What the water in roof_water.gdshader is doing, as UV2.x.
 const DRIPS := 0.0
 const LANDS := 1.0
@@ -80,22 +80,24 @@ static func _sides(cells: Dictionary, roofs: Array) -> Array:
 static func downpipe(roofs: Array, pipes: Dictionary, walls: Dictionary) -> Dictionary:
 	var best := {}
 	var least := INF
-	var spots := pipes.keys().map(func(cell): return [Vector2(cell) + Vector2.ONE * 0.5, FROM_INSIDE if roofs.any(func(roof): return roof.cells.has(cell)) else 0.0])
+	# A pipe under the floor is only used when there's none outside.
+	var outside := pipes.keys().filter(func(cell): return not roofs.any(func(roof): return roof.cells.has(cell)))
+	var spots := (pipes.keys() if outside.is_empty() else outside).map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5)
 	for place in _places(roofs, walls):
 		for spot in spots:
-			var far: float = (place.at + place.out * 0.5).distance_to(spot[0]) + spot[1]
+			var far: float = (place.at + place.out * 0.5).distance_to(spot)
 			# The same on every PC, whichever comes first.
-			if far < least - 0.001 or far < least + 0.001 and [place.at.y, place.at.x] < [best.at.y, best.at.x]:
+			if far < least - 0.001 or far < least + 0.001 and [place.at.y, place.at.x, place.out.y, place.out.x] < [best.at.y, best.at.x, best.out.y, best.out.x]:
 				least = far
 				best = place
 	return best
 
 
 # The spout of a flat roof that isn't joined: about halfway along the longest of its ends, so it doesn't pour on whoever's at the front,
-# and not beside a door if there's anywhere else.
-static func spout(roof: Dictionary, walls: Dictionary) -> Dictionary:
+# and not beside a door if there's anywhere else. roofs is it and all those it's up against, or it could pour into the one next door.
+static func spout(roof: Dictionary, roofs: Array, walls: Dictionary) -> Dictionary:
 	var longest := {}
-	for run in _sides(roof.cells, [roof]):
+	for run in _sides(roof.cells, roofs):
 		var good: float = run.many + (1000.0 if run.out.x > 0.5 else 0.0)
 		if longest.is_empty() or good > longest.good:
 			longest = run.merged({"good": good})
@@ -107,13 +109,15 @@ static func spout(roof: Dictionary, walls: Dictionary) -> Dictionary:
 	return places.reduce(func(best, place): return place if off.call(place) < off.call(best) else best)
 
 
-# What's on one roof: {metal, water}, two meshes. down is where its downpipe or its spout is, or {}.
-static func make(roof: Dictionary, is_joined: bool, down: Dictionary) -> Dictionary:
+# What's on one roof: {metal, water}, two meshes. down is where its downpipe or its spout is, or {}, and to is where the downpipe is
+# that its water ends up in, which may be on the roof next to it.
+static func make(roof: Dictionary, is_joined: bool, down: Dictionary, to := Vector2.ZERO) -> Dictionary:
 	var metal := Blocks.new()
 	var water := RainMesh.new()
 	if is_joined:
 		for i in roof.edges.size():
-			_gutter(metal, water, roof.edges, i, down if down.get("edge", -1) == i else {})
+			if roof.edges[i].from.distance_to(roof.edges[i].to) >= LEAST:
+				_gutter(metal, water, roof.edges, i, to, down.get("edge", -1) == i)
 	else:
 		for edge in roof.edges:
 			_drips(water, edge)
@@ -135,7 +139,7 @@ static func _turns_at(edges: Array, one: Dictionary, end: Vector2) -> bool:
 		and other.out.dot((end - (one.from + one.to) / 2.0)) > 0.0)
 
 
-static func _gutter(metal: Blocks, water: RainMesh, edges: Array, which: int, down: Dictionary) -> void:
+static func _gutter(metal: Blocks, water: RainMesh, edges: Array, which: int, goes_to: Vector2, has_downpipe: bool) -> void:
 	var edge: Dictionary = edges[which]
 	var along: Vector2 = (edge.to - edge.from).normalized()
 	var from: Vector2 = edge.from - along * (WIDE if _turns_at(edges, edge, edge.from) else 0.0)
@@ -152,8 +156,8 @@ static func _gutter(metal: Blocks, water: RainMesh, edges: Array, which: int, do
 	# A bracket every other tile.
 	for i in range(1, floori(long / 2.0) + 1):
 		metal.box(_up(from + along * (i * long / (floori(long / 2.0) + 1)) + edge.out * (WIDE + 0.005), high - DEEP / 2.0), ways * 0.05 + sides * 0.02 + Vector3.UP * (DEEP + 0.02), ZINC_DARK)
-	# The water in it runs to the downpipe, or on another side to one end.
-	var stop: float = clampf((down.at - from).dot(along), 0.0, long) if not down.is_empty() else long
+	# The water in it runs to the downpipe, or on another side to the end that's nearer to it.
+	var stop: float = clampf((goes_to - from).dot(along), 0.0, long) if has_downpipe else long if to.distance_to(goes_to) < from.distance_to(goes_to) else 0.0
 	for part in [[0.0, stop], [long, stop]]:
 		if absf(part[0] - part[1]) > 0.05:
 			var a: Vector2 = from + along * part[0] + edge.out * WIDE * 0.45

@@ -111,8 +111,10 @@ var _chimney_of := {}
 var _has_new_chimneys := false
 # The day they were last drawn for, as copper changes colour with its age.
 var _roofs_day := 0
-# Pipes.version when the gutters were last looked at, and where the downpipes and spouts with rain in them are.
-var _piped := -1
+# Pipes.version when the gutters were last looked at, or NOT_YET once a roof or a wall has changed, and where the downpipes and spouts
+# with rain in them are.
+const NOT_YET := -1
+var _piped := NOT_YET
 var downpipes: Array[Vector2] = []
 # How hard it's raining and how heavy it is, both from 0 to 1. Main sets it.
 var rain := Vector2.ZERO:
@@ -186,6 +188,7 @@ func show_all(state: Dictionary) -> void:
 
 func change() -> void:
 	_is_old = true
+	_piped = NOT_YET
 	_has_new_walls = true
 	_has_new_ground = true
 
@@ -873,6 +876,7 @@ func _put_roofs() -> void:
 		var same := old.filter(func(was): return one.keys().all(func(field): return was[field] == one[field]))
 		if same.is_empty():
 			_roofs.append(one.merged(_make_roof(one)))
+			_piped = NOT_YET
 		else:
 			_roofs.append(same[0])
 			old.erase(same[0])
@@ -887,7 +891,6 @@ func _put_roofs() -> void:
 		if one.has("run_off"):
 			one.run_off.queue_free()
 	_put_chimneys()
-	_put_gutters()
 	_show_roofs()
 
 
@@ -919,10 +922,10 @@ func _put_gutters() -> void:
 			down = Gutters.downpipe(parts, near, _state.walls)
 		for i in parts.size():
 			var roof: Dictionary = parts[i]
-			var its: Dictionary = down if down.get("roof", -1) == i else Gutters.spout(roof, _state.walls) if roof.what == "flat" and not catch.is_joined else {}
+			var its: Dictionary = down if down.get("roof", -1) == i else Gutters.spout(roof, parts, _state.walls) if roof.what == "flat" and not catch.is_joined else {}
 			if not its.is_empty():
 				downpipes.append(its.at)
-			_put_gutter(roof, [catch.is_joined, its, roof.edges])
+			_put_gutter(roof, [catch.is_joined, its, roof.edges, down.get("at", Vector2.ZERO)])
 	_show_run_off()
 
 
@@ -939,7 +942,7 @@ func _put_gutter(roof: Dictionary, of: Array) -> void:
 		roof.run_off = MeshInstance3D.new()
 		roof.run_off.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(roof.run_off)
-	var made := Gutters.make(roof, of[0], of[1])
+	var made := Gutters.make(roof, of[0], of[1], of[3])
 	roof.gutter.mesh = made.metal
 	roof.run_off.mesh = made.water
 

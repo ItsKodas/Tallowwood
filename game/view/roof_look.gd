@@ -526,6 +526,10 @@ static func low_edges(cells: Dictionary, look: Dictionary, roofs: Dictionary) ->
 			var next: Vector2i = small + side
 			if around.has(next) or cells.has(_tile_of(next)):
 				continue
+			# Past the end of its own wall, in front of the roof beside it, that one's edge is there.
+			var behind := _tile_of(small) - side
+			if roofs.has(behind) and not cells.has(behind):
+				continue
 			var out := Vector2(side)
 			var along := out.abs().orthogonal().abs()
 			var edge := middle + out * room.size / 2.0

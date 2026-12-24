@@ -9,6 +9,9 @@ global uniform float land_clock;
 #include "cutaway.gdshaderinc"
 #include "runs_off.gdshaderinc"
 
+// How dark it is outside, from 0 to 1, as the lamps come on, in a storm too. The water has no light on it, so it's dimmed by this or it'd shine at night.
+uniform float lamps = 0.0;
+const float NIGHT = 0.22;
 const vec3 WATER = vec3(0.40, 0.58, 0.76);
 const vec3 SHINE = vec3(0.72, 0.86, 0.95);
 // How wide a column of drops is, how far apart they are down it, and how fast they fall, in tiles.
@@ -77,6 +80,6 @@ void fragment() {
 	if (solid <= 0.0) {
 		discard;
 	}
-	ALBEDO = color;
+	ALBEDO = color * (1.0 - NIGHT * lamps);
 	ALPHA = solid;
 }
