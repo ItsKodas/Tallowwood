@@ -219,6 +219,9 @@ func refresh_for(change: Dictionary) -> void:
 		"staff":
 			staff_tab.refresh()
 			today_tab.refresh()
+		# A new chapter has room for more staff.
+		"unlock":
+			staff_tab.refresh()
 		# The hour moves who's on shift, which is what the Staff tab's "already works this" follows.
 		"clock":
 			staff_tab.refresh()

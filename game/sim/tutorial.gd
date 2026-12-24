@@ -100,7 +100,7 @@ static var STEPS: Array[Dictionary] = [
 			"tip": "You can change what it's for whenever it's empty."},
 		{"id": "piled", "words": "With some on you, hold {use_facing} at it to put it all in", "needs": ["pile_for"], "mark": {"does": "pile_up"},
 			"tip": "Staff tidy loose wood, stone and the like into a stockpile first, if there's one for it."}]},
-	{"id": "hire", "title": "Hire a hand", "about": "Staff work while you do something else. They cost $%d an hour, paid each night." % Staff.WAGE, "tasks": [
+	{"id": "hire", "title": "Hire a hand", "about": "Staff work while you do something else. They cost $%d an hour, paid each night. There's room for one to start with, and one more each chapter." % Staff.WAGE, "tasks": [
 		{"id": "help_wanted", "words": "Build a Help Wanted sign, from Shopfront", "mark": {"does": "build", "what": "help_wanted"}},
 		{"id": "came", "words": "Wait for someone to come by, 7 am to 6 pm", "needs": ["help_wanted"],
 			"tip": "With storage open, a click moves a whole stack. Right click moves one."},

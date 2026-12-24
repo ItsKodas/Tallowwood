@@ -241,8 +241,8 @@ static func why_no_work(state: Dictionary, id: int) -> String:
 	var staff: Dictionary = state.get("staff", {})
 	if staff.values().any(func(one): return one.get("look") == id):
 		return WORKS_HERE
-	if staff.size() >= Staff.MOST:
-		return Staff.FULL
+	if Staff.is_full(state):
+		return Staff.full_words(state)
 	if not state.builds.values().any(func(build): return build.what == "help_wanted" and build.left <= 0):
 		return NO_SIGN
 	return ""
