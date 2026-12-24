@@ -10,6 +10,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     { url: at("/"), lastModified: day, priority: 1, images: PLAYED.map((one) => `${SITE.url}/shots/${one.shot}.webp`) },
     { url: at("/roadmap"), priority: 0.8 },
+    { url: at("/research"), priority: 0.6 },
     { url: at("/whats-new"), lastModified: day, priority: 0.7 },
   ];
 }
