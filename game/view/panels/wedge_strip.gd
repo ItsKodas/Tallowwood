@@ -14,8 +14,8 @@ const LEFT_WIDE := ScrapStrip.LEFT_WIDE
 # Room for four lines of what it says on the smallest window, so it keeps its size, and the wedges stay put under the mouse, whatever
 # it's saying.
 const LEFT_HIGH := 198.0
-const HAD_ENOUGH := "You've got your %d for today"
-const NAMES := {Deposits.COPPER: "Copper", Deposits.EGG: "A thunder egg"}
+const HAD_ENOUGH := "You've got your %d of %s for today"
+const NAMES := {Deposits.COPPER: "Copper", Deposits.IRON: "Iron", Deposits.EGG: "A thunder egg"}
 # What an egg would give, by what Splitting.gives says.
 const EGG_GIVES := {Splitting.GRAVEL: "Only gravel", Splitting.HALF: "One good half", Splitting.PAIR: "A whole pair"}
 const TITLES := {Splitting.WEDGE: "1 Wedges", Splitting.STRIKE: "2 Strike"}
@@ -163,18 +163,17 @@ func _show(did: Dictionary) -> void:
 	if is_egg:
 		_egg.text = EGG_GIVES[Splitting.gives(work, about)] if stage != Splitting.WEDGE else ""
 	else:
-		_lumps.show_them(about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0)
+		_lumps.show_them(Deposits.ORES[about.kind], about.most, share, Splitting.gives(work, about) if stage != Splitting.WEDGE else 0)
 	_say()
 	var with := on.filter(func(name): return name != Session.me)
 	_about.text = "With %s" % TownWords.names(with) if not with.is_empty() else "Every wedge gold gives a whole pair" if is_egg \
-			else HAD_ENOUGH % MineState.A_DAY if MineState.left_today(Session.state, Session.me) <= 0 else "%d %s today" % _left()
+			else HAD_ENOUGH % [MineState.A_DAY, Deposits.METALS[about.kind]] if _left(about) <= 0 else "%d more %s for you today" % [_left(about), "lump" if _left(about) == 1 else "lumps"]
 	_about.visible = _about.text != ""
 
 
-# How much ore I can still have today.
-func _left() -> Array:
-	var left := MineState.left_today(Session.state, Session.me)
-	return [left, "more lump for you" if left == 1 else "more lumps for you"]
+# How much of this ore I can still have today.
+func _left(about: Dictionary) -> int:
+	return MineState.left_today(Session.state, Session.me, Deposits.ORES[about.kind])
 
 
 func _process(delta: float) -> void:
@@ -208,6 +207,7 @@ class Lumps extends Control:
 	const A_ROW := 4
 	const EMPTY := Color(1.0, 1.0, 1.0, 0.22)
 
+	var _ore := MineState.ORE
 	var _most := 0
 	var _share := 0.0
 	var _gives := 0
@@ -216,14 +216,15 @@ class Lumps extends Control:
 		custom_minimum_size = Vector2((EACH + GAP) * A_ROW - GAP, EACH * 2.0 + GAP)
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
-	func show_them(most: int, share: float, gives: int) -> void:
+	func show_them(ore: String, most: int, share: float, gives: int) -> void:
+		_ore = ore
 		_most = most
 		_share = share
 		_gives = gives
 		queue_redraw()
 
 	func _draw() -> void:
-		var picture := Icons.texture(MineState.ORE)
+		var picture := Icons.texture(_ore)
 		var size_of := picture.get_size()
 		for i in _most:
 			var at := Vector2(i % A_ROW, i / A_ROW) * (EACH + GAP)

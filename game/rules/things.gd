@@ -11,6 +11,8 @@ const SCYTHE := "scythe"
 const TOOLS := [AXE, PICKAXE, SCYTHE]
 # {the bronze one: which of those it is}. Ask kind_of() for anything that goes by what a tool does and not what it's made of.
 const BRONZE := {"bronze_axe": AXE, "bronze_pickaxe": PICKAXE, "bronze_scythe": SCYTHE}
+# The same with the iron ones too.
+const BETTER := {"bronze_axe": AXE, "bronze_pickaxe": PICKAXE, "bronze_scythe": SCYTHE, "iron_pickaxe": PICKAXE}
 # How much a scythe takes in one swing: this many tiles, all within this far of the one it's aimed at.
 const SWEEPS := {"many": 5, "within": 1.6}
 const BRONZE_SWEEPS := {"many": 9, "within": 2.3}
@@ -23,12 +25,14 @@ const COPPER_CAN := "copper_can"
 const CANS := [WATERING_CAN, COPPER_CAN]
 # What scrap, the furnace and the mine give. None has a price or is a good, so drivers, the road sign, the phone and the town never
 # deal in it, and it never counts as made (NOT_MADE).
-const METAL := ["copper_bits", "copper_bars", "copper_sheets", "copper_ore", "tin_bits"]
-# What Bert's moulds and the furnace make bronze tools with, as in Bronze. Never sold either.
-const MOULDS := ["pickaxe_mould", "axe_mould", "scythe_mould"]
-const ROUGH := ["rough_pickaxe", "rough_axe", "rough_scythe"]
+const METAL := ["copper_bits", "copper_bars", "copper_sheets", "copper_ore", "tin_bits", "iron_ore", "iron_bits", "iron_bars"]
+# What burns in a furnace or a forge, besides wood. Coal's from the mine and charcoal's from gum wood. Never sold either.
+const FUEL := ["charcoal", "coal"]
+# What Bert's moulds and the furnace make bronze and iron tools with, as in Bronze. Never sold either.
+const MOULDS := ["pickaxe_mould", "axe_mould", "scythe_mould", "iron_pickaxe_mould"]
+const ROUGH := ["rough_pickaxe", "rough_axe", "rough_scythe", "rough_iron_pickaxe"]
 # What the Making deeds leave out, as Metal has deeds of its own.
-const NOT_MADE := METAL + [COPPER_CAN] + MOULDS + ROUGH
+const NOT_MADE := METAL + FUEL + [COPPER_CAN] + MOULDS + ROUGH
 # Everyone has one. It has a place of its own, so it's never in a hotbar or storage.
 const HAMMER := "hammer"
 const STACK := 20
@@ -186,6 +190,15 @@ const _ITEMS := {
 	"bronze_scythe": {"name": "Bronze scythe", "many": "bronze scythes"},
 	# Comes by the drum, and a drum does this many tiles of road: see Pages.PACKS.
 	"asphalt": {"name": "Asphalt", "tags": ["Building"]},
+	# Iron: from further into the mine, or off scrap once somebody's brought some home, and what the forge burns to work it. See Metals.
+	"iron_ore": {"name": "Iron ore", "one": "lump of iron ore", "many": "lumps of iron ore", "tags": ["Building"]},
+	"iron_bits": {"name": "Iron bits", "tags": ["Building"]},
+	"iron_bars": {"name": "Iron bars", "tags": ["Building"]},
+	"coal": {"name": "Coal", "one": "lump of coal", "many": "lumps of coal", "tags": ["Building"]},
+	"charcoal": {"name": "Charcoal", "one": "lump of charcoal", "many": "lumps of charcoal", "tags": ["Building"]},
+	"iron_pickaxe_mould": {"name": "Iron pickaxe mould", "many": "iron pickaxe moulds", "stack": 1, "tags": ["Gear"]},
+	"rough_iron_pickaxe": {"name": "Rough iron pickaxe", "many": "rough iron pickaxes", "stack": 1, "tags": ["Gear"]},
+	"iron_pickaxe": {"name": "Iron pickaxe", "many": "iron pickaxes"},
 }
 # Everything there is: the above, then every pastry, raw and baked, made from Pastries' tables the same on every PC. They go
 # on the end, so nothing above moves: what someone holds is sent as its place in here.
@@ -212,7 +225,7 @@ const FROM_TOWN := ["neon_open", "neon_leaf", "neon_kookaburra", "neon_star", "n
 	"old_fishing_reel", "old_picture_frame"]
 # What can go in storage. Pastries go on the end, baked then raw.
 static var STORABLE: Array = _GOODS + ["planks", "bricks", "glass", "wireless", "bell", HOE, WATERING_CAN, "flashlight"] + SEEDS + ["wraps", "cut_chips", "wings", "rotten_food", "burnt_food", "fryer", "hotbox"] + PACKS + FROM_TOWN \
-	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
+	+ ["butter", "butter_dough", "plain_dough"] + METAL + [COPPER_CAN, "crockery", "tea_towels", "mine_lantern"] + ThunderEggs.items() + MOULDS + ROUGH + FUEL + ["asphalt"] + Pastries.baked_ids() + Pastries.raw_ids()
 static var IS_STORABLE: Dictionary = _set_of(STORABLE)
 
 
@@ -249,6 +262,8 @@ const RECIPES := {
 	"copper_sheets": {"takes": {"copper_bars": 1}, "gives": 2, "seconds": 2.0},
 	"copper_can": {"takes": {"copper_bars": 1, "planks": 1}, "gives": 1, "seconds": 3.0},
 	"mine_lantern": {"takes": {"wood": 1, "glass": 1}, "gives": 1, "seconds": 2.0, "by_hand": true},
+	# Burnt down slowly at a forge, while everyone gets on with something else.
+	"charcoal": {"takes": {"wood": 2}, "gives": 1, "seconds": 6.0, "at": "forge"},
 }
 # Flour is ground at a hand mill and bread baked in an oven, each of which works its own way: see Baking.
 # What can go in the Off hand. Plates go there too, but they're carried, not dragged.
@@ -367,14 +382,16 @@ const BUILDS := {
 	# Neither is a workbench: you turn a mill's handle yourself, and put a tray in an oven and take it out, as at a fryer. See Baking.
 	"hand_mill": {"name": "Hand mill", "in": "Making", "tab": "Making", "cost": {"stone": 4, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "foot": Vector2(0.7, 0.7),
 		"about": "Two millstones and a crank. Turn it to grind wheat into flour."},
-	"oven": {"name": "Brick oven", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "foot": Vector2(0.9, 0.8),
+	"oven": {"name": "Brick oven", "in": "Kitchen", "tab": "Kitchen", "cost": {"bricks": 10, "stone": 2}, "hits": 4, "size": Vector2i(1, 1), "smokes": true, "foot": Vector2(0.9, 0.8),
 		"about": "Bakes flour into bread, a tray an hour. Get it out before it burns."},
 	"scrap_bay": {"name": "Scrap bay", "in": "Making", "tab": "Making", "cost": {"wood": 4, "planks": 2}, "hits": 3, "size": Vector2i(2, 2),
 		"about": "Drivers leave old copper and pewter here. Click it to take a piece apart for copper or tin."},
-	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1),
-		"about": "Melts copper bits or ore, to pour into bars. Burns wood. With tin and one of Bert's moulds, makes bronze tools."},
+	"furnace": {"name": "Furnace", "in": "Making", "tab": "Making", "cost": {"bricks": 12, "stone": 4}, "hits": 5, "size": Vector2i(2, 1), "smokes": true,
+		"about": "Melts copper or iron, to pour into bars. Burns wood. With one of Bert's moulds, makes bronze and iron tools."},
 	"anvil": {"name": "Anvil", "in": "Making", "tab": "Making", "cost": {"stone": 6, "wood": 2}, "hits": 4, "size": Vector2i(1, 1),
-		"about": "A big flat stone on a log. Tap a bronze tool sharp on it once it's out of the furnace."},
+		"about": "A big flat stone on a log. Tap a tool sharp on it once it's out of the furnace. Iron needs a forge near it."},
+	"forge": {"name": "Forge", "in": "Making", "tab": "Making", "cost": {"bricks": 8, "stone": 6, "wood": 4}, "hits": 5, "size": Vector2i(2, 1), "smokes": true, "makes": true,
+		"about": "A bed of hot coals. Put it by an anvil to heat iron on. Burns charcoal, which it makes from wood."},
 	"gravel_path": {"name": "Gravel path", "in": "Ground", "tab": "Land", "cost": {"gravel": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
 		"about": "Joins up with any path and the roadside."},
 	"stone_path": {"name": "Stone path", "in": "Ground", "tab": "Land", "cost": {"stone": 1}, "hits": 0, "size": Vector2i(1, 1), "is_solid": false,
@@ -411,7 +428,7 @@ const BUILDS := {
 	"planter": {"name": "Flower box", "in": "Comforts", "tab": "Looks", "cost": {"wood": 2, "flowers": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.9, 0.6),
 		"about": "Your own wildflowers, kept."},
-	"bbq": {"name": "Barbecue", "in": "Comforts", "tab": "Seats", "cost": {"bricks": 6, "planks": 2}, "hits": 3, "size": Vector2i(1, 1),
+	"bbq": {"name": "Barbecue", "in": "Comforts", "tab": "Seats", "cost": {"bricks": 6, "planks": 2}, "hits": 3, "size": Vector2i(1, 1), "smokes": true,
 		"foot": Vector2(0.86, 0.6),
 		"about": "Brick, with a hotplate. Visitors cook on it."},
 	"birdbath": {"name": "Birdbath", "in": "Comforts", "tab": "Looks", "cost": {"stone": 3}, "hits": 2, "size": Vector2i(1, 1),
@@ -651,29 +668,29 @@ static func made_at(item: String) -> String:
 
 
 static func is_a_tool(item: String) -> bool:
-	return item in TOOLS or BRONZE.has(item) or item == HOE or item in CANS
+	return item in TOOLS or BETTER.has(item) or item == HOE or item in CANS
 
 
 # Which of the starting tools this is, whatever it's made of, or just itself for anything else.
 static func kind_of(item: String) -> String:
-	return BRONZE.get(item, item)
+	return BETTER.get(item, item)
 
 
 # Every tool that's one of these, copper first.
 static func of_kind(kind: String) -> Array:
-	return [kind] + BRONZE.keys().filter(func(item): return BRONZE[item] == kind)
+	return [kind] + BETTER.keys().filter(func(item): return BETTER[item] == kind)
 
 
 # How many swings something wild takes in all with this tool. Everyone's add up, whatever each of them swings.
 static func swings(what: String, tool: String) -> int:
-	return WILD[what].get("bronze", WILD[what].hits) if BRONZE.has(tool) else WILD[what].hits
+	return WILD[what].get("bronze", WILD[what].hits) if BETTER.has(tool) else WILD[what].hits
 
 
 # What one swing of this takes, as in SWEEPS: only a scythe takes more than what it's aimed at.
 static func sweep_of(tool: String) -> Dictionary:
 	if kind_of(tool) != SCYTHE:
 		return {"many": 1, "within": 0.0}
-	return BRONZE_SWEEPS if BRONZE.has(tool) else SWEEPS
+	return BRONZE_SWEEPS if BETTER.has(tool) else SWEEPS
 
 
 static func is_solid_build(what: String) -> bool:
@@ -717,7 +734,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "mailbox", "garden_tap"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "forge", "mailbox", "garden_tap"]
 
 
 static func has_front(what: String) -> bool:

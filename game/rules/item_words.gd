@@ -15,7 +15,7 @@ const FILLS := "Fill it at the tank, or at a tap joined to it."
 const LONG := 52
 
 # What says what it's used for, worked out from the recipes and what's built (_uses).
-const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "asphalt"]
+const MATERIALS := ["sticks", "gravel", "grass", "flowers", "glass", "copper_bars", "copper_sheets", "iron_bars", "asphalt"]
 const MOST_USES := 3
 # The uses worth saying first. The rest go in the order they're earned.
 const _BEST := ["timber_glass_window", "fridge", "copper_can", "tall_shelves", "shelves", "fence", "flashlight"]
@@ -33,17 +33,15 @@ static func about(item: String, state := {}, me := "") -> String:
 		_open = open.duplicate(true)
 		_said.clear()
 	var is_better := _is_better(item, state, me)
-	var key := item + ("+" if is_better else "")
+	var tier := Picks.in_hand(state, me, item)
+	var key := "%s%s%d" % [item, "+" if is_better else "", tier]
 	if not _said.has(key):
-		_said[key] = "\n".join(_lines(item, state, is_better))
+		_said[key] = "\n".join(_lines(item, state, is_better, tier))
 	return _said[key]
 
 
-# Whether what someone has makes this do more than it would alone: a friend's pickaxe off the crew's hook, for a copper one, or a copper
-# can, for a plain one (see Water.can_holds).
+# Whether what someone has makes this do more than it would alone: a copper can, for a plain one (see Water.can_holds).
 static func _is_better(item: String, state: Dictionary, me: String) -> bool:
-	if item == Things.PICKAXE:
-		return CrewHook.is_lent_to(state, me)
 	return item == Things.WATERING_CAN and Water.can_holds(state.get("people", {}).get(me, {})) > Water.CAN_HOLDS
 
 
@@ -58,16 +56,18 @@ static func under(name: String, item: String, state := {}, me := "") -> String:
 	return name if words == "" else name + "\n" + words
 
 
-static func _lines(item: String, state: Dictionary, is_better: bool) -> Array:
+static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) -> Array:
 	match Things.kind_of(item):
 		Things.AXE:
 			return ["Fells a gum in %s, a wattle in %d." % [_swings("gum", item), Things.swings("wattle", item)],
 				"A stump takes %d, a sapling %d." % [Things.swings("gum_stump", item), Things.swings("sapling", item)]]
 		Things.PICKAXE:
 			var out := ["Breaks rocks in %s, a boulder in %d." % [_swings("rock", item), Things.swings("boulder", item)]]
-			if Things.BRONZE.has(item) or is_better:
-				return out + ["Digs the mine: rock in %d, crumbly rock in %d." % [Hill.SWINGS[Hill.ROCK], Hill.SWINGS[Hill.CRUMBLY]], "Ore has to be split with wedges."]
-			return out + ["Too soft to dig the mine. That takes bronze."]
+			if tier <= Picks.COPPER:
+				return out + ["Too soft to dig the mine. That takes bronze."]
+			if tier == Picks.BRONZE:
+				return out + ["Digs the mine: rock in %d, crumbly rock in %d." % [Picks.swings(Layers.OLD, tier), Picks.WHOLE / Picks.CRUMBLY], "Ore has to be split with wedges."]
+			return out + ["Digs the mine: rock in %d, and the red rock further in in %d." % [Picks.swings(Layers.OLD, tier), Picks.swings(Layers.RUST, tier)]]
 		Things.SCYTHE:
 			return ["Cuts up to %d tiles of grass or flowers a swing." % Things.sweep_of(item).many,
 				"A bush takes %s, a sapling %d." % [_swings("bush", item), Things.swings("sapling", item)]]
@@ -81,7 +81,10 @@ static func _lines(item: String, state: Dictionary, is_better: bool) -> Array:
 		return [grows(item), NEEDS_WATER]
 	var has := func(what: String) -> bool: return Unlocks.is_open(state, what)
 	if item in Things.MOULDS:
-		return ["Makes one bronze %s%s." % [Bronze.kind_of(item), ", to sharpen at an anvil" if has.call("anvil") else ""]] + [Bronze.GOES_IN + "." if has.call("furnace") else NOT_YET]
+		var after := ", to hammer out hot at an anvil" if Bronze.metal_of(item) == "iron" else ", to sharpen at an anvil"
+		return ["Makes one %s%s." % [Bronze.called(item), after if has.call("anvil") else ""]] + [Bronze.goes_in(item) + "." if has.call("furnace") else NOT_YET]
+	if item in Things.ROUGH and Bronze.metal_of(item) == "iron":
+		return ["No use till it's hammered out.", "Heat it at an anvil with a forge near it, and hammer it while it's hot."]
 	if item in Things.ROUGH:
 		return ["No use till it's sharp."] + (["%d good taps at an anvil will do it." % Sharpening.TAPS] if has.call("anvil") else [])
 	if item in MATERIALS:
@@ -90,6 +93,13 @@ static func _lines(item: String, state: Dictionary, is_better: bool) -> Array:
 	if item in Smelting.MELTS:
 		return ["%d make a copper bar in a furnace." % Smelting.NEEDS] if has.call("furnace") else []
 	match item:
+		Metals.ORE:
+			return ["%d and a mould make an iron pickaxe, or %d make a bar in a furnace." % [Bronze.IRON_NEEDS, Smelting.NEEDS]] if has.call("furnace") else []
+		Metals.BITS:
+			return ["%d make an iron bar in a furnace." % Smelting.NEEDS, "Too old and rusty for a pickaxe."] if has.call("furnace") else []
+		"charcoal", "coal":
+			var out := ["Heats iron %d times at a forge." % Forging.FUEL[item]] if has.call("forge") else []
+			return out + (["One melts a whole pot in a furnace."] if item == Smelting.COAL and has.call("furnace") else [])
 		Bronze.TIN:
 			return ["%d of them, %d copper and a mould make a bronze tool." % [Bronze.TIN_NEEDS, Bronze.COPPER_NEEDS]] if has.call("furnace") else []
 		Lanterns.ITEM:
@@ -126,6 +136,8 @@ static func _uses(item: String, state: Dictionary) -> Array:
 			out.append(word)
 	if Roofs.COVERS.has(item) and Unlocks.is_open(state, item):
 		out.append("%s roofs" % Roofs.COVERS[item].to_lower())
+	if item in Landings.METALS and MineState.is_open(state):
+		out.append("landings in the mine")
 	return out.slice(0, MOST_USES)
 
 

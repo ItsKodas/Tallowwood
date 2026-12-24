@@ -58,7 +58,7 @@ const KINDS := {
 	"baked": {"good": 5, "least": 4, "what": "item", "says": ["{by} pulled {n} {what} out of the oven. You could smell it from the road.", "The oven was going all day. {by} got {n} {what} out of it."]},
 	"served": {"good": 4, "least": 4, "says": ["{by} served {n} customers and knew what half of them wanted before they did.", "{n} people went off down the highway happy, thanks to {by}."]},
 	"cooked": {"good": 4, "least": 4, "says": ["{by} made {n} meals and only stopped to wash up.", "{n} plates of food came out of the kitchen with {by} on the tools."]},
-	"ore": {"good": 4, "least": 4, "says": ["{by} came up out of the mine with {n} lumps of copper ore and a dirty face."]},
+	"ore": {"good": 4, "least": 4, "says": ["{by} came up out of the mine with {n} lumps of ore and a dirty face."]},
 	"scrap": {"good": 4, "least": 3, "says": ["{by} got {n} bits of copper out of things other people had given up on."]},
 	"picked": {"good": 4, "least": 8, "says": ["{by} brought in {n} from the garden, and had the dirt under the nails to show for it.", "The garden's doing well. {by} picked {n} yesterday."]},
 	"trees": {"good": 3, "least": 5, "says": ["{by} had a big day on the axe: {n} trees down.", "{n} trees came down yesterday. {by} yelled timber every time."]},
@@ -85,6 +85,9 @@ static var BIG: Array[Dictionary] = _chapters() + ([
 	{"id": "berts_moulds", "pic": "axe_mould", "is_so": func(state: Dictionary) -> bool: return Bronze.is_in(state, Bronze.mould(Things.AXE)), "head": "NEW MOULDS AT BERT'S",
 		"words": "Bert's Old Wares has more moulds in from the old foundry: one for an axe, and one for a scythe. Bert says each is good for one go, so pour it carefully.",
 		"line": "Bert got new moulds in."},
+	{"id": "winding_house", "pic": "mine_lantern", "is_so": func(state: Dictionary) -> bool: return Winding.is_found(state), "head": "OLD WINDING HOUSE FOUND",
+		"words": "The crew from {stop} dug their way into the mine's old winding house. The big wheel still turns, with a few hands on it, and brings the old lamps up from the bottom of the shaft one by one.",
+		"line": "The old winding house turned up in the mine."},
 ] as Array[Dictionary])
 
 

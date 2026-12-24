@@ -222,9 +222,9 @@ const WORDS := {
 	"fences": ["Put up a fence piece", "Put up %s fence pieces"],
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
 	"made": ["Make something", "Make %s things"],
-	"mined": ["Dig a lump of copper ore", "Dig %s lumps of copper ore"],
+	"mined": ["Dig a lump of ore", "Dig %s lumps of ore"],
 	"scrapped": ["Get a copper bit from scrap", "Get %s copper bits from scrap"],
-	"poured": ["Pour a copper bar", "Pour %s copper bars"],
+	"poured": ["Pour a metal bar", "Pour %s metal bars"],
 	"metal": ["Build something with copper in it", "Build %s things with copper in them"],
 }
 const MONEY := ["took_box", "took_self", "took", "took_meals", "tips", "best_day"]
@@ -239,6 +239,8 @@ static func is_on(state: Dictionary) -> bool:
 
 # Whether a build or building piece can be asked for. Anything that isn't earned is always open.
 static func is_open(state: Dictionary, what: String) -> bool:
+	if Metals.OPENS.has(what) and is_on(state) and (Metals.is_home(state, Metals.OPENS[what]) or not THINGS.has(what)):
+		return Metals.is_home(state, Metals.OPENS[what])
 	return not THINGS.has(what) or not is_on(state) or state.open.has(what)
 
 
@@ -1015,7 +1017,8 @@ static func listed(state: Dictionary, whats: Array) -> Array:
 		return whats.map(func(what): return [what, OPEN])
 	var keys := THINGS.keys()
 	# By place in THINGS, then as they came, so it's stable.
-	var ranked := range(whats.size()).map(func(i): return [keys.find(whats[i]), i])
+	# What only the mine opens comes after them all, and isn't there till it has.
+	var ranked := range(whats.size()).map(func(i): return [keys.size() if Metals.OPENS.has(whats[i]) and not THINGS.has(whats[i]) else keys.find(whats[i]), i])
 	ranked.sort_custom(func(one, other): return one[0] < other[0] or one[0] == other[0] and one[1] < other[1])
 	var open := []
 	var next := []
@@ -1026,6 +1029,8 @@ static func listed(state: Dictionary, whats: Array) -> Array:
 		var what: String = whats[rank[1]]
 		if is_open(state, what):
 			open.append([what, OPEN])
+		elif not THINGS.has(what):
+			continue
 		elif chapter_of(what) <= chapter:
 			var it: Dictionary = THINGS[what]
 			if is_guide and it.has("guide") or it.has("node") and why_not(state, node_for(state, what), {}) == "":

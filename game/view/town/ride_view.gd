@@ -14,6 +14,7 @@ const HOME := "Wal's Cabs. Back to the stop."
 # between, 2.4 s.
 const DRIVES_OFF := 3.0
 const FADES := 0.8
+const CART_FADES := 0.45
 const PULLS_IN := 3.0
 # However late a ride sets off, the black lasts at least this long, so its words are read.
 const DARK_AT_LEAST := 0.6
@@ -97,6 +98,15 @@ func show_ride(cab_key: String, riders: Array, how_dark: float, to: String) -> v
 		_words.lines = lines
 		_words.queue_redraw()
 	_show(how_dark)
+
+
+# Once a frame while the ore cart in the mine's off with me in it: going black, with where to. See Landings.
+func show_cart(seconds: float, to: String) -> void:
+	var line: Array[String] = [Landings.NEXT_STOP % to]
+	if line != _words.lines:
+		_words.lines = line
+		_words.queue_redraw()
+	_show(move_toward(dark, 1.0, seconds / CART_FADES))
 
 
 # Off the road, what black there is fades away, however I got out: the host may have sent me home before the cab got there.

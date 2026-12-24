@@ -65,8 +65,7 @@ func show_mark(what: Dictionary, is_off := false) -> void:
 	if what.is_empty():
 		return
 	(_mark.material_override as ShaderMaterial).set_shader_parameter("paint", Hands.MARK_OFF if is_off else MARK)
-	var hits: int = Session.state.mine.hits.get(what.cell, 0)
-	_mark.mesh = _corners_at(float(hits) / Hill.SWINGS.get(Mine.kind(what.cell), 1))
+	_mark.mesh = _corners_at(Picks.done(Session.state, what.cell))
 	var middle := Vector2(what.cell) + Vector2.ONE * 0.5
 	var high := _hill.high_at(what.cell) if Mine.is_rock(what.cell) else 0.0
 	if high < LANDS_AT:
@@ -90,7 +89,7 @@ func hit(cell: Vector2i, side: Vector2i, kind: int, hits: int) -> void:
 	var spot := Vector2(at.x, at.z)
 	# It rings lower as it goes, and duller in crumbly rock. A friend's swing can be heard the moment after the tile's gone, when there's no saying how
 	# many it took.
-	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.15 * minf(float(hits) / Hill.SWINGS.get(kind, 5), 1.0))
+	Sounds.hear_at("pick", spot, 0.85, (0.88 if kind == Hill.CRUMBLY else 1.04) - 0.15 * minf(float(hits) / Picks.WHOLE, 1.0))
 	if kind == Hill.CRUMBLY:
 		Sounds.hear_at("crumble", spot, 0.22, 1.5)
 	# Near somewhere hollow it sounds it, and grit runs down out of the cracks, more and for longer the nearer it is.

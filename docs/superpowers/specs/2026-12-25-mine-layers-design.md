@@ -44,7 +44,7 @@ it is finding enough, and paying for the mould. Everything else made from that m
 
 - The stone changes over about ten tiles, in fingers and patches, so you see it coming. The edge winds. It isn't a line.
 - A pickaxe that's too soft sparks and bounces, as copper does at the mouth: "Too hard for bronze." The Taxi page then lists what's next, as
-  it does for the first pickaxe, and ticks it off.
+  it does for the first pickaxe, and ticks it off. *As built:* once the stop's made its first, the list's still there for each person till they've one of their own.
 - **Nobody's shut out.** Anyone can walk through what a friend has dug, all the way down. With any pickaxe you can still light, hang lanterns, find cracks, set and strike wedges, collect what's
   split, and be paid in full.
 - **The crew's hook** lends the best pickaxe of any friend who's away, one at a time, as now.
@@ -54,7 +54,7 @@ it is finding enough, and paying for the mould. Everything else made from that m
 
 Otherwise it's the same tunnel in a different colour, with one friend digging and the rest holding torches.
 
-- **The Rust: a coal seam.** A long soft black band, two tiles thick, that **any pickaxe digs**, side by side. Everyone works it at once and fills a cart between them.
+- **The Rust: a coal seam.** A long soft black band, two tiles thick, that **any pickaxe digs**, side by side. Everyone works it at once and fills a cart between them. *As built:* six swings a tile and 12 tiles a cart, and everyone who swung at any of it gets 4 lumps when it's full.
 - **The Blue: wash.** Loose old river gravel with sapphires in it, as Queensland's really are. No pickaxe at all: shovel it in a sieve and shake it, two to a sieve.
 - **The Deep:** to be thought up.
 
@@ -78,8 +78,8 @@ As the bronze one is: a mould from Bert, the furnace, then the anvil.
 
 Nobody should walk four minutes to start work.
 
-- **Landings.** Clear a space of four tiles by three in a tunnel and build one: 10 planks and 4 bars of any metal. It has a lamp and a bench.
-- **The ore cart** at the mouth then takes you to any landing, and back, for nothing. The screen fades, as it does for the cab. Friends can ride together.
+- **Landings.** Clear a space of four tiles by three in a tunnel and build one: 10 planks and 4 bars of any metal. It has a lamp and a bench. *As built:* hold planks in a tunnel and click, as with a lantern. Iron bars go first. They're at least 25 steps apart, 40 at most, numbered as they're built, and stay for good.
+- **The ore cart** at the mouth then takes you to any landing, and back, for nothing. The screen fades, as it does for the cab. Friends can ride together. *As built:* alone, it leaves at once. With friends beside it, it waits five seconds, or till they're all in.
 - The way-out arrow points to the nearest landing or the mouth, whichever's closer.
 
 ## Something different in every layer
@@ -91,7 +91,7 @@ Nobody should walk four minutes to start work.
 | The Blue, outline | Crystal-lined bubbles, warm air | Still pools that throw your light back | |
 | The Deep, outline | Glittering specks, water you hear before you see | Rooms of clear crystal | |
 
-- **You will find the special one.** It turns up by the fourth cavern your lot breaks into in that layer. Left to luck, most groups would never see it, as The Rust alone is 286,000 tiles.
+- **You will find the special one.** It turns up by the fourth cavern your lot breaks into in that layer. Left to luck, most groups would never see it, as The Rust alone is 286,000 tiles. *As built:* the winding house is put into whichever cavern it is as people break into it, so it needs nothing in the saved hill. Its lamps take 64 pushes between everyone, about 40 seconds for one person, and then the cart stops there for nothing.
 - **Sound changes** as you go: drips, then creaks. The owner makes the mine's music, so each layer could add a part to it.
 - Nothing attacks, falls in or hurts. No bones, artefacts, art, stories or legends.
 
@@ -99,6 +99,7 @@ Nobody should walk four minutes to start work.
 
 - **12 a day each of every ore,** counted apart, as scrap already is. With one 12 for everything, a deeper mine would be worth less, not more. Coal isn't counted. Sapphires share the
   thunder eggs' rarity, about three in each 64 by 64 tiles, and sell for about the same, $15 to $60.
+- *As built:* reviewers found The Rust thin until there's steel, so each block of it past the edge has 2 more thunder eggs and 3 more lumps of copper, on top of everything else. Iron and coal are just where they were, and rock that's already made in a save stays as it is.
 - **You don't have to mine.** Once anyone from the stop has brought a metal up, drivers leave scrap of it, as already planned. One trip opens it for everyone. The mine's own pickaxes are the only thing that needs what's in the mine.
 - Tin for The Cannery needs a second way to get it before that chapter's built, as it's behind the last pickaxe.
 - Raw ore and bars are never sold to drivers.
@@ -138,7 +139,7 @@ Nobody should walk four minutes to start work.
 - The way-out arrow counts steps to the mouth, which other things need too, so landings get a count of their own. A ride has to call the same drawing the cab's arrival does, or the tunnel appears in pieces.
 - Drawing is what ten players over several layers would strain: every tile dug anywhere redraws everyone's window now. Skip what's outside it.
 - The save format goes up. New kinds need entries in the shader's flecks, `OFF_EDGE`, `ON_TOP` and `MineXray`.
-- **Count over many made hills:** a straight tunnel from 100 to 220 should find enough iron for one pickaxe nine times in ten, counting flecks dug out within two tiles. A checker's copy of the rules says 95 in 100 if every lump from 100 on is iron, and 71 if half are.
+- **Count over many made hills:** a straight tunnel from 100 to 220 should find enough iron for one pickaxe nine times in ten, counting flecks dug out within two tiles. A checker's copy of the rules says 95 in 100 if every lump from 100 on is iron, and 71 if half are. *Measured over 450 made hills:* 93 in 100 for a tunnel one tile wide, 96 for two, and 86 and 91 if rough splitting loses a lump from every deposit.
 - **First thing to look at:** The Rust's stone and its edge, by flashlight, from all eight camera angles.
 
 ## Build order

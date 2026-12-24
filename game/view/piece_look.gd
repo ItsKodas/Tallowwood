@@ -1,8 +1,12 @@
 class_name PieceLook
 extends RefCounted
 
-# The pieces of a building, as shapes. A floor's middle is 0, 0. A wall runs along x with its middle at 0, 0 and its outside
-# towards z 0 and below, before it's turned.
+# The pieces of a building, as shapes. A floor's middle is 0, 0. A wall runs along x with its middle at 0, 0, before it's turned.
+# TimberLook and StoneLook say what each is made of. Where walls turn, end or meet there's a post, which is a shape by itself.
+#
+# A piece's shape is one number: how it joins the windows or doors beside it (joins()), which sides of it are inside (IN_LOW and
+# IN_HIGH), which version it is (version_of()), whether some
+# of its boards have come off (BROKEN), and whether a door or a serving window is in a stone wall (IN_STONE).
 
 const HIGH := 1.9
 # How high a wall in front of the room I'm in is cut down to, and how far up a see-through one still gets in the way of the mouse.
@@ -18,15 +22,26 @@ const JAMB := 0.12
 const DOOR_WIDE := 0.8
 # Not quite to the middle, so the two halves don't touch.
 const HALF_WIDE := 0.885
-# A little thicker than the boards, or both would be drawn in the same place and flicker.
-const POST := THICK + 0.04
+# How far a frame stands out from the middle of the wall, outside and in.
+const FRAME_OUT := 0.15
+const FRAME_IN := 0.12
+const FRAME_WIDE := 0.1
 const DOOR_HIGH := 1.55
 const DOOR_OPENS := 1.75
 # Not quite square, when a wall meets the hinge end on the side it swings to, so it stops short of the wall.
 const DOOR_OPENS_BY_WALL := 1.38
-const BOARDS := [Color("d8b489"), Color("cfa97c")]
 const TRIM := Color("f3e4c8")
-const PAVING := [Color("a79c90"), Color("b6ab9e"), Color("988d83"), Color("ada193")]
+# The bits of a shape after joins, which has the first two. It's inside on the side of Edges.sides()[0], the other, or both.
+const IN_LOW := 4
+const IN_HIGH := 8
+const VERSION := 16
+const BROKEN := 64
+const IN_STONE := 128
+# What a post's drawn as, after what it's made of. A slim one goes up the inside of a long wall.
+const POST := "_post"
+const SLIM := "slim" + POST
+# What shows where the shack's floor's gone.
+const BEAMS := "beams"
 
 
 # joins is for a window or a door: 1 if there's another on its left, and 2 for its right, as it is before it's turned.
@@ -48,10 +63,10 @@ static func look_of(piece: Dictionary) -> String:
 	return piece.what + OLD if piece.get("old", false) else piece.what
 
 
-static func mesh(what: String, joins := 0, fades := STAYS, is_low := false) -> Mesh:
-	return Blocks.keep("piece %s %d %d %s" % [what, joins, fades, is_low], func():
+static func mesh(what: String, shape := 0, fades := STAYS, is_low := false) -> Mesh:
+	return Blocks.keep("piece %s %d %d %s" % [what, shape, fades, is_low], func():
 		var paint := Blocks.matte() if fades == STAYS else Blocks.rising(fades == BY_YARD) if is_low else Blocks.falling(fades == BY_YARD)
-		var out := _make(what, LOW if is_low else HIGH, joins).mesh(paint, _by(what))
+		var out := _make(what, LOW if is_low else HIGH, shape).mesh(paint, _by(what))
 		if "glass" in what and not is_low:
 			var pane := Blocks.new().box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, LINTEL - LEDGE, 0.02), Color.WHITE).mesh(Blocks.glass(fades != STAYS, fades == BY_YARD))
 			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pane.surface_get_arrays(0))
@@ -59,14 +74,14 @@ static func mesh(what: String, joins := 0, fades := STAYS, is_low := false) -> M
 		return out)
 
 
-# An old wall's a hair bigger, or its post and a new wall's at the same corner would be drawn in the same place and flicker.
+# An old wall's a hair bigger, or its log and a new wall's at the same corner would be drawn in the same place and flicker.
 static func _by(what: String) -> Vector3:
-	return Vector3(1.004, 1.002, 1.03) if what.ends_with(OLD) and not "floor" in what else Vector3.ONE
+	return Vector3(1.004, 1.002, 1.03) if what.ends_with("wall" + OLD) or what.ends_with("window" + OLD) or what == "door" + OLD else Vector3.ONE
 
 
 # What's left of one that's gone.
-static func seen_through(what: String, joins: int) -> Mesh:
-	return Blocks.keep("piece seen through %s %d" % [what, joins], func(): return _make(what, HIGH, joins).mesh(Blocks.seen_through()))
+static func seen_through(what: String, shape: int) -> Mesh:
+	return Blocks.keep("piece seen through %s %d" % [what, shape], func(): return _make(what, HIGH, shape).mesh(Blocks.seen_through()))
 
 
 # Whether it drops to a low one in front of the room I'm in: walls and windows do. A serving window goes see-through instead, so
@@ -75,16 +90,21 @@ static func drops(what: String) -> bool:
 	return what != "door" and what != "serving_window"
 
 
-# For a little picture: a door with its leaf in.
+# For a little picture: seen from outside, with its posts, and a door with its leaf in.
 static func whole(what: String) -> Mesh:
-	if what != "door":
+	if Things.PIECES[what].is_floor:
 		return mesh(what)
-	return Blocks.keep("whole door", func():
-		var blocks := _make(what, HIGH)
-		blocks.box(Vector3(0.0, DOOR_HIGH / 2.0 + 0.02, 0.0), Vector3(DOOR_WIDE, DOOR_HIGH, 0.07), Paint.BLANKET)
-		for y in [0.42, 1.12]:
-			blocks.box(Vector3(0.0, y, 0.0), Vector3(DOOR_WIDE - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
-		blocks.box(Vector3(DOOR_WIDE / 2.0 - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
+	return Blocks.keep("whole " + what, func():
+		var blocks := Blocks.new()
+		if what == "door":
+			TimberLook.leaf(blocks, DOOR_WIDE, DOOR_HIGH)
+			blocks.turn_from(0, Basis.IDENTITY, Vector3(-DOOR_WIDE / 2.0, 0.0, 0.0))
+		_shape_in(blocks, what, HIGH, IN_HIGH)
+		if what.ends_with("_wall"):
+			for x in [-0.5, 0.5]:
+				var from := blocks.size()
+				_shape_in(blocks, _made_of(what) + POST, HIGH, 0)
+				blocks.turn_from(from, Basis.IDENTITY, Vector3(x, 0.0, 0.0))
 		return blocks.mesh())
 
 
@@ -92,11 +112,7 @@ static func whole(what: String) -> Mesh:
 static func leaf(is_half := false) -> Mesh:
 	return Blocks.keep("leaf %s" % is_half, func():
 		var blocks := Blocks.new()
-		var wide := HALF_WIDE if is_half else DOOR_WIDE
-		blocks.box(Vector3(wide / 2.0, DOOR_HIGH / 2.0 + 0.02, 0.0), Vector3(wide, DOOR_HIGH, 0.07), Paint.BLANKET)
-		for y in [0.42, 1.12]:
-			blocks.box(Vector3(wide / 2.0, y, 0.0), Vector3(wide - 0.24, 0.46, 0.09), Paint.BLANKET.darkened(0.18))
-		blocks.box(Vector3(wide - 0.1, 0.78, 0.0), Vector3(0.07, 0.07, 0.17), Paint.LAMP)
+		TimberLook.leaf(blocks, HALF_WIDE if is_half else DOOR_WIDE, DOOR_HIGH)
 		return blocks.mesh())
 
 
@@ -136,108 +152,210 @@ static func standing(at: Vector2i) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, PI / 2.0 if Edges.is_edge(at) and at.x & 1 == 0 else 0.0), Vector3(middle.x, 0.0, middle.y))
 
 
-static func _make(what: String, high: float, joins := 0) -> Blocks:
-	if what.ends_with(OLD):
-		return _make(what.trim_suffix(OLD), high, joins).tint(TIRED, WEATHERED)
-	var blocks := Blocks.new()
+static func _make(what: String, high: float, shape := 0) -> Blocks:
+	var out := Blocks.new()
+	_shape_in(out, what.trim_suffix(OLD), high, shape)
+	return out.tint(TIRED, WEATHERED) if what.ends_with(OLD) else out
+
+
+static func _shape_in(blocks: Blocks, what: String, high: float, shape: int) -> void:
+	var joins := shape & 3
+	var version := shape / VERSION & 3
 	var is_cut := high < HIGH
 	match what:
 		"timber_floor":
-			for i in 4:
-				blocks.box(Vector3(0.0, 0.03, -0.375 + i * 0.25), Vector3(1.0, 0.06, 0.235), Paint.SLATS if i % 2 == 0 else Paint.SLATS.lerp(Paint.SLATS_SHADE, 0.55))
+			TimberLook.floor(blocks, version)
 		"stone_floor":
-			blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.04, 1.0), Paint.STONES[2].darkened(0.12))
-			for i in 4:
-				blocks.box(Vector3(-0.25 + i % 2 * 0.5, 0.035, -0.25 + i / 2 * 0.5), Vector3(0.46, 0.05, 0.46), PAVING[i])
+			StoneLook.floor(blocks, version)
+		BEAMS:
+			TimberLook.beams(blocks)
+		"timber" + POST:
+			TimberLook.post(blocks, high + 0.05)
+		"stone" + POST:
+			StoneLook.post(blocks, high + 0.05)
+		SLIM:
+			for side in [-1.0, 1.0]:
+				if _is_in(shape, side):
+					blocks.box(Vector3(0.0, high / 2.0, side * 0.09), Vector3(0.12, high, 0.06), TimberLook.LOG)
 		"timber_wall", "stone_wall":
-			_courses(blocks, what, 0.0, high, -0.5, 0.5)
-			if what == "timber_wall":
-				for x in [-0.5, 0.5]:
-					blocks.box(Vector3(x, high / 2.0 + 0.01, 0.0), Vector3(POST, high + 0.02, POST), TRIM)
-			else:
-				_quoins(blocks, high)
-			blocks.box(Vector3(0.0, high, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.06), _cap(what))
+			_faces(blocks, what, 0.0, high, shape, version)
+			_cap(blocks, what, high, shape)
 		"timber_window", "stone_window", "timber_glass_window", "stone_glass_window":
-			_courses(blocks, what, 0.0, minf(high, LEDGE), -0.5, 0.5)
-			for i in 2:
-				var side := -1.0 if i == 0 else 1.0
-				if "timber" in what:
-					var tall := high if joins & (1 << i) == 0 else minf(high, LEDGE)
-					blocks.box(Vector3(side * 0.5, tall / 2.0, 0.0), Vector3(POST, tall, POST), TRIM)
-				# Nothing stands between it and a window that it joins up with.
-				if joins & (1 << i) == 0 and not is_cut:
-					_courses(blocks, what, LEDGE, HIGH, side * 0.5 - (0.0 if side < 0.0 else JAMB), side * 0.5 + (JAMB if side < 0.0 else 0.0))
-					blocks.box(Vector3(side * (0.5 - JAMB), (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.06, LINTEL - LEDGE, THICK + 0.03), _cap(what))
-			blocks.box(Vector3(0.0, minf(high, LEDGE), 0.0), Vector3(1.0 + (0.0 if joins == 3 else THICK / 2.0), 0.07, THICK + 0.16), Paint.SLATS)
+			_opening(blocks, what, high, shape, LEDGE, LINTEL)
+			blocks.box(Vector3(0.0, minf(high, LEDGE), 0.0), Vector3(1.0 + (0.0 if joins == 3 else THICK / 2.0), 0.07, THICK + 0.16), TimberLook.FRAME.lightened(0.06))
 			if "glass" in what and not is_cut:
 				# Four panes, with bars between.
-				blocks.box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.05, LINTEL - LEDGE, 0.06), _cap(what))
-				blocks.box(Vector3(0.0, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(1.0, 0.05, 0.06), _cap(what))
+				var middle := (LEDGE + LINTEL) / 2.0
+				blocks.box(Vector3(0.0, middle, 0.0), Vector3(0.06, LINTEL - LEDGE, 0.1), TimberLook.FRAME)
+				blocks.box(Vector3(0.0, middle, 0.0), Vector3(1.0, 0.05, 0.08), TimberLook.FRAME)
 				for i in 2:
 					if joins & (1 << i) != 0:
-						blocks.box(Vector3(i - 0.5, (LEDGE + LINTEL) / 2.0, 0.0), Vector3(0.08, LINTEL - LEDGE, 0.08), _cap(what))
-			if not is_cut:
-				_courses(blocks, what, LINTEL, HIGH, -0.5, 0.5)
-				blocks.box(Vector3(0.0, LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), _cap(what))
-				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), _cap(what))
+						blocks.box(Vector3(i - 0.5, middle, 0.0), Vector3(0.1, LINTEL - LEDGE, 0.16), TimberLook.FRAME)
 		"serving_window":
-			# Weatherboards up to counter height, a wide shelf, and the hatch propped open on both sides.
-			_courses(blocks, "timber_wall", 0.0, minf(high, HATCH_LEDGE), -0.5, 0.5)
-			for i in 2:
-				var side := -1.0 if i == 0 else 1.0
-				var tall := high if joins & (1 << i) == 0 else minf(high, HATCH_LEDGE)
-				blocks.box(Vector3(side * 0.5, tall / 2.0, 0.0), Vector3(POST, tall, POST), TRIM)
-			blocks.box(Vector3(0.0, minf(high, HATCH_LEDGE), 0.0), Vector3(1.0, 0.06, THICK + 0.4), Paint.SLATS)
-			if not is_cut:
-				_courses(blocks, "timber_wall", HATCH_LINTEL, HIGH, -0.5, 0.5)
-				blocks.box(Vector3(0.0, HATCH_LINTEL, 0.0), Vector3(1.0, 0.07, THICK + 0.03), TRIM)
-				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), TRIM)
-				for z in [-1.0, 1.0]:
-					blocks.box(Vector3(0.0, HATCH_LINTEL + 0.06, z * 0.24), Vector3(0.98, 0.04, 0.42), BOARDS[0], Basis(Vector3.RIGHT, -z * 0.35))
+			# A wide shelf at counter height, and an awning wherever customers could be.
+			_opening(blocks, what, high, shape, HATCH_LEDGE, HATCH_LINTEL)
+			blocks.box(Vector3(0.0, minf(high, HATCH_LEDGE), 0.0), Vector3(1.0, 0.06, THICK + 0.4), TimberLook.FRAME.lightened(0.06))
+			for side in [-1.0, 1.0]:
+				if not _is_in(shape, side) and not is_cut:
+					TimberLook.awning(blocks, side, HATCH_LINTEL + 0.12, joins)
 		"door":
 			for i in 2:
 				if joins & (1 << i) == 0:
-					blocks.box(Vector3((i - 0.5) * (DOOR_WIDE + 1.0) / 2.0, high / 2.0, 0.0), Vector3(0.1 + THICK / 2.0, high, THICK + 0.02), TRIM)
+					_through(blocks, shape, (i - 0.5) * 0.9, 0.12, 0.0, minf(high, DOOR_HIGH), TimberLook.FRAME)
 			if not is_cut:
-				blocks.box(Vector3(0.0, (DOOR_HIGH + HIGH) / 2.0 + 0.02, 0.0), Vector3(1.0, HIGH - DOOR_HIGH, THICK), BOARDS[0])
-				blocks.box(Vector3(0.0, HIGH, 0.0), Vector3(1.0 + THICK, 0.06, THICK + 0.02), TRIM)
-				blocks.box(Vector3(0.0, DOOR_HIGH + 0.04, 0.0), Vector3(DOOR_WIDE + 0.1 if joins == 0 else 1.0, 0.08, THICK + 0.03), TRIM)
+				_through(blocks, shape, 0.0, 1.0, DOOR_HIGH, DOOR_HIGH + FRAME_WIDE, TimberLook.FRAME)
+				_faces(blocks, what, DOOR_HIGH + FRAME_WIDE, HIGH, shape, -1)
+				_cap(blocks, what, high, shape)
 			blocks.box(Vector3(0.0, 0.02, 0.0), Vector3(1.0, 0.05, THICK + 0.06), Paint.TIMBER)
-	return blocks
 
 
-# Weatherboards, each leaning out a little over the one below, or rows of stones. It goes from low to high and left to right.
-static func _courses(blocks: Blocks, what: String, low: float, high: float, left: float, right: float) -> void:
-	var wide := right - left
-	var middle := Vector3((left + right) / 2.0, (low + high) / 2.0, 0.0)
-	if "timber" in what:
-		var boards := maxi(roundi((high - low) / 0.211), 1)
-		var each := (high - low) / boards
-		for i in boards:
-			blocks.box(Vector3(middle.x, low + (i + 0.5) * each, 0.0), Vector3(wide, each - 0.02, THICK - 0.02 * (i % 2)), BOARDS[i % 2])
-		blocks.box(middle, Vector3(wide, high - low - 0.02, THICK - 0.05), BOARDS[1].darkened(0.35))
+# The wall round a window, with a frame. The ledge is the caller's.
+static func _opening(blocks: Blocks, what: String, high: float, shape: int, ledge: float, lintel: float) -> void:
+	_faces(blocks, what, 0.0, minf(high, ledge), shape, -1)
+	if high < HIGH:
 		return
-	blocks.box(middle, Vector3(wide, high - low - 0.02, THICK - 0.02), Paint.STONES[2].darkened(0.2))
-	var courses := maxi(roundi((high - low) / 0.2375), 1)
-	var each := (high - low) / courses
-	for i in courses:
-		for j in 3:
-			var from := clampf(-0.5 + (j - 0.5 * (i % 2)) * 0.5, left, right)
-			var to := clampf(-0.5 + (j + 1 - 0.5 * (i % 2)) * 0.5, left, right)
-			if to - from > 0.06:
-				blocks.box(Vector3((from + to) / 2.0, low + (i + 0.5) * each, 0.0), Vector3(to - from - 0.03, each - 0.03, THICK), PAVING[(i * 3 + j) % 4].lightened(0.06))
+	for i in 2:
+		# Nothing stands between it and a window that it joins up with.
+		if shape & (1 << i) == 0:
+			_through(blocks, shape, (i - 0.5) * (1.0 - JAMB), JAMB, ledge, lintel, TimberLook.FRAME)
+	_through(blocks, shape, 0.0, 1.0, lintel, lintel + FRAME_WIDE, TimberLook.FRAME)
+	_faces(blocks, what, lintel + FRAME_WIDE, HIGH, shape, -1)
+	_cap(blocks, what, high, shape)
+	# The dark under the ledge.
+	for side in [-1.0, 1.0]:
+		if not _is_in(shape, side):
+			blocks.box(Vector3(0.0, ledge - 0.065, side * 0.07), Vector3(0.96, 0.06, 0.12), TimberLook.LIP)
 
 
-# Bigger stones where two walls meet, the same from either of them, so nothing flickers there.
-static func _quoins(blocks: Blocks, high: float) -> void:
-	var courses := maxi(roundi(high / 0.2375), 1)
-	for x in [-0.5, 0.5]:
-		for i in courses:
-			blocks.box(Vector3(x, (i + 0.5) * high / courses, 0.0), Vector3(POST, high / courses - 0.015, POST), PAVING[i % 4].lightened(0.06))
+# Both faces of a wall from low to high, each boards, stones or the lining of a room, with the dark behind them.
+static func _faces(blocks: Blocks, what: String, low: float, high: float, shape: int, version: int) -> void:
+	if high - low < 0.03:
+		return
+	var is_stone := _is_stone(what, shape)
+	blocks.box(Vector3(0.0, (low + high) / 2.0, 0.0), Vector3(1.0, high - low - 0.01, 0.1), StoneLook.GAP if is_stone else TimberLook.LIP)
+	for side in [-1.0, 1.0]:
+		if _is_in(shape, side):
+			TimberLook.lining(blocks, side, low, high, version, TimberLook.LIMEWASHED if is_stone else TimberLook.LINING)
+		elif is_stone:
+			StoneLook.stones(blocks, side, low, high, version)
+		else:
+			TimberLook.boards(blocks, side, low, high, version, shape & BROKEN != 0)
 
 
-static func _cap(what: String) -> Color:
-	return TRIM if "timber" in what else Paint.STONES[1].lightened(0.15)
+static func _cap(blocks: Blocks, what: String, high: float, shape: int) -> void:
+	var at := minf(high, HIGH - 0.02)
+	if _is_stone(what, shape):
+		StoneLook.cap(blocks, at)
+	else:
+		TimberLook.cap(blocks, at)
+
+
+# A bit of frame right through the wall, which stands out more outside than in. x is the middle of it.
+static func _through(blocks: Blocks, shape: int, x: float, wide: float, low: float, high: float, color: Color) -> void:
+	var from := -FRAME_IN if _is_in(shape, -1.0) else -FRAME_OUT
+	var to := FRAME_IN if _is_in(shape, 1.0) else FRAME_OUT
+	blocks.box(Vector3(x, (low + high) / 2.0, (from + to) / 2.0), Vector3(wide, high - low, to - from), color)
+
+
+static func _is_in(shape: int, side: float) -> bool:
+	return shape & (IN_LOW if side < 0.0 else IN_HIGH) != 0
+
+
+static func _is_stone(what: String, shape: int) -> bool:
+	return _made_of(what) == "stone" or shape & IN_STONE != 0
+
+
+# "stone" or "timber".
+static func _made_of(what: String) -> String:
+	return "stone" if what.begins_with("stone") else "timber"
+
+
+# The shape of whatever's here. what_at gives what's at any place, or "", for what's beside it. closed is Roofs.closed().
+static func shape_of(at: Vector2i, what_at: Callable, closed: Dictionary) -> int:
+	var what: String = what_at.call(at)
+	if Edges.is_cell(at):
+		return version_of(at) * VERSION
+	var out := door_joins(at, what_at) if what == "door" else joins(at, what_at) if what.ends_with("_window") else version_of(at) * VERSION
+	if _made_of(what) == "timber" and not what.begins_with("timber") and _is_in_stone(at, what_at):
+		out += IN_STONE
+	var both := Edges.sides(at)
+	var floors := both.map(func(cell): return what_at.call(Edges.of_cell(cell)) != "")
+	for i in 2:
+		# Only one side with a floor is the inside. With one on both it's whichever the weather can't get to, so a verandah's outside.
+		if floors[i] and (not floors[1 - i] or closed.has(both[i])):
+			out += IN_LOW if i == 0 else IN_HIGH
+	return out
+
+
+# Doors and serving windows only come in timber, but the wall round one goes with whatever it's in: the nearest wall or window along
+# from it.
+static func _is_in_stone(at: Vector2i, what_at: Callable) -> bool:
+	var along := ends_of(at)[1] - at
+	for i in range(1, 5):
+		for one in [at - along * 2 * i, at + along * 2 * i]:
+			var beside: String = what_at.call(one)
+			if beside.begins_with("stone") or beside.begins_with("timber"):
+				return beside.begins_with("stone")
+	return false
+
+
+# Which version the piece here is: always the one after what's on its left, so boards carry on from one to the next.
+static func version_of(at: Vector2i) -> int:
+	var is_across := at.y & 1 == 0
+	var along := at.x >> 1 if is_across or Edges.is_cell(at) else -(at.y >> 1)
+	return posmod(along + (hash(Vector2i(at.y if is_across or Edges.is_cell(at) else at.x, 3 if is_across else 5)) & 0xff), TimberLook.VERSIONS)
+
+
+# Where walls turn, end or meet, and every second tile inside a long one: [{at, what, shape, is_across, edges}]. pieces is {edge: piece},
+# and shape gives the shape of any of them. With ends, only at those corners.
+static func posts(pieces: Dictionary, shape: Callable, ends := {}) -> Array:
+	var meets := {}
+	for edge: Vector2i in pieces:
+		for end in ends_of(edge):
+			if ends.is_empty() or ends.has(end):
+				meets.get_or_add(end, []).append(edge)
+	var out := []
+	for at: Vector2i in meets:
+		var edges: Array = meets[at]
+		var made := {}
+		for edge in edges:
+			made["stone" if _is_stone(pieces[edge].what, shape.call(edge)) else "timber"] = true
+		var what := ("stone" if made.has("stone") else "timber") + POST
+		var inside := 0
+		if edges.size() == 2 and edges[0] + edges[1] == at * 2:
+			if made.size() < 2:
+				if not edges.all(func(edge): return pieces[edge].what.ends_with("_wall")) or (at.x + at.y) / 2 % 2 != 0:
+					continue
+				inside = shape.call(edges[0]) & shape.call(edges[1]) & (IN_LOW | IN_HIGH)
+				if inside == 0:
+					continue
+				what = SLIM
+		if edges.all(func(edge): return pieces[edge].get("old", false)):
+			what += OLD
+		out.append({"at": at, "what": what, "shape": inside, "is_across": edges[0].y & 1 == 0, "edges": edges})
+	return out
+
+
+# The corners at the two ends of a wall.
+static func ends_of(edge: Vector2i) -> Array[Vector2i]:
+	var along := Vector2i.RIGHT if edge.y & 1 == 0 else Vector2i.DOWN
+	return [edge - along, edge + along]
+
+
+# These pieces and any that meet their ends, for posts() of just a few. piece_at gives the piece at an edge, or {}.
+static func with_neighbours(edges: Array, piece_at: Callable) -> Dictionary:
+	var out := {}
+	for edge: Vector2i in edges:
+		for end in ends_of(edge):
+			for side: Vector2i in Plot.SIDES:
+				var piece: Dictionary = piece_at.call(end + side)
+				if not piece.is_empty():
+					out[end + side] = piece
+	return out
+
+
+static func post_standing(post: Dictionary) -> Transform3D:
+	return Transform3D(Basis.IDENTITY if post.is_across else Basis(Vector3.UP, PI / 2.0), Vector3(post.at.x / 2.0, 0.0, post.at.y / 2.0))
 
 
 # The same for a door, which only ever joins up with one other.

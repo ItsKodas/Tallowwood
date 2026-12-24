@@ -14,7 +14,7 @@ const ROAD_HIGH := 0.02
 const ROAD_GRAVEL := Color("a79379")
 const ROAD_TAR := Color("4d4757")
 # What people work at, which stays readable at night. See Blocks.work().
-const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil"]
+const WORK := ["counter", "prep_table", "workbench", "fridge", "hotbox", "fryer", "hand_mill", "oven", "scrap_bay", "furnace", "anvil", "forge"]
 # An anvil's stump, greyer than sawn timber.
 const STUMP := Color("9a8258")
 # The bare earth inside a stockpile that's for nothing yet.
@@ -425,6 +425,20 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(-0.7, 1.4, 0.2), Vector3(0.3, 0.7, 0.3), Paint.BRICKS[2])
 			blocks.box(Vector3(0.55, 0.25, 0.0), Vector3(0.76, 0.5, 0.8), Paint.STONES[1])
 			MetalLook.empty_moulds(blocks)
+		"forge":
+			# A brick hearth with a dish of dark coals in its top, a hood over the back of it with a chimney, and a tub of water at one end.
+			blocks.box(Vector3(-0.3, 0.32, 0.04), Vector3(1.3, 0.64, 0.84), Paint.BRICKS[0])
+			blocks.box(Vector3(-0.3, 0.68, 0.04), Vector3(1.36, 0.1, 0.9), Paint.STONES[0])
+			blocks.box(Vector3(-0.3, 0.735, -0.04), Vector3(0.96, 0.02, 0.56), Color("2a1d18"))
+			for i in 9:
+				blocks.lump(MetalLook.BED + Vector3((i % 3 - 1) * 0.28 + 0.04 * (i / 3), 0.0, (i / 3 - 1) * 0.16), Vector3(0.24, 0.12, 0.2), GoodsLook.COALS[i % 3], 5)
+			blocks.box(Vector3(-0.3, 1.02, 0.4), Vector3(1.24, 0.66, 0.14), Paint.BRICKS[2])
+			blocks.box(Vector3(-0.3, 1.38, 0.26), Vector3(1.3, 0.1, 0.44), Paint.STONES[1])
+			blocks.box(Vector3(-0.3, 1.6, 0.34), Vector3(0.34, 0.4, 0.28), Paint.BRICKS[0])
+			blocks.tube(Vector3(0.68, 0.0, 0.0), 0.5, 0.25, 0.28, Paint.SLATS, 9)
+			for high in [0.1, 0.36]:
+				blocks.tube(Vector3(0.68, high, 0.0), 0.05, 0.285, 0.29, Paint.IRON, 9)
+			blocks.tube(Vector3(0.68, 0.46, 0.0), 0.045, 0.23, 0.23, Color("3a5f8a"), 9)
 		"anvil":
 			# A big flat stone on a stump, with the bark still on.
 			blocks.tube(Vector3.ZERO, 0.46, 0.34, 0.3, STUMP, 9)
@@ -622,7 +636,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.tube(HANGING_LAMP_AT + Vector3.DOWN * 0.08, 0.17, 0.08, 0.12, Blocks.lamp(Paint.LAMP), 8)
 		"wall_lamp":
 			# A board on the wall, with a glass hung off its arm.
-			blocks.box(Vector3(0.0, 1.38, -0.405), Vector3(0.16, 0.42, 0.03), Paint.TIMBER)
+			# Thick enough to stand out from any wall. Stones come out the furthest.
+			blocks.box(Vector3(0.0, 1.38, -0.385), Vector3(0.16, 0.42, 0.07), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.52, -0.31), Vector3(0.06, 0.06, 0.2), Paint.TIMBER)
 			blocks.box(WALL_LAMP_AT + Vector3.UP * 0.15, Vector3(0.23, 0.04, 0.23), Paint.TIMBER_SHADE)
 			blocks.box(WALL_LAMP_AT, Vector3(0.17, 0.26, 0.17), Blocks.lamp(Paint.LAMP))
@@ -720,7 +735,7 @@ static func _stockpile(blocks: Blocks, item: String) -> void:
 	if item == "":
 		_blank_stockpile(blocks)
 		return
-	if item in ["stone", "gravel", "copper_bits", "copper_ore"]:
+	if item in ["stone", "gravel", "copper_bits", "copper_ore", "iron_ore", "iron_bits", "coal", "charcoal"]:
 		for z in [-0.92, 0.92]:
 			blocks.box(Vector3(0.0, 0.13, z), Vector3(2.94, 0.26, 0.1), Paint.TIMBER)
 		for x in [-1.42, 1.42]:

@@ -124,14 +124,6 @@ static func roof() -> ShaderMaterial:
 	return keep("roof", _hanging.bind(preload("res://view/roof.gdshader")))
 
 
-# One in sheets of copper: long ones down the slope, instead of rows.
-static func copper_roof() -> ShaderMaterial:
-	return keep("copper roof", func():
-		var out := _hanging(preload("res://view/roof.gdshader"))
-		out.set_shader_parameter("is_sheets", true)
-		return out)
-
-
 # The ends and edges of one.
 static func eaves() -> ShaderMaterial:
 	return keep("eaves", _hanging.bind(preload("res://view/block.gdshader")))
@@ -382,6 +374,13 @@ func _flat(corners: Array, normal: Vector3, color: Color) -> void:
 	if (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(normal) > 0.0:
 		order.reverse()
 	for i in range(1, order.size() - 1):
-		_points.append_array([order[0], order[i], order[i + 1]])
-		_normals.append_array([normal, normal, normal])
-		_colors.append_array([color, color, color])
+		# One at a time, as making a list of three each time takes three times as long, and a big roof has thousands.
+		_points.append(order[0])
+		_points.append(order[i])
+		_points.append(order[i + 1])
+		_normals.append(normal)
+		_normals.append(normal)
+		_normals.append(normal)
+		_colors.append(color)
+		_colors.append(color)
+		_colors.append(color)

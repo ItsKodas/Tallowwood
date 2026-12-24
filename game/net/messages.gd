@@ -48,9 +48,9 @@ const KINDS := {
 	"kicked": {"from": [FROM_HOST], "fields": {}, "most_bytes": 16},
 	# {name: what they're doing} for the staff who are on. See Doings.
 	"doings": {"from": [FROM_HOST], "fields": {"of": TYPE_DICTIONARY}, "most_bytes": 1024, "latest_only": true},
-	# Some more of the mine's hill for whoever's just come in, and what's in its old shafts, with whether that's the last of it. They say
+	# Some more of the mine's hill for whoever's just come in, which layers it's in, and what's in its old shafts, with whether that's the last of it. They say
 	# they've got each. See Session._send_hills.
-	"hill": {"from": [FROM_HOST], "fields": {"hill": TYPE_DICTIONARY, "old": TYPE_DICTIONARY, "deposits": TYPE_DICTIONARY, "is_last": TYPE_BOOL}, "most_bytes": 262144, "squeezed": true},
+	"hill": {"from": [FROM_HOST], "fields": {"hill": TYPE_DICTIONARY, "layers": TYPE_DICTIONARY, "old": TYPE_DICTIONARY, "deposits": TYPE_DICTIONARY, "is_last": TYPE_BOOL}, "most_bytes": 262144, "squeezed": true},
 	"got_hill": {"from": [FROM_PLAYER], "fields": {}, "most_bytes": 16, "per_second": 60},
 }
 # A planned move's box is a Rect2i, and the builds it saw a PackedInt32Array, so 400 of them fit in one request.

@@ -309,6 +309,8 @@ static func _make() -> Dictionary:
 	# Dot's wheat seeds, on a shelf of their own south of the seed potatoes, where Ray's front never hides it. Last, for the
 	# same reason.
 	_add(out, next, "town_shelf", Vector2i(59, 12), 3, {"shop": "dots", "shows": "wheat_seeds"})
+	# Bert's mould for an iron pickaxe, across from his others, on his west wall. After Dot's, for the same reason.
+	_add(out, next, "town_shelf", Vector2i(28, 12), 1, {"shop": "berts", "shows": "iron_pickaxe_mould"})
 	return out
 
 

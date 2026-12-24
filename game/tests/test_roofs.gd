@@ -277,7 +277,7 @@ func test_other_roofs_still_hide_me(t):
 	var theirs: Array = houses._roofs.filter(func(roof): return roof.cells.has(other))
 	t.eq([mine.size(), theirs.size()], [1, 1], "")
 	var tops := houses.before(Vector2(23.5, 4.5)).map(func(one): return one[0])
-	t.ok(tops.has(theirs[0].top) and not tops.has(mine[0].top), "the other one, and not the one over me")
+	t.ok(tops.has(theirs[0].sheet) and not tops.has(mine[0].sheet), "the other one, and not the one over me")
 	houses.free()
 
 

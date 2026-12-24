@@ -811,6 +811,27 @@ def drip():
     return mix((drop, 0, 1), *back)
 
 
+@sound(4, -21, fade=.2)
+def wheel():
+    """The old winding wheel given a push: its axle creaks round in dry timber, a ratchet drops, and the rope takes the weight."""
+    t = R(.5, .62)
+    axle = creak(t, curve(t, [(0, 20), (t * .45, 64), (t, 26)]), R(250, 310), .04, BOX) * curve(t + .06, [(0, .4), (.12, 1), (t, .2)])
+    pawl = ring(contact(.5, .4), [(R(620, 760), .07, .5), (R(1500, 1800), .05, .35)], .16)
+    rope = band(noise(t), 300, 1400, 1) * curve(t, [(0, 0), (.15, 1), (t, 0)])
+    return outside(mix((peak(axle), 0, .9), (peak(pawl), t * .8, .5), (peak(rope), 0, .1), (thump(R(70, 84), .12, .4), .02, .4)), 1.5)
+
+
+@sound(2, -19, fade=.3)
+def ore_cart():
+    """An ore cart let go down its rails: iron wheels rumbling up to speed, over a joint, and another sooner."""
+    t = 1.5
+    rolls = band(noise(t), 90, 620, 1) * curve(t, [(0, .1), (.5, .7), (1., 1), (t, 0)])
+    sings = ring(noise(t) * curve(t, [(0, 0), (.6, .4), (1.1, 1), (t, 0)]), [(R(1050, 1200), .09, .5), (R(2300, 2600), .06, .3)], .1)
+    joints = [(mix((thump(R(92, 110), .07, .4), 0, 1), (ring(contact(.4, .4), body(R(900, 1200), .06, LUMP, .5), .14), 0, .5)), at, g)
+              for at, g in ((.12, .5), (.2, .4), (.62, .8), (.69, .7), (1.0, 1), (1.05, .9))]
+    return outside(mix((peak(rolls), 0, .5), (peak(sings), 0, .12), (peak(mix(*joints)), 0, .8)), 1.4)
+
+
 # Saving them.
 
 def loudness(x, rate):

@@ -31,7 +31,10 @@ const TRAY := Vector2(27.0, 34.0)
 const TRAYS_Y := 4.0
 
 # What the metal in it's painted with.
-const METALS := {Scrap.BITS: [GoodsLook.COPPER, GoodsLook.COPPER_SHADE, GoodsLook.COPPER_SHINE], Bronze.TIN: [GoodsLook.TIN, GoodsLook.TIN_SHADE, GoodsLook.TIN_SHINE]}
+const METALS := {Scrap.BITS: [GoodsLook.COPPER, GoodsLook.COPPER_SHADE, GoodsLook.COPPER_SHINE], Bronze.TIN: [GoodsLook.TIN, GoodsLook.TIN_SHADE, GoodsLook.TIN_SHINE],
+	Metals.BITS: [GoodsLook.IRON, GoodsLook.IRON_SHADE, GoodsLook.IRON_SHINE]}
+# What each iron one's drawn as, in iron: a drum's round like a plate, and a camp oven's a big pot with a handle.
+const SHAPED := {"brake_drum": "plate", "camp_oven": "mug"}
 const IRON := Color("6f7f88")
 const IRON_LIGHT := Color("a9b6ba")
 const IRON_DARK := Color("46525c")
@@ -77,7 +80,8 @@ func start(piece: Dictionary) -> void:
 	_is_pulling = false
 	_pause = 0.0
 	bolts = []
-	var spots: Array = {"radiator": [Vector2(32, 11), Vector2(88, 11), Vector2(32, 31), Vector2(88, 31)], "pipe": [Vector2(42, 21), Vector2(78, 21)], "mug": [Vector2(42, 21), Vector2(78, 21)], "plate": [Vector2(38, 21), Vector2(82, 21)]}.get(kind, [])
+	var spots: Array = {"radiator": [Vector2(32, 11), Vector2(88, 11), Vector2(32, 31), Vector2(88, 31)], "pipe": [Vector2(42, 21), Vector2(78, 21)], "mug": [Vector2(42, 21), Vector2(78, 21)], "plate": [Vector2(38, 21), Vector2(82, 21)],
+		"brake_drum": [Vector2(42, 13), Vector2(78, 13), Vector2(42, 29), Vector2(78, 29)], "camp_oven": [Vector2(42, 21), Vector2(78, 21)]}.get(kind, [])
 	for at: Vector2 in spots:
 		bolts.append({"at": at, "turned": 0.0, "fall": 0.0})
 	bits = []
@@ -123,7 +127,7 @@ func says() -> String:
 
 # What's in it, in words.
 func _called() -> String:
-	return "tin" if kind != "" and Scrap.of(kind) == Bronze.TIN else "copper"
+	return {Bronze.TIN: "tin", Metals.BITS: "iron"}.get(Scrap.of(kind) if kind != "" else "", "copper")
 
 
 # Wiring's pulled from the end the cutter got to, so it goes there and back.
@@ -321,6 +325,10 @@ func _draw_frame() -> void:
 			px(18, 14, 84, 1, IRON_LIGHT)
 			for x in [22, 58, 95]:
 				px(x, 19, 3, 3, IRON_DARK)
+		"brake_drum", "camp_oven":
+			# On the bench as it is, with the rust coming off it.
+			for i in 26:
+				px(24 + (i * 29) % 72, 6 + (i * 17) % 30, 2 + i % 3, 1, RUST_SPOT)
 		"mug", "plate":
 			# Screwed to a board, as they hung on some pub's wall.
 			px(20, 6, 80, 31, IRON_DARK)
@@ -335,7 +343,7 @@ func _draw_frame() -> void:
 
 # The copper itself. What's been pulled is up off the frame, with a gap of shadow under it.
 func _draw_copper(gone: float) -> void:
-	if kind in ["mug", "plate"]:
+	if shape() in ["mug", "plate"]:
 		_draw_pewter(gone)
 		return
 	var rows: Array = {"radiator": [12, 18, 24], "pipe": [18], "wiring": [19]}[kind]
@@ -360,9 +368,13 @@ func _draw_copper(gone: float) -> void:
 		px(FROM, 18, 3, 10, _metal)
 
 
+func shape() -> String:
+	return SHAPED.get(kind, kind)
+
+
 # How far up and down from the middle a mug lying on its side goes, or a plate, at so far along it from FROM.
 func _half(x: float) -> float:
-	if kind == "mug":
+	if shape() == "mug":
 		return 11.0 if x < 4.0 or x > TO - FROM - 5.0 else 9.0
 	var off := (x - (TO - FROM) / 2.0) / ((TO - FROM) / 2.0)
 	return roundf(12.5 * sqrt(maxf(1.0 - off * off, 0.06)))
@@ -371,7 +383,7 @@ func _half(x: float) -> float:
 # A mug's side, or a plate, a column at a time. What's been pulled curls up over what's left.
 func _draw_pewter(gone: float) -> void:
 	var long := TO - FROM
-	if kind == "mug" and gone <= 0.0:
+	if shape() == "mug" and gone <= 0.0:
 		# Its handle, over the top.
 		px(FROM + 18, 7, 28, 3, _shade)
 		px(FROM + 18, 7, 28, 1, _metal)
@@ -385,13 +397,13 @@ func _draw_pewter(gone: float) -> void:
 			continue
 		px(FROM + i, 21 - half, 1, half * 2.0, _shade)
 		px(FROM + i, 21 - half, 1, half * 2.0 - 2.0, _metal)
-		if kind == "mug":
+		if shape() == "mug":
 			px(FROM + i, 15, 1, 2, _shine)
 			if i in [3, 4, int(long) - 6]:
 				px(FROM + i, 21 - half, 1, half * 2.0, _shade)
 		else:
 			px(FROM + i, 21 - half, 1, 1, _shine)
-	if kind == "plate" and gone <= 0.0:
+	if shape() == "plate" and gone <= 0.0:
 		# The dip in the middle of it.
 		for i in range(12, int(long) - 12):
 			var half := roundf(_half(i) * 0.62)

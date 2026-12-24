@@ -3,6 +3,8 @@ extends Node3D
 
 # Everything that's been built, or is being built, with what's really in it.
 
+# Something's been put up, finished, moved or taken away, not only changed.
+signal stands_changed
 # Which cells have something to walk on: {cell: what}.
 signal paths_changed(paths: Dictionary)
 # Something went into one, or came out.
@@ -84,6 +86,8 @@ const REST_AREA := {"color": Color("2b4f8f"), "edge": Color("f4ecd8"), "rows": [
 var lowered := func(_edge: Vector2i) -> float: return 0.0
 # How high the roof over a spot is, or 0 with none. See Houses.roof_over().
 var roof_over := func(_spot: Vector2) -> float: return 0.0
+# Where the smoke off one comes out of its chimney, or null for where it is itself. See Houses.smokes_from().
+var smokes_from := func(_id: int) -> Variant: return null
 # Whether I can see what's on a tile, or it's under a roof that's on. See Houses.can_point_at().
 var can_see_in := func(_cell: Vector2i) -> bool: return true
 # The world being drawn, for what stands on a ledge or a table: the stop's state, or the town's layout. Main sets it to its
@@ -93,6 +97,9 @@ var lifted := 0
 # What's being carried, and where whoever's carrying it stands: {id: Vector2}. It rides along above them.
 var carried := {}
 const CARRIED_UP := 0.7
+# Where the smoke comes off a barbecue, and out of an oven's own flue.
+const SMOKE_AT := Vector3(0.0, 0.72, 0.0)
+const FLUE_AT := Vector3(0.18, 1.4, 0.18)
 # The beds someone's asleep in, and how long the covers take to come up.
 var tucked_in := []
 # Barbecues someone's cooking on.
@@ -140,6 +147,8 @@ var mills: Array = []
 var furnaces: Array = []
 # And every anvil's, with who's working at what, as state.hands_on, for the tool on each. Main keeps it up to date.
 var anvils: Array = []
+# And every forge's.
+var forges: Array = []
 var hands_on := {}
 
 
@@ -155,6 +164,7 @@ func show_all(builds: Dictionary) -> void:
 	mills.clear()
 	furnaces.clear()
 	anvils.clear()
+	forges.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -193,6 +203,11 @@ func change(id: int) -> void:
 			anvils.append(id)
 	else:
 		anvils.erase(id)
+	if _builds.has(id) and _builds[id].what == Forging.FORGE:
+		if not id in forges:
+			forges.append(id)
+	else:
+		forges.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	# A stockpile that's for something else now looks like that one, so it's made again as if it had moved.
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and (not Homestead.same_place(_builds[id], before) or _builds[id].what != before.what)
@@ -201,6 +216,7 @@ func change(id: int) -> void:
 			_drawn[id].node.queue_free()
 			_drawn.erase(id)
 			_index(id, before, false)
+			stands_changed.emit()
 			# A pile can sit on a path, which stays.
 			if before.what in BuildLook.JOINED:
 				_joined.erase(before.cell)
@@ -228,6 +244,8 @@ func change(id: int) -> void:
 		_say_moved(before.slots, build)
 	if before.is_empty() or before.left != build.left or before.get("size") != build.get("size"):
 		_show_progress(one)
+		if before.is_empty() or build.left <= 0:
+			stands_changed.emit()
 		one.pop = POP_SECONDS
 	if one.has("scrap") and (before.is_empty() or before.get("scrap") != build.get("scrap")):
 		one.scrap.mesh = MetalLook.scrap(Scrap.on(build))
@@ -467,6 +485,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in _drawn:
 		if _drawn[id].has("smoke"):
 			_drawn[id].smoke.emitting = id in cooking and _drawn[id].build.left <= 0
+			_vent(id, _drawn[id].smoke, SMOKE_AT)
 		if _drawn[id].has("steam"):
 			_drawn[id].steam.emitting = steams(_drawn[id].build)
 	_cooked = FryerLook.steady(Ages.cook_now, _cooked)
@@ -476,16 +495,22 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 	for id in ovens:
 		if _drawn.has(id):
 			_show_oven(_drawn[id], _cooked)
+			_vent(id, _drawn[id].chimney, FLUE_AT)
 	for id in mills:
 		if _drawn.has(id):
 			_turn_mill(_drawn[id], milling.get(id, 0.0), seconds)
 	for id in furnaces:
 		if _drawn.has(id):
 			_show_furnace(_drawn[id], _cooked)
+			_vent(id, _drawn[id].furnace_smoke, MetalLook.CHIMNEY)
 	for id in anvils:
 		if _drawn.has(id):
 			var by := Homestead.hands_on_by({"hands_on": hands_on}, id)
 			_show_anvil(_drawn[id], hands_on[by].get("item", "") if by != "" else "")
+	for id in forges:
+		if _drawn.has(id):
+			_show_forge(_drawn[id], Forging.fire(_builds[id]) > 0 or not shown.call().get("work", {}).get(id, {}).get("jobs", []).is_empty())
+			_vent(id, _drawn[id].furnace_smoke, MetalLook.FORGE_CHIMNEY)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -530,7 +555,14 @@ static func _show_fryer(one: Dictionary, now: float) -> void:
 	one.fry_steam.position = FryerLook.steam_at(build)
 
 
-# Wood smoke from the chimney while a tray's in, and smoke from the mouth once it smells done or has burnt.
+# Out of the chimney on the roof when there's one to be seen, or else off the thing itself, from here on it.
+func _vent(id: int, smoke: CPUParticles3D, home: Vector3) -> void:
+	if smoke.emitting:
+		var out: Variant = smokes_from.call(id)
+		smoke.position = home if out == null else _drawn[id].node.transform.affine_inverse() * out
+
+
+# Wood smoke from its flue while a tray's in, and smoke from the mouth once it smells done or has burnt.
 static func _show_oven(one: Dictionary, now: float) -> void:
 	var stage := Baking.stage(one.build.get("tray", {}), now) if one.build.left <= 0 else Baking.EMPTY
 	one.chimney.emitting = stage in [Baking.BAKING, Baking.DONE]
@@ -548,11 +580,20 @@ static func _show_furnace(one: Dictionary, now: float) -> void:
 	var cooling := MetalLook.cooling(one.build, now) if one.build.left <= 0 else []
 	if one.cooling != cooling:
 		one.cooling = cooling
-		one.bars.mesh = MetalLook.bars(cooling)
+		one.bars.mesh = MetalLook.bars(cooling, Smelting.bars_of(one.build))
 	var casting := MetalLook.cast_steps(one.build, now) if one.build.left <= 0 else []
 	if one.casting != casting:
 		one.casting = casting
 		one.cast.mesh = MetalLook.cast(casting)
+
+
+# Its coals glow while there's a heat left in them, or something's being made on them.
+static func _show_forge(one: Dictionary, is_lit: bool) -> void:
+	is_lit = is_lit and one.build.left <= 0
+	one.fire.visible = is_lit
+	_keep_behind_walls(one.fire_glow)
+	one.fire_glow.visible = is_lit
+	one.furnace_smoke.emitting = is_lit
 
 
 # The rough tool that whoever's at it has on it.
@@ -776,7 +817,7 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.dial)
 	if build.what == "bbq":
 		out.smoke = Sparks.smoke(0.2)
-		out.smoke.position = Vector3.UP * 0.72
+		out.smoke.position = SMOKE_AT
 		node.add_child(out.smoke)
 	if build.what == "fryer":
 		out.basket = MeshInstance3D.new()
@@ -788,7 +829,7 @@ func _make(build: Dictionary) -> Dictionary:
 		node.add_child(out.fry_steam)
 	if build.what == "oven":
 		out.chimney = Sparks.smoke(0.08)
-		out.chimney.position = Vector3(0.18, 1.4, 0.18)
+		out.chimney.position = FLUE_AT
 		node.add_child(out.chimney)
 		out.oven_smoke = Sparks.smoke(0.2)
 		out.oven_smoke.position = Vector3(0.0, 0.86, -0.4)
@@ -812,6 +853,17 @@ func _make(build: Dictionary) -> Dictionary:
 		out.casting = []
 		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars, out.cast]:
 			node.add_child(part)
+	if build.what == Forging.FORGE:
+		out.fire = MeshInstance3D.new()
+		out.fire.mesh = MetalLook.coals()
+		out.fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.fire_glow = Sparks.glow(MetalLook.GLOW, MetalLook.GLOW_SIZE)
+		out.fire_glow.position = MetalLook.BED + Vector3.UP * 0.1
+		out.furnace_smoke = Sparks.smoke(0.12)
+		out.furnace_smoke.position = MetalLook.FORGE_CHIMNEY
+		for part in [out.fire, out.fire_glow, out.furnace_smoke]:
+			node.add_child(part)
+		_show_forge(out, false)
 	if build.what == Sharpening.ANVIL:
 		out.tool = MeshInstance3D.new()
 		out.on_it = ""

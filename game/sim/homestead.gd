@@ -284,9 +284,11 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Scrap.drop_bad(state)
 	Smelting.drop_bad(state)
 	Sharpening.drop_bad(state)
+	Forging.drop_bad(state)
 	var old_mine: Variant = state.get("mine")
 	var lanterns_from_old := MineState.drop_bad(state)
-	Mine.use(state.mine.hill)
+	Mine.use(state.mine.hill, state.mine.layers)
+	MineState.show_stops(state.mine)
 	# A save from before today's profit was shown counts it from when it's opened: it starts at nothing.
 	if not state.has("money_at_dawn"):
 		state.money_at_dawn = 0
@@ -809,7 +811,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			else:
 				to.get_or_add("hands_on", {})[change.name] = change.on
 		"scrap_left":
-			to.scrap_came = {"day": to.day, "bits": change.came, "tin": change.tin}
+			to.scrap_came = {"day": to.day, "bits": change.came, "tin": change.tin, "iron": change.iron}
 		"meal_order":
 			if change.order.is_empty():
 				to.get_or_add("meal_orders", {}).erase(change.id)
@@ -1422,7 +1424,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"furnace_start":
 			return furnaces.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"furnace_load":
-			return furnaces.load_up(name, args.id, args.bars) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT}) else NONSENSE
+			return furnaces.load_up(name, args.id, args.bars, args.item) if _are(args, {"id": TYPE_INT, "bars": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"furnace_mould":
 			return furnaces.load_mould(name, args.id, args.mould) if _are(args, {"id": TYPE_INT, "mould": TYPE_STRING}) else NONSENSE
 		"furnace_melt":
@@ -1435,6 +1437,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return furnaces.take_cast(name, args.id, args.sure) if _are(args, {"id": TYPE_INT, "sure": TYPE_BOOL}) else NONSENSE
 		"anvil_start":
 			return anvils.start(name, args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
+		"anvil_heat":
+			return anvils.heat(name, args.id, args.item) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"anvil_tap":
 			return anvils.tap(name, args.id, args.item, args.taps) if _are(args, {"id": TYPE_INT, "item": TYPE_STRING, "taps": TYPE_INT}) else NONSENSE
 		"dough":
@@ -3782,6 +3786,7 @@ func end_day() -> void:
 	today.rotted += fried.rotted
 	ovens.end_of_day()
 	furnaces.end_of_day()
+	anvils.end_of_day()
 	for name in state.get("hands_on", {}).keys():
 		put_out_of_hand(name)
 	ageing.run()
@@ -3994,8 +3999,10 @@ func saved() -> Dictionary:
 	copy.erase("hands_on")
 	copy.erase("finding")
 	copy.mine.on.clear()
+	copy.mine.ride.clear()
 	copy.mine.hits.clear()
 	copy.mine.hill = Hill.pack(copy.mine.hill)
+	copy.mine.layers = Hill.pack(copy.mine.layers)
 	var kept := today.duplicate(true)
 	if rotted > 0:
 		kept.rotted = kept.get("rotted", 0) + rotted
