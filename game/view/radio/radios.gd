@@ -392,7 +392,7 @@ func _heard(ears: Vector2) -> Array:
 		var reach := RadioDial.reach(knob)
 		var loud := loudness(far, reach) * knob / float(RadioDial.MOST_VOLUME) * personal
 		if is_on and loud > 0.0:
-			out.append({"id": id, "station": tune.station, "track": tune.track, "loud": loud, "mix": distance_mix(far, reach), "side": side_of(ears, at, Iso.right())})
+			out.append({"id": id, "station": tune.station, "track": tune.track, "loud": loud, "mix": distance_mix(far, reach), "side": side_of(ears, at, Iso.heard_right())})
 	return out
 
 

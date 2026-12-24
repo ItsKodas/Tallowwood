@@ -588,6 +588,9 @@ everything in them is in the game. The code is the truth.
 - `Things.kind_of(item)` says which tool something is: a bronze pickaxe's kind is `pickaxe`. Everything that asks for a tool, and the
   work friends are sent, goes by kind (`Carry.has_tool`). The starting three keep their ids and are copper. `Things.swings(what, tool)`
   is how many swings something takes, for the host and the hands alike, and `Things.sweep_of(tool)` how far a scythe reaches.
+- `ItemWords` (`rules/item_words.gd`) is what an item's for, under its name in every `SlotRow` and crafting tooltip, in the phone's shops and
+  on the town's buy card. Its numbers and what each material goes into come from the rules (`Things.swings`, `Things.RECIPES` and so
+  on), and it names nothing that `Unlocks` hasn't opened, so a new tool or a changed number needs nothing typed there. Food says how long it keeps instead (`Ages`).
 - `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, and what one takes. The axe and scythe ones come once the mine's open
   (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
   no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.

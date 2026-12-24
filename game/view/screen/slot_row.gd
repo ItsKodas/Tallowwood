@@ -32,6 +32,8 @@ const FLAME_PIXELS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(
 const FLAME_CORE_PIXELS := [Vector2i(1, 2), Vector2i(1, 3)]
 # A faint mark is see-through, so it's there without shouting.
 const FAINT_ALPHA := 0.5
+# Between the slots and a tip right above them.
+const TIP_GAP := 2
 # The wisp over hot food: pale and a little see-through.
 const WISP := Color(0.94, 0.93, 0.9, 0.8)
 
@@ -42,8 +44,8 @@ var slots := []:
 			slots = value
 			_next_hot = _soonest_hot()
 			# So the words under the mouse keep up.
-			if _under >= 0 and _under < slots.size():
-				_look_at(_under)
+			if _under >= 0:
+				_look_at(_under if _under < slots.size() else -1)
 			# A bigger backpack, worn while it's open.
 			if is_resized:
 				_fit()
@@ -58,6 +60,8 @@ var chosen := -1:
 var keys := []
 # What pointing at an empty one says, or nothing.
 var empty_tip := ""
+# What a tip that has to go over the mouse goes above, or null for only the slot: the HUD's hint line and Sleep are over the hotbar.
+var tips_above: Control = null
 # Which of mine these are: "bar" or "pack".
 var list := "bar"
 # The one being dragged out, drawn faded, or -1.
@@ -127,6 +131,8 @@ static var _spots := {}
 var _pressed := -1
 var _pressed_at := Vector2.ZERO
 var _under := -1
+# The tip that's up, or the last one that was: a PixelLabel or a FoodTip.
+var _tip: Control = null
 var _hour := -1
 # The soonest a hot stack shown here dries out, so its wisp, colour and words change then, not at the next hour.
 var _next_hot := INF
@@ -233,9 +239,26 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _look_at(slot: int) -> void:
+	var is_still := slot == _under or slot == -1
 	_under = slot
 	tooltip_text = "" if slot == -1 else empty_tip if slots[slot] == null else _tip_of(slots[slot])
+	if is_still:
+		_redo_tip()
 	queue_redraw()
+
+
+# What's under the mouse changed while its tip was up. Words are swapped for the new ones, and food's keep up by themselves (FoodTip).
+# Going from one to the other, or to nothing, the tip goes, till the mouse moves again.
+func _redo_tip() -> void:
+	if not is_instance_valid(_tip) or not _tip.is_inside_tree() or _tip.get_window() == get_window():
+		return
+	var is_food := not left_under().is_empty()
+	if tooltip_text == "" or is_food != _tip is FoodTip:
+		_tip.get_window().hide()
+	elif not is_food and _tip.text != tooltip_text:
+		_tip.text = tooltip_text
+		_tip.get_window().reset_size()
+		_lift.call_deferred(_tip)
 
 
 func _tip_of(stack: Dictionary) -> String:
@@ -247,6 +270,8 @@ func _tip_of(stack: Dictionary) -> String:
 		pass
 	elif Ages.is_food(stack.item) or Ages.is_waste(stack.item):
 		tip += "\n" + Ages.words(stack, place, in_shop)
+	else:
+		tip = ItemWords.under(tip, stack.item, Session.state, Session.me)
 	return tip
 
 
@@ -406,6 +431,20 @@ func left_under() -> Dictionary:
 
 
 func _make_custom_tooltip(for_text: String) -> Object:
-	if left_under().is_empty():
-		return Brush.tip(for_text)
-	return FoodTip.new(left_under)
+	_tip = Brush.tip(for_text) if left_under().is_empty() else FoodTip.new(left_under)
+	_tip.ready.connect(_lift.bind(_tip), CONNECT_DEFERRED)
+	return _tip
+
+
+# With no room under the mouse, as on the hotbar, a tip goes over it, where it'd cover the tops of the slots along from this one. So
+# it goes right above them, and above anything in tips_above.
+func _lift(tip: Control) -> void:
+	var window := tip.get_window()
+	if _under < 0 or _under >= slots.size() or window == get_window():
+		return
+	# Longer words can take one past the right edge.
+	window.position.x = clampi(window.position.x, 0, maxi(floori(get_viewport_rect().size.x) - window.size.x, 0))
+	var slot_top := floori(global_rect_of(_under).position.y)
+	var top := slot_top if tips_above == null else mini(slot_top, floori(tips_above.global_position.y))
+	if window.position.y < slot_top and window.position.y + window.size.y > top - TIP_GAP:
+		window.position.y = maxi(top - window.size.y - TIP_GAP, 0)

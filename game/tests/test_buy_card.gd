@@ -537,8 +537,8 @@ func as_sam() -> Array:
 
 
 func test_card_reads_right_for_phone_stock(t):
-	t.eq(BuyCard.lines_for("tomato_seeds"), ["Tomato seeds", "$4 each", "Carry it home, no delivery fee"])
-	t.eq(BuyCard.lines_for("wireless"), ["Radio", "$40", "Carry it home, no delivery fee"])
+	t.eq(BuyCard.lines_for("tomato_seeds"), ["Tomato seeds", "$4 each", "Ready in 4 days. Gives 3 tomatoes. " + ItemWords.NEEDS_WATER, "Carry it home, no delivery fee"])
+	t.eq(BuyCard.lines_for("wireless"), ["Radio", "$40", "Plays the stations on the dial. Click it to tune in.", "Carry it home, no delivery fee"])
 	t.eq(BuyCard.story_of("tomato_seeds"), "")
 	t.eq(BuyCard.lines_for("valve_radio"), ["Valve radio", "Plays the stations on the dial. From Ray's.", "$70", "Fits in your bag"])
 	t.eq(BuyCard.lines_for("canvas_awning")[-1], "Comes on tomorrow's town pallet, free")

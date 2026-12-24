@@ -74,6 +74,8 @@ func _init() -> void:
 	_shapes.visible = false
 	_row = Chunky.row([bar, off_hand], 14)
 	_bottom = Chunky.stack([_sleep, _shapes, _line, _row], STACKED)
+	for row in [bar, off_hand]:
+		row.tips_above = _bottom
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
