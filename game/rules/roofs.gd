@@ -21,7 +21,7 @@ const OLDEST := 3
 const NOT_CLOSED := "Close in all the walls first."
 const ROOF_FIRST := "Take the roof off first."
 # How far the edge sticks out past the walls, how much it goes up for each tile, and the most it ever does.
-const EAVES := 0.25
+const EAVES := 0.4
 const SLOPE := 0.55
 const HIGHEST := 2.4
 const LEANS := 0.28
@@ -49,6 +49,28 @@ static func buildings(state: Dictionary) -> Array:
 			out.append(one)
 			for done in one:
 				closed.erase(done)
+	return out
+
+
+# All the floor on the land that the weather can't get to, as {cell: true}.
+static func closed(state: Dictionary) -> Dictionary:
+	var floors: Dictionary = state.floors
+	var walls: Dictionary = state.walls
+	var out := {}
+	var next: Array[Vector2i] = []
+	for cell: Vector2i in floors:
+		out[cell] = true
+		for side in Plot.SIDES:
+			if not floors.has(cell + side) and not walls.has(cell * 2 + side + Vector2i.ONE):
+				next.append(cell)
+				break
+	# From each of those, the weather gets everywhere there's no wall in the way.
+	while not next.is_empty():
+		var cell: Vector2i = next.pop_back()
+		if out.erase(cell):
+			for side in Plot.SIDES:
+				if out.has(cell + side) and not walls.has(cell * 2 + side + Vector2i.ONE):
+					next.append(cell + side)
 	return out
 
 

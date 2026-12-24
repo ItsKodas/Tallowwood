@@ -313,6 +313,7 @@ func _ready() -> void:
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
+	_builds.stands_changed.connect(_houses.stands_changed)
 	_fields.dug.connect(_land.show_dug)
 	_weather_luck.randomize()
 	_weather.thunder.connect(func(loud): _sounds.play("thunder", WeatherView.thunder_heard(loud, _shut) * (1.0 - _mine_look.underground)))
@@ -327,6 +328,7 @@ func _ready() -> void:
 	_builds.lowered = _houses.ledge_drop
 	_builds.can_see_in = _houses.can_point_at
 	_builds.roof_over = _houses.roof_over
+	_builds.smokes_from = _houses.smokes_from
 	_builds.shown = func() -> Dictionary: return Session.state if shown.is_empty() else shown
 	_overlay = Overlay.new(self)
 	tray = BuildTray.new(_shots, tray_counts())
@@ -404,6 +406,7 @@ func _ready() -> void:
 	_land_sounds = LandSounds.new(_sounds, folks, _highway, _houses, _builds)
 	_sounds.on_screen = screen.heard_at
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
+	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
 	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
@@ -620,6 +623,7 @@ func _process(delta: float) -> void:
 		else:
 			_step_town(delta, PersonLook.made == made)
 		_houses.open_all = build_mode.is_on or map.lifts_roofs()
+		_houses.aloft = _builds.carried.keys() + ([_builds.lifted] if _builds.lifted != 0 else [])
 		_houses.step(delta, folks.spot, folks.spots() + ([] if is_here else _town_folk.spots()), _sky.daylight(), _highway.at_doors() if is_here else {})
 		folks.show_marker(build_mode.is_on)
 		var job_spots := _job_spots() if is_here else []
@@ -1725,6 +1729,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.ground_changed()
 			"soil":
 				_fields.change(change.cell)
+				_houses.ground_changed()
 			"garden":
 				var soils: Dictionary = change.soil
 				for cell: Vector2i in soils:
@@ -4696,12 +4701,19 @@ func set_night_brightness(brightness: float, is_brighter_underground := false) -
 		_sky.step(0.0)
 
 
+# Every lamp that was lit when lights_shown() last looked, and how many lights there were with everything else.
+var _lamps := []
+var _many_lights := 0
+
+
 # The nearest lights that can show on screen, with the pools grown as the night closes in. See DUSK_SHARE. Down the mine they're in full
 # whatever the hour.
 func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
-	var lights := _builds.lights() + flashlights() + _town.lights() + _mine_look.lights()
+	_lamps = _builds.lights() + _town.lights()
+	var lights := _lamps + flashlights() + _mine_look.lights()
+	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share
 	if screen.is_first_person:
@@ -4757,7 +4769,12 @@ func strings_shown() -> Array:
 # The lights nearest the middle of the screen, and the sky's light the night took, for every shader. See night.gdshaderinc.
 func _show_night() -> void:
 	var lights := lights_shown()
-	LampList.show(lights)
+	var spot := Vector3(_middle().x, EYE_HEIGHT, _middle().y)
+	var windows := _houses.light_windows(_lamps, LampList.MOST - _many_lights, spot, get_process_delta_time())
+	if not screen.is_first_person:
+		windows = LampList.in_view(windows, spot, screen.camera_facing(), screen.half_seen())
+	# The lamps come first, so if there are ever too many it's a window's that's left out.
+	LampList.show(lights + windows)
 	_mine_look.lanterns.show_lit(lights)
 	StringList.show(strings_shown())
 	var open := 1.0 - _mine_look.underground
