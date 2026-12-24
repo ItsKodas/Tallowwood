@@ -6,7 +6,7 @@ extends RefCounted
 
 const TAGS := ["Raw", "Wood", "Stone", "Building", "Farming", "Produce", "Food", "Meal", "Gear", "Town", "Waste", Pastries.TAG]
 # Most ids in one request, so it stays small enough to send with every item a setup can name.
-const MOST_AT_ONCE := 80
+const MOST_AT_ONCE := 30
 
 # {kind: {item: true}}: what each kind can hold, made the first time it's asked (see holds).
 static var _holds := {}
