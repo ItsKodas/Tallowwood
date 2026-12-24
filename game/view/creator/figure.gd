@@ -45,14 +45,17 @@ const CHECK := 0.09
 const CHECK_BAND := 0.026
 const CHECK_LINES := [0.34, -0.34, 0.98, -0.98, PI / 2.0, -PI / 2.0, 2.2, -2.2, 2.8, -2.8]
 # Long hair, from the bottom up: a height on the head, and how wide it is there.
-const LONG_HAIR := [[-0.32, 0.09], [-0.29, 0.11], [-0.2, 0.13], [-0.12, 0.142], [-0.05, 0.148], [0.12, 0.15]]
+const LONG_HAIR := [[-0.32, 0.09], [-0.29, 0.11], [-0.2, 0.13], [-0.12, 0.142], [-0.05, 0.148], [0.12, 0.15], [0.2, 0.15], [0.25, 0.144], [0.295, 0.122]]
 # Where the middle of hair hanging down the back is (z, from the head's middle) and how thick it is, at each height, for a
-# man's back and a woman's. ring_at reads these as [height, z, thick].
-const HANGS := [[-0.34, -0.168, 0.026], [-0.2, -0.165, 0.028], [-0.12, -0.152, 0.03], [-0.05, -0.135, 0.04], [0.04, -0.12, 0.05], [0.12, -0.1, 0.06]]
-const HANGS_F := [[-0.34, -0.15, 0.026], [-0.2, -0.147, 0.028], [-0.12, -0.14, 0.03], [-0.05, -0.135, 0.04], [0.04, -0.12, 0.05], [0.12, -0.1, 0.06]]
+# man's back and a woman's. ring_at reads these as [height, z, thick]. The top's tucked under the hair on the crown, so there's no
+# edge where it starts.
+const HANGS := [[-0.34, -0.168, 0.026], [-0.2, -0.165, 0.028], [-0.12, -0.152, 0.03], [-0.05, -0.135, 0.04], [0.04, -0.12, 0.05], [0.12, -0.1, 0.06], [0.2, -0.078, 0.078], [0.25, -0.066, 0.084], [0.295, -0.05, 0.076]]
+const HANGS_F := [[-0.34, -0.15, 0.026], [-0.2, -0.147, 0.028], [-0.12, -0.14, 0.03], [-0.05, -0.135, 0.04], [0.04, -0.12, 0.05], [0.12, -0.1, 0.06], [0.2, -0.078, 0.078], [0.25, -0.066, 0.084], [0.295, -0.05, 0.076]]
+# Where long hair starts under a hat.
+const UNDER_HAT := 0.2
 # A lock of long hair in front of each ear, over the shoulder and down onto the chest, for a man's chest and a woman's.
-const FRONT_STRAND := [[-0.25, 0.024, 0.03, 0, 0.11], [-0.16, 0.028, 0.038, 0, 0.11], [-0.08, 0.03, 0.05, 0, 0.06], [0.0, 0.027, 0.056, 0, 0.012], [0.22, 0.02, 0.07, 0, 0.0]]
-const FRONT_STRAND_F := [[-0.25, 0.024, 0.03, 0, 0.095], [-0.16, 0.028, 0.036, 0, 0.085], [-0.08, 0.03, 0.046, 0, 0.05], [0.0, 0.027, 0.056, 0, 0.012], [0.22, 0.02, 0.07, 0, 0.0]]
+const FRONT_STRAND := [[-0.25, 0.024, 0.03, 0, 0.11], [-0.16, 0.028, 0.038, 0, 0.11], [-0.08, 0.03, 0.05, 0, 0.06], [0.0, 0.027, 0.056, 0, 0.012], [0.2, 0.02, 0.068, 0, 0.0], [0.27, 0.01, 0.055, 0, 0.0]]
+const FRONT_STRAND_F := [[-0.25, 0.024, 0.03, 0, 0.095], [-0.16, 0.028, 0.036, 0, 0.085], [-0.08, 0.03, 0.046, 0, 0.05], [0.0, 0.027, 0.056, 0, 0.012], [0.2, 0.02, 0.068, 0, 0.0], [0.27, 0.01, 0.055, 0, 0.0]]
 # A long sleeve's shape down the arm, from the cuff up.
 const SLEEVE := [[-0.48, 0.054, 0.06], [-0.34, 0.064, 0.07], [-0.2, 0.066, 0.074], [-0.07, 0.07, 0.078], [0.0, 0.058, 0.066]]
 const WAISTBANDS := ["track", "boardies", "overalls", "skirt", "long_skirt"]
@@ -908,7 +911,7 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 		_bob(blocks, color, under_hat)
 		return
 	var low := 0.1 if hair in ["short", "mullet"] else 0.07
-	blocks.loft([[low, 0.132, 0.075, 0, -0.074], [low + 0.07, 0.147, 0.105, 0, -0.048], [0.23, 0.148, 0.122, 0, -0.03]], color)
+	blocks.loft([[low, 0.132, 0.075, 0, -0.074], [low + 0.07, 0.147, 0.105, 0, -0.048], [0.23, 0.138 if under_hat else 0.148, 0.112 if under_hat else 0.122, 0, -0.03]], color)
 	if not under_hat:
 		blocks.loft([[0.228, 0.148, 0.146, 0, -0.004], [0.285, 0.138, 0.14, 0, -0.002], [0.328, 0.096, 0.1, 0, -0.006]], color)
 		if hair == "pigtails":
@@ -921,32 +924,16 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 	match hair:
 		"shoulder":
 			# Straight, down to the shoulders, a little fuller at the ends.
-			blocks.loft([[-0.075, 0.15, 0.05, 0, -0.12], [-0.05, 0.156, 0.056, 0, -0.118], [0.06, 0.152, 0.068, 0, -0.105], [0.16, 0.15, 0.078, 0, -0.08]], color)
+			blocks.loft([[-0.075, 0.15, 0.05, 0, -0.12], [-0.05, 0.156, 0.056, 0, -0.118], [0.06, 0.152, 0.068, 0, -0.105], [0.16, 0.15, 0.078, 0, -0.08], [0.2, 0.15, 0.078, 0, -0.078]]
+				+ ([] if under_hat else [[0.25, 0.144, 0.084, 0, -0.066], [0.295, 0.122, 0.076, 0, -0.05]]), color)
 			for side in [-1.0, 1.0]:
-				blocks.loft([[-0.07, 0.026, 0.046, 0, -0.026], [-0.04, 0.024, 0.05, 0, -0.018], [0.08, 0.02, 0.06, 0, -0.01], [0.22, 0.02, 0.07]], color.lightened(0.05), Vector3(side * 0.142, 0.0, 0.0))
+				blocks.loft([[-0.07, 0.026, 0.046, 0, -0.026], [-0.04, 0.024, 0.05, 0, -0.018], [0.08, 0.02, 0.06, 0, -0.01], [0.2, 0.02, 0.068], [0.27, 0.01, 0.055, -side * 0.023]], color.lightened(0.05), Vector3(side * 0.142, 0.0, 0.0))
 		"wavy":
 			# Long, in waves: strands side by side down the back, swinging from side to side together, over a darker layer.
-			_down_back(blocks, LONG_HAIR, is_man, color.darkened(0.12), 0.004)
-			for i in 5:
-				var x := -0.1 + i * 0.05
-				var rows := []
-				var y := 0.12
-				var n := 0
-				var end: float = LONG_HAIR[0][0] - 0.02 * (i % 2)
-				while y > end:
-					var back := _back_at(y, is_man)
-					rows.append([y, 0.032 * _width_at(y) / 0.15, back[1], x * _width_at(y) / 0.15 + 0.012 * (1 if n % 2 == 0 else -1), back[0]])
-					y -= 0.07
-					n += 1
-				var last := _back_at(end, is_man)
-				rows.append([end, 0.024, last[1], x, last[0]])
-				rows.reverse()
-				blocks.loft(rows, color.lightened(0.07 * (i % 2)))
-			for side in [-1.0, 1.0]:
-				var strand: Array = (FRONT_STRAND if is_man else FRONT_STRAND_F).duplicate(true)
-				for j in strand.size() - 1:
-					strand[j][3] = side * 0.008 * (1 if j % 2 == 0 else -1)
-				blocks.loft(strand, color.lightened(0.05), Vector3(side * 0.139, 0.0, 0.0))
+			_down_back(blocks, is_man, color.darkened(0.12), under_hat, 0.008)
+			for i in 7:
+				_wave(blocks, (i - 3) / 3.0, LONG_HAIR[0][0] - 0.02 * (i % 2), is_man, color.lightened(0.07 * (i % 2)), under_hat)
+			_front_strands(blocks, is_man, color, under_hat, 0.008)
 		"plait":
 			# One plait down the back from the crown, its twists side to side, tied off at the end.
 			var top := 0.12 if under_hat else 0.2
@@ -973,9 +960,8 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 			blocks.loft([[-0.14, 0.018, 0.02, 0, -0.205], [-0.04, 0.046, 0.044, 0, -0.215], [0.12, 0.054, 0.05, 0, -0.215], [0.24, 0.036, 0.034, 0, -0.18]], color)
 		"long":
 			# Straight, down past the shoulder blades, lying on the back, and over each shoulder onto the chest.
-			_down_back(blocks, LONG_HAIR, is_man, color)
-			for side in [-1.0, 1.0]:
-				blocks.loft(FRONT_STRAND if is_man else FRONT_STRAND_F, color.lightened(0.05), Vector3(side * 0.139, 0.0, 0.0))
+			_down_back(blocks, is_man, color, under_hat)
+			_front_strands(blocks, is_man, color, under_hat)
 		"bun":
 			if under_hat:
 				blocks.lump(Vector3(0.0, 0.07, -0.17), Vector3(0.13, 0.12, 0.12), color.lightened(0.06), 8)
@@ -983,13 +969,42 @@ static func _hair(blocks: Blocks, hair: String, color: Color, under_hat: bool, i
 				blocks.lump(Vector3(0.0, 0.345, -0.07), Vector3(0.16, 0.14, 0.16), color.lightened(0.06), 8)
 
 
-# Hair hanging down the back: each row is a height and how wide it is there. Below the neck it lies on the back.
-static func _down_back(blocks: Blocks, rows: Array, is_man: bool, color: Color, closer := 0.0) -> void:
+# Hair hanging down the back from the crown, or from under a hat. Below the neck it lies on the back.
+static func _down_back(blocks: Blocks, is_man: bool, color: Color, under_hat: bool, closer := 0.0) -> void:
 	var out := []
-	for row in rows:
+	for row in LONG_HAIR.filter(func(row): return row[0] <= UNDER_HAT or not under_hat):
 		var back := _back_at(row[0], is_man)
 		out.append([row[0], row[1], back[1], 0, back[0] + closer])
 	blocks.loft(out, color)
+
+
+# One wavy strand from the crown to end, over the hair down the back. across is -1 to 1, from one side to the other. It lies
+# straight on the head, then swings more and more, and the ones at the sides go round towards the ears.
+static func _wave(blocks: Blocks, across: float, end: float, is_man: bool, color: Color, under_hat: bool) -> void:
+	var rows := []
+	var top: float = UNDER_HAT if under_hat else LONG_HAIR.back()[0]
+	var steps := 18
+	for i in steps + 1:
+		var y := lerpf(end, top, float(i) / steps)
+		var back := _back_at(y, is_man)
+		var wide := _width_at(y)
+		var swing := (0.011 - 0.005 * absf(across)) * sin((y - end) * TAU / 0.15) * clampf((0.24 - y) / (0.12 + 0.24 * absf(across)), 0.0, 1.0)
+		var round_side := pow(absf(across), 5.0) * 0.034 * clampf((y + 0.16) / 0.2, 0.0, 1.0)
+		rows.append([y, wide * (0.13 if i == 0 else 0.19), back[1], across * wide * 0.79 + swing, back[0] + round_side])
+	blocks.loft(rows, color)
+
+
+# The lock in front of each ear. sways is how far it swings from side to side on its way down.
+static func _front_strands(blocks: Blocks, is_man: bool, color: Color, under_hat: bool, sways := 0.0) -> void:
+	for side in [-1.0, 1.0]:
+		var strand: Array = (FRONT_STRAND if is_man else FRONT_STRAND_F).duplicate(true)
+		for i in strand.size() - 2:
+			strand[i][3] = side * sways * (1 if i % 2 == 0 else -1)
+		if under_hat:
+			strand.pop_back()
+		else:
+			strand.back()[3] = -side * 0.018
+		blocks.loft(strand, color.lightened(0.05), Vector3(side * 0.137, 0.0, 0.0))
 
 
 # How far back the middle of hanging hair is at this height on the head, and how thick it is (half): just behind the head,

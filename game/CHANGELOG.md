@@ -28,6 +28,11 @@ version, and the title screen says which one you've got.
 
 - The guide says Shift + click to send a stack between your backpack and hotbar, as most games do. Ctrl + click still works.
 
+**Looks**
+
+- Long wavy hair runs in waves from the crown, with no hard edge halfway down the back. Long and shoulder-length hair are smoother
+  there too.
+
 **Serving**
 
 - Click someone who's waiting for food to hand over the dish you're holding. Clicking used to start a chat instead, and only F
