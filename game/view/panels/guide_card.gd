@@ -43,7 +43,7 @@ const MANY_HERE := "%d deliveries are here"
 # As many as get a task of their own.
 const MOST_ROWS := 3
 const UNPACK := "Hold {use_facing} at a pallet to unpack it all."
-const UNPACK_FOR_STAFF := UNPACK + " Put the seeds in storage and staff will plant them."
+const UNPACK_FOR_STAFF := UNPACK + " Put the seeds in storage and staff will plant them. They won't order more till it's empty."
 const MANY_UNDER_GUIDE := "Collect the %d deliveries"
 
 # Hide was pressed: only the button to bring it back shows, on this PC.

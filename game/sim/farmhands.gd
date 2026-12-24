@@ -670,11 +670,12 @@ func _seeds_wanted(walker: Dictionary, spots: Array) -> Dictionary:
 
 
 # What's left on a pallet of seeds they ordered, when it's keeping them from ordering more (SeedOrders): an armful of what
-# there's room for in storage, which _to_storage takes there. With no room it's left where it is.
+# there's room for in storage, which _to_storage takes there. With no room it's left where it is. One kind at a time, and one hand
+# at a time, as two could both be counting on the same empty slot.
 func _clear_pallet(walker: Dictionary, zone: int) -> bool:
 	var home := _home()
 	var state := home.state
-	if not home.staff.seed_orders.is_held_up:
+	if not home.staff.seed_orders.is_held_up or home.staff.walkers.any(func(one): return one != walker and one.get("loads", []).any(func(load): return load.get("clears", false))):
 		return false
 	var ids: Array = state.builds.keys().filter(func(id): return Deliveries.is_staffs(state.builds[id]) and not _is_skipped(walker, id) \
 		and not _takes_off(walker, zone, id).is_empty())
@@ -687,7 +688,7 @@ func _clear_pallet(walker: Dictionary, zone: int) -> bool:
 	var goes := _takes_off(walker, zone, id)
 	for seed: String in goes:
 		var many := Bag.take(slots, seed, goes[seed])
-		walker.loads.append({"item": seed, "many": many, "from": id, "cell": Vector2i(Plot.middle_of(build).floor())})
+		walker.loads.append({"item": seed, "many": many, "from": id, "cell": Vector2i(Plot.middle_of(build).floor()), "clears": true})
 	home.set_build(id, {"slots": slots})
 	_face(walker, Plot.middle_of(build))
 	walker.farm.erase("id")
@@ -697,20 +698,18 @@ func _clear_pallet(walker: Dictionary, zone: int) -> bool:
 	return true
 
 
-# {seed: many}: up to an armful off this pallet, of what there's room for in storage and nobody else is on their way for.
+# {seed: many}: up to an armful of one kind off this pallet, of what there's room for in storage and nobody else is on their way
+# for. {} for none.
 func _takes_off(walker: Dictionary, zone: int, id: int) -> Dictionary:
-	var out := {}
-	var arms := float(ARMFUL)
 	for seed: String in Things.SEEDS:
-		var many := mini(_spare_seeds(id, seed, Bag.count(_home().state.builds[id].slots, seed)), floori(arms * Bag.stack_of(seed)))
+		var many := mini(_spare_seeds(id, seed, Bag.count(_home().state.builds[id].slots, seed)), floori(float(ARMFUL) * Bag.stack_of(seed)))
 		if many <= 0:
 			continue
 		var places := _places_for(walker, zone, seed, many)
 		var room: int = (places.shares + places.rest).reduce(func(sum, place): return sum + place[1], 0)
 		if room > 0:
-			out[seed] = mini(many, room)
-			arms -= float(out[seed]) / Bag.stack_of(seed)
-	return out
+			return {seed: mini(many, room)}
+	return {}
 
 
 # Their can filled at the nearest tank with water in it, or a pond, as Watering.fill does, with only as much as this many dry

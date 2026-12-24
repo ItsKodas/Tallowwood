@@ -6,12 +6,14 @@ extends VBoxContainer
 
 const ORDERS := "Order seeds when we run low"
 const ORDERS_HOW := "About a week's worth from Dot's. Never tonight's wages, or more than half of what's left."
+const ORDERS_WAIT := "They won't order more till the seeds on their last pallet are cleared off it."
 const BOX := ["wwwwwwwww", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "wwwwwwwww"]
 const TICKED := ["wwwwwwwww", "w......gw", "w.....ggw", "w....gg.w", "wg..gg..w", "wgggg...w", "w.gg....w", "w.......w", "wwwwwwwww"]
 
 var map := FieldMap.new()
 var side: FieldsSide
 var orders_button := ChunkyButton.new([], _flip_orders)
+var _how := Chunky.paragraph(ORDERS_HOW, 1.0, StorageApp.WORDS, Chunky.FAINT)
 # Everyone here and every staff walker, on the ground. Main says how to find them, as it does for the Storage app.
 var spots_from := func() -> Array: return []
 # How it asks the host.
@@ -26,10 +28,9 @@ func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	orders_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var how := Chunky.paragraph(ORDERS_HOW, 1.0, StorageApp.WORDS, Chunky.FAINT)
-	how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(Chunky.row([orders_button, how], 10))
+	_how.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_how.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	add_child(Chunky.row([orders_button, _how], 10))
 	map.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side = FieldsSide.new(map)
@@ -63,6 +64,10 @@ func _orders_seeds() -> bool:
 
 
 func _show_orders() -> void:
+	var is_waiting: bool = _orders_seeds() and Session.state.builds.values().any(Deliveries.is_staffs)
+	var how := ORDERS_WAIT if is_waiting else ORDERS_HOW
+	if _how.text != how:
+		_how.text = how
 	if _is_ticked == _orders_seeds():
 		return
 	_is_ticked = _orders_seeds()

@@ -233,6 +233,9 @@ var _weather_luck := RandomNumberGenerator.new()
 var _shut := 0.0
 var _overlay: Overlay
 var _guide := Guide.new()
+# The pallets standing here, as of the last look.
+var _standing: Array = []
+var _until_deliveries := 0.0
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
@@ -667,7 +670,11 @@ func _process(delta: float) -> void:
 	# build tray's along the bottom.
 	# The backpack makes room for it, and any other panel only has it hidden if it's in the way: see where it's placed.
 	# Deliveries only while I could walk over to one.
-	guide_card.deliveries = Deliveries.standing(state) if is_here and panel == null and around.showing == "" and not build_mode.is_on and not folks.is_asleep() else []
+	_until_deliveries -= delta
+	if _until_deliveries <= 0.0:
+		_until_deliveries = GuideMarks.LOOKS_EVERY
+		_standing = Deliveries.standing(state)
+	guide_card.deliveries = _standing.filter(func(id): return state.builds.has(id)) if is_here and panel == null and around.showing == "" and not build_mode.is_on and not folks.is_asleep() else []
 	guide_card.visible = guide_card.wants(state) and talk == null and arrival == null and around.showing in ["", "morning"] \
 		and not around.has_menu() and not _is_down() and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
