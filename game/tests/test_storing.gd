@@ -19,13 +19,14 @@ func test_tags_match_the_spec(t):
 	t.eq(Storing.tags_of("grass"), ["Raw", "Building"])
 	t.eq(Storing.tags_of("garden_salad"), ["Meal"])
 	t.eq(Storing.tags_of("find_bowser"), ["Town"])
-	t.eq(Storing.TAGS.slice(-2), ["Town", "Waste"], "town things last, before waste")
+	t.eq(Storing.tags_of("pastry_pie_wings"), ["Food", "Pastry"])
+	t.eq(Storing.TAGS.slice(-3), ["Town", "Waste", "Pastry"], "town things last, before waste and then pastries")
 
 
 func test_what_each_kind_can_hold(t):
 	t.eq(Storing.tags_for("wood_rack"), ["Raw", "Wood", "Building"])
 	t.eq(Storing.tags_for("bay"), ["Raw", "Stone", "Building"])
-	t.eq(Storing.tags_for("fridge"), ["Produce", "Food", "Meal"])
+	t.eq(Storing.tags_for("fridge"), ["Produce", "Food", "Meal", "Pastry"])
 	var all: Array = Storing.TAGS.duplicate()
 	all.erase("Meal")
 	t.eq(Storing.tags_for("crate"), all)

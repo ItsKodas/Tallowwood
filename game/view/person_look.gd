@@ -242,7 +242,8 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
-const HELD_EGG := 0.8
+# A pair's no wider than the arms can hold.
+const HELD_EGG := 0.68
 const HELD_LANTERN := 0.7
 const HELD_MOULD := 0.8
 const BOX_CARD := Color("b98a55")

@@ -43,7 +43,8 @@ static func size_of(item: String) -> Vector3:
 static func _half(blocks: Blocks, bands: Array, foot: Vector3, by: float, turn: Basis, which: int) -> void:
 	# Its own way up is out of the cut face.
 	var up := turn * Basis(Vector3.RIGHT, -TIPS)
-	var middle := foot + turn * Vector3(0.0, 0.15, 0.0) * by
+	# Tipped back, it reaches this far under its middle.
+	var middle := foot + turn * Vector3(0.0, 0.19, 0.0) * by
 	blocks.tube(middle - up.y * DEEP * by, DEEP * 0.55 * by, WIDE * 0.55 * by, WIDE * 0.92 * by, RIND[1], 9, up)
 	blocks.tube(middle - up.y * DEEP * 0.45 * by, DEEP * 0.45 * by, WIDE * 0.92 * by, WIDE * by, RIND[0], 9, up)
 	for i in KNOBS:

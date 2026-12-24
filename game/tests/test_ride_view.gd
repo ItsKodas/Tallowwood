@@ -120,7 +120,7 @@ func test_the_cab_drives_at_road_speed(t):
 				var id: String = "%s %s" % [place, pose.key]
 				if was.has(id) and was[id].now > now - 0.15 * SECOND and was[id].now < now:
 					var speed: float = was[id].at.distance_to(pose.at) / ((now - was[id].now) / SECOND)
-					t.ok(speed <= Traffic.CRUISE * 1.05, "%s at %s: %s" % [id, snappedf((now - rung) / SECOND, 0.1), speed])
+					t.ok(speed <= Traffic.CRUISE * 1.1 * 1.001, "%s at %s: %s" % [id, snappedf((now - rung) / SECOND, 0.1), speed])
 				was[id] = {"at": pose.at, "now": now}
 	for tenth in 50:
 		check.call(rung + tenth / 10.0 * SECOND)

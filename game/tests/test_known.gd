@@ -19,11 +19,16 @@ func _first(vehicle_kind: String, kind: String, from := 1) -> int:
 	return id
 
 
+# The name they go by before anyone's met them.
+func _name_of(id: int) -> String:
+	return Names.made(id, RestTalk.look_of(id).gender)
+
+
 func test_a_contact_is_remembered(t):
 	start()
 	var id := _first("ute", "farmer", 5000)
 	land.phone.add_contact(SAM, id, "ute", false)
-	t.eq(land.state.known.get(id), {"kind": "farmer", "look": Kinds.look_of(id, "farmer")}, "")
+	t.eq(land.state.known.get(id), {"kind": "farmer", "look": Kinds.look_of(id, "farmer"), "name": _name_of(id)}, "")
 
 
 func test_remembered_once(t):
@@ -104,7 +109,7 @@ func test_a_regular_is_remembered(t):
 		land.traffic.shoppers.clear()
 		land.traffic.vehicles.clear()
 	t.ok(id != 0, "someone became a regular")
-	t.eq(land.state.known.get(id), {"kind": Kinds.of(id, "ute"), "look": Kinds.look_of(id, Kinds.of(id, "ute"))}, "remembered")
+	t.eq(land.state.known.get(id), {"kind": Kinds.of(id, "ute"), "look": Kinds.look_of(id, Kinds.of(id, "ute")), "name": _name_of(id)}, "remembered")
 	land.traffic.shoppers.clear()
 	land.traffic.vehicles.clear()
 	land.state.day += 1

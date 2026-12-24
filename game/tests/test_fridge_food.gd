@@ -62,7 +62,7 @@ func test_a_fridge_turns_tools_and_rotten_away(t):
 
 
 func test_fridge_only_is_all_food_and_dishes(t):
-	var only: Array = Things.BUILDS.fridge.only
+	var only: Array = Storing.items_for("fridge")
 	var have := {}
 	for item in only:
 		have[item] = true

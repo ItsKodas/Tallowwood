@@ -79,7 +79,7 @@ func test_the_rules(t):
 	t.eq([on_ledge_now.at, on_ledge_now.angle, on_ledge_now.ledge, on_ledge_now.cell], [Vector2(23.5, 9.0), 0, Vector2i(47, 18), Vector2i(23, 9)], "350 is nearest 0")
 	var on_top := Tops.riding("wireless", {"on": 4, "at": Vector2(3.2, 4.7)}, 100)
 	t.eq([on_top.on, on_top.at, on_top.angle, on_top.turn, on_top.has("ledge")], [4, Vector2(3.2, 4.7), 100, 1, false], "")
-	t.ok(Tops.rides({"on": 3}) and Tops.rides({"ledge": Vector2i(1, 2)}) and not Tops.rides({"at": Vector2.ONE}), "")
+	t.ok(Tops.rides({"what": "wireless", "on": 3}) and Tops.rides({"what": "wireless", "ledge": Vector2i(1, 2)}) and not Tops.rides({"what": "wireless", "at": Vector2.ONE}), "")
 	var crate := {"what": "crate", "cell": Vector2i(26, 5), "turn": 0}
 	var top := Tops.top_box(crate)
 	t.eq([top.middle, top.half, top.angle], [Vector2(26.5, 5.5), Vector2(0.46, 0.46), 0.0], "")

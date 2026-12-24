@@ -47,6 +47,9 @@ func _ready() -> void:
 
 func fit() -> void:
 	var wanted := Brush.words_size(text, maxf(wraps_at, size.x) if wraps_at > 0.0 else wraps_at, font_size).ceil()
+	# Words given more room than they asked for never ask to keep it, or what they're in couldn't get narrower again.
+	if wraps_at > 0.0 and size.x > wraps_at:
+		wanted.x = minf(wanted.x, ceilf(Brush.words_size(text, wraps_at, font_size).x))
 	custom_minimum_size = Vector2(at_least if can_trim else maxf(maxf(wanted.x, wraps_at), at_least), wanted.y)
 	queue_redraw()
 

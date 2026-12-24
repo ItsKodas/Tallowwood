@@ -314,8 +314,9 @@ static func cant_take(state: Dictionary, ids: Array, tag: String) -> int:
 # What a click sends: the same request for each chunk of ids, so each stays small enough to send.
 static func requests_for(ids: Array, request: Dictionary) -> Array:
 	var out := []
-	for i in range(0, ids.size(), Storing.MOST_AT_ONCE):
-		out.append(request.merged({"ids": ids.slice(i, i + Storing.MOST_AT_ONCE)}, true))
+	var most := Storing.PASTED_AT_ONCE if request.get("takes") != null else Storing.MOST_AT_ONCE
+	for i in range(0, ids.size(), most):
+		out.append(request.merged({"ids": ids.slice(i, i + most)}, true))
 	return out
 
 

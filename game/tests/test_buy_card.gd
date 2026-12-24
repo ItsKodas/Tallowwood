@@ -234,12 +234,12 @@ func test_wares_on_show_with_tags(t):
 	var top: float = TownThingsLook.TOPS[Town.layout().builds[bowser].what]
 	t.ok(is_equal_approx(main._town_folk._wares[bowser].node.position.y, top), "on top of the display")
 	var tags := main._town_folk.tags_in("berts")
-	t.eq(tags.size(), TownStock.SHOWS, "a tag over each of Bert's")
+	t.eq(tags.size(), TownStock.SHOWS + Things.MOULDS.size(), "a tag over each of Bert's, his moulds' shelves too")
 	t.eq(tags[0].words, "$150", "")
 	t.eq(tags[1].words, "Sold", "")
 	t.ok(tags[0].is_sold == false and tags[1].is_sold, "")
 	t.eq(main._town_folk.tags_in("lornas").size(), Town.displays("lornas").size(), "")
-	t.eq(main._overlay.price_tags().size(), TownStock.SHOWS, "only the tags in the shop I'm in")
+	t.eq(main._overlay.price_tags().size(), tags.size(), "only the tags in the shop I'm in")
 	# Sold while I watch: the bowser comes off its display.
 	var town: Dictionary = land.state.town.duplicate(true)
 	town.shown[0] = ""

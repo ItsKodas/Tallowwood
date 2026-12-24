@@ -179,6 +179,8 @@ func test_clicking_the_box_picks_it(t):
 
 
 func test_h_works_with_the_map_open(t):
+	# A run with no screen has a 64 pixel window, too small for the map. This is the smallest a real one goes.
+	(Engine.get_main_loop() as SceneTree).root.size = Main.SMALLEST_WINDOW
 	await open_main()
 	press(KEY_M)
 	await frames()

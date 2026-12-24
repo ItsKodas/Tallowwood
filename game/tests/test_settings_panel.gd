@@ -205,13 +205,16 @@ func test_full_screen_switch_follows_changes(t):
 	main.around.add_child(panel)
 	panel.show_tab("Game")
 	await frames(1)
-	t.ok(_button(panel, "Off") != null, "Off to start")
+	# Other switches there say On and Off too.
+	var switch: ChunkyButton = panel._full_switch
+	t.ok(switch.is_visible_in_tree(), "it's there")
+	t.eq(switch.parts, [{"words": "Off"}], "Off to start")
 	full._full = true
 	full.changed.emit()
-	t.ok(_button(panel, "On") != null and _button(panel, "Off") == null, "On once it changes")
+	t.eq(switch.parts, [{"words": "On"}], "On once it changes")
 	full._full = false
 	full.changed.emit()
-	t.ok(_button(panel, "Off") != null, "and back")
+	t.eq(switch.parts, [{"words": "Off"}], "and back")
 	panel.queue_free()
 	full.free()
 	close_main()

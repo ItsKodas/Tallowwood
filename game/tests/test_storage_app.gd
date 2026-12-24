@@ -105,9 +105,9 @@ func test_chip_states(t):
 func test_chip_click_asks_once_per_chunk(t):
 	var ids := range(1000, 1130)
 	var bodies := StorageApp.requests_for(ids, {"tag": "Food", "item": "", "is_on": true})
-	t.eq(bodies.size(), 2, "two requests")
-	t.eq(bodies.map(func(body): return body.ids.size()), [80, 50], "of 80 and 50")
-	t.eq(bodies[0].ids + bodies[1].ids, ids, "every id once, in order")
+	var chunks := [80, 50]
+	t.eq(bodies.map(func(body): return body.ids.size()), chunks, "two requests, none with more than fits")
+	t.eq(bodies.reduce(func(all, body): return all + body.ids, []), ids, "every id once, in order")
 	for body in bodies:
 		t.eq([body.tag, body.item, body.is_on], ["Food", "", true], "")
 	in_session()
@@ -118,27 +118,27 @@ func test_chip_click_asks_once_per_chunk(t):
 	var app: StorageApp = await picks(phone, crates)
 	t.eq(app.title.text, "130 picked", "")
 	app.chip("Food").pressed.emit()
-	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].tag, one[1].is_on]), [["takes", 80, "Food", true], ["takes", 50, "Food", true]], "a chip off asks to turn it on, once a chunk")
+	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].tag, one[1].is_on]), chunks.map(func(many): return ["takes", many, "Food", true]), "a chip off asks to turn it on, once a chunk")
 	t.ok(crates.all(func(id): return land.state.builds[id].get("takes", {}).get("tags") == ["Food"]), "all 130 take Food")
 	await picks(phone, crates)
 	asked = []
 	app.chip(StorageApp.ANYTHING).pressed.emit()
-	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].takes]), [["paste_takes", 80, null], ["paste_takes", 50, null]], "Anything clears them")
+	t.eq(asked.map(func(one): return [one[0], one[1].ids.size(), one[1].takes]), chunks.map(func(many): return ["paste_takes", many, null]), "Anything clears them")
 	t.ok(crates.all(func(id): return not land.state.builds[id].has("takes")), "")
 	await picks(phone, crates)
 	asked = []
 	app.chip(StorageApp.ANYTHING).pressed.emit()
 	t.eq(asked, [], "Anything that's already on asks nothing")
-	land.request(SAM, "takes", {"ids": crates.slice(0, 60), "tag": "Food", "item": "", "is_on": true})
+	land.request(SAM, "takes", {"ids": crates.slice(0, 30), "tag": "Food", "item": "", "is_on": true})
 	await picks(phone, crates)
 	t.eq(app.chip("Food").state, "half", "")
 	app.chip("Food").pressed.emit()
-	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), [[80, true], [50, true]], "a half chip turns it on for all")
+	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), chunks.map(func(many): return [many, true]), "a half chip turns it on for all")
 	await picks(phone, crates)
 	asked = []
 	t.eq(app.chip("Food").state, "on", "")
 	app.chip("Food").pressed.emit()
-	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), [[80, false], [50, false]], "a chip that's on asks to turn it off")
+	t.eq(asked.map(func(one): return [one[1].ids.size(), one[1].is_on]), chunks.map(func(many): return [many, false]), "a chip that's on asks to turn it off")
 	t.ok(crates.all(func(id): return not land.state.builds[id].has("takes")), "and they're all Anything again")
 	phone.free()
 	leave_session()
@@ -388,7 +388,7 @@ func test_storage_taken_down_drops_out(t):
 func test_panel_fits_at_1090x617(t):
 	in_session()
 	var tags := Storing.tags_for("crate")
-	t.eq(tags.size(), 10, "a crate has 10 tags")
+	t.eq(tags.size(), 11, "a crate has 11 tags")
 	var items := ["glass", "bricks", "wireless", "flashlight", "hiking_pack", "pineapple_tops"]
 	var crate := put("crate", AT, {"tags": tags, "items": items, "by": SAM})
 	var other := put("shelves", AT + Vector2i(2, 0), {"tags": ["Food"], "items": [], "by": SAM})
@@ -496,8 +496,8 @@ func test_world_panel_takes_at_most_two_lines(t):
 	await tree.process_frame
 	t.eq(_says(other).map(func(one): return one.text), ["Takes: Food, Glass"], "a short one is all there")
 	# The panel's wider than the line first wraps at, so what fits in two lines at its real width is all there.
-	# Every tag but Town, as before town things came.
-	var some := {"tags": Storing.tags_for("shelves").filter(func(tag): return tag != "Town"), "items": ["glass", "loaves", "bricks"], "by": SAM}
+	# Every tag but Town and Pastry, as before town things and pastries came.
+	var some := {"tags": Storing.tags_for("shelves").filter(func(tag): return not tag in ["Town", "Pastry"]), "items": ["glass", "loaves", "bricks"], "by": SAM}
 	var middling := put("shelves", AT + Vector2i(8, 0), some)
 	var third := StoragePanel.new(middling)
 	tree.root.add_child(third)

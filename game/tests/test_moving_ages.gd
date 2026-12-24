@@ -119,11 +119,11 @@ func test_spilled_pile_keeps_age(t):
 		return
 	var pile: int = piles[0]
 	t.eq(land.state.builds[pile].slots[0], old("tomatoes", 5), "yesterday's, as they were")
-	# Picked up again, still yesterday's.
+	# Picked up again, still yesterday's, on top of the four fresh ones I have.
 	land._spots[SAM] = Plot.middle_of(land.state.builds[pile]) + Vector2(0.0, 1.0)
 	t.eq(land.request(SAM, "fetch", {"id": pile, "slot": 0, "many": 5}), "", "picked up")
-	var mine := Carry.everything(land.state.people[SAM]).filter(func(slot): return slot != null and slot.item == "tomatoes" and slot.count == 5)
-	t.eq(mine, [old("tomatoes", 5)], "in hand as yesterday's")
+	var mine := Carry.everything(land.state.people[SAM]).filter(func(slot): return slot != null and slot.item == "tomatoes")
+	t.eq(mine, [old("tomatoes", 9).merged({"more": [{"count": 4}]})], "in hand as yesterday's")
 	_reset()
 
 
@@ -254,7 +254,8 @@ func test_pockets_keep_ages(t):
 	t.ok(pockets.give({"tomatoes": 3}, false, {"tomatoes": Bag.oldest(took.tomatoes)}), "")
 	pockets.keep()
 	var person: Dictionary = land.state.people[SAM]
-	t.eq([person.bar[0], person.bar[1]], [old("tomatoes", 5), {"item": "tomatoes", "count": 5}], "back on yesterday's stack")
+	# Different ages stack together, each lot as old as it was.
+	t.eq([person.bar[0], person.bar[1]], [old("tomatoes", 8).merged({"more": [{"count": 3}]}), {"item": "tomatoes", "count": 2}], "back with yesterday's: five of them, and five of today's")
 	var other := Pockets.new(land, SAM)
 	t.eq(other.give_what_fits({"lettuces": 2}, false, {"lettuces": OLD.duplicate()}), {}, "")
 	other.keep()

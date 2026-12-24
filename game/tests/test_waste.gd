@@ -16,7 +16,7 @@ func _carries(trip: Dictionary, item: String) -> int:
 
 
 func test_waste_is_a_tag(t):
-	t.eq(Storing.TAGS.back(), "Waste", "the last tag")
+	t.eq(Storing.TAGS.slice(-2), ["Waste", "Pastry"], "the last tag but for pastries")
 	t.ok("Waste" in Storing.tags_for("crate"), "a crate can be set to it")
 	t.ok(not "Waste" in Storing.tags_for("fridge"), "a fridge can't")
 

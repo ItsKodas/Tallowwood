@@ -94,13 +94,15 @@ func test_the_largest_paste_fits_a_request(t):
 	var ids := []
 	for i in Storing.MOST_AT_ONCE:
 		ids.append(1000000 + i)
+	var pasted := ids.slice(0, Storing.PASTED_AT_ONCE)
 	# A setup names only what its own kind can hold, and town things go only by their tag: the fullest kind's setup fits.
 	for what in Things.BUILDS:
 		if Storing.items_for(what).is_empty():
 			continue
 		var takes := {"tags": Storing.tags_for(what).duplicate(), "items": Storing.nameable(what).duplicate()}
-		t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": ids, "takes": takes}, "tag": ""}), "paste for %s" % what)
+		t.ok(Messages.fits("request", {"action": "paste_takes", "args": {"ids": pasted, "takes": takes}, "tag": ""}), "paste for %s" % what)
 	t.ok(Messages.fits("request", {"action": "takes", "args": {"ids": ids, "tag": "Building", "item": "", "is_on": true}, "tag": ""}), "one tag")
+	t.eq(StorageApp.requests_for(ids, {"takes": {"tags": [], "items": []}}).map(func(body): return body.ids.size()), [30, 30, 20], "a paste goes in smaller lots")
 
 
 # Paste leaves out storage that can hold none of it, and a setup that isn't one is refused.
@@ -128,7 +130,7 @@ func test_a_chip_on_130_crates_sets_them_all(t):
 	for i in 130:
 		crates.append(put("crate", Vector2i(10 + i % 13 * 2, 20 + i / 13 * 2)))
 	var bodies := StorageApp.requests_for(crates, {"tag": "Food", "item": "", "is_on": true})
-	t.eq(bodies.size(), 2, "")
+	t.eq(bodies.size(), ceili(130.0 / Storing.MOST_AT_ONCE), "")
 	for body in bodies:
 		t.eq(land.request(SAM, "takes", body), "", "")
 	t.ok(crates.all(func(id): return land.state.builds[id].get("takes", {}).get("tags") == ["Food"]), "all 130 take Food")

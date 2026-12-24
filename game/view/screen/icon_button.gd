@@ -30,8 +30,9 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	custom_minimum_size = Vector2.ONE * _room * Pixels.of(self)
-	queue_redraw()
+	if is_inside_tree():
+		custom_minimum_size = Vector2.ONE * _room * Pixels.of(self)
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -3,11 +3,14 @@ extends "res://tests/build_main.gd"
 # The game asks for actions, not keys: a key moved in Settings moves what it does, and a mouse button can do any of them.
 
 # Keys anywhere in view/ are only the fixed ones. Ctrl, Shift, Alt and Meta are only ever asked whether they're held, Z
-# is only in main's Ctrl+Z, and Tab, Up and Down are only the console's and the notice box's.
+# is only in main's Ctrl+Z, and Tab, Up and Down are only the console's and the notice box's. Left and Right are only for
+# winding the time to wake up at, and only while they aren't bound to anything else there. KEY_NONE isn't a key.
 const FIXED := ["KEY_ESCAPE", "KEY_ENTER", "KEY_KP_ENTER", "KEY_F11", "KEY_QUOTELEFT"]
 const MODIFIERS := ["KEY_CTRL", "KEY_SHIFT", "KEY_ALT", "KEY_META"]
 const TYPING := ["KEY_TAB", "KEY_UP", "KEY_DOWN"]
 const TYPED_IN := ["res://view/around/console.gd", "res://view/notice.gd"]
+const WINDING := ["KEY_LEFT", "KEY_RIGHT"]
+const WOUND_IN := ["res://view/panels/wake_picker.gd"]
 const MAIN := "res://view/main.gd"
 
 
@@ -260,6 +263,8 @@ func test_ctrl_z_never_fires_what_is_on_z(t):
 
 # Review Focus 4.
 func test_mouse4_map_closes_map(t):
+	# A run with no screen has a 64 pixel window, too small for the map. This is the smallest a real one goes.
+	(Engine.get_main_loop() as SceneTree).root.size = Main.SMALLEST_WINDOW
 	await open_main()
 	bind("map", {"mouse": MOUSE_BUTTON_XBUTTON1})
 	main.toggle_map()
@@ -430,6 +435,8 @@ func test_scan_rule_on_sample_lines(t):
 	t.ok(not _allowed(other, "if event.ctrl_pressed and event.keycode == KEY_Z:", "KEY_Z"), "nor Ctrl+Z outside main")
 	t.ok(_allowed(console, "KEY_TAB:", "KEY_TAB"), "Tab in the console")
 	t.ok(not _allowed(other, "if event.physical_keycode == KEY_UP:", "KEY_UP"), "not Up elsewhere")
+	t.ok(_allowed(WOUND_IN[0], "if event.physical_keycode == KEY_LEFT:", "KEY_LEFT"), "Left winds the time to wake up at")
+	t.ok(not _allowed(other, "if event.physical_keycode == KEY_LEFT:", "KEY_LEFT"), "not Left elsewhere")
 	t.ok(_allowed(other, "return Input.is_key_pressed(KEY_SHIFT)", "KEY_SHIFT"), "Shift held, asked")
 	t.ok(_allowed(MAIN, "var is_looking: bool = event is InputEventKey and (event.physical_keycode in [KEY_CTRL, KEY_SHIFT, KEY_ALT, KEY_META] or Keys.is_camera(event))", "KEY_ALT"), "main's looking modifiers")
 	t.ok(not _allowed(other, "if event.physical_keycode == KEY_SHIFT:", "KEY_SHIFT"), "not Shift pressed as a key")
@@ -440,12 +447,14 @@ func test_scan_rule_on_sample_lines(t):
 
 # Whether a key named on this line of this file is one of the fixed ones, used as the rule says.
 func _allowed(path: String, line: String, key: String) -> bool:
-	if FIXED.has(key):
+	if FIXED.has(key) or key == "KEY_NONE":
 		return true
 	if key == "KEY_Z":
 		return path == MAIN and line.contains("ctrl_pressed")
 	if TYPING.has(key):
 		return TYPED_IN.has(path)
+	if WINDING.has(key):
+		return WOUND_IN.has(path)
 	if MODIFIERS.has(key):
 		return line.contains("Input.is_key_pressed(%s)" % key) or (path == MAIN and line.contains("var is_looking"))
 	return false

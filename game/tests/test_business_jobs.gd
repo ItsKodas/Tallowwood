@@ -167,11 +167,15 @@ func test_the_job_switch_fits(t):
 			await tree.process_frame
 		var size := panel.get_combined_minimum_size()
 		t.ok(size.x <= room.x and size.y <= room.y, "fits the window at %s: %s of %s" % [scale, size, room])
-		var tab_rect := panel.staff_tab.get_global_rect()
 		for name in land.state.staff:
 			panel.staff_tab.edit(name)
 			for frame in 2:
 				await tree.process_frame
+			var wide := panel.get_combined_minimum_size().x
+			t.ok(wide <= room.x, "with %s's controls it's no wider than the window at %s: %s of %s" % [name, scale, wide, room.x])
+			# Taken now: the cards may have needed a scroll bar, and one person's controls not.
+			var tab_rect := panel.staff_tab.get_global_rect()
+			t.ok(tab_rect.position.x >= panel.get_global_rect().position.x and tab_rect.end.x <= panel.get_global_rect().end.x, "the tab stays inside the panel at %s" % scale)
 			var buttons: Array = Staff.JOBS.map(func(job): return panel.staff_tab.job_button(name, job))
 			for zone in land.state.zones.keys() + [Staff.ANYWHERE]:
 				buttons.append(panel.staff_tab.zone_button(name, zone))

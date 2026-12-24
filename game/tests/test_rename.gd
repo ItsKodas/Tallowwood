@@ -258,6 +258,9 @@ func test_whole_game_sweep(t):
 			w.change({"do": "wild", "cell": cell, "what": ""})
 	for id in w.state.builds.keys():
 		w.change({"do": "build", "id": id, "build": null})
+	# Nor the old shack.
+	for at in w.state.walls.keys() + w.state.floors.keys().map(func(cell): return Edges.of_cell(cell)):
+		w.change({"do": "piece", "at": at, "piece": null})
 	w.traffic._until_next = [1e9, 1e9]
 	w.traffic._until_hungry = 1e9
 	w.staff._until_applicant = 1e9
