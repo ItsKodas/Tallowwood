@@ -177,6 +177,7 @@ var fielding: Fielding
 var shifts: Shifts
 var tutorial: Tutorial
 var farmer: Farmer
+var passerby: Passerby
 var progress: Progress
 # Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
 var placing_plan := false
@@ -400,6 +401,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Tutorial.fill_in(state)
 	Farmer.fill_in(state)
 	farmer = Farmer.new(self)
+	Passerby.fill_in(state)
+	passerby = Passerby.new(self)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
 
@@ -692,6 +695,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 		# The farmer who drops by once: see Farmer.
 		"farmer":
 			to.farmer = change.farmer
+		# Whoever's nudging the stop along towards metal: see Passerby.
+		"passerby":
+			to.passerby = change.passerby
 		# Only news, but the first-days guide keeps that something's been picked.
 		"tended":
 			if to.get("tutorial") is Dictionary and change.does == "pick":
@@ -1310,6 +1316,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			# Wal's told them about the mine, or they've heard enough.
 			if not state.people[name].get("knows_mine", false):
 				set_person(name, {"knows_mine": true})
+			# Once anyone has, the stop can research Copper.
+			if not state.mine.heard:
+				change({"do": "mine", "field": "heard", "value": true})
 			return ""
 		"buy":
 			if not _are(args, {"display": TYPE_INT, "deliver": TYPE_BOOL}) or not _may_be(args, {"many": TYPE_INT, "ask": TYPE_INT}):
@@ -3478,6 +3487,7 @@ func tick(seconds: float) -> void:
 	ageing.step(seconds)
 	staff.step(seconds)
 	farmer.step(seconds)
+	passerby.step(seconds)
 	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)

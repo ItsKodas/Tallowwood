@@ -229,7 +229,7 @@ func offer_work(name: String, id: int) -> String:
 	why = _why_not_now(name, id)
 	if why != "":
 		return why
-	if not state.get("applicant", {}).is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying") and not one.has("farmer")):
+	if not state.get("applicant", {}).is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying") and not one.has("farmer") and not one.has("passerby")):
 		return AT_THE_SIGN
 	home.staff.send_applicant(sign, id, book_of(state, name)[id].kind, name)
 	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(home.state, "work", id)})

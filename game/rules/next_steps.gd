@@ -20,6 +20,7 @@ const WORDS := {
 }
 const CHAPTER := "chapter %d"
 const AFTER := "after %s"
+const AFTER_WAL := "after hearing Wal out at the mine"
 # With all of it done.
 const LAST := "Break up the rocks at the mine. Bronze cracks them, then any pickaxe helps"
 # What each can't have been done without.
@@ -39,6 +40,8 @@ static func words(state: Dictionary, step: String) -> String:
 	var missing: Array = node.after.filter(func(one: String) -> bool: return not state.nodes.has(one))
 	if not missing.is_empty():
 		waits.append(AFTER % Things.names(missing.map(Unlocks.node_name)))
+	if Unlocks.waits_for_mine(state, COPPER):
+		waits.append(AFTER_WAL)
 	return WORDS.copper if waits.is_empty() else "%s (%s)" % [WORDS.copper, ", ".join(waits)]
 
 

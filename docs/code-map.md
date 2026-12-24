@@ -342,7 +342,11 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `CrewHook` is the hook by the mouth. The pickaxe on it is worked out from who's away with bronze, and `state.mine.hook` is only who's borrowed
   whose. `Digging.let_go` and `look_at_hook` put it back, and it's never kept on loading.
 - `WalScene` is what Wal says on somebody's first trip, on their own screen only. The host hears `mine_told` once it's over, and a person's
-  `knows_mine` is saved.
+  `knows_mine` is saved. The first time, `state.mine.heard` goes on for the whole stop, for good, and until then Copper can't be researched
+  (`after_mine` in `Unlocks.NODES`, asked through `MineState.has_heard`).
+- `Passerby` (`sim/passerby.gd`) nudges the stop to go to the mine, then to research Copper, then to build a scrap bay: someone pulls in for a
+  chat (through `Traffic` as one who's applying, as `Farmer` does), then customers near a player say a line now and then. `state.passerby` holds how
+  far it's got, and it's saved.
 - `HillMaker` (`rules/hill_maker.gd`) is what goes in a block: bands, deposits, caverns, old shafts and pockets. What crosses an edge is
   worked out from the edge's own number, so both sides agree and blocks come out the same in any order.
 - `MineState` (`rules/mine_state.gd`) says what's in `state.mine`, applies every change to it on every PC, mends it on opening a save, and counts
