@@ -20,6 +20,8 @@ const BULB_EVERY := 0.5
 const LEAST_BULBS := 3
 # How far a wall's hook stands off the wall, on the side facing the string's other end.
 const HOOK_OUT := 0.1
+# On a wall it's drawn this much further out again, clear of the log along the top.
+const DRAWN_OUT := 0.08
 # How finely a string is checked for going over parking.
 const PARKING_STEP := 0.25
 
@@ -77,6 +79,10 @@ static func flat_ends(state: Dictionary, string: Dictionary) -> Array[Vector2]:
 
 static func ends_of(state: Dictionary, string: Dictionary) -> Array[Vector3]:
 	var flat := flat_ends(state, string)
+	for i in 2:
+		var hook: Variant = [string.from, string.to][i]
+		if typeof(hook) == TYPE_VECTOR2I:
+			flat[i] += (flat[i] - Edges.middle(hook)) * DRAWN_OUT / HOOK_OUT
 	return [Vector3(flat[0].x, HOOK_HIGH, flat[0].y), Vector3(flat[1].x, HOOK_HIGH, flat[1].y)]
 
 

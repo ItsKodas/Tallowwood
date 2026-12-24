@@ -34,7 +34,9 @@ var _painted := {}
 var _waiting := []
 var _sent_at := 0
 var _shown := []
-var _preview := MultiMeshInstance3D.new()
+# One MultiMeshInstance3D for each shape in what I'm drawing, by its mesh.
+var _preview := {}
+var _preview_paint: Material
 # Which way a door opens, from 0 to 3, with how it'd look open and the ground it swings over.
 var way := 0
 # In Build, what I draw goes on my character's jobs: called with the places about to be planned and the jobs for plans
@@ -50,11 +52,7 @@ var _shown_way := 0
 
 
 func _init(paint: Material) -> void:
-	_preview.multimesh = MultiMesh.new()
-	_preview.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	_preview.material_override = paint
-	_preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_preview)
+	_preview_paint = paint
 	_leaf.material_override = paint
 	_swing.material_override = SideMarks.make_paint(false)
 	for part in [_leaf, _swing]:
@@ -234,13 +232,31 @@ func _show(places: Array) -> void:
 	_shown = places
 	_shown_way = way
 	_show_swing()
-	_preview.visible = not places.is_empty()
-	if places.is_empty():
-		return
-	_preview.multimesh.mesh = PieceLook.mesh(_what)
-	_preview.multimesh.instance_count = places.size()
-	for i in places.size():
-		_preview.multimesh.set_instance_transform(i, PieceLook.standing(places[i]).translated(LIFTED))
+	var stands := {}
+	if not places.is_empty():
+		var is_shown := {}
+		for at in places:
+			is_shown[at] = true
+		var state := Session.state
+		var piece_at := func(at: Vector2i) -> Dictionary:
+			return {"what": _what} if is_shown.has(at) else state.plans.get(at, state.floors.get(Edges.cell_of(at), {}) if Edges.is_cell(at) else state.walls.get(at, {}))
+		var closed := Roofs.closed(state)
+		var shape := func(at: Vector2i) -> int: return PieceLook.shape_of(at, func(other): return piece_at.call(other).get("what", ""), closed)
+		for at in places:
+			stands.get_or_add(PieceLook.mesh(_what, shape.call(at)), []).append(PieceLook.standing(at).translated(LIFTED))
+		if Edges.is_edge(places[0]):
+			var ends := {}
+			for edge in places:
+				for end in PieceLook.ends_of(edge):
+					ends[end] = true
+			for post in PieceLook.posts(PieceLook.with_neighbours(places, piece_at), shape, ends):
+				stands.get_or_add(PieceLook.mesh(post.what, post.shape), []).append(PieceLook.post_standing(post).translated(LIFTED))
+	for mesh in _preview.keys() + stands.keys():
+		if not _preview.has(mesh):
+			_preview[mesh] = Houses.many(mesh, self)
+			_preview[mesh].material_override = _preview_paint
+			_preview[mesh].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Houses.stand(_preview[mesh], stands.get(mesh, []))
 
 
 # Whether the door I'm placing would be half of a double one. See PieceLook.door_joins().

@@ -622,7 +622,8 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.tube(HANGING_LAMP_AT + Vector3.DOWN * 0.08, 0.17, 0.08, 0.12, Blocks.lamp(Paint.LAMP), 8)
 		"wall_lamp":
 			# A board on the wall, with a glass hung off its arm.
-			blocks.box(Vector3(0.0, 1.38, -0.405), Vector3(0.16, 0.42, 0.03), Paint.TIMBER)
+			# Thick enough to stand out from any wall. Stones come out the furthest.
+			blocks.box(Vector3(0.0, 1.38, -0.385), Vector3(0.16, 0.42, 0.07), Paint.TIMBER)
 			blocks.box(Vector3(0.0, 1.52, -0.31), Vector3(0.06, 0.06, 0.2), Paint.TIMBER)
 			blocks.box(WALL_LAMP_AT + Vector3.UP * 0.15, Vector3(0.23, 0.04, 0.23), Paint.TIMBER_SHADE)
 			blocks.box(WALL_LAMP_AT, Vector3(0.17, 0.26, 0.17), Blocks.lamp(Paint.LAMP))
