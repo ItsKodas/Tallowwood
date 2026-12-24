@@ -53,7 +53,7 @@ const TURN_SECONDS := 0.4
 const TIP_SECONDS := 0.5
 const DARK := Color("17131f")
 # Once a bigger tank can be bought.
-const BIGGER_TANK := "Click your water tank to put it in"
+const BIGGER_TANK := "Click your water tank with no can in hand to make it bigger"
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 # How much of the sky's light the night took is given back under a roof at the stop, so a room's dim until there's a lamp in it.
@@ -1638,7 +1638,11 @@ func _heard_unlock(change: Dictionary) -> void:
 	if not nodes.is_empty() and not change.get("quiet", false):
 		around.news.say("Research done: %s" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
 	var named := []
+	# An older stop may have one as big as that already.
+	var has_bigger: bool = Water.CORRUGATED in change.news and not Water.next_size(Session.state).is_empty()
 	for what: String in change.news:
+		if what == Water.CORRUGATED and not has_bigger:
+			continue
 		var name := PieceKinds.shape_name(what)
 		if not name in named:
 			named.append(name)
@@ -1646,7 +1650,7 @@ func _heard_unlock(change: Dictionary) -> void:
 		around.news.say("%s %s open now" % [named[0], "are" if named[0].ends_with("s") else "is"], 6.0)
 	elif not named.is_empty():
 		around.news.say("Open now: %s" % Things.names(named), 6.0)
-	if Water.CORRUGATED in change.news:
+	if has_bigger:
 		around.news.say(BIGGER_TANK, 6.0)
 	if change.chapter > change.from:
 		around.news.say("%s begins" % Unlocks.chapter_name(change.chapter), 8.0)
@@ -3515,7 +3519,8 @@ func _what_now() -> Array:
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
 			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
 		if build.what == "tank":
-			return [{"words": "Click to see the tank. %d of %d" % [Water.level(state), Water.holds(build)]}]
+			var words := "Click to see the tank. %d of %d" % [Water.level(state), Water.holds(build)]
+			return [{"words": words if Water.next_size(state).is_empty() else words + ". You can make it bigger"}]
 		if build.what in Pipes.TAKERS and not Pipes.has_water(state, build):
 			return [{"words": "Not joined to the tank. Click to join it up"}]
 		if build.what in ["pond", Pipes.TAP]:

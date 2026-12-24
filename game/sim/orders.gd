@@ -336,7 +336,7 @@ func _pour(id: int) -> void:
 	var goes := mini(order.water, Water.room_in(land.state))
 	land.change({"do": "order", "id": id, "order": null})
 	if goes > 0:
-		land.set_build(Water.tank_in(land.state), {"water": Water.level(land.state) + goes})
+		land.watering.pour_in(goes)
 	var back: int = clampi(order.paid - Pages.water_price(goes), 0, order.paid)
 	if back > 0:
 		_pay(back)
