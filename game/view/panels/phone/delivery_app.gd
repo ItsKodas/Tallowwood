@@ -260,7 +260,7 @@ func _card(id: int, order: Dictionary) -> Control:
 		off.tooltip_text = "All $%d comes back" % order.paid
 		off.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(off)
-	var by: String = "" if order.by == Session.me else ", from %s" % order.by
+	var by: String = ", from staff" if SeedOrders.is_theirs(order) else "" if order.by == Session.me else ", from %s" % order.by
 	var card := ChunkyPanel.new([Chunky.label(_when(order)), PhonePanel.words("%s, $%d" % [Pages.BUSINESSES[order.from].short, order.paid] + by, Brush.WORDS - 1, Chunky.FAINT, WIDTH - 20.0), row], 8.0, 3)
 	return card
 

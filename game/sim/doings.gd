@@ -9,6 +9,7 @@ const WORDS := {
 	"coming": "On the way in", "stuck": "Nowhere to park", "leaving": "Heading home", "serving": "Serving", "till": "At the counter", "heading": "Heading over", "aside": "Standing aside",
 	"bringing": "Bringing an order", "telling": "Seeing to an order", "restocking": "Restocking", "tidying": "Tidying up", "binning": "Binning old food",
 	"watering": "Watering", "filling": "Filling their can", "picking": "Picking crops", "storing": "Storing crops",
+	"planting": "Planting", "digging": "Digging", "seeds": "Fetching seeds",
 	"table": "At the prep table", "nothing": "Nothing to do",
 }
 # Each of Messages.WORK a player can be at.
@@ -82,7 +83,12 @@ static func _trip(trip: Dictionary) -> String:
 static func _farming(state: Dictionary, walker: Dictionary) -> String:
 	var farm: Dictionary = walker.farm
 	if farm.has("cell"):
-		return "picking" if Garden.is_ripe(state.soil.get(farm.cell, {}), state.day) else "watering"
+		var soil: Dictionary = state.soil.get(farm.cell, {})
+		if Garden.is_ripe(soil, state.day):
+			return "picking"
+		return "watering" if Garden.is_growing(soil, state.day) else "digging" if Garden.is_dead(soil) or not Garden.can_plant(soil) else "planting"
+	if farm.has("fetch"):
+		return "seeds"
 	var what: String = state.builds.get(farm.get("id", 0), {}).get("what", "")
 	if what in ["tank", "pond"]:
 		return "filling"

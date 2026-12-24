@@ -363,6 +363,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("thrown_out", 0)
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
+	Planting.drop_bad(state, today)
 	if not old_lines.is_empty():
 		var news: Array = state.report.get_or_add("news", [])
 		news.append_array(old_lines)
@@ -857,6 +858,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.hour = Day.STARTS
 			Ages.set_clock(to)
 			to.report = change.report
+			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
 			to.money_at_dawn = to.money
 			# Nothing goes on until someone presses Start day.
@@ -894,6 +896,7 @@ func change(what: Dictionary) -> void:
 		_count_deeds(what)
 		if staff != null:
 			staff.worth.sold(what)
+			Planting.use(today, {what.item: what.many})
 	# Copied, so nothing that happens later alters what's waiting to be sent.
 	_changes.append(what.duplicate(true))
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
@@ -3665,6 +3668,7 @@ func end_day() -> void:
 	report.erase("been_here")
 	report.erase("rode_home")
 	report.erase("finds_noticed")
+	report.erase("no_seed_orders")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	if not was_told:
