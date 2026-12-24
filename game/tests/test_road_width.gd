@@ -1,7 +1,9 @@
 extends "res://tests/helper.gd"
 
-# WildLand.around(7) beyond the new tree line and on the land, from before the road was widened.
-const WIDE_BUSH_7 := 1075187510
+# WildLand.around(7) beyond the new tree line and to either side of the land, from before the road was widened, without WAL_WAITED.
+const WIDE_BUSH_7 := 4225316373
+# Bare while Wal's cab waited up by the land, before he pulled up just off the road.
+const WAL_WAITED := Rect2i(-10, 0, 10, 1)
 
 # The highway: each lane as wide as a lane of a two-way driveway, and widened away from the land, so the roadside, the car
 # parks and everything on this side stay where they were.
@@ -36,7 +38,7 @@ func test_the_bush_beyond_stays_as_it_was(t):
 	var wild := WildLand.around(7)
 	var deep := {}
 	for cell: Vector2i in wild:
-		if cell.y < -17 or cell.y >= 0:
+		if (cell.y < -17 or cell.y >= 0) and not WAL_WAITED.has_point(cell):
 			deep[cell] = wild[cell]
 	t.eq(deep.hash(), WIDE_BUSH_7, "the same bush, rolled the same: %d" % deep.hash())
 

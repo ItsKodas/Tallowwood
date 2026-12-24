@@ -492,7 +492,7 @@ func test_end_of_day_brings_everyone_home(t):
 	land.end_day()
 	t.ok(is_on_the_land(SAM) and is_on_the_land(JO), "both at the stop")
 	t.ok(land.spot_of(SAM).distance_to(land.spot_of(JO)) >= 1.0, "")
-	t.eq([land.state.taxi.out, land.state.taxi.home, land.state.taxi.last], [{}, {}, {}], "no cabs")
+	t.eq([land.state.taxi.out, land.state.taxi.home, land.state.taxi.mine], [{}, {}, {}], "no cabs")
 	t.eq(land.state.money, money, "no fare")
 
 
@@ -513,10 +513,17 @@ func test_cab_changes_reach_everyone(t):
 	t.eq(state.taxi.out, cab, "news changes nothing")
 
 
+# Anything the host lets pull out from near the cab at STAND goes by without touching it. What would touch it waits till it's gone.
 func test_the_stand_is_clear_of_traffic(t):
+	cab_waiting()
+	land.change({"do": "taxi_cab", "cab": "stand", "taxi": Taxi.STAND.x})
 	var cab := Box.of(Taxi.STAND, Taxi.SIZE + Vector2.ONE * 0.6)
+	var waited := {}
 	for kind in Traffic.LENGTHS:
-		for spot in [4.0, 5.0, 6.0, 7.0]:
+		for spot in [4.0, 5.0, 6.0, 7.0, 10.0, 13.0, 16.0]:
+			if not land.traffic._can_pull_out({"id": 1, "kind": kind, "doing": Traffic.LEAVING, "x": spot, "spot": spot, "bay": 0}):
+				waited[kind] = waited.get(kind, []) + [spot]
+				continue
 			var back: Variant = null
 			var tail: Variant = null
 			var x: float = spot
@@ -544,6 +551,7 @@ func test_the_stand_is_clear_of_traffic(t):
 				for body in bodies:
 					t.ok(not body.overlaps(cab), "%s leaving %d at x %.2f comes within 0.3 of the cab" % [kind, int(spot), x])
 				x -= 0.05
+	t.eq(waited, {"caravan": [4.0, 5.0, 6.0, 7.0], "semi": [4.0, 5.0, 6.0, 7.0, 10.0, 13.0], "truck": [4.0, 5.0, 6.0], "ambulance": [4.0]}, "only the long ones wait")
 
 
 func test_the_cab_can_be_reached_on_foot(t):
@@ -567,7 +575,7 @@ func test_nothing_grows_under_the_cab(t):
 	for cell in Plot.cells(Rect2i(Vector2i(Taxi.BOX.position.floor()), Vector2i(Taxi.BOX.size.ceil()) + Vector2i.ONE * 2)):
 		if Taxi.BOX.intersects(Rect2(Vector2(cell), Vector2.ONE)):
 			under.append(cell)
-	t.ok(Vector2i(-7, 0) in under and Vector2i(-8, -2) in under, "the cab covers %s" % [under])
+	t.ok(Vector2i(-7, -3) in under and Vector2i(-8, -2) in under, "the cab covers %s" % [under])
 	t.ok(under.all(func(cell): return not WildLand.grows_at(cell)), "")
 	var grew := 0
 	for number in 40:

@@ -233,13 +233,20 @@ func test_town_things_alone_never_make_a_good_spot(t):
 	clear_land()
 	land.state.is_closed = false
 	var bench := put_town("find_bus_bench", Vector2i(30, 10))
-	# Five across in six rows above and below the bench, then either end of it.
+	# Five across in six rows above and below the bench, then either end of it, then fewer in the rows past those, as far out as
+	# is still within reach of both seats.
 	var cells := []
 	for row in [6, 7, 8, 12, 13, 14]:
 		for i in 5:
 			cells.append(Vector2i(26 + i * 2, row))
 	for row in [9, 10, 11]:
 		cells.append_array([Vector2i(26, row), Vector2i(34, row)])
+	for row in [5, 15]:
+		cells.append_array([Vector2i(28, row), Vector2i(30, row), Vector2i(32, row), Vector2i(34, row)])
+	for row in [4, 16]:
+		cells.append_array([Vector2i(29, row), Vector2i(31, row)])
+	for row in range(8, 13):
+		cells.append(Vector2i(36, row))
 	var i := 0
 	for item in TownStock.ALL:
 		if item == "find_bus_bench":

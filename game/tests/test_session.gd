@@ -23,6 +23,7 @@ func test_someone_joins_midway_and_sees_the_same(t):
 		session.state.cook_clock = 0.0
 	t.ok(jo.state == sam.state, "the same land, the same crate and the same people")
 	t.eq(jo.people_here(), ["Sam", "Jo"], "")
+	run_until(func(): return _seen[jo].traffic > 3)
 	t.ok(_seen[jo].traffic > 3, "and the same traffic")
 
 
@@ -434,6 +435,8 @@ func test_joining_while_someone_draws(t):
 	jo.join("127.0.0.1", {"name": "Jo"}, _port, Door.CODE, sam._door.key)
 	# In half tiles, so Sam's in the middle of it all.
 	var along := Vector2i((int(Plot.START.x) - 22) * 2, 0)
+	# The old shack that new land starts with has a floor already, in the middle of it all too.
+	var laid: int = sam.state.floors.size()
 	for i in 30:
 		sam.ask("plan", {"what": "timber_floor", "from": Vector2i(1 + i * 2, 1) + along, "to": Vector2i(1 + i * 2, 67) + along, "is_area": true})
 		if i == 12:
@@ -446,7 +449,7 @@ func test_joining_while_someone_draws(t):
 	sam.ask("unplan", {"from": Vector2i(1, 1) + along, "to": Vector2i(9, 9) + along})
 	run(1.0)
 	t.ok(jo.is_in(), "Jo got in")
-	t.eq([sam.state.floors.size(), sam.state.plans.size()], [1, 30 * 34 - 1 - 25], "")
+	t.eq([sam.state.floors.size(), sam.state.plans.size()], [laid + 1, 30 * 34 - laid - 1 - 25], "")
 	for field in ["floors", "walls", "plans", "wild", "people"]:
 		t.ok(jo.state[field] == sam.state[field], "%s is the same" % field)
 

@@ -1686,7 +1686,18 @@ static func _is_on_the_road(vehicle: Dictionary) -> bool:
 
 # Anyone else who's waiting to pull out lets the first one go. Cars in a car park are only traffic on the road.
 func _can_pull_out(vehicle: Dictionary) -> bool:
-	return _road_clear_at(vehicle, vehicle.x)
+	return _road_clear_at(vehicle, vehicle.x) and not _goes_over_the_cab(vehicle)
+
+
+# Whether Wal's cab is stopped too close in front for this one to be out in the lane, tail and all, before it gets there. Few
+# stop that close while a cab's about, but one that was there already can be, with the cab at Taxi.STAND because the rest of
+# the front's full. It waits till the cab's gone, unless it's already on its way out.
+func _goes_over_the_cab(vehicle: Dictionary) -> bool:
+	var state := _home().state
+	if vehicle.spot - vehicle.x > STRAIGHT_OUT or not Taxi.is_about(state):
+		return false
+	var ahead: float = vehicle.x - Taxi.stand_of(state).x
+	return ahead > 0.0 and ahead < STRAIGHT_OUT + turns_out(vehicle.kind, vehicle.bay != 0) + LENGTHS[vehicle.kind]
 
 
 # Whether it can come out onto the near lane at x, as for pulling out: nobody coming close behind it, or just in front.

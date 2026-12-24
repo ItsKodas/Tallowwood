@@ -942,7 +942,7 @@ func test_a_loaded_save_has_empty_spaces(t):
 
 # Someone walking about, for the news.
 func walker(id: int) -> Dictionary:
-	return {"id": id, "at": Vector2(20.5 + id % 50, 5.5 + id % 7), "facing": 1.0, "carries": "wood", "doing": "shopping", "seat": {}}
+	return {"id": id, "at": Vector2(20.5 + id % 50, 5.5 + id % 7), "facing": 1.0, "carries": "wood", "doing": "shopping", "seat": {}, "way": []}
 
 
 # The whole land under car park, as in test_car_parks' test_the_biggest_car_park_is_quick, with a car in every space and

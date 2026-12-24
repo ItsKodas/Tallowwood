@@ -268,8 +268,9 @@ func ordinary_shelves(since: Array, found: Array) -> void:
 
 func test_a_change_day_puts_big_finds_on_the_floor(t):
 	# Every small find found; six ordinary pieces on show; since is [2, 2, 2, 1, 1, 2], so slots 3 and 4 are the oldest and
-	# change first.
+	# change first. It's day 3, so all of them have been up a while: what only goes up tomorrow never changes tomorrow too.
 	on_land()
+	land.state.day = 3
 	var small := TownStock.FINDS.filter(func(item): return not TownStock.is_big(item))
 	ordinary_shelves([2, 2, 2, 1, 1, 2], small)
 	var before: Array = land.state.town.shown.duplicate()

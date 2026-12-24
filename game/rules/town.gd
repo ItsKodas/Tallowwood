@@ -91,9 +91,9 @@ const SHOWS := {
 	"rays": ["wireless", "valve_radio", "wireless", "valve_radio"],
 	# Two shelves on the north wall, then three floor spots.
 	"cols": ["day_pack", "hiking_pack", "camp_chair", "bunting", "canvas_awning"],
-	# Five shelves on the north wall and one on each side wall, a table, then a floor spot.
+	# Five shelves on the north wall and one on each side wall, a table, a floor spot, then a second shelf on the east wall.
 	"dots": ["radish_seeds", "lettuce_seeds", "tomato_seeds", "strawberry_runners", "pumpkin_seeds", "pineapple_tops", "seed_potatoes",
-		"pot_fern", "pot_frangipani"],
+		"pot_fern", "pot_frangipani", "wheat_seeds"],
 }
 # A display is two tiles long and one deep, like the radio's table.
 const DISPLAY := Vector2i(2, 1)
@@ -302,10 +302,13 @@ static func _make() -> Dictionary:
 	# What's on show on the street comes after every shop's own, so those keep their ids.
 	for one in ON_SHOW:
 		_add(out, next, one.what, one.cell, one.turn, {"on_show": true})
-	# Bert's moulds, on shelves of their own along his east wall, apart from his finds, which change. Last, so everything before
+	# Bert's moulds, on shelves of their own along his east wall, apart from his finds, which change. Late, so everything before
 	# keeps its id. They've no slot, so they come after his six in displays().
 	for one: Array in [["pickaxe_mould", 11], ["axe_mould", 13], ["scythe_mould", 8]]:
 		_add(out, next, "town_shelf", Vector2i(37, one[1]), 3, {"shop": "berts", "shows": one[0]})
+	# Dot's wheat seeds, on a shelf of their own south of the seed potatoes, where Ray's front never hides it. Last, for the
+	# same reason.
+	_add(out, next, "town_shelf", Vector2i(59, 12), 3, {"shop": "dots", "shows": "wheat_seeds"})
 	return out
 
 
