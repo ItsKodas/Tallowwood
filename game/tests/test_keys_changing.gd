@@ -61,12 +61,13 @@ func test_swap_mains_when_clean(t):
 
 func test_swap_that_would_clash_marks_instead(t):
 	_fresh()
-	var got := Keys.give("craft", 0, {"key": KEY_Q})
+	# Turn left is heard in build mode too, where Space is Back to me's, so it can't have Use ahead's.
+	var got := Keys.give("use_ahead", 0, {"key": KEY_Q})
 	t.eq(_main("turn_left"), {"key": KEY_Q}, "turn left stays on Q")
-	t.eq(_main("craft"), {"key": KEY_Q}, "craft is Q")
-	t.ok(got["clashing"].has("craft") and got["clashing"].has("turn_left"), "both reported")
+	t.eq(_main("use_ahead"), {"key": KEY_Q}, "use ahead is Q")
+	t.ok(got["clashing"].has("use_ahead") and got["clashing"].has("turn_left"), "both reported")
 	t.eq(got["moved"], [] as Array[String], "nothing moved")
-	t.eq(Keys.clashes(), [["craft", "turn_left"]], "one clash, sorted")
+	t.eq(Keys.clashes(), [["turn_left", "use_ahead"]], "one clash, sorted")
 	_done()
 
 

@@ -124,8 +124,8 @@ func test_which_notes_can_go(t):
 
 
 # Every row and every note at once, Town and an ambulance included, with long names and lots sold: it still fits. The notes
-# that can go go first, then what sold folds into one line, then the rows close up. The money, who's left, wages, the town's
-# news, Bert's line, how sore my back is and the button always stay.
+# that can go go first, then what sold folds into one line, then the rows close up, then all that sold is one line. The money,
+# who's left, wages, the town's news, Bert's line, how sore my back is and the button always stay.
 func test_everything_at_once_still_fits(t):
 	var tree: SceneTree = Engine.get_main_loop()
 	var smallest := Vector2(1090, 617)
@@ -160,7 +160,7 @@ func test_everything_at_once_still_fits(t):
 			t.ok(kept in words, "%s is still there with %d sold" % [kept, many_sold])
 		t.ok(card.find_children("", "ChunkyButton", true, false).size() == 1, "and the button to start the day")
 		if many_sold > 3:
-			t.ok(words.any(func(line): return line.ends_with("more things")), "the rest of what sold is one line")
+			t.ok(words.any(func(line): return line.ends_with("more things") or line.ends_with("things sold")), "the rest of what sold, or all of it, is one line")
 		card.free()
 	tree.root.content_scale_factor = was
 	await tree.process_frame
