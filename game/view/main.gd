@@ -3294,7 +3294,11 @@ func _what_now() -> Array:
 		if build.what in ["donation_box", Tills.BOX]:
 			if is_new_box(state, hands.usable()):
 				return _away_first(state, build, [{"words": CHOOSE_SELLS}])
-			var emptying := [{"words": "$%d in it. Click to empty it" % build.get("coins", 0) if build.get("coins", 0) > 0 or not build.get("notes", []).is_empty() else "Nothing in it yet"}]
+			var emptying := [{"words": "Nothing in it yet"}]
+			if build.get("coins", 0) > 0:
+				emptying = [{"words": "$%d in it. Click to empty it" % build.coins}]
+			elif not build.get("notes", []).is_empty():
+				emptying = [{"words": "Click to read the notes"}]
 			return _away_first(state, build, emptying) if build.what == Tills.BOX else emptying
 		if build.what == "bin":
 			if Homestead.has_waste(state.people[Session.me]):
