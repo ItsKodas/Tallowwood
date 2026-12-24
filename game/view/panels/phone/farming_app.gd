@@ -6,7 +6,7 @@ extends VBoxContainer
 
 const ORDERS := "Order seeds when we run low"
 const ORDERS_HOW := "About a week's worth from Dot's. Never tonight's wages, or more than half of what's left."
-const ORDERS_WAIT := "They won't order more till the seeds on their last pallet are cleared off it."
+const ORDERS_WAIT := "They won't order more till their last pallet's empty."
 const BOX := ["wwwwwwwww", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "w.......w", "wwwwwwwww"]
 const TICKED := ["wwwwwwwww", "w......gw", "w.....ggw", "w....gg.w", "wg..gg..w", "wgggg...w", "w.gg....w", "w.......w", "wwwwwwwww"]
 
