@@ -48,6 +48,9 @@ const BED_HEIGHTS := {"swag": 0.14, "bed": 0.42}
 const THROWN_UP := 0.9
 const SPINS := TAU
 const LIFTED_AT := 6.0
+# How fast I go when I'm nudged out of staff's way, and the longest that takes.
+const SLIDE_SPEED := 2.6
+const SLIDES_FOR := 1.0
 const LIES_IN := {"swag": 0.14, "bed": 0.42}
 # Into bed: walk round to a side that's free (see ToBed.way_in), sit on the edge, swing in and lie back (see Lying). Out the
 # same way, backwards. How long they sit on the edge, and how far from the middle towards the foot their hips are, lying in it.
@@ -77,6 +80,9 @@ var looks_out: Variant = null
 var hides_me := false
 # Which way I'm walked on without a key down, in tiles, as I dig along a tunnel. My keys always win. See DigHands.
 var walks_on := Vector2.ZERO
+# Where I'm being nudged to, and how much longer for at most.
+var _slides_to := Vector2.ZERO
+var _slides_for := 0.0
 # The way I last walked, and the way F goes by with my light out, which is that or the way I face. See Main._pick_f_way.
 var walked := 0.0
 var f_way := 0.0
@@ -1019,6 +1025,7 @@ static func pans() -> Vector2:
 
 func _walk(seconds: float) -> void:
 	if is_seated():
+		_slides_for = 0.0
 		# Whoever walked up to it lets go first, or they'd be straight off again.
 		var is_going := can_walk() and walking_keys() != Vector2.ZERO
 		_holds_on = _holds_on and is_going
@@ -1029,17 +1036,37 @@ func _walk(seconds: float) -> void:
 		spot = spot.move_toward(Walking.way_out(spot, blocked()), GET_OUT_SPEED * seconds)
 		return
 	if not can_walk():
+		_slide(seconds)
 		return
 	var keyed := walking_keys()
 	var direction := Iso.map_direction(keyed) if looks_out == null else Vector2(-keyed.y, keyed.x).rotated(looks_out)
 	if direction == Vector2.ZERO:
 		direction = walks_on
 	if direction == Vector2.ZERO:
+		_slide(seconds)
 		return
+	_slides_for = 0.0
 	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
 	walked = direction.angle()
 	if work == "" and not aims_light and looks_out == null:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))
+
+
+# Staff want where I'm standing, so I'm nudged over to here, unless I walk off first. See Idlers.
+func nudge(to: Vector2) -> void:
+	_slides_to = to
+	_slides_for = SLIDES_FOR
+
+
+func _slide(seconds: float) -> void:
+	if _slides_for <= 0.0:
+		return
+	_slides_for -= seconds
+	var off := _slides_to - spot
+	if off.length() < 0.02:
+		_slides_for = 0.0
+		return
+	spot = Walking.step(spot, off.normalized(), minf(seconds, off.length() / SLIDE_SPEED), blocked(), SLIDE_SPEED)
 
 
 # One more shape for whoever's waiting for theirs, and them dressed once they're all made.

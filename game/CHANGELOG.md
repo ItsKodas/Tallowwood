@@ -12,6 +12,8 @@ version, and the title screen says which one you've got.
 - Food stacks together whatever its age. A stack shows how long the first of it to go off has left, and taking some always takes
   the oldest first, from any of your stacks. Only the part that's gone off turns rotten. Food you made yourself still stacks
   apart from bought food.
+- Staff still make way for you at a till, but if you've stood there for 10 seconds without doing anything they'll nudge you a step
+  aside and get on with it. Moving, serving or making something keeps your spot.
 
 ## 0.14.0 (24 December 2026)
 

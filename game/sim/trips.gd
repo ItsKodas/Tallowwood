@@ -504,7 +504,7 @@ func _is_player_at(build: Dictionary) -> bool:
 	var home := _home()
 	var area := Plot.area(build)
 	for name in home.state.people:
-		if home.state.people[name].get("here", false) and home.has_spot(name) and Plot.far_from(home.spot_of(name), area) <= Staff.AT_STORAGE:
+		if home.state.people[name].get("here", false) and home.has_spot(name) and not home.idlers.is_idle(name) and Plot.far_from(home.spot_of(name), area) <= Staff.AT_STORAGE:
 			return true
 	return false
 
