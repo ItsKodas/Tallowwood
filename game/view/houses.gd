@@ -231,7 +231,6 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
 	# choosing in build mode, or there'd be no roof to look at.
-	_line_roofs()
 	# In first person I'm in the room, so all of it's there round me.
 	var is_whole := Iso.eyes != null or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
 	if is_whole:
@@ -256,6 +255,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_fill()
 	elif _roofs_day != _state.get("day", 0):
 		_age_roofs()
+	_line_roofs()
 	for edge in _doors:
 		var door: Dictionary = _doors[edge]
 		var middle := Edges.middle(edge)

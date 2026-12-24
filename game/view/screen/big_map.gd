@@ -329,7 +329,7 @@ func step(delta: float) -> void:
 		if _step < _furthest():
 			_set_tile()
 		_paint_mine()
-	var from := [eye, tile, window]
+	var from := [eye, tile, window, ConsoleCommands.is_fine]
 	_until_drawn -= delta
 	_is_still = place == Town.STOP and _step == 0 and _until_drawn > 0.0 and from == _drawn_from
 	if not _is_still:
