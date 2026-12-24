@@ -14,6 +14,8 @@ version, and the title screen says which one you've got.
 - New Farming app on the phone. Drag out fields on the map and pick what grows in each: anything that's needed, one crop, an even
   mix, or leave it alone. Farmhands dig, plant, water and pick there. It says about how much a field gives and what's in the way.
 - Tick "Order seeds when we run low" in the app and staff order from Dot's by themselves. It starts off.
+- Farmhands take the harvest to kitchens that need it first, then shops that sell it, then storage, and they carry proper armfuls.
+  One keeps about 150 tiles going. A big garden empties a tank in a few days without rain, so put a pond in.
 - Dug soil with nothing in it wears away. The rows flatten, then grass comes through, then it's ordinary ground again. Rough soil
   needs the hoe before you can plant it.
 
