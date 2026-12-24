@@ -442,6 +442,8 @@ func _lift(tip: Control) -> void:
 	var window := tip.get_window()
 	if _under < 0 or _under >= slots.size() or window == get_window():
 		return
+	# Longer words can take one past the right edge.
+	window.position.x = clampi(window.position.x, 0, maxi(floori(get_viewport_rect().size.x) - window.size.x, 0))
 	var slot_top := floori(global_rect_of(_under).position.y)
 	var top := slot_top if tips_above == null else mini(slot_top, floori(tips_above.global_position.y))
 	if window.position.y < slot_top and window.position.y + window.size.y > top - TIP_GAP:
