@@ -727,7 +727,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Plumbing",
         icon: "find_hand_pump",
         steps: [
-          { name: "Pipes", opens: "Hot and cold in every room", gives: ["Copper pipes", "Hot tap", "Drain"] },
+          { name: "Pipes", opens: "Hot and cold in every room", gives: ["Copper pipes", "Tap", "Drain"] },
           { name: "Bathrooms", opens: "One for each room", gives: ["Bath", "Shower screen", "Basin", "Mirror"] },
           { name: "Hot water", opens: "Boiler, then solar", gives: ["Boiler", "Solar water heater", "Hot tap"], needs: "Laundry" },
           { name: "Tiles", opens: "Fire your own", gives: ["Tile kiln", "Wall tiles", "Patterned tiles"], needs: "Beach day" },
