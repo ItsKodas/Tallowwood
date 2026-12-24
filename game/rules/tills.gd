@@ -26,6 +26,11 @@ static func is_box(build: Dictionary) -> bool:
 	return build.get("what", "") == BOX
 
 
+# One people put money in, an honesty box or a donation box: it's emptied into the wallet every night.
+static func has_money(build: Dictionary) -> bool:
+	return build.get("what", "") in [BOX, "donation_box"]
+
+
 # A list of just these, with neither chip on.
 static func only(items: Array) -> Dictionary:
 	return {"items": items.duplicate(), "every_dish": false, "everything": false, "is_open": true}

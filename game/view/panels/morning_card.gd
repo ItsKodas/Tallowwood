@@ -22,6 +22,7 @@ const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
 const MORE_SOLD := "%d more things"
+const ALL_SOLD := "%d things sold"
 const SIGN_BROUGHT := "The sign brought in %d %s."
 const BOARDS_SOLD := "The menu boards sold %s."
 const LET_DOWN := "%d %s found the sign's %s gone."
@@ -51,7 +52,7 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 
 
 # Always fits the smallest window. When it's too tall: the notes that can go, least useful first (DROPS); then what sold folds
-# into one line past the first FOLDS_TO; then the rows close up; then what sold folds down to one row. The money, the notes in
+# into one line past the first FOLDS_TO; then the rows close up; then what sold folds down to one line for the lot. The money, the notes in
 # KEEPS, the sore back and the button always stay.
 func _ready() -> void:
 	if _report.is_empty():
@@ -68,7 +69,7 @@ func _ready() -> void:
 			sold = mini(sold, _report.sold.size() - 1) - 1
 		elif gap > TIGHT_GAP:
 			gap = TIGHT_GAP
-		elif sold > 1 and _report.sold.size() > 2:
+		elif sold > 0 and _report.sold.size() > 2:
 			sold = mini(sold, _report.sold.size() - 1) - 1
 		else:
 			break
@@ -110,7 +111,10 @@ func _rows(gone: Array, sold: int) -> Array:
 		var rest: Array = items.slice(sold).map(func(item): return report.sold[item])
 		var many: int = rest.reduce(func(sum, line): return sum + line.many, 0)
 		var paid: int = rest.reduce(func(sum, line): return sum + line.paid, 0)
-		rows.append(_line([{"icon": "coin"}, {"words": MORE_SOLD % many}], "$%d" % paid))
+		rows.append(_line([{"icon": "coin"}, {"words": (MORE_SOLD if sold > 0 else ALL_SOLD) % many}], "$%d" % paid))
+	# What visitors left in donation boxes, whoever emptied them.
+	if report.get("donated", 0) > 0:
+		rows.append(_line([{"icon": "coin"}, {"words": "Donations"}], "$%d" % report.donated))
 	# More can come back for what was called off than was spent.
 	var spent: int = report.get("spent", 0)
 	if spent != 0:

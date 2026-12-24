@@ -892,8 +892,8 @@ func change(what: Dictionary) -> void:
 	# Zones grow or go after the build, so everyone has the build before the zone change it caused.
 	if what.do == "build" and zoning != null:
 		zoning.after_build(was, what.id)
-	# An honesty box taken down, or made something else: what was in it goes into the wallet, not into thin air.
-	if what.do == "build" and was is Dictionary and Tills.is_box(was) and was.get("coins", 0) > 0 and not (what.build is Dictionary and Tills.is_box(what.build)):
+	# An honesty or donation box taken down, or made something else: what was in it goes into the wallet, not into thin air.
+	if what.do == "build" and was is Dictionary and Tills.has_money(was) and was.get("coins", 0) > 0 and not (what.build is Dictionary and Tills.has_money(what.build)):
 		change({"do": "money", "money": state.money + was.coins})
 	if shifts != null:
 		shifts.after_change(what, was)
@@ -2097,14 +2097,14 @@ static func has_of(in_state: Dictionary, name: String, spot: Vector2, item: Stri
 		func(sum, id): return sum + Bag.count(in_state.builds[id].slots, item), Carry.count(in_state.people[name], item))
 
 
-# Today's profit or loss so far: the money made since dawn, and what's in the honesty boxes (swept up every night, so it's
-# all today's), less what today's staff will be paid tonight for their hours so far. At the end of the day it's near the
-# profit on the morning card. The wages are worked out from the shifts, so changing one moves it, as hiring and letting
+# Today's profit or loss so far: the money made since dawn, and what's in the honesty and donation boxes (swept up every
+# night, so it's all today's), less what today's staff will be paid tonight for their hours so far. At the end of the day
+# it's near the profit on the morning card. The wages are worked out from the shifts, so changing one moves it, as hiring and letting
 # someone go do.
 static func profit_today(in_state: Dictionary) -> int:
 	var in_boxes := 0
 	for build: Dictionary in in_state.get("builds", {}).values():
-		if Tills.is_box(build):
+		if Tills.has_money(build):
 			in_boxes += int(build.get("coins", 0))
 	return int(in_state.money) + in_boxes - int(in_state.get("money_at_dawn", in_state.money)) - Staff.cost_so_far(in_state)
 
@@ -2136,7 +2136,7 @@ func _place(name: String, build: Dictionary) -> String:
 	build.left = Things.BUILDS[what].hits
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
-	if what == "donation_box" or what == Tills.BOX:
+	if Tills.has_money(build):
 		build.merge({"coins": 0, "notes": []})
 	if RadioDial.is_radio(what):
 		build.merge(RadioDial.fields({}))
@@ -2834,7 +2834,7 @@ func _till_news(name: String, ids: Array) -> String:
 
 
 func _empty_box(name: String, id: int) -> String:
-	if not state.builds.has(id) or not state.builds[id].what in ["donation_box", Tills.BOX] or state.builds[id].left > 0:
+	if not state.builds.has(id) or not Tills.has_money(state.builds[id]) or state.builds[id].left > 0:
 		return GONE
 	var off := why_not_reach(name, state.builds[id])
 	if off != "":
@@ -3403,12 +3403,12 @@ func pay_town(amount: int) -> void:
 	change({"do": "money", "money": state.money - amount})
 
 
-# What's in the honesty boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
+# What's in the honesty and donation boxes goes into the wallet at the end of the day; the notes stay. Gives how much.
 func _sweep_boxes() -> int:
 	var swept := 0
 	for id in state.builds.keys():
 		var coins: int = state.builds[id].get("coins", 0)
-		if Tills.is_box(state.builds[id]) and coins > 0:
+		if Tills.has_money(state.builds[id]) and coins > 0:
 			set_build(id, {"coins": 0})
 			swept += coins
 	if swept > 0:
@@ -3647,7 +3647,7 @@ func end_day() -> void:
 		var told: Dictionary = state.town.duplicate(true)
 		told.told = true
 		change({"do": "town", "town": told})
-	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0)
+	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0) + today.get("donated", 0)
 	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - today.get("lease", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	report.erase("rode_home")

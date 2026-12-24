@@ -35,6 +35,8 @@ version, and the title screen says which one you've got.
 
 **Around the stop**
 
+- Donation boxes empty into your money at the end of each day, the same as honesty boxes. The morning card shows what visitors left,
+  and any notes stay in the box to read. Taking one down no longer loses the coins in it.
 - Doors open for customers and staff who are going through them, and stay shut for anyone just walking past.
 
 ## 0.13.0 (23 December 2026)

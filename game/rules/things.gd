@@ -444,10 +444,10 @@ const BUILDS := {
 		"about": "Every colour there is. They don't come any rarer."},
 	"donation_box": {"name": "Donation box", "in": "Comforts", "tab": "Shopfront", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
-		"about": "Visitors who liked the stop leave a few coins. Click it to empty it."},
+		"about": "Visitors who liked the stop leave a few coins. The coins go into your money each night, or when you click it."},
 	"honesty_box": {"name": "Honesty box", "in": "Selling", "tab": "Shopfront", "cost": {"wood": 4}, "hits": 2, "size": Vector2i(1, 1),
 		"foot": Vector2(0.36, 0.36),
-		"about": "Drivers pay here when nobody's serving. Click it to empty it."},
+		"about": "Drivers pay here when nobody's serving. The coins go into your money each night, or when you click it."},
 	# Two on each side, facing the table. across is how far each seat is from the middle, turned which way it faces.
 	"picnic_table": {"name": "Picnic table", "in": "Comforts", "tab": "Seats", "cost": {"wood": 6}, "hits": 3, "size": Vector2i(2, 2), "foot": Vector2(1.8, 0.8),
 		"seats": [-0.45, 0.45, -0.45, 0.45], "across": [0.62, 0.62, -0.62, -0.62], "turned": [false, false, true, true], "has_back": true,
