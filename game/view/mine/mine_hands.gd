@@ -175,7 +175,7 @@ func _on_thing() -> Dictionary:
 		return {}
 	var all := things(Session.state, Session.me, _folks.spot)
 	for which: String in all:
-		if _is_on(line, all[which], ON_IT * (1.8 if which in ["cart", "ride", "wheel"] else 1.0)):
+		if _is_on(line, all[which], ON_IT * (1.8 if which in ["cart", "wheel"] else 1.4 if which == "ride" else 1.0)):
 			return {which: true}
 	var lanterns := Lanterns.all(Session.state)
 	for cell in Lanterns.around(Session.state, _folks.spot, Homestead.REACH + 2.0):
@@ -219,13 +219,18 @@ func _thing_words(now: Dictionary) -> String:
 	return LIGHT_LAMP if now.has("lamp") else LOOK_IN_CART if now.has("cart") else ""
 
 
+# Whether it's the ore cart, and I'm in it already.
+func _is_waiting(now: Dictionary) -> bool:
+	return now.has("ride") and Session.me in Session.state.mine.ride.get(Landings.at(Session.state, _folks.spot), {}).get("by", [])
+
+
 # What getting in the cart by me does.
 func _ride_words() -> String:
 	var state := Session.state
 	var from := Landings.at(state, _folks.spot)
 	var ride: Dictionary = state.mine.ride.get(from, {})
 	if not ride.is_empty():
-		return Landings.WAITING if Session.me in ride.by else Landings.HOP_IN % [TownWords.names(ride.by), Landings.called(state, ride.to)]
+		return Landings.HOP_IN % [TownWords.names(ride.by), Landings.called(state, ride.to)]
 	var stops := Landings.stops(state)
 	if stops.size() < 2:
 		return Landings.LOOKS
@@ -352,8 +357,10 @@ func hint() -> Array:
 	var by_f := _f_hint(now)
 	var on := _on_thing()
 	if not on.is_empty() and _is_thing_near(on):
+		if _is_waiting(on):
+			return [{"words": Landings.WAITING}]
 		# What the mouse is right on is what a click's for. F does the same thing or another.
-		var clicks := [{"words": CLICK_TO % _thing_words(on).left(1).to_lower() + _thing_words(on).substr(1)}]
+		var clicks := [{"words": Winding.TURN_IT if on.has("wheel") else CLICK_TO % _thing_words(on).left(1).to_lower() + _thing_words(on).substr(1)}]
 		var is_same: bool = now.has(on.keys()[0]) and now.get("lantern") == on.get("lantern")
 		return clicks if is_same or by_f.is_empty() or not by_f[0].has("key") else clicks + by_f
 	var by_click := _click_hint()
@@ -368,6 +375,8 @@ func hint() -> Array:
 
 # What F does, or what's wanted before it can.
 func _f_hint(now: Dictionary) -> Array:
+	if _is_waiting(now):
+		return [{"words": Landings.WAITING}]
 	if _thing_words(now) != "":
 		return [Keys.part("use_facing"), {"words": _thing_words(now)}]
 	var first := _first if _first != Mine.NOWHERE else _one_ahead()
@@ -417,6 +426,9 @@ func _click_hint() -> Array:
 func _landing() -> Dictionary:
 	var at: Variant = _at()
 	if at == null or _folks.held != Landings.PLANK or not Mine.is_underground(at) or not Mine.is_floor(Vector2i(at.floor())):
+		return {}
+	# With planks left over from the one that's here, nobody means another.
+	if Landings.over(Session.state, Vector2i(at.floor()), 1) != Mine.NOWHERE:
 		return {}
 	var bag: Dictionary = Session.state.people[Session.me]
 	var count := func(item: String) -> int: return Carry.count(bag, item)

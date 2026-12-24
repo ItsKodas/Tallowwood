@@ -67,8 +67,10 @@ func _show(piece: Vector2i) -> void:
 	var pale := Blocks.new()
 	var old: Dictionary = Session.state.get("mine", {}).get("old", {})
 	var luck := RandomNumberGenerator.new()
+	var all := Landings.all(Session.state)
 	for cell in HillLook.tiles_of(piece):
-		if not old.has(cell):
+		# A landing's deck is laid over whatever was there.
+		if not old.has(cell) or not all.is_empty() and Landings.over(Session.state, cell) != Mine.NOWHERE:
 			continue
 		luck.seed = Hill.count_of(cell)
 		var out := Plot.SIDES[old[cell].y]
@@ -101,6 +103,18 @@ func _show(piece: Vector2i) -> void:
 		if pale.size() > 0:
 			_pieces[piece].add_child(pale.node(_paint()))
 		add_child(_pieces[piece])
+
+
+# A landing's been built over some of it.
+func heard(change: Dictionary) -> void:
+	if change.field != "landings" or not change.has("key") or change.value == null:
+		return
+	var again := {}
+	for cell in Plot.cells(Landings.rect_of(change.key, change.value)):
+		again[HillLook.piece_of(cell)] = true
+	for piece: Vector2i in again:
+		if _pieces.has(piece):
+			_show(piece)
 
 
 static func _paint() -> ShaderMaterial:

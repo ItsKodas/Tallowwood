@@ -120,7 +120,8 @@ func arrive(us: Array) -> void:
 		paint.set_shader_parameter("drifts", Vector2(luck.randf(), luck.randf()))
 	hill.arrive(us)
 	_is_planted = false
-	_go_dark(0.0)
+	# Off the ore cart it's dark from the first, or there'd be the grass on top of the hill as the fade lifts.
+	_go_dark(1.0 if not us.is_empty() and Mine.is_underground(us[0]) else 0.0)
 	_move_plants()
 	lanterns.arrive()
 	fallen.catch_up()
@@ -166,6 +167,7 @@ func shine(spot: Vector2, facing: float, is_on: bool) -> void:
 func heard(change: Dictionary) -> void:
 	hill.heard(change)
 	deposits.heard(change)
+	old.heard(change)
 	if visible:
 		fallen.heard(change)
 		if change.field == "lamp":

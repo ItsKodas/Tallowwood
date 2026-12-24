@@ -310,13 +310,19 @@ static func way_out(spot: Vector2, to := NOWHERE) -> Vector2i:
 	var here := Vector2i(spot.floor())
 	if not is_underground(spot) or steps_to_stop(here) >= FAR:
 		return NOWHERE
-	var best := to if to != NOWHERE and steps_to_stop(to) < steps_to_stop(here) and has_room_to(spot, to) else here
+	var best := to if to != NOWHERE and _is_on_the_way(here, to) and has_room_to(spot, to) else here
 	var next := best
 	for i in LOOKS_ALONG:
 		next = _next_out(next)
 		if has_room_to(spot, next):
 			best = next
 	return best
+
+
+# Whether going by one tile's about as short a way to the nearest stop from another as there is. Past halfway between two stops the one behind is still in
+# plain sight and only a few steps off, and nobody should be sent back to it.
+static func _is_on_the_way(here: Vector2i, to: Vector2i) -> bool:
+	return steps_to_stop(to) < steps_to_stop(here) and absi(to.x - here.x) + absi(to.y - here.y) + steps_to_stop(to) <= steps_to_stop(here) + 2
 
 
 # The tile beside this one that's a step nearer out, and past the mouth, the first of the yard.

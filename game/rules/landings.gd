@@ -35,6 +35,7 @@ const NO_LANDINGS := "The ore cart goes to any landing. Clear a space 4 by 3 a g
 const TAKES := "A landing takes %d planks and %d bars of any metal." % [PLANKS, BARS]
 const NEEDS_SPACE := "A landing needs a clear space 4 by 3."
 const TOO_NEAR := "Too close to %s. Go at least %d m on."
+const LIT_ALREADY := "There's a lamp here already."
 const IN_WINDING := "The cart will stop here once the wheel's turned. No need for a landing."
 const ENOUGH := "The mine's got all %d landings it can hold." % MOST
 const BUILD := "Click to build a landing here"
@@ -44,7 +45,7 @@ const RIDES := "Ride the ore cart to %s"
 const RIDE_TO := "Ride the ore cart"
 const LOOKS := "Look at the ore cart"
 const HOP_IN := "Hop in with %s, to %s"
-const WAITING := "Waiting a moment for the others"
+const WAITING := "Waiting for the others. Walk off to stay here"
 const NEXT_STOP := "The ore cart. Next stop: %s."
 
 
@@ -79,11 +80,29 @@ static func lamp_on(first: Vector2i, way: int) -> Vector2:
 	return Vector2(first) + (Vector2(3.7, 0.3) if way == 0 else Vector2(0.3, 0.3))
 
 
-# The one someone's near enough to get into, or Mine.NOWHERE.
+# Its bench, along the back.
+static func bench_on(first: Vector2i, way: int) -> Rect2:
+	return Rect2(Vector2(first) + (Vector2(1.15, 0.16) if way == 0 else Vector2(0.16, 1.15)), Vector2(1.5, 0.4) if way == 0 else Vector2(0.4, 1.5))
+
+
+# The nearest one someone's close enough to get into, or Mine.NOWHERE.
 static func at(state: Dictionary, spot: Vector2, within := GETS_IN) -> Vector2i:
+	var best := Mine.NOWHERE
+	var least := within
 	for stop in stops(state):
-		if cart_at(state, stop).distance_to(spot) <= within:
-			return stop
+		var far := cart_at(state, stop).distance_to(spot)
+		if far <= least:
+			least = far
+			best = stop
+	return best
+
+
+# The landing with a tile in it, or Mine.NOWHERE.
+static func over(state: Dictionary, cell: Vector2i, grown := 0) -> Vector2i:
+	var landings := all(state)
+	for first: Vector2i in landings:
+		if rect_of(first, landings[first]).grow(grown).has_point(cell):
+			return first
 	return Mine.NOWHERE
 
 
@@ -183,17 +202,19 @@ static func tiles_of(landings: Dictionary) -> Array[Vector2i]:
 	return out
 
 
-# Spots to step out at, each a person's width from the next: round the cart, on the deck and off it.
+# Spots to step out at, each a person's width from the next: round the cart, and clear of the bench.
 static func steps_out_at(state: Dictionary, stop: Vector2i, i: int) -> Vector2:
 	if stop == MOUTH:
 		return Vector2(44.2 + (i % 4) * 0.8, 52.7 + (i / 4) * 0.8)
-	var rect := rect_of(stop, all(state).get(stop, 0))
+	var way: int = all(state).get(stop, 0)
+	var rect := rect_of(stop, way)
+	var bench := Rect2() if way == WINDING else bench_on(stop, way).grow(0.1)
 	var cart := cart_at(state, stop)
 	var spots: Array[Vector2] = []
 	for y in rect.size.y * 5 / 4:
 		for x in rect.size.x * 5 / 4:
 			var spot := Vector2(rect.position) + Vector2(0.4 + x * 0.8, 0.4 + y * 0.8)
-			if not Mine.is_in_shaft(Vector2i(spot.floor())) and absf(spot.x - cart.x) + absf(spot.y - cart.y) > 0.9:
+			if not Mine.is_in_shaft(Vector2i(spot.floor())) and absf(spot.x - cart.x) + absf(spot.y - cart.y) > 0.9 and not bench.has_point(spot):
 				spots.append(spot)
 	spots.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_to(cart) < b.distance_to(cart))
 	return spots[i % spots.size()]

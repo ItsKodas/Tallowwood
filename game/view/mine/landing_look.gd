@@ -18,9 +18,12 @@ const HALO := Color("ff9a40") * 0.3
 const HALO_WIDE := 1.5
 const LAMP := Color(6.0, 4.0, 1.9)
 const LAMP_HIGH := 1.3
+# There are eight of these in the one room, so each is a good bit softer and whiter.
+const WINDING_LAMP := Color(1.9, 1.55, 1.1)
 # The winding house: its old timber, its wheel, the rope and the hole.
-const OLD: Array[Color] = [Color("7d6450"), Color("6a5444"), Color("91765e")]
-const RIM: Array[Color] = [Color("9a5b3f"), Color("7f4a36")]
+const OLD: Array[Color] = [Color("8d8a86"), Color("74726f"), Color("a19d97")]
+# Bare grey iron, or it's lost against The Rust.
+const RIM: Array[Color] = [Color("949ea9"), Color("6f7883")]
 const ROPE := Color("b8a07a")
 const HOLE := Color("0c0a10")
 const AXLE_HIGH := 1.28
@@ -54,6 +57,8 @@ func _init(hill: HillLook) -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = preload("res://view/mine/mark.gdshader")
 	paint.set_shader_parameter("over", DigLook.MARK_OVER)
+	# It's there for good, so all of where it goes shows, lit or not.
+	paint.set_shader_parameter("least", 0.35)
 	_ghost.material_override = paint
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.visible = false
@@ -100,6 +105,10 @@ func _shows(first: Vector2i, way: int) -> bool:
 
 # Something in state.mine changed.
 func heard(change: Dictionary) -> void:
+	if change.field == "ride" and change.get("did", "") == "sets_off":
+		var cart := Landings.cart_at(Session.state, change.key)
+		for side: float in [-0.7, 0.7]:
+			_burst(Sparks.dust(DigLook.DUST[Hill.CRUMBLY], 8, 0.5), Vector3(cart.x + side, 0.15, cart.y))
 	if not change.field in ["landings", "winding"]:
 		return
 	catch_up()
@@ -149,7 +158,7 @@ func lights() -> Array:
 	if _winding != null:
 		for i in _lamps.size():
 			var at := _winding.position + _lamps[i].position
-			out.append({"at": Vector3(at.x, minf(at.y, LAMP_HIGH), at.z), "reach": Winding.LAMP_REACH, "color": LAMP * 0.7})
+			out.append({"at": Vector3(at.x, minf(at.y, LAMP_HIGH), at.z), "reach": Winding.LAMP_REACH, "color": WINDING_LAMP})
 	return out
 
 

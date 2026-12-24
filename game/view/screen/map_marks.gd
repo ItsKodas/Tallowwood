@@ -237,10 +237,16 @@ func _places_on(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Array:
 	var out := []
 	if map.place == Mine.IN_MINE:
 		out.append(_way_out(map, me, dots))
-		if map.tile >= MineMap.SHAPES_FROM:
+		var is_near := map.tile >= MineMap.SHAPES_FROM
+		if is_near or not Landings.all(Session.state).is_empty() or Winding.is_found(Session.state):
 			var taken: Array[Rect2] = [out[0].rect]
 			for stop in Landings.stops(Session.state):
+				if stop == Landings.MOUTH and not is_near:
+					continue
 				var name := Landings.called(Session.state, stop)
+				# From further out there's only room for which one it is.
+				if not is_near:
+					name = name.trim_prefix("landing ")
 				var one := _by(map, Mine.RANK if stop == Landings.MOUTH else Rect2(Landings.rect_of(stop, Landings.all(Session.state)[stop])).get_center(),
 					_parts("Taxi", "taxi") if stop == Landings.MOUTH else _parts(name.left(1).to_upper() + name.substr(1)), dots, taken)
 				if not one.is_empty():
