@@ -520,13 +520,15 @@ func spoil() -> int:
 				var slot: Variant = slots[i]
 				if slot == null or not Ages.by_nights(slot.item):
 					continue
-				if is_fridge and Ages.day_of(slot) >= Ages.today:
+				var gone: int = slot.count
+				if is_fridge:
+					gone = Bag.lots_of(slot).reduce(func(sum, lot): return sum + (lot.count if Ages.day_of(lot) < Ages.today else 0), 0)
 					if not slot.has("day"):
 						slots[i] = slot.merged({"day": Ages.today})
 						changed = true
-					continue
-				rotted += Ageing.rot(slots, i)
-				changed = true
+				if gone > 0:
+					rotted += Ageing.rot(slots, i, gone)
+					changed = true
 			if changed:
 				home.set_build(id, {"slots": slots})
 		if build.get("ticket") != null:
@@ -539,7 +541,7 @@ func spoil() -> int:
 			var row: Array = carry.get(list, [])
 			for i in row.size():
 				if row[i] != null and Ages.by_nights(row[i].item):
-					rotted += Ageing.rot(row, i)
+					rotted += Ageing.rot(row, i, row[i].count)
 					turned = true
 		if turned:
 			home.set_carried(name, carry)

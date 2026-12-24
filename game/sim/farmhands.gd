@@ -108,10 +108,9 @@ func _store_now(walker: Dictionary) -> void:
 		return
 	var zone := Staff.works_in(home.state, one)
 	for item: String in _held(walker):
-		var like := Trips.like_of(walker.loads, item)
 		var places := _places_for(walker, zone, item, _held(walker)[item])
 		for place: Array in places.shares + places.rest:
-			_put_in(walker, place[0], item, place[1], like)
+			_put_in(walker, place[0], item, place[1], Trips.like_of(walker.loads, item))
 
 
 # Up to this many off what they hold and into this storage. Gives how many went in.
@@ -759,12 +758,7 @@ func _has_room(walker: Dictionary, zone: int, item: String) -> bool:
 
 
 static func _unload(walker: Dictionary, item: String, many: int) -> void:
-	for load: Dictionary in walker.loads:
-		if many > 0 and load.item == item:
-			var off := mini(many, load.many)
-			load.many -= off
-			many -= off
-	walker.loads = walker.loads.filter(func(load): return load.many > 0)
+	Trips._unload(walker, item, many, 0)
 
 
 # Within reach of it, and not through a wall.

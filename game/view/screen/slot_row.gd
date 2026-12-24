@@ -34,6 +34,8 @@ const FLAME_CORE_PIXELS := [Vector2i(1, 2), Vector2i(1, 3)]
 const FAINT_ALPHA := 0.5
 # Between the slots and a tip right above them.
 const TIP_GAP := 2
+# Over a stack with food of more than one age in it, whose bar is for what goes off first.
+const MIXED := "First to go: %d. The rest last longer."
 # The wisp over hot food: pale and a little see-through.
 const WISP := Color(0.94, 0.93, 0.9, 0.8)
 
@@ -427,7 +429,11 @@ func left_under() -> Dictionary:
 	if stack == null or not Ages.is_food(stack.item):
 		return {}
 	var left := Hot.plate_left(warm) if Dishes.is_hot(stack.item) and not warm.is_empty() else Ages.left(stack, place, in_shop)
-	return {} if left.is_empty() else left.merged({"name": Things.ITEMS[stack.item].name})
+	if left.is_empty():
+		return {}
+	if stack.has("more"):
+		left.advice = MIXED % Bag.lots_of(stack)[0].count
+	return left.merged({"name": Things.ITEMS[stack.item].name})
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

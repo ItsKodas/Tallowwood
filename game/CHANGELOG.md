@@ -9,6 +9,9 @@ version, and the title screen says which one you've got.
   friend had played yet, used to stay closed until you opened Invite friends. Invite only stays how you left it.
 - The first-days guide has a step on stockpiles, after your first sale: build one, choose what goes in it and fill it up. Guides
   already going carry on from where they are.
+- Food stacks together whatever its age. A stack shows how long the first of it to go off has left, and taking some always takes
+  the oldest first, from any of your stacks. Only the part that's gone off turns rotten. Food you made yourself still stacks
+  apart from bought food.
 
 ## 0.14.0 (24 December 2026)
 
