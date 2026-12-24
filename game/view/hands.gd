@@ -174,6 +174,8 @@ var drafting: Drafting
 var ground_under: Callable
 # Swinging at something, or picking it by hand, which turns me to it. It's still so between one swing and the next.
 var is_at_it := false
+# The bench crafting was opened by clicking, or 0: with two in reach, that one's meant.
+var bench_clicked := 0
 # What the line through each place was found to meet this frame: {pointer: [[id, far, is_ground]]}.
 var _hits := {}
 var _hits_frame := -1
@@ -807,6 +809,10 @@ func point_out_front() -> void:
 func bench_beside() -> int:
 	if _folks.is_away():
 		return 0
+	# The one I clicked, for as long as I'm by it.
+	var clicked: Variant = Session.state.builds.get(bench_clicked)
+	if clicked is Dictionary and clicked.left <= 0 and Things.BUILDS[clicked.what].get("makes", false) and _why_not_reach(clicked) == "":
+		return bench_clicked
 	var best := 0
 	var least := INF
 	for id in Session.state.builds:

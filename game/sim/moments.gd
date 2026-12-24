@@ -123,7 +123,7 @@ func _note_mine(what: Dictionary, by: Variant) -> void:
 		"collected":
 			for one: String in what.paid:
 				for item: String in what.paid[one]:
-					if item == MineState.ORE:
+					if item in Deposits.ORES.values():
 						_count("ore", one, what.paid[one][item])
 					elif not ThunderEggs.about(item).is_empty():
 						_once("egg", one, item)

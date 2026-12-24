@@ -41,11 +41,11 @@ static var _painted: ShaderMaterial
 var _drawn := {}
 
 
-# How many lumps are left of a rock that's been hit this often, or -1 while it's whole.
+# How many lumps are left of a rock that's had this much done to it (see Picks), or -1 while it's whole.
 static func lumps_left(hits: int) -> int:
-	if hits < Hill.CRACKS_AFTER:
+	if hits < Picks.CRACKED:
 		return -1
-	var share := float(hits - Hill.CRACKS_AFTER) / (Hill.SWINGS[Hill.FALLEN] - Hill.CRACKS_AFTER)
+	var share := float(hits - Picks.CRACKED) / (Picks.WHOLE - Picks.CRACKED)
 	return clampi(ceili(LUMPS.size() * (1.0 - share)), 1, LUMPS.size())
 
 

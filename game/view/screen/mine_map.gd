@@ -27,6 +27,9 @@ const UNLIT := Color("5b6a78")
 const PIT := Color("2f2848")
 # Copper ore, as deposit.gdshader has it: most of it, along its edges, and where it's bare metal.
 const ORE := Color("5fae8c")
+const IRON := Color("8f93ad")
+const IRON_EDGE := Color("4f5268")
+const IRON_BRIGHT := Color("d2693a")
 const ORE_EDGE := Color("336659")
 const ORE_BRIGHT := Color("e09a62")
 # From this many dots across, a deposit has a dark edge round it.
@@ -163,7 +166,7 @@ func show_from(first: Vector2, dots: Vector2i, tile: float) -> void:
 	var lumps := Mine.deposits().map(func(one: Vector2i) -> Array:
 		var work := Splitting.at(state, one)
 		return [one, work.is_down, work.gives])
-	var now := [first, dots, tile, _hill, lit, lumps, Mine.changes if MineXray.is_on else -1]
+	var now := [first, dots, tile, _hill, lit, lumps, Landings.all(Session.state).size(), Winding.of(Session.state).size(), Mine.changes if MineXray.is_on else -1]
 	if now == _drawn:
 		return
 	_drawn = now
@@ -288,6 +291,20 @@ func _draw_inside(seen: Rect2) -> void:
 		if seen.intersects(tiles):
 			var picture := _lump(first)
 			_things.draw_texture(picture, (tiles.get_center() * _tile - picture.get_size() / 2.0).round())
+	var landings := Landings.all(Session.state)
+	for landing: Vector2i in landings:
+		if landings[landing] != Landings.WINDING:
+			var deck := Rect2(Landings.rect_of(landing, landings[landing]))
+			if seen.intersects(deck):
+				_box(deck.get_center(), deck.size, BigMap.INK)
+				_box(deck.get_center(), deck.size - Vector2.ONE * 0.4, LandingLook.PLANKS[1])
+				_box(Landings.cart_on(landing, landings[landing]), Vector2.ONE * 1.1, YardLook.RUST[1])
+	var winding := Winding.of(Session.state)
+	if winding.has("at"):
+		var shaft := Rect2(Winding.shaft_of(winding.at))
+		if seen.intersects(shaft):
+			_box(shaft.get_center(), shaft.size + Vector2.ONE * 0.4, TIMBER)
+			_box(shaft.get_center(), shaft.size - Vector2.ONE * 0.4, BigMap.INK)
 	var lanterns := Lanterns.all(Session.state)
 	for cell: Vector2i in lanterns:
 		if seen.has_point(cell) and Mine.is_floor(cell):
@@ -308,11 +325,13 @@ func _lump(first: Vector2i) -> Texture2D:
 	return _lump_pictures[from]
 
 
-# One from above, in dots: a boulder with copper showing green on it, or a round pale egg. Once it's split it's in two halves with a gap
+# One from above, in dots: a boulder with copper showing green on it, or a grey one of iron, or a round pale egg. Once it's split it's in two halves with a gap
 # between, and what's inside shows, until it's collected and there's nothing left of it. What's in an egg isn't given away before then.
 static func lump_picture(byte: int, dots_a_tile: float, number: int, work: Dictionary, about: Dictionary) -> Image:
 	var kind := Deposits.kind_of(byte)
 	var is_egg := kind == Deposits.EGG
+	var is_iron := kind == Deposits.IRON
+	var ore := IRON if is_iron else ORE
 	var tiles := Vector2(Deposits.tiles(Vector2i.ZERO, byte).size)
 	var big := Vector2i(((tiles - Vector2.ONE * Deposits.OFF_EDGE[kind]) * dots_a_tile).round()).max(Vector2i(2, 2))
 	var half := Vector2(big) / 2.0
@@ -357,9 +376,9 @@ static func lump_picture(byte: int, dots_a_tile: float, number: int, work: Dicti
 						if ring < EggLook.OUT[i]:
 							color = bands[i]
 				elif not is_egg and absf(off) < 0.72 and speck < 0.35 + share * 0.6:
-					color = ORE_BRIGHT if speck < 0.14 else ORE
+					color = (IRON_BRIGHT if is_iron else ORE_BRIGHT) if speck < 0.14 else ore
 			elif not is_egg and speck < 0.42:
-				color = ORE if light > -0.3 else ORE_EDGE
+				color = ore if light > -0.3 else IRON_EDGE if is_iron else ORE_EDGE
 			elif light > 0.45:
 				color = color.lightened(0.2)
 			elif light < -0.45:

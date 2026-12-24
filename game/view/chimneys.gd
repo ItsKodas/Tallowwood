@@ -12,6 +12,8 @@ const WIDE := 0.32
 # Two this near each other share one, so it's never more than half a tile from either.
 const SHARES_WITHIN := 1.05
 const POT := Color("a5523f")
+# Those with a flue of their own that isn't over their middle, and where it is.
+static var FLUES := {Smelting.FURNACE: MetalLook.CHIMNEY, Forging.FORGE: MetalLook.FORGE_CHIMNEY}
 # Over the roof, where the smoke comes out.
 const MOUTH := UP + 0.24
 
@@ -34,7 +36,7 @@ static func where(state: Dictionary, gone: Array) -> Array:
 	while not ids.is_empty():
 		var id: int = ids.pop_front()
 		var at := _over(builds[id])
-		var beside: int = -1 if builds[id].what == Smelting.FURNACE else ids.find_custom(func(other): return builds[other].what != Smelting.FURNACE and _can_share(state, rooms, at, _over(builds[other])))
+		var beside: int = -1 if FLUES.has(builds[id].what) else ids.find_custom(func(other): return not FLUES.has(builds[other].what) and _can_share(state, rooms, at, _over(builds[other])))
 		if beside < 0:
 			out.append({"at": at, "ids": [id]})
 		else:
@@ -45,7 +47,10 @@ static func where(state: Dictionary, gone: Array) -> Array:
 # Over its middle, or over its flue if that's at one end.
 static func _over(build: Dictionary) -> Vector2:
 	var middle := Plot.middle_of(build)
-	return middle + Vector2(MetalLook.CHIMNEY.x, MetalLook.CHIMNEY.z).rotated(Plot.angle_of(build)) if build.what == Smelting.FURNACE else middle
+	if not FLUES.has(build.what):
+		return middle
+	var flue: Vector3 = FLUES[build.what]
+	return middle + Vector2(flue.x, flue.z).rotated(Plot.angle_of(build))
 
 
 static func _can_share(state: Dictionary, rooms: Dictionary, one: Vector2, other: Vector2) -> bool:

@@ -37,7 +37,7 @@ static func worth(item: String, many: int) -> int:
 static func is_dear(item: String, many: int) -> bool:
 	if item in PLENTY or Ages.is_waste(item):
 		return false
-	return Things.is_a_tool(item) or item in Things.METAL or item in Things.MOULDS or item in Things.ROUGH or item in Things.OFF_HAND \
+	return Things.is_a_tool(item) or item in Things.METAL or item in Things.FUEL or item in Things.MOULDS or item in Things.ROUGH or item in Things.OFF_HAND \
 		or Things.BUILDS.has(item) and Things.BUILDS[item].has("cost") or item.begins_with("find_") or worth(item, many) >= ASK_FROM
 
 
@@ -57,7 +57,7 @@ static func after_emptying(build: Dictionary, without: Dictionary) -> Array:
 	for slot: Variant in build.get("rubbish", []):
 		if slot == null:
 			continue
-		var kind: String = Things.BRONZE.get(slot.item, slot.item)
+		var kind: String = Things.kind_of(slot.item)
 		if without.get(kind, 0) > 0:
 			without[kind] -= 1
 			out.append(slot)

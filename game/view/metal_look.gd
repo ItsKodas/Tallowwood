@@ -65,6 +65,20 @@ static func _piece(blocks: Blocks, kind: String, at: Vector3, turn: Basis) -> vo
 				blocks.box(at + turn * (way * 0.17 + Vector3.UP * 0.07), Vector3(0.09, 0.14, 0.17), Paint.BLANKET if i % 2 == 0 else Paint.BLANKET.darkened(0.25), along)
 			put.call(Vector3(0.24, 0.05, 0.16), Vector3(0.2, 0.05, 0.05), GoodsLook.COPPER_SHINE)
 			put.call(Vector3(0.2, 0.05, 0.24), Vector3(0.05, 0.05, 0.16), GoodsLook.COPPER)
+		"brake_drum":
+			# A heavy ring lying flat, with its bolt holes round the middle.
+			blocks.tube(at, 0.16, 0.25, 0.25, GoodsLook.IRON_SHADE, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.16, 0.03, 0.27, 0.27, GoodsLook.IRON_RED, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.19, 0.004, 0.2, 0.2, GoodsLook.IRON, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.194, 0.004, 0.08, 0.08, GoodsLook.COALS[2], 8, turn)
+			for i in 5:
+				put.call(Vector3(0.0, 0.198, 0.0) + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 5.0) * 0.14, Vector3(0.05, 0.01, 0.05), GoodsLook.COALS[2])
+		"camp_oven":
+			# A round pot on its feet, its lid leaning on it.
+			blocks.tube(at + Vector3.UP * 0.04, 0.22, 0.2, 0.23, GoodsLook.IRON_SHADE, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.25, 0.03, 0.25, 0.25, GoodsLook.IRON, 10, turn)
+			blocks.tube(at + Vector3.UP * 0.281, 0.004, 0.19, 0.19, GoodsLook.COALS[2], 10, turn)
+			blocks.tube(at + turn * Vector3(0.0, 0.15, -0.26), 0.03, 0.2, 0.2, GoodsLook.IRON_RED, 10, turn * Basis(Vector3.RIGHT, 1.2))
 		"mug":
 			# Standing up, dark inside, with a square handle.
 			blocks.tube(at, 0.3, 0.15, 0.13, GoodsLook.TIN, 8, turn)
@@ -89,7 +103,7 @@ const CHIMNEY := Vector3(-0.7, 1.8, 0.2)
 const GLOW := Color("ff7a2a") * 0.5
 const GLOW_SIZE := 1.7
 const HOT := Color("ff9a33")
-# How many steps a bar's colour goes from orange to copper in, so its mesh is only made again now and then.
+# How many steps a bar's colour goes from orange to its own in, so its mesh is only made again now and then.
 const COOLS_IN := 6
 const MOULDS := [Vector3(0.37, 0.5, -0.2), Vector3(0.73, 0.5, -0.2), Vector3(0.37, 0.5, 0.2), Vector3(0.73, 0.5, 0.2)]
 
@@ -112,7 +126,21 @@ static func fire() -> Mesh:
 		return blocks.mesh(Blocks.bright()))
 
 
-# An anvil's rough tool, lying on it while someone's at it.
+# A forge's coals, and its chimney top. While there's any heat left in them, or wood's burning down to charcoal, they shine by themselves.
+const BED := Vector3(-0.3, 0.75, -0.04)
+const FORGE_CHIMNEY := Vector3(-0.3, 1.82, 0.34)
+
+
+static func coals() -> Mesh:
+	return Blocks.keep("forge coals", func():
+		var blocks := Blocks.new()
+		for i in 9:
+			blocks.lump(BED + Vector3((i % 3 - 1) * 0.28 + 0.04 * (i / 3), 0.03, (i / 3 - 1) * 0.16), Vector3(0.25, 0.14, 0.21), [Color("d8501f"), Color("ffb13d"), Color("a3312c")][(i * 2) % 3], 5)
+		blocks.lump(BED + Vector3.UP * 0.08, Vector3(0.2, 0.08, 0.14), Color("fff0b8"), 5)
+		return blocks.mesh(Blocks.bright()))
+
+
+# An anvil's rough tool, lying on it while someone's at it. An iron one's hot, and shines.
 const ANVIL_TOP := Vector3(0.0, 0.645, 0.0)
 
 
@@ -121,6 +149,9 @@ static func on_anvil(item: String) -> Mesh:
 		return null
 	return Blocks.keep("on anvil " + item, func():
 		var blocks := Blocks.new()
+		if Bronze.metal_of(item) == "iron":
+			GoodsLook.head(blocks, Bronze.kind_of(item), ANVIL_TOP, GoodsLook.ROUGH_SIZE.y * 0.7, HOT, Color("ffe08a"))
+			return blocks.mesh(Blocks.bright())
 		GoodsLook.rough_tool(blocks, item, ANVIL_TOP)
 		return blocks.mesh(Blocks.vivid()))
 
@@ -153,22 +184,23 @@ static func cast(steps: Array) -> Mesh:
 	if steps[1] >= 0:
 		var share := float(steps[1]) / COOLS_IN
 		GoodsLook.head(cool if share >= 1.0 else hot, kind, CAST_AT + turn * Vector3(0.0, GoodsLook.MOULD.y * CAST_BIG, 0.0), 0.02,
-			HOT.lerp(GoodsLook.ROUGH, share), Color("ffe08a").lerp(GoodsLook.ROUGH_SHADE, share), CAST_BIG, turn)
+			HOT.lerp(GoodsLook.rough_paint(steps[0])[0], share), Color("ffe08a").lerp(GoodsLook.rough_paint(steps[0])[1], share), CAST_BIG, turn)
 	return cool.mesh(Blocks.vivid()) if hot.size() == 0 else _with(hot.mesh(Blocks.bright()), cool)
 
 
 # The bars in the moulds. Hot ones shine by themselves, less and less.
-static func bars(steps: Array) -> Mesh:
+static func bars(steps: Array, item: String) -> Mesh:
 	if steps.is_empty():
 		return null
 	var hot := Blocks.new()
 	var cool := Blocks.new()
+	var paint := GoodsLook.bar_paint(item)
 	for i in mini(steps.size(), MOULDS.size()):
 		var share := float(steps[i]) / COOLS_IN
 		var into := cool if share >= 1.0 else hot
 		var at: Vector3 = MOULDS[i] + Vector3.UP * 0.1
-		into.box(at, Vector3(0.22, 0.05, 0.26), HOT.lerp(GoodsLook.COPPER_SHADE, share))
-		into.box(at + Vector3.UP * 0.03, Vector3(0.17, 0.02, 0.2), Color("ffe08a").lerp(GoodsLook.COPPER_SHINE, share))
+		into.box(at, Vector3(0.22, 0.05, 0.26), HOT.lerp(paint[1], share))
+		into.box(at + Vector3.UP * 0.03, Vector3(0.17, 0.02, 0.2), Color("ffe08a").lerp(paint[2], share))
 	var out := hot.mesh(Blocks.bright())
 	return cool.mesh(Blocks.vivid()) if hot.size() == 0 else _with(out, cool)
 

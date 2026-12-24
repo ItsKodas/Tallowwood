@@ -5,13 +5,13 @@ extends RefCounted
 # what's drawn and what's in the news, so everyone hears the same things from where they stand.
 
 const FELLED := ["gum", "wattle"]
-const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits", "asphalt"] + Things.MOULDS + Things.ROUGH
+const STONES := ["stone", "gravel", "bricks", "copper_bits", "copper_bars", "tin_bits", "iron_ore", "iron_bits", "iron_bars", "coal", "asphalt"] + Things.MOULDS + Things.ROUGH
 const LEAFY := ["grass", "flowers", "sticks", "lettuces", "pineapples"] + Things.SEEDS
 const BRUSHES := ["bush", "sapling"]
 const MOWN := ["grass", "weeds", "flowers"]
 const BROKEN := ["rock", "boulder"]
 # What's heard while each of these is made, and how many seconds apart.
-const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55], "mine_lantern": ["mallet", 0.55]}
+const MAKING := {"planks": ["saw", 0.62], "bricks": ["chisel", 0.48], "wood": ["mallet", 0.55], "hoe": ["mallet", 0.55], "watering_can": ["mallet", 0.55], "flashlight": ["mallet", 0.55], "sticks": ["break_stick", 0.8], "gravel": ["crush", 0.62], "copper_sheets": ["mallet", 0.55], "copper_can": ["mallet", 0.55], "mine_lantern": ["mallet", 0.55], "charcoal": ["break_stick", 1.6]}
 # After this many of those in a row they're quieter, and further apart.
 const LOUD_STROKES := 5
 const QUIET_STROKE := 0.4
@@ -50,6 +50,8 @@ const UNDER_A_ROOF := 0.4
 const DRIPS_EVERY := Vector2(3.5, 12.0)
 const DRIPS_FROM := Vector2(2.0, 9.0)
 const DRIPS_LOUD := 0.8
+const CREAKS_EVERY := Vector2(14.0, 38.0)
+const CREAKS_LOUD := 0.7
 # Water out of a can, or into one: a moment of the light rain, higher, as there's no sound of its own. A row goes on a little
 # longer for each tile.
 const SPLASH := "rain_light"
@@ -88,6 +90,7 @@ var _asleep := {}
 var _tooted := {}
 var _now := 0.0
 var _until_drip := 4.0
+var _until_creak := 12.0
 # The water being heard now: {at, until}, or {}.
 var _splash := {}
 # The cook clock as the fryers were last heard at. See FryerLook.steady().
@@ -273,6 +276,9 @@ func hear(news: Dictionary) -> void:
 		"furnace":
 			if news.by != Session.me and FURNACE_NEWS.has(news.did):
 				_sounds.play_at(FURNACE_NEWS[news.did], news.at, 0.7)
+		"heated":
+			if news.by != Session.me:
+				_sounds.play_at("cloth", news.at, 0.6)
 		"sharpened":
 			if news.by != Session.me:
 				_sounds.play_at("finished", news.at, 0.6)
@@ -446,7 +452,7 @@ func step_in_town(seconds: float, weather: WeatherView, shut: float) -> void:
 
 
 # In the mine: boots, and the yard's weather and bush, which fade as I go in. underground is how dark it is, from 0 to 1. In there it's
-# only boots on stone, and a drip now and then from somewhere in the tunnels.
+# only boots on stone, and a drip now and then from somewhere in the tunnels, and in The Rust a creak.
 func step_in_mine(seconds: float, hour: float, weather: WeatherView, underground: float) -> void:
 	_now += seconds
 	_hear_boots({}, mine_underfoot)
@@ -460,6 +466,12 @@ func step_in_mine(seconds: float, hour: float, weather: WeatherView, underground
 	if _until_drip <= 0.0:
 		_until_drip = _luck.randf_range(DRIPS_EVERY.x, DRIPS_EVERY.y)
 		_sounds.play_at("drip", _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(DRIPS_FROM.x, DRIPS_FROM.y), DRIPS_LOUD)
+	# Further in, old timber somewhere takes the weight now and then.
+	if underground > 0.0 and Mine.layer(Vector2i(_sounds.ears.floor())) >= Layers.RUST:
+		_until_creak -= seconds
+		if _until_creak <= 0.0:
+			_until_creak = _luck.randf_range(CREAKS_EVERY.x, CREAKS_EVERY.y)
+			_sounds.play_at("wheel", _sounds.ears + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(DRIPS_FROM.x, DRIPS_FROM.y), CREAKS_LOUD, _luck.randf_range(0.5, 0.68))
 
 
 # What boots sound like in the mine: gravel in the yard, and stone past the mouth.

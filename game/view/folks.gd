@@ -108,6 +108,8 @@ var _people := {}
 # put down there at once, or where they landed if they've just been sent somewhere.
 var _last_heard := {}
 var _where_seen := {}
+# {player: how many times they'd been sent somewhere, as last heard}, for the ore cart, which goes from one spot in the mine to another.
+var _moves_seen := {}
 # A player's gone since faces were last let go, and when they can be let go next.
 var _has_removed := false
 var _let_go_after := 0.0
@@ -175,6 +177,7 @@ func clear() -> void:
 		_remove(player)
 	_last_heard.clear()
 	_where_seen.clear()
+	_moves_seen.clear()
 	_ring.visible = false
 
 
@@ -225,6 +228,8 @@ func change(player: String) -> void:
 	var where := Homestead.where_of(Session.state, player)
 	var has_gone: bool = _where_seen.get(player, where) != where
 	_where_seen[player] = where
+	var is_sent: bool = _moves_seen.get(player, person.get("moves", 0)) != person.get("moves", 0)
+	_moves_seen[player] = person.get("moves", 0)
 	if not person.here or not _is_in_my_place(player):
 		_dressing.erase(player)
 		if _people.has(player):
@@ -249,6 +254,9 @@ func change(player: String) -> void:
 			_walks[player].hear(_now(), to_drawn(person.landed), last.get("facing", 0.0))
 		elif not last.is_empty() and is_here(last.position):
 			_walks[player].hear(_now(), to_drawn(last.position), last.facing)
+	elif is_sent and not has_gone and player != Session.me and person.get("landed") is Vector2 and is_here(person.landed):
+		_walks[player] = SmoothWalk.new()
+		_walks[player].hear(_now(), to_drawn(person.landed), last.get("facing", 0.0))
 	if player == Session.me:
 		var seat: Dictionary = person.get("seat", {})
 		if seat != _my_seat:
@@ -295,7 +303,7 @@ func change(player: String) -> void:
 func forget(player: String) -> void:
 	if _people.has(player):
 		_remove(player)
-	for list in [_walks, _looks, _dressing, _sliding, _bedding, _lay, _up_for_bed, _last_heard, _where_seen]:
+	for list in [_walks, _looks, _dressing, _sliding, _bedding, _lay, _up_for_bed, _last_heard, _where_seen, _moves_seen]:
 		list.erase(player)
 	for both in _met.keys():
 		if player in both:

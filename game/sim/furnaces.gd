@@ -55,22 +55,25 @@ func start(name: String, id: int) -> String:
 	return ""
 
 
-# Bits or ore for this many bars, and the wood to melt them, from what they carry and then the storage in reach.
-func load_up(name: String, id: int, bars: int) -> String:
+# Bits or ore for this many bars of one metal, and what melts them, from what they carry and then the storage in reach.
+func load_up(name: String, id: int, bars: int, item: String) -> String:
 	var why := _why_not_work(name, id)
 	if why != "":
 		return why
 	var home := _home()
 	var build: Dictionary = home.state.builds[id]
-	if bars < 1 or bars > Smelting.MOST or not Smelting.pot(build).is_empty():
+	if bars < 1 or bars > Smelting.MOST or not Smelting.MAKES.has(item) or not Smelting.pot(build).is_empty():
 		return Homestead.NONSENSE
+	why = Smelting.why_not_bars(build, item)
+	if why != "":
+		return why
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(build))
-	var takes := Smelting.takes(bars, pockets.count)
+	var takes := Smelting.takes(bars, pockets.count, item)
 	if not pockets.take(takes):
 		return Carpentry.still_needs(takes, pockets.count)
 	pockets.keep()
 	_melted[id] = _clock()
-	home.set_build(id, {"pot": {"item": Smelting.BARS, "bars": bars, "melted": 0}})
+	home.set_build(id, {"pot": {"item": item, "bars": bars, "melted": 0}, "bars_of": item})
 	home.still_at_it(name)
 	_tell(name, id, "load", bars)
 	return ""
@@ -93,7 +96,7 @@ func load_mould(name: String, id: int, mould: String) -> String:
 		return Homestead.NONSENSE
 	pockets.keep()
 	_melted[id] = _clock()
-	home.set_build(id, {"pot": {"item": Bronze.rough(Bronze.kind_of(mould)), "bars": 1, "melted": 0, "by": name}})
+	home.set_build(id, {"pot": {"item": Bronze.rough_of(mould), "bars": 1, "melted": 0, "by": name}})
 	home.still_at_it(name)
 	_tell(name, id, "load", 1)
 	return ""
@@ -159,13 +162,14 @@ func take(name: String, id: int) -> String:
 	if cool <= 0:
 		return Homestead.NONSENSE
 	var pockets := Pockets.new(home, name, 0, Plot.middle_of(build))
-	var many: int = cool - pockets.give_what_fits({Smelting.BARS: cool}).get(Smelting.BARS, 0)
+	var bars := Smelting.bars_of(build)
+	var many: int = cool - pockets.give_what_fits({bars: cool}).get(bars, 0)
 	if many <= 0:
 		return home.no_room()
 	pockets.keep()
 	# The first poured are the first cool.
 	home.set_build(id, {"moulds": Smelting.moulds(build).slice(many)})
-	_tell(name, id, "take", many)
+	_tell(name, id, "take", many, bars)
 	return ""
 
 

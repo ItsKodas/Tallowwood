@@ -74,7 +74,7 @@ static func behind(hill: Dictionary, dug: Array[Vector2i]) -> Dictionary:
 static func _by_walls(hill: Dictionary, cells: Array[Vector2i], luck: RandomNumberGenerator) -> Array:
 	var out := []
 	for cell in cells:
-		var ways := range(Plot.SIDES.size()).filter(func(way: int) -> bool: return Hill.kind_at(hill, cell + Plot.SIDES[way]) in Hill.SWINGS)
+		var ways := range(Plot.SIDES.size()).filter(func(way: int) -> bool: return Hill.kind_at(hill, cell + Plot.SIDES[way]) in Hill.DUG)
 		if not ways.is_empty():
 			out.append([cell, ways[luck.randi() % ways.size()]])
 	_shuffle(out, luck)

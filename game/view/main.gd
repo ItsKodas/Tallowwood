@@ -216,6 +216,8 @@ var mine_hands := MineHands.new(folks)
 # Riding, where my eye is: on my cab as it drives off and pulls in, gliding back to me once I'm out. INF when it's on me.
 var _ride_eye := Vector2.INF
 var _ride_place := ""
+# Whether I was in Wal's cab a moment ago, so getting out of it isn't taken for getting out of the ore cart.
+var _was_in_cab := false
 # Real seconds since the host's last clock change, on a PC that isn't the host, for the view's ride clock.
 var _since_clock := 0.0
 # How many times a place has been drawn afresh by show_place.
@@ -308,6 +310,7 @@ func _ready() -> void:
 	mine_hands.line_under = func(pointer: Vector2) -> Variant: return screen.line_through(pointer) if _has_mouse() and get_viewport().gui_get_hovered_control() == null else null
 	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
+	mine_hands.ride_asked.connect(ride_from)
 	mine_hands.got.connect(_float_goods.bind(false))
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
@@ -1031,6 +1034,7 @@ func empty() -> void:
 # strip stays through a chat, when the hotbar's put away, over the chat's board, so a friend chatting still sees the cab's
 # waiting. In build mode it's over the build tray.
 func _show_cab(delta: float) -> void:
+	_was_in_cab = folks.is_riding()
 	if not Session.is_in():
 		_put_cab_away()
 		return
@@ -1055,6 +1059,8 @@ func _show_cab(delta: float) -> void:
 			folks.show_ahead(ahead)
 			show_place(ahead)
 		ride_view.show_ride(riding, cab.riders, RideView.darkness(since, left), ahead)
+	elif _cart_goes_to() != Mine.NOWHERE:
+		ride_view.show_cart(delta, Landings.called(state, _cart_goes_to()))
 	else:
 		ride_view.ease_out(delta)
 	# Nor is one leaving seen by whoever's being found, once their eyes have shut: it'd drive over them.
@@ -1311,7 +1317,7 @@ func show_place(where: String) -> void:
 		_town_folk.arrive()
 	elif where == Mine.IN_MINE:
 		_mine_turn = Mine.TURN
-		_mine_look.arrive([folks.spot])
+		_mine_look.arrive([_mine_spot()])
 		_dig_look.visible = true
 	_houses.look_in_front()
 	screen.turn_to(_shown_turn())
@@ -1371,16 +1377,17 @@ func _step_mine(delta: float) -> void:
 # The rock, how dark it is where I am, a faint line round everyone in it, and what's heard. The first time I'm in the dark I'm told
 # there's a setting for it.
 func _step_mine_dark(delta: float) -> void:
+	var me := _mine_spot()
 	var others := folks.places()
 	others.erase(Session.me)
 	# Whoever's come to find me's one of us too.
 	var finder := _finder_look.beam()
-	var us: Array = [folks.spot] + ([] if finder.is_empty() else [finder.at]) + others.values()
+	var us: Array = [me] + ([] if finder.is_empty() else [finder.at]) + others.values()
 	_mine_look.step(delta, us)
-	_mine_look.shine(folks.spot, folks.facing, Session.state.people[Session.me].get("light_on", false))
+	_mine_look.shine(me, folks.facing, Session.state.people[Session.me].get("light_on", false))
 	var dark := _mine_look.underground
 	screen.edge_people(us, dark)
-	var is_under := Mine.is_underground(folks.spot)
+	var is_under := Mine.is_underground(me)
 	_radios.music.go_under(is_under, is_under and MineLook.is_past_lamps(folks.spot))
 	_land_sounds.step_in_mine(delta, Session.state.hour, _weather, dark)
 	if dark >= 1.0 and not _has_looked_told:
@@ -1394,6 +1401,8 @@ func _step_mine_dark(delta: float) -> void:
 func _step_mine_marks() -> void:
 	var marks := mine_hands.marks()
 	_dig_look.show_mark(marks[0], marks[1])
+	var landing := mine_hands.landing_mark()
+	_mine_look.landings.show_ghost(landing[0], landing[1])
 
 
 # A swing of mine's landed on the rock. My friends' come with the host's word that they have.
@@ -1411,7 +1420,7 @@ func _mine_news(change: Dictionary) -> void:
 	var by := "You" if change.get("by", "") == Session.me else str(change.get("by", ""))
 	match change.get("did", ""):
 		"dig":
-			if is_there and Mine.is_fallen(change.key) and change.value == Hill.CRACKS_AFTER:
+			if is_there and Mine.is_fallen(change.key) and change.value == Picks.CRACKED:
 				around.news.say(DigHands.CRACKED, 7.0)
 		"dug":
 			if change.get("opens", false):
@@ -1428,6 +1437,47 @@ func _mine_news(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				if by != "You":
 					around.news.say(DigHands.CART_EMPTIED % by, 5.0)
+		"metal":
+			if change.key == Metals.IRON:
+				around.news.say(Metals.HOME % by, 10.0)
+			elif change.key == Metals.PICKAXE:
+				around.news.say(Metals.MADE, 9.0)
+		"coal":
+			if is_there:
+				_mine_look.coal.hop()
+				Sounds.hear_at("put_stone", Vector2(change.value.at) + Vector2.ONE * 0.5, 0.5, 1.2)
+				if change.has("paid"):
+					around.news.say(CoalCart.IS_FULL % CoalCart.LUMPS, 5.0)
+				elif change.by == Session.me:
+					_overlay.float_up(CoalCart.ITEM, "%d of %d" % [change.value.in, CoalCart.HOLDS], Vector2(change.value.at) + Vector2.ONE * 0.5)
+		"landing":
+			around.news.say(Landings.BUILT % [by, Landings.steps_in(Session.state, change.key)], 8.0)
+			if is_there:
+				folks.reach_for(change.by)
+		"gets_in":
+			if is_there:
+				folks.reach_for(change.by)
+		"sets_off":
+			if is_there:
+				Sounds.hear_at("ore_cart", Landings.cart_at(Session.state, change.key), 1.0)
+		"winding":
+			around.news.say(Winding.FOUND % [by, Mine.steps_out(change.value.at)], 12.0)
+		"wheel":
+			if is_there and change.by != Session.me:
+				folks.reach_for(change.by)
+			if is_there and change.lamp:
+				_overlay.float_up(Lanterns.ITEM, Winding.LAMP_UP % [Winding.lamps_up(change.value), Winding.LAMPS], Winding.middle_of(change.value.at))
+		"wound":
+			around.news.say(Winding.WORKS, 10.0)
+		"left":
+			around.news.say(CrewHook.YOU_LEFT if by == "You" else CrewHook.LEFT % [change.by, Picks.metal(change.item)], 6.0)
+			if is_there:
+				folks.reach_for(change.by)
+		"had":
+			if by == "You":
+				around.news.say(CrewHook.IS_YOURS, 6.0)
+			if is_there:
+				folks.reach_for(change.by)
 		"lent":
 			var loan: Dictionary = change.value
 			if loan.by == Session.me:
@@ -1628,6 +1678,8 @@ func _on_changed(change: Dictionary) -> void:
 			folks.go_to_place(Homestead.where_of(Session.state, Session.me), landed, me.get("moves", 0))
 			if folks.place != was:
 				show_place(folks.place)
+			elif was == Mine.IN_MINE and not _was_in_cab:
+				_come_out_of_cart()
 	var is_here := is_at_stop()
 	if change.do == "tutorial":
 		var words := guide_card.heard(change)
@@ -1881,7 +1933,7 @@ func _on_changed(change: Dictionary) -> void:
 					if panel is AnvilStrip and change.id == panel.id:
 						panel.sharpened(change.item)
 				else:
-					around.news.say(Sharpening.DONE % [change.by, Things.kind_of(change.item)], 5.0)
+					around.news.say(Sharpening.DONE % [change.by, Bronze.a_tool(change.item)], 5.0)
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
@@ -2159,7 +2211,7 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what == Mailbox.WHAT:
 		_open(PaperPanel.new(id))
 	elif Things.BUILDS[build.what].get("makes", false):
-		open_crafting()
+		open_crafting(id)
 	elif Hands.is_seat(build):
 		sit_on(id, true)
 	elif is_new_box(Session.state, id):
@@ -2481,13 +2533,16 @@ func open_character() -> void:
 	_open_menu(false)
 
 
-# What I can make here: by hand, and at a workbench if I'm beside one.
-func open_crafting() -> void:
+# What I can make here: by hand, and at a workbench if I'm beside one. at is the one I clicked, if I did.
+func open_crafting(at := 0) -> void:
+	hands.bench_clicked = at
 	var why := why_no_crafting()
 	if why != "":
 		hands.said.emit(why)
 		return
 	_open_menu(true)
+	if at != 0 and crafting() != null:
+		crafting().pick_for(Session.state.builds[at].what)
 
 
 # Crafting's only for the stop, and the mine, where it's only by hand: another lantern, say.
@@ -3024,6 +3079,9 @@ func _place_panel() -> void:
 	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip:
 		_place_strip()
 		return
+	if panel is CartPanel:
+		_place_cart()
+		return
 	if panel is WedgeStrip:
 		_place_wedges()
 		return
@@ -3126,6 +3184,58 @@ func _place_strip() -> void:
 # Whether a strip for working by hand is along the bottom, for the news to go over.
 func has_strip() -> bool:
 	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip
+
+
+# In the ore cart from the one beside me: straight there if there's only one other place, or if a friend's getting in it already. It asks which if there's more.
+func ride_from(from: Vector2i) -> void:
+	var state := Session.state
+	if from == Mine.NOWHERE or Session.me in state.mine.ride.get(from, {}).get("by", []):
+		return
+	var stops := Landings.stops(state)
+	if stops.size() < 2:
+		around.news.say(Landings.NO_LANDINGS, 9.0)
+	elif state.mine.ride.has(from):
+		Session.ask("cart_ride", {"to": state.mine.ride[from].to})
+	elif stops.size() == 2:
+		Session.ask("cart_ride", {"to": stops[0] if from == stops[1] else stops[1]})
+	else:
+		_open(CartPanel.new(from))
+		panel.picked.connect(func(to: Vector2i) -> void:
+			close_panel()
+			Session.ask("cart_ride", {"to": to}))
+
+
+# It closes once I've walked off, or a friend's picked where to.
+func _place_cart() -> void:
+	if not mine_hands.is_in() or Landings.at(Session.state, folks.spot, Landings.GETS_IN + 0.4) != panel.from or Session.state.mine.ride.has(panel.from):
+		close_panel()
+		return
+	panel.reset_size()
+	panel.position = ((size - panel.size) / 2.0).round()
+
+
+# Where the ore cart I'm in's off to, from when it goes till I'm there, or NOWHERE.
+func _cart_goes_to() -> Vector2i:
+	var rides: Dictionary = Session.state.get("mine", {}).get("ride", {})
+	for from: Vector2i in rides:
+		if rides[from].goes and Session.me in rides[from].by and folks.place == Mine.IN_MINE:
+			return rides[from].to
+	return Mine.NOWHERE
+
+
+# Where I am in the mine. In Wal's cab it's where that stops, as till I'm out of it I'm still down as where I got in at the stop.
+func _mine_spot() -> Vector2:
+	return Mine.RANK if folks.is_riding() else folks.spot
+
+
+# Out of the ore cart, somewhere else in the mine: all of what's drawn is of there, before the black lifts.
+func _come_out_of_cart() -> void:
+	mine_hands.let_go()
+	close_panel()
+	_hiding.clear()
+	_mine_look.arrive([folks.spot])
+	_look_at_middle()
+	_sounds.play("moved")
 
 
 # The wedges, for the deposit I'm at. It closes once I walk off, or I'm not in the mine any more.
@@ -3338,7 +3448,7 @@ func _what_now() -> Array:
 			var is_theirs: bool = by not in ["", Session.me] and Smelting.cool_ones(build, Ages.cook_now) <= 0 and not (Smelting.is_cast_cool(build, Ages.cook_now) and Smelting.casting(build).by == Session.me)
 			return [{"words": Smelting.ON_IT % by if is_theirs else _words_for_furnace(hands.usable())}]
 		if build.what == Sharpening.ANVIL:
-			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item())}]
+			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if build.what == "oven":
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
@@ -4208,8 +4318,9 @@ func _use_anvil(id: int) -> void:
 	var me: Dictionary = Session.state.people[Session.me]
 	var item := Sharpening.next_for(me, _held_item())
 	var by := Homestead.hands_on_by(Session.state, id)
-	if by not in ["", Session.me] or item == "" or Sharpening.why_not(me, item) != "":
-		around.news.say(Sharpening.words(Session.state, id, Session.me, _held_item()), 4.0)
+	var count := FurnaceStrip.has.bind(Session.state.builds[id])
+	if by not in ["", Session.me] or item == "" or Sharpening.why_not_at(Session.state, id, Session.me, item, count) != "":
+		around.news.say(Sharpening.words(Session.state, id, Session.me, _held_item(), count), 4.0)
 	elif _is_seated():
 		around.news.say(Homestead.GET_UP_FIRST, 4.0)
 	else:
@@ -4258,7 +4369,7 @@ func _hear_ovens() -> void:
 					around.news.say("The %s in the oven have burnt. Take them out for the bin" % Things.ITEMS[makes].name.to_lower(), 5.0, News.WARNING)
 					_overlay.float_up(Ages.BURNT, "Burnt!", at)
 		for id in Smelting.just_cooled(Session.state, _builds.furnaces, _ovens_at, now):
-			_overlay.float_up(Smelting.BARS, "Cool!", Plot.middle_of(Session.state.builds[id]))
+			_overlay.float_up(Smelting.bars_of(Session.state.builds[id]), "Cool!", Plot.middle_of(Session.state.builds[id]))
 		# Whoever poured them may be anywhere at the stop by now.
 		if Homestead.where_of(Session.state, Session.me) == Town.STOP and Smelting.is_theirs_cool(Session.state, _builds.furnaces, Session.me, _ovens_at, now):
 			around.news.say(Smelting.YOURS_ARE_COOL, 5.0)

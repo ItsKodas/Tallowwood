@@ -11,7 +11,7 @@ const ABOUT := "Uses your bag, then storage nearby"
 const ABOUT_AWAY := "Uses what's in your bag"
 const AWAY := "Stand by %s to make this"
 # What each place that makes things is called, for the words.
-const AT_WORDS := {"workbench": "a workbench"}
+const AT_WORDS := {"workbench": "a workbench", "forge": "a forge"}
 const FULL := "The queue's full"
 # More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4
@@ -230,6 +230,14 @@ func pick(item: String) -> void:
 	for one in squares:
 		squares[one].is_picked = one == item
 	_show_picked()
+
+
+# The first thing that's only made at this one, as it's what it was clicked for. A workbench makes most of them, so it's left as it was.
+func pick_for(what: String) -> void:
+	for item: String in recipes:
+		if what != "workbench" and _made_at(item) == what and squares.has(item) and squares[item].is_here:
+			pick(item)
+			return
 
 
 func _press_most() -> void:

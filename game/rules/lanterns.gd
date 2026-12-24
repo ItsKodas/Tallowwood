@@ -63,8 +63,11 @@ static func is_on(state: Dictionary, rock: Vector2i) -> bool:
 
 # Why one can't go there, or "".
 static func why_not(state: Dictionary, cell: Vector2i, way: int) -> String:
-	if not Hill.has(cell) or not Mine.is_floor(cell):
+	if not Hill.has(cell) or not Mine.is_floor(cell) or Mine.is_in_shaft(cell):
 		return NOT_HERE
+	# The floor of a landing's taken up, and it's lit.
+	if way == STANDS and Landings.over(state, cell) != Mine.NOWHERE:
+		return Landings.LIT_ALREADY
 	if way != STANDS:
 		var on := cell + Plot.SIDES[way - 1]
 		if Mine.is_floor(on):

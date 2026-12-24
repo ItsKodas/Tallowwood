@@ -232,17 +232,34 @@ func _count_built(state: Dictionary) -> void:
 			_built[y * wide + x] = along + _built[(y - 1) * wide + x]
 
 
-# In town, each shop's name over it, and where Wal's cab waits. In the mine, the way out, how far that is for me, and the cab there.
+# In town, each shop's name over it, and where Wal's cab waits. In the mine, the way out, how far that is for me, the cab there, and each landing.
 func _places_on(map: BigMap, me: Vector2, dots: Array[Vector2]) -> Array:
 	var out := []
 	if map.place == Mine.IN_MINE:
 		out.append(_way_out(map, me, dots))
-		if map.tile >= MineMap.SHAPES_FROM:
-			out.append(_taxi(map, Mine.RANK, dots, out[0].rect))
+		var is_near := map.tile >= MineMap.SHAPES_FROM
+		if is_near or not Landings.all(Session.state).is_empty() or Winding.is_found(Session.state):
+			var taken: Array[Rect2] = [out[0].rect]
+			for stop in Landings.stops(Session.state):
+				if stop == Landings.MOUTH and not is_near:
+					continue
+				var name := Landings.called(Session.state, stop)
+				# From further out there's only room for which one it is.
+				if not is_near:
+					name = name.trim_prefix("landing ")
+				var one := _by(map, Mine.RANK if stop == Landings.MOUTH else Rect2(Landings.rect_of(stop, Landings.all(Session.state)[stop])).get_center(),
+					_parts("Taxi", "taxi") if stop == Landings.MOUTH else _parts(name.left(1).to_upper() + name.substr(1)), dots, taken)
+				if not one.is_empty():
+					taken.append(one.rect)
+					out.append(one)
+			# Named from when it's found, so everyone can find it again. It's a stop too once its wheel's turned.
+			var winding := Winding.of(Session.state)
+			if winding.has("at") and not Winding.is_done(winding):
+				out.append(_by(map, Rect2(winding.at, Winding.SIZE).get_center(), _parts("The winding house"), dots, taken))
 	elif map.place == Town.IN_TOWN:
 		for shop: Dictionary in Town.SHOPS.values():
 			out.append(_shop(map, shop, dots))
-		out.append(_taxi(map, Town.RANK, dots))
+		out.append(_by(map, Town.RANK, _parts("Taxi", "taxi"), dots))
 	return out.filter(func(one: Dictionary) -> bool: return not one.is_empty())
 
 
@@ -346,11 +363,10 @@ func _shop_spot(size: Vector2, all: Rect2, seen: Rect2, room: Rect2, dots: Array
 	return best
 
 
-# Under where the cab waits, or over it or to either side.
-func _taxi(map: BigMap, rank: Vector2, dots: Array[Vector2], keeps_off := Rect2()) -> Dictionary:
-	var parts := _parts("Taxi", "taxi")
+# Under where the cab waits or a landing is, or over it or to either side.
+func _by(map: BigMap, spot: Vector2, parts: Array, dots: Array[Vector2], keeps_off: Array[Rect2] = []) -> Dictionary:
 	var size := _label_size(map, parts)
-	var at := map.to_units(rank)
+	var at := map.to_units(spot)
 	var off := 1.2 * map.units_a_tile()
 	var room := map.room().grow(-KEEPS_IN)
 	var nobody: Array[Vector2] = []
@@ -359,7 +375,7 @@ func _taxi(map: BigMap, rank: Vector2, dots: Array[Vector2], keeps_off := Rect2(
 	for others: Array[Vector2] in [dots, nobody]:
 		for from: Vector2 in [Vector2(-size.x / 2.0, off), Vector2(-size.x / 2.0, -off - size.y), Vector2(off * 2.0, -size.y / 2.0), Vector2(-off * 2.0 - size.x, -size.y / 2.0)]:
 			var rect := Rect2(at + from, size)
-			if room.encloses(rect) and not _hits(_covers, rect.grow(4.0)) and not rect.intersects(keeps_off) and not _has_any(rect.grow(8.0), others):
+			if room.encloses(rect) and not _hits(_covers, rect.grow(4.0)) and not _hits(keeps_off, rect) and not _has_any(rect.grow(8.0), others):
 				return {"rect": rect, "parts": parts}
 	return {}
 

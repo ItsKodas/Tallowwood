@@ -15,7 +15,12 @@ const GIVES_UP := ScrapStrip.GIVES_UP
 const TELLS_EVERY := 3
 const TELLS_AFTER := 0.5
 const STAYS := "It stays in your bag, so you can stop any time"
-const SWAPPED := "It's where your copper one was"
+const SWAPPED := "It's where your %s one was"
+const TITLES := {"bronze": "Sharpen the edge", "iron": "Heat it, and hammer it while it's hot"}
+# What's left of the forge's fire.
+const FIRE_FOR := "The coals are good for %d more"
+const FIRE_TAKES := "The coals are nearly out. Next it burns %s"
+const FIRE_OUT := "The coals are nearly out, and there's no charcoal to hand"
 const IN_BAG := "It's in your bag"
 
 var id: int
@@ -29,12 +34,17 @@ var _about := Chunky.paragraph(STAYS, LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
 var _icon := TextureRect.new()
 var _is_mine := false
-# Whether there's a copper one on me for it to take the place of.
-var _has_copper := false
+# What the one on me is made of that it'll take the place of, or "".
+var _was_of := ""
 var _waited := 0.0
 # How many taps the host was last told of, and how long ago.
 var _told := 0
 var _since_told := 0.0
+# Why the forge wouldn't, for a moment.
+var _refused := ""
+var _refused_for := 0.0
+# How many taps in all the host last said it's hot enough for.
+var _good_for := 0
 
 
 func _init(build_id: int, rough: String, play := Callable()) -> void:
@@ -46,18 +56,22 @@ func _init(build_id: int, rough: String, play := Callable()) -> void:
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.texture = Icons.texture(item)
 	_icon.custom_minimum_size = _icon.texture.get_size() * ScrapStrip.ICON_DOTS
-	_name.text = Things.ITEMS[Bronze.done(Bronze.kind_of(item))].name
+	_name.text = Things.ITEMS[Bronze.made_into(item)].name
 	var left := Chunky.stack([_name, _about, _words], 8)
 	left.custom_minimum_size.x = LEFT_WIDE
 	board.custom_minimum_size = ScrapStrip.BOARD_SIZE
 	board.heard.connect(_sound)
 	board.tapped.connect(_on_tap)
 	_told = Sharpening.taps(Session.state.people[Session.me], item)
-	board.start(Bronze.kind_of(item), _told)
-	_has_copper = Carry.count(Session.state.people[Session.me], Bronze.kind_of(item)) > 0
+	board.start(Bronze.kind_of(item), _told, Bronze.metal_of(item) == "iron")
+	board.lifted.connect(_heat)
+	if Carry.count(Session.state.people[Session.me], Bronze.done(Bronze.kind_of(item))) > 0:
+		_was_of = "bronze"
+	elif Carry.count(Session.state.people[Session.me], Bronze.kind_of(item)) > 0:
+		_was_of = "copper"
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func(): closed.emit())
 	var right := Chunky.stack([_icon, done], 8)
-	super([Chunky.row([left, Chunky.stack([Chunky.label("Sharpen the edge", Brush.WORDS - 1, PlainLook.HIGHLIGHT), board], 5), right], 14)], 12.0)
+	super([Chunky.row([left, Chunky.stack([Chunky.label(TITLES[Bronze.metal_of(item)], Brush.WORDS - 1, PlainLook.HIGHLIGHT), board], 5), right], 14)], 12.0)
 	custom_minimum_size.y = HIGH
 	_words.text = board.says()
 
@@ -91,7 +105,7 @@ func refresh() -> void:
 		return
 	var me: Dictionary = Session.state.people[Session.me]
 	# It's sharp, and the host's about to say so.
-	if board.is_done() and Carry.count(me, Bronze.done(Bronze.kind_of(item))) > 0:
+	if board.is_done() and Carry.count(me, Bronze.made_into(item)) > 0:
 		return
 	var has_hold := Homestead.hands_on_by(Session.state, id) == Session.me
 	if _is_mine and not has_hold:
@@ -102,6 +116,29 @@ func refresh() -> void:
 	if Carry.count(me, item) <= 0:
 		# Handed over, or put away.
 		closed.emit()
+		return
+	if board.is_iron:
+		var good_for: int = me.get("heated", {}).get(item, 0)
+		if good_for != _good_for:
+			_good_for = good_for
+			board.until = good_for
+		_say_fire()
+
+
+# How long the forge's coals last, in place of what's always so.
+func _say_fire() -> void:
+	var forge := Forging.by(Session.state, id)
+	if forge == 0:
+		return
+	var left := Forging.fire(Session.state.builds[forge])
+	var burns := Forging.fuel(func(of: String) -> int: return Homestead.has_of(Session.state, Session.me, Plot.middle_of(Session.state.builds[id]), of, true))
+	_about.text = FIRE_FOR % left if left > 0 else FIRE_TAKES % burns if burns != "" else FIRE_OUT
+
+
+# Out of the fire. The host has every tap so far first, or this heat would start from too few.
+func _heat() -> void:
+	_tell()
+	Session.ask("anvil_heat", {"id": id, "item": item})
 
 
 func _on_tap(taps: int) -> void:
@@ -124,18 +161,29 @@ func sharpened(made: String) -> void:
 	board.is_sharp = true
 	_icon.texture = Icons.texture(made)
 	_words.text = board.says()
-	_about.text = SWAPPED if _has_copper else IN_BAG
+	_about.text = SWAPPED % _was_of if _was_of != "" else IN_BAG
 	_sound("finished", 0.5)
 
 
 func _hear_answer(action: String, why: String) -> void:
 	if action == "anvil_start" and why != "" and not _is_mine:
 		closed.emit()
+	elif action == "anvil_heat" and why == "":
+		# The answer can get here before the change does, which says for sure.
+		var me: Dictionary = Session.state.people[Session.me]
+		board.heated(maxi(me.get("heated", {}).get(item, 0), Sharpening.taps(me, item) + Forging.A_HEAT))
+	elif action == "anvil_heat":
+		board.went_cold()
+		_refused = why
+		_refused_for = 4.0
 
 
 func _process(delta: float) -> void:
 	_since_told += delta
 	_waited += delta
+	_refused_for = maxf(_refused_for - delta, 0.0)
+	if board.is_iron:
+		_words.text = _refused if _refused_for > 0.0 else board.says()
 	if not _is_mine and _waited > GIVES_UP:
 		closed.emit()
 		return

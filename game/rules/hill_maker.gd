@@ -50,10 +50,17 @@ const QUARTZ := 2
 const EDGE_POCKETS := 1
 const EDGE_COPPER := 2
 const EDGE_EGGS := 0.5
+# And this many more in each block of The Rust, so there's something to bring home from there besides iron. They go in after everything else, where there's
+# only plain rock, so all the rest is just where it was without them. The copper stays copper.
+const RUST_EGGS := 2
+const RUST_COPPER := 3
 
 # How many tiles a cavern has, most of them nearer the least. For each PILLARS_EACH of them there's a pillar of rock left standing in it.
 # And how likely one is to have copper showing in its wall.
 const CAVERN_SIZE := Vector2i(15, 150)
+# In The Rust they're this much bigger, and this much wider than they're deep, or the other way.
+const HALLS_BIGGER := 1.4
+const HALLS_FLAT := 0.72
 const PILLARS_EACH := 45
 const HAS_COPPER := 0.65
 
@@ -74,7 +81,34 @@ static func make(number: int, block: Vector2i) -> PackedByteArray:
 		for cell: Vector2i in thing:
 			if here.has_point(cell):
 				out[Hill.in_block(cell)] = thing[cell]
+	Layers.suit(number, block, out)
+	_add_more(number, block, out)
 	return out
+
+
+# What's only in The Rust.
+static func _add_more(number: int, block: Vector2i, rock: PackedByteArray) -> void:
+	var rect := Rect2i(block * BLOCK, Vector2i.ONE * BLOCK).intersection(_hill()).grow(-OFF_EDGE)
+	if Layers.far(rect.get_center()) < Layers.FROM[Layers.RUST]:
+		return
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([number, block, "more"])
+	var far := far_off(rect.get_center())
+	for i in RUST_EGGS + RUST_COPPER:
+		var one := _deposit(_some(Deposits.EGG if i < RUST_EGGS else Deposits.COPPER, luck, far))
+		var size := _box(one).size
+		for go in TRIES:
+			var first := rect.position + Vector2i(luck.randi_range(0, rect.size.x - size.x), luck.randi_range(0, rect.size.y - size.y))
+			if _is_plain(rock, Rect2i(first, size), block):
+				for cell: Vector2i in one:
+					rock[Hill.in_block(first + cell)] = one[cell]
+				break
+
+
+# Whether there's nothing but rock at some tiles and as far off them as things keep apart, all of it in The Rust, as much of that as is in this block.
+static func _is_plain(rock: PackedByteArray, tiles: Rect2i, block: Vector2i) -> bool:
+	return Plot.cells(tiles.grow(APART)).all(func(cell: Vector2i) -> bool:
+		return Hill.block_of(cell) != block or rock[Hill.in_block(cell)] in [Hill.ROCK, Hill.CRUMBLY] and Layers.far(cell) >= Layers.FROM[Layers.RUST])
 
 
 # Only the rock itself. The bands are one pattern all over the hill, so they run on from each block into the next.
@@ -82,9 +116,9 @@ static func _bands(number: int, block: Vector2i) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(BLOCK * BLOCK)
 	out.fill(Hill.HARD)
-	var bands := _noise(number * 7919 + 17, WINDS)
+	var bands := noise(number * 7919 + 17, WINDS)
 	bands.fractal_octaves = 2
-	var drifts := _noise(number * 7919 + 71, 1.0 / DRIFTS_OVER)
+	var drifts := noise(number * 7919 + 71, 1.0 / DRIFTS_OVER)
 	# All but the front, which stays hard.
 	var ground := Rect2i(block * BLOCK, Vector2i.ONE * BLOCK).intersection(_hill())
 	for y in range(ground.position.y, ground.end.y):
@@ -99,7 +133,7 @@ static func _bands(number: int, block: Vector2i) -> PackedByteArray:
 	return out
 
 
-static func _noise(from: int, tight: float) -> FastNoiseLite:
+static func noise(from: int, tight: float) -> FastNoiseLite:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = from
 	var out := FastNoiseLite.new()
@@ -165,13 +199,17 @@ static func _things_in(number: int, block: Vector2i) -> Array[Dictionary]:
 	for i: int in near.pocket:
 		room.fit(_pocket(luck), luck, true)
 	var sizes := range(roundi(CAVERNS * share) - near.cavern).map(func(_i: int) -> int: return roundi(CAVERN_SIZE.x * pow(float(CAVERN_SIZE.y) / CAVERN_SIZE.x, pow(luck.randf(), 0.8))))
+	# The Rust's are wide halls.
+	var halls := Layers.far(rect.get_center()) >= Layers.FROM[Layers.RUST]
+	if halls:
+		sizes = sizes.map(func(many: int) -> int: return mini(roundi(many * HALLS_BIGGER), CAVERN_SIZE.y))
 	sizes.sort()
 	sizes.reverse()
 	for many: int in sizes:
 		var has_copper := luck.randf() < HAS_COPPER
 		# With no room for one that big, a smaller one might go in.
 		while many >= CAVERN_SIZE.x:
-			var one := _cavern(luck, many)
+			var one := _cavern(luck, many, halls)
 			var has := has_copper and _add_copper(one, luck, far)
 			if room.fit(one, luck):
 				copper -= int(has)
@@ -319,13 +357,17 @@ static func _some(kind: int, luck: RandomNumberGenerator, far: float) -> int:
 
 
 # Hollowed out by water, not by anyone: a few rounded rooms run together, about this many tiles in all, none of them quite round.
-static func _cavern(luck: RandomNumberGenerator, many: int) -> Dictionary:
+# A hall is all stretched the one way, and goes on that way too.
+static func _cavern(luck: RandomNumberGenerator, many: int, is_hall := false) -> Dictionary:
 	var cells := {}
 	var big := sqrt(many / PI)
+	var lies := luck.randi() % 2 if is_hall else 0
 	var middle := Vector2.ZERO
 	for go in 14:
 		var wide := maxf(big * luck.randf_range(0.45, 0.8), 1.6)
 		var squash := luck.randf_range(0.72, 1.35)
+		if is_hall:
+			squash = HALLS_FLAT if lies == 0 else 1.0 / HALLS_FLAT
 		var lumps := luck.randi_range(2, 4)
 		var turn := luck.randf() * TAU
 		var room := {}
@@ -338,7 +380,7 @@ static func _cavern(luck: RandomNumberGenerator, many: int) -> Dictionary:
 			cells.merge(room)
 		if cells.size() >= many:
 			break
-		middle += Vector2.from_angle(luck.randf() * TAU) * wide * luck.randf_range(0.9, 1.3)
+		middle += (Vector2.from_angle(luck.randf() * TAU) * (Vector2.ONE if not is_hall else Vector2(1.5, 0.35) if lies == 0 else Vector2(0.35, 1.5))) * wide * luck.randf_range(0.9, 1.3)
 	# No dead ends a tile wide, or crumbs off on their own.
 	for go in 2:
 		for cell: Vector2i in cells.keys():

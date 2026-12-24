@@ -9,7 +9,7 @@ extends RefCounted
 #
 # Bert's moulds have displays of their own and never sell out (see Bronze).
 #
-# state.town is {shown, since, found, changes_on, trips, told, remembers, moulds}:
+# state.town is {shown, since, found, changes_on, trips, told, remembers, moulds, iron_moulds}:
 #   shown: what's on each of Bert's displays, by slot, or "" for one sold today. By morning it has an ordinary piece.
 #   since: the day each slot's item went on show.
 #   found: {item: {by, day}} for each find that's been bought, by whom and on what day.
@@ -20,6 +20,7 @@ extends RefCounted
 #   remembers: {shop: {by, item, day}} for Ray's, Col's and Dot's: the last order from each, a phone order once it's delivered
 #     or a buy in person, who placed it, its dearest thing and the day. Each keeper says so as their hello (TownWords.remembers).
 #   moulds: how many pickaxe moulds the stop's bought, ever, which is what Bert goes by for the price of the next.
+#   iron_moulds: the same for iron ones.
 
 const NOT_IN_TOWN := "You're not in town."
 const SHUT := "%s is shut. Opens at 9."
@@ -70,8 +71,9 @@ static func fill_in(in_state: Dictionary, luck: RandomNumberGenerator) -> void:
 	if not town.get("told") is bool:
 		town.told = false
 	town.remembers = _memories(town.get("remembers"))
-	if not town.get("moulds") is int or town.moulds < 0:
-		town.moulds = 0
+	for count: String in Bronze.COUNTED.values():
+		if not town.get(count) is int or town[count] < 0:
+			town[count] = 0
 
 
 # The memories kept from a save: only Ray's, Col's and Dot's, each {by, item, day} with a name, a real item and a whole day.
@@ -253,8 +255,8 @@ func _buy(name: String, display: int, deliver: bool, many: int) -> String:
 	if TownStock.is_find(item):
 		town.found[item] = {"by": name, "day": state.day}
 		town.shown[build.slot] = ""
-	if item == Bronze.mould(Things.PICKAXE):
-		town.moulds += many
+	if Bronze.COUNTED.has(item):
+		town[Bronze.COUNTED[item]] = town.get(Bronze.COUNTED[item], 0) + many
 	var trip: Dictionary = town.trips.get_or_add(name, {"carried": {}, "coming": {}})
 	var counts: Dictionary = trip["coming" if is_coming else "carried"]
 	counts[item] = counts.get(item, 0) + many

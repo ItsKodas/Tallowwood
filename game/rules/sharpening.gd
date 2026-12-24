@@ -1,7 +1,7 @@
 class_name Sharpening
 extends RefCounted
 
-# Putting the edge on a rough bronze tool at an anvil, by hand. Nothing here ticks or writes: see Anvils for the host's side and
+# Putting the edge on a rough bronze tool at an anvil, by hand, or hammering an iron one out while it's hot (see Forging). Nothing here ticks or writes: see Anvils for the host's side and
 # AnvilStrip for the work itself.
 #
 # The rough tool never leaves the bag of whoever's sharpening it, so nobody can pick it up off the anvil. The last tap swaps it for
@@ -20,11 +20,12 @@ const A_SECOND := 5.0
 const ON_IT := "%s is at the anvil"
 const NEEDS_ROUGH := "Pour a tool at the furnace first, then sharpen it here"
 const NOT_ON_YOU := "The rough tool has to be in your bag."
-const HAVE_ONE := "You've got a bronze %s already. This one's for a friend."
-const CLICK := "Click to sharpen the bronze %s"
-const NEXT := "Sharpen it at an anvil"
+const HAVE_ONE := "You've got %s already. This one's for a friend."
+const CLICK := {"bronze": "Click to sharpen the bronze %s", "iron": "Click to hammer out the iron %s"}
+const NEXT := {"bronze": "Sharpen it at an anvil", "iron": "Hammer it out hot, at an anvil by a forge"}
 const BUILD_ONE := "Sharpen it at an anvil. Build one first: it's under Making in build mode"
-const DONE := "%s has a bronze %s now"
+const BUILD_FORGE := "Hammer it out hot, at an anvil by a forge. Both are under Making in build mode"
+const DONE := "%s has %s now"
 
 
 static func is_anvil(build: Variant) -> bool:
@@ -40,8 +41,15 @@ static func taps(person: Dictionary, item: String) -> int:
 static func why_not(person: Dictionary, item: String) -> String:
 	if not item in Things.ROUGH or Carry.count(person, item) <= 0:
 		return NOT_ON_YOU
-	var kind := Bronze.kind_of(item)
-	return HAVE_ONE % kind if Carry.count(person, Bronze.done(kind)) > 0 else ""
+	return HAVE_ONE % Bronze.a_called(item) if Carry.count(person, Bronze.made_into(item)) > 0 else ""
+
+
+# The same at one anvil: iron needs a fire near it too. count is how many of an item there are to hand.
+static func why_not_at(state: Dictionary, id: int, name: String, item: String, count: Callable) -> String:
+	var why := why_not(state.people[name], item)
+	if why != "" or Bronze.metal_of(item) != "iron" or Forging.left(state.people[name], item) > 0:
+		return why
+	return Forging.why_not(state, id, count)
 
 
 # The rough tool someone would sharpen next, or "" with none on them: the one in their hand, then one that's started, then any,
@@ -60,15 +68,15 @@ static func next_for(person: Dictionary, held := "") -> String:
 
 
 # What the hint over an anvil says, for someone holding this.
-static func words(state: Dictionary, id: int, me: String, held: String) -> String:
+static func words(state: Dictionary, id: int, me: String, held: String, count: Callable) -> String:
 	var by := Homestead.hands_on_by(state, id)
 	if by not in ["", me]:
 		return ON_IT % by
 	var item := next_for(state.people[me], held)
 	if item == "":
 		return NEEDS_ROUGH
-	var why := why_not(state.people[me], item)
-	return why if why != "" else CLICK % Bronze.kind_of(item)
+	var why := why_not_at(state, id, me, item, count)
+	return why if why != "" else CLICK[Bronze.metal_of(item)] % Bronze.kind_of(item)
 
 
 # What to do with a rough tool that's just come out of its mould.
@@ -76,7 +84,10 @@ static func after(state: Dictionary, me: String, item: String) -> String:
 	var why := why_not(state.people[me], item)
 	if why != "":
 		return why
-	return NEXT if state.builds.values().any(is_anvil) else BUILD_ONE
+	var has_anvil: bool = state.builds.values().any(is_anvil)
+	if Bronze.metal_of(item) == "iron":
+		return NEXT.iron if has_anvil and state.builds.values().any(Forging.is_forge) else BUILD_FORGE
+	return NEXT.bronze if has_anvil else BUILD_ONE
 
 
 # As a save opens: taps that make no sense go.

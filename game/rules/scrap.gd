@@ -1,13 +1,13 @@
 class_name Scrap
 extends RefCounted
 
-# What drivers leave at a scrap bay, and taking it apart by hand for bits of copper and tin. Nothing here ticks or writes: see
+# What drivers leave at a scrap bay, and taking it apart by hand for bits of copper and tin, and iron once the stop's brought any home. Nothing here ticks or writes: see
 # Scrapping for the host's side and ScrapStrip for the work itself.
 #
 # A scrap bay carries scrap, the pieces lying on it, oldest first: {"n", "kind", "bits", "from"}. n is the piece's number, which
 # that bay never uses again, kind one of KINDS, bits how many of what it's made of are in it (of()), and from whose or what it came
 # off, in words. scrap_n is the last number it used. state.scrap_came is how many bits of copper and how many of tin have come on
-# which day, {"day", "bits", "tin"}, so every PC can tell whether there's more to come. Each has a count of its own, so one never
+# which day, {"day", "bits", "tin", "iron"}, so every PC can tell whether there's more to come. Each has a count of its own, so one never
 # takes the other's place.
 
 const BAY := "scrap_bay"
@@ -20,7 +20,11 @@ const KINDS := {
 	"wiring": {"name": "Old wiring", "some": "some old wiring", "bits": Vector2i(1, 1), "bolts": 0, "rust": 2},
 	"mug": {"name": "Pewter mug", "some": "an old pewter mug", "bits": Vector2i(1, 1), "bolts": 2, "rust": 2, "of": Bronze.TIN},
 	"plate": {"name": "Pewter plate", "some": "an old pewter plate", "bits": Vector2i(1, 1), "bolts": 2, "rust": 2, "of": Bronze.TIN},
+	"brake_drum": {"name": "Brake drum", "some": "an old brake drum", "bits": Vector2i(2, 3), "bolts": 4, "rust": 3, "of": Metals.BITS},
+	"camp_oven": {"name": "Camp oven", "some": "a cracked camp oven", "bits": Vector2i(1, 2), "bolts": 2, "rust": 2, "of": Metals.BITS},
 }
+# What each one's count is called in scrap_came.
+const COUNTS := {BITS: "bits", Bronze.TIN: "tin", Metals.BITS: "iron"}
 # How likely a driver who stopped is to leave a piece of copper, going back to their car, and then one of tin.
 const LEAVES := 0.4
 # How many days' worth all the bays hold between them before drivers stop leaving any.
@@ -45,9 +49,16 @@ const FIRST := "Take the scrap apart first."
 # How many bits a day come of copper, or of tin, however many bays there are. Bronze takes one of tin to three of copper, so there's
 # far less of it.
 static func a_day(crew: int, what := BITS) -> int:
+	if what == Metals.BITS:
+		return clampi(1 + crew, 2, 5)
 	if what == Bronze.TIN:
 		return 1 if crew <= 1 else 2 if crew <= 5 else 3 if crew <= 7 else 4
 	return clampi(2 + crew, 3, 6)
+
+
+# What drivers have to leave: iron's only worth their while once they've seen there's a use for it.
+static func whats(state: Dictionary) -> Array:
+	return [BITS, Bronze.TIN] + ([Metals.BITS] if Metals.is_home(state) else [])
 
 
 # What a piece of this kind comes apart into.
@@ -91,13 +102,13 @@ static func bits_on(build: Dictionary, what := BITS) -> int:
 # How many bits of one of them have come today.
 static func came(state: Dictionary, what := BITS) -> int:
 	var on_day: Dictionary = state.get("scrap_came", {})
-	return on_day.get("tin" if what == Bronze.TIN else "bits", 0) if on_day.get("day") == state.day else 0
+	return on_day.get(COUNTS[what], 0) if on_day.get("day") == state.day else 0
 
 
 # Whether the whole day's share has been left. A friend turning up can make it bigger.
 static func is_all_left(state: Dictionary) -> bool:
 	var crew := Unlocks.crew(state)
-	return [BITS, Bronze.TIN].all(func(what): return came(state, what) >= a_day(crew, what))
+	return whats(state).all(func(what): return came(state, what) >= a_day(crew, what))
 
 
 # How many more bits of one of them can come today: what's left of the day's, and never past what the bays hold.
@@ -129,7 +140,7 @@ static func off(state: Dictionary, id: int, vehicle_kind: String) -> String:
 # As a save opens: whatever isn't a proper piece goes, and so does scrap on anything that isn't a bay.
 static func drop_bad(state: Dictionary) -> void:
 	var on_day: Variant = state.get("scrap_came")
-	if not on_day is Dictionary or not on_day.get("day") is int or not on_day.get("bits") is int or not on_day.get("tin", 0) is int:
+	if not on_day is Dictionary or not on_day.get("day") is int or not on_day.get("bits") is int or not on_day.get("tin", 0) is int or not on_day.get("iron", 0) is int:
 		state.erase("scrap_came")
 	for build: Dictionary in state.builds.values():
 		if not build.has("scrap"):

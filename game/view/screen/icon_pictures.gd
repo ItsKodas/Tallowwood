@@ -12,6 +12,10 @@ const COLORS := {
 	# Copper, bronze, bronze that's still rough, and tin: the body of each, then its shade, then its shine.
 	"e": Color("dd7f4e"), "E": Color("a8542f"), "f": Color("ffb98a"), "z": Color("e3b23a"), "Z": Color("8f6a20"), "x": Color("fff0a2"),
 	"q": Color("a8853a"), "Q": Color("6d5426"), "i": Color("c4ced6"), "I": Color("8493a3"),
+	# Iron the same way, and coal is its shade over "k".
+	"d": Color("5d6c8c"), "D": Color("39445f"), "h": Color("b4c4e6"), "a": Color("c4542a"), "A": Color("6b2718"),
+	# Coal and charcoal, pale enough to see on a dark slot.
+	"j": Color("454d68"), "v": Color("6a5a5c"), "V": Color("453a40"),
 	# A pastry's filling dots, painted over with its fillings' colours (see Icons).
 	"1": Color("ef8a2c"), "2": Color("d94a3d"), "3": Color("fff3d6"),
 }
@@ -414,6 +418,66 @@ s1111S1w31S
 .scossGgSS.
 ..SSSSSSS..
 ...........""",
+	"iron_ore": """
+...........
+...........
+....SSSS...
+...SaaSSS..
+..SaAaSsSS.
+..SSaSSaaS.
+.SsSSSaAaSS
+.SSaaSSaSSk
+.SaAaSSSSkk
+..SSkkkkkk.
+...........""",
+	"iron_bits": """
+...........
+...........
+....dd.....
+...dhd.....
+...ddd.DD..
+.......DrD.
+..DD..ddd..
+.ddDD.dhd..
+.dhd.DDddd.
+..ddDDrDDD.
+...........""",
+	"iron_bars": """
+...........
+...........
+....hhhh...
+...hddddD..
+...dddddD..
+..DDDDDDD..
+.hhhhhhhhh.
+hddddhddddD
+dddddDdddDD
+DDDDDDDDDD.
+...........""",
+	"coal": """
+...........
+...........
+....jjjj...
+...jhdjjj..
+..jhdjjDjj.
+..jdjjhdjj.
+.jjjDjjdjDj
+jhdjjjDjhdj
+jdjjDjjjdjD
+.jDDDjDDDD.
+...........""",
+	"charcoal": """
+...........
+.......vV..
+.vv...vssV.
+vssVvvvvVV.
+VvvvVvVvV..
+.VvVvvvV...
+..vVvvVvvv.
+.vVvVVvvssV
+vssVV.vVVvV
+.VVV...VVV.
+...........""",
 	"copper_bars": """
 ...........
 ...........
@@ -774,6 +838,18 @@ b..........""",
 .BB.....ZZ.
 BB.........
 B..........""",
+	"iron_pickaxe": """
+..dddddd...
+.dDDDdhddB.
+.D...dBBdd.
+.....BB.ddd
+....BB...dd
+...BB....Dh
+...BB....Dh
+..BB.....Dh
+.BB.....DD.
+BB.........
+B..........""",
 	"bronze_scythe": """
 ..zzzzzzz..
 .Bzxxxxx.z.
@@ -810,6 +886,18 @@ q...qqqq..Q
 .....QQQ...
 ...........
 ...........""",
+	"rough_iron_pickaxe": """
+...........
+...........
+....dddd...
+..dddhdddD.
+.ddhddddddD
+ddD.ddddDdd
+dD..dd.dDDD
+d...dddd..D
+.....DDD...
+...........
+...........""",
 	"rough_scythe": """
 ...........
 .qqqqqq....
@@ -838,6 +926,18 @@ ttttttttbbb
 ...........
 .ttttttttt.
 tppttttpttb
+tttBBBBBttb
+ttBBtttBBtb
+tBBttBttBBb
+tBtttBtttBb
+tttttttttbb
+tttttttbbbb
+.bbbbbbbbb.
+...........""",
+	"iron_pickaxe_mould": """
+.........dd
+.ttttttttdd
+tppttttptdd
 tttBBBBBttb
 ttBBtttBBtb
 tBBttBttBBb

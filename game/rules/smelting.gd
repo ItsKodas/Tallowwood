@@ -1,12 +1,12 @@
 class_name Smelting
 extends RefCounted
 
-# Melting copper at a furnace and pouring it into bars, or with tin into one of Bert's moulds for a bronze tool. Nothing here ticks or writes: see Furnaces for the host's side and
+# Melting copper or iron at a furnace and pouring it into bars, or into one of Bert's moulds for a bronze or iron tool. Nothing here ticks or writes: see Furnaces for the host's side and
 # FurnaceStrip for the work itself. Like an oven's tray, whether a bar's cool is worked out from the cook clock (Ages.cook_now),
 # so every PC gets the same and nothing's sent while they cool.
 #
-# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, what it'll make (BARS, or one of Things.ROUGH), how many
-# are still in it, and how many of its QUARTERS have melted. One for a tool has "by" too, whoever put its mould in. moulds is the cook clock each full mould is cool at, first poured
+# A furnace build carries pot, {} when empty: {"item", "bars", "melted"}, what it'll make (one of MAKES, or one of Things.ROUGH), how many
+# are still in it, and how many of its QUARTERS have melted. bars_of is the last metal loaded for bars, copper's if it isn't there: every mould that's full is that, as another's never loaded while any are. One for a tool has "by" too, whoever put its mould in. moulds is the cook clock each full mould is cool at, first poured
 # first, up to MOST. Both stay as they are for as long as nobody touches them. cools_for is the cook clock the last bar each
 # person poured is cool at, {name: when}, so theirs can be said to them wherever they've got to.
 # casting is the tool in Bert's mould, one at a time, {} for none: {"item", "by", "at"}, which rough tool, whose it is, as by the pot,
@@ -18,6 +18,10 @@ const MELTS: Array[String] = ["copper_bits", "copper_ore"]
 const BARS := "copper_bars"
 const NEEDS := 3
 const WOOD := 1
+# The bars there are, and what melts into each.
+const MAKES := {BARS: MELTS, "iron_bars": ["iron_bits", "iron_ore"]}
+# Coal burns longer than wood: a lump does for a whole pot, and goes in first where there's any.
+const COAL := "coal"
 # The most bars in one pot, and how many moulds there are.
 const MOST := 4
 const QUARTERS := 4
@@ -29,7 +33,7 @@ const COOLS := 60.0
 
 const ON_IT := "%s is at the furnace"
 const POT_FIRST := "Pour what's in the pot first."
-const YOURS_ARE_COOL := "Your copper bars are cool."
+const YOURS_ARE_COOL := "Your bars are cool."
 const BARS_FIRST := "Take the bars out first."
 const CAST_FIRST := "Take the tool out of its mould first."
 const YOURS_IS_COOL := "Your %s is cool. Take it out of the furnace."
@@ -83,36 +87,52 @@ static func cooled(cool_at: float, now: float) -> float:
 	return clampf(1.0 - (cool_at - now) / COOLS, 0.0, 1.0)
 
 
+# Which bars are in the moulds, or were last.
+static func bars_of(build: Dictionary) -> String:
+	return build.get("bars_of", BARS)
+
+
 # How many bars there's enough for. has is how many of an item there are to hand.
-static func can_load(has: Callable) -> int:
-	return clampi(mini(_copper(has) / NEEDS, has.call("wood") / WOOD), 0, MOST)
+static func can_load(has: Callable, item := BARS) -> int:
+	return clampi(mini(_any(MAKES[item], has) / NEEDS, MOST if has.call(COAL) > 0 else has.call("wood") / WOOD), 0, MOST)
 
 
-static func _copper(has: Callable) -> int:
-	return MELTS.reduce(func(sum, item): return sum + has.call(item), 0)
+static func _any(items: Array, has: Callable) -> int:
+	return items.reduce(func(sum, item): return sum + has.call(item), 0)
 
 
-# What this many bars use up, from what there is. Short of enough, the rest is asked for as the first of MELTS.
-static func takes(bars: int, has: Callable) -> Dictionary:
-	var out := _copper_for(bars * NEEDS, has)
-	out["wood"] = bars * WOOD
+# What this many bars use up, from what there is. Short of enough, the rest is asked for as the first of what melts into them.
+static func takes(bars: int, has: Callable, item := BARS) -> Dictionary:
+	var out := _some_of(MAKES[item], bars * NEEDS, has)
+	if has.call(COAL) > 0:
+		out[COAL] = 1
+	else:
+		out["wood"] = bars * WOOD
 	return out
+
+
+# Why bars of this can't go in with what's in the moulds, or "".
+static func why_not_bars(build: Dictionary, item: String) -> String:
+	return BARS_FIRST if not moulds(build).is_empty() and bars_of(build) != item else ""
 
 
 # The same for a tool, with this mould.
 static func cast_takes(mould: String, has: Callable) -> Dictionary:
-	return {mould: 1}.merged(_copper_for(Bronze.COPPER_NEEDS, has)).merged({Bronze.TIN: Bronze.TIN_NEEDS})
+	var out := {mould: 1}
+	for one: Array in Bronze.needs(mould):
+		out.merge(_some_of(one[0], one[1], has))
+	return out
 
 
-static func _copper_for(left: int, has: Callable) -> Dictionary:
+static func _some_of(items: Array, left: int, has: Callable) -> Dictionary:
 	var out := {}
-	for item in MELTS:
+	for item: String in items:
 		var some := mini(left, has.call(item))
 		if some > 0:
 			out[item] = some
 			left -= some
 	if left > 0:
-		out[MELTS[0]] = out.get(MELTS[0], 0) + left
+		out[items[0]] = out.get(items[0], 0) + left
 	return out
 
 
@@ -125,7 +145,10 @@ static func moulds_to_hand(has: Callable) -> Array:
 static func why_not_cast(build: Dictionary, mould: String, has: Callable) -> String:
 	if not casting(build).is_empty():
 		return CAST_FIRST
-	if _copper(has) < Bronze.COPPER_NEEDS or has.call(Bronze.TIN) < Bronze.TIN_NEEDS:
+	if Bronze.metal_of(mould) == "iron":
+		if has.call(Metals.ORE) < Bronze.IRON_NEEDS:
+			return "Needs %s from the mine to make %s" % [Things.some(Metals.ORE, Bronze.IRON_NEEDS), Bronze.a_called(mould)]
+	elif _any(MELTS, has) < Bronze.COPPER_NEEDS or has.call(Bronze.TIN) < Bronze.TIN_NEEDS:
 		return "Needs %s or ore, and %s, to make a bronze %s" % [Things.some(MELTS[0], Bronze.COPPER_NEEDS), Things.some(Bronze.TIN, Bronze.TIN_NEEDS), tool_word(mould)]
 	return "" if has.call(mould) > 0 else "You need the mould for it"
 
@@ -170,7 +193,7 @@ static func cast_words(build: Dictionary, me: String, now: float) -> String:
 static func words(build: Dictionary, has: Callable, now: float, me := "") -> String:
 	var cool := cool_ones(build, now)
 	if cool > 0:
-		return "Click to take out %s" % Things.some(BARS, cool)
+		return "Click to take out %s" % Things.some(bars_of(build), cool)
 	if is_cast_cool(build, now) and casting(build).by == me:
 		return "Click to break out %s" % whose_cast(build, me).replace("Your", "your")
 	var to_go := minutes(build, now)
@@ -178,7 +201,7 @@ static func words(build: Dictionary, has: Callable, now: float, me := "") -> Str
 		"melt":
 			return "Click to work the bellows"
 		"pour":
-			return "Click to pour the bronze %s" % tool_word(pot(build).item) if is_for_tool(build) else "Click to pour %s" % Things.some(BARS, pot(build).bars)
+			return "Click to pour the %s" % Bronze.called(pot(build).item) if is_for_tool(build) else "Click to pour %s" % Things.some(pot(build).item, pot(build).bars)
 		"wait":
 			if is_for_tool(build):
 				return cast_words(build, me, now)
@@ -206,7 +229,7 @@ static func why_not_start(build: Dictionary, has: Callable) -> String:
 
 # What's missing for even one bar, or "".
 static func why_not_load(has: Callable) -> String:
-	return "" if can_load(has) > 0 else "Needs %s or ore, and %s, to make a bar" % [Things.some(MELTS[0], NEEDS), Things.some("wood", WOOD)]
+	return "" if MAKES.keys().any(func(item): return can_load(has, item) > 0) else "Needs %s or ore, and %s, to make a bar" % [Things.some(MELTS[0], NEEDS), Things.some("wood", WOOD)]
 
 
 # Why it can't be moved or taken down, or "".
@@ -250,9 +273,11 @@ static func drop_bad(state: Dictionary) -> void:
 				build.erase("cools_for")
 		if build.has("pot"):
 			var one: Variant = build.pot
-			if build.what != FURNACE or not one is Dictionary or not (one.get("item") == BARS or _is_someones_tool(one) and one.get("bars") == 1) or not one.get("bars") is int \
+			if build.what != FURNACE or not one is Dictionary or not (MAKES.has(one.get("item")) or _is_someones_tool(one) and one.get("bars") == 1) or not one.get("bars") is int \
 					or not one.get("melted") is int or one.bars < 1 or one.bars > MOST or one.melted < 0 or one.melted > QUARTERS:
 				build.erase("pot")
+		if build.has("bars_of") and (build.what != FURNACE or not MAKES.has(build.bars_of)):
+			build.erase("bars_of")
 		if build.has("casting"):
 			var one: Variant = build.casting
 			if build.what != FURNACE or not one is Dictionary or not _is_someones_tool(one) or not (one.get("at") is float or one.get("at") is int):

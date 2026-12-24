@@ -31,6 +31,14 @@ const BRONZE_SHINE := Color("fff0a2")
 # As it comes out of the mould, dull and not sharp yet.
 const ROUGH := Color("c2953c")
 const ROUGH_SHADE := Color("86652a")
+# Bluer than any stone, or it's taken for that by lamplight.
+const IRON := Color("5d6c8c")
+const IRON_SHADE := Color("39445f")
+const IRON_SHINE := Color("b4c4e6")
+const ROUGH_IRON := Color("505c78")
+const ROUGH_IRON_SHADE := Color("323b52")
+const IRON_RED := Color("c4542a")
+const COALS := [Color("272b3a"), Color("363d52"), Color("1d2029")]
 const TIN := Color("c4ced6")
 const TIN_SHADE := Color("8493a3")
 const TIN_SHINE := Color("f2f7fb")
@@ -107,7 +115,7 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# On a shelf a rail of towels goes at the front, or the board above it hides all but its feet.
 			var back := most.z * by * 0.5 if item == "tea_towels" and by < 0.9 else across.z * 0.5
 			kitchen_piece(blocks, item, space.position + Vector3(across.x * 0.5, 0.0, back), by)
-		"pickaxe_mould", "axe_mould", "scythe_mould", "rough_pickaxe", "rough_axe", "rough_scythe":
+		_ when item in Things.MOULDS or item in Things.ROUGH:
 			# One to a slot, lying flat, as big as fits but no bigger than itself.
 			var most := MOULD if item in Things.MOULDS else ROUGH_SIZE
 			var by := minf(minf(minf(across.x / most.x, across.y / most.y), across.z / most.z) * 0.92, 1.0)
@@ -273,8 +281,19 @@ static func mould(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn :
 
 # A tool as it comes out of one: a dull head with a lump still on it where the bronze went in.
 static func rough_tool(blocks: Blocks, item: String, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
-	head(blocks, Bronze.kind_of(item), foot, ROUGH_SIZE.y * 0.7 * by, ROUGH, ROUGH_SHADE, by, turn)
-	blocks.box(foot + turn * (Vector3(0.02, ROUGH_SIZE.y * 0.8, 0.02) * by), Vector3(0.07, 0.03, 0.06) * by, ROUGH_SHADE, turn)
+	var paint := rough_paint(item)
+	head(blocks, Bronze.kind_of(item), foot, ROUGH_SIZE.y * 0.7 * by, paint[0], paint[1], by, turn)
+	blocks.box(foot + turn * (Vector3(0.02, ROUGH_SIZE.y * 0.8, 0.02) * by), Vector3(0.07, 0.03, 0.06) * by, paint[1], turn)
+
+
+# What a rough tool's painted with: its body and its shade.
+static func rough_paint(item: String) -> Array:
+	return [ROUGH_IRON, ROUGH_IRON_SHADE] if Bronze.metal_of(item) == "iron" else [ROUGH, ROUGH_SHADE]
+
+
+# What a kind of bar's painted with: its body, its shade and its shine.
+static func bar_paint(item: String) -> Array:
+	return [IRON, IRON_SHADE, IRON_SHINE] if item == Metals.BARS else [COPPER, COPPER_SHADE, COPPER_SHINE]
 
 
 # Hillcrest's crockery or tea towels, at foot and by times as big, the front to -z before it's turned.
@@ -567,9 +586,9 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			blocks.box(at + Vector3.DOWN * size.y * 0.05, size * Vector3(0.7, 0.85, 0.5), Paint.CHINA.darkened(0.04 * (number % 2)))
 			blocks.box(at + Vector3.UP * size.y * 0.4, size * Vector3(0.72, 0.08, 0.3), Paint.CUT_WOOD)
 			return
-		"copper_bits":
-			# Offcuts lying every way, with a short end of pipe among them.
-			var color: Color = [COPPER, COPPER_SHADE, COPPER_SHINE][number % 3]
+		"copper_bits", "iron_bits":
+			# Offcuts lying every way, with a short end of pipe among them, and some rust on the iron.
+			var color: Color = [COPPER, COPPER_SHADE, COPPER_SHINE][number % 3] if item == "copper_bits" else [IRON, IRON_SHADE, IRON_RED][number % 3]
 			if number % 3 == 0:
 				blocks.tube(at + off - Vector3.UP * size.y * 0.3, size.y * 0.6, size.x * 0.24, size.x * 0.24, color, 6)
 			else:
@@ -592,10 +611,27 @@ static func _lump(blocks: Blocks, item: String, at: Vector3, size: Vector3, luck
 			var most := EggLook.size_of(item)
 			EggLook.put(blocks, item, at + Vector3.DOWN * size.y / 2.0, minf(minf(size.x / most.x, size.y / most.y), size.z / most.z))
 			return
-		"copper_bars":
+		"iron_ore":
+			# The same rock gone rusty, with red iron in it and a pale glint here and there.
+			blocks.lump(at + off, size * Vector3(0.95, 0.9, 0.95), Paint.STONES[number % 3].lerp(Color("6b2718"), 0.45 + 0.2 * (number % 2)), 6)
+			for fleck in [Vector3(0.24, 0.3, 0.3), Vector3(-0.28, 0.12, 0.34), Vector3(0.38, 0.02, -0.1), Vector3(-0.05, 0.4, -0.1)]:
+				blocks.box(at + off + fleck * size, size * Vector3(0.24, 0.2, 0.22), IRON_RED if (number + int(fleck.x < 0.0)) % 2 == 0 else IRON_SHINE)
+			return
+		"coal", "charcoal":
+			# Coal's square and shiny, and charcoal's burnt ends of wood, ashy at the tips.
+			if item == "coal":
+				blocks.lump(at + off, size * Vector3(0.95, 0.9, 0.95), COALS[number % 3], 5)
+				blocks.box(at + off + Vector3(0.1, 0.32, 0.2) * size, size * Vector3(0.3, 0.1, 0.24), IRON)
+				return
+			var lies := Basis(Vector3.UP, number * 1.3)
+			blocks.box(at + off, size * Vector3(0.95, 0.5, 0.42), COALS[number % 3], lies)
+			blocks.box(at + off + lies * Vector3(size.x * 0.46, 0.0, 0.0), size * Vector3(0.06, 0.42, 0.34), Paint.STONES[0], lies)
+			return
+		"copper_bars", "iron_bars":
 			# Wider at the bottom, as they come out of a mould.
-			blocks.box(at + Vector3.DOWN * size.y * 0.2, size * Vector3(0.92, 0.55, 0.92), COPPER.darkened(0.08 * (number % 2)))
-			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.76, 0.28, 0.76), COPPER_SHINE.darkened(0.08 * (number % 2)))
+			var paint := bar_paint(item)
+			blocks.box(at + Vector3.DOWN * size.y * 0.2, size * Vector3(0.92, 0.55, 0.92), paint[0].darkened(0.08 * (number % 2)))
+			blocks.box(at + Vector3.UP * size.y * 0.2, size * Vector3(0.76, 0.28, 0.76), paint[2].darkened(0.08 * (number % 2)))
 			return
 		"asphalt":
 			drum(blocks, at + Vector3.DOWN * size.y / 2.0, minf(minf(size.x / DRUM.x, size.y / DRUM.y), size.z / DRUM.z))

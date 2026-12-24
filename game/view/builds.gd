@@ -147,6 +147,8 @@ var mills: Array = []
 var furnaces: Array = []
 # And every anvil's, with who's working at what, as state.hands_on, for the tool on each. Main keeps it up to date.
 var anvils: Array = []
+# And every forge's.
+var forges: Array = []
 var hands_on := {}
 
 
@@ -162,6 +164,7 @@ func show_all(builds: Dictionary) -> void:
 	mills.clear()
 	furnaces.clear()
 	anvils.clear()
+	forges.clear()
 	_cooked = 0.0
 	_builds = builds
 	for id in builds:
@@ -200,6 +203,11 @@ func change(id: int) -> void:
 			anvils.append(id)
 	else:
 		anvils.erase(id)
+	if _builds.has(id) and _builds[id].what == Forging.FORGE:
+		if not id in forges:
+			forges.append(id)
+	else:
+		forges.erase(id)
 	var before: Dictionary = _drawn[id].build if _drawn.has(id) else {}
 	# A stockpile that's for something else now looks like that one, so it's made again as if it had moved.
 	var has_moved: bool = not before.is_empty() and _builds.has(id) and (not Homestead.same_place(_builds[id], before) or _builds[id].what != before.what)
@@ -499,6 +507,10 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		if _drawn.has(id):
 			var by := Homestead.hands_on_by({"hands_on": hands_on}, id)
 			_show_anvil(_drawn[id], hands_on[by].get("item", "") if by != "" else "")
+	for id in forges:
+		if _drawn.has(id):
+			_show_forge(_drawn[id], Forging.fire(_builds[id]) > 0 or not shown.call().get("work", {}).get(id, {}).get("jobs", []).is_empty())
+			_vent(id, _drawn[id].furnace_smoke, MetalLook.FORGE_CHIMNEY)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]
 		if one.pop > 0.0:
@@ -568,11 +580,20 @@ static func _show_furnace(one: Dictionary, now: float) -> void:
 	var cooling := MetalLook.cooling(one.build, now) if one.build.left <= 0 else []
 	if one.cooling != cooling:
 		one.cooling = cooling
-		one.bars.mesh = MetalLook.bars(cooling)
+		one.bars.mesh = MetalLook.bars(cooling, Smelting.bars_of(one.build))
 	var casting := MetalLook.cast_steps(one.build, now) if one.build.left <= 0 else []
 	if one.casting != casting:
 		one.casting = casting
 		one.cast.mesh = MetalLook.cast(casting)
+
+
+# Its coals glow while there's a heat left in them, or something's being made on them.
+static func _show_forge(one: Dictionary, is_lit: bool) -> void:
+	is_lit = is_lit and one.build.left <= 0
+	one.fire.visible = is_lit
+	_keep_behind_walls(one.fire_glow)
+	one.fire_glow.visible = is_lit
+	one.furnace_smoke.emitting = is_lit
 
 
 # The rough tool that whoever's at it has on it.
@@ -832,6 +853,17 @@ func _make(build: Dictionary) -> Dictionary:
 		out.casting = []
 		for part in [out.fire, out.fire_glow, out.furnace_smoke, out.bars, out.cast]:
 			node.add_child(part)
+	if build.what == Forging.FORGE:
+		out.fire = MeshInstance3D.new()
+		out.fire.mesh = MetalLook.coals()
+		out.fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.fire_glow = Sparks.glow(MetalLook.GLOW, MetalLook.GLOW_SIZE)
+		out.fire_glow.position = MetalLook.BED + Vector3.UP * 0.1
+		out.furnace_smoke = Sparks.smoke(0.12)
+		out.furnace_smoke.position = MetalLook.FORGE_CHIMNEY
+		for part in [out.fire, out.fire_glow, out.furnace_smoke]:
+			node.add_child(part)
+		_show_forge(out, false)
 	if build.what == Sharpening.ANVIL:
 		out.tool = MeshInstance3D.new()
 		out.on_it = ""
