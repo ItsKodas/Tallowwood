@@ -231,8 +231,7 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}, through :=
 		_goes_to = Roofs.under(_state, Vector2i(me.floor()))
 	# Looking down there's nothing in front to see through, so nothing's cut away either. Nor is it from under a roof I'm
 	# choosing in build mode, or there'd be no roof to look at.
-	for roof in _roofs:
-		roof.lining.visible = Iso.eyes != null
+	_line_roofs()
 	# In first person I'm in the room, so all of it's there round me.
 	var is_whole := Iso.eyes != null or Iso.slope > (Iso.SLOPE + Iso.TOP_DOWN) / 2.0 or open_all and not preview.is_empty()
 	if is_whole:
@@ -302,6 +301,18 @@ func is_under_roof(me: Vector2) -> bool:
 		_dry = Roofs.under(_state, cell)
 		_picture_room(_dry)
 	return true
+
+
+# Their ends from in the room, made the first time they're needed. It never casts a shadow: the ends themselves do.
+func _line_roofs() -> void:
+	for roof in _roofs:
+		if roof.has("lining"):
+			roof.lining.visible = Iso.eyes != null
+		elif Iso.eyes != null and not roof.is_preview:
+			roof.lining = MeshInstance3D.new()
+			roof.lining.mesh = RoofLook.lining(roof.cells, roof, _state.walls)
+			roof.lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(roof.lining)
 
 
 # How high the roof over a spot is there, or 0 with none.
@@ -733,6 +744,8 @@ func _put_roofs() -> void:
 			part.material_override = plan_paint() if last.is_preview and last.cells.has(_my_cell) else null
 	for one in old:
 		one.node.queue_free()
+		if one.has("lining"):
+			one.lining.queue_free()
 	_show_roofs()
 
 
@@ -751,14 +764,12 @@ func _show_roofs() -> void:
 func _make_roof(one: Dictionary) -> Dictionary:
 	var made := RoofLook.make(one.cells, one, _state.walls)
 	var node := Node3D.new()
-	for mesh in [made.top, made.under, made.lining]:
+	for mesh in [made.top, made.under]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		node.add_child(part)
-	var lining: MeshInstance3D = node.get_child(2)
-	lining.visible = Iso.eyes != null
 	add_child(node)
-	return {"node": node, "top": made.top, "lining": lining}
+	return {"node": node, "top": made.top}
 
 
 # look is [what, whether it's planned, joins, fades], and true at the end for the low one that comes instead of it.

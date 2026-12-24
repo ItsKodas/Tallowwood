@@ -1,6 +1,6 @@
 shader_type canvas_item;
 
-// The finish without its chunky pixels, for the console's hd: the game's colours, but every shade between them too, and no pattern.
+// The finish without its chunky pixels, for the console's hd: the game's colours, but every shade between them too, and no pattern over them.
 uniform sampler2D picture : hint_screen_texture, filter_nearest, repeat_disable;
 // Palette.soft_colors(), laid out as finish.gdshaderinc's nearest_color is.
 uniform sampler2D soft_color : filter_nearest, repeat_disable;

@@ -413,10 +413,13 @@ func _change_dots() -> void:
 	_shrink = SHRINK if is_chunky else 1
 	RenderingServer.global_shader_parameter_set("dots_across", float(SHRINK) / _shrink)
 	_finish.material = _chunky_finish if is_chunky else _fine_finish()
-	for picture: SubViewport in [world, _walls]:
-		picture.msaa_3d = Viewport.MSAA_DISABLED if is_chunky else Viewport.MSAA_4X
+	# Not the walls' own picture: walls_over.gdshader needs its edges clean.
+	world.msaa_3d = Viewport.MSAA_DISABLED if is_chunky else Viewport.MSAA_4X
 	if is_inside_tree():
 		_fit()
+	# It's a new size, so it's empty until it's drawn, even while it's not being kept up.
+	if world.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+		world.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 # The window stretches text and panels with its height, so real pixels are a fraction of a unit here.

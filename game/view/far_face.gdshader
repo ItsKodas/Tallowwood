@@ -42,7 +42,9 @@ void vertex() {
 		each /= max(-(MODELVIEW_MATRIX * vec4(middle, 1.0)).z, 0.05);
 	}
 	if (is_first_person || dots_across > 1.0) {
-		dot_size = max(round(face_width * abs(each.x) / 14.0), 1.0);
+		dot_size = face_width * abs(each.x) / 14.0;
+		// With small dots it's as big as the head whatever size that is. With the game's own, each is still whole.
+		dot_size = max(dots_across > 1.0 ? dot_size : round(dot_size), 1.0);
 	}
 	float wide = face_width * each.x;
 	float drawing = wide >= starts.w ? 3.0 : wide >= starts.z ? 2.0 : wide >= starts.y ? 1.0 : 0.0;

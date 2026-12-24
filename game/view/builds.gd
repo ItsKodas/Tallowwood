@@ -662,15 +662,18 @@ static func _keep_behind_walls(glow: MeshInstance3D) -> void:
 
 # A lamp hangs as high as the walls go, which looks right from above. In first person there's a cord from there on up to the roof.
 func _hang_from_roof(one: Dictionary) -> void:
-	if Iso.eyes == null and not one.has("cord"):
+	if Iso.eyes == null:
+		if one.has("cord"):
+			one.cord.visible = false
 		return
 	if not one.has("cord"):
 		one.cord = MeshInstance3D.new()
-		one.cord.mesh = Blocks.new().box(Vector3.UP * 0.5, Vector3(CORD_WIDE, 1.0, CORD_WIDE), Paint.ROPE).mesh()
+		one.cord.mesh = Blocks.keep("cord", func() -> ArrayMesh: return Blocks.new().box(Vector3.UP * 0.5, Vector3(CORD_WIDE, 1.0, CORD_WIDE), Paint.ROPE).mesh(Blocks.lining()))
+		one.cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		one.cord.position = BuildLook.HUNG_BY.hanging_lamp
 		one.node.add_child(one.cord)
 	var far: float = roof_over.call(Plot.middle_of(one.build)) - one.cord.position.y
-	one.cord.visible = Iso.eyes != null and far > 0.0
+	one.cord.visible = far > 0.0
 	if one.cord.visible:
 		one.cord.scale.y = far
 

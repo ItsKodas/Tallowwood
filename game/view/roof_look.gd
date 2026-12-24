@@ -23,17 +23,23 @@ const ROW := 0.21
 const NOTCH_DEEP := 4
 
 
-# look is {what, of, turn, ages}, with ages from Roofs.ages for copper, and walls is the state's, for what the ends are made of. Gives {top, under, lining}.
-# The lining is the back of the ends, and what closes the gap over the walls, which only show from in the room: in first person.
+# look is {what, of, turn, ages}, with ages from Roofs.ages for copper, and walls is the state's, for what the ends are made of. Gives {top, under}.
 static func make(cells: Dictionary, look: Dictionary, walls: Dictionary) -> Dictionary:
 	var top := Blocks.new()
 	var under := Blocks.new()
-	var lining := Blocks.new()
 	if look.what == "flat":
 		_flat(top, under, cells, _colors(cells, look), walls)
 	else:
-		_sloping(top, under, lining, cells, _shape(cells, look), _colors(cells, look), walls)
-	return {"lining": lining.mesh(Blocks.eaves()), "top": top.mesh(Blocks.copper_roof() if look.of == Roofs.COPPER else Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+		_sloping(top, under, cells, _shape(cells, look), _colors(cells, look), walls)
+	return {"top": top.mesh(Blocks.copper_roof() if look.of == Roofs.COPPER else Blocks.roof()), "under": under.mesh(Blocks.eaves())}
+
+
+# The ends as they are from in the room, which only shows in first person.
+static func lining(cells: Dictionary, look: Dictionary, walls: Dictionary) -> ArrayMesh:
+	var out := Blocks.new()
+	if look.what != "flat":
+		_ends_of(out, cells, _shape(cells, look), walls, true)
+	return out.mesh(Blocks.lining())
 
 
 # How high the roof is over any spot under it, as a function of the spot. look is as in make().
@@ -233,11 +239,17 @@ static func _is_across(one: Dictionary, other: Dictionary) -> bool:
 	return facing.size() * 4 >= maxi(one.cells.size(), other.cells.size()) * 3 and one.deep + other.deep > absi(far - one.cells[0][axis])
 
 
-static func _sloping(top: Blocks, under: Blocks, lining: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary, walls: Dictionary) -> void:
+static func _sloping(top: Blocks, under: Blocks, cells: Dictionary, shape: Callable, colors: Dictionary, walls: Dictionary) -> void:
 	for cell in cells:
 		for x in [0.0, HALF]:
 			for y in [0.0, HALF]:
 				_square(top, Vector2(cell) + Vector2(x, y), HALF, shape, colors[cell])
+	_ends_of(under, cells, shape, walls, false)
+	_eaves(top, under, cells, shape, colors)
+
+
+# The wall over each outside edge. Lining it is the side that faces the room, and closes the gap over the walls under a slope too.
+static func _ends_of(on: Blocks, cells: Dictionary, shape: Callable, walls: Dictionary, is_lining: bool) -> void:
 	for edge in _rim(cells):
 		var from: Vector2 = edge.from
 		for i in 2:
@@ -246,11 +258,8 @@ static func _sloping(top: Blocks, under: Blocks, lining: Blocks, cells: Dictiona
 			var inside: Vector2 = (a + b) / 2.0 - edge.out * QUARTER
 			var high_a: float = shape.call(a, inside)
 			var high_b: float = shape.call(b, inside)
-			var is_stone := _is_stone(walls, edge.at)
-			if maxf(high_a, high_b) >= 0.01:
-				_end_wall(under, a, b, high_a, high_b, edge.out, is_stone)
-			_end_wall(lining, a, b, high_a, high_b, -edge.out, is_stone)
-	_eaves(top, under, cells, shape, colors)
+			if is_lining or maxf(high_a, high_b) >= 0.01:
+				_end_wall(on, a, b, high_a, high_b, -edge.out if is_lining else edge.out, _is_stone(walls, edge.at))
 
 
 # One square of it, folded whichever way the middle says.
