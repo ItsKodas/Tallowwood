@@ -176,7 +176,7 @@ func water_back_in(copy: Dictionary) -> void:
 
 
 # Gives whether they found something to do. In order: a full armful to storage; a dry crop watered, or their can filled
-# first; a ripe crop picked; what they hold to storage; a dead crop cleared; and seeds planted.
+# first; a ripe crop picked; what they hold to storage; a dead crop cleared; seeds planted; and a seed pallet of theirs cleared.
 func work(walker: Dictionary, one: Dictionary) -> bool:
 	var state := _home().state
 	var farm: Dictionary = walker.get_or_add("farm", {})
@@ -203,6 +203,8 @@ func work(walker: Dictionary, one: Dictionary) -> bool:
 	if can_store and _to_storage(walker, zone):
 		return true
 	if _plant(walker, one, zone):
+		return true
+	if walker.loads.is_empty() and _clear_pallet(walker, zone):
 		return true
 	farm.erase("cell")
 	farm.erase("id")
@@ -664,6 +666,50 @@ func _seeds_wanted(walker: Dictionary, spots: Array) -> Dictionary:
 		if goes > 0:
 			out[seed] = out.get(seed, 0) + goes
 			many += goes
+	return out
+
+
+# What's left on a pallet of seeds they ordered, when it's keeping them from ordering more (SeedOrders): an armful of what
+# there's room for in storage, which _to_storage takes there. With no room it's left where it is.
+func _clear_pallet(walker: Dictionary, zone: int) -> bool:
+	var home := _home()
+	var state := home.state
+	if not home.staff.seed_orders.is_held_up:
+		return false
+	var ids: Array = state.builds.keys().filter(func(id): return Deliveries.is_staffs(state.builds[id]) and not _is_skipped(walker, id) \
+		and not _takes_off(walker, zone, id).is_empty())
+	_by_distance(state, ids, walker.at)
+	if ids.is_empty() or not _is_at(walker, state.builds[ids[0]]):
+		return _walk_to_build(walker, ids)
+	var id: int = ids[0]
+	var build: Dictionary = state.builds[id]
+	var slots: Array = build.slots.duplicate(true)
+	var goes := _takes_off(walker, zone, id)
+	for seed: String in goes:
+		var many := Bag.take(slots, seed, goes[seed])
+		walker.loads.append({"item": seed, "many": many, "from": id, "cell": Vector2i(Plot.middle_of(build).floor())})
+	home.set_build(id, {"slots": slots})
+	_face(walker, Plot.middle_of(build))
+	walker.farm.erase("id")
+	# What's where has changed, for whoever plants next.
+	_plan.again_at = 0.0
+	walker.wait = 0.5
+	return true
+
+
+# {seed: many}: up to an armful off this pallet, of what there's room for in storage and nobody else is on their way for.
+func _takes_off(walker: Dictionary, zone: int, id: int) -> Dictionary:
+	var out := {}
+	var arms := float(ARMFUL)
+	for seed: String in Things.SEEDS:
+		var many := mini(_spare_seeds(id, seed, Bag.count(_home().state.builds[id].slots, seed)), floori(arms * Bag.stack_of(seed)))
+		if many <= 0:
+			continue
+		var places := _places_for(walker, zone, seed, many)
+		var room: int = (places.shares + places.rest).reduce(func(sum, place): return sum + place[1], 0)
+		if room > 0:
+			out[seed] = mini(many, room)
+			arms -= float(out[seed]) / Bag.stack_of(seed)
 	return out
 
 

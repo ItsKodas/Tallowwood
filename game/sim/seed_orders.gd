@@ -5,6 +5,10 @@ extends RefCounted
 # Only while somebody here would plant them, there are tiles for them that can be got to, and there's water for them. One order of theirs is out at a time, standard, by the
 # same rules as ours (Orders.order), and never for more than half of what's left after tonight's wages. If one of us cancels
 # it, they leave it till tomorrow (today.no_seed_orders).
+#
+# Nor do they order while a pallet of theirs still stands (Deliveries.is_staffs). What's wanted changes from day to day, so there'd
+# be another each time a different seed ran low, and they'd pile up by the road. They plant from it as it stands. Once it's all
+# that's keeping them from ordering (is_held_up), Farmhands put what's left on it in storage, so the farm looks after itself.
 
 const LOOKS_EVERY := 10.0
 # Days' worth of a seed: under LOW they order, up to A_WEEK of each.
@@ -15,6 +19,8 @@ const TRIES := 20
 
 var _land: WeakRef
 var _until_look := 0.0
+# They'd order today, but for a pallet of theirs that's still there. As of the last look.
+var is_held_up := false
 
 
 func _init(land: Homestead) -> void:
@@ -28,10 +34,12 @@ func _home() -> Homestead:
 func step(seconds: float) -> void:
 	_until_look -= seconds
 	var home := _home()
+	is_held_up = is_held_up and home.state.orders_seeds
 	# One slow look a step, whatever the crew: see Staff._planned.
 	if _until_look > 0.0 or not home.state.orders_seeds or home.staff._planned:
 		return
 	_until_look = LOOKS_EVERY
+	is_held_up = false
 	if home.today.get("no_seed_orders", false) or home.state.orders.values().any(is_theirs) or Orders.counted(home.state) >= Pages.MOST_ORDERS:
 		return
 	home.staff._planned = true
@@ -41,7 +49,8 @@ func step(seconds: float) -> void:
 	var have := _have()
 	if rates.keys().any(func(seed): return have.get(seed, 0) < rates[seed] * LOW):
 		var goods := _affords(rates, have)
-		if not goods.is_empty():
+		is_held_up = not goods.is_empty() and home.state.builds.values().any(Deliveries.is_staffs)
+		if not goods.is_empty() and not is_held_up:
 			home.orders.order("", "seeds", goods, Pages.STANDARD, true)
 
 
@@ -120,14 +129,19 @@ func _tiles() -> Dictionary:
 	return out
 
 
-# {seed: many} there are, or will be: in storage, on pallets, in staff's hands, in storage someone's carrying, and on any order
-# that's coming.
+# {seed: many} there are, or will be: in storage, on pallets, on staff and any of us here, in storage someone's carrying, and on any
+# order that's coming. Whoever's just unpacked a delivery has the seeds on them.
 func _have() -> Dictionary:
 	var home := _home()
 	var out := Planting.seeds_in(home.state)
-	for walker: Dictionary in home.staff.walkers:
-		for load: Dictionary in walker.get("seeds", []):
+	for load: Dictionary in home.staff.trips.carried():
+		if load.item in Things.SEEDS:
 			out[load.item] = out.get(load.item, 0) + load.many
+	for name: String in home.connected():
+		for seed: String in Things.SEEDS:
+			var many := Carry.count(home.state.people[name], seed)
+			if many > 0:
+				out[seed] = out.get(seed, 0) + many
 	# Planting.seeds_in leaves these out, as nobody can take from them for now.
 	for id: int in home.state.get("carrying", {}).values():
 		for slot: Variant in home.state.builds.get(id, {}).get("slots", []):

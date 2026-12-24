@@ -235,7 +235,7 @@ var _overlay: Overlay
 var _guide := Guide.new()
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
-# The arrow, the patch and the pulses for the guide's next task.
+# The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
@@ -659,14 +659,15 @@ func _process(delta: float) -> void:
 	if tray.selection_card.note_at(_pointer) != "":
 		_overlay.note = tray.selection_card.note_at(_pointer)
 	_overlay.pointer = _pointer
-	_guide.show_state(state, hud.corner())
 	_hear_hands()
 	# The first-days guide says what to do instead, while it's going.
 	_guide.visible = is_here and panel == null and talk == null and arrival == null and around.showing == "" and not _is_down() and not map.visible and not build_mode.is_on \
-		and not guide_card.wants(state)
+		and not guide_card.is_guiding(state)
 	# Over the morning card too, as the first step is to start the day, and in build mode, where a lot of the steps are done. The
 	# build tray's along the bottom.
 	# The backpack makes room for it, and any other panel only has it hidden if it's in the way: see where it's placed.
+	# Deliveries only while I could walk over to one.
+	guide_card.deliveries = Deliveries.standing(state) if is_here and panel == null and around.showing == "" and not build_mode.is_on and not folks.is_asleep() else []
 	guide_card.visible = guide_card.wants(state) and talk == null and arrival == null and around.showing in ["", "morning"] \
 		and not around.has_menu() and not _is_down() and not map.visible
 	if Tutorial.needs_controls(state, Session.me):
@@ -677,7 +678,9 @@ func _process(delta: float) -> void:
 		guide_card.at_most = INF
 	if guide_card.visible:
 		guide_card.show_state(state, hud.corner(), _lowest_for_guide())
-	guide_marks.step(delta, guide_card.wants(state) and not guide_card.is_put_away and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
+	# Under the deliveries, when they're here with no guide.
+	_guide.show_state(state, hud.corner().merge(guide_card.get_global_rect()) if guide_card.visible else hud.corner())
+	guide_marks.step(delta, guide_card.wants(state) and talk == null and arrival == null and not around.has_menu() and not _is_down() and not map.visible)
 	hud.visible = talk == null and arrival == null and not _is_down()
 	hud.is_building = build_mode.is_on
 	# Beside the hotbar, so it goes with it (in a chat, behind the morning card, knocked out), and only at the stop, where the
@@ -742,7 +745,10 @@ func music_button() -> MusicButton:
 
 # Where the corners' own things are on the screen, for arrows to keep out from under.
 func overlay_covers() -> Array[Rect2]:
-	return _overlay.arrow_covers()
+	var out := _overlay.arrow_covers()
+	if _guide.box().has_area():
+		out.append(_guide.box())
+	return out
 
 
 # How I am right now, for the guide's list of controls. It only looks.

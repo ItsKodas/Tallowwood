@@ -66,7 +66,8 @@ to Leave it is left alone for good.
 
 When there's under two days' worth of seeds for a crop that's needed, counting any already on their way, staff order about a
 week's worth from Dot's, all on one order, standard delivery at the normal price. An order never costs more than half of what's
-left after tonight's wages. Only one of their orders is out at a time, so there's always room for ours. Everyone hears "Staff
+left after tonight's wages. Only one of their orders is out at a time, so there's always room for ours, and they don't order
+while a pallet of theirs still stands. If that's all that's stopping them, they put what's left on it in storage first. Everyone hears "Staff
 ordered seeds: $21", and it's on the morning card under Orders.
 
 ### 3. Fields, in a Farming app

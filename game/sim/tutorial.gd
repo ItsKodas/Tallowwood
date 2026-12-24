@@ -322,6 +322,12 @@ static func next_task(state: Dictionary) -> Dictionary:
 	return {}
 
 
+# Whether what's next is only waiting, with nothing to point out, so the arrow's free for a delivery.
+static func is_waiting(state: Dictionary) -> bool:
+	var task := next_task(state)
+	return not task.is_empty() and not task.has("mark")
+
+
 # Whether keeping some back is still to be tried, and there's a box selling something to try it on.
 static func wants_kept(state: Dictionary) -> bool:
 	if STEPS[step_of(state) - 1].id != "sell":

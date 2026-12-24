@@ -5,6 +5,8 @@ extends Control
 # pointing the way when it's off it. Something to build gets a patch of ground marked where it could go (GuideSpots), and
 # something to press on the screen gets an orange pulse round it. The old shack's gaps are marked just as they are.
 #
+# A delivery that's come (GuideCard.deliveries) gets the arrow too, when there's no guide or it's put away, or its next task is only waiting.
+#
 # One thing at a time, worked out here for whoever's playing on this PC and never sent. It never moves or turns the camera.
 
 # Looking for the nearest tree goes through a lot of land, so what's marked is worked out a few times a second and only bobs in
@@ -85,7 +87,7 @@ func patch() -> MeshInstance3D:
 	return _patch
 
 
-# Every frame. shown is whether the guide's going and nothing full screen is over the land.
+# Every frame. shown is whether there's a guide or a delivery to mark and nothing full screen is over the land.
 func step(delta: float, shown: bool) -> void:
 	visible = shown and _main.panel == null
 	pulses.visible = shown
@@ -113,8 +115,17 @@ func _look(state: Dictionary) -> void:
 	var was := spot
 	spot = {}
 	says = ""
-	if _main.guide_card.is_put_away or not Tutorial.is_on(state):
-		return
+	var card := _main.guide_card
+	var is_guiding := Tutorial.is_on(state) and not card.is_put_away
+	if is_guiding:
+		_look_for_guide(state, was)
+	if not is_guiding or not Tutorial.needs_controls(state, Session.me) and Tutorial.is_waiting(state):
+		var ids := card.shown_deliveries()
+		if not ids.is_empty():
+			_mark_nearest(state, func(id, _build): return id in ids)
+
+
+func _look_for_guide(state: Dictionary, was: Dictionary) -> void:
 	if Tutorial.needs_controls(state, Session.me):
 		if _main.guide_card.next_control() == "hotbar" and _main.panel == null and not _main.build_mode.is_on:
 			_press = func(): return _main.hud.bar.get_global_rect()
