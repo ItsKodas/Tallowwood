@@ -599,9 +599,9 @@ func _mark_stock(state: Dictionary) -> void:
 	_mark_nearest(state, func(id, _build): return id in storage)
 
 
-# One that's for nothing yet, or somewhere for another if it's been taken down.
+# One that's for nothing yet, or if it's been taken down, somewhere for another or the one that's going up.
 func _mark_choose_pile(state: Dictionary, was: Dictionary) -> void:
-	if not Tutorial.has_pile(state):
+	if not Tutorial.is_done(state, "pile"):
 		_mark_build(state, Things.BLANK_PILE, was)
 	else:
 		_mark_nearest(state, func(_id, build): return build.what == Things.BLANK_PILE)

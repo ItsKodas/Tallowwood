@@ -561,6 +561,8 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			var goods := piled_goods(state)
 			if not has_pile(state):
 				return "There's no stockpile now. Build another."
+			if not _is_built(state, Things.BLANK_PILE):
+				return ""
 			if task.id == "piled" and goods.is_empty():
 				return "It's not for anything yet. Click it and choose."
 			if task.id == "piled" and not is_carried(state, goods):
