@@ -525,7 +525,7 @@ func _process(delta: float) -> void:
 		if not is_held():
 			arrival.step(delta)
 		arrival.show_box(not around.has_menu())
-	_keep_storage_map()
+	_keep_phone_map()
 	# On a client the cook clock goes on by its own frames between the host's changes, unless the game is paused or waits at dawn.
 	if not Session.is_host() and not Session.is_paused() and not around.awaits_start():
 		Ages.creep(delta)
@@ -1732,10 +1732,13 @@ func _on_changed(change: Dictionary) -> void:
 				_houses.change()
 			"rest_open", "called", "promotes", "promo_lit":
 				_signs_are_old = true
-			"zone", "zone_name", "zone_cells", "kept_out":
+			"zone", "zone_name", "zone_cells", "kept_out", "field", "field_name", "field_grows", "field_cells":
 				var line := zone_line(change, Session.me)
 				if line != "":
 					around.news.say(line, 4.0)
+			"seed_orders":
+				if change.by != Session.me:
+					around.news.say(("%s let staff order seeds" if change.is_on else "%s stopped staff ordering seeds") % change.by, 4.0)
 			"till_changed":
 				var line := till_line(change, Session.me)
 				if line != "":
@@ -1999,14 +2002,14 @@ static func till_line(change: Dictionary, me: String) -> String:
 	return "%s changed the %s's %s" % [change.by, change.name, Tills.kind_word(change.what)]
 
 
-# What everyone else hears of a zone someone changed, read from the change, as the zone may be gone. Nothing for one that
+# What everyone else hears of a zone or field someone changed, read from the change, as it may be gone. Nothing for one that
 # changed by itself.
 static func zone_line(change: Dictionary, me: String) -> String:
 	if not change.get("says", false) or change.by == me:
 		return ""
 	var words := "%s changed %s"
-	if change.do == "zone":
-		words = "%s deleted %s" if change.zone == null else "%s made %s"
+	if change.do in ["zone", "field"]:
+		words = "%s deleted %s" if change[change.do] == null else "%s made %s"
 	return words % [change.by, change.name]
 
 
@@ -2368,26 +2371,33 @@ func _show_node(node: String) -> void:
 		panel.tree().go_to(node)
 
 
-# The Storage app's map, while it's open on the phone, or null.
-func _storage_map() -> StorageMap:
-	return panel.storage().map if panel is PhonePanel and panel.storage() != null else null
+# The Storage or Farming app, while it's open on the phone, or null. Both have a map.
+func _app_with_map() -> Control:
+	if not panel is PhonePanel:
+		return null
+	return panel.farming() if panel.farming() != null else panel.storage()
 
 
-# While Storage is open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
+func _phone_map() -> StorageMap:
+	var app := _app_with_map()
+	return app.map if app != null else null
+
+
+# While either's open, WASD looks round its map and I stay put, unless the M map or build mode has the keys. The keys
 # come back by themselves once the app's gone.
-func _keep_storage_map() -> void:
-	var storing := _storage_map()
-	if storing == null:
+func _keep_phone_map() -> void:
+	var looking := _phone_map()
+	if looking == null:
 		return
-	panel.storage().spots_from = _storage_spots
+	_app_with_map().spots_from = _storage_spots
 	if map.visible or build_mode.is_on:
-		folks.keys.give_back(storing)
+		folks.keys.give_back(looking)
 	else:
-		folks.keys.take(storing)
-	storing.has_keys = folks.keys.are_free_but(storing)
+		folks.keys.take(looking)
+	looking.has_keys = folks.keys.are_free_but(looking)
 
 
-# Everyone here and every staff walker, for the Storage map's dots.
+# Everyone here and every staff walker, for the Storage and Farming maps' dots.
 func _storage_spots() -> Array:
 	var out: Array = folks.all_places().values() if is_at_stop() else []
 	for one: Dictionary in Session.state.get("staff", {}).values() if is_at_stop() else []:
@@ -3639,7 +3649,7 @@ func _input(event: InputEvent) -> void:
 func _takes_button(event: InputEventMouseButton) -> bool:
 	if not event.button_index in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2] or not _is_listening():
 		return false
-	if event.button_index == MOUSE_BUTTON_MIDDLE and (map.visible or _storage_map() != null):
+	if event.button_index == MOUSE_BUTTON_MIDDLE and (map.visible or _phone_map() != null):
 		return false
 	var action := Keys.action_for(event, _places())
 	return action != "" and not (talk != null and action in ["use_ahead", "use_facing", "stop"])
@@ -3747,9 +3757,9 @@ func _route(event: InputEvent) -> void:
 	elif map.visible:
 		if folks.keys.are_free_but(map):
 			_hear_map_key(event)
-	elif _storage_map() != null:
+	elif _phone_map() != null:
 		# Only walking is the map's: the phone and the rest still work.
-		if folks.keys.are_free_but(_storage_map()):
+		if folks.keys.are_free_but(_phone_map()):
 			_hear_key(event)
 	elif folks.keys.are_free():
 		_hear_key(event)
