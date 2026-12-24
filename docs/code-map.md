@@ -57,6 +57,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   and `meet`, which `Session` calls as each player comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the
   nodes and links. Its buttons ask the host `chip`, `unchip` and `share`, as every player's do, and the build tray's "Tree:"
   cards open it at their node.
+- `Paper` is the town's paper in the mailbox: its name, the big stories that light the "!" (`BIG`, one entry each), the kinds of
+  good moment, and each person's page, worked out from `state.paper` and their own `paper`. `PaperStories` has the local stories.
+  The host's side is `Moments` in `sim/`, which notes the good moments from the changes going past and makes each morning's page.
 - `GuideSpots` finds good free spots for what the first-days guide says to build, by the placing rules.
 - `OldLand` grows land from before the plot got bigger. See Saves below.
 - `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
