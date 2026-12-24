@@ -33,17 +33,15 @@ static func about(item: String, state := {}, me := "") -> String:
 		_open = open.duplicate(true)
 		_said.clear()
 	var is_better := _is_better(item, state, me)
-	var key := item + ("+" if is_better else "")
+	var tier := Picks.in_hand(state, me, item)
+	var key := "%s%s%d" % [item, "+" if is_better else "", tier]
 	if not _said.has(key):
-		_said[key] = "\n".join(_lines(item, state, is_better))
+		_said[key] = "\n".join(_lines(item, state, is_better, tier))
 	return _said[key]
 
 
-# Whether what someone has makes this do more than it would alone: a friend's pickaxe off the crew's hook, for a copper one, or a copper
-# can, for a plain one (see Water.can_holds).
+# Whether what someone has makes this do more than it would alone: a copper can, for a plain one (see Water.can_holds).
 static func _is_better(item: String, state: Dictionary, me: String) -> bool:
-	if item == Things.PICKAXE:
-		return CrewHook.is_lent_to(state, me)
 	return item == Things.WATERING_CAN and Water.can_holds(state.get("people", {}).get(me, {})) > Water.CAN_HOLDS
 
 
@@ -58,16 +56,18 @@ static func under(name: String, item: String, state := {}, me := "") -> String:
 	return name if words == "" else name + "\n" + words
 
 
-static func _lines(item: String, state: Dictionary, is_better: bool) -> Array:
+static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) -> Array:
 	match Things.kind_of(item):
 		Things.AXE:
 			return ["Fells a gum in %s, a wattle in %d." % [_swings("gum", item), Things.swings("wattle", item)],
 				"A stump takes %d, a sapling %d." % [Things.swings("gum_stump", item), Things.swings("sapling", item)]]
 		Things.PICKAXE:
 			var out := ["Breaks rocks in %s, a boulder in %d." % [_swings("rock", item), Things.swings("boulder", item)]]
-			if Things.BRONZE.has(item) or is_better:
-				return out + ["Digs the mine: rock in %d, crumbly rock in %d." % [Hill.SWINGS[Hill.ROCK], Hill.SWINGS[Hill.CRUMBLY]], "Ore has to be split with wedges."]
-			return out + ["Too soft to dig the mine. That takes bronze."]
+			if tier <= Picks.COPPER:
+				return out + ["Too soft to dig the mine. That takes bronze."]
+			if tier == Picks.BRONZE:
+				return out + ["Digs the mine: rock in %d, crumbly rock in %d." % [Picks.swings(Layers.OLD, tier), Picks.WHOLE / Picks.CRUMBLY], "Ore has to be split with wedges."]
+			return out + ["Digs the mine: rock in %d, and the red rock further in in %d." % [Picks.swings(Layers.OLD, tier), Picks.swings(Layers.RUST, tier)]]
 		Things.SCYTHE:
 			return ["Cuts up to %d tiles of grass or flowers a swing." % Things.sweep_of(item).many,
 				"A bush takes %s, a sapling %d." % [_swings("bush", item), Things.swings("sapling", item)]]

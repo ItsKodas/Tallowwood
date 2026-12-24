@@ -46,8 +46,9 @@ const STONE := Vector2(0.12, 0.24)
 const ROCKS := {
 	Deposits.COPPER: [Color("6e584a"), Color("7a6252"), Color("5f4b41")],
 	Deposits.EGG: [Color("8a7d76"), Color("7a6e69"), Color("978a82")],
+	Deposits.IRON: [Color("565a6e"), Color("666a80"), Color("464a5c")],
 }
-const LIP := {Deposits.COPPER: Color("867468"), Deposits.EGG: Color("a89c94")}
+const LIP := {Deposits.COPPER: Color("867468"), Deposits.EGG: Color("a89c94"), Deposits.IRON: Color("8c90a6")}
 # What shows on the inside once it's open: how far out from the middle each ring of it goes, the rock behind the ore, and what's under it.
 const INSIDE: Array[float] = [1.0, 0.84, 0.62, 0.36, 0.0]
 # How much less ore there is at each corner of that in one with next to none, against all there could be.
@@ -66,7 +67,9 @@ const WEDGE_HIGH := Vector2(0.34, 0.06)
 const STEEL := Color("9aa7ad")
 const GOLD := Color("ffd45c")
 const BENT := Color("5d6870")
-const DUST := {Deposits.COPPER: Color("a89a8c"), Deposits.EGG: Color("b4aaa4")}
+const DUST := {Deposits.COPPER: Color("a89a8c"), Deposits.EGG: Color("b4aaa4"), Deposits.IRON: Color("9a94a0")}
+# What shows in a lump of each kind, the darker edge of a patch of it, and the bits that shine. Copper's are the shader's own.
+const ORE_COLOURS := {Deposits.IRON: [Color("c4542a"), Color("6b2718"), Color("d9b8a4")]}
 
 const IN_CRACK := Color("2a1512")
 const DEEPEST := Color("0c0608")
@@ -314,7 +317,7 @@ static func boulder(kind: int, size: int, number: int, seen: Dictionary) -> Arra
 				all.append(ore.get_noise_3dv(at) * 0.5 + 0.5)
 	all.sort()
 	var more: float = SHOWS - all[int(all.size() * NO_ORE)]
-	var ore_at := func(at: Vector3) -> float: return ore.get_noise_3dv(at) * 0.5 + 0.5 + more if kind == Deposits.COPPER else 0.0
+	var ore_at := func(at: Vector3) -> float: return ore.get_noise_3dv(at) * 0.5 + 0.5 + more if kind in Deposits.ORES else 0.0
 	for turn: float in [-1.0, 1.0]:
 		var rows: Array = corners[turn]
 		var spread := func(ring: int, i: int) -> Vector3:
@@ -338,7 +341,7 @@ static func boulder(kind: int, size: int, number: int, seen: Dictionary) -> Arra
 		_open_up(out, luck, kind, spread, open, top, many, turn, seam)
 	var tiles := Deposits.SIZES[size].x * Deposits.SIZES[size].y
 	# Whatever stands out of it: on a corner of its shape, and never by the crack.
-	for i in KNOBS if is_egg else int(tiles * LUMPS) if kind == Deposits.COPPER else 0:
+	for i in KNOBS if is_egg else int(tiles * LUMPS) if kind in Deposits.ORES else 0:
 		var ring := luck.randi_range(1, top)
 		var at: Vector3 = corners[1.0 if i % 2 else -1.0][ring][luck.randi_range(1, many - 1)]
 		var away := (at - Vector3(at.x * 0.5, high * 0.3, 0.0)).normalized()
@@ -522,6 +525,9 @@ static func paint(kind: int) -> ShaderMaterial:
 		var out := ShaderMaterial.new()
 		out.shader = preload("res://view/mine/deposit.gdshader")
 		out.set_shader_parameter("grain", Blocks.keep("deposit grain", Land._noise.bind(Land.GRAIN_DOTS, 0.35)))
+		if ORE_COLOURS.has(kind):
+			for i in 3:
+				out.set_shader_parameter(["ore", "ore_edge", "ore_bright"][i], ORE_COLOURS[kind][i])
 		return out)
 
 

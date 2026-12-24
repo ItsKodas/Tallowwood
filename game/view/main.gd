@@ -1402,7 +1402,7 @@ func _mine_news(change: Dictionary) -> void:
 	var by := "You" if change.get("by", "") == Session.me else str(change.get("by", ""))
 	match change.get("did", ""):
 		"dig":
-			if is_there and Mine.is_fallen(change.key) and change.value == Hill.CRACKS_AFTER:
+			if is_there and Mine.is_fallen(change.key) and change.value == Picks.CRACKED:
 				around.news.say(DigHands.CRACKED, 7.0)
 		"dug":
 			if change.get("opens", false):

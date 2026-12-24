@@ -143,6 +143,7 @@ const _ITEMS := {
 	"crockery": {"name": "Crockery", "one": "stack of crockery", "many": "stacks of crockery", "stack": 1, "tags": ["Gear"]},
 	"tea_towels": {"name": "Tea towels", "one": "rail of tea towels", "many": "rails of tea towels", "stack": 1, "tags": ["Gear"]},
 	# Split out of the rock at the mine.
+	"iron_ore": {"name": "Iron ore", "one": "lump of iron ore", "many": "lumps of iron ore", "tags": ["Building"]},
 	"copper_ore": {"name": "Copper ore", "one": "lump of copper ore", "many": "lumps of copper ore", "tags": ["Building"]},
 	# For the tunnels people dig: see Lanterns.
 	"mine_lantern": {"name": "Mine lantern", "many": "mine lanterns", "tags": ["Gear"]},

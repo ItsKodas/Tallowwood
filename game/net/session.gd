@@ -50,10 +50,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 5 has a mine that goes on for ever. An older game would lose all that's been dug in it, and a mine in an older save starts afresh here.
 # 6 has deposits and caverns in the hill's rock, which an older game would throw out as wrong, and again a mine in an older save starts afresh.
 # 7 has the rocks across the way into the mine, which are a kind of rock of their own (Hill.FALLEN), so an older game would throw the hill out too.
-const SAVE_FORMAT := 7
+# 8 has the mine in layers, with iron and coal in its rock, which an older game would throw the hill out for.
+const SAVE_FORMAT := 8
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6, 7]
+const OPENS := [1, 2, 3, 4, 5, 6, 7, 8]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
@@ -909,17 +910,19 @@ func _without_hill() -> Dictionary:
 	var out := state.duplicate()
 	out.mine = state.mine.duplicate()
 	out.mine.hill = {}
+	out.mine.layers = {}
 	for block in Hill.FIRST_BLOCKS:
 		out.mine.hill[block] = state.mine.hill[block]
+		out.mine.layers[block] = state.mine.layers[block]
 	out.mine.old = {}
 	out.mine.deposits = {}
 	return out
 
 
-# All of it, as it is right now, for _send_hills to send bit by bit: {blocks: {block: its rock}, old: {block: {tile: what's there}}, deposits: the same for what's been
+# All of it, as it is right now, for _send_hills to send bit by bit: {blocks: {block: its rock}, layers: the same for which layers they're in, old: {block: {tile: what's there}}, deposits: the same for what's been
 # done to those, left: the blocks still to go, on_the_way: how many lots they haven't said they've got}.
 func _whole_hill() -> Dictionary:
-	var out := {"blocks": state.mine.hill.duplicate(true), "old": {}, "deposits": {}, "left": state.mine.hill.keys(), "on_the_way": 0}
+	var out := {"blocks": state.mine.hill.duplicate(true), "layers": state.mine.layers.duplicate(), "old": {}, "deposits": {}, "left": state.mine.hill.keys(), "on_the_way": 0}
 	for cell: Vector2i in state.mine.old:
 		out.old.get_or_add(Hill.block_of(cell), {})[cell] = state.mine.old[cell]
 	for first: Vector2i in state.mine.deposits:
@@ -939,16 +942,18 @@ func _send_hills() -> void:
 func _send_some_hill(peer: int) -> void:
 	var hill: Dictionary = _hill_for[peer]
 	var blocks := {}
+	var layers := {}
 	var old := {}
 	var deposits := {}
 	for block: Vector2i in hill.left.slice(0, HILL_BLOCKS):
 		blocks[block] = hill.blocks[block]
+		layers[block] = hill.layers[block]
 		old.merge(hill.old.get(block, {}))
 		deposits.merge(hill.deposits.get(block, {}))
 	hill.left = hill.left.slice(HILL_BLOCKS)
 	hill.on_the_way += 1
 	var is_last: bool = hill.left.is_empty()
-	_link.send([peer], "hill", {"hill": Hill.pack(blocks), "old": old, "deposits": deposits, "is_last": is_last})
+	_link.send([peer], "hill", {"hill": Hill.pack(blocks), "layers": Hill.pack(layers), "old": old, "deposits": deposits, "is_last": is_last})
 	if is_last:
 		_hill_for.erase(peer)
 
@@ -1291,7 +1296,7 @@ func _hear_host(kind: String, body: Dictionary) -> void:
 			_steam_host = body.steam_host
 			is_new_here = body.is_new
 			state = body.state
-			Mine.use(state.mine.hill)
+			Mine.use(state.mine.hill, state.mine.layers)
 			# The host's clock, for reading how old food is, until its clock changes come.
 			Ages.set_clock(state)
 			me = body.player
@@ -1354,8 +1359,9 @@ func _hear_hill(body: Dictionary) -> void:
 	if not _waits_for_hill:
 		return
 	var blocks := Hill.unpack_blocks(body.hill)
+	var layers := Hill.unpack_blocks(body.layers)
 	for block: Vector2i in blocks:
-		Homestead.apply(state, {"do": "mine", "field": "hill", "block": block, "value": blocks[block]})
+		Homestead.apply(state, {"do": "mine", "field": "hill", "block": block, "value": blocks[block], "layers": layers[block]})
 	state.mine.old.merge(body.old)
 	# Anything that's been done to one since is here already, and stays.
 	state.mine.deposits.merge(body.deposits)

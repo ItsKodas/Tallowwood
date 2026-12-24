@@ -221,7 +221,7 @@ const WORDS := {
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
 	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
 	"made": ["Make something", "Make %s things"],
-	"mined": ["Dig a lump of copper ore", "Dig %s lumps of copper ore"],
+	"mined": ["Dig a lump of ore", "Dig %s lumps of ore"],
 	"scrapped": ["Get a copper bit from scrap", "Get %s copper bits from scrap"],
 	"poured": ["Pour a copper bar", "Pour %s copper bars"],
 	"metal": ["Build something with copper in it", "Build %s things with copper in them"],

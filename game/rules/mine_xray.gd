@@ -8,13 +8,15 @@ extends RefCounted
 # Deposits' own kinds, and then these.
 const OLD := Deposits.KINDS
 const CAVERN := OLD + 1
-const KINDS: Array[int] = [CAVERN, OLD, Deposits.COPPER, Deposits.EGG, Deposits.QUARTZ]
+const COAL := CAVERN + 1
+const KINDS: Array[int] = [CAVERN, OLD, Deposits.COPPER, Deposits.IRON, Deposits.EGG, Deposits.QUARTZ, COAL]
 const COLOURS := {
 	Deposits.COPPER: Color("ff8a2a"), Deposits.EGG: Color("ff5fb0"), Deposits.QUARTZ: Color("ffffff"), OLD: Color("ffe14a"), CAVERN: Color("4ab4ff"),
+	Deposits.IRON: Color("e0342a"), COAL: Color("9a5cff"),
 }
 const NAMES := {
 	Deposits.COPPER: "Copper, orange", Deposits.EGG: "Thunder eggs, pink", Deposits.QUARTZ: "Quartz, white", OLD: "Old tunnels and pockets, yellow",
-	CAVERN: "Caverns, blue",
+	CAVERN: "Caverns, blue", Deposits.IRON: "Iron, red", COAL: "Coal, purple",
 }
 
 static var is_on := false
@@ -56,12 +58,13 @@ static func found() -> Dictionary:
 
 
 static func _in_block(block: Vector2i, rock: PackedByteArray) -> Dictionary:
-	var out := {Deposits.COPPER: [], Deposits.EGG: [], Deposits.QUARTZ: []}
+	var out := {Deposits.COPPER: [], Deposits.IRON: [], Deposits.EGG: [], Deposits.QUARTZ: []}
 	for first in Hill.deposits_in(block, rock):
 		var byte := Hill.kind_at(Mine._hill, first)
 		out[Deposits.kind_of(byte)].append_array(Plot.cells(Deposits.tiles(first, byte)))
 	out[OLD] = Hill.tiles_of(block, rock, Hill.HOLLOW)
 	out[CAVERN] = Hill.tiles_of(block, rock, Hill.CAVERN)
+	out[COAL] = Hill.tiles_of(block, rock, Hill.COAL)
 	return out
 
 

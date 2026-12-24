@@ -23,6 +23,8 @@ uniform sampler2D tiles : filter_nearest, repeat_disable;
 // which way it points, or no way when it's off.
 uniform sampler2D flecks : filter_nearest, repeat_disable;
 uniform vec4 my_light = vec4(0.0);
+// One dot a cell: which layer of the hill it's in, out of 255. See Layers.
+uniform sampler2D layers : filter_nearest, repeat_disable;
 // Where this hill's colours start from, each from 0 to 1.
 uniform vec2 drifts = vec2(0.0);
 // The mouth: from here in, no daylight.
@@ -62,6 +64,21 @@ const vec3 SAND[3] = vec3[3](vec3(0.72, 0.54, 0.36), vec3(0.62, 0.45, 0.31), vec
 const vec3 IRON = vec3(0.45, 0.47, 0.56);
 const vec3 VEIN = vec3(0.74, 0.75, 0.80);
 const vec3 CRACK = vec3(0.10, 0.07, 0.09);
+// The Rust: ironstone, red and brown, with black streaks that run along it in beds, its floor, and what its crumbly rock is over plain sand.
+const int RUST = 1;
+const vec3 RUSTY[3] = vec3[3](vec3(0.68, 0.36, 0.24), vec3(0.57, 0.29, 0.21), vec3(0.80, 0.47, 0.30));
+const vec3 STREAK = vec3(0.16, 0.12, 0.14);
+const vec3 RUST_FLOOR[3] = vec3[3](vec3(0.44, 0.29, 0.25), vec3(0.51, 0.33, 0.27), vec3(0.59, 0.39, 0.30));
+const vec3 RUST_SAND = vec3(1.05, 0.74, 0.56);
+// How far apart its beds are, in tiles, how far they wander, and how much of each is black.
+const float BEDS = 0.72;
+const float BEDS_WANDER = 0.55;
+const float BLACK = 0.24;
+// Coal: black, with bits that catch any light.
+const int COAL = 200;
+const vec3 COALS[3] = vec3[3](vec3(0.24, 0.27, 0.36), vec3(0.17, 0.19, 0.26), vec3(0.32, 0.36, 0.47));
+const vec3 COAL_GLINT = vec3(0.55, 0.72, 0.95);
+const float GLINTS = 0.14;
 // How many cracks run out from where a tile's been hit, and how thick they are, in tiles.
 const float CRACKS = 6.0;
 const float CRACK_WIDE = 0.034;
@@ -76,8 +93,8 @@ const vec2 DRIFTS_FROM = vec2(70.0, 240.0);
 const vec3 DRIFTS_RED = vec3(1.2, 0.92, 0.78);
 const vec3 DRIFTS_GREEN = vec3(0.9, 1.04, 0.86);
 const vec3 DRIFTS_BLUE = vec3(0.78, 0.92, 1.14);
-// Copper's flecks and a thunder egg's, and how much of the rock they are.
-const vec3 FLECKS[2] = vec3[2](vec3(0.37, 0.72, 0.56), vec3(0.80, 0.84, 0.95));
+// The flecks of each of Deposits' kinds, copper, a thunder egg, quartz and iron, and how much of the rock they are.
+const vec3 FLECKS[4] = vec3[4](vec3(0.37, 0.72, 0.56), vec3(0.80, 0.84, 0.95), vec3(0.95), vec3(0.60, 0.62, 0.78));
 const float FLECKED = 0.075;
 // How wide my beam is to twinkle in, as the cosine of half of it, and how far.
 const float TWINKLES_IN = 0.9;
@@ -92,6 +109,7 @@ varying flat vec3 made;
 varying flat vec2 cell;
 // Which flecks there are in it, and how its colour's changed.
 varying flat float fleck;
+varying flat float layer;
 varying flat vec3 drift;
 
 void vertex() {
@@ -114,6 +132,7 @@ void vertex() {
 		VERTEX.xz += vec2(JOLT, -JOLT * 0.7) * how.g;
 	}
 	fleck = part == ROCK && has_dot && cell.y < mouth ? texelFetch(flecks, at, 0).r * 255.0 : 0.0;
+	layer = has_dot ? texelFetch(layers, at, 0).r * 255.0 : 0.0;
 	drift = vec3(1.0);
 	if (part != LID && spot.z < mouth) {
 		vec2 far = floor(spot.xz + vec2(0.01));
@@ -137,33 +156,47 @@ vec3 grass(float speck, float patch, float wet) {
 }
 
 // What a tile's made of, over the colour its stones are.
-vec3 rock_of(vec3 color, float speck) {
+vec3 rock_of(vec3 color, float speck, vec2 at, float patch) {
 	// The hill's face in the yard is only stone.
 	int kind = spot.z >= mouth - 0.3 ? 0 : int(round(made.r));
+	if (kind == COAL) {
+		return COALS[int(speck * 2.99)];
+	}
+	bool is_rust = int(round(layer)) == RUST;
+	if (is_rust && kind != HARD) {
+		// Each stone keeps how light it was, and only its colour changes.
+		color = mix(RUSTY[int(speck * 2.99)], RUSTY[1], 0.35) * mix(0.75, 1.3, clamp(dot(color, vec3(0.333)) * 1.9 - 0.45, 0.0, 1.0));
+		float bed = fract((at.y + sin(at.x * 1.7) * 0.06 + patch * BEDS_WANDER) / BEDS);
+		if (bed < BLACK * (0.45 + patch * 1.1) + (speck - 0.5) * 0.08) {
+			color = STREAK * mix(0.8, 1.2, speck);
+		}
+	}
 	if (kind == CRUMBLY) {
-		return mix(color, SAND[int(speck * 2.99)], 0.72) * mix(0.8, 1.12, step(0.3, speck));
+		return mix(color, SAND[int(speck * 2.99)] * (is_rust ? RUST_SAND : vec3(1.0)), 0.72) * mix(0.8, 1.12, step(0.3, speck));
 	}
 	return kind == HARD ? mix(mix(color, IRON, 0.8), VEIN, step(0.95, speck)) : color;
 }
 
-// Flecks of ore in the rock, in bits two dots across, and how much they shine by themselves in my light.
+// Flecks of ore in the rock, in bits two dots across, or the bright bits in coal, and how much they shine by themselves in my light.
 vec3 flecked(vec3 color, vec2 dot_at, inout float shines) {
-	if (fleck < 0.5) {
+	bool is_coal = part == ROCK && spot.z < mouth && int(round(made.r)) == COAL;
+	if (fleck < 0.5 && !is_coal) {
 		return color;
 	}
 	vec2 bit = floor(dot_at / 2.0);
 	float lot = texture(grain, (bit + vec2(71.5, 33.5)) / GRAIN).r;
 	float other = fract(sin(dot(bit, vec2(12.9898, 78.233))) * 43758.5453);
-	if (other > FLECKED || lot < 0.35) {
+	float many = is_coal ? GLINTS : FLECKED;
+	if (other > many || lot < 0.35) {
 		return color;
 	}
 	vec2 to = spot.xz - my_light.xy;
 	float far = length(to);
 	bool is_mine = dot(my_light.zw, my_light.zw) > 0.5 && far < TWINKLES_TO && dot(to / max(far, 0.01), my_light.zw) > TWINKLES_IN;
 	// Each in its own time, for a moment.
-	float beat = fract(land_clock * 0.45 + other / FLECKED * 7.0);
-	shines = is_mine && beat < 0.13 ? 1.0 : 0.0;
-	return mix(FLECKS[int(fleck + 0.5) - 1] * mix(0.8, 1.1, lot), vec3(1.0, 0.97, 0.88), shines);
+	float beat = fract(land_clock * 0.45 + other / many * 7.0);
+	shines = is_mine && beat < (is_coal ? 0.3 : 0.13) ? 1.0 : 0.0;
+	return mix((is_coal ? COAL_GLINT : FLECKS[int(fleck + 0.5) - 1]) * mix(0.8, 1.1, lot), vec3(1.0, 0.97, 0.88), shines);
 }
 
 // Cracks run out from the middle of each face of a tile, further the more it's been hit, each its own way and length.
@@ -216,7 +249,9 @@ void fragment() {
 			bool is_track = in_track > 0.1 + speck * 0.35 && rut > RUT * (0.6 + speck * 0.6);
 			color = wet > (is_track ? 0.2 : 0.6) + speck * 0.2 ? GRAVEL[int(speck * 2.99)] : DIRT[int(speck * 2.99)];
 		} else {
-			color = (speck > 0.93 ? CRUMBS : STONE[int(speck * 2.99)]) * mix(vec3(1.0), drift, 0.6);
+			ivec2 on = ivec2(floor(spot.xz)) - mine_from;
+			bool is_rust = is_in_window(on) && int(round(texelFetch(layers, on, 0).r * 255.0)) == RUST;
+			color = (speck > 0.93 ? CRUMBS : is_rust ? RUST_FLOOR[int(speck * 2.99)] : STONE[int(speck * 2.99)]) * mix(vec3(1.0), drift, is_rust ? 0.25 : 0.6);
 			open = clamp(1.0 - (mouth - spot.z) / DAYLIGHT, 0.0, 1.0);
 			// In stepped dots, like everything else that fades.
 			open = clamp(floor(open * 4.0 + checker(floor(pixel)) + 0.5) / 4.0, 0.0, 1.0);
@@ -224,7 +259,7 @@ void fragment() {
 		light = night_light(vec3(at.x, spot.y, at.y), vec3(0.0), pixel);
 	} else if (dot(wall, wall) > 0.1) {
 		// A stone in a wall. Its own colour comes with it.
-		color = mix(flecked(rock_of(COLOR.rgb * drift * mix(0.82, 1.16, speck), speck), dot_at, shines), CRACK, crack);
+		color = mix(flecked(rock_of(COLOR.rgb * drift * mix(0.82, 1.16, speck), speck, at, patch), dot_at, shines), CRACK, crack);
 		open = spot.z >= mouth - 0.3 ? 1.0 : 0.0;
 		vec3 faces_out = underground > 0.0 ? way : vec3(0.0);
 		if (is_top && underground > 0.0 && spot.y > WHOLE) {
@@ -238,7 +273,7 @@ void fragment() {
 		// for a rim on the top of a wall cut low, which shows where the floor stops.
 		vec3 above = is_top ? grass(speck, patch, wet) : DIRT[int(speck * 2.99)] * 0.8;
 		bool is_inside = checker(floor(FRAGCOORD.xy)) + 0.5 < underground;
-		color = is_inside ? mix(flecked(rock_of(COLOR.rgb * drift * mix(0.82, 1.16, speck), speck), dot_at, shines), CRACK, crack) : above;
+		color = is_inside ? mix(flecked(rock_of(COLOR.rgb * drift * mix(0.82, 1.16, speck), speck, at, patch), dot_at, shines), CRACK, crack) : above;
 		light = vec3(0.0);
 		if (is_top && spot.y < WHOLE && underground > 0.0) {
 			light = lamps_underground(spot, vec3(0.0), vec2(0.0), pixel, true) * (made.g + made.b > 0.0 ? WORKED_LIT : STUB_LIT);

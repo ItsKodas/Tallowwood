@@ -27,6 +27,9 @@ const UNLIT := Color("5b6a78")
 const PIT := Color("2f2848")
 # Copper ore, as deposit.gdshader has it: most of it, along its edges, and where it's bare metal.
 const ORE := Color("5fae8c")
+const IRON := Color("8f93ad")
+const IRON_EDGE := Color("4f5268")
+const IRON_BRIGHT := Color("d2693a")
 const ORE_EDGE := Color("336659")
 const ORE_BRIGHT := Color("e09a62")
 # From this many dots across, a deposit has a dark edge round it.
@@ -308,11 +311,13 @@ func _lump(first: Vector2i) -> Texture2D:
 	return _lump_pictures[from]
 
 
-# One from above, in dots: a boulder with copper showing green on it, or a round pale egg. Once it's split it's in two halves with a gap
+# One from above, in dots: a boulder with copper showing green on it, or a grey one of iron, or a round pale egg. Once it's split it's in two halves with a gap
 # between, and what's inside shows, until it's collected and there's nothing left of it. What's in an egg isn't given away before then.
 static func lump_picture(byte: int, dots_a_tile: float, number: int, work: Dictionary, about: Dictionary) -> Image:
 	var kind := Deposits.kind_of(byte)
 	var is_egg := kind == Deposits.EGG
+	var is_iron := kind == Deposits.IRON
+	var ore := IRON if is_iron else ORE
 	var tiles := Vector2(Deposits.tiles(Vector2i.ZERO, byte).size)
 	var big := Vector2i(((tiles - Vector2.ONE * Deposits.OFF_EDGE[kind]) * dots_a_tile).round()).max(Vector2i(2, 2))
 	var half := Vector2(big) / 2.0
@@ -357,9 +362,9 @@ static func lump_picture(byte: int, dots_a_tile: float, number: int, work: Dicti
 						if ring < EggLook.OUT[i]:
 							color = bands[i]
 				elif not is_egg and absf(off) < 0.72 and speck < 0.35 + share * 0.6:
-					color = ORE_BRIGHT if speck < 0.14 else ORE
+					color = (IRON_BRIGHT if is_iron else ORE_BRIGHT) if speck < 0.14 else ore
 			elif not is_egg and speck < 0.42:
-				color = ORE if light > -0.3 else ORE_EDGE
+				color = ore if light > -0.3 else IRON_EDGE if is_iron else ORE_EDGE
 			elif light > 0.45:
 				color = color.lightened(0.2)
 			elif light < -0.45:

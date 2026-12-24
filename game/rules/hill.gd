@@ -14,7 +14,7 @@ extends RefCounted
 
 const FLOOR := 0
 const ROCK := 1
-# Dug in two swings, in bands that wind through the rest.
+# Quicker to dig, in bands that wind through the rest.
 const CRUMBLY := 2
 # Nothing gets through it: along the front of the hill, round the mouth's timbers, and past FURTHEST.
 const HARD := 3
@@ -27,6 +27,8 @@ const HOLLOWS := [HOLLOW, CAVERN]
 # After these, a tile's part of a lump of ore: see Deposits. But for this one between them: a great rock that came down across the way
 # in, one on each of the mouth's tiles (see Mine.mouth). They're only ever there, and once all of them are floor the mine's open.
 const FALLEN := 7
+# Coal, in long bands through The Rust (see Layers). It's soft, so any pickaxe digs it. It's far past the last of Deposits' own, which go up as there are more kinds.
+const COAL := 200
 
 const BLOCK := 64
 # How far the hill goes to either side and back, which is hours of digging. Past here it's all hard.
@@ -37,10 +39,8 @@ const ALL := Rect2i(-FURTHEST, -FURTHEST, FURTHEST * 2 + BLOCK, FURTHEST + 50)
 const FIRST := Rect2i(0, 0, 88, 50)
 # The blocks that's in, which every hill has.
 const FIRST_BLOCKS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0)]
-# How many swings each takes, everyone's together.
-const SWINGS := {ROCK: 5, CRUMBLY: 2, FALLEN: 30}
-# The first of a fallen rock's take bronze, and crack it. Any pickaxe clears the rest away.
-const CRACKS_AFTER := 5
+# What a pickaxe gets through, if it's a good enough one: see Picks for how many swings each takes.
+const DUG := [ROCK, CRUMBLY, FALLEN, COAL]
 
 # How deep the hard rock is along the front.
 const FRONT := 2
@@ -127,6 +127,11 @@ static func picture(hill: Dictionary, rect: Rect2i) -> Image:
 	var out := Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_R8)
 	out.fill(kind_dot(HARD))
 	out.fill_rect(Rect2i(ALL.position - rect.position, ALL.size), kind_dot(ROCK))
+	return blocks_picture(hill, rect, out)
+
+
+# What there's a byte a tile of in each block, put on a picture of a stretch wherever there is any.
+static func blocks_picture(hill: Dictionary, rect: Rect2i, out: Image) -> Image:
 	var from := block_of(rect.position)
 	var to := block_of(rect.end - Vector2i.ONE)
 	for y in range(from.y, to.y + 1):
@@ -246,7 +251,7 @@ static func unpack_blocks(saved: Variant) -> Dictionary:
 		return {}
 	var rock: PackedByteArray = saved.rock.decompress(saved.blocks.size() * many, FileAccess.COMPRESSION_ZSTD)
 	# Every kind a tile can be.
-	var kinds := range(Deposits.PART + 1) + [FALLEN] + range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0))
+	var kinds := range(Deposits.PART + 1) + [FALLEN, COAL] + range(Deposits.FIRST, Deposits.byte_of(Deposits.KINDS, 0, 0))
 	if kinds.reduce(func(sum: int, kind: int) -> int: return sum + rock.count(kind), 0) != saved.blocks.size() * many:
 		return {}
 	var out := {}

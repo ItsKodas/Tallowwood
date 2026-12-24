@@ -10,7 +10,12 @@ const COPPER := 0
 # A thunder egg.
 const EGG := 1
 const QUARTZ := 2
-const KINDS := 3
+# Rust red, and only from a good way in: see Layers.
+const IRON := 3
+const KINDS := 4
+# What there is in the ones that are ore.
+const ORES := {COPPER: "copper_ore", IRON: "iron_ore"}
+const METALS := {COPPER: "copper", IRON: "iron"}
 
 const SMALL := 0
 const MEDIUM := 1
@@ -19,7 +24,7 @@ const LARGE := 2
 const SIZES: Array[Vector2i] = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 3)]
 
 # How far the foot of each kind keeps off the edge of its tiles.
-const OFF_EDGE: Array[float] = [0.1, 0.3, 0.1]
+const OFF_EDGE: Array[float] = [0.1, 0.3, 0.1, 0.1]
 
 # A tile that's only part of one, after the last of Hill's own kinds. And the first tile of each, from here on.
 const PART := 6
@@ -76,6 +81,16 @@ static func first_of(hill: Dictionary, cell: Vector2i) -> Vector2i:
 static func put(hill: Dictionary, first: Vector2i, byte: int) -> void:
 	for cell in Plot.cells(tiles(first, byte)):
 		Hill.make_it(hill, cell, byte if cell == first else PART)
+
+
+# Any tile that's part of one with no first tile is only rock. The first may be in a block nobody's been near yet, so it's only so once
+# everywhere it could be is there.
+static func mend(hill: Dictionary) -> void:
+	for block: Vector2i in hill:
+		for cell in Hill.tiles_of(block, hill[block], PART):
+			if hill.has(Hill.block_of(cell - Vector2i(2, 0))) and hill.has(Hill.block_of(cell - Vector2i(0, 2))) and hill.has(Hill.block_of(cell - Vector2i(2, 2))) \
+					and first_of(hill, cell) == Mine.NOWHERE:
+				Hill.make_it(hill, cell, Hill.ROCK)
 
 
 # Which thirds of its crack somebody's light has found, {third: true}. What's been done to one is in state.mine.deposits, by its first tile.

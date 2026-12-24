@@ -235,7 +235,7 @@ const LIT_WITHIN := 5.0
 const LIT_AHEAD := 5.0
 const SEEN_AFTER := 0.05
 # How much of the length of its foot the crack goes along the top, by kind, as that's where anyone runs a light. An egg's rounder.
-const ON_TOP: Array[float] = [0.85, 0.65, 0.85]
+const ON_TOP: Array[float] = [0.85, 0.65, 0.85, 0.85]
 
 
 # Where the middle of a third of its crack is, on the ground.

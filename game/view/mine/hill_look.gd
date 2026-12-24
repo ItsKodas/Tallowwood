@@ -70,6 +70,8 @@ var _tiles: Image
 var _tiles_picture: ImageTexture
 # Where there are flecks of ore: see Mine.flecks.
 var _flecks_picture: ImageTexture
+# Which of Layers each tile's in.
+var _layers_picture: ImageTexture
 var _jolts := {}
 var _meant := Mine.NOWHERE
 # How high the rock in each cell is drawn now: from the yard in red, and from inside in green. It starts from how it is with nobody
@@ -238,12 +240,16 @@ func _look_round(me: Vector2, strays: int) -> bool:
 
 func _show_flecks() -> void:
 	var flecks := Mine.flecks(_window)
+	var layers := Mine.layers_picture(_window)
 	if _flecks_picture == null:
 		_flecks_picture = ImageTexture.create_from_image(flecks)
+		_layers_picture = ImageTexture.create_from_image(layers)
 		for paint in paints:
 			paint.set_shader_parameter("flecks", _flecks_picture)
+			paint.set_shader_parameter("layers", _layers_picture)
 	else:
 		_flecks_picture.update(flecks)
+		_layers_picture.update(layers)
 
 
 func _still_in(cells: Dictionary) -> Dictionary:
@@ -445,8 +451,7 @@ func _show_tiles() -> void:
 func _show_tile(cell: Vector2i) -> void:
 	if not _window.has_point(cell):
 		return
-	var hits: int = Session.state.get("mine", {}).get("hits", {}).get(cell, 0)
-	_tiles.set_pixelv(cell - _window.position, Color(float(hits) / Hill.SWINGS.get(Mine.kind(cell), 1), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
+	_tiles.set_pixelv(cell - _window.position, Color(Picks.done(Session.state, cell), _jolts.get(cell, 0.0), 1.0 if cell == _meant else 0.0))
 
 
 # Whether there's floor to draw at a tile, whatever's lying on it: a lump of ore that shows, or one of the rocks across the way in.

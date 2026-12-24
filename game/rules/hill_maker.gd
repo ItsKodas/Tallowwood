@@ -74,6 +74,7 @@ static func make(number: int, block: Vector2i) -> PackedByteArray:
 		for cell: Vector2i in thing:
 			if here.has_point(cell):
 				out[Hill.in_block(cell)] = thing[cell]
+	Layers.suit(number, block, out)
 	return out
 
 
@@ -82,9 +83,9 @@ static func _bands(number: int, block: Vector2i) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(BLOCK * BLOCK)
 	out.fill(Hill.HARD)
-	var bands := _noise(number * 7919 + 17, WINDS)
+	var bands := noise(number * 7919 + 17, WINDS)
 	bands.fractal_octaves = 2
-	var drifts := _noise(number * 7919 + 71, 1.0 / DRIFTS_OVER)
+	var drifts := noise(number * 7919 + 71, 1.0 / DRIFTS_OVER)
 	# All but the front, which stays hard.
 	var ground := Rect2i(block * BLOCK, Vector2i.ONE * BLOCK).intersection(_hill())
 	for y in range(ground.position.y, ground.end.y):
@@ -99,7 +100,7 @@ static func _bands(number: int, block: Vector2i) -> PackedByteArray:
 	return out
 
 
-static func _noise(from: int, tight: float) -> FastNoiseLite:
+static func noise(from: int, tight: float) -> FastNoiseLite:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = from
 	var out := FastNoiseLite.new()

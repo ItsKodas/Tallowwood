@@ -69,6 +69,8 @@ static var floors := 0
 # The same for anything at all about its rock.
 static var changes := 0
 static var _hill := {}
+# Which layer each tile of it is in: see Layers.
+static var _layers := {}
 # {tile: how many steps it is from the mouth, by the shortest way, or FAR if nobody can get there} for every tile of its floor, and no other.
 static var _steps := {}
 # {tile: the first tile of the deposit it's part of} for every deposit with floor beside it, which all of shows. The rest are only rock, as far as
@@ -79,8 +81,9 @@ static var _blocked: Obstacles = null
 
 
 # This game's hill from now on, as the host made it or as I was sent it. An empty one is for being in no game: only what's always there.
-static func use(hill: Dictionary) -> void:
+static func use(hill: Dictionary, layers := {}) -> void:
 	_hill = Hill.blank() if hill.is_empty() else hill.duplicate(true)
+	_layers = layers.duplicate(true)
 	which += 1
 	floors += 1
 	changes += 1
@@ -110,10 +113,12 @@ static func _have_one() -> void:
 
 # A new block of the hill. The host's have just been made and are only rock and hollows, but one that's sent to someone who's just come in
 # may have been dug. One that's here already may have been dug since, so it stays.
-static func add_block(block: Vector2i, rock: PackedByteArray) -> void:
+static func add_block(block: Vector2i, rock: PackedByteArray, layers := PackedByteArray()) -> void:
 	_have_one()
 	if _hill.has(block):
 		return
+	if not layers.is_empty():
+		_layers[block] = layers
 	_hill[block] = rock.duplicate()
 	changes += 1
 	var dug := Hill.floor_in(block, rock)
@@ -351,6 +356,16 @@ static func flecks(rect: Rect2i) -> Image:
 	return out
 
 
+# Which layer of the hill a tile's in: see Layers.
+static func layer(cell: Vector2i) -> int:
+	return Layers.at(_layers, cell)
+
+
+# The same over a stretch, as a picture for mine_ground.gdshader with a dot a tile.
+static func layers_picture(rect: Rect2i) -> Image:
+	return Hill.blocks_picture(_layers, rect, Image.create_empty(rect.size.x, rect.size.y, false, Image.FORMAT_R8))
+
+
 # How near a tile is to a hollow nobody's found: 1 right beside one, less further off, and 0 from past HEARD_WITHIN.
 static func hollow_near(cell: Vector2i) -> float:
 	var least := INF
@@ -362,7 +377,7 @@ static func hollow_near(cell: Vector2i) -> float:
 
 # Whether a tile's rock that a pickaxe gets through, and has floor on a side of it to swing from.
 static func can_dig(cell: Vector2i) -> bool:
-	return kind(cell) in Hill.SWINGS and Plot.SIDES.any(func(way: Vector2i) -> bool: return is_floor(cell + way))
+	return kind(cell) in Hill.DUG and Plot.SIDES.any(func(way: Vector2i) -> bool: return is_floor(cell + way))
 
 
 static func to_sim(local: Vector2) -> Vector2:

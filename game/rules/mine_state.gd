@@ -3,10 +3,10 @@ extends RefCounted
 
 # What's kept of the mine, and who gets what out of it. Nothing here ticks: see Digging for the host's side.
 #
-# state.mine is {"took": {player: {"day", "lumps"}}, "owed": {name: lumps}, "owed_eggs": {name: [items]}, "on": {name: a deposit}, "number", "hill", "hits": {tile: swings},
+# state.mine is {"took": {player: {"day", "had": {ore: lumps}}}, "owed": {name: {ore: lumps}}, "owed_eggs": {name: [items]}, "on": {name: a deposit}, "number", "hill", "layers", "hits": {tile: how much of it's done},
 # "lanterns": {tile: way}, "old": {tile: what}, "deposits": {tile: what's been done to it}, "lamp", "has_been", "heard", "has_cart", "opened", "done": {step: true}, "hook"}. Each tile's its cell. The hill's the rock itself, and
-# number what it's made from (see Hill), hits how many swings each tile that's been started on has had, which is never saved, lanterns are
-# Lanterns', old is OldWorks' and deposits is Splitting's, each by its first tile. took is the lumps of copper each player's had on which day,
+# number what it's made from (see Hill), layers which layer each of them's in (see Layers), hits how much each tile that's been started on has had (see Picks), which is never saved, lanterns are
+# Lanterns', old is OldWorks' and deposits is Splitting's, each by its first tile. took is the lumps of each ore each player's had on which day,
 # by Unlocks.player_of, or their name when that's empty. owed and owed_eggs are what didn't fit in someone's bag, and on is who's working at which
 # deposit, which is never saved.
 #
@@ -15,9 +15,9 @@ extends RefCounted
 # the hill, done is NextSteps', and hook is CrewHook's, which is never saved either.
 
 const ORE := "copper_ore"
-# How many lumps each player gets in a day. They always get all of the deposit they're on, and what's over comes off tomorrow's.
+# How many lumps of each ore each player gets in a day. They always get all of the deposit they're on, and what's over comes off tomorrow's.
 const A_DAY := 12
-const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "heard", "has_cart", "opened", "done", "hook"]
+const FIELDS: Array[String] = ["took", "owed", "owed_eggs", "on", "number", "hill", "layers", "hits", "lanterns", "old", "deposits", "lamp", "has_been", "heard", "has_cart", "opened", "done", "hook"]
 
 
 # In the news as a save opens: one that had paid for a lease, and one whose hill couldn't be kept.
@@ -27,30 +27,8 @@ const LANTERNS_BACK := "The lanterns you'd hung in the mine are in a pile by whe
 
 
 static func none() -> Dictionary:
-	return {"took": {}, "owed": {}, "owed_eggs": {}, "on": {}, "number": 0, "hill": {}, "hits": {}, "lanterns": {}, "old": {}, "deposits": {},
+	return {"took": {}, "owed": {}, "owed_eggs": {}, "on": {}, "number": 0, "hill": {}, "layers": {}, "hits": {}, "lanterns": {}, "old": {}, "deposits": {},
 		"lamp": false, "has_been": false, "heard": false, "has_cart": false, "opened": false, "done": {}, "hook": {}}
-
-
-# Whether what's in someone's hands digs in the mine, and breaks up what's in it: bronze, or their copper one while they've a friend's off the
-# hook. This and has_digger are all that says so, and clears is for the rocks across the way in.
-static func digs(state: Dictionary, name: String, item: String) -> bool:
-	return item == Bronze.done(Things.PICKAXE) or Things.kind_of(item) == Things.PICKAXE and CrewHook.is_lent_to(state, name)
-
-
-# Whether someone has anything on them that does.
-static func has_digger(state: Dictionary, name: String) -> bool:
-	var person: Dictionary = state.people[name]
-	return Carry.count(person, Bronze.done(Things.PICKAXE)) > 0 or Carry.has_tool(person, Things.PICKAXE) and CrewHook.is_lent_to(state, name)
-
-
-# Whether a tile's one of the rocks across the way in, and cracked, so any pickaxe breaks more off it.
-static func is_cracked(state: Dictionary, cell: Vector2i) -> bool:
-	return Mine.is_fallen(cell) and state.mine.hits.get(cell, 0) >= Hill.CRACKS_AFTER
-
-
-# Whether what's in someone's hands gets anywhere with a tile of rock.
-static func clears(state: Dictionary, name: String, item: String, cell: Vector2i) -> bool:
-	return digs(state, name, item) or Things.kind_of(item) == Things.PICKAXE and is_cracked(state, cell)
 
 
 # Whether the mine's open: every rock's gone from the way in. It's all that says so, and it's never shut again.
@@ -71,24 +49,28 @@ static func taker(state: Dictionary, name: String) -> String:
 	return player if player != "" else name
 
 
-# How many lumps someone's had today.
-static func had_today(state: Dictionary, name: String) -> int:
+# How many lumps of one ore someone's had today.
+static func had_today(state: Dictionary, name: String, ore: String) -> int:
 	var took: Dictionary = state.mine.took.get(taker(state, name), {})
-	return took.lumps if took.get("day") == state.day else 0
+	return took.had.get(ore, 0) if took.get("day") == state.day else 0
 
 
-# How many more they can have today.
-static func left_today(state: Dictionary, name: String) -> int:
-	return maxi(A_DAY - had_today(state, name), 0)
+# How many more of it they can have today.
+static func left_today(state: Dictionary, name: String, ore: String) -> int:
+	return maxi(A_DAY - had_today(state, name, ore), 0)
 
 
-# What everyone's had once the day's over: anything over A_DAY counts against the next.
+# What everyone's had once the day's over: anything over A_DAY of any ore counts against the next.
 static func carried_over(state: Dictionary) -> Dictionary:
 	var out := {}
 	for player: String in state.mine.took:
 		var took: Dictionary = state.mine.took[player]
-		if took.day == state.day and took.lumps > A_DAY:
-			out[player] = {"day": state.day + 1, "lumps": took.lumps - A_DAY}
+		var over := {}
+		for ore: String in took.had if took.day == state.day else {}:
+			if took.had[ore] > A_DAY:
+				over[ore] = took.had[ore] - A_DAY
+		if not over.is_empty():
+			out[player] = {"day": state.day + 1, "had": over}
 	return out
 
 
@@ -108,6 +90,7 @@ static func drop_bad(state: Dictionary) -> int:
 			out.number = mine.number
 		if mine.get("deposits") is Dictionary:
 			out.hill = Hill.unpack(mine.get("hill"), out.number)
+			out.layers = Hill.unpack_blocks(mine.get("layers"))
 			out.lanterns = Lanterns.good(mine.get("lanterns"), out.hill)
 			out.old = OldWorks.good(mine.get("old"), out.hill)
 			for first: Variant in mine.deposits:
@@ -120,12 +103,16 @@ static func drop_bad(state: Dictionary) -> int:
 		if mine.get("took") is Dictionary:
 			for player: Variant in mine.took:
 				var took: Variant = mine.took[player]
-				if player is String and took is Dictionary and took.get("day") is int and took.day == state.get("day") and took.get("lumps") is int and took.lumps > 0:
-					out.took[player] = took
+				if player is String and took is Dictionary and took.get("day") is int and took.day == state.get("day"):
+					# From before there was more than one ore, it was only ever copper.
+					var had := _good_lumps(took.get("had", took.get("lumps")))
+					if not had.is_empty():
+						out.took[player] = {"day": took.day, "had": had}
 		if mine.get("owed") is Dictionary:
 			for name: Variant in mine.owed:
-				if name is String and mine.owed[name] is int and mine.owed[name] > 0:
-					out.owed[name] = mine.owed[name]
+				var owed := _good_lumps(mine.owed[name])
+				if name is String and not owed.is_empty():
+					out.owed[name] = owed
 		if mine.get("owed_eggs") is Dictionary:
 			for name: Variant in mine.owed_eggs:
 				if name is String and mine.owed_eggs[name] is Array and mine.owed_eggs[name].all(func(item: Variant) -> bool: return item in ThunderEggs.items()):
@@ -137,6 +124,9 @@ static func drop_bad(state: Dictionary) -> int:
 		out.old = {}
 		out.deposits = {}
 		out.lanterns = Lanterns.first(had_lease or out.opened)
+		out.layers = {}
+	Deposits.mend(out.hill)
+	Layers.bring_over(out)
 	if is_older and not had_lease:
 		Hill.shut_mouth(out.hill, true)
 		# Nobody's been in to light the ones that were there already.
@@ -155,6 +145,17 @@ static func drop_bad(state: Dictionary) -> int:
 	out.heard = out.heard or state.get("people", {}).values().any(func(person: Variant) -> bool: return person is Dictionary and person.get("knows_mine") is bool and person.knows_mine)
 	state.mine = out
 	return hung
+
+
+# {ore: lumps} out of a save, or a plain number of copper from before there was any other.
+static func _good_lumps(saved: Variant) -> Dictionary:
+	if saved is int:
+		saved = {ORE: saved}
+	var out := {}
+	for ore: Variant in saved if saved is Dictionary else {}:
+		if ore in Deposits.ORES.values() and saved[ore] is int and saved[ore] > 0:
+			out[ore] = saved[ore]
+	return out
 
 
 # From when the mine wanted a lease there's always this, whether it was paid or not.
@@ -197,8 +198,8 @@ static func _all_have_bronze(state: Dictionary) -> void:
 # The one change for everything in state.mine, on every PC: {"do": "mine", "field": one of FIELDS, "key", "value"}. A null value takes
 # that key out. With no key, value is the whole field. A tile dug out is {"field": "hill", "key": tile, "old"}, and opens any hollow it breaks
 # into, with old what's in there (see OldWorks). A deposit that's gone is {"field": "hill", "gone": its first tile, "to"}: all of it's that kind of
-# tile now, floor once it's been collected, or only rock. With "opens" it was the last of the rocks across the way in. A new block of the hill is {"field": "hill", "block", "value": its rock}, for before
-# anyone can see or dig that far. What's changed on a deposit also says what did it, for the pictures and sounds:
+# tile now, floor once it's been collected, or only rock. With "opens" it was the last of the rocks across the way in. A new block of the hill is {"field": "hill", "block", "value": its rock, "layers": which layer
+# each of it's in}, for before anyone can see or dig that far, and a whole new one has the same for all of its blocks. What's changed on a deposit also says what did it, for the pictures and sounds:
 # "did" is what (see Digging._show), "by" who, and the rest is Digging's to say.
 static func apply(state: Dictionary, change: Dictionary) -> void:
 	var mine: Dictionary = state.get_or_add("mine", none())
@@ -216,7 +217,8 @@ static func apply(state: Dictionary, change: Dictionary) -> void:
 static func _apply_hill(mine: Dictionary, change: Dictionary) -> void:
 	if change.has("block"):
 		mine.hill[change.block] = change.value.duplicate()
-		Mine.add_block(change.block, change.value)
+		mine.layers[change.block] = change.layers.duplicate()
+		Mine.add_block(change.block, change.value, change.layers)
 		return
 	if change.has("gone"):
 		var tiles := Plot.cells(Deposits.tiles(change.gone, Hill.kind_at(mine.hill, change.gone)))
@@ -230,7 +232,8 @@ static func _apply_hill(mine: Dictionary, change: Dictionary) -> void:
 		return
 	if not change.has("key"):
 		mine.hill = change.value.duplicate(true)
-		Mine.use(mine.hill)
+		mine.layers = change.layers.duplicate(true)
+		Mine.use(mine.hill, mine.layers)
 		return
 	_open(mine, Hill.opens(mine.hill, change.key), change)
 	if change.get("opens", false):
