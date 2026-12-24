@@ -216,6 +216,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	var wild := Plot.grow(number)
 	for cell in Plot.cells(Plot.area({"what": "tank", "cell": Water.STARTER_CELL, "turn": 0}).grow(1)):
 		wild.erase(cell)
+	Mailbox.make_room(wild)
 	var fresh := {
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
@@ -357,6 +358,9 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		person.moves = 0
 	if state.get("gave_tank") != true:
 		_give_tank(state)
+	var mailbox := Mailbox.missing(state)
+	if not mailbox.is_empty():
+		apply(state, {"do": "build", "id": state.next_id, "build": mailbox})
 	_mend_fridges(state)
 	_bells_to_planks(state)
 	# A save from before tills: signs stop selling, so every shop gets what it needs to carry on.
@@ -1830,7 +1834,7 @@ static func why_not_there(in_state: Dictionary, build: Dictionary, spots: Array,
 	elif not cells.all(Plot.is_land):
 		return NOT_CLEAR
 	if Things.BUILDS[what].get("by_road", false) and Plot.area(build).position.y >= Plot.BY_ROAD:
-		return BY_THE_ROAD
+		return BY_THE_ROAD if what == "sign" else Mailbox.BY_THE_ROAD
 	# Plain loops from here on: this is checked for every tile of a drag.
 	var wild: Dictionary = in_state.wild
 	for one in cells:
@@ -2364,6 +2368,8 @@ func _take_down(name: String, id: int) -> String:
 	if Shifts.is_moving(state, id):
 		return Shifting.CALL_OFF_FIRST
 	var build: Dictionary = state.builds[id]
+	if Things.stays(build.what):
+		return Mailbox.STAYS
 	if carried_by(state, id) not in ["", name]:
 		return CARRIED
 	if Plot.far_from(_spots[name], Plot.area(build)) > BUILD_REACH + REACH_SLACK:
@@ -3682,6 +3688,10 @@ func end_day() -> void:
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
 	_grow_overnight()
+	# Land with nowhere for the mailbox gets it the first morning there's somewhere.
+	var mailbox := Mailbox.missing(state)
+	if not mailbox.is_empty():
+		change({"do": "build", "id": state.next_id, "build": mailbox})
 	# And through the night to the morning, so what went off while everyone slept is rotten when they wake, and on the card.
 	Ages.set_clock({"day": state.day + 1, "hour": Day.STARTS, "cook_clock": state.get("cook_clock", 0.0)})
 	ageing.run()

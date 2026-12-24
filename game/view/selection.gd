@@ -140,7 +140,8 @@ static func to_clear(state: Dictionary, held: Dictionary) -> Dictionary:
 			continue
 		if busy.ids.has(id):
 			out.in_moves += 1
-		else:
+		# The mailbox is only ever moved.
+		elif not Things.stays(state.builds[id].what):
 			out.jobs.append({"kind": Jobs.TAKE_DOWN, "place": Jobs.place_of(state.builds[id])})
 	for at: Vector2i in held.pieces:
 		var piece := Carpentry.piece_at(state, at)
@@ -222,6 +223,8 @@ static func card(state: Dictionary, held: Dictionary, spot: Vector2) -> Dictiona
 	out.button = TAKE_DOWN
 	if did.plans == 0 and did.jobs.is_empty() and did.in_moves > 0:
 		out.greyed = Shifting.CALL_OFF_FIRST
+	elif many == 1 and did.plans == 0 and did.jobs.is_empty():
+		out.greyed = Mailbox.STAYS
 	return out
 
 

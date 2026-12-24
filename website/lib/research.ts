@@ -12,13 +12,16 @@ export type Step = {
   at?: "game" | "loose";
 };
 export type Branch = { name: string; icon: string; steps: Step[] };
-export type Chapter = { name: string; trades: string; place: string; last: string; branches: Branch[] };
+// walls is what its buildings can be made of. benches are the things it unlocks that only work inside one of those.
+export type Chapter = { name: string; trades: string; place: string; walls: [string, string]; benches: string[]; last: string; branches: Branch[] };
 
 export const CHAPTERS: Chapter[] = [
   {
     name: "The Stall",
     trades: "Grower, Cook, Sheddie, Yard Boss, Miner",
     place: "Tallowwood and the old mine. Copper, then bronze.",
+    walls: ["Timber", "stone"],
+    benches: [],
     last: "Save up for the paddock next door",
     branches: [
       {
@@ -112,7 +115,9 @@ export const CHAPTERS: Chapter[] = [
     name: "The Paddock",
     trades: "Cow Cocky, Drover, Blacksmith",
     place: "The saleyards. Iron.",
-    last: "Win a ribbon at the local show, and have the locals ask for somewhere to sit and eat",
+    walls: ["Split slabs", "corrugated iron"],
+    benches: ["Butter churn", "Cheese press", "Butcher's block", "Mincer", "Curing rack", "Blacksmith's forge"],
+    last: "Win a ribbon at the local show. The locals start asking for somewhere to sit and eat",
     branches: [
       {
         name: "Chooks",
@@ -142,7 +147,7 @@ export const CHAPTERS: Chapter[] = [
         steps: [
           { name: "Gates", opens: "Gates, cattle grids", gives: ["Farm gate", "Cattle grid", "Wire fence"] },
           { name: "Troughs", opens: "Water for the mob", gives: ["Water trough", "Windmill"] },
-          { name: "Hay", opens: "Cut, bale, store", gives: ["Hay bales", "Hay shed", "Pitchfork"], needs: "Forge" },
+          { name: "Hay", opens: "Cut, bale, store", gives: ["Hay bales", "Hay shed", "Pitchfork"], needs: "Slab roofs" },
           { name: "Beehives", opens: "Honey and wax", gives: ["Beehive", "Honey", "Beeswax", "Bee veil"], needs: "Smoking" },
           { name: "Back paddock", opens: "More land", gives: ["Back paddock", "Dam", "Track to it"], needs: "The mob" },
         ],
@@ -184,11 +189,21 @@ export const CHAPTERS: Chapter[] = [
         name: "Iron",
         icon: "hammer",
         steps: [
-          { name: "Deep shafts", opens: "Iron further down", gives: ["Mine ladder", "Iron ore", "Pit props"] },
+          { name: "Deep shafts", opens: "Iron further down", gives: ["Iron ore", "Pit props", "Ore cart"] },
           { name: "Forge", opens: "Bellows and charcoal", gives: ["Blacksmith's forge", "Bellows", "Charcoal", "Iron bars"] },
           { name: "Iron tools", opens: "The next set up", gives: ["Iron pickaxe", "Iron axe", "Iron scythe"], needs: "Troughs", replaces: ["Bronze pickaxe", "Bronze axe", "Bronze scythe"] },
-          { name: "Ironwork", opens: "Hinges, gates, shoes", gives: ["Iron hinges", "Iron gate", "Horseshoes", "Iron nails"], needs: "The mob" },
+          { name: "Ironwork", opens: "Hinges, gates, shoes", gives: ["Iron hinges", "Iron gate", "Horseshoes", "Iron nails"], needs: "The mob", replaces: ["Farm gate"] },
           { name: "Ornaments", opens: "Weathervanes, signs", gives: ["Weathervane", "Hanging sign", "Iron lamp"], needs: "Horse" },
+        ],
+      },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Split slabs", opens: "Free with the chapter", gives: ["Slab wall", "Slab window", "Barn door", "Slab floor"] },
+          { name: "Slab roofs", opens: "Long wooden shakes", gives: ["Broken-back roof", "Hayloft roof"], needs: "First cow" },
+          { name: "Corrugated iron", opens: "Rolled at your forge", gives: ["Iron wall", "Prop-up window", "Sliding iron door", "Cobbled floor"], needs: "Forge" },
+          { name: "Iron roofs", opens: "Wavy sheets", gives: ["Round hayshed roof", "Woolshed roof"], needs: "Hay" },
         ],
       },
     ],
@@ -197,7 +212,9 @@ export const CHAPTERS: Chapter[] = [
     name: "The Café",
     trades: "Baker, Glassblower",
     place: "The fruit farms. Glass.",
-    last: "Host a wedding, and have the guests ask to take your food home",
+    walls: ["Painted boards", "shop tiles"],
+    benches: ["Coffee machine", "Bean roaster", "Stove", "Mixing bowl", "Rolling machine", "Icing bench", "Slow pot", "Microwave", "Ice cream churn", "Glass furnace"],
+    last: "Host a wedding. The guests want to take your food home",
     branches: [
       {
         name: "Coffee",
@@ -215,10 +232,10 @@ export const CHAPTERS: Chapter[] = [
         icon: "hotbox",
         steps: [
           { name: "Stove top", opens: "Eggs and soups", gives: ["Stove", "Frying pan", "Fried eggs", "Pumpkin soup"] },
-          { name: "Breakfast", opens: "Bacon and egg rolls", gives: ["Bacon and egg roll", "Big breakfast", "Pancakes"] },
+          { name: "Breakfast", opens: "Rolls, and the big one", gives: ["Sausage and egg roll", "Big breakfast", "Pancakes"] },
           { name: "Sauces", opens: "Simmer and balance", gives: ["Saucepan", "Tomato sauce", "Gravy", "Chilli relish"], needs: "Glassblowing" },
           { name: "Slow pots", opens: "On all day", gives: ["Slow pot", "Beef stew", "Veggie curry"], needs: "Frozen meals" },
-          { name: "Signatures", opens: "Dishes with your name on", gives: ["Recipe card", "Your own dish", "Brass plaque"], needs: "Bake-offs" },
+          { name: "Signatures", opens: "Dishes with your name on", gives: ["Recipe card", "Your own dish", "Bronze plaque"], needs: "Bake-offs" },
         ],
       },
       {
@@ -249,7 +266,7 @@ export const CHAPTERS: Chapter[] = [
         steps: [
           { name: "Café tables", opens: "Eat inside", gives: ["Café table", "Café chair", "High stool"] },
           { name: "Table numbers", opens: "Order, then sit", gives: ["Table numbers", "Order pad", "Serving tray"] },
-          { name: "House style", opens: "Paint and tiles", gives: ["Wall paint", "Floor tiles", "Tablecloths"], needs: "First names" },
+          { name: "House style", opens: "Colours and cloths", gives: ["Colour cards", "Tablecloths", "Wall pictures"], needs: "First names" },
           { name: "Reading nook", opens: "People stay longer", gives: ["Bookshelf", "Armchair", "Reading lamp"], needs: "Stories" },
           { name: "Verandah", opens: "Seats with a view", gives: ["Verandah roof", "Verandah posts", "Rocking chair"], needs: "Big windows" },
         ],
@@ -272,8 +289,18 @@ export const CHAPTERS: Chapter[] = [
           { name: "Sand", opens: "Dig and wash it", gives: ["Sand pit", "Sand sieve", "Clean sand"] },
           { name: "Glassblowing", opens: "Hands-on shaping", gives: ["Glass furnace", "Blowpipe", "Your own glass", "Drinking glasses"] },
           { name: "Jars", opens: "For jam and honey", gives: ["Glass jars", "Jam jars", "Honey jars"], needs: "Stove top" },
-          { name: "Big windows", opens: "Shopfront glass", gives: ["Shopfront window", "Glass door", "Skylight"], needs: "House style", replaces: ["Timber glass window", "Stone glass window"] },
+          { name: "Big windows", opens: "Shopfront glass", gives: ["Shopfront window", "Glass door", "Skylight"], needs: "Shop tiles", replaces: ["Timber glass window", "Stone glass window"] },
           { name: "Coloured glass", opens: "Lamps and panels", gives: ["Coloured lamp", "Stained glass panel", "Glass vase"], needs: "Reading nook" },
+        ],
+      },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Painted boards", opens: "Free with the chapter", gives: ["Painted wall", "Sash window", "Panel door", "Polished floorboards"] },
+          { name: "Painted roofs", opens: "Painted iron, fancy trims", gives: ["Pyramid roof", "Fretwork gable"], needs: "Café tables" },
+          { name: "Shop tiles", opens: "Shiny, like an old milk bar", gives: ["Tiled wall", "Curved corner window", "Tiled doorway", "Chequered floor"], needs: "Glassblowing" },
+          { name: "Shopfront roofs", opens: "Hidden behind a tall front", gives: ["Stepped front", "Striped awning front"], needs: "House style" },
         ],
       },
     ],
@@ -282,17 +309,19 @@ export const CHAPTERS: Chapter[] = [
     name: "The General Store",
     trades: "Shopkeeper, Printer, Tailor, Potter",
     place: "The city markets. Cloth and gold.",
-    last: "Sell out at Christmas, and have the locals ask for a bowser out the front",
+    walls: ["Red brick", "moulded plaster"],
+    benches: ["Spinning wheel", "Loom", "Sewing machine", "Cobbler's bench", "Printing press", "Shirt press", "Bookbinding bench", "Pottery wheel", "Stone cutter", "Ring bench"],
+    last: "Sell out at Christmas. Everyone wants a bowser out the front",
     branches: [
       {
         name: "Groceries",
         icon: "find_fruit_crate",
         steps: [
           { name: "Fresh aisle", opens: "A proper shop, with all that you grow", gives: ["Shop counter", "Till", "Produce bins", "Scales"], replaces: ["Your stall"] },
-          { name: "Dry goods", opens: "Flour, tea, sugar", gives: ["Flour bin", "Tea", "Sugar", "Scoops"] },
+          { name: "Dry goods", opens: "Flour, and tea from the city markets", gives: ["Flour bin", "Tea", "Sugar", "Scoops"] },
           { name: "Deli", opens: "Cheese and smallgoods", gives: ["Deli counter", "Meat slicer", "Smallgoods", "Olives"], needs: "Print bench" },
           { name: "Checkouts", opens: "Trolleys and lanes", gives: ["Checkout lane", "Trolleys", "Shopping baskets"], needs: "Workwear", replaces: ["Shop counter"] },
-          { name: "Big store", opens: "Room for it all", gives: ["Timber trusses", "Long aisles", "Aisle signs"], needs: "Nursery" },
+          { name: "Big store", opens: "Room for it all", gives: ["Timber trusses", "Long aisles", "Aisle signs"], needs: "Grand roofs" },
         ],
       },
       {
@@ -321,9 +350,9 @@ export const CHAPTERS: Chapter[] = [
         name: "Gifts",
         icon: "find_tin_truck",
         steps: [
-          { name: "Candles", opens: "From your beeswax", gives: ["Candle mould", "Beeswax candles", "Scented candles"] },
+          { name: "Candles", opens: "From tallow or beeswax", gives: ["Candle mould", "Plain candles", "Beeswax candles"] },
           { name: "Soap", opens: "Scents from flowers", gives: ["Soap mould", "Flower soap", "Bath salts"] },
-          { name: "Pottery", opens: "Clay, a kiln, ground glazes", gives: ["Clay", "Pottery wheel", "Kiln", "Glazed mugs", "Glazed bowls"], needs: "Stones" },
+          { name: "Pottery", opens: "Out of your brick kiln", gives: ["Pottery wheel", "Ground glazes", "Glazed mugs", "Glazed bowls"], needs: "Red brick" },
           { name: "Toys", opens: "Wooden trucks, dolls", gives: ["Toy truck", "Rag doll", "Wooden blocks", "Spinning top"], needs: "Sewing" },
           { name: "Souvenirs", opens: "Snow globes, magnets", gives: ["Snow globe", "Fridge magnets", "Key rings", "Toy roo"], needs: "Thunder eggs" },
         ],
@@ -334,7 +363,7 @@ export const CHAPTERS: Chapter[] = [
         steps: [
           { name: "Furniture", opens: "Made to order", gives: ["Order book", "Dining table", "Wardrobe", "Chest of drawers"] },
           { name: "Cushions", opens: "Cloth and wool", gives: ["Cushions", "Rugs", "Curtains"], needs: "Loom" },
-          { name: "Lighting", opens: "Your glass and metal", gives: ["Glass pendant", "Brass lamp", "Table lamp"], needs: "Candles" },
+          { name: "Lighting", opens: "Your glass and metal", gives: ["Glass pendant", "Bronze lamp", "Table lamp"], needs: "Candles" },
           { name: "Nursery", opens: "Plants in pots", gives: ["Potted fern", "Potted frangipani", "Potting bench", "Garden pots"], needs: "Pottery" },
           { name: "Showroom", opens: "Rooms on display", gives: ["Display room", "Price tags", "Picture frames"], needs: "Toys" },
         ],
@@ -343,7 +372,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Jewellery",
         icon: "egg_half",
         steps: [
-          { name: "Gold", opens: "Pan and melt", gives: ["Gold pan", "Gold flakes", "Gold bar"] },
+          { name: "Gold", opens: "Pan crushed quartz, melt it", gives: ["Quartz", "Gold pan", "Sluice box", "Gold flecks", "Gold bar"] },
           { name: "Stones", opens: "Cut and polish", gives: ["Stone cutter", "Polished stones", "Polished quartz"] },
           { name: "Thunder eggs", opens: "Sliced and set", gives: ["Sliced thunder egg", "Thunder egg pendant", "Thunder egg bookends"], needs: "Second-hand" },
           { name: "Rings", opens: "Made to order", gives: ["Ring bench", "Gold ring", "Engagement ring"], needs: "Auctions" },
@@ -361,13 +390,25 @@ export const CHAPTERS: Chapter[] = [
           { name: "Market stalls", opens: "Others sell here", gives: ["Market stall", "Stall awning", "Visiting sellers"], needs: "Checkouts" },
         ],
       },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Red brick", opens: "Free with the chapter", gives: ["Brick kiln", "Red brick wall", "Arched window", "Shop door", "Herringbone floor"] },
+          { name: "Brick roofs", opens: "Orange clay tiles", gives: ["Dutch gable", "Curved front with your name"], needs: "Print bench" },
+          { name: "Moulded plaster", opens: "Like a grand old city store", gives: ["Plaster wall", "Bay window", "Double doors", "Pattern timber floor"], needs: "Your mark" },
+          { name: "Grand roofs", opens: "Patterned slate", gives: ["Attic roof", "Corner dome"], needs: "Pottery" },
+        ],
+      },
     ],
   },
   {
     name: "The Servo",
     trades: "Radio Host",
     place: "The freight depot. Steel.",
-    last: "Get through a long weekend without running dry, and help the first car that won't start again",
+    walls: ["Concrete", "enamel panels"],
+    benches: ["Welder", "Ice machine", "Coffee urn"],
+    last: "Get through a long weekend without running dry. Some of the cars won't start again",
     branches: [
       {
         name: "Fuel",
@@ -377,7 +418,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Bowsers", opens: "Petrol for cars", gives: ["Petrol bowser", "Petrol", "Fuel nozzle"] },
           { name: "Price board", opens: "Set your prices", gives: ["Price board", "Price numbers"], needs: "Road radio" },
           { name: "Diesel", opens: "Fast pumps for trucks", gives: ["Diesel bowser", "Diesel", "Truck lane"], needs: "Showers" },
-          { name: "Canopy", opens: "Big lit roof", gives: ["Servo canopy", "Canopy lights", "Lit sign"], needs: "Girders" },
+          { name: "Canopy", opens: "Big lit roof", gives: ["Servo canopy", "Canopy lights", "Lit sign"], needs: "Panel roofs" },
         ],
       },
       {
@@ -442,8 +483,18 @@ export const CHAPTERS: Chapter[] = [
           { name: "Truck springs", opens: "Steel from scrap", gives: ["Truck spring", "Steel bars", "Quench tank"] },
           { name: "Steel tools", opens: "The next set up", gives: ["Steel pickaxe", "Steel axe", "Steel scythe"], replaces: ["Iron pickaxe", "Iron axe", "Iron scythe"] },
           { name: "Girders", opens: "Wide roofs, no posts", gives: ["Steel girder", "Wide roof", "Welder"], needs: "Order truck" },
-          { name: "Sheet steel", opens: "Cladding, benches", gives: ["Steel sheet", "Steel bench", "Steel cladding"], needs: "Drinks" },
-          { name: "Big tanks", opens: "Store much more", gives: ["Big fuel tank", "Big water tank", "Tank gauge"], needs: "Diesel" },
+          { name: "Sheet steel", opens: "Benches and shelves", gives: ["Steel sheet", "Steel bench", "Steel shelves"], needs: "Drinks" },
+          { name: "Big tanks", opens: "Store much more", gives: ["Big fuel tank", "Big water tank", "Tank gauge"], needs: "Diesel", replaces: ["Buried tank"] },
+        ],
+      },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Concrete", opens: "Free with the chapter", gives: ["Cement mixer", "Concrete wall", "Long window", "Steel door", "Concrete floor"] },
+          { name: "Concrete roofs", opens: "Thick, with steel inside", gives: ["Flat slab roof", "Zigzag roof"], needs: "Truck springs" },
+          { name: "Enamel panels", opens: "Glossy white with a stripe", gives: ["Enamel wall", "Strip window", "Automatic doors", "Speckled floor"], needs: "Steel tools" },
+          { name: "Panel roofs", opens: "Lit up at night", gives: ["Lit box roof", "Wing roof"], needs: "Girders" },
         ],
       },
     ],
@@ -452,13 +503,15 @@ export const CHAPTERS: Chapter[] = [
     name: "The Garage",
     trades: "Mechanic, Towie",
     place: "The wreckers. Machine parts.",
-    last: "Get a wreck running, and haul an old pub's bar home with it",
+    walls: ["Ribbed steel", "wreck panels"],
+    benches: ["Engine stand", "Lathe", "Power mill"],
+    last: "Get a wreck running. The first thing it hauls home is an old pub's bar",
     branches: [
       {
         name: "Repairs",
         icon: "hammer",
         steps: [
-          { name: "Workshop", opens: "Pit and hoist", gives: ["Workshop door", "Hoist", "Service pit", "Tool chest"] },
+          { name: "Workshop", opens: "Pit and hoist", gives: ["Oil trap", "Hoist", "Service pit", "Tool chest"] },
           { name: "Finding faults", opens: "Listen and look", gives: ["Torch", "Stethoscope", "Fault sheet"] },
           { name: "Proper fixes", opens: "Work out why it broke", gives: ["Spanner set", "New hoses", "Repair log"], needs: "Parts shelf" },
           { name: "Panel beating", opens: "Dents and paint", gives: ["Panel hammer", "Spray gun", "Car paint"], needs: "Car wash" },
@@ -491,10 +544,10 @@ export const CHAPTERS: Chapter[] = [
         name: "Power",
         icon: "find_traffic_light",
         steps: [
-          { name: "Generator", opens: "Runs on diesel", gives: ["Generator", "Power leads"] },
+          { name: "Generator", opens: "Petrol power for big machines", gives: ["Generator", "Power leads"] },
           { name: "Wiring", opens: "Lights and switches", gives: ["Light switch", "Power point", "Ceiling light", "Ceiling fan"], replaces: ["Hanging lamp", "Wall lamp"] },
-          { name: "Solar", opens: "Free by day", gives: ["Solar panel", "Sun meter"], needs: "Lathe", replaces: ["Generator"] },
-          { name: "Batteries", opens: "Stored for night", gives: ["Battery bank", "Charge gauge"], needs: "Roadside" },
+          { name: "Solar", opens: "Free by day", gives: ["Solar panel", "Sun meter"], needs: "Shed roofs" },
+          { name: "Batteries", opens: "Stored for night", gives: ["Battery bank", "Charge gauge"], needs: "Roadside", replaces: ["Generator"] },
           { name: "Backup", opens: "Rides out storms", gives: ["Storm switch", "Emergency lights"], needs: "Milker" },
         ],
       },
@@ -503,7 +556,7 @@ export const CHAPTERS: Chapter[] = [
         icon: "find_tractor_seat",
         steps: [
           { name: "Pump", opens: "Waters whole fields", gives: ["Water pump", "Water pipes", "Field sprayer"], replaces: ["Sprinkler", "Wide sprinkler"] },
-          { name: "Tractor", opens: "Plough and harvest", gives: ["Tractor", "Plough", "Harvester"] },
+          { name: "Tractor", opens: "Plough and harvest", gives: ["Tractor", "Plough", "Harvester"], replaces: ["Steel scythe"] },
           { name: "Power mill", opens: "Flour by the sack", gives: ["Power mill", "Flour sacks"], needs: "Wiring", replaces: ["Hand mill"] },
           { name: "Milker", opens: "Milks the mob", gives: ["Milking machine", "Milk tank"], needs: "Solar", replaces: ["Milk pail"] },
           { name: "Hoppers", opens: "Feed other machines", gives: ["Hopper", "Chute", "Feeder"], needs: "Batteries" },
@@ -531,13 +584,25 @@ export const CHAPTERS: Chapter[] = [
           { name: "Road trains", opens: "Huge bays", gives: ["Road train bay", "Road trains", "Turning circle"], needs: "Tyres" },
         ],
       },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Ribbed steel", opens: "Free with the chapter", gives: ["Ribbed steel wall", "High window", "Roller door", "Painted concrete floor"] },
+          { name: "Shed roofs", opens: "Big and simple", gives: ["Spinning vent roof", "Skylight roof"], needs: "Workshop" },
+          { name: "Wreck panels", opens: "Old car doors and bonnets", gives: ["Car door wall", "Windscreen window", "Tailgate door", "Checker plate floor"], needs: "Tow truck" },
+          { name: "Wreck roofs", opens: "Whatever fits", gives: ["Bonnet roof", "Old bus roof"], needs: "Trailer" },
+        ],
+      },
     ],
   },
   {
     name: "The Pub",
     trades: "Quizmaster, Brewer, Muso",
     place: "The old sawmill. Hardwood.",
-    last: "Fill the house, with more people staying than you have beds",
+    walls: ["Sandstone", "hardwood frame"],
+    benches: ["Brewing kettle", "Fruit press", "Joiner's bench"],
+    last: "Fill the house on opening night. There aren't enough beds to go round",
     branches: [
       {
         name: "Bistro",
@@ -612,8 +677,18 @@ export const CHAPTERS: Chapter[] = [
           { name: "Sawmill", opens: "Cut hardwood", gives: ["Hardwood logs", "Hardwood planks", "Mill saw"] },
           { name: "Joinery", opens: "Fits without nails", gives: ["Joiner's bench", "Hand plane", "Jointed frame"] },
           { name: "Carving", opens: "Signs and posts", gives: ["Carving tools", "Carved sign", "Carved post"], needs: "Fireplace" },
-          { name: "Upstairs", opens: "Second floors", gives: ["Stairs", "Upper floor", "Upstairs railing"], needs: "Beer garden" },
+          { name: "Upstairs", opens: "Second floors", gives: ["Stairs", "Upper floor", "Upstairs railing"], needs: "Hardwood frame" },
           { name: "Fine work", opens: "The best furniture", gives: ["Fine table", "Fine chair", "Grandfather clock"], needs: "Barrels" },
+        ],
+      },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Sandstone", opens: "Free with the chapter", gives: ["Sandstone wall", "Stone arch window", "Studded door", "Flagstone floor"] },
+          { name: "Stone roofs", opens: "Grey slate", gives: ["Steep slate roof", "Chimney roof"], needs: "Old bar" },
+          { name: "Hardwood frame", opens: "Dark beams, pale walls", gives: ["Beam wall", "Leadlight window", "Swing doors", "Polished hardwood floor"], needs: "Joinery" },
+          { name: "Pub roofs", opens: "Deep shade all round", gives: ["Curved verandah roof", "Corner turret"], needs: "Carving" },
         ],
       },
     ],
@@ -622,7 +697,9 @@ export const CHAPTERS: Chapter[] = [
     name: "The Motel",
     trades: "Motel Keeper, Fisho",
     place: "The coast. Tiles and pipes.",
-    last: "Fill every room for the holidays, and have every guest ask for your food by the box",
+    walls: ["Breeze blocks", "crazy stone"],
+    benches: ["Washing tub"],
+    last: "Fill every room for the holidays. The guests all want your food by the box",
     branches: [
       {
         name: "Rooms",
@@ -632,7 +709,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Thin walls", opens: "Who sleeps by whom", gives: ["Wall padding", "Quiet sign", "Snore chart"] },
           { name: "Family rooms", opens: "Bunks and cots", gives: ["Bunk bed", "Cot", "Toy box"], needs: "Bathrooms" },
           { name: "Suites", opens: "The best room there is", gives: ["King bed", "Spa bath", "Minibar"], needs: "Hot water" },
-          { name: "Themed rooms", opens: "Design your own", gives: ["Theme sets", "Feature wall", "Novelty lamp"], needs: "Tiles" },
+          { name: "Themed rooms", opens: "Design your own", gives: ["Theme sets", "Feature wall", "Novelty lamp"], needs: "Crazy stone" },
         ],
       },
       {
@@ -650,8 +727,8 @@ export const CHAPTERS: Chapter[] = [
         name: "Plumbing",
         icon: "find_hand_pump",
         steps: [
-          { name: "Pipes", opens: "Water anywhere", gives: ["Copper pipes", "Tap", "Drain"] },
-          { name: "Bathrooms", opens: "Baths and showers", gives: ["Bath", "Shower", "Toilet", "Mirror"] },
+          { name: "Pipes", opens: "Water to every room", gives: ["Copper pipes", "Tap", "Drain"] },
+          { name: "Bathrooms", opens: "One for each room", gives: ["Bath", "Shower screen", "Basin", "Mirror"] },
           { name: "Hot water", opens: "Boiler, then solar", gives: ["Boiler", "Solar water heater", "Hot tap"], needs: "Laundry" },
           { name: "Tiles", opens: "Fire your own", gives: ["Tile kiln", "Wall tiles", "Patterned tiles"], needs: "Beach day" },
           { name: "Fountains", opens: "Purely for show", gives: ["Garden fountain", "Wall fountain", "Wishing pool"], needs: "Mini golf" },
@@ -701,13 +778,25 @@ export const CHAPTERS: Chapter[] = [
           { name: "Peak season", opens: "Prices and queues", gives: ["Room rates", "Queue ropes", "Spare beds"], needs: "Suites" },
         ],
       },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Breeze blocks", opens: "Free with the chapter", gives: ["Breeze block wall", "Block screen", "Sliding glass door", "Motel carpet"] },
+          { name: "Motel roofs", opens: "Low and wide", gives: ["Butterfly roof", "Wide flat roof"], needs: "First rooms" },
+          { name: "Crazy stone", opens: "Odd flat stones, fitted by eye", gives: ["Crazy stone wall", "Picture window", "Bright front door", "Crazy stone floor"], needs: "Camp kitchen" },
+          { name: "Seaside roofs", opens: "You'd stop to take a photo", gives: ["A-frame roof", "Shell roof"], needs: "Postcards" },
+        ],
+      },
     ],
   },
   {
     name: "The Cannery",
     trades: "Foreman, Tinkerer",
     place: "The port. Tinplate.",
-    last: "Fill an order for the whole state, then keep going",
+    walls: ["Riveted plate", "pressed tin"],
+    benches: ["Copper kettle", "Pressure cooker", "Capper", "Can filler", "Bottle filler", "Tin bath", "Can press", "Lid sealer", "Label machine", "Test bench"],
+    last: "Fill an order for the whole state. Then keep going",
     branches: [
       {
         name: "Canning",
@@ -715,7 +804,7 @@ export const CHAPTERS: Chapter[] = [
         steps: [
           { name: "Big kettles", opens: "Copper, for batches", gives: ["Copper kettle", "Stirring paddle", "Steam pipe"] },
           { name: "Tinned fruit", opens: "Pineapple first", gives: ["Tinned pineapple", "Tinned strawberries", "Fruit corer"], needs: "Tinplate" },
-          { name: "Soups", opens: "Your café recipes", gives: ["Tinned tomato soup", "Tinned pumpkin soup"], needs: "Can press" },
+          { name: "Soups", opens: "Your café recipes", gives: ["Tinned pumpkin soup", "Tinned soup of the day"], needs: "Can press" },
           { name: "Stews", opens: "From paddock and stove", gives: ["Tinned beef stew", "Tinned veggie curry", "Pressure cooker"], needs: "Lids" },
           { name: "Ready meals", opens: "Whole dinners", gives: ["Tinned dinner", "Camp meal", "Meal box"], needs: "Control room" },
         ],
@@ -760,7 +849,7 @@ export const CHAPTERS: Chapter[] = [
           { name: "Labels", opens: "From your print bench", gives: ["Label machine", "Your can label", "Glue pot"] },
           { name: "Test kitchen", opens: "Try new mixes", gives: ["Test bench", "Taste testers", "Recipe file"] },
           { name: "Adverts", opens: "On your radio", gives: ["Jingle", "Radio advert", "Billboard"], needs: "Cordials" },
-          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Gold sticker"], needs: "Soups" },
+          { name: "Awards", opens: "Judged each year", gives: ["Award ribbon", "Trophy cabinet", "Winner's sticker"], needs: "Soups" },
           { name: "Famous range", opens: "Everyone knows it", gives: ["Famous range stand", "Collector's set"], needs: "Brews" },
         ],
       },
@@ -770,7 +859,7 @@ export const CHAPTERS: Chapter[] = [
         steps: [
           { name: "Crates", opens: "Pack and stack", gives: ["Packing crates", "Pallet", "Straps"] },
           { name: "Loading bays", opens: "Several trucks", gives: ["Loading dock", "Loading ramp", "Forklift"] },
-          { name: "Own trucks", opens: "Your name on them", gives: ["Your own truck", "Painted doors", "Delivery map"], needs: "Labels", replaces: ["Delivery truck"] },
+          { name: "Own trucks", opens: "Your name on them", gives: ["Your own truck", "Painted doors", "Delivery map"], needs: "Labels" },
           { name: "Rail siding", opens: "Loads by train", gives: ["Rail track", "Goods train", "Loading crane"], needs: "Adverts" },
           { name: "Exports", opens: "Ships from the port", gives: ["Shipping container", "Export papers", "Port trip"], needs: "Stews" },
         ],
@@ -782,8 +871,18 @@ export const CHAPTERS: Chapter[] = [
           { name: "Shifts", opens: "Day and night", gives: ["Time clock", "Shift roster", "Crew uniforms"] },
           { name: "Canteen", opens: "Fed by your café", gives: ["Canteen", "Canteen tables", "Tea urn"] },
           { name: "Foreman", opens: "Runs a line", gives: ["Foreman job", "Clipboard", "Hard hat"], needs: "Loading bays" },
-          { name: "Tours", opens: "Motel guests visit", gives: ["Viewing walkway", "Tour guide", "Free samples"], needs: "Sorters" },
+          { name: "Tours", opens: "Motel guests visit", gives: ["Viewing walkway", "Tour guide", "Free samples"], needs: "Pressed tin" },
           { name: "Big orders", opens: "They never stop", gives: ["Order board", "State order", "Order of the month"], needs: "Rail siding" },
+        ],
+      },
+      {
+        name: "Walls and roofs",
+        icon: "bricks",
+        steps: [
+          { name: "Riveted plate", opens: "Free with the chapter", gives: ["Riveted wall", "Factory window", "Big sliding door", "Grate floor"] },
+          { name: "Factory roofs", opens: "Glass to let the day in", gives: ["Sawtooth roof", "Raised glass roof"], needs: "Belts" },
+          { name: "Pressed tin", opens: "Your own pattern, off the can press", gives: ["Pressed tin wall", "Porthole window", "Tin door", "Pressed tin floor"], needs: "Can press" },
+          { name: "Tin roofs", opens: "Shaped like your cans", gives: ["Can lid roof", "Ribbed barrel roof"], needs: "Lids" },
         ],
       },
     ],

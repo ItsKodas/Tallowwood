@@ -31,14 +31,14 @@ const RUNS_APART := 4
 const TURN_ROOM := 2
 
 const NOT_BOTH := "Bays go on the roadside or the land, not both"
-const ROADSIDE_ONLY := "Bays only go beside the road"
-const CROSS_ONLY := "Driveway crosses the roadside at most 8 wide"
-const KEEP_APART := "Leave 4 tiles of roadside between driveways"
-const ROOM_TO_TURN := "Leave 2 tiles beside a driveway for turning"
-const ON_DRIVEWAY := "Car spaces go on driveway"
+const ROADSIDE_ONLY := "Bays only go beside the highway"
+const CROSS_ONLY := "Roads can be up to 8 wide where they meet the highway"
+const KEEP_APART := "Leave 4 tiles between roads at the highway"
+const ROOM_TO_TURN := "Leave 2 tiles between a bay and a road for turning"
+const ON_DRIVEWAY := "Car spaces go on a road"
 const ON_LAND := "Car spaces go on the land, not the roadside"
 const SPACE_ON_IT := "Take up the car space first"
-const TAKE_UP_FIRST := "Take up the driveway first"
+const TAKE_UP_FIRST := "Take up the road first"
 const FLOOR_PLANNED := "A floor's planned here"
 const PARKED_THERE := "Someone's parked there"
 const LONG_ONLY := "Big rigs is for long bays"
@@ -366,7 +366,7 @@ static func kind_words(_build: Dictionary) -> String:
 
 
 # Whether a car that found the bays full could stop on the strip here: nothing built just behind it, and no bay under it.
-# Ground like paths doesn't count, and neither do loose goods.
+# Ground like paths doesn't count, and neither do loose goods or the mailbox.
 static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	if is_over_a_bay(state, x, kind):
 		return false
@@ -374,7 +374,7 @@ static func is_clear_behind(state: Dictionary, x: float, kind: String) -> bool:
 	for build: Dictionary in state.builds.values():
 		var what: String = build.what
 		var group: String = Things.BUILDS[what].in
-		if group != "Parking" and group != "Ground" and not Things.is_loose(what) and not Tops.rides(build):
+		if group != "Parking" and group != "Ground" and what != Mailbox.WHAT and not Things.is_loose(what) and not Tops.rides(build):
 			for cell in Plot.cells_of(build):
 				if cell.y >= 0 and cell.y < BEHIND_ROWS and cell.x + 1 > x - half and cell.x < x + half:
 					return false

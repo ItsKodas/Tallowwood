@@ -34,7 +34,7 @@ static func pose(in_state: Dictionary, now: float, place: String, cars := []) ->
 func test_app_says_whats_happening(t):
 	var day := 3
 	var state := {"day": day, "hour": 9.0 + 8.0 / 60.0, "taxi": {"out": {"doing": "waiting", "until": day * 24 + 9.5}, "home": {}}}
-	t.eq(TaxiApp.status(state), "Waiting by the road for town: 0:22")
+	t.eq(TaxiApp.status(state), "Waiting by the highway for town: 0:22")
 	state.taxi.out = {"doing": "coming", "at": day * 24 + 9.2, "until": day * 24 + 9.2}
 	t.eq(TaxiApp.status(state), "On its way, to go to town")
 	state.taxi.out = {"doing": "going", "at": day * 24 + 9.3, "until": day * 24 + 9.1}
@@ -498,7 +498,7 @@ func test_a_friends_trip_in_the_news(t):
 	main._trip_from[JO] = {"carried": {"neon_star": 1}, "coming": {"find_bowser": 1}}
 	t.eq(main.this_trip(JO), {"carried": {}, "coming": {}}, "")
 	Session.changed.emit({"do": "delivered", "from": TownTrade.FROM, "by": JO, "id": 0, "buyers": [SAM, JO]})
-	t.ok("The things from town for Sam and Jo are here. Click the pallet by the road to unpack it" in news.showing(), "%s" % [news.showing()])
+	t.ok("The things from town for Sam and Jo are here. Click the pallet by the highway to unpack it" in news.showing(), "%s" % [news.showing()])
 	close_main()
 
 

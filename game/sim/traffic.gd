@@ -1308,10 +1308,10 @@ func send_truck(order: int) -> void:
 	add(true, "truck").merge({"wants": [], "order": order}, true)
 
 
-# It stops by the sign, or where everyone first came in, if there's room for it there and for a pallet beside it.
+# It stops at the mailbox, or with none by the sign, or where everyone first came in, if there's room for it there and for a pallet
+# beside it.
 func _think_about_unloading(vehicle: Dictionary) -> void:
-	var sign: Variant = _sign_ahead(vehicle, false)
-	var by: float = Plot.START.x if sign == null else sign
+	var by := _unloads_by(vehicle)
 	if not Parking.usable(_home().state, vehicle.kind).is_empty():
 		_think_about_a_bay(vehicle, by)
 		return
@@ -1319,6 +1319,7 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 		return
 	var orders := _home().orders
 	var spots := spots_for(vehicle, by)
+	_nearest_mailbox_first(vehicle, spots, by, func(spot: float) -> float: return spot)
 	var room := orders.room()
 	for spot in spots:
 		if not orders.place_by(spot, room).is_empty():
@@ -1326,6 +1327,25 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 			return
 	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
+
+
+# Where the delivery truck would like to stop, so its pallet goes down right beside the mailbox.
+func _unloads_by(vehicle: Dictionary) -> float:
+	var sign: Variant = _sign_ahead(vehicle, false)
+	var box := Mailbox.along(_home().state, INF)
+	return box - Orders.BEHIND if box != INF else Plot.START.x if sign == null else sign
+
+
+# Puts places it could stop in order, the nearest to by first, and anywhere someone's standing last, as in spots_for. Only with a
+# mailbox to be near. where gives a place's x.
+func _nearest_mailbox_first(vehicle: Dictionary, places: Array, by: float, where: Callable) -> void:
+	if Mailbox.id_in(_home().state) == 0:
+		return
+	var far := {}
+	for place in places:
+		var x: float = where.call(place)
+		far[place] = absf(x - by) + (1000.0 if _has_someone_in_it(vehicle.kind, x) else 0.0)
+	places.sort_custom(func(a, b): return far[a] < far[b])
 
 
 # Why the delivery truck couldn't drop its pallet: nowhere to stop, or nowhere to put it. The No parking marks, and then the
@@ -1350,13 +1370,16 @@ func _could_stop(vehicle: Dictionary, by: float, clear: Dictionary) -> bool:
 	return spots_for(vehicle, by, clear).any(func(spot: float) -> bool: return not is_overflow or Parking.is_clear_behind(state, spot, vehicle.kind))
 
 
-# With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet.
+# With bays it could use, a delivery bay first, then any bay it fits, then the strip, wherever there's room for the pallet. With no
+# delivery bay, it's whichever of the rest is nearest the mailbox.
 func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
 	if not _can_decide(vehicle, by):
 		return
 	var orders := _home().orders
 	var room := orders.room()
 	var places := places_for(vehicle, Vector2(by, 0.0), by)
+	if not Parking.usable(_home().state, vehicle.kind).any(func(id: int) -> bool: return Parking.setting(_home().state.builds[id]) == "deliveries"):
+		_nearest_mailbox_first(vehicle, places, by, func(place: Dictionary) -> float: return place.spot)
 	var bay_had_no_room := false
 	for place: Dictionary in places:
 		if not orders.place_by(place.spot, room).is_empty():

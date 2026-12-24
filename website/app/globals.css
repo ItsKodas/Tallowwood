@@ -261,7 +261,8 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .chapter.open > h2 button::after { content: "-"; }
 .chapter:hover > h2 button, .chapter.open > h2 { color: var(--yellow); }
 .chapter > p { margin-top: 8px; color: var(--faint); }
-.chapter > .opens { margin-top: 2px; color: var(--orange); }
+.chapter > p + p { margin-top: 2px; }
+.chapter > .opens { color: var(--orange); }
 .chapter-branches { position: absolute; top: 25px; right: 62px; display: flex; gap: 10px; pointer-events: none; }
 .chapter-branches img { width: 26px; height: 26px; image-rendering: pixelated; }
 .chapter-grow { display: grid; grid-template-rows: 0fr; margin: 0 -22px; visibility: hidden; transition: grid-template-rows var(--grow) ease-in-out, visibility var(--grow); }

@@ -24,7 +24,7 @@ const FOUND_BY := "Found by %s"
 const PALLET := "From town: %s"
 # Who's in town or at the mine, for someone who's just joined.
 const JOIN := "%s %s. Ring Wal's Cabs on your phone to %s."
-const JOIN_WAITING := "%s %s. Wal's cab is waiting by the road."
+const JOIN_WAITING := "%s %s. Wal's cab is waiting by the highway."
 const JOIN_LATE := "%s %s. It's too late to ring for a cab there today."
 const AT := {Town.IN_TOWN: "in town", Mine.IN_MINE: "at the mine"}
 # For whoever's in bed: who's keeping the night from going faster, all in one place or not. And for them: that the rest are in bed.
