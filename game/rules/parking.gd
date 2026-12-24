@@ -311,7 +311,7 @@ static func is_for(build: Dictionary, kind: String) -> bool:
 		"big_rigs":
 			return build.what == "long_bay" and kind in BIG_RIGS
 		"deliveries":
-			return kind == "truck"
+			return kind in Traffic.DELIVERS
 	return false
 
 
@@ -354,7 +354,7 @@ static func has_usable(state: Dictionary, kind: String) -> bool:
 
 
 static func _order(build: Dictionary, kind: String) -> Array:
-	return [0 if kind == "truck" and setting(build) == "deliveries" else 1, length_of(build.what)]
+	return [0 if kind in Traffic.DELIVERS and setting(build) == "deliveries" else 1, length_of(build.what)]
 
 
 # Where a car parked in it stands, along the road.
@@ -537,7 +537,7 @@ static func is_over_a_bay(state: Dictionary, x: float, kind: String) -> bool:
 # Whether parking this at spot would leave a free delivery bay too tight for the truck to get in or out. parked is everyone
 # stopped already, as traffic has them.
 static func shuts_out_deliveries(state: Dictionary, kind: String, spot: float, parked: Array) -> bool:
-	if kind == "truck":
+	if kind in Traffic.DELIVERS:
 		return false
 	var here := {"kind": kind, "doing": Traffic.PARKED, "spot": spot, "bay": 1}
 	var truck := {"kind": "truck"}

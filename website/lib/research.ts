@@ -68,7 +68,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Garden",
         icon: "watering_can",
         steps: [
-          { name: "Water", opens: "Sprinkler", gives: ["Sprinkler"], at: "game" },
+          { name: "Water", opens: "Sprinkler, bigger tank", gives: ["Sprinkler", "Corrugated tank"], at: "game" },
           { name: "Fields", opens: "Mark out crops", gives: ["Marked-out crops", "Farming app"], at: "loose" },
           { name: "Fruit", opens: "Strawberries, pineapples", gives: ["Strawberry runners", "Strawberries", "Pineapple tops", "Pineapples", "Fruit cup"], needs: "Fences", at: "loose" },
           { name: "Flowers", opens: "Planters, birdbath", gives: ["Flower box", "Birdbath"], needs: "Seating", at: "game" },

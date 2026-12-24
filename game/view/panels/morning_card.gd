@@ -18,9 +18,10 @@ const TIGHT_GAP := 4
 const KEEPS := ["not_joined", "staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
 const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
-	"closed", "passed_out", "news", "stored_for"]
+	"closed", "passed_out", "news", "stored_for", "ran_dry"]
 # What sold folds into one line past this many rows before the rows close up.
 const FOLDS_TO := 3
+const RAN_DRY := "The tank ran dry, so the sprinklers missed %d %s. Join more roof to it, or ring for water."
 const MORE_SOLD := "%d more things"
 const ALL_SOLD := "%d things sold"
 const SIGN_BROUGHT := "The sign brought in %d %s."
@@ -140,12 +141,14 @@ func _rows(gone: Array, sold: int) -> Array:
 	# More can come back for what was called off than was spent.
 	var spent: int = report.get("spent", 0)
 	if spent != 0:
-		rows.append(_line([{"icon": "phone"}, {"words": "Orders" if spent > 0 else "Orders cancelled"}], ("-$%d" if spent > 0 else "$%d") % absi(spent)))
+		rows.append(_line([{"icon": "phone"}, {"words": "Orders" if spent > 0 else "Money back from orders"}], ("-$%d" if spent > 0 else "$%d") % absi(spent)))
 	# Wal's fares and what was bought in town, never in what orders cost.
 	if report.get("town", 0) > 0:
 		rows.append(_line([{"icon": "taxi"}, {"words": "Town"}], "-$%d" % report.town))
 	if report.get("lease", 0) > 0:
 		rows.append(_line([{"icon": "copper_ore"}, {"words": "Mine lease"}], "-$%d" % report.lease))
+	if report.get("tank", 0) > 0:
+		rows.append(_line([{"icon": "hammer"}, {"words": "Bigger tank"}], "-$%d" % report.tank))
 	if report.get("care", 0) > 0:
 		rows.append(_line([{"icon": "ambulance"}, {"words": "Ambulance"}], "-$%d" % report.care))
 	rows.append(_line([{"icon": "coin"}, {"words": "Profit"}], ("$%d" if report.profit >= 0 else "-$%d") % absi(report.profit), Chunky.TITLE))
@@ -194,6 +197,8 @@ static func noted(report: Dictionary) -> Array:
 	var not_joined: Array = report.get("not_joined", [])
 	if not not_joined.is_empty():
 		out.append(["not_joined", not_joined_words(not_joined)])
+	if report.get("ran_dry", 0) > 0:
+		out.append(["ran_dry", RAN_DRY % [report.ran_dry, "tile" if report.ran_dry == 1 else "tiles"]])
 	if report.get("is_closed", false):
 		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])
 	if report.stopped == 0 and report.get("is_closed", false):

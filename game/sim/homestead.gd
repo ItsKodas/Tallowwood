@@ -101,7 +101,7 @@ const IN_THE_CAB := "You're in the cab."
 # What can be done from town or from a cab: the phone, and setting things up, Business (Y) included. Never a hand on anything
 # at the stop.
 const ANYWHERE: Array[String] = [
-	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "cancel_order", "zone", "zone_paint", "not_for_sale",
+	"carry_move", "carry_send", "wear_pack", "shift", "light", "order", "order_water", "cancel_order", "zone", "zone_paint", "not_for_sale",
 	"put_in_zone", "private", "stockpile_for", "takes", "paste_takes", "keep", "let_go", "staff_set", "drop_contact", "ring", "offer_work",
 	"parking", "no_parking", "chat_over", "till_sells", "till_open", "till_news", "till_orders", "till_name", "open_up", "mine_told",
 	"promote", "board_meal", "field", "field_paint", "seed_orders",
@@ -1274,6 +1274,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return watering.water_row(name, args.slot, args.cells) if _are(args, {"slot": TYPE_INT, "cells": TYPE_ARRAY}) else NONSENSE
 		"order":
 			return orders.order(name, args.from, args.goods, args.way) if _are(args, {"from": TYPE_STRING, "goods": TYPE_DICTIONARY, "way": TYPE_STRING}) else NONSENSE
+		"order_water":
+			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
+		"bigger_tank":
+			return watering.bigger_tank(name)
 		"cancel_order":
 			return orders.cancel(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"hammer":
@@ -3829,7 +3833,7 @@ func end_day() -> void:
 		told.told = true
 		change({"do": "town", "town": told})
 	var earned: int = today.sold.values().reduce(func(sum, line): return sum + line.paid, 0) + today.get("donated", 0)
-	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - today.get("lease", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
+	var report := today.merged({"day": state.day, "profit": earned - today.get("spent", 0) - today.get("care", 0) - today.get("town", 0) - today.get("lease", 0) - today.get("tank", 0) - wages.paid, "wages": wages.paid, "staff_left": wages.left, "ripe": Garden.ripe(state, state.day + 1), "passed_out": passed_out, "stored_for": stored_for, "is_closed": state.is_closed})
 	report.erase("been_here")
 	report.erase("rode_home")
 	report.erase("finds_noticed")

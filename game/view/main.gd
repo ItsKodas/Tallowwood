@@ -52,8 +52,8 @@ const TURN_SECONDS := 0.4
 # How long the camera takes to tip down to the top-down view, or back.
 const TIP_SECONDS := 0.5
 const DARK := Color("17131f")
-# Clicking the tank without a can.
-const TANK_SAYS := "%s: %d of %d. %s Fill a watering can here."
+# Once a bigger tank can be bought.
+const BIGGER_TANK := "Click your water tank with no can in hand to make it bigger"
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
 # How much of the sky's light the night took is given back under a roof at the stop, so a room's dim until there's a lamp in it.
@@ -1638,7 +1638,11 @@ func _heard_unlock(change: Dictionary) -> void:
 	if not nodes.is_empty() and not change.get("quiet", false):
 		around.news.say("Research done: %s" % Things.names(nodes.map(func(node): return Unlocks.node_name(node))), 6.0)
 	var named := []
+	# An older stop may have one as big as that already.
+	var has_bigger: bool = Water.CORRUGATED in change.news and not Water.next_size(Session.state).is_empty()
 	for what: String in change.news:
+		if what == Water.CORRUGATED and not has_bigger:
+			continue
 		var name := PieceKinds.shape_name(what)
 		if not name in named:
 			named.append(name)
@@ -1646,6 +1650,8 @@ func _heard_unlock(change: Dictionary) -> void:
 		around.news.say("%s %s open now" % [named[0], "are" if named[0].ends_with("s") else "is"], 6.0)
 	elif not named.is_empty():
 		around.news.say("Open now: %s" % Things.names(named), 6.0)
+	if has_bigger:
+		around.news.say(BIGGER_TANK, 6.0)
 	if change.chapter > change.from:
 		around.news.say("%s begins" % Unlocks.chapter_name(change.chapter), 8.0)
 		# Not with that many already, from before there was a limit.
@@ -1795,6 +1801,11 @@ func _on_changed(change: Dictionary) -> void:
 				var buyers: Array = change.get("buyers", [])
 				var came := "The things from town for %s are here" % TownWords.names(buyers) if change.from == TownTrade.FROM and not buyers.is_empty() else "Your delivery from %s is here" % Pages.BUSINESSES[change.from].name
 				around.news.say("%s. Click the pallet by the highway to unpack it" % came, 8.0)
+			"water_came":
+				_heard_water(change)
+			"bigger_tank":
+				if Session.state.builds.has(change.id):
+					around.news.say("%s put in a %s" % ["You" if change.by == Session.me else change.by, Water.tank_name(Session.state.builds[change.id]).to_lower()], 5.0)
 			"woke":
 				if change.name == Session.me:
 					around.news.say("You're up. It's %s" % Day.words(change.hour), 5.0)
@@ -2027,8 +2038,16 @@ func _on_changed(change: Dictionary) -> void:
 		panel.refresh_for(change)
 	elif panel is BuyCard and change.do == "town" or panel is WedgeStrip and change.do == "mine":
 		panel.refresh()
-	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"]:
+	elif panel != null and change.do in ["build", "person", "keep", "shop", "plans", "piece", "work", "roof", "unroof", "order", "money", "prepping", "hands_on", "staff", "zone", "zone_name", "zone_cells", "kept_out"] or panel is TankPanel and change.do in ["rain", "garden", "pipes", "clock", "soil"]:
 		panel.refresh()
+
+
+# The carter's been. What the tank had no room for went back.
+func _heard_water(change: Dictionary) -> void:
+	if change.many > 0 and is_at_stop() and Session.state.builds.has(change.id):
+		_overlay.float_up("water", "+%d" % change.many, Plot.middle_of(Session.state.builds[change.id]))
+	var came := "%s put %d in the tank" % [Pages.BUSINESSES[Pages.WATER].short.trim_suffix("'s"), change.many] if change.many > 0 else "The tank was full when the water came"
+	around.news.say(came + (". $%d came back for what didn't fit" % change.back if change.back > 0 else ""), 6.0)
 
 
 const FARMER_HERE := "%s from the farm up the road is here with something for you."
@@ -2271,9 +2290,19 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 	elif build.what in Hands.WATER_FROM and _has_can():
 		Session.ask("fill", {"id": id, "slot": hands.slot})
 	elif build.what == Water.TANK:
-		around.news.say(TANK_SAYS % [Water.tank_name(build), Water.level(Session.state), Water.holds(build), " ".join(Hands.tank_lines(Session.state))], 7.0)
+		var tank := TankPanel.new(id, hands.has_of)
+		tank.rings.connect(ring_for_water)
+		_open(tank)
 	else:
 		ask_to_sleep(id)
+
+
+# The phone, on the water carter's page.
+func ring_for_water() -> void:
+	close_panel()
+	toggle_phone(PhonePanel.DELIVERY)
+	if panel is PhonePanel and panel.delivery() != null:
+		panel.delivery().go_to(Pages.WATER)
 
 
 # A watering can's in my hand, not the hammer.
@@ -3490,7 +3519,8 @@ func _what_now() -> Array:
 			var can_pour: bool = int(me.get("water", 0)) > int(me.get("pond", 0))
 			return [{"words": "Click to fill the can"}, Keys.part("use_facing"), {"words": "Pour it in"}] if can_pour else [{"words": "Click to fill the can"}]
 		if build.what == "tank":
-			return [{"words": "%d of %d. Fill a watering can here" % [Water.level(state), Water.holds(build)]}]
+			var words := "Click to see the tank. %d of %d" % [Water.level(state), Water.holds(build)]
+			return [{"words": words if Water.next_size(state).is_empty() else words + ". You can make it bigger"}]
 		if build.what in Pipes.TAKERS and not Pipes.has_water(state, build):
 			return [{"words": "Not joined to the tank. Click to join it up"}]
 		if build.what in ["pond", Pipes.TAP]:

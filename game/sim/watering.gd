@@ -14,6 +14,8 @@ const CAN_FULL := "The can's full."
 const NOTHING_TO_WATER := "Nothing there needs water."
 const NOT_FROM_TANK := "Only what came out of the tank can go back in."
 const NO_TANK := "There's no tank to join it to."
+const NO_BIGGER := "There's no bigger tank to put in yet."
+const TOO_DEAR := "That's more than you have."
 const ALL_JOINED := "That's joined already."
 # One bare tile in this many wears a stage further each night.
 const WEARS := 3
@@ -129,6 +131,32 @@ func _lay(name: String, cells: Array, is_on: bool) -> void:
 		_home().change({"do": "pipes", "cells": cells, "is_on": is_on, "by": name})
 
 
+# A bigger tank where this one stands, for what it costs. The water's kept, and so is everything joined to it.
+func bigger_tank(name: String) -> String:
+	var land := _home()
+	var state := land.state
+	var id := Water.tank_in(state)
+	var next := Water.next_size(state)
+	if next.is_empty():
+		return NO_BIGGER
+	var why := land.why_not_touch(name, state.builds[id])
+	if why != "":
+		return why
+	if Homestead.carried_by(state, id) != "":
+		return Homestead.CARRIED
+	if next.money > state.money:
+		return TOO_DEAR
+	var pockets := Pockets.new(land, name)
+	if not pockets.take(next.cost):
+		return Carpentry.still_needs(next.cost, pockets.count)
+	pockets.keep()
+	land.today.tank = land.today.get("tank", 0) + next.money
+	land.change({"do": "money", "money": state.money - next.money})
+	land.set_build(id, {"size": Water.size_of(state.builds[id]) + 1})
+	land.change({"do": "bigger_tank", "by": name, "id": id})
+	return ""
+
+
 # The morning.
 
 # Run as a day ends, with state.day still the day that's ending. ended is the hour it ended at, and been_here is everyone who
@@ -152,26 +180,11 @@ func morning(ended: float, been_here: Array) -> void:
 			soils[cell] = after
 
 	# The sprinklers joined to the tank water tomorrow's crops, for as long as there's water in it.
-	var tomorrow := day + 1
 	var tank := Water.tank_in(state)
-	var level := Water.level(state)
-	var ids: Array = Pipes.net(state).builds.keys()
-	ids.sort()
-	for id: int in ids:
-		var sprinkler: Dictionary = state.builds[id]
-		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
-			continue
-		for offset in Water.sprinkles(sprinkler.what):
-			var cell: Vector2i = sprinkler.cell + offset
-			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
-			if soil.is_empty() or not Garden.is_growing(soil, tomorrow) or soil.get("watered", -1) == tomorrow:
-				continue
-			if level <= 0:
-				break
-			level -= 1
-			var wet := soil.duplicate()
-			wet.watered = tomorrow
-			soils[cell] = wet
+	var ran := _run_sprinklers(soils, Water.level(state), day + 1)
+	var level: int = ran.level
+	if ran.missed > 0:
+		land.today.ran_dry = ran.missed
 
 	# Bare soil wears, a tile here and a tile there. One that's gone back to grass is null.
 	for cell: Vector2i in state.soil:
@@ -182,6 +195,45 @@ func morning(ended: float, been_here: Array) -> void:
 	var tanks := {tank: level} if level != Water.level(state) else {}
 	if not soils.is_empty() or not tanks.is_empty():
 		land.change({"do": "garden", "soil": soils, "tanks": tanks})
+
+
+# The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out. What they water
+# goes in soils, over what's there. With has_rained, what's out in the open has had its water. Gives {level: what's left, missed: how many tiles they'd have watered with more}.
+func _run_sprinklers(soils: Dictionary, level: int, day: int, has_rained := false) -> Dictionary:
+	var state := _home().state
+	var missed := {}
+	var ids: Array = Pipes.net(state).builds.keys()
+	ids.sort()
+	for id: int in ids:
+		var sprinkler: Dictionary = state.builds[id]
+		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
+			continue
+		for offset in Water.sprinkles(sprinkler.what):
+			var cell: Vector2i = sprinkler.cell + offset
+			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
+			if soil.is_empty() or not Garden.is_growing(soil, day) or soil.get("watered", -1) == day or has_rained and not Water.is_covered(state, [cell]):
+				continue
+			if level <= 0:
+				missed[cell] = true
+				continue
+			level -= 1
+			var wet := soil.duplicate()
+			wet.watered = day
+			soils[cell] = wet
+	return {"level": level, "missed": missed.size()}
+
+
+# A load of water's come. The sprinklers run straight away over whatever they had none for this morning, then the rest stays in the tank.
+func pour_in(many: int) -> void:
+	var land := _home()
+	var state := land.state
+	var id := Water.tank_in(state)
+	var soils := {}
+	var ran := _run_sprinklers(soils, Water.level(state) + many, state.day, Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state)))
+	if soils.is_empty():
+		land.set_build(id, {"water": ran.level})
+	else:
+		land.change({"do": "garden", "soil": soils, "tanks": {id: ran.level}})
 
 
 # Whether bare soil here wears on the night after this day.

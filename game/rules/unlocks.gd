@@ -46,7 +46,7 @@ const CHAPTERS := [
 # Everything that's earned, in the order it shows in its tab, and the node of the stop's tree (NODES) that opens it. Nothing
 # in node means it's one of chapter 1's basics, open from the start. guide is the id of the step of the first-days guide that
 # opens it free while the guide's on. also is another node it needs as well, on another branch: it opens once the stop has
-# both. Most are builds and building pieces, and a few are items that are made.
+# both. Most are builds and building pieces, a few are items that are made, and one's a size of tank.
 const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
@@ -66,6 +66,7 @@ const THINGS := {
 	"shelves": {"node": "shop_2"},
 	"counter": {"node": "kitchen_2"},
 	"sprinkler": {"node": "garden_2"},
+	Water.CORRUGATED: {"node": "garden_2"},
 	"hand_mill": {"node": "making_2"},
 	"fence": {"node": "yard_1"},
 	"driveway": {"node": "yard_2"},
@@ -614,7 +615,8 @@ static func thing_name(what: String) -> String:
 	for kinds: Dictionary in [Things.PIECES, Things.BUILDS]:
 		if kinds.has(what):
 			return kinds[what].name
-	return Things.ITEMS[what].name
+	var size := Water.size_opened_by(what)
+	return Water.TANKS[size].name if size >= 0 else Things.ITEMS[what].name
 
 
 # What reaching tier (from 0) of a deed pays each player.

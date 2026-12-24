@@ -6,7 +6,7 @@ extends RefCounted
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
 # In cells, as Highway draws them. A truck only comes with something that's been ordered.
-const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0}
+const LENGTHS := {"car": 3.0, "ute": 3.2, "caravan": 6.4, "semi": 8.0, "truck": 4.8, "ambulance": 4.0, "tanker": 4.8}
 # Vehicles come and go well past the edge of what anyone can see.
 const BEYOND := 34.0
 # The nearest spot to the road's end that spots_for gives, and so how far a car can look.
@@ -20,9 +20,9 @@ const GAP := 2.5
 const SPOTS := [0.0, 8.0, -8.0, 4.0, -4.0, 2.0, -2.0, 6.0, -6.0, 12.0, -12.0, 10.0, -10.0, 14.0, -14.0, 16.0, -16.0, 20.0, -20.0]
 # How far each takes to change lanes on the way in and out, and how far it rolls on straight before it stops. Long ones need
 # longer.
-const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck": 8.5, "ambulance": 7.0}
-const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2, "ambulance": 1.6}
-const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0, "ambulance": 6.5}
+const TURNS_IN := {"car": 6.5, "ute": 6.5, "caravan": 10.0, "semi": 12.0, "truck": 8.5, "ambulance": 7.0, "tanker": 8.5}
+const ROLLS_ON := {"car": 1.5, "ute": 1.5, "caravan": 3.0, "semi": 4.0, "truck": 2.2, "ambulance": 1.6, "tanker": 2.2}
+const TURNS_OUT := {"car": 6.0, "ute": 6.0, "caravan": 9.5, "semi": 12.0, "truck": 8.0, "ambulance": 6.5, "tanker": 8.0}
 const STRAIGHT_OUT := 0.5
 # Tiles a driver takes to get over to the land side of the near lane before a turn off the road, and back to its middle
 # after coming out. A car on the road keeps left by its spot; NO_SPOT is one that isn't turning anywhere.
@@ -75,10 +75,12 @@ const WALK := 2.1
 const SHOP_SECONDS := 1.4
 const DOOR := -0.5
 # How far the driver's door is in front of the middle.
-const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.2, "ambulance": 1.0}
+const DOORS := {"car": 0.0, "ute": 0.2, "caravan": 1.8, "semi": 2.4, "truck": 1.2, "ambulance": 1.0, "tanker": 1.2}
 
 # Nobody gets out of these to buy anything.
-const AT_WORK := ["truck", "ambulance"]
+const AT_WORK := ["truck", "tanker", "ambulance"]
+# What brings orders: goods on a pallet, and water for the tank.
+const DELIVERS := ["truck", "tanker"]
 # How likely someone driving past is to want a rest, by day, in the busiest time, and late. Late is when there's a fire going
 # and little else to do.
 const RESTS := {"day": 0.12, "busy": 0.08, "late": 0.5}
@@ -1306,8 +1308,8 @@ func _bring_back(vehicle: Dictionary) -> void:
 
 
 # With something that was ordered.
-func send_truck(order: int) -> void:
-	add(true, "truck").merge({"wants": [], "order": order}, true)
+func send_truck(order: int, is_water := false) -> void:
+	add(true, "tanker" if is_water else "truck").merge({"wants": [], "order": order}, true)
 
 
 # It stops at the mailbox, or with none by the sign, or where everyone first came in, if there's room for it there and for a pallet
@@ -1322,17 +1324,20 @@ func _think_about_unloading(vehicle: Dictionary) -> void:
 	var orders := _home().orders
 	var spots := spots_for(vehicle, by)
 	_nearest_mailbox_first(vehicle, spots, by, func(spot: float) -> float: return spot)
-	var room := orders.room()
+	var room := {} if orders.is_water(vehicle.order) else orders.room()
 	for spot in spots:
-		if not orders.place_by(spot, room).is_empty():
+		if orders.can_unload(vehicle.order, spot, room):
 			vehicle.merge({"doing": PULLING_IN, "spot": spot, "wait": UNLOADS.x, "eases": _eases(vehicle, spot, false)}, true)
 			return
 	orders.put_off(vehicle.order, _why_no_room(vehicle, by, spots.is_empty()))
 	vehicle.erase("order")
 
 
-# Where the delivery truck would like to stop, so its pallet goes down right beside the mailbox.
+# Where the delivery truck would like to stop, so its pallet goes down right beside the mailbox. With water, it's level with the tank.
 func _unloads_by(vehicle: Dictionary) -> float:
+	var tank := Water.tank_in(_home().state) if _home().orders.is_water(vehicle.order) else 0
+	if tank != 0:
+		return Plot.middle_of(_home().state.builds[tank]).x
 	var sign: Variant = _sign_ahead(vehicle, false)
 	var box := Mailbox.along(_home().state, INF)
 	return box - Orders.BEHIND if box != INF else Plot.START.x if sign == null else sign
@@ -1378,13 +1383,13 @@ func _think_about_a_bay(vehicle: Dictionary, by: float) -> void:
 	if not _can_decide(vehicle, by):
 		return
 	var orders := _home().orders
-	var room := orders.room()
+	var room := {} if orders.is_water(vehicle.order) else orders.room()
 	var places := places_for(vehicle, Vector2(by, 0.0), by)
 	if not Parking.usable(_home().state, vehicle.kind).any(func(id: int) -> bool: return Parking.setting(_home().state.builds[id]) == "deliveries"):
 		_nearest_mailbox_first(vehicle, places, by, func(place: Dictionary) -> float: return place.spot)
 	var bay_had_no_room := false
 	for place: Dictionary in places:
-		if not orders.place_by(place.spot, room).is_empty():
+		if orders.can_unload(vehicle.order, place.spot, room):
 			_pull_in(vehicle, place, {"wait": UNLOADS.x})
 			return
 		bay_had_no_room = bay_had_no_room or place.bay != 0 and Parking.setting(_home().state.builds[place.bay]) == "deliveries"
@@ -1439,7 +1444,7 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 					_send_in(vehicle)
 				return
 		PARKED:
-			if vehicle.kind == "truck":
+			if vehicle.kind in DELIVERS:
 				_unload(vehicle, seconds)
 			return
 		LEAVING:

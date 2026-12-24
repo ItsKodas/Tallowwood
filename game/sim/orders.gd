@@ -6,7 +6,8 @@ extends RefCounted
 # state.orders is {id: {from, goods, paid, by, due, is_out}}, numbered along with the builds. It stays there until the moment its
 # pallet's on the ground, so nothing's lost if the day ends or the game's closed while the truck's on the road. A town order,
 # from TownTrade.FROM, also has buyers: everyone who's bought something on it, first to last. Only buying in town makes one,
-# and it's never cancelled or counted towards Pages.MOST_ORDERS. One staff placed (SeedOrders) has staff: true and nobody's name.
+# and it's never cancelled or counted towards Pages.MOST_ORDERS. One staff placed (SeedOrders) has staff: true and nobody's name. One from
+# Pages.WATER has no goods, and water: how much. There's only ever one of those, and it goes in the tank.
 
 const LOOKS_EVERY := 1.0
 # How many hours until it tries again if there was nowhere to stop, or nowhere to put it down. After that it's once a morning.
@@ -23,6 +24,9 @@ const BEHIND := 2.0
 const TOO_DEAR := "That's more than you have."
 const TOO_MUCH := "That's %d stacks. A pallet holds %d."
 const TOO_MANY := "Only %d orders can be on their way at once. Wait for one, or cancel one."
+const TANK_FULL := "The tank hasn't room for a load of water yet."
+const WATER_COMING := "There's water on its way already."
+const NO_TANK_ROOM := "The tank only has room for %d more."
 const ON_ITS_WAY := "The truck's already on its way."
 const NO_PARKING := "The delivery truck couldn't find room to stop. It'll come round again soon."
 const NO_PARKING_MARKED := "The delivery truck found the roadside marked No parking. Clear a stretch on the phone, or build a bay for it."
@@ -54,9 +58,9 @@ static func drop_bad_orders(state: Dictionary) -> void:
 				state.orders[id].buyers = [state.orders[id].by]
 
 
-# How many orders are on their way from the phone, which is what Pages.MOST_ORDERS counts. The town pallet isn't one.
+# How many orders are on their way from the phone, which is what Pages.MOST_ORDERS counts. The town pallet isn't one, nor is water.
 static func counted(in_state: Dictionary) -> int:
-	return in_state.orders.values().filter(func(one): return one.get("from") != TownTrade.FROM).size()
+	return in_state.orders.values().filter(func(one): return not one.get("from") in [TownTrade.FROM, Pages.WATER]).size()
 
 
 # What people ask for. Each gives "" if it's done, or why not.
@@ -85,6 +89,27 @@ func order(name: String, from: String, goods: Dictionary, way: String, is_staff 
 		order.staff = true
 	land.change({"do": "order", "id": land.state.next_id, "order": order})
 	land.change({"do": "ordered", "by": name, "from": from, "paid": paid, "staff": is_staff})
+	return ""
+
+
+# A load of water for the tank, in whole BYs that it has room for now.
+func order_water(name: String, many: int) -> String:
+	var land := _home()
+	if many <= 0 or many % Pages.BY != 0:
+		return Homestead.NONSENSE
+	if Pages.water_order(land.state) != 0:
+		return WATER_COMING
+	var most := Pages.most_water(land.state)
+	if most == 0:
+		return TANK_FULL
+	if many > most:
+		return NO_TANK_ROOM % Water.room_in(land.state)
+	var paid := Pages.water_price(many)
+	if paid > land.state.money:
+		return TOO_DEAR
+	_pay(-paid)
+	land.change({"do": "order", "id": land.state.next_id, "order": {"from": Pages.WATER, "goods": {}, "water": many, "paid": paid, "by": name, "due": Pages.due(land.state, Pages.WATER, Pages.STANDARD), "is_out": false}})
+	land.change({"do": "ordered", "by": name, "from": Pages.WATER, "paid": paid, "staff": false})
 	return ""
 
 
@@ -128,7 +153,7 @@ func step(seconds: float) -> void:
 		return
 	due.sort_custom(func(a, b): return state.orders[a].due < state.orders[b].due)
 	_set_order(due[0], {"is_out": true})
-	_home().traffic.send_truck(due[0])
+	_home().traffic.send_truck(due[0], state.orders[due[0]].from == Pages.WATER)
 
 
 # Everything on the road has gone for the night. Whatever hadn't got here comes in the morning.
@@ -200,6 +225,15 @@ static func _walked_to(blocked: Obstacles) -> Dictionary:
 	return out
 
 
+# Whether the truck bringing this could be unloaded from here. Water only needs somewhere to stop.
+func can_unload(id: int, x: float, among: Dictionary) -> bool:
+	return is_water(id) or not place_by(x, among).is_empty()
+
+
+func is_water(id: int) -> bool:
+	return _home().state.orders.get(id, {}).get("from", "") == Pages.WATER
+
+
 # Where a pallet could go if the truck stopped here, as a build, or {}. It only goes in somebody's way if there's nowhere else.
 func place_by(x: float, among := room()) -> Dictionary:
 	var land := _home()
@@ -262,6 +296,9 @@ func unload(id: int, x: float) -> void:
 	var land := _home()
 	if not land.state.orders.has(id):
 		return
+	if is_water(id):
+		_pour(id)
+		return
 	var place := place_by(x)
 	if place.is_empty():
 		put_off(id, NO_ROOM_FOR_IT)
@@ -289,3 +326,18 @@ func unload(id: int, x: float) -> void:
 	var shop := Town.shop_for(order.from)
 	if shop != "" and not SeedOrders.is_theirs(order):
 		land.town_trade.remember(shop, order.by, TownTrade.main_item(order.from, order.goods))
+
+
+# The water goes in the tank, wherever that is. It may have rained since, so what there's no room for goes back, and so does what
+# it cost.
+func _pour(id: int) -> void:
+	var land := _home()
+	var order: Dictionary = land.state.orders[id]
+	var goes := mini(order.water, Water.room_in(land.state))
+	land.change({"do": "order", "id": id, "order": null})
+	if goes > 0:
+		land.watering.pour_in(goes)
+	var back: int = clampi(order.paid - Pages.water_price(goes), 0, order.paid)
+	if back > 0:
+		_pay(back)
+	land.change({"do": "water_came", "id": Water.tank_in(land.state), "many": goes, "back": back})
