@@ -21,7 +21,7 @@ const OLDEST := 3
 const NOT_CLOSED := "Close in all the walls first."
 const ROOF_FIRST := "Take the roof off first."
 # How far the edge sticks out past the walls, how much it goes up for each tile, and the most it ever does.
-const EAVES := 0.25
+const EAVES := 0.4
 const SLOPE := 0.55
 const HIGHEST := 2.4
 const LEANS := 0.28

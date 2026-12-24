@@ -83,7 +83,7 @@ var preview := {}:
 		if preview != value:
 			preview = value
 			_is_old = true
-# [{cells, what, of, turn, ages, node, top}]
+# [{cells, what, of, turn, ages, node, sheet}]
 var _roofs := []
 # The day they were last drawn for, as copper changes colour with its age.
 var _roofs_day := 0
@@ -657,7 +657,7 @@ func before(spot: Vector2) -> Array:
 		if roof.cells.keys().any(func(cell): return inside.has(cell)):
 			continue
 		if roof.cells.keys().any(func(cell): return Hiding.could_cover(Vector2(cell) + Vector2.ONE * 0.5, spot)):
-			out.append([roof.top, Transform3D.IDENTITY])
+			out.append([roof.sheet, Transform3D.IDENTITY])
 	return out
 
 
@@ -764,12 +764,12 @@ func _show_roofs() -> void:
 func _make_roof(one: Dictionary) -> Dictionary:
 	var made := RoofLook.make(one.cells, one, _state.walls)
 	var node := Node3D.new()
-	for mesh in [made.top, made.under]:
+	for mesh in [made.sheet, made.top, made.under]:
 		var part := MeshInstance3D.new()
 		part.mesh = mesh
 		node.add_child(part)
 	add_child(node)
-	return {"node": node, "top": made.top}
+	return {"node": node, "sheet": made.sheet}
 
 
 # look is [what, whether it's planned, joins, fades], and true at the end for the low one that comes instead of it.
