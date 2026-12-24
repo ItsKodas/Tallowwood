@@ -172,6 +172,7 @@ var watering: Watering
 var rescue: Rescue
 var finding: Finding
 var larks: Larks
+var idlers: Idlers
 var zoning: Zoning
 var fielding: Fielding
 var shifts: Shifts
@@ -394,6 +395,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	rescue = Rescue.new(self)
 	finding = Finding.new(self)
 	larks = Larks.new(self)
+	idlers = Idlers.new(self)
 	zoning = Zoning.new(self)
 	fielding = Fielding.new(self)
 	shifts = Shifts.new(self)
@@ -642,6 +644,7 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.town = change.town
 		"visitors_on":
 			to.visitors_on = change.on
+		# "nudged", for someone staff have moved out of their way, is only news too. See Idlers.
 		# Whether friends can pick each other up. "lark" changes, for someone picked up or let go, are only news. See Larks.
 		"larks_on":
 			to.larks = change.on
@@ -1062,6 +1065,7 @@ func rename_person(from: String, to: String) -> void:
 	for list in [_spots, _swung, _came_late]:
 		People.rekey(list, from, to)
 	rescue.rename(from, to)
+	idlers.rename(from, to)
 	crowd.rename(from, to, traffic.shoppers + staff.walkers)
 	traffic.rename(from, to)
 	digging.rename(from, to)
@@ -1138,6 +1142,7 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	# Put back as it was after, as starting a planned build asks again, to place it, part way through.
 	var before := asker
 	asker = name
+	idlers.did_something(name)
 	var said := _request(name, action, args)
 	asker = before
 	if said == "" and action in RELIGHTS:
@@ -3476,6 +3481,7 @@ func tick(seconds: float) -> void:
 	kitchen.step(seconds)
 	_check_hands()
 	ageing.step(seconds)
+	idlers.step(seconds)
 	staff.step(seconds)
 	farmer.step(seconds)
 	service.step(seconds)

@@ -9,6 +9,8 @@ version, and the title screen says which one you've got.
   friend had played yet, used to stay closed until you opened Invite friends. Invite only stays how you left it.
 - The first-days guide has a step on stockpiles, after your first sale: build one, choose what goes in it and fill it up. Guides
   already going carry on from where they are.
+- Staff still make way for you at a till, but if you've stood there for 10 seconds without doing anything they'll nudge you a step
+  aside and get on with it. Moving, serving or making something keeps your spot.
 
 ## 0.14.0 (24 December 2026)
 
