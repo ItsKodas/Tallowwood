@@ -136,8 +136,8 @@ func _work_out_short() -> void:
 		var one: Dictionary = wanted[till].merged(out[till], true)
 		if one.state != MealOrders.MAKE or Dishes.made_at(one.dish) != "prep_table" or MealOrders.use_held(held, one.dish, one.at):
 			continue
-		# One of us at the till with a plate of it is about to hand it over. Anywhere else, they may never.
-		if state.people.keys().any(func(name): return _can_bring(state.people[name]) and home.has_spot(name) and in_hand(state.people[name], one.dish) > 0 \
+		# One of us at the till with a plate of it is about to hand it over. Anywhere else, or just standing there, they may never.
+		if state.people.keys().any(func(name): return _can_bring(state.people[name]) and home.has_spot(name) and not home.idlers.is_idle(name) and in_hand(state.people[name], one.dish) > 0 \
 				and Dishes.can_serve_from(state, state.builds[till], home.spot_of(name))):
 			continue
 		one.tables = MealOrders.makers_for(state, one, one.dish).filter(func(id): return MealOrders.can_make_at(state, id, one.dish) and _lands_near(id, one))
@@ -540,7 +540,7 @@ func rename(old: String, new: String) -> void:
 
 
 # Each pass: staff claims whose walker has gone or is no longer on it with the dish in hand (a hot one still hot) end, as do
-# ours that a plate in hand no longer backs (drop_claims), and ours follow us to the customer we're walking up to.
+# ours that a plate in hand no longer backs (drop_claims) or while we're just standing there, and ours follow us to the customer we're walking up to.
 func _check_claims() -> void:
 	var home := _home()
 	var state := home.state
@@ -556,7 +556,7 @@ func _check_claims() -> void:
 			if walker.is_empty() or walker.get("order", 0) != id or walker.get("carries", "") != order.dish or not Staff.is_servable(walker):
 				_set_by(id, "", 0)
 				poke()
-		elif not state.people.has(by):
+		elif not state.people.has(by) or home.idlers.is_idle(by):
 			_set_by(id, "", 0)
 			poke()
 		else:
@@ -683,7 +683,7 @@ func _note_made() -> void:
 # Plates in our hands that no claim of ours backs (picked up before the order was taken, say, or handed across): each
 # claims the oldest order of its dish nobody's bringing and no staff hand is on, as took_plate's do, if we're within
 # Staff.LOOKS_WITHIN of its till (or where it stood) or of the customer. Not while we couldn't bring it: away, asleep,
-# knocked out, or a hot plate gone cold (in_hand). orders is what's being worked out, one just taken included, changed to
+# knocked out, just standing there (Idlers), or a hot plate gone cold (in_hand). orders is what's being worked out, one just taken included, changed to
 # match. Staff hands with a plate and no order are fetching for a Take and serve ticket, so theirs claim nothing. Gives
 # {dish: [where each plate still spare is held]}, for the order tickets (MealOrders.work_out) and choosing again, which
 # count one up to MealOrders.HELD_WITHIN off.
@@ -699,7 +699,7 @@ func _claim_held(orders: Dictionary) -> Dictionary:
 	var anchors := {}
 	for name: String in state.people:
 		var person: Dictionary = state.people[name]
-		if person.get("plates", []).is_empty() or not _can_bring(person) or not home.has_spot(name):
+		if person.get("plates", []).is_empty() or not _can_bring(person) or not home.has_spot(name) or home.idlers.is_idle(name):
 			continue
 		if ids.is_empty() and not orders.is_empty():
 			ids = MealOrders.in_order(orders)
