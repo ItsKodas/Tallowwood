@@ -50,6 +50,8 @@ const NAME_TRIES := 60
 
 const FULL := "There's four working here already."
 const FULL_YET := "There's only room for %d on staff till the next chapter."
+# With more than that already, the next chapter may not make room either.
+const FULL_OVER := "This chapter only has room for %d on staff."
 const NOBODY := "Nobody's there now."
 const TOO_LONG := "Eight hours a day at most."
 const WRONG_POST := "That's not somewhere for that job."
@@ -1093,7 +1095,10 @@ static func is_full(state: Dictionary) -> bool:
 
 
 static func full_words(state: Dictionary) -> String:
-	return FULL if most(state) == MOST else FULL_YET % most(state)
+	var room := most(state)
+	if room == MOST:
+		return FULL
+	return (FULL_OVER if state.get("staff", {}).size() > room else FULL_YET) % room
 
 
 func _applicants(seconds: float) -> void:

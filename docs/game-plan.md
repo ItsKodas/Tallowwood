@@ -299,7 +299,7 @@ The restaurant is an old country pub: bistro, bar, and a few pokies flashing in 
 - Cards have a blank line, "finish it your way", signed by whoever cooked it. Helping a friend is never just following orders.
 - When your cook is away, the kitchen still runs. There are no new dishes and no special requests, and a regular asks where they are.
 - Staff are people who arrive off the road, with a name, a talent and something they want. Each hire knows two or three crafts, because a different friend is missing each night. The first ones work for a bed and meals, because early on you can't afford wages.
-- **Beds limit how many staff you have, not just wages.** Beds stay scarce: a new one is a big project, not a quick purchase. That keeps your friends from turning into four managers.
+- **The chapter limits how many staff you have, not just wages.** One in the first, then one more each chapter, up to four, however many of you play (your call, 24 December 2026; it used to be beds). That keeps your friends from turning into four managers.
 - **"Wait for me."** Each player can tie a ribbon to one upcoming thing, such as an opening or a regular's farewell. It waits for them while everyday life carries on. At most two things can be on hold at once, for up to a real month in total, so ten ribbons can't freeze the game. The season doesn't move on when fewer than four of you are on, but never waits more than a real week. Crews with fewer than four active players skip this.
 - **Solo is the same game.** You pick a craft and hire for the rest. New hires bring cards you don't know yet, so every craft keeps growing.
 
@@ -417,7 +417,7 @@ Questions to watch for when friends play, added as each step lands.
 | **The food is better balanced, but not finished.** Before the latest changes, cooking beat not cooking and smoky wood no longer won every night. But three well-chosen dishes may still suit every crowd | Fewer dishes on the board, and misses pay less. If it's still too easy in testing, cut the board to two |
 | The daily rhythm gets repetitive | Quiet days with no rush, and some very odd ones |
 | The cook becomes the star | Every craft earns something without the kitchen and has a job at dusk |
-| Staff do everything and there's nothing left to play | Staff only repeat, and beds limit how many you have |
+| Staff do everything and there's nothing left to play | Staff only repeat, and the chapter limits how many you have |
 | One friend plays far more than the rest | They can go deeper in their own trade, but nobody does more than two of a big project's six parts, and only one project runs at a time |
 | You end up waiting for someone to log in | Parts can be added any time, and a hired hand fills a gap after a real week |
 | Food turns into a spreadsheet | Words and tasting first, numbers only for specialists |

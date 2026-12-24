@@ -28,7 +28,7 @@ const NOTE := "$%d an hour, paid each night." % Staff.WAGE
 # How many work here, of how many there's room for (Staff.most).
 const ROOM := "%d of %d staff."
 const ROOM_LATER := "%d of %d staff. The next chapter makes room for another."
-const TOO_MANY := "%d staff, and this chapter has room for %d. They can all stay, but you can't hire anyone else till you have fewer than %d."
+const TOO_MANY := "%d staff, and this chapter has room for %d. They can stay as long as they're paid, but you can't hire anyone else yet."
 const MOVED := "Works in %s now, to match the post."
 const NO_PARK := "Can't find a park. Clear a spot by the road."
 const TAKEN := "%s has this %s. Helping out instead."
@@ -158,7 +158,7 @@ static func room_words(state: Dictionary) -> String:
 	var here: int = state.get("staff", {}).size()
 	var most := Staff.most(state)
 	if here > most:
-		return TOO_MANY % [here, most, most]
+		return TOO_MANY % [here, most]
 	return (ROOM if most == Staff.MOST else ROOM_LATER) % [here, most]
 
 
