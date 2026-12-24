@@ -112,8 +112,9 @@ They keep all the land they have, all 16 blocks, with nothing moved or lost, and
 
 - **Every stop has one, from the first minute,** by the road near where you start. It can't be taken down.
 - It can be moved in build mode, anywhere along the road on land you own.
-- **The taxi pulls up at it,** or in the nearest gap if something's parked there, as now. You come home beside it. If the whole road's full it still stops at the
-  mailbox and waits in the lane, so nobody's ever dropped in the bush.
+- **The taxi pulls up at it,** not at whoever rang, as it did before. If something's parked there, it's the nearest gap. You come home beside it, always somewhere
+  you can walk from. If the whole road's full it waits just past the land's west end, as it does now. (Waiting in the lane was the first idea, but traffic doesn't
+  see cabs, and holding a lane up is how jams start. Look at it again when the starting land shrinks.)
 - **Deliveries come to it,** with the pallet set down beside it, unless there's a delivery bay. If it's crowded they use the nearest spot, as now.
 - Older saves get one in the nearest free spot by the road. If there's none, it waits until there is, and the taxi and trucks do as they do now.
 
@@ -193,7 +194,7 @@ A big story is one line of data, so whatever's added later can have one. **It ne
 - **The taxi's fallback is at x -6.5,** past the west end, and riders land at x 1.5. With a smaller start that's bush. The fallback becomes the mailbox, and `home_spot` and `_free_stand` use only columns you own.
 - **Staff give up on any walk over 60 seconds,** about 126 tiles. That has to go by how wide the land is, or a store at one end never serves the other.
 - **Wild things** exist only in blocks you own and those touching them. Each block has its own number, is sent as one change, and is drawn from the same maker before it's real, so no tree jumps.
-- The mailbox is a build with a flag that `why_not_lift` respects, which both ways of taking down go through.
+- The mailbox is a build with a `stays` flag. Moving goes through `why_not_lift` too, so it's `_take_down` and the build mode card that turn taking it down away.
 - **News** has an ever-rising number, so dropping old stories never breaks what's been read. A new character's mark is set as they arrive. Names in stories follow a rename.
 - **Measure first,** at full size with a built-up save: `Plot.blocked` after a chop, one `LaneMap` preview, `Obstacles.parts`, saving, what a joiner's sent, and traffic at 6:30 pm. The road will have about twice the vehicles moving on it.
 

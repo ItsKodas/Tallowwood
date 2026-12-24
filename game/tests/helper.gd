@@ -12,15 +12,17 @@ var land: Homestead
 const PLAYS_AT := Vector2(-22.0, 0.0)
 
 
-# New land comes with a full tank. Most tests are about something else, so it's taken away unless has_tank, and the next build
-# gets the number it would have had without it.
+# New land comes with a full tank and a mailbox. Most tests are about something else, so they're taken away unless has_tank, and
+# the next build gets the number it would have had without them.
 func start(names := [SAM], has_tank := false) -> void:
 	land = Homestead.start(7)
 	for cell in land.state.wild.keys():
 		if (Vector2(cell) + Vector2.ONE * 0.5).distance_to(Plot.START + PLAYS_AT) <= Plot.CLEARING:
 			land.state.wild.erase(cell)
 	if not has_tank:
-		for id: int in land.state.builds.keys():
+		var ids: Array = land.state.builds.keys()
+		ids.reverse()
+		for id: int in ids:
 			if land.state.builds[id].get("is_gift", false):
 				land.change({"do": "build", "id": id, "build": null})
 				if id == land.state.next_id - 1:
