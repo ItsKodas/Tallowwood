@@ -245,6 +245,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 
 /* ---- Research ---- */
 .research-top { max-width: 1480px; padding-bottom: 32px; }
+.research-top p { max-width: 50em; }
 .research { overflow-anchor: none; max-width: 1480px; margin: 0 auto; padding: 0 var(--side) 460px; }
 .chapter { position: relative; padding: 24px 22px; background: var(--deep); border: 3px solid #4a4360; border-bottom-width: 0; }
 .chapter:last-child { border-bottom-width: 3px; }

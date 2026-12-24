@@ -268,7 +268,11 @@ export function ResearchTree() {
     <>
       <div className="page-top research-top">
         <h1>Research</h1>
-        <p>Draft 2 of all nine chapters. Start in any branch. From the third step on, every step needs something from another branch too, and a few need it sooner.</p>
+        <p>
+          Nine chapters, from a stall by the road to a cannery that feeds the whole state. Each has its own tree, and everyone at the stop works on it
+          together. Start wherever you like, but the branches need each other: you can't finish one without help from the rest.
+        </p>
+        <p>Pick a step to see what it unlocks and what it takes to get there. It's still a plan, so any of it can change.</p>
       </div>
 
       <div className="research" style={{ "--grow": `${GROW}ms` } as CSSProperties}>
