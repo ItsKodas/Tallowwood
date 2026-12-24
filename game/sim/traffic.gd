@@ -47,6 +47,9 @@ const PUSHES_IN := 0.5
 # A car leaving a car park that's waited this long at the road's edge goes with half that too. At dusk the near lane is
 # rarely clear for the whole of it, and everyone behind on the one way out waits with it.
 const EDGES_OUT_AFTER := 10.0
+# The longest one stopped by the road waits for Wal's cab in front of it: a little more than one cab ever stands, so one cab
+# after another can't keep it there.
+const WAITS_FOR_CAB := 100.0
 # This far through changing lanes, it's clear of whoever's parked.
 const CLEAR_AFTER := 0.62
 const IN_A_HURRY := 0.6
@@ -1415,6 +1418,8 @@ func _drive(vehicle: Dictionary, seconds: float) -> void:
 				_unload(vehicle, seconds)
 			return
 		LEAVING:
+			if vehicle.speed == 0.0 and _goes_over_the_cab(vehicle):
+				vehicle.for_cab = vehicle.get("for_cab", 0.0) + seconds
 			if vehicle.speed == 0.0 and not _can_pull_out(vehicle):
 				return
 			vehicle.speed = move_toward(vehicle.speed, minf(vehicle.cruise, _room_ahead(vehicle)), PICKS_UP * seconds)
@@ -1690,11 +1695,11 @@ func _can_pull_out(vehicle: Dictionary) -> bool:
 
 
 # Whether Wal's cab is stopped too close in front for this one to be out in the lane, tail and all, before it gets there. Few
-# stop that close while a cab's about, but one that was there already can be, with the cab at Taxi.STAND because the rest of
-# the front's full. It waits till the cab's gone, unless it's already on its way out.
+# stop that close while a cab's about, but one that was there already can be, most often with the cab at Taxi.STAND because the
+# rest of the front's full. It waits till the cab's gone, or for WAITS_FOR_CAB, unless it's already on its way out.
 func _goes_over_the_cab(vehicle: Dictionary) -> bool:
 	var state := _home().state
-	if vehicle.spot - vehicle.x > STRAIGHT_OUT or not Taxi.is_about(state):
+	if vehicle.spot - vehicle.x > STRAIGHT_OUT or vehicle.get("for_cab", 0.0) >= WAITS_FOR_CAB or not Taxi.is_about(state):
 		return false
 	var ahead: float = vehicle.x - Taxi.stand_of(state).x
 	return ahead > 0.0 and ahead < STRAIGHT_OUT + turns_out(vehicle.kind, vehicle.bay != 0) + LENGTHS[vehicle.kind]
