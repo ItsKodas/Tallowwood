@@ -96,7 +96,13 @@ static func dial_at(what: String) -> Vector3:
 	return TownThingsLook.VALVE_DIAL if what == "valve_radio" else GoodsLook.DIAL
 
 
+# Something that's down, with nothing it meets on any side.
+static func mesh_of(build: Dictionary) -> Mesh:
+	return mesh(build.what, Water.size_of(build) if build.what == Water.TANK else 0)
+
+
 # Things from town are drawn by TownThingsLook.
+# joins is what it meets on each side, for what's in JOINED, and which size it is for a tank.
 static func mesh(what: String, joins := 0) -> Mesh:
 	if TownStock.is_town_build(what):
 		return TownThingsLook.mesh(what)
@@ -660,7 +666,17 @@ static func _make(what: String, joins: int) -> Blocks:
 		"wireless":
 			GoodsLook.radio(blocks, Vector3.ZERO)
 		"tank":
-			_tank(blocks)
+			_tank(blocks, joins)
+		"garden_tap":
+			# A pipe up beside a timber post, with a brass tap over a flat stone.
+			blocks.lump(Vector3(0.0, 0.02, -0.08), Vector3(0.4, 0.06, 0.36), Paint.STONES[1], 7)
+			blocks.box(Vector3(0.0, 0.38, 0.08), Vector3(0.12, 0.76, 0.1), Paint.TIMBER)
+			blocks.box(Vector3(0.0, 0.77, 0.08), Vector3(0.15, 0.04, 0.13), Paint.CUT_WOOD)
+			blocks.tube(Vector3(0.0, 0.0, 0.0), 0.62, 0.032, 0.032, Paint.STEEL.darkened(0.2), 6)
+			blocks.box(Vector3(0.0, 0.62, -0.06), Vector3(0.07, 0.07, 0.2), BRASS)
+			blocks.box(Vector3(0.0, 0.57, -0.15), Vector3(0.065, 0.1, 0.06), BRASS.darkened(0.15))
+			blocks.box(Vector3(0.0, 0.69, -0.05), Vector3(0.04, 0.08, 0.04), BRASS.darkened(0.25))
+			blocks.box(Vector3(0.0, 0.73, -0.05), Vector3(0.18, 0.035, 0.05), Color("d94a3d"))
 		"sprinkler":
 			# A pipe up from a stone footing, with a brass head that turns and an arm that flicks the water round.
 			blocks.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.3, 0.1, 0.28), Paint.STONES[1], 6)
@@ -734,55 +750,147 @@ static func _blank_stockpile(blocks: Blocks) -> void:
 		blocks.box(Vector3(x, 0.4, 0.0), Vector3(0.045, 0.045, 1.8), Paint.ROPE)
 
 
-# A round corrugated tank on a low stand of bricks and boards, with a tap and a level strip up the front. The water in the strip
-# is drawn by tank_level, as it changes.
-const TANK_RADIUS := 0.85
-const TANK_FROM := 0.24
-const TANK_HIGH := 1.4
-const TANK_RINGS := 20
+# The stop's water tank, in each of its sizes (Water.TANKS), all on the same tiles. Each has a level strip up the front, which
+# tank_level draws the water in as it changes: from and to are how high that runs, and z how far out from the middle.
+const TANK_STRIPS := [
+	{"from": 0.36, "to": 1.24, "z": -0.875},
+	{"from": 0.34, "to": 1.7, "z": -0.855},
+	{"from": 0.22, "to": 2.02, "z": -0.965},
+	{"from": 2.42, "to": 3.64, "z": -0.845},
+]
 const TANK_SIDES := 14
-# The strip runs from here up to here, just out from the front of the tank.
-const LEVEL_FROM := TANK_FROM + 0.1
-const LEVEL_TO := TANK_FROM + TANK_HIGH - 0.12
-const LEVEL_Z := -0.855
 const LEVEL_WATER := Color("5f9fe0")
 const BRASS := Color("c9a24a")
+const CONCRETE := Color("a9a59b")
+# Timber that's been out in the sun for years.
+const WEATHERED := Color("8d8378")
 
 
-static func _tank(blocks: Blocks) -> void:
+static func _tank(blocks: Blocks, size: int) -> void:
+	match size:
+		1:
+			_corrugated_tank(blocks)
+		2:
+			_concrete_tank(blocks)
+		3:
+			_steel_tower(blocks)
+		_:
+			_timber_tank(blocks)
+	# A dark slot with a pale frame, empty until there's water in it.
+	var strip: Dictionary = TANK_STRIPS[size]
+	var middle: float = (strip.from + strip.to) / 2.0
+	blocks.box(Vector3(0.0, middle, strip.z + 0.015), Vector3(0.21, strip.to - strip.from + 0.06, 0.03), Paint.CHINA)
+	blocks.box(Vector3(0.0, middle, strip.z), Vector3(0.15, strip.to - strip.from, 0.03), Color("3a3533"))
+
+
+# Old staves held in by iron hoops, some gone darker than the rest, on a stand of bearers.
+static func _timber_tank(blocks: Blocks) -> void:
+	for z in [-0.6, 0.0, 0.6]:
+		blocks.box(Vector3(0.0, 0.08, z), Vector3(1.7, 0.16, 0.22), Paint.TIMBER_SHADE)
+	for i in 5:
+		blocks.box(Vector3(-0.76 + i * 0.38, 0.2, 0.0), Vector3(0.34, 0.08, 1.8), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
+	blocks.tube(Vector3(0.0, 0.24, 0.0), 1.04, 0.8, 0.8, Paint.TIMBER_SHADE, TANK_SIDES)
+	var staves := 22
+	for i in staves:
+		var way := Basis(Vector3.UP, TAU * i / staves)
+		var stave := ([Paint.TIMBER, Paint.SLATS_SHADE, Paint.TIMBER.darkened(0.12), Paint.SLATS_SHADE.darkened(0.1)][(i * 7) % 4] as Color).lerp(WEATHERED, 0.45)
+		blocks.box(way * Vector3(0.0, 0.79, -0.83), Vector3(0.225, 1.1 + 0.03 * ((i * 5) % 3), 0.06), stave, way)
+	for high in [0.38, 0.78, 1.18]:
+		blocks.tube(Vector3(0.0, high, 0.0), 0.05, 0.875, 0.875, Paint.IRON, TANK_SIDES)
+	# Boards over the top, with a hatch the rain goes in by.
+	for i in 5:
+		var x := -0.66 + i * 0.33
+		blocks.box(Vector3(x, 1.37, 0.0), Vector3(0.3, 0.05, sqrt(0.81 - x * x) * 1.9), (Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE).lerp(WEATHERED, 0.45))
+	blocks.box(Vector3(0.2, 1.42, 0.24), Vector3(0.42, 0.06, 0.42), Paint.TIMBER)
+	blocks.box(Vector3(0.2, 1.46, 0.24), Vector3(0.06, 0.04, 0.2), Paint.IRON)
+	_tank_tap(blocks, 0.36, -0.86)
+
+
+# Round and ridged, light and dark all the way up, on a low stand of bricks and boards.
+static func _corrugated_tank(blocks: Blocks) -> void:
+	var from := 0.24
+	var high := 1.6
+	var rings := 22
 	for x in [-0.62, 0.62]:
 		for z in [-0.62, 0.62]:
 			blocks.box(Vector3(x, 0.08, z), Vector3(0.3, 0.16, 0.3), Paint.BRICKS[(1 if x < 0.0 else 0) + (1 if z < 0.0 else 0)])
 	for i in 5:
 		blocks.box(Vector3(0.0, 0.2, -0.76 + i * 0.38), Vector3(1.9, 0.08, 0.34), Paint.SLATS if i % 2 == 0 else Paint.SLATS_SHADE)
-	# Ridges all the way up, light and dark, like corrugated iron.
-	var each := TANK_HIGH / TANK_RINGS
-	for i in TANK_RINGS:
-		var radius := TANK_RADIUS + (0.0 if i % 2 == 0 else 0.015)
-		blocks.tube(Vector3(0.0, TANK_FROM + i * each, 0.0), each, radius, radius, Paint.STEEL if i % 2 == 0 else Paint.STEEL.darkened(0.14), TANK_SIDES)
-	# A low cone of a lid, and the strainer where the rain goes in.
-	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH, 0.0), 0.2, TANK_RADIUS + 0.03, 0.16, Paint.STEEL.darkened(0.1), TANK_SIDES)
-	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH + 0.2, 0.0), 0.06, 0.18, 0.18, Paint.IRON, 8)
-	blocks.tube(Vector3(0.0, TANK_FROM + TANK_HIGH + 0.26, 0.0), 0.01, 0.14, 0.14, Paint.STEEL.darkened(0.35), 8)
-	# The tap, low on the front, with a brass handle.
-	blocks.box(Vector3(0.42, TANK_FROM + 0.12, -0.8), Vector3(0.06, 0.06, 0.16), Paint.IRON)
-	blocks.box(Vector3(0.42, TANK_FROM + 0.08, -0.87), Vector3(0.06, 0.1, 0.05), Paint.IRON)
-	blocks.box(Vector3(0.42, TANK_FROM + 0.17, -0.84), Vector3(0.12, 0.03, 0.03), BRASS)
-	# The level strip: a dark slot with a pale frame, empty until there's water in it.
-	blocks.box(Vector3(0.0, (LEVEL_FROM + LEVEL_TO) / 2.0, LEVEL_Z + 0.015), Vector3(0.21, LEVEL_TO - LEVEL_FROM + 0.06, 0.03), Paint.CHINA)
-	blocks.box(Vector3(0.0, (LEVEL_FROM + LEVEL_TO) / 2.0, LEVEL_Z), Vector3(0.15, LEVEL_TO - LEVEL_FROM, 0.03), Color("3a3533"))
+	var each := high / rings
+	for i in rings:
+		var radius := 0.85 + (0.0 if i % 2 == 0 else 0.015)
+		blocks.tube(Vector3(0.0, from + i * each, 0.0), each, radius, radius, Paint.STEEL if i % 2 == 0 else Paint.STEEL.darkened(0.14), TANK_SIDES)
+	_tank_lid(blocks, from + high, 0.88)
+	_tank_tap(blocks, 0.36, -0.8)
 
 
-# The water up the level strip, as high as the tank is full, or null when it's dry.
-static func tank_level(water: int) -> Mesh:
-	var high := roundf(clampf(float(water) / Water.TANK_HOLDS, 0.0, 1.0) * 100.0) / 100.0
-	if high <= 0.0:
+# A low cone, and the strainer where the rain goes in.
+static func _tank_lid(blocks: Blocks, at: float, radius: float) -> void:
+	blocks.tube(Vector3(0.0, at, 0.0), 0.2, radius, 0.16, Paint.STEEL.darkened(0.1), TANK_SIDES)
+	blocks.tube(Vector3(0.0, at + 0.2, 0.0), 0.06, 0.18, 0.18, Paint.IRON, 8)
+	blocks.tube(Vector3(0.0, at + 0.26, 0.0), 0.01, 0.14, 0.14, Paint.STEEL.darkened(0.35), 8)
+
+
+# Poured in rings, with a seam between each and the next, and rungs up the side to a hatch.
+static func _concrete_tank(blocks: Blocks) -> void:
+	for i in 4:
+		blocks.tube(Vector3(0.0, i * 0.53, 0.0), 0.5, 0.95, 0.95, CONCRETE if i % 2 == 0 else CONCRETE.darkened(0.06), 16)
+		blocks.tube(Vector3(0.0, i * 0.53 + 0.5, 0.0), 0.03, 0.92, 0.92, CONCRETE.darkened(0.3), 16)
+	blocks.tube(Vector3(0.0, 2.12, 0.0), 0.1, 0.98, 0.98, CONCRETE.lightened(0.1), 16)
+	blocks.tube(Vector3(0.0, 2.22, 0.0), 0.03, 0.9, 0.86, CONCRETE.darkened(0.08), 16)
+	blocks.tube(Vector3(0.3, 2.25, 0.2), 0.08, 0.24, 0.24, Paint.IRON, 8)
+	for i in 7:
+		blocks.box(Vector3(-0.98, 0.35 + i * 0.28, 0.0), Vector3(0.06, 0.04, 0.3), Paint.IRON)
+	_tank_tap(blocks, 0.36, -0.9)
+
+
+# Up on four braced legs, with a pipe down the middle of them.
+static func _steel_tower(blocks: Blocks) -> void:
+	var up := 2.2
+	for x in [-0.72, 0.72]:
+		for z in [-0.72, 0.72]:
+			blocks.box(Vector3(x, 0.05, z), Vector3(0.26, 0.1, 0.26), CONCRETE)
+			blocks.box(Vector3(x, up / 2.0, z), Vector3(0.1, up, 0.1), Paint.IRON)
+	for side in 4:
+		var way := Basis(Vector3.UP, side * PI / 2.0)
+		blocks.box(way * Vector3(0.0, 1.1, -0.72), Vector3(1.44, 0.06, 0.06), Paint.IRON, way)
+		for part: Array in [[0.58, 1.0], [1.62, -1.0]]:
+			blocks.box(way * Vector3(0.0, part[0], -0.72), Vector3(1.7, 0.045, 0.045), Paint.STEEL.darkened(0.3), way * Basis(Vector3.BACK, 0.6 * part[1]))
+	blocks.tube(Vector3.ZERO, up, 0.07, 0.07, Paint.STEEL.darkened(0.2), 8)
+	blocks.box(Vector3(0.0, up, 0.0), Vector3(1.72, 0.1, 1.72), Paint.STEEL.darkened(0.35))
+	for i in 5:
+		blocks.tube(Vector3(0.0, up + 0.05 + i * 0.3, 0.0), 0.28, 0.83, 0.83, Paint.STEEL if i % 2 == 0 else Paint.STEEL.darkened(0.08), TANK_SIDES)
+		blocks.tube(Vector3(0.0, up + 0.33 + i * 0.3, 0.0), 0.02, 0.81, 0.81, Paint.STEEL.darkened(0.35), TANK_SIDES)
+	_tank_lid(blocks, up + 1.55, 0.86)
+	# A ladder up one side.
+	for z in [-0.14, 0.14]:
+		blocks.box(Vector3(0.86, 1.85, z), Vector3(0.04, 3.7, 0.04), Paint.IRON)
+	for i in 12:
+		blocks.box(Vector3(0.86, 0.25 + i * 0.3, 0.0), Vector3(0.03, 0.03, 0.28), Paint.IRON)
+	_tank_tap(blocks, 0.5, -0.78)
+
+
+# Low on the front, to one side, with a brass handle.
+static func _tank_tap(blocks: Blocks, high: float, z: float) -> void:
+	blocks.box(Vector3(0.42, high, z), Vector3(0.06, 0.06, 0.16), Paint.IRON)
+	blocks.box(Vector3(0.42, high - 0.04, z - 0.07), Vector3(0.06, 0.1, 0.05), Paint.IRON)
+	blocks.box(Vector3(0.42, high + 0.05, z - 0.04), Vector3(0.12, 0.03, 0.03), BRASS)
+
+
+# The water up the level strip of a tank this size, as high as it's full, or null when it's dry.
+static func tank_level(water: int, size: int) -> Mesh:
+	var full: int = Water.TANKS[size].holds
+	var high := roundf(clampf(float(water) / full, 0.0, 1.0) * 100.0) / 100.0
+	if water <= 0:
 		return null
-	return Blocks.keep("tank level %d" % roundi(high * 100.0), func():
+	# A little always shows while there's any.
+	high = maxf(high, 0.03)
+	return Blocks.keep("tank %d level %d" % [size, roundi(high * 100.0)], func():
 		var blocks := Blocks.new()
-		var up := (LEVEL_TO - LEVEL_FROM) * high
-		blocks.box(Vector3(0.0, LEVEL_FROM + up / 2.0, LEVEL_Z - 0.006), Vector3(0.12, up, 0.03), LEVEL_WATER)
-		blocks.box(Vector3(0.0, LEVEL_FROM + up - 0.015, LEVEL_Z - 0.01), Vector3(0.12, 0.03, 0.03), LEVEL_WATER.lightened(0.35))
+		var strip: Dictionary = TANK_STRIPS[size]
+		var up: float = (strip.to - strip.from) * high
+		blocks.box(Vector3(0.0, strip.from + up / 2.0, strip.z - 0.006), Vector3(0.12, up, 0.03), LEVEL_WATER)
+		blocks.box(Vector3(0.0, strip.from + up - 0.015, strip.z - 0.01), Vector3(0.12, 0.03, 0.03), LEVEL_WATER.lightened(0.35))
 		return blocks.mesh())
 
 

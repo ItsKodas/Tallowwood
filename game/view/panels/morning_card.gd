@@ -14,8 +14,8 @@ const MOST_HIGH := 680.0
 const EDGE := 20.0
 const GAP := 10
 const TIGHT_GAP := 4
-# Notes that always stay, however full the card is: who's left, what wages came to, and the town's news.
-const KEEPS := ["staff_left", "wages", "town_news", "at_berts"]
+# Notes that always stay, however full the card is: what gets no water, who's left, what wages came to, and the town's news.
+const KEEPS := ["not_joined", "staff_left", "wages", "town_news", "at_berts"]
 # The rest, in the order they go when the card is full, least useful first. Anything not here goes after these.
 const DROPS := ["gathered", "built", "praised", "thrown_out", "burnt", "ripe", "rotted", "drove_on", "no_way", "no_space", "boards_sold", "sign_brought", "let_down", "stopped",
 	"closed", "passed_out", "news", "stored_for"]
@@ -191,6 +191,9 @@ static func noted(report: Dictionary) -> Array:
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % ", ".join(ripe.keys().map(func(what): return "%s on %d %s" % [Things.ITEMS[what].name.to_lower(), ripe[what], "tile" if ripe[what] == 1 else "tiles"]))])
+	var not_joined: Array = report.get("not_joined", [])
+	if not not_joined.is_empty():
+		out.append(["not_joined", not_joined_words(not_joined)])
 	if report.get("is_closed", false):
 		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])
 	if report.stopped == 0 and report.get("is_closed", false):
@@ -252,6 +255,16 @@ static func noted(report: Dictionary) -> Array:
 	if not report.get("stored_for", []).is_empty():
 		out.append(["stored_for", "%s went home. Everything left behind is in storage." % " and ".join(report.stored_for)])
 	return out
+
+
+# what is each of them, as in Things.BUILDS.
+static func not_joined_words(what: Array) -> String:
+	var taps := what.count(Pipes.TAP)
+	var parts: Array[String] = []
+	for each: Array in [["sprinkler", what.size() - taps], ["tap", taps]]:
+		if each[1] > 0:
+			parts.append("%d %s%s" % [each[1], each[0], "" if each[1] == 1 else "s"])
+	return "%s %s joined to the tank. Join up with Pipes in build mode." % [" and ".join(parts), "isn't" if what.size() == 1 else "aren't"]
 
 
 static func sore_words(until: float) -> String:

@@ -66,8 +66,9 @@ static var STEPS: Array[Dictionary] = [
 			"tip": "Without {Shift}, it goes down a tile at a time, wherever you drag."},
 		{"id": "shack_walls", "words": "Pick Wall, then hold {Shift} and drag along each gap for a straight line of them", "mark": {"does": "mend", "what": "timber_wall"},
 			"tip": "{Ctrl} + {Shift} and drag puts walls all the way round a rectangle."},
-		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"},
-			"tip": "Rain off the roof runs into a water tank beside it."}]},
+		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"}},
+		{"id": "shack_joined", "words": "Press Pipes in build mode, then drag from the shack to the water tank", "needs": ["shack_roof"], "mark": {"does": "join"},
+			"tip": "Rain off the roof goes down the pipe and fills the tank. Pipes are free and go under anything."}]},
 	{"id": "make_yours", "title": "Make it yours", "about": "Benches and other comforts go anywhere, at any angle. Press {build_mode} and pick a stump seat, from Seats.", "tasks": [
 		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
 		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
@@ -81,7 +82,7 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "planks", "words": "Press {craft} at the workbench and make planks", "mark": {"does": "make", "item": "planks"},
 			"tip": "{Ctrl} + click on + adds 10, {Shift} 100, and both 1,000. It works in shops and storage too."},
 		{"id": "can", "words": "Make a watering can there too", "needs": ["planks"], "mark": {"does": "make", "item": Things.WATERING_CAN}},
-		{"id": "filled", "words": "Click the rain tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}},
+		{"id": "filled", "words": "Click the water tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}},
 		{"id": "watered", "words": "Click the planted beds with the can until they're all dark", "needs": ["filled"], "mark": {"does": "water"},
 			"tip": "Hold {Shift} and drag to water a whole row. An empty can fills up at the tank again."}]},
 	{"id": "sell", "title": "Make your first sale", "about": "Drivers stop if there's a sign and something to buy. They pay at the box.", "tasks": [
@@ -388,6 +389,10 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return Shack.where(state) != null and Shack.floor_gaps(state).is_empty()
 		"shack_walls":
 			return Shack.where(state) != null and Shack.wall_gaps(state).is_empty()
+		"shack_roof":
+			return Shack.is_mended(state) or Shack.is_any_roofed(state)
+		"shack_joined":
+			return is_done(state, "shack_roof") and (Pipes.net(state).roof > 0 or Water.tank_in(state) == 0)
 		"hoe":
 			return have(state, Things.HOE) > 0
 		"dug":
@@ -474,7 +479,7 @@ static func is_met(state: Dictionary, step: int) -> bool:
 			return _is_built(state, "workbench")
 		"fix_shack":
 			# Or one of their own: it's all been done, and the shack can wait.
-			return Shack.is_mended(state) or Shack.is_any_roofed(state)
+			return is_done(state, "shack_joined")
 		"make_yours":
 			# One from before the step was never turned or taken off the grid, so it takes another. Several steps can go by at once,
 			# and this one's never met before it's shown.

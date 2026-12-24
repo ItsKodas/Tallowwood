@@ -51,7 +51,7 @@ const THINGS := {
 	# Chapter 1: a patch of dirt. All the first-days guide needs.
 	"timber_floor": {}, "stone_floor": {}, "timber_wall": {}, "stone_wall": {}, "door": {},
 	"workbench": {}, "crate": {}, "stockpile": {},
-	"gravel_path": {}, "sign": {}, "honesty_box": {}, "tank": {}, "swag": {},
+	"gravel_path": {}, "sign": {}, "honesty_box": {}, "garden_tap": {}, "swag": {},
 	"stump": {}, "campfire": {}, "candle": {}, "bin": {},
 	"help_wanted": {"node": "shop_1", "guide": "hire"},
 	"bell": {"node": "shop_1", "guide": "kitchen"},
@@ -219,7 +219,6 @@ const WORDS := {
 	"paths": ["Lay a path tile", "Lay %s path tiles"],
 	"fences": ["Put up a fence piece", "Put up %s fence pieces"],
 	"looks": ["Put up a seat or a look", "Put up %s seats and looks"],
-	"tank": ["Build a rainwater tank", "Build %s rainwater tanks"],
 	"made": ["Make something", "Make %s things"],
 	"mined": ["Dig a lump of copper ore", "Dig %s lumps of copper ore"],
 	"scrapped": ["Get a copper bit from scrap", "Get %s copper bits from scrap"],
@@ -229,7 +228,7 @@ const WORDS := {
 const MONEY := ["took_box", "took_self", "took", "took_meals", "tips", "best_day"]
 # Item deeds: the verb before the item.
 const VERBS := {"sold": "Sell", "gathered": "Gather", "made": "Make", "used": "Use"}
-const STANDING := ["paths", "fences", "looks", "tank", "metal"]
+const STANDING := ["paths", "fences", "looks", "metal"]
 
 
 static func is_on(state: Dictionary) -> bool:
@@ -422,11 +421,11 @@ static func built(state: Dictionary) -> Array:
 	return out.keys()
 
 
-# What stands now, for the deeds counted from it: {paths, fences, looks, tank, metal, used:<item>}.
+# What stands now, for the deeds counted from it: {paths, fences, looks, metal, used:<item>}.
 static func standing(state: Dictionary) -> Dictionary:
-	var out := {"paths": 0, "fences": 0, "looks": 0, "tank": 0, "metal": 0}
+	var out := {"paths": 0, "fences": 0, "looks": 0, "metal": 0}
 	for build: Variant in state.get("builds", {}).values():
-		# The starter tank was a gift, so it's no deed.
+		# What came with the land was a gift, so it's no deed.
 		if not build is Dictionary or not Things.BUILDS.has(build.get("what")) or build.get("left", 0) > 0 or build.get("is_gift", false):
 			continue
 		var kind: Dictionary = Things.BUILDS[build.what]
@@ -436,8 +435,6 @@ static func standing(state: Dictionary) -> Dictionary:
 			out["fences"] += 1
 		if kind.get("tab", "") in ["Seats", "Looks"]:
 			out["looks"] += 1
-		if build.what == "tank":
-			out["tank"] += 1
 		if Things.METAL.any(func(item): return kind.cost.has(item)):
 			out["metal"] += 1
 		_add_cost(out, kind.cost)

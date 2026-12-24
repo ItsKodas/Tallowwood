@@ -90,7 +90,7 @@ static func _farming(state: Dictionary, walker: Dictionary) -> String:
 	if farm.has("fetch"):
 		return "seeds"
 	var what: String = state.builds.get(farm.get("id", 0), {}).get("what", "")
-	if what in ["tank", "pond"]:
+	if what in [Water.TANK, Pipes.TAP, "pond"]:
 		return "filling"
 	# Done from where they stood, with nowhere to walk to: Farmhands says what it was.
 	return "storing" if what != "" else farm.get("did", "")

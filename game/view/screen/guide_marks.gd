@@ -156,6 +156,8 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			_mark_mend(state, mark.what, was)
 		"roof":
 			_mark_roof(state, was)
+		"join":
+			_mark_join(state)
 		"make":
 			_mark_make(state, mark.item, was)
 		"dig":
@@ -167,7 +169,7 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 				_mark_soil(state, func(cell): return Garden.can_plant(state.soil[cell]))
 		"fill":
 			if not _mark_lost(state, Things.CANS, was) and _is_ready_with(func(item): return item in Things.CANS):
-				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
+				_mark_nearest(state, func(id, _build): return Water.fills_cans(state, id))
 		"water":
 			if not Tutorial.has_crops(state):
 				_mark(state, {"does": "plant"}, was)
@@ -177,7 +179,7 @@ func _mark(state: Dictionary, mark: Dictionary, was: Dictionary) -> void:
 			if state.people[Session.me].get("water", 0) > 0:
 				_mark_soil(state, func(cell): return Water.needs_water(state, cell))
 			else:
-				_mark_nearest(state, func(_id, build): return build.what in ["tank", "pond"])
+				_mark_nearest(state, func(id, _build): return Water.fills_cans(state, id))
 		"choose":
 			_mark_nearest(state, func(id, build): return Tills.is_box(build) and not Tutorial.lists_something(state, id))
 		"stock":
@@ -461,6 +463,17 @@ func _mark_roof(state: Dictionary, was: Dictionary) -> void:
 	if _main.build_mode.is_on and _main.build_mode.tool != BuildMode.ROOF:
 		_press_on(_main.tray.tool_button(BuildMode.ROOF))
 	var middle := Plot.middle(Shack.area(state))
+	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
+
+
+# The Pipes button, then the shack to drag from.
+func _mark_join(state: Dictionary) -> void:
+	if _main.panel != null or Water.tank_in(state) == 0:
+		return
+	if _main.build_mode.is_on and _main.build_mode.tool != BuildMode.PIPES:
+		_press_on(_main.tray.tool_button(BuildMode.PIPES))
+		return
+	var middle := Plot.middle(Shack.area(state)) if Shack.where(state) != null else Plot.middle_of(state.builds[Water.tank_in(state)])
 	at = Vector3(middle.x, PieceLook.HIGH, middle.y)
 
 

@@ -475,13 +475,15 @@ const BUILDS := {
 		"about": "One car, ute or delivery truck. Goes beside the highway."},
 	"long_bay": {"name": "Long bay", "in": "Parking", "tab": "Parking", "cost": {"gravel": 12}, "hits": 0, "size": Vector2i(2, 12), "is_solid": false,
 		"about": "Room for a caravan or a semi. Goes beside the highway."},
-	# Watering. See Water. A tank that's is_gift came with the land. Taking it down gives back what one costs, like any other.
-	"tank": {"name": "Rainwater tank", "in": "Garden", "tab": "Garden", "cost": {"planks": 10, "bricks": 4}, "hits": 5, "size": Vector2i(2, 2),
-		"about": "Holds water for 100 tiles. Rain off a roof beside it fills it. Fill a watering can here."},
+	# Watering. See Water. There's only ever the one tank, which came with the land. Pipes join everything else to it.
+	"tank": {"name": "Water tank", "in": "Garden", "cost": {}, "hits": 0, "size": Vector2i(2, 2), "stays": true,
+		"about": "Holds water for the whole stop. Join roofs to it with pipes, and the rain fills it. It can be moved, but not taken down."},
+	"garden_tap": {"name": "Garden tap", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 1}, "hits": 2, "size": Vector2i(1, 1), "foot": Vector2(0.4, 0.4),
+		"about": "Fills a watering can, once pipes join it to the tank."},
 	"sprinkler": {"name": "Sprinkler", "in": "Garden", "tab": "Garden", "cost": {"planks": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Waters 12 tiles around it each morning, from a tank within 8 tiles."},
+		"about": "Waters 12 tiles around it each morning, once pipes join it to the tank."},
 	"wide_sprinkler": {"name": "Wide sprinkler", "in": "Garden", "tab": "Garden", "cost": {"copper_bars": 2, "stone": 2}, "hits": 2, "size": Vector2i(1, 1), "is_solid": false,
-		"about": "Waters 40 tiles around it each morning, from a tank within 8 tiles."},
+		"about": "Waters 40 tiles around it each morning, once pipes join it to the tank."},
 	# From town (see TownStock), so in Town, which build mode never lists. They cost nothing, as they're only ever set down
 	# from someone's hands. counts_as is what one counts for beside a seat (see Rest.town_counts), and lit is when it's lit:
 	# while the place is open, at night, or by day. The small ones ride on tables and ledges, as a radio does.
@@ -711,7 +713,7 @@ static func sells_from(what: String) -> bool:
 
 # Things that look different from the front, so it matters which way they're turned. The rest look much the same any way round,
 # or face whatever's near, like a log bench round a fire. A counter's queue already shows its front.
-const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "mailbox"]
+const FACES := ["sign", "fridge", "help_wanted", "menu_board", "workbench", "bed", "swag", "bench", "bbq", "donation_box", "bin", "honesty_box", "lantern", "car_space", "fryer", "hotbox", "scrap_bay", "furnace", "copper_lamp", "mailbox", "garden_tap"]
 
 
 static func has_front(what: String) -> bool:
@@ -773,6 +775,11 @@ static func is_set_down(what: String) -> bool:
 # Whether it can only be moved, and never taken down.
 static func stays(what: String) -> bool:
 	return BUILDS[what].get("stays", false)
+
+
+# Why one that stays can't be taken down.
+static func why_it_stays(what: String) -> String:
+	return Water.STAYS if what == Water.TANK else Mailbox.STAYS
 
 
 static func is_retired(what: String) -> bool:

@@ -11,6 +11,7 @@ signal closed
 # Nothing from the tray, so a click selects and a drag moves a thing or draws a box, or something picked from it to put down.
 const PLACE := "place"
 const ROOF := "roof"
+const PIPES := "pipes"
 # Tiles a second the camera roams.
 const PAN_SPEED := 14.0
 
@@ -96,11 +97,11 @@ func toggle() -> void:
 		open()
 
 
-# Esc: what's picked goes first, then Roof, then build mode.
+# Esc: what's picked goes first, then Roof or Pipes, then build mode.
 func back() -> void:
 	if _main.hands.mode != "":
 		_main.hands.stop()
-	elif tool == ROOF:
+	elif tool != PLACE:
 		pick_tool(PLACE)
 	else:
 		close()
@@ -111,6 +112,7 @@ func pick_tool(picked: String) -> void:
 	_main.tray.set_tool(picked)
 	_main.hands.build_tool = picked
 	_main.hands.stop()
+	_main.hands.pipes.does = PipeTool.DRAW
 
 
 # Something from the tray to place, or a piece of a building to draw.

@@ -1,6 +1,6 @@
 extends "res://tests/helper.gd"
 
-# What the morning does: rain, dry days, tanks and sprinklers.
+# What the morning does: rain, dry days, the tank and sprinklers.
 
 const TILE := Vector2i(10, 10)
 
@@ -45,6 +45,17 @@ func tank(cell: Vector2i, water: int, extra := {}) -> int:
 	return put("tank", cell, {"water": water}.merged(extra, true))
 
 
+# Everything there is, joined to the tank.
+func join_all() -> void:
+	land.watering.join_up(SAM, [])
+
+
+# What this many hours of rain bring off this many tiles of roof.
+func falls(until: float, roof := 0) -> int:
+	var hours := Water.rain_hours(land.state.number, land.state.day, until)
+	return floori((hours.light + hours.heavy * Water.HEAVY_TIMES) * (Water.LID_FILLS + roof * Water.ROOF_FILLS))
+
+
 func water_of(id: int) -> int:
 	return land.state.builds[id].water
 
@@ -68,60 +79,48 @@ func test_a_watered_crop_goes_on(t) -> void:
 
 func test_rain_waters_and_fills(t) -> void:
 	on_a("showers")
-	var day: int = land.state.day
-	var gain := Water.tank_gain(land.state.number, day, 27.0)
+	var gain := falls(27.0)
 	t.ok(gain > 0, "it rained")
 	crop(TILE)
 	land.state.soil[TILE].dry = 2
 	var ready: int = land.state.soil[TILE].ready
-	var low := tank(Vector2i(14, 10), 10)
-	var nearly := tank(Vector2i(18, 10), 98)
-	var roofed := tank(Vector2i(14, 14), 10)
-	land.state.roofs[Vector2i(14, 14)] = {}
+	var id := tank(Vector2i(14, 10), 10)
 	land.state.roofs[Vector2i(16, 14)] = {}
 	crop(Vector2i(16, 14))
 	land.end_day()
 	t.eq([land.state.soil[TILE].dry, land.state.soil[TILE].ready], [0, ready])
-	t.eq(water_of(low), mini(10 + Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 2.0), 100), "with the two little roofs beside it")
-	t.eq(water_of(nearly), 100)
-	t.eq(water_of(roofed), 10, "under a roof")
-	t.eq(land.state.soil[Vector2i(16, 14)].dry, 1, "so is the crop there")
-
-
-func test_a_roof_beside_a_tank_fills_it_faster(t) -> void:
+	t.eq(water_of(id), 10 + gain, "off its lid, as the little roof isn't joined")
+	t.eq(land.state.soil[Vector2i(16, 14)].dry, 1, "and the crop under it stays dry")
 	on_a("showers")
-	var day: int = land.state.day
-	var by_roof := tank(Vector2i(14, 10), 0)
-	var alone := tank(Vector2i(24, 10), 0)
-	for cell in Plot.cells(Rect2i(17, 9, 4, 4)):
-		land.state.roofs[cell] = {}
+	id = tank(Vector2i(14, 10), Water.TANKS[0].holds - 1)
 	land.end_day()
-	t.eq(water_of(alone), Water.tank_gain(land.state.number, day, 27.0), "a trickle")
-	t.eq(water_of(by_roof), mini(Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 16.0), Water.TANK_HOLDS), "the roof's rain")
-	t.ok(water_of(by_roof) > water_of(alone) * 4, "%d against %d" % [water_of(by_roof), water_of(alone)])
+	t.eq(water_of(id), Water.TANKS[0].holds, "no more than it holds")
 
 
-func test_a_tank_finished_after_the_rain_takes_none_of_the_roofs(t) -> void:
+func test_a_joined_roof_fills_the_tank_faster(t) -> void:
+	on_a("showers")
+	var id := tank(Vector2i(14, 10), 0)
+	land.change({"do": "roof", "cells": Plot.cells(Rect2i(20, 9, 4, 4)), "what": "flat", "of": "planks", "turn": 0, "by": SAM})
+	join_all()
+	var gain := falls(27.0, 16)
+	t.ok(gain > falls(27.0) * 4, "")
+	land.end_day()
+	t.eq(water_of(id), gain, "the roof's rain")
+
+
+func test_rain_fills_as_it_falls(t) -> void:
 	var weather := on_a("showers")
-	var day: int = land.state.day
-	var spells: Array = weather.spells
-	var early := tank(Vector2i(14, 10), 0)
-	var late := tank(Vector2i(14, 13), 0, {"done_day": day, "done_hour": spells[spells.size() - 1].to})
-	for cell in Plot.cells(Rect2i(10, 10, 4, 4)):
-		land.state.roofs[cell] = {}
+	var spell: Dictionary = weather.spells[0]
+	var id := tank(Vector2i(14, 10), 0)
+	var all := falls(27.0)
+	land.state.hour = Weather.DAY_START
+	while land.state.hour < spell.to + 1.0:
+		land.state.hour += 0.25
+		land.watering.step()
+	t.ok(water_of(id) > 0, "some before the day's done")
+	land.state.hour = 27.0
 	land.end_day()
-	t.eq(water_of(late), 0, "")
-	t.eq(water_of(early), mini(Water.tank_gain(land.state.number, day, 27.0, Weather.DAY_START, null, 16.0), Water.TANK_HOLDS), "all the roof's")
-
-
-func test_a_late_tank_counts_rain_after_it(t) -> void:
-	var weather := on_a("showers")
-	var spells: Array = weather.spells
-	var late := tank(Vector2i(14, 10), 5, {"done_day": land.state.day, "done_hour": spells[spells.size() - 1].to})
-	var early := tank(Vector2i(18, 10), 5, {"done_day": land.state.day - 1, "done_hour": 7.0})
-	land.end_day()
-	t.eq(water_of(late), 5, "nothing fell after it was done")
-	t.eq(water_of(early), 5 + Water.tank_gain(land.state.number, land.state.day - 1, 27.0), "yesterday's counts the whole day")
+	t.eq(water_of(id), all, "and none of it twice")
 
 
 func test_rain_after_bedtime_doesnt_count(t) -> void:
@@ -170,22 +169,31 @@ func test_sprinklers(t) -> void:
 	put("sprinkler", Vector2i(20, 10))
 	ring(Vector2i(20, 10))
 	var small := tank(Vector2i(24, 10), 5)
+	join_all()
 	land.end_day()
 	for i in Water.SPRINKLES.size():
 		var soil: Dictionary = land.state.soil[Vector2i(20, 10) + Water.SPRINKLES[i]]
 		t.eq(soil.watered == day + 1, i < 5, "tile %d" % i)
 	t.eq(water_of(small), 0)
-	# With a second tank in reach, all of them.
+	# With enough, all of them, however far off the tank is.
 	on_a("clear")
 	day = land.state.day
 	put("sprinkler", Vector2i(20, 10))
 	ring(Vector2i(20, 10))
-	small = tank(Vector2i(24, 10), 5)
-	var big := tank(Vector2i(20, 14), 100)
+	var big := tank(Vector2i(40, 14), 100)
+	join_all()
 	land.end_day()
 	var all := Water.SPRINKLES.all(func(o: Vector2i) -> bool: return land.state.soil[Vector2i(20, 10) + o].watered == day + 1)
 	t.ok(all, "all 12")
-	t.eq([water_of(small), water_of(big)], [0, 93])
+	t.eq(water_of(big), 88)
+	# And none without a pipe, which the morning says.
+	on_a("clear")
+	put("sprinkler", Vector2i(20, 10))
+	ring(Vector2i(20, 10))
+	big = tank(Vector2i(24, 10), 100)
+	land.end_day()
+	t.eq(water_of(big), 100, "not joined")
+	t.ok(not land.state.report.get("not_joined", {}).is_empty(), "and the morning card says so")
 
 
 func test_sprinklers_skip_and_share(t) -> void:
@@ -204,6 +212,7 @@ func test_sprinklers_skip_and_share(t) -> void:
 	var far := Vector2i(20, 14)
 	crop(far)
 	var id := tank(Vector2i(24, 10), 50)
+	join_all()
 	land.end_day()
 	t.eq(land.state.soil[growing].watered, day + 1)
 	for cell in [ripe, dead, far]:
@@ -216,6 +225,7 @@ func test_sprinklers_skip_and_share(t) -> void:
 	put("sprinkler", Vector2i(20, 10), {"left": 2})
 	crop(growing)
 	id = tank(Vector2i(24, 10), 50)
+	join_all()
 	land.end_day()
 	t.eq(water_of(id), 50)
 	# Two overlapping sprinklers.
@@ -229,6 +239,7 @@ func test_sprinklers_skip_and_share(t) -> void:
 	for cell in cells:
 		crop(cell)
 	id = tank(Vector2i(24, 12), 100)
+	join_all()
 	land.end_day()
 	t.ok(cells.size() < 24, "they overlap")
 	t.eq(water_of(id), 100 - cells.size())
@@ -240,6 +251,7 @@ func test_sprinklers_skip_and_share(t) -> void:
 	crop(Vector2i(24, 9))
 	crop(Vector2i(20, 9))
 	id = tank(Vector2i(22, 12), 1)
+	join_all()
 	land.end_day()
 	t.eq(land.state.soil[Vector2i(24, 9)].watered, day + 1, "the first sprinkler")
 	t.ok(land.state.soil[Vector2i(20, 9)].watered < day + 1, "the second finds it dry")
@@ -252,6 +264,7 @@ func test_one_change_for_the_garden(t) -> void:
 	put("sprinkler", Vector2i(20, 10))
 	crop(Vector2i(20, 9))
 	var id := tank(Vector2i(24, 10), 10)
+	join_all()
 	land.take_changes()
 	var copy := land.state.duplicate(true)
 	land.end_day()
@@ -284,6 +297,7 @@ func test_sprinklers_read_the_morning_after(t) -> void:
 	# Dies tonight.
 	crop(Vector2i(21, 10))
 	land.state.soil[Vector2i(21, 10)].dry = Water.DIES_AT - 1
+	join_all()
 	land.end_day()
 	t.eq(land.state.soil[Vector2i(20, 9)].watered, day, "ripe tomorrow gets none")
 	var waiting: Dictionary = land.state.soil[Vector2i(19, 10)]
@@ -291,13 +305,6 @@ func test_sprinklers_read_the_morning_after(t) -> void:
 	t.ok(Garden.is_dead(land.state.soil[Vector2i(21, 10)]), "died")
 	t.ok(land.state.soil[Vector2i(21, 10)].watered < day + 1, "and gets nothing")
 	t.eq(water_of(id), 49, "only the one drink")
-
-
-func test_an_unfinished_tank_gains_nothing(t) -> void:
-	on_a("showers")
-	var id := tank(Vector2i(14, 10), 5, {"left": 2})
-	land.end_day()
-	t.eq(water_of(id), 5)
 
 
 # The can, the tank and the pond, by hand.
@@ -371,7 +378,7 @@ func test_the_can(t) -> void:
 	t.eq(water_on(SAM), 0, "it starts empty")
 	var id := starter()
 	t.eq(fill(SAM, id), "")
-	t.eq([water_of(id), water_on(SAM)], [90, 10])
+	t.eq([water_of(id), water_on(SAM)], [490, 10])
 	var cell := Vector2i(21, 6)
 	crop(cell)
 	t.eq(Farming.job(land.state, cell, CAN), "water")
@@ -412,7 +419,7 @@ func test_water_stays_with_the_person(t) -> void:
 	t.eq([water_on(SAM), water_on(JO)], [10, 0])
 	give(SAM, {CAN: 1})
 	t.eq(fill(SAM, id), Watering.CAN_FULL, "a second can holds no more")
-	t.eq([water_on(SAM), water_of(id)], [10, 90])
+	t.eq([water_on(SAM), water_of(id)], [10, 490])
 
 
 func test_water_a_row(t) -> void:
@@ -483,7 +490,8 @@ func test_pond_and_pour(t) -> void:
 	t.eq(fill(SAM, pond), "", "a pond never runs dry")
 	t.eq(water_on(SAM), 10)
 	t.eq(pour(SAM, pond), Homestead.NONSENSE, "nothing goes into a pond")
-	var tank_id := tank(Vector2i(20, 6), 0)
+	var tank_id := starter()
+	land.set_build(tank_id, {"water": 0})
 	t.eq(fill(SAM, tank_id), Watering.CAN_FULL)
 	# Tank water from here on, so it can go back in.
 	land.set_person(SAM, {"pond": 0})
@@ -493,20 +501,28 @@ func test_pond_and_pour(t) -> void:
 	t.eq(land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "poured"), [{"do": "poured", "by": SAM, "id": tank_id}], "pouring too")
 	t.eq(pour(SAM, tank_id), Watering.CAN_EMPTY)
 	land.set_build(tank_id, {"water": 0})
-	t.eq(fill(SAM, tank_id), Watering.TANK_EMPTY)
+	t.eq(fill(SAM, tank_id), "", "a dry tank still fills a can")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [0, 10, 10])
+	t.eq(pour(SAM, tank_id), Watering.NOT_FROM_TANK, "but that's no way to fill the tank")
+	land.set_person(SAM, {"water": 0, "pond": 0})
 	land.set_build(tank_id, {"water": 4})
-	t.eq(fill(SAM, tank_id), "", "what's left")
-	t.eq([water_of(tank_id), water_on(SAM)], [0, 4])
-	land.set_build(tank_id, {"water": 98})
+	t.eq(fill(SAM, tank_id), "", "what's left first")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [0, 10, 6])
+	land.set_person(SAM, {"water": 4, "pond": 0})
+	land.set_build(tank_id, {"water": 498})
 	t.eq(pour(SAM, tank_id), "", "as much as fits")
-	t.eq([water_of(tank_id), water_on(SAM)], [100, 2])
+	t.eq([water_of(tank_id), water_on(SAM)], [500, 2])
 	land.take_changes()
 	t.eq(pour(SAM, tank_id), Homestead.FULL)
 	t.eq(water_on(SAM), 2)
 	t.ok(land.take_changes().is_empty(), "and nothing when nothing's poured")
-	var unfinished := tank(Vector2i(25, 3), 50, {"left": 2})
-	t.eq(fill(SAM, unfinished), Homestead.FINISH_IT)
-	t.eq(pour(SAM, unfinished), Homestead.FINISH_IT)
+	var tap := put("garden_tap", Vector2i(24, 4))
+	land.set_person(SAM, {"water": 0, "pond": 0})
+	t.eq(fill(SAM, tap), Pipes.NOT_JOINED)
+	join_all()
+	t.eq(fill(SAM, tap), "", "a tap fills from the tank")
+	t.eq([water_of(tank_id), water_on(SAM)], [490, 10])
+	t.eq(pour(SAM, tap), Homestead.NONSENSE, "nothing goes back down a tap")
 	t.eq(fill(SAM, 999), Homestead.GONE)
 	land.stand(SAM, Vector2(30.5, 4.5))
 	t.eq(fill(SAM, starter()), Homestead.TOO_FAR)
@@ -516,33 +532,12 @@ func test_pond_and_pour(t) -> void:
 	t.eq(land.request(SAM, "pour", {"id": "x", "slot": slot_of(SAM, CAN)}), Homestead.NONSENSE)
 
 
-func test_tanks_start_empty(t) -> void:
+func test_the_tank_stays(t) -> void:
 	ready()
-	land.stand(SAM, Vector2(22.5, 4.5))
-	land.state.hour = 13.5
-	give(SAM, Things.BUILDS.tank.cost)
-	t.eq(land.request(SAM, "place", {"what": "tank", "cell": Vector2i(23, 6), "turn": 0}), "")
-	var id: int = land.state.next_id - 1
-	t.eq([water_of(id), land.state.builds[id].has("done_day")], [0, false], "not done yet")
-	for i in Things.BUILDS.tank.hits:
-		land._time += 1.0
-		land.request(SAM, "hammer", {"id": id})
-	var built: Dictionary = land.state.builds[id]
-	t.eq([built.left, built.water, built.done_day, built.done_hour], [0, 0, land.state.day, 13.5])
-	var had := {}
-	for item: String in Things.BUILDS.tank.cost:
-		had[item] = bar_count(SAM, item) + pack_count(SAM, item)
-	land.take_changes()
-	t.eq(land.request(SAM, "take_down", {"id": starter()}), "")
-	for item: String in Things.BUILDS.tank.cost:
-		var cost: int = Things.BUILDS.tank.cost[item]
-		t.eq(bar_count(SAM, item) + pack_count(SAM, item), had[item] + cost, "the starter tank gives back its %s" % item)
-	var removed := land.take_changes().filter(func(one: Dictionary) -> bool: return one.do == "removed")
-	t.eq(removed[0].gives, Things.BUILDS.tank.cost, "like any other tank")
-	land.stand(SAM, BESIDE_TANK)
-	var again := build(SAM, "tank", Water.STARTER_CELL + Vector2i(PLAYS_AT))
-	t.ok(again > 0, "built again")
-	t.eq([land.state.builds[again].left, water_of(again)], [0, 0], "and it's empty")
+	var id := starter()
+	t.eq(land.request(SAM, "take_down", {"id": id}), Water.STAYS)
+	t.ok(land.request(SAM, "place", {"what": "tank", "cell": Vector2i(26, 6), "turn": 0}) != "", "and there's only one")
+	t.eq(tanks_in(land.state).size(), 1)
 
 
 func test_the_can_ignores_rained_on_soil(t) -> void:
@@ -554,6 +549,12 @@ func test_the_can_ignores_rained_on_soil(t) -> void:
 	crop(roofed)
 	land.state.roofs[roofed] = {}
 	t.eq(Farming.job(land.state, roofed, CAN), "water", "not under a roof")
+
+
+func _no_tank(state: Dictionary) -> void:
+	for id: int in state.builds.keys():
+		if state.builds[id].what == "tank":
+			state.builds.erase(id)
 
 
 func tanks_in(state: Dictionary) -> Array:
@@ -570,7 +571,7 @@ func test_the_starter_tank(t) -> void:
 		var tanks := tanks_in(state)
 		t.eq(tanks.size(), 1, "save %d" % number)
 		var one: Dictionary = tanks[0]
-		t.eq([one.cell, one.turn, one.left, one.water, one.is_gift, one.by, state.gave_tank], [Water.STARTER_CELL, 0, 0, 100, true, "", true], "save %d" % number)
+		t.eq([one.cell, one.turn, one.left, one.water, one.is_gift, one.by], [Water.STARTER_CELL, 0, 0, 500, true, ""], "save %d" % number)
 		t.ok(is_clear_of_spots(one), "nobody arrives on it, save %d" % number)
 		# Where the first delivery would have gone without it.
 		var without: Dictionary = state.duplicate(true)
@@ -581,7 +582,7 @@ func test_the_starter_tank(t) -> void:
 	# An old save, with a boulder where it would go.
 	start([SAM])
 	var save: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
-	save.state.erase("gave_tank")
+	_no_tank(save.state)
 	save.state.wild[Water.STARTER_CELL] = "boulder"
 	var old := Homestead.new(save.state, save.today)
 	var tanks := tanks_in(old.state)
@@ -591,13 +592,13 @@ func test_the_starter_tank(t) -> void:
 	var off: Vector2i = (moved.cell - Water.STARTER_CELL).abs()
 	t.ok(maxi(off.x, off.y) <= 2, "near where it would have gone: %s" % moved.cell)
 	t.ok(is_clear_of_spots(moved), "clear of where everyone arrives")
-	t.eq([moved.water, moved.is_gift, old.state.gave_tank], [100, true, true])
+	t.eq([moved.water, moved.is_gift], [500, true])
 	var again := Homestead.new(bytes_to_var(var_to_bytes(old.saved().state)), {})
 	t.eq(tanks_in(again.state).size(), 1, "and only one, however often it's opened")
 	# One with a building where it would go.
 	start([SAM])
 	save = bytes_to_var(var_to_bytes(land.saved()))
-	save.state.erase("gave_tank")
+	_no_tank(save.state)
 	var house := Rect2i(Water.STARTER_CELL - Vector2i(2, 1), Vector2i(5, 4))
 	for cell in Plot.cells(house):
 		save.state.wild.erase(cell)
@@ -610,7 +611,7 @@ func test_the_starter_tank(t) -> void:
 	# One with a wall planned between two of the tank's tiles.
 	start([SAM])
 	save = bytes_to_var(var_to_bytes(land.saved()))
-	save.state.erase("gave_tank")
+	_no_tank(save.state)
 	var inner := Edges.between(Water.STARTER_CELL, Water.STARTER_CELL + Vector2i.RIGHT)
 	save.state.plans[inner] = {"what": "timber_wall", "by": SAM}
 	old = Homestead.new(save.state, save.today)
@@ -621,7 +622,7 @@ func test_the_starter_tank(t) -> void:
 	# One with a dug bed where it would go.
 	start([SAM])
 	save = bytes_to_var(var_to_bytes(land.saved()))
-	save.state.erase("gave_tank")
+	_no_tank(save.state)
 	save.state.soil[Water.STARTER_CELL] = Garden.BARE.duplicate()
 	old = Homestead.new(save.state, save.today)
 	tanks = tanks_in(old.state)
@@ -650,7 +651,8 @@ func test_pond_water_stays_out_of_tanks(t) -> void:
 	land.stand(SAM, Vector2(22.5, 4.5))
 	with_can(SAM, 4)
 	var pond := put("pond", Vector2i(23, 6))
-	var tank_id := tank(Vector2i(20, 6), 0)
+	var tank_id := starter()
+	land.set_build(tank_id, {"water": 0})
 	t.eq(fill(SAM, pond), "")
 	t.eq([water_on(SAM), pond_on(SAM)], [10, 6], "4 from a tank and 6 from the pond")
 	crop(Vector2i(21, 4))
@@ -659,12 +661,12 @@ func test_pond_water_stays_out_of_tanks(t) -> void:
 	t.eq(pour(SAM, tank_id), "", "only the tank water goes back in")
 	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [4, 5, 5])
 	land.take_changes()
-	t.eq(pour(SAM, tank_id), Watering.POND_WATER)
+	t.eq(pour(SAM, tank_id), Watering.NOT_FROM_TANK)
 	t.ok(land.take_changes().is_empty(), "nothing changes")
-	t.eq(fill(SAM, tank_id), "", "tank water on top of pond water")
-	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [0, 9, 5])
+	t.eq(fill(SAM, tank_id), "", "tank water on top of pond water, and the last of it from nowhere")
+	t.eq([water_of(tank_id), water_on(SAM), pond_on(SAM)], [0, 10, 6])
 	var cells := []
-	for x in range(18, 23):
+	for x in range(18, 24):
 		crop(Vector2i(x, 2))
 		cells.append(Vector2i(x, 2))
 	t.eq(land.request(SAM, "water_row", {"slot": slot_of(SAM, CAN), "cells": cells}), "")
@@ -714,11 +716,11 @@ func test_forced_weather_waters_and_fills(t) -> void:
 	crop(TILE)
 	land.state.soil[TILE].dry = 2
 	var low := tank(Vector2i(14, 10), 10)
-	for cell in Plot.cells(Rect2i(17, 9, 4, 4)):
-		land.state.roofs[cell] = {}
+	land.change({"do": "roof", "cells": Plot.cells(Rect2i(17, 9, 4, 4)), "what": "flat", "of": "planks", "turn": 0, "by": SAM})
+	join_all()
 	land.end_day()
 	t.eq(land.state.soil[TILE].dry, 0, "the storm watered it")
-	t.eq(water_of(low), 100, "and filled the tank, off the roof beside it")
+	t.eq(water_of(low), 10 + 15 * 2 * 9, "and filled the tank, off the roof joined to it")
 
 
 func test_forced_clear_stops_the_rain(t) -> void:

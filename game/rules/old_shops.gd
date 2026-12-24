@@ -11,9 +11,9 @@ const BOXES_NOW := "Each shop that sold from the road sign has an honesty box no
 const NO_ROOM_FOR_A_BOX := "No room for an honesty box in %s. Its wood is on the pallet by the sign."
 const ONE_SIGN_OWED := "There's one road sign now. The others came down."
 const NO_ROOM_FOR_A_BOX_OWED := "No room for an honesty box in %s."
-const SOME_DOWN := "Some of what was owed from the old signs is on a pallet by the highway now. The rest goes down once there's space."
+const SOME_DOWN := "Some of what was owed to you is on a pallet by the highway now. The rest goes down once there's space."
 const NO_ROOM_FOR_A_PALLET := "No room for a pallet by the highway. What's owed goes down once there's space."
-const OWED_DOWN := "What was owed from the old signs is on a pallet by the highway now."
+const OWED_DOWN := "What was owed to you is on a pallet by the highway now."
 const NO_ROOM_FOR_A_CRATE := "Put a crate in %s to sell %s"
 const SIGN := "sign"
 # Where the pallet goes when there's no sign: along the road's middle.
@@ -199,6 +199,12 @@ static func _put_on_a_pallet(state: Dictionary, goods: Dictionary, x: float, put
 	owed.merge(left)
 	if owed.is_empty():
 		state.erase("owed_goods")
+
+
+# Gives back what something cost, on a pallet by the highway, or as soon as there's room for one.
+static func owe(state: Dictionary, goods: Dictionary) -> void:
+	_put_on_a_pallet(state, goods, Plot.SIZE.x * ROAD_MIDDLE, applied(state))
+	Zones.builds_changed()
 
 
 # On a later load or morning: whatever couldn't be put down at the conversion, for want of room, goes down if there's room now.
