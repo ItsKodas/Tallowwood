@@ -501,6 +501,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 		for fire in one.fires:
 			fire.emitting = is_fire_time
 		one.glow.visible = brightness > 0.1 and _shows_halo(one)
+		_keep_behind_walls(one.glow)
 		if brightness > 0.1:
 			one.lit = brightness
 		# A flame's halo flickers with its light.
@@ -535,6 +536,7 @@ static func _show_furnace(one: Dictionary, now: float) -> void:
 	var is_lit: bool = one.build.left <= 0 and not Smelting.pot(one.build).is_empty()
 	one.fire.visible = is_lit
 	# A halo shows through what's in front of it, so one with its back to me has none.
+	_keep_behind_walls(one.fire_glow)
 	one.fire_glow.visible = is_lit and (one.node.basis * Vector3.FORWARD).dot(Iso.camera_basis().z) > 0.1
 	one.furnace_smoke.emitting = is_lit
 	var cooling := MetalLook.cooling(one.build, now) if one.build.left <= 0 else []
@@ -647,11 +649,16 @@ func _off_sill(one: Dictionary, at: Vector3) -> Vector3:
 	return at
 
 
+# In first person a wall hides the halo behind it. From the camera I play with, _shows_halo says which are seen.
+static func _keep_behind_walls(glow: MeshInstance3D) -> void:
+	(glow.material_override as StandardMaterial3D).no_depth_test = Iso.eyes == null
+
+
 # Halos draw over everything, so one under a roof only shows once I can see in, and one on a wall only from its side of it, while
 # the wall's up.
 # On a windowsill it shows from both sides.
 func _shows_halo(one: Dictionary) -> bool:
-	if one.build.has("ledge"):
+	if one.build.has("ledge") or Iso.eyes != null:
 		return true
 	if not can_see_in.call(Vector2i(Plot.middle_of(one.build).floor())):
 		return false

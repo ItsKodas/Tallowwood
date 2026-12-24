@@ -33,6 +33,12 @@ const float LOOKS_FROM = 0.3;
 void vertex() {
 	// How many pixels a unit is. Up is down on some of what it draws to.
 	vec2 each = vec2(PROJECTION_MATRIX[0][0], PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE * 0.5;
+	// In first person things are bigger the nearer they are, and up close the drawing's dots have to be more than a pixel each.
+	float dot_size = 1.0;
+	if (PROJECTION_MATRIX[2][3] != 0.0) {
+		each /= max(-(MODELVIEW_MATRIX * vec4(middle, 1.0)).z, 0.05);
+		dot_size = max(round(face_width * abs(each.x) / 14.0), 1.0);
+	}
 	float wide = face_width * each.x;
 	float drawing = wide >= starts.w ? 3.0 : wide >= starts.z ? 2.0 : wide >= starts.y ? 1.0 : 0.0;
 	float to_front = abs((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).z) / length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
@@ -60,7 +66,7 @@ void vertex() {
 		corner.x = UV2.y > 0.5 ? 1.0 - from_nose : from_nose;
 	}
 	vec4 deep = PROJECTION_MATRIX * vec4(here.xy, here.z + STANDS_OUT, 1.0);
-	POSITION = vec4(((pixel + corner * sign(each)) / VIEWPORT_SIZE * 2.0 - 1.0) * deep.w, deep.zw);
+	POSITION = vec4(((pixel + corner * dot_size * sign(each)) / VIEWPORT_SIZE * 2.0 - 1.0) * deep.w, deep.zw);
 	if (abs(UV2.x - drawing) > 0.1 || view_normal.z < SEEN) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	}

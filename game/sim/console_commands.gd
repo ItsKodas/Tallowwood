@@ -32,6 +32,12 @@ const LIST := {
 	"xray": {"says": "Shows you everything hidden in the mine's rock, or hides it again", "takes": []},
 	"preset": {"says": "Opens a test stop part way through the game, or lists them", "takes": [[]], "needs": 0, "hint": "<name>"},
 }
+# A little extra for whoever knows about it: first person. The owner wants it listed nowhere, so it's kept out of LIST, and so out of help and
+# what Tab fills in. Leave it out of the changelog, the website and the docs as well.
+const HIDDEN := "fpv"
+# Whether it's on. Only on this PC, and MyEyes shows it.
+static var is_first_person := false
+
 # Other names a command goes by. Tab and help only give the first.
 const ALSO := {"tallowwood": "town"}
 # The ones that need no game, for the title screen.
@@ -82,6 +88,9 @@ const BACK_HOME := "You're back at the stop."
 const ALL_HOME := "Brought %s back to the stop."
 const NONE_IN := "Nobody's in town or at the mine."
 const ALREADY_HOME := "You're at the stop already."
+const FIRST_PERSON_ON := "You're looking through your own eyes. Close this, then look with the mouse and walk as usual. Type fpv again to go back."
+const FIRST_PERSON_OFF := "The camera's back."
+const ONLY_AT_STOP := "That only works at the stop."
 const XRAY_ON := "Showing what's in the mine's rock, down there and on your map (M). Only you see it. Type xray again to hide it."
 const XRAY_LINE := "%s: %d"
 const XRAY_MORE := "That's all there is near where people have been. There's more further in, made as you get there."
@@ -97,6 +106,13 @@ const WEATHER_SET := {
 }
 
 
+static func _switch_eyes(world: Homestead, me: String) -> String:
+	if not is_first_person and Homestead.where_of(world.state, me) != Town.STOP:
+		return ONLY_AT_STOP
+	is_first_person = not is_first_person
+	return FIRST_PERSON_ON if is_first_person else FIRST_PERSON_OFF
+
+
 # What the host, me, typed, run on the world, or on the title screen with no world. Gives what to say back, a line at a time. opens is what
 # opens a preset, given its name, and says how it went.
 static func run(world: Homestead, line: String, me := "", opens := Callable()) -> String:
@@ -105,6 +121,8 @@ static func run(world: Homestead, line: String, me := "", opens := Callable()) -
 		return ""
 	words[0] = ALSO.get(words[0], words[0])
 	var name: String = words[0]
+	if name == HIDDEN and words.size() == 1 and world != null:
+		return _switch_eyes(world, me)
 	if not LIST.has(name):
 		return UNKNOWN % name
 	if world == null and not name in AT_TITLE:
