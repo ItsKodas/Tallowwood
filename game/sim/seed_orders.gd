@@ -2,7 +2,7 @@ class_name SeedOrders
 extends RefCounted
 
 # Staff ringing Dot's when seeds run low, on the host, if we've said they may (state.orders_seeds, a tick in the Farming app).
-# Only while somebody here would plant them and there are tiles for them. One order of theirs is out at a time, standard, by the
+# Only while somebody here would plant them, there are tiles for them that can be got to, and there's water for them. One order of theirs is out at a time, standard, by the
 # same rules as ours (Orders.order), and never for more than half of what's left after tonight's wages. If one of us cancels
 # it, they leave it till tomorrow (today.no_seed_orders).
 
@@ -35,7 +35,9 @@ func step(seconds: float) -> void:
 	if home.today.get("no_seed_orders", false) or home.state.orders.values().any(is_theirs) or Orders.counted(home.state) >= Pages.MOST_ORDERS:
 		return
 	home.staff._planned = true
-	var rates := seeds_a_day(home.state)
+	if not _has_water(home.state):
+		return
+	var rates := seeds_a_day(home.state, _tiles())
 	var have := _have()
 	if rates.keys().any(func(seed): return have.get(seed, 0) < rates[seed] * LOW):
 		var goods := _affords(rates, have)
@@ -47,23 +49,56 @@ static func is_theirs(order: Dictionary) -> bool:
 	return order.get("staff", false) == true
 
 
-# {seed: how many a day} staff get through: for what's needed (Planting.needed), where there are tiles for it, or for keeping the
-# fields set to that crop full, whichever's more, as what a field grows is used too.
-static func seeds_a_day(state: Dictionary) -> Dictionary:
+# Staff plant nothing with no water, so nothing's ordered with every tank empty and no pond. It's looked at again every LOOKS_EVERY,
+# so orders go on as soon as there's some, and they keep LOW days of seeds, so a dry spell of a day or so makes no difference.
+static func _has_water(state: Dictionary) -> bool:
+	return state.builds.values().any(func(build): return build.get("left", 0) <= 0 and (build.what == "pond" or build.what == "tank" and build.get("water", 0) > 0))
+
+
+# {seed: how many a day} staff get through. tiles is _tiles. The fields set to a crop are kept full of it. What's needed on top of
+# what they grow (Planting.needed) goes in the rest, the shortest first, as far as those tiles stretch.
+static func seeds_a_day(state: Dictionary, tiles: Dictionary) -> Dictionary:
 	var out := {}
-	var tiles := _tiles(state)
+	var wants := {}
 	var needed := Planting.needed(state) if tiles.has("") else {}
 	for crop: String in Things.CROPS:
 		var kind: Dictionary = Things.CROPS[crop]
-		var times: int = kind.get("times", 1)
-		var rate := maxf(needed.get(crop, 0.0) / (kind.gives * times), float(tiles.get(crop, 0)) / (kind.days + kind.get("again", 0) * (times - 1)))
-		if rate > 0.0 and Unlocks.is_item_open(state, kind.seed):
+		if not Unlocks.is_item_open(state, kind.seed):
+			continue
+		var rate := float(tiles.get(crop, 0)) / _days_in(crop)
+		if rate > 0.0:
 			out[kind.seed] = rate
+		var more: float = needed.get(crop, 0.0) / (kind.gives * kind.get("times", 1)) - rate
+		if more > 0.0:
+			wants[crop] = more
+	var free: float = tiles.get("", 0)
+	var short := Planting.short(state, Planting.stock(state).crops) if not wants.is_empty() else {}
+	while free > 0.0 and not wants.is_empty():
+		var among := {}
+		for crop: String in wants:
+			if short.has(crop):
+				among[crop] = short[crop]
+		var next := Planting.shortest(among)
+		# With none short just now, they're in the order they're listed.
+		var crop: String = next if next != "" else wants.keys()[0]
+		var takes := minf(wants[crop] * _days_in(crop), free)
+		var seed: String = Things.CROPS[crop].seed
+		out[seed] = out.get(seed, 0.0) + takes / _days_in(crop)
+		free -= takes
+		wants.erase(crop)
 	return out
 
 
-# {crop: tiles} somebody on staff would plant with it, and under "" those for whatever's needed, whatever's in them now.
-static func _tiles(state: Dictionary) -> Dictionary:
+# How long one has its tile to itself, from planting to its last picking.
+static func _days_in(crop: String) -> int:
+	var kind: Dictionary = Things.CROPS[crop]
+	return kind.days + kind.get("again", 0) * (kind.get("times", 1) - 1)
+
+
+# {crop: tiles} somebody on staff would plant with it, and under "" those for whatever's needed, whatever's in them now. Not
+# those walled off from the road, where staff come from.
+func _tiles() -> Dictionary:
+	var state := _home().state
 	var hands: Array = state.get("staff", {}).values().filter(func(one): return one.job in ["farmhand", "needed"])
 	var out := {}
 	if hands.is_empty():
@@ -71,7 +106,10 @@ static func _tiles(state: Dictionary) -> Dictionary:
 	var fields := Paddocks.lookup(state)
 	var zones := Zones.lookup(state)
 	var planned := Planting.planned_cells(state)
-	var is_worked := func(cell: Vector2i) -> bool: return hands.any(func(one): return Farmhands.works(one, Staff.works_in(state, one), cell, fields, zones))
+	var farm := _home().staff.farm
+	var part := farm.part_at(Vector2i(Plot.SIZE.x / 2, -1))
+	var is_worked := func(cell: Vector2i) -> bool:
+		return farm.is_in_part(cell, part) and hands.any(func(one): return Farmhands.works(one, Staff.works_in(state, one), cell, fields, zones))
 	for cell: Vector2i in state.soil:
 		if not fields.has(cell) and is_worked.call(cell):
 			out[""] = out.get("", 0) + 1
@@ -82,13 +120,19 @@ static func _tiles(state: Dictionary) -> Dictionary:
 	return out
 
 
-# {seed: many} there are, or will be: in storage, on pallets, in staff's hands and on any order that's coming.
+# {seed: many} there are, or will be: in storage, on pallets, in staff's hands, in storage someone's carrying, and on any order
+# that's coming.
 func _have() -> Dictionary:
 	var home := _home()
 	var out := Planting.seeds_in(home.state)
 	for walker: Dictionary in home.staff.walkers:
 		for load: Dictionary in walker.get("seeds", []):
 			out[load.item] = out.get(load.item, 0) + load.many
+	# Planting.seeds_in leaves these out, as nobody can take from them for now.
+	for id: int in home.state.get("carrying", {}).values():
+		for slot: Variant in home.state.builds.get(id, {}).get("slots", []):
+			if slot != null and slot.item in Things.SEEDS:
+				out[slot.item] = out.get(slot.item, 0) + slot.count
 	for order: Dictionary in home.state.orders.values():
 		for item: String in order.goods:
 			if item in Things.SEEDS:

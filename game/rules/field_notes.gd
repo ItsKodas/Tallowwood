@@ -139,19 +139,10 @@ static func _why_dry(state: Dictionary) -> String:
 	return why
 
 
-# How many of its tiles staff can't dig until something's cleared, as Farming.why_not_till has it.
+# How many of its tiles staff can't dig until something's cleared. They cut long grass themselves: see Planting.can_dig.
 static func tiles_to_clear(state: Dictionary, field: Dictionary) -> int:
-	# It looks through every build and planned move for each tile, so what those cover is worked out once, here, and it's
-	# asked about the rest.
-	var covered := {}
-	for build: Dictionary in state.builds.values():
-		if not Tops.rides(build):
-			for cell: Vector2i in Plot.cells_of(build):
-				covered[cell] = true
-	var held := Shifts.holds(state)
-	var rest := state.merged({"builds": {}, "moves": {}}, true)
-	return field.cells.keys().filter(func(cell): return not state.soil.has(cell) \
-		and (covered.has(cell) or Shifts.is_held_cell(held, cell) or Farming.why_not_till(rest, cell) != "")).size()
+	var planned := Planting.planned_cells(state)
+	return field.cells.keys().filter(func(cell): return not state.soil.has(cell) and not Planting.can_dig(state, cell, planned)).size()
 
 
 # What's growing there, and what's going to be.

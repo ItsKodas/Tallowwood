@@ -213,7 +213,7 @@ static func look_of(cell: Vector2i, soil: Dictionary) -> int:
 
 
 static func _worn_at(cell: Vector2i, soil: Dictionary) -> int:
-	return soil[cell].get("worn", Garden.FRESH)
+	return soil.get(cell, {}).get("worn", Garden.FRESH)
 
 
 # The rows on a tile of soil. They run along the road, so tiles side by side make one long one. Where the soil stops, the

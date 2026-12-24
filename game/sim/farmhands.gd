@@ -42,6 +42,9 @@ var _skips := {}
 var _full := {}
 # What there is to plant, or {} before the first look: see _look.
 var _plan := {}
+# Obstacles.parts, and what was in the way when it was worked out.
+var _parts := {}
+var _parts_with: Obstacles = null
 
 
 func _init(land: Homestead) -> void:
@@ -226,8 +229,8 @@ func _taken(walker: Dictionary) -> Dictionary:
 
 
 # The tiles they work that want water, and (with picks) those ripe to pick, nearest first: [dry, ripe], in one look
-# through the soil. Those another farmhand's going to and those left out for a while are left out. So are the ones planted
-# today, while they've seeds in hand: they plant the lot, then water it.
+# through the soil. Those another farmhand's going to, those left out for a while and those walled off are left out. So are
+# the ones planted today, while they've seeds in hand: they plant the lot, then water it.
 # With only_room, a ripe one nowhere has room for is left out too.
 func _crops(walker: Dictionary, one: Dictionary, zone: int, picks: bool, only_room := false) -> Array:
 	var home := _home()
@@ -237,13 +240,14 @@ func _crops(walker: Dictionary, one: Dictionary, zone: int, picks: bool, only_ro
 	var zones := Zones.lookup(state)
 	var is_planting := walker.has("seeds")
 	var rained := Water.has_rained(state.number, state.day, state.hour, Weather.forced_in(state))
+	var part := part_at(Vector2i(walker.at.floor()))
 	var dry := []
 	var ripe := []
 	var has_room := {}
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
 		var what: String = soil.what
-		if what == "" or taken.has(cell) or _is_skipped(walker, cell) or not works(one, zone, cell, fields, zones):
+		if what == "" or taken.has(cell) or _is_skipped(walker, cell) or not works(one, zone, cell, fields, zones) or not is_in_part(cell, part):
 			continue
 		if picks and Garden.is_ripe(soil, state.day):
 			if only_room and not has_room.has(what):
@@ -323,7 +327,29 @@ static func _take(walker: Dictionary, item: String, many: int, cell: Vector2i) -
 	walker.loads.append({"item": item, "many": many, "from": 0, "cell": cell})
 
 
-# Off to the first of these tiles there's a way to, to stand on it or beside it.
+# Which part of the land this tile's in (Obstacles.parts), or 0 if there's no telling. Someone standing in something is in the part
+# they can step out to.
+func part_at(cell: Vector2i) -> int:
+	var blocked := _home().in_the_way()
+	if blocked != _parts_with:
+		# What's in the way is made afresh whenever anything wild goes, even long grass, which was never in it.
+		if _parts_with == null or [blocked.cells, blocked.grown, blocked.edges, blocked.shut] != [_parts_with.cells, _parts_with.grown, _parts_with.edges, _parts_with.shut]:
+			_parts = blocked.parts()
+		_parts_with = blocked
+	if _parts.has(cell):
+		return _parts[cell]
+	for side in Plot.SIDES:
+		if _parts.has(cell + side) and blocked.is_open(cell, cell + side):
+			return _parts[cell + side]
+	return 0
+
+
+# Whether a tile's in that part, so there's a way to it that nothing but a parked car could close. As part_at has just left it.
+func is_in_part(cell: Vector2i, part: int) -> bool:
+	return part == 0 or _parts.get(cell, part) == part
+
+
+# Off to the first of these tiles there's a way to, to stand on it or beside it, with no wall between.
 func _walk_to_tile(walker: Dictionary, cells: Array) -> bool:
 	var blocked := _home().in_the_way()
 	var from := Vector2i(walker.at.floor())
@@ -331,7 +357,7 @@ func _walk_to_tile(walker: Dictionary, cells: Array) -> bool:
 		var goals := {}
 		for off: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var next: Vector2i = cell + off
-			if Plot.can_walk_on(next) and not blocked.is_taken(next):
+			if Plot.can_walk_on(next) and not blocked.is_taken(next) and (next == cell or blocked.is_open(next, cell)):
 				goals[next] = true
 		var way: Variant = Plot.way(from, goals, blocked)
 		if way == null or way.is_empty():
@@ -345,32 +371,41 @@ func _walk_to_tile(walker: Dictionary, cells: Array) -> bool:
 # Planting.
 
 # What there is to plant, worked out for everyone at most every LOOKS_EVERY, as this step's slow look (Staff._planned), and kept
-# up to date by whoever plants in between. Gives false while there's none, and someone's had this step's.
+# up to date by whoever plants in between. Once a field changes it's worked out again at once, whoever's looked. Gives false while
+# there's none, and someone's had this step's.
+#   fields: Paddocks.lookup, which is a new one whenever a field changes
 #   short: {crop: {need, lacks}}, as Planting.short
 #   spots: {cell: crop} for every tile that could be planted now, or once it's hoed: the crop a field has for it, or "" for
 #     whatever's short. None in a field set to Leave it, dug or cleared by one of us today, or with a move planned on it
 #   dead: {cell: true} for what's to be cleared
 #   seeds: {id: {seed: many}}, where there are any
-#   water: the tanks with water in them, and the ponds
+#   water: {id: {part: true}}: the tanks with water in them, and the ponds, with the parts of the land they can be got at from
 func _look() -> bool:
 	var home := _home()
-	if not _plan.is_empty() and _clock < _plan.again_at:
-		return true
-	if home.staff._planned:
-		return not _plan.is_empty()
-	home.staff._planned = true
 	var state := home.state
+	var fields := Paddocks.lookup(state)
+	if not _plan.is_empty() and is_same(_plan.fields, fields):
+		if _clock < _plan.again_at:
+			return true
+		if home.staff._planned:
+			return true
+	elif _plan.is_empty() and home.staff._planned:
+		return false
+	home.staff._planned = true
 	var stock := Planting.stock(state)
 	# What's in their arms isn't in storage yet, but it will be.
 	for walker: Dictionary in home.staff.walkers:
 		for load: Dictionary in walker.get("loads", []):
 			stock.crops[load.item] = stock.crops.get(load.item, 0) + load.many
-	_plan = {"again_at": _clock + LOOKS_EVERY, "short": Planting.short(state, stock.crops), "spots": {}, "dead": {}, "seeds": stock.seeds, "water": []}
+	_plan = {"again_at": _clock + LOOKS_EVERY, "short": Planting.short(state, stock.crops), "spots": {}, "dead": {}, "seeds": stock.seeds, "water": {}, "fields": fields}
+	var blocked := home.in_the_way()
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
 		if build.what in ["tank", "pond"] and build.get("left", 0) <= 0 and (build.what == "pond" or build.get("water", 0) > 0):
-			_plan.water.append(id)
-	var fields := Paddocks.lookup(state)
+			var from := {}
+			for cell: Vector2i in Trips.beside(build, blocked):
+				from[part_at(cell)] = true
+			_plan.water[id] = from
 	var planned := Planting.planned_cells(state)
 	for cell: Vector2i in state.soil:
 		var soil: Dictionary = state.soil[cell]
@@ -396,11 +431,14 @@ func _plant(walker: Dictionary, one: Dictionary, zone: int) -> bool:
 	var fields := Paddocks.lookup(state)
 	var zones := Zones.lookup(state)
 	var taken := _taken(walker)
+	# Nothing's fetched for a tile they can't get to.
+	var part := part_at(Vector2i(walker.at.floor()))
 	var is_mine := func(cell: Vector2i) -> bool:
-		return works(one, zone, cell, fields, zones) and not taken.has(cell) and not _is_skipped(walker, cell)
+		return is_in_part(cell, part) and works(one, zone, cell, fields, zones) and not taken.has(cell) and not _is_skipped(walker, cell)
 	if _clear_dead(walker, _plan.dead.keys().filter(is_mine)):
 		return true
-	var spots: Array = _plan.spots.keys().filter(is_mine) if _plan.water.any(func(id): return not _is_skipped(walker, id)) else []
+	var has_water: bool = _plan.water.keys().any(func(id): return (part == 0 or _plan.water[id].has(part)) and not _is_skipped(walker, id))
+	var spots: Array = _plan.spots.keys().filter(is_mine) if has_water else []
 	if walker.has("seeds"):
 		if _sow(walker, spots):
 			return true
@@ -427,7 +465,7 @@ func _clear_dead(walker: Dictionary, cells: Array) -> bool:
 
 
 # The nearest tile that takes what's in their hand is planted, or hoed first. Those for whatever's short take the shortest of
-# what they hold, and are used where they're already dug before any new ground is.
+# what they hold, and are used where they're already dug before any new ground is. Gives false once there's none left to try.
 func _sow(walker: Dictionary, spots: Array) -> bool:
 	var home := _home()
 	var state := home.state
@@ -476,7 +514,9 @@ func _sow(walker: Dictionary, spots: Array) -> bool:
 			_plan.short[crop].lacks -= Planting.gives_in_time(crop, state.day)
 		_did(walker, cell, "plant", crop, PLANTS_IN)
 		return true
-	return _walk_to_tile(walker, cells.filter(func(cell): return _plan.spots.has(cell)))
+	cells = cells.filter(func(cell): return _plan.spots.has(cell))
+	# With no way to the nearest few, such as past a parked car, they keep the seeds and try the rest next step.
+	return _walk_to_tile(walker, cells) or cells.any(func(cell): return not _is_skipped(walker, cell))
 
 
 # Whether a tile that could be planted at the last look still can.

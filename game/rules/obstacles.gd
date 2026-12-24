@@ -141,6 +141,31 @@ func explored(reached: Dictionary) -> void:
 	_explored.append(reached)
 
 
+# {cell: number}: which part of the land each tile is in. Anyone can walk between two with the same number, and nobody between
+# two that differ. Cars come and go all day, so they're left out. It's one look over the whole land: see Farmhands._parts.
+func parts() -> Dictionary:
+	var out := {}
+	var part := 0
+	var land := Rect2i(0, -Plot.VERGE, Plot.SIZE.x, Plot.SIZE.y + Plot.VERGE)
+	for start: Vector2i in Plot.cells(land):
+		if out.has(start) or cells.has(start) or grown.has(start):
+			continue
+		part += 1
+		out[start] = part
+		var next: Array[Vector2i] = [start]
+		while not next.is_empty():
+			var cell: Vector2i = next.pop_back()
+			for side: Vector2i in Plot.SIDES:
+				var beside := cell + side
+				if out.has(beside) or cells.has(beside) or grown.has(beside) or not land.has_point(beside):
+					continue
+				var edge := Edges.between(cell, beside)
+				if not edges.has(edge) and not shut.has(edge):
+					out[beside] = part
+					next.append(beside)
+	return out
+
+
 func _sizes() -> Array:
 	return [cells.size(), edges.size(), grown.size(), covered.size(), shut.size(), _cars_changed]
 
