@@ -2931,7 +2931,11 @@ func hook_at_pointer() -> Variant:
 	var best: Variant = null
 	var nearest := maxf(HOOK_GRACE * _screen.unit(), LEAST_GRACE)
 	for hook in hooks_in_reach(SEES_HOOKS_WITHIN):
-		var far := _screen.on_screen(hook_spot(Session.state, hook)).distance_to(_pointer)
+		var spot := hook_spot(Session.state, hook)
+		var far := _screen.on_screen(spot).distance_to(_pointer)
+		# A wall that's dropped out of the way counts from what's left of it as well, as its hook's up in empty air.
+		if hook is Vector2i and _houses.is_clear(hook):
+			far = minf(far, _screen.on_screen(Vector3(spot.x, PieceLook.LOW, spot.z)).distance_to(_pointer))
 		if far < nearest:
 			best = hook
 			nearest = far

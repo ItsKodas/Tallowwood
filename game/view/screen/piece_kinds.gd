@@ -2,7 +2,7 @@ class_name PieceKinds
 extends RefCounted
 
 # The Building tab shows one card for each shape, and each shape comes in a few kinds (its materials). This holds which
-# shapes there are, which kinds each has in the order C cycles them, and which kind I last picked for each.
+# shapes there are, which kinds each has in the order Tab cycles them, and which kind I last picked for each.
 
 const SHAPES := [
 	{"name": "Floor", "kinds": ["timber_floor", "stone_floor"]},

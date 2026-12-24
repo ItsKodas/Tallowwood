@@ -12,7 +12,7 @@ const DOORWAY := 0.15
 const CORNERS: Array[Vector2] = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 # How many seconds it takes for the roof and the walls in front to go as I come in, and to come back.
 const DARKENS_IN := 0.55
-# Where I'm taken to be while every building's open: nowhere, so no room closes round me.
+# Where I'm taken to be looking straight down, or choosing a roof in build mode: nowhere, so no room closes round me.
 const NOWHERE := Vector2(-99.0, -99.0)
 const LIGHTENS_IN := 0.7
 # How much of the sun and of the sky comes in at each window, and as bright as it ever makes a room.
@@ -239,8 +239,11 @@ func step(seconds: float, me: Vector2, people: Array, daylight := {}) -> void:
 		_my_cell = cell
 		if _is_old or not _my_building.has(cell):
 			var was := _my_building
-			_my_building = building_around(cell)
-			_is_old = _is_old or was != _my_building
+			var now := building_around(cell)
+			# Kept as it was if it's the same tiles, so _open_yard needn't compare two alike each frame.
+			if was != now:
+				_my_building = now
+				_is_old = true
 	_open_yard(seconds)
 	if _is_old:
 		_is_old = false
@@ -514,9 +517,12 @@ func can_point_at_wall(edge: Vector2i) -> bool:
 	return is_roofed == [false, false] or is_roofed != [true, true] and hides(edge, roofs)
 
 
+# As it stands: short where it's dropped out of the way.
 func mesh_at(at: Vector2i) -> Mesh:
-	var one: Dictionary = _state.plans[at] if _state.plans.has(at) else _state.walls[at]
-	return PieceLook.mesh(one.what, _joins(at, one.what))
+	var is_plan: bool = _state.plans.has(at)
+	var one: Dictionary = _state.plans[at] if is_plan else _state.walls[at]
+	var is_low := is_low_plan(at) if is_plan else is_clear(at) and PieceLook.drops(one.what)
+	return PieceLook.mesh(one.what, _joins(at, one.what), PieceLook.STAYS, is_low)
 
 
 # A finished window or door joins up with finished ones, and a planned one with those too.

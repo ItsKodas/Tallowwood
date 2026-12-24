@@ -24,6 +24,10 @@ version, and the title screen says which one you've got.
 - Tab switches between kinds of wall, floor and window while you're building, in place of C. If you've put another build
   mode key on Tab, it stays on C.
 
+**Starting out**
+
+- The guide says Shift + click to send a stack between your backpack and hotbar, as most games do. Ctrl + click still works.
+
 ## 0.13.0 (23 December 2026)
 
 Something to sell while your first crops grow, food that keeps longer, and fixes from the first day of 0.12.0.

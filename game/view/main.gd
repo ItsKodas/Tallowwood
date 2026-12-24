@@ -327,7 +327,7 @@ func _ready() -> void:
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
-	# A chip clicked for the shape I'm drawing changes it in my hand as well, as C does.
+	# A chip clicked for the shape I'm drawing changes it in my hand as well, as Tab does.
 	tray.kind_chosen.connect(func(piece: String):
 		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
 			hands.swap_piece(piece))
