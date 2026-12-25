@@ -2,9 +2,9 @@ class_name GloomBar
 extends Control
 
 # How much the dark of the mine has got to me, in a small bar over the hotbar, only while there's any to show. It fills as it gets worse, and
-# goes the gold of a lantern while a light's clearing it. It says so twice as well: how to fix it, and before I pass out.
+# has a lantern on it and goes its gold while a light's clearing it. It says as it's got this bad, too, for Main to put into words.
 
-signal warned(words: String, is_last: bool)
+signal reached(mark: float)
 
 const PARTS := 12
 # In chunky pixels.
@@ -12,6 +12,7 @@ const PART := Vector2(4.0, 5.0)
 const BETWEEN := 1.0
 const PAD := 3.0
 const ICON := "heavy_eye"
+const CLEARS_ICON := "small_lantern"
 const EMPTY := Color("463d5c")
 const GROWS := Color("a695dd")
 const STUMBLES := Color("ef9a4a")
@@ -21,18 +22,20 @@ const CLEARS := Color("ffd45c")
 const SHOWS_FROM := 0.1
 # How quickly it goes to what I was last told, a second. As quick as a lantern clears it, so it's never behind.
 const EASES := 1.0 / Gloom.CLEARS_IN
-# Better than this again, and the last warning's there for another time.
-const SAFE_AGAIN := 0.6
+const MARKS: Array[float] = [Gloom.FEELS_FROM, Gloom.STUMBLES_FROM, Gloom.WARNS_AT]
+# This much better than a mark again, and it's there for another time. The first's only ever once a game.
+const SAFE_AGAIN := 0.25
 # A last warning blinks this often a second.
 const BLINKS := 2.0
 
 # How bad it is, as shown.
 var level := 0.0
 
-var _to := 0.0
+var _is_clearing := false
 var _since := 0.0
-var _has_said_first := false
-var _has_warned := false
+# The worst of the marks I've been told of, or 0.
+var _told := 0.0
+var _has_felt := false
 var _drew := []
 
 
@@ -43,38 +46,57 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-func step(seconds: float, to: float) -> void:
-	_to = to
+# to is what the host last said. is_in_light is whether I'm out of the dark where I stand, by the same rule as the host's.
+func step(seconds: float, to: float, is_in_light: bool) -> void:
 	_since += seconds
 	level = move_toward(level, to, EASES * seconds)
+	_is_clearing = is_in_light and level > 0.0
 	visible = level > 0.0 and (visible or level >= SHOWS_FROM)
-	if to >= Gloom.FEELS_FROM and not _has_said_first:
-		_has_said_first = true
-		warned.emit(Gloom.FIRST_TIME, false)
-	if to >= Gloom.WARNS_AT and not _has_warned:
-		_has_warned = true
-		warned.emit(Gloom.LAST_WARNING, true)
-	elif to < SAFE_AGAIN:
-		_has_warned = false
+	_look_at_marks(to)
 	if not visible:
 		return
 	var each := Pixels.of(self)
-	var icon := Icons.texture(ICON).get_size()
+	var icon := _icon().get_size()
 	var wants := Vector2(PAD * 3.0 + icon.x + PARTS * (PART.x + BETWEEN) - BETWEEN, icon.y + PAD * 2.0 - 2.0) * each
 	if custom_minimum_size != wants:
 		custom_minimum_size = wants
-	var draws := [filled(level), color(), each]
+	var draws := [filled(level), color(), each, _is_clearing]
 	if draws != _drew:
 		_drew = draws
 		queue_redraw()
 
 
-# Another game, or I've left it. The first time's only said once to anyone each time they play.
+func _look_at_marks(to: float) -> void:
+	while _told > 0.0 and to < _told - SAFE_AGAIN:
+		_told = _mark_under(_told)
+	var now := _mark_under(to, true)
+	if now <= _told:
+		return
+	_told = now
+	if now > Gloom.FEELS_FROM or not _has_felt:
+		_has_felt = true
+		reached.emit(now)
+
+
+# The worst mark that's less than this, or as much, or 0.
+static func _mark_under(at: float, or_at := false) -> float:
+	return MARKS.reduce(func(last: float, mark: float) -> float: return mark if mark < at or or_at and mark <= at else last, 0.0)
+
+
+# Straight there, with nothing said: I've just been woken, or walked out.
+func snap(to: float) -> void:
+	level = to
+	_told = _mark_under(to, true)
+	visible = level >= SHOWS_FROM
+
+
+# Another game, or I've left it.
 func forget() -> void:
-	level = 0.0
-	_to = 0.0
-	_has_warned = false
-	visible = false
+	snap(0.0)
+
+
+func _icon() -> Texture2D:
+	return Icons.texture(CLEARS_ICON if _is_clearing else ICON)
 
 
 # How many of its parts are full. The first is as soon as there's any.
@@ -83,7 +105,7 @@ static func filled(at: float) -> int:
 
 
 func color() -> Color:
-	if _to < level - 0.001:
+	if _is_clearing:
 		return CLEARS
 	if level >= Gloom.WARNS_AT:
 		return NEARLY if fposmod(_since * BLINKS, 1.0) < 0.6 else NEARLY.darkened(0.35)
@@ -94,7 +116,7 @@ func _draw() -> void:
 	var brush := Brush.new(self)
 	var each := brush.each
 	brush.box(Rect2(Vector2.ZERO, size))
-	var icon := Icons.texture(ICON)
+	var icon := _icon()
 	brush.picture(icon, Vector2(PAD * each, (size.y - icon.get_height() * each) / 2.0))
 	var from := Brush.snapped_on(self, Vector2((PAD * 2.0 + icon.get_width()) * each, (size.y - PART.y * each) / 2.0))
 	for i in PARTS:

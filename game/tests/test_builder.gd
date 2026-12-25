@@ -189,7 +189,7 @@ func test_holds_a_hammer_while_swinging(t):
 			was_swinging = true
 			t.eq(sam[2].held, Things.HAMMER, "a hammer, whatever's picked")
 			t.eq(sam[2].held_count, 1, "")
-			t.near(sam[2].pace, Homestead.swing_seconds(land.state.people[SAM], land.state.hour), "")
+			t.near(sam[2].pace, Homestead.swing_seconds(land.state, SAM), "")
 			break
 	t.ok(was_swinging, "")
 

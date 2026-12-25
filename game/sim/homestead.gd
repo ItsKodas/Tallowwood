@@ -1095,6 +1095,7 @@ func send_to(name: String, place_to: String, spot: Vector2) -> void:
 		_let_go(name)
 	if where_of(state, name) == Mine.IN_MINE and place_to != Mine.IN_MINE:
 		digging.let_go(name)
+		fading.let_go(name)
 	if place_to == Town.STOP:
 		digging.came_home(name)
 	var person: Dictionary = state.people[name]
@@ -1206,8 +1207,11 @@ func no_room() -> String:
 	return NO_ROOM if has_storage(state) else NO_ROOM_YET
 
 
-static func swing_seconds(person: Dictionary, hour: float) -> float:
-	return SORE_SWING_SECONDS if hour < person.sore_until else SWING_SECONDS
+# How long a swing takes someone now. Sore from a car they're slow, and too long in the dark of the mine gets them there bit by bit.
+static func swing_seconds(in_state: Dictionary, name: String) -> float:
+	if in_state.hour < in_state.people[name].sore_until:
+		return SORE_SWING_SECONDS
+	return lerpf(SWING_SECONDS, SORE_SWING_SECONDS, Gloom.drags(Gloom.of(in_state, name)))
 
 
 # What people ask for. Each gives "" if it's done, or why not.
@@ -1251,6 +1255,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if action == "share":
 		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
+	# Passed out in the dark of the mine, they can ask to be walked out.
+	if action == "walk_me_out":
+		return fading.walk_me_out(name)
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	# Away from the stop, only what isn't a hand on anything there.
@@ -1732,7 +1739,7 @@ static func _may_be(args: Dictionary, types: Dictionary) -> bool:
 
 
 func is_too_soon(name: String) -> bool:
-	if _time - _swung.get(name, -1.0) < swing_seconds(state.people[name], state.hour) - SWING_SLACK:
+	if _time - _swung.get(name, -1.0) < swing_seconds(state, name) - SWING_SLACK:
 		return true
 	_swung[name] = _time
 	return false

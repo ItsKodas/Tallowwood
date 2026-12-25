@@ -457,8 +457,9 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `Gloom` (`rules/gloom.gd`) is how the dark gets to people: how fast it builds, what clears it, how much it slows them, and what's said. `Gloom.is_lit`
   is the one answer to whether a spot's in the light, and it's stopped by rock as the drawn light is. The mine's music asks the lamps' half of it.
   `Fading` (`sim/fading.gd`) is the host's side: it counts, has people pass out and has them woken or walked out. `state.gloom` is
-  `{name: 0 to 1}`, sent a twentieth at a time and never saved. `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
-  (`view/screen/`) the bar over the hotbar, and `Tiredness` the heavy screen edges, which it shares with late nights.
+  `{name: 0 to 1}`, sent a twentieth at a time and never saved. Swings slow by it in `Homestead.swing_seconds`, which each PC and the host both ask.
+  `Mine.steps_from` is how far friends have to come for someone, and the arrow to the way out points to them by it (`Overlay`). `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
+  (`view/screen/`) the bar over the hotbar, and `Tiredness` the blink near the end. `Main._my_light_left` dims my own light, only on my screen.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
   The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open

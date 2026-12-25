@@ -16,30 +16,44 @@ const STUMBLES_FROM := 0.5
 const WARNS_AT := 0.85
 # How bad it still is for someone a friend has woken.
 const WAKES_AT := 0.5
-# How much of their pace is left at the worst of it. Never so little that they can't get back to a light.
-const SLOWEST := 0.65
+# How much of their pace is left at the worst of it. Even stumbling as well, that's faster than a stroll.
+const SLOWEST := 0.55
 # How far a light in a friend's hands does them good, in tiles.
 const SHARES_LIGHT := 4.0
 # How far in from the mouth daylight counts.
 const DAYLIGHT := 5.0
 
-# How near a friend has to stand to wake somebody, and for how long. Then how long there is to get there, or with nobody up to come,
-# before they're walked out to the yard, all in seconds.
+# How near a friend has to stand to wake somebody, and for how long, in seconds.
 const WAKES_WITHIN := 2.0
 const WAKES_AFTER := 2.5
-const WAITS := 20.0
+# How long there is to get there before they're walked out to the yard, or with nobody up who could, in seconds. While a friend's as near as NEARLY_THERE
+# steps they're left a while longer, but never past WAITS_AT_MOST.
+const WAITS := 40.0
 const WAITS_ALONE := 5.0
+const WAITS_AT_MOST := 90.0
+const NEARLY_THERE := 10
+# How many steps' walk away a friend in the tunnels can be and still come. It's as far as they'd get in that time.
+const COMES_FROM := 120
 
-const FIRST_TIME := "The dark's getting to you. Stand by a lit lantern, or hang one."
+const FIRST_TIME := "The dark's getting to you. Light an old lantern, hang one, or get back to daylight."
+# With every old one lit or gone.
+const FIRST_TIME_NO_OLD := "The dark's getting to you. Hang a lantern, or get back to daylight."
+# After either, for someone with none on them. With what one takes.
+const MAKE_ONE := " You can make one by hand from %s."
+const STUMBLING := "You're stumbling. Get to a light."
 const LAST_WARNING := "You're about to pass out! Hang a lantern or get back to one"
-const TIP := "Too long in the dark. Stand by a lit lantern to clear your head."
-const PASSED_OUT := "You passed out in the dark."
-const WAIT_FOR_FRIEND := "You passed out in the dark. A friend can wake you by standing next to you."
-const FRIEND_IS_OUT := "%s passed out in the dark! Stand next to them to wake them up."
-const WOKEN := "%s woke you up. Now find some light, or hang some."
-const WOKE_THEM := "You woke %s up. Now find some light, or hang some."
+const TIP := "Worn out by the dark. Stand by a lit lantern to clear your head."
+# These two with the key for it.
+const PASSED_OUT := "You passed out in the dark. Press {key} to be walked out now."
+const WAIT_FOR_FRIEND := "You passed out. A friend can wake you, or press {key} to be walked out now."
+const FRIEND_IS_OUT := "%s passed out in the dark, %d m away! Stand next to them to wake them up."
+# For someone who's too far off to come.
+const FRIEND_IS_OUT_FAR := "%s passed out in the dark."
+const FRIEND_IS_THERE := "%s, %d m"
+const WOKEN := "%s woke you up. Now get to a light, or hang a lantern."
+const WOKE_THEM := "You woke %s up. Now get to a light, or hang a lantern."
 const LIT_UP := "The light woke you up."
-const WALKED_OUT := "Glenys from next door walked you out. Hang lanterns as you go and it won't happen."
+const WALKED_OUT := "Glenys from next door walked you out."
 const THEY_WERE_WALKED_OUT := "Glenys walked %s out to the yard."
 
 
@@ -55,6 +69,11 @@ static func felt(level: float) -> float:
 # How much they stumble, the same way.
 static func stumbles(level: float) -> float:
 	return clampf(inverse_lerp(STUMBLES_FROM, 1.0, level), 0.0, 1.0)
+
+
+# How much slower they swing, from 0 to 1, where 1's as slow as someone sore. It's all the way there by the last warning.
+static func drags(level: float) -> float:
+	return clampf(inverse_lerp(STUMBLES_FROM, WARNS_AT, level), 0.0, 1.0)
 
 
 # How much of their pace they've left.
@@ -76,3 +95,13 @@ static func is_lit(state: Dictionary, spot: Vector2) -> bool:
 # Whether a lantern or a landing lights it, through no rock, as it's drawn.
 static func is_by_lamp(state: Dictionary, spot: Vector2) -> bool:
 	return Lanterns.is_near(state, spot) or Landings.is_lit(state, spot)
+
+
+# What's said the first time it's felt, by what there is to do about it just now.
+static func first_time(state: Dictionary, name: String) -> String:
+	var has_old := Lanterns.all(state).values().any(func(way: int) -> bool: return not Lanterns.is_lit(way))
+	var words := FIRST_TIME if has_old else FIRST_TIME_NO_OLD
+	if Carry.count(state.people[name], Lanterns.ITEM) > 0:
+		return words
+	var takes: Dictionary = Things.RECIPES[Lanterns.ITEM].takes
+	return words + MAKE_ONE % " and ".join(takes.keys().map(func(item: String) -> String: return Things.some(item, takes[item])))
