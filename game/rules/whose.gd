@@ -1,8 +1,10 @@
 class_name Whose
 extends RefCounted
 
-# Whose work something is. Food carries by, a player's id (see Unlocks.player_of) or staff:<name>, and nothing at all when nobody
-# knows. Buildings, trays, baskets and soil keep a character's name instead, which id_of turns into one of these.
+# Whose work something is. Food carries by, a player's id or staff:<name>, and nothing at all when nobody knows. A player's id is the
+# one their points go by (Unlocks.player_of), but for the host: whoever hosts shares the first host's points, so when their own id is
+# another it's kept as their person's whose, or a friend opening the save would be thanked for all the first host made.
+# Buildings, trays, baskets and soil keep a character's name instead, which id_of turns into one of these.
 # state.played_as is {player's id: the character they played last}, and state.was_player {an id a player had: theirs now}, for
 # food marked before it changed.
 
@@ -37,7 +39,7 @@ const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 # The id of whoever goes by this name here, or "" for nobody known. A name that's a player's and staff's is the player's.
 static func id_of(state: Dictionary, name: String) -> String:
 	if state.get("people", {}).has(name):
-		return Unlocks.player_of(state, name)
+		return state.people[name].get("whose", Unlocks.player_of(state, name))
 	return STAFF + name if name != "" and state.get("staff", {}).has(name) else ""
 
 
@@ -59,10 +61,10 @@ static func name_of(state: Dictionary, by: String) -> String:
 	if id == "":
 		return ""
 	var last: String = state.get("played_as", {}).get(id, "")
-	if last != "" and Unlocks.player_of(state, last) == id:
+	if state.get("people", {}).has(last) and id_of(state, last) == id:
 		return last
 	for name: String in state.get("people", {}):
-		if Unlocks.player_of(state, name) == id:
+		if id_of(state, name) == id:
 			return name
 	return ""
 
@@ -71,6 +73,21 @@ static func name_of(state: Dictionary, by: String) -> String:
 static func mark(state: Dictionary, name: String) -> Dictionary:
 	var id := id_of(state, name)
 	return {"by": id} if id != "" else {}
+
+
+# Someone's joined or opened the save, on every PC: change is Progress.meet's, with whose the id their work goes by and was_whose the
+# one it did, if that's only theirs.
+static func met(to: Dictionary, change: Dictionary) -> void:
+	var person: Variant = to.people.get(change.name)
+	if person is Dictionary:
+		person.erase("whose")
+		if change.whose != change.player:
+			person.whose = change.whose
+	if change.has("was_whose"):
+		changed(to, change.was_whose, change.whose)
+	to.get_or_add("played_as", {})[change.whose] = change.name
+	# An id somebody's using is never an old one of someone else's.
+	to.get_or_add("was_player", {}).erase(change.whose)
 
 
 # A player's known by a new id, on every PC. Each old one leads straight to the newest, and never round in a circle.
@@ -86,6 +103,9 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 
 # A broken save's are mended.
 static func drop_bad(state: Dictionary) -> void:
+	for person: Variant in state.get("people", {}).values():
+		if person is Dictionary and person.has("whose") and not person.whose is String:
+			person.erase("whose")
 	for field in ["played_as", "was_player"]:
 		if not state.has(field):
 			continue
