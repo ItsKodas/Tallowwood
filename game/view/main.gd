@@ -714,8 +714,9 @@ func _process(delta: float) -> void:
 		_orders_shown = orders_shown
 		orders_list.refresh(state, orders_shown)
 	# After the guide's marks, as it leaves alone what they point at.
-	serve_pulse.step(delta, orders_shown and panel == null and hands.mode == "" and around.showing == "" and not around.has_menu() \
-		and not folks.is_asleep() and not folks.is_away() and not Larks.is_busy(state, Session.me) and not _my_eyes.is_shown())
+	serve_pulse.step(delta, orders_shown and panel == null and hands.mode == "" and _picking_post == "" \
+		and around.showing == "" and not around.has_menu() and not folks.is_asleep() and not folks.is_away() \
+		and not Larks.is_busy(state, Session.me) and not _my_eyes.is_shown())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(moves)
