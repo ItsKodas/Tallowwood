@@ -12,16 +12,17 @@ One PC hosts. It runs the only world, a `Homestead`. Everyone else, and the host
 host checks each request, changes the world, and sends every change to everyone. Each PC keeps its own copy of the state and
 applies the same changes to it, so all the copies stay the same.
 
-Playing alone is the same thing: you host a game that nobody else can join.
+Playing alone is the same thing: you host a game with nobody else in it.
 
 ## The folders in `game/`
 
 ### `net/`: playing together, and saving
 
-- `Session` (`session.gd`) is the one autoload, registered in `project.godot`. It holds `Session.state`, `Session.me` (my
-  name in this game) and, on the host only, `Session.world` (the `Homestead`). It hosts, joins, sends requests, hears
-  changes, and saves. Its signals are how the rest of the game hears what happened: `joined`, `changed`, `answered`,
-  `player_moved`, `traffic_moved`, `could_not_join`, `lost_host`, and on the host `keeping_changed` (whether saving works).
+- `Session` (`session.gd`) is the one autoload, registered in `project.godot`. It holds `Session.state`, `Session.me`
+  (my name in this game) and, on the host only, `Session.world` (the `Homestead`). It hosts, joins, sends requests,
+  hears changes, and saves. Its signals are how the rest of the game hears what happened: `joined`, `changed`,
+  `answered`, `player_moved`, `traffic_moved`, `could_not_join`, `lost_host`, `invite_only_changed`, and on the host
+  `keeping_changed` (whether saving works).
 - `Link` (`link.gd`) is the connection. It carries messages, notices who has gone quiet, and cuts off anyone who breaks the
   limits. It doesn't know what messages mean.
 - `EnetRoute` and `SteamRoute` are the two ways messages travel: straight to an address and port, or through Steam's
@@ -41,82 +42,116 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   save could have them.
 - `Plot` is the shape of the land. `Edges` names the places a wall or floor piece can go. `Bag` and `Carry` handle hotbars,
   backpacks and storage slots.
-- Some rules work things out instead of saving or sending them. `Weather` and `Water` come from the land's number and the
-  day. `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` comes from a stranger's number.
+- `Places` is everywhere a person can be, a row each: the stop, Wal's cab, town and the mine. A person's `where` says
+  which. Each has its own spot on the host's map, far from the rest, and its own list of what can be done there.
+- Some rules work things out instead of saving or sending them. `Weather` comes from the land's number and the day.
+  `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` and `Names` come from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
-- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those systems.
+- `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those
+  systems. `Paddocks` is fields, called that because the view's `Fields` draws the soil. `Shifting` is planned moves.
+- **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only
+  what's been `Discovered` can go on it. `Wanting` is who wants what, `MealOrders` the orders taken at a till that only
+  takes orders, and `Rest` what makes a good seat. `RestTalk` and `TalkLines` are what travellers say.
+- **Food.** `Dishes` is what a prep table makes. `Frying`, `Baking` and `Pastries` work out how a batch is going from
+  when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
+  `Bin` what's thrown out.
+- **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
+  whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
+  have one.
+- `Mailbox` is the stop's one mailbox, where cabs and deliveries stop. It and the tank can be moved but never taken down
+  (`Things.stays`).
+- **Town.** `Town` is its street and shops, `TownStock` what they sell, and `Townsfolk` where its people are by the
+  clock. None of it is saved but `state.town`, the facts that last.
 - `Promotion` is what the road sign promotes (up to three things) and the one meal each menu board shows: what may be picked,
   which till a board is for, the words for all of it, and `lit`, which says what's on offer now and why the rest is dim.
   `state.promotes`, `state.promoted_by`, each board's `meal` and `state.promo_lit` hold it. The host's `Traffic` works
   `promo_lit` out once a second and sends it when it changes. Every PC's view only reads it.
-- `Unlocks` is what's open to build: the chapters, the deeds and their tiers, which pay each player points, the stop's
-  tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
-  `state.chapter`, `state.deeds`, `state.deeds_today`, `state.tiers`, `state.nodes`, `state.spent`, `state.chipped`,
-  `state.share` and `state.seen` hold it, and each person's `player` is who plays them (a Steam ID, `local` or `pc:<code>`).
-  Land without `open` has everything open, as tests have. The host's side is `Progress` in `sim/`: tiers, chipping in,
-  and `meet`, which `Session` calls as each player comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the
-  nodes and links. Its buttons ask the host `chip`, `unchip` and `share`, as every player's do, and the build tray's "Tree:"
+- `Unlocks` is what's open to build: the four chapters, the deeds and their tiers, which pay each player points, the
+  stop's tree (`NODES`) those points are chipped into, and the build menu's open, next and later cards. `state.open`,
+  `chapter`, `deeds`, `deeds_today`, `tiers`, `nodes`, `spent`, `chipped`, `share` and `seen` hold it, and each person's
+  `player` is who plays them (a Steam ID, `local` or `pc:<code>`). Land without `open` has everything open, as tests
+  have. The host's side is `Progress` in `sim/`: tiers, chipping in, and `meet`, which `Session` calls as each player
+  comes in. Its page is `TreeApp` on the phone, with `TreeMap` drawing the nodes and links. The build tray's "Tree:"
   cards open it at their node.
 - `Paper` is the town's paper in the mailbox: its name, the big stories that light the "!" (`BIG`, one entry each), the kinds of
   good moment, and each person's page, worked out from `state.paper` and their own `paper`. `PaperStories` has the local stories.
   The host's side is `Moments` in `sim/`, which notes the good moments from the changes going past and makes each morning's page.
 - `GuideSpots` finds good free spots for what the first-days guide says to build, by the placing rules.
-- `OldLand` grows land from before the plot got bigger. See Saves below.
-- `People` renames a player everywhere `state` keeps their name, field by field. Anything new that keeps a player's name
-  goes in `People.rename` too: `test_rename`'s whole-game sweep looks for any name it missed.
+- `OldLand`, `OldRacks`, `OldShops` and `OldTanks` turn what an older save has into what there is now. See Saves below.
+- `People` renames a player everywhere `state` keeps their name, field by field. See Characters below.
 
 ### `sim/`: the world, on the host
 
 - `Homestead` (`homestead.gd`) is the world. It owns `state`, handles every request in `request()`, and makes every change
   through `change()`. Its static `apply()` is how every PC applies a change.
-- It hands systems to helpers it creates in `_init`: `Traffic`, `Carpentry`, `Making`, `Kitchen`, `Staff`, `Orders`,
-  `Phone`, `Farming`, `Watering`, `Rescue`, `Idlers` and `Zoning`, plus `Crowd`. Each runs on the host only. Any static functions
-  in them are plain rules that every PC may call.
+- It hands systems to helpers it creates in `_init`. Each runs on the host only. Any static functions in them are plain
+  rules that every PC may call.
+  - Building: `Carpentry`, `Shifts` (planned moves) and `Zoning`.
+  - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
+  - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
+    `Ageing`.
+  - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
+  - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
+  - The phone and town: `Phone`, `Orders`, `Taxi`, `TownTrade` and `Finding` (whoever's still out at 3 am is found and
+    brought home).
+  - People: `Staff`, `Idlers`, `Larks` (picking friends up), `Moments`, `Tutorial` and `Progress`.
+- `Staff.most` is how many staff there can be: one in the first chapter, and one more each chapter up to four.
+  `StaffWorth` works out what each one makes the stop. `Doings` is what everyone's up to, in a few words.
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
-- `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from the
-  shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a
-  pallet of theirs still stands. `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
+- `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from
+  the shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app
+  asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a pallet of theirs still stands.
+  `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
-- `ConsoleCommands` is what the host can type in the console. The console only opens for the host.
+- `ConsoleCommands` is what the host can type in the console. The console only opens for the host. `Presets` is
+  its test stops: `preset` opens a stop part way through the game, built from code, and it's never saved.
 
 ### `view/`: what each PC draws and hears
 
 - `Main` (`main.gd`, scene `main.tscn`) is the game's scene. It passes what `Session` says to the land and the people, and
   what's pressed to my hands. It creates most of the rest.
-- `Hands` is what I do: swinging tools, placing, drawing walls, taking down, using what's close. `BuildMode` is build mode
-  (R). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with the mouse.
-- `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`, `Land`,
-  `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
-  `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso` are the
-  camera and the pixel look.
+- `Hands` is what I do: swinging tools, placing, drawing walls, taking down, using what's close. `BuildMode` is build
+  mode (B). `Builder` and `Jobs` are my character's list of build jobs, on my PC only. `Drafting` draws buildings with
+  the mouse. `PipeTool` draws pipes, `Selection` is what's picked out, and `MoveLooks` shows planned moves. `Keys` is
+  every key and what it's set to. Ask for its actions, never for a key.
+- `Folks` is the players on the land: mine walks with the keys, and the others go where `Session` says. `Builds`,
+  `Land`, `Houses`, `WildLand` and `Fields` draw what's there. `Highway` draws who's on the road and who's shopping.
+  `Person`, `PersonLook` and `Moves` are what a person looks like and how they move. `RoofLook`, `RoofCover` and
+  `Gutters` are roofs and where the rain runs off them. `PipesLook` shows pipes through the ground while they're being
+  drawn. `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso`
+  are the camera and the pixel look.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
-- `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world itself:
-  `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a clear midday
-  with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on opening and
-  closing, so it can't be left behind. Never change the world for the map any other way. `MapMarks` puts everyone's place and
-  name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the map: a dot under a box has an arrow beside
-  it. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). They draw in dots, three window pixels each, as
-  the world does. `Main._draw_whole_place()` draws all of a place once while nobody can see it, so the map opens without a hitch.
+- `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world
+  itself: `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a
+  clear midday with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on
+  opening and closing, so it can't be left behind. Never change the world for the map any other way. `MapMarks` puts
+  everyone's place and name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the
+  map. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). `Main._draw_whole_place()`
+  draws all of a place once while nobody can see it, so the map opens without a hitch.
 - `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
 - The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
   `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
   fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
+- The strips along the bottom are work done by hand: `PrepStrip`, `MillStrip`, `ScrapStrip`, `FurnaceStrip`,
+  `AnvilStrip` and `WedgeStrip`, each with a board or steps of its own.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
-- Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the phone and its apps), `title/`,
-  `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on new land) and `radio/` (the
-  internet radio, including the AAC decoder under the MPL 2.0).
+- Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the paper, the tank, `phone/` for the
+  phone and its apps, and `business/` for the Business page on Y), `town/` (the street, its people, Wal's cab and
+  buying), `mine/`, `title/`, `creator/` (making a character), `talk/` (conversations), `arrival/` (the first minute on
+  new land) and `radio/` (the internet radio, including the AAC decoder under the MPL 2.0).
 - `Music` and `Sounds` play the songs and the sounds. `AudioFiles` opens the files, and says which are missing.
 
 ### The rest
 
-- `tests/`: the test runner `run.gd`, the tests (`test_*.gd`), and what they share: `helper.gd` for land tests,
-  `build_main.gd` for tests that open a whole `Main`, and pretend Steam and Discord (`fake_steam.gd`, `fake_discord.gd`).
+- `tests/`: the test runners `run.gd` and `all.gd`, the tests (`test_*.gd`), and what they share: `helper.gd` for land
+  tests, ready-made land (`kitchen_land.gd` and the other `*_land.gd` files), `build_main.gd` for tests that open a
+  whole `Main`, `playing_together.gd` for more than one PC, and pretend Steam and Discord (`fake_*.gd`).
   `bench_people.gd` is a speed bench, not a test, and the runner skips it.
 - `tools/`: scripts run by hand. `make_icons.gd`, `make_splash.gd` and `make_license.gd` make the icon, the splash and the
   license file. `build.ps1` builds the folder and zip people download. `steam_check.gd` checks the game against the real Steam. `steam_rich_presence.vdf` is the wording Steam shows
@@ -139,15 +174,19 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `wild` (`{cell: what}`: trees, rocks, grass) and `dents` (hits so far).
 - `builds` (`{id: build}`). A build is `{what, cell, turn, left, ...}`, where `left` is how many more hammer hits finish
   it. `next_id` numbers builds, planned builds, orders and strings of lights together.
-- `people` (`{name: {look, bar, pack, asleep, here, ...}}`). Anyone who's ever been here stays in it, with `here` false
-  while away.
-- Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`.
+- `people` (`{name: {look, bar, pack, asleep, here, where, ...}}`). Anyone who's ever been here stays in it, with `here`
+  false while away.
+- Buildings: `floors`, `walls`, `plans` (pieces only drawn so far) and `roofs`. Planned builds are in `wanted`, and
+  planned moves in `moves`.
 - `staff` (`{name: {look, job, post, ...}}`: who we've hired and what they do), `known`, `contacts` (whose numbers each
   player has) and `phone` (today's calls).
-- `work` (crafting), `orders`, `soil`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`.
+- `work` (crafting), `orders`, `soil`, `pipes`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`, `stop_lines`.
+- `cook_clock` (what cooking and metal go by), `prepping` and `hands_on` (who's working at what), `meal_orders` and
+  `discovered`.
+- `town`, `taxi`, `paper`, and what's been done with the `farmer` and the `passerby`. What's open is under `Unlocks`
+  above.
 - `fields` (what staff plant where), `used_up` (crops used on each of the last three days) and `orders_seeds`.
-- `mine`: the hill, what's been hit, the lanterns, what's been done to each deposit, whether the mouth's lamp is lit,
-  the cart's empty and the free ride's gone, how far the stop's got towards opening it, and who's borrowed a pickaxe. See The mine below.
+- `mine`: the hill, its layers, and everything that's been found, built and done in it. See The mine below.
 
 **Host only:** `Session.world` and all its helpers. Also `world.today` (what today has come to, for the evening report),
 where each person stands (`Homestead._spots`), the traffic itself, who's connected (`Session._peer_of`), each player's
@@ -158,17 +197,17 @@ other PCs as a packed list several times a second, not as changes. One thing run
 `Making.run_down()` counts crafting timers down between the host's messages (`Session._step_player`).
 
 Change `state` only through `Homestead.change()` on the host. A change made by hand is never sent, so the PCs drift
-apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `Parking.builds_changed()` and
+apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `Pipes.changed()`, `Parking.builds_changed()` and
 `Zones.builds_changed()`, which a hand edit leaves stale.
 
 ## One action, end to end: build mode
 
 This follows a click in build mode, from the mouse to every PC's screen.
 
-**1. Opening build mode.** R reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
-`hands.in_build`, shows the `BuildTray`, and picks the Place tool. Your character walks over and builds what you put down,
-and what can't be built yet waits as a plan. The first time it opens after you join, `worker.take_up()` puts your own
-unfinished plans back on your jobs.
+**1. Opening build mode.** B reaches `Main`'s key handler, which calls `build_mode.toggle()`. `BuildMode.open()` sets
+`hands.in_build`, shows the `BuildTray`, and picks the Place tool. Your character walks over and builds what you put
+down, and what can't be built yet waits as a plan. The first time it opens after you join, `worker.take_up()` puts your
+own unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
@@ -178,15 +217,17 @@ what's selected, plans a move, and a drag from the ground, a floor or a path sel
 **3. The click.** `Main._process` calls `hands.step()` every frame, and `Main._hear_mouse` passes the left button to
 `hands.press()`. `Hands.step()` sends each mode to its own step.
 
-- Placing: `Hands._step_placing()` works out why it can't go there with `why_not()`. That uses the same static checks the
-  host uses, such as `Homestead.why_not_there()` and `Homestead.can_afford()`, so the ghost and the note are right before
-  anything is sent. In build mode a placement is a plan (`would_plan()`, `_plans_from_afar()`), so a click sends
-  `Session.ask("want", _to)`. It first tells `worker` (the `Builder`) to expect the plan, so it becomes
-  a job. The exception is a radio or bell on a table or window ledge, which sends `place` straight away.
+- Placing: `Hands._step_placing()` works out why it can't go there with `why_not()`. That uses the same static checks
+  the host uses, such as `Homestead.why_not_there()` and `Homestead.can_afford()`, so the ghost and the note are right
+  before anything is sent. In build mode a placement is a plan (`would_plan()`, `_plans_from_afar()`), so a click sends
+  `Session.ask("want", _to)`. It first tells `worker` (the `Builder`) to expect the plan, so it becomes a job. The
+  exception is a radio or bell on a table or window ledge, which sends `place` straight away. A road is dragged out, and
+  goes as `place_these`.
 - Taking down: Del (the `delete_picked` action) or the selection card's button calls `Hands.delete_selection()`, which
   runs `Selection.to_clear()` on what's selected. That cancels plans at once and adds `Jobs.TAKE_DOWN` jobs for the rest.
 - Other things work the same way. Walls and floors are drawn by `Drafting`, which sends `plan` or `plan_these`, and
-  `Builder` then sends `build_piece`. String lights send `hang`.
+  `Builder` then sends `build_piece`. A drag that moves things sends `plan_move`, and `Builder` sends `work_move` as it
+  swings. String lights send `hang`.
 
 **4. Jobs.** `Builder` walks my character into reach and swings the hammer. As each blow lands,
 `Builder._ask()` sends the request for that job, with the tag `"job:<serial>"`. A planned build sends `start`, a half
@@ -202,20 +243,23 @@ into a `FINISH` job, which sends `hammer`.
 **6. The host checks it.** The host's `Link` checks the message's kind, size and rate, then `Session._hear_player()`
 calls `world.request(player, action, args)` and sends back an `answer` `{action, why, tag}`. In `Homestead._request()`:
 
-- Someone not here, asleep or knocked out gets `NONSENSE`. Before the day starts, only a few actions work
-  (`BEFORE_THE_DAY`).
+- Someone not here, asleep or knocked out gets `NONSENSE`. So does everyone while someone's being found.
+  `Places.why_not()` refuses what can't be done where they are, in town for one. Before the day starts, only a few
+  actions work (`BEFORE_THE_DAY`).
+- The mine's own actions (`Digging.ACTIONS`) go to `Digging.request()`.
 - A `match` on the action checks every argument's type, with `_are()` or in the helper the request is handed to (as for
   `zone`, `heading`, and parts of `place_these` and `unplan`). Wrong types get `NONSENSE`.
 - `want` goes to `Carpentry.want()`: it checks the place, clashes with other plans and how many plans you have.
 - `start` goes to `Carpentry.start()`. If the plan's gone, it returns `""`. It checks you're in reach (`REACH` plus
   `REACH_SLACK`, with no wall in the way) and that you could pay, using a working copy of your goods that it never keeps.
   A blow that comes too soon (`is_too_soon`) returns `""`. Then it calls `request(name, "place", want)`.
-- `Homestead._place()` checks again: reach (`BUILD_REACH` plus `REACH_SLACK`), the place and the cost. It pays with
+- `Homestead._place()` checks again: reach (`BUILD_REACH` plus `REACH_SLACK`), the place, whether a planned move has it,
+  and the cost. For anything that wasn't planned, it also checks that it's been opened (`Unlocks.is_open`). It pays with
   `_pay()`, then `_put_up()` gives the build a new id from `next_id` and removes any plans it clashes with, its own plan
   included.
-- `take_down` goes to `Homestead._take_down()`: it checks the build is there, nobody else is carrying it, it's in reach,
-  nothing's parked on it and it's empty. Then it gives back what it cost.
-- `mark` goes to `Carpentry.mark()`.
+- `take_down` goes to `Homestead._take_down()`: it checks the build is there and may be taken down, nobody else is
+  carrying it, it isn't in a planned move, it's in reach, nothing's parked on it and it's empty. Then it gives back what
+  it cost.
 
 Each returns `""` if nothing was wrong, or a short reason why not, like `TOO_FAR`. `""` doesn't mean the thing was done:
 a blow that came too soon, `hammer` on a finished build, `chat_over` and `said` all return `""` too. That's why `Builder`
@@ -270,7 +314,8 @@ every PC. `Main._on_changed()` passes it on: `_builds.change(id)` redraws a buil
   (slot 1), kept so old saves and friends' games still know them. `door`: the password and join-code key
   this PC uses when it hosts. `connection_test.cfg`: what was last typed to join, such as the
   address and password.
-- Settings: `view.cfg`, `ui_size.cfg`, `music.json`, `night.json`, `radio.json` and `sounds.json`.
+- Settings: `view.cfg`, `ui_size.cfg`, `keys.cfg`, `all.json`, `music.json`, `night.json`, `radio.json` and
+  `sounds.json`.
 
 A second copy on one PC, started with `-- --copy=2`, moves `Session.folder` to `user://copy_2/` (`Main._start_from`).
 That moves the saves, `characters`, `token`, `door` and `connection_test.cfg`. The settings files stay in `user://`, shared by every
@@ -282,20 +327,23 @@ minutes, as a new day starts, and when it leaves. A failed save tries again afte
 
 **What's in a save:** `Session.save()` writes `world.saved()` plus a few fields:
 
-- `state` (a deep copy of all of it, with anything staff are carrying put back) and `today`.
+- `state` (a deep copy of all of it, with anything staff are carrying put back and the mine's hill squeezed) and
+  `today`.
 - `format` (`SAVE_FORMAT`), `saved_at`, `tokens` (`{name: token}`) and `places` (where everyone was).
 
 **What doesn't last:** the traffic lives in `Traffic`, not in `state`, so it isn't saved. Some of `state` is saved but
 cleared when the save is opened (`Homestead._init`): `visitors_on`, `in_spaces`, `heading`, `carrying`, `rest_open`,
-`applicant`, `prepping`, and builds' `ticket`, `waiting` and `served_by`. The weather isn't saved: it's worked out from the
-land's number and the day. The exception is weather the host forces from the console, which is kept in
-`state.forced_weather` and lasts until the morning.
+`applicant`, `prepping`, `hands_on`, `meal_orders`, `taxi`, `finding`, builds' `ticket`, `waiting` and `served_by`, and
+the mine's swings, cart ride and borrowed pickaxes. Everyone opens at the stop, wherever they were. The weather isn't
+saved: it's worked out from the land's number and the day. The exception is weather the host forces from the console,
+which is kept in `state.forced_weather` and lasts until the morning.
 
-**The format number.** `Session.SAVE_FORMAT` is 7 now, and `Session.OPENS` is `[1, 2, 3, 4, 5, 6, 7]`. The comment says what each
-added: 2 buildings, 3 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it, 7 the rocks across its way in. Bump it when an older version would misread a save from this one, and
-add the new number to `OPENS`. A save is always written in the current format, so once a newer version saves it, older
-versions can't open it. When a save from an older format is opened, its kept mornings move to `earlier/older/`
-(`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
+**The format number.** `Session.SAVE_FORMAT` is 9 now, and `Session.OPENS` is 1 to 9. What each added: 2 buildings, 3
+the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it, 7 the rocks across its way in, 8 one tank for
+the whole stop and pipes, 9 the mine's layers, with iron and coal. Bump it when an older version would misread a save
+from this one, and add the new number to `OPENS`. A save is always written in the current format, so once a newer
+version saves it, older versions can't open it. When a save from an older format is opened, its kept mornings move to
+`earlier/older/` (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
 
 **Which versions open which saves,** from the releases:
 
@@ -304,10 +352,12 @@ versions can't open it. When a save from an older format is opened, its kept mor
 | 0.1.0 | 1 | 1 |
 | 0.3.0 to 0.4.1 | 2 | 1, 2 |
 | 0.4.2 to 0.5.0 | 3 | 1 to 3 |
-| next (not released) | 4 | 1 to 4 |
+| 0.6.0 to 0.11.0 | 4 | 1 to 4 |
+| 0.12.0 to 0.16.0 | 7 | 1 to 7 |
+| next (not released) | 9 | 1 to 9 |
 
-0.4.2 has no tag. Its release commit is `31be52f`. The tags have `game/` as their top folder, so paths in them have no
-`game/` in front: `git show v0.5.0:net/session.gd`.
+0.4.2 has no tag. Its release commit is `31be52f`. Tags up to 0.5.0 have `game/` as their top folder, so paths in them have no
+`game/` in front: `git show v0.5.0:net/session.gd`. Later ones hold the whole project: `git show v0.6.0:game/net/session.gd`.
 
 **Opening a save.** `Session.saves()` lists them and checks each with `_is_usable()`: the right fields and types, a known
 format, and known goods and builds. A save that fails falls back to its latest usable morning, and if there's none it's
@@ -316,11 +366,15 @@ moves along the road to the middle, and new land goes on at both ends of the roa
 fills in whatever older saves lack:
 
 - Empty fields that are missing get `{}`.
-- `drop_bad` functions in `Zones`, `Carpentry`, `Making`, `Orders`, `Tops`, `Phone`, `Known`, `Strings`, `Farming`,
-  `Planting` and `Parking` drop what no longer makes sense.
-- `Strings.convert_old`, `Known.fill_old` and `Zones.from_old` turn old data into new. `Carry.fill_in` gives each person
-  a backpack. `Watering.fill_in` sets their water to 0 if it's missing, and keeps it within what a can holds.
-- An old save without the starter tank gets one (`_give_tank`).
+- Most systems have a `drop_bad` function (`Zones`, `Parking`, `Unlocks`, `MineState` and so on) that drops what no
+  longer makes sense. A new system's goes in `_init` with the rest.
+- Others turn old data into new: `Strings.convert_old`, `Known.fill_old`, `Zones.from_old`, `Unlocks.for_old` and
+  `Discovered.for_old`. `OldRacks` turns wood racks into stockpiles, `OldShops` gives tills their own lists, and
+  `OldTanks` makes one tank of however many there were, with pipes to all that worked.
+- `fill_in` functions add what's missing, such as `Carry.fill_in` for a backpack and `Watering.fill_in` for a can's
+  water.
+- A stop with no tank or no mailbox gets one where there's room (`Homestead.missing_tank`, `Mailbox.missing`). If
+  there's none, it's tried again each morning.
 
 ## The mine
 
@@ -329,23 +383,36 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 
 - `Mine` (`rules/mine.gd`) is where everything is: the yard, the track, the mouth and the first tunnels.
   It also keeps the hill I'm in now, and answers for it: `is_floor`, `is_rock`, `can_dig`, `clear_line`, `blocked` and `way_out`.
-- `Hill` (`rules/hill.gd`) is the rock, a byte a tile: floor, rock, crumbly, hard, a hollow or a cavern nobody's broken into, or part of a deposit. It
-  goes on for `FURTHEST` (4,096) tiles left, right and back, so it's made in blocks of 64 by 64, and only `Hill` knows about those.
-  `state.mine.hill` is `{block: its rock}`. Everything else goes by cells, which are below 0 to the left and further back.
+- `Hill` (`rules/hill.gd`) is the rock, a byte a tile: floor, rock, crumbly, hard, coal, a hollow or a cavern nobody's
+  broken into, or part of a deposit. It goes on for `FURTHEST` (4,096) tiles left, right and back, so it's made in
+  blocks of 64 by 64, and only `Hill` knows about those. `state.mine.hill` is `{block: its rock}`. Everything else goes
+  by cells, which are below 0 to the left and further back.
 - The host makes a block from `state.mine.number` and the block's place once someone's within `Digging.MADE_WITHIN` of it, one at a
   time on another thread, and sends it to everyone. Nobody else makes any. Until then it reads as plain rock. Blocks are saved whole and squeezed, so a change to
   how they're made never touches one somebody's been near. `mine fresh` in the console starts a new hill.
-- **The way in starts blocked.** The mouth's three tiles are `Hill.FALLEN`, which is rock to everything but `FallenLook` and `HillLook`. The
-  first `Hill.CRACKS_AFTER` swings at one need bronze and the rest take any pickaxe (`MineState.clears`). `MineState.is_open` is the one
-  thing that says the mine's open: all three are floor. Loading leaves them as they were, but for swings, which aren't saved. `mine open` in the
-  console clears them and `mine fresh` puts them back.
+- `Layers` (`rules/layers.gd`) is how the rock changes further in: `OLD`, the brown rock, then `RUST`, The Rust, from
+  about 220 tiles out. `state.mine.layers` is a byte a tile, made once with its block, sent and saved. Iron turns up
+  from `IRON_FROM` tiles out and coal seams from `COAL_FROM`. `Layers.bring_over` gives an older hill its layers, and
+  only changes rock nobody's uncovered.
+- `Picks` (`rules/picks.gd`) is how good each pickaxe is and what a swing's worth. A tile takes `WHOLE`, everyone's
+  swings together. The Rust takes an iron pickaxe, but any pickaxe digs coal.
+- **The way in starts blocked.** The mouth's three tiles are `Hill.FALLEN`, which is rock to everything but `FallenLook`
+  and `HillLook`. The first few swings at one need bronze, and from `Picks.CRACKED` on any pickaxe will do.
+  `MineState.is_open` is the one thing that says the mine's open: all three are floor. Loading leaves them as they were,
+  but for swings, which aren't saved. `mine open` in the console clears them and `mine fresh` puts them back.
 - `state.mine.opened` is set as the last rock goes and kept for good, so a hill that can't be read opens with its way in clear. The rocks spill over
   the yard tile in front of each (`Mine.is_spill`), which is solid while its rock's there, and `Mine.takes_up` is what a reach is measured to.
 - `NextSteps` is what the Taxi page says to do about the rocks. The host ticks steps off in `state.mine.done`. Only `metal` comes undone, if the copper's
   gone before a pickaxe is poured. `NextSteps.wants_pickaxe` is why a furnace doesn't pick bars that'd use that copper up.
 - `Taxi._tell_of_mine` has Wal mention the mine once to each player on a ride to town (a person's `heard_of_mine`), while the first ride's still free.
-- `CrewHook` is the hook by the mouth. The pickaxe on it is worked out from who's away with bronze, and `state.mine.hook` is only who's borrowed
-  whose. `Digging.let_go` and `look_at_hook` put it back, and it's never kept on loading.
+- `Metals` (`state.mine.metals`) is what the stop's brought home. The first iron opens the iron pickaxe, and all that
+  making one takes, whatever's been researched. `IronSteps` is the Taxi page's steps for it.
+- `CrewHook` is the hook by the mouth. It lends anyone a better pickaxe than their own: a friend's who's away, or a
+  spare one hung up for good (`state.mine.spare`). `state.mine.hook` is only who's borrowed whose. `Digging.let_go` and
+  `look_at_hook` put it back, and it's never kept on loading.
+- `Landings` are decks people build in the tunnels, where the ore cart stops (`CartPanel` asks where to). `Winding` is
+  the old winding house, somewhere in The Rust, which everyone turns together. Once it's lit the cart stops there too.
+  `CoalCart` is the cart everyone fills at a seam, and everyone who helped gets the same out of it.
 - `WalScene` is what Wal says on somebody's first trip, on their own screen only. The host hears `mine_told` once it's over, and a person's
   `knows_mine` is saved. The first time, `state.mine.heard` goes on for the whole stop, for good, and until then Copper can't be researched
   (`after_mine` in `Unlocks.NODES`, asked through `MineState.has_heard`).
@@ -354,27 +421,29 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
   far it's got, and it's saved.
 - `HillMaker` (`rules/hill_maker.gd`) is what goes in a block: bands, deposits, caverns, old shafts and pockets. What crosses an edge is
   worked out from the edge's own number, so both sides agree and blocks come out the same in any order.
-- `MineState` (`rules/mine_state.gd`) says what's in `state.mine`, applies every change to it on every PC, mends it on opening a save, and counts
-  who's had how many lumps. `MineState.digs`, `has_digger` and `clears` are all that says what digs there and who can.
-- In saves from before format 5 the hill was 88 by 50 tiles. The owner said not to keep those: the mine starts afresh, with
-  today's lumps and owed ore as they were, and the lanterns people had hung are on piles at the stop (`Lanterns.give_back`). The news says so once
-  (`MineState.NEW_HILL`). Format 5's hill had no deposits, so it goes the same way, as does
-  any that can't be read.
-- The mine used to want a lease. A save that had paid it opens with the rocks gone and the lamps lit, and everyone who's played there gets a bronze
-  pickaxe in place of their copper one, once (`MineState.drop_bad`). `mine.lease` being there at all is how it knows a save's from then.
-- `Deposits` (`rules/deposits.gd`) is the lumps of ore, in the rock's own bytes: the first tile says what kind, how big and which way round, and
-  the rest that they're part of one. Once there's floor beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go
-  over it, and the pictures the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
+- `MineState` (`rules/mine_state.gd`) says what's in `state.mine`, applies every change to it on every PC, mends it on
+  opening a save, and counts who's had how many lumps: `A_DAY` of each ore a day.
+- A hill from before format 6, or one that can't be read, starts afresh, with today's lumps and owed ore as they were.
+  The lanterns people had hung are on piles at the stop (`Lanterns.give_back`), and the news says so once
+  (`MineState.NEW_HILL`).
+- The mine used to want a lease. A save that had paid it opens with the rocks gone and the lamps lit, and everyone who's
+  played there gets a bronze pickaxe in place of their copper one, once (`MineState.drop_bad`).
+- `Deposits` (`rules/deposits.gd`) is the lumps of copper, iron, quartz and thunder eggs, in the rock's own bytes: the
+  first tile says what kind, how big and which way round, and the rest that they're part of one. Once there's floor
+  beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go over it, and the pictures
+  the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
 - **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
-- `Mine.use(hill)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and one game's hill shows in
-  the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more people dig.
-  Quartz is the exception: nothing says it's there (`Mine.kind` calls it rock), and digging into it or hanging a lantern on it turns it to rock.
+- `Mine.use(hill, layers)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and
+  one game's hill shows in the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more
+  people dig. Quartz is the exception: nothing says it's there (`Mine.kind` calls it rock), and digging into it or
+  hanging a lantern on it turns it to rock.
 - `Splitting` (`rules/splitting.gd`) is how one's split: finding the crack by light, wedges, blows, groans, and what it gives. What's been done to
   each is in `state.mine.deposits`, by its first tile. A joiner gets those with the block they're in (`Session._send_hills`).
 - `ThunderEggs` (`rules/thunder_eggs.gd`) is the five colourings and their items, and `EggLook` draws them on the ground, on a table and in hand.
-- `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and deposits. What doesn't fit in a bag, or is for someone who's gone,
-  waits in `state.mine.owed` and `owed_eggs`. Swings at a tile are in `state.mine.hits`, added up
-  between everyone, and aren't saved. The change that opens a tile opens the whole hollow behind it, if there's one (`Hill.opens`).
+- `Digging` (`sim/digging.gd`) is the host's side: digging, lanterns and deposits. What doesn't fit in a bag, or is for
+  someone who's gone, waits in `state.mine.owed` and `owed_eggs`. What a tile's had is in `state.mine.hits`, added up
+  between everyone, and isn't saved. The change that opens a tile opens the whole hollow behind it, if there's one
+  (`Hill.opens`).
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
   with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST`, dark till somebody lights them. More can be made down there, like
   anything else that's made by hand.
@@ -385,27 +454,32 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 
 What draws it is in `view/mine/`:
 
-- `MineLook` is the yard, the mouth, its lamp and the plants. `YardLook` is what was left in it: the hut, the cart, the long grass and the hook.
-  `FallenLook` is the three rocks, whole and then in lumps that go one by one. `HillLook` is the rock and the floor, in pieces of 8 by 8 tiles, and only
-  those round me are there. A dig puts the pieces it touches in a queue, and at most two are made again each frame, nearest first.
-  When the drawing moves along with me, the new pieces come one a frame and the old ones go one a frame, or it'd hitch.
-- The shaders read three small pictures with a dot a tile: `mine_rock` (what it's made of), `tiles` (cracks and jolts) and `cuts`. They
-  cover `HillLook._window`, the tiles round me, from the cell `mine_from` on, and move along when I've gone two pieces. Off the edge
-  it's all rock. While I'm away they aren't handed over, so `arrive` hands them all over again.
+- `MineLook` is the yard, the mouth, its lamp and the plants. `YardLook` is what was left in it: the hut, the cart, the
+  long grass and the hook. `FallenLook` is the three rocks, whole and then in lumps that go one by one. `HillLook` is
+  the rock and the floor, in pieces of 8 by 8 tiles, and only those round me are there. A dig puts the pieces it touches
+  in a queue, and at most two are made again each frame, nearest first. Pieces left behind go one a frame, or it'd
+  hitch.
+- The shaders read small pictures with a dot a tile: `mine_rock` (what it's made of), `tiles` (cracks and jolts),
+  `cuts`, `flecks` and `layers`. They cover `HillLook._window`, the tiles round me, from the cell `mine_from` on, and
+  move along when I've gone two pieces. Off the edge it's all rock. While I'm away they aren't handed over, so `arrive`
+  hands them all over again.
 - `HillLook` says `put_together` and `went` for each piece, which is how `OldLook` keeps to the same ones. `LanternLook` asks `shows`.
 - Rock near the camera is cut low so it never hides a tile of floor. What's cut for the yard is kept for all eight turns of the camera.
-- `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound and trickling grit
-  from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook` what's in the old shafts, `DepositLook` the lumps
-  of ore, each in two halves so its crack is a real gap, with their wedges, how they fall open and their sounds.
-- Flecks in the rock near a deposit are `Mine.flecks`, a picture like the others. They only twinkle in my own light (`MineLook.shine`).
+- `DigLook` is the mark on the tile I mean, which closes up as it's dug, the chips, the crumble, and the hollow sound
+  and trickling grit from up to three tiles off a hollow (`Mine.hollow_near`). `LanternLook` is the lanterns, `OldLook`
+  what's in the old shafts, `DepositLook` the lumps of ore, each in two halves so its crack is a real gap, with their
+  wedges, how they fall open and their sounds. `LandingLook` is the ore cart, its landings and the winding house, and
+  `CoalLook` the coal cart. `XrayLook` is for the console's `xray`, which shows what's hidden in the rock (`MineXray`).
+- Flecks in the rock near a deposit are `Mine.flecks`. They only twinkle in my own light (`MineLook.shine`).
 - There's room for `LampList.MOST` lights. People's own come first, but only those that can show. A lantern left out goes dim.
 - `MineHands` is what the mouse and F do there. It asks `DigHands` about the rock: which tile I mean, and walking on into the gap while
   the button's held. The camera follows me, so what a still mouse is over slides as I walk: `DigHands` keeps what it was on till the mouse
   is moved. `Folks.walks_on` does the walking, and only while no key is down. A deposit and a lantern both in reach go by
   `MineHands.score`: whichever's more in front of me has F.
-- `MineMap` (`view/screen/`) paints the map of it. While `Mine.is_shut` it knows of nothing past the rocks. `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for
-  the blocks with more open than it knew of, and which deposits show. One that's split is drawn open, and one that's collected is gone. Keep it so, or the map would give away what nobody's found. It keeps a picture a
-  block, and draws only when the map moves or something's changed.
+- `MineMap` (`view/screen/`) paints the map of it. While `Mine.is_shut` it knows of nothing past the rocks.
+  `_opened_since` and `Mine.deposits` are all it ever asks of the hill: which tiles are open, for the blocks with more
+  open than it knew of, and which deposits show. Keep it so, or the map would give away what nobody's found. Only `xray`
+  shows more. It keeps a picture a block, and draws only when the map moves or something's changed.
 - `Overlay` draws the "Way out" arrow. `Mine.way_out` picks a tile there's room to walk straight at, and the arrow is the way the keys
   would take me there.
 
@@ -421,23 +495,19 @@ save (`Looks.BODY` and `Looks.CLOTHES`, which together are `Looks.CHOICES`).
 - `format` (1), `characters` (a list of `{id, token, name, look}`), `playing` (the id played as) and `retired` (tokens
   of deleted characters). `look` is the body and the first outfit, kept as stored and cleaned with `Looks.clean()` only
   when used. Unknown fields stay.
-- Each write keeps the file before as `characters.old`. A damaged file is kept aside as `characters_unopened` (then
-  `_unopened_2`...), never written over, and `characters.old` is read instead. If it can't be moved aside it stays,
-  counts as lost, and nothing writes over it. A whole `characters.new` left by a crash is swapped in first. A higher
-  `format` is read but never written.
-- When characters are lost, `read` keeps saying so (`lost`) until the Characters screen has said "Some characters
-  couldn't be read." (`Characters.said_lost`), even after slot 1 is rebuilt and written.
-- **Slot 1 keeps this PC's token** (`Saves.token(folder)`), so old saves and friends' games know them with nothing
-  converted. With no file, it's made from `connection_test.cfg`'s name and look, or failing that from the newest save
-  in the folder with that token. A cfg name with no look (builds before 13) takes the body from that newest save too.
-  A new character gets this PC's token if no character or `retired` holds it, and a fresh one (`Saves.new_token()`)
-  otherwise. A deleted character's token goes to `retired`, so it still counts as this PC's.
+- Each write keeps the file before as `characters.old`. A damaged file is kept aside as `characters_unopened`, never
+  written over, and `characters.old` is read instead. A higher `format` is read but never written.
+- When characters are lost, `read` keeps saying so (`lost`) until the Characters screen has told the player
+  (`Characters.said_lost`).
+- **Slot 1 keeps this PC's token** (`Saves.token(folder)`), so old saves and friends' games still know them. With no
+  file, it's made from `connection_test.cfg`'s name and look, or from the newest save with that token. A new character
+  gets this PC's token if no character or `retired` holds it, and a fresh one (`Saves.new_token()`) otherwise. A deleted
+  character's token goes to `retired`, so it still counts as this PC's.
 
-**Tokens.** `Session.host()`, `join()` and `join_steam()` take the character's token beside the look. It goes in
-`hello` and in `_tokens[me]`. `Around._playing()` reads who's played as from `Characters` on every way in to the title,
-New, Co-op, Load and the Characters screen. The Load list (`Opening`) finds the one played as in each save by their
-token (`Opening.look_in`), and for a save they're new to says "New here." on a line of its own, naming another of this
-PC's live characters who's in it only if it fits (always on the tooltip). `Session` counts a loaded save as a game with
+**Tokens.** `Session.host()`, `join()` and `join_steam()` take the character's token beside the look. It goes in `hello`
+and in `_tokens[me]`. `Around._playing()` reads who's played as from `Characters` on every way in to the title, New,
+Co-op, Load and the Characters screen. The Load list (`Opening`) finds the one played as in each save by their token
+(`Opening.look_in`), and says "New here." for a save they're new to. `Session` counts a loaded save as a game with
 friends only for people whose token isn't one of this PC's (live or `retired`), so two of your characters in one save
 stay closed.
 
@@ -445,26 +515,24 @@ stay closed.
 someone new there, in their first outfit, and the one this PC played before stays away with their things.
 
 **Renaming.** Done in the maker doesn't touch saves. The next time that character arrives in a save, `_let_in` renames
-them there if the name differs (`People.name_back`: the same name if nothing changed, else the brought name, or "Sam 2"
-if someone there has it, staff and applicant names too; the Load list shows the same name). `Session` moves `_tokens`,
-`_places` and `_peer_of`, `Homestead.rename_person` moves what the host keeps (`today`, `_spots`...), and one `renamed`
-change makes `People.rename(state, from, to)` (`rules/people.gd`) move every place in `state` that holds that player's
-name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply twice. The views forget the old
-name on `renamed`.
+them there if the name differs. `People.name_back` picks the name, or "Sam 2" if someone there has it, staff and
+applicants included. `Session` moves `_tokens`, `_places` and `_peer_of`, `Homestead.rename_person` moves what the host
+keeps (`today`, `_spots`...), and one `renamed` change makes `People.rename(state, from, to)` move every place in
+`state` that holds that player's name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply
+twice.
 
 **Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
 its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).
 Staff and applicant names are never renamed.
 
-**Old names and looks.** The first time a character comes back to a save from before this, their body and name are
-brought in line with the character's, and friends see "Sam is Sammy now."
-
 ## Playing together
 
-**Hosting.** `Session.host(look, save, port, is_open, token)`, token being the character's ("" is this PC's first). A solo game hosts closed, so nobody can join and nothing needs the
-network. A new Co-op game hosts open, and so does a save with more than one person in it. Invite friends calls
-`Session.open_up()`, which opens a closed game later. Opening listens on a UDP port, 24680 unless another is typed
-(`Session.PORT`), and, if Steam is on, through Steam too. Either is enough.
+**Hosting.** `Session.host(look, save, port, is_open, token)`, token being the character's ("" is this PC's first). A
+new Co-op game hosts open, and so does a save that somebody from another PC has played in. What else you host goes by
+the Invite only switch. While it's on, as it is to start with, a solo game hosts closed, so nobody can join and nothing
+needs the network. With it off, whatever you host is open, and Steam and Discord friends can click Join on you. Invite
+friends calls `Session.open_up()`, which opens a closed game later. Opening listens on a UDP port, 24680 unless another
+is typed (`Session.PORT`), and, if Steam is on, through Steam too. Either is enough.
 
 **The router.** `Router` asks the home router to open the port with UPnP, on a thread, and finds the public address. If
 the router doesn't know the address, it asks `api.ipify.org`. If UPnP doesn't work, the Invite friends page says which
@@ -488,21 +556,25 @@ Steam party. The password and key are never sent. Five wrong passwords from one 
 from one address can wait at the door (`MOST_AT_DOOR`), and anyone who hasn't got in after 5 seconds is cut off.
 
 **What a joiner receives.** A `welcome` with their name, where they stand, and the whole `state`, squeezed with zstd (up
-to 1 MB). The host refuses if the land is too big to send. The mine's hill can grow past any limit, so the welcome only has
-the blocks round the way in, and the rest follows in `hill` messages, 32 blocks at a time, no faster than the joiner says
-they've got them (`Session._send_hills`). They're sent as the hill was at the welcome. The joiner keeps back any digging
-that happens meanwhile, and does it in order once the last block's in. Anyone who's sent to the mine first is sent all
-the rest before they hear they're there. After that the joiner gets `changes`, `places` (everyone's
-position about 15 times a second) and `traffic` (about 10 times a second). They don't get `today`. `is_new` says the host made a new
-person for them. A joiner whose token the host knows comes back as the same person: the body they bring (`Looks.BODY`)
-replaces the save's, and the clothes the save kept (`Looks.CLOTHES`) stay, in `Session._let_in`. A new person gets
-everything they bring, their first outfit. If their character's been renamed since, they're renamed there too
-(`Session._rename`, `Homestead.rename_person` and one `renamed` change), unless someone else has the name. Changes
-waiting at the welcome go to everyone else first, so nobody gets a change older than their welcome.
+to 1 MB). The host refuses if the land is too big to send. The mine's hill can grow past any limit, so the welcome only
+has the blocks round the way in, and the rest follows in `hill` messages, 32 blocks at a time, no faster than the joiner
+says they've got them (`Session._send_hills`). They're sent as the hill was at the welcome. The joiner keeps back any
+digging and building there that happens meanwhile, and does it in order once the last block's in. Anyone who's sent to
+the mine first is sent all the rest before they hear they're there. After that the joiner gets `changes`, `places`
+(everyone's position about 15 times a second) and, while they're where they'd see the road, `traffic` (about 10 times a
+second). They don't get `today`. `is_new` says the host made a new person for them. A joiner whose token the host knows
+comes back as the same person: the body they bring (`Looks.BODY`) replaces the save's, and the clothes the save kept
+(`Looks.CLOTHES`) stay, in `Session._let_in`. A new person gets everything they bring, their first outfit. If their
+character's been renamed since, they're renamed there too (`Session._rename`, `Homestead.rename_person` and one
+`renamed` change), unless someone else has the name. Changes waiting at the welcome go to everyone else first, so nobody
+gets a change older than their welcome.
 
 **Versions must match exactly.** The host compares `hello.version` with its own `config/version`. Any difference is
 refused with "You've got an older version", even if the joiner's is newer. `hello` and `refused` stay first in
 `Messages.KINDS` so an old build can still be told it's old.
+
+**Kicking.** The host can take a player out from the players page (`Session.kick()`). They can't come back, and nobody
+new from their address can come in, till the host lets them back (`Session.let_back()`) or the game's next opened.
 
 **Leaving and pausing.** When the host leaves, the game ends for everyone else: they get `lost_host`. The game
 pauses while the host is in a menu, on the Y page or watching the arrival, and nobody else is here, even if friends could
@@ -514,8 +586,8 @@ host. In the second, join `127.0.0.1` on port 24680 with the password shown on t
 
 **Limits on requests:**
 
-- A request over 2048 bytes is refused before it's sent, and `ask()` returns false. That's why a mark is limited to
-  `Carpentry.MOST_IN_A_MARK` (120) things, and other batches have their own `MOST_AT_ONCE`.
+- A request over 2048 bytes is refused before it's sent, and `ask()` returns false. That's why anything sent in a batch
+  has a `MOST_AT_ONCE`, as in `Carpentry`, `Pipes` and `Storing`.
 - Over 30 requests a second, the host drops the extras without a word. That's one reason `Builder` asks again if no
   answer comes.
 - A malformed message cuts the sender off.
@@ -528,8 +600,8 @@ host. In the second, join `127.0.0.1` on port 24680 with the password shown on t
 - The host's `Link` limits each kind of message per second, and cuts off anyone flooding it. Anyone quiet for 8 seconds
   is dropped.
 - `Homestead._request()` checks every argument's type, and each action checks reach, cost and what's there.
-- A player's position comes from their own PC. The host checks it's a real number and clamps it to the land, then uses it
-  for reach checks. It doesn't check how fast they moved.
+- A player's position comes from their own PC. The host checks it's a real number and that it's in the place they're in,
+  clamps it to the land at the stop, then uses it for reach checks. It doesn't check how fast they moved.
 - Changes are plain dictionaries, applied the same way everywhere by `Homestead.apply()`.
 - What can be worked out the same on every PC is worked out, not sent: weather, lanes, strangers' kinds.
 
@@ -590,27 +662,31 @@ changes go at the top of that file.
 
 - `docs/game-plan.md` is the main plan. Its Part 1 holds the owner's decisions.
 - `docs/superpowers/specs/` holds designs, and `docs/superpowers/plans/` the build plans made from them.
-- `docs/brainstorm/` and `docs/critique/` hold ideas and reviews.
+- `docs/README.md` lists every design and whether it's built, and says which folders are only history.
 
 Plans and designs are records of what was planned at the time. Things changed as they were built and tested, so not
 everything in them is in the game. The code is the truth.
 
-## Copper and bronze
+## Copper, bronze and iron
 
 - `Things.kind_of(item)` says which tool something is: a bronze pickaxe's kind is `pickaxe`. Everything that asks for a tool, and the
   work friends are sent, goes by kind (`Carry.has_tool`). The starting three keep their ids and are copper. `Things.swings(what, tool)`
   is how many swings something takes, for the host and the hands alike, and `Things.sweep_of(tool)` how far a scythe reaches.
-- `ItemWords` (`rules/item_words.gd`) is what an item's for, under its name in every `SlotRow` and crafting tooltip, in the phone's shops and
-  on the town's buy card. Its numbers and what each material goes into come from the rules (`Things.swings`, `Things.RECIPES` and so
-  on), and it names nothing that `Unlocks` hasn't opened, so a new tool or a changed number needs nothing typed there. Food says how long it keeps instead (`Ages`).
+- `ItemWords` (`rules/item_words.gd`) is what an item's for, under its name in every `SlotRow` and crafting tooltip, in
+  the phone's shops and on the town's buy card. Its numbers and what each material goes into come from the rules
+  (`Things.swings`, `Things.RECIPES` and so on), and it names nothing that `Unlocks` hasn't opened, so a new tool or a
+  changed number needs nothing typed there.
 - `Bronze` (`rules/bronze.gd`) is Bert's moulds, their price, and what one takes. The axe and scythe ones come once the mine's open
   (`MineState.is_open`). `state.town.moulds` counts the pickaxe moulds bought. The moulds' displays are last in `Town.layout()` and have `shows` and
   no `slot`, so Bert's finds never land on them. `TownTrade.price` is what anything in town costs now.
-- `Scrap` has tin as well as copper: a mug or a plate, with a roll and a daily count of its own (`state.scrap_came.tin`).
+- `Scrap` has tin as well as copper, and iron once some has come home from the mine. Each has a roll and a daily count
+  of its own (`state.scrap_came`).
+- `Forging` is for iron, which is only worked hot: with a forge near the anvil, coal or charcoal heats the tool, and a
+  heat is good for a few taps. A person's `heated` is what's left of one.
 - `Smelting` and `Furnaces`: a furnace's `pot` for a tool has `by`, whoever put the mould in, and `casting` is the one tool cooling in its
   mould, `{item, by, at}`. Anyone can do the melting and pouring. `furnace_break` by anyone but `by` is refused unless `sure`,
   which `Main._break_out` sends once they've said so. A furnace with a casting in it can't be moved or taken down.
-- `Sharpening` and `Anvils`: the rough tool stays in the bag, and a person's `sharpened` is how many taps each has had. `hands_on` has the
-  tool's `item` too, so everyone sees it on the anvil. `Anvils.tap` takes as
-  many as could have been done by now, and the strip tells it again until it has them all, so a slow host loses none. The last tap swaps it for the copper one, in the same slot. `AnvilStrip` and
-  `AnvilBoard` are the work itself.
+- `Sharpening` and `Anvils`: the rough tool stays in the bag, and a person's `sharpened` is how many taps each has had.
+  `hands_on` has the tool's `item` too, so everyone sees it on the anvil. `Anvils.tap` takes as many as could have been
+  done by now, and the strip tells it again until it has them all, so a slow host loses none. The last tap puts the
+  finished tool in the slot of the one it betters (`Anvils._swap`). `AnvilStrip` and `AnvilBoard` are the work itself.
