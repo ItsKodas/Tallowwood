@@ -177,7 +177,7 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 		return pick(Whose.LINES.usual_box)
 	if face.visits != 1:
 		return ""
-	if state.get("contacts", {}).values().any(func(book): return book.has(shopper.id)):
+	if state.get("regulars", {}).has(shopper.id) or state.get("contacts", {}).values().any(func(book): return book.has(shopper.id)):
 		return pick(Whose.LINES.back_known)
 	return pick(Whose.LINES.back).replace("{me}", Names.first_of(RestTalk.name_of(state, shopper.id)))
 

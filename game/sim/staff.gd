@@ -793,7 +793,12 @@ func _take_plate(walker: Dictionary) -> void:
 	if fridge.is_empty():
 		return
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
-	var out := Kitchen.plate_out(fridge, walker.dish, home.thanks.first_of.bind(walker.dish, walker.get("order", 0)))
+	# Who it's for: the order they're carrying out, or whoever's at the front of the counter.
+	var who: int = walker.get("order", 0)
+	var ticket: Variant = home.state.builds.get(walker.get("counter", 0), {}).get("ticket")
+	if who == 0 and ticket is Dictionary:
+		who = ticket.id
+	var out := Kitchen.plate_out(fridge, walker.dish, home.thanks.first_of.bind(walker.dish, who))
 	if not out.is_empty():
 		home.set_build(walker.fridge, {"slots": out.slots})
 		walker.carries = walker.dish

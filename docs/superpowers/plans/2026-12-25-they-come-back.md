@@ -170,7 +170,8 @@ One line a visit when they pay, the first row that fits, and maybe one as they o
 - Three days overdue, a regular comes for anything they could have, and after ten they stop taking up room. A stall that became a
   restaurant used to keep its old regulars for good, never seen, with no room for new ones.
 - A new car never gets a number somebody known already has.
-- When food's as fresh, a regular gets it from the friend they know best. Everyone else's still takes turns.
+- When food's as fresh, a regular gets it from the friend they know best. Everyone else's still takes turns. That goes for shelves and
+  for plates staff fetch. A player picks up a plate before anyone knows who it's for.
 - They say who they are on their second visit, so they can be told from strangers.
 - They can say it's their usual at an honesty box, and it takes having had it three times.
 - "Back in my spot" went, as it might be another seat, and a line that ranked one friend's food against another's was changed.
@@ -181,4 +182,5 @@ One line a visit when they pay, the first row that fits, and maybe one as they o
   written regulars count on who knows whom best.
 - Mining, hauling, chopping, and building anything but seats bring nobody in yet.
 - A regular having their usual isn't swayed by a menu board.
+- After a change of business, old regulars come back slowly until they've a new usual.
 - An hour's play gets to "back again". A name usually takes about two hours, and "the usual" a second evening.

@@ -33,7 +33,7 @@ const LINES := {
 	"picnic_table": ["{by} built this table? Solid as."],
 	# From someone who comes back (FamiliarFaces). off is when {best}, whose food they've had before, isn't playing and today's is {by}'s, and
 	# {when} is today or tonight. again is about whoever made it before, and knows to whoever's served them before. back is their
-	# second visit, when they say who they are ({me}), and back_known the same from someone who's in a phone already. usual's at a
+	# second visit, when they say who they are ({me}), and back_known the same from someone who's had a yarn or is in a phone already. usual's at a
 	# till and usual_box at an honesty box, with nobody to order from.
 	"off": ["{best} off {when}? This one's {by}'s? Not bad.", "No {best} {when}? Good on {by} for filling in.", "Say g'day to {best} for me. {by}'s, is it? Lovely."],
 	"off_lots": ["{best} off {when}? These are {by}'s? Not bad.", "No {best} {when}? Good on {by} for filling in.", "Say g'day to {best} for me. {by}'s, are they? Lovely."],
@@ -42,7 +42,7 @@ const LINES := {
 	"again": ["{by}'s again? Beauty.", "I was hoping for some of {by}'s.", "Can't go wrong with {by}'s."],
 	"again_self": ["Yours again, {by}? Beauty.", "I was hoping for some of yours, {by}."],
 	"back": ["Back again. I'm {me}, by the way.", "Me again. Name's {me}.", "Couldn't stay away. I'm {me}.", "Reckoned I'd stop in again. {me}'s the name.",
-		"Second time here. I'm {me}.", "Good to be back. {me}, by the way."],
+		"Good to be back. {me}, by the way."],
 	"back_known": ["Back again. Couldn't stay away.", "Reckoned I'd stop in again.", "Me again. Good to be back."],
 	"my_seat": ["Good to be back on one of {by}'s seats.", "Never say no to one of {by}'s seats."],
 	"usual_box": ["Got my usual.", "Just grabbing the usual.", "The usual for me."],
