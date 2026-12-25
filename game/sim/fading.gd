@@ -130,7 +130,9 @@ static func _waits(nearest: int) -> float:
 func walk_me_out(name: String) -> String:
 	if not _out.has(name):
 		return Homestead.NONSENSE
-	_walk_out(name)
+	# Not off a key they were tapping as they went.
+	if _out[name].since >= Gloom.ASKS_AFTER:
+		_walk_out(name)
 	return ""
 
 

@@ -36,7 +36,7 @@ halfway and is in trouble by the end, and nobody's hurried on their first look a
 ## What it does to you
 
 - **From 30%** you slow, evenly: 87% of your pace at 50%, and 55% at the very worst. Even with the stumbles that's faster than a stroll.
-- **From 50%** you swing slower too, and so dig, split and chop slower. By the last warning a swing takes 0.6 seconds in place of 0.42, as slow as someone sore from a car, and never
+- **From 50%** you swing slower too, and so dig and chop slower. Blows on a wedge stay as they are. By the last warning a swing takes 0.6 seconds in place of 0.42, as slow as someone sore from a car, and never
   slower than that. Being sore as well doesn't add to it.
 - **From 50%** you stumble as you walk: for under half a second you veer a little and drop to half pace, every 7 seconds at first and every 3 at worst.
   Never while you're digging, and never into or through anything. You always have the keys.
@@ -92,7 +92,7 @@ You drop where you are and the screen goes black, as when a car hits you.
   in place of the way out. Anyone else there is only told you've passed out, and someone who's out themselves isn't told at all.
 - **Otherwise Glenys from next door walks you out:** after 40 seconds, which is enough for a friend at the far end of those 120 tiles, or after 5 if there's nobody who could come. While a
   friend's within 10 tiles' walk she waits on, up to 90 seconds. You wake up in the yard with a clear head. She's already who finds people at the mine at 3 am.
-- **Or don't wait:** F has her walk you out now, and the screen says so.
+- **Or don't wait:** F has her walk you out now, and the screen says so. It does nothing for the first second, in case you were tapping it as you went.
 - **It costs the walk back in, and that's all.** No money, no items, nothing you've dug, and not the day. The ambulance after a car hits you does take money. This doesn't.
 
 ## The awkward cases

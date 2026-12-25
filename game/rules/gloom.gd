@@ -30,6 +30,8 @@ const WAKES_AFTER := 2.5
 # steps they're left a while longer, but never past WAITS_AT_MOST.
 const WAITS := 40.0
 const WAITS_ALONE := 5.0
+# How long they have been out before asking for it does anything, in seconds.
+const ASKS_AFTER := 1.0
 const WAITS_AT_MOST := 90.0
 const NEARLY_THERE := 10
 # How many steps' walk away a friend in the tunnels can be and still come. It's as far as they'd get in that time.
