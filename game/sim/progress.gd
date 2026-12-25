@@ -117,6 +117,7 @@ func meet(name: String, player: String, is_host := false, key := "") -> void:
 	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host \
 			or person.get("whose") != whose or state.get("played_as", {}).get(whose) != name:
 		home.change(said)
+	home.comers.note_on([whose])
 	_see()
 
 

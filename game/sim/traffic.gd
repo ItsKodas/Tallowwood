@@ -318,7 +318,9 @@ func step(seconds: float) -> void:
 		_until_next[side] -= seconds
 		if _until_next[side] <= 0.0:
 			_until_next[side] = _luck.randf_range(0.5, 1.5) * Day.SECONDS_AN_HOUR / Day.traffic(_home().state.hour)
-			add(side == 0)
+			var car := add(side == 0)
+			if side == 0:
+				_maybe_somebody_back(car)
 	_in_use = null
 	_people = null
 	_by_id = null
@@ -490,6 +492,19 @@ func _send_hungry(seconds: float) -> void:
 			car.hungry.erase(dish)
 			car.hungry.push_front(dish)
 			car.for_sign = dish
+		else:
+			_home().comers.take_place(car, "meal", func() -> Array:
+				var menus := _open_counters().values()
+				return car.hungry.filter(func(dish: String) -> bool: return menus.any(func(menu: Array) -> bool: return dish in menu)))
+
+
+# A shopper, or someone after a rest, may be one who comes back (Regulars.take_place). Not a traveller with more to tell us.
+func _maybe_somebody_back(car: Dictionary) -> void:
+	var state := _home().state
+	if car.rests and not state.get("regulars", {}).has(car.id):
+		_home().comers.take_place(car, "rest")
+	elif not car.wants.is_empty():
+		_home().comers.take_place(car, "goods", func() -> Array: return car.wants.filter(_sold_here(Homestead.on_offer(state, carried_goods()))))
 
 
 func add_hungry(wants := []) -> Dictionary:
@@ -612,6 +627,8 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 	var wanted: Array = vehicle.hungry.filter(func(dish): return dish in counters[best])
 	if vehicle.has("for_sign"):
 		vehicle.ordered = vehicle.for_sign
+	elif vehicle.get("usual", "") in wanted:
+		vehicle.ordered = vehicle.usual
 	else:
 		vehicle.ordered = Promotion.pick_dish(wanted, Promotion.lit_meals_at(state, best), dish_roll if dish_roll >= 0.0 else _luck.randf())
 	vehicle.hungry_for = best
@@ -741,6 +758,9 @@ func _queues(seconds: float) -> void:
 				continue
 			front.ticketed = true
 			home.set_build(counter, {"ticket": ticket, "served_by": ""})
+			var asks := home.comers.ordering_words(front.id, ticket.get("dish", ticket.get("item", "")))
+			if asks != "":
+				home.change({"do": "says", "id": front.id, "words": asks})
 			if ticket.get("order", false):
 				home.service.ticketed(counter)
 			elif ticket.has("dish"):
@@ -1233,6 +1253,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	if wants.is_empty() and near and _luck.randf() > IN_A_HURRY:
 		wanted = _pick_wants()
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
+	_skip_known()
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
@@ -1250,8 +1271,15 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 
 # A number nobody's had, for a car that wants another.
 func new_id() -> int:
+	_skip_known()
 	_next_id += 1
 	return _next_id - 1
+
+
+# The next number isn't one somebody already goes by: who comes back, works here or is in a phone (Known).
+func _skip_known() -> void:
+	while _home().state.get("known", {}).has(_next_id):
+		_next_id += 1
 
 
 # A few of what's gathered and what's grown, in no order.
@@ -1804,9 +1832,7 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 		return
 	var state := _home().state
 	var offer := Homestead.on_offer(state, carried_goods())
-	# Only what a till could take their money for: a box, or a counter or bell with room in its line.
-	var is_sold := func(item: String) -> bool: return offer.has(item) \
-		and offer[item].any(func(id): return has_till_for(Zones.zone_of(state, id), item))
+	var is_sold := _sold_here(offer)
 	var wanted: Array = _sign_pull(vehicle, vehicle.wants.filter(is_sold), is_sold)
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
@@ -1824,6 +1850,13 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	if vehicle.get("rung", false):
 		_drove_by(vehicle, "park")
 	_make_room()
+
+
+# Whether an item on offer (Homestead.on_offer) is one a till could take their money for: a box, or a counter or bell with room in its
+# line.
+func _sold_here(offer: Dictionary) -> Callable:
+	var state := _home().state
+	return func(item: String) -> bool: return offer.has(item) and offer[item].any(func(id): return has_till_for(Zones.zone_of(state, id), item))
 
 
 # It wanted to stop near here and found nowhere, so it drives on. That's counted for the morning as nowhere left to park.
@@ -3135,6 +3168,7 @@ func _shop(shopper: Dictionary, seconds: float) -> void:
 				_get_up(shopper)
 		"back":
 			shopper.doing = "gone"
+			_home().comers.left(shopper, _car_of(shopper).get("kind", "car"))
 			_home().scrapping.leave(shopper.id, _car_of(shopper).get("kind", "car"))
 			# Once is enough, so they don't pull in again further along.
 			_leave(_car_of(shopper))
@@ -3538,13 +3572,23 @@ func _get_up(shopper: Dictionary) -> void:
 	shopper.at = seat.front
 	_seats_changed()
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
+	# Whoever's named in what they say, for if they're away.
+	var named := []
+	var builder := "" if TownStock.is_town_build(state.builds.get(seat.get("id", 0), {}).get("what", "")) else Homestead.by_of(state, seat.get("id", 0))
+	var built_by := Whose.now(state, Whose.id_of(state, builder))
+	var known := FamiliarFaces.knows(FamiliarFaces.of(state, shopper.id), built_by)
+	var is_theirs: bool = known.built > 0 and known.n + 1 >= FamiliarFaces.NAMES_AT
+	if built_by != "" and not Whose.is_staff(built_by):
+		shopper.sat_by = built_by
 	var turn := func(by: String) -> bool:
-		if shopper.get("thanked", false) or not _home().thanks.builder_turn(by):
+		if shopper.get("thanked", false) or not _home().thanks.builder_turn(by, is_theirs and by == builder):
 			return false
 		shopper.thanked = true
+		named.append(by)
 		return true
-	# Whoever's eaten at a seat one of us built may thank them for it, before anything else there is to say.
-	var words := Rest.seat_remark(state, seat.get("id", 0), turn, _home().thanks.pick) if has_eaten else ""
+	# Whoever's eaten at a seat one of us built may thank them for it, before anything else there is to say. So may anyone who keeps
+	# coming back to that friend's seats.
+	var words := Rest.seat_remark(state, seat.get("id", 0), turn, _home().thanks.pick, Whose.LINES.my_seat if is_theirs else []) if has_eaten or is_theirs else ""
 	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
 		if words == "":
@@ -3558,6 +3602,8 @@ func _get_up(shopper: Dictionary) -> void:
 				by = Homestead.by_of(state, best.id) if not best.is_empty() else ""
 			if by != "":
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
+	for by: String in named:
+		_home().comers.note_missed(Whose.now(state, Whose.id_of(state, by)), 0, shopper.id, words)
 	# A word about a find nearby, after whatever else they say, in the same bubble. It praises nobody.
 	var find := Rest.nearest_find(state, seat.at)
 	var noticed: Array = _home().today.get_or_add("finds_noticed", [])
