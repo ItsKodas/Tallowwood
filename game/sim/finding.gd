@@ -140,6 +140,8 @@ static func finder_at(scene: Dictionary, since: float) -> Dictionary:
 func starts() -> bool:
 	var home := _home()
 	var state := home.state
+	# Whoever the dark's got to is found along with everyone else.
+	home.fading.wake_all()
 	if not BY.keys().any(func(place): return not _up_in(place).is_empty()):
 		return false
 	home.today.rode_home = home.today.get("rode_home", []) + home.taxi.riders()
@@ -179,6 +181,11 @@ func _up_in(place: String) -> Array:
 
 
 func _drop(name: String, place: String) -> void:
+	drop(name, place, {"late": true})
+
+
+# Someone passes out where they are, letting go of all they were doing. why is what their out says about it: see Rescue.
+func drop(name: String, place: String, why: Dictionary) -> void:
 	var home := _home()
 	if place == Mine.IN_MINE:
 		home.digging.let_go_of_deposit(name)
@@ -189,7 +196,7 @@ func _drop(name: String, place: String) -> void:
 		at.y = maxf(at.y, Rescue.LANDS)
 	var blocked := home.in_the_way() if place == Town.STOP else Places.blocked(place)
 	var out := lies(Walking.way_out(at, blocked), blocked)
-	home.set_person(name, {"out": out.merged({"late": true}), "asleep": false, "bed": 0, "seat": {}, "lark": {}})
+	home.set_person(name, {"out": out.merged(why), "asleep": false, "bed": 0, "seat": {}, "lark": {}})
 
 
 # Where someone who dropped at a spot lies: {at}, and facing if there's only room for them one way, as in a tunnel they've dug. If

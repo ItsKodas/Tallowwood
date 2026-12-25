@@ -345,6 +345,42 @@ static func has_room_to(spot: Vector2, cell: Vector2i) -> bool:
 	return true
 
 
+# How many steps' walk it is from one tile to every other that's within so many, over floor anyone can walk on: {tile: steps}.
+static func steps_from(cell: Vector2i, most: int) -> Dictionary:
+	_have_one()
+	var out := {cell: 0}
+	var next: Array[Vector2i] = [cell]
+	var i := 0
+	while i < next.size():
+		var here := next[i]
+		i += 1
+		if out[here] >= most:
+			continue
+		for way: Vector2i in Plot.SIDES:
+			var there := here + way
+			if not out.has(there) and is_floor(there) and not _shaft.has(there):
+				out[there] = out[here] + 1
+				next.append(there)
+	return out
+
+
+# The tile to walk straight at from a spot to get to where steps (see steps_from) were counted from, as way_out does for the way out, or NOWHERE if it's
+# not among them.
+static func way_to(spot: Vector2, steps: Dictionary) -> Vector2i:
+	var next := Vector2i(spot.floor())
+	if not steps.has(next):
+		return NOWHERE
+	var best := next
+	for i in LOOKS_ALONG:
+		for way: Vector2i in Plot.SIDES:
+			if steps.get(next + way, FAR) < steps[next]:
+				next += way
+				break
+		if has_room_to(spot, next):
+			best = next
+	return best
+
+
 # What the hill's made of at a tile (see Hill's kinds), as far as anyone's told: quartz is only rock. Past the end of it, and in front of it,
 # nothing can be dug.
 static func kind(cell: Vector2i) -> int:

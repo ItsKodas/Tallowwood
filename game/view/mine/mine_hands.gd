@@ -675,7 +675,7 @@ func _step_pickaxe(seconds: float) -> void:
 		_wants_one = false
 		return
 	_folks.work = Things.PICKAXE
-	_folks.pace = Homestead.swing_seconds(Session.state.people[Session.me], Session.state.hour)
+	_folks.pace = Homestead.swing_seconds(Session.state, Session.me)
 	# A friend may have had the last of it as I swung.
 	if not _digs_at.is_empty() or Mine.deposit_at(_swings_at) == _swings_at:
 		_folks.look_towards(middle_of(_swings_at) if _digs_at.is_empty() else Vector2(_digs_at.cell) + Vector2.ONE * 0.5, seconds)

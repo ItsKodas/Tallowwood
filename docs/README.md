@@ -28,6 +28,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 | [Building materials by chapter](superpowers/specs/2026-12-25-building-materials-design.md) | Not approved |
 | [Land, mailbox and newspaper](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | The mailbox and paper are built. Buying land and the agency aren't approved |
 | [The mine in layers](superpowers/specs/2026-12-25-mine-layers-design.md) | Iron and The Rust are built. Steel and everything deeper is an outline |
+| [Too long in the dark](superpowers/specs/2026-12-25-mine-darkness-design.md) | Built: the dark of the mine wears you out, and lanterns clear it. Reviewed and changed once. Its numbers are first guesses, and the owner hasn't played it yet |
 | [Ore deposits and caverns](superpowers/specs/2026-12-23-ore-deposits-and-caverns-design.md) | Deposits and thunder eggs are built. Special caverns aren't, and the gold letters are dropped |
 | [Deeper cooking](superpowers/specs/2026-12-19-deeper-cooking-design.md) | Food that keeps, the fryer and the hotbox are built. The stove, freezer, frozen meals and microwave moved to The Café |
 | [Car parks](superpowers/specs/2026-12-17-car-parks-design.md) | Laying them out and lots of cars at once are built. The last two steps aren't |

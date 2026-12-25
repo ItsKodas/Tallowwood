@@ -155,6 +155,8 @@ var high := 0.0
 # Arms up, with a friend over their head, and kicking about over someone else's.
 var lifts := false
 var flails := false
+# How much they stumble, from 0 to 1. See Unsteady.
+var unsteady := 0.0
 var _reaching := 0.0
 var _time := randf() * 10.0
 var manner := Manner.new()
@@ -700,6 +702,8 @@ func _with_steps(pose: Dictionary) -> Dictionary:
 		return {"x": at.x, "z": at.z, "y": at.y + _footing.lifted[i], "toes": out.toes[i], "turn": turn})
 	if _walking > 0.0:
 		_add_steps(out, smoothstep(0.0, 1.0, _walking))
+	if unsteady > 0.0 and _work == "" and _lies < 0.0 and _sits < 0.0:
+		Unsteady.sway(out, unsteady, _walking, _time)
 	# Their eyes stay on what they're doing.
 	if _lies < 0.0:
 		out.nod -= out.lean * 0.55

@@ -119,6 +119,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 - **Real roads:** gravel, then asphalt with painted lines, joined up to the highway.
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to.
 - **Iron and The Rust:** iron further into the mine, a forge to make an iron pickaxe, and harder red rock past that with coal in it. Landings and an ore cart save the walk.
+- **Too long in the dark:** without light in the mine you walk and dig slower, stumble and in the end pass out. A lantern you've hung clears your head in seconds, and a friend can wake you.
 - **Water:** one tank, underground pipes to taps and sprinklers, and rain that runs off roofs into gutters.
 - **They know who did it:** food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 

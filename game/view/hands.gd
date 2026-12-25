@@ -1762,7 +1762,7 @@ func _step_working(seconds: float) -> void:
 	if not is_at_it:
 		_folks.work = ""
 		return
-	_folks.pace = BY_HAND_SECONDS if _is_by_hand(tool) else Homestead.swing_seconds(Session.state.people[Session.me], Session.state.hour)
+	_folks.pace = BY_HAND_SECONDS if _is_by_hand(tool) else Homestead.swing_seconds(Session.state, Session.me)
 	_folks.look_towards(_middle_of(target), seconds)
 	_swing -= seconds / _folks.pace
 	if not _has_hit and _swing <= 1.0 - HITS_AT:

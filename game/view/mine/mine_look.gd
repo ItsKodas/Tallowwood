@@ -197,7 +197,7 @@ func lights() -> Array:
 
 # Past where any lamp's light gets to, the mouth's, a lantern's or a landing's, where the music goes dark.
 static func is_past_lamps(spot: Vector2) -> bool:
-	return (not is_lamp_lit() or spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH) and not Lanterns.is_near(Session.state, spot) and not Landings.is_lit(Session.state, spot)
+	return (not is_lamp_lit() or spot.distance_to(Mine.MOUTH_LAMP) > LAMP_REACH) and not Gloom.is_by_lamp(Session.state, spot)
 
 
 # [mesh, transform] for each thing that could cover someone standing there, as Hiding wants them. The rock's cut low instead, and once
