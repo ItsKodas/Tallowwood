@@ -5,8 +5,9 @@ extends RefCounted
 # and asking the host as each blow lands. Whether a job's done is read from the land. An answer only says why it can't be.
 # Only my own PC has one. In build mode it does the whole list. Out of it, only what's in the budget set as I left.
 
-# Every so often, jobs that are held up try again, wherever they are. Those my character has to walk back to wait twice as
-# long after each time, up to the most, till a job's done. What's seen from here is looked at every time.
+# Every so often, jobs that are held up try again, wherever they are, waiting twice as long after each time, up to the most,
+# till a job's done. One the host's turned down waits its own while (Jobs.turned_down). What's seen from here is looked at
+# every time.
 const RETRY_SECONDS := 3.0
 const RETRY_MOST := 24.0
 # A car's still backing out as its space is given up, so what it was in the way of tries again this many times after.
@@ -58,6 +59,8 @@ var _serial := -1
 var _route: Route = null
 # The way there, while it's still being worked out.
 var _planning: Route.Planning = null
+# Whether it's planning a second time, as the land changed during the first.
+var _is_second_look := false
 var _is_there := false
 # How many times the walk's got stuck on this job.
 var _stuck := 0
@@ -177,6 +180,8 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	if _until_look <= 0.0:
 		_until_look = RETRY_SECONDS
 		jobs.wake(state, "look", null, in_build)
+		if in_build:
+			jobs.pass_time(RETRY_SECONDS)
 		for tiles: Rect2i in _leaving.keys():
 			jobs.wake(state, "land", tiles, in_build, _body.spot)
 			_leaving[tiles] -= 1
@@ -226,7 +231,10 @@ func hear(tag: String, why: String) -> void:
 		if serial == _serial:
 			_walk_closer(state, job, why)
 		return
+	var is_news: bool = job.why == ""
 	job.why = Jobs.reason(state, _session.me, job, why)
+	if is_news:
+		Jobs.turned_down(job)
 	if serial == _serial:
 		_let_go()
 
@@ -341,7 +349,7 @@ func heard(change: Dictionary, in_build: bool) -> void:
 	match change.get("do", ""):
 		"build":
 			if change.build != null and change.build.has("slots"):
-				jobs.wake(state, "goods", change.id, in_build)
+				jobs.wake(state, "goods", change.id, in_build, _body.spot, _session.me)
 		"in_space":
 			_with_cars = null
 			if change.car.is_empty():
@@ -357,7 +365,7 @@ func heard(change: Dictionary, in_build: bool) -> void:
 				var carried := [person.get("bar"), person.get("pack")].hash()
 				if carried != _carried:
 					_carried = carried
-					jobs.wake(state, "goods", null, in_build)
+					jobs.wake(state, "goods", null, in_build, _body.spot, _session.me)
 		# Someone's swung at it: whatever it was waiting for, my job at it tries again.
 		"move_plan":
 			if change.move == null:
@@ -366,7 +374,8 @@ func heard(change: Dictionary, in_build: bool) -> void:
 				for one in jobs.list:
 					if one.kind == Jobs.SHIFT and one.place.move == change.id:
 						one.why = ""
-						one.erase("later")
+						for field in ["later", "wait", "left"]:
+							one.erase(field)
 
 
 # I've taken over: stop at once, and keep the list for when I'm back in build mode.
@@ -492,7 +501,7 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 		var job: Dictionary = jobs.list[i]
 		var why := Jobs.local_why(state, me, job)
 		if why == "" and job.serial != _serial:
-			why = Jobs.land_why(state, job, others.call())
+			why = Jobs.land_why(state, me, job, others.call())
 		if why == "":
 			return job
 		job.why = Jobs.reason(state, me, job, why)
@@ -615,6 +624,7 @@ func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 	_route = null
 	_planning = null
+	_is_second_look = false
 	var cell := Vector2i(_body.spot.floor())
 	_is_there = goals.has(cell)
 	# At a planned move, somewhere in the tile isn't enough: right by where it lands, my character's in its way.
@@ -640,9 +650,10 @@ func _has_way(state: Dictionary, job: Dictionary) -> bool:
 	if _route != null:
 		_head_for(state, job)
 		return true
-	# Something may have opened up while it was looking.
-	if found.blocked != _around_for(job):
+	# Something may have opened up while it was looking. Only once, or a friend building away would have it look for ever.
+	if found.blocked != _around_for(job) and not _is_second_look:
 		_find_way(state, job, _goals(state, job))
+		_is_second_look = true
 	else:
 		_no_way(job)
 	return false
@@ -658,6 +669,7 @@ func _walk_closer(state: Dictionary, job: Dictionary, why: String) -> void:
 			goals.erase(cell)
 	if goals.is_empty():
 		_cant(job, Jobs.reason(state, _session.me, job, why))
+		Jobs.turned_down(job)
 		return
 	_swing = 0.0
 	_body.work = ""

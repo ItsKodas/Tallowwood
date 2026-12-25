@@ -254,9 +254,13 @@ built one `hammer`, and a take-down `take_down`. Once a planned build appears on
 into a `FINISH` job, which sends `hammer`. A job that can't be done now waits, and is tried again after all the rest:
 
 - as soon as something changes within `Jobs.NEAR` tiles of it (`Builder._changed_tiles()`);
-- every 3 seconds, if it's only waiting on someone standing there or a parked car, which `Jobs.land_why()` sees from here;
-- otherwise after 3, 6, 12 and then every 24 seconds, starting again when a job's done;
-- when what I'm carrying or what's in storage near it changes, if it's short of something or I've no room.
+- every 3 seconds, if it's only waiting on someone standing there, a parked car or someone carrying it, which
+  `Jobs.land_why()` sees from here;
+- after 3, 6, 12 and then every 24 seconds for the rest of what's seen from here, starting again when a job's done;
+- after 3 seconds, then twice as long each time up to 90, if my character walked there and the host turned it down
+  (`Jobs.turned_down()`), each job on its own;
+- when what I'm carrying or what's in storage near it changes, if it's short of something. One I had no room for waits till
+  what it gives back would fit (`Jobs.has_room()`), and still goes last.
 
 Only what can never change (`Jobs._FOR_GOOD`) waits till build mode's opened again. Parked cars count when finding a way,
 so what's behind them is left till last too, and then `Builder` tries once to squeeze past, and again only once a car near

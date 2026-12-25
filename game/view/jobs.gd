@@ -45,13 +45,20 @@ const MOST_NEAREST := 64
 const NEAR := 4
 # What waiting never changes. Everything else that's held up is tried again.
 const _FOR_GOOD := [Homestead.NONSENSE, Unlocks.LOCKED, Water.STAYS, Mailbox.STAYS]
+const _NO_ROOM := [Homestead.NO_ROOM, Homestead.NO_ROOM_YET]
+# A job the host's turned down is worth walking back to after this long, in seconds, then twice as long each time, up to the
+# most.
+const WAIT_FIRST := 3.0
+const WAIT_MOST := 90.0
 const _SHORT := {
 	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
 	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
 	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
 	Hung.NO_ROOF: "no roof there", Hung.NO_WALL: "no wall there", Hung.ROOF_FIRST: "roof first", Hung.WALL_FIRST: "wall first",
-	Parking.GRAVEL_FIRST: "gravel first",
+	Parking.GRAVEL_FIRST: "gravel first", Parking.SPACE_ON_IT: "car space first", Homestead.PICK_IT_UP: "pick up first",
+	Homestead.NOT_EMPTY: "empty it first", Homestead.BIN_NOT_EMPTY: "empty it first",
+	Homestead.NO_ROOM: "pockets full", Homestead.NO_ROOM_YET: "pockets full", Shifting.CALL_OFF_FIRST: "being moved",
 	# What holds a planned move up.
 	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
 	Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
@@ -195,7 +202,7 @@ func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int
 
 # Why the land won't have it just now, as far as I can tell from here, so my character needn't walk over to find out. The
 # host may still say no. spots are where the others are standing.
-static func land_why(state: Dictionary, job: Dictionary, spots: Array) -> String:
+static func land_why(state: Dictionary, me: String, job: Dictionary, spots: Array) -> String:
 	match job.kind:
 		PIECE:
 			if state.plans.has(job.place.at):
@@ -204,18 +211,25 @@ static func land_why(state: Dictionary, job: Dictionary, spots: Array) -> String
 		WANT:
 			var id := _wanted_at(state, job.place)
 			if id != 0:
-				return Homestead.why_not_kept(state, state.wanted[id], spots)
+				var why := Homestead.why_not_kept(state, state.wanted[id], spots)
+				return why if why != "" else Shifts.why_not_put(state, state.wanted[id])
 		TAKE_DOWN:
 			var id := _build_at(state, job.place)
+			if id == 0:
+				return ""
+			if Shifts.is_moving(state, id):
+				return Shifting.CALL_OFF_FIRST
+			if Homestead.carried_by(state, id) not in ["", me]:
+				return Homestead.CARRIED
 			# Asphalt comes up from under anything.
-			if id == 0 or state.builds[id].what == Parking.ASPHALT:
+			if state.builds[id].what == Parking.ASPHALT:
 				return ""
 			if state.get("in_spaces", {}).has(id):
 				return Parking.PARKED_THERE
 			var why := Homestead.why_not_lift(state, id)
 			return why if why != "" or Things.is_pile(state.builds[id].what) else Homestead.why_not_empty(state, id)
 		TAKE_PIECE:
-			return Carpentry.why_not_take(state, job.place.at)
+			return Shifting.CALL_OFF_FIRST if Shifts.is_moving(state, job.place.at) else Carpentry.why_not_take(state, job.place.at)
 	return ""
 
 
@@ -448,15 +462,16 @@ static func short_words(why: String) -> String:
 
 # Waiting on what I'm carrying or what's in storage, or on room to carry more.
 static func _is_goods(why: String) -> bool:
-	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some") or why in [Homestead.NO_ROOM, Homestead.NO_ROOM_YET]
+	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some") or why in _NO_ROOM
 
 
 # Lets waiting jobs try again, but only while I'm in build mode. "goods": what's in my pockets changed (near is null) or
-# what's in the storage build near is; only jobs that storage is for wake. "land": everything else that's held up, or with
-# near only what's near those tiles, where something's changed, so a friend building somewhere else doesn't send my
-# character back and forth. spot is where I am: something changed there may be what was keeping me in. "look": only for
-# someone standing there, or a car parked there, which can be seen from here.
-func wake(state: Dictionary, kind: String, near: Variant, in_build: bool, spot := Vector2.INF) -> void:
+# what's in the storage build near is; only jobs that storage is for wake, and me is for whether what I've no room for would
+# go in now. "land": everything else that's held up and isn't waiting its own while, or with near only what's near those
+# tiles, where something's changed, so a friend building somewhere else doesn't send my character back and forth. spot is
+# where I am: something changed there may be what was keeping me in. "look": only for someone standing there, a car parked
+# there or someone carrying it, which can be seen from here.
+func wake(state: Dictionary, kind: String, near: Variant, in_build: bool, spot := Vector2.INF, me := "") -> void:
 	if not in_build:
 		return
 	for job in list:
@@ -464,16 +479,88 @@ func wake(state: Dictionary, kind: String, near: Variant, in_build: bool, spot :
 			continue
 		match kind:
 			"goods":
-				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
+				if not _is_goods(job.why) or near != null and near not in Homestead.storage_for(state, middle(state, job)):
+					continue
+				# Building uses something up each time, so this goes last, or my character would be back here after every piece.
+				if job.why in _NO_ROOM:
+					if has_room(state, me, job):
+						_try_again(job)
+				else:
 					job.why = ""
 			"land":
 				if _is_goods(job.why) or job.why in _FOR_GOOD:
 					continue
-				if near == null or is_near(state, job, near) or job.why == CANT_GET_THERE and near.has_point(Vector2i(spot.floor())):
+				if near == null:
+					if not job.has("left"):
+						_try_again(job)
+				elif is_near(state, job, near) or job.why == CANT_GET_THERE and near.has_point(Vector2i(spot.floor())):
+					job.erase("wait")
+					job.erase("left")
 					_try_again(job)
 			"look":
-				if job.why == Homestead.SOMEONE_THERE and job.kind in [PIECE, WANT] or job.why == Parking.PARKED_THERE and job.kind == TAKE_DOWN:
+				# The host's seen something I can't, so looking again from here says nothing.
+				if job.has("left"):
+					continue
+				if job.why == Homestead.SOMEONE_THERE and job.kind in [PIECE, WANT] or job.why in [Parking.PARKED_THERE, Homestead.CARRIED] and job.kind == TAKE_DOWN:
 					_try_again(job)
+
+
+# The host's turned this one down after my character walked there, so it waits a while of its own.
+static func turned_down(job: Dictionary) -> void:
+	if _is_goods(job.why):
+		return
+	job.wait = clampf(job.get("wait", 0.0) * 2.0, WAIT_FIRST, WAIT_MOST)
+	job.left = job.wait
+
+
+# This long's gone by for them.
+func pass_time(seconds: float) -> void:
+	for job in list:
+		if job.has("left"):
+			job.left -= seconds
+			if job.left <= 0.0:
+				job.erase("left")
+				if job.why != "" and job.why not in _FOR_GOOD:
+					_try_again(job)
+
+
+# Whether what this would give back goes in my pockets and the storage by it, as far as I can tell from here.
+static func has_room(state: Dictionary, me: String, job: Dictionary) -> bool:
+	var gives := {}
+	var own := 0
+	match job.kind:
+		TAKE_DOWN:
+			own = _build_at(state, job.place)
+			var build: Dictionary = state.builds.get(own, {})
+			if not build.is_empty() and Things.is_pile(build.what):
+				# As much of it as fits comes.
+				return build.slots.any(func(one): return one != null and Carry.room_for(state.people[me], one.item, one) > 0)
+			if not build.is_empty():
+				gives = Things.given_back(build.what)
+		TAKE_PIECE:
+			var piece := Carpentry.piece_at(state, job.place.at)
+			if not piece.is_empty() and not piece.get("old", false):
+				gives = Things.PIECES[piece.what].cost
+	var pockets := Carry.copy(state.people[me])
+	var over := {}
+	for item in gives:
+		var left := Carry.put(pockets, item, gives[item])
+		if left > 0:
+			over[item] = left
+	if over.is_empty():
+		return true
+	for id in Homestead.storage_for(state, middle(state, job)):
+		var what: String = state.builds[id].what
+		# Nothing goes in what's coming down.
+		if id == own or Things.is_loose(what):
+			continue
+		var slots: Array = state.builds[id].slots.duplicate(true)
+		for item in over.keys():
+			if Homestead.takes(what, item):
+				over[item] = Bag.put(slots, item, over[item])
+				if over[item] <= 0:
+					over.erase(item)
+	return over.is_empty()
 
 
 static func is_near(state: Dictionary, job: Dictionary, tiles: Rect2i) -> bool:
@@ -507,7 +594,8 @@ static func _try_again(job: Dictionary) -> void:
 func wake_all() -> void:
 	for job in list:
 		job.why = ""
-		job.erase("later")
+		for field in ["later", "wait", "left"]:
+			job.erase(field)
 
 
 # As I step out of build mode: down the list in order, each job counted against what I have and the storage near it right
