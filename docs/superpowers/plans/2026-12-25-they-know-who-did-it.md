@@ -12,6 +12,15 @@
 
 **Not in this plan:** faces who come back and the join card (1b), Plain, Good and Ripper, experience, levels, perks and tips (2a on). Nothing here changes what anything costs or earns.
 
+**Built, and changed by its reviews** (25 December 2026). Where the tasks below differ, this is what's in the game:
+
+- A player's id for what they make is their person's `whose`, not `Unlocks.player_of`. Whoever hosts shares the first host's research points, and a friend who opened the save would have been credited with the first host's food.
+- Turns count each kind of food apart (`customers` is `{item: {id: customers}}`), or someone who gardens as well as baking would have their loaves go out last.
+- Food made here and bought food never take turns, and neither goes ahead of the other, so nobody pays any different.
+- Lines are said to whoever handed it over or about anyone else, never the wrong way round. A line isn't repeated until others have been said.
+- Two lots by one maker join within 0.05 of a life, not 0.15.
+- Turns are fair inside one crate or fridge, not between two.
+
 ## Global Constraints
 
 - The host runs the world. Changes to `state` go through `Homestead.change()`. `rules/` is static, `sim/` runs on the host only.
