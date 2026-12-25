@@ -6,7 +6,7 @@ import { TitleScene } from "@/components/TitleScene";
 import { Trailer } from "@/components/Trailer";
 import { NARROW } from "@/lib/even";
 import { latest, megabytes, spoken } from "@/lib/releases";
-import { SITE, sharing } from "@/lib/site";
+import { SITE, TRAILER, sharing, shot } from "@/lib/site";
 import { onSteam } from "@/lib/steam";
 import { INSTALL, PLAYED, QUESTIONS, TOGETHER } from "@/lib/words";
 
@@ -29,7 +29,7 @@ export default async function Home() {
             name: SITE.name,
             url: SITE.url,
             description: SITE.description,
-            image: [`${SITE.url}/share.png`, ...PLAYED.map((one) => `${SITE.url}/shots/${one.shot}.webp`)],
+            image: [`${SITE.url}/share.png`, ...PLAYED.map((one) => `${SITE.url}${shot(one.shot)}`)],
             author: { "@type": "Person", name: SITE.maker, url: SITE.github },
             genre: ["Simulation", "Farming", "Management", "Cooperative"],
             gamePlatform: "PC",
@@ -48,8 +48,8 @@ export default async function Home() {
             "@type": "VideoObject",
             name: "Tallowwood trailer",
             description: "A bit over a minute of Tallowwood being played, from clearing the bush to feeding the dusk rush.",
-            thumbnailUrl: `${SITE.url}/shots/open.webp`,
-            contentUrl: `${SITE.url}/video/tallowwood-trailer.mp4`,
+            thumbnailUrl: `${SITE.url}${shot("open")}`,
+            contentUrl: `${SITE.url}${TRAILER}`,
             uploadDate: "2026-12-25T00:00:00+10:00",
             duration: "PT1M18S",
           },
@@ -101,7 +101,7 @@ export default async function Home() {
         {PLAYED.map((one) => (
           <section key={one.shot} className={`shot shot-${one.side}`}>
             <div className="frame">
-              <img src={`/shots/${one.shot}.webp`} alt={one.alt} width={640} height={360} loading="lazy" decoding="async" />
+              <img src={shot(one.shot)} alt={one.alt} width={640} height={360} loading="lazy" decoding="async" />
             </div>
             <div className="box">
               <h2>{one.title}</h2>

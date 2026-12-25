@@ -44,3 +44,9 @@ export const sharing = (page: { title: string; description: string; url: string 
   ],
   ...page,
 });
+
+// The game version the pictures of it and the trailer are from. Browsers and Cloudflare keep those for a day, so change this
+// whenever they change, or people keep seeing the old ones.
+const FILMED = "0.17.0";
+export const shot = (name: string) => `/shots/${name}.webp?v=${FILMED}`;
+export const TRAILER = `/video/tallowwood-trailer.mp4?v=${FILMED}`;

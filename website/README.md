@@ -67,6 +67,9 @@ the top of the repo. The first two open the game in a window for a few seconds.
 `title.gd` takes the title screen apart and `lib/scene.ts` puts it back together in the browser. `stop.gd` takes pictures of
 the trailer's scenes. `letters.py` makes the fonts from the game's letters, and needs `fonttools` and `brotli`.
 
+Whenever `public/shots` or the trailer changes, change `FILMED` in `lib/site.ts` to the new version. They're kept for a day by
+browsers and Cloudflare, so without that people keep seeing the old ones.
+
 The trailer is the full one made smaller, with whole pixels kept whole:
 
     ffmpeg -i tallowwood-trailer-2.mp4 -vf "fps=30,scale=640:360:flags=neighbor,scale=1280:720:flags=neighbor" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart website/public/video/tallowwood-trailer.mp4

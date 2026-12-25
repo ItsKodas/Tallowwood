@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { TRAILER, shot } from "@/lib/site";
 
 export function Trailer() {
   const film = useRef<HTMLVideoElement>(null);
@@ -13,13 +14,13 @@ export function Trailer() {
         tabIndex={started ? undefined : -1}
         playsInline
         preload="none"
-        poster="/shots/open.webp"
+        poster={shot("open")}
         width={1280}
         height={720}
         aria-label="The Tallowwood trailer, a bit over a minute of the game being played, with music and no talking"
         onPlay={() => setStarted(true)}
       >
-        <source src="/video/tallowwood-trailer.mp4" type="video/mp4" />
+        <source src={TRAILER} type="video/mp4" />
       </video>
       {!started && (
         <button
