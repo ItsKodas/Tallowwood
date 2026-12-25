@@ -4,7 +4,13 @@
 
 Anyone can do any job, and that won't change. Your trade is the one you go deep in, and it's where your name ends up.
 
-**What's decided:** each friend can have a trade of their own, the first eleven names below, and that more are welcome. **What isn't:** nearly everything else. The first eleven were designed by an agent each and changed after three critics went through them. The thirteen added since, marked *new*, are only names and a line. Every trade arrives with one of [the nine chapters](game-plan.md#the-nine-chapters).
+**What's decided:**
+
+- Each friend can have a trade of their own. The first eleven names below are the owner's pick, Blacksmith was added on 22 December, and more are welcome.
+- **Trades have levels** (25 December 2026). You learn from people liking what you made. How carefully you do the hands-on part sets how good it is, and your level limits how good it can get. Better work, happier customers.
+- Levels bring perks, and each trade can have its own tree on the phone. The owner's example for a Baker: first something that tells you when food's ready, later one that shows exactly how long is left.
+
+**What isn't:** the numbers, whether it balances, and nearly everything else. The first eleven were designed by an agent each and changed after three critics went through them. The thirteen added since, marked *new*, are only names and a line. Every trade arrives with one of [the nine chapters](game-plan.md#the-nine-chapters).
 
 | Chapter | Trades | In one line |
 |---|---|---|
@@ -44,7 +50,7 @@ That's more than any group has players, and that's the idea: two groups should e
 - **Work for any business.** A Baker's bread goes on a shelf, a menu, in an honesty box or in someone's lunch.
 - **Never stop the night.** If that friend isn't on, there's a plainer way to do it.
 - **Leave work behind.** Whatever they made still counts tomorrow, with their name on it.
-- **Be shareable.** Two friends can have the same one. On your own, you pick one and hire for the rest.
+- **Be shareable.** Two friends can have the same one. On your own, you go deep in one or two, do the others plainly, and hire a little help.
 - **Use what the game has.** The Sheddie, the Miner and the Blacksmith start from the workbench, wedges, furnace, anvil and forge that are already there.
 
 ---

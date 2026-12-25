@@ -30,13 +30,16 @@ What you run is up to you. A fruit stall, a bakery, a hot chip window and a full
 - What the owner loves in Eco is the collaboration. What they hate is **waiting for people to be online**, and **people racing ahead and finishing things without the rest**.
 - **Any path is the point.** Every food and every made thing has to work for whatever business a group picks: a shelf, a menu, an honesty box, storage, or your own dinner. "Thats the love of this game."
 - **Friends stay at the centre.** Each friend's own trade, regulars who remember you, and big nights that need everyone are still wanted (25 December 2026). They're mostly not built yet.
-- **One business that keeps growing.** You add on, and replace old things only if you want to. Nothing you built early is ever a mistake.
+- **Trades have levels** (25 December 2026). You get better at a trade when people like what you made, and the better you are, the more they like it. How carefully you do the hands-on part counts too: your level limits how good your best can be. Levels bring perks, and each trade can have its own tree on the phone. This replaces the first plan's idea that good work is "different, not better". The design isn't written or approved.
+- **Regulars learn the players' names.** When someone's missing, hired staff cover for them at a basic level.
+- **One business that keeps growing.** You add on, and replace old things only if you want to.
 
 ### The place
 
 - Queensland, between Brisbane and the Sunshine Coast, on a made-up stretch of old highway that the motorway bypassed. Bringing the old road back to life is the story. Not the outback: coastal forest and gum trees.
 - The Glass House Mountains are on the skyline of the title screen, with their real shapes and places.
-- A made-up old town up the road, also called Tallowwood, reached by taxi. Nothing you need to progress is sold only there, apart from the moulds for metal tools. It's for looks, seeds, finds and basics.
+- A made-up old town up the road, also called Tallowwood, reached by taxi. It's for looks, seeds, finds and basics. What you need to progress isn't sold only there, apart from the moulds for metal tools and, if it's approved, land.
+- You name your own stop. (The first plan had you naming the town, too.)
 - An old copper mine at Hollow Hill, dug by hand, that gets deeper and harder as your tools get better.
 
 ### How it plays
@@ -47,16 +50,16 @@ What you run is up to you. A fruit stall, a bakery, a hot chip window and a full
 - The day waits at dawn until someone presses Start day, then runs by itself. You sleep to end it. Traffic peaks at dusk.
 - One road sign opens and closes the whole place. Shops are zones you paint, and each till has its own list of what it sells.
 - You open new things in Research with points everyone earns by playing. The game starts simple and shows what's still to come only as blacked-out shapes.
-- Staff help out, but they mustn't play the game for you. Your chapter limits them: one, two, three, then four, however many of you play.
+- Staff help out, but they mustn't play the game for you. Your chapter limits them: one, two, three, then four over today's four small chapters, however many of you play.
 - Some goods are ordered in and re-sold, not made by you.
-- Local character in the details: a hotbox, thongs and stubbies, a wheelie bin, an old pub with pokies that can be switched off.
+- Local character in the details: a hotbox, thongs and stubbies, a wheelie bin, and one day an old pub with pokies that customers use and players can too.
 
 ### Where it goes
 
 - **Nine chapters, each with its own big research tree,** in this order: The Stall, The Paddock, The Café, The General Store, The Servo, The Garage, The Pub, The Motel, The Cannery. Everything in the game today is about the size of the first. The Cannery is the end game for now, and you can keep playing after it. This replaces the first plan's goal of finishing one year.
 - **The branches of a tree need each other,** so nobody can go all in on one and leave the rest.
 - **Each chapter has its own building materials and roofs,** and that chapter's benches belong in its buildings.
-- **You'll start on less land and buy more in chunks,** well past the size of today's plot, on both sides.
+- **You'll start on less land and buy more in chunks,** well past the size of today's plot, on both sides. How it works isn't approved yet.
 - **Gold is only for jewellery in The General Store,** so panning waits until then.
 - New trades and fun things are welcome, well past the first eleven.
 
@@ -64,7 +67,7 @@ What you run is up to you. A fruit stall, a bakery, a hot chip window and a full
 
 - **Chunky, dithered pixels and a warm Queensland dusk.** Never finer. All words in the game are pixel text.
 - Male and Female are shown as icons, and each has its own body. No clothes are locked to either.
-- Plain Australian English. No cartoon accents, real brands or crash gore.
+- The words in the game are plain Australian English.
 - The music is the owner's.
 
 ### How it's made
@@ -87,7 +90,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 |---|---|
 | **Clear and gather** | Chop gums, break rocks, cut grass, dig hills a block tall. The plot is 88 by 68 tiles |
 | **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
-| **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a barbecue, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
+| **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece: floors, walls, doors, serving windows, roofs, lights and furniture. You can plan it before you've got the materials |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
 | **Run it** | Prices, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and the day's takings |
@@ -122,11 +125,11 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*A design for this is being worked out with the owner. Nothing here is settled.*
+*The owner wants all three. How they work is being designed with them now, so apart from what's in Part 1, none of this is settled.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
-- **Each friend's own trade.** You become a Baker by baking. Anyone can still do any job. [The trades](trades.md) has them all.
+- **Each friend's own trade.** You become a Baker by baking, and you get better at it when people like what you made. Anyone can still do any job. [The trades](trades.md) has them all.
 - **Regulars.** Today a traveller you've had a yarn with might come back once to finish the story, and you can swap numbers and ring them. Next come drivers who return, learn each friend's name separately, and know who made what they ate.
 - **Big nights.** Ones the crew chooses to take on, that need everyone. Saying no costs nothing.
 
@@ -135,8 +138,10 @@ The more staff and machines can do, the easier it is for "together" to slip. So 
 - Everyday life never needs a particular person. If the Baker isn't on, there's still something to sell.
 - Work done by someone who isn't on tonight still counts, and they hear about it when they're back.
 - Nothing you do together has a deadline in game days. A week there is only a couple of hours here.
-- Someone who plays every night can go deeper, but can't finish the big steps without the rest.
-- Two friends can share a trade. Solo, you pick one and hire for the rest.
+- Someone who plays every night can go deeper, but can't rush the big steps through without the rest.
+- **The rest going quiet can't stop you either.** If a part's still missing after a real week, a plain version gets finished without them. Solo and very small crews skip these limits.
+- Two friends can share a trade. Solo, you go deep in one or two, do the others plainly, and hire a little help.
+- Someone who joins late has a way to catch up. Levels make that matter more, so it has to be part of the design.
 - **Staff repeat, players respond.** Staff do the routine as well as you do. What's new, tricky or personal is yours.
 
 **Ideas from the first plan worth keeping:**
@@ -151,7 +156,7 @@ The more staff and machines can do, the easier it is for "together" to slip. So 
 
 ### The nine chapters
 
-Each is a research tree of about 35 to 40 steps in up to eight branches. Finishing one leads into the next. [The research page](https://tallowwood.dev/research) shows every step, and `website/lib/research.ts` is where it's kept. **It's a draft.** The order and the names of the chapters are the owner's. The steps haven't had point costs or a full review, and only what's in the game now is certain.
+Each is a research tree of about 35 to 40 steps in up to eight branches. That's roughly 350 steps and 24 trades altogether, which is years of work for a project this size. Finishing one leads into the next. [The research page](https://tallowwood.dev/research) shows every step, and `website/lib/research.ts` is where it's kept. **It's a draft.** The order and the names of the chapters are the owner's. The steps haven't had point costs or a full review, and only what's in the game now is certain.
 
 | | Chapter | What it brings | Where you go, and what for | Built from | How it ends |
 |---|---|---|---|---|---|
@@ -169,6 +174,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. Finishi
 
 - It has to change what the older shops do, not sit beside them. If it only adds another thing to sell, it's a branch.
 - New things **can** replace old ones and never have to. The old one keeps working.
+- **Stop and rethink after each one.** Don't start the next if the last took far longer than it was worth, if the older shops sit empty, or if nobody's asking for another session.
 - No building material is stronger than another. If it were, everything you'd already built would be a mistake.
 - Meat and pokies can each be switched off for the whole save, with no reason needed.
 - Playable pokies would likely mean an R18+ rating in Australia, so that has to be settled before The Pub.
@@ -186,7 +192,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. Finishi
 
 ### The story
 
-Years ago the motorway opened and took the traffic with it. Bringing the old road back is the story of the whole game, and it's told by what you build and who starts turning up.
+Years ago the motorway opened and took the traffic with it. Bringing the old road back is the story of the whole game.
 
 There's more to it than that. **It isn't written down here yet, on purpose:** parts of it will come out over time, in the game, as people play. If you're planning something that would explain the town, the mine or the people in them, ask the owner first rather than filling the gap.
 
@@ -197,7 +203,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.
 - A drive-in, and a Big Thing by the road, as every good Queensland town has.
 
-### Rules for money and goods
+### Rules for anything new
 
 These came out of the first reviews and still hold for anything new.
 
@@ -205,6 +211,7 @@ These came out of the first reviews and still hold for anything new.
 - **No path wins every time.** Work the numbers out again whenever something new can be sold.
 - **Big things cost days of takings,** so there's always something to save up for.
 - **No game over.** A bad week never ends a save.
+- **No cartoon accents, real brands or crash gore.**
 - **Deliveries need somewhere to land and someone to carry them.**
 
 ---
@@ -234,9 +241,9 @@ These came out of the first reviews and still hold for anything new.
 
 | Risk | What we do about it |
 |---|---|
-| **It's too big to finish.** Nine chapters is years of ideas | Each chapter is whole on its own. The Stall is already a real game, and stopping after any of them leaves one |
+| **It's too big to finish.** Nine chapters is years of work | Each chapter has to be whole on its own, with a stop to rethink after it. The Stall is already a real game, and stopping after any of them leaves one |
 | **"Together" slips** as staff and machines do more | Friends at the centre comes first. Staff are limited by chapter. Every new machine has to leave players something better to do |
-| One friend plays far more than the rest | Points are shared, bigger crews need more of them, and the big steps will need several people |
+| One friend plays far more than the rest | Everyone earns points for what the stop does, whoever did it, bigger crews need more of them, and the big steps will need several people |
 | You end up waiting for someone | Nothing everyday needs a particular person |
 | Running it turns into chores | Staff take the repeat work, and storage and fields run from the phone |
 | Too much to learn at once | Things open bit by bit, the guide covers the first days, and Smoko tells you what's new |
@@ -278,9 +285,11 @@ The two complaints it found most often about games like these: it turns into cho
 **For the owner**
 
 - How much of each branch should finishing a chapter need?
-- Do seasons and a year still belong in the game, now that the chapters are the long goal?
-- Should the free download stay up once Steam charges for it?
-- **Country.** The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples, and Beerwah and Tibrogargan are sacred. You can't climb, mine or build on them in the game, we name the peoples, and we don't retell or invent their stories. The owner chose to keep the peaks in the title art without asking first. It's still worth asking those communities before the game's sold.
+- **Does the game need a calendar?** The Paddock, The General Store, The Servo and The Motel all end on something with a date: a show, Christmas, a long weekend, the holidays. Either the game gets a year, or the crew chooses when those happen. Choosing fits better with friends who can't all be on.
+- How the staff limits of one to four spread over the nine chapters.
+- How someone who joins a late save catches up on points, trades and tools.
+- **The free download.** Steam's rules don't allow a higher price there than anywhere else, so it can't stay free on GitHub and cost $5 on Steam. This needs settling before 1 February 2027. ([The Steam page](steam-page.md#before-1-february-2027) has the detail.)
+- **Country.** The Glass House Mountains are on the Country of the Jinibara and Kabi Kabi peoples, and Beerwah and Tibrogargan are sacred. You can't climb, mine or build on them in the game, we name the peoples, and we don't retell or invent their stories. The owner chose to keep the peaks in the title art without asking first. It's still worth asking those communities before the game's sold, which means before 1 February 2027. Any natural caves or glow-worms in the mine belong in the same conversation.
 - The official place-names and business-name checks for "Tallowwood" and "Wal's Cabs".
 
 **To find out by playing**

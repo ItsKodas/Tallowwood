@@ -8,9 +8,9 @@ Everything under "About this game" and "What is the current state" has to be tru
 
 ## Short description
 
-> Build a truck stop with your friends beside an old Queensland highway. Clear the bush, grow it, cook it, bake it and sell whatever you like, dig your own copper mine, and get ready for dusk, when the headlights start turning in. For up to ten friends, or just you.
+> Turn a patch of wild Queensland bush into a truck stop with your friends. Grow the food, grind the flour, bake the pies and put up the shop a wall at a time. Dig your own copper mine, then be ready at dusk, when the headlights turn in. Co-op for up to ten, or just you.
 
-Steam's limit is 300 characters.
+Keep it under 300 characters.
 
 ## About this game
 
@@ -21,25 +21,25 @@ Years ago the motorway took the traffic off the old highway between Brisbane and
 Run a fruit stall, a bakery, a hot chip window, a restaurant, or a bit of everything. Any of them can pay its way.
 [list]
 [*]Grow eight crops, from radishes to pineapples, and keep them watered.
-[*]Make salads, sandwiches and wraps by hand, drop chips in the fryer, and fire up the barbecue.
+[*]Make salads, sandwiches and wraps by hand, and drop chips in the fryer.
 [*]Grind your own flour, then bake bread, pies and sausage rolls with the fillings you choose.
 [*]Sell from shelves, counters, honesty boxes or a seat at a table.
 [/list]
 
 [h2]Build it a wall at a time[/h2]
-Put up real rooms with floors, walls, doors, serving windows and roofs, and walk around inside them. Mark out what you want from above, and your character walks over and builds it. Short on timber? It waits until you've got enough. Add car parks, gardens, lights and somewhere to sit.
+Put up real rooms with floors, walls, doors, serving windows and roofs, and walk around inside them. Mark out what you want from above, and your character walks over and builds it. Short on timber? It waits until you've got enough. Add car parks, gardens, lights and somewhere to sit. Put in a barbecue and travellers will cook their own snags on it.
 
 [h2]Then the sun goes down[/h2]
 Traffic changes through the day and peaks at dusk. That's when you find out whether you made enough.
 
 [h2]Dig your own mine[/h2]
-Take a cab to an old copper mine and dig wherever you like in the pitch dark. What you dig stays dug. Split the copper out of the rock, melt it, pour it yourself, and make better tools.
+Make a bronze pickaxe, take a cab to an old copper mine, break through the fallen rocks and dig wherever you like in the pitch dark. What you dig stays dug. Split the copper out of the rock, melt it, pour it yourself, and make better tools.
 
 [h2]Go into town[/h2]
 Ride to Tallowwood with your mates for seeds, camp chairs, neon signs and odd finds, and have a yarn with the locals.
 
 [h2]Better with friends[/h2]
-Up to ten of you share the land, the money and the work. Four to six is about right for a busy night. Anyone can do any job, and everyone's work earns points towards what the whole stop can make next. Playing on your own, or short a mate? Hire staff to serve, prep, stock and look after the garden.
+Up to ten of you share the land, the money and the work. I'm building it with four to six in mind. Anyone can do any job, and everyone's work earns points towards what the whole stop can make next. Playing on your own, or short a mate? Hire staff to serve, prep, stock and look after the garden.
 
 [h2]Queensland bush, in chunky pixels[/h2]
 Gum forest beside the highway, warm light in the windows, rain on the roof, and the Glass House Mountains on the title screen.
@@ -55,29 +55,34 @@ Gum forest beside the highway, warm light in the windows, rain on the roof, and 
 
 **Approximately how long will it be in early access?**
 
-> At least two years. There's a lot I'd like to add, and it depends on what players find and how big each piece turns out to be. I'll keep this page up to date as it goes.
+> At least two years. There's a lot I'd like to add, and it depends on what players find and how big each piece turns out to be. I'm one person, so I can't give you an end date, but I'll keep this page up to date as it goes.
 
 *Was "Roughly one to two years". The plan's a lot bigger than it was on 17 December, so I'd change it. The owner's call.*
 
 **How is the full version planned to differ?**
 
-> I plan to grow it from a roadside stall into a run of businesses, one chapter at a time. I'd like to add animals and a dairy, a café, a general store, a servo, a garage, a pub, a motel, and a cannery to finish on. Each would bring its own things to research and make, its own building materials, and somewhere new to visit. I also plan to give each friend a trade of their own, bring in regulars who come back and learn your names, and add big nights that take a whole crew. All of that could change as people play.
+> I plan to add to it one chapter at a time. Animals and a dairy come first, then I'd like to do a café and a general store. I also want each friend to have a trade of their own, regulars who learn your names, and big nights for the whole crew. There's a longer list of ideas after that, but I can't promise I'll get to all of it. Buy it for what's in it now.
 
 **What is the current state?**
 
-> There's plenty to do now, solo or online with friends, with one person hosting. You can clear and farm the land, build timber and stone rooms with roofs and furniture, cook, bake and fry, run shops and take orders, lay out car parks, hire and manage staff, visit the town, dig a copper mine, make your own metal tools, and open up new things as the stop grows. A guide covers your first few days. It's an early version, so expect bugs, rough edges and big changes between updates.
+> There's plenty to do now, solo or online with friends, with one person hosting. You can clear and farm the land, build timber and stone rooms with roofs and furniture, cook, bake and fry, run shops and take orders, lay out car parks, hire and manage staff, visit the town, dig a copper mine, make your own metal tools, and open up new things as the stop grows. A guide covers your first few days. It takes up to ten players, but hasn't been tried with that many at once yet. It's an early version, so expect bugs, rough edges and big changes between updates.
 
 **Will the price change?**
 
-> I plan to raise the price gradually as bigger pieces land, so early access is the cheapest it'll be.
+> I plan to raise the price gradually as bigger pieces land.
 
-*The same as now. The owner's call.*
+*The live one is about the same. It shouldn't say early access will be the cheapest, as one sale would make that untrue.*
 
 **How are you planning on involving the community?**
 
 > Every update comes with notes on what changed, and I read the Steam discussions and reviews. What players say there shapes what I work on next, especially from crews playing together, since that's what the game is for. I'll keep an eye on bug reports there too.
 
 *The same as now.*
+
+## Before 1 February 2027
+
+- **The free download.** Steam's [early access rules](https://partner.steamgames.com/doc/store/earlyaccess) say the price there can't be higher than anywhere else you offer it. Today the newest version is free on GitHub and the website's Play now button goes there. The owner has to choose what happens on the day: the usual answer is to stop putting new versions up for free. The website's words then need changing too.
+- **Valve's reviewers** may not get as far as the mine by themselves. A late save to go with the build would show them everything on this page.
 
 ## The AI note
 

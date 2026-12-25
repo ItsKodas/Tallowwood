@@ -34,7 +34,7 @@ export const PLAYED = [
 ] as const;
 
 export const TOGETHER = [
-  ["Up to ten of you on one piece of land", "Four to six is about right for a busy night. One of you hosts and sends the rest a join code."],
+  ["Up to ten of you on one piece of land", "I'm building it with four to six in mind. One of you hosts and sends the rest a join code."],
   ["Everyone pitches in", "Anyone can farm, cook, build or serve, and everyone's work earns points towards what the whole stop can make next."],
   ["Hire the rest", "Staff can serve, prep food, stock shelves and plant, water and pick the garden, whether you're short a mate or playing on your own."],
   ["Ride into town", "Ring Wal's Cabs and take the trip together. Dot sells seeds, Col sells camp chairs, and Ray sells radios."],
@@ -67,7 +67,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["Cooking and baking", "A prep table for salads and sandwiches, a deep fryer, and a brick oven for bread, pies and sausage rolls."],
       ["Staff", "People to serve, prep, stock and farm when there aren't enough of you."],
       ["The town", "A cab ride away, with locals strolling the main street and shops that sell things you can't get at home."],
-      ["A copper mine", "Get past the fallen rocks and dig your own tunnels in the pitch dark. What you dig stays dug."],
+      ["A copper mine", "Make a bronze pickaxe, get past the fallen rocks and dig your own tunnels in the pitch dark. What you dig stays dug."],
       ["Scrap and smelting", "Pull old metal apart, melt it, pour it yourself, and make bronze tools."],
       ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
       ["Research", "Things to open up, paid for with points everyone earns by playing."],
@@ -95,7 +95,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "After that",
-    intro: "More reasons to play it with your mates, and the start of the second chapter.",
+    intro: "What I want to do next. I'm still working these out, so they could change.",
     list: [
       ["A trade each", "Get known for your baking, your garden or your roofs. Anyone can still do any job."],
       ["Regulars", "Drivers who come back, learn your names and know who made the pie."],
@@ -105,7 +105,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "Down the road",
-    intro: "The plan is nine chapters, each with a tree of things to research. What's in the game now is about the size of the first. The rest are a long way off and could change, and the Research page has every step.",
+    intro: "I've got ideas for nine chapters, and what's in the game now is about the size of the first. It's a lot for one person, so I may not get to them all. The Research page has the draft.",
     list: [
       ["The Café", "Coffee, cakes and a dining room."],
       ["The General Store", "Groceries, clothes, gifts and gold rings, a lot of it made by you."],
