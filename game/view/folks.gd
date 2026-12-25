@@ -207,7 +207,7 @@ func ground_changed() -> void:
 
 # Only a build put down, moved or taken up changes what's in the way, not filling or emptying it.
 func build_changed(id: int, build: Variant) -> void:
-	if Plot.place_of(build) != _places.get(id, []):
+	if Plot.keeps_out(build) != _places.get(id, []):
 		_is_blocked_old = true
 
 
@@ -219,7 +219,7 @@ func blocked() -> Obstacles:
 		_blocked = Plot.blocked(Session.state)
 		_places = {}
 		for id in Session.state.builds:
-			_places[id] = Plot.place_of(Session.state.builds[id])
+			_places[id] = Plot.keeps_out(Session.state.builds[id])
 	return _blocked
 
 
@@ -575,6 +575,11 @@ func spot_of(name: String) -> Variant:
 # Where everyone stands, as drawn here.
 func spots() -> Array:
 	return _people.values().map(func(person): return Vector2(person.position.x, person.position.z))
+
+
+# Where everyone else does.
+func others() -> Array:
+	return _people.keys().filter(func(name): return name != Session.me).map(spot_of)
 
 
 func look_towards(there: Vector2, seconds: float) -> void:

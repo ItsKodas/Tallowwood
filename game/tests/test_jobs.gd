@@ -405,14 +405,15 @@ func test_wake_land_only_for_land(t):
 	t.eq(jobs.list.map(func(job): return job.why), ["Needs 2 more planks.", "", "", ""], "")
 
 
-func test_timer_retries_someone_there_but_not_cant_get_there(t):
+func test_everything_held_up_tries_again_but_not_goods_or_whats_for_good(t):
 	begin()
-	var jobs := walls_in_a_row(3)
-	jobs.list[0].why = Homestead.SOMEONE_THERE
+	var jobs := walls_in_a_row(4)
+	jobs.list[0].why = Homestead.NOT_EMPTY
 	jobs.list[1].why = Jobs.CANT_GET_THERE
 	jobs.list[2].why = "Needs 2 more planks."
-	jobs.wake(land.state, "timer", null, true)
-	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, "Needs 2 more planks."], "")
+	jobs.list[3].why = Unlocks.LOCKED
+	jobs.wake(land.state, "land", null, true)
+	t.eq(jobs.list.map(func(job): return job.why), ["", "", "Needs 2 more planks.", Unlocks.LOCKED], "")
 
 
 func test_no_waking_out_of_build_mode(t):
@@ -420,7 +421,7 @@ func test_no_waking_out_of_build_mode(t):
 	var jobs := walls_in_a_row(2)
 	jobs.list[0].why = Homestead.SOMEONE_THERE
 	jobs.list[1].why = Jobs.CANT_GET_THERE
-	for kind in ["land", "timer"]:
+	for kind in ["land", "look"]:
 		jobs.wake(land.state, kind, null, false)
 	t.eq(jobs.list.map(func(job): return job.why), [Homestead.SOMEONE_THERE, Jobs.CANT_GET_THERE], "")
 
@@ -561,8 +562,7 @@ func test_moved_news_drops_jobs_where_it_was(t):
 	t.eq(jobs.list, [], "")
 
 
-# Waiting on a planned move tries again now and then, whatever held it up, except not being able to get there, but only
-# once my character's not on another job. News of the land wakes it only for what's in the way on the land.
+# A planned move that's held up tries again now and then, whatever held it up, but only once there's nothing else to do.
 func test_a_held_up_move_tries_again(t):
 	begin()
 	var jobs := Jobs.new()
@@ -572,11 +572,11 @@ func test_a_held_up_move_tries_again(t):
 		floor_job(Vector2i(10, ROW)).merged({"why": "", "in_budget": true, "serial": 3}),
 	])
 	jobs.wake(land.state, "land", null, true)
-	t.eq(jobs.list.map(func(job): return job.why), [Homestead.SITTING, "", ""], "the land's no reason for a seat to be free")
-	jobs.list[1].why = Jobs.CANT_GET_THERE
-	jobs.wake(land.state, "timer", null, true)
-	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, ""], "")
+	t.eq(jobs.list.map(func(job): return job.why), ["", "", ""], "")
 	t.eq(jobs.next(land.state, SAM, false, 3), 2, "the floor I'm on comes first")
-	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when I'm on nothing")
+	t.eq(jobs.next(land.state, SAM, false, -1), 2, "and any other I could do")
+	jobs.list[2].why = Homestead.SOMEONE_THERE
+	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when there's nothing else")
+	jobs.list[2].why = ""
 	jobs.wake_all()
 	t.eq(jobs.next(land.state, SAM, false, 3), 0, "back in build mode, everything goes in order")

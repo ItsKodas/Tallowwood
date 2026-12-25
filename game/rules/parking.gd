@@ -285,8 +285,8 @@ static func why_not_lift(state: Dictionary, id: int) -> String:
 	var build: Dictionary = state.builds[id]
 	if not is_road(build.what):
 		return ""
-	for other: Dictionary in state.builds.values():
-		if other.what == SPACE and Plot.area(other).has_point(build.cell):
+	for other: int in index_of(state).get(Vector2i(build.cell), []):
+		if state.builds[other].what == SPACE:
 			return SPACE_ON_IT
 	return ""
 

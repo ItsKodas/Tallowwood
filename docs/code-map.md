@@ -215,7 +215,8 @@ other PCs as a packed list several times a second, not as changes. One thing run
 
 Change `state` only through `Homestead.change()` on the host. A change made by hand is never sent, so the PCs drift
 apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `Pipes.changed()`, `Parking.builds_changed()` and
-`Zones.builds_changed()`, which a hand edit leaves stale.
+`Zones.builds_changed()`, which a hand edit leaves stale. A `build` change only calls `Parking.builds_changed()` when it
+changes which tiles the build's on.
 
 ## One action, end to end: build mode
 
@@ -250,7 +251,20 @@ what's selected, plans a move, and a drag from the ground, a floor or a path sel
 **4. Jobs.** `Builder` walks my character into reach and swings the hammer. As each blow lands,
 `Builder._ask()` sends the request for that job, with the tag `"job:<serial>"`. A planned build sends `start`, a half
 built one `hammer`, and a take-down `take_down`. Once a planned build appears on the land, `Jobs.prune()` turns its job
-into a `FINISH` job, which sends `hammer`.
+into a `FINISH` job, which sends `hammer`. A job that can't be done now waits, and is tried again after all the rest:
+
+- as soon as something changes within `Jobs.NEAR` tiles of it (`Builder._changed_tiles()`);
+- every 3 seconds, if it's only waiting on someone standing there, a parked car or someone carrying it, which
+  `Jobs.land_why()` sees from here;
+- after 3, 6, 12 and then every 24 seconds for the rest of what's seen from here, starting again when a job's done;
+- after 3 seconds, then twice as long each time up to 90, if my character walked there and the host turned it down
+  (`Jobs.turned_down()`), each job on its own;
+- when what I'm carrying or what's in storage near it changes, if it's short of something. One I had no room for waits till
+  what it gives back would fit (`Jobs.has_room()`), and still goes last.
+
+Only what can never change (`Jobs._FOR_GOOD`) waits till build mode's opened again. Parked cars count when finding a way,
+so what's behind them is left till last too, and then `Builder` tries once to squeeze past, and again only once a car near
+it has gone. A long way is planned over a few frames (`Route.Planning`), so it never holds one up.
 
 **5. The request.** `Session.ask(action, args, tag)`:
 

@@ -252,7 +252,8 @@ func want(name: String, build: Dictionary) -> String:
 		return Homestead.NONSENSE
 	if not Unlocks.is_open(land.state, build.what):
 		return Unlocks.LOCKED
-	var why := Homestead.why_not_there(land.state, build, [])
+	# By what's kept on each tile, as a drag of road asks this for every one of its tiles.
+	var why := Homestead.why_not_kept(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why
 	if is_wanted_in(land.state, build):
@@ -418,6 +419,21 @@ func build(name: String, at: Vector2i) -> String:
 	return ""
 
 
+# Why a floor has to stay for now, for what's on it, or "".
+static func why_not_take(state: Dictionary, at: Vector2i) -> String:
+	if not Edges.is_cell(at):
+		return ""
+	var cell := Edges.cell_of(at)
+	if not _builds_on(state, cell).is_empty():
+		return MOVE_IT_FIRST
+	if state.roofs.has(cell):
+		return Roofs.ROOF_FIRST
+	for side in Plot.SIDES:
+		if state.walls.has(Edges.between(cell, cell + side)) and not state.floors.has(cell + side):
+			return WALLS_FIRST
+	return ""
+
+
 # Everything it cost comes back, after any radio or bell on its ledge, or the lamps on it. The old shack's pieces cost nothing (Shack).
 func take_down(name: String, at: Vector2i) -> String:
 	var land := _home()
@@ -428,15 +444,9 @@ func take_down(name: String, at: Vector2i) -> String:
 		return Shifting.CALL_OFF_FIRST
 	if Pieces.far_from(land.spot_of(name), at) > Homestead.BUILD_REACH + Homestead.REACH_SLACK:
 		return Homestead.TOO_FAR
-	if Edges.is_cell(at):
-		var cell := Edges.cell_of(at)
-		if not _builds_on(land.state, cell).is_empty():
-			return MOVE_IT_FIRST
-		if land.state.roofs.has(cell):
-			return Roofs.ROOF_FIRST
-		for side in Plot.SIDES:
-			if land.state.walls.has(Edges.between(cell, cell + side)) and not land.state.floors.has(cell + side):
-				return WALLS_FIRST
+	var held := why_not_take(land.state, at)
+	if held != "":
+		return held
 	var pockets := Pockets.new(land, name)
 	var riders: Array[int] = []
 	if Edges.is_edge(at):

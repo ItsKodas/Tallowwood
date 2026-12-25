@@ -568,7 +568,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			var was: Variant = to.builds.get(change.id)
 			if was is Dictionary and Parking.is_car_park(was.what) or change.build is Dictionary and Parking.is_car_park(change.build.what):
 				LaneMap.changed()
-			Parking.builds_changed()
+			# What's on each tile stays as it was when something's filled, built up or laid with asphalt where it is.
+			if not was is Dictionary or not change.build is Dictionary or Plot.cells_of(was) != Plot.cells_of(change.build):
+				Parking.builds_changed()
 			# Only a town find coming, going or changing changes which builds are from town, so a till's served_by or a crate's
 			# slots don't make every seat's score walk every build again.
 			if was is Dictionary and TownStock.is_town_build(was.what) or change.build is Dictionary and TownStock.is_town_build(change.build.what):
@@ -963,8 +965,8 @@ func change(what: Dictionary) -> void:
 	var was: Variant = state.builds.get(what.id) if what.do == "build" else null
 	var is_moved: bool = was is Dictionary and what.build is Dictionary and (was.what == Water.TANK or was.what in Pipes.TAKERS) and not same_place(was, what.build)
 	var was_joined := is_moved and Pipes.is_joined(state, what.id)
-	var moves: bool = what.do in ["wild", "piece"] or (
-		what.do == "build" and Plot.place_of(was) != Plot.place_of(what.build))
+	var moves: bool = what.do == "wild" or what.do == "piece" and Edges.is_edge(what.at) or (
+		what.do == "build" and Plot.keeps_out(was) != Plot.keeps_out(what.build))
 	apply(state, what)
 	if moves:
 		_in_the_way = null
@@ -1028,12 +1030,18 @@ func in_the_way() -> Obstacles:
 
 # The car in this space is in everyone's way, where Highway.show_parked draws it. Not if its space has gone.
 func _park(space: int) -> void:
-	var build: Dictionary = state.builds.get(space, {})
-	var car: Dictionary = state.get("in_spaces", {}).get(space, {})
+	var box := car_in(state, space)
+	if box != null:
+		_in_the_way.park(space, box)
+
+
+# The room the car parked in this space takes up, or null.
+static func car_in(in_state: Dictionary, space: int) -> Box:
+	var build: Dictionary = in_state.builds.get(space, {})
+	var car: Dictionary = in_state.get("in_spaces", {}).get(space, {})
 	if build.get("what", "") != Parking.SPACE or car.is_empty():
-		return
-	var box := Box.of(Plot.middle_of(build), Vector2(Traffic.LENGTHS.get(car.get("kind", ""), 3.0), 2.0 * Traffic.HALF_WIDE), Vector2(-Plot.side_way("front", build.turn)).angle())
-	_in_the_way.park(space, box)
+		return null
+	return Box.of(Plot.middle_of(build), Vector2(Traffic.LENGTHS.get(car.get("kind", ""), 3.0), 2.0 * Traffic.HALF_WIDE), Vector2(-Plot.side_way("front", build.turn)).angle())
 
 
 func take_changes() -> Array[Dictionary]:
@@ -2454,6 +2462,20 @@ static func why_not_touch_seat(in_state: Dictionary, id: int) -> String:
 	return SITTING if in_state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == id) else ""
 
 
+# Why something can't be taken down yet for what's in it or who's on it, or "".
+static func why_not_empty(in_state: Dictionary, id: int) -> String:
+	var build: Dictionary = in_state.builds[id]
+	if build.has("slots") and not Bag.is_empty(build.slots):
+		return NOT_EMPTY
+	if Bin.has_good(build):
+		return BIN_NOT_EMPTY
+	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
+		return NOT_EMPTY
+	if build.what == "oven" and not build.get("tray", {}).is_empty():
+		return NOT_EMPTY
+	return why_not_touch_seat(in_state, id)
+
+
 # to is where, from where().
 static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: Array) -> String:
 	var build: Dictionary = in_state.builds[id]
@@ -2496,15 +2518,7 @@ func _take_down(name: String, id: int) -> String:
 		return lifted
 	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
-	if build.has("slots") and not Bag.is_empty(build.slots):
-		return NOT_EMPTY
-	if Bin.has_good(build):
-		return BIN_NOT_EMPTY
-	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
-		return NOT_EMPTY
-	if build.what == "oven" and not build.get("tray", {}).is_empty():
-		return NOT_EMPTY
-	var used := why_not_touch_seat(state, id)
+	var used := why_not_empty(state, id)
 	if used != "":
 		return used
 	var riders: Array[int] = []

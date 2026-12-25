@@ -82,6 +82,16 @@ func unpark(space: int) -> void:
 	_cars_changed += 1
 
 
+# The same, with these cars parked in it as well: {space: Box}. What it's a copy of stays as it was.
+func with_cars(cars: Dictionary) -> Obstacles:
+	var out := Obstacles.new()
+	for field in ["cells", "edges", "doors", "boxes", "covered", "shut", "paths", "grown"]:
+		out.set(field, get(field))
+	for space: int in cars:
+		out.park(space, cars[space])
+	return out
+
+
 static func _count(counts: Dictionary, keys: Dictionary, by: int) -> void:
 	for key in keys:
 		var many: int = counts.get(key, 0) + by

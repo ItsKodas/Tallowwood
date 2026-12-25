@@ -330,7 +330,7 @@ func test_cant_get_there_waits_for_the_land(t):
 	work(1.0)
 	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "")
 	work(Builder.RETRY_SECONDS + 1.0)
-	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "never on the timer")
+	t.eq(sam[0].jobs.list[0].why, Jobs.CANT_GET_THERE, "still, having tried again")
 	sam[0].heard({"do": "piece", "at": Edges.between(cell, cell + Vector2i.DOWN), "piece": null}, true)
 	t.eq(sam[0].jobs.list[0].why, "", "but when the land changes")
 

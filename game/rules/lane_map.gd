@@ -106,10 +106,12 @@ static func preview(state: Dictionary, ghosts: Array, moving := 0) -> LaneMap:
 			_gather(state.builds[id], drive_cells, spaces_at, asphalt_cells)
 	for ghost: Dictionary in ghosts:
 		_gather(ghost.merged({"left": 0}, true), drive_cells, spaces_at, asphalt_cells)
-	var out := make(drive_cells, spaces_at, asphalt_cells)
 	if is_built:
-		_built = {"builds": state.builds, "layout": _layout, "map": out}
-		return out
+		var is_same_lanes: bool = not _built.is_empty() and _built.drive == drive_cells and _built.spaces == spaces_at
+		var map: LaneMap = _built.map._resurfaced(asphalt_cells) if is_same_lanes else make(drive_cells, spaces_at, asphalt_cells)
+		_built = {"builds": state.builds, "layout": _layout, "map": map, "drive": drive_cells, "spaces": spaces_at}
+		return map
+	var out := make(drive_cells, spaces_at, asphalt_cells)
 	out.base = of(state)
 	_kept.push_front({"builds": state.builds, "layout": _layout, "moving": moving, "places": places, "map": out})
 	if _kept.size() > KEEPS:
@@ -390,6 +392,19 @@ static func make(drive_cells: Array[Vector2i], spaces_at: Array[Dictionary], asp
 	_marks(out, reached, width, w, n)
 	out._joined = joins
 	out._width = width
+	return out
+
+
+# The same lanes with asphalt on these tiles. What a road's made of changes no lane and no route, so all of that's shared,
+# and so are the routes kept on it.
+func _resurfaced(asphalt_cells: Array[Vector2i]) -> LaneMap:
+	var out := LaneMap.new()
+	for field in ["drive", "lanes", "_ways", "_joined", "_width", "usable", "openings", "spaces", "why_at", "centre", "arrows", "runs"]:
+		out.set(field, get(field))
+	for kept in get_meta_list():
+		out.set_meta(kept, get_meta(kept))
+	for cell in asphalt_cells:
+		out.asphalt[cell] = true
 	return out
 
 
