@@ -52,7 +52,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only
   what's been `Discovered` can go on it. `Wanting` is who wants what, `MealOrders` the orders taken at a till that only
   takes orders, and `Rest` what makes a good seat. `RestTalk` and `TalkLines` are what travellers say.
-- **Food.** `Dishes` is what a prep table makes. `Frying`, `Baking` and `Pastries` work out how a batch is going from
+- **Food.** `Dishes` is every dish, and where it's made (a prep table or a fryer). `Frying`, `Baking` and `Pastries` work out how a batch is going from
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
@@ -107,7 +107,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   tip), and what's in the way. The host keeps the ticks with the step in `state.tutorial`, and a full list and a met step always
   agree. `CONTROLS` is each player's own list, kept as `knows_controls` on the person.
 - `Pockets` is a working copy of what someone can use, so taking or giving goods either all works or changes nothing.
-- `ConsoleCommands` is what the host can type in the console. The console only opens for the host. `Presets` is
+- `ConsoleCommands` is what the host can type in the console. It's off until it's turned on in Settings, and opens on the title screen or for
+  the host. `Presets` is
   its test stops: `preset` opens a stop part way through the game, built from code, and it's never saved.
 
 ### `view/`: what each PC draws and hears
@@ -243,7 +244,8 @@ into a `FINISH` job, which sends `hammer`.
 **6. The host checks it.** The host's `Link` checks the message's kind, size and rate, then `Session._hear_player()`
 calls `world.request(player, action, args)` and sends back an `answer` `{action, why, tag}`. In `Homestead._request()`:
 
-- Someone not here, asleep or knocked out gets `NONSENSE`. So does everyone while someone's being found.
+- Someone who isn't here gets `NONSENSE`. A few actions then work whatever's going on, such as `hands_off`, `chip` and
+  `guide_skip`. After those, so does someone asleep or knocked out, and everyone while someone's being found.
   `Places.why_not()` refuses what can't be done where they are, in town for one. Before the day starts, only a few
   actions work (`BEFORE_THE_DAY`).
 - The mine's own actions (`Digging.ACTIONS`) go to `Digging.request()`.
@@ -368,9 +370,10 @@ fills in whatever older saves lack:
 - Empty fields that are missing get `{}`.
 - Most systems have a `drop_bad` function (`Zones`, `Parking`, `Unlocks`, `MineState` and so on) that drops what no
   longer makes sense. A new system's goes in `_init` with the rest.
-- Others turn old data into new: `Strings.convert_old`, `Known.fill_old`, `Zones.from_old`, `Unlocks.for_old` and
-  `Discovered.for_old`. `OldRacks` turns wood racks into stockpiles, `OldShops` gives tills their own lists, and
+- Others turn old data into new: `Strings.convert_old`, `Known.fill_old`, `Zones.from_old`. `OldRacks` turns wood racks into stockpiles, `OldShops` gives tills their own lists, and
   `OldTanks` makes one tank of however many there were, with pipes to all that worked.
+- `Session.host()` then runs `Unlocks.for_old` and `Discovered.for_old` on a save without them, if `Session.locks` is on.
+  A test that only makes a `Homestead` doesn't get those.
 - `fill_in` functions add what's missing, such as `Carry.fill_in` for a backpack and `Watering.fill_in` for a can's
   water.
 - A stop with no tank or no mailbox gets one where there's room (`Homestead.missing_tank`, `Mailbox.missing`). If
@@ -407,8 +410,8 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `Taxi._tell_of_mine` has Wal mention the mine once to each player on a ride to town (a person's `heard_of_mine`), while the first ride's still free.
 - `Metals` (`state.mine.metals`) is what the stop's brought home. The first iron opens the iron pickaxe, and all that
   making one takes, whatever's been researched. `IronSteps` is the Taxi page's steps for it.
-- `CrewHook` is the hook by the mouth. It lends anyone a better pickaxe than their own: a friend's who's away, or a
-  spare one hung up for good (`state.mine.spare`). `state.mine.hook` is only who's borrowed whose. `Digging.let_go` and
+- `CrewHook` is the hook by the mouth. It lends a friend's better pickaxe while they're away. Outgrown ones hung
+  there (`state.mine.spare`) are for anyone to take and keep. `state.mine.hook` is only who's borrowed whose. `Digging.let_go` and
   `look_at_hook` put it back, and it's never kept on loading.
 - `Landings` are decks people build in the tunnels, where the ore cart stops (`CartPanel` asks where to). `Winding` is
   the old winding house, somewhere in The Rust, which everyone turns together. Once it's lit the cart stops there too.
@@ -431,12 +434,12 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `Deposits` (`rules/deposits.gd`) is the lumps of copper, iron, quartz and thunder eggs, in the rock's own bytes: the
   first tile says what kind, how big and which way round, and the rest that they're part of one. Once there's floor
   beside one it shows: `Mine.is_open` is true for its tiles, so light, a look and a reach go over it, and the pictures
-  the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it.
+  the shaders read have it as floor. `Mine.is_floor` isn't, so nobody walks on it. Quartz is the exception:
+  nothing says it's there (`Mine.kind` calls it rock), and digging into it or hanging a lantern on it turns it to rock.
 - **Floor never turns back into rock.** `Mine.open_up` and the drawing only mend what's round a tile that's opened, and count on it.
 - `Mine.use(hill, layers)` says which hill it is, on opening a save, on being welcomed and on leaving. Forget it, and
   one game's hill shows in the next. Nothing in `Mine` goes over the whole hill after that, or it'd get slower the more
-  people dig. Quartz is the exception: nothing says it's there (`Mine.kind` calls it rock), and digging into it or
-  hanging a lantern on it turns it to rock.
+  people dig.
 - `Splitting` (`rules/splitting.gd`) is how one's split: finding the crack by light, wedges, blows, groans, and what it gives. What's been done to
   each is in `state.mine.deposits`, by its first tile. A joiner gets those with the block they're in (`Session._send_hills`).
 - `ThunderEggs` (`rules/thunder_eggs.gd`) is the five colourings and their items, and `EggLook` draws them on the ground, on a table and in hand.
@@ -519,7 +522,7 @@ them there if the name differs. `People.name_back` picks the name, or "Sam 2" if
 applicants included. `Session` moves `_tokens`, `_places` and `_peer_of`, `Homestead.rename_person` moves what the host
 keeps (`today`, `_spots`...), and one `renamed` change makes `People.rename(state, from, to)` move every place in
 `state` that holds that player's name. It does nothing unless `from` is a player and `to` isn't, so it's safe to apply
-twice.
+twice. The views forget the old name on `renamed` (`view/main.gd`), so a new view that keeps things by name needs to as well.
 
 **Rule:** any new state field that holds a player's name, as a key or a value, must be added to `People.rename` and to
 its whole-game sweep test, or a rename leaves the old name behind (crafting dropped on load, a save that won't open).
@@ -586,8 +589,9 @@ host. In the second, join `127.0.0.1` on port 24680 with the password shown on t
 
 **Limits on requests:**
 
-- A request over 2048 bytes is refused before it's sent, and `ask()` returns false. That's why anything sent in a batch
-  has a `MOST_AT_ONCE`, as in `Carpentry`, `Pipes` and `Storing`.
+- A request over 2048 bytes is refused before it's sent, and `ask()` returns false. That's why batches are
+  capped: `MOST_AT_ONCE` in `Carpentry`, `Pipes` and `Storing`, and `Shifting.MOST` for moves, whose ids go as a
+  `PackedInt32Array`.
 - Over 30 requests a second, the host drops the extras without a word. That's one reason `Builder` asks again if no
   answer comes.
 - A malformed message cuts the sender off.

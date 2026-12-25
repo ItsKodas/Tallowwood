@@ -31,6 +31,8 @@ What you run is up to you. A fruit stall, a bakery, a hot chip window and a full
 - **Any path is the point.** Every food and every made thing has to work for whatever business a group picks: a shelf, a menu, an honesty box, storage, or your own dinner. "Thats the love of this game."
 - **Friends stay at the centre.** Each friend's own trade, regulars who remember you, and big nights that need everyone are still wanted (25 December 2026). They're mostly not built yet.
 - **Trades have levels** (25 December 2026). You get better at a trade when people like what you made, and the better you are, the more they like it. How carefully you do the hands-on part counts too: your level limits how good your best can be. Levels bring perks, and each trade can have its own tree on the phone. This replaces the first plan's idea that good work is "different, not better". The design isn't written or approved.
+- **Nobody's locked to one trade, but doing them all isn't easy.** Each extra one takes real work.
+- **Staff learn too.** They get experience in what they do, and improve at it.
 - **Regulars learn the players' names.** When someone's missing, hired staff cover for them at a basic level.
 - **One business that keeps growing.** You add on, and replace old things only if you want to.
 

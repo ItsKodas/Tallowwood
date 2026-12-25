@@ -8,6 +8,8 @@ Anyone can do any job, and that won't change. Your trade is the one you go deep 
 
 - Each friend can have a trade of their own. The first eleven names below are the owner's pick, Blacksmith was added on 22 December, and more are welcome.
 - **Trades have levels** (25 December 2026). You learn from people liking what you made. How carefully you do the hands-on part sets how good it is, and your level limits how good it can get. Better work, happier customers.
+- Nobody's locked to one trade, but it isn't easy to do them all. Each extra one takes real work.
+- Staff get experience in what they do too, and improve at it.
 - Levels bring perks, and each trade can have its own tree on the phone. The owner's example for a Baker: first something that tells you when food's ready, later one that shows exactly how long is left.
 
 **What isn't:** the numbers, whether it balances, and nearly everything else. The first eleven were designed by an agent each and changed after three critics went through them. The thirteen added since, marked *new*, are only names and a line. Every trade arrives with one of [the nine chapters](game-plan.md#the-nine-chapters).
