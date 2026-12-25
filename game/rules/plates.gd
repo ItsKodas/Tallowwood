@@ -3,10 +3,11 @@ extends RefCounted
 
 # The plates in someone's hands: person.plates, one record each, {dish, day}, day being when it was made. home is true on one
 # made with food made here (Ages.HOME), which drivers tip for. A hot dish has cold_at, and dries when it came from a hotbox: see
-# Hot.out_of_hotbox. A hot one with neither has gone cold. Staff carry one record the same, their walker's plate.
+# Hot.out_of_hotbox. A hot one with neither has gone cold. by is whose work it is, when that's known (see Whose). Staff carry one
+# record the same, their walker's plate.
 
 # What a plate takes from its food's stamp and gives back to it.
-const KEEPS := [Ages.HOME]
+const KEEPS := [Ages.HOME, "by"]
 
 
 # A plate of each of these, made today, with extra on every one.
