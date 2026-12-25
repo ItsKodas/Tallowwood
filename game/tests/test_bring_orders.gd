@@ -90,7 +90,7 @@ func test_a_cold_plate_cant_be_brought(t):
 	land._spots[SAM] = Vector2(22.5, 9.5)
 	t.eq(land.request(SAM, "take_plate", {"id": hotbox, "dish": "hot_chips"}), "", "")
 	t.eq(order_of(one).by, SAM, "")
-	Ages.cook_now = land.state.people[SAM].warm[0].cold_at + 1.0
+	Ages.cook_now = land.state.people[SAM].plates[0].cold_at + 1.0
 	beside(one)
 	t.eq(land.request(SAM, "bring", {"id": one.id}), Kitchen.COLD_PLATE, "")
 	drive(2.1)
@@ -242,5 +242,5 @@ func test_a_plate_from_the_fryer_claims_an_order(t):
 	land._spots[SAM] = Vector2(21.5, 10.4)
 	var said := land.request(SAM, "fry", {"id": fryer, "does": "take", "all": false, "slot": 0,
 		"seen": land.state.builds[fryer].get("acts", 0), "now": land.state.cook_clock})
-	t.eq([said, land.state.people[SAM].plates], ["", ["hot_chips"]], "")
+	t.eq([said, Plates.dishes(land.state.people[SAM])], ["", ["hot_chips"]], "")
 	t.eq(order_of(one).by, SAM, "")

@@ -538,9 +538,8 @@ func _hot_in_hands() -> Dictionary:
 	var home := _home()
 	var out := {}
 	for person: Dictionary in home.state.people.values():
-		var plates: Array = person.get("plates", [])
-		for plate: Dictionary in person.get("warm", []):
-			if plate.get("dish", "") in plates and Hot.plate_is_hot(plate):
+		for plate: Dictionary in person.get("plates", []):
+			if Dishes.is_hot(plate.dish) and Hot.plate_is_hot(plate):
 				out[plate.dish] = true
 	for walker in home.staff.walkers:
 		if Dishes.is_hot(walker.carries) and Staff.is_servable(walker):

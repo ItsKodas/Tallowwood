@@ -81,6 +81,6 @@ func _pose(stage) -> void:
 		# A plate of everything on their counter's menu ready, always.
 		var menu: Array = Place.MENU if name == "Jo" else Place.MENU_TWO
 		if Session.state.people[name].get("plates", []).size() < menu.size():
-			Session.world.set_person(name, {"plates": menu.duplicate()})
+			Session.world.set_person(name, {"plates": Plates.of(menu)})
 	stage.mate("Bec", BEC, PI / 2.0, "lettuces", "")
 	stage.mate("Tom", TOM, PI / 2.0, "pumpkins", "")

@@ -309,7 +309,7 @@ func test_counter_staff_dont_help_with_a_plate_in_hand(t):
 	quiet_counter()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 4}, null, null, null]})
 	var walker := kim()
-	walker.merge({"carries": "garden_salad", "from": fridge, "is_old": false}, true)
+	walker.merge({"carries": "garden_salad", "from": fridge}, true)
 	step()
 	t.ok(not walker.has("trip"), "no trip")
 	t.eq(land.staff.trips.plans_made, 0, "not even a look")

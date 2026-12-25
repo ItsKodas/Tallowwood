@@ -268,6 +268,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
 	Known.fill_old(state)
+	for person: Dictionary in state.people.values():
+		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
 	Known.forget_strangers(state)
@@ -1178,7 +1180,7 @@ func set_person(name: String, fields: Dictionary) -> void:
 		if not state.get("heading", {}).get(name, {}).is_empty():
 			change({"do": "heading", "name": name, "to": {}})
 	# A plate put down or gone cold, or nobody here to carry it, and the order it was for is free for someone else.
-	if service != null and ["plates", "warm", "here", "asleep", "out"].any(func(field): return fields.has(field)):
+	if service != null and ["plates", "here", "asleep", "out"].any(func(field): return fields.has(field)):
 		service.drop_claims(name)
 
 
@@ -3088,22 +3090,15 @@ func _bin_plates(name: String, id: int) -> String:
 	if plates.is_empty():
 		return NO_PLATES
 	var rubbish := Bin.rubbish(state.builds[id])
-	var old: Array = person.get("old_plates", []).duplicate()
-	var home_made: Array = person.get("home_plates", []).duplicate()
 	var hot := 0
-	for dish: String in plates:
-		if Dishes.is_hot(dish):
+	for plate: Dictionary in plates:
+		if Dishes.is_hot(plate.dish):
 			hot += 1
 			continue
-		var like := {"day": Ages.today - 1 if dish in old else Ages.today}
-		if dish in home_made:
-			like[Ages.HOME] = true
-		old.erase(dish)
-		home_made.erase(dish)
-		if Bag.put(rubbish, dish, 1, like) > 0:
+		if Bag.put(rubbish, plate.dish, 1, Plates.like(plate)) > 0:
 			return BIN_FULL
 	set_build(id, {"rubbish": rubbish})
-	set_person(name, {"plates": [], "old_plates": [], "home_plates": [], "warm": []})
+	set_person(name, {"plates": []})
 	if hot > 0:
 		throw_away(id, {Ages.ROTTEN: hot})
 	return ""
@@ -3118,29 +3113,11 @@ func _empty_bins() -> void:
 			set_build(id, {"rubbish": Bin.after_emptying(build, without)})
 
 
-# Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
-# A hot dish with no warm plate to go with it is cold.
+# Someone's hands with every hot plate gone cold taken away: {plates} for set_person, or {} when there's none.
 static func _cold_plates_gone(person: Dictionary) -> Dictionary:
 	var plates: Array = person.get("plates", [])
-	var hot: Array = person.get("warm", []).filter(func(plate): return Hot.plate_is_hot(plate))
-	var kept := []
-	var warm := []
-	var old: Array = person.get("old_plates", []).duplicate()
-	var home_made: Array = person.get("home_plates", []).duplicate()
-	for dish in plates:
-		if not Dishes.is_hot(dish):
-			kept.append(dish)
-			continue
-		var which := hot.find_custom(func(plate): return plate.get("dish", "") == dish)
-		if which >= 0:
-			kept.append(dish)
-			warm.append(hot.pop_at(which))
-		else:
-			old.erase(dish)
-			home_made.erase(dish)
-	if kept.size() == plates.size():
-		return {}
-	return {"plates": kept, "old_plates": old, "home_plates": home_made, "warm": warm}
+	var kept := plates.filter(func(plate): return not Dishes.is_hot(plate.dish) or Hot.plate_is_hot(plate))
+	return {} if kept.size() == plates.size() else {"plates": kept}
 
 
 # Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks

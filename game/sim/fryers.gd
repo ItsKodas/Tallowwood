@@ -164,12 +164,10 @@ func _take(name: String, id: int, fryer: Dictionary) -> Variant:
 		if not home.kitchen.light_fits(name):
 			return Dishes.NO_ROOM_FOR_LIGHT
 		home.kitchen.free_off_hand(name)
-		var warm: Array = person.get("warm", []).duplicate()
 		many = mini(hanging.count, Dishes.PLATES - plates.size())
 		for i in many:
-			plates.append(item)
-			warm.append({"dish": item, "cold_at": float(hanging.get("cold_at", 0.0))})
-		home.set_person(name, {"plates": plates, "warm": warm})
+			plates.append({"dish": item, "day": Ages.today, "cold_at": float(hanging.get("cold_at", 0.0))})
+		home.set_person(name, {"plates": plates})
 		for i in many:
 			home.service.took_plate(name, id, item)
 	hanging.count -= many
