@@ -409,7 +409,7 @@ func test_claiming_held_plates_is_cheap(t):
 	var names: Array = land.state.people.keys()
 	for i in names.size():
 		land._spots[names[i]] = Vector2(10.5 + i * 7.0, 62.5)
-		land.set_person(names[i], {"plates": ["pumpkin_wrap", "pumpkin_wrap", "fruit_cup"]})
+		land.set_person(names[i], {"plates": Plates.of(["pumpkin_wrap", "pumpkin_wrap", "fruit_cup"])})
 	var n := 0
 	for spot in Dishes.serving_spots(land.state):
 		for dish in ["pumpkin_wrap", "fruit_cup"]:

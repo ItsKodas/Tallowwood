@@ -257,7 +257,7 @@ func test_a_plate_in_hand_claims_an_order_on_the_next_pass(t):
 	# Jo hands the plate across without a pickup: Sam's to bring it now.
 	land.set_person(JO, {"plates": []})
 	t.eq(order_of(one).by, "", "")
-	land.set_person(SAM, {"plates": ["garden_salad"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad"])})
 	land._spots[SAM] = Vector2(21.5, 10.5)
 	drive(2.1)
 	t.eq(order_of(one).by, SAM, "")
@@ -268,7 +268,7 @@ func test_a_cold_plate_in_hand_is_out(t):
 	cafe()
 	put("hotbox", Vector2i(22, 10))
 	land.request(SAM, "till_sells", {"id": counter, "what": "hot_chips", "is_on": true})
-	land.set_person(SAM, {"plates": ["hot_chips"], "warm": [{"dish": "hot_chips", "cold_at": -1.0}]})
+	land.set_person(SAM, {"plates": Plates.of(["hot_chips"], {"cold_at": -1.0})})
 	land._spots[SAM] = Vector2(21.5, 10.5)
 	at_front(["hot_chips"])
 	t.eq(land.state.builds[counter].ticket.get("out", false), true, "")

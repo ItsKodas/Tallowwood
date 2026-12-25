@@ -3654,7 +3654,7 @@ static func order_ask(state: Dictionary, me: String, id: int) -> String:
 		return "bring"
 	if order.state == MealOrders.OUT and order.by == "":
 		return "tell"
-	return "bring" if order.dish in person.get("plates", []) else ""
+	return "bring" if order.dish in Plates.dishes(person) else ""
 
 
 # The hint over a waiting customer in front of me: say we're out of it, hand over the dish, or what they're waiting for.
@@ -3667,7 +3667,7 @@ static func order_hint(state: Dictionary, me: String, id: int, by_click := false
 			return [Keys.part("use_facing"), {"words": SAY_OUT}]
 		"bring":
 			var person: Dictionary = state.people[me]
-			if Dishes.is_hot(order.dish) and Kitchen.soonest_cold(person.get("warm", []), order.dish) == -1:
+			if Dishes.is_hot(order.dish) and Kitchen.soonest_cold(person.get("plates", []), order.dish) == -1:
 				return [{"words": Kitchen.COLD_PLATE}]
 			return [{"words": "Click to hand over the %s" % one}] if by_click else [Keys.part("use_facing"), {"words": HAND_OVER % one}]
 	return [{"words": WAITING_FOR % one}]
@@ -4265,8 +4265,8 @@ func open_wheel_if_free() -> void:
 # only served hot.
 static func wants_words(state: Dictionary, me: String, dish: String) -> Array:
 	var person: Dictionary = state.people[me]
-	var has_it: bool = dish in person.get("plates", [])
-	if has_it and Dishes.is_hot(dish) and Kitchen.soonest_cold(person.get("warm", []), dish) == -1:
+	var has_it: bool = dish in Plates.dishes(person)
+	if has_it and Dishes.is_hot(dish) and Kitchen.soonest_cold(person.get("plates", []), dish) == -1:
 		return [{"words": Kitchen.COLD_PLATE}]
 	if has_it:
 		return [Keys.part("use_facing"), {"words": "Serve the %s" % Things.ITEMS[dish].one}]
@@ -4461,7 +4461,7 @@ static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, hel
 static func plates_going_in(person: Dictionary, build: Dictionary) -> Array:
 	if not build.get("what", "") in Kitchen.PLATES_FROM:
 		return []
-	return person.get("plates", []).filter(func(dish): return Storing.wants(build, dish))
+	return Plates.dishes(person).filter(func(dish): return Storing.wants(build, dish))
 
 
 # Storage and pallets, but not piles, which F picks up.

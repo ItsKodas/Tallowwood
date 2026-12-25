@@ -80,7 +80,8 @@ static func hand_over(name: String, counter: int) -> void:
 	if ticket.has("item"):
 		Session.world.kitchen.hand_over_goods(name, counter)
 	else:
-		Session.world.kitchen.hand_over(name, counter, ticket.dish)
+		var fresh := {"cold_at": Hot.in_hands()} if Dishes.is_hot(ticket.dish) else {}
+		Session.world.kitchen.hand_over(name, counter, Plates.of([ticket.dish], fresh)[0])
 
 
 # A tray in an oven, this many seconds ago.

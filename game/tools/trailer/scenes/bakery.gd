@@ -6,6 +6,8 @@ const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 15.5
 const SELLS := "loaves"
 
+var luck := 33
+
 var _sent := 0
 
 
@@ -19,6 +21,9 @@ func setup(stage) -> void:
 	Place.roof_shop()
 	Place.fit_out(stage)
 	_restock()
+	# Nobody pulls in without one. Out of the picture, as its lettering is too small to read in the film.
+	Place.clear(Rect2i(66, 0, 2, 1), true)
+	stage.put("sign", Vector2i(66, 0))
 	stage.put("planter", Vector2i(47, 2))
 	stage.put("lantern", Vector2i(45, 1))
 	stage.put("lantern", Vector2i(53, 1))
@@ -26,10 +31,11 @@ func setup(stage) -> void:
 		Session.world.set_build(counter, {"till": Tills.only([SELLS])})
 	stage.put("hanging_lamp", Vector2i(51, 5))
 	_pose(stage, 0.0)
-	Place.run_on(stage, HOUR, 60.0, 21, 0.0, _send)
+	Place.run_on(stage, HOUR, 60.0, luck, 0.0, _send)
 	for i in 2:
 		Place.bake(Place.all_of("oven")[i], "flour")
 	stage.look(Vector2(49.4, 4.9), stage.turn, stage.zoom)
+
 
 func _send(left: float) -> void:
 	# They'd buy the lot in a minute.

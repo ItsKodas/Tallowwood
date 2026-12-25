@@ -68,7 +68,8 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 	else:
 		item = Baking.comes_out(tray, at)
 		var carry := home.carried(name)
-		var like := {Ages.HOME: true} if Baking.is_home(item) else {}
+		# It's whoever put the tray in's, whoever takes it out.
+		var like := {Ages.HOME: true}.merged(Whose.mark(state, tray.get("in_by", ""))) if Baking.is_home(item) else {}
 		many = tray.count - Carry.put(carry, item, tray.count, like)
 		if many <= 0:
 			return home.no_room()

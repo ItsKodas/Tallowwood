@@ -125,17 +125,19 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 		home.today.fried.append(record)
 		return out
 	home.staff.worth.turned({food: count}, dish, count)
+	# It's whoever lowered it's, whoever lifts it.
+	var whose := Whose.mark(state, record.down_by)
 	var left := count
 	for box in Frying.hotboxes_for(state, fryer):
 		var slots: Array = state.builds[box].get("slots", []).duplicate(true)
 		var was := left
-		left = Bag.put(slots, dish, left, {"day": Ages.today, "hot": Hot.in_hotbox()})
+		left = Bag.put(slots, dish, left, {"day": Ages.today, "hot": Hot.in_hotbox()}.merged(whose))
 		if left < was:
 			home.set_build(box, {"slots": slots})
 		if left == 0:
 			break
 	if left > 0:
-		out.hanging = {"item": dish, "count": left, "cold_at": at + Hot.HANDS_SECONDS}
+		out.hanging = {"item": dish, "count": left, "cold_at": at + Hot.HANDS_SECONDS}.merged(whose)
 	home.today.fried.append(record)
 	# A copy, so the news never shares in_by with the day's record.
 	out.news = record.duplicate(true).merged({"do": "fried", "to_hotbox": count - left, "id": id, "at": Plot.middle_of(fryer)})
@@ -164,12 +166,10 @@ func _take(name: String, id: int, fryer: Dictionary) -> Variant:
 		if not home.kitchen.light_fits(name):
 			return Dishes.NO_ROOM_FOR_LIGHT
 		home.kitchen.free_off_hand(name)
-		var warm: Array = person.get("warm", []).duplicate()
 		many = mini(hanging.count, Dishes.PLATES - plates.size())
 		for i in many:
-			plates.append(item)
-			warm.append({"dish": item, "cold_at": float(hanging.get("cold_at", 0.0))})
-		home.set_person(name, {"plates": plates, "warm": warm})
+			plates.append(Plates.from_food(item, hanging).merged({"cold_at": float(hanging.get("cold_at", 0.0))}))
+		home.set_person(name, {"plates": plates})
 		for i in many:
 			home.service.took_plate(name, id, item)
 	hanging.count -= many

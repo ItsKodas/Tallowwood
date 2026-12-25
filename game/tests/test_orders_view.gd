@@ -102,7 +102,7 @@ func test_hints(t):
 	t.eq(Main.taking_hint({"id": 7, "dish": "garden_salad", "order": true})[1].words, "Take the order", "")
 	t.eq(Main.taking_hint({"id": 7, "dish": "garden_salad", "order": true, "out": true})[0].words, "Out of that.", "")
 	t.eq(Main.taking_hint({"id": 7, "dish": "garden_salad", "order": true, "out": true})[2].words, "Say we're out of it", "")
-	var state := {"meal_orders": {7: order("garden_salad", 1, MealOrders.READY)}, "people": {"Sam": {"plates": ["garden_salad"]}}}
+	var state := {"meal_orders": {7: order("garden_salad", 1, MealOrders.READY)}, "people": {"Sam": {"plates": Plates.of(["garden_salad"])}}}
 	t.eq(Main.order_hint(state, "Sam", 7)[1].words, "Hand over the garden salad", "")
 	state.people.Sam.plates = []
 	t.eq(Main.order_hint(state, "Sam", 7)[0].words, "Waiting for the garden salad", "")
@@ -110,7 +110,7 @@ func test_hints(t):
 	t.eq(Main.order_hint(state, "Sam", 7)[1].words, "Say we're out of it", "")
 	# A hot dish gone cold can't be handed over.
 	state.meal_orders[7] = order("hot_chips", 1, MealOrders.READY)
-	state.people.Sam.plates = ["hot_chips"]
+	state.people.Sam.plates = Plates.of(["hot_chips"])
 	t.eq(Main.order_hint(state, "Sam", 7), [{"words": Kitchen.COLD_PLATE}], "")
 
 
@@ -248,7 +248,7 @@ func test_the_hint_goes_with_what_f_does(t):
 	t.eq(main.hands.usable(), crate, "")
 	t.eq(main._what_now()[1].words, "Open", "the crate's line")
 	t.eq(main._customer_to_serve(), 0, "and F opens the crate")
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	t.eq(main._what_now()[1].words, "Hand over the garden salad", "")
 	t.eq(main._customer_to_serve(), 9301, "")
 	land.state.people[SAM].plates = []
@@ -289,7 +289,7 @@ func test_f_on_a_customer(t):
 	land.change({"do": "meal_order", "id": 100, "order": order("garden_salad", 1, MealOrders.READY)})
 	land.take_changes()
 	t.eq(main._customer_to_serve({100: {"at": spot + Vector2(1.0, 0.0)}}), 0, "ready, with nothing in my hands")
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	t.eq(main._customer_to_serve({100: {"at": spot + Vector2(1.0, 0.0)}}), 100, "the dish in my hands")
 	t.eq(Main.order_ask(land.state, SAM, 100), "bring", "")
 	land.state.people[SAM].plates = []

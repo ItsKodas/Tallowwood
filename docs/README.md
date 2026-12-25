@@ -23,7 +23,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 
 | Design | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Reviewed, not approved |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first step is built and waiting for a release: food knows who made it, and drivers say so. [Its plan](superpowers/plans/2026-12-25-they-know-who-did-it.md) |
 | [Rubble, crushing and gold](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | A proposal. Gold is only for jewellery in The General Store, so panning waits till then |
 | [Building materials by chapter](superpowers/specs/2026-12-25-building-materials-design.md) | Not approved |
 | [Land, mailbox and newspaper](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | The mailbox and paper are built. Buying land and the agency aren't approved |

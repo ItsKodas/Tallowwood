@@ -174,7 +174,7 @@ func test_staff_put_a_plate_back_as_old_as_it_was(t):
 	night()
 	var walker := {"name": "Kim", "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
 	land.staff._take_plate(walker)
-	t.eq([walker.carries, walker.is_old, Bag.count(land.state.builds[fridge].slots, "garden_salad")], ["garden_salad", true, 0], "")
+	t.eq([walker.carries, walker.plate.day < Ages.today, Bag.count(land.state.builds[fridge].slots, "garden_salad")], ["garden_salad", true, 0], "")
 	land.staff._put_back(walker)
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 1, "")
 	t.eq(night(), 1, "still yesterday's")
