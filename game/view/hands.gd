@@ -840,6 +840,10 @@ func why_not_reach(build: Dictionary) -> String:
 	return _why_not_reach(build)
 
 
+func can_point_at(build: Dictionary) -> bool:
+	return _can_point_at(build)
+
+
 func _why_not_reach(build: Dictionary) -> String:
 	var why := _why_not_touch(build)
 	return Homestead.FROM_FRONT if why == "" and not Plot.is_at_side(_folks.spot, build) else why

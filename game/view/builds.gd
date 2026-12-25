@@ -303,6 +303,11 @@ func met_along(from: Vector3, towards: Vector3, up: float, near: float) -> Array
 	return met
 
 
+# The thing itself as it's drawn, without what's in it, or null.
+func shape_of(id: int) -> MeshInstance3D:
+	return _drawn[id].shape if _drawn.has(id) else null
+
+
 # How far along the line from the camera it first meets this build as drawn, goods and stakes too, or INF.
 func hit(id: int, from: Vector3, towards: Vector3) -> float:
 	if not _drawn.has(id) or not _drawn[id].node.is_visible_in_tree():
