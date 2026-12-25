@@ -1,7 +1,8 @@
 # Tallowwood
 
-A co-op Australian truck-stop game. You and your friends start with an axe, a pickaxe and a scythe on wild land beside a
-Queensland highway. Clear it, build on it, and sell to whoever pulls in.
+A co-op Australian truck-stop game. You and your friends start with an axe, a pickaxe and a scythe on wild land beside an old
+Queensland highway. Clear it, farm it, build on it, and sell whatever you like to whoever pulls in. Up to ten can play together,
+and it works on your own too.
 
 It's an early version. Tallowwood is a gum tree that grows around the Glass House Mountains.
 

@@ -25,8 +25,6 @@ don't:
 1. In `lib/words.ts`, move what came out from "Next update" to "Out now", and fill "Next update" with what's being made now.
 2. Read the rest of `lib/words.ts` against the release: the pictures' words, "Better with your mates" and the questions.
    Everything there has to be true of the version people download.
-   The first release after 0.11.0 is a folder, not one exe, and won't open from inside the zip. Once it's out, change
-   `INSTALL`'s answer to say: unzip all of it into a new folder, keep the files together, then open Tallowwood.exe.
 3. Copy the changelog: `cp game/CHANGELOG.md website/content/changelog.md`
 4. If the look changed, make the pictures again (see "The art"). A new trailer goes in `public/video`, and its date and length
    are in `app/page.tsx`.
