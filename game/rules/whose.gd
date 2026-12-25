@@ -8,6 +8,20 @@ extends RefCounted
 
 const STAFF := "staff:"
 
+# What drivers say to thank someone: for what they made (one is for one of something that isn't hot, warm for what's hot or
+# baked), grew or served, and for a seat they built. {by} is their name.
+const LINES := {
+	"made": ["This is {by}'s work, isn't it? Beauty.", "Tell {by} good on 'em.", "I can pick {by}'s cooking anywhere."],
+	"one": ["Is this one of {by}'s?"],
+	"warm": ["Tell {by} it smells unreal."],
+	"grew": ["{by} grew this lot? Looks a treat.", "Straight out of {by}'s garden, eh?", "You can tell {by} looks after that garden."],
+	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me."],
+	"bench": ["{by} knocked this bench together? Comfy."],
+	"log_bench": ["{by} made the log seat? Good spot for it."],
+	"stump": ["A stump to sit on. Nice one, {by}."],
+	"picnic_table": ["{by} built this table? Solid as."],
+}
+
 
 # The id of whoever goes by this name here, or "" for nobody known. A name that's a player's and staff's is the player's.
 static func id_of(state: Dictionary, name: String) -> String:
@@ -70,3 +84,14 @@ static func drop_bad(state: Dictionary) -> void:
 			for key in all:
 				if key is String and all[key] is String:
 					state[field][key] = all[key]
+
+
+# One of LINES for how they helped (made, grew or served, or the seat they built), with their name in.
+static func line(how: String, item: String, many: int, by: String, luck: RandomNumberGenerator) -> String:
+	var lines: Array = LINES.get(how, []).duplicate()
+	if how == "made":
+		if many == 1 and not Dishes.is_hot(item):
+			lines.append_array(LINES.one)
+		if Dishes.is_hot(item) or Baking.is_home(item):
+			lines.append_array(LINES.warm)
+	return "" if lines.is_empty() else lines[luck.randi() % lines.size()].replace("{by}", by)

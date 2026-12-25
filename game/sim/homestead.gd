@@ -155,6 +155,7 @@ var making: Making
 var kitchen: Kitchen
 # Orders taken at tills that take orders only.
 var service: Service
+var thanks: Thanks
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -406,6 +407,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
 	service = Service.new(self)
+	thanks = Thanks.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -3474,8 +3476,8 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 
 # Served goods at a counter or bell: up to this many, from the till's zone's shop storage nearest it, paid in full into
 # the wallet. Gives how many.
-# is_extra is for more in the same customer's basket, so they're counted once (Unlocks).
-func sell_goods(item: String, many: int, till: int, by: String, is_extra := false) -> int:
+# is_extra is for more in the same customer's basket, so they're counted once (Unlocks). who is the customer, for Thanks.
+func sell_goods(item: String, many: int, till: int, by: String, is_extra := false, who := 0) -> int:
 	if not state.builds.has(till):
 		return 0
 	var at := Plot.middle_of(state.builds[till])
@@ -3487,13 +3489,14 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
+	thanks.sold(who, item, took, [by])
 	return got
 
 
 # Someone pays at an honesty box for up to this many, with share of the price (rounded down). The goods leave the zone's
 # shop storage nearest the box now, and the cash goes into the box, not the wallet: the wallet gets it when the box is
-# emptied. Today's takings count it now. Gives how many. is_extra is as for sell_goods.
-func box_sale(item: String, many: int, box: int, share: float, is_extra := false) -> int:
+# emptied. Today's takings count it now. Gives how many. is_extra and who are as for sell_goods.
+func box_sale(item: String, many: int, box: int, share: float, is_extra := false, who := 0) -> int:
 	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
 		return 0
 	var at := Plot.middle_of(state.builds[box])
@@ -3506,18 +3509,19 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
+	thanks.sold(who, item, took, [])
 	return got
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-# records gets a Bag.take record for each stack taken from.
+# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns.
 func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)), records)
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of)
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took
@@ -3788,6 +3792,7 @@ func end_day() -> void:
 			sore = 0.0
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
+	thanks.new_day()
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))

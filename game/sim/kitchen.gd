@@ -278,7 +278,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 		return Dishes.HANDS_FULL
 	if not light_fits(name):
 		return Dishes.NO_ROOM_FOR_LIGHT
-	var out := plate_out(state.builds[id], dish)
+	var out := plate_out(state.builds[id], dish, home.thanks.first_of)
 	if out.is_empty():
 		# Only dried-out food of it left.
 		return DRIED if Dishes.is_hot(dish) and Bag.count(state.builds[id].slots, dish) > 0 else Homestead.GONE
@@ -311,11 +311,12 @@ func free_off_hand(name: String) -> void:
 
 
 # A plate of this out of a fridge or hotbox, the oldest first, and from a hotbox the hot stack that dries soonest: {slots} for it
-# after, the plate (see Plates), and hot, the hour its stack dries, for a hot dish. Empty when there's none.
-static func plate_out(fridge: Dictionary, dish: String) -> Dictionary:
+# after, the plate (see Plates), and hot, the hour its stack dries, for a hot dish. Empty when there's none. first is whose goes
+# of plates as fresh as each other (see Bag.take_fairly).
+static func plate_out(fridge: Dictionary, dish: String, first := Callable()) -> Dictionary:
 	var slots: Array = fridge.slots.duplicate(true)
 	var took := []
-	if Bag.take(slots, dish, 1, took) == 0:
+	if Bag.take_fairly(slots, dish, 1, took, first) == 0:
 		return {}
 	var out := {"slots": slots, "plate": Plates.from_food(dish, took[0])}
 	if Dishes.is_hot(dish):
@@ -424,6 +425,7 @@ func hand_over(name: String, id: int, plate: Dictionary) -> void:
 	# Someone who's paid for something already is one customer, not two.
 	var again := {"extra": true} if home.traffic.has_bought(who) else {}
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name}.merged(again))
+	home.thanks.sold(who, dish, [plate], [name])
 	home.traffic.count_fed(who)
 	home.traffic.served(who)
 
@@ -436,14 +438,14 @@ func hand_over_goods(name: String, id: int) -> String:
 	var home := _home()
 	var ticket: Dictionary = home.state.builds[id].ticket
 	var basket := home.traffic.basket_for(ticket.id)
-	var got := home.sell_goods(ticket.item, ticket.many, id, name, home.traffic.has_bought(ticket.id))
+	var got := home.sell_goods(ticket.item, ticket.many, id, name, home.traffic.has_bought(ticket.id), ticket.id)
 	if got == 0:
 		home.set_build(id, {"ticket": null, "served_by": ""})
 		home.traffic.sold_out(ticket.id)
 		return Traffic.OUT
 	for item in basket:
 		if item != ticket.item:
-			home.sell_goods(item, basket[item], id, name, true)
+			home.sell_goods(item, basket[item], id, name, true, ticket.id)
 	if home.traffic.adds_meal(ticket.id, id, name, basket):
 		return ""
 	home.set_build(id, {"ticket": null, "served_by": name})

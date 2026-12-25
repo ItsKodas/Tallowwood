@@ -479,6 +479,8 @@ func bring(name: String, id: int) -> String:
 	if home.traffic.has_bought(id):
 		sale.extra = true
 	home.change(sale)
+	# Whoever took the order served them too.
+	home.thanks.sold(id, dish, [plate], [name, took])
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:

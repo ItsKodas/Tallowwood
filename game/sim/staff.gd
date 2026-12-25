@@ -793,7 +793,7 @@ func _take_plate(walker: Dictionary) -> void:
 	if fridge.is_empty():
 		return
 	walker.facing = (Plot.middle_of(fridge) - walker.at).angle()
-	var out := Kitchen.plate_out(fridge, walker.dish)
+	var out := Kitchen.plate_out(fridge, walker.dish, home.thanks.first_of)
 	if not out.is_empty():
 		home.set_build(walker.fridge, {"slots": out.slots})
 		walker.carries = walker.dish

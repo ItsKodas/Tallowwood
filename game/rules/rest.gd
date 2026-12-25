@@ -322,8 +322,9 @@ static func _fresh(in_state: Dictionary) -> void:
 
 
 # What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's
-# missing, never about something that isn't.
-static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator) -> String:
+# missing, never about something that isn't. turn, when it's given, says whether whoever built it may be named now (see
+# Thanks.builder_turn): it's asked last, as saying yes is their turn taken.
+static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable()) -> String:
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
 	if worth >= GOOD:
@@ -332,8 +333,8 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 		if lines.is_empty():
 			return ""
 		var by := Homestead.by_of(in_state, best.id)
-		if by != "" and luck.randf() < 0.5 and PRAISE_BY.has(best.kind):
-			return PRAISE_BY[best.kind][luck.randi() % PRAISE_BY[best.kind].size()].replace("{by}", by)
+		if by != "" and luck.randf() < 0.5 and PRAISE_BY.has(best.kind) and (not turn.is_valid() or turn.call(by)):
+			return PRAISE_BY[best.kind][luck.randi() % PRAISE_BY[best.kind].size()].replace("{by}", _called(in_state, by))
 		return lines[luck.randi() % lines.size()]
 	var kinds := found.map(func(one): return one.kind)
 	var hints := []
@@ -350,6 +351,21 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 		if not "birdbath" in kinds and not "pond" in kinds:
 			hints.append(HINTS.water)
 	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
+
+
+# What someone who's eaten at this seat says to whoever built it, or "". Nobody built a town one. turn is as remark's.
+static func seat_remark(in_state: Dictionary, id: int, luck: RandomNumberGenerator, turn: Callable) -> String:
+	var what: String = in_state.builds.get(id, {}).get("what", "")
+	var by := Homestead.by_of(in_state, id)
+	if by == "" or TownStock.is_town_build(what) or not Whose.LINES.has(what) or not turn.call(by):
+		return ""
+	return Whose.line(what, "", 1, _called(in_state, by), luck)
+
+
+# What to call whoever goes by this name: the character that player plays now.
+static func _called(in_state: Dictionary, by: String) -> String:
+	var now := Whose.name_of(in_state, Whose.id_of(in_state, by))
+	return now if now != "" else by
 
 
 # Whether a finished canvas awning is within AWNING_SHADES of a spot.
