@@ -562,7 +562,7 @@ func test_moved_news_drops_jobs_where_it_was(t):
 
 
 # Waiting on a planned move tries again now and then, whatever held it up, except not being able to get there, but only
-# once my character's not on another job. News of the land wakes it only for what's in the way on the land.
+# once there's nothing else to do. News of the land wakes it only for what's in the way on the land.
 func test_a_held_up_move_tries_again(t):
 	begin()
 	var jobs := Jobs.new()
@@ -577,6 +577,9 @@ func test_a_held_up_move_tries_again(t):
 	jobs.wake(land.state, "timer", null, true)
 	t.eq(jobs.list.map(func(job): return job.why), ["", Jobs.CANT_GET_THERE, ""], "")
 	t.eq(jobs.next(land.state, SAM, false, 3), 2, "the floor I'm on comes first")
-	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when I'm on nothing")
+	t.eq(jobs.next(land.state, SAM, false, -1), 2, "and any other I could do")
+	jobs.list[2].why = Homestead.SOMEONE_THERE
+	t.eq(jobs.next(land.state, SAM, false, -1), 0, "the move, when there's nothing else")
+	jobs.list[2].why = ""
 	jobs.wake_all()
 	t.eq(jobs.next(land.state, SAM, false, 3), 0, "back in build mode, everything goes in order")

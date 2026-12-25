@@ -5,8 +5,17 @@ extends RefCounted
 # and asking the host as each blow lands. Whether a job's done is read from the land. An answer only says why it can't be.
 # Only my own PC has one. In build mode it does the whole list. Out of it, only what's in the budget set as I left.
 
-# Every so often, jobs waiting on something in the way try again.
+# Every so often, jobs waiting on something in the way try again. Those my character has to walk back to wait twice as long
+# after each time, up to the most, till something's done or changes. What's seen from here is looked at every time.
 const RETRY_SECONDS := 3.0
+const RETRY_MOST := 24.0
+# A car's still backing out as its space is given up, so what it was in the way of tries again this many times after.
+const CAR_RETRIES := 3
+# Whether a job with cars parked in the way of it has its try at squeezing past them to come, or has had it.
+const TRYING := "trying"
+const TRIED := "tried"
+# How many jobs on the list are looked at in one frame to find one that can be done. The rest wait for the next.
+const LOOKS := 8
 # A job done in one blow waits this long for its answer before swinging again, in case the answer was lost.
 const ANSWER_SECONDS := 1.5
 # With nobody at the keyboard this long, my character stops, and the list waits. The last part of it counts down.
@@ -19,6 +28,8 @@ const EXPECT_SECONDS := 5.0
 const TURN_SPEED := 12.0
 # Jobs done with one blow. Finishing a build takes as many as it has left, and so does working at a planned move.
 const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL]
+# The news that can mean a job's done. The rest never has the whole list looked over.
+const _ENDS := ["build", "wanted", "piece", "plans", "soil", "garden", "move_plan", "moved"]
 
 # How long my character reaches into storage before taking from it, and how long the host's given to say it's come.
 const FETCH_REACH := 0.4
@@ -56,7 +67,17 @@ var _since_blow := 1000.0
 var _awaiting := 0.0
 # The last heading I asked for, so it's never sent twice. null before the first.
 var _heading: Variant = null
+var _until_look := RETRY_SECONDS
 var _until_retry := RETRY_SECONDS
+var _retry_every := RETRY_SECONDS
+var _car_retries := 0
+# Where everyone else is standing. Main sets it.
+var others := func() -> Array: return []
+# What's in the way with the parked cars in it too (_around), and what it was made from. null once a car's come or gone.
+var _with_cars: Obstacles = null
+var _without_cars: Obstacles = null
+# What I was carrying when jobs short of something last tried again.
+var _carried := 0
 # Taken over: nothing happens until I'm back in build mode.
 var _is_held := false
 # Asked to put back what I was carrying, once, till it's down.
@@ -138,10 +159,16 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	if is_paused:
 		_stop()
 		return
+	_until_look -= seconds
+	if _until_look <= 0.0:
+		_until_look = RETRY_SECONDS
+		jobs.wake(state, "look", null, in_build)
 	_until_retry -= seconds
 	if _until_retry <= 0.0:
-		_until_retry = RETRY_SECONDS
-		jobs.wake(state, "timer", null, in_build)
+		_retry_every = RETRY_SECONDS if _car_retries > 0 else minf(_retry_every * 2.0, RETRY_MOST)
+		_until_retry = _retry_every
+		jobs.wake(state, "land" if _car_retries > 0 else "timer", null, in_build)
+		_car_retries = maxi(_car_retries - 1, 0)
 	_step_landing(state, me, seconds, in_build)
 	if not _fetch.is_empty():
 		_step_fetch(state, me, seconds)
@@ -154,7 +181,7 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		return
 	if job.serial != _serial:
 		_start(state, job)
-		if job.why != "":
+		if _serial != job.serial:
 			return
 	if not _is_there:
 		_walk(state, job, seconds)
@@ -282,7 +309,11 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		"moved":
 			jobs.drop_moved(state, change)
 	_settle()
-	jobs.prune(state)
+	if change.get("do", "") in _ENDS:
+		var before := jobs.list.size()
+		jobs.prune(state)
+		if jobs.list.size() < before:
+			_retry_soon()
 	# All packed up: on to where it's going.
 	var job := _job(_serial)
 	if change.get("do", "") == "move_plan" and not job.is_empty() and job.kind == Jobs.SHIFT and job.place.move == change.id and Jobs.end_of(state, job) != _end:
@@ -296,9 +327,21 @@ func heard(change: Dictionary, in_build: bool) -> void:
 			jobs.wake(state, "land", null, in_build)
 			if change.build != null and change.build.has("slots"):
 				jobs.wake(state, "goods", change.id, in_build)
+		"in_space":
+			_with_cars = null
+			if change.car.is_empty():
+				for one in jobs.list:
+					one.erase("squeeze")
+				jobs.wake(state, "land", null, in_build)
+				_retry_soon()
+				_car_retries = CAR_RETRIES
 		"person":
 			if change.name == _session.me:
-				jobs.wake(state, "goods", null, in_build)
+				var person: Dictionary = change.get("person", {})
+				var carried := [person.get("bar"), person.get("pack")].hash()
+				if carried != _carried:
+					_carried = carried
+					jobs.wake(state, "goods", null, in_build)
 		# Someone's swung at it: whatever it was waiting for, my job at it tries again.
 		"move_plan":
 			if in_build:
@@ -316,6 +359,8 @@ func take_over() -> void:
 
 func forget() -> void:
 	_has_taken_up = false
+	_with_cars = null
+	_carried = 0
 	jobs.clear()
 	_batches.clear()
 	_closer.clear()
@@ -335,16 +380,61 @@ func doing() -> Dictionary:
 	return {_serial: _doing} if _serial >= 0 and _doing != "" else {}
 
 
-# The first job it can do now. One short of something is marked as waiting without asking the host.
+func _retry_soon() -> void:
+	_retry_every = RETRY_SECONDS
+	_until_retry = minf(_until_retry, RETRY_SECONDS)
+
+
+# What's in the way of where I stand and how I get there: what's built and grown, and the cars parked in spaces.
+func _around() -> Obstacles:
+	var blocked: Obstacles = _blocked.call()
+	var state: Dictionary = _session.state
+	if state.get("in_spaces", {}).is_empty():
+		return blocked
+	if _with_cars == null or _without_cars != blocked:
+		_without_cars = blocked
+		var cars := {}
+		for space: int in state.in_spaces:
+			var car := Homestead.car_in(state, space)
+			if car != null:
+				cars[space] = car
+		_with_cars = blocked.with_cars(cars)
+	return _with_cars
+
+
+# The way to any of these. With a car parked right by me I may have to squeeze out past it, so then the cars don't count.
+func _way_to(goals: Dictionary, job: Dictionary) -> Route:
+	var around := _around()
+	var is_tight: bool = job.get("squeeze", "") == TRYING or around.car_covered.has(Vector2i(_body.spot.floor()))
+	return Route.find(_body.spot, goals, _blocked.call() if is_tight else around)
+
+
+# No way there. With cars parked about, there may still be room to squeeze between them, so that's tried once everything
+# else is done, and only once till a car's gone.
+func _no_way(job: Dictionary) -> void:
+	if not job.has("squeeze") and not _session.state.get("in_spaces", {}).is_empty():
+		job.squeeze = TRYING
+		job.later = true
+		_let_go()
+		return
+	if job.has("squeeze"):
+		job.squeeze = TRIED
+	_cant(job, Jobs.CANT_GET_THERE)
+
+
+# The first job it can do now. One short of something, or that the land won't have yet, is marked as waiting without
+# walking there or asking the host.
 func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 	# One try at a fetch each time, however many jobs are short.
 	var has_tried := false
-	while true:
+	for look in LOOKS:
 		var i := jobs.next(state, me, not in_build, _serial)
 		if i < 0:
 			return {}
 		var job: Dictionary = jobs.list[i]
 		var why := Jobs.local_why(state, me, job)
+		if why == "" and job.serial != _serial:
+			why = Jobs.land_why(state, job, others.call())
 		if why == "":
 			return job
 		job.why = Jobs.reason(state, me, job, why)
@@ -354,7 +444,9 @@ func _pick(state: Dictionary, me: String, in_build: bool) -> Dictionary:
 			has_tried = true
 			if _start_fetch(state, me, job, in_build):
 				return {}
-	return {}
+	# Still looking, so carry on with the one I'm on.
+	var now := _job(_serial)
+	return now if not now.is_empty() and now.why == "" and (in_build or now.in_budget) else {}
 
 
 # Off to storage for what the job's short of, if it's somewhere my character can get to and hasn't just been fetched.
@@ -450,13 +542,14 @@ func _start(state: Dictionary, job: Dictionary) -> void:
 	job.erase("later")
 	_serial = job.serial
 	_find_way(state, job, _goals(state, job))
-	_head_for(state, job)
+	if _serial == job.serial:
+		_head_for(state, job)
 
 
 func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
 	if job.kind == Jobs.SHIFT:
 		_end = Jobs.end_of(state, job)
-	return Jobs.goals(state, job, _blocked.call())
+	return Jobs.goals(state, job, _blocked.call() if job.get("squeeze", "") == TRYING else _around())
 
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
@@ -471,9 +564,9 @@ func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 		return
 	if _is_there:
 		return
-	_route = Route.find(_body.spot, goals, _blocked.call())
+	_route = _way_to(goals, job)
 	if _route == null:
-		_cant(job, Jobs.CANT_GET_THERE)
+		_no_way(job)
 
 
 # Too far, or there's a wall in the way, from where it's standing: once, it tries from somewhere closer.
@@ -504,7 +597,7 @@ func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 	elif _route.is_stuck():
 		_stuck += 1
 		if _stuck >= 2:
-			_cant(job, Jobs.CANT_GET_THERE)
+			_no_way(job)
 			return
 		_find_way(state, job, _goals(state, job))
 

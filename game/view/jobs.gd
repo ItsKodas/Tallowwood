@@ -4,8 +4,9 @@ extends RefCounted
 # The list of jobs my character works through in build mode, in the order it'll do them. Only my own PC has it. Each job is
 # kept by where it is, and whether it's done is read from the land, never from what the host answered.
 # A job is {kind, place, why, in_budget, serial}. why is "" unless it's waiting, and in_budget is whether it's still done once
-# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for. A planned
-# move woken to try again can also have later: it waits till my character's not on another job.
+# I've stepped out of build mode. serial is new for every job, so an answer from the host finds the job it was for. One
+# that's been held up and woken to try again also has later: it waits till there's nothing else to do. squeeze is
+# Builder's, for one with parked cars in the way.
 
 # Build a planned floor, wall, door or window. place: {at}.
 const PIECE := "piece"
@@ -164,7 +165,8 @@ static func _in_order(state: Dictionary, group: Array, spot: Vector2) -> Array:
 # The first job I'd do now, or -1. One that's waiting is skipped, and so is one that isn't in the budget once I've stepped
 # out of build mode, and a piece someone else's character is already heading for, unless it's the one I'm on (doing is its
 # serial) and my name comes before theirs: when two set off for one piece, one keeps it and the other moves on, so they
-# neither swap back and forth nor stay paired on every piece. Two can always help on one build.
+# neither swap back and forth nor stay paired on every piece. Two can always help on one build. One that's been held up
+# before (later) comes after all the rest, so my character never goes back and forth to it between them.
 func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int:
 	var taken := {}
 	var heading: Dictionary = state.get("heading", {})
@@ -175,16 +177,37 @@ func next(state: Dictionary, me: String, out_of_build: bool, doing := -1) -> int
 			continue
 		if name != me and heading[name].has("at"):
 			taken.get_or_add(heading[name].at, []).append(name)
+	var held_up := -1
 	for i in list.size():
 		var job := list[i]
 		if job.why != "" or out_of_build and not job.in_budget:
 			continue
 		if job.kind in _PIECES and taken.has(job.place.at) and (job.serial != doing or taken[job.place.at].any(func(name): return name < me)):
 			continue
-		if job.get("later", false) and doing >= 0 and job.serial != doing:
+		if job.get("later", false) and job.serial != doing:
+			if held_up < 0 and doing < 0:
+				held_up = i
 			continue
 		return i
-	return -1
+	return held_up
+
+
+# Why the land won't have it just now, as far as I can tell from here, so my character needn't walk over to find out. The
+# host may still say no. spots are where the others are standing.
+static func land_why(state: Dictionary, job: Dictionary, spots: Array) -> String:
+	match job.kind:
+		PIECE:
+			if state.plans.has(job.place.at):
+				var at := Carpentry.first_for(state, job.place.at)
+				return Carpentry.why_not(state, state.plans[at].what, at, spots)
+		WANT:
+			var id := _wanted_at(state, job.place)
+			if id != 0:
+				return Homestead.why_not_kept(state, state.wanted[id], spots)
+		TAKE_DOWN:
+			if state.get("in_spaces", {}).has(_build_at(state, job.place)):
+				return Parking.PARKED_THERE
+	return ""
 
 
 func _next_serial() -> int:
@@ -205,32 +228,34 @@ func clear() -> void:
 # Drops what's done. A planned build someone has started stays where it is on the list, as something to finish.
 func prune(state: Dictionary) -> void:
 	var kept: Array[Dictionary] = []
+	var places := {}
 	for job in list:
-		if job.kind == WANT and is_done(state, job) and _build_at(state, job.place) != 0:
-			var finish := {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget, "serial": _next_serial()}
-			if not is_done(state, finish):
-				job = finish
-		if is_done(state, job):
-			continue
-		kept.append(job)
+		var is_over := is_done(state, job, places)
+		if is_over:
+			_keys.erase(key_of(job))
+			if job.kind == WANT and _build_at(state, job.place, places) != 0:
+				job = {"kind": FINISH, "place": job.place, "why": "", "in_budget": job.in_budget, "serial": _next_serial()}
+				is_over = is_done(state, job, places)
+				if not is_over:
+					_keys[key_of(job)] = true
+		if not is_over:
+			kept.append(job)
 	list = kept
-	_keys.clear()
-	for job in list:
-		_keys[key_of(job)] = true
 
 
-static func is_done(state: Dictionary, job: Dictionary) -> bool:
+# places is for asking about a lot of jobs at once: see _id_at.
+static func is_done(state: Dictionary, job: Dictionary, places: Variant = null) -> bool:
 	var place: Dictionary = job.place
 	match job.kind:
 		PIECE:
 			return not state.plans.has(place.at)
 		WANT:
-			return _wanted_at(state, place) == 0
+			return _wanted_at(state, place, places) == 0
 		FINISH:
-			var id := _build_at(state, place)
+			var id := _build_at(state, place, places)
 			return id == 0 or state.builds[id].get("left", 0) <= 0
 		TAKE_DOWN:
-			return _build_at(state, place) == 0
+			return _build_at(state, place, places) == 0
 		TAKE_PIECE:
 			return Carpentry.piece_at(state, place.at).get("what", "") != place.what
 		CLEAR_SOIL:
@@ -387,7 +412,7 @@ static func _fetch_goals(build: Dictionary, blocked: Obstacles) -> Dictionary:
 	var reach := Homestead.REACH - STAND_IN
 	var out := {}
 	for cell in Plot.cells(area.grow(ceili(reach) + 1)):
-		if area.has_point(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+		if area.has_point(cell) or not Plot.can_walk_on(cell) or blocked.is_taken(cell):
 			continue
 		var spot := Vector2(cell) + Vector2.ONE * 0.5
 		if Plot.far_from(spot, area) <= reach and Plot.is_at_side(spot, build) and Homestead.is_clear_to_build(spot, build, blocked):
@@ -418,8 +443,9 @@ static func _is_goods(why: String) -> bool:
 
 # Lets waiting jobs try again, but only while I'm in build mode. "goods": what's in my pockets changed (near is null) or
 # what's in the storage build near is; only jobs that storage is for wake. "land": something was built, taken down or
-# moved, which may have cleared the way. "timer": every so often for what's in the way, but never "Can't get there", so a
-# parked truck can't send my character back and forth for ever.
+# moved, or a parked car's gone, which may have cleared the way. "timer": every so often for what's in the way, but never
+# "Can't get there", so a parked truck can't send my character back and forth for ever. "look": only what land_why can see
+# from here.
 func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> void:
 	if not in_build:
 		return
@@ -431,21 +457,23 @@ func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> voi
 				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
 					job.why = ""
 			"land":
-				if job.why in _LAND_REASONS or job.why == CANT_GET_THERE:
+				if job.why in _LAND_REASONS or job.why in [CANT_GET_THERE, Parking.PARKED_THERE]:
+					_try_again(job)
+			"look":
+				if job.why == Homestead.SOMEONE_THERE and job.kind in [PIECE, WANT] or job.why == Parking.PARKED_THERE and job.kind == TAKE_DOWN:
 					_try_again(job)
 			# A move held up once the work's done, by someone where it lands, a seat in use or a parked car, tries
 			# again now and then, as a build with someone in the way does.
 			"timer":
-				if job.why in _LAND_REASONS or job.kind == SHIFT and job.why != CANT_GET_THERE:
+				if job.why in _LAND_REASONS or job.why == Parking.PARKED_THERE or job.kind == SHIFT and job.why != CANT_GET_THERE:
 					_try_again(job)
 
 
-# A planned move that's held up tries again only once my character's free, so a long wait never pulls it off other jobs,
-# back and forth.
+# What's been held up tries again only once there's nothing else to do, so a long wait never pulls my character off other
+# jobs, back and forth.
 static func _try_again(job: Dictionary) -> void:
 	job.why = ""
-	if job.kind == SHIFT:
-		job.later = true
+	job.later = true
 
 
 # Back in build mode, everything tries again, since anything could have changed while I was away.
@@ -523,7 +551,7 @@ static func goals(state: Dictionary, job: Dictionary, blocked: Obstacles) -> Dic
 	for x in range(from.x - most, from.x + most + 1):
 		for y in range(from.y - most, from.y + most + 1):
 			var cell := Vector2i(x, y)
-			if own.has(cell) or shut.has(cell) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+			if own.has(cell) or shut.has(cell) or not Plot.can_walk_on(cell) or blocked.is_taken(cell):
 				continue
 			var spot := Vector2(cell) + Vector2.ONE * 0.5
 			if _can_reach(state, job, at, spot, reach, blocked):
@@ -544,7 +572,7 @@ static func _shift_goals(state: Dictionary, job: Dictionary, blocked: Obstacles)
 	var reach := Homestead.BUILD_REACH - STAND_IN
 	var out := {}
 	for cell in Plot.cells(rect.grow(ceili(reach) + 1)):
-		if ends.any(func(one): return one.has_point(cell)) or not Plot.can_walk_on(cell) or blocked.cells.has(cell) or blocked.grown.has(cell) or blocked.covered.has(cell):
+		if ends.any(func(one): return one.has_point(cell)) or not Plot.can_walk_on(cell) or blocked.is_taken(cell):
 			continue
 		if Plot.far_from(Vector2(cell) + Vector2.ONE * 0.5, rect) <= reach:
 			out[cell] = true
@@ -593,18 +621,35 @@ static func _shut_in_by(at: Vector2i, blocked: Obstacles) -> Dictionary:
 	return seen[small]
 
 
-static func _wanted_at(state: Dictionary, place: Dictionary) -> int:
-	for id in state.wanted:
-		if _is_at(state.wanted[id], place):
+static func _wanted_at(state: Dictionary, place: Dictionary, places: Variant = null) -> int:
+	return _id_at(state.wanted, "wanted", place, places)
+
+
+static func _build_at(state: Dictionary, place: Dictionary, places: Variant = null) -> int:
+	return _id_at(state.builds, "builds", place, places)
+
+
+# places keeps which are where, worked out the first time it's wanted, so a long list of jobs doesn't go over everything
+# on the land for each of them. It's {} to start with, and only good until something changes.
+static func _id_at(all: Dictionary, called: String, place: Dictionary, places: Variant) -> int:
+	if places == null:
+		for id in all:
+			if _is_at(all[id], place):
+				return id
+		return 0
+	if not places.has(called):
+		var ids := {}
+		for id in all:
+			ids.get_or_add(_spot_of(all[id]), []).append(id)
+		places[called] = ids
+	for id in places[called].get(_spot_of(place), []):
+		if _is_at(all[id], place):
 			return id
 	return 0
 
 
-static func _build_at(state: Dictionary, place: Dictionary) -> int:
-	for id in state.builds:
-		if _is_at(state.builds[id], place):
-			return id
-	return 0
+static func _spot_of(place: Dictionary) -> Variant:
+	return place.get("at", place.get("cell"))
 
 
 static func _is_at(build: Dictionary, place: Dictionary) -> bool:

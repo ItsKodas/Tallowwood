@@ -337,6 +337,7 @@ func _ready() -> void:
 	tray.visible = false
 	build_mode = BuildMode.new(self)
 	worker = Builder.new(Session, folks, folks.blocked)
+	worker.others = folks.others
 	hands.worker = worker
 	hands.roof_asked.connect(open_roofs)
 	add_child(build_mode)
@@ -1841,7 +1842,9 @@ func _on_changed(change: Dictionary) -> void:
 				if Edges.is_cell(change.at):
 					_fields.change(Edges.cell_of(change.at))
 				hands.pieces_changed()
-				folks.ground_changed()
+				# A floor's in nobody's way.
+				if Edges.is_edge(change.at):
+					folks.ground_changed()
 			"plans":
 				_houses.change()
 			"rest_open", "called", "promotes", "promo_lit":

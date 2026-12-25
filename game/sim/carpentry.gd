@@ -252,7 +252,8 @@ func want(name: String, build: Dictionary) -> String:
 		return Homestead.NONSENSE
 	if not Unlocks.is_open(land.state, build.what):
 		return Unlocks.LOCKED
-	var why := Homestead.why_not_there(land.state, build, [])
+	# By what's kept on each tile, as a drag of road asks this for every one of its tiles.
+	var why := Homestead.why_not_kept(land.state, build, [])
 	if not why in CAN_WAIT:
 		return why
 	if is_wanted_in(land.state, build):

@@ -58,6 +58,8 @@ func show_map(map: LaneMap, stop_lines := {}) -> void:
 	if map == _shown and stop_lines == _stop_lines:
 		return
 	var is_new := map != _shown
+	# With only what the road's made of changed (LaneMap._resurfaced), the lines on it stay as they are.
+	var has_new_lines := _shown == null or not is_same(map.spaces, _shown.spaces)
 	_shown = map
 	_stop_lines = stop_lines.duplicate()
 	signs.mesh = _signs_of(map, stop_lines)
@@ -68,8 +70,10 @@ func show_map(map: LaneMap, stop_lines := {}) -> void:
 	_put(highway, "openings", _highway_of(map, stop_lines))
 	if not is_new:
 		return
-	var around := around_of(map)
 	_put(ground, "roads", _ground_of(map))
+	if not has_new_lines:
+		return
+	var around := around_of(map)
 	_put(lines, "road_marks", _lines_of(map, around))
 	_material.set_shader_parameter("marks_from", around.position)
 

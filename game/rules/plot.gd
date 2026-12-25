@@ -194,6 +194,11 @@ static func place_of(build: Variant) -> Array:
 		build.get("ledge"), build.get("left")]
 
 
+# The same, but [] for a road, which is in nobody's way: laying one leaves blocked() as it was.
+static func keeps_out(build: Variant) -> Array:
+	return [] if build != null and Parking.is_road(build.get("what", "")) else place_of(build)
+
+
 # Everything nobody can walk through. state is Homestead's.
 static func blocked(state: Dictionary) -> Obstacles:
 	var out := Obstacles.new()

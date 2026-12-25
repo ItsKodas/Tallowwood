@@ -233,7 +233,9 @@ what's selected, plans a move, and a drag from the ground, a floor or a path sel
 **4. Jobs.** `Builder` walks my character into reach and swings the hammer. As each blow lands,
 `Builder._ask()` sends the request for that job, with the tag `"job:<serial>"`. A planned build sends `start`, a half
 built one `hammer`, and a take-down `take_down`. Once a planned build appears on the land, `Jobs.prune()` turns its job
-into a `FINISH` job, which sends `hammer`.
+into a `FINISH` job, which sends `hammer`. A job that can't be done now waits, and is tried again after all the rest,
+once something's changed. Parked cars count when finding a way, so what's behind them is left till last too, and then
+`Builder` tries once to squeeze past.
 
 **5. The request.** `Session.ask(action, args, tag)`:
 
