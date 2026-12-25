@@ -14,8 +14,6 @@ const COPPERS := [Color("ee8a52"), Color("93704f"), Color("8f9470"), Color("60af
 const BASE := PieceLook.HIGH + 0.11
 const HALF := 0.5
 const QUARTER := 0.25
-# Past the walls it only falls this much as fast, so its edge doesn't hide the windows.
-const FLATTER := 0.2
 # Where each tile's cut for the bits past the walls: how far they stick out, from either side of it, and the middle.
 const CUTS := [0.0, Roofs.EAVES, HALF, 1.0 - Roofs.EAVES, 1.0]
 # The board along an edge: how far down it goes, how far up on the end of a slope, and how thick it is.
@@ -86,7 +84,7 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 		# A tile is named for its corner nearest 0, 0, which is its high side when it goes up towards there.
 		var from: float = along.min() - (1.0 if way.x + way.y < 0 else 0.0)
 		var lean: float = minf(Roofs.LEANS, Roofs.LEANS_HIGHEST / (along.max() - along.min() + 1.0))
-		return func(at: Vector2, _inside: Vector2) -> float: return _past_wall((at.dot(way) - from) * lean)
+		return func(at: Vector2, _inside: Vector2) -> float: return (at.dot(way) - from) * lean
 	var whole := _with_notches(cells)
 	var rects := Roofs.rects(whole)
 	var gables := {} if look.what == "hip" else _gables(whole, rects, look.turn, cells)
@@ -119,11 +117,7 @@ static func _shape(cells: Dictionary, look: Dictionary) -> Callable:
 			if one.room.has_point(inside):
 				var up: Vector2 = (at - one.low).min(one.high - at)
 				out = maxf(out, minf(up.x, up.y))
-		return _past_wall(out * slope)
-
-
-static func _past_wall(high: float) -> float:
-	return high if high >= 0.0 else high * FLATTER
+		return out * slope
 
 
 # Whether turning it makes no difference over these, because the same walls are gables both ways.
