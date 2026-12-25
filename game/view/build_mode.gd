@@ -157,7 +157,7 @@ func hear_key(event: InputEvent) -> void:
 		# doesn't swap them.
 		elif _main.hands.mode == Hands.DRAWING and _main.hands.what == "door":
 			_main.hands.turn_it()
-	# The next kind of what I'm drawing, even part-way through a drag.
+	# The next kind of what I'm drawing or the road I'm placing, even part-way through a drag.
 	elif event.is_action_pressed("next_kind"):
 		if _main.hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(_main.hands.what).size() > 1:
 			var kind := PieceKinds.next(_main.hands.what)

@@ -55,7 +55,8 @@ func show_holding(what: String, keys: Array, has: Callable, is_counted := true) 
 			_make = BuildTray.Tile.CAN_MAKE % most
 			_is_short = most == 0
 		var kinds := PieceKinds.kinds_of(what)
-		_kinds = kinds if kinds.size() > 1 else []
+		# Something built that's being moved stays the kind it is.
+		_kinds = kinds if kinds.size() > 1 and is_counted else []
 		# Made once and kept, and the tray has asked for it already, so this is usually only looking it up.
 		_shot = BuildShot.of(what, self)
 	_fit()

@@ -68,7 +68,8 @@ static func picked_road() -> String:
 
 
 static func remember(piece: String) -> void:
-	if piece in ROAD.kinds:
+	# With only one open there was nothing to pick.
+	if piece in ROAD.kinds and open_roads().size() > 1:
 		_picked[ROAD.name] = piece
 	var shape := shape_of(piece)
 	if shape >= 0:
