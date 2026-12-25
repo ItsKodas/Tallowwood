@@ -1201,6 +1201,7 @@ func hire(by: String, id: int) -> String:
 	# Whatever they drive to work from now on, they're who they were when they were hired.
 	Known.remember(home, id, home.traffic._car_of(shopper).get("kind", "car"))
 	Known.call_them(home, id, name)
+	home.comers.hired(id)
 	home.change({"do": "staff", "name": name, "by": by, "is_new": true, "staff": {"look": id, "job": "needed", "works_in": ANYWHERE, "post": 0, "start": start, "end": (start + LONGEST) % 24, "worked": 0.0}})
 	home.change({"do": "applicant", "applicant": {}})
 	# Whoever hired them has their number now.

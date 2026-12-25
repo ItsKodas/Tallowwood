@@ -55,7 +55,7 @@ It was read against the code before anything was built. It found that opening a 
 
 | File | What it's for |
 |---|---|
-| `rules/faces.gd` (new) | `Faces`: the rules and numbers, reading and mending `faces`, `last_on` and `missed` |
+| `rules/familiar_faces.gd` (new) | `FamiliarFaces`: the rules and numbers, reading and mending `faces`, `last_on` and `missed` |
 | `sim/regulars.gd` (new) | `Regulars`, `home.comers`: who comes back, when, and who's remembered |
 | `sim/traffic.gd` | Asks it for each new customer, when the order's placed, and as each one leaves |
 | `sim/thanks.gd`, `rules/whose.gd` | Their words, and noting what an absent player missed |
@@ -66,18 +66,18 @@ It was read against the code before anything was built. It found that opening a 
 
 ### Task 1: What's kept
 
-**Files:** create `rules/faces.gd`; modify `rules/known.gd` `forget_strangers`, `rules/whose.gd` `changed`, `sim/homestead.gd` `_init` and `apply`, `sim/progress.gd` `meet`, `Homestead.go_away` and `end_day`. Check: `zz_faces.gd`, `test_rename`, `test_session`.
+**Files:** create `rules/familiar_faces.gd`; modify `rules/known.gd` `forget_strangers`, `rules/whose.gd` `changed`, `sim/homestead.gd` `_init` and `apply`, `sim/progress.gd` `meet`, `Homestead.go_away` and `end_day`. Check: `zz_faces.gd`, `test_rename`, `test_session`.
 
 **Interfaces:**
 - `state.faces`: `{id: {"kind": String, "visits": int, "knows": {player id: {"n", "made", "served", "built"}}, "own": player id or "", "had": {item: visits they had it}, "due": float}}`. `due` is `day * 24 + hour`. The visit that made them a regular is the first: `visits` 1 and `n` 1. So on a visit where `n` was 2 before it, it's their third time.
 - `state.last_on`: `{player id: unix seconds}`. `state.missed`: `{player id: {"many": int, "said": [{"who": String, "words": String}]}}`.
 - Changes: `{"do": "face", "id", "face"}` (`{}` takes it out), `{"do": "last_on", "players": [ids], "at": float}`, `{"do": "missed", "player", "missed"}` (`{}` takes it out).
-- `Faces.clock: Callable`, the real time, so checks can set it. `Faces.is_lately(state, player) -> bool`. The host makes a date after now into now before it's sent, and `drop_bad` does as a save's opened.
-- `Faces.room(state) -> int`, and `Faces.count(state)`, leaving out those with no `best`. `Faces.usual(face) -> String`, the item had on most visits, the latest on a tie (it's put back in last), `""` for none. `Faces.best(state, face) -> Array`: of the players they know who've been on lately, whoever they know best, more than one on a tie, empty for nobody. `Faces.has_one(state, player) -> bool`: some face has nobody it knows better.
-- `Faces.changed(to, from, player)`: moves what's kept under an id. Counts add up, the later date stays, and quotes join up to three.
-- `Faces.drop_bad(state)`: junk goes and missing fields start empty.
+- `FamiliarFaces.clock: Callable`, the real time, so checks can set it. `FamiliarFaces.is_lately(state, player) -> bool`. The host makes a date after now into now before it's sent, and `drop_bad` does as a save's opened.
+- `FamiliarFaces.room(state) -> int`, and `FamiliarFaces.count(state)`, leaving out those with no `best`. `FamiliarFaces.usual(face) -> String`, the item had on most visits, the latest on a tie (it's put back in last), `""` for none. `FamiliarFaces.best(state, face) -> Array`: of the players they know who've been on lately, whoever they know best, more than one on a tie, empty for nobody. `FamiliarFaces.has_one(state, player) -> bool`: some face has nobody it knows better.
+- `FamiliarFaces.changed(to, from, player)`: moves what's kept under an id. Counts add up, the later date stays, and quotes join up to three.
+- `FamiliarFaces.drop_bad(state)`: junk goes and missing fields start empty.
 - `last_on` is said when someone joins and as each day ends. Never in `go_away`: opening a save calls that for everyone who was on when it was kept.
-- `Faces.drop_bad` runs before `Known.forget_strangers`.
+- `FamiliarFaces.drop_bad` runs before `Known.forget_strangers`.
 
 - [ ] Checks: a save with two on, opened alone 30 days later, has one lately. `room` is 8 for one lately player, 14 for four, 24 for ten, and 6 for none. Two players' counts and cards join when an id changes. A date a year ahead becomes now. Junk of every wrong type goes. A 0.16.0 save opens with all three empty. The people in `faces` keep their entry in `known`.
 - [ ] Commit.
@@ -114,7 +114,7 @@ It was read against the code before anything was built. It found that opening a 
 
 **Interfaces:**
 - `Regulars.left(shopper, kind)`, once as each one gets back in their car.
-  - **Already a face:** if the visit counts, `visits` and each player's count in `knows` go up by one, `had` by one for each thing they got, and they're due again. Then, if everyone in `Faces.best` has been on today and there's someone in it, a 25% chance they're gone for good. One we rang counts as a visit too.
+  - **Already a face:** if the visit counts, `visits` and each player's count in `knows` go up by one, `had` by one for each thing they got, and they're due again. Then, if everyone in `FamiliarFaces.best` has been on today and there's someone in it, a 25% chance they're gone for good. One we rang counts as a visit too.
   - **New:** if a player made or grew something they bought, 5% and only with room. Or the third customer today (`today.first_faces`, `{player: many}`) of a player with nobody of their own, room or not, and theirs (`own`). `Known.remember` keeps their name and look.
   - Never someone we rang, on staff, or here about a job, the farmer or the passerby.
 - Someone who's hired is no longer a face. `today.first_faces` is left out of the morning's report.

@@ -1,0 +1,204 @@
+class_name Regulars
+extends RefCounted
+
+# Who comes back, on the host. Someone who's bought what one of us made or grew may be remembered (left), and then one to three days
+# later they take the place of a car that was coming for the same thing (take_place), so they change who comes and never what the stop
+# earns. Each time, they get to know whoever made, grew or served what they had, or built where they sat. The rules are in FamiliarFaces.
+
+# How likely a new customer's remembered, and somebody who comes back keeps on. All food's the same until there are levels.
+const REMEMBERED := 0.05
+const KEEPS_ON := 0.75
+# Whoever has nobody of their own gets this customer of theirs today.
+const PROMISED := 3
+# With nobody wanting their usual for this long after they were due, they take any of the same sort of customer's place.
+const WAITS := 12.0
+# They aren't back sooner than this, however it went.
+const NOT_AGAIN := 3.0
+
+# Stand in for luck, from 0 to 1, when they aren't under 0.
+var new_roll := -1.0
+var keep_roll := -1.0
+
+var _land: WeakRef
+var _luck := RandomNumberGenerator.new()
+# {number: the hour they could next come}.
+var _not_before := {}
+
+
+func _init(land: Homestead) -> void:
+	_land = weakref(land)
+	_luck.randomize()
+
+
+func _home() -> Homestead:
+	return _land.get_ref()
+
+
+# These players are on now.
+func note_on(players: Array) -> void:
+	var now: float = FamiliarFaces.clock.call()
+	var on := {}
+	for player: String in players:
+		if player != "" and not Whose.is_staff(player):
+			on[player] = now
+	# A clock that's been put back leaves dates that haven't been yet.
+	for player: String in _home().state.get("last_on", {}):
+		if _home().state.last_on[player] > now:
+			on[player] = now
+	if not on.is_empty():
+		_home().change({"do": "last_on", "on": on})
+
+
+func connected() -> Array:
+	return _home().connected().map(func(name): return Whose.id_of(_home().state, name))
+
+
+# A new customer's on their way, wanting these things: a hungry driver ("meal"), a shopper ("goods") or someone after a rest ("rest").
+# If one who comes back is due and would do the same, it's them. on_sale gives which of those they could buy, and is only asked when
+# somebody could be. Whether it was.
+func take_place(vehicle: Dictionary, sort: String, on_sale := Callable()) -> bool:
+	var state := _home().state
+	var now := FamiliarFaces.hours(state)
+	var ready: Array = state.get("faces", {}).keys().filter(func(id): return state.faces[id].due <= now and _not_before.get(id, 0.0) <= now \
+		and sort in FamiliarFaces.sorts(state.faces[id]) and FamiliarFaces.parks_as(state.faces[id].kind) == FamiliarFaces.parks_as(vehicle.kind) and _is_free(id))
+	if ready.is_empty():
+		return false
+	var could_buy: Array = on_sale.call() if on_sale.is_valid() else []
+	if sort != "rest" and could_buy.is_empty():
+		return false
+	ready.sort_custom(func(a, b): return state.faces[a].due < state.faces[b].due)
+	for id: int in ready:
+		var face: Dictionary = state.faces[id]
+		var usual := FamiliarFaces.usual(face)
+		var wants_it := usual in could_buy
+		if not wants_it and "rest" not in FamiliarFaces.sorts(face) and now - face.due < WAITS:
+			continue
+		vehicle.id = id
+		vehicle.kind = face.kind
+		if wants_it:
+			vehicle.usual = usual
+			var list: Array = vehicle.hungry if sort == "meal" else vehicle.wants
+			list.erase(usual)
+			list.push_front(usual)
+		_not_before[id] = now + NOT_AGAIN
+		return true
+	return false
+
+
+# Not one who's on the road already, works here, or is coming because one of us rang.
+func _is_free(id: int) -> bool:
+	var home := _home()
+	return not home.traffic.vehicles.any(func(one): return one.id == id) and not home.state.get("phone", {}).get("coming", {}).has(id) \
+		and not home.state.get("staff", {}).values().any(func(one): return one.get("look") == id)
+
+
+# Every player who made, grew or served what this customer had, or built where they sat, and which: {player's id: {what they did: true}}.
+static func players_of(shopper: Dictionary) -> Dictionary:
+	var out := {}
+	for one: Dictionary in shopper.get("had", []):
+		if not Whose.is_staff(one.by):
+			out.get_or_add(one.by, {})["made" if one.how in ["made", "grew"] else "served"] = true
+	if shopper.get("sat_by", "") != "":
+		out.get_or_add(shopper.sat_by, {}).built = true
+	return out
+
+
+# They're back in their car, so it's settled whether they'll be here again.
+func left(shopper: Dictionary, kind: String) -> void:
+	var home := _home()
+	var state := home.state
+	var who := players_of(shopper)
+	var got: Array = shopper.get("got", [])
+	var face := FamiliarFaces.of(state, shopper.id).duplicate(true)
+	if not face.is_empty():
+		if got.is_empty() and who.is_empty():
+			return
+		face.visits += 1
+		_get_to_know(face, who, got)
+		face.due = FamiliarFaces.due_in(state, _luck)
+		# They only stop coming on a day whoever they know best has played.
+		var best := FamiliarFaces.best(state, face)
+		var today := _players_today()
+		if not best.is_empty() and best.all(func(player): return player in today) and (keep_roll if keep_roll >= 0.0 else _luck.randf()) >= KEEPS_ON:
+			face = {}
+		home.change({"do": "face", "id": shopper.id, "face": face})
+		return
+	if who.is_empty() or shopper.get("rung", false) or shopper.get("farmer", false) or shopper.has("passerby") or shopper.has("sign"):
+		return
+	var own := _promised(who)
+	var is_remembered: bool = who.values().any(func(did): return did.has("made")) and FamiliarFaces.count(state) < FamiliarFaces.room(state) \
+		and (new_roll if new_roll >= 0.0 else _luck.randf()) < REMEMBERED
+	if own == "" and not is_remembered:
+		return
+	face = {"kind": kind, "visits": 1, "knows": {}, "own": own, "had": {}, "due": FamiliarFaces.due_in(state, _luck)}
+	_get_to_know(face, who, got)
+	Known.remember(home, shopper.id, kind)
+	home.change({"do": "face", "id": shopper.id, "face": face})
+
+
+static func _get_to_know(face: Dictionary, who: Dictionary, got: Array) -> void:
+	for player: String in who:
+		var known := FamiliarFaces.knows(face, player).duplicate()
+		known.n += 1
+		for did in who[player]:
+			known[did] += 1
+		face.knows[player] = known
+	for item: String in got:
+		# Thunder eggs are too rare and too dear for anybody's usual.
+		if ThunderEggs.about(item).is_empty():
+			var many: int = face.had.get(item, 0) + 1
+			# Last in is the latest.
+			face.had.erase(item)
+			face.had[item] = many
+
+
+# Which of these players this one's promised to, or "": somebody with nobody of their own, on their third customer today.
+func _promised(who: Dictionary) -> String:
+	var first: Dictionary = _home().today.get_or_add("first_faces", {})
+	var out := ""
+	for player: String in who:
+		if FamiliarFaces.has_one(_home().state, player):
+			continue
+		first[player] = first.get(player, 0) + 1
+		if first[player] >= PROMISED and (out == "" or first[player] > first[out]):
+			out = player
+	return out
+
+
+func _players_today() -> Array:
+	var state := _home().state
+	return connected() + _home().today.get("been_here", []).map(func(name): return Whose.id_of(state, name))
+
+
+# What they say as they order, if it's their usual and they've got one by now, or "".
+func ordering_words(id: int, item: String) -> String:
+	var face := FamiliarFaces.of(_home().state, id)
+	if face.is_empty() or face.visits + 1 < FamiliarFaces.USUAL_AT or item == "" or FamiliarFaces.usual(face) != item:
+		return ""
+	return _home().thanks.pick(Whose.LINES.usual)
+
+
+# Somebody away had their name said, or a customer have something of theirs.
+func note_missed(player: String, more: int, who := 0, words := "") -> void:
+	var home := _home()
+	if player == "" or Whose.is_staff(player) or player in connected() or Whose.name_of(home.state, player) == "":
+		return
+	var missed: Dictionary = home.state.get("missed", {}).get(player, {"many": 0, "said": []}).duplicate(true)
+	missed.many += more
+	if words != "":
+		missed.said = (missed.said + [{"who": RestTalk.name_of(home.state, who), "words": words}]).slice(-FamiliarFaces.MOST_SAID)
+	home.change({"do": "missed", "player": player, "missed": missed})
+
+
+# They've read what they missed.
+func heard_missed(name: String) -> String:
+	var player := Whose.id_of(_home().state, name)
+	if _home().state.get("missed", {}).has(player):
+		_home().change({"do": "missed", "player": player, "missed": {}})
+	return ""
+
+
+# They work here now.
+func hired(id: int) -> void:
+	if not FamiliarFaces.of(_home().state, id).is_empty():
+		_home().change({"do": "face", "id": id, "face": {}})

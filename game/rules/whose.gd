@@ -31,6 +31,17 @@ const LINES := {
 	"log_bench": ["{by} made the log seat? Good spot for it."],
 	"stump": ["A stump to sit on. Nice one, {by}."],
 	"picnic_table": ["{by} built this table? Solid as."],
+	# From someone who comes back (FamiliarFaces). off is when {best}, whose food they've had before, isn't playing and today's is {by}'s, and
+	# {when} is today or tonight. again is about whoever made it before, and knows to whoever's served them before.
+	"off": ["{best} off {when}? This one's {by}'s? Not bad."],
+	"off_lots": ["{best} off {when}? These are {by}'s? Not bad."],
+	"off_self": ["{best} off {when}? Yours isn't bad either, {by}."],
+	"knows": ["G'day, {by}. Good to see you.", "Me again, {by}.", "How's things, {by}?"],
+	"again": ["{by}'s again? Beauty.", "I was hoping for some of {by}'s.", "Can't go wrong with {by}'s."],
+	"again_self": ["Yours again, {by}? Beauty.", "I was hoping for some of yours, {by}."],
+	"back": ["Back again. Couldn't stay away.", "Reckoned I'd stop in again.", "Me again. Good to be back."],
+	"my_seat": ["Back in my spot. Thank {by} for me.", "Good to be back on one of {by}'s seats."],
+	"usual": ["The usual, thanks.", "Just the usual, thanks.", "Same as always, thanks."],
 }
 # The seats there's something to say about.
 const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
@@ -99,6 +110,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	was[from] = player
 	was.erase(player)
 	to.get_or_add("played_as", {}).erase(from)
+	FamiliarFaces.changed(to, from, player)
 
 
 # A broken save's are mended.

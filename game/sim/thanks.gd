@@ -52,6 +52,9 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty():
 		return
+	var got: Array = shopper.get_or_add("got", [])
+	if not item in got:
+		got.append(item)
 	var had: Array = shopper.get_or_add("had", [])
 	var how := "grew" if Things.CROPS.has(item) else "made"
 	for record: Dictionary in took:
@@ -65,6 +68,8 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			had[same].many += many
 			had[same].is_fresh = had[same].is_fresh and is_fresh
 		else:
+			if not had.any(func(one): return one.by == by and one.how in ["made", "grew"]):
+				_home().comers.note_missed(by, 1)
 			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh})
 			var of: Dictionary = customers.get_or_add(item, {})
 			of[by] = of.get(by, 0) + 1
@@ -102,6 +107,10 @@ func words(who: int) -> String:
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty() or shopper.get("thanked", false):
 		return ""
+	var back := _words_from_a_face(shopper)
+	if back != "":
+		shopper.thanked = true
+		return back
 	var had: Array = shopper.get("had", []).filter(func(one): return Whose.name_of(state, one.by) != "" and (one.how != "served" or one.by == shopper.get("handed_by", "")))
 	var players := had.filter(func(one): return not Whose.is_staff(one.by))
 	var from := players if not players.is_empty() else had
@@ -118,8 +127,42 @@ func words(who: int) -> String:
 			var theirs := from.filter(func(one): return one.by == id)
 			var one: Dictionary = theirs[_luck.randi() % theirs.size()]
 			var name := Whose.name_of(state, id)
-			return pick(Whose.lines_for(one, id == shopper.get("handed_by", ""))).replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name)
+			var says: String = pick(Whose.lines_for(one, id == shopper.get("handed_by", ""))).replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name)
+			_home().comers.note_missed(id, 0, who, says)
+			return says
 	return ""
+
+
+# What somebody who comes back says instead, or "". They're on their next visit: what FamiliarFaces has is from before it. First that a friend
+# they know isn't playing, then hello to whoever serves them, then about whose it is, or only that they're back.
+func _words_from_a_face(shopper: Dictionary) -> String:
+	var state := _home().state
+	var face := FamiliarFaces.of(state, shopper.id)
+	if face.is_empty():
+		return ""
+	var server: String = shopper.get("handed_by", "")
+	var had: Array = shopper.get("had", []).filter(func(one): return one.how in ["made", "grew"] and not Whose.is_staff(one.by) and Whose.name_of(state, one.by) != "")
+	var is_known := func(id: String, did: String) -> bool: return FamiliarFaces.knows(face, id)[did] > 0 and FamiliarFaces.knows(face, id).n + 1 >= FamiliarFaces.NAMES_AT and Whose.name_of(state, id) != ""
+	var here := _home().comers.connected()
+	for best: String in FamiliarFaces.best(state, face):
+		if best in here or not is_known.call(best, "made") or had.is_empty() or had.any(func(one): return one.by == best):
+			continue
+		var one: Dictionary = had[0]
+		if turn(one.by, true):
+			var says: String = pick(Whose.LINES["off_self" if one.by == server else "off_lots" if one.many > 1 else "off"]) \
+				.replace("{when}", "tonight" if fposmod(state.hour, 24.0) >= 18.0 or fposmod(state.hour, 24.0) < 5.0 else "today") \
+				.replace("{best}", Whose.name_of(state, best)).replace("{by}", Whose.name_of(state, one.by))
+			for id: String in [best, one.by]:
+				_home().comers.note_missed(id, 0, shopper.id, says)
+			return says
+	if server != "" and is_known.call(server, "served") and turn(server, true):
+		return pick(Whose.LINES.knows).replace("{by}", Whose.name_of(state, server))
+	for one: Dictionary in had:
+		if is_known.call(one.by, "made") and turn(one.by, true):
+			var says: String = pick(Whose.LINES["again_self" if one.by == server else "again"]).replace("{by}", Whose.name_of(state, one.by))
+			_home().comers.note_missed(one.by, 0, shopper.id, says)
+			return says
+	return pick(Whose.LINES.back) if face.visits == 1 else ""
 
 
 # One of these lines, and not one of the last few said. When they all have been, the one from longest ago.
@@ -135,8 +178,9 @@ func pick(lines: Array) -> String:
 
 # Whether this one may be named now, and if so that's their turn taken: ask only when it's about to be said. Not too soon after
 # the last name, or the last time it was theirs, or before every other player at the stop who's done something today has had one,
-# unless that's been too long. All staff share one wait.
-func turn(id: String) -> bool:
+# unless that's been too long. All staff share one wait. Someone who comes back and knows them (is_known) only waits for the first of those,
+# as there are few of them a day.
+func turn(id: String, is_known := false) -> bool:
 	var now: float = _home().state.get("cook_clock", 0.0)
 	if id == "" or now - _last < GAP:
 		return false
@@ -146,7 +190,7 @@ func turn(id: String) -> bool:
 		_last_staff = now
 	else:
 		var before: float = _named.get(id, -INF)
-		if now - before < AGAIN or now - before < LONG and _is_owed(id, before):
+		if not is_known and (now - before < AGAIN or now - before < LONG and _is_owed(id, before)):
 			return false
 	_named[id] = now
 	_last = now
@@ -154,8 +198,8 @@ func turn(id: String) -> bool:
 
 
 # The same for whoever goes by this name, who built something.
-func builder_turn(name: String) -> bool:
-	return turn(Whose.id_of(_home().state, name))
+func builder_turn(name: String, is_known := false) -> bool:
+	return turn(Whose.id_of(_home().state, name), is_known)
 
 
 # Whether another player at the stop who's done something today hasn't been named since then.
