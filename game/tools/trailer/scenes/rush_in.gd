@@ -5,5 +5,5 @@ extends "res://tools/trailer/scenes/dusk.gd"
 
 func _init() -> void:
 	super._init()
-	luck = 17
+	luck = 6
 	camera = Vector2(71, 5)

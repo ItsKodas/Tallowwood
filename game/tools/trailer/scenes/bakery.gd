@@ -55,7 +55,7 @@ func step(stage, into: float, _length: float) -> void:
 
 func _pose(stage, into: float) -> void:
 	Place.act(stage, "Jo", [[0.0, Vector2(48.5, 4.4), -PI / 2.0, "", ""]], into)
-	Place.act(stage, "Bec", [[0.0, Vector2(47.8, 6.4), PI / 2.0, "loaves", ""], [0.3, Vector2(47.5, 5.4), PI, "loaves", ""], [1.6, Vector2(47.8, 6.4), PI / 2.0, "", ""]], into)
+	Place.act(stage, "Bec", [[0.0, Vector2(47.8, 6.4), PI / 2.0, "loaves", ""], [0.6, Vector2(50.5, 4.4), -PI / 2.0, "loaves", ""]], into)
 	Place.act(stage, "Sam", [[0.0, Vector2(51.0, 6.6), PI / 2.0, "", "knife"]], into)
 	Place.act(stage, "Tom", [[0.0, Vector2(49.4, 6.5), PI / 2.0, "", Messages.MILLING[0]]], into)
 

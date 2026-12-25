@@ -7,6 +7,7 @@ func _init() -> void:
 	super._init()
 	luck = 11
 	bread_out = 0.8
+	order_takes = 2.4
 	flour_in = 5.4
 	camera = Vector2(55.2, 5.2)
 	does = {

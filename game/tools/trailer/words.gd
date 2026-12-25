@@ -8,9 +8,9 @@ const Cut := preload("res://tools/trailer/cut.gd")
 
 const CREAM := Color("f3e6c8")
 const FADE := 0.5
-# The letters' size, in the units the screen is laid out in. Capitals come out 63 pixels high at 1080p, in whole dots of 9,
-# so they still read in Steam's small player.
-const SIZE := 60
+# The letters' size, in the units the screen is laid out in, which at 1080p are pixels: the game sets the window's scale itself (see
+# UiSize). Capitals come out 63 high, in whole dots of 9, so they still read in Steam's small player.
+const SIZE := 90
 # The band's middle, and how high it is, as shares of the screen's height.
 const BAND_AT := 0.82
 const BAND_HIGH := 0.17
@@ -21,8 +21,8 @@ const CARD_DARK := Color(Main.DARK, 0.8)
 const MARK_WIDTH := 0.55
 # The middle of the end card, the wordmark and the lines under it, as a share of the screen's height: the middle of the screen.
 const CARD_AT := 0.5
-# How big the end card's lines are: the same as the shots'.
-const LAST_SIZE := SIZE
+# How big the end card's lines are, in whole dots of 7: about as wide as the wordmark.
+const LAST_SIZE := 70
 # The card's soft dark band is this many times as high as the card, so its darkest middle covers the card's words.
 const CARD_BAND := 2.0
 # The room between the lines under the wordmark, as a share of a line.

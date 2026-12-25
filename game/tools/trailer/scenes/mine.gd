@@ -1,11 +1,14 @@
 extends "res://tools/trailer/scene.gd"
 
-# Down in the mine, near the ore cart: three at the rock face, and it breaks as they swing. The fourth stands a lantern where it's dark
-# and joins in. The digging and the lantern are the game's own.
+# Down in the mine, near the ore cart: Jo and Bec at the rock face, and it breaks as they swing. Tom stands a lantern where it's dark and
+# joins in, and Sam's taking ore to the cart. The digging and the lantern are the game's own.
 
 const Place := preload("res://tools/trailer/place.gd")
 # Where each of them digs, across the back of the room, and when they start.
-const DIGS := {"Sam": [46, 0.0], "Jo": [47, 0.2], "Bec": [49, 0.1], "Tom": [50, 1.7]}
+const DIGS := {"Jo": [46, 0.2], "Bec": [48, 0.0], "Tom": [50, 1.7]}
+const SAM_FROM := Vector2(45.2, -175.4)
+const SAM_TO := Vector2(45.0, -172.6)
+const SAM_SPEED := 0.8
 const FACE_Y := -177
 const LANTERNS: Array[Vector2i] = [Vector2i(46, -170), Vector2i(46, -174)]
 # Tom's, where he stands it and from where, and when.
@@ -36,7 +39,7 @@ func setup(stage) -> void:
 			push_error("The trailer can't stand a lantern at %s: %s" % [cell, why])
 		Session.state.mine.lanterns[cell] = Lanterns.STANDS
 	stage.go(Mine.IN_MINE)
-	for name: String in DIGS:
+	for name: String in stage.MATES:
 		var bar: Array = Session.state.people[name].bar.duplicate()
 		bar[1] = {"item": PICK, "count": 1}
 		if name == "Tom":
@@ -73,6 +76,8 @@ func _rock(name: String) -> Vector2i:
 
 # They step up as the rock goes, no faster than they'd walk.
 func _pose(stage, seconds: float) -> void:
+	_at.Sam = _at.get("Sam", SAM_FROM).move_toward(SAM_TO, SAM_SPEED * seconds)
+	stage.mate("Sam", _at.Sam, (SAM_TO - SAM_FROM).angle(), "iron_ore", "")
 	for name: String in DIGS:
 		if name == "Tom" and not _has_hung:
 			_at[name] = _at.get(name, TOM_FROM).move_toward(TOM_STOPS, Place.WALKS * seconds)

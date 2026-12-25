@@ -21,8 +21,8 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 | 2.5 | The kitchen in the rush, all four of them at it | Run a truck stop with your mates |
 | 1.5 | The stop at dusk, the car park filling | |
 | 1.5 | Four friends walk up to a run-down shack. The song stops dead here | It starts with a patch of bush |
-| 2.5 | Clearing it | Clear it together |
-| 3 | A building goes up over one day | Build it a wall at a time |
+| 2 | Clearing it | Clear it together |
+| 3.5 | A building goes up over one day | Build it a wall at a time |
 | 4 | The same building as a bakery, then a garden and a farm stall | Sell whatever you like |
 | 1.5 | The town | Go into town |
 | 1.5 | The mine: a lantern goes up and the rock breaks as they swing | Dig your own mine |
@@ -39,4 +39,4 @@ Two reviewers watched a rough cut, one as somebody scrolling Steam and one check
 
 ## Before it goes anywhere
 
-The owner decides whether it goes on Steam or the website. It shows things that aren't in 0.16.0 (the new timber walls and roofs, and the ore cart), so it can only go up once the next version is out.
+The owner decides whether it goes on Steam or the website. It shows things that aren't in 0.16.0 (the new timber walls and roofs, the ore cart and the mine's dark), so it can only go up once the next version is out.

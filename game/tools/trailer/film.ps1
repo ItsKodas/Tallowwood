@@ -12,8 +12,7 @@
 # and nothing plays out loud: the sound only goes into the film. Filming runs slower than real time; the picture and the music still come out in step, because the trailer goes by the frames' own time.
 #
 # The movie is as big as the project's viewport, not the window, so for 1080p it puts an override.cfg in game\ for the
-# run: a 1920x1080 viewport, stretched 1.5 times so everything is laid out as at 1280x720, exactly as the game looks on a
-# 1080p screen. The same file gives the run a user folder of its own, so it never touches the saves, settings or logs of whoever
+# run: a 1920x1080 viewport. The game sets its own scale for it, exactly as on a 1080p screen. The same file gives the run a user folder of its own, so it never touches the saves, settings or logs of whoever
 # plays on this computer, and writes no log. It puts back whatever override.cfg was there before, or removes its own, however the run ends.
 #
 # Godot records into PNG pictures and a WAV, not its AVI: the AVI's pictures are JPEGs, which smudge the dithering before
@@ -94,7 +93,6 @@ file_logging/enable_file_logging.pc=false
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
-window/stretch/scale=1.5
 window/size/no_focus=true
 "@
 

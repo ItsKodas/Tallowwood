@@ -22,9 +22,12 @@ var does := {
 # When whoever's at the oven takes the bread out, and when they put more flour in, in seconds.
 var bread_out := 2.4
 var flour_in := INF
+# How long one order takes at a till, in seconds.
+var order_takes := 0.0
 var luck := 6
 var camera := Vector2(54.3, 4.5)
 
+var _served_at := {}
 var _has_bread_out := false
 var _has_flour_in := false
 
@@ -72,4 +75,6 @@ func _serve() -> void:
 		var till := Place.at("counter", cell)
 		for name: String in does:
 			if Session.world.spot_of(name).distance_to(Vector2(cell) + Vector2(0.5, 1.4)) < 0.3:
-				Place.hand_over(name, till)
+				if Session.state.builds[till].get("ticket") != null and Session.state.cook_clock - _served_at.get(till, -INF) >= order_takes:
+					_served_at[till] = Session.state.cook_clock
+					Place.hand_over(name, till)

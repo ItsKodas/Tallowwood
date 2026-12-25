@@ -8,18 +8,18 @@ const Cut := preload("res://tools/trailer/cut.gd")
 const BEAT := Cut.BAR / 4.0
 # In beats: when each part starts and how long each goes for. The last beats are for looking at it.
 const FLOOR := Vector2(0.0, 2.0)
-const WALLS := Vector2(2.0, 6.0)
-const INSIDE := 8.0
-const ROOF := 9.0
-const LAMPS := 10.0
+const WALLS := Vector2(2.0, 8.0)
+const INSIDE := 10.0
+const ROOF := 11.0
+const LAMPS := 12.0
 # The day goes by as they build.
 const HOURS := Vector2(8.0, 16.8)
 # What each of them does, as Place.act has it, but in beats. They're by whatever's going up.
 const DOES := {
-	"Jo": [[0.0, Vector2(48.2, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(47.3, 4.9), PI, "", "hammer"], [4.0, Vector2(48.6, 2.2), PI / 2.0, "", "hammer"]],
-	"Bec": [[0.0, Vector2(50.8, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(51.7, 4.9), 0.0, "", "hammer"], [4.0, Vector2(50.6, 2.2), PI / 2.0, "", "hammer"]],
-	"Sam": [[0.0, Vector2(44.6, 3.6), 0.0, "planks", ""], [0.4, Vector2(53.9, 2.2), PI / 2.0, "planks", ""], [6.0, Vector2(54.0, 4.6), PI, "", "hammer"]],
-	"Tom": [[0.0, Vector2(43.2, 3.6), 0.0, "planks", ""], [3.0, Vector2(45.0, 3.6), 0.0, "planks", ""], [4.6, Vector2(46.4, 2.2), PI / 2.0, "", "hammer"]],
+	"Jo": [[0.0, Vector2(48.2, 6.2), PI / 2.0, "", "hammer"], [2.8, Vector2(47.3, 4.9), PI, "", "hammer"], [4.6, Vector2(48.6, 2.2), PI / 2.0, "", "hammer"]],
+	"Bec": [[0.0, Vector2(50.8, 6.2), PI / 2.0, "", "hammer"], [2.8, Vector2(51.7, 4.9), 0.0, "", "hammer"], [4.6, Vector2(50.6, 2.2), PI / 2.0, "", "hammer"]],
+	"Sam": [[0.0, Vector2(44.6, 3.6), 0.0, "planks", ""], [0.4, Vector2(53.9, 2.2), PI / 2.0, "planks", ""], [7.4, Vector2(54.0, 4.6), PI, "", "hammer"]],
+	"Tom": [[0.0, Vector2(43.2, 3.6), 0.0, "planks", ""], [3.0, Vector2(45.0, 3.6), 0.0, "planks", ""], [5.4, Vector2(46.4, 2.2), PI / 2.0, "", "hammer"]],
 }
 
 var _todo := []

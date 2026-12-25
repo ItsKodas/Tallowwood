@@ -4,9 +4,9 @@ extends "res://tools/trailer/scene.gd"
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 10.5
-# From the street to the door of Bert's, and the footpath by it.
-const FROM := {"Jo": Vector2(35.0, 19.4), "Sam": Vector2(36.0, 21.4), "Bec": Vector2(36.4, 20.2), "Tom": Vector2(38.0, 20.8)}
-const TO := {"Jo": Vector2(32.5, 16.6), "Sam": Vector2(34.0, 17.3), "Bec": Vector2(33.6, 16.4), "Tom": Vector2(34.4, 18.6)}
+# Along the street to the kerb by Bert's, out from behind its sign.
+const FROM := {"Jo": Vector2(38.6, 20.2), "Sam": Vector2(39.6, 21.2), "Bec": Vector2(40.4, 20.0), "Tom": Vector2(41.6, 21.0)}
+const TO := {"Jo": Vector2(34.4, 19.1), "Sam": Vector2(35.3, 20.0), "Bec": Vector2(36.1, 19.0), "Tom": Vector2(37.1, 19.9)}
 const PACE := 1.5
 
 
