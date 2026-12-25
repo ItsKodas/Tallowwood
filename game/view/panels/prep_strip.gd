@@ -283,7 +283,7 @@ func refresh() -> void:
 			_settle.call_deferred()
 	if steps != null and steps.is_done() and _lot > 0 and not _sent_done and not _done_waits:
 		_sent_done = true
-		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true})
+		Session.ask("prep_done", {"id": id, "dish": steps.dish, "again": true, "care": steps.care()})
 		_is_refreshing = false
 		refresh()
 		return

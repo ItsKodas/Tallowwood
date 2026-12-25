@@ -59,6 +59,9 @@ var cuts: Array[int] = []
 var marks: Array = []
 var spans: Array = []
 var cut_spots: Array = []
+# How each cut went, in order, and what each is worth to care.
+var ratings: Array[String] = []
+const WORTH := {"spot_on": 1.0, "near_enough": 0.6, "bit_off": 0.0}
 # The food last cut.
 var last_cut := -1
 var _used: Array = []
@@ -137,12 +140,18 @@ func rate(i: int, x: float) -> String:
 	var at: Array = marks_of(i)
 	var gap: float = (at[CUTS - 1] - at[0]) / (CUTS - 1.0)
 	var off: float = absf(x - at[k]) / maxf(gap, 0.0001)
-	if off <= SPOT_ON:
+	# One of the picture's dots off can be half the gap to a hair, either side of it.
+	if off <= SPOT_ON + 0.001:
 		return "spot_on"
-	return "near_enough" if off <= NEAR_ENOUGH else "bit_off"
+	return "near_enough" if off <= NEAR_ENOUGH + 0.001 else "bit_off"
 
 
-# A cut's used up this mark of food i (the cook trial).
+# How careful the cuts have been so far, from 0 to 1.
+func care() -> float:
+	return ratings.reduce(func(sum: float, rating: String) -> float: return sum + WORTH[rating], 0.0) / maxi(ratings.size(), 1)
+
+
+# A cut's used up this mark of food i.
 func is_mark_used(i: int, k: int) -> bool:
 	return k in _used[i]
 
@@ -208,6 +217,7 @@ func press(at: Vector2) -> Array[String]:
 				last_cut = i
 				said.append("cut")
 				said.append(rating)
+				ratings.append(rating)
 				if not cuts.any(func(n): return n < CUTS):
 					_next(TOGETHER, said)
 		TOGETHER:

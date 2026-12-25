@@ -149,21 +149,22 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	return out
 
 
-# Which two of these lots, soonest first, are nearest in age: [the sooner, the later]. With is_ones, only two of one maker's within
-# JOINS, no name being a maker too, or [].
+# Which two of these lots, soonest first, are nearest in age, and of those the nearest in how good they are: [the sooner, the later].
+# With is_ones, only two of one maker's within JOINS, no name being a maker too, or [].
 static func _nearest_two(item: String, lots: Array, is_ones: bool) -> Array:
 	var out := []
 	var least := JOINS if is_ones else INF
+	var apart := INF
 	for a in lots.size() - 1:
 		for b in range(a + 1, lots.size()) if is_ones else [a + 1]:
 			if is_ones and lots[a].get("by", "") != lots[b].get("by", ""):
 				continue
 			var gap := Ages.gap(item, lots[a], lots[b])
-			if gap <= least and (out.is_empty() or gap < least):
+			var grades := absf(Trades.grade_of(lots[a]) - Trades.grade_of(lots[b]))
+			if gap <= least and (out.is_empty() or gap < least or grades < apart):
 				least = gap
+				apart = grades
 				out = [a, b]
-			if is_ones:
-				break
 	return out
 
 

@@ -133,7 +133,12 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	var missed: Dictionary = to.get("missed", {})
 	if missed.has(from):
 		var more: Dictionary = missed.get(player, {"many": 0, "said": []})
+		var up := _ups(missed[from])
+		for trade: String in _ups(more):
+			up[trade] = maxi(more.up[trade], up.get(trade, 0))
 		missed[player] = {"many": more.many + missed[from].many, "said": (missed[from].said + more.said).slice(-MOST_SAID)}
+		if not up.is_empty():
+			missed[player].up = up
 		missed.erase(from)
 
 
@@ -170,7 +175,20 @@ static func drop_bad(state: Dictionary) -> void:
 		if player is String and all[player] is Dictionary:
 			var said: Variant = all[player].get("said")
 			missed[player] = {"many": _whole(all[player].get("many")), "said": (said if said is Array else []).filter(func(one): return one is Dictionary and one.get("who") is String and one.get("words") is String).slice(-MOST_SAID)}
+			var up := _ups(all[player])
+			if not up.is_empty():
+				missed[player].up = up
 	state.missed = missed
+
+
+# The levels somebody reached while they were away (Regulars.note_level), {trade: level}, whatever isn't one left out.
+static func _ups(missed: Dictionary) -> Dictionary:
+	var out := {}
+	var up: Variant = missed.get("up")
+	for trade in up if up is Dictionary else {}:
+		if Trades.NAMES.has(trade) and up[trade] is int and up[trade] > 1 and up[trade] <= Trades.MOST:
+			out[trade] = up[trade]
+	return out
 
 
 static func _whole(value: Variant) -> int:

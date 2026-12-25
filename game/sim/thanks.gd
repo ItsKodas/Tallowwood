@@ -46,7 +46,8 @@ func new_day() -> void:
 
 # This customer's just paid for these: Bag.take's records, or a plate, which is one. servers are the names of whoever handed it
 # over, and then whoever took the order: none at an honesty box. What each did goes in shopper.had, as {by, how, item, many,
-# is_fresh}, how being made, grew, served or took, and is_fresh made or picked today. shopper.handed_by is who they're talking to.
+# is_fresh, grade}, how being made, grew, served or took, is_fresh made or picked today, and grade how good (Trades), if anything says so.
+# shopper.handed_by is who they're talking to.
 func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var state := _home().state
 	var shopper := _home().traffic.shopper(who)
@@ -63,17 +64,21 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 			continue
 		var many: int = record.get("count", 1)
 		var is_fresh := Ages.day_of(record) == Ages.today
+		var grade := Trades.grade_of(record)
 		var same := had.find_custom(func(one): return one.by == by and one.how == how and one.item == item)
 		if same >= 0:
 			had[same].many += many
 			had[same].is_fresh = had[same].is_fresh and is_fresh
+			if grade > had[same].get("grade", 0):
+				had[same].grade = grade
 		else:
 			if not had.any(func(one): return one.by == by and one.how in ["made", "grew"]):
 				_home().comers.note_missed(by, 1)
-			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh})
+			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh}.merged({"grade": grade} if grade > 0 else {}))
 			var of: Dictionary = customers.get_or_add(item, {})
 			of[by] = of.get(by, 0) + 1
 		_did[by] = true
+	_home().learning.sold(who, item, took)
 	shopper.handed_by = Whose.now(state, Whose.id_of(state, servers[0])) if not servers.is_empty() else ""
 	for i in servers.size():
 		var by := Whose.now(state, Whose.id_of(state, servers[i]))
