@@ -64,7 +64,8 @@ static func show_beat(part: ShaderMaterial, beat: float) -> void:
 # What a click hands my food over at: {"builds", "people"}, by id. A plate counts by the host's own rule (Service.in_hand), so
 # one that's gone cold is for nobody. A bell on a counter serves for it, so both are in. Someone a friend's already bringing it to
 # is left out while anyone else is after the same dish. Where orders are only taken at the till, a click takes the order but
-# keeps the food in my hands, so that's in only when there's nobody to hand it to.
+# keeps the food in my hands, so that's in only when there's nobody else
+# still needing it.
 static func wanted(state: Dictionary, me: String) -> Dictionary:
 	var person: Dictionary = state.people[me]
 	var tickets := {}
@@ -77,16 +78,17 @@ static func wanted(state: Dictionary, me: String) -> Dictionary:
 			tickets[id] = ticket
 	var orders: Dictionary = state.get("meal_orders", {})
 	var people := orders.keys().filter(func(id: int) -> bool: return Service.in_hand(person, orders[id].dish) > 0)
-	# The dishes I could hand to somebody, and whether any of them is still without a friend bringing it.
-	var is_free := {}
+	var is_mine := func(id: int) -> bool: return orders[id].by in ["", me]
+	# The dishes I could hand straight to somebody no friend's bringing one to, and the ones asked for where I'd only take the order.
+	var to_hand := {}
+	var to_take := {}
 	for ticket: Dictionary in tickets.values():
-		if not ticket.get("order", false):
-			is_free[ticket.dish] = true
-	for id: int in people:
-		is_free[orders[id].dish] = is_free.get(orders[id].dish, false) or orders[id].by in ["", me]
+		(to_take if ticket.get("order", false) else to_hand)[ticket.dish] = true
+	for id: int in people.filter(is_mine):
+		to_hand[orders[id].dish] = true
 	return {
-		"builds": tickets.keys().filter(func(id: int) -> bool: return not tickets[id].get("order", false) or not is_free.has(tickets[id].dish)),
-		"people": people.filter(func(id: int) -> bool: return orders[id].by in ["", me] or not is_free[orders[id].dish]),
+		"builds": tickets.keys().filter(func(id: int) -> bool: return not tickets[id].get("order", false) or not to_hand.has(tickets[id].dish)),
+		"people": people.filter(func(id: int) -> bool: return is_mine.call(id) or not (to_hand.has(orders[id].dish) or to_take.has(orders[id].dish))),
 	}
 
 
