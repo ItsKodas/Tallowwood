@@ -1,14 +1,14 @@
 extends "res://tools/trailer/scene.gd"
 
 # Down in the mine, near the ore cart: Jo and Bec at the rock face, and it breaks as they swing. Tom stands a lantern where it's dark and
-# joins in, and Sam's taking ore to the cart. The digging and the lantern are the game's own.
+# joins in, and Sam's carrying ore out. The digging and the lantern are the game's own.
 
 const Place := preload("res://tools/trailer/place.gd")
 # Where each of them digs, across the back of the room, and when they start.
 const DIGS := {"Jo": [46, 0.2], "Bec": [48, 0.0], "Tom": [50, 1.7]}
 const SAM_FROM := Vector2(45.2, -175.4)
-const SAM_TO := Vector2(45.0, -172.6)
-const SAM_SPEED := 0.8
+const SAM_TO := Vector2(45.1, -174.1)
+const SAM_SPEED := 0.4
 const FACE_Y := -177
 const LANTERNS: Array[Vector2i] = [Vector2i(46, -170), Vector2i(46, -174)]
 # Tom's, where he stands it and from where, and when.
