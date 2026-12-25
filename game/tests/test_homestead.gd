@@ -327,6 +327,9 @@ func test_taking_down_gives_it_all_back(t):
 			for y in range(2, 6):
 				for x in [24, 25]:
 					land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+		# Asphalt goes over a gravel road.
+		if what == Parking.ASPHALT:
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(24, 2), "turn": 0, "left": 0}})
 		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
@@ -404,6 +407,8 @@ func test_everyone_sees_the_same(t):
 	land.tick(Homestead.NIGHT_SECONDS)
 	for one in land.take_changes():
 		Homestead.apply(copy, one)
+	# How far through a dry day the rain's been worked out is only the host's.
+	copy.rain = land.state.rain
 	t.ok(copy == land.state, "after a whole day")
 
 
@@ -482,6 +487,11 @@ func test_a_save_carries_on_exactly(t):
 	# Nobody's still being picked up or thrown.
 	var live := land.state.duplicate(true)
 	live.people[SAM].erase("lark")
+	# Land with no tank or mailbox is given them as it opens, and clear_land took them.
+	for id in again.state.builds.keys():
+		if again.state.builds[id].get("is_gift", false):
+			again.state.builds.erase(id)
+	again.state.next_id = live.next_id
 	t.eq(again.state, live, "")
 	t.eq(again.request(SAM, "get_up", {}), Homestead.NONSENSE, "until they've said where they are")
 
