@@ -106,7 +106,7 @@ prints where the MP4 is and how long it runs. `dist/` isn't kept in git. The fir
 Some things to know:
 
 - It needs `godot_console`, `ffmpeg` and `ffprobe` on the PATH.
-- Filming runs slower than real time, about a quarter of an hour for the whole trailer. The picture and the music still come out in step.
+- Filming runs slower than real time, about five minutes for the whole trailer. The picture and the music still come out in step.
 - The window opens on the second monitor and doesn't take the keyboard, and nothing plays out loud, so you can keep working.
   `-Screen 0` puts it on the first.
 - It films in a user folder of its own, so your saves and settings are never touched.
