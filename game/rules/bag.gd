@@ -351,19 +351,27 @@ static func take_fairly(slots: Array, item: String, many: int, took: Array, firs
 
 
 # The lots as fresh as the soonest to go, soonest first, as {slot, lot, ...lot}: which slot, and which of its lots. Of hot food,
-# only from stacks still hot. Food made here and bought food never take turns, as they don't pay the same.
+# only from stacks still hot. Food made here and bought food don't pay the same, so they never take turns, and nothing goes ahead of
+# one of the other kind that take would have sold first.
 static func _going_next(slots: Array, item: String) -> Array:
 	var best := soonest(slots, item)
 	if best < 0:
 		return []
 	var out := []
+	# The soonest of the other kind.
+	var other := {}
 	for i in slots.size():
 		if slots[i] == null or slots[i].item != item or Dishes.is_hot(item) and not Hot.slot_is_hot(slots[i]):
 			continue
 		var lots := lots_of(slots[i])
 		for n in lots.size():
-			if Ages.is_home(lots[n]) == Ages.is_home(slots[best]) and Ages.as_fresh(item, slots[best], lots[n]):
+			if Ages.is_home(lots[n]) != Ages.is_home(slots[best]):
+				if other.is_empty() or Ages.goes_before(item, lots[n], other):
+					other = lots[n]
+			elif Ages.as_fresh(item, slots[best], lots[n]):
 				out.append(lots[n].merged({"slot": i, "lot": n}))
+	if not other.is_empty():
+		out = out.filter(func(one): return one.slot == best and one.lot == 0 or Ages.goes_before(item, one, other))
 	out.sort_custom(func(a, b): return Ages.goes_before(item, a, b))
 	return out
 

@@ -1,9 +1,9 @@
 class_name Whose
 extends RefCounted
 
-# Whose work something is. Food carries by, a player's id or staff:<name>, and nothing at all when nobody knows. A player's id is the
-# one their points go by (Unlocks.player_of), but for the host: whoever hosts shares the first host's points, so when their own id is
-# another it's kept as their person's whose, or a friend opening the save would be thanked for all the first host made.
+# Whose work something is. Food carries by, a player's id or staff:<name>, and nothing at all when nobody knows. A player's id is
+# their person's whose, which isn't always the one their points go by (Unlocks.player_of): whoever hosts shares the first host's
+# points, and a friend opening the save mustn't be thanked for all the first host made.
 # Buildings, trays, baskets and soil keep a character's name instead, which id_of turns into one of these.
 # state.played_as is {player's id: the character they played last}, and state.was_player {an id a player had: theirs now}, for
 # food marked before it changed.
@@ -25,7 +25,7 @@ const LINES := {
 	"fresh": ["Straight out of {by}'s garden, eh?"],
 	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],
 	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}."],
-	"took": ["{by} at the till looked after me.", "Say thanks to {by} at the till for me."],
+	"took": ["{by} took my order. Tell {by} thanks.", "Say thanks to {by} for taking my order."],
 	"seat": ["Good spot for a feed. Tell {by} thanks.", "Good seat, this. Cheers to {by}."],
 	"bench": ["{by} knocked this bench together? Comfy."],
 	"log_bench": ["{by} made the log seat? Good spot for it."],
@@ -36,10 +36,12 @@ const LINES := {
 const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 
 
-# The id of whoever goes by this name here, or "" for nobody known. A name that's a player's and staff's is the player's.
+# The id of whoever goes by this name here, or "" for nobody known. A name that's a player's and staff's is the player's. In a save
+# from before whose, anyone who's hosted has the first host's id, so until they're back there's no telling whose is theirs.
 static func id_of(state: Dictionary, name: String) -> String:
 	if state.get("people", {}).has(name):
-		return state.people[name].get("whose", Unlocks.player_of(state, name))
+		var player := Unlocks.player_of(state, name)
+		return state.people[name].get("whose", player if player != str(state.get("host_player", "")) else "")
 	return STAFF + name if name != "" and state.get("staff", {}).has(name) else ""
 
 
@@ -80,9 +82,7 @@ static func mark(state: Dictionary, name: String) -> Dictionary:
 static func met(to: Dictionary, change: Dictionary) -> void:
 	var person: Variant = to.people.get(change.name)
 	if person is Dictionary:
-		person.erase("whose")
-		if change.whose != change.player:
-			person.whose = change.whose
+		person.whose = change.whose
 	if change.has("was_whose"):
 		changed(to, change.was_whose, change.whose)
 	to.get_or_add("played_as", {})[change.whose] = change.name

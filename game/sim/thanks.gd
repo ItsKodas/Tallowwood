@@ -13,8 +13,6 @@ const AGAIN := 150.0
 const LONG := 300.0
 # A line isn't said again until this many others have been, when there's another to say.
 const LINES_APART := 6
-# With more of its time left than this, what's sold is fresh.
-const FRESH := 0.8
 
 # {item: {id: customers today who've had one they made or grew}}. Serving isn't counted, and nor is anything else of theirs, so
 # somebody who gardens as well as baking has their loaves go out as often as anyone's.
@@ -48,7 +46,7 @@ func new_day() -> void:
 
 # This customer's just paid for these: Bag.take's records, or a plate, which is one. servers are the names of whoever handed it
 # over, and then whoever took the order: none at an honesty box. What each did goes in shopper.had, as {by, how, item, many,
-# is_fresh}, how being made, grew, served or took. shopper.handed_by is who they're talking to.
+# is_fresh}, how being made, grew, served or took, and is_fresh made or picked today. shopper.handed_by is who they're talking to.
 func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var state := _home().state
 	var shopper := _home().traffic.shopper(who)
@@ -61,7 +59,7 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 		if by == "":
 			continue
 		var many: int = record.get("count", 1)
-		var is_fresh := Ages.share_left(item, record) >= FRESH
+		var is_fresh := Ages.day_of(record) == Ages.today
 		var same := had.find_custom(func(one): return one.by == by and one.how == how and one.item == item)
 		if same >= 0:
 			had[same].many += many
