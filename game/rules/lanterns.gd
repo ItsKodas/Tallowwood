@@ -97,10 +97,10 @@ static func spot_of(cell: Vector2i, way: int) -> Vector2:
 	return middle if way % DARK == STANDS else middle + Vector2(Plot.SIDES[way % DARK - 1]) * 0.3
 
 
-# Whether any that's lit lights where someone's standing.
+# Whether any that's lit lights where someone's standing, with no rock between.
 static func is_near(state: Dictionary, spot: Vector2) -> bool:
 	var lanterns := all(state)
-	return around(state, spot, REACH).any(func(cell: Vector2i) -> bool: return is_lit(lanterns[cell]) and spot_of(cell, lanterns[cell]).distance_to(spot) <= REACH)
+	return around(state, spot, REACH).any(func(cell: Vector2i) -> bool: return is_lit(lanterns[cell]) and spot_of(cell, lanterns[cell]).distance_to(spot) <= REACH and Mine.clear_line(spot_of(cell, lanterns[cell]), spot))
 
 
 # On opening a save, only the ones that are still somewhere a lantern can be.

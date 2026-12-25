@@ -512,8 +512,7 @@ func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 func _work(state: Dictionary, job: Dictionary, seconds: float) -> void:
 	_doing = Jobs.BUILDING
 	_awaiting -= seconds
-	var person: Dictionary = state.people[_session.me]
-	var pace := Homestead.swing_seconds(person, state.hour)
+	var pace := Homestead.swing_seconds(state, _session.me)
 	if _swing <= 0.0:
 		# Landing at LANDS through the swing, a full swing after the last blow.
 		if _awaiting > 0.0 or Jobs.is_done(state, job) or _since_blow < pace * (1.0 - Moves.LANDS):

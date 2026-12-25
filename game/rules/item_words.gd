@@ -103,7 +103,7 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 		Bronze.TIN:
 			return ["%d of them, %d copper and a mould make a bronze tool." % [Bronze.TIN_NEEDS, Bronze.COPPER_NEEDS]] if has.call("furnace") else []
 		Lanterns.ITEM:
-			return ["Hang it in the mine's tunnels.", "Lights %d tiles around it, and never goes out." % int(Lanterns.REACH)]
+			return ["Hang it in the mine's tunnels.", "Lights %d tiles around it, and never goes out." % int(Lanterns.REACH), "Stand by it to clear your head after too long in the dark."]
 		Things.HOE:
 			return ["Turns clear ground into soil for seeds."]
 		"flashlight":

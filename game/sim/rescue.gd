@@ -6,7 +6,7 @@ extends RefCounted
 # apart from what's static.
 #
 # While someone's out, their person has {"out": {at}}, which is where they're lying. Whoever passes out at three has it too, with late
-# in it, while the ones who are away are found: see Finding.
+# in it, while the ones who are away are found: see Finding. Whoever the dark of the mine got to has dark in it: see Fading.
 
 # Slower than this and they only get nudged.
 const HURTS_FROM := 2.0
@@ -56,6 +56,11 @@ static func is_out(person: Dictionary) -> bool:
 # Whether it's the hour they're out from, and not a car.
 static func is_late(person: Dictionary) -> bool:
 	return person.get("out", {}).get("late", false)
+
+
+# Whether it's the dark of the mine they're out from.
+static func is_from_dark(person: Dictionary) -> bool:
+	return person.get("out", {}).get("dark", false)
 
 
 static func cost(money: int) -> int:

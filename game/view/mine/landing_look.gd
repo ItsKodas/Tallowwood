@@ -30,8 +30,6 @@ const AXLE_HIGH := 1.28
 const WIDE := 0.98
 const SPOKES := 6
 const BEAM_HIGH := 1.62
-# Where the lamps that come up are hung, each on a post of its own, from its first tile: four along the back and four along the front.
-const HANGS: Array[Vector2] = [Vector2(1.0, 0.7), Vector2(8.0, 6.3), Vector2(8.0, 0.7), Vector2(1.0, 6.3), Vector2(3.35, 0.7), Vector2(5.65, 6.3), Vector2(5.65, 0.7), Vector2(3.35, 6.3)]
 # How far round one push takes the wheel, and how long that and a lamp coming up take to see, in seconds.
 const PUSH := TAU / 14.0
 const PUSH_IN := 0.45
@@ -302,7 +300,7 @@ func _put_winding(winding: Dictionary) -> void:
 
 
 static func _hangs_at(i: int) -> Vector3:
-	return Vector3(HANGS[i].x, BEAM_HIGH - 0.34, HANGS[i].y)
+	return Vector3(Winding.HANGS[i].x, BEAM_HIGH - 0.34, Winding.HANGS[i].y)
 
 
 func _hang(i: int, at: Vector3) -> void:
@@ -314,14 +312,14 @@ func _hang(i: int, at: Vector3) -> void:
 
 # Up the shaft on the rope, and across to where it hangs.
 func _bring_up(i: int) -> void:
-	if i < 0 or i >= HANGS.size() or _lamps.size() > i:
+	if i < 0 or i >= Winding.HANGS.size() or _lamps.size() > i:
 		return
 	var middle := Rect2(Winding.SHAFT).get_center()
 	_hang(i, Vector3(middle.x, -0.6, middle.y))
 	var tween := _lamps[-1].create_tween()
 	tween.tween_property(_lamps[-1], "position:y", AXLE_HIGH + 0.2, RISES_IN).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(_lamps[-1], "position", _hangs_at(i), SWINGS_IN).set_trans(Tween.TRANS_SINE)
-	tween.tween_callback(func() -> void: Sounds.hear_at("put_wood", Vector2(_winding.position.x, _winding.position.z) + HANGS[i], 0.7, 1.3))
+	tween.tween_callback(func() -> void: Sounds.hear_at("put_wood", Vector2(_winding.position.x, _winding.position.z) + Winding.HANGS[i], 0.7, 1.3))
 
 
 func _turn_to(turned: int) -> void:
@@ -345,7 +343,7 @@ static func _frame() -> Mesh:
 				blocks.box(Vector3(middle.x + side * 0.72, AXLE_HIGH * 0.5, middle.y + lean * 0.42), Vector3(0.16, AXLE_HIGH * 1.2, 0.16), OLD[0] if lean < 0.0 else OLD[2], Basis(Vector3.RIGHT, -lean * 0.58))
 			blocks.box(Vector3(middle.x + side * 0.72, AXLE_HIGH, middle.y), Vector3(0.22, 0.24, 0.26), IRON)
 		blocks.box(Vector3(middle.x, 0.5, middle.y + 0.2), Vector3(0.06, 1.1, 0.06), ROPE)
-		for at in HANGS:
+		for at in Winding.HANGS:
 			# The post's on the wall's side of its lamp.
 			var out := -0.3 if at.y < middle.y else 0.3
 			blocks.box(Vector3(at.x, BEAM_HIGH / 2.0, at.y + out), Vector3(0.14, BEAM_HIGH, 0.14), OLD[0])
