@@ -69,7 +69,10 @@ class Keeper extends Node:
 
 # Hosts a game on land `number` under root, with the mates there and nothing but the picture showing. Opening again
 # closes the last one first.
-func open(root: Node, number: int) -> void:
+#
+# A stop is one of the game's own part-grown ones (Presets.LIST), or "" for new land, as a new game gives it. A part-grown one
+# comes with its buildings, its garden and its staff, and is never saved.
+func open(root: Node, number: int, stop := "") -> void:
 	close()
 	_folder = Session.folder
 	Session.folder = SAVES
@@ -86,15 +89,9 @@ func open(root: Node, number: int) -> void:
 	main.around.arrives = false
 	music = main.around._music
 	# Not open to anyone: nothing goes over the network.
-	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, {}, false)
+	var save := Presets.save_of(stop, Session.player_hosting()) if stop != "" else _new_land(number)
+	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, save, false)
 	var world: Homestead = Session.world
-	# The same land each time, as it grows, with nothing built on it (not even the tank and the old shack new land comes with).
-	world.state.number = number
-	world.state.wild = Plot.grow(number)
-	for id in world.state.builds.keys():
-		world.change({"do": "build", "id": id, "build": null})
-	for at in world.state.walls.keys() + world.state.floors.keys().map(Edges.of_cell):
-		world.change({"do": "piece", "at": at, "piece": null})
 	# Straight into the day, with no morning card.
 	world.change({"do": "called", "name": PLACE})
 	Session.ask("start_day")
@@ -111,6 +108,15 @@ func open(root: Node, number: int) -> void:
 	_keeper = Keeper.new(_each_frame, main, _folder)
 	root.add_child(_keeper)
 	hide_ui()
+
+
+# The same land each time, as a new game gives it: the tank, the run-down shack and the bush. As a save that Session.host opens, with
+# nowhere to be written, and with the guide's first days behind it.
+func _new_land(number: int) -> Dictionary:
+	var land := Homestead.start(number, false, true, true, true)
+	land.state.tutorial = {"step": Tutorial.STEPS.size(), "done": true, "ticks": [], "controls": true, "shack": true, "seeded": true}
+	var out := land.saved()
+	return out.merged({"format": Session.SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": {}, "places": {}, "path": ""})
 
 
 # Gets the next frame right before Main has had a frame of its own, as happens on the frame a shot starts: what has changed
@@ -164,7 +170,8 @@ func close() -> void:
 # Nothing on screen but the picture: no hotbar, guide, tray, job sheet, music note, names or news, and no cursor. Main
 # shows some of them again each frame, so this runs every frame too.
 func hide_ui() -> void:
-	for part in [main.hud, main.tray, main.job_sheet, main._guide, main._music_button, main._overlay, main._tiredness, main.around.news]:
+	for part in [main.hud, main.tray, main.job_sheet, main._guide, main.guide_card, main.guide_marks, main.guide_marks.pulses, main.guide_marks.patch(),
+			main.orders_list, main.people_list, main.hold_ring, main._music_button, main._overlay, main._tiredness, main.around.news]:
 		part.visible = false
 	# The mouse is hidden, but the game still marks whatever's under where it was, and rings whoever's under it. It's kept
 	# well off the window, and anything marked before that is hidden.
@@ -221,8 +228,22 @@ func weather(what: String) -> void:
 	Session.state.forced_weather = {"what": what, "from": 0.0, "day": Session.state.day}
 
 
+# Takes everyone, the camera too, to town or the mine. Spots there, for look and mate, are in the place's own cells. Call it
+# before either.
+func go(to: String) -> void:
+	var world: Homestead = Session.world
+	for name: String in [Session.me] + MATES:
+		if to == Mine.IN_MINE:
+			world.digging.send_in(name)
+		else:
+			world.taxi.send_in(name)
+	# The game draws the place as it hears the camera's there.
+	Session.step(0.0)
+
+
 # Puts a mate there, facing that way, holding and doing that, and keeps them so until asked again.
 func mate(name: String, spot: Vector2, facing: float, held: String, work: String) -> void:
+	spot = Places.to_sim(main.folks.place, spot)
 	Session.world.stand(name, spot)
 	_poses[name] = {"position": spot, "facing": facing, "held": held, "work": work}
 	Session.player_moved.emit(name, _poses[name])

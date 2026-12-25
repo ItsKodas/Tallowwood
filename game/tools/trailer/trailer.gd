@@ -20,10 +20,8 @@ const Words := preload("res://tools/trailer/words.gd")
 const SCENES := "res://tools/trailer/scenes/%s.gd"
 # Where the trailer is filmed: the land the game grows for this number.
 const LAND := 7
-# Each player plays one piece of the song. The first is before this point in the song, the second after.
-const BETWEEN_PIECES := (Cut.FIRST_END + Cut.SECOND_FROM) / 2.0
 # Seconds of the song past the furthest the trailer plays, so it never runs off its end.
-const SONG_SPARE := 0.5
+const SONG_SPARE := 0.2
 
 # Read from the command line in _ready unless set before then: {from, only, cut_only}, and silent for tests (no song).
 var options := {}
@@ -39,8 +37,6 @@ var _scene: RefCounted = null
 var _from := Vector2.ZERO
 var _drift := Vector2.ZERO
 var _players: Array[AudioStreamPlayer] = []
-# How far into the song each piece is ahead of the trailer's clock: the first piece's and the second's.
-var _ahead := [0.0, 0.0]
 var _is_done := false
 var _errors: ErrorCatcher = null
 
@@ -143,18 +139,20 @@ func _start_shot(index: int) -> void:
 	var camera: Dictionary = shot.camera
 	# A fresh game starts at the turn kept in the trailer's settings, so the cut is straight to it, with no glide.
 	ViewSettings.save_turn(camera.turn, Stage.SETTINGS)
-	stage.open(self, LAND)
-	stage.quiet_music()
-	stage.look(Plot.START, camera.turn, camera.zoom)
 	var path := SCENES % shot.scene
 	_scene = load(path).new() if ResourceLoader.exists(path) else Scene.new()
+	stage.open(self, LAND, _scene.stop)
+	stage.quiet_music()
+	stage.look(Plot.START, camera.turn, camera.zoom)
 	if not ResourceLoader.exists(path):
 		push_warning("The trailer has no scene for %s yet (%s)." % [shot.scene, path])
 	_scene.setup(stage)
 	_from = stage.main.folks.spot
 	# Across and down the screen, as the view starts.
 	_drift = Iso.map_direction(camera.drift)
-	words.show_line(shot.text, Cut.seconds(shot.bars))
+	var text := Shots.text_of(index)
+	if not text.carries_on or words.line.text != text.text:
+		words.show_line(text.text, text.seconds)
 
 
 func _film(index: int, into: float) -> void:
@@ -170,14 +168,13 @@ func _film(index: int, into: float) -> void:
 func _sound() -> void:
 	if _players.is_empty():
 		return
-	var loud := [0.0, 0.0]
-	for piece in Cut.pieces_at(clock, Shots.length()):
-		loud[0 if piece.position < BETWEEN_PIECES else 1] = piece.volume
+	var loud := Cut.volumes(clock, Shots.length())
 	for i in _players.size():
 		var player := _players[i]
-		var at: float = clock + _ahead[i]
 		player.volume_db = maxf(linear_to_db(loud[i]), Volume.SILENT_DB)
-		if not player.playing:
+		var at: float = clock + Cut.ahead()[i]
+		# The first piece's player gets to the end of the song long after it was last heard.
+		if not player.playing and at < player.stream.get_length():
 			player.play(at)
 
 
@@ -188,30 +185,22 @@ func _load_song() -> void:
 		_fail(problem)
 		return
 	var song := AudioStreamWAV.load_from_file(path)
-	var ahead := pieces_ahead()
-	for i in 2:
-		_ahead[i] = ahead[i]
+	for i in Cut.ahead().size():
 		var player := AudioStreamPlayer.new()
 		player.stream = song
 		add_child(player)
 		_players.append(player)
 
 
-# How far into the song each piece is ahead of the trailer's clock, the first piece's and the second's.
-static func pieces_ahead() -> Array:
-	return Cut.pieces_at(Cut.join(), Shots.length()).map(func(piece): return piece.position - Cut.join())
-
-
-# How much of the song the trailer plays: both players run from its first frame to its last, so the furthest is the second
-# piece's player at the end, plus a little to spare.
+# How far into the song the trailer gets, at the end of the second piece, plus a little to spare.
 static func song_needed() -> float:
-	return pieces_ahead().max() + Shots.length() + SONG_SPARE
+	return Cut.ahead()[1] + Shots.length() + SONG_SPARE
 
 
 # What's wrong with the song at path for the trailer, in words, or "" if nothing.
 static func song_problem(path: String) -> String:
 	if not FileAccess.file_exists(path):
-		return "The trailer's song isn't there: %s. It's the original WAV of Storms Rolling In, kept outside game/ in the project's music/originals folder." % path
+		return "The trailer's song isn't there: %s. It's the original WAV of Busy Roadhouse at Dusk, kept outside game/ in the project's music/originals folder." % path
 	var song := AudioStreamWAV.load_from_file(path)
 	if song == null:
 		return "The trailer's song at %s couldn't be read as a WAV." % path

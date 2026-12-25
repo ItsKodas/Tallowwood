@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 # The trailer's words, over everything: one line at a time, low on the screen in the game's own pixel letters on a soft dark
-# band, and the end card, the TALLOWWOOD wordmark and "Early Access". Nothing moves on its own: the runner steps it, so it
+# band, and the end card, the TALLOWWOOD wordmark and two lines under it. Nothing moves on its own: the runner steps it, so it
 # keeps to the frames' time.
 
 const Cut := preload("res://tools/trailer/cut.gd")
@@ -19,12 +19,14 @@ const BAND_DARK := Color(Main.DARK, 0.62)
 const MARK_WIDTH := 0.55
 # The middle of the end card, the wordmark and the line under it, as a share of the screen's height: the middle of the screen.
 const CARD_AT := 0.5
-# The end card's last line is bigger than the shot lines: capitals 63 pixels high at 1080p, in whole dots of 9.
-const LAST_SIZE := 60
+# How big the end card's lines are: the same as the shots'.
+const LAST_SIZE := SIZE
 # The card's soft dark band is this many times as high as the card, so its darkest middle covers the card's words.
 const CARD_BAND := 2.0
+# The room between the lines under the wordmark, as a share of a line.
+const LINE_GAP := 0.5
 const CARD_FADE := 1.0
-const LAST_LINE := "Early Access"
+const LAST_LINES: Array[String] = ["Co-op for up to ten, or just you", "Early Access"]
 const NAME := "TALLOWWOOD"
 
 var line := PixelLabel.new("", CREAM, SIZE)
@@ -32,7 +34,7 @@ var _band := Control.new()
 var _length := 0.0
 var _time := 0.0
 var _mark := TextureRect.new()
-var _last := PixelLabel.new(LAST_LINE, CREAM, LAST_SIZE)
+var _last: Array[PixelLabel] = []
 # Behind the end card, as the shot lines have theirs, so it reads over the storm and the string lights.
 var _card_band := TextureRect.new()
 
@@ -72,8 +74,11 @@ func _init() -> void:
 	_mark.stretch_mode = TextureRect.STRETCH_SCALE
 	_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	all.add_child(_mark)
-	_last.is_edged = true
-	all.add_child(_last)
+	for text in LAST_LINES:
+		var one := PixelLabel.new(text, CREAM, LAST_SIZE)
+		one.is_edged = true
+		all.add_child(one)
+		_last.append(one)
 	_apply()
 	_card(-1.0)
 
@@ -103,7 +108,7 @@ func font() -> Font:
 	return Brush.font()
 
 
-# The end card, `into` seconds into it: the wordmark fades in, then the last line a bar later. Before 0, neither shows.
+# The end card, `into` seconds into it: the wordmark fades in, then its lines a bar later. Before 0, none of it shows.
 func end_card(into: float) -> void:
 	_card(into)
 
@@ -115,9 +120,10 @@ func _apply() -> void:
 
 func _card(into: float) -> void:
 	_mark.modulate.a = clampf(into / CARD_FADE, 0.0, 1.0)
-	_last.modulate.a = clampf((into - Cut.BAR) / CARD_FADE, 0.0, 1.0)
+	for one in _last:
+		one.modulate.a = clampf((into - Cut.BAR) / CARD_FADE, 0.0, 1.0)
+		one.visible = one.modulate.a > 0.0
 	_mark.visible = _mark.modulate.a > 0.0
-	_last.visible = _last.modulate.a > 0.0
 	_card_band.modulate.a = _mark.modulate.a
 	_card_band.visible = _mark.visible
 	if not _mark.visible or not is_inside_tree():
@@ -128,16 +134,18 @@ func _card(into: float) -> void:
 	var picture := Vector2(_mark.texture.get_size())
 	var each := maxf(floorf(window.x * scale * MARK_WIDTH / picture.x), 1.0)
 	var size := picture * each / scale
-	var room := _last.get_combined_minimum_size()
-	var gap := room.y
-	var high := size.y + gap + room.y
+	var each_line := _last[0].get_combined_minimum_size().y
+	var gap := each_line
+	var high := size.y + gap + each_line * (_last.size() * (1.0 + LINE_GAP) - LINE_GAP)
 	var top := window.y * CARD_AT - high / 2.0
 	_card_band.position = Vector2(0.0, window.y * CARD_AT - high * CARD_BAND / 2.0)
 	_card_band.size = Vector2(window.x, high * CARD_BAND)
 	_mark.size = size
 	_mark.position = (Vector2((window.x - size.x) / 2.0, top) * scale).round() / scale
-	_last.size = room
-	_last.position = (Vector2((window.x - room.x) / 2.0, top + size.y + gap) * scale).round() / scale
+	for i in _last.size():
+		var room := _last[i].get_combined_minimum_size()
+		_last[i].size = room
+		_last[i].position = (Vector2((window.x - room.x) / 2.0, top + size.y + gap + i * each_line * (1.0 + LINE_GAP)) * scale).round() / scale
 
 
 # Dark through the middle, fading to nothing at the top and bottom.
