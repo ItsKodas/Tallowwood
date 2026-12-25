@@ -1,8 +1,8 @@
 # Trades, regulars and big nights
 
-**Status: NOT APPROVED.** Written 25 December 2026 from a talk with the owner, then read by a builder check and three
-reviewers, rewritten, and checked again by two more. Nothing here gets built until the owner approves it in their own words. *(owner)* marks what the
-owner said or chose. *(my call)* marks what I filled in, for the owner to change. Every number not marked *(owner)* is my call.
+**Status: approved by the owner on 25 December 2026** ("I approve it"). Not built. It was written from a talk with the owner, read by
+a builder check and three reviewers, rewritten, and checked again by two more. *(owner)* marks what the owner said or chose before
+that. *(my call)* marks what I filled in. Every number not marked *(owner)* is my call, to be tuned by playing.
 
 ## Why
 
@@ -179,7 +179,7 @@ A perk about something your stop hasn't opened yet is a blacked-out shape, as in
 
 **One small thing goes, to make room for the owner's example.** Hovering over the oven tells everyone the minutes left now. That
 becomes Baker's clock, and everyone else sees "Still baking", "Done" or "About to burn". The warning across the whole stop
-before food burns **stays for everyone**, so a night without the Baker doesn't mean burnt trays. *(Open question 1.)*
+before food burns **stays for everyone**, so a night without the Baker doesn't mean burnt trays.
 
 ### The other trades
 
@@ -473,7 +473,9 @@ A builder check and three fresh reviewers (friends and fairness, balance, and th
 Exact words and lines, how the marks look on a food's card, layout of the Trades app within the Research app's style, how a nudge
 looks and sounds, and the pacing of what drivers say.
 
-## Open for the owner
+## Settled with the approval
 
-1. The minutes left on the oven are free for everyone now. Is it all right for them to become the Baker's perk?
-2. Is Good the right limit for staff, and only for dishes one of you has made Good?
+The owner was told that approving the design says yes to both of these.
+
+1. The minutes left on the oven become the Baker's perk. The warning before food burns stays for everyone.
+2. Staff stop at Good, and only for dishes a player has already made Good.
