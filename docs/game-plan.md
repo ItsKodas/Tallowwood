@@ -185,7 +185,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| Trades, regulars and big nights | Being designed with the owner |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Reviewed, not approved |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |
