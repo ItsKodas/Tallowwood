@@ -88,12 +88,12 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 
 | | What you do |
 |---|---|
-| **Clear and gather** | Chop gums, break rocks, cut grass, dig hills a block tall. The plot is 88 by 68 tiles |
+| **Clear and gather** | Chop gums, break rocks, cut grass and turn the ground into garden beds. The plot is 88 by 68 tiles |
 | **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece: floors, walls, doors, serving windows, roofs, lights and furniture. You can plan it before you've got the materials |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
-| **Run it** | Prices, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and the day's takings |
+| **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and the day's takings |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |
 
 ### Beyond the stop
@@ -105,7 +105,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 
 ### Playing together
 
-One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. Everyone earns research points for what the stop does, and chips them in together. A character is the same person in every save. There's a guide for the first few days, for a new player or a new crew.
+One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. Everyone earns research points for what the stop does, and chips them in together. A character is the same person in every save. A new stop comes with a guide to the first few days, which the crew does together.
 
 ### Research today
 
@@ -116,7 +116,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 - **Cosier buildings:** thicker walls, deeper roofs, a chimney over an oven.
 - **Real roads:** gravel, then asphalt with painted lines, joined up to the highway.
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to.
-- **Iron and The Rust:** a forge, iron tools, coal, and landings with an ore cart, in the mine's second layer.
+- **Iron and The Rust:** iron further into the mine, a forge to make an iron pickaxe, and harder red rock past that with coal in it. Landings and an ore cart save the walk.
 - **Water:** one tank, underground pipes to taps and sprinklers, and rain that runs off roofs into gutters.
 
 ---

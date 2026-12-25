@@ -31,7 +31,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 | [Deeper cooking](superpowers/specs/2026-12-19-deeper-cooking-design.md) | Food that keeps, the fryer and the hotbox are built. The stove, freezer, frozen meals and microwave moved to The Café |
 | [Car parks](superpowers/specs/2026-12-17-car-parks-design.md) | Laying them out and lots of cars at once are built. The last two steps aren't |
 | [The tech tree](superpowers/specs/2026-12-21-tech-tree-design.md) | Built as Research, apart from the last step (phone shops, goods and recipes). The nine chapters' trees will replace it |
-| [Cut quality](superpowers/specs/2026-12-18-cut-quality-design.md) | Built, with a trial level bar that isn't saved |
+| [Cut quality](superpowers/specs/2026-12-18-cut-quality-design.md) | Built as a trial, with a level bar that isn't saved. It only shows when the game's run from the project folder, not in the download |
 
 ### Built
 

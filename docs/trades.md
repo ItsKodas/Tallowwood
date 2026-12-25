@@ -1,6 +1,6 @@
 # Tallowwood: The Trades
 
-*Rewritten on 25 December 2026. **There are no trades in the game yet.** The nearest thing is a level bar for chopping at the prep table, which is only a trial and isn't saved. How trades will work is being designed with the owner now, and this page will change to match.*
+*Rewritten on 25 December 2026. **There are no trades in the game yet.** The nearest thing is a trial level bar for chopping at the prep table. It isn't saved, and it isn't in the version people download. How trades will work is being designed with the owner now, and this page will change to match.*
 
 Anyone can do any job, and that won't change. Your trade is the one you go deep in, and it's where your name ends up.
 

@@ -33,7 +33,7 @@ Put up real rooms with floors, walls, doors, serving windows and roofs, and walk
 Traffic changes through the day and peaks at dusk. That's when you find out whether you made enough.
 
 [h2]Dig your own mine[/h2]
-Make a bronze pickaxe, take a cab to an old copper mine, break through the fallen rocks and dig wherever you like in the pitch dark. What you dig stays dug. Split the copper out of the rock, melt it, pour it yourself, and make better tools.
+Take a cab to an old copper mine, come back with a bronze pickaxe to break through the fallen rocks, then dig wherever you like in the pitch dark. What you dig stays dug. Split the copper out of the rock, melt it, pour it yourself, and make better tools.
 
 [h2]Go into town[/h2]
 Ride to Tallowwood with your mates for seeds, camp chairs, neon signs and odd finds, and have a yarn with the locals.
