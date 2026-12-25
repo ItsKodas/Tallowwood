@@ -239,41 +239,84 @@ const CORNERS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 
 # The best way between two cells, without the first: the shortest, straight or across corners, unless there's a path that's
 # not much further. goals are the cells that will do. null if there's no way.
 static func way(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> Variant:
-	if goals.has(from):
-		return []
-	if goals.is_empty():
-		return null
-	# Somewhere already looked all round without finding these, so there's no way to them.
-	var known: Variant = in_the_way.explored_from(from)
-	if known != null and not goals.keys().any(func(goal): return known.has(goal)):
-		return null
-	var came := {from: from}
-	var costs := {from: 0}
-	var by_cost: Array[Array] = [[from]]
-	var cost := 0
-	# Cheapest first. A step's never free, so no list grows while it's read.
-	while cost < by_cost.size():
-		for cell: Vector2i in by_cost[cost]:
-			if costs[cell] != cost:
-				continue
-			if goals.has(cell):
-				return _back_along(came, cell, from)
-			for side in SIDES + CORNERS:
-				var beside: Vector2i = cell + side
-				if not can_walk_on(beside) or not in_the_way.is_open_any(cell, beside):
+	var search := Search.new(from, goals, in_the_way)
+	search.look()
+	return search.found
+
+
+# Looking for the way, all at once or a bit each frame, as looking all over the land takes a while.
+class Search:
+	# The way once it's over, or null if there's none.
+	var found: Variant = null
+	var is_over := false
+	var _from: Vector2i
+	var _goals: Dictionary
+	var _in_the_way: Obstacles
+	var _came := {}
+	var _costs := {}
+	var _by_cost: Array[Array] = []
+	var _cost := 0
+
+
+	func _init(from: Vector2i, goals: Dictionary, in_the_way: Obstacles) -> void:
+		_from = from
+		_goals = goals
+		_in_the_way = in_the_way
+		_came = {from: from}
+		_costs = {from: 0}
+		_by_cost = [[from]]
+		if goals.has(from):
+			found = []
+			is_over = true
+		elif goals.is_empty():
+			is_over = true
+		else:
+			# Somewhere already looked all round without finding these, so there's no way to them.
+			var known: Variant = in_the_way.explored_from(from)
+			is_over = known != null and not goals.keys().any(func(goal): return known.has(goal))
+
+
+	# Goes on looking till it's over, or till this time (Time.get_ticks_usec). Gives whether it's over.
+	func look(until := 1 << 62) -> bool:
+		if is_over:
+			return true
+		var goals := _goals
+		var in_the_way := _in_the_way
+		var came := _came
+		var costs := _costs
+		var by_cost := _by_cost
+		var cost := _cost
+		var ways := SIDES + CORNERS
+		# Cheapest first. A step's never free, so no list grows while it's read.
+		while cost < by_cost.size():
+			for cell: Vector2i in by_cost[cost]:
+				if costs[cell] != cost:
 					continue
-				var each: Vector2i = ON_PATH if in_the_way.paths.has(beside) else OFF_PATH
-				var to := cost + (each.x if side.x == 0 or side.y == 0 else each.y)
-				if costs.has(beside) and costs[beside] <= to:
-					continue
-				costs[beside] = to
-				came[beside] = cell
-				while by_cost.size() <= to:
-					by_cost.append([])
-				by_cost[to].append(beside)
-		cost += 1
-	in_the_way.explored(came)
-	return null
+				if goals.has(cell):
+					found = Plot._back_along(came, cell, _from)
+					is_over = true
+					return true
+				for side in ways:
+					var beside: Vector2i = cell + side
+					var each: Vector2i = ON_PATH if in_the_way.paths.has(beside) else OFF_PATH
+					var to := cost + (each.x if side.x == 0 or side.y == 0 else each.y)
+					# Most have been got to already, which is quicker to tell than whether it's open.
+					if costs.has(beside) and costs[beside] <= to:
+						continue
+					if not Plot.can_walk_on(beside) or not in_the_way.is_open_any(cell, beside):
+						continue
+					costs[beside] = to
+					came[beside] = cell
+					while by_cost.size() <= to:
+						by_cost.append([])
+					by_cost[to].append(beside)
+			cost += 1
+			if Time.get_ticks_usec() >= until:
+				_cost = cost
+				return false
+		in_the_way.explored(came)
+		is_over = true
+		return true
 
 
 # A short way round, like way but never through avoid, and giving up after looking at most cells, so it's cheap to ask while

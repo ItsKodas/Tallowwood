@@ -40,10 +40,11 @@ const COUNTDOWN := "Stopping in %d s: move the mouse"
 # Bigger batches than this go along the rows, back and forth, rather than nearest first, which would take too long.
 const MOST_NEAREST := 64
 
-# What's in the way on the land, which may change when anything's built, taken down or moved.
-const _LAND_REASONS := [Homestead.CLEAR_IT, Homestead.NOT_CLEAR, Homestead.SOMEONE_THERE, Carpentry.FLOOR_FIRST,
-	Carpentry.WALLS_FIRST, Farming.GROWING, Carpentry.NO_FIRES, Carpentry.ON_A_FLOOR, Carpentry.MOVE_IT_FIRST,
-	Homestead.TOO_FAR, Homestead.BEHIND_WALL, Hung.NO_ROOF, Hung.NO_WALL, Hung.ROOF_FIRST, Hung.WALL_FIRST, Parking.GRAVEL_FIRST]
+# How far from a job, in tiles, something that's changed may have cleared the way for it: about as far as my character stands
+# from it, or a car space is long.
+const NEAR := 4
+# What waiting never changes. Everything else that's held up is tried again.
+const _FOR_GOOD := [Homestead.NONSENSE, Unlocks.LOCKED, Water.STAYS, Mailbox.STAYS]
 const _SHORT := {
 	Homestead.CLEAR_IT: "clear the land", Homestead.NOT_CLEAR: "something in the way", Homestead.SOMEONE_THERE: "someone there",
 	Carpentry.FLOOR_FIRST: "floor first", Carpentry.WALLS_FIRST: "walls first", Farming.GROWING: "crop growing",
@@ -205,8 +206,16 @@ static func land_why(state: Dictionary, job: Dictionary, spots: Array) -> String
 			if id != 0:
 				return Homestead.why_not_kept(state, state.wanted[id], spots)
 		TAKE_DOWN:
-			if state.get("in_spaces", {}).has(_build_at(state, job.place)):
+			var id := _build_at(state, job.place)
+			# Asphalt comes up from under anything.
+			if id == 0 or state.builds[id].what == Parking.ASPHALT:
+				return ""
+			if state.get("in_spaces", {}).has(id):
 				return Parking.PARKED_THERE
+			var why := Homestead.why_not_lift(state, id)
+			return why if why != "" or Things.is_pile(state.builds[id].what) else Homestead.why_not_empty(state, id)
+		TAKE_PIECE:
+			return Carpentry.why_not_take(state, job.place.at)
 	return ""
 
 
@@ -437,16 +446,17 @@ static func short_words(why: String) -> String:
 	return "can't do it"
 
 
+# Waiting on what I'm carrying or what's in storage, or on room to carry more.
 static func _is_goods(why: String) -> bool:
-	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some")
+	return why.begins_with("Needs ") or why.ends_with(" in storage too far away: carry some") or why in [Homestead.NO_ROOM, Homestead.NO_ROOM_YET]
 
 
 # Lets waiting jobs try again, but only while I'm in build mode. "goods": what's in my pockets changed (near is null) or
-# what's in the storage build near is; only jobs that storage is for wake. "land": something was built, taken down or
-# moved, or a parked car's gone, which may have cleared the way. "timer": every so often for what's in the way, but never
-# "Can't get there", so a parked truck can't send my character back and forth for ever. "look": only what land_why can see
-# from here.
-func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> void:
+# what's in the storage build near is; only jobs that storage is for wake. "land": everything else that's held up, or with
+# near only what's near those tiles, where something's changed, so a friend building somewhere else doesn't send my
+# character back and forth. spot is where I am: something changed there may be what was keeping me in. "look": only for
+# someone standing there, or a car parked there, which can be seen from here.
+func wake(state: Dictionary, kind: String, near: Variant, in_build: bool, spot := Vector2.INF) -> void:
 	if not in_build:
 		return
 	for job in list:
@@ -457,16 +467,33 @@ func wake(state: Dictionary, kind: String, near: Variant, in_build: bool) -> voi
 				if _is_goods(job.why) and (near == null or near in Homestead.storage_for(state, middle(state, job))):
 					job.why = ""
 			"land":
-				if job.why in _LAND_REASONS or job.why in [CANT_GET_THERE, Parking.PARKED_THERE]:
+				if _is_goods(job.why) or job.why in _FOR_GOOD:
+					continue
+				if near == null or is_near(state, job, near) or job.why == CANT_GET_THERE and near.has_point(Vector2i(spot.floor())):
 					_try_again(job)
 			"look":
 				if job.why == Homestead.SOMEONE_THERE and job.kind in [PIECE, WANT] or job.why == Parking.PARKED_THERE and job.kind == TAKE_DOWN:
 					_try_again(job)
-			# A move held up once the work's done, by someone where it lands, a seat in use or a parked car, tries
-			# again now and then, as a build with someone in the way does.
-			"timer":
-				if job.why in _LAND_REASONS or job.why == Parking.PARKED_THERE or job.kind == SHIFT and job.why != CANT_GET_THERE:
-					_try_again(job)
+
+
+static func is_near(state: Dictionary, job: Dictionary, tiles: Rect2i) -> bool:
+	match job.kind:
+		PIECE, TAKE_PIECE:
+			return tiles.intersects(tiles_of(job.place.at))
+		CLEAR_SOIL:
+			return tiles.has_point(job.place.cell)
+		SHIFT:
+			var move: Dictionary = state.get("moves", {}).get(job.place.move, {})
+			return not move.is_empty() and Shifts.ends_of(state, move).any(func(rect): return tiles.intersects(rect))
+	return tiles.intersects(Plot.area(job.place))
+
+
+# The tile a floor's on, or the two a wall's between.
+static func tiles_of(at: Vector2i) -> Rect2i:
+	if Edges.is_cell(at):
+		return Rect2i(Edges.cell_of(at), Vector2i.ONE)
+	var sides := Edges.sides(at)
+	return Rect2i(sides[0], sides[1] - sides[0] + Vector2i.ONE)
 
 
 # What's been held up tries again only once there's nothing else to do, so a long wait never pulls my character off other

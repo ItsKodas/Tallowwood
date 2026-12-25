@@ -5,8 +5,8 @@ extends RefCounted
 # and asking the host as each blow lands. Whether a job's done is read from the land. An answer only says why it can't be.
 # Only my own PC has one. In build mode it does the whole list. Out of it, only what's in the budget set as I left.
 
-# Every so often, jobs waiting on something in the way try again. Those my character has to walk back to wait twice as long
-# after each time, up to the most, till something's done or changes. What's seen from here is looked at every time.
+# Every so often, jobs that are held up try again, wherever they are. Those my character has to walk back to wait twice as
+# long after each time, up to the most, till a job's done. What's seen from here is looked at every time.
 const RETRY_SECONDS := 3.0
 const RETRY_MOST := 24.0
 # A car's still backing out as its space is given up, so what it was in the way of tries again this many times after.
@@ -14,6 +14,8 @@ const CAR_RETRIES := 3
 # Whether a job with cars parked in the way of it has its try at squeezing past them to come, or has had it.
 const TRYING := "trying"
 const TRIED := "tried"
+# How long planning a way may take out of one frame, in millionths of a second. A long one goes on over the next few.
+const PLANNING_USEC := 4000
 # How many jobs on the list are looked at in one frame to find one that can be done. The rest wait for the next.
 const LOOKS := 8
 # A job done in one blow waits this long for its answer before swinging again, in case the answer was lost.
@@ -30,6 +32,8 @@ const TURN_SPEED := 12.0
 const _ONE_BLOW := [Jobs.PIECE, Jobs.WANT, Jobs.TAKE_DOWN, Jobs.TAKE_PIECE, Jobs.CLEAR_SOIL]
 # The news that can mean a job's done. The rest never has the whole list looked over.
 const _ENDS := ["build", "wanted", "piece", "plans", "soil", "garden", "move_plan", "moved"]
+
+const _EVERYWHERE := Rect2i(0, -Plot.VERGE, Plot.SIZE.x, Plot.SIZE.y + Plot.VERGE)
 
 # How long my character reaches into storage before taking from it, and how long the host's given to say it's come.
 const FETCH_REACH := 0.4
@@ -52,6 +56,8 @@ var _blocked: Callable
 # The job I'm on, by its serial, or -1.
 var _serial := -1
 var _route: Route = null
+# The way there, while it's still being worked out.
+var _planning: Route.Planning = null
 var _is_there := false
 # How many times the walk's got stuck on this job.
 var _stuck := 0
@@ -70,7 +76,10 @@ var _heading: Variant = null
 var _until_look := RETRY_SECONDS
 var _until_retry := RETRY_SECONDS
 var _retry_every := RETRY_SECONDS
-var _car_retries := 0
+# {tiles: how many more tries} for the spaces cars have just left.
+var _leaving := {}
+# {id: tiles} for everything built and planned, as news of something going doesn't say where it was. null till it's wanted.
+var _tiles: Variant = null
 # Where everyone else is standing. Main sets it.
 var others := func() -> Array: return []
 # What's in the way with the parked cars in it too (_around), and what it was made from. null once a car's come or gone.
@@ -139,6 +148,11 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	_is_paused = false
 	var state: Dictionary = _session.state
 	var me: String = _session.me
+	if _tiles == null:
+		_tiles = {}
+		for all in [state.get("builds", {}), state.get("wanted", {})]:
+			for id: int in all:
+				_tiles[id] = Plot.area(all[id])
 	var person: Dictionary = state.get("people", {}).get(me, {})
 	if person.is_empty() or person.get("asleep", false) or Rescue.is_out(person):
 		_stop()
@@ -163,12 +177,16 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 	if _until_look <= 0.0:
 		_until_look = RETRY_SECONDS
 		jobs.wake(state, "look", null, in_build)
+		for tiles: Rect2i in _leaving.keys():
+			jobs.wake(state, "land", tiles, in_build, _body.spot)
+			_leaving[tiles] -= 1
+			if _leaving[tiles] <= 0:
+				_leaving.erase(tiles)
 	_until_retry -= seconds
 	if _until_retry <= 0.0:
-		_retry_every = RETRY_SECONDS if _car_retries > 0 else minf(_retry_every * 2.0, RETRY_MOST)
+		_retry_every = minf(_retry_every * 2.0, RETRY_MOST)
 		_until_retry = _retry_every
-		jobs.wake(state, "land" if _car_retries > 0 else "timer", null, in_build)
-		_car_retries = maxi(_car_retries - 1, 0)
+		jobs.wake(state, "land", null, in_build)
 	_step_landing(state, me, seconds, in_build)
 	if not _fetch.is_empty():
 		_step_fetch(state, me, seconds)
@@ -181,8 +199,6 @@ func _step_jobs(seconds: float, in_build: bool) -> void:
 		return
 	if job.serial != _serial:
 		_start(state, job)
-		if _serial != job.serial:
-			return
 	if not _is_there:
 		_walk(state, job, seconds)
 		return
@@ -320,21 +336,21 @@ func heard(change: Dictionary, in_build: bool) -> void:
 		_swing = 0.0
 		_closer.erase(_serial)
 		_find_way(state, job, _goals(state, job))
+	for tiles in _changed_tiles(change):
+		jobs.wake(state, "land", tiles, in_build, _body.spot)
 	match change.get("do", ""):
-		"piece", "wild", "plans", "roof", "unroof", "door", "soil", "garden", "wanted":
-			jobs.wake(state, "land", null, in_build)
 		"build":
-			jobs.wake(state, "land", null, in_build)
 			if change.build != null and change.build.has("slots"):
 				jobs.wake(state, "goods", change.id, in_build)
 		"in_space":
 			_with_cars = null
 			if change.car.is_empty():
+				var tiles: Rect2i = _EVERYWHERE if change.space == 0 or _tiles == null else _tiles.get(change.space, Rect2i()).grow(Jobs.NEAR)
 				for one in jobs.list:
-					one.erase("squeeze")
-				jobs.wake(state, "land", null, in_build)
-				_retry_soon()
-				_car_retries = CAR_RETRIES
+					if Jobs.is_near(state, one, tiles):
+						one.erase("squeeze")
+				jobs.wake(state, "land", tiles, in_build, _body.spot)
+				_leaving[tiles] = CAR_RETRIES
 		"person":
 			if change.name == _session.me:
 				var person: Dictionary = change.get("person", {})
@@ -344,6 +360,8 @@ func heard(change: Dictionary, in_build: bool) -> void:
 					jobs.wake(state, "goods", null, in_build)
 		# Someone's swung at it: whatever it was waiting for, my job at it tries again.
 		"move_plan":
+			if change.move == null:
+				_retry_soon()
 			if in_build:
 				for one in jobs.list:
 					if one.kind == Jobs.SHIFT and one.place.move == change.id:
@@ -360,6 +378,8 @@ func take_over() -> void:
 func forget() -> void:
 	_has_taken_up = false
 	_with_cars = null
+	_leaving.clear()
+	_tiles = null
 	_carried = 0
 	jobs.clear()
 	_batches.clear()
@@ -378,6 +398,43 @@ func is_working() -> bool:
 # {serial: words} for the job my character's on, for the job sheet.
 func doing() -> Dictionary:
 	return {_serial: _doing} if _serial >= 0 and _doing != "" else {}
+
+
+# The tiles near what's changed, where something held up may be able to go on: near where it was and near where it is now.
+# When only what's in a build changed, that's just the build itself.
+func _changed_tiles(change: Dictionary) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	match change.get("do", ""):
+		"build", "wanted":
+			if _tiles == null:
+				return out
+			var now: Variant = change.build if change.do == "build" else change.want
+			var was: Rect2i = _tiles.get(change.id, Rect2i())
+			var tiles := Rect2i() if now == null else Plot.area(now)
+			if tiles == was:
+				return [was] as Array[Rect2i]
+			if now == null:
+				_tiles.erase(change.id)
+			else:
+				_tiles[change.id] = tiles
+			for one in [was, tiles]:
+				if one.has_area():
+					out.append(one.grow(Jobs.NEAR))
+		"piece", "door":
+			out.append(Jobs.tiles_of(change.at).grow(Jobs.NEAR))
+		"plans":
+			out.append(_all_round(change.list.map(Jobs.tiles_of)))
+		"wild", "soil":
+			out.append(Rect2i(change.cell, Vector2i.ONE).grow(Jobs.NEAR))
+		"garden":
+			out.append(_all_round(change.soil.keys().map(func(cell): return Rect2i(cell, Vector2i.ONE))))
+		"roof", "unroof":
+			out.append(_all_round(change.cells.map(func(cell): return Rect2i(cell, Vector2i.ONE))))
+	return out
+
+
+static func _all_round(some: Array) -> Rect2i:
+	return Rect2i() if some.is_empty() else some.reduce(func(all, one): return all.merge(one)).grow(Jobs.NEAR)
 
 
 func _retry_soon() -> void:
@@ -402,11 +459,12 @@ func _around() -> Obstacles:
 	return _with_cars
 
 
-# The way to any of these. With a car parked right by me I may have to squeeze out past it, so then the cars don't count.
-func _way_to(goals: Dictionary, job: Dictionary) -> Route:
+# What's in the way of getting to this job. With a car parked right by me I may have to squeeze out past it, so then the
+# cars don't count.
+func _around_for(job: Dictionary) -> Obstacles:
 	var around := _around()
 	var is_tight: bool = job.get("squeeze", "") == TRYING or around.car_covered.has(Vector2i(_body.spot.floor()))
-	return Route.find(_body.spot, goals, _blocked.call() if is_tight else around)
+	return _blocked.call() if is_tight else around
 
 
 # No way there. With cars parked about, there may still be room to squeeze between them, so that's tried once everything
@@ -467,11 +525,7 @@ func _start_fetch(state: Dictionary, me: String, job: Dictionary, in_build: bool
 	_doing = Jobs.FETCHING % Things.ITEMS[errand.item].name.to_lower()
 	_is_there = errand.goals.has(Vector2i(_body.spot.floor()))
 	if not _is_there:
-		_route = Route.find(_body.spot, errand.goals, _blocked.call())
-		if _route == null:
-			_fetch = {}
-			_let_go()
-			return false
+		_planning = Route.Planning.new(_body.spot, errand.goals, _blocked.call())
 	return true
 
 
@@ -483,15 +537,21 @@ func _step_fetch(state: Dictionary, me: String, seconds: float) -> void:
 	if not _is_there:
 		_body.work = ""
 		var blocked: Obstacles = _blocked.call()
+		if _planning != null:
+			if not _planning.look(Time.get_ticks_usec() + PLANNING_USEC):
+				return
+			_route = _planning.route
+			_planning = null
+			if _route == null:
+				_end_fetch()
+				return
 		_body.spot = _route.step(_body.spot, seconds, blocked)
 		_body.facing = _route.facing
 		if _route.is_there():
 			_route = null
 			_is_there = true
 		elif _route.is_stuck():
-			_route = Route.find(_body.spot, _fetch.goals, blocked)
-			if _route == null:
-				_end_fetch()
+			_planning = Route.Planning.new(_body.spot, _fetch.goals, blocked)
 		return
 	var middle := Plot.middle_of(build)
 	_body.facing = (middle - _body.spot).angle()
@@ -539,10 +599,10 @@ func _end_fetch() -> void:
 
 func _start(state: Dictionary, job: Dictionary) -> void:
 	_let_go()
-	job.erase("later")
 	_serial = job.serial
 	_find_way(state, job, _goals(state, job))
-	if _serial == job.serial:
+	# Otherwise it's told once there's a way there.
+	if _planning == null:
 		_head_for(state, job)
 
 
@@ -554,6 +614,7 @@ func _goals(state: Dictionary, job: Dictionary) -> Dictionary:
 
 func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 	_route = null
+	_planning = null
 	var cell := Vector2i(_body.spot.floor())
 	_is_there = goals.has(cell)
 	# At a planned move, somewhere in the tile isn't enough: right by where it lands, my character's in its way.
@@ -564,9 +625,27 @@ func _find_way(state: Dictionary, job: Dictionary, goals: Dictionary) -> void:
 		return
 	if _is_there:
 		return
-	_route = _way_to(goals, job)
-	if _route == null:
+	_planning = Route.Planning.new(_body.spot, goals, _around_for(job))
+
+
+# Goes on planning the way there, and gives whether there is one to walk yet.
+func _has_way(state: Dictionary, job: Dictionary) -> bool:
+	if _planning == null:
+		return true
+	if not _planning.look(Time.get_ticks_usec() + PLANNING_USEC):
+		return false
+	var found := _planning
+	_planning = null
+	_route = found.route
+	if _route != null:
+		_head_for(state, job)
+		return true
+	# Something may have opened up while it was looking.
+	if found.blocked != _around_for(job):
+		_find_way(state, job, _goals(state, job))
+	else:
 		_no_way(job)
+	return false
 
 
 # Too far, or there's a wall in the way, from where it's standing: once, it tries from somewhere closer.
@@ -588,6 +667,8 @@ func _walk_closer(state: Dictionary, job: Dictionary, why: String) -> void:
 func _walk(state: Dictionary, job: Dictionary, seconds: float) -> void:
 	_doing = Jobs.WALKING
 	_body.work = ""
+	if not _has_way(state, job):
+		return
 	var blocked: Obstacles = _blocked.call()
 	_body.spot = _route.step(_body.spot, seconds, blocked)
 	_body.facing = _route.facing
@@ -687,6 +768,7 @@ func _let_go() -> void:
 		_body.work = ""
 	_serial = -1
 	_route = null
+	_planning = null
 	_is_there = false
 	_stuck = 0
 	_swing = 0.0

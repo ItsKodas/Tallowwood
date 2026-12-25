@@ -112,8 +112,18 @@ static func way_in(here: Vector2, blocked: Obstacles) -> Array[Vector2]:
 
 
 static func _is_clear(from: Vector2, to: Vector2, blocked: Obstacles) -> bool:
+	return range(PARTS).all(func(part): return is_part_clear(from, to, blocked, part))
+
+
+# The same for one part of it: every eighth spot along the way, starting from this one. The first part finds most of what's in
+# the way, much sooner than looking at every spot in turn.
+const PARTS := 8
+static func is_part_clear(from: Vector2, to: Vector2, blocked: Obstacles, part: int) -> bool:
 	var steps := ceili(from.distance_to(to) / 0.1)
-	return range(steps + 1).all(func(i): return Walking.is_free(from.lerp(to, float(i) / steps), blocked))
+	for i in range(part, steps + 1, PARTS):
+		if not Walking.is_free(from.lerp(to, float(i) / steps), blocked):
+			return false
+	return true
 
 
 # Names worth a go, for someone called this.

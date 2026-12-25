@@ -2428,6 +2428,20 @@ static func why_not_touch_seat(in_state: Dictionary, id: int) -> String:
 	return SITTING if in_state.people.values().any(func(person): return person.get("seat", {}).get("id", 0) == id) else ""
 
 
+# Why something can't be taken down yet for what's in it or who's on it, or "".
+static func why_not_empty(in_state: Dictionary, id: int) -> String:
+	var build: Dictionary = in_state.builds[id]
+	if build.has("slots") and not Bag.is_empty(build.slots):
+		return NOT_EMPTY
+	if Bin.has_good(build):
+		return BIN_NOT_EMPTY
+	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
+		return NOT_EMPTY
+	if build.what == "oven" and not build.get("tray", {}).is_empty():
+		return NOT_EMPTY
+	return why_not_touch_seat(in_state, id)
+
+
 # to is where, from where().
 static func why_not_move(in_state: Dictionary, id: int, to: Dictionary, spots: Array) -> String:
 	var build: Dictionary = in_state.builds[id]
@@ -2470,15 +2484,7 @@ func _take_down(name: String, id: int) -> String:
 		return lifted
 	if Things.is_pile(build.what):
 		return _fetch(name, id, 0, Things.STACK)
-	if build.has("slots") and not Bag.is_empty(build.slots):
-		return NOT_EMPTY
-	if Bin.has_good(build):
-		return BIN_NOT_EMPTY
-	if build.what == "fryer" and (not build.get("basket", {}).is_empty() or build.get("hanging", {}).get("count", 0) > 0):
-		return NOT_EMPTY
-	if build.what == "oven" and not build.get("tray", {}).is_empty():
-		return NOT_EMPTY
-	var used := why_not_touch_seat(state, id)
+	var used := why_not_empty(state, id)
 	if used != "":
 		return used
 	var riders: Array[int] = []
