@@ -242,6 +242,8 @@ var _until_deliveries := 0.0
 var guide_card := GuideCard.new()
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
+# What takes the food I'm holding.
+var serve_pulse := ServePulse.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
@@ -711,6 +713,9 @@ func _process(delta: float) -> void:
 		_orders_are_old = false
 		_orders_shown = orders_shown
 		orders_list.refresh(state, orders_shown)
+	# After the guide's marks, as it leaves alone what they point at.
+	serve_pulse.step(delta, orders_shown and panel == null and hands.mode == "" and around.showing == "" and not around.has_menu() \
+		and not folks.is_asleep() and not folks.is_away() and not Larks.is_busy(state, Session.me) and not _my_eyes.is_shown())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(moves)
@@ -911,6 +916,11 @@ func highway() -> Highway:
 
 func sounds() -> Sounds:
 	return _sounds
+
+
+# How a build's drawn at the stop, or null.
+func shape_of(id: int) -> MeshInstance3D:
+	return _builds.shape_of(id)
 
 
 func show_title(is_up: bool) -> void:
