@@ -1,6 +1,6 @@
 # Trades, regulars and big nights
 
-**Status: approved by the owner on 25 December 2026** ("I approve it"). Steps 0 and 1a are built. It was written from a talk with the owner, read by
+**Status: approved by the owner on 25 December 2026** ("I approve it"). Steps 0, 1a and 1b are built. It was written from a talk with the owner, read by
 a builder check and three reviewers, rewritten, and checked again by two more. *(owner)* marks what the owner said or chose before
 that. *(my call)* marks what I filled in. Every number not marked *(owner)* is my call, to be tuned by playing.
 

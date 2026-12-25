@@ -47,6 +47,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Some rules work things out instead of saving or sending them. `Weather` comes from the land's number and the day.
   `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` and `Names` come from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
+- **Who comes back.** `FamiliarFaces` has the rules and `state.faces`: what each one drives, who they know and for what, what
+  they've had and when they're due. On the host `Regulars` (`home.comers`) puts one in place of a new car that already wanted the
+  same thing (`take_place`), so what the stop earns doesn't change, and settles who's remembered as each customer leaves (`left`).
+  `state.last_on` is when each player last played, in real seconds, and `state.missed` what people had of theirs since, which
+  `MissedCard` shows them when they join. `Faces` is something else: it draws people's portraits.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those
   systems. `Paddocks` is fields, called that because the view's `Fields` draws the soil. `Shifting` is planned moves.
 - **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only

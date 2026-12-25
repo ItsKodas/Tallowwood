@@ -163,3 +163,22 @@ One line a visit when they pay, the first row that fits, and maybe one as they o
 - [ ] Two windows on the side monitor from a 0.16.0 save: a regular comes back in the same car on both PCs, says a name, and Jo gets the card on joining midway. Take pictures.
 - [ ] Fresh reviewers of the branch: one for the code, saves and multiplayer, one for feel, fairness and balance. Check what they claim, fix, and have the fixes checked.
 - [ ] Update `docs/README.md`, the code map, Parts 2 and 3 of the game plan and the design's status. Delete the `zz_` files, merge into local main, import there, and report.
+
+## Changed by the reviews of what was built
+
+- A friend who's stopped playing brings in nobody new. Benches they'd left behind were giving them more every day.
+- Three days overdue, a regular comes for anything they could have, and after ten they stop taking up room. A stall that became a
+  restaurant used to keep its old regulars for good, never seen, with no room for new ones.
+- A new car never gets a number somebody known already has.
+- When food's as fresh, a regular gets it from the friend they know best. Everyone else's still takes turns.
+- They say who they are on their second visit, so they can be told from strangers.
+- They can say it's their usual at an honesty box, and it takes having had it three times.
+- "Back in my spot" went, as it might be another seat, and a line that ranked one friend's food against another's was changed.
+
+## Left as it is
+
+- A friend who's away can lose some who'd only just got to know them, once those know somebody who's playing as well. Settle this before
+  written regulars count on who knows whom best.
+- Mining, hauling, chopping, and building anything but seats bring nobody in yet.
+- A regular having their usual isn't swayed by a menu board.
+- An hour's play gets to "back again". A name usually takes about two hours, and "the usual" a second evening.
