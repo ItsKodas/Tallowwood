@@ -1,6 +1,6 @@
 # The Steam page
 
-*Written 25 December 2026, for Tallowwood's early access page (app 5902640). **This is a draft for the owner. The live page still has the words from 17 December.***
+*Written 25 December 2026, for Tallowwood's early access page (app 5902640). **These words were saved to the store page on 25 December, with the owner's yes.** The page was still waiting for Valve's review that day, so nobody could see it yet.*
 
 Everything under "About this game" and "What is the current state" has to be true of the version people can play on Steam. This is true of 0.16.0. The end of this page has what to change when the next version comes out.
 
@@ -51,13 +51,11 @@ Gum forest beside the highway, warm light in the windows, rain on the roof, and 
 
 > Tallowwood is made for playing with friends, and the only way to find out what's fun for a group is to have groups playing it. Early access lets me build it alongside the people playing it: what keeps a crew coming back, what gets boring, what breaks with five people on one plot. I'd rather learn that from real crews than guess on my own.
 
-*The same as now.*
-
 **Approximately how long will it be in early access?**
 
 > At least two years. There's a lot I'd like to add, and it depends on what players find and how big each piece turns out to be. I'm one person, so I can't give you an end date, but I'll keep this page up to date as it goes.
 
-*Was "Roughly one to two years". The plan's a lot bigger than it was on 17 December, so I'd change it. The owner's call.*
+*It said "Roughly one to two years" until 25 December 2026. The plan's a lot bigger now.*
 
 **How is the full version planned to differ?**
 
@@ -71,13 +69,11 @@ Gum forest beside the highway, warm light in the windows, rain on the roof, and 
 
 > I plan to raise the price gradually as bigger pieces land.
 
-*The live one is about the same. It shouldn't say early access will be the cheapest, as one sale would make that untrue.*
+*Don't say early access will be the cheapest, as one sale would make that untrue.*
 
 **How are you planning on involving the community?**
 
 > Every update comes with notes on what changed, and I read the Steam discussions and reviews. What players say there shapes what I work on next, especially from crews playing together, since that's what the game is for. I'll keep an eye on bug reports there too.
-
-*The same as now.*
 
 ## Before 1 February 2027
 
@@ -101,5 +97,6 @@ Only once Steam has it:
 ## What's on the page that isn't words
 
 - **Pictures** are made by the scripts in `branding/steam/`.
+- **The game build** was approved by Valve by 25 December.
 - **Tags, genres and system requirements** haven't been changed since 17 December.
 - **The price** is staged at $5, in whole numbers for every currency, and starts when the game's released.
