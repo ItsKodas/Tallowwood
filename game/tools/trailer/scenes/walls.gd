@@ -19,7 +19,7 @@ const DOES := {
 	"Jo": [[0.0, Vector2(48.2, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(47.3, 4.9), PI, "", "hammer"], [4.0, Vector2(48.6, 2.2), PI / 2.0, "", "hammer"]],
 	"Bec": [[0.0, Vector2(50.8, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(51.7, 4.9), 0.0, "", "hammer"], [4.0, Vector2(50.6, 2.2), PI / 2.0, "", "hammer"]],
 	"Sam": [[0.0, Vector2(44.6, 3.6), 0.0, "planks", ""], [0.4, Vector2(53.9, 2.2), PI / 2.0, "planks", ""], [6.0, Vector2(54.0, 4.6), PI, "", "hammer"]],
-	"Tom": [[0.0, Vector2(43.2, 3.6), 0.0, "planks", ""], [3.0, Vector2(45.0, 3.6), 0.0, "planks", ""], [5.0, Vector2(45.0, 4.4), 0.0, "", "hammer"]],
+	"Tom": [[0.0, Vector2(43.2, 3.6), 0.0, "planks", ""], [3.0, Vector2(45.0, 3.6), 0.0, "planks", ""], [4.6, Vector2(46.4, 2.2), PI / 2.0, "", "hammer"]],
 }
 
 var _todo := []

@@ -24,5 +24,5 @@ func step(stage, into: float, _length: float) -> void:
 func _pose(stage, into: float) -> void:
 	stage.mate("Bec", Vector2(46.5 + into * 0.5, 13.5), PI / 2.0, "watering_can", "")
 	stage.mate("Tom", Vector2(52.5, 18.0 - into * 1.2), -PI / 2.0, "potatoes", "")
-	stage.mate("Sam", Vector2(50.4 + into * 1.1, 13.5), 0.0, "pumpkins", "")
+	stage.mate("Sam", Vector2(50.2 + into * 0.6, 13.5), 0.0, "pumpkins", "")
 	stage.mate("Jo", Vector2(46.3, 19.5), PI / 2.0, "wheat", "")

@@ -39,4 +39,4 @@ func _pose(stage) -> void:
 	stage.mate("Tom", Vector2(12.0, 7.4), PI / 2.0, "", "bellows")
 	stage.mate("Jo", Vector2(14.5, 7.4), PI / 2.0, "", "mallet")
 	stage.mate("Bec", Vector2(9.0, 7.4), PI / 2.0, "", "spanner")
-	stage.mate("Sam", Vector2(18.6 - _into * 1.1, 5.2), PI, "copper_bars", "")
+	stage.mate("Sam", Vector2(18.6 - _into * 1.1, 7.6), PI, "copper_bars", "")

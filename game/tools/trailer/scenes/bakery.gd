@@ -25,8 +25,7 @@ func setup(stage) -> void:
 	stage.put("lantern", Vector2i(53, 1))
 	for counter: int in Place.all_of("counter"):
 		Session.world.set_build(counter, {"till": Tills.only([SELLS])})
-	for x: int in [48, 51]:
-		stage.put("hanging_lamp", Vector2i(x, 5))
+	stage.put("hanging_lamp", Vector2i(51, 5))
 	_pose(stage, 0.0)
 	Place.run_on(stage, HOUR, 60.0, 21, 0.0, _send)
 	for i in 2:
