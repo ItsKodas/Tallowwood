@@ -242,6 +242,8 @@ var _until_deliveries := 0.0
 var guide_card := GuideCard.new()
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
+# What takes the food I'm holding.
+var serve_pulse := ServePulse.new(self)
 var _music_button: MusicButton
 var _shots := Node.new()
 var _night := ColorRect.new()
@@ -342,10 +344,10 @@ func _ready() -> void:
 	add_child(build_mode)
 	tray.picked.connect(build_mode.pick.bind(false))
 	tray.piece_picked.connect(build_mode.pick.bind(true))
-	# A chip clicked for the shape I'm drawing changes it in my hand as well, as Tab does.
+	# A chip clicked for the shape I'm drawing, or the road I'm placing, changes it in my hand as well, as Tab does.
 	tray.kind_chosen.connect(func(piece: String):
-		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
-			hands.swap_piece(piece))
+		if hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(hands.what).has(piece):
+			hands.swap_kind(piece))
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
@@ -713,6 +715,10 @@ func _process(delta: float) -> void:
 		_orders_are_old = false
 		_orders_shown = orders_shown
 		orders_list.refresh(state, orders_shown)
+	# After the guide's marks, as it leaves alone what they point at.
+	serve_pulse.step(delta, orders_shown and panel == null and hands.mode == "" and _picking_post == "" \
+		and around.showing == "" and not around.has_menu() and not folks.is_asleep() and not folks.is_away() \
+		and not Larks.is_busy(state, Session.me) and not _my_eyes.is_shown())
 	if _wheel != null:
 		_wheel.point(_pointer)
 	_darken(moves)
@@ -913,6 +919,11 @@ func highway() -> Highway:
 
 func sounds() -> Sounds:
 	return _sounds
+
+
+# How a build's drawn at the stop, or null.
+func shape_of(id: int) -> MeshInstance3D:
+	return _builds.shape_of(id)
 
 
 func show_title(is_up: bool) -> void:
@@ -3726,7 +3737,7 @@ func _holding() -> String:
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [Keys.part("turn"), {"words": "Opens another way"}]
-	if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).size() > 1:
+	if hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(hands.what).size() > 1:
 		return [Keys.part("next_kind"), {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []

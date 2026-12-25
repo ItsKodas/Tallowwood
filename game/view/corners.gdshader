@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
+// So the edge round what takes the food I'm holding (serve_edge.gdshader) stays off them.
+stencil_mode write, compare_always, 1;
 
 // The corner marks round a tile, a build or a box. The mark's stretched to go round it, and this puts the corners back to
 // one size, so round a big box they're no fatter than round a tile. Round anything smaller than a tile they shrink with it.

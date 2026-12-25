@@ -49,6 +49,7 @@ static func steps(screen: PixelScreen, sky: SkyLight, wild: WildLand, fields: Fi
 		screen.world.add_child(spark))
 	out.append(func():
 		builds.show_all(built)
+		builds.shape_of(0).material_overlay = ServePulse.paint(true)
 		builds.visible = true
 		houses.show_all(_house())
 		houses.rain = Vector2.ONE
