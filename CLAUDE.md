@@ -1,8 +1,12 @@
-# Plan Ahead
+# Tallowwood
 
-A co-op truck-stop tycoon for the owner and their friends to get lost in. Solo play is supported.
+A co-op Australian truck-stop game for the owner and their friends to get lost in. Solo play is supported. The folder is still called Plan Ahead, its first working name.
 
-The design lives in `docs/game-plan.md`. Read it before proposing or building anything. Part 1 holds the owner's decisions; don't change them without asking. The owner approved the plan on 14 December 2026. Parts 2 to 5 are the direction and change with what testing teaches us. The current build plan is in `docs/superpowers/plans/`. Agents' notes are in `docs/brainstorm/` and `docs/critique/`.
+The design lives in `docs/game-plan.md`. Read it before proposing or building anything. Part 1 holds the owner's decisions; don't change them without asking. Part 2 is what's in the game now. Part 3 is where it's going, and changes with what testing teaches us. If something you're planning would explain the story behind the town, the mine or their people, ask the owner first.
+
+`docs/README.md` lists every design and whether it's built. `docs/code-map.md` explains the code. Agents' early notes in `docs/brainstorm/`, `docs/critique/` and `docs/professions/` are history, not the current plan.
+
+**Keep them true.** When a piece is merged, update `docs/README.md`, the code map, and Parts 2 and 3 of the game plan if it changes them. When something is released, also update the website (`website/README.md`) and check the Steam page (`docs/steam-page.md`).
 
 ## Everything gets reviewed
 
@@ -10,7 +14,7 @@ The owner's rule: everything is run by critics and reviewers before it counts as
 
 Reviewers check whether it is:
 
-- **Out of scope:** does it belong in the current milestone, and can a small project finish it?
+- **Out of scope:** does it belong in the chapter being worked on, and can a small project finish it?
 - **Unbalanced:** does one strategy, job or recipe win every time? Recompute the numbers.
 - **A bad idea:** would it make friends lose track of time together? Who ends up bored or left behind?
 - **Too close to another game:** name the games it resembles and what makes ours different. Shared genre ideas are fine; copying a game's specific expression is not.

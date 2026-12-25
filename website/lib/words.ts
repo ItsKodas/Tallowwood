@@ -75,7 +75,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "Next update",
-    intro: "This is what I'm making next.",
+    intro: "This is built, and comes with the next version.",
     list: [
       ["Cosier buildings", "Thicker walls, deeper roofs and a chimney over the oven."],
       ["Real roads", "Gravel first, then asphalt with painted lines, joined up to the highway."],
@@ -95,20 +95,25 @@ export const road = (steam: OnSteam): readonly Stop[] => [
   },
   {
     sign: "After that",
-    intro: "More to do with what you dig up, and the first full shop.",
+    intro: "More reasons to play it with your mates, and the start of the second chapter.",
     list: [
-      ["Blacksmithing", "Steel from old truck springs and rail, and a trade of its own."],
-      ["A proper café", "A full shop of its own, regulars with stories to tell, and big nights that take the whole crew."],
+      ["A trade each", "Get known for your baking, your garden or your roofs. Anyone can still do any job."],
+      ["Regulars", "Drivers who come back, learn your names and know who made the pie."],
+      ["Big nights", "Ones you choose to take on, that need the whole crew."],
+      ["The Paddock", "Chooks, cows and a dog to round them up, and more land to put them on."],
     ],
   },
   {
     sign: "Down the road",
-    intro: "Where I'd like it to end up. These are a long way off and could change.",
+    intro: "The plan is nine chapters, each with a tree of things to research. What's in the game now is about the size of the first. The rest are a long way off and could change, and the Research page has every step.",
     list: [
-      ["A servo", "Fuel out the front and a hotbox full of pies inside."],
-      ["A garage", "Fix what breaks down out on the highway."],
-      ["A pub", "Meals, regulars and somewhere for the truckies to stop for the night."],
-      ["Full seasons", "Storms, the wet, the mild and the dry, each with its own crowd on the road."],
+      ["The Café", "Coffee, cakes and a dining room."],
+      ["The General Store", "Groceries, clothes, gifts and gold rings, a lot of it made by you."],
+      ["The Servo", "Fuel out the front, a hotbox full of pies and your own radio station."],
+      ["The Garage", "Fix what breaks down out on the highway, and get an old ute going."],
+      ["The Pub", "Meals, music, trivia and a few beds out the back."],
+      ["The Motel", "Somewhere for everyone to stay, and trips to the coast."],
+      ["The Cannery", "Your own food in tins, sent all over the state."],
     ],
   },
 ];

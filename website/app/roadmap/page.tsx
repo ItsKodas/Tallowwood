@@ -5,7 +5,7 @@ import { onSteam } from "@/lib/steam";
 import { sharing } from "@/lib/site";
 import { road } from "@/lib/words";
 
-const description = "What's in Tallowwood now and what's coming next: a copper mine, smelting, blacksmithing, a servo, a pub, and early access on Steam.";
+const description = "What's in Tallowwood now and what's coming next: regulars and big nights, nine chapters from a roadside stall to a cannery, and early access on Steam.";
 
 export const metadata: Metadata = {
   title: "Roadmap",

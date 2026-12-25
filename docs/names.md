@@ -1,5 +1,7 @@
 # Name ideas
 
+***Decided:** the game is called **Tallowwood**, chosen by the owner on 17 December 2026 after a local gum tree. This page is kept as history.*
+
 *14 December 2026. A brainstorm to pick from, not a decision.*
 
 **In short:** the favorite is **Welcome to Nearly**. The runner-up is **Half Past Pie**. The risky one is **Save Some for Kevin**. One popular earlier idea, **Two Honks**, has a problem you should know about before getting attached to it (see the table).
