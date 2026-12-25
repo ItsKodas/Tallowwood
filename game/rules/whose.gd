@@ -8,19 +8,30 @@ extends RefCounted
 
 const STAFF := "staff:"
 
-# What drivers say to thank someone: for what they made (one is for one of something that isn't hot, warm for what's hot or
-# baked), grew or served, and for a seat they built. {by} is their name.
+# What drivers say to thank someone, {by} being their name. made and grew are about them and the ones with _self are to them, when
+# it's them who handed it over. one is for a single thing that isn't hot, warm for what's hot or just baked, lots for more than one,
+# and fresh for a crop just picked. served is to whoever handed it over, and took about whoever took the order. The last are for
+# seats they built, with seat for any of those.
 const LINES := {
-	"made": ["This is {by}'s work, isn't it? Beauty.", "Tell {by} good on 'em.", "I can pick {by}'s cooking anywhere."],
+	"made": ["This is {by}'s work, isn't it? Beauty.", "Tell {by} good on 'em.", "{by} made this? Good stuff.", "Compliments to {by}, eh?"],
 	"one": ["Is this one of {by}'s?"],
 	"warm": ["Tell {by} it smells unreal."],
-	"grew": ["{by} grew this lot? Looks a treat.", "Straight out of {by}'s garden, eh?", "You can tell {by} looks after that garden."],
-	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me."],
+	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
+	"warm_self": ["That smells unreal, {by}."],
+	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
+	"lots": ["{by} grew this lot? Looks a treat."],
+	"fresh": ["Straight out of {by}'s garden, eh?"],
+	"grew_self": ["Grew it yourself, {by}? Good on you.", "You've got a green thumb, {by}.", "That's a good garden you've got, {by}."],
+	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}."],
+	"took": ["{by} at the till looked after me.", "Say thanks to {by} at the till for me."],
+	"seat": ["Good spot for a feed. Tell {by} thanks.", "Good seat, this. Cheers to {by}."],
 	"bench": ["{by} knocked this bench together? Comfy."],
 	"log_bench": ["{by} made the log seat? Good spot for it."],
 	"stump": ["A stump to sit on. Nice one, {by}."],
 	"picnic_table": ["{by} built this table? Solid as."],
 }
+# The seats there's something to say about.
+const SEATS := ["bench", "log_bench", "stump", "picnic_table"]
 
 
 # The id of whoever goes by this name here, or "" for nobody known. A name that's a player's and staff's is the player's.
@@ -86,12 +97,24 @@ static func drop_bad(state: Dictionary) -> void:
 					state[field][key] = all[key]
 
 
-# One of LINES for how they helped (made, grew or served, or the seat they built), with their name in.
-static func line(how: String, item: String, many: int, by: String, luck: RandomNumberGenerator) -> String:
-	var lines: Array = LINES.get(how, []).duplicate()
-	if how == "made":
-		if many == 1 and not Dishes.is_hot(item):
-			lines.append_array(LINES.one)
-		if Dishes.is_hot(item) or Baking.is_home(item):
-			lines.append_array(LINES.warm)
-	return "" if lines.is_empty() else lines[luck.randi() % lines.size()].replace("{by}", by)
+# What could be said for one of a customer's thanks (see Thanks.sold), before their name's in it. is_to_them is whether they're the
+# one being spoken to.
+static func lines_for(one: Dictionary, is_to_them: bool) -> Array:
+	var kinds: Array = [one.how + "_self" if is_to_them and LINES.has(one.how + "_self") else one.how]
+	match one.how:
+		"made":
+			var is_warm: bool = Dishes.is_hot(one.item) or Baking.is_home(one.item) and one.is_fresh
+			if is_warm:
+				kinds.append("warm_self" if is_to_them else "warm")
+			if one.many == 1 and not Dishes.is_hot(one.item) and not is_to_them:
+				kinds.append("one")
+		"grew" when not is_to_them:
+			if one.many > 1:
+				kinds.append("lots")
+			if one.is_fresh:
+				kinds.append("fresh")
+	return kinds.reduce(func(all, kind): return all + LINES[kind], [])
+
+
+static func seat_lines(what: String) -> Array:
+	return LINES[what] + LINES.seat if what in SEATS else []

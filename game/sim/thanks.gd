@@ -11,8 +11,13 @@ extends RefCounted
 const GAP := 40.0
 const AGAIN := 150.0
 const LONG := 300.0
+# A line isn't said again until this many others have been, when there's another to say.
+const LINES_APART := 6
+# With more of its time left than this, what's sold is fresh.
+const FRESH := 0.8
 
-# {id: customers today who've had something they made or grew}. Serving isn't counted, so it never holds back someone's own food.
+# {item: {id: customers today who've had one they made or grew}}. Serving isn't counted, and nor is anything else of theirs, so
+# somebody who gardens as well as baking has their loaves go out as often as anyone's.
 var customers := {}
 
 var _land: WeakRef
@@ -23,6 +28,8 @@ var _did := {}
 var _named := {}
 var _last := -INF
 var _last_staff := -INF
+# The last lines said, the newest last.
+var _lines := []
 
 
 func _init(land: Homestead) -> void:
@@ -40,7 +47,8 @@ func new_day() -> void:
 
 
 # This customer's just paid for these: Bag.take's records, or a plate, which is one. servers are the names of whoever handed it
-# over, and took the order: none at an honesty box.
+# over, and then whoever took the order: none at an honesty box. What each did goes in shopper.had, as {by, how, item, many,
+# is_fresh}, how being made, grew, served or took. shopper.handed_by is who they're talking to.
 func sold(who: int, item: String, took: Array, servers: Array) -> void:
 	var state := _home().state
 	var shopper := _home().traffic.shopper(who)
@@ -52,30 +60,37 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 		var by := Whose.now(state, record.get("by", ""))
 		if by == "":
 			continue
-		if not had.any(func(one): return one.by == by and one.how != "served"):
-			customers[by] = customers.get(by, 0) + 1
 		var many: int = record.get("count", 1)
+		var is_fresh := Ages.share_left(item, record) >= FRESH
 		var same := had.find_custom(func(one): return one.by == by and one.how == how and one.item == item)
 		if same >= 0:
 			had[same].many += many
+			had[same].is_fresh = had[same].is_fresh and is_fresh
 		else:
-			had.append({"by": by, "how": how, "item": item, "many": many})
+			had.append({"by": by, "how": how, "item": item, "many": many, "is_fresh": is_fresh})
+			var of: Dictionary = customers.get_or_add(item, {})
+			of[by] = of.get(by, 0) + 1
 		_did[by] = true
-	for name: String in servers:
-		var by := Whose.now(state, Whose.id_of(state, name))
-		if by != "" and not had.any(func(one): return one.by == by and one.how == "served"):
-			had.append({"by": by, "how": "served", "item": item, "many": 1})
+	shopper.handed_by = Whose.now(state, Whose.id_of(state, servers[0])) if not servers.is_empty() else ""
+	for i in servers.size():
+		var by := Whose.now(state, Whose.id_of(state, servers[i]))
+		var did := "served" if i == 0 else "took"
+		if by != "" and not (i > 0 and by == shopper.handed_by) and not had.any(func(one): return one.by == by and one.how == did):
+			had.append({"by": by, "how": did, "item": item, "many": 1, "is_fresh": false})
 			_did[by] = true
 
 
-# Whose goes out first, of makers as fresh as each other (see Bag.makers): the player who's had the fewest customers today, then
-# staff, then nobody known.
-func first_of(makers: Array) -> String:
+# Whose of an item goes out first, of makers as fresh as each other (see Bag.makers): the player who's had the fewest customers for
+# it today, or for anything if that's the same, then staff, then nobody known.
+func first_of(makers: Array, item: String) -> String:
 	var state := _home().state
 	var out := ""
 	var least := INF
+	var of: Dictionary = customers.get(item, {})
 	for by: String in makers:
-		var had: float = customers.get(Whose.now(state, by), 0) + (0.0 if by != "" and not Whose.is_staff(by) else 1e6 if by != "" else 1e9)
+		var id := Whose.now(state, by)
+		var in_all: int = customers.values().reduce(func(sum, one): return sum + one.get(id, 0), 0)
+		var had: float = of.get(id, 0) + in_all / 1e4 + (0.0 if by != "" and not Whose.is_staff(by) else 1e6 if by != "" else 1e9)
 		if had < least:
 			least = had
 			out = by
@@ -83,29 +98,41 @@ func first_of(makers: Array) -> String:
 
 
 # What this customer says about who made, grew or served what they've just paid for, or "" when it's nobody's turn. Staff are
-# only thanked when there's no player to. Once a customer.
+# only thanked when there's no player to. Once a customer. It's said to whoever handed it over, so only they're thanked for that.
 func words(who: int) -> String:
 	var state := _home().state
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty() or shopper.get("thanked", false):
 		return ""
-	var had: Array = shopper.get("had", []).filter(func(one): return Whose.name_of(state, one.by) != "")
+	var had: Array = shopper.get("had", []).filter(func(one): return Whose.name_of(state, one.by) != "" and (one.how != "served" or one.by == shopper.get("handed_by", "")))
 	var players := had.filter(func(one): return not Whose.is_staff(one.by))
 	var from := players if not players.is_empty() else had
 	var ids := []
 	for one in from:
 		if not one.by in ids:
 			ids.append(one.by)
-	# Whoever was named longest ago is first.
-	ids.sort_custom(func(a, b): return _named.get(a, -INF) < _named.get(b, -INF))
+	# Someone at the stop, who'd hear it, is before anyone who isn't, and then whoever was named longest ago.
+	var here := _home().people_here().map(func(name): return Whose.id_of(state, name))
+	ids.sort_custom(func(a, b): return _named.get(a, -INF) < _named.get(b, -INF) if (a in here) == (b in here) else a in here)
 	for id: String in ids:
 		if turn(id):
 			shopper.thanked = true
 			var theirs := from.filter(func(one): return one.by == id)
 			var one: Dictionary = theirs[_luck.randi() % theirs.size()]
 			var name := Whose.name_of(state, id)
-			return Whose.line(one.how, one.item, one.many, Names.first_of(name) if Whose.is_staff(id) else name, _luck)
+			return pick(Whose.lines_for(one, id == shopper.get("handed_by", ""))).replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name)
 	return ""
+
+
+# One of these lines, and not one of the last few said. When they all have been, the one from longest ago.
+func pick(lines: Array) -> String:
+	var fresh := lines.filter(func(line): return not line in _lines)
+	var out: String = fresh[_luck.randi() % fresh.size()] if not fresh.is_empty() else _lines[_lines.find_custom(func(line): return line in lines)]
+	_lines.erase(out)
+	_lines.append(out)
+	if _lines.size() > LINES_APART:
+		_lines.pop_front()
+	return out
 
 
 # Whether this one may be named now, and if so that's their turn taken: ask only when it's about to be said. Not too soon after

@@ -278,7 +278,7 @@ func take_plate(name: String, id: int, dish: String) -> String:
 		return Dishes.HANDS_FULL
 	if not light_fits(name):
 		return Dishes.NO_ROOM_FOR_LIGHT
-	var out := plate_out(state.builds[id], dish, home.thanks.first_of)
+	var out := plate_out(state.builds[id], dish, home.thanks.first_of.bind(dish))
 	if out.is_empty():
 		# Only dried-out food of it left.
 		return DRIED if Dishes.is_hot(dish) and Bag.count(state.builds[id].slots, dish) > 0 else Homestead.GONE

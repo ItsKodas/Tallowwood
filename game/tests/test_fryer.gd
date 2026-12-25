@@ -214,7 +214,7 @@ func test_no_hotbox_it_hangs(t):
 	t.eq(me().plates, Plates.of(["hot_chips", "hot_chips"], {"cold_at": 110.0}), "")
 	t.eq(the().hanging.count, 2, "")
 	t.eq(fry(JO, "take"), "", "")
-	t.eq(Plates.dishes(me(JO)), ["hot_chips", "hot_chips"], "")
+	t.eq(me(JO).plates, Plates.of(["hot_chips", "hot_chips"], {"cold_at": 110.0}), "")
 	t.eq(the().hanging, {}, "")
 	t.eq(next(JO), "nothing", "a fifth has nothing to take")
 	var was := acts()
@@ -454,11 +454,16 @@ func test_old_save_loads(t):
 	saved.state.erase("cook_clock")
 	saved.today.erase("burnt")
 	saved.today.erase("fried")
+	# Plates as they were kept until 0.16.0.
+	var day: int = saved.state.day
+	saved.state.people[SAM].merge({"plates": ["garden_salad", "hot_chips"], "old_plates": ["garden_salad"], "home_plates": [], "warm": [{"dish": "hot_chips", "cold_at": 110.0}]}, true)
 	land = Homestead.new(saved.state, saved.today)
 	land.arrive(SAM, Looks.clean({"name": SAM}))
 	land.stand(SAM, SPOT)
 	land.state.awaits_start = false
 	t.eq([land.state.cook_clock, land.today.burnt, land.today.fried], [0.0, 0, []], "")
+	t.eq(me().plates, [{"dish": "garden_salad", "day": day - 1}, {"dish": "hot_chips", "day": day, "cold_at": 110.0}], "")
+	t.ok(not me().has("old_plates") and not me().has("warm"), "")
 	land.end_day()
 	var report: Dictionary = land.take_changes().filter(func(one): return one.do == "morning").back().report
 	t.eq(report.burnt, 0, "")

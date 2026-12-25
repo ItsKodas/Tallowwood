@@ -3521,7 +3521,7 @@ func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of)
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item))
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took

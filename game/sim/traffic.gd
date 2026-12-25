@@ -3544,15 +3544,19 @@ func _get_up(shopper: Dictionary) -> void:
 		shopper.thanked = true
 		return true
 	# Whoever's eaten at a seat one of us built may thank them for it, before anything else there is to say.
-	var words := Rest.seat_remark(state, seat.get("id", 0), _luck, turn) if has_eaten else ""
+	var words := Rest.seat_remark(state, seat.get("id", 0), turn, _home().thanks.pick) if has_eaten else ""
+	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
 		if words == "":
 			words = Rest.remark(state, seat.at, state.hour, _luck, turn)
 		# A good spot's remark is praise.
 		if is_good and words != "":
-			var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
-			if not best.is_empty() and Homestead.by_of(state, best.id) != "":
-				var by := Homestead.by_of(state, best.id)
+			# Whoever built the seat, if that's who they thanked.
+			var by := sat_on
+			if by == "":
+				var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
+				by = Homestead.by_of(state, best.id) if not best.is_empty() else ""
+			if by != "":
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	# A word about a find nearby, after whatever else they say, in the same bubble. It praises nobody.
 	var find := Rest.nearest_find(state, seat.at)

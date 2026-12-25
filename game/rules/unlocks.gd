@@ -843,6 +843,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				_move_wallet(to, change.from, change.player)
 				Whose.changed(to, change.from, change.player)
 			to.get_or_add("played_as", {})[change.player] = change.name
+			# An id somebody's using is never an old one of someone else's.
+			to.get_or_add("was_player", {}).erase(change.player)
 			if change.has("spent"):
 				to.get_or_add("spent", {})[change.player] = change.spent
 		"seen":

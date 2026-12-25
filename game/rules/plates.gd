@@ -62,6 +62,14 @@ static func fill_old(person: Dictionary, day: int) -> void:
 		var out := []
 		for plate: Variant in _list(person, "plates"):
 			if plate is Dictionary and plate.get("dish") is String and Dishes.is_dish(plate.dish):
+				# Whatever isn't what it should be goes.
+				for field in ["day", "cold_at", "dries"]:
+					if plate.has(field) and not (plate[field] is int or plate[field] is float):
+						plate.erase(field)
+				if plate.has("by") and not plate.by is String:
+					plate.erase("by")
+				if not plate.has("day"):
+					plate["day"] = day
 				out.append(plate)
 			if not plate is String or not Dishes.is_dish(plate):
 				continue

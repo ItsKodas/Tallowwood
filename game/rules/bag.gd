@@ -9,9 +9,9 @@ const STAMP := ["day", "off", "at", "hot", Ages.HOME, "by"]
 # Lots in a stack with less of their time than this between them, as a share of it, are as old as each other.
 const NEAR := 0.02
 const MOST_LOTS := 8
-# With too many lots, two of one maker's this near go together before anyone's name is lost, but no further apart, or their fresh
-# food would go off early.
-const JOINS := 0.15
+# With too many lots, two of one maker's this near go together before anyone's name is lost. Any further and their fresh food would
+# go off well early, as it goes by the older.
+const JOINS := 0.05
 
 
 static func empty(slots: int) -> Array:
@@ -304,8 +304,12 @@ static func take_alike(slots: Array, item: String, many: int, took: Array, like:
 
 # Whose food could go next: each maker of what's as fresh as the soonest to go, "" being nobody known, the soonest first.
 static func makers(slots: Array, item: String) -> Array:
+	return _makers_of(_going_next(slots, item))
+
+
+static func _makers_of(lots: Array) -> Array:
 	var out := []
-	for lot: Dictionary in _going_next(slots, item):
+	for lot: Dictionary in lots:
 		var by: String = lot.get("by", "")
 		if not by in out:
 			out.append(by)
@@ -331,19 +335,23 @@ static func take_by(slots: Array, item: String, by: String, many: int, took: Arr
 
 
 # As take, but with more than one maker's as fresh as each other, first is given all of theirs (as makers has them) and says whose
-# goes. With no first, or one maker, it's take.
+# goes. With no first, or one maker, it's take. Only these slots are looked at, so it's fair in one crate or fridge, not between two.
 static func take_fairly(slots: Array, item: String, many: int, took: Array, first := Callable()) -> int:
 	var taken := 0
 	while taken < many and Ages.is_food(item) and first.is_valid():
-		var all := makers(slots, item)
-		if all.size() < 2:
+		var next := _going_next(slots, item)
+		var all := _makers_of(next)
+		if all.is_empty():
 			break
-		taken += take_by(slots, item, first.call(all), many - taken, took)
+		var got := take(slots, item, mini(many - taken, _sum(next)), took) if all.size() == 1 else take_by(slots, item, first.call(all), many - taken, took)
+		if got == 0:
+			break
+		taken += got
 	return taken + take(slots, item, many - taken, took)
 
 
 # The lots as fresh as the soonest to go, soonest first, as {slot, lot, ...lot}: which slot, and which of its lots. Of hot food,
-# only from stacks still hot.
+# only from stacks still hot. Food made here and bought food never take turns, as they don't pay the same.
 static func _going_next(slots: Array, item: String) -> Array:
 	var best := soonest(slots, item)
 	if best < 0:
@@ -354,7 +362,7 @@ static func _going_next(slots: Array, item: String) -> Array:
 			continue
 		var lots := lots_of(slots[i])
 		for n in lots.size():
-			if Ages.as_fresh(item, slots[best], lots[n]):
+			if Ages.is_home(lots[n]) == Ages.is_home(slots[best]) and Ages.as_fresh(item, slots[best], lots[n]):
 				out.append(lots[n].merged({"slot": i, "lot": n}))
 	out.sort_custom(func(a, b): return Ages.goes_before(item, a, b))
 	return out

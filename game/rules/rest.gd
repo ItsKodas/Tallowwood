@@ -353,13 +353,14 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
 
 
-# What someone who's eaten at this seat says to whoever built it, or "". Nobody built a town one. turn is as remark's.
-static func seat_remark(in_state: Dictionary, id: int, luck: RandomNumberGenerator, turn: Callable) -> String:
+# What someone who's eaten at this seat says to whoever built it, or "". Nobody built a town one. turn is as remark's,
+# and pick chooses one of the lines (Thanks.pick).
+static func seat_remark(in_state: Dictionary, id: int, turn: Callable, pick: Callable) -> String:
 	var what: String = in_state.builds.get(id, {}).get("what", "")
 	var by := Homestead.by_of(in_state, id)
-	if by == "" or TownStock.is_town_build(what) or not Whose.LINES.has(what) or not turn.call(by):
+	if by == "" or TownStock.is_town_build(what) or Whose.seat_lines(what).is_empty() or not turn.call(by):
 		return ""
-	return Whose.line(what, "", 1, _called(in_state, by), luck)
+	return pick.call(Whose.seat_lines(what)).replace("{by}", _called(in_state, by))
 
 
 # What to call whoever goes by this name: the character that player plays now.
