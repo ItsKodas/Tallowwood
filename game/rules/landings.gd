@@ -121,14 +121,17 @@ static func steps_in(state: Dictionary, stop: Vector2i) -> int:
 	return 0 if stop == MOUTH else Mine.steps_out(Vector2i(cart_at(state, stop).floor()))
 
 
-# Whether any lamp of theirs lights where someone's standing.
+# Whether any lamp of theirs lights where someone's standing, with no rock between. The winding house's do from the first one up.
 static func is_lit(state: Dictionary, spot: Vector2) -> bool:
 	var landings := all(state)
+	var winding := Winding.of(state)
+	if winding.has("at") and Winding.lamps_up(winding) > 0 and Rect2(rect_of(winding.at, WINDING)).grow(1.0).has_point(spot):
+		return true
 	for first: Vector2i in landings:
 		if landings[first] == WINDING:
 			if Rect2(rect_of(first, WINDING)).grow(1.0).has_point(spot):
 				return true
-		elif lamp_on(first, landings[first]).distance_to(spot) <= LAMP_REACH:
+		elif lamp_on(first, landings[first]).distance_to(spot) <= LAMP_REACH and Mine.clear_line(lamp_on(first, landings[first]), spot):
 			return true
 	return false
 

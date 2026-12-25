@@ -141,6 +141,7 @@ var _up_for_bed := {}
 # Whoever's been thrown or let down and isn't on their feet yet: {player: {from, high, facing, since}}. See Larks.
 var _flights := {}
 var _my_seat := {}
+var _unsteady := Unsteady.new()
 var _has_got_up := false
 # The keys I walked up to a seat with are still down.
 var _holds_on := false
@@ -432,7 +433,9 @@ func _look_about(seconds: float) -> void:
 		var person: Dictionary = Session.state.people[player]
 		var manner: Manner = _people[player].manner
 		var making: Dictionary = Session.state.work.get(player, {})
-		manner.tired = Tiredness.at(Session.state.hour)
+		var gloom := Gloom.of(Session.state, player)
+		manner.tired = maxf(Tiredness.at(Session.state.hour), Gloom.felt(gloom))
+		_people[player].unsteady = Gloom.stumbles(gloom)
 		manner.is_sore = Session.state.hour < person.sore_until
 		manner.is_making = not making.is_empty() and not making.jobs.is_empty() and making.ready.is_empty()
 		var nearest := NEAR
@@ -1054,7 +1057,9 @@ func _walk(seconds: float) -> void:
 		_slide(seconds)
 		return
 	_slides_for = 0.0
-	spot = Walking.step(spot, direction, seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing))
+	# Too long in the dark, and my feet don't quite go where I send them. Never while I'm swinging.
+	var how := _unsteady.step(seconds, Gloom.of(Session.state, Session.me), work == "")
+	spot = Walking.step(spot, direction.rotated(how.veers), seconds, blocked(), walking_speed(Input.is_action_pressed("walk"), work != "", direction, facing) * how.pace)
 	walked = direction.angle()
 	if work == "" and not aims_light and looks_out == null:
 		facing = lerp_angle(facing, direction.angle(), 1.0 - exp(-TURN_SPEED * seconds))

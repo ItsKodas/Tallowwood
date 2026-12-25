@@ -7,7 +7,7 @@ extends RefCounted
 # Anything new that keeps a player's name goes in rename too. test_rename's whole-game sweep looks for any that doesn't.
 
 # In state, keyed by a player's name. Players and staff share prepping.
-const KEYED := ["contacts", "heard", "work", "heading", "carrying", "hands_on"]
+const KEYED := ["contacts", "heard", "work", "heading", "carrying", "hands_on", "gloom"]
 const KEYED_IN_PHONE := ["swapped", "rang"]
 const KEYED_IN_REPORT := ["drew", "built", "praised"]
 const LISTS_IN_REPORT := ["has_paid", "passed_out", "stored_for"]

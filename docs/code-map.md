@@ -450,6 +450,11 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
   with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST`, dark till somebody lights them. More can be made down there, like
   anything else that's made by hand.
+- `Gloom` (`rules/gloom.gd`) is how the dark gets to people: how fast it builds, what clears it, how much it slows them, and what's said. `Gloom.is_lit`
+  is the one answer to whether a spot's in the light, and it's stopped by rock as the drawn light is. The mine's music asks the lamps' half of it.
+  `Fading` (`sim/fading.gd`) is the host's side: it counts, has people pass out and has them woken or walked out. `state.gloom` is
+  `{name: 0 to 1}`, sent a twentieth at a time and never saved. `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
+  (`view/screen/`) the bar over the hotbar, and `Tiredness` the heavy screen edges, which it shares with late nights.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
   The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open

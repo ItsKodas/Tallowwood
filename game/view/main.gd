@@ -410,7 +410,7 @@ func _ready() -> void:
 	_houses.covers = func(cells): return _builds.shapes_on(cells) + (_wild.shapes_on(cells) if is_at_stop() else [])
 	_houses.is_clear_ground = func(cell): return _builds.on_cell(cell).is_empty()
 	full_screen = FullScreen.new(settings_path, reads_command_line, SMALLEST_WINDOW)
-	for layer in [_sounds, ui, screen, _overlay, _tiredness, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
+	for layer in [_sounds, ui, screen, _tiredness, _overlay, map, _night, guide_marks, _guide, guide_card, orders_list, people_list, hud, cab_strip, ride_view, found_view, tray, job_sheet, _shots, music, all_volume, _radios, night, _music_button, around, guide_marks.pulses, drag, hold_ring, loading, full_screen, _cursors]:
 		add_child(layer)
 	# Before the world's first frame, whether I host or join.
 	_wanted_turn = ViewSettings.load_turn(settings_path)
@@ -461,6 +461,7 @@ func _ready() -> void:
 	_tiredness.warned.connect(func(words):
 		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
+	hud.gloom.warned.connect(_warn_of_gloom)
 	hands.opened.connect(open_build)
 	hands.binned.connect(_bin_held)
 	hud.slot_clicked.connect(_on_slot_clicked)
@@ -654,7 +655,8 @@ func _process(delta: float) -> void:
 		if is_here:
 			_land_sounds.downpipes = _houses.downpipes
 			_land_sounds.step(delta, state.hour, _weather, _shut)
-		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding())
+		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding(), Gloom.of(state, Session.me))
+		hud.gloom.step(delta, Gloom.of(state, Session.me))
 	else:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
@@ -1008,6 +1010,7 @@ func empty() -> void:
 	folks.place = Town.STOP
 	_trip_from.clear()
 	_since_clock = 0.0
+	hud.gloom.forget()
 	shown = {}
 	_leave_town()
 	_leave_mine()
@@ -1164,6 +1167,11 @@ func _finding_starts(scenes: Array) -> void:
 			around.news.say(line, 9.0)
 	if Session.state.people[Session.me].asleep:
 		return
+	_let_go_of_it_all()
+
+
+# I've passed out, so whatever I was in the middle of is over.
+func _let_go_of_it_all() -> void:
 	end_talk()
 	map.close()
 	if build_mode.is_on:
@@ -1173,6 +1181,40 @@ func _finding_starts(scenes: Array) -> void:
 	hands.stop()
 	hands.let_go()
 	mine_hands.let_go()
+
+
+# What the bar over the hotbar has to say about too long in the dark.
+func _warn_of_gloom(words: String, is_last: bool) -> void:
+	around.news.say(words, 9.0, News.WARNING)
+	if is_last:
+		_sounds.play("boobook", 2.5)
+
+
+# Someone's passed out from the dark of the mine. Only whoever's there can help.
+func _heard_passed_out(change: Dictionary) -> void:
+	if change.by == Session.me:
+		around.news.clear()
+		_let_go_of_it_all()
+		if change.can_wait:
+			around.news.say(Gloom.WAIT_FOR_FRIEND, Gloom.WAITS)
+		else:
+			around.news.say(Gloom.PASSED_OUT, Gloom.WAITS_ALONE)
+	elif folks.place == Mine.IN_MINE:
+		around.news.say(Gloom.FRIEND_IS_OUT % change.by, 12.0, News.WARNING)
+		Sounds.hear_at("thud", change.at, 1.0)
+
+
+# And is up again, woken where they lay or walked out to the yard.
+func _heard_came_to(change: Dictionary) -> void:
+	var is_out: bool = change.get("is_in_yard", false)
+	if change.by == Session.me:
+		around.news.clear()
+		around.news.say(Gloom.WALKED_OUT if is_out else Gloom.LIT_UP if change.woken_by == "" else Gloom.WOKEN % change.woken_by, 9.0)
+	elif folks.place == Mine.IN_MINE:
+		if is_out:
+			around.news.say(Gloom.THEY_WERE_WALKED_OUT % change.by, 7.0)
+		elif change.woken_by == Session.me:
+			around.news.say(Gloom.WOKE_THEM % change.by, 7.0)
 
 
 # Wal, telling me about the mine: a talk like any other, once he's walked up to the rocks and I'm not in the middle of something. If I leave it
@@ -1776,6 +1818,10 @@ func _on_changed(change: Dictionary) -> void:
 					hands.stop()
 				else:
 					around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+			"passed_out":
+				_heard_passed_out(change)
+			"came_to":
+				_heard_came_to(change)
 			"nudged":
 				if change.name == Session.me:
 					folks.nudge(change.to)
@@ -4748,7 +4794,7 @@ func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
 	_lamps = _builds.lights() + _town.lights()
-	var lights := _lamps + flashlights() + _mine_look.lights()
+	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights()
 	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share
@@ -4775,6 +4821,16 @@ func flashlights() -> Array:
 	if not beam.is_empty() and (folks.place != Mine.IN_MINE or dark > 0.0 or not Mine.is_underground(beam.at)):
 		out.append_array(_beam_from(beam.at, beam.way))
 	return out
+
+
+# Every mine lantern in somebody's hands down in the dark, on its way to be hung.
+func _lanterns_in_hand() -> Array:
+	var dark := _mine_look.underground
+	if folks.place != Mine.IN_MINE or dark <= 0.0:
+		return []
+	var places := folks.places()
+	return places.keys().filter(func(name: String) -> bool: return folks.heard_of(name).get("held", "") == Lanterns.ITEM and Mine.is_underground(places[name])) \
+		.map(func(name: String) -> Dictionary: return LanternLook.in_hand(places[name], dark))
 
 
 # One lit flashlight's lights, from a spot, pointing a way.

@@ -23,6 +23,8 @@ const STACKED := 8
 var bar := SlotRow.new(Things.BAR)
 # The Off hand slot: empty and faded till there's something to hold in it, like a flashlight.
 var off_hand := SlotRow.new(1)
+# Right over the hotbar, only while there's any to show.
+var gloom := GloomBar.new()
 # A line of parts for Brush above the hotbar, or [].
 # In build mode the tray takes the bottom of the screen, so the hotbar, the hint line, Sleep and the phone go.
 var is_building := false:
@@ -73,7 +75,7 @@ func _init() -> void:
 	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shapes.visible = false
 	_row = Chunky.row([bar, off_hand], 14)
-	_bottom = Chunky.stack([_sleep, _shapes, _line, _row], STACKED)
+	_bottom = Chunky.stack([_sleep, _shapes, _line, gloom, _row], STACKED)
 	for row in [bar, off_hand]:
 		row.tips_above = _bottom
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -226,7 +228,7 @@ func corner() -> Rect2:
 # Every box of it that's showing.
 func boxes() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for one: Control in [_clock, _making, _sleep, _shapes, _line, _row, _pages]:
+	for one: Control in [_clock, _making, _sleep, _shapes, _line, gloom, _row, _pages]:
 		if one.is_visible_in_tree():
 			out.append(one.get_global_rect())
 	return out

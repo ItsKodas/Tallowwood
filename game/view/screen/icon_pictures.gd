@@ -1458,6 +1458,17 @@ yywyyywyy
 ..wwwwww.
 ...wwww..
 .........""",
+	# An eye that's closing, for too long in the dark.
+	"heavy_eye": """
+...........
+..SSSSSSS..
+.SSSSSSSSS.
+SSSSSSSSSSS
+SkkkkkkkkkS
+.wwUUkUUww.
+..wwUUUww..
+.k..www..k.
+...k.k.k...""",
 	# From town. m and n are neon's pink and blue.
 	"neon_open": """
 nnnnnnnnnnn

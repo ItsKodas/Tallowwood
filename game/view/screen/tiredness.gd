@@ -2,7 +2,8 @@ class_name Tiredness
 extends Control
 
 # It's late, and whoever's still up at 3 am passes out where they stand. The edges of the screen close in like heavy eyes, with
-# a slow blink now and then near the end, and I'm told three times on the way.
+# a slow blink now and then near the end, and I'm told three times on the way. Too long in the dark of the mine does the same (see Gloom),
+# and whichever's worse is what shows.
 
 signal warned(words: String)
 
@@ -24,7 +25,11 @@ const BLINK_SECONDS := 0.9
 # How far in the lids come from the top and the bottom, as a share of the window: at their heaviest, and in a blink.
 const HEAVIEST := 0.15
 const SHUT := 0.36
+# A blink from the dark shuts this much of the way of one at three, so there's always seeing the way to a light.
+const IN_GLOOM := 0.7
 const DARK := Color(0.07, 0.04, 0.12)
+# In the mine everything's as dark as that already, so there they're this, or they'd never be seen.
+const GLOOMY := Color("30244c")
 const BANDS := 7
 const COLUMNS := 96
 const AT_CORNERS := 0.35
@@ -32,6 +37,7 @@ const LOWER := 0.6
 
 var _told := 0.0
 var _lids := 0.0
+var _color := DARK
 var _since_blink := 0.0
 
 
@@ -55,16 +61,19 @@ static func due(hour: float) -> float:
 	return WARNINGS.keys().reduce(func(last, one): return one if hour >= one else last, 0.0)
 
 
-func step(seconds: float, hour: float, is_asleep: bool, is_away := false) -> void:
+func step(seconds: float, hour: float, is_asleep: bool, is_away := false, gloom := 0.0) -> void:
 	var now := due(hour)
 	if now > _told and not is_asleep:
 		warned.emit(words(now, is_away))
 	_told = now
-	_since_blink = fposmod(_since_blink + seconds, BLINK_EVERY) if hour >= BLINKS_FROM else BLINK_SECONDS
+	_since_blink = fposmod(_since_blink + seconds, BLINK_EVERY) if hour >= BLINKS_FROM or gloom >= Gloom.WARNS_AT else BLINK_SECONDS
 	var blink := sin(clampf(_since_blink / BLINK_SECONDS, 0.0, 1.0) * PI)
-	var lids := 0.0 if is_asleep else maxf(at(hour) * HEAVIEST, blink * SHUT * at(hour))
-	if not is_equal_approx(lids, _lids):
+	var worn := maxf(at(hour), Gloom.felt(gloom))
+	var lids := 0.0 if is_asleep else maxf(worn * HEAVIEST, blink * SHUT * maxf(at(hour), Gloom.felt(gloom) * IN_GLOOM))
+	var color := GLOOMY if Gloom.felt(gloom) > at(hour) else DARK
+	if not is_equal_approx(lids, _lids) or color != _color:
 		_lids = lids
+		_color = color
 		queue_redraw()
 
 
@@ -75,7 +84,7 @@ func _draw() -> void:
 	var deep := size.y * _lids * 2.0
 	var step := Pixels.of(self) * 2.0
 	var band := deep / BANDS
-	var color := Color(DARK, 1.0)
+	var color := Color(_color, 1.0)
 	for i in COLUMNS:
 		var x := floorf(size.x * i / COLUMNS)
 		var wide := floorf(size.x * (i + 1) / COLUMNS) - x
