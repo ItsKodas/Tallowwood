@@ -58,7 +58,7 @@ const Tree = memo(function Tree({ at, picked, setPicked, isEvery, setIsEvery }: 
   const routes = useMemo(() => route(all, chapter.branches.length), [all, chapter]);
   const chain = useMemo(() => takes(all, picked), [all, picked]);
   const step = all.get(picked);
-  const inside = step ? step.gives.filter((name) => chapter.benches.includes(name)) : [];
+  const inside = step ? step.gives.filter((name) => chapter.benches.includes(name) && !step.now?.includes(name)) : [];
 
   // Links leave the line under a step, run along that gap, then down beside the branch that needs it.
   useLayoutEffect(() => {

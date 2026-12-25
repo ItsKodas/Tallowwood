@@ -27,8 +27,8 @@ made the pie.
 **Roads and car parks**
 
 - Driveways are gravel roads now, painted into the ground with wheel tracks, so they run into the highway.
-- Asphalt roads go over gravel and come with the Trucks step in Research. You buy it by the drum on your phone. They have sharp painted lines
-  and join the highway with no seam, and they're only for looks.
+- Asphalt roads go over gravel and come with the Trucks step in Research. They have sharp painted lines and join the highway with no
+  seam, but they're only for looks. You buy asphalt by the drum on your phone.
 - Where asphalt meets the highway, click the line to swap between Give way and Stop. Cars wait behind it.
 - Once you've got both, they share one Road card in the build menu, and Tab switches between them.
 
@@ -58,7 +58,7 @@ made the pie.
 - Past that the rock turns red, and only an iron pickaxe gets through it. Tunnels you've already dug stay as they are, but if you'd got that
   far you'll need the iron pickaxe to keep going.
 - Build landings in your tunnels, and the ore cart at the way in takes you to any of them and back.
-- Once you've made a better pickaxe, you can hang your old one on the hook by the way in for a friend to keep.
+- Once you've got an iron pickaxe, you can hang your old bronze one on the hook by the way in for a friend to keep.
 - You can dig rock you're standing right up against. It used to lose the mark.
 
 **Building and serving**
