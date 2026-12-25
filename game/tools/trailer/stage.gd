@@ -16,7 +16,7 @@ const LOOKS := {
 }
 # The host is the camera, and never seen. Its colour is one the mates don't wear.
 const CAMERA := {"name": "Camera", "gender": "male", "color": "purple"}
-# What the place is called. The day can't start until it has a name. Nothing in the trailer shows it.
+# What the place is called, which its road sign shows. The day can't start until it has a name.
 const PLACE := "Tallowwood"
 
 # The trailer's own save folder and settings, so a run never touches the owner's.
@@ -160,8 +160,8 @@ func close() -> void:
 	if main == null:
 		return
 	Session.leave()
-	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, the
-	# mountains, they'd be left behind when the game closes.
+	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, they'd be left
+	# behind when the game closes.
 	var walls: Node3D = main._houses.seen_through
 	if walls.get_parent() == null:
 		walls.free()
@@ -260,17 +260,23 @@ func go(to: String) -> void:
 
 # Puts a mate there, facing that way, holding and doing that, and keeps them so until asked again.
 func mate(name: String, spot: Vector2, facing: float, held: String, work: String) -> void:
+	if not work in Messages.WORK:
+		push_error("The trailer has %s at \"%s\", which players are never seen doing" % [name, work])
 	spot = Places.to_sim(main.folks.place, spot)
 	Session.world.stand(name, spot)
 	_poses[name] = {"position": spot, "facing": facing, "held": held, "work": work}
 	Session.player_moved.emit(name, _poses[name])
 
 
-# A build, finished, as the kits put them. Gives its id.
+# A build, finished, as the kits put them. Gives its id. It asks the game's own rules first, so nothing's filmed that a player couldn't
+# build: one that can't go there is an error, which stops the film.
 func put(what: String, cell: Vector2i, build_turn := 0) -> int:
 	var build := {"what": what, "cell": cell, "turn": build_turn, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	var why := Homestead.why_not_there(Session.state, build, [])
+	if why != "":
+		push_error("The trailer can't put a %s at %s: %s" % [what, cell, why])
 	var id: int = Session.state.next_id
 	Session.world.change({"do": "build", "id": id, "build": build})
 	return id

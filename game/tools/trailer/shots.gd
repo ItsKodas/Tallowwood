@@ -3,7 +3,7 @@ extends RefCounted
 # The trailer's shots, in order, each as long as its bars of the song (cut.gd). To change the trailer, change this list. Each scene is
 # a script in scenes/ with the shot's name. The cameras are the turn and zoom each scene starts with; the scenes say where.
 #
-# What the song does where: full energy for the first 4 bars, then it stops dead, on "bush". 11 bars in, on "garden", it goes round
+# What the song does where: full energy for the first 4 bars, then it stops dead, on "bush". 11 bars in, on "bakery", it goes round
 # again. It takes a breath on "sundown" (bar 19) and is at its loudest for the 7 bars of the rush. From "fire" (bar 27) it's
 # hits, and the last note rings from 4 bars into that.
 
@@ -13,23 +13,22 @@ const Cut := preload("res://tools/trailer/cut.gd")
 # the shot, across and down the screen as the shot starts (x to the right, y down). A text carries on over the cut when the
 # next shot has the same one. reads is how many bars a text shows for, when that isn't the whole shot.
 const SHOTS: Array[Dictionary] = [
+	{"scene": "kitchen", "bars": 2.0, "text": "Run a truck stop with your mates", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.4, 0)}},
 	{"scene": "dusk", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 4, "drift": Vector2(1.5, 0)}},
-	{"scene": "kitchen", "bars": 1.0, "text": "", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.3, 0)}},
-	{"scene": "trucks", "bars": 1.0, "text": "", "camera": {"turn": 0, "zoom": 3, "drift": Vector2(0.6, 0)}},
-	{"scene": "bush", "bars": 2.0, "text": "It starts with a patch of bush", "camera": {"turn": 0, "zoom": 2, "drift": Vector2(0.8, 0)}},
-	{"scene": "clearing", "bars": 2.0, "text": "Grab your mates", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
+	{"scene": "bush", "bars": 1.5, "text": "It starts with a patch of bush", "camera": {"turn": 0, "zoom": 2, "drift": Vector2(0.6, 0)}},
+	{"scene": "clearing", "bars": 2.5, "text": "Clear it together", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
 	{"scene": "walls", "bars": 3.0, "text": "Build it a wall at a time", "camera": {"turn": 0, "zoom": 2, "drift": Vector2(0.4, 0)}},
-	{"scene": "garden", "bars": 1.5, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.4, 0)}},
 	{"scene": "bakery", "bars": 1.5, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.4, 0)}},
+	{"scene": "garden", "bars": 1.5, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.4, 0)}},
 	{"scene": "stall", "bars": 1.0, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.4, 0)}},
-	{"scene": "town", "bars": 1.5, "text": "Go into town", "camera": {"turn": 4, "zoom": 2, "drift": Vector2(0.8, 0)}},
+	{"scene": "town", "bars": 1.5, "text": "Go into town", "camera": {"turn": 4, "zoom": 2, "drift": Vector2(0.5, 0)}},
 	{"scene": "mine", "bars": 1.5, "text": "Dig your own mine", "camera": {"turn": 2, "zoom": 1, "drift": Vector2(0.3, 0)}},
-	{"scene": "metal", "bars": 1.0, "text": "", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.3, 0)}},
+	{"scene": "metal", "bars": 1.0, "text": "Make your own tools", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.3, 0)}},
 	{"scene": "sundown", "bars": 1.0, "text": "Then the sun goes down", "camera": {"turn": 6, "zoom": 5, "drift": Vector2(0.4, 0)}},
-	{"scene": "rush_in", "bars": 2.0, "text": "", "camera": {"turn": 7, "zoom": 4, "drift": Vector2(1.0, 0)}},
-	{"scene": "rush_queue", "bars": 1.5, "text": "", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.4, 0)}},
-	{"scene": "rush_deck", "bars": 1.5, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.5, 0)}},
-	{"scene": "rush_all", "bars": 2.0, "text": "", "camera": {"turn": 4, "zoom": 5, "drift": Vector2(2.0, 0)}},
+	{"scene": "rush_in", "bars": 1.0, "text": "", "camera": {"turn": 7, "zoom": 4, "drift": Vector2(0.6, 0)}},
+	{"scene": "rush_kitchen", "bars": 2.5, "text": "", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.4, 0)}},
+	{"scene": "rush_deck", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
+	{"scene": "rush_all", "bars": 1.5, "text": "", "camera": {"turn": 4, "zoom": 5, "drift": Vector2(1.6, 0)}},
 	{"scene": "fire", "bars": 4.3, "text": "Better with friends", "reads": 2.0, "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
 ]
 

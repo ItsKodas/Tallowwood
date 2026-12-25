@@ -1,7 +1,7 @@
 extends RefCounted
 
-# What the scenes share: running the game on so travellers are about, mates serving and working, hits on the bush, and the little
-# building that goes up a wall at a time and is a bakery in the next shots.
+# What the scenes share: running the game on so travellers are about, mates walking and working, and the little building that goes up a
+# wall at a time and is a bakery in the next shot.
 
 # The game's own steps while it's run on before a shot.
 const FRAME := 1.0 / 20.0
@@ -35,6 +35,27 @@ static func run_on(stage, hour: float, seconds: float, luck: int, hungry_every :
 static func light(stage, hour: float) -> void:
 	Session.state.hour = hour
 	stage.main._sky.clear()
+
+
+# How fast they walk, in tiles a second: a little under a player's own speed.
+const WALKS := 3.0
+
+
+# A mate going about it, `into` seconds into the shot. does is [[when, spot, facing, held, work], ...] in order: from each one's time
+# they walk there, holding that, and once they're there they face that way and get to work.
+static func act(stage, name: String, does: Array, into: float) -> void:
+	var now: Array = does[0]
+	var from: Vector2 = now[1]
+	for next: Array in does:
+		if into < next[0]:
+			break
+		from = now[1]
+		now = next
+	var spot := from.move_toward(now[1], maxf(into - now[0], 0.0) * WALKS)
+	if spot == now[1]:
+		stage.mate(name, spot, now[2], now[3], now[4])
+	else:
+		stage.mate(name, spot, (now[1] - spot).angle(), now[3], "")
 
 
 # The builds of this kind, in the order they were put.
@@ -92,19 +113,6 @@ static func clear(area: Rect2i, all := false) -> void:
 			wild(cell, "")
 
 
-# One hit on something wild, as the game's own hit makes it: a dent, or, on the last, what it leaves.
-static func hit(name: String, cell: Vector2i) -> void:
-	var what: String = Session.state.wild[cell]
-	var kind: Dictionary = Things.WILD[what]
-	var hits: int = Session.state.dents.get(cell, 0) + 1
-	var is_last: bool = hits >= kind.hits
-	if is_last:
-		wild(cell, kind.get("leaves", ""))
-	else:
-		Session.world.change({"do": "dent", "cell": cell, "hits": hits})
-	Session.world.change({"do": "hit", "by": name, "cell": cell, "what": what, "is_last": is_last, "is_first": true, "gives": {}})
-
-
 # The little building. Its front faces the road.
 const SHOP := Rect2i(46, 3, 7, 5)
 const SHOP_ROOF := {"what": "gable", "of": "planks", "turn": 0}
@@ -122,7 +130,7 @@ static func _edge(x: int, y: int, side: Vector2i) -> Vector2i:
 # Its walls, windows and doors, as [edge, piece], in the order they go up: the back first, then the sides, then the front.
 static func shop_walls() -> Array:
 	var instead := {_edge(46, 3, Vector2i.UP): "door", _edge(47, 3, Vector2i.UP): "timber_glass_window", _edge(48, 3, Vector2i.UP): "serving_window",
-		_edge(50, 3, Vector2i.UP): "serving_window", _edge(52, 3, Vector2i.UP): "timber_glass_window", 
+		_edge(50, 3, Vector2i.UP): "serving_window", _edge(52, 3, Vector2i.UP): "timber_glass_window",
 		_edge(52, 5, Vector2i.RIGHT): "timber_glass_window", _edge(50, 7, Vector2i.DOWN): "timber_glass_window"}
 	var out := []
 	for x in range(SHOP.position.x, SHOP.end.x):
@@ -149,13 +157,6 @@ static func fit_out(stage) -> void:
 		stage.put("oven", cell, 2)
 	stage.put("hand_mill", Vector2i(49, 7))
 	stage.put("prep_table", Vector2i(50, 7))
+	stage.put("shelves", Vector2i(46, 5), 1)
 	for cell in COUNTERS:
 		stage.put("counter", cell)
-
-
-static func hang(from: Variant, to: Variant) -> void:
-	var why := Strings.why_not(Session.state, "string_lights", from, to)
-	if why != "":
-		push_error("The trailer can't hang lights from %s to %s: %s" % [from, to, why])
-		return
-	Session.world.change({"do": "string", "id": Session.state.next_id, "string": {"what": "string_lights", "from": from, "to": to, "by": Session.me}})

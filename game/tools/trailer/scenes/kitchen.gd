@@ -1,9 +1,26 @@
 extends "res://tools/trailer/scene.gd"
 
-# Close on the diner's kitchen in the rush: chips in the oil, a tray in the oven, someone on the knife and someone on the counter.
+# Close on the diner's kitchen in the rush, with all four of them at it: someone on the counter, someone on the fryer, someone on the
+# knife and someone carrying.
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 18.8
+const IN := -PI / 2.0
+const RUNS_FOR := 70.0
+# They let the line build for this long before it starts.
+const LINE_BUILDS := 30.0
+# One more hungry driver this often, on top of the game's own: about what ten friends would get.
+const HUNGRY_EVERY := 10.0
+
+# What each of them does, as Place.act has it.
+var does := {
+	"Jo": [[0.0, Vector2(54.5, 4.4), IN, "", ""]],
+	"Tom": [[0.0, Vector2(53.5, 4.6), PI, "", ""], [1.6, Vector2(53.6, 5.6), PI, "hot_chips", ""], [3.2, Vector2(53.5, 4.6), PI, "", ""]],
+	"Sam": [[0.0, Vector2(54.9, 7.5), PI / 2.0, "", "knife"], [2.6, Vector2(56.4, 4.5), IN, "salad_sandwich", ""]],
+	"Bec": [[0.0, Vector2(57.0, 7.3), PI / 2.0, "", ""], [0.5, Vector2(53.7, 6.6), PI, "flour", ""], [2.4, Vector2(58.8, 6.4), 0.0, "loaves", ""]],
+}
+var luck := 28
+var camera := Vector2(54.3, 5.4)
 
 
 func _init() -> void:
@@ -12,23 +29,29 @@ func _init() -> void:
 
 func setup(stage) -> void:
 	stage.weather("clear")
-	stage.mate("Jo", Vector2(54.5, 4.4), -PI / 2.0, "", "")
-	stage.mate("Tom", Vector2(53.5, 4.6), PI, "", "")
-	stage.mate("Sam", Vector2(54.9, 7.3), PI / 2.0, "knife", "knife")
-	stage.mate("Bec", Vector2(53.5, 6.5), PI, "loaves", "")
-	Place.run_on(stage, HOUR, 60.0, 5, 5.0, func(left):
-		# They let the line build before it starts.
-		if left > 30.0:
-			_serve()
-	)
+	_act(stage, 0.0)
+	Place.run_on(stage, HOUR, RUNS_FOR, luck, HUNGRY_EVERY, func(left: float) -> void:
+		if left > LINE_BUILDS:
+			_serve())
 	Place.fry(Place.all_of("fryer")[0], 6.0)
 	Place.bake(Place.all_of("oven")[0], "flour")
-	stage.look(Vector2(54.3, 5.4), stage.turn, stage.zoom)
+	stage.look(camera, stage.turn, stage.zoom)
 
 
-func step(_stage, _into: float, _length: float) -> void:
+func step(stage, into: float, _length: float) -> void:
+	_act(stage, into)
 	_serve()
 
 
+func _act(stage, into: float) -> void:
+	for name: String in does:
+		Place.act(stage, name, does[name], into)
+
+
+# Whoever's standing at a till hands over what's been ordered there.
 func _serve() -> void:
-	Place.hand_over("Jo", Place.at("counter", Vector2i(54, 3)))
+	for cell: Vector2i in [Vector2i(54, 3), Vector2i(56, 3)]:
+		var till := Place.at("counter", cell)
+		for name: String in does:
+			if Session.world.spot_of(name).distance_to(Vector2(cell) + Vector2(0.5, 1.4)) < 0.3:
+				Place.hand_over(name, till)

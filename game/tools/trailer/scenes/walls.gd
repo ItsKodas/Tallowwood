@@ -14,8 +14,13 @@ const ROOF := 9.0
 const LAMPS := 10.0
 # The day goes by as they build.
 const HOURS := Vector2(8.0, 16.8)
-const AT := {"Jo": [Vector2(51.8, 1.9), PI / 2.0, "hammer", "hammer"], "Sam": [Vector2(54.0, 5.2), PI, "hammer", "hammer"],
-	"Bec": [Vector2(49.4, 1.9), PI / 2.0, "hammer", "hammer"], "Tom": [Vector2(43.4, 2.0), 0.5, "planks", ""]}
+# What each of them does, as Place.act has it, but in beats. They're by whatever's going up.
+const DOES := {
+	"Jo": [[0.0, Vector2(48.2, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(47.3, 4.9), PI, "", "hammer"], [4.0, Vector2(48.6, 2.2), PI / 2.0, "", "hammer"]],
+	"Bec": [[0.0, Vector2(50.8, 6.2), PI / 2.0, "", "hammer"], [2.6, Vector2(51.7, 4.9), 0.0, "", "hammer"], [4.0, Vector2(50.6, 2.2), PI / 2.0, "", "hammer"]],
+	"Sam": [[0.0, Vector2(44.6, 3.6), 0.0, "planks", ""], [0.4, Vector2(53.9, 2.2), PI / 2.0, "planks", ""], [6.0, Vector2(54.0, 4.6), PI, "", "hammer"]],
+	"Tom": [[0.0, Vector2(43.2, 3.6), 0.0, "planks", ""], [3.0, Vector2(45.0, 3.6), 0.0, "planks", ""], [5.0, Vector2(45.0, 4.4), 0.0, "", "hammer"]],
+}
 
 var _todo := []
 
@@ -39,7 +44,7 @@ func setup(stage) -> void:
 		stage.put("lantern", Vector2i(53, 1))
 		stage.put("menu_board", Vector2i(51, 1))
 		stage.put("planter", Vector2i(47, 2))])
-	_pose(stage)
+	_pose(stage, 0.0)
 	stage.look(Vector2(49.0, 2.4), stage.turn, stage.zoom)
 
 
@@ -47,9 +52,9 @@ func step(stage, into: float, length: float) -> void:
 	Place.light(stage, lerpf(HOURS.x, HOURS.y, into / length))
 	while not _todo.is_empty() and into >= _todo[0][0] * BEAT:
 		_todo.pop_front()[1].call()
-	_pose(stage)
+	_pose(stage, into)
 
 
-func _pose(stage) -> void:
-	for name: String in AT:
-		stage.mate(name, AT[name][0], AT[name][1], AT[name][2], AT[name][3])
+func _pose(stage, into: float) -> void:
+	for name: String in DOES:
+		Place.act(stage, name, DOES[name].map(func(one: Array) -> Array: return [one[0] * BEAT] + one.slice(1)), into)

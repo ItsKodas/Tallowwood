@@ -39,6 +39,18 @@ if ($From -and $Only) {
 	exit 1
 }
 
+if ($Name -eq "tallowwood-trailer") {
+	Write-Error "tallowwood-trailer is the first trailer's name. Pick another."
+	exit 1
+}
+# Before anything's filmed, as a missing one would only show at the end.
+foreach ($tool in @($Godot, $Ffmpeg, $Ffprobe)) {
+	if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+		Write-Error "Can't find $tool. Put it on the PATH, or say where it is with -Godot, -Ffmpeg or -Ffprobe."
+		exit 1
+	}
+}
+
 $game = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $out = Join-Path $game "dist\trailer"
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -60,10 +72,14 @@ $mp4 = Join-Path $out "$Name.mp4"
 # For the run only: 1080p, no keyboard focus, and a user folder of its own.
 $override = Join-Path $game "override.cfg"
 $before = $null
-if (Test-Path $override) {
+# The first line of this script's own. One left behind by a run that was stopped hard isn't anybody's to keep.
+$marker = "; Made by tools/trailer/film.ps1 while it films. Safe to delete."
+if ((Test-Path $override) -and (Get-Content $override -TotalCount 1) -ne $marker) {
 	$before = [System.IO.File]::ReadAllBytes($override)
 }
 $settings = @"
+$marker
+
 [application]
 
 config/use_custom_user_dir=true
@@ -72,6 +88,7 @@ config/custom_user_dir_name="Plan Ahead trailer tests"
 [debug]
 
 file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
 
 [display]
 
@@ -136,6 +153,10 @@ try {
 		Remove-Item -Recurse -Force $frames
 	}
 	New-Item -ItemType Directory $frames | Out-Null
+	# So an old one never passes for this one.
+	if (Test-Path $mp4) {
+		Remove-Item $mp4
+	}
 	$arguments = @("--path", $game, "--screen", "$Screen", "--audio-driver", "Dummy", "--write-movie", $pictures, "--fixed-fps", "60",
 		"--resolution", "1920x1080", "res://tools/trailer/trailer.tscn")
 	if ($options.Count -gt 0) {

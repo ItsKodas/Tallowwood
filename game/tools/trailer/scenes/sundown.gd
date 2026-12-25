@@ -14,7 +14,7 @@ func setup(stage) -> void:
 	stage.weather("clear")
 	stage.mate("Jo", Vector2(54.5, 4.4), -PI / 2.0, "", "")
 	stage.mate("Bec", Vector2(56.5, 4.4), -PI / 2.0, "", "")
-	stage.mate("Tom", Vector2(66.5, 8.4), PI / 2.0, "tongs", "tongs")
+	stage.mate("Tom", Vector2(64.4, 7.4), -0.6, "wood", "")
 	stage.mate("Sam", Vector2(47.5, 5.0), PI, "", "")
 	Place.run_on(stage, HOURS.x, 40.0, 14, 12.0)
 	stage.look(Vector2(56, 1.5), stage.turn, stage.zoom)

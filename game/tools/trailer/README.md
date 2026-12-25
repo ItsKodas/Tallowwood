@@ -19,17 +19,18 @@ The files:
 Edit the shot's line in `shots.gd`:
 
 ```gdscript
-{"scene": "clearing", "bars": 2.0, "text": "Grab your mates", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
+{"scene": "clearing", "bars": 2.5, "text": "Clear it together", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
 ```
 
-- `text` is the line on screen. `""` shows none. The same line on the next shot stays up over the cut.
+- `text` is the line on screen. `""` shows none. The same line on the next shot stays up over the cut. Change it in
+  `LINES` in `tests/test_trailer.gd` too.
 - `bars` is how long it runs, in bars of the song (a bar is 2.4 seconds). Keep it to whole or half bars, so the cuts
   land on the music.
 - `camera` is where the view starts: `turn` (0 to 7, eighths of a turn round), `zoom` (0 is closest) and `drift`, how many
   tiles the view slides over the shot.
 
 The song changes at set bars, and the shots are timed to it: it stops dead at bar 4 ("bush"), goes round again at bar 11
-("garden"), takes a breath at bar 19 ("sundown") and is loudest from bar 20 (the rush). If you change a shot's length, take
+("bakery"), takes a breath at bar 19 ("sundown") and is loudest from bar 20 (the rush). If you change a shot's length, take
 the same off another in the same part, or move the join in `cut.gd`. The tests check these.
 
 ## Swap or add a shot
@@ -42,6 +43,10 @@ the same off another in the same part, or move the join in `cut.gd`. The tests c
 3. Add a line for it in `shots.gd`, where it should play.
 
 To drop a shot, take its line out of `shots.gd`.
+
+`Place.act` walks the mates about and sets them to work, from a list of where each one is and when. Only show what players can
+do: `stage.put` stops the film if the game wouldn't let you build something there, and `stage.mate` if it's work nobody's ever seen doing. Neither
+checks for a mate walking through a wall or a table, so watch for that.
 
 **The end card** comes up over the last shot: `scenes/fire.gd` says when, and `words.gd` has its two lines.
 
@@ -112,7 +117,7 @@ Some things to know:
 - It films in a user folder of its own, so your saves and settings are never touched.
 - It stops Godot if it's still going after 40 minutes (`-Minutes`).
 - While it films, it puts an `override.cfg` in `game/` to film at 1080p. It puts back what was there before when it's done,
-  even if it fails. If it's stopped hard, check that file. It also prints Godot's process id, so a Godot left running can be
+  even if it fails. If it's stopped hard, its own is left there, which is safe to delete, and the next run does. It also prints Godot's process id, so a Godot left running can be
   closed.
 - The pictures take about 1.5 GB while it films, and are deleted once the MP4 is made.
 - It stops at the first error Godot logs while filming, and checks Godot filmed as many frames as the shots add up to, so a

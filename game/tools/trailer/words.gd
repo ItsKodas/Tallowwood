@@ -17,7 +17,7 @@ const BAND_HIGH := 0.17
 const BAND_DARK := Color(Main.DARK, 0.62)
 # The end card: the wordmark is about this share of the screen's width, in whole screen pixels for each of its own.
 const MARK_WIDTH := 0.55
-# The middle of the end card, the wordmark and the line under it, as a share of the screen's height: the middle of the screen.
+# The middle of the end card, the wordmark and the lines under it, as a share of the screen's height: the middle of the screen.
 const CARD_AT := 0.5
 # How big the end card's lines are: the same as the shots'.
 const LAST_SIZE := SIZE
@@ -35,7 +35,7 @@ var _length := 0.0
 var _time := 0.0
 var _mark := TextureRect.new()
 var _last: Array[PixelLabel] = []
-# Behind the end card, as the shot lines have theirs, so it reads over the storm and the string lights.
+# Behind the end card, as the shot lines have theirs, so it reads over the fire and the string lights.
 var _card_band := TextureRect.new()
 
 

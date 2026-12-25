@@ -6,10 +6,11 @@
 
 It should make a group of friends want to play tonight. The heart of it is friends turning a patch of Queensland bush into a truck stop together, any kind of business, a wall at a time, with the dusk rush as the moment it's all tested.
 
-- It opens on the stop at dusk with everything going, not on a logo.
+- It opens in the kitchen in the rush, close enough to see all four friends working, not on a logo.
 - It only shows what's in the game on `main`. Friends' own trades, regulars and big nights aren't in it.
 - It explains nothing about the story of the town, the mine or their people.
-- The words on screen are ones the Steam page already uses.
+- The words on screen are short and plain, and true of the game as it is. They're not all on the Steam page.
+- Everything on screen is something players can do. The scenes set people and buildings in place, but by the game's own rules.
 
 ## The shots
 
@@ -17,21 +18,24 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 
 | Bars | Shot | Words |
 | --- | --- | --- |
+| 2 | The kitchen in the rush, all four of them at it | Run a truck stop with your mates |
 | 2 | The stop at dusk, the car park filling | |
-| 1 | The kitchen in the rush | |
-| 1 | Trucks in the long bays | |
-| 2 | Four friends walk up to a run-down shack. The song stops dead here | It starts with a patch of bush |
-| 2 | Clearing it together | Grab your mates |
+| 1.5 | Four friends walk up to a run-down shack. The song stops dead here | It starts with a patch of bush |
+| 2.5 | Clearing it | Clear it together |
 | 3 | A building goes up over one day | Build it a wall at a time |
-| 4 | A garden, a bakery and a farm stall | Sell whatever you like |
+| 4 | The same building as a bakery, then a garden and a farm stall | Sell whatever you like |
 | 1.5 | The town | Go into town |
-| 1.5 | The mine | Dig your own mine |
-| 1 | The furnace and the anvil | |
+| 1.5 | The mine, the rock breaking as they swing | Dig your own mine |
+| 1 | The furnace and the anvil | Make your own tools |
 | 1 | The sun goes down over the stop. The song takes a breath | Then the sun goes down |
-| 7 | The rush, four ways: the road, the line, the deck, the lot | |
-| 4.3 | The four of them round the fire, then the name | Better with friends. Tallowwood. Co-op for up to ten, or just you. Early Access |
+| 7 | The rush, four ways: cars turning in, the kitchen from the other side, the deck, the lot | |
+| 4.3 | Two of them eating by the fire while a third gets thrown across the deck, then the name | Better with friends. Tallowwood. Co-op for up to ten, or just you. Early Access |
 
 `game/tools/trailer/shots.gd` is the real list. If this table and that file disagree, the file is right.
+
+## What the first rough cut taught
+
+Two reviewers watched a rough cut, one as somebody scrolling Steam and one checking it was true. They found the opening had nobody to look at, the rush hardly showed friends working, the four of them often stood about, and a few things players can't do (cooking on the barbecue, digging The Rust with bronze). The shots above are the second go.
 
 ## Before it goes anywhere
 

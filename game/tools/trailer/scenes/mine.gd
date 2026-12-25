@@ -1,12 +1,19 @@
 extends "res://tools/trailer/scene.gd"
 
-# Down in the mine, by the ore cart, all four swinging at the rock by lantern light.
+# Down in the mine by lantern light, near the ore cart: all four at the rock face, and it breaks as they swing. The digging is the
+# game's own, a swing at a time.
 
 const Place := preload("res://tools/trailer/place.gd")
-const AT := {"Jo": Vector2(46.5, -170.6), "Sam": Vector2(48.4, -174.8), "Bec": Vector2(51.4, -173.4), "Tom": Vector2(50.4, -171.0)}
-const FACES := {"Jo": PI, "Sam": -PI / 2.0, "Bec": 0.0, "Tom": 0.4}
+# Where each of them digs, across the back of the room, and when they start.
+const DIGS := {"Sam": [46, 0.0], "Jo": [47, 0.2], "Bec": [49, 0.1], "Tom": [50, 0.3]}
+const FACE_Y := -177
+const LANTERNS: Array[Vector2i] = [Vector2i(47, -170), Vector2i(50, -173), Vector2i(47, -174)]
+# The Rust takes iron.
+const PICK := Metals.PICKAXE
+const SWING := Homestead.SWING_SECONDS
 
-const LANTERNS: Array[Vector2i] = [Vector2i(47, -172), Vector2i(50, -173), Vector2i(49, -170)]
+var _swings := {}
+var _at := {}
 
 
 func _init() -> void:
@@ -17,18 +24,39 @@ func setup(stage) -> void:
 	stage.weather("clear")
 	Place.light(stage, 12.0)
 	for cell in LANTERNS:
+		var why := Lanterns.why_not(Session.state, cell, Lanterns.STANDS)
+		if why != "":
+			push_error("The trailer can't stand a lantern at %s: %s" % [cell, why])
 		Session.state.mine.lanterns[cell] = Lanterns.STANDS
 	stage.go(Mine.IN_MINE)
-	for name: String in AT:
-		Session.world.set_person(name, {"off_hand": {"item": "flashlight", "count": 1}, "light_on": true})
+	for name: String in DIGS:
+		var bar: Array = Session.state.people[name].bar.duplicate()
+		bar[1] = {"item": PICK, "count": 1}
+		Session.world.set_person(name, {"bar": bar, "off_hand": {"item": "flashlight", "count": 1}, "light_on": true})
 	_pose(stage)
-	stage.look(Vector2(48.5, -172), stage.turn, stage.zoom)
+	stage.look(Vector2(47.8, -173.4), stage.turn, stage.zoom)
 
 
-func step(stage, _into: float, _length: float) -> void:
+func step(stage, into: float, _length: float) -> void:
 	_pose(stage)
+	for name: String in DIGS:
+		var swings := floori((into - DIGS[name][1]) / SWING)
+		if swings > _swings.get(name, 0):
+			_swings[name] = swings
+			Session.world.digging._dig(name, _rock(name), PICK)
 
 
+# The first tile of rock left in front of them.
+func _rock(name: String) -> Vector2i:
+	var cell := Vector2i(DIGS[name][0], FACE_Y)
+	while Mine.is_floor(cell):
+		cell.y -= 1
+	return cell
+
+
+# They step up as the rock goes, no faster than they'd walk.
 func _pose(stage) -> void:
-	for name: String in AT:
-		stage.mate(name, AT[name], FACES[name], "bronze_pickaxe" if Things.ITEMS.has("bronze_pickaxe") else "pickaxe", "pickaxe")
+	for name: String in DIGS:
+		var to := Vector2(_rock(name)) + Vector2(0.5, 1.75)
+		_at[name] = _at.get(name, to).move_toward(to, Place.WALKS / 60.0)
+		stage.mate(name, _at[name], -PI / 2.0, PICK, "pickaxe")

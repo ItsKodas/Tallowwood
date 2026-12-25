@@ -13,13 +13,13 @@ const LAND := 7
 # The owner's own settings, which a trailer run must never write.
 const OWNERS := ["user://view.cfg", "user://music.json", "user://sounds.json", "user://radio.json", "user://night.json", "user://ui_size.cfg"]
 
-const LINES := ["It starts with a patch of bush", "Grab your mates", "Build it a wall at a time", "Sell whatever you like", "Go into town",
-		"Dig your own mine", "Then the sun goes down", "Better with friends"]
+const LINES := ["Run a truck stop with your mates", "It starts with a patch of bush", "Clear it together", "Build it a wall at a time", "Sell whatever you like", "Go into town",
+		"Dig your own mine", "Make your own tools", "Then the sun goes down", "Better with friends"]
 
 
 # The first shot after the join, where the song goes round again.
 func _first_after_join() -> int:
-	return _named("garden")
+	return _named("bakery")
 
 
 func _named(scene: String) -> int:
@@ -39,7 +39,7 @@ func test_trailer_fits_steam(t):
 
 
 func test_join_is_on_the_cut(t):
-	t.ok(absf(_start_of(_first_after_join()) - Cut.join()) < 0.001, "the garden starts at %s, the song's first piece ends at %s" % [_start_of(_first_after_join()), Cut.join()])
+	t.ok(absf(_start_of(_first_after_join()) - Cut.join()) < 0.001, "the bakery starts at %s, the song's first piece ends at %s" % [_start_of(_first_after_join()), Cut.join()])
 
 
 func test_joins_are_on_bar_lines(t):
@@ -81,10 +81,10 @@ func test_text_lines(t):
 
 # One line over three shots is up the whole time, and doesn't start again at each cut.
 func test_a_line_carries_over_cuts(t):
-	var garden := _named("garden")
-	t.ok(not Shots.text_of(garden).carries_on, "the garden starts it")
-	t.ok(absf(Shots.text_of(garden).seconds - Cut.seconds(4.0)) < 0.001, "for all three shots: %s" % Shots.text_of(garden).seconds)
-	t.ok(Shots.text_of(garden + 1).carries_on and Shots.text_of(garden + 2).carries_on, "the next two carry it on")
+	var bakery := _named("bakery")
+	t.ok(not Shots.text_of(bakery).carries_on, "the bakery starts it")
+	t.ok(absf(Shots.text_of(bakery).seconds - Cut.seconds(4.0)) < 0.001, "for all three shots: %s" % Shots.text_of(bakery).seconds)
+	t.ok(Shots.text_of(bakery + 1).carries_on and Shots.text_of(bakery + 2).carries_on, "the next two carry it on")
 
 
 func test_cameras(t):
@@ -331,7 +331,7 @@ func _scene_stage(name: String) -> Array:
 # their car when a shot starts is there, dressed, from its first frame.
 func test_travellers_there_from_the_first_frame(t):
 	Blocks.kept.clear()
-	var stage = (await _scene_stage("rush_queue"))[0]
+	var stage = (await _scene_stage("rush_kitchen"))[0]
 	var highway: Highway = stage.main._highway
 	t.ok(highway._shoppers.size() > 0, "someone's out of their car")
 	t.eq(highway._waiting.keys(), [], "nobody waiting to be dressed")
@@ -392,7 +392,7 @@ func test_bakery_scene(t):
 
 # A rush: a line at the counter, somebody on the deck, and the car park filling.
 func test_rush_scene(t):
-	var made: Array = await _scene_stage("rush_queue")
+	var made: Array = await _scene_stage("rush_kitchen")
 	var stage = made[0]
 	t.ok(Session.state.hour >= 18.0 and Session.state.hour <= 19.5, "dusk: %s" % Session.state.hour)
 	var traffic: Traffic = Session.world.traffic
@@ -400,7 +400,7 @@ func test_rush_scene(t):
 	t.ok(parked.size() >= 6, "cars parked: %s" % parked.size())
 	t.ok(traffic.shoppers.size() >= 6, "travellers about: %s" % traffic.shoppers.size())
 	var money: int = Session.state.money
-	_play(stage, made[1], "rush_queue")
+	_play(stage, made[1], "rush_kitchen")
 	t.ok(Session.state.money > money, "they sold something: %s to %s" % [money, Session.state.money])
 	_close(stage)
 
@@ -440,14 +440,15 @@ func test_end_card(t):
 	stage.words = words
 	scene.setup(stage)
 	t.ok(not words._mark.visible, "no name before it starts")
-	for name in Stage.MATES:
-		t.ok(not Session.state.people[name].get("seat", {}).is_empty(), "%s is sitting by the fire" % name)
 	_play(stage, scene, "fire")
+	for name in Stage.MATES:
+		t.ok(not Session.state.people[name].get("seat", {}).is_empty(), "%s is sitting by the fire by the end" % name)
 	t.ok(words._mark.visible and words._mark.modulate.a >= 0.999, "the wordmark's up")
 	t.eq(words._last.map(func(one): return one.text), Words.LAST_LINES)
 	for one in words._last:
 		t.ok(one.visible and one.modulate.a > 0.0, "%s is coming up" % one.text)
 	words.free()
+	await _throw_lands()
 	_close(stage)
 
 
@@ -460,7 +461,8 @@ func test_line_gone_before_the_card(t):
 # The game never moves a shot's camera: everywhere the runner puts it, over the whole shot, is somewhere the game leaves it be, and
 # it's at the shot's turn from the first frame.
 # The camera is the host player's spot, and the game pushes a player out of a wall or furniture a few pixels a frame. That
-# shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet.
+# shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet. At the stop
+# stage.let_camera_through sees to it, so it's the town and the mine this really checks.
 func test_cameras_stand_clear_to_the_stall(t):
 	await _check_cameras(t, 0, _named("stall"))
 
@@ -498,7 +500,14 @@ func _check_cameras(t, first: int, last: int) -> void:
 			Session.step(FRAME)
 			into += FRAME
 		t.eq(stuck.slice(0, 3), [], "%s: the camera stands clear (%d frames not)" % [shot.scene, stuck.size()])
+		if shot.scene == "fire":
+			await _throw_lands()
 		_close(stage)
+
+
+# The game plays the thud of a throw a moment after it (view/land_sounds.gd), and that has to come before it's closed.
+func _throw_lands() -> void:
+	await _tree().create_timer(Larks.FLIES + 0.1).timeout
 
 
 # At the end the runner takes away the trailer's own settings and save folders, and nothing else: a folder with anything

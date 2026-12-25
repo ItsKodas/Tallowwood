@@ -1,11 +1,13 @@
 extends "res://tools/trailer/scene.gd"
 
-# The four of them out of the cab and off across the street to the shops.
+# The four of them out of the cab and off to Bert's, for whatever he's got in today.
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 10.5
-const WALKS := {"Jo": [Vector2(37.1, 20.3), Vector2(-1.25, -0.1)], "Sam": [Vector2(38.1, 21.3), Vector2(-1.25, -0.1)],
-	"Bec": [Vector2(38.9, 20.1), Vector2(-1.25, -0.1)], "Tom": [Vector2(40.0, 21.0), Vector2(-1.25, -0.1)]}
+# To the door of Bert's.
+const DOOR := Vector2(32.5, 16.7)
+const FROM := {"Jo": Vector2(36.0, 19.6), "Sam": Vector2(37.2, 20.8), "Bec": Vector2(38.0, 19.4), "Tom": Vector2(39.2, 20.6)}
+const PACE := 1.5
 
 
 func _init() -> void:
@@ -25,5 +27,6 @@ func step(stage, into: float, _length: float) -> void:
 
 
 func _walk(stage, into: float) -> void:
-	for name: String in WALKS:
-		stage.mate(name, WALKS[name][0] + WALKS[name][1] * into, WALKS[name][1].angle(), "", "")
+	for name: String in FROM:
+		var spot: Vector2 = FROM[name].move_toward(DOOR, into * PACE)
+		stage.mate(name, spot, (DOOR - spot).angle(), "", "")

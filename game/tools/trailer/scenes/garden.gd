@@ -1,6 +1,6 @@
 extends "res://tools/trailer/scene.gd"
 
-# Mid-morning in the garden behind the diner: rows coming up, someone picking, someone watering, someone on the hoe.
+# Mid-morning in the garden behind the diner: rows coming up, someone picking, someone watering, and two carrying it off.
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 9.5
@@ -23,6 +23,6 @@ func step(stage, into: float, _length: float) -> void:
 
 func _pose(stage, into: float) -> void:
 	stage.mate("Bec", Vector2(46.5 + into * 0.5, 13.5), PI / 2.0, "watering_can", "")
-	stage.mate("Tom", Vector2(50.4, 13.5), -PI / 2.0, "hoe", "hoe")
-	stage.mate("Sam", Vector2(52.6 - into * 0.7, 16.5), PI, "pumpkins", "")
+	stage.mate("Tom", Vector2(52.5, 18.0 - into * 1.2), -PI / 2.0, "potatoes", "")
+	stage.mate("Sam", Vector2(50.4 + into * 1.1, 13.5), 0.0, "pumpkins", "")
 	stage.mate("Jo", Vector2(46.3, 19.5), PI / 2.0, "wheat", "")

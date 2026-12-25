@@ -4,8 +4,8 @@ extends "res://tools/trailer/scene.gd"
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 7.2
-const WALKS := {"Jo": [Vector2(43.6, 1.6), "axe"], "Sam": [Vector2(44.8, 2.5), "scythe"], "Bec": [Vector2(45.6, 1.5), "pickaxe"], "Tom": [Vector2(46.8, 2.3), "axe"]}
-const GOES := Vector2(-0.95, 0.12)
+const WALKS := {"Jo": [Vector2(42.4, 1.6), "axe"], "Sam": [Vector2(43.7, 2.6), "scythe"], "Bec": [Vector2(45.1, 1.5), "pickaxe"], "Tom": [Vector2(46.6, 2.3), "axe"]}
+const GOES := Vector2(-1.0, 0.12)
 
 
 func setup(stage) -> void:
