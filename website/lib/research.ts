@@ -9,7 +9,9 @@ export type Step = {
   // What it can take the place of. Nobody has to: the old one keeps working.
   replaces?: string[];
   // "game" is a step in the game's own tree now. "loose" is in the game, but not something that's researched yet.
-  at?: "game" | "loose";
+  // "part" is when only some of it's in the game, and now says which.
+  at?: "game" | "loose" | "part";
+  now?: string[];
 };
 export type Branch = { name: string; icon: string; steps: Step[] };
 // walls is what its buildings can be made of. benches are the things it unlocks that only work inside one of those.
@@ -189,9 +191,9 @@ export const CHAPTERS: Chapter[] = [
         name: "Iron",
         icon: "hammer",
         steps: [
-          { name: "Deep shafts", opens: "Iron further down", gives: ["Iron ore", "Pit props", "Ore cart"] },
-          { name: "Forge", opens: "Bellows and charcoal", gives: ["Blacksmith's forge", "Bellows", "Charcoal", "Iron bars"] },
-          { name: "Iron tools", opens: "The next set up", gives: ["Iron pickaxe", "Iron axe", "Iron scythe"], needs: "Troughs", replaces: ["Bronze pickaxe", "Bronze axe", "Bronze scythe"] },
+          { name: "Deep shafts", opens: "Iron further down", gives: ["Iron ore", "Pit props", "Ore cart"], at: "part", now: ["Iron ore", "Ore cart"] },
+          { name: "Forge", opens: "Bellows and charcoal", gives: ["Blacksmith's forge", "Bellows", "Charcoal", "Iron bars"], at: "part", now: ["Blacksmith's forge", "Charcoal", "Iron bars"] },
+          { name: "Iron tools", opens: "The next set up", gives: ["Iron pickaxe", "Iron axe", "Iron scythe"], needs: "Troughs", replaces: ["Bronze pickaxe", "Bronze axe", "Bronze scythe"], at: "part", now: ["Iron pickaxe"] },
           { name: "Ironwork", opens: "Hinges, gates, shoes", gives: ["Iron hinges", "Iron gate", "Horseshoes", "Iron nails"], needs: "The mob", replaces: ["Farm gate"] },
           { name: "Ornaments", opens: "Weathervanes, signs", gives: ["Weathervane", "Hanging sign", "Iron lamp"], needs: "Horse" },
         ],
@@ -577,7 +579,7 @@ export const CHAPTERS: Chapter[] = [
         name: "Yard",
         icon: "parking",
         steps: [
-          { name: "Asphalt", opens: "Roads that match the highway", gives: ["Asphalt road", "Give way line", "Stop line", "Speed hump"], replaces: ["Gravel road"] },
+          { name: "Asphalt", opens: "Roads that match the highway", gives: ["Asphalt road", "Give way line", "Stop line", "Speed hump"], replaces: ["Gravel road"], at: "part", now: ["Asphalt road", "Give way line", "Stop line"] },
           { name: "Car wash", opens: "Clean while they eat", gives: ["Car wash bay", "Buckets and sponges", "Wax"] },
           { name: "Truck wash", opens: "Bigger brushes", gives: ["Truck wash bay", "Big brushes", "Water gun"], needs: "Pump" },
           { name: "Charging", opens: "Electric cars stay longer", gives: ["Car charger", "Charging bay"], needs: "Solar" },

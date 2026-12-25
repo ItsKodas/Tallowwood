@@ -93,7 +93,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Clear and gather** | Chop gums, break rocks, cut grass and turn the ground into garden beds. The plot is 88 by 68 tiles |
 | **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
-| **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. A chimney comes with an oven. You can plan it before you've got the materials |
+| **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. An oven under a roof gets a chimney. You can plan it before you've got the materials |
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
 | **Water** | One tank, filled by rain off the roofs, with free underground pipes to taps and sprinklers |
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
@@ -105,7 +105,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 - **The town.** Wal's Cabs takes you to Tallowwood's main street: seeds, camping gear, radios, neon signs, and thirty one-off finds at Bert's. Locals stroll, chat and shelter from the rain.
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
-- **Too long in the dark.** Without light in the mine you walk and dig slower, stumble and in the end pass out. A lantern you've hung clears your head in seconds, and a friend can wake you.
+- **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
 - **Metal.** Take scrap apart, work the furnace, pour copper and bronze by hand, work iron hot at a forge, and sharpen your own tools.
 - **The people.** Locals, farmers, tradies, truckers and travellers, each with their own clothes, walk and talk. You can have a yarn with whoever's resting, and swap numbers with a few.
 - **They know who did it.** Food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.

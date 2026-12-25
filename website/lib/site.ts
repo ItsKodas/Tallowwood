@@ -4,7 +4,7 @@ export const SITE = {
   name: "Tallowwood",
   tagline: "Turn a patch of Queensland bush into a truck stop with your friends.",
   description:
-    "Tallowwood is a co-op truck stop game for up to ten friends, or just you. Clear the bush, grow and bake the food, put up the shop a wall at a time, dig your own copper mine, and feed whoever pulls in off an old Queensland highway.",
+    "Tallowwood is a co-op truck stop game for up to ten friends, or just you. Clear the bush, grow and bake the food, put up the shop a wall at a time, dig your own mine, and feed whoever pulls in off an old Queensland highway.",
   maker: "Koda",
   github: "https://github.com/ItsKodas/Tallowwood",
   releases: "https://github.com/ItsKodas/Tallowwood/releases",

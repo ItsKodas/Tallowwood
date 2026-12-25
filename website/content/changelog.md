@@ -12,34 +12,35 @@ made the pie.
 
 - Food, bread and crops remember who made or grew them. Now and then a driver thanks one of you by name for what you made, grew, served or
   built. They thank staff too, though not as often.
-- When friends' food is just as fresh, it takes turns going out, so everyone's gets sold.
-- Some customers come back a day to three later in the same car. They get to know each of you separately: they say who they are the second
-  time, can use your name the third, and by the fifth they can have a usual.
+- When friends' food is just as fresh, it takes turns going out.
+- Some customers come back in the same car or truck, mostly a day to three later. They get to know each of you separately: they say who they
+  are the second time, can use your name the third, and by the fifth they can have a usual.
 - When you join, a card tells you how many people had something of yours while you were away, and what they said about you.
 
 **Buildings**
 
 - Timber and stone walls have real depth, with log or stone corners and boards inside. Roofs have proper shingles, tiles or copper sheets and
   wider eaves, and moss grows on some of the shingles. Everything you've built gets the new look by itself, and so does the town.
-- A stone chimney stands over any oven, furnace or roofed barbecue, and smokes when it does.
+- Put an oven, furnace, forge or barbecue under a roof and it gets a stone chimney, which smokes when it's going.
 - Windows glow at night when a lamp's on inside.
 
 **Roads and car parks**
 
 - Driveways are gravel roads now, painted into the ground with wheel tracks, so they run into the highway.
-- Asphalt roads go over gravel and come with the Trucks step in Research. They have sharp painted lines and join the highway with no seam.
-- Where asphalt meets the highway, click to choose between Give way and Stop. Cars wait behind the line.
-- Both are on one Road card in the build menu. Tab switches between them.
+- Asphalt roads go over gravel and come with the Trucks step in Research. You buy it by the drum on your phone. They have sharp painted lines
+  and join the highway with no seam, and they're only for looks.
+- Where asphalt meets the highway, click the line to swap between Give way and Stop. Cars wait behind it.
+- Once you've got both, they share one Road card in the build menu, and Tab switches between them.
 
 **Water**
 
 - Every stop has one water tank, which can be moved but not taken down. Older saves keep all their water, and get back what their other
   tanks cost.
-- Pipes in build mode are free and go under anything. Join the tank to your sprinklers, and to garden taps where you can fill a can. Older
-  saves get theirs joined up for them.
-- Bring a pipe to a building's wall and its roof gets gutters. When it rains you'll see the water run down the roof, along the gutter and
-  off to your tank.
-- A bigger corrugated tank comes with the Water step in Research. If the tank runs low, ring the water carter on your phone.
+- Sprinklers and roofs need a pipe to the tank now, however close they are. Pipes are in build mode, they're free, and they go under anything
+  on your land. Garden taps join up too, so you can fill a can there. In older saves, what already worked is joined up for you.
+- Run a pipe from the tank to a building and its roof gets gutters. When it rains you'll see the water run down the roof, along the gutter
+  and off to your tank.
+- A bigger corrugated tank comes with the Water step in Research. If the tank runs low, you can pay the water carter on your phone to fill it.
 
 **The mailbox**
 
@@ -49,13 +50,15 @@ made the pie.
 
 **The mine**
 
-- The dark wears you out. After a while in the tunnels away from a lit lantern, a bar shows over your hotbar. As it fills you walk and dig slower, then
-  stumble, and in the end you pass out. Stand by a lit lantern and your head clears in seconds. A friend can wake you, or you can ask to be walked out.
+- The dark wears you out. After a while in the tunnels away from a lit lantern, a bar shows over your hotbar. As it fills
+  you walk slower, then stumble and dig slower, and in the end you pass out. A light in your hands only slows it down. Hang a lantern or stand
+  by a lit one and your head clears in seconds. A friend can wake you, or you can ask to be walked out.
 - Iron turns up further in. The first of you to bring some home opens up the forge and the iron pickaxe for everyone, whatever chapter you're
-  in.
-- Past that is The Rust: red rock that only an iron pickaxe gets through, with coal seams anyone can dig side by side. Tunnels you've already dug stay
-  as they are.
+  in. You'll need a mould from Bert's.
+- Past that the rock turns red, and only an iron pickaxe gets through it. Tunnels you've already dug stay as they are, but if you'd got that
+  far you'll need the iron pickaxe to keep going.
 - Build landings in your tunnels, and the ore cart at the way in takes you to any of them and back.
+- Once you've made a better pickaxe, you can hang your old one on the hook by the way in for a friend to keep.
 - You can dig rock you're standing right up against. It used to lose the mark.
 
 **Building and serving**
@@ -68,6 +71,10 @@ made the pie.
 **Fixed**
 
 - Roads and parking bays you've planned on the roadside are still there after you open a save.
+
+**Good to know**
+
+- Everyone playing together needs this version. Older saves open fine, but once you've played one here, older versions can't open it.
 
 ## 0.16.0 (24 December 2026)
 

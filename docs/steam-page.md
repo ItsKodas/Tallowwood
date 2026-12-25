@@ -2,7 +2,7 @@
 
 *Written 25 December 2026, for Tallowwood's early access page (app 5902640). **These words were saved to the store page on 25 December, with the owner's yes.** The page was still waiting for Valve's review that day, so nobody could see it yet.*
 
-Everything under "About this game" and "What is the current state" has to be true of the version people can play on Steam. This is true of 0.16.0. The end of this page has what to change when the next version comes out.
+Everything under "About this game" and "What is the current state" has to be true of the version people can play on Steam. This is true of 0.16.0. "Ready for 0.17.0" further down has what to change for the version after it.
 
 **How it's written:** as "I", one person, never "we". Casual, plain Australian English. Nothing about which AI was used. No promises or dates, and nothing in the main text that isn't in the game yet.
 
@@ -88,15 +88,41 @@ The owner approved this one, and it was published on 25 December 2026. Leave it 
 
 It doesn't say what the game's earnings will be spent on. Steam's early access rules say it isn't "a way to crowdfund development", and not to ask customers "to bet on the future of your game".
 
-## When the next version is out
+## Ready for 0.17.0, waiting for the owner's yes
 
-Only once Steam has it:
+None of this is on Steam yet. It goes on once 0.17.0 is live there and the owner has said yes.
 
-- **Building:** add thicker walls and deeper roofs, gravel and asphalt roads.
-- **The mine:** "an old copper mine" becomes a mine with copper, then iron further in. Mention the ore cart.
-- **Town:** add the mailbox and the local paper.
-- **Growing:** add pipes from one tank to your sprinklers, filled by rain off your roofs.
-- **Pictures:** take new screenshots. The ones there now, and the trailer, show the old buildings.
+**Short description,** 0.17.0 has more than copper:
+
+> Turn a patch of wild Queensland bush into a truck stop with your friends. Grow the food, grind the flour, bake the pies and put up the shop a wall at a time. Dig your own mine, then be ready at dusk, when the headlights turn in. Co-op for up to ten, or just you.
+
+**In "Sell whatever you like",** the first line of the list becomes:
+
+```
+[*]Grow eight crops, from radishes to pineapples. Catch the rain off your roof and pipe it to the sprinklers.
+```
+
+**In "Build it a wall at a time",** "Add car parks, gardens, lights and somewhere to sit." becomes:
+
+> Add gravel and asphalt roads, car parks, gardens, lights and somewhere to sit.
+
+**"Dig your own mine"** becomes:
+
+> Take a cab to an old mine, come back with a bronze pickaxe to break through the fallen rocks, then dig wherever you like in the pitch dark. What you dig stays dug. There's copper to start with and iron further in, and an ore cart to save you the walk. Bring lanterns, because the dark wears you out. Split the ore, melt it, pour it yourself, and make better tools.
+
+**"Go into town"** gets one more line:
+
+> The local paper's in your mailbox each morning, with what your lot got up to.
+
+**"Better with friends"** gets one more line, after "what the whole stop can make next":
+
+> Drivers thank you by name for what you made, and some come back and get to know each of you.
+
+**What is the current state?** "dig a copper mine, make your own metal tools" becomes "lay roads, dig a mine for copper and iron, make your own metal tools".
+
+**How is the full version planned to differ?** "regulars who learn your names" becomes "regulars with more of a story", as the first of them are in.
+
+**Pictures and trailer:** the new trailer is `game/dist/trailer/tallowwood-trailer-2.mp4`. The screenshots there now show the old buildings, so they want taking again.
 
 ## What's on the page that isn't words
 

@@ -14,7 +14,7 @@ export const PLAYED = [
     shot: "walls",
     title: "Build it a wall at a time",
     words: "Floors, walls, doors, serving windows and a roof that works itself out. Put down what you want and your character gets to work. Short on timber? It waits until you've got enough.",
-    alt: "Four players putting up a timber building beside the highway. The walls are up and the roof's still to come.",
+    alt: "Four players putting up a timber building beside the highway. Most of the walls are up and the roof's still to come.",
     side: "left",
   },
   {
@@ -35,7 +35,7 @@ export const PLAYED = [
     shot: "rush",
     title: "Then the sun goes down",
     words: "Traffic peaks at dusk. Headlights turn in, the queue grows, and you find out whether you made enough that day.",
-    alt: "The evening rush. Four players cook and carry plates in a timber kitchen while customers queue at the door.",
+    alt: "The evening rush. Four players cook and carry plates in a timber kitchen while customers queue at the counter and the door.",
     side: "right",
   },
 ] as const;
@@ -80,7 +80,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
       ["A mailbox and a newspaper", "Cabs and deliveries come to it, and the local paper's in it each morning, with what your lot got up to."],
       ["Rain you can use", "It runs off your roof, along the gutters and through pipes to your tank and sprinklers."],
       ["A mine", "Get past the fallen rocks and dig your own tunnels by lantern light. There's copper to start with and iron further in, and an ore cart to save you the walk."],
-      ["Metalwork", "Pull old metal apart, melt it, pour it yourself, and make bronze and iron tools."],
+      ["Metalwork", "Pull old metal apart, melt it, pour it yourself, and make bronze tools and an iron pickaxe."],
       ["Signs that sell", "Put up to three things on your road sign to bring drivers in, and a meal on each menu board to tempt them."],
       ["Research", "Things to open up, paid for with points everyone earns by playing."],
     ],
@@ -89,7 +89,7 @@ export const road = (steam: OnSteam): readonly Stop[] => [
     sign: "Next update",
     intro: "What I'm making next. It isn't finished, so it could change.",
     list: [
-      ["Cooks who get better", "People liking your food is how you learn. The better you get and the more care you take, the better it is."],
+      ["Cooks who get better", "People liking your food is how you learn. The better you get and the more care you take, the better your food is."],
     ],
   },
   {
