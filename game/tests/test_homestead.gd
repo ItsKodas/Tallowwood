@@ -408,7 +408,7 @@ func test_everyone_sees_the_same(t):
 	for one in land.take_changes():
 		Homestead.apply(copy, one)
 	# How far through a dry day the rain's been worked out is only the host's.
-	copy.rain = land.state.rain
+	copy.rain.to = land.state.rain.to
 	t.ok(copy == land.state, "after a whole day")
 
 
@@ -479,7 +479,8 @@ func test_land_grows_back_away_from_what_is_built(t):
 
 
 func test_a_save_carries_on_exactly(t):
-	start()
+	# With its tank and mailbox, as opening land without them gives it new ones.
+	start([SAM], true)
 	clear_land()
 	build(SAM, "shelves", Vector2i(24, 6))
 	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
@@ -487,11 +488,6 @@ func test_a_save_carries_on_exactly(t):
 	# Nobody's still being picked up or thrown.
 	var live := land.state.duplicate(true)
 	live.people[SAM].erase("lark")
-	# Land with no tank or mailbox is given them as it opens, and clear_land took them.
-	for id in again.state.builds.keys():
-		if again.state.builds[id].get("is_gift", false):
-			again.state.builds.erase(id)
-	again.state.next_id = live.next_id
 	t.eq(again.state, live, "")
 	t.eq(again.request(SAM, "get_up", {}), Homestead.NONSENSE, "until they've said where they are")
 
