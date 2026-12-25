@@ -156,6 +156,7 @@ var kitchen: Kitchen
 # Orders taken at tills that take orders only.
 var service: Service
 var thanks: Thanks
+var comers: Regulars
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -274,6 +275,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	FamiliarFaces.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -410,6 +412,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	kitchen = Kitchen.new(self)
 	service = Service.new(self)
 	thanks = Thanks.new(self)
+	comers = Regulars.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -805,6 +808,18 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("known", {})[change.id] = change.known
 			else:
 				to.get_or_add("known", {}).get_or_add(change.id, change.known)
+		"face":
+			if change.face.is_empty():
+				to.get_or_add("faces", {}).erase(change.id)
+			else:
+				to.get_or_add("faces", {})[change.id] = change.face
+		"last_on":
+			to.get_or_add("last_on", {}).merge(change.on, true)
+		"missed":
+			if change.missed.is_empty():
+				to.get_or_add("missed", {}).erase(change.player)
+			else:
+				to.get_or_add("missed", {})[change.player] = change.missed
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():
@@ -1360,6 +1375,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"read_paper":
 			return _read_paper(name)
+		"heard_missed":
+			return comers.heard_missed(name)
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bin":
@@ -3499,7 +3516,7 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 		return 0
 	var at := Plot.middle_of(state.builds[till])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took, who)
 	if got == 0:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
@@ -3518,7 +3535,7 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 		return 0
 	var at := Plot.middle_of(state.builds[box])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took, who)
 	if got == 0:
 		return 0
 	# A tip for what's made here goes in the box too, as honestly as the rest.
@@ -3531,14 +3548,15 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns.
-func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
+# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns, or go by who it's for
+# (Thanks.first_of).
+func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [], who := 0) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item))
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item, who))
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took
@@ -3812,6 +3830,7 @@ func end_day() -> void:
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	thanks.new_day()
+	comers.note_on(comers.connected())
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
@@ -3841,6 +3860,7 @@ func end_day() -> void:
 	report.erase("no_seed_orders")
 	report.erase("moments")
 	report.erase("made_here")
+	report.erase("first_faces")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	var unjoined := Pipes.left_out(state).map(func(id: int) -> String: return state.builds[id].what)
