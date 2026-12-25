@@ -276,6 +276,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
+	Trades.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -815,6 +816,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("faces", {}).erase(change.id)
 			else:
 				to.get_or_add("faces", {})[change.id] = change.face
+		"trade":
+			to.get_or_add("trades", {}).get_or_add(change.player, {})[change.trade] = change.learnt
 		"last_on":
 			to.get_or_add("last_on", {}).merge(change.on, true)
 		"missed":

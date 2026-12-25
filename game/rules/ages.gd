@@ -168,6 +168,9 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 	# Whose it is only if they're the same one's.
 	if a.has("by") and a.by == b.get("by"):
 		got["by"] = a.by
+		var grade := mini(Trades.grade_of(a), Trades.grade_of(b))
+		if grade > 0:
+			got["grade"] = grade
 	return got
 
 

@@ -116,6 +116,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	was.erase(player)
 	to.get_or_add("played_as", {}).erase(from)
 	FamiliarFaces.changed(to, from, player)
+	Trades.changed(to, from, player)
 
 
 # A broken save's are mended.
