@@ -69,4 +69,4 @@ the trailer's scenes. `letters.py` makes the fonts from the game's letters, and 
 
 The trailer is the full one made smaller, with whole pixels kept whole:
 
-    ffmpeg -i tallowwood-trailer.mp4 -vf "fps=30,scale=640:360:flags=neighbor,scale=1280:720:flags=neighbor" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart website/public/video/tallowwood-trailer.mp4
+    ffmpeg -i tallowwood-trailer-2.mp4 -vf "fps=30,scale=640:360:flags=neighbor,scale=1280:720:flags=neighbor" -c:v libx264 -crf 34 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart website/public/video/tallowwood-trailer.mp4

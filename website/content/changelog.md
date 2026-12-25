@@ -3,6 +3,72 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.17.0 (25 December 2026)
+
+Cosier buildings, real roads, iron deep in the mine, rain you can use, a paper in your mailbox, and customers who come back and know who
+made the pie.
+
+**Your customers**
+
+- Food, bread and crops remember who made or grew them. Now and then a driver thanks one of you by name for what you made, grew, served or
+  built. They thank staff too, though not as often.
+- When friends' food is just as fresh, it takes turns going out, so everyone's gets sold.
+- Some customers come back a day to three later in the same car. They get to know each of you separately: they say who they are the second
+  time, can use your name the third, and by the fifth they can have a usual.
+- When you join, a card tells you how many people had something of yours while you were away, and what they said about you.
+
+**Buildings**
+
+- Timber and stone walls have real depth, with log or stone corners and boards inside. Roofs have proper shingles, tiles or copper sheets and
+  wider eaves, and moss grows on some of the shingles. Everything you've built gets the new look by itself, and so does the town.
+- A stone chimney stands over any oven, furnace or roofed barbecue, and smokes when it does.
+- Windows glow at night when a lamp's on inside.
+
+**Roads and car parks**
+
+- Driveways are gravel roads now, painted into the ground with wheel tracks, so they run into the highway.
+- Asphalt roads go over gravel and come with the Trucks step in Research. They have sharp painted lines and join the highway with no seam.
+- Where asphalt meets the highway, click to choose between Give way and Stop. Cars wait behind the line.
+- Both are on one Road card in the build menu. Tab switches between them.
+
+**Water**
+
+- Every stop has one water tank, which can be moved but not taken down. Older saves keep all their water, and get back what their other
+  tanks cost.
+- Pipes in build mode are free and go under anything. Join the tank to your sprinklers, and to garden taps where you can fill a can. Older
+  saves get theirs joined up for them.
+- Bring a pipe to a building's wall and its roof gets gutters. When it rains you'll see the water run down the roof, along the gutter and
+  off to your tank.
+- A bigger corrugated tank comes with the Water step in Research. If the tank runs low, ring the water carter on your phone.
+
+**The mailbox**
+
+- Every stop has a mailbox by the road. Wal's Cabs and deliveries come to it.
+- The town's paper, Smoko, is in it each morning, with local stories and yesterday's good moments from your stop. A "!" over the mailbox
+  means there's big news you haven't read.
+
+**The mine**
+
+- The dark wears you out. After a while in the tunnels away from a lit lantern, a bar shows over your hotbar. As it fills you walk and dig slower, then
+  stumble, and in the end you pass out. Stand by a lit lantern and your head clears in seconds. A friend can wake you, or you can ask to be walked out.
+- Iron turns up further in. The first of you to bring some home opens up the forge and the iron pickaxe for everyone, whatever chapter you're
+  in.
+- Past that is The Rust: red rock that only an iron pickaxe gets through, with coal seams anyone can dig side by side. Tunnels you've already dug stay
+  as they are.
+- Build landings in your tunnels, and the ore cart at the way in takes you to any of them and back.
+- You can dig rock you're standing right up against. It used to lose the mark.
+
+**Building and serving**
+
+- Building big areas no longer makes the game hitch after every tile.
+- When your character can't get to something or it's blocked, they get on with the rest and try it again once something near it changes, or
+  after a little while.
+- When you're holding food somebody's waiting for, what you need to click pulses: the counter, the bell or the customer.
+
+**Fixed**
+
+- Roads and parking bays you've planned on the roadside are still there after you open a save.
+
 ## 0.16.0 (24 December 2026)
 
 How many staff you can have now goes by your chapter, and some fixes.

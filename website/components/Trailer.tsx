@@ -16,7 +16,7 @@ export function Trailer() {
         poster="/shots/open.webp"
         width={1280}
         height={720}
-        aria-label="The Tallowwood trailer, a minute and a half of the game being played, with music and no talking"
+        aria-label="The Tallowwood trailer, a bit over a minute of the game being played, with music and no talking"
         onPlay={() => setStarted(true)}
       >
         <source src="/video/tallowwood-trailer.mp4" type="video/mp4" />
