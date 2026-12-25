@@ -84,9 +84,16 @@ func sold(who: int, item: String, took: Array, servers: Array) -> void:
 
 
 # Whose of an item goes out first, of makers as fresh as each other (see Bag.makers): the player who's had the fewest customers for
-# it today, or for anything if that's the same, then staff, then nobody known.
-func first_of(makers: Array, item: String) -> String:
+# it today, or for anything if that's the same, then staff, then nobody known. But if it's for someone who comes back (who), theirs is
+# whoever's they know best, if there's any.
+func first_of(makers: Array, item: String, who := 0) -> String:
 	var state := _home().state
+	var face := FamiliarFaces.of(state, who)
+	if not face.is_empty():
+		var best := FamiliarFaces.best(state, face)
+		var known := makers.filter(func(by): return by != "" and Whose.now(state, by) in best)
+		if not known.is_empty():
+			makers = known
 	var out := ""
 	var least := INF
 	var of: Dictionary = customers.get(item, {})
@@ -155,6 +162,10 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 			for id: String in [best, one.by]:
 				_home().comers.note_missed(id, 0, shopper.id, says)
 			return says
+	# At a box there's nobody to order from. The first time it's their usual, and every second time after, they say so.
+	var has_usual: bool = server == "" and shopper.get("got", []).any(func(item): return _home().comers.is_usual(shopper.id, item))
+	if has_usual and face.visits % 2 == 0:
+		return pick(Whose.LINES.usual_box)
 	if server != "" and is_known.call(server, "served") and turn(server, true):
 		return pick(Whose.LINES.knows).replace("{by}", Whose.name_of(state, server))
 	for one: Dictionary in had:
@@ -162,7 +173,13 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 			var says: String = pick(Whose.LINES["again_self" if one.by == server else "again"]).replace("{by}", Whose.name_of(state, one.by))
 			_home().comers.note_missed(one.by, 0, shopper.id, says)
 			return says
-	return pick(Whose.LINES.back) if face.visits == 1 else ""
+	if has_usual:
+		return pick(Whose.LINES.usual_box)
+	if face.visits != 1:
+		return ""
+	if state.get("contacts", {}).values().any(func(book): return book.has(shopper.id)):
+		return pick(Whose.LINES.back_known)
+	return pick(Whose.LINES.back).replace("{me}", Names.first_of(RestTalk.name_of(state, shopper.id)))
 
 
 # One of these lines, and not one of the last few said. When they all have been, the one from longest ago.

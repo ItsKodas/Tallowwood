@@ -18,11 +18,15 @@ const MOST := 24
 # The time they know someone by name, and the visit they've got a usual on.
 const NAMES_AT := 3
 const USUAL_AT := 5
+# And how many of those they had it on.
+const USUAL_HAD := 3
 # The one everybody's promised knows them this many visits better than anyone, for whose they are. Never in what they say.
 const OWN := 2
 # Days until they're back, and the hours they turn up between.
 const BACK_IN := Vector2i(1, 3)
 const COMES := Vector2(7.0, 20.0)
+# This many hours after they were due, with nothing here for them any more, they don't take up room or count as anyone's.
+const LOST := 10.0 * 24.0
 const MOST_SAID := 3
 const DID := ["made", "served", "built"]
 
@@ -42,9 +46,14 @@ static func room(state: Dictionary) -> int:
 	return mini(ROOM + EACH * state.get("last_on", {}).keys().filter(func(one): return is_lately(state, one)).size(), MOST)
 
 
-# How many take up room: not those who only know friends who've stopped playing, who'll be here if they start again.
+# How many take up room: not those who only know friends who've stopped playing, who'll be here if they start again, nor any who
+# haven't found a thing they'd come for in a long while.
 static func count(state: Dictionary) -> int:
-	return state.get("faces", {}).values().filter(func(face): return not best(state, face).is_empty()).size()
+	return state.get("faces", {}).values().filter(func(face): return not is_lost(state, face) and not best(state, face).is_empty()).size()
+
+
+static func is_lost(state: Dictionary, face: Dictionary) -> bool:
+	return hours(state) - face.due > LOST
 
 
 # What they have most, the latest of any had as often, or "".
@@ -79,7 +88,7 @@ static func best(state: Dictionary, face: Dictionary) -> Array:
 
 # Whether somebody who comes back knows this player as well as they know anyone.
 static func has_one(state: Dictionary, player: String) -> bool:
-	return state.get("faces", {}).values().any(func(face): return player in best(state, face))
+	return state.get("faces", {}).values().any(func(face): return not is_lost(state, face) and player in best(state, face))
 
 
 static func hours(state: Dictionary) -> float:

@@ -387,7 +387,7 @@ func _process(delta: float) -> void:
 	if awaits_start() and showing == "" and arrival == null and _menu == null and not notice.visible:
 		_swap("morning")
 	elif _may_have_missed and showing == "" and arrival == null and _menu == null and _settings == null and not notice.visible and Session.is_in() \
-			and not Session.state.people[Session.me].asleep:
+			and not Session.state.people[Session.me].asleep and not Finding.is_on(Session.state):
 		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did.
 		if MissedCard.mine(Session.state, Session.me).is_empty():
 			_may_have_missed = false

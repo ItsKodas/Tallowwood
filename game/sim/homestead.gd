@@ -3516,7 +3516,7 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 		return 0
 	var at := Plot.middle_of(state.builds[till])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took, who)
 	if got == 0:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
@@ -3535,7 +3535,7 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 		return 0
 	var at := Plot.middle_of(state.builds[box])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took, who)
 	if got == 0:
 		return 0
 	# A tip for what's made here goes in the box too, as honestly as the rest.
@@ -3548,14 +3548,15 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns.
-func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
+# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns, or go by who it's for
+# (Thanks.first_of).
+func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [], who := 0) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item))
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item, who))
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took

@@ -1253,6 +1253,7 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 	if wants.is_empty() and near and _luck.randf() > IN_A_HURRY:
 		wanted = _pick_wants()
 	var rests := near and kind == "" and wanted.is_empty() and _luck.randf() < _rest_chance(_home().state.hour)
+	_skip_known()
 	var vehicle := {
 		"rests": rests, "id": _next_id, "kind": kind if kind != "" else KINDS[_luck.randi() % KINDS.size()], "x": Plot.SIZE.x + BEYOND if near else -BEYOND,
 		"y": Plot.NEAR_LANE if near else Plot.FAR_LANE, "way": -1 if near else 1, "speed": CRUISE, "cruise": CRUISE * _luck.randf_range(0.85, 1.1),
@@ -1270,8 +1271,15 @@ func add(near: bool, kind := "", wants := []) -> Dictionary:
 
 # A number nobody's had, for a car that wants another.
 func new_id() -> int:
+	_skip_known()
 	_next_id += 1
 	return _next_id - 1
+
+
+# The next number isn't one somebody already goes by: who comes back, works here or is in a phone (Known).
+func _skip_known() -> void:
+	while _home().state.get("known", {}).has(_next_id):
+		_next_id += 1
 
 
 # A few of what's gathered and what's grown, in no order.
