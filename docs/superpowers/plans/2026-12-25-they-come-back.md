@@ -32,18 +32,23 @@
 - **They come in place of a car that wants their usual.** Money can't move, and it needs no special case. If nobody's wanted it for half a day after they were due, they take the place of any customer of the same sort who'd find something, and have what that customer wanted.
 - **A due time, not only a day,** between 7 am and 8 pm, or all of them would turn up at breakfast.
 - **Meal people come for meals and shoppers for goods.** Someone who's only ever sat on your bench comes to shop or to rest.
-- **"No regular yet" means nobody knows you best,** ties counting as yours.
+- **"No regular yet" means nobody knows you best,** ties counting as yours. The one everyone's promised is theirs from the start (`own`): it counts as two visits more when working out who they know best, never in what they say. Without it the cook soon ends up with everybody's.
 - **A visit counts once they've bought something,** or for someone who only rests, once they've sat on a seat a player built.
 - **Thunder eggs are never a usual.** They're rare and dear.
-- **If nobody they know has been on in 14 real days** they can drift off, so old friends' regulars don't fill the room for good.
-- **The card's quotes** are what drivers really said about you first. If there are fewer than three, some of the customers who had your food add one of the usual lines, which nobody at the stop heard.
+- **If nobody they know has been on in 14 real days** they stay, and don't count towards the room.
+- **They only take the place of the same sort of vehicle:** a car or ute for a car or ute, a semi for a semi, a caravan for a caravan. Parking and the truck driver goals come out the same.
+- **The card only has what drivers really said.** With nothing said it's only the count.
+
+## Changed by the plan's review
+
+It was read against the code before anything was built. It found that opening a save would have marked friends who'd left long ago as on lately, that a regular who gave up waiting would have come straight back all day, that one count for each friend couldn't tell a cook from whoever served, and that the cook would have ended up with about 13 regulars to everyone else's 1. All fixed below. Its sums give about 5 to 7 faces alone and 11 to 14 for four, up to 19 with the promised ones.
 
 ## Review Focus
 
 1. **A regular who's due while their car is still on the road, on staff, or rung from someone's phone:** never two of them. (Task 3)
 2. **A friend whose id changes, or who takes over hosting:** the people who know them still do, and their card isn't lost. (Task 1)
 3. **The PC's clock is wrong:** set back, nobody's "lately" is stuck in the future; set forward, nothing breaks. (Task 1)
-4. **The friend they know is away for a month:** they don't drift off for that, and don't fill the room for good. (Task 4)
+4. **The friend they know is away for a month:** they don't drift off for that, and don't fill the room for good. Opening the save alone doesn't count as that friend being on. (Tasks 1 and 4)
 5. **Saved and opened with a regular halfway through a visit:** they're still remembered, still due, and that visit wasn't counted. (Task 4)
 
 ## Files
@@ -64,16 +69,17 @@
 **Files:** create `rules/faces.gd`; modify `rules/known.gd` `forget_strangers`, `rules/whose.gd` `changed`, `sim/homestead.gd` `_init` and `apply`, `sim/progress.gd` `meet`, `Homestead.go_away` and `end_day`. Check: `zz_faces.gd`, `test_rename`, `test_session`.
 
 **Interfaces:**
-- `state.faces`: `{id: {"kind": String, "visits": int, "knows": {player id: int}, "had": {item: int}, "due": float}}`. `due` is `day * 24 + hour`.
+- `state.faces`: `{id: {"kind": String, "visits": int, "knows": {player id: {"n", "made", "served", "built"}}, "own": player id or "", "had": {item: visits they had it}, "due": float}}`. `due` is `day * 24 + hour`. The visit that made them a regular is the first: `visits` 1 and `n` 1. So on a visit where `n` was 2 before it, it's their third time.
 - `state.last_on`: `{player id: unix seconds}`. `state.missed`: `{player id: {"many": int, "said": [{"who": String, "words": String}]}}`.
 - Changes: `{"do": "face", "id", "face"}` (`{}` takes it out), `{"do": "last_on", "players": [ids], "at": float}`, `{"do": "missed", "player", "missed"}` (`{}` takes it out).
-- `Faces.clock: Callable`, the real time, so checks can set it. `Faces.is_lately(state, player) -> bool`. A date after now is made now when it's read by `last_on`'s change and by `drop_bad`.
-- `Faces.room(state) -> int`. `Faces.usual(face) -> String`, the item had most, the latest on a tie, `""` for none. `Faces.best(state, face) -> String`: of the players they know who've been on lately, the one they know best, `""` for nobody. `Faces.has_one(state, player) -> bool`: some face has nobody it knows better.
+- `Faces.clock: Callable`, the real time, so checks can set it. `Faces.is_lately(state, player) -> bool`. The host makes a date after now into now before it's sent, and `drop_bad` does as a save's opened.
+- `Faces.room(state) -> int`, and `Faces.count(state)`, leaving out those with no `best`. `Faces.usual(face) -> String`, the item had on most visits, the latest on a tie (it's put back in last), `""` for none. `Faces.best(state, face) -> Array`: of the players they know who've been on lately, whoever they know best, more than one on a tie, empty for nobody. `Faces.has_one(state, player) -> bool`: some face has nobody it knows better.
 - `Faces.changed(to, from, player)`: moves what's kept under an id. Counts add up, the later date stays, and quotes join up to three.
 - `Faces.drop_bad(state)`: junk goes and missing fields start empty.
-- `last_on` is said when someone joins, when they leave and as each day ends.
+- `last_on` is said when someone joins and as each day ends. Never in `go_away`: opening a save calls that for everyone who was on when it was kept.
+- `Faces.drop_bad` runs before `Known.forget_strangers`.
 
-- [ ] Checks: `room` is 8 for one lately player, 14 for four, 24 for ten, and 6 for none. Two players' counts and cards join when an id changes. A date a year ahead becomes now. Junk of every wrong type goes. A 0.16.0 save opens with all three empty. The people in `faces` keep their entry in `known`.
+- [ ] Checks: a save with two on, opened alone 30 days later, has one lately. `room` is 8 for one lately player, 14 for four, 24 for ten, and 6 for none. Two players' counts and cards join when an id changes. A date a year ahead becomes now. Junk of every wrong type goes. A 0.16.0 save opens with all three empty. The people in `faces` keep their entry in `known`.
 - [ ] Commit.
 
 ### Task 2: What each customer leaves with
@@ -93,10 +99,11 @@
 
 **Interfaces:**
 - `Regulars.take_place(vehicle: Dictionary, sort: String, on_sale: Array) -> bool`, `sort` being `"meal"`, `"goods"` or `"rest"`, and `on_sale` what this car wants that it could buy now. When someone's due it gives the car their id and what they drive, puts their usual first among what it wanted, and sets `vehicle.face`.
-- `Regulars.due(sort, on_sale) -> int`: whose turn it is, the longest due first, or 0. Not anyone with a car on the road, on staff, or in `state.phone`'s `coming`. Not again for 3 hours after they drove by without stopping (`_not_before`, not saved).
+- `Regulars.due(sort, on_sale) -> int`: whose turn it is, the longest due first, or 0. Not anyone with a car on the road, on staff, or in `state.phone`'s `coming`. Not again for 3 hours after they last came, however that went (`_not_before`, set in `take_place`, not saved).
+- Their sort is `"meal"` when their usual's a dish and `"goods"` for anything else. With no usual, or a dish and too big a vehicle for a hungry driver's, they come for goods or a rest, the first that fits.
 - `vehicle.usual` is what they order when the counter they pick has it.
 - What's on sale is only worked out when somebody's due, so an ordinary car costs nothing more.
-- Not a car the road sign brought for something, nor one that's rung, applying, delivering or bringing someone.
+- Not a car a traveller with more of a yarn to tell is in (`state.regulars`), nor one the road sign brought for something, nor one that's rung, applying, delivering or bringing someone.
 
 - [ ] Checks: with one due whose usual is garden salads, a car wanting them becomes theirs, with the same id and vehicle, and one that doesn't is left alone until 12 hours on. Nobody due changes nothing. Nobody's on the road twice. With nothing on sale nobody comes. Over 2,000 cars, how many stop and what they spend matches with and without regulars, within what chance would give.
 - [ ] Commit.
@@ -107,28 +114,30 @@
 
 **Interfaces:**
 - `Regulars.left(shopper, kind)`, once as each one gets back in their car.
-  - **Already a face:** if the visit counts, `visits` and each player's count in `knows` go up by one, `had` by what they got, and they're due again. Then, if `Faces.best` has been on today or is nobody, a 25% chance they're gone for good.
-  - **New:** if a player made or grew something they bought, 5% and only with room. Or the third customer today (`today.first_faces`, `{player: many}`) of a player with nobody of their own, room or not. `Known.remember` keeps their name and look.
+  - **Already a face:** if the visit counts, `visits` and each player's count in `knows` go up by one, `had` by one for each thing they got, and they're due again. Then, if everyone in `Faces.best` has been on today and there's someone in it, a 25% chance they're gone for good. One we rang counts as a visit too.
+  - **New:** if a player made or grew something they bought, 5% and only with room. Or the third customer today (`today.first_faces`, `{player: many}`) of a player with nobody of their own, room or not, and theirs (`own`). `Known.remember` keeps their name and look.
   - Never someone we rang, on staff, or here about a job, the farmer or the passerby.
+- Someone who's hired is no longer a face. `today.first_faces` is left out of the morning's report.
 - `keep_roll` and `new_roll` stand in for luck in checks, as `sign_roll` does.
 
 - [ ] Checks: a player who only serves gets one from their third customer, and so does one who only built the bench. The best-known friend away: nobody drifts. Away over 14 real days: the next best counts. Saved and opened mid-visit: nothing counted.
-- [ ] `zz_weeks.gd`: 20 days at the diner preset, alone and with four. Print faces and visits each day, how many each player has, and takings with and without. The design expects about 5 faces and 2 visits a day alone, and 11 to 14 with 5 or 6 for four.
+- [ ] `zz_weeks.gd`: 20 days at the diner preset, alone and with four. And a baker's stop alone. Print faces and visits each day, how many each player has, and takings with and without. The design expects about 5 faces and 2 visits a day alone, and 11 to 14 with 5 or 6 for four.
 - [ ] Commit.
 
 ### Task 5: What they say
 
 **Files:** `rules/whose.gd` `LINES`, `sim/thanks.gd` `words`, `sim/traffic.gd` `_queues`. Check: `zz_thanks.gd`, `zz_faces.gd`.
 
-One line a visit when they pay, and maybe one as they order:
+One line a visit when they pay, the first row that fits, and maybe one as they order or get up:
 
 | When | Words |
 |---|---|
-| Second visit | "Back again. Couldn't stay away." "Told myself I'd stop here again." "Me again. Good to be back." |
-| They know whoever's serving, third time on | "G'day, {by}. Good to see you." "Me again, {by}." "How's things, {by}?" |
-| They know who made or grew it, third time on | "{by}'s again? Beauty." "I was hoping it'd be one of {by}'s." "Always happy with {by}'s." |
-| The friend they know best is away, and it's another's | "{best} off today? This one's {by}'s? Not bad." "today" is "tonight" from 6 pm |
+| A friend in `best`, whose food they've had and who's not connected, and today it's another **player's** (third time for the friend) | "{best} off today? This one's {by}'s? Not bad." For more than one: "{best} off today? These are {by}'s? Not bad." It's "tonight" from 6 pm |
+| Whoever's serving has served them before, third time on | "G'day, {by}. Good to see you." "Me again, {by}." "How's things, {by}?" |
+| They've had this friend's food before, third time on | "{by}'s again? Beauty." "I was hoping for some of {by}'s." "Can't go wrong with {by}'s." To whoever made it: "Yours again, {by}? Beauty." "I was hoping for some of yours, {by}." |
+| Second visit | "Back again. Couldn't stay away." "Reckoned I'd stop in again." "Me again. Good to be back." |
 | Fifth visit on, ordering their usual at a till | "The usual, thanks." "Just the usual, thanks." "Same as always, thanks." |
+| Getting up from a seat by a friend who's built one they've used before, third time on | "Back in my spot. Thank {by} for me." "Good to be back on one of {by}'s seats." |
 
 - A name still takes a turn (`Thanks.turn`), so the 40 seconds between names holds. A regular who knows someone may say theirs sooner than their next turn, as there are only a few a day.
 - The second visit and usual lines have no name in them and take no turn.
@@ -142,9 +151,9 @@ One line a visit when they pay, and maybe one as they order:
 **Files:** create `view/panels/missed_card.gd`; modify `sim/thanks.gd`, `view/around/around.gd` `_process` and its screens, `sim/homestead.gd` for the ask. Check: `zz_faces.gd`, then by eye.
 
 **Interfaces:**
-- `Thanks.sold` adds one to `missed[player].many` for each customer who had something made or grown by a player who isn't connected, once a customer. What's said with that player's name in it is kept, the newest three, with who said it.
+- `Thanks.sold` adds one to `missed[player].many` for each customer who had something made or grown by a player who isn't connected, once a customer. What's said with that player's name in it is kept, the newest three, with who said it, seats and praise from `_get_up` too. Away is not in `connected()`: someone in town or at the mine is here.
 - Ask `heard_missed`, no args: takes out the asker's own.
-- The card: "While you were away", "23 people had something of yours." (or "1 person"), up to three quotes with who said each, and one button, "Righto". It comes up once when I've joined, after the morning card, and not at all with nothing in it.
+- The card: "While you were away", "23 people had something of yours." (or "1 person"), up to three quotes with who said each, and one button, "Righto". With quotes and nobody counted, that line's left out. It comes up once when I've joined, after the morning card, and not at all with nothing in it. Esc closes it as the button does. A new morning takes its place, and it comes back after.
 
 - [ ] Checks: counts only while away, once a customer. The ask clears only mine. It's still there next time if I left before closing it. The host sees theirs if a friend's been hosting.
 - [ ] Commit.
