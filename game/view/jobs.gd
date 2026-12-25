@@ -56,9 +56,9 @@ const _SHORT := {
 	Carpentry.NO_FIRES: "campfire there", Carpentry.ON_A_FLOOR: "floor there", Carpentry.MOVE_IT_FIRST: "move what's on it",
 	CANT_GET_THERE: "can't get there", Homestead.TOO_FAR: "can't reach", Homestead.BEHIND_WALL: "can't reach",
 	Hung.NO_ROOF: "no roof there", Hung.NO_WALL: "no wall there", Hung.ROOF_FIRST: "roof first", Hung.WALL_FIRST: "wall first",
-	Parking.GRAVEL_FIRST: "gravel first", Parking.SPACE_ON_IT: "car space first", Homestead.PICK_IT_UP: "pick up first",
+	Parking.GRAVEL_FIRST: "gravel first", Parking.SPACE_ON_IT: "car space on it", Homestead.PICK_IT_UP: "pick up first",
 	Homestead.NOT_EMPTY: "empty it first", Homestead.BIN_NOT_EMPTY: "empty it first",
-	Homestead.NO_ROOM: "pockets full", Homestead.NO_ROOM_YET: "pockets full", Shifting.CALL_OFF_FIRST: "being moved",
+	Homestead.NO_ROOM: "no room for it", Homestead.NO_ROOM_YET: "no room for it", Shifting.CALL_OFF_FIRST: "being moved",
 	# What holds a planned move up.
 	Homestead.SITTING: "someone sitting", Parking.PARKED_THERE: "car parked", Homestead.CARRIED: "being carried",
 	Shifting.ROOF: "roof stays", Shifting.STRINGS: "lights hung there",
