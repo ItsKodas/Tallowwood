@@ -23,7 +23,8 @@
 - Drivers never name anything locked in Research and never say anything unkind about a player. A name shown is always the character's name now, never an id.
 - Lines on screen: plain Australian English, no em dashes, "they" for any player.
 - Works for one player and for ten, with a different line-up each night.
-- Tests: run only the files a task touches, one at a time, from `game/`. **Never the whole suite**: the owner has stopped those until they say otherwise.
+- **No new tests** (owner's rule): the checks below go in throwaway `game/tests/zz_*.gd` files, which are never committed. Existing tests that a change breaks are moved over and committed.
+- Run only the files a task touches, one at a time, from `game/`. **Never the whole suite**: the owner has stopped those until they say otherwise.
 - Every run is guarded. An uncommitted, ignored `game/override.cfg` sets its own `config/custom_user_dir_name`, `file_logging/enable_file_logging=false` and `driver/driver="Dummy"`. The command is `timeout 300 godot_console --headless --path . -s tests/run.gd -- res://tests/<file>.gd`, written `run <file>` below. After a new `class_name`, run `timeout 300 godot_console --headless --path . --import` first.
 - End commit messages with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`. Never push or release. Leave `scratchpad_walk.patch` in the main folder alone.
 - If you come across console commands that aren't in the console's own list, leave them out of every document.
@@ -55,7 +56,7 @@
 **Files:**
 - Create: `game/rules/plates.gd`
 - Modify: `game/sim/kitchen.gd:9` (comment), `:267-297`, `:323-331`, `:344-395`, `:436-462`, `:551-558`; `game/sim/service.gd:425-429`, `:457-476`, `:712`; `game/sim/fryers.gd:160-172`; `game/sim/homestead.gd:270`, `:1181`, `:3081-3109`, `:3123-3143`; `game/sim/traffic.gd:541-544`; `game/sim/tutorial.gd:444`, `:925`; `game/rules/discovered.gd:127`; `game/rules/hot.gd:126`; `game/view/main.gd:3646`, `:3659`, `:4257-4258`, `:4453`; `game/view/folks.gd:318`, `:644`; `game/view/screen/hud.gd:110-140`; `game/tools/trailer/scenes/days.gd:149-150`, `first_dusk.gd:52-54`, `rush.gd:83-84`
-- Test: create `game/tests/test_plates.gd`. Move to records wherever they set or read plates: `test_hot_plates`, `test_dish_nights`, `test_kitchen`, `test_fryer`, `test_orders_view`, `test_bell`, `test_bell_view`, `test_bring_orders`, `test_fryer_view`, `test_hungry_wants`, `test_prep_strip`, `test_running_out`, `test_off_hand`, `test_off_hand_screen`, `test_bakehouse`, `test_storing_kitchen`, `test_key_caps`, `test_meal_orders`, `test_potatoes`, `test_radio_tops`, `test_rings`, `test_road_sign`, `test_taxi`
+- Test: create `game/tests/zz_plates.gd`. Move to records wherever they set or read plates: `test_hot_plates`, `test_dish_nights`, `test_kitchen`, `test_fryer`, `test_orders_view`, `test_bell`, `test_bell_view`, `test_bring_orders`, `test_fryer_view`, `test_hungry_wants`, `test_prep_strip`, `test_running_out`, `test_off_hand`, `test_off_hand_screen`, `test_bakehouse`, `test_storing_kitchen`, `test_key_caps`, `test_meal_orders`, `test_potatoes`, `test_radio_tops`, `test_rings`, `test_road_sign`, `test_taxi`
 
 **Interfaces:**
 - Produces: `person.plates` is `Array` of `{dish: String, day: int}` with `home: true` when made here, and for a hot dish `cold_at: float` and maybe `dries: float`, as `Hot.out_of_hotbox` gives. `old_plates`, `home_plates` and `warm` are gone.
@@ -66,7 +67,7 @@
 - `Plates.fill_old(person: Dictionary, day: int) -> void`.
 - `Kitchen.plate_out(fridge, dish)` also gives `plate`, a record without `cold_at`/`dries`. Its old keys stay until Task 2.
 
-- [ ] **Step 1: Write the failing tests** in `test_plates.gd` (extends `res://tests/kitchen_land.gd`)
+- [ ] **Step 1: Write the failing tests** in `zz_plates.gd` (extends `res://tests/kitchen_land.gd`)
 
 ```gdscript
 func test_an_old_save_keeps_every_plate(t):
@@ -99,11 +100,11 @@ func test_which_plate_goes_first(t):
 	Ages.cook_now = 0.0
 ```
 
-- [ ] **Step 2: Run `run test_plates`.** Expected: FAIL, no `Plates`.
+- [ ] **Step 2: Run `run zz_plates`.** Expected: FAIL, no `Plates`.
 - [ ] **Step 3: Implement `Plates`,** and call `fill_old(person, int(state.day))` for everyone in `Homestead._init` after `Known.fill_old`. Old entries take one match each from `old_plates`, `home_plates` and `warm`, in order.
 - [ ] **Step 4: Move every reader and writer in Files over.** `serve` and `bring` both use `Plates.next`: no such dish keeps today's "no plate" answer, and -1 with the dish in hand gives `COLD_PLATE`. `Kitchen.soonest_cold(plates, dish)` and `hud.soonest_plate` read the records themselves. `Person.carry` still takes dish names, so pass `Plates.dishes(person)`. `_cold_plates_gone` gives `{"plates": kept}` or `{}`. Drop `"warm"` from the list at `homestead.gd:1181`.
 - [ ] **Step 5: Move the tests over,** using `Plates.of([...])` to set and `Plates.dishes(person)` to compare. Change how a test sets plates up, never what it says should happen. The one exception: a plate put back keeps its real day instead of "yesterday".
-- [ ] **Step 6: Check nothing's left.** `grep -rnE "old_plates|home_plates|get\(\"warm\"|\.warm\b" game --include=*.gd` shows only `rules/plates.gd`, `test_plates.gd`, staff's own `walker.warm` in `sim/staff.gd`, `sim/service.gd` and their tests, and the hotbar box's own `warm` in `view/screen/`.
+- [ ] **Step 6: Check nothing's left.** `grep -rnE "old_plates|home_plates|get\(\"warm\"|\.warm\b" game --include=*.gd` shows only `rules/plates.gd`, `zz_plates.gd`, staff's own `walker.warm` in `sim/staff.gd`, `sim/service.gd` and their tests, and the hotbar box's own `warm` in `view/screen/`.
 - [ ] **Step 7: Run every test file in this task,** one at a time. Expected: PASS.
 - [ ] **Step 8: Commit** "Plates in hands are one list of records".
 
@@ -113,7 +114,7 @@ func test_which_plate_goes_first(t):
 
 **Files:**
 - Modify: `game/sim/staff.gd:705-711`, `:763-764`, `:784-812`, `:818-832`, `:863-888`, `:915-932`; `game/sim/kitchen.gd:323-341`, `:368-390`, `:410-418`, `:466-483`; `game/sim/service.gd:444-453`
-- Test: `test_staff_fryer`, `test_bakehouse`, `test_fridge_food`, `test_staff`, `test_staff_binning`, `test_staff_helping`, `test_staff_orders`, `test_dish_nights`, `test_kitchen`, `test_plates`
+- Test: `test_hungry_wants`, `test_staff_needed`, `test_served_goods`, `test_staff_tills`, `test_staff_fryer`, `test_bakehouse`, `test_fridge_food`, `test_staff`, `test_staff_binning`, `test_staff_helping`, `test_staff_orders`, `test_dish_nights`, `test_kitchen`, `zz_plates`
 
 **Interfaces:**
 - Consumes: Task 1's record and `Plates.like`.
@@ -123,7 +124,7 @@ func test_which_plate_goes_first(t):
 - `Staff.plate_in(state: Dictionary, id: int, plate: Dictionary) -> Dictionary`.
 - `Kitchen.hand_over(name: String, id: int, plate: Dictionary) -> void`.
 
-- [ ] **Step 1: Write the failing test** in `test_plates.gd`
+- [ ] **Step 1: Write the failing test** in `zz_plates.gd`
 
 ```gdscript
 func test_a_plate_goes_back_as_it_came(t):
@@ -138,8 +139,8 @@ func test_a_plate_goes_back_as_it_came(t):
 	Ages.today = 0
 ```
 
-- [ ] **Step 2: Run `run test_plates`.** Expected: FAIL on the call to `plate_in`.
-- [ ] **Step 3: Implement the signatures above.** Clear `walker.plate` everywhere `carries` is cleared. `Staff.is_servable` reads `walker.get("plate", {})`. A hot plate still goes back only while `Hot.can_go_back`.
+- [ ] **Step 2: Run `run zz_plates`.** Expected: FAIL on the call to `plate_in`.
+- [ ] **Step 3: Implement the signatures above.** Clear `walker.plate` everywhere `carries` is cleared. With `carries` but no `plate`, it's taken as made today, and a hot one as cold. `Staff.is_servable` reads `walker.get("plate", {})`. A hot plate still goes back only while `Hot.can_go_back`.
 - [ ] **Step 4: Move the tests over,** then run each file in this task. Expected: PASS.
 - [ ] **Step 5: Commit** "The plate staff carry is the same record".
 
@@ -150,7 +151,7 @@ func test_a_plate_goes_back_as_it_came(t):
 **Files:**
 - Create: `game/rules/whose.gd`
 - Modify: `game/rules/unlocks.gd:265-300` (`drop_bad`), `:835-844` (the `player` change); `game/sim/progress.gd:86-110` (`meet`); `game/rules/people.gd:158` (`rename`)
-- Test: create `game/tests/test_whose.gd`; modify `game/tests/test_rename.gd` (`state_with_zed`)
+- Test: `zz_whose`, `test_rename`
 
 **Interfaces:**
 - Produces: `state.played_as: {player id: character name}`, the character each player played last. `state.was_player: {old id: id now}`.
@@ -162,7 +163,7 @@ func test_a_plate_goes_back_as_it_came(t):
 
 The spec asks for a last-played day on each character, so a player with two is called by the one they played last. `played_as` does the same job with one entry a player.
 
-- [ ] **Step 1: Write the failing tests** in `test_whose.gd` (extends `res://tests/helper.gd`)
+- [ ] **Step 1: Write the failing tests** in `zz_whose.gd` (extends `res://tests/helper.gd`)
 
 ```gdscript
 func _state() -> Dictionary:
@@ -186,9 +187,9 @@ func test_an_id_that_changes_twice(t):
 	t.eq(state.was_player, {"b": "a", "c": "a"}, "back to an old id never goes round in circles")
 ```
 
-- [ ] **Step 2: Run `run test_whose`.** Expected: FAIL, no `Whose`.
-- [ ] **Step 3: Implement.** Every `player` change sets `played_as[change.player] = change.name`. One with `from` also drops `played_as[from]` and updates `was_player`. With no `played_as` entry, or one that's no longer that player's, `name_of` takes the first character with the id. `meet` also sends its change when `played_as` doesn't already say this character. `drop_bad` keeps only text to text in both. `rename` calls `_swap_values(state.get("played_as"), from, to)`.
-- [ ] **Step 4: Add `"played_as": {"steam:zed": ZED}` to `state_with_zed`,** and run `run test_whose` and `run test_rename`. Expected: PASS.
+- [ ] **Step 2: Run `run zz_whose`.** Expected: FAIL, no `Whose`.
+- [ ] **Step 3: Implement.** Every `player` change sets `played_as[change.player] = change.name`. One with `from` also drops `played_as[from]` and updates `was_player`. With no `played_as` entry, or one that's no longer that player's, `name_of` takes the first character with the id. `meet` also sends its change when `played_as` doesn't already say this character. `drop_bad` keeps only text to text in both, before it returns early for land with no Research. `rename` calls `_swap_values(state.get("played_as"), from, to)`.
+- [ ] **Step 4: Run `run zz_whose` and `run test_rename`.** Check a rename moves `played_as` too. Expected: PASS.
 - [ ] **Step 5: Commit** "The stop knows which character each player played last".
 
 ---
@@ -196,7 +197,7 @@ func test_an_id_that_changes_twice(t):
 ### Task 4: Food in one stack keeps its makers apart
 
 **Files:**
-- Modify: `game/rules/bag.gd:8`, `:114-149`, and new functions after `take_alike` (`:259`); `game/rules/ages.gd` (`older`)
+- Modify: `game/rules/bag.gd:8`, `:114-149`, and new functions after `take_alike` (`:259`); `game/rules/ages.gd` (`older`); `game/view/screen/slot_row.gd:435`
 - Test: `test_bag_ages`, `test_moving_ages`, `test_dish_nights`, `test_ageing`, `test_hot_plates`
 
 **Interfaces:**
@@ -205,7 +206,7 @@ func test_an_id_that_changes_twice(t):
 - `Bag.makers(slots: Array, item: String) -> Array`: each `by` (`""` for none) among lots as fresh as the soonest to go, soonest first, each once. Hot food only from slots still hot.
 - `Bag.take_by(slots: Array, item: String, by: String, many: int, took: Array) -> int`: like `take`, but only that maker's lots, and only those as fresh as the soonest.
 
-- [ ] **Step 1: Write the failing tests** in `test_bag_ages.gd`
+- [ ] **Step 1: Write the failing tests** in `zz_bag_makers.gd` (extends `RefCounted`, with `_row` and `_reset` as `test_bag_ages` has them)
 
 ```gdscript
 # {by: count} over everything in a slot.
@@ -246,6 +247,7 @@ func test_too_many_makers_never_give_a_wrong_name(t):
 	t.ok(Bag.lots_of(row[0]).size() <= Bag.MOST_LOTS, "")
 	var by := _by(row[0])
 	t.ok(range(12).all(func(i): return by.get("p%d" % i, 0) <= 1), "nobody has more than they made: %s" % [by])
+	t.ok(by.size() > 4, "and most still have their name")
 	_reset()
 
 
@@ -275,8 +277,8 @@ func test_taking_one_makers(t):
 	_reset()
 ```
 
-- [ ] **Step 2: Run `run test_bag_ages`.** Expected: FAIL. The first says the second lot joined Jo's.
-- [ ] **Step 3: Implement.** In `with_lots`, a lot joins any kept lot with the same `by` that's within `NEAR` (any at all for hot food, as now). Past `MOST_LOTS`, join the closest two with the same `by`. Only when no two share one, join the closest two of all. `_together` and `Ages.older` keep `by` only when both have the same one. In `take_by`, take from the last slot holding the maker's lots, as `take` does.
+- [ ] **Step 2: Run `run zz_bag_makers`.** Expected: FAIL. The first says the second lot joined Jo's.
+- [ ] **Step 3: Implement.** In `with_lots`, a lot joins any kept lot with the same `by` that's within `NEAR` (any at all for hot food, as now). Past `MOST_LOTS`, join the closest two with the same `by`, no name counting as one maker, if they're within `JOINS := 0.15` of a life. Otherwise join the closest two of all, so nobody's fresh food turns old to save a name. `_together` and `Ages.older` keep `by` only when both have the same one. In `take_by`, take from the last slot holding the maker's lots, as `take` does. In `slot_row`, "First to go: 2. The rest last longer." counts every lot `as_fresh` as the first, and only shows when some aren't.
 - [ ] **Step 4: Run the task's five files.** Expected: PASS with no other change, since food with no `by` behaves as before.
 - [ ] **Step 5: Commit** "Food in one stack keeps its makers apart".
 
@@ -286,7 +288,7 @@ func test_taking_one_makers(t):
 
 **Files:**
 - Modify: `game/sim/kitchen.gd:151-153` (`_finish`), `:323-341`; `game/rules/plates.gd`; `game/sim/fryers.gd:104-139`, `:166-172`; `game/sim/ovens.gd:68-73`; `game/sim/farming.gd:111-119`; `game/sim/farmhands.gd:294-327`; `game/sim/ageing.gd:81-84`
-- Test: create `game/tests/test_whose_food.gd`; run `test_kitchen`, `test_fryer`, `test_staff_fryer`, `test_bakehouse`, `test_ageing`, `test_staff_farmhand`, `test_plates`, `test_hot_plates`
+- Test: create `game/tests/zz_whose_food.gd`; run `test_kitchen`, `test_fryer`, `test_staff_fryer`, `test_bakehouse`, `test_ageing`, `test_staff_farmhand`, `zz_plates`, `test_hot_plates`
 
 **Interfaces:**
 - Consumes: `Whose.id_of`, `Bag.STAMP` with `by`.
@@ -299,7 +301,7 @@ func test_taking_one_makers(t):
 | Bread and pastries | the tray's `in_by`, whoever takes it out |
 | A crop, whoever picks it | the soil's `by`, whoever planted it |
 
-- [ ] **Step 1: Write the failing tests** in `test_whose_food.gd` (extends `res://tests/kitchen_land.gd`). Give ids with `land.state.people[SAM].player = "sam"` and `[JO].player = "jo"` after `kitchen([SAM, JO])`. Each helper that sets up an oven, fryer or bed can follow `test_bakehouse`, `test_fryer` and `test_staff_farmhand`.
+- [ ] **Step 1: Write the failing tests** in `zz_whose_food.gd` (extends `res://tests/kitchen_land.gd`). Give ids with `land.state.people[SAM].player = "sam"` and `[JO].player = "jo"` after `kitchen([SAM, JO])`. Each helper that sets up an oven, fryer or bed can follow `test_bakehouse`, `test_fryer` and `test_staff_farmhand`.
 
 ```gdscript
 func test_a_lot_belongs_to_whoever_packed_it(t):
@@ -336,7 +338,7 @@ func test_staff_and_nobody(t):
 	t.ok(not nobodys.has("by"), "no key at all")
 ```
 
-- [ ] **Step 2: Run `run test_whose_food`.** Expected: FAIL, no `by` anywhere.
+- [ ] **Step 2: Run `run zz_whose_food`.** Expected: FAIL, no `by` anywhere.
 - [ ] **Step 3: Implement the table.** Add `by` to the stamp only when it isn't `""`. A picked crop goes in with `{"by": id}` and gets its age from `Ageing`, as crops do now. A farmhand's load stays one load an item: once there's any name, its `like` becomes lots (`Bag.like_of` over `Bag.first_lots(...)` and the new one). `Ageing.run` dates each lot in a walker's load that has no `day`, not only loads with no `like`.
 - [ ] **Step 4: Run the task's files.** Expected: PASS.
 - [ ] **Step 5: Commit** "Everything made or picked says whose it is".
@@ -348,28 +350,28 @@ func test_staff_and_nobody(t):
 **Files:**
 - Create: `game/sim/thanks.gd`
 - Modify: `game/sim/homestead.gd:157-182` (`var thanks: Thanks`), `:406` (made straight after `service`), `:3501`, `:3519`, `:3539-3550`, and `end_day` (`:3764`); `game/sim/kitchen.gd:283`, `:323`, `:466-504`; `game/sim/service.gd:432-499`; `game/sim/staff.gd:791`; `game/sim/traffic.gd:3339`, `:4028`
-- Test: create `game/tests/test_thanks.gd`; run `test_honesty_box`, `test_bakehouse`, `test_kitchen`, `test_bring_orders`, `test_staff_orders`, `test_hot_plates`
+- Test: create `game/tests/zz_thanks.gd`; run `test_honesty_box`, `test_bakehouse`, `test_kitchen`, `test_bring_orders`, `test_staff_orders`, `test_hot_plates`
 
 **Interfaces:**
 - Consumes: `Whose`, `Bag.makers`, `Bag.take_by`.
 - Produces: `Homestead.thanks: Thanks`, with
-  - `sold(who: int, item: String, took: Array, server: String) -> void`: `took` is `Bag.take` records or one plate record (no `count` means 1). `server` is a character or staff name, or `""` at a box.
+  - `sold(who: int, item: String, took: Array, servers: Array) -> void`: `took` is `Bag.take` records or one plate record (no `count` means 1). `servers` are character or staff names: whoever handed it over, and on a taken order whoever worked the till too (`took` in `Service.bring`). `[]` at a box.
   - `first_of(makers: Array) -> String`: whose goes out. The player who's had fewest customers today, then staff, then `""`; ties go to the first in the list.
-  - `customers: Dictionary`, `{id now: customers today}`, and `new_day() -> void`, which clears it.
+  - `customers: Dictionary`, `{id now: customers today}` for what they **made or grew only**, so serving never holds back someone's own food, and `new_day() -> void`, which clears it.
 - `shopper.had: Array` of `{by, how, item, many}`, with `how` one of `"made"`, `"grew"`, `"served"`. It's on the shopper, so it goes when they do.
 - `sell_goods(item, many, till, by, is_extra := false, who := 0)` and `box_sale(item, many, box, share, is_extra := false, who := 0)`.
-- `Kitchen.plate_out(build, dish, first := Callable())`. With `first`, and more than one in `Bag.makers`, it takes that maker's. `_take_goods` does the same, asking again when one maker's run out.
+- `Kitchen.plate_out(build, dish, first := Callable())`. With `first`, and more than one in `Bag.makers`, it takes that maker's. `_take_goods` does the same, asking again when one maker's run out. Both go through `Bag.take_fairly(slots, item, many, took, first: Callable) -> int`. Several plates fetched before any sells all come from one maker, and it evens out once they sell.
 
-- [ ] **Step 1: Write the failing tests** in `test_thanks.gd` (extends `res://tests/restaurant_land.gd`, ids as in Task 5)
+- [ ] **Step 1: Write the failing tests** in `zz_thanks.gd` (extends `res://tests/restaurant_land.gd`, ids as in Task 5)
 
 ```gdscript
 func test_a_customer_counts_once(t):
 	# one shopper on the land, with id who
-	land.thanks.sold(who, "loaves", [{"count": 2, "by": "sam"}, {"count": 1, "by": "jo"}], SAM)
-	land.thanks.sold(who, "tomatoes", [{"count": 3, "by": "sam"}], SAM)
-	t.eq(land.thanks.customers, {"sam": 1, "jo": 1}, "one each, however much and however many sales")
+	land.thanks.sold(who, "loaves", [{"count": 2, "by": "sam"}, {"count": 1, "by": "jo"}], [KIM])
+	land.thanks.sold(who, "tomatoes", [{"count": 3, "by": "sam"}], [KIM])
+	t.eq(land.thanks.customers, {"sam": 1, "jo": 1}, "one each, however much and however many sales, and none for Kim who served it")
 	t.eq(land.traffic.shopper(who).had.map(func(one): return one.how), ["made", "made", "served", "grew"], "served is only noted once")
-	land.thanks.sold(0, "loaves", [{"count": 1, "by": "sam"}], "")
+	land.thanks.sold(0, "loaves", [{"count": 1, "by": "sam"}], [])
 	t.eq(land.thanks.customers.sam, 1, "nobody there, nothing counted")
 
 
@@ -389,7 +391,7 @@ func test_the_shelf_takes_turns(t):
 
 Also check each way of selling reaches it, with one real sale each: a plate served at a counter by a player and by staff, a plate brought to a table, goods at a counter, an add-on from a menu board, and a box. Each must leave the right `by` and server in `shopper.had`.
 
-- [ ] **Step 2: Run `run test_thanks`.** Expected: FAIL, no `Thanks`.
+- [ ] **Step 2: Run `run zz_thanks`.** Expected: FAIL, no `Thanks`.
 - [ ] **Step 3: Implement.** Ids go through `Whose.now` before they're counted. `how` is `"grew"` when `Things.CROPS.has(item)`. Call `sold` after the `sale` change and before `Traffic.served`, `fed` or `_paid`. `Homestead.sell` is only used by tests now, so leave it as it is.
 - [ ] **Step 4: Run the task's files.** Expected: PASS. Money taken is the same as before in every one.
 - [ ] **Step 5: Commit** "One place hears about every sale, and friends' food takes turns".
@@ -400,25 +402,26 @@ Also check each way of selling reaches it, with one real sale each: a plate serv
 
 **Files:**
 - Modify: `game/sim/thanks.gd`; `game/rules/whose.gd` (the words); `game/sim/traffic.gd:828-841` (`served`), `:866-883` (`fed`), `:3336-3351` (`_pay_at_box`), `:3515-3543` (`_get_up`); `game/rules/rest.gd:326-338`, `:419-427`
-- Test: `test_thanks`, `test_rest`, `test_strings`, `test_town_stock`, `test_town_words` (add `Whose.LINES` and the new praise to `test_the_longest_joined_bubble_fits`), `test_take_orders`, `test_bring_orders`
+- Test: `zz_thanks`, `test_rest`, `test_strings`, `test_town_stock`, `test_town_words` (its bubble check covers `PRAISE_BY`; check `Whose.LINES` fit the same way in `zz_thanks`), `test_take_orders`, `test_bring_orders`
 
 **Interfaces:**
 - `Whose.line(how: String, item: String, many: int, by: String, luck: RandomNumberGenerator) -> String`
 - `Thanks.GAP := 40.0`, `AGAIN := 150.0`, `LONG := 300.0`: real seconds on `state.cook_clock`.
-- `Thanks.turn(id: String) -> bool`: whether this one may be named now, and if so, that's their turn taken.
+- `Thanks.turn(id: String) -> bool`: whether this one may be named now, and if so, that's their turn taken. Ask it last, only when the line will be said.
 - `Thanks.builder_turn(name: String) -> bool`: the same for a character's name. No id, no turn.
 - `Thanks.words(who: int) -> String`: what this customer says, or `""`. Once a customer, noted as `shopper.thanked`.
-- `Rest.remark(in_state, at, hour, luck, turn := Callable())`: only names the builder when `turn.call(by)` says so. With none given it's as now.
+- `Rest.remark(in_state, at, hour, luck, turn := Callable())`: only names the builder when `turn.call(by)` says so, asked after its own dice. With none given it's as now.
 - `Rest.seat_remark(in_state: Dictionary, id: int, luck: RandomNumberGenerator, turn: Callable) -> String`
 
-**When a name may be said.** Never within `GAP` of the last one. Never the same one within `AGAIN`. And not again until every other player here has been named since, or `LONG` has passed, so somebody standing about doesn't silence the rest. Staff always wait `LONG`. A customer picks, from the players they could thank, the one named longest ago, and then any of what that player did. They thank staff only when there's no player to thank. That's about 7 names a day playing alone, and up to 27 between four or more.
+**When a name may be said.** Never within `GAP` of the last one. Never the same one within `AGAIN`. And not again until every other player who's at the stop (`people_here`) and has done something nameable today has been named since, or `LONG` has passed. So somebody standing about, in town or just arrived doesn't hold up the rest. All staff share one `LONG` between them. A customer picks, from the players they could thank, the one named longest ago, and then any of what that player did. They thank staff only when there's no player to thank. That's about 7 names a day playing alone, and up to 27 between four or more.
 
 **The words** (`{by}` is the name):
 
 | | |
 |---|---|
-| made, one that isn't hot | "Is this one of {by}'s?" and the three below |
-| made | "{by} made this? Good on 'em." / "Tell {by} it smells unreal." / "This is {by}'s work, isn't it? Beauty." |
+| made, one that isn't hot | "Is this one of {by}'s?" as well |
+| made | "This is {by}'s work, isn't it? Beauty." / "Tell {by} good on 'em." / "I can pick {by}'s cooking anywhere." |
+| made, and hot or baked | "Tell {by} it smells unreal." as well |
 | grew | "{by} grew this lot? Looks a treat." / "Straight out of {by}'s garden, eh?" / "You can tell {by} looks after that garden." |
 | served | "Cheers, {by}." / "Ta, {by}. You're a legend." / "Thanks, {by}. That'll do me." |
 | bench | "{by} knocked this bench together? Comfy." |
@@ -426,7 +429,7 @@ Also check each way of selling reaches it, with one real sale each: a plate serv
 | stump | "A stump to sit on. Nice one, {by}." |
 | picnic_table | "{by} built this table? Solid as." |
 
-- [ ] **Step 1: Write the failing tests** in `test_thanks.gd`. Set `land.state.cook_clock` by hand.
+- [ ] **Step 1: Write the failing tests** in `zz_thanks.gd`. Set `land.state.cook_clock` by hand.
 
 ```gdscript
 func test_turns(t):
@@ -440,6 +443,7 @@ func test_turns(t):
 	at_clock(1151.0)
 	t.ok(land.thanks.turn("sam"), "Jo's had a turn since")
 	at_clock(1310.0)
+	# both have done something nameable today
 	t.ok(not land.thanks.turn("sam"), "Jo hasn't had one since")
 	at_clock(1452.0)
 	t.ok(land.thanks.turn("sam"), "but Jo standing about doesn't stop it for ever")
@@ -476,12 +480,12 @@ func test_a_driver_says_it(t):
 func test_a_builder_is_thanked_by_someone_eating(t):
 	# a driver eats at a picnic table Sam built, with nothing else round it, and gets up
 	t.ok("Sam" in says[0].words, "")
-	# someone whose words named a friend already this visit gets up from beside Sam's campfire
+	# over 200 seeds of land.traffic._luck: someone whose words named a friend already this visit gets up from beside Sam's campfire
 	t.ok(not named_again, "one name a customer")
 ```
 
-- [ ] **Step 2: Run `run test_thanks`.** Expected: FAIL.
-- [ ] **Step 3: Implement.** After paying, in `served`, `fed` and `_pay_at_box`, a `says` change with `words(who)` when it isn't empty. Skip it when they've just said they'll add something (`has_added`), or that bubble's lost. In `_get_up`, `turn` is `builder_turn`, and refuses once `shopper.thanked`. When there are no words yet and they ate there, try `seat_remark`. Nobody's praised for a town thing (`TownStock.is_town_build`). `today.praised` and the morning card stay as they are.
+- [ ] **Step 2: Run `run zz_thanks`.** Expected: FAIL.
+- [ ] **Step 3: Implement.** After paying, in `served`, `fed` and `_pay_at_box`, a `says` change with `words(who)` when it isn't empty. Skip it when they've just said they'll add something (`has_added`), or that bubble's lost. In `_get_up`, `turn` is `builder_turn`, and refuses once `shopper.thanked`. Someone who ate there tries `seat_remark` first, before `Rest.remark` can give a hint. A builder's called by their name now (`Whose.name_of` of `Whose.id_of`). Nobody's praised for a town thing (`TownStock.is_town_build`). `today.praised` and the morning card stay as they are.
 - [ ] **Step 4: Run the task's files.** Expected: PASS.
 - [ ] **Step 5: Commit** "Drivers say who made, grew, served or built it".
 
