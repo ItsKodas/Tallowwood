@@ -207,7 +207,8 @@ var vehicles: Array[Dictionary] = []
 # chance with them, and put_off is on anyone who gave up or found nothing left. tempted is on someone a board got a meal into
 # the head of, until they go: they're never tempted twice. has_added is on someone who added shelf food at the till, so no
 # board asks them again either: it's counted as they buy it, not when they next pay. paid_for is what someone it turned back
-# for shelf food had in their hands already, bought.
+# for shelf food had in their hands already, bought. had is whose work they've paid for, and thanked is on anyone who's named
+# somebody: see Thanks.
 var shoppers: Array[Dictionary] = []
 
 var _land: WeakRef
@@ -538,9 +539,8 @@ func _hot_in_hands() -> Dictionary:
 	var home := _home()
 	var out := {}
 	for person: Dictionary in home.state.people.values():
-		var plates: Array = person.get("plates", [])
-		for plate: Dictionary in person.get("warm", []):
-			if plate.get("dish", "") in plates and Hot.plate_is_hot(plate):
+		for plate: Dictionary in person.get("plates", []):
+			if Dishes.is_hot(plate.dish) and Hot.plate_is_hot(plate):
 				out[plate.dish] = true
 	for walker in home.staff.walkers:
 		if Dishes.is_hot(walker.carries) and Staff.is_servable(walker):
@@ -830,6 +830,7 @@ func served(id: int) -> void:
 		if shopper.id == id:
 			shopper.erase("counter")
 			_paid(shopper)
+			_say_thanks(shopper)
 			if shopper.get("item", "") != "":
 				shopper.unpaid = false
 				shopper.carries = shopper.item
@@ -839,6 +840,16 @@ func served(id: int) -> void:
 			if not _find_any_seat(shopper):
 				_eat_by_car(shopper)
 			return
+
+
+# They've just paid, so maybe a word for whoever made, grew or served it, by name. Not when they've just said they'll have
+# something else as well, or nobody would see that.
+func _say_thanks(shopper: Dictionary) -> void:
+	if shopper.get("has_added", false):
+		return
+	var words := _home().thanks.words(shopper.id)
+	if words != "":
+		_home().change({"do": "says", "id": shopper.id, "words": words})
 
 
 # Where to stand to hand someone waiting for food their order: their seat's front, on their way to it or sat at it, or
@@ -869,6 +880,7 @@ func fed(id: int) -> void:
 	if one.is_empty():
 		return
 	_paid(one)
+	_say_thanks(one)
 	for field in ["awaits", "stand", "faces", "counter"]:
 		one.erase(field)
 	one.carries = one.get("ordered", "")
@@ -3336,13 +3348,14 @@ func _to_boxes_when_nobody_could_serve() -> void:
 # while they walked over, they're out.
 func _pay_at_box(shopper: Dictionary) -> void:
 	var roll := box_roll if box_roll >= 0.0 else _luck.randf()
-	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll), has_bought(shopper.id))
+	var got := _home().box_sale(shopper.item, shopper.many, shopper.till, box_share(roll), has_bought(shopper.id), shopper.id)
 	shopper.unpaid = false
 	if got == 0:
 		_put_down(shopper)
 		_none_left(shopper)
 		return
 	_paid(shopper)
+	_say_thanks(shopper)
 	var notes: Array = _home().state.builds[shopper.till].get("notes", []).duplicate()
 	if _luck.randf() < NOTE_CHANCE and notes.size() < 5:
 		notes.append(BOX_NOTES[_luck.randi() % BOX_NOTES.size()])
@@ -3519,19 +3532,31 @@ func _get_up(shopper: Dictionary) -> void:
 	shopper.doing = "up"
 	_chat_gone(shopper)
 	# They've eaten it.
-	if shopper.get("eats", false):
+	var has_eaten: bool = shopper.get("eats", false)
+	if has_eaten:
 		shopper.carries = ""
 	shopper.at = seat.front
 	_seats_changed()
 	var is_good := Rest.score(state, seat.at, state.hour) >= Rest.GOOD
-	var words := ""
+	var turn := func(by: String) -> bool:
+		if shopper.get("thanked", false) or not _home().thanks.builder_turn(by):
+			return false
+		shopper.thanked = true
+		return true
+	# Whoever's eaten at a seat one of us built may thank them for it, before anything else there is to say.
+	var words := Rest.seat_remark(state, seat.get("id", 0), turn, _home().thanks.pick) if has_eaten else ""
+	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
-		words = Rest.remark(state, seat.at, state.hour, _luck)
+		if words == "":
+			words = Rest.remark(state, seat.at, state.hour, _luck, turn)
 		# A good spot's remark is praise.
 		if is_good and words != "":
-			var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
-			if not best.is_empty() and Homestead.by_of(state, best.id) != "":
-				var by := Homestead.by_of(state, best.id)
+			# Whoever built the seat, if that's who they thanked.
+			var by := sat_on
+			if by == "":
+				var best := Rest.praised(state, Rest.around(state, seat.at, state.hour))
+				by = Homestead.by_of(state, best.id) if not best.is_empty() else ""
+			if by != "":
 				_home().today.get_or_add("praised", {})[by] = _home().today.get_or_add("praised", {}).get(by, 0) + 1
 	# A word about a find nearby, after whatever else they say, in the same bubble. It praises nobody.
 	var find := Rest.nearest_find(state, seat.at)
@@ -4025,7 +4050,7 @@ func adds_meal(id: int, till: int, by: String, basket: Dictionary) -> bool:
 	var says := {"do": "says", "id": id, "words": Promotion.ADDS_ON % Promotion.one_words(meal)}
 	if not Dishes.is_dish(meal):
 		# Not one somebody else is on their way to pay for.
-		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true) > 0:
+		if Tills.spare_in(state, Zones.zone_of(state, till), meal, carried_goods(id)) > 0 and home.sell_goods(meal, 1, till, by, true, id) > 0:
 			home.change(says)
 			one.has_added = true
 			_board_sold(meal)

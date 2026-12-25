@@ -370,7 +370,7 @@ func test_the_kitchen_still_works(t):
 	on.call(kitchen.table, Vector2(21.5, 9.5))
 	on.call(kitchen.counter, Vector2(23.5, 8.5))
 	t.eq(kitchen.land.request(SAM, "prep", {"id": kitchen.table, "dish": "garden_salad"}), "", "the cook still preps")
-	kitchen.land.state.people[SAM].plates = ["garden_salad"]
+	kitchen.land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	kitchen.land.traffic.add_hungry(["garden_salad"])
 	kitchen.drive(60.0)
 	kitchen.land._spots[SAM] = Dishes.behind(kitchen.land.state, kitchen.land.state.builds[kitchen.counter])

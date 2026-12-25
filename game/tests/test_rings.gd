@@ -25,7 +25,7 @@ func test_nobody_shopping_or_eating_has_a_ring(t):
 	t.eq(land.traffic.packed().rings.size(), 0, "shopping")
 	land.traffic.add_hungry(["garden_salad"])
 	drive_until(func(): return land.state.builds[counter].get("ticket", {}).get("dish", "") == "garden_salad", 240.0)
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	land.request(SAM, "serve", {"id": counter})
 	drive_until(func(): return land.traffic.shoppers.any(func(s): return s.doing == "eating"))

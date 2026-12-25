@@ -303,7 +303,7 @@ func test_hopping_out_again(t):
 
 func test_no_hopping_in_with_plates(t):
 	cab_waiting()
-	land.set_person(JO, {"plates": ["garden_salad"]})
+	land.set_person(JO, {"plates": Plates.of(["garden_salad"])})
 	t.eq(hop_in_at_the_stop(JO), Taxi.HANDS_HAVE_PLATES, "")
 	land.stand(SAM, Vector2(10.5, 3.5))
 	t.eq(land.request(SAM, "taxi_hop_in", {}), Homestead.TOO_FAR, "the cab's at the west end")

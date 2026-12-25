@@ -83,7 +83,7 @@ func _see() -> void:
 # their character: key, which only it has, whatever it's called (see Session._key_of). A character who comes back with
 # another id brings their points along. Someone new gets the middle of what the crew has to spend, but everyone here before the tree
 # gets all the stop's earned.
-# The host is always the player they first hosted as, signed in to Steam or not.
+# The host is always the player they first hosted as, signed in to Steam or not. What they make goes by their own id though (Whose).
 func meet(name: String, player: String, is_host := false, key := "") -> void:
 	var home := _home()
 	var state := home.state
@@ -91,13 +91,22 @@ func meet(name: String, player: String, is_host := false, key := "") -> void:
 		return
 	var person: Dictionary = state.people[name]
 	var was := Unlocks.player_of(state, name)
+	var was_whose := Whose.id_of(state, name)
+	var own := "pc:" + (key if key != "" else name)
+	var whose := own if player == "local" else player
 	if is_host:
 		player = str(state.get("host_player", player))
 	if player == "":
 		player = was
 	if player == "":
-		player = "pc:" + (key if key != "" else name)
-	var said := {"do": "player", "name": name, "player": player, "is_host": is_host and not state.has("host_player")}
+		player = own
+	var is_theirs: bool = was_whose != "" and not state.people.keys().any(func(one): return one != name and Whose.id_of(state, one) == was_whose)
+	# By the port they keep the one they had, if nobody else has it. It's never the host's, as player can be once they've hosted.
+	if whose == "":
+		whose = was_whose if is_theirs else own
+	var said := {"do": "player", "name": name, "player": player, "is_host": is_host and not state.has("host_player"), "whose": whose}
+	if is_theirs and was_whose != whose:
+		said.was_whose = was_whose
 	# Not from the host's id, or one another character here goes by.
 	var is_moving: bool = was != "" and was != player and not is_host and state.spent.has(was) and was != str(state.get("host_player", "")) \
 		and not state.people.keys().any(func(one): return one != name and Unlocks.player_of(state, one) == was)
@@ -105,7 +114,8 @@ func meet(name: String, player: String, is_host := false, key := "") -> void:
 		said.from = was
 	elif not state.spent.has(player):
 		said.spent = 0 if person.get("old_crew", false) else Unlocks.earned(state) - Unlocks.newcomer_balance(state)
-	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host:
+	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host \
+			or person.get("whose") != whose or state.get("played_as", {}).get(whose) != name:
 		home.change(said)
 	_see()
 

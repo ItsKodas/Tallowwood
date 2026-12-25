@@ -155,6 +155,7 @@ var making: Making
 var kitchen: Kitchen
 # Orders taken at tills that take orders only.
 var service: Service
+var thanks: Thanks
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -268,6 +269,8 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	Phone.drop_bad(state)
 	Known.drop_bad(state)
 	Known.fill_old(state)
+	for person: Dictionary in state.people.values():
+		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
 	Known.forget_strangers(state)
@@ -404,6 +407,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	making = Making.new(self)
 	kitchen = Kitchen.new(self)
 	service = Service.new(self)
+	thanks = Thanks.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -1178,7 +1182,7 @@ func set_person(name: String, fields: Dictionary) -> void:
 		if not state.get("heading", {}).get(name, {}).is_empty():
 			change({"do": "heading", "name": name, "to": {}})
 	# A plate put down or gone cold, or nobody here to carry it, and the order it was for is free for someone else.
-	if service != null and ["plates", "warm", "here", "asleep", "out"].any(func(field): return fields.has(field)):
+	if service != null and ["plates", "here", "asleep", "out"].any(func(field): return fields.has(field)):
 		service.drop_claims(name)
 
 
@@ -3088,22 +3092,15 @@ func _bin_plates(name: String, id: int) -> String:
 	if plates.is_empty():
 		return NO_PLATES
 	var rubbish := Bin.rubbish(state.builds[id])
-	var old: Array = person.get("old_plates", []).duplicate()
-	var home_made: Array = person.get("home_plates", []).duplicate()
 	var hot := 0
-	for dish: String in plates:
-		if Dishes.is_hot(dish):
+	for plate: Dictionary in plates:
+		if Dishes.is_hot(plate.dish):
 			hot += 1
 			continue
-		var like := {"day": Ages.today - 1 if dish in old else Ages.today}
-		if dish in home_made:
-			like[Ages.HOME] = true
-		old.erase(dish)
-		home_made.erase(dish)
-		if Bag.put(rubbish, dish, 1, like) > 0:
+		if Bag.put(rubbish, plate.dish, 1, Plates.like(plate)) > 0:
 			return BIN_FULL
 	set_build(id, {"rubbish": rubbish})
-	set_person(name, {"plates": [], "old_plates": [], "home_plates": [], "warm": []})
+	set_person(name, {"plates": []})
 	if hot > 0:
 		throw_away(id, {Ages.ROTTEN: hot})
 	return ""
@@ -3118,29 +3115,11 @@ func _empty_bins() -> void:
 			set_build(id, {"rubbish": Bin.after_emptying(build, without)})
 
 
-# Someone's hands with every hot plate gone cold taken away: {plates, old_plates, warm} for set_person, or {} when there's none.
-# A hot dish with no warm plate to go with it is cold.
+# Someone's hands with every hot plate gone cold taken away: {plates} for set_person, or {} when there's none.
 static func _cold_plates_gone(person: Dictionary) -> Dictionary:
 	var plates: Array = person.get("plates", [])
-	var hot: Array = person.get("warm", []).filter(func(plate): return Hot.plate_is_hot(plate))
-	var kept := []
-	var warm := []
-	var old: Array = person.get("old_plates", []).duplicate()
-	var home_made: Array = person.get("home_plates", []).duplicate()
-	for dish in plates:
-		if not Dishes.is_hot(dish):
-			kept.append(dish)
-			continue
-		var which := hot.find_custom(func(plate): return plate.get("dish", "") == dish)
-		if which >= 0:
-			kept.append(dish)
-			warm.append(hot.pop_at(which))
-		else:
-			old.erase(dish)
-			home_made.erase(dish)
-	if kept.size() == plates.size():
-		return {}
-	return {"plates": kept, "old_plates": old, "home_plates": home_made, "warm": warm}
+	var kept := plates.filter(func(plate): return not Dishes.is_hot(plate.dish) or Hot.plate_is_hot(plate))
+	return {} if kept.size() == plates.size() else {"plates": kept}
 
 
 # Whether a finished wheelie bin is close enough to this storage to throw its rotten food into. "" if so. The client asks
@@ -3497,8 +3476,8 @@ func sell(item: String, many: int, id: int, at: Vector2) -> int:
 
 # Served goods at a counter or bell: up to this many, from the till's zone's shop storage nearest it, paid in full into
 # the wallet. Gives how many.
-# is_extra is for more in the same customer's basket, so they're counted once (Unlocks).
-func sell_goods(item: String, many: int, till: int, by: String, is_extra := false) -> int:
+# is_extra is for more in the same customer's basket, so they're counted once (Unlocks). who is the customer, for Thanks.
+func sell_goods(item: String, many: int, till: int, by: String, is_extra := false, who := 0) -> int:
 	if not state.builds.has(till):
 		return 0
 	var at := Plot.middle_of(state.builds[till])
@@ -3510,13 +3489,14 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 	change({"do": "money", "money": state.money + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "by": by}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
+	thanks.sold(who, item, took, [by])
 	return got
 
 
 # Someone pays at an honesty box for up to this many, with share of the price (rounded down). The goods leave the zone's
 # shop storage nearest the box now, and the cash goes into the box, not the wallet: the wallet gets it when the box is
-# emptied. Today's takings count it now. Gives how many. is_extra is as for sell_goods.
-func box_sale(item: String, many: int, box: int, share: float, is_extra := false) -> int:
+# emptied. Today's takings count it now. Gives how many. is_extra and who are as for sell_goods.
+func box_sale(item: String, many: int, box: int, share: float, is_extra := false, who := 0) -> int:
 	if not state.builds.has(box) or not Tills.is_box(state.builds[box]):
 		return 0
 	var at := Plot.middle_of(state.builds[box])
@@ -3529,18 +3509,19 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 	set_build(box, {"coins": state.builds[box].get("coins", 0) + paid})
 	change({"do": "sale", "item": item, "many": got, "paid": paid, "at": at, "in_box": true}.merged({"extra": true} if is_extra else {}))
 	_count_sale(item, got, paid)
+	thanks.sold(who, item, took, [])
 	return got
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-# records gets a Bag.take record for each stack taken from.
+# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns.
 func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take(slots, item, mini(many - got, can_spare(state, item, id)), records)
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item))
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took
@@ -3811,6 +3792,7 @@ func end_day() -> void:
 			sore = 0.0
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
+	thanks.new_day()
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))

@@ -33,7 +33,7 @@ func test_two_plates_at_most(t):
 	for i in 2:
 		t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), Dishes.HANDS_FULL, "")
-	t.eq(land.state.people[SAM].plates, ["garden_salad", "garden_salad"], "in my hands")
+	t.eq(Plates.dishes(land.state.people[SAM]), ["garden_salad", "garden_salad"], "in my hands")
 	t.eq(bar_count(SAM, "garden_salad"), 0, "not in my bag")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "back again")
@@ -46,7 +46,7 @@ func test_only_a_fridge_keeps_food(t):
 
 func test_someone_hungry_queues_orders_and_eats(t):
 	kitchen()
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive(60.0)
 	var ticket: Variant = land.state.builds[counter].get("ticket")
@@ -132,7 +132,7 @@ func test_only_yesterdays_goes_off(t):
 func test_out_of_a_fridge_it_goes_off_the_first_night(t):
 	kitchen_today()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
-	land.state.people[SAM].plates = ["fruit_cup", "garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["fruit_cup", "garden_salad"])
 	land.set_build(counter, {"ticket": {"id": 5, "dish": "garden_salad"}})
 	var crate := put("crate", Vector2i(18, 12))
 	land.state.builds[crate].slots[0] = {"item": "garden_salad", "count": 2}
@@ -157,7 +157,7 @@ func test_the_old_plates_go_first(t):
 	two_old_five_new()
 	for i in 2:
 		t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
-	t.eq(land.state.people[SAM].old_plates, ["garden_salad", "garden_salad"], "")
+	t.eq(land.state.people[SAM].plates.map(func(plate): return plate.day), [Ages.today - 1, Ages.today - 1], "")
 	t.eq(night(), 2, "the two I took, in my hands")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 5, "today's five are left")
 	_reset()
@@ -187,10 +187,10 @@ func test_put_back_into_a_full_fridge(t):
 	var most := Bag.stack_of("garden_salad")
 	land.set_build(fridge, {"slots": [fruit, fruit, fruit, {"item": "garden_salad", "count": most - 1, "day": Ages.today}, fruit, fruit, fruit, fruit]})
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
-	t.eq([land.state.people[SAM].plates, land.state.people[SAM].old_plates], [["garden_salad"], []], "yesterday's went back")
+	t.eq(land.state.people[SAM].plates, [{"dish": "garden_salad", "day": Ages.today}], "yesterday's went back")
 	t.eq(Bag.lots_of(land.state.builds[fridge].slots[3]), [{"day": Ages.today - 1, "count": 1}, {"day": Ages.today, "count": most - 1}], "one of yesterday's in the stack")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "and today's has nowhere to go")
-	t.eq(land.state.people[SAM].plates, ["garden_salad"], "")
+	t.eq(Plates.dishes(land.state.people[SAM]), ["garden_salad"], "")
 	t.eq(night(), 2, "yesterday's, back in the fridge, and today's in my hands")
 	t.eq([Bag.count(land.state.builds[fridge].slots, "garden_salad"), Bag.count(land.state.builds[fridge].slots, "fruit_cup")], [most - 1, 140], "all of today's in the fridge keep")
 	_reset()
@@ -238,7 +238,7 @@ func test_a_fridge_from_an_old_save(t):
 func test_the_morning_card_counts_what_went_rotten(t):
 	kitchen()
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
-	land.state.people[SAM].plates = ["fruit_cup"]
+	land.state.people[SAM].plates = Plates.of(["fruit_cup"])
 	land.take_changes()
 	land.end_day()
 	var reports: Array = land.take_changes().filter(func(one): return one.do == "morning")
@@ -304,7 +304,7 @@ func test_a_player_serves_from_near_behind(t):
 	t.ok(not Dishes.can_serve_from(land.state, build, back + aside), "nor the one beside")
 	t.ok(Dishes.can_serve_from(land.state, build, back - aside) and Dishes.can_serve_from(land.state, build, back), "the open side still does")
 	walls.clear()
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 	drive(60.0)
 	land._spots[SAM] = middle + out * 0.9

@@ -113,7 +113,7 @@ func test_clicking_a_bell_serves(t):
 	land.change({"do": "build", "id": id, "build": Dishes.faced(land.state, Tops.riding("bell", {"ledge": HATCH}, 0)).merged({"left": 0, "by": SAM})})
 	land.change({"do": "build", "id": id + 1, "build": {"what": "menu_board", "cell": Vector2i(26, 11), "turn": 0, "left": 0, "by": SAM, "menu": ["garden_salad"], "is_open": true}})
 	land.set_build(id, {"ticket": {"id": 123, "dish": "garden_salad"}})
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	_tell(land)
 	await tree.process_frame
 	_stand(land, main, Vector2(24.5, 11.5))
@@ -132,7 +132,7 @@ func test_clicking_a_bell_serves(t):
 	var on_it: int = land.state.next_id
 	land.change({"do": "build", "id": on_it, "build": Tops.riding("bell", {"on": counter, "at": Vector2(28.5, 12.5)}, 0).merged({"left": 0, "by": SAM})})
 	land.set_build(counter, {"ticket": {"id": 124, "dish": "garden_salad"}})
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	_tell(land)
 	_stand(land, main, Dishes.behind(land.state, land.state.builds[counter]))
 	main.open_build(on_it)
@@ -201,7 +201,7 @@ func test_behind_a_bell_on_a_top(t):
 	for i in tops.size():
 		var bell: int = bells[i]
 		t.eq(Dishes.why_counter_closed(land.state, bell), "", "%s: open" % tops[i][0])
-		land.state.people[SAM].plates = ["garden_salad"]
+		land.state.people[SAM].plates = Plates.of(["garden_salad"])
 		_stand(land, main, Dishes.behind(land.state, land.state.builds[bell]))
 		main.folks.facing = -PI / 2.0
 		t.eq([main.hands.usable(), main.hands.seat_beside()], [bell, 0], "%s: the bell, not the top" % tops[i][0])

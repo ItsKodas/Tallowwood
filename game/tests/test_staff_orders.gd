@@ -373,7 +373,7 @@ func test_a_plate_gone_cold_on_the_way_lets_the_order_go(t):
 	var one := hungry(["hot_chips"])
 	t.ok(drive_until(func(): return kim.carries != "" and kim.has("order") and not kim.way.is_empty(), 300.0), "on the way")
 	t.eq(order_of(one).by, "Kim", "")
-	Ages.cook_now = kim.warm.cold_at + 1.0
+	Ages.cook_now = kim.plate.cold_at + 1.0
 	drive(0.25)
 	t.eq([order_of(one).get("by", ""), kim.carries, kim.get("order", 0)], ["", "", 0], "")
 	_reset_ages()

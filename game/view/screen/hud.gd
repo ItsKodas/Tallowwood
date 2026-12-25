@@ -109,7 +109,7 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 	var off: Variant = person.get("off_hand")
 	var plates: Array = person.get("plates", [])
 	var warm := soonest_plate(person)
-	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0], "count": plates.size()} if not plates.is_empty() else off]
+	var shown: Array = [{"item": warm.dish if not warm.is_empty() else plates[0].dish, "count": plates.size()} if not plates.is_empty() else off]
 	if off_hand.slots != shown:
 		off_hand.slots = shown
 	if off_hand.warm != warm:
@@ -125,13 +125,12 @@ func _show_off_hand(person: Dictionary, is_off_hand: bool) -> void:
 
 
 # Of the hot plates in someone's hands, the one to show: of the hot ones, the one going cold soonest, which a serve would take
-# (see Kitchen.soonest_cold). A cold one only when none is hot. {} for none. Only one with its dish in hand.
+# (see Kitchen.soonest_cold). A cold one only when none is hot. {} for none.
 static func soonest_plate(person: Dictionary) -> Dictionary:
-	var plates: Array = person.get("plates", [])
 	var out := {}
 	var is_hot := false
-	for plate: Dictionary in person.get("warm", []):
-		if not plate.get("dish", "") in plates:
+	for plate: Dictionary in person.get("plates", []):
+		if not plate.has("cold_at"):
 			continue
 		var hot := Hot.plate_is_hot(plate)
 		if out.is_empty() or hot and not is_hot or hot == is_hot and Kitchen.cold_in(plate) < Kitchen.cold_in(out):

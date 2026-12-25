@@ -71,10 +71,19 @@ func run() -> int:
 	# host's own, so nothing's sent.
 	for walker in home.staff.walkers:
 		for load in walker.get("loads", []):
-			if Ages.is_food(load.item) and load.get("like", {}).is_empty():
-				load.like = Ages.stamp(load.item, "shelf")
+			if Ages.is_food(load.item):
+				load.like = _dated(load)
 	home.today["rotted"] = home.today.get("rotted", 0) + _rotted
 	return _rotted
+
+
+# How old a load is, with each lot nobody's dated yet dated now.
+static func _dated(load: Dictionary) -> Dictionary:
+	var like: Dictionary = load.get("like", {})
+	var lots: Array = like.get("lots", [like])
+	if lots.all(func(lot): return lot.has("day")):
+		return like
+	return Bag.like_of(Bag.first_lots(like, load.many).map(func(lot): return lot if lot.has("day") else lot.merged(Ages.stamp(load.item, "shelf"))))
 
 
 # The row aged, as a new array, or null when nothing in it changed. Slots that don't change stay the same dictionaries.

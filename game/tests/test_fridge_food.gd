@@ -162,7 +162,7 @@ func test_plates_still_fit(t):
 	kitchen()
 	hold_slots(fridge, range(6).map(func(_i): return {"item": "tomatoes", "count": 1}))
 	t.eq(Kitchen.fridge_room(land.state, land.state.builds[table], "garden_salad"), Bag.stack_of("garden_salad") * 2, "two free slots of room")
-	t.ok(not Kitchen.plate_in(land.state.builds[fridge], "garden_salad", false).is_empty(), "a plate goes in a free slot")
+	t.ok(not Kitchen.plate_in(land.state.builds[fridge], Plates.of(["garden_salad"])[0]).is_empty(), "a plate goes in a free slot")
 
 
 func test_prep_cooks_from_a_fridge(t):

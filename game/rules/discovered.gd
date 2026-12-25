@@ -124,8 +124,9 @@ static func _add_slots(to: Dictionary, slots: Variant) -> void:
 static func _add_person(to: Dictionary, person: Dictionary) -> void:
 	_add_slots(to, person.get("bar"))
 	_add_slots(to, person.get("pack"))
+	# An old save's plates are only the dishes' names.
 	for plate: Variant in person.get("plates", []):
-		_add(to, plate)
+		_add(to, plate.get("dish") if plate is Dictionary else plate)
 
 
 static func _add_ready(to: Dictionary, work: Dictionary) -> void:

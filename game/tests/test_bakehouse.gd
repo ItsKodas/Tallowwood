@@ -290,7 +290,7 @@ func test_a_sandwich_with_home_bread_gets_a_tip(t):
 	var made: Array = land.state.builds[fridge].slots.filter(func(one): return one != null and one.item == "salad_sandwich")
 	t.ok(made.size() == 1 and Ages.is_home(made[0]), "made here")
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "salad_sandwich"}), "", "")
-	t.eq(land.state.people[SAM].get("home_plates", []), ["salad_sandwich"], "the plate keeps it")
+	t.eq(land.state.people[SAM].plates.map(func(plate): return [plate.dish, Ages.is_home(plate)]), [["salad_sandwich", true]], "the plate keeps it")
 	land.traffic.add_hungry(["salad_sandwich"])
 	drive(60.0)
 	var ticket: Variant = land.state.builds[counter].get("ticket")
@@ -299,7 +299,7 @@ func test_a_sandwich_with_home_bread_gets_a_tip(t):
 	var money: int = land.state.money
 	t.eq(land.request(SAM, "serve", {"id": counter}), "", "")
 	t.eq(land.state.money, money + Dishes.price("salad_sandwich") + Ages.HOME_TIP, "paid, and a dollar on top")
-	t.eq(land.state.people[SAM].get("home_plates", []), [], "")
+	t.eq(land.state.people[SAM].plates, [], "")
 
 
 func test_about_one_driver_in_three_wants_something_from_the_pantry(t):
@@ -343,6 +343,7 @@ func test_a_batch_is_home_made_only_if_all_of_it_was(t):
 
 func test_hot_plates_keep_the_mark(t):
 	var hotbox := {"what": "hotbox", "slots": Bag.empty(8)}
-	var into := Kitchen.hot_in(hotbox, "hot_chips", Hot.out_of_hotbox(Hot.in_hotbox(), 0.0), true)
+	var plate := {"dish": "hot_chips", "day": Ages.today}.merged(Hot.out_of_hotbox(Hot.in_hotbox(), 0.0))
+	var into := Kitchen.plate_in(hotbox, plate.merged({Ages.HOME: true}))
 	t.ok(Ages.is_home(into.slots[0]), "back in a hotbox, still made here")
-	t.ok(not Ages.is_home(Kitchen.hot_in(hotbox, "hot_chips", Hot.out_of_hotbox(Hot.in_hotbox(), 0.0)).slots[0]), "")
+	t.ok(not Ages.is_home(Kitchen.plate_in(hotbox, plate).slots[0]), "")
