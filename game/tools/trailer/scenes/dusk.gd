@@ -16,8 +16,8 @@ const LINE_BUILDS := 25.0
 var does := {
 	"Jo": [[0.0, Vector2(54.5, 4.4), -PI / 2.0, "", ""]],
 	"Bec": [[0.0, Vector2(56.5, 4.4), -PI / 2.0, "", ""]],
-	"Tom": [[0.0, Vector2(61.6, 7.5), 0.0, "wood", ""], [0.6, Vector2(64.4, 7.3), -0.6, "wood", ""]],
-	"Sam": [[0.0, Vector2(69.4, 7.5), PI, "tomatoes", ""], [0.3, Vector2(66.8, 7.4), PI, "tomatoes", ""]],
+	"Tom": [[0.0, Vector2(61.5, 6.4), 0.0, "wood", ""], [0.2, Vector2(64.3, 6.4), 0.2, "wood", ""]],
+	"Sam": [[0.0, Vector2(60.6, 2.4), 0.0, "hot_chips", ""], [0.1, Vector2(66.4, 3.4), PI / 2.0, "hot_chips", ""]],
 }
 # Which night it is, for the dice, and where the camera is.
 var luck := 3

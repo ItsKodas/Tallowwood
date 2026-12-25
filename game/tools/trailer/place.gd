@@ -14,7 +14,8 @@ static func run_on(stage, hour: float, seconds: float, luck: int, hungry_every :
 	var traffic: Traffic = Session.world.traffic
 	seed(luck)
 	traffic._luck.seed = luck
-	traffic._next_id = 1000 + luck * 100
+	# Well clear of the numbers the preset's staff have: anyone sharing one is drawn in two places.
+	traffic._next_id = 100000 + luck * 1000
 	Session.state.hour = hour - seconds / Day.SECONDS_AN_HOUR
 	var ran := 0.0
 	var hungry_at := 0.0

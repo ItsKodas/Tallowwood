@@ -15,6 +15,8 @@ const SIZE := 60
 const BAND_AT := 0.82
 const BAND_HIGH := 0.17
 const BAND_DARK := Color(Main.DARK, 0.62)
+# Darker behind the end card, as people sit right under it.
+const CARD_DARK := Color(Main.DARK, 0.8)
 # The end card: the wordmark is about this share of the screen's width, in whole screen pixels for each of its own.
 const MARK_WIDTH := 0.55
 # The middle of the end card, the wordmark and the lines under it, as a share of the screen's height: the middle of the screen.
@@ -52,7 +54,7 @@ func _init() -> void:
 	_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	all.add_child(_band)
 	var shade := TextureRect.new()
-	shade.texture = _soft_band()
+	shade.texture = _soft_band(BAND_DARK)
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	shade.stretch_mode = TextureRect.STRETCH_SCALE
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -63,7 +65,7 @@ func _init() -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.add_child(line)
 	_band.add_child(middle)
-	_card_band.texture = shade.texture
+	_card_band.texture = _soft_band(CARD_DARK)
 	_card_band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_card_band.stretch_mode = TextureRect.STRETCH_SCALE
 	_card_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -153,10 +155,10 @@ func _card(into: float) -> void:
 
 
 # Dark through the middle, fading to nothing at the top and bottom.
-static func _soft_band() -> GradientTexture2D:
+static func _soft_band(dark: Color) -> GradientTexture2D:
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.3, 0.7, 1.0])
-	gradient.colors = PackedColorArray([Color(BAND_DARK, 0.0), BAND_DARK, BAND_DARK, Color(BAND_DARK, 0.0)])
+	gradient.colors = PackedColorArray([Color(dark, 0.0), dark, dark, Color(dark, 0.0)])
 	var out := GradientTexture2D.new()
 	out.gradient = gradient
 	out.fill_from = Vector2(0.0, 0.0)

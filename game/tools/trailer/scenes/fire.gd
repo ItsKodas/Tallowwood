@@ -18,6 +18,7 @@ const THROWN := 0.12
 const SITS := 4.5
 
 var _ways := {"Tom": [Vector2(63.4, 6.3), Vector2(64.5, 6.1)], "Jo": [Vector2(67.4, 6.8), Vector2(66.8, 5.6), Vector2(65.5, 5.5)]}
+var _was := 0.0
 var _has_lifted := false
 var _has_thrown := false
 
@@ -42,13 +43,14 @@ func setup(stage) -> void:
 
 
 func step(stage, into: float, _length: float) -> void:
-	_muck_around(stage, into)
+	_muck_around(stage, into, into - _was)
+	_was = into
 	if stage.words != null:
 		stage.words.end_card(into - CARD * Cut.BAR)
 
 
 # All of it's the game's own: Larks says whether he can, where Jo lands and when he's up.
-func _muck_around(stage, into: float) -> void:
+func _muck_around(stage, into: float, seconds: float) -> void:
 	if into < SITS:
 		Place.act(stage, "Tom", TOM, into)
 	var larks: Larks = Session.world.larks
@@ -65,13 +67,13 @@ func _muck_around(stage, into: float) -> void:
 	elif into >= SITS:
 		for name: String in _ways:
 			if not _ways[name].is_empty():
-				_walk_on(stage, name)
+				_walk_on(stage, name, seconds)
 
 
 # To the bench, the long way round the fire for Jo.
-func _walk_on(stage, name: String) -> void:
+func _walk_on(stage, name: String, seconds: float) -> void:
 	var next: Vector2 = _ways[name][0]
-	var spot: Vector2 = Session.world.spot_of(name).move_toward(next, Place.WALKS / 60.0)
+	var spot: Vector2 = Session.world.spot_of(name).move_toward(next, Place.WALKS * seconds)
 	stage.mate(name, spot, (next - spot).angle(), "", "")
 	if spot == next:
 		_ways[name].pop_front()

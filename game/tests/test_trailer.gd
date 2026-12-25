@@ -14,7 +14,7 @@ const LAND := 7
 const OWNERS := ["user://view.cfg", "user://music.json", "user://sounds.json", "user://radio.json", "user://night.json", "user://ui_size.cfg"]
 
 const LINES := ["Run a truck stop with your mates", "It starts with a patch of bush", "Clear it together", "Build it a wall at a time", "Sell whatever you like", "Go into town",
-		"Dig your own mine", "Make your own tools", "Then the sun goes down", "Better with friends"]
+		"Dig your own mine", "Make your own tools", "Then the sun goes down", "And everyone turns up hungry", "Better with friends"]
 
 
 # The first shot after the join, where the song goes round again.

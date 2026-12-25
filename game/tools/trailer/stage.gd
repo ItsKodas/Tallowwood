@@ -90,6 +90,8 @@ func open(root: Node, number: int, stop := "") -> void:
 	root.add_child(main)
 	main.around.arrives = false
 	music = main.around._music
+	# After the game's own, so what's in the way is empty again by the time the camera moves.
+	Session.changed.connect(_on_changed)
 	# Not open to anyone: nothing goes over the network.
 	var save := Presets.save_of(stop, Session.player_hosting()) if stop != "" else _new_land(number)
 	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, save, false)
@@ -159,6 +161,7 @@ func close() -> void:
 		_keeper = null
 	if main == null:
 		return
+	Session.changed.disconnect(_on_changed)
 	Session.leave()
 	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, they'd be left
 	# behind when the game closes.
@@ -225,11 +228,16 @@ func look(spot: Vector2, to_turn: int, to_zoom: int) -> void:
 
 
 # At the stop, nothing's in the camera's way: the game would push the host's body out of a wall, a bench or a tree, which shows as a
-# jump. What's in the way is worked out again when something's built, so this is asked for after each step of a scene. In town and
-# the mine the camera has to stand clear.
+# jump. What's in the way is worked out again when something's built, so this is asked for after each step of a scene and each change
+# the game makes. In town and the mine the camera has to stand clear.
 func let_camera_through() -> void:
 	main.folks._is_blocked_old = false
 	main.folks._blocked = Obstacles.new()
+
+
+func _on_changed(_change: Dictionary) -> void:
+	if main.folks.place == Town.STOP:
+		let_camera_through()
 
 
 # A jump in the clock puts the light straight there, rather than sweeping round to it.

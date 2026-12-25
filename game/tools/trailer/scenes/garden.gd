@@ -1,6 +1,6 @@
 extends "res://tools/trailer/scene.gd"
 
-# Mid-morning in the garden behind the diner: rows coming up, someone picking, someone watering, and two carrying it off.
+# Mid-morning in the garden behind the diner: rows coming up, one with the watering can, and the rest carrying off what's ready.
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 9.5

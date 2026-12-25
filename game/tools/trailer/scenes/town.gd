@@ -4,9 +4,9 @@ extends "res://tools/trailer/scene.gd"
 
 const Place := preload("res://tools/trailer/place.gd")
 const HOUR := 10.5
-# To the door of Bert's.
-const DOOR := Vector2(32.5, 16.7)
-const FROM := {"Jo": Vector2(36.0, 19.6), "Sam": Vector2(37.2, 20.8), "Bec": Vector2(38.0, 19.4), "Tom": Vector2(39.2, 20.6)}
+# From the street to the door of Bert's, and the footpath by it.
+const FROM := {"Jo": Vector2(35.0, 19.4), "Sam": Vector2(36.0, 21.4), "Bec": Vector2(36.4, 20.2), "Tom": Vector2(38.0, 20.8)}
+const TO := {"Jo": Vector2(32.5, 16.6), "Sam": Vector2(34.0, 17.3), "Bec": Vector2(33.6, 16.4), "Tom": Vector2(34.4, 18.6)}
 const PACE := 1.5
 
 
@@ -28,5 +28,5 @@ func step(stage, into: float, _length: float) -> void:
 
 func _walk(stage, into: float) -> void:
 	for name: String in FROM:
-		var spot: Vector2 = FROM[name].move_toward(DOOR, into * PACE)
-		stage.mate(name, spot, (DOOR - spot).angle(), "", "")
+		var spot: Vector2 = FROM[name].move_toward(TO[name], into * PACE)
+		stage.mate(name, spot, (TO[name] - spot).angle() if spot != TO[name] else -PI / 2.0, "", "")

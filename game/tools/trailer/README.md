@@ -77,8 +77,9 @@ godot_console --path . --screen 1 res://tools/trailer/trailer.tscn -- --from sun
 godot_console --path . --screen 1 res://tools/trailer/trailer.tscn -- --only walls
 ```
 
-`--screen 1` opens the window on the second monitor. The window takes the keyboard while it plays, and it uses your own Godot user
-folder, though only the trailer's own files in it.
+`--screen 1` opens the window on the second monitor. The window takes the keyboard while it plays, and the sound is real. It
+uses the game's own user folder: it leaves your saves and settings alone, but writes its log beside the game's. `film.ps1 -Only walls`
+does none of that, so film a shot instead if you're playing on the same computer.
 
 - `--from <shot>` starts at that shot and plays to the end, with the music where it would be.
 - `--only <shot>` plays just that shot.

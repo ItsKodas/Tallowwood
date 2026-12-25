@@ -13,8 +13,8 @@ const Cut := preload("res://tools/trailer/cut.gd")
 # the shot, across and down the screen as the shot starts (x to the right, y down). A text carries on over the cut when the
 # next shot has the same one. reads is how many bars a text shows for, when that isn't the whole shot.
 const SHOTS: Array[Dictionary] = [
-	{"scene": "kitchen", "bars": 2.0, "text": "Run a truck stop with your mates", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.4, 0)}},
-	{"scene": "dusk", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 4, "drift": Vector2(1.5, 0)}},
+	{"scene": "kitchen", "bars": 2.5, "text": "Run a truck stop with your mates", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.4, 0)}},
+	{"scene": "dusk", "bars": 1.5, "text": "", "camera": {"turn": 0, "zoom": 4, "drift": Vector2(1.5, 0)}},
 	{"scene": "bush", "bars": 1.5, "text": "It starts with a patch of bush", "camera": {"turn": 0, "zoom": 2, "drift": Vector2(0.6, 0)}},
 	{"scene": "clearing", "bars": 2.5, "text": "Clear it together", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
 	{"scene": "walls", "bars": 3.0, "text": "Build it a wall at a time", "camera": {"turn": 0, "zoom": 2, "drift": Vector2(0.4, 0)}},
@@ -25,10 +25,10 @@ const SHOTS: Array[Dictionary] = [
 	{"scene": "mine", "bars": 1.5, "text": "Dig your own mine", "camera": {"turn": 2, "zoom": 1, "drift": Vector2(0.3, 0)}},
 	{"scene": "metal", "bars": 1.0, "text": "Make your own tools", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.3, 0)}},
 	{"scene": "sundown", "bars": 1.0, "text": "Then the sun goes down", "camera": {"turn": 6, "zoom": 5, "drift": Vector2(0.4, 0)}},
-	{"scene": "rush_in", "bars": 1.0, "text": "", "camera": {"turn": 7, "zoom": 4, "drift": Vector2(0.6, 0)}},
-	{"scene": "rush_kitchen", "bars": 2.5, "text": "", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.4, 0)}},
+	{"scene": "rush_in", "bars": 1.0, "text": "And everyone turns up hungry", "camera": {"turn": 7, "zoom": 4, "drift": Vector2(0.6, 0)}},
+	{"scene": "rush_kitchen", "bars": 3.0, "text": "And everyone turns up hungry", "camera": {"turn": 6, "zoom": 0, "drift": Vector2(0.4, 0)}},
 	{"scene": "rush_deck", "bars": 2.0, "text": "", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
-	{"scene": "rush_all", "bars": 1.5, "text": "", "camera": {"turn": 4, "zoom": 5, "drift": Vector2(1.6, 0)}},
+	{"scene": "rush_all", "bars": 1.0, "text": "", "camera": {"turn": 4, "zoom": 5, "drift": Vector2(1.6, 0)}},
 	{"scene": "fire", "bars": 4.3, "text": "Better with friends", "reads": 2.0, "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.6, 0)}},
 ]
 

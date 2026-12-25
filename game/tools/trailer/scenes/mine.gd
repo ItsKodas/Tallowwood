@@ -14,6 +14,7 @@ const SWING := Homestead.SWING_SECONDS
 
 var _swings := {}
 var _at := {}
+var _was := 0.0
 
 
 func _init() -> void:
@@ -33,17 +34,20 @@ func setup(stage) -> void:
 		var bar: Array = Session.state.people[name].bar.duplicate()
 		bar[1] = {"item": PICK, "count": 1}
 		Session.world.set_person(name, {"bar": bar, "off_hand": {"item": "flashlight", "count": 1}, "light_on": true})
-	_pose(stage)
+	_pose(stage, 0.0)
 	stage.look(Vector2(47.8, -173.4), stage.turn, stage.zoom)
 
 
 func step(stage, into: float, _length: float) -> void:
-	_pose(stage)
+	_pose(stage, into - _was)
+	_was = into
 	for name: String in DIGS:
 		var swings := floori((into - DIGS[name][1]) / SWING)
 		if swings > _swings.get(name, 0):
 			_swings[name] = swings
-			Session.world.digging._dig(name, _rock(name), PICK)
+			var why: String = Session.world.digging._dig(name, _rock(name), PICK)
+			if why != "":
+				push_error("The trailer has %s digging what they can't: %s" % [name, why])
 
 
 # The first tile of rock left in front of them.
@@ -55,8 +59,8 @@ func _rock(name: String) -> Vector2i:
 
 
 # They step up as the rock goes, no faster than they'd walk.
-func _pose(stage) -> void:
+func _pose(stage, seconds: float) -> void:
 	for name: String in DIGS:
 		var to := Vector2(_rock(name)) + Vector2(0.5, 1.75)
-		_at[name] = _at.get(name, to).move_toward(to, Place.WALKS / 60.0)
+		_at[name] = _at.get(name, to).move_toward(to, Place.WALKS * seconds)
 		stage.mate(name, _at[name], -PI / 2.0, PICK, "pickaxe")

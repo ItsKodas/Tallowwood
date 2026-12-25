@@ -18,8 +18,8 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 
 | Bars | Shot | Words |
 | --- | --- | --- |
-| 2 | The kitchen in the rush, all four of them at it | Run a truck stop with your mates |
-| 2 | The stop at dusk, the car park filling | |
+| 2.5 | The kitchen in the rush, all four of them at it | Run a truck stop with your mates |
+| 1.5 | The stop at dusk, the car park filling | |
 | 1.5 | Four friends walk up to a run-down shack. The song stops dead here | It starts with a patch of bush |
 | 2.5 | Clearing it | Clear it together |
 | 3 | A building goes up over one day | Build it a wall at a time |
@@ -28,7 +28,7 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 | 1.5 | The mine, the rock breaking as they swing | Dig your own mine |
 | 1 | The furnace and the anvil | Make your own tools |
 | 1 | The sun goes down over the stop. The song takes a breath | Then the sun goes down |
-| 7 | The rush, four ways: cars turning in, the kitchen from the other side, the deck, the lot | |
+| 7 | The rush, four ways: cars turning in, the kitchen from the other side, the deck, the lot | And everyone turns up hungry |
 | 4.3 | Two of them eating by the fire while a third gets thrown across the deck, then the name | Better with friends. Tallowwood. Co-op for up to ten, or just you. Early Access |
 
 `game/tools/trailer/shots.gd` is the real list. If this table and that file disagree, the file is right.

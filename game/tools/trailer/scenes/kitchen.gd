@@ -16,11 +16,17 @@ const HUNGRY_EVERY := 10.0
 var does := {
 	"Jo": [[0.0, Vector2(54.5, 4.4), IN, "", ""]],
 	"Tom": [[0.0, Vector2(53.5, 4.6), PI, "", ""], [1.6, Vector2(53.6, 5.6), PI, "hot_chips", ""], [3.2, Vector2(53.5, 4.6), PI, "", ""]],
-	"Sam": [[0.0, Vector2(54.9, 7.5), PI / 2.0, "", "knife"], [2.6, Vector2(56.4, 4.5), IN, "salad_sandwich", ""]],
-	"Bec": [[0.0, Vector2(57.0, 7.3), PI / 2.0, "", ""], [0.5, Vector2(53.7, 6.6), PI, "flour", ""], [2.4, Vector2(58.8, 6.4), 0.0, "loaves", ""]],
+	"Sam": [[0.0, Vector2(54.9, 7.6), PI / 2.0, "", "knife"], [2.6, Vector2(56.4, 4.5), IN, "salad_sandwich", ""]],
+	"Bec": [[0.0, Vector2(57.0, 7.3), PI / 2.0, "", ""], [0.5, Vector2(53.7, 6.6), PI, "", ""], [2.4, Vector2(58.8, 6.4), 0.0, "loaves", ""]],
 }
-var luck := 28
-var camera := Vector2(54.3, 5.4)
+# When whoever's at the oven takes the bread out, and when they put more flour in, in seconds.
+var bread_out := 2.4
+var flour_in := INF
+var luck := 6
+var camera := Vector2(54.3, 4.5)
+
+var _has_bread_out := false
+var _has_flour_in := false
 
 
 func _init() -> void:
@@ -34,18 +40,30 @@ func setup(stage) -> void:
 		if left > LINE_BUILDS:
 			_serve())
 	Place.fry(Place.all_of("fryer")[0], 6.0)
-	Place.bake(Place.all_of("oven")[0], "flour")
+	# Baked, and still hot.
+	Place.bake(Place.all_of("oven")[0], "flour", 62.0)
 	stage.look(camera, stage.turn, stage.zoom)
 
 
 func step(stage, into: float, _length: float) -> void:
 	_act(stage, into)
+	_bake(into)
 	_serve()
 
 
 func _act(stage, into: float) -> void:
 	for name: String in does:
 		Place.act(stage, name, does[name], into)
+
+
+func _bake(into: float) -> void:
+	var oven: int = Place.all_of("oven")[0]
+	if not _has_bread_out and into >= bread_out:
+		_has_bread_out = true
+		Session.world.set_build(oven, {"tray": {}})
+	if not _has_flour_in and into >= flour_in:
+		_has_flour_in = true
+		Place.bake(oven, "flour", 0.0)
 
 
 # Whoever's standing at a till hands over what's been ordered there.
