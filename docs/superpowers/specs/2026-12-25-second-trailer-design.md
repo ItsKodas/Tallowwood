@@ -25,7 +25,7 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 | 3 | A building goes up over one day | Build it a wall at a time |
 | 4 | The same building as a bakery, then a garden and a farm stall | Sell whatever you like |
 | 1.5 | The town | Go into town |
-| 1.5 | The mine, the rock breaking as they swing | Dig your own mine |
+| 1.5 | The mine: a lantern goes up and the rock breaks as they swing | Dig your own mine |
 | 1 | The furnace and the anvil | Make your own tools |
 | 1 | The sun goes down over the stop. The song takes a breath | Then the sun goes down |
 | 7 | The rush, four ways: cars turning in, the kitchen from the other side, the deck, the lot | And everyone turns up hungry |

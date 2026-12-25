@@ -1,13 +1,18 @@
 extends "res://tools/trailer/scene.gd"
 
-# Down in the mine by lantern light, near the ore cart: all four at the rock face, and it breaks as they swing. The digging is the
-# game's own, a swing at a time.
+# Down in the mine, near the ore cart: three at the rock face, and it breaks as they swing. The fourth stands a lantern where it's dark
+# and joins in. The digging and the lantern are the game's own.
 
 const Place := preload("res://tools/trailer/place.gd")
 # Where each of them digs, across the back of the room, and when they start.
-const DIGS := {"Sam": [46, 0.0], "Jo": [47, 0.2], "Bec": [49, 0.1], "Tom": [50, 0.3]}
+const DIGS := {"Sam": [46, 0.0], "Jo": [47, 0.2], "Bec": [49, 0.1], "Tom": [50, 1.7]}
 const FACE_Y := -177
-const LANTERNS: Array[Vector2i] = [Vector2i(47, -170), Vector2i(50, -173), Vector2i(47, -174)]
+const LANTERNS: Array[Vector2i] = [Vector2i(46, -170), Vector2i(46, -174)]
+# Tom's, where he stands it and from where, and when.
+const NEW_LANTERN := Vector2i(50, -174)
+const TOM_FROM := Vector2(51.5, -171.5)
+const TOM_STOPS := Vector2(50.5, -172.9)
+const HANGS_AT := 1.2
 # The Rust takes iron.
 const PICK := Metals.PICKAXE
 const SWING := Homestead.SWING_SECONDS
@@ -15,6 +20,7 @@ const SWING := Homestead.SWING_SECONDS
 var _swings := {}
 var _at := {}
 var _was := 0.0
+var _has_hung := false
 
 
 func _init() -> void:
@@ -33,14 +39,21 @@ func setup(stage) -> void:
 	for name: String in DIGS:
 		var bar: Array = Session.state.people[name].bar.duplicate()
 		bar[1] = {"item": PICK, "count": 1}
+		if name == "Tom":
+			bar[2] = {"item": Lanterns.ITEM, "count": 1}
 		Session.world.set_person(name, {"bar": bar, "off_hand": {"item": "flashlight", "count": 1}, "light_on": true})
 	_pose(stage, 0.0)
-	stage.look(Vector2(47.8, -173.4), stage.turn, stage.zoom)
+	stage.look(Vector2(48.6, -174.2), stage.turn, stage.zoom)
 
 
 func step(stage, into: float, _length: float) -> void:
 	_pose(stage, into - _was)
 	_was = into
+	if not _has_hung and into >= HANGS_AT:
+		_has_hung = true
+		var no: String = Session.world.digging._hang("Tom", NEW_LANTERN, Lanterns.STANDS)
+		if no != "":
+			push_error("The trailer's Tom can't stand a lantern there: %s" % no)
 	for name: String in DIGS:
 		var swings := floori((into - DIGS[name][1]) / SWING)
 		if swings > _swings.get(name, 0):
@@ -61,6 +74,10 @@ func _rock(name: String) -> Vector2i:
 # They step up as the rock goes, no faster than they'd walk.
 func _pose(stage, seconds: float) -> void:
 	for name: String in DIGS:
+		if name == "Tom" and not _has_hung:
+			_at[name] = _at.get(name, TOM_FROM).move_toward(TOM_STOPS, Place.WALKS * seconds)
+			stage.mate(name, _at[name], -PI / 2.0, Lanterns.ITEM, "")
+			continue
 		var to := Vector2(_rock(name)) + Vector2(0.5, 1.75)
 		_at[name] = _at.get(name, to).move_toward(to, Place.WALKS * seconds)
 		stage.mate(name, _at[name], -PI / 2.0, PICK, "pickaxe")

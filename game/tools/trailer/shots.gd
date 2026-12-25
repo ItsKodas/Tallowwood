@@ -22,7 +22,7 @@ const SHOTS: Array[Dictionary] = [
 	{"scene": "garden", "bars": 1.5, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 1, "drift": Vector2(0.4, 0)}},
 	{"scene": "stall", "bars": 1.0, "text": "Sell whatever you like", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.4, 0)}},
 	{"scene": "town", "bars": 1.5, "text": "Go into town", "camera": {"turn": 4, "zoom": 2, "drift": Vector2(0.5, 0)}},
-	{"scene": "mine", "bars": 1.5, "text": "Dig your own mine", "camera": {"turn": 2, "zoom": 1, "drift": Vector2(0.3, 0)}},
+	{"scene": "mine", "bars": 1.5, "text": "Dig your own mine", "camera": {"turn": 2, "zoom": 0, "drift": Vector2(0.3, 0)}},
 	{"scene": "metal", "bars": 1.0, "text": "Make your own tools", "camera": {"turn": 0, "zoom": 0, "drift": Vector2(0.3, 0)}},
 	{"scene": "sundown", "bars": 1.0, "text": "Then the sun goes down", "camera": {"turn": 6, "zoom": 5, "drift": Vector2(0.4, 0)}},
 	{"scene": "rush_in", "bars": 1.0, "text": "And everyone turns up hungry", "camera": {"turn": 7, "zoom": 4, "drift": Vector2(0.6, 0)}},
