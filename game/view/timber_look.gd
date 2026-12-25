@@ -1,7 +1,7 @@
 class_name TimberLook
 extends RefCounted
 
-# What timber buildings are made of: rough boards across, each leaning out over the one below, log posts, and paler boards inside.
+# What timber buildings are made of: rough boards across with a dark line under each, log posts, and paler boards inside.
 # side is -1 for the face towards low z and 1 for the other.
 
 const BOARDS := [Color("c7a382"), Color("b58f70"), Color("cda987"), Color("ab9280")]
@@ -17,9 +17,10 @@ const LINING := [Color("d9b48e"), Color("cfa882"), Color("deba96")]
 const LIMEWASHED := [Color("e8d8bc"), Color("ead9be"), Color("e8d9bf")]
 const FLOOR := [Color("a88a74"), Color("9c7f6b"), Color("b3957e")]
 const UNDER_FLOOR := Color("6d4a38")
-# How high each board is over a gable, and how far out from the middle of the wall they are at the top and the bottom.
+# How high each board is over a gable, and how far out from the middle of the wall they are at the top and the bottom. Any more lean
+# than this, or some further out than others, and the walls look bowed from the camera.
 const BOARD := 0.31
-const TOP_OUT := 0.06
+const TOP_OUT := 0.095
 const LOW_OUT := 0.105
 const LINING_OUT := 0.088
 const SKIRTING_OUT := 0.115
@@ -49,13 +50,12 @@ static func boards(on: Blocks, side: float, low: float, high: float, version: in
 			parts.remove_at(MISSING[version].y)
 		for part: Array in parts:
 			var color: Color = BOARDS[part[2]].darkened(0.08 if row in [0, ROWS.size() - 2] else 0.0)
-			var out: float = LOW_OUT + 0.006 * part[2]
-			on.face([Vector3(part[0], bottom + 0.025, side * out), Vector3(part[1], bottom + 0.025, side * out), Vector3(part[1], top, side * TOP_OUT), Vector3(part[0], top, side * TOP_OUT)],
+			on.face([Vector3(part[0], bottom + 0.025, side * LOW_OUT), Vector3(part[1], bottom + 0.025, side * LOW_OUT), Vector3(part[1], top, side * TOP_OUT), Vector3(part[0], top, side * TOP_OUT)],
 				Vector3(0.0, 0.0, side), color)
-			on.face([Vector3(part[0], bottom + 0.025, side * out), Vector3(part[1], bottom + 0.025, side * out), Vector3(part[1], bottom + 0.025, 0.0), Vector3(part[0], bottom + 0.025, 0.0)],
+			on.face([Vector3(part[0], bottom + 0.025, side * LOW_OUT), Vector3(part[1], bottom + 0.025, side * LOW_OUT), Vector3(part[1], bottom + 0.025, 0.0), Vector3(part[0], bottom + 0.025, 0.0)],
 				Vector3.DOWN, color.darkened(0.45))
 	if low < 0.1:
-		_strip(on, side, 0.04, ROWS[0], LOW_OUT - 0.02, LOG.darkened(0.35))
+		_strip(on, side, 0.04, ROWS[0], LOW_OUT, LOG.darkened(0.35))
 
 
 # The inside of a wall, with a skirting board along the bottom.

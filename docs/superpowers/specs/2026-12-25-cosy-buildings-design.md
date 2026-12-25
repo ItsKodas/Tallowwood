@@ -41,7 +41,7 @@ It must not:
 
 ### Timber walls
 
-- Rough boards across, in four mixed browns. Each leans out a little at the bottom and throws a shadow on the one below.
+- Rough boards across, in four mixed browns. They stand up straight, all as far out as each other, with a dark line under each. (They leaned out at the bottom at first, which made the walls look bowed from the camera, so that went on 25 Dec 2026. The roof's bend at the wall went with it.)
 - Boards end at different places from row to row, never all at the same line.
 - **Round log posts only where a wall turns, ends or meets another.** None in the middle of a straight wall.
 - A log along the top, and a darker board along the bottom with a gap under it.

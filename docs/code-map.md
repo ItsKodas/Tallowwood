@@ -134,6 +134,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
+- `ServePulse` is the warm edge that breathes round what takes the food in my hands: the counter or bell it's ordered at, or whoever's
+  waiting for it. `ServePulse.wanted()` says which, by the host's own rule for a plate (`Service.in_hand`), so a new way to hand food
+  over goes in there too. It's drawn by `serve_fill.gdshader` and `serve_edge.gdshader`, put over the thing's own shapes.
 - `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world
   itself: `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a
   clear midday with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on
@@ -218,6 +221,7 @@ own unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
+`PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
 
