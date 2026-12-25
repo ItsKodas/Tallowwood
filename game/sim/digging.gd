@@ -52,10 +52,11 @@ const CART_LUMPS := 3
 const OWED_EVERY := 1.0
 
 var _land: WeakRef
-# Only the host keeps these. {name: true} for everyone past the mouth, to tell who's just stepped in, which way everyone faces, when
-# whoever's at a deposit last did something, and when they can next strike.
+# Only the host keeps these. {name: true} for everyone past the mouth, to tell who's just stepped in, which way everyone faces, what's in their
+# hands, when whoever's at a deposit last did something, and when they can next strike.
 var _is_under := {}
 var _facing := {}
+var _held := {}
 var _did := {}
 var _strikes_from := {}
 # {a deposit: {third: seconds}}: how long there's been a light on each third of its crack that nobody's found yet.
@@ -156,9 +157,14 @@ func step(seconds: float) -> void:
 		_look_at_metals()
 
 
-# Which way someone faces, whenever they say where they are. See Session.
-func face(name: String, facing: float) -> void:
+# Which way someone faces and what's in their hands, whenever they say where they are. See Session.
+func face(name: String, facing: float, held := "") -> void:
 	_facing[name] = facing
+	_held[name] = held
+
+
+func held_by(name: String) -> String:
+	return _held.get(name, "")
 
 
 # Everyone here who's in the mine.
@@ -243,6 +249,7 @@ func open_mouth(name: String) -> void:
 # still theirs. Everyone underground, or right in front of the way in, is put out in the yard first, as where they stand may be rock.
 func start_afresh() -> void:
 	var home := _home()
+	home.fading.wake_all()
 	for name in people_in():
 		if home.has_spot(name) and spot_in(name).y < Mine.MOUTH_Y + 1.0 + Walking.ELBOW:
 			var others := people_in().filter(func(other): return other != name and home.has_spot(other)).map(spot_in)
@@ -997,6 +1004,7 @@ func let_go(name: String) -> void:
 	var home := _home()
 	_is_under.erase(name)
 	_facing.erase(name)
+	_held.erase(name)
 	_strikes_from.erase(name)
 	_pushes_from.erase(name)
 	let_go_of_deposit(name)
@@ -1017,7 +1025,7 @@ func came_home(name: String) -> void:
 
 # For someone back under a new name. What's in the shared state is People.rename's.
 func rename(from: String, to: String) -> void:
-	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from]:
+	for list in [_is_under, _facing, _held, _did, _strikes_from, _pushes_from, _came_from]:
 		People.rekey(list, from, to)
 	for cell: Vector2i in _on_coal:
 		_on_coal[cell] = People.swapped(_on_coal[cell], from, to)
@@ -1025,7 +1033,7 @@ func rename(from: String, to: String) -> void:
 
 # The day's over. Everyone's home already (see Taxi.bring_everyone_home).
 func end_of_day() -> void:
-	for list in [_is_under, _facing, _did, _strikes_from, _pushes_from, _came_from, _carts, _on_coal]:
+	for list in [_is_under, _facing, _held, _did, _strikes_from, _pushes_from, _came_from, _carts, _on_coal]:
 		list.clear()
 	var home := _home()
 	if not home.state.mine.ride.is_empty():

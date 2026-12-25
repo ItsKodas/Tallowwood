@@ -132,6 +132,7 @@ static func forget_strangers(state: Dictionary) -> void:
 	var phone: Dictionary = state.get("phone", {})
 	for field in ["answers", "coming", "callers"]:
 		kept.merge(phone.get(field, {}))
+	kept.merge(state.get("faces", {}))
 	var known: Dictionary = state.get("known", {})
 	for id in known.keys():
 		if not kept.has(id):

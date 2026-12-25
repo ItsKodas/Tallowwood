@@ -119,8 +119,10 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 - **Real roads:** gravel, then asphalt with painted lines, joined up to the highway.
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to.
 - **Iron and The Rust:** iron further into the mine, a forge to make an iron pickaxe, and harder red rock past that with coal in it. Landings and an ore cart save the walk.
+- **Too long in the dark:** without light in the mine you walk and dig slower, stumble and in the end pass out. A lantern you've hung clears your head in seconds, and a friend can wake you.
 - **Water:** one tank, underground pipes to taps and sprinklers, and rain that runs off roofs into gutters.
 - **They know who did it:** food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
+- **They come back:** some customers return a day to three later in the same vehicle. They get to know each friend separately, say who they are, use your name the third time and have a usual by the fifth. Everyone gets at least one, cook or not. When you join, a card tells you what people had of yours while you were away.
 
 ---
 
@@ -128,12 +130,12 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its first step is built: drivers know who made what they bought. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its first two steps are built: drivers know who made what they bought, and some of them come back. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
 - **Each friend's own trade.** You become a Baker by baking, and you get better at it when people like what you made. Anyone can still do any job. [The trades](trades.md) has them all.
-- **Regulars.** Today a traveller you've had a yarn with might come back once to finish the story, and you can swap numbers and ring them. Next come drivers who return, learn each friend's name separately, and know who made what they ate.
+- **Regulars.** Today a traveller you've had a yarn with might come back once to finish the story, and you can swap numbers and ring them. Other drivers now come back too, and learn each friend's name separately. Next come a few written ones, starting with Nadine.
 - **Big nights.** Ones the crew chooses to take on, that need everyone. Saying no costs nothing.
 
 **The rule: nobody waits, and nobody gets left behind.**
@@ -186,7 +188,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first of its steps is built. Next, faces who come back |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first two of its steps are built. Next, cooks learn |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |

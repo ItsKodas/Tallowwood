@@ -306,7 +306,7 @@ static func why_left(state: Dictionary, name: String) -> String:
 	if person.get("asleep", false):
 		return "asleep"
 	if Rescue.is_out(person):
-		return "knocked out"
+		return "knocked out" if not (Rescue.is_late(person) or Rescue.is_from_dark(person)) else "passed out"
 	if Larks.is_busy(state, name):
 		return "playing about"
 	if not person.get("plates", []).is_empty():

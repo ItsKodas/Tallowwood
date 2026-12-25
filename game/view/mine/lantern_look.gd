@@ -8,6 +8,9 @@ extends Node3D
 const HANGS_AT := 0.85
 const LIGHT_HIGH := 0.9
 const COLOR := Color(6.4, 4.2, 1.9)
+# In someone's hands it reaches this far, and is this much as bright.
+const IN_HAND_REACH := 2.4
+const IN_HAND := 0.4
 const TIN := Color("946a57")
 const TANK := Color("8a5a3a")
 # Its tin with its own light on it, so its shape shows against the dark: brightest right by the glass.
@@ -129,6 +132,11 @@ func lights() -> Array:
 		var at := Lanterns.spot_of(cell, all[cell])
 		out.append({"at": Vector3(at.x, LIGHT_HIGH, at.y), "reach": Lanterns.REACH, "color": COLOR, "lantern": cell})
 	return out
+
+
+# The little one gives in someone's hands down here, before it's hung.
+static func in_hand(spot: Vector2, dark: float) -> Dictionary:
+	return {"at": Vector3(spot.x, LIGHT_HIGH, spot.y), "reach": IN_HAND_REACH, "color": COLOR * IN_HAND * dark, "comes_first": true}
 
 
 # The rock's changed: which flames are behind a wall that's standing.

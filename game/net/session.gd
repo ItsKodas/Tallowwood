@@ -518,7 +518,7 @@ func move(position: Vector2, facing: float, held: String, work: String, moves :=
 			return
 		world.stand(me, position)
 		world.idlers.heard_working(me, work)
-		world.digging.face(me, facing)
+		world.digging.face(me, facing, held)
 	_places[me] = {"position": position, "facing": facing, "held": held, "work": work, "moves": moves}
 
 
@@ -1279,7 +1279,7 @@ func _hear_player(peer: int, kind: String, body: Dictionary) -> void:
 			_places[player] = place.merged({"moves": body.moves})
 			world.stand(player, place.position)
 			world.idlers.heard_working(player, place.work)
-			world.digging.face(player, place.facing)
+			world.digging.face(player, place.facing, place.held)
 			player_moved.emit(player, place)
 
 

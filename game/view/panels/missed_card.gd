@@ -1,0 +1,29 @@
+class_name MissedCard
+extends ChunkyPanel
+
+# When I join: how many people had something of mine while I was away, and the last few things said about me.
+
+signal closed
+
+const WIDTH := 380.0
+const TITLE := "While you were away"
+const MANY := "%d %s had something of yours."
+const SAID := "\"%s\""
+
+
+# missed is {many, said: [{who, words}]}, from state.missed.
+func _init(missed: Dictionary) -> void:
+	var rows: Array = [Chunky.label(TITLE, Chunky.TITLE)]
+	if missed.many > 0:
+		rows.append(Chunky.paragraph(MANY % [missed.many, "person" if missed.many == 1 else "people"], WIDTH, Brush.WORDS))
+	for one: Dictionary in missed.said:
+		rows.append(Chunky.stack([Chunky.paragraph(SAID % one.words, WIDTH, Brush.WORDS - 1), Chunky.paragraph(one.who, WIDTH, Brush.WORDS - 1, Chunky.FAINT)], 2))
+	var done := ChunkyButton.new([{"words": "Righto"}, {"key": "Esc"}], func() -> void: closed.emit())
+	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rows.append(done)
+	super(rows, 18.0)
+
+
+# What I've missed, or {} if there's nothing to tell.
+static func mine(state: Dictionary, me: String) -> Dictionary:
+	return state.get("missed", {}).get(Whose.id_of(state, me), {})

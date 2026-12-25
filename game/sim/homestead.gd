@@ -156,6 +156,7 @@ var kitchen: Kitchen
 # Orders taken at tills that take orders only.
 var service: Service
 var thanks: Thanks
+var comers: Regulars
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -171,6 +172,7 @@ var digging: Digging
 var farming: Farming
 var watering: Watering
 var rescue: Rescue
+var fading: Fading
 var finding: Finding
 var larks: Larks
 var idlers: Idlers
@@ -273,6 +275,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 		Plates.fill_old(person, int(state.day))
 	Known.name_staff(state)
 	StaffWorth.drop_bad(state)
+	FamiliarFaces.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -310,6 +313,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	# Nor do Wal's cabs. Nobody's in town or riding either: see below.
 	state.taxi = Taxi.none()
 	state.erase("finding")
+	state.erase("gloom")
 	# Nor do customers, whoever was applying for work, or a lot half made, or what the customers ordered.
 	state.applicant = {}
 	state.prepping = {}
@@ -408,6 +412,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	kitchen = Kitchen.new(self)
 	service = Service.new(self)
 	thanks = Thanks.new(self)
+	comers = Regulars.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -423,6 +428,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farming = Farming.new(self)
 	watering = Watering.new(self)
 	rescue = Rescue.new(self)
+	fading = Fading.new(self)
 	finding = Finding.new(self)
 	larks = Larks.new(self)
 	idlers = Idlers.new(self)
@@ -690,6 +696,12 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			to.finding = change.scenes
 			for scene: Dictionary in change.scenes:
 				to.get_or_add("finders", {})[scene.by] = scene.says
+		# How much the dark of the mine has got to someone: see Gloom. "passed_out" and "came_to" are only news.
+		"gloom":
+			if change.level > 0.0:
+				to.get_or_add("gloom", {})[change.name] = change.level
+			else:
+				to.get_or_add("gloom", {}).erase(change.name)
 		# The town's lasting facts, such as who's been there today.
 		"town":
 			to.town = change.town
@@ -798,6 +810,18 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("known", {})[change.id] = change.known
 			else:
 				to.get_or_add("known", {}).get_or_add(change.id, change.known)
+		"face":
+			if change.face.is_empty():
+				to.get_or_add("faces", {}).erase(change.id)
+			else:
+				to.get_or_add("faces", {})[change.id] = change.face
+		"last_on":
+			to.get_or_add("last_on", {}).merge(change.on, true)
+		"missed":
+			if change.missed.is_empty():
+				to.get_or_add("missed", {}).erase(change.player)
+			else:
+				to.get_or_add("missed", {})[change.player] = change.missed
 		"contact":
 			var book: Dictionary = to.get_or_add("contacts", {}).get_or_add(change.by, {})
 			if change.contact.is_empty():
@@ -1066,6 +1090,7 @@ func go_away(name: String) -> void:
 	taxi.forget(name)
 	town_trade.forget(name)
 	digging.forget(name)
+	fading.forget(name)
 	if state.people.has(name) and state.people[name].here:
 		set_person(name, {"here": false, "where": Town.STOP})
 		change({"do": "went", "name": name})
@@ -1097,6 +1122,7 @@ func send_to(name: String, place_to: String, spot: Vector2) -> void:
 		_let_go(name)
 	if where_of(state, name) == Mine.IN_MINE and place_to != Mine.IN_MINE:
 		digging.let_go(name)
+		fading.let_go(name)
 	if place_to == Town.STOP:
 		digging.came_home(name)
 	var person: Dictionary = state.people[name]
@@ -1208,8 +1234,11 @@ func no_room() -> String:
 	return NO_ROOM if has_storage(state) else NO_ROOM_YET
 
 
-static func swing_seconds(person: Dictionary, hour: float) -> float:
-	return SORE_SWING_SECONDS if hour < person.sore_until else SWING_SECONDS
+# How long a swing takes someone now. Sore from a car they're slow, and too long in the dark of the mine gets them there bit by bit.
+static func swing_seconds(in_state: Dictionary, name: String) -> float:
+	if in_state.hour < in_state.people[name].sore_until:
+		return SORE_SWING_SECONDS
+	return lerpf(SWING_SECONDS, SORE_SWING_SECONDS, Gloom.drags(Gloom.of(in_state, name)))
 
 
 # What people ask for. Each gives "" if it's done, or why not.
@@ -1253,6 +1282,9 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return NONSENSE
 	if action == "share":
 		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
+	# Passed out in the dark of the mine, they can ask to be walked out.
+	if action == "walk_me_out":
+		return fading.walk_me_out(name)
 	if state.people[name].asleep and action != "get_up" or Rescue.is_out(state.people[name]):
 		return NONSENSE
 	# Away from the stop, only what isn't a hand on anything there.
@@ -1351,6 +1383,8 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return _store_all(name, args.id, true, true) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"read_paper":
 			return _read_paper(name)
+		"heard_missed":
+			return comers.heard_missed(name)
 		"empty_box":
 			return _empty_box(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
 		"bin":
@@ -1734,7 +1768,7 @@ static func _may_be(args: Dictionary, types: Dictionary) -> bool:
 
 
 func is_too_soon(name: String) -> bool:
-	if _time - _swung.get(name, -1.0) < swing_seconds(state.people[name], state.hour) - SWING_SLACK:
+	if _time - _swung.get(name, -1.0) < swing_seconds(state, name) - SWING_SLACK:
 		return true
 	_swung[name] = _time
 	return false
@@ -3496,7 +3530,7 @@ func sell_goods(item: String, many: int, till: int, by: String, is_extra := fals
 		return 0
 	var at := Plot.middle_of(state.builds[till])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, till), at, took, who)
 	if got == 0:
 		return 0
 	var paid: int = got * Things.ITEMS[item].price + Ages.home_count(took) * Ages.HOME_TIP
@@ -3515,7 +3549,7 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 		return 0
 	var at := Plot.middle_of(state.builds[box])
 	var took := []
-	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took)
+	var got := _take_goods(item, many, Zones.zone_of(state, box), at, took, who)
 	if got == 0:
 		return 0
 	# A tip for what's made here goes in the box too, as honestly as the rest.
@@ -3528,14 +3562,15 @@ func box_sale(item: String, many: int, box: int, share: float, is_extra := false
 
 
 # Takes up to many from the zone's shop storage, nearest first, leaving what's kept. Gives how many.
-# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns.
-func _take_goods(item: String, many: int, zone: int, near: Vector2, records := []) -> int:
+# records gets a Bag.take record for each lot taken. Of what's as fresh, friends' goods take turns, or go by who it's for
+# (Thanks.first_of).
+func _take_goods(item: String, many: int, zone: int, near: Vector2, records := [], who := 0) -> int:
 	var got := 0
 	for id in Tills.shop_storage(state, zone, near):
 		if got >= many:
 			break
 		var slots: Array = state.builds[id].slots.duplicate(true)
-		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item))
+		var took := Bag.take_fairly(slots, item, mini(many - got, can_spare(state, item, id)), records, thanks.first_of.bind(item, who))
 		if took > 0:
 			set_build(id, {"slots": slots})
 			got += took
@@ -3632,6 +3667,7 @@ func tick(seconds: float) -> void:
 	phone.step(seconds)
 	taxi.step(seconds)
 	digging.step(seconds)
+	fading.step(seconds)
 	rescue.step(seconds)
 	larks.step(seconds)
 	making.step(seconds)
@@ -3768,6 +3804,7 @@ func end_day() -> void:
 	traffic.clear()
 	service.end_of_day()
 	staff.clear()
+	fading.clear()
 	rescue.clear()
 	larks.clear()
 	orders.call_back()
@@ -3807,6 +3844,7 @@ func end_day() -> void:
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	thanks.new_day()
+	comers.note_on(comers.connected())
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()
 	watering.morning(state.hour, today.get("been_here", []))
@@ -3836,6 +3874,7 @@ func end_day() -> void:
 	report.erase("no_seed_orders")
 	report.erase("moments")
 	report.erase("made_here")
+	report.erase("first_faces")
 	if not at_berts.is_empty():
 		report.at_berts = at_berts
 	var unjoined := Pipes.left_out(state).map(func(id: int) -> String: return state.builds[id].what)
@@ -3994,6 +4033,7 @@ func saved() -> Dictionary:
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
 	copy.erase("finding")
+	copy.erase("gloom")
 	copy.mine.on.clear()
 	copy.mine.ride.clear()
 	copy.mine.hits.clear()

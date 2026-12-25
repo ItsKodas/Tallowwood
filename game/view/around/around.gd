@@ -84,6 +84,8 @@ var _steam_way := {}
 var _discord_where := ""
 var _discord_since := 0
 var _until_discord := 0.0
+# Since I joined, whether there may be a card of what I missed still to show (MissedCard).
+var _may_have_missed := false
 
 
 # News goes just under me, beside the panels, which go in between: an open panel covers it, and notices and the Esc
@@ -245,6 +247,8 @@ func press_esc() -> void:
 	# Until the day starts, Esc opens the menu over the morning card, so there's still a way out.
 	elif showing == "morning" and not awaits_start():
 		_swap("")
+	elif showing == "missed":
+		_heard_missed()
 	elif Session.is_in() and not notice.visible:
 		# Before the menu asks whether it's paused.
 		Session.wants_pause = true
@@ -255,6 +259,13 @@ func press_esc() -> void:
 		add_child(_menu)
 		_main.folks.keys.take(_menu)
 		move_child(notice, -1)
+
+
+# I've read what I missed, so it's not shown again.
+func _heard_missed() -> void:
+	_may_have_missed = false
+	_swap("")
+	Session.ask("heard_missed")
 
 
 # The settings, over the Esc menu, or over the title screen.
@@ -363,6 +374,10 @@ func _make(wanted: String) -> Control:
 			var card := MorningCard.new(Session.state.report, Session.state.people[Session.me].sore_until, Session.state.day, Session.state.place_name != "")
 			card.closed.connect(_start_day)
 			return card
+		"missed":
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me))
+			card.closed.connect(_heard_missed)
+			return card
 	return null
 
 
@@ -371,6 +386,13 @@ func _process(delta: float) -> void:
 	# A new day, a loaded morning or joining one: the card stays up until the day's started.
 	if awaits_start() and showing == "" and arrival == null and _menu == null and not notice.visible:
 		_swap("morning")
+	elif _may_have_missed and showing == "" and arrival == null and _menu == null and _settings == null and not notice.visible and Session.is_in() \
+			and not Session.state.people[Session.me].asleep and not Finding.is_on(Session.state):
+		# Once I'm in and the day's going: what people had of mine while I was away, if anyone did.
+		if MissedCard.mine(Session.state, Session.me).is_empty():
+			_may_have_missed = false
+		else:
+			_swap("missed")
 	# Steam is told the same, as often.
 	if _until_discord <= 0.0:
 		_until_discord = DISCORD_SECONDS
@@ -625,6 +647,7 @@ func _remember() -> void:
 # What Session says.
 
 func _on_joined(_position: Vector2, _facing: float) -> void:
+	_may_have_missed = true
 	notice.hide()
 	close_menu()
 	_is_kept = true

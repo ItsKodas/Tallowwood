@@ -47,6 +47,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - Some rules work things out instead of saving or sending them. `Weather` comes from the land's number and the day.
   `LaneMap` and `CarParkRoute` come from the roads and car spaces. `Kinds` and `Names` come from a stranger's number.
 - `Known` keeps the kind and look of everyone we've met, in `state.known`, so they stay as they were.
+- **Who comes back.** `FamiliarFaces` has the rules and `state.faces`: what each one drives, who they know and for what, what
+  they've had and when they're due. On the host `Regulars` (`home.comers`) puts one in place of a new car that already wanted the
+  same thing (`take_place`), so what the stop earns doesn't change, and settles who's remembered as each customer leaves (`left`).
+  `state.last_on` is when each player last played, in real seconds, and `state.missed` what people had of theirs since, which
+  `MissedCard` shows them when they join. `Faces` is something else: it draws people's portraits.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those
   systems. `Paddocks` is fields, called that because the view's `Fields` draws the soil. `Shifting` is planned moves.
 - **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only
@@ -472,6 +477,12 @@ cells, which `Mine.to_local` and `Mine.to_sim` turn to and from the land's.
 - `Lanterns` (`rules/lanterns.gd`) is where one can hang. `state.mine.lanterns` is `{tile of floor: which side of it, or 0 to stand}`,
   with `DARK` added for an old one that isn't lit. A new hill starts with `FIRST`, dark till somebody lights them. More can be made down there, like
   anything else that's made by hand.
+- `Gloom` (`rules/gloom.gd`) is how the dark gets to people: how fast it builds, what clears it, how much it slows them, and what's said. `Gloom.is_lit`
+  is the one answer to whether a spot's in the light, and it's stopped by rock as the drawn light is. The mine's music asks the lamps' half of it.
+  `Fading` (`sim/fading.gd`) is the host's side: it counts, has people pass out and has them woken or walked out. `state.gloom` is
+  `{name: 0 to 1}`, sent a twentieth at a time and never saved. Swings slow by it in `Homestead.swing_seconds`, which each PC and the host both ask.
+  `Mine.steps_from` is how far friends have to come for someone, and the arrow to the way out points to them by it (`Overlay`). `Unsteady` (`view/unsteady.gd`) is the stumbling, `GloomBar`
+  (`view/screen/`) the bar over the hotbar, and `Tiredness` the blink near the end. `Main._my_light_left` dims my own light, only on my screen.
 - `OldWorks` (`rules/old_works.gd`) is what's left in the old shafts: rails, timbers and a dark lantern, loose stones, a
   seep or roots in a pocket, and pale stone in a cavern.
   The host works it out as somebody breaks in, and it goes with the dig into `state.mine.old`, which is saved, as once a shaft's open

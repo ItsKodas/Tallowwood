@@ -234,9 +234,12 @@ func _draw_way_out(brush: Brush) -> void:
 		_way_out_for = now
 		_way_out = Mine.way_out(spot, _way_out)
 	var here := Vector2i(spot.floor())
-	if _way_out == Mine.NOWHERE or Mine.is_by_landing(here) and Mine.steps_to_stop(here) <= AT_LANDING:
+	# A friend who's passed out in the dark comes first, if I can get to them.
+	var friend := _friend_down()
+	if friend == "" and (_way_out == Mine.NOWHERE or Mine.is_by_landing(here) and Mine.steps_to_stop(here) <= AT_LANDING):
 		return
-	var way := way_shown(Vector2(_way_out) + Vector2.ONE * 0.5 - spot, _way_out_shown)
+	var to := _way_out if friend == "" else Mine.way_to(spot, _main.steps_round(friend))
+	var way := way_shown(Vector2(to) + Vector2.ONE * 0.5 - spot, _way_out_shown)
 	if way == _way_out_shown:
 		_way_out_since = _time
 	elif _way_out_shown < 0 or _time - _way_out_since > WAY_OUT_WAITS:
@@ -249,7 +252,19 @@ func _draw_way_out(brush: Brush) -> void:
 	var corner := Brush.snapped_on(self, middle - Vector2.ONE * WAY_OUT_CELLS / 2.0 * each)
 	for one in _way_out_arrows[way]:
 		draw_rect(Rect2(corner + Vector2(one[0]) * each, Vector2.ONE * each), one[1])
-	brush.words((TO_LANDING if Mine.is_by_landing(here) else WAY_OUT) % Mine.steps_to_stop(here), middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+	var words := (TO_LANDING if Mine.is_by_landing(here) else WAY_OUT) % Mine.steps_to_stop(here) if friend == "" else Gloom.FRIEND_IS_THERE % [friend, _main.steps_to_friend(friend)]
+	brush.words(words, middle + Vector2(0.0, (WAY_OUT_CELLS / 2.0 + 4.0) * each), Brush.WORDS - 1, WAY_OUT_SHINE)
+
+
+# The nearest friend who's passed out in the dark and isn't right here, or "".
+func _friend_down() -> String:
+	var best := ""
+	for name: String in Session.state.people:
+		if name != Session.me and Rescue.is_from_dark(Session.state.people[name]):
+			var far := _main.steps_to_friend(name)
+			if far > int(Gloom.WAKES_WITHIN) and far < Mine.FAR and (best == "" or far < _main.steps_to_friend(best)):
+				best = name
+	return best
 
 
 # Which of eight ways an arrow points on the screen for a way on the ground, round from right: the one whose keys walk nearest to it. was is
