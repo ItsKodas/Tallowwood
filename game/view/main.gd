@@ -41,6 +41,10 @@ const FURNACE_WORDS_MSEC := 300
 const HOLD_F_SECONDS := 0.5
 # Moving further than this calls off carrying on to storage nearby, which is all measured from where I stood.
 const F_HOLD_MOVES := 0.3
+# How much my own light dims as the dark of the mine gets to me, from one to the other and back this often, in seconds. It's all there by the time I stumble.
+const DIMS := Vector2(0.2, 0.3)
+const DIMS_EVERY := 4.0
+const DIMS_BY := 3.5
 const TOO_DARK := "Too dark? Turn on Brighter underground in Settings, Game."
 const TRY_OUT := "res://tools/try_out.gd"
 const EYE_HEIGHT := 0.7
@@ -180,6 +184,9 @@ var _move_looks := MoveLooks.new()
 var _pipes_look := PipesLook.new()
 # How dark it's gone since I was hit by a car, from 0 to 1.
 var _out := 0.0
+# Whether it's the dark of the mine I'm out from, and the way to each friend who is: see steps_round.
+var _is_out_in_dark := false
+var _steps_round := {}
 # Which call-out it's up to, so the paramedics don't repeat themselves.
 var _call_outs := randi() % 100
 var _fields := Fields.new()
@@ -463,6 +470,7 @@ func _ready() -> void:
 	_tiredness.warned.connect(func(words):
 		around.news.say(words, 9.0, News.WARNING)
 		_sounds.play("boobook", 2.5))
+	hud.gloom.reached.connect(_warn_of_gloom)
 	hands.opened.connect(open_build)
 	hands.binned.connect(_bin_held)
 	hud.slot_clicked.connect(_on_slot_clicked)
@@ -656,7 +664,11 @@ func _process(delta: float) -> void:
 		if is_here:
 			_land_sounds.downpipes = _houses.downpipes
 			_land_sounds.step(delta, state.hour, _weather, _shut)
-		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding())
+		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding(), Gloom.of(state, Session.me))
+		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
+		# The arrow to the way out shows through a blink in the mine. Everywhere else what's over the land goes under the lids.
+		if (_tiredness.get_index() < _overlay.get_index()) != (folks.place == Mine.IN_MINE):
+			move_child(_tiredness, _overlay.get_index())
 	else:
 		hands.let_go()
 		# A flash never hangs on the screen while the game waits.
@@ -1019,6 +1031,9 @@ func empty() -> void:
 	folks.place = Town.STOP
 	_trip_from.clear()
 	_since_clock = 0.0
+	hud.gloom.forget()
+	_is_out_in_dark = false
+	_steps_round.clear()
 	shown = {}
 	_leave_town()
 	_leave_mine()
@@ -1175,6 +1190,11 @@ func _finding_starts(scenes: Array) -> void:
 			around.news.say(line, 9.0)
 	if Session.state.people[Session.me].asleep:
 		return
+	_let_go_of_it_all()
+
+
+# I've passed out, so whatever I was in the middle of is over.
+func _let_go_of_it_all() -> void:
 	end_talk()
 	map.close()
 	if build_mode.is_on:
@@ -1184,6 +1204,65 @@ func _finding_starts(scenes: Array) -> void:
 	hands.stop()
 	hands.let_go()
 	mine_hands.let_go()
+
+
+# How bad the bar over the hotbar says too long in the dark has got, in words.
+func _warn_of_gloom(mark: float) -> void:
+	if folks.is_out():
+		return
+	var is_last := mark == Gloom.WARNS_AT
+	around.news.say(Gloom.LAST_WARNING if is_last else Gloom.STUMBLING if mark == Gloom.STUMBLES_FROM else Gloom.first_time(Session.state, Session.me), 9.0, News.WARNING)
+	if is_last:
+		_sounds.play("boobook", 2.5)
+
+
+# Someone's passed out from the dark of the mine. Only whoever's there, and on their feet, can help.
+func _heard_passed_out(change: Dictionary) -> void:
+	if change.by == Session.me:
+		around.news.clear()
+		_let_go_of_it_all()
+		_is_out_in_dark = true
+		around.news.say((Gloom.WAIT_FOR_FRIEND if change.can_wait else Gloom.PASSED_OUT).replace("{key}", Keys.cap("use_facing")), Gloom.WAITS_AT_MOST)
+	elif folks.place == Mine.IN_MINE and not folks.is_out():
+		var far := steps_to_friend(change.by)
+		around.news.say(Gloom.FRIEND_IS_OUT % [change.by, far] if far < Mine.FAR else Gloom.FRIEND_IS_OUT_FAR % change.by, 12.0, News.WARNING)
+		Sounds.hear_at("thud", change.at, 1.0)
+
+
+# And is up again, woken where they lay or walked out to the yard.
+func _heard_came_to(change: Dictionary) -> void:
+	var is_out: bool = change.get("is_in_yard", false)
+	if change.by == Session.me:
+		_up_from_the_dark()
+		around.news.say(Gloom.WALKED_OUT if is_out else Gloom.LIT_UP if change.woken_by == "" else Gloom.WOKEN % change.woken_by, 9.0)
+	elif folks.place == Mine.IN_MINE and not folks.is_out():
+		if is_out:
+			around.news.say(Gloom.THEY_WERE_WALKED_OUT % change.by, 7.0)
+		elif change.woken_by == Session.me:
+			around.news.say(Gloom.WOKE_THEM % change.by, 7.0)
+
+
+# However it was I got up, even with nothing said about it, as when I'm taken home.
+func _up_from_the_dark() -> void:
+	_is_out_in_dark = false
+	around.news.clear()
+	hud.gloom.snap(Gloom.of(Session.state, Session.me))
+
+
+# How many steps' walk it is to each tile round a friend who's passed out in the dark (see Mine.steps_from), or {} if they haven't.
+func steps_round(friend: String) -> Dictionary:
+	var person: Dictionary = Session.state.people[friend]
+	if not Rescue.is_from_dark(person):
+		return {}
+	var now := [person.out.at, Mine.floors, Mine.which]
+	if _steps_round.get(friend, {}).get("for") != now:
+		_steps_round[friend] = {"for": now, "steps": Mine.steps_from(Vector2i(person.out.at.floor()), Gloom.COMES_FROM)}
+	return _steps_round[friend].steps
+
+
+# How far it is for me to walk to them, or Mine.FAR if I'm not down in the tunnels or it's too far to go.
+func steps_to_friend(friend: String) -> int:
+	return steps_round(friend).get(Vector2i(folks.spot.floor()), Mine.FAR) if Mine.is_underground(folks.spot) else Mine.FAR
 
 
 # Wal, telling me about the mine: a talk like any other, once he's walked up to the rocks and I'm not in the middle of something. If I leave it
@@ -1787,6 +1866,10 @@ func _on_changed(change: Dictionary) -> void:
 					hands.stop()
 				else:
 					around.news.say("%s got hit by a car! An ambulance is coming" % change.by, 6.0, News.WARNING)
+			"passed_out":
+				_heard_passed_out(change)
+			"came_to":
+				_heard_came_to(change)
 			"nudged":
 				if change.name == Session.me:
 					folks.nudge(change.to)
@@ -4090,6 +4173,10 @@ func _hear_key(event: InputEvent) -> void:
 	# Nothing's done while someone's being found.
 	if Finding.is_on(Session.state):
 		return
+	if _is_out_in_dark:
+		if event.is_action_pressed("use_facing"):
+			Session.ask("walk_me_out")
+		return
 	if folks.is_asleep():
 		if _is_sleep(event):
 			Session.ask("get_up")
@@ -4759,7 +4846,7 @@ func lights_shown() -> Array:
 	var middle := _middle()
 	var share := lerpf(lerpf(DUSK_SHARE, 1.0, _sky.dark()), 1.0, _mine_look.underground)
 	_lamps = _builds.lights() + _town.lights()
-	var lights := _lamps + flashlights() + _mine_look.lights()
+	var lights := _lamps + flashlights() + _lanterns_in_hand() + _mine_look.lights()
 	_many_lights = lights.size()
 	for light in lights:
 		light["color"] *= share
@@ -4781,11 +4868,35 @@ func flashlights() -> Array:
 			continue
 		if folks.place == Mine.IN_MINE and dark <= 0.0 and Mine.is_underground(spot):
 			continue
-		out.append_array(_beam_from(spot, Vector2.from_angle(folks.person_of(name).aim())))
+		var beam_of := _beam_from(spot, Vector2.from_angle(folks.person_of(name).aim()))
+		if name == Session.me:
+			for light: Dictionary in beam_of:
+				light.color *= _my_light_left()
+		out.append_array(beam_of)
 	var beam := _finder_look.beam()
 	if not beam.is_empty() and (folks.place != Mine.IN_MINE or dark > 0.0 or not Mine.is_underground(beam.at)):
 		out.append_array(_beam_from(beam.at, beam.way))
 	return out
+
+
+# Every mine lantern in somebody's hands down in the dark, on its way to be hung.
+func _lanterns_in_hand() -> Array:
+	var dark := _mine_look.underground
+	if folks.place != Mine.IN_MINE or dark <= 0.0:
+		return []
+	var places := folks.places()
+	return places.keys().filter(func(name: String) -> bool: return folks.heard_of(name).get("held", "") == Lanterns.ITEM and Mine.is_underground(places[name])) \
+		.map(func(name: String) -> Dictionary: return LanternLook.in_hand(places[name], dark * (_my_light_left() if name == Session.me else 1.0)))
+
+
+# How much of my own light I see by, as the dark gets to me: it dims a little, and slowly comes and goes. It's only how it looks. What it finds on a lump of
+# ore is as ever, and friends see it whole.
+func _my_light_left() -> float:
+	var felt := Gloom.felt(Gloom.of(Session.state, Session.me))
+	if felt <= 0.0:
+		return 1.0
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU / DIMS_EVERY)
+	return 1.0 - minf(felt * DIMS_BY, 1.0) * lerpf(DIMS.x, DIMS.y, pulse)
 
 
 # One lit flashlight's lights, from a spot, pointing a way.
@@ -4832,6 +4943,8 @@ func _show_night() -> void:
 
 # Dark once everyone's asleep, then light again in the morning.
 func _darken(seconds: float) -> void:
+	if _is_out_in_dark and not Rescue.is_from_dark(Session.state.people[Session.me]):
+		_up_from_the_dark()
 	var is_out_cold := folks.is_out() and not Rescue.is_late(Session.state.people[Session.me])
 	var is_night_over := Session.people_here().all(func(name): return Session.state.people[name].asleep) and not folks.is_getting_into_bed()
 	_darkness = move_toward(_darkness, 1.0 if is_night_over else 0.0, seconds / DAWN_SECONDS)

@@ -20,6 +20,8 @@ const REACH := 1.7
 # How much of the cavern the room has to take in, in tiles.
 const TAKES_IN := 6
 const LAMP_REACH := 7.0
+# Where the lamps that come up are hung, each on a post of its own, from its first tile: four along the back and four along the front.
+const HANGS: Array[Vector2] = [Vector2(1.0, 0.7), Vector2(8.0, 6.3), Vector2(8.0, 0.7), Vector2(1.0, 6.3), Vector2(3.35, 0.7), Vector2(5.65, 6.3), Vector2(5.65, 0.7), Vector2(3.35, 6.3)]
 
 const TURN_IT := "Hold to turn the old wheel"
 const FOUND := "%s found an old winding house, %d m in. Get everyone down there: its wheel still turns."
@@ -37,6 +39,17 @@ static func is_found(state: Dictionary) -> bool:
 
 static func lamps_up(winding: Dictionary) -> int:
 	return mini(winding.get("turned", 0) / PUSHES, LAMPS)
+
+
+# Whether a lamp that's up lights where someone's standing, with no rock between.
+static func is_lit(winding: Dictionary, spot: Vector2) -> bool:
+	if not winding.has("at"):
+		return false
+	for i in lamps_up(winding):
+		var lamp := Vector2(winding.at) + HANGS[i]
+		if lamp.distance_to(spot) <= LAMP_REACH and Mine.clear_line(lamp, spot):
+			return true
+	return false
 
 
 static func is_done(winding: Dictionary) -> bool:

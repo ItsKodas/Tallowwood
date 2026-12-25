@@ -119,7 +119,7 @@ static func lingers(words: String) -> bool:
 static func player_words(state: Dictionary, name: String, heard: Dictionary, has_moved: bool) -> String:
 	var person: Dictionary = state.people[name]
 	if Rescue.is_out(person):
-		return "Passed out" if Rescue.is_late(person) else "Knocked out"
+		return "Passed out" if Rescue.is_late(person) or Rescue.is_from_dark(person) else "Knocked out"
 	match Homestead.where_of(state, name):
 		Town.IN_TOWN:
 			return "In town"
