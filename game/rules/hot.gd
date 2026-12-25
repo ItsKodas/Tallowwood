@@ -86,7 +86,7 @@ static func dried_in(build: Dictionary) -> int:
 
 
 # A plate taken out of a hotbox stack that dries at slot_hot, at now on the cook clock: hot for HANDS_SECONDS, and never past
-# when its stack would have dried. A person's warm holds one of these, with its dish, for each hot dish in their hands. now is
+# when its stack would have dried. A hot plate in someone's hands has these (see Plates). now is
 # passed in: on the host it's state.cook_clock, never Ages.cook_now.
 static func out_of_hotbox(slot_hot: float, now: float) -> Dictionary:
 	return {"cold_at": now + HANDS_SECONDS, "dries": slot_hot}
@@ -123,4 +123,4 @@ static func plate_words(plate: Dictionary) -> String:
 
 # Someone holding a hot plate steams.
 static func steams(person: Dictionary) -> bool:
-	return person.get("warm", []).any(func(plate): return plate_is_hot(plate))
+	return person.get("plates", []).any(func(plate): return plate_is_hot(plate))

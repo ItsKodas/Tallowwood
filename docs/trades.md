@@ -1,6 +1,6 @@
 # Tallowwood: The Trades
 
-*Rewritten on 25 December 2026. **There are no trades in the game yet.** The nearest thing is a trial level bar for chopping at the prep table. It isn't saved, and it isn't in the version people download. How trades would work is [written up and reviewed, but not approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and this page will change to match once it is.*
+*Rewritten on 25 December 2026. **There are no trades in the game yet.** The nearest thing is a trial level bar for chopping at the prep table. It isn't saved, and it isn't in the version people download. How trades will work is [designed and approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), but not built.*
 
 Anyone can do any job, and that won't change. Your trade is the one you go deep in, and it's where your name ends up.
 

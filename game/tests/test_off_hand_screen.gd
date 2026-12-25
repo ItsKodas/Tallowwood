@@ -33,7 +33,7 @@ func test_the_box_shows_what_the_off_hand_holds(t):
 	t.eq(main.hud.off_hand.tooltip_text, ItemWords.under("Flashlight", "flashlight"), "")
 	var empty: int = land.state.people[SAM].bar.find(null)
 	land.request(SAM, "carry_move", {"from_list": "off", "from": 0, "to_list": "bar", "to": empty, "item": "flashlight"})
-	land.set_person(SAM, {"plates": ["garden_salad", "garden_salad"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad", "garden_salad"])})
 	await settle()
 	t.eq(main.hud.off_hand.slots, [{"item": "garden_salad", "count": 2}], "the plates are in the Off hand")
 	close_main()

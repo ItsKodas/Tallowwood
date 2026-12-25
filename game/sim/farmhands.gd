@@ -301,7 +301,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			var gives := {what: Things.CROPS[what].gives}
 			home.today.gathered[what] = home.today.gathered.get(what, 0) + gives[what]
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
-			_take(walker, what, gives[what], cell)
+			_take(walker, what, gives[what], cell, Whose.mark(state, soil.get("by", "")))
 			home.staff.worth.picked(walker.name, what, gives[what])
 			home.change({"do": "tended", "by": walker.name, "cell": cell, "does": "pick", "what": what, "gives": gives})
 			_face(walker, Vector2(cell) + Vector2.ONE * 0.5)
@@ -317,13 +317,33 @@ func _reaches(walker: Dictionary, cell: Vector2i) -> bool:
 	return Plot.far_from(walker.at, rect) <= Homestead.REACH + Homestead.REACH_SLACK and Homestead.is_clear_to(walker.at, rect, _home().in_the_way())
 
 
-# Into their arms, with what they've picked already.
-static func _take(walker: Dictionary, item: String, many: int, cell: Vector2i) -> void:
+# Into their arms, with what they've picked already. whose is the mark of whoever planted it (Whose.mark), so one load can be lots.
+static func _take(walker: Dictionary, item: String, many: int, cell: Vector2i, whose := {}) -> void:
 	for load: Dictionary in walker.loads:
-		if load.item == item and load.from == 0 and load.get("like", {}).is_empty():
-			load.many += many
+		if load.item == item and load.from == 0 and load.get("picked", false):
+			_add_lot(load, many, whose)
 			return
-	walker.loads.append({"item": item, "many": many, "from": 0, "cell": cell})
+	var load := {"item": item, "many": 0, "from": 0, "cell": cell, "picked": true}
+	_add_lot(load, many, whose)
+	walker.loads.append(load)
+
+
+# This many more on a load. Lots with the same mark that aren't dated yet go together.
+static func _add_lot(load: Dictionary, many: int, whose: Dictionary) -> void:
+	var lots: Array = Bag.first_lots(load.get("like", {}), load.many) if load.many > 0 else []
+	load.many += many
+	for i in lots.size():
+		if not lots[i].has("day") and lots[i].get("by", "") == whose.get("by", ""):
+			lots[i] = lots[i].merged({"count": lots[i].count + many}, true)
+			many = 0
+			break
+	if many > 0:
+		lots.append(whose.merged({"count": many}))
+	var like := Bag.like_of(lots)
+	if like.is_empty():
+		load.erase("like")
+	else:
+		load.like = like
 
 
 # Which part of the land this tile's in (Obstacles.parts), or 0 if there's no telling. Someone standing in something is in the part

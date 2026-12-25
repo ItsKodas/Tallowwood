@@ -67,7 +67,7 @@ func test_plates_move_the_flashlight_to_the_bag(t):
 	var dish := "garden_salad"
 	var fridge := put("fridge", Vector2i((Plot.START_SPOTS[0] + PLAYS_AT).floor()) + Vector2i(1, 1), {"slots": [{"item": dish, "count": 3}, null, null, null]})
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": dish}), "", "a plate")
-	t.eq(me().plates, [dish], "")
+	t.eq(Plates.dishes(me()), [dish], "")
 	t.eq([me().off_hand, me().light_on], [null, false], "the flashlight's out of the Off hand")
 	t.ok(bar_slot_of("flashlight") >= 0, "and in the hotbar")
 	var slot := bar_slot_of("flashlight")

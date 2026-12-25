@@ -137,6 +137,12 @@ static func gap(item: String, a: Dictionary, b: Dictionary) -> float:
 	return absf(day_of(a) - day_of(b)) if by_nights(item) else absf(share_left(item, a) - share_left(item, b))
 
 
+# Whether two ages are as good as the same, for choosing between them: hot food drying within the hour of each other, and otherwise
+# as near as Bag puts together.
+static func as_fresh(item: String, a: Dictionary, b: Dictionary) -> bool:
+	return absf(a.get("hot", 0.0) - b.get("hot", 0.0)) < 1.0 if Dishes.is_hot(item) else gap(item, a, b) <= Bag.NEAR
+
+
 # How much of its time food that keeps by the hour has left, which is the same wherever it's put next.
 static func share_left(item: String, stamp_is: Dictionary) -> float:
 	return (float(stamp_is.off) - now) / life(item, stamp_is.get("at", "shelf")) if stamp_is.has("off") and LIVES.has(item) else 1.0
@@ -159,6 +165,9 @@ static func older(a: Dictionary, b: Dictionary) -> Dictionary:
 	# Made here only if both were.
 	if is_home(a) and is_home(b):
 		got[HOME] = true
+	# Whose it is only if they're the same one's.
+	if a.has("by") and a.by == b.get("by"):
+		got["by"] = a.by
 	return got
 
 

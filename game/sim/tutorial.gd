@@ -441,7 +441,7 @@ static func is_done(state: Dictionary, id: String) -> bool:
 		"begun":
 			return state.get("prepping", {}).values().any(func(job): return job.get("dish", "") == SALAD)
 		"carried":
-			return state.people.values().any(func(person): return SALAD in person.get("plates", []))
+			return state.people.values().any(func(person): return SALAD in Plates.dishes(person))
 		"ordered":
 			return state.builds.values().any(func(build): return build.get("ticket") is Dictionary and build.ticket.get("dish", "") == SALAD)
 	# The rest are what meets their step (is_met): by then the whole list's ticked.
@@ -922,7 +922,7 @@ static func have(state: Dictionary, item: String) -> int:
 	var out := 0
 	for person: Dictionary in state.people.values():
 		out += Bag.count(person.get("bar", []), item) + Bag.count(person.get("pack", []), item)
-		out += person.get("plates", []).count(item)
+		out += Plates.dishes(person).count(item)
 	for build: Dictionary in state.builds.values():
 		if build.get("slots") is Array:
 			out += Bag.count(build.slots, item)

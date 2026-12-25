@@ -200,7 +200,7 @@ func test_where_the_queue_goes(t):
 func test_a_player_serves_at_each(t):
 	for place in places():
 		var at: Dictionary = place.call()
-		land.state.people[SAM].plates = ["garden_salad"]
+		land.state.people[SAM].plates = Plates.of(["garden_salad"])
 		land._spots[SAM] = Vector2(30.0, 3.0)
 		land.traffic.add_hungry(["garden_salad", "fruit_cup"])
 		drive(60.0)
@@ -369,7 +369,7 @@ func test_moved_with_someone_waiting(t):
 	drive(10.0)
 	var front: Array = land.traffic.shoppers.filter(func(one): return one.get("counter", 0) == at.bell)
 	t.ok(front.size() == 1 and front[0].at.distance_to(Vector2(27.5, 5.5)) < 0.2, "the line forms again in front: %s" % [front.map(func(one): return one.at)])
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	land._spots[SAM] = Vector2(27.5, 7.5)
 	t.eq(land.request(SAM, "serve", {"id": at.bell}), "", "served from behind where it is now")
 
@@ -396,7 +396,7 @@ func test_its_table_moved_with_someone_waiting(t):
 	drive(10.0)
 	var front: Array = land.traffic.shoppers.filter(func(one): return one.get("counter", 0) == at.bell)
 	t.ok(front.size() == 1 and front[0].at.distance_to(Vector2(27.5, 7.5)) < 0.2, "the line forms again: %s" % [front.map(func(one): return one.at)])
-	land.state.people[SAM].plates = ["garden_salad"]
+	land.state.people[SAM].plates = Plates.of(["garden_salad"])
 	land._spots[SAM] = Vector2(27.5, 10.5)
 	t.eq(land.request(SAM, "serve", {"id": at.bell}), "", "")
 

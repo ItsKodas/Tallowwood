@@ -195,6 +195,13 @@ func _draw() -> void:
 		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
 		_drawn.append_array(tags)
 		_draw_rings(brush)
+	# Under what anyone says: whoever pays may have a word as the coin goes up.
+	for one in _floating:
+		var gone: float = 1.0 - one.left / SECONDS
+		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)
+		var parts := [{"icon": one.icon}, {"words": one.text}]
+		modulate.a = 1.0
+		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
 	for id in _sayings:
 		var head: Variant = _main.above_speaker(id)
 		if head == null:
@@ -204,12 +211,6 @@ func _draw() -> void:
 		var bubble := Rect2((tip - Vector2(room.x / 2.0, room.y + 18.0)).round(), room)
 		brush.speech(_sayings[id].words, bubble, tip.x)
 		_drawn.append(bubble.grow_side(SIDE_BOTTOM, brush.each * 3.0))
-	for one in _floating:
-		var gone: float = 1.0 - one.left / SECONDS
-		var at := _main.screen.on_screen(Vector3(one.at.x, 1.0, one.at.y)) - Vector2(0.0, RISE * (1.0 - pow(1.0 - gone, 2.0)) + one.up)
-		var parts := [{"icon": one.icon}, {"words": one.text}]
-		modulate.a = 1.0
-		brush.line(parts, (at - brush.line_size(parts) / 2.0).round())
 	if note != "":
 		var room := Brush.note_size(note, NOTE_WIDTH)
 		# In build mode it stays above the tray, or its second line would be under it.

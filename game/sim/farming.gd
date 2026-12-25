@@ -114,7 +114,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			gives = {what: Things.CROPS[what].gives}
 			if not Carry.fits(carry, gives):
 				return land.no_room()
-			Carry.put(carry, what, gives[what])
+			# It's whoever planted it's, whoever picks it.
+			Carry.put(carry, what, gives[what], Whose.mark(land.state, land.state.soil[cell].get("by", "")))
 			land.today.gathered[what] = land.today.gathered.get(what, 0) + gives[what]
 			soil = Garden.picked(land.state.soil[cell], land.state.day)
 		"water":

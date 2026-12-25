@@ -147,7 +147,7 @@ func _pose(stage, is_dusk: bool) -> void:
 		var name: String = servers[id]
 		stage.mate(name, Dishes.behind(Session.state, Session.state.builds[id]), -PI / 2.0, "", "")
 		if Session.state.people[name].get("plates", []).is_empty():
-			Session.world.set_person(name, {"plates": (Place.MENU if name == "Jo" else Place.MENU_TWO).duplicate()})
+			Session.world.set_person(name, {"plates": Plates.of(Place.MENU if name == "Jo" else Place.MENU_TWO)})
 	stage.mate("Bec", Vector2(42.95, 4.45), PI / 2.0, "lettuces", "")
 	if servers.size() > 1:
 		stage.mate("Tom", Vector2(46.95, 4.45), PI / 2.0, "pumpkins", "")

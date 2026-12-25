@@ -49,9 +49,9 @@ func setup(stage) -> void:
 	_counter = Place.find("counter")
 	stage.put("bench", BENCH)
 	stage.put("campfire", CAMPFIRE)
-	Session.world.set_person("Jo", {"plates": PLATES.duplicate()})
+	Session.world.set_person("Jo", {"plates": Plates.of(PLATES)})
 	# Sam's taken the next ones out of the fridge for Jo.
-	Session.world.set_person("Sam", {"plates": PLATES.duplicate()})
+	Session.world.set_person("Sam", {"plates": Plates.of(PLATES)})
 	_pose(stage)
 	var traffic: Traffic = Session.world.traffic
 	# These are traffic.gd's own private fields, which the trailer sets directly: _luck (its dice), _next_id, and _until_next

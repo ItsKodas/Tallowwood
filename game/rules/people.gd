@@ -96,6 +96,7 @@ static func rename(state: Dictionary, from: String, to: String) -> void:
 				pieces[at] = _with(_with(pieces[at], "drew", from, to), "built", from, to)
 	_swap_values(state.get("no_parking"), from, to)
 	_swap_values(state.get("promoted_by"), from, to)
+	_swap_values(state.get("played_as"), from, to)
 	Paper.rename(state.get("paper"), from, to)
 	_rename_in_town(state, from, to)
 	_rename_in_mine(state, from, to)

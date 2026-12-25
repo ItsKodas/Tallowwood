@@ -432,8 +432,12 @@ func left_under() -> Dictionary:
 	var left := Hot.plate_left(warm) if Dishes.is_hot(stack.item) and not warm.is_empty() else Ages.left(stack, place, in_shop)
 	if left.is_empty():
 		return {}
-	if stack.has("more"):
-		left.advice = "%s %s" % [MIXED % Bag.lots_of(stack)[0].count, left.advice if left.advice != "" else REST]
+	# Lots as old as each other are only different friends' food.
+	var lots := Bag.lots_of(stack)
+	var first := lots.filter(func(lot): return Ages.as_fresh(stack.item, lots[0], lot))
+	if first.size() < lots.size():
+		var many: int = first.reduce(func(sum, lot): return sum + lot.count, 0)
+		left.advice = "%s %s" % [MIXED % many, left.advice if left.advice != "" else REST]
 	return left.merged({"name": Things.ITEMS[stack.item].name})
 
 

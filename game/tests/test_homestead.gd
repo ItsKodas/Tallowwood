@@ -327,6 +327,9 @@ func test_taking_down_gives_it_all_back(t):
 			for y in range(2, 6):
 				for x in [24, 25]:
 					land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(x, y), "turn": 0, "left": 0}})
+		# Asphalt goes over a gravel road.
+		if what == Parking.ASPHALT:
+			land.change({"do": "build", "id": land.state.next_id, "build": {"what": Parking.DRIVEWAY, "cell": Vector2i(24, 2), "turn": 0, "left": 0}})
 		var id := build(SAM, what, Vector2i(20, -2), 1) if Parking.is_bay(what) else build(SAM, what, Vector2i(24, 2))
 		t.ok(id > 0, "%s went up" % what)
 		t.eq(land.request(SAM, "take_down", {"id": id}), "", what)
@@ -404,6 +407,8 @@ func test_everyone_sees_the_same(t):
 	land.tick(Homestead.NIGHT_SECONDS)
 	for one in land.take_changes():
 		Homestead.apply(copy, one)
+	# How far through a dry day the rain's been worked out is only the host's.
+	copy.rain.to = land.state.rain.to
 	t.ok(copy == land.state, "after a whole day")
 
 
@@ -474,7 +479,8 @@ func test_land_grows_back_away_from_what_is_built(t):
 
 
 func test_a_save_carries_on_exactly(t):
-	start()
+	# With its tank and mailbox, as opening land without them gives it new ones.
+	start([SAM], true)
 	clear_land()
 	build(SAM, "shelves", Vector2i(24, 6))
 	var kept: Dictionary = bytes_to_var(var_to_bytes(land.saved()))
