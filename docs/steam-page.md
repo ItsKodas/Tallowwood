@@ -61,7 +61,7 @@ Gum forest beside the highway, warm light in the windows, rain on the roof, and 
 
 **How is the full version planned to differ?**
 
-> I plan to add to it one chapter at a time. Animals and a dairy come first, then I'd like to do a café and a general store. I also want each friend to have a trade of their own, regulars who learn your names, and big nights for the whole crew. There's a longer list of ideas after that, but I can't promise I'll get to all of it. Buy it for what's in it now.
+> I'd like to add to it one chapter at a time. I want each friend to have a trade of their own, regulars who learn your names, and big nights for the whole crew. I'm also hoping to add animals and a dairy, then a café and a general store. There's a longer list of ideas after that, but I can't promise I'll get to all of it. Buy it for what's in it now.
 
 **What is the current state?**
 
