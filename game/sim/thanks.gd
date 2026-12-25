@@ -103,7 +103,8 @@ func words(who: int) -> String:
 			shopper.thanked = true
 			var theirs := from.filter(func(one): return one.by == id)
 			var one: Dictionary = theirs[_luck.randi() % theirs.size()]
-			return Whose.line(one.how, one.item, one.many, Whose.name_of(state, id), _luck)
+			var name := Whose.name_of(state, id)
+			return Whose.line(one.how, one.item, one.many, Names.first_of(name) if Whose.is_staff(id) else name, _luck)
 	return ""
 
 
