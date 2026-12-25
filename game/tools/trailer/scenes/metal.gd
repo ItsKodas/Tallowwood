@@ -3,7 +3,7 @@ extends "res://tools/trailer/scene.gd"
 # Late in the day at the furnace and the anvil: the bellows, a pour, and a tool being hammered out.
 
 const Place := preload("res://tools/trailer/place.gd")
-const HOUR := 19.0
+const HOUR := 19.3
 
 
 func _init() -> void:
@@ -16,6 +16,8 @@ func setup(stage) -> void:
 	var furnace: int = Place.all_of("furnace")[0]
 	Session.world.set_build(furnace, {"pot": {"item": "copper_bars", "bars": 4, "melted": 4}, "bars_of": "copper_bars", "moulds": []})
 	Session.world.set_build(stage.put("forge", Vector2i(14, 6)), {"fire": 6})
+	for cell: Vector2i in [Vector2i(10, 6), Vector2i(16, 6), Vector2i(13, 10)]:
+		stage.put("lantern", cell)
 	_pose(stage)
 	stage.look(Vector2(13.0, 7.8), stage.turn, stage.zoom)
 

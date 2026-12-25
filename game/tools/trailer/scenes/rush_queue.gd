@@ -1,8 +1,9 @@
 extends "res://tools/trailer/scenes/dusk.gd"
 
-# The line at the counters, close up, with the mates flat out behind it.
+# The line at the serving windows, from the front.
 
 
-func setup(stage) -> void:
-	super.setup(stage)
-	stage.look(Vector2(55.8, 3.4), stage.turn, stage.zoom)
+func _init() -> void:
+	super._init()
+	luck = 5
+	camera = Vector2(55.5, 1.2)

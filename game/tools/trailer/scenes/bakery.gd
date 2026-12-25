@@ -3,10 +3,11 @@ extends "res://tools/trailer/scene.gd"
 # The building from "walls" as a bakery, a while later: bread and pies in the ovens, flour being ground, and a line at the counter.
 
 const Place := preload("res://tools/trailer/place.gd")
-const HOUR := 11.0
+const HOUR := 15.5
 const PIE := "pie"
 
 var _baked: Array[String] = []
+var _sent := 0
 
 
 func setup(stage) -> void:
@@ -19,7 +20,8 @@ func setup(stage) -> void:
 	Place.roof_shop()
 	Place.fit_out(stage)
 	_baked = [Pastries.id_of("pie", ["pumpkins", "wings"]), Pastries.id_of("roll", ["wings"]), Pastries.id_of("pasty", ["potatoes", "wings"]), "loaves"]
-	Place.store(stage, "shelves", Vector2i(46, 4), {_baked[0]: 8, _baked[1]: 12, _baked[2]: 8, "loaves": 12}, 1)
+	stage.put("shelves", Vector2i(46, 5), 1)
+	_restock()
 	stage.put("sign", Vector2i(43, 0))
 	stage.put("planter", Vector2i(47, 2))
 	stage.put("lantern", Vector2i(45, 1))
@@ -29,16 +31,18 @@ func setup(stage) -> void:
 	for x: int in [48, 51]:
 		stage.put("hanging_lamp", Vector2i(x, 5))
 	_pose(stage)
-	Place.run_on(stage, HOUR, 60.0, 23, 0.0, _send)
+	Place.run_on(stage, HOUR, 60.0, 21, 0.0, _send)
 	for i in 2:
 		Place.bake(Place.all_of("oven")[i], "flour" if i == 0 else Pastries.raw_of(_baked[0]))
 	stage.look(Vector2(49.4, 4.9), stage.turn, stage.zoom)
 
-
-var _sent := 0
 func _send(left: float) -> void:
-	_serve()
-	if _sent < 5 and left <= 50.0 - _sent * 6.0:
+	# They'd buy the lot in a minute.
+	_restock()
+	# The line builds for a while before it starts.
+	if left > 20.0:
+		_serve()
+	if _sent < 9 and left <= 52.0 - _sent * 4.0:
 		Session.world.traffic.add(true, "car", [_baked[_sent % _baked.size()]])
 		_sent += 1
 
@@ -50,9 +54,16 @@ func step(stage, _into: float, _length: float) -> void:
 
 func _pose(stage) -> void:
 	stage.mate("Jo", Vector2(48.5, 4.4), -PI / 2.0, "", "")
-	stage.mate("Bec", Vector2(47.6, 6.2), PI / 2.0, "loaves", "")
-	stage.mate("Sam", Vector2(50.9, 6.3), PI / 2.0, "knife", "knife")
-	stage.mate("Tom", Vector2(46.55, 6.2), PI / 2.0, "", Messages.MILLING[0])
+	stage.mate("Bec", Vector2(48.0, 6.2), PI / 2.0, "loaves", "")
+	stage.mate("Sam", Vector2(51.2, 6.3), PI / 2.0, "knife", "knife")
+	stage.mate("Tom", Vector2(49.5, 6.2), PI / 2.0, "", Messages.MILLING[0])
+
+
+func _restock() -> void:
+	var slots := Bag.empty(Things.BUILDS.shelves.slots)
+	for item: String in _baked:
+		Bag.put(slots, item, 12, {"day": Ages.today})
+	Session.world.set_build(Place.all_of("shelves")[0], {"slots": slots})
 
 
 func _serve() -> void:

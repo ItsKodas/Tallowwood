@@ -25,6 +25,8 @@ const SETTINGS := "user://trailer_view.cfg"
 const UI_SIZE := "user://trailer_ui_size.cfg"
 # How loud the game's own sounds are under the music, 0 to 1 as the Sounds slider has it. The same on every PC.
 const GAME_SOUNDS := 0.5
+# How many of the game's frames go by before town or the mine is on screen.
+const PLACE_FRAMES := 60
 # Where the game is told the mouse is: nowhere near anything.
 const OFF_WINDOW := Vector2(-100000.0, -100000.0)
 
@@ -141,7 +143,12 @@ func settle() -> void:
 	# The mates' places, now that the game knows they're here.
 	for name in _poses:
 		Session.player_moved.emit(name, _poses[name])
+	let_camera_through()
 	main._process(0.0)
+	# Town and the mine take a moment to be drawn, which the game does behind the cab's black. Here it's before the first frame.
+	if main.folks.place != Town.STOP:
+		for i in PLACE_FRAMES:
+			main._process(1.0 / 60.0)
 	hide_ui()
 
 
@@ -201,18 +208,28 @@ func quiet_music() -> void:
 
 
 # The camera looks at spot, from turn (0 to 7) and zoom step (of PixelScreen.zooms()), as a player's view would. The host's
-# body isn't drawn, so moving it moves only the view. A new turn glides round as the game's own turning does.
+# body isn't drawn, so moving it moves only the view. A new turn is a straight cut, never the game's own glide round.
 func look(spot: Vector2, to_turn: int, to_zoom: int) -> void:
 	main.folks.spot = spot
 	turn = posmod(to_turn, Iso.TURNS)
 	zoom = to_zoom
-	if not main._is_turning:
-		var by := wrapi(turn - Iso.turn, -Iso.TURNS / 2, Iso.TURNS / 2)
-		if by != 0:
-			main.turn_camera(by)
+	if Iso.turn != turn:
+		# The game keeps one turn for the mine and one for the stop, and shows the town from the other side of the stop's.
+		main._mine_turn = turn
+		main._wanted_turn = posmod(turn - (Main.TOWN_TURN if main.folks.place == Town.IN_TOWN else 0), Iso.TURNS)
+		main._hiding.clear()
+		main.screen.turn_to(turn)
 	var steps := clampi(zoom, 0, main.screen.zooms().size() - 1)
 	if main.screen._zoom != steps:
 		main.screen.zoom(main.screen._zoom - steps)
+
+
+# At the stop, nothing's in the camera's way: the game would push the host's body out of a wall, a bench or a tree, which shows as a
+# jump. What's in the way is worked out again when something's built, so this is asked for after each step of a scene. In town and
+# the mine the camera has to stand clear.
+func let_camera_through() -> void:
+	main.folks._is_blocked_old = false
+	main.folks._blocked = Obstacles.new()
 
 
 # A jump in the clock puts the light straight there, rather than sweeping round to it.

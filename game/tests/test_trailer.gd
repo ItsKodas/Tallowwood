@@ -1,6 +1,6 @@
 extends RefCounted
 
-# The trailer's song cut, shot list, stage, words and runner (tools/trailer). The scene scripts come in later tasks.
+# The trailer's song cut, shot list, stage, words and runner (tools/trailer).
 
 const Cut := preload("res://tools/trailer/cut.gd")
 const Shots := preload("res://tools/trailer/shots.gd")
@@ -13,20 +13,17 @@ const LAND := 7
 # The owner's own settings, which a trailer run must never write.
 const OWNERS := ["user://view.cfg", "user://music.json", "user://sounds.json", "user://radio.json", "user://night.json", "user://ui_size.cfg"]
 
-const LINES := ["Grab your mates", "Clear the bush. Plant. Build.", "Open a roadside stall", "Lose track of the days",
-		"Feed the dusk rush", "Wait out the storm together"]
+const LINES := ["It starts with a patch of bush", "Grab your mates", "Build it a wall at a time", "Sell whatever you like", "Go into town",
+		"Dig your own mine", "Then the sun goes down", "Better with friends"]
 
 
-# Where the opening piece ends, in trailer seconds (the trailer's 0 plays the song from FIRST_BEAT).
-func _join() -> float:
-	return Cut.FIRST_END - Cut.FIRST_BEAT
+# The first shot after the join, where the song goes round again.
+func _first_after_join() -> int:
+	return _named("garden")
 
 
-func _first_days() -> int:
-	for i in Shots.SHOTS.size():
-		if Shots.SHOTS[i].scene == "days":
-			return i
-	return -1
+func _named(scene: String) -> int:
+	return Shots.SHOTS.find_custom(func(shot): return shot.scene == scene)
 
 
 func _start_of(index: int) -> float:
@@ -36,80 +33,58 @@ func _start_of(index: int) -> float:
 	return at
 
 
-func test_trailer_is_ninety_seconds(t):
+func test_trailer_fits_steam(t):
 	var length: float = Shots.length()
-	t.ok(length >= 88.0 and length <= 92.0, "%s seconds" % length)
+	t.ok(length >= 60.0 and length <= 90.0, "%s seconds" % length)
 
 
 func test_join_is_on_the_cut(t):
-	t.ok(_first_days() >= 0, "there's a days shot")
-	t.ok(absf(_start_of(_first_days()) + Cut.FIRST_BEAT - Cut.FIRST_END) < 0.02, "the days start at %s, the song's opening ends at %s" % [_start_of(_first_days()), _join()])
+	t.ok(absf(_start_of(_first_after_join()) - Cut.join()) < 0.001, "the garden starts at %s, the song's first piece ends at %s" % [_start_of(_first_after_join()), Cut.join()])
 
 
 func test_joins_are_on_bar_lines(t):
-	for song_time in [Cut.FIRST_END, Cut.SECOND_FROM]:
+	for song_time in [Cut.FIRST_FROM, Cut.FIRST_END, Cut.SECOND_FROM]:
 		var off: float = fposmod(song_time - Cut.FIRST_BEAT, Cut.bar())
-		t.ok(minf(off, Cut.bar() - off) < 0.05, "%s is %s off a bar line" % [song_time, off])
-	t.ok(Cut.FIRST_END > 38.0 and Cut.FIRST_END < 42.0, "the opening ends near 40 seconds")
+		t.ok(minf(off, Cut.bar() - off) < 0.001, "%s is %s off a bar line" % [song_time, off])
 
 
-func test_pieces_at(t):
+# The song's loud, quiet and loudest parts are on the shots they're for.
+func test_shots_are_where_the_song_changes(t):
+	t.ok(absf(_start_of(_named("bush")) - 4.0 * Cut.BAR) < 0.001, "the song stops dead on the bush")
+	t.ok(absf(_start_of(_named("sundown")) - 19.0 * Cut.BAR) < 0.001, "it takes its breath on the sundown")
+	t.ok(absf(_start_of(_named("rush_in")) - 20.0 * Cut.BAR) < 0.001, "and it's loudest for the rush")
+
+
+func test_volumes(t):
 	var length: float = Shots.length()
-	var start: Array = Cut.pieces_at(0.0, length)
-	t.eq(start.size(), 1, "one piece at the start")
-	t.ok(absf(start[0].position - Cut.FIRST_BEAT) < 0.001, "starts on the first bar line")
-	t.eq(start[0].volume, 1.0, "starts at full volume")
-	t.eq(Cut.pieces_at(_join() - Cut.CROSSFADE, length).size(), 1, "one piece before the join")
-	var inside: Array = Cut.pieces_at(_join(), length)
-	t.eq(inside.size(), 2, "two pieces at the join")
-	t.ok(absf(inside[0].position - Cut.FIRST_END) < 0.001, "the first is at the end of its piece")
-	t.ok(absf(inside[1].position - Cut.SECOND_FROM) < 0.001, "the second is at its start")
-	for at in [_join() - Cut.CROSSFADE * 0.49, _join(), _join() + Cut.CROSSFADE * 0.49]:
-		var two: Array = Cut.pieces_at(at, length)
-		t.eq(two.size(), 2, "two pieces at %s" % at)
-		t.ok(absf(two[0].volume * two[0].volume + two[1].volume * two[1].volume - 1.0) < 0.001, "equal power at %s" % at)
-	var after: Array = Cut.pieces_at(_join() + Cut.CROSSFADE, length)
-	t.eq(after.size(), 1, "one piece after the window")
-	t.ok(absf(after[0].position - (Cut.SECOND_FROM + Cut.CROSSFADE)) < 0.01, "a crossfade in, at %s" % after[0].position)
-	t.eq(after[0].volume, 1.0)
-	t.ok(Cut.pieces_at(length - 0.01, length)[0].volume < 0.05, "the end has faded out")
+	t.eq(Cut.volumes(0.0, length), [1.0, 0.0] as Array[float], "the first piece at full from the start")
+	t.eq(Cut.volumes(Cut.join() - Cut.CROSSFADE, length), [1.0, 0.0] as Array[float], "and up to the join")
+	t.ok(Cut.volumes(Cut.join(), length)[1] > 0.999, "the second at full on the bar line")
+	t.eq(Cut.volumes(length, length), [0.0, 0.0] as Array[float], "faded out by the end")
+	t.ok(absf(Cut.join() + Cut.ahead()[1] - Cut.SECOND_FROM) < 0.001, "the second piece is at its start at the join")
+	t.ok(absf(Cut.join() + Cut.ahead()[0] - Cut.FIRST_END) < 0.001, "the first is at its end there")
 	var at := 0.0
-	while at <= length:
-		for piece in Cut.pieces_at(at, length):
-			t.ok(piece.volume >= 0.0 and piece.volume <= 1.0, "volume %s at %s" % [piece.volume, at])
+	while at <= length - Cut.FADE_OUT:
+		var loud: Array = Cut.volumes(at, length)
+		t.ok(absf(loud[0] + loud[1] - 1.0) < 0.001, "as loud all the way through, at %s: %s" % [at, loud])
 		at += 0.05
-
-
-# The owner's cut, B: the opening to bar 15, then the second piece from bar 35, crossing over for two bars.
-func test_the_owners_cut(t):
-	t.ok(absf(Cut.FIRST_END - (Cut.FIRST_BEAT + 15.0 * Cut.bar())) < 0.001, "the opening ends at bar 15")
-	t.ok(absf(Cut.SECOND_FROM - (Cut.FIRST_BEAT + 35.0 * Cut.bar())) < 0.001, "the second piece starts at bar 35")
-	t.ok(absf(Cut.CROSSFADE - 2.0 * Cut.bar()) < 0.001, "a two-bar crossfade")
-	var length: float = Shots.length()
-	var opens: Array = Cut.pieces_at(_join() - Cut.CROSSFADE * 0.5, length)
-	t.eq(opens.size(), 2, "both pieces as the crossfade opens")
-	t.ok(absf(opens[0].volume - 1.0) < 0.001 and absf(opens[1].volume) < 0.001, "the first at full and the second silent as it opens: %s" % [opens])
-	var closes: Array = Cut.pieces_at(_join() + Cut.CROSSFADE * 0.5 - 0.0001, length)
-	t.eq(closes.size(), 2, "both pieces just before the crossfade closes")
-	t.ok(absf(closes[0].volume) < 0.001 and absf(closes[1].volume - 1.0) < 0.001, "the first silent and the second at full as it closes: %s" % [closes])
-	var after: Array = Cut.pieces_at(_join() + Cut.CROSSFADE * 0.5, length)
-	t.eq(after.size(), 1, "only the second once it's closed")
-	t.ok(absf(after[0].volume - 1.0) < 0.001 and absf(after[0].position - Cut.SECOND_FROM - Cut.CROSSFADE * 0.5) < 0.001, "the second at full: %s" % [after])
-
-
-func test_second_piece_fits_in_the_song(t):
-	# The trailer plays the whole WAV; the second piece has to end, faded, before its end.
-	var length: float = Shots.length()
-	var end: float = Cut.pieces_at(length, length)[0].position
-	t.ok(end <= Cut.SONG_LENGTH - Cut.FADE_OUT, "the end is at %s of %s seconds" % [end, Cut.SONG_LENGTH])
 
 
 func test_text_lines(t):
 	var said := []
-	for shot in Shots.SHOTS:
-		if shot.text != "":
-			said.append(shot.text)
+	for i in Shots.SHOTS.size():
+		var text := Shots.text_of(i)
+		if text.text != "" and not text.carries_on:
+			said.append(text.text)
 	t.eq(said, LINES)
+
+
+# One line over three shots is up the whole time, and doesn't start again at each cut.
+func test_a_line_carries_over_cuts(t):
+	var garden := _named("garden")
+	t.ok(not Shots.text_of(garden).carries_on, "the garden starts it")
+	t.ok(absf(Shots.text_of(garden).seconds - Cut.seconds(4.0)) < 0.001, "for all three shots: %s" % Shots.text_of(garden).seconds)
+	t.ok(Shots.text_of(garden + 1).carries_on and Shots.text_of(garden + 2).carries_on, "the next two carry it on")
 
 
 func test_cameras(t):
@@ -122,7 +97,7 @@ func test_cameras(t):
 
 func test_shot_at(t):
 	t.eq(Shots.shot_at(0.0).index, 0)
-	t.eq(Shots.shot_at(_join() + 0.01).index, _first_days())
+	t.eq(Shots.shot_at(Cut.join() + 0.01).index, _first_after_join())
 	var last: Dictionary = Shots.shot_at(Shots.length())
 	t.eq(last.index, Shots.SHOTS.size() - 1, "the fade out stays on the last shot")
 	var second: Dictionary = Shots.shot_at(Cut.seconds(Shots.SHOTS[0].bars) + 0.5)
@@ -147,11 +122,12 @@ func _owners_times() -> Dictionary:
 	return out
 
 
-# A stage open on the land. Main only gets ready in a tree that's running, which it isn't until the first frame.
-func _stage() -> RefCounted:
+# A stage open on the land, or on one of the game's part-grown stops. Main only gets ready in a tree that's running, which it isn't
+# until the first frame.
+func _stage(stop := "") -> RefCounted:
 	await _frames(1)
 	var stage = Stage.new()
-	stage.open(_tree().root, LAND)
+	stage.open(_tree().root, LAND, stop)
 	return stage
 
 
@@ -185,7 +161,7 @@ func test_stage_keeps_off_the_owners_files(t):
 	t.eq(stage.main.settings_path, Stage.SETTINGS, "settings go to the trailer's file")
 	await _frames(2)
 	# Turning the camera is what writes the view settings.
-	stage.look(Plot.START, 3, 2)
+	stage.main.turn_camera(3)
 	for i in 120:
 		if not stage.main._is_turning:
 			break
@@ -224,7 +200,7 @@ func test_nothing_but_the_picture(t):
 	# The game shows its UI again each frame, so it has to stay hidden after some.
 	await _frames(3)
 	var main: Main = stage.main
-	var parts := {"hotbar": main.hud, "tray": main.tray, "job sheet": main.job_sheet, "guide": main._guide, "music note": main._music_button, "names": main._overlay}
+	var parts := {"hotbar": main.hud, "tray": main.tray, "job sheet": main.job_sheet, "guide": main._guide, "orders": main.orders_list, "people": main.people_list, "tiredness": main._tiredness, "music note": main._music_button, "names": main._overlay}
 	for part in parts:
 		t.ok(not parts[part].visible, "no %s" % part)
 	t.ok(not main.folks.person_of(Session.me).visible, "the host, who is the camera, isn't seen")
@@ -270,7 +246,7 @@ func test_timing_follows_frames(t):
 func test_options(t):
 	t.eq(Runner.read_options(PackedStringArray()), {})
 	t.eq(Runner.read_options(PackedStringArray(["--from", "stall"])), {"from": "stall"})
-	t.eq(Runner.read_options(PackedStringArray(["--only", "mountains"])), {"only": "mountains"})
+	t.eq(Runner.read_options(PackedStringArray(["--only", "town"])), {"only": "town"})
 	t.eq(Runner.read_options(PackedStringArray(["--cut-only"])), {"cut_only": true})
 	var runner = Runner.new()
 	runner.options = {"from": "stall", "cut_only": true, "silent": true}
@@ -302,7 +278,7 @@ func test_words(t):
 
 func test_song_needs_only_what_the_cut_plays(t):
 	var needed: float = Runner.song_needed()
-	t.ok(needed > Cut.SECOND_FROM, "past the second piece's start: %s" % needed)
+	t.ok(needed > Cut.FIRST_END, "past the first piece's end: %s" % needed)
 	t.ok(needed <= Cut.SONG_LENGTH, "within the song: %s of %s" % [needed, Cut.SONG_LENGTH])
 	var missing: String = Runner.song_problem("C:/nowhere/no song.wav")
 	t.ok(missing.contains("isn't there") and missing.contains("C:/nowhere/no song.wav"), "says it's missing, and where: %s" % missing)
@@ -327,8 +303,8 @@ func test_first_frame_is_ready(t):
 	_close(stage)
 
 
-# The first half's scenes. Each is set up on a fresh stage as the runner does it, then played through its shot a frame at a
-# time, with the game stepped by the same frames, as movie mode would.
+# The scenes. Each is set up on a fresh stage as the runner does it, then played through its shot a frame at a time, with the game
+# stepped by the same frames, as movie mode would.
 
 const SCENES := "res://tools/trailer/scenes/%s.gd"
 const Place := preload("res://tools/trailer/place.gd")
@@ -336,32 +312,30 @@ const FRAME := 1.0 / 30.0
 
 
 func _shot(name: String) -> Dictionary:
-	for shot in Shots.SHOTS:
-		if shot.scene == name:
-			return shot
-	return {}
+	return Shots.SHOTS[_named(name)]
 
 
-func _scene_on(stage, name: String) -> RefCounted:
+# A fresh stage with the shot's scene set up on it, turned as the runner turns it.
+func _scene_stage(name: String) -> Array:
 	var camera: Dictionary = _shot(name).camera
-	stage.look(Plot.START, camera.turn, camera.zoom)
+	ViewSettings.save_turn(camera.turn, Stage.SETTINGS)
 	var scene: RefCounted = load(SCENES % name).new()
+	var stage = await _stage(scene.stop)
+	stage.look(Plot.START, camera.turn, camera.zoom)
 	scene.setup(stage)
 	stage.settle()
-	return scene
+	return [stage, scene]
 
 
 # The game makes a traveller's body a shape a frame too, so they'd pop in over a shot's first frames. Anyone already out of
 # their car when a shot starts is there, dressed, from its first frame.
 func test_travellers_there_from_the_first_frame(t):
-	for name in ["first_dusk", "rush"]:
-		Blocks.kept.clear()
-		var stage = await _stage()
-		_scene_on(stage, name)
-		var highway: Highway = stage.main._highway
-		t.ok(highway._shoppers.size() > 0, "%s: someone's out of their car" % name)
-		t.eq(highway._waiting.keys(), [], "%s: nobody waiting to be dressed" % name)
-		_close(stage)
+	Blocks.kept.clear()
+	var stage = (await _scene_stage("rush_queue"))[0]
+	var highway: Highway = stage.main._highway
+	t.ok(highway._shoppers.size() > 0, "someone's out of their car")
+	t.eq(highway._waiting.keys(), [], "nobody waiting to be dressed")
+	_close(stage)
 
 
 # Plays the shot through, calling each(into) after every frame.
@@ -376,43 +350,10 @@ func _play(stage, scene, name: String, each := Callable()) -> void:
 		into += FRAME
 
 
-# The title's road is drawn from the mountains' first frame, not left empty with the ground showing through, and goes back to
-# being drawn as the title draws it. Closing after it leaves nothing of the game behind.
-func test_mountains_road_from_the_first_frame(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "mountains")
-	var road: SubViewport = stage.main.title.road
-	t.eq(road.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "drawn on the first frame")
-	scene.step(stage, 0.0, 1.0)
-	t.eq(road.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "still, on the first frame's step")
-	scene.step(stage, FRAME, 1.0)
-	t.eq(road.render_target_update_mode, SubViewport.UPDATE_WHEN_VISIBLE, "then as the title draws it")
-	var walls: Node3D = stage.main._houses.seen_through
-	t.ok(walls.get_parent() == null, "no frame of play put the see-through walls on screen")
-	_close(stage)
-	t.ok(not is_instance_valid(walls), "and closing doesn't leave them behind")
-
-
-func test_arrive_scene(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "arrive")
-	t.ok(Session.state.hour >= 6.5 and Session.state.hour <= 8.0, "morning: %s" % Session.state.hour)
-	t.eq(Session.state.forced_weather.what, "clear", "clear")
-	var started := {}
-	for name in Stage.MATES:
-		started[name] = Session.world.spot_of(name)
-	_play(stage, scene, "arrive")
-	for name in Stage.MATES:
-		var spot: Vector2 = Session.world.spot_of(name)
-		t.ok(Plot.is_land(Vector2i(spot.floor())), "%s is on the land at %s" % [name, spot])
-		t.ok(spot.y > started[name].y + 2.0, "%s walked in from the road side, from %s to %s" % [name, started[name], spot])
-	t.ok(Session.state.hour >= 6.5 and Session.state.hour <= 8.0, "still morning: %s" % Session.state.hour)
-	_close(stage)
-
-
 func test_clearing_scene(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "clearing")
+	var made: Array = await _scene_stage("clearing")
+	var stage = made[0]
+	var scene = made[1]
 	var works := []
 	for name in Stage.MATES:
 		works.append(stage._poses[name].work)
@@ -427,53 +368,40 @@ func test_clearing_scene(t):
 	_close(stage)
 
 
-func test_stall_scene(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "stall")
-	t.ok(Stage.MATES.any(func(name): return stage._poses[name].work == "hammer"), "mates with hammers")
-	var bbq_at := {"near": INF, "cooking": []}
-	var check := func(_into):
-		var bbq := Place.find("bbq")
-		for name in Stage.MATES:
-			if stage._poses[name].work in ["bbq", "tongs"] and not name in bbq_at.cooking:
-				bbq_at.cooking.append(name)
-			if bbq != 0:
-				bbq_at.near = minf(bbq_at.near, Session.world.spot_of(name).distance_to(Plot.middle_of(Session.state.builds[bbq])))
-	_play(stage, scene, "stall", check)
-	t.eq(bbq_at.cooking, [], "no mate cooks")
-	var whats: Array = Session.state.builds.values().map(func(build): return build.what)
-	for what in ["prep_table", "counter", "sign", "bbq"]:
-		t.ok(what in whats, "a %s: %s" % [what, whats])
-	for cell in Plot.cells(Place.FLOOR):
+func test_walls_scene(t):
+	var made: Array = await _scene_stage("walls")
+	var stage = made[0]
+	t.eq(Session.state.roofs.size(), 0, "open ground at the start")
+	_play(stage, made[1], "walls")
+	for cell in Plot.cells(Place.SHOP):
 		t.ok(Session.state.roofs.has(cell), "the roof's on over %s" % cell)
-	t.ok(bbq_at.near > 1.5, "no mate stands at the barbecue: nearest %s" % bbq_at.near)
+	for wall in Place.shop_walls():
+		t.ok(Session.state.walls.has(wall[0]), "a %s at %s" % [wall[1], wall[0]])
 	_close(stage)
 
 
-func test_first_dusk_scene(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "first_dusk")
-	t.ok(Session.state.hour >= 17.5 and Session.state.hour <= 18.5, "about six: %s" % Session.state.hour)
-	var seen := {"queued": false, "served": false, "grilling": false, "nearest": INF}
-	var counter := Place.find("counter")
-	var bbq := Place.find("bbq")
-	t.eq(Dishes.why_counter_closed(Session.state, counter), "", "the counter's open")
+# The bakery's customers buy from full shelves, and its line isn't served away before the shot.
+func test_bakery_scene(t):
+	var made: Array = await _scene_stage("bakery")
+	var stage = made[0]
+	t.ok(Session.world.traffic.shoppers.size() > 0, "customers: %s" % Session.world.traffic.shoppers.size())
+	_play(stage, made[1], "bakery")
+	t.ok(Session.state.builds[Place.all_of("shelves")[0]].slots.any(func(one): return one != null), "something on the shelves")
+	_close(stage)
+
+
+# A rush: a line at the counter, somebody on the deck, and the car park filling.
+func test_rush_scene(t):
+	var made: Array = await _scene_stage("rush_queue")
+	var stage = made[0]
+	t.ok(Session.state.hour >= 18.0 and Session.state.hour <= 19.5, "dusk: %s" % Session.state.hour)
+	var traffic: Traffic = Session.world.traffic
+	var parked: Array = traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED or one.bay != 0)
+	t.ok(parked.size() >= 6, "cars parked: %s" % parked.size())
+	t.ok(traffic.shoppers.size() >= 6, "travellers about: %s" % traffic.shoppers.size())
 	var money: int = Session.state.money
-	var check := func(_into):
-		for one in Session.world.traffic.shoppers:
-			if one.get("counter", 0) == counter and one.doing in ["to_queue", "queued"]:
-				seen.queued = true
-			if one.doing == "grilling" and one.get("grill", 0) == bbq:
-				seen.grilling = true
-		if Session.state.money > money:
-			seen.served = true
-		for name in Stage.MATES:
-			seen.nearest = minf(seen.nearest, Session.world.spot_of(name).distance_to(Traffic.grill_spot(Session.state.builds[bbq])))
-	_play(stage, scene, "first_dusk", check)
-	t.ok(seen.nearest > 1.5, "no mate stands at the barbecue: nearest %s" % seen.nearest)
-	t.ok(seen.queued, "a traveller queued at the counter")
-	t.ok(seen.served, "and was served")
-	t.ok(seen.grilling, "a traveller cooked at the barbecue")
+	_play(stage, made[1], "rush_queue")
+	t.ok(Session.state.money > money, "they sold something: %s to %s" % [money, Session.state.money])
 	_close(stage)
 
 
@@ -498,233 +426,61 @@ func test_nothing_marked_under_the_pointer(t):
 	_close(stage)
 
 
-# The second half's scenes.
-
 # Every shot in shots.gd has its scene.
 func test_every_scene_has_a_script(t):
 	for shot in Shots.SHOTS:
 		t.ok(ResourceLoader.exists(SCENES % shot.scene), "scenes/%s.gd" % shot.scene)
 
 
-# Plays a shot through at 60 frames a second, calling each(into) after every frame.
-func _play_at(stage, scene, name: String, fps: float, each := Callable()) -> void:
-	var length: float = Cut.seconds(_shot(name).bars)
-	var frame := 1.0 / fps
-	var into := 0.0
-	while into < length:
-		scene.step(stage, into, length)
-		Session.step(frame)
-		if each.is_valid():
-			each.call(into)
-		into += frame
-
-
-# The days never reach the end of a day, so the game never waits for one to start, and none is ever ended by the game:
-# the scene moves the day on itself.
-func test_days_never_wait_for_start(t):
-	var saves := _owners_saves()
-	var stage = await _stage()
-	var scene := _scene_on(stage, "days")
-	var first_day: int = Session.state.day
-	var seen := {"waits": false, "latest": 0.0, "earliest": 99.0, "mornings": 0}
-	var mornings := [0]
-	var count_mornings := func(change): if change.do == "morning": mornings[0] += 1
-	Session.changed.connect(count_mornings)
-	var check := func(_into):
-		seen.waits = seen.waits or Session.state.get("awaits_start", false)
-		seen.latest = maxf(seen.latest, Session.state.hour)
-		seen.earliest = minf(seen.earliest, Session.state.hour)
-	_play_at(stage, scene, "days", 60.0, check)
-	t.ok(not seen.waits, "never waits for the day to start")
-	t.ok(seen.latest <= 23.9, "never later than 23.9: %s" % seen.latest)
-	t.ok(seen.earliest >= 5.9, "never before dawn: %s" % seen.earliest)
-	t.eq(Session.state.day - first_day, 3, "three days on")
-	t.eq(mornings[0], 0, "the game never ended a day")
-	t.eq(Weather.now(Session.state, Session.state.hour).what, "clear", "still clear on the last day")
-	t.eq(_owners_saves(), saves, "nothing saved among the owner's")
-	t.eq(Session.folder, Stage.SAVES, "saves only go to the trailer's folder")
-	Session.changed.disconnect(count_mornings)
-	_close(stage)
-
-
-func test_days_grow(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "days")
-	var counts := [Session.state.builds.size()]
-	var hours := [Session.state.hour]
-	var day := [Session.state.day]
-	var check := func(_into):
-		if Session.state.day != day[0]:
-			day[0] = Session.state.day
-			counts.append(Session.state.builds.size())
-			hours.append(Session.state.hour)
-	_play_at(stage, scene, "days", 60.0, check)
-	t.eq(counts.size(), 4, "four days: %s" % [counts])
-	for i in range(1, counts.size()):
-		t.ok(counts[i] > counts[i - 1], "more built on day %d than the day before: %s" % [i + 1, counts])
-	for hour in hours:
-		t.ok(hour < 7.0, "each day starts in the morning: %s" % [hours])
-	t.ok(not Session.state.strings.is_empty(), "string lights by the last day")
-	t.ok(Session.state.soil.values().any(func(soil): return Garden.stage(soil, Session.state.day) > 0), "the garden's come up")
-	_close(stage)
-
-
-# Whether a mate standing there is at a prep table, a counter or a serving window.
-func _at_kitchen(spot: Vector2) -> bool:
-	for build in Session.state.builds.values():
-		if build.what in ["prep_table", "counter"] and Plot.far_from(spot, Plot.area(build)) < 0.9:
-			return true
-	for edge in Session.state.walls:
-		if Session.state.walls[edge].what == "serving_window" and Edges.middle(edge).distance_to(spot) < 1.2:
-			return true
-	return false
-
-
-# A rush: a line at each counter the whole time, both counters handing food over, every mate making food or serving, and
-# the road lined with parked cars. Nobody is flustered, so nobody's served fast enough to empty a line.
-func test_rush_scene(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "rush")
-	t.ok(Session.state.hour >= 18.0 and Session.state.hour <= 19.0, "about half past six: %s" % Session.state.hour)
-	var counters: Array = Session.state.builds.keys().filter(func(id): return Session.state.builds[id].what == "counter")
-	t.eq(counters.size(), 2, "two counters")
-	var seen := {"fewest": 99, "shortest": {}, "cooking": [], "nearest": INF, "away": []}
-	for id in counters:
-		seen.shortest[id] = 99
-	var bbq := Place.find("bbq")
-	var money: int = Session.state.money
-	var check := func(_into):
-		var traffic: Traffic = Session.world.traffic
-		seen.fewest = mini(seen.fewest, traffic.shoppers.size())
-		for id in counters:
-			seen.shortest[id] = mini(seen.shortest[id], _line_at(id).size())
-		for name in Stage.MATES:
-			var spot: Vector2 = Session.world.spot_of(name)
-			seen.nearest = minf(seen.nearest, spot.distance_to(Traffic.grill_spot(Session.state.builds[bbq])))
-			if stage._poses[name].work in ["bbq", "tongs"] and not name in seen.cooking:
-				seen.cooking.append(name)
-			if not _at_kitchen(spot) and not name in seen.away:
-				seen.away.append(name)
-	var parked: Array = Session.world.traffic.vehicles.filter(func(one): return one.doing == Traffic.PARKED)
-	t.ok(parked.size() >= 6, "cars parked along the road: %s" % parked.size())
-	t.ok(parked.any(func(one): return one.kind in ["semi", "caravan", "ute"]), "and something bigger than a car: %s" % [parked.map(func(one): return one.kind)])
-	var lines_at_start := {}
-	for id in counters:
-		lines_at_start[id] = _line_at(id)
-	_play(stage, scene, "rush", check)
-	t.ok(seen.fewest >= 6, "at least six travellers the whole time: %s" % seen.fewest)
-	for id in counters:
-		t.ok(seen.shortest[id] >= 2, "at least two in line at counter %s the whole time: %s" % [Session.state.builds[id].cell, seen.shortest[id]])
-	t.eq(seen.away, [], "every mate makes food or serves")
-	t.eq(seen.cooking, [], "no mate cooks")
-	t.ok(seen.nearest > 1.5, "no mate stands at the barbecue: nearest %s" % seen.nearest)
-	for id in counters:
-		var handed: Array = lines_at_start[id].filter(func(who): return not who in _line_at(id))
-		t.eq(handed.size(), 1, "counter %s hands one over in the shot, no more" % Session.state.builds[id].cell)
-	t.ok(Session.state.money > money, "they sold something: %s to %s" % [money, Session.state.money])
-	_close(stage)
-
-
-# The ids of whoever's in line at a counter, or on the way to it.
-func _line_at(counter: int) -> Array:
-	return Session.world.traffic.shoppers.filter(func(one): return one.get("counter", -1) == counter and one.doing in ["queued", "to_queue"]).map(func(one): return one.id)
-
-
-# Whether every mate is under a roof.
-func _all_under_roof() -> Array:
-	return Stage.MATES.filter(func(name): return not Session.state.roofs.has(Vector2i(Session.world.spot_of(name).floor())))
-
-
-func test_storm_scene(t):
-	var stage = await _stage()
-	stage.quiet_music()
-	var scene := _scene_on(stage, "storm")
-	t.ok(Session.state.hour >= 15.5 and Session.state.hour <= 16.5, "about four: %s" % Session.state.hour)
-	t.ok(not Session.state.strings.is_empty(), "string lights")
-	var out := []
-	var check := func(_into):
-		for name in _all_under_roof():
-			if not name in out:
-				out.append(name)
-	_play(stage, scene, "storm", check)
-	t.eq(Weather.now(Session.state, Session.state.hour).what, "storm", "a storm by the end")
-	t.eq(out, [], "every mate under the roof the whole time")
-	t.eq(stage.music.sounding(), [] as Array[String], "no storm song from the game")
-	_close(stage)
-
-
-# The storm comes in over the shot: clear to start with, and a storm well before the end.
-func test_storm_comes_in(t):
-	var stage = await _stage()
-	var scene := _scene_on(stage, "storm")
-	var whats := []
-	var check := func(_into):
-		var what: String = Weather.now(Session.state, Session.state.hour).what
-		if whats.is_empty() or whats.back() != what:
-			whats.append(what)
-	_play(stage, scene, "storm", check)
-	t.eq(whats, ["clear", "storm"], "clear, then a storm")
-	_close(stage)
-
-
 func test_end_card(t):
-	var stage = await _stage()
-	stage.quiet_music()
 	var words = Words.new()
 	_tree().root.add_child(words)
+	var scene: RefCounted = load(SCENES % "fire").new()
+	var stage = await _stage(scene.stop)
 	stage.words = words
-	var scene := _scene_on(stage, "end")
-	t.eq(Weather.now(Session.state, Session.state.hour).what, "storm", "still the storm")
-	t.eq(_all_under_roof(), [], "the mates still under the roof")
+	scene.setup(stage)
 	t.ok(not words._mark.visible, "no name before it starts")
-	_play(stage, scene, "end")
+	for name in Stage.MATES:
+		t.ok(not Session.state.people[name].get("seat", {}).is_empty(), "%s is sitting by the fire" % name)
+	_play(stage, scene, "fire")
 	t.ok(words._mark.visible and words._mark.modulate.a >= 0.999, "the wordmark's up")
-	t.ok(words._last.visible and words._last.modulate.a >= 0.999, "and Early Access")
-	t.eq(words._last.text, "Early Access")
-	t.eq(stage.music.sounding(), [] as Array[String], "no storm song from the game")
+	t.eq(words._last.map(func(one): return one.text), Words.LAST_LINES)
+	for one in words._last:
+		t.ok(one.visible and one.modulate.a > 0.0, "%s is coming up" % one.text)
 	words.free()
 	_close(stage)
 
 
-# The end holds the storm with no cut in the picture: the same view, carrying on from where the storm's ended.
-func test_end_holds_the_storm(t):
-	var storm: Dictionary = _shot("storm")
-	var end: Dictionary = _shot("end")
-	t.eq(end.camera.turn, storm.camera.turn, "the same turn")
-	t.eq(end.camera.zoom, storm.camera.zoom, "the same zoom")
-	var stage = await _stage()
-	_scene_on(stage, "storm")
-	var storm_ends: Vector2 = stage.main.folks.spot + Iso.map_direction(storm.camera.drift)
-	var hour_ends: float = Session.state.hour + Cut.seconds(storm.bars) / Day.SECONDS_AN_HOUR
-	var builds: int = Session.state.builds.size()
-	_close(stage)
-	stage = await _stage()
-	_scene_on(stage, "end")
-	t.ok(stage.main.folks.spot.distance_to(storm_ends) < 0.01, "the camera carries on from %s, at %s" % [storm_ends, stage.main.folks.spot])
-	t.ok(absf(Session.state.hour - hour_ends) < 0.01, "the clock carries on from %s, at %s" % [hour_ends, Session.state.hour])
-	t.eq(Session.state.builds.size(), builds, "the same place")
-	# The camera keeps drifting the way it was, as fast.
-	t.ok((end.camera.drift / end.bars).distance_to(storm.camera.drift / storm.bars) < 0.001, "the same drift: %s and %s" % [storm.camera.drift, end.camera.drift])
-	_close(stage)
+# The title's line is gone before the end card comes up, so the two are never up together.
+func test_line_gone_before_the_card(t):
+	var card: float = load(SCENES % "fire").new().CARD
+	t.ok(_shot("fire").reads < card, "the line reads for %s bars, and the card's at %s" % [_shot("fire").reads, card])
 
 
-# The game never moves a shot's camera: everywhere the runner puts it, over the whole shot, is somewhere a person could stand.
+# The game never moves a shot's camera: everywhere the runner puts it, over the whole shot, is somewhere the game leaves it be, and
+# it's at the shot's turn from the first frame.
 # The camera is the host player's spot, and the game pushes a player out of a wall or furniture a few pixels a frame. That
-# shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet: at the
-# storm's end, that was a one-frame jump where the end holds the storm with no cut.
-func test_cameras_stand_clear(t):
-	for i in Shots.SHOTS.size():
+# shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet.
+func test_cameras_stand_clear_to_the_stall(t):
+	await _check_cameras(t, 0, _named("stall"))
+
+
+func test_cameras_stand_clear_to_the_rush(t):
+	await _check_cameras(t, _named("stall") + 1, _named("rush_in"))
+
+
+func test_cameras_stand_clear_to_the_end(t):
+	await _check_cameras(t, _named("rush_in") + 1, Shots.SHOTS.size() - 1)
+
+
+func _check_cameras(t, first: int, last: int) -> void:
+	for i in range(first, last + 1):
 		var shot: Dictionary = Shots.SHOTS[i]
-		# The title, before any game.
-		if shot.scene == "mountains":
-			continue
-		# At the shot's own turn from the start, as the runner opens it, so the drift goes the way it does on screen.
-		await _frames(1)
-		ViewSettings.save_turn(shot.camera.turn, Stage.SETTINGS)
-		var stage = Stage.new()
-		stage.open(_tree().root, LAND)
-		var scene := _scene_on(stage, shot.scene)
+		var made: Array = await _scene_stage(shot.scene)
+		var stage = made[0]
+		var scene = made[1]
 		t.eq(Iso.turn, shot.camera.turn, "%s's turn" % shot.scene)
+		t.ok(not stage.main._is_turning, "%s: not gliding round to it" % shot.scene)
 		var from: Vector2 = stage.main.folks.spot
 		var drift := Iso.map_direction(shot.camera.drift)
 		var length := Cut.seconds(shot.bars)
@@ -735,6 +491,7 @@ func test_cameras_stand_clear(t):
 		while into < until:
 			stage.look(from + drift * clampf(into / length, 0.0, 1.0), stage.turn, stage.zoom)
 			scene.step(stage, into, length)
+			stage.let_camera_through()
 			var spot: Vector2 = stage.main.folks.spot
 			if not Walking.is_free(spot, stage.main.folks.blocked()):
 				stuck.append("%.2f s at %s" % [into, spot])
@@ -777,7 +534,7 @@ func test_errors_are_caught(t):
 	t.ok(catcher.first().contains("a broken trailer scene"), "caught: %s" % catcher.first())
 
 
-# The end card's soft dark band is behind the wordmark and Early Access, which is bigger than the shot lines.
+# The end card's soft dark band is behind the wordmark and both its lines.
 func test_end_card_band(t):
 	var words = Words.new()
 	_tree().root.add_child(words)
@@ -787,7 +544,6 @@ func test_end_card_band(t):
 	t.ok(words._card_band.visible and words._card_band.modulate.a >= 0.999, "the band's up with the card")
 	var band: Rect2 = words._card_band.get_rect()
 	var mark: Rect2 = words._mark.get_rect()
-	var last: Rect2 = words._last.get_rect()
+	var last: Rect2 = words._last.back().get_rect()
 	t.ok(band.position.y <= mark.position.y and band.end.y >= last.end.y, "the band covers the card, top to bottom: %s, %s, %s" % [band, mark, last])
-	t.ok(Words.LAST_SIZE > Words.SIZE, "Early Access is bigger than the shot lines")
 	words.free()

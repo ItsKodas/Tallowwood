@@ -1,16 +1,20 @@
 # Films the trailer in Godot's movie mode and makes the MP4 for Steam.
 #
-#   .\film.ps1                 the whole trailer: dist\trailer\tallowwood-trailer.mp4
-#   .\film.ps1 -From storm     from the storm shot to the end: dist\trailer\tallowwood-trailer-from-storm.mp4
-#   .\film.ps1 -Only rush      just the rush shot: dist\trailer\tallowwood-trailer-only-rush.mp4
+#   .\film.ps1                 the whole trailer: dist\trailer\tallowwood-trailer-2.mp4
+#   .\film.ps1 -From sundown   from the sundown shot to the end: dist\trailer\tallowwood-trailer-2-from-sundown.mp4
+#   .\film.ps1 -Only walls     just the walls shot: dist\trailer\tallowwood-trailer-2-only-walls.mp4
+#   .\film.ps1 -Name rough     the whole trailer as dist\trailer\rough.mp4
+#
+# The first trailer (December 2026) was tallowwood-trailer.mp4. This one has its own name, so filming never writes over it.
 #
 # It needs godot_console, ffmpeg and ffprobe on the PATH (or -Godot, -Ffmpeg and -Ffprobe), and the song's WAV in
-# music\originals beside game\. The window opens on the side monitor and never takes the keyboard. Filming runs slower
-# than real time; the picture and the music still come out in step, because the trailer goes by the frames' own time.
+# music\originals beside game\. The window opens on the side monitor (-Screen, counted from 0) and never takes the keyboard,
+# and nothing plays out loud: the sound only goes into the film. Filming runs slower than real time; the picture and the music still come out in step, because the trailer goes by the frames' own time.
 #
 # The movie is as big as the project's viewport, not the window, so for 1080p it puts an override.cfg in game\ for the
 # run: a 1920x1080 viewport, stretched 1.5 times so everything is laid out as at 1280x720, exactly as the game looks on a
-# 1080p screen. It puts back whatever override.cfg was there before, or removes its own, however the run ends.
+# 1080p screen. The same file gives the run a user folder of its own, so it never touches the saves, settings or logs of whoever
+# plays on this computer, and writes no log. It puts back whatever override.cfg was there before, or removes its own, however the run ends.
 #
 # Godot records into PNG pictures and a WAV, not its AVI: the AVI's pictures are JPEGs, which smudge the dithering before
 # the MP4 squeezes it again (in a test, its frames were 27.8 dB from the true picture; the MP4's own colour squeeze alone is
@@ -22,7 +26,10 @@ param(
 	[string]$Godot = "godot_console",
 	[string]$Ffmpeg = "ffmpeg",
 	[string]$Ffprobe = "ffprobe",
-	[string]$Position = "4640,90"
+	[string]$Name = "tallowwood-trailer-2",
+	[int]$Screen = 1,
+	# Godot is stopped if it takes longer than this.
+	[int]$Minutes = 40
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,28 +43,36 @@ $game = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $out = Join-Path $game "dist\trailer"
 New-Item -ItemType Directory -Force $out | Out-Null
 
-$name = "tallowwood-trailer"
 $options = @()
 if ($From) {
-	$name += "-from-$From"
+	$Name += "-from-$From"
 	$options = @("--from", $From)
 }
 if ($Only) {
-	$name += "-only-$Only"
+	$Name += "-only-$Only"
 	$options = @("--only", $Only)
 }
-$frames = Join-Path $out "$name-frames"
+$frames = Join-Path $out "$Name-frames"
 $pictures = Join-Path $frames "f.png"
 $sound = Join-Path $frames "f.wav"
-$mp4 = Join-Path $out "$name.mp4"
+$mp4 = Join-Path $out "$Name.mp4"
 
-# For the run only: 1080p, and no keyboard focus.
+# For the run only: 1080p, no keyboard focus, and a user folder of its own.
 $override = Join-Path $game "override.cfg"
 $before = $null
 if (Test-Path $override) {
 	$before = [System.IO.File]::ReadAllBytes($override)
 }
 $settings = @"
+[application]
+
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Plan Ahead trailer tests"
+
+[debug]
+
+file_logging/enable_file_logging=false
+
 [display]
 
 window/size/viewport_width=1920
@@ -83,14 +98,14 @@ function Get-ExpectedFrames {
 		return $null
 	}
 	$fade = [double]$Matches[1]
-	$names = @($shots | ForEach-Object { $_.Scene })
+	$Names = @($shots | ForEach-Object { $_.Scene })
 	$first = 0
-	$last = $names.Count - 1
+	$last = $Names.Count - 1
 	if ($From) {
-		$first = $names.IndexOf($From)
+		$first = $Names.IndexOf($From)
 	}
 	if ($Only) {
-		$first = $names.IndexOf($Only)
+		$first = $Names.IndexOf($Only)
 		$last = $first
 	}
 	if ($first -lt 0) {
@@ -100,7 +115,7 @@ function Get-ExpectedFrames {
 	foreach ($shot in @($shots)[$first..$last]) {
 		$seconds += $shot.Bars * $bar
 	}
-	if ($last -eq $names.Count - 1) {
+	if ($last -eq $Names.Count - 1) {
 		$seconds += $fade
 	}
 	return $seconds * 60
@@ -121,7 +136,7 @@ try {
 		Remove-Item -Recurse -Force $frames
 	}
 	New-Item -ItemType Directory $frames | Out-Null
-	$arguments = @("--path", $game, "--position", $Position, "--write-movie", $pictures, "--fixed-fps", "60",
+	$arguments = @("--path", $game, "--screen", "$Screen", "--audio-driver", "Dummy", "--write-movie", $pictures, "--fixed-fps", "60",
 		"--resolution", "1920x1080", "res://tools/trailer/trailer.tscn")
 	if ($options.Count -gt 0) {
 		$arguments += @("--") + $options
@@ -131,6 +146,9 @@ try {
 	# Without this, PowerShell can lose the exit code.
 	$null = $filming.Handle
 	Write-Host "Filming in Godot, process $($filming.Id). Stop it by that id if this is interrupted."
+	if (-not $filming.WaitForExit($Minutes * 60000)) {
+		throw "Godot was still filming after $Minutes minutes, so it was stopped; what it filmed is left in $frames."
+	}
 	$filming.WaitForExit()
 	if ($filming.ExitCode -ne 0) {
 		throw "Godot stopped with exit code $($filming.ExitCode); what it filmed is left in $frames."

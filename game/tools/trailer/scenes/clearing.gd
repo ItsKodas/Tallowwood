@@ -27,7 +27,7 @@ const TOM_AT := [Vector2(45.35, 7.3), Vector2(46.45, 7.3)]
 const ROW := [Vector2i(49, 6), Vector2i(48, 6), Vector2i(47, 6), Vector2i(46, 6)]
 const SWINGS_A_TILE := 2
 # What they've cleared already, between them and the road, so nothing stands in front of them.
-const CLEARED := Rect2i(41, 1, 14, 5)
+const CLEARED := Rect2i(41, 0, 20, 6)
 
 # Jo carries an armful of wood from the trees past the others.
 const JO_FROM := Vector2(47.3, 7.4)

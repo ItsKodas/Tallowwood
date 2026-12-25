@@ -160,6 +160,8 @@ func _film(index: int, into: float) -> void:
 	if Session.is_in():
 		stage.look(_from + _drift * clampf(into / length, 0.0, 1.0), stage.turn, stage.zoom)
 	_scene.step(stage, into, length)
+	if Session.is_in():
+		stage.let_camera_through()
 
 
 # Both players play from the trailer's first frame to its last, each where its piece of the song is, and are only heard

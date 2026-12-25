@@ -8,9 +8,9 @@ const Cut := preload("res://tools/trailer/cut.gd")
 
 const CREAM := Color("f3e6c8")
 const FADE := 0.5
-# The letters' size, in the units the screen is laid out in. Capitals come out 56 pixels high at 1080p, in whole dots of 8,
+# The letters' size, in the units the screen is laid out in. Capitals come out 63 pixels high at 1080p, in whole dots of 9,
 # so they still read in Steam's small player.
-const SIZE := 52
+const SIZE := 60
 # The band's middle, and how high it is, as shares of the screen's height.
 const BAND_AT := 0.82
 const BAND_HIGH := 0.17
@@ -93,6 +93,10 @@ func show_line(text: String, length: float) -> void:
 
 func step(seconds: float) -> void:
 	_time += seconds
+	# A new game opening at a cut makes the letters' picture afresh, and words drawn before that come out as blocks.
+	line.queue_redraw()
+	for one in _last:
+		one.queue_redraw()
 	_apply()
 
 

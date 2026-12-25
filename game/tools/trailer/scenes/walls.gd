@@ -14,7 +14,7 @@ const ROOF := 9.0
 const LAMPS := 10.0
 # The day goes by as they build.
 const HOURS := Vector2(8.0, 16.8)
-const AT := {"Jo": [Vector2(45.0, 6.2), 0.0, "hammer", "hammer"], "Sam": [Vector2(54.0, 5.2), PI, "hammer", "hammer"],
+const AT := {"Jo": [Vector2(51.8, 1.9), PI / 2.0, "hammer", "hammer"], "Sam": [Vector2(54.0, 5.2), PI, "hammer", "hammer"],
 	"Bec": [Vector2(49.4, 1.9), PI / 2.0, "hammer", "hammer"], "Tom": [Vector2(43.4, 2.0), 0.5, "planks", ""]}
 
 var _todo := []

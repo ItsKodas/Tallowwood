@@ -147,7 +147,7 @@ static func roof_shop() -> void:
 static func fit_out(stage) -> void:
 	for cell in OVENS:
 		stage.put("oven", cell, 2)
-	stage.put("hand_mill", Vector2i(46, 7))
+	stage.put("hand_mill", Vector2i(49, 7))
 	stage.put("prep_table", Vector2i(50, 7))
 	for cell in COUNTERS:
 		stage.put("counter", cell)
