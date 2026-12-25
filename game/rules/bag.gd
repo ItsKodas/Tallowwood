@@ -352,7 +352,8 @@ static func take_fairly(slots: Array, item: String, many: int, took: Array, firs
 
 # The lots as fresh as the soonest to go, soonest first, as {slot, lot, ...lot}: which slot, and which of its lots. Of hot food,
 # only from stacks still hot. Food made here and bought food don't pay the same, so they never take turns, and nothing goes ahead of
-# one of the other kind that take would have sold first.
+# one of the other kind that take would have sold first. So with sandwiches on home-made and on bought bread from the same day,
+# only the first lot can go.
 static func _going_next(slots: Array, item: String) -> Array:
 	var best := soonest(slots, item)
 	if best < 0:

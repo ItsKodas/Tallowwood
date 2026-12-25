@@ -20,6 +20,8 @@
 - Lines are said to whoever handed it over or about anyone else, never the wrong way round. A line isn't repeated until others have been said.
 - Two lots by one maker join within 0.05 of a life, not 0.15.
 - Turns are fair inside one crate or fridge, not between two.
+- Left as they are: home-bread sandwiches stop taking turns while the same fridge has some on bought bread from the same day, and an exact tie in age can now and then sell a home-made one a customer sooner, which is $1.
+- In a save that two people had already hosted, a friend isn't thanked by name for what they built until they've been back once.
 
 ## Global Constraints
 
