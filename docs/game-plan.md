@@ -199,6 +199,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 ### Later, and not promised
 
 - **The four seasons:** Storms, The Wet, The Mild and The Dry, each with its own crops and crowd. The game has weather, but no seasons yet.
+- Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.
 - A drive-in, and a Big Thing by the road, as every good Queensland town has.
