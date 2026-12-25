@@ -387,7 +387,7 @@ version saves it, older versions can't open it. When a save from an older format
 | 0.4.2 to 0.5.0 | 3 | 1 to 3 |
 | 0.6.0 to 0.11.0 | 4 | 1 to 4 |
 | 0.12.0 to 0.16.0 | 7 | 1 to 7 |
-| next (not released) | 9 | 1 to 9 |
+| 0.17.0 | 9 | 1 to 9 |
 
 0.4.2 has no tag. Its release commit is `31be52f`. Tags up to 0.5.0 have `game/` as their top folder, so paths in them have no
 `game/` in front: `git show v0.5.0:net/session.gd`. Later ones hold the whole project: `git show v0.6.0:game/net/session.gd`.

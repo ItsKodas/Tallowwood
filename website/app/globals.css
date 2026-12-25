@@ -274,6 +274,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .progress i { flex: 1; height: 12px; }
 .is-game { --fill: #8fd694; }
 .is-loose { --fill: #ef8a2c; }
+.is-part { --fill: #b98a63; }
 .is-planned { --fill: #4a4360; }
 .progress i { background: var(--fill); }
 .states { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 10px; list-style: none; font-size: 16px; }
@@ -290,6 +291,7 @@ main > section:not(.title), .played { max-width: calc(var(--wide) + var(--side) 
 .step.is-game { background: color-mix(in srgb, var(--c) 34%, #0d0a13); border-color: var(--c); }
 .step.is-game > span:not(.needs) { color: var(--cream); }
 .step.is-loose { background: var(--deep); border-color: var(--orange); }
+.step.is-part { background: var(--deep); border-color: var(--fill); }
 .step:hover { border-color: var(--cream); }
 .tree-picked .step:not(.on) { opacity: 0.35; }
 .step[aria-pressed="true"] { outline: 3px solid var(--cream); outline-offset: 2px; }

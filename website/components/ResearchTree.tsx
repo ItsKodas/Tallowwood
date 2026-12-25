@@ -11,6 +11,7 @@ const TICK = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."];
 const STATES = [
   ["game", "In the game"],
   ["loose", "In the game, no research step of its own"],
+  ["part", "Some of it's in the game"],
   ["planned", "Planned"],
 ] as const;
 const TREES = CHAPTERS.map(placed);
@@ -57,7 +58,7 @@ const Tree = memo(function Tree({ at, picked, setPicked, isEvery, setIsEvery }: 
   const routes = useMemo(() => route(all, chapter.branches.length), [all, chapter]);
   const chain = useMemo(() => takes(all, picked), [all, picked]);
   const step = all.get(picked);
-  const inside = step ? step.gives.filter((name) => chapter.benches.includes(name)) : [];
+  const inside = step ? step.gives.filter((name) => chapter.benches.includes(name) && !step.now?.includes(name)) : [];
 
   // Links leave the line under a step, run along that gap, then down beside the branch that needs it.
   useLayoutEffect(() => {
@@ -114,7 +115,7 @@ const Tree = memo(function Tree({ at, picked, setPicked, isEvery, setIsEvery }: 
   return (
     <div className="chapter-body">
       <ul className="states">
-        {STATES.map(([state, words]) => (
+        {STATES.filter(([state]) => state !== "part" || count(all, state)).map(([state, words]) => (
           <li key={state} className={`is-${state}`}>
             {words}: {count(all, state)}
           </li>
@@ -173,7 +174,7 @@ const Tree = memo(function Tree({ at, picked, setPicked, isEvery, setIsEvery }: 
             <p>{step.opens}</p>
             {inside.length > 0 && <p>{inside.join(" and ")} only {inside.length > 1 ? "work" : "works"} in a building of {chapter.walls[0].toLowerCase()} or {chapter.walls[1].toLowerCase()}.</p>}
             {step.replaces && <p>Can replace: {step.replaces.map((name, i) => (i ? name.toLowerCase() : name)).join(", ")}. Anything old keeps working.</p>}
-            <p className="about-links">{STATES.find(([state]) => state === (step.at ?? "planned"))![1]}.</p>
+            <p className="about-links">{step.now ? `In the game so far: ${step.now.map((name, i) => (i ? name.toLowerCase() : name)).join(", ")}` : STATES.find(([state]) => state === (step.at ?? "planned"))![1]}.</p>
             <p className="about-links">
               Takes {chain.size} {chain.size === 1 ? "step" : "steps"} across {branches} {branches === 1 ? "branch" : "branches"}.
               {next.length > 0 && ` Leads to ${next.map((one) => one.name).join(", ")}.`}

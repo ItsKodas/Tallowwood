@@ -16,7 +16,7 @@ const LOOKS := {
 }
 # The host is the camera, and never seen. Its colour is one the mates don't wear.
 const CAMERA := {"name": "Camera", "gender": "male", "color": "purple"}
-# What the place is called. The day can't start until it has a name. Nothing in the trailer shows it.
+# What the place is called, which its road sign shows. The day can't start until it has a name.
 const PLACE := "Tallowwood"
 
 # The trailer's own save folder and settings, so a run never touches the owner's.
@@ -25,6 +25,8 @@ const SETTINGS := "user://trailer_view.cfg"
 const UI_SIZE := "user://trailer_ui_size.cfg"
 # How loud the game's own sounds are under the music, 0 to 1 as the Sounds slider has it. The same on every PC.
 const GAME_SOUNDS := 0.5
+# How many of the game's frames go by before town or the mine is on screen.
+const PLACE_FRAMES := 60
 # Where the game is told the mouse is: nowhere near anything.
 const OFF_WINDOW := Vector2(-100000.0, -100000.0)
 
@@ -69,7 +71,10 @@ class Keeper extends Node:
 
 # Hosts a game on land `number` under root, with the mates there and nothing but the picture showing. Opening again
 # closes the last one first.
-func open(root: Node, number: int) -> void:
+#
+# A stop is one of the game's own part-grown ones (Presets.LIST), or "" for new land, as a new game gives it. A part-grown one
+# comes with its buildings, its garden and its staff, and is never saved.
+func open(root: Node, number: int, stop := "") -> void:
 	close()
 	_folder = Session.folder
 	Session.folder = SAVES
@@ -85,16 +90,12 @@ func open(root: Node, number: int) -> void:
 	root.add_child(main)
 	main.around.arrives = false
 	music = main.around._music
+	# After the game's own, so what's in the way is empty again by the time the camera moves.
+	Session.changed.connect(_on_changed)
 	# Not open to anyone: nothing goes over the network.
-	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, {}, false)
+	var save := Presets.save_of(stop, Session.player_hosting()) if stop != "" else _new_land(number)
+	main.around.host({"name": CAMERA.name, "gender": CAMERA.gender, "color": CAMERA.color}, save, false)
 	var world: Homestead = Session.world
-	# The same land each time, as it grows, with nothing built on it (not even the tank and the old shack new land comes with).
-	world.state.number = number
-	world.state.wild = Plot.grow(number)
-	for id in world.state.builds.keys():
-		world.change({"do": "build", "id": id, "build": null})
-	for at in world.state.walls.keys() + world.state.floors.keys().map(Edges.of_cell):
-		world.change({"do": "piece", "at": at, "piece": null})
 	# Straight into the day, with no morning card.
 	world.change({"do": "called", "name": PLACE})
 	Session.ask("start_day")
@@ -111,6 +112,15 @@ func open(root: Node, number: int) -> void:
 	_keeper = Keeper.new(_each_frame, main, _folder)
 	root.add_child(_keeper)
 	hide_ui()
+
+
+# The same land each time, as a new game gives it: the tank, the run-down shack and the bush. As a save that Session.host opens, with
+# nowhere to be written, and with the guide's first days behind it.
+func _new_land(number: int) -> Dictionary:
+	var land := Homestead.start(number, false, true, true, true)
+	land.state.tutorial = {"step": Tutorial.STEPS.size(), "done": true, "ticks": [], "controls": true, "shack": true, "seeded": true}
+	var out := land.saved()
+	return out.merged({"format": Session.SAVE_FORMAT, "saved_at": Time.get_unix_time_from_system(), "tokens": {}, "places": {}, "path": ""})
 
 
 # Gets the next frame right before Main has had a frame of its own, as happens on the frame a shot starts: what has changed
@@ -135,7 +145,12 @@ func settle() -> void:
 	# The mates' places, now that the game knows they're here.
 	for name in _poses:
 		Session.player_moved.emit(name, _poses[name])
+	let_camera_through()
 	main._process(0.0)
+	# Town and the mine take a moment to be drawn, which the game does behind the cab's black. Here it's before the first frame.
+	if main.folks.place != Town.STOP:
+		for i in PLACE_FRAMES:
+			main._process(1.0 / 60.0)
 	hide_ui()
 
 
@@ -146,9 +161,10 @@ func close() -> void:
 		_keeper = null
 	if main == null:
 		return
+	Session.changed.disconnect(_on_changed)
 	Session.leave()
-	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, the
-	# mountains, they'd be left behind when the game closes.
+	# The houses' see-through walls are only put on screen by a frame of play (main.gd), so after a shot with none, they'd be left
+	# behind when the game closes.
 	var walls: Node3D = main._houses.seen_through
 	if walls.get_parent() == null:
 		walls.free()
@@ -164,7 +180,8 @@ func close() -> void:
 # Nothing on screen but the picture: no hotbar, guide, tray, job sheet, music note, names or news, and no cursor. Main
 # shows some of them again each frame, so this runs every frame too.
 func hide_ui() -> void:
-	for part in [main.hud, main.tray, main.job_sheet, main._guide, main._music_button, main._overlay, main._tiredness, main.around.news]:
+	for part in [main.hud, main.tray, main.job_sheet, main._guide, main.guide_card, main.guide_marks, main.guide_marks.pulses, main.guide_marks.patch(),
+			main.orders_list, main.people_list, main.hold_ring, main._music_button, main._overlay, main._tiredness, main.around.news]:
 		part.visible = false
 	# The mouse is hidden, but the game still marks whatever's under where it was, and rings whoever's under it. It's kept
 	# well off the window, and anything marked before that is hidden.
@@ -194,18 +211,33 @@ func quiet_music() -> void:
 
 
 # The camera looks at spot, from turn (0 to 7) and zoom step (of PixelScreen.zooms()), as a player's view would. The host's
-# body isn't drawn, so moving it moves only the view. A new turn glides round as the game's own turning does.
+# body isn't drawn, so moving it moves only the view. A new turn is a straight cut, never the game's own glide round.
 func look(spot: Vector2, to_turn: int, to_zoom: int) -> void:
 	main.folks.spot = spot
 	turn = posmod(to_turn, Iso.TURNS)
 	zoom = to_zoom
-	if not main._is_turning:
-		var by := wrapi(turn - Iso.turn, -Iso.TURNS / 2, Iso.TURNS / 2)
-		if by != 0:
-			main.turn_camera(by)
+	if Iso.turn != turn:
+		# The game keeps one turn for the mine and one for the stop, and shows the town from the other side of the stop's.
+		main._mine_turn = turn
+		main._wanted_turn = posmod(turn - (Main.TOWN_TURN if main.folks.place == Town.IN_TOWN else 0), Iso.TURNS)
+		main._hiding.clear()
+		main.screen.turn_to(turn)
 	var steps := clampi(zoom, 0, main.screen.zooms().size() - 1)
 	if main.screen._zoom != steps:
 		main.screen.zoom(main.screen._zoom - steps)
+
+
+# At the stop, nothing's in the camera's way: the game would push the host's body out of a wall, a bench or a tree, which shows as a
+# jump. What's in the way is worked out again when something's built, so this is asked for after each step of a scene and each change
+# the game makes. In town and the mine the camera has to stand clear.
+func let_camera_through() -> void:
+	main.folks._is_blocked_old = false
+	main.folks._blocked = Obstacles.new()
+
+
+func _on_changed(_change: Dictionary) -> void:
+	if main.folks.place == Town.STOP:
+		let_camera_through()
 
 
 # A jump in the clock puts the light straight there, rather than sweeping round to it.
@@ -221,18 +253,38 @@ func weather(what: String) -> void:
 	Session.state.forced_weather = {"what": what, "from": 0.0, "day": Session.state.day}
 
 
+# Takes everyone, the camera too, to town or the mine. Spots there, for look and mate, are in the place's own cells. Call it
+# before either.
+func go(to: String) -> void:
+	var world: Homestead = Session.world
+	for name: String in [Session.me] + MATES:
+		if to == Mine.IN_MINE:
+			world.digging.send_in(name)
+		else:
+			world.taxi.send_in(name)
+	# The game draws the place as it hears the camera's there.
+	Session.step(0.0)
+
+
 # Puts a mate there, facing that way, holding and doing that, and keeps them so until asked again.
 func mate(name: String, spot: Vector2, facing: float, held: String, work: String) -> void:
+	if not work in Messages.WORK:
+		push_error("The trailer has %s at \"%s\", which players are never seen doing" % [name, work])
+	spot = Places.to_sim(main.folks.place, spot)
 	Session.world.stand(name, spot)
 	_poses[name] = {"position": spot, "facing": facing, "held": held, "work": work}
 	Session.player_moved.emit(name, _poses[name])
 
 
-# A build, finished, as the kits put them. Gives its id.
+# A build, finished, as the kits put them. Gives its id. It asks the game's own rules first, so nothing's filmed that a player couldn't
+# build: one that can't go there is an error, which stops the film.
 func put(what: String, cell: Vector2i, build_turn := 0) -> int:
 	var build := {"what": what, "cell": cell, "turn": build_turn, "left": 0}
 	if Things.BUILDS[what].has("slots"):
 		build.slots = Bag.empty(Things.BUILDS[what].slots)
+	var why := Homestead.why_not_there(Session.state, build, [])
+	if why != "":
+		push_error("The trailer can't put a %s at %s: %s" % [what, cell, why])
 	var id: int = Session.state.next_id
 	Session.world.change({"do": "build", "id": id, "build": build})
 	return id

@@ -16,7 +16,7 @@ RAW = HERE / "raw"
 SITE = HERE.parent
 SHOTS = SITE / "public" / "shots"
 ICONS = HERE.parent.parent / "docs" / "branding" / "steam" / "icons"
-PLAYED = {"clearing": "clearing_5", "stall": "stall_8", "first-dusk": "first_dusk_7", "open": "days_17", "rush": "rush_5", "storm": "storm_4"}
+PLAYED = {"clearing": "clearing_2", "walls": "walls_5", "bakery": "bakery_2", "mine": "mine_3", "rush": "rush_kitchen_4", "open": "rush_deck_3"}
 
 
 def road():
@@ -80,8 +80,10 @@ def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     for name, raw in PLAYED.items():
         Image.open(RAW / f"stop_{raw}.png").convert("RGB").save(SHOTS / f"{name}.webp", lossless=True, quality=100, method=6)
-    road()
-    grass()
+    # The first trailer's scenes that these were made from are gone, so they stay as they were made.
+    if (RAW / "stop_days_12.png").exists() and (RAW / "stop_stall_8.png").exists():
+        road()
+        grass()
     app = SITE / "app"
     app.mkdir(exist_ok=True)
     look.scene(600, 315, 60).resize((1200, 630), Image.NEAREST).save(SITE / "public" / "share.png", optimize=True)
