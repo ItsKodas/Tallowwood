@@ -4,11 +4,14 @@ extends RefCounted
 # Rows of slots, for hotbars and storage alike. A slot is null or {item, count}, and food has its age too: see stamp_of. Nothing
 # here ever loses or makes goods.
 
-# What says how old food is.
-const STAMP := ["day", "off", "at", "hot", Ages.HOME]
+# What says how old food is, and whose (see Whose).
+const STAMP := ["day", "off", "at", "hot", Ages.HOME, "by"]
 # Lots in a stack with less of their time than this between them, as a share of it, are as old as each other.
 const NEAR := 0.02
 const MOST_LOTS := 8
+# With too many lots, two of one maker's this near go together before anyone's name is lost, but no further apart, or their fresh
+# food would go off early.
+const JOINS := 0.15
 
 
 static func empty(slots: int) -> Array:
@@ -40,7 +43,7 @@ static func is_empty(slots: Array) -> bool:
 	return slots.all(func(slot): return slot == null)
 
 
-# The slot's day, off, at, hot and home, and nothing else, but for its lots: food of different ages stacks together, and each
+# The slot's day, off, at, hot, home and by, and nothing else, but for its lots: food of different ages stacks together, and each
 # lot in a stack keeps its own age. A slot's own stamp is the lot that goes off first, and more is the rest of them,
 # [{count, ...stamp}], soonest first. A stamp of more than one lot has lots, all of them like that, in the order they go.
 static func stamp_of(slot: Dictionary) -> Dictionary:
@@ -109,8 +112,9 @@ static func past(like: Dictionary, many: int) -> Dictionary:
 	return like_of(left if not left.is_empty() else like.lots.slice(-1))
 
 
-# A slot like this one but holding these lots, or null with none. Lots about as old as each other are put together, going by the
-# older, and there are never more than MOST_LOTS.
+# A slot like this one but holding these lots, or null with none. One maker's lots about as old as each other are put together,
+# going by the older, and nobody's with someone else's. There are never more than MOST_LOTS: past that the nearest two go together,
+# and if they're two makers' it's nobody's, never the wrong one's.
 static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	var count := _sum(lots)
 	if count <= 0:
@@ -120,17 +124,21 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	sorted.sort_custom(func(a, b): return Ages.goes_before(item, a, b))
 	var kept: Array[Dictionary] = []
 	for lot: Dictionary in sorted:
-		if not kept.is_empty() and (Dishes.is_hot(item) or Ages.gap(item, kept[-1], lot) <= NEAR):
-			kept[-1] = _together(kept[-1], lot)
+		var same := -1
+		for i in range(kept.size() - 1, -1, -1):
+			if kept[i].get("by", "") == lot.get("by", ""):
+				same = i
+				break
+		if same >= 0 and (Dishes.is_hot(item) or Ages.gap(item, kept[same], lot) <= NEAR):
+			kept[same] = _together(kept[same], lot)
 		else:
 			kept.append(lot)
 	while kept.size() > MOST_LOTS:
-		var closest := 1
-		for i in range(2, kept.size()):
-			if Ages.gap(item, kept[i - 1], kept[i]) < Ages.gap(item, kept[closest - 1], kept[closest]):
-				closest = i
-		kept[closest - 1] = _together(kept[closest - 1], kept[closest])
-		kept.remove_at(closest)
+		var two := _nearest_two(item, kept, true)
+		if two.is_empty():
+			two = _nearest_two(item, kept, false)
+		kept[two[0]] = _together(kept[two[0]], kept[two[1]])
+		kept.remove_at(two[1])
 	var out: Dictionary = slot.duplicate()
 	for key in STAMP + ["more"]:
 		out.erase(key)
@@ -141,11 +149,32 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	return out
 
 
+# Which two of these lots, soonest first, are nearest in age: [the sooner, the later]. With is_ones, only two of one maker's within
+# JOINS, no name being a maker too, or [].
+static func _nearest_two(item: String, lots: Array, is_ones: bool) -> Array:
+	var out := []
+	var least := JOINS if is_ones else INF
+	for a in lots.size() - 1:
+		for b in range(a + 1, lots.size()) if is_ones else [a + 1]:
+			if is_ones and lots[a].get("by", "") != lots[b].get("by", ""):
+				continue
+			var gap := Ages.gap(item, lots[a], lots[b])
+			if gap <= least and (out.is_empty() or gap < least):
+				least = gap
+				out = [a, b]
+			if is_ones:
+				break
+	return out
+
+
 # Two lots as one, a being the sooner to go off. It goes by a's time and the place that's for: b's could be for somewhere else.
+# Two makers' together is nobody's.
 static func _together(a: Dictionary, b: Dictionary) -> Dictionary:
 	var out := (_own_stamp(b) if b.has("off") and not a.has("off") else _own_stamp(a)).merged({"count": a.count + b.count})
 	if a.has("day") or b.has("day"):
 		out["day"] = mini(Ages.day_of(a), Ages.day_of(b))
+	if a.get("by", "") != b.get("by", ""):
+		out.erase("by")
 	return out
 
 
@@ -271,6 +300,64 @@ static func take_alike(slots: Array, item: String, many: int, took: Array, like:
 		took.append_array(got)
 		taken += _sum(got)
 	return taken
+
+
+# Whose food could go next: each maker of what's as fresh as the soonest to go, "" being nobody known, the soonest first.
+static func makers(slots: Array, item: String) -> Array:
+	var out := []
+	for lot: Dictionary in _going_next(slots, item):
+		var by: String = lot.get("by", "")
+		if not by in out:
+			out.append(by)
+	return out
+
+
+# As take, but only this maker's, and only of what makers counts.
+static func take_by(slots: Array, item: String, by: String, many: int, took: Array) -> int:
+	var taken := 0
+	var next := _going_next(slots, item)
+	# The last slots go down first, as in take.
+	next.sort_custom(func(a, b): return a.slot > b.slot or a.slot == b.slot and a.lot > b.lot)
+	for one: Dictionary in next:
+		if taken >= many or one.get("by", "") != by:
+			continue
+		var lots := lots_of(slots[one.slot])
+		var got := mini(many - taken, one.count)
+		took.append(lots[one.lot].merged({"count": got}, true))
+		lots[one.lot] = lots[one.lot].merged({"count": one.count - got}, true)
+		slots[one.slot] = with_lots(slots[one.slot], lots.filter(func(lot): return lot.count > 0))
+		taken += got
+	return taken
+
+
+# As take, but with more than one maker's as fresh as each other, first is given all of theirs (as makers has them) and says whose
+# goes. With no first, or one maker, it's take.
+static func take_fairly(slots: Array, item: String, many: int, took: Array, first := Callable()) -> int:
+	var taken := 0
+	while taken < many and Ages.is_food(item) and first.is_valid():
+		var all := makers(slots, item)
+		if all.size() < 2:
+			break
+		taken += take_by(slots, item, first.call(all), many - taken, took)
+	return taken + take(slots, item, many - taken, took)
+
+
+# The lots as fresh as the soonest to go, soonest first, as {slot, lot, ...lot}: which slot, and which of its lots. Of hot food,
+# only from stacks still hot.
+static func _going_next(slots: Array, item: String) -> Array:
+	var best := soonest(slots, item)
+	if best < 0:
+		return []
+	var out := []
+	for i in slots.size():
+		if slots[i] == null or slots[i].item != item or Dishes.is_hot(item) and not Hot.slot_is_hot(slots[i]):
+			continue
+		var lots := lots_of(slots[i])
+		for n in lots.size():
+			if Ages.as_fresh(item, slots[best], lots[n]):
+				out.append(lots[n].merged({"slot": i, "lot": n}))
+	out.sort_custom(func(a, b): return Ages.goes_before(item, a, b))
+	return out
 
 
 # The slot with the item that goes off soonest, the last of any alike, or -1. Of hot food, only a stack that's still hot.

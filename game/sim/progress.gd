@@ -105,7 +105,8 @@ func meet(name: String, player: String, is_host := false, key := "") -> void:
 		said.from = was
 	elif not state.spent.has(player):
 		said.spent = 0 if person.get("old_crew", false) else Unlocks.earned(state) - Unlocks.newcomer_balance(state)
-	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host:
+	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host \
+			or state.get("played_as", {}).get(player) != name:
 		home.change(said)
 	_see()
 
