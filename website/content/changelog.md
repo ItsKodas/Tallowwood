@@ -937,7 +937,7 @@ The first release. It's an early look at the start of the game, so there's nothi
 1. Change `config/version` in `project.godot`. The last number goes up for fixes, and the middle one for anything new.
 2. Add what changed to the top of this list.
 3. If this is a fresh copy, get it ready: `godot --headless --path . --import`
-4. Run the tests: `godot --headless --path . -s tests/run.gd`
+4. Run the tests: `godot --headless --path . -s tests/all.gd`
 5. Build it, in PowerShell: `.\tools\build.ps1`. It makes `dist/Tallowwood/`, which is the folder people play from, checks
    nothing's missing, and zips it as `dist/Tallowwood-<version>-windows.zip`. In the folder are `Tallowwood.exe`,
    `Tallowwood.pck`, `music`, `sounds`, `GODOT-LICENSE.txt` and Steam's two files:
