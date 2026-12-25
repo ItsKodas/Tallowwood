@@ -344,8 +344,8 @@ func _ready() -> void:
 	tray.piece_picked.connect(build_mode.pick.bind(true))
 	# A chip clicked for the shape I'm drawing changes it in my hand as well, as Tab does.
 	tray.kind_chosen.connect(func(piece: String):
-		if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).has(piece):
-			hands.swap_piece(piece))
+		if hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(hands.what).has(piece):
+			hands.swap_kind(piece))
 	tray.tool_picked.connect(build_mode.pick_tool)
 	tray.top_down_pressed.connect(build_mode.toggle_top_down)
 	tray.follow_toggled.connect(build_mode.set_follow)
@@ -3680,7 +3680,7 @@ func _holding() -> String:
 func _placing_keys() -> Array:
 	if hands.mode == Hands.DRAWING and hands.what == "door":
 		return [Keys.part("turn"), {"words": "Opens another way"}]
-	if hands.mode == Hands.DRAWING and PieceKinds.kinds_of(hands.what).size() > 1:
+	if hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(hands.what).size() > 1:
 		return [Keys.part("next_kind"), {"words": "Kind"}]
 	if not hands.mode in [Hands.PLACING, Hands.MOVING]:
 		return []

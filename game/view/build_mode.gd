@@ -118,8 +118,8 @@ func pick_tool(picked: String) -> void:
 # Something from the tray to place, or a piece of a building to draw.
 func pick(what: String, is_piece: bool) -> void:
 	pick_tool(PLACE)
+	PieceKinds.remember(what)
 	if is_piece:
-		PieceKinds.remember(what)
 		_main.hands.start_drawing(what)
 	elif Strings.is_kind(what):
 		_main.hands.start_hanging(what)
@@ -159,9 +159,9 @@ func hear_key(event: InputEvent) -> void:
 			_main.hands.turn_it()
 	# The next kind of what I'm drawing, even part-way through a drag.
 	elif event.is_action_pressed("next_kind"):
-		if _main.hands.mode == Hands.DRAWING and PieceKinds.kinds_of(_main.hands.what).size() > 1:
+		if _main.hands.mode in [Hands.DRAWING, Hands.PLACING] and PieceKinds.kinds_of(_main.hands.what).size() > 1:
 			var kind := PieceKinds.next(_main.hands.what)
-			_main.hands.swap_piece(kind)
+			_main.hands.swap_kind(kind)
 			_main.tray.choose_kind(kind)
 	elif event.is_action_pressed("place_freely"):
 		if _main.hands.can_tilt():

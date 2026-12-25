@@ -54,9 +54,8 @@ func show_holding(what: String, keys: Array, has: Callable, is_counted := true) 
 		if most >= 0 and is_counted:
 			_make = BuildTray.Tile.CAN_MAKE % most
 			_is_short = most == 0
-		if Things.PIECES.has(what):
-			var kinds := PieceKinds.kinds_of(what)
-			_kinds = kinds if kinds.size() > 1 else []
+		var kinds := PieceKinds.kinds_of(what)
+		_kinds = kinds if kinds.size() > 1 else []
 		# Made once and kept, and the tray has asked for it already, so this is usually only looking it up.
 		_shot = BuildShot.of(what, self)
 	_fit()
