@@ -144,11 +144,11 @@ func test_hot_orders_only_with_hot_food_to_hand_over(t):
 	t.eq(land.traffic._open_counters()[counter], Dishes.COLD, "the cold ones still are")
 	# A hot plate in a player's hands counts, the hotbox empty.
 	land.set_build(box, {"slots": Bag.empty(Things.BUILDS.hotbox.slots)})
-	land.set_person(SAM, {"plates": ["chicken_wings"], "warm": [{"dish": "chicken_wings", "cold_at": Ages.cook_now + 30.0}]})
+	land.set_person(SAM, {"plates": [{"dish": "chicken_wings", "cold_at": Ages.cook_now + 30.0}]})
 	t.ok(land.traffic._open_counters()[counter].has("chicken_wings"), "wings in hand: ordered")
 	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "chips aren't")
 	# Gone cold in their hands, it doesn't.
-	land.set_person(SAM, {"warm": [{"dish": "chicken_wings", "cold_at": Ages.cook_now - 1.0}]})
+	land.set_person(SAM, {"plates": Plates.of(["chicken_wings"], {"cold_at": Ages.cook_now - 1.0})})
 	t.ok(not land.traffic._open_counters()[counter].has("chicken_wings"), "cold wings: not ordered")
 	_reset()
 
@@ -162,8 +162,8 @@ func test_staff_hot_plate_makes_it_orderable(t):
 	var walker := worker("counter", counter)
 	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "nothing hot yet")
 	walker.carries = "hot_chips"
-	walker.warm = {"cold_at": Ages.cook_now + 30.0, "dries": Ages.now + 5.0}
+	walker.plate = {"dish": "hot_chips", "day": Ages.today, "cold_at": Ages.cook_now + 30.0, "dries": Ages.now + 5.0}
 	t.ok(land.traffic._open_counters()[counter].has("hot_chips"), "chips in their hands: ordered")
-	walker.warm = {"cold_at": Ages.cook_now - 1.0, "dries": Ages.now + 5.0}
+	walker.plate = {"dish": "hot_chips", "day": Ages.today, "cold_at": Ages.cook_now - 1.0, "dries": Ages.now + 5.0}
 	t.ok(not land.traffic._open_counters()[counter].has("hot_chips"), "gone cold: not ordered")
 	_reset()

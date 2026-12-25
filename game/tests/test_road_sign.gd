@@ -93,7 +93,7 @@ func test_someone_queueing_is_served_after_closing(t):
 	land.request(SAM, "open_up", {"is_closed": true})
 	drive(Dishes.PATIENCE - 10.0)
 	t.ok(land.state.builds[counter].get("ticket") != null, "still taken")
-	land.set_person(SAM, {"plates": ["garden_salad"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad"])})
 	land._spots[SAM] = Dishes.behind(land.state, land.state.builds[counter])
 	t.eq(land.kitchen.serve(SAM, counter), "", "")
 	drive(20.0)

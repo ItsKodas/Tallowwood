@@ -165,7 +165,7 @@ func test_they_come_back_for_a_customer(t):
 # Kim at the counter with a plate from the fridge that's no longer wanted there.
 func holding_a_plate() -> Dictionary:
 	var walker := worker("counter", counter)
-	walker.merge({"carries": SALAD, "from": fridge, "is_old": false, "dish": SALAD, "counter": counter}, true)
+	walker.merge({"carries": SALAD, "from": fridge, "dish": SALAD, "counter": counter}, true)
 	return walker
 
 

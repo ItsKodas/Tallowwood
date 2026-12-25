@@ -37,8 +37,9 @@ const STILL_ON := 30.0
 # far as there's room for in a tunnel.
 const UP_THE_SCREEN := 30.0
 const ASIDE := 0.21
-# Nearer than this the mouse is on me, and no way to go.
-const ON_ME := 0.35
+# Nearer than this the mouse is on me, and no way to go. It's less than how near I can stand to rock, or a wall I'm right up against
+# couldn't be dug.
+const ON_ME := 0.25
 # Near enough to the middle of a tile, walking on.
 const THERE := 0.07
 # How far the mouse goes before it's been moved, and hasn't only shaken in my hand: a fifth of a tile, about.

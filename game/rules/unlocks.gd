@@ -263,6 +263,7 @@ static func is_item_open(state: Dictionary, item: String) -> bool:
 # A broken save's fields are mended: a broken open list goes, so it's worked out again as for a save from before. A save
 # from before the tree gets one (for_tree).
 static func drop_bad(state: Dictionary) -> void:
+	Whose.drop_bad(state)
 	if state.has("open") and not state.open is Dictionary:
 		state.erase("open")
 	if not is_on(state):
@@ -840,6 +841,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.host_player = change.player
 			if change.has("from"):
 				_move_wallet(to, change.from, change.player)
+			if change.has("whose"):
+				Whose.met(to, change)
 			if change.has("spent"):
 				to.get_or_add("spent", {})[change.player] = change.spent
 		"seen":

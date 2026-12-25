@@ -49,10 +49,10 @@ func test_out_of_a_fridge_it_rots_the_first_night(t):
 func test_plates_in_hands_rot(t):
 	kitchen()
 	Ages.set_clock(land.state)
-	land.set_person(SAM, {"plates": ["garden_salad", "fruit_cup"], "old_plates": ["fruit_cup"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad"]) + Plates.of(["fruit_cup"], {"day": Ages.today - 1})})
 	t.eq(_morning().rotted, 2, "")
 	t.eq(Carry.count(land.state.people[SAM], Ages.ROTTEN), 2, "rotten food in my bag")
-	t.eq([land.state.people[SAM].plates, land.state.people[SAM].old_plates], [[], []], "")
+	t.eq(land.state.people[SAM].plates, [], "")
 	_reset()
 
 
@@ -65,7 +65,7 @@ func test_plates_in_hands_with_a_full_bag_go_at_my_feet(t):
 			if carry[list][i] == null:
 				carry[list][i] = {"item": "stone", "count": Bag.stack_of("stone")}
 	land.set_carried(SAM, carry)
-	land.set_person(SAM, {"plates": ["garden_salad", "garden_salad"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad", "garden_salad"])})
 	land._spots[SAM] = Vector2(21.0, 8.6)
 	t.eq(_morning().rotted, 2, "")
 	t.eq(Carry.count(land.state.people[SAM], Ages.ROTTEN), 0, "no room on me")
@@ -90,7 +90,7 @@ func test_plates_of_someone_away_go_into_storage(t):
 			if carry[list][i] == null:
 				carry[list][i] = {"item": "stone", "count": Bag.stack_of("stone")}
 	land.set_carried(JO, carry)
-	land.set_person(JO, {"plates": ["garden_salad", "fruit_cup"]})
+	land.set_person(JO, {"plates": Plates.of(["garden_salad", "fruit_cup"])})
 	t.eq(_morning().rotted, 2, "")
 	t.eq(Bag.count(land.state.builds[crate].slots, Ages.ROTTEN), 2, "in the crate")
 	t.eq(land.state.people[JO].plates, [], "")
@@ -108,7 +108,7 @@ func test_plates_of_someone_away_with_nowhere_to_go_are_still_counted(t):
 			if carry[list][i] == null:
 				carry[list][i] = {"item": "stone", "count": Bag.stack_of("stone")}
 	land.set_carried(JO, carry)
-	land.set_person(JO, {"plates": ["garden_salad"]})
+	land.set_person(JO, {"plates": Plates.of(["garden_salad"])})
 	t.eq(_morning().rotted, 1, "")
 	t.eq(land.state.people[JO].plates, [], "")
 	_reset()
@@ -120,11 +120,11 @@ func test_oldest_plate_first(t):
 	Ages.set_clock(land.state)
 	land.set_build(fridge, {"slots": _salads([{"item": "garden_salad", "count": 3, "day": 2}, {"item": "garden_salad", "count": 1, "day": 1}])})
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
-	t.eq([land.state.people[SAM].plates, land.state.people[SAM].old_plates], [["garden_salad"], ["garden_salad"]], "day 1's first, and it's old")
+	t.eq(land.state.people[SAM].plates, [{"dish": "garden_salad", "day": 1}], "day 1's first, and it's old")
 	t.eq(Bag.count(land.state.builds[fridge].slots, "garden_salad"), 3, "")
 	t.ok(land.state.builds[fridge].slots.all(func(slot): return slot == null or slot.day == 2), "only day 2's left")
 	t.eq(land.request(SAM, "take_plate", {"id": fridge, "dish": "garden_salad"}), "", "")
-	t.eq(land.state.people[SAM].old_plates, ["garden_salad"], "the next is today's")
+	t.eq(land.state.people[SAM].plates.map(func(plate): return plate.day), [1, 2], "the next is today's")
 	t.eq(land.request(SAM, "put_plates", {"id": fridge}), "", "")
 	var days := {}
 	for slot in land.state.builds[fridge].slots:
@@ -143,9 +143,9 @@ func test_staff_take_the_oldest_plate_first(t):
 	land.set_build(fridge, {"slots": _salads([{"item": "garden_salad", "count": 1, "day": 2}, {"item": "garden_salad", "count": 1, "day": 1}])})
 	var walker := {"name": "Kim", "fridge": fridge, "dish": "garden_salad", "at": Vector2(21.0, 11.5), "facing": 0.0, "carries": "", "wait": 0.0}
 	land.staff._take_plate(walker)
-	t.eq([walker.carries, walker.is_old], ["garden_salad", true], "yesterday's")
+	t.eq([walker.carries, walker.plate.day], ["garden_salad", 1], "yesterday's")
 	land.staff._take_plate(walker)
-	t.eq(walker.is_old, false, "then today's")
+	t.eq(walker.plate.day, 2, "then today's")
 	t.eq(land.state.builds[fridge].has("yesterdays"), false, "")
 	_reset()
 
@@ -191,7 +191,7 @@ func test_an_old_day_without_rotted_loads(t):
 	var save := land.saved()
 	save.today.erase("rotted")
 	land = Homestead.new(save.state, save.today)
-	land.set_person(SAM, {"plates": ["garden_salad"]})
+	land.set_person(SAM, {"plates": Plates.of(["garden_salad"])})
 	t.eq(_morning().rotted, 1, "")
 	_reset()
 

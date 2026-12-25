@@ -423,10 +423,7 @@ static func _can_bring(person: Dictionary) -> bool:
 
 # How many plates of the dish one of us could bring: those in hand, of a hot dish only the hot ones.
 static func in_hand(person: Dictionary, dish: String) -> int:
-	var many: int = person.get("plates", []).count(dish)
-	if Dishes.is_hot(dish):
-		many = mini(many, person.get("warm", []).filter(func(plate): return plate.get("dish", "") == dish and Hot.plate_is_hot(plate)).size())
-	return many
+	return person.get("plates", []).filter(func(plate): return plate.dish == dish and (not Dishes.is_hot(dish) or Hot.plate_is_hot(plate))).size()
 
 
 # F on a customer waiting for food, with their dish in my hands: handed over, paid for, and they eat it. Staff come here too,
@@ -440,41 +437,29 @@ func bring(name: String, id: int) -> String:
 		return Dishes.NOBODY_ORDERED
 	var dish: String = order.dish
 	var is_staff: bool = state.get("staff", {}).has(name)
-	var change := {}
-	var is_home := false
+	var plate := {}
+	# What's left in my hands.
+	var plates := []
 	if is_staff:
 		var walker := home.staff.walker_of(name)
 		if walker.is_empty() or walker.carries != dish:
 			return MealOrders.WRONG_DISH
 		if not Staff.is_servable(walker):
 			return Kitchen.COLD_PLATE
-		is_home = walker.get("is_home", false)
+		plate = Staff.plate_of(walker)
 		walker.carries = ""
-		walker.erase("warm")
+		walker.erase("plate")
 	else:
 		if home.spot_of(name).distance_to(one.at) > Homestead.REACH + Homestead.REACH_SLACK:
 			return Homestead.TOO_FAR
-		var person: Dictionary = state.people[name]
-		var plates: Array = person.get("plates", []).duplicate()
-		if not dish in plates:
+		if not dish in Plates.dishes(state.people[name]):
 			return MealOrders.WRONG_DISH
-		if Dishes.is_hot(dish):
-			# Only a hot one, the one going cold first.
-			var warm: Array = person.get("warm", []).duplicate()
-			var which := Kitchen.soonest_cold(warm, dish)
-			if which == -1:
-				return Kitchen.COLD_PLATE
-			warm.remove_at(which)
-			change["warm"] = warm
-		plates.erase(dish)
-		# Yesterday's goes first.
-		var old: Array = person.get("old_plates", []).duplicate()
-		old.erase(dish)
-		var home_made: Array = person.get("home_plates", []).duplicate()
-		is_home = home_made.has(dish)
-		home_made.erase(dish)
-		change.merge({"plates": plates, "old_plates": old, "home_plates": home_made})
-	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if is_home else 0)
+		plates = state.people[name].plates.duplicate()
+		var which := Plates.next(plates, dish)
+		if which == -1:
+			return Kitchen.COLD_PLATE
+		plate = plates.pop_at(which)
+	var paid := Dishes.price(dish) + (MealOrders.TIP if order.seated else 0) + (Ages.HOME_TIP if Ages.is_home(plate) else 0)
 	if order.seated:
 		home.today.tips = home.today.get("tips", 0) + MealOrders.TIP
 	var line: Dictionary = home.today.sold.get_or_add(dish, {"many": 0, "paid": 0})
@@ -494,10 +479,12 @@ func bring(name: String, id: int) -> String:
 	if home.traffic.has_bought(id):
 		sale.extra = true
 	home.change(sale)
+	# Whoever took the order served them too.
+	home.thanks.sold(id, dish, [plate], [name, took])
 	home.traffic.fed(id)
 	# My plate's gone: a claim of mine on another order of the dish stays only while I hold another (set_person drops it).
 	if not is_staff:
-		home.set_person(name, change)
+		home.set_person(name, {"plates": plates})
 	# Whoever else was bringing it takes theirs to the next order their plate could be for.
 	if other != "" and other != name and state.people.has(other):
 		_claim_next(other, dish, from)
@@ -709,7 +696,7 @@ func _claim_held(orders: Dictionary) -> Dictionary:
 					at[one.id] = one.at
 		var spot := home.spot_of(name)
 		var dishes := {}
-		for dish: String in person.plates:
+		for dish: String in Plates.dishes(person):
 			dishes[dish] = true
 		for dish: String in dishes:
 			var many := in_hand(person, dish)

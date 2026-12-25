@@ -465,11 +465,15 @@ func start_drawing(piece: String) -> void:
 
 
 # Another kind of what I'm drawing, such as stone for timber. Unlike start_drawing this keeps a drag in progress.
-func swap_piece(piece: String) -> void:
-	if mode != DRAWING:
+# A road's kinds swap the same way.
+func swap_kind(kind: String) -> void:
+	if not mode in [DRAWING, PLACING]:
 		return
-	drafting.swap(piece)
-	what = piece
+	if mode == DRAWING:
+		drafting.swap(kind)
+	what = kind
+	# A road being dragged out is worked out again as the new kind.
+	_lay_end = Vector2i(-99, -99)
 
 
 func pick_shape(shape: String) -> void:
@@ -834,6 +838,10 @@ func point_out(id: int) -> void:
 
 func why_not_reach(build: Dictionary) -> String:
 	return _why_not_reach(build)
+
+
+func can_point_at(build: Dictionary) -> bool:
+	return _can_point_at(build)
 
 
 func _why_not_reach(build: Dictionary) -> String:

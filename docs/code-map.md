@@ -54,7 +54,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   takes orders, and `Rest` what makes a good seat. `RestTalk` and `TalkLines` are what travellers say.
 - **Food.** `Dishes` is every dish, and where it's made (a prep table or a fryer). `Frying`, `Baking` and `Pastries` work out how a batch is going from
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
-  `Bin` what's thrown out.
+  `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
+  `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
+- **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
+  knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
+  `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.
+  `state.played_as` is the character each player played last, and `state.was_player` leads ids that have changed to the
+  ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
+  one name.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
   have one.
@@ -89,7 +96,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   - Building: `Carpentry`, `Shifts` (planned moves) and `Zoning`.
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
-    `Ageing`.
+    `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
+    thanks by name, taking turns.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
   - The phone and town: `Phone`, `Orders`, `Taxi`, `TownTrade` and `Finding` (whoever's still out at 3 am is found and
@@ -128,6 +136,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
+- `ServePulse` is the warm edge that breathes round what takes the food in my hands: the counter or bell it's ordered at, or whoever's
+  waiting for it. `ServePulse.wanted()` says which, by the host's own rule for a plate (`Service.in_hand`), so a new way to hand food
+  over goes in there too. It's drawn by `serve_fill.gdshader` and `serve_edge.gdshader`, put over the thing's own shapes.
 - `BigMap` (`screen/`) is the map on M, at the stop, in town and in the mine. At the stop and in town it's the world
   itself: `PixelScreen.look_from_above()` points the game's camera straight down, and `Main._show_for_map()` has it a
   clear midday with the roofs on or off. All of that is worked out from `map.shows_world()` every frame and at once on
@@ -212,6 +223,7 @@ own unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
+`PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
 
