@@ -55,7 +55,7 @@ static func boards(on: Blocks, side: float, low: float, high: float, version: in
 			on.face([Vector3(part[0], bottom + 0.025, side * LOW_OUT), Vector3(part[1], bottom + 0.025, side * LOW_OUT), Vector3(part[1], bottom + 0.025, 0.0), Vector3(part[0], bottom + 0.025, 0.0)],
 				Vector3.DOWN, color.darkened(0.45))
 	if low < 0.1:
-		_strip(on, side, 0.04, ROWS[0], LOW_OUT - 0.02, LOG.darkened(0.35))
+		_strip(on, side, 0.04, ROWS[0], LOW_OUT, LOG.darkened(0.35))
 
 
 # The inside of a wall, with a skirting board along the bottom.
@@ -85,8 +85,8 @@ static func _parts(row: int, version: int, face: int) -> Array:
 
 
 static func _strip(on: Blocks, side: float, low: float, high: float, out: float, color: Color) -> void:
-	on.face([Vector3(-0.5, low, side * LOW_OUT), Vector3(0.5, low, side * LOW_OUT), Vector3(0.5, high, side * LOW_OUT), Vector3(-0.5, high, side * LOW_OUT)], Vector3(0.0, 0.0, side), color)
-	on.face([Vector3(-0.5, high, side * LOW_OUT), Vector3(0.5, high, side * LOW_OUT), Vector3(0.5, high, 0.0), Vector3(-0.5, high, 0.0)], Vector3.UP, color.lightened(0.08))
+	on.face([Vector3(-0.5, low, side * out), Vector3(0.5, low, side * out), Vector3(0.5, high, side * out), Vector3(-0.5, high, side * out)], Vector3(0.0, 0.0, side), color)
+	on.face([Vector3(-0.5, high, side * out), Vector3(0.5, high, side * out), Vector3(0.5, high, 0.0), Vector3(-0.5, high, 0.0)], Vector3.UP, color.lightened(0.08))
 
 
 static func cap(on: Blocks, high: float) -> void:

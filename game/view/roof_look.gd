@@ -10,8 +10,9 @@ extends RefCounted
 const COLORS := {"planks": Color("a07d6b"), "bricks": Color("b5583f")}
 # Copper by how old it looks, as Roofs.age has it: bright, brown, brown going green, and green.
 const COPPERS := [Color("ee8a52"), Color("93704f"), Color("8f9470"), Color("60af90")]
-# Its lowest edge clears the top of the walls.
-const BASE := PieceLook.HIGH + 0.11
+# How high it is over the middle of the walls round the outside. It keeps falling past them, so any lower and the tops of corner posts
+# come up through it.
+const BASE := PieceLook.HIGH + 0.17
 const HALF := 0.5
 const QUARTER := 0.25
 # Where each tile's cut for the bits past the walls: how far they stick out, from either side of it, and the middle.
