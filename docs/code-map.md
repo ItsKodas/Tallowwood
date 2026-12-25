@@ -54,7 +54,12 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   takes orders, and `Rest` what makes a good seat. `RestTalk` and `TalkLines` are what travellers say.
 - **Food.** `Dishes` is every dish, and where it's made (a prep table or a fryer). `Frying`, `Baking` and `Pastries` work out how a batch is going from
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
-  `Bin` what's thrown out.
+  `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
+  `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
+- **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
+  knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. `state.played_as` is the
+  character each player played last, and `state.was_player` leads ids that have changed to the ones they are now. It
+  also has what drivers say to thank someone. Two makers' food never becomes one lot under one name.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that
   have one.
@@ -89,7 +94,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   - Building: `Carpentry`, `Shifts` (planned moves) and `Zoning`.
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
-    `Ageing`.
+    `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
+    thanks by name, taking turns.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.
   - The phone and town: `Phone`, `Orders`, `Taxi`, `TownTrade` and `Finding` (whoever's still out at 3 am is found and

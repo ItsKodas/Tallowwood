@@ -120,6 +120,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to.
 - **Iron and The Rust:** iron further into the mine, a forge to make an iron pickaxe, and harder red rock past that with coal in it. Landings and an ore cart save the walk.
 - **Water:** one tank, underground pipes to taps and sprinklers, and rain that runs off roofs into gutters.
+- **They know who did it:** food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 
 ---
 
@@ -127,7 +128,7 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md) and not built yet. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its first step is built: drivers know who made what they bought. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
@@ -185,7 +186,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Not built yet |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first of its steps is built. Next, faces who come back |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |
