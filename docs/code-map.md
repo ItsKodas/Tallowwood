@@ -215,6 +215,7 @@ own unfinished plans back on your jobs.
 
 **2. Picking.** `Main` connects the tray's signals to `BuildMode`, so a tray card calls `BuildMode.pick(what, is_piece)`.
 That calls `hands.start_placing(what)`, `start_drawing()` for walls and floors, or `start_hanging()` for string lights.
+`PieceKinds` says what shares a card: each wall, floor and window shape, and gravel and asphalt roads. Tab goes to the next kind.
 With nothing picked from the tray, a click selects instead (`Hands._step_select()`). A drag from something built, or from
 what's selected, plans a move, and a drag from the ground, a floor or a path selects a box. Shift always draws a box.
 

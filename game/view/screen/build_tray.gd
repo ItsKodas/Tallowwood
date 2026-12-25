@@ -259,9 +259,16 @@ static func _whats(name: String) -> Array:
 	return Things.builds_in(name)
 
 
-# [what, Unlocks.OPEN, NEXT or LATER] for each card a tab shows.
+# [what, Unlocks.OPEN, NEXT or LATER] for each card a tab shows. Roads that are open share one.
 static func listed(name: String) -> Array:
-	return Unlocks.listed(Session.state, _whats(name))
+	var out := Unlocks.listed(Session.state, _whats(name))
+	var roads := PieceKinds.open_roads()
+	if roads.size() > 1:
+		out = out.filter(func(card): return not card[0] in roads.slice(1))
+		for card in out:
+			if card[0] == roads[0]:
+				card[0] = PieceKinds.picked_road()
+	return out
 
 
 # The tab something's in.
@@ -380,7 +387,8 @@ func open_category(name: String) -> void:
 		if name == BUILDINGS:
 			tile = Tile.new(what, BuildShot.of(what, _shots), piece_picked.emit, PieceKinds.kinds_of(what), _chip_clicked, func(kind: String): return BuildShot.of(kind, _shots))
 		else:
-			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit)
+			var kinds := PieceKinds.kinds_of(what)
+			tile = Tile.new(what, BuildShot.of(what, _shots), picked.emit, kinds if kinds.size() > 1 else [], _chip_clicked, func(kind: String): return BuildShot.of(kind, _shots))
 		tile.lock = shown[1]
 		tile.on_tree = tree_asked.emit
 		tile.refresh(_has)
@@ -473,6 +481,7 @@ class Tile:
 	const TIMBER := Color("b07a45")
 	const STONE := Color("9a9aa0")
 	const PANE := Color("a8dcf0")
+	const ROADS := {Parking.DRIVEWAY: BuildLook.ROAD_GRAVEL, Parking.ASPHALT: BuildLook.ROAD_TAR}
 	const SEE_TREE := " Click to see it in Research."
 	const LATER_TIP := "Something for later in this chapter"
 	# What's not open yet is drawn this dark.
@@ -527,7 +536,7 @@ class Tile:
 
 	# What the card is called: its shape, or the one thing it builds.
 	func title() -> String:
-		return PieceKinds.shape_name(what) if not kinds.is_empty() else kind().name
+		return PieceKinds.card_name(what) if not kinds.is_empty() else kind().name
 
 	func set_kind(piece: String) -> void:
 		what = piece
@@ -732,7 +741,7 @@ class Tile:
 	func _get_tooltip(at_position: Vector2) -> String:
 		var chip := _chip_at(at_position)
 		if chip >= 0:
-			return Things.PIECES[kinds[chip]].name
+			return Unlocks.thing_name(kinds[chip])
 		return tooltip_text
 
 	func _make_custom_tooltip(for_text: String) -> Object:
@@ -774,13 +783,13 @@ class Tile:
 			_draw_part(part, Vector2(x, below + line * _name_rows() + _chips_height()), Chunky.FAINT if disabled else SHORT if part.is_short else ENOUGH)
 			x += wide.x + PARTS_GAP
 
-	# A swatch of what the kind is made of, with a pane of glass in it for the glass ones. The picked one has a bright edge.
+	# A swatch of what the kind is made of or looks like, with a pane of glass in it for the glass ones. The picked one has a bright edge.
 	func _draw_chip(i: int) -> void:
 		Tile.draw_chip(self, chip_rect(i), kinds[i], kinds[i] == what, disabled)
 
 	# Also drawn on the holding card.
 	static func draw_chip(canvas: Control, box: Rect2, kind: String, is_picked: bool, is_dim: bool) -> void:
-		var fill := STONE if kind.begins_with("stone") else TIMBER
+		var fill: Color = ROADS.get(kind, STONE if kind.begins_with("stone") else TIMBER)
 		Brush.new(canvas).box(box, fill.darkened(0.5) if is_dim else fill, Brush.LIGHT if is_picked else PlainLook.FAINT.darkened(0.4))
 		if kind.contains("glass"):
 			var pane := PANE.darkened(0.5) if is_dim else PANE
