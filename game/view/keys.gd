@@ -20,7 +20,7 @@ const ACTIONS := [
 	{"id": "use_facing", "group": "Hands", "name": "Use facing", "tip": "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby", "keys": [{"key": KEY_F}], "heard": [ON_FOOT]},
 	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Tap {place_freely} to put comforts off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
 	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Tap it to put comforts, like benches, off the grid, and again to line them up", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
-	{"id": "eat", "group": "Hands", "name": "Eat or drink", "tip": "Eat the food you've picked on the hotbar or the plate in your hands, or have a drink at a water tank or tap", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
+	{"id": "eat", "group": "Hands", "name": "Eat or drink", "tip": "Eat the food you've picked on the hotbar or the plate in your hands, or have a drink at a tap or a sink, or out of your water bottle", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
 	{"id": "stop", "group": "Hands", "name": "Stop", "tip": "Stop what you're doing", "keys": [{"key": KEY_X}], "heard": [ON_FOOT]},
 	{"id": "private_seat", "group": "Hands", "name": "Let visitors sit here", "tip": "Let visitors sit on a seat, or keep it for you", "keys": [{"key": KEY_G}], "heard": [ON_FOOT]},
 	{"id": "expressions", "group": "Hands", "name": "Expressions", "tip": "Hold it to pick an expression to show", "keys": [{"mouse": MOUSE_BUTTON_MIDDLE}], "heard": [ON_FOOT, BUILD]},

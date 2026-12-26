@@ -32,12 +32,12 @@ static func worth(item: String, many: int) -> int:
 	return roundi(each * many)
 
 
-# Whether it asks first: tools, anything metal, benches, a flashlight and Bert's finds always, as they've no price or there's
+# Whether it asks first: tools, anything metal, benches, a flashlight, a water bottle and Bert's finds always, as they've no price or there's
 # only one about, and anything else once there's enough of it.
 static func is_dear(item: String, many: int) -> bool:
 	if item in PLENTY or Ages.is_waste(item):
 		return false
-	return Things.is_a_tool(item) or item in Things.METAL or item in Things.FUEL or item in Things.MOULDS or item in Things.ROUGH or item in Things.OFF_HAND \
+	return Things.is_kept_on(item) or item in Things.METAL or item in Things.FUEL or item in Things.MOULDS or item in Things.ROUGH \
 		or Things.BUILDS.has(item) and Things.BUILDS[item].has("cost") or item.begins_with("find_") or worth(item, many) >= ASK_FROM
 
 

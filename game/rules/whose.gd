@@ -12,7 +12,7 @@ const STAFF := "staff:"
 
 # What drivers say to thank someone, {by} being their name. made and grew are about them and the ones with _self are to them, when
 # it's them who handed it over. ripper's for the best there is (Trades), one is for a single thing that isn't hot, warm for what's hot or just baked, lots for more than one,
-# and fresh for a crop just picked. served is to whoever handed it over, and took about whoever took the order. The last are for
+# and fresh for a crop just picked. taught is about who staff learnt a dish from, served is to whoever handed it over, and took about whoever took the order. The last are for
 # seats they built, with seat for any of those.
 const LINES := {
 	"made": ["This is {by}'s work, isn't it? Beauty.", "Tell {by} good on 'em.", "{by} made this? Good stuff.", "Compliments to {by}, eh?", "{by}'s been busy. Beauty.", "You can tell when {by}'s made something.", "Someone give {by} a medal.", "{by} knows what's what.", "Is this {by}'s? Thought so.", "Tell {by} it was worth the drive."],
@@ -46,6 +46,9 @@ const LINES := {
 	# A thunder egg out of the mine.
 	"dug": ["{by} crack this one open? Beauty.", "{by} found this down the mine? Good on 'em."],
 	"dug_self": ["You crack this one open, {by}? Beauty.", "Found this down the mine, did you, {by}? Good on you."],
+	# To a Good one an Old hand on staff made (Skills), about a player who's shown how.
+	"taught": ["That's how {by} does it.", "Tastes like one of {by}'s. Beauty.", "{by} showed them how to make this? Good on 'em.", "Just how {by} makes it. Lovely."],
+	"taught_self": ["That's how you do it, {by}.", "Tastes like one of yours, {by}. Beauty.", "You showed them how to make this, {by}? Good on you.", "Just how you make it, {by}. Lovely."],
 	"served": ["Cheers, {by}.", "Ta, {by}. You're a legend.", "Thanks, {by}. That'll do me.", "Good on you, {by}.", "You're a champion, {by}.", "Cheers for that, {by}.", "Lovely, {by}. Ta.", "Much appreciated, {by}.", "Just the ticket. Thanks, {by}.", "You're a star, {by}.", "Too good, {by}. Cheers.", "Ta muchly, {by}.", "That's the one. Thanks, {by}.", "Beauty. Ta, {by}.", "You've made my day, {by}.", "Onya, {by}.", "Perfect. Thanks, {by}.", "Bless you, {by}.", "Ripper. Thanks, {by}.", "I owe you one, {by}.", "Spot on, {by}. Cheers.", "You're all right, {by}.", "Thanks a million, {by}.", "{by}, you're a lifesaver.", "Look at that. Thanks, {by}.", "Good as gold, {by}. Ta.", "Cheers, {by}. Have a good one.", "Exactly what I was after. Ta, {by}."],
 	"took": ["{by} took my order. Tell {by} thanks.", "Say thanks to {by} for taking my order.", "{by} got my order spot on. Say thanks.", "Tell {by} the order was perfect.", "{by} looked after me. Pass on my thanks."],
 	"seat": ["Good spot for a feed. Tell {by} thanks.", "Good seat, this. Cheers to {by}.", "{by} built this seat? My back says thanks.", "Nice spot {by} made here."],

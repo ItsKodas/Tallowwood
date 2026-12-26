@@ -705,6 +705,26 @@ static func _make(what: String, joins: int) -> Blocks:
 			blocks.box(Vector3(0.0, 0.57, -0.15), Vector3(0.065, 0.1, 0.06), BRASS.darkened(0.15))
 			blocks.box(Vector3(0.0, 0.69, -0.05), Vector3(0.04, 0.08, 0.04), BRASS.darkened(0.25))
 			blocks.box(Vector3(0.0, 0.73, -0.05), Vector3(0.18, 0.035, 0.05), Color("d94a3d"))
+		"sink":
+			# A timber cupboard with a stone trough let into its top, and a brass tap over it at the back.
+			blocks.box(Vector3(0.0, 0.05, 0.02), Vector3(0.8, 0.1, 0.56), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 0.41, 0.02), Vector3(0.86, 0.62, 0.62), Paint.TIMBER)
+			for x in [-0.21, 0.21]:
+				blocks.box(Vector3(x, 0.4, -0.3), Vector3(0.36, 0.5, 0.02), Paint.CUT_WOOD)
+				blocks.box(Vector3(x * 0.38, 0.5, -0.32), Vector3(0.04, 0.1, 0.03), BRASS.darkened(0.15))
+			var stone: Color = Paint.STONES[1]
+			blocks.box(Vector3(0.0, 0.74, 0.0), Vector3(0.9, 0.06, 0.7), stone.darkened(0.18))
+			blocks.box(Vector3(0.0, 0.79, -0.31), Vector3(0.9, 0.14, 0.08), stone)
+			blocks.box(Vector3(0.0, 0.79, 0.26), Vector3(0.9, 0.14, 0.18), stone)
+			for x in [-0.4, 0.4]:
+				blocks.box(Vector3(x, 0.79, -0.05), Vector3(0.1, 0.14, 0.46), stone)
+			blocks.box(Vector3(0.0, 0.78, -0.05), Vector3(0.7, 0.03, 0.44), GoodsLook.WATER)
+			# The splash board, and the tap with a red handle, as the garden's has.
+			blocks.box(Vector3(0.0, 1.0, 0.33), Vector3(0.9, 0.3, 0.04), Paint.CHINA)
+			blocks.box(Vector3(0.0, 0.98, 0.24), Vector3(0.07, 0.24, 0.07), BRASS)
+			blocks.box(Vector3(0.0, 1.08, 0.12), Vector3(0.07, 0.07, 0.28), BRASS)
+			blocks.box(Vector3(0.0, 1.03, 0.0), Vector3(0.065, 0.1, 0.06), BRASS.darkened(0.15))
+			blocks.box(Vector3(0.0, 1.14, 0.22), Vector3(0.18, 0.04, 0.05), Color("d94a3d"))
 		"sprinkler":
 			# A pipe up from a stone footing, with a brass head that turns and an arm that flicks the water round.
 			blocks.lump(Vector3(0.0, 0.05, 0.0), Vector3(0.3, 0.1, 0.28), Paint.STONES[1], 6)

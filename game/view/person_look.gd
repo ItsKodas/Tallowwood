@@ -242,6 +242,7 @@ const BACK := -0.13
 const MOST_HELD := 6
 const HELD_RADIO := 0.5
 const HELD_BELL := 0.8
+const HELD_BOTTLE := 0.8
 const HELD_DRUM := 0.52
 # A pair's no wider than the arms can hold.
 const HELD_EGG := 0.68
@@ -330,6 +331,11 @@ static func _make_handful(item: String, count: int) -> Mesh:
 			piece = GoodsLook.BELL * HELD_BELL
 			most = 1
 			many = 1
+		Things.BOTTLE:
+			# One in the hands, a little smaller.
+			piece = GoodsLook.BOTTLE * HELD_BOTTLE
+			most = 1
+			many = 1
 		"crockery", "tea_towels":
 			# Held out front, a little smaller, as the bell is.
 			piece = (GoodsLook.CROCKERY if item == "crockery" else GoodsLook.TEA_TOWELS) * HELD_BELL
@@ -378,6 +384,8 @@ static func _make_handful(item: String, count: int) -> Mesh:
 					TownThingsLook.valve_radio(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_RADIO, Basis(Vector3.UP, PI))
 				"bell":
 					GoodsLook.bell(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL)
+				Things.BOTTLE:
+					GoodsLook.water_bottle(blocks, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BOTTLE)
 				"crockery", "tea_towels":
 					GoodsLook.kitchen_piece(blocks, item, at + Vector3(0.0, -piece.y / 2.0, 0.0), HELD_BELL, Basis(Vector3.UP, PI))
 				_ when item in Things.MOULDS:

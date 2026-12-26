@@ -106,7 +106,7 @@ static func players_of(shopper: Dictionary) -> Dictionary:
 	return out
 
 
-# How good the best thing they had was, whatever went into it. Staff's dishes are plain, and whatever else has nothing to say so is as if it were good.
+# How good the best thing they had was, whatever went into it. Staff's dishes are plain unless they say, and whatever else has nothing to say so is as if it were good.
 static func _best_of(shopper: Dictionary) -> int:
 	var best := 0
 	for one: Dictionary in shopper.get("had", []):

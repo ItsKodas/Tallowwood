@@ -92,7 +92,7 @@ func prep(name: String, id: int, dish: String) -> String:
 	if in_the_way != "":
 		_stop(in_the_way, "")
 	if is_staff:
-		var seconds := Dishes.PREP_SECONDS * Dishes.STAFF_SLOWER
+		var seconds := Skills.makes_in(state.staff[name])
 		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "left": seconds, "of": seconds}})
 	else:
 		home.change({"do": "prepping", "name": name, "job": {"id": id, "dish": dish, "by_hand": true, "took": 0.0, "lot": 1}})
@@ -150,6 +150,11 @@ func _finish(name: String, job: Dictionary) -> void:
 	var left: int = recipe.gives
 	var whose := Trades.mark(home.state, name, Trades.of_item(job.dish), job.get("care", -1.0)) if Trades.of_item(job.dish) != "" else Whose.mark(home.state, name)
 	var like := Ages.stamp(job.dish, "fridge").merged(whose).merged(home.ingredients.marks(took, whose.get("by", ""), recipe.gives))
+	var one: Dictionary = home.state.get("staff", {}).get(name, {}) if Whose.is_staff(whose.get("by", "")) else {}
+	if Skills.makes_good(home.state, one, job.dish):
+		whose.grade = Trades.GOOD
+		like.grade = Trades.GOOD
+	home.staff.did(name, Skills.KITCHEN)
 	if is_home_batch(took):
 		like[Ages.HOME] = true
 	for id in Storing.wanting_first(home.state, fridges(home.state, table), job.dish):
@@ -160,6 +165,8 @@ func _finish(name: String, job: Dictionary) -> void:
 			break
 	home.change({"do": "prepping", "name": name, "job": {}, "why": ""})
 	home.change({"do": "made_dish", "by": name, "id": job.id, "dish": job.dish, "many": recipe.gives, "at": Plot.middle_of(table)}.merged({"grade": whose.grade} if whose.has("grade") else {}))
+	if one.is_empty() and Trades.grade_of(whose) >= Trades.GOOD:
+		home.staff.showed(whose.by, job.dish)
 
 
 # Whether a lot made from what Pockets.take took ({item: records}) is made here: only if it took something that could be made
@@ -436,6 +443,7 @@ func hand_over(name: String, id: int, plate: Dictionary) -> void:
 		again.tip = tip
 	home.change({"do": "sale", "item": dish, "many": 1, "paid": paid, "at": Plot.middle_of(counter), "by": name}.merged(again))
 	home.thanks.sold(who, dish, [plate], [name])
+	home.staff.did(name, Skills.COUNTER)
 	home.traffic.count_fed(who)
 	home.traffic.served(who)
 
@@ -456,6 +464,7 @@ func hand_over_goods(name: String, id: int) -> String:
 	for item in basket:
 		if item != ticket.item:
 			home.sell_goods(item, basket[item], id, name, true, ticket.id)
+	home.staff.did(name, Skills.COUNTER)
 	if home.traffic.adds_meal(ticket.id, id, name, basket):
 		return ""
 	home.set_build(id, {"ticket": null, "served_by": name})

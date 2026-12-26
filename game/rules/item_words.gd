@@ -10,7 +10,7 @@ const NEEDS_WATER := "Water it daily. A dry day sets it back, and %d kill it." %
 const WEARS := "Drag it to your Backpack box to wear it."
 # On a mould that nothing here can use yet, so nobody buys one without knowing.
 const NOT_YET := "No use until your Research gets that far."
-const FILLS := "Fill it at the tank, or at a tap joined to it."
+const FILLS := "Fill it at the tank, or at a tap or a sink joined to it."
 # Words from Things.BUILDS any longer than this go on two lines.
 const LONG := 52
 
@@ -106,6 +106,8 @@ static func _lines(item: String, state: Dictionary, is_better: bool, tier: int) 
 			return ["Hang it in the mine's tunnels.", "Lights %d tiles around it, and never goes out." % int(Lanterns.REACH), "Stand by it to clear your head after too long in the dark."]
 		Things.HOE:
 			return ["Turns clear ground into soil for seeds."]
+		Things.BOTTLE:
+			return ["Holds %d drinks. One's all you need." % Water.BOTTLE_HOLDS, FILLS, "Have a drink anywhere, even with it in your backpack."]
 		"flashlight":
 			return ["Goes in your Off hand and lights up the dark.", "Finds the crack in a lump of ore, too."]
 		"wheat":

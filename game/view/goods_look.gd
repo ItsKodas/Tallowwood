@@ -115,6 +115,10 @@ static func pile(blocks: Blocks, item: String, count: int, space: AABB) -> void:
 			# One to a slot, as big as fits but no bigger than itself.
 			var fits := minf(minf(across.x / BELL.x, across.y / BELL.y), across.z / BELL.z)
 			bell(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), minf(fits * 0.92, 1.0))
+		Things.BOTTLE:
+			# One to a slot, as big as fits but no bigger than itself.
+			var by := minf(minf(minf(across.x / BOTTLE.x, across.y / BOTTLE.y), across.z / BOTTLE.z) * 0.92, 1.0)
+			water_bottle(blocks, space.position + Vector3(across.x * 0.5, 0.0, across.z * 0.5), by)
 		"crockery", "tea_towels":
 			# One to a slot, as big as fits but no bigger than itself.
 			var most := CROCKERY if item == "crockery" else TEA_TOWELS
@@ -241,6 +245,22 @@ static func watering_can(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis
 	var spout := Vector3(0.0, 0.05, 0.1)
 	round_it.call(spout, 0.3, 0.024, 0.016, metal, lean)
 	round_it.call(spout + lean * Vector3(0.0, 0.29, 0.0), 0.05, 0.018, 0.045, dark, lean)
+
+
+# A glass water bottle with a cork in it and a band of twine to hold it by. Its feet are at foot and it's by times as big. BOTTLE is how
+# big it is at full size.
+const BOTTLE := Vector3(0.2, 0.46, 0.2)
+
+
+static func water_bottle(blocks: Blocks, foot: Vector3, by := 1.0, turn := Basis.IDENTITY) -> void:
+	var round_it := func(up: float, high: float, radius: float, top: float, color: Color) -> void:
+		blocks.tube(foot + turn * (Vector3.UP * up * by), high * by, radius * by, top * by, color, 8, turn)
+	round_it.call(0.0, 0.26, 0.1, 0.1, WATER)
+	round_it.call(0.26, 0.04, 0.1, 0.085, GLASS)
+	round_it.call(0.3, 0.06, 0.085, 0.045, GLASS)
+	round_it.call(0.36, 0.05, 0.045, 0.045, GLASS.darkened(0.12))
+	round_it.call(0.41, 0.05, 0.036, 0.04, Paint.BARK.lightened(0.15))
+	round_it.call(0.12, 0.08, 0.106, 0.106, Paint.CUT_WOOD)
 
 
 # A service bell: a brass dome with a button on top, on a dark wooden base. Bigger than life so it reads, but still small.
