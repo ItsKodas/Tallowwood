@@ -74,8 +74,8 @@ static var STEPS: Array[Dictionary] = [
 	{"id": "fix_shack", "title": "Fix up the old shack", "about": "Someone left a shack by the water tank. Patch it up and it's yours.", "tasks": [
 		{"id": "shack_wood", "words": "Axe more trees, for planks, a fire and a seat", "of": SHACK_WOOD, "mark": {"does": "hit", "wild": ["gum", "wattle", "log"], "with": Things.AXE},
 			"tip": "Hold {use_facing} at the stockpile to drop off what you've got. It all counts."},
-		{"id": "shack_planks", "words": "Press {craft} at the workbench and make planks", "of": Shack.planks(), "item": "planks", "needs": ["shack_wood"], "mark": {"does": "make", "item": "planks"},
-			"tip": "{Ctrl} + click on + adds 10, {Shift} 100. A wood makes %d planks." % Things.RECIPES.planks.gives},
+		{"id": "shack_planks", "words": "Press {craft} at the workbench, queue up planks, then saw them", "of": Shack.planks(), "item": "planks", "needs": ["shack_wood"], "mark": {"does": "make", "item": "planks"},
+			"tip": "{Ctrl} + click on + adds 10, {Shift} 100. A wood makes %d planks. Drag the saw as fast or as slow as you like." % Things.RECIPES.planks.gives},
 		{"id": "shack_floor", "words": "Press {build_mode}, pick Floor, then hold {Shift} and drag over the hole to fill it all at once", "mark": {"does": "mend", "what": "timber_floor"},
 			"tip": "Without {Shift}, it goes down a tile at a time, wherever you drag."},
 		{"id": "shack_walls", "words": "Pick Wall, then hold {Shift} and drag along each gap for a straight line of them", "mark": {"does": "mend", "what": "timber_wall"},
@@ -568,7 +568,7 @@ static func _task_line(state: Dictionary, task: Dictionary, name: String) -> Str
 			return "" if is_done(state, "shack_roof") else ROOF_FIRST
 		"make":
 			if is_being_made(state, mark.item):
-				return ""
+				return _waiting_line(state, mark.item)
 			var short := lacks(state, Things.RECIPES[mark.item].takes)
 			# A counted one says what it takes to make all of them, so it's one trip.
 			if not short.is_empty() and task.has("of"):
@@ -694,7 +694,7 @@ static func _shack_line(state: Dictionary, task: String, name: String) -> String
 	var cost := shack_cost(state, task)
 	var short := lacks(state, cost)
 	if not short.is_empty():
-		return SHORT_OF_PLANKS % _some(short)
+		return _planks_line(state, short)
 	# A floor or wall's paid for a piece at a time, by whoever builds it. The roof's all paid for by one person.
 	return _reach_line(state, cost if task == "shack_roof" else {"planks": Shack.floor_planks() if task == "shack_floor" else Shack.wall_planks()}, name)
 
@@ -720,6 +720,8 @@ static func shack_cost(state: Dictionary, task: String) -> Dictionary:
 
 
 const SHORT_OF_PLANKS := "You need %s. Make planks at the workbench {craft}."
+const PLANKS_COMING := "You need %s. Planks are being made now."
+const NOBODY_ON_IT := "It's queued up. Click the %s to work at it."
 const CLOSED := "We're closed, so nobody buys. Click CLOSED in Business {business}."
 const QUIET := "Not many drive at night. Sleep, and they'll come in the morning."
 
@@ -737,7 +739,15 @@ static func _build_line(state: Dictionary, what: String, name: String) -> String
 	if short.keys() == ["glass"]:
 		return "The glass comes at %s." % GLASS_COMES if is_coming(state, "glass") else "You need a pane of glass. Order it from Bev's {phone}."
 	short.erase("glass")
-	return SHORT_OF_PLANKS % _some(short) if short.has("planks") else "You need %s." % _some(short)
+	return _planks_line(state, short) if short.has("planks") else "You need %s." % _some(short)
+
+
+# What to do about being short of planks and maybe more: make some, or get on with what's queued.
+static func _planks_line(state: Dictionary, short: Dictionary) -> String:
+	if queued_at(state, "planks") == 0:
+		return SHORT_OF_PLANKS % _some(short)
+	var waiting := _waiting_line(state, "planks")
+	return waiting if waiting != "" else PLANKS_COMING % _some(short)
 
 
 # What there isn't enough of, anywhere at the stop: {item: how many more}.
@@ -864,8 +874,10 @@ static func _hand_line(state: Dictionary, items: Array, name: String) -> String:
 		if state.money < least:
 			return "Seeds cost $%d from Dot's, delivered. Sell some wood first: a road sign, an honesty box and a crate." % least
 		return "Nobody here has any seeds. Order some from Dot's {phone}."
-	if not Things.RECIPES.has(items[0]) or is_being_made(state, items[0]):
+	if not Things.RECIPES.has(items[0]):
 		return ""
+	if is_being_made(state, items[0]):
+		return _waiting_line(state, items[0])
 	var at := Things.made_at(items[0])
 	if not _is_built(state, at):
 		return "Nobody here has %s now. It takes %s to make one." % [_a(items[0]), _an(Things.BUILDS[at].name)]
@@ -886,6 +898,20 @@ static func _an(name: String) -> String:
 
 static func is_being_made(state: Dictionary, item: String) -> bool:
 	return state.get("work", {}).values().any(func(work): return work is Dictionary and work.get("jobs", []).any(func(job): return job.item == item))
+
+
+# The bench where some of this is queued and could be got on with, or 0.
+static func queued_at(state: Dictionary, item: String) -> int:
+	for id: Variant in state.get("work", {}):
+		if id is int and state.builds.has(id) and Making.has_work(state, id) and state.work[id].jobs.any(func(job): return job.item == item):
+			return id
+	return 0
+
+
+# When it's queued at a bench with nobody working at it, what to do about it, or "".
+static func _waiting_line(state: Dictionary, item: String) -> String:
+	var bench := queued_at(state, item)
+	return "" if bench == 0 or Benches.is_worked(state, bench) else NOBODY_ON_IT % Things.BUILDS[state.builds[bench].what].name.to_lower()
 
 
 static func _is_dark(state: Dictionary) -> bool:

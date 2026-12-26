@@ -427,6 +427,22 @@ static func rename(state: Dictionary, was: String, to: String) -> void:
 				all[id] = all[id].merged({field: to}, true)
 
 
+# Someone the town only knew by name has an id now, as someone new does just after they arrive (Whose.met). If the town's left that player one this
+# year for somebody else they play, the one it's just left them goes.
+static func met(state: Dictionary, name: String, player: String) -> void:
+	var it := of(state)
+	if it.is_empty() or not it.had.has(name):
+		return
+	var by_name: int = it.had[name]
+	it.had.erase(name)
+	if it.had.get(player, 0) < by_name:
+		it.had[player] = by_name
+		return
+	for id: int in it.presents.keys():
+		if it.presents[id].to == name and it.presents[id].by == "" and it.presents[id].on == int(state.day):
+			it.presents.erase(id)
+
+
 # A player's id is changed on what they've made: see Whose.changed.
 static func changed(state: Dictionary, was: String, player: String) -> void:
 	var it := of(state)

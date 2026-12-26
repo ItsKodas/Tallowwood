@@ -1,8 +1,14 @@
 class_name QueueList
 extends VBoxContainer
 
+# To work at this bench by hand.
+signal goes_to_work(bench: int)
+
+# %s is where, as the heading has it.
+const WORK := "Work %s"
+
 # What's being made, and under it what's next, two to a line. Any of it can go sooner, or be called off.
-# Anything that's made and has nowhere to go is taken away with the button beside the heading, which always has room for it.
+# A bench only gets on with it while somebody's there, so there's a button to go and do it. Anything that's made and has nowhere to go is taken away with the button beside the heading, which always has room for it.
 
 const WIDTH := 236.0
 const ACROSS := 2
@@ -26,12 +32,14 @@ var _shown := []
 var _bar: WorkBar = null
 var _title: PixelLabel
 var _take: ChunkyButton
+var _work_button: ChunkyButton
 # What it's headed. A bench's changes with the bench beside.
 var title := "":
 	set(value):
 		title = value
 		if _title != null and _title.text != value:
 			_title.text = value
+			_work_button.parts = [{"words": WORK % value.to_lower()}]
 
 
 func _init(heading: String) -> void:
@@ -47,7 +55,13 @@ func _init(heading: String) -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title = heading
-	_heading = Chunky.row([_title, _take], HEADING_GAP)
+	# It says which bench, so the title goes while it's here, and nothing under it moves.
+	_work_button = ChunkyButton.new([{"words": WORK % heading.to_lower()}], func(): goes_to_work.emit(bench), true)
+	_work_button.pad = _take.pad
+	_work_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_work_button.tooltip_text = "It only gets done while somebody's there. Working at it is much quicker than standing by"
+	_work_button.visible = false
+	_heading = Chunky.row([_title, _work_button, _take], HEADING_GAP)
 	for part in [_heading, Chunky.stack([_none, _first, _rows], 4)]:
 		add_child(part)
 
@@ -86,6 +100,10 @@ func take_button() -> ChunkyButton:
 	return _take
 
 
+func work_button() -> ChunkyButton:
+	return _work_button
+
+
 func _work() -> Dictionary:
 	return Session.state.work.get(Session.me if bench == 0 else bench, {}) if Session.is_in() else {}
 
@@ -97,6 +115,9 @@ func refresh() -> void:
 	if _take.visible:
 		_show_take(ready)
 	var jobs: Array = work.get("jobs", [])
+	_work_button.visible = bench != 0 and not jobs.is_empty()
+	_title.visible = not _work_button.visible
+	_work_button.disabled = bench == 0 or not Making.has_work(Session.state, bench)
 	var now := jobs.map(func(job): return [job.item, job.many, job.by])
 	_none.visible = jobs.is_empty() and ready.is_empty()
 	if now == _shown:

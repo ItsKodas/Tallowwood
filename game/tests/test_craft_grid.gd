@@ -107,13 +107,13 @@ func test_every_recipe_has_a_square(t):
 		var is_here: bool = Making.is_by_hand(item) or Things.RECIPES[item].get("at", "workbench") == "workbench"
 		t.ok(square.is_visible_in_tree() and square.size.x > 10.0, "%s keeps its room" % item)
 		t.eq(square.is_here, is_here, "%s shows only if it's made here" % item)
-	t.eq(panel.squares.keys().slice(0, 2), ["sticks", "gravel"], "what's made by hand comes first")
+	t.eq(panel.squares.keys().slice(0, 2), ["sticks", "mine_lantern"], "what's made by hand comes first")
 	await _end(tree, started[1], started[2])
 
 
 func test_the_first_pick_is_something_i_can_make(t):
 	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree, [{"item": "stone", "count": 4}], AWAY)
+	var started: Array = await _start(tree, [{"item": "stone", "count": 4}])
 	var panel := await _open(tree, started[1])
 	t.eq(panel.picked, "gravel", "sticks need wood, which I haven't got")
 	panel.pick("sticks")
@@ -323,7 +323,7 @@ func test_nothing_moves(t):
 
 func test_fits_the_smallest_window(t):
 	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}, {"item": "planks", "count": 2}])
+	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}, {"item": "planks", "count": 2}, {"item": "glass", "count": 2}])
 	var land: Homestead = started[0]
 	var main: Main = started[1]
 	main.get_window().size = SMALLEST
@@ -346,7 +346,7 @@ func test_fits_the_smallest_window(t):
 	t.eq(panel.my_queue.get_global_rect().position, queue_at, "but the line's as high")
 	# Everything there can be: both queues full, and both plans' lines.
 	panel.many = 2
-	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
+	for item in ["sticks", "mine_lantern", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
 		panel.pick(item)
 		panel.make_button.pressed.emit()
 	t.eq([land.state.work[SAM].jobs.size(), land.state.work[started[3]].jobs.size()], [Making.HAND_JOBS, Making.BENCH_JOBS], "both queues full")
@@ -471,7 +471,7 @@ func test_more_recipes_still_fit(t):
 		more[item] = {"takes": {"wood": 1, "stone": 1}, "gives": 1, "seconds": 1.0}
 	CraftPanel.recipes = Things.RECIPES.merged(more)
 	var tree: SceneTree = Engine.get_main_loop()
-	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}, {"item": "planks", "count": 99}])
+	var started: Array = await _start(tree, [{"item": "wood", "count": 99}, {"item": "stone", "count": 99}, {"item": "planks", "count": 99}, {"item": "glass", "count": 2}])
 	var land: Homestead = started[0]
 	var main: Main = started[1]
 	main.get_window().size = SMALLEST
@@ -481,7 +481,7 @@ func test_more_recipes_still_fit(t):
 	var panel := await _open(tree, main)
 	t.eq(panel.squares.size(), 14, "")
 	panel.many = 2
-	for item in ["sticks", "gravel", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
+	for item in ["sticks", "mine_lantern", "sticks", "planks", "bricks", "planks", "bricks", "wood", "planks"]:
 		panel.pick(item)
 		panel.make_button.pressed.emit()
 	_tell(land)

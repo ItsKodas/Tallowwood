@@ -52,8 +52,7 @@ static func find(state: Dictionary, only := []) -> Dictionary:
 				lots[dish] = maxi(LOTS, ceili(uses * DAYS - fewest - made))
 	if left.is_empty():
 		return {}
-	while Pages.stacks(_goods(state, lots, left, have)) > Pages.STACKS:
-		lots[_most(lots)] -= 1
+	lots = _as_many(lots, func(some: Dictionary) -> bool: return Pages.stacks(_goods(state, some, left, have)) <= Pages.STACKS)
 	var none := []
 	var few := []
 	for dish: String in left:
@@ -79,25 +78,45 @@ static func find(state: Dictionary, only := []) -> Dictionary:
 
 # {goods, price, makes}, for lots more of each.
 static func _order(state: Dictionary, lots: Dictionary, left: Dictionary, have: Dictionary) -> Dictionary:
-	var all := _priced(state, lots, left, have)
-	var fewer := lots.duplicate()
+	var each := {}
+	for dish: String in lots:
+		each[dish] = _brings_in(state, dish)
+	var all := _priced(state, lots, left, have, each)
 	var out := all
-	while out.price > state.money and fewer.values().any(func(many: int) -> bool: return many > 1):
-		fewer[_most(fewer)] -= 1
-		out = _priced(state, fewer, left, have)
+	if all.price > state.money:
+		out = _priced(state, _as_many(lots, func(some: Dictionary) -> bool: return _priced(state, some, left, have, each).price <= state.money), left, have, each)
 	if out.price > state.money or out.makes <= out.price:
 		out = all
 	return out if out.makes > out.price else {"goods": {}, "price": 0, "makes": 0}
 
 
-static func _priced(state: Dictionary, lots: Dictionary, left: Dictionary, have: Dictionary) -> Dictionary:
+# each is what a lot of each brings in.
+static func _priced(state: Dictionary, lots: Dictionary, left: Dictionary, have: Dictionary, each: Dictionary) -> Dictionary:
 	var goods := _goods(state, lots, left, have)
-	var makes: float = lots.keys().reduce(func(sum: float, dish: String) -> float: return sum + lots[dish] * _brings_in(state, dish), 0.0)
+	var makes: float = lots.keys().reduce(func(sum: float, dish: String) -> float: return sum + lots[dish] * each[dish], 0.0)
 	return {"goods": goods, "price": Pages.price(FROM, goods) + Pages.fee(FROM, Pages.STANDARD), "makes": roundi(makes)}
 
 
-static func _most(lots: Dictionary) -> String:
-	return lots.keys().reduce(func(a: String, b: String) -> String: return b if lots[b] > lots[a] else a)
+# These lots with the biggest cut down till they fit, but always one of each: found by halving, as a big stop's can be hundreds.
+static func _as_many(lots: Dictionary, fits: Callable) -> Dictionary:
+	if lots.is_empty() or fits.call(lots):
+		return lots
+	var least := 1
+	var most: int = lots.values().max()
+	while least < most:
+		var middle := ceili((least + most) / 2.0)
+		if fits.call(_up_to(lots, middle)):
+			least = middle
+		else:
+			most = middle - 1
+	return _up_to(lots, least)
+
+
+static func _up_to(lots: Dictionary, most: int) -> Dictionary:
+	var out := {}
+	for dish: String in lots:
+		out[dish] = mini(lots[dish], most)
+	return out
 
 
 # How many lots of it are made already, cut for the fryer too.

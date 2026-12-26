@@ -10,12 +10,12 @@ const WORDS := {
 	"bringing": "Bringing an order", "telling": "Seeing to an order", "restocking": "Restocking", "tidying": "Tidying up", "binning": "Binning old food",
 	"watering": "Watering", "filling": "Filling their can", "picking": "Picking crops", "storing": "Storing crops",
 	"planting": "Planting", "digging": "Digging", "seeds": "Fetching seeds",
-	"table": "At the prep table", "nothing": "Nothing to do",
+	"table": "At the prep table", "bench": "Working at a bench", "nothing": "Nothing to do",
 }
 # Each of Messages.WORK a player can be at.
 const WORK := {
 	"axe": "Chopping wood", "pickaxe": "Breaking rock", "scythe": "Cutting grass", "hammer": "Building", "hoe": "Digging", "knife": "Making food",
-	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", "mallet": "At the anvil", Messages.THINKS: "Thinking",
+	"mill": "Milling", "mill_back": "Milling", "spanner": "Taking scrap apart", "bellows": "At the furnace", "mallet": "At the anvil", "saw": "Sawing", Messages.THINKS: "Thinking",
 }
 const MAKING := "Making %s"
 const WALKING := "Walking"
@@ -63,6 +63,8 @@ static func _busy_with(state: Dictionary, one: Dictionary, walker: Dictionary) -
 		return "serving"
 	if walker.carries != "" or walker.doing == "fetching":
 		return "serving"
+	if BenchHands.is_at_one(walker):
+		return "bench" if walker.doing == "at_post" else "heading"
 	if one.job != "needed" and walker.doing in ["to_post", "aside"]:
 		return "heading" if walker.doing == "to_post" else "aside"
 	if walker.has("farm") and walker.doing == "farming":
@@ -143,6 +145,9 @@ static func player_words(state: Dictionary, name: String, heard: Dictionary, has
 	var prepping: Dictionary = state.get("prepping", {}).get(name, {})
 	if not prepping.is_empty():
 		return _making(prepping.get("dish", ""))
+	var bench: Dictionary = state.get("work", {}).get(state.get("hands_on", {}).get(name, {}).get("id", 0), {})
+	if not bench.get("jobs", []).is_empty() and state.hands_on[name].piece == Benches.PIECE:
+		return _making(bench.jobs[0].item)
 	var work: String = heard.get("work", "")
 	if WORK.has(work) and work != Messages.THINKS:
 		return WORK[work]

@@ -30,6 +30,9 @@ func _why_not(name: String, id: int, item: String) -> String:
 	if why != "":
 		return why
 	var by := Homestead.hands_on_by(home.state, id)
+	var makes := Benches.working_at(home.state, id).filter(func(one): return one != name)
+	if not makes.is_empty():
+		return Sharpening.ON_IT % makes[0]
 	return Sharpening.ON_IT % by if by not in ["", name] else Sharpening.why_not(home.state.people[name], item)
 
 

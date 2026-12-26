@@ -177,6 +177,7 @@ func test_crafting_moves_the_cost(t):
 	t.eq(land.request(SAM, "make", {"id": bench, "item": "planks", "many": 3}), "", "")
 	t.eq(left("wood") + left("planks"), 500, "nothing's lost while it's on the bench")
 	for i in 200:
+		land.making.benches.staffed(bench, "Pat")
 		land.making.step(0.05)
 	t.eq([left("wood"), left("planks"), carrying("planks")], [200, 300, 6.0], "three of the five")
 

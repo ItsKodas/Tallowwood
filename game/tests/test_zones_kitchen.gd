@@ -339,5 +339,6 @@ func test_a_bench_still_fills_its_own_stockpile_in_a_zone(t):
 	t.eq(land.request(SAM, "make", {"id": bench, "item": "planks", "many": 2}), "", "")
 	t.eq([count(back, "wood"), count(shop, "wood")], [8, 10], "paid from the back store")
 	for i in 100:
+		land.making.benches.staffed(bench, "Pat")
 		land.making.step(0.05)
 	t.eq([count(pile, "planks"), count(shelves, "planks")], [4, 0], "made into its own stockpile, not the nearer shelves")

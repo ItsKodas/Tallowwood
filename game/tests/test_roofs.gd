@@ -343,6 +343,7 @@ func test_a_bench_uses_its_building(t):
 	land.stand(SAM, Vector2(6.5, 6.0))
 	t.eq(land.request(SAM, "make", {"id": bench, "item": "planks", "many": 99}), "", "")
 	for i in 200:
+		land.making.benches.staffed(bench, "Pat")
 		land.making.step(0.05)
 	t.eq([Bag.count(land.state.builds[inside].slots, "wood"), Bag.count(land.state.builds[outside].slots, "wood")], [0, 3], "")
 	t.eq([Bag.count(land.state.builds[inside].slots, "planks"), Bag.count(land.state.builds[outside].slots, "planks")], [6, 0], "and what's made goes back there")
@@ -394,6 +395,7 @@ func test_what_a_bench_makes_goes_to_its_stockpile(t):
 	land.stand(SAM, Vector2(6.5, 6.0))
 	t.eq(land.request(SAM, "make", {"id": land.state.next_id - 1, "item": "planks", "many": 3}), "", "")
 	for i in 100:
+		land.making.benches.staffed(land.state.next_id - 1, "Pat")
 		land.making.step(0.05)
 	t.eq([Bag.count(land.state.builds[inside].slots, "planks"), Bag.count(land.state.builds[pile].slots, "planks")], [1, 6], "")
 

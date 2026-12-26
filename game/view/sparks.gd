@@ -144,6 +144,7 @@ static func glow(color: Color, size: float) -> MeshInstance3D:
 	(out.mesh as QuadMesh).size = Vector2.ONE * size
 	out.material_override = Blocks.keep("glow %s" % color, _glowing.bind(color))
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.layers = 1 << (StopPicture.NOT_AT_MIDDAY - 1)
 	return out
 
 

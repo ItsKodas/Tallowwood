@@ -37,7 +37,8 @@ One bar, 0 to 100. Its **top** can come down too, and shows as a dark end on the
 |---|---|---|
 | Chopping, mining, breaking rocks | 0.40 | about 4 minutes of swinging |
 | Building, taking down, digging beds, the anvil | 0.25 | about 7 minutes |
-| Everything else: farming, cooking, crafting, serving, carrying, walking, planning | nothing | |
+| Working at a bench, from later the same day ([its own design](2026-12-26-bench-work-design.md)) | 0.055 easy, 0.24 steady, 0.96 flat out | about 30, 7 or 2 minutes |
+| Everything else: farming, cooking, making things in your hands, serving, carrying, walking, planning | nothing | |
 
 It's charged by each blow that does something, so a slow swing never costs more and a swing at nothing is free.
 

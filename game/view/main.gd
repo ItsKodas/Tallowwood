@@ -78,6 +78,9 @@ const RIDE_EYE_GLIDES := 10.0
 const CHANGES_GROUND := ["wild", "soil", "garden", "build", "piece"]
 # What changes at the stop and only draws it. While I'm away they wait: it's all drawn again on the way home.
 const STOP_DRAWN := ["wild", "soil", "garden", "no_parking", "in_space", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "hit", "tap", "says", "chat_line"]
+# What changes how the stop looks from above, so the phone's maps take their picture of it again. Soil says so itself as it's
+# drawn, as the rain and a new day change it too. See _keep_stop_picture.
+const IN_PICTURE := ["wild", "soil", "garden", "no_parking", "build", "string", "piece", "plans", "wanted", "roof", "unroof", "rain", "stop_lines", "move_plan"]
 # Seconds that are enough for anything that glides or fades to be done.
 const AT_ONCE := 100.0
 # How long what Wal says on the way stays up: about as long as the ride.
@@ -218,6 +221,8 @@ var _highway := Highway.new()
 var _no_parking := NoParkingLook.new()
 var _hiding: Hiding
 var _sky := SkyLight.new()
+# The stop from above, for the phone's maps to draw on.
+var _stop_picture: StopPicture
 var _land := Land.new()
 # The day the land was last coloured for and the first day it has seasons, how it looks then (see SeasonLook), and its morning mist.
 var _season_of := Vector3i.ZERO
@@ -414,6 +419,9 @@ func _ready() -> void:
 	map.places = folks.all_places
 	map.covers = _boxes_over_map
 	TreeMap.shots = _shots
+	_stop_picture = screen.make_picture()
+	MapView.picture = _stop_picture
+	_fields.dug.connect(func(_soil: Dictionary, _looks: Dictionary): _stop_picture.change())
 	PhonePanel.alerts = alerts
 	alerts.buzzed.connect(func():
 		_sounds.play("buzz")
@@ -625,6 +633,7 @@ func _process(delta: float) -> void:
 		_chop_while_prepping()
 		_turn_mill()
 		_work_metal()
+		_highway.show_makers(Benches.staff_at(state) if is_here else {})
 		mine_hands.step(delta, _pointer, _hands_free())
 		_step_wal(delta)
 		_aim_light(delta)
@@ -752,6 +761,7 @@ func _process(delta: float) -> void:
 	_radios.step(delta, _sounds.ears, not is_here or ride_view.key != "")
 	map.step(delta)
 	screen.is_held = map.holds_still()
+	_keep_stop_picture(delta)
 	_look_at_middle()
 	_sky.show_dome(_my_eyes.is_shown())
 	_show_night()
@@ -1176,10 +1186,7 @@ func empty() -> void:
 	screen.wash(Color(0.0, 0.0, 0.0, 0.0))
 	_mist.visible = false
 	# No lamps, night or season are left behind for the title or the character's screen, which share the shaders.
-	LampList.show([])
-	StringList.show([])
-	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
-	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
+	_no_night()
 
 
 # Wal's cabs where I am, the strip while one waits, and the ride while I'm on the road, whose music is the cab's radio. The
@@ -2059,6 +2066,8 @@ func _on_changed(change: Dictionary) -> void:
 		_mine_news(change)
 		_hill_changed(change)
 		mine_hands.heard(change)
+	if is_here and change.do in IN_PICTURE:
+		_stop_picture.change()
 	# While I'm away, what only draws the stop waits until I'm home (see _draw_stop): each kind in STOP_DRAWN is skipped. Any other
 	# kind below that touches the stop's drawing or its spots checks is_here itself.
 	if is_here or not change.do in STOP_DRAWN or _is_town_talk(change):
@@ -2260,6 +2269,8 @@ func _on_changed(change: Dictionary) -> void:
 					folks.craft(change.by, change.item, Plot.middle_of(Session.state.builds[change.id]))
 			"made":
 				_show_made(change)
+				if panel is BenchStrip:
+					panel.made(change)
 				folks.please(change.who)
 			"oven":
 				folks.reach_for(change.by)
@@ -2576,7 +2587,9 @@ static func floats_of(hit: Dictionary) -> Array:
 
 func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
-		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
+		# The strip shows what I'm making itself.
+		if not (panel is BenchStrip and panel.id == made.who):
+			_overlay.float_more(made.item, made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
 		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop(), true)
 	if made.is_last and made.by == Session.me and made.who is int:
@@ -2646,10 +2659,13 @@ func open_build(id: int, many := Clicks.of_stack(Things.STACK, false)) -> void:
 		_open(paper)
 	elif build.what == Christmas.TREE:
 		_open_presents(id)
-	elif build.what == Sharpening.ANVIL and Sharpening.next_for(Session.state.people[Session.me], _held_item()) != "":
+	elif build.what == Sharpening.ANVIL and _is_for_sharpening(id):
 		_use_anvil(id)
 	elif Things.BUILDS[build.what].get("makes", false):
-		open_crafting(id)
+		if Making.has_work(Session.state, id):
+			open_bench(id)
+		else:
+			open_crafting(id)
 	elif Hands.is_seat(build):
 		sit_on(id, true)
 	elif is_new_box(Session.state, id):
@@ -2972,6 +2988,52 @@ func _keep_phone_map() -> void:
 	looking.has_keys = folks.keys.are_free_but(looking)
 
 
+# The map that's open on the phone, of any of the apps that draw on the stop's picture, or null.
+func _map_on_phone() -> MapView:
+	var out: MapView = _phone_map()
+	if out == null and panel is PhonePanel and panel.parking() != null:
+		out = panel.parking().map
+	return out
+
+
+# The picture of the stop those maps draw on, taken as one opens or is zoomed, and again when something that shows has changed. In town or
+# the mine the stop isn't drawn, so there's none, and they draw their flat plan. It's before _show_night, which puts the lamps back.
+func _keep_stop_picture(delta: float) -> void:
+	var looking := _map_on_phone()
+	if looking == null or not is_at_stop() or _is_drawing_land:
+		_stop_picture.forget()
+		return
+	_stop_picture.until_taken -= delta
+	if _stop_picture.dots != looking.picture_dots() or _stop_picture.until_taken <= 0.0:
+		_take_stop_picture(looking.picture_dots())
+		looking.queue_redraw()
+
+
+# The world's dressed as the M map has it, a clear midday with the roofs off, and with nobody about, as they'd be left standing in the
+# picture. It's put back before anyone sees. Nothing here takes any time, so nothing that's easing along or part way through jumps.
+func _take_stop_picture(dots: int) -> void:
+	var light := _sky.look_midday(_stop_picture.TURN)
+	_houses.open_for_picture()
+	var thin := Blocks.thin
+	Blocks.go_thin([])
+	_land.soak(0.0)
+	_no_night()
+	var shows: Array[Node3D] = [_land, _wild, _fields, _strings, _wishes, _move_looks, _no_parking, _builds, _houses, _sky]
+	var was := {}
+	for part in screen.world.get_children():
+		if part is Node3D and not part is Camera3D and part.visible != (part in shows):
+			was[part] = part.visible
+			part.visible = not part.visible
+	screen.take_from_above(_stop_picture, dots)
+	for part: Node3D in was:
+		part.visible = was[part]
+	Blocks.go_thin(thin)
+	_houses.close_after_picture()
+	_sky.put_back(light)
+	# After the sky, as how much the rain dims goes by its hour.
+	_land.soak(0.0 if map.shows_world() else _weather.ground * _sky.rain_dims())
+
+
 # Everyone here and every staff walker, for the Storage and Farming maps' dots.
 func _storage_spots() -> Array:
 	var out: Array = folks.all_places().values() if is_at_stop() else []
@@ -3014,6 +3076,27 @@ func open_crafting(at := 0) -> void:
 		crafting().pick_for(Session.state.builds[at].what)
 
 
+# Getting on with what's queued at a bench by hand, or the crafting menu when there's no place at it.
+func open_bench(id: int) -> void:
+	var why := Benches.why_not(Session.state, id, Session.me)
+	if why == "" and _is_seated():
+		why = Homestead.GET_UP_FIRST
+	if why != "":
+		around.news.say(why, 4.0)
+		if crafting() == null:
+			open_crafting(id)
+		return
+	_open(BenchStrip.new(id, _sounds.play))
+	if panel is BenchStrip:
+		panel.wants_more.connect(func(): open_crafting(id))
+
+
+# Whether clicking an anvil is to sharpen something: what's queued there comes first, unless the rough tool's in my hand.
+func _is_for_sharpening(id: int) -> bool:
+	var rough := Sharpening.next_for(Session.state.people[Session.me], _held_item())
+	return rough != "" and (rough == _held_item() or not Making.has_work(Session.state, id))
+
+
 # Crafting's only for the stop, and the mine, where it's only by hand: another lantern, say.
 func why_no_crafting() -> String:
 	if not folks.is_away() or mine_hands.is_in():
@@ -3035,6 +3118,7 @@ func _open_menu(with_crafting: bool) -> void:
 		return
 	var me := CharacterPanel.new(folks, hands)
 	me.shows_crafting = with_crafting
+	me.crafting.bench_queue.goes_to_work.connect(open_bench)
 	me.fold_pressed.connect(func(): _open_menu(false) if me.shows_crafting else open_crafting())
 	me.pack_row.drag_started.connect(func(slot): drag.start("pack", me.pack_row, slot))
 	me.pack_row.quick_clicked.connect(func(slot): _send_across("pack", slot))
@@ -3522,7 +3606,7 @@ func close_panel() -> void:
 	if panel is CharacterPanel or panel is StoragePanel or panel is StockpilePanel or panel is BinPanel:
 		drag.settle()
 		drag.targets = _slot_targets()
-	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip:
+	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip or panel is WedgeStrip:
 		panel.put_away()
 	if panel is NadinesPage and talk != null:
 		talk.is_behind = false
@@ -3605,7 +3689,7 @@ func _place_panel() -> void:
 	if panel == null:
 		hud.make_way(0.0)
 		return
-	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip:
+	if panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip:
 		_place_strip()
 		return
 	if panel is CartPanel:
@@ -3701,12 +3785,12 @@ func _place_strip() -> void:
 	if not Session.state.builds.has(panel.id) or Plot.far_from(folks.spot, Plot.area(Session.state.builds[panel.id])) > Homestead.REACH + 0.4:
 		close_panel()
 		return
-	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip else PrepStrip.WIDE)
+	_sit_strip(MillStrip.WIDE if panel is MillStrip else ScrapStrip.WIDE if panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip else PrepStrip.WIDE)
 
 
 # Whether a strip for working by hand is along the bottom, for the news to go over.
 func has_strip() -> bool:
-	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip
+	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is BenchStrip or panel is WedgeStrip
 
 
 # In the ore cart from the one beside me: straight there if there's only one other place, or if a friend's getting in it already. It asks which if there's more, or if
@@ -3806,7 +3890,7 @@ func _turn_mill() -> void:
 		folks.work = ""
 
 
-# While I'm taking scrap apart, working a furnace or tapping at an anvil, my character's at it too, for everyone to see.
+# While I'm taking scrap apart, working a furnace, tapping at an anvil or making something at a bench, my character's at it too, for everyone to see.
 func _work_metal() -> void:
 	var doing := ""
 	if panel is ScrapStrip and panel.is_busy():
@@ -3815,9 +3899,11 @@ func _work_metal() -> void:
 		doing = "bellows"
 	elif panel is AnvilStrip and panel.is_busy():
 		doing = "mallet"
+	elif panel is BenchStrip:
+		doing = panel.doing()
 	if doing != "" and (folks.work == "" or folks.work in Messages.METAL):
 		folks.work = doing
-		folks.pace = METAL_PACE
+		folks.pace = panel.pace() if panel is BenchStrip else METAL_PACE
 	elif doing == "" and folks.work in Messages.METAL:
 		folks.work = ""
 
@@ -3961,10 +4047,10 @@ func _what_now() -> Array:
 			return [{"words": Things.BUILDS[build.what].name + (", empty" if is_empty else "")}, Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Put it all in"}]
 		if build.has("slots"):
 			return [Keys.part("use_facing"), {"words": "Open"}, Keys.part("use_facing", true), {"words": "Take everything" if StoragePanel.is_for_taking(build) else "Put in what matches"}]
-		if build.what == Sharpening.ANVIL and Sharpening.next_for(state.people[Session.me], _held_item()) != "":
+		if build.what == Sharpening.ANVIL and _is_for_sharpening(hands.usable()):
 			return [{"words": Sharpening.words(state, hands.usable(), Session.me, _held_item(), FurnaceStrip.has.bind(build))}]
 		if Things.BUILDS[build.what].get("makes", false):
-			return [{"words": "Click to open"}]
+			return [{"words": "Click to work at it" if Making.has_work(state, hands.usable()) else "Click to open"}]
 		if build.what == "prep_table":
 			return [{"words": "Click to make food"}]
 		if build.what == "hand_mill":
@@ -5191,6 +5277,7 @@ func _show_season() -> void:
 func _put_season(look: Dictionary) -> void:
 	_season = look
 	SeasonLook.show(look)
+	_stop_picture.change()
 	_sky.crisp = look.crisp
 	_sky.rain_lifts = look.rain_lifts
 	_land_sounds.cicadas = look.cicadas
@@ -5422,6 +5509,14 @@ func _show_night() -> void:
 	var taken := _sky.taken() * (open * (minf(ROOM_AT_NIGHT * lerpf(0.75, 1.25, _sky.night_brightness), 1.0) if is_at_stop() else 1.0))
 	RenderingServer.global_shader_parameter_set("night_floor", open * _sky.dark() * SkyLight.NIGHT_FLOOR * lerpf(0.75, 1.25, _sky.night_brightness))
 	RenderingServer.global_shader_parameter_set("indoor_night", Vector3(taken.r, taken.g, taken.b))
+
+
+# No lamps, and none of the night, for every shader. _show_night puts it back.
+func _no_night() -> void:
+	LampList.show([])
+	StringList.show([])
+	RenderingServer.global_shader_parameter_set("night_floor", 0.0)
+	RenderingServer.global_shader_parameter_set("indoor_night", Vector3.ZERO)
 
 
 # Dark once everyone's asleep, then light again in the morning.

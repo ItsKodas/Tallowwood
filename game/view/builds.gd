@@ -549,7 +549,7 @@ func step(seconds: float, hour: float, lamps: float, _me: Vector2, dark := 1.0) 
 			_show_anvil(_drawn[id], hands_on[by].get("item", "") if by != "" else "")
 	for id in forges:
 		if _drawn.has(id):
-			_show_forge(_drawn[id], Forging.fire(_builds[id]) > 0 or not shown.call().get("work", {}).get(id, {}).get("jobs", []).is_empty())
+			_show_forge(_drawn[id], Forging.fire(_builds[id]) > 0 or shown.call().has("work") and Making.is_going(shown.call(), id))
 			_vent(id, _drawn[id].furnace_smoke, MetalLook.FORGE_CHIMNEY)
 	for id in _drawn:
 		var one: Dictionary = _drawn[id]

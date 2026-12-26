@@ -175,6 +175,12 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
     for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
     people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar at the very bottom left, under who's here (`Main._place_people` puts that corner together, and moves the hint line off it), and the T key goes through `Main._eat_or_drink`: food first, then a tap or a sink beside me, then the tank to fill my water bottle at, then the bottle (`drink` with an id of 0).
+  - Working at benches: `Benches` (`rules/benches.gd`) has the motions, speeds and what each tires you. `Benchwork` (`home.making.benches`) is the only thing on the
+    host that takes anything off a bench's `left`: strokes people land, up to a top, staff there, or somebody standing by. Four times a second it tells everyone
+    `left`, `pace` and `staff` for a bench when they've changed (`"do": "bench"`). `pace` and `staff` are for show and aren't saved. A place at one is in `hands_on` with
+    a `piece` of `Benches.PIECE` and a `go`, a new number each time somebody takes hold, so strokes told late or twice don't count. `BenchHands`
+    (`staff.bench_hands`) is staff at them. A recipe says how it's made with `motion`, or else it's hammered. `Making.has_work` is whether there's something to do, and
+    `Making.is_going` whether anyone's doing it.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
@@ -246,7 +252,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   everyone's place and name and the names of places on top, clear of whatever `Main._boxes_over_map()` says is over the
   map. A new box on the screen goes in there. `MineMap` paints the mine's (see The mine). `Main._draw_whole_place()`
   draws all of a place once while nobody can see it, so the map opens without a hitch.
-- `MapView` is the older flat plan, which `StorageMap` and `ParkingMap` on the phone are made from.
+- `MapView` is what `StorageMap`, `FieldMap` and `ParkingMap` on the phone are made from. Their ground is `StopPicture`
+  (`screen/`), a still of the stop as the M map shows it with the roofs off, and a faint grid of the tiles goes over it. In
+  town and the mine, where the stop isn't drawn, they show the older flat plan instead, so both have to stay right.
+  `Main._take_stop_picture()` dresses the world for a clear midday with nobody about, has `PixelScreen.take_from_above()`
+  draw it, and puts the world back, all inside one frame. Whatever it changes, it must put back itself. A tile is always
+  whole dots (`MapView.whole_dots`), so the still's as chunky as the world. It's taken as a map opens or zooms, and two
+  seconds after a change in `IN_PICTURE` or to the soil. A kind of change that shows on the ground has to be in there, and
+  what's only there at night or in the rain goes on `StopPicture.NOT_AT_MIDDAY`'s layer.
 - The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
   `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
   fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
@@ -256,7 +269,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   rounds (`CalendarApp.does_rounds`). It says nothing of either to anyone else. It only works anything out again when the day turns, a
   delivery's words would change, or one of the changes in `HEARS` comes by. A new thing on it that changes otherwise goes in there.
 - The strips along the bottom are work done by hand: `PrepStrip`, `MillStrip`, `ScrapStrip`, `FurnaceStrip`,
-  `AnvilStrip` and `WedgeStrip`, each with a board or steps of its own.
+  `AnvilStrip`, `WedgeStrip` and `BenchStrip`, each with a board or steps of its own. `BenchBoard` has all three ways of working at a bench, and draws whatever's being made.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.
 - Other folders: `screen/` (HUD, build tray, map), `panels/` (storage, crafting, the paper, the tank, `phone/` for the
   phone and its apps, and `business/` for the Business page on Y, where `MoneyTab` and `MoneyGraph` show the `Books`), `town/` (the street, its people, Wal's cab and
@@ -313,7 +326,7 @@ token (`Session._tokens`), the door's password and key, and saving.
 
 **On every PC:** `Session.state`, `Session.me`, everything in `rules/`, and the whole of `view/`. The traffic reaches
 other PCs as a packed list several times a second, not as changes. One thing runs on its own on a joiner's PC:
-`Making.run_down()` counts crafting timers down between the host's messages (`Session._step_player`).
+`Making.run_down()` counts crafting timers down between the host's messages (`Session._step_player`), a bench's at the `pace` it was last said to be going.
 
 Change `state` only through `Homestead.change()` on the host. A change made by hand is never sent, so the PCs drift
 apart. `apply()` also clears some static caches, such as `LaneMap.changed()`, `Pipes.changed()`, `Parking.builds_changed()` and

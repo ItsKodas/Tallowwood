@@ -722,6 +722,10 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.work.erase(change.who)
 			else:
 				to.work[change.who] = change.work
+		# How a bench is getting on (see Benchwork).
+		"bench":
+			if to.work.has(change.id):
+				to.work[change.id].merge({"left": change.left, "pace": change.pace, "staff": change.staff}, true)
 		"person":
 			to.people[change.name] = Watering.spilt(change.person)
 			Christmas.town_leaves(to)
@@ -1487,7 +1491,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
 		"nearly_out":
-			return _nearly_out(name, args.dishes, args.do, args.price) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "price": TYPE_INT}) else NONSENSE
+			return _nearly_out(name, args.dishes, args.do, args.goods) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "goods": TYPE_DICTIONARY}) else NONSENSE
 		"mince":
 			return ovens.mince(name, args.id, args.dough) if _are(args, {"id": TYPE_INT, "dough": TYPE_STRING}) else NONSENSE
 		"wrap":
@@ -1749,6 +1753,10 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 			return making.sooner(name, args.id, args.at, args.item) if _are(args, {"id": TYPE_INT, "at": TYPE_INT, "item": TYPE_STRING}) else NONSENSE
 		"collect":
 			return making.collect(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bench_start":
+			return making.benches.start(name, args.id) if _are(args, {"id": TYPE_INT}) else NONSENSE
+		"bench_work":
+			return making.benches.strokes(name, args.id, args.go, args.strokes) if _are(args, {"id": TYPE_INT, "go": TYPE_INT, "strokes": TYPE_INT}) else NONSENSE
 		"plan":
 			return carpentry.plan(name, args.what, args.from, args.to, args.is_area) if _are(args, {"what": TYPE_STRING, "from": TYPE_VECTOR2I, "to": TYPE_VECTOR2I, "is_area": TYPE_BOOL}) else NONSENSE
 		"plan_these":
@@ -1831,6 +1839,8 @@ func _carry(name: String, id: int) -> String:
 		return Parking.PARKED_THERE
 	var why := why_not_lift(state, id)
 	if why == "":
+		why = Benches.why_not_lift(state, id, name)
+	if why == "":
 		why = why_not_touch_seat(state, id)
 	if why != "":
 		return why
@@ -1861,12 +1871,17 @@ static func carried_by(in_state: Dictionary, id: int) -> String:
 
 
 # state.hands_on is who's working at what by hand, on their own PC: {name: {"id": the build's, "piece": which piece of scrap, or
-# -1 at a furnace or an anvil}}, with "item" too at an anvil, the rough tool on it. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
-# down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST, and what they were working at stays as it was.
-func take_in_hand(name: String, id: int, piece := -1, item := "") -> void:
+# -1 at a furnace or an anvil}}, with "item" too at an anvil, the rough tool on it. Making something at a bench it's Benches.PIECE, with
+# "go", which time they took hold, and there can be two at one. It keeps anyone else off the same one, and is never saved. It ends when they stop, go out of reach, sit
+# down, go to town, sleep or leave, or do nothing for Dishes.HAND_LONGEST (at a bench, Benches.KEEPS_PLACE), and what they were working at stays as it was.
+func take_in_hand(name: String, id: int, piece := -1, item := "", go := 0) -> void:
 	var on := {"id": id, "piece": piece}
 	if item != "":
 		on.item = item
+	if go != 0:
+		on.go = go
+	if piece != Benches.PIECE:
+		making.benches.let_go(name)
 	if state.get("hands_on", {}).get(name) != on:
 		change({"do": "hands_on", "name": name, "on": on})
 	still_at_it(name)
@@ -1883,6 +1898,8 @@ func is_seated(name: String) -> bool:
 
 func put_out_of_hand(name: String) -> void:
 	_last_did.erase(name)
+	if making != null:
+		making.benches.let_go(name)
 	if state.get("hands_on", {}).has(name):
 		change({"do": "hands_on", "name": name, "on": {}})
 
@@ -1905,7 +1922,7 @@ func _check_hands() -> void:
 		if not state.builds.has(id) or not _spots.has(name) or not person.get("here", false) or person.asleep or Rescue.is_out(person) \
 				or not person.get("seat", {}).is_empty() or where_of(state, name) != Town.STOP \
 				or Plot.far_from(_spots[name], Plot.area(state.builds[id])) > Dishes.STAYS_WITHIN \
-				or state.cook_clock - _last_did.get(name, -INF) > Dishes.HAND_LONGEST:
+				or state.cook_clock - _last_did.get(name, -INF) > (Benches.KEEPS_PLACE if state.hands_on[name].piece == Benches.PIECE else Dishes.HAND_LONGEST):
 			put_out_of_hand(name)
 
 
@@ -2599,6 +2616,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return Shifting.ALREADY
 	var why := why_not_move(state, id, to, spots_here())
 	if why == "":
+		why = Benches.why_not_lift(state, id, name)
+	if why == "":
 		why = Shifts.why_not_put(state, to)
 	if why != "":
 		return why
@@ -2706,6 +2725,8 @@ func _take_down(name: String, id: int) -> String:
 	if _is_in_use(build, id):
 		return Parking.PARKED_THERE
 	var lifted := why_not_lift(state, id)
+	if lifted == "":
+		lifted = Benches.why_not_lift(state, id, name)
 	if lifted != "":
 		return lifted
 	if Things.is_pile(build.what):
@@ -3154,15 +3175,15 @@ static func stays_on_you(item: String) -> bool:
 
 
 # What the morning card offers for what's nearly out: more from Kerr's, or nothing more said of those dishes this season. Worked out again here, so
-# two of us pressing it only order the once: it's for whichever of those dishes are still short, and never for more than the card said.
-func _nearly_out(name: String, dishes: Array, does: String, price: int) -> String:
+# two of us pressing it only order the once: it's for whichever of those dishes are still short, and only for the goods the card showed.
+func _nearly_out(name: String, dishes: Array, does: String, goods: Dictionary) -> String:
 	if not does in [RunningLow.ORDER, RunningLow.LEAVE] or dishes.is_empty():
 		return NONSENSE
 	var low := RunningLow.find(state, dishes)
 	if low.is_empty():
 		return RunningLow.SORTED
 	if does == RunningLow.ORDER:
-		if low.goods.is_empty() or low.price > price:
+		if low.goods.is_empty() or low.goods != goods:
 			return RunningLow.CHANGED
 		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
 	change({"do": "leave_out", "dishes": low.dishes})
@@ -4294,6 +4315,9 @@ func saved() -> Dictionary:
 	Trips.put_back_in(copy, state, loads)
 	staff.farm.water_back_in(copy)
 	copy.erase("hands_on")
+	for work: Dictionary in copy.work.values():
+		work.erase("pace")
+		work.erase("staff")
 	copy.erase("finding")
 	copy.erase("gloom")
 	copy.erase("in_arms")

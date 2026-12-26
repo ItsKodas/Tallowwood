@@ -105,6 +105,7 @@ func _make(id: int, string: Dictionary) -> Dictionary:
 	glowing.multimesh = glows
 	glowing.material_override = _glow(is_xmas)
 	glowing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	glowing.layers = 1 << (StopPicture.NOT_AT_MIDDAY - 1)
 	glowing.visible = _lit > 0.0
 	var node := Node3D.new()
 	node.add_child(wire.node())

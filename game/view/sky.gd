@@ -202,6 +202,37 @@ func _in_season(by: Dictionary, hour: float) -> Dictionary:
 	return out
 
 
+# A clear midday for this drawing, for a picture turned this way. Gives what to hand put_back() after.
+func look_midday(turn: int) -> Array:
+	var was := [_shown, _target, wet, storm, underground, map_turn, haze, crisp]
+	clear()
+	wet = 0.0
+	storm = 0.0
+	underground = 0.0
+	haze = 0.0
+	crisp = 0.0
+	map_turn = turn
+	show_hour(BigMap.MIDDAY)
+	step(0.0)
+	# Which way they shine would only be passed on at the end of the frame, after the picture's taken.
+	_sun.force_update_transform()
+	_fill.force_update_transform()
+	return was
+
+
+# Just as it was, part way through a change and all.
+func put_back(was: Array) -> void:
+	_shown = was[0]
+	_target = was[1]
+	wet = was[2]
+	storm = was[3]
+	underground = was[4]
+	map_turn = was[5]
+	haze = was[6]
+	crisp = was[7]
+	step(0.0)
+
+
 # How much of the sky's light is left at full dark, for this Night brightness.
 static func night_left(brightness: float) -> float:
 	return lerpf(DARKEST_LEFT, LIGHTEST_LEFT, brightness)

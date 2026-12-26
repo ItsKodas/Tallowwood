@@ -82,8 +82,13 @@ func _tell(name: String, is_now := false) -> void:
 
 # So many blows that did something, each as long as an unhurried swing takes, at one of Energy's rates. A slow swing costs no more.
 func worked(name: String, rate: float, blows := 1) -> void:
+	toiled(name, rate * Homestead.SWING_SECONDS * blows)
+
+
+# So much, for work that isn't counted in swings.
+func toiled(name: String, much: float) -> void:
 	if Energy.is_on(_home().state) and _home().state.people.has(name):
-		_put(name, Energy.used(_of(name), rate * Homestead.SWING_SECONDS * blows), false)
+		_put(name, Energy.used(_of(name), much), false)
 
 
 # Someone's asked to eat what's in a hotbar slot, or with slot -1, a plate in their hands. item is what they saw there.

@@ -321,7 +321,8 @@ func hear(player: String, heard: Dictionary) -> void:
 		_people[player].carry(CrewHook.seen_as(Session.state, player, heard.held), 6, Plates.dishes(Session.state.people[player]))
 		_people[player].hold_off(_off_hand_of(player))
 		_people[player].manner.is_thinking = heard.work == Messages.THINKS
-		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, Homestead.swing_seconds(Session.state, player))
+		var at_bench := Benches.seen_swinging(Session.state, player)
+		_people[player].work("" if heard.work == Messages.THINKS or heard.work in Messages.MILLING else heard.work, at_bench if at_bench > 0.0 else Homestead.swing_seconds(Session.state, player))
 
 
 # Whether a spot the host sent is in the place I'm drawing: one from the stop is nothing to town, and the other way round. A
