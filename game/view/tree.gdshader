@@ -25,9 +25,9 @@ const float TUFT = 0.13;
 const vec3 WATTLE_GREEN[3] = vec3[3](vec3(0.45, 0.64, 0.38), vec3(0.54, 0.69, 0.41), vec3(0.39, 0.58, 0.36));
 // How much green there is through the gold when it's right out.
 const float SHOWS_THROUGH = 0.12;
-const vec3 WATTLE_GOLD[3] = vec3[3](vec3(0.96, 0.82, 0.25), vec3(0.99, 0.88, 0.50), vec3(0.88, 0.78, 0.24));
+const vec3 WATTLE_GOLD[3] = vec3[3](vec3(0.90, 0.82, 0.25), vec3(0.95, 0.90, 0.48), vec3(0.82, 0.78, 0.24));
 // Blossom glows a little in the shade, and greener, or it goes orange there and looks like fruit.
-const vec3 BLOSSOM_GLOWS = vec3(0.12, 0.36, 0.07);
+const vec3 BLOSSOM_GLOWS = vec3(0.10, 0.46, 0.07);
 const vec3 JACARANDA_PURPLE[3] = vec3[3](vec3(0.55, 0.40, 0.78), vec3(0.65, 0.50, 0.86), vec3(0.44, 0.31, 0.68));
 
 varying vec3 spot;
@@ -72,6 +72,6 @@ void fragment() {
 	// What goes thin is worked out from its own colour, above, or a purple leaf would be taken for trunk.
 	ALBEDO = blooms > 0 ? in_flower(COLOR.rgb) : COLOR.rgb;
 	ROUGHNESS = 1.0;
-	vec3 gold = blooms == WATTLE && ALBEDO.r > ALBEDO.g && ALBEDO.b < ALBEDO.g * 0.5 ? BLOSSOM_GLOWS : vec3(0.0);
+	vec3 gold = blooms == WATTLE && ALBEDO.r > ALBEDO.g * 1.05 && ALBEDO.b < ALBEDO.g * 0.5 ? BLOSSOM_GLOWS : vec3(0.0);
 	EMISSION = ALBEDO * gold + shine(COLOR, dark_for(CAMERA_VISIBLE_LAYERS)) + ALBEDO * bounced(spot) + ALBEDO * night_light(spot, faces(NORMAL, INV_VIEW_MATRIX), FRAGCOORD.xy + ground_scroll);
 }
