@@ -18,7 +18,7 @@ const OF_JOB := {"counter": COUNTER, "prep": KITCHEN, "stocker": STOCK, "farmhan
 # What everyone's told as someone gets to a step: their name, the step and one of these, then what it does for them.
 const _AT := {COUNTER: "at the counter", KITCHEN: "in the kitchen", STOCK: "with the stock", GARDEN: "in the garden"}
 const _DOES := {COUNTER: "They're quicker to serve.", KITCHEN: "They're quicker over each lot.", STOCK: "They're quicker on their feet with it.", GARDEN: "They're quicker on their feet out there."}
-const _OLD_COOK := "They can make Good %s now, the way you do."
+const _OLD_COOK := "They can make Good %s, the way you do."
 const _OLD_COOK_YET := "Once one of you makes a dish Good, they can too."
 # To whoever's just made a dish Good for the first time, with an Old hand in the kitchen: their name, and the dish.
 const SAW := "%s saw how you did that, and can make Good %s now."
@@ -76,6 +76,11 @@ static func up_words(state: Dictionary, name: String, area: String, at: int) -> 
 		var goods := makes(state)
 		does = _OLD_COOK_YET if goods.is_empty() else _OLD_COOK % Things.names(goods)
 	return "%s's %s %s now. %s" % [Names.first_of(name), now, _AT[area], does]
+
+
+# "old hand in the kitchen"
+static func in_words(one: Dictionary, area: String) -> String:
+	return "%s %s" % [STEPS[step(one, area)].to_lower(), _AT[area]]
 
 
 # What an Old hand in the kitchen makes Good, in words.

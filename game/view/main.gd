@@ -2270,7 +2270,7 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say(Skills.up_words(Session.state, change.name, area, Skills.step_at(change.skill[area])), 7.0, News.INFO)
 			"showed":
 				if not change.to.is_empty() and change.player == Whose.id_of(Session.state, Session.me):
-					around.news.say(Skills.SAW % [Things.names(change.to), Promotion.said_words(change.dish)], 7.0, News.INFO)
+					around.news.say(Skills.SAW % [Things.names(change.to.map(func(name): return Names.first_of(name))), Promotion.said_words(change.dish)], 7.0, News.INFO)
 			"trade", "further":
 				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
 					around.news.say((Trades.up_words(change.trade, change.up) + " " + _nudges.went_up(change.up)).strip_edges(), 8.0, News.INFO)

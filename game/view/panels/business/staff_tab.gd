@@ -291,7 +291,7 @@ func _asks_if_sure(name: String) -> Array:
 	var says := SURE_SAYS if Staff.is_on(state.staff[name], state.hour) else SURE_OFF
 	var knows := Skills.AREAS.filter(func(area): return Skills.step(state.staff[name], area) > 0)
 	if not knows.is_empty():
-		says += " " + SURE_SKILL % ", ".join(knows.map(func(area): return "%s, %s" % [Skills.STEPS[Skills.step(state.staff[name], area)], Skills.NAMES[area].to_lower()]))
+		says += " " + SURE_SKILL % ", ".join(knows.map(func(area): return Skills.in_words(state.staff[name], area)))
 	if state.staff.size() > most:
 		says += " " + SURE_LAST % most
 	return [_words(SURE % name, Chunky.TITLE, Brush.LIGHT), _words(says),
