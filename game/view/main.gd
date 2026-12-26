@@ -2017,7 +2017,8 @@ func _on_changed(change: Dictionary) -> void:
 				folks.please(change.who)
 			"oven":
 				folks.reach_for(change.by)
-				if change.by == Session.me and change.did == "take":
+				# Whoever put it in hears how it went too.
+				if change.did == "take" and Session.me in [change.by, change.get("in_by", "")]:
 					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at)
 			"milled":
 				folks.reach_for(change.by)
@@ -3600,7 +3601,7 @@ func _what_now() -> Array:
 			var held_now := _held_item()
 			var carried := Baking.carries(state.people[Session.me])
 			return [{"words": Baking.words(build, Baking.next(build, held_now, carried, Ages.cook_now), held_now, carried, Ages.cook_now,
-				_nudges.clock() if Perks.has(state, Whose.id_of(state, Session.me), Trades.BAKER, Perks.BAKERS_CLOCK) else -1.0)}]
+				_bakers_clock())}]
 		if build.what == "menu_board":
 			var why := Promotion.why_no_pick(state, hands.usable())
 			return [{"words": why if why != "" else BOARD_HINT}]
@@ -4413,7 +4414,7 @@ func _use_oven(id: int) -> void:
 	var carried := Baking.carries(Session.state.people[Session.me])
 	var does := Baking.next(build, _held_item(), carried, Ages.cook_now)
 	if does in ["wait", "nothing"]:
-		around.news.say(Baking.words(build, does, _held_item(), carried, Ages.cook_now), 4.0)
+		around.news.say(Baking.words(build, does, _held_item(), carried, Ages.cook_now, _bakers_clock()), 4.0)
 		return
 	Session.ask("bake", {"id": id, "does": does, "slot": hands.slot, "seen": int(build.get("acts", 0)), "now": Ages.cook_now})
 
@@ -4541,6 +4542,11 @@ func _held_item() -> String:
 	var bar: Array = Session.state.people[Session.me].bar
 	var slot: Variant = bar[hands.slot] if hands.slot >= 0 and hands.slot < bar.size() else null
 	return slot.item if slot != null else ""
+
+
+# The time an oven's words go by for me, or -1 without the Baker's clock.
+func _bakers_clock() -> float:
+	return _nudges.clock() if Perks.has(Session.state, Whose.id_of(Session.state, Session.me), Trades.BAKER, Perks.BAKERS_CLOCK) else -1.0
 
 
 # Over each fryer with a basket I lowered and each oven with a tray I put in, how long it's got: [{at, words}]. Only with the Cook's clock

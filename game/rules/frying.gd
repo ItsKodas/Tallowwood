@@ -26,7 +26,6 @@ const SMOKES_AFTER := 20.0
 const JUST_RIGHT := 6.0
 const OVERCOOKED_WELL := 0.25
 const UNSHAKEN := 0.4
-const HELPED_WELL := 0.7
 # How far a hotbox can be, middle to middle, for a lifted batch to tip into it.
 const HOTBOX_WITHIN := 2.5
 
@@ -188,7 +187,7 @@ static func clock_words(basket: Dictionary, now: float) -> String:
 
 # How well a batch went, 0 to 1, if it were lifted now. It's as good as it gets for JUST_RIGHT seconds, and down to half that as it
 # overcooks. Overcooked it's never more than OVERCOOKED_WELL, and burnt it's nothing. UNSHAKEN comes off chips that weren't shaken.
-# is_helped is when it's not whoever lowered it, and then it's at least HELPED_WELL till it overcooks, so lifting a friend's can't hurt.
+# is_helped is when it's not whoever lowered it, and then it's at least Trades.HELPED_WELL till it overcooks, so lifting a friend's can't hurt.
 static func how_well(basket: Dictionary, now: float, is_helped := false) -> float:
 	var at := stage(basket, now)
 	if at == RAW or at == BURNT:
@@ -200,7 +199,7 @@ static func how_well(basket: Dictionary, now: float, is_helped := false) -> floa
 		well = 1.0 - 0.5 * late / (times.over - times.cooked - JUST_RIGHT)
 	if needs_shake(basket) and not basket.has("shaken_by"):
 		well = maxf(well - UNSHAKEN, 0.0)
-	return maxf(well, HELPED_WELL) if is_helped and at == COOKED else well
+	return maxf(well, Trades.HELPED_WELL) if is_helped and at == COOKED else well
 
 
 # Whether some of this dish is on its way out of the fryer: in the oil and not burnt yet, or lifted, hanging and still hot.

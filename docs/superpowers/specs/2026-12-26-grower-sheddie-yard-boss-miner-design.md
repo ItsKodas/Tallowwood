@@ -4,7 +4,7 @@
 [trades, regulars and big nights](2026-12-25-trades-and-regulars-design.md), which the owner approved on 25 December, and keeps its rules: ten
 levels, six perks each, a dearer second trade, and nobody ever needing a friend to go on.
 
-Marked *(owner)* where the owner said it. Everything else is my suggestion. Three critics read the first draft, and this is the second.
+Marked *(owner)* where the owner said it. Everything else is my suggestion. Three critics read the first draft and a fresh checker read the second. This is the third.
 
 ## In short
 
@@ -33,11 +33,12 @@ So far only friends who make food have a trade. Whoever grew the tomatoes or bro
 
 ## One new rule for every trade
 
-**A customer teaches you one lesson, however many of your trades they've had something from.** If you grew the tomatoes, baked the bread and made the
-sandwich, one third goes to each. If three friends did those, each gets a whole lesson.
+**One thing sold teaches you one trade.** If you grew the lettuce and made the salad, you learn as the Cook. If Jo grew it and you made it, you each learn a whole lesson.
 
-Without it, someone who does everything alone gets every trade to level 10 in the time one should take, and the owner said it shouldn't be easy to do
-them all. It's kinder to a group, too.
+Otherwise somebody who does everything alone would learn four or five trades from each sandwich, and the owner said it shouldn't be easy to do them all. Nobody learns
+less than they do now, so growing your own never costs you anything.
+
+It goes to whichever job was nearest the plate: Cook, then Baker, then Grower. Once you're level 10 in one, the lesson goes to the next.
 
 ---
 
@@ -48,9 +49,11 @@ them all. It's kinder to a group, too.
 ### Who teaches you
 
 - **Someone who buys a crop you planted.**
-- **Someone who has a prep table dish or hot chips with your crop in it.** Each plate names one grower. If a few of you grew what's in it, it's whoever's
-  been named least that day, so six lettuces count beside somebody's thirty tiles. A Baker gets the same when their loaf's in a sandwich.
-- **Wheat, when it's milled.** A pie can't say who grew the flour in it, so without this a bakery's Grower would get next to nothing.
+- **Someone who has a dish or hot chips with your crop in it,** made by a friend or by staff. Each plate names one grower. If a few of you grew what's in it, it's whoever's
+  been named least that day, so six lettuces count beside somebody's thirty tiles. Whoever made it only gets a turn if nobody else grew any of it. A Baker gets the same when their loaf's
+  in somebody's sandwich.
+- **Someone who has a friend's bread or pastry, if the flour could be yours.** Wheat and flour can't carry a name. So the stop keeps count of the wheat each of you has picked, and
+  growers with some left take turns, one sheaf for each loaf or pastry sold. Wheat sold raw comes off the count. Without this a bakery's Grower would get next to nothing.
 
 ### How careful
 
@@ -60,9 +63,9 @@ You start with full marks for each planting, and lose a bit for:
 |---|---|
 | A night it stood dry, if the planter was playing that day | 0.2 off |
 | A day it stood ripe | 0.05 off, up to 0.2 in all |
-| No player touched it between planting and picking, because sprinklers, rain or staff did the lot | Never over 0.8 |
+| Staff picked it, and no player ever watered it | Never over 0.8 |
 
-Food's marks don't suit crops, so the Grower has its own: Good needs 0.75 at every level. Ripper needs 0.95 at levels 4 and 5, 0.9 from level 6 and 0.85 at level 10.
+A crop that comes back, such as strawberries, starts again with full marks after each picking.
 
 | So a crop that was... | Comes out |
 |---|---|
@@ -73,6 +76,7 @@ Food's marks don't suit crops, so the Grower has its own: Good needs 0.75 at eve
 | Left dry two nights | Plain |
 | Left to sprinklers and a farmhand | Good, never Ripper |
 
+- **Sprinklers are fine.** What counts is that a player picked it, or watered it at least once.
 - **A friend can water or pick it for you,** and it's still yours, with your name on it.
 - **A friend who only plays Sundays** always gets at least Good if the others keep it watered, and isn't marked down for dry nights they weren't there for.
 - **A better tomato doesn't make a better salad.** Only the Cook's level and care settle the dish, so nobody cooks worse for want of a Grower.
@@ -99,28 +103,34 @@ It's the only one of the four that's all hands. No staff or machine digs, and th
 
 ### What teaches you
 
-**Each bar poured from ore you brought up.** One lesson a bar, whoever does the pouring. Ore in a crate teaches nothing.
+**Each bar poured from ore you brought up,** whoever does the pouring. A bronze or iron tool counts by the ore that went into it, three lumps to a bar. Ore in a crate teaches nothing, and neither
+do bits from scrap.
 
-- The daily limit paces it: 12 of each ore a player, so about 4 bars of each, however big the crew.
-- The stop keeps count of how much ore each of you has brought up that hasn't been poured yet. A pot uses everyone's in proportion, so a new
+- **Each of you learns only from your own.** With the Cook, friends learn from each other's customers because they share them. Every miner digs their own, so sharing
+  would make ten miners learn ten times as fast. Someone two levels behind a friend who's on still learns double, from their own.
+- **The daily limit paces it:** 12 of each ore a player, so about 4 bars of each.
+- **The stop keeps count** of how much ore each of you has brought up that hasn't been poured yet. A pot takes the same from everyone who has some left, so a new
   miner's first copper isn't stuck behind somebody's 200 lumps.
-- Thunder eggs teach when one sells, counted the same way.
-- Building and taking down a lamp over and over does nothing, as it's only the pouring that counts.
+- **A thunder egg** you split teaches when it sells.
 
-**Why not when it's built into something?** That's a better story, and it was my first idea. But copper has about 200 lumps' worth of uses at a whole stop, which four
-miners dig in under a week, and then nobody would learn anything.
+**This bends the approved rule a little,** and it's the owner's to say yes or no to. The rule is that you learn when someone *uses* what you did. Pouring a bar is only getting it
+ready to use, and after about four days four miners would be pouring bars nobody needs yet. The truer version is learning when it's built into something, and that was my first idea. But a whole stop only has about 200 lumps' worth of
+copper things to build. Four miners dig that in under a week, and then nobody would learn anything until the Blacksmith comes.
 
 ### How careful
 
-How evenly the wedges went in, as the game scores it now, averaged over the ore you've got waiting. One bent wedge is Good. A clean split is Ripper from level 4.
-Everyone who helps still gets full lumps, and each learns from their own.
+How evenly the wedges went in, as the game scores it now. Each split keeps its own marks, and your oldest is used first.
+
+- **A clean split** is Ripper from level 4.
+- **One bent wedge** is Good at any level, and Ripper only at level 10.
+- Everyone who helps still gets full lumps, and each learns from their own.
 
 ### Perks
 
 | | First | Then |
 |---|---|---|
 | Rock | **What's short:** each morning, which metal everyone's plans need more of than there is | **Count the blows:** each wedge says how many more hits it wants |
-| Haul | **Whole load:** take a whole load of scrap apart in one go | **Send it up:** once a day, from any landing, send what you're carrying to the top |
+| Going down | **Send it up:** once a day, from any landing, send what you're carrying to the top | **Eyes for the dark:** the dark takes twice as long to wear you down |
 | Name | **Your tally:** all you've ever brought up, and your best split | **Your mark:** one metal thing at the stop says it's your copper, or your iron |
 
 None of them shows ore in rock nobody's opened, as the map holds that back on purpose. "What's short" never names a metal the stop hasn't found.
@@ -133,14 +143,14 @@ None of them shows ore in rock nobody's opened, as the map holds that back on pu
 
 The first draft had it learn from drivers sitting on what you built, and friends working at it. The critics' sums:
 
-- With four on, about 53 people sit down each day, counting diners. One good patio would teach about 160 a day for ever, against a Cook's 45, with nobody lifting a
-  hammer.
+- With four on, about 53 people sit down each day, counting diners. Once that's shared out for a bigger crew, one good patio would teach about 70 a day for ever, against a
+  Cook's 45, with nobody lifting a hammer.
 - Capping it doesn't fix it. It only makes doing nothing slower.
 - The second friend to like building finds the oven, counters and tables already there.
 
 **What would make it work: things made to order.** A driver asks for something from the shed, such as a crate, a stool or a camp chair, and takes it away with them. Then
 there's always something to make, a person who's pleased with it, and a care score to come from making it by hand. It'd be the bench's version of taking a meal order. It's a
-new feature with a design of its own, so I haven't squeezed it in here.
+new feature, about as big as meal orders were, so I haven't squeezed it in here. If the owner likes it, I'd design it after the Miner.
 
 **Two small things could come sooner,** for everybody and with no trade: a plan you drew and a friend built says so ("Jo's idea, built by Sam"), and a driver who loves a spot can
 thank whoever added the fire and the lights, not only whoever built the seat.
@@ -162,8 +172,8 @@ it's the part only a person can do. Nadine and the other written regulars come f
 
 | Who's on | How it works |
 |---|---|
-| **Solo** | Both work alone. Doing several at once shares each customer's lesson between them |
-| **Two in one trade** | Each learns about as fast as one would alone, as with two Cooks |
+| **Solo** | Both work alone. A solo Grower learns from crops sold as they are and from what staff cook, as anything you make yourself teaches you that trade instead |
+| **Two in one trade** | Each learns about as fast as one would alone. Growers learn from each other's customers, as Cooks do. Miners don't |
 | **Six to ten** | More trades means fewer friends doubling up. The ore limit is each player's own |
 | **Someone who joins late** | Starts at level 1 with everything open, and learns double beside a friend two levels ahead |
 | **Someone who's away** | What they planted and dug keeps teaching, and they hear about it when they're back |
@@ -172,16 +182,18 @@ it's the part only a person can do. Nadine and the other written regulars come f
 
 - Everyone starts both at level 1. Nothing's worked out backwards.
 - What's planted keeps its planter's name, and loses no marks for nights before the update.
-- Ore from before is nobody's. It gets used in proportion like anyone's, and that share teaches no one.
+- Ore from before isn't on anybody's count, so it teaches no one, and doesn't hold up anyone's new ore.
 
 ## How it fits the code
 
-- **Crops** get `grade` beside `by` when they're picked. That takes no extra room in storage. Dry nights are kept on the soil, as working them out afterwards would count nights the planter was away.
+- **Crops** get `grade` beside `by` when they're picked. That takes no extra room in storage. Dry nights, and whether a player's watered it, are two new marks on the soil. The soil only knows the last day it was watered now. Good needs 0.75 at
+  every level. Ripper needs 0.95 at levels 4 and 5, 0.9 from level 6 and 0.85 at level 10.
 - **Dishes** get a mark for one grower and one baker. A stack only holds so many different makers. When it's full, the grower's name goes and **the Cook's
   never does**. It has to be tried with six growers and six cooks.
-- **Ore and wheat** are a small count for each player of what's not used yet, with how good it was. They're written when a split's collected or wheat's picked, and used when a pot's poured or wheat's milled. A full record of
-  who brought in what would have needed about 35 places in the code, and it broke every time something was taken down.
-- **`Learning`** teaches one trade for each thing sold today. It has to work out all the trades a customer's had from one player, and share the lesson.
+- **Ore and wheat** are a small count for each player and grade of what's not used yet. Ore's goes up when a split's collected and down when a pot's poured. Wheat's goes up when it's picked and down
+  when a bake sells. A full record of who brought in what would have needed about 35 places in the code, and it broke every time something was taken down.
+- **Splits** score 1 when clean and 0.83 to 0.9 with one bent wedge. Good needs 0.75, and Ripper 0.95, or 0.8 at level 10.
+- **`Learning`** teaches one player for each thing sold today. It has to teach the maker, the grower and the baker, and skip anyone who's had a lesson from it already.
 - **`Perks`** opens a trade by what's been researched. The Miner opens once somebody's been down the mine.
 
 ## Building it in steps
@@ -190,8 +202,8 @@ Each is planned, reviewed and merged before the next.
 
 | Step | What | Size |
 |---|---|---|
-| 1 | **Grower:** crops with grades, learning from who buys them, wheat, perks | Medium |
-| 2 | **Names in dishes:** the grower and the baker on a plate, and the one-lesson rule | Medium |
+| 1 | **Grower:** crops with grades, learning from who buys them, perks | Medium |
+| 2 | **Names in dishes:** the grower and the baker on a plate, wheat in bakes, and the one new rule | Medium |
 | 3 | **Miner** | Medium |
 
 **Measure before setting each number:** crop buyers a day with only a stall, and with a kitchen as well; and bars poured a day, solo and with four.
@@ -217,12 +229,15 @@ From memory. Nobody looked them up for this.
 
 Three fresh critics read the first draft: one as a group of friends, one against the code, one on numbers and scope.
 
-- **All three:** the Sheddie levelled while idle, the Yard Boss was weak, and metal runs out of things to be used for. *Two held back, the Miner changed.*
+- **All three:** the Sheddie levelled while idle, the Yard Boss was weak, and metal runs out of things to be used for. *Two held back, and the Miner learns as bars are poured.*
 - **Two of three:** marks for crops didn't do what the text said. At level 8 a crop picked any number of days late was still Ripper. *New numbers.*
 - **Two of three:** three of the Miner's perks were things everyone can see now. *Replaced.*
-- **Friends:** a bakery's Grower got nothing, and the small grower was never named. *Wheat counts when it's milled, and names take turns.*
+- **Friends:** a bakery's Grower got nothing, and the small grower was never named. *Growers take turns on bakes and plates.*
 - **Code:** a grower's name on a plate could have pushed the Cook's off. *The Cook's stays.*
-- **Numbers:** one customer could teach one player five trades at once. *The one-lesson rule.*
+- **Numbers:** one customer could teach one player five trades at once. *One thing sold teaches you one trade.*
+
+**The checker then found holes in my fixes.** Ten miners would have learnt ten times as fast. Wheat taught you for milling and not for selling. Sprinklers could have ruled out a
+Ripper. My first go at the new rule halved a Cook's learning for using their own lettuce. All four are changed above. They checked this third draft too, and their last points were small and are fixed in it.
 
 **Where they disagreed:** the friends critic would rework the Sheddie and build it now, and the numbers critic would leave it until after launch. The code critic would teach the Miner when
 something's built, and the numbers critic when it's poured. I went with pouring, because it never runs dry.

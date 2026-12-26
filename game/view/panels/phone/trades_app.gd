@@ -11,13 +11,14 @@ const HOW := {
 	Trades.BAKER: "You learn when people buy what you've baked, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
 }
 const ASKS := "Take this further?"
-const COSTS := {1.0: "It'd be your first, so levels 6 to 10 cost the usual.", 1.5: "It'd be your second. Levels 6 to 10 cost half as much again.",
-	2.0: "It'd be your third. Levels 6 to 10 cost double.", 2.5: "It'd be your fourth. Levels 6 to 10 cost two and a half times as much.", 3.0: "Levels 6 to 10 cost three times as much."}
+const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
+	1.5: "It'd be your second. Levels 6 to 10 take half as much learning again.",
+	2.0: "It'd be your third. Levels 6 to 10 take double the learning.", 2.5: "It'd be your fourth. Levels 6 to 10 take two and a half times as much learning.", 3.0: "Levels 6 to 10 take three times as much learning."}
 const NO_RUSH := "Till you say, you stay at level 5 and what you learn is kept for you."
 const FURTHER := "Take it further"
 const IS_FIRST := "This is your first trade."
 const MAKE_FIRST := "Make this my first"
-const SWAPS := "It'd cost the usual from here, and %s would cost what this does now. You keep both levels. You can only do this once, and before your first gets to level 7."
+const SWAPS := "This would be quicker to learn from here, and %s slower. You keep both levels. You can only swap once, and before your first gets to level 7."
 const WAITING := "%d kept for you"
 const LEVEL := "%s, level %d"
 const SO_FAR := "%d of %d to level %d"
@@ -252,7 +253,7 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	if order.size() > 1 and order[0] == trade:
 		out.append(["words", IS_FIRST, Chunky.FAINT])
 	elif Trades.can_be_first(state, me, trade):
-		out.append_array([["words", SWAPS % Trades.NAMES[order[0]], Chunky.FAINT], ["ask", "first_trade", MAKE_FIRST]])
+		out.append_array([["ask", "first_trade", MAKE_FIRST], ["words", SWAPS % Trades.NAMES[order[0]], Chunky.FAINT]])
 	return out
 
 

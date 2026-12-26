@@ -41,10 +41,9 @@ static func weight(dish: String, hour: float) -> float:
 	return 1.0
 
 
-# Which of the pastries for sale somebody hungry would have instead of a dish, the one they'd like best in front, or [] for none. has_dish is
-# whether there's a dish here they'd have.
-static func pastries(sold: Array, has_dish: bool, luck: RandomNumberGenerator) -> Array:
-	if sold.is_empty() or luck.randf() >= LIKES_PASTRY[mini(sold.size(), LIKES_PASTRY.size()) - 1] or has_dish and luck.randf() >= EITHER:
+# Which of the pastries for sale somebody hungry would be happy with, the one they'd like best in front, or [] for none.
+static func pastries(sold: Array, luck: RandomNumberGenerator) -> Array:
+	if sold.is_empty() or luck.randf() >= LIKES_PASTRY[mini(sold.size(), LIKES_PASTRY.size()) - 1]:
 		return []
 	var left := sold.duplicate()
 	var out := []

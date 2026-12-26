@@ -33,15 +33,15 @@ static func drop_bad(today: Dictionary) -> void:
 
 
 # What this customer adds as they pay for these, Bag.take's records or a plate: a share of the price by how good each is. The shares of
-# everything they have in a visit are added up (shopper.worth) before they're rounded, and tipped is what they've left so far.
+# everything they have in a visit are added up (shopper.worth, and worth_baked for bakes) before they're rounded, and tipped is what they've left so far.
 func tip_for(who: int, item: String, took: Array) -> int:
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty():
 		return 0
-	var worth: float = shopper.get("worth", 0.0)
+	var kept := "worth_baked" if Trades.of_item(item) == Trades.BAKER else "worth"
 	for record: Dictionary in took:
-		worth += Trades.share(Trades.grade_of(record)) * int(record.get("count", 1)) * int(Dishes.price(item))
-	shopper.worth = worth
+		shopper[kept] = shopper.get(kept, 0.0) + Trades.share(Trades.grade_of(record)) * int(record.get("count", 1)) * int(Dishes.price(item))
+	var worth: float = shopper.get("worth", 0.0) + minf(shopper.get("worth_baked", 0.0), Trades.MOST_BAKED_TIP)
 	var tip := maxi(Trades.tip(worth) - int(shopper.get("tipped", 0)), 0)
 	shopper.tipped = shopper.get("tipped", 0) + tip
 	return tip

@@ -95,7 +95,7 @@ static func has_one(state: Dictionary, player: String) -> bool:
 	return state.get("faces", {}).values().any(func(face): return not is_lost(state, face) and player in best(state, face))
 
 
-# The number of everyone who's had something this player made in this trade, or that's nobody's trade, and still comes, whoever's due soonest first.
+# The number of everyone who's had something this player made in this trade and still comes, whoever's due soonest first.
 static func theirs(state: Dictionary, player: String, trade: String) -> Array:
 	var faces: Dictionary = state.get("faces", {})
 	var ids := faces.keys().filter(func(id): return ate_of(faces[id], player, trade) and not is_lost(state, faces[id]))
@@ -103,7 +103,7 @@ static func theirs(state: Dictionary, player: String, trade: String) -> Array:
 	return ids
 
 
-# Whether they've had something of a player's that goes with this trade: not only what's another trade's. A save from before what they had
+# Whether they've had something of a player's that goes with this trade. Crops go with the Cook's till there's a Grower. A save from before what they had
 # was kept only knows how many times, so it goes with any.
 static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
 	var known := knows(face, player)
@@ -111,7 +111,7 @@ static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
 
 
 static func _goes_with(item: String, trade: String) -> bool:
-	return Trades.of_item(item) in [trade, ""]
+	return Trades.of_item(item) == trade or trade == Trades.COOK and Trades.of_item(item) == ""
 
 
 # What they've had of a player's in a trade, most often first: "Bag of hot chips x3, garden salad x1". Pastries that are called the same go

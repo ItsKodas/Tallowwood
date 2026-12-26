@@ -30,9 +30,13 @@ const WORDS := {PLAIN: "Plain", GOOD: "Good", RIPPER: "Ripper"}
 const GOOD_NEEDS := [0.8, 0.8, 0.75, 0.7, 0.7, 0.65, 0.65, 0.65, 0.65, 0.65]
 const RIPPER_NEEDS := [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.8, 0.8, 0.75]
 const RIPPER_FROM := 4
-# What a tip is of the price, and the most one customer leaves.
+# When a friend finishes yours in time it's at least this careful, and Good even for somebody new, so helping can't hurt.
+const HELPED_WELL := 0.7
+# What a tip is of the price, and the most one customer leaves, and leaves for bakes. Bakes go off the shelf, dearer than meals and a few at a
+# time, so without that they'd bring in twice what meals do.
 const SHARES := {GOOD: 0.1, RIPPER: 0.25}
 const MOST_TIP := 10
+const MOST_BAKED_TIP := 3.0
 
 
 # The trade something's the work of, or "".
@@ -127,11 +131,11 @@ static func grade(at_level: int, care: float) -> int:
 
 
 # The stamp for what whoever goes by this name made: whose it is, and how good. No care (under 0) is when nobody judged it, and staff
-# aren't judged.
-static func mark(state: Dictionary, name: String, trade: String, care: float) -> Dictionary:
+# aren't judged. is_helped is when a friend finished it.
+static func mark(state: Dictionary, name: String, trade: String, care: float, is_helped := false) -> Dictionary:
 	var out := Whose.mark(state, name)
 	if care >= 0.0 and out.has("by") and not Whose.is_staff(out.by):
-		out.grade = grade(level(state, out.by, trade), care)
+		out.grade = maxi(grade(level(state, out.by, trade), care), GOOD if is_helped and care >= HELPED_WELL else PLAIN)
 	return out
 
 
@@ -175,7 +179,7 @@ static func up_words(trade: String, at_level: int) -> String:
 	elif is_good_easier or is_ripper_easier:
 		then = " %s comes a bit easier." % WORDS[GOOD if is_good_easier else RIPPER]
 	if at_level == FREE_TO:
-		then += " Want to take it further? Say so in Trades on your phone."
+		then += " You can take it further now, if you like."
 	return "You're a level %d %s now.%s" % [at_level, NAMES[trade], then]
 
 

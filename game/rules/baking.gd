@@ -26,12 +26,11 @@ const SMELLS_BEFORE := 20.0
 const LOW := 2.0
 
 # How well a tray went goes by how soon it came out once it was done: as good as it gets for JUST_RIGHT seconds, then down to nothing at
-# SPENT. A friend who takes yours out can't hurt it: it's at least HELPED_WELL for the seconds in HELPS_FOR. For pastries that's a while after
+# SPENT. A friend who takes yours out can't hurt it: it's at least Trades.HELPED_WELL for the seconds in HELPS_FOR. For pastries that's a while after
 # they smell done, as that's when anybody else hears of it.
 const JUST_RIGHT := 10.0
 const SPENT := {"loaves": 60.0}
 const PASTRY_SPENT := 30.0
-const HELPED_WELL := 0.7
 const HELPS_FOR := {"loaves": 60.0}
 const PASTRY_HELPS_FOR := 20.0
 
@@ -106,7 +105,7 @@ static func how_well(tray: Dictionary, now: float, is_helped := false) -> float:
 		return 0.0
 	var late := now - done_at(tray)
 	var well := 1.0 - clampf((late - JUST_RIGHT) / (float(SPENT.get(_bake(tray).makes, PASTRY_SPENT)) - JUST_RIGHT), 0.0, 1.0)
-	return maxf(well, HELPED_WELL) if is_helped and late <= float(HELPS_FOR.get(_bake(tray).makes, PASTRY_HELPS_FOR)) else well
+	return maxf(well, Trades.HELPED_WELL) if is_helped and late <= float(HELPS_FOR.get(_bake(tray).makes, PASTRY_HELPS_FOR)) else well
 
 
 # How long a tray has, for whoever can tell (Perks.BAKERS_CLOCK): "42s to go", "best for 6s", "burns in 24s", or "" when it's empty or burnt.
@@ -178,7 +177,11 @@ static func words(oven: Dictionary, next_step: String, held: String, carries: Di
 static func after_night(tray: Dictionary, now: float) -> Dictionary:
 	if stage(tray, now) in [EMPTY, BURNT]:
 		return tray
-	return tray.merged({"in_at": now - float(_bake(tray).bakes), "slept": true}, true)
+	var out := tray.merged({"in_at": now - float(_bake(tray).bakes), "slept": true}, true)
+	# Even if some of it came out in good time.
+	out.erase("well")
+	out.erase("helped")
+	return out
 
 
 # Every oven id given whose tray has just crossed into done, smelling done or burnt between was and now: [[id, stage]], so

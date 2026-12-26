@@ -46,7 +46,7 @@ const OF := {
 		AGAIN: {"name": "Same again", "icon": "same_again", "branch": 1, "needs": "prep_table",
 			"words": "Make the last tray you shaped all over again with one click, dough and all."},
 		LOW_FLAME: {"name": "Low flame", "icon": "flame", "branch": 1, "after": AGAIN,
-			"words": "Your trays take twice as long to burn. They're at their best for as long as ever."},
+			"words": "Your trays take twice as long to burn. They're still only at their best for as long as before."},
 		REMEMBERED: {"name": "Remembered", "icon": "contacts", "branch": 2,
 			"words": "See who comes back for your bakes, what they've had of yours and when they're due."},
 		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED, "needs": "menu_board",

@@ -50,6 +50,7 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 	var item := ""
 	var many := 0
 	var grade := 0
+	var put_in_by := ""
 	if does == "put_in":
 		var food := Baking.food_to_put(held, Baking.carries(state.people[name]))
 		var needs: int = Baking.BAKES[food].needs
@@ -73,8 +74,10 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		item = Baking.comes_out(tray, at)
 		var carry := home.carried(name)
 		# It's whoever put the tray in's, whoever takes it out, and as good for the last of it as for the first.
-		var well := Baking.how_well(tray, at, tray.get("in_by", "") != name)
-		var like := {Ages.HOME: true}.merged(Trades.mark(state, tray.get("in_by", ""), Trades.BAKER, well)) if Baking.is_home(item) else {}
+		var is_helped: bool = tray.get("helped", tray.get("in_by", "") != name)
+		var well := Baking.how_well(tray, at, is_helped)
+		var like := {Ages.HOME: true}.merged(Trades.mark(state, tray.get("in_by", ""), Trades.BAKER, well, is_helped)) if Baking.is_home(item) else {}
+		put_in_by = tray.get("in_by", "")
 		grade = Trades.grade_of(like)
 		many = tray.count - Carry.put(carry, item, tray.count, like)
 		if many <= 0:
@@ -83,9 +86,9 @@ func bake(name: String, id: int, does: String, slot: int, seen: int, now: float)
 		if item == Ages.BURNT:
 			home.today.burnt += many
 			home.costs.wasted({Baking.BAKES[tray.food].makes: many}, true)
-		tray = tray.merged({"count": tray.count - many, "well": well}, true) if tray.count > many else {}
+		tray = tray.merged({"count": tray.count - many, "well": well, "helped": is_helped}, true) if tray.count > many else {}
 	home.set_build(id, {"tray": tray, "acts": oven.get("acts", 0) + 1, "last_by": name})
-	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)}.merged({"grade": grade} if grade > 0 else {}))
+	home.change({"do": "oven", "id": id, "did": does, "by": name, "item": item, "many": many, "at": Plot.middle_of(oven)}.merged({"grade": grade, "in_by": put_in_by} if grade > 0 else {}))
 	return ""
 
 
