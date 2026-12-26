@@ -346,7 +346,8 @@ func refresh() -> void:
 	if _shown != null and _shown.has_method("refresh"):
 		_shown.refresh()
 	if app == HOME:
-		app_tile(TRADES).number = Perks.to_pick_in_all(Session.state, Whose.id_of(Session.state, Session.me))
+		var whose := Whose.id_of(Session.state, Session.me)
+		app_tile(TRADES).number = Perks.to_pick_in_all(Session.state, whose) + Perks.asks(Session.state, whose).size()
 	_even_ends()
 
 

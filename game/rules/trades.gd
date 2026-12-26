@@ -2,15 +2,25 @@ class_name Trades
 extends RefCounted
 
 # Friends' trades. Whoever makes something is better at it the more people have bought theirs (Learning), and how good it is goes by that
-# and by how careful they were. Only the Cook's here so far, whose work is every dish.
+# and by how careful they were. The Cook's work is every dish, and the Baker's is whatever comes out of our own oven.
 # state.trades is {player's id (Whose): {trade: how much they've learnt}}.
+# Anybody can get to FREE_TO in every trade. Past it they've to say they're taking it further, and each one after their first costs more to
+# (TIMES): state.further is {player's id: [the trades they are, their first in front]}. Till they've said, they stay at FREE_TO and what they
+# learn is kept for them. state.swapped is {player's id: true} for whoever's made another their first since, which is only once: it keeps
+# both levels, so doing it over and over would get them for less.
 # What a player makes in a trade carries grade, next to by: PLAIN, GOOD or RIPPER, settled as it's made. Anything else has none.
 
 const COOK := "cook"
-const NAMES := {COOK: "Cook"}
+const BAKER := "baker"
+const NAMES := {COOK: "Cook", BAKER: "Baker"}
 const MOST := 10
-# Going up from a level takes this many times the level.
-const EACH := 100.0
+# Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster.
+const EACH := {COOK: 100.0, BAKER: 130.0}
+const FREE_TO := 5
+# How many times as much levels past FREE_TO take, in the first trade taken further, the second and so on.
+const TIMES := [1.0, 1.5, 2.0, 2.5, 3.0]
+# Once their first gets to this level, it stays their first.
+const SETTLED := 7
 
 const PLAIN := 1
 const GOOD := 2
@@ -20,14 +30,18 @@ const WORDS := {PLAIN: "Plain", GOOD: "Good", RIPPER: "Ripper"}
 const GOOD_NEEDS := [0.8, 0.8, 0.75, 0.7, 0.7, 0.65, 0.65, 0.65, 0.65, 0.65]
 const RIPPER_NEEDS := [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.8, 0.8, 0.75]
 const RIPPER_FROM := 4
-# What a tip is of the price, and the most one customer leaves.
+# When a friend finishes yours in time it's at least this careful, and Good even for somebody new, so helping can't hurt.
+const HELPED_WELL := 0.7
+# What a tip is of the price, and the most one customer leaves, and leaves for bakes. Bakes go off the shelf, dearer than meals and a few at a
+# time, so without that they'd bring in twice what meals do.
 const SHARES := {GOOD: 0.1, RIPPER: 0.25}
 const MOST_TIP := 10
+const MOST_BAKED_TIP := 3.0
 
 
 # The trade something's the work of, or "".
 static func of_item(item: String) -> String:
-	return COOK if Dishes.is_dish(item) else ""
+	return COOK if Dishes.is_dish(item) else BAKER if Baking.is_home(item) else ""
 
 
 # How good some food is, or 0 with nothing to say so.
@@ -36,14 +50,16 @@ static func grade_of(food: Dictionary) -> int:
 	return grade if grade is int and WORDS.has(grade) else 0
 
 
-# How much it takes to get to a level, from nothing.
-static func to_reach(level: int) -> float:
-	return EACH * level * (level - 1) / 2.0
+# How much it takes to get to a level, from nothing. Past FREE_TO each level takes this many times as much.
+static func to_reach(level: int, trade: String, times := 1.0) -> float:
+	var free: float = EACH[trade] * mini(level, FREE_TO) * (mini(level, FREE_TO) - 1) / 2.0
+	return free if level <= FREE_TO else free + (EACH[trade] * level * (level - 1) / 2.0 - free) * times
 
 
-static func level_at(learnt_so_far: float) -> int:
+static func level_at(learnt_so_far: float, trade: String, times := 1.0) -> int:
 	var level := 1
-	while level < MOST and learnt_so_far >= to_reach(level + 1):
+	# A hair over, as what's been rescaled (rescaled) can come out one under.
+	while level < MOST and learnt_so_far + 0.001 >= to_reach(level + 1, trade, times):
 		level += 1
 	return level
 
@@ -52,8 +68,57 @@ static func learnt(state: Dictionary, player: String, trade: String) -> float:
 	return state.get("trades", {}).get(player, {}).get(trade, 0.0)
 
 
+# The trades they're taking past FREE_TO, their first in front.
+static func further(state: Dictionary, player: String) -> Array:
+	return state.get("further", {}).get(player, [])
+
+
+# How many times as much levels past FREE_TO take them in this trade, or would if they took it further now.
+static func times(state: Dictionary, player: String, trade: String) -> float:
+	return times_at(further(state, player), trade)
+
+
+static func times_at(order: Array, trade: String) -> float:
+	var at := order.find(trade)
+	return TIMES[mini(at if at >= 0 else order.size(), TIMES.size() - 1)]
+
+
 static func level(state: Dictionary, player: String, trade: String) -> int:
-	return level_at(learnt(state, player, trade))
+	return level_of(learnt(state, player, trade), further(state, player), trade)
+
+
+# The level for this much learnt, by which trades they're taking further.
+static func level_of(learnt_so_far: float, order: Array, trade: String) -> int:
+	var at := level_at(learnt_so_far, trade, times_at(order, trade))
+	return at if trade in order else mini(at, FREE_TO)
+
+
+# How far they are, as {level, so_far, need}: how much of what the next level needs. need is 0 at the top, and while it waits for them to say
+# they're taking it further.
+static func progress(state: Dictionary, player: String, trade: String) -> Dictionary:
+	var at := level(state, player, trade)
+	if at == MOST or trade in asks(state, player):
+		return {"level": at, "so_far": 0.0, "need": 0.0}
+	var by := times(state, player, trade)
+	var from := to_reach(at, trade, by)
+	return {"level": at, "so_far": learnt(state, player, trade) - from, "need": to_reach(at + 1, trade, by) - from}
+
+
+# The trades that wait for them to say.
+static func asks(state: Dictionary, player: String) -> Array:
+	return NAMES.keys().filter(func(trade): return not trade in further(state, player) and level(state, player, trade) >= FREE_TO)
+
+
+# Whether they can make this their first instead of the one that is. The two change places.
+static func can_be_first(state: Dictionary, player: String, trade: String) -> bool:
+	var order := further(state, player)
+	return order.find(trade) > 0 and level(state, player, order[0]) < SETTLED and not state.get("swapped", {}).has(player)
+
+
+# What's been learnt when levels past FREE_TO take another number of times as much, so they're as far through the same level.
+static func rescaled(learnt_so_far: float, trade: String, was: float, now: float) -> float:
+	var free := to_reach(FREE_TO, trade)
+	return learnt_so_far if learnt_so_far <= free else free + (learnt_so_far - free) * now / was
 
 
 # What comes of being this careful, at this level.
@@ -66,11 +131,11 @@ static func grade(at_level: int, care: float) -> int:
 
 
 # The stamp for what whoever goes by this name made: whose it is, and how good. No care (under 0) is when nobody judged it, and staff
-# aren't judged.
-static func mark(state: Dictionary, name: String, trade: String, care: float) -> Dictionary:
+# aren't judged. is_helped is when a friend finished it.
+static func mark(state: Dictionary, name: String, trade: String, care: float, is_helped := false) -> Dictionary:
 	var out := Whose.mark(state, name)
 	if care >= 0.0 and out.has("by") and not Whose.is_staff(out.by):
-		out.grade = grade(level(state, out.by, trade), care)
+		out.grade = maxi(grade(level(state, out.by, trade), care), GOOD if is_helped and care >= HELPED_WELL else PLAIN)
 	return out
 
 
@@ -113,6 +178,8 @@ static func up_words(trade: String, at_level: int) -> String:
 		then = " Good and Ripper come a bit easier."
 	elif is_good_easier or is_ripper_easier:
 		then = " %s comes a bit easier." % WORDS[GOOD if is_good_easier else RIPPER]
+	if at_level == FREE_TO:
+		then += " You can take it further now, if you like."
 	return "You're a level %d %s now.%s" % [at_level, NAMES[trade], then]
 
 
@@ -126,19 +193,46 @@ static func tip(worth: float) -> int:
 	return mini(roundi(worth), MOST_TIP)
 
 
-# A player goes by a new id (Whose.changed). Of what they'd learnt under each, the most stays.
+# A player goes by a new id (Whose.changed). Of what they'd learnt under each, the most stays, and they're taking further what they were
+# under either: what they were under the id they go by now first.
 static func changed(to: Dictionary, from: String, player: String) -> void:
 	var all: Dictionary = to.get("trades", {})
-	if not all.has(from):
+	var orders: Dictionary = to.get("further", {})
+	if from == player or not all.has(from) and not orders.has(from):
 		return
-	var mine: Dictionary = all.get_or_add(player, {})
-	for trade: String in all[from]:
-		mine[trade] = maxf(all[from][trade], mine.get(trade, 0.0))
+	var was: Array = orders.get(from, [])
+	var mine: Array = orders.get(player, [])
+	var order: Array = mine + was.filter(func(trade): return not trade in mine)
+	var out := {}
+	for one: Array in [[all.get(from, {}), was], [all.get(player, {}), mine]]:
+		for trade: String in one[0]:
+			# What waited for them to say counts for as much as if they'd said there and then.
+			var is_theirs: bool = trade in one[1]
+			var had: float = rescaled(one[0][trade], trade, times_at(one[1], trade), times_at(order, trade)) if is_theirs else float(one[0][trade])
+			out[trade] = maxf(had, out.get(trade, 0.0))
 	all.erase(from)
+	orders.erase(from)
+	if to.get("swapped", {}).erase(from):
+		to.swapped[player] = true
+	if not out.is_empty():
+		all[player] = out
+	if not order.is_empty():
+		to.get_or_add("further", {})[player] = order
 
 
-# As a save's opened: whatever isn't what it should be goes.
+# As a save's opened: whatever isn't what it should be goes. One from before trades were taken further took them all.
 static func drop_bad(state: Dictionary) -> void:
+	var is_old := not state.has("further")
+	var orders := {}
+	var said: Variant = state.get("further")
+	for player in said if said is Dictionary else {}:
+		if player is String and said[player] is Array:
+			var order := []
+			for trade: Variant in said[player]:
+				if trade is String and NAMES.has(trade) and not trade in order:
+					order.append(trade)
+			if not order.is_empty():
+				orders[player] = order
 	var out := {}
 	var all: Variant = state.get("trades")
 	for player in all if all is Dictionary else {}:
@@ -146,6 +240,21 @@ static func drop_bad(state: Dictionary) -> void:
 			continue
 		for trade in all[player]:
 			var had: Variant = all[player][trade]
-			if NAMES.has(trade) and (had is float or had is int) and is_finite(had):
-				out.get_or_add(player, {})[trade] = clampf(had, 0.0, to_reach(MOST))
+			if not (trade is String and NAMES.has(trade) and (had is float or had is int) and is_finite(had)):
+				continue
+			if is_old and had >= to_reach(FREE_TO + 1, trade):
+				orders.get_or_add(player, []).append(trade)
+			out.get_or_add(player, {})[trade] = clampf(had, 0.0, most_learnt(orders.get(player, []), trade))
 	state.trades = out
+	state.further = orders
+	var swapped := {}
+	var had_swapped: Variant = state.get("swapped")
+	for player in had_swapped if had_swapped is Dictionary else {}:
+		if player is String:
+			swapped[player] = true
+	state.swapped = swapped
+
+
+# The most there is to learn in a trade.
+static func most_learnt(order: Array, trade: String) -> float:
+	return to_reach(MOST, trade, times_at(order, trade))

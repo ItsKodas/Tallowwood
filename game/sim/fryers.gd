@@ -128,7 +128,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 	home.staff.worth.turned({food: count}, dish, count)
 	home.costs.turned({food: count}, dish, count, true)
 	# It's whoever lowered it's, whoever lifts it.
-	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well)
+	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well, name != record.down_by)
 	var left := count
 	for box in Frying.hotboxes_for(state, fryer):
 		var slots: Array = state.builds[box].get("slots", []).duplicate(true)

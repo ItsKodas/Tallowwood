@@ -33,15 +33,15 @@ static func drop_bad(today: Dictionary) -> void:
 
 
 # What this customer adds as they pay for these, Bag.take's records or a plate: a share of the price by how good each is. The shares of
-# everything they have in a visit are added up (shopper.worth) before they're rounded, and tipped is what they've left so far.
+# everything they have in a visit are added up (shopper.worth, and worth_baked for bakes) before they're rounded, and tipped is what they've left so far.
 func tip_for(who: int, item: String, took: Array) -> int:
 	var shopper := _home().traffic.shopper(who)
 	if shopper.is_empty():
 		return 0
-	var worth: float = shopper.get("worth", 0.0)
+	var kept := "worth_baked" if Trades.of_item(item) == Trades.BAKER else "worth"
 	for record: Dictionary in took:
-		worth += Trades.share(Trades.grade_of(record)) * int(record.get("count", 1)) * int(Dishes.price(item))
-	shopper.worth = worth
+		shopper[kept] = shopper.get(kept, 0.0) + Trades.share(Trades.grade_of(record)) * int(record.get("count", 1)) * int(Dishes.price(item))
+	var worth: float = shopper.get("worth", 0.0) + minf(shopper.get("worth_baked", 0.0), Trades.MOST_BAKED_TIP)
 	var tip := maxi(Trades.tip(worth) - int(shopper.get("tipped", 0)), 0)
 	shopper.tipped = shopper.get("tipped", 0) + tip
 	return tip
@@ -60,7 +60,9 @@ func sold(who: int, item: String, took: Array) -> void:
 			continue
 		shopper.get_or_add("taught", {})[trade] = true
 		var grade := Trades.grade_of(record)
-		_teach(by, trade, TEACHES[grade if grade > 0 else Trades.GOOD] / home.more_hands())
+		# More of the hungry come with more of us here, so each teaches less. As many shoppers do however many we are.
+		var is_hungry: bool = Dishes.is_dish(item) or shopper.get("lunch", false)
+		_teach(by, trade, TEACHES[grade if grade > 0 else Trades.GOOD] / (home.more_hands() if is_hungry else 1.0))
 		return
 
 
@@ -91,15 +93,57 @@ func _teach(by: String, trade: String, worth: float) -> void:
 
 func _learn(player: String, trade: String, more: float) -> void:
 	var home := _home()
+	var order := Trades.further(home.state, player)
 	var was := Trades.learnt(home.state, player, trade)
-	var now := minf(was + more, Trades.to_reach(Trades.MOST))
+	var now := minf(was + more, Trades.most_learnt(order, trade))
 	if now <= was:
 		return
 	var change := {"do": "trade", "player": player, "trade": trade, "learnt": now}
-	var level := Trades.level_at(now)
-	if level > Trades.level_at(was):
+	var level := Trades.level_of(now, order, trade)
+	if level > Trades.level(home.state, player, trade):
 		change.up = level
 		home.comers.note_level(player, trade, level)
+	home.change(change)
+
+
+# They're taking a trade past Trades.FREE_TO. Anything they've learnt since they got there counts now.
+func further(name: String, trade: String) -> String:
+	var state := _home().state
+	var player := Whose.id_of(state, name)
+	if player == "" or not trade in Trades.asks(state, player):
+		return Homestead.NONSENSE
+	_take(player, Trades.further(state, player) + [trade], trade)
+	return ""
+
+
+# They make one they're taking further their first, and the one that was takes its place. Each stays as far through the same level.
+func first(name: String, trade: String) -> String:
+	var state := _home().state
+	var player := Whose.id_of(state, name)
+	if player == "" or not Trades.can_be_first(state, player, trade):
+		return Homestead.NONSENSE
+	var was := Trades.further(state, player)
+	var now := was.duplicate()
+	now[was.find(trade)] = was[0]
+	now[0] = trade
+	_take(player, now, trade, true)
+	return ""
+
+
+# The trades they're taking further are these now, in this order. trade is the one they asked about: if it's gone up, they're told.
+func _take(player: String, now: Array, trade: String, is_swap := false) -> void:
+	var home := _home()
+	var was := Trades.further(home.state, player)
+	var learnt := {}
+	for one: String in now:
+		if one in was:
+			learnt[one] = Trades.rescaled(Trades.learnt(home.state, player, one), one, Trades.times_at(was, one), Trades.times_at(now, one))
+	var level := Trades.level_of(learnt.get(trade, Trades.learnt(home.state, player, trade)), now, trade)
+	var change := {"do": "further", "player": player, "trades": now, "learnt": learnt}
+	if level > Trades.level(home.state, player, trade):
+		change.merge({"up": level, "trade": trade})
+	if is_swap:
+		change.swapped = true
 	home.change(change)
 
 

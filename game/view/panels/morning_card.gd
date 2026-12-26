@@ -232,7 +232,7 @@ static func noted(report: Dictionary) -> Array:
 			gone[Promotion.said_words(item)] = true
 		out.append(["let_down", LET_DOWN % [many, "driver" if many == 1 else "drivers", Things.names(gone.keys())]])
 	if report.get("drove_on", 0) > 0:
-		out.append(["drove_on", "%d hungry %s drove on because the counter was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"]])
+		out.append(["drove_on", "%d hungry %s drove on because it was too busy." % [report.drove_on, "driver" if report.drove_on == 1 else "drivers"]])
 	if report.get("wages", 0) > 0:
 		out.append(["wages", "Wages came to $%d." % report.wages])
 	for line in report.get("staff_left", []):

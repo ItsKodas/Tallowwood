@@ -1,6 +1,6 @@
 # Tallowwood: The Trades
 
-*Rewritten on 25 December 2026. **Only the Cook has levels and perks in the game so far** (26 December 2026). How trades will work is [designed and approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md).*
+*Rewritten on 25 December 2026. **Only the Cook and the Baker have levels and perks in the game so far** (26 December 2026). [Grower, Miner, Sheddie and Yard Boss](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) have a design that waits for the owner. How trades will work is [designed and approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md).*
 
 Anyone can do any job, and that won't change. Your trade is the one you go deep in, and it's where your name ends up.
 

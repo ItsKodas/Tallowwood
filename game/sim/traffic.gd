@@ -483,8 +483,11 @@ func _send_hungry(seconds: float) -> void:
 	var lit := Promotion.lit_dishes(home.state)
 	var many := hungry_an_hour(home.state.hour) * home.more_hands() * Promotion.hungry_more(lit.size())
 	_until_hungry = Day.SECONDS_AN_HOUR / maxf(many, 0.5) * _luck.randf_range(0.6, 1.4)
-	# Nobody comes for a feed with nothing to read it on, or nothing to order, or once we've closed.
-	if many > 0.0 and not home.state.is_closed and _has_sign() and not _open_counters().is_empty():
+	# Nobody comes for a feed with nothing to read it on, or nothing to have, or once we've closed.
+	if many <= 0.0 or home.state.is_closed or not _has_sign():
+		return
+	var pastries := _pastries_sold()
+	if not pastries.is_empty() or not _open_counters().is_empty():
 		var car := add_hungry()
 		# Those few came for one of the lit dishes, so it's what they want first.
 		if not lit.is_empty() and (came_for_roll if came_for_roll >= 0.0 else _luck.randf()) < Promotion.came_for_share(lit.size()):
@@ -492,10 +495,41 @@ func _send_hungry(seconds: float) -> void:
 			car.hungry.erase(dish)
 			car.hungry.push_front(dish)
 			car.for_sign = dish
+		elif _fancies_pastry(car, pastries):
+			_goes_for_pastry(car)
+			home.comers.take_place(car, "goods", func() -> Array: return car.wants)
 		else:
 			_home().comers.take_place(car, "meal", func() -> Array:
 				var menus := _open_counters().values()
 				return car.hungry.filter(func(dish: String) -> bool: return menus.any(func(menu: Array) -> bool: return dish in menu)))
+
+
+# Someone hungry may be happy with a pastry, off the shelf. or_pastry is the ones they'd have. Whether that's what they're after: with a
+# dish they'd like on a menu as well, it's mostly the dish, and a pastry's for if they can't get it (_think_about_eating).
+func _fancies_pastry(car: Dictionary, sold: Array) -> bool:
+	var likes := Wanting.pastries(sold, _luck)
+	if likes.is_empty():
+		return false
+	car.or_pastry = likes
+	var menus := _open_counters().values()
+	return not car.hungry.any(func(dish): return menus.any(func(menu): return dish in menu)) or _luck.randf() < Wanting.EITHER
+
+
+# They pay for it as a shopper does. lunch is what says they came as the hungry do, more of them with more of us here.
+func _goes_for_pastry(car: Dictionary) -> void:
+	car.merge({"hungry": [], "wants": car.or_pastry, "many": 1, "lunch": true}, true)
+	car.erase("or_pastry")
+	car.erase("for_sign")
+
+
+# There's no dish for them, or it's too busy for one. They'll have a pastry if they'd be happy with one and there's any left, and this is
+# whether.
+func _settles_for_pastry(vehicle: Dictionary, is_busy := false) -> bool:
+	if not vehicle.has("or_pastry") or is_busy and not vehicle.or_pastry.any(func(item: String) -> bool: return item in _pastries_sold()):
+		return false
+	_goes_for_pastry(vehicle)
+	_think_about_stopping(vehicle)
+	return true
 
 
 # A shopper, or someone after a rest, may be one who comes back (Regulars.take_place). Not a traveller with more to tell us.
@@ -612,9 +646,12 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			best = id
 	if best == 0:
 		# Nothing for them, and they've made up their mind.
-		vehicle.hungry = []
+		if not _settles_for_pastry(vehicle):
+			vehicle.hungry = []
 		return
 	if not has_hungry_room() or _in_queue(best).size() >= Dishes.QUEUE:
+		if _settles_for_pastry(vehicle, true):
+			return
 		vehicle.hungry = []
 		home.today.drove_on = home.today.get("drove_on", 0) + 1
 		return
@@ -636,14 +673,15 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 	_pull_in(vehicle, places[0])
 
 
-# Cars here, or on their way into a car park, with someone after a meal.
-func _hungry_parked() -> int:
-	return vehicles.filter(func(one): return one.has("hungry_for") and (one.doing != DRIVING or one.has("lot"))).size()
+# Cars here, or on their way into a car park, with someone after a meal (hungry_for) or a pastry instead (lunch).
+func _hungry_parked(after := "hungry_for") -> int:
+	return vehicles.filter(func(one): return one.has(after) and (one.doing != DRIVING or one.has("lot"))).size()
 
 
-# Whether there's room for one more, so everyone else who stops still finds some.
-func has_hungry_room() -> bool:
-	return _hungry_parked() < roundi(Dishes.MOST_PARKED * _home().more_hands())
+# Whether there's room for one more, so everyone else who stops still finds some. A pastry's quick, so those waiting on a meal don't count
+# against it.
+func has_hungry_room(after := "hungry_for") -> bool:
+	return _hungry_parked(after) < roundi(Dishes.MOST_PARKED * _home().more_hands())
 
 
 var _joined := 0
@@ -1317,8 +1355,13 @@ func _pantry_want() -> String:
 
 # Any pastry for sale now, or "" when there's none.
 func _pastry_want() -> String:
-	var sold: Array = Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
+	var sold := _pastries_sold()
 	return "" if sold.is_empty() else sold[_luck.randi() % sold.size()]
+
+
+# Every kind of pastry for sale now.
+func _pastries_sold() -> Array:
+	return Homestead.on_offer(_home().state, carried_goods()).keys().filter(Pastries.is_baked)
 
 
 # Any thunder egg for sale now, now and then, or "".
@@ -1836,6 +1879,9 @@ func _think_about_stopping(vehicle: Dictionary) -> void:
 	var wanted: Array = _sign_pull(vehicle, vehicle.wants.filter(is_sold), is_sold)
 	# They've made up their mind, one way or the other.
 	vehicle.wants = []
+	if vehicle.has("lunch") and not wanted.is_empty() and not has_hungry_room("lunch"):
+		_home().today.drove_on = _home().today.get("drove_on", 0) + 1
+		return
 	# Someone we rang said they'd come, so they do, even with nothing on the sign for them, if there's a seat for them.
 	if wanted.is_empty() and not (vehicle.get("rung", false) and _rung_may_sit()):
 		if vehicle.get("rung", false):
@@ -3024,6 +3070,8 @@ func _send_in(vehicle: Dictionary) -> void:
 		return
 	if vehicle.has("for_sign"):
 		shopper.for_sign = vehicle.for_sign
+	if vehicle.has("lunch"):
+		shopper.lunch = true
 	shoppers.append(shopper)
 	if vehicle.has("applying"):
 		if vehicle.has("farmer"):
@@ -3080,7 +3128,7 @@ func _find_goods(shopper: Dictionary, wants: Array, in_zone := 0) -> void:
 			if way != null:
 				var others := wants.filter(func(want): return want != item)
 				shopper.merge({"way": way, "item": item, "from": id, "zone": Zones.zone_of(state, id), "others": others}, true)
-				if item == came_for and Pastries.is_baked(item):
+				if item == came_for and Pastries.is_baked(item) and not shopper.has("lunch"):
 					var drawn: int = Promotion.PASTRIES_FOR_SIGN[_luck.randi() % Promotion.PASTRIES_FOR_SIGN.size()]
 					shopper.many = Promotion.pastries_for_sign(drawn, _home().more_hands())
 				return
@@ -3293,6 +3341,9 @@ func basket_for(id: int) -> Dictionary:
 	if one.get("item", "") == "" or not one.has("counter"):
 		return {}
 	var out := {one.item: one.many}
+	# Lunch is one thing.
+	if one.has("lunch"):
+		return out
 	if not one.has("adds"):
 		one.adds = adds_one(else_roll if else_roll >= 0.0 else _luck.randf())
 	if not one.adds:
@@ -3722,6 +3773,7 @@ func _way_to_door(shopper: Dictionary) -> Variant:
 # Whether nobody's about to want a space: nothing pulling in, nothing on its way that might stop, and room for the hungry.
 func has_room_to_spare() -> bool:
 	var hungry := 0
+	var lunches := 0
 	for vehicle in vehicles:
 		if vehicle.doing == PULLING_IN:
 			return false
@@ -3730,7 +3782,9 @@ func has_room_to_spare() -> bool:
 			return false
 		if vehicle.has("hungry_for") and vehicle.doing != DRIVING:
 			hungry += 1
-	return hungry < roundi(Dishes.MOST_PARKED * _home().more_hands()) - 1
+		elif vehicle.has("lunch") and vehicle.doing != DRIVING:
+			lunches += 1
+	return maxi(hungry, lunches) < roundi(Dishes.MOST_PARKED * _home().more_hands()) - 1
 
 
 # Off they go, so whoever was chatting with them knows.
@@ -4128,7 +4182,9 @@ func _to_meal(shopper: Dictionary, till: int, meal: String) -> void:
 		shopper.unpaid = false
 		_paid(shopper)
 	shopper.merge({"item": "", "hungry": [meal], "ordered": meal, "orders_only": Tills.takes_orders(_home().state, till), "tempted": true}, true)
-	_car_of(shopper).hungry_for = till
+	var car := _car_of(shopper)
+	car.hungry_for = till
+	car.erase("lunch")
 
 
 # Every board of a till has had its chance with them, so a lot of boards round one till tempt nobody more than one does.

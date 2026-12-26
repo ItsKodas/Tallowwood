@@ -68,12 +68,15 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   ones they are now. `Whose` also has what drivers say to thank someone. Two makers' food never becomes one lot under
   one name.
 - **How good it is.** `Trades` has the levels, and what a player makes in a trade carries `grade` beside `by`: Plain, Good or
-  Ripper, settled as it's made and never after. `state.trades` is what each player's learnt. Care comes from the cuts
-  (`PrepSteps.care`, sent with `prep_done`) or the basket (`Frying.how_well`). Staff's food, bread and crops have none yet.
+  Ripper, settled as it's made and never after. `state.trades` is what each player's learnt, and `state.further` the trades they're taking
+  past level 5, first in front, as each after the first costs more. Till they say, they stay at 5 and what they learn waits
+  (`Trades.progress`, `asks`). Care comes from the cuts (`PrepSteps.care`, sent with `prep_done`), the basket (`Frying.how_well`)
+  or how soon a tray came out (`Baking.how_well`). Staff's food and crops have none yet.
 - **Perks.** `Perks` is each trade's tree, and when its picks come. `state.perks` is what each player's picked, and the dish they've put
   their name to. `Learning` settles both when they're asked for. `TradesApp` and `PerkMap` are the app. None changes a price, a
   score or how good food is, so most of what they do is only worked out on that player's PC: `Nudges` says what's running low, when
-  their basket wants them and what goes off tonight, `OrdersList` shows who's in line, and the overlay draws the clock over a fryer.
+  their basket or tray wants them and what goes off tonight, `OrdersList` shows who's in line, and the overlay draws the clock over
+  a fryer or an oven. Low flame goes on the tray as it goes in (`Ovens`), since every PC has to know when it burns.
   A name on a menu board is the host's, in `state.promo_lit`, so everyone sees the same one.
 - **Water.** Each stop has one tank. `Water.TANKS` has its sizes. `Pipes` works out what's joined to it: a pipe joins
   whatever it runs under or beside, be it the tank, a roof, a sprinkler or a tap. `state.pipes` is only the tiles that

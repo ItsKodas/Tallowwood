@@ -2,7 +2,8 @@ class_name Wanting
 extends RefCounted
 
 # Who wants what. A hungry driver is happy with about half of all the dishes, drawn when they arrive. At a meal, some dishes
-# are likelier to be among them. They stop if any of their dishes is on an open menu.
+# are likelier to be among them. They stop if any of their dishes is on an open menu. With pastries for sale, more of them would be happy
+# with one of those the more kinds there are, and whoever's happy with either has one or the other.
 
 const FAVOURED := {
 	"breakfast": ["toastie", "meat_pie", "hot_chips"],
@@ -11,6 +12,10 @@ const FAVOURED := {
 }
 # How many times likelier a favoured dish is to be drawn.
 const FAVOURED_BY := 3.0
+const LIKES_PASTRY := [0.5, 0.65, 0.8]
+const EITHER := 0.25
+# How many kinds they'd have, so one that sells out as they walk over doesn't lose them.
+const PASTRIES := 3
 
 
 # Which meal the hour falls in, by the hours traffic has: "breakfast", "lunch", "tea", or "" between meals.
@@ -34,6 +39,17 @@ static func weight(dish: String, hour: float) -> float:
 	if meal != "" and dish in FAVOURED[meal]:
 		return FAVOURED_BY
 	return 1.0
+
+
+# Which of the pastries for sale somebody hungry would be happy with, the one they'd like best in front, or [] for none.
+static func pastries(sold: Array, luck: RandomNumberGenerator) -> Array:
+	if sold.is_empty() or luck.randf() >= LIKES_PASTRY[mini(sold.size(), LIKES_PASTRY.size()) - 1]:
+		return []
+	var left := sold.duplicate()
+	var out := []
+	while not left.is_empty() and out.size() < PASTRIES:
+		out.append(left.pop_at(luck.randi() % left.size()))
+	return out
 
 
 # Picks how_many of the dishes, one at a time, each by its weight among those left. No dish twice.
