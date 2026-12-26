@@ -85,7 +85,7 @@ static func _next_building(state: Dictionary) -> Array:
 				return [{"icon": short}] + _build("a workbench, to make %s for what's drawn" % Things.ITEMS[short].name.to_lower())
 			if state.work.values().any(func(work): return work.jobs.any(func(job): return job.item == short)):
 				var bench := Tutorial.queued_at(state, short)
-				if bench == 0 or Making.is_going(state, bench):
+				if bench == 0 or Benches.is_worked(state, bench):
 					return [{"icon": short}, {"words": "%s are being made" % Things.ITEMS[short].name}]
 				return [{"icon": short}, {"words": "Click the workbench to get on with the %s" % Things.ITEMS[short].name.to_lower()}]
 			return [{"icon": short}, {"words": "Stand by the workbench and make %s, for what's drawn" % Things.ITEMS[short].name.to_lower()}, Keys.part("craft")]

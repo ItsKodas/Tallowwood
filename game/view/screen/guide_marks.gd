@@ -597,6 +597,9 @@ func _mark_source(state: Dictionary, item: String, was: Dictionary) -> void:
 func _mark_make(state: Dictionary, item: String, was: Dictionary) -> void:
 	var queued := Tutorial.queued_at(state, item)
 	if queued != 0:
+		# There's no room at it for me, so they've got it in hand.
+		if Benches.why_not(state, queued, Session.me) != "":
+			return
 		# Back to the bench it's waiting at, and to work.
 		var menu := _main.crafting()
 		if menu != null and menu.bench_queue.bench == queued:

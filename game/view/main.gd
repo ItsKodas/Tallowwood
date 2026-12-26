@@ -2499,7 +2499,9 @@ static func floats_of(hit: Dictionary) -> Array:
 
 func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
-		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
+		# The strip shows what I'm making itself.
+		if not (panel is BenchStrip and panel.id == made.who):
+			_overlay.float_more(made.item, made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
 		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop(), true)
 	if made.is_last and made.by == Session.me and made.who is int:

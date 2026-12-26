@@ -18,8 +18,9 @@ const SAYS_FOR := 3.0
 # It stays this long after the last one's made, so it doesn't flash past.
 const LINGERS := 2.5
 const ALL_DONE := "All done"
-const HOLD := "Or hold it still to take it easy"
-const FULL := "Nowhere to put any more. Take what's made"
+const HOLD := "Or just hold the button down, for a slower go"
+const FULL := "Nowhere to put any more. Take some, or build storage nearby"
+const WITH_ME := "%s with you"
 const THEN := "Then %s"
 
 var id: int
@@ -29,6 +30,7 @@ var _name := Chunky.label("")
 var _left := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 var _then := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _words := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1)
+var _with := Chunky.paragraph("", LEFT_WIDE, Brush.WORDS - 1, Chunky.FAINT)
 var _how := Chunky.label("", Brush.WORDS - 1, PlainLook.HIGHLIGHT)
 var _pace := Chunky.label("", Brush.WORDS - 1, Chunky.FAINT)
 var _icon := TextureRect.new()
@@ -54,7 +56,7 @@ func _init(build_id: int, play := Callable()) -> void:
 	_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var left := Chunky.stack([_name, _left, _then, _words], 6)
+	var left := Chunky.stack([_name, _left, _then, _words, _with], 6)
 	left.custom_minimum_size.x = LEFT_WIDE
 	board.custom_minimum_size = ScrapStrip.BOARD_SIZE
 	board.heard.connect(_sound)
@@ -152,6 +154,8 @@ func _show(state: Dictionary) -> void:
 		_left.text = ""
 		_then.text = ""
 		_words.text = ALL_DONE
+		_with.text = ""
+		_how.text = ""
 		return
 	var item: String = jobs[0].item
 	board.show_work(item, jobs[0].many - Making.share(work))
@@ -160,12 +164,12 @@ func _show(state: Dictionary) -> void:
 	_then.text = THEN % Things.some(jobs[1].item, jobs[1].many * Things.RECIPES[jobs[1].item].gives) if jobs.size() > 1 else ""
 	_how.text = board.how()
 	_show_got(item)
-	if _refused_for > 0.0:
-		return
 	var others := Benches.working_at(state, id).filter(func(name): return name != Session.me)
 	if work.get("staff", "") != "":
 		others.append(work.staff)
-	_words.text = FULL if Making.is_full(state, id) else "%s's on it with you" % others[0] if not others.is_empty() else HOLD
+	_with.text = "" if others.is_empty() else WITH_ME % Benches.taken_by(others).trim_suffix(".") if _go != 0 else Benches.taken_by(others)
+	if _refused_for <= 0.0:
+		_words.text = FULL if Making.is_full(state, id) else HOLD
 
 
 func _show_got(item: String) -> void:

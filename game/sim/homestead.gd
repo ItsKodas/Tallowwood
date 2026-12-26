@@ -2577,6 +2577,8 @@ func _move(name: String, id: int, args: Dictionary) -> String:
 		return Shifting.ALREADY
 	var why := why_not_move(state, id, to, spots_here())
 	if why == "":
+		why = Benches.why_not_lift(state, id, name)
+	if why == "":
 		why = Shifts.why_not_put(state, to)
 	if why != "":
 		return why

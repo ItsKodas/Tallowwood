@@ -454,7 +454,7 @@ func _finish(who: Variant, lots: int) -> void:
 	if job.many == 0:
 		work.jobs.pop_front()
 		# At a bench, any of a stroke that's left over goes into the next thing.
-		work.left = _first_takes(work) + (minf(work.left - recipe.seconds, 0.0) if who is int else 0.0)
+		work.left = _first_takes(work) + (minf(work.left - recipe.seconds, 0.0) if who is int and not work.jobs.is_empty() else 0.0)
 	_put(who, work)
 	_home().costs.turned(_times(recipe.takes, lots), job.item, made)
 	_find_room(who)

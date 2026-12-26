@@ -14,14 +14,14 @@ const EVENS_OUT := 1.0
 const STOPPED := 0.1
 # Told again once what everyone else sees is out by this much.
 const PACE_OUT := 0.2
-const LEFT_OUT := 0.12
+const LEFT_OUT := 0.6
 # How near somebody has to come for it to count as being there, and how far they can drift off again.
 const COMES_WITHIN := 2.6
 const STAFF_STAYS := 0.4
 
 var _land: WeakRef
-# {name: {go, told, did, speed}} for whoever's taken hold of a bench: which time that was, how many strokes they've said, what those have done since the
-# last tick, and how fast that is.
+# {name: {go, told, did, speed}} for whoever's taken hold of a bench: which time that was, how many strokes they've said, how much of what those did
+# hasn't been counted towards their speed yet, and how fast that is.
 var _hands := {}
 # {name: {at, room}}: how much of anyone's work could still land when some last did, by the cook clock, as Anvils has it for taps. It's kept after they
 # let go, so taking hold again doesn't fill it up.
@@ -127,8 +127,10 @@ func _tick(seconds: float) -> void:
 	var state := home.state
 	for name in _hands:
 		var hand: Dictionary = _hands[name]
-		hand.speed = lerpf(hand.speed, hand.did / seconds, minf(seconds / EVENS_OUT, 1.0))
-		hand.did = 0.0
+		# Strokes that turned up all at once are spread over as long as they'd take, so a bad line's never a sprint.
+		var did := minf(hand.did, Benches.top_for(state, name) * seconds)
+		hand.did -= did
+		hand.speed = lerpf(hand.speed, did / seconds, minf(seconds / EVENS_OUT, 1.0))
 		if hand.speed < STOPPED:
 			hand.speed = 0.0
 		else:
@@ -136,9 +138,11 @@ func _tick(seconds: float) -> void:
 	_see_who_minds()
 	for id in state.work.keys():
 		if id is int:
+			# Where everyone else's has got to by now.
+			_told[id] = maxf(_told.get(id, state.work[id].left) - state.work[id].get("pace", 0.0) * seconds, 0.0)
 			home.making.finish_lots(id)
 			if state.work.has(id):
-				_tell(id, seconds)
+				_tell(id)
 	for id in _told.keys():
 		if not state.work.has(id):
 			_told.erase(id)
@@ -171,7 +175,7 @@ func _see_who_minds() -> void:
 			_minded[best] = true
 
 
-func _tell(id: int, seconds: float) -> void:
+func _tell(id: int) -> void:
 	var home := _home()
 	var work: Dictionary = home.state.work[id]
 	var pace := 0.0
@@ -180,13 +184,12 @@ func _tell(id: int, seconds: float) -> void:
 	var staff: String = _staff.get(id, {}).get("name", "")
 	# What everyone has.
 	var was: float = work.get("pace", 0.0)
-	_told[id] = maxf(_told.get(id, work.left) - was * seconds, 0.0)
-	if absf(pace - was) < PACE_OUT and (pace > 0.0) == (was > 0.0) and staff == work.get("staff", "") and absf(_told[id] - work.left) < LEFT_OUT:
+	if absf(pace - was) < PACE_OUT and (pace > 0.0) == (was > 0.0) and staff == work.get("staff", "") and absf(_told[id] - maxf(work.left, 0.0)) < LEFT_OUT:
 		return
-	_told[id] = work.left
+	_told[id] = maxf(work.left, 0.0)
 	home.change({"do": "bench", "id": id, "left": work.left, "pace": pace, "staff": staff})
 
 
 # Everything about this bench has just been told.
 func has_told(id: int) -> void:
-	_told.erase(id)
+	_told[id] = maxf(_home().state.work.get(id, {}).get("left", 0.0), 0.0)

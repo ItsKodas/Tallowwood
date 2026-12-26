@@ -53,6 +53,11 @@ static func top_for(state: Dictionary, name: String) -> float:
 	return FLAT_OUT * Homestead.SWING_SECONDS / Homestead.swing_seconds(state, name)
 
 
+# Whether anyone's really getting on with it, and not only standing by.
+static func is_worked(state: Dictionary, id: int) -> bool:
+	return Making.has_work(state, id) and Making.pace_of(state, id) > STANDING + 0.01
+
+
 # How long somebody's swing takes at this speed: there and back for what's dragged, which is two strokes.
 static func swing_seconds(motion: String, speed: float) -> float:
 	var strokes := maxf(speed, HELD) / worth(motion)
@@ -105,6 +110,8 @@ static func staff_at(state: Dictionary) -> Dictionary:
 static func why_not(state: Dictionary, id: int, name: String) -> String:
 	if not is_bench(state.builds.get(id)):
 		return Homestead.GONE
+	if Homestead.carried_by(state, id) != "":
+		return Homestead.CARRIED
 	var sharpens := Homestead.hands_on_by(state, id)
 	if sharpens not in ["", name]:
 		return SHARPENING_THERE % sharpens

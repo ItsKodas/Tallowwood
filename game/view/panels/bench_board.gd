@@ -15,6 +15,8 @@ const SAWS := 17.0
 const HANDLE := Vector2(9.0, 27.0)
 # The mouse has to have been still this long for holding the button to do it instead.
 const STILL := 0.3
+# How far it can go, in dots, and still not be going anywhere.
+const NUDGE := 1.5
 const BLOW := 0.16
 # As many as this can come at once before they're only for show.
 const SPARE := 1.6
@@ -65,6 +67,7 @@ var _beat := 0.0
 var _spare := SPARE
 var _since := 9.0
 var _still := 9.0
+# Where the mouse was when it last went anywhere.
 var _was := Vector2.ZERO
 # Which way the pull I'm on goes, 1 or -1, where it started and how far it's got, and whether it's counted.
 var _way := 0.0
@@ -100,7 +103,7 @@ func show_work(what: String, lots: float) -> void:
 
 # Whether I'm working away, for my character to show.
 func is_busy() -> bool:
-	return _since < 1.2
+	return _since < 1.5 or is_held and is_on and _still > STILL
 
 
 # As words, for how fast.
@@ -136,8 +139,10 @@ func _work(delta: float) -> void:
 	speed = lerpf(speed, minf(_beat, top), 1.0 - exp(-delta * 4.0))
 	_blow = maxf(_blow - delta / BLOW, 0.0)
 	_heat = move_toward(_heat, clampf(0.25 + speed / Benches.FLAT_OUT * 0.7, 0.0, 1.0) if is_on else 0.1, delta * 0.8)
-	_still = 0.0 if is_held and mouse.distance_to(_was) > 0.6 else _still + delta
-	_was = mouse
+	_still += delta
+	if mouse.distance_to(_was) > NUDGE:
+		_was = mouse
+		_still = 0.0
 	if is_held and motion != Benches.HAMMER:
 		_drag()
 	if is_held and is_on and _still > STILL:
@@ -447,7 +452,7 @@ func _draw_hops() -> void:
 		return
 	var picture := Icons.texture(item)
 	for hop in _hops:
-		var at := MIDDLE.lerp(Vector2(WIDE + 8.0, 12.0), hop.t) + Vector2(0.0, -sin(hop.t * PI) * 13.0)
+		var at := MIDDLE.lerp(Vector2(WIDE - 18.0, 6.0), hop.t) + Vector2(0.0, -sin(hop.t * PI) * 13.0)
 		draw_texture_rect(picture, Rect2(corner() + (at - picture.get_size() / 2.0).round() * dot(), picture.get_size() * dot()), false)
 
 

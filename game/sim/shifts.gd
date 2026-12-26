@@ -164,7 +164,7 @@ func _finish(name: String, id: int) -> String:
 		why = Shifting.why_not_land(state, move.by, move, home.standing(), id, true)
 	var all_ids: Array = move.ids + Shifting.riders(state, move).ids
 	if why == "":
-		why = _why_in_use(all_ids, move)
+		why = _why_in_use(name, all_ids, move)
 	if why != "":
 		return why
 	var roofs := home.watering.joined_of(Shifting.riders(state, move).roofs)
@@ -178,9 +178,9 @@ func _finish(name: String, id: int) -> String:
 	return ""
 
 
-# A car using a car park, a bed or seat someone's in, or something being carried. A prep table that moves away stops
+# A car using a car park, a bed or seat someone's in, something being carried, or a bench someone else is working at. A prep table that moves away stops
 # whoever's making something at it, as walking away does (see Kitchen.step).
-func _why_in_use(ids: Array, move: Dictionary) -> String:
+func _why_in_use(name: String, ids: Array, move: Dictionary) -> String:
 	var home := _home()
 	var state := home.state
 	for one in ids:
@@ -192,6 +192,9 @@ func _why_in_use(ids: Array, move: Dictionary) -> String:
 			return why
 		if Homestead.carried_by(state, one) != "":
 			return Homestead.CARRIED
+		why = Benches.why_not_lift(state, one, name)
+		if why != "":
+			return why
 	if not Shifting.is_group(move) and home._is_on_a_way(Shifting.placed(state.builds[move.ids[0]], move.to)):
 		return Parking.PARKED_THERE
 	return ""

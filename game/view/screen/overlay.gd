@@ -144,6 +144,20 @@ func _on_me(item: String) -> int:
 	return Carry.count(Session.state.people[Session.me], item) if Session.state.get("people", {}).has(Session.me) else 0
 
 
+# The same for what keeps coming, like what's made at a bench: while the last one's still going up, it's added to that.
+func float_more(icon: String, many: int, at: Vector2) -> void:
+	for one in _floating:
+		if one.get("many", 0) > 0 and one.icon == icon and one.at == at and one.left > SECONDS * 0.2:
+			one.many += many
+			one.text = "+%d" % one.many
+			one.left = maxf(one.left, SECONDS * 0.7)
+			return
+	var was := _floating.size()
+	float_up(icon, "+%d" % many, at)
+	if _floating.size() > was:
+		_floating[-1].many = many
+
+
 func _process(delta: float) -> void:
 	if _main.is_held():
 		delta = 0.0

@@ -87,13 +87,13 @@ Chopping is 0.40, and you get 0.15 a second back just standing. So flat out is a
 - **An anvil fits one:** while someone's sharpening a tool on it, nobody makes anything there, and the other way round.
 - **A full bench.** What's made goes into storage by the bench, as now. With nowhere to put it, it piles up to 40, and then into the bag of whoever's working. When that's full too it stops and says so.
 - **An anvil with a rough tool about:** the tool in your hand means sharpening. Otherwise what's queued comes first.
-- **Nobody can pick up a bench** someone else is working at.
+- **Nobody can pick up, move or take down a bench** someone else is working at.
 - **Friends see it.** Whoever's working swings away, everyone hears the saw at the speed it's going, and the bar over the bench says if it's waiting for someone.
 
 ## Staff
 
 - **No new job.** There's only room for one to four staff, and a day's sawing would keep one busy for an hour or two, so a job for it would be one nobody picks.
-- **Whatever's needed** does it, after tills, orders, restocking and prep, and before the garden. After the garden they'd hardly ever get to it, because there's nearly always something to water. It's only ever what you queued.
+- **Whatever's needed** does it, after tills, orders, restocking and prep. It takes turns with the garden, 45 seconds each. After the garden they'd hardly ever get to it, because there's nearly always something to water, and before it a long queue would leave the beds dry. It's only ever what you queued.
 - **A Stocker** with nothing to carry does it too, instead of standing about.
 - They work at 1, at the nearest bench with something to do in the zone they work in, one of them to a bench. They drop it the moment they're wanted at a till, an order or for a restock.
 - They'll share a bench with you, so turning up to help makes it quicker. They only step aside when two of you are at it.
@@ -167,3 +167,22 @@ Two fresh critics went over it on 26 December 2026, one on play, balance and sco
 | A friend could pack up the bench under you | Refused |
 
 Not taken: nobody's lot keeps its progress when another's moved in front (it's at most a few seconds, and it's how it works now). The bellows stay, though one critic would cut them first, because hammering a charcoal pit makes no sense. Holding the button was suggested at today's full speed; it's three quarters, so moving your hand is always worth it.
+
+## What the reviewers of the build found
+
+Two fresh reviewers went over it once it was built, one on the code and one on how it plays.
+
+| Found | What was done |
+|---|---|
+| On a fast monitor, slow sawing was taken for holding the button still, and the saw stopped following the mouse | How far the mouse has gone is measured from where it last stopped, whatever the frame rate |
+| A friend could still move a bench out from under you with build mode's Move | Refused, as picking it up is |
+| A finished bench with goods still on it sent a message four times a second | Nothing's carried over once the queue's empty |
+| Strokes that arrive in a bunch still cost more than a sprint | They're spread over as long as they'd have taken |
+| Holding the button, your character stopped and started | They keep swinging |
+| A long queue would keep a Whatever's needed hand off the garden all day | They take turns |
+| Staff could work a bench through a wall | Not any more |
+| The guide's line went away as soon as anyone stood nearby, and other steps said to make planks already queued | It stays till somebody's really working, and those steps send you to the bench |
+| "+2" over and over hid whoever was working | They add up into one, and your own strip shows yours |
+| Holding the button was hard to read about, and the line went when a friend joined | Reworded, and always there |
+
+Not done: there are no new automated tests, as the owner asks for those when they want them. Staff don't learn anything from bench work yet, because none of their four skills is about making things.

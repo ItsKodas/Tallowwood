@@ -738,6 +738,9 @@ static func _build_line(state: Dictionary, what: String, name: String) -> String
 	if short.keys() == ["glass"]:
 		return "The glass comes at %s." % GLASS_COMES if is_coming(state, "glass") else "You need a pane of glass. Order it from Bev's {phone}."
 	short.erase("glass")
+	var queued := _waiting_line(state, "planks") if short.has("planks") else ""
+	if queued != "":
+		return queued
 	return SHORT_OF_PLANKS % _some(short) if short.has("planks") else "You need %s." % _some(short)
 
 
@@ -899,10 +902,10 @@ static func queued_at(state: Dictionary, item: String) -> int:
 	return 0
 
 
-# When it's queued at a bench with nobody there, what to do about it, or "".
+# When it's queued at a bench with nobody working at it, what to do about it, or "".
 static func _waiting_line(state: Dictionary, item: String) -> String:
 	var bench := queued_at(state, item)
-	return "" if bench == 0 or Making.is_going(state, bench) else NOBODY_ON_IT % Things.BUILDS[state.builds[bench].what].name.to_lower()
+	return "" if bench == 0 or Benches.is_worked(state, bench) else NOBODY_ON_IT % Things.BUILDS[state.builds[bench].what].name.to_lower()
 
 
 static func _is_dark(state: Dictionary) -> bool:

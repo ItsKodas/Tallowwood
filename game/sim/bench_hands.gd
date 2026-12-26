@@ -2,7 +2,7 @@ class_name BenchHands
 extends RefCounted
 
 # Staff working at the benches, on the host: somebody on Whatever's needed once the shops, orders and tables have all they want, and a Stocker with
-# nothing to carry. They only ever make what's been queued, one of them to a bench, at the nearest with something to do in the zone they work in.
+# nothing to carry. On Whatever's needed they take turns with the gardens. They only ever make what's been queued, one of them to a bench, at the nearest with something to do in the zone they work in.
 # They share one with one of us, and leave it to two. On their walker, bench is the one they're at or off to.
 
 # A look for a bench that found nothing isn't made again for this long.
@@ -82,17 +82,27 @@ func _nearest(walker: Dictionary, one: Dictionary) -> int:
 	could.sort_custom(func(a, b): return walker.at.distance_squared_to(Plot.middle_of(state.builds[a])) < walker.at.distance_squared_to(Plot.middle_of(state.builds[b])))
 	var from := Vector2i(walker.at.floor())
 	for id: int in could:
-		var cells := Staff.round_about(state.builds[id], home.in_the_way())
+		var cells := _cells(state.builds[id])
 		if not cells.is_empty() and (cells.has(from) or Plot.way(from, cells, home.in_the_way()) != null):
 			return id
 	_looks_at[walker.name] = now + LOOKS_EVERY
 	return 0
 
 
+# The tiles beside it that aren't through a wall from it.
+func _cells(build: Dictionary) -> Dictionary:
+	var around := _home().in_the_way()
+	var out := Staff.round_about(build, around)
+	for cell: Vector2i in out.keys():
+		if not Homestead.is_clear_to_build(Vector2(cell) + Vector2.ONE * 0.5, build, around):
+			out.erase(cell)
+	return out
+
+
 # Beside it, where nobody's standing already.
 func _spot_at(walker: Dictionary, build: Dictionary) -> Vector2:
 	var home := _home()
-	var spots := Staff.round_about(build, home.in_the_way()).keys().map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5)
+	var spots := _cells(build).keys().map(func(cell): return Vector2(cell) + Vector2.ONE * 0.5)
 	var ours := home.people_here().filter(func(name): return home.has_spot(name)).map(func(name): return home.spot_of(name))
 	var free := spots.filter(func(spot): return not ours.any(func(at): return at.distance_to(spot) < BESIDE))
 	if free.is_empty():
