@@ -217,14 +217,21 @@ func lowest_left() -> float:
 func keep_line_clear(corners: Array[Rect2]) -> void:
 	if not _line.is_visible_in_tree():
 		return
-	var at := _line.get_global_rect()
-	var left := (size.x - at.size.x) / 2.0
+	# By what it needs now: its own box is still the last hint's until the frame after the words change.
+	var needs := _line.get_combined_minimum_size()
+	var left := (size.x - needs.x) / 2.0
+	var under: Control = gloom if gloom.visible else _row
+	var at := Rect2(left, under.get_global_rect().position.y - STACKED - needs.y, needs.x, needs.y)
+	var ends := size.x - MARGIN
+	var phone := _pages.get_global_rect()
+	if _pages.is_visible_in_tree() and phone.position.y < at.end.y and phone.end.y > at.position.y:
+		ends = phone.position.x - GAP
 	var over := 0.0
 	for one in corners:
 		if one.position.y < at.end.y and one.end.y > at.position.y:
 			over = maxf(over, one.end.x + GAP - left)
 	# It's in the middle with its room, so it moves half as far as the room's wide.
-	var room := ceili(clampf(over, 0.0, maxf(left - MARGIN, 0.0)) * 2.0)
+	var room := ceili(clampf(over, 0.0, maxf(ends - at.end.x, 0.0)) * 2.0)
 	if _line_room.get_theme_constant("margin_left") != room:
 		_line_room.add_theme_constant_override("margin_left", room)
 

@@ -98,19 +98,21 @@ func _place(bar: Rect2, lowest: float, highest: float) -> void:
 	var beside := floorf(bar.position.x - Hud.MARGIN - Hud.GAP)
 	var half := floorf(bar.get_center().x - Hud.MARGIN - Hud.GAP * 2.0)
 	highest = maxf(highest, roundf(get_parent_area_size().y * (1.0 - MOST_HIGH)))
+	# [how wide, how high, where its bottom is, how it says when they knock off]. The last's only the heading.
 	var best := []
 	var most := 0.0
-	for way: Array in [[beside, lowest, UNTIL], [beside, lowest, TO], [beside, lowest, ""]]:
-		if way[2] == "" and most > 0.0:
+	for way: Array in [[beside, lowest - highest, lowest, UNTIL], [beside, lowest - highest, lowest, TO], [beside, lowest - highest, lowest, ""], [beside, 0.0, lowest, ""]]:
+		if way[3] == "" and most > 0.0:
 			break
-		var score := _fit_in(way[0], way[1] - highest, way[2])
+		var score := _fit_in(way[0], way[1], way[3])
 		if score > most:
 			most = score
 			best = way
 	if best.is_empty():
-		best = [half, minf(bar.position.y - Hud.GAP, lowest), UNTIL]
-	_fit_in(best[0], best[1] - highest, best[2])
-	position = Vector2(Hud.MARGIN, best[1] - size.y).round()
+		var over := minf(bar.position.y - Hud.GAP, lowest)
+		best = [half, over - highest, over, UNTIL]
+	_fit_in(best[0], best[1], best[3])
+	position = Vector2(Hud.MARGIN, best[2] - size.y).round()
 	_head.size = Vector2(size.x, _line() + PAD.y * 2.0)
 	_head.tooltip_text = UNFOLD if is_folded else FOLD
 	queue_redraw()
