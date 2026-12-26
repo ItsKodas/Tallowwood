@@ -694,7 +694,7 @@ static func _shack_line(state: Dictionary, task: String, name: String) -> String
 	var cost := shack_cost(state, task)
 	var short := lacks(state, cost)
 	if not short.is_empty():
-		return SHORT_OF_PLANKS % _some(short)
+		return _planks_line(state, short)
 	# A floor or wall's paid for a piece at a time, by whoever builds it. The roof's all paid for by one person.
 	return _reach_line(state, cost if task == "shack_roof" else {"planks": Shack.floor_planks() if task == "shack_floor" else Shack.wall_planks()}, name)
 
@@ -720,6 +720,7 @@ static func shack_cost(state: Dictionary, task: String) -> Dictionary:
 
 
 const SHORT_OF_PLANKS := "You need %s. Make planks at the workbench {craft}."
+const PLANKS_COMING := "You need %s. Planks are being made now."
 const NOBODY_ON_IT := "It's queued up. Click the %s to work at it."
 const CLOSED := "We're closed, so nobody buys. Click CLOSED in Business {business}."
 const QUIET := "Not many drive at night. Sleep, and they'll come in the morning."
@@ -738,10 +739,15 @@ static func _build_line(state: Dictionary, what: String, name: String) -> String
 	if short.keys() == ["glass"]:
 		return "The glass comes at %s." % GLASS_COMES if is_coming(state, "glass") else "You need a pane of glass. Order it from Bev's {phone}."
 	short.erase("glass")
-	var queued := _waiting_line(state, "planks") if short.has("planks") else ""
-	if queued != "":
-		return queued
-	return SHORT_OF_PLANKS % _some(short) if short.has("planks") else "You need %s." % _some(short)
+	return _planks_line(state, short) if short.has("planks") else "You need %s." % _some(short)
+
+
+# What to do about being short of planks and maybe more: make some, or get on with what's queued.
+static func _planks_line(state: Dictionary, short: Dictionary) -> String:
+	if queued_at(state, "planks") == 0:
+		return SHORT_OF_PLANKS % _some(short)
+	var waiting := _waiting_line(state, "planks")
+	return waiting if waiting != "" else PLANKS_COMING % _some(short)
 
 
 # What there isn't enough of, anywhere at the stop: {item: how many more}.

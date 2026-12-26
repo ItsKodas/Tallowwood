@@ -185,4 +185,6 @@ Two fresh reviewers went over it once it was built, one on the code and one on h
 | "+2" over and over hid whoever was working | They add up into one, and your own strip shows yours |
 | Holding the button was hard to read about, and the line went when a friend joined | Reworded, and always there |
 
+A third reviewer checked the fixes and found three small leftovers, all fixed: a bench could count as worked long after everyone stopped, the shack's steps still said to make planks already queued, and a friend's screen could show a lot finishing twice.
+
 Not done: there are no new automated tests, as the owner asks for those when they want them. Staff don't learn anything from bench work yet, because none of their four skills is about making things.

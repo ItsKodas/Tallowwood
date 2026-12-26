@@ -14,6 +14,8 @@ const EVENS_OUT := 1.0
 const STOPPED := 0.1
 # Told again once what everyone else sees is out by this much.
 const PACE_OUT := 0.2
+# Any faster than this and somebody's working at it (Benches.is_worked).
+const WORKED := Benches.STANDING + 0.01
 const LEFT_OUT := 0.6
 # How near somebody has to come for it to count as being there, and how far they can drift off again.
 const COMES_WITHIN := 2.6
@@ -184,7 +186,7 @@ func _tell(id: int) -> void:
 	var staff: String = _staff.get(id, {}).get("name", "")
 	# What everyone has.
 	var was: float = work.get("pace", 0.0)
-	if absf(pace - was) < PACE_OUT and (pace > 0.0) == (was > 0.0) and staff == work.get("staff", "") and absf(_told[id] - maxf(work.left, 0.0)) < LEFT_OUT:
+	if absf(pace - was) < PACE_OUT and (pace > 0.0) == (was > 0.0) and (pace > WORKED) == (was > WORKED) and staff == work.get("staff", "") and absf(_told[id] - maxf(work.left, 0.0)) < LEFT_OUT:
 		return
 	_told[id] = maxf(work.left, 0.0)
 	home.change({"do": "bench", "id": id, "left": work.left, "pace": pace, "staff": staff})

@@ -55,7 +55,7 @@ static func top_for(state: Dictionary, name: String) -> float:
 
 # Whether anyone's really getting on with it, and not only standing by.
 static func is_worked(state: Dictionary, id: int) -> bool:
-	return Making.has_work(state, id) and Making.pace_of(state, id) > STANDING + 0.01
+	return Making.has_work(state, id) and Making.pace_of(state, id) > Benchwork.WORKED
 
 
 # How long somebody's swing takes at this speed: there and back for what's dragged, which is two strokes.

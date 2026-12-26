@@ -60,6 +60,8 @@ var is_on := true
 # How many lots of this are left, with part of one for how far it's got. It's drawn as shown, which catches up.
 var left := 0.0
 var shown := 0.0
+# The fewest lots it's shown, so one that's put back a little by the host's news isn't finished twice.
+var _lowest := 0
 # How fast I'm going, evened out, in Benches' speeds.
 var speed := 0.0
 # The same before it's evened out, up with each stroke and down between them.
@@ -93,11 +95,13 @@ func show_work(what: String, lots: float) -> void:
 		item = what
 		motion = Benches.motion_of(what) if what != "" else motion
 		shown = lots
+		_lowest = ceili(lots)
 		_way = 0.0
 		_at = MIDDLE.x if motion == "saw" else HANDLE.x
 	elif lots > left + 0.5:
 		# More's been put in the queue.
 		shown += roundf(lots - left)
+		_lowest += roundi(lots - left)
 	left = lots
 
 
@@ -232,11 +236,12 @@ func _sound_of_it() -> void:
 
 
 func _catch_up(delta: float) -> void:
-	var was := ceili(shown - 0.02)
 	shown = lerpf(shown, left, 1.0 - exp(-delta * CATCHES_UP))
 	if absf(shown - left) < 0.005:
 		shown = left
-	if ceili(shown - 0.02) < was and item != "":
+	shown = minf(shown, _lowest)
+	if ceili(shown - 0.02) < _lowest and item != "":
+		_lowest = ceili(shown - 0.02)
 		_hops.append({"t": 0.0})
 		heard.emit("put_wood" if motion == "saw" else "put_stone" if item in ["gravel", "bricks"] else "stacked", 0.22)
 		if item == "gravel":
