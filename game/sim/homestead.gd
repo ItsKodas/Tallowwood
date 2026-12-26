@@ -875,8 +875,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				open[what] = true
 			to.chapter = change.chapter
 			Unlocks.apply(to, change)
-		# The stop's tree: tiers paid, points chipped in, who plays, and who lets the crew spend theirs.
-		"tiers", "chip", "player", "seen", "share", "crew_days":
+		# The stop's tree: tiers paid, points put in or given, and who plays.
+		"tiers", "chip", "points", "player", "seen", "crew_days":
 			Unlocks.apply(to, change)
 		"tutorial":
 			if to.get("tutorial") is Dictionary:
@@ -1431,8 +1431,6 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		return finding.skip(name)
 	if Finding.is_on(state):
 		return NONSENSE
-	if action == "share":
-		return progress.share(name, args.on) if _are(args, {"on": TYPE_BOOL}) else NONSENSE
 	# Passed out in the dark of the mine, they can ask to be walked out.
 	if action == "walk_me_out":
 		return fading.walk_me_out(name)

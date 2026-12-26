@@ -15,7 +15,7 @@ const TAKES := {
 	"door_open": 3, "door_close": 3, "store_open": 3, "store_close": 3, "sign": 3, "cloth": 3, "ca_ching": 4, "bell": 3, "chirp": 3,
 	"saw": 8, "mallet": 5, "chisel": 6, "break_stick": 6, "crush": 6, "stacked": 3, "air_brake": 3, "car_door": 4, "train_horn": 2,
 	"marsh_frog": 3, "banjo_frog": 3, "boobook": 2, "whipbird": 2,
-	"tick": 6, "press": 5, "back": 4, "open_up": 4, "shut": 4, "cant": 3, "pencil": 6, "rub_out": 3, "knock": 3, "toot": 4, "thud": 3,
+	"tick": 6, "press": 5, "back": 4, "open_up": 4, "shut": 4, "cant": 3, "pencil": 6, "rub_out": 3, "knock": 3, "buzz": 3, "toot": 4, "thud": 3,
 	"thunder": 3, "basket": 3, "plunge": 3, "drip": 4, "wheel": 4, "ore_cart": 2, "grind": 3, "rocket": 3, "firework": 5,
 }
 const LOOPS := ["engine_ute", "engine_truck", "tyres", "siren", "train", "freight", "fire", "leaves", "crickets", "cicadas", "sizzle", "rain_light", "rain_heavy", "wind", "fry", "smoke_alarm"]

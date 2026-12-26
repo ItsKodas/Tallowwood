@@ -35,6 +35,12 @@ var has_dot := false:
 		if has_dot != value:
 			has_dot = value
 			queue_redraw()
+# How many of something's new behind it, in red over its top right corner.
+var number := 0:
+	set(value):
+		if number != value:
+			number = value
+			queue_redraw()
 
 
 func _init(with: Array, on_press := Callable(), main := false) -> void:
@@ -87,6 +93,8 @@ func _draw() -> void:
 	if has_dot:
 		var side := maxf(roundf(size.y / 6.0), 3.0)
 		draw_rect(Rect2(Vector2(size.x - side - 2.0, 2.0), Vector2(side, side)), DOT)
+	if number > 0:
+		brush.number(number, Vector2(size.x + brush.each * 3.0, -brush.each * 4.0))
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

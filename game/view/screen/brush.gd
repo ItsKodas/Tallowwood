@@ -14,6 +14,9 @@ const BETWEEN := 5.0
 const BEFORE_KEY := 16.0
 const PAD := Vector2(11.0, 7.0)
 const SPOKEN := Color("fff3d6")
+# The red behind a number that says something's new, and how big the number is.
+const NEW := Color("c93a32")
+const NUMBER := WORDS - 2
 # How far a speech bubble's tail hangs under it, in chunky pixels.
 const TAIL := 3.0
 
@@ -122,6 +125,16 @@ func words(text: String, at: Vector2, font_size := WORDS, color := LIGHT) -> voi
 		write(_on, text, _baseline(text, at, font_size), color, font_size)
 	else:
 		write_edged(_on, text, _baseline(text, at, font_size), color, font_size)
+
+
+# How many of something's new, in red. corner is its top right.
+func number(many: int, corner: Vector2) -> void:
+	var says := str(mini(many, 99))
+	var need := words_size(says, -1.0, NUMBER)
+	var high := capital(NUMBER) + each * 4.0
+	var rect := Rect2(corner - Vector2(maxf(need.x + each * 4.0, high), 0.0), Vector2(maxf(need.x + each * 4.0, high), high))
+	box(rect, NEW, DARK, true)
+	write(_on, says, Vector2(rect.get_center().x - need.x / 2.0, rect.get_center().y + capital(NUMBER) / 2.0), LIGHT, NUMBER)
 
 
 # With its corners nicked, like something made of chunky pixels.

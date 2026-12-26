@@ -53,10 +53,11 @@ const MOST_CHANGES_AT_ONCE := 100
 # 8 has one tank for the whole stop, bigger than an older game knows of, and pipes to it, without which an older game would water nothing.
 # 9 has the mine in layers, with iron and coal in its rock, which an older game would throw the hill out for.
 # 10 has the seasons' crops and dishes in it, which an older game would throw out of storage, and the ground.
-const SAVE_FORMAT := 10
+# 11 has one lot of research points for the whole stop, which an older game would take as each player's own.
+const SAVE_FORMAT := 11
 # The longest tag the host sends back with an answer.
 const MOST_TAG := 48
-const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+const OPENS := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 # Everything anyone can be seen holding.
 static var _IN_HAND: Array = Things.ITEMS.keys() + [Things.HAMMER]
 # The same, for looking up: {item: true}.
