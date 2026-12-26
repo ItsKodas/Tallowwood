@@ -8,8 +8,8 @@ signal closed
 signal rang
 # Fill this field with this crop till its own are in season.
 signal filled(id: int, crop: String)
-# More for this dish, or off the menu: does is RunningLow.ORDER or OFF.
-signal sorted(dishes: Array, does: String)
+# More for these dishes, at the price shown, or nothing more said of them: does is RunningLow.ORDER or LEAVE.
+signal sorted(dishes: Array, does: String, price: int)
 
 const WIDTH := 380.0
 const FIRST_DAY := "The highway stays quiet until someone starts the day."
@@ -57,9 +57,12 @@ const NO_SEEDS := "We'll need seeds for that."
 # A dish that's nearly out: see RunningLow.
 const LOW := "We're nearly out of %s, and can't plant more yet."
 const LOW_NONE := "We're out of %s, and can't plant more yet."
+const LOW_BOTH := "We're out of %s and nearly out of %s, and can't plant more yet."
 const COMES_OFF := "%s come off the menu when we run out."
 const ARE_OFF := "%s are off the menu till there's some."
-const ORDER_IS := "An order from Kerr's is $%d, and makes about $%d of food."
+const ORDER_IS := "An order from Kerr's is $%d, and should bring in about $%d."
+const WITHOUT := "That's without the %s, which costs more than it makes."
+const NOT_WORTH_IT := "Buying it in from Kerr's costs more than it makes."
 const ORDER_MORE := "Order, $%d"
 const LEAVE_IT := "Leave it"
 const COMING := "On its way"
@@ -119,6 +122,14 @@ func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) ->
 	_sore_until = sore_until
 	_is_named = is_named
 	super(_rows([], report.sold.size()), 18.0)
+
+
+# From the start, now what's on it has changed.
+func _fit_again() -> void:
+	_is_short = false
+	_is_shortest = false
+	_show_way([], [0, _report.sold.size(), GAP])
+	_ready()
 
 
 # Always fits the smallest window. When it's too tall: the notes that can go, least useful first (DROPS); then what sold folds
@@ -291,20 +302,24 @@ func _field_rows(fields: Array) -> Array:
 
 
 func _low_rows(low: Dictionary) -> Array:
-	var items := FieldNotes.listed(low.items.map(FieldNotes.name_of))
-	var words := (LOW_NONE if low.are_out else LOW) % items
-	var dishes: Array = low.dishes.filter(func(dish: String) -> bool: return dish != RunningLow.BAKING)
+	var none := FieldNotes.listed(low.none.map(FieldNotes.name_of))
+	var few := FieldNotes.listed(low.few.map(FieldNotes.name_of))
+	var words := LOW % few if low.none.is_empty() else LOW_NONE % none if low.few.is_empty() else LOW_BOTH % [none, few]
 	if not _is_short:
-		if not dishes.is_empty():
-			var names := FieldNotes.listed(dishes.map(FieldNotes.name_of))
-			words += " " + (ARE_OFF if low.are_out else COMES_OFF) % (names[0].to_upper() + names.substr(1))
-		words += " " + ORDER_IS % [low.price, low.makes]
+		for each: Array in [[ARE_OFF, low.off], [COMES_OFF, low.dishes.filter(func(dish: String) -> bool: return dish != RunningLow.BAKING and not dish in low.off)]]:
+			if not each[1].is_empty():
+				var names := FieldNotes.listed(each[1].map(FieldNotes.name_of))
+				words += " " + each[0] % (names[0].to_upper() + names.substr(1))
+	var is_worth_it: bool = not low.goods.is_empty()
+	words += " " + (ORDER_IS % [low.price, low.makes] if is_worth_it else NOT_WORTH_IT)
+	if is_worth_it and not low.without.is_empty():
+		words += " " + WITHOUT % FieldNotes.listed(low.without.map(FieldNotes.name_of))
 	_low_box = Chunky.row([], 8)
 	if _did != "":
 		_say_did()
 		return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
-	for each: Array in [[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay], [RunningLow.LEAVE, LEAVE_IT, true]]:
-		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dishes, each[0]))
+	for each: Array in ([[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay]] if is_worth_it else []) + [[RunningLow.LEAVE, LEAVE_IT, true]]:
+		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dishes, each[0], low.price))
 		button.disabled = not each[2]
 		_low_box.add_child(button)
 	return [Chunky.paragraph(words, WIDTH, Brush.WORDS - 1), _low_box]
@@ -317,15 +332,24 @@ func _say_did() -> void:
 	_low_box.add_child(Chunky.label(COMING if _did == RunningLow.ORDER else IS_LEFT, Brush.WORDS, Chunky.FAINT))
 
 
-# Something's changed: if none of those are nearly out any more, someone's sorted it, here or on their own card, so this one says so.
-func look_at_low(state: Dictionary, is_order: bool) -> void:
+# Something's changed: an order, dishes left, or who's here and what they've got on them ("" for did). If none of those are nearly out any more,
+# someone's sorted it, here or on their own card, so this one says so. If it's only different, the card is too.
+func look_at_low(state: Dictionary, did: String) -> void:
 	if _did != "" or not _report.has("low"):
 		return
-	var still: Array = RunningLow.find(state).get("dishes", [])
-	if not _report.low.dishes.any(func(dish: String) -> bool: return dish in still):
-		_did = RunningLow.ORDER if is_order else RunningLow.LEAVE
+	var low := low_note(state)
+	if low == _report.low:
+		return
+	if did != "" and not _report.low.dishes.any(func(dish: String) -> bool: return dish in low.get("dishes", [])):
+		_did = did
 		if _low_box != null:
 			_say_did()
+		return
+	if low.is_empty():
+		_report.erase("low")
+	else:
+		_report.low = low
+	_fit_again()
 
 
 # What's nearly out, for the report, or {}.

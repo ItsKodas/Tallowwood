@@ -80,7 +80,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - **Food and the year.** A dish is off a till while something in it can't be planted and we've none (`Tills.still_on`), whether it's there by
   name or by Every dish, and nothing's changed on the list. Every dish also stops at what the zone's fridges can keep (`Tills.dishes_now`).
   `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds what the menus and the oven are about to run out of that
-  can't be planted for a while, and the morning card offers one order for it, or to leave it (the `nearly_out` request, `state.left_out`).
+  can't be planted for a while, and the morning card offers one order for it, or to leave it (the `nearly_out` request, `state.left_out`). An order's only ever for what pays for itself.
+  `Discovered.held` is what counts as here, staff's arms and the fryers too: `state.in_arms`, set by the host from `Staff.in_arms`, never saved.
 - **Christmas.** `Christmas` (rules) has all of it, in `state.christmas`: when it's on (`is_on`), the presents, the late one a crew can call, how far
   through the fireworks it is (`fireworks`), and the year's tally for New Year's morning, which `note` keeps from the changes everybody hears.
   Presents belong to the land, not to a tree, so any finished tree or the mailbox opens them. `Gifts` (sim) checks what's asked. What a present

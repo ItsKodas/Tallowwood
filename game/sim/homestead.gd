@@ -133,7 +133,7 @@ const PLAN_CHANGES := ["build", "piece", "zone", "zone_name", "zone_cells", "kep
 # work is what's being made, by hand or at a workbench: see Making.
 # wanted: {id: {what, cell, turn, by}} are builds that are only planned so far, numbered along with the real ones.
 # orders: {id: order} is what's on its way: see Orders. soil: {cell: soil} is what's dug and growing: see Garden.
-# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting. left_out is RunningLow's.
+# fields: {id: field} are what staff dig and plant, and used_up what's gone out lately: see Paddocks and Planting. left_out is RunningLow's, and in_arms Staff's.
 # meal_orders: {customer id: order} is what customers waiting for food ordered: see Service.
 # promotes: [item] is what the road sign promotes, promoted_by: {item: name} who put each up, and promo_lit what of it's on
 # offer now: see Promotion.
@@ -238,7 +238,7 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 		"number": number, "day": 1, "hour": Day.STARTS, "money": 0, "wild": wild, "dents": {}, "builds": {}, "next_id": 1,
 		"people": {}, "report": {}, "keeps": {}, "floors": {}, "walls": {}, "plans": {}, "wanted": {}, "roofs": {}, "work": {}, "orders": {}, "soil": {}, "no_parking": {}, "stop_lines": {}, "strings": {}, "moves": {}, "is_closed": false, "place_name": "",
 		"plot_size": Plot.SIZE, "cook_clock": 0.0, "awaits_start": waits, "zones": {}, "kept_out": {}, "next_zone": 1, "has_tills": true, "mixes_ages": true,
-		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "pipes": {},
+		"fields": {}, "next_field": 1, "orders_seeds": false, "used_up": [], "left_out": {}, "in_arms": {}, "pipes": {},
 		"promotes": [], "promoted_by": {}, "board_meals": true, "further": {}, "seasons_from": 1, "christmas": Christmas.fresh(),
 	}
 	if shack:
@@ -430,6 +430,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
 	RunningLow.drop_bad(state)
+	state.in_arms = {}
 	Moments.drop_bad(today)
 	Books.fill_in(state, today)
 	Learning.drop_bad(today)
@@ -981,6 +982,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Paddocks.apply(to, change)
 		"leave_out":
 			RunningLow.leave(to, change.dishes)
+		"in_arms":
+			to.in_arms = change.items
 		"present", "late_christmas":
 			Christmas.apply(to, change)
 		# Naming a zone keeps it, as painting it does.
@@ -1053,6 +1056,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 			Ages.set_clock(to)
 			Christmas.town_leaves(to)
 			to.report = change.report
+			# Staff have put it all away.
+			to.in_arms = {}
 			Planting.day_over(to, change.report.get("used_up", {}))
 			# Today's profit counts from here, with last night's wages paid.
 			to.money_at_dawn = to.money
@@ -1480,7 +1485,7 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		"order_water":
 			return orders.order_water(name, args.many) if _are(args, {"many": TYPE_INT}) else NONSENSE
 		"nearly_out":
-			return _nearly_out(name, args.dishes, args.do) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING}) else NONSENSE
+			return _nearly_out(name, args.dishes, args.do, args.price) if _are(args, {"dishes": TYPE_ARRAY, "do": TYPE_STRING, "price": TYPE_INT}) else NONSENSE
 		"mince":
 			return ovens.mince(name, args.id, args.dough) if _are(args, {"id": TYPE_INT, "dough": TYPE_STRING}) else NONSENSE
 		"wrap":
@@ -3147,14 +3152,16 @@ static func stays_on_you(item: String) -> bool:
 
 
 # What the morning card offers for what's nearly out: more from Kerr's, or nothing more said of those dishes this season. Worked out again here, so
-# two of us pressing it only order the once.
-func _nearly_out(name: String, dishes: Array, does: String) -> String:
-	if not does in [RunningLow.ORDER, RunningLow.LEAVE]:
+# two of us pressing it only order the once: it's for whichever of those dishes are still short, and never for more than the card said.
+func _nearly_out(name: String, dishes: Array, does: String, price: int) -> String:
+	if not does in [RunningLow.ORDER, RunningLow.LEAVE] or dishes.is_empty():
 		return NONSENSE
-	var low := RunningLow.find(state)
-	if low.is_empty() or low.dishes != dishes:
+	var low := RunningLow.find(state, dishes)
+	if low.is_empty():
 		return RunningLow.SORTED
 	if does == RunningLow.ORDER:
+		if low.goods.is_empty() or low.price > price:
+			return RunningLow.CHANGED
 		return orders.order(name, RunningLow.FROM, low.goods, Pages.STANDARD)
 	change({"do": "leave_out", "dishes": low.dishes})
 	return ""
@@ -3896,6 +3903,9 @@ func tick(seconds: float) -> void:
 	ageing.step(seconds)
 	idlers.step(seconds)
 	staff.step(seconds)
+	var in_arms := staff.in_arms()
+	if in_arms != state.get("in_arms", {}):
+		change({"do": "in_arms", "items": in_arms})
 	farmer.step(seconds)
 	passerby.step(seconds)
 	nadine.step(seconds)
@@ -4284,6 +4294,7 @@ func saved() -> Dictionary:
 	copy.erase("hands_on")
 	copy.erase("finding")
 	copy.erase("gloom")
+	copy.erase("in_arms")
 	copy.mine.on.clear()
 	copy.mine.ride.clear()
 	copy.mine.hits.clear()

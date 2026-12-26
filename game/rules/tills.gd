@@ -225,14 +225,20 @@ static func dishes_now(state: Dictionary, zone: int) -> Array:
 	var most := Cold.FOR_MEALS * maxi(fridges, 1)
 	if cold.size() <= most:
 		return out
-	# More than its fridges have room to keep, and drivers would wait for ones nobody can put anywhere. So it's the ones that can be had for the
-	# least of the year first, and always anything that's made.
+	# More than its fridges have room to keep, and drivers would wait for ones nobody can put anywhere. So it's the ones that are made or can be
+	# made from what's here first, then the ones that can be had for the least of the year, and always anything that's made.
+	var has := _held(state)
+	var can := {}
+	for dish: String in cold:
+		var takes := Dishes.takes(dish)
+		can[dish] = has.has(dish) or takes.keys().all(func(item: String) -> bool: return has.get(item, 0) >= takes[item])
 	var kept := cold.duplicate()
 	kept.sort_custom(func(a: String, b: String) -> bool:
+		if can[a] != can[b]:
+			return can[a]
 		var by := _seasons_of(a) - _seasons_of(b)
 		return by < 0 if by != 0 else Dishes.ALL.find(a) < Dishes.ALL.find(b))
 	kept = kept.slice(0, most)
-	var has := _held(state)
 	return out.filter(func(dish: String) -> bool: return Dishes.is_hot(dish) or dish in kept or has.has(dish))
 
 
