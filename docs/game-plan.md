@@ -91,7 +91,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | | What you do |
 |---|---|
 | **Clear and gather** | Chop gums, break rocks, cut grass and turn the ground into garden beds. The plot is 88 by 68 tiles |
-| **Grow** | Eight crops, from radishes in two days to pineapples in eight, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
+| **Grow** | Twelve crops, from radishes in two days to pineapples in eight, each planted in its own seasons, with watering, sprinklers, ponds and soil that wears away when it's left. Fields can be marked out on the phone for staff |
 | **Cook and bake** | Salads, sandwiches and wraps made by hand at a prep table, a deep fryer, a hotbox, a hand mill, and a brick oven for bread, pies, pasties and sausage rolls with your own fillings. Food ages, and rots |
 | **Build** | Rooms with real insides, piece by piece, in timber or stone: floors, walls, doors, serving windows, roofs with gutters, lights and furniture. An oven under a roof gets a chimney. You can plan it before you've got the materials |
 | **Roads** | Gravel, then asphalt with painted lines and a give way or stop line, joined up to the highway |
@@ -104,6 +104,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 ### Beyond the stop
 
 - **The town.** Wal's Cabs takes you to Tallowwood's main street: seeds, camping gear, radios, neon signs, and thirty one-off finds at Bert's. Locals stroll, chat and shelter from the rain.
+- **The year.** Autumn, winter, spring and summer, thirty days each, starting in autumn. Winter's the dry, with wattle and misty mornings. Summer starts hot and ends in the wet. The Calendar app on your phone shows what's on, what you can plant and what's coming. A crop that's in the ground always finishes, and drivers lean to food that suits the weather. Not released yet.
 - **The mailbox and The Tallowwood Times,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
 - **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
@@ -201,7 +202,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 
 ### Later, and not promised
 
-- **A year with four seasons:** autumn, winter, spring and summer, thirty days each, matched to Queensland: a dry winter, and a summer that ends in the wet with Christmas in it. It has its own [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
+- **Christmas and fire season,** the last two pieces of the year. Christmas gets the town dressed up, presents and mince pies, and the crew can call a late one. Fire starts with a warning sign and haze, then a rough try with an off switch. They're in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
 - Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.

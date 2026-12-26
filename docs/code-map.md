@@ -65,6 +65,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
   `Plates` is what's in someone's hands: one record a plate, the same for players and staff.
+- **Food and the year.** Every dish on a menu means `Tills.dishes_now`: what can be grown now, stored or already made. A dish picked by
+  name stays on. `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds the dish on a menu that's about to run out
+  of something that won't grow for a while, and the morning card offers to order more or take it off (the `nearly_out` request).
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
   `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.
@@ -154,7 +157,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Trips` walks staff through the stocking trips `Stocking` plans. `Walking` is getting about on foot round anything solid.
   `Moving` is how a stranger walks, worked out the same on every PC from their number.
 - `Farmhands` waters, picks, clears and plants for staff. What to plant comes from `Planting` (rules), which works from
-  the shared state alone, so every PC can ask it. Where the harvest goes is `Harvest` (rules), which the Farming app
+  the shared state alone, so every PC can ask it. Nothing's planted out of its season (`Seasons.can_plant_now`), but what's in the
+  ground always finishes. A field with nothing to grow this season waits, or grows a stand-in till then (`Paddocks`). Where the harvest goes is `Harvest` (rules), which the Farming app
   asks too. `SeedOrders` rings Dot's for staff when seeds run low, but never while a pallet of theirs still stands.
   `Deliveries` (rules) says which pallets are standing, whose they are and what to call them.
 - `Tutorial` is the first-days guide: its steps, each step's tasks as plain data (words, what ticks them, what to mark, a
