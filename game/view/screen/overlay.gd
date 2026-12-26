@@ -16,6 +16,8 @@ const KEEPS_IN := Vector2(60.0, 24.0)
 # Over a workbench.
 const BAR := Vector2(46.0, 5.0)
 const BENCH_HIGH := 2.0
+# And the Cook's clock over a fryer.
+const CLOCK_HIGH := 1.7
 # Over a counter, where its order goes.
 const OPEN_HIGH := 1.5
 const BOARD_OPEN := Color("3f7d46")
@@ -190,6 +192,7 @@ func _draw() -> void:
 		_draw_price_tags(brush)
 	if is_at_stop:
 		_draw_benches(brush)
+		_draw_clocks(brush)
 		_draw_counters(brush)
 		var tags: Array[Rect2] = []
 		_draw_order_marks(brush, _draw_storage_marks(brush, tags), tags)
@@ -682,6 +685,20 @@ func _draw_in_the_way(closed: Dictionary) -> void:
 	draw_polyline(corners, BOARD_CLOSED, 3.0)
 
 
+# How long each basket I lowered has, once I've the perk for it.
+func _draw_clocks(brush: Brush) -> void:
+	for clock: Dictionary in _main.fry_clocks():
+		var middle: Vector2 = clock.at
+		if not _main.can_see(middle):
+			continue
+		var parts := [{"words": clock.words, "size": Brush.WORDS - 1}]
+		var room := brush.line_size(parts) + Vector2(12.0, 8.0)
+		var plate := Rect2((_main.screen.on_screen(Vector3(middle.x, CLOCK_HIGH, middle.y)) - room * Vector2(0.5, 1.0)).round(), room.round())
+		brush.box(plate, Brush.DARK, STORE_EDGE)
+		brush.line(parts, plate.position + Vector2(6.0, 4.0))
+		_drawn.append(plate)
+
+
 func _draw_benches(brush: Brush) -> void:
 	for who in Session.state.work:
 		if not who is int or not Session.state.builds.has(who):
@@ -748,7 +765,7 @@ static func to_read(state: Dictionary, spot: Vector2, can_see: Callable) -> int:
 static func words_on(state: Dictionary, id: int) -> Array:
 	if state.builds[id].what == "menu_board":
 		var on: Dictionary = state.get("promo_lit", Promotion.NOTHING_LIT).boards.get(id, {})
-		return [] if on.is_empty() else [_read_line(on.meal, on.lit, Promotion.board_dim_words(state, id))]
+		return [] if on.is_empty() else [_read_line(on.meal, on.lit, Promotion.board_dim_words(state, id), on.get("by", ""))]
 	var is_closed: bool = state.get("is_closed", false)
 	var promotes: Array = state.get("promotes", [])
 	var out := []
@@ -766,8 +783,8 @@ static func words_on(state: Dictionary, id: int) -> Array:
 	return out
 
 
-static func _read_line(item: String, is_lit: bool, why: String) -> Array:
-	var out := [{"words": Promotion.short_name(item), "size": Brush.WORDS - 1, "tint": Brush.LIGHT if is_lit else Chunky.FAINT.darkened(0.15)}]
+static func _read_line(item: String, is_lit: bool, why: String, by := "") -> Array:
+	var out := [{"words": Promotion.board_words(item, by), "size": Brush.WORDS - 1, "tint": Brush.LIGHT if is_lit else Chunky.FAINT.darkened(0.15)}]
 	if why != "":
 		out.append({"words": "(%s)" % why, "size": Brush.WORDS - 1, "tint": News.COLORS[News.WARNING]})
 	return out

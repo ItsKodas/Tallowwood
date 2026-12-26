@@ -375,7 +375,7 @@ func _make(wanted: String) -> Control:
 			card.closed.connect(_start_day)
 			return card
 		"missed":
-			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me))
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)))
 			card.closed.connect(_heard_missed)
 			return card
 	return null

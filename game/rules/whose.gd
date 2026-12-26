@@ -22,6 +22,9 @@ const LINES := {
 	"warm": ["Tell {by} it smells unreal."],
 	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
 	"warm_self": ["That smells unreal, {by}."],
+	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one plate, and "these are" for more or for chips.
+	"signature": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
+	"signature_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
 	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
 	"lots": ["{by} grew this lot? Looks a treat."],
 	"fresh": ["Straight out of {by}'s garden, eh?"],
@@ -119,6 +122,7 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 	to.get_or_add("played_as", {}).erase(from)
 	FamiliarFaces.changed(to, from, player)
 	Trades.changed(to, from, player)
+	Perks.changed(to, from, player)
 
 
 # A broken save's are mended.
@@ -138,13 +142,15 @@ static func drop_bad(state: Dictionary) -> void:
 
 
 # What could be said for one of a customer's thanks (see Thanks.sold), before their name's in it. is_to_them is whether they're the
-# one being spoken to.
-static func lines_for(one: Dictionary, is_to_them: bool) -> Array:
+# one being spoken to, and is_signed whether a menu board has their name to it.
+static func lines_for(one: Dictionary, is_to_them: bool, is_signed := false) -> Array:
 	var kinds: Array = [one.how + "_self" if is_to_them and LINES.has(one.how + "_self") else one.how]
 	match one.how:
 		"made":
 			if Trades.grade_of(one) == Trades.RIPPER:
 				kinds.append("ripper_self" if is_to_them else "ripper")
+			if is_signed:
+				kinds.append("signature_self" if is_to_them else "signature")
 			var is_warm: bool = Dishes.is_hot(one.item) or Baking.is_home(one.item) and one.is_fresh
 			if is_warm:
 				kinds.append("warm_self" if is_to_them else "warm")

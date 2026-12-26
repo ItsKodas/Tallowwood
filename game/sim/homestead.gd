@@ -278,6 +278,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StaffWorth.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
 	Trades.drop_bad(state)
+	Perks.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -821,6 +822,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("faces", {})[change.id] = change.face
 		"trade":
 			to.get_or_add("trades", {}).get_or_add(change.player, {})[change.trade] = change.learnt
+		"perks":
+			to.get_or_add("perks", {}).get_or_add(change.player, {})[change.trade] = change.perks
 		"last_on":
 			to.get_or_add("last_on", {}).merge(change.on, true)
 		"missed":
@@ -1281,6 +1284,11 @@ func _request(name: String, action: String, args: Dictionary) -> String:
 		if not _are(args, {"node": TYPE_STRING, "many": TYPE_INT}):
 			return NONSENSE
 		return progress.chip(name, args.node, args.many) if action == "chip" else progress.unchip(name, args.node, args.many)
+	# What they've got better at is theirs to pick from the same way.
+	if action == "perk":
+		return learning.pick(name, args.trade, args.perk) if _are(args, {"trade": TYPE_STRING, "perk": TYPE_STRING}) else NONSENSE
+	if action == "signature":
+		return learning.sign(name, args.trade, args.dish) if _are(args, {"trade": TYPE_STRING, "dish": TYPE_STRING}) else NONSENSE
 	# While someone's being found, that's all there is.
 	if action == "skip_finding":
 		return finding.skip(name)
