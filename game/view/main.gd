@@ -1332,7 +1332,7 @@ func _eat_or_drink() -> void:
 func _with_food(line: Array, seconds: float) -> Array:
 	_until_drink_look -= seconds
 	if panel != null or talk != null or map.visible or hands.mode != "" or build_mode.is_on or folks.is_asleep() or folks.is_out() or folks.is_riding() \
-			or folks.is_larking() or folks.holding_up() != "" or _to_bed != null or not Energy.is_on(Session.state):
+			or folks.is_larking() or folks.holding_up() != "" or _to_bed != null or not Energy.is_on(Session.state) or Keys.cap("eat") == "":
 		return line
 	var food := _food()
 	if not food.is_empty():
