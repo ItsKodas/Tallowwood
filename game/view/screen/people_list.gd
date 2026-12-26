@@ -89,7 +89,8 @@ func step(delta: float, folks: Folks, is_shown: bool, bar: Rect2, lowest: float,
 		_place(bar, lowest, highest)
 		if goes_under and get_rect().intersects(panel):
 			_place(bar, lowest, panel.end.y + Hud.GAP)
-	visible = not get_rect().intersects(panel)
+	# With no room for even the heading, as in a small window with a long step of the guide, it waits rather than cover anything.
+	visible = not get_rect().intersects(panel) and position.y >= minf(highest, roundf(get_parent_area_size().y * (1.0 - MOST_HIGH)))
 
 
 # Right at the bottom, beside the hotbar, however short their words are cut for it, and without when staff knock off if need be. Only a window too narrow for that has it over the hotbar, short

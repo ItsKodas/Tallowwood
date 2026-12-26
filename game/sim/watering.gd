@@ -206,36 +206,47 @@ func morning(ended: float, been_here: Array) -> void:
 
 
 # What's growing that'll be dead within this many mornings if nothing waters it: {what: how many tiles}. day is the day that's starting, with
-# last night already counted.
+# last night already counted. Not what a friend who's away planted, as it gets no drier till they're back (morning).
 static func dying(state: Dictionary, day: int, within := WARNS_BY) -> Dictionary:
 	return Garden.count(state, func(_cell: Vector2i, soil: Dictionary) -> bool:
-		return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day)
+		var by: String = soil.get("by", "")
+		return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day \
+			and (by == "" or state.people.get(by, {}).get("here", false)))
 
 
-# The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out. What they water
-# goes in soils, over what's there. With has_rained, what's out in the open has had its water. Gives {level: what's left, missed: how many tiles they'd have watered with more}.
+# The finished ones joined to the tank, lowest first.
+static func _sprinklers(state: Dictionary) -> Array:
+	var ids: Array = Pipes.net(state).builds.keys().filter(func(id: int) -> bool: return state.builds[id].what in Water.SPRINKLERS and state.builds[id].left <= 0)
+	ids.sort()
+	return ids
+
+
+# The sprinklers joined to the tank go round what's growing that hasn't had water on this day, until this much runs out, driest first, so a
+# short tank never lets some die while others have water every day. What they water goes in soils, over what's there. With has_rained, what's out in the open has had its water. Gives {level: what's left, missed: how many tiles they'd have watered with more}.
 func _run_sprinklers(soils: Dictionary, level: int, day: int, has_rained := false) -> Dictionary:
 	var state := _home().state
-	var missed := {}
-	var ids: Array = Pipes.net(state).builds.keys()
-	ids.sort()
-	for id: int in ids:
+	# {cell: how many days it's been dry}, in the order they're watered.
+	var wants := {}
+	for id: int in _sprinklers(state):
 		var sprinkler: Dictionary = state.builds[id]
-		if not sprinkler.what in Water.SPRINKLERS or sprinkler.left > 0:
-			continue
 		for offset in Water.sprinkles(sprinkler.what):
 			var cell: Vector2i = sprinkler.cell + offset
 			var soil: Dictionary = soils.get(cell, state.soil.get(cell, {}))
 			if soil.is_empty() or not Garden.is_growing(soil, day) or soil.get("watered", -1) == day or has_rained and not Water.is_covered(state, [cell]):
 				continue
-			if level <= 0:
-				missed[cell] = true
-				continue
-			level -= 1
-			var wet := soil.duplicate()
-			wet.watered = day
-			soils[cell] = wet
-	return {"level": level, "missed": missed.size()}
+			wants[cell] = soil.get("dry", 0)
+	var cells: Array = wants.keys()
+	if cells.size() > level:
+		var order := {}
+		for cell: Vector2i in cells:
+			order[cell] = order.size()
+		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return wants[a] > wants[b] if wants[a] != wants[b] else order[a] < order[b])
+	var waters := clampi(level, 0, cells.size())
+	for cell: Vector2i in cells.slice(0, waters):
+		var wet: Dictionary = soils.get(cell, state.soil.get(cell)).duplicate()
+		wet.watered = day
+		soils[cell] = wet
+	return {"level": level - waters, "missed": cells.size() - waters}
 
 
 # A load of water's come. The sprinklers run straight away over whatever they had none for this morning, then the rest stays in the tank.

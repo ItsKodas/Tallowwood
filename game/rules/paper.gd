@@ -243,7 +243,7 @@ static func _front(state: Dictionary, front: Dictionary) -> Dictionary:
 		"big":
 			var story := big(front.get("id", ""))
 			if not story.is_empty():
-				return {"head": _filled(state, story.head), "words": _filled(state, story.words), "pic": story.pic}
+				return {"head": _filled(state, story.head), "words": _filled(state, story.words), "pic": Seasons.of(int(state.day)) if story.pic in Seasons.ALL else story.pic}
 		"first":
 			return {"head": "G'DAY, HIGHWAY!", "pic": "truck",
 				"words": _filled(state, "This paper now goes all the way out to {stop}, and there'll be one in the mailbox every morning. If you do something good, don't be shy. We'll hear about it.")}

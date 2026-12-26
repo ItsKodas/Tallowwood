@@ -10,8 +10,6 @@ const ALL := [
 	{"season": Seasons.SPRING, "day": 1, "icon": "spring", "words": "The first day of Spring. Dry and warming up, with a few storms about."},
 	{"season": Seasons.SUMMER, "day": 1, "icon": "summer", "words": "The first day of Summer. Hot and dry till the rain breaks."},
 	{"season": Seasons.SUMMER, "day": Seasons.WET_FROM, "icon": "rain", "words": "The wet usually breaks about now."},
-	{"season": Seasons.SUMMER, "day": 25, "icon": "christmas", "words": "Christmas Day."},
-	{"season": Seasons.SUMMER, "day": 30, "icon": "fireworks", "words": "New Year's Eve."},
 ]
 
 

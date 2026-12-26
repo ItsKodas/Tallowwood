@@ -2009,7 +2009,8 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say("Staff ordered seeds: $%d" % change.paid, 5.0)
 				elif change.by != Session.me:
 					around.news.say("%s ordered from %s for $%d" % [change.by, business.name, change.paid], 5.0)
-				else:
+				# The morning card says so itself, and this would be behind it.
+				elif around.showing != "morning":
 					around.news.say("%s: %s" % [business.short, business.righto], 5.0)
 			"called_off":
 				around.news.say("The order from %s is off. $%d came back" % [Pages.BUSINESSES[change.from].name, change.paid], 5.0)
