@@ -89,6 +89,7 @@ const NO_PLATES := "You've no plates to throw out."
 # How far, in tiles, from the middle of storage to the middle of a finished bin.
 const BIN_REACH := 4.0
 const KEEP_TOOLS := "Tools stay with you."
+const HAVE_ONE := "You've got one of those. Leave that for whoever needs it."
 const NOTHING_MATCHES := "You aren't carrying anything that's already in there."
 const NO_ROOM_THERE := "There's no room for it there."
 const ONLY_FLASHLIGHT := "Only a flashlight goes in your Off hand."
@@ -235,8 +236,12 @@ static func start(number: int, waits := false, guide := false, locks := false, s
 	}
 	if shack:
 		Shack.put_up(fresh)
+		fresh.kits = true
 	if guide:
 		fresh.tutorial = {"step": 1, "done": false, "ticks": [], "controls": true, "shack": shack, "piles": true, "early_pile": true}
+		# Dot's seeds are in the crate with the tools.
+		if shack:
+			fresh.tutorial.seeded = true
 	if locks:
 		fresh.merge(Unlocks.fresh())
 		fresh.discovered = {}
@@ -1101,8 +1106,14 @@ func take_changes() -> Array[Dictionary]:
 func arrive(name: String, look: Dictionary) -> void:
 	# They may be back before it was known that they'd gone, while they were out cold.
 	rescue.forget(name)
-	var person: Dictionary = state.people.get(name, {"bar": Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
+	# On new land the first person's tools are in the crate by the shack. Everyone after them comes with their own.
+	var finds_tools: bool = state.people.is_empty() and state.builds.values().any(Shack.has_tools)
+	var person: Dictionary = state.people.get(name, {"bar": Bag.empty(Things.BAR) if finds_tools else Bag.starting_bar(), "sore_until": 0.0}).duplicate(true)
 	Carry.fill_in(person)
+	if finds_tools:
+		person.has_kit = true
+	elif state.get("kits", false):
+		_give_kit(person)
 	Watering.fill_in(person)
 	# Whoever comes is at the stop, wherever they were when they went.
 	person.merge({"look": look, "asleep": false, "bed": 0, "seat": {}, "out": {}, "lark": {}, "here": true, "where": Town.STOP}, true)
@@ -1128,6 +1139,15 @@ func arrive(name: String, look: Dictionary) -> void:
 		change({"do": "came", "name": name})
 	# If a friend's borrowed their pickaxe, they've got it back.
 	digging.look_at_hook()
+
+
+# A hoe and a watering can, once for everyone who comes, as making either takes an anvil. Someone from before that gets what they
+# haven't got on them. With no room for it all, the rest waits for next time. state.kits is on land that gives them.
+static func _give_kit(person: Dictionary) -> void:
+	if person.get("has_kit", false):
+		return
+	var missing := [Things.HOE, Things.WATERING_CAN].filter(func(item): return not Carry.has_tool(person, item))
+	person.has_kit = missing.all(func(item): return Carry.put(person, item, 1) == 0)
 
 
 # Away, from wherever they were, and back at the stop next time, with no fare home.
@@ -2870,6 +2890,9 @@ func _fetch(name: String, id: int, slot: int, many: int, drop := {}) -> String:
 	if why != "":
 		return why
 	var there: Array = state.builds[id].slots
+	# The first tools can't be put back or handed on, so nobody ends up with a friend's as well as their own.
+	if slot >= 0 and slot < there.size() and there[slot] != null and there[slot].item in Things.TOOLS and Carry.has_tool(state.people[name], there[slot].item):
+		return HAVE_ONE
 	if drop.has("item") and (not drop.item is String or slot < 0 or slot >= there.size() or there[slot] == null or there[slot].item != drop.item):
 		return GONE
 	# Food comes out a plate at a time, into your hands.

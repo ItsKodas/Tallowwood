@@ -106,7 +106,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 - **The mailbox and Smoko,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
 - **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
-- **Metal.** Take scrap apart, work the furnace, pour copper and bronze by hand, work iron hot at a forge, and sharpen your own tools.
+- **Metal.** Take scrap apart, work the furnace, pour copper and bronze by hand, work iron hot at a forge, and sharpen your own tools. A spare hoe or watering can is made at the anvil.
 - **The people.** Locals, farmers, tradies, truckers and travellers, each with their own clothes, walk and talk. You can have a yarn with whoever's resting, and swap numbers with a few.
 - **They know who did it.** Food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 - **They come back.** Some customers return a day to three later in the same vehicle. They get to know each friend separately, say who they are, use your name the third time and have a usual by the fifth. Everyone gets at least one, cook or not. When you join, a card tells you what people had of yours while you were away.
@@ -114,7 +114,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 
 ### Playing together
 
-One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. Everyone earns research points for what the stop does, and chips them in together. A character is the same person in every save. A new stop comes with a guide to the first few days, which the crew does together.
+One person hosts, and friends join through Steam, Discord or a join code. Anyone can do any job. Everyone earns research points for what the stop does, and chips them in together. A character is the same person in every save. A new stop comes with a guide to the first few days, which the crew does together. The first person's tools and seeds are in a crate by the old shack, and friends come with their own tools.
 
 ### Research today
 

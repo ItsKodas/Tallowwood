@@ -16,6 +16,7 @@ const SET_UP := "Set up"
 const CHANGE := "Change what goes in it"
 
 const PALLET_HINT := "Click or drag a stack to take it, or right click for one. The pallet's gone once it's empty."
+const KIT_HINT := "Your tools, and the seeds Dot left you."
 
 # For a stockpile, which has far too many stacks to show.
 const WITH_BUILDING := "Benches in the building beside it use it, and so does anything nearby."
@@ -48,6 +49,8 @@ var pack_row := SlotRow.new(8)
 # beside it. Both null on any other.
 var zone_words: PixelLabel = null
 var zone_button: ChunkyButton = null
+# There for a pallet or the first tools, or null.
+var take_everything_button: ChunkyButton = null
 # Throws the rotten food out to a bin nearby. Shown only while this holds some.
 var throw_button: ChunkyButton = null
 # On a stockpile: chooses what goes in it, while it's empty, and otherwise why not is said under it.
@@ -83,6 +86,7 @@ func _init(build_id: int) -> void:
 	var shown: Control = _slots
 	var hint := PALLET_HINT if _is_pallet else HINT
 	var buttons := [put_matching, put_all]
+	var is_kit := is_for_taking(build) and not _is_pallet
 	if _heap != "":
 		_bar.custom_minimum_size = Vector2(300.0, 12.0)
 		shown = Chunky.stack([Chunky.row([ChunkyLine.new([{"icon": _heap}]), _many]), _bar], 6)
@@ -91,11 +95,16 @@ func _init(build_id: int) -> void:
 	var close := ChunkyButton.new([{"words": "Close"}, {"key": "Esc"}], func(): closed.emit())
 	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var all := ChunkyButton.new([{"words": "Take everything"}, Keys.part("use_facing", true)], take_all, true)
-	_hold_button = all if _is_pallet else put_matching
+	if is_kit:
+		hint = KIT_HINT
+		buttons = [all]
+	if _is_pallet or is_kit:
+		take_everything_button = all
+	_hold_button = all if _is_pallet or is_kit else put_matching
 	var parts := [Chunky.label(Things.BUILDS[build.what].name, Chunky.TITLE), shown]
 	var bottom: Control = close
 	throw_button = ChunkyButton.new([{"words": THROW_OUT}], func(): Session.ask("throw_out", {"id": id}))
-	if Storing.can_set(build.what):
+	if Storing.can_set(build.what) and not is_kit:
 		_takes = Chunky.paragraph("", 300.0, Brush.WORDS - 1)
 		_strays = Chunky.paragraph("", 300.0, Brush.WORDS - 1, StorageMap.STRAY)
 		# They're wider once they're laid out, and more of the list fits.
@@ -127,7 +136,7 @@ func _init(build_id: int) -> void:
 	var pack := Chunky.stack([Chunky.label("Your backpack", Brush.WORDS - 1, Chunky.FAINT), pack_row], 4)
 	# Where the private switch was, so the tallest panel still fits above the hotbar.
 	var zone_row := []
-	if can_sell(build.what):
+	if can_sell(build.what) and not is_kit:
 		zone_words = Chunky.label("")
 		zone_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		zone_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -135,7 +144,7 @@ func _init(build_id: int) -> void:
 		zone_row = [Chunky.row([zone_words, zone_button])]
 		zone_row[0].resized.connect(_fit_zone_row)
 	super(parts + ([Chunky.row([all])] if _is_pallet else zone_row + [Chunky.row(buttons), pack]) + [bottom])
-	var unuseds: Array = [put_matching, put_all] if _is_pallet else [all]
+	var unuseds: Array = [put_matching, put_all] if _is_pallet or is_kit else [all]
 	unuseds += [take_one, take_lots, _many, _bar] if _heap == "" else [_slots, put_all]
 	for unused: Node in unuseds:
 		unused.queue_free()
@@ -195,11 +204,19 @@ func hold_point() -> Vector2:
 
 func take_all() -> void:
 	take_everything(id)
+	# Nothing more to do in it.
+	if not _is_pallet and take_everything_button != null:
+		closed.emit()
 
 
-# What holding F does at it, open or not: a pallet's unpacked, and anything else gets what it already has.
+# A pallet, or the crate by the old shack while there's a tool of the first person's in it: it's all there to be taken out.
+static func is_for_taking(build: Dictionary) -> bool:
+	return build.what == "pallet" or Shack.has_tools(build)
+
+
+# What holding F does at it, open or not: a pallet's unpacked, the first tools are taken, and anything else gets what it already has.
 static func put_away(build_id: int) -> void:
-	if Session.state.builds[build_id].what == "pallet":
+	if is_for_taking(Session.state.builds[build_id]):
 		take_everything(build_id)
 	else:
 		Session.ask("store_matching", {"id": build_id})
@@ -208,8 +225,12 @@ static func put_away(build_id: int) -> void:
 # As much as I've room for.
 static func take_everything(build_id: int) -> void:
 	var slots: Array = Session.state.builds[build_id].slots
-	var full := range(slots.size()).filter(func(i): return slots[i] != null)
-	var fits := full.filter(func(i): return Carry.room_for(Session.state.people[Session.me], slots[i].item, Bag.stamp_of(slots[i])) > 0)
+	var me: Dictionary = Session.state.people[Session.me]
+	# Not a second of a tool I've already got, unless that's all there is and I'm told so.
+	var full := range(slots.size()).filter(func(i): return slots[i] != null and not (Things.is_a_tool(slots[i].item) and Carry.has_tool(me, Things.kind_of(slots[i].item))))
+	if full.is_empty():
+		full = range(slots.size()).filter(func(i): return slots[i] != null)
+	var fits := full.filter(func(i): return Carry.room_for(me, slots[i].item, Bag.stamp_of(slots[i])) > 0)
 	# If nothing fits, asking for one of them says why.
 	for i in full.slice(0, 1) if fits.is_empty() else fits:
 		var item: String = slots[i].item

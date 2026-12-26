@@ -71,7 +71,7 @@ func test_a_row_to_water(t):
 	var along_x := Hands.row_of(Vector2i(3, 3), Vector2i(9, 4))
 	t.eq(along_x, range(3, 10).map(func(x: int) -> Vector2i: return Vector2i(x, 3)), "the 7 tiles of y 3")
 	var along_y := Hands.row_of(Vector2i(3, 3), Vector2i(3, 20))
-	t.eq(along_y, range(3, 13).map(func(y: int) -> Vector2i: return Vector2i(3, y)), "no more than a can waters")
+	t.eq(along_y, range(3, 15).map(func(y: int) -> Vector2i: return Vector2i(3, y)), "no more than a can waters")
 	t.eq(Hands.row_of(Vector2i(8, 5), Vector2i(6, 1)), [Vector2i(8, 5), Vector2i(8, 4), Vector2i(8, 3), Vector2i(8, 2), Vector2i(8, 1)], "backwards too")
 	t.eq(Hands.row_of(Vector2i(8, 5), Vector2i(8, 5)), [Vector2i(8, 5)], "just the one")
 

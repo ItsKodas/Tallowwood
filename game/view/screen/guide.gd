@@ -31,6 +31,8 @@ static func next(state: Dictionary) -> Array:
 	# Money in an honesty box counts: a driver has paid.
 	if state.money > 0 or builds.any(func(build): return Tills.is_box(build) and build.get("coins", 0) > 0):
 		return _next_building(state)
+	if storage.any(Shack.has_tools):
+		return [{"icon": "crate"}, {"words": "Take the tools out of the crate by the shack"}]
 	if storage.is_empty():
 		var wood := Bag.count(_everything(state), "wood")
 		if wood == 0:

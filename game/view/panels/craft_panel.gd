@@ -11,7 +11,7 @@ const ABOUT := "Uses your bag, then storage nearby"
 const ABOUT_AWAY := "Uses what's in your bag"
 const AWAY := "Stand by %s to make this"
 # What each place that makes things is called, for the words.
-const AT_WORDS := {"workbench": "a workbench", "forge": "a forge"}
+const AT_WORDS := {"workbench": "a workbench", "forge": "a forge", "anvil": "an anvil"}
 const FULL := "The queue's full"
 # More recipes make the grid wider before it's any taller, up to this many across.
 const COLUMNS := 4

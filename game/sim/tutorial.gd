@@ -10,7 +10,8 @@ extends RefCounted
 #
 # state.tutorial is {step, ticks, done, skipped, seeded, controls, shack, piles, from, sold, made_salad, sold_salad}, only on land started with
 # the guide on. Old saves have none, and never get one. step counts from 1. ticks is the ids of this step's tasks done so far. done is
-# for good, finished or skipped. seeded is once Dot's seeds have been given. sold, made_salad, sold_salad and picked are set by the
+# for good, finished or skipped. seeded is once Dot's seeds have been given, which they are from the start when they're in the crate by
+# the shack. sold, made_salad, sold_salad and picked are set by the
 # changes that show them (see Homestead.apply), so they're never missed and never undone. controls is there on land that knows
 # about the controls list, which each person does for themselves (CONTROLS): person.knows_controls is once they have. shack is
 # whether the land has the old shack to mend (Shack). Without it the two steps about it are never seen. piles is whether step counts the
@@ -19,15 +20,16 @@ extends RefCounted
 
 # How often the host looks.
 const CHECK_SECONDS := 1.0
-# The seeds Dot leaves the first to arrive, so the garden steps don't need a trip to town on day 1.
+# The seeds Dot leaves the first to arrive, so the garden steps don't need a trip to town on day 1. With the old shack, they're in the
+# crate beside it instead (Shack.LEFT_BEHIND).
 const SEEDS := {"lettuce_seeds": 4, "tomato_seeds": 4, "radish_seeds": 4}
 static var ALL_SEEDS: int = SEEDS.values().reduce(func(sum, many): return sum + many)
-# The first wood's for the workbench and the stockpile, with some spare to put in it. The rest, for mending the old shack, a seat,
-# a hoe and a watering can, comes once it has somewhere to go. What's spare covers Ctrl and a click too, which asks for 11 lots
+# The first wood's for the workbench and the stockpile, with some spare to put in it. The rest, for mending the old shack, a fire
+# and a seat, comes once it has somewhere to go. What's spare covers Ctrl and a click too, which asks for 11 lots
 # of planks: making that twice is 6 more than it all takes. The stone's for all of it, as there's so little.
 const SPARE_WOOD := 6
 static var FIRST_BUILDS: Array = [Things.BUILDS.workbench.cost, Things.BUILDS[Things.BLANK_PILE].cost]
-static var LATER: Array = [Things.BUILDS.stump.cost, Things.RECIPES[Things.HOE].takes, Things.RECIPES[Things.WATERING_CAN].takes]
+static var LATER: Array = [Things.BUILDS.campfire.cost, Things.BUILDS.stump.cost]
 static var WOOD: int = _takes("wood", FIRST_BUILDS) + SPARE_WOOD
 static var STONE: int = _takes("stone", FIRST_BUILDS) + _takes("stone", LATER)
 static var SHACK_WOOD: int = _wood_for(Shack.planks())
@@ -54,7 +56,8 @@ static var STEPS: Array[Dictionary] = [
 	{"id": "start", "title": "Start your first day", "about": "Welcome to your patch of highway. When one of you starts the day, it starts for everyone.", "tasks": [
 		{"id": "named", "words": "Give your stop a name"},
 		{"id": "started", "words": "Press Start day", "needs": ["named"], "mark": {"does": "start_day"}}]},
-	{"id": "gather", "title": "Gather wood and stone", "about": "You'll build with both. Hold the mouse on a tree or a boulder to hit it.", "tasks": [
+	{"id": "gather", "title": "Gather wood and stone", "about": "Your tools are in the crate by the shack. Then hold the mouse on a tree or a boulder to hit it.", "tasks": [
+		{"id": "tools", "words": "Open the crate by the shack and take everything", "mark": {"does": "take_tools"}},
 		{"id": "wood", "words": "Axe {tool:axe} on trees, for wood", "of": WOOD, "mark": {"does": "hit", "wild": ["gum", "wattle", "log"], "with": Things.AXE}},
 		{"id": "stone", "words": "Pickaxe {tool:pickaxe} on boulders, for stone", "of": STONE, "mark": {"does": "hit", "wild": ["boulder"], "with": Things.PICKAXE}}]},
 	{"id": "workbench", "title": "Build a workbench", "about": "Most things are made at one.", "tasks": [
@@ -69,10 +72,10 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "piled", "words": "With some on you, hold {use_facing} at it to put it all in", "needs": ["pile_for"], "mark": {"does": "pile_up"},
 			"tip": "Drivers can't buy from a stockpile, so what's in it stays yours."}]},
 	{"id": "fix_shack", "title": "Fix up the old shack", "about": "Someone left a shack by the water tank. Patch it up and it's yours.", "tasks": [
-		{"id": "shack_wood", "words": "Axe more trees, for planks and a few tools", "of": SHACK_WOOD, "mark": {"does": "hit", "wild": ["gum", "wattle", "log"], "with": Things.AXE},
+		{"id": "shack_wood", "words": "Axe more trees, for planks, a fire and a seat", "of": SHACK_WOOD, "mark": {"does": "hit", "wild": ["gum", "wattle", "log"], "with": Things.AXE},
 			"tip": "Hold {use_facing} at the stockpile to drop off what you've got. It all counts."},
 		{"id": "shack_planks", "words": "Press {craft} at the workbench and make planks", "of": Shack.planks(), "item": "planks", "needs": ["shack_wood"], "mark": {"does": "make", "item": "planks"},
-			"tip": "{Ctrl} + click on + adds 10. A wood makes %d planks." % Things.RECIPES.planks.gives},
+			"tip": "{Ctrl} + click on + adds 10, {Shift} 100. A wood makes %d planks." % Things.RECIPES.planks.gives},
 		{"id": "shack_floor", "words": "Press {build_mode}, pick Floor, then hold {Shift} and drag over the hole to fill it all at once", "mark": {"does": "mend", "what": "timber_floor"},
 			"tip": "Without {Shift}, it goes down a tile at a time, wherever you drag."},
 		{"id": "shack_walls", "words": "Pick Wall, then hold {Shift} and drag along each gap for a straight line of them", "mark": {"does": "mend", "what": "timber_wall"},
@@ -80,20 +83,18 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "shack_roof", "words": "Press Roof, click the shack and put one on", "mark": {"does": "roof"}},
 		{"id": "shack_joined", "words": "Press Pipes in build mode, then drag from the building to the water tank", "needs": ["shack_roof"], "mark": {"does": "join"},
 			"tip": "Rain off the roof goes down the pipe and fills the tank. Pipes are free and go under anything."}]},
-	{"id": "make_yours", "title": "Make it yours", "about": "Benches and other comforts go anywhere, at any angle. Press {build_mode} and pick a stump seat, from Seats.", "tasks": [
-		{"id": "off_grid", "words": "Before it goes down, tap {place_freely} to go off the grid. Tap it again to go back", "mine": true, "optional": true},
-		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it to any angle", "mine": true, "optional": true},
-		{"id": "seat", "words": "Put it down by the shack", "mark": {"does": "build", "what": "stump"}}]},
+	{"id": "make_yours", "title": "Make it yours", "about": "A fire and somewhere to sit. Seats and other comforts can go exactly where you want them, at any angle.", "tasks": [
+		{"id": "fire", "words": "Press {build_mode} and build a campfire, from Seats", "mark": {"does": "build", "what": "campfire"}},
+		{"id": "off_grid", "words": "Pick a stump seat, then tap {place_freely} so it can go anywhere", "mine": true, "optional": true},
+		{"id": "turned", "words": "Hold {turn} and slide the mouse to turn it", "mine": true, "optional": true},
+		{"id": "seat", "words": "Put it down just where you want it, by the fire", "needs": ["fire"], "mark": {"does": "seat"},
+			"tip": "Tap {place_freely} again to line things back up."}]},
 	{"id": "plant", "title": "Plant Dot's seeds", "about": "Dot left you lettuce, tomato and radish seeds. Each takes a bed of its own.", "tasks": [
-		{"id": "hoe", "words": "Press {craft} at the workbench and make a hoe", "mark": {"does": "make", "item": Things.HOE}},
-		{"id": "dug", "words": "Click bare ground with the hoe {tool:hoe} to dig a bed", "needs": ["hoe"], "mark": {"does": "dig"}},
+		{"id": "dug", "words": "Click bare ground with the hoe {tool:hoe} to dig a bed", "mark": {"does": "dig"}},
 		{"id": "planted", "words": "Pick some seeds and click a bed. Dig more until every seed's in", "of": ALL_SEEDS, "needs": ["dug"], "mark": {"does": "plant"},
 			"tip": "Dug the wrong spot? Click it with the pickaxe {tool:pickaxe} before you plant, and it's grass again."}]},
 	{"id": "water", "title": "Water the seeds", "about": "Seeds go in dry. Water them today, and every day after: a dry day sets them back, and too many kill them.", "tasks": [
-		{"id": "planks", "words": "Press {craft} at the workbench and make planks", "mark": {"does": "make", "item": "planks"},
-			"tip": "{Ctrl} + click on + adds 10, {Shift} 100, and both 1,000. It works in shops and storage too."},
-		{"id": "can", "words": "Make a watering can there too", "needs": ["planks"], "mark": {"does": "make", "item": Things.WATERING_CAN}},
-		{"id": "filled", "words": "Click the water tank with the can {tool:watering_can}", "needs": ["can"], "mark": {"does": "fill"}},
+		{"id": "filled", "words": "Click the water tank with the watering can {tool:watering_can}", "mark": {"does": "fill"}},
 		{"id": "watered", "words": "Click the planted beds with the can until they're all dark", "needs": ["filled"], "mark": {"does": "water"},
 			"tip": "Hold {Shift} and drag to water a whole row. An empty can fills up at the tank again."}]},
 	{"id": "sell", "title": "Make your first sale", "about": "Drivers stop if there's a sign and something to buy. They pay at the box.", "tasks": [
@@ -113,7 +114,7 @@ static var STEPS: Array[Dictionary] = [
 		{"id": "hired", "words": "Click them to talk, and hire them", "needs": ["came"], "mark": {"does": "applicant"}}]},
 	{"id": "work", "title": "Let them work", "about": "They do whatever's needed. Staff, in Business {business}, has their job and hours.", "tasks": [
 		{"id": "working", "words": "See them get started", "mark": {"does": "staff"}},
-		{"id": "worked", "words": "Give them half an hour at it", "needs": ["working"], "mark": {"does": "staff"},
+		{"id": "worked", "words": "Give them half an hour at it", "needs": ["working"],
 			"tip": "In your backpack {backpack}, {Shift} + click sends a stack to the hotbar, or back."}]},
 	{"id": "kitchen", "title": "Set up a kitchen", "about": "Salads are made at a prep table, kept in a fridge and sold at a bell.", "tasks": [
 		{"id": "bell", "words": "Build a service bell, from Kitchen", "mark": {"does": "build", "what": "bell"}},
@@ -144,7 +145,7 @@ const CONTROLS := {"title": "Find your feet", "about": "A quick go at the contro
 	{"id": "walk", "words": "Walk around with {walk_keys}"},
 	{"id": "turn", "words": "Turn the view both ways {turn_left} {turn_right}"},
 	{"id": "zoom", "words": "Zoom in and out: {Ctrl} + scroll, or {zoom_in} {zoom_out}"},
-	{"id": "hotbar", "words": "Pick a tool: scroll, or {hotbar_1} to {hotbar_9}"},
+	{"id": "hotbar", "words": "Pick a hotbar slot: scroll, or {hotbar_1} to {hotbar_9}"},
 	{"id": "backpack", "words": "Open your backpack {backpack}"},
 	{"id": "map", "words": "Open the map {map}"}]}
 
@@ -399,6 +400,8 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return have(state, "wood") >= WOOD
 		"stone":
 			return have(state, "stone") >= STONE
+		"tools":
+			return not state.builds.values().any(Shack.has_tools)
 		"bench_down":
 			return stands(state, "workbench")
 		# Or one of their own, closed in with a roof on, and the shack can wait.
@@ -414,17 +417,15 @@ static func is_done(state: Dictionary, id: String) -> bool:
 			return Shack.is_mended(state) or Shack.is_any_roofed(state)
 		"shack_joined":
 			return is_done(state, "shack_roof") and (Pipes.net(state).roof > 0 or Water.tank_in(state) == 0)
-		"hoe":
-			return have(state, Things.HOE) > 0
+		"fire":
+			return _is_built(state, "campfire")
+		"seat":
+			return not seats(state).is_empty() and seats(state).any(func(build): return build.has("at"))
 		"dug":
 			return not state.soil.is_empty()
 		"planted":
 			# As many as Dot left, or all there are, if some were lost or sold.
 			return _planted(state) >= ALL_SEEDS or _planted(state) > 0 and _seeds_left(state) == 0
-		"planks":
-			return have(state, "planks") >= Things.RECIPES[Things.WATERING_CAN].takes.planks
-		"can":
-			return have(state, Things.WATERING_CAN) > 0
 		"filled":
 			return state.people.values().any(func(person): return person.get("water", 0) > 0) \
 				or state.soil.values().any(func(soil): return Garden.is_planted(soil) and soil.get("watered", Garden.NEVER) > soil.get("from", 0))
@@ -501,9 +502,8 @@ static func is_met(state: Dictionary, step: int) -> bool:
 		"fix_shack":
 			return is_done(state, "shack_joined")
 		"make_yours":
-			# One from before the step was never turned or taken off the grid, so it takes another. Several steps can go by at once,
-			# and this one's never met before it's shown.
-			return step == step_of(state) and state.builds.keys().any(func(id): return id >= guide.get("from", 0) and state.builds[id].what == "stump" and state.builds[id].left <= 0)
+			# Several steps can go by at once, and this one's never met before it's shown.
+			return step == step_of(state) and is_done(state, "fire") and is_done(state, "seat")
 		"plant":
 			return is_done(state, "planted") or is_done(state, "picked")
 		"water":
@@ -540,7 +540,16 @@ static func help_line(state: Dictionary, name: String) -> String:
 	return line if line != "" else _garden_line(state, STEPS[step_of(state) - 1].id)
 
 
+# The stump seats put up since the step that's showing began.
+static func seats(state: Dictionary) -> Array:
+	var from: int = state.get("tutorial", {}).get("from", 0)
+	return state.builds.keys().filter(func(id): return id >= from and state.builds[id].what == "stump" and state.builds[id].left <= 0).map(func(id): return state.builds[id])
+
+
 static func _task_line(state: Dictionary, task: Dictionary, name: String) -> String:
+	# One's down, but lined up with the grid like everything else.
+	if task.id == "seat" and not seats(state).is_empty():
+		return SQUARE_ON
 	var mark: Dictionary = task.get("mark", {})
 	match mark.get("does", ""):
 		"build":
@@ -658,6 +667,7 @@ static func _is_kept_back(state: Dictionary) -> bool:
 			return held > 0 and held <= state.get("keeps", {}).get(item, 0)))
 
 
+const SQUARE_ON := "That one's lined up with the grid. Click it in build mode and drag it, and tap {place_freely} or hold {turn} while you do."
 const SHACK_GONE := "The shack's not here to mend now. Any building will do, closed in with a roof on."
 const ROOF_FIRST := "It needs a roof on first."
 const LEFT_A_GAP := "There's a gap in the shack. Close it in first, floor and walls."
@@ -711,7 +721,7 @@ static func _build_line(state: Dictionary, what: String, name: String) -> String
 	# Half built, it's been paid for.
 	if state.builds.values().any(func(build): return is_a(build.what, what) and build.get("left", 0) > 0):
 		return ""
-	if what == "crate" and _is_built(state, "crate"):
+	if what == "crate" and state.builds.values().any(func(build): return build.what == "crate" and not build.get("is_gift", false)):
 		return "That crate's too far off. It goes within %d tiles of the box." % int(Homestead.SELLS_WITHIN)
 	var short := lacks(state, Things.BUILDS[what].cost)
 	if short.is_empty():
@@ -775,7 +785,7 @@ static func _reach_line(state: Dictionary, cost: Dictionary, name: String) -> St
 		return ""
 	for item: String in short:
 		if waits_at(state, item) != 0:
-			return TAKE_FIRST % _word(item)
+			return _take_first(state, item)
 	var other := who_has(state, cost, name)
 	if other != "":
 		return "%s has enough for it." % other
@@ -783,10 +793,14 @@ static func _reach_line(state: Dictionary, cost: Dictionary, name: String) -> St
 	return ("You need %s." if is_alone else "Put it together: one of you needs %s.") % _some(short, "")
 
 
-const TAKE_FIRST := "Take your %s first, at the workbench {craft}."
+const TAKE_FIRST := "Take your %s first, at the %s {craft}."
 # What has to be in hand to dig, to fill a can and to water, and what the first crate's stocked with.
 const HAND_FOR := {"dig": [Things.HOE], "fill": Things.CANS, "water": Things.CANS}
 const STOCK := ["wood", "stone"]
+
+
+static func _take_first(state: Dictionary, item: String) -> String:
+	return TAKE_FIRST % [_word(item), Things.BUILDS[state.builds[waits_at(state, item)].what].name.to_lower()]
 
 
 static func _word(item: String) -> String:
@@ -830,7 +844,7 @@ static func _hand_line(state: Dictionary, items: Array, name: String) -> String:
 		return ""
 	for item: String in items:
 		if waits_at(state, item) != 0:
-			return TAKE_FIRST % _word(item)
+			return _take_first(state, item)
 	var is_seeds: bool = items == Things.SEEDS
 	if state.builds.values().any(func(build): return build.get("slots") is Array and items.any(func(item): return Bag.count(build.slots, item) > 0)):
 		return "Nobody has %s on them. Look in storage." % ("any seeds" if is_seeds else _a(items[0]))
@@ -844,14 +858,21 @@ static func _hand_line(state: Dictionary, items: Array, name: String) -> String:
 		return "Nobody here has any seeds. Order some from Dot's {phone}."
 	if not Things.RECIPES.has(items[0]) or is_being_made(state, items[0]):
 		return ""
+	var at := Things.made_at(items[0])
+	if not _is_built(state, at):
+		return "Nobody here has %s now. It takes %s to make one." % [_a(items[0]), _an(Things.BUILDS[at].name)]
 	var short := lacks(state, Things.RECIPES[items[0]].takes)
 	if not short.is_empty():
 		return "Nobody here has %s now. To make one you need %s." % [_a(items[0]), _some(short)]
-	return "Nobody here has %s now. Make one at the workbench {craft}." % _a(items[0])
+	return "Nobody here has %s now. Make one at the %s {craft}." % [_a(items[0]), Things.BUILDS[at].name.to_lower()]
 
 
 static func _a(item: String) -> String:
-	var word := _word(item)
+	return _an(_word(item))
+
+
+static func _an(name: String) -> String:
+	var word := name.to_lower()
 	return ("an " if word[0] in "aeiou" else "a ") + word
 
 
