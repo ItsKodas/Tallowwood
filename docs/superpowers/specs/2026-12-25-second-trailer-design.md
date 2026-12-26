@@ -18,7 +18,7 @@ Each is timed in bars of "Busy Roadhouse at Dusk" (2.4 seconds a bar), and the c
 
 | Bars | Shot | Words |
 | --- | --- | --- |
-| 2.5 | The highway at dusk, out of black, with the mountains behind | Tallowwood |
+| 2.5 | The highway at dusk, out of black, with the mountains behind | |
 | 2.5 | The kitchen in the rush, all four of them at it | Run a truck stop with your mates |
 | 1.5 | The stop at dusk, the car park filling | |
 | 1.5 | Four friends walk up to a run-down shack. The song stops dead here | It starts with a patch of bush |
