@@ -391,9 +391,10 @@ func test_what_nothing_heard_of_is_settled_at_night(t):
 	cost("wood", 10, 3000)
 	lose("loaves", 4)
 	lose("wood", 4)
-	land.costs.overnight()
-	t.eq(page().wasted, 2000, "food that's gone was wasted, and wood was built with")
+	land.end_day()
+	t.eq(land.state.books.days[-1].wasted, 2000, "food that's gone was wasted, and wood was built with")
 	t.eq([left("loaves"), left("wood")], [3000, 1800], "")
+	_reset()
 
 
 # A save.
