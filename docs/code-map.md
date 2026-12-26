@@ -507,9 +507,10 @@ the mine's swings, cart ride and borrowed pickaxes. Everyone opens at the stop, 
 saved: it's worked out from the land's number and the day. The exception is weather the host forces from the console,
 which is kept in `state.forced_weather` and lasts until the morning.
 
-**The format number.** `Session.SAVE_FORMAT` is 9 now, and `Session.OPENS` is 1 to 9. What each added: 2 buildings, 3
+**The format number.** `Session.SAVE_FORMAT` is 11 now, and `Session.OPENS` is 1 to 11. What each added: 2 buildings, 3
 the bigger land, 4 shop zones, 5 a mine with no edge, 6 deposits in it, 7 the rocks across its way in, 8 one tank for
-the whole stop and pipes, 9 the mine's layers, with iron and coal. Bump it when an older version would misread a save
+the whole stop and pipes, 9 the mine's layers, with iron and coal, 10 the seasons'
+crops and dishes, 11 one lot of research points for the whole stop. Bump it when an older version would misread a save
 from this one, and add the new number to `OPENS`. A save is always written in the current format, so once a newer
 version saves it, older versions can't open it. When a save from an older format is opened, its kept mornings move to
 `earlier/older/` (`_put_mornings_away`), so an older game that can't open the save doesn't carry on from one of them.
@@ -524,6 +525,7 @@ version saves it, older versions can't open it. When a save from an older format
 | 0.6.0 to 0.11.0 | 4 | 1 to 4 |
 | 0.12.0 to 0.16.0 | 7 | 1 to 7 |
 | 0.17.0 | 9 | 1 to 9 |
+| 0.18.0 | 11 | 1 to 11 |
 
 0.4.2 has no tag. Its release commit is `31be52f`. Tags up to 0.5.0 have `game/` as their top folder, so paths in them have no
 `game/` in front: `git show v0.5.0:net/session.gd`. Later ones hold the whole project: `git show v0.6.0:game/net/session.gd`.

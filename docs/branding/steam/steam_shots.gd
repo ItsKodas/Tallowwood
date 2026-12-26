@@ -3,8 +3,10 @@ extends SceneTree
 # The other screenshots are the trailer's scenes, from website/art/stop.gd, made three times bigger with no smoothing.
 #
 # Set APPDATA to an empty folder first, so it can't touch anyone's saves, and OUT to where the pictures go. "build", "night" and
-# "map" are store_04, store_05 and store_09 in screenshots/, which is in the order they're shown.
+# "map" are store_05, store_06 and store_11 in screenshots/, which is in the order they're shown.
 #   godot_console --path game --screen 1 --resolution 1920x1080 --audio-driver Dummy -s ../docs/branding/steam/steam_shots.gd
+#
+# There are a few of the night, as somebody's words can be behind a panel. Pick the best.
 #
 # It says once that _asked_look has no name, as it goes into the game without its opening screens. That's only this script.
 
@@ -73,6 +75,8 @@ func take() -> void:
 	var b: Variant = edges.of_cell(spot + Vector2i(3, 2))
 	for kind in ["timber_floor", "timber_wall"]:
 		session.world.change({"do": "plans", "what": kind, "by": "Koda", "list": pieces.laid(kind, a, b, true)})
+	# Long enough for anything it just said to go.
+	await secs(6.0)
 	await press(KEY_B)
 	var pointer := InputEventMouseMotion.new()
 	pointer.position = Vector2(1500, 300)
@@ -83,8 +87,11 @@ func take() -> void:
 	await secs(0.8)
 	session.state.hour = 17.6
 	await run_for(9000, 3)
-	await secs(1.0)
+	await secs(9.0)
 	await snap("night")
+	for more in 3:
+		await secs(4.0)
+		await snap("night_%d" % (more + 2))
 	await press(KEY_M)
 	await secs(1.2)
 	await snap("map")

@@ -16,7 +16,7 @@ RAW = HERE / "raw"
 SITE = HERE.parent
 SHOTS = SITE / "public" / "shots"
 ICONS = HERE.parent.parent / "docs" / "branding" / "steam" / "icons"
-PLAYED = {"clearing": "clearing_2", "walls": "walls_5", "bakery": "bakery_2", "mine": "mine_3", "rush": "rush_kitchen_4", "open": "rush_deck_3"}
+PLAYED = {"clearing": "clearing_2", "walls": "walls_5", "bakery": "bakery_2", "mine": "mine_3", "year": "wattles_0", "rush": "rush_kitchen_4", "open": "rush_deck_3"}
 
 
 def road():

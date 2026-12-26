@@ -3,6 +3,114 @@
 Every release of Tallowwood (called Dusk One until 0.4.1), newest first. Everyone playing together needs the same
 version, and the title screen says which one you've got.
 
+## 0.18.0 (27 December 2026)
+
+The biggest update so far. The year turns now, with seasons, new crops and Christmas. Wind blows through the grass and trees, each of you gets
+better at your own trade, and hard work wears you out.
+
+**The year**
+
+- There are four seasons of 30 days each, starting with Autumn. The date's at the top left, and the land changes colour a little every
+  morning.
+- Each crop has seasons it can be planted in. Anything already in the ground always finishes, whatever the date.
+- Winter's dry and summer's wet from about day 11, so a big garden needs more in the tank before winter. The morning card warns you when beds
+  are close to dying, and you can ring for water from there.
+- A new Calendar app on your phone shows what's on, what you can plant now and next season, and which deliveries are coming.
+- Four new crops: beetroot, sweet corn, sweet potatoes and watermelons.
+- Five new dishes: beetroot salad, corn salad, beetroot sandwiches, melon cups and sweet potato chips. Drivers lean towards cold food in
+  summer and hot food in winter.
+- Dishes come off the menu by themselves when you can't make them, and go back on when you can. Kerr's sells flour and the new crops too, so
+  you can keep cooking anything out of season.
+- Fields wait for their crop's season, or fill in with the other crops you've picked for them.
+- Christmas comes every summer. The town gets dressed up, you can wrap presents for each other, and there are mince pies to bake and
+  fireworks on New Year's Eve. Presents wait for friends who are away, and if somebody missed it you can call a late Christmas from the calendar.
+- A fire danger sign stands across the highway from spring until the rain breaks, and bad days are hazy. Nothing burns, and the host can
+  turn it off.
+
+**Wind and plants**
+
+- Grass, trees, bushes and crops move in the wind. Some days are dead calm, others blow hard, and gusts roll across the long grass.
+- Walking through long grass pushes it aside and leaves a trail behind you.
+- Leaves blow off the trees, and smoke leans with the wind.
+- New grass starts short and grows longer over six mornings. Cutting it gives the same at any length.
+- Gums and wattles have been redrawn. Wattles have yellow blossom that doesn't look like fruit any more.
+- Grass and wind in Settings can be Full, Less or Still. Less and Still are easier on slower PCs.
+
+**Your trade**
+
+- You get better at what you do as a Cook, Baker, Grower or Miner. Food and crops come out Plain, Good or Ripper, depending on how careful
+  you were and your level. People tip for Good and Ripper, and are likelier to come back.
+- You learn when people buy what you made or grew, and Miners learn when ore they dug is poured. Whoever grew what's in a meal or baked its
+  bread learns from it too, and can be thanked by name.
+- The new Trades app shows your levels. At some of them you pick a perk, like hearing when your tray's ready, picking a whole patch at once or
+  seeing longer in the dark of the mine.
+- Everyone can reach level 5 in all four. After that you choose which to take further, and each one after your first takes longer.
+- Hungry drivers buy pastries for lunch, so a bakery can feed people without a kitchen.
+- Staff learn as well. They get quicker at the work they do, and in time a cook can make Good food of any dish one of you has made Good.
+
+**Energy**
+
+- Chopping, digging, building and fast work at a bench wear you out. When you're worn out you're slower, but you never have to stop.
+- Sitting down gets it back, and faster after food or a drink. Eating with a friend lasts longer. Only a good night's sleep fixes everything.
+- You can eat and drink now. Pick some food on your hotbar and press T.
+- Everyone has a water bottle. Fill it at the tank, a garden tap or the new sink, and T takes a sip wherever you are. Nobody drinks from the
+  tank any more.
+- The host can turn tiredness off for the save, under Players in the Esc menu.
+
+**Working at the benches**
+
+- Benches only get on with it while somebody's there. Drag the saw, swing the hammer or pump the bellows, and the faster you go the sooner
+  it's done. Holding the button works too, and so does just standing there, only slower.
+- Two of you can work at one bench, and staff can do it too. Nothing gets made overnight.
+- Gravel's made at the workbench now.
+
+**Running the place**
+
+- Business (Y) has a Money page: a graph of the last two weeks, and what each thing you sold really made after what it cost you.
+- Research points belong to the whole stop now, and anyone can spend them. Each step has − and + on it, with Confirm underneath, and
+  everything costs the same however many of you play.
+- The Phone button shows a red number when there are new points or seeds are running low.
+- When a field's seeds are running low, the Farming app lists what to order. Change it if you like, then order the lot. Staff only order
+  by themselves if you tick it.
+- Staff keep food in the fridge if there's one in reach.
+- In build mode, benches and storage show what they can reach.
+- The road sign's bigger, with five kinds of lettering.
+- The phone's Storage, Farming and Parking maps look like the M map.
+- Picking something up says how many you've got now.
+
+**Starting out**
+
+- Your first tools and seeds are in a crate by the old shack. A new hoe or watering can is made from copper at an anvil.
+- A full watering can does 12 tiles, and a copper one does 24.
+- The guide picks better spots, gets you to build a campfire before a seat, and afterwards the next points to earn show at the top left.
+
+**People**
+
+- Everyone has a lot more to say. What they say about the weather, the time and the place is true, and they don't repeat themselves for a
+  good while.
+- Keep an eye out for Nadine. She's the first regular with a story of her own.
+- The town's paper is called The Tallowwood Times now.
+
+**Music**
+
+- A new song, Outback Journey, plays in storms, on very windy mornings and now and then on an ordinary day. It's on the radio as The Journey.
+
+**Fixed**
+
+- The game no longer crashes when you move the mouse from an item onto its label.
+- Iron rocks show their board when you split them. It was blank.
+- The furnace says what iron bars take, not copper.
+- A bell on a serving window gets built with one click.
+- The ore cart's panel keeps up with changes while it's open.
+- Staff can harvest while something's on its way to a bin.
+- Staff no longer have an arrow over them for the whole of their half hour.
+
+**Good to know**
+
+- Everyone playing together needs this version. Older saves open fine, but once you've played one here, older versions can't open it.
+- In an older save the date's worked out from the day you're on, what's already planted finishes growing, and research keeps everything
+  you've opened.
+
 ## 0.17.0 (25 December 2026)
 
 Cosier buildings, real roads, iron deep in the mine, rain you can use, a paper in your mailbox, and customers who come back and know who
