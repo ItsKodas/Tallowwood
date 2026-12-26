@@ -349,6 +349,42 @@ func test_food_gone_off_is_wasted_once(t):
 	_reset()
 
 
+# The night would find these anyway, but the page should say so when it happens.
+func test_waste_shows_as_soon_as_it_happens(t):
+	begin()
+	var crate := put("crate", Vector2i(30, 12))
+	fill(crate, {"lettuces": 3})
+	cost("lettuces", 3, 6000)
+	land.ageing.run()
+	land.state.day += 7
+	Ages.set_clock(land.state)
+	t.eq(land.ageing.run(), 3, "")
+	t.eq([page().wasted, land.state.stock_costs], [6000, {}], "gone off on a shelf in the day")
+	page().wasted = 0
+	var bin := put("bin", Vector2i(33, 12))
+	by(bin)
+	land.state.cook_clock = 100.0
+	Ages.set_clock(land.state)
+	land.set_person(SAM, {"plates": Plates.of(["chicken_wings"], {"cold_at": 60.0})})
+	cost("chicken_wings", 1, 900)
+	t.eq(land.request(SAM, "bin", {"id": bin}), "", "")
+	t.eq([page().wasted, land.state.stock_costs], [900, {}], "a plate gone cold in my hands, thrown out")
+	page().wasted = 0
+	var hotbox := put("hotbox", Vector2i(31, 14))
+	var slots: Array = land.state.builds[hotbox].slots.duplicate(true)
+	slots[0] = {"item": "chicken_wings", "count": 2, "day": Ages.today, "hot": Ages.now - 1.0}
+	land.set_build(hotbox, {"slots": slots})
+	by(hotbox)
+	cost("chicken_wings", 2, 1800)
+	t.eq(land.request(SAM, "throw_out", {"id": hotbox}), "", "")
+	t.eq([page().wasted, land.state.stock_costs], [1800, {}], "dried out in a hotbox, thrown out")
+	page().wasted = 0
+	cost("garden_salad", 1, 400)
+	land.staff._plate_back({"name": "Kim", "at": Vector2(21.0, 11.5), "carries": "garden_salad", "fridge": 0})
+	t.eq([page().wasted, land.state.stock_costs], [400, {}], "a plate staff had nowhere to put")
+	_reset()
+
+
 func test_what_nothing_heard_of_is_settled_at_night(t):
 	begin({"loaves": 10, "wood": 10})
 	cost("loaves", 10, 5000)

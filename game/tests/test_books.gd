@@ -146,6 +146,11 @@ func test_water_is_on_the_books(t):
 	t.eq(land.request(SAM, "order_water", {"many": Pages.BY}), "", "")
 	t.eq(page().spent, {Books.WATER: Pages.water_price(Pages.BY)}, "")
 	agrees(t, "after ordering water")
+	give(SAM, Water.TANKS[1].cost)
+	land.stand(SAM, Plot.middle_of(land.state.builds[tank]) + Vector2(0.0, 1.6))
+	t.eq(land.request(SAM, "bigger_tank", {}), "", "")
+	t.eq(page().spent.get(Books.SUPPLIES, 0), Water.TANKS[1].money, "a bigger tank's money")
+	agrees(t, "after a bigger tank")
 
 
 # Orders.
