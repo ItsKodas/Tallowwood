@@ -469,7 +469,7 @@ func test_a_damaged_save_keeps_only_whats_good(t):
 
 
 # The strongest check: a whole truck stop with staff cooking, carrying and selling, and every bit of food on it costing $1. However
-# it's cooked, sold, binned or left to rot, no cost may be lost, and none may be made up. Its luck is different every run.
+# it's cooked, sold or binned, no cost may be lost, and none may be made up. Its luck is different every run.
 
 func _sold_cents(of_page: Dictionary) -> int:
 	return of_page.sold.values().reduce(func(sum, line): return sum + line[2], 0)
