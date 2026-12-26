@@ -20,6 +20,8 @@ uniform float turns = 0.0;
 const int WATTLE = 1;
 const int JACARANDA = 2;
 uniform int blooms = 0;
+// Whether a wattle that's falling is in flower, 0 or 1, as its foot's on the move. -1 goes by where it stands.
+uniform int falls_in_flower = -1;
 // How wide a tuft of blossom is, in tiles, and its colours.
 const float TUFT = 0.13;
 const vec3 WATTLE_GREEN[3] = vec3[3](vec3(0.45, 0.64, 0.38), vec3(0.54, 0.69, 0.41), vec3(0.39, 0.58, 0.36));
@@ -55,13 +57,22 @@ vec3 in_flower(vec3 color) {
 	return pow(own, vec3(2.2));
 }
 
+// Whether the wattle on this tile is in flower. The same sum as SeasonLook.is_out, in whole numbers so it's the same on every PC.
+bool is_out_at(vec2 foot) {
+	ivec2 tile = ivec2(floor(foot));
+	uint luck = uint(tile.x) * 374761393u + uint(tile.y) * 668265263u;
+	luck = (luck ^ (luck >> 13u)) * 1274126177u;
+	luck = (luck ^ (luck >> 16u)) & 1023u;
+	return float(luck) < (season_blooms.x + 1.0) * 1024.0;
+}
+
 void vertex() {
 	COLOR.rgb = pow(in_season(COLOR.rgb, turns), vec3(2.2));
 	still = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	VERTEX = blown(VERTEX, MODEL_MATRIX, UV.x, tall, gives);
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	all_over = gone_from_tree(MODEL_MATRIX[3].xyz);
-	is_out = step(season_luck(floor(MODEL_MATRIX[3].xz * 4.0)).x, season_blooms.x + 1.0) * step(-0.999, season_blooms.x);
+	is_out = falls_in_flower >= 0 ? float(falls_in_flower) : float(is_out_at(MODEL_MATRIX[3].xz));
 	start = pattern_start(PROJECTION_MATRIX * VIEW_MATRIX, VIEWPORT_SIZE);
 }
 

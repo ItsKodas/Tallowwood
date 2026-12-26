@@ -112,7 +112,7 @@ func _leaf_off(tree: Array) -> Leaf:
 	leaf.settles = _luck.randf_range(0.55, 0.95)
 	leaf.size = _luck.randf_range(0.7, 1.05)
 	leaf.color = COLORS[_luck.randi() % COLORS.size()]
-	var blossom := SeasonLook.blossom_on(what)
+	var blossom := SeasonLook.blossom_on(what, tree[0])
 	if _luck.randf() < blossom * 0.75:
 		leaf.settles *= 0.6
 		leaf.size *= 0.6 if what == "wattle" else 0.8

@@ -73,9 +73,19 @@ static func show(look: Dictionary) -> void:
 	RenderingServer.global_shader_parameter_set("season_blooms", _blooms)
 
 
-# How much blossom there is on one of these now, from 0 to 1, for what blows off it.
-static func blossom_on(what: String) -> float:
-	return _blooms.x + 1.0 if what == "wattle" else _blooms.y if what == "jacaranda" else 0.0
+# How much blossom there is on the one standing here now, from 0 to 1, for what blows off it.
+static func blossom_on(what: String, foot: Vector2) -> float:
+	return float(is_out(foot)) if what == "wattle" else _blooms.y if what == "jacaranda" else 0.0
+
+
+# Whether the wattle standing here is in flower. The same sum as is_out_at in tree.gdshader, so change both together.
+static func is_out(foot: Vector2) -> bool:
+	const WHOLE := 0xffffffff
+	var tile := Vector2i(foot.floor())
+	var luck := ((tile.x * 374761393) & WHOLE) + ((tile.y * 668265263) & WHOLE) & WHOLE
+	luck = ((luck ^ (luck >> 13)) * 1274126177) & WHOLE
+	luck = (luck ^ (luck >> 16)) & 1023
+	return luck < (_blooms.x + 1.0) * 1024.0
 
 
 static func _in_year(day: int) -> Dictionary:

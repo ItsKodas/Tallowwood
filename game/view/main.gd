@@ -144,6 +144,8 @@ var talk: Talk
 # Who I'm choosing a counter or prep table for, from the staff screen.
 var _picking_post := ""
 var _wheel: MoodWheel
+# Goods on the ground have come or gone. See _keep_goods_clear.
+var _goods_are_old := false
 var _signs_are_old := false
 # How big a unit was on the screen as the signs were painted, each way round.
 var _signs_seen_by := []
@@ -669,6 +671,8 @@ func _process(delta: float) -> void:
 		var made := PersonLook.made
 		folks.step(delta)
 		if is_here:
+			if _goods_are_old:
+				_keep_goods_clear()
 			_wild.step(delta)
 			_turf.step()
 			_fields.step(state.day, Water.has_rained_by(state, state.hour), state)
@@ -866,6 +870,7 @@ func _step_breeze(delta: float) -> void:
 
 # Long grass right beside goods on the ground would hide them.
 func _keep_goods_clear() -> void:
+	_goods_are_old = false
 	var beside := {}
 	for build: Dictionary in Session.state.builds.values():
 		if build.what == "pile":
@@ -877,7 +882,8 @@ func _keep_goods_clear() -> void:
 # Grass and wind has just been chosen, which shows at once, even with the game held behind the menu.
 func show_breeze() -> void:
 	_breeze.show_choice()
-	_turf.step()
+	if is_at_stop():
+		_turf.step()
 
 
 # Who's here, at the bottom left, wherever I am. It goes with the hotbar, and under an open panel. My energy's under it, and the orders sit on top.
@@ -2194,11 +2200,12 @@ func _on_changed(change: Dictionary) -> void:
 					for cell in Plot.cells_of(change.build):
 						_fields.change(cell)
 				var under := _builds.cells_under(change.id)
+				var was_pile := _builds.is_pile(change.id)
 				_builds.change(change.id)
 				# Not every time something's put on a shelf.
 				if _builds.cells_under(change.id) != under:
 					_turf.changed(under + _builds.cells_under(change.id))
-					_keep_goods_clear()
+					_goods_are_old = _goods_are_old or was_pile or _builds.is_pile(change.id)
 				_strings.post_changed(change.id)
 				_signs_are_old = true
 				folks.build_changed(change.id, change.build)

@@ -100,7 +100,7 @@ var _songs: Array[String] = []
 var _song_for := 0.0
 # Whether a song has come to its end since this mood started.
 var _ended := false
-# The save and its day, and the one the big song last opened.
+# The save and its day, and the one the big song last played on.
 var _today := []
 var _had_it_on := [0]
 
@@ -260,7 +260,7 @@ func _consider() -> void:
 	_begin(_not_heard()[0] if going.is_empty() else going[0])
 
 
-# The mood's songs, but for the big one on an ordinary day that's had it.
+# The mood's songs, but for the big one by day once it's been heard, in a storm or not.
 func _not_heard() -> Array:
 	return _songs.filter(func(song: String) -> bool: return song != JOURNEY) if mood == "day" and _had_it_on == _today else _songs
 
@@ -282,7 +282,7 @@ func _begin(song: String) -> void:
 	if song == track:
 		return
 	track = song
-	if song == JOURNEY and mood == "day":
+	if song == JOURNEY:
 		_had_it_on = _today
 	# One that's between plays has nothing to fade back in, so it starts again.
 	for voice in _voices.duplicate():

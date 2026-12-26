@@ -402,7 +402,12 @@ func _light_dial(one: Dictionary) -> void:
 # Every cell under one of them as it's drawn now.
 func cells_under(id: int) -> Array[Vector2i]:
 	var none: Array[Vector2i] = []
-	return Plot.cells(Plot.area(_drawn[id].build)) if _drawn.has(id) else none
+	return Plot.cells_of(_drawn[id].build) if _drawn.has(id) else none
+
+
+# Whether it's goods on the ground, as it's drawn now.
+func is_pile(id: int) -> bool:
+	return _drawn.has(id) and _drawn[id].build.what == "pile"
 
 
 func on_cell(cell: Vector2i) -> Array:
