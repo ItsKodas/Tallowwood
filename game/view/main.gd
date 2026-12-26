@@ -2222,6 +2222,8 @@ func _on_changed(change: Dictionary) -> void:
 					folks.please_near(change.at)
 			"says":
 				_overlay.say_over(change.id, change.words)
+			"nadine":
+				_hear_of_nadine(change)
 			"chat":
 				if change.by == Session.me:
 					start_talk(change.lines, false, _highway.look_of(change.id), change.id)
@@ -3044,13 +3046,16 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 			if line.has("says"):
 				Session.ask("said", {"id": chat_id, "words": line.says, "is_me": line.who == Chats.ME})
 		talk.turned.connect(say_it)
+		talk.turned.connect(_turn_to_page)
 		talk.chose.connect(func(does):
 			if does == "hire":
 				Session.ask("hire", {"id": chat_id})
 			elif does == "swap":
 				Session.ask("swap_numbers", {"id": chat_id})
 			elif does == "take_produce":
-				Session.ask("take_produce", {"id": chat_id}))
+				Session.ask("take_produce", {"id": chat_id})
+			elif does == NadineLines.SHOW:
+				Session.ask("nadines_page"))
 		# The first line came before anyone was listening.
 		say_it.call()
 	talk.finished.connect(end_talk)
@@ -3069,6 +3074,46 @@ func end_talk() -> void:
 		folks.keys.give_back(talk)
 		talk.queue_free()
 		talk = null
+	if _page_waits:
+		_open_nadines_page()
+
+
+# Nadine's page is to open once I've read what she says as she shows it to me.
+var _page_waits := false
+
+
+func _hear_of_nadine(change: Dictionary) -> void:
+	if change.get("calls", false):
+		around.news.say(NadineLines.HERE, 9.0)
+	if Session.me in change.get("shows", []):
+		var is_asked: bool = panel is PhonePanel and panel.app == PhonePanel.TRADES
+		if talk != null and _chat_id == Nadine.ID:
+			_page_waits = true
+		elif is_asked:
+			_open_nadines_page()
+			panel.closed.connect(func(): toggle_phone(PhonePanel.TRADES))
+		elif panel == null and talk == null and hands.mode == "" and around.arrival == null and _wheel == null and not map.visible and not build_mode.is_on \
+				and around.showing == "" and not around.has_menu() and not around.notice.visible and not _is_down() and not folks.is_asleep():
+			_open_nadines_page()
+		else:
+			around.news.say(NadineLines.IN_THE_BOOK, 12.0)
+	elif change.get("tells", false):
+		around.news.say(NadineLines.IN_THE_BOOK, 12.0)
+
+
+# It comes after a line of hers, not mine.
+func _turn_to_page() -> void:
+	if _page_waits and talk.said_last != Chats.ME:
+		_open_nadines_page()
+
+
+func _open_nadines_page() -> void:
+	_page_waits = false
+	if not Session.is_in():
+		return
+	_open(NadinesPage.new())
+	if talk != null:
+		talk.is_behind = true
 
 
 # A prep table's strip, with its dishes and pastry on the one list.
@@ -3306,6 +3351,8 @@ func close_panel() -> void:
 		drag.targets = _slot_targets()
 	if panel is PhonePanel or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip:
 		panel.put_away()
+	if panel is NadinesPage and talk != null:
+		talk.is_behind = false
 	if panel != null:
 		_sounds.play("store_close" if panel is StoragePanel or panel is BinPanel else "shut")
 		panel.queue_free()
@@ -3411,8 +3458,8 @@ func _place_panel() -> void:
 		return
 	panel.position = ((room - panel.size) / 2.0).round().max(Vector2.ZERO) + Vector2(0.0, top)
 	hud.make_way(0.0)
-	# Y works from anywhere, so walking never closes it.
-	if panel is BusinessPanel or panel is SellPanel:
+	# Y works from anywhere, so walking never closes it. Nor does it take Nadine's page away.
+	if panel is BusinessPanel or panel is SellPanel or panel is NadinesPage:
 		return
 	# Asking about taking down sits over the land above the tray. It stops if build mode closes or
 	# nothing's picked out.
@@ -4194,6 +4241,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_picking_post = ""
 		elif panel is SleepPanel:
 			close_panel()
+		elif panel is NadinesPage and not around.has_menu():
+			panel.closed.emit()
 		elif hands.mode != "" and not around.has_menu():
 			hands.stop()
 		# Esc is Back on the phone, and only puts it away from the home screen.

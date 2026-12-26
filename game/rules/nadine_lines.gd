@@ -50,6 +50,9 @@ const CAUGHT_UP := {
 	PEN: ["Did {teller} show you the page?", "Here. This place is in my book, in pen."],
 }
 
+# For everyone who's on, as she comes to tell the last of it, and once she has.
+const HERE := "Nadine's here, and she's got news. She's by her truck."
+const IN_THE_BOOK := "Nadine's put this place in her book, in pen. Have a look on your phone, under Trades."
 # On the card for whoever was away (MissedCard).
 const TELL_MAKER := "Tell {maker} Wilf wrote their name down."
 const TELL_ALL := "They're in the book. In pen."

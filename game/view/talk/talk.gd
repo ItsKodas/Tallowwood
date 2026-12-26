@@ -34,6 +34,13 @@ const PRACTICE := "Practice chat"
 var is_practice := true
 # How long to wait for me to pick something before it ends by itself, or 0 for as long as it takes.
 var waits_for := 0.0
+# There's something over the top of it to read first, so it goes no further and hears no keys.
+var is_behind := false:
+	set(value):
+		is_behind = value
+		_choices.visible = not value and _line.has("choices")
+# Who the line before this one was from.
+var said_last := ""
 var _idle := 0.0
 var _left: Array = []
 var _line := {}
@@ -90,7 +97,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_up = move_toward(_up, 1.0, delta / RISES_IN)
 	# Nobody's clicked for a while, whatever's on.
-	_idle += delta
+	if not is_behind:
+		_idle += delta
 	if waits_for > 0.0 and _idle > waits_for:
 		_idle = -INF
 		finished.emit()
@@ -207,6 +215,7 @@ func _next() -> void:
 	if _left.is_empty():
 		finished.emit()
 		return
+	said_last = _line.get("who", "")
 	_line = _left.pop_front().duplicate()
 	_shown = 0.0
 	_last_letters = 0
@@ -243,12 +252,17 @@ func _pick(choice: Dictionary) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if is_behind:
+		accept_event()
+		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT or _goes_on(event):
 		go_on()
 	accept_event()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_behind:
+		return
 	if _goes_on(event):
 		go_on()
 		get_viewport().set_input_as_handled()

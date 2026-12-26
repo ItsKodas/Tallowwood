@@ -474,6 +474,16 @@ def air_brake():
     return outside(mix((peak(clack), 0, .5), (spit(R(.42, .6), 7500), .004, 1), (spit(.14, 6500), R(.68, .8), .5)), .9)
 
 
+@sound(3, -20, fade=.3)
+def grind():
+    """A worn gear that won't go in: teeth skipping off each other, faster as they push, and the clunk when it does."""
+    t = R(.55, .75)
+    teeth = creak(t, curve(t, [(0, 66), (t * .7, 118), (t, 58)]), R(300, 360), .028, SHEET[:7])
+    steel = band(noise(t), 1400, 5200) * curve(t, [(0, 0), (.08, .7), (t * .7, 1), (t, 0)])
+    clunk = ring(contact(3, .5), body(R(120, 150), .07, LUMP, .6, .5), .25)
+    return outside(mix((peak(teeth), 0, .8), (peak(steel), 0, .1), (peak(clunk), t * .97, 1), (thump(R(60, 70), .12, .4), t * .97, .6)))
+
+
 @sound(4, -23)
 def car_door():
     h = contact(4.5, .3)

@@ -123,6 +123,19 @@ static func may_end(state: Dictionary, on: Array) -> bool:
 	return all.size() <= 1 or all.filter(func(player): return player in on).size() * 2 >= all.size() or absf(FamiliarFaces.clock.call() - of(state).told_at) >= WAITS_FOR_FRIENDS
 
 
+# Whether this place is in her book, in pen, as a save's still being opened too.
+static func is_in_pen(state: Dictionary) -> bool:
+	var it: Variant = state.get("nadine")
+	return it is Dictionary and it.get("done") is int and it.done >= LAST
+
+
+# Whether Duchess's gearbox can be heard as she pulls in: from the visit she tells of it to the one she comes to say it's fixed.
+static func is_grinding(state: Dictionary) -> bool:
+	var done: int = of(state).done
+	var on: Array = state.people.keys().filter(func(name): return state.people[name].here).map(func(name): return Whose.id_of(state, name))
+	return done >= NadineLines.GEARBOX - 1 and done < LAST - 1 or done == LAST - 1 and not may_end(state, on)
+
+
 # Whether she's here with something this player hasn't heard.
 static func has_news_for(state: Dictionary, player: String) -> bool:
 	var it := of(state)
