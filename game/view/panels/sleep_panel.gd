@@ -15,8 +15,10 @@ const ALONE := "Morning comes once you're asleep."
 const WHEN := "When would you like to wake up?"
 const EARLY_TOGETHER := "Time goes by fast once everyone here is asleep. You can get up again with {sleep}."
 const EARLY_ALONE := "Time goes by fast while you're asleep. You can get up again with {sleep}."
-const GROUND := " Sleeping on the ground leaves you sore until noon."
-const EARLY_GROUND := " A whole night on the ground leaves you sore until noon."
+const GROUND := " Sleeping on the ground leaves you {how}."
+const EARLY_GROUND := " A whole night on the ground leaves you {how}."
+const GROGGY := "groggy until %s, and with less energy for the day"
+const SORE := "sore until %s"
 # What a nap costs: traffic keeps its own time, and wages go by the clock.
 const QUIET := " Few drivers stop in that time."
 const QUIET_PAID := " Few drivers stop in that time, and staff are still paid."
@@ -90,7 +92,8 @@ func _about_words() -> String:
 	if is_early:
 		about += QUIET if Session.state.get("staff", {}).is_empty() else QUIET_PAID
 	if bed == 0:
-		about += EARLY_GROUND if is_early else GROUND
+		var how := GROGGY % Day.words(Energy.NIGHTS.ground.until) if Energy.is_on(Session.state) else SORE % Day.words(Energy.SORE.ground)
+		about += (EARLY_GROUND if is_early else GROUND).replace("{how}", how)
 	return about.replace("{sleep}", Keys.cap("sleep"))
 
 

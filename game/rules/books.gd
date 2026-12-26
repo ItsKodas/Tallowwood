@@ -5,8 +5,8 @@ extends RefCounted
 # same changes (Homestead.apply), and anyone joining gets it with the land.
 #
 # state.books is {today, days}: the day going on, and the last KEEPS finished ones, oldest first. A day is
-# {day, sold: {item: [many, taken, cost]}, got: {kind: dollars}, spent: {kind: dollars}, wasted}. taken is in dollars, and
-# cost and wasted in cents, as a share of an order rarely comes to whole dollars. cost is what the ones sold were bought for
+# {day, sold: {item: [many, taken, cost]}, got: {kind: dollars}, spent: {kind: dollars}, wasted, eaten: [many, cost]}. taken is in
+# dollars, and every cost and wasted in cents, as a share of an order rarely comes to whole dollars. cost is what the ones sold were bought for
 # (StockCosts), and nothing for what was grown or gathered.
 #
 # Food is stock: its spending is on the day it was bought, and its cost on the day it's sold or wasted. One line, "stock",
@@ -37,6 +37,8 @@ const GOT := {DONATIONS: "Donations", BACK: "Money back from orders"}
 const SPENT := {WAGES: "Wages", ORDERS: "Orders", TOWN: "Town and cab fares", SEEDS: "Seeds", SUPPLIES: "Building and supplies", WATER: "Water",
 	FARES: "Cab fares", CARE: "Ambulance"}
 const WASTED := "Food gone to waste"
+const EATEN := "Food we ate"
+const ATE := "%d in all"
 const NOT_USED := "Stock not used yet"
 const PAID_BEFORE := "Stock already paid for"
 const BOUGHT_USED := "Bought $%d, used $%d"
@@ -44,7 +46,7 @@ const MOST := 1e9
 
 
 static func blank(day: int) -> Dictionary:
-	return {"day": day, "sold": {}, "got": {}, "spent": {}, "wasted": 0}
+	return {"day": day, "sold": {}, "got": {}, "spent": {}, "wasted": 0, "eaten": [0, 0]}
 
 
 # What buying some of this counts as.
@@ -109,6 +111,13 @@ static func wasted(state: Dictionary, cents: int) -> void:
 	var page := _today(state)
 	if not page.is_empty():
 		page.wasted += cents
+
+
+# Something one of us ate. What was grown or found cost nothing, and it's counted all the same.
+static func eaten(state: Dictionary, cents: int) -> void:
+	var page := _today(state)
+	if not page.is_empty():
+		page.eaten = [page.eaten[0] + 1, page.eaten[1] + cents]
 
 
 # The day's over: it's put with the others, and the next one starts.
@@ -204,8 +213,11 @@ static func others(page: Dictionary) -> Array:
 	var waste := roundi(page.wasted / 100.0)
 	if waste > 0:
 		out.append(_other("wasted", WASTED, -waste))
+	var ate := roundi(page.eaten[1] / 100.0)
+	if page.eaten[0] > 0:
+		out.append(_other("eaten", EATEN, -ate, ATE % page.eaten[0]))
 	var bought: int = page.spent.get(STOCK, 0)
-	var used: int = lines(page).reduce(func(sum, line): return sum + line[3], 0) + waste
+	var used: int = lines(page).reduce(func(sum, line): return sum + line[3], 0) + waste + ate
 	if used != bought:
 		out.append(_other(STOCK, NOT_USED if bought > used else PAID_BEFORE, used - bought, BOUGHT_USED % [bought, used]))
 	for kind: String in SPENT:
@@ -261,6 +273,8 @@ static func _mended(page: Variant) -> Dictionary:
 					out[way][kind] = page[way][kind]
 	if _is_much(page.get("wasted")):
 		out.wasted = page.wasted
+	if page.get("eaten") is Array and page.eaten.size() == 2 and page.eaten.all(_is_much):
+		out.eaten = page.eaten.duplicate()
 	return out
 
 

@@ -315,6 +315,12 @@ func fill(name: String, id: int, slot: int) -> String:
 	return ""
 
 
+# Why someone can't have a drink here, or "": the tank, or a tap that's joined to it.
+func why_not_drink(name: String, id: int) -> String:
+	var why := _why_not_use(name, id, [Water.TANK, Pipes.TAP])
+	return why if why != "" else "" if Water.fills_cans(_home().state, id) else Pipes.NOT_JOINED
+
+
 # Empties the can in their hand into the tank, as much as fits. Only water that came out of it goes back in: the rest stays in the
 # can, so a pond can't stand in for the rain.
 func pour(name: String, id: int, slot: int) -> String:

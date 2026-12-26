@@ -2,7 +2,7 @@ class_name YardLook
 extends Node3D
 
 # What's been left in the mine's yard, in its own cells: a hut with its door and window boarded over, the old ore cart on its side with what
-# was in it spilling out, long grass over all of it, and the board by the mouth with the crew's hook (see CrewHook).
+# was in it spilling out, long grass over all of it, the board by the mouth with the crew's hook (see CrewHook), and a bench beside that.
 
 const BOARDS: Array[Color] = [Color("8d7c6c"), Color("9a8876"), Color("7f6f61")]
 const FRAME := Color("6b5a4c")
@@ -43,6 +43,10 @@ func _init() -> void:
 	_ore = _lumps()
 	_ore.position = cart.position
 	add_child(_ore)
+	var bench := _bench()
+	var seat := Landings.MOUTH_BENCH.get_center()
+	bench.position = Vector3(seat.x, 0.0, seat.y)
+	add_child(bench)
 	var hook := _hook()
 	hook.position = Vector3(CrewHook.AT.x, CrewHook.HIGH, CrewHook.AT.y)
 	add_child(hook)
@@ -60,6 +64,12 @@ func catch_up() -> void:
 	_hanging.visible = tier != Picks.NONE
 	if _hanging.visible:
 		_hanging.mesh = PersonLook.tool(Picks.TIERS.find_key(tier))
+
+
+static func _bench() -> MeshInstance3D:
+	var blocks := Blocks.new()
+	LandingLook.put_bench(func(at: Vector3, size: Vector3, color: Color) -> void: blocks.box(at, size, color), Vector3.ZERO)
+	return blocks.node()
 
 
 static func _hut() -> MeshInstance3D:
@@ -139,7 +149,7 @@ func _grow() -> void:
 	luck.seed = hash(Mine.IN_MINE) + 7
 	var alike := {}
 	for cell in Plot.cells(Mine.YARD):
-		if Mine.HUT.has_point(cell):
+		if Mine.HUT.has_point(cell) or Landings.MOUTH_BENCH_ON.has_point(cell):
 			continue
 		var is_way := WAY_IN.has_point(cell) or cell.y >= Mine.YARD.end.y - 2 and cell.x >= WAY_IN.position.x - 1
 		if luck.randf() < GRASS * (0.12 if is_way else 1.0):

@@ -57,6 +57,11 @@ func sold(item: String, many: int, are_there := false) -> int:
 	return roundi(_take({item: many}, are_there))
 
 
+# What one of these that's been eaten cost, in whole cents. Just after it's gone.
+func eaten(item: String) -> int:
+	return roundi(_take({item: 1}, false))
+
+
 # Food rotten, burnt or thrown out: {item: many}.
 func wasted(food: Dictionary, are_there := false) -> void:
 	_waste(_take(food, are_there))

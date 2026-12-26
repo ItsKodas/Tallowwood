@@ -99,6 +99,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 | **Sell** | Shop zones, counters, bells and honesty boxes. Drivers buy goods or order meals, sit, eat and tip. The road sign promotes three things and each menu board one |
 | **Run it** | What each till sells, stock to keep back, storage rules, staff jobs, car parks with lanes and bays, and a money page: a graph of the last two weeks, and what each thing sold made after what it cost |
 | **Hire** | Staff who serve, prep, stock, farm, or do whatever's needed |
+| **Take a break** | Chopping, digging, building and farming wear you out, and worn out you swing and walk slower, but never stop. Sitting down gets it back, and faster after something to eat or drink. Lunch with a friend lasts longer. Only a good night's sleep fixes everything, and a night on the ground leaves you groggy till 10 am. The host can turn it off for the save |
 
 ### Beyond the stop
 
@@ -185,6 +186,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 | Piece | Where it stands |
 |---|---|
 | [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. Both are built |
+| [Energy](superpowers/specs/2026-12-26-energy-design.md) | Approved on 26 December 2026 and built. Coffee comes with The Café |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |
 | [Land to buy and an agency in town](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | Reviewed, not approved. Goes out with those trees |

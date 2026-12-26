@@ -450,7 +450,7 @@ func test_the_night_ends_when_everyone_sleeps(t):
 	land.go_away(JO)
 	land.tick(Homestead.NIGHT_SECONDS)
 	t.eq([land.state.day, land.state.hour], [2, Day.STARTS], "someone who's left doesn't hold it up")
-	t.eq(land.state.people[SAM].sore_until, Day.SORE_AFTER_GROUND, "a night on the ground")
+	t.eq(land.state.people[SAM].sore_until, Energy.NIGHTS.ground.until, "a night on the ground")
 
 
 func test_a_bed_is_better(t):
@@ -462,7 +462,7 @@ func test_a_bed_is_better(t):
 	t.eq(land.request(JO, "lie_down", {"bed": id}), Homestead.TAKEN, "one each")
 	land.state.hour = Day.PASS_OUT - 0.001
 	land.tick(1.0)
-	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [0.0, Day.SORE_ALL_DAY], "Jo passed out")
+	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [Energy.NIGHTS.bed.until, Energy.NIGHTS.out.until], "Jo passed out")
 	t.eq(land.state.report.passed_out, [JO, "Al"], "")
 
 
@@ -605,7 +605,7 @@ func test_nobody_is_sore_for_a_night_the_others_hurried(t):
 	land.request(SAM, "lie_down", {"bed": 0})
 	land.tick(1.0)
 	t.eq(land.state.report.passed_out, [JO], "")
-	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [Day.SORE_AFTER_GROUND, 0.0], "")
+	t.eq([land.state.people[SAM].sore_until, land.state.people[JO].sore_until], [Energy.NIGHTS.ground.until, 0.0], "")
 
 
 func test_loading_at_night_is_not_coming_late(t):
@@ -618,5 +618,5 @@ func test_loading_at_night_is_not_coming_late(t):
 	land.stand(SAM, Plot.START)
 	land.state.hour = Day.PASS_OUT
 	land.tick(0.1)
-	t.eq([land.state.report.passed_out, land.state.people[SAM].sore_until], [[SAM], Day.SORE_ALL_DAY], "")
+	t.eq([land.state.report.passed_out, land.state.people[SAM].sore_until], [[SAM], Energy.NIGHTS.out.until], "")
 	t.ok(not land.state.report.has("been_here"), "")

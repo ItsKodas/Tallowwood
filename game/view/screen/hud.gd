@@ -25,6 +25,8 @@ var bar := SlotRow.new(Things.BAR)
 var off_hand := SlotRow.new(1)
 # Right over the hotbar, only while there's any to show.
 var gloom := GloomBar.new()
+# Beside it.
+var energy := EnergyBar.new()
 # A line of parts for Brush above the hotbar, or [].
 # In build mode the tray takes the bottom of the screen, so the hotbar, the hint line, Sleep and the phone go.
 var is_building := false:
@@ -51,6 +53,7 @@ var _keys_were := -1
 var _bottom: VBoxContainer
 # The hotbar and the Off hand, side by side.
 var _row: HBoxContainer
+var _bars: HBoxContainer
 
 
 func _init() -> void:
@@ -75,7 +78,12 @@ func _init() -> void:
 	_shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_shapes.visible = false
 	_row = Chunky.row([bar, off_hand], 14)
-	_bottom = Chunky.stack([_sleep, _shapes, _line, gloom, _row], STACKED)
+	# In the middle however long the line over it is.
+	_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_bars = Chunky.row([gloom, energy], STACKED)
+	_bars.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_bars.visible = false
+	_bottom = Chunky.stack([_sleep, _shapes, _line, _bars, _row], STACKED)
 	for row in [bar, off_hand]:
 		row.tips_above = _bottom
 	_bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -156,6 +164,7 @@ static func _profit_part(state: Dictionary) -> Dictionary:
 
 # slot is the hotbar's picked box, or -1 while the Off hand is picked, which H does.
 func show_state(state: Dictionary, me: String, slot: int) -> void:
+	_bars.visible = gloom.visible or energy.visible
 	var is_dark: bool = state.hour >= Day.CAN_SLEEP_FROM or state.hour < 5.0
 	var parts := [{"icon": "moon" if is_dark else "sun"}, {"words": "Day %d, %s" % [state.day, Day.words(state.hour)]}, {"icon": "coin"}, {"words": "$%d" % state.money}, _profit_part(state)]
 	if _clock.parts != parts:
@@ -230,7 +239,7 @@ func corner() -> Rect2:
 # Every box of it that's showing.
 func boxes() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for one: Control in [_clock, _making, _sleep, _shapes, _line, gloom, _row, _pages]:
+	for one: Control in [_clock, _making, _sleep, _shapes, _line, gloom, energy, _row, _pages]:
 		if one.is_visible_in_tree():
 			out.append(one.get_global_rect())
 	return out

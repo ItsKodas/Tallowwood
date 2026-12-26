@@ -245,6 +245,12 @@ func set_larks(on: bool) -> void:
 		world.larks.set_on(on)
 
 
+# For the host: whether hard work wears anyone out here. Kept with the land too.
+func set_tiring(on: bool) -> void:
+	if is_host():
+		world.resting.set_on(on)
+
+
 # For the host: who's been kicked and can't come back yet.
 func kicked() -> Array:
 	return _kicked.keys()
