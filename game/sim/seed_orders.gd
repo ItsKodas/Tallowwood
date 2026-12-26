@@ -64,6 +64,8 @@ func _look(can_order: bool) -> bool:
 	if home.state.orders_seeds and not hands.is_empty() and not home.today.get("no_seed_orders", false):
 		if can_order:
 			_order_theirs(rates, have)
+			# With what they've just ordered.
+			have = _have()
 	else:
 		for seed: String in rates:
 			var one: Dictionary = wants.get_or_add(seed, {"soon": 0.0, "week": 0.0})
@@ -102,12 +104,14 @@ func _low(wants: Dictionary, have: Dictionary) -> Dictionary:
 # One of us ordering from the list: goods is {seed: many}. What was left off it is left for the day too.
 func order_list(name: String, goods: Dictionary, way: String) -> String:
 	var home := _home()
+	if goods.is_empty() or not way in [Pages.STANDARD, Pages.EXPRESS] or not goods.keys().all(func(seed): return seed in Things.SEEDS):
+		return Homestead.NONSENSE
 	# What's on its way may have changed since it last looked.
 	_look(false)
 	var low: Dictionary = home.state.get("seeds_low", {})
 	# A friend got in first.
 	if not goods.keys().any(func(seed): return low.has(seed)):
-		return ORDERED if not goods.is_empty() else Homestead.NONSENSE
+		return ORDERED
 	var why := home.orders.order(name, "seeds", goods, way)
 	if why == "":
 		home.today.seeds_left = home.today.get("seeds_left", {}).merged(_named(low))
@@ -230,7 +234,7 @@ static func _hands(state: Dictionary) -> Array:
 
 # {theirs, ours}. theirs is {crop: tiles} somebody on staff would plant with it, and under "" those for whatever's needed, whatever's
 # in them now. Not those walled off from the road, where staff come from. ours is {seed: {soon, week}} for the fields with crops of
-# their own that staff don't work: see _count_tile.
+# their own that staff don't work: see _wanted.
 func _tiles(hands: Array) -> Dictionary:
 	var state := _home().state
 	var out := {}
@@ -251,30 +255,39 @@ func _tiles(hands: Array) -> Dictionary:
 			if is_worked.call(cell):
 				out[crop] = out.get(crop, 0) + 1
 			elif crop != "":
-				_count_tile(ours, crop, state.soil.get(cell, {}))
-	return {"theirs": out, "ours": ours}
+				var on := _next_empty(state, state.soil.get(cell, {}))
+				var days: Dictionary = ours.get_or_add(crop, {})
+				days[on] = days.get(on, 0) + 1
+	return {"theirs": out, "ours": _wanted(state, ours)}
 
 
-# Counts the seeds a tile of ours wants: on the day it's next empty, and again each time that one's done, while they can still go in. An
-# order can't be here before tomorrow.
-func _count_tile(ours: Dictionary, crop: String, soil: Dictionary) -> void:
-	var state := _home().state
-	var kind: Dictionary = Things.CROPS[crop]
-	if not Unlocks.is_item_open(state, kind.seed):
-		return
+# The day a tile's next empty: today, or once what's in it has had its last picking.
+static func _next_empty(state: Dictionary, soil: Dictionary) -> int:
+	if soil.get("what", "") == "" or Garden.is_dead(soil):
+		return int(state.day)
+	return maxi(soil.ready, int(state.day)) + Things.CROPS[soil.what].get("again", 0) * maxi(soil.left - 1, 0)
+
+
+# {seed: {soon, week}} for tiles as {crop: {the day they're next empty: how many}}. Each wants one that day, and again each time that
+# one's done, while they can still go in. An order can't be here before tomorrow.
+static func _wanted(state: Dictionary, tiles: Dictionary) -> Dictionary:
 	var today := int(state.day)
-	var empty := today
-	if soil.get("what", "") != "" and not Garden.is_dead(soil):
-		var grows: Dictionary = Things.CROPS[soil.what]
-		empty = maxi(soil.ready, today) + grows.get("again", 0) * maxi(soil.left - 1, 0)
-	var one: Dictionary = ours.get_or_add(kind.seed, {"soon": 0.0, "week": 0.0})
-	if empty < today + LOW and Seasons.can_plant_now(state, crop, empty):
-		one.soon += 1.0
-	var next := maxi(empty, today + 1)
-	while next < today + A_WEEK:
-		if Seasons.can_plant_now(state, crop, next):
-			one.week += 1.0
-		next += _days_in(crop)
+	var out := {}
+	for crop: String in tiles:
+		var seed: String = Things.CROPS[crop].seed
+		if not Unlocks.is_item_open(state, seed):
+			continue
+		var one: Dictionary = out.get_or_add(seed, {"soon": 0.0, "week": 0.0})
+		for empty: int in tiles[crop]:
+			var many: int = tiles[crop][empty]
+			if empty < today + LOW and Seasons.can_plant_now(state, crop, empty):
+				one.soon += many
+			var next := maxi(empty, today + 1)
+			while next < today + A_WEEK:
+				if Seasons.can_plant_now(state, crop, next):
+					one.week += many
+				next += _days_in(crop)
+	return out
 
 
 # {seed: many} there are, or will be: in storage, on pallets, on staff and any of us here, in storage someone's carrying, and on any
