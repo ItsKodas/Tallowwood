@@ -1355,6 +1355,82 @@ const GOODBYES := [
 		{"who": "me", "mood": "laugh", "says": "I respect that."},
 		{"who": "them", "mood": "happy", "says": "See you, {me}."},
 	]},
+	{"id": "g_wait_list", "when": "waiting", "lines": [
+		{"who": "them", "mood": "thinking", "says": "If they call out a name and it's not mine, I'm still putting my hand up."},
+		{"who": "me", "mood": "laugh", "says": "I'll pretend I didn't hear that."},
+	]},
+	{"id": "g_wait_spoon", "when": "waiting", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'll be right here. I'm good at sitting."},
+		{"who": "me", "mood": "cheeky", "says": "You're a natural."},
+		{"who": "them", "mood": "laugh", "says": "Years of practice."},
+	]},
+	{"id": "g_wait_watch", "when": "waiting", "lines": [
+		{"who": "them", "mood": "plain", "says": "You go. I'll keep the seat from blowing away."},
+		{"who": "me", "mood": "happy", "says": "Good on you, {name}."},
+	]},
+	{"id": "g_wait_kitchen", "when": "waiting", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "Put in a good word for me with the cook?"},
+		{"who": "me", "mood": "thinking", "says": "That might be me."},
+		{"who": "them", "mood": "laugh", "says": "Then you're looking lovely today."},
+	]},
+	{"id": "g_wait_plan", "when": "waiting", "lines": [
+		{"who": "them", "mood": "happy", "says": "Now I've got nothing to do but wait. I can't remember the last time."},
+		{"who": "me", "mood": "happy", "says": "Enjoy it, {name}."},
+	]},
+	{"id": "g_wait_brave", "when": "waiting", "lines": [
+		{"who": "them", "mood": "unsure", "says": "I'm not looking over there. If I look, it takes longer."},
+		{"who": "me", "mood": "laugh", "says": "I'll look for you."},
+	]},
+	{"id": "g_wait_back", "when": "waiting", "lines": [
+		{"who": "them", "mood": "happy", "says": "Come back and see me if it gets boring over there."},
+		{"who": "me", "mood": "happy", "says": "It never does. But I might."},
+	]},
+	{"id": "g_wait_small", "when": "waiting", "lines": [
+		{"who": "them", "mood": "thinking", "says": "I ordered what I wanted. Now I want what everyone else ordered."},
+		{"who": "me", "mood": "laugh", "says": "Too late, {name}."},
+	]},
+	{"id": "g_wait_polite", "when": "waiting", "lines": [
+		{"who": "them", "mood": "happy", "says": "Good yarn, that. It's made the wait feel like nothing."},
+		{"who": "me", "mood": "happy", "says": "Glad to hear it."},
+	]},
+	{"id": "g_wait_ready", "when": "waiting", "lines": [
+		{"who": "them", "mood": "cheeky", "says": "I've got my elbows off the table and everything."},
+		{"who": "me", "mood": "laugh", "says": "Very proper."},
+	]},
+	{"id": "g_eat_slow", "when": "eating", "lines": [
+		{"who": "them", "mood": "happy", "says": "I'm going to eat the rest of this slowly and think about nothing."},
+		{"who": "me", "mood": "happy", "says": "Sounds perfect. See you, {name}."},
+	]},
+	{"id": "g_eat_last", "when": "eating", "lines": [
+		{"who": "them", "mood": "thinking", "says": "I always save the best bite for last. I need to concentrate."},
+		{"who": "me", "mood": "laugh", "says": "I'll get out of your light."},
+	]},
+	{"id": "g_eat_crumbs", "when": "eating", "lines": [
+		{"who": "them", "mood": "unsure", "says": "Have I got some on my chin?"},
+		{"who": "me", "mood": "cheeky", "says": "A bit. It suits you."},
+		{"who": "them", "mood": "laugh", "says": "I'll keep it, then."},
+	]},
+	{"id": "g_eat_quiet", "when": "eating", "lines": [
+		{"who": "them", "mood": "happy", "says": "You know it's good when I run out of things to say."},
+		{"who": "me", "mood": "happy", "says": "I'll take that. Enjoy."},
+	]},
+	{"id": "g_eat_talked", "when": "eating", "lines": [
+		{"who": "them", "mood": "laugh", "says": "Look at that. You've eaten nothing and I've eaten nearly all of it."},
+		{"who": "me", "mood": "laugh", "says": "Fair's fair. It's yours."},
+		{"who": "them", "mood": "happy", "says": "Ta for the company, {me}."},
+	]},
+	{"id": "g_eat_job", "when": "eating", "lines": [
+		{"who": "them", "mood": "plain", "says": "Go on, I know you've got things to do. So have I. I'm holding mine."},
+		{"who": "me", "mood": "laugh", "says": "Looks like hard work."},
+	]},
+	{"id": "g_eat_seconds", "when": "eating", "lines": [
+		{"who": "them", "mood": "thinking", "says": "Don't let me order another one. No matter what I say."},
+		{"who": "me", "mood": "cheeky", "says": "I'm not going to stop you, {name}."},
+	]},
+	{"id": "g_eat_nod", "when": "eating", "lines": [
+		{"who": "them", "mood": "happy", "says": "If I just nod from here on, that's not rude. That's chewing."},
+		{"who": "me", "mood": "laugh", "says": "Understood."},
+	]},
 ]
 
 # What a traveller might say to one of us sitting nearby, before any chat, as {what has to be true: [lines]}.
