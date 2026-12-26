@@ -10,7 +10,7 @@ extends RefCounted
 # Spots on the board go from (0, 0) at the top left to (1, 1) at the bottom right. Each call says what happened, for the
 # sounds and pictures: "cut", "pick" (once a drag gets going, so a click is heard just once), "drop", "nope" (the bowl won't
 # take that yet), "miss" (it went back), "roll", "pack" (a serving's finished), "stack", "next" when the step changes, and
-# "done". A cut also says how close it landed to its mark, for the cook trial: "spot_on", "near_enough" or "bit_off".
+# "done". A cut also says how close it landed to its mark: "spot_on", "near_enough" or "bit_off".
 
 const CUTS := 3
 # A lot is built in at most this many servings, each a bowl's worth, whatever it makes, so a big lot is no longer to make.
@@ -54,7 +54,7 @@ var plates: int
 var step := CHOP
 var foods: Array[String] = []
 var cuts: Array[int] = []
-# For the cook trial: for each food, where its cuts should go and how far across it reaches, as the board draws it (see
+# For each food, where its cuts should go and how far across it reaches, as the board draws it (see
 # marks_of and span_of), and where each cut landed.
 var marks: Array = []
 var spans: Array = []

@@ -1,6 +1,6 @@
 extends RefCounted
 
-# On the prep board, what a click sends hops over to where it goes, and lands before it shows there; and in the cook trial
+# On the prep board, what a click sends hops over to where it goes, and lands before it shows there; and how
 # the knife is the pointer, its edge right where the cut lands. Board spots go from (0, 0) at the top left to (1, 1) at the
 # bottom right.
 
@@ -232,11 +232,9 @@ func test_what_is_carried_stays_on_the_board(t):
 	board.free()
 
 
-# ---- The knife, in the cook trial
+# ---- The knife
 
-func _trial(dish: String) -> PrepBoard:
-	CookTrial.reset()
-	CookTrial.forced = 1
+func _chopping(dish: String) -> PrepBoard:
 	var board := _board(dish)
 	board.measure_food()
 	return board
@@ -247,19 +245,18 @@ func _column(board: PrepBoard) -> float:
 
 
 func test_a_cut_snaps_to_the_food_s_columns(t):
-	var board := _trial("garden_salad")
+	var board := _chopping("garden_salad")
 	var px := _column(board)
 	var mark: float = board.steps.marks_of(0)[1]
 	t.ok(absf(board.cut_x(0, mark + px * 0.3) - mark) < 0.000001, "a bit off a tick is on it")
 	t.ok(absf(board.cut_x(0, mark + px * 0.7) - (mark + px)) < 0.000001, "nearer the next column is on that")
 	var span := board.steps.span_of(0)
 	t.ok(absf(board.cut_x(0, span.x - 0.2) - span.x) < 0.000001, "never off the food")
-	CookTrial.forced = -1
 	board.free()
 
 
 func test_the_knife_s_edge_is_where_the_cut_lands(t):
-	var board := _trial("garden_salad")
+	var board := _chopping("garden_salad")
 	var px := _column(board)
 	for dish_food in board.steps.foods.size():
 		var i: int = dish_food
@@ -271,12 +268,11 @@ func test_the_knife_s_edge_is_where_the_cut_lands(t):
 		board.feed_release(mouse)
 		t.ok(absf(board.steps.cut_spots[i].back() - edge) < 0.000001, "and the cut lands there")
 		t.ok("near_enough" in [board.popups[i].word], "one column off a tick is near enough: %s" % board.popups[i].word)
-	CookTrial.forced = -1
 	board.free()
 
 
 func test_a_cut_on_a_tick_is_spot_on_and_two_columns_off_is_a_bit_off(t):
-	var board := _trial("fruit_cup")
+	var board := _chopping("fruit_cup")
 	var px := _column(board)
 	var mark: float = board.steps.marks_of(0)[0]
 	_click(board, Vector2(mark + px * 0.4, 0.6))
@@ -284,30 +280,25 @@ func test_a_cut_on_a_tick_is_spot_on_and_two_columns_off_is_a_bit_off(t):
 	var other: float = board.steps.marks_of(1)[2]
 	_click(board, Vector2(other + px * 2.0, 0.6))
 	t.eq(board.popups[1].word, "bit_off", "")
-	CookTrial.forced = -1
 	board.free()
 
 
-func test_the_pointer_hides_only_over_a_food_to_chop_in_the_trial(t):
-	var board := _trial("garden_salad")
+func test_the_pointer_hides_only_over_a_food_to_chop(t):
+	var board := _chopping("garden_salad")
 	board.feed_drag(_food(board, "lettuces"))
 	t.ok(board.hides_pointer(), "the knife is the pointer over a food")
 	board.feed_drag(Vector2(0.65, 0.6))
 	t.ok(not board.hides_pointer(), "not over the bowl")
 	t.eq(board.knife_edge(), INF, "and no knife")
 	board.feed_drag(_food(board, "lettuces"))
-	CookTrial.forced = 0
-	t.ok(not board.hides_pointer(), "not with the trial off")
-	CookTrial.forced = 1
 	_chop_all(board)
 	board.feed_drag(_food(board, "lettuces"))
 	t.ok(not board.hides_pointer(), "not once it's chopped")
-	CookTrial.forced = -1
 	board.free()
 
 
 func test_the_arrow_hides_over_a_food_and_comes_back(t):
-	var board := _trial("garden_salad")
+	var board := _chopping("garden_salad")
 	board.feed_drag(_food(board, "lettuces"))
 	board._process(0.01)
 	t.eq(board.mouse_default_cursor_shape, Cursors.NONE, "the knife is the pointer")
@@ -323,17 +314,6 @@ func test_the_arrow_hides_over_a_food_and_comes_back(t):
 	board.notification(Control.NOTIFICATION_MOUSE_EXIT)
 	board._process(0.01)
 	t.eq(board.mouse_default_cursor_shape, Control.CURSOR_POINTING_HAND, "and when the mouse leaves the board")
-	CookTrial.forced = -1
 	board.free()
 
 
-func test_without_the_trial_cuts_are_not_snapped(t):
-	CookTrial.reset()
-	CookTrial.forced = 0
-	var board := _board("garden_salad")
-	var x := board.steps.food_x(0) + 0.0123
-	board.feed_press(Vector2(x, 0.6))
-	board.feed_release(Vector2(x, 0.6))
-	t.ok(absf(board.steps.cut_spots[0][0] - x) < 0.000001, "where it was clicked")
-	CookTrial.forced = -1
-	board.free()

@@ -438,7 +438,10 @@ func left_under() -> Dictionary:
 	if first.size() < lots.size():
 		var many: int = first.reduce(func(sum, lot): return sum + lot.count, 0)
 		left.advice = "%s %s" % [MIXED % many, left.advice if left.advice != "" else REST]
-	return left.merged({"name": Things.ITEMS[stack.item].name})
+	var good := Trades.how_many(lots)
+	if good != "":
+		left.advice = good if left.advice == "" else "%s %s" % [good, left.advice]
+	return left.merged({"name": Trades.named(Things.ITEMS[stack.item].name, lots)})
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

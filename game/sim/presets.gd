@@ -47,6 +47,8 @@ const LIST := {
 			"picked": 6100, "made": 3900, "stopped": 8100, "trucks": 1100, "best_trucks": 61, "sat": 4100, "slept": 99, "dusk_days": 82,
 			"mined": 900, "scrapped": 320, "poured": 120, "gathered:wood": 3600, "gathered:stone": 3900, "gathered:grass": 2300}},
 }
+# How good a Cook whoever's hosting is by then.
+const COOKS := {"diner": 3, "metal": 4, "truckstop": 5, "rust": 6, "cafe": 8, "everything": 10}
 # What each one's place is called, so it's plain which they are.
 const CALLED := "Test: %s"
 # The same land every time.
@@ -144,6 +146,8 @@ static func hand_out(world: Homestead, name: String, which: String) -> void:
 	for item: String in goods:
 		Carry.put(bag, item, goods[item])
 	world.set_carried(name, bag)
+	if COOKS.has(which):
+		world.change({"do": "trade", "player": Whose.id_of(world.state, name), "trade": Trades.COOK, "learnt": Trades.to_reach(COOKS[which])})
 	world.set_person(name, {"knows_controls": true, "knows_mine": at >= LIST.keys().find("truckstop")})
 
 

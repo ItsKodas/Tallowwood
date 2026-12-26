@@ -74,6 +74,46 @@ static func mark(state: Dictionary, name: String, trade: String, care: float) ->
 	return out
 
 
+# How good something is, to go after how many there are: " Good", or nothing for plain. Nobody's told theirs is only plain.
+static func after(of_grade: int) -> String:
+	return " " + WORDS[of_grade] if of_grade > PLAIN else ""
+
+
+# What a stack's called, for how good what's in it is: "Ripper garden salads". More than one kind of good is said by how_many instead.
+static func named(name: String, lots: Array) -> String:
+	var grade := grade_of(lots[0])
+	if grade <= PLAIN or lots.any(func(lot): return grade_of(lot) != grade):
+		return name
+	return "%s %s" % [WORDS[grade], name.left(1).to_lower() + name.substr(1)]
+
+
+# How many of a stack are better than plain, best first, "3 Ripper, 2 Good.", or "" when its name says it (named) or none are.
+static func how_many(lots: Array) -> String:
+	if lots.all(func(lot): return grade_of(lot) == grade_of(lots[0])):
+		return ""
+	var out := []
+	for grade in [RIPPER, GOOD]:
+		var many: int = lots.reduce(func(sum, lot): return sum + (int(lot.get("count", 1)) if grade_of(lot) == grade else 0), 0)
+		if many > 0:
+			out.append("%d %s" % [many, WORDS[grade]])
+	return ", ".join(out) + "." if not out.is_empty() else ""
+
+
+# What to tell somebody who's just got to a level.
+static func up_words(trade: String, at_level: int) -> String:
+	var i := at_level - 1
+	var is_good_easier: bool = GOOD_NEEDS[i] < GOOD_NEEDS[i - 1]
+	var is_ripper_easier: bool = RIPPER_NEEDS[i] < RIPPER_NEEDS[i - 1]
+	var then := ""
+	if at_level == RIPPER_FROM:
+		then = " Your best can be Ripper."
+	elif is_good_easier and is_ripper_easier:
+		then = " Good and Ripper come a bit easier."
+	elif is_good_easier or is_ripper_easier:
+		then = " %s comes a bit easier." % WORDS[GOOD if is_good_easier else RIPPER]
+	return "You're a level %d %s now.%s" % [at_level, NAMES[trade], then]
+
+
 # How much of its price something this good is tipped.
 static func share(of_grade: int) -> float:
 	return SHARES.get(of_grade, 0.0)
