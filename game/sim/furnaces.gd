@@ -73,7 +73,7 @@ func load_up(name: String, id: int, bars: int, item: String) -> String:
 		return Carpentry.still_needs(takes, pockets.count)
 	pockets.keep()
 	_melted[id] = _clock()
-	home.set_build(id, {"pot": {"item": item, "bars": bars, "melted": 0}, "bars_of": item})
+	home.set_build(id, {"pot": {"item": item, "bars": bars, "melted": 0}.merged(Smelting.ore_in(takes)), "bars_of": item})
 	home.still_at_it(name)
 	_tell(name, id, "load", bars)
 	return ""
@@ -92,11 +92,12 @@ func load_mould(name: String, id: int, mould: String) -> String:
 	why = Smelting.why_not_cast(build, mould, pockets.count)
 	if why != "":
 		return why
-	if not pockets.take(Smelting.cast_takes(mould, pockets.count)):
+	var takes := Smelting.cast_takes(mould, pockets.count)
+	if not pockets.take(takes):
 		return Homestead.NONSENSE
 	pockets.keep()
 	_melted[id] = _clock()
-	home.set_build(id, {"pot": {"item": Bronze.rough_of(mould), "bars": 1, "melted": 0, "by": name}})
+	home.set_build(id, {"pot": {"item": Bronze.rough_of(mould), "bars": 1, "melted": 0, "by": name}.merged(Smelting.ore_in(takes))})
 	home.still_at_it(name)
 	_tell(name, id, "load", 1)
 	return ""
@@ -132,7 +133,7 @@ func pour(name: String, id: int) -> String:
 	if Smelting.is_for_tool(build):
 		home.set_build(id, {"pot": {}, "casting": {"item": pot.item, "by": pot.by, "at": cool_at}})
 		home.still_at_it(name)
-		_tell(name, id, "pour", 1)
+		_tell(name, id, "pour", 1, Metals.BARS if Bronze.metal_of(pot.item) == "iron" else Smelting.BARS, home.miners.melted(pot.get("ore", {})))
 		return ""
 	# Whoever's have gone cool since has been told.
 	var whose := Smelting.whose(build)
@@ -140,14 +141,18 @@ func pour(name: String, id: int) -> String:
 		if whose[who] <= _clock():
 			whose.erase(who)
 	whose[name] = cool_at
+	var ore := Smelting.ore_out(pot)
+	var after: Dictionary = pot.merged({"bars": pot.bars - 1, "ore": ore[1]}, true)
+	if ore[1].is_empty():
+		after.erase("ore")
 	home.set_build(id, {
-		"pot": pot.merged({"bars": pot.bars - 1}, true) if pot.bars > 1 else {},
+		"pot": after if pot.bars > 1 else {},
 		"moulds": Smelting.moulds(build) + [cool_at],
 		"cools_for": whose,
 	})
 	home.still_at_it(name)
 	home.today.poured = home.today.get("poured", 0) + 1
-	_tell(name, id, "pour", 1)
+	_tell(name, id, "pour", 1, Smelting.bars_of(home.state.builds[id]), home.miners.melted(ore[0]))
 	return ""
 
 
@@ -194,9 +199,10 @@ func take_cast(name: String, id: int, sure: bool) -> String:
 	return ""
 
 
-func _tell(name: String, id: int, did: String, many: int, item := Smelting.BARS) -> void:
+# from is the ids of whoever dug what was poured.
+func _tell(name: String, id: int, did: String, many: int, item := Smelting.BARS, from := []) -> void:
 	var home := _home()
-	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "item": item, "at": Plot.middle_of(home.state.builds[id])})
+	home.change({"do": "furnace", "id": id, "did": did, "by": name, "many": many, "item": item, "at": Plot.middle_of(home.state.builds[id])}.merged({"from": from} if not from.is_empty() else {}))
 
 
 # Every bar and tool's cool by dawn. The pot stays as it is.

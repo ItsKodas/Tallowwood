@@ -10,6 +10,7 @@ const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
 	Trades.BAKER: "You learn when people buy what you've baked, or a sandwich somebody else made on your bread, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
 	Trades.GROWER: "You learn when people buy crops you've planted, meals with them in, or bread and pastries from your wheat. If you made it too, you only learn the cooking or baking, till that's level 10. Better crops teach more. Water them, and pick them the day they're ripe. Friends can do both for you. If only staff touch them, the best they can be is Good. Friends who grow too learn from each other's.",
+	Trades.MINER: "You learn when ore you've brought up is poured into bars or a tool, whoever pours it. The more evenly the wedges went in, the more it teaches. You only learn from your own, and what you dig while a friend two levels ahead of you is on teaches double.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
@@ -37,11 +38,19 @@ const MOST_SHOWN := 8
 const ON_BOARD := {Trades.COOK: "Which dish is yours?", Trades.BAKER: "Which bake is yours?", Trades.GROWER: "Which crop is yours?"}
 const NONE_KNOWN := {Trades.COOK: "Make something first.", Trades.BAKER: "Bake something first.", Trades.GROWER: "Plant something first."}
 const NOTHING := "None"
+const EGGS_TOO := "You also learn when a thunder egg you've split sells."
+const TO_POUR := "%s of your ore %s waiting to be poured."
+const NONE_DUG := "Nothing yet. Split a rock down the mine."
+const EGGS := "%d thunder %s"
+const BEST := "Your best split gave %s."
+const BEST_CLEAN := "Your best split gave %s, with every wedge gold."
+const ON_METAL := "Which one says it's your metal? It goes on the nearest."
+const NO_METAL := "Nothing here yet. It has to be made with metal you've brought up yourself, and with nobody else's mark on it."
 const NO_BOARD := "No menu board's showing it right now."
 const NO_SIGN := "It isn't up on the road sign right now."
 const SHARED := "%s signs it too, so you take a day each."
 const SHARED_BY := "%s sign it too, so you take a day each."
-const HEARS := ["trade", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit", "promote"]
+const HEARS := ["trade", "miner", "mine", "build", "further", "perks", "unlock", "face", "know", "last_on", "morning", "renamed", "promo_lit", "promote"]
 const WORDS := Brush.WORDS - 1
 const INNER := ParkingApp.INNER
 # How often it looks at who's due again.
@@ -234,6 +243,12 @@ static func parts_of(state: Dictionary, me: String, trade: String, perk: String)
 		out.append(["pick", perk] if why == "" else ["words", why, Chunky.FAINT])
 	elif perk == Perks.REMEMBERED:
 		out.append_array(_regular_parts(state, me, trade))
+	elif perk == Perks.TALLY:
+		out.append_array(_tally_parts(state, me))
+	elif perk == Perks.YOUR_MARK:
+		var at := Miners.marked_by(state, me)
+		var kinds := Miners.can_mark(state, me)
+		out.append_array([["words", ON_METAL, Chunky.FAINT], ["metal", kinds, state.builds[at].what if at != 0 else ""]] if not kinds.is_empty() else [["words", NO_METAL, Chunky.FAINT]])
 	elif perk == Perks.SIGNATURE:
 		out.append_array(_dish_parts(state, me, trade))
 	return out
@@ -253,11 +268,34 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
 	# After what there is to do, as it's long enough to push that off the bottom in a small window.
+	var waits := Miners.waiting(state, me) if trade == Trades.MINER else 0
+	if waits > 0:
+		out.append(["words", TO_POUR % ["%d %s" % [waits, "lump" if waits == 1 else "lumps"], "is" if waits == 1 else "are"], Brush.LIGHT])
 	out.append(["words", HOW[trade], Brush.LIGHT])
+	# Not till somebody's come across one.
+	if trade == Trades.MINER and ThunderEggs.items().any(func(egg): return Discovered.knows(state, egg)):
+		out.append(["words", EGGS_TOO, Brush.LIGHT])
 	if order.size() > 1 and order[0] == trade:
 		out.append(["words", IS_FIRST, Chunky.FAINT])
 	elif Trades.can_be_first(state, me, trade):
 		out.append_array([["ask", "first_trade", MAKE_FIRST], ["words", SWAPS % Trades.NAMES[order[0]], Chunky.FAINT]])
+	return out
+
+
+static func _tally_parts(state: Dictionary, me: String) -> Array:
+	var mine := Miners.of(state, me)
+	var all: Dictionary = mine.get("all", {})
+	if all.is_empty():
+		return [["words", NONE_DUG, Chunky.FAINT]]
+	var out := []
+	for ore: String in Deposits.ORES.values():
+		if all.has(ore):
+			out.append(["words", Things.some(ore, all[ore]) + ".", Brush.LIGHT])
+	var eggs: int = ThunderEggs.items().reduce(func(sum, egg): return sum + all.get(egg, 0), 0)
+	if eggs > 0:
+		out.append(["words", EGGS % [eggs, "egg" if eggs == 1 else "eggs"] + ".", Brush.LIGHT])
+	if mine.has("best"):
+		out.append(["words", (BEST_CLEAN if mine.best.care > 0.999 else BEST) % Things.some(mine.best.what, mine.best.many), Brush.LIGHT])
 	return out
 
 
@@ -324,6 +362,14 @@ func _made(part: Array) -> Control:
 			var room := INNER - picture.get_size().x * Brush.new(self).each * 2.0 - 8.0
 			return Chunky.row([shot, Chunky.stack([PhonePanel.words(part[3], WORDS, Brush.LIGHT, room), PhonePanel.words(part[4], WORDS - 1, Chunky.FAINT, room),
 				PhonePanel.words(part[5], WORDS - 1, Chunky.FAINT, room)], 1)], 8)
+		"metal":
+			var list := Chunky.stack([], 6)
+			for what: String in part[1] + [""]:
+				var button := ChunkyButton.new([{"words": Things.BUILDS[what].name if what != "" else NOTHING, "size": WORDS}], func(): Session.ask("metal_mark", {"what": what}), what == part[2])
+				button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				dish_buttons[what] = button
+				list.add_child(button)
+			return list
 		"dishes":
 			var flow := HFlowContainer.new()
 			flow.add_theme_constant_override("h_separation", 6)

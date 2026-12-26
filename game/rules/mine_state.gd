@@ -43,10 +43,27 @@ static func has_heard(state: Dictionary) -> bool:
 	return mine.get("heard", false) or mine.get("opened", false)
 
 
-# Whose lumps someone's are: their player's, or for whoever has none, their name's.
+# Whose lumps someone's are: their player's, or for whoever nobody knows, their name's. By what their work goes by (Whose), as friends who've
+# each hosted share the first host's points.
 static func taker(state: Dictionary, name: String) -> String:
-	var player := Unlocks.player_of(state, name)
+	var player := Whose.id_of(state, name)
 	return player if player != "" else name
+
+
+# A player goes by a new id (Whose.changed), and what they've had today goes with them.
+static func changed(to: Dictionary, from: String, player: String) -> void:
+	var took: Dictionary = to.get("mine", {}).get("took", {})
+	if from == player or not took.has(from):
+		return
+	var was: Dictionary = took[from]
+	took.erase(from)
+	if not took.has(player) or took[player].day < was.day:
+		took[player] = was
+	elif took[player].day == was.day:
+		var had: Dictionary = took[player].had.duplicate()
+		for ore: String in was.had:
+			had[ore] = had.get(ore, 0) + was.had[ore]
+		took[player] = {"day": was.day, "had": had}
 
 
 # How many lumps of one ore someone's had today.

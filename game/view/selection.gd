@@ -261,6 +261,8 @@ static func _name_one(state: Dictionary, held: Dictionary, out: Dictionary) -> v
 		out.name = Things.BUILDS[out.what].name
 		# Who found a find, or who a town pallet's from.
 		out.line = TownWords.pallet(build.from_town) if build.get("from_town") is Array else TownWords.found_by(state, out.what)
+		if out.line == "":
+			out.line = Miners.mark_words(state, build)
 	elif not held.pieces.is_empty():
 		out.what = Carpentry.piece_at(state, held.pieces[0]).what
 		out.name = Things.PIECES[out.what].name

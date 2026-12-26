@@ -68,7 +68,7 @@ static func a_tool(item: String) -> String:
 	return ("an " if metal_of(item) == "iron" else "a ") + Things.ITEMS[item].name.to_lower()
 
 
-# What the furnace takes with a mould: [[the items that do, the first used up first], how many of them].
+# What the furnace takes with a mould: [[the items that do, in the order Smelting uses them], how many of them].
 static func needs(item: String) -> Array:
 	return [[[Metals.ORE], IRON_NEEDS]] if metal_of(item) == "iron" else [[Smelting.MELTS, COPPER_NEEDS], [[TIN], TIN_NEEDS]]
 

@@ -6,7 +6,7 @@ extends RefCounted
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
 const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take", "lantern_light", "lamp_light", "cart_take",
-	"hook_take", "hook_put", "hook_leave", "hook_have", "landing_build", "cart_ride", "wheel_push"]
+	"hook_take", "hook_put", "hook_leave", "hook_have", "landing_build", "cart_ride", "wheel_push", "ore_send"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 # A pickaxe at rock that wants a better one.
@@ -115,6 +115,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _get_in_cart(name, args.to) if Homestead._are(args, {"to": TYPE_VECTOR2I}) else Homestead.NONSENSE
 		"wheel_push":
 			return _push_wheel(name)
+		"ore_send":
+			return _home().miners.send_up(name, Landings.at(_home().state, spot_in(name), Landings.GETS_IN + Homestead.REACH_SLACK))
 	# Everything else says which deposit it's for. One that's gone, or never was, is refused without a word.
 	if not Homestead._are(args, {"first": TYPE_VECTOR2I}) or Mine.deposit_at(args.first) != args.first:
 		return Homestead.NONSENSE
@@ -901,13 +903,14 @@ func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 		after.left -= 1
 		_show(first, after, {"did": "collect", "by": name})
 		return ""
-	var paid := _pay(first, work)
+	var grades := {}
+	var paid := _pay(first, work, grades)
 	var tiles := Deposits.tiles(first, Mine.kind(first))
 	var opened := Hill.opens_with(home.state.mine.hill, Plot.cells(tiles))
 	var old := OldWorks.behind(home.state.mine.hill, Plot.cells(tiles))
 	var winding := _look_for_winding(opened, old)
 	home.change({"do": "mine", "field": "hill", "gone": first, "to": Hill.FLOOR, "was": Mine.kind(first), "breaks_in": opened.size() - tiles.get_area(),
-		"into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "collected", "by": name, "paid": paid}.merged(_also(winding)))
+		"into": Hill.kind_of_hollow(home.state.mine.hill, opened), "old": old, "did": "collected", "by": name, "paid": paid, "grades": grades}.merged(_also(winding)))
 	_find_lanterns(old)
 	_found_winding(name, winding)
 	return ""
@@ -917,7 +920,8 @@ func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 
 # What's in one goes to everyone who helped, the same each: all of the lumps to whoever has any left for today, even if that's more than they've
 # left. Two characters of one player's only get the one share, whichever's here. What doesn't fit, or is for someone who's gone, is owed to them. Gives {name: {item: how many they have now}}.
-func _pay(first: Vector2i, work: Dictionary) -> Dictionary:
+# grades gets how good each of theirs is, for how they're going as a Miner (Miners.dug).
+func _pay(first: Vector2i, work: Dictionary, grades := {}) -> Dictionary:
 	var home := _home()
 	var about := _shape(first)
 	var paid := {}
@@ -939,6 +943,8 @@ func _pay(first: Vector2i, work: Dictionary) -> Dictionary:
 		else:
 			_count(taker, item, MineState.had_today(home.state, one, item) + many)
 			home.today.mined = home.today.get("mined", 0) + many
+		if item != GRAVEL:
+			grades[one] = home.miners.dug(one, item, many, Splitting.evenness(work, about))
 		var over := many
 		if home.state.people[one].here:
 			var bag := home.carried(one)

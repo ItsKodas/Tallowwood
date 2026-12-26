@@ -3,9 +3,9 @@ extends RefCounted
 
 # What friends pick as they get better at a trade (Trades), in the Trades app. Each trade has six in three branches of two, and somebody
 # gets a pick at each of PICKS_AT, so they've all six by the last and no choice is wrong. The second of a branch waits for its first.
-# They help somebody notice more, do more at once or put their name to something. None earns more or makes anything better.
+# They help somebody notice more, do more at once, stay down the mine longer or put their name to something. None earns more or makes anything better.
 # state.perks is {player's id (Whose): {trade: {has: [what they've picked, in order], signs: the dish that carries their name, if one does}}}.
-# What a perk does is worked out on its player's own PC from what every PC has anyway, but for LOW_FLAME, which goes on the tray (Ovens).
+# What a perk does is worked out on its player's own PC from what every PC has anyway, but for LOW_FLAME, which goes on the tray (Ovens), and DARK_EYES, SEND_UP and YOUR_MARK, which the host does (Fading and Miners).
 
 const PICKS_AT := [2, 3, 4, 5, 7, 9]
 
@@ -18,6 +18,13 @@ const ROUNDS := "rounds"
 const HANDS_OFF := "hands_off"
 const ARMFUL := "armful"
 const LONG_ROWS := "long_rows"
+
+const SHORT := "short"
+const COUNTS := "counts"
+const SEND_UP := "send_up"
+const DARK_EYES := "dark_eyes"
+const TALLY := "tally"
+const YOUR_MARK := "your_mark"
 
 const WANTED := "wanted"
 const LOW := "low"
@@ -71,8 +78,22 @@ const OF := {
 		SIGNATURE: {"name": "Your signature", "icon": "pencil", "branch": 2, "after": REMEMBERED,
 			"words": "Pick a crop to put your name to. The road sign says it's yours whenever it's up there."},
 	},
+	Trades.MINER: {
+		SHORT: {"name": "What's short", "icon": "copper_bars", "branch": 0,
+			"words": "Your morning card says when everyone's plans are short of a metal, and how many bars you could pour with what's here."},
+		COUNTS: {"name": "Count the blows", "icon": "hammer", "branch": 0, "after": SHORT,
+			"words": "Each wedge says how many more light taps it wants."},
+		SEND_UP: {"name": "Send it up", "icon": "copper_ore", "branch": 1,
+			"words": "Once a day, from the ore cart at any landing, send your ore up to the crates by the furnace. Anything else you've dug for the furnace goes too."},
+		DARK_EYES: {"name": "Eyes for the dark", "icon": "mine_lantern", "branch": 1, "after": SEND_UP,
+			"words": "The dark takes twice as long to get to you."},
+		TALLY: {"name": "Your tally", "icon": "contacts", "branch": 2,
+			"words": "See all the ore you've brought up since you started as a Miner, and your best split."},
+		YOUR_MARK: {"name": "Your mark", "icon": "pencil", "branch": 2, "after": TALLY,
+			"words": "Pick something at the stop that's made with metal. Anyone who points at it is told it's your copper."},
+	},
 }
-# What the stop has to have opened for a trade's work.
+# What the stop has to have opened for a trade's work. The Miner's is the mine itself (is_open).
 const WORKS_AT := {Trades.COOK: "prep_table", Trades.BAKER: "oven", Trades.GROWER: "hoe"}
 const BRANCHES := 3
 const PICK := "You've got a perk to pick, in Trades on your phone."
@@ -84,6 +105,8 @@ const FOR_LATER := "That's for later on."
 
 # Whether a trade's work is open here, so there's something to show of it.
 static func is_open(state: Dictionary, trade: String) -> bool:
+	if trade == Trades.MINER:
+		return state.get("mine", {}).get("opened", false)
 	return Unlocks.is_open(state, WORKS_AT[trade])
 
 

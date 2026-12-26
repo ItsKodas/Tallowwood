@@ -3,7 +3,7 @@ extends RefCounted
 
 # Friends' trades. Whoever makes something is better at it the more people have bought theirs (Learning), and how good it is goes by that
 # and by how careful they were. The Cook's work is every dish, the Baker's is whatever comes out of our own oven, and the Grower's is every
-# crop that's food: wheat can't carry a name.
+# crop that's food: wheat can't carry a name. The Miner's is what they bring up, and that can't carry one either, so it's counted (Miners).
 # state.trades is {player's id (Whose): {trade: how much they've learnt}}.
 # Anybody can get to FREE_TO in every trade. Past it they've to say they're taking it further, and each one after their first costs more to
 # (TIMES): state.further is {player's id: [the trades they are, their first in front]}. Till they've said, they stay at FREE_TO and what they
@@ -15,10 +15,12 @@ extends RefCounted
 const COOK := "cook"
 const BAKER := "baker"
 const GROWER := "grower"
-const NAMES := {COOK: "Cook", BAKER: "Baker", GROWER: "Grower"}
+const MINER := "miner"
+const NAMES := {COOK: "Cook", BAKER: "Baker", GROWER: "Grower", MINER: "Miner"}
 const MOST := 10
-# Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster.
-const EACH := {COOK: 100.0, BAKER: 130.0, GROWER: 250.0}
+# Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster. The Miner's
+# goes by how much ore there is for anyone in a day (MineState.A_DAY), and a bar of it is one lesson.
+const EACH := {COOK: 100.0, BAKER: 130.0, GROWER: 250.0, MINER: 60.0}
 const FREE_TO := 5
 # Whose work is in a dish, besides whoever made it, and the trade it was.
 const PARTS := {"baked": BAKER, "grew": GROWER}
@@ -32,11 +34,13 @@ const GOOD := 2
 const RIPPER := 3
 const WORDS := {PLAIN: "Plain", GOOD: "Good", RIPPER: "Ripper"}
 # How careful it has to be, from 0 to 1, by level from the first. Nobody makes a Ripper before RIPPER_FROM. A crop's marks are few and far
-# apart (Garden.care), so the Grower has its own.
+# apart (Garden.care), so the Grower has its own. So does the Miner: a Ripper's every wedge gold, and at the top one can be bent.
 const _GOOD_NEEDS := [0.8, 0.8, 0.75, 0.7, 0.7, 0.65, 0.65, 0.65, 0.65, 0.65]
+const _MARKS_GOOD := [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]
 const _RIPPER_NEEDS := [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.8, 0.8, 0.75]
-const GOOD_NEEDS := {COOK: _GOOD_NEEDS, BAKER: _GOOD_NEEDS, GROWER: [0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]}
-const RIPPER_NEEDS := {COOK: _RIPPER_NEEDS, BAKER: _RIPPER_NEEDS, GROWER: [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.9, 0.9, 0.85]}
+const GOOD_NEEDS := {COOK: _GOOD_NEEDS, BAKER: _GOOD_NEEDS, GROWER: _MARKS_GOOD, MINER: _MARKS_GOOD}
+const RIPPER_NEEDS := {COOK: _RIPPER_NEEDS, BAKER: _RIPPER_NEEDS, GROWER: [2.0, 2.0, 2.0, 0.95, 0.95, 0.9, 0.9, 0.9, 0.9, 0.85],
+	MINER: [2.0, 2.0, 2.0, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99, 0.81]}
 const RIPPER_FROM := 4
 # When a friend finishes yours in time it's at least this careful, and Good even for somebody new, so helping can't hurt.
 const HELPED_WELL := 0.7
@@ -47,7 +51,7 @@ const MOST_TIP := 10
 const MOST_SHELF_TIPS := {"worth_baked": 3.0, "worth_grown": 2.0}
 
 
-# The trade something's the work of, or "".
+# The trade something's the work of, or "". Never the Miner's: nothing dug says whose it was.
 static func of_item(item: String) -> String:
 	return COOK if Dishes.is_dish(item) else BAKER if Baking.is_home(item) else GROWER if Things.CROPS.has(item) and Ages.is_food(item) else ""
 

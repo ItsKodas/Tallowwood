@@ -325,7 +325,7 @@ func _ready() -> void:
 	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
 	mine_hands.ride_asked.connect(ride_from)
-	mine_hands.got.connect(_float_goods.bind(false))
+	mine_hands.got.connect(func(gives: Dictionary, at: Vector2, grade: int) -> void: _float_goods(gives, at, false, {grade: gives.values()[0]} if grade > 0 else {}))
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
@@ -2046,6 +2046,10 @@ func _on_changed(change: Dictionary) -> void:
 			"furnace":
 				if change.did in ["load", "take", "break"]:
 					folks.reach_for(change.by)
+				elif change.did == "pour":
+					var whose := Miners.poured_words(Session.state, change)
+					if whose != "":
+						_overlay.float_up(change.item, whose, change.at)
 				if change.by == Session.me:
 					if change.did in ["take", "break"]:
 						_overlay.float_up(change.item, "+%d" % change.many, change.at)
@@ -2130,6 +2134,10 @@ func _on_changed(change: Dictionary) -> void:
 			"fried":
 				if Session.me in [change.down_by, change.lifted_by] and change.has("grade"):
 					_overlay.float_up(change.dish, "+%d%s" % [change.many, Trades.after(change.grade)], change.at)
+			"miner":
+				if change.has("went"):
+					var went: Array = change.went.keys().map(func(item: String) -> String: return Things.some(item, change.went[item]))
+					around.news.say(Miners.SENT % ["You" if change.by == Session.me else change.by, Things.names(went)], 6.0)
 			"trade", "further":
 				if change.has("up") and change.player == Whose.id_of(Session.state, Session.me):
 					around.news.say((Trades.up_words(change.trade, change.up) + " " + _nudges.went_up(change.up)).strip_edges(), 8.0, News.INFO)
@@ -3349,7 +3357,8 @@ func has_strip() -> bool:
 	return panel is PrepStrip or panel is MillStrip or panel is ScrapStrip or panel is FurnaceStrip or panel is AnvilStrip or panel is WedgeStrip
 
 
-# In the ore cart from the one beside me: straight there if there's only one other place, or if a friend's getting in it already. It asks which if there's more.
+# In the ore cart from the one beside me: straight there if there's only one other place, or if a friend's getting in it already. It asks which if there's more, or if
+# I've something to send up.
 func ride_from(from: Vector2i) -> void:
 	var state := Session.state
 	if from == Mine.NOWHERE or Session.me in state.mine.ride.get(from, {}).get("by", []):
@@ -3359,13 +3368,16 @@ func ride_from(from: Vector2i) -> void:
 		around.news.say(Landings.NO_LANDINGS, 9.0)
 	elif state.mine.ride.has(from):
 		Session.ask("cart_ride", {"to": state.mine.ride[from].to})
-	elif stops.size() == 2:
+	elif stops.size() == 2 and not CartPanel.can_send(state, from):
 		Session.ask("cart_ride", {"to": stops[0] if from == stops[1] else stops[1]})
 	else:
 		_open(CartPanel.new(from))
 		panel.picked.connect(func(to: Vector2i) -> void:
 			close_panel()
 			Session.ask("cart_ride", {"to": to}))
+		panel.sent.connect(func() -> void:
+			close_panel()
+			Session.ask("ore_send"))
 
 
 # It closes once I've walked off, or a friend's picked where to.
