@@ -47,11 +47,11 @@ export default async function Home() {
           {
             "@type": "VideoObject",
             name: "Tallowwood trailer",
-            description: "A bit over a minute of Tallowwood being played, from clearing the bush to feeding the dusk rush.",
+            description: "Nearly a minute and a half of Tallowwood being played, from clearing the bush to feeding the dusk rush.",
             thumbnailUrl: `${SITE.url}${shot("open")}`,
             contentUrl: `${SITE.url}${TRAILER}`,
-            uploadDate: "2026-12-25T00:00:00+10:00",
-            duration: "PT1M18S",
+            uploadDate: "2026-12-26T00:00:00+10:00",
+            duration: "PT1M24S",
           },
           {
             "@type": "FAQPage",
