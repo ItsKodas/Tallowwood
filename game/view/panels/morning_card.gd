@@ -33,11 +33,20 @@ const MORE_SOLD := "%d more things"
 # What a season's first morning says of it.
 const SEASON := {
 	Seasons.AUTUMN: "Autumn's here. Warm days, cool nights, and a decent drop of rain now and then.",
-	Seasons.WINTER: "Winter's here, and so is the dry. There won't be much rain till spring, so keep an eye on the tank.",
-	Seasons.SPRING: "Spring's here. It's dry and warming up, with a storm some afternoons.",
+	Seasons.WINTER: "Winter's here, and so is the dry. There won't be much rain for a good while, so keep an eye on the tank.",
+	Seasons.SPRING: "Spring's here. It's warming up, with a storm some afternoons, but the tank won't fill much yet.",
 	Seasons.SUMMER: "Summer's here. Hot and dry to start with, then in about ten days the rain breaks and it's the wet.",
 }
-const SEASONS_BEGIN := "The district has seasons now. It's %s."
+# And for an old save, on the first morning there are any, which is mostly part way through one.
+const SEASONS_BEGIN := "The district has seasons now. It's %s: %s"
+const SEASON_NOW := {
+	Seasons.AUTUMN: "warm days, cool nights, and a decent drop of rain now and then.",
+	Seasons.WINTER: "the dry, so keep an eye on the tank.",
+	Seasons.SPRING: "warming up, with a storm some afternoons, but the tank won't fill much yet.",
+	Seasons.SUMMER: "hot and dry till the rain breaks.",
+}
+const IN_THE_WET := "the wet, so expect plenty of rain."
+const THE_WET := "The wet's here. Expect plenty of rain from now on."
 # What's new to plant this season, and the fields with nothing to grow in it.
 const NEW_CROPS := "You can plant %s now."
 const ONE_WAITS := "%s is waiting for %s."
@@ -45,17 +54,25 @@ const FIELDS_WAIT := "%d fields are waiting for their season."
 const FILL := "Grow %s till then"
 const FILLED := "They'll do"
 # A dish that's nearly out: see RunningLow.
-const LOW := "%s need %s, which don't grow till %s. We've only got %d."
+const LOW := "%s need %s, which don't grow till %s. We've got %d."
 const LOW_NONE := "%s need %s, which don't grow till %s, and we're out."
-const FROM_KERRS := "Kerr's, $%d"
+const ORDER_MORE := "Order more, $%d"
 const OFF_MENU := "Off the menu"
 const COMING := "On its way"
 const IS_OFF := "It's off the menu"
+# All there's room for on the short card.
+const SEASON_SHORT := {
+	Seasons.AUTUMN: "Autumn's here.",
+	Seasons.WINTER: "Winter's here, and so is the dry.",
+	Seasons.SPRING: "Spring's here.",
+	Seasons.SUMMER: "Summer's here. The rain's ten days off.",
+}
 const DYING := "%s will die by the morning after next with no water."
 # Once some of them have only today left.
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
 const RING := "Ring Merv for %d water, $%d"
 const RUNG := "Merv's on his way"
+const BY_CAN := " A can still fills at the tank."
 const DYING_SHORT := "Some beds are close to dying."
 const RING_SHORT := "Ring Merv, $%d"
 const ALL_SOLD := "%d things sold"
@@ -68,8 +85,11 @@ var _sore_until := 0.0
 var _is_named := true
 var _has_rung := false
 var _has_filled := false
+var _ring_button: ChunkyButton = null
+var _fill_button: ChunkyButton = null
 # What was done about a dish that's nearly out: RunningLow.ORDER, OFF or "".
 var _did := ""
+var _low_box: Control = null
 # Says as little as it can: nothing about a new season but its name, nothing of what isn't joined, and both buttons in one row.
 var _is_short := false
 # Nor anything about fields.
@@ -178,13 +198,15 @@ func _rows(gone: Array, sold: int) -> Array:
 	var rows := [Chunky.label("%s is done" % Seasons.words(report.day), Chunky.TITLE)]
 	if report.has("season"):
 		rows = [_title(report.season.title, report.season.icon)]
-		if not _is_short:
+		if _is_short:
+			rows.append(Chunky.paragraph(SEASON_SHORT[report.season.icon], WIDTH, Brush.WORDS - 1))
+		else:
 			for words: String in report.season.lines:
 				rows.append(Chunky.paragraph(words, WIDTH, Brush.WORDS - 1))
 		if not _is_shortest and not report.season.get("fields", []).is_empty():
 			rows.append_array(_field_rows(report.season.fields))
 		if not _is_short:
-			rows.append(Chunky.label("%s is done" % Seasons.words(report.day)))
+			rows.append(Chunky.label("%s is done" % Seasons.words(report.day), Brush.WORDS + 1))
 	var items: Array = report.sold.keys()
 	for item in items.slice(0, sold):
 		var line: Dictionary = report.sold[item]
@@ -248,10 +270,8 @@ func _field_rows(fields: Array) -> Array:
 	var button := ChunkyButton.new([{"icon": crop}, {"words": FILLED if _has_filled else FILL % FieldNotes.name_of(crop)}])
 	button.disabled = _has_filled
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_fill_button = button
 	button.pressed.connect(func():
-		_has_filled = true
-		button.parts = [{"icon": crop}, {"words": FILLED}]
-		button.disabled = true
 		for field: Dictionary in fields:
 			filled.emit(field.id, crop))
 	return out + [button]
@@ -260,22 +280,30 @@ func _field_rows(fields: Array) -> Array:
 func _low_rows(low: Dictionary) -> Array:
 	var says: Array = [Things.ITEMS[low.dish].name, FieldNotes.name_of(low.item), Seasons.NAMES[low.until]]
 	var words := Chunky.paragraph(LOW_NONE % says if low.has <= 0 else LOW % (says + [low.has]), WIDTH, Brush.WORDS - 1)
+	_low_box = Chunky.row([], 8)
 	if _did != "":
-		return [words, Chunky.label(COMING if _did == RunningLow.ORDER else IS_OFF, Brush.WORDS, Chunky.FAINT)]
-	var row := Chunky.row([], 8)
-	for each: Array in [[RunningLow.ORDER, FROM_KERRS % low.price, low.can_pay], [RunningLow.OFF, OFF_MENU, true]]:
-		var button := ChunkyButton.new([{"words": each[1]}], func():
-			if _did != "":
-				return
-			_did = each[0]
-			sorted.emit(low.dish, each[0])
-			for other: ChunkyButton in row.get_children():
-				other.disabled = true
-				other.visible = other.parts[0].words == each[1]
-				other.parts = [{"words": COMING if _did == RunningLow.ORDER else IS_OFF}])
+		_say_did()
+		return [words, _low_box]
+	for each: Array in [[RunningLow.ORDER, ORDER_MORE % low.price, low.can_pay], [RunningLow.OFF, OFF_MENU, true]]:
+		var button := ChunkyButton.new([{"words": each[1]}], func() -> void: sorted.emit(low.dish, each[0]))
 		button.disabled = not each[2]
-		row.add_child(button)
-	return [words, row]
+		_low_box.add_child(button)
+	return [words, _low_box]
+
+
+func _say_did() -> void:
+	for button in _low_box.get_children():
+		_low_box.remove_child(button)
+		button.queue_free()
+	_low_box.add_child(Chunky.label(COMING if _did == RunningLow.ORDER else IS_OFF, Brush.WORDS, Chunky.FAINT))
+
+
+# Something's changed: if that dish isn't nearly out any more, someone's sorted it, here or on their own card, so this one says so.
+func look_at_low(state: Dictionary, is_order: bool) -> void:
+	if _did == "" and _report.has("low") and RunningLow.find(state).get("dish", "") != _report.low.dish:
+		_did = RunningLow.ORDER if is_order else RunningLow.OFF
+		if _low_box != null:
+			_say_did()
 
 
 # A dish that's nearly out, for the report, or {}.
@@ -287,16 +315,28 @@ static func low_note(state: Dictionary) -> Dictionary:
 	return low.merged({"price": price, "can_pay": price <= state.money and Orders.counted(state) < Pages.MOST_ORDERS, "until": Seasons.next_for([low.item], state.day)})
 
 
-# The card stays up, so it says it's done.
+# Someone's filled them, here or on their own card, so this one says so.
+func has_filled(crop: String) -> void:
+	_has_filled = true
+	if _fill_button != null:
+		_fill_button.parts = [{"icon": crop}, {"words": FILLED}]
+		_fill_button.disabled = true
+
+
+# Someone's rung Merv, here or on their own card, so this one says so.
+func has_rung() -> void:
+	_has_rung = true
+	if _ring_button != null:
+		_ring_button.parts = [{"icon": "water_truck"}, {"words": RUNG}]
+		_ring_button.disabled = true
+
+
 func _ring(many: int) -> ChunkyButton:
 	var out := ChunkyButton.new([{"icon": "water_truck"}, {"words": RUNG if _has_rung else RING_SHORT % Pages.water_price(many) if _is_short else RING % [many, Pages.water_price(many)]}])
 	out.disabled = _has_rung
 	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	out.pressed.connect(func():
-		_has_rung = true
-		out.parts = [{"icon": "water_truck"}, {"words": RUNG}]
-		out.disabled = true
-		rang.emit())
+	out.pressed.connect(func() -> void: rang.emit())
+	_ring_button = out
 	return out
 
 
@@ -326,14 +366,14 @@ static func notes(report: Dictionary) -> Array:
 
 
 # For a season's first morning, and the first there are any on an old save: {icon, title, lines, fields}, with fields the ones that are
-# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other.
+# waiting, as {id, name, until, crop}, crop being what could fill it or "". {} for any other, and any before that.
 static func season_note(state: Dictionary) -> Dictionary:
 	var day := int(state.day)
 	var is_start := day == Seasons.began(state) and day > 1
-	if day <= 1 or not is_start and not Seasons.is_first(day):
+	if day <= 1 or day < Seasons.began(state) or not is_start and not Seasons.is_first(day):
 		return {}
 	var season := Seasons.of(day)
-	var lines := [SEASONS_BEGIN % Seasons.words(day) if is_start and not Seasons.is_first(day) else SEASON[season]]
+	var lines := [SEASONS_BEGIN % [Seasons.words(day), IN_THE_WET if Seasons.is_the_wet(day) else SEASON_NOW[season]] if is_start and not Seasons.is_first(day) else SEASON[season]]
 	# On an old save everything could be planted yesterday, so nothing's new.
 	var fresh := FieldNotes.open_crops(state).filter(func(crop: String) -> bool: return Seasons.can_plant(crop, day) and not Seasons.can_plant(crop, day - 1))
 	if not is_start and not fresh.is_empty():
@@ -350,11 +390,13 @@ static func season_note(state: Dictionary) -> Dictionary:
 	return {"icon": season, "title": Seasons.in_full(day), "lines": lines, "fields": fields}
 
 
-# How much water to offer to ring for: a load, if the sprinklers ran dry, something's about to die, and it can be ordered now. 0 for none.
+# How much water to offer to ring for: enough for everything the sprinklers missed, as far as the tank and our money go. 0 for none. From
+# the first dry morning, as a crop that waits till it's nearly dead has already lost days, and isn't as good.
 static func water_to_ring(state: Dictionary, report: Dictionary) -> int:
-	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
+	if report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
 		return 0
-	return Pages.BY if Pages.most_water(state) >= Pages.BY and state.money >= Pages.water_price(Pages.BY) else 0
+	var can_pay: int = maxi(state.money, 0) / Pages.water_price(Pages.BY) * Pages.BY
+	return mini(ceili(report.ran_dry / float(Pages.BY)) * Pages.BY, mini(Pages.most_water(state), can_pay))
 
 
 # What Perks.ROUNDS adds to the morning's report for whoever has it: what went dry last night, what's ripe tomorrow, and tomorrow's weather.
@@ -363,7 +405,7 @@ static func rounds(state: Dictionary, report: Dictionary) -> Array:
 	var dry: Dictionary = report.get("went_dry", {})
 	var ripe := ripe_tomorrow(state)
 	var out := []
-	if not dry.is_empty():
+	if not dry.is_empty() and report.get("dying", {}).is_empty():
 		out.append("No water yesterday: %s." % Garden.on_tiles(dry))
 	if not ripe.is_empty():
 		out.append("Ripe tomorrow if they're watered: %s." % Garden.on_tiles(ripe))
@@ -380,6 +422,8 @@ static func ripe_tomorrow(state: Dictionary) -> Dictionary:
 # The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
 static func noted(report: Dictionary) -> Array:
 	var out: Array = report.get("news", []).map(func(line): return ["news", line])
+	if report.get("the_wet", false):
+		out.append(["the_wet", THE_WET])
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % Garden.on_tiles(ripe)])
@@ -388,11 +432,12 @@ static func noted(report: Dictionary) -> Array:
 	var dying: Dictionary = report.get("dying", {})
 	if not dying.is_empty():
 		var tiles := Garden.on_tiles(dying, 1)
-		out.append(["dying", (DYING_NEXT if report.get("dies_next", false) else DYING) % (tiles.left(1).to_upper() + tiles.substr(1))])
+		out.append(["dying", (DYING_NEXT if report.get("dies_next", false) else DYING) % (tiles.left(1).to_upper() + tiles.substr(1)) + (BY_CAN if report.get("by_can", false) else "")])
 	var not_joined: Array = report.get("not_joined", [])
 	if not not_joined.is_empty():
 		out.append(["not_joined", not_joined_words(not_joined)])
-	if report.get("ran_dry", 0) > 0:
+	# What's dying says it already.
+	if report.get("ran_dry", 0) > 0 and dying.is_empty():
 		out.append(["ran_dry", RAN_DRY % [report.ran_dry, "tile" if report.ran_dry == 1 else "tiles"]])
 	if report.get("is_closed", false):
 		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])

@@ -110,7 +110,7 @@ You're only as slow as the worst of groggy, worn out and the mine's dark. They n
 
 ## What it looks like
 
-The bar sits over the hotbar and **only shows when it's under half, you've just eaten, or the top's changed a lot.** In the tunnels it sits beside the dark's bar, as digging is what wears you out most. Food picked on your hotbar says what it'll do and shows the key to eat it. That key can be changed like any other. The first time you're worn out, one tip: "You're knackered. Have a sit-down or something to eat."
+The bar sits at the very bottom left, under who's here (it was over the hotbar till the owner found that cluttered), and **only shows when it's under half, you've just eaten, or the top's changed a lot.** The dark's bar stays over the hotbar. Food picked on your hotbar says what it'll do and shows the key to eat it. That key can be changed like any other. The first time you're worn out, one tip: "You're knackered. Have a sit-down or something to eat."
 
 ## The numbers, tried out
 

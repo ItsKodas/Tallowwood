@@ -6,6 +6,7 @@ render_mode diffuse_lambert, specular_disabled;
 // from cuts, one for the hill as it's seen from the yard and one for the walls as they're seen from inside. The hill opens as I go
 // in, by how dark it is.
 #include "res://view/night.gdshaderinc"
+#include "res://view/season.gdshaderinc"
 
 const int GROUND = 0;
 const int ROCK = 1;
@@ -36,8 +37,6 @@ uniform float soaked = 0.0;
 
 const float GRAIN = 224.0;
 const float TILE = 32.0;
-const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
-const vec3 DRY = vec3(0.70, 0.66, 0.42);
 const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 // The yard: red dirt, and gravel where trucks have been.
 const vec3 DIRT[3] = vec3[3](vec3(0.59, 0.46, 0.35), vec3(0.64, 0.51, 0.39), vec3(0.71, 0.58, 0.45));
@@ -150,9 +149,9 @@ void vertex() {
 
 vec3 grass(float speck, float patch, float wet) {
 	if (wet > 0.73 + speck * 0.12) {
-		return mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
+		return mix(season_dry.rgb, SOIL, step(0.86, wet + speck * 0.1));
 	}
-	return GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
+	return season_grass[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb;
 }
 
 // What a tile's made of, over the colour its stones are.

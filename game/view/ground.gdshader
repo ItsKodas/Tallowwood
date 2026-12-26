@@ -21,6 +21,7 @@ uniform vec2 marks_from = vec2(0.0);
 // How soaked it is after rain, from 0 to 1. Soaked ground is darker.
 uniform float soaked = 0.0;
 #include "night.gdshaderinc"
+#include "season.gdshaderinc"
 
 // How many dots the grain has across.
 const float GRAIN = 224.0;
@@ -32,8 +33,6 @@ uniform float road_middle = -6.25;
 uniform float road_lines = 3.0;
 const float GRAVEL_TO = -0.35;
 
-const vec3 GRASS[4] = vec3[4](vec3(0.33, 0.48, 0.27), vec3(0.43, 0.57, 0.30), vec3(0.49, 0.62, 0.31), vec3(0.60, 0.68, 0.36));
-const vec3 DRY = vec3(0.70, 0.66, 0.42);
 const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.46, 0.44, 0.49), vec3(0.43, 0.41, 0.46), vec3(0.49, 0.47, 0.52));
@@ -309,9 +308,9 @@ float worn_at(vec2 at) {
 
 vec3 grass(float speck, float patch, float wet) {
 	if (wet > 0.73 + speck * 0.12) {
-		return mix(DRY, SOIL, step(0.86, wet + speck * 0.1));
+		return mix(season_dry.rgb, SOIL, step(0.86, wet + speck * 0.1));
 	}
-	return GRASS[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)];
+	return season_grass[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb;
 }
 
 // How far it is to the nearest dug soil, in cells: 0 inside, and more than SPILL with none near. The rim reaches less than
@@ -389,7 +388,7 @@ void fragment() {
 	} else if (at.y > road_from - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > road_to) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
-		color = grass(speck, patch, wet);
+		color = with_flowers(grass(speck, patch, wet), at, dots, patch);
 		// Dug soil, and a ragged rim of loose earth around it: dark near, then paler, then specks in the grass. It goes as
 		// the soil wears.
 		float rim = SPILL * (1.0 - rim_worn * 0.45) * clamp(0.25 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);

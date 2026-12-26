@@ -1,7 +1,7 @@
 class_name EnergyBar
 extends Control
 
-# How much energy I've left, in a small bar over the hotbar beside the dark's. The end of it that's gone dark is what only sleep, or some food, brings
+# How much energy I've left, in a small bar at the very bottom left, under who's here (see Hud.place_energy). The end of it that's gone dark is what only sleep, or some food, brings
 # back. It's out of the way unless I've under half left, I've just had something, or the dark end's grown a good bit.
 
 # The first time this is me worn out.
@@ -10,6 +10,8 @@ signal worn_out
 const PARTS := 12
 # In chunky pixels.
 const PART := Vector2(4.0, 5.0)
+# In a narrow window they're cut down as far as this.
+const LEAST_WIDE := 2.0
 const BETWEEN := 1.0
 const PAD := 3.0
 const ICON := "energy"
@@ -31,6 +33,9 @@ const EASES := 12.0
 var level := Energy.FULL
 var top := Energy.FULL
 
+# How wide each part is, and how wide the whole of it may be (see Hud.place_energy).
+var _part := PART
+var _room := INF
 var _shown_for := 0.0
 var _top_seen := Energy.FULL
 var _is_quick := false
@@ -42,7 +47,6 @@ var _drew := []
 
 func _init() -> void:
 	visible = false
-	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tooltip_text = Energy.TIP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
@@ -69,13 +73,25 @@ func step(seconds: float, one: Dictionary, is_on: bool) -> void:
 		worn_out.emit()
 	var each := Pixels.of(self)
 	var icon := Icons.texture(ICON).get_size()
-	var wants := Vector2(PAD * 3.0 + icon.x + PARTS * (PART.x + BETWEEN) - BETWEEN, icon.y + PAD * 2.0 - 2.0) * each
+	_part.x = PART.x
+	while _part.x > LEAST_WIDE and _wide(icon.x) * each > _room:
+		_part.x -= 1.0
+	var wants := Vector2(_wide(icon.x), icon.y + PAD * 2.0 - 2.0) * each
 	if custom_minimum_size != wants:
 		custom_minimum_size = wants
-	var draws := [filled(level), filled(top), color(), each]
+	var draws := [filled(level), filled(top), color(), wants]
 	if draws != _drew:
 		_drew = draws
 		queue_redraw()
+
+
+func _wide(icon: float) -> float:
+	return PAD * 3.0 + icon + PARTS * (_part.x + BETWEEN) - BETWEEN
+
+
+# How much room there is for it across the screen.
+func fit_to(wide: float) -> void:
+	_room = wide
 
 
 # I've just had something.
@@ -105,9 +121,9 @@ func _draw() -> void:
 	brush.box(Rect2(Vector2.ZERO, size))
 	var icon := Icons.texture(ICON)
 	brush.picture(icon, Vector2(PAD * each, (size.y - icon.get_height() * each) / 2.0))
-	var from := Brush.snapped_on(self, Vector2((PAD * 2.0 + icon.get_width()) * each, (size.y - PART.y * each) / 2.0))
+	var from := Brush.snapped_on(self, Vector2((PAD * 2.0 + icon.get_width()) * each, (size.y - _part.y * each) / 2.0))
 	for i in PARTS:
-		draw_rect(Rect2(from + Vector2(i * (PART.x + BETWEEN) * each, 0.0), PART * each), color() if i < filled(level) else EMPTY if i < filled(top) else GONE)
+		draw_rect(Rect2(from + Vector2(i * (_part.x + BETWEEN) * each, 0.0), _part * each), color() if i < filled(level) else EMPTY if i < filled(top) else GONE)
 
 
 func _make_custom_tooltip(for_text: String) -> Object:

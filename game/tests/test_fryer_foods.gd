@@ -265,7 +265,10 @@ func test_prep_strip_lists_lots(t):
 	tree.root.add_child(strip)
 	await tree.process_frame
 	var listed: Array = strip._buttons.keys()
-	t.eq(listed, Dishes.COLD + Dishes.CUT, "the cold dishes and what's cut for the fryer")
+	var wanted: Array = Dishes.COLD + Dishes.CUT
+	wanted.sort()
+	listed.sort()
+	t.eq(listed, wanted, "the cold dishes and what's cut for the fryer")
 	t.ok(not strip._buttons.has("hot_chips"), "no hot dish")
 	t.ok(not strip._buttons.cut_chips.tooltip_text.contains("$"), "no price on cut chips: %s" % strip._buttons.cut_chips.tooltip_text)
 	t.ok(strip._buttons.garden_salad.tooltip_text.contains("$8"), "a dish still has one")

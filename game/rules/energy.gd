@@ -67,9 +67,9 @@ const FIRST_TIME := "You're knackered. Have a sit-down or something to eat."
 const OFF := "Nobody gets tired here."
 const NOT_FOOD := "You can't eat that."
 const NOTHING_TO_EAT := "Pick some food on your hotbar to eat it, or stand by your water tank for a drink."
-const TIP := "How much energy you've got left. The dark end comes back with sleep, and some of it with food."
-const EAT := "Eat it to rest faster for %s"
-const EAT_LIFTS := "Eat it: room for %d more energy, and rest faster for %s"
+const TIP := "How much energy you've got left. A sit-down gets it back, and faster after food or a drink. The dark end comes back with sleep, and some of it with food."
+const EAT := "Eat it to rest faster"
+const EAT_LIFTS := "Eat it: room for %d more energy"
 const DRINK := "Have a drink"
 const ATE_THEIRS := "You ate %s's %s."
 const ATE_YOURS := "%s ate your %s."
@@ -183,9 +183,8 @@ static func words(state: Dictionary, name: String, item: String) -> String:
 	if kind == "" or not is_on(state):
 		return ""
 	var one := of(state, name)
-	var time := "4 minutes" if kind == "meal" else "a minute"
 	var much := roundi(fed(one, kind, state.hour).top - one.top)
-	return EAT_LIFTS % [much, time] if much > 0 else EAT % time
+	return EAT_LIFTS % much if much > 0 else EAT
 
 
 # Opening a save. One from before any of this starts everyone off fresh.

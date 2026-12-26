@@ -142,7 +142,7 @@ Mostly static functions and data, the same on every PC. Both the host's world an
     slower they are for it (`slowness` and `pace`, which each PC and the host both ask). `Resting` (`sim/resting.gd`) is the host's side. It counts by the
     clock, before anyone's woken by it, so naps come out right, and has it to the last bit; `state.energy` is what everyone was last told, brought up to date
     for a save. Every job calls `resting.worked` once a swing, and only when the swing did something. `state.tiring` is the host's switch, and with it off
-    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar beside the dark's, and the T key goes through `Main._eat_or_drink`.
+    people are only sore, by `Energy.SORE`. `EnergyBar` (`view/screen/`) is the bar at the very bottom left, under who's here (`Main._place_people` puts that corner together, and moves the hint line off it), and the T key goes through `Main._eat_or_drink`.
   - The books: `StockCosts` keeps what bought goods cost in `state.stock_costs`, and moves it along as they're cooked and made
     into things, so a sale says what it cost. Anything new that uses up, makes or sells goods calls its `turned`, `sold` or
     `wasted`, saying whether they're still there to be counted. Food that goes some other way counts as wasted that night.
@@ -182,6 +182,14 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   `Gutters` are roofs and where the rain runs off them. `PipesLook` shows pipes through the ground while they're being
   drawn. `CarParkLook` makes the pictures `ground.gdshader` paints roads into the ground from. `PixelScreen` and `Iso`
   are the camera and the pixel look.
+- `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist, haze and
+  cicadas. It's worked out from the day and `Seasons.began`, so nothing's sent or saved, and land with no seasons gets `TODAY`, the look from
+  before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
+  `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass takes its greens from there, not from colours of its
+  own, and one for plants calls `in_season()`. The finish only has so many colours, so look at a changed green in the game: a small step can
+  land on orange or near black. Cream marks on the ground are lost on straw, so `corners.gdshader` gives them a dark edge while `is_straw()`.
+- `Mist` is winter's early morning mist, gone by 8 am. `SkyLight` makes summer days hazy and winter ones crisp, but never touches dawn, dusk
+  or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.

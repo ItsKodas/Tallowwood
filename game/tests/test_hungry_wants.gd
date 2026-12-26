@@ -130,6 +130,8 @@ func hot_chips_in(box: int, many: int, hot: float) -> void:
 # to hand over, in the hotbox or in someone's hands. The cold dishes are ordered all along.
 func test_hot_orders_only_with_hot_food_to_hand_over(t):
 	kitchen()
+	# Every season's dishes at once.
+	land.state.seasons_from = Seasons.NEVER
 	_clocks(18.0, 100.0)
 	t.eq(land.request(SAM, "till_sells", {"id": counter, "what": Tills.EVERY_DISH, "is_on": true}), "", "Every dish on")
 	fill(fridge, {"garden_salad": 2, "fruit_cup": 2})

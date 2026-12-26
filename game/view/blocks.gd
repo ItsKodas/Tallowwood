@@ -15,6 +15,8 @@ const MATTE_LIFT := 0.13
 const PEOPLE_LIFT := 0.24
 const PEOPLE_SUNLIT := 0.2
 const PEOPLE_DEPTH := 1.3
+# How much of the season a bush takes on, where long grass takes it all.
+const BUSH_TURNS := 0.45
 
 var _points := PackedVector3Array()
 var _normals := PackedVector3Array()
@@ -117,7 +119,18 @@ static func wild() -> ShaderMaterial:
 
 
 static func wild_fine() -> ShaderMaterial:
-	return keep("wild fine", _shaded.bind(preload("res://view/fine.gdshader")))
+	return keep("wild fine", _turning.bind(preload("res://view/fine.gdshader"), 1.0))
+
+
+# For bushes, whose green goes some of the way with the season. See season.gdshaderinc.
+static func bush() -> ShaderMaterial:
+	return keep("bush", _turning.bind(preload("res://view/block.gdshader"), BUSH_TURNS))
+
+
+static func _turning(shader: Shader, turns: float) -> ShaderMaterial:
+	var out := _shaded(shader)
+	out.set_shader_parameter("turns", turns)
+	return out
 
 
 static func roof() -> ShaderMaterial:
@@ -175,7 +188,7 @@ static func bright() -> ShaderMaterial:
 
 # How bright every lamp and window is, from 0 to 1.
 static func light_lamps(brightness: float) -> void:
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), bulbs()] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), person(), people(), fine(), wild(), wild_fine(), bush(), roof(), eaves(), gutters(), roof_water(), bulbs()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("lamps", brightness)
 
 
@@ -189,7 +202,7 @@ static func go_thin(people: Array) -> void:
 	thin = people.duplicate()
 	var hidden := PackedVector4Array(people)
 	hidden.resize(Session.MOST_PLAYERS)
-	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), picked(), wild(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), falling(true), rising(), rising(true), vivid(), work(), picked(), wild(), bush(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), glass(true, true)] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("hidden", hidden)
 		material.set_shader_parameter("hidden_count", mini(people.size(), Session.MOST_PLAYERS))
 
@@ -197,7 +210,7 @@ static func go_thin(people: Array) -> void:
 # room has a white pixel for every tile of the building I'm in, and shut is how far in I am, from 0 to 1. See cutaway.gdshaderinc.
 # bounce is how much daylight there is all around it.
 static func cut_away(room: Texture2D, shut: float, bounce := Color.BLACK, beams := {}) -> void:
-	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + WildLook.THINS.keys().map(tree):
+	for material in [matte(), falling(), rising(), vivid(), work(), fine(), wild(), wild_fine(), bush(), roof(), eaves(), gutters(), roof_water(), glass(), glass(true), Houses.plan_paint(), Houses.plan_paint(true)] + MoveLooks.paints() + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("room", room)
 		material.set_shader_parameter("shut", shut)
 		material.set_shader_parameter("bounce", Vector3(bounce.r, bounce.g, bounce.b))
@@ -219,7 +232,7 @@ static func _shine_in(material: ShaderMaterial, beams: Dictionary, share: float)
 
 # floors has a white pixel for every tile that's walled in.
 static func keep_plants_out(floors: Texture2D) -> void:
-	for material in [wild(), wild_fine(), picked()] + WildLook.THINS.keys().map(tree):
+	for material in [wild(), wild_fine(), bush(), picked()] + WildLook.THINS.keys().map(tree):
 		material.set_shader_parameter("floors", floors)
 
 
@@ -235,6 +248,7 @@ static func _tree(what: String) -> ShaderMaterial:
 	var out := _shaded(preload("res://view/tree.gdshader"))
 	for field in WildLook.THINS[what]:
 		out.set_shader_parameter(field, WildLook.THINS[what][field])
+	out.set_shader_parameter("blooms", WildLook.BLOOMS.get(what, 0))
 	return out
 
 

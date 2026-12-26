@@ -10,6 +10,8 @@ const OLD_BARK := [Color("8e5634"), Color("a8734c")]
 const TRUNK_SHADE := Color("b59c86")
 const GUM_LEAVES := [Color("7d9c5a"), Color("94b269"), Color("6b8d52")]
 const WATTLE_LEAVES := [Color("6f9d57"), Color("86b065")]
+const JACARANDA_LEAVES := [Color("7fa65a"), Color("92b668"), Color("6f9650")]
+const JACARANDA_BARK := Color("9a8272")
 const BUSH_LEAVES := [Color("6a9250"), Color("86a85c"), Color("9db866")]
 const GRASS_BLADES := [Color("8fae55"), Color("a9bd62"), Color("74974c"), Color("c0b572")]
 const WEED_LEAVES := [Color("6f9a55"), Color("5a8650")]
@@ -17,11 +19,13 @@ const THISTLE := Color("a65fb0")
 # These are too thin to have a dark line or a shadow.
 const FINE := ["grass", "weeds", "flowers"]
 # What goes thin when it covers me, and where its leaves are. See thin.gdshaderinc.
-const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}}
+const THINS := {"gum": {"low": 3.4, "high": 4.3, "wide": 1.9}, "wattle": {"low": 1.2, "high": 1.8, "wide": 1.3}, "jacaranda": {"low": 2.5, "high": 3.4, "wide": 2.1}}
+# Which of tree.gdshader's blooms each has. A gum has none, and is green all year.
+const BLOOMS := {"wattle": 1, "jacaranda": 2}
 
 
 static func material(what: String) -> Material:
-	return Blocks.wild_fine() if what in FINE else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
+	return Blocks.wild_fine() if what in FINE else Blocks.bush() if what == "bush" else Blocks.tree(what) if THINS.has(what) else Blocks.wild()
 
 
 static func mesh(what: String, variant: int) -> Mesh:
@@ -44,6 +48,8 @@ static func _make(what: String, variant: int) -> Mesh:
 			_gum(blocks, luck)
 		"wattle":
 			_wattle(blocks, luck)
+		"jacaranda":
+			_jacaranda(blocks, luck)
 		"gum_stump":
 			_stump(blocks, luck, 0.23, 0.32, TRUNK)
 		"wattle_stump":
@@ -128,6 +134,20 @@ static func _wattle(blocks: Blocks, luck: RandomNumberGenerator) -> void:
 	for i in 12:
 		var around := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0 + luck.randf() * 0.4) * luck.randf_range(0.5, 0.74)
 		blocks.lump(around + Vector3.UP * luck.randf_range(1.1, 1.95), Vector3.ONE * 0.2, Color("f4d03f") if i % 3 > 0 else Color("fdd97a"), 5)
+
+
+# Only in town. It's darker than a gum and forks lower, and its leaves are one wide, flat-bottomed top, which is all purple in spring.
+static func _jacaranda(blocks: Blocks, luck: RandomNumberGenerator) -> void:
+	var high := luck.randf_range(1.5, 1.7)
+	blocks.tube(Vector3.ZERO, 0.4, 0.24, 0.17, JACARANDA_BARK, 7)
+	blocks.tube(Vector3.ZERO, high, 0.18, 0.13, JACARANDA_BARK, 7)
+	for i in 5:
+		var turn := Basis(Vector3.UP, i * TAU / 5.0 + luck.randf() * 0.5) * Basis(Vector3.RIGHT, 0.75 + luck.randf() * 0.2)
+		blocks.tube(Vector3.UP * (high - 0.1), 1.35, 0.09, 0.04, JACARANDA_BARK.darkened(0.1 * (i % 2)), 5, turn)
+		var tip := Vector3.UP * (high - 0.1) + turn * Vector3.UP * 1.3
+		blocks.lump(tip, Vector3(1.5, 0.85, 1.4), JACARANDA_LEAVES[i % 3])
+		blocks.lump(tip * Vector3(0.55, 1.0, 0.55) + Vector3.UP * 0.55, Vector3(1.2, 0.8, 1.2), JACARANDA_LEAVES[(i + 1) % 3])
+	blocks.lump(Vector3.UP * (high + 1.55), Vector3(1.3, 0.7, 1.3), JACARANDA_LEAVES[1])
 
 
 # Cut straight across, with a splinter where the last of it tore, and its roots.

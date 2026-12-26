@@ -386,6 +386,11 @@ func _make(wanted: String) -> Control:
 			var ring := MorningCard.water_to_ring(Session.state, report)
 			if ring > 0:
 				report = report.merged({"ring": ring})
+			elif Pages.water_order(Session.state) == 0:
+				report = report.merged({"by_can": true})
+			var day := int(Session.state.day)
+			if day > Seasons.began(Session.state) and Seasons.is_the_wet(day) and not Seasons.is_the_wet(day - 1):
+				report = report.merged({"the_wet": true})
 			var low := MorningCard.low_note(Session.state)
 			if not low.is_empty():
 				report = report.merged({"low": low})
@@ -398,7 +403,7 @@ func _make(wanted: String) -> Control:
 			card.rang.connect(func(): Session.ask("order_water", {"many": ring}))
 			return card
 		"missed":
-			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)))
+			var card := MissedCard.new(MissedCard.mine(Session.state, Session.me), Perks.pick_words(Session.state, Whose.id_of(Session.state, Session.me)), MissedCard.season_words(Session.state))
 			card.closed.connect(_heard_missed)
 			return card
 	return null
@@ -755,6 +760,8 @@ func _stop_arriving() -> void:
 
 
 func _on_changed(change: Dictionary) -> void:
+	if showing == "morning" and screen is MorningCard and change.do in ["order", "build"]:
+		(screen as MorningCard).look_at_low(Session.state, change.do == "order")
 	match change.do:
 		"morning":
 			_swap("morning")
@@ -766,6 +773,12 @@ func _on_changed(change: Dictionary) -> void:
 			# Once, the morning the paper starts.
 			if Session.state.paper.first == Session.state.day and Mailbox.id_in(Session.state) != 0:
 				news.say(Paper.TOLD_OF % Keys.cap("use_facing"), News.SECONDS * 2.0)
+		"order":
+			if showing == "morning" and change.order != null and change.order.from == Pages.WATER and screen is MorningCard:
+				(screen as MorningCard).has_rung()
+		"field_stand_in":
+			if showing == "morning" and screen is MorningCard:
+				(screen as MorningCard).has_filled(change.crop)
 		"came":
 			if change.name != Session.me:
 				news.say("%s is here." % change.name, News.SECONDS, News.CAME)
