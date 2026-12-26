@@ -197,6 +197,11 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - The Farming app (`FarmingApp`) is the Storage app's Zones tab with fields in the zones' place: `FieldMap` is `StorageMap` and
   `FieldsSide` is `ZonesSide`, each with a few functions of its own. A change to how zones are painted, named or deleted changes
   fields too. What it says of a field (what it gives, what's in its way) is in `FieldNotes` (`rules/`).
+- The Calendar app (`CalendarApp`, with `CalendarGrid` drawing the days) shows one season at a time. What's on every year is a plain
+  list in `Happenings` (`rules/`): add a line there and it's on the calendar. Deliveries come from `state.orders`, what can be planted
+  from `Seasons.crops_in` and `FieldNotes.open_crops`, and tomorrow's weather and what'll be ripe only go in for a Grower with Paddock
+  rounds (`CalendarApp.does_rounds`). It says nothing of either to anyone else. It only works anything out again when the day turns, a
+  delivery's words would change, or one of the changes in `HEARS` comes by. A new thing on it that changes otherwise goes in there.
 - The strips along the bottom are work done by hand: `PrepStrip`, `MillStrip`, `ScrapStrip`, `FurnaceStrip`,
   `AnvilStrip` and `WedgeStrip`, each with a board or steps of its own.
 - `Around` (`around/`) is everything around playing: the title, hosting and joining, the Esc menu, notices and news.

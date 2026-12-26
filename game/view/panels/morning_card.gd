@@ -193,7 +193,7 @@ static func notes(report: Dictionary) -> Array:
 static func rounds(state: Dictionary, report: Dictionary) -> Array:
 	var day := int(state.day)
 	var dry: Dictionary = report.get("went_dry", {})
-	var ripe := Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.ready == day + 1)
+	var ripe := ripe_tomorrow(state)
 	var out := []
 	if not dry.is_empty():
 		out.append("No water yesterday: %s." % Garden.on_tiles(dry))
@@ -201,6 +201,12 @@ static func rounds(state: Dictionary, report: Dictionary) -> Array:
 		out.append("Ripe tomorrow if they're watered: %s." % Garden.on_tiles(ripe))
 	out.append(TOMORROW[Weather.on(state, day + 1).kind])
 	return out
+
+
+# {crop: how many tiles} of what'll be ready in the morning, if it's watered.
+static func ripe_tomorrow(state: Dictionary) -> Dictionary:
+	var day := int(state.day)
+	return Garden.count(state, func(_cell, soil): return Garden.is_growing(soil, day) and soil.ready == day + 1)
 
 
 # The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
