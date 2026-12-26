@@ -70,7 +70,8 @@ func test_the_card_waits_for_start_day(t):
 	_hear(land)
 	await tree.process_frame
 	t.eq(main.around.showing, "morning", "the next morning waits too")
-	t.ok(_words(main.around.screen).has("Start day, Autumn 2"), "for day 2")
+	# With no window the words are huge, so the card's in its short form.
+	t.ok(_words(main.around.screen).any(func(words): return words in ["Start day", "Start day, Autumn 2"]), "for day 2")
 	main.queue_free()
 	await tree.process_frame
 	Session.state = was[0]
