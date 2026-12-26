@@ -47,6 +47,8 @@ func _init(what: String) -> void:
 	for part in [shape, camera]:
 		add_child(part)
 	Stage.light_figure(self)
+	# The first draw can come out blank, for walls and floors above all, so it's drawn once more.
+	RenderingServer.frame_post_draw.connect(func(): render_target_update_mode = SubViewport.UPDATE_ONCE, CONNECT_ONE_SHOT)
 
 
 # Research opens a few things that aren't builds, such as copper sheets: a full stack of them.

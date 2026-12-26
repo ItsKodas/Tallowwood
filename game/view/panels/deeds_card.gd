@@ -2,7 +2,7 @@ class_name DeedsCard
 extends ChunkyPanel
 
 # The deeds nearest paying points, in the top left where the first-days guide was, once that's done or skipped. They're the
-# same ones as the phone's Points page (TreeApp.nearest), the closest first. The list stays as it is all day unless one of
+# same ones as the phone's Deeds list (TreeApp.nearest), the closest first. The list stays as it is all day unless one of
 # them's done, so it doesn't jump about: that one's ticked for a moment, then the next takes its place. A new day picks again.
 #
 # Hide shrinks it to a button on this PC, and it's kept with the other settings.
@@ -21,7 +21,7 @@ const DONE_SECONDS := 4.0
 # How far down the window it can go, as a share of it.
 const LOWEST := 0.6
 const TITLE := "Next points"
-const TO_SPEND := "You've got %d to spend in Research."
+const TO_SPEND := "There's %d to spend in Research."
 const LINE := "%s, %s, pays %d point%s"
 const DONE_LINE := "%s, %d point%s"
 const SHOW := "Show points"
@@ -129,7 +129,7 @@ func _look(state: Dictionary, me: String, now: float) -> void:
 		row.say(DONE_LINE % [one.words, one.pays, s] if is_done else LINE % [one.words, Unlocks.progress(state, one.deed, stand), one.pays, s])
 		row.show_as(is_done, not is_done, true)
 		row.widen(_across)
-	var purse := TreeApp.balance_of(state, Unlocks.player_of(state, me))
+	var purse := Unlocks.balance(state)
 	_purse.text = TO_SPEND % purse
 	_purse.keep_up()
 	_purse.visible = purse > 0

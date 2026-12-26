@@ -2,7 +2,7 @@ class_name EnergyBar
 extends Control
 
 # How much energy I've left, in a small bar at the very bottom left, under who's here (see Hud.place_energy). The end of it that's gone dark is what only sleep, or some food, brings
-# back. It's out of the way unless I've under half left, I've just had something, or the dark end's grown a good bit.
+# back. It's up the whole time anyone gets tired, so it never looks like it's gone missing.
 
 # The first time this is me worn out.
 signal worn_out
@@ -20,12 +20,8 @@ const GONE := Color("241d33")
 const FINE := Color("9fd67a")
 const WORN := Color("ef9a4a")
 const RESTED_BY_FOOD := Color("ffd45c")
-const SHOWS_UNDER := 50.0
-# Once it's up, it stays till there's this much more.
-const HIDES_OVER := 55.0
-# How long it's up after something to eat or drink, or once the top's come down this much since it was last seen.
-const SHOWN_FOR := 7.0
-const TOP_DROPS := 12.0
+# Under this, something to eat is worth offering for it.
+const HUNGRY_UNDER := 50.0
 # How quickly it goes to what I was last told, a second.
 const EASES := 12.0
 
@@ -36,8 +32,6 @@ var top := Energy.FULL
 # How wide each part is, and how wide the whole of it may be (see Hud.place_energy).
 var _part := PART
 var _room := INF
-var _shown_for := 0.0
-var _top_seen := Energy.FULL
 var _is_quick := false
 # Nothing's been shown yet, so it goes straight to what it's told.
 var _is_new := true
@@ -57,17 +51,12 @@ func step(seconds: float, one: Dictionary, is_on: bool) -> void:
 		_is_new = false
 		level = one.now
 		top = one.top
-		_top_seen = top
 	level = move_toward(level, one.now, EASES * seconds)
 	top = move_toward(top, one.top, EASES * seconds)
 	_is_quick = one.boost > 1.0
-	_shown_for -= seconds
-	if absf(_top_seen - one.top) >= TOP_DROPS:
-		show_for()
-	visible = is_on and (_shown_for > 0.0 or level < (HIDES_OVER if visible else SHOWS_UNDER))
+	visible = is_on
 	if not visible:
 		return
-	_top_seen = one.top
 	if one.now < Energy.WORN_FROM and not _has_said:
 		_has_said = true
 		worn_out.emit()
@@ -94,15 +83,9 @@ func fit_to(wide: float) -> void:
 	_room = wide
 
 
-# I've just had something.
-func show_for(seconds := SHOWN_FOR) -> void:
-	_shown_for = seconds
-
-
 # Another game, or another day.
 func forget() -> void:
 	_is_new = true
-	_shown_for = 0.0
 	visible = false
 
 

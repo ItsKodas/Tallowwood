@@ -107,7 +107,7 @@ func build(which: String, player: String) -> Dictionary:
 	_garden()
 	_lights()
 	_water()
-	_research(about, player)
+	_research(about)
 	_hire()
 	_sign()
 	state.money = about.money
@@ -464,7 +464,7 @@ func _lights() -> void:
 # Who works here and what they've earned.
 
 # What's been researched up to here, and what the deeds have paid. The deeds are the last there were of each, as they only go up.
-func _research(about: Dictionary, player: String) -> void:
+func _research(about: Dictionary) -> void:
 	var state := _land.state
 	var cost := 0
 	for each: String in LIST.keys().slice(0, _stage + 1):
@@ -478,7 +478,7 @@ func _research(about: Dictionary, player: String) -> void:
 	state.chapter = about.chapter
 	state.crew_days = range(mini(about.day - 1, Unlocks.CREW_DAYS)).map(func(_day: int) -> int: return 1)
 	state.tiers = Unlocks.new_tiers(state, Unlocks.standing(state), true)
-	state.spent[player] = mini(cost, Unlocks.earned(state))
+	state.points_used = mini(cost, Unlocks.earned(state))
 
 
 func _hire() -> void:

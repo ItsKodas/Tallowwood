@@ -2,7 +2,7 @@ class_name Progress
 extends RefCounted
 
 # The host's side of Unlocks: sends today's deeds about every 5 seconds, folds them in each morning, pays tiers, knows who
-# plays, chips points into the tree and takes them back, and opens what's earned. Land without state.open (tests, and land made by hand) has everything open, and this does nothing.
+# plays, puts the stop's points into the tree and takes them back, and opens what's earned. Land without state.open (tests, and land made by hand) has everything open, and this does nothing.
 
 const SEND_SECONDS := 5.0
 
@@ -51,7 +51,7 @@ func fold() -> void:
 	check(true)
 
 
-# Tiers reached pay everyone, players here today are seen, and what's earned or full opens. Deeds counted from what stands
+# Tiers reached pay the stop, players here today are seen, and what's earned or full opens. Deeds counted from what stands
 # pay at dawn.
 func check(is_dawn := false) -> void:
 	var home := _home()
@@ -81,8 +81,7 @@ func _see() -> void:
 
 # Who name is: their Steam ID, "local" for the host off Steam, or "" for someone who came by the port, who's known by
 # their character: key, which only it has, whatever it's called (see Session._key_of). A character who comes back with
-# another id brings their points along. Someone new gets the middle of what the crew has to spend, but everyone here before the tree
-# gets all the stop's earned.
+# another id is still who played.
 # The host is always the player they first hosted as, signed in to Steam or not. What they make goes by their own id though (Whose).
 func meet(name: String, player: String, is_host := false, key := "") -> void:
 	var home := _home()
@@ -108,77 +107,57 @@ func meet(name: String, player: String, is_host := false, key := "") -> void:
 	if is_theirs and was_whose != whose:
 		said.was_whose = was_whose
 	# Not from the host's id, or one another character here goes by.
-	var is_moving: bool = was != "" and was != player and not is_host and state.spent.has(was) and was != str(state.get("host_player", "")) \
+	var is_moving: bool = was != "" and was != player and not is_host and state.seen.has(was) and was != str(state.get("host_player", "")) \
 		and not state.people.keys().any(func(one): return one != name and Unlocks.player_of(state, one) == was)
 	if is_moving:
 		said.from = was
-	elif not state.spent.has(player):
-		said.spent = 0 if person.get("old_crew", false) else Unlocks.earned(state) - Unlocks.newcomer_balance(state)
-	if person.get("player") != player or said.has("spent") or person.has("old_crew") or said.is_host \
+	if person.get("player") != player or said.is_host \
 			or person.get("whose") != whose or state.get("played_as", {}).get(whose) != name:
 		home.change(said)
 	home.comers.note_on([whose])
 	_see()
 
 
-# Puts up to many of name's points into node, then from those who let the crew spend theirs, the most first. Gives why
-# not, or "".
+# Puts up to many of the stop's points into node. Gives why not, or "".
 func chip(name: String, node: String, many: int) -> String:
 	var state := _home().state
-	var player := Unlocks.player_of(state, name)
-	if not Unlocks.is_on(state) or player == "" or many < 1:
+	if not Unlocks.is_on(state) or many < 1:
 		return Homestead.NONSENSE
 	var why := Unlocks.why_not(state, node, Unlocks.standing(state))
 	if why != "":
 		return why
-	var left := mini(many, Unlocks.cost(state, node) - Unlocks.chipped_in(state, node))
-	var put := 0
-	for payer: String in Unlocks.payers(state, player):
-		var take := mini(left - put, Unlocks.balance(state, payer))
-		if take > 0:
-			_home().change({"do": "chip", "node": node, "player": payer, "many": take})
-			put += take
-	if put == 0 and left > 0:
+	var left := Unlocks.cost(node) - Unlocks.chipped_in(state, node)
+	var put := mini(mini(many, left), Unlocks.balance(state))
+	if put > 0:
+		_home().change({"do": "chip", "node": node, "many": put, "by": name})
+	elif left > 0:
 		return Unlocks.NO_POINTS
 	check()
 	return ""
 
 
-# Takes up to many of name's own points back out of a node that isn't open yet. Nobody else's: only who a point's from can.
+# Takes up to many points back out of a node that isn't open yet, whoever put them in.
 func unchip(name: String, node: String, many: int) -> String:
 	var state := _home().state
-	var player := Unlocks.player_of(state, name)
-	if not Unlocks.is_on(state) or player == "" or many < 1:
+	if not Unlocks.is_on(state) or many < 1:
 		return Homestead.NONSENSE
 	if not Unlocks.NODES.has(node):
 		return Unlocks.NO_NODE % node
 	if state.nodes.has(node):
 		return Unlocks.IS_OPEN % Unlocks.node_name(node)
-	var take := mini(many, Unlocks.own_in(state, player, node))
+	var take := mini(many, Unlocks.chipped_in(state, node))
 	if take <= 0:
 		return Unlocks.NONE_IN % Unlocks.node_name(node)
-	_home().change({"do": "chip", "node": node, "player": player, "many": -take})
+	_home().change({"do": "chip", "node": node, "many": -take, "by": name})
 	return ""
 
 
-# Whether name lets the crew spend their points, while they're here and while they're away.
-func share(name: String, on: bool) -> String:
-	var player := Unlocks.player_of(_home().state, name)
-	if not Unlocks.is_on(_home().state) or player == "":
+# The console's points: many more for the stop to spend. It's kept as having used less, which can go below nothing. Gives
+# why not, or "".
+func gift(many: int) -> String:
+	if not Unlocks.is_on(_home().state) or many < 1:
 		return Homestead.NONSENSE
-	_home().change({"do": "share", "player": player, "on": on})
-	return ""
-
-
-# The console's points: many more for name to spend. It's kept as having spent less, which can go below nothing. Gives why
-# not, or "".
-func gift(name: String, many: int) -> String:
-	var state := _home().state
-	var player := Unlocks.player_of(state, name)
-	if not Unlocks.is_on(state) or player == "" or many < 1:
-		return Homestead.NONSENSE
-	var has: int = Unlocks.balance(state, player) if state.spent.has(player) else Unlocks.newcomer_balance(state)
-	_home().change({"do": "player", "name": name, "player": player, "spent": Unlocks.earned(state) - has - many})
+	_home().change({"do": "points", "many": many})
 	return ""
 
 

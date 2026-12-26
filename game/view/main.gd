@@ -57,6 +57,8 @@ const TURN_SECONDS := 0.4
 const TIP_SECONDS := 0.5
 const DARK := Color("17131f")
 # Once a bigger tank can be bought.
+const PUT_IN := "%s put %d point%s into %s"
+const TOOK_OUT := "%s took %d point%s back out of %s"
 const BIGGER_TANK := "Click your water tank with no can in hand to make it bigger"
 # How bright the lamps' pools are before the night closes in, at dusk or in a storm by day, so they stay small spots.
 const DUSK_SHARE := 0.25
@@ -266,6 +268,9 @@ var _until_deliveries := 0.0
 # The first-days guide's card, on land started with it.
 var guide_card := GuideCard.new()
 var deeds_card := DeedsCard.new()
+var alerts := PhoneAlerts.new()
+var _alerts_are_old := true
+var _was_looking_at := ""
 # The arrow, the patch and the pulses for the guide's next task, or a delivery.
 var guide_marks := GuideMarks.new(self)
 # What takes the food I'm holding.
@@ -339,7 +344,7 @@ func _ready() -> void:
 	mine_hands.struck.connect(_on_struck)
 	mine_hands.wedges_asked.connect(open_wedges)
 	mine_hands.ride_asked.connect(ride_from)
-	mine_hands.got.connect(func(gives: Dictionary, at: Vector2, grade: int) -> void: _float_goods(gives, at, false, {grade: gives.values()[0]} if grade > 0 else {}))
+	mine_hands.got.connect(func(gives: Dictionary, at: Vector2, grade: int) -> void: _float_goods(gives, at, Session.me, false, {grade: gives.values()[0]} if grade > 0 else {}))
 	mine_hands.cheered.connect(func(words: String): around.news.say(words, 6.0))
 	hands.meets = func(from: Vector3, towards: Vector3) -> Array: return _builds.met_along(from, towards, Hands.PICKS_UP_TO, Hands.PICKS_NEAR)
 	_builds.paths_changed.connect(_land.show_paths)
@@ -396,6 +401,10 @@ func _ready() -> void:
 	map.places = folks.all_places
 	map.covers = _boxes_over_map
 	TreeMap.shots = _shots
+	PhonePanel.alerts = alerts
+	alerts.buzzed.connect(func():
+		_sounds.play("buzz")
+		hud.shake_phone())
 	map.closed.connect(func():
 		folks.keys.give_back(map)
 		hands.let_go()
@@ -701,6 +710,12 @@ func _process(delta: float) -> void:
 		_tiredness.step(delta, state.hour, folks.is_asleep(), not is_here and not folks.is_riding(), Gloom.of(state, Session.me))
 		hud.gloom.step(delta, Gloom.of(state, Session.me), folks.place != Mine.IN_MINE or Gloom.is_lit(state, folks.spot))
 		hud.energy.step(delta, Energy.of(state, Session.me), Energy.is_on(state) and not folks.is_asleep())
+		var looking_at: String = panel.app if panel is PhonePanel else ""
+		if _alerts_are_old or looking_at != _was_looking_at:
+			_alerts_are_old = false
+			_was_looking_at = looking_at
+			alerts.count(state, looking_at)
+			hud.show_new(alerts.total())
 		# The arrow to the way out shows through a blink in the mine. Everywhere else what's over the land goes under the lids.
 		if (_tiredness.get_index() < _overlay.get_index()) != (folks.place == Mine.IN_MINE):
 			move_child(_tiredness, _overlay.get_index())
@@ -1094,6 +1109,8 @@ func empty() -> void:
 	_since_clock = 0.0
 	hud.gloom.forget()
 	hud.energy.forget()
+	alerts.forget()
+	_alerts_are_old = true
 	_is_out_in_dark = false
 	_steps_round.clear()
 	shown = {}
@@ -1365,7 +1382,7 @@ func _with_food(line: Array, seconds: float) -> Array:
 		return line
 	var food := _food()
 	if not food.is_empty():
-		var is_for_me: bool = food.slot >= 0 or folks.is_seated() or Energy.of(Session.state, Session.me).now < EnergyBar.SHOWS_UNDER
+		var is_for_me: bool = food.slot >= 0 or folks.is_seated() or Energy.of(Session.state, Session.me).now < EnergyBar.HUNGRY_UNDER
 		return line + [Keys.part("eat"), {"words": Energy.words(Session.state, Session.me, food.item)}] if is_for_me else line
 	var me: Dictionary = Session.state.people[Session.me]
 	var sips := Water.sips(me)
@@ -1379,7 +1396,7 @@ func _with_food(line: Array, seconds: float) -> Array:
 		return line + [Keys.part("eat"), {"words": FILL_BOTTLE}]
 	# From the bottle only while it's in my hand, or I'm having a rest or getting worn, or it'd be there all day.
 	var one := Energy.of(Session.state, Session.me)
-	var wants: bool = folks.held == Things.BOTTLE or one.boost <= 1.0 and (folks.is_seated() or one.now < EnergyBar.SHOWS_UNDER)
+	var wants: bool = folks.held == Things.BOTTLE or one.boost <= 1.0 and (folks.is_seated() or one.now < EnergyBar.HUNGRY_UNDER)
 	return line + [Keys.part("eat"), {"words": SIPS % [Energy.DRINK, sips]}] if sips > 0 and wants else line
 
 
@@ -1391,8 +1408,6 @@ func _heard_food(change: Dictionary) -> void:
 			around.news.say(Energy.TOGETHER_WORDS % change.with, 6.0)
 		return
 	folks.reach_for(change.by)
-	if is_me:
-		hud.energy.show_for()
 	if change.do == "eaten" and change.maker != "":
 		var item := Things.some(change.item, 1).trim_prefix("1 ")
 		if is_me:
@@ -1912,16 +1927,24 @@ func _heard_unlock(change: Dictionary) -> void:
 			around.news.say("There's room for %d on staff now" % Staff.most(Session.state), 6.0)
 
 
-# A deed reached a tier, and everyone's told what it paid each of them.
+# A deed reached a tier, and everyone's told what it paid the stop.
 func _heard_tiers(change: Dictionary) -> void:
 	var deeds: Array = change.tiers.keys()
-	var paid := "everyone gets %d point%s" % [change.paid, "" if change.paid == 1 else "s"]
+	var paid := "%d point%s to spend in Research" % [change.paid, "" if change.paid == 1 else "s"]
 	if deeds.size() == 1:
 		var tiers: Array = Unlocks.TIERS.get(deeds[0], ["", []])[1]
 		var at: int = clampi(change.tiers[deeds[0]], 1, maxi(tiers.size(), 1))
 		around.news.say("%s: %s" % [Unlocks.asks(Session.state, [deeds[0], tiers[at - 1]]) if not tiers.is_empty() else deeds[0], paid], 6.0)
 	else:
 		around.news.say("%d deeds done: %s" % [deeds.size(), paid], 6.0)
+
+
+# Someone else has put points in or taken them out. Research done says it by itself.
+func _heard_chip(change: Dictionary) -> void:
+	if change.by == Session.me or Session.state.nodes.has(change.node) or Unlocks.chipped_in(Session.state, change.node) >= Unlocks.cost(change.node):
+		return
+	var many := absi(change.many)
+	around.news.say((PUT_IN if change.many > 0 else TOOK_OUT) % [change.by, many, "" if many == 1 else "s", Unlocks.node_name(change.node)], 5.0)
 
 
 func _on_changed(change: Dictionary) -> void:
@@ -1957,8 +1980,11 @@ func _on_changed(change: Dictionary) -> void:
 		around.news.say("%s cancelled %s" % [change.by, "a plan of yours" if many == 1 else "%d of your plans" % many], 4.0)
 	if change.do == "tiers":
 		_heard_tiers(change)
-	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "seen", "share", "crew_days"] or change.do == "mine" and change.field == "heard":
+	if change.do == "chip":
+		_heard_chip(change)
+	if change.do in ["deeds", "build", "piece", "unlock", "tiers", "chip", "points", "seen", "crew_days"] or change.do == "mine" and change.field == "heard":
 		tray.deeds_changed()
+		_alerts_are_old = true
 	# Only what the selection card reads: what can take away what's picked out, moves, and me, for reach.
 	if change.do in Hands.TAKES_AWAY or change.do == "person" and change.get("name") == Session.me:
 		_card_is_old = true
@@ -2013,7 +2039,7 @@ func _on_changed(change: Dictionary) -> void:
 				if change.by != Session.me or not change.does in Farming.DIGS:
 					folks.reach_for(change.by)
 				if change.by == Session.me:
-					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5, true, change.get("grades", {}))
+					_float_goods(change.gives, Vector2(change.cell) + Vector2.ONE * 0.5, change.by, true, change.get("grades", {}))
 			# A row watered, or a can filled or poured out. The ground and the tank have their own changes.
 			"watered", "poured":
 				folks.reach_for(change.by)
@@ -2145,10 +2171,10 @@ func _on_changed(change: Dictionary) -> void:
 				else:
 					_houses.change()
 					folks.reach_for(change.by)
-					_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5)
+					_float_goods(change.gives, Vector2(change.at) + Vector2.ONE * 0.5, change.by)
 			"piece_removed":
 				folks.reach_for(change.by)
-				_float_goods(change.gives, Edges.middle(change.at))
+				_float_goods(change.gives, Edges.middle(change.at), change.by)
 			"person":
 				folks.change(change.name)
 			# Whatever was kept under the old name goes. The next change about them shows them again.
@@ -2179,7 +2205,7 @@ func _on_changed(change: Dictionary) -> void:
 				folks.reach_for(change.by)
 				# Whoever put it in hears how it went too.
 				if change.did == "take" and Session.me in [change.by, change.get("in_by", "")]:
-					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at)
+					_overlay.float_up(change.item, "+%d%s" % [change.many, Trades.after(change.get("grade", 0))], change.at, -1, true, change.by == Session.me)
 			"milled":
 				folks.reach_for(change.by)
 				if panel is MillStrip and change.id == panel.id and change.by == Session.me:
@@ -2190,7 +2216,7 @@ func _on_changed(change: Dictionary) -> void:
 			"scrapped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
-					_overlay.float_up(change.item, "+%d" % change.many, change.at)
+					_overlay.float_up(change.item, "+%d" % change.many, change.at, -1, true, true)
 					if panel is ScrapStrip and change.id == panel.id:
 						panel.scrapped(change.n, change.many)
 			"furnace":
@@ -2202,7 +2228,7 @@ func _on_changed(change: Dictionary) -> void:
 						_overlay.float_up(change.item, whose, change.at)
 				if change.by == Session.me:
 					if change.did in ["take", "break"]:
-						_overlay.float_up(change.item, "+%d" % change.many, change.at)
+						_overlay.float_up(change.item, "+%d" % change.many, change.at, -1, true, true)
 					if panel is FurnaceStrip and change.id == panel.id:
 						panel.worked(change.did, change.many)
 					if change.did == "break":
@@ -2222,7 +2248,7 @@ func _on_changed(change: Dictionary) -> void:
 			"shaped":
 				folks.reach_for(change.by)
 				if change.by == Session.me:
-					_overlay.float_up(change.item, "+%d" % change.many, change.at)
+					_overlay.float_up(change.item, "+%d" % change.many, change.at, -1, true, true)
 					if panel is PrepStrip and change.id == panel.id:
 						panel.pastry_made(change.item, change.many)
 			"found_pastry":
@@ -2310,7 +2336,7 @@ func _on_changed(change: Dictionary) -> void:
 					around.news.say("%s emptied the %s: $%d" % [change.by, Things.BUILDS[change.what].name.to_lower(), change.money], 5.0)
 			"removed":
 				folks.reach_for(change.by)
-				_float_goods(change.gives, Plot.middle_of(change))
+				_float_goods(change.gives, Plot.middle_of(change), change.by)
 			"morning":
 				hud.energy.forget()
 				close_panel()
@@ -2360,7 +2386,7 @@ func _heard_farmer(change: Dictionary) -> void:
 		around.news.say(FARMER_HERE % Names.first_of(change.name), 7.0, News.INFO)
 	if change.has("gives"):
 		if is_at_stop():
-			_float_goods(change.gives, _spot_of(change.by))
+			_float_goods(change.gives, _spot_of(change.by), change.by)
 		around.news.say(FARMER_GAVE % ["The farmer", "you" if change.by == Session.me else change.by, Things.names(change.gives.keys().map(func(item): return Things.some(item, change.gives[item])))], 7.0)
 
 
@@ -2446,7 +2472,7 @@ func _show_hit(hit: Dictionary) -> void:
 	_wild.chips(hit.cell, hit.what)
 	if hit.by == Session.me:
 		for one in floats_of(hit):
-			_overlay.float_up(one[0], "+%d" % one[1], one[2], one[3])
+			_overlay.float_up(one[0], "+%d" % one[1], one[2], one[3], true, one[2] == Vector2(hit.cell) + Vector2.ONE * 0.5)
 
 
 # What floats up when something's cut down: [[item, many, from, step]]. What went in my hands rises from where it stood, and
@@ -2472,17 +2498,17 @@ func _show_made(made: Dictionary) -> void:
 	if made.who is int and Session.state.builds.has(made.who):
 		_overlay.float_up(made.item, "+%d" % made.many, Plot.middle_of(Session.state.builds[made.who]))
 	elif made.who is String and made.who == Session.me:
-		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop())
+		_overlay.float_up(made.item, "+%d" % made.many, folks.spot, -1, is_at_stop(), true)
 	if made.is_last and made.by == Session.me and made.who is int:
 		var ready: int = Session.state.work.get(made.who, {}).get("ready", {}).get(made.item, 0)
 		around.news.say("Your %s %s" % [Things.ITEMS[made.item].name.to_lower(), "are at the workbench. There's no storage for them" if ready > 0 else "are in storage"], 4.0, News.WARNING if ready > 0 else News.INFO)
 
 
 # grades is {how good: how many} when it's all one item and there's more to say than how many.
-func _float_goods(gives: Dictionary, at: Vector2, is_stop := true, grades := {}) -> void:
+func _float_goods(gives: Dictionary, at: Vector2, by: String, is_stop := true, grades := {}) -> void:
 	for item in gives:
 		for grade: int in grades if not grades.is_empty() else {0: gives[item]}:
-			_overlay.float_up(item, "+%d%s" % [grades.get(grade, gives[item]), Trades.after(grade)], at, -1, is_stop)
+			_overlay.float_up(item, "+%d%s" % [grades.get(grade, gives[item]), Trades.after(grade)], at, -1, is_stop, by == Session.me)
 
 
 func _spot_of(player: String) -> Vector2:
