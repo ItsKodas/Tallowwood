@@ -10,8 +10,8 @@ what she says.
 Nadine drives blueberries up from Coffs Harbour and sweet potatoes home from Bundaberg. The motorway's quicker. She takes the old road
 because she's looking for a good feed.
 
-She keeps a fat little notebook of every good feed on the run. The front half is in Wilf's writing. Wilf taught her to drive, gave her
-the book with the keys, and now runs the company from a desk. Most of the pages are crossed out, because the motorway went round those
+She keeps a fat little notebook of every good feed on the run. The front half is in Wilf's writing. Wilf taught her to drive. Nine years
+ago Wilf got a desk and the company to run, and she got the book. Most of the pages are crossed out, because the motorway went round those
 places and they shut.
 
 Your stop goes in, in pencil. Then her old truck's gearbox starts to go, and Wilf offers her a new truck. It comes with a run that never
@@ -30,7 +30,7 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 ## Who she is
 
 - Somewhere past fifty, dry, and fussy about food. She's kind in a sideways way, and doesn't say a thing is good unless it is.
-- She drives a semi called **Duchess**, thirty-one years old. Teal, if the truck can be given its own colour.
+- She drives a semi called **Duchess**, thirty-one years old.
 - She's always Nadine, with the same face and clothes in every save.
 - **Wilf** is only talked about, and never turns up.
 
@@ -40,14 +40,21 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 
 - **When she first comes:** from the fourth day, once there's food on sale that one of you made or grew. An old save past that gets her
   soon after it's opened. She never comes to a stop that sells no food.
-- **She takes the place of a semi** that was coming anyway, so she doesn't change what the stop earns. She doesn't use up one of the
-  places for people who come back, and never drifts off.
-- **She's back one to three days later,** like the others. On a visit with no new step, she says one of her between-visits lines.
-- **A step happens when someone talks to her.** She marks it with a small sign over her head and stays longer than most. If nobody
-  gets to her, nothing's lost: it's there next visit.
+- **She takes the place of the next customer who'd have bought something,** whatever they were driving, so she doesn't change what the
+  stop earns. She buys what they'd have bought, a meal included. She doesn't use up one of the places for people who come back, and
+  never drifts off.
+- **A step happens when someone talks to her.** She has a small mark over her head and stays longer than most. You can talk to her
+  standing by Duchess, so a stop with no seats works too. If nobody gets to her, nothing's lost: she's back one to three days later
+  with the same thing to say.
+- **After a step she's away until the next real day,** so she never turns up in between having forgotten what she just told you.
 - **One of you talks, and anyone near hears it,** as with travellers now.
-- **She buys something first,** so there's something to talk about. Visits 2 and 4 need it to be something one of you made or grew.
-- **The last visit waits** for half of whoever's been on lately to be on together, or a real week. Solo it doesn't wait.
+- **She buys something first,** so there's something to talk about. Visits 2 and 4 need it to be something one of you made or grew. If
+  it hasn't been twice running, she takes what your staff made and names them, so the story can't stall.
+- **If what she had is two people's work,** she names one, picked the way drivers pick now.
+- **The last visit waits** for half of whoever's been on lately to be on together, or a real week. Solo it doesn't wait. Until then she
+  still calls in, and says Wilf's still thinking.
+- **For the last visit, everyone on is told she's here,** wherever they are. She holds off for up to a real minute, or until everyone's
+  near, so nobody sets it off while the rest are walking over. Then she stays for a good while.
 - **She never says** what day, month or season it is, what the weather's doing, or which way she's headed, so nothing she says can be
   wrong. Everything she names about your stop is something she's really had there.
 
@@ -58,6 +65,7 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 | {me} | Whoever's talking to her |
 | {place} | What you've called the stop, or "this place" |
 | {maker} | Whoever made or grew what she had. When that's the one talking, she says the "yours" line instead |
+| {someone} | Whoever served her, or else built the nearest seat. She leaves that line out if there's nobody, or it's {maker} |
 | {teller} | Whoever she told a step to |
 
 ## The six visits
@@ -66,7 +74,7 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 
 ### 1. The notebook
 
-> **N** *(plain)*: Don't get up. I'm only writing something down.
+> **N** *(plain)*: Hang on. I'm only writing something down.
 >
 > → **You** *(thinking)*: What are you writing?
 > **N** *(plain)*: Whether I'd pull in here again.
@@ -78,7 +86,7 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 >
 > **N** *(happy)*: Nadine. The truck's Duchess. She's thirty-one and she hates hills.
 > **You** *(happy)*: {me}. What are you carrying?
-> **N** *(sad)*: Blueberries. Eleven tonnes, and I'm not allowed one.
+> **N** *(sad)*: Blueberries. A whole truck of them, and I'm not allowed one.
 > **N** *(plain)*: Blueberries up, sweet potatoes home. The motorway's an hour quicker.
 > **You** *(thinking)*: So why come this way?
 > **N** *(thinking)*: I'm looking for a good feed. I'll let you know.
@@ -91,22 +99,24 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 >
 > → **You** *(thinking)*: Why's so much of it crossed out?
 > **N** *(sad)*: Shut. The motorway went round them, and that was that.
-> **N** *(plain)*: Eleven places on this page. Two still have the lights on.
+> **N** *(plain)*: Fourteen places on this page. Two still have the lights on.
 >
 > → **You** *(cheeky)*: That's not all your writing.
 > **N** *(happy)*: Sharp eyes. The front half's Wilf's.
 >
-> **N** *(happy)*: Wilf taught me to drive. Gave me the keys and this book on the same day.
+> **N** *(happy)*: Wilf taught me to drive. Nine years ago Wilf got a desk, and I got the book.
 > **N** *(thinking)*: "Write down the good ones," Wilf said. "The road won't do it for you."
 > **N** *(plain)*: Now, I need a name. Who do I put down for what I had?
 >
-> *If someone else made it*
+> *If it's someone else's*
 > **You** *(happy)*: That was {maker}.
 > **N** *(thinking)*: {maker}. Right. Tell {maker} I came an hour out of my way.
 >
 > *If it's yours*
 > **You** *(happy)*: That was me.
 > **N** *(cheeky)*: Was it? Then I came an hour out of my way for you, {me}. Don't let it go to your head.
+>
+> **N** *(plain)*: And {someone} looked after me. That goes in too. *(or "And you looked after me, {me}.")*
 
 ### 3. Third gear
 
@@ -122,8 +132,8 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 > **N** *(cheeky)*: Like me before breakfast.
 > **You** *(thinking)*: Can it be fixed?
 > **N** *(plain)*: Anything can be fixed. Wilf says it'd cost more than Duchess is worth.
-> **You** *(surprised)*: Wilf from the book?
-> **N** *(plain)*: Wilf runs the company now. Sits at a desk. There's a plant on it.
+> **You** *(thinking)*: Who's Wilf again?
+> **N** *(plain)*: Taught me to drive. Runs the company now. There's a plant on the desk.
 > **N** *(thinking)*: There's a new truck going, if I want it. Picks its own gears. The seat heats up.
 >
 > → **You** *(happy)*: That sounds pretty good.
@@ -148,19 +158,20 @@ The truck gets its gearbox, Nadine keeps the road, and you go in the book in pen
 > → **You** *(thinking)*: What do you want to do?
 > **N** *(thinking)*: I want the warm seat and the old road. Nobody's selling those together.
 >
-> **N** *(plain)*: Thing is, Wilf wrote half this book, and hasn't opened it in nine years.
-> **N** *(plain)*: It's all sandwiches at the desk now. The sort that come in a triangle.
-> **N** *(cheeky)*: So I'm taking Wilf something from here. No speech. I'll just put it down next to the plant.
+> **N** *(plain)*: Thing is, Wilf wrote half this book. Hasn't opened it since the desk.
+> **N** *(plain)*: It's all servo sandwiches at that desk now. The plastic triangle sort.
+> **N** *(cheeky)*: So I got a second one of these for Wilf. No speech. I'll just put it down next to the plant.
 >
-> *If someone else made it*
-> **You** *(happy)*: Is that what {maker} made?
+> *If it's someone else's*
+> **You** *(happy)*: Is that {maker}'s?
 > **N** *(happy)*: It is. If that doesn't do it, nothing will.
 >
 > *If it's yours*
 > **You** *(surprised)*: That's mine. You're taking Wilf mine?
 > **N** *(happy)*: I am. If that doesn't do it, nothing will.
 
-What she takes is remembered: what it was, whose, and whether it was Plain, Good or Ripper.
+What she takes is remembered: what it was, whose, and whether it was Plain, Good or Ripper. She never takes wheat or flour. If she had
+more than one of something, it's "some of these for Wilf".
 
 ### 5. Wilf shuts the door
 
@@ -171,16 +182,17 @@ What she takes is remembered: what it was, whose, and whether it was Plain, Good
 > *Ripper*: **N** *(happy)*: Half an hour, that door was shut. The phone rang twice and Wilf let it.
 > *Good*: **N** *(happy)*: Ten minutes, that door was shut. Wilf never stops for ten minutes.
 > *Plain*: **N** *(happy)*: Then it opened, and Wilf said, "That's honest, that is." From Wilf, that's a speech.
-> *Something you'd cook first, such as a pumpkin*: **N** *(laugh)*: Took it home and cooked it. Rang me at nine at night to tell me how.
+> *Hot chips, before any of those*: **N** *(laugh)*: Stone cold by then, too. Wilf ate every one.
+> *Something you'd cook first, such as a pumpkin, instead of those*: **N** *(laugh)*: Next morning Wilf was in early, to tell me how it got cooked.
 >
 > **N** *(surprised)*: And then Wilf asked for the book.
 > **N** *(happy)*: Read the front half standing up. Laughed at some. Went quiet at others.
 >
-> *If someone else made it*
-> **N** *(happy)*: Then it was, "Who made this?" I said {maker}. And Wilf wrote it down.
+> *If it's someone else's*
+> **N** *(happy)*: Then it was, "Whose is this?" I said {maker}'s. And Wilf wrote it down.
 >
 > *If it's yours*
-> **N** *(happy)*: Then it was, "Who made this?" I said {me}. And Wilf wrote it down.
+> **N** *(happy)*: Then it was, "Whose is this?" I gave Wilf your name, {me}. And Wilf wrote it down.
 >
 > **N** *(thinking)*: First thing Wilf's put in that book in nine years.
 >
@@ -195,23 +207,25 @@ What she takes is remembered: what it was, whose, and whether it was Plain, Good
 
 ### 6. In pen
 
-> **N** *(happy)*: Hear that?
-> **You** *(thinking)*: Hear what?
-> **N** *(laugh)*: Nothing! That's third gear. That's what it's meant to sound like.
+> **N** *(happy)*: Did you hear me pull in?
+> **You** *(surprised)*: No.
+> **N** *(laugh)*: No! That's third gear. That's what it's meant to sound like.
 > **N** *(happy)*: New gearbox. Wilf signed for it. Said a truck that knows the way is worth keeping.
 > **You** *(surprised)*: So you're staying on the old road?
 > **N** *(happy)*: Every run. And there's this. Go on, have a look. It's in pen.
 
-The page opens on the screen of everyone who's near, in her handwriting:
+The page opens for everyone near, in her handwriting. Anyone else who's on gets a nudge to open it when they're ready, so it never
+covers the screen of someone down the mine:
 
 > **{place}**
 > *An hour out of the way. Worth it.*
 >
-> **Jo.** Pies. Ask for them.
+> **Jo.** Pies. Ask for them. *(this line's in Wilf's writing, as it was Jo's that Wilf had)*
 > **Sam.** Grew the tomatoes. You can tell.
 > **Priya.** Knows what you want before you do.
 > **Tom.** Built the seat. Sit in it.
-> **Alex.** Haven't met properly. Next time.
+> **Mai.** Goes down that mine. Comes back up, so far.
+> **Alex.** One of this lot. That'll do me.
 >
 > *And at the bottom, in different writing:*
 > *Nadine's right. Save me a seat. W.*
@@ -222,70 +236,68 @@ The page opens on the screen of everyone who's near, in her handwriting:
 > → **You** *(happy)*: Tell Wilf there's always a seat.
 > **N** *(happy)*: I will. Wilf'll say it's too far. Then Wilf'll ask what's on.
 >
-> **N** *(plain)*: Right. Those sweet potatoes won't drive themselves.
+> **N** *(plain)*: Right. We're off to find a hill.
 > **N** *(happy)*: See you next time, {me}.
 
-**Who's on the page:** everyone who's played in the last 14 real days, so up to ten names, on or not. Each gets one line, for what she
-knows them for most: made, baked, grew, served or built. Everyone's line is as good as everyone else's, and it never says who she likes
-best. Whoever she hasn't met gets "Haven't met properly. Next time", and their real line once she has. After this you can ask to see the page
-whenever she's in.
+**Who's on the page:** everyone who's played in the last 14 real days, on or not. Anyone who joins later, or comes back after a long
+while, is added before they're shown it. Each gets one line, for what they do most here, with two or three to pick from for each so two
+cooks don't get the same. "One of this lot" is for someone new, and changes once there's something to say. It never says who she likes
+best. After this you can ask to see the page whenever she's in.
 
 ## If you missed one
 
-The first time she sees you after a step you weren't near for, she fills you in. You only get the latest one.
+The first time she sees you after a step you weren't near for, she fills you in, before any new step. You only get the latest one, so each
+says enough by itself.
 
 | You missed | She says |
 |---|---|
 | 1 | Did {teller} tell you about the book? I write down every good feed on the run. You lot are on trial. |
-| 2 | Did {teller} tell you? This place is in the book. In pencil, mind. |
-| 3 | Did {teller} tell you about the gearbox? That noise is Duchess. There's a new truck going, if I want it. |
-| 4 | Did {teller} tell you? The new truck never leaves the motorway. So I'm taking Wilf a feed from here. |
-| 5 | Did {teller} tell you? Wilf ate it, then wrote in the book. First time in nine years. |
-| 6 | Did {teller} show you the page? You're on it. Here. |
+| 2 | Did {teller} tell you? This place is in my book of good feeds. In pencil, mind. |
+| 3 | Did {teller} tell you about the gearbox? That noise is Duchess, my truck. Wilf's offered me a new one. Wilf's the boss, and taught me to drive. |
+| 4 | Did {teller} tell you? The new truck never leaves the motorway. So I'm taking Wilf, my boss, a feed from here. |
+| 5 | Did {teller} tell you? Wilf, my boss, had some of your lot's food, then wrote in my book. First time in nine years. |
+| 6 | Did {teller} show you the page? Here. This place is in my book, in pen. |
 
-The last one opens the page, so everyone gets to see it, whenever they're next on. If nobody's left to name, each starts at the second
-sentence.
+The last one opens the page, so everyone gets to see it, whenever they're next on. If there's nobody left to name, or it was you who asked
+last time, each starts at the second sentence.
 
 **For someone who's away.** The card you get when you join can carry one of these, from the visit it belongs to:
 
-- 2, if they made it: "Tell {maker} I came an hour out of my way."
-- 4, if they made it: "Tell {maker} I'm taking Wilf one of theirs."
-- 5, if they made it: "Tell {maker} Wilf wrote their name down."
+- 5, if it was theirs: "Tell {maker} Wilf wrote their name down."
 - 6, for everyone away: "They're in the book. In pen."
 
 ## Between visits
 
-One line as she buys or sits, picked so none comes twice in a row.
+She's only here without something new to tell when a step's waiting, or once the story's done. Then it's one line as she buys, picked so
+none comes twice in a row.
 
 **Any time**
 
 - Don't mind me. I'm only here to be fussy.
-- Eleven tonnes of blueberries and I had toast for breakfast.
 - I've eaten at every servo on the motorway. That's why I'm here.
 - The radio's stuck on one station. I know a lot about tractors now.
 - Duchess says g'day. She'd come in, but she's shy.
 
-**While she's in pencil** (after 2, until 6)
+**Waiting for the last visit**
 
-- Still pencil. I've got a rubber and I'm not afraid to use it.
-- Wilf used to give marks out of ten. Nobody ever got ten.
-
-**While the gearbox is going** (after 3, until 6)
-
-- I park facing out now. Saves asking her for reverse.
-- Third gear sends its apologies.
+- Wilf's still thinking. The plant's worried.
+- No news. Wilf went for a walk. Wilf doesn't walk.
+- Came the whole way in fourth. Don't tell Wilf.
+- Ask me when there's more of you about. *(not solo)*
 
 **Afterwards**
 
 - Still in pen. I checked.
 - Wilf asked what I had. I read it out twice.
 - Third gear's gone so quiet I miss it.
+- Wilf's bought a second plant. I think it's going well.
+- Wilf used to give marks out of ten. Nobody ever got ten.
 - I've been telling people about you. Not everyone. The good ones.
 
 The last of those is where her big night can start, once big nights are built: "I've got a few mates coming through. Reckon you'd feed us?"
 
 **In The Tallowwood Times,** the morning after the sixth: **TRUCKIE'S BOOK GETS A PAGE.** "A truckie's notebook of good feeds has a new
-page in it, and it's in pen. The last one in pen was nine years ago. The council has asked if it can be in the book too. It can't."
+page in it, for {place}, and it's in pen. The council has asked if it can be in the book too. It can't."
 
 ## What it keeps clear of
 
@@ -303,12 +315,31 @@ page in it, and it's in pen. The last one in pen was nine years ago. The council
   job for a later trade.
 - **Losing her if you didn't do enough.** It'd punish whoever wasn't on.
 
+## What a reviewer found
+
+A fresh reviewer read the first draft with the approved design and the code beside it. They thought the story was good and nobody could be
+left behind by it, once these were fixed:
+
+- She could have turned up several times in one evening having forgotten what she'd just said. Now she's away until the next real day.
+- At a stop with no seats, nobody could have talked to her.
+- Friends who were on, but in the mine or in town, would have missed the ending.
+- The page said "Haven't met properly" about anyone who doesn't play much. Miners had no line at all.
+- Catch-up lines never said who Wilf is.
+- "Did you hear that?" about a truck that's already parked. It now answers the third visit.
+- Lines that were wrong for a pumpkin, for chips, for a sandwich or for something staff made.
+
+**Still thin:** servers and builders get one mention before the last page, and miners none. On your own, the page has one name on it.
+Nearest thing elsewhere is *Ratatouille*'s critic, won over by one plate. The reviewer knew of no close copy in a game.
+
 ## For whoever builds it
 
 - Another session is changing how people choose what to say, so start once that's in main.
-- A semi's driver can buy off a shelf now, but only orders a meal when a menu board tempts them. A stop that sells nothing but meals needs
-  Nadine to be able to order one.
-- She needs room for a semi. If there's none, she drives by, and comes back sooner than usual.
-- The sign over her head, the page and a truck in its own colour are the only new things to draw.
+- Today you can only talk to someone who's sitting. She has to be able to chat standing by her truck.
+- Today only drivers of cars and utes come for a meal. She has to be able to order one.
+- She needs room for a semi. If there's none, she drives by, and tries again the next day.
+- New to draw: the mark over her head, and the page, with two sorts of handwriting in pixel text. New to hear: a grinding gear as she pulls
+  in, from the third visit until the last.
+- Whoever made what Wilf had, and whoever she told each step to, are kept by their id, so they need moving when a player's id changes.
+- Keep her out of swapping numbers, being hired and the everyday thank-you lines.
 - Words like "Pies" on the page come from what she's had, as the Trades app lists it. All the lines need a look with one thing, many
   things, and things that don't count, like bread.
