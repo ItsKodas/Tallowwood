@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 # The trailer's words, over everything: one line at a time, low on the screen in the game's own pixel letters on a soft dark
-# band, and the end card, the TALLOWWOOD wordmark and two lines under it. Nothing moves on its own: the runner steps it, so it
+# band, the black it opens from, and the end card, the TALLOWWOOD wordmark and two lines under it. Nothing moves on its own: the runner steps it, so it
 # keeps to the frames' time.
 
 const Cut := preload("res://tools/trailer/cut.gd")
@@ -39,6 +39,7 @@ var _mark := TextureRect.new()
 var _last: Array[PixelLabel] = []
 # Behind the end card, as the shot lines have theirs, so it reads over the fire and the string lights.
 var _card_band := TextureRect.new()
+var _black := ColorRect.new()
 
 
 func _init() -> void:
@@ -81,8 +82,19 @@ func _init() -> void:
 		one.is_edged = true
 		all.add_child(one)
 		_last.append(one)
+	_black.color = Color.BLACK
+	_black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_black.visible = false
+	all.add_child(_black)
 	_apply()
 	_card(-1.0)
+
+
+# Black over everything, from 0, none, to 1.
+func black(much: float) -> void:
+	_black.color.a = much
+	_black.visible = much > 0.0
 
 
 # The line fades in over FADE, holds, and has faded out by `length` seconds. An empty one shows nothing.

@@ -22,6 +22,8 @@ const SCENES := "res://tools/trailer/scenes/%s.gd"
 const LAND := 7
 # Seconds of the song past the furthest the trailer plays, so it never runs off its end.
 const SONG_SPARE := 0.2
+# The song's own way out, so the opening can muffle it and nothing else.
+const SONG_BUS := "Trailer song"
 
 # Read from the command line in _ready unless set before then: {from, only, cut_only}, and silent for tests (no song).
 var options := {}
@@ -37,6 +39,7 @@ var _scene: RefCounted = null
 var _from := Vector2.ZERO
 var _drift := Vector2.ZERO
 var _players: Array[AudioStreamPlayer] = []
+var _muffle := AudioEffectLowPassFilter.new()
 var _is_done := false
 var _errors: ErrorCatcher = null
 
@@ -170,6 +173,7 @@ func _film(index: int, into: float) -> void:
 func _sound() -> void:
 	if _players.is_empty():
 		return
+	_put_band(clock)
 	var loud := Cut.volumes(clock, Shots.length())
 	for i in _players.size():
 		var player := _players[i]
@@ -180,23 +184,36 @@ func _sound() -> void:
 			player.play(at)
 
 
+# How far off the band sounds. Once it's all there, nothing's done to the song.
+func _put_band(at: float) -> void:
+	var bus := AudioServer.get_bus_index(SONG_BUS)
+	_muffle.cutoff_hz = Cut.muffled_at(at)
+	AudioServer.set_bus_effect_enabled(bus, 0, Cut.nearness(at) < 1.0)
+	AudioServer.set_bus_volume_db(bus, maxf(linear_to_db(Cut.distance_volume(at)), Volume.SILENT_DB))
+
+
 func _load_song() -> void:
 	var path := Cut.song()
 	var problem := song_problem(path)
 	if problem != "":
 		_fail(problem)
 		return
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, SONG_BUS)
+	_muffle.db = AudioEffectFilter.FILTER_24DB
+	AudioServer.add_bus_effect(AudioServer.bus_count - 1, _muffle)
 	var song := AudioStreamWAV.load_from_file(path)
 	for i in Cut.ahead().size():
 		var player := AudioStreamPlayer.new()
 		player.stream = song
+		player.bus = SONG_BUS
 		add_child(player)
 		_players.append(player)
 
 
 # How far into the song the trailer gets, at the end of the second piece, plus a little to spare.
 static func song_needed() -> float:
-	return Cut.ahead()[1] + Shots.length() + SONG_SPARE
+	return Cut.ahead()[-1] + Shots.length() + SONG_SPARE
 
 
 # What's wrong with the song at path for the trailer, in words, or "" if nothing.

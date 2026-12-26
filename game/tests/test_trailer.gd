@@ -43,16 +43,18 @@ func test_join_is_on_the_cut(t):
 
 
 func test_joins_are_on_bar_lines(t):
-	for song_time in [Cut.FIRST_FROM, Cut.FIRST_END, Cut.SECOND_FROM]:
+	for song_time in [Cut.FIRST_FROM + Cut.lands(), Cut.FIRST_END, Cut.SECOND_FROM]:
 		var off: float = fposmod(song_time - Cut.FIRST_BEAT, Cut.bar())
 		t.ok(minf(off, Cut.bar() - off) < 0.001, "%s is %s off a bar line" % [song_time, off])
 
 
 # The song's loud, quiet and loudest parts are on the shots they're for.
 func test_shots_are_where_the_song_changes(t):
-	t.ok(absf(_start_of(_named("bush")) - 4.0 * Cut.BAR) < 0.001, "the song stops dead on the bush")
-	t.ok(absf(_start_of(_named("sundown")) - 19.0 * Cut.BAR) < 0.001, "it takes its breath on the sundown")
-	t.ok(absf(_start_of(_named("rush_in")) - 20.0 * Cut.BAR) < 0.001, "and it's loudest for the rush")
+	var lands := Cut.lands()
+	t.ok(absf(_start_of(_named("kitchen")) - lands) < 0.001, "the full band comes in on the kitchen")
+	t.ok(absf(_start_of(_named("bush")) - lands - 4.0 * Cut.BAR) < 0.001, "the song stops dead on the bush")
+	t.ok(absf(_start_of(_named("sundown")) - lands - 19.0 * Cut.BAR) < 0.001, "it takes its breath on the sundown")
+	t.ok(absf(_start_of(_named("rush_in")) - lands - 20.0 * Cut.BAR) < 0.001, "and it's loudest for the rush")
 
 
 func test_volumes(t):
@@ -61,6 +63,8 @@ func test_volumes(t):
 	t.eq(Cut.volumes(Cut.join() - Cut.CROSSFADE, length), [1.0, 0.0] as Array[float], "and up to the join")
 	t.ok(Cut.volumes(Cut.join(), length)[1] > 0.999, "the second at full on the bar line")
 	t.eq(Cut.volumes(length, length), [0.0, 0.0] as Array[float], "faded out by the end")
+	t.eq(Cut.distance_volume(Cut.lands()), 1.0, "the band's all there where it lands")
+	t.eq(Cut.nearness(Cut.lands()), 1.0, "with nothing muffled")
 	t.ok(absf(Cut.join() + Cut.ahead()[1] - Cut.SECOND_FROM) < 0.001, "the second piece is at its start at the join")
 	t.ok(absf(Cut.join() + Cut.ahead()[0] - Cut.FIRST_END) < 0.001, "the first is at its end there")
 	var at := 0.0
@@ -458,13 +462,31 @@ func test_line_gone_before_the_card(t):
 	t.ok(_shot("fire").reads < card, "the line reads for %s bars, and the card's at %s" % [_shot("fire").reads, card])
 
 
+func test_opening_scene(t):
+	var made: Array = await _scene_stage("highway")
+	var stage = made[0]
+	var title: TitleView = stage.main.title
+	t.ok(title.visible and not stage.main.around.screen.visible, "the title's picture, without its buttons")
+	t.eq(title._sign.modulate.a, 0.0, "no name yet")
+	stage.words = Words.new()
+	_tree().root.add_child(stage.words)
+	made[1].step(stage, 0.0, 1.0)
+	t.eq(stage.words._black.color.a, 1.0, "out of black")
+	_play(stage, made[1], "highway")
+	t.ok(not stage.words._black.visible, "and clear of it")
+	stage.words.free()
+	t.ok(title._sign.modulate.a >= 0.999, "the name's up by the end")
+	_close(stage)
+
+
 # The game never moves a shot's camera: everywhere the runner puts it, over the whole shot, is somewhere the game leaves it be, and
 # it's at the shot's turn from the first frame.
 # The camera is the host player's spot, and the game pushes a player out of a wall or furniture a few pixels a frame. That
 # shows as a jump when the push starts or stops, and on a shot's first frame, which the game hasn't stepped yet. At the stop
 # stage.let_camera_through sees to it, so it's the town and the mine this really checks.
 func test_cameras_stand_clear_to_the_stall(t):
-	await _check_cameras(t, 0, _named("stall"))
+	# The opening is the title's picture, with no camera of its own.
+	await _check_cameras(t, _named("kitchen"), _named("stall"))
 
 
 func test_cameras_stand_clear_to_the_rush(t):
