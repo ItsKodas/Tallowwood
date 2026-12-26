@@ -119,10 +119,11 @@ static func is_solo(state: Dictionary) -> bool:
 	return lately(state).size() <= 1
 
 
-# Whether at least half of who's been on lately are on now.
+# Whether at least half of who's been on lately are on now, and never only one of them: half of two is nobody to hear it with.
 static func are_half_on(state: Dictionary, on: Array) -> bool:
 	var all := lately(state)
-	return all.filter(func(player): return player in on).size() * 2 >= all.size()
+	var here := all.filter(func(player): return player in on).size()
+	return here * 2 >= all.size() and here >= mini(all.size(), 2)
 
 
 # Whether the last step can be told with these players on.
@@ -217,11 +218,12 @@ static func does_most(state: Dictionary, player: String) -> Dictionary:
 	return {"kind": "builder" if has_built(state, player) >= BUILT_PLENTY else "one", "item": ""}
 
 
-# How many builds and pieces that are still here a player put up.
+# How many finished builds and pieces that are still here a player put up.
 static func has_built(state: Dictionary, player: String) -> int:
 	var names := {}
 	for build: Dictionary in state.builds.values():
-		names[build.get("by", "")] = names.get(build.get("by", ""), 0) + 1
+		if build.get("left", 0) <= 0:
+			names[build.get("by", "")] = names.get(build.get("by", ""), 0) + 1
 	for pieces: Dictionary in [state.get("floors", {}), state.get("walls", {})]:
 		for piece: Dictionary in pieces.values():
 			names[piece.get("built", "")] = names.get(piece.get("built", ""), 0) + 1

@@ -645,10 +645,7 @@ func _think_about_eating(vehicle: Dictionary) -> void:
 			vehicle.erase("for_sign")
 		else:
 			ids = has_it
-	var best := 0
-	for id: int in ids:
-		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
-			best = id
+	var best := _shortest(ids)
 	if best == 0:
 		# Nothing for them, and they've made up their mind.
 		if not _settles_for_pastry(vehicle):
@@ -3055,6 +3052,15 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float, in
 	return between >= needs - 0.001
 
 
+# Whichever of these counters has the fewest waiting, or 0 for none of them.
+func _shortest(ids: Array) -> int:
+	var best := 0
+	for id: int in ids:
+		if best == 0 or _in_queue(id).size() < _in_queue(best).size():
+			best = id
+	return best
+
+
 # Whether there'd be somewhere to pull over for these goods or dishes if this were one of that kind. The hungry park by the counter they'd pick.
 func has_room_for(vehicle: Dictionary, kind: String, items: Array) -> bool:
 	var sign: Variant = _sign_ahead(vehicle, false)
@@ -3065,10 +3071,15 @@ func has_room_for(vehicle: Dictionary, kind: String, items: Array) -> bool:
 		return not places_for(as_one, _target(items, sign), sign).is_empty()
 	var counters := _open_counters()
 	var ids := counters.keys().filter(func(id): return items.any(func(dish): return dish in counters[id]))
-	if ids.is_empty():
+	ids.sort()
+	if vehicle.has("for_sign"):
+		var has_it := ids.filter(func(id): return vehicle.for_sign in counters[id] and can_feed(id, vehicle.for_sign))
+		if not has_it.is_empty():
+			ids = has_it
+	var best := _shortest(ids)
+	if best == 0 or _in_queue(best).size() >= Dishes.QUEUE:
 		return false
-	ids.sort_custom(func(a, b): return _in_queue(a).size() < _in_queue(b).size() or _in_queue(a).size() == _in_queue(b).size() and a < b)
-	var near := Plot.middle_of(_home().state.builds[ids[0]])
+	var near := Plot.middle_of(_home().state.builds[best])
 	return not places_for(as_one, near, near.x).is_empty()
 
 

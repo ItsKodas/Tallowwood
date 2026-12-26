@@ -25,6 +25,7 @@ const HOLDS := 60.0
 const HOLDING := "She's waiting for everyone. It won't be long."
 const BUSY_EATING := "Let her get her food first."
 const ON_HER_WAY := "Give her a minute. She'll be by her truck."
+const IS_OFF := "She's off. She'll be back."
 # Once it's all told she comes this many hours further apart, or her few lines would wear out.
 const RESTS := 48.0
 const LOOKS_EVERY := 1.0
@@ -217,6 +218,8 @@ func why_not(shopper: Dictionary) -> String:
 	var it := Nadine.of(_home().state)
 	if not it.here:
 		return BUSY_EATING
+	if shopper.has("stood") and shopper.doing != "applying":
+		return IS_OFF
 	if not shopper.doing in ["sitting", "applying"] or it.ready == Nadine.LAST and _held < 0.0:
 		return ON_HER_WAY
 	if it.ready == Nadine.LAST and _held < HOLDS:
