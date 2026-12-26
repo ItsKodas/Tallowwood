@@ -56,7 +56,15 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   systems. `Paddocks` is fields, called that because the view's `Fields` draws the soil. `Shifting` is planned moves.
 - **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only
   what's been `Discovered` can go on it. `Wanting` is who wants what, `MealOrders` the orders taken at a till that only
-  takes orders, and `Rest` what makes a good seat. `RestTalk` and `TalkLines` are what travellers say.
+  takes orders, and `Rest` what makes a good seat.
+- **What people say.** Every line sits in a list with what has to be true for it to be said, as a few words: `"night dry campfire"`.
+  `TrueNow` knows the words, works out what's true at a spot (`facts`) and is the only check (`fits`), whoever's speaking. Something
+  new to go by, such as a season, is a word in its `KNOWS` and a line in `facts`. `Said` keeps what's been said lately in `state.said`, for
+  the whole crew and in the save, and picks something else (`choose`). The lines are in `CustomerLines`, `StaffLines`, `SeatLines`,
+  `PhoneLines`, `TownTalk`, `CabLines`, `CallOuts` and `Whose`. `TalkLines` and `StoryLines` are longer talks with whoever's sitting, put
+  together by `RestTalk`. To add a line, put it in the list with the right words beside it, or `""` if it's true any time. Never explain the
+  town's or the mine's story in one. Three keep their own time instead of the crew's memory: the farmer's errand (`Farmer`), what people
+  let on about the mine and scrap (`Passerby`), and the shopkeepers' hellos, which each PC remembers until it's closed.
 - **Food.** `Dishes` is every dish, and where it's made (a prep table or a fryer). `Frying`, `Baking` and `Pastries` work out how a batch is going from
   when it went in, so nothing is sent while it cooks. `Ages` is when food goes off, `Hot` how long it stays hot, and
   `Bin` what's thrown out. A stack can hold lots of different ages and makers, each with its own stamp (`Bag.STAMP`).
@@ -126,6 +134,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   rules that every PC may call.
   - Building: `Carpentry`, `Shifts` (planned moves) and `Zoning`.
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
+  - Talking: `Voices` picks every line said over someone's head, near one of us, and starts the ones nobody asked for: customers and staff
+    with a word in passing, two people chatting beside each other, the townsfolk, and Wal as his cab sets off. A keeper's hello is picked
+    on each PC, as only whoever walks in hears it.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
     `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
     thanks by name, taking turns. `Ingredients` puts one grower's

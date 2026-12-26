@@ -15,7 +15,6 @@ const IN_THE_WAY := 0.75
 const LEAST := 0.8
 # With nowhere to nudge them to, or a nudge that came to nothing, it's this long before the next.
 const RESTS := 5.0
-const SAYS := ["'Scuse me!", "Just squeezing past!", "Coming through!", "Mind if I get in there?"]
 
 var _land: WeakRef
 # {name: {at, still, settles, rests}}: where they stopped, for how long, and what's left of a nudge and until the next.
@@ -85,7 +84,7 @@ func nudge_from(spot: Vector2, build: Dictionary, walker: Dictionary) -> void:
 			continue
 		one.settles = SETTLES
 		home.change({"do": "nudged", "name": name, "to": to})
-		home.change({"do": "says", "id": walker.id, "words": SAYS.pick_random()})
+		home.voices.say(walker.id, home.voices.one_of(StaffLines.SQUEEZING_PAST))
 
 
 # Where to nudge someone to: a step off, somewhere they could walk straight to, clear of where the walker stands and of where

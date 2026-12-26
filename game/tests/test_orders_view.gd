@@ -136,7 +136,7 @@ func test_f_finds_the_customer_in_front(t):
 # Every new word for players, and none says they, them, their or theirs, or "a" before a dish.
 func test_no_word_says_they(t):
 	var words := [MealOrders.ORDERS, MealOrders.MORE, MealOrders.BRINGING, MealOrders.INSIDE, MealOrders.STANDING, MealOrders.BY,
-		MealOrders.OUTSIDE, MealOrders.MAKE_TAG, MealOrders.OUT_OF_THAT, MealOrders.WRONG_DISH, MealOrders.NO_WORRIES, MealOrders.SEAT,
+		MealOrders.OUTSIDE, MealOrders.MAKE_TAG, MealOrders.OUT_OF_THAT, MealOrders.WRONG_DISH, MealOrders.SEAT,
 		TillCard.TAKE_AND_SERVE, TillCard.TAKE_ORDERS, TillCard.PAYS_LATER,
 		Main.TAKE_ORDER, Main.OUT_HERE, Main.SAY_OUT, Main.HAND_OVER, Main.WAITING_FOR] + MealOrders.STATE_WORDS.values() \
 		+ MealOrders.SEAT_WORDS.values() + MealOrders.NEAR_WORDS.values()

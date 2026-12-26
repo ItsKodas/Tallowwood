@@ -174,7 +174,7 @@ func test_a_full_queue_means_queue_full_next_time(t):
 	for i in Dishes.QUEUE + 1:
 		parked_buyer(10.0 + i * 10.0)
 	drive_until(func(): return land.today.no_space > 0, 240.0)
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == Traffic.QUEUE_FULL), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.QUEUE_FULL), "")
 	t.eq(queued().size(), Dishes.QUEUE, "")
 	t.eq([land.today.no_space, land.today.get("gave_up", 0)], [1, 0], "counted with the cars that found no room")
 
@@ -263,7 +263,7 @@ func test_a_friend_taking_the_last_means_oh_youre_out(t):
 	land.set_build(crate, {"slots": Bag.empty(4)})
 	land.take_changes()
 	t.eq(land.kitchen.serve(SAM, counter), "", "")
-	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words == Traffic.OUT), "")
+	t.ok(land.take_changes().any(func(c): return c.do == "says" and c.words in CustomerLines.OUT), "")
 	var one: Dictionary = land.traffic.shopper(car.id)
 	t.eq([one.doing, one.carries, land.state.builds[counter].get("ticket"), land.today.get("gave_up", 0), land.state.money], ["back", "", null, 0, 0], "")
 

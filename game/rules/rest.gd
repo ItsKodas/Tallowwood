@@ -322,35 +322,52 @@ static func _fresh(in_state: Dictionary) -> void:
 
 
 # What someone says as they leave a seat here, or "". Something good about a real thing that's there, or a hint at what's
-# missing, never about something that isn't. turn, when it's given, says whether whoever built it may be named now (see
-# Thanks.builder_turn): it's asked last, as saying yes is their turn taken.
-static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable()) -> String:
+# missing, never about something that isn't. Once those have all been said lately, half the time it's anything at all
+# (SeatLines.ANY). turn, when it's given, says whether whoever built it may be named now (see Thanks.builder_turn): it's asked
+# last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of), and more is anything else
+# that's true, such as how busy it is (Voices.how_busy).
+static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable(), pick := Callable(), more := []) -> String:
+	if not pick.is_valid():
+		pick = func(lines: Variant, are: Dictionary, or_else: Variant) -> String:
+			var line: Variant = Said.choose({}, 0.0, lines, [are], luck, or_else)
+			return "" if line == null else line
+	var are := TrueNow.facts(in_state, at, more, Town.STOP, hour - in_state.hour)
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
+	# What's around is only ever outside, so someone sitting indoors has nothing to say about it.
+	if are.indoors:
+		return pick.call(SeatLines.ANY, are, null)
 	if worth >= GOOD:
 		var best := praised(in_state, found)
-		var lines: Array = PRAISE.get(best.get("kind", ""), [])
+		var lines: Dictionary = SeatLines.PRAISE.get(best.get("kind", ""), {})
 		if lines.is_empty():
 			return ""
 		var by := Homestead.by_of(in_state, best.id)
-		if by != "" and luck.randf() < 0.5 and PRAISE_BY.has(best.kind) and (not turn.is_valid() or turn.call(by)):
-			return PRAISE_BY[best.kind][luck.randi() % PRAISE_BY[best.kind].size()].replace("{by}", _called(in_state, by))
-		return lines[luck.randi() % lines.size()]
+		if by != "" and luck.randf() < 0.5 and SeatLines.PRAISE_BY.has(best.kind) and (not turn.is_valid() or turn.call(by)):
+			return pick.call(SeatLines.PRAISE_BY[best.kind], are, null).replace("{by}", _called(in_state, by))
+		return pick.call(lines, are, SeatLines.ANY)
 	var kinds := found.map(func(one): return one.kind)
 	var hints := []
 	if is_night(hour):
 		if not "lantern" in kinds and not "string_lights" in kinds and not "campfire" in kinds:
-			hints.append(HINTS.dark)
+			hints.append("dark")
 		if not "campfire" in kinds:
-			hints.append(HINTS.fire)
+			hints.append("fire")
 	else:
 		if not "planter" in kinds and not "flowers" in kinds:
-			hints.append(HINTS.colour)
+			hints.append("colour")
 		if not "shade" in kinds and not is_under_awning(in_state, at):
-			hints.append(HINTS.sun)
+			hints.append("sun")
 		if not "birdbath" in kinds and not "pond" in kinds:
-			hints.append(HINTS.water)
-	return "" if hints.is_empty() else hints[luck.randi() % hints.size()]
+			hints.append("water")
+	# Some of what's missing is only missed at times: nobody asks for shade in the rain.
+	hints = hints.filter(func(what): return SeatLines.HINTS[what].keys().any(func(when): return TrueNow.fits(when, are)))
+	return "" if hints.is_empty() else pick.call(SeatLines.HINTS[hints[luck.randi() % hints.size()]], are, SeatLines.ANY)
+
+
+# Whether that was only something to say, and not about the seat.
+static func is_small_talk(words: String) -> bool:
+	return SeatLines.ANY.values().any(func(lines): return words in lines)
 
 
 # What someone who's eaten at this seat says to whoever built it, or "". Nobody built a town one. turn is as remark's,
@@ -380,8 +397,8 @@ static func is_under_awning(in_state: Dictionary, at: Vector2) -> bool:
 
 # What someone says about a find near where they sat, or "" with none: the nearest finished one within WITHIN. It's only a
 # remark: a find counts for nothing, and nobody's praised for it. {the} and {a} are what it is, {by} who found it.
-static func find_remark(in_state: Dictionary, at: Vector2, luck: RandomNumberGenerator) -> String:
-	return about_find(in_state, nearest_find(in_state, at), luck)
+static func find_remark(in_state: Dictionary, at: Vector2, pick: Callable) -> String:
+	return about_find(in_state, nearest_find(in_state, at), pick)
 
 
 # The nearest finished find within WITHIN of a spot, or "".
@@ -399,46 +416,11 @@ static func nearest_find(in_state: Dictionary, at: Vector2) -> String:
 	return item
 
 
-# One of FIND_LINES about a find, or "" for none.
-static func about_find(in_state: Dictionary, item: String, luck: RandomNumberGenerator) -> String:
+# One of SeatLines.FINDS about a find, or "" for none. pick chooses one (Voices.one_of).
+static func about_find(in_state: Dictionary, item: String, pick: Callable) -> String:
 	if item == "":
 		return ""
 	var by: String = in_state.get("town", {}).get("found", {}).get(item, {}).get("by", "")
-	var line: String = FIND_LINES[luck.randi() % FIND_LINES.size()]
-	# Whoever found it isn't known here any more, so the question is who.
-	if "{by}" in line and not in_state.get("people", {}).has(by):
-		line = FIND_LINES[0]
-	return line.replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by)
-
-
-# What someone says of a seat that isn't a good spot, as a hint at what's missing.
-const HINTS := {
-	"dark": "Bit dark out here, isn't it?",
-	"fire": "Cold one tonight. A fire'd go down well.",
-	"colour": "Nice enough spot. Could do with a bit of colour.",
-	"sun": "Sun's a bit fierce on this seat.",
-	"water": "Bit of water about would be nice. For the birds.",
-}
-
-const FIND_LINES := ["Who found {the}?", "{by} found {the}? Good eye.", "Haven't seen {a} like that since I was a kid."]
-
-const PRAISE := {
-	"campfire": ["Haven't sat at a proper fire in years.", "Nothing beats a fire on a night like this.", "Smells like camping. Takes me back."],
-	"lantern": ["Nice bit of light out here. Feels safe.", "Good lanterns. You can see where you're putting your feet."],
-	"string_lights": ["Those little lights. Lovely, that.", "Looks like a party out here with those lights up."],
-	"planter": ["Who put the flowers there? Lovely.", "The flowers are a nice touch. Someone cares."],
-	"birdbath": ["Saw a willy wagtail in your birdbath. Made my day.", "The birds love that birdbath. So do I."],
-	"pond": ["Could listen to those frogs all night.", "The pond's beautiful. Real reeds and everything."],
-	"bbq": ["Love a barbie at a rest stop.", "A barbecue! Proper rest stop, this."],
-	"flowers": ["All the wildflowers out. Pretty spot.", "You left the wildflowers. Good on you."],
-	"shade": ["Good bit of shade under that tree.", "Lovely and cool under the gums."],
-}
-const PRAISE_BY := {
-	"campfire": ["{by} built the fire? Tell {by} it's a beauty.", "Good fire. Thank {by} for me."],
-	"lantern": ["{by} put the lanterns up? Good thinking."],
-	"string_lights": ["{by} hung those lights? Tell {by} the lights are lovely."],
-	"planter": ["{by} planted those flowers? Green thumbs."],
-	"birdbath": ["{by} made the birdbath? The birds say thanks."],
-	"pond": ["{by} dug that pond? Worth every shovel."],
-	"bbq": ["{by} built the barbie? Legend."],
-}
+	# Whoever found it isn't known here any more, so nobody's named.
+	var lines: Array = SeatLines.FINDS + (SeatLines.FINDS_BY if in_state.get("people", {}).has(by) else [])
+	return pick.call(lines).replace("{the}", TownStock.the(item)).replace("{a}", TownStock.a(item)).replace("{by}", by)

@@ -189,6 +189,7 @@ var shifts: Shifts
 var tutorial: Tutorial
 var farmer: Farmer
 var passerby: Passerby
+var voices: Voices
 var progress: Progress
 var moments: Moments
 # Set while a planned build is being started, so it's put up even if it isn't open: plans made before stay good.
@@ -289,6 +290,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	StaffWorth.drop_bad(state)
 	StockCosts.drop_bad(state)
 	FamiliarFaces.drop_bad(state)
+	Said.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
 	Ingredients.drop_bad(state)
@@ -466,6 +468,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	farmer = Farmer.new(self)
 	Passerby.fill_in(state)
 	passerby = Passerby.new(self)
+	voices = Voices.new(self)
 	tutorial = Tutorial.new(self)
 	progress = Progress.new(self)
 
@@ -917,6 +920,9 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 					var heard: Array = to.get_or_add("heard", {}).get_or_add(one, [])
 					if not change.topic in heard:
 						heard.append(change.topic)
+			Said.apply(to, change.get("said", []), change.get("at", 0.0))
+		"said":
+			Said.apply(to, change.lines, change.at)
 		"no_parking":
 			for x in Parking.columns(change.from, change.to):
 				if change.is_on:
@@ -3810,6 +3816,7 @@ func tick(seconds: float) -> void:
 	staff.step(seconds)
 	farmer.step(seconds)
 	passerby.step(seconds)
+	voices.step(seconds)
 	service.step(seconds)
 	phone.step(seconds)
 	taxi.step(seconds)

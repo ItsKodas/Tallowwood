@@ -146,16 +146,12 @@ static func drop_bad(state: Dictionary) -> void:
 
 # Ringing.
 
-static func call_lines(state: Dictionary, answer: String, id: int) -> Array:
+func call_lines(answer: String, id: int) -> Array:
+	var state := _home().state
+	var are := TrueNow.facts(state, null)
 	var them := RestTalk.name_of(state, id)
-	var asks: String = {"yes": "G'day, %s. Fancy dropping in today?", "later": "G'day, %s. Fancy dropping in today?", "no": "G'day, %s. Fancy dropping in today?", "work": "G'day, %s. Got some work going, if you're keen."}[answer] % Names.first_of(them)
-	var says: Array = {
-		"yes": ["happy", "Yeah, I could do with a feed. See you in a bit."],
-		"later": ["happy", "Not in the rush, mate. I'll come by after eight."],
-		"no": ["plain", "Can't today, sorry. Try us another time."],
-		"work": ["happy", "Work? Too right. I'll come by the sign."],
-	}[answer]
-	return [{"who": Chats.ME, "mood": "happy", "says": asks}, {"who": them, "mood": says[0], "says": says[1]}]
+	var asks: String = _home().voices.one_of(PhoneLines.WORK if answer == "work" else PhoneLines.ASKS, are).replace("{name}", Names.first_of(them))
+	return [{"who": Chats.ME, "mood": "happy", "says": asks}, {"who": them, "mood": "plain" if answer == "no" else "happy", "says": _home().voices.one_of(PhoneLines.ANSWERS[answer], are)}]
 
 
 # Whether they're here now, on the road or walking about.
@@ -212,7 +208,7 @@ func ring(name: String, id: int) -> String:
 		calls.coming[id] = due
 		calls.get_or_add("callers", {})[id] = name
 	home.change({"do": "phone", "phone": calls})
-	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(home.state, says, id)})
+	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(says, id)})
 	return ""
 
 
@@ -232,7 +228,7 @@ func offer_work(name: String, id: int) -> String:
 	if not state.get("applicant", {}).is_empty() or home.traffic.vehicles.any(func(one): return one.has("applying") and not one.has("farmer") and not one.has("passerby")):
 		return AT_THE_SIGN
 	home.staff.send_applicant(sign, id, book_of(state, name)[id].kind, name)
-	home.change({"do": "call", "by": name, "id": id, "lines": call_lines(home.state, "work", id)})
+	home.change({"do": "call", "by": name, "id": id, "lines": call_lines("work", id)})
 	return ""
 
 
