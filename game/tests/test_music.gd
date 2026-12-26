@@ -10,7 +10,7 @@ const ENDS := {
 	"light-rain": 122.618, "2am-truck-stop": 182.383, "golden-hour-peace": 184.538,
 	"lazy-afternoon": 139.548, "sunny-dusty-roadside": 92.047,
 	"crowded-truck-stop": 119.139, "trucks-pulling-in": 143.397, "headlights-at-dusk": 102.730, "busy-roadhouse-at-dusk": 126.685,
-	"crystal-caverns": 90.081, "deep-sonar": 105.704,
+	"crystal-caverns": 90.081, "deep-sonar": 105.704, "outback-journey": 187.520,
 }
 
 
@@ -126,7 +126,7 @@ func test_never_twice_in_a_row(t):
 		music.step(Music.NEXT_SONG_SECONDS - 1.0)
 		t.eq(music.track, was, "not yet")
 		music.step(1.0)
-		t.ok(music.track != was and music.track in Music.MOODS["day"], "after a while, another")
+		t.ok(music.track != was and music.track in Music.MOODS["day"] + [Music.JOURNEY], "after a while, another")
 	var two := Quiet.new()
 	settle(two, "rain", 1.0)
 	var first := two.track
@@ -212,7 +212,7 @@ func test_a_weather_song_plays_through_once(t):
 	t.eq(music.mood, "clearing", "")
 	music.song_ended()
 	t.eq(music.mood, "day", "when it ends, the day")
-	t.ok(music.track in Music.MOODS["day"], "")
+	t.ok(music.track in Music.MOODS["day"] + [Music.JOURNEY], "")
 	# A storm doesn't wait for the end.
 	var rain := Quiet.new()
 	settle(rain, "rain", 1.0)

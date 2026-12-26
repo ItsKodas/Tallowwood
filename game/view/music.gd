@@ -29,7 +29,7 @@ const MENU := "menu"
 # Down the mine, past the mouth.
 const MINE := "mine"
 # Which file each song is, and where in it the loop jumps back to (seconds). One with a rest plays right to its end, and
-# again after that many quiet seconds. Seasons are for songs that only play in some seasons (none yet).
+# again after that many quiet seconds. One that's once plays once instead, and the mood's next song follows. Seasons are for songs that only play in some seasons (none yet).
 # title is the name players see on the radio. dark is the same recording heard from far down a tunnel, for the mine alone: as
 # long as its song to the sample, with the same loop, so the two can play as one.
 const SONGS := {
@@ -51,13 +51,14 @@ const SONGS := {
 	"headlights-at-dusk": {"title": "Headlights", "file": "res://music/headlights-at-dusk.ogg", "loop_offset": 51.650, "seasons": []},
 	"busy-roadhouse-at-dusk": {"title": "Rush Hour", "file": "res://music/busy-roadhouse-at-dusk.ogg", "loop_offset": 69.090, "seasons": []},
 	"crystal-caverns": {"title": "Crystals", "file": "res://music/crystal-caverns.ogg", "dark": "res://music/crystal-caverns-dark.ogg", "loop_offset": 55.300, "seasons": []},
+	"outback-journey": {"title": "The Journey", "file": "res://music/outback-journey.ogg", "rest": 4.0, "once": true, "seasons": []},
 	"deep-sonar": {"title": "Deep Sonar", "file": "res://music/deep-sonar.ogg", "dark": "res://music/deep-sonar-dark.ogg", "loop_offset": 41.120, "seasons": []},
 }
 # Which songs are in which mood. A song can be in more than one. A mood's place in here goes into its order, so a new one goes
 # last, or every save's songs would change places.
 const MOODS := {
 	"menu": ["menu"],
-	"storm": ["storms-rolling-in", "wet-weather"],
+	"storm": ["storms-rolling-in", "wet-weather", "outback-journey"],
 	"rain": ["light-rain", "wet-weather"],
 	"clearing": ["sun-breaking-through"],
 	"dawn": ["first-light"],
@@ -67,6 +68,9 @@ const MOODS := {
 	"night": ["night", "2am-truck-stop"],
 	MINE: ["crystal-caverns", "deep-sonar"],
 }
+# The big one is for the land at its wildest, so it's a storm's. It opens an ordinary day now and then too, about one in this many.
+const JOURNEY := "outback-journey"
+const JOURNEY_ONE_IN := 6
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
 const WEATHER_MOODS := ["storm", "rain", "clearing"]
 
@@ -141,6 +145,8 @@ static func order(number: int, day: int, mood_name: String, spell: int) -> Array
 		var swap := songs[i]
 		songs[i] = songs[j]
 		songs[j] = swap
+	if mood_name == "day" and rng.randi_range(1, JOURNEY_ONE_IN) == 1:
+		songs.push_front(JOURNEY)
 	return songs
 
 
@@ -272,8 +278,16 @@ func _sound(song: String) -> void:
 		player.finished.connect(func():
 			if song == track:
 				song_ended()
-			player.create_tween().tween_callback(player.play).set_delay(SONGS[song].rest))
+			player.create_tween().tween_callback(_after_rest.bind(song, player)).set_delay(SONGS[song].rest))
 	_voices.append({"name": song, "player": player, "fade": 0.0, "target": 1.0, "last": 0.0})
+
+
+# A song that plays to its end has had its rest.
+func _after_rest(song: String, player: AudioStreamPlayer) -> void:
+	if SONGS[song].has("once") and song == track and _songs.size() > 1:
+		_next_song()
+	else:
+		player.play()
 
 
 # The song the mood calls for, for a radio on Game music to play in step with it. null before there is one.
