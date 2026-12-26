@@ -18,7 +18,7 @@ const LIFT := "Your %s are ready to lift"
 
 var _time := 0.0
 var _until_count := 0.0
-# {dish: {many: when last counted, told: when it was last told, can_tell}}, and the day they were counted on.
+# {[dish, shop]: {told: when it was last told, can_tell}} by plates' shops, and the day they were counted on.
 var _plates := {}
 var _day := -1
 # The cook clock when baskets were last looked at, kept steady as the fryer's look is, or -1 before the first.
@@ -58,7 +58,7 @@ func step(delta: float, is_here: bool, fryers: Array) -> Array:
 	if not Perks.has(state, me, Trades.COOK, Perks.LOW):
 		_plates = {}
 	elif is_here:
-		var low := low_words(state)
+		var low := low_words(state, plates(state))
 		if low != "":
 			out.append(low)
 	return out
@@ -79,26 +79,25 @@ func opened() -> String:
 	return words if is_new else ""
 
 
-# The dishes that have just run low, in a line, or "". A new day starts from what's there.
-func low_words(state: Dictionary) -> String:
+# The dishes that have just run low, in a line, or "". now is what plates gives. Each shop's are told by themselves, and only once it's had more than that few: one that
+# never keeps a dish says nothing about it. A new day starts from what's there.
+func low_words(state: Dictionary, now: Dictionary) -> String:
 	if _day != int(state.day):
 		_day = int(state.day)
 		_plates = {}
-	var now := plates(state)
 	var only := {}
 	var none := {}
 	for dish: String in now:
-		var many: int = now[dish][0]
-		if not _plates.has(dish):
-			_plates[dish] = {"told": -INF, "can_tell": false}
-		var was: Dictionary = _plates[dish]
-		if many > LOW_AT:
-			was.can_tell = was.can_tell or _time - was.told >= AGAIN
-		elif was.can_tell:
-			was.can_tell = false
-			was.told = _time
-			var at: String = AT % Tills.name_of(state, now[dish][1]) if now[dish][1] != 0 else ""
-			(only if many > 0 else none).get_or_add(at, []).append(Things.some(dish, many) if many > 0 else Things.ITEMS[dish].name.to_lower())
+		for shop: String in now[dish]:
+			var many: int = now[dish][shop][0]
+			var was: Dictionary = _plates.get_or_add([dish, shop], {"told": -INF, "can_tell": false})
+			if many > LOW_AT:
+				was.can_tell = was.can_tell or _time - was.told >= AGAIN
+			elif was.can_tell:
+				was.can_tell = false
+				was.told = _time
+				var at: String = AT % Tills.name_of(state, now[dish][shop][1]) if now[dish].size() > 1 else ""
+				(only if many > 0 else none).get_or_add(at, []).append(Things.some(dish, many) if many > 0 else Things.ITEMS[dish].name.to_lower())
 	var out := []
 	for at: String in only:
 		out.append(ONLY % [Things.names(only[at]), at])
@@ -107,12 +106,12 @@ func low_words(state: Dictionary) -> String:
 	return " ".join(out)
 
 
-# {dish: [how many plates, till]} for every dish on an open counter or bell: the fewest any of them could be served, and which one that is,
-# or 0 when it's the same at them all.
+# {dish: {shop: [how many plates, till]}} for every dish on an open counter or bell. Tills that get their plates from the same fridges and
+# hotboxes are one shop, by the first of them.
 static func plates(state: Dictionary) -> Dictionary:
-	var counts := {}
+	var out := {}
 	if state.get("is_closed", false):
-		return {}
+		return out
 	for id: int in state.builds:
 		var build: Dictionary = state.builds[id]
 		if build.get("left", 0) > 0 or not Dishes.is_serving_spot(state, build):
@@ -121,11 +120,9 @@ static func plates(state: Dictionary) -> Dictionary:
 		if dishes.is_empty():
 			continue
 		var stores := Kitchen.stores_for_counter(state, build, Kitchen.PLATES_FROM)
+		stores.sort()
 		for dish: String in dishes:
-			counts.get_or_add(dish, []).append([stores.reduce(func(sum, store): return sum + MealOrders.plates_of(state, store, dish), 0), id])
-	var out := {}
-	for dish: String in counts:
-		var all: Array = counts[dish]
-		all.sort()
-		out[dish] = [all[0][0], all[0][1] if all[-1][0] != all[0][0] else 0]
+			var shops: Dictionary = out.get_or_add(dish, {})
+			if not shops.has(str(stores)):
+				shops[str(stores)] = [stores.reduce(func(sum, store): return sum + MealOrders.plates_of(state, store, dish), 0), id]
 	return out

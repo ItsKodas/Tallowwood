@@ -22,9 +22,9 @@ const LINES := {
 	"warm": ["Tell {by} it smells unreal."],
 	"made_self": ["You made this, {by}? Beauty.", "Made it yourself, {by}? Legend.", "Looks great, {by}. Good on you."],
 	"warm_self": ["That smells unreal, {by}."],
-	# With their name to that dish on a menu board (Perks.signer).
-	"signature": ["So these are {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
-	"signature_self": ["So these are the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
+	# With their name to that dish on a menu board (Perks.signer). {these} is "this is" for one plate, and "these are" for more or for chips.
+	"signature": ["So {these} {by}'s famous {dish}?", "Saw {by}'s name on the board. Good call."],
+	"signature_self": ["So {these} the famous {dish}, {by}?", "Saw your name on the board, {by}. Good call."],
 	"grew": ["You can tell {by} looks after that garden.", "{by} grew this? Good on 'em.", "{by}'s got a green thumb, eh?"],
 	"lots": ["{by} grew this lot? Looks a treat."],
 	"fresh": ["Straight out of {by}'s garden, eh?"],

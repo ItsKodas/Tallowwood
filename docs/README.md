@@ -7,7 +7,7 @@
 | | |
 |---|---|
 | [The game plan](game-plan.md) | What the game is, what's decided, what's in it, and where it's going |
-| [The trades](trades.md) | Each friend's own craft. A direction. Only the Cook's levels are built |
+| [The trades](trades.md) | Each friend's own craft. A direction. Only the Cook's levels and perks are built |
 | [The code map](code-map.md) | How the code, saves and co-op work, and how to run the tests |
 | [The changelog](../game/CHANGELOG.md) | What came out in each version, and how to make a release |
 | [The website's README](../website/README.md) | How tallowwood.dev is kept up to date |
@@ -23,7 +23,7 @@ They're in [superpowers/specs](superpowers/specs), with step-by-step build plans
 
 | Design | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first two steps came out in 0.17.0: food knows who made it and drivers say so ([plan](superpowers/plans/2026-12-25-they-know-who-did-it.md)), and some of them come back, with a card for what you missed ([plan](superpowers/plans/2026-12-25-they-come-back.md)). Cook levels are built and not released: food comes out Plain, Good or Ripper, and Cooks learn as it sells ([plan](superpowers/plans/2026-12-26-cooks-learn.md)). Next, the Trades app and the Cook's tree |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. The first two steps came out in 0.17.0: food knows who made it and drivers say so ([plan](superpowers/plans/2026-12-25-they-know-who-did-it.md)), and some of them come back, with a card for what you missed ([plan](superpowers/plans/2026-12-25-they-come-back.md)). Cook levels are built and not released: food comes out Plain, Good or Ripper, and Cooks learn as it sells ([plan](superpowers/plans/2026-12-26-cooks-learn.md)). So is the Trades app, where a Cook picks six perks ([plan](superpowers/plans/2026-12-26-trades-app.md)), not released either. Next, the Baker's levels and tree |
 | [Rubble, crushing and gold](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | A proposal. Gold is only for jewellery in The General Store, so panning waits till then |
 | [Building materials by chapter](superpowers/specs/2026-12-25-building-materials-design.md) | Not approved |
 | [Land, mailbox and newspaper](superpowers/specs/2026-12-25-land-mailbox-and-newspaper-design.md) | The mailbox and paper are built. Buying land and the agency aren't approved |

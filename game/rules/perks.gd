@@ -19,7 +19,7 @@ const SIGNATURE := "signature"
 const OF := {
 	Trades.COOK: {
 		WANTED: {"name": "What's wanted", "icon": "docket", "branch": 0,
-			"words": "The Orders list shows what people in line are after too, before they get to the front."},
+			"words": "See what everyone in line is after before they get to the front, in a list on the left."},
 		LOW: {"name": "Running low", "icon": "garden_salad", "branch": 0, "after": WANTED,
 			"words": "You're told when a dish is down to its last two plates."},
 		EAR: {"name": "Good ear", "icon": "ear", "branch": 1, "needs": "fryer",
@@ -63,6 +63,13 @@ static func picks(state: Dictionary, player: String, trade: String) -> int:
 	return maxi(PICKS_AT.filter(func(at): return at <= level).size() - all(state, player, trade).size(), 0)
 
 
+# The level that gives them another once they've none to use, or 0 when they've all of them. By how many they have, which can be more than
+# their level gives once two of their ids are joined (changed).
+static func next_at(state: Dictionary, player: String, trade: String) -> int:
+	var many := all(state, player, trade).size()
+	return PICKS_AT[many] if many < PICKS_AT.size() else 0
+
+
 # Whether anybody can be told what it is yet.
 static func can_show(state: Dictionary, trade: String, perk: String) -> bool:
 	return not OF[trade][perk].has("needs") or Unlocks.is_open(state, OF[trade][perk].needs)
@@ -75,18 +82,19 @@ static func why_not(state: Dictionary, player: String, trade: String, perk: Stri
 	if not is_open(state, trade) or not can_show(state, trade, perk):
 		return FOR_LATER
 	if picks(state, player, trade) == 0:
-		var level := Trades.level(state, player, trade)
-		var next := PICKS_AT.filter(func(at): return at > level)
-		return NO_PICKS % next[0] if not next.is_empty() else Homestead.NONSENSE
+		return NO_PICKS % next_at(state, player, trade)
 	var after: String = OF[trade][perk].get("after", "")
 	if after != "" and not has(state, player, trade, after):
 		return FIRST % OF[trade][after].name
 	return ""
 
 
-# How many picks they've got, or 0 when all that's left waits for the stop to open something.
+# How many picks they can use now. The rest wait for the stop to open something.
 static func to_pick(state: Dictionary, player: String, trade: String) -> int:
-	return picks(state, player, trade) if OF[trade].keys().any(func(perk): return why_not(state, player, trade, perk) == "") else 0
+	if not is_open(state, trade):
+		return 0
+	var left: Array = OF[trade].keys().filter(func(perk): return can_show(state, trade, perk) and not has(state, player, trade, perk))
+	return mini(picks(state, player, trade), left.size())
 
 
 static func to_pick_in_all(state: Dictionary, player: String) -> int:
@@ -102,6 +110,11 @@ static func pick_words(state: Dictionary, player: String) -> String:
 # The dish that carries their name, or "".
 static func signs(state: Dictionary, player: String, trade: String) -> String:
 	return _of(state, player, trade).get("signs", "") if has(state, player, trade, SIGNATURE) else ""
+
+
+# Whether anybody can put their name to it: only what the stop's come across and could make, or it'd give away what's still to come.
+static func can_sign(state: Dictionary, trade: String, dish: String) -> bool:
+	return Trades.of_item(dish) == trade and Dishes.is_dish(dish) and Unlocks.is_open(state, Dishes.made_at(dish)) and Discovered.knows(state, dish)
 
 
 # Whose name a dish has today, or "" for nobody's. Friends who've put theirs to the same one take a day each.

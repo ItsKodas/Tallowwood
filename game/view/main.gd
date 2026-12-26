@@ -1318,6 +1318,7 @@ func _on_joined(spot: Vector2, facing: float) -> void:
 	# Dots are for what opened while playing this game.
 	BuildTray.dots.clear()
 	guide_card.forget()
+	_nudges.start_again()
 	empty()
 	# Everyone joins at the stop, with the camera where I keep it.
 	_draw_stop()
@@ -1358,7 +1359,6 @@ func _draw_stop() -> void:
 	_move_looks.show_all(state)
 	_no_parking.show_marks(state.get("no_parking", {}))
 	_orders_are_old = true
-	_nudges.start_again()
 
 
 # All of the place that's on the map, drawn once where nobody sees it: behind the loading screen, or in the cab's black. The first time
@@ -3629,7 +3629,8 @@ func _what_now() -> Array:
 		if build.what == "fryer":
 			var held := _held_item()
 			var next := Frying.next(build, held, Fryers.carries(state.people[Session.me]), Ages.cook_now)
-			return fryer_words(build, next, state.people[Session.me], held, Ages.cook_now, Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.CLOCK))
+			return fryer_words(build, next, state.people[Session.me], held, Ages.cook_now,
+				_nudges.clock() if Perks.has(state, Whose.id_of(state, Session.me), Trades.COOK, Perks.CLOCK) else -1.0)
 		if RadioDial.is_radio(build.what):
 			return [Keys.part("use_facing"), {"words": "Tune the radio"}]
 		if build.what == "tank" and _has_can():
@@ -4556,14 +4557,14 @@ func fry_clocks() -> Array:
 	return out
 
 
-# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in. has_clock is whether I
-# can tell how long it's got (Perks.CLOCK).
-static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float, has_clock := false) -> Array:
+# What hovering over a fryer says, for the step Frying.next gives. While there's more to put in, F lowers what's in. clock is the steady
+# cook clock for whoever can tell how long it's got (Perks.CLOCK), or -1.
+static func fryer_words(fryer: Dictionary, next: String, person: Dictionary, held: String, now: float, clock := -1.0) -> Array:
 	var basket: Dictionary = fryer.get("basket", {})
-	if has_clock and next in ["shake", "lift"] and Frying.left_words(basket, now) != "":
-		return [{"words": "Click to %s the basket, %s" % [next, Frying.left_words(basket, now)]}]
-	if has_clock and next == "wait" and Frying.clock_words(basket, now) != "":
-		return [{"words": "Cooking. %s" % Frying.clock_words(basket, now)}]
+	if clock >= 0.0 and next in ["shake", "lift"] and Frying.left_words(basket, clock) != "":
+		return [{"words": "Click to %s the basket, %s" % [next, Frying.left_words(basket, clock)]}]
+	if clock >= 0.0 and next == "wait" and Frying.clock_words(basket, clock) != "":
+		return [{"words": "Cooking. %s" % Frying.clock_words(basket, clock)}]
 	match next:
 		"put_in":
 			var food := Frying.food_to_put(held, Fryers.carries(person), basket)

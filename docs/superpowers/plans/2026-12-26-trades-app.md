@@ -84,6 +84,8 @@ Found before planning, and it changes two of the perks.
 
 ### Task 1: The perks and picking them
 
+*As built: the rules went into a file of their own, `rules/perks.gd` (`Perks`), not `Trades`, with these names: `OF`, `why_not`, `to_pick`, `to_pick_in_all`, `signs`.*
+
 **Files:** `rules/trades.gd`, `sim/homestead.gd` (`_request` beside `chip`, `apply`, `_init` through `Trades.drop_bad`), `rules/whose.gd` `changed` (already calls `Trades.changed`). Check: `zz_perks.gd`.
 
 **Interfaces:**

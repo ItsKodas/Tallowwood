@@ -194,12 +194,7 @@ static func _note_ate(face: Dictionary, shopper: Dictionary) -> void:
 			by_player.get_or_add(one.by, {})[one.item] = true
 	for player: String in by_player:
 		var known: Dictionary = face.knows[player]
-		if not known.has("ate"):
-			known.ate = {}
-			if known.made > 1:
-				known.before = known.made - 1
-		else:
-			known.ate = known.ate.duplicate()
+		known.ate = known.get("ate", {}).duplicate()
 		for item: String in by_player[player]:
 			known.ate[item] = known.ate.get(item, 0) + 1
 

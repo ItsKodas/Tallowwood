@@ -118,7 +118,7 @@ func pick(name: String, trade: String, perk: String) -> String:
 func sign(name: String, trade: String, dish: String) -> String:
 	var state := _home().state
 	var player := Whose.id_of(state, name)
-	if not Perks.has(state, player, trade, Perks.SIGNATURE) or dish != "" and Trades.of_item(dish) != trade:
+	if not Perks.has(state, player, trade, Perks.SIGNATURE) or dish != "" and not Perks.can_sign(state, trade, dish):
 		return Homestead.NONSENSE
 	if Perks.signs(state, player, trade) != dish:
 		_change_perks(player, trade, {"signs": dish})

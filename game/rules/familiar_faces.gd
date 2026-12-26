@@ -4,9 +4,7 @@ extends RefCounted
 # The people who come back, in state.faces: {their number: {kind, visits, knows, own, had, due}}. kind is what they drive, and their
 # look and name are kept in state.known. knows is {player's id (Whose): {n: visits that player was part of, and of those, made, served
 # and built: how many they made or grew something for them, served them, or built where they sat}}. Once they've had something of a player's,
-# knows has ate too, {item: visits they had one of theirs on}, and before, how many visits they'd had something on before ate was kept, if
-# there were any (Regulars._note_ate). own is whoever was promised them,
-# or "". had is {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them
+# knows has ate too, {item: visits they had one of theirs on} (Regulars._note_ate). own is whoever was promised them, or "". had is {item: visits they had it on}, and due when they're next coming, in hours, as due_in gives. The visit that made them
 # one of these is their first.
 # state.last_on is {player's id: when they last played, in real seconds}, and state.missed {player's id: {many, said, up}}: how many
 # people had something of theirs while they were away, the last few things said about them, as {who, words}, and any levels they got to,
@@ -104,8 +102,8 @@ static func theirs(state: Dictionary, player: String) -> Array:
 	return ids
 
 
-# What they've had of a player's, most often first: "Hot chips x3, garden salads x1". A save from before that was kept only knows how
-# many times.
+# What they've had of a player's, most often first: "Bag of hot chips x3, garden salad x1". A save from before
+# that was kept only knows how many times.
 static func ate_words(face: Dictionary, player: String) -> String:
 	var known := knows(face, player)
 	var ate: Dictionary = known.get("ate", {})
@@ -113,11 +111,9 @@ static func ate_words(face: Dictionary, player: String) -> String:
 		return "Had yours once" if known.made == 1 else "Had yours %d times" % known.made
 	var items := ate.keys()
 	items.sort_custom(func(a, b): return ate[a] > ate[b] or ate[a] == ate[b] and a < b)
-	var said := items.slice(0, MOST_ATE).map(func(item): return "%s x%d" % [Promotion.said_words(item), ate[item]])
+	var said := items.slice(0, MOST_ATE).map(func(item): return "%s x%d" % [Promotion.one_words(item) if Pastries.is_baked(item) else Things.some(item, 1).trim_prefix("1 "), ate[item]])
 	if items.size() > MOST_ATE:
-		said.append("%d more" % (items.size() - MOST_ATE))
-	if known.get("before", 0) > 0:
-		said.append("and yours %s before" % ("once" if known.before == 1 else "%d times" % known.before))
+		said.append("and %s" % ("1 other thing" if items.size() == MOST_ATE + 1 else "%d other things" % (items.size() - MOST_ATE)))
 	var out := ", ".join(said)
 	return out.left(1).to_upper() + out.substr(1)
 
@@ -159,14 +155,8 @@ static func changed(to: Dictionary, from: String, player: String) -> void:
 			var was: Dictionary = face.knows[from]
 			face.knows.erase(from)
 			var now := knows(face, player).duplicate(true)
-			# With what they had kept for only one of the two, the other's are from before.
-			if was.has("ate") != now.has("ate"):
-				var old := now if was.has("ate") else was
-				if old.made > 0:
-					old.before = old.made
-			for field: String in ["n", "before"] + DID:
-				if now.has(field) or was.has(field):
-					now[field] = now.get(field, 0) + was.get(field, 0)
+			for field: String in ["n"] + DID:
+				now[field] = now.get(field, 0) + was.get(field, 0)
 			for item: String in was.get("ate", {}):
 				var ate: Dictionary = now.get_or_add("ate", {})
 				ate[item] = ate.get(item, 0) + was.ate[item]
@@ -208,8 +198,6 @@ static func drop_bad(state: Dictionary) -> void:
 				for item in ate if ate is Dictionary else {}:
 					if item is String and Things.ITEMS.has(item) and _whole(ate[item]) > 0:
 						known.get_or_add("ate", {})[item] = _whole(ate[item])
-				if known.has("ate") and _whole(one.knows[player].get("before")) > 0:
-					known.before = _whole(one.knows[player].before)
 				face.knows[player] = known
 		for item in one.had:
 			if item is String and (Things.ITEMS.has(item) or Dishes.is_dish(item)):

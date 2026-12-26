@@ -186,14 +186,13 @@ static func parts_of(state: Dictionary, me: String, trade: String, perk: String)
 static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var out := [["words", HOW, Brush.LIGHT]]
 	var many := Perks.to_pick(state, me, trade)
-	var level := Trades.level(state, me, trade)
-	var next := Perks.PICKS_AT.filter(func(at): return at > level)
+	var next := Perks.next_at(state, me, trade)
 	if many > 0:
 		out.append(["words", ONE_TO_PICK if many == 1 else TO_PICK % many, TreeApp.GOOD])
 	elif Perks.picks(state, me, trade) > 0:
 		out.append(["words", WAITS, Chunky.FAINT])
 	else:
-		out.append(["words", NEXT_AT % next[0] if not next.is_empty() else ALL_YOURS, Chunky.FAINT])
+		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
 	return out
 
 
@@ -212,8 +211,7 @@ static func _regular_parts(state: Dictionary, me: String) -> Array:
 
 static func _dish_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var mine := Perks.signs(state, me, trade)
-	# Only what the stop could make by now, or it'd give away what's still to come.
-	var dishes: Array = Dishes.ALL.filter(func(dish): return dish == mine or Unlocks.is_open(state, Dishes.made_at(dish)))
+	var dishes: Array = Dishes.ALL.filter(func(dish): return dish == mine or Perks.can_sign(state, trade, dish))
 	var out := [["words", ON_BOARD, Chunky.FAINT], ["dishes", dishes, mine]]
 	if mine != "":
 		var others: Array = state.get("perks", {}).keys().filter(func(id): return id != me and Perks.signs(state, id, trade) == mine and Whose.name_of(state, id) != "") \

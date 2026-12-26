@@ -139,8 +139,9 @@ func words(who: int) -> String:
 			var theirs := from.filter(func(one): return one.by == id)
 			var one: Dictionary = theirs[_luck.randi() % theirs.size()]
 			var name := Whose.name_of(state, id)
+			var is_one: bool = one.many == 1 and not Dishes.is_hot(one.item)
 			var says: String = pick(Whose.lines_for(one, id == shopper.get("handed_by", ""), Promotion.is_signed(state, one.item, name))) \
-				.replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name).replace("{dish}", Promotion.said_words(one.item))
+				.replace("{by}", Names.first_of(name) if Whose.is_staff(id) else name).replace("{these}", "this is" if is_one else "these are").replace("{dish}", Promotion.one_words(one.item) if is_one else Promotion.said_words(one.item))
 			_home().comers.note_missed(id, 0, who, says)
 			return says
 	return ""
