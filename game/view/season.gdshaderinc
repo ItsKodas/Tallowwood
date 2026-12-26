@@ -2,8 +2,12 @@
 // land looks with no seasons. Colours are as they're picked, before any pow().
 #ifndef SEASON_INCLUDED
 #define SEASON_INCLUDED
-// The ground's four greens, darkest first.
+// The ground's four greens, darkest first, all over: for the mine's map and the hills far off.
 global uniform mat4 season_grass;
+// The same for the ground itself, before it turns and after. It turns a patch at a time: see grass_today. The last number of each of the first
+// three is what's drying out, as season_dry is, and of the fourth where the edge is and which side of it has turned.
+global uniform mat4 season_was;
+global uniform mat4 season_next;
 // Patches that are drying out, and how many wildflowers there are.
 global uniform vec4 season_dry;
 // What the green of long grass goes to, and how far.
@@ -18,9 +22,27 @@ const float FLOWER_WIDE = 0.1;
 // None are orange or red, which is for ripe crops and the guide's marks.
 const vec3 WILDFLOWERS[4] = vec3[4](vec3(1.0, 0.95, 0.84), vec3(0.98, 0.86, 0.42), vec3(0.96, 0.70, 0.80), vec3(0.70, 0.58, 0.82));
 
-// Whether the grass is so pale that anything cream is lost on it: a bleached summer's or winter's.
+// Bare earth, where the grass has dried right out.
+const vec3 BARE = vec3(0.58, 0.52, 0.36);
+// How far the edge of what's turned is broken up into dots.
+const float TURNS_RAGGED = 0.4;
+
+// Whether any of the grass is so pale that anything cream is lost on it: a bleached summer's or winter's.
 bool is_straw() {
-	return season_grass[2].r > 0.6;
+	return max(season_was[2].r, season_next[2].r) > 0.6;
+}
+
+// A spot of short grass. speck is its own luck, and patch and wet the ground's two slow noises: it dries out where wet is highest. A new
+// season spreads out from the driest ground, or from the dampest if it's a greener one.
+vec3 grass_today(float speck, float patch, float wet) {
+	mat4 now = season_was;
+	if ((wet + (speck - 0.5) * TURNS_RAGGED - season_was[3].a) * season_next[3].a > 0.0) {
+		now = season_next;
+	}
+	if (wet > 0.73 + speck * 0.12) {
+		return mix(vec3(now[0].a, now[1].a, now[2].a), BARE, step(0.86, wet + speck * 0.1));
+	}
+	return now[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb;
 }
 
 // Three numbers from 0 to 1 for a square of ground.

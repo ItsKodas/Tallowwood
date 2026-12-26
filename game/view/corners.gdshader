@@ -5,7 +5,7 @@ stencil_mode write, compare_always, 1;
 
 // The corner marks round a tile, a build or a box. The mark's stretched to go round it, and this puts the corners back to
 // one size, so round a big box they're no fatter than round a tile. Round anything smaller than a tile they shrink with it.
-// What's black in the mesh is a dark edge, only there while the grass is straw.
+// The ring for how far I can reach uses it too. What's black in the mesh is a dark edge, only there while the grass is straw.
 #include "season.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(1.0);

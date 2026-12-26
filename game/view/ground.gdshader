@@ -33,7 +33,6 @@ uniform float road_middle = -6.25;
 uniform float road_lines = 3.0;
 const float GRAVEL_TO = -0.35;
 
-const vec3 SOIL = vec3(0.58, 0.52, 0.36);
 const vec3 GRAVEL[3] = vec3[3](vec3(0.70, 0.60, 0.50), vec3(0.76, 0.67, 0.56), vec3(0.83, 0.75, 0.64));
 const vec3 TAR[3] = vec3[3](vec3(0.46, 0.44, 0.49), vec3(0.43, 0.41, 0.46), vec3(0.49, 0.47, 0.52));
 const vec3 LINES = vec3(0.91, 0.86, 0.75);
@@ -306,13 +305,6 @@ float worn_at(vec2 at) {
 	return mix(mix(worn[0], worn[1], part.x), mix(worn[2], worn[3], part.x), part.y);
 }
 
-vec3 grass(float speck, float patch, float wet) {
-	if (wet > 0.73 + speck * 0.12) {
-		return mix(season_dry.rgb, SOIL, step(0.86, wet + speck * 0.1));
-	}
-	return season_grass[clamp(int((speck * 0.45 + patch * 0.75 - 0.1) * 4.0), 0, 3)].rgb;
-}
-
 // How far it is to the nearest dug soil, in cells: 0 inside, and more than SPILL with none near. The rim reaches less than
 // half a cell, so only this cell and the three on the side of it that this spot is nearest can matter. worn is how worn that soil is.
 float from_dug(vec2 at, out float worn) {
@@ -367,7 +359,7 @@ void fragment() {
 		// The furrows fill in and dry out as it wears.
 		float worn = worn_at(at);
 		color = speck > 0.62 ? CRUMBS : furrow > 0.8 + worn * 0.1 - (speck - 0.5) * 0.3 ? DAMP : DUG;
-		color = mix(color, SOIL, worn * WORN_PALER);
+		color = mix(color, BARE, worn * WORN_PALER);
 		float looks = texelFetch(dug, ivec2(floor(at)), 0).g;
 		if (looks > 0.75) {
 			color *= 1.0 - WET_DARKER;
@@ -377,7 +369,7 @@ void fragment() {
 		}
 		float grown = mix(GROWN[int(worn)], GROWN[min(int(worn) + 1, 3)], fract(worn));
 		if (worn > 0.0 && texture(grain, dot_at / GRAIN + vec2(0.37, 0.61)).r < grown) {
-			color = grass(speck, patch, wet);
+			color = grass_today(speck, patch, wet);
 		}
 	} else if (at.y > road_from + edge * 0.5 && at.y < road_to + edge * 0.5) {
 		color = tar(at, speck);
@@ -388,23 +380,23 @@ void fragment() {
 	} else if (at.y > road_from - 0.6 + edge && at.y < GRAVEL_TO + edge * 1.6 + (patch - 0.5) * 1.4 || on_path(at, speck) && at.y > road_to) {
 		color = GRAVEL[int(speck * 2.99)];
 	} else {
-		color = with_flowers(grass(speck, patch, wet), at, dots, patch);
+		color = with_flowers(grass_today(speck, patch, wet), at, dots, patch);
 		// Dug soil, and a ragged rim of loose earth around it: dark near, then paler, then specks in the grass. It goes as
 		// the soil wears.
 		float rim = SPILL * (1.0 - rim_worn * 0.45) * clamp(0.25 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);
 		if (near < rim * 0.55) {
 			color = speck > 0.66 ? CRUMBS : DUG;
 		} else if (near < rim) {
-			color = mix(SOIL, DUG, step(0.5, speck));
+			color = mix(BARE, DUG, step(0.5, speck));
 		} else if (near < rim * 1.5 && speck > 0.68) {
-			color = SOIL;
+			color = BARE;
 		}
 		// The same beside a road, of loose gravel.
 		float spill = (beside == ASPHALT ? ASPHALT_SPILL : GRAVEL_SPILL) * clamp(0.1 + speck * 0.9 + (patch - 0.5) * 0.8, 0.0, 1.0);
 		if (beside > 0 && off_road < spill) {
 			color = GRAVEL[int(speck * 2.99)];
 		} else if (beside > 0 && off_road < spill * 1.7 && speck > 0.66) {
-			color = SOIL;
+			color = BARE;
 		}
 	}
 	ALBEDO = pow(color * (1.0 - SOAKED_DARKER * soaked), vec3(2.2));

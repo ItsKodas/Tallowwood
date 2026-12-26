@@ -185,11 +185,13 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `SeasonLook` is what the land looks like on each day of the year: the grass, wildflowers, wattle, jacarandas, mist, haze and
   cicadas. It's worked out from the day and `Seasons.began`, so nothing's sent or saved, and land with no seasons gets `TODAY`, the look from
   before there were any. `Main._show_season()` hands it to every shader at once when the day turns, as the `season_` globals in
-  `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass takes its greens from there, not from colours of its
-  own, and one for plants calls `in_season()`. The finish only has so many colours, so look at a changed green in the game: a small step can
+  `project.godot`. `season.gdshaderinc` reads them. A new shader that draws grass calls its `grass_today()`, not colours of its own, and one
+  for plants calls `in_season()`. The ground turns a growing share of patches each morning, so each spot is one season's colours or the
+  next's, never a mix. The finish only has so many colours, so look at a changed green in the game: a small step can
   land on orange or near black. Cream marks on the ground are lost on straw, so `corners.gdshader` gives them a dark edge while `is_straw()`.
-- `Mist` is winter's early morning mist, gone by 8 am. `SkyLight` makes summer days hazy and winter ones crisp, but never touches dawn, dusk
-  or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
+- `Mist` is winter's early morning mist, gone by 8 am. Nearly all of it lies flat on the ground, under marks, string, sprouts and dropped
+  goods, and it's thin on bitumen and beds. `SkyLight` makes summer days hazy and winter ones crisp, and rain in the wet less dark, but never
+  touches dawn, dusk or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.
