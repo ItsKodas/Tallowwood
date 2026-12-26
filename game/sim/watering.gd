@@ -208,21 +208,10 @@ func morning(ended: float, been_here: Array) -> void:
 # What's growing that'll be dead within this many mornings if nothing waters it: {what: how many tiles}. day is the day that's starting, with
 # last night already counted. Not what a friend who's away planted, as it gets no drier till they're back (morning).
 static func dying(state: Dictionary, day: int, within := WARNS_BY) -> Dictionary:
-	return Garden.count(state, func(_cell: Vector2i, soil: Dictionary) -> bool: return _is_dying(state, soil, day, within))
-
-
-static func _is_dying(state: Dictionary, soil: Dictionary, day: int, within: int) -> bool:
-	var by: String = soil.get("by", "")
-	return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day \
-		and (by == "" or state.people.get(by, {}).get("here", false))
-
-
-# Whether a load of water would save any of it: a sprinkler joined to the tank reaches it.
-static func can_save(state: Dictionary, day: int) -> bool:
-	return _sprinklers(state).any(func(id: int) -> bool:
-		return Water.sprinkles(state.builds[id].what).any(func(offset: Vector2i) -> bool:
-			var soil: Dictionary = state.soil.get(state.builds[id].cell + offset, {})
-			return not soil.is_empty() and _is_dying(state, soil, day, WARNS_BY)))
+	return Garden.count(state, func(_cell: Vector2i, soil: Dictionary) -> bool:
+		var by: String = soil.get("by", "")
+		return Garden.is_growing(soil, day) and soil.get("dry", 0) >= Water.DIES_AT - within and soil.get("watered", -1) != day \
+			and (by == "" or state.people.get(by, {}).get("here", false)))
 
 
 # The finished ones joined to the tank, lowest first.

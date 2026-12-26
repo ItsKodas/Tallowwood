@@ -29,11 +29,20 @@ const MORE_SOLD := "%d more things"
 # What a season's first morning says of it.
 const SEASON := {
 	Seasons.AUTUMN: "Autumn's here. Warm days, cool nights, and a decent drop of rain now and then.",
-	Seasons.WINTER: "Winter's here, and so is the dry. There won't be much rain till spring, so keep an eye on the tank.",
-	Seasons.SPRING: "Spring's here. It's dry and warming up, with a storm some afternoons.",
+	Seasons.WINTER: "Winter's here, and so is the dry. There won't be much rain for a good while, so keep an eye on the tank.",
+	Seasons.SPRING: "Spring's here. It's warming up, with a storm some afternoons, but the tank won't fill much yet.",
 	Seasons.SUMMER: "Summer's here. Hot and dry to start with, then in about ten days the rain breaks and it's the wet.",
 }
-const SEASONS_BEGIN := "The district has seasons now. It's %s."
+# And for an old save, on the first morning there are any, which is mostly part way through one.
+const SEASONS_BEGIN := "The district has seasons now. It's %s: %s"
+const SEASON_NOW := {
+	Seasons.AUTUMN: "warm days, cool nights, and a decent drop of rain now and then.",
+	Seasons.WINTER: "the dry, so keep an eye on the tank.",
+	Seasons.SPRING: "warming up, with a storm some afternoons, but the tank won't fill much yet.",
+	Seasons.SUMMER: "hot and dry till the rain breaks.",
+}
+const IN_THE_WET := "the wet, so expect plenty of rain."
+const THE_WET := "The wet's here. Expect plenty of rain from now on."
 # All there's room for on the short card.
 const SEASON_SHORT := {
 	Seasons.AUTUMN: "Autumn's here.",
@@ -46,6 +55,7 @@ const DYING := "%s will die by the morning after next with no water."
 const DYING_NEXT := "%s need water. Some will be dead by tomorrow morning."
 const RING := "Ring Merv for %d water, $%d"
 const RUNG := "Merv's on his way"
+const BY_CAN := " A can still fills at the tank."
 const DYING_SHORT := "Some beds are close to dying."
 const RING_SHORT := "Ring Merv, $%d"
 const ALL_SOLD := "%d things sold"
@@ -267,13 +277,13 @@ static func season_note(state: Dictionary) -> Dictionary:
 	if day <= 1 or day < Seasons.began(state) or not is_start and not Seasons.is_first(day):
 		return {}
 	var season := Seasons.of(day)
-	return {"icon": season, "title": Seasons.in_full(day), "lines": [SEASONS_BEGIN % Seasons.words(day) if is_start and not Seasons.is_first(day) else SEASON[season]]}
+	return {"icon": season, "title": Seasons.in_full(day), "lines": [SEASONS_BEGIN % [Seasons.words(day), IN_THE_WET if Seasons.is_the_wet(day) else SEASON_NOW[season]] if is_start and not Seasons.is_first(day) else SEASON[season]]}
 
 
-# How much water to offer to ring for: enough for everything the sprinklers missed, if some of it's about to die, as far as the tank and
-# our money go. 0 for none.
+# How much water to offer to ring for: enough for everything the sprinklers missed, as far as the tank and our money go. 0 for none. From
+# the first dry morning, as a crop that waits till it's nearly dead has already lost days, and isn't as good.
 static func water_to_ring(state: Dictionary, report: Dictionary) -> int:
-	if report.get("dying", {}).is_empty() or report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0 or not Watering.can_save(state, int(state.day)):
+	if report.get("ran_dry", 0) <= 0 or Pages.water_order(state) != 0:
 		return 0
 	var can_pay: int = maxi(state.money, 0) / Pages.water_price(Pages.BY) * Pages.BY
 	return mini(ceili(report.ran_dry / float(Pages.BY)) * Pages.BY, mini(Pages.most_water(state), can_pay))
@@ -285,7 +295,7 @@ static func rounds(state: Dictionary, report: Dictionary) -> Array:
 	var dry: Dictionary = report.get("went_dry", {})
 	var ripe := ripe_tomorrow(state)
 	var out := []
-	if not dry.is_empty():
+	if not dry.is_empty() and report.get("dying", {}).is_empty():
 		out.append("No water yesterday: %s." % Garden.on_tiles(dry))
 	if not ripe.is_empty():
 		out.append("Ripe tomorrow if they're watered: %s." % Garden.on_tiles(ripe))
@@ -302,6 +312,8 @@ static func ripe_tomorrow(state: Dictionary) -> Dictionary:
 # The notes as [kind, words], in the order they're shown. The kind says which can go when the card is full: see KEEPS and DROPS.
 static func noted(report: Dictionary) -> Array:
 	var out: Array = report.get("news", []).map(func(line): return ["news", line])
+	if report.get("the_wet", false):
+		out.append(["the_wet", THE_WET])
 	var ripe: Dictionary = report.get("ripe", {})
 	if not ripe.is_empty():
 		out.append(["ripe", "Ready to pick: %s." % Garden.on_tiles(ripe)])
@@ -310,11 +322,12 @@ static func noted(report: Dictionary) -> Array:
 	var dying: Dictionary = report.get("dying", {})
 	if not dying.is_empty():
 		var tiles := Garden.on_tiles(dying, 1)
-		out.append(["dying", (DYING_NEXT if report.get("dies_next", false) else DYING) % (tiles.left(1).to_upper() + tiles.substr(1))])
+		out.append(["dying", (DYING_NEXT if report.get("dies_next", false) else DYING) % (tiles.left(1).to_upper() + tiles.substr(1)) + (BY_CAN if report.get("by_can", false) else "")])
 	var not_joined: Array = report.get("not_joined", [])
 	if not not_joined.is_empty():
 		out.append(["not_joined", not_joined_words(not_joined)])
-	if report.get("ran_dry", 0) > 0:
+	# What's dying says it already.
+	if report.get("ran_dry", 0) > 0 and dying.is_empty():
 		out.append(["ran_dry", RAN_DRY % [report.ran_dry, "tile" if report.ran_dry == 1 else "tiles"]])
 	if report.get("is_closed", false):
 		out.append(["closed", "We're closed, so nobody will buy. Click CLOSED in Business."])

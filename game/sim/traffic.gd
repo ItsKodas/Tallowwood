@@ -5,7 +5,7 @@ extends RefCounted
 # gets packed(), a few times a second.
 
 const KINDS := ["car", "car", "car", "ute", "ute", "caravan", "semi"]
-# How many of each in 28 at some times of year, instead: more caravans heading north for the winter, and more families in cars in summer.
+# How many of each in 28 at some times of year, instead: more caravans heading north for the winter, and more cars on their holidays in summer.
 # The same number of vehicles, and as many semis.
 const IN_SEASON := {
 	Seasons.WINTER: {"car": 12, "ute": 6, "caravan": 6, "semi": 4},
