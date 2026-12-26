@@ -74,7 +74,7 @@ Top left, where the clock is now:
 [sun]   6:45 pm     $340  +$28
 ```
 
-The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, Smoko, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says what's changed: what you can plant now, which of your fields and dishes have gone out of season, and a button to put something else in each of those fields.
+The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, the paper, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says what's changed: what you can plant now, which of your fields and dishes have gone out of season, and a button to put something else in each of those fields.
 
 ## The Calendar app
 
@@ -205,7 +205,7 @@ The sign and the haze come first, on their own. Then the fire gets a rough trial
 ## Old saves
 
 - Day 1 was the first of Autumn. A save on day 57 opens on Winter 27, and one on day 130 opens in Year 2, on Autumn 10.
-- Everything in the ground finishes growing. Fields wait or fill as above. Smoko's front page that morning says the seasons have come to the district, and what's in the ground now.
+- Everything in the ground finishes growing. Fields wait or fill as above. The paper's front page that morning says the seasons have come to the district, and what's in the ground now.
 - Weather changes from the next morning, so rain that's already in the tank stays there.
 - Food, storage and tills don't change. New dishes are off old menus until somebody ticks them. A till set to Every dish takes them as they're discovered, as it does now, and Every dish comes to mean what's in season or what you have the makings of, so it never nags about the rest.
 
@@ -260,7 +260,7 @@ Steps 1, 2a and 2b go out together, since a year that changes nothing you can pl
 - Weather by season needs the day it began kept in the save (`seasons_from`) and a new `RECIPE` in `weather.gd`, or rain that's already fallen on an old save changes. `Weather.day_of` and what it remembers only know the save's number and the day, so everything that asks it has to pass that on. `RAIN_A_DAY` goes by season.
 - `Dishes.ALL` is the cold list then the hot list, and a dish is sent as its place in it, so it becomes a list of its own with new ones on the end. `SAVE_FORMAT` goes to 10, and `OPENS` in `session.gd` gets a 10.
 - New goods go on the end of `Things.GOODS`, which has to stay short of 1,000 (`Traffic.DISHES_FROM`). New food needs its rows in `ages.gd`.
-- `Traffic._pick_wants` picks two from all produce today, and there's a second pick further down (`_buy` and what's near it, about line 3671). Both should pick from the season's crops, leaning towards what's on sale.
+- `Traffic._pick_wants` picks two from all produce today, and there's a second pick further down in `_get_up`. Both should pick from the season's crops, leaning towards what's on sale.
 - The day's also written in the delete question and under the money graph.
 - Look at: how long the game takes to start, whether the farmer who visits has tomatoes in winter, and what Dot's shop shows.
 
