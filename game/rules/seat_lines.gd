@@ -8,9 +8,9 @@ extends RefCounted
 const HINTS := {
 	"dark": {"!indoors": ["Bit dark out here, isn't it?", "I couldn't see my own feet. A lantern'd help.", "Could do with a bit of light on this seat.", "I sat down by feel.", "I said g'day to a tree. Thought it was a person.", "I'll tell the next one to bring a torch."]},
 	"fire": {"dry !indoors": ["Cold one tonight. A fire'd go down well.", "You know what this spot wants? A fire.", "Good spot for a campfire, right there.", "I'd have stayed longer if there was a fire going.", "All that wood out there, and no fire.", "I kept holding my hands out to nothing."]},
-	"colour": {"": ["Nice enough spot. Could do with a bit of colour.", "Some flowers'd brighten this up.", "A planter would look lovely just there.", "It's a bit bare. Nothing a few flowers wouldn't fix.", "Pop a few flowers in, and I'd never leave.", "It wants something to look at. Something pink."]},
+	"colour": {"!indoors": ["Nice enough spot. Could do with a bit of colour.", "Some flowers'd brighten this up.", "A planter would look lovely just there.", "It's a bit bare. Nothing a few flowers wouldn't fix.", "Pop a few flowers in, and I'd never leave.", "It wants something to look at. Something pink."]},
 	"sun": {"sunny 9-16.5 open": ["Sun's a bit fierce on this seat.", "A bit of shade over this seat and it'd be perfect.", "My neck's cooked. Could do with a tree there.", "Good seat. Shame there's no shade.", "I had to keep turning, like a sausage.", "I've got one brown arm now."]},
-	"water": {"!indoors": ["Bit of water about would be nice. For the birds.", "You know what'd be lovely here? A birdbath.", "I'd put a pond in, if it were mine.", "Give the birds a drink and they'll sing for you.", "Not much for the birds here, is there?", "I like to look at a bit of water when I sit."]},
+	"water": {"dry !indoors": ["Bit of water about would be nice. For the birds.", "You know what'd be lovely here? A birdbath.", "I'd put a pond in, if it were mine.", "Give the birds a drink and they'll sing for you.", "Not much for the birds here, is there?", "I like to look at a bit of water when I sit."]},
 }
 
 # Of what's best about a good one.
@@ -33,14 +33,15 @@ const PRAISE := {
 	},
 	"birdbath": {
 		"day dry": ["Saw a willy wagtail in your birdbath. Made my day.", "There was a queue for your birdbath.", "Two lorikeets were having a splash. Better than a show.", "I got a good look at a honeyeater just then."],
-		"": ["The birds love that birdbath. So do I.", "Good on you for giving the birds a drink.", "I watched your birdbath like it was the footy.", "A birdbath! My mum had one just like it."],
+		"": ["The birds love that birdbath. So do I.", "Good on you for giving the birds a drink.", "A birdbath! My mum had one just like it."],
 	},
 	"pond": {
 		"night": ["Could listen to those frogs all night.", "Your frogs sang me a song. I think it was a song."],
 		"": ["The pond's beautiful. Real reeds and everything.", "Peaceful by the water, isn't it?", "I sat by the pond and thought about nothing. Bliss.", "I reckon that's the prettiest pond on the highway.", "Who'd have thought? A pond, out here.", "I made a wish at your pond. No coin. I hope it counts."],
 	},
 	"bbq": {
-		"": ["Love a barbie at a rest stop.", "A barbecue! Proper rest stop, this.", "I'm bringing sausages next time.", "A barbie for anyone to use. That's class.", "I nearly invited everyone I know to that barbie.", "Good barbie. Somebody's kept it clean, too."],
+		"!eating": ["I'm bringing sausages next time."],
+		"": ["Love a barbie at a rest stop.", "A barbecue! Proper rest stop, this.", "A barbie for anyone to use. That's class.", "I nearly invited everyone I know to that barbie.", "Good barbie. Somebody's kept it clean, too."],
 	},
 	"flowers": {
 		"": ["All the wildflowers out. Pretty spot.", "You left the wildflowers. Good on you.", "I like that you haven't mown the lot.", "Those wildflowers are worth the drive.", "I counted six kinds of flower from one seat."],

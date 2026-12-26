@@ -99,9 +99,6 @@ const WAL := {
 	"rain_soon": [
 		"I give it an hour before that comes down.",
 	],
-	"6-9": [
-		"Early start! I've only had the one cuppa, so be gentle.",
-	],
 	"17-18.6 clear": [
 		"Would you look at that sky. I don't even charge extra.",
 	],
@@ -118,5 +115,8 @@ const WAL := {
 	"to_home crew": [
 		"Everyone in? Count yourselves. I always count.",
 		"Back we go. I bet someone's got the kettle on.",
+	],
+	"6-9 !to_home": [
+		"Early start! I've only had the one cuppa, so be gentle.",
 	],
 }

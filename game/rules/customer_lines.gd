@@ -153,10 +153,8 @@ const PASSING := {
 		"Let's see what you've got, then.",
 		"Pulled over before I could talk myself out of it.",
 		"I've been hanging out for a stop like this.",
-		"Ooh. Hello. This looks all right.",
 		"I'll have a look round first. I always have a look round.",
 		"I've got a good feeling about this place.",
-		"I said next place we see, we're stopping. And here you are.",
 		"Right. Legs, meet ground.",
 	],
 	"shopping": [
@@ -382,7 +380,7 @@ const PASSING := {
 		"I like driving at night. Nobody wants anything.",
 		"I'll be asleep before the kettle boils.",
 	],
-	"night has:light_post|has:lantern|has:string_lights|has:neon_open": [
+	"night has:copper_lamp|has:wall_lamp|has:hanging_lamp|has:lantern|has:string_lights|has:neon_open": [
 		"Saw your lights from way back down the road.",
 	],
 	"stars": [
@@ -458,7 +456,6 @@ const PASSING := {
 	],
 	"sells:dishes arriving|queueing": [
 		"I've heard about the food here. All good. Mostly shouting, but good.",
-		"I'm here for a feed. Point me at it.",
 	],
 	"sells:hot_chips arriving|queueing": [
 		"I could go hot chips. I'm not made of stone.",
@@ -508,9 +505,6 @@ const PASSING := {
 	],
 	"traveller 6-12": [
 		"No plan past lunch. That's the plan.",
-	],
-	"local 11-21": [
-		"I was going to cook. Then I thought, no.",
 	],
 	"local night": [
 		"It's good to see lights on along this road again.",
@@ -566,6 +560,16 @@ const PASSING := {
 	],
 	"busy crew": [
 		"You need roller skates, you lot.",
+	],
+	"sells:dishes food queueing": [
+		"I'm here for a feed. I can smell it from here.",
+	],
+	"local 11-21 food": [
+		"I was going to cook. Then I thought, no.",
+	],
+	"arriving first": [
+		"I said next place we see, we're stopping. And here you are.",
+		"Ooh. Hello. This looks all right.",
 	],
 }
 
@@ -764,6 +768,8 @@ const GIVES_UP := {
 		"I might've been too quiet about it.",
 		"You look busy. I'll come back when you're bored.",
 		"I'll have to call it. Sorry.",
+	],
+	"!local": [
 		"I've got a long way to go yet. Another time.",
 	],
 	"food": [
@@ -790,7 +796,7 @@ const OUT := ["Oh, you're out", "Ah, all gone? Fair enough.", "None left? I'm to
 const NO_WORRIES := ["No worries, another time", "All good. Next time, eh?", "Fair enough. I'll be back.", "No dramas. I wasn't that hungry.", "That's all right. These things happen.", "She'll be right. Next trip.",
 	"No stress. I've got a sandwich somewhere.", "Never mind. I'll try you again."]
 # Every line's too long.
-const QUEUE_FULL := ["Busy, eh. Next time", "That's a lot of line. I'll come back.", "Look at that queue. Another day.", "You're packed! Good on you. Bye.", "I'd be here till Christmas.", "Too many people. I'll try later.", "Whoa. I'm not joining the end of that.", "That line's got its own postcode.", "I'll come back when half of you've gone home.", "You've got more people than chairs. Good on you.", "I'm hungry, but I'm not that hungry.", "Everyone had the same idea, eh?"]
+const QUEUE_FULL := ["Busy, eh. Next time", "That's a lot of line. I'll come back.", "Look at that queue. Another day.", "You're packed! Good on you. Bye.", "I'd be here till Christmas.", "Too many people. I'll try later.", "Whoa. I'm not joining the end of that.", "That line's got its own postcode.", "I'll come back when half of you've gone home.", "You've got more people than chairs. Good on you.", "I wanted it, but I didn't want it that much.", "Everyone had the same idea, eh?"]
 # The sign promoted it, and it's gone.
 const SIGN_SAID := ["Sign said %s, mate", "But the sign says %s.", "No %s? It's on the sign.", "I pulled over for the %s. Ah well.", "The sign got my hopes up about the %s."]
 # From a menu board: they add it, or stop for it on their way past.

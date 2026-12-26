@@ -59,7 +59,7 @@ const STORIES := [
 			]},
 		]},
 	]},
-	{"id": "t_story_servo", "when": "caravan has:sign old", "lines": [
+	{"id": "t_story_servo", "when": "caravan has:sign old first", "lines": [
 		{"who": "them", "mood": "thinking", "says": "I worked on this road, you know. A servo about ten k north. Pumped petrol there at sixteen."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "What was it like back then?", "then": [
@@ -89,7 +89,7 @@ const STORIES := [
 			]},
 		]},
 	]},
-	{"id": "t_story_navigator", "when": "day car !local old", "lines": [
+	{"id": "t_story_navigator", "when": "day car !local old first", "lines": [
 		{"who": "them", "mood": "plain", "says": "This is the first long drive I've done on my own. For thirty years, Pat did the map."},
 		{"who": "them", "mood": "laugh", "says": "Pat was hopeless at it. We went looking for the beach once and found Kingaroy."},
 		{"who": "me", "choices": [
@@ -475,7 +475,7 @@ const AGAIN := [
 				{"who": "them", "mood": "laugh", "says": "They haven't been told. Don't say anything near my shoes."},
 			]},
 			{"mood": "happy", "says": "Will anyone be cheering you on?", "then": [
-				{"who": "them", "mood": "happy", "says": "My niece. At the finish line, holding a chair. It was her idea."},
+				{"who": "them", "mood": "happy", "says": "My little niece. She's only just walking, and she's still quicker than me."},
 			]},
 		]},
 	]},

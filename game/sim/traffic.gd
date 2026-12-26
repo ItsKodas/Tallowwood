@@ -3647,7 +3647,7 @@ func _get_up(shopper: Dictionary) -> void:
 	var sat_on := Homestead.by_of(state, seat.get("id", 0)) if words != "" else ""
 	if _luck.randf() < SPEAKS:
 		if words == "":
-			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of, _home().voices.how_busy())
+			words = Rest.remark(state, seat.at, state.hour, _luck, turn, _home().voices.one_of, _home().voices.how_busy() + (["eating"] if has_eaten else []))
 		# A good spot's remark is praise, if it's about the spot.
 		if is_good and words != "" and not Rest.is_small_talk(words):
 			# Whoever built the seat, if that's who they thanked.

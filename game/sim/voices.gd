@@ -155,7 +155,7 @@ func _staff_comment() -> bool:
 func _facts_of_staff(walker: Dictionary) -> Dictionary:
 	var state := _home().state
 	var doing := Doings._busy_with(state, state.staff.get(walker.name, {}), walker)
-	doing = "cooking" if doing.begins_with("make ") else {"bringing": "serving", "telling": "serving", "seeds": "planting", "storing": "picking", "filling": "watering", "table": "nothing", "": "nothing"}.get(doing, doing)
+	doing = "cooking" if doing.begins_with("make ") else {"bringing": "serving", "telling": "serving", "seeds": "", "storing": "picking", "filling": "", "table": "nothing", "": "nothing"}.get(doing, doing)
 	return TrueNow.facts(state, walker.at, how_busy() + [doing])
 
 

@@ -35,7 +35,7 @@ static func choose(said: Dictionary, at: float, lines: Variant, facts: Array, lu
 			(fresh_now if TrueNow.is_about_now(one[0]) else fresh).append(one[1])
 	if not fresh_now.is_empty() and (fresh.is_empty() or luck.randf() < ABOUT_NOW):
 		fresh = fresh_now
-	if fresh.is_empty() and or_else != null and luck.randf() < TURNS_ELSEWHERE:
+	if fresh.is_empty() and or_else != null and (fitting.is_empty() or luck.randf() < TURNS_ELSEWHERE):
 		return choose(said, at, or_else, facts, luck)
 	if fresh.is_empty():
 		fitting.sort_custom(func(a, b): return said.get(key_of(a), -INF) < said.get(key_of(b), -INF))

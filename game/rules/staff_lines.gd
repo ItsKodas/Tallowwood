@@ -119,8 +119,6 @@ const WORKING := {
 	],
 	"busy": [
 		"It's like someone rang a bell out on the highway.",
-		"I haven't stopped since I got here!",
-		"This is the good kind of flat out.",
 		"Where do they all come from?",
 	],
 	"quiet": [
@@ -223,6 +221,10 @@ const WORKING := {
 	"14-17 grows:lettuces": [
 		"That slow bit of the arvo. I could nod off in the lettuce.",
 	],
+	"busy !nothing": [
+		"I haven't stopped since I got here!",
+		"This is the good kind of flat out.",
+	],
 }
 
 # Two of them beside each other.
@@ -242,7 +244,6 @@ const CHATS := {
 		["Quick, look busy.", "I am busy.", "Good. Keep that up."],
 	],
 	"busy": [
-		["You right over there?", "Ask me when I've got hands."],
 		["Where are they all coming from?", "The highway, mate."],
 	],
 	"quiet": [
@@ -260,6 +261,9 @@ const CHATS := {
 	],
 	"night": [
 		["Yawning's catching, you know.", "Then stop it.", "I can't. You started it."],
+	],
+	"busy !nothing": [
+		["You right over there?", "Ask me when I've got hands."],
 	],
 }
 

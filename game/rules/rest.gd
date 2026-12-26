@@ -325,7 +325,7 @@ static func _fresh(in_state: Dictionary) -> void:
 # missing, never about something that isn't. Once those have all been said lately, half the time it's anything at all
 # (SeatLines.ANY). turn, when it's given, says whether whoever built it may be named now (see Thanks.builder_turn): it's asked
 # last, as saying yes is their turn taken. pick chooses a line for these facts (Voices.one_of), and more is anything else
-# that's true (Voices.how_busy).
+# that's true, such as how busy it is (Voices.how_busy).
 static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomNumberGenerator, turn := Callable(), pick := Callable(), more := []) -> String:
 	if not pick.is_valid():
 		pick = func(lines: Variant, are: Dictionary, or_else: Variant) -> String:
@@ -334,6 +334,9 @@ static func remark(in_state: Dictionary, at: Vector2, hour: float, luck: RandomN
 	var are := TrueNow.facts(in_state, at, more, Town.STOP, hour - in_state.hour)
 	var found := around(in_state, at, hour)
 	var worth: float = found.reduce(func(sum, one): return sum + one.worth, 0.0)
+	# What's around is only ever outside, so someone sitting indoors has nothing to say about it.
+	if are.indoors:
+		return pick.call(SeatLines.ANY, are, null)
 	if worth >= GOOD:
 		var best := praised(in_state, found)
 		var lines: Dictionary = SeatLines.PRAISE.get(best.get("kind", ""), {})

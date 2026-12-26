@@ -384,7 +384,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_bbq", "when": "bbq", "lines": [
+	{"id": "t_bbq", "when": "bbq !eating", "lines": [
 		{"who": "them", "mood": "happy", "says": "Next time, I'm bringing snags for that barbecue of yours."},
 		{"who": "them", "mood": "plain", "says": "My own onion and my own tongs, too. Nobody ever has tongs."},
 		{"who": "me", "choices": [
@@ -484,7 +484,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_kids", "when": "day car", "lines": [
+	{"id": "t_kids", "when": "day car !local", "lines": [
 		{"who": "them", "mood": "plain", "says": "Two kids in the back and ninety minutes of 'are we there yet'. Sam's on duty now."},
 		{"who": "them", "mood": "happy", "says": "So this is my five minutes. I'm going to sit here and hear nothing."},
 		{"who": "me", "choices": [
@@ -1081,7 +1081,7 @@ const TOPICS := [
 			]},
 		]},
 	]},
-	{"id": "t_garden_gift", "when": "grows:pumpkins|grows:tomatoes|grows:lettuces|grows:potatoes", "lines": [
+	{"id": "t_garden_gift", "when": "day grows:pumpkins|grows:tomatoes|grows:lettuces|grows:potatoes", "lines": [
 		{"who": "them", "mood": "happy", "says": "I had a stickybeak at your vegies. I hope that's all right. I'm a leaner. I lean on fences."},
 		{"who": "me", "choices": [
 			{"mood": "happy", "says": "Lean away.", "then": [
@@ -1506,7 +1506,7 @@ const REMARKS := {
 	"night pond": [
 		"Frogs mean clean water. My dad always said so, anyway.",
 	],
-	"bbq": [
+	"bbq !eating": [
 		"That barbecue's calling my name. I haven't got any sausages, but it's still calling.",
 	],
 	"sunny shade": [
