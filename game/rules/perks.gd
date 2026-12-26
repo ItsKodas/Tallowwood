@@ -15,15 +15,17 @@ const EAR := "ear"
 const CLOCK := "clock"
 const REMEMBERED := "remembered"
 const SIGNATURE := "signature"
-# after is the one it waits for, and needs what the stop has to have opened in Research before anybody's even told what it is.
+# after is the one it waits for, and needs what the stop has to have opened in Research before anybody's even told what it is. with is
+# what else it does once something's open, as [the build, the words for all of it].
 const OF := {
 	Trades.COOK: {
 		WANTED: {"name": "What's wanted", "icon": "docket", "branch": 0,
 			"words": "See what everyone in line is after before they get to the front, in a list on the left."},
 		LOW: {"name": "Running low", "icon": "garden_salad", "branch": 0, "after": WANTED,
 			"words": "You're told when a dish is down to its last two plates."},
-		EAR: {"name": "Good ear", "icon": "ear", "branch": 1, "needs": "fryer",
-			"words": "You're told when your basket wants a shake or a lift, anywhere at the stop."},
+		EAR: {"name": "Good ear", "icon": "ear", "branch": 1,
+			"words": "At 4 pm you're told if cold food you made will go off tonight.",
+			"with": ["fryer", "You're told when your basket wants a shake or a lift, and at 4 pm if cold food you made will go off tonight."]},
 		CLOCK: {"name": "Cook's clock", "icon": "clock", "branch": 1, "after": EAR, "needs": "fryer",
 			"words": "Your basket says how long till it wants you, and how long you've got. Look at a friend's and it says too."},
 		REMEMBERED: {"name": "Remembered", "icon": "contacts", "branch": 2,
@@ -73,6 +75,12 @@ static func next_at(state: Dictionary, player: String, trade: String) -> int:
 # Whether anybody can be told what it is yet.
 static func can_show(state: Dictionary, trade: String, perk: String) -> bool:
 	return not OF[trade][perk].has("needs") or Unlocks.is_open(state, OF[trade][perk].needs)
+
+
+# What it does, as far as anybody can be told yet.
+static func words(state: Dictionary, trade: String, perk: String) -> String:
+	var more: Array = OF[trade][perk].get("with", [])
+	return more[1] if not more.is_empty() and Unlocks.is_open(state, more[0]) else OF[trade][perk].words
 
 
 # Why somebody can't pick it now, or "" if they can. Never names one that can't be shown.

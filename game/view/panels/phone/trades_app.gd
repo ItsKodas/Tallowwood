@@ -172,7 +172,7 @@ static func parts_of(state: Dictionary, me: String, trade: String, perk: String)
 		return [["words", Perks.FOR_LATER, Chunky.FAINT]]
 	var about: Dictionary = Perks.OF[trade][perk]
 	var is_mine := Perks.has(state, me, trade, perk)
-	var out := [["title", about.name, YOURS if is_mine else ""], ["words", about.words, Brush.LIGHT]]
+	var out := [["title", about.name, YOURS if is_mine else ""], ["words", Perks.words(state, trade, perk), Brush.LIGHT]]
 	if not is_mine:
 		var why := Perks.why_not(state, me, trade, perk)
 		out.append(["pick", perk] if why == "" else ["words", why, Chunky.FAINT])
