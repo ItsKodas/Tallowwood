@@ -195,12 +195,14 @@ func _name_at(i: int) -> String:
 	return NOW if i == _days.size() - 1 else str(_days[i].day)
 
 
-# The days there's room to number: all of them, or every second or so, counting back from today, but always the picked one.
+# The days there's room to number: all of them, or every second or so, counting back from today, and the picked one if it isn't up against today.
 func _named(wide: float) -> Array:
 	var widest: float = range(_days.size()).map(func(i): return Brush.words_size(_name_at(i), -1.0, WORDS).x).max()
 	var apart := maxi(ceili((widest + 3.0) / wide), 1)
 	var at := _days.find_custom(func(one): return one.day == _day)
-	return range(_days.size()).filter(func(i): return i == at or (_days.size() - 1 - i) % apart == 0 and (at < 0 or absi(i - at) >= apart))
+	if at < 0 or at > _days.size() - 1 - apart:
+		at = _days.size() - 1
+	return range(_days.size()).filter(func(i): return i == _days.size() - 1 or i == at or (_days.size() - 1 - i) % apart == 0 and absi(i - at) >= apart)
 
 
 func _lines(from: float, long: float, zero: float, per: float, each: float, color: Color) -> void:

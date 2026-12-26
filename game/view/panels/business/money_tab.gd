@@ -13,6 +13,8 @@ const TODAY := "Today so far"
 const DAY := "Day %d"
 const FLOWS := "%s in, %s out"
 const SUMS := "Profit on sales: %s. Everything else: %s."
+# There's always room for as much as this.
+const LONG_SUMS := ["-$88888", "-$88888"]
 const HEADS := ["Sold", "Taken", "Cost", "Profit"]
 # The least each column of numbers is. Big letters or numbers make it wider.
 const WIDE := [44.0, 58.0, 54.0, 62.0]
@@ -90,6 +92,7 @@ func refresh() -> void:
 	# The day I was looking at may have been the oldest, and gone in the morning.
 	if day != 0 and not pages.any(func(page): return page.day == day):
 		day = 0
+		turned.emit()
 	var today: Dictionary = pages[-1]
 	var page: Dictionary = today if day == 0 else pages.filter(func(one): return one.day == day)[0]
 	graph.show_days(pages.map(func(one): return {"day": one.day, "came": Books.came_in(one), "went": Books.went_out(one, wages if one == today else 0)}), page.day)
@@ -119,10 +122,19 @@ func _draw_sums(page: Dictionary, wages: int, tonight: int) -> void:
 	var flows := Chunky.label(FLOWS % [MoneyGraph.dollars(Books.came_in(page)), MoneyGraph.dollars(Books.went_out(page, wages))], WORDS, Chunky.FAINT)
 	flows.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_sums.add_child(Chunky.row([head, flows, Chunky.label(MoneyGraph.dollars(profit), Chunky.TITLE, _tint(profit))], 10))
-	_sums.add_child(Chunky.label(SUMS % [MoneyGraph.dollars(on_sales), MoneyGraph.dollars(profit - on_sales)], WORDS, Chunky.FAINT))
+	var sums := _trimmed(SUMS % [MoneyGraph.dollars(on_sales), MoneyGraph.dollars(profit - on_sales)])
+	sums.at_least = ceilf(Brush.words_size(SUMS % LONG_SUMS, -1.0, WORDS).x)
+	_sums.add_child(sums)
 	var paid: int = page.spent.get(Books.WAGES, 0)
 	var words := WAGES_NOW % [wages, tonight] if tonight > 0 else WAGES_PAID % paid if paid > 0 else ""
-	_sums.add_child(Chunky.label(words, WORDS, Chunky.FAINT))
+	_sums.add_child(_trimmed(words))
+
+
+# It never asks for room of its own, or the graph would shift from day to day in a narrow window.
+static func _trimmed(words: String) -> PixelLabel:
+	var out := Chunky.label(words, WORDS, Chunky.FAINT)
+	out.can_trim = true
+	return out
 
 
 func _draw_list(page: Dictionary, others: Array) -> void:
@@ -154,8 +166,7 @@ func _draw_list(page: Dictionary, others: Array) -> void:
 	_rest.visible = not others.is_empty()
 	_rest.add_child(Chunky.label(THE_REST, WORDS, Chunky.FAINT))
 	for one: Dictionary in others:
-		var more := Chunky.label(one.more, WORDS, Chunky.FAINT)
-		more.can_trim = true
+		var more := _trimmed(one.more)
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var words := Chunky.row([Chunky.label(one.words, WORDS), more], 12)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL

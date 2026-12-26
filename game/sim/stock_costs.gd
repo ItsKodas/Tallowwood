@@ -30,15 +30,21 @@ func _all() -> Dictionary:
 	return _home().state.get_or_add("stock_costs", {})
 
 
-# An order's come. The delivery's shared by price. Seeds are paid for on the day, and nothing's owed for them after.
+# An order's come. What was paid, delivery and all, is shared by price, or by how many there are if the shop's stopped selling
+# any of it since, as it may have in an old save. Seeds are paid for on the day, and nothing's owed for them after.
 func bought(from: String, goods: Dictionary, paid: int) -> void:
 	# What's bought in town is never sold on.
 	if from == TownTrade.FROM:
 		return
-	var worth := Pages.price(from, goods)
+	var shares := {}
 	for item: String in goods:
-		if worth > 0 and not item in Things.SEEDS:
-			_add(item, goods[item], paid * 100.0 * Pages.price(from, {item: goods[item]}) / worth)
+		shares[item] = Pages.price(from, {item: goods[item]})
+	if 0 in shares.values():
+		shares = goods
+	var all: int = shares.values().reduce(func(sum, share): return sum + share, 0)
+	for item: String in goods:
+		if not item in Things.SEEDS:
+			_add(item, goods[item], paid * 100.0 * shares[item] / maxi(all, 1))
 
 
 # Goods made into something else: what they cost is shared evenly by all that came out.

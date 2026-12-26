@@ -126,10 +126,11 @@ static func close(state: Dictionary, report: Dictionary) -> void:
 static func _best_of(all: Dictionary) -> Dictionary:
 	if all.size() <= BEST:
 		return all
-	var items := all.keys()
+	var items := all.keys().filter(func(item): return item != OTHER)
 	items.sort_custom(func(a, b): return all[a][1] > all[b][1] if all[a][1] != all[b][1] else a < b)
 	var out := {}
-	var rest := [0, 0, 0]
+	# There may be some already (_add_line).
+	var rest: Array = all.get(OTHER, [0, 0, 0]).duplicate()
 	for i in items.size():
 		if i < BEST - 1:
 			out[items[i]] = all[items[i]]
