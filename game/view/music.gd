@@ -69,7 +69,7 @@ const MOODS := {
 	MINE: ["crystal-caverns", "deep-sonar"],
 }
 # The big one is for the land at its wildest: it opens about two storms in three, and plays to its end even if the sky's clearing by
-# then. It opens an ordinary day now and then too, about one in this many, and starts only once that day.
+# then. It opens an ordinary day now and then too, about one in this many, and every day that blows hard, and starts only once that day.
 const JOURNEY := "outback-journey"
 const JOURNEY_ONE_IN := 6
 # The moods that come from the weather. These play through their song before the clock's mood takes over (a storm doesn't wait).
@@ -136,7 +136,11 @@ static func mood_for(state: Dictionary, weather: Dictionary) -> String:
 # rest, so the clock's songs don't depend on the rain.
 # The order for a mood now: by the spell of rain for a weather mood, and the same all day for the clock's.
 static func order_for(state: Dictionary, weather: Dictionary, mood_name: String) -> Array[String]:
-	return order(state.number, state.day, mood_name, weather.spell if mood_name in WEATHER_MOODS else -1)
+	var songs := order(state.number, state.day, mood_name, weather.spell if mood_name in WEATHER_MOODS else -1)
+	# A day that blows hard always opens with it.
+	if mood_name == "day" and songs[0] != JOURNEY and Wind.blows_hard(state, state.day):
+		songs.push_front(JOURNEY)
+	return songs
 
 
 static func order(number: int, day: int, mood_name: String, spell: int) -> Array[String]:
