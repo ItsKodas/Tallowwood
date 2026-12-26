@@ -292,7 +292,7 @@ static func not_joined_words(what: Array) -> String:
 # How the night's left me. is_tiring is whether anyone gets tired here (see Energy). Without it, it's only a sore back.
 static func sore_words(until: float, is_tiring := true) -> String:
 	if is_tiring:
-		return "You're groggy until %s, a bit slower, and with less energy today. Breakfast or a drink helps, and so does a proper bed." % Day.words(until)
+		return "You're groggy till %s, with less energy today. Breakfast, a drink or a proper bed helps." % Day.words(until)
 	if until >= Day.SORE_ALL_DAY:
 		return "Your back's sore all day, so your tools are slower."
 	return "Your back's sore until %s, so your tools are slower. A bed fixes that." % Day.words(until)
