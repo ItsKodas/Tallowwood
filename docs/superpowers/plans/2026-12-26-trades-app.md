@@ -163,4 +163,4 @@ What the reviews of the finished work changed. Where this differs from the tasks
 - **Signature:** `can_sign` allows only dishes the stop's come across and could make.
 - **Cook's clock** has its seconds: "Shake in 12s", "Shake now, 25s to go", "Lift now, best for 6s".
 - **Remembered** says "Bag of hot chips x3, garden salad x1, and 2 other things". It doesn't count what a regular had before this was kept.
-- **Left for the owner:** a Cook who never fries has only the two fryer perks left for levels 7 and 9.
+- **Good ear** also says at 4 pm if cold food you made will go off that night, as the owner chose on 26 December 2026 for Cooks who never fry (`Nudges.off_words`). So it doesn't wait for the fryer, and its words leave the basket out until the fryer's open (`Perks.words`). Cook's clock is still only for frying.
