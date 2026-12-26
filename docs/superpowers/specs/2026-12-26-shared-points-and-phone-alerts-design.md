@@ -51,7 +51,9 @@ letting staff do it without asking, off to start.
 
 - The phone buzzes once when a seed's down to about two days' worth. Farming lists what's low, how many are here, how long they'll
   last and about a week's worth, with − and + to change it, tomorrow at 8 am or express, the total, and an order button.
-- "Not today" hides it until morning. Everyone's told, and one person ordering clears it for all. It works for fields you plant yourself.
+- "Not today" hides it until morning. Everyone's told, and one person ordering clears it for all. It works for fields you plant yourself:
+  ones drawn in the app with their crops picked. Those go by when each tile's next empty, so a field that's just been planted says nothing.
+  The list says how many are needed by tomorrow, which is clearer than how long they'll last.
 - A small tick in the list lets staff order without asking. It's off to start, and stops that had it on keep it on.
 
 ## Pickups

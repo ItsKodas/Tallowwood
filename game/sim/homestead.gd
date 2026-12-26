@@ -430,6 +430,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	today.get_or_add("burnt", 0)
 	today.get_or_add("fried", [])
 	Planting.drop_bad(state, today)
+	SeedOrders.drop_bad_today(today)
 	RunningLow.drop_bad(state)
 	state.in_arms = {}
 	Moments.drop_bad(today)
@@ -4173,6 +4174,7 @@ func end_day() -> void:
 	today = _blank_day()
 	today.been_here = people_here()
 	change({"do": "morning", "report": report})
+	staff.seed_orders.morning()
 
 
 # Anyone away when the day ends has rested, and what they were carrying goes into storage where there's room, so it's there

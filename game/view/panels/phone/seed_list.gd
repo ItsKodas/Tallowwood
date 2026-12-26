@@ -1,8 +1,8 @@
 class_name SeedList
 extends HBoxContainer
 
-# The Farming app's list of seeds that are running low (SeedOrders): how many there are of each and how long they'll last, with about a
-# week's worth picked to order, which I can change. How they come, what it costs and the tick for staff to do it are beside it. Nothing's
+# The Farming app's list of seeds that are running low (SeedOrders): how many there are of each and how many are needed by tomorrow, with
+# about a week's worth picked to order, which I can change. How they come, what it costs and the tick for staff to do it are beside it. Nothing's
 # paid until it's ordered.
 
 # Ordered, or left for today: the list's done with.
@@ -10,8 +10,8 @@ signal done
 
 const TITLE := "Seeds running low"
 const PLENTY := "No seeds are running low"
-const HOW := "Your phone buzzes when a field's seeds are down to two days' worth. Pick them here and Dot's brings them."
-const LASTS := "%d here, %s"
+const HOW := "Your phone buzzes when there aren't enough for tomorrow. Order them here and Dot's brings them."
+const WANTS := "%s, %d needed by tomorrow"
 const NOT_TODAY := "Not today"
 const ORDER := "Order from Dot's"
 const STAFF := "Let staff order without asking"
@@ -43,8 +43,8 @@ var _staff_how := PhonePanel.words(STAFF_HOW, WORDS, Chunky.FAINT, INNER)
 var _buying := Chunky.stack([], 8)
 # Between them and the tick for staff, while there's something to buy.
 var _room := Control.new()
-# {seed: what says how long it'll last}
-var _lasts := {}
+# {seed: what says how many are needed}
+var _needs := {}
 var _is_ticked: Variant = null
 # I've ordered, and haven't heard back.
 var _has_asked := false
@@ -96,12 +96,6 @@ static func low() -> Dictionary:
 	return Session.state.get("seeds_low", {}) if Session.is_in() else {}
 
 
-# "about a day's worth", for some that's low.
-static func lasts(one: Dictionary) -> String:
-	var days: float = one.have / one.a_day if one.a_day > 0.0 else 0.0
-	return "less than a day's worth" if days < 1.0 else "about a day's worth" if days < 1.5 else "nearly 2 days' worth"
-
-
 # Each frame it's up.
 func refresh() -> void:
 	var state := Session.state
@@ -114,9 +108,9 @@ func refresh() -> void:
 	_buying.visible = not now.is_empty()
 	_room.visible = not now.is_empty()
 	for seed: String in now:
-		var words: String = LASTS % [now[seed].have, lasts(now[seed])] if now[seed].have > 0 else "None left"
-		if _lasts[seed].text != words:
-			_lasts[seed].text = words
+		var words: String = WANTS % ["%d here" % now[seed].have if now[seed].have > 0 else "None left", now[seed].soon]
+		if _needs[seed].text != words:
+			_needs[seed].text = words
 	_show_staff(state)
 	if not now.is_empty():
 		_show_sum(state)
@@ -130,7 +124,7 @@ func _match_rows(now: Dictionary) -> void:
 			_rows.remove_child(row)
 			row.queue_free()
 			boxes.erase(seed)
-			_lasts.erase(seed)
+			_needs.erase(seed)
 	var fresh := now.keys().filter(func(seed: String) -> bool: return not boxes.has(seed))
 	if fresh.is_empty():
 		return
@@ -153,8 +147,8 @@ func _add_row(seed: String, many: int) -> void:
 	box.hide_tips()
 	box.show_many(many)
 	boxes[seed] = box
-	_lasts[seed] = Chunky.label(" ", WORDS, Chunky.FAINT)
-	var named := Chunky.stack([Chunky.label(Things.ITEMS[seed].name), _lasts[seed]], 0)
+	_needs[seed] = Chunky.label(" ", WORDS, Chunky.FAINT)
+	var named := Chunky.stack([Chunky.label(Things.ITEMS[seed].name), _needs[seed]], 0)
 	named.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var each := Chunky.label(DeliveryApp.each(seed, Pages.BUSINESSES.seeds.sells[seed]), WORDS, Chunky.FAINT)
 	var icon := ChunkyLine.new([{"icon": seed}])

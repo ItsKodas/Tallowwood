@@ -9,7 +9,7 @@ signal back
 
 const SEEDS := "Seeds"
 const FIELDS := "Fields"
-const ALL_GOOD := "Your phone buzzes when a field's seeds are running low."
+const ALL_GOOD := "Your phone buzzes when seeds run low, for staff's planting and any field with its crops picked."
 const STAFF_DO := "Staff order seeds from Dot's when they run low."
 const LOW := "Running low: %s."
 const PICKED := "About a week's worth of each is picked. Change what you like."
@@ -120,4 +120,4 @@ func _words(state: Dictionary) -> String:
 	var coming: Array = state.orders.values().filter(func(order: Dictionary) -> bool: return order.from == "seeds")
 	if not coming.is_empty():
 		return COMING % Pages.when(state, coming.map(func(order: Dictionary) -> float: return order.due).min())
-	return STAFF_DO if state.get("orders_seeds", false) else ALL_GOOD
+	return STAFF_DO if state.get("orders_seeds", false) and not SeedOrders._hands(state).is_empty() else ALL_GOOD

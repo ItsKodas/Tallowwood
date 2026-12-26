@@ -18,6 +18,10 @@ var _paid := 0
 var _was_paid := 0
 # {seed: the day I was last told it's low}, so each buzzes once, and again in the morning after a day I said not today.
 var _told := {}
+# No more than one buzz about seeds in this long, however many kinds a friend's setting up a field with.
+const SEEDS_BUZZ_EVERY := 180000
+# When it last buzzed about them, in ms, or -1.
+var _buzzed_at := -1
 # The day I said not today, or 0.
 var _quiet_on := 0
 # Nothing's been counted in this game yet, so what's there as I come in doesn't buzz.
@@ -31,6 +35,7 @@ func forget() -> void:
 	_was_paid = 0
 	_told = {}
 	_quiet_on = 0
+	_buzzed_at = -1
 	_is_new = true
 
 
@@ -52,7 +57,9 @@ func count(state: Dictionary, looking_at: String) -> void:
 	var low := seeds_low(state)
 	if not low.is_empty():
 		now[PhonePanel.FARMING] = low.size()
-	is_more = _tell(low, int(state.get("day", 1))) and looking_at != PhonePanel.FARMING or is_more
+	if _tell(low, int(state.get("day", 1))) and looking_at != PhonePanel.FARMING and not _is_new and (_buzzed_at < 0 or Time.get_ticks_msec() - _buzzed_at >= SEEDS_BUZZ_EVERY):
+		_buzzed_at = Time.get_ticks_msec()
+		is_more = true
 	numbers = now
 	if is_more and not _is_new:
 		buzzed.emit()

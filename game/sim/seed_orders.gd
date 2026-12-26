@@ -2,10 +2,11 @@ class_name SeedOrders
 extends RefCounted
 
 # Which seeds are running low, on the host, and staff ringing Dot's for them if we've said they may (state.orders_seeds, a tick in
-# the Farming app). Otherwise what's low is said in state.seeds_low, {seed: {a_day, have, days}}, and the phone tells everyone: see
-# PhoneAlerts and SeedList. a_day is how many go in the ground a day, and days how many more they can go in for, up to a week. That's
-# for what staff plant, and for fields with crops of their own that nobody on staff looks after, which we plant ourselves. Once one of us
-# orders from the list, nothing that was on it comes back till morning (today.seeds_left), or till an order from Dot's is cancelled.
+# the Farming app). Otherwise what's low is said in state.seeds_low, {seed: {have, soon, week}}, and the phone tells everyone: see
+# PhoneAlerts and SeedList. soon is how many are wanted by the end of tomorrow, and week over the week. For what staff plant that's from
+# how many they get through a day. For fields with crops of their own that nobody on staff looks after, which we plant ourselves, it's
+# from when each tile's next empty. Once one of us orders from the list, nothing that was on it comes back till morning
+# (today.seeds_left), or till that order's cancelled.
 #
 # Staff order only while somebody here would plant them, there are tiles for them that can be got to, and there's water for them. One order of theirs is out at a time, standard, by the
 # same rules as ours (Orders.order), and never for more than half of what's left after tonight's wages. If one of us cancels
@@ -21,7 +22,7 @@ const LOW := 2.0
 const A_WEEK := 7.0
 # With too little money, or room on the pallet, for all of it, a little less is tried at a time.
 const TRIES := 20
-const ORDERED := "Somebody's already ordered those."
+const ORDERED := "Somebody's just ordered seeds. Ring Dot's from Delivery for more."
 
 var _land: WeakRef
 var _until_look := 0.0
@@ -46,21 +47,35 @@ func step(seconds: float) -> void:
 		return
 	_until_look = LOOKS_EVERY
 	is_held_up = false
+	home.staff._planned = _look(true) or home.staff._planned
+
+
+# Works out what's low, and has staff order it if they may. Whether it was a slow look.
+func _look(can_order: bool) -> bool:
+	var home := _home()
 	var hands := _hands(home.state)
 	if hands.is_empty() and home.state.get("fields", {}).is_empty():
 		_say({})
-		return
-	home.staff._planned = true
+		return false
 	var tiles := _tiles(hands)
 	var rates := seeds_a_day(home.state, tiles.theirs) if _has_water(home.state) else {}
 	var have := _have()
-	var ours := seeds_a_day(home.state, tiles.ours)
+	var wants: Dictionary = tiles.ours
 	if home.state.orders_seeds and not hands.is_empty() and not home.today.get("no_seed_orders", false):
-		_order_theirs(rates, have)
+		if can_order:
+			_order_theirs(rates, have)
 	else:
 		for seed: String in rates:
-			ours[seed] = ours.get(seed, 0.0) + rates[seed]
-	_say(_low(ours, have))
+			var one: Dictionary = wants.get_or_add(seed, {"soon": 0.0, "week": 0.0})
+			one.soon += rates[seed] * LOW
+			one.week += rates[seed] * minf(A_WEEK, _days_left(seed))
+	_say(_low(wants, have))
+	return true
+
+
+# A new day: said with the morning, so nobody's told about yesterday's.
+func morning() -> void:
+	_look(false)
 
 
 # Looks again straight away.
@@ -73,13 +88,13 @@ func _say(low: Dictionary) -> void:
 		_home().change({"do": "seeds_low", "low": low})
 
 
-# What's down to LOW days' worth or less, that there's still time to plant.
-func _low(rates: Dictionary, have: Dictionary) -> Dictionary:
+# Those there aren't enough of till the end of tomorrow, that there's still time to plant.
+func _low(wants: Dictionary, have: Dictionary) -> Dictionary:
 	var left: Dictionary = _home().today.get("seeds_left", {})
 	var out := {}
-	for seed: String in rates:
-		var one := {"a_day": snappedf(rates[seed], 0.01), "have": have.get(seed, 0), "days": _days_left(seed)}
-		if not left.has(seed) and one.have < rates[seed] * LOW and week_of(one) > 0:
+	for seed: String in wants:
+		var one := {"have": have.get(seed, 0), "soon": ceili(wants[seed].soon), "week": wants[seed].week}
+		if not left.has(seed) and one.have < one.soon and week_of(one) > 0:
 			out[seed] = one
 	return out
 
@@ -87,6 +102,8 @@ func _low(rates: Dictionary, have: Dictionary) -> Dictionary:
 # One of us ordering from the list: goods is {seed: many}. What was left off it is left for the day too.
 func order_list(name: String, goods: Dictionary, way: String) -> String:
 	var home := _home()
+	# What's on its way may have changed since it last looked.
+	_look(false)
 	var low: Dictionary = home.state.get("seeds_low", {})
 	# A friend got in first.
 	if not goods.keys().any(func(seed): return low.has(seed)):
@@ -105,25 +122,31 @@ static func _named(low: Dictionary) -> Dictionary:
 	return out
 
 
-# An order of seeds has been cancelled, so they're low again.
-func called_off() -> void:
-	_home().today.erase("seeds_left")
+# An order of seeds has been cancelled, so they may be low again.
+func called_off(goods: Dictionary) -> void:
+	if goods.keys().any(func(seed): return _home().today.get("seeds_left", {}).has(seed)):
+		_home().today.erase("seeds_left")
 	look_soon()
 
 
 # As a save opens.
+static func drop_bad_today(today: Dictionary) -> void:
+	if not today.get("seeds_left", {}) is Dictionary:
+		today.erase("seeds_left")
+
+
 static func drop_bad(state: Dictionary) -> void:
 	var low: Variant = state.get("seeds_low")
 	state.seeds_low = {}
 	for seed: Variant in low if low is Dictionary else {}:
 		var one: Variant = low[seed]
-		if seed is String and seed in Things.SEEDS and one is Dictionary and one.get("a_day") is float and one.get("have") is int and one.get("days") is int:
-			state.seeds_low[seed] = {"a_day": one.a_day, "have": one.have, "days": one.days}
+		if seed is String and seed in Things.SEEDS and one is Dictionary and one.get("have") is int and one.get("soon") is int and one.get("week") is float and is_finite(one.week):
+			state.seeds_low[seed] = {"have": one.have, "soon": one.soon, "week": one.week}
 
 
-# How many to get, for a week's worth in all, or as many days as they can still go in.
-static func week_of(one: Dictionary, share := 1.0) -> int:
-	return ceili(one.a_day * mini(int(A_WEEK), one.days) * share) - one.have
+# How many to get, for a week's worth in all, or so many TRIES of it.
+static func week_of(one: Dictionary, share := TRIES) -> int:
+	return ceili(one.week * share / TRIES) - one.have
 
 
 # {seed: many} to order for what's low: a week's worth of each on top of what there is, or as near to it as most dollars and one
@@ -132,7 +155,7 @@ static func suggest(low: Dictionary, most: int) -> Dictionary:
 	for i in range(TRIES, 0, -1):
 		var goods := {}
 		for seed: String in low:
-			var many := week_of(low[seed], float(i) / TRIES)
+			var many := week_of(low[seed], i)
 			if many > 0:
 				goods[seed] = many
 		if Pages.price("seeds", goods) <= most and Pages.stacks(goods) <= Pages.STACKS:
@@ -206,8 +229,8 @@ static func _hands(state: Dictionary) -> Array:
 
 
 # {theirs, ours}. theirs is {crop: tiles} somebody on staff would plant with it, and under "" those for whatever's needed, whatever's
-# in them now. Not those walled off from the road, where staff come from. ours is {crop: tiles} for the fields with crops of their own
-# that staff don't work.
+# in them now. Not those walled off from the road, where staff come from. ours is {seed: {soon, week}} for the fields with crops of
+# their own that staff don't work: see _count_tile.
 func _tiles(hands: Array) -> Dictionary:
 	var state := _home().state
 	var out := {}
@@ -228,8 +251,30 @@ func _tiles(hands: Array) -> Dictionary:
 			if is_worked.call(cell):
 				out[crop] = out.get(crop, 0) + 1
 			elif crop != "":
-				ours[crop] = ours.get(crop, 0) + 1
+				_count_tile(ours, crop, state.soil.get(cell, {}))
 	return {"theirs": out, "ours": ours}
+
+
+# Counts the seeds a tile of ours wants: on the day it's next empty, and again each time that one's done, while they can still go in. An
+# order can't be here before tomorrow.
+func _count_tile(ours: Dictionary, crop: String, soil: Dictionary) -> void:
+	var state := _home().state
+	var kind: Dictionary = Things.CROPS[crop]
+	if not Unlocks.is_item_open(state, kind.seed):
+		return
+	var today := int(state.day)
+	var empty := today
+	if soil.get("what", "") != "" and not Garden.is_dead(soil):
+		var grows: Dictionary = Things.CROPS[soil.what]
+		empty = maxi(soil.ready, today) + grows.get("again", 0) * maxi(soil.left - 1, 0)
+	var one: Dictionary = ours.get_or_add(kind.seed, {"soon": 0.0, "week": 0.0})
+	if empty < today + LOW and Seasons.can_plant_now(state, crop, empty):
+		one.soon += 1.0
+	var next := maxi(empty, today + 1)
+	while next < today + A_WEEK:
+		if Seasons.can_plant_now(state, crop, next):
+			one.week += 1.0
+		next += _days_in(crop)
 
 
 # {seed: many} there are, or will be: in storage, on pallets, on staff and any of us here, in storage someone's carrying, and on any
@@ -271,5 +316,5 @@ func _affords(rates: Dictionary, have: Dictionary) -> Dictionary:
 	var state := _home().state
 	var wants := {}
 	for seed: String in rates:
-		wants[seed] = {"a_day": rates[seed], "have": have.get(seed, 0), "days": _days_left(seed)}
+		wants[seed] = {"have": have.get(seed, 0), "week": rates[seed] * minf(A_WEEK, _days_left(seed))}
 	return suggest(wants, (state.money - Staff.day_cost(state)) / 2 - Pages.fee("seeds", Pages.STANDARD))
