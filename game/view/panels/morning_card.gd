@@ -357,6 +357,9 @@ func _look(state: Dictionary) -> void:
 	var did := _done
 	_looks = false
 	_done = ""
+	# The day's started since.
+	if not is_inside_tree():
+		return
 	var low := low_note(state)
 	var was: Dictionary = _report.get("low", {})
 	if low == was:

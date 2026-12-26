@@ -2985,10 +2985,11 @@ func _take_stop_picture(dots: int) -> void:
 	screen.take_from_above(_stop_picture, dots)
 	for part: Node3D in was:
 		part.visible = was[part]
-	_land.soak(0.0 if map.shows_world() else _weather.ground)
 	Blocks.go_thin(thin)
 	_houses.close_after_picture()
 	_sky.put_back(light)
+	# After the sky, as how much the rain dims goes by its hour.
+	_land.soak(0.0 if map.shows_world() else _weather.ground * _sky.rain_dims())
 
 
 # Everyone here and every staff walker, for the Storage and Farming maps' dots.
