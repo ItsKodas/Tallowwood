@@ -10,6 +10,7 @@ extends RefCounted
 # learn is kept for them. state.swapped is {player's id: true} for whoever's made another their first since, which is only once: it keeps
 # both levels, so doing it over and over would get them for less.
 # What a player makes in a trade carries grade, next to by: PLAIN, GOOD or RIPPER, settled as it's made. Anything else has none.
+# A dish can carry baked and grew too, for whose bread and crops are in it: {by, what, grade}, what being the crop (Ingredients).
 
 const COOK := "cook"
 const BAKER := "baker"
@@ -19,6 +20,8 @@ const MOST := 10
 # Going up from a level takes this many times the level. The Baker's is for a stop with a kitchen as well: with only a bakery it goes faster.
 const EACH := {COOK: 100.0, BAKER: 130.0, GROWER: 250.0}
 const FREE_TO := 5
+# Whose work is in a dish, besides whoever made it, and the trade it was.
+const PARTS := {"baked": BAKER, "grew": GROWER}
 # How many times as much levels past FREE_TO take, in the first trade taken further, the second and so on.
 const TIMES := [1.0, 1.5, 2.0, 2.5, 3.0]
 # Once their first gets to this level, it stays their first.
@@ -53,6 +56,29 @@ static func of_item(item: String) -> String:
 static func grade_of(food: Dictionary) -> int:
 	var grade: Variant = food.get("grade")
 	return grade if grade is int and WORDS.has(grade) else 0
+
+
+# Whose bread ("baked") or crops ("grew") are in some food, {by, what, grade}, or {} for nobody's, or if it isn't what it should be.
+static func part_of(food: Dictionary, part: String) -> Dictionary:
+	var one: Variant = food.get(part)
+	return one if one is Dictionary and one.get("by") is String and one.by != "" and one.get("what") is String and Things.ITEMS.has(one.what) and one.get("grade") is int else {}
+
+
+static func is_same_part(a: Dictionary, b: Dictionary, part: String) -> bool:
+	return part_of(a, part).get("by", "") == part_of(b, part).get("by", "")
+
+
+static func has_same_parts(a: Dictionary, b: Dictionary) -> bool:
+	return PARTS.keys().all(func(part): return part_of(a, part) == part_of(b, part))
+
+
+# Puts right the parts of out, which is a and b as one: only what's the same one's in both stays, as good as the worse.
+static func join_parts(out: Dictionary, a: Dictionary, b: Dictionary) -> void:
+	for part: String in PARTS:
+		out.erase(part)
+		var one := part_of(a, part)
+		if not one.is_empty() and is_same_part(a, b, part):
+			out[part] = one.merged({"grade": mini(one.grade, part_of(b, part).grade)}, true)
 
 
 # How much it takes to get to a level, from nothing. Past FREE_TO each level takes this many times as much.

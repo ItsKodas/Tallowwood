@@ -126,7 +126,9 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   - The road and customers: `Traffic`, `Crowd` (people stepping round each other), `Rescue`, `Farmer` and `Passerby`.
   - Making and selling: `Making`, `Kitchen`, `Service` (order-only tills), `Fryers`, `Ovens` (and hand mills) and
     `Ageing`. `Thanks` hears about every sale: it says whose food goes out next, of what's as fresh, and who a driver
-    thanks by name, taking turns. It passes meals on to `Learning`, which works out what each customer teaches and what they
+    thanks by name, taking turns. `Ingredients` puts one grower's
+    and one baker's name on each dish as it's made (`grew` and `baked`, see `Trades.part_of`), and counts whose wheat hasn't been
+    sold yet in `state.sheaves`. `Thanks` passes every sale on to `Learning`, which works out what each customer teaches and what they
     tip for good food.
   - Growing: `Farming`, `Watering` and `Fielding` (what's asked of fields).
   - Metal: `Digging`, `Scrapping`, `Furnaces` and `Anvils`.

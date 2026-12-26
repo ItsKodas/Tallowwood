@@ -160,6 +160,7 @@ var service: Service
 var thanks: Thanks
 var comers: Regulars
 var learning: Learning
+var ingredients: Ingredients
 var fryers: Fryers
 var ovens: Ovens
 var scrapping: Scrapping
@@ -283,6 +284,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	FamiliarFaces.drop_bad(state)
 	Trades.drop_bad(state)
 	Perks.drop_bad(state)
+	Ingredients.drop_bad(state)
 	Known.forget_strangers(state)
 	Strings.drop_bad(state)
 	Farming.drop_bad_soil(state)
@@ -424,6 +426,7 @@ func _init(from: Dictionary, so_far: Dictionary) -> void:
 	thanks = Thanks.new(self)
 	comers = Regulars.new(self)
 	learning = Learning.new(self)
+	ingredients = Ingredients.new(self)
 	fryers = Fryers.new(self)
 	ovens = Ovens.new(self)
 	scrapping = Scrapping.new(self)
@@ -843,6 +846,8 @@ static func apply(to: Dictionary, change: Dictionary) -> void:
 				to.get_or_add("swapped", {})[change.player] = true
 		"perks":
 			to.get_or_add("perks", {}).get_or_add(change.player, {})[change.trade] = change.perks
+		"sheaves":
+			Ingredients.apply(to, change)
 		"last_on":
 			to.get_or_add("last_on", {}).merge(change.on, true)
 		"missed":
@@ -3928,6 +3933,7 @@ func end_day() -> void:
 		set_person(name, {"asleep": false, "bed": 0, "sore_until": sore})
 	_came_late.clear()
 	thanks.new_day()
+	ingredients.new_day()
 	comers.note_on(comers.connected())
 	moments.note_nodded(passed_out)
 	var stored_for := _look_after_the_absent()

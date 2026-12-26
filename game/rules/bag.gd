@@ -4,8 +4,8 @@ extends RefCounted
 # Rows of slots, for hotbars and storage alike. A slot is null or {item, count}, and food has its age too: see stamp_of. Nothing
 # here ever loses or makes goods.
 
-# What says how old food is, whose (see Whose), and how good (see Trades).
-const STAMP := ["day", "off", "at", "hot", Ages.HOME, "by", "grade"]
+# What says how old food is, whose (see Whose), how good, and whose bread and crops are in it (see Trades).
+const STAMP := ["day", "off", "at", "hot", Ages.HOME, "by", "grade", "baked", "grew"]
 # Lots in a stack with less of their time than this between them, as a share of it, are as old as each other.
 const NEAR := 0.02
 const MOST_LOTS := 8
@@ -43,7 +43,7 @@ static func is_empty(slots: Array) -> bool:
 	return slots.all(func(slot): return slot == null)
 
 
-# The slot's day, off, at, hot, home, by and grade, and nothing else, but for its lots: food of different ages stacks together, and each
+# The slot's STAMP, and nothing else, but for its lots: food of different ages stacks together, and each
 # lot in a stack keeps its own age. A slot's own stamp is the lot that goes off first, and more is the rest of them,
 # [{count, ...stamp}], soonest first. A stamp of more than one lot has lots, all of them like that, in the order they go.
 static func stamp_of(slot: Dictionary) -> Dictionary:
@@ -115,6 +115,7 @@ static func past(like: Dictionary, many: int) -> Dictionary:
 # A slot like this one but holding these lots, or null with none. One maker's lots as good and about as old as each other are put
 # together, going by the older, and nobody's with someone else's. There are never more than MOST_LOTS: past that the nearest two go
 # together, two of one maker's if any are near enough (JOINS), which are only as good as the worse. Two makers' is nobody's, never the wrong one's.
+# Of any as near as each other, a grower's name goes before a baker's, and a baker's before how good it is.
 static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	var count := _sum(lots)
 	if count <= 0:
@@ -126,7 +127,7 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	for lot: Dictionary in sorted:
 		var same := -1
 		for i in range(kept.size() - 1, -1, -1):
-			if kept[i].get("by", "") == lot.get("by", "") and Trades.grade_of(kept[i]) == Trades.grade_of(lot):
+			if kept[i].get("by", "") == lot.get("by", "") and Trades.grade_of(kept[i]) == Trades.grade_of(lot) and Trades.has_same_parts(kept[i], lot):
 				same = i
 				break
 		if same >= 0 and (Dishes.is_hot(item) or Ages.gap(item, kept[same], lot) <= NEAR):
@@ -149,7 +150,7 @@ static func with_lots(slot: Dictionary, lots: Array) -> Variant:
 	return out
 
 
-# Which two of these lots, soonest first, are nearest in age, and of those the nearest in how good they are: [the sooner, the later].
+# Which two of these lots, soonest first, are nearest in age, and of those the ones that lose least (_loses): [the sooner, the later].
 # With is_ones, only two of one maker's within JOINS, no name being a maker too, or [].
 static func _nearest_two(item: String, lots: Array, is_ones: bool) -> Array:
 	var out := []
@@ -160,12 +161,17 @@ static func _nearest_two(item: String, lots: Array, is_ones: bool) -> Array:
 			if is_ones and lots[a].get("by", "") != lots[b].get("by", ""):
 				continue
 			var gap := Ages.gap(item, lots[a], lots[b])
-			var grades := absf(Trades.grade_of(lots[a]) - Trades.grade_of(lots[b]))
-			if gap <= least and (out.is_empty() or gap < least or grades < apart):
+			var loses := _loses(lots[a], lots[b])
+			if gap <= least and (out.is_empty() or gap < least or loses < apart):
 				least = gap
-				apart = grades
+				apart = loses
 				out = [a, b]
 	return out
+
+
+# How much is lost with these as one: how good they are most of all, then whose bread's in them, then who grew what is.
+static func _loses(a: Dictionary, b: Dictionary) -> float:
+	return absf(Trades.grade_of(a) - Trades.grade_of(b)) * 4.0 + (2.0 if not Trades.is_same_part(a, b, "baked") else 0.0) + (1.0 if not Trades.is_same_part(a, b, "grew") else 0.0)
 
 
 # Two lots as one, a being the sooner to go off. It goes by a's time and the place that's for: b's could be for somewhere else.
@@ -181,6 +187,7 @@ static func _together(a: Dictionary, b: Dictionary) -> Dictionary:
 		out["grade"] = mini(Trades.grade_of(a), Trades.grade_of(b))
 		if out.grade == 0:
 			out.erase("grade")
+	Trades.join_parts(out, a, b)
 	return out
 
 

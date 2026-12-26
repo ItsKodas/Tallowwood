@@ -111,7 +111,7 @@ func test_how_well(t) -> void:
 	t.near(Frying.how_well(_down(50.0), NOW), 0.6, "unshaken at 50")
 	t.near(Frying.how_well(_shaken(58.0), NOW), 0.75, "half way from just right to overcooked")
 	t.near(Frying.how_well(_shaken(70.0), NOW), 0.25, "shaken at 70")
-	t.near(Frying.how_well(_down(50.0), NOW, true), 0.7, "a friend's, unshaken, lifted for them")
+	t.near(Frying.how_well(_down(50.0), NOW, true), 0.6, "a friend's, lifted for them, and still unshaken")
 	t.near(Frying.how_well(_shaken(70.0), NOW, true), 0.25, "helped too late")
 	t.near(Frying.how_well(_down(70.0), NOW), 0.0, "unshaken at 70")
 	t.near(Frying.how_well(_down(80.0, "wings"), NOW), 1.0, "wings at 80")

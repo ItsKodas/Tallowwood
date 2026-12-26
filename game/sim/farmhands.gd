@@ -300,6 +300,7 @@ func _pick(walker: Dictionary, cells: Array) -> bool:
 			var what: String = soil.what
 			var gives := {what: Things.CROPS[what].gives}
 			home.today.gathered[what] = home.today.gathered.get(what, 0) + gives[what]
+			home.ingredients.picked([soil], gives[what], true)
 			home.change({"do": "soil", "cell": cell, "soil": Garden.picked(soil, state.day)})
 			_take(walker, what, gives[what], cell, Garden.mark(state, soil, true))
 			home.staff.worth.picked(walker.name, what, gives[what])

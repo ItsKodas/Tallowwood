@@ -8,8 +8,8 @@ const TITLE := "Trades"
 const NOT_YET := "Nothing to learn here yet. Trades turn up as the stop grows."
 const HOW := {
 	Trades.COOK: "You learn when people buy meals you've made, and more the better they are. Friends who cook too learn from each other's.",
-	Trades.BAKER: "You learn when people buy what you've baked, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
-	Trades.GROWER: "You learn when people buy crops you've planted, and more the better they are. Keep them watered and pick them the day they're ripe. Anyone can water or pick yours, and they're still yours. If staff pick one that nobody's watered by hand, the best it can be is Good. Wheat doesn't count. Friends who grow too learn from each other's.",
+	Trades.BAKER: "You learn when people buy what you've baked, or a sandwich somebody else made on your bread, and more the better it is. Get it out of the oven as soon as it's ready. Friends who bake too learn from each other's.",
+	Trades.GROWER: "You learn when people buy crops you've planted, meals with them in, or bread and pastries from your wheat. If you made it too, you only learn the cooking or baking, till that's level 10. Better crops teach more. Water them, and pick them the day they're ripe. Friends can do both for you. If only staff touch them, the best they can be is Good. Friends who grow too learn from each other's.",
 }
 const ASKS := "Take this further?"
 const COSTS := {1.0: "Levels 6 to 10 take the usual amount of learning. The next trade you take this far will take half as much again, so start with your favourite. You can swap once, before it gets to level 7.",
@@ -244,7 +244,6 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 	var order := Trades.further(state, me)
 	if trade in Trades.asks(state, me):
 		out.append_array([["title", ASKS, ""], ["words", COSTS[Trades.times(state, me, trade)], Brush.LIGHT], ["ask", "further", FURTHER], ["words", NO_RUSH, Chunky.FAINT]])
-	out.append(["words", HOW[trade], Brush.LIGHT])
 	var many := Perks.to_pick(state, me, trade)
 	var next := Perks.next_at(state, me, trade)
 	if many > 0:
@@ -253,6 +252,8 @@ static func _about_parts(state: Dictionary, me: String, trade: String) -> Array:
 		out.append(["words", WAITS, Chunky.FAINT])
 	else:
 		out.append(["words", NEXT_AT % next if next > 0 else ALL_YOURS, Chunky.FAINT])
+	# After what there is to do, as it's long enough to push that off the bottom in a small window.
+	out.append(["words", HOW[trade], Brush.LIGHT])
 	if order.size() > 1 and order[0] == trade:
 		out.append(["words", IS_FIRST, Chunky.FAINT])
 	elif Trades.can_be_first(state, me, trade):
