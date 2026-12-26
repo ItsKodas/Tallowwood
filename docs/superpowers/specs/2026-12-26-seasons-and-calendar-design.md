@@ -1,6 +1,6 @@
 # Seasons, a calendar and Christmas
 
-*Asked for by the owner on 26 December 2026. Not approved yet. The numbers are tried out in a quick calculation, not in the game.*
+*Asked for by the owner on 26 December 2026. Not approved yet. The numbers are tried out in a quick calculation, not in the game. Two critics read the first draft, and this is the version with their fixes in: see the end.*
 
 ## What the owner asked for
 
@@ -28,14 +28,14 @@ Four seasons of 30 days, so 120 days a year. It starts with Autumn.
 |---|---|---|---|
 | 1 | **Autumn** | Warm and settled, with a decent drop of rain | About the same |
 | 2 | **Winter** | The dry. Clear skies, misty mornings, grass gone to straw | About half |
-| 3 | **Spring** | Dry and warming up, with afternoon storms. Fire danger from day 20 | Three quarters |
+| 3 | **Spring** | Dry and warming up, with afternoon storms. Fire danger builds from day 1 | Three quarters |
 | 4 | **Summer** | Hot and dry until about day 10, with the worst of the fire danger. Then the rain breaks and it's the wet. Christmas is on day 25 | One and a half times, nearly all of it after day 10 |
 
 **Why start in Autumn?**
 
 - Summer comes last, so Christmas is Summer 25 and New Year's Eve is Summer 30, the way they fall in December. The year ends on its biggest week.
 - It's the gentlest time to start. The guide's first seeds are lettuces, tomatoes and radishes, and all three grow in Autumn.
-- A new stop then meets the dry with a tank it's had 30 days to think about, and fire danger only after about 80 days.
+- A new stop then meets the dry with a tank it's had 30 days to think about, and fire danger after 60.
 
 **Fires and the wet, both in summer.** In the real south-east the fire danger builds through a dry spring and ends when the rain comes. So summer has both, one after the other.
 
@@ -63,7 +63,7 @@ Over a whole year that's the same rain as now. The share in each season follows 
 | 100 tiles, 60 beds, the corrugated tank | 1 | 0 | 2 | 2 | 1 |
 | 100 tiles, 100 beds, the corrugated tank | 4 | 1 | 9 | 7 | 4 |
 
-So winter's a reason to buy the bigger tank, and it isn't a disaster without one: ponds never run dry for a can, Merv still brings the truck, and a crop only dies after seven days without water.
+**Sprinklers feel it most.** A garden that's all on sprinklers from the old tank would run short on about 11 to 13 days of a winter. So winter's a reason to buy the bigger tank, and it isn't a disaster without one: ponds never run dry for a can, Merv still brings the truck, and a crop only dies after seven days without water.
 
 ## The date on screen
 
@@ -74,7 +74,7 @@ Top left, where the clock is now:
 [sun]   6:45 pm     $340  +$28
 ```
 
-The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, Smoko, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says in a line what's changed: what you can plant now, and what you can't.
+The little picture is the season's. Every other place that says "Day 57" says the date the same way: the morning card, Smoko, the Money page, your saves, and Discord. Each season's first morning card has its own picture and says what's changed: what you can plant now, which of your fields and dishes have gone out of season, and a button to put something else in each of those fields.
 
 ## The Calendar app
 
@@ -82,8 +82,8 @@ A ninth app on the phone. It shows one season as a grid of 30 days, five rows of
 
 - Today is ringed. Past days are faded.
 - **Events** have a picture on their days, and a line underneath when you pick one.
-- **Tomorrow's weather,** which the morning card already tells you, and nothing further ahead.
-- **What's coming to you:** deliveries due, and how many beds will be ready to pick, on the days they fall.
+- **What's coming to you:** deliveries, on the days they're due.
+- **Tomorrow's weather, and what'll be ripe tomorrow,** only for a Grower who's picked Paddock rounds. That's what the perk's for, so the calendar doesn't hand it to everyone.
 - Down the side, **what grows this season** and **what grows in the next one**, so you can ring Dot's in time.
 
 There are no weekdays. The later chapters' long weekends can bring those if they're wanted.
@@ -102,56 +102,55 @@ New ones are in bold.
 | Potatoes | ● | ● | ● | | 5 | 4 | $3 | $2.00 |
 | Wheat | ● | ● | ● | | 4 | 3 | for flour | |
 | Tomatoes | ● | | ● | ● | 4 | 3 | $5 | $2.75 |
-| Strawberries | ● | ● | | | 4, then every 2 | 2, four times | $4 | $2.60 |
+| Strawberries | | ● | ● | | 4, then every 2 | 2, four times | $4 | $2.60 |
 | Pumpkins | | | ● | ● | 6 | 1 | $15 | $2.00 |
-| **Beetroot** | ● | ● | | | 4 | 2 | $5 | $2.25 |
-| **Peas** | | ● | | | 4, then every 2 | 3, four times | $2 | $2.00 |
+| **Beetroot** | | ● | ● | | 4 | 2 | $5 | $2.25 |
 | **Sweet corn** | | | ● | ● | 5 | 3 | $4 | $2.00 |
-| **Cucumbers** | | | ● | ● | 3, then every 2 | 2, three times | $3 | $2.14 |
 | **Sweet potatoes** | ● | | | ● | 6 | 4 | $4 | $2.17 |
 | **Watermelons** | | | | ● | 7 | 1 | $18 | $2.14 |
-| *How many you can plant* | *9* | *8* | *9* | *8* | | | | |
+| *How many you can plant* | *7* | *7* | *10* | *7* | | | | |
+| *New since last season* | *3* | *2* | *3* | *2* | | | | |
 
-They follow what's planted around here, bent a little so every season has a full garden. (Real strawberries go in from about March to June, and fruit until October.)
+They follow what's grown around here, bent a little so every season has a full garden. Strawberries are in while the real ones are being picked.
 
-- **Seeds:** Dot sells all of them all year and shows which seasons each one's for. Seeds don't go off. They'd cost $2 for sweet corn, $3 for cucumbers, watermelons and sweet potatoes, $1 for beetroot and $4 for peas.
+- **Seeds:** Dot sells all of them all year and shows which seasons each one's for. Seeds don't go off. They'd cost $1 for beetroot, $2 for sweet corn, and $3 for watermelons and sweet potatoes.
 - **Trying to plant the wrong thing** says "Sweet corn grows in Spring and Summer." and leaves the seed in your hand.
-- **Fields:** a field set to a crop that's out of season waits for it. If the field has other crops in its list, those fill the space until then. The Farming app says so on the field. Soil that's waiting for its crop doesn't wear away.
-- **Staff** plant what your menu needs out of what can grow, and only order those seeds.
+- **Fields:** a field set to a crop that's out of season waits for it. If the field has other crops in its list, those fill the space until then. The season's first morning card offers a stand-in for any field with nothing to grow, so a one-crop paddock doesn't just go quiet. Soil that's waiting for its crop doesn't wear away.
+- **Staff** plant what your menu needs out of what can grow, and only order those seeds. They don't order food, so the morning card names any dish they're about to run out of, with a button to order from Kerr's or take it off the menu.
 - **Growers** learn the same way from the new crops, which come out Plain, Good or Ripper like the rest.
+- **Your shelves:** drivers look for what's in season, plus whatever you've got out. Four more crops would otherwise mean a small garden sold a third less.
 
 ### Keeping your menu going
 
 Any path has to work all year. Three things see to that:
 
-1. **Every station has something in season, every season.** See below.
+1. **Every season has at least four dishes you can grow for,** and something for the oven. See below.
 2. **Kerr's still sells you anything, all year,** at twice the sign's price, new crops included. A dish made from bought-in produce about breaks even. So you can keep the dish you're known for on the menu out of season, and it's the tips and the regulars that make it worth it.
-3. **What you grow in season keeps.** Wheat never goes off, so a bakery can fill a shed before summer. Kerr's gets flour too, at $4 a bag, so nobody has to.
+3. **What you grow in season keeps.** Wheat never goes off, so a bakery can fill a shed before summer. Kerr's gets flour too, at $8 a bag, so nobody has to. A loaf baked from it costs $4, the same as Kerr's asks for one already baked.
 
 ## New dishes
 
 | Dish | Made from | Makes | Price | Against its crops |
 |---|---|---|---|---|
-| Corn and cucumber salad | 2 sweet corn, 2 cucumbers, 1 tomato | 5 | $8 | 2.1 times |
-| Beetroot and pea salad | 1 lettuce, 1 beetroot, 3 peas | 5 | $8 | 1.9 times |
+| Beetroot salad | 1 lettuce, 1 radish, 1 beetroot | 5 | $8 | 2.0 times |
+| Corn salad | 4 sweet corn, 1 tomato | 5 | $8 | 1.9 times |
 | Beetroot sandwich | 1 loaf, 1 lettuce, 2 beetroot | 6 | $7 | 1.8 times |
-| Cucumber sandwich | 1 loaf, 3 cucumbers, 2 tomatoes | 6 | $7 | 1.9 times |
 | Melon cup | 1 watermelon, 1 pineapple | 8 | $9 | 1.9 times |
 | Sweet potato chips | 4 sweet potatoes, cut and fried | 4 | $8 | 2.0 times |
 
-Today's dishes make 1.8 to 2.2 times what's in them, so none of these wins. New pastry fillings: **sweet corn, sweet potato and peas.**
+Today's dishes make 1.8 to 2.2 times what's in them, so none of these wins. No new pastry fillings for now: three more would take the game from 864 kinds of pastry to 1,804.
 
 | What you can make from this season's garden | Autumn | Winter | Spring | Summer |
 |---|---|---|---|---|
-| **Salads and wraps** | Garden salad | Beetroot and pea | Garden, corn and cucumber, pumpkin wrap | Corn and cucumber, pumpkin wrap |
-| **Sandwiches** | Salad, beetroot | Beetroot | Salad, cucumber | Cucumber |
-| **Fruit** | Fruit cup | Fruit cup | (pineapples on the shelf) | Melon cup |
-| **Fryer** | Both chips | Hot chips | Hot chips | Sweet potato chips |
-| **Oven** | Bread, five fillings | Bread, six | Bread, seven | Bread from stored wheat, five fillings |
+| **Salads and wraps** | Garden salad | Beetroot salad | Garden, beetroot and corn salads, pumpkin wrap | Corn salad, pumpkin wrap |
+| **Sandwiches** | Salad | Beetroot | Salad, beetroot | (the wrap, or lettuces from Kerr's) |
+| **Fruit** | (pineapples on the shelf) | Fruit cup | Fruit cup | Melon cup |
+| **Fryer** | Hot chips, sweet potato chips | Hot chips | Hot chips | Sweet potato chips |
+| **Oven** | Bread and pastries | Bread and pastries | Bread and pastries | Pastries, and bread from stored wheat |
 
 **What people feel like:** in summer, hungry drivers are half as likely again to have a cold dish in mind, and in winter a hot one. It evens out over the year.
 
-**With twelve dishes instead of six,** a driver still arrives happy with half of them. A menu of two still suits 77 in 100 of them (80 now), and a menu of four 97 (100 now).
+**With eleven dishes instead of six,** a driver still arrives happy with about half of them. A menu of two suits 82 in 100 of them (80 now), and a menu of four 98 (100 now). Each new dish also gets its place in what people want at breakfast, lunch and tea.
 
 ## What it looks like
 
@@ -164,52 +163,38 @@ Same chunky pixels and the same warm dusk. Only the colours of the land move, a 
 
 The gums stay green all year, as they do. **Dusk stays at the same hour:** the rush, the cabs and the lamps all hang off it.
 
-**On the road:** more caravans in winter, heading north for the warm, and more families in summer. The number of cars doesn't change, apart from Christmas week.
+**On the road:** more caravans in winter, heading north for the warm, and more families in summer. The number of cars doesn't change.
 
 The songs called Wet Season, Drizzle and Storm Front can wait for the right time of year, if the owner likes. Any new music is the owner's.
 
 ## Christmas
 
-From Summer 12 to New Year's Eve, so it's about four hours of play, and it comes every year.
+From Summer 12 to New Year's Eve, so it's about four and a half to six and a half hours of play, and it comes every year. It starts small.
 
-- **In town:** a tree in the main street, coloured lights along the shopfronts, something on every shop door, and townsfolk in Santa hats. Bert sells decorations and nothing else you'd need: a tree for your stop, wreaths, tinsel and candy canes. The Christmas lights you can already make fit right in.
-- **Presents for each other.** Wrap anything in your hands, put a friend's name on it, and leave it under your tree. From day 25 they can open it. **It waits for them for good,** so a friend who's away for a month still gets it. The town leaves one for everybody who's ever played on this stop, and that waits too: a Santa hat the first year, and something new to wear or put up each year after.
-- **In the kitchen:** fruit mince, from Kerr's in summer only, for fruit mince pies.
-- **On the road:** a quarter more cars on days 20 to 24 as everyone heads to the coast, some with a tree on the roof. Christmas Day itself is quiet until dusk.
-- **New Year's Eve:** fireworks over the hills at midnight, seen from the stop. The morning after says what the crew did that year: what you built, what sold best, and who made it.
+- **In town:** a tree in the main street, coloured lights along the shopfronts, something on every shop door, and townsfolk in Santa hats. Bert sells a tree for your stop, wreaths and tinsel. The Christmas lights you can already make fit right in.
+- **Presents for each other.** Wrap anything in your hands, put a friend's name on it, and leave it under your tree. From day 25 they can open it. **It waits for them for good,** so a friend who's away for a month still gets it. The town leaves one for everybody who's ever played on this stop, and that waits too.
+- **In the kitchen:** fruit mince pies, made from a jar of fruit mince that Kerr's sells in summer. They're one thing of their own, not another filling to mix with the rest.
+- **New Year's Eve:** fireworks over the town at midnight, seen from the stop. The morning after says what the crew did that year: what you built, what sold best, and who made it.
+- **A late Christmas.** If somebody was away, the crew can call one from the calendar for any evening after: the tree, the lights and the fireworks again for a night, with everyone there.
 
 A stop doesn't have to do any of it. There's no quest and nothing you can only get once.
 
 "Sell out at Christmas" stays the finish of The General Store. This leaves the big shopping rush for it.
 
-## Fruit trees
-
-One for each season, all of them at home in the south-east. They're the slow, sit-under kind of gardening.
-
-| Tree | Fruits in | For |
-|---|---|---|
-| Macadamia | Autumn | The shelf, and pastries |
-| Mandarin | Winter | The shelf, and fruit cups |
-| Mulberry | Spring | Pies |
-| Mango | Summer | The shelf, fruit cups and pastries |
-
-- Dot sells them as young trees for $80. They take two tiles by two, grow over 30 days, and need water only for the first ten.
-- After that each gives three fruit a day through its season, at about $4 each. That's $360 a year for the four tiles, so about 75 cents a tile a day over the year. Beds earn two to three times that, and a tree asks for nothing but picking.
-- They never die of age. They can be moved, and somebody can sit in the shade under one.
-
 ## Fire
 
-Fire's real here, and people playing this will have been through one. **Nobody's hurt, no animals are hurt, and nothing you built, grew or stored ever burns.** It can be switched off for a save, with no reason needed, the same as the plan says for meat and pokies. With it off you still get the haze and the red sun.
+Fire's real here, and people playing this will have been through one. **Nobody's hurt, no animals are hurt, and nothing you built, grew or stored ever burns.** It can be switched off for a save, with no reason needed, the same as the plan says for meat and pokies. That takes the sign, the haze and every warning with it.
 
-- **The sign.** A fire danger sign stands by the highway, the half-circle kind every Queensland road has, with its real four levels: Moderate, High, Extreme and Catastrophic. From Spring 20 to Summer 10 it moves each morning. Calendar and Smoko say it too.
-- **At most one grass fire a year,** only on a dry day the sign warned about the evening before, only with somebody at the stop, and none at all in some years.
+- **The sign.** A fire danger sign stands by the highway, the half-circle kind every Queensland road has. From Spring 1 to Summer 10 it moves each morning, and it's at its worst from the middle of Spring. Ours only ever shows Moderate, High or Extreme. Catastrophic is real, and it isn't for a game.
+- **At most one grass fire a year,** only on a High or Extreme day, only starting in the morning, only with somebody at the stop, and none at all in some years.
 - **It starts in the wild grass at the edge of your land** and creeps through grass, weeds and logs. It stops at anything you've cleared: roads, beds, floors, water, mown ground. Cutting a break beforehand with the scythe is the quiet way to win.
 - **Everyone can help.** A watering can puts out what it wets. The scythe cuts a gap in front of it.
 - **The rural fire brigade is always on its way,** and finishes it about two hours in, or two minutes for you. So the worst that can happen is what it costs the road.
-- **What's at stake:** if the smoke gets to the highway, the road's closed until it's out, and you lose that part of the day's trade. Get on top of it early and it never closes.
+- **What's at stake:** if the smoke gets to the highway, the road's closed until it's out, and you lose that part of the day's trade. A fire in the morning is long out before dusk.
 - **Afterwards** the brigade stops for a feed, and thanks whoever was on the hoses by name. The burnt ground's green again within a week and thick with wildflowers. Gums sprout straight off their trunks, as they do.
+- **The peaks are left out of it:** no smoke or fire on the Glass House Mountains.
 
-This is the one to try roughly with friends before it's built properly.
+The sign and the haze come first, on their own. Then the fire gets a rough trial with friends, and if it isn't good company it stays scenery.
 
 ## With friends
 
@@ -226,21 +211,23 @@ This is the one to try roughly with friends before it's built properly.
 
 ## What's ours
 
+- **Dinkum** is the closest: an Australian town with friends, four seasons and a wet. Its year is a calendar you live by. Ours is a road and a business that change with the weather, on one real stretch of Queensland, and nothing in the ground is lost when a season ends.
 - **Stardew Valley** has four 28-day seasons, with crops that belong to them and die when they end. Ours never die, our year runs from autumn to Christmas, it has one dry and one wet instead of snow, and all of it feeds a business by the road.
 - **Animal Crossing** and others dress up a town for Christmas and wrap presents. Ours is a hot one, and it's for the friends you play with.
-- The dry, the storms, the jacarandas, mangoes at Christmas and the fire danger sign are why it won't look like anyone else's year.
-- **Country:** we use plain English season names. The Jinibara and Kabi Kabi peoples have their own knowledge of the seasons here, and we don't borrow or invent any of it. Macadamias are sold as nuts and we tell no stories about them. If the owner talks to those communities, this is worth adding to the conversation.
+- The dry, the storms, the jacarandas, watermelon at Christmas and the fire danger sign are why it won't look like anyone else's year.
+- **Country:** we use plain English season names. The Jinibara and Kabi Kabi peoples have their own knowledge of the seasons here, and we don't borrow or invent any of it. Looking after country with fire is part of that knowledge, so there's no "cool burn" to do in the game. If the owner talks to those communities, this is worth adding to the conversation.
 
 ## What could go wrong
 
 | Risk | What we do about it |
 |---|---|
-| **It nags.** Every season takes something away | It gives as much as it takes: each one opens three or four crops. Nothing dies, and Kerr's always has the rest |
-| Winter's just worse | It has strawberries, and peas and beetroot nobody can plant in summer, and hot food sells better. Only the tank asks more of you |
+| **It nags.** Every season takes something away | Each one opens two or three crops as others close. Nothing dies, and Kerr's always has the rest |
+| Winter's just worse | It opens strawberries and beetroot, and hot food sells better. Only the tank asks more of you |
 | A stop built on one crop | It can store it, buy it in, or have the next crop lined up in the same field |
 | A year's too long, and nobody sees summer | A crew of friends gets there in about nine three-hour nights. If playtests say that's too slow, 30 days is one number |
 | Too many things to learn | Only what grows now is in front of you. The rest is in the app |
-| More pastry kinds. Three more fillings makes 1,232 pastries, raw and baked, up from 544 | Time how long the game takes to start, and the size of its lists, before adding them. Fewer fillings if it hurts |
+| One friend plays Christmas without the rest | Presents wait for good, and the crew can call a late one |
+| Fire upsets somebody | It's off in one click, it never goes past Extreme, and it can stay scenery |
 
 ## How it's built
 
@@ -248,15 +235,15 @@ Each step is whole on its own, gets its own review, and works with old saves.
 
 | Step | What's in it | Size |
 |---|---|---|
-| **1. The year** | The date everywhere, the Calendar app, weather by season, the land's colours, caravans in winter | Medium |
-| **2. What grows** | Seasons for crops, six new ones, six dishes, three fillings, fields, staff, Dot's and Kerr's | Large |
-| **3. Christmas** | The town, presents, mince pies, the holiday road, New Year's Eve | Medium |
-| **4. Fruit trees** | The four of them | Medium |
-| **5. Fire** | The sign first, then a rough trial, then the rest | Large |
+| **1. The year** | The date everywhere, the Calendar app, weather by season, the land's colours, caravans in winter | Large |
+| **2a. What grows** | Seasons for crops, four new ones, fields, staff, Dot's, and what drivers look for | Large |
+| **2b. What you cook** | Five dishes, and flour and the new crops at Kerr's | Medium |
+| **3. Christmas** | The town, presents, mince pies, New Year's Eve, a late Christmas | Large |
+| **4. Fire** | The sign and the haze, then a rough trial, then the rest if it's good | Large |
 
-Steps 1 and 2 go out together, since a year that changes nothing you can plant isn't worth much. None of it needs Research.
+Steps 1, 2a and 2b go out together, since a year that changes nothing you can plant isn't worth much. None of it needs Research.
 
-**Left for later:** other town events (a pumpkin roll in autumn, a truckies' convoy with its lights on in winter, a spring fete), the flood, warm soups in winter once there's a stove, dusk moving with the seasons, shade houses for growing out of season, and birthdays for each of the crew on the calendar.
+**Left for later:** fruit trees (mangoes, macadamias, mandarins and mulberries: nobody asked for them, and an orchard is what Stardew's known for), cucumbers and peas, new pastry fillings, other town events (a pumpkin roll in autumn, a truckies' convoy with its lights on in winter, a spring fete), the flood, warm soups in winter once there's a stove, dusk moving with the seasons, shade houses for growing out of season, and birthdays for each of the crew on the calendar.
 
 **What it touches elsewhere:** energy is being built in another session and also changes the top-left corner. The public research page has a Calendar step in The Servo, which would become its long weekends. The game plan's Part 3 calls the seasons Storms, The Wet, The Mild and The Dry, and its Part 6 asks whether the game needs a calendar. Both change when this is approved.
 
@@ -264,5 +251,36 @@ Steps 1 and 2 go out together, since a year that changes nothing you can plant i
 
 1. **Start the year in Autumn,** so it ends with Christmas?
 2. **Crops already planted always finish,** rather than dying when the season turns?
-3. **Fire that only burns wild grass,** with an off switch?
-4. **Fruit trees:** you didn't ask for these. In, or leave them out?
+3. **Fire:** the sign and haze first, then a rough try at a real grass fire with an off switch?
+4. **A late Christmas** the crew can call when somebody missed it?
+
+## For whoever builds it
+
+- One rule, `can_plant_now(crop, day)`, asked everywhere something's planted or ordered: `paddocks.gd` (which keeps its strips worked out), `seed_orders.gd`, `planting.gd`, `farming.gd`, `field_notes.gd` and `watering.gd`.
+- Weather by season needs the day it began kept in the save (`seasons_from`) and a new `RECIPE` in `weather.gd`, or rain that's already fallen on an old save changes. `RAIN_A_DAY` goes by season.
+- `Dishes.ALL` is the cold list then the hot list, and a dish is sent as its place in it, so it becomes a list of its own with new ones on the end. `SAVE_FORMAT` goes to 10.
+- New goods go on the end of `Things.GOODS`, which has to stay short of 1,000 (`Traffic.DISHES_FROM`). New food needs its rows in `ages.gd`.
+- `Traffic._pick_wants` picks two from all produce today. It should pick from the season's crops and what's on sale.
+- The day's also written in the delete question and under the money graph.
+- Look at: how long the game takes to start, whether the farmer who visits has tomatoes in winter, and what Dot's shop shows.
+
+## What the critics found
+
+Two fresh critics read the first draft, one as a friend in the crew and one on the numbers and the code. Both liked crops always finishing, presents that wait, starting in Autumn, and no Research needing a season.
+
+| What they found | What changed |
+|---|---|
+| Flour from Kerr's at $4 could be sold for $6, for ever | $8 |
+| "Every season opens three or four crops" wasn't true. Winter opened one | The table's redone, and winter opens two |
+| Six more crops would nearly halve what a small garden sells | Four more, and drivers look for what's in season plus what you have out |
+| Three more fillings would double the kinds of pastry and break how goods are sent | None for now, and mince pies are one thing of their own |
+| The calendar gave away the Grower's Paddock rounds perk | It only shows that to a Grower who has it |
+| One keen friend could use up Christmas alone | A late Christmas |
+| Fire was the riskiest part, and real for some players | Milder, later, fully off if you like, and scenery if it isn't fun |
+| Fruit trees weren't asked for and are close to Stardew | Left for later |
+| A field with one crop would just go quiet | The morning card offers a stand-in |
+| It was too big | Smaller Christmas, four crops, five dishes, and step 2 split in two |
+
+**Where I didn't go as far as they said:** one wanted three dishes, not five. With three, a sandwich shop would have nothing of its own to make in winter, and the game's rule is that any kind of business works all year.
+
+These fixes haven't been back to a critic yet.
