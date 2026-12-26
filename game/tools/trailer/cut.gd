@@ -30,8 +30,8 @@ const FIRST_FROM := FIRST_BEAT + (35.0 - OPENING_BARS) * BAR
 const FAR_DB := -24.0
 const FAR_HZ := 220.0
 const NEAR_HZ := 20000.0
-# The road's heard alone for this long, in seconds, and the band comes in over the next while.
-const ROAD_ALONE := 0.3
+# In seconds: how long before the band starts getting nearer, and how long it takes to fade in from nothing, both from t=0.
+const STAYS_FAR := 0.3
 const BAND_IN := 0.8
 const FIRST_END := FIRST_BEAT + 46.0 * BAR
 const SECOND_FROM := FIRST_BEAT + 42.0 * BAR
@@ -63,7 +63,7 @@ static func lands() -> float:
 
 # How near the band is at trailer time `t`: 0 far off, 1 all there.
 static func nearness(t: float) -> float:
-	return clampf((t - ROAD_ALONE) / (lands() - ROAD_ALONE), 0.0, 1.0)
+	return clampf((t - STAYS_FAR) / (lands() - STAYS_FAR), 0.0, 1.0)
 
 
 # Nothing over this is heard of the band, in Hz.
