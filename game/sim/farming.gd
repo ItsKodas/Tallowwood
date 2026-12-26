@@ -139,6 +139,8 @@ func tend(name: String, cell: Vector2i, slot: int, meant := "") -> String:
 			what = land.state.soil[cell].what
 			soil = Garden.watered(land.state.soil[cell], land.state.day)
 	land.change({"do": "soil", "cell": cell, "soil": soil})
+	if does in DIGS:
+		land.resting.worked(name, Energy.MEDIUM)
 	if does == "water":
 		land.set_person(name, Watering.after_watering(land.state.people[name], 1))
 	elif not does in DIGS:
@@ -223,6 +225,8 @@ func row(name: String, slot: int, cells: Array) -> String:
 	land.change({"do": "garden", "soil": soils, "tanks": {}})
 	if does == "plant":
 		land.set_carried(name, carry)
+	else:
+		land.resting.worked(name, Energy.MEDIUM)
 	land.change({"do": "tended", "by": name, "cell": soils.keys()[0], "does": does, "what": what, "gives": {}, "cells": soils.keys()})
 	return ""
 
@@ -250,6 +254,7 @@ func clear(name: String, cell: Vector2i, meant := ANYTHING) -> String:
 			return _home().no_room()
 		pockets.keep()
 	land.change({"do": "soil", "cell": cell, "soil": Garden.dug(name, land.state.day) if Garden.is_planted(soil) else null})
+	land.resting.worked(name, Energy.MEDIUM)
 	land.change({"do": "tended", "by": name, "cell": cell, "does": "clear", "what": soil.what, "gives": gives})
 	return ""
 

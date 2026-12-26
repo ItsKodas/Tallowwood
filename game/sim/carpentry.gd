@@ -405,6 +405,7 @@ func build(name: String, at: Vector2i) -> String:
 	for id in riders:
 		land.change({"do": "build", "id": id, "build": null})
 	pockets.keep()
+	land.resting.worked(name, Energy.MEDIUM)
 	land.change({"do": "piece", "at": at, "piece": {"what": plan.what, "drew": plan.by, "built": name}.merged({"way": plan.way} if plan.has("way") else {})})
 	# Both halves of a double door open the same way, which is the way the last one does.
 	var other: Variant = other_door(land.state, at) if plan.what == "door" else null
@@ -492,6 +493,7 @@ func take_down(name: String, at: Vector2i) -> String:
 		land.change({"do": "string", "id": string, "string": null})
 	land.change({"do": "piece", "at": at, "piece": null})
 	pockets.keep()
+	land.resting.worked(name, Energy.MEDIUM)
 	land.change({"do": "piece_removed", "by": name, "at": at, "gives": back})
 	return ""
 

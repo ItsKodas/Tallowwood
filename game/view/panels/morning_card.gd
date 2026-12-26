@@ -36,7 +36,7 @@ var _is_named := true
 var go_button: ChunkyButton = null
 
 
-# sore_until is when my back stops hurting. On the first day there's no report yet, so it just waits to start day.
+# sore_until is when I stop being groggy, or sore. On the first day there's no report yet, so it just waits to start day.
 # Until the host's named the place, there's no button: the day can't start yet.
 func _init(report: Dictionary, sore_until := 0.0, day := 1, is_named := true) -> void:
 	# A report with only news (from an old save) is still a first day: it has no "day" to be done.
@@ -158,7 +158,7 @@ func _rows(gone: Array, sold: int) -> Array:
 	for i in all.size():
 		if not i in gone:
 			shown.append(all[i][1])
-	for note in shown + ([sore_words(_sore_until)] if _sore_until > Day.STARTS else []):
+	for note in shown + ([sore_words(_sore_until, Energy.is_on(Session.state))] if _sore_until > Day.STARTS else []):
 		rows.append(Chunky.paragraph(note, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	rows.append(_go(report.day + 1) if _is_named else Chunky.paragraph(NAMING, WIDTH, Brush.WORDS - 1, Chunky.FAINT))
 	return rows
@@ -289,7 +289,10 @@ static func not_joined_words(what: Array) -> String:
 	return "%s %s joined to the tank. Join up with Pipes in build mode." % [" and ".join(parts), "isn't" if what.size() == 1 else "aren't"]
 
 
-static func sore_words(until: float) -> String:
+# How the night's left me. is_tiring is whether anyone gets tired here (see Energy). Without it, it's only a sore back.
+static func sore_words(until: float, is_tiring := true) -> String:
+	if is_tiring:
+		return "You're groggy until %s, so you're a bit slower. Breakfast or a drink helps, and so does a proper bed." % Day.words(until)
 	if until >= Day.SORE_ALL_DAY:
 		return "Your back's sore all day, so your tools are slower."
 	return "Your back's sore until %s, so your tools are slower. A bed fixes that." % Day.words(until)

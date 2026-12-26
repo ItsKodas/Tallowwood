@@ -20,6 +20,7 @@ const ACTIONS := [
 	{"id": "use_facing", "group": "Hands", "name": "Use facing", "tip": "Use what you're facing: storage, a sign, bed or radio. Or sit on a bench beside you. Hold it to put in what matches, there and nearby", "keys": [{"key": KEY_F}], "heard": [ON_FOOT]},
 	{"id": "turn", "group": "Hands", "name": "Turn", "tip": "Turn what you're placing. Hold it and slide the mouse to spin comforts, like benches. Tap {place_freely} to put comforts off the grid", "keys": [{"key": KEY_R}], "heard": [ON_FOOT, BUILD]},
 	{"id": "place_freely", "group": "Hands", "name": "Place freely", "tip": "Tap it to put comforts, like benches, off the grid, and again to line them up", "keys": [{"key": KEY_SHIFT}], "heard": [ON_FOOT, BUILD]},
+	{"id": "eat", "group": "Hands", "name": "Eat or drink", "tip": "Eat the food you've picked on the hotbar or the plate in your hands, or have a drink at a water tank or tap", "keys": [{"key": KEY_T}], "heard": [ON_FOOT]},
 	{"id": "stop", "group": "Hands", "name": "Stop", "tip": "Stop what you're doing", "keys": [{"key": KEY_X}], "heard": [ON_FOOT]},
 	{"id": "private_seat", "group": "Hands", "name": "Let visitors sit here", "tip": "Let visitors sit on a seat, or keep it for you", "keys": [{"key": KEY_G}], "heard": [ON_FOOT]},
 	{"id": "expressions", "group": "Hands", "name": "Expressions", "tip": "Hold it to pick an expression to show", "keys": [{"mouse": MOUSE_BUTTON_MIDDLE}], "heard": [ON_FOOT, BUILD]},
@@ -71,7 +72,8 @@ const FIXED_SAY := "That key's fixed"
 # 6: Turn back on R, build mode on B, and the backpack on T (_from_before_t).
 # 7: the backpack back on I (_from_before_i).
 # 8: Next kind moved from C to Tab, which was Plan / Build's before that went (_from_before_next_kind).
-const VERSION := 8
+# 9: Eat or drink took T (_from_before_eat).
+const VERSION := 9
 # Actions there used to be. What a file up to this version says for them is dropped. A later build's file may have brought
 # one back, so it's kept for that.
 const RETIRED := ["flashlight", "plan_build"]
@@ -325,6 +327,9 @@ static func load_from(path: String) -> void:
 				_unknown[entry] = value
 		else:
 			_unknown[entry] = value
+	# Nothing was on T by itself then, so it's out of the way while the older moves are made.
+	if _file_version < 9 and not _chosen.has("eat"):
+		_now["eat"] = []
 	if _file_version < 2:
 		_from_before_tab()
 	if _file_version < 3:
@@ -339,6 +344,8 @@ static func load_from(path: String) -> void:
 		_from_before_i()
 	if _file_version < 8:
 		_from_before_next_kind()
+	if _file_version < 9:
+		_from_before_eat()
 
 
 # Before version 2, Tab and I were the backpack's and P the phone's. Only changed keys were written, so a backpack or
@@ -412,6 +419,12 @@ static func _from_before_i() -> void:
 # it stays on C.
 static func _from_before_next_kind() -> void:
 	_keep_clear_of([["next_kind", KEY_C]])
+
+
+# Before version 9 there was no Eat or drink. It takes T, unless something else heard with it was given T, and then it's left with no key.
+static func _from_before_eat() -> void:
+	if not _chosen.has("eat") and not ACTIONS.any(func(action): return action["id"] != "eat" and heard_together("eat", action["id"]) and _holds(action["id"], defaults("eat")[0])):
+		_now["eat"] = defaults("eat")
 
 
 # Never changed by the player, nor by an older file's move.

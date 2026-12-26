@@ -6,7 +6,7 @@ extends RefCounted
 
 # What can be asked for in the mine besides Homestead.ANYWHERE. Each is refused from anywhere else.
 const ACTIONS: Array[String] = ["ore_start", "ore_off", "ore_wedge", "ore_loosen", "ore_strike", "ore_collect", "dig", "lantern_hang", "lantern_take", "lantern_light", "lamp_light", "cart_take",
-	"hook_take", "hook_put", "hook_leave", "hook_have", "landing_build", "cart_ride", "wheel_push", "ore_send"]
+	"hook_take", "hook_put", "hook_leave", "hook_have", "landing_build", "cart_ride", "wheel_push", "ore_send", "bench_sit"]
 const NOT_IN_MINE := "You're not in the mine."
 const NEEDS_PICKAXE := "You need your pickaxe."
 # A pickaxe at rock that wants a better one.
@@ -94,6 +94,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 	if action == "ore_off":
 		let_go_of_deposit(name)
 		return ""
+	if _home().is_seated(name) and action != "bench_sit":
+		return Homestead.GET_UP_FIRST
 	if action in ["dig", "lantern_hang", "lantern_take", "lantern_light"]:
 		return _on_rock(name, action, args)
 	match action:
@@ -115,6 +117,8 @@ func request(name: String, action: String, args: Dictionary) -> String:
 			return _get_in_cart(name, args.to) if Homestead._are(args, {"to": TYPE_VECTOR2I}) else Homestead.NONSENSE
 		"wheel_push":
 			return _push_wheel(name)
+		"bench_sit":
+			return _sit(name, args.stop, args.place) if Homestead._are(args, {"stop": TYPE_VECTOR2I, "place": TYPE_INT}) else Homestead.NONSENSE
 		"ore_send":
 			return _home().miners.send_up(name, Landings.at(_home().state, spot_in(name), Landings.GETS_IN + Homestead.REACH_SLACK))
 	# Everything else says which deposit it's for. One that's gone, or never was, is refused without a word.
@@ -367,6 +371,7 @@ func _dig(name: String, cell: Vector2i, pick: String) -> String:
 		return Lanterns.TAKE_DOWN_FIRST
 	if not Mine.can_reach_into(spot_in(name), cell) or home.is_too_soon(name):
 		return ""
+	home.resting.worked(name, Energy.HEAVY)
 	_leave_quartz(cell)
 	if kind == Hill.COAL and not name in _on_coal.get_or_add(cell, []):
 		_on_coal[cell].append(name)
@@ -482,6 +487,25 @@ func _get_in_cart(name: String, to: Vector2i) -> String:
 		ride.by.append(name)
 	let_go_of_deposit(name)
 	home.change({"do": "mine", "field": "ride", "key": from, "value": ride, "did": "gets_in", "by": name})
+	return ""
+
+
+# On the bench at one of the stops, or the one by the mouth. Their seat has the stop, and no build.
+func _sit(name: String, stop: Vector2i, place: int) -> String:
+	var home := _home()
+	var bench := Landings.bench_at(home.state, stop)
+	if not bench.has_area():
+		return Homestead.GONE
+	var spot := spot_in(name)
+	if spot.distance_to(spot.clamp(bench.position, bench.end)) > Landings.SITS_WITHIN + Homestead.REACH_SLACK or not Mine.clear_line(bench.get_center(), spot):
+		return Homestead.TOO_FAR
+	var free := range(Landings.SEATS.size()).filter(func(one: int) -> bool: return not home.state.people.keys().any(func(other: String) -> bool:
+		var seat: Dictionary = home.state.people[other].get("seat", {})
+		return other != name and seat.get("stop") == stop and seat.place == one))
+	if free.is_empty():
+		return Homestead.NO_SEATS
+	let_go_of_deposit(name)
+	home.set_person(name, {"seat": {"id": 0, "place": place if place in free else free[0], "is_turned": false, "stop": stop}})
 	return ""
 
 
@@ -874,6 +898,7 @@ func _strike(name: String, first: Vector2i, work: Dictionary, spot: int, is_heav
 		return ""
 	if groans:
 		_strikes_from[name] = _time + Splitting.WAITS
+	_home().resting.worked(name, Energy.HEAVY)
 	var after := Splitting.struck(_by(work, name), about, i, worth)
 	_show(first, after, {"did": "strike", "by": name, "spot": spot, "worth": worth, "groaned": groans, "trouble": Splitting.trouble(work, after, about, spot, worth)})
 	return ""
@@ -898,6 +923,7 @@ func _collect(name: String, first: Vector2i, work: Dictionary) -> String:
 		return _had_all(ALL_HAD_THEIRS, _shape(first))
 	if home.is_too_soon(name):
 		return ""
+	home.resting.worked(name, Energy.HEAVY)
 	if work.left > 1:
 		var after := work.duplicate(true)
 		after.left -= 1
@@ -1014,6 +1040,8 @@ func let_go(name: String) -> void:
 	_strikes_from.erase(name)
 	_pushes_from.erase(name)
 	let_go_of_deposit(name)
+	if home.state.people.has(name) and home.is_seated(name):
+		home.set_person(name, {"seat": {}})
 	if CrewHook.is_lent_to(home.state, name):
 		_put_back(false)
 

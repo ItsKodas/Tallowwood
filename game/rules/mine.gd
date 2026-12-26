@@ -598,7 +598,7 @@ static func layout() -> Dictionary:
 static func blocked() -> Obstacles:
 	if _blocked == null:
 		_blocked = InTheWay.new()
-		for grid: Rect2i in GRIDS + [HUT, CART, Landings.MOUTH_CART]:
+		for grid: Rect2i in GRIDS + [HUT, CART, Landings.MOUTH_CART, Landings.MOUTH_BENCH_ON]:
 			for cell in Plot.cells(grid):
 				_blocked.cells[cell] = true
 	return _blocked

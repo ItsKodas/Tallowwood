@@ -112,9 +112,10 @@ func is_in() -> bool:
 
 
 # What F does now: {"cab": true} to hop in and go home, {"first": which deposit}, {"lantern": which to light or take down}, one of
-# {"lamp"}, {"cart"} and {"hook"} for what's in the yard, {"ride"} for the ore cart and {"wheel"} for the old winding wheel, or {} for nothing.
+# {"lamp"}, {"cart"} and {"hook"} for what's in the yard, {"ride"} for the ore cart, {"bench"} to sit down and {"wheel"} for the old winding wheel, or {} for
+# nothing, as there is while I'm sitting.
 func target() -> Dictionary:
-	if not is_in():
+	if not is_in() or _folks.is_seated():
 		return {}
 	if can_hop_in():
 		return {"cab": true}
@@ -125,7 +126,7 @@ func target() -> Dictionary:
 	return best
 
 
-# What there is to use near a spot that isn't rock, by where each is: {"lamp", "cart", "hook", "ride" or "wheel": where it is up off the ground}.
+# What there is to use near a spot that isn't rock, by where each is: {"lamp", "cart", "hook", "ride", "bench" or "wheel": where it is up off the ground}.
 static func things(state: Dictionary, me: String, spot: Vector2) -> Dictionary:
 	var out := {}
 	var mine: Dictionary = state.get("mine", {})
@@ -140,6 +141,10 @@ static func things(state: Dictionary, me: String, spot: Vector2) -> Dictionary:
 	if stop != Mine.NOWHERE:
 		var ride := Landings.cart_at(state, stop)
 		out.ride = Vector3(ride.x, 0.5, ride.y)
+	var seats := Landings.bench_by(state, spot, Landings.SITS_WITHIN + ON_IT)
+	if seats != Mine.NOWHERE:
+		var bench := Landings.bench_at(state, seats).get_center()
+		out.bench = Vector3(bench.x, Landings.SEAT_HIGH, bench.y)
 	var winding := Winding.of(state)
 	if winding.has("at") and not Winding.is_done(winding) and Plot.far_from(spot, Winding.shaft_of(winding.at)) < Landings.WAITS_FOR:
 		var middle := Winding.middle_of(winding.at)
@@ -165,6 +170,8 @@ func _is_in_reach(which: String, at: Vector2) -> bool:
 		return at.distance_to(_folks.spot) <= Landings.GETS_IN
 	if which == "wheel":
 		return Winding.can_push(Session.state, _folks.spot)
+	if which == "bench":
+		return Landings.bench_by(Session.state, _folks.spot) != Mine.NOWHERE
 	return Plot.far_from(_folks.spot, Mine.CART) <= Digging.DIGS_WITHIN if which == "cart" else at.distance_to(_folks.spot) <= Homestead.REACH
 
 
@@ -175,7 +182,7 @@ func _on_thing() -> Dictionary:
 		return {}
 	var all := things(Session.state, Session.me, _folks.spot)
 	for which: String in all:
-		if _is_on(line, all[which], ON_IT * (1.8 if which in ["cart", "wheel"] else 1.4 if which == "ride" else 1.0)):
+		if _is_on(line, all[which], ON_IT * (1.8 if which in ["cart", "wheel", "bench"] else 1.4 if which == "ride" else 1.0)):
 			return {which: true}
 	var lanterns := Lanterns.all(Session.state)
 	for cell in Lanterns.around(Session.state, _folks.spot, Homestead.REACH + 2.0):
@@ -216,6 +223,8 @@ func _thing_words(now: Dictionary) -> String:
 		return _ride_words()
 	if now.has("wheel"):
 		return Winding.TURN_IT
+	if now.has("bench"):
+		return Landings.SIT_DOWN
 	return LIGHT_LAMP if now.has("lamp") else LOOK_IN_CART if now.has("cart") else ""
 
 
@@ -249,6 +258,8 @@ func _use_thing(now: Dictionary) -> bool:
 		Session.ask("cart_take")
 	elif now.has("ride"):
 		ride_asked.emit(Landings.at(Session.state, _folks.spot))
+	elif now.has("bench"):
+		_sit_down()
 	elif now.has("wheel"):
 		# Whichever's down, for as long as it is.
 		_turns_by = "click" if _is_pressed else "f"
@@ -256,6 +267,13 @@ func _use_thing(now: Dictionary) -> bool:
 	else:
 		return false
 	return true
+
+
+# On the bench by me, on the end that's nearer.
+func _sit_down() -> void:
+	var stop := Landings.bench_by(Session.state, _folks.spot)
+	var far := func(place: int) -> float: return Landings.seat(Session.state, stop, place).at.distance_to(_folks.spot)
+	Session.ask("bench_sit", {"stop": stop, "place": 0 if far.call(0) <= far.call(1) else 1})
 
 
 # Whether I've any pickaxe in my hands, and whether that gets anywhere with a tile of rock.
@@ -350,6 +368,8 @@ static func middle_of(first: Vector2i) -> Vector2:
 
 # The line above the hotbar, or [].
 func hint() -> Array:
+	if _folks.is_seated():
+		return [{"words": "Walk to get up"}]
 	var now := target()
 	if now.has("cab"):
 		return [Keys.part("use_facing"), {"words": HOP_IN}]
@@ -497,6 +517,8 @@ func _look(first: Vector2i) -> void:
 
 # F, with no panel open. Whether it did anything.
 func use() -> bool:
+	if _folks.is_seated():
+		return true
 	var now := target()
 	_look(now.get("first", Mine.NOWHERE))
 	_f_digs = false
@@ -543,7 +565,7 @@ func press(is_down: bool) -> void:
 	_digs = false
 	_has_told = false
 	_has_bounced = false
-	if not is_down or not is_in():
+	if not is_down or not is_in() or _folks.is_seated():
 		return
 	dig.look(_at())
 	_look(_at_first())
@@ -612,7 +634,7 @@ func step(seconds: float, pointer: Vector2, is_free: bool) -> void:
 	_owed_eggs = mine.get("owed_eggs", {}).get(Session.me, [])
 	if not is_in():
 		return
-	if not is_free or _folks.is_asleep() or Larks.is_busy(Session.state, Session.me):
+	if not is_free or _folks.is_asleep() or _folks.is_seated() or Larks.is_busy(Session.state, Session.me):
 		_is_pressed = false
 		_wants_one = false
 		_swing = 0.0
