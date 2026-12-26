@@ -90,4 +90,4 @@ Two fresh reviewers checked the build the same day, one on the sums, co-op and s
 
 A third reviewer checked those fixes and the merge with Cook levels. It found that one fix could lose the "Other things" already there on a very busy day, that the graph still slid sideways in a tiny window, that an old order made up only of things no longer sold had no cost, and that Now could lose its label. All are fixed.
 
-No new tests cover the sums, as the owner asks for those. The checks were throwaway scripts.
+The first checks were throwaway scripts. The owner then asked for tests, so `test_books.gd` checks that a day comes to the same on the page, the morning card, the top of the screen and a friend's PC, and `test_stock_costs.gd` follows what goods cost from the truck to the sale or the bin.
