@@ -254,11 +254,12 @@ func test_prep_staff_make_only_their_zones_menu(t):
 	begin()
 	var counter := put("counter", Vector2i(30, 20), {"till": only(["garden_salad"])})
 	var other := put("counter", Vector2i(44, 20), {"till": only(["fruit_cup"])})
-	t.eq([Tills.menu(land.state, counter), Tills.menu(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
 	var table := put("prep_table", Vector2i(24, 20))
 	var fridge := put("fridge", Vector2i(24, 22))
 	var shelves := put("shelves", Vector2i(26, 17))
 	stock(shelves, SALAD.merged({"strawberries": 8, "pineapples": 2}))
+	# With the fruit here, a fruit cup's on the menu whatever the season.
+	t.eq([Tills.menu(land.state, counter), Tills.menu(land.state, other)], [["garden_salad"], ["fruit_cup"]], "")
 	t.eq([zone_of(table), zone_of(fridge), zone_of(shelves)], [zone_of(counter), zone_of(counter), zone_of(counter)], "")
 	# Running low on salad, and out of fruit cups, which only the other counter sells.
 	stock(fridge, {"garden_salad": 2})
