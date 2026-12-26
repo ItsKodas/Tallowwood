@@ -4,19 +4,28 @@ extends RefCounted
 # What a bench or some storage works with from where it is, or would be, for showing it in build mode: how far it reaches, and
 # the builds at the other end. A bench's are the storage it uses, some storage's are the benches that use it and the tills
 # that sell from it, and a till's are what it sells from. Plans and half-built things count, as they're laid out together.
-# The host works out its own (Homestead.storage_for, Kitchen.cooks_from): this follows the same rules for one build at a time.
+# The host works out its own (Homestead.storage_for, Kitchen.cooks_from, Kitchen.stores_for_counter): this follows the same
+# rules for one build at a time.
 
 # What makes things out of storage. The first lot use whatever's near, the prep table goes by its zone too.
 const BENCHES := ["workbench", "forge", "anvil", "furnace", "hand_mill", "scrap_bay", TABLE]
 const TABLE := "prep_table"
 const TILLS := ["counter", "bell", Tills.BOX]
+# What a counter or bell's staff fetch meals from.
+const PLATES := ["fridge", "hotbox"]
 const USES := "Uses: %s"
 const USED_BY := "Used by: %s"
 const SELLS := "Sells from: %s"
 const NOTHING_NEAR := "No storage in reach"
-const AS_FAR := "Reaches %d tiles"
-const AND_BUILDING := "Reaches %d tiles, and the whole building"
-const ONLY_BUILDING := "Reaches the whole building"
+# How far, for a bench out in the open, one in a building, and a prep table that goes by its shop.
+const BENCH_OUT := "Reaches %d tiles"
+const BENCH_IN := "Reaches the whole building, and stockpiles out in the open within %d tiles"
+const TABLE_IN_SHOP := "Reaches its shop's storage, and any that's in no shop within %d tiles"
+# And for storage: out in the open, in or beside a building, and a stockpile shut in one.
+const STORE_OUT := "For benches within %d tiles"
+const STORE_IN := "For benches in this building, or in the open within %d tiles"
+const STORE_BESIDE := "For benches within %d tiles, or in the building beside it"
+const STORE_SHUT_IN := "For benches in this building"
 # How many kinds the words name before "and more".
 const NAMED := 3
 
@@ -34,41 +43,57 @@ static func is_storage(what: String) -> bool:
 # besides is its own id, if it's there already.
 static func of(state: Dictionary, build: Dictionary, besides := 0) -> Dictionary:
 	var what: String = build.what
-	var out := {"with": [], "round": null, "within": Homestead.USES_STORAGE_WITHIN, "inside": {}, "words": ""}
+	var far := Homestead.USES_STORAGE_WITHIN
+	var out := {"with": [], "round": null, "within": far, "inside": {}, "words": ""}
 	if what in TILLS:
 		out.with = Tills.would_sell_from(state, build)
+		# Staff fetch plates from these.
+		if what != Tills.BOX:
+			out.with += Kitchen.stores_for_counter(state, build, PLATES).filter(func(id: int) -> bool: return not id in out.with)
 		out.words = _words(state, out.with, SELLS)
 		return out
 	var all: Dictionary = state.builds.merged(state.get("wanted", {}))
 	var home := _building(state, build)
+	var how_far := ""
 	if is_storage(what):
+		var zone := _zone(state, build, besides)
 		for id: int in all:
 			var other: Dictionary = all[id]
-			if id != besides and (other.what in BENCHES and _uses(state, other, {id: build}) != [] or other.what in TILLS and _sells(state, other, build)):
+			if id != besides and (other.what in BENCHES and _uses(state, other, {id: build}, {id: zone}) != [] or other.what in TILLS and _sells(state, other, build, zone)):
 				out.with.append(id)
 		out.words = _words(state, out.with, USED_BY)
-		# Only a stockpile shut in a building is kept from benches out in the open.
-		if home.is_empty() or not Things.is_stockpile(what):
+		var is_pile := Things.is_stockpile(what)
+		# Only a stockpile shut in a building is kept from benches out in the open, and one that isn't goes with the building beside it.
+		out.inside = _beside(state, build) if is_pile and home.is_empty() else home
+		if home.is_empty() or not is_pile:
 			out.round = Rect2(Plot.area(build))
+		how_far = STORE_SHUT_IN if out.round == null else STORE_OUT if out.inside.is_empty() else STORE_BESIDE if is_pile else STORE_IN
 	else:
 		var stores := {}
+		var zones := {}
+		var is_shops := what == TABLE and Zones.kitchen_zone(state, build) != 0
 		for id: int in all:
-			if id != besides and is_storage(all[id].what):
+			# What's come on a pallet, or been put down, counts too.
+			if id != besides and Things.BUILDS[all[id].what].has("slots"):
 				stores[id] = all[id]
-		out.with = _uses(state, build, stores)
+				if is_shops:
+					zones[id] = _zone(state, all[id], id)
+		out.with = _uses(state, build, stores, zones)
 		out.words = _words(state, out.with, USES) if not out.with.is_empty() else NOTHING_NEAR
-		# In a building, it's only stockpiles out in the open that count this far, but it's still as far as they do.
-		out.round = Rect2(Plot.middle_of(build), Vector2.ZERO)
-	# A stockpile out in the open goes with the building beside it as well.
-	out.inside = home if not home.is_empty() or not Things.is_stockpile(what) else _beside(state, build)
-	out.words = "\n".join([_how_far(out), out.words].filter(func(words: String) -> bool: return words != ""))
+		out.inside = home
+		# In a building, no crate past its walls counts, however near.
+		if home.is_empty():
+			out.round = Rect2(Plot.middle_of(build), Vector2.ZERO)
+		how_far = TABLE_IN_SHOP if is_shops else BENCH_OUT if home.is_empty() else BENCH_IN
+	out.words = "\n".join([how_far % int(far) if how_far.contains("%") else how_far, out.words].filter(func(words: String) -> bool: return words != ""))
 	return out
 
 
-static func _how_far(reach: Dictionary) -> String:
-	if reach.round == null:
-		return ONLY_BUILDING
-	return (AS_FAR if reach.inside.is_empty() else AND_BUILDING) % int(reach.within)
+# The zone some storage is in, or would join once it's up or moved there.
+static func _zone(state: Dictionary, build: Dictionary, id: int) -> int:
+	var own := Zones.zone_at(state, Zones.cell_of(state, build))
+	var is_up: bool = state.builds.has(id) and state.builds[id].get("left", 0) <= 0 and state.builds[id].cell == build.cell
+	return own if own != 0 or is_up else Zones.joins(state, build, id)
 
 
 static func _beside(state: Dictionary, build: Dictionary) -> Dictionary:
@@ -78,8 +103,8 @@ static func _beside(state: Dictionary, build: Dictionary) -> Dictionary:
 	return out
 
 
-# Which of these ({id: build}) a bench uses, built or not.
-static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary) -> Array:
+# Which of these ({id: build}) a bench uses, built or not. zones is {id: _zone}, for a prep table.
+static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary, zones: Dictionary) -> Array:
 	var middle := Plot.middle_of(bench)
 	var there := {}
 	for id: int in stores:
@@ -92,7 +117,7 @@ static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary) -> A
 	if zone == 0:
 		return near
 	return there.keys().filter(func(id: int) -> bool:
-		var own := Zones.zone_at(state, Zones.cell_of(state, there[id]))
+		var own: int = zones[id]
 		if own == zone:
 			return Plot.middle_of(there[id]).distance_to(middle) <= Kitchen.COOKS_WITHIN
 		return id in near and (own == 0 or Zones.is_kitchen(there[id]) and not Zones.serves(state, own)))
@@ -102,9 +127,16 @@ static func _uses(state: Dictionary, bench: Dictionary, stores: Dictionary) -> A
 const FURTHEST := maxf(Homestead.USES_INDOORS_WITHIN, Kitchen.COOKS_WITHIN)
 
 
-static func _sells(state: Dictionary, till: Dictionary, store: Dictionary) -> bool:
-	var zone := Zones.zone_at(state, Zones.cell_of(state, till))
-	return zone != 0 and zone == Zones.zone_at(state, Zones.cell_of(state, store)) and Tills.is_shop_storage(store.merged({"left": 0, "slots": []}, true))
+# Whether a till sells from this storage, or its staff fetch plates from it. zone is the storage's.
+static func _sells(state: Dictionary, till: Dictionary, store: Dictionary, zone: int) -> bool:
+	var own := Zones.zone_at(state, Zones.cell_of(state, till))
+	if store.what in PLATES:
+		if till.what == Tills.BOX:
+			return false
+		if own != 0 and own == zone:
+			return Zones.serves(state, own)
+		return Plot.middle_of(store).distance_to(Plot.middle_of(till)) < Staff.LOOKS_WITHIN and (own == 0 or zone == 0 or not Zones.serves(state, zone))
+	return own != 0 and own == zone and Tills.is_shop_storage(store.merged({"left": 0, "slots": []}, true))
 
 
 # The closed-in building its middle's in, or {}.

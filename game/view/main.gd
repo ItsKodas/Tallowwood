@@ -131,6 +131,8 @@ var _wheel: MoodWheel
 var _signs_are_old := false
 # How big a unit was on the screen as the signs were painted, each way round.
 var _signs_seen_by := []
+# And a frame ago, so they wait till the camera's stopped.
+var _sign_view := []
 # How many tiles were dug when I last looked at the foot of the walls.
 var _soil_tiles := -1
 # A planned move's walls, floors and roofs, drawn again once the frame after rather than once a piece.
@@ -625,10 +627,11 @@ func _process(delta: float) -> void:
 		_light_world(delta)
 		# The name's painted to go on whole dots, so again when the camera's in closer, further out or round another way.
 		var seen_by := [screen.sign_dots(0.0), screen.sign_dots(PI / 2.0)]
-		if (_signs_are_old or seen_by != _signs_seen_by) and is_here:
+		if (_signs_are_old or seen_by != _signs_seen_by and seen_by == _sign_view) and is_here:
 			_signs_are_old = false
 			_signs_seen_by = seen_by
 			_builds.show_signs(state)
+		_sign_view = seen_by
 		_builds.tucked_in = folks.tucked_in() if is_here else []
 		_builds.cooking = Builds.cooked_on(Session.state, _highway.grilling()) if is_here else []
 		_builds.milling = _builds.turned_by(folks.milling()) if is_here else {}

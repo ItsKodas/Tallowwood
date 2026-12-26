@@ -3,6 +3,8 @@ extends RefCounted
 
 # What can be built, as shapes. The middle of its cells is 0, 0 and its front faces the highway before it's turned.
 
+# How much taller a road sign's board is for each thing promoted on it.
+const SIGN_LINE := 0.42
 # Which neighbours a fence or a wall joins up with, as bits of a number.
 const JOINS := {Vector2i.RIGHT: 1, Vector2i.DOWN: 2, Vector2i.LEFT: 4, Vector2i.UP: 8}
 const JOINED := ["fence", "wall"]
@@ -22,8 +24,6 @@ const PEGGED_GROUND := Color("9a7a58")
 # They join up with each other and the roadside. See ground.gdshader.
 const PATHS := ["gravel_path", "stone_path", "deck"]
 # A menu board's front: its middle, how far it leans back, and its black.
-# How much taller a road sign's board is for each thing promoted on it.
-const SIGN_LINE := 0.42
 const BOARD_AT := Vector3(0.0, 0.5, -0.142)
 const BOARD_LEAN := 0.2
 const BOARD_DARK := Color("2f3a33")
@@ -375,10 +375,10 @@ static func _make(what: String, joins: int) -> Blocks:
 			# Up over people's heads, as it's wider than the tiles it stands on, and big enough to read from the road. joins is how
 			# many things it promotes, with a line more board for each.
 			var more := joins * SIGN_LINE
-			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.04), Vector3(3.22, 1.6 + more, 0.08), Paint.TIMBER_SHADE)
-			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.09), Vector3(3.08, 1.46 + more, 0.04), Paint.CHINA)
-			for x in 9:
-				blocks.lump(Vector3(-1.48 + x * 0.37, 3.3 + more, -0.06), Vector3.ONE * 0.13, Blocks.lamp(Paint.LAMP), 5)
+			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.04), Vector3(4.08, 1.6 + more, 0.08), Paint.TIMBER_SHADE)
+			blocks.box(Vector3(0.0, 2.46 + more / 2.0, -0.09), Vector3(3.94, 1.46 + more, 0.04), Paint.CHINA)
+			for x in 11:
+				blocks.lump(Vector3(-1.95 + x * 0.39, 3.3 + more, -0.06), Vector3.ONE * 0.13, Blocks.lamp(Paint.LAMP), 5)
 		"swag":
 			blocks.box(Vector3(0.0, 0.08, 0.0), Vector3(0.82, 0.14, 1.84), Paint.CANVAS)
 			blocks.box(Vector3(0.0, 0.17, 0.22), Vector3(0.74, 0.08, 1.34), Paint.CANVAS.lightened(0.16))

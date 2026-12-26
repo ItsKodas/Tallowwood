@@ -60,7 +60,9 @@ const CLOSED := {"color": Color("b23a34"), "edge": Color("f4ecd8"), "rows": [
 # The words on the sign go no wider than this. Its first line has the room from SIGN_FOOT up to SIGN_TOP to itself, over a line
 # for each thing it promotes, and the board goes up by that much (BuildLook.SIGN_LINE). Promoted ones that are dim are in faded
 # ink: the paint's cut out, so it can't be see-through.
-const SIGN_WIDE := 3.0
+# For a name in letters the game doesn't have.
+const NO_LETTERS := "Truck stop"
+const SIGN_WIDE := 3.86
 const SIGN_TOP := 3.15
 const SIGN_FOOT := 1.77
 const SIGN_INK := Color("3b2f3f")
@@ -1099,6 +1101,8 @@ static var _names := {}
 
 
 static func _name_picture(words: String, style: String, room: Vector2) -> StandardMaterial3D:
+	if not SignPainter.can_write(words):
+		words = NO_LETTERS
 	var key := [words, style, room]
 	if not _names.has(key):
 		var fits := SignPainter.fit(words, style, room)

@@ -140,15 +140,15 @@ func test_tidying_waits_while_a_shop_needs_something(t):
 	t.ok(trip.drops.all(func(one): return one.kind != "tidy"), "")
 
 
-func test_tidying_never_moves_dishes_or_touches_fridges(t):
+func test_tidying_never_moves_dishes(t):
 	shop()
 	land._spots[SAM] = AWAY
-	# A crate set up for wood holding salad, the kitchen's fridge, and a fridge out back holding salad and wood.
+	# A crate set up for wood holding salad, the kitchen's fridge, and a fridge out back holding salad.
 	land.set_build(crate_in, {"takes": WOOD, "slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	t.eq(Storing.strays(land.state.builds[crate_in]), ["garden_salad"], "")
 	land.set_build(fridge, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	var cold := back_store("fridge", Vector2i(40, 24))
-	land.set_build(cold, {"slots": [{"item": "garden_salad", "count": 5}, {"item": "wood", "count": 10}, null, null]})
+	land.set_build(cold, {"slots": [{"item": "garden_salad", "count": 5}, null, null, null]})
 	t.eq(Stocking.tidy(land.state, Vector2(30.5, 5.5), Stocking.no_holds()), {}, "nothing to tidy")
 	stocker()
 	t.ok(not goes_in(30.0), "no trip")
@@ -156,11 +156,10 @@ func test_tidying_never_moves_dishes_or_touches_fridges(t):
 	t.eq(count(crate_in, "garden_salad"), 5, "")
 	t.eq(count(fridge, "garden_salad"), 5, "")
 	t.eq(count(cold, "garden_salad"), 5, "")
-	t.eq(count(cold, "wood"), 10, "")
 	t.eq(count(back, "garden_salad"), 0, "")
 
 
-func test_marked_goods_never_go_in_a_fridge(t):
+func test_wood_never_goes_in_a_fridge(t):
 	marked_shop()
 	# The only other storage out back is a fridge.
 	fill(back, {"stone": 80})
@@ -193,6 +192,7 @@ func test_pallets_are_left_for_shops_to_use(t):
 # The ruling for this step: ingredients a kitchen reaches where they are, and cooks with, stay where it reaches.
 func test_ingredients_tidied_stay_where_the_kitchen_reaches(t):
 	shop()
+	meals_only()
 	land._spots[SAM] = AWAY
 	land.set_build(crate_in, {"takes": WOOD})
 	fill(crate_in, {"lettuces": 10})
@@ -233,6 +233,7 @@ func test_a_tidy_trip_takes_only_what_is_still_marked(t):
 
 func test_tidied_ingredients_never_fall_back_out_of_reach(t):
 	shop()
+	meals_only()
 	land._spots[SAM] = AWAY
 	land.set_build(crate_in, {"takes": WOOD})
 	fill(crate_in, {"lettuces": 10})
@@ -297,6 +298,7 @@ func test_ingredients_put_away_at_once_stay_in_reach(t):
 # A kitchen closed for the night cooks again tomorrow: its ingredients stay where it reaches.
 func test_a_closed_kitchens_ingredients_stay_in_reach(t):
 	shop()
+	meals_only()
 	land._spots[SAM] = AWAY
 	land.set_build(board, {"is_open": false})
 	land.set_build(crate_in, {"takes": WOOD})

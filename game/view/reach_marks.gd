@@ -6,8 +6,8 @@ extends MeshInstance3D
 
 const HIGH := 0.075
 const THICK := 0.17
-# Lamplight, so it isn't taken for the lines on the road.
-const GOLD := Color("ffc94d")
+# The blue of the spots something's used from, lighter, so it isn't taken for the lines on the road.
+const BLUE := Color("8fd0ff")
 # Long dashes, so it's never taken for a wall or a path.
 const DASH := 0.7
 const GAP := 0.5
@@ -19,7 +19,7 @@ var _shown := []
 func _init() -> void:
 	var paint := StandardMaterial3D.new()
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.albedo_color = GOLD
+	paint.albedo_color = BLUE
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material_override = paint
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
