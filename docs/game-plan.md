@@ -104,7 +104,8 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 ### Beyond the stop
 
 - **The town.** Wal's Cabs takes you to Tallowwood's main street: seeds, camping gear, radios, neon signs, and thirty one-off finds at Bert's. Locals stroll, chat and shelter from the rain.
-- **The year.** Autumn, winter, spring and summer, thirty days each, starting in autumn. Winter's the dry, with wattle and misty mornings. Summer starts hot and ends in the wet. The Calendar app on your phone shows what's on, what you can plant and what's coming. A crop that's in the ground always finishes, and drivers lean to food that suits the weather. Not released yet.
+- **The year.** Autumn, winter, spring and summer, thirty days each, starting in autumn. Winter's the dry, with wattle and misty mornings. Summer starts hot and ends in the wet. The Calendar app on your phone shows what's on, what you can plant and what's coming. A crop that's in the ground always finishes, and drivers lean to food that suits the weather. What can't be made for lack of a crop comes off a menu and goes back on by itself, and the morning card offers one order for what's about to run out. Not released yet.
+- **Christmas.** From Summer 12 to New Year's Eve the town has a tree, lights, wreaths and Santa hats, and Bert sells trees, wreaths and tinsel. Wrap anything for a friend and leave it under your tree: they can open it from day 25, and it waits for good if they're away. The town leaves one for everybody who's ever played there. Kerr's has fruit mince for pies all summer. There are fireworks at midnight on New Year's Eve, and the next morning says what the crew did that year. If somebody missed it, the crew can call a late one from the calendar. Not released yet.
 - **The mailbox and The Tallowwood Times,** the town's paper. It tells you what's new and what your crew's been up to. Cabs and deliveries come to the mailbox.
 - **The mine.** Crack the way in with a bronze pickaxe, then dig your own tunnels in the pitch dark. What you dig stays dug. Copper comes in lumps you split with wedges, and some are thunder eggs. Iron is further in, and past it The Rust, harder red rock that needs an iron pickaxe and has coal in it. Landings and an ore cart save the walk.
 - **Too long in the dark.** In the mine's dark you walk slower, then stumble and dig slower, and in the end pass out. A light in your hands only slows that down. A lantern you've hung clears your head in seconds, and a friend can wake you.
@@ -203,7 +204,7 @@ There's more to it than that. **It isn't written down here yet, on purpose:** pa
 
 ### Later, and not promised
 
-- **Christmas and fire season,** the last two pieces of the year. Christmas gets the town dressed up, presents and mince pies, and the crew can call a late one. Fire starts with a warning sign and haze, then a rough try with an off switch. They're in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
+- **Fire season,** the last piece of the year. It starts with a warning sign and haze, then a rough try with an off switch. It's in the year's [design](superpowers/specs/2026-12-26-seasons-and-calendar-design.md), approved and being built.
 - Low hills on the plot that you can dig, which the owner asked for at the start. The land's flat for now.
 - A week that matters: north on Friday, south on Sunday, long weekends.
 - The big motorway servo as a rival. It's faster, it never closes, and it doesn't know anyone's name.

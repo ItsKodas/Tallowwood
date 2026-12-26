@@ -81,6 +81,12 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   name or by Every dish, and nothing's changed on the list. Every dish also stops at what the zone's fridges can keep (`Tills.dishes_now`).
   `Wanting` leans to what suits the season (`Seasons.now`). `RunningLow` finds what the menus and the oven are about to run out of that
   can't be planted for a while, and the morning card offers one order for it, or to leave it (the `nearly_out` request, `state.left_out`).
+- **Christmas.** `Christmas` (rules) has all of it, in `state.christmas`: when it's on (`is_on`), the presents, the late one a crew can call, how far
+  through the fireworks it is (`fireworks`), and the year's tally for New Year's morning, which `note` keeps from the changes everybody hears.
+  Presents belong to the land, not to a tree, so any finished tree or the mailbox opens them. `Gifts` (sim) checks what's asked. What a present
+  held is as fresh as when it was wrapped (`Christmas.unwrapped`). Things only sold for part of the year are in `Pages.ONLY_IN` on the phone,
+  and `TownStock.CHRISTMAS` at Bert's. Pies with no filling to pick are `Pastries.MINCE`; ask `Pastries.is_a_bake`, not `is_pastry`, for
+  anything off a tray.
 - **Whose it is.** Food, bread and crops carry `by`, the id of whoever made or planted them, and nothing when nobody
   knows. `Whose` turns names into ids and back: a player's id, or `staff:` and a name. A player's id is their person's
   `whose`. It isn't always the `player` their research points go by, as whoever hosts shares the first host's points.
@@ -212,6 +218,8 @@ Mostly static functions and data, the same on every PC. Both the host's world an
 - `Mist` is winter's early morning mist, gone by 8 am. Nearly all of it lies flat on the ground, under marks, string, sprouts and dropped
   goods, and it's thin on bitumen and beds. `SkyLight` makes summer days hazy and winter ones crisp, and rain in the wet less dark, but never
   touches dawn, dusk or night, which are the same all year. The town's jacarandas are `TownGround.JACARANDAS`, two of the street's gums, and a few in the bush.
+- `ChristmasLook` draws the tree, what's under it, wreaths and tinsel. `TownGround.dress_up()` puts up the street's lights and tree, `TownFolk`
+  its hats (the `santa` hat isn't in anyone's choices), and `Fireworks` the rockets, which stay put on the screen while the land scrolls under them.
 - `GuideCard` (`panels/`) shows the guide's list in the top left, and watches for the controls being tried. `GuideMarks`
   (`screen/`) points out the next task: an arrow, a patch of ground or a pulse round a button. `KeyWords` writes sentences with
   key caps in them. Both also show deliveries waiting to be collected, guide or no guide.

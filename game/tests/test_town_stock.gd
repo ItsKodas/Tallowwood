@@ -101,7 +101,7 @@ func test_the_eight_new_finds(t):
 
 func test_every_town_item_is_described_once(t):
 	var all: Array = TownStock.ALL
-	t.eq(all.size(), 52)
+	t.eq(all.size(), 56)
 	var keys: Array = TownStock.ABOUT.keys()
 	keys.sort()
 	var sorted := all.duplicate()
@@ -111,24 +111,25 @@ func test_every_town_item_is_described_once(t):
 	t.eq(Things.FROM_TOWN, all, "Things has the same, in the same order")
 	for item in all:
 		t.ok(TownStock.is_town(item), item)
-		t.ok(TownStock.price(item) > 0, item)
-		var shop := "lornas" if item in TownStock.LORNAS else "rays" if item in TownStock.RAYS else "cols" if item in TownStock.COLS else "dots" if item in TownStock.DOTS else "berts"
+		t.eq(TownStock.price(item) > 0, not item in TownStock.GIVEN, "only what's given away has no price: %s" % item)
+		var shop := "" if item in TownStock.GIVEN else "lornas" if item in TownStock.LORNAS else "rays" if item in TownStock.RAYS else "cols" if item in TownStock.COLS else "dots" if item in TownStock.DOTS else "berts"
 		t.eq(TownStock.shop_of(item), shop, item)
 		t.eq(TownStock.is_find(item), item in TownStock.FINDS, item)
 		t.eq(Things.ITEMS[item].get("stack"), 1, item)
 		var kind: Dictionary = Things.BUILDS[item]
 		t.eq(kind.in, "Town", item)
 		t.eq(kind.name, Things.ITEMS[item].name, item)
-		if TownStock.ABOUT[item].line != "" and item != "find_school_bell":
+		# At home, Christmas things say what they're for instead.
+		if TownStock.ABOUT[item].line != "" and item != "find_school_bell" and not item in TownStock.CHRISTMAS + TownStock.GIVEN:
 			t.eq(kind.about, TownStock.ABOUT[item].line, item)
 		t.eq(kind.cost, {}, item)
 		for field in ["name", "hits", "size", "about"]:
 			t.ok(kind.has(field), "%s has %s" % [item, field])
-		t.eq(kind.size, Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_truck_grille", "find_delivery_bike", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
+		t.eq(kind.size, Vector2i(2, 2) if item == Christmas.TREE else Vector2i(2, 1) if item in ["find_bowser", "find_enamel_sign", "find_mile_post", "find_bus_bench", "find_truck_grille", "find_delivery_bike", "board_welcome", "board_drive_safe", "board_roos", "bunting", "canvas_awning"] else Vector2i(1, 1), item)
 		t.ok(not kind.has("counts_as") or kind.counts_as in ["string_lights", "lantern", "planter", "flowers"], item)
 		t.ok(not (kind.has("counts_as") and kind.has("seats")), "%s is a seat or counts, not both" % item)
-		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground.
-		var is_small := not TownStock.is_big(item)
+		# Small things ride on tables and ledges, as the radio does. A seat stays on the ground, and what's hung on a wall is on neither.
+		var is_small := not TownStock.is_big(item) and not Hung.is_hung(item)
 		t.eq(item in Tops.RIDERS, is_small and not kind.has("seats"), item)
 		if is_small:
 			t.ok(kind.has("foot"), "%s goes anywhere" % item)
@@ -247,6 +248,7 @@ func test_town_things_alone_never_make_a_good_spot(t):
 		cells.append_array([Vector2i(29, row), Vector2i(31, row)])
 	for row in range(8, 13):
 		cells.append(Vector2i(36, row))
+	cells.append_array([Vector2i(28, 9), Vector2i(32, 9)])
 	var i := 0
 	for item in TownStock.ALL:
 		if item == "find_bus_bench":

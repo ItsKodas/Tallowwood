@@ -219,7 +219,7 @@ func _show_dough() -> void:
 func _show_mince() -> void:
 	_name.text = Things.ITEMS[Pastries.MINCE].name
 	_worth.text = "$%d each, %d on a tray" % [Things.ITEMS[Pastries.MINCE].price, Pastries.MINCE_TRAY]
-	_takes.text = "Takes a ball of either dough and a jar of fruit mince. To hand: %d dough, %d fruit mince" \
+	_takes.text = "Takes a ball of dough and a jar of mince. To hand: %d and %d" \
 		% [Pastries.DOUGHS.keys().reduce(func(sum, dough): return sum + _counts.get(dough, 0), 0), _counts.get(Pastries.FRUIT, 0)]
 	_make.tooltip_text = "%d on a tray, raw, into your hands for the oven" % Pastries.MINCE_TRAY
 	_make.is_main = can_make(kind)

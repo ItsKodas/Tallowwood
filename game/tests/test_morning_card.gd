@@ -144,7 +144,7 @@ func test_everything_at_once_still_fits(t):
 		"ripe": {"lettuces": big, "radishes": big}, "is_closed": true, "staff_left": ["Bazza left: nobody paid him."],
 		"praised": {long[0]: 1, long[1]: 1, long[2]: 1}, "gathered": {"wood": big, "stone": big, "flowers": big},
 		"built": {long[3]: big, long[4]: big}, "passed_out": long.slice(0, 3), "stored_for": long.slice(3),
-		"dying": {"lettuces": big, "radishes": big}, "ring": Pages.BY, "season": {"icon": Seasons.WINTER, "title": "Year 1, Winter 1", "lines": [MorningCard.SEASON[Seasons.WINTER]]},
+		"dying": {"lettuces": big, "radishes": big}, "ring": Pages.BY, "season": {"icon": Seasons.WINTER, "title": "Year 1, Winter 1", "lines": [MorningCard.SEASON[Seasons.WINTER]], "short": MorningCard.SEASON_SHORT[Seasons.WINTER]},
 	}
 	for many_sold in [3, 20, Things.GOODS.size()]:
 		report.sold = {}

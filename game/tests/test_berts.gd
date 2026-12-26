@@ -238,7 +238,7 @@ func test_new_finds_take_the_oldest_ordinary_first(t):
 
 func test_berts_floor_spots(t):
 	var kinds: Array = Town.displays("berts").map(func(id): return Town.layout().builds[id].what)
-	t.eq(kinds, ["town_shelf", "town_shelf", "town_shelf", "town_floor", "town_floor", "town_floor", "town_shelf", "town_shelf", "town_shelf", "town_shelf"], "the last four for his moulds")
+	t.eq(kinds, ["town_shelf", "town_shelf", "town_shelf", "town_floor", "town_floor", "town_floor", "town_shelf", "town_shelf", "town_shelf", "town_shelf", "town_floor", "town_table", "town_shelf"], "four for his moulds, and the last three for Christmas")
 	t.ok(TownTrade.fits_slot("find_bowser", 3) and not TownTrade.fits_slot("find_bowser", 0))
 	t.ok(TownTrade.fits_slot("find_thermos", 0) and TownTrade.fits_slot("old_milk_crate", 5))
 	t.ok(TownTrade.fits_slot("find_thermos", 4), "small things stand on either")

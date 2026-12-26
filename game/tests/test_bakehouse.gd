@@ -82,7 +82,7 @@ func test_wheat_grows_and_is_picked(t):
 func test_seed_wheat_is_at_dots_and_flour_is_not_in_town(t):
 	t.eq(Pages.BUSINESSES.seeds.sells.get("wheat_seeds", 0), 1, "a dollar a packet")
 	for from in Pages.BUSINESSES:
-		t.ok(not Pages.BUSINESSES[from].sells.has("flour"), "%s doesn't sell flour" % from)
+		t.eq(Pages.BUSINESSES[from].sells.has("flour"), from == "veg", "only Kerr's sells flour, on the phone: %s" % from)
 	t.eq(Garden.crop_of("wheat_seeds"), "wheat", "")
 
 
