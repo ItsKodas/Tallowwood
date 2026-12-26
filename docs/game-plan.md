@@ -111,6 +111,7 @@ An hour in the game is a real minute. The day starts at 6 am, you can sleep from
 - **The people.** Locals, farmers, tradies, truckers and travellers, each with their own clothes, walk and talk. You can have a yarn with whoever's resting, and swap numbers with a few.
 - **They know who did it.** Food, bread and crops remember who made or planted them. Now and then a driver thanks someone by name for what they cooked, grew, served or built, and friends' food takes turns going out.
 - **They come back.** Some customers return a day to three later in the same vehicle. They get to know each friend separately, say who they are, use your name the third time and have a usual by the fifth. Everyone gets at least one, cook or not. When you join, a card tells you what people had of yours while you were away.
+- **Nadine.** The first regular with a story of her own. She writes up every good feed on the run, and comes six times or more, a step of the story each real day at most. Whoever's near hears it, and she fills in whoever missed a step. It ends with a page in her book with a line for everyone who plays, which stays on the phone under Trades.
 - **Cooks, Bakers, Growers and Miners get better.** Prep, frying, baking and crops come out Plain, Good or Ripper, by how careful you were and your level in the trade. A crop's care is whether it went dry and how long it stood ripe, and it belongs to whoever planted it. Whoever grew what's in a meal, or baked its bread, learns from it and gets thanked too, and wheat counts when what's baked from it sells. One thing sold only teaches you one trade. People tip for Good and Ripper and are likelier to come back, and you learn as they buy, from friends' customers too. At six of the levels you pick a perk in the Trades app on your phone, such as hearing when your basket wants a shake, knowing the moment your tray's done, or your name on a menu board. A Miner's is how evenly the wedges went in, and they learn when ore they dug is poured into bars or a tool, whoever pours it, or when a thunder egg they split sells. Anyone can get to level 5 in all four. Past that you say which you're taking further, and each after the first costs more.
 
 ### Playing together
@@ -127,12 +128,12 @@ One tree with seven branches (Shop, Kitchen, Garden, Making, Yard, Comfort and M
 
 ### Friends at the centre
 
-*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to the Baker are built, and the Grower and Miner after them: drivers know who made or grew what they bought, some of them come back, and Cooks, Bakers, Growers and Miners get better and pick perks. Where this page and the design differ, the design wins.*
+*The owner wants all three. The design is [approved](superpowers/specs/2026-12-25-trades-and-regulars-design.md), and its steps up to the Baker are built, and the Grower and Miner after them: drivers know who made or grew what they bought, some of them come back, Cooks, Bakers, Growers and Miners get better and pick perks, and Nadine comes with a story. Where this page and the design differ, the design wins.*
 
 The more staff and machines can do, the easier it is for "together" to slip. So this comes before most of the bigger chapters. It has three parts that feed each other:
 
 - **Each friend's own trade.** You become a Baker by baking, and you get better at it when people like what you made. Anyone can still do any job. [The trades](trades.md) has them all.
-- **Regulars.** Today a traveller you've had a yarn with might come back once to finish the story, and you can swap numbers and ring them. Other drivers now come back too, and learn each friend's name separately. Next come a few written ones, starting with Nadine.
+- **Regulars.** Today a traveller you've had a yarn with might come back once to finish the story, and you can swap numbers and ring them. Other drivers now come back too, and learn each friend's name separately. The first of a few written ones is built: [Nadine](superpowers/specs/2026-12-26-nadine-design.md), whose story takes six visits and ends with everyone in her book.
 - **Big nights.** Ones the crew chooses to take on, that need everyone. Saying no costs nothing.
 
 **The rule: nobody waits, and nobody gets left behind.**
@@ -185,7 +186,7 @@ Each is a research tree of about 35 to 40 steps in up to eight branches. That's 
 
 | Piece | Where it stands |
 |---|---|
-| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. Both are built |
+| [Trades, regulars and big nights](superpowers/specs/2026-12-25-trades-and-regulars-design.md) | Approved on 25 December 2026. Its steps up to the Baker are built. The [Grower and Miner](superpowers/specs/2026-12-26-grower-sheddie-yard-boss-miner-design.md) are approved too. Both are built, and so is [Nadine](superpowers/specs/2026-12-26-nadine-design.md), the first regular with a story |
 | [Energy](superpowers/specs/2026-12-26-energy-design.md) | Approved on 26 December 2026 and built. Coffee comes with The Café |
 | [Rubble, the crusher and asphalt from your own rock](superpowers/specs/2026-12-25-rubble-crushing-and-gold-design.md) | Proposed |
 | New research trees for The Stall and The Paddock | To be designed properly from the draft |

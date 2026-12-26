@@ -337,8 +337,8 @@ func step(seconds: float) -> void:
 		_shop(shopper, seconds)
 	shoppers = shoppers.filter(func(one): return one.doing != "gone")
 	for shopper in shoppers:
-		# Whoever was talking to them went home.
-		if shopper.get("chatting", "") != "" and not _home().state.people.get(shopper.chatting, {}).get("here", false):
+		# Whoever was talking to them went home, was knocked down, fell asleep or left the stop.
+		if shopper.get("chatting", "") != "" and not _can_talk(shopper.chatting):
 			chat_over(shopper.chatting, shopper.id)
 	_remark_to_neighbours(seconds)
 	_send_hungry(seconds)
@@ -1213,7 +1213,7 @@ func _find_any_seat(shopper: Dictionary) -> bool:
 func chat(name: String, id: int) -> String:
 	var home := _home()
 	var found := shoppers.filter(func(one): return one.id == id)
-	if found.is_empty() or not found[0].doing in ["sitting", "applying"]:
+	if found.is_empty() or not found[0].doing in ["sitting", "applying"] and not found[0].has("nadine"):
 		return RestTalk.NOT_SITTING
 	var shopper: Dictionary = found[0]
 	if shopper.get("chatting", "") != "":
@@ -1275,6 +1275,12 @@ func chat_over(name: String, id: int) -> void:
 			shopper.wait = minf(shopper.wait, _luck.randf_range(8.0, 20.0))
 
 
+func _can_talk(name: String) -> bool:
+	var state := _home().state
+	var person: Dictionary = state.people.get(name, {})
+	return person.get("here", false) and not person.get("asleep", false) and not Rescue.is_out(person) and Homestead.where_of(state, name) == Town.STOP
+
+
 # Who's near enough to hear.
 func _listeners(at: Vector2) -> Array:
 	var home := _home()
@@ -1288,7 +1294,7 @@ func _remark_to_neighbours(seconds: float) -> void:
 		return
 	var home := _home()
 	for shopper in shoppers:
-		if shopper.doing != "sitting" or shopper.get("chatting", "") != "":
+		if shopper.doing != "sitting" or shopper.get("chatting", "") != "" or shopper.has("nadine"):
 			continue
 		for one in home.state.people:
 			var person: Dictionary = home.state.people[one]
@@ -3049,10 +3055,21 @@ static func _leaves_room(other: Dictionary, vehicle: Dictionary, spot: float, in
 	return between >= needs - 0.001
 
 
-# Whether there'd be somewhere to pull over for these goods or dishes if this were one of that kind.
+# Whether there'd be somewhere to pull over for these goods or dishes if this were one of that kind. The hungry park by the counter they'd pick.
 func has_room_for(vehicle: Dictionary, kind: String, items: Array) -> bool:
 	var sign: Variant = _sign_ahead(vehicle, false)
-	return sign != null and not places_for(vehicle.merged({"kind": kind}, true), _target(items, sign), sign).is_empty()
+	if sign == null:
+		return false
+	var as_one := vehicle.merged({"kind": kind}, true)
+	if vehicle.get("hungry", []).is_empty():
+		return not places_for(as_one, _target(items, sign), sign).is_empty()
+	var counters := _open_counters()
+	var ids := counters.keys().filter(func(id): return items.any(func(dish): return dish in counters[id]))
+	if ids.is_empty():
+		return false
+	ids.sort_custom(func(a, b): return _in_queue(a).size() < _in_queue(b).size() or _in_queue(a).size() == _in_queue(b).size() and a < b)
+	var near := Plot.middle_of(_home().state.builds[ids[0]])
+	return not places_for(as_one, near, near.x).is_empty()
 
 
 # The middle of the nearest finished sign that's ahead and close enough to read, or any finished sign at all, or null.

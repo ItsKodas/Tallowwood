@@ -53,6 +53,8 @@ const CAUGHT_UP := {
 # For everyone who's on, as she comes to tell the last of it, and once she has.
 const HERE := "Nadine's here, and she's got news. She's by her truck."
 const IN_THE_BOOK := "Nadine's put this place in her book, in pen. Have a look on your phone, under Trades."
+# For whoever made what Wilf had, if they're on but weren't there to hear it.
+const NAMED := "Nadine's told the others Wilf wrote your name in her book."
 # On the card for whoever was away (MissedCard).
 const TELL_MAKER := "Tell {maker} Wilf wrote their name down."
 const TELL_ALL := "They're in the book. In pen."
@@ -66,13 +68,14 @@ const PAGE := {
 	"bread": ["The bread. Get there early.", "Bakes the bread. You can smell it from the road.", "Bread like that. Get two."],
 	"grew": ["Grew the {things}. You can tell.", "The {things}. Straight out of the garden.", "Green thumb. Get the {things}."],
 	# For whoever's good at a trade, when there's no telling what people have had of theirs.
-	Trades.COOK: ["Runs the kitchen. Order something.", "Cooks. Go in hungry."],
-	Trades.BAKER: ["Does the baking. Follow your nose.", "Bakes. Go in hungry."],
-	Trades.GROWER: ["Runs the garden. You can tell.", "Grows things. Eat them."],
+	Trades.COOK: ["In the kitchen. Order something.", "Cooks. Go in hungry."],
+	Trades.BAKER: ["At the oven. Follow your nose.", "Bakes. Go in hungry."],
+	Trades.GROWER: ["In the garden. You can tell.", "Grows things. Eat them."],
 	"served": ["Knows what you want before you do.", "Looks after you. Properly.", "Good hands to be in."],
-	"built": ["Built the seat. Sit in it.", "Good with a hammer. Have a sit-down and see."],
-	"mined": ["Goes down that mine. Comes back up, so far.", "Always a bit dusty. Ask about the mine."],
-	"one": ["One of this lot. That'll do me.", "Here too. Glad of it.", "Still working this one out. Good so far.", "Says g'day and means it."],
+	"built": ["Built the seat. Sit in it.", "Good with a hammer. Have a sit-down and see.", "Put the seat in. My back says thanks."],
+	"builder": ["Built plenty round here. None of it wobbles.", "Handy. Look around, you'll see.", "Put a lot of this up. It's still standing."],
+	"mined": ["Goes down that mine. Comes back up, so far.", "Always a bit dusty. Ask about the mine.", "Knows that mine. Bring a light."],
+	"one": ["One of this lot. That'll do me.", "Here too. Glad of it.", "Says g'day and means it."],
 }
 
 
@@ -231,13 +234,14 @@ static func _for_wilf(facts: Dictionary) -> Array:
 
 
 static func _door(facts: Dictionary) -> Array:
+	var it := "them" if facts.many > 1 else "it"
 	var out := [
-		them("happy", "I did it. Put it on Wilf's desk and didn't say a word."),
+		them("happy", "I did it. Put %s on Wilf's desk and didn't say a word." % it),
 		me("surprised", "What did Wilf say?"),
-		them("plain", "Nothing. Looked at it. Looked at me. Got up and shut the door."),
+		them("plain", "Nothing. Looked at %s. Looked at me. Got up and shut the door." % it),
 	]
 	if facts.item in COOK_FIRST:
-		out.append(them("laugh", "Wilf took it home. Came in early next morning to tell me how to cook it."))
+		out.append(them("laugh", "Wilf took %s home. Came in early next morning to tell me how to cook %s." % [it, it]))
 	else:
 		if facts.item == "hot_chips":
 			out.append(them("laugh", "Stone cold by then, too. Wilf ate every one."))

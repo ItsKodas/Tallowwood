@@ -3058,7 +3058,7 @@ func start_talk(lines: Array, is_practice := true, other := {}, chat_id := 0) ->
 				Session.ask("nadines_page"))
 		# The first line came before anyone was listening.
 		say_it.call()
-	talk.finished.connect(end_talk)
+	talk.finished.connect(_finish_talk)
 	talk.spoke.connect(func(_who): _sounds.play("pencil"))
 	_sounds.play("open_up")
 	add_child(talk)
@@ -3074,7 +3074,18 @@ func end_talk() -> void:
 		folks.keys.give_back(talk)
 		talk.queue_free()
 		talk = null
+	# Cut off just as she showed me the page: it's on my phone.
 	if _page_waits:
+		_page_waits = false
+		around.news.say(NadineLines.IN_THE_BOOK, 12.0)
+
+
+# It's all been said, or I've had enough of it.
+func _finish_talk() -> void:
+	var is_shown := _page_waits
+	_page_waits = false
+	end_talk()
+	if is_shown:
 		_open_nadines_page()
 
 
@@ -3085,6 +3096,8 @@ var _page_waits := false
 func _hear_of_nadine(change: Dictionary) -> void:
 	if change.get("calls", false):
 		around.news.say(NadineLines.HERE, 9.0)
+	if change.get("names", "") == Session.me:
+		around.news.say(NadineLines.NAMED, 12.0)
 	if Session.me in change.get("shows", []):
 		var is_asked: bool = panel is PhonePanel and panel.app == PhonePanel.TRADES
 		if talk != null and _chat_id == Nadine.ID:

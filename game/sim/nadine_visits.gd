@@ -16,12 +16,17 @@ const LONGEST_CHAT := 300.0
 # The hours she'd set out for the stop in, so nobody's called away to bed. The last of it wants more of the day left.
 const COMES := Vector2(6.0, 20.0)
 const ENDS_BY := 17.0
+# A step waits this long, in real seconds, for friends to turn up, unless half of who's been on lately already have.
+const FRIENDS_HAVE := 900.0
 # With nowhere for her truck, or nothing left for her, she tries again this many hours later.
 const NOT_AGAIN := 3.0
 # How long the last of it is kept for whoever isn't near yet.
 const HOLDS := 60.0
 const HOLDING := "She's waiting for everyone. It won't be long."
 const BUSY_EATING := "Let her get her food first."
+const ON_HER_WAY := "Give her a minute. She'll be by her truck."
+# Once it's all told she comes this many hours further apart, or her few lines would wear out.
+const RESTS := 48.0
 const LOOKS_EVERY := 1.0
 # How far away a seat still counts as one she could have used.
 const SEAT_WITHIN := 20.0
@@ -36,7 +41,11 @@ var _until := LOOKS_EVERY
 var _held := -1.0
 # How long she's still got by her truck.
 var _stays := 0.0
-# What the talk she's in is, from talk: {who, step, counts: the line that says they've been told, near}, or {}.
+# How long somebody's been playing, without a gap.
+var _open_for := 0.0
+# Whether the last step was told this visit.
+var _is_told := false
+# What the talk she's in is, from talk: {who, step, lines: those that say they've been told, near: the ids of who was there as it began}, or {}.
 var _telling := {}
 
 
@@ -62,8 +71,11 @@ func take(car: Dictionary, could_buy: Callable) -> bool:
 	if state.day < Nadine.FROM_DAY or it.due > FamiliarFaces.hours(state) or not Nadine.is_new_day(state) or it.done == 0 and not Nadine.has_sold_ours(state) or awake().is_empty() \
 			or home.traffic.vehicles.any(func(one): return one.id == Nadine.ID) or not car.get("hungry", []).is_empty() and not home.traffic.has_hungry_room():
 		return false
+	var on := home.comers.connected()
+	if it.done < Nadine.LAST and _open_for < FRIENDS_HAVE and not Nadine.is_solo(state) and not Nadine.are_half_on(state, on):
+		return false
 	var hour := fposmod(state.hour, 24.0)
-	if hour < COMES.x or hour >= COMES.y or hour >= ENDS_BY and it.done == Nadine.LAST - 1 and Nadine.may_end(state, home.comers.connected()):
+	if hour < COMES.x or hour >= COMES.y or hour >= ENDS_BY and it.done == Nadine.LAST - 1 and Nadine.may_end(state, on):
 		return false
 	var food: Array = could_buy.call().filter(func(item): return Trades.of_item(item) != "")
 	if food.is_empty() or not home.traffic.has_room_for(car, Nadine.VEHICLE, food):
@@ -92,6 +104,7 @@ func step(seconds: float) -> void:
 	if _held >= 0.0:
 		_held += seconds
 	_stays = maxf(_stays - seconds, 0.0)
+	_open_for = 0.0 if _home().connected().is_empty() else _open_for + seconds
 	_until -= seconds
 	if _until > 0.0:
 		return
@@ -109,6 +122,7 @@ func gone() -> void:
 		_keep({"here": false, "ready": 0})
 	_held = -1.0
 	_stays = 0.0
+	_is_told = false
 	_telling = {}
 
 
@@ -128,7 +142,7 @@ func paid(shopper: Dictionary) -> void:
 	if it.here:
 		return
 	var step_now: int = it.done + 1 if it.done < Nadine.LAST else 0
-	var fields := {"here": true, "due": FamiliarFaces.due_in(state, _luck)}
+	var fields := {"here": true, "due": FamiliarFaces.due_in(state, _luck) + (RESTS if it.done >= Nadine.LAST else 0.0)}
 	if step_now == Nadine.LAST and not Nadine.may_end(state, home.comers.connected()):
 		step_now = 0
 	elif step_now in Nadine.NEEDS_OURS:
@@ -137,22 +151,21 @@ func paid(shopper: Dictionary) -> void:
 			step_now = 0
 			fields.tries = it.tries + 1
 	fields.ready = step_now
-	var calls := step_now == Nadine.LAST
-	if calls:
-		_held = 0.0
-	_keep(fields, {"calls": true} if calls else {})
+	_keep(fields)
 	if step_now == 0:
-		var says := _between()
-		_keep({"said": says})
-		home.change({"do": "says", "id": Nadine.ID, "words": says})
+		home.change({"do": "says", "id": Nadine.ID, "words": _between()})
 
 
-# One she didn't say last time.
+# One she didn't say last time, which is kept.
 func _between() -> String:
 	var state := _home().state
 	var it := Nadine.of(state)
-	var all := NadineLines.between(it.done, Nadine.is_solo(state)).filter(func(says): return says != it.said)
-	return all[(line_roll if line_roll >= 0 else _luck.randi()) % all.size()]
+	# Having just told them what Wilf did, she wouldn't say there's no news.
+	var done: int = it.done - 1 if _is_told and it.done == NadineLines.DOOR else it.done
+	var all := NadineLines.between(done, Nadine.is_solo(state)).filter(func(says): return says != it.said)
+	var out: String = all[(line_roll if line_roll >= 0 else _luck.randi()) % all.size()]
+	_keep({"said": out})
+	return out
 
 
 # What she had and whose, as state.nadine.took has it: a player's own work, or else a player's bread or crop in it, and with any_will_do what staff
@@ -184,9 +197,12 @@ func _took(shopper: Dictionary, one: Dictionary) -> Dictionary:
 	return {"item": item, "by": one.by, "name": Nadine.called(_home().state, one.by), "how": "grew" if one.how.begins_with("grew") else "made", "what": one.item, "grade": one.get("grade", 0), "many": one.many}
 
 
-# She's by her truck now: how long for.
+# She's by her truck now: how long for. With the last of it to tell, everyone's told she's there.
 func stands() -> float:
-	_stays = WAITS_TO_END if Nadine.of(_home().state).ready == Nadine.LAST or _held >= 0.0 else WAITS if _has_news() else STOPS_FOR
+	if Nadine.of(_home().state).ready == Nadine.LAST:
+		_held = 0.0
+		_keep({}, {"calls": true})
+	_stays = WAITS_TO_END if _held >= 0.0 else WAITS if _has_news() else STOPS_FOR
 	return _stays
 
 
@@ -201,20 +217,24 @@ func why_not(shopper: Dictionary) -> String:
 	var it := Nadine.of(_home().state)
 	if not it.here:
 		return BUSY_EATING
-	if it.ready == Nadine.LAST and _held >= 0.0 and _held < HOLDS:
+	if not shopper.doing in ["sitting", "applying"] or it.ready == Nadine.LAST and _held < 0.0:
+		return ON_HER_WAY
+	if it.ready == Nadine.LAST and _held < HOLDS:
 		var by_her := near(shopper.at)
 		if not _home().connected().all(func(name): return name in by_her or _home().state.people[name].get("asleep", false)):
 			return HOLDING
 	return ""
 
 
-# Name's talking to her: what's said, with everything but {me} and {place} filled in. What anyone near missed comes first.
+# Name's talking to her: what's said, with everything but {me} and {place} filled in. What anyone near missed comes first, and whoever only heard
+# the last step told to someone else can ask her about it.
 func talk(name: String, shopper: Dictionary) -> Array:
 	var state := _home().state
 	var it := Nadine.of(state)
 	var me := Whose.id_of(state, name)
 	var out := []
-	var is_behind := near(shopper.at).any(func(one): return it.heard.get(Whose.id_of(state, one), 0) < it.done)
+	var by_her := near(shopper.at).map(func(one): return Whose.id_of(state, one))
+	var is_behind := by_her.any(func(id): return it.heard.get(id, 0) < it.done) or _is_told and Whose.now(state, it.teller) != me
 	if is_behind:
 		out.append_array(NadineLines.caught_up(it.done, "" if Whose.now(state, it.teller) == me else Nadine.called(state, it.teller)))
 	if it.ready > 0:
@@ -224,7 +244,7 @@ func talk(name: String, shopper: Dictionary) -> Array:
 			out.append_array([NadineLines.them("happy", _between())] + NadineLines.ask_for_page())
 	elif not is_behind:
 		out.append(NadineLines.them("plain", _between()))
-	_telling = {"who": name, "step": it.ready, "lines": []}
+	_telling = {"who": name, "step": it.ready, "lines": [], "near": by_her}
 	return out
 
 
@@ -265,7 +285,7 @@ func telling(lines: Array) -> void:
 	_telling.lines = lines.filter(func(line): return line.get("counts", false)).map(func(line): return line.says.left(200))
 
 
-# Someone's reading this line of their talk with her.
+# Someone's reading this line of their talk with her. Whoever's been there since it began has heard it too.
 func said(name: String, words: String) -> void:
 	if _telling.get("who", "") != name or not words in _telling.lines:
 		return
@@ -273,10 +293,10 @@ func said(name: String, words: String) -> void:
 	var home := _home()
 	var state := home.state
 	var shopper := home.traffic.shopper(Nadine.ID)
-	var by_her := near(shopper.at)
-	if not name in by_her:
-		by_her.append(name)
+	var by_her := near(shopper.at).filter(func(one): return one != name and Whose.id_of(state, one) in _telling.near) + [name]
 	var ids := by_her.map(func(one): return Whose.id_of(state, one)).filter(func(id): return id != "")
+	# Who hasn't seen the page.
+	var unseen := by_her.filter(func(one): return one == name or Nadine.of(state).heard.get(Whose.id_of(state, one), 0) < Nadine.LAST)
 	# What they'd missed goes first when there's a step after it.
 	var is_step: bool = _telling.step > 0 and _telling.lines.is_empty()
 	if is_step:
@@ -284,7 +304,7 @@ func said(name: String, words: String) -> void:
 	else:
 		_keep({"heard": _heard_by(ids, Nadine.of(state).done)})
 	if Nadine.of(state).done >= Nadine.LAST:
-		show_page(by_her, is_step)
+		show_page(unseen, is_step)
 
 
 func _heard_by(ids: Array, step_told: int) -> Dictionary:
@@ -298,12 +318,16 @@ func _told(step_told: int, name: String, ids: Array, shopper: Dictionary) -> voi
 	var home := _home()
 	var state := home.state
 	var fields := {"done": step_told, "ready": 0, "tries": 0, "told_on": Nadine.real_day(), "told_at": FamiliarFaces.clock.call(), "teller": Whose.id_of(state, name), "heard": _heard_by(ids, step_told),
-		"due": (state.day + 1) * 24.0 + FamiliarFaces.COMES.x}
+		"due": (state.day + 1) * 24.0 + FamiliarFaces.COMES.x + (RESTS if step_told == Nadine.LAST else 0.0)}
 	if step_told == NadineLines.FOR_WILF:
 		fields.took = shopper.told_of
 	_keep(fields)
+	_is_told = true
 	if step_told == NadineLines.DOOR:
 		var by: String = Nadine.of(state).took.by
+		# On, but not here to hear it.
+		if by in home.comers.connected() and not by in ids:
+			_keep({}, {"names": Whose.name_of(state, by)})
 		home.comers.note_book(by, NadineLines.TELL_MAKER.replace("{maker}", Whose.name_of(state, by)))
 	elif step_told == Nadine.LAST:
 		for player: String in Nadine.lately(state):

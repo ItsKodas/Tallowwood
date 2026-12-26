@@ -52,6 +52,10 @@ Mostly static functions and data, the same on every PC. Both the host's world an
   same thing (`take_place`), so what the stop earns doesn't change, and settles who's remembered as each customer leaves (`left`).
   `state.last_on` is when each player last played, in real seconds, and `state.missed` what people had of theirs since, which
   `MissedCard` shows them when they join. `Faces` is something else: it draws people's portraits.
+- **Nadine**, the first regular with a story. `Nadine` has the rules, `state.nadine` and her page, and `NadineLines` every word she says.
+  On the host `NadineVisits` (`home.nadine`) puts her in place of a new car that wanted food (`take`), decides once she's paid whether there's a
+  step to tell (`paid`), and counts a step as told by the line it's reached, whoever's near (`said`). She always has the same number,
+  `Nadine.ID`, so anything that treats customers alike has to leave her out. `NadinesPage` draws the page.
 - `Zones`, `Storing`, `Stocking`, `Parking`, `Roofs`, `Strings`, `Tops`, `Hung` and `Garden` are the rules for those
   systems. `Paddocks` is fields, called that because the view's `Fields` draws the soil. `Shifting` is planned moves.
 - **Selling.** A till is a counter, a bell or an honesty box, and what it sells is its build's `till` (`Tills`). Only
@@ -242,7 +246,7 @@ that arrived when they joined and changes only through `Homestead.apply()`. The 
 - `work` (crafting), `orders`, `soil`, `pipes`, `zones`, `kept_out`, `keeps`, `strings`, `no_parking`, `stop_lines`.
 - `cook_clock` (what cooking and metal go by), `prepping` and `hands_on` (who's working at what), `meal_orders` and
   `discovered`.
-- `town`, `taxi`, `paper`, and what's been done with the `farmer` and the `passerby`. What's open is under `Unlocks`
+- `town`, `taxi`, `paper`, and what's been done with the `farmer`, the `passerby` and `nadine`. What's open is under `Unlocks`
   above.
 - `books` (each day's money, for Y's Money page) and `stock_costs` (what the bought goods cost).
 - `fields` (what staff plant where), `used_up` (crops used on each of the last three days) and `orders_seeds`.

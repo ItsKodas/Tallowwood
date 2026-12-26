@@ -93,7 +93,8 @@ func with_swap(name: String, id: int, lines: Array) -> Array:
 func swap(name: String, id: int) -> String:
 	var home := _home()
 	var shopper := home.traffic.shopper(id)
-	if shopper.is_empty() or shopper.get("chatting", "") != name:
+	# Nadine never gives hers out.
+	if shopper.is_empty() or shopper.get("chatting", "") != name or shopper.has("nadine"):
 		return NOT_TALKING
 	var why := why_no_swap(home.state, name, id)
 	if why != "" or book_of(home.state, name).has(id):

@@ -35,9 +35,14 @@ func _init() -> void:
 		_list.add_child(Line.new(_said(one.name + ".", one.wilf), widest, _said(one.words, one.wilf), WILFS if one.wilf else HERS))
 	var scroll := ChunkyScroll.new(_list)
 	scroll.at_most = LIST_MOST
+	# Its own colours are for a dark panel.
+	for part: Array in [["scroll", RULED], ["grabber", HERS], ["grabber_highlight", PlainLook.HIGHLIGHT], ["grabber_pressed", PlainLook.HIGHLIGHT]]:
+		var look: StyleBoxFlat = scroll.get_v_scroll_bar().get_theme_stylebox(part[0]).duplicate()
+		look.bg_color = part[1]
+		scroll.get_v_scroll_bar().add_theme_stylebox_override(part[0], look)
 	var done := ChunkyButton.new([{"words": "Done"}, {"key": "Esc"}], func() -> void: closed.emit())
 	done.size_flags_horizontal = Control.SIZE_SHRINK_END
-	super([Chunky.stack([Chunky.paragraph(name if name != "" else NOWHERE, WIDTH, HEADLINE, HERS), Chunky.paragraph(NadineLines.PLACE_LINE, WIDTH, SMALL, HERS), scroll,
+	super([Chunky.stack([Hand.new(name if name != "" else NOWHERE, HERS, HEADLINE, WIDTH), Hand.new(NadineLines.PLACE_LINE, HERS, SMALL, WIDTH), scroll,
 		Chunky.paragraph(_said(NadineLines.FROM_WILF, true), WIDTH, SMALL, WILFS), done], 12)], 22.0)
 	fill = PAPER
 	line = EDGE
@@ -54,14 +59,47 @@ class Line extends MarginContainer:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		for side: String in ["margin_top", "margin_bottom"]:
 			add_theme_constant_override(side, 4)
-		var who := Chunky.label(name, SMALL, ink)
+		# Hers wanders about, and Wilf prints.
+		var kind: GDScript = Hand if ink == HERS else PixelLabel
+		var who: PixelLabel = kind.new(name, ink, SMALL)
 		who.at_least = wide
 		who.can_trim = true
 		who.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		add_child(Chunky.row([who, Chunky.paragraph(words, WIDTH - wide - GAP - ChunkyScroll.ROOM * 2.0, SMALL, ink)], GAP))
+		add_child(Chunky.row([who, kind.new(words, ink, SMALL, WIDTH - wide - GAP - ChunkyScroll.ROOM * 2.0)], GAP))
 		resized.connect(queue_redraw)
 
 
 	func _draw() -> void:
 		var each := Pixels.of(self)
 		draw_rect(Rect2(Brush.snapped_on(self, Vector2(0.0, size.y - each)), Vector2(size.x, each)), RULED)
+
+
+# Written by hand: each letter sits a dot high or low of the line, always the same way for the same words.
+class Hand extends PixelLabel:
+	const SITS := [0, 0, -1, 0, 1, 0, -1]
+
+
+	func _draw() -> void:
+		var each := Brush.dot(font_size) / Brush.screen_scale()
+		var all := _lines()
+		var high := size.y / all.size()
+		var so_far := 0
+		for i in all.size():
+			for n in all[i].length():
+				var sits: float = SITS[(so_far * 5 + all[i].unicode_at(n)) % SITS.size()] * each
+				Brush.write(self, all[i][n], Vector2(Brush.words_size(all[i].left(n), -1.0, font_size).x, high * i + sits + Brush.line_up(font_size)), color, font_size)
+				so_far += 1
+
+
+	# As many as there's room for on each line, going by whole words, or cut short if it can be.
+	func _lines() -> Array[String]:
+		if wraps_at <= 0.0:
+			return [Brush.trimmed(text, size.x, font_size) if can_trim else text]
+		var out: Array[String] = [""]
+		for word: String in text.split(" "):
+			var longer := word if out[-1] == "" else out[-1] + " " + word
+			if out[-1] != "" and Brush.words_size(longer, -1.0, font_size).x > maxf(size.x, wraps_at):
+				out.append(word)
+			else:
+				out[-1] = longer
+		return out

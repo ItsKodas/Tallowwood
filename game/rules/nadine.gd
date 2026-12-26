@@ -35,6 +35,8 @@ const WAITS_FOR_FRIENDS := 7.0 * 24.0 * 60.0 * 60.0
 const DAY_TURNS := 5
 # Someone's this many levels better at mining than at anything else before that's what they do most.
 const MINES_MORE := 2
+# Someone's put up this many things that are still here before that's what they do.
+const BUILT_PLENTY := 30
 
 
 static func none() -> Dictionary:
@@ -117,10 +119,15 @@ static func is_solo(state: Dictionary) -> bool:
 	return lately(state).size() <= 1
 
 
+# Whether at least half of who's been on lately are on now.
+static func are_half_on(state: Dictionary, on: Array) -> bool:
+	var all := lately(state)
+	return all.filter(func(player): return player in on).size() * 2 >= all.size()
+
+
 # Whether the last step can be told with these players on.
 static func may_end(state: Dictionary, on: Array) -> bool:
-	var all := lately(state)
-	return all.size() <= 1 or all.filter(func(player): return player in on).size() * 2 >= all.size() or absf(FamiliarFaces.clock.call() - of(state).told_at) >= WAITS_FOR_FRIENDS
+	return is_solo(state) or are_half_on(state, on) or absf(FamiliarFaces.clock.call() - of(state).told_at) >= WAITS_FOR_FRIENDS
 
 
 # Whether this place is in her book, in pen, as a save's still being opened too.
@@ -207,7 +214,22 @@ static func does_most(state: Dictionary, player: String) -> Dictionary:
 	for trade: String in [Trades.COOK, Trades.BAKER, Trades.GROWER]:
 		if best_food > 1 and levels[trade] == best_food:
 			return {"kind": trade, "item": ""}
-	return {"kind": "one", "item": ""}
+	return {"kind": "builder" if has_built(state, player) >= BUILT_PLENTY else "one", "item": ""}
+
+
+# How many builds and pieces that are still here a player put up.
+static func has_built(state: Dictionary, player: String) -> int:
+	var names := {}
+	for build: Dictionary in state.builds.values():
+		names[build.get("by", "")] = names.get(build.get("by", ""), 0) + 1
+	for pieces: Dictionary in [state.get("floors", {}), state.get("walls", {})]:
+		for piece: Dictionary in pieces.values():
+			names[piece.get("built", "")] = names.get(piece.get("built", ""), 0) + 1
+	var out := 0
+	for name: Variant in names:
+		if name is String and name != "" and Whose.id_of(state, name) == player:
+			out += names[name]
+	return out
 
 
 # The page as it's read: [{name, words, wilf}], whoever made what Wilf had first and then by name. Anyone who's gone for good is left out.
