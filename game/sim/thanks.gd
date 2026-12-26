@@ -184,7 +184,7 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 			continue
 		var one: Dictionary = had[0]
 		# Not that somebody else has filled in, when they never did this.
-		if not FamiliarFaces.ate_of(face, best, Trades.of_item(one.item)):
+		if not FamiliarFaces.has_had_like(face, best, one.item):
 			continue
 		if turn(one.by, true):
 			var says: String = pick(Whose.LINES["off_self" if one.by == server else "off_lots" if one.many > 1 else "off"]) \
@@ -203,7 +203,7 @@ func _words_from_a_face(shopper: Dictionary) -> String:
 		# Again's only for what they've had before: that crop or bread, or anything else that player's done in the same trade.
 		var is_in: bool = one.how.ends_with("_in")
 		var ate: Dictionary = FamiliarFaces.knows(face, one.by).get("ate", {})
-		if is_in and not ate.has(one.item) or not is_in and not FamiliarFaces.ate_of(face, one.by, Trades.of_item(one.item)):
+		if is_in and not ate.has(one.item) or not is_in and not FamiliarFaces.has_had_like(face, one.by, one.item):
 			continue
 		if is_known.call(one.by, "made") and turn(one.by, true):
 			var says: String = Whose.part_words(pick(Whose.LINES[("again_in" if is_in else "again") + ("_self" if one.by == server else "")]), one.item).replace("{by}", Whose.name_of(state, one.by))

@@ -37,8 +37,8 @@ const LINES := {
 	# In something they didn't make: {crops} is what of theirs (part_words), and {are_those} goes with it.
 	"grew_in": ["{are_those} {by}'s {crops}? Beauty.", "{by} grew the {crops}? Good on 'em."],
 	"grew_in_self": ["{are_those} your {crops}, {by}? Beauty.", "You grew the {crops}, {by}? Good on you."],
-	"ripper_grew_in": ["Ripper {crops} in this. Tell {by} from me."],
-	"ripper_grew_in_self": ["Ripper {crops} in this, {by}."],
+	"ripper_grew_in": ["Ripper {crops}. Tell {by} from me."],
+	"ripper_grew_in_self": ["Ripper {crops}, {by}."],
 	"baked_in": ["Is that {by}'s bread? Beauty.", "Good bread, this. Tell {by} from me."],
 	"baked_in_self": ["Is that your bread, {by}? Beauty.", "Good bread, this, {by}."],
 	"ripper_baked_in": ["Ripper bread, this. Tell {by} from me."],

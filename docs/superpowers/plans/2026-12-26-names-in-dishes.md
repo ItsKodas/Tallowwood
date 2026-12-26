@@ -124,3 +124,6 @@ All three are fixed above. Two of its points are left as the approved design has
 **The build's reviews,** one on the code and one as a player, found nothing critical. Fixed: "Jo's lettuce again?" could be said to somebody who'd never had it, a
 Plain meal cooked by staff could lose a grower their regulars, crops read oddly in a dish ("Jo's pumpkins"), a bakery's wheat grower was never named, wheat
 taught twice as fast as other crops, whoever's crop came second in a recipe could go unnamed for days, and broken saves could trip up a fryer.
+A fresh checker went over the fixes and found small gaps in whose turn it is and what's said, which are closed too.
+
+**Left as it is:** somebody who stops coming after a friend's Plain meal is lost to whoever grew for it as well, if they like them both the same. It's the same for whoever served them.

@@ -143,8 +143,7 @@ func _lift(name: String, id: int, fryer: Dictionary, at: float) -> Dictionary:
 	home.costs.turned({food: count}, dish, count, true)
 	# It's whoever lowered it's, whoever lifts it.
 	var whose := Trades.mark(state, record.down_by, Trades.COOK, record.well, name != record.down_by)
-	# They were counted as named when they were cut.
-	var grew := home.ingredients.pick(_grew(basket), whose.get("by", ""))
+	var grew := home.ingredients.fried(_grew(basket), whose.get("by", ""))
 	if not grew.is_empty():
 		whose.grew = grew
 	var left := count

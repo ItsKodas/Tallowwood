@@ -13,7 +13,7 @@ const SHEAVES_IN := {"wheat": 1, "flour": 2}
 # {player's id: plates with their name on today}, and the sheaves of theirs used today.
 var _named := {}
 var _used := {}
-# {player's id: which turn they last had}, at either, from any day.
+# {player's id: which turn they last had}, at being named, from any day.
 var _last := {}
 
 var _land: WeakRef
@@ -46,7 +46,16 @@ func marks(took: Dictionary, maker: String, plates: int) -> Dictionary:
 		var one := pick(by_part[part], maker)
 		if not one.is_empty():
 			out[part] = one
-			_had_turn(_named, one.by, plates)
+			_named[one.by] = _named.get(one.by, 0) + plates
+			_had_turn(one.by)
+	return out
+
+
+# Whose potatoes a fried batch is, of the marks on what went in. They were counted when they were cut, so it's only a turn.
+func fried(all: Array, maker: String) -> Dictionary:
+	var out := pick(all, maker)
+	if not out.is_empty():
+		_had_turn(out.by)
 	return out
 
 
@@ -79,8 +88,7 @@ func _next(players: Array, maker: String, had: Dictionary) -> String:
 	return out
 
 
-func _had_turn(had: Dictionary, player: String, many: int) -> void:
-	had[player] = had.get(player, 0) + many
+func _had_turn(player: String) -> void:
 	_last[player] = _last.values().reduce(func(most, one): return maxi(most, one), 0) + 1
 
 
@@ -113,8 +121,10 @@ func sheaves_sold(item: String, took: Array) -> Dictionary:
 			var one := _sheaf(Whose.now(_home().state, record.get("by", "")))
 			if one.is_empty():
 				return out
+			# Only the one who's named has had a turn.
 			if out.is_empty():
 				out = one
+				_had_turn(one.by)
 	return out
 
 
@@ -128,7 +138,7 @@ func _sheaf(maker: String) -> Dictionary:
 	has[grade] -= 1
 	if has[grade] <= 0:
 		has.erase(grade)
-	_had_turn(_used, by, 1)
+	_used[by] = _used.get(by, 0) + 1
 	_home().change({"do": "sheaves", "player": by, "has": has})
 	return {"by": by, "what": "wheat", "grade": grade}
 

@@ -109,6 +109,13 @@ static func ate_of(face: Dictionary, player: String, trade: String) -> bool:
 	return known.made > 0 and (known.get("ate", {}).is_empty() or known.ate.keys().any(_goes_with.bind(trade)))
 
 
+# Whether they've had something of a player's from the same trade as this. Wheat in a loaf doesn't count, as nobody'd say "Jo's again" of
+# tomatoes for that.
+static func has_had_like(face: Dictionary, player: String, item: String) -> bool:
+	var ate: Dictionary = knows(face, player).get("ate", {})
+	return ate.is_empty() or ate.keys().any(func(one): return Trades.of_item(one) == Trades.of_item(item))
+
+
 static func _goes_with(item: String, trade: String) -> bool:
 	# Whoever grew the wheat in what they had is known for that (Thanks.sold), though it carries no name itself.
 	return (Trades.GROWER if item == "wheat" else Trades.of_item(item)) == trade
